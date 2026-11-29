@@ -4,7 +4,7 @@ import type { RenderScale } from '../layout.ts';
 import type { Visuals } from '../visuals.ts';
 import type { Zoom } from '../zoom.ts';
 import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.ts';
-import { allSettings, grouped, pages, SECTIONS, SETTINGS, stepSetting, type DataActions, type SettingsEnv } from './settings.ts';
+import { allSettings, grouped, pages, SECTIONS, SETTINGS, stepSetting, type DataActions, type ModRow, type SettingsEnv } from './settings.ts';
 
 /** An env over a fake OPTIONS view (rows in the app's order) and in-memory app settings; taps and data calls are recorded. */
 function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean } = {}) {
@@ -22,7 +22,10 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
   const taps: string[] = [];
   const calls: string[] = [];
   const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
-  const mods = [{ id: 'demo', name: 'Demo', on: false }];
+  const mods: ModRow[] = [
+    { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false },
+    { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false },
+  ];
   const data: DataActions = {
     exportSave: async () => (calls.push('export'), 'Exported.'),
     importSave: async () => (calls.push('import'), 'Loaded.'),
@@ -38,7 +41,13 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
           remove: async () => (calls.push('remove'), ''),
         }
       : null,
-    mods: { list: () => mods, set: async (id, on) => (calls.push(`mod ${id} ${on}`), 'ok') },
+    mods: {
+      list: () => mods,
+      set: async (id, on) => (calls.push(`mod ${id} ${on}`), 'ok'),
+      install: async (from) => (calls.push(`install ${from}`), 'Installed.'),
+      folders: true,
+      remove: async (id) => (calls.push(`remove ${id}`), 'Removed.'),
+    },
   };
   const env: SettingsEnv = {
     where,
@@ -61,6 +70,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
 }
 
 const byId = (id: string) => allSettings(fakeEnv().env).find((s) => s.id === id)!;
+const MOD_ROWS = ['installMod', 'installModFolder', 'mod/demo', 'mod/folk', 'mod-remove/folk'];
 
 describe('the settings registry', () => {
   it('has unique ids, a known section each, and every DS option once', () => {
@@ -102,7 +112,7 @@ describe('the settings registry', () => {
       ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip'],
       ['zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', 'controlSize', 'controlOpacity', 'haptics', 'keepAwake'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
-      ['exportSave', 'importSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', 'mod/demo'],
+      ['exportSave', 'importSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
       ['reports'],
     ]);
     // Without the app's hooks and the imported ROM only what does not need them is left, and the sections stay.
@@ -110,7 +120,7 @@ describe('the settings registry', () => {
       ['game', ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip']],
       ['device', ['menuStyle', 'reduceFlashing', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame']],
       ['controls', ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls']],
-      ['data', ['exportSave', 'importSave', 'suspend', 'mod/demo']],
+      ['data', ['exportSave', 'importSave', 'suspend', ...MOD_ROWS]],
     ]);
   });
 
@@ -202,7 +212,7 @@ describe('the title and the game share the screen', () => {
     expect(pages(title).map((p) => p.settings.map((s) => s.id))).toEqual(pages(game).map((p) => p.settings.map((s) => s.id)));
     const off = (env: SettingsEnv) => allSettings(env).filter((s) => s.disabled?.(env)).map((s) => s.id);
     expect(off(game)).toEqual([]);
-    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'mod/demo']);
+    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'mod/demo', 'mod/folk']);
     // A muted setting does not step.
     const { env, taps } = fakeEnv({ where: 'title' });
     stepSetting(env, byId('frame'), 1);
@@ -238,6 +248,27 @@ describe('the data actions', () => {
     expect(mod.values(env)).toEqual(['OFF']);
     await mod.run!(env);
     expect(calls).toEqual(['mod demo true']);
+  });
+
+  it('installs a mod from a .zip or a folder; each mod says what it is; an installed one can be removed, after a question', async () => {
+    const { env, calls } = fakeEnv();
+    await byId('installMod').run!(env);
+    await byId('installModFolder').run!(env);
+    expect(calls).toEqual(['install zip', 'install folder']);
+    expect(byId('mod/demo').label(env)).toBe('Demo');
+    expect(byId('mod/demo').description(env)).toBe('0.1.0 by OpenSinnoh, comes with OpenSinnoh. A demo.');
+    expect(byId('mod/folk').description(env)).toBe('1.2.0, installed.');
+    const remove = byId('mod-remove/folk');
+    expect([remove.label(env), remove.values(env), remove.danger!(env)]).toEqual(['Remove Lantern folk', ['REMOVE'], true]);
+    expect(remove.confirm!(env)).toBe('Remove Lantern folk from this browser?');
+    await remove.run!(env);
+    expect(calls.at(-1)).toBe('remove folk');
+    // At the title a mod that is on cannot be turned off, so it cannot be removed either; one that is off can.
+    const title = fakeEnv({ where: 'title' }).env;
+    expect(byId('mod-remove/folk').disabled!(title)).toBeNull();
+    title.data.mods.list()[1]!.on = true;
+    expect(byId('mod-remove/folk').disabled!(title)).toMatch(/open Options in a game/);
+    expect(byId('mod-remove/folk').confirm!(title)).toMatch(/turned off first/);
   });
 
   it('an action only runs on A: stepping does nothing', () => {

@@ -1,8 +1,10 @@
 {
   "id": "demo-mod",
-  "name": "Demo mod: swapped starter and a new guide line",
+  "name": "Demo mod",
+  "author": "OpenSinnoh",
+  "description": "Swaps a starter and adds a new guide line.",
   "version": "0.1.0",
-  "engine": "^0.1.0",
+  "engine": "^1.0.0",
   "base": "fixture",
   "dependencies": { "fixture": "^0.1.0" },
   "loadAfter": ["fixture"]

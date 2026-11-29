@@ -13,7 +13,7 @@ test.describe.configure({ mode: 'serial' });
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 const MOD = 'fogbound-valley';
-const NAME = 'The Fogbound Valley: a Celestic tale of a dragon in the mist';
+const NAME = 'The Fogbound Valley';
 
 test.skip(!ROM, 'OPENSINNOH_NDS_ROM is not set');
 

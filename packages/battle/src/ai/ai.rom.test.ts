@@ -24,7 +24,7 @@ describe.skipIf(!romPath)('trainer AI (OPENSINNOH_NDS_ROM)', () => {
   let ai: TrainerAi;
   beforeAll(async () => {
     const out = romSlice();
-    const loaded = loadPacks([out.pack], '0.1.0', () => {});
+    const loaded = loadPacks([out.pack], '1.0.0', () => {});
     reg = Object.fromEntries(REGISTRIES.map((r) => [r, loaded.registries[r] ?? new Map()])) as unknown as Registries;
     dex = createAiDex(reg);
     ai = trainerAiOf(dex);

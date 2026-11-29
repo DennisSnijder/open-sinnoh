@@ -205,7 +205,7 @@ describe('createGame', () => {
 
   it('keeps progress when a cosmetic (art-only) pack is added or removed', () => {
     const art = (extra: Partial<PackData> = {}): PackData => ({
-      manifest: { id: 'art', name: 'Art', version: '1.0.0', engine: '^0.1.0', dependencies: { fixture: '*' }, loadAfter: [], cosmetic: true },
+      manifest: { id: 'art', name: 'Art', version: '1.0.0', engine: '^1.0.0', dependencies: { fixture: '*' }, loadAfter: [], cosmetic: true },
       registries: { followers: [] },
       scripts: { labels: {} },
       patches: [],

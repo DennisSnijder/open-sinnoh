@@ -1,0 +1,163 @@
+/**
+ * Installing a mod from a file (Options › DATA): a .zip (unzipped with fflate) or a folder the browser lets the player
+ * pick, read as a pack folder and checked as strictly as the game loads it, against the packs this game runs (its base
+ * and add-ons): the manifest, its base, the mod API version (`engine`), every record and patch, the namespace rule, and
+ * that every file its records and models name is in the mod. A refusal is a `ModRefused` whose message says why in the
+ * player's words. Mods are data and script IR only (TypeScript is compiled to IR before packaging), so nothing a mod
+ * holds runs: code files are left out, the rest are stored as asset files and only read as data.
+ */
+import { unzipSync } from 'fflate';
+import { PackError, readPackFolder, satisfies, type PackData } from '@opensinnoh/core';
+import { loadGamePacks, recordRefs } from '@opensinnoh/game';
+import { REGISTRIES } from '@opensinnoh/contracts';
+import { resolvePackPath } from '@opensinnoh/render';
+import { S } from './strings/index.ts';
+
+/** A mod's files by path in its folder (`pack.json`, `models/a.gltf`). */
+export type ModFiles = ReadonlyMap<string, Uint8Array>;
+
+/** A checked mod: its pack data and the asset files to store. */
+export interface CheckedMod {
+  pack: PackData;
+  assets: Map<string, Uint8Array>;
+}
+
+/** Why a mod was not installed; the message is the player's. */
+export class ModRefused extends Error {
+  override readonly name = 'ModRefused';
+}
+
+/** The largest mod a player can install (all of its files, unpacked). */
+export const MAX_MOD_MB = 256;
+
+/** The pack folder's own files (core `readPackFolder`); everything else is an asset. */
+const PACK_FILES = new Set(['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir']);
+/** Source code is never stored or run: a mod's TypeScript is compiled to scripts.ir before it is packaged. */
+const CODE = /\.(?:[cm]?[jt]sx?)$/i;
+
+const refuse = (why: string): never => {
+  throw new ModRefused(why);
+};
+
+/** Leaves out what archivers and systems add (macOS's `__MACOSX`, `.DS_Store`, any dotfile) and code. */
+const kept = (path: string) => !path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX') && !CODE.test(path);
+
+/**
+ * The files with their common top folder taken off when the mod is inside one (as zipping a folder makes it), with
+ * unsafe paths refused (`..`, absolute) and the total size limited.
+ */
+function rooted(entries: Iterable<[string, Uint8Array]>): Map<string, Uint8Array> {
+  const files = new Map<string, Uint8Array>();
+  let bytes = 0;
+  for (const [raw, data] of entries) {
+    const path = raw.replace(/\\/g, '/');
+    if (path.endsWith('/')) continue; // a directory entry
+    if (path.startsWith('/') || /^[a-z]:/i.test(path) || path.split('/').includes('..')) refuse(S.mods.unsafePath(raw));
+    if (!kept(path)) continue;
+    bytes += data.byteLength;
+    if (bytes > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
+    files.set(path, data);
+  }
+  if (files.has('pack.json')) return files;
+  const tops = new Set([...files.keys()].map((p) => p.split('/')[0]!));
+  const [top] = tops;
+  if (tops.size !== 1 || !files.has(`${top}/pack.json`)) return refuse(S.mods.noManifest);
+  return new Map([...files].map(([p, d]) => [p.slice(top!.length + 1), d]));
+}
+
+/** A .zip's files. */
+export function zipFiles(zip: Uint8Array): Map<string, Uint8Array> {
+  if (zip.byteLength > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(zip);
+  } catch {
+    return refuse(S.mods.notZip);
+  }
+  return rooted(Object.entries(entries));
+}
+
+/** A picked folder's files (`<input webkitdirectory>`: each with its path from the picked folder). */
+export async function folderFiles(files: readonly File[]): Promise<Map<string, Uint8Array>> {
+  const size = files.reduce((n, f) => n + f.size, 0);
+  if (size > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
+  return rooted(await Promise.all(files.map(async (f): Promise<[string, Uint8Array]> => [f.webkitRelativePath || f.name, new Uint8Array(await f.arrayBuffer())])));
+}
+
+/** What a mod is checked against: the packs this game runs (its base game and add-ons) and the mods that come with it. */
+export interface ModTarget {
+  packs: readonly PackData[];
+  engine: string;
+  bundled: readonly string[];
+}
+
+/** Reads and checks a mod's files for this game; throws `ModRefused` with the reason. */
+export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
+  const text = new TextDecoder('utf-8', { fatal: true });
+  let pack: PackData;
+  try {
+    pack = readPackFolder((path) => {
+      const bytes = files.get(path);
+      return bytes && text.decode(bytes);
+    }, 'mod');
+  } catch (e) {
+    if (!files.has('pack.json')) return refuse(S.mods.noManifest);
+    const message = (e as Error).message.replace(/^mod\//, '');
+    return refuse(message.startsWith('pack.json') ? S.mods.badManifest(message.replace(/^pack\.json: /, '')) : S.mods.badFile(message));
+  }
+  const { id, name, base, engine } = pack.manifest;
+  const games = target.packs.filter((p) => p.manifest.base === undefined && !p.manifest.cosmetic).map((p) => p.manifest.id);
+  if (base === undefined) refuse(S.mods.notAMod(name));
+  if (!games.includes(base!)) refuse(S.mods.otherBase(name, base!, games.join(', ')));
+  let fits: boolean;
+  try {
+    fits = satisfies(target.engine, engine);
+  } catch {
+    return refuse(S.mods.badManifest(`engine "${engine}" is not a version range`));
+  }
+  if (!fits) refuse(S.mods.engine(name, engine, target.engine));
+  if (target.bundled.includes(id)) refuse(S.mods.bundled(name));
+  if (target.packs.some((p) => p.manifest.id === id)) refuse(S.mods.badManifest(`its id ${id} is the id of a pack this game runs`));
+
+  // Everything the game checks when it loads the mod: records, patches, labels, the namespace rule, dependencies.
+  let loaded;
+  try {
+    loaded = loadGamePacks([...target.packs, pack]);
+  } catch (e) {
+    if (!(e instanceof PackError)) throw e;
+    const detail = e.message.replace(new RegExp(`^${id}: `), '');
+    if (detail.includes("outside the mod's namespace")) refuse(S.mods.namespace(name, detail));
+    if (detail.includes('requires missing pack') || detail.includes(' requires ')) refuse(S.mods.needsPack(name, detail.replace(new RegExp(`^${id} `), '')));
+    return refuse(S.mods.badData(name, detail));
+  }
+  const assets = new Map([...files].filter(([path]) => !PACK_FILES.has(path)));
+  // Its records name its own files by `<id>:<path>`; each must be in the mod, as must the files its glTF models name.
+  const own = `${id}:`;
+  for (const registry of REGISTRIES) {
+    for (const record of loaded.registries[registry].values()) {
+      for (const use of recordRefs(registry, record as never)) {
+        if (use.to === 'assets' && use.id.startsWith(own) && !assets.has(use.id.slice(own.length))) refuse(S.mods.missingFile(name, use.id.slice(own.length)));
+      }
+    }
+  }
+  for (const [path, bytes] of assets) {
+    if (!path.endsWith('.gltf')) continue;
+    let json: { buffers?: { uri?: string }[]; images?: { uri?: string }[] };
+    try {
+      json = JSON.parse(text.decode(bytes)) as typeof json;
+    } catch (e) {
+      return refuse(S.mods.badFile(`${path}: ${(e as Error).message}`));
+    }
+    for (const { uri } of [...(json.buffers ?? []), ...(json.images ?? [])]) {
+      if (!uri || uri.startsWith('data:')) continue;
+      let file: string;
+      try {
+        file = resolvePackPath(path, decodeURIComponent(uri));
+      } catch {
+        return refuse(S.mods.unsafePath(`${path}: ${uri}`));
+      }
+      if (!assets.has(file)) refuse(S.mods.missingFile(name, file));
+    }
+  }
+  return { pack, assets };
+}

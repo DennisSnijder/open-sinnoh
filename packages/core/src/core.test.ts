@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { satisfies } from './versions.ts';
 import { parseIR, printIR } from './ir.ts';
 import { jsonEqual, parseReplay, parseStateArg, parseStatePath, readStatePath, resolveStateArg, UNTIL_MAX } from './replay.ts';
-import { loadPacks, PackError, type PackData } from './packs.ts';
+import { loadPacks, PackError, validateManifest, type PackData } from './packs.ts';
 
 describe('versions', () => {
   it('matches ranges', () => {
@@ -284,6 +284,14 @@ function pack(id: string, extra: Partial<PackData> = {}, deps: Record<string, st
 }
 
 describe('packs', () => {
+  it('read a manifest strictly, with an optional author and description (0.52.0)', () => {
+    const m = { id: 'mod', name: 'Mod', version: '1.0.0', engine: '^1.0.0', base: 'base', author: 'Someone', description: 'Adds a room.' };
+    expect(validateManifest(m, 'pack.json')).toEqual({ ...m, dependencies: {}, loadAfter: [] });
+    expect(() => validateManifest({ ...m, author: ' ' }, 'pack.json')).toThrow('pack.json: author must be a non-empty string');
+    expect(() => validateManifest({ ...m, description: 3 }, 'pack.json')).toThrow('pack.json: description must be a non-empty string');
+    expect(() => validateManifest({ ...m, homepage: 'x' }, 'pack.json')).toThrow('pack.json: unknown field "homepage"');
+  });
+
   const base = pack('base', {
     registries: { species: [{ id: 'base:MOSS', name: 'Moss', hp: 40 }] },
     scripts: parseIR('base:HELLO::\n  end\n'),

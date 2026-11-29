@@ -1968,7 +1968,7 @@ export async function importPlatinum(
     ],
   };
   const pack: PackData = {
-    manifest: { id: 'platinum', name: 'Pokémon Platinum (imported from your ROM)', version: '0.1.0', engine: '^0.1.0', dependencies: {}, loadAfter: [] },
+    manifest: { id: 'platinum', name: 'Pokémon Platinum (imported from your ROM)', version: '0.1.0', engine: '^1.0.0', dependencies: {}, loadAfter: [] },
     registries: registries as unknown as Record<string, RegistryRecord[]>,
     scripts: decoded.ir,
     patches: [],

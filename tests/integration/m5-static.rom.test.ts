@@ -121,7 +121,7 @@ giratina-test:Altered::
   end
 `;
     const mod: PackData = {
-      manifest: { id: 'giratina-test', name: 'Giratina test scripts', version: '0.1.0', engine: '^0.1.0', base: pack.manifest.id, dependencies: { [pack.manifest.id]: `^${pack.manifest.version}` }, loadAfter: [pack.manifest.id] },
+      manifest: { id: 'giratina-test', name: 'Giratina test scripts', version: '0.1.0', engine: '^1.0.0', base: pack.manifest.id, dependencies: { [pack.manifest.id]: `^${pack.manifest.version}` }, loadAfter: [pack.manifest.id] },
       registries: { vars: ['WON', 'RESULT', 'LOADS'].map((n) => ({ id: `giratina-test:VAR_${n}` as Id, initial: 0, scope: 'saved' })) },
       scripts: parseIR(ir),
       patches: [{ registry: 'zones', id: p('MAP_HEADER_ROUTE_201'), operations: [{ op: 'add', path: '/mapScripts/onLoad', value: 'giratina-test:OnLoad' }] }],

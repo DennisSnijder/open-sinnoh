@@ -28,7 +28,7 @@ import { importHgssPlayer } from './player.ts';
 export class HgssImportError extends Error {}
 
 /** Bump when the add-on's output changes (records, assets, layout): cached add-on imports are then redone. */
-export const HGSS_FOLLOWERS_VERSION = 'hgss-followers-4';
+export const HGSS_FOLLOWERS_VERSION = 'hgss-followers-5';
 export const HGSS_FOLLOWERS_PACK = 'hgss-followers';
 
 const SPECIES = 493;
@@ -213,7 +213,7 @@ export async function importHgssFollowers(
   for (const [path, png] of player.assets) assets.set(path, png);
   sprites.push(...player.sprites);
   const pack: PackData = {
-    manifest: { id: ns, name: `Following Pokémon from ${rom.name} (imported from your ROM)`, version: '1.0.0', engine: '^0.1.0', dependencies: { platinum: '*' }, loadAfter: [], cosmetic: true },
+    manifest: { id: ns, name: `Following Pokémon from ${rom.name} (imported from your ROM)`, version: '1.0.0', engine: '^1.0.0', dependencies: { platinum: '*' }, loadAfter: [], cosmetic: true },
     registries: { sprites: sprites as unknown as RegistryRecord[], followers: followers as unknown as RegistryRecord[], followerTalk: [talk.record] as unknown as RegistryRecord[] },
     scripts: { labels: {} },
     patches: [],

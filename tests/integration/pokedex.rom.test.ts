@@ -20,7 +20,7 @@ describe.skipIf(!romPath)('Pokédex data (OPENSINNOH_NDS_ROM)', () => {
   let reg: Registries;
   let romLists: number[][];
   beforeAll(() => {
-    const loaded = loadPacks([romSlice().pack], '0.1.0', () => {});
+    const loaded = loadPacks([romSlice().pack], '1.0.0', () => {});
     reg = Object.fromEntries(REGISTRIES.map((r) => [r, loaded.registries[r] ?? new Map()])) as unknown as Registries;
     // Giratina's entry is its Altered Forme: the lists of zukan_data_gira, which the DS reads while it shows that form.
     romLists = readDexLists(new NitroFs(new Uint8Array(readFileSync(romPath as string))), true);

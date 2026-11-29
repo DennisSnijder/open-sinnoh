@@ -33,7 +33,7 @@ describe.skipIf(!romPath)('Pokémon data (OPENSINNOH_NDS_ROM)', () => {
   beforeAll(async () => {
     const out = romSlice();
     report = out.report;
-    const loaded = loadPacks([out.pack], '0.1.0', () => {});
+    const loaded = loadPacks([out.pack], '1.0.0', () => {});
     reg = Object.fromEntries(REGISTRIES.map((r) => [r, loaded.registries[r] ?? new Map()])) as unknown as Registries;
     dex = new Dex(reg);
   }, 120_000);

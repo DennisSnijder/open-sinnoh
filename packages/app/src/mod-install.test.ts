@@ -1,0 +1,121 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { strToU8 } from 'fflate';
+import { loadGamePacks, ENGINE_VERSION } from '@opensinnoh/game';
+import { readPack } from '../../game/test/packs.ts';
+import { characterGltf, MOD_ID, modFiles, modManifest, modZip } from '../../../tests/fixtures/mod.ts';
+import { assetsFromUrls } from './bundled-mods.ts';
+import { checkMod, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
+import { openModsDb } from './mods-db.ts';
+import { bundledAsset, installedMods, modSource } from './pack-source.ts';
+import { strings } from './strings/index.ts';
+
+const S = strings('en');
+const fixture = readPack('fixture');
+const target: ModTarget = { packs: [fixture], engine: ENGINE_VERSION, bundled: ['demo-mod'] };
+
+/** The test mod's files with `edit` applied (a file set to null is left out). */
+function files(edit: Record<string, Uint8Array | null> = {}, manifest = modManifest()): Map<string, Uint8Array> {
+  const all = { ...modFiles(manifest), ...edit };
+  return new Map(Object.entries(all).filter((e): e is [string, Uint8Array] => e[1] !== null));
+}
+
+const json = (v: unknown) => strToU8(JSON.stringify(v));
+const refusal = (f: () => unknown) => {
+  try {
+    f();
+  } catch (e) {
+    if (e instanceof ModRefused) return e.message;
+    throw e;
+  }
+  throw new Error('not refused');
+};
+
+describe('installing a mod from a file', () => {
+  it('reads a .zip with the mod at its root or in one folder, leaving out code and what archivers add', () => {
+    const flat = zipFiles(modZip());
+    expect([...flat.keys()].sort()).toEqual(['data.json', 'models/character.bin', 'models/character.gltf', 'pack.json', 'patches.json']);
+    const extra = { ...modFiles(), 'scripts/quest.ts': strToU8('export default []'), '.DS_Store': strToU8('x'), 'models/.hidden.png': strToU8('x') };
+    const nested = zipFiles(modZip(extra, 'lantern-folk-1.2.0'));
+    expect([...nested.keys()].sort()).toEqual([...flat.keys()].sort());
+    expect(nested.get('models/character.bin')).toEqual(characterGltf().bin);
+  });
+
+  it('checks a good mod against the game and keeps its assets; the game then loads it with the model replaced', () => {
+    const { pack, assets } = checkMod(zipFiles(modZip()), target);
+    expect(pack.manifest).toMatchObject({ id: MOD_ID, version: '1.2.0', author: 'The OpenSinnoh tests', base: 'fixture' });
+    expect([...assets.keys()].sort()).toEqual(['models/character.bin', 'models/character.gltf']);
+    const game = loadGamePacks([fixture, pack]);
+    expect(game.registries.models.get('fixture:MODEL_TABLE' as never)!.gltf).toBe('lantern-folk:models/character.gltf');
+    expect(game.registries.sprites.get('fixture:SPRITE_HELPER' as never)).toEqual({ id: 'fixture:SPRITE_HELPER', model: 'lantern-folk:MODEL_CHARACTER', turns: true, clips: { stand: 'stand', walk: 'walk' } });
+  });
+
+  it('refuses a file that is not a mod, saying why', () => {
+    expect(refusal(() => zipFiles(strToU8('not a zip at all')))).toBe(S.mods.notZip);
+    expect(refusal(() => zipFiles(modZip({ 'data.json': json({}) })))).toBe(S.mods.noManifest);
+    expect(refusal(() => zipFiles(modZip({ 'pack.json': modFiles()['pack.json']!, '../evil.png': strToU8('x') })))).toBe(S.mods.unsafePath('../evil.png'));
+    const big = new Uint8Array(MAX_MOD_MB * 1024 * 1024 + 1);
+    expect(refusal(() => zipFiles(big))).toBe(S.mods.tooLarge(MAX_MOD_MB));
+  });
+
+  it('refuses a bad manifest, a mod for another game, a wrong engine range, and a bundled mod id', () => {
+    expect(refusal(() => checkMod(files({}, modManifest({ version: 'one' })), target))).toBe(S.mods.badManifest('version must be x.y.z'));
+    expect(refusal(() => checkMod(files({ 'pack.json': strToU8('{') }), target))).toMatch(/^Its pack\.json is not right: /);
+    expect(refusal(() => checkMod(files({ 'data.json': strToU8('[') }), target))).toMatch(/^One of its files cannot be read: data\.json: /);
+    expect(refusal(() => checkMod(files({}, modManifest({ base: undefined })), target))).toBe(S.mods.notAMod('Lantern folk'));
+    expect(refusal(() => checkMod(files({}, modManifest({ base: 'platinum' })), target))).toBe(S.mods.otherBase('Lantern folk', 'platinum', 'fixture'));
+    expect(refusal(() => checkMod(files({}, modManifest({ engine: '^0.1.0' })), target))).toBe(S.mods.engine('Lantern folk', '^0.1.0', '1.0.0'));
+    expect(refusal(() => checkMod(files({}, modManifest({ engine: 'soon' })), target))).toBe(S.mods.badManifest('engine "soon" is not a version range'));
+    expect(refusal(() => checkMod(files({}, modManifest({ id: 'demo-mod' })), target))).toBe(S.mods.bundled('Lantern folk'));
+    expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '^0.1.0', other: '*' } })), target))).toBe(S.mods.needsPack('Lantern folk', 'requires missing pack other'));
+  });
+
+  it("refuses records outside the mod's namespace, data the game rejects, and files its records or models name but it lacks", () => {
+    const data = (models: unknown[]) => json({ models });
+    expect(refusal(() => checkMod(files({ 'data.json': data([{ id: 'fixture:MODEL_NEW', gltf: 'lantern-folk:models/character.gltf' }]) }), target))).toBe(
+      S.mods.namespace('Lantern folk', "new models record fixture:MODEL_NEW is outside the mod's namespace (lantern-folk:…)"),
+    );
+    expect(refusal(() => checkMod(files({ 'data.json': data([{ id: 'lantern-folk:MODEL_X', gltf: 7 }]) }), target))).toMatch(/^Lantern folk's data does not fit this game: models lantern-folk:MODEL_X: gltf: /);
+    expect(refusal(() => checkMod(files({ 'data.json': data([{ id: 'lantern-folk:MODEL_X', gltf: 'lantern-folk:models/gone.gltf' }]) }), target))).toBe(S.mods.missingFile('Lantern folk', 'models/gone.gltf'));
+    expect(refusal(() => checkMod(files({ 'models/character.bin': null }), target))).toBe(S.mods.missingFile('Lantern folk', 'models/character.bin'));
+  });
+});
+
+describe('installed mods (lantern-nds-mods)', () => {
+  it('are listed, loadable and serve their files; a new version replaces the old one; removing one deletes its files', async () => {
+    const db = await openModsDb();
+    const installed = await installedMods(async () => [fixture], [], db);
+    const mod = checkMod(zipFiles(modZip()), target);
+    expect(await installed.installs.put(mod)).toBeNull();
+    // Listed for the fixture base and loadable with it.
+    const source = modSource(fixture, [], async () => [], [], installed.list);
+    expect(await source.mods()).toEqual([{ id: MOD_ID, name: 'Lantern folk', version: '1.2.0', author: 'The OpenSinnoh tests', description: modManifest().description, source: 'installed' }]);
+    const packs = await source.load([MOD_ID]);
+    expect(packs.map((p) => p.manifest.id)).toEqual(['fixture', MOD_ID]);
+    expect(() => loadGamePacks(packs)).not.toThrow();
+    // Its files, by AssetRef; another pack's are not its to serve.
+    expect(new Uint8Array(await (await installed.file(MOD_ID, 'models/character.bin'))!.arrayBuffer())).toEqual(characterGltf().bin);
+    expect(await installed.file('fixture', 'models/room.gltf')).toBeUndefined();
+    await expect(installed.file(MOD_ID, 'models/nope.png')).rejects.toThrow('installed mod lantern-folk has no file models/nope.png');
+    // Kept across a reload of the list (a new source on the same database).
+    expect((await (await installedMods(async () => [fixture], [], db)).list()).map((p) => p.manifest.version)).toEqual(['1.2.0']);
+    // A new version replaces it, and its old files go.
+    const next = checkMod(files({ 'models/character.bin': null, 'models/other.bin': characterGltf().bin, 'models/character.gltf': strToU8(characterGltf('other.bin').gltf) }, modManifest({ version: '1.3.0' })), target);
+    expect(await installed.installs.put(next)).toBe('1.2.0');
+    await expect(installed.file(MOD_ID, 'models/character.bin')).rejects.toThrow(/no file/);
+    expect(await installed.file(MOD_ID, 'models/other.bin')).toBeDefined();
+    await installed.installs.remove(MOD_ID);
+    expect(await installed.list()).toEqual([]);
+    expect(await installed.file(MOD_ID, 'models/other.bin')).toBeUndefined();
+    expect((await (await installedMods(async () => [fixture], [], db)).list())).toEqual([]);
+    db.close();
+  });
+
+  it("serves a bundled mod's files from the build by AssetRef", async () => {
+    const assets = assetsFromUrls({ '/packs/my-mod/sprites/a.png': 'data:text/plain,png-bytes' }, [{ ...fixture, manifest: { ...fixture.manifest, id: 'my-mod' } }]);
+    expect([...assets.keys()]).toEqual(['my-mod:sprites/a.png']);
+    expect(await (await bundledAsset('my-mod:sprites/a.png', assets))!.text()).toBe('png-bytes');
+    expect(await bundledAsset('my-mod:sprites/b.png', assets)).toBeUndefined();
+    expect(() => assetsFromUrls({ '/packs/elsewhere/a.png': 'x' }, [fixture])).toThrow(/outside a bundled mod's folder/);
+  });
+});

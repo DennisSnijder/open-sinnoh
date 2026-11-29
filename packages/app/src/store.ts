@@ -61,14 +61,14 @@ export const PACK_DATA_PATH = '@pack-data.json';
 
 export const importKey = (romSha1: string, importerVersion: string): string => `${romSha1}:${importerVersion}`;
 
-function done<T>(req: IDBRequest<T>): Promise<T> {
+export function done<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
   });
 }
 
-function committed(tx: IDBTransaction): Promise<void> {
+export function committed(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
@@ -101,7 +101,7 @@ export async function listImports(db: IDBDatabase): Promise<ImportMeta[]> {
 }
 
 const MIME: Record<string, string> = { json: 'application/json', gltf: 'model/gltf+json', png: 'image/png', ir: 'text/plain' };
-const mimeOf = (path: string) => MIME[path.slice(path.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
+export const mimeOf = (path: string) => MIME[path.slice(path.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
 
 /** Writes files in batches (one transaction each) so a large pack does not sit in one huge transaction. */
 export async function putFiles(db: IDBDatabase, key: string, files: Iterable<[string, Uint8Array]>, batchBytes = 16 * 1024 * 1024): Promise<{ files: number; bytes: number }> {

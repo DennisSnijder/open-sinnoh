@@ -23,12 +23,14 @@ import { setPlaying } from './update-toast.ts';
 import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import { toggleMod, type PackSource } from './pack-source.ts';
+import { folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
+import { storageRefused } from './store.ts';
 import { AutoQuality, readStoredQuality, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
 import { bottomFrame, drawPanel, toOverlayPoint, toPanelPoint, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
 import { mountUi, type InGameUi } from './ui/index.ts';
-import type { AppSettings, DataActions } from './ui/settings.ts';
+import type { AppSettings, DataActions, ModRow } from './ui/settings.ts';
 import { PixelFont } from './ui/pixel-font.ts';
 import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
@@ -133,6 +135,27 @@ function pickFile(accept: string): Promise<File | null> {
     }
   });
 }
+
+/** Opens the system's folder dialog (`webkitdirectory`): the folder's files, or null when the player cancels. */
+function pickFolder(): Promise<File[] | null> {
+  return new Promise((resolve, reject) => {
+    const input = Object.assign(document.createElement('input'), { type: 'file', webkitdirectory: true, hidden: true });
+    const done = (files: File[] | null) => {
+      input.remove();
+      resolve(files);
+    };
+    input.addEventListener('change', () => done(input.files?.length ? [...input.files] : null));
+    input.addEventListener('cancel', () => done(null));
+    document.body.append(input);
+    if (!openFileDialog(input)) {
+      input.remove();
+      reject(new Error(S.rom.dialogRefused));
+    }
+  });
+}
+
+/** Where the browser picks a folder: desktop browsers (phones offer files only, whatever the input asks). */
+const FOLDER_PICKER = 'webkitdirectory' in HTMLInputElement.prototype && !matchMedia('(pointer: coarse)').matches;
 
 export async function mountGame(source: PackSource, opts: GameOptions): Promise<void> {
   splashPhase('graphics');
@@ -880,15 +903,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   /** The mods the packs offer, with whether each is on (read when the game starts and after a change). */
-  let modList: { id: string; name: string; on: boolean }[] = [];
+  let modList: ModRow[] = [];
   const refreshMods = async () => {
-    modList = (await source.mods()).map((m) => ({ id: m.id, name: m.name, on: mods.includes(m.id) }));
+    modList = (await source.mods()).map((m) => ({ ...m, on: mods.includes(m.id) }));
   };
   /**
    * Rebuilds the game from the new pack set at the last save (a new game without one). When the save cannot take the
-   * new set (it still uses a mod turned off: game save.ts `savePackChange`), nothing changes and the error says why.
+   * new set (it still uses a mod turned off: game save.ts `savePackChange`), nothing changes and the error says why
+   * (`kept`: the player's line, given the reason).
    */
-  const setMods = async (next: readonly string[], toggled: { name: string; on: boolean }): Promise<string> => {
+  const setMods = async (next: readonly string[], kept: (why: string) => string): Promise<string> => {
     const save = (await saves.get(SAVE_SLOT)) ?? null;
     const fresh = await open(next, opts.replay ? 1 : randomSeed());
     let result = S.game.newGameStarted;
@@ -898,7 +922,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         result = change.dropped ? S.game.backAtSaveDropped(change.dropped) : S.game.backAtSave;
       } catch (e) {
         fresh.dispose();
-        if (e instanceof PackMismatchError) throw new Error(S.game.modKept(toggled.on, toggled.name, saveImportMessage(e)), { cause: e });
+        if (e instanceof PackMismatchError) throw new Error(kept(saveImportMessage(e)), { cause: e });
         throw e;
       }
     }
@@ -906,8 +930,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (opts.replay) await fresh.game.loadBattleEngine();
     else warmBattleEngine(fresh.game);
     mods = next;
-    const kept = source.remember?.(next);
-    if (kept) console.warn(`the mods that are on were not kept for the next visit: ${kept}`);
+    const notKept = source.remember?.(next);
+    if (notKept) console.warn(`the mods that are on were not kept for the next visit: ${notKept}`);
     const old = session;
     old.game.audioOutput = null;
     session = fresh;
@@ -987,11 +1011,51 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       list: () => modList,
       async set(id, on) {
         const name = modList.find((m) => m.id === id)!.name;
-        const result = await setMods(toggleMod(mods, id, on), { name, on });
+        const result = await setMods(toggleMod(mods, id, on), (why) => S.game.modKept(on, name, why));
         await refreshMods();
         const text = S.game.modToggled(on, name, result);
         // The restart closes the OPTIONS app that asked.
         ui!.notice(text, 'info');
+        return text;
+      },
+      folders: FOLDER_PICKER,
+      async install(from) {
+        try {
+          let files: ModFiles;
+          if (from === 'zip') {
+            const file = await pickFile('.zip,application/zip');
+            if (!file) return '';
+            if (file.size > MAX_MOD_MB * 1024 * 1024) throw new ModRefused(S.mods.tooLarge(MAX_MOD_MB));
+            files = zipFiles(new Uint8Array(await file.arrayBuffer()));
+          } else {
+            const picked = await pickFolder();
+            if (!picked) return '';
+            files = await folderFiles(picked);
+          }
+          const mod = await source.installs.check(files);
+          const { id, name, version } = mod.pack.manifest;
+          if (mods.includes(id)) throw new ModRefused(S.mods.isOn(name));
+          const was = await source.installs.put(mod);
+          await refreshMods();
+          return was === null ? S.mods.installed(name, version) : S.mods.updated(name, was, version);
+        } catch (e) {
+          if (e instanceof ModRefused) throw new Error(S.mods.refused(e.message), { cause: e });
+          if (storageRefused(e)) throw new Error(S.mods.noRoom, { cause: e });
+          throw e;
+        }
+      },
+      async remove(id) {
+        const mod = modList.find((m) => m.id === id)!;
+        // An enabled mod is turned off first, by the save rules (refused while the save still uses it).
+        const result = mod.on ? await setMods(toggleMod(mods, id, false), (why) => S.mods.removeKept(mod.name, why)) : '';
+        try {
+          await source.installs.remove(id);
+        } finally {
+          await refreshMods();
+        }
+        const text = mod.on ? `${S.mods.removed(mod.name)} ${result}` : S.mods.removed(mod.name);
+        // Turning it off restarted the game, which closed the OPTIONS app that asked.
+        if (mod.on) ui!.notice(text, 'info');
         return text;
       },
     },
