@@ -831,6 +831,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Mod state is passed explicitly as JSON** (`step(state, input) → state`); the host keeps it, so it can be saved,
   replayed and restored into a fresh sandbox. Module-level variables live as long as the sandbox and are never
   saved: a fresh context per call would enforce this, but compiling the module every tick costs too much.
+- **Mod Pokétch apps are the only mod code that runs**, each in its own sandbox, with explicit JSON state saved in
+  `PoketchState.appState` (`init`, `step(state, input)`, `view(state)`), so saves, replays and headless runs match. The
+  input is the touch and a read-only snapshot of what a watch could know plus the mod's own flags, vars and objects;
+  nothing else of the game is reachable. The view is checked strictly at the boundary.
+- **A failed mod app is off until the game resets**, with a notice in the player's words; its state stays as the last
+  good step left it and the game goes on. A reset tries it again, so a replay's second run starts as its first did.
+- **Mod apps are given and taken by script ops** (`opensinnoh_give_poketch_app`, `opensinnoh_take_poketch_app`; the
+  DS never removes an app) and may show only in some zones or behind a flag: the side buttons skip them, and the
+  screen moves on when the shown one stops showing. Their code loads before the first tick (`Game.loadModCode`), so
+  a mod app never runs late in the browser; the sandbox's WebAssembly is fetched only when a mod has an app.
+- **Removing a mod drops its Pokétch apps** with their state (as its flags), and a TV interview naming one.
+- **Camera hooks are data**: `Zone.cameraRegions` (a tile rectangle, a `cameras` preset, blend ticks), picked by the
+  renderer from the player's tile; no code hook until a mod needs one. Presentation only: the simulation, saves and
+  replays never see it. Chunks stay built and lit for the zone's own preset (lights are baked in view space), and a
+  blend starts from wherever the camera is, so walking in and out mid-blend never jumps.
 - **One namespace per mod.** A pack with a `base` adds records and labels only under its own id
   (`fogbound-valley:…`); it may replace, patch, remove or override anything. The loader refuses anything else, so a
   mod's flags and vars never clash with the base game's or another mod's, and a save can tell what belongs to it.

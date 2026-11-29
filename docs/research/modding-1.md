@@ -249,6 +249,30 @@ The only place mod code runs.
   unit tests above. With it, the Pokétch app API passes state explicitly (`step(state, tick, info) → state`,
   `view(state)`), and the lazy chunk is about 18 kB of JS plus a 236 kB (gzip) `.wasm`, which `pnpm perf
   --bundle` does not count yet: give it its own budget, like Sentry's, when the app loads it.
+- **Done: mod Pokétch apps and camera regions** (contracts 0.54.0). `poketchApps` records {id, name, code, sheets?,
+  unlockFlag?, zones?}; mod apps follow the 25 base apps in registry order and are skipped by the side buttons outside
+  their zones or without their flag (the screen moves on when the shown one stops showing). The module runs in its own
+  sandbox: `init() → state`, `step(state, input) → state` each tick it is the running app, `view(state)` → the drawable
+  part of `PoketchView`, checked strictly at the boundary; the state is JSON saved in `PoketchState.appState`, so
+  replays, saves and headless runs match. `input` is the LCD touch plus a read-only snapshot: clock, RECORD_STEPS, the
+  party's species and HP, the player's zone and tile, the mod's own flags and vars and the current zone's objects the
+  mod added. A failed call (a throw, a limit, a bad view) turns the app off until the game resets, with a notice; the
+  game goes on. The game loads the code before the first tick (`Game.loadModCode`, `GameOptions.modFiles`); the
+  sandbox is a lazy chunk with its own budget (`sandbox.gzipKB` 260; 249 kB now, almost all the `.wasm`). Scripts
+  give and take an app with `opensinnoh_give_poketch_app` / `opensinnoh_take_poketch_app poketchApp(x:ID)`
+  (register_poketch_app takes a decomp app number, which a mod app has not). An installed mod keeps the `.js` files
+  its apps name (other code is still left out). The Mist Compass (`packs/fogbound-valley/poketch/compass.ts`,
+  original art drawn in code) points to the next shrine stone, then the pond, the way out, and the elder on Route
+  210; it is lent at `Compass_Give` and taken at `Compass_Return`. Camera regions: `Zone.cameraRegions` (a tile
+  rectangle, a `cameras` preset, blend ticks), picked by the renderer from the player's tile; the valley has a closer,
+  turned camera at each shrine stone and a lower one over the pond. Tests: `tests/integration/poketch-mod-app.test.ts`
+  (demo-mod's Tally: its replay `packs/demo-mod/poketch/tally.replay`, the state round trip, 1,000 ticks
+  deterministic, failures turn it off), `packages/menus/src/poketch-mod.test.ts`, `fogbound-compass.rom.test.ts` and
+  `.rom.spec.ts`, `packages/render/src/camera-regions.test.ts`, `fogbound-camera.rom.spec.ts`.
+  **Left:** `opensinnoh build` building app code (now `pnpm build:poketch-apps` strips the types of one-module apps
+  in this repo's packs; bundling imports with esbuild is the CLI's), and `opensinnoh test` giving the game mod files
+  (`GameOptions.modFiles`), so a pack's own `replays/` can run its app (Tally's replay is run by the integration test
+  meanwhile). No code camera hook (Q8: none needed).
 
 ### M5. Later: the original no-ROM demo pack
 
