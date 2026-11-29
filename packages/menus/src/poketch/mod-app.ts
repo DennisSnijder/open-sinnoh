@@ -90,24 +90,24 @@ class ModApp implements PoketchApp {
     }
   }
 
-  /** The app's state as JSON: the saved one, or `init()`'s, stored. */
-  private state(code: PoketchModCode): string {
-    const saved = this.poketch.appState?.[this.app.id];
-    return saved === undefined ? this.store(code.call('init'), 'init') : JSON.stringify(saved);
+  /** The app's state: the saved one, or `init()`'s, stored. */
+  private state(code: PoketchModCode): JsonValue {
+    const saved = this.poketch.appState?.[this.app.id] as JsonValue | undefined;
+    return saved ?? this.store(code.call('init'), 'init');
   }
 
-  /** Stores a state the mod returned (JSON, at most `POKETCH_APP_STATE_CHARS`) and gives its JSON. */
-  private store(v: JsonValue | undefined, fn: string): string {
+  /** Stores a state the mod returned (JSON, at most `POKETCH_APP_STATE_CHARS` of it). */
+  private store(v: JsonValue | undefined, fn: string): JsonValue {
     if (v === undefined) throw new Error(`${fn} returned nothing: it must return the app's state (JSON)`);
-    const json = JSON.stringify(v);
-    if (json.length > POKETCH_APP_STATE_CHARS) throw new Error(`${fn} returned a state of ${json.length} characters of JSON, over the limit of ${POKETCH_APP_STATE_CHARS}`);
+    const chars = JSON.stringify(v).length;
+    if (chars > POKETCH_APP_STATE_CHARS) throw new Error(`${fn} returned a state of ${chars} characters of JSON, over the limit of ${POKETCH_APP_STATE_CHARS}`);
     (this.poketch.appState ??= {})[this.app.id] = v;
-    return json;
+    return v;
   }
 
   step(tick: AppTick): void {
     if (this.off) return;
-    this.run((code) => this.store(code.call('step', JSON.parse(this.state(code)) as JsonValue, modInput(this.ctx, this.app, tick) as unknown as JsonValue), 'step'));
+    this.run((code) => this.store(code.call('step', this.state(code), modInput(this.ctx, this.app, tick) as unknown as JsonValue), 'step'));
   }
 
   /** At the end of each Pokétch tick: the view of the current state, made only when the state changed. */
@@ -115,7 +115,8 @@ class ModApp implements PoketchApp {
     if (this.off) return;
     this.run((code) => {
       const state = this.state(code);
-      if (this.shown?.state !== state) this.shown = { state, layers: toLayers(code.call('view', JSON.parse(state) as JsonValue), this.app) };
+      const json = JSON.stringify(state);
+      if (this.shown?.state !== json) this.shown = { state: json, layers: toLayers(code.call('view', state), this.app) };
     });
   }
 
