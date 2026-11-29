@@ -20,6 +20,7 @@ import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
 import { CameraRegions } from './camera-regions.ts';
+import { keepInBounds } from './camera-bounds.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
 import { capFlash, FlashLimiter } from './flash.ts';
 import { billboardLight, dsVertexLight, lightAt, SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP, type LightTemplate } from './lighting.ts';
@@ -90,6 +91,10 @@ const MAX_BUILDS = 2;
 const VIEW_MARGIN = 4 * TILE;
 
 const lerp3 = (a: Vec3, b: Vec3, t: number): THREE.Vector3 => new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+/** World units an actor flies above its ground this frame (ActorView.altitude), 0 on the ground. */
+export const altitudeAt = (v: ActorView, t: number): number => (v.altitude ? v.altitude.prev + (v.altitude.cur - v.altitude.prev) * t : 0);
+/** Where an actor's sprite stands this frame: between its ticks, raised by its altitude. */
+const spriteAt = (v: ActorView, t: number): THREE.Vector3 => lerp3(v.prev, v.cur, t).setY(lerp3(v.prev, v.cur, t).y + altitudeAt(v, t));
 
 function need<T>(map: ReadonlyMap<Id, T>, id: Id, what: string): T {
   const v = map.get(id);
@@ -1454,8 +1459,8 @@ class Field implements FieldRenderer {
           else if (ghost) this.actors.set(id, ghost);
         }
       }
-      this.drawEmote(v, id, lerp3(v.prev, v.cur, alpha));
-      this.drawBubble(v, id, lerp3(v.prev, v.cur, alpha));
+      this.drawEmote(v, id, spriteAt(v, alpha));
+      this.drawBubble(v, id, spriteAt(v, alpha));
       drawn.push(this.drawActor(v, id, alpha, 'live'));
     }
     const previews = new Set<string>();
@@ -1503,9 +1508,11 @@ class Field implements FieldRenderer {
     const stats: RenderStats['actors'][number] = { key: id, sprite: v.sprite, at: v.cur, visible: v.visible, object: a?.object.uuid ?? null, kind, onScreen: this.onScreen(v) };
     if (!a) return stats;
     const p = lerp3(v.prev, v.cur, alpha);
+    // A flight (ActorView.altitude) raises the sprite; its shadow stays on the ground below.
+    const air = altitudeAt(v, alpha);
     a.object.visible = v.visible;
     if (a.kind === 'model') {
-      a.object.position.copy(p);
+      a.object.position.copy(p).setY(p.y + air);
       // A 3D character in place of a billboard: turned to its facing, its clip at the walk loop's frame.
       if (a.record.turns) a.object.rotation.y = FACING_YAW[v.facing];
       const at = a.clips && modelClipAt(a.clips.byUse, v);
@@ -1527,7 +1534,7 @@ class Field implements FieldRenderer {
     // A turned sprite stands on a wall or the ceiling: no upright plane is behind it, so it keeps the quad's depth.
     a.plain.value = ((roll % 360) + 360) % 360 === 0 ? 0 : 1;
     // The sprite sinks into mud and deep snow (ActorView.sink); its shadow and reflection stay on the ground.
-    const feet = p.clone().setZ(p.z + BILLBOARD_ANCHOR_Z).setY(p.y - (v.sink ?? 0));
+    const feet = p.clone().setZ(p.z + BILLBOARD_ANCHOR_Z).setY(p.y - (v.sink ?? 0) + air);
     this.placeBillboard(a.object, feet, a.record.frameSize);
     if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.playerSprite = { feet, frameSize: a.record.frameSize, visible: v.visible };
     a.anchorZ.value = p.z + BILLBOARD_ANCHOR_Z;
@@ -1550,7 +1557,8 @@ class Field implements FieldRenderer {
     // Include the sprite's width: a hat can extend under a deck before the feet reach it. The frame's outer
     // half tile on each side is margin, not the character: sampled there, the raised floor in the Hearthome
     // east gate's doorway capped the whole sprites of the Route 209 blockade standing on its threshold ramp.
-    const reach = Math.max(0, a.record.frameSize / 2 - TILE / 2);
+    // In the air (a flight), no deck over the ground caps the sprite.
+    const reach = air > 0 ? -1 : Math.max(0, a.record.frameSize / 2 - TILE / 2);
     for (let dx = -reach; dx <= reach; dx += TILE / 2) {
       const x = p.x + dx, z = a.anchorZ.value;
       // The floor of an adjacent raised landing or stair is not an overhead deck.
@@ -1580,7 +1588,7 @@ class Field implements FieldRenderer {
     } else frame = spriteFrame(a.record, v.anim, v.facing, v.animTick, v.pose);
     stats.frame = frame;
     this.frameUv(a.texture, a.record, frame);
-    this.drawReflection(a, v, p);
+    this.drawReflection(a, v, p, air);
     return stats;
   }
 
@@ -1600,10 +1608,11 @@ class Field implements FieldRenderer {
     else a.shadow.scale.set(look.x / SHADOW_BY_PERIOD.day.x, 1, look.z / SHADOW_BY_PERIOD.day.z);
   }
 
-  private drawReflection(a: BillboardActor, v: ActorView, p: THREE.Vector3): void {
+  /** The sprite mirrored in water or ice below it; none while it flies (`air`). */
+  private drawReflection(a: BillboardActor, v: ActorView, p: THREE.Vector3, air: number): void {
     const here = this.behaviourAt(p.x, p.z);
     const reflects = REFLECTS[here] ?? REFLECTS[this.behaviourAt(p.x, p.z + TILE)];
-    a.reflection.visible = v.visible && !this.debug.spritesOnly && reflects !== undefined;
+    a.reflection.visible = v.visible && !this.debug.spritesOnly && reflects !== undefined && air === 0;
     if (!reflects) return;
     const t = this.state.tick % 32;
     const sx = reflects.wobble ? 0.875 + (t < 16 ? t : 32 - t) / 64 : 1;
@@ -1960,6 +1969,11 @@ class Field implements FieldRenderer {
     }
     const aim = target.clone().add(new THREE.Vector3(...view.cameraOffset));
     this.placeCamera(aim, view.cameraDistance ?? 0);
+    // A zone's bounds keep the view on its tiles (Zone.cameraBounds): the target moves so the view stays inside them.
+    if (zone.cameraBounds && !dw && !view.viewCamera) {
+      keepInBounds(this.camera, aim, zone.cameraBounds);
+      this.placeCamera(aim, view.cameraDistance ?? 0);
+    }
     // Enhanced visuals stay out of the Distortion World (its own camera and sky) and the binoculars' view.
     const enhanced = dw || view.viewCamera ? null : this.enhanced;
     if (enhanced) {
@@ -1990,10 +2004,14 @@ class Field implements FieldRenderer {
     if (dw) this.composite.configure(DISTORTION_FOG, false, { edges: this.debug.edges, ids: this.debug.polygonIds }, true);
     // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane.
     else this.composite.configure(view.features?.fog ?? this.weather.fog(), zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());
-    // The angled camera's fog reads linear view depth; at the target it is the DS camera's (composite.ts LinearFog).
-    if (enhanced && this.enhancedCamera) {
+    // The angled camera's fog reads linear view depth; at the target it is the DS camera's (composite.ts LinearFog). A
+    // zone's fog camera (Zone.fogCamera): the fog is that camera's at the same distance from the target, whatever draws.
+    const fogCamera = zone.fogCamera && !dw ? need(this.reg.cameras, zone.fogCamera, 'camera') : null;
+    if (fogCamera || (enhanced && this.enhancedCamera)) {
+      this.camera.updateMatrixWorld();
       const depth = -aim.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
-      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: rec.near, dsFar: rec.far, shift: rec.distance + (view.cameraDistance ?? 0) - depth });
+      const ds = fogCamera ?? rec;
+      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth });
     }
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
