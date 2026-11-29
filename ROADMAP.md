@@ -111,7 +111,8 @@ browser suite pass on the US, the European English and the German game.
 - **Town extras:** the TV's group segments, once groups exist.
 - **Modding 1.0** (plan: docs/research/modding-1.md): script eject to TypeScript, a mod sandbox, mod docs, and Gen 4
   extension points (3D model replacement, mod Pokétch apps, camera hooks), built around the first expansion, the
-  Fogbound Valley. Done: M1, the door into its new map (ref operands, one namespace per mod).
+  Fogbound Valley. Done: M1, the door into its new map (ref operands, one namespace per mod); M2, the quest in
+  TypeScript scripts with its Dragonite static encounter, and mods added to and removed from saves.
 - **HeartGold/SoulSilver** as a second base pack: Johto and Kanto, the Pokégear, Apricorns, its Safari Zone and
   Battle Frontier, with its own checkpoint suite.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement

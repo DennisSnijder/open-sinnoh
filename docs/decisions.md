@@ -792,6 +792,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   new records, no ROM content). Dev-served mods replace bundled ones with the same id.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
+- **A removed mod's zone as the previous zone is no use of it.** A save just out of a mod's zone remembers it as the
+  previous location (decomp FieldOverworldState previous: read only by `get_previous_map_id`, Route 206's Cycling
+  Road check, and overwritten by the next map change) and in the roamers' recent zones; removing the mod sets the
+  previous zone to the player's own (as the clear's continue does) and the roamers' to none, instead of refusing.
 - **A mod change restarts from the last save** when the save takes the new set (Saves: the pack-set rule); when it
   does not, nothing changes and Options says where the save still uses the mod. A new game only without a save. The
   confirm dialog says that turning a mod off drops what it kept in the save.
@@ -805,8 +809,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   legendary), started by `opensinnoh_static_battle` through the same scripted battle as `start_wild_battle`, so
   `get_battle_result` and `check_won_battle` work as for the ROM's. Set values replace the rolls (no draw for them);
   once-only is the script's (a hide flag set after a catch or a win). The legendary kind changes no music: as on the DS
-  the battle music is by species (`battle-music.ts`), so a species without a theme of its own (Dragonite) gets the wild
-  one for now.
+  the battle music is by species (`battle-music.ts`); a record's optional `music` (a sequence) replaces it, so the
+  Fogbound Valley's Dragonite plays the ROM's legendary theme (SEQ_BA_SECRET2, Heatran's and the Kanto birds').
+- **The following Pokémon may react to a scene** (`opensinnoh_party_follower_movement`): a movement that keeps it on
+  its tile (a turn, an emote), played only when one is out and never waited for. A script cannot ask whether one is
+  out: the follower is drawn only, so every script, replay and save plays the same with or without it.
+- **A record's number for the ROM's common scripts** (`opensinnoh_set_var_from_record`): the common scripts read an
+  item or species number from a var, so a mod sets that var from a ref instead of a raw number; a mod's own record has
+  no number and fails loudly there.
+- **A zone's music may follow a flag** (`Zone.altMusic`, decomp SystemFlag_GetAltMusicForHeader, which Platinum uses
+  for the lakes after their guardians): data, not a saved override, so a mod changes a zone's music after a quest
+  with one flag. The ROM's own table is not imported yet.
 - **Mod code runs in QuickJS compiled to WebAssembly** (`packages/sandbox`, quickjs-emscripten), one runtime per
   mod, called synchronously on the tick. A Worker would answer a tick late and SES compartments cannot stop an
   endless loop. Values cross as strict JSON strings; the mod sees only the host functions it is given. No `Date`,
@@ -822,9 +835,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`fogbound-valley:…`); it may replace, patch, remove or override anything. The loader refuses anything else, so a
   mod's flags and vars never clash with the base game's or another mod's, and a save can tell what belongs to it.
 - **Script operands that name a record take refs.** A zone, species, item or trainer operand (`warp`, the bag ops,
-  `give_pokemon`, the static and trainer battles) is a ref (`map(x:ZONE)`) or a number looked up by `sourceIndex`,
-  through one helper (`Runner.record`), so a mod's own records, which have no `sourceIndex`, are reachable and the
-  ROM's scripts keep their numbers.
+  `give_pokemon`, `play_cry`, the Pokémon preview, the eyes-meet music, the static and trainer battles) is a ref
+  (`map(x:ZONE)`) or a number looked up by `sourceIndex`, through one helper (`Runner.record`), so a mod's own
+  records, which have no `sourceIndex`, are reachable and the ROM's scripts keep their numbers. One list (vm
+  `REF_OPERANDS`) names those operands: the runner refuses a ref anywhere else, and the script builder types only
+  those operands to take a ref, of their kind.
 - **The first expansion reuses whole ROM chunks by id.** `packs/fogbound-valley` builds its zone from a ROM chunk
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until

@@ -122,18 +122,20 @@ The visible goal: the whole expansion, playable on an existing save.
   kept in `lantern-nds:mods`. Fixture: demo-mod's hollow Burrowbit (set moves, a held item), caught and defeated in
   two replays. ROM: a save beside the valley's elder loads without the expansion, one in the valley does not; the
   browser spec `mod-saves.rom.spec.ts` turns it on over a save, reloads, and is refused turning it off in the valley.
-  Left: the quest's `Dragonite_Battle` onto a `staticEncounters` record (its moves and held item are the owner's
-  pick, Q6) through `s.opensinnohStaticBattle`. Open: the valley as the
-  previous zone (`GameState.previousZone`) keeps a save tied to the expansion until the player's next warp, and the
-  legendary kind gives no music of its own (by species, as the DS).
+  The quest's `Dragonite_Battle` is the `staticEncounters` record `fogbound-valley:DRAGONITE` (Lv. 50; Dragon Rush,
+  Aqua Tail, Thunder Punch, Roost; a Lum Berry; legendary) through `s.opensinnohStaticBattle`, with the record's own
+  battle music (`music`: SEQ_BA_SECRET2, the ROM's legendary theme). A removed mod's zone as the previous zone (just
+  out of the valley) no longer ties the save to it: the previous zone becomes the player's own.
 - **Done: writing scripts in TypeScript** (`packages/script`, `@opensinnoh/script`; its README has a short example
   on fixture ids). A pack's `scripts/*.ts` each `export default [label('x:Quest', (s) => { … }), …]` (helpers in a
   subfolder); `pnpm opensinnoh build <pack>` writes `scripts.ir` (files in name order, labels in export order, a
   generated header; it refuses to replace a hand-written one), and `opensinnoh dev` rebuilds it when a script
-  changes (through Vite's `ssrLoadModule`, so edited imports are fresh). Every op is a method (`lock_all` →
-  `s.lockAll()`) generated from `vm/src/data/commands.json` by `packages/script/tools/gen-ops.ts`, typed by operand
+  changes (through Vite's `ssrLoadModule`, so edited imports are fresh); it also builds every pack's scripts when it
+  starts, before it serves packs.json, and refuses packs.json while a pack's last build failed. Every op is a method
+  (`lock_all` → `s.lockAll()`) generated from `vm/src/data/commands.json` by `packages/script/tools/gen-ops.ts`, typed by operand
   kind: `text(id)`, `flag(id)`, `variable(id)`, `movement(id)`, `label(id)` refs, a var or a number for var-or-value
-  operands (which also take `map`/`species`/`item`/`trainer` refs, for M1's ref operands), conditions as
+  operands (only those vm `REF_OPERANDS` lists also take a `map`/`species`/`item`/`trainer` ref, of their kind; the
+  same list makes the runner refuse a ref anywhere else), conditions as
   `'eq'` etc. `s.if(cond, then, else?)` and `s.switch(var, cases, else?)` emit `check_flag` / `compare_var_to_*` and
   `go_to_if` with generated labels (`x:Quest/1`); ends left open meet at the next command. The builder checks
   operand kinds and counts, int ranges, unreachable commands and labels that run past their end at run time too
@@ -146,12 +148,15 @@ The visible goal: the whole expansion, playable on an existing save.
   east) are read in the tale's order (the day runs backward), and an optional Galactic Grunt (a mod trainer record of
   a ROM class) can be battled. The Stone of Dawn plays the finale with ops that exist today: the cry, `scr_cmd_29f`'s
   rumble and camera shake, emotes, `SEQ_EV_LEGEND`, a free-camera pan to the pond, a white flash and the Pokémon
-  preview; after the battle the weather clears (`scr_cmd_0c3`) and the map's onTransition keeps it clear. The elder
+  preview; the following Pokémon, if one is out, starts at the roar and turns to the pond
+  (`opensinnoh_party_follower_movement`, drawn only); after the battle the weather clears (`scr_cmd_0c3`), the map's
+  onTransition keeps it clear, and the valley's music turns calm (`Zone.altMusic` on `FLAG_VALLEY_CALM`:
+  SEQ_D_LAKE, the lakes' music after their guardians). The cry, the preview, the Grunt's eyes-meet music and the
+  Draco Plate name their records by ref (`opensinnoh_set_var_from_record` for the common script's item var). The elder
   takes the Compass back (`Compass_Return`) and gives a Draco Plate. One saved var (`VAR_FOGBOUND_QUEST`, 0–7)
   carries the progress; the exit coord has its own map var. Platinum has no Dragonite overworld sprite, so the
   Dragonite is shown through the preview window and met again at a bg event on the pond after a run or a blackout.
-  The battle is `start_legendary_battle` Lv. 50 in one label (`Dragonite_Battle`) until the static encounter op
-  lands. ROM tests: text widths in the ROM font, object placement on the chunk, the whole quest and the optional
+  ROM tests: text widths in the ROM font, object placement on the chunk, the whole quest and the optional
   Grunt as replays with a reload and leaving and coming back.
 - Packages: vm (op), contracts, battle (`wildMon`), game (pack-set rule, record schema), app (setMods messages),
   packs.
