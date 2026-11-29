@@ -46,6 +46,27 @@ describe('record validators', () => {
     expect(refs).toContainEqual({ severity: 'error', location: 'areas fixture:AREA_INDOOR light', message: 'unknown lights fixture:NO_LIGHT' });
   });
 
+  it('check static encounters (0.51.0): refs, 1–4 distinct set moves, IVs 0–31, true-only flags', () => {
+    const mod = (edit: (r: Record<string, unknown>) => void) => {
+      const pack = structuredClone(readPack('demo-mod'));
+      edit(pack.registries.staticEncounters![0] as unknown as Record<string, unknown>);
+      return () => loadGamePacks([readPack('fixture'), pack]);
+    };
+    expect(loadGamePacks([readPack('fixture'), readPack('demo-mod')]).registries.staticEncounters.get('demo-mod:STATIC_BURROWBIT')).toMatchObject({ level: 6, legendary: true });
+    expect(mod((r) => (r.moves = []))).toThrow(/staticEncounters demo-mod:STATIC_BURROWBIT: .*moves has 0 entries \(1–4\)/);
+    expect(mod((r) => (r.moves = Array(5).fill('fixture:MOVE_BOP')))).toThrow(/moves has 5 entries/);
+    expect(mod((r) => (r.moves = ['fixture:MOVE_BOP', 'fixture:MOVE_BOP']))).toThrow(/moves has duplicates/);
+    expect(mod((r) => (r.level = 101))).toThrow(/staticEncounters demo-mod:STATIC_BURROWBIT: level/);
+    expect(mod((r) => (r.legendary = false))).toThrow(/legendary: expected one of true/);
+    expect(mod((r) => (r.ivs = { hp: 32, attack: 0, defense: 0, speed: 0, spAttack: 0, spDefense: 0 }))).toThrow(/ivs\.hp/);
+    const refs = checkReferences(loadGamePacks([readPack('fixture'), (() => {
+      const pack = structuredClone(readPack('demo-mod'));
+      (pack.registries.staticEncounters![0] as unknown as Record<string, unknown>).heldItem = 'fixture:ITEM_NONE';
+      return pack;
+    })()]));
+    expect(refs).toContainEqual({ severity: 'error', location: 'staticEncounters demo-mod:STATIC_BURROWBIT heldItem', message: 'unknown items fixture:ITEM_NONE' });
+  });
+
   it('accept model-object sprites (model id or null) and check their model ref', () => {
     const asModel = (model: unknown) =>
       withRecord('sprites', 'fixture:SPRITE_HERO', (r) => {

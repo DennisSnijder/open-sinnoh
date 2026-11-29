@@ -1302,6 +1302,25 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     },
   ),
   distortionRooms: distortionRoom,
+  // 0.51.0: a pack's scripted wild battle (opensinnoh_static_battle). Set moves: 1–4, no repeats.
+  staticEncounters: obj(
+    {
+      id,
+      species: ref('species'),
+      level: int(1, 100),
+      form: opt(int(0, 63)),
+      moves: opt(arr(ref('moves'))),
+      heldItem: opt(ref('items')),
+      ivs: opt(obj(Object.fromEntries(STATS.map((s) => [s, int(0, 31)])))),
+      shiny: opt(lit(true)),
+      legendary: opt(lit(true)),
+    },
+    (v) => {
+      const moves = v.moves as string[] | undefined;
+      if (moves && (moves.length < 1 || moves.length > 4)) return `moves has ${moves.length} entries (1–4)`;
+      return moves && new Set(moves).size !== moves.length ? 'moves has duplicates' : undefined;
+    },
+  ),
   battleAnimData: obj({ id, positions: arr(arr(arr(ivec3))), axes: arr(arr(arr(ivec3))), backgrounds: arr(ref('ui2d')), statChange: arr(ref('ui2d')) }),
   aiScripts: obj(
     {

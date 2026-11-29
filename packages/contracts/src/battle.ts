@@ -78,6 +78,12 @@ export interface WildSpec {
    * player's OT id (core `shinyPid`), the IVs random.
    */
   shiny?: true;
+  /** 0.51.0. Set moves (a `staticEncounters` record's), PP full, instead of the level-up moves. */
+  moves?: Id[];
+  /** 0.51.0. The held item instead of the wild roll (no draw). */
+  heldItem?: Id;
+  /** 0.51.0. Set IVs instead of the rolled ones (the PID is still rolled). */
+  ivs?: Stats;
 }
 
 /** What `FieldHost.startBattle` asks for. */

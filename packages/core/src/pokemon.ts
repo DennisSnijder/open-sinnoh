@@ -477,10 +477,10 @@ export interface Trainer {
  * A wild or gift Pokémon (decomp Pokemon_InitWith with random PID and IVs; Pokemon_SetCatchData sets the
  * player as OT, the ball and the met data). Wild held items are rolled by the caller (`rollWildHeldItem`).
  */
-export function createRandomPokemon(dex: Dex, rng: Rng, o: { species: Id; form?: number; level: number; trainer: Trainer; ball: Id; met: MetData; heldItem?: Id | null; pid?: number }): Pokemon {
+export function createRandomPokemon(dex: Dex, rng: Rng, o: { species: Id; form?: number; level: number; trainer: Trainer; ball: Id; met: MetData; heldItem?: Id | null; pid?: number; ivs?: Stats; moves?: Id[] }): Pokemon {
   const pid = o.pid ?? randomPid(rng);
-  const ivs = randomIvs(rng);
-  return createPokemon(dex, { species: o.species, form: o.form ?? 0, level: o.level, pid, ivs, ...o.trainer, ball: o.ball, met: o.met, heldItem: o.heldItem ?? null });
+  const ivs = o.ivs ?? randomIvs(rng);
+  return createPokemon(dex, { species: o.species, form: o.form ?? 0, level: o.level, pid, ivs, ...o.trainer, ball: o.ball, met: o.met, heldItem: o.heldItem ?? null, ...(o.moves ? { moves: o.moves } : {}) });
 }
 
 /** Decomp Pokemon_GiveHeldItem: 45% none, 50% common, 5% rare (CompoundEyes: 20/60/20). */

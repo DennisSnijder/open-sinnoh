@@ -13,7 +13,7 @@ export type Schema =
   | { t: 'int'; min?: number; max?: number }
   | { t: 'num' }
   | { t: 'bool' }
-  | { t: 'lit'; values: readonly (string | number)[] }
+  | { t: 'lit'; values: readonly (string | number | boolean)[] }
   | { t: 'id' }
   | { t: 'ref'; to: RefTarget }
   | { t: 'arr'; of: Schema }
@@ -29,7 +29,7 @@ export const str = (re?: RegExp): Schema => (re ? { t: 'str', re } : { t: 'str' 
 export const int = (min?: number, max?: number): Schema => ({ t: 'int', ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) });
 export const num: Schema = { t: 'num' };
 export const bool: Schema = { t: 'bool' };
-export const lit = (...values: (string | number)[]): Schema => ({ t: 'lit', values });
+export const lit = (...values: (string | number | boolean)[]): Schema => ({ t: 'lit', values });
 export const id: Schema = { t: 'id' };
 export const ref = (to: RefTarget): Schema => ({ t: 'ref', to });
 export const arr = (of: Schema): Schema => ({ t: 'arr', of });
@@ -102,7 +102,7 @@ function valid(s: Schema, v: unknown): boolean {
     case 'bool':
       return typeof v === 'boolean';
     case 'lit':
-      return s.values.includes(v as string | number);
+      return s.values.includes(v as string | number | boolean);
     case 'id':
     case 'ref':
       return typeof v === 'string' && isId(v);
@@ -162,7 +162,7 @@ function explain(s: Schema, v: unknown, path: string): void {
       if (typeof v !== 'boolean') fail();
       return;
     case 'lit':
-      if (!s.values.includes(v as string | number)) fail();
+      if (!s.values.includes(v as string | number | boolean)) fail();
       return;
     case 'id':
     case 'ref':

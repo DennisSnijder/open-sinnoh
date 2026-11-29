@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type AppRequest, type Battle, type BattleDeps, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
+import { dexOf, type AppRequest, type Battle, type BattleDeps, type BattleSetup, type BattleView, type InputFrame, type WildSpec } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ballModifier, CAUGHT, catchShakes, type BallContext } from './catch.ts';
 import { createBattle } from './index.ts';
@@ -34,8 +34,8 @@ const bag = (items: Record<string, number>) => {
   return b;
 };
 
-function battle(party: Pokemon[], wild: { species: string; level: number }, seed: number, more: Partial<BattleDeps> = {}, log = new CountingStubLog(() => {})): Battle {
-  const setup: BattleSetup = { kind: 'wild', trainers: [], wild: [{ species: f(wild.species), level: wild.level }], background: null, terrain: null, time: 'day' };
+function battle(party: Pokemon[], wild: { species: string; level: number } & Omit<WildSpec, 'species' | 'level'>, seed: number, more: Partial<BattleDeps> = {}, log = new CountingStubLog(() => {})): Battle {
+  const setup: BattleSetup = { kind: 'wild', trainers: [], wild: [{ ...wild, species: f(wild.species) }], background: null, terrain: null, time: 'day' };
   return createBattle(setup, {
     registries,
     party,
@@ -172,6 +172,20 @@ describe('catching (fixture pack)', () => {
     expect(result!.bag.balls).toEqual([{ item: f('ITEM_CAPTURE_ORB'), count: 99 - throws }]);
     expect(messages).toContain('Name the new\nSkylet?');
     expect(log.report().map((s) => s.key)).not.toContain('battle:pokedex-entry');
+  });
+
+  it('a static encounter\'s set moves, held item and IVs (contracts WildSpec 0.51.0): the caught Pokémon has exactly those', () => {
+    const ivs = { hp: 1, attack: 2, defense: 3, speed: 4, spAttack: 5, spDefense: 6 };
+    const moves = [f('MOVE_DIG_PAW'), f('MOVE_BARK_SHIELD')];
+    const { result } = throwUntilDone(battle([mon('SPECIES_MOSSLET', 30)], { species: 'SPECIES_SKYLET', level: 3, moves, heldItem: f('ITEM_TONIC'), ivs }, 1));
+    const caught = result!.caught!.mon;
+    expect(caught.moves).toEqual(moves);
+    expect(caught.ppUps).toEqual([0, 0]);
+    expect([caught.heldItem, caught.ivs]).toEqual([f('ITEM_TONIC'), ivs]);
+    // Without them: the level-up moves and the rolled IVs.
+    const plain = throwUntilDone(battle([mon('SPECIES_MOSSLET', 30)], { species: 'SPECIES_SKYLET', level: 3 }, 1)).result!.caught!.mon;
+    expect(plain.moves).not.toEqual(moves);
+    expect(plain.ivs).not.toEqual(ivs);
   });
 
   it('YES to the nickname question opens the naming screen; its name is the caught Pokémon\'s', () => {
