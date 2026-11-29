@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readPackFolder, type PackData } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { checkReferences, createGame, gameDriver, loadGamePacks, runReplay } from '@opensinnoh/game';
+import { checkReferences, createGame, gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romSlice } from '../rom.ts';
@@ -31,6 +31,11 @@ describe.skipIf(!romPath)('Fogbound Valley expansion (OPENSINNOH_NDS_ROM)', () =
     expect(result.ok).toBe(true);
     expect(result.roundTrip).toBe('identical');
     return g;
+  };
+  /** The game's save once the field is idle (the elder turns about). */
+  const saved = (g: ReturnType<typeof createGame>) => {
+    for (let i = 0; i < 300 && !g.canSave(); i++) g.advance(1);
+    return g.save();
   };
 
   it('checks clean against the base: every ref of its records and labels resolves', () => {
@@ -55,6 +60,15 @@ until idle
 +0 assert position platinum:MAP_HEADER_ROUTE_210_NORTH 548 525
 `);
     expect(g.state.player.zone).toBe('platinum:MAP_HEADER_ROUTE_210_NORTH');
+    // Saved beside the elder, the save loads without the expansion (nothing in it is the expansion's): the elder's
+    // saved place goes with it. And back with it on, the save takes it again.
+    const save = saved(g);
+    expect(save.state.objects.some((o) => o.localId === 100)).toBe(true);
+    const vanilla = createGame({ packs: [base], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
+    expect(vanilla.load(structuredClone(save))).toMatchObject({ removed: [`${MOD}@0.1.0`] });
+    expect(vanilla.state.objects.some((o) => o.localId === 100)).toBe(false);
+    const again = createGame({ packs: [base, mod], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
+    expect(again.load(saved(vanilla))).toMatchObject({ added: [`${MOD}@0.1.0`] });
   });
 
   it('after it the player walks into the valley and back out beside the elder', async () => {
@@ -84,5 +98,10 @@ until idle
 +0 assert facing player right
 `);
     expect(g.state.weather).toBe('platinum:OVERWORLD_WEATHER_FOG');
+    // The valley is the zone the player came from: a save here still uses the expansion and does not load without it.
+    const vanilla = createGame({ packs: [base], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
+    const save = saved(g);
+    expect(() => vanilla.load(structuredClone(save))).toThrow(PackMismatchError);
+    expect(() => vanilla.load(structuredClone(save))).toThrow(/the save still uses fogbound-valley$/);
   });
 });
