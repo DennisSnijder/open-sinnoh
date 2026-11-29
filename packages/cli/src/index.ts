@@ -171,7 +171,8 @@ export async function main(argv: readonly string[]): Promise<number> {
 // Run as a script (a file URL on every OS: `file:///D:/…` on Windows).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then(
-    (code) => process.exit(code),
+    // Exit once stdout has drained: a pipe takes large JSON (check on Platinum) in several writes.
+    (code) => process.stdout.write('', () => process.exit(code)),
     (e: Error) => {
       process.stderr.write(`opensinnoh: ${e.message}\n`);
       process.exit(1);
