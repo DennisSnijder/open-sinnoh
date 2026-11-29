@@ -222,7 +222,7 @@
 .os-row .desc { color: var(--os-muted); }
 .os-row[aria-disabled="true"] { cursor: default; }
 .os-row[aria-disabled="true"] .lab { color: var(--os-ink-off); }
-.os-row.is-muted .lab { color: var(--os-ink-off); }
+.os-row.is-muted .lab { color: var(--os-muted); }
 .os-row:is(.is-cursor, :has(:focus-visible)) { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
 .os-row:is(.is-cursor, :has(:focus-visible)) > .cur { visibility: visible; }
 /* d-pad: the description lives in the box under the list; touch: inline under the label. */
