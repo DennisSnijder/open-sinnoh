@@ -181,7 +181,10 @@ The only place mod code runs.
   module exports `step(tick, info)` and `view()`, where `view()` returns the drawable part of `PoketchView` (its
   own `ui2d` sheets, text, bitmap, targets, `info`), and `info` is a read-only snapshot (party species and HP,
   clock, steps, zone). State lives in the app (RAM only, as the DS apps' memory); no draws from the game's
-  streams. The expansion's example: a small app tied to the quest.
+  streams. The expansion's example: the Mist Compass, which points toward the next shrine stone. The elder lends
+  it when the quest starts and takes it back in the epilogue (decided), so a mod app can be removed again as well as
+  given, and it shows only on Route 210 and in the valley (`zones?` on the record). The quest's
+  `Compass_Give`/`Compass_Return` labels and `FLAG_HAS_COMPASS` are its seams.
 - **Camera hooks**: data first: `Zone.cameraRegions` (a tile rectangle, a `cameras` preset, blend ticks),
   picked in the renderer from the player's tile, as the Distortion World camera is computed today. A code hook
   (`camera(view) → preset`) only if a mod needs more (Q8). The expansion's example: a lower, closer camera
