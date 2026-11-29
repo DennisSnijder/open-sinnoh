@@ -1,5 +1,5 @@
 // Shared by the expansion's scripts (a subfolder: `opensinnoh build` compiles only scripts/*.ts).
-import { flag, species, text, variable, type Script, type Text } from '@opensinnoh/script';
+import { encounter, flag, item, species, text, variable, type Script, type Text } from '@opensinnoh/script';
 
 export const t = (name: string) => text(`fogbound-valley:${name}`);
 export const f = (name: string) => flag(`fogbound-valley:${name}`);
@@ -22,11 +22,9 @@ export const Q = { SENT: 1, FOUND: 2, DUSK: 3, NOON: 4, AWAKE: 5, DONE: 6, REWAR
 export const CELESTIC = pv('VAR_CELESTIC_TOWN_STATE');
 
 export const DRAGONITE = species('platinum:SPECIES_DRAGONITE');
-/** SPECIES_DRAGONITE by number, for play_cry and draw_pokemon_preview (they take no species ref yet). */
-export const DRAGONITE_NUMBER = 149;
-export const DRAGONITE_LEVEL = 50;
-/** ITEM_DRACO_PLATE by number: set_var_from_value takes no item ref (the test checks the bag). */
-export const DRACO_PLATE = 311;
+/** The dragon's battle (data.json `staticEncounters`): Lv. 50, its set moves, a Lum Berry, the legendary music. */
+export const DRAGONITE_ENCOUNTER = encounter('fogbound-valley:DRAGONITE');
+export const DRACO_PLATE = item('platinum:ITEM_DRACO_PLATE');
 
 /** ROM sounds and music by sequence number (`sequences` sourceIndex). */
 export const SE_SELECT = 1500; // SEQ_SE_DP_SELECT, the talk blip

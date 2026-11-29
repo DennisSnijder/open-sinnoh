@@ -55,7 +55,8 @@
     { "id": "fogbound-valley:FLAG_HIDE_CORWIN_VALLEY", "initial": false, "scope": "saved" },
     { "id": "fogbound-valley:FLAG_HIDE_CORWIN_ROUTE_210", "initial": true, "scope": "saved" },
     { "id": "fogbound-valley:FLAG_HIDE_GRUNT", "initial": false, "scope": "saved" },
-    { "id": "fogbound-valley:FLAG_HAS_COMPASS", "initial": false, "scope": "saved" }
+    { "id": "fogbound-valley:FLAG_HAS_COMPASS", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_VALLEY_CALM", "initial": false, "scope": "saved" }
   ],
   "vars": [
     { "id": "fogbound-valley:VAR_FOGBOUND_QUEST", "initial": 0, "scope": "saved" },
@@ -68,7 +69,8 @@
     { "id": "fogbound-valley:MV_FaceWest", "steps": [{ "op": "face_west", "count": 1 }] },
     { "id": "fogbound-valley:MV_CameraToPond", "steps": [{ "op": "walk_slow_west", "count": 4 }, { "op": "walk_slow_south", "count": 2 }, { "op": "delay_32", "count": 1 }] },
     { "id": "fogbound-valley:MV_CameraBack", "steps": [{ "op": "walk_normal_north", "count": 2 }, { "op": "walk_normal_east", "count": 4 }] },
-    { "id": "fogbound-valley:MV_GruntStartled", "steps": [{ "op": "emote_double_exclamation_mark", "count": 1 }, { "op": "walk_on_spot_fast_south", "count": 2 }] }
+    { "id": "fogbound-valley:MV_GruntStartled", "steps": [{ "op": "emote_double_exclamation_mark", "count": 1 }, { "op": "walk_on_spot_fast_south", "count": 2 }] },
+    { "id": "fogbound-valley:MV_FollowerStartled", "steps": [{ "op": "emote_exclamation_mark", "count": 1 }, { "op": "walk_on_spot_fast_west", "count": 2 }, { "op": "face_west", "count": 1 }] }
   ],
   "trainers": [
     {
@@ -89,6 +91,17 @@
       "encounterBgm": "platinum:SEQ_EYE_GINGA"
     }
   ],
+  "staticEncounters": [
+    {
+      "id": "fogbound-valley:DRAGONITE",
+      "species": "platinum:SPECIES_DRAGONITE",
+      "level": 50,
+      "moves": ["platinum:MOVE_DRAGON_RUSH", "platinum:MOVE_AQUA_TAIL", "platinum:MOVE_THUNDER_PUNCH", "platinum:MOVE_ROOST"],
+      "heldItem": "platinum:ITEM_LUM_BERRY",
+      "legendary": true,
+      "music": "platinum:SEQ_BA_SECRET2"
+    }
+  ],
   "matrices": [{ "id": "fogbound-valley:MATRIX_VALLEY", "width": 1, "height": 1, "chunks": ["platinum:chunk/444"] }],
   "zones": [
     {
@@ -101,6 +114,7 @@
       "follow": "allow",
       "weather": "platinum:OVERWORLD_WEATHER_FOG",
       "music": { "day": "platinum:SEQ_CITY04_D", "night": "platinum:SEQ_CITY04_N" },
+      "altMusic": { "flag": "fogbound-valley:FLAG_VALLEY_CALM", "music": "platinum:SEQ_D_LAKE" },
       "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
       "battleBackground": "platinum:BACKGROUND_FOREST",
       "mapScripts": {

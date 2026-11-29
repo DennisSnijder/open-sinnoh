@@ -2,13 +2,14 @@
  * The Fogbound Valley expansion (packs/fogbound-valley), headless (OPENSINNOH_NDS_ROM): its records check clean
  * against the imported base and its text fits the DS message box; the valley's objects stand on reachable tiles of
  * the ROM chunk; on Route 210 north the elder only hints before the Celestic Town story is over; after it the
- * quest plays from his tale to the Dragonite and the reward, its progress survives a save and a reload, and the
- * valley keeps its state when the player leaves and comes back.
+ * quest plays from his tale to the Dragonite (its static encounter: level, set moves, held item, battle music; the
+ * following Pokémon starting at the roar) and the reward, the valley's music turns calm, its progress survives a
+ * save and a reload, and the valley keeps its state when the player leaves and comes back.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { readPackFolder, type Id, type PackData } from '@opensinnoh/core';
+import { readPackFolder, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
 import { checkReferences, createGame, gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
@@ -75,9 +76,9 @@ describe.skipIf(!romPath)('Fogbound Valley expansion (OPENSINNOH_NDS_ROM)', () =
     ({ pack: base } = romSlice());
   }, 60_000);
 
-  const play = async (replay: string) => {
+  const play = async (replay: string, beforeLine?: (g: ReturnType<typeof createGame>, line: ReplayLine) => void) => {
     const g = createGame({ packs: [base, mod], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
-    const result = await runReplay(gameDriver(g), replay, { registries: g.registries, seed: 1 });
+    const result = await runReplay(gameDriver(g), replay, { registries: g.registries, seed: 1, ...(beforeLine ? { beforeLine: (line: ReplayLine) => void beforeLine(g, line) } : {}) });
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
     expect(result.roundTrip).toBe('identical');
@@ -159,9 +160,12 @@ until idle
   });
 
   it('the quest: the tale, Corwin, the stones in order, the dragon (run, then caught), the mist lifts, the reward', async () => {
-    const g = await play(`
+    /** The music of each battle, when the replay's first battle action runs in it. */
+    const battleMusic: (Id | null)[] = [];
+    const g = await play(
+      `
 set var platinum:VAR_CELESTIC_TOWN_STATE 2
-party 0 platinum:SPECIES_GARCHOMP 70 platinum:MOVE_DRAGON_CLAW platinum:MOVE_EARTHQUAKE
+party 0 platinum:SPECIES_INFERNAPE 70 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT
 give item platinum:ITEM_MASTER_BALL 1
 ${ENTER}
 ${walk(['up', 16, 13], ['right', 20, 13])}
@@ -185,6 +189,7 @@ ${talk}
 advance message
 until message
 +0 assert text ${MOD}:Text_Roar 0
++0 assert state partyFollower.facing "left"
 advance message
 until message
 +0 assert text ${MOD}:Text_CorwinLook 0
@@ -241,12 +246,28 @@ until idle
 +0 assert flag ${MOD}:FLAG_HAS_COMPASS false
 +0 assert map ${VALLEY}
 +0 assert state weather "platinum:OVERWORLD_WEATHER_CLEAR"
-`);
++0 assert flag ${MOD}:FLAG_VALLEY_CALM true
+`,
+      (g, line) => {
+        if ((line.action.type === 'battle' || line.action.type === 'battle-catch') && g.state.party.length === 1) battleMusic.push(g.sound.currentBgm());
+      },
+    );
+    // The Dragonite's battle music is its static encounter's (the legendary theme), the first time and after the run
+    // (in both of the replay's runs).
+    expect(battleMusic).toEqual(Array(4).fill('platinum:SEQ_BA_SECRET2'));
+    // The valley's calm music now, day and night (its altMusic, by the flag the battle's end sets).
+    g.advance(120);
+    expect(g.sound.fieldBgm(VALLEY as Id)).toBe('platinum:SEQ_D_LAKE');
+    expect(g.sound.currentBgm()).toBe('platinum:SEQ_D_LAKE');
     // The valley after the tale: clear skies, Corwin and the Grunt gone, the stones still there.
-    expect(g.world.view().actors.map((a) => a.localId).sort((a, b) => a - b)).toEqual([3, 4, 5, 255]);
+    // (256: the following Pokémon, the Infernape.)
+    expect(g.world.view().actors.map((a) => a.localId).sort((a, b) => a - b)).toEqual([3, 4, 5, 255, 256]);
     expect(Object.values(g.state.bag).flat().filter((slot) => slot.item === 'platinum:ITEM_DRACO_PLATE')).toEqual([{ item: 'platinum:ITEM_DRACO_PLATE', count: 1 }]);
     const dragonite = g.state.party[1]!;
     expect(dragonite.level).toBe(50);
+    // The static encounter's set moves and held item (caught at once: the Lum Berry is still held).
+    expect(dragonite.moves).toEqual(['platinum:MOVE_DRAGON_RUSH', 'platinum:MOVE_AQUA_TAIL', 'platinum:MOVE_THUNDER_PUNCH', 'platinum:MOVE_ROOST']);
+    expect(dragonite.heldItem).toBe('platinum:ITEM_LUM_BERRY');
     expect(g.state.flags[`${MOD}:FLAG_HIDE_CORWIN_ROUTE_210` as Id]).toBe(false);
     // In the valley the save still uses the expansion (where the player stands, the caught Dragonite's met zone):
     // it does not load without it.
@@ -254,6 +275,23 @@ until idle
     const save = saved(g);
     expect(() => vanilla.load(structuredClone(save))).toThrow(PackMismatchError);
     expect(() => vanilla.load(structuredClone(save))).toThrow(/the save still uses fogbound-valley$/);
+  }, 120_000);
+
+  it('just out of the valley, the save loads without the expansion: the previous zone becomes Route 210', async () => {
+    const g = await play(`
+set var platinum:VAR_CELESTIC_TOWN_STATE 2
+party 0 platinum:SPECIES_GARCHOMP 70 platinum:MOVE_DRAGON_CLAW platinum:MOVE_EARTHQUAKE
+${ENTER}
++0 press down
+until state player.zone "${ROUTE}"
++0 release down
+until idle
+`);
+    const save = saved(g);
+    expect(save.state.previousZone).toBe(VALLEY);
+    const vanilla = createGame({ packs: [base], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
+    expect(vanilla.load(structuredClone(save))).toMatchObject({ removed: [`${MOD}@${mod.manifest.version}`] });
+    expect([vanilla.state.player.zone, vanilla.state.previousZone]).toEqual([ROUTE, ROUTE]);
   }, 120_000);
 
   it('the optional Grunt: battled and gone for good; leaving mid-quest keeps the valley as it was', async () => {
