@@ -62,7 +62,7 @@ test.beforeAll(async ({ browser }, info) => {
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
   await waitForScene(page);
-  expect(await page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['platinum', MOD]);
+  expect(await page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['platinum', 'hgss', MOD]);
 });
 
 test.afterAll(async () => {
