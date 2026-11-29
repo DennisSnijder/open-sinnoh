@@ -114,6 +114,17 @@ The visible goal: the whole expansion, playable on an existing save.
   player's zone, a party Pokémon's met zone, items), and the mod's own flags and vars are dropped with a notice
   in the confirm dialog (Q5). The base pack and any mod still present must match as today; a mod's version
   may change within its major (Q5).
+- **Done: the engine side of the encounter and mod saves.** `staticEncounters` records and the `encounter(x:ID)` ref,
+  started by the engine-owned `opensinnoh_static_battle` (vm `engine-ops.ts`, real in coverage, a builder method
+  `s.opensinnohStaticBattle(encounter(id))`); `WildSpec.moves`/`heldItem`/`ivs` replace the rolls. The save rule is
+  game `savePackChange` (also: a removed mod's patched-in objects go with it; `PackMismatchError.uses` says where a
+  save still uses a mod); toggling a mod keeps the save or is refused with that reason, and the mods that are on are
+  kept in `lantern-nds:mods`. Fixture: demo-mod's hollow Burrowbit (set moves, a held item), caught and defeated in
+  two replays. ROM: a save beside the valley's elder loads without the expansion, one in the valley does not; the
+  browser spec `mod-saves.rom.spec.ts` turns it on over a save, reloads, and is refused turning it off in the valley.
+  Left for the quest: its scripts, NPCs and texts, the Dragonite record and its ROM replay. Open: the valley as the
+  previous zone (`GameState.previousZone`) keeps a save tied to the expansion until the player's next warp, and the
+  legendary kind gives no music of its own (by species, as the DS).
 - **Done: writing scripts in TypeScript** (`packages/script`, `@opensinnoh/script`; its README has a short example
   on fixture ids). A pack's `scripts/*.ts` each `export default [label('x:Quest', (s) => { … }), …]` (helpers in a
   subfolder); `pnpm opensinnoh build <pack>` writes `scripts.ir` (files in name order, labels in export order, a

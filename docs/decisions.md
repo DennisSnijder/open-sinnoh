@@ -148,8 +148,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Saves happen only between scripts.** The DS saves only from the field menu, so nothing is lost, and
   there are no continuation stacks to persist. Saves are refused while an app is open or the field is
   mid-slide.
-- **A save records its pack set;** a different (non-cosmetic) pack set raises `PackMismatchError`, never
-  a silent adaptation. Toggling a mod restarts from the last save when the new set accepts it.
+- **A save records its pack set,** and loads only by the pack-set rule (game `savePackChange`), never a silent
+  adaptation: the base pack(s) exactly as saved; a mod may be added (its flags and vars start at their initial
+  values), change version within its major, or be removed when nothing in the save refers to its namespace (the
+  `collectRefs` walk: where the player stands or came from, a Pokémon's met zone, items, labels). A removed mod's flags
+  and vars go, and so do saved objects it patched into a base zone (their event is gone); anything else is a
+  `PackMismatchError` that says where the save still uses the mod. A mod added while the player stands in a zone it
+  patched shows its new objects on the next entry: a loaded save spawns only its saved objects, as on the DS.
 - **Loading a save is not a map change** (FieldTask_LoadSavedGameMap): no flag clearing, weather reset,
   onTransition or blackout spawn; the saved objects return. `World.enter('load' | 'arrival')` is told
   which it is, never guesses. Arrivals (warps, new game) set first-arrival and fly flags.
@@ -787,7 +792,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   new records, no ROM content). Dev-served mods replace bundled ones with the same id.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
-- **A mod change restarts from the last save** when the new pack set accepts it.
+- **A mod change restarts from the last save** when the save takes the new set (Saves: the pack-set rule); when it
+  does not, nothing changes and Options says where the save still uses the mod. A new game only without a save. The
+  confirm dialog says that turning a mod off drops what it kept in the save.
+- **The mods that are on are remembered** per device (`lantern-nds:mods`, a list of pack ids validated on read; a mod
+  no longer offered is left off with a console warning), so the imported game opens with them and its save loads.
+  Dev runs name their packs in the URL and remember nothing.
+- **Engine-owned ops use a reserved `opensinnoh_` prefix** (vm `engine-ops.ts`): the few ops mods need that the DS
+  has no command for. No opcode, so no ROM script uses them; they count as implemented in coverage, and the script
+  builder generates a method for each from the same table. First: `opensinnoh_static_battle encounter(x:ID)`.
+- **Static encounters are records** (`staticEncounters`: species, level, form, set moves, held item, IVs, shiny,
+  legendary), started by `opensinnoh_static_battle` through the same scripted battle as `start_wild_battle`, so
+  `get_battle_result` and `check_won_battle` work as for the ROM's. Set values replace the rolls (no draw for them);
+  once-only is the script's (a hide flag set after a catch or a win). The legendary kind changes no music: as on the DS
+  the battle music is by species (`battle-music.ts`), so a species without a theme of its own (Dragonite) gets the wild
+  one for now.
 - **Mod code runs in QuickJS compiled to WebAssembly** (`packages/sandbox`, quickjs-emscripten), one runtime per
   mod, called synchronously on the tick. A Worker would answer a tick late and SES compartments cannot stop an
   endless loop. Values cross as strict JSON strings; the mod sees only the host functions it is given. No `Date`,
