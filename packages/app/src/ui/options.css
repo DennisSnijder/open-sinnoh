@@ -40,3 +40,7 @@
   .os-options .options-desc { margin: 8px 12px 0; }
   .os-options .os-foot { padding: 8px 12px calc(12px + var(--sab)); }
 }
+/* A row's sheet of actions (an installed mod's): over the window's foot, sliding in once (a redraw stands still). */
+.os-options .options-sheet { grid-column: auto; }
+.os-options .options-sheet.is-drawn { animation: none; }
+.os-options .options-sheet-text { margin: 0; color: var(--os-muted); }

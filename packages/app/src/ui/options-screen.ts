@@ -17,13 +17,14 @@
  * over `createOptions` (title/options-flow.ts). A setting that does not work where it is open (`where`) is
  * drawn muted and says why; a DATA action's result (or error) replaces the description until the cursor
  * moves. A destructive action asks first in a dialog that opens on NO (up/down/left/right and A, B is NO, or
- * a tap), never a browser dialog.
+ * a tap), never a browser dialog. A row with more than one action (an installed mod: on or off, and remove) opens a
+ * small sheet of them over the screen (the d-pad moves between them, A picks, B or its close button closes it).
  */
 import type { InputFrame, OptionsView } from '@opensinnoh/contracts';
 import { applyButtonMode } from '@opensinnoh/game';
 import { REPEAT_DELAY, REPEAT_EVERY } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
-import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as osRow, slider, tabs, titleTab, toggle, typeText, type IconName } from '@opensinnoh/ui';
+import { backButton, button, cycle, dialog, footer, h, pick as osPick, row as osRow, sheet, slider, tabs, titleTab, toggle, typeText, type IconName } from '@opensinnoh/ui';
 import { controls } from '../input.ts';
 import type { DrawContext } from './apps.ts';
 import { nearest } from '../pad-nav.ts';
@@ -53,6 +54,10 @@ export class OptionsScreen {
   private asking: { question: string; cursor: number; danger: boolean; answer(yes: boolean): void } | null = null;
   /** The question last drawn (its dialog opens once). */
   private drawnQuestion: object | null = null;
+  /** A row's open sheet of actions: its cursor and the answer's promise (null: closed). */
+  private choosing: { title: string; text: string; actions: readonly { label: string; danger?: boolean }[]; cursor: number; answer(i: number | null): void } | null = null;
+  /** The sheet last drawn (it slides in once). */
+  private drawnSheet: object | null = null;
   /** Whether the running action is destructive (its question's YES is a danger button). */
   private danger = false;
   /** The description last typed (a redraw with the same text shows it whole). */
@@ -75,23 +80,50 @@ export class OptionsScreen {
   ) {}
 
   env(view: OptionsView): SettingsEnv {
-    return { ...this.deps.settings(), where: this.deps.where, view, tap: this.deps.tap, ask: (question) => this.ask(question) };
+    return { ...this.deps.settings(), where: this.deps.where, view, tap: this.deps.tap, ask: (question, danger) => this.ask(question, danger), choose: (title, text, actions) => this.choose(title, text, actions) };
   }
 
   /** The question in a dialog with NO and YES, the cursor on NO; resolves with the answer (B and leaving the screen are NO). */
-  private ask(question: string): Promise<boolean> {
-    if (this.asking) throw new Error('ui: options asked a second question while one is open');
+  private ask(question: string, danger = this.danger): Promise<boolean> {
+    if (this.asking || this.choosing) throw new Error('ui: options asked a second question while one is open');
     return new Promise((resolve) => {
       this.asking = {
         question,
         cursor: 1,
-        danger: this.danger,
+        danger,
         answer: (yes) => {
           this.asking = null;
           resolve(yes);
         },
       };
     });
+  }
+
+  /** A sheet of a row's actions, the cursor on the first; resolves with the one picked, or null (B, its close button, leaving the screen). */
+  private choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[]): Promise<number | null> {
+    if (this.asking || this.choosing) throw new Error('ui: options opened a sheet while a question is open');
+    if (!actions.length || actions.length > 2) throw new Error(`ui: a sheet has one or two actions, not ${actions.length}`);
+    return new Promise((resolve) => {
+      this.choosing = {
+        title,
+        text,
+        actions,
+        cursor: 0,
+        answer: (i) => {
+          this.choosing = null;
+          resolve(i);
+        },
+      };
+    });
+  }
+
+  /** The open sheet's input: the d-pad moves between its actions, A picks, B closes; or a tap on an action or close. */
+  private pickAction(b: Button | 'close' | number): void {
+    const c = this.choosing!;
+    if (typeof b === 'number') c.answer(b);
+    else if (b === 'b' || b === 'close') c.answer(null);
+    else if (b === 'a') c.answer(c.cursor);
+    else if (DIRS.includes(b)) c.cursor = Math.max(0, Math.min(c.actions.length - 1, c.cursor + (b === 'left' || b === 'up' ? -1 : 1)));
   }
 
   /** The open question's input: up/down (swap), left (NO), right (YES), A, B (NO), or a tap on YES or NO. */
@@ -112,7 +144,7 @@ export class OptionsScreen {
   /** The state that changes the drawing (with the app's view and the settings' values). */
   key(view: OptionsView): string {
     const env = this.env(view);
-    return JSON.stringify([this.page, this.cursor, this.status, this.asking && [this.asking.question, this.asking.cursor], pages(env).flatMap((p) => p.settings.map((s) => [s.get(env), s.values(env), s.disabled?.(env) ?? null]))]);
+    return JSON.stringify([this.page, this.cursor, this.status, this.asking && [this.asking.question, this.asking.cursor], this.choosing && [this.choosing.title, this.choosing.cursor], pages(env).flatMap((p) => p.settings.map((s) => [s.get(env), s.values(env), s.disabled?.(env) ?? null]))]);
   }
 
   /** A line for the description strip (a DATA action's result). */
@@ -146,6 +178,7 @@ export class OptionsScreen {
     if (!view) {
       this.open = false;
       this.asking?.answer(false);
+      this.choosing?.answer(null);
       controls.cancelCapture();
       return frame;
     }
@@ -162,6 +195,13 @@ export class OptionsScreen {
       // The question takes every button (B is NO, not CLOSE) and the YES/NO taps; nothing goes on to the app.
       if (frame.tap === 'settings:answer:yes' || frame.tap === 'settings:answer:no') this.answer(frame.tap === 'settings:answer:yes' ? 'yes' : 'no');
       else for (const b of applyButtonMode(frame, this.deps.buttonMode()).pressed) if (this.asking) this.answer(b);
+      return { held: [], pressed: [], touch: frame.touch };
+    }
+    if (this.choosing) {
+      // The sheet takes every button (B closes it, not the screen) and its taps.
+      const picked = /^settings:choose:(close|\d)$/.exec(frame.tap ?? '')?.[1];
+      if (picked !== undefined) this.pickAction(picked === 'close' ? 'close' : Number(picked));
+      else for (const b of applyButtonMode(frame, this.deps.buttonMode()).pressed) if (this.choosing) this.pickAction(b);
       return { held: [], pressed: [], touch: frame.touch };
     }
     let tap = frame.tap;
@@ -341,6 +381,28 @@ export class OptionsScreen {
       if (this.drawnQuestion !== q) layer.firstElementChild!.classList.add('os-enter');
       this.drawnQuestion = q;
       panel.append(layer);
+    }
+    if (this.choosing) {
+      const c = this.choosing;
+      const actions = c.actions.map((a, i) => {
+        const b = button(a.label, a.danger ? { variant: 'danger' } : { variant: 'primary' });
+        b.classList.add('options-sheet-action');
+        tapOn(d, b, `settings:choose:${i}`);
+        if (c.cursor === i) {
+          b.classList.add('is-cursor');
+          b.setAttribute('aria-current', 'true');
+        }
+        return b;
+      });
+      const [scrim, win] = sheet(c.title, [h('p', 'options-sheet-text', oneLine(c.text))], actions, { icon: 'mods' });
+      win!.classList.add('options-sheet');
+      const close = win!.querySelector<HTMLElement>('.os-tab .os-btn')!;
+      tapOn(d, close, 'settings:choose:close');
+      tapOn(d, scrim!, 'settings:choose:close');
+      // It slides in once; later draws (the cursor moving) stand still.
+      if (this.drawnSheet === c) win!.classList.add('is-drawn');
+      this.drawnSheet = c;
+      panel.append(scrim!, win!);
     }
     this.drawn = root;
     return root;

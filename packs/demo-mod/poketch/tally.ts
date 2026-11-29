@@ -1,6 +1,6 @@
 // The demo mod's Pokétch app (the fixture's, for tests): a tally counter. A tap on its button counts one; it also
 // shows the lead Pokémon's HP and the step count from the game's snapshot. Built to tally.js by
-// `pnpm build:poketch-apps` (types stripped; a mod app is one module with no imports at run time).
+// `opensinnoh build` (types stripped; a mod app is one module with no imports at run time).
 import type { PoketchModInput, PoketchModView, PoketchRect } from '@opensinnoh/contracts';
 
 interface State {

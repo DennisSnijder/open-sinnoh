@@ -1,6 +1,6 @@
 /**
  * Mod Pokétch apps (contracts `PoketchAppRecord`, 0.54.0) end to end on the fixture: demo-mod's Tally runs in the
- * sandbox through the real game, Pokétch and replay runner (`packs/demo-mod/poketch/tally.replay`, twice from one seed,
+ * sandbox through the real game, Pokétch and replay runner (`packs/demo-mod/replays/tally.replay`, which `opensinnoh test` runs too, twice from one seed,
  * with a save round trip); its state is saved; the same inputs give the same views over 1,000 ticks; an app that fails
  * is turned off with a notice while the game goes on; the committed `.js` modules are the builds of their `.ts`.
  */
@@ -15,7 +15,7 @@ import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { PACKS_DIR, readPack } from '../../packages/game/test/packs.ts';
-import { buildPoketchApp, poketchAppSources } from '../../tools/build-poketch-apps.ts';
+import { buildPoketchApp, poketchAppFiles } from '../../packages/cli/src/poketch-build.ts';
 
 const TALLY = 'demo-mod:APP_TALLY' as Id;
 const WATCH = 'fixture:POKETCH_APPID_DIGITALWATCH' as Id;
@@ -52,7 +52,7 @@ const tap = (g: Game, x: number, y: number) => {
 describe('mod Pokétch apps', () => {
   it('tally.replay: switching to the app, taps, the saved state and a reload, twice from one seed', async () => {
     const g = await game();
-    const r = await runReplay(gameDriver(g), readFileSync(join(PACKS_DIR, 'demo-mod/poketch/tally.replay'), 'utf8'), { registries: g.registries, seed: 1, name: 'tally.replay' });
+    const r = await runReplay(gameDriver(g), readFileSync(join(PACKS_DIR, 'demo-mod/replays/tally.replay'), 'utf8'), { registries: g.registries, seed: 1, name: 'tally.replay' });
     expect(r.error).toBeUndefined();
     expect(r).toMatchObject({ ok: true, determinism: 'identical' });
   });
@@ -128,8 +128,8 @@ describe('mod Pokétch apps', () => {
     await expect(g.loadModCode()).rejects.toThrow(/cannot read mod files \(GameOptions\.modFiles\)/);
   });
 
-  it('the committed .js modules are the builds of their .ts (pnpm build:poketch-apps)', () => {
-    const apps = poketchAppSources();
+  it('the committed .js modules are the builds of their .ts (opensinnoh build)', () => {
+    const apps = ['demo-mod', 'fogbound-valley'].flatMap((pack) => poketchAppFiles(join(PACKS_DIR, pack)));
     expect(apps.length).toBeGreaterThan(0);
     for (const app of apps) expect(readFileSync(app.js, 'utf8'), app.js).toBe(buildPoketchApp(readFileSync(app.ts, 'utf8'), app.ts));
   });

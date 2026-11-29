@@ -842,6 +842,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   screen moves on when the shown one stops showing. Their code loads before the first tick (`Game.loadModCode`), so
   a mod app never runs late in the browser; the sandbox's WebAssembly is fetched only when a mod has an app.
 - **Removing a mod drops its Pokétch apps** with their state (as its flags), and a TV interview naming one.
+- **A mod app's `.js` is built by the CLI**: `opensinnoh build`, `dev` and `pack` strip the types of `poketch/*.ts` (an
+  app is one module with type imports only; the repo has no bundler for run-time imports), and the committed `.js` of
+  the project's packs must be those builds. `opensinnoh test` reads mod files from the pack folders, so a pack's
+  `replays/` run its apps.
 - **Camera hooks are data**: `Zone.cameraRegions` (a tile rectangle, a `cameras` preset, blend ticks), picked by the
   renderer from the player's tile; no code hook until a mod needs one. Presentation only: the simulation, saves and
   replays never see it. Chunks stay built and lit for the zone's own preset (lights are baked in view space), and a
@@ -885,6 +889,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the reason. A label of the player's import is written only where git ignores it.
 - **`opensinnoh pack` zips what the game reads:** the pack's own files and the files its records and glTF models name,
   not the folder (no TypeScript, notes or ejected sources), after the checks `check` and the app's installer make.
+  It warns, and does not refuse, when the mod replaces base labels: a replaced label is often an edited ROM script, but
+  a modder may also have written it from scratch.
+- **The dev loop keeps the player's place.** `?at=zone,x,z` (dev packs only) starts a new game on a tile as a replay's
+  `warp` line does, from a mod's `dev.json`; the dev server's pack edits rebuild the game from the current state as a
+  save, at the next moment it could be saved, through the same save rules as turning a mod on or off (a refusal keeps
+  the old game). `check` shows the mod's own findings by default; the base game's ~900 unreachable labels drowned them.
 - **The first expansion reuses whole ROM chunks by id.** `packs/fogbound-valley` builds its zone from a ROM chunk
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until

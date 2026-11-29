@@ -278,13 +278,12 @@ The only place mod code runs.
   210; it is lent at `Compass_Give` and taken at `Compass_Return`. Camera regions: `Zone.cameraRegions` (a tile
   rectangle, a `cameras` preset, blend ticks), picked by the renderer from the player's tile; the valley has a closer,
   turned camera at each shrine stone and a lower one over the pond. Tests: `tests/integration/poketch-mod-app.test.ts`
-  (demo-mod's Tally: its replay `packs/demo-mod/poketch/tally.replay`, the state round trip, 1,000 ticks
+  (demo-mod's Tally: its replay `packs/demo-mod/replays/tally.replay`, the state round trip, 1,000 ticks
   deterministic, failures turn it off), `packages/menus/src/poketch-mod.test.ts`, `fogbound-compass.rom.test.ts` and
   `.rom.spec.ts`, `packages/render/src/camera-regions.test.ts`, `fogbound-camera.rom.spec.ts`.
-  **Left:** `opensinnoh build` building app code (now `pnpm build:poketch-apps` strips the types of one-module apps
-  in this repo's packs; bundling imports with esbuild is the CLI's), and `opensinnoh test` giving the game mod files
-  (`GameOptions.modFiles`), so a pack's own `replays/` can run its app (Tally's replay is run by the integration test
-  meanwhile). No code camera hook (Q8: none needed).
+  **Done since:** `opensinnoh build` (and `dev`, `pack`) builds a pack's `poketch/*.ts` to `.js` (types stripped: an app
+  is one module; the repo has no bundler for imports), and `opensinnoh test` gives the game the packs' files
+  (`GameOptions.modFiles`), so Tally's replay is in demo-mod's `replays/`. No code camera hook (Q8: none needed).
 
 ### M5. Later: the original no-ROM demo pack
 

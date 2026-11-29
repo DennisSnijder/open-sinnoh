@@ -123,8 +123,13 @@ export interface SettingsEnv extends AppSettings {
   view: OptionsView;
   /** A tap on the OPTIONS app (the next input frame's). */
   tap(id: string): void;
-  /** A YES/NO question in the screen's message box: true for YES. */
-  ask(question: string): Promise<boolean>;
+  /** A YES/NO question in a dialog that opens on NO: true for YES. `danger`: YES is a destructive action's (the row's by default). */
+  ask(question: string, danger?: boolean): Promise<boolean>;
+  /**
+   * A small sheet over the screen: `title`, a line, and up to two actions (the first one the primary, or a danger one);
+   * resolves with the chosen action's index, or null when it is closed.
+   */
+  choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[]): Promise<number | null>;
 }
 
 /**
@@ -660,11 +665,12 @@ export const SETTINGS: readonly Setting[] = [
 
 /**
  * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then
- * per mod its ON/OFF row (`mod/<id>`: a tap id splits on colons), with its version, author, origin and what it adds,
- * and for an installed mod a REMOVE row under it (`mod-remove/<id>`).
+ * per mod its row (`mod/<id>`: a tap id splits on colons) with ON or OFF, its version, author, origin and what it adds.
+ * A runs the mod's change after a question: the row turns a bundled or dev server mod on or off; an installed mod's
+ * opens a sheet with TURN ON/OFF and REMOVE (only REMOVE at the title, where mods are not turned on or off).
  */
 function modSettings(env: SettingsEnv): Setting[] {
-  const now = (e: SettingsEnv, id: string) => e.data.mods.list().find((m) => m.id === id);
+  const now = (e: SettingsEnv, id: string) => e.data.mods.list().find((m) => m.id === id)!;
   const rows: Setting[] = [
     action('installMod', () => S.options.installMod, () => S.options.chooseZip, () => S.options.installModText, (e) => e.data.mods.install('zip'), { group: 'mods' }),
     action('installModFolder', () => S.options.installFolder, () => S.options.chooseFolder, () => S.options.installFolderText, (e) => e.data.mods.install('folder'), {
@@ -672,29 +678,35 @@ function modSettings(env: SettingsEnv): Setting[] {
       available: (e) => e.data.mods.folders,
     }),
   ];
+  /** Turning the mod on or off, after its question. */
+  const toggle = async (e: SettingsEnv, id: string) => {
+    const on = now(e, id).on;
+    return (await e.ask(on ? S.options.modConfirmOff : S.options.modConfirmOn)) ? e.data.mods.set(id, !on) : '';
+  };
   for (const mod of env.data.mods.list()) {
+    const line = () => S.options.modLine(mod.version, mod.author, mod.source, mod.description);
+    const value = (e: SettingsEnv) => (now(e, mod.id).on ? S.options.on : S.options.off);
+    if (mod.source !== 'installed') {
+      rows.push(action(`mod/${mod.id}`, () => mod.name, value, line, (e) => toggle(e, mod.id), { group: 'mods', disabled: (e) => (e.where === 'title' ? S.options.modTitle : null) }));
+      continue;
+    }
     rows.push(
       action(
         `mod/${mod.id}`,
         () => mod.name,
-        (e) => (now(e, mod.id)?.on ? S.options.on : S.options.off),
-        () => S.options.modLine(mod.version, mod.author, mod.source, mod.description),
-        (e) => e.data.mods.set(mod.id, !now(e, mod.id)!.on),
-        {
-          group: 'mods',
-          disabled: (e) => (e.where === 'title' ? S.options.modTitle : null),
-          confirm: (e) => (now(e, mod.id)?.on ? S.options.modConfirmOff : S.options.modConfirmOn),
+        value,
+        line,
+        async (e) => {
+          const on = now(e, mod.id).on;
+          const actions = [...(e.where === 'game' ? [{ label: on ? S.options.turnOff : S.options.turnOn }] : []), { label: S.options.remove, danger: true }];
+          const picked = await e.choose(mod.name, line(), actions);
+          if (picked === null) return '';
+          if (picked < actions.length - 1) return toggle(e, mod.id);
+          return (await e.ask(S.options.removeModConfirm(mod.name, on), true)) ? e.data.mods.remove(mod.id) : '';
         },
+        // At the title a mod that is on cannot be turned off, so it cannot be removed either; one that is off can.
+        { group: 'mods', disabled: (e) => (e.where === 'title' && now(e, mod.id).on ? S.options.removeModTitle : null) },
       ),
-    );
-    if (mod.source !== 'installed') continue;
-    rows.push(
-      action(`mod-remove/${mod.id}`, () => S.options.removeMod(mod.name), () => S.options.remove, () => S.options.removeModText, (e) => e.data.mods.remove(mod.id), {
-        group: 'mods',
-        danger: () => true,
-        disabled: (e) => (e.where === 'title' && now(e, mod.id)?.on ? S.options.removeModTitle : null),
-        confirm: (e) => S.options.removeModConfirm(mod.name, !!now(e, mod.id)?.on),
-      }),
     );
   }
   return rows;

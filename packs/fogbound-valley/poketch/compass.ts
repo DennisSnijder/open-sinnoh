@@ -1,5 +1,5 @@
 // The Mist Compass, the elder's heirloom, as a Pokétch app (a mod app: this module runs in the mod sandbox; built to
-// compass.js by `pnpm build:poketch-apps`). The elder lends it at the quest's start (Compass_Give) and takes it back in
+// compass.js by `opensinnoh build`). The elder lends it at the quest's start (Compass_Give) and takes it back in
 // the epilogue (Compass_Return); it shows only on Route 210 north and in the valley (data.json `poketchApps`). Its
 // needle points toward what the mist hides next: the shrine stone to read (Dusk, Noon, Dawn), then the pond, then the
 // way out; on Route 210 toward the elder's nook. A tap on the face spins the needle. Original art, drawn here.

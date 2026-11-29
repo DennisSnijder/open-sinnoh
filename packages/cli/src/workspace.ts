@@ -21,6 +21,18 @@ export function readPackDir(dir: string): PackData {
   return readPackFolder(read, dir);
 }
 
+/**
+ * A mod's `dev.json` (`{ "at": "<zone>,<x>,<z>[,<facing>]" }`, not part of the mod): where `opensinnoh dev`'s link starts
+ * a new game (the app's `?at=`). `opensinnoh new` writes one beside the mod's person. Null when there is none.
+ */
+export function readDevStart(dir: string): string | null {
+  const file = join(dir, 'dev.json');
+  if (!existsSync(file)) return null;
+  const v = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+  if (typeof v !== 'object' || v === null || Object.keys(v).join() !== 'at' || typeof (v as { at: unknown }).at !== 'string') throw new Error(`${file}: expected { "at": "<zone>,<x>,<z>[,<facing>]" }`);
+  return (v as { at: string }).at;
+}
+
 function siblingPacks(parent: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const name of readdirSync(parent)) {
@@ -76,6 +88,12 @@ export function assetExists(ws: Workspace, ref: Id): boolean {
   if (!dir) return false;
   const file = resolve(dir, path);
   return file.startsWith(dir + '/') && existsSync(file);
+}
+
+/** The text of a pack's file `<pack>:<path>` (a mod Pokétch app's code: the game's `modFiles`); throws when it is missing. */
+export function readAsset(ws: Workspace, ref: Id): string {
+  if (!assetExists(ws, ref)) throw new Error(`no file ${ref} in the packs (${[...ws.dirs.keys()].join(', ')})`);
+  return readFileSync(resolve(ws.dirs.get(ref.slice(0, ref.indexOf(':')))!, ref.slice(ref.indexOf(':') + 1)), 'utf8');
 }
 
 /** `from <file>` in a replay: a path relative to the replay that names it (or to the working directory). */
