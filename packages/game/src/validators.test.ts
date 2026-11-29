@@ -79,6 +79,43 @@ describe('record validators', () => {
     expect(refs).toContainEqual({ severity: 'error', location: 'sprites fixture:SPRITE_HERO model', message: 'unknown models fixture:NO_SUCH_MODEL' });
   });
 
+  it('accept a turning 3D character with clips (0.52.0); clips need a model', () => {
+    const character = (fields: Record<string, unknown>) =>
+      withRecord('sprites', 'fixture:SPRITE_HELPER', (r) => {
+        for (const k of Object.keys(r)) if (k !== 'id' && k !== 'sourceIndex') delete r[k];
+        Object.assign(r, fields);
+      });
+    expect(load(character({ model: 'fixture:MODEL_TABLE', turns: true, clips: { stand: 'stand', walk: 'walk' } }))).not.toThrow();
+    expect(load(character({ model: 'fixture:MODEL_TABLE', turns: false }))).toThrow(/sprites fixture:SPRITE_HELPER: turns: expected one of true/);
+    expect(load(character({ model: null, clips: { walk: 'walk' } }))).toThrow('sprites fixture:SPRITE_HELPER: (root): clips need a model');
+    expect(load(character({ model: 'fixture:MODEL_TABLE', clips: { run: 'run' } }))).toThrow(/clips\.run: unknown field/);
+  });
+
+  it("resolve a species sprite (0.52.0) to a follower pack's set for the species, else to its fallback", () => {
+    const mod: PackData = {
+      manifest: { id: 'sprite-mod', name: 'Sprite mod', version: '1.0.0', engine: '^1.0.0', base: 'fixture', dependencies: {}, loadAfter: [] },
+      registries: { sprites: [{ id: 'sprite-mod:SPRITE_MOSSLET', sourceIndex: 900, species: 'fixture:SPECIES_MOSSLET', fallback: 'fixture:SPRITE_GUIDE' }] as RegistryRecord[] },
+      scripts: { labels: {} },
+      patches: [],
+      remove: [],
+      provenance: 'original',
+    };
+    const followers: PackData = {
+      ...mod,
+      manifest: { id: 'art', name: 'Art', version: '1.0.0', engine: '^1.0.0', dependencies: { fixture: '*' }, loadAfter: [], cosmetic: true },
+      registries: { followers: [{ id: 'art:FOLLOWER_MOSSLET', species: 'fixture:SPECIES_MOSSLET', form: 0, sprite: 'fixture:SPRITE_HELPER', size: 'small', animation: 'loop' }] as RegistryRecord[] },
+    };
+    const fixture = readPack('fixture');
+    const helper = fixture.registries.sprites!.find((s) => s.id === 'fixture:SPRITE_HELPER')!;
+    const guide = fixture.registries.sprites!.find((s) => s.id === 'fixture:SPRITE_GUIDE')!;
+    const sprite = (packs: PackData[]) => loadGamePacks(packs).registries.sprites.get('sprite-mod:SPRITE_MOSSLET' as never);
+    expect(sprite([fixture, mod])).toEqual({ ...guide, id: 'sprite-mod:SPRITE_MOSSLET', sourceIndex: 900 });
+    expect(sprite([fixture, followers, mod])).toEqual({ ...helper, id: 'sprite-mod:SPRITE_MOSSLET', sourceIndex: 900 });
+    const chained = structuredClone(mod);
+    chained.registries.sprites!.push({ id: 'sprite-mod:SPRITE_OTHER', species: 'fixture:SPECIES_DRIPLING', fallback: 'sprite-mod:SPRITE_MOSSLET' } as RegistryRecord);
+    expect(() => loadGamePacks([fixture, chained])).toThrow('sprites sprite-mod:SPRITE_OTHER: sprite-mod:SPRITE_MOSSLET is a species sprite too');
+  });
+
   it('reject unknown registries and bad patches', () => {
     const pack = structuredClone(readPack('fixture'));
     pack.registries.pokemon = [{ id: 'fixture:X' } as RegistryRecord];

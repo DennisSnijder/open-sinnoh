@@ -93,7 +93,7 @@ describe.skipIf(!romPath)('sound archive (OPENSINNOH_NDS_ROM)', () => {
   });
 
   it('the import: zone music, sequence records and cries', () => {
-    const loaded = loadPacks([romSlice().pack], '0.1.0', () => {});
+    const loaded = loadPacks([romSlice().pack], '1.0.0', () => {});
     const reg = Object.fromEntries(REGISTRIES.map((r) => [r, loaded.registries[r] ?? new Map()])) as unknown as Registries;
     expect(reg.sequences.size).toBe(1013);
     expect(reg.soundBanks.size).toBe(521);

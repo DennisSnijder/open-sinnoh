@@ -1877,7 +1877,7 @@ fixture:Town_Guide::
   end
 `;
 
-const manifest = { id: 'fixture', name: 'Fixture pack (original content)', version: '0.1.0', engine: '^0.1.0', dependencies: {}, loadAfter: [] };
+const manifest = { id: 'fixture', name: 'Fixture pack (original content)', version: '0.1.0', engine: '^1.0.0', dependencies: {}, loadAfter: [] };
 writeFileSync(join(OUT, 'pack.json'), JSON.stringify(manifest, null, 2) + '\n');
 writeFileSync(join(OUT, 'data.json'), JSON.stringify(data, null, 1) + '\n');
 writeFileSync(join(OUT, 'scripts.ir'), scripts);

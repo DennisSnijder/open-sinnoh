@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.51.0, importer `platinum-114`, HeartGold follower add-on `hgss-followers-4`.
+Versions: contracts 0.53.0, importer `platinum-115`, HeartGold follower add-on `hgss-followers-5`.
 
 ## Works
 
@@ -51,8 +51,8 @@ Versions: contracts 0.51.0, importer `platinum-114`, HeartGold follower add-on `
 
 - The TV's group and link segments.
 - Wireless and Wi-Fi features: they answer as "no connection".
-- Mods beyond the current pack format and TypeScript scripts (`opensinnoh build`); no editor yet. The Fogbound
-  Valley expansion plays its whole quest; mods cannot yet be installed from a file or ship assets.
+- Mods beyond the pack format, TypeScript scripts (`opensinnoh build`) and installing from a file (Options › DATA):
+  no eject, mod docs or editor yet. The Fogbound Valley expansion plays its whole quest.
 - HeartGold and SoulSilver as games (only the follower sprites are imported from HeartGold).
 
 ## Tests

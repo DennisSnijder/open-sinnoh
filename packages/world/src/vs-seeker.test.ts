@@ -10,7 +10,7 @@ function harness() {
   const ng = pack.registries.newGame![0] as unknown as NewGame;
   // The fixture has no Vs. Seeker art: a second sprite set stands in.
   ng.playerVsSeekerSprite = { ...ng.playerCycleSprite };
-  const loaded = loadPacks([pack], '0.1.0', () => {}).registries;
+  const loaded = loadPacks([pack], '1.0.0', () => {}).registries;
   const regs = Object.fromEntries(REGISTRIES.map((name) => [name, loaded[name] ?? new Map()])) as unknown as Registries;
   const g = setup(newState('TOWN', 38, 14, 'down'), { regs });
   const run = () => {

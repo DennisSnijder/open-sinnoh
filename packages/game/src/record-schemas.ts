@@ -337,12 +337,18 @@ const sprite = obj(
   },
 );
 
-/** Model object (signposts, mailboxes): a Model id, or null while not converted. */
-const modelSprite = obj({ id, sourceIndex, model: nullable(ref('models')) });
+/** Model object (signposts, mailboxes): a Model id, or null while not converted; a mod's 3D character turns and plays clips. */
+const modelSprite = obj(
+  { id, sourceIndex, model: nullable(ref('models')), turns: opt(lit(true)), clips: opt(obj({ stand: opt(str()), walk: opt(str()) })) },
+  (v) => (v.clips !== undefined && v.model === null ? 'clips need a model' : undefined),
+);
 
-/** Billboard sprites have an atlas; anything else is a model object (contracts `Sprite`). */
+/** A pack's sprite by species (contracts `SpeciesSprite`): resolved when the packs load (packs.ts). */
+const speciesSprite = obj({ id, sourceIndex, species: ref('species'), fallback: ref('sprites') });
+
+/** Billboard sprites have an atlas, species sprites a species; anything else is a model object (contracts `Sprite`). */
 const schemaFor = (registry: RegistryName, record: RegistryRecord): Schema =>
-  registry === 'sprites' && !('atlas' in record) ? modelSprite : RECORD_SCHEMAS[registry];
+  registry !== 'sprites' || 'atlas' in record ? RECORD_SCHEMAS[registry] : 'species' in record ? speciesSprite : modelSprite;
 
 const rgb = tuple(num, num, num);
 const templateFields = {

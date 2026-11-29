@@ -116,7 +116,8 @@ test('the title and the game open the same Options screen: five sections, the sa
   expect(muted(game)).toEqual([]);
   // The phone rows are listed where the device has the feature: haptics and keep-screen-on in Chromium, the touch controls' size and opacity on a touch screen.
   expect(title.rows.device!.map(([id]) => id)).toEqual(['zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'fullscreen', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', ...(info.project.name === 'phone' ? ['controlSize', 'controlOpacity'] : []), 'haptics', 'keepAwake']);
-  expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'mod/demo-mod']);
+  // Installing a mod from a folder is offered where the browser picks folders (not on a phone).
+  expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', ...(info.project.name === 'phone' ? [] : ['installModFolder']), 'mod/demo-mod']);
   // The QoL additions (OpenSinnoh): GAME after the DS's six, CONTROLS before the bindings.
   expect(title.rows.game!.map(([id]) => id)).toEqual(['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip']);
   expect(title.rows.controls!.slice(0, 2).map(([id]) => id)).toEqual(['autoRun', 'itemWheel']);

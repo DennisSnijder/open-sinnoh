@@ -1,9 +1,9 @@
 /** Pack boundary: core loadPacks + strict record validation, then typed registries and labels. */
 import { loadPacks, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
-import { REGISTRIES, type Labels, type Registries, type RegistryName } from '@opensinnoh/contracts';
+import { REGISTRIES, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 
-export const ENGINE_VERSION = '0.1.0';
+export const ENGINE_VERSION = '1.0.0';
 
 export interface GamePacks {
   loaded: LoadedPacks;
@@ -36,7 +36,32 @@ export function loadGamePacks(packs: readonly PackData[]): GamePacks {
   const loaded = loadPacks(packs, ENGINE_VERSION, validateRecord);
   const registries = Object.fromEntries(REGISTRIES.map((name) => [name, loaded.registries[name] ?? new Map()])) as unknown as Registries;
   const labels: Labels = new Map([...loaded.labels].map(([label, { pack, binding }]) => [label, { pack, commands: binding.commands }]));
+  resolveSpeciesSprites(registries);
   return { loaded, registries, labels };
+}
+
+/**
+ * A pack's species sprites (contracts `SpeciesSprite`) become the species' following-Pokémon set when a loaded pack has
+ * one (the HGSS add-on: form 0, any gender), else their fallback, kept under their own id. The chosen record must be a
+ * drawable sprite, not another species sprite.
+ */
+function resolveSpeciesSprites(registries: Registries): void {
+  const sprites = registries.sprites as Map<Id, Sprite | SpeciesSprite>;
+  const follower = new Map<Id, Id>();
+  for (const f of registries.followers.values()) if (f.form === 0 && f.gender === undefined && !follower.has(f.species)) follower.set(f.species, f.sprite);
+  const loaded = new Map(sprites);
+  for (const record of loaded.values()) {
+    if (!('species' in record)) continue;
+    const to = follower.get(record.species) ?? record.fallback;
+    const target = loaded.get(to);
+    if (!target) throw new PackError(`sprites ${record.id}: unknown sprite ${to}`);
+    if ('species' in target) throw new PackError(`sprites ${record.id}: ${to} is a species sprite too`);
+    // Its own id and source index (an object gfx id scripts may store), the chosen record's drawing.
+    const drawn: Sprite = { ...target, id: record.id };
+    if (record.sourceIndex !== undefined) drawn.sourceIndex = record.sourceIndex;
+    else delete drawn.sourceIndex;
+    sprites.set(record.id, drawn);
+  }
 }
 
 export interface Diagnostic {

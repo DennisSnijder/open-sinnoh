@@ -77,6 +77,9 @@ importers:
       fake-indexeddb:
         specifier: 6.0.0
         version: 6.0.0
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.3
       three:
         specifier: ^0.186.1
         version: 0.186.1
@@ -140,6 +143,9 @@ importers:
       '@sentry/browser':
         specifier: 10.76.0
         version: 10.76.0
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.3
 
   packages/audio:
     dependencies:

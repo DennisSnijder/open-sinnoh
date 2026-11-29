@@ -24,7 +24,7 @@ const PAGES = 'platinum:TwinleafTownSouthwestHouse_Text_PokemonProfessorReturned
 describe.skipIf(!ROM)('message box sound (OPENSINNOH_NDS_ROM)', () => {
   const testPack = (pack: PackData): PackData =>
     ({
-      manifest: { id: 'msg-test', name: 'Message sound test scripts', version: '0.1.0', engine: '^0.1.0', base: pack.manifest.id, dependencies: { [pack.manifest.id]: `^${pack.manifest.version}` }, loadAfter: [pack.manifest.id] },
+      manifest: { id: 'msg-test', name: 'Message sound test scripts', version: '0.1.0', engine: '^1.0.0', base: pack.manifest.id, dependencies: { [pack.manifest.id]: `^${pack.manifest.version}` }, loadAfter: [pack.manifest.id] },
       registries: {},
       // The decomp's NPCMessage macro: PlaySE SE_CONFIRM, the message, WaitButton, CloseMessage.
       scripts: parseIR(`msg-test:Talk::

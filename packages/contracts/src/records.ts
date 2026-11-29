@@ -626,6 +626,32 @@ export interface ModelSprite {
   id: Id;
   sourceIndex?: number;
   model: Id | null;
+  /**
+   * 0.52.0. Turned to the object's facing (a 3D character in place of a billboard): the model's front is its +Z
+   * (glTF's forward), drawn as is when facing down (south, toward the field camera), turned a quarter for left
+   * and right and half for up. Absent: drawn unrotated, as the DS's model objects.
+   */
+  turns?: true;
+  /**
+   * 0.52.0. The model's glTF animations by name for standing and walking (running plays `walk`): each is drawn
+   * at the actor's place in the DS's 16-frame walk loop (`ActorView.animTick`), the loop spread over the clip's
+   * length, so a clip keeps time with the billboard's frames. Absent: the model's pose as loaded.
+   */
+  clips?: { stand?: string; walk?: string };
+}
+
+/**
+ * 0.52.0. A pack-only sprite record (a mod's `sprites` record with `species`): the species' following-Pokémon set
+ * (form 0, any gender; `followers`, from the HGSS follower add-on) when a loaded pack has one, else the `fallback`
+ * sprite. It is resolved when the packs load (game `loadGamePacks`): the registry holds the chosen record under
+ * this id, so the world and the renderer only see a `Sprite`. This is how a mod shows a Pokémon in the field that
+ * Platinum has no overworld sprite for, without shipping ROM art.
+ */
+export interface SpeciesSprite {
+  id: Id;
+  sourceIndex?: number;
+  species: Id;
+  fallback: Id;
 }
 
 export interface BillboardSprite {

@@ -196,6 +196,27 @@ The visible goal: the whole expansion, playable on an existing save.
   the sliced base in memory and compile back to identical IR (nothing written); install tests on a fixture mod
   zip (bad manifest, wrong namespace, missing base: refused with the reason); a render test with an original
   glTF replacing a fixture model and a turning model sprite; a browser spec (fixture) installing a mod from a file.
+- **Done: mods for players (the first half).** Options › DATA installs a mod from a `.zip` (fflate) or a folder (desktop
+  browsers), checks it as the game loads it against this game's packs (`mod-install.ts` `checkMod`: manifest, base,
+  `engine` range, records, patches, the namespace rule, the files its records and glTF models name) and keeps it in
+  `lantern-nds-mods` (`mods-db.ts`); refusals in plain words (en, de). Each mod's row says its version, author, origin
+  (comes with OpenSinnoh, installed, dev server) and description; an installed one has a REMOVE row (a mod that is on
+  is turned off first by the save rules). Code files are left out of an install. The AssetSource serves installed mods'
+  files, bundled mods' PNG/glTF/bin (`bundled-mods.ts` `BUNDLED_ASSETS`) and the dev server's. The manifest has
+  `author` and `description`; `ENGINE_VERSION` is 1.0.0 and every pack declares `^1.0.0` (importer platinum-115,
+  hgss-followers-5). `ModelSprite.turns`/`clips` (render `FACING_YAW`, `modelClipAt`). Tests: `mod-install.test.ts`
+  (refusals, the IndexedDB store, asset serving), `model-sprite.test.ts` (an original glTF from `tests/fixtures/mod.ts`,
+  turning and clip timing), `mod-install.spec.ts` (install, a refused one, on, removal; the helper becomes the mod's
+  3D character). Left for M3: eject, `docs/modding.md`.
+- **The Dragonite in the field.** Platinum has no Dragonite overworld sprite and no mod may ship one (it is Nintendo's
+  character), so a pack's sprite can name a species (`SpeciesSprite`, 0.53.0): `{ "id": "fogbound-valley:SPRITE_DRAGONITE",
+  "species": "platinum:SPECIES_DRAGONITE", "fallback": "<a ROM sprite>" }` resolves at load to the HGSS add-on's
+  follower set for Dragonite when the player imported HeartGold, else to the fallback. A mod's own original art works
+  the same way through an ordinary billboard record whose `atlas` is `fogbound-valley:sprites/<file>.png` (bundled
+  mods' PNGs are served now). To use it, the valley adds that sprites record and a Dragonite object on the pond in
+  `data.json` (`"sprite": "fogbound-valley:SPRITE_DRAGONITE"`, hidden by the quest's after-battle flag), and
+  `scripts/valley.ts`'s descent (line 39) adds it with `s.clearFlag(<its hide flag>)` and `s.addObject(<its local id>)` next to or instead of
+  `s.drawPokemonPreview(DRAGONITE_NUMBER, 0)`.
 
 ### M4. The code sandbox: mod Pokétch apps and camera hooks (medium to large, ~10 days)
 

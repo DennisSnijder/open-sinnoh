@@ -61,8 +61,28 @@ export interface DataActions {
     /** Deletes the imported game data (the saves stay). */
     remove(): Promise<string>;
   } | null;
-  /** The mods the packs offer for this game, and turning one on or off (it rebuilds the game). */
-  mods: { list(): { id: string; name: string; on: boolean }[]; set(id: string, on: boolean): Promise<string> };
+  /**
+   * The mods for this game: turning one on or off (it rebuilds the game), installing one from a file (`folders`: the
+   * browser can pick a folder) and removing an installed one (turned off first when it is on).
+   */
+  mods: {
+    list(): ModRow[];
+    set(id: string, on: boolean): Promise<string>;
+    install(from: 'zip' | 'folder'): Promise<string>;
+    folders: boolean;
+    remove(id: string): Promise<string>;
+  };
+}
+
+/** A mod as its DATA rows show it. */
+export interface ModRow {
+  id: string;
+  name: string;
+  version: string;
+  author?: string;
+  description?: string;
+  source: 'bundled' | 'installed' | 'dev';
+  on: boolean;
 }
 
 /** The app's settings hooks (game-view.ts); null where this run has none (no audio). */
@@ -638,22 +658,46 @@ export const SETTINGS: readonly Setting[] = [
   },
 ];
 
-/** The mods the packs offer: one DATA row each, after the fixed ones (`mod/<id>`: a tap id splits on colons). */
+/**
+ * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then
+ * per mod its ON/OFF row (`mod/<id>`: a tap id splits on colons), with its version, author, origin and what it adds,
+ * and for an installed mod a REMOVE row under it (`mod-remove/<id>`).
+ */
 function modSettings(env: SettingsEnv): Setting[] {
-  return env.data.mods.list().map((mod) =>
-    action(
-      `mod/${mod.id}`,
-      () => S.options.mod(mod.name).slice(0, 14),
-      (e) => (e.data.mods.list().find((m) => m.id === mod.id)?.on ? S.options.on : S.options.off),
-      () => S.options.modText,
-      (e) => e.data.mods.set(mod.id, !e.data.mods.list().find((m) => m.id === mod.id)!.on),
-      {
+  const now = (e: SettingsEnv, id: string) => e.data.mods.list().find((m) => m.id === id);
+  const rows: Setting[] = [
+    action('installMod', () => S.options.installMod, () => S.options.chooseZip, () => S.options.installModText, (e) => e.data.mods.install('zip'), { group: 'mods' }),
+    action('installModFolder', () => S.options.installFolder, () => S.options.chooseFolder, () => S.options.installFolderText, (e) => e.data.mods.install('folder'), {
+      group: 'mods',
+      available: (e) => e.data.mods.folders,
+    }),
+  ];
+  for (const mod of env.data.mods.list()) {
+    rows.push(
+      action(
+        `mod/${mod.id}`,
+        () => mod.name,
+        (e) => (now(e, mod.id)?.on ? S.options.on : S.options.off),
+        () => S.options.modLine(mod.version, mod.author, mod.source, mod.description),
+        (e) => e.data.mods.set(mod.id, !now(e, mod.id)!.on),
+        {
+          group: 'mods',
+          disabled: (e) => (e.where === 'title' ? S.options.modTitle : null),
+          confirm: (e) => (now(e, mod.id)?.on ? S.options.modConfirmOff : S.options.modConfirmOn),
+        },
+      ),
+    );
+    if (mod.source !== 'installed') continue;
+    rows.push(
+      action(`mod-remove/${mod.id}`, () => S.options.removeMod(mod.name), () => S.options.remove, () => S.options.removeModText, (e) => e.data.mods.remove(mod.id), {
         group: 'mods',
-        disabled: (e) => (e.where === 'title' ? S.options.modTitle : null),
-        confirm: (e) => (e.data.mods.list().find((m) => m.id === mod.id)?.on ? S.options.modConfirmOff : S.options.modConfirmOn),
-      },
-    ),
-  );
+        danger: () => true,
+        disabled: (e) => (e.where === 'title' && now(e, mod.id)?.on ? S.options.removeModTitle : null),
+        confirm: (e) => S.options.removeModConfirm(mod.name, !!now(e, mod.id)?.on),
+      }),
+    );
+  }
+  return rows;
 }
 
 /** The zoom choices for this window; a stored scale it cannot show is listed as it is (it applies clamped). */
