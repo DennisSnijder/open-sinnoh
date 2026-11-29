@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openData, saveSlot } from './save.ts';
-import { seedRomImport } from './seed.ts';
+import { seedHgssStandIn, seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -68,6 +68,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await seedRomImport(page);
+  await seedHgssStandIn(page);
   await boot();
 });
 
@@ -79,21 +80,21 @@ test('the expansion turned on over a save keeps its progress, stays on after a r
   test.setTimeout(240_000);
   const words = appStrings();
   // A save made without the expansion, on Route 210 north with some money to recognise it by.
-  expect(await loadOrder()).toEqual(['platinum']);
+  expect(await loadOrder()).toEqual(['platinum', 'hgss']);
   await place({ zone: 'platinum:MAP_HEADER_ROUTE_210_NORTH', x: 548, z: 525, facing: 'left', money: 4321 });
   await saveSlot(page);
 
   // On: the game is rebuilt with it at that save (not a new game), and the result is a calm notice.
   await toggle('off');
   await expect(page.locator('.ui-notice.is-info').last()).toContainText(words.game.modToggled(true, NAME, words.game.backAtSave), { timeout: 60_000 });
-  expect(await loadOrder()).toEqual(['platinum', MOD]);
+  expect(await loadOrder()).toEqual(['platinum', 'hgss', MOD]);
   expect(await money()).toBe(4321);
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.packs.map((p) => p.id))).toEqual(['platinum', MOD]);
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:mods'))).toBe(JSON.stringify([MOD]));
 
   // A reload opens the game with it, and the save (still the one made without it) loads.
   await boot();
-  expect(await loadOrder()).toEqual(['platinum', MOD]);
+  expect(await loadOrder()).toEqual(['platinum', 'hgss', MOD]);
   await page.evaluate(async () => {
     const json = await new Promise<string>((resolve, reject) => {
       const open = indexedDB.open('lantern-nds-saves');
@@ -114,7 +115,7 @@ test('the expansion turned on over a save keeps its progress, stays on after a r
   await toggle('on');
   await expect(page.locator('[data-screen="options"] .options-desc.is-status')).toContainText(words.game.modKept(false, NAME, '').trim(), { timeout: 60_000 });
   await expect(page.locator('[data-screen="options"] .options-desc.is-status')).toContainText(words.saveErrors.usePlace);
-  expect(await loadOrder()).toEqual(['platinum', MOD]);
+  expect(await loadOrder()).toEqual(['platinum', 'hgss', MOD]);
   await expect(row()).toHaveText(words.options.on);
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:mods'))).toBe(JSON.stringify([MOD]));
   expect(errors).toEqual([]);

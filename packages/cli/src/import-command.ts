@@ -1,9 +1,13 @@
-/** `opensinnoh import <rom> --output <dir>`: imports the ROM and writes the base pack folder (ROM-derived: git-ignored only). */
+/**
+ * `opensinnoh import <rom> --output <dir>`: imports the ROM and writes its pack folder (ROM-derived: git-ignored only):
+ * Platinum's base pack, or from a HeartGold/SoulSilver ROM the HGSS asset pack (`hgss`, the add-on mods may depend on).
+ */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { printIR, type PackData } from '@opensinnoh/core';
-import { formatDistortionAudit, importPlatinum, type ImportReport } from '@opensinnoh/importer';
+import { formatDistortionAudit, hgssRomOf, importHgssFollowers, importPlatinum, platinumSpeciesOf, type ImportReport } from '@opensinnoh/importer';
 
 export interface ImportResult {
   output: string;
@@ -46,6 +50,22 @@ export async function importRom(rom: string, output: string, progress: (line: st
   const t0 = Date.now();
   const written = writePackFolder(output, pack, assets);
   return { output, report, bytes: { data: written.data, scripts: written.scripts, assets: written.assets }, assetFiles: written.files, writeMs: Date.now() - t0 };
+}
+
+/** The HGSS ROM's name when `rom` is a supported HeartGold/SoulSilver dump (by its SHA-1), else null. */
+export function hgssRomName(rom: string): string | null {
+  if (!existsSync(rom)) throw new Error(`no such ROM file: ${rom}`);
+  return hgssRomOf(createHash('sha1').update(readFileSync(rom)).digest('hex'))?.name ?? null;
+}
+
+/** Imports the HGSS asset pack from a HeartGold/SoulSilver ROM into `output` (a mod's `"hgss"` dependency resolves to `.opensinnoh-cache/hgss`); its summary line. */
+export async function importHgssRom(rom: string, output: string, progress: (line: string) => void = () => {}): Promise<string> {
+  if (existsSync(output)) throw new Error(`refusing to overwrite ${output}`);
+  assertIgnored(output);
+  const t0 = Date.now();
+  const { pack, assets, rom: id } = await importHgssFollowers(new Uint8Array(readFileSync(rom)), platinumSpeciesOf, (stage, done, total) => progress(`${stage} ${done}/${total}`));
+  const written = writePackFolder(output, pack, assets);
+  return `imported the HGSS asset pack ${pack.manifest.id} ${pack.manifest.version} from ${id.name} into ${output} in ${Date.now() - t0} ms: ${written.files} asset files, ${(written.assets / 1e6).toFixed(1)} MB`;
 }
 
 export function importSummary(r: ImportResult): string {

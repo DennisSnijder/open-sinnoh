@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.54.0, importer `platinum-115`, HeartGold follower add-on `hgss-followers-5`.
+Versions: contracts 0.56.0, importer `platinum-115`, HeartGold/SoulSilver asset pack `hgss-6`.
 
 ## Works
 
@@ -53,7 +53,8 @@ Versions: contracts 0.54.0, importer `platinum-115`, HeartGold follower add-on `
 - Wireless and Wi-Fi features: they answer as "no connection".
 - Mods beyond the pack format, TypeScript scripts, the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
-  and camera regions: no code camera hooks or editor yet. The Fogbound Valley expansion plays its whole quest.
+  and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
+  Valley expansion needs it, and plays its whole quest.
 - HeartGold and SoulSilver as games (only the follower sprites are imported from HeartGold).
 
 ## Tests

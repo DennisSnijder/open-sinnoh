@@ -17,6 +17,11 @@ export interface PackManifest {
    * it, so it can be added or removed without losing progress.
    */
   cosmetic?: boolean;
+  /**
+   * An add-on (0.56.0): a pack the player adds beside the base game (the HeartGold/SoulSilver asset pack, imported from
+   * their own ROM) that mods may depend on. It has no `base`; a mod's dependencies other than its base must be add-ons.
+   */
+  addon?: boolean;
   /** Who made it, as the mod list shows it (0.52.0). */
   author?: string;
   /** One or two sentences on what it adds, shown in the mod list (0.52.0). */
@@ -52,8 +57,8 @@ export interface LabelOverride {
 }
 
 export interface LoadedPacks {
-  /** `base`: the base pack a mod is for (absent for base packs and add-ons). */
-  order: { id: string; version: string; cosmetic?: true; base?: string }[];
+  /** `base`: the base pack a mod is for (absent for base packs and add-ons); `addon`: an add-on. */
+  order: { id: string; version: string; cosmetic?: true; addon?: true; base?: string }[];
   registries: Record<string, Map<Id, RegistryRecord>>;
   labels: Map<Id, { pack: string; binding: LabelBinding }>;
   overrides: LabelOverride[];
@@ -70,7 +75,7 @@ export function validateManifest(m: unknown, where: string): PackManifest {
   };
   if (typeof m !== 'object' || m === null) return fail('manifest must be an object');
   const o = m as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!['id', 'name', 'version', 'engine', 'base', 'dependencies', 'loadAfter', 'cosmetic', 'author', 'description'].includes(k)) fail(`unknown field "${k}"`);
+  for (const k of Object.keys(o)) if (!['id', 'name', 'version', 'engine', 'base', 'dependencies', 'loadAfter', 'cosmetic', 'addon', 'author', 'description'].includes(k)) fail(`unknown field "${k}"`);
   if (typeof o.id !== 'string' || !isPackId(o.id)) fail('id must match /^[a-z][a-z0-9-]*$/');
   if (typeof o.name !== 'string') fail('name must be a string');
   if (typeof o.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(o.version)) fail('version must be x.y.z');
@@ -81,6 +86,8 @@ export function validateManifest(m: unknown, where: string): PackManifest {
   const loadAfter = o.loadAfter ?? [];
   if (!Array.isArray(loadAfter) || loadAfter.some((v) => typeof v !== 'string')) fail('loadAfter must be a list of pack ids');
   if (o.cosmetic !== undefined && typeof o.cosmetic !== 'boolean') fail('cosmetic must be a boolean');
+  if (o.addon !== undefined && typeof o.addon !== 'boolean') fail('addon must be a boolean');
+  if (o.addon === true && o.base !== undefined) fail('an add-on has no base (it stands beside the base game, as mods depend on it)');
   for (const k of ['author', 'description']) {
     const v = o[k];
     if (v !== undefined && (typeof v !== 'string' || !v.trim())) fail(`${k} must be a non-empty string`);
@@ -94,9 +101,32 @@ export function validateManifest(m: unknown, where: string): PackManifest {
     dependencies: deps as Record<string, string>,
     loadAfter: loadAfter as string[],
     ...(o.cosmetic === true ? { cosmetic: true } : {}),
+    ...(o.addon === true ? { addon: true } : {}),
     ...(o.author !== undefined ? { author: o.author as string } : {}),
     ...(o.description !== undefined ? { description: o.description as string } : {}),
   };
+}
+
+/** A dependency of a mod on an add-on that the packs do not meet: the add-on is missing (`have` null) or at a version outside `range`. */
+export interface AddonNeed {
+  id: string;
+  range: string;
+  have: string | null;
+}
+
+/**
+ * The add-ons a mod depends on (its dependencies other than its base) that `packs` lack or have at a version outside the
+ * range. A dependency that `packs` hold but that is no add-on is not one (loading the mod refuses it).
+ */
+export function unmetAddons(mod: PackManifest, packs: readonly PackManifest[]): AddonNeed[] {
+  const out: AddonNeed[] = [];
+  for (const [id, range] of Object.entries(mod.dependencies)) {
+    if (id === mod.base) continue;
+    const have = packs.find((p) => p.id === id);
+    if (have && !have.addon) continue;
+    if (!have || !satisfies(have.version, range)) out.push({ id, range, have: have?.version ?? null });
+  }
+  return out;
 }
 
 /** Dependency order: base and dependencies are required, loadAfter is honoured when present. Stable for independent packs. */
@@ -120,6 +150,7 @@ export function resolvePackOrder(packs: readonly PackData[], engineVersion: stri
       if (!d) throw new PackError(`${m.id} requires missing pack ${dep}`);
       // A mod builds on its base game and add-ons only: mods come and go one by one, so none may need another.
       if (m.base !== undefined && d.manifest.base !== undefined) throw new PackError(`${m.id} requires the mod ${dep}: a mod may depend only on its base game and add-ons, not on another mod`);
+      if (m.base !== undefined && dep !== m.base && !d.manifest.addon) throw new PackError(`${m.id} requires ${dep}, which is not an add-on: a mod may depend only on its base game and add-ons (packs marked "addon": true)`);
       if (!satisfies(d.manifest.version, range)) throw new PackError(`${m.id} requires ${dep} ${range}, have ${d.manifest.version}`);
       visit(d, [...chain, m.id]);
     }
@@ -202,5 +233,5 @@ export function loadPacks(
       }
     }
   }
-  return { order: ordered.map((p) => ({ id: p.manifest.id, version: p.manifest.version, ...(p.manifest.cosmetic ? { cosmetic: true as const } : {}), ...(p.manifest.base !== undefined ? { base: p.manifest.base } : {}) })), registries, labels, overrides };
+  return { order: ordered.map((p) => ({ id: p.manifest.id, version: p.manifest.version, ...(p.manifest.cosmetic ? { cosmetic: true as const } : {}), ...(p.manifest.addon ? { addon: true as const } : {}), ...(p.manifest.base !== undefined ? { base: p.manifest.base } : {}) })), registries, labels, overrides };
 }

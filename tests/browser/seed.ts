@@ -10,6 +10,7 @@ import { HGSS_ROMS, SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { importHgssFollowers, platinumSpeciesOf } from '@opensinnoh/importer';
 import { ADDON_VERSION, IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
+import { HGSS_STAND_IN } from '../hgss-stand-in.ts';
 import { romFullFiles, romSha1 } from '../rom.ts';
 import { SETUP_DONE } from './intro.ts';
 
@@ -95,7 +96,7 @@ async function writeImport(page: Page, files: [string, Uint8Array][], meta: { ro
 let hgss: Promise<{ files: [string, Uint8Array][]; sha1: string; name: string }> | null = null;
 
 /**
- * Seeds the HGSS follower add-on (OPENSINNOH_HGSS_ROM) as the ROM page's add-on picker leaves it: the add-on's import,
+ * Seeds the HGSS asset pack (OPENSINNOH_HGSS_ROM) as the ROM page's add-on picker leaves it: the add-on's import,
  * made once per worker in Node (importer `importHgssFollowers`). Call after `seedRomImport`.
  */
 export async function seedHgssAddon(page: Page): Promise<void> {
@@ -108,4 +109,13 @@ export async function seedHgssAddon(page: Page): Promise<void> {
   })();
   const { files, sha1, name } = await hgss;
   await writeImport(page, files, { romSha1: sha1, romName: name, importerVersion: ADDON_VERSION, addon: 'hgss-followers' });
+}
+
+/**
+ * Seeds the HGSS asset pack's stand-in (tests/hgss-stand-in.ts: its manifest, no records; no HeartGold ROM) as the
+ * add-on import, so the bundled mods that need it can be turned on. Call after `seedRomImport`.
+ */
+export async function seedHgssStandIn(page: Page): Promise<void> {
+  const files: [string, Uint8Array][] = [[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(HGSS_STAND_IN))]];
+  await writeImport(page, files, { romSha1: 'f'.repeat(40), romName: 'HeartGold (stand-in)', importerVersion: ADDON_VERSION, addon: 'hgss-followers' });
 }

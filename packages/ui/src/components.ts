@@ -475,13 +475,16 @@ export function rail(items: { label: string; icon: IconName }[], index: number, 
   return r;
 }
 
-/** A list row: the ▶, label, description and one control; the cursor row has the sel fill, a 1-dot line and the ▶. */
-export function row(label: string, description: string, control: Node, o: { disabled?: boolean; cursor?: boolean } = {}): HTMLElement {
+/**
+ * A list row: the ▶, label, description and one control; the cursor row has the sel fill, a 1-dot line and the ▶.
+ * `disabled`: the row does not work and says why; `muted`: it looks so (a reason as its description), its control still works.
+ */
+export function row(label: string, description: string, control: Node, o: { disabled?: boolean; muted?: boolean; cursor?: boolean } = {}): HTMLElement {
   const lab = h('div', 'lab', label);
   lab.id = uid('lab');
   const desc = h('div', 'desc', description);
   desc.id = uid('desc');
-  const r = h('div', `os-row${o.cursor ? ' is-cursor' : ''}`, cursorMark(), h('div', '', lab, desc), h('div', 'ctl', control));
+  const r = h('div', `os-row${o.cursor ? ' is-cursor' : ''}${o.muted ? ' is-muted' : ''}`, cursorMark(), h('div', '', lab, desc), h('div', 'ctl', control));
   if (o.disabled) r.setAttribute('aria-disabled', 'true');
   return r;
 }

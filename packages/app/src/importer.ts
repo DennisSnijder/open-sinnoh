@@ -1,7 +1,7 @@
 /** The ROM importer as the import worker runs it (kept apart from boot.ts so the worker does not load the engine). */
 import type { PackData } from '@opensinnoh/core';
 import type { HashedRom } from '@opensinnoh/nds';
-import { HGSS_FOLLOWERS_VERSION, importHgssFollowers, importPlatinum, platinumSpeciesOf } from '@opensinnoh/importer';
+import { HGSS_VERSION, importHgssFollowers, importPlatinum, platinumSpeciesOf } from '@opensinnoh/importer';
 
 export interface ImportProgress {
   stage: string;
@@ -18,10 +18,10 @@ export async function runImporter(rom: HashedRom, onProgress: (p: ImportProgress
   return { pack, assets };
 }
 
-/** The HeartGold/SoulSilver follower add-on's version (its own cache key; importer `hgss/followers.ts`). */
-export const ADDON_VERSION = HGSS_FOLLOWERS_VERSION;
+/** The HeartGold/SoulSilver asset pack's version (its own cache key; importer `hgss/followers.ts`). */
+export const ADDON_VERSION = HGSS_VERSION;
 
-/** The HGSS ROM → the `hgss-followers` add-on pack for a Platinum base, and its assets. */
+/** The HGSS ROM → the `hgss` asset pack (an add-on) for a Platinum base, and its assets. */
 export async function runAddonImporter(rom: HashedRom, onProgress: (p: ImportProgress) => void): Promise<{ pack: PackData; assets: Map<string, Uint8Array>; romName: string }> {
   const { pack, assets, rom: id } = await importHgssFollowers(rom, platinumSpeciesOf, (stage, done, total) => onProgress({ stage, done, total }));
   return { pack, assets, romName: id.name };

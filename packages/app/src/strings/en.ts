@@ -4,6 +4,10 @@
  * comes from the ROM. `de.ts` has the same keys (a missing one is a type error); `index.ts` picks one.
  * Labels in capitals follow the DS's Options style (options-screen.ts shows them in sentence case).
  */
+
+/** An add-on by its id, as a sentence names it (the HeartGold/SoulSilver asset pack, importer `HGSS_PACK`). */
+const addonName = (id: string) => (id === 'hgss' ? 'the HeartGold/SoulSilver asset pack' : `the add-on ${id}`);
+
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
   decimal: '.',
@@ -51,7 +55,7 @@ export const EN = {
     notSupported: (code: string, names: string) => `This ROM is not supported${code}. Supported: ${names}. Only an unmodified dump with a matching SHA-1 works.`,
     verifying: 'Verifying ROM (SHA-1)',
     saving: 'Saving to browser storage',
-    notHgss: (names: string) => `This is not a supported HeartGold or SoulSilver ROM. The follower add-on needs ${names}, an unmodified dump with a matching SHA-1.`,
+    notHgss: (names: string) => `This is not a supported HeartGold or SoulSilver ROM. The HeartGold/SoulSilver asset pack needs ${names}, an unmodified dump with a matching SHA-1.`,
     or: ' or ',
     quota: 'The browser ran out of storage space during the import. Free some space on your device, then choose the file again.',
     storageAborted: 'The browser stopped saving the import. This happens when the page goes to the background (another app, a locked screen) or the device is nearly full. Keep OpenSinnoh open in front until the import is done, free some space if needed, then choose the file again.',
@@ -70,7 +74,7 @@ export const EN = {
     reimportUpdated: 'We need to re-import your ROM for the updated engine.',
     reimport: 'We need to re-import your ROM.',
     partMissing: (detail: string) => `Part of the imported game is missing (${detail}).`,
-    addonUpdated: 'The follower add-on was updated. Add your HeartGold or SoulSilver ROM again in Options to use it.',
+    addonUpdated: 'The HeartGold/SoulSilver asset pack was updated. Add your HeartGold or SoulSilver ROM again in Options to use it.',
     couldNotStart: 'OpenSinnoh could not start',
     padNote: "The file dialog is your system's, so it can need a mouse, keyboard or touch screen. Your controller works for everything after it.",
     padRefused: 'Your controller cannot open the file dialog here.',
@@ -410,12 +414,12 @@ export const EN = {
     reimport: 'ROM IMPORT',
     chooseRom: 'CHOOSE ROM',
     reimportText: 'Imports your Platinum ROM again.\nYour saves are kept.',
-    addon: 'HGSS ADD-ON',
+    addon: 'HGSS ASSETS',
     remove: 'REMOVE',
     add: 'ADD',
     addonOn: (game: string) => `Every Pokémon follows with art from\n${game}.`,
-    addonOff: 'Add HeartGold or SoulSilver and every\nPokémon follows you.',
-    addonConfirm: 'Remove the HeartGold/SoulSilver follower art from this browser? Your saves are kept.',
+    addonOff: 'Add HeartGold or SoulSilver: every Pokémon\nfollows you, and mods can use its art.',
+    addonConfirm: 'Remove the HeartGold/SoulSilver asset pack from this browser? Mods that need it turn off. Your saves are kept.',
     deleteRom: 'DELETE ROM',
     delete: 'DELETE',
     deleteRomText: 'Deletes the imported game from this\nbrowser. Your saves are kept.',
@@ -440,11 +444,29 @@ export const EN = {
     turnOff: 'TURN OFF',
     removeModConfirm: (name: string, on: boolean) => `Remove ${name} from this browser?${on ? ' It is turned off first: the game restarts from your last save without it, and progress since then is lost.' : ''}`,
     removeModTitle: 'The mod is on: open Options in a game\nto turn it off and remove it.',
+    /** A mod row whose add-on is missing or at another version (`need`: core `AddonNeed`, the first it lacks). */
+    modNeeds: (need: { id: string; range: string; have: string | null }) =>
+      need.have !== null
+        ? `Needs ${addonName(need.id)} ${need.range} (this one\nis ${need.have}): look for a newer mod version.`
+        : need.id === 'hgss'
+          ? 'Needs the HeartGold/SoulSilver asset pack.\nAdd it under Game data › HGSS assets.'
+          : `Needs ${addonName(need.id)}, which\nthis game does not have.`,
   },
 
   /** Installing and removing mods (Options › DATA; mod-install.ts): results and why a mod was refused, in plain words. */
   mods: {
     installed: (name: string, version: string) => `Installed ${name} ${version}. Turn it on below.`,
+    /** Installed, but an add-on it needs is not added yet (`addon`: `addonName`). */
+    installedNeeds: (name: string, version: string, addon: string) => `Installed ${name} ${version}. It needs ${addon} before it can be turned on.`,
+    /** An add-on by its id, as a sentence names it. */
+    addonName,
+    /** Why a mod cannot be turned on: an add-on it needs is missing or at another version (`need`: core `AddonNeed`). */
+    needsAddon: (name: string, need: { id: string; range: string; have: string | null }) =>
+      need.have !== null
+        ? `${name} needs ${addonName(need.id)} ${need.range}, and this game has ${need.have}. Look for a version of the mod made for it.`
+        : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › DATA › HGSS assets, from your own HeartGold or SoulSilver ROM.' : ''}`,
+    /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
+    leftOffAddon: (names: string, addon: string) => `The game opened without ${names}: it needs ${addon}. Add it again under Options › DATA › HGSS assets, then turn the mod on.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A dev server serves a mod with the installed one's id: its copy is the one listed and played while it runs. */
     devServed: (name: string) => `While the dev server serves ${name}, its copy is the one listed here and played.`,

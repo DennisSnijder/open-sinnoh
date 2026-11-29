@@ -12,7 +12,7 @@
  * Assets: each pack's files from where that pack came from (an AssetRef names its pack: `<pack>:<path>`).
  */
 import { ENGINE_VERSION } from '@opensinnoh/game';
-import { readPackFolder, type PackData } from '@opensinnoh/core';
+import { readPackFolder, unmetAddons, type AddonNeed, type PackData } from '@opensinnoh/core';
 import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
 import { BUNDLED_ASSETS, BUNDLED_MODS } from './bundled-mods.ts';
 import { StaleBuildError } from './chunk.ts';
@@ -32,6 +32,8 @@ export interface ModInfo {
   author?: string;
   description?: string;
   source: ModOrigin;
+  /** The add-ons it depends on that this game lacks (or has at another version): it cannot be turned on until it has them. */
+  needs: AddonNeed[];
 }
 
 /** The mods installed on this device for this game (mods-db.ts). */
@@ -100,9 +102,11 @@ export async function devPacksIfServed(get: typeof fetch = fetch): Promise<PackD
   return packs as PackData[];
 }
 
-const info = (p: PackData, source: ModOrigin): ModInfo => {
+/** A mod as the list shows it; `packs`: the base games and add-ons it could load with. */
+const info = (p: PackData, source: ModOrigin, packs: readonly PackData[]): ModInfo => {
   const { id, name, version, author, description } = p.manifest;
-  return { id, name, version, ...(author !== undefined ? { author } : {}), ...(description !== undefined ? { description } : {}), source };
+  const needs = unmetAddons(p.manifest, packs.map((q) => q.manifest));
+  return { id, name, version, ...(author !== undefined ? { author } : {}), ...(description !== undefined ? { description } : {}), source, needs };
 };
 
 type Catalog = Map<string, { pack: PackData; source: ModOrigin }>;
@@ -123,7 +127,7 @@ export function toggleMod(enabled: readonly string[], id: string, on: boolean): 
 /**
  * Mods for one base pack: `bundled` mods, then `installed()` ones, then `served()` ones (a later one wins on the same id).
  * `load([])` is the base (with its add-ons) alone; `load(ids)` appends those mods, failing on an unknown id.
- * Order: base, add-ons, mods (docs/decisions.md: mods override the HGSS follower add-on).
+ * Order: base, add-ons, mods (docs/decisions.md: mods override the HGSS asset pack).
  */
 export function modSource(
   base: PackData,
@@ -147,7 +151,7 @@ export function modSource(
       const all = await catalog();
       return [base, ...addons, ...mods.map((id) => all.get(id)?.pack ?? fail(`mod ${id} is not available`))];
     },
-    mods: async () => [...(await catalog()).values()].map(({ pack, source }) => info(pack, source)),
+    mods: async () => [...(await catalog()).values()].map(({ pack, source }) => info(pack, source, [base, ...addons])),
   };
 }
 
@@ -209,25 +213,34 @@ export async function devSource(ids: readonly string[]): Promise<PackSource> {
   const bases = named.filter((p) => p.manifest.base === undefined).map((p) => p.manifest.id);
   const initialMods = named.filter((p) => p.manifest.base !== undefined && ids.includes(p.manifest.id)).map((p) => p.manifest.id);
   const installed = await installedMods(async () => devPacks(bases), []);
-  const catalog = async () =>
-    catalogOf(
-      [
-        ['installed', await installed.list()],
-        ['dev', await devPacks()],
-      ],
-      bases,
-    );
+  const catalog = async () => {
+    const served = await devPacks();
+    return {
+      all: catalogOf(
+        [
+          ['installed', await installed.list()],
+          ['dev', served],
+        ],
+        bases,
+      ),
+      /** The base games and add-ons the dev server serves. */
+      games: served.filter((p) => p.manifest.base === undefined),
+    };
+  };
   return {
     label: `dev packs ${ids.join(', ')}`,
     scope: null,
     initialMods,
     async load(mods) {
-      const all = await catalog();
+      const { all } = await catalog();
       const from = (id: string) => all.get(id) ?? fail(`mod ${id} is not available`);
       const served = await devPacks([...bases, ...mods.filter((id) => from(id).source === 'dev')]);
       return [...served, ...mods.filter((id) => from(id).source === 'installed').map((id) => from(id).pack)];
     },
-    mods: async () => [...(await catalog()).values()].map(({ pack, source }) => info(pack, source)),
+    async mods() {
+      const { all, games } = await catalog();
+      return [...all.values()].map(({ pack, source }) => info(pack, source, games));
+    },
     installs: installed.installs,
     assets: {
       async get(ref) {
@@ -239,7 +252,7 @@ export async function devSource(ids: readonly string[]): Promise<PackSource> {
 }
 
 /**
- * The imported base pack in IndexedDB, the imported add-on (the HGSS follower art, `addonKey`) when there
+ * The imported base pack in IndexedDB, the imported add-on (the HGSS asset pack, `addonKey`) when there
  * is one, plus the bundled mods for that base, the installed ones and those of a running dev server.
  */
 export async function importedSource(db: IDBDatabase, key: string, addonKey: string | null = null): Promise<PackSource> {

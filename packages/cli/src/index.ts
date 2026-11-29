@@ -2,7 +2,7 @@
  * `pnpm opensinnoh <command>`:
  *   check <pack> [--all] [--dependency id=path]...      validate records and references (JSON on stdout; --all: the base's findings too)
  *   test <pack> [--browser] [--replay f]... [--seed n]   run replays headless (and through the app)
- *   import <rom> --output <git-ignored dir>              build the base pack from a ROM
+ *   import <rom> --output <git-ignored dir>              build the base pack from a ROM (HGSS: the hgss asset pack)
  *   build <pack>                                         compile scripts/*.ts to scripts.ir and poketch/*.ts to .js
  *   new <mod-id> [--base platinum|fixture] [--output d]  a ready-to-run mod folder (default mods/<mod-id>)
  *   eject <label> --pack <mod>                           a label of the mod's base as TypeScript, into its scripts/
@@ -20,7 +20,7 @@ import { checkPack, checkSummary } from './check.ts';
 import { coverageReport, coverageSummary } from './coverage.ts';
 import { ejectToPack } from './eject-command.ts';
 import { loadEngine } from './engine.ts';
-import { importRom, importSummary } from './import-command.ts';
+import { hgssRomName, importHgssRom, importRom, importSummary } from './import-command.ts';
 import { newMod } from './new-command.ts';
 import { packMod, packWarning } from './pack-command.ts';
 import { poketchAppFiles, writePoketchApps } from './poketch-build.ts';
@@ -100,8 +100,9 @@ export async function main(argv: readonly string[]): Promise<number> {
       const rom = args.positional[0];
       const output = args.values.output;
       if (!rom || !output) throw new Error('usage: opensinnoh import <rom> --output <git-ignored dir>');
-      const result = await importRom(rom, output, (line) => process.stderr.write(`\r${line.padEnd(30)}`));
-      process.stderr.write('\n' + importSummary(result) + '\n');
+      const progress = (line: string) => process.stderr.write(`\r${line.padEnd(30)}`);
+      const summary = hgssRomName(rom) !== null ? await importHgssRom(rom, output, progress) : importSummary(await importRom(rom, output, progress));
+      process.stderr.write('\n' + summary + '\n');
       return 0;
     }
     case 'build': {
