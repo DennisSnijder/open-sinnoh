@@ -788,8 +788,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Mods
 
-- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`: JSON Patches and
-  new records, no ROM content). Dev-served mods replace bundled ones with the same id.
+- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`: JSON Patches, new
+  records and their own original assets, no ROM content). Dev-served mods replace bundled ones with the same id.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
 - **A mod change restarts from the last save** when the save takes the new set (Saves: the pack-set rule); when it
@@ -825,6 +825,26 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `give_pokemon`, the static and trainer battles) is a ref (`map(x:ZONE)`) or a number looked up by `sourceIndex`,
   through one helper (`Runner.record`), so a mod's own records, which have no `sourceIndex`, are reachable and the
   ROM's scripts keep their numbers.
+- **Players install mods from a file** (Options › DATA: a .zip, unzipped with fflate, or a folder where the browser
+  picks one; mod-install.ts). The mod is checked as the game loads it, against the packs this game runs: manifest,
+  base, mod API range, records and patches, the namespace rule, and every file its records and glTF models name. A
+  refusal says why in the player's words. Installing runs nothing: mods are data and IR (TypeScript is compiled before
+  packaging), code files are left out, the rest is stored as data. Installed mods live in their own database
+  (`lantern-nds-mods`, a new name; the imports database is untouched) and replace a bundled mod's id only by refusal
+  (a bundled mod is turned on instead); a dev-served mod wins over an installed one. Updating an installed mod that
+  is on is refused (turn it off first); removing one that is on turns it off first by the save rules.
+- **A mod's files are served from where the mod came from:** the build for bundled mods (PNG, glTF and buffers built
+  as files, fetched by URL), the mods database for installed ones, the dev server otherwise. An AssetRef names its
+  pack, so a mod's `<id>:<path>` refs point into its own folder; it may still name the base's assets.
+- **The mod API version is `ENGINE_VERSION`, 1.0.0** (M3): a pack's `engine` range is checked against it on every load
+  and at install. Moving from 0.1.0 meant the imported packs' ranges changed too, so cached imports are redone once.
+- **3D characters are model sprites that turn and play clips.** `turns` yaws the model's +Z front to the object's
+  facing; `clips` names glTF animations for standing and walking, drawn at the walk loop's frame (`animTick`) spread
+  over the clip, so a character keeps step with the billboards. The lighting stays baked at load, as for every model
+  object.
+- **A Pokémon Platinum has no overworld sprite for is a species sprite** (`SpeciesSprite`): drawn with the HGSS add-on's
+  follower set for the species when the add-on is imported, else with a fallback sprite. Resolved once at load, so the
+  world and renderer never see it; the add-on stays cosmetic, and no mod ships Nintendo art.
 - **The first expansion reuses whole ROM chunks by id.** `packs/fogbound-valley` builds its zone from a ROM chunk
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until
