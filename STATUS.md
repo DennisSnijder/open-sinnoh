@@ -52,8 +52,8 @@ Versions: contracts 0.54.0, importer `platinum-115`, HeartGold follower add-on `
 - The TV's group and link segments.
 - Wireless and Wi-Fi features: they answer as "no connection".
 - Mods beyond the pack format, TypeScript scripts, the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
-  in docs/modding.md) and installing from a file (Options › DATA): no mod code (Pokétch apps, camera hooks) or
-  editor yet. The Fogbound Valley expansion plays its whole quest.
+  in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
+  and camera regions: no code camera hooks or editor yet. The Fogbound Valley expansion plays its whole quest.
 - HeartGold and SoulSilver as games (only the follower sprites are imported from HeartGold).
 
 ## Tests
