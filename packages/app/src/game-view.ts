@@ -1093,7 +1093,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           if (mods.includes(id)) throw new ModRefused(S.mods.isOn(name));
           const was = await source.installs.put(mod);
           await refreshMods();
-          return was === null ? S.mods.installed(name, version) : S.mods.updated(name, was, version);
+          const done = was === null ? S.mods.installed(name, version) : S.mods.updated(name, was, version);
+          // A running dev server's mod with this id wins over the installed one (pack-source.ts): said, not hidden.
+          return modList.find((m) => m.id === id)?.source === 'dev' ? `${done} ${S.mods.devServed(name)}` : done;
         } catch (e) {
           if (e instanceof ModRefused) throw new Error(S.mods.refused(e.message), { cause: e });
           if (storageRefused(e)) throw new Error(S.mods.noRoom, { cause: e });

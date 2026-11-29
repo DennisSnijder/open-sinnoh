@@ -429,6 +429,7 @@ export const DE: Strings = {
   mods: {
     installed: (name, version) => `${name} ${version} installiert. Schalte sie unten ein.`,
     updated: (name, from, to) => `${name} von ${from} auf ${to} aktualisiert.`,
+    devServed: (name) => `Solange der Dev-Server ${name} bereitstellt, wird seine Kopie hier gezeigt und gespielt.`,
     removed: (name) => `${name} entfernt.`,
     removeKept: (name, why) => `${name} bleibt installiert. ${why}`,
     refused: (why) => `Die Mod wurde nicht installiert. ${why}`,

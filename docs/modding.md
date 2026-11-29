@@ -67,9 +67,10 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
    out the base game's own (on Platinum, about 900 warnings about its unreachable labels) and says how many;
    `--all` shows them.
 
-6. **Install it.** In OpenSinnoh with your game imported (opensinnoh.com, or the plain URL of a dev server), open
-   Options › DATA › INSTALL A MOD and pick `my-mod-0.1.0.zip`. The mod is listed below: choose its row and
-   TURN ON.
+6. **Install it.** In OpenSinnoh with your game imported, open Options › DATA › INSTALL A MOD and pick
+   `my-mod-0.1.0.zip`. The mod is listed below: choose its row and TURN ON. Use opensinnoh.com, or the plain URL of a
+   dev server that does not serve the mod (stop `opensinnoh dev mods/my-mod` and run `pnpm dev`): while a dev server
+   serves `my-mod`, its copy is the one listed and played.
 
 No ROM at hand? `pnpm opensinnoh new my-mod --base fixture` makes the same mod on the fixture game. The person then
 stands beside the door you come out of in the fixture town, and everything above works the same, the import aside.

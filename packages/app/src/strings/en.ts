@@ -441,6 +441,8 @@ export const EN = {
   mods: {
     installed: (name: string, version: string) => `Installed ${name} ${version}. Turn it on below.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
+    /** A dev server serves a mod with the installed one's id: its copy is the one listed and played while it runs. */
+    devServed: (name: string) => `While the dev server serves ${name}, its copy is the one listed here and played.`,
     removed: (name: string) => `Removed ${name}.`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
