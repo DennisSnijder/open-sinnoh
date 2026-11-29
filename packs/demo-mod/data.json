@@ -1,3 +1,30 @@
 {
-  "texts": [{ "id": "demo-mod:Text_GuideRemix", "text": "Rainlet loves the rain.\nTake it for a walk in the grass!" }]
+  "texts": [
+    { "id": "demo-mod:Text_GuideRemix", "text": "Rainlet loves the rain.\nTake it for a walk in the grass!" },
+    { "id": "demo-mod:Text_KeeperNotYet", "text": "The hollow is no place to go\nwithout a companion." },
+    { "id": "demo-mod:Text_KeeperAsk", "text": "A quiet hollow lies past here.\nWill you go in?" },
+    { "id": "demo-mod:Text_KeeperStay", "text": "Come back when you are ready." }
+  ],
+  "vars": [{ "id": "demo-mod:VAR_HOLLOW_STATE", "initial": 0, "scope": "saved" }],
+  "matrices": [{ "id": "demo-mod:MATRIX_HOLLOW", "width": 1, "height": 1, "chunks": ["fixture:CHUNK_GROTTO"] }],
+  "zones": [
+    {
+      "id": "demo-mod:HOLLOW",
+      "name": "Quiet Hollow",
+      "matrix": "demo-mod:MATRIX_HOLLOW",
+      "area": "fixture:AREA_INDOOR",
+      "camera": "fixture:CAM_INTERIOR",
+      "mapType": "cave",
+      "weather": "fixture:OVERWORLD_WEATHER_CLEAR",
+      "music": { "day": "fixture:SEQ_ROUTE", "night": "fixture:SEQ_ROUTE" },
+      "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
+      "mapScripts": { "onFrame": [] },
+      "events": {
+        "bgs": [],
+        "objects": [],
+        "warps": [],
+        "coords": [{ "label": "demo-mod:Hollow_Exit", "x": 15, "z": 27, "width": 3, "length": 1, "y": 0, "var": "demo-mod:VAR_HOLLOW_STATE", "value": 0 }]
+      }
+    }
+  ]
 }

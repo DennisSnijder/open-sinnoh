@@ -7,3 +7,40 @@ fixture:Town_Guide::
   close_message
   release_all
   end
+
+# The keeper (patched into the town's objects) opens the way into the mod's own zone once the player has a
+# companion (fixture:VAR_SCENE is 1 after the starter scene). The zone has no sourceIndex: warp names it by ref.
+demo-mod:Town_Keeper::
+  lock_all
+  face_player
+  compare_var_to_value var(fixture:VAR_SCENE), 1
+  go_to_if "lt", label(demo-mod:Town_Keeper_NotYet)
+  message text(demo-mod:Text_KeeperAsk)
+  show_yes_no_menu var(fixture:VAR_RESULT)
+  close_message
+  compare_var_to_value var(fixture:VAR_RESULT), 0
+  go_to_if "ne", label(demo-mod:Town_Keeper_Stay)
+  warp map(demo-mod:HOLLOW), 0, 16, 26, 0
+  release_all
+  end
+
+demo-mod:Town_Keeper_NotYet::
+  message text(demo-mod:Text_KeeperNotYet)
+  wait_button
+  close_message
+  release_all
+  end
+
+demo-mod:Town_Keeper_Stay::
+  message text(demo-mod:Text_KeeperStay)
+  wait_button
+  close_message
+  release_all
+  end
+
+# The way back: the hollow's south edge (a coord event) warps to the town, below the keeper.
+demo-mod:Hollow_Exit::
+  lock_all
+  warp map(fixture:TOWN), 0, 20, 25, 1
+  release_all
+  end

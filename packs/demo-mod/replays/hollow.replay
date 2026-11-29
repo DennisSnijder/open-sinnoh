@@ -1,0 +1,25 @@
+# demo-mod: a zone of the mod's own (demo-mod:HOLLOW, one fixture chunk) behind the keeper the mod patches
+# into the town, and back out by a coord event. Both warps name their zone by ref: the fixture's zones have
+# no sourceIndex. The keeper lets the player in once VAR_SCENE is 1 (the starter scene done).
+set var fixture:VAR_SCENE 1
+warp fixture:TOWN 20 25 up
+until idle
++0 assert position fixture:TOWN 20 25
+# talk to the keeper (20,24): the question, YES, and the warp into the hollow
++1 press a
++1 release a
+until yesno
++0 assert text demo-mod:Text_KeeperAsk 0
++1 press a
++1 release a
+until idle
++0 assert map demo-mod:HOLLOW
++0 assert position demo-mod:HOLLOW 16 26
++0 assert facing player up
+# south onto the exit row: the coord event warps back, below the keeper, facing away
++1 press down
++6 release down
+until idle
++0 assert map fixture:TOWN
++0 assert position fixture:TOWN 20 25
++0 assert facing player down
