@@ -1,0 +1,34 @@
+# demo-mod: the hollow's Burrowbit (demo-mod:STATIC_BURROWBIT) through the engine-owned opensinnoh_static_battle,
+# caught: the caught Pokémon has the encounter's set moves and held item, the hide flag removes it, a reload keeps it.
+party 0 fixture:SPECIES_MOSSLET 13 fixture:MOVE_BOP
+give item fixture:ITEM_CAPTURE_ORB 99
+warp demo-mod:HOLLOW 16 24 up
+until idle
++0 assert flag demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT false
++1 press a
++1 release a
+until message
++0 assert text demo-mod:Text_BurrowbitCry 0
+advance text 3000
+# a Bop first, so the Capture Orbs have a chance
+until battle 3000
++0 battle move 1
+until battle 3000
+battle catch fixture:ITEM_CAPTURE_ORB 20000
++0 assert battle scripted fixture:SPECIES_BURROWBIT caught
+advance text 20000
+until idle 3000
++0 assert flag demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT true
++0 assert party 1 fixture:SPECIES_BURROWBIT
++0 assert state party[1].level 6
++0 assert state party[1].moves ["fixture:MOVE_DIG_PAW","fixture:MOVE_BARK_SHIELD"]
++0 assert state party[1].heldItem "fixture:ITEM_TONIC"
++0 assert state party[1].met.zone "demo-mod:HOLLOW"
++0 reload
++0 assert flag demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT true
++0 assert state party[1].moves ["fixture:MOVE_DIG_PAW","fixture:MOVE_BARK_SHIELD"]
+# its tile is free now: one step up onto it
++1 press up
++4 release up
+until idle
++0 assert position demo-mod:HOLLOW 16 23

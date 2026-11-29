@@ -64,6 +64,7 @@ export const REGISTRIES = [
   'soundPlayers',
   'cries',
   'distortionRooms',
+  'staticEncounters',
 ] as const;
 export type RegistryName = (typeof REGISTRIES)[number];
 
@@ -910,6 +911,24 @@ export interface Mart {
   items: { item: Id; minBadges: number }[];
 }
 
+/**
+ * 0.51.0. A scripted wild battle a pack defines (OpenSinnoh, not the DS): `opensinnoh_static_battle encounter(id)` starts
+ * it like `start_wild_battle` (`legendary`: like `start_legendary_battle`, for its music). `moves` replace the level-up
+ * moves (PP full); `heldItem` replaces the wild roll; `ivs` the rolled IVs; `shiny` makes the PID shiny with the
+ * player's OT id. Once-only is the script's: a flag it sets after the battle hides the object.
+ */
+export interface StaticEncounter {
+  id: Id;
+  species: Id;
+  level: number;
+  form?: number;
+  moves?: Id[];
+  heldItem?: Id;
+  ivs?: import('@opensinnoh/core').Stats;
+  shiny?: true;
+  legendary?: true;
+}
+
 /** A trainer's party member: core `TrainerMonData` (PID and OT id derived by the importer, as the DS does) and the ball seal. */
 export interface TrainerMon extends TrainerMonData {
   /** Decomp cbSeal (ball capsule), kept raw. */
@@ -1721,4 +1740,5 @@ export interface RegistryTypes {
   soundPlayers: SoundPlayer;
   cries: Cry;
   distortionRooms: DistortionRoom;
+  staticEncounters: StaticEncounter;
 }

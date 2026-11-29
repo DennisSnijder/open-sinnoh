@@ -13,7 +13,7 @@
 import type { Id } from '@opensinnoh/core';
 import type { Labels, Registries } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
-import { classifyFrontierOps, classifyOps, m5Progress, type M5Progress } from '@opensinnoh/vm';
+import { classifyFrontierOps, classifyOps, ENGINE_COMMANDS, m5Progress, type M5Progress } from '@opensinnoh/vm';
 import { loadWorkspace } from './workspace.ts';
 
 export type OpKind = 'real' | 'stub' | 'unknown';
@@ -29,6 +29,8 @@ export function classifyOp(op: string): OpClass {
   byOp ??= new Map([
     ...classifyOps().map((c) => [c.op, c.status === 'implemented' ? { kind: 'real' } : c.status === 'stubbed' ? { kind: 'stub', ...(c.milestone ? { milestone: c.milestone } : {}) } : { kind: 'unknown' }] as const),
     ...classifyFrontierOps().map((c) => [c.op, { kind: c.status === 'implemented' ? 'real' : c.status === 'stubbed' ? 'stub' : 'unknown' }] as const),
+    // Engine-owned ops (vm engine-ops.ts) have no opcode and are real.
+    ...ENGINE_COMMANDS.map((c) => [c.name, { kind: 'real' }] as const),
   ] as [string, OpClass][]);
   return byOp.get(op) ?? { kind: 'unknown' };
 }

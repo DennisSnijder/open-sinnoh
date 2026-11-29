@@ -11,7 +11,7 @@ import { isId, type Id } from './ids.ts';
  *
  * Args: integers, JSON strings, or `kind(Id)` references.
  */
-export const REF_KINDS = ['var', 'flag', 'label', 'text', 'movement', 'species', 'item', 'map', 'trainer'] as const;
+export const REF_KINDS = ['var', 'flag', 'label', 'text', 'movement', 'species', 'item', 'map', 'trainer', 'encounter'] as const;
 export type RefKind = (typeof REF_KINDS)[number];
 
 export type Arg = { kind: 'int'; value: number } | { kind: 'string'; value: string } | { kind: RefKind; id: Id };

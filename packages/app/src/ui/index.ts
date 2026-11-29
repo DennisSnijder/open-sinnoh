@@ -74,7 +74,8 @@ export interface InGameUi {
   openStartMenu(): void;
   togglePoketch(): boolean;
   /** Shows a short player-facing notice (a failed save write). */
-  notice(message: string): void;
+  /** A line over the game for 8 s: an error (the default) or, `info`, a calm result (a mod turned on, a save loaded). */
+  notice(message: string, tone?: 'error' | 'info'): void;
   /** Shows a brief neutral note (the zoom after a shortcut), for `ms`; a newer one replaces it. */
   toast(message: string, ms?: number): void;
   /**
@@ -180,7 +181,6 @@ export function mountUi(deps: UiDeps): InGameUi {
   fullscreenButton.setAttribute('aria-pressed', 'false');
   document.addEventListener('fullscreenchange', () => fullscreenButton.setAttribute('aria-pressed', String(!!deps.fullscreen?.active())));
   const notices = el('div', 'ui-notices');
-  notices.setAttribute('role', 'alert');
   const hud = el('div', 'ui-hud', fastButton, fullscreenButton, watchButton, menuButton);
   const toast = el('p', 'ui-toast');
   toast.setAttribute('role', 'status');
@@ -433,8 +433,10 @@ export function mountUi(deps: UiDeps): InGameUi {
       poketch.show(true);
       return true;
     },
-    notice(message) {
-      const n = el('p', 'ui-notice', message);
+    notice(message, tone = 'error') {
+      const n = el('p', tone === 'info' ? 'ui-notice is-info' : 'ui-notice', message);
+      // An error interrupts; a result is read in turn.
+      n.setAttribute('role', tone === 'info' ? 'status' : 'alert');
       notices.append(n);
       setTimeout(() => n.remove(), 8000);
     },

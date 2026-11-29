@@ -11,6 +11,8 @@ export type Flag = Ref<'flag'>;
 export type Var = Ref<'var'>;
 export type Movement = Ref<'movement'>;
 export type LabelRef = Ref<'label'>;
+/** A `staticEncounters` record (the engine-owned `opensinnoh_static_battle`). */
+export type Encounter = Ref<'encounter'>;
 /** A var-or-value operand: a number, a var, or a record the op names (zone, species, item, trainer). */
 export type Value = number | Var | Ref<'map' | 'species' | 'item' | 'trainer'>;
 
@@ -28,6 +30,7 @@ export const map = (id: Id): Ref<'map'> => ref('map', id);
 export const species = (id: Id): Ref<'species'> => ref('species', id);
 export const item = (id: Id): Ref<'item'> => ref('item', id);
 export const trainer = (id: Id): Ref<'trainer'> => ref('trainer', id);
+export const encounter = (id: Id): Encounter => ref('encounter', id);
 
 /** `go_to_if` / `call_if` conditions, on the last compare (`check_flag`: a set flag compares `eq`). */
 export const CONDITIONS = ['lt', 'eq', 'gt', 'le', 'ge', 'ne'] as const;

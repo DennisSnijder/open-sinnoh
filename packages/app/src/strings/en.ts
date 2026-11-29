@@ -144,6 +144,11 @@ export const EN = {
     needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not loaded: turn that mod on, or import the ROM it was made with.`,
     otherVersion: (ids: string, list: string) => `It was made with another version of ${ids} (the save has ${list}).`,
     without: (list: string, many: boolean) => `It was made without ${list}: turn ${many ? 'those mods' : 'that mod'} off, then import it again.`,
+    inUse: (list: string, where: string) => `It still uses ${list} (${where}): turn it on, or leave its places and part with its Pokémon and items first.`,
+    /** Where a save uses a mod (save-errors.ts `whereUsed`). */
+    usePlace: 'where you are',
+    usePokemon: 'a Pokémon from it',
+    useItem: 'one of its items',
     damaged: (detail: string) => `This save file is damaged or incomplete (${detail}). Your current save was not changed.`,
   },
 
@@ -171,7 +176,9 @@ export const EN = {
     visualsEased: 'Visuals eased to keep the game smooth',
     newGameStarted: 'New game started.',
     backAtSave: 'Back at your last save.',
-    newGameOtherPacks: 'New game started (your save was made with a different set of packs).',
+    backAtSaveDropped: (n: number) => `Back at your last save, without the ${n} ${n === 1 ? 'flag or variable' : 'flags and variables'} the mod kept in it.`,
+    /** Turning a mod on or off was refused: the mod stays as it was; `why` is `saveImportMessage`'s. */
+    modKept: (on: boolean, name: string, why: string) => `${name} stays ${on ? 'off' : 'on'}. ${why}`,
     saveFirst: 'Save first; the exported file is your last save.',
     exported: 'Exported.',
     saveTooLarge: 'This file is too large to be a save.',
@@ -412,7 +419,8 @@ export const EN = {
     off: 'OFF',
     modText: 'Turns the mod on or off. The game\nrestarts from your last save.',
     modTitle: 'Mods change the game being played:\nopen Options in a game.',
-    modConfirm: 'Turn this mod on or off? The game restarts from your last save: progress since then is lost.',
+    modConfirmOn: 'Turn this mod on? The game restarts from your last save, with the mod: progress since then is lost.',
+    modConfirmOff: 'Turn this mod off? The game restarts from your last save, without what the mod kept in it (its flags and variables): progress since then is lost. If the save still uses the mod, it stays on.',
   },
 
   /** The Modern menus' own words (ui/modern-*.ts); the rest of those screens is the ROM's text. */

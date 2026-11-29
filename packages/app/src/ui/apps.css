@@ -111,6 +111,8 @@
 /* Notices (a failed save write). */
 .ui-notices { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; gap: 8px; pointer-events: none; }
 .ui-notice { margin: 0; padding: 8px 12px; background: #b42318; color: #fff; font: 600 13px/1.3 system-ui, sans-serif; }
+/* A result, not an error: the design system's info banner (its fill, the ring's line, ink). */
+.ui-notice.is-info { background: var(--os-banner-info); color: var(--os-ink); box-shadow: inset 2px 0 0 var(--os-ring); }
 /* A brief neutral note (the zoom after a shortcut), top centre. */
 /* Under the HUD row (44 px buttons at the safe-area top), so a long toast never runs beneath them; it wraps inside the
  * field instead of running off it. */

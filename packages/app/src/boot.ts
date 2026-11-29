@@ -9,7 +9,7 @@
  */
 import type { ClockTime, Id, PackData } from '@opensinnoh/core';
 import type { AssetRef, AssetSource, FieldRenderer, Font, InputFrame, LoadedFont, MapEntry, NineSliceArt, OverlayFrames } from '@opensinnoh/contracts';
-import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions } from '@opensinnoh/game';
+import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions, type PackChange } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
 import { drawScriptOverlay, loadFont } from '@opensinnoh/text';
@@ -52,8 +52,8 @@ export interface Session {
   drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
   /** SaveEnvelope JSON; throws while a script runs or the world is busy. */
   save(): string;
-  /** Validates strictly; throws an Error whose message is shown to the player. */
-  load(json: string, entry?: MapEntry): Promise<void>;
+  /** Validates strictly; throws an Error whose message is shown to the player. Says which mods the save took on or left. */
+  load(json: string, entry?: MapEntry): Promise<PackChange>;
   /** New game; new names/gender, when given, are kept for later resets. */
   reset(seed: number, newGame?: NewGameOptions): Promise<void>;
   dispose(): void;
@@ -181,8 +181,9 @@ export async function createSession(
     },
     save: () => saveToJson(game.save()),
     async load(json, entry) {
-      game.load(saveFromJson(json), entry);
+      const change = game.load(saveFromJson(json), entry);
       await remount();
+      return change;
     },
     async reset(nextSeed, nextNewGame) {
       game.reset(nextSeed, nextNewGame);

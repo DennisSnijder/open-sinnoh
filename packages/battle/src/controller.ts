@@ -475,7 +475,10 @@ class BattleController implements Battle {
         trainer: { otId: deps.player.trainerId, otName: deps.player.name, otGender: deps.player.gender },
         ball,
         met: { zone: deps.met.zone, level: spec.level, date: deps.met.date },
-        heldItem: rollWildHeldItem(this.dex.form(spec.species, spec.form ?? 0), rng),
+        // A pack's static encounter (contracts StaticEncounter): its set IVs, moves and held item, no roll for them.
+        ...(spec.ivs ? { ivs: spec.ivs } : {}),
+        ...(spec.moves ? { moves: spec.moves } : {}),
+        heldItem: spec.heldItem ?? rollWildHeldItem(this.dex.form(spec.species, spec.form ?? 0), rng),
       });
       if (spec.fateful) mon.fatefulEncounter = true;
       return mon;

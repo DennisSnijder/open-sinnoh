@@ -884,27 +884,30 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const refreshMods = async () => {
     modList = (await source.mods()).map((m) => ({ id: m.id, name: m.name, on: mods.includes(m.id) }));
   };
-  /** Rebuilds the game from the new pack set, from the last save when the new packs accept it. */
-  const setMods = async (next: readonly string[]): Promise<string> => {
-    recorder?.stop('the packs changed', session.game);
+  /**
+   * Rebuilds the game from the new pack set at the last save (a new game without one). When the save cannot take the
+   * new set (it still uses a mod turned off: game save.ts `savePackChange`), nothing changes and the error says why.
+   */
+  const setMods = async (next: readonly string[], toggled: { name: string; on: boolean }): Promise<string> => {
     const save = (await saves.get(SAVE_SLOT)) ?? null;
     const fresh = await open(next, opts.replay ? 1 : randomSeed());
-    if (opts.replay) await fresh.game.loadBattleEngine();
-    else warmBattleEngine(fresh.game);
     let result = S.game.newGameStarted;
     if (save !== null) {
       try {
-        await fresh.load(save);
-        result = S.game.backAtSave;
+        const change = await fresh.load(save);
+        result = change.dropped ? S.game.backAtSaveDropped(change.dropped) : S.game.backAtSave;
       } catch (e) {
-        if (!(e instanceof PackMismatchError)) {
-          fresh.dispose();
-          throw e;
-        }
-        result = S.game.newGameOtherPacks;
+        fresh.dispose();
+        if (e instanceof PackMismatchError) throw new Error(S.game.modKept(toggled.on, toggled.name, saveImportMessage(e)), { cause: e });
+        throw e;
       }
     }
+    recorder?.stop('the packs changed', session.game);
+    if (opts.replay) await fresh.game.loadBattleEngine();
+    else warmBattleEngine(fresh.game);
     mods = next;
+    const kept = source.remember?.(next);
+    if (kept) console.warn(`the mods that are on were not kept for the next visit: ${kept}`);
     const old = session;
     old.game.audioOutput = null;
     session = fresh;
@@ -943,7 +946,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       if (!titleActive) {
         // The load closes the OPTIONS app that asked, so the line goes where it is still read.
         const text = S.game.loadedSave;
-        ui!.notice(text);
+        ui!.notice(text, 'info');
         return text;
       }
       await saves.put(SAVE_SLOT, saveFromJson(text) as SaveEnvelope);
@@ -984,11 +987,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       list: () => modList,
       async set(id, on) {
         const name = modList.find((m) => m.id === id)!.name;
-        const result = await setMods(toggleMod(mods, id, on));
+        const result = await setMods(toggleMod(mods, id, on), { name, on });
         await refreshMods();
         const text = S.game.modToggled(on, name, result);
         // The restart closes the OPTIONS app that asked.
-        ui!.notice(text);
+        ui!.notice(text, 'info');
         return text;
       },
     },

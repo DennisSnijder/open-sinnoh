@@ -15,6 +15,10 @@ describe('what the player reads when a save file cannot be used', () => {
     expect(saveImportMessage(new PackMismatchError('x', ['demo-mod@1.0.0'], []))).toMatch(/needs demo-mod@1\.0\.0, which is not loaded: turn that mod on/);
     expect(saveImportMessage(new PackMismatchError('x', [], ['demo-mod@1.0.0']))).toMatch(/made without demo-mod@1\.0\.0: turn that mod off/);
     expect(saveImportMessage(new PackMismatchError('x', ['platinum@2.0.0'], ['platinum@3.0.0']))).toMatch(/another version of platinum \(the save has platinum@2\.0\.0\)/);
+    // A mod the save still uses (where, in the player's words).
+    expect(saveImportMessage(new PackMismatchError('x', ['demo-mod@0.1.0'], [], ['state.player.zone (demo-mod:HOLLOW)', 'state.party[0].met.zone (demo-mod:HOLLOW)', 'state.boxes[0].slots[3].met.zone (demo-mod:HOLLOW)']))).toBe(
+      'This save was made with a different set of packs. It still uses demo-mod@0.1.0 (where you are, a Pokémon from it): turn it on, or leave its places and part with its Pokémon and items first.',
+    );
   });
 
   it('errors that are not about the file are not hidden', () => {

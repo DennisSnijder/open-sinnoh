@@ -44,3 +44,32 @@ demo-mod:Hollow_Exit::
   warp map(fixture:TOWN), 0, 20, 25, 1
   release_all
   end
+
+# The hollow's Burrowbit: a static encounter of the mod's own (demo-mod:STATIC_BURROWBIT: set moves and a held
+# item) through the engine-owned op. Caught or defeated, its hide flag removes it for good; run from, it stays.
+demo-mod:Hollow_Burrowbit::
+  lock_all
+  face_player
+  message text(demo-mod:Text_BurrowbitCry)
+  wait_button
+  close_message
+  opensinnoh_static_battle encounter(demo-mod:STATIC_BURROWBIT)
+  check_won_battle var(fixture:VAR_RESULT)
+  compare_var_to_value var(fixture:VAR_RESULT), 0
+  go_to_if "eq", label(demo-mod:Hollow_Burrowbit_Lost)
+  get_battle_result var(fixture:VAR_RESULT)
+  compare_var_to_value var(fixture:VAR_RESULT), 5
+  go_to_if "eq", label(demo-mod:Hollow_Burrowbit_Fled)
+  set_flag flag(demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT)
+  remove_object 1
+  release_all
+  end
+
+demo-mod:Hollow_Burrowbit_Lost::
+  black_out_from_battle
+  release_all
+  end
+
+demo-mod:Hollow_Burrowbit_Fled::
+  release_all
+  end

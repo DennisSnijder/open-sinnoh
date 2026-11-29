@@ -48,7 +48,8 @@ export interface LabelOverride {
 }
 
 export interface LoadedPacks {
-  order: { id: string; version: string; cosmetic?: true }[];
+  /** `base`: the base pack a mod is for (absent for base packs and add-ons). */
+  order: { id: string; version: string; cosmetic?: true; base?: string }[];
   registries: Record<string, Map<Id, RegistryRecord>>;
   labels: Map<Id, { pack: string; binding: LabelBinding }>;
   overrides: LabelOverride[];
@@ -181,5 +182,5 @@ export function loadPacks(
       }
     }
   }
-  return { order: ordered.map((p) => ({ id: p.manifest.id, version: p.manifest.version, ...(p.manifest.cosmetic ? { cosmetic: true as const } : {}) })), registries, labels, overrides };
+  return { order: ordered.map((p) => ({ id: p.manifest.id, version: p.manifest.version, ...(p.manifest.cosmetic ? { cosmetic: true as const } : {}), ...(p.manifest.base !== undefined ? { base: p.manifest.base } : {}) })), registries, labels, overrides };
 }

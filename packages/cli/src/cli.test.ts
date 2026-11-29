@@ -53,11 +53,13 @@ describe('opensinnoh cli', () => {
     const r = await testPack({ packDir: join(PACKS, 'demo-mod'), engine: loadEngine, output });
     expect(r.ok).toBe(true);
     expect(r.results.map((x) => [x.file.replace(/.*\//, ''), x.mode, x.ok, x.roundTrip])).toEqual([
+      ['burrowbit-caught.replay', 'node', true, 'identical'],
+      ['burrowbit-won.replay', 'node', true, 'identical'],
       ['hollow.replay', 'node', true, 'identical'],
       ['keeper-not-yet.replay', 'node', true, 'identical'],
       ['starter-swap.replay', 'node', true, 'identical'],
     ]);
-    expect(testSummary(r)).toBe('demo-mod: 3/3 replay runs passed');
+    expect(testSummary(r)).toBe('demo-mod: 5/5 replay runs passed');
     expect(JSON.parse(readFileSync(join(output, 'results.json'), 'utf8'))).toEqual(JSON.parse(JSON.stringify(r)));
     await expect(testPack({ packDir: join(PACKS, 'demo-mod'), files: [], engine: loadEngine, output })).rejects.toThrow(
       /no .replay files/,

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readPackFolder, type Id, type PackData } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { checkReferences, createGame, gameDriver, loadGamePacks, runReplay } from '@opensinnoh/game';
+import { checkReferences, createGame, gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -83,6 +83,11 @@ describe.skipIf(!romPath)('Fogbound Valley expansion (OPENSINNOH_NDS_ROM)', () =
     expect(result.roundTrip).toBe('identical');
     return g;
   };
+  /** The game's save once the field is idle (the elder turns about). */
+  const saved = (g: ReturnType<typeof createGame>) => {
+    for (let i = 0; i < 300 && !g.canSave(); i++) g.advance(1);
+    return g.save();
+  };
 
   it('checks clean against the base: every ref of its records and labels resolves', () => {
     const game = loadGamePacks([base, mod]);
@@ -142,6 +147,15 @@ until idle
 `);
     expect(g.state.player.zone).toBe(ROUTE);
     expect(g.state.vars[QUEST as Id]).toBeUndefined();
+    // Saved beside the elder, the save loads without the expansion (nothing in it is the expansion's): the elder's
+    // saved place goes with it. And back with it on, the save takes it again.
+    const save = saved(g);
+    expect(save.state.objects.some((o) => o.localId === 100)).toBe(true);
+    const vanilla = createGame({ packs: [base], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
+    expect(vanilla.load(structuredClone(save))).toMatchObject({ removed: [`${MOD}@${mod.manifest.version}`] });
+    expect(vanilla.state.objects.some((o) => o.localId === 100)).toBe(false);
+    const again = createGame({ packs: [base, mod], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
+    expect(again.load(saved(vanilla))).toMatchObject({ added: [`${MOD}@${mod.manifest.version}`] });
   });
 
   it('the quest: the tale, Corwin, the stones in order, the dragon (run, then caught), the mist lifts, the reward', async () => {
@@ -234,6 +248,12 @@ until idle
     const dragonite = g.state.party[1]!;
     expect(dragonite.level).toBe(50);
     expect(g.state.flags[`${MOD}:FLAG_HIDE_CORWIN_ROUTE_210` as Id]).toBe(false);
+    // In the valley the save still uses the expansion (where the player stands, the caught Dragonite's met zone):
+    // it does not load without it.
+    const vanilla = createGame({ packs: [base], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
+    const save = saved(g);
+    expect(() => vanilla.load(structuredClone(save))).toThrow(PackMismatchError);
+    expect(() => vanilla.load(structuredClone(save))).toThrow(/the save still uses fogbound-valley$/);
   }, 120_000);
 
   it('the optional Grunt: battled and gone for good; leaving mid-quest keeps the valley as it was', async () => {

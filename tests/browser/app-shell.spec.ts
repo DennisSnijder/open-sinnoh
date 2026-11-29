@@ -305,23 +305,21 @@ test('picker shows without an import; Options > DATA exports and toggles the dem
   const [download] = await Promise.all([page.waitForEvent('download'), data.locator('[data-setting="exportSave"] .options-value').click()]);
   expect(download.suggestedFilename()).toMatch(/^opensinnoh-save-.*\.json$/);
 
-  // Mods: the demo mod is offered; enabling it rebuilds the game with it, disabling restores vanilla.
+  // Mods: the demo mod is offered; enabling it rebuilds the game with it at the save (made without it, which a save
+  // takes), disabling restores vanilla at the same save. The result is a calm notice, not an error's red bar.
   const order = () => page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id));
   const mod = data.locator('[data-setting="mod/demo-mod"] .options-value');
   await expect(mod).toHaveText('OFF');
   await mod.click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice')).toContainText('Enabled', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Demo mod: swapped starter and a new guide line. Back at your last save.', { timeout: 60_000 });
   expect(await order()).toEqual(['fixture', 'demo-mod']);
-  // The save was made without the mod, so the rebuilt game is a new one: its intro starts once the map has loaded,
-  // and until then the field looks idle. Wait for that message and dismiss it, as above.
-  await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
-  await page.keyboard.press('z');
+  expect(await page.evaluate(() => window.openSinnohApp!.game.state.packs.map((p) => p.id))).toEqual(['fixture', 'demo-mod']);
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
   await openOptionsData(page);
   await expect(page.locator('[data-setting="mod/demo-mod"] .options-value')).toHaveText('ON');
   await page.locator('[data-setting="mod/demo-mod"] .options-value').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice').last()).toContainText('Disabled', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice').last()).toContainText('Disabled Demo mod: swapped starter and a new guide line. Back at your last save.', { timeout: 60_000 });
   expect(await order()).toEqual(['fixture']);
 });

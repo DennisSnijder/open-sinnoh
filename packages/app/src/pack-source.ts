@@ -10,6 +10,7 @@
 import type { PackData } from '@opensinnoh/core';
 import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
 import { BUNDLED_MODS } from './bundled-mods.ts';
+import { rememberedMods, storeMods } from './mods-store.ts';
 import { batchedReader, ImportIncompleteError, readFile, PACK_DATA_PATH } from './store.ts';
 
 export interface ModInfo {
@@ -19,8 +20,10 @@ export interface ModInfo {
 
 export interface PackSource {
   label: string;
-  /** Mods enabled when the app opens (dev: the mod packs named in the URL). */
+  /** Mods enabled when the app opens (dev: the mod packs named in the URL; imported: the ones last turned on, mods-store.ts). */
   initialMods: readonly string[];
+  /** Keeps the mods that are on for the next visit (imported only: the dev URL names its own). */
+  remember?(mods: readonly string[]): string | null;
   /** The base pack(s) plus the given mods (and their dependencies). */
   load(mods: readonly string[]): Promise<PackData[]>;
   /** Mods that fit this base. */
@@ -138,10 +141,12 @@ export async function importedSource(db: IDBDatabase, key: string, addonKey: str
   // Each imported pack's assets come from its own import.
   const stored = new Map<string, string>([[base.manifest.id, key], ...(addon ? [[addon.manifest.id, addonKey!] as [string, string]] : [])]);
   const readAsset = batchedReader(db);
+  const mods = modSource(base, BUNDLED_MODS, devPacksIfServed, addon ? [addon] : []);
   return {
     label: `imported pack ${key}${addonKey ? ` with ${addonKey}` : ''}`,
-    initialMods: [],
-    ...modSource(base, BUNDLED_MODS, devPacksIfServed, addon ? [addon] : []),
+    initialMods: rememberedMods((await mods.mods()).map((m) => m.id)),
+    remember: storeMods,
+    ...mods,
     assets: {
       async get(ref) {
         const { pack, path } = splitRef(ref);

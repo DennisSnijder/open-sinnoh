@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createGame } from './game.ts';
-import { NewerSaveError, NotASaveError, PackMismatchError, SAVE_SCHEMA_VERSION, SaveError } from './save.ts';
+import { checkSave, NewerSaveError, NotASaveError, PackMismatchError, SAVE_SCHEMA_VERSION, SaveError } from './save.ts';
 import { saveToJson } from './storage.ts';
+import type { GameState, SaveEnvelope } from '@opensinnoh/contracts';
+import { createPokemon, type Id, type Pokemon } from '@opensinnoh/core';
+import { dexOf } from '@opensinnoh/contracts';
+import { loadGamePacks } from './packs.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
 import { readPack } from '../test/packs.ts';
@@ -44,17 +48,85 @@ describe('save files from other places', () => {
   it('a pack mismatch lists what the save needs and what it lacks', () => {
     const game = newGame();
     const file = release();
-    file.state.packs = [
-      { id: 'fixture', version: '0.1.0' },
-      { id: 'demo-mod', version: '1.0.0' },
-    ];
+    file.state.packs = [{ id: 'fixture', version: '0.2.0' }];
     try {
       game.load(file);
       expect.unreachable();
     } catch (e) {
       expect(e).toBeInstanceOf(PackMismatchError);
-      expect((e as PackMismatchError).needed).toEqual(['demo-mod@1.0.0']);
-      expect((e as PackMismatchError).extra).toEqual([]);
+      expect((e as PackMismatchError).needed).toEqual(['fixture@0.2.0']);
+      expect((e as PackMismatchError).extra).toEqual(['fixture@0.1.0']);
     }
+  });
+});
+
+describe('saves and mods (the pack-set rule)', () => {
+  const FIXTURE = readPack('fixture');
+  const MOD = readPack('demo-mod');
+  const game = (mod: boolean) => createGame({ packs: mod ? [FIXTURE, MOD] : [FIXTURE], createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => 'now' });
+  /** A save made with the mod on, edited. */
+  const withMod = (edit: (s: GameState) => void = () => {}) => {
+    const env = JSON.parse(saveToJson(game(true).save())) as SaveEnvelope;
+    edit(env.state);
+    return env;
+  };
+  const testPokemon = (): Pokemon =>
+    createPokemon(dexOf(loadGamePacks([FIXTURE]).registries), { species: 'fixture:SPECIES_MOSSLET' as Id, level: 5, pid: 1, ivs: 10, otId: 1, otName: 'Ari', otGender: 'female', ball: 'fixture:ITEM_CAPTURE_ORB' as Id });
+  const refusal = (f: () => unknown) => {
+    try {
+      f();
+    } catch (e) {
+      expect(e).toBeInstanceOf(PackMismatchError);
+      return e as PackMismatchError;
+    }
+    return expect.unreachable();
+  };
+
+  it('a save made without a mod loads with it: its flags and vars start at their initial values', () => {
+    const before = game(false).save();
+    const g = game(true);
+    expect(g.load(JSON.parse(saveToJson(before)))).toEqual({ added: ['demo-mod@0.1.0'], removed: [], updated: [], dropped: 0 });
+    expect(g.state.packs).toEqual([{ id: 'fixture', version: '0.1.0' }, { id: 'demo-mod', version: '0.1.0' }]);
+    expect(g.state.flags['demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT' as Id]).toBeUndefined();
+    // Saved again, it is a save with the mod: it loads as it is.
+    expect(game(true).load(JSON.parse(saveToJson(g.save())))).toEqual({ added: [], removed: [], updated: [], dropped: 0 });
+  });
+
+  it('a save made with a mod loads without it when nothing refers to it: its flags and vars are dropped, its patched-in objects too', () => {
+    const env = withMod((s) => {
+      s.flags['demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT' as Id] = true;
+      s.vars['demo-mod:VAR_HOLLOW_STATE' as Id] = 1;
+      s.flags['fixture:FLAG_HIDE_GUIDE' as Id] = true;
+      // The keeper the mod patches into the town (local id 100), saved where it stands.
+      s.objects = [{ localId: 100, x: 20, z: 24, y: 0, facing: 'down', movementType: 15, zone: 'fixture:TOWN' as Id }];
+    });
+    const g = game(false);
+    expect(g.load(env)).toEqual({ added: [], removed: ['demo-mod@0.1.0'], updated: [], dropped: 2 });
+    expect(g.state.packs).toEqual([{ id: 'fixture', version: '0.1.0' }]);
+    expect(Object.keys(g.state.flags).filter((k) => k.startsWith('demo-mod:'))).toEqual([]);
+    expect(g.state.vars['demo-mod:VAR_HOLLOW_STATE' as Id]).toBeUndefined();
+    expect(g.state.flags['fixture:FLAG_HIDE_GUIDE' as Id]).toBe(true);
+    // (The fake world spawns the room's objects again on load: the save boundary's own result shows the drop.)
+    const base = loadGamePacks([FIXTURE]);
+    expect(checkSave(env, base.registries, base.loaded.order, base.labels).env.state.objects).toEqual([]);
+  });
+
+  it('a save that still uses the mod does not load without it, and says where', () => {
+    const inHollow = refusal(() => game(false).load(withMod((s) => (s.player.zone = 'demo-mod:HOLLOW' as Id))));
+    expect(inHollow.needed).toEqual(['demo-mod@0.1.0']);
+    expect(inHollow.extra).toEqual([]);
+    expect(inHollow.uses).toEqual(['state.player.zone (demo-mod:HOLLOW)']);
+    expect(inHollow.message).toMatch(/the save still uses demo-mod$/);
+    const met = refusal(() => game(false).load(withMod((s) => (s.party = [{ ...testPokemon(), met: { zone: 'demo-mod:HOLLOW' as Id, level: 6, date: null } }]))));
+    expect(met.uses).toEqual(['state.party[0].met.zone (demo-mod:HOLLOW)']);
+  });
+
+  it('a mod may change version within its major; another major, or another base version, is refused', () => {
+    const minor = withMod((s) => (s.packs[1]!.version = '0.0.9'));
+    expect(game(true).load(minor)).toEqual({ added: [], removed: [], updated: ['demo-mod@0.0.9→0.1.0'], dropped: 0 });
+    const major = refusal(() => game(true).load(withMod((s) => (s.packs[1]!.version = '1.0.0'))));
+    expect([major.needed, major.extra]).toEqual([['demo-mod@1.0.0'], ['demo-mod@0.1.0']]);
+    const base = refusal(() => game(true).load(withMod((s) => (s.packs[0]!.version = '0.1.1'))));
+    expect([base.needed, base.extra]).toEqual([['fixture@0.1.1'], ['fixture@0.1.0']]);
   });
 });

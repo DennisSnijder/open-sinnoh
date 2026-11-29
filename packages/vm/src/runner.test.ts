@@ -3,6 +3,7 @@ import { parseIR, type Id } from '@opensinnoh/core';
 import { hitChoice, choiceRects } from '@opensinnoh/text';
 import { Driver, loadFixture, newState, testMon } from './test-support.ts';
 import { coverage, implementedOps } from './coverage.ts';
+import { ENGINE_OPS } from './engine-ops.ts';
 import { COMMAND_BY_NAME } from './commands.ts';
 
 const fixture = loadFixture();
@@ -375,8 +376,8 @@ test:Refs::
 });
 
 describe('coverage', () => {
-  it('every implemented op is a real command; fixture ops are all implemented', () => {
-    for (const op of implementedOps()) expect(COMMAND_BY_NAME.has(op), op).toBe(true);
+  it('every implemented op is a real command or an engine-owned one; fixture ops are all implemented', () => {
+    for (const op of implementedOps()) expect(COMMAND_BY_NAME.has(op) || ENGINE_OPS.has(op), op).toBe(true);
     const c = coverage([...fixture.labels.values()].map((l) => l.commands));
     expect(c.usedMissing).toEqual([]);
   });

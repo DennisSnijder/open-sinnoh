@@ -8,7 +8,7 @@
  * FLAG_MAP_LOCAL_REMOVE_OBJECT) is the game's, for every battle (game.ts `fieldReturn`).
  */
 import { abilityFor, recalc, type Arg } from '@opensinnoh/core';
-import { dexOf, markCaught, type BattleKind, type BattleOutcome } from '@opensinnoh/contracts';
+import { dexOf, markCaught, type BattleKind, type BattleOutcome, type WildSpec } from '@opensinnoh/contracts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
 import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
 
@@ -42,6 +42,26 @@ export function staticHandlers(r: Runner): Record<string, Handler> {
     start_legendary_battle: (t, c, a) => staticBattle(t, c, a, 'legendary'),
     /** ScrCmd_StartGiratinaOriginBattle: Origin form, the legendary, Giratina and Distortion status, TERRAIN_GIRATINA. */
     start_giratina_origin_battle: (t, c, a) => staticBattle(t, c, a, 'legendary', true),
+
+    /**
+     * Engine-owned (engine-ops.ts): a pack's `staticEncounters` record, by ref only (mod records have no number), as
+     * start_wild_battle or, when `legendary`, start_legendary_battle; its set moves, held item, IVs and shininess.
+     */
+    opensinnoh_static_battle: (t, c, a) => {
+      const id = r.ref(a[0], 'encounter');
+      const e = r.registries.staticEncounters.get(id);
+      if (!e) throw new Error(`opensinnoh_static_battle: unknown staticEncounters record ${id}`);
+      const wild: WildSpec = {
+        species: e.species,
+        level: e.level,
+        ...(e.form !== undefined ? { form: e.form } : {}),
+        ...(e.moves ? { moves: [...e.moves] } : {}),
+        ...(e.heldItem ? { heldItem: e.heldItem } : {}),
+        ...(e.ivs ? { ivs: { ...e.ivs } } : {}),
+        ...(e.shiny ? { shiny: true as const } : {}),
+      };
+      return scriptBattle(r, t, c, { kind: e.legendary ? 'legendary' : 'static', trainers: [], wild: [wild] });
+    },
 
     /** ScrCmd_GetBattleResult: the raw result (1–6), not cleared; TRUE. */
     get_battle_result: (t, _c, a) => {
