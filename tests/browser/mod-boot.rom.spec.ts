@@ -25,12 +25,13 @@ test('a remembered mod that does not load: the game opens without the mods and s
     remove: [],
     provenance: 'original',
   };
-  await page.evaluate(async ([p, bytes]) => {
+  await page.evaluate(async ([json, bytes]) => {
+    const p = JSON.parse(json) as PackData;
     const source = (await new Function('return import("/__test/pack-source.js")')()) as typeof import('../../packages/app/src/pack-source.ts');
     const installed = await source.installedMods(async () => [], []);
     await installed.installs.put({ pack: p, assets: new Map([['notes.txt', new Uint8Array(bytes)]]) });
     localStorage.setItem('lantern-nds:mods', JSON.stringify(['old-lantern']));
-  }, [pack, [...strToU8('x')]] as const);
+  }, [JSON.stringify(pack), [...strToU8('x')]] as [string, number[]]);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
   await expect(page.locator('.ui-notice')).toContainText('The game opened without its mods: Old lantern does not load (old-lantern needs engine ^0.1.0, have 1.0.0).', { timeout: 30_000 });

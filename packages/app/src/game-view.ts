@@ -957,7 +957,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
    */
   const setMods = async (next: readonly string[], kept: (why: string) => string): Promise<string> => {
     const save = (await saves.get(SAVE_SLOT)) ?? null;
-    const fresh = await open(next, opts.replay ? 1 : randomSeed());
+    let fresh: Session;
+    try {
+      fresh = await open(next, opts.replay ? 1 : randomSeed());
+    } catch (e) {
+      // The packs do not load together (two mods put an object with one localId into a zone): nothing changes.
+      if (e instanceof PackError) throw new Error(kept(e.message), { cause: e });
+      throw e;
+    }
     let result = S.game.newGameStarted;
     if (save !== null) {
       try {
