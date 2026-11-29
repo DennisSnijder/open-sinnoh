@@ -21,6 +21,18 @@ export function readPackDir(dir: string): PackData {
   return readPackFolder(read, dir);
 }
 
+/**
+ * A mod's `dev.json` (`{ "at": "<zone>,<x>,<z>[,<facing>]" }`, not part of the mod): where `opensinnoh dev`'s link starts
+ * a new game (the app's `?at=`). `opensinnoh new` writes one beside the mod's person. Null when there is none.
+ */
+export function readDevStart(dir: string): string | null {
+  const file = join(dir, 'dev.json');
+  if (!existsSync(file)) return null;
+  const v = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+  if (typeof v !== 'object' || v === null || Object.keys(v).join() !== 'at' || typeof (v as { at: unknown }).at !== 'string') throw new Error(`${file}: expected { "at": "<zone>,<x>,<z>[,<facing>]" }`);
+  return (v as { at: string }).at;
+}
+
 function siblingPacks(parent: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const name of readdirSync(parent)) {

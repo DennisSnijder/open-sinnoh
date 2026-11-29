@@ -5,6 +5,9 @@
  *   ?replay         wall clock off, `window.openSinnohGame` bridge on (combine with ?packs=fixture)
  *   ?reimport       show the ROM picker even when an import exists
  *   ?title          show the title screen with ?packs= too (it is skipped there and in replay mode)
+ *   ?at=zone,x,z[,facing]
+ *                   with ?packs=: the new game starts at that tile, the intro and the room's TV program skipped
+ *                   (dev-start.ts; `opensinnoh dev` prints the link for a mod's dev.json)
  *   ?ui-gallery     dev builds: every OpenSinnoh UI component and state in both themes (ui-gallery.ts)
  *   ?clock=yyyy-mm-ddThh:mm, ?time=hh:mm
  *                   QA: the game clock starts there and runs on (normal play reads the device's local
@@ -407,9 +410,11 @@ async function start(): Promise<void> {
   const packs = params.get('packs');
   setTag('source', packs !== null ? 'dev-packs' : 'imported');
   if (replay) setTag('replay', 'true');
+  const at = params.get('at');
+  if (at !== null && (packs === null || replay || title)) throw new Error('?at= starts a new game of the dev server\'s ?packs= at a tile: not without ?packs=, nor with ?replay or ?title');
   if (packs !== null) {
     const [{ mountGame }, { devSource }] = await Promise.all([loadChunk(() => import('./game-view.ts')), loadChunk(() => import('./pack-source.ts'))]);
-    return mountGame(await devSource(packs.split(',').filter(Boolean)), { replay, title, imported: null, ...(clock ? { clock } : {}) });
+    return mountGame(await devSource(packs.split(',').filter(Boolean)), { replay, title, imported: null, ...(clock ? { clock } : {}), ...(at !== null ? { at } : {}) });
   }
   splashPhase('data');
   const db = await openDb();

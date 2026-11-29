@@ -18,7 +18,7 @@ import { checkPack } from '../../packages/cli/src/check.ts';
 import { ejectToPack } from '../../packages/cli/src/eject-command.ts';
 import { newMod } from '../../packages/cli/src/new-command.ts';
 import { packMod, packWarning } from '../../packages/cli/src/pack-command.ts';
-import { CHECKOUT, readPackDir } from '../../packages/cli/src/workspace.ts';
+import { CHECKOUT, readDevStart, readPackDir } from '../../packages/cli/src/workspace.ts';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { modFiles } from '../fixtures/mod.ts';
 
@@ -32,7 +32,9 @@ const fixture = readPack('fixture');
 describe('the modder commands (fixture base)', () => {
   it('new makes a mod that builds, checks clean and plays: its person in the town says hello', async () => {
     const { dir, files } = await newMod('hello-mod', 'fixture', join(runDir, 'hello-mod'));
-    expect(files).toEqual(['README.md', 'data.json', 'pack.json', 'patches.json', 'scripts.ir', 'scripts/greeter.ts', 'tsconfig.json']);
+    expect(files).toEqual(['README.md', 'data.json', 'dev.json', 'pack.json', 'patches.json', 'scripts.ir', 'scripts/greeter.ts', 'tsconfig.json']);
+    // `opensinnoh dev`'s link starts the game beside the person, where the replay below stands.
+    expect(readDevStart(dir)).toBe('fixture:TOWN,11,15,right');
     expect(JSON.parse(readFileSync(join(dir, 'pack.json'), 'utf8'))).toMatchObject({ id: 'hello-mod', engine: '^1.0.0', base: 'fixture', dependencies: { fixture: '^0.1.0' } });
     expect(JSON.parse(readFileSync(join(dir, 'tsconfig.json'), 'utf8')).extends).toBe('../../../../tsconfig.json');
     expect(Object.keys(parseIR(readFileSync(join(dir, 'scripts.ir'), 'utf8')).labels)).toEqual(['hello-mod:Greeter']);

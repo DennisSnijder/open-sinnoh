@@ -25,7 +25,7 @@ import { packMod, packWarning } from './pack-command.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
 import { sweepSummary, sweepZones } from './sweep.ts';
 import { testPack, testSummary } from './test-command.ts';
-import { loadWorkspace, readPackDir } from './workspace.ts';
+import { loadWorkspace, readDevStart, readPackDir } from './workspace.ts';
 
 interface Args {
   positional: string[];
@@ -113,7 +113,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       const id = args.positional[0];
       if (!id || args.positional.length > 1) throw new Error('usage: opensinnoh new <mod-id> [--base platinum|fixture] [--output <dir>]');
       const r = await newMod(id, args.values.base ?? 'platinum', args.values.output);
-      process.stderr.write(`made ${relative(process.cwd(), r.dir)}: ${r.files.join(', ')}\n`);
+      process.stderr.write(`made ${relative(process.cwd(), r.dir)}: ${r.files.join(', ')}\nplay it: pnpm opensinnoh dev ${relative(process.cwd(), r.dir)} (then open the ${id} link it prints)\n`);
       return 0;
     }
     case 'eject': {
@@ -159,9 +159,15 @@ export async function main(argv: readonly string[]): Promise<number> {
       const server = await createServer({ root: resolve(import.meta.dirname, '../../..'), plugins: [openSinnohPacksPlugin(args.positional, args.dependencies)], server: { host: '127.0.0.1', port, strictPort: true } });
       await server.listen();
       server.printUrls();
-      // Without ?packs the app shows the ROM page; this URL opens the served packs.
+      // Without ?packs the app shows the ROM page; this URL opens the served packs, and a mod's dev.json gives a
+      // link that starts the new game at its content (the app's ?at=).
       const ids = args.positional.map((d) => readPackDir(resolve(d)).manifest.id);
-      process.stdout.write(`  ➜  Packs:   http://127.0.0.1:${port}/?packs=${ids.join(',')}\n`);
+      const packs = `http://127.0.0.1:${port}/?packs=${ids.join(',')}`;
+      process.stdout.write(`  ➜  Packs:   ${packs}\n`);
+      for (const [i, dir] of args.positional.entries()) {
+        const at = readDevStart(resolve(dir));
+        if (at !== null) process.stdout.write(`  ➜  ${ids[i]}: ${packs}&at=${at}\n`);
+      }
       return new Promise(() => {});
     }
     default:

@@ -23,6 +23,7 @@ import { setPlaying } from './update-toast.ts';
 import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import { toggleMod, type PackSource } from './pack-source.ts';
+import { parseAt, startAtSave } from './dev-start.ts';
 import { folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
 import { storageRefused } from './store.ts';
 import { AutoQuality, readStoredQuality, storeQuality } from './auto-quality.ts';
@@ -71,6 +72,8 @@ export interface GameOptions {
    * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD NOW; `addon` is the add-on's ROM name, or null when none.
    */
   imported: { reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
+  /** Dev packs' `?at=` (`zone,x,z[,facing]`): the new game starts at this tile (dev-start.ts); never with the title or a replay. */
+  at?: string;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -219,6 +222,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     return s;
   };
   let session: Session = await open(mods, opts.replay ? 1 : randomSeed());
+  if (opts.at !== undefined) await session.load(startAtSave(session.game, parseAt(opts.at)), 'arrival');
   attachAudio(session);
   // The visual style and angled camera (visuals.ts; the renderer's enhanced visuals): the player's choice, applied
   // live; replays keep the DS look whatever is stored. Dev and test builds also get a hook to set a config directly.

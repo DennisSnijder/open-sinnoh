@@ -10,11 +10,17 @@ import { isPackId } from '@opensinnoh/core';
 import { writeScripts } from './build-command.ts';
 import { CHECKOUT } from './workspace.ts';
 
-/** Where the person stands in each base game: a free, walkable tile near where a new game starts, facing the door. */
+/**
+ * Where the person stands in each base game: a free, walkable tile near where a new game starts, facing the door. The
+ * tile left of it is free too: `dev.json` starts the game there, facing the person.
+ */
 const BASES = {
   platinum: { zone: 'platinum:MAP_HEADER_TWINLEAF_TOWN', test: 'Twinleaf Town', where: 'Twinleaf Town, right of your house', sprite: 'platinum:OBJ_EVENT_GFX_YOUNGSTER', localId: 100, x: 119, z: 887 },
   fixture: { zone: 'fixture:TOWN', test: 'Town', where: 'the town, beside the door you come out of', sprite: 'fixture:SPRITE_HELPER', localId: 101, x: 12, z: 15 },
 } as const;
+
+/** The new mod's `dev.json` start (`workspace.ts` `readDevStart`): beside its person, facing them. */
+export const devStartOf = (base: Base) => `${BASES[base].zone},${BASES[base].x - 1},${BASES[base].z},right`;
 export type Base = keyof typeof BASES;
 export const MOD_BASES = Object.keys(BASES) as Base[];
 
@@ -62,6 +68,7 @@ export default [
 `,
     ],
     ['tsconfig.json', json({ extends: `${checkoutFromMod}/tsconfig.json`, include: ['scripts/**/*.ts'] })],
+    ['dev.json', json({ at: devStartOf(base) })],
     [
       'README.md',
       `# ${name}
@@ -72,11 +79,12 @@ A mod for OpenSinnoh on \`${base}\`. It puts a person in ${b.where}, who says he
 - \`data.json\`: its records (the line of text).
 - \`patches.json\`: changes to the base game's records (the person, added to the town's objects).
 - \`scripts/*.ts\`: its scripts in TypeScript, built to \`scripts.ir\`.
+- \`dev.json\`: where \`opensinnoh dev\`'s link starts a new game (beside the person). Not part of the mod.
 
 From the OpenSinnoh checkout:
 
 \`\`\`sh
-pnpm opensinnoh dev mods/${id}      # play it, rebuilt on every save
+pnpm opensinnoh dev mods/${id}      # play it: open the ${id} link it prints; edits show as you save
 pnpm opensinnoh check mods/${id}    # check its records and references
 pnpm opensinnoh pack mods/${id}     # a .zip to install in Options › DATA
 \`\`\`
