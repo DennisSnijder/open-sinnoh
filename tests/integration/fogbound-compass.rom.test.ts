@@ -14,6 +14,7 @@ import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { loadSandboxEngine } from '@opensinnoh/sandbox';
+import { HGSS_STAND_IN } from '../hgss-stand-in.ts';
 import { romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
@@ -45,7 +46,7 @@ describe.skipIf(!romPath)('the Mist Compass (OPENSINNOH_NDS_ROM)', () => {
 
   const play = async (replay: string) => {
     const g = createGame({
-      packs: [base, mod],
+      packs: [base, HGSS_STAND_IN, mod],
       createWorld,
       createScriptRunner,
       createBattle,

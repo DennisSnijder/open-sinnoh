@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openData, saveSlot } from './save.ts';
-import { seedRomImport } from './seed.ts';
+import { seedHgssStandIn, seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -68,6 +68,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await seedRomImport(page);
+  await seedHgssStandIn(page);
   await boot();
 });
 

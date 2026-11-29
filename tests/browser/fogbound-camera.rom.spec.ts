@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameState } from '@opensinnoh/contracts';
 import { waitForScene } from '../../packages/cli/src/browser.ts';
-import { seedRomImport } from './seed.ts';
+import { seedHgssStandIn, seedRomImport } from './seed.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 const SHOTS = process.env.OPENSINNOH_CAMERA_SHOTS ?? 'test-artifacts/fogbound-camera';
@@ -56,6 +56,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await seedRomImport(page);
+  await seedHgssStandIn(page);
   // The expansion on, as Options > DATA leaves it (mod-saves.rom.spec.ts).
   await page.evaluate((mod) => localStorage.setItem('lantern-nds:mods', JSON.stringify([mod])), MOD);
   await page.goto('/?replay');
