@@ -51,7 +51,7 @@ Versions: contracts 0.50.3, importer `platinum-114`, HeartGold follower add-on `
 
 - The TV's group and link segments.
 - Wireless and Wi-Fi features: they answer as "no connection".
-- Mods beyond the current pack format (no editor or mod tooling yet).
+- Mods beyond the current pack format and TypeScript scripts (`opensinnoh build`); no editor yet.
 - HeartGold and SoulSilver as games (only the follower sprites are imported from HeartGold).
 
 ## Tests

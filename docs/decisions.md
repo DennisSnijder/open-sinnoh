@@ -47,7 +47,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Packages:** `nds` (NitroFS, LZ10, BLZ), `g3d` (NSBMD/BCA/BTA/BTP to glTF), `importer`, `contracts`,
   `core`, `vm`, `world`, `game`, `battle`, `menus`, `services`, `text`, `audio`, `render`, `ui`, `app`,
-  `cli`, `sandbox`. Packages depend on `@opensinnoh/contracts` and `@opensinnoh/core`, not on each other's internals.
+  `cli`, `sandbox`, `script`. Packages depend on `@opensinnoh/contracts` and `@opensinnoh/core`, not on each other's internals.
 - **Simulation tick = 30 Hz.** The decomp's main loop runs once per two vblanks; only the print task runs
   twice. Every timing ported from a SysTask counts one decomp frame per tick. Rendering interpolates at
   display rate. We swept for code that ran two decomp frames a tick (gauges, cut-ins, fades, evolution,
@@ -181,8 +181,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Native tasks the script waits on** (cut-ins, boat, elevator, camera shake) run as field tasks with a
   `…Done` poll, timed state by state from the decomp.
 - **Starter species are data** (`Species.starterSlot`), so a mod swaps a starter with one patch.
-- **TS script labels are deferred;** an async `ctx` resumes in microtasks that do not line up with the tick.
-  When needed they will be generator-based labels stepped by the VM.
+- **TypeScript scripts compile to IR; the VM never runs mod code.** `packages/script` is a builder (`label(id, (s) =>
+  …)`, one method per op generated from `commands.json`, `s.if`/`s.switch` over the compare ops with generated
+  `<label>/n` labels); `opensinnoh build` writes a pack's `scripts.ir` from its `scripts/*.ts`. An async `ctx` would
+  resume in microtasks off the tick, and generator labels stepped by the VM would put mod code in every replay and
+  save; compiled IR keeps the tick, the streams and replays as they are, and needs no sandbox. Operand types catch
+  typos at type-check time, and the builder checks the same at run time because tsx does not type-check.
 - **The frontier VM runs inside the field VM,** as the DS's frontier app runs over the waiting field
   script. It shares the field's message box and menus; its battles run on copies (nothing written back).
 - **A/B waits without an arrow are in the view.** `wait_ab_press` and `wait_ab_pad_press` draw no "more" arrow on the DS,
