@@ -14,7 +14,7 @@ const BRANCHES = new Set(['go_to', 'go_to_if', 'call', 'call_if']);
 /** IR op → builder method. */
 const METHODS = new Map(Object.entries(OPS).map(([method, [op]]) => [op, method]));
 /** A ref kind's helper in `@opensinnoh/script` (`var` is `variable`: a reserved word). */
-const HELPER = { var: 'variable', flag: 'flag', label: 'label', text: 'text', movement: 'movement', species: 'species', item: 'item', map: 'map', trainer: 'trainer', encounter: 'encounter' } as const;
+const HELPER = { var: 'variable', flag: 'flag', label: 'label', text: 'text', movement: 'movement', species: 'species', item: 'item', map: 'map', trainer: 'trainer', encounter: 'encounter', poketchApp: 'poketchApp' } as const;
 
 /** The label and the inner blocks it reaches through branches, in the order they are first reached. */
 export function ejectedLabels(labels: Readonly<Record<Id, readonly Command[]>>, id: Id): Id[] {

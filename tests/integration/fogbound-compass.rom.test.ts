@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { readPackFolder, type Id, type PackData } from '@opensinnoh/core';
+import { readPackFolder, type PackData } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
 import { createGame, gameDriver, runReplay } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
