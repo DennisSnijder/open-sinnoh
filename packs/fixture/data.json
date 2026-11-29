@@ -563,6 +563,15 @@
    }
   },
   {
+   "id": "fixture:TILE_BEHAVIOR_PC_COMPARE",
+   "sourceIndex": 132,
+   "name": "PC_COMPARE",
+   "interact": {
+    "label": "fixture:Common_PC_Compare",
+    "facing": "up"
+   }
+  },
+  {
    "id": "fixture:TILE_BEHAVIOR_TOWN_MAP",
    "sourceIndex": 133,
    "name": "TOWN_MAP",

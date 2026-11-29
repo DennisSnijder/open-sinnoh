@@ -281,6 +281,15 @@ fixture:Common_PC::
   release_all
   end
 
+fixture:Common_PC_Compare::
+  lock_all
+  message text(fixture:Text_Pc)
+  wait_button
+  close_message
+  open_pokemon_storage 4
+  release_all
+  end
+
 fixture:Common_TV::
   lock_all
   message text(fixture:Text_Tv)

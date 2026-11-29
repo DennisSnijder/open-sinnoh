@@ -11,6 +11,7 @@ import { readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { setupPokemon, type GameState } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { skipSetup } from './intro.ts';
+import { screenProblems } from './fit.ts';
 import { settle } from './settle.ts';
 
 const SHOTS = 'test-artifacts/modern-menus';
@@ -91,7 +92,7 @@ async function setStyle(page: Page, value: 'ORIGINAL' | 'MODERN', touch: boolean
 }
 
 /** One full-bleed screen: nothing past the room, no sideways scroll, every target big enough. */
-async function fits(page: Page, min: number): Promise<void> {
+async function fitsModern(page: Page, min: number): Promise<void> {
   const r = await page.evaluate((min) => {
     const root = document.querySelector<HTMLElement>('.mm')!;
     const box = root.getBoundingClientRect();
@@ -173,7 +174,7 @@ test('the Modern party: the list, the detail that follows the cursor, actions, k
   await expect(root.locator('.mm-slot-empty')).toHaveCount(3);
   await expect(root.locator('.os-tab')).toContainText('COMPANIONS');
   await settle(page);
-  await fits(page, touch ? 44 : 36);
+  await fitsModern(page, touch ? 44 : 36);
   await page.screenshot({ path: `${SHOTS}/${project}-party.png` });
 
   // Keys: the game's 2-column cursor walks the list one stop at a time; left and right stay.
@@ -241,7 +242,7 @@ test('the Modern bag: pockets, the item under the cursor, actions, the toss coun
   await expect(root.locator('.mm-right')).toContainText('Lamp Oil');
   await expect(root.locator('.mm-desc')).not.toBeEmpty();
   await settle(page);
-  await fits(page, touch ? 44 : 36);
+  await fitsModern(page, touch ? 44 : 36);
   await page.screenshot({ path: `${SHOTS}/${project}-bag.png` });
 
   // Left and right change the pocket, as on the DS; a tab does too.
@@ -302,7 +303,7 @@ test('the Modern summary: the Pokémon beside its page, the pager, moves, keys a
   await expect(body).toHaveAttribute('data-page', 'info');
   await expect(body).toBeFocused();
   await settle(page);
-  await fits(page, touch ? 44 : 36);
+  await fitsModern(page, touch ? 44 : 36);
   await page.screenshot({ path: `${SHOTS}/${project}-summary.png` });
 
   // Left and right turn the page, up and down change the Pokémon: the game's own keys.
@@ -334,7 +335,7 @@ test('the Modern summary: the Pokémon beside its page, the pager, moves, keys a
   await expect(root.locator('[data-tap="prev"]')).toHaveCount(0);
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${project}-summary-moves.png` });
-  await fits(page, touch ? 44 : 36);
+  await fitsModern(page, touch ? 44 : 36);
   await page.keyboard.press('KeyX');
   await expect.poll(async () => (await view()).moves.cursor).toBe(null);
   // A tap selects a move, as on the original screen.
@@ -393,7 +394,7 @@ test('the Modern PC: the box and the party beside it, the preview, moving and ma
   await expect(root.locator('.mm-cell.is-cursor')).toBeFocused();
   await expect(root.locator('.mm-right')).toContainText('Skylet');
   await settle(page);
-  await fits(page, touch ? 44 : 36);
+  await fitsModern(page, touch ? 44 : 36);
   await page.screenshot({ path: `${SHOTS}/${project}-pc.png` });
 
   // The d-pad walks the grid as the game does: right, down a row, up to the header, the box's arrows, back down.
@@ -482,7 +483,7 @@ test('the Modern Pokédex: the list beside the species, an entry and its pages, 
   await expect(root.locator('.mm-dexrow.is-cursor')).toBeFocused();
   await expect(root.locator('.os-tab')).toContainText(/\d/);
   await settle(page);
-  await fits(page, touch ? 44 : 36);
+  await fitsModern(page, touch ? 44 : 36);
   await page.screenshot({ path: `${SHOTS}/${project}-dex.png` });
 
   // The d-pad moves the cursor; the detail follows it. A tap selects a row; its picture opens the entry.
@@ -501,7 +502,7 @@ test('the Modern Pokédex: the list beside the species, an entry and its pages, 
   await expect(root).toHaveClass(/mm-dex-entry/);
   await expect(root.locator('.mm-page')).toHaveAttribute('data-page', 'info');
   await settle(page);
-  await fits(page, touch ? 44 : 36);
+  await fitsModern(page, touch ? 44 : 36);
   await page.screenshot({ path: `${SHOTS}/${project}-dex-entry.png` });
   await press(page, root.locator('.os-foot [data-tap="back"]'), touch);
   await expect(root).toHaveClass(/mm-dex-list/);
@@ -515,7 +516,7 @@ test('the Modern Pokédex: the list beside the species, an entry and its pages, 
   await press(page, first.locator('.mm-pagestep').last(), touch);
   await expect(first.locator('.mm-searchchoice')).not.toHaveText(before!);
   await settle(page);
-  await fits(page, touch ? 44 : 36);
+  await fitsModern(page, touch ? 44 : 36);
   await page.screenshot({ path: `${SHOTS}/${project}-dex-search.png` });
   await page.keyboard.press('KeyX');
   await expect(root).toHaveClass(/mm-dex-list/);
@@ -523,3 +524,110 @@ test('the Modern Pokédex: the list beside the species, an entry and its pages, 
   await expect(menu(page)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// The PC's compare mode (open_pokemon_storage 4), both drawings from the same view: the two sides, the cursor moving
+// the live side, SET ON LEFT / the next page, and B leaving through the exit question.
+for (const style of ['original', 'modern'] as const) {
+  test(`the PC's compare mode, ${style}: two Pokémon side by side, the live side follows the cursor, B leaves`, async ({ page }, info) => {
+    test.setTimeout(150_000);
+    const project = info.project.name;
+    const touch = project === 'phone';
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    if (style === 'modern') await page.addInitScript(() => localStorage.setItem('lantern-nds:menu-style', 'modern'));
+    await skipSetup(page);
+    await toField(page);
+    const state = await page.evaluate(() => window.openSinnohApp!.game.state);
+    const boxed = (
+      [
+        ['SPECIES_SKYLET', 3],
+        ['SPECIES_DRIPLING', 6],
+      ] as const
+    ).map(([sp, level], i) => setupPokemon(state as GameState, registries, 10 + i, `fixture:${sp}` as Id, level));
+    await page.evaluate((boxed) => {
+      const g = window.openSinnohApp!.game;
+      g.state.boxes[0]!.slots[0] = boxed[0]!;
+      g.state.boxes[0]!.slots[1] = boxed[1]!;
+      g.scripts.start({ label: 'fixture:Common_PC_Compare' as never, zone: g.state.player.zone, source: 'test' });
+    }, boxed);
+    await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true);
+    await page.keyboard.press('KeyZ');
+    const view = async () =>
+      (await app(page)) as { mode: string; area: string; cursor: number; menu: unknown; compare: { page: string; live: number; sides: ({ name: string } | null)[] } };
+    await expect.poll(async () => (await view())?.mode).toBe('compare');
+    // The Modern drawing is the table; the Original's is the DS pair with the compare board.
+    const names = style === 'modern' ? page.locator('[data-screen="storage"] .mm-compare th[class^="side-"]') : page.locator('[data-screen] .compare-touch .cmp-name');
+    const set = (side: 0 | 1) => page.locator(`[data-tap="compare:${side}"]`);
+    const problems = async () => {
+      if (style === 'modern') {
+        const root = page.locator('[data-screen="storage"]');
+        await expect(root).toHaveClass(/mm-pc/);
+        await expect(root.locator('.mm-comparebox')).toBeVisible();
+        await fitsModern(page, touch ? 44 : 36);
+      } else {
+        await expect(page.locator('.compare-touch')).toBeVisible();
+        expect(await screenProblems(page)).toEqual([]);
+      }
+    };
+
+    // Opens on the box's header with nothing set on either side.
+    expect(await view()).toMatchObject({ area: 'header', compare: { page: 'stats', live: 0, sides: [null, null] } });
+    await settle(page);
+    await problems();
+    await page.screenshot({ path: `${SHOTS}/${project}-pc-compare-${style}-empty.png` });
+
+    // Down into the box: the live (left) side shows the Pokémon under the cursor.
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => (await view()).area).toBe('box');
+    await expect.poll(async () => (await view()).compare.sides[0]?.name).toBe('Skylet');
+    expect((await view()).compare.sides[1]).toBeNull();
+    await expect(names.first()).toContainText('Skylet');
+
+    // A: the action window; SET ON LEFT keeps Skylet there and the right side goes live.
+    await page.keyboard.press('KeyZ');
+    await expect.poll(async () => (await view()).menu).not.toBeNull();
+    await settle(page);
+    await problems();
+    await press(page, page.locator('[data-tap="menu:0"]'), touch);
+    await expect.poll(async () => (await view()).compare.live).toBe(1);
+    await expect(set(1)).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(set(0)).toHaveAttribute('aria-disabled', 'true');
+
+    // The cursor over Dripling: it shows on the right, Skylet stays on the left.
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await view()).cursor).toBe(1);
+    await expect.poll(async () => (await view()).compare.sides.map((s) => s?.name)).toEqual(['Skylet', 'Dripling']);
+    await expect(names.nth(0)).toContainText('Skylet');
+    await expect(names.nth(1)).toContainText('Dripling');
+    await settle(page);
+    await problems();
+    await page.screenshot({ path: `${SHOTS}/${project}-pc-compare-${style}-stats.png` });
+
+    // Back to the first Pokémon: the right side shows it too, the left keeps the one that was set.
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(async () => (await view()).compare.sides.map((s) => s?.name)).toEqual(['Skylet', 'Skylet']);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await view()).compare.sides[1]?.name).toBe('Dripling');
+
+    // The next page twice: contest, then moves, then round to stats.
+    await press(page, page.locator('[data-tap="compare:page"]'), touch);
+    await expect.poll(async () => (await view()).compare.page).toBe('contest');
+    await settle(page);
+    await problems();
+    await press(page, page.locator('[data-tap="compare:page"]'), touch);
+    await expect.poll(async () => (await view()).compare.page).toBe('moves');
+    await settle(page);
+    await problems();
+    await page.screenshot({ path: `${SHOTS}/${project}-pc-compare-${style}-moves.png` });
+    await press(page, page.locator('[data-tap="compare:page"]'), touch);
+    await expect.poll(async () => (await view()).compare.page).toBe('stats');
+
+    // B asks whether to leave; Yes closes the PC and the script ends.
+    await page.keyboard.press('KeyX');
+    await expect(page.locator('[data-tap="yes"]')).toBeVisible();
+    await press(page, page.locator('[data-tap="yes"]'), touch);
+    await expect(page.locator('[data-screen]')).toHaveCount(0);
+    expect(await page.evaluate(() => window.openSinnohApp!.game.app())).toBeNull();
+    expect(errors).toEqual([]);
+  });
+}
