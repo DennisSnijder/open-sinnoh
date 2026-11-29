@@ -40,6 +40,9 @@ export const HGSS_PACK = 'hgss';
  */
 export const HGSS_MANIFEST = { id: HGSS_PACK, name: 'HeartGold/SoulSilver assets', version: '1.0.0', engine: '^1.0.0', dependencies: { platinum: '*' }, loadAfter: [], cosmetic: true, addon: true } satisfies PackData['manifest'];
 
+/** The HeartGold/SoulSilver ROM with this whole-ROM SHA-1, or null (the CLI's `import` tells the two games apart by it). */
+export const hgssRomOf = (sha1: string): HgssRom | null => HGSS_ROMS[sha1] ?? null;
+
 const SPECIES = 493;
 const SETS = 566;
 /** mmodel: the follower sets and their frame sequence (BILLBOARD_SEQUENCE_FOLLOW_MON). */
