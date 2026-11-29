@@ -143,11 +143,15 @@ export function loadPacks(
 
   for (const p of ordered) {
     const pid = p.manifest.id;
+    // A mod (a pack on a base) adds records and labels only in its own namespace, so its flags, vars and
+    // records never clash with the base game's or another mod's; it may replace, patch or override any.
+    const foreign = (id: Id) => p.manifest.base !== undefined && !id.startsWith(`${pid}:`);
     for (const [name, records] of Object.entries(p.registries)) {
       const seen = new Set<Id>();
       for (const r of records) {
         if (!isId(r.id)) throw new PackError(`${pid}: ${name} record has invalid id "${r.id}"`);
         if (seen.has(r.id)) throw new PackError(`${pid}: duplicate ${name} record ${r.id}`);
+        if (foreign(r.id) && !reg(name).has(r.id)) throw new PackError(`${pid}: new ${name} record ${r.id} is outside the mod's namespace (${pid}:…)`);
         seen.add(r.id);
         reg(name).set(r.id, r);
       }
@@ -162,7 +166,10 @@ export function loadPacks(
       if (next.id !== patch.id) throw new PackError(`${pid}: patch may not change id of ${patch.id}`);
       reg(patch.registry).set(patch.id, next);
     }
-    for (const [label, commands] of Object.entries(p.scripts.labels)) bind(pid, label as Id, { kind: 'ir', commands });
+    for (const [label, commands] of Object.entries(p.scripts.labels)) {
+      if (foreign(label as Id) && !labels.has(label as Id)) throw new PackError(`${pid}: new label ${label} is outside the mod's namespace (${pid}:…)`);
+      bind(pid, label as Id, { kind: 'ir', commands });
+    }
   }
 
   for (const [name, records] of Object.entries(registries)) {
