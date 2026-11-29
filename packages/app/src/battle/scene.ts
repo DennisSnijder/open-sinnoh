@@ -860,13 +860,14 @@ export class BattleScene {
     const at0 = this.place(b).healthbox;
     const anchor = { x: at0.x, y: at0.y + bob };
     const doublesBox = this.doubles && b.side === 'player';
-    const s = this.sheet(this.ns(`ui2d/battle/healthbox/${b.side === 'enemy' ? 'enemy' : doublesBox ? 'player_doubles' : 'player_singles'}`));
     const ax = anchor.x + b.healthbox.dx;
+    // Packs without the healthbox art (the fixture, the demo) draw the plain box.
     if (!this.deps.registries().ui2d.has(this.ns('ui2d/battle/healthbox/parts'))) {
       this.placeholders++;
       this.drawPlainHealthbox(b, ax, anchor.y);
       return;
     }
+    const s = this.sheet(this.ns(`ui2d/battle/healthbox/${b.side === 'enemy' ? 'enemy' : doublesBox ? 'player_doubles' : 'player_singles'}`));
     if (!s) return;
     const c = s.sheet.cells[0]!;
     this.healthboxes.push({
