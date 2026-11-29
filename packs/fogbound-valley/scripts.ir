@@ -1,0 +1,39 @@
+# The Fogbound Valley (M1, the skeleton): an elder at the end of a misty nook on Route 210 north (patched into
+# the zone's objects) opens the way into the valley once the Celestic Town story is over (VAR_CELESTIC_TOWN_STATE
+# is 2 after Cynthia's last scene there, the script that also opens Route 218); before that a hint. The valley is
+# the expansion's own zone: warp names it by ref. Original text only; every map, sprite and sound is a ROM id.
+fogbound-valley:Route210North_Elder::
+  play_se 1500
+  lock_all
+  face_player
+  compare_var_to_value var(platinum:VAR_CELESTIC_TOWN_STATE), 2
+  go_to_if "lt", label(fogbound-valley:Route210North_Elder_NotYet)
+  message text(fogbound-valley:Text_ElderAsk)
+  show_yes_no_menu var(platinum:VAR_RESULT)
+  close_message
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "ne", label(fogbound-valley:Route210North_Elder_Stay)
+  warp map(fogbound-valley:FOGBOUND_VALLEY), 0, 16, 20, 0
+  release_all
+  end
+
+fogbound-valley:Route210North_Elder_NotYet::
+  message text(fogbound-valley:Text_ElderNotYet)
+  wait_button
+  close_message
+  release_all
+  end
+
+fogbound-valley:Route210North_Elder_Stay::
+  message text(fogbound-valley:Text_ElderStay)
+  wait_button
+  close_message
+  release_all
+  end
+
+# The way back: the valley's south mouth (a coord event) leads out beside the elder, facing east.
+fogbound-valley:FogboundValley_Exit::
+  lock_all
+  warp map(platinum:MAP_HEADER_ROUTE_210_NORTH), 0, 548, 525, 3
+  release_all
+  end

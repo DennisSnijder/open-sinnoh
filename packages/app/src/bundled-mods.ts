@@ -1,7 +1,7 @@
 /**
  * Original mod packs bundled into the app build. They hold no ROM content (their records patch and
  * override the player's imported base pack), so they ship with the app. The Mods menu offers those
- * whose base is loaded: `platinum-demo` when the imported `platinum` base runs.
+ * whose base is loaded: `platinum-demo` and the `fogbound-valley` expansion when the imported `platinum` base runs.
  * To bundle another original mod, add its folder to the glob below (assets are not bundled yet).
  */
 import { readPackFolder, type PackData } from '@opensinnoh/core';
@@ -18,6 +18,6 @@ export function packsFromFiles(files: Readonly<Record<string, string>>): PackDat
   return [...folders].sort(([a], [b]) => (a < b ? -1 : 1)).map(([folder, f]) => readPackFolder((p) => f.get(p), `packs/${folder}`));
 }
 
-const FILES = import.meta.glob(['/packs/platinum-demo/*.json', '/packs/platinum-demo/*.ir'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const FILES = import.meta.glob(['/packs/{platinum-demo,fogbound-valley}/*.json', '/packs/{platinum-demo,fogbound-valley}/*.ir'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 export const BUNDLED_MODS: readonly PackData[] = packsFromFiles(FILES);
