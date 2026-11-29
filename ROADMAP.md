@@ -116,7 +116,8 @@ browser suite pass on the US, the European English and the German game.
   players (install from a file, mod assets, turning 3D characters, mod API 1.0.0) and for modders (`opensinnoh new`,
   `eject`, `pack`, and the guide, docs/modding.md); M4, mod Pokétch apps run in the QuickJS sandbox (the Fogbound
   Valley's Mist Compass) and camera regions; then hardened: a Worker that stops a stuck call, mod code only at tick
-  time, install-time reference checks, and saves that survive mod updates.
+  time, install-time reference checks, and saves that survive mod updates; mods may need an add-on, the HGSS import
+  being an asset pack (`hgss`) they name by id (the Fogbound Valley needs it).
 - **HeartGold/SoulSilver** as a second base pack: Johto and Kanto, the Pokégear, Apricorns, its Safari Zone and
   Battle Frontier, with its own checkpoint suite.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
