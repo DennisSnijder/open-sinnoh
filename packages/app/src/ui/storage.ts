@@ -69,7 +69,7 @@ export function storage(wide: DrawContext, v: StorageView): HTMLElement {
   // Compare: the touch screen's page and the whole top screen (never cropped through its art), side by side or
   // stacked, whichever is larger in the view.
   const pair = dsPair(d, 'storage-compare', compareBoard(d, v.compare), top);
-  if (d.art.sheet(`box/compare_${v.compare.page}`)) Object.assign(pair.dataset, { backdrop: `box/compare_${v.compare.page}`, backdropBottom: 'box/screen' });
+  if (d.art.sheet(`box/compare_${v.compare.page}`) && d.art.sheet('box/screen')) Object.assign(pair.dataset, { backdrop: `box/compare_${v.compare.page}`, backdropBottom: 'box/screen' });
   return pair;
 }
 

@@ -58,7 +58,7 @@ describe('opensinnoh cli', () => {
     const room = coverageReport(join(PACKS, 'fixture'), {}, ':ROOM$');
     expect(room.zones.matched).toBe(1);
     expect(room.labels).toBeLessThan(r.labels);
-    expect(coverageSummary(r)).toMatch(/^fixture: 7 zones, \d+ labels \(ROM-wide roots: \d+ zone labels, \+8 behaviour, \+2 new-game, \+\d+ entry labels\); \d+ distinct ops/);
+    expect(coverageSummary(r)).toMatch(/^fixture: 7 zones, \d+ labels \(ROM-wide roots: \d+ zone labels, \+9 behaviour, \+2 new-game, \+\d+ entry labels\); \d+ distinct ops/);
     // ROM-wide roots: every script entry counts, so labels no zone reaches (behaviour and new-game scripts) are in.
     expect(r.roots.entries).toBeGreaterThan(0);
     expect(r.labels).toBeGreaterThan(r.roots.zones);

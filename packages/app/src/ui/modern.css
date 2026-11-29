@@ -215,6 +215,7 @@
 .mm-compare th .mm-nl { justify-content: center; }
 .mm-comparebox { display: grid; gap: 12px; }
 .mm-comparebox .mm-nl { justify-content: space-between; }
+.mm-comparebox .os-btn { min-height: 44px; min-width: 44px; }
 
 @container os-screen (max-width: 480px) {
   .mm-pc .mm-left { padding: 8px 8px 0; }
@@ -225,6 +226,7 @@
   .mm .mm-cell .mon-icon-sprite { width: 64px; height: 64px; background-size: 64px 128px; }
   .mm-pc .mm-body { grid-template-rows: auto minmax(0, 1fr); }
   .mm-pc .mm-right { max-height: none; }
+  .mm-comparebox .mm-nl { order: -1; }
 }
 
 /* The Pokédex: the list beside the species under its cursor; an entry as the summary (.mm-sum); the search's rows. */
