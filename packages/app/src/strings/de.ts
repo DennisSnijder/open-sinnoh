@@ -433,6 +433,8 @@ export const DE: Strings = {
     removed: (name) => `${name} entfernt.`,
     appOff: (app, why) => `Die Pokétch-App ${app} funktioniert nicht mehr und ist aus, bis eine neue Version der Mod sie behebt. ${why}`,
     appStopped: (app, why) => `Die Pokétch-App ${app} konnte nicht laufen und ist aus, bis OpenSinnoh neu geöffnet wird. ${why}`,
+    leftOff: (names, why) => `Das Spiel wurde ohne seine Mods geöffnet: ${names} lässt sich nicht laden (${why}). Schalte die Mods unter Optionen › Daten wieder ein, sobald das behoben ist.`,
+    leftOffTogether: (names, why) => `Das Spiel wurde ohne seine Mods geöffnet: ${names} lassen sich nicht zusammen laden (${why}). Schalte die gewünschten unter Optionen › Daten wieder ein.`,
     removeKept: (name, why) => `${name} bleibt installiert. ${why}`,
     refused: (why) => `Die Mod wurde nicht installiert. ${why}`,
     noRoom: 'Der Browser hat keinen Platz für die Mod. Schaffe etwas Platz und versuche es noch einmal.',

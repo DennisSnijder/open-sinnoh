@@ -2,9 +2,9 @@
  * The game screen: canvases placed by the layout, input wiring, the 30 Hz loop, the replay
  * bridge and the menu (saves, mods, storage).
  */
-import { BUTTONS, DEFAULT_CLOCK, type Button, type ClockTime } from '@opensinnoh/core';
+import { BUTTONS, DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { IndexedDbSaveStore, PackMismatchError, saveFromJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
+import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, saveFromJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, readNewGame, storeNewGame } from './new-game.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
 import { parseEnhanced, setEnhancedVisuals, visualStyleConfig, type EnhancedConfig } from '@opensinnoh/render';
@@ -160,6 +160,22 @@ function pickFolder(): Promise<File[] | null> {
 /** Where the browser picks a folder: desktop browsers (phones offer files only, whatever the input asks). */
 const FOLDER_PICKER = 'webkitdirectory' in HTMLInputElement.prototype && !matchMedia('(pointer: coarse)').matches;
 
+/** What the notice says when the remembered mods do not load: those that fail alone, else all of them, together. */
+export async function leftOffMods(source: Pick<PackSource, 'load' | 'mods'>, mods: readonly string[], error: PackError): Promise<string> {
+  const names = new Map((await source.mods()).map((m) => [m.id, m.name]));
+  const failing: [string, string][] = [];
+  for (const id of mods) {
+    try {
+      loadGamePacks(await source.load([id]));
+    } catch (e) {
+      if (!(e instanceof PackError)) throw e;
+      failing.push([names.get(id) ?? id, e.message]);
+    }
+  }
+  if (!failing.length) return S.mods.leftOffTogether(mods.map((id) => names.get(id) ?? id).join(', '), error.message);
+  return S.mods.leftOff(failing.map(([name]) => name).join(', '), failing.map(([, why]) => why).join('; '));
+}
+
 export async function mountGame(source: PackSource, opts: GameOptions): Promise<void> {
   splashPhase('graphics');
   const root = $('game');
@@ -224,7 +240,20 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (!opts.replay) s.game.textSpeed = device.options().textSpeed as TextSpeedOption;
     return s;
   };
-  let session: Session = await open(mods, opts.replay ? 1 : randomSeed());
+  /** Why the remembered mods were left off (shown as a notice), or ''. */
+  let modsProblem = '';
+  let session: Session;
+  try {
+    session = await open(mods, opts.replay ? 1 : randomSeed());
+  } catch (e) {
+    // A remembered mod that no longer loads (an update of OpenSinnoh, two mods that clash) would stop the game from ever
+    // opening: it opens without the mods instead, forgets them and says which failed and why.
+    if (!(e instanceof PackError) || !mods.length || !source.remember) throw e;
+    modsProblem = await leftOffMods(source, mods, e);
+    mods = [];
+    source.remember([]);
+    session = await open(mods, opts.replay ? 1 : randomSeed());
+  }
   if (opts.at !== undefined) await session.load(startAtSave(session.game, parseAt(opts.at)), 'arrival');
   attachAudio(session);
   // The visual style and angled camera (visuals.ts; the renderer's enhanced visuals): the player's choice, applied
@@ -1123,6 +1152,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   refreshMods().catch((e: Error) => ui!.notice(S.game.modsUnreadable(e.message)));
   if (newGameProblem) ui.notice(newGameProblem);
+  if (modsProblem) ui.notice(modsProblem);
 
   /** The setup's questions not yet answered on this device and where each answer is kept (title/setup.ts). */
   const setupDeps = () => {
