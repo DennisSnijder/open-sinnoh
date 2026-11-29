@@ -1,0 +1,57 @@
+# demo: Mossbrook after dark: the stargazer is out (the village's onTransition reads the clock), Hedda talks of
+# the stars, and the inn rests the party.
+party 0 demo:SPECIES_MOSSLET 6
+set var demo:VAR_STORY 2
+time 21:00
+warp demo:VILLAGE 25 43 up
+until idle
++0 assert flag demo:FLAG_HIDE_STARGAZER false
++0 assert state objects[localId=6].x 19
+# Hedda (27, 44) looks about: walk up beside her and talk
++1 press right
+until position 26 43
++0 release right
++1 press down
+until position 26 44
++0 release down
+until idle
++1 press right
++1 release right
++4 press a
++1 release a
+until message
++0 assert text demo:Village_Text_HeddaNight 0
+advance text 2000
+until idle
+# into the inn (its door at 24, 41) and rest at the counter
++1 press up
+until position 26 43
++0 release up
++1 press left
+until position 24 43
++0 release left
++1 press up
+until state player.zone "demo:INN" 400
++0 release up
+until idle
++0 assert position demo:INN 15 19
++1 press up
+until position 15 16
++0 release up
++1 press left
+until position 13 16
++0 release left
++1 press up
+until position 13 14
++0 release up
+until idle
++1 press a
++1 release a
+advance text 2000
++0 assert text demo:Inn_Text_Welcome 1
++1 press a
++1 release a
+until message 2000
++0 assert text demo:Inn_Text_Rested 0
+advance text 2000
+until idle

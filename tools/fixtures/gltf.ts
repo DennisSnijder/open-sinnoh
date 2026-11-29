@@ -12,6 +12,8 @@ export interface FixturePrimitive {
   positions: number[];
   uvs: number[];
   colors?: number[];
+  /** Per-vertex normals, for a lit material (`lantern.lit`). */
+  normals?: number[];
 }
 
 export function writeGltf(name: string, materials: FixtureMaterial[], prims: FixturePrimitive[]): string {
@@ -44,6 +46,7 @@ export function writeGltf(name: string, materials: FixtureMaterial[], prims: Fix
       TEXCOORD_0: addAccessor(p.uvs, 'VEC2', 2, false),
     };
     if (p.colors) attributes.COLOR_0 = addAccessor(p.colors, 'VEC4', 4, false);
+    if (p.normals) attributes.NORMAL = addAccessor(p.normals, 'VEC3', 3, false);
     return { attributes, material: p.material, mode: 4 };
   });
   const images: object[] = [];

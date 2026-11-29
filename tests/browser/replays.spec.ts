@@ -106,7 +106,7 @@ test('the dev recorder resets a live device clock before creating new-game state
   expect(await page.evaluate(() => ({ date: window.openSinnohApp!.game.state.startDate, clock: window.openSinnohApp!.game.clock() }))).toEqual({ date: '2009-03-22', clock: { date: '2009-03-22', hour: 12, minute: 0, second: 0 } });
 });
 
-for (const pack of ['fixture', 'demo-mod']) {
+for (const pack of ['fixture', 'demo-mod', 'demo']) {
   const dir = join(REPO_ROOT, 'packs', pack);
   const ws = loadWorkspace(dir);
   const { registries } = loadGamePacks(ws.packs);

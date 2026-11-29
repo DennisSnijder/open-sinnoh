@@ -27,9 +27,11 @@ import { fixtureTitleModel } from './title.ts';
 import { fixtureChooseStarterImages, fixtureChooseStarterModels, fixtureStarterPictures, fixtureStarterSprites } from './choose-starter.ts';
 import { buildFixtureFont } from './font.ts';
 import { DOOR_FRAMES, doorGltf } from './door.ts';
-import { fixtureBoxArt, fixtureCard, fixtureRibbonSheet, menuTexts, ribbonRecords, ribbonTexts } from './menus.ts';
+import { fixtureBoxArt, fixtureCard, fixtureRibbonSheet, ribbonRecords } from './menus.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 import * as mon from './pokemon.ts';
 import { battleTexts, fixtureAiScript } from './battle.ts';
+import { battleCardArt } from './battle-card.ts';
 import { fixtureSound } from './sound.ts';
 
 const OUT = join(import.meta.dirname, '../../packs/fixture');
@@ -91,6 +93,7 @@ const B = {
   WARP_STAIRS_WEST: 0x5f,
   DOOR: 0x69,
   PC: 0x83,
+  PC_COMPARE: 0x84,
   TOWN_MAP: 0x85,
   TV: 0x86,
   BOOKSHELF_1: 0xe1,
@@ -319,6 +322,13 @@ const ribbonSheet = fixtureRibbonSheet();
 mkdirSync(join(OUT, 'ui2d/summary'), { recursive: true });
 writeFileSync(join(OUT, 'ui2d/summary/ribbons.png'), encodePng(ribbonSheet.width, ribbonSheet.height, ribbonSheet.rgba));
 
+// ---------- the battle card's type icons and buttons (original, tools/fixtures/battle-card.ts) ----------
+const cardArt = battleCardArt(mon.types.map((t) => t.name.toLowerCase()));
+for (const [path, png] of Object.entries(cardArt.files)) {
+  mkdirSync(join(OUT, path, '..'), { recursive: true });
+  writeFileSync(join(OUT, path), png);
+}
+
 // ---------- trainer card placeholders (original, tools/fixtures/menus.ts) ----------
 const card = fixtureCard();
 mkdirSync(join(OUT, 'ui2d/trainer_case'), { recursive: true });
@@ -444,6 +454,7 @@ for (const { path, colour } of mon.itemIcons) {
 // ---------- data ----------
 const INTERACT: Record<string, { label: string; facing: string }> = {
   PC: { label: 'fixture:Common_PC', facing: 'up' },
+  PC_COMPARE: { label: 'fixture:Common_PC_Compare', facing: 'up' },
   TV: { label: 'fixture:Common_TV', facing: 'up' },
   TOWN_MAP: { label: 'fixture:Common_TownMap', facing: 'any' },
   BOOKSHELF_1: { label: 'fixture:Common_Bookshelf', facing: 'any' },
@@ -458,279 +469,8 @@ const FIELD_MOVE: Record<string, { move: string; label: string }> = {
   ROCK_CLIMB_N_S: { move: id('MOVE_ROCK_CLIMB'), label: id('FieldMoves_RockClimb') },
 };
 
-/**
- * In-game UI labels (packages/app/src/ui/strings.ts): the UI asks for Platinum's message names in the
- * base pack's namespace, so the fixture carries its own original strings under the same names.
- */
-const uiTexts = Object.entries({
-  // The new-game intro (packages/menus rowan-intro.ts): the fixture's own warden, in original words.
-  RowanIntro_Text_HelloThere: 'Hello, traveler!{clear}Welcome to the valley.{clear}',
-  RowanIntro_Text_MyNameRowan: 'I keep the lantern of this valley.{clear}Shall I tell you about the road?{clear}',
-  RowanIntro_Text_InfoAnythingElse: 'Anything more you want to hear?{clear}',
-  RowanIntro_Text_AdventureInfo0: 'The road starts at your door.',
-  RowanIntro_Text_AdventureInfo1: 'Talk to everyone you meet.',
-  RowanIntro_Text_AdventureInfo2: 'Help others and paths open.',
-  RowanIntro_Text_AdventureInfo3: 'Some will want a contest.\nWin it with your companions.',
-  RowanIntro_Text_AdventureInfo4: 'Strength is not the goal.',
-  RowanIntro_Text_AdventureInfo5: 'The people you meet are.',
-  RowanIntro_Text_WidelyInhabited: 'Companions live all over\nthis valley.{clear}',
-  RowanIntro_Text_HavePokeBall: 'Here is a capsule.{clear}Press the button in its middle.{indicator 0}',
-  RowanIntro_Text_PokeBallUseTouchscreen: 'Not that one!\nThe button on the capsule.{indicator 0}',
-  RowanIntro_Text_LiveAlongsidePokemon: 'We walk side by side with them.{clear}',
-  RowanIntro_Text_AboutYourself: 'Now, tell me about you.{clear}',
-  RowanIntro_Text_GenderDialogue: 'Which one is you?{clear}',
-  RowanIntro_Text_ConfirmBoy: 'So this is you?{clear}',
-  RowanIntro_Text_ConfirmGirl: 'So this is you?{clear}',
-  RowanIntro_Text_NameDialogue: 'And your name?{clear}',
-  RowanIntro_Text_ConfirmNameMale: 'You are {var 0}?{clear}',
-  RowanIntro_Text_ConfirmNameFemale: 'You are {var 0}?{clear}',
-  RowanIntro_Text_SoYoure: 'Welcome, {var 0}!{clear}This is your oldest friend.{clear}',
-  RowanIntro_Text_RivalNameDialogue: 'What is their name?{clear}',
-  RowanIntro_Text_ConfirmRivalName: '{var 1}, right?{clear}',
-  RowanIntro_Text_EndDialogue: 'Off you go, {var 0}.{clear}The valley is waiting.{clear}',
-  RowanIntro_Text_ChoiceAdventureInfo: 'THE ROAD',
-  RowanIntro_Text_ChoiceNoInfo: 'NO THANKS',
-  RowanIntro_Text_ChoiceYes: 'YES',
-  RowanIntro_Text_ChoiceNo: 'NO',
-  RowanIntro_Text_RivalChoiceNew: 'Another!',
-  RowanIntro_Text_RivalChoiceBarry: 'Wren',
-  RowanIntro_Text_RivalChoiceNolan: 'Oak',
-  RowanIntro_Text_RivalChoiceRoy: 'Sol',
-  RowanIntro_Text_RivalChoiceGavin: 'Fen',
-  MainMenuOptions_Text_Continue: 'RESUME',
-  MainMenuOptions_Text_NewGame: 'NEW JOURNEY',
-  MainMenuOptions_Text_MysteryGift: 'SURPRISE',
-  MainMenuOptions_Text_Player: 'TRAVELER',
-  MainMenuOptions_Text_Time: 'TIME',
-  MainMenuOptions_Text_Badges: 'MARKS',
-  MainMenuOptions_Text_Pokedex: 'LOG',
-  MainMenuOptions_Text_PlayerName: '{var 0}',
-  MainMenuOptions_Text_PlayTime: '{var 0}:{var 1}',
-  MainMenuOptions_Text_BadgeCount: '{var 0}',
-  StartMenu_Text_Pokedex: 'FIELD LOG',
-  StartMenu_Text_Pokemon: 'COMPANIONS',
-  StartMenu_Text_Bag: 'PACK',
-  StartMenu_Text_PlayerTemplate: '{var 0}',
-  StartMenu_Text_Save: 'RECORD',
-  StartMenu_Text_Options: 'SETTINGS',
-  StartMenu_Text_Exit: 'CLOSE',
-  StartMenu_Text_Retire: 'QUIT',
-  StartMenu_Text_SafariBalls: 'SAFARI NETS',
-  StartMenu_Text_BallStock: 'Left: {var 0}',
-  Bag_Text_Cancel: 'BACK',
-  Bag_Text_CantSellItem: '{var 0}? Sorry,\nI do not take that.',
-  Bag_Text_SellHowMany: '{var 0}?\nHow many will you trade in?',
-  Bag_Text_ConfirmSellPrice: 'I can give {var 0}c.\nIs that fine?',
-  Bag_Text_TurnedOverItems: 'Handed over the {var 0}\nfor {var 1}c.',
-  Bag_Text_KeyItemInfo: 'A key item in the pack can be\nset to this button.',
-  Bag_Text_CannotDismount: 'You cannot get off\nthe bike here.',
-  Bag_Text_CannotUseWithPartner: 'Not while someone\nis with you.',
-  Bag_Text_CannotUseNoFishing: 'No fishing\nhere.',
-  Bag_Text_Walk: 'ON FOOT',
-  Bag_Text_CoinCaseMessage: 'Tokens: {var 0}',
-  CommonStrings_Text_CantDoThatRightNow: '{var 0}, this is not\nthe time for that.',
-  ...Object.fromEntries(
-    Object.entries({
-      0: 'Hello!\nWhat can I do for you?',
-      1: 'Thanks, see you soon!',
-      2: 'Anything else\nfor you today?',
-      3: 'You are short on coins.',
-      4: '{var 0}? Sure.\nHow many?',
-      5: '{var 0}, {var 1} of them.\nThat comes to {var 2}c. Fine?',
-      6: 'There you go!{clear}You stowed the {var 0}\nin the {var 1} pouch.',
-      7: 'Your pack has no room\nfor that.',
-      8: 'BACK',
-      9: '{var 0}c',
-      10: 'Take a Bonus Orb\nwith that, too.',
-      15: 'PURCHASE',
-      16: 'TRADE IN',
-      17: 'LEAVE',
-      18: 'Coins',
-      19: '{var 0}c',
-      20: 'Carried: {var 0}',
-      21: 'x{var 0}',
-      22: '{var 0}c',
-      23: 'YES',
-      24: 'NO',
-      27: '{var 0} ({var 3}),\n{var 1} for {var 2}c. Fine?',
-      29: 'YES',
-      30: 'NO',
-      31: 'Earn more points\nand come back.',
-      32: '{var 0} pt',
-      33: '{var 0}? Right.\nHow many?',
-      34: '{var 0} pt',
-      35: '{var 0} costs {var 2} pt\nfor {var 1}. Fine?',
-      36: '{var 0} ({var 3}) costs\n{var 2} pt for {var 1}. Fine?',
-      37: 'Sorry, you are short\non points.',
-      38: '{var 0} pt',
-      13: 'The {var 0} went into\nthe sticker book.',
-      14: 'The sticker book has no room\nfor more of those.',
-    }).map(([n, t]) => [`pl_msg_00000543_${String(n).padStart(5, '0')}`, t]),
-  ),
-  Bag_Text_ItemCountX: 'x',
-  PartyMenu_Text_ChooseAPokemon: 'Pick a companion.',
-  PartyMenu_Text_CancelButton: 'BACK',
-  BattleParty_Text_PokemonLevelLabel: 'Lv',
-  BattleParty_Text_ChooseAPokemon: 'Who goes in?',
-  BattleParty_Text_UseOnWhichPokemon: 'Give it to whom?',
-  BattleParty_Text_CantSwitchWithPokemonAlreadyInBattle: '{var 0} is out\nalready!',
-  BattleParty_Text_CantSwitchWithFaintedPokemon: '{var 0} is too\nworn out to go!',
-  BattleParty_Text_CantSwitchWithEgg: 'An Egg stays put!',
-  BattleParty_Text_CantSwitchPokemon: '{var 0} is stuck\nwhere it is!',
-  BattleParty_Text_CantSwitchWithAlreadySelectedPokemon: '{var 0} is picked\nalready!',
-  BattleParty_Text_ItemWontHaveAnyEffect: 'That would do nothing.',
-  BattleBag_Text_PocketNameHPPP: 'TONICS',
-  BattleBag_Text_PocketNameRestore: '& DRAUGHTS',
-  BattleBag_Text_PocketNameStatus: 'CURES',
-  BattleBag_Text_PocketNameHealers: '& SALVES',
-  BattleBag_Text_PocketNamePokeBalls: 'ORBS',
-  BattleBag_Text_PocketNameBattleItems: 'BOUT ITEMS',
-  BattleBag_Text_ItemHasNoUse: 'That will not help now!',
-  BattleBag_Text_CantUseBallNoRoomLeft: 'The archive is full!',
-  BattleBag_Text_CantUseBallTwoPokemon: 'Two stand there: no clear\nthrow!',
-  BattleParty_Text_MovePPLabel: 'PP',
-  BattleStrings_Text_Fight: 'ACT',
-  BattleStrings_Text_Bag: 'PACK',
-  BattleStrings_Text_Pokemon: 'TEAM',
-  BattleStrings_Text_Run: 'FLEE',
-  BattleStrings_Text_Ball: 'TOSS',
-  BattleStrings_Text_Bait: 'TREAT',
-  BattleStrings_Text_Mud: 'DIRT',
-  BattleStrings_Text_Cancel: 'BACK',
-  TrainerCard_Text_IDNo: 'ID',
-  TrainerCard_Text_Name: 'NAME',
-  TrainerCard_Text_Money: 'COINS',
-  TrainerCard_Text_Pokedex: 'LOG',
-  TrainerCard_Text_Time: 'TIME',
-  TrainerCard_Text_TwoDashes: '--',
-  TrainerCard_Text_Format_Money: '{var 5}c',
-  TrainerCard_Text_Format_HHMMWithColon: '{var 0}:{var 1}',
-  CommonStrings_Text_WouldYouLikeToSave: 'Write your journey into the record?',
-  CommonStrings_Text_SavingDontTurnOffThePower: 'Writing the record...',
-  CommonStrings_Text_PlayerSavedTheGame: '{var 0} wrote the record.',
-  pl_msg_00000534_00001: 'TRAVELER',
-  pl_msg_00000534_00002: 'MARKS',
-  pl_msg_00000534_00003: 'LOG',
-  pl_msg_00000534_00004: 'TIME',
-  OptionsMenu_Text_ConfirmDialogYes: 'YES',
-  OptionsMenu_Text_ConfirmDialogNo: 'NO',
-  OptionsMenu_Text_Title: 'SETTINGS',
-  OptionsMenu_Text_TextSpeedLabel: 'TEXT PACE',
-  OptionsMenu_Text_TextSpeedDescription: 'How quickly messages\nappear.',
-  OptionsMenu_Text_TextSpeedSlow: 'CALM',
-  OptionsMenu_Text_TextSpeedMid: 'EVEN',
-  OptionsMenu_Text_TextSpeedFast: 'BRISK',
-  OptionsMenu_Text_BattleSceneLabel: 'EFFECTS',
-  OptionsMenu_Text_BattleSceneDescription: 'Show or hide contest\neffects.',
-  OptionsMenu_Text_BattleSceneOn: 'SHOW',
-  OptionsMenu_Text_BattleSceneOff: 'HIDE',
-  OptionsMenu_Text_BattleStyleLabel: 'SWAP RULE',
-  OptionsMenu_Text_BattleStyleDescription: 'Ask before swapping\ncompanions, or not.',
-  OptionsMenu_Text_BattleStyleShift: 'ASK',
-  OptionsMenu_Text_BattleStyleSet: 'KEEP',
-  OptionsMenu_Text_SoundModeLabel: 'AUDIO',
-  OptionsMenu_Text_SoundModeDescription: 'Pick the audio output.',
-  OptionsMenu_Text_SoundModeStereo: 'WIDE',
-  OptionsMenu_Text_SoundModeMono: 'CENTRE',
-  OptionsMenu_Text_ButtonModeLabel: 'BUTTONS',
-  OptionsMenu_Text_ButtonModeDescription: 'Pick a button layout.',
-  OptionsMenu_Text_ButtonModeNormal: 'STANDARD',
-  OptionsMenu_Text_ButtonModeStartIs_x: 'START=X',
-  OptionsMenu_Text_ButtonMode_l_is_a: 'L=A',
-  OptionsMenu_Text_MessageBoxStyleLabel: 'BOX',
-  OptionsMenu_Text_MessageBoxStyleDescription: 'Pick the message box look.',
-  ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`OptionsMenu_Text_MessageBoxStyle_${String(i + 1).padStart(2, '0')}`, `STYLE ${i + 1}`])),
-  OptionsMenu_Text_CloseLabel: 'DONE',
-  OptionsMenu_Text_CloseDescription: 'Back to the field.',
-  pl_msg_pokedex_seen: 'SPOTTED',
-  pl_msg_pokedex_obtained: 'LOGGED',
-  // The field guide (contracts 0.16.0): original labels under the Platinum Pokédex message names.
-  ...Object.fromEntries(
-    Object.entries({
-      switch: 'SWAP\nGUIDE',
-      search: 'FIND\nCOMPANIONS',
-      male: 'He',
-      female: 'She',
-      westsea: 'West shore',
-      eastsea: 'East shore',
-      plantcloak: 'Leaf coat',
-      sandycloak: 'Sand coat',
-      trashcloak: 'Rag coat',
-      oneform: 'Single look',
-      blank: '',
-      areaunknown: 'Range not known',
-      morning: 'Dawn',
-      day: 'Noon',
-      night: 'Dusk',
-      heightcheck_topscreen: 'Size Up',
-      name: 'LETTER',
-      type: 'KIND',
-      form: 'BUILD',
-      order: 'SORT',
-      ok: 'GO',
-      abc: 'ABC',
-      def: 'DEF',
-      ghi: 'GHI',
-      jkl: 'JKL',
-      mno: 'MNO',
-      pqr: 'PQR',
-      stu: 'STU',
-      vwx: 'VWX',
-      yz: 'YZ',
-      numerical: 'By number',
-      alphabetical: 'By letter',
-      heaviest: 'Heavy first',
-      lightest: 'Light first',
-      tallest: 'Tall first',
-      smallest: 'Short first',
-      alphabetical_description: 'Only names starting\nwith these letters.',
-      type_description: 'Only this kind.',
-      body_description: 'Only this build.',
-      listing_description: 'How to sort the guide.',
-      nonefound: 'Nothing matched.',
-      lucasheight: '4\'07"',
-      dawnheight: '4\'05"',
-      noname: '- - -',
-      none: '...',
-      anotherform: 'Pick another look.',
-      info: 'ABOUT',
-      area: 'RANGE',
-      cry: 'CALL',
-      size: 'SIZE',
-      forms: 'LOOKS',
-      quit: 'CLOSE',
-      cancel: 'CLEAR',
-      results: 'FOUND',
-      normalforme: 'Plain look',
-      attackforme: 'Strike look',
-      defenseforme: 'Guard look',
-      speedforme: 'Swift look',
-      landforme: 'Ground look',
-      skyforme: 'Sky look',
-      alteredforme: 'Bent look',
-      originforme: 'First look',
-      rotom: 'BASE',
-      rotomheat: 'OVEN',
-      rotomwash: 'TUB',
-      rotomfrost: 'ICEBOX',
-      rotomfan: 'FAN',
-      rotommow: 'MOWER',
-      nonealphabetical: '- - -',
-      nonetype: '- -',
-    }).map(([k, v]) => [`pl_msg_pokedex_${k}`, v]),
-  ),
-  ...menuTexts,
-  ...ribbonTexts,
-  CommonStrings_Text_RepelsEffectWoreOff: 'The spray has faded.',
-  CommonStrings_Text_Oh: 'Hm?',
-  ...Object.fromEntries(['GEAR', 'TONICS', 'ORBS', 'LESSONS', 'SEEDS', 'LETTERS', 'BATTLE', 'KEEPSAKES'].map((t, i) => [`pl_msg_00000395_0000${i}`, t])),
-  ...Object.fromEntries(
-    ['CLOCK', 'SUMS', 'NOTES', 'STEPS', 'TEAM', 'BOND', 'SEEKER', 'SEED MAP', 'NURSERY', 'HISTORY', 'TALLY', 'DIAL CLOCK', 'MAP PINS', 'NEARBY', 'COIN', 'MOVE CHART', 'CALENDAR', 'DOTS', 'WHEEL', 'RECORDS', 'TIMER', 'TINT', 'PAIRING', 'STOPWATCH', 'ALARM'].map((t, i) => [
-      `pl_msg_00000457_${String(i).padStart(5, '0')}`,
-      t,
-    ]),
-  ),
-}).map(([name, text]) => ({ id: `fixture:${name}`, text }));
+/** In-game UI labels in the base pack's namespace (tools/fixtures/ui-texts.ts). */
+const uiTexts = Object.entries(UI_TEXTS).map(([name, text]) => ({ id: `fixture:${name}`, text }));
 const sound = fixtureSound();
 for (const [path, bytes] of Object.entries(sound.files)) {
   mkdirSync(join(OUT, path, '..'), { recursive: true });
@@ -1238,6 +978,7 @@ const data = {
     },
     ...boxArt.records,
     { id: id('ui2d/summary/ribbons'), atlas: id('ui2d/summary/ribbons.png'), cells: ribbonSheet.cells },
+    ...cardArt.sheets.map(({ path, ...sheet }) => ({ id: id(`ui2d/${path}`), atlas: id(`ui2d/${path}.png`), ...sheet })),
     // Our own sparkle emitters for the evolution scene: a ring that bursts out while the silhouettes swap
     // (emitter 1, about 3 s), a few slow motes (0, 2–12 reuse the ring's settings as single bursts).
     {
@@ -1818,6 +1559,15 @@ fixture:Common_PC::
   wait_button
   close_message
   open_pokemon_storage 2
+  release_all
+  end
+
+fixture:Common_PC_Compare::
+  lock_all
+  message text(fixture:Text_Pc)
+  wait_button
+  close_message
+  open_pokemon_storage 4
   release_all
   end
 

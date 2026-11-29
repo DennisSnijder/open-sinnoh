@@ -7,8 +7,8 @@ import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.t
 import { allSettings, grouped, pages, SECTIONS, SETTINGS, stepSetting, type DataActions, type ModRow, type SettingsEnv } from './settings.ts';
 
 /** An env over a fake OPTIONS view (rows in the app's order) and in-memory app settings; taps and data calls are recorded. */
-function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean } = {}) {
-  const { app: withApp = true, where = 'game', rom = true } = opts;
+function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean; demo?: boolean } = {}) {
+  const { app: withApp = true, where = 'game', rom = true, demo = false } = opts;
   const keys = Object.keys(DEVICE_OPTION_COUNTS) as (keyof DeviceOptions)[];
   const view: OptionsView = {
     app: 'options',
@@ -31,6 +31,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
   const data: DataActions = {
     exportSave: async () => (calls.push('export'), 'Exported.'),
     importSave: async () => (calls.push('import'), 'Loaded.'),
+    demo: demo ? { leave: async () => (calls.push('leave'), '') } : null,
     rom: rom
       ? {
           get addon() {
@@ -99,7 +100,7 @@ describe('the settings registry', () => {
       zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device',
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
-      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
+      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
       reports: 'device',
     });
   });
@@ -231,6 +232,14 @@ describe('the title and the game share the screen', () => {
 });
 
 describe('the data actions', () => {
+  it('the demo (no imported ROM) has one game data row: the way to the ROM page', async () => {
+    const { env, calls } = fakeEnv({ rom: false, demo: true });
+    expect(pages(env).find((p) => p.section.id === 'data')!.settings.map((s) => s.id)).toEqual(['exportSave', 'importSave', 'suspend', 'ownGame', ...MOD_ROWS]);
+    expect([byId('ownGame').label(env), byId('ownGame').values(env)]).toEqual(['YOUR GAME', ['ROM PAGE']]);
+    await byId('ownGame').run!(env);
+    expect(calls).toEqual(['leave']);
+  });
+
   it('each row runs its action; the add-on row adds or removes by what is imported', async () => {
     const { env, calls, app } = fakeEnv();
     for (const id of ['exportSave', 'importSave', 'reimport', 'deleteRom']) await byId(id).run!(env);

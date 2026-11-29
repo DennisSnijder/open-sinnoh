@@ -15,7 +15,7 @@ const OUT = join(process.env.OPENSINNOH_TEST_SHARD ? `test-artifacts/shard-${pro
 const SW_FILE = join(OUT, 'sw.js');
 let ORIGINAL_SW = '';
 /** The build's own list and id, as the built `sw.js` carries them. */
-let BUILD: { id: string; urls: string[] };
+let BUILD: { id: string; urls: string[]; demo: { root: string; urls: string[] } };
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(({ browserName: _ }, info) => {
@@ -81,11 +81,23 @@ test('the install caches the whole build: every file the worker lists, none of t
   await page.goto('/?sw');
   await swActive(page);
   expect(BUILD.urls).toContain('/');
-  expect(BUILD.urls.filter((u) => u.startsWith('/screenshots/') || u.endsWith('.map') || u === '/sw.js')).toEqual([]);
+  expect(BUILD.urls.filter((u) => u.startsWith('/screenshots/') || u.endsWith('.map') || u === '/sw.js' || u.startsWith('/demo/'))).toEqual([]);
   expect(BUILD.urls.length).toBeGreaterThan(20);
   await expect.poll(() => cacheNames(page)).toEqual([`opensinnoh-build-${BUILD.id}`]);
   const cached = await page.evaluate(async (name) => (await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname), `opensinnoh-build-${BUILD.id}`);
   expect(cached.sort()).toEqual([...BUILD.urls].sort());
+});
+
+test('the demo is cached apart, once played: all of its files, for offline play; the ROM page alone caches none', async ({ page }) => {
+  await page.goto('/?sw');
+  await controlled(page);
+  expect(await cacheNames(page)).toEqual([`opensinnoh-build-${BUILD.id}`]);
+  expect(BUILD.demo.urls).toContain(`${BUILD.demo.root}files.json`);
+  await page.goto('/?demo&sw');
+  const demoCache = `opensinnoh-demo-${BUILD.demo.root.split('/')[2]}`;
+  await expect.poll(() => cacheNames(page), { timeout: 20_000 }).toEqual([`opensinnoh-build-${BUILD.id}`, demoCache]);
+  const cached = () => page.evaluate(async (name) => (await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname).sort(), demoCache);
+  await expect.poll(cached, { timeout: 20_000 }).toEqual([...BUILD.demo.urls].sort());
 });
 
 test('a new version waits: it never takes over a running session, and "Restart to update" at the title takes it', async ({ page }) => {

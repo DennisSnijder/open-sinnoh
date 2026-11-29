@@ -171,7 +171,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`NotASaveError`, `NewerSaveError`, `PackMismatchError`, `SaveStorageFullError`); a failed write keeps
   the previous save (one transaction).
 - **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, device settings in
-  localStorage under `lantern-nds:*`, each validated per entry on read. Persistent storage is requested
+  localStorage under `lantern-nds:*`, each validated per entry on read.
+- **Saves and game settings are per base pack** (`game-scope.ts`): the imported game (and the dev packs) keep
+  the stored names they always had (`main`, `suspend`, `lantern-nds:mods`, `lantern-nds:new-game`,
+  `lantern-nds:intro-seen`); another base pack's carry its id after a colon (`main:demo`). So the demo and the
+  imported game never see each other's save, mods or names, and no stored name was renamed. Device settings
+  (options, controls, theme, the setup's answers) are the device's, shared by both. Persistent storage is requested
   after an import and from Options › Data, not at every boot (Firefox would ask each time).
 - **A refused storage write is the device's state, not a bug** (`storageRefused`: a QuotaExceededError, or
   Safari's abort with no failed request). Removing an outdated import at boot can be refused; it is retried
@@ -950,6 +955,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until
   original geometry exists (docs/research/modding-1.md, M5).
+- **The no-ROM demo is a second original base pack, generated like the fixture.** `packs/demo` (id `demo`) is content
+  shaped for play, so the fixture stays stable for tests; `tools/demo/build-demo-pack.ts` writes it, reusing the
+  fixture's writers (glTF, PNG, font, door, battle texts, menus' art, UI words). Maps are painted on a 32×32 character
+  canvas (`tools/demo/tiles.ts`) that yields both the tile bytes and the model, so collision and looks cannot drift;
+  outdoor land is lit (normals and white vertex colours) so the area light's schedule gives morning, evening and night.
+  Deep woods draw a flat forest roof instead of trees, and every map edge a roof skirt, so the camera never sees the
+  void and the models stay about 1 MB. Like the fixture it carries none of Platinum's system vars
+  (`FIELD_SYSTEMS_OPTIONAL_IN`). One language (English), as packs are; a German translation would be a mod replacing
+  its texts, or per-language texts in the pack format.
 
 ## Testing
 
@@ -1115,6 +1129,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   files are cache-first from the session's build, so a deploy cannot take a running session's chunks away.
   A new version waits (no `skipWaiting`) until the player restarts from a toast or Options › Data. Chunk
   loads retry once, then offer a reload.
+- **The demo is static files of the build** (`tools/demo-pack.ts`): an original base pack's folder as it is
+  (the pack layout plus `files.json`) under `demo/<hash>/`, read by the same `readPackFolder` as the dev
+  server's packs, so there is no server and no second format. The hash of its files names the folder: a new
+  demo is a new URL (immutable on Vercel, never stale), and a tab of an older build that asks for the old
+  folder gets a 404, shown as the "updated" crash with its reload. It is not precached: the service worker
+  caches it whole the first time it is played (its file list's request), so the ROM page costs a ROM player
+  nothing and the demo then plays offline. Not bundled: the JS stays the same size whatever the demo holds
+  (`demo.gzipKB` is its own budget). The ROM page offers it under the picker ("Play the demo", `?demo`);
+  Options › Data's YOUR GAME goes back.
 - **Install:** an install row appears only while the browser offers one; the manifest has a Continue
   shortcut and screenshots of the ROM page (no ROM content).
 - **Phone features** are feature-detected with no fallback: wake lock while playing, haptics on control

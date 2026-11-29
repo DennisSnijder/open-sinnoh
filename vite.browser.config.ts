@@ -7,7 +7,7 @@ import { browserArtifacts } from './tools/browser-options.ts';
 // Browser-only entries replace source URLs used by renderer probes and ROM seeding. They share the
 // app's built chunks, so tests exercise the same modules; none enter the public production build.
 export default mergeConfig(app, defineConfig({
-  plugins: [openSinnohPacksPlugin(['packs/fixture', 'packs/demo-mod'])],
+  plugins: [openSinnohPacksPlugin(['packs/fixture', 'packs/demo-mod', 'packs/demo'])],
   // The app sees a dev build, as under the dev server: the dev-only hooks the specs use (the debug panel,
   // the recorder, the test report DSN) stay in, and the production service worker stays out unless a spec opts in
   // with `?sw` (the offline and update specs).

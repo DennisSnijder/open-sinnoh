@@ -22,6 +22,7 @@ import { MainMenu, type ContinueInfo, type MenuChoice } from './menu.ts';
 import { newGameFlow, setupFlow, TitleFlow, type FlowDeps } from './new-game-flow.ts';
 import { OptionsFlow } from './options-flow.ts';
 import type { SetupDeps } from './setup.ts';
+import type { GameScope } from '../game-scope.ts';
 import { offerIntroSkip } from './intro-skip.ts';
 import { TitleScene3d } from './model3d.ts';
 import { TitleStrings } from './strings.ts';
@@ -33,6 +34,8 @@ export type { ContinueInfo } from './menu.ts';
 
 export interface TitleDeps {
   record: TitleScreen;
+  /** The game being played (game-scope.ts): its intro skip is its own. */
+  scope: GameScope;
   registries: Registries;
   /** The base pack's namespace (menu labels). */
   ns: string;
@@ -268,7 +271,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
           textDelay: () => deps.setup.textDelay(deps.setup.textSpeed()),
           autoLowercase: () => deps.options.host.options().autoLowercase === 0,
           defaults: deps.newGameDefaults.names,
-          offerSkip: offerIntroSkip(),
+          offerSkip: offerIntroSkip(deps.scope),
+          scope: deps.scope,
           done,
         }),
       optionsFlow: (close) =>
