@@ -23,6 +23,8 @@ export type PoketchAppName = (typeof POKETCH_APPS)[number];
 export const POKETCH_PEDOMETER_MAX = 99999;
 /** Decomp POKETCH_POKEMONHISTORY_MAX. */
 export const POKETCH_HISTORY_MAX = 12;
+/** 0.55.0. The longest state a mod app may keep (`PoketchState.appState`), in characters of its JSON. */
+export const POKETCH_APP_STATE_CHARS = 64 * 1024;
 /** Decomp POKETCH_SCREEN_COLOR_MAX. */
 export const POKETCH_COLORS = 8;
 /** Decomp sDefaultMapMarkers (poketch.c): the six markers in a row under the map. */

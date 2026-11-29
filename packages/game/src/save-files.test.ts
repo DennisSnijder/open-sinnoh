@@ -130,6 +130,8 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(check((s) => Object.assign(s.poketch, { apps: ['demo-mod:APP_NONE'], current: null }))).toThrow('invalid save: state.poketch: unknown Pokétch app demo-mod:APP_NONE');
     expect(check((s) => Object.assign(s.poketch, { apps: [], current: null, appState: { [tally]: 1 } }))).toThrow(/appState has demo-mod:APP_TALLY, which is not a registered mod app/);
     expect(check((s) => Object.assign(s.poketch, { apps: [tally], current: tally, appState: { [tally]: { f: Infinity } } }))).toThrow(/expected a JSON value/);
+    expect(check((s) => Object.assign(s.poketch, { apps: [tally], current: tally, appState: { [tally]: 'x'.repeat(70_000) } }))).toThrow(/appState of demo-mod:APP_TALLY is over 65536 characters of JSON/);
+    expect(check((s) => Object.assign(s.poketch, { apps: [], current: null, appsOff: { [tally]: 'threw' } }))).toThrow(/appsOff has demo-mod:APP_TALLY, which is not a registered mod app/);
   });
 
   it('a save that still uses the mod does not load without it, and says where', () => {

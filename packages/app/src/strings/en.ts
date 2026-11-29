@@ -444,8 +444,10 @@ export const EN = {
     /** A dev server serves a mod with the installed one's id: its copy is the one listed and played while it runs. */
     devServed: (name: string) => `While the dev server serves ${name}, its copy is the one listed here and played.`,
     removed: (name: string) => `Removed ${name}.`,
-    /** A mod's Pokétch app failed in the sandbox: it is off until the game restarts (`why` is the mod's error, as is). */
-    appOff: (app: string, why: string) => `The Pokétch app ${app} stopped working and is off until the game restarts. ${why}`,
+    /** A mod's Pokétch app failed in the sandbox: it is off in this save until its mod is updated (`why` is the mod's error, as is). */
+    appOff: (app: string, why: string) => `The Pokétch app ${app} stopped working and stays off until a new version of its mod fixes it. ${why}`,
+    /** A mod's Pokétch app could not run here (the browser stopped a call, or the sandbox did not load): off until a reload. */
+    appStopped: (app: string, why: string) => `The Pokétch app ${app} could not run and is off until OpenSinnoh is opened again. ${why}`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',

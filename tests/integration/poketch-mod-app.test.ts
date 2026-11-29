@@ -14,6 +14,7 @@ import { createGame, gameDriver, runReplay, saveFromJson, saveToJson, type Game 
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { loadSandboxEngine } from '@opensinnoh/sandbox';
 import { PACKS_DIR, readPack } from '../../packages/game/test/packs.ts';
 import { buildPoketchApp, poketchAppFiles } from '../../packages/cli/src/poketch-build.ts';
 
@@ -24,7 +25,7 @@ const packs = [readPack('fixture'), readPack('demo-mod')];
 const files = (override: Record<string, string> = {}) => async (ref: Id) => override[ref] ?? readFileSync(join(PACKS_DIR, ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)), 'utf8');
 
 async function game(override: Record<string, string> = {}, failed: string[] = []): Promise<Game> {
-  const g = createGame({ packs, createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, now: () => '1970-01-01T00:00:00.000Z', modFiles: files(override), modAppFailed: (app: PoketchAppRecord, e) => failed.push(`${app.name}: ${e.message}`) });
+  const g = createGame({ packs, createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, now: () => '1970-01-01T00:00:00.000Z', modFiles: files(override), modSandbox: loadSandboxEngine, modAppFailed: (app: PoketchAppRecord, e) => failed.push(`${app.name}: ${e.message}`) });
   await g.loadModCode();
   return g;
 }
@@ -110,6 +111,37 @@ describe('mod Pokétch apps', () => {
     // A new game tries it again.
     g.reset(1);
     expect(failed).toHaveLength(1);
+  });
+
+  it('keeps an app that failed off in its save: a fresh game loading it shows it off and runs none of its code', async () => {
+    const failed: string[] = [];
+    const tally = readFileSync(join(PACKS_DIR, 'demo-mod/poketch/tally.js'), 'utf8').replace('export function step(s, input) {', 'export function step(s, input) {\n    if (s.taps === 1) throw new Error("the lantern went out");');
+    const g = await withTally({ 'demo-mod:poketch/tally.js': tally }, failed);
+    tap(g, 100, 120);
+    g.advance(2);
+    expect(g.state.poketch.appsOff).toEqual({ [TALLY]: expect.stringMatching(/step threw: Error: the lantern went out/) });
+    const other: string[] = [];
+    const next = await game({ 'demo-mod:poketch/tally.js': tally }, other);
+    next.load(saveFromJson(saveToJson(g.save())));
+    next.advance(10);
+    expect(next.poketch()!.info).toEqual({ app: 'Tally', off: true });
+    expect(next.state.poketch.appState).toEqual(g.state.poketch.appState);
+    expect(other).toEqual([]);
+  });
+
+  it("starts a module's own variables afresh with every new game and loaded save", async () => {
+    // A step that counts its calls in a module variable, which the docs say never to rely on.
+    const tally = readFileSync(join(PACKS_DIR, 'demo-mod/poketch/tally.js'), 'utf8').replace('export function step(s, input) {', 'let calls = 0;\nexport function step(s, input) {\n    calls++;\n    if (calls === 30) throw new Error("thirty calls in this sandbox");');
+    const g = await withTally({ 'demo-mod:poketch/tally.js': tally });
+    const save = saveToJson(g.save());
+    // 40 ticks would reach the 30th call in one sandbox; each load starts the count again.
+    for (let i = 0; i < 4; i++) {
+      g.load(saveFromJson(save));
+      g.advance(10);
+    }
+    expect(g.state.poketch.appsOff).toBeUndefined();
+    g.advance(40);
+    expect(g.state.poketch.appsOff).toEqual({ [TALLY]: expect.stringMatching(/thirty calls in this sandbox/) });
   });
 
   it('turns off an app whose view is not a drawable, or whose module does not load', async () => {

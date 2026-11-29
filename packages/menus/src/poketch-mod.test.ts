@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Id, type JsonValue } from '@opensinnoh/core';
-import { nextPoketchApp, poketchAppIndex, poketchAppShown, registerPoketchApp, takePoketchApp, type GameState, type PoketchAppRecord, type PoketchModCode, type PoketchModInput, type Registries } from '@opensinnoh/contracts';
+import { nextPoketchApp, POKETCH_APP_STATE_CHARS, poketchAppIndex, poketchAppShown, registerPoketchApp, takePoketchApp, type GameState, type PoketchAppRecord, type PoketchModCode, type PoketchModInput, type Registries } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { createPoketch } from './index.ts';
 import { toLayers } from './poketch/mod-app.ts';
@@ -112,10 +112,13 @@ describe('mod Pokétch apps in the device', () => {
     s.poketch.current = TALLY;
     const inputs: PoketchModInput[] = [];
     const d = device(reg, s, counter(inputs));
-    // Revealing: the initial state is shown and not stored until the app steps.
-    expect(d.model.view().info).toEqual({ n: 0 });
+    // Before the first tick the LCD is blank: no mod code runs to draw it. The first tick (revealing) stores the initial state and shows it.
+    expect(d.model.view().info).toEqual({});
     expect(s.poketch.appState).toBeUndefined();
-    for (let i = 0; i < 6; i++) d.tick();
+    d.tick();
+    expect(s.poketch.appState).toEqual({ [TALLY]: { n: 0 } });
+    expect(d.model.view().info).toEqual({ n: 0 });
+    for (let i = 0; i < 5; i++) d.tick();
     expect(s.poketch.appState).toEqual({ [TALLY]: { n: 2 } });
     expect(d.model.view()).toMatchObject({ app: TALLY, info: { n: 2 } });
     d.tick({ x: 100, y: 120 });
@@ -159,8 +162,51 @@ describe('mod Pokétch apps in the device', () => {
     const s = state(reg, [WATCH, TALLY]);
     s.poketch.current = TALLY;
     const d = device(reg, s, counter([], () => ({ text: [{ text: 'hi', x: 1.5, y: 2 }] })));
+    d.tick();
     expect(d.model.view().info).toEqual({ app: 'Tally', off: true });
     expect(d.failures).toEqual(['demo-mod:APP_TALLY: view() returned a bad text[0].x: expected an integer -4096–4096']);
+    // Off in the saved state, with why: a reload or a replay sees it too.
+    expect(s.poketch.appsOff).toEqual({ [TALLY]: 'view() returned a bad text[0].x: expected an integer -4096–4096' });
+  });
+
+  it('runs mod code only at tick time: drawing and snapshots never call it, so a run headless matches one drawn every tick', () => {
+    const reg = registries();
+    // A view that is bad once n reaches 3.
+    const run = (draw: boolean) => {
+      const s = state(reg, [WATCH, TALLY]);
+      s.poketch.current = TALLY;
+      const calls: string[] = [];
+      const counting = counter([], (st) => ((st as { n: number }).n === 3 ? { bogus: 1 } : { info: { n: (st as { n: number }).n } }) as JsonValue);
+      const d = device(reg, s, { call: (fn, ...args) => (calls.push(fn), counting.call(fn, ...args)) });
+      for (let i = 0; i < 20; i++) {
+        d.tick();
+        if (draw) for (let j = 0; j < 3; j++) d.model.view();
+      }
+      return { appState: s.poketch.appState, appsOff: s.poketch.appsOff, calls, failures: d.failures };
+    };
+    const headless = run(false);
+    expect(run(true)).toEqual(headless);
+    // Stepped from n 0 to 3, whose view failed: off from then on, its state as the step left it.
+    expect(headless.appState).toEqual({ [TALLY]: { n: 3 } });
+    expect(headless.calls).toEqual(['init', 'view', 'step', 'view', 'step', 'view', 'step', 'view']);
+    expect(headless.failures).toEqual(['demo-mod:APP_TALLY: view() returned a bad view.bogus: expected one of the fields fill, bg, blits, bitmap, sprites, text, targets, info, backlight']);
+  });
+
+  it('turns the app off when its state grows past the limit, keeping the last good one', () => {
+    const reg = registries();
+    const s = state(reg, [WATCH, TALLY]);
+    s.poketch.current = TALLY;
+    const d = device(reg, s, {
+      call(fn, ...args): JsonValue {
+        if (fn === 'init') return { log: '' };
+        if (fn === 'step') return { log: (args[0] as { log: string }).log + 'x'.repeat(20_000) };
+        return {};
+      },
+    });
+    for (let i = 0; i < 10; i++) d.tick();
+    expect((s.poketch.appState![TALLY] as { log: string }).log).toHaveLength(60_000);
+    expect(d.failures).toEqual([`demo-mod:APP_TALLY: step returned a state of 80010 characters of JSON, over the limit of ${POKETCH_APP_STATE_CHARS}`]);
+    expect(d.model.view().info).toEqual({ app: 'Tally', off: true });
   });
 
   it('checks every drawable field at the boundary', () => {
