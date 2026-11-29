@@ -111,7 +111,13 @@ export default defineConfig({
   worker: { format: 'es' },
   // The report chunk loads only on demand: pre-bundled in dev so loading it never re-optimizes (and reloads) the page.
   optimizeDeps: { include: ['@sentry/browser'] },
-  build: { target: 'es2022', sourcemap: uploadMaps ? 'hidden' : false },
+  build: {
+    target: 'es2022',
+    sourcemap: uploadMaps ? 'hidden' : false,
+    // The mod sandbox's lazy chunk (QuickJS; its .wasm is an asset beside it), loaded only when a mod has a Pokétch app,
+    // is named for its own size budget (tools/perf-check.ts).
+    rolldownOptions: { output: { chunkFileNames: (chunk) => (chunk.moduleIds.some((id) => /packages[\\/]sandbox[\\/]src[\\/]/.test(id)) ? 'assets/sandbox-[hash].js' : 'assets/[name]-[hash].js') } },
+  },
   define: {
     'import.meta.env.VITE_OPENSINNOH_RELEASE': JSON.stringify(release),
     'import.meta.env.VITE_OPENSINNOH_ENV': JSON.stringify(process.env.VERCEL_ENV ?? 'development'),

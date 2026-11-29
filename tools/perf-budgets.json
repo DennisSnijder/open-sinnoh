@@ -4,7 +4,8 @@
     "romPage.gzipKB": 300,
     "game.gzipKB": 1350,
     "importWorker.gzipKB": 400,
-    "sentry.gzipKB": 40
+    "sentry.gzipKB": 40,
+    "sandbox.gzipKB": 260
   },
   "fixture": {
     "heap.growthMB": 10
