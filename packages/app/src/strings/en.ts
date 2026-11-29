@@ -451,6 +451,7 @@ export const EN = {
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',
     notZip: 'This file is not a .zip file. Choose the mod as a .zip, or install its folder.',
     tooLarge: (mb: number) => `It is larger than ${mb} MB, too large for a mod.`,
+    tooManyFiles: (n: number) => `It holds more than ${n} files, too many for a mod.`,
     noManifest: 'It has no pack.json, so it is not a mod (or the .zip holds more than one folder).',
     badManifest: (detail: string) => `Its pack.json is not right: ${detail}.`,
     badFile: (detail: string) => `One of its files cannot be read: ${detail}.`,

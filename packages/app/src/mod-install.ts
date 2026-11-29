@@ -30,6 +30,8 @@ export class ModRefused extends Error {
 
 /** The largest mod a player can install (all of its files, unpacked). */
 export const MAX_MOD_MB = 256;
+/** The most files a mod's .zip may hold (directory entries and left-out files count). */
+export const MAX_MOD_FILES = 10_000;
 
 /** The pack folder's own files (core `readPackFolder`); everything else is an asset. */
 const PACK_FILES = new Set(['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir']);
@@ -69,13 +71,27 @@ function rooted(entries: Iterable<[string, Uint8Array]>): Map<string, Uint8Array
   return new Map([...files].map(([p, d]) => [p.slice(top!.length + 1), d]));
 }
 
-/** A .zip's files. */
+/**
+ * A .zip's files. The sizes its directory declares are summed and the entries counted before anything is inflated, so
+ * a small file that unpacks to gigabytes (a zip bomb) is refused first; fflate inflates each entry into a buffer of its
+ * declared size, so an entry cannot unpack to more than it declares.
+ */
 export function zipFiles(zip: Uint8Array): Map<string, Uint8Array> {
   if (zip.byteLength > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
   let entries: Record<string, Uint8Array>;
+  let declared = 0;
+  let count = 0;
   try {
-    entries = unzipSync(zip);
-  } catch {
+    entries = unzipSync(zip, {
+      filter: (file) => {
+        if (++count > MAX_MOD_FILES) refuse(S.mods.tooManyFiles(MAX_MOD_FILES));
+        declared += file.originalSize;
+        if (declared > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
+        return true;
+      },
+    });
+  } catch (e) {
+    if (e instanceof ModRefused) throw e;
     return refuse(S.mods.notZip);
   }
   return rooted(Object.entries(entries));

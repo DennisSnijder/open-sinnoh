@@ -437,6 +437,7 @@ export const DE: Strings = {
     noRoom: 'Der Browser hat keinen Platz für die Mod. Schaffe etwas Platz und versuche es noch einmal.',
     notZip: 'Diese Datei ist keine .zip-Datei. Wähle die Mod als .zip oder installiere ihren Ordner.',
     tooLarge: (mb) => `Sie ist größer als ${mb} MB, zu groß für eine Mod.`,
+    tooManyFiles: (n) => `Sie enthält mehr als ${n} Dateien, zu viele für eine Mod.`,
     noManifest: 'Sie hat keine pack.json und ist damit keine Mod (oder die .zip enthält mehr als einen Ordner).',
     badManifest: (detail) => `Ihre pack.json stimmt nicht: ${detail}.`,
     badFile: (detail) => `Eine ihrer Dateien lässt sich nicht lesen: ${detail}.`,

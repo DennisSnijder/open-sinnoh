@@ -5,7 +5,7 @@ import { loadGamePacks, ENGINE_VERSION } from '@opensinnoh/game';
 import { readPack } from '../../game/test/packs.ts';
 import { characterGltf, MOD_ID, modFiles, modManifest, modZip } from '../../../tests/fixtures/mod.ts';
 import { assetsFromUrls } from './bundled-mods.ts';
-import { checkMod, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
+import { checkMod, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
 import { openModsDb } from './mods-db.ts';
 import { bundledAsset, installedMods, modSource } from './pack-source.ts';
 import { strings } from './strings/index.ts';
@@ -65,6 +65,22 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => zipFiles(modZip({ 'pack.json': modFiles()['pack.json']!, '../evil.png': strToU8('x') })))).toBe(S.mods.unsafePath('../evil.png'));
     const big = new Uint8Array(MAX_MOD_MB * 1024 * 1024 + 1);
     expect(refusal(() => zipFiles(big))).toBe(S.mods.tooLarge(MAX_MOD_MB));
+  });
+
+  it('refuses a zip bomb from the sizes its directory declares, before inflating anything, and too many files', () => {
+    // A small zip whose entries declare more than MAX_MOD_MB unpacked (the central directory's uncompressed size, at 24).
+    const zip = modZip({ ...modFiles(), 'a.png': new Uint8Array(1000), 'b.png': new Uint8Array(1000) });
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    let declared = 0;
+    for (let at = 0; at + 46 <= zip.byteLength; at++) {
+      if (view.getUint32(at, true) !== 0x02014b50) continue;
+      view.setUint32(at + 24, 0x7fffffff, true);
+      declared++;
+    }
+    expect(declared).toBe(7);
+    expect(refusal(() => zipFiles(zip))).toBe(S.mods.tooLarge(MAX_MOD_MB));
+    const many = Object.fromEntries(Array.from({ length: MAX_MOD_FILES + 1 }, (_, i) => [`f/${i}.png`, new Uint8Array(0)]));
+    expect(refusal(() => zipFiles(modZip({ ...modFiles(), ...many })))).toBe(S.mods.tooManyFiles(MAX_MOD_FILES));
   });
 
   it('refuses a bad manifest, a mod for another game, a wrong engine range, and a bundled mod id', () => {
