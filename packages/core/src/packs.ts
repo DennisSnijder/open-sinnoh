@@ -118,6 +118,8 @@ export function resolvePackOrder(packs: readonly PackData[], engineVersion: stri
     for (const [dep, range] of Object.entries(required)) {
       const d = byId.get(dep);
       if (!d) throw new PackError(`${m.id} requires missing pack ${dep}`);
+      // A mod builds on its base game and add-ons only: mods come and go one by one, so none may need another.
+      if (m.base !== undefined && d.manifest.base !== undefined) throw new PackError(`${m.id} requires the mod ${dep}: a mod may depend only on its base game and add-ons, not on another mod`);
       if (!satisfies(d.manifest.version, range)) throw new PackError(`${m.id} requires ${dep} ${range}, have ${d.manifest.version}`);
       visit(d, [...chain, m.id]);
     }
@@ -168,6 +170,8 @@ export function loadPacks(
       }
     }
     for (const { registry, id } of p.remove) {
+      // Saves name the base game's records (a flag set, a Pokémon caught): a mod that removed one could not be added to them.
+      if (foreign(id)) throw new PackError(`${pid}: cannot remove ${registry} record ${id}: a mod removes only its own records (patch the others instead)`);
       if (!reg(registry).delete(id)) throw new PackError(`${pid}: cannot remove missing ${registry} record ${id}`);
     }
     for (const patch of p.patches) {

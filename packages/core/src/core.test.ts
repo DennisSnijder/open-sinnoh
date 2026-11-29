@@ -3,6 +3,7 @@ import { satisfies } from './versions.ts';
 import { parseIR, printIR } from './ir.ts';
 import { jsonEqual, parseReplay, parseStateArg, parseStatePath, readStatePath, resolveStateArg, UNTIL_MAX } from './replay.ts';
 import { loadPacks, PackError, validateManifest, type PackData } from './packs.ts';
+import type { Id } from './ids.ts';
 
 describe('versions', () => {
   it('matches ranges', () => {
@@ -349,5 +350,20 @@ describe('packs', () => {
     );
     // A pack with no base (a base pack, an add-on) is not held to it.
     expect(() => loadPacks([base, pack('addon', { registries: { species: [{ id: 'base:FERN', name: 'Fern', hp: 1 }] } }, { base: '*' })], '0.1.0', noValidate)).not.toThrow();
+  });
+
+  it('a mod removes only its own records and depends on no other mod', () => {
+    const onBase = (id: string, extra: Partial<PackData>, deps: Record<string, string> = { base: '*' }) => {
+      const p = pack(id, extra, deps);
+      return { ...p, manifest: { ...p.manifest, base: 'base' } };
+    };
+    expect(() => loadPacks([base, onBase('mod', { remove: [{ registry: 'species', id: 'base:MOSS' as Id }] })], '0.1.0', noValidate)).toThrow(
+      'mod: cannot remove species record base:MOSS: a mod removes only its own records (patch the others instead)',
+    );
+    const own = onBase('mod', { registries: { species: [{ id: 'mod:EMBER', name: 'Ember', hp: 30 }] }, remove: [{ registry: 'species', id: 'mod:EMBER' as Id }] });
+    expect([...loadPacks([base, own], '0.1.0', noValidate).registries.species!.keys()]).toEqual(['base:MOSS']);
+    expect(() => loadPacks([base, own, onBase('mod2', {}, { base: '*', mod: '*' })], '0.1.0', noValidate)).toThrow(
+      'mod2 requires the mod mod: a mod may depend only on its base game and add-ons, not on another mod',
+    );
   });
 });
