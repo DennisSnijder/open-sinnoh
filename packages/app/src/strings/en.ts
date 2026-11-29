@@ -440,6 +440,8 @@ export const EN = {
     installed: (name: string, version: string) => `Installed ${name} ${version}. Turn it on below.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     removed: (name: string) => `Removed ${name}.`,
+    /** A mod's Pokétch app failed in the sandbox: it is off until the game restarts (`why` is the mod's error, as is). */
+    appOff: (app: string, why: string) => `The Pokétch app ${app} stopped working and is off until the game restarts. ${why}`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',

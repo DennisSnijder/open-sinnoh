@@ -24,13 +24,15 @@ const appNameMessage = (i: number) => `pl_msg_00000457_${String(i).padStart(5, '
 
 export class UiStrings {
   private readonly texts: Registries['texts'];
+  private readonly mods: Registries['poketchApps'];
 
   /** `ns`: the base pack's namespace (the newGame record's). Checks that every Pokétch app name exists. */
   constructor(
-    registries: Pick<Registries, 'texts'>,
+    registries: Pick<Registries, 'texts' | 'poketchApps'>,
     readonly ns: string,
   ) {
     this.texts = registries.texts;
+    this.mods = registries.poketchApps;
     const missing = POKETCH_APPS.map((_, i) => appNameMessage(i)).filter((n) => !this.texts.has(this.id(n)));
     if (missing.length) throw new Error(`ui: the ${ns} pack has no text for ${missing.map((n) => this.id(n)).join(', ')}`);
   }
@@ -39,7 +41,9 @@ export class UiStrings {
     return `${this.ns}:${name}` as Id;
   }
 
+  /** A base app's ROM name, a mod app's own (one language per mod). */
   poketchApp(id: Id): string {
-    return plainText(this.texts.get(this.id(appNameMessage(poketchAppIndex(id))))!.text);
+    const mod = this.mods.get(id);
+    return mod ? mod.name : plainText(this.texts.get(this.id(appNameMessage(poketchAppIndex(id, this.mods))))!.text);
   }
 }

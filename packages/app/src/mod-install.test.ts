@@ -50,6 +50,15 @@ describe('installing a mod from a file', () => {
     expect(game.registries.sprites.get('fixture:SPRITE_HELPER' as never)).toEqual({ id: 'fixture:SPRITE_HELPER', model: 'lantern-folk:MODEL_CHARACTER', turns: true, clips: { stand: 'stand', walk: 'walk' } });
   });
 
+  it("keeps a Pokétch app's .js module (run in the sandbox) and leaves out every other code file", () => {
+    const data = JSON.parse(new TextDecoder().decode(modFiles()['data.json']!)) as Record<string, unknown[]>;
+    data.poketchApps = [{ id: 'lantern-folk:APP_LANTERN', name: 'Lantern', code: 'lantern-folk:apps/lantern.js' }];
+    const extra = { 'data.json': json(data), 'apps/lantern.js': strToU8('export const init = () => 0;'), 'apps/stray.js': strToU8('x'), 'apps/lantern.ts': strToU8('x'), 'apps/lantern.mjs': strToU8('x') };
+    const { assets } = checkMod(zipFiles(modZip({ ...modFiles(), ...extra })), target);
+    expect([...assets.keys()].sort()).toEqual(['apps/lantern.js', 'models/character.bin', 'models/character.gltf']);
+    expect(refusal(() => checkMod(files({ 'data.json': json(data) }), target))).toBe(S.mods.missingFile('Lantern folk', 'apps/lantern.js'));
+  });
+
   it('refuses a file that is not a mod, saying why', () => {
     expect(refusal(() => zipFiles(strToU8('not a zip at all')))).toBe(S.mods.notZip);
     expect(refusal(() => zipFiles(modZip({ 'data.json': json({}) })))).toBe(S.mods.noManifest);

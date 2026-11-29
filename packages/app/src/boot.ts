@@ -8,7 +8,7 @@
  * The rest of the app sees `Session`.
  */
 import type { ClockTime, Id, PackData } from '@opensinnoh/core';
-import type { AssetRef, AssetSource, FieldRenderer, Font, InputFrame, LoadedFont, MapEntry, NineSliceArt, OverlayFrames } from '@opensinnoh/contracts';
+import type { AssetRef, AssetSource, PoketchAppRecord, FieldRenderer, Font, InputFrame, LoadedFont, MapEntry, NineSliceArt, OverlayFrames } from '@opensinnoh/contracts';
 import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions, type PackChange } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
@@ -111,10 +111,15 @@ export async function createSession(
   device: GameDevice,
   /** The game clock: the device's (app `deviceClock`), or undefined for the game's frozen one (replays). */
   clock: (() => ClockTime) | undefined,
+  /** A mod Pokétch app failed in the sandbox and is off (game `modAppFailed`). */
+  modAppFailed: (app: PoketchAppRecord, error: Error) => void,
 ): Promise<Session> {
   // The battle engine (packages/battle with @pkmn/sim) is a lazy chunk, loaded on the first battle.
   const battle = () => loadChunk(() => import('@opensinnoh/battle'));
-  const game = createGame({ packs, createWorld, createScriptRunner, createApp, createPoketch, loadBattle: () => battle().then((m) => m.createBattle), loadContestAnimation: () => battle().then((m) => m.createContestMoveAnimation), seed, device, ...(clock ? { clock } : {}) });
+  const game = createGame({ packs, createWorld, createScriptRunner, createApp, createPoketch, loadBattle: () => battle().then((m) => m.createBattle), loadContestAnimation: () => battle().then((m) => m.createContestMoveAnimation), seed, device, ...(clock ? { clock } : {}), modFiles: (ref) => assets.get(ref).then((b) => b.text()), modAppFailed });
+  // Mod Pokétch apps' code (the sandbox's WebAssembly is a lazy chunk, fetched only when a mod has an app) loads before
+  // the first tick, so a mod app runs from the same tick as headless.
+  await game.loadModCode();
   const fontRecord = messageFontRecord(game);
   const chosen = newGame?.(fontRecord.chars);
   if (chosen) game.reset(seed, chosen);
