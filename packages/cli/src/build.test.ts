@@ -77,4 +77,38 @@ describe('opensinnoh build', () => {
     await onChange(join(dir, 'data.json'));
     expect(logs).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, `opensinnoh: build ${dir}: scripts/a.ts: needs \`export default [label(...), ...]\``, 'packs-changed']);
   });
+
+  it('the dev server builds scripts.ir at startup, before it serves packs.json, and refuses it while a build is broken', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'opensinnoh-build-')), 'fixture');
+    cpSync(join(ROOT, 'packs/fixture'), dir, { recursive: true });
+    rmSync(join(dir, 'scripts.ir'));
+    mkdirSync(join(dir, 'scripts'));
+    const file = join(dir, 'scripts/a.ts');
+    writeFileSync(file, A.replaceAll('mod:', 'fixture:').replaceAll('@opensinnoh/script', SCRIPT));
+    type Middleware = (req: { url: string }, res: { statusCode: number; setHeader(): void; end(body: string): void }, next: (e?: unknown) => void) => void;
+    let use: Middleware = () => {};
+    let onChange: (file: string) => Promise<void> | void = () => {};
+    let loads = 0;
+    const server = {
+      watcher: { add() {}, on: (_: string, fn: typeof onChange) => void (onChange = fn) },
+      ws: { send() {} },
+      middlewares: { use: (fn: Middleware) => void (use = fn) },
+      moduleGraph: { invalidateAll() {} },
+      ssrLoadModule: (f: string) => import(`${pathToFileURL(f).href}?startup=${loads++}`),
+      config: { logger: { info() {}, error() {} } },
+    };
+    (openSinnohPacksPlugin([dir]).configureServer as unknown as (s: typeof server) => void)(server);
+    const get = () =>
+      new Promise<{ status: number; body: string }>((done, fail) => {
+        const res = { statusCode: 200, setHeader() {}, end: (body: string) => done({ status: res.statusCode, body }) };
+        use({ url: '/__opensinnoh/packs.json?packs=fixture' }, res, fail);
+      });
+    const first = await get();
+    expect(first.status).toBe(200);
+    expect(JSON.parse(first.body).packs[0].scripts.labels['fixture:A']).toEqual([{ op: 'go_to', args: [{ kind: 'label', id: 'fixture:B' }] }]);
+    expect(readFileSync(join(dir, 'scripts.ir'), 'utf8')).toBe(`${GENERATED_HEADER}fixture:A::\n  go_to label(fixture:B)\n`);
+    writeFileSync(file, 'export default 1;\n');
+    await onChange(file);
+    expect(await get()).toEqual({ status: 500, body: `opensinnoh: build ${dir}: scripts/a.ts: needs \`export default [label(...), ...]\`` });
+  });
 });
