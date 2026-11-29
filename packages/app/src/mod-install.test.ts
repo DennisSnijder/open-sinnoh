@@ -2,10 +2,12 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { strToU8 } from 'fflate';
 import { loadGamePacks, ENGINE_VERSION } from '@opensinnoh/game';
+import type { PackData, RegistryRecord } from '@opensinnoh/core';
 import { readPack } from '../../game/test/packs.ts';
 import { characterGltf, MOD_ID, modFiles, modManifest, modZip } from '../../../tests/fixtures/mod.ts';
 import { assetsFromUrls } from './bundled-mods.ts';
-import { checkMod, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
+import { HGSS_PACK } from '@opensinnoh/importer';
+import { addonRefErrors, checkMod, IMPORTABLE_ADDONS, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
 import { openModsDb } from './mods-db.ts';
 import { bundledAsset, installedMods, modSource } from './pack-source.ts';
 import { strings } from './strings/index.ts';
@@ -95,6 +97,38 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '^0.1.0', other: '*' } })), target))).toBe(S.mods.needsPack('Lantern folk', 'other'));
   });
 
+  it('a mod that needs an add-on the player can still add installs without it, and is checked against it when present', () => {
+    expect(IMPORTABLE_ADDONS).toEqual([HGSS_PACK]);
+    // The mod's own follower draws the asset pack's sprite.
+    const data = JSON.parse(new TextDecoder().decode(modFiles()['data.json']!)) as Record<string, unknown[]>;
+    data.followers = [{ id: `${MOD_ID}:FOLLOWER_MOSSLET`, species: 'fixture:SPECIES_MOSSLET', form: 0, sprite: 'hgss:SPRITE_FOLLOWER_MOSSLET', size: 'small', animation: 'loop' }];
+    const needing = files({ 'data.json': json(data) }, modManifest({ dependencies: { fixture: '^0.1.0', hgss: '^1.0.0' } }));
+    const helper = fixture.registries.sprites!.find((r) => r.id === 'fixture:SPRITE_HELPER')!;
+    const hgss = (version: string, sprites: RegistryRecord[]): PackData => ({
+      manifest: { id: 'hgss', name: 'HeartGold/SoulSilver assets', version, engine: '^1.0.0', dependencies: { fixture: '*' }, loadAfter: [], cosmetic: true, addon: true },
+      registries: { sprites },
+      scripts: { labels: {} },
+      patches: [],
+      remove: [],
+      provenance: 'original',
+    });
+    // Missing: it installs (its manifest kept as it is), the reference into the add-on left for later.
+    expect(checkMod(needing, target).pack.manifest.dependencies).toEqual({ fixture: '^0.1.0', hgss: '^1.0.0' });
+    // At another version: it installs too.
+    expect(() => checkMod(needing, { ...target, packs: [fixture, hgss('2.0.0', [])] })).not.toThrow();
+    // Present: what the mod names of it must be there.
+    const art = hgss('1.0.0', [{ ...helper, id: 'hgss:SPRITE_FOLLOWER_MOSSLET' } as RegistryRecord]);
+    const { pack } = checkMod(needing, { ...target, packs: [fixture, art] });
+    expect(addonRefErrors(loadGamePacks([fixture, art, pack]), pack.manifest)).toEqual([]);
+    const bare = hgss('1.0.0', []);
+    expect(refusal(() => checkMod(needing, { ...target, packs: [fixture, bare] }))).toBe(S.mods.brokenRefs('Lantern folk', `followers ${MOD_ID}:FOLLOWER_MOSSLET sprite: unknown sprites hgss:SPRITE_FOLLOWER_MOSSLET`));
+    // Turned on once the add-on was added without that sprite: the same reason (game-view.ts `addonProblem`).
+    expect(addonRefErrors(loadGamePacks([fixture, bare, pack]), pack.manifest)).toEqual([`followers ${MOD_ID}:FOLLOWER_MOSSLET sprite: unknown sprites hgss:SPRITE_FOLLOWER_MOSSLET`]);
+    // An add-on this game cannot add is refused as before, and no mod may take the asset pack's id.
+    expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '^0.1.0', art: '*' } })), target))).toBe(S.mods.needsPack('Lantern folk', 'art'));
+    expect(refusal(() => checkMod(files({}, modManifest({ id: 'hgss' })), target))).toBe(S.mods.badManifest('its id hgss is the id of a pack this game runs'));
+  });
+
   it('refuses malformed pack files with the reason, never a raw error', () => {
     const bad = (file: string, value: unknown) => refusal(() => checkMod(files({ [file]: json(value) }), target));
     expect(bad('data.json', [])).toBe(S.mods.badFile('data.json: must be an object of registry names to record lists'));
@@ -166,7 +200,7 @@ describe('installed mods (lantern-nds-mods)', () => {
     expect(await installed.installs.put(mod)).toBeNull();
     // Listed for the fixture base and loadable with it.
     const source = modSource(fixture, [], async () => [], [], installed.list);
-    expect(await source.mods()).toEqual([{ id: MOD_ID, name: 'Lantern folk', version: '1.2.0', author: 'The OpenSinnoh tests', description: modManifest().description, source: 'installed' }]);
+    expect(await source.mods()).toEqual([{ id: MOD_ID, name: 'Lantern folk', version: '1.2.0', author: 'The OpenSinnoh tests', description: modManifest().description, source: 'installed', needs: [] }]);
     const packs = await source.load([MOD_ID]);
     expect(packs.map((p) => p.manifest.id)).toEqual(['fixture', MOD_ID]);
     expect(() => loadGamePacks(packs)).not.toThrow();

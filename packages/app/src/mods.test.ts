@@ -47,20 +47,20 @@ describe('mods', () => {
     const bundled = [pack('platinum-demo', 'platinum', 'Demo'), pack('demo-mod', 'fixture')];
     const served = [pack('platinum-demo', 'platinum', 'Demo (dev server)'), pack('other', 'platinum', 'Other')];
     const offline = modSource(base, bundled, async () => []);
-    expect(await offline.mods()).toEqual([{ id: 'platinum-demo', name: 'Demo', version: '0.1.0', source: 'bundled' }]);
+    expect(await offline.mods()).toEqual([{ id: 'platinum-demo', name: 'Demo', version: '0.1.0', source: 'bundled', needs: [] }]);
     // A dev server's mod replaces the bundled one with the same id.
     const dev = modSource(base, bundled, async () => served);
     expect(await dev.mods()).toEqual([
-      { id: 'platinum-demo', name: 'Demo (dev server)', version: '0.1.0', source: 'dev' },
-      { id: 'other', name: 'Other', version: '0.1.0', source: 'dev' },
+      { id: 'platinum-demo', name: 'Demo (dev server)', version: '0.1.0', source: 'dev', needs: [] },
+      { id: 'other', name: 'Other', version: '0.1.0', source: 'dev', needs: [] },
     ]);
     // An installed mod replaces a bundled one and gives way to a served one; its author and description are listed.
     const mine = { ...pack('mine', 'platinum', 'Mine'), manifest: { ...pack('mine', 'platinum', 'Mine').manifest, author: 'Me', description: 'Mine.' } };
     const installed = modSource(base, bundled, async () => [served[1]!], [], async () => [mine, pack('other', 'platinum', 'Other (installed)')]);
     expect(await installed.mods()).toEqual([
-      { id: 'platinum-demo', name: 'Demo', version: '0.1.0', source: 'bundled' },
-      { id: 'mine', name: 'Mine', version: '0.1.0', author: 'Me', description: 'Mine.', source: 'installed' },
-      { id: 'other', name: 'Other', version: '0.1.0', source: 'dev' },
+      { id: 'platinum-demo', name: 'Demo', version: '0.1.0', source: 'bundled', needs: [] },
+      { id: 'mine', name: 'Mine', version: '0.1.0', author: 'Me', description: 'Mine.', source: 'installed', needs: [] },
+      { id: 'other', name: 'Other', version: '0.1.0', source: 'dev', needs: [] },
     ]);
     expect((await installed.load(['mine'])).map((p) => p.manifest.id)).toEqual(['platinum', 'mine']);
 
@@ -85,14 +85,28 @@ describe('mods', () => {
   });
 });
 
-describe('the follower add-on', () => {
+describe('the HGSS asset pack (an add-on)', () => {
+  const base = pack('platinum');
+  const addon = (version = '1.0.0'): PackData => ({ ...pack('hgss'), manifest: { ...pack('hgss').manifest, version, dependencies: { platinum: '*' }, cosmetic: true, addon: true } });
+
   it('loads between the base and the mods, so a mod overrides it and it overrides the base', async () => {
-    const base = pack('platinum');
-    const addon = { ...pack('hgss-followers'), manifest: { ...pack('hgss-followers').manifest, dependencies: { platinum: '*' } } };
     const mod = pack('platinum-demo', 'platinum');
-    const source = modSource(base, [mod], async () => [], [addon]);
-    expect((await source.load([])).map((p) => p.manifest.id)).toEqual(['platinum', 'hgss-followers']);
-    expect((await source.load(['platinum-demo'])).map((p) => p.manifest.id)).toEqual(['platinum', 'hgss-followers', 'platinum-demo']);
+    const source = modSource(base, [mod], async () => [], [addon()]);
+    expect((await source.load([])).map((p) => p.manifest.id)).toEqual(['platinum', 'hgss']);
+    expect((await source.load(['platinum-demo'])).map((p) => p.manifest.id)).toEqual(['platinum', 'hgss', 'platinum-demo']);
+  });
+
+  it('a mod that needs it lists it as needed while it is missing or at another version', async () => {
+    const valley = pack('valley', 'platinum');
+    valley.manifest.dependencies.hgss = '^1.0.0';
+    const needs = async (addons: PackData[]) => (await modSource(base, [valley], async () => [], addons).mods())[0]!.needs;
+    expect(await needs([])).toEqual([{ id: 'hgss', range: '^1.0.0', have: null }]);
+    expect(await needs([addon('2.0.0')])).toEqual([{ id: 'hgss', range: '^1.0.0', have: '2.0.0' }]);
+    expect(await needs([addon('1.1.0')])).toEqual([]);
+  });
+
+  it('the bundled Fogbound Valley needs it', () => {
+    expect(BUNDLED_MODS.find((m) => m.manifest.id === 'fogbound-valley')!.manifest.dependencies).toMatchObject({ hgss: '^1.0.0' });
   });
 });
 

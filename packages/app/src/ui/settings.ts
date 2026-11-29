@@ -83,6 +83,8 @@ export interface ModRow {
   description?: string;
   source: 'bundled' | 'installed' | 'dev';
   on: boolean;
+  /** The add-ons it needs that this game lacks or has at another version (core `AddonNeed`): it cannot be turned on. */
+  needs: { id: string; range: string; have: string | null }[];
 }
 
 /** The app's settings hooks (game-view.ts); null where this run has none (no audio). */
@@ -167,6 +169,11 @@ export interface Setting {
   range?: { min: number; max: number; step: number };
   /** Why the setting does not work where the screen is open (the description window's text), or null when it does. */
   disabled?(env: SettingsEnv): string | null;
+  /**
+   * Why the row is shown muted while its action still runs (the description window's text), or null: an installed mod
+   * that cannot be turned on yet, whose sheet still removes it.
+   */
+  muted?(env: SettingsEnv): string | null;
   /** An action's work: its result line for the player (or a thrown Error's message). */
   run?(env: SettingsEnv): Promise<string>;
   /** An action's question before it runs (the player can decline), or null. */
@@ -667,7 +674,9 @@ export const SETTINGS: readonly Setting[] = [
  * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then
  * per mod its row (`mod/<id>`: a tap id splits on colons) with ON or OFF, its version, author, origin and what it adds.
  * A runs the mod's change after a question: the row turns a bundled or dev server mod on or off; an installed mod's
- * opens a sheet with TURN ON/OFF and REMOVE (only REMOVE at the title, where mods are not turned on or off).
+ * opens a sheet with TURN ON/OFF and REMOVE (only REMOVE at the title, where mods are not turned on or off). A mod that
+ * needs an add-on this game lacks is muted and says which and how to add it: a bundled or dev server one does nothing,
+ * an installed one's sheet only removes it.
  */
 function modSettings(env: SettingsEnv): Setting[] {
   const now = (e: SettingsEnv, id: string) => e.data.mods.list().find((m) => m.id === id)!;
@@ -686,8 +695,9 @@ function modSettings(env: SettingsEnv): Setting[] {
   for (const mod of env.data.mods.list()) {
     const line = () => S.options.modLine(mod.version, mod.author, mod.source, mod.description);
     const value = (e: SettingsEnv) => (now(e, mod.id).on ? S.options.on : S.options.off);
+    const needs = mod.needs[0] ? S.options.modNeeds(mod.needs[0]) : null;
     if (mod.source !== 'installed') {
-      rows.push(action(`mod/${mod.id}`, () => mod.name, value, line, (e) => toggle(e, mod.id), { group: 'mods', disabled: (e) => (e.where === 'title' ? S.options.modTitle : null) }));
+      rows.push(action(`mod/${mod.id}`, () => mod.name, value, line, (e) => toggle(e, mod.id), { group: 'mods', disabled: (e) => needs ?? (e.where === 'title' ? S.options.modTitle : null) }));
       continue;
     }
     rows.push(
@@ -698,14 +708,14 @@ function modSettings(env: SettingsEnv): Setting[] {
         line,
         async (e) => {
           const on = now(e, mod.id).on;
-          const actions = [...(e.where === 'game' ? [{ label: on ? S.options.turnOff : S.options.turnOn }] : []), { label: S.options.remove, danger: true }];
-          const picked = await e.choose(mod.name, line(), actions);
+          const actions = [...(e.where === 'game' && !needs ? [{ label: on ? S.options.turnOff : S.options.turnOn }] : []), { label: S.options.remove, danger: true }];
+          const picked = await e.choose(mod.name, needs ? `${line()} ${needs.replace(/\s*\n\s*/g, ' ')}` : line(), actions);
           if (picked === null) return '';
           if (picked < actions.length - 1) return toggle(e, mod.id);
           return (await e.ask(S.options.removeModConfirm(mod.name, on), true)) ? e.data.mods.remove(mod.id) : '';
         },
         // At the title a mod that is on cannot be turned off, so it cannot be removed either; one that is off can.
-        { group: 'mods', disabled: (e) => (e.where === 'title' && now(e, mod.id).on ? S.options.removeModTitle : null) },
+        { group: 'mods', disabled: (e) => (e.where === 'title' && now(e, mod.id).on ? S.options.removeModTitle : null), muted: () => needs },
       ),
     );
   }

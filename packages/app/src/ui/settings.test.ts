@@ -25,8 +25,8 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
   const answers: (boolean | number | null)[] = [];
   const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
   const mods: ModRow[] = [
-    { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false },
-    { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false },
+    { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false, needs: [] },
+    { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false, needs: [] },
   ];
   const data: DataActions = {
     exportSave: async () => (calls.push('export'), 'Exported.'),
@@ -295,6 +295,27 @@ describe('the data actions', () => {
     expect(t.calls).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
     t.env.data.mods.list()[1]!.on = true;
     expect(folk.disabled!(t.env)).toMatch(/open Options in a game/);
+  });
+
+  it('a mod that needs an add-on this game lacks is muted and says how to add it; an installed one can only be removed', async () => {
+    const { env, calls } = fakeEnv();
+    const hgss = { id: 'hgss', range: '^1.0.0', have: null };
+    for (const m of env.data.mods.list()) m.needs = [hgss];
+    const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
+    const needs = 'Needs the HeartGold/SoulSilver asset pack.\nAdd it under Game data › HGSS assets.';
+    // A bundled one does nothing: the row is off, with the reason.
+    expect(row('mod/demo').disabled!(env)).toBe(needs);
+    // An installed one looks muted with the reason, and its sheet only removes it.
+    const folk = row('mod/folk');
+    expect([folk.disabled!(env), folk.muted!(env)]).toEqual([null, needs]);
+    await folk.run!(env);
+    expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
+    // At another version: which one it needs, and which this game has.
+    env.data.mods.list()[0]!.needs = [{ id: 'hgss', range: '^2.0.0', have: '1.0.0' }];
+    expect(row('mod/demo').disabled!(env)).toBe('Needs the HeartGold/SoulSilver asset pack ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');
+    // Without needs, as before.
+    for (const m of env.data.mods.list()) m.needs = [];
+    expect([row('mod/demo').disabled!(env), row('mod/folk').muted!(env)]).toEqual([null, null]);
   });
 
   it('an action only runs on A: stepping does nothing', () => {

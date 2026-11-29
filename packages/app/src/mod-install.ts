@@ -3,12 +3,13 @@
  * pick, read as a pack folder and checked as strictly as the game loads it, against the packs this game runs (its base
  * and add-ons): the manifest, its base, the mod API version (`engine`), every record and patch, the namespace rule, and
  * that every file its records and models name is in the mod. A refusal is a `ModRefused` whose message says why in the
- * player's words. Mods are data and script IR (TypeScript is compiled to IR before packaging); the only code a mod
+ * player's words. A mod that needs an add-on the player can still add (the HGSS asset pack) installs without it, its
+ * records into that add-on checked when it is turned on. Mods are data and script IR (TypeScript is compiled to IR before packaging); the only code a mod
  * holds that runs is its Pokétch apps' `.js` modules (`poketchApps` records' `code`), and only in the mod sandbox
  * (packages/sandbox). Other code files are left out; the rest are stored as asset files and only read as data.
  */
 import { unzipSync } from 'fflate';
-import { PackError, readPackFolder, satisfies, type PackData } from '@opensinnoh/core';
+import { PackError, readPackFolder, satisfies, unmetAddons, type AddonNeed, type PackData, type PackManifest } from '@opensinnoh/core';
 import { checkReferences, loadGamePacks, recordRefs, type GamePacks } from '@opensinnoh/game';
 import { REGISTRIES } from '@opensinnoh/contracts';
 import { resolvePackPath } from '@opensinnoh/render';
@@ -32,6 +33,12 @@ export class ModRefused extends Error {
 export const MAX_MOD_MB = 256;
 /** The most files a mod's .zip may hold (directory entries and left-out files count). */
 export const MAX_MOD_FILES = 10_000;
+
+/**
+ * The add-ons the player can add to this game later (Options › DATA): the HeartGold/SoulSilver asset pack (importer
+ * `HGSS_PACK`). A mod that needs one installs without it and stays off until it is added.
+ */
+export const IMPORTABLE_ADDONS: readonly string[] = ['hgss'];
 
 /** The pack folder's own files (core `readPackFolder`); everything else is an asset. */
 const PACK_FILES = new Set(['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir']);
@@ -111,6 +118,17 @@ export interface ModTarget {
   bundled: readonly string[];
 }
 
+/**
+ * A mod's references into the add-ons it depends on that do not resolve, as `location: message` (`game`: the packs with
+ * the mod and its add-ons). A mod installed before its add-on was added is checked so when it is turned on.
+ */
+export function addonRefErrors(game: GamePacks, mod: PackManifest): string[] {
+  const spaces = Object.keys(mod.dependencies).filter((d) => d !== mod.base).map((d) => `${d}:`);
+  if (!spaces.length) return [];
+  const into = (message: string) => spaces.some((n) => message.slice(message.lastIndexOf(' ') + 1).startsWith(n));
+  return checkReferences(game).filter((d) => d.severity === 'error' && into(d.message)).map((d) => `${d.location}: ${d.message}`);
+}
+
 /** Reads and checks a mod's files for this game; throws `ModRefused` with the reason. */
 export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   const text = new TextDecoder('utf-8', { fatal: true });
@@ -126,7 +144,7 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
     return refuse(message.startsWith('pack.json') ? S.mods.badManifest(message.replace(/^pack\.json: /, '')) : S.mods.badFile(message));
   }
   const { id, name, base, engine } = pack.manifest;
-  const games = target.packs.filter((p) => p.manifest.base === undefined && !p.manifest.cosmetic).map((p) => p.manifest.id);
+  const games = target.packs.filter((p) => p.manifest.base === undefined && !p.manifest.cosmetic && !p.manifest.addon).map((p) => p.manifest.id);
   if (base === undefined) refuse(S.mods.notAMod(name));
   if (!games.includes(base!)) refuse(S.mods.otherBase(name, base!, games.join(', ')));
   let fits: boolean;
@@ -137,16 +155,27 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   }
   if (!fits) refuse(S.mods.engine(name, engine, target.engine));
   if (target.bundled.includes(id)) refuse(S.mods.bundled(name));
-  if (target.packs.some((p) => p.manifest.id === id)) refuse(S.mods.badManifest(`its id ${id} is the id of a pack this game runs`));
+  if (target.packs.some((p) => p.manifest.id === id) || IMPORTABLE_ADDONS.includes(id)) refuse(S.mods.badManifest(`its id ${id} is the id of a pack this game runs`));
 
-  // A mod builds on its base game and add-ons only, never on another mod (mods come and go one by one).
-  const missing = Object.keys(pack.manifest.dependencies).filter((d) => !target.packs.some((p) => p.manifest.id === d));
+  // A mod builds on its base game and add-ons only, never on another mod (mods come and go one by one). An add-on the
+  // player can still add may be missing (or at another version): the mod installs and stays off until it is added.
+  const missing = Object.keys(pack.manifest.dependencies).filter((d) => !target.packs.some((p) => p.manifest.id === d) && !IMPORTABLE_ADDONS.includes(d));
   if (missing.length) refuse(S.mods.needsPack(name, missing.join(', ')));
+  let unmet: AddonNeed[];
+  try {
+    unmet = unmetAddons(pack.manifest, target.packs.map((p) => p.manifest));
+  } catch (e) {
+    return refuse(S.mods.badManifest(`its dependencies: ${(e as Error).message}`));
+  }
+  /** A record or file of an add-on the game lacks: checked when the mod is turned on with it, not here. */
+  const later = (ref: string) => unmet.some((n) => ref.startsWith(`${n.id}:`));
+  const dependencies = Object.fromEntries(Object.entries(pack.manifest.dependencies).filter(([d]) => !unmet.some((n) => n.id === d)));
+  const checked: PackData = unmet.length ? { ...pack, manifest: { ...pack.manifest, dependencies } } : pack;
 
   // Everything the game checks when it loads the mod: records, patches, labels, the namespace rule, dependencies.
   let loaded;
   try {
-    loaded = loadGamePacks([...target.packs, pack]);
+    loaded = loadGamePacks([...target.packs, checked]);
   } catch (e) {
     if (!(e instanceof PackError)) throw e;
     const detail = e.message.replace(new RegExp(`^${id}: `), '');
@@ -159,7 +188,7 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   const game = loadGamePacks(target.packs);
   const errors = (g: GamePacks) => checkReferences(g).filter((d) => d.severity === 'error').map((d) => `${d.location}: ${d.message}`);
   const before = new Set(errors(game));
-  const broken = errors(loaded).filter((d) => !before.has(d));
+  const broken = errors(loaded).filter((d) => !before.has(d) && !later(d.slice(d.lastIndexOf(' ') + 1)));
   if (broken.length) refuse(S.mods.brokenRefs(name, broken.slice(0, 3).join('; ')));
   // A file of another pack is named only as the game's own records name it: the import has those, and nothing else
   // of the game can be checked here.
@@ -175,7 +204,7 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
         if (use.to !== 'assets') continue;
         if (use.id.startsWith(own)) {
           if (!assets.has(use.id.slice(own.length))) refuse(S.mods.missingFile(name, use.id.slice(own.length)));
-        } else if (!gameFiles.has(use.id)) refuse(S.mods.gameFile(name, use.id));
+        } else if (!gameFiles.has(use.id) && !later(use.id)) refuse(S.mods.gameFile(name, use.id));
       }
     }
   }

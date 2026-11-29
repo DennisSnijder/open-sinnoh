@@ -24,7 +24,7 @@ import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import { toggleMod, type PackSource } from './pack-source.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
-import { folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
+import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
 import { storageRefused } from './store.ts';
 import { AutoQuality, readStoredQuality, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
@@ -176,6 +176,27 @@ export async function leftOffMods(source: Pick<PackSource, 'load' | 'mods'>, mod
   return S.mods.leftOff(failing.map(([name]) => name).join(', '), failing.map(([, why]) => why).join('; '));
 }
 
+/**
+ * Why the mod `id` cannot be turned on beside the `on` ones for want of an add-on, or null: an add-on it needs is missing
+ * or at another version, or (added after the mod was installed) lacks what the mod names of it.
+ */
+export async function addonProblem(source: Pick<PackSource, 'load' | 'mods'>, on: readonly string[], id: string): Promise<string | null> {
+  const mod = (await source.mods()).find((m) => m.id === id)!;
+  if (mod.needs.length) return S.mods.needsAddon(mod.name, mod.needs[0]!);
+  const packs = await source.load(toggleMod(on, id, true));
+  const manifest = packs.find((p) => p.manifest.id === id)!.manifest;
+  if (!Object.keys(manifest.dependencies).some((d) => d !== manifest.base)) return null;
+  let broken: string[];
+  try {
+    broken = addonRefErrors(loadGamePacks(packs), manifest);
+  } catch (e) {
+    // The packs do not load together: turning it on says why.
+    if (e instanceof PackError) return null;
+    throw e;
+  }
+  return broken.length ? S.mods.brokenRefs(mod.name, broken.slice(0, 3).join('; ')) : null;
+}
+
 export async function mountGame(source: PackSource, opts: GameOptions): Promise<void> {
   splashPhase('graphics');
   const root = $('game');
@@ -246,6 +267,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   /** Why the remembered mods were left off (shown as a notice), or ''. */
   let modsProblem = '';
+  if (mods.length && source.remember) {
+    // A remembered mod whose add-on is gone (removed in Options, or outdated by an update) is turned off, and said so.
+    const lacking = (await source.mods()).filter((m) => mods.includes(m.id) && m.needs.length);
+    if (lacking.length) {
+      mods = mods.filter((id) => !lacking.some((m) => m.id === id));
+      source.remember(mods);
+      modsProblem = S.mods.leftOffAddon(lacking.map((m) => m.name).join(', '), S.mods.addonName(lacking[0]!.needs[0]!.id));
+    }
+  }
   let session: Session;
   try {
     session = await open(mods, opts.replay ? 1 : randomSeed());
@@ -253,7 +283,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // A remembered mod that no longer loads (an update of OpenSinnoh, two mods that clash) would stop the game from ever
     // opening: it opens without the mods instead, forgets them and says which failed and why.
     if (!(e instanceof PackError) || !mods.length || !source.remember) throw e;
-    modsProblem = await leftOffMods(source, mods, e);
+    modsProblem = [modsProblem, await leftOffMods(source, mods, e)].filter(Boolean).join(' ');
     mods = [];
     source.remember([]);
     session = await open(mods, opts.replay ? 1 : randomSeed());
@@ -1110,6 +1140,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       list: () => modList,
       async set(id, on) {
         const name = modList.find((m) => m.id === id)!.name;
+        const lacks = on ? await addonProblem(source, mods, id) : null;
+        if (lacks) throw new Error(S.game.modKept(true, name, lacks));
         const result = await setMods(toggleMod(mods, id, on), (why) => S.game.modKept(on, name, why));
         await refreshMods();
         const text = S.game.modToggled(on, name, result);
@@ -1136,9 +1168,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           if (mods.includes(id)) throw new ModRefused(S.mods.isOn(name));
           const was = await source.installs.put(mod);
           await refreshMods();
-          const done = was === null ? S.mods.installed(name, version) : S.mods.updated(name, was, version);
+          const row = modList.find((m) => m.id === id)!;
+          const need = row.needs[0];
+          const done = was !== null ? S.mods.updated(name, was, version) : need ? S.mods.installedNeeds(name, version, S.mods.addonName(need.id)) : S.mods.installed(name, version);
           // A running dev server's mod with this id wins over the installed one (pack-source.ts): said, not hidden.
-          return modList.find((m) => m.id === id)?.source === 'dev' ? `${done} ${S.mods.devServed(name)}` : done;
+          return row.source === 'dev' ? `${done} ${S.mods.devServed(name)}` : done;
         } catch (e) {
           if (e instanceof ModRefused) throw new Error(S.mods.refused(e.message), { cause: e });
           if (storageRefused(e)) throw new Error(S.mods.noRoom, { cause: e });
