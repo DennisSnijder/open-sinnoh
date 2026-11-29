@@ -128,6 +128,19 @@ The visible goal: the whole expansion, playable on an existing save.
   (tsx strips types without checking). Tests: each construct's IR, and the whole fixture `scripts.ir` rewritten in
   TypeScript (`packages/script/test/fixture/scripts/`) compiles to the same IR. Not yet: the engine-owned
   `opensinnoh_` ops (they need a table beside the decomp's), and eject (M3).
+- **Done: the quest content** (`packs/fogbound-valley/scripts/*.ts`, built to its `scripts.ir`). The Route 210 elder
+  tells the tale, lends the Mist Compass (`Compass_Give`, a flag for now) and sends the player after his student
+  Corwin; in the valley Corwin finds the player, three shrine stones (moss-rock objects: Dusk west, Noon north, Dawn
+  east) are read in the tale's order (the day runs backward), and an optional Galactic Grunt (a mod trainer record of
+  a ROM class) can be battled. The Stone of Dawn plays the finale with ops that exist today: the cry, `scr_cmd_29f`'s
+  rumble and camera shake, emotes, `SEQ_EV_LEGEND`, a free-camera pan to the pond, a white flash and the Pokémon
+  preview; after the battle the weather clears (`scr_cmd_0c3`) and the map's onTransition keeps it clear. The elder
+  takes the Compass back (`Compass_Return`) and gives a Draco Plate. One saved var (`VAR_FOGBOUND_QUEST`, 0–7)
+  carries the progress; the exit coord has its own map var. Platinum has no Dragonite overworld sprite, so the
+  Dragonite is shown through the preview window and met again at a bg event on the pond after a run or a blackout.
+  The battle is `start_legendary_battle` Lv. 50 in one label (`Dragonite_Battle`) until the static encounter op
+  lands. ROM tests: text widths in the ROM font, object placement on the chunk, the whole quest and the optional
+  Grunt as replays with a reload and leaving and coming back.
 - Packages: vm (op), contracts, battle (`wildMon`), game (pack-set rule, record schema), app (setMods messages),
   packs.
 - Contracts: minor bump (0.51.0): `staticEncounters`, the `encounter` ref kind, `WildSpec.moves`/`heldItem`,
