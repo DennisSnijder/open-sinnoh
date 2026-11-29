@@ -93,7 +93,7 @@ describe.skipIf(!romPath)('Fogbound Valley expansion (OPENSINNOH_NDS_ROM)', () =
 
   it('checks clean against the base: every ref of its records and labels resolves', () => {
     const game = loadGamePacks([base, HGSS_STAND_IN, mod]);
-    expect(game.loaded.order.map((p) => p.id)).toEqual(['platinum', MOD]);
+    expect(game.loaded.order.map((p) => p.id)).toEqual(['platinum', 'hgss', MOD]);
     expect(game.loaded.overrides).toEqual([]);
     // The base's own diagnostics (unreachable ROM labels) are not the expansion's.
     expect(checkReferences(game).filter((d) => `${d.location} ${d.message}`.includes(`${MOD}:`))).toEqual([]);
