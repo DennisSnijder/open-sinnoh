@@ -42,7 +42,7 @@ export function step(s, input) {
     const bearing = dx === 0 && dz === 0 ? s.bearing : (Math.round(((Math.atan2(dx, -dz) * 180) / Math.PI + 360) / 22.5) * 22.5) % 360;
     return { t: s.t + 1, spin: tap ? 24 : Math.max(0, s.spin - 1), target: goal.name, bearing, steps: Math.abs(dx) + Math.abs(dz) };
 }
-// ---------- drawing (LCD palette indexes: 0 clear, 1 ink, 8 dark, 15 light) ----------
+// ---------- drawing (LCD palette indexes: 0 clear, 1 ink, 8 dark, 15 light, 4 the lightest, the LCD's ground) ----------
 const W = FACE_RECT.width;
 const H = FACE_RECT.height;
 /** The face without the needle: a double rim, a misty dotted ring and the cardinal ticks. Drawn once. */
@@ -104,6 +104,7 @@ export function view(s) {
     needle(px, deg);
     const here = s.steps !== null && s.steps <= 1;
     return {
+        fill: 4,
         bitmap: { ...FACE_RECT, scale: 1, data: px.join('') },
         text: [
             { text: s.target ?? 'THE MIST IS SILENT', x: 112, y: 22, align: 'center' },
