@@ -5,7 +5,7 @@
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { unzipSync } from 'fflate';
 import { parseIR } from '@opensinnoh/core';
@@ -20,6 +20,7 @@ import { newMod } from '../../packages/cli/src/new-command.ts';
 import { packMod } from '../../packages/cli/src/pack-command.ts';
 import { CHECKOUT, readPackDir } from '../../packages/cli/src/workspace.ts';
 import { readPack } from '../../packages/game/test/packs.ts';
+import { modFiles } from '../fixtures/mod.ts';
 
 const ROOT = join(CHECKOUT, '.opensinnoh-cache/test-mods');
 mkdirSync(ROOT, { recursive: true });
@@ -113,6 +114,20 @@ until idle
     cpSync(join(CHECKOUT, 'packs/demo-mod'), taken, { recursive: true });
     await expect(packMod(taken)).rejects.toThrow('demo-mod is the id of a pack that comes with OpenSinnoh');
     expect(existsSync(join(runDir, 'demo-mod-0.1.0.zip'))).toBe(false);
+  });
+
+  it('pack takes the files the records name and the files their glTFs name, and refuses one that is missing', async () => {
+    const dir = join(runDir, 'lantern-folk');
+    for (const [path, bytes] of Object.entries(modFiles())) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), bytes);
+    }
+    writeFileSync(join(dir, 'models/unused.png'), 'not named by any record');
+    const { packFile, files } = await pack(dir);
+    expect(files).toEqual(['data.json', 'models/character.bin', 'models/character.gltf', 'pack.json', 'patches.json']);
+    expect(checkMod(zipFiles(new Uint8Array(readFileSync(packFile))), { packs: [fixture], engine: ENGINE_VERSION, bundled: [] }).assets.size).toBe(2);
+    rmSync(join(dir, 'models/character.bin'));
+    await expect(packMod(dir)).rejects.toThrow('models/character.gltf names character.bin, which is not in the mod');
   });
 });
 
