@@ -17,7 +17,7 @@ describe.skipIf(!romPath)('battle animations (OPENSINNOH_NDS_ROM)', () => {
   let reg: Pick<Registries, 'battleAnimations' | 'particleSystems' | 'battleAnimData' | 'ui2d'>;
   let anims: BattleAnimation[];
   beforeAll(() => {
-    const loaded = loadPacks([romSlice().pack], '0.1.0', () => {});
+    const loaded = loadPacks([romSlice().pack], '1.0.0', () => {});
     const r = loaded.registries as unknown as Registries;
     reg = { battleAnimations: r.battleAnimations, particleSystems: r.particleSystems, battleAnimData: r.battleAnimData, ui2d: r.ui2d };
     anims = [...reg.battleAnimations.values()];

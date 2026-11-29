@@ -10,7 +10,7 @@ import { createWorld, type OpenSinnohWorld, type WorldDeps } from './world.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
-const loaded = loadPacks([readPackFolder(read, 'packs/fixture')], '0.1.0', () => {}).registries;
+const loaded = loadPacks([readPackFolder(read, 'packs/fixture')], '1.0.0', () => {}).registries;
 /** Every registry, empty where the fixture pack has none (as the game's pack loader gives them). */
 export const registries = Object.fromEntries(REGISTRIES.map((name) => [name, loaded[name] ?? new Map()])) as unknown as Registries;
 

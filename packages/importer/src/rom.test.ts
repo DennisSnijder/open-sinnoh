@@ -353,7 +353,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
   });
 
   it('loads as a pack; every record and IR reference resolves', () => {
-    const loaded = loadPacks([pack], '0.1.0', (registry) => {
+    const loaded = loadPacks([pack], '1.0.0', (registry) => {
       if (!(REGISTRIES as readonly string[]).includes(registry)) throw new Error(`unknown registry ${registry}`);
     });
     const known = new Set<string>([...Object.values(loaded.registries).flatMap((m) => [...m.keys()]), ...loaded.labels.keys(), ...[...assets.keys()].map((p) => `platinum:${p}`)]);

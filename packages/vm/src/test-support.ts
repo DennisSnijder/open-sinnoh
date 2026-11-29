@@ -11,7 +11,7 @@ const fixtureRoot = join(import.meta.dirname, '../../../packs/fixture');
 
 export function loadFixture(): { registries: Registries; labels: Labels } {
   const read = (p: string) => (existsSync(join(fixtureRoot, p)) ? readFileSync(join(fixtureRoot, p), 'utf8') : undefined);
-  const loaded = loadPacks([readPackFolder(read, 'packs/fixture')], '0.1.0', () => {});
+  const loaded = loadPacks([readPackFolder(read, 'packs/fixture')], '1.0.0', () => {});
   const labels = new Map([...loaded.labels].map(([id, l]) => [id, { pack: l.pack, commands: l.binding.commands }]));
   // loadPacks omits empty registries; the game adds empty maps (as here).
   const registries = Object.fromEntries(REGISTRIES.map((r) => [r, loaded.registries[r] ?? new Map()]));
