@@ -1,9 +1,9 @@
 // The Mistward Path (one ROM chunk of the mountain paths east of Celestic, in thick fog): the way in from Route 210.
 // Corwin's dropped notebook in the grass (the Compass's first find), a Celestic villager who remembers the lake, an
-// Ace Trainer, a Dusk Ball and a hidden Moon Stone; the hiker lost in the Fogwood waits here once he is out. The cave
+// Ace Trainer who spots the player, a Dusk Ball and a hidden Moon Stone; the hiker lost in the Fogwood waits here once he is out. The cave
 // mouth in the west cliff leads into the Echo Hollow; the east end back to the elder.
 import { ge, item, label, variable } from '@opensinnoh/script';
-import { clearOnceCalm, DIR, f, find, line, NIGHT, ROUTE_210, RESULT, say, SE_SELECT, t, talk, trainerTalk, zone } from './lib/common.ts';
+import { clearOnceCalm, DIR, f, find, line, NIGHT, ROUTE_210, RESULT, say, SE_SELECT, t, talk, trainerSpots, trainerTalk, zone } from './lib/common.ts';
 
 const NOTES = 1;
 /** 0 until the first arrival's lines have shown. */
@@ -37,6 +37,8 @@ export default [
 
   talk('fogbound-valley:MistwardPath_Villager', t('Text_VillagerTale'), t('Text_VillagerAfter')),
   talk('fogbound-valley:MistwardPath_Hiker', t('Text_HikerOut')),
+  // The Ace Trainer looks west across the grass; she spots the player within five tiles.
+  ...trainerSpots('fogbound-valley:MistwardPath_AceSpots', 'fogbound-valley:TRAINER_ACE_TRAINER_MAEVE', f('FLAG_BEAT_ACE'), t('Text_AceIntro')),
   trainerTalk('fogbound-valley:MistwardPath_Ace', 'fogbound-valley:TRAINER_ACE_TRAINER_MAEVE', f('FLAG_BEAT_ACE'), t('Text_AceIntro'), t('Text_AceAfter')),
   find('fogbound-valley:MistwardPath_DuskBalls', item('platinum:ITEM_DUSK_BALL'), 3, f('FLAG_ITEM_DUSK_BALLS'), 5),
   find('fogbound-valley:MistwardPath_MoonStone', item('platinum:ITEM_MOON_STONE'), 1, f('FLAG_ITEM_MOON_STONE')),

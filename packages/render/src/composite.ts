@@ -42,7 +42,8 @@ export function fogDensity(depth: number, fog: NonNullable<Weather['fog']>): num
  * Fog under the enhanced angled camera (enhanced/): its depth buffer is not the DS projection's, so the fog reads
  * linear view depth instead, moved by `shift` (the DS camera's distance to the target less this camera's: the player
  * stands in the same fog as under the DS camera) and mapped back through the DS camera's near and far planes to the
- * window depth the density table is indexed by.
+ * window depth the density table is indexed by. A zone's fog camera (`Zone.fogCamera`) reads it the same way, with that
+ * camera as the DS camera.
  */
 export interface LinearFog {
   /** The drawing camera's planes. */
@@ -209,7 +210,8 @@ float linearFogDepth(float depth) {
 
 float fogAmount(vec4 field, float depth) {
   if (!uFog) return 0.0;
-  // The angled camera sees past the map where the DS camera never looks: the rear plane takes the fog's colour.
+  // The angled camera sees past the map where the DS camera never looks, and so does a big screen in a small room (a
+  // zone's fog camera, Zone.fogCamera): the rear plane takes the fog's colour.
   if (uLinearFog && depth >= 1.0) return 1.0;
   if (field.a < 0.5) return 0.0;
   if (uLinearFog) depth = linearFogDepth(depth);

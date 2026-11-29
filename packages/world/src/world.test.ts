@@ -616,6 +616,47 @@ describe('script movements', () => {
     g.world.releaseAll();
   });
 
+  it('a step\'s altitude flies the sprite evenly over the step, drawn only: its tile and height stay on the ground', () => {
+    const regs = structuredClone(registries);
+    const mv = { id: f('MV_FLIGHT'), steps: [{ op: 'walk_normal_east', count: 2, altitude: 32 }, { op: 'walk_normal_east', count: 1 }, { op: 'face_west', count: 1, altitude: 0 }] };
+    (regs.movements as Map<string, typeof mv>).set(mv.id, mv);
+    const g = setup(newState('TOWN', 38, 16), { regs });
+    g.world.lockAll();
+    const ground = g.world.view().actors.find((a) => a.localId === 0)!.cur[1];
+    const { x, z } = g.state.objects[0]!;
+    g.world.applyMovement(0, mv.id);
+    const seen: (number | undefined)[] = [];
+    while (!g.world.movementDone(0)) {
+      g.tick();
+      const a = g.world.view().actors.find((a) => a.localId === 0)!;
+      expect(a.cur[1]).toBe(ground);
+      seen.push(a.altitude?.cur);
+    }
+    // Two 8-tick walks rise to 32 (2 a tick), the next walk keeps it, the turn comes down in its 1 tick.
+    expect(seen).toEqual([...Array.from({ length: 16 }, (_, i) => (i + 1) * 2), ...Array(8).fill(32), 0]);
+    expect(g.state.objects[0]).toMatchObject({ x: x + 3, z, y: 0 });
+    // Back on the ground: the previous tick's altitude still draws the last frame down, then none.
+    expect(g.world.view().actors.find((a) => a.localId === 0)!.altitude).toEqual({ cur: 0, prev: 32 });
+    g.tick();
+    expect(g.world.view().actors.find((a) => a.localId === 0)!.altitude).toBeUndefined();
+  });
+
+  it('an altitude stays after its movement, until the object goes', () => {
+    const regs = structuredClone(registries);
+    const mv = { id: f('MV_HOVER'), steps: [{ op: 'face_east', count: 1, altitude: 48 }] };
+    (regs.movements as Map<string, typeof mv>).set(mv.id, mv);
+    const g = setup(newState('TOWN', 38, 16), { regs });
+    g.world.lockAll();
+    g.world.applyMovement(0, mv.id);
+    while (!g.world.movementDone(0)) g.tick();
+    g.tick();
+    expect(g.world.view().actors.find((a) => a.localId === 0)!.altitude).toEqual({ cur: 48, prev: 48 });
+    g.world.removeObject(0);
+    g.world.addObject(0);
+    g.tick();
+    expect(g.world.view().actors.find((a) => a.localId === 0)!.altitude).toBeUndefined();
+  });
+
   it('a LOOK_* object added after lock_all turns to its direction once its movement ends', () => {
     const run = (addAfterLock: boolean) => {
       const g = setup(newState('TOWN', 38, 16));

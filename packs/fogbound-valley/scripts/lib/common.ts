@@ -122,7 +122,36 @@ export function find(id: Id, what: ItemRef, count: number, got: Flag, object?: n
   });
 }
 
-/** A trainer met by talking (a mod's trainer has no defeated flag of the ROM's: `beaten` keeps it). */
+/**
+ * A trainer who spots the player (its record's `approach` script, `id`; `beaten` is its record's `defeatedFlag`): the
+ * eyes-meet music, the "!" and the walk up (the approach task, waited on), its line, the battle, and once beaten its
+ * flag, which keeps it from looking again. As the ROM's own trainers do (Battles_ApproachingTrainerSingles).
+ */
+export function trainerSpots(id: Id, who: Id, beaten: Flag, intro: Text) {
+  const enemy = trainer(who);
+  const walked = label(`${id}_Walked`);
+  return [
+    label(id, (s) => {
+      s.lockAll();
+      s.playTrainerEncounterBgm(enemy);
+      s.startApproachingTrainerTask(0);
+      s.goTo(walked);
+    }),
+    label(walked.id, (s) => {
+      s.checkIsApproachingTrainerTaskDone(0, RESULT);
+      s.if(eq(RESULT, 0), (s) => s.goTo(walked));
+      say(s, intro);
+      s.startTrainerBattle(enemy, 0);
+      s.checkWonBattle(RESULT);
+      s.if(eq(RESULT, 0), (s) => blackOut(s));
+      s.setFlag(beaten);
+      s.releaseAll();
+      s.end();
+    }),
+  ];
+}
+
+/** A trainer met by talking (or after the battle its approach started: `beaten`, its record's `defeatedFlag`). */
 export function trainerTalk(id: Id, who: Id, beaten: Flag, intro: Text, after: Text) {
   const enemy = trainer(who);
   return label(id, (s) => {

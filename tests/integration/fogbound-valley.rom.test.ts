@@ -225,19 +225,19 @@ ${talk}
 advance message
 until idle
 +0 assert flag ${MOD}:FLAG_VERSE_DAWN true
-${walk(['up', 20, 5])}
-${face('left')}
-${talk}
++0 press left
+until message
++0 release left
++0 assert position ${HOLLOW} 19 11
++0 assert state objects[localId=2].z 12
 +0 assert text ${MOD}:Text_TamerIntro 0
 advance message
 until battle
 battle auto 20000
-until message
-+0 assert text ${MOD}:Text_TamerAfter 0
-advance message
 until idle
 +0 assert battle trainer ${MOD}:TRAINER_DRAGON_TAMER_ROURKE won
-${walk(['up', 20, 2], ['left', 11, 2])}
++0 assert flag ${MOD}:FLAG_BEAT_TAMER true
+${walk(['up', 19, 2], ['left', 11, 2])}
 ${leave('up', WOODS)}
 +0 assert position ${WOODS} 33 54
 ${TO_WEST}
@@ -477,18 +477,24 @@ ${leave('left', HOLLOW)}
 ${walk(['down', 11, 6], ['left', 6, 6], ['down', 6, 15], ['right', 11, 15])}
 ${leave('down', PATH)}
 +0 assert position ${PATH} 36 47
-${walk(['right', 39, 47], ['down', 39, 51], ['right', 58, 51], ['down', 58, 52])}
-${talk}
+${walk(['right', 39, 47], ['down', 39, 51], ['right', 54, 51])}
++0 press down
+until message
++0 release down
++0 assert position ${PATH} 54 53
++0 assert state objects[localId=3].x 55
 +0 assert text ${MOD}:Text_AceIntro 0
 advance message
 until battle
 battle auto 20000
-until message
+until idle
++0 assert flag ${MOD}:FLAG_BEAT_ACE true
++0 assert facing player right
+${talk}
 +0 assert text ${MOD}:Text_AceAfter 0
 advance message
 until idle
-+0 assert flag ${MOD}:FLAG_BEAT_ACE true
-${walk(['up', 58, 48])}
+${walk(['up', 54, 51], ['right', 58, 51], ['up', 58, 48])}
 ${leave('right', ROUTE)}
 ${face('left')}
 ${talk}
@@ -507,6 +513,80 @@ until idle
     expect(g.world.view().actors.map((a) => a.localId)).toContain(3);
   }, 300_000);
 
+  it("the dragon flies: high over the glade, low over the pond and away; then down out of the mist onto Mistmere's jetty", async () => {
+    const verses = ['DUSK', 'NOON', 'DAWN'].map((v) => `set flag ${MOD}:FLAG_VERSE_${v} true`).join('\n');
+    const g = newGame([base, HGSS_STAND_IN, mod]);
+    const run = (replay: string) => runReplay(gameDriver(g), replay, { registries: g.registries, seed: 1 });
+    /** Ticks on (with A on each message) while object `localId` is out, recording where it is drawn. */
+    const watch = (localId: number, until: () => boolean) => {
+      /** Its tile, its ground, how far above it the sprite is drawn, and so the height of the sprite. */
+      const seen: { x: number; z: number; y: number; altitude: number; top: number }[] = [];
+      for (let i = 0; i < 900 && !until(); i++) {
+        g.advance(1);
+        const a = g.world.view().actors.find((a) => a.localId === localId);
+        if (a) seen.push({ x: Math.floor(a.cur[0] / 16), z: Math.floor(a.cur[2] / 16), y: a.cur[1], altitude: a.altitude?.cur ?? 0, top: a.cur[1] + (a.altitude?.cur ?? 0) });
+      }
+      return seen;
+    };
+    expect(
+      (await run(`
+${SETUP}
+set var ${QUEST} 4
+set var ${MOD}:VAR_FOGBOUND_ARRIVED 1
+set flag ${MOD}:FLAG_HIDE_GRUNT true
+${verses}
+warp ${GLADE} 20 13 right
++0 wild flee
+until idle
+${talk}
+advance message
+until message
++0 assert text ${MOD}:Text_Roar 0
+advance message
+until message
++0 assert text ${MOD}:Text_CorwinLook 0
+advance message
+`)).error,
+    ).toBeUndefined();
+    const flight = watch(7, () => g.snapshot().view.message !== null);
+    expect(flight.length).toBeGreaterThan(80);
+    // In from the west high up, lowest over the pond (its tiles east of the reading spot), away north higher still.
+    expect(flight[0]!.altitude).toBeGreaterThan(120);
+    const pond = flight.filter((f) => f.z === 15 && f.x >= 15);
+    expect(pond.length).toBeGreaterThan(8);
+    expect(Math.min(...pond.map((f) => f.altitude))).toBe(56);
+    expect(flight.at(-1)!).toMatchObject({ x: 18, z: 5, altitude: 192 });
+    // Its tile, and so its shadow and every rule of the field, stays on the ground.
+    expect(Math.max(...flight.map((f) => f.y))).toBeLessThan(16);
+    expect(g.world.view().actors.some((a) => a.localId === 7)).toBe(false);
+
+    expect(
+      (await run(`
+${SETUP}
+set var ${QUEST} 5
+set var ${MOD}:VAR_FOGBOUND_ARRIVED 1
+warp ${MERE} 29 36 up
++0 wild flee
+until idle
++0 press up
+until message
++0 release up
++0 assert text ${MOD}:Text_LakeChurns 0
+advance message
+`)).error,
+    ).toBeUndefined();
+    const descent = watch(1, () => g.snapshot().view.message !== null);
+    // Out of the flash high over the lake, gliding down onto the jetty's end, where the battle waits.
+    // Out of the flash high above the jetty's end, coming down evenly onto it, where the battle waits.
+    expect(descent.every((d) => d.x === 29 && d.z === 33)).toBe(true);
+    expect(descent[0]!.altitude).toBe(112);
+    expect(descent.at(-1)!.altitude).toBe(0);
+    for (const [a, b] of descent.map((d, i) => [d, descent[i + 1]] as const)) if (b) expect(b.altitude, 'down and never up').toBeLessThanOrEqual(a.altitude);
+    expect(descent.filter((d) => d.altitude > 0 && d.altitude < 112).length, 'a slow descent').toBeGreaterThan(50);
+    g.advance(120);
+    expect(g.snapshot().view.message!.text).toContain('descended');
+  }, 120_000);
+
   it("a save of the expansion's previous version, standing in the glade mid-quest, loads and plays on", async () => {
     const g = await play(`
 ${SETUP}
@@ -517,11 +597,14 @@ until idle
 `);
     const save = saved(g);
     const entry = save.state.packs.find((p) => p.id === MOD)!;
-    entry.version = '0.3.0';
+    entry.version = '0.4.0';
+    // Beaten by talking to him in that version: the flag is the Dragon Tamer's defeated flag now (he spots no one).
+    save.state.flags[`${MOD}:FLAG_BEAT_TAMER` as Id] = true;
     const next = newGame([base, HGSS_STAND_IN, mod]);
-    expect(next.load(structuredClone(save))).toMatchObject({ updated: [`${MOD}@0.3.0→${mod.manifest.version}`] });
+    expect(next.load(structuredClone(save))).toMatchObject({ updated: [`${MOD}@0.4.0→${mod.manifest.version}`] });
     expect(next.state.player.zone).toBe(GLADE);
-    // Its stones are there, and the next one asks for its verse (the copied verses are new in this version).
+    expect(next.state.flags[`${MOD}:FLAG_BEAT_TAMER` as Id]).toBe(true);
+    // Its stones are there.
     expect(next.world.view().actors.map((a) => a.localId)).toEqual(expect.arrayContaining([3, 4, 5]));
   }, 120_000);
 });

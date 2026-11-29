@@ -12,7 +12,10 @@ import { blackOut, blink, clearOnceCalm, DIR, DRAGONITE, f, line, move, mv, PLAY
 
 const CORWIN = 1;
 const GRUNT = 2;
-/** The dragon's flight over the glade (a species sprite: the HGSS add-on's Dragonite), shown only while it flies. */
+/**
+ * The dragon's flight over the glade (a species sprite: the HGSS add-on's Dragonite), shown only while it flies: high
+ * in the air from the west, swooping low over the pond and climbing away north (MV_FlyBy's altitudes).
+ */
 const FLYBY = 7;
 const HIDE_FLYBY = f('FLAG_HIDE_FLYBY');
 const HIDE_GRUNT = f('FLAG_HIDE_GRUNT');

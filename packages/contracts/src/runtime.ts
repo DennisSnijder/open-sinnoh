@@ -52,6 +52,11 @@ export interface ActorView {
    */
   sink?: number;
   /**
+   * 0.57.0. World units the sprite (and its emote) is drawn above `cur`, now and the previous tick (a flight: a
+   * movement step's `altitude`, over the ground below). Its shadow stays at `cur`. Absent = 0.
+   */
+  altitude?: { cur: number; prev: number };
+  /**
    * The zone that lists this object as its own (0.17.1): its `ObjectState.zone`, or for a clone the zone
    * it copies (`ObjectEvent.cloneOf`). With `localId` and `sprite` it names one object across zone
    * connections, so the renderer can match a departed or preview object to the live one. Absent for the

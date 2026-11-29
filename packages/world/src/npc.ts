@@ -1,5 +1,5 @@
 import type { Id } from '@opensinnoh/core';
-import type { Facing, Vec3 } from '@opensinnoh/contracts';
+import type { Facing, MovementStep, Vec3 } from '@opensinnoh/contracts';
 import { DELTA, WARP_LIFT_HEIGHT, WARP_LIFT_STEP, type Action, type Lift } from './movement.ts';
 import type { TypeState } from './movement-types.ts';
 import { TILE, tileCentre } from './tiles.ts';
@@ -76,7 +76,8 @@ export interface Actor {
   trainer?: { id: Id; battler: 0 | 1 };
   range: { x: number; z: number };
   motion: Motion | null;
-  script: { steps: { op: string; count: number }[]; index: number; done: number } | null;
+  /** A movement running: its steps, the step and how many of its actions have started; `from`: the altitude it started at. */
+  script: { steps: MovementStep[]; index: number; done: number; from?: number } | null;
   emote: number;
   /** The emote is the '!!' (MOVEMENT_ACTION_EMOTE_DOUBLE_EXCLAMATION_MARK). */
   emoteDouble: boolean;
@@ -93,6 +94,15 @@ export interface Actor {
   lift: number;
   /** World units the sprite sinks into mud or snow (MapObject_SetSpriteTerrainOffset; ActorView.sink). Drawn only. */
   sink: number;
+  /**
+   * A flight (MovementStep.altitude): world units above `takeoff`, the height it left the ground at (null on the
+   * ground); `air` is how far above its ground (`y`) that draws it, now and the previous tick (ActorView.altitude).
+   * Drawn only: its tile, `y` and collision stay on the ground.
+   */
+  altitude: number;
+  takeoff: number | null;
+  air: number;
+  airPrev: number;
   /** No height is calculated: the object keeps its y (decomp MapObject_SetHeightCalculationDisabled; Distortion World objects). */
   heightFixed: boolean;
   /** The sprite's roll in degrees (decomp DistWorldMapObjectRotator on an object; ActorView.roll). Drawn only. */
@@ -134,6 +144,10 @@ export function createActor(localId: number, sprite: Id | null, x: number, z: nu
     offset: [0, 0, 0],
     lift: 0,
     sink: 0,
+    altitude: 0,
+    takeoff: null,
+    air: 0,
+    airPrev: 0,
     heightFixed: false,
     roll: 0,
     cur: [tileCentre(x), y, tileCentre(z)],
@@ -282,6 +296,33 @@ export function advance(a: Actor): Motion | null {
     if (!a.dirLocked) a.facing = m.endPose;
   }
   return m;
+}
+
+/**
+ * A movement step's altitude (MovementStep.altitude) this tick: moved evenly over the step's `count` actions from where
+ * the step started (`script.from`). Runs after the tick's `advance`.
+ */
+export function fly(a: Actor): void {
+  const s = a.script;
+  const step = s?.steps[s.index];
+  if (!s || step?.altitude === undefined || s.done === 0) return;
+  const m = a.motion;
+  const part = m ? m.elapsed / m.ticks : 1;
+  a.altitude = s.from! + ((step.altitude - s.from!) * (s.done - 1 + part)) / step.count;
+}
+
+/**
+ * Where a flight draws the actor this tick (`Actor.air`), once its height is placed: its altitude above the height it
+ * took off from, so it flies level over ground that rises or falls below it; it lands when its altitude is 0 again.
+ */
+export function airborne(a: Actor): void {
+  if (a.altitude === 0) {
+    a.takeoff = null;
+    a.air = 0;
+    return;
+  }
+  a.takeoff ??= a.y;
+  a.air = a.takeoff + a.altitude - a.y;
 }
 
 /** The actor's height this tick: interpolated along a step that moves it (`Motion.fromY`), else `y`. */

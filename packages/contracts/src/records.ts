@@ -96,6 +96,21 @@ export interface Zone {
    * region holding the player wins.
    */
   cameraRegions?: { x: number; z: number; width: number; height: number; camera: Id; blend: number }[];
+  /**
+   * 0.57.0. Tiles the view keeps to (OpenSinnoh; presentation only): the renderer moves the camera's target so the
+   * ground it shows stays inside this rectangle (zone event coordinates). A view wider than it is centred on it; one
+   * deeper keeps its near (south) edge inside. A small room in a void (a single cave chunk) is then not shown beside
+   * the void at its sides and near edge, however big the screen.
+   */
+  cameraBounds?: { x: number; z: number; width: number; height: number };
+  /**
+   * 0.57.0. The camera the weather's fog is measured against (a `cameras` preset; OpenSinnoh, presentation only). The DS
+   * fogs by the drawing camera's depth, so a closer camera (the zoomed-in preset, a camera region) leaves the field it
+   * shows nearly clear of a fog made for the default camera. With this set, the fog at every depth is the fog this
+   * camera has at the same distance from the player, whatever camera draws, and the rear plane (past the map) takes the
+   * fog's colour, as under the enhanced angled camera. Absent: the fog by the drawing camera.
+   */
+  fogCamera?: Id;
   /** CanUseFishingRod exclusions, resolved by the importer from header ids. */
   noFishing?: boolean;
   /** MapHeader_HasFeebasTiles: the Feebas species and the lake's fishing tiles (matrixWidth*32*z + x), from encdata_ex. */
@@ -685,7 +700,19 @@ export interface BillboardSprite {
 /** Movement script: list of steps (decomp movement actions), e.g. `{ op: 'walk_normal_north', count: 2 }`. */
 export interface Movement {
   id: Id;
-  steps: { op: string; count: number }[];
+  steps: MovementStep[];
+}
+
+export interface MovementStep {
+  op: string;
+  count: number;
+  /**
+   * 0.57.0. A flight (OpenSinnoh): world units above the height the object took off from that it is drawn at by the end
+   * of this step (all `count` of it), moved there evenly from where the step starts; it flies level over the ground
+   * below and lands when a step brings it back to 0. Presentation only: its tile, collision, height and shadow stay on
+   * the ground. It stays until another step sets it, the object is removed or the map loads again.
+   */
+  altitude?: number;
 }
 
 /** Message text in OpenSinnoh markup (see text.ts). */
@@ -1022,6 +1049,17 @@ export interface Trainer {
    * otherwise): `play_trainer_encounter_bgm` plays it. Absent in packs without sound.
    */
   encounterBgm?: Id;
+  /**
+   * 0.57.0. The flag set once the trainer is beaten, for a trainer with no `sourceIndex` (a mod's): trainer sight skips
+   * it while the flag is set. A base game's trainer uses the flag 0x550 + its number (decomp TRAINER_DEFEATED_FLAGS_START).
+   */
+  defeatedFlag?: Id;
+  /**
+   * 0.57.0. The script that runs when an object of this trainer spots the player (a mod's trainer; needs `defeatedFlag`):
+   * started with the approach context, as `NewGame.trainerApproach` is for the base game's trainers, it starts the
+   * approach (`start_approaching_trainer_task 0`), battles and sets `defeatedFlag`. Such a trainer approaches alone.
+   */
+  approach?: Id;
 }
 
 /** Wild encounter slots for one zone. Slot order follows the decomp tables (land: 12 slots). */

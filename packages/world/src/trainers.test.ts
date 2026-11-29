@@ -125,6 +125,51 @@ describe('trainer sight (decomp src/trainer_encounter.c)', () => {
     expect(() => g.tick()).not.toThrow();
   });
 
+  /** The registries with `trainers` made a mod's: no number of the base game, its own flag and approach script. */
+  const modTrainers = (...trainers: string[]) => {
+    const regs = structuredClone(registries);
+    for (const t of trainers) {
+      const record = regs.trainers.get(f(t))!;
+      delete record.sourceIndex;
+      record.defeatedFlag = f(`FLAG_BEAT_${t}`);
+      record.approach = f(`${t}_Approach`);
+      (regs.flags as Map<string, unknown>).set(record.defeatedFlag, { id: record.defeatedFlag, initial: false, scope: 'saved' });
+    }
+    return regs;
+  };
+
+  it("a mod's trainer (its own defeatedFlag and approach script) spots the player and approaches as the base game's do", () => {
+    const regs = modTrainers('TRAINER_HIKER');
+    const g = route(42, 15, 'up', 1, regs);
+    g.hold(['up'], 8);
+    g.tick();
+    expect(g.scripts.starts).toEqual([{ label: f('TRAINER_HIKER_Approach'), zone: f('ROUTE_E'), source: 'trainer', trainer: { localIds: [0], trainers: [f('TRAINER_HIKER')], sightType: 0 } }]);
+    let emote = 0;
+    g.world.trainerApproach(0);
+    for (let i = 0; i < 500 && !g.world.trainerApproachDone(); i++) {
+      g.tick();
+      if (g.world.view().actors.find((a) => a.localId === 0)!.emote) emote++;
+    }
+    expect(emote).toBe(29);
+    expect(obj(g, 0)).toMatchObject({ x: 42, z: 13, facing: 'down', movementType: 0 });
+    // Its own flag, not the base game's trainer flag, keeps it from looking again.
+    expect(route(42, 14, 'up', 1, regs, ['FLAG_TRAINER_HIKER']).scripts.starts).toHaveLength(1);
+    expect(route(42, 14, 'up', 1, regs, ['FLAG_BEAT_TRAINER_HIKER']).scripts.starts).toEqual([]);
+  });
+
+  it("a mod's trainer approaches alone: never as one of two singles, before or after the base game's", () => {
+    const start = (regs: typeof registries) => {
+      const g = route(52, 20, 'right', 2, regs);
+      g.hold(['right'], 8);
+      g.tick();
+      return g.scripts.starts.map((st) => [st.label, st.trainer]);
+    };
+    // The camper is found first: its own script, alone.
+    expect(start(modTrainers('TRAINER_CAMPER'))).toEqual([[f('TRAINER_CAMPER_Approach'), { localIds: [3], trainers: [f('TRAINER_CAMPER')], sightType: 0 }]]);
+    // The base game's camper first: the shared script, without the mod's picnicker.
+    expect(start(modTrainers('TRAINER_PICNICKER'))).toEqual([[f('Battles_ApproachingTrainer'), { localIds: [3], trainers: [f('TRAINER_CAMPER')], sightType: 0 }]]);
+  });
+
   it('trainerApproach needs a sighting', () => {
     const g = route(34, 16, 'up');
     expect(() => g.world.trainerApproach(0)).toThrow(/spotted/);

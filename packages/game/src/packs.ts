@@ -170,6 +170,15 @@ export function checkReferences(game: GamePacks, assetExists?: (ref: Id) => bool
     const pictures = game.registries.pokemonSprites.get(e.species)?.forms.length ?? 1;
     if (!species.forms?.some((f) => f.form === form) && form >= pictures) out.push({ severity: 'error', location: `staticEncounters ${e.id} form`, message: `${e.species} has no form ${form}` });
   }
+  // A trainer object that looks for the player, of a trainer with no number in the base game (a mod's): its own approach.
+  for (const zone of game.registries.zones.values()) {
+    for (const o of zone.events.objects) {
+      const trainer = o.trainer && o.trainerType !== 0 ? game.registries.trainers.get(o.trainer.id) : undefined;
+      if (trainer && trainer.sourceIndex === undefined && !trainer.approach) {
+        out.push({ severity: 'error', location: `zones ${zone.id} object ${o.localId}`, message: `${trainer.id} spots the player (trainerType ${o.trainerType}) but has no approach script` });
+      }
+    }
+  }
   const newGames = game.registries.newGame.size;
   if (newGames !== 1) out.push({ severity: 'error', location: 'newGame', message: `expected exactly one newGame record, found ${newGames}` });
   const pockets = new Set([...game.registries.newGame.values()].flatMap((n) => n.pockets.map((p) => p.name)));
