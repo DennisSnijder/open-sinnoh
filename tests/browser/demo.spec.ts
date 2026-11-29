@@ -95,8 +95,17 @@ test('the ROM page plays the demo: new game, the field, a save, a reload and CON
   await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${project}-field.png` });
-  await press(page, 'KeyZ');
-  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  // Mum's wake-up call: A through its pages until the game can be saved.
+  await expect
+    .poll(
+      async () => {
+        if (await page.evaluate(() => window.openSinnohApp!.game.canSave())) return true;
+        if (await page.evaluate(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true)) await press(page, 'KeyZ');
+        return false;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   await saveGame(page, `main:${DEMO_ID}`);
   // The imported game's slot is untouched.
   expect(await hasSave(page, 'main')).toBe(false);

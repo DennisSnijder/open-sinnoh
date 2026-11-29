@@ -304,17 +304,17 @@ Separate from Modding 1.0. What the fixture lacks for it:
   camera region, the lantern lit by the spark (an object shown by flag, the village's `altMusic`), following creatures
   (the pack's own `followers` sets), day/evening/night light, a title model, battle backdrops and platforms, music,
   cries and sounds in our own bank (three synthesized PCM waves, PSG squares and noise), scripts in TypeScript. English
-  only. Replays: `packs/demo/replays/` (the whole adventure, the guardian caught, the village at night).
-  The production path (a static pack source, "Play the demo", separate saves) is a separate lane.
+  only. Replays: `packs/demo/replays/` (the whole adventure, the guardian caught, the village at night), headless in
+  `pnpm check` and in the browser replays.
 
-**Progress.** The production path is done; the content (`packs/demo`) is its own lane. `tools/demo-pack.ts`
+**Progress.** The production path is done too. `tools/demo-pack.ts`
 copies the demo's pack folder into the build as `demo/<hash>/` (the pack layout plus `files.json`; the hash of its
 files names the folder) and serves the same paths from the dev server; `staticSource` (pack-source.ts) reads it
 with `readPackFolder`, as the dev server's packs are read, and offers the mods whose base is the demo (none yet).
 The ROM page has "Play the demo" (`?demo`), Options › Data a way back (YOUR GAME). Saves, the mods that are on, the
 new game's names and the intro skip are per base pack (`game-scope.ts`: `main:demo`, the imported game's names
-unchanged). The service worker caches the demo whole once played; `demo.gzipKB` is its size budget. The fixture
-stands in until `packs/demo` lands (`DEMO_PACK_DIR`). Tests: `static-source.test.ts`, `tools/demo-pack.test.ts`,
+unchanged). The service worker caches the demo whole once played; `demo.gzipKB` is its size budget. It ships
+`packs/demo` (`DEMO_PACK_DIR`). Tests: `static-source.test.ts`, `tools/demo-pack.test.ts`,
 `tests/browser/demo.spec.ts` (play, save, reload, CONTINUE on desktop and phone; the two games' saves kept apart),
 `pwa.spec.ts` (the demo cached once played).
 
