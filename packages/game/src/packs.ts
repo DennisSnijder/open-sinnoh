@@ -37,7 +37,39 @@ export function loadGamePacks(packs: readonly PackData[]): GamePacks {
   const registries = Object.fromEntries(REGISTRIES.map((name) => [name, loaded.registries[name] ?? new Map()])) as unknown as Registries;
   const labels: Labels = new Map([...loaded.labels].map(([label, { pack, binding }]) => [label, { pack, commands: binding.commands }]));
   resolveSpeciesSprites(registries);
+  checkObjectIds(loaded.order.map((o) => packs.find((p) => p.manifest.id === o.id)!), registries);
   return { loaded, registries, labels };
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * A zone's objects have distinct local ids (scripts, hide flags and saved places name an object by it). Two packs that
+ * put an object with the same id into a zone (two mods patching one in, a mod reusing a base object's id) are refused,
+ * naming both; duplicates of the base game's own data alone are its import's business and pass.
+ */
+function checkObjectIds(ordered: readonly PackData[], registries: Registries): void {
+  /** Whether `pack` adds an object with this local id to the zone: in a zone record of its own, or by a patch. */
+  const adds = (pack: PackData, zone: Id, localId: number) => {
+    const has = (v: unknown): boolean => (Array.isArray(v) ? v.some(has) : isRecord(v) && v.localId === localId);
+    return (
+      (pack.registries.zones ?? []).some((z) => z.id === zone && has((z as { events?: { objects?: unknown } }).events?.objects)) ||
+      pack.patches.some((p) => p.registry === 'zones' && p.id === zone && p.operations.some((op) => (op.op === 'add' || op.op === 'replace') && has(op.value)))
+    );
+  };
+  for (const zone of registries.zones.values()) {
+    const seen = new Set<number>();
+    for (const { localId } of zone.events.objects) {
+      if (!seen.has(localId)) {
+        seen.add(localId);
+        continue;
+      }
+      const from = ordered.filter((p) => adds(p, zone.id, localId));
+      if (!from.some((p) => p.manifest.base !== undefined)) continue;
+      const names = from.map((p) => p.manifest.id);
+      throw new PackError(`zones ${zone.id}: two objects have localId ${localId} (${names.length > 1 ? `from ${names.join(' and ')}` : `both from ${names[0]}`}): each object of a zone needs a localId of its own`);
+    }
+  }
 }
 
 /**
@@ -129,6 +161,14 @@ export function checkReferences(game: GamePacks, assetExists?: (ref: Id) => bool
   }
   for (const label of game.labels.keys()) {
     if (!reached.has(label)) out.push({ severity: 'warning', location: `label ${label}`, message: 'unreachable: no record or reachable label refers to it' });
+  }
+  // A static encounter's form is one its species has: form 0, a form with its own data, or one its pictures have.
+  for (const e of game.registries.staticEncounters.values()) {
+    const form = e.form ?? 0;
+    const species = game.registries.species.get(e.species);
+    if (!form || !species) continue;
+    const pictures = game.registries.pokemonSprites.get(e.species)?.forms.length ?? 1;
+    if (!species.forms?.some((f) => f.form === form) && form >= pictures) out.push({ severity: 'error', location: `staticEncounters ${e.id} form`, message: `${e.species} has no form ${form}` });
   }
   const newGames = game.registries.newGame.size;
   if (newGames !== 1) out.push({ severity: 'error', location: 'newGame', message: `expected exactly one newGame record, found ${newGames}` });

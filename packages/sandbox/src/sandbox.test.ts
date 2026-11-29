@@ -165,6 +165,34 @@ describe('sandbox', () => {
     s.dispose();
   });
 
+  it('gives each call the same budget, whatever ran before it', () => {
+    // QuickJS counts down between interrupt checks across calls: without a fresh count, what ran before would decide
+    // whether a call near its budget fits. `edge` is the longest loop that fits the budget.
+    const s = sandbox(`export function loop(n) { for (let i = 0; i < n; i++); return n; }`, { limits: { budget: 2 } });
+    const fits = (n: number) => {
+      try {
+        return s.call('loop', n) === n;
+      } catch (e) {
+        if (e instanceof SandboxError && e.kind === 'budget') return false;
+        throw e;
+      }
+    };
+    let [edge, over] = [0, 100_000];
+    while (over - edge > 1) {
+      const mid = (edge + over) >> 1;
+      if (fits(mid)) edge = mid;
+      else over = mid;
+    }
+    expect(edge).toBeGreaterThan(5000);
+    for (let burn = 0; burn <= 10_000; burn += 250) {
+      s.call('loop', burn);
+      expect(fits(edge)).toBe(true);
+      s.call('loop', burn);
+      expect(fits(over)).toBe(false);
+    }
+    s.dispose();
+  });
+
   it('stops a memory blow-up and recovers', () => {
     const s = sandbox(
       `let kept = [];
@@ -172,6 +200,7 @@ describe('sandbox', () => {
       export function blowUpCaught() { try { const a = []; for (;;) a.push('x'.repeat(1000) + a.length); } catch (e) { return String(e); } }
       export function keep() { for (;;) kept.push('y'.repeat(1000) + kept.length); }
       export function release() { kept = []; return 'released'; }
+      export function nested() { let o = 0; for (;;) o = [o]; }
       export function ok() { return [1, 2, 3].map((x) => x * 2); }`,
       { limits: { memoryBytes: 2 << 20, budget: 10_000 } },
     );
@@ -181,6 +210,8 @@ describe('sandbox', () => {
     expect(s.call('blowUpCaught')).toBe('InternalError: out of memory');
     // Memory the module keeps stays used until the mod lets it go.
     expectFailure(() => s.call('keep'), 'memory', 'keep', /out of memory/);
+    // So full that QuickJS cannot make the error either (it throws null).
+    expectFailure(() => s.call('nested'), 'memory', 'nested', /^out of memory/);
     expect(s.call('release')).toBe('released');
     expect(s.call('ok')).toEqual([2, 4, 6]);
     s.dispose();
@@ -197,7 +228,7 @@ describe('sandbox', () => {
       export function viaProxy() { const p = new Proxy({}, { get: (t, k) => p[k] }); return p.x; }
       export function deepJson() { let o = 0; for (let i = 0; i < 100000; i++) o = [o]; return o; }
       export function depth() { let d = 0; const f = () => { d++; f(); }; try { f(); } catch {} return d; }
-    `);
+    `, { limits: { memoryBytes: 8 << 20 } });
     for (const fn of ['plain', 'viaMap', 'viaGetter', 'viaToString', 'viaJson', 'viaSort', 'viaProxy']) expectFailure(() => s.call(fn), 'stack', fn, /stack overflow/);
     // Too deep to encode: the stack limit, not a result error.
     expectFailure(() => s.call('deepJson'), 'stack', 'deepJson', /stack overflow/);

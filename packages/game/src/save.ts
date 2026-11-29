@@ -1,5 +1,5 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
-import { ACCESSORIES, DRESS_UP_PHOTOS, newTvState, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, newFashionCase, newSealCase, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, DEFAULT_DEVICE_OPTIONS, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, markSeen, MONEY_MAX, newPoketchState, newRoamerState, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type Labels, type MysteryGiftState, WONDER_CARD_SLOTS, type ObjectState, type PoketchState, type Registries, type SaveEnvelope } from '@opensinnoh/contracts';
+import { ACCESSORIES, DRESS_UP_PHOTOS, newTvState, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, newFashionCase, newSealCase, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, DEFAULT_DEVICE_OPTIONS, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, markSeen, MONEY_MAX, newPoketchState, newRoamerState, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type Labels, type MysteryGiftState, WONDER_CARD_SLOTS, type ObjectState, type PoketchState, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
 import { addItem, CONDITIONS, createPokemon, MAX_CONDITION, zeroCondition, DAYCARE_SLOTS, DEFAULT_CLOCK, Dex, emptyBag, emptyDaycare, HONEY_SLATHER_MINUTES, HONEY_TREES, isDate, PARTY_SIZE, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS, type Id, type Pokemon, type UndergroundState } from '@opensinnoh/core';
 import { newBerryPatches } from '@opensinnoh/services';
 import { arr, bool, collectRefs, dict, id, int, json, lit, nullable, num, obj, ref, str, opt, tagged, tuple, union, validate, ValidationError, type Schema } from './schema.ts';
@@ -250,6 +250,8 @@ const poketchSchema: Schema = obj(
     history: arr(obj({ species: ref('species'), form: int(0, 63) })),
     // 0.54.0: mod apps' state (same schema; older saves hold none).
     appState: opt(dict(id, json)),
+    // 0.55.0: mod apps turned off, with why (same schema).
+    appsOff: opt(dict(id, str(/^[^]{1,4000}$/))),
   },
   (v) => {
     if ((v.markers as unknown[]).length !== POKETCH_DEFAULT_MARKERS.length) return `markers has ${(v.markers as unknown[]).length} entries (${POKETCH_DEFAULT_MARKERS.length})`;
@@ -262,6 +264,10 @@ const poketchSchema: Schema = obj(
     const states = Object.keys((v.appState ?? {}) as object);
     const stray = states.find((a) => !apps.includes(a as Id) || isBasePoketchApp(a as Id));
     if (stray) return `appState has ${stray}, which is not a registered mod app`;
+    const big = Object.entries((v.appState ?? {}) as Record<string, unknown>).find(([, s]) => JSON.stringify(s).length > POKETCH_APP_STATE_CHARS);
+    if (big) return `appState of ${big[0]} is over ${POKETCH_APP_STATE_CHARS} characters of JSON`;
+    const off = Object.keys((v.appsOff ?? {}) as object).find((a) => !apps.includes(a as Id) || isBasePoketchApp(a as Id));
+    if (off) return `appsOff has ${off}, which is not a registered mod app`;
     return v.current === null || apps.includes(v.current as Id) ? undefined : 'current is not a registered app';
   },
 );
@@ -1184,13 +1190,16 @@ const USES_SHOWN = 3;
 
 /**
  * The pack-set rule (docs/decisions.md, Saves): the base pack(s) as saved, exactly; a mod may be added (its flags and vars
- * start at their initial values), updated within its major version, or removed when nothing in the save refers to its
- * namespace: then its flags and vars are dropped, and saved objects whose event it added (a patched-in NPC) with them;
- * a previous zone that was the mod's is set to the player's (`GameState.previousZone`, the roamers' recent zones).
- * Edits `state` (packs, flags, vars, objects) to the new set and says what changed; throws `PackMismatchError` otherwise.
- * Cosmetic packs are not part of a save's identity. `state` is a current-schema state.
+ * start at their initial values), updated within its major version, or removed. A removed or updated mod's namespace is
+ * adapted to what the packs have now: its flags and vars they lack are dropped, saved objects whose event is gone (a
+ * patched-in NPC) with them, its Pokétch apps they lack (with their state) and a TV interview naming one, and a previous
+ * zone they lack becomes the player's (`GameState.previousZone`, the roamers' recent zones). Anything else of that
+ * namespace the save still names and the packs lack (the player standing in its zone, a Pokémon or item of it) refuses
+ * the change: a removed mod stays on, an updated one keeps its old version. Edits `state` (packs, flags, vars, objects,
+ * apps) to the new set and says what changed; throws `PackMismatchError` otherwise. Cosmetic packs are not part of a
+ * save's identity. `state` is a current-schema state.
  */
-export function savePackChange(state: GameState, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true; base?: string }[]): PackChange {
+export function savePackChange(state: GameState, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true; base?: string }[], labels?: Labels): PackChange {
   const cosmetic = new Set(packs.filter((p) => p.cosmetic).map((p) => p.id));
   const current = packs.filter((p) => !p.cosmetic);
   const saved = state.packs.filter((p) => !cosmetic.has(p.id));
@@ -1200,6 +1209,7 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   const change: PackChange = { added: [], removed: [], updated: [], dropped: 0 };
   const needed: string[] = [];
   const extra: string[] = [];
+  const updated: { id: string; version: string }[] = [];
   for (const p of current) {
     const v = savedVersion.get(p.id);
     if (v === undefined) {
@@ -1209,44 +1219,50 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
       if (p.base === undefined || major(v) !== major(p.version)) {
         needed.push(`${p.id}@${v}`);
         extra.push(at(p));
-      } else change.updated.push(`${p.id}@${v}→${p.version}`);
+      } else {
+        change.updated.push(`${p.id}@${v}→${p.version}`);
+        updated.push({ id: p.id, version: v });
+      }
     }
   }
   const removed = saved.filter((p) => !loaded.has(p.id));
   const message = () => `save was made with packs [${saved.map(at).join(', ')}], but [${current.map(at).join(', ')}] are loaded`;
   if (needed.length || extra.length) throw new PackMismatchError(message(), [...needed, ...removed.map(at)], extra);
-  if (removed.length) {
-    const gone = new Set(removed.map((p) => p.id));
-    const keep = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !gone.has(namespaceOf(k))));
-    const flags = keep(state.flags);
-    const vars = keep(state.vars);
+  const changed = new Set([...removed, ...updated].map((p) => p.id));
+  if (changed.size) {
+    /** An id of a removed or updated mod that the packs no longer have. */
+    const gone = (id: Id | null): id is Id => id !== null && changed.has(namespaceOf(id));
+    const lacks = (to: RegistryName | 'labels', id: Id) => gone(id) && (to === 'labels' ? !(labels?.has(id) ?? false) : !registries[to].has(id));
+    const flags = Object.fromEntries(Object.entries(state.flags).filter(([k]) => !lacks('flags', k as Id)));
+    const vars = Object.fromEntries(Object.entries(state.vars).filter(([k]) => !lacks('vars', k as Id)));
     change.dropped = Object.keys(state.flags).length - Object.keys(flags).length + Object.keys(state.vars).length - Object.keys(vars).length;
     state.flags = flags;
     state.vars = vars;
     // An object a mod patched into a base zone has no event without it: its saved place goes too.
     state.objects = state.objects.filter((o) => (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId));
-    // Where the player came from, when that is a removed mod's zone (just out of it): the previous location (decomp
+    // Where the player came from, when that is a mod's zone the packs lack (just out of it): the previous location (decomp
     // FieldOverworldState previous, which only get_previous_map_id and Route 206's Cycling Road gate check read, and
     // the next map change overwrites) becomes the zone the player stands in, as the clear's continue sets it; the
     // roamers' recent zones none (a roamer avoids the player's previous route, and no mod zone is a roaming route).
-    const goneZone = (zone: Id | null) => zone !== null && gone.has(namespaceOf(zone));
-    if (goneZone(state.previousZone)) state.previousZone = state.player.zone;
-    if (goneZone(state.roamers.previous)) state.roamers.previous = null;
-    if (goneZone(state.roamers.current)) state.roamers.current = null;
-    // Its Pokétch apps go as its flags do (with their state; the current app moves on), and a TV interview naming one.
+    if (lacks('zones', state.previousZone as Id)) state.previousZone = state.player.zone;
+    if (state.roamers.previous !== null && lacks('zones', state.roamers.previous)) state.roamers.previous = null;
+    if (state.roamers.current !== null && lacks('zones', state.roamers.current)) state.roamers.current = null;
+    // Its Pokétch apps the packs lack go as its flags do (with their state; the current app moves on), and a TV
+    // interview naming one. A changed mod's apps that were turned off run again: the new version may have fixed them.
     const p = state.poketch;
-    const goneApps = p.apps.filter((a) => gone.has(namespaceOf(a)));
+    const goneApps = p.apps.filter((a) => gone(a) && !registries.poketchApps.has(a));
     if (goneApps.length) {
       const kept = p.apps.filter((a) => !goneApps.includes(a));
       if (p.current !== null && goneApps.includes(p.current)) p.current = kept[0] ?? null;
       p.apps = kept;
-      if (p.appState) for (const a of goneApps) delete p.appState[a];
     }
-    state.tv.interviews = state.tv.interviews.map((r) => (r?.data.kind === 'poketch' && r.data.app !== null && gone.has(namespaceOf(r.data.app)) ? null : r));
-    const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => gone.has(namespaceOf(u.id)));
+    if (p.appState) for (const a of Object.keys(p.appState) as Id[]) if (gone(a) && !registries.poketchApps.has(a)) delete p.appState[a];
+    if (p.appsOff) for (const a of Object.keys(p.appsOff) as Id[]) if (gone(a)) delete p.appsOff[a];
+    state.tv.interviews = state.tv.interviews.map((r) => (r?.data.kind === 'poketch' && r.data.app !== null && gone(r.data.app) && !registries.poketchApps.has(r.data.app) ? null : r));
+    const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => u.to !== 'assets' && lacks(u.to, u.id));
     if (uses.length) {
-      const inUse = removed.filter((p) => uses.some((u) => namespaceOf(u.id) === p.id));
-      throw new PackMismatchError(`${message()}; the save still uses ${inUse.map((p) => p.id).join(', ')}`, inUse.map(at), [], uses.slice(0, USES_SHOWN).map((u) => `${u.path} (${u.id})`));
+      const inUse = [...removed, ...updated].filter((m) => uses.some((u) => namespaceOf(u.id) === m.id));
+      throw new PackMismatchError(`${message()}; the save still uses ${inUse.map((m) => m.id).join(', ')}`, inUse.map(at), [], uses.slice(0, USES_SHOWN).map((u) => `${u.path} (${u.id})`));
     }
     change.removed = removed.map(at);
   }
@@ -1304,7 +1320,7 @@ export function checkSave(input: unknown, registries: Registries, packs: readonl
   // Cosmetic packs (art only) are not part of a save's identity: one made before such a pack was added, or
   // while it was loaded, still loads. Mods may come and go by the pack-set rule (`savePackChange`), on a copy.
   const adapted = structuredClone(env.state);
-  const change = savePackChange(adapted, registries, packs);
+  const change = savePackChange(adapted, registries, packs, labels);
   for (const use of collectRefs(GAME_STATE_SCHEMA, adapted, 'state')) {
     if (use.to === 'assets') continue;
     if (use.to === 'labels' ? !labels.has(use.id) : !registries[use.to].has(use.id)) throw new SaveError(`invalid save: ${use.path}: unknown ${use.to} ${use.id}`);

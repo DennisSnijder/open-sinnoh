@@ -8,6 +8,13 @@ separately with `pnpm site:build` (`site/dist`, see `site/README.md`).
 headers, and `package.json` pins Node 24. `.vercelignore` keeps ROMs and anything derived from them out of
 CLI uploads (`vercel deploy` from a local folder).
 
+**Cross-origin isolation.** The app is served with `Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp` (vercel.json; `vite.config.ts` for the dev and preview servers): the mod
+sandbox's Worker answers the page through a SharedArrayBuffer, which only an isolated page has. Any other host needs
+the same two headers on every file. Everything the app loads is its own; error reports and analytics are sent by
+fetch, which isolation allows. Without the headers (or over plain http other than localhost) the game runs, but mod
+Pokétch apps are off, with a notice; the same in a frame of another site's page, which is never isolated.
+
 **Error reports (optional).** Set these environment variables; without them the build sends nothing and makes
 no source maps:
 

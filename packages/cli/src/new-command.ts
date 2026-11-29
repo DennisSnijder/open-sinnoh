@@ -4,7 +4,7 @@
  * editor types and a README. Mods live in the checkout's git-ignored `mods/` by default (the project's own packs
  * are in `packs/`); a mod's scripts import `@opensinnoh/script` from the checkout, so its folder must be inside it.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { isPackId } from '@opensinnoh/core';
 import { writeScripts } from './build-command.ts';
@@ -15,9 +15,48 @@ import { CHECKOUT } from './workspace.ts';
  * tile left of it is free too: `dev.json` starts the game there, facing the person.
  */
 const BASES = {
-  platinum: { zone: 'platinum:MAP_HEADER_TWINLEAF_TOWN', test: 'Twinleaf Town', where: 'Twinleaf Town, right of your house', sprite: 'platinum:OBJ_EVENT_GFX_YOUNGSTER', localId: 100, x: 119, z: 887 },
-  fixture: { zone: 'fixture:TOWN', test: 'Town', where: 'the town, beside the door you come out of', sprite: 'fixture:SPRITE_HELPER', localId: 101, x: 12, z: 15 },
+  platinum: { zone: 'platinum:MAP_HEADER_TWINLEAF_TOWN', test: 'Twinleaf Town', where: 'Twinleaf Town, right of your house', sprite: 'platinum:OBJ_EVENT_GFX_YOUNGSTER', x: 119, z: 887 },
+  fixture: { zone: 'fixture:TOWN', test: 'Town', where: 'the town, beside the door you come out of', sprite: 'fixture:SPRITE_HELPER', x: 12, z: 15 },
 } as const;
+
+/** The local ids a mod's objects take (a zone's objects are 0–255; the base games' own are below 100). */
+const MOD_LOCAL_IDS = { first: 100, last: 255 };
+
+/** The local ids of `zone`'s objects in the pack folders under `dirs` (whole zone records and objects patched in). */
+function usedLocalIds(zone: string, dirs: readonly string[]): Set<number> {
+  const used = new Set<number>();
+  const add = (objects: unknown) => {
+    for (const o of Array.isArray(objects) ? objects : [objects]) if (typeof (o as { localId?: unknown } | null)?.localId === 'number') used.add((o as { localId: number }).localId);
+  };
+  const read = (file: string): unknown => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined);
+  for (const dir of dirs) {
+    const data = read(join(dir, 'data.json')) as { zones?: { id: string; events?: { objects?: unknown } }[] } | undefined;
+    for (const z of data?.zones ?? []) if (z.id === zone) add(z.events?.objects ?? []);
+    const patches = (read(join(dir, 'patches.json')) ?? []) as { registry: string; id: string; operations: { op: string; value?: unknown }[] }[];
+    for (const p of patches) if (p.registry === 'zones' && p.id === zone) for (const op of p.operations) if (op.op === 'add' || op.op === 'replace') add(op.value);
+  }
+  return used;
+}
+
+/**
+ * A local id for the mod's person no pack or mod in this checkout uses in the zone, starting from one its id picks, so
+ * two mods made on different machines rarely take the same one (two packs that put one local id into a zone do not
+ * load together).
+ */
+export function pickLocalId(id: string, used: ReadonlySet<number>): number {
+  const span = MOD_LOCAL_IDS.last - MOD_LOCAL_IDS.first + 1;
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  for (let i = 0; i < span; i++) {
+    const localId = MOD_LOCAL_IDS.first + ((hash + i) % span);
+    if (!used.has(localId)) return localId;
+  }
+  throw new Error(`every local id from ${MOD_LOCAL_IDS.first} to ${MOD_LOCAL_IDS.last} is taken in that zone`);
+}
+
+/** The pack folders of this checkout: its own packs, the mods in mods/ and the player's import. */
+const checkoutPacks = () =>
+  [join(CHECKOUT, 'packs'), join(CHECKOUT, 'mods'), join(CHECKOUT, '.opensinnoh-cache')].flatMap((parent) => (existsSync(parent) ? readdirSync(parent).map((name) => join(parent, name)).filter((d) => existsSync(join(d, 'pack.json'))) : []));
 
 /** The new mod's `dev.json` start (`workspace.ts` `readDevStart`): beside its person, facing them. */
 export const devStartOf = (base: Base) => `${BASES[base].zone},${BASES[base].x - 1},${BASES[base].z},right`;
@@ -28,7 +67,7 @@ const title = (id: string) => id.split('-').map((w) => w[0]!.toUpperCase() + w.s
 const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n';
 
 /** The new mod's files by path. */
-export function scaffold(id: string, base: Base, checkoutFromMod: string): Map<string, string> {
+export function scaffold(id: string, base: Base, checkoutFromMod: string, localId: number): Map<string, string> {
   const b = BASES[base];
   const name = title(id);
   const greeter = `${id}:Greeter`;
@@ -43,7 +82,7 @@ export function scaffold(id: string, base: Base, checkoutFromMod: string): Map<s
           id: b.zone,
           operations: [
             { op: 'test', path: '/name', value: b.test },
-            { op: 'add', path: '/events/objects/-', value: { localId: b.localId, sprite: b.sprite, movementType: 16, trainerType: 0, label: greeter, facing: 'left', data: [0, 0, 0], range: { x: 0, z: 0 }, x: b.x, z: b.z, y: 0 } },
+            { op: 'add', path: '/events/objects/-', value: { localId, sprite: b.sprite, movementType: 16, trainerType: 0, label: greeter, facing: 'left', data: [0, 0, 0], range: { x: 0, z: 0 }, x: b.x, z: b.z, y: 0 } },
           ],
         },
       ]),
@@ -102,7 +141,7 @@ export async function newMod(id: string, base: string, output?: string): Promise
   if (!dir.startsWith(CHECKOUT + sep)) throw new Error(`${dir}: a mod folder must be inside the OpenSinnoh checkout (${CHECKOUT}), where its scripts find @opensinnoh/script`);
   if (existsSync(dir)) throw new Error(`${relative(process.cwd(), dir) || dir} exists`);
   if (existsSync(join(CHECKOUT, 'packs', id))) throw new Error(`${id} is the id of a pack that comes with OpenSinnoh`);
-  const files = scaffold(id, base as Base, relative(dir, CHECKOUT).split(sep).join('/'));
+  const files = scaffold(id, base as Base, relative(dir, CHECKOUT).split(sep).join('/'), pickLocalId(id, usedLocalIds(BASES[base as Base].zone, checkoutPacks())));
   for (const [path, text] of files) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);

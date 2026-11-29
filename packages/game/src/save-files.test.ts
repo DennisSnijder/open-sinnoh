@@ -130,6 +130,8 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(check((s) => Object.assign(s.poketch, { apps: ['demo-mod:APP_NONE'], current: null }))).toThrow('invalid save: state.poketch: unknown Pokétch app demo-mod:APP_NONE');
     expect(check((s) => Object.assign(s.poketch, { apps: [], current: null, appState: { [tally]: 1 } }))).toThrow(/appState has demo-mod:APP_TALLY, which is not a registered mod app/);
     expect(check((s) => Object.assign(s.poketch, { apps: [tally], current: tally, appState: { [tally]: { f: Infinity } } }))).toThrow(/expected a JSON value/);
+    expect(check((s) => Object.assign(s.poketch, { apps: [tally], current: tally, appState: { [tally]: 'x'.repeat(70_000) } }))).toThrow(/appState of demo-mod:APP_TALLY is over 65536 characters of JSON/);
+    expect(check((s) => Object.assign(s.poketch, { apps: [], current: null, appsOff: { [tally]: 'threw' } }))).toThrow(/appsOff has demo-mod:APP_TALLY, which is not a registered mod app/);
   });
 
   it('a save that still uses the mod does not load without it, and says where', () => {
@@ -161,5 +163,38 @@ describe('saves and mods (the pack-set rule)', () => {
     expect([major.needed, major.extra]).toEqual([['demo-mod@1.0.0'], ['demo-mod@0.1.0']]);
     const base = refusal(() => game(true).load(withMod((s) => (s.packs[0]!.version = '0.1.1'))));
     expect([base.needed, base.extra]).toEqual([['fixture@0.1.1'], ['fixture@0.1.0']]);
+  });
+
+  it('an update within the major drops what the new version no longer has (a renamed flag starts again), and clears its apps turned off', () => {
+    const tally = 'demo-mod:APP_TALLY' as Id;
+    const watch = 'fixture:POKETCH_APPID_DIGITALWATCH' as Id;
+    const FLAG = 'demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT' as Id;
+    // 0.2.0 renames the flag, drops the app and the hollow zone.
+    const next = structuredClone(MOD);
+    next.manifest.version = '0.2.0';
+    next.registries.flags = next.registries.flags!.map((f) => (f.id === FLAG ? { ...f, id: `${FLAG}_2` } : f));
+    next.registries.poketchApps = [];
+    const updated = () => createGame({ packs: [FIXTURE, next], createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => 'now' });
+    const env = withMod((s) => {
+      s.flags[FLAG] = true;
+      s.flags['fixture:FLAG_HIDE_GUIDE' as Id] = true;
+      Object.assign(s.poketch, { enabled: true, apps: [watch, tally], current: tally, appState: { [tally]: { taps: 2 } }, appsOff: { [tally]: 'mod demo-mod:APP_TALLY: step threw' } });
+    });
+    const g = updated();
+    expect(g.load(structuredClone(env))).toEqual({ added: [], removed: [], updated: ['demo-mod@0.1.0→0.2.0'], dropped: 1 });
+    expect(g.state.flags[FLAG]).toBeUndefined();
+    expect(g.state.flags[`${FLAG}_2` as Id]).toBeUndefined();
+    expect(g.state.flags['fixture:FLAG_HIDE_GUIDE' as Id]).toBe(true);
+    expect(g.state.poketch).toMatchObject({ apps: [watch], current: watch, appState: {}, appsOff: {} });
+    // A save still standing in something the new version lacks keeps the old version.
+    const zones = structuredClone(next);
+    zones.registries.zones = zones.registries.zones!.filter((z) => z.id !== 'demo-mod:HOLLOW');
+    zones.patches = zones.patches.filter((p) => p.registry !== 'zones');
+    const inHollow = refusal(() => createGame({ packs: [FIXTURE, zones], createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => 'now' }).load(withMod((s) => (s.player.zone = 'demo-mod:HOLLOW' as Id))));
+    expect([inHollow.needed, inHollow.uses]).toEqual([['demo-mod@0.1.0'], ['state.player.zone (demo-mod:HOLLOW)']]);
+    // With the app the new version keeps, an app turned off runs again.
+    const kept = createGame({ packs: [FIXTURE, { ...structuredClone(MOD), manifest: { ...MOD.manifest, version: '0.1.1' } }], createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => 'now' });
+    kept.load(structuredClone(env));
+    expect(kept.state.poketch).toMatchObject({ apps: [watch, tally], current: tally, appState: { [tally]: { taps: 2 } }, appsOff: {} });
   });
 });

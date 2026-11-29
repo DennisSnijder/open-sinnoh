@@ -10,4 +10,4 @@ export * from './replay-runner.ts';
 export * from './until.ts';
 export * from './field-moves.ts';
 export * from './sound.ts';
-export type { ModFileReader } from './mod-apps.ts';
+export type { ModFileReader, SandboxLoader } from './mod-apps.ts';

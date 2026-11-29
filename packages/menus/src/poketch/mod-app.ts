@@ -1,12 +1,14 @@
 /**
  * A mod's Pokétch app (contracts `PoketchAppRecord`, 0.54.0): its module runs in the mod sandbox (the game's
- * `PoketchModHost`) with explicit JSON state kept in `PoketchState.appState`: `init() → state` the first time it
- * runs, `step(state, input) → state` each tick it is the running app, `view(state) → PoketchModView`. The input is
- * the LCD touch and a read-only snapshot (`PoketchModInput`). What the mod returns is checked here, at the boundary:
- * a call that fails or returns something else turns the app off (the host tells the player), and the LCD says so.
+ * `PoketchModHost`) with explicit JSON state kept in `PoketchState.appState`: `init() → state` the first time it runs,
+ * `step(state, input) → state` each tick it is the running app, `view(state) → PoketchModView`. Mod code runs only at
+ * tick time (`step`, `settle`): the view is made there and kept, so drawing a frame or taking a snapshot never runs it,
+ * and a run headless matches one in the browser call for call. What the mod returns is checked here, at the boundary:
+ * a call that fails, returns something else, or a state over `POKETCH_APP_STATE_CHARS` turns the app off
+ * (`PoketchState.appsOff`, 0.55.0: saved, the same on every run; the host tells the player), and the LCD says so.
  */
 import { RECORD_STEPS, type Id, type JsonValue } from '@opensinnoh/core';
-import type { PoketchAppRecord, PoketchModCode, PoketchModHost, PoketchModInput, PoketchModView, PoketchRect } from '@opensinnoh/contracts';
+import { POKETCH_APP_STATE_CHARS, type PoketchAppRecord, type PoketchModCode, type PoketchModHost, type PoketchModInput, type PoketchModView, type PoketchRect } from '@opensinnoh/contracts';
 import { layers, type AppCtx, type AppLayers, type AppTick, type PoketchApp } from './common.ts';
 
 const namespaceOf = (id: string) => id.slice(0, id.indexOf(':'));
@@ -54,8 +56,8 @@ export function modApp(id: Id, ctx: AppCtx): PoketchApp {
 }
 
 class ModApp implements PoketchApp {
-  /** The last view and the state it shows (a view is a function of the state). */
-  private shown: { state: JsonValue | undefined; layers: AppLayers } | null = null;
+  /** The view made at the last tick, and the state it shows (its JSON). */
+  private shown: { state: string; layers: AppLayers } | null = null;
 
   constructor(
     private readonly app: PoketchAppRecord,
@@ -63,53 +65,74 @@ class ModApp implements PoketchApp {
     private readonly host: PoketchModHost,
   ) {}
 
-  private get saved(): JsonValue | undefined {
-    return this.ctx.deps.state.poketch.appState?.[this.app.id] as JsonValue | undefined;
+  private get poketch() {
+    return this.ctx.deps.state.poketch;
   }
 
-  /** Runs a call of the mod; on any failure the app is off and null comes back. */
+  /** Off: a call failed (saved), or the host cannot run the app this session. */
+  private get off(): boolean {
+    return this.poketch.appsOff?.[this.app.id] !== undefined || this.host.code(this.app.id) === null;
+  }
+
+  /** Runs calls of the mod; on any failure the app is off and null comes back. */
   private run<T>(call: (code: PoketchModCode) => T): T | null {
     const code = this.host.code(this.app.id);
     if (!code) return null;
     try {
       return call(code);
     } catch (e) {
-      this.host.failed(this.app.id, e instanceof Error ? e : new Error(String(e)));
+      const error = e instanceof Error ? e : new Error(String(e));
+      // The host turned it off for this session (the browser stopped the call): not a failure of the game's state.
+      if (this.host.code(this.app.id) === null) return null;
+      (this.poketch.appsOff ??= {})[this.app.id] = error.message.slice(0, 2000);
+      this.host.failed(this.app.id, error);
       return null;
     }
   }
 
+  /** The app's state: the saved one, or `init()`'s, stored. */
+  private state(code: PoketchModCode): JsonValue {
+    const saved = this.poketch.appState?.[this.app.id] as JsonValue | undefined;
+    return saved ?? this.store(code.call('init'), 'init');
+  }
+
+  /** Stores a state the mod returned (JSON, at most `POKETCH_APP_STATE_CHARS` of it). */
+  private store(v: JsonValue | undefined, fn: string): JsonValue {
+    if (v === undefined) throw new Error(`${fn} returned nothing: it must return the app's state (JSON)`);
+    const chars = JSON.stringify(v).length;
+    if (chars > POKETCH_APP_STATE_CHARS) throw new Error(`${fn} returned a state of ${chars} characters of JSON, over the limit of ${POKETCH_APP_STATE_CHARS}`);
+    (this.poketch.appState ??= {})[this.app.id] = v;
+    return v;
+  }
+
   step(tick: AppTick): void {
-    const next = this.run((code) => {
-      const state = this.saved ?? returned(code.call('init'), 'init');
-      return returned(code.call('step', state, modInput(this.ctx, this.app, tick) as unknown as JsonValue), 'step');
+    if (this.off) return;
+    this.run((code) => this.store(code.call('step', this.state(code), modInput(this.ctx, this.app, tick) as unknown as JsonValue), 'step'));
+  }
+
+  /** At the end of each Pokétch tick: the view of the current state, made only when the state changed. */
+  settle(): void {
+    if (this.off) return;
+    this.run((code) => {
+      const state = this.state(code);
+      const json = JSON.stringify(state);
+      if (this.shown?.state !== json) this.shown = { state: json, layers: toLayers(code.call('view', state), this.app) };
     });
-    if (next === null) return;
-    (this.ctx.deps.state.poketch.appState ??= {})[this.app.id] = next;
   }
 
   view(): AppLayers {
-    const state = this.saved;
-    if (this.shown && this.shown.state === state && this.host.code(this.app.id)) return this.shown.layers;
-    // Before its first step the app shows its initial state, which is stored only when it steps.
-    const l = this.run((code) => toLayers(code.call('view', state ?? returned(code.call('init'), 'init')), this.app));
-    if (l === null) return this.off();
-    this.shown = { state, layers: l };
-    return l;
+    if (this.off) return this.offLayers();
+    // Before its first tick (the device was just made) the LCD is blank.
+    return this.shown?.layers ?? layers();
   }
 
-  /** The LCD of an app that is off: its name and why, as data. */
-  private off(): AppLayers {
+  /** The LCD of an app that is off: its name, as data. */
+  private offLayers(): AppLayers {
     const l = layers();
     l.text = [{ text: this.app.name, x: 112, y: 80, align: 'center' }];
     l.info = { app: this.app.name, off: true };
     return l;
   }
-}
-
-function returned(v: JsonValue | undefined, fn: string): JsonValue {
-  if (v === undefined) throw new Error(`${fn} returned nothing: it must return the app's state (JSON)`);
-  return v;
 }
 
 // ---------- the view, checked ----------

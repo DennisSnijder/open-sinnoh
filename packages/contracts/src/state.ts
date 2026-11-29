@@ -158,6 +158,14 @@ export interface PoketchState {
    * `init` when the app first runs (typed `unknown`: a recursive JSON type is too deep for Playwright's `evaluate`); dropped when the app is taken or its mod removed.
    */
   appState?: Record<Id, unknown>;
+  /**
+   * 0.55.0 (same schema v24). Mod apps turned off, by app id, with why: a call of the app failed in a way that is the
+   * same on every run (it threw, ran out of its budget or memory, returned what is not its state or a view, or a state
+   * over `POKETCH_APP_STATE_CHARS`). Saved, so a replay and a reload see what the player saw; dropped when the app is
+   * taken and when its mod is updated or removed. A failure of the machine instead (a call past the browser's time
+   * limit) turns the app off for the session only (`PoketchModHost.code` gives null).
+   */
+  appsOff?: Record<Id, string>;
 }
 
 /** Decomp ROAMING_SLOT_MAX: Mesprit, Cresselia, Darkrai, Moltres, Zapdos, Articuno. */

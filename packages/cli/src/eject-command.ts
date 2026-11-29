@@ -11,6 +11,9 @@ import { ENGINE_VERSION } from '@opensinnoh/game';
 import { ejectLabel, ejectedLabels } from '@opensinnoh/script';
 import { CHECKOUT, loadWorkspace } from './workspace.ts';
 
+/** The first words of every file eject writes: `opensinnoh pack` refuses a mod whose scripts/ still holds one. */
+export const EJECTED_MARK = '// Ejected by `opensinnoh eject`';
+
 export interface Ejected {
   file: string;
   /** The label and its inner blocks. */
@@ -48,7 +51,7 @@ export function ejectToPack(label: string, packDir: string, dependencies: Record
     }
   }
   const header = [
-    `// Ejected by \`opensinnoh eject\` from ${label} (${source}). Built as it is, it overrides that label with the same`,
+    `${EJECTED_MARK} from ${label} (${source}). Built as it is, it overrides that label with the same`,
     `// script: change it, or give the labels ids in ${mod!.manifest.id}'s namespace to make a script of your own.`,
     ...(rom ? ['// From your own copy of the game: keep it on your machine, never commit or share it.'] : []),
     '',
