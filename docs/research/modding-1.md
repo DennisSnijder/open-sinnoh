@@ -298,6 +298,17 @@ Separate from Modding 1.0. What the fixture lacks for it:
   terrain. The fixture's generator writes them from code; anything larger wants a small tile and terrain tool.
 - It falls out cheaply only in part: M3's asset serving and M4's sandbox are reused; the content is the cost.
 
+**Progress.** The production path is done; the content (`packs/demo`) is its own lane. `tools/demo-pack.ts`
+copies the demo's pack folder into the build as `demo/<hash>/` (the pack layout plus `files.json`; the hash of its
+files names the folder) and serves the same paths from the dev server; `staticSource` (pack-source.ts) reads it
+with `readPackFolder`, as the dev server's packs are read, and offers the mods whose base is the demo (none yet).
+The ROM page has "Play the demo" (`?demo`), Options › Data a way back (YOUR GAME). Saves, the mods that are on, the
+new game's names and the intro skip are per base pack (`game-scope.ts`: `main:demo`, the imported game's names
+unchanged). The service worker caches the demo whole once played; `demo.gzipKB` is its size budget. The fixture
+stands in until `packs/demo` lands (`DEMO_PACK_DIR`). Tests: `static-source.test.ts`, `tools/demo-pack.test.ts`,
+`tests/browser/demo.spec.ts` (play, save, reload, CONTINUE on desktop and phone; the two games' saves kept apart),
+`pwa.spec.ts` (the demo cached once played).
+
 ## 4. Open questions (recommendation first)
 
 **Decided (owner):** the expansion is **The Fogbound Valley** (pack id and namespace `fogbound-valley`), a Celestic
