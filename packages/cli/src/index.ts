@@ -4,18 +4,24 @@
  *   test <pack> [--browser] [--replay f]... [--seed n]   run replays headless (and through the app)
  *   import <rom> --output <git-ignored dir>              build the base pack from a ROM
  *   build <pack>                                         compile the pack's scripts/*.ts to its scripts.ir
+ *   new <mod-id> [--base platinum|fixture] [--output d]  a ready-to-run mod folder (default mods/<mod-id>)
+ *   eject <label> --pack <mod>                           a label of the mod's base as TypeScript, into its scripts/
+ *   pack <mod> [--output file.zip]                       build, check and zip a mod for Options › DATA › Install a mod
  *   dev <pack>... [--port n]                             serve the app with packs (HMR on pack changes, scripts rebuilt)
  *   coverage <pack> [--zones regex]                      script ops reachable (ROM-wide, or from the zones): real, stub, unknown
  *   sweep <pack> [--zones regex] [--ticks n]             load every playable zone headless; errors and stubs per zone
  */
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { writeScripts } from './build-command.ts';
 import { checkPack, checkSummary } from './check.ts';
 import { coverageReport, coverageSummary } from './coverage.ts';
+import { ejectToPack } from './eject-command.ts';
 import { loadEngine } from './engine.ts';
 import { importRom, importSummary } from './import-command.ts';
+import { newMod } from './new-command.ts';
+import { packMod } from './pack-command.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
 import { sweepSummary, sweepZones } from './sweep.ts';
 import { testPack, testSummary } from './test-command.ts';
@@ -44,7 +50,7 @@ export function parseArgs(argv: readonly string[]): Args {
       args.dependencies[m[1]!] = m[2]!;
     } else if (a === '--replay') args.replays.push(value());
     else if (a === '--browser') args.flags.add('browser');
-    else if (a === '--seed' || a === '--port' || a === '--output' || a === '--zones' || a === '--ticks') args.values[a.slice(2)] = value();
+    else if (['--seed', '--port', '--output', '--zones', '--ticks', '--base', '--pack'].includes(a)) args.values[a.slice(2)] = value();
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
     else args.positional.push(a);
   }
@@ -57,7 +63,7 @@ function int(s: string | undefined, name: string): number | undefined {
   return Number(s);
 }
 
-const USAGE = 'usage: opensinnoh check <pack> | test <pack> [--browser] | import <rom> --output <dir> | build <pack> | dev <pack...> | coverage <pack> [--zones re] | sweep <pack> [--zones re] [--ticks n]';
+const USAGE = 'usage: opensinnoh check <pack> | test <pack> [--browser] | import <rom> --output <dir> | build <pack> | new <mod-id> [--base b] | eject <label> --pack <mod> | pack <mod> | dev <pack...> | coverage <pack> [--zones re] | sweep <pack> [--zones re] [--ticks n]';
 
 export async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -103,6 +109,28 @@ export async function main(argv: readonly string[]): Promise<number> {
       process.stderr.write(`wrote ${r.file} (${r.labels} labels)\n`);
       return 0;
     }
+    case 'new': {
+      const id = args.positional[0];
+      if (!id || args.positional.length > 1) throw new Error('usage: opensinnoh new <mod-id> [--base platinum|fixture] [--output <dir>]');
+      const r = await newMod(id, args.values.base ?? 'platinum', args.values.output);
+      process.stderr.write(`made ${relative(process.cwd(), r.dir)}: ${r.files.join(', ')}\n`);
+      return 0;
+    }
+    case 'eject': {
+      const label = args.positional[0];
+      const pack = args.values.pack;
+      if (!label || !pack || args.positional.length > 1) throw new Error('usage: opensinnoh eject <label> --pack <mod> [--dependency id=path]');
+      const r = ejectToPack(label, pack, args.dependencies);
+      process.stderr.write(`wrote ${relative(process.cwd(), r.file)} (${r.labels.length} labels from ${r.from})\n`);
+      return 0;
+    }
+    case 'pack': {
+      const pack = args.positional[0];
+      if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh pack <mod> [--output file.zip] [--dependency id=path]');
+      const r = await packMod(pack, args.dependencies, args.values.output);
+      process.stderr.write(`wrote ${relative(process.cwd(), r.file)} (${r.files.length} files, ${(r.bytes / 1024).toFixed(1)} kB): ${r.files.join(', ')}\n`);
+      return 0;
+    }
     case 'coverage': {
       const pack = args.positional[0];
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh coverage <pack> [--zones regex]');
@@ -143,7 +171,8 @@ export async function main(argv: readonly string[]): Promise<number> {
 // Run as a script (a file URL on every OS: `file:///D:/…` on Windows).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then(
-    (code) => process.exit(code),
+    // Exit once stdout has drained: a pipe takes large JSON (check on Platinum) in several writes.
+    (code) => process.stdout.write('', () => process.exit(code)),
     (e: Error) => {
       process.stderr.write(`opensinnoh: ${e.message}\n`);
       process.exit(1);

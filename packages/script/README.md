@@ -90,6 +90,10 @@ fixture:Quest_Healer/3::
   end
 ```
 
+To start from a script of the game, `pnpm opensinnoh eject <label> --pack <mod>` writes it as a module of builder
+calls (`ejectLabel`: one call per IR command, compiling back to the same IR). The modder's guide is
+[docs/modding.md](../../docs/modding.md).
+
 `test/fixture/scripts/` is the whole fixture pack's `scripts.ir` written this way (it compiles to the same IR).
 The op methods are generated: after the VM's `commands.json`, `ref-operands.ts` or `engine-ops.ts` changes, run
 `pnpm tsx packages/script/tools/gen-ops.ts`.

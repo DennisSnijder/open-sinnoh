@@ -1,5 +1,7 @@
 # Development tools
 
+Making mods (the `opensinnoh new`, `dev`, `check`, `eject` and `pack` commands): [modding.md](modding.md).
+
 ## Developer tools overlay
 
 On the dev server, add `?debug=1` (or `&debug=1` after other URL options) to show the plain **Developer
