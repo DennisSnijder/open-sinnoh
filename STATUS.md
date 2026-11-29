@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.50.3, importer `platinum-114`, HeartGold follower add-on `hgss-followers-4`.
+Versions: contracts 0.50.5, importer `platinum-114`, HeartGold follower add-on `hgss-followers-4`.
 
 ## Works
 
@@ -51,7 +51,8 @@ Versions: contracts 0.50.3, importer `platinum-114`, HeartGold follower add-on `
 
 - The TV's group and link segments.
 - Wireless and Wi-Fi features: they answer as "no connection".
-- Mods beyond the current pack format (no editor or mod tooling yet).
+- Mods beyond the current pack format (no editor or mod tooling yet). The Fogbound Valley expansion is a skeleton:
+  its new map and the way in and out, no quest yet.
 - HeartGold and SoulSilver as games (only the follower sprites are imported from HeartGold).
 
 ## Tests

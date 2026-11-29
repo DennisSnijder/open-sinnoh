@@ -779,11 +779,22 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Mods
 
-- **Original mods only** ship in the app build (`packs/platinum-demo`: JSON Patches and new text records,
-  no ROM content). Dev-served mods replace bundled ones with the same id.
+- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`: JSON Patches and
+  new records, no ROM content). Dev-served mods replace bundled ones with the same id.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
 - **A mod change restarts from the last save** when the new pack set accepts it.
+- **One namespace per mod.** A pack with a `base` adds records and labels only under its own id
+  (`fogbound-valley:…`); it may replace, patch, remove or override anything. The loader refuses anything else, so a
+  mod's flags and vars never clash with the base game's or another mod's, and a save can tell what belongs to it.
+- **Script operands that name a record take refs.** A zone, species, item or trainer operand (`warp`, the bag ops,
+  `give_pokemon`, the static and trainer battles) is a ref (`map(x:ZONE)`) or a number looked up by `sourceIndex`,
+  through one helper (`Runner.record`), so a mod's own records, which have no `sourceIndex`, are reachable and the
+  ROM's scripts keep their numbers.
+- **The first expansion reuses whole ROM chunks by id.** `packs/fogbound-valley` builds its zone from a ROM chunk
+  (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
+  empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until
+  original geometry exists (docs/research/modding-1.md, M5).
 
 ## Testing
 
