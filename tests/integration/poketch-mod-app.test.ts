@@ -1,0 +1,136 @@
+/**
+ * Mod Pokétch apps (contracts `PoketchAppRecord`, 0.54.0) end to end on the fixture: demo-mod's Tally runs in the
+ * sandbox through the real game, Pokétch and replay runner (`packs/demo-mod/poketch/tally.replay`, twice from one seed,
+ * with a save round trip); its state is saved; the same inputs give the same views over 1,000 ticks; an app that fails
+ * is turned off with a notice while the game goes on; the committed `.js` modules are the builds of their `.ts`.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Id } from '@opensinnoh/core';
+import type { PoketchAppRecord } from '@opensinnoh/contracts';
+import { createBattle } from '@opensinnoh/battle';
+import { createGame, gameDriver, runReplay, saveFromJson, saveToJson, type Game } from '@opensinnoh/game';
+import { createApp, createPoketch } from '@opensinnoh/menus';
+import { createScriptRunner } from '@opensinnoh/vm';
+import { createWorld } from '@opensinnoh/world';
+import { PACKS_DIR, readPack } from '../../packages/game/test/packs.ts';
+import { buildPoketchApp, poketchAppSources } from '../../tools/build-poketch-apps.ts';
+
+const TALLY = 'demo-mod:APP_TALLY' as Id;
+const WATCH = 'fixture:POKETCH_APPID_DIGITALWATCH' as Id;
+const packs = [readPack('fixture'), readPack('demo-mod')];
+/** Pack files by AssetRef, from the packs folder; `override` replaces a file's text. */
+const files = (override: Record<string, string> = {}) => async (ref: Id) => override[ref] ?? readFileSync(join(PACKS_DIR, ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)), 'utf8');
+
+async function game(override: Record<string, string> = {}, failed: string[] = []): Promise<Game> {
+  const g = createGame({ packs, createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, now: () => '1970-01-01T00:00:00.000Z', modFiles: files(override), modAppFailed: (app: PoketchAppRecord, e) => failed.push(`${app.name}: ${e.message}`) });
+  await g.loadModCode();
+  return g;
+}
+
+/** A game with the Digital Watch and Tally given, Tally shown, standing in the town. */
+async function withTally(override: Record<string, string> = {}, failed: string[] = []): Promise<Game> {
+  const g = await game(override, failed);
+  for (let i = 0; i < 600 && !g.canSave(); i++) g.advance(1);
+  const s = g.save();
+  Object.assign(s.state.poketch, { enabled: true, apps: [WATCH, TALLY], current: TALLY });
+  Object.assign(s.state.player, { zone: 'fixture:TOWN', x: 20, z: 25 });
+  s.state.objects = [];
+  g.load(s, 'arrival');
+  g.advance(10);
+  return g;
+}
+
+const tap = (g: Game, x: number, y: number) => {
+  g.touch(x, y);
+  g.advance(2);
+  g.untouch();
+  g.advance(2);
+};
+
+describe('mod Pokétch apps', () => {
+  it('tally.replay: switching to the app, taps, the saved state and a reload, twice from one seed', async () => {
+    const g = await game();
+    const r = await runReplay(gameDriver(g), readFileSync(join(PACKS_DIR, 'demo-mod/poketch/tally.replay'), 'utf8'), { registries: g.registries, seed: 1, name: 'tally.replay' });
+    expect(r.error).toBeUndefined();
+    expect(r).toMatchObject({ ok: true, determinism: 'identical' });
+  });
+
+  it('keeps its state in the save: a fresh game loads it and the app goes on from there', async () => {
+    const g = await withTally();
+    tap(g, 100, 120);
+    tap(g, 100, 120);
+    expect(g.poketch()!.info).toMatchObject({ taps: 2 });
+    const json = saveToJson(g.save());
+    const other = await game();
+    other.load(saveFromJson(json));
+    other.advance(10);
+    expect(other.poketch()!.info).toMatchObject({ taps: 2 });
+    tap(other, 100, 120);
+    expect(other.state.poketch.appState).toEqual({ [TALLY]: { taps: 3, pressed: false, steps: 0, hp: '' } });
+  });
+
+  it('gives the same views for the same inputs over 1,000 ticks, in two sandboxes', async () => {
+    const run = async () => {
+      const g = await withTally();
+      const views: string[] = [];
+      for (let t = 0; t < 1000; t++) {
+        if (t % 7 === 0) g.touch(80 + (t % 60), 110 + (t % 30));
+        if (t % 7 === 3) g.untouch();
+        g.advance(1);
+        views.push(JSON.stringify(g.poketch()));
+      }
+      return views;
+    };
+    const [a, b] = [await run(), await run()];
+    expect(b).toEqual(a);
+    expect(JSON.parse(a.at(-1)!).info.taps).toBeGreaterThan(100);
+  });
+
+  it('turns an app that fails off with a notice; the game and the other apps go on', async () => {
+    const failed: string[] = [];
+    // A step that throws once two taps are counted.
+    const tally = readFileSync(join(PACKS_DIR, 'demo-mod/poketch/tally.js'), 'utf8').replace('export function step(s, input) {', 'export function step(s, input) {\n    if (s.taps === 2) throw new Error("the lantern went out");');
+    const g = await withTally({ 'demo-mod:poketch/tally.js': tally }, failed);
+    tap(g, 100, 120);
+    expect(failed).toEqual([]);
+    tap(g, 100, 120);
+    expect(failed).toEqual([expect.stringMatching(/^Tally: mod demo-mod:APP_TALLY: step threw: Error: the lantern went out/)]);
+    // The LCD says so; the state stays as the last good step left it; the game ticks on and the side button still changes apps.
+    expect(g.poketch()!.info).toEqual({ app: 'Tally', off: true });
+    expect(g.state.poketch.appState).toEqual({ [TALLY]: { taps: 2, pressed: true, steps: 0, hp: '' } });
+    const tick = g.state.tick;
+    g.advance(30);
+    expect(g.state.tick).toBe(tick + 30);
+    tap(g, 240, 64);
+    g.advance(20);
+    expect(g.state.poketch.current).toBe(WATCH);
+    expect(failed).toHaveLength(1);
+    // A new game tries it again.
+    g.reset(1);
+    expect(failed).toHaveLength(1);
+  });
+
+  it('turns off an app whose view is not a drawable, or whose module does not load', async () => {
+    const failed: string[] = [];
+    const bad = readFileSync(join(PACKS_DIR, 'demo-mod/poketch/tally.js'), 'utf8').replace("targets: [BUTTON],", "targets: [BUTTON], icons: [],");
+    const g = await withTally({ 'demo-mod:poketch/tally.js': bad }, failed);
+    expect(g.poketch()!.info).toEqual({ app: 'Tally', off: true });
+    expect(failed).toEqual(['Tally: view() returned a bad view.icons: expected one of the fields fill, bg, blits, bitmap, sprites, text, targets, info, backlight']);
+    const broken: string[] = [];
+    await withTally({ 'demo-mod:poketch/tally.js': 'export function (' }, broken);
+    expect(broken).toEqual([expect.stringMatching(/^Tally: mod demo-mod:APP_TALLY: <module> threw: SyntaxError/)]);
+  });
+
+  it('runs before its code is loaded only loudly', async () => {
+    const g = createGame({ packs, createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1 });
+    await expect(g.loadModCode()).rejects.toThrow(/cannot read mod files \(GameOptions\.modFiles\)/);
+  });
+
+  it('the committed .js modules are the builds of their .ts (pnpm build:poketch-apps)', () => {
+    const apps = poketchAppSources();
+    expect(apps.length).toBeGreaterThan(0);
+    for (const app of apps) expect(readFileSync(app.js, 'utf8'), app.js).toBe(buildPoketchApp(readFileSync(app.ts, 'utf8'), app.ts));
+  });
+});
