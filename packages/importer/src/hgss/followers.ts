@@ -1,7 +1,7 @@
 /**
- * The optional HeartGold/SoulSilver follower add-on (docs/research/hgss-import.md §3; docs/decisions.md):
- * from the player's own HGSS ROM, every species' follower set as a separate `hgss-followers` pack for a
- * Platinum game. The follower art and parameters are read, and HGSS's follower talk (follower-talk.ts); HGSS's maps and scripts are not.
+ * The optional HeartGold/SoulSilver asset pack (docs/research/hgss-import.md §3; docs/decisions.md; docs/modding.md
+ * › Asset packs): from the player's own HGSS ROM, an add-on pack `hgss` beside a Platinum game that mods may depend on.
+ * Today it holds every species' follower set. The follower art and parameters are read, and HGSS's follower talk (follower-talk.ts); HGSS's maps and scripts are not.
  *
  * Inputs, all checked: the whole-ROM SHA-1 (nds `HGSS_ROMS`), three lookup tables in the decompressed ARM9
  * (by offset and SHA-1, measured on HeartGold US 1.0), the mmodel archive's 566 follower sets and their
@@ -27,9 +27,18 @@ import { importHgssPlayer } from './player.ts';
 
 export class HgssImportError extends Error {}
 
-/** Bump when the add-on's output changes (records, assets, layout): cached add-on imports are then redone. */
-export const HGSS_FOLLOWERS_VERSION = 'hgss-followers-5';
-export const HGSS_FOLLOWERS_PACK = 'hgss-followers';
+/**
+ * Bump when the asset pack's output changes (records, assets, layout): cached imports of it are then redone. Before
+ * `hgss-6` the pack was `hgss-followers` (versions `hgss-followers-1` to `-5`).
+ */
+export const HGSS_VERSION = 'hgss-6';
+/** The asset pack's id, its records' namespace. */
+export const HGSS_PACK = 'hgss';
+/**
+ * Its manifest: an add-on (mods depend on it with `"hgss": "^1.0.0"`) and cosmetic (saves ignore it). `version` is the
+ * pack's for mods: a minor bump adds records, a major one changes or removes some.
+ */
+export const HGSS_MANIFEST = { id: HGSS_PACK, name: 'HeartGold/SoulSilver assets', version: '1.0.0', engine: '^1.0.0', dependencies: { platinum: '*' }, loadAfter: [], cosmetic: true, addon: true } satisfies PackData['manifest'];
 
 const SPECIES = 493;
 const SETS = 566;
@@ -131,7 +140,7 @@ export interface HgssFollowersResult {
 }
 
 /**
- * Imports the follower add-on. `speciesOf(n)` is the species translator: the Platinum species id of
+ * Imports the asset pack. `speciesOf(n)` is the species translator: the Platinum species id of
  * National Pokédex number n (1–493). Throws for any ROM but the pinned editions, and on any table, set or
  * sequence that is not what was measured.
  */
@@ -168,7 +177,14 @@ export async function importHgssFollowers(
   const animations: BillboardSprite['animations'] = {};
   for (const dir of DIRECTIONS) animations[`stand-${dir}`] = animations[`walk-${dir}`] = frames[dir];
 
-  const ns = HGSS_FOLLOWERS_PACK;
+  const ns = HGSS_PACK;
+  // A set's name: its species, form and gender, as modders name it (`hgss:SPRITE_FOLLOWER_DRAGONITE`, `…_FORM_1`, `…_FEMALE`).
+  const nameOf = new Map(
+    sets.map((x) => {
+      const species = speciesOf(x.species);
+      return [x.set, `${species.slice(species.indexOf(':') + 1).replace(/^SPECIES_/, '')}${x.form ? `_FORM_${x.form}` : ''}${x.female ? '_FEMALE' : ''}`];
+    }),
+  );
   const assets = new Map<string, Uint8Array>();
   const sprites: BillboardSprite[] = [];
   for (let s = 0; s < SETS; s++) {
@@ -185,21 +201,20 @@ export async function importHgssFollowers(
       const a = atlas(tex0, palette);
       const path = `followers/${s}${suffix.toLowerCase()}.png`;
       assets.set(path, a.png);
-      sprites.push({ id: asId(`${ns}:SPRITE_FOLLOWER_${s}${suffix}`), sourceIndex: MMODEL.first + s, atlas: asId(`${ns}:${path}`), frameSize: size, frameCount: 8, animations });
+      sprites.push({ id: asId(`${ns}:SPRITE_FOLLOWER_${nameOf.get(s)!}${suffix}`), sourceIndex: MMODEL.first + s, atlas: asId(`${ns}:${path}`), frameSize: size, frameCount: 8, animations });
     }
   }
   onProgress('followers', SETS, SETS);
   const baseSet = new Map(sets.filter((x) => x.form === 0 && !x.female).map((x) => [x.species, x.set]));
   const followers: FollowerSprite[] = sets.map((x) => {
-    const species = speciesOf(x.species);
-    const name = species.slice(species.indexOf(':') + 1).replace(/^SPECIES_/, '');
+    const name = nameOf.get(x.set)!;
     return {
-      id: asId(`${ns}:FOLLOWER_${name}${x.form ? `_FORM_${x.form}` : ''}${x.female ? '_FEMALE' : ''}`),
-      species,
+      id: asId(`${ns}:FOLLOWER_${name}`),
+      species: speciesOf(x.species),
       form: x.form,
       ...(x.female ? { gender: 'female' as const } : {}),
-      sprite: asId(`${ns}:SPRITE_FOLLOWER_${x.set}`),
-      shiny: asId(`${ns}:SPRITE_FOLLOWER_${x.set}_SHINY`),
+      sprite: asId(`${ns}:SPRITE_FOLLOWER_${name}`),
+      shiny: asId(`${ns}:SPRITE_FOLLOWER_${name}_SHINY`),
       size: params[baseSet.get(x.species)!]![1] !== 0 ? 'large' : 'small',
       animation: 'loop',
     };
@@ -213,7 +228,7 @@ export async function importHgssFollowers(
   for (const [path, png] of player.assets) assets.set(path, png);
   sprites.push(...player.sprites);
   const pack: PackData = {
-    manifest: { id: ns, name: `Following Pokémon from ${rom.name} (imported from your ROM)`, version: '1.0.0', engine: '^1.0.0', dependencies: { platinum: '*' }, loadAfter: [], cosmetic: true },
+    manifest: { ...HGSS_MANIFEST, dependencies: { ...HGSS_MANIFEST.dependencies }, loadAfter: [] },
     registries: { sprites: sprites as unknown as RegistryRecord[], followers: followers as unknown as RegistryRecord[], followerTalk: [talk.record] as unknown as RegistryRecord[] },
     scripts: { labels: {} },
     patches: [],
