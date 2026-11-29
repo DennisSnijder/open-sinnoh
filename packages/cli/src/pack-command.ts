@@ -10,6 +10,7 @@ import { zipSync } from 'fflate';
 import { REGISTRIES } from '@opensinnoh/contracts';
 import { loadGamePacks, recordRefs } from '@opensinnoh/game';
 import { writeScripts } from './build-command.ts';
+import { EJECTED_MARK } from './eject-command.ts';
 import { checkPack } from './check.ts';
 import { writePoketchApps } from './poketch-build.ts';
 import { CHECKOUT, loadWorkspace } from './workspace.ts';
@@ -27,15 +28,26 @@ export interface Packed {
   overrides: string[];
 }
 
-/** Files under a folder, as paths relative to the mod. */
-function filesUnder(root: string, path: string): string[] {
-  const full = join(root, path);
-  if (!statSync(full).isDirectory()) return [path];
-  return readdirSync(full).flatMap((f) => (f.startsWith('.') ? [] : filesUnder(root, posix.join(path, f))));
+/** The mod's own `.ts` files under scripts/, as paths relative to the mod. */
+function scriptFiles(dir: string, path = 'scripts'): string[] {
+  const full = join(dir, path);
+  if (!existsSync(full)) return [];
+  if (!statSync(full).isDirectory()) return path.endsWith('.ts') ? [path] : [];
+  return readdirSync(full).flatMap((f) => scriptFiles(dir, posix.join(path, f)));
+}
+
+/** A path a record names in the mod (`<id>:<path>`): one file inside it, never `.`, `..` or a folder. */
+function namedFile(dir: string, ref: string, path: string): string {
+  if (path.split('/').some((part) => part === '' || part === '.' || part === '..')) throw new Error(`${ref} is not a path of a file in the mod (no ".", ".." or empty parts)`);
+  if (existsSync(join(dir, path)) && !statSync(join(dir, path)).isFile()) throw new Error(`${ref} names a folder: a record names one file`);
+  return path;
 }
 
 export async function packMod(packDir: string, dependencies: Record<string, string> = {}, output?: string): Promise<Packed> {
   const dir = resolve(packDir);
+  // A script eject wrote is the game's (your ROM's, for platinum): never in a mod. Rewritten as your own, it loses the mark.
+  const ejected = scriptFiles(dir).filter((f) => readFileSync(join(dir, f), 'utf8').startsWith(EJECTED_MARK));
+  if (ejected.length) throw new Error(`${ejected.join(', ')} ${ejected.length === 1 ? 'was' : 'were'} written by opensinnoh eject: a mod may hold only scripts you wrote. Write your own from it (and drop its first line), or take it out of scripts/: docs/modding.md#rom-content-what-you-may-never-share`);
   if (existsSync(join(dir, 'scripts'))) await writeScripts(dir);
   writePoketchApps(dir);
   const check = checkPack(dir, dependencies);
@@ -57,7 +69,7 @@ export async function packMod(packDir: string, dependencies: Record<string, stri
   for (const registry of REGISTRIES) {
     for (const record of registries[registry].values()) {
       for (const use of recordRefs(registry, record as never)) {
-        if (use.to === 'assets' && use.id.startsWith(`${id}:`)) for (const f of filesUnder(dir, use.id.slice(id.length + 1))) files.add(f);
+        if (use.to === 'assets' && use.id.startsWith(`${id}:`)) files.add(namedFile(dir, use.id, use.id.slice(id.length + 1)));
       }
     }
   }

@@ -13,6 +13,7 @@ import { createGame, gameDriver, runReplay } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { loadSandboxEngine } from '@opensinnoh/sandbox';
 import { romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
@@ -53,6 +54,7 @@ describe.skipIf(!romPath)('the Mist Compass (OPENSINNOH_NDS_ROM)', () => {
       seed: 1,
       now: () => '2026-01-01T00:00:00.000Z',
       modFiles: async (ref) => readFileSync(join(modDir, ref.slice(`${MOD}:`.length)), 'utf8'),
+      modSandbox: loadSandboxEngine,
       modAppFailed: (app, e) => {
         throw new Error(`${app.id} failed: ${e.message}`);
       },

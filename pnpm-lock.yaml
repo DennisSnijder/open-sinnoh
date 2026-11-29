@@ -41,6 +41,9 @@ importers:
       '@opensinnoh/nds':
         specifier: workspace:*
         version: link:packages/nds
+      '@opensinnoh/sandbox':
+        specifier: workspace:*
+        version: link:packages/sandbox
       '@opensinnoh/script':
         specifier: workspace:*
         version: link:packages/script
@@ -128,6 +131,9 @@ importers:
       '@opensinnoh/render':
         specifier: workspace:*
         version: link:../render
+      '@opensinnoh/sandbox':
+        specifier: workspace:*
+        version: link:../sandbox
       '@opensinnoh/text':
         specifier: workspace:*
         version: link:../text
@@ -194,6 +200,9 @@ importers:
       '@opensinnoh/menus':
         specifier: workspace:*
         version: link:../menus
+      '@opensinnoh/sandbox':
+        specifier: workspace:*
+        version: link:../sandbox
       '@opensinnoh/script':
         specifier: workspace:*
         version: link:../script

@@ -130,6 +130,7 @@ class Poketch implements PoketchModel {
         if (--this.phase.t <= 0) this.open();
         break;
     }
+    this.app!.model.settle?.();
   }
 
   /** Decomp: a side button press (TAP, or UP held) starts an app change; more presses skip apps (the counter). */

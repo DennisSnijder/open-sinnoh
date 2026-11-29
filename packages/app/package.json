@@ -13,6 +13,7 @@
     "@opensinnoh/menus": "workspace:*",
     "@opensinnoh/nds": "workspace:*",
     "@opensinnoh/render": "workspace:*",
+    "@opensinnoh/sandbox": "workspace:*",
     "@opensinnoh/text": "workspace:*",
     "@opensinnoh/ui": "workspace:*",
     "@opensinnoh/vm": "workspace:*",

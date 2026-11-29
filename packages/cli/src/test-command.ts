@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { CountingStubLog, createGame, failedReplay, gameDriver, loadGamePacks, runReplay, type ReplayResult } from '@opensinnoh/game';
 import type { Engine } from './engine.ts';
+import { loadSandboxEngine } from '@opensinnoh/sandbox';
 import { fileReplayResolver, loadWorkspace, readAsset, replayFiles } from './workspace.ts';
 
 export interface ReplayRun extends ReplayResult {
@@ -41,7 +42,7 @@ export async function testPack(options: TestOptions): Promise<TestResult> {
     const name = relative(process.cwd(), resolve(file));
     try {
       // A mod's Pokétch apps read their code from the pack folders.
-      const game = createGame({ packs: ws.packs, ...engine, seed, log, modFiles: async (ref) => readAsset(ws, ref) });
+      const game = createGame({ packs: ws.packs, ...engine, seed, log, modFiles: async (ref) => readAsset(ws, ref), modSandbox: loadSandboxEngine });
       await game.loadModCode();
       const r = await runReplay(gameDriver(game), readFileSync(file, 'utf8'), { registries: game.registries, seed, name, resolve: fileReplayResolver });
       results.push({ file: name, mode: 'node', ...r, stubs: log.report() });

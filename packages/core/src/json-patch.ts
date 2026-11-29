@@ -98,6 +98,8 @@ function remove(doc: JsonValue, pointer: string): { doc: JsonValue; removed: Jso
 export function applyPatch(input: JsonValue, ops: readonly PatchOp[]): JsonValue {
   let doc = clone(input);
   ops.forEach((op, index) => {
+    if (typeof op !== 'object' || op === null || typeof op.op !== 'string' || typeof op.path !== 'string' || ((op.op === 'move' || op.op === 'copy') && typeof (op as { from?: unknown }).from !== 'string'))
+      throw new PatchError(`patch op #${index} must be an object with a string op and path (and from for move and copy)`);
     try {
       switch (op.op) {
         case 'add':

@@ -58,6 +58,7 @@
     "@opensinnoh/importer": "workspace:*",
     "@opensinnoh/menus": "workspace:*",
     "@opensinnoh/nds": "workspace:*",
+    "@opensinnoh/sandbox": "workspace:*",
     "@opensinnoh/script": "workspace:*",
     "@opensinnoh/services": "workspace:*",
     "@opensinnoh/ui": "workspace:*",

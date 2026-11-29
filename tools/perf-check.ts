@@ -53,7 +53,7 @@ const kB = (n: number) => Math.round(n / 100) / 10;
 /**
  * The built app's JS (Vite's `dist`): the ROM page's JS is what index.html loads before any dynamic import (its
  * entry and the entry's static imports, transitively); the import worker is its own; the error-report chunk
- * (Sentry, loaded only when the player allows reports) is its own, as is the mod sandbox (QuickJS: its chunk, the
+ * (Sentry, loaded only when the player allows reports) is its own, as is the mod sandbox (QuickJS: its chunk, its Worker, the
  * Emscripten loader and the .wasm, loaded only when a mod has a Pokétch app); the game is every other JS file the app
  * can load (the lazy battle engine and the audio worklet included). gzip -9 kB.
  */

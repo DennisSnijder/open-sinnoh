@@ -9,7 +9,7 @@
  */
 import { unzipSync } from 'fflate';
 import { PackError, readPackFolder, satisfies, type PackData } from '@opensinnoh/core';
-import { loadGamePacks, recordRefs } from '@opensinnoh/game';
+import { checkReferences, loadGamePacks, recordRefs, type GamePacks } from '@opensinnoh/game';
 import { REGISTRIES } from '@opensinnoh/contracts';
 import { resolvePackPath } from '@opensinnoh/render';
 import { S } from './strings/index.ts';
@@ -30,6 +30,8 @@ export class ModRefused extends Error {
 
 /** The largest mod a player can install (all of its files, unpacked). */
 export const MAX_MOD_MB = 256;
+/** The most files a mod's .zip may hold (directory entries and left-out files count). */
+export const MAX_MOD_FILES = 10_000;
 
 /** The pack folder's own files (core `readPackFolder`); everything else is an asset. */
 const PACK_FILES = new Set(['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir']);
@@ -69,13 +71,27 @@ function rooted(entries: Iterable<[string, Uint8Array]>): Map<string, Uint8Array
   return new Map([...files].map(([p, d]) => [p.slice(top!.length + 1), d]));
 }
 
-/** A .zip's files. */
+/**
+ * A .zip's files. The sizes its directory declares are summed and the entries counted before anything is inflated, so
+ * a small file that unpacks to gigabytes (a zip bomb) is refused first; fflate inflates each entry into a buffer of its
+ * declared size, so an entry cannot unpack to more than it declares.
+ */
 export function zipFiles(zip: Uint8Array): Map<string, Uint8Array> {
   if (zip.byteLength > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
   let entries: Record<string, Uint8Array>;
+  let declared = 0;
+  let count = 0;
   try {
-    entries = unzipSync(zip);
-  } catch {
+    entries = unzipSync(zip, {
+      filter: (file) => {
+        if (++count > MAX_MOD_FILES) refuse(S.mods.tooManyFiles(MAX_MOD_FILES));
+        declared += file.originalSize;
+        if (declared > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
+        return true;
+      },
+    });
+  } catch (e) {
+    if (e instanceof ModRefused) throw e;
     return refuse(S.mods.notZip);
   }
   return rooted(Object.entries(entries));
@@ -123,6 +139,10 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   if (target.bundled.includes(id)) refuse(S.mods.bundled(name));
   if (target.packs.some((p) => p.manifest.id === id)) refuse(S.mods.badManifest(`its id ${id} is the id of a pack this game runs`));
 
+  // A mod builds on its base game and add-ons only, never on another mod (mods come and go one by one).
+  const missing = Object.keys(pack.manifest.dependencies).filter((d) => !target.packs.some((p) => p.manifest.id === d));
+  if (missing.length) refuse(S.mods.needsPack(name, missing.join(', ')));
+
   // Everything the game checks when it loads the mod: records, patches, labels, the namespace rule, dependencies.
   let loaded;
   try {
@@ -131,9 +151,20 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
     if (!(e instanceof PackError)) throw e;
     const detail = e.message.replace(new RegExp(`^${id}: `), '');
     if (detail.includes("outside the mod's namespace")) refuse(S.mods.namespace(name, detail));
-    if (detail.includes('requires missing pack') || detail.includes(' requires ')) refuse(S.mods.needsPack(name, detail.replace(new RegExp(`^${id} `), '')));
+    if (detail.includes(' requires ')) refuse(S.mods.badManifest(detail));
     return refuse(S.mods.badData(name, detail));
   }
+  // Every reference resolves as `opensinnoh check` sees it: what the mod adds or changes names nothing the game lacks.
+  // Only the errors the mod brings count (the base game's own data is checked by its import).
+  const game = loadGamePacks(target.packs);
+  const errors = (g: GamePacks) => checkReferences(g).filter((d) => d.severity === 'error').map((d) => `${d.location}: ${d.message}`);
+  const before = new Set(errors(game));
+  const broken = errors(loaded).filter((d) => !before.has(d));
+  if (broken.length) refuse(S.mods.brokenRefs(name, broken.slice(0, 3).join('; ')));
+  // A file of another pack is named only as the game's own records name it: the import has those, and nothing else
+  // of the game can be checked here.
+  const gameFiles = new Set<string>();
+  for (const registry of REGISTRIES) for (const record of game.registries[registry].values()) for (const use of recordRefs(registry, record as never)) if (use.to === 'assets') gameFiles.add(use.id);
   const own = `${id}:`;
   const apps = new Set([...loaded.registries.poketchApps.values()].filter((a) => a.code.startsWith(own)).map((a) => a.code.slice(own.length)));
   const assets = new Map([...files].filter(([path]) => !PACK_FILES.has(path) && (!path.endsWith('.js') || apps.has(path))));
@@ -141,7 +172,10 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   for (const registry of REGISTRIES) {
     for (const record of loaded.registries[registry].values()) {
       for (const use of recordRefs(registry, record as never)) {
-        if (use.to === 'assets' && use.id.startsWith(own) && !assets.has(use.id.slice(own.length))) refuse(S.mods.missingFile(name, use.id.slice(own.length)));
+        if (use.to !== 'assets') continue;
+        if (use.id.startsWith(own)) {
+          if (!assets.has(use.id.slice(own.length))) refuse(S.mods.missingFile(name, use.id.slice(own.length)));
+        } else if (!gameFiles.has(use.id)) refuse(S.mods.gameFile(name, use.id));
       }
     }
   }

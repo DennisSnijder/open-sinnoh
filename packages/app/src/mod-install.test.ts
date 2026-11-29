@@ -5,7 +5,7 @@ import { loadGamePacks, ENGINE_VERSION } from '@opensinnoh/game';
 import { readPack } from '../../game/test/packs.ts';
 import { characterGltf, MOD_ID, modFiles, modManifest, modZip } from '../../../tests/fixtures/mod.ts';
 import { assetsFromUrls } from './bundled-mods.ts';
-import { checkMod, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
+import { checkMod, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
 import { openModsDb } from './mods-db.ts';
 import { bundledAsset, installedMods, modSource } from './pack-source.ts';
 import { strings } from './strings/index.ts';
@@ -67,6 +67,22 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => zipFiles(big))).toBe(S.mods.tooLarge(MAX_MOD_MB));
   });
 
+  it('refuses a zip bomb from the sizes its directory declares, before inflating anything, and too many files', () => {
+    // A small zip whose entries declare more than MAX_MOD_MB unpacked (the central directory's uncompressed size, at 24).
+    const zip = modZip({ ...modFiles(), 'a.png': new Uint8Array(1000), 'b.png': new Uint8Array(1000) });
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    let declared = 0;
+    for (let at = 0; at + 46 <= zip.byteLength; at++) {
+      if (view.getUint32(at, true) !== 0x02014b50) continue;
+      view.setUint32(at + 24, 0x7fffffff, true);
+      declared++;
+    }
+    expect(declared).toBe(7);
+    expect(refusal(() => zipFiles(zip))).toBe(S.mods.tooLarge(MAX_MOD_MB));
+    const many = Object.fromEntries(Array.from({ length: MAX_MOD_FILES + 1 }, (_, i) => [`f/${i}.png`, new Uint8Array(0)]));
+    expect(refusal(() => zipFiles(modZip({ ...modFiles(), ...many })))).toBe(S.mods.tooManyFiles(MAX_MOD_FILES));
+  });
+
   it('refuses a bad manifest, a mod for another game, a wrong engine range, and a bundled mod id', () => {
     expect(refusal(() => checkMod(files({}, modManifest({ version: 'one' })), target))).toBe(S.mods.badManifest('version must be x.y.z'));
     expect(refusal(() => checkMod(files({ 'pack.json': strToU8('{') }), target))).toMatch(/^Its pack\.json is not right: /);
@@ -76,7 +92,23 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => checkMod(files({}, modManifest({ engine: '^0.1.0' })), target))).toBe(S.mods.engine('Lantern folk', '^0.1.0', '1.0.0'));
     expect(refusal(() => checkMod(files({}, modManifest({ engine: 'soon' })), target))).toBe(S.mods.badManifest('engine "soon" is not a version range'));
     expect(refusal(() => checkMod(files({}, modManifest({ id: 'demo-mod' })), target))).toBe(S.mods.bundled('Lantern folk'));
-    expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '^0.1.0', other: '*' } })), target))).toBe(S.mods.needsPack('Lantern folk', 'requires missing pack other'));
+    expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '^0.1.0', other: '*' } })), target))).toBe(S.mods.needsPack('Lantern folk', 'other'));
+  });
+
+  it('refuses malformed pack files with the reason, never a raw error', () => {
+    const bad = (file: string, value: unknown) => refusal(() => checkMod(files({ [file]: json(value) }), target));
+    expect(bad('data.json', [])).toBe(S.mods.badFile('data.json: must be an object of registry names to record lists'));
+    expect(bad('data.json', { flags: [null] })).toBe(S.mods.badFile('data.json: flags[0] must be a record with a string id'));
+    expect(bad('data.json', { flags: [{ id: 7 }] })).toBe(S.mods.badFile('data.json: flags[0] must be a record with a string id'));
+    expect(bad('patches.json', {})).toBe(S.mods.badFile('patches.json: must be an array'));
+    expect(bad('patches.json', [{ registry: 'models', id: 'fixture:MODEL_TABLE' }])).toBe(S.mods.badFile('patches.json: [0] must be a patch {registry: string, id: string, operations: array}'));
+    expect(bad('remove.json', [null])).toBe(S.mods.badFile('remove.json: [0] must be a removal {registry: string, id: string}'));
+    expect(bad('patches.json', [{ registry: 'models', id: 'fixture:MODEL_TABLE', operations: [null] }])).toBe(
+      S.mods.badData('Lantern folk', 'patch of models fixture:MODEL_TABLE: patch op #0 must be an object with a string op and path (and from for move and copy)'),
+    );
+    expect(bad('patches.json', [{ registry: 'models', id: 'fixture:MODEL_TABLE', operations: [{ op: 'test', path: '/gltf', value: 'x' }] }])).toBe(
+      S.mods.badData('Lantern folk', 'patch of models fixture:MODEL_TABLE: patch op #0 (test /gltf): test failed at "/gltf"'),
+    );
   });
 
   it("refuses records outside the mod's namespace, data the game rejects, and files its records or models name but it lacks", () => {
@@ -87,6 +119,42 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => checkMod(files({ 'data.json': data([{ id: 'lantern-folk:MODEL_X', gltf: 7 }]) }), target))).toMatch(/^Lantern folk's data does not fit this game: models lantern-folk:MODEL_X: gltf: /);
     expect(refusal(() => checkMod(files({ 'data.json': data([{ id: 'lantern-folk:MODEL_X', gltf: 'lantern-folk:models/gone.gltf' }]) }), target))).toBe(S.mods.missingFile('Lantern folk', 'models/gone.gltf'));
     expect(refusal(() => checkMod(files({ 'models/character.bin': null }), target))).toBe(S.mods.missingFile('Lantern folk', 'models/character.bin'));
+  });
+
+  it('refuses what would leave the game naming something it lacks: dangling refs, removed base records, a bad form, unused game files', () => {
+    const withData = (edit: Record<string, unknown[]>) => {
+      const data = JSON.parse(new TextDecoder().decode(modFiles()['data.json']!)) as Record<string, unknown[]>;
+      return files({ 'data.json': json({ ...data, ...edit }) });
+    };
+    const encounter = (e: Record<string, unknown>) => withData({ staticEncounters: [{ id: 'lantern-folk:ENC', species: 'fixture:SPECIES_MOSSLET', level: 5, ...e }] });
+    expect(checkMod(encounter({}), target).pack.manifest.id).toBe(MOD_ID);
+    expect(refusal(() => checkMod(encounter({ species: 'lantern-folk:SPECIES_NOPE' }), target))).toBe(
+      S.mods.brokenRefs('Lantern folk', 'staticEncounters lantern-folk:ENC species: unknown species lantern-folk:SPECIES_NOPE'),
+    );
+    expect(refusal(() => checkMod(encounter({ form: 3 }), target))).toBe(S.mods.brokenRefs('Lantern folk', 'staticEncounters lantern-folk:ENC form: fixture:SPECIES_MOSSLET has no form 3'));
+    // A mod removes only its own records: a base species or the new game record stays.
+    for (const [registry, id] of [['species', 'fixture:SPECIES_MOSSLET'], ['newGame', [...fixture.registries.newGame!][0]!.id]]) {
+      expect(refusal(() => checkMod(files({ 'remove.json': json([{ registry, id }]) }), target))).toBe(
+        S.mods.badData('Lantern folk', `cannot remove ${registry} record ${id}: a mod removes only its own records (patch the others instead)`),
+      );
+    }
+    // A file of the game is named only as the game's own records name it.
+    const model = (gltf: string) => withData({ models: [{ id: 'lantern-folk:MODEL_CHARACTER', gltf: 'lantern-folk:models/character.gltf' }, { id: 'lantern-folk:MODEL_B', gltf }] });
+    expect(checkMod(model('fixture:models/room.gltf'), target).pack.manifest.id).toBe(MOD_ID);
+    expect(refusal(() => checkMod(model('fixture:models/nope.gltf'), target))).toBe(S.mods.gameFile('Lantern folk', 'fixture:models/nope.gltf'));
+    expect(refusal(() => checkMod(model('other-mod:models/x.gltf'), target))).toBe(S.mods.gameFile('Lantern folk', 'other-mod:models/x.gltf'));
+  });
+
+  it("refuses an object with another object's localId in a zone, naming both packs; two mods doing so do not load together", () => {
+    const object = (localId: number) => ({ localId, sprite: 'fixture:SPRITE_HELPER', movementType: 15, trainerType: 0, facing: 'down', data: [0, 0, 0], range: { x: 0, z: 0 }, x: 21, z: 24, y: 0 });
+    const patch = (localId: number) => json([{ registry: 'zones', id: 'fixture:TOWN', operations: [{ op: 'add', path: '/events/objects/-', value: object(localId) }] }]);
+    expect(refusal(() => checkMod(files({ 'patches.json': patch(0) }), target))).toBe(
+      S.mods.badData('Lantern folk', 'zones fixture:TOWN: two objects have localId 0 (from fixture and lantern-folk): each object of a zone needs a localId of its own'),
+    );
+    const mod = checkMod(files({ 'patches.json': patch(100) }), target).pack;
+    expect(() => loadGamePacks([fixture, readPack('demo-mod'), mod])).toThrow(
+      'zones fixture:TOWN: two objects have localId 100 (from demo-mod and lantern-folk): each object of a zone needs a localId of its own',
+    );
   });
 });
 

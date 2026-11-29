@@ -444,13 +444,19 @@ export const EN = {
     /** A dev server serves a mod with the installed one's id: its copy is the one listed and played while it runs. */
     devServed: (name: string) => `While the dev server serves ${name}, its copy is the one listed here and played.`,
     removed: (name: string) => `Removed ${name}.`,
-    /** A mod's Pokétch app failed in the sandbox: it is off until the game restarts (`why` is the mod's error, as is). */
-    appOff: (app: string, why: string) => `The Pokétch app ${app} stopped working and is off until the game restarts. ${why}`,
+    /** A mod's Pokétch app failed in the sandbox: it is off in this save until its mod is updated (`why` is the mod's error, as is). */
+    appOff: (app: string, why: string) => `The Pokétch app ${app} stopped working and stays off until a new version of its mod fixes it. ${why}`,
+    /** A mod's Pokétch app could not run here (the browser stopped a call, or the sandbox did not load): off until a reload. */
+    appStopped: (app: string, why: string) => `The Pokétch app ${app} could not run and is off until OpenSinnoh is opened again. ${why}`,
+    /** Remembered mods that do not load (game-view.ts): the game opened without them. */
+    leftOff: (names: string, why: string) => `The game opened without its mods: ${names} does not load (${why}). Turn the mods on again in Options › DATA once it is fixed.`,
+    leftOffTogether: (names: string, why: string) => `The game opened without its mods: ${names} do not load together (${why}). Turn on the ones you want again in Options › DATA.`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',
     notZip: 'This file is not a .zip file. Choose the mod as a .zip, or install its folder.',
     tooLarge: (mb: number) => `It is larger than ${mb} MB, too large for a mod.`,
+    tooManyFiles: (n: number) => `It holds more than ${n} files, too many for a mod.`,
     noManifest: 'It has no pack.json, so it is not a mod (or the .zip holds more than one folder).',
     badManifest: (detail: string) => `Its pack.json is not right: ${detail}.`,
     badFile: (detail: string) => `One of its files cannot be read: ${detail}.`,
@@ -461,7 +467,9 @@ export const EN = {
     bundled: (name: string) => `${name} comes with OpenSinnoh: turn it on below instead.`,
     isOn: (name: string) => `${name} is on. Turn it off first, then install the new version.`,
     namespace: (name: string, detail: string) => `${name} adds things outside its own name, where they could clash with the game or other mods: ${detail}.`,
-    needsPack: (name: string, detail: string) => `${name} needs a pack that is not here: ${detail}.`,
+    needsPack: (name: string, packs: string) => `${name} needs ${packs}, which this game does not have. A mod builds only on its game and its add-ons, never on another mod.`,
+    brokenRefs: (name: string, detail: string) => `${name} names something this game does not have: ${detail}.`,
+    gameFile: (name: string, ref: string) => `${name} names a file of the game that the game does not use: ${ref}.`,
     badData: (name: string, detail: string) => `${name}'s data does not fit this game: ${detail}.`,
     missingFile: (name: string, path: string) => `${name} names a file it does not include: ${path}.`,
   },

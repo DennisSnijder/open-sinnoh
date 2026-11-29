@@ -293,7 +293,8 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
     ['notes.json', 'These are just my notes, not a save.', 'not an OpenSinnoh save'],
     ['other.json', JSON.stringify({ hello: 'world' }), 'not an OpenSinnoh save'],
     ['newer.json', JSON.stringify({ ...release, state: { ...release.state, schemaVersion: 99 } }), 'newer version of OpenSinnoh'],
-    ['mod.json', JSON.stringify({ ...release, state: { ...release.state, packs: [{ id: 'fixture', version: '0.1.0' }, { id: 'demo-mod', version: '0.1.0' }] } }), 'needs demo-mod@0.1.0'],
+    // A save that stands in a mod's map needs the mod (one that only lists it loads without it).
+    ['mod.json', JSON.stringify({ ...release, state: { ...release.state, packs: [{ id: 'fixture', version: '0.1.0' }, { id: 'demo-mod', version: '0.1.0' }], player: { ...(release.state.player as object), zone: 'demo-mod:HOLLOW' } } }), 'It still uses demo-mod@0.1.0 (where you are)'],
     ['damaged.json', JSON.stringify({ ...release, state: { ...release.state, names: undefined } }), 'damaged or incomplete'],
   ];
   await toData(page);

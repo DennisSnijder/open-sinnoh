@@ -821,22 +821,44 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   for the lakes after their guardians): data, not a saved override, so a mod changes a zone's music after a quest
   with one flag. The ROM's own table is not imported yet.
 - **Mod code runs in QuickJS compiled to WebAssembly** (`packages/sandbox`, quickjs-emscripten), one runtime per
-  mod, called synchronously on the tick. A Worker would answer a tick late and SES compartments cannot stop an
-  endless loop. Values cross as strict JSON strings; the mod sees only the host functions it is given. No `Date`,
-  `Math.random`, timers or async (a pending promise job shuts the sandbox), so headless and browser runs match.
+  mod, called synchronously on the tick. SES compartments cannot stop an endless loop. Values cross as strict JSON
+  strings; the mod sees only the host functions it is given. No `Date`, `Math.random`, timers or async (a pending
+  promise job shuts the sandbox), so headless and browser runs match.
+- **In the browser the sandbox runs in a Worker, called synchronously** (`loadWorkerSandboxEngine`): the page writes
+  the call into a SharedArrayBuffer and spins on `Atomics.load` for the answer (a page may not block in
+  `Atomics.wait`), and stops the Worker after 500 ms. The budget counts QuickJS's interrupt checks, which never run
+  inside a built-in function: one `lastIndexOf` on a long string ran for minutes on the page's thread, where nothing
+  can stop it. Answering a tick late (async) instead would change the tick's results or need a loop that waits on
+  the Worker. SharedArrayBuffer needs cross-origin isolation, so the app is served with COOP `same-origin` and COEP
+  `require-corp` (vercel.json, vite.config.ts; everything it loads is its own; Sentry and analytics send by CORS
+  fetch). On a page without it, mod apps are off for the session, with a notice. Headless (CLI, tests) runs in-process
+  with the budget only.
+- **A call stopped for time is off for the session only, kept out of the game state.** It is the one failure that
+  depends on the machine: saving it would make a replay of the run differ headless from the first tick on. The
+  trade-off: from that call on, the browser run's app state stays where it was while a headless replay would go on.
+  Loops stop on the budget long before (50 checks, tens of ms), so only built-ins on huge inputs reach it.
 - **Sandbox limits fail as a typed `SandboxError`** naming the mod and function, and the caller decides (the game
   turns the mod off): a budget of QuickJS interrupt checks per call (about every 10,000 loop iterations; a count,
   not a clock, so it trips at the same point on every run), a heap limit, a result cap and a fixed 64 kB stack.
-  QuickJS frames run on the host stack, which a 256 kB limit nearly exhausts in Node and Chromium.
+  QuickJS frames run on the host stack, which a 256 kB limit nearly exhausts in Node and Chromium. QuickJS counts
+  down to its next check across calls and cannot be reset, so each call first runs an empty loop to the next check
+  (tens of µs): a call's budget never depends on the calls before it. The heap is 1 MB (the Mist Compass needs about
+  110 kB) and a state at most 64 kB of JSON (`POKETCH_APP_STATE_CHARS`, also checked when a save loads).
 - **Mod state is passed explicitly as JSON** (`step(state, input) → state`); the host keeps it, so it can be saved,
   replayed and restored into a fresh sandbox. Module-level variables live as long as the sandbox and are never
-  saved: a fresh context per call would enforce this, but compiling the module every tick costs too much.
+  saved: a fresh context per call would enforce this, but compiling the module every tick costs too much. Every new
+  game and loaded save gets fresh sandboxes instead, so a save plays on the same in a new session as in this one.
+- **Mod code runs only at tick time.** The Pokétch steps the app, then (`PoketchApp.settle`, at the end of every
+  Pokétch tick) makes its view when the state changed and keeps it; drawing and `snapshot()` read the kept view. A
+  view made at draw time ran mod code the headless run never ran, and its failure changed the saved state.
 - **Mod Pokétch apps are the only mod code that runs**, each in its own sandbox, with explicit JSON state saved in
   `PoketchState.appState` (`init`, `step(state, input)`, `view(state)`), so saves, replays and headless runs match. The
   input is the touch and a read-only snapshot of what a watch could know plus the mod's own flags, vars and objects;
   nothing else of the game is reachable. The view is checked strictly at the boundary.
-- **A failed mod app is off until the game resets**, with a notice in the player's words; its state stays as the last
-  good step left it and the game goes on. A reset tries it again, so a replay's second run starts as its first did.
+- **A failed mod app is off in the game state** (`PoketchState.appsOff`, with why; contracts 0.55.0), with a notice in
+  the player's words; its state stays as the last good step left it and the game goes on. Every such failure is the
+  same on every run, so it is saved and replayed like the rest: a reload shows it off rather than failing again. A new
+  game starts without it, and an update of the mod clears it (the new version may fix it).
 - **Mod apps are given and taken by script ops** (`opensinnoh_give_poketch_app`, `opensinnoh_take_poketch_app`; the
   DS never removes an app) and may show only in some zones or behind a flag: the side buttons skip them, and the
   screen moves on when the shown one stops showing. Their code loads before the first tick (`Game.loadModCode`), so
@@ -859,6 +881,24 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   records, which have no `sourceIndex`, are reachable and the ROM's scripts keep their numbers. One list (vm
   `REF_OPERANDS`) names those operands: the runner refuses a ref anywhere else, and the script builder types only
   those operands to take a ref, of their kind.
+- **A mod depends on its base game and add-ons only, never on another mod**, and removes only its own records (the
+  loader refuses both). Players turn mods on and off one by one, and saves name the base game's records, so a mod
+  that needed another or removed a base record could break a save it was added to. Supporting mod dependencies would
+  mean resolving them at install and on load; nothing needs it yet.
+- **A zone's objects have distinct local ids across packs**: two packs that put one local id into a zone do not load
+  together, and the error names both. Scripts, hide flags and saved places name an object by it. `opensinnoh new`
+  picks one from the mod's id (100–255) that no pack in the checkout uses there.
+- **Installing checks references as `check` does**: what the mod adds names nothing the game lacks (the errors the mod
+  brings over the base game's own), a static encounter's form is one its species has, and a file of another pack is
+  one the game's own records name. A zip's declared sizes and its entry count are checked before anything is
+  inflated (a zip bomb), and a malformed pack file is a PackError naming it.
+- **A remembered mod that does not load opens the game without the mods**: the device's mod list is cleared and a
+  notice names the mod that failed and why (an update of OpenSinnoh, two mods that clash), instead of a start that
+  fails forever. Turning on a mod that clashes keeps the game as it was, with why.
+- **An update within the major adapts the save as a removal does**, scoped to what the new version lacks: its flags,
+  vars, patched-in objects and Pokétch apps go; anything else of it the save still names keeps the old version.
+- **`pack` refuses a script eject wrote** (its first line, `EJECTED_MARK`), on top of the warning for replaced labels:
+  an ejected script of the player's import is ROM content. Rewritten as the modder's own, it loses the mark.
 - **Players install mods from a file** (Options › DATA: a .zip, unzipped with fflate, or a folder where the browser
   picks one; mod-install.ts). The mod is checked as the game loads it, against the packs this game runs: manifest,
   base, mod API range, records and patches, the namespace rule, and every file its records and glTF models name. A
