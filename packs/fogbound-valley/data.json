@@ -108,6 +108,9 @@
       "music": "platinum:SEQ_BA_SECRET2"
     }
   ],
+  "poketchApps": [
+    { "id": "fogbound-valley:MIST_COMPASS", "name": "Mist Compass", "code": "fogbound-valley:poketch/compass.js", "zones": ["platinum:MAP_HEADER_ROUTE_210_NORTH", "fogbound-valley:FOGBOUND_VALLEY"] }
+  ],
   "matrices": [{ "id": "fogbound-valley:MATRIX_VALLEY", "width": 1, "height": 1, "chunks": ["platinum:chunk/444"] }],
   "zones": [
     {

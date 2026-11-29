@@ -104,6 +104,7 @@ fogbound-valley:Compass_Give::
   wait_fanfare
   wait_button
   set_flag flag(fogbound-valley:FLAG_HAS_COMPASS)
+  opensinnoh_give_poketch_app poketchApp(fogbound-valley:MIST_COMPASS)
   message text(fogbound-valley:Text_CompassLendAfter)
   wait_button
   close_message
@@ -117,6 +118,7 @@ fogbound-valley:Compass_Return::
   message text(fogbound-valley:Text_CompassReturned)
   wait_button
   clear_flag flag(fogbound-valley:FLAG_HAS_COMPASS)
+  opensinnoh_take_poketch_app poketchApp(fogbound-valley:MIST_COMPASS)
   return
 
 fogbound-valley:Route210North_Corwin::
