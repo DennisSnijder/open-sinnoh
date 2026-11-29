@@ -132,6 +132,8 @@ export interface BattleSetup {
    * trainers and the player's battle party come with it. The world puts it on the facility's backdrop.
    */
   frontier?: FrontierBattle;
+  /** 0.52.0. The battle music (a `sequences` id; a `staticEncounters` record's `music`) instead of EncEffects_BGM's. */
+  music?: Id;
 }
 
 /** What a script asks `FieldHost.startBattle` for (0.14.0): the setup without its scene, which the world adds. */

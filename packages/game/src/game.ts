@@ -494,6 +494,11 @@ export function createGame(options: GameOptions): Game {
       log,
       hour: () => state.gameTime.now.hour,
       field: () => ({ surfing: state.playerState === 'surf', cycling: state.playerState === 'cycle' }),
+      flag: (id) => {
+        const f = registries.flags.get(id);
+        if (!f) throw new Error(`sound: unknown flag ${id}`);
+        return state.flags[id] ?? f.initial;
+      },
       output,
     });
   sound = newSound(options.audio ?? null);
@@ -567,8 +572,8 @@ export function createGame(options: GameOptions): Game {
       // Decomp: a wild Pokémon is seen when the battle starts.
       for (const w of setup.wild) markSeen(state, w.species, null);
       battle = { setup, seed: rng(), run: null, redHp: { flag: 0, delay: 0 } };
-      // EncEffects_BGM: the battle BGM starts with the encounter effect; the field BGM pauses.
-      sound.playBattleBgm(sound.sequenceBySource(battleBgm(setup, registries)));
+      // EncEffects_BGM: the battle BGM starts with the encounter effect; the field BGM pauses. A static encounter's own music wins.
+      sound.playBattleBgm(setup.music ?? sound.sequenceBySource(battleBgm(setup, registries)));
       if (!engine) loadEngine().catch(() => {});
     };
     const worldDeps = { audio: sound, mapLoaded: (zone: Id, loads: number) => { sound.playForZone(zone); heard = { zone, loads }; }, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1 };
