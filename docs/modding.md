@@ -2,8 +2,8 @@
 
 A mod changes the game it runs on: new people, places, quests and battles, changed records, new art. It is a folder of
 JSON records, patches to the base game's records and scripts, and players install it as a `.zip` in Options › DATA. A
-mod holds only data and compiled script IR, so installing one runs no code. Scripts are written in TypeScript and
-compiled to IR when you build the mod.
+mod holds data and compiled script IR; the only code it can run is its Pokétch apps, each in a sandbox that reaches
+nothing but what the game hands it. Scripts are written in TypeScript and compiled to IR when you build the mod.
 
 A mod is made for a **base** game: `platinum` (the player's own Platinum, imported from their ROM) or `fixture` (the
 small original test game in `packs/fixture`, playable with no ROM). The worked example throughout this guide is the Fogbound
@@ -13,7 +13,8 @@ Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [I
 [Records](#records) · [Patches](#patches) · [Scripts in TypeScript](#scripts-in-typescript) ·
 [Changing the game's scripts](#changing-the-games-scripts) · [Engine-owned ops](#engine-owned-ops) ·
 [Static encounters](#static-encounters) · [A map of your own](#a-map-of-your-own) · [Mods and saves](#mods-and-saves) ·
-[Assets, models and characters](#assets-models-and-characters) · [Testing a mod](#testing-a-mod) ·
+[Assets, models and characters](#assets-models-and-characters) ·
+[Pokétch apps and camera regions](#pokétch-apps-and-camera-regions) · [Testing a mod](#testing-a-mod) ·
 [Commands](#commands) · [ROM content](#rom-content-what-you-may-never-share)
 
 ## Quick start
@@ -294,6 +295,8 @@ builder method:
 | `opensinnoh_static_battle encounter(...)` | `s.opensinnohStaticBattle(encounter(id))` | Starts a `staticEncounters` record's battle; `get_battle_result` and `check_won_battle` read its result |
 | `opensinnoh_set_var_from_record var(...), <ref>` | `s.opensinnohSetVarFromRecord(v, item(id))` | Sets a var to a zone's, species', item's or trainer's number in the base game, for the ROM's common scripts that read a number from a var (giving an item with `CommonScript_AddItemQuantityNoLineFeed`). A mod's own records have no number: this fails for them |
 | `opensinnoh_party_follower_movement movement(...)` | `s.opensinnohPartyFollowerMovement(movement(id))` | The following Pokémon, when one is out, plays a movement that keeps it on its tile (a turn, an emote). Never waited for, so the script plays the same with or without a follower |
+| `opensinnoh_give_poketch_app poketchApp(...)` | `s.opensinnohGivePoketchApp(poketchApp(id))` | Gives the player one of your Pokétch apps (see [Pokétch apps](#pokétch-apps-and-camera-regions)); giving it twice does nothing |
+| `opensinnoh_take_poketch_app poketchApp(...)` | `s.opensinnohTakePoketchApp(poketchApp(id))` | Takes it back, with its saved state |
 
 The Fogbound Valley gives its reward through the ROM's item script:
 
@@ -405,6 +408,53 @@ records name, and the buffers and images their glTF models name, and nothing els
   ```
 - The base game's art, sound and models are used by id (`platinum:OBJ_EVENT_GFX_YOUNGSTER`, `platinum:chunk/444`),
   never copied into a mod.
+
+## Pokétch apps and camera regions
+
+**A Pokétch app** is a `poketchApps` record and a JavaScript module of the mod. Apps come after the 25 base apps, in
+the order of your records; the player switches to them with the Pokétch's side button.
+
+```json
+"poketchApps": [{ "id": "my-mod:APP_TALLY", "name": "Tally", "code": "my-mod:poketch/tally.js",
+                  "zones": ["platinum:MAP_HEADER_ROUTE_210_NORTH"], "unlockFlag": "my-mod:FLAG_TALLY_ON" }]
+```
+
+- `zones` (optional): the app shows only there; `unlockFlag` (optional): only while that flag is set. Elsewhere the
+  side button skips it, and if it is on the screen the Pokétch moves on to the next app.
+- Give and take it in a script: `s.opensinnohGivePoketchApp(poketchApp('my-mod:APP_TALLY'))` and
+  `s.opensinnohTakePoketchApp(…)`. Taking it drops its saved state.
+- The module exports three functions. State is plain JSON that the game keeps and saves, never variables of the module:
+  - `init() → state`
+  - `step(state, input) → state`, once a tick while it is the app on the screen
+  - `view(state) → drawable`
+- `input` (`PoketchModInput` in `packages/contracts/src/poketch.ts`) holds the LCD touch (`touch`, `tapped`), the clock,
+  the step count, the party's species and HP, the player's zone and tile, your mod's own flags and vars, and the
+  current zone's objects that your mod added. It holds nothing else of the game.
+- The drawable (`PoketchModView`) holds `text`, a `bitmap` (one hex digit per pixel, an LCD palette index: 1 ink,
+  8 dark, 15 light, 4 the lightest), `fill`, `targets` (where a keyboard or pad pointer can tap), `info`, and sprites
+  and blits from the base `poketch/…` sheets or the `ui2d` sheets the record lists in `sheets`. The Pokétch recolours
+  everything to the player's screen colour.
+- The sandbox has no `Date`, no `Math.random` and no timers. Keep a seed in your state if you need chance.
+- A throw, an endless loop or a view that is not a drawable turns the app off until the game restarts, and the player
+  is told why. The game itself goes on.
+- Write the app in TypeScript as one module with type imports only. `packs/fogbound-valley/poketch/compass.ts` is the
+  Mist Compass, whose needle points to the next shrine stone, and `packs/demo-mod/poketch/tally.ts` is a small one. In
+  this repository `pnpm build:poketch-apps` writes the `.js` beside each `.ts`. Ship the `.js`: installing a mod keeps
+  the `.js` files its apps name and leaves out other code.
+
+**Camera regions** are a zone field, `cameraRegions`. Each one is a tile rectangle, in the same coordinates as
+objects' `x`/`z`, with its own camera.
+- While the player stands in a region, the camera blends to that region's `camera` over `blend` ticks (30 ticks is
+  1 s). It blends back when the player leaves. The first region that holds the player wins.
+- `camera` is a `cameras` record, which can be your own.
+- Regions change only the view: scripts, saves and replays never see them.
+- Use the same projection as the zone's own camera. Check tall phone screens too, so the empty space beyond your map
+  stays out of view.
+
+```json
+"cameras": [{ "id": "my-mod:CAMERA_SHRINE", "distance": 400, "angle": [-48, 25, 0], "projection": "perspective", "fovY": 20, "near": 150, "far": 900 }],
+"cameraRegions": [{ "x": 10, "z": 14, "width": 2, "height": 2, "camera": "my-mod:CAMERA_SHRINE", "blend": 24 }]
+```
 
 ## Testing a mod
 

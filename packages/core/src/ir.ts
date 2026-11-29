@@ -11,7 +11,7 @@ import { isId, type Id } from './ids.ts';
  *
  * Args: integers, JSON strings, or `kind(Id)` references.
  */
-export const REF_KINDS = ['var', 'flag', 'label', 'text', 'movement', 'species', 'item', 'map', 'trainer', 'encounter'] as const;
+export const REF_KINDS = ['var', 'flag', 'label', 'text', 'movement', 'species', 'item', 'map', 'trainer', 'encounter', 'poketchApp'] as const;
 export type RefKind = (typeof REF_KINDS)[number];
 
 export type Arg = { kind: 'int'; value: number } | { kind: 'string'; value: string } | { kind: RefKind; id: Id };
@@ -52,7 +52,7 @@ function parseArg(s: string, where: string): Arg {
   if (/^-?\d+$/.test(s)) return { kind: 'int', value: Number(s) };
   if (/^0x[0-9a-fA-F]+$/.test(s)) return { kind: 'int', value: Number(s) };
   if (s.startsWith('"')) return { kind: 'string', value: JSON.parse(s) as string };
-  const m = /^([a-z]+)\((.+)\)$/.exec(s);
+  const m = /^([a-zA-Z]+)\((.+)\)$/.exec(s);
   if (m && (REF_KINDS as readonly string[]).includes(m[1] as string) && isId(m[2] as string)) {
     return { kind: m[1] as RefKind, id: m[2] as Id };
   }

@@ -35,7 +35,7 @@ const registries = registriesWith();
 function fresh(apps: PoketchAppName[] = ['DIGITALWATCH', 'CALCULATOR', 'PEDOMETER', 'PARTYSTATUS']): GameState {
   const s = newGameState([...registries.newGame.values()][0]!, registries, loadedPacks.loaded.order, 1);
   s.poketch.enabled = true;
-  for (const a of apps) registerPoketchApp(s.poketch, app(a));
+  for (const a of apps) registerPoketchApp(s.poketch, app(a), registries.poketchApps);
   return s;
 }
 
@@ -128,7 +128,7 @@ describe('the Pokétch device', () => {
     const s = fresh(['DIGITALWATCH']);
     countPoketchStep(s, registries);
     expect(s.poketch.steps).toBe(0);
-    registerPoketchApp(s.poketch, app('PEDOMETER'));
+    registerPoketchApp(s.poketch, app('PEDOMETER'), registries.poketchApps);
     countPoketchStep(s, registries);
     expect(s.poketch.steps).toBe(1);
     s.poketch.steps = 99999;

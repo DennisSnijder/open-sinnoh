@@ -13,6 +13,8 @@ export type Movement = Ref<'movement'>;
 export type LabelRef = Ref<'label'>;
 /** A `staticEncounters` record (the engine-owned `opensinnoh_static_battle`). */
 export type Encounter = Ref<'encounter'>;
+/** A `poketchApps` record (a mod's Pokétch app: `opensinnoh_give_poketch_app`, `opensinnoh_take_poketch_app`). */
+export type PoketchApp = Ref<'poketchApp'>;
 /** A var-or-value operand: a number or a var. */
 export type Value = number | Var;
 /** Records an op may name by ref (vm REF_OPERANDS: only those operands take one, of their kind). */
@@ -37,6 +39,7 @@ export const species = (id: Id): SpeciesRef => ref('species', id);
 export const item = (id: Id): ItemRef => ref('item', id);
 export const trainer = (id: Id): TrainerRef => ref('trainer', id);
 export const encounter = (id: Id): Encounter => ref('encounter', id);
+export const poketchApp = (id: Id): PoketchApp => ref('poketchApp', id);
 
 /** `go_to_if` / `call_if` conditions, on the last compare (`check_flag`: a set flag compares `eq`). */
 export const CONDITIONS = ['lt', 'eq', 'gt', 'le', 'ge', 'ne'] as const;

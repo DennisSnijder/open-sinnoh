@@ -216,7 +216,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // A recording runs on the replay's frozen clock, set before the reset creates the new state (its startDate).
   const sessionClock = import.meta.env.DEV && opts.clock ? () => (startingRecording || (recorder && !recorder.stopped) ? DEFAULT_CLOCK : opts.clock!()) : opts.clock;
   const open = async (withMods: readonly string[], seed: number) => {
-    const s = await createSession(await source.load(withMods), source.assets, mainCanvas, seed, storedNewGame, device, sessionClock);
+    const s = await createSession(await source.load(withMods), source.assets, mainCanvas, seed, storedNewGame, device, sessionClock, (app, e) => {
+      console.error(`mod Pokétch app ${app.id} is off:`, e);
+      if (ui) ui.notice(S.mods.appOff(app.name, e.message));
+    });
     // Replays print at the default speed; the player's stored text speed applies otherwise.
     if (!opts.replay) s.game.textSpeed = device.options().textSpeed as TextSpeedOption;
     return s;

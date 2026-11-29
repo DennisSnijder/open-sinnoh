@@ -444,6 +444,8 @@ export const EN = {
     /** A dev server serves a mod with the installed one's id: its copy is the one listed and played while it runs. */
     devServed: (name: string) => `While the dev server serves ${name}, its copy is the one listed here and played.`,
     removed: (name: string) => `Removed ${name}.`,
+    /** A mod's Pokétch app failed in the sandbox: it is off until the game restarts (`why` is the mod's error, as is). */
+    appOff: (app: string, why: string) => `The Pokétch app ${app} stopped working and is off until the game restarts. ${why}`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',

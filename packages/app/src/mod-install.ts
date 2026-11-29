@@ -3,8 +3,9 @@
  * pick, read as a pack folder and checked as strictly as the game loads it, against the packs this game runs (its base
  * and add-ons): the manifest, its base, the mod API version (`engine`), every record and patch, the namespace rule, and
  * that every file its records and models name is in the mod. A refusal is a `ModRefused` whose message says why in the
- * player's words. Mods are data and script IR only (TypeScript is compiled to IR before packaging), so nothing a mod
- * holds runs: code files are left out, the rest are stored as asset files and only read as data.
+ * player's words. Mods are data and script IR (TypeScript is compiled to IR before packaging); the only code a mod
+ * holds that runs is its Pokétch apps' `.js` modules (`poketchApps` records' `code`), and only in the mod sandbox
+ * (packages/sandbox). Other code files are left out; the rest are stored as asset files and only read as data.
  */
 import { unzipSync } from 'fflate';
 import { PackError, readPackFolder, satisfies, type PackData } from '@opensinnoh/core';
@@ -32,8 +33,11 @@ export const MAX_MOD_MB = 256;
 
 /** The pack folder's own files (core `readPackFolder`); everything else is an asset. */
 const PACK_FILES = new Set(['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir']);
-/** Source code is never stored or run: a mod's TypeScript is compiled to scripts.ir before it is packaged. */
-const CODE = /\.(?:[cm]?[jt]sx?)$/i;
+/**
+ * Source code is never stored or run: a mod's TypeScript is compiled before it is packaged. A `.js` file is kept only
+ * when a `poketchApps` record names it (the app's module, run in the sandbox).
+ */
+const CODE = /\.(?:[cm]?tsx?|[cm]js|jsx)$/i;
 
 const refuse = (why: string): never => {
   throw new ModRefused(why);
@@ -130,9 +134,10 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
     if (detail.includes('requires missing pack') || detail.includes(' requires ')) refuse(S.mods.needsPack(name, detail.replace(new RegExp(`^${id} `), '')));
     return refuse(S.mods.badData(name, detail));
   }
-  const assets = new Map([...files].filter(([path]) => !PACK_FILES.has(path)));
-  // Its records name its own files by `<id>:<path>`; each must be in the mod, as must the files its glTF models name.
   const own = `${id}:`;
+  const apps = new Set([...loaded.registries.poketchApps.values()].filter((a) => a.code.startsWith(own)).map((a) => a.code.slice(own.length)));
+  const assets = new Map([...files].filter(([path]) => !PACK_FILES.has(path) && (!path.endsWith('.js') || apps.has(path))));
+  // Its records name its own files by `<id>:<path>`; each must be in the mod, as must the files its glTF models name.
   for (const registry of REGISTRIES) {
     for (const record of loaded.registries[registry].values()) {
       for (const use of recordRefs(registry, record as never)) {

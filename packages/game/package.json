@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@opensinnoh/core": "workspace:*", "@opensinnoh/contracts": "workspace:*", "@opensinnoh/services": "workspace:*" }
+  "dependencies": { "@opensinnoh/core": "workspace:*", "@opensinnoh/contracts": "workspace:*", "@opensinnoh/sandbox": "workspace:*", "@opensinnoh/services": "workspace:*" }
 }

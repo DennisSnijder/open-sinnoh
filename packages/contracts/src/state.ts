@@ -153,6 +153,11 @@ export interface PoketchState {
   dotArt: string | null;
   /** Pokémon History (decomp pokemonHistoryQueue): the last 12 Pokémon caught, received or hatched, oldest first. */
   history: { species: Id; form: number }[];
+  /**
+   * 0.54.0 (same schema v24; older saves hold none). Mod apps' state by app id: the JSON their `step` returned, set by
+   * `init` when the app first runs (typed `unknown`: a recursive JSON type is too deep for Playwright's `evaluate`); dropped when the app is taken or its mod removed.
+   */
+  appState?: Record<Id, unknown>;
 }
 
 /** Decomp ROAMING_SLOT_MAX: Mesprit, Cresselia, Darkrai, Moltres, Zapdos, Articuno. */

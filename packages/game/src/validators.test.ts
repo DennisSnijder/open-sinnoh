@@ -67,6 +67,39 @@ describe('record validators', () => {
     expect(refs).toContainEqual({ severity: 'error', location: 'staticEncounters demo-mod:STATIC_BURROWBIT heldItem', message: 'unknown items fixture:ITEM_NONE' });
   });
 
+  it('check camera regions (0.54.0): a tile rectangle of at least one tile, a camera ref, 1–120 blend ticks', () => {
+    const region = { x: 2, z: 3, width: 4, height: 2, camera: 'fixture:CAM_INTERIOR', blend: 20 };
+    const regions = (edit: (r: Record<string, unknown>) => void) => withRecord('zones', 'fixture:TOWN', (z) => {
+      const r: Record<string, unknown> = { ...region };
+      edit(r);
+      z.cameraRegions = [r];
+    });
+    expect(loadGamePacks([regions(() => {})]).registries.zones.get('fixture:TOWN')!.cameraRegions).toEqual([region]);
+    expect(load(regions((r) => (r.width = 0)))).toThrow(/zones fixture:TOWN: cameraRegions\[0\]\.width: expected an integer >= 1/);
+    expect(load(regions((r) => (r.x = 1.5)))).toThrow(/cameraRegions\[0\]\.x: expected an integer/);
+    expect(load(regions((r) => (r.blend = 0)))).toThrow(/cameraRegions\[0\]\.blend: expected an integer >= 1 <= 120/);
+    expect(load(regions((r) => (r.blend = 121)))).toThrow(/cameraRegions\[0\]\.blend/);
+    expect(load(regions((r) => delete r.camera))).toThrow(/cameraRegions\[0\]\.camera: missing \(expected an id \(cameras\)\)/);
+    const refs = checkReferences(loadGamePacks([regions((r) => (r.camera = 'fixture:CAM_NONE'))]));
+    expect(refs).toContainEqual({ severity: 'error', location: 'zones fixture:TOWN cameraRegions[0].camera', message: 'unknown cameras fixture:CAM_NONE' });
+  });
+
+  it('check mod Pokétch apps (0.54.0): a short name, a .js code file, ui2d sheets, a flag and zones by ref', () => {
+    const mod = (edit: (r: Record<string, unknown>) => void) => {
+      const pack = structuredClone(readPack('demo-mod'));
+      edit(pack.registries.poketchApps![0] as unknown as Record<string, unknown>);
+      return pack;
+    };
+    const ok = loadGamePacks([readPack('fixture'), mod((r) => Object.assign(r, { unlockFlag: 'demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT', zones: ['demo-mod:HOLLOW'] }))]);
+    expect(ok.registries.poketchApps.get('demo-mod:APP_TALLY')).toMatchObject({ name: 'Tally', code: 'demo-mod:poketch/tally.js', zones: ['demo-mod:HOLLOW'] });
+    const loads = (edit: (r: Record<string, unknown>) => void) => () => loadGamePacks([readPack('fixture'), mod(edit)]);
+    expect(loads((r) => (r.code = 'demo-mod:poketch/tally.ts'))).toThrow(/poketchApps demo-mod:APP_TALLY: \(root\): code demo-mod:poketch\/tally\.ts is not a \.js file/);
+    expect(loads((r) => (r.name = ''))).toThrow(/poketchApps demo-mod:APP_TALLY: name/);
+    const refs = checkReferences(loadGamePacks([readPack('fixture'), mod((r) => Object.assign(r, { zones: ['demo-mod:NOWHERE'], sheets: ['demo-mod:ui2d/none'] }))]));
+    expect(refs).toContainEqual({ severity: 'error', location: 'poketchApps demo-mod:APP_TALLY zones[0]', message: 'unknown zones demo-mod:NOWHERE' });
+    expect(refs).toContainEqual({ severity: 'error', location: 'poketchApps demo-mod:APP_TALLY sheets[0]', message: 'unknown ui2d demo-mod:ui2d/none' });
+  });
+
   it('accept model-object sprites (model id or null) and check their model ref', () => {
     const asModel = (model: unknown) =>
       withRecord('sprites', 'fixture:SPRITE_HERO', (r) => {

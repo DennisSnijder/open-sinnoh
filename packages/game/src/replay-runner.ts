@@ -581,8 +581,9 @@ export function checkAssert(a: Assert, snap: GameSnapshot, registries: Registrie
       return expect(`facing ${a.target}`, a.facing, objects[0]!.facing);
     }
     case 'state': {
-      // `battles…` reads the battle log, `mapPopup…` the popup and `app…` the open app's view next to the state; everything else reads GameState.
-      const root = a.path[0] === 'battles' ? { battles: snap.battles } : a.path[0] === 'mapPopup' ? { mapPopup: snap.mapPopup } : a.path[0] === 'app' ? { app: snap.app } : s;
+      // `battles…` reads the battle log, `mapPopup…` the popup, `app…` the open app's view and `poketchView…` the Pokétch's (0.54.0)
+      // next to the state; everything else reads GameState.
+      const root = a.path[0] === 'battles' ? { battles: snap.battles } : a.path[0] === 'mapPopup' ? { mapPopup: snap.mapPopup } : a.path[0] === 'app' ? { app: snap.app } : a.path[0] === 'poketchView' ? { poketchView: snap.poketch } : s;
       const actual = readStatePath(root, a.path);
       const value = a.name ? slotValue(a.name, registries) : a.value;
       return jsonEqual(value, actual) ? undefined : `assert state ${a.source}: expected ${JSON.stringify(value)}, got ${actual === undefined ? 'nothing' : JSON.stringify(actual)}`;

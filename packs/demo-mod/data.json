@@ -8,6 +8,7 @@
   ],
   "flags": [{ "id": "demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT", "initial": false, "scope": "saved" }],
   "vars": [{ "id": "demo-mod:VAR_HOLLOW_STATE", "initial": 0, "scope": "saved" }],
+  "poketchApps": [{ "id": "demo-mod:APP_TALLY", "name": "Tally", "code": "demo-mod:poketch/tally.js" }],
   "staticEncounters": [
     {
       "id": "demo-mod:STATIC_BURROWBIT",

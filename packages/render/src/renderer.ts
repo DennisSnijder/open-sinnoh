@@ -19,6 +19,7 @@ import type { EnhancedPipeline } from './enhanced/pipeline.ts';
 import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
+import { CameraRegions } from './camera-regions.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
 import { capFlash, FlashLimiter } from './flash.ts';
 import { billboardLight, dsVertexLight, lightAt, SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP, type LightTemplate } from './lighting.ts';
@@ -503,6 +504,8 @@ export interface RenderStats {
   enhancedFrame: { angled: boolean; lamps: number; quality: 'full' | 'phone' } | null;
   /** The weathers on screen in their fades (render/weather.ts): phase, live particles, and the fog's farthest density. */
   weather: { id: Id; phase: 'in' | 'steady' | 'out'; particles: number; fog: number | null }[];
+  /** The DS camera preset of the last field frame (a camera region's blend: `render:camera-region`), null before one. */
+  camera: { id: Id; distance: number; pitch: number; fovY: number } | null;
 }
 
 /**
@@ -592,6 +595,13 @@ class Field implements FieldRenderer {
   private dsPixel = 1;
   private camera: THREE.PerspectiveCamera | THREE.OrthographicCamera = new THREE.PerspectiveCamera();
   private cameraRecord: CameraRecord | null = null;
+  /**
+   * The preset the field is built and lit for (view-space lights baked into vertex colours, cards rested toward it): the
+   * zone's, the binoculars' or the Distortion World's. A camera region (`cameraRegions`) changes only `cameraRecord`,
+   * so chunks built during its blend match the others.
+   */
+  private fieldCamera: CameraRecord | null = null;
+  private readonly cameraRegions = new CameraRegions();
   private aspect = DS_ASPECT;
   /** The view's height in DS px (192 when the DS view just fits; more when zoomed out or on a narrow screen). */
   private viewHeight = 192;
@@ -640,7 +650,7 @@ class Field implements FieldRenderer {
   private failure: Error | null = null;
   private disposed = false;
   readonly debug: RenderDebug = { spritesOnly: false, heldTextureAnimations: [], edges: true, polygonIds: false, weather: true, syncTiming: false };
-  readonly stats: RenderStats = { frames: 0, renderMs: [], gpuMs: [], enhanced: null, enhancedFrame: null, chunks: 0, chunkBuilds: 0, doors: 0, doorsPosed: 0, geometries: 0, textures: 0, cachedModels: 0, actors: [], weather: [] };
+  readonly stats: RenderStats = { frames: 0, renderMs: [], gpuMs: [], enhanced: null, enhancedFrame: null, chunks: 0, chunkBuilds: 0, doors: 0, doorsPosed: 0, geometries: 0, textures: 0, cachedModels: 0, actors: [], weather: [], camera: null };
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -753,7 +763,7 @@ class Field implements FieldRenderer {
     const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; lit: Lit | null; glow: GlowKind | null }[] = [];
     // Texture cards (cards.ts) slide over the ground only under a perspective camera.
     const cards: { geometry: THREE.BufferGeometry; foot: THREE.Vector3 }[] = [];
-    const camera = this.cameraRecord!;
+    const camera = this.fieldCamera!;
     const viewDirection = cameraOffset(camera, new THREE.Vector3()).negate().normalize();
     const out = new THREE.Group();
     const doors: Door[] = [];
@@ -1783,7 +1793,7 @@ class Field implements FieldRenderer {
 
   /** Rotation from view space to world space for the current camera preset (it only translates in the field). */
   private viewToWorld(): THREE.Quaternion {
-    return viewToWorld(this.cameraRecord!);
+    return viewToWorld(this.fieldCamera!);
   }
 
   private placeCamera(target: THREE.Vector3, zoom = 0): void {
@@ -1856,6 +1866,7 @@ class Field implements FieldRenderer {
       const rec = distortionCamera(dw, zone.id.endsWith(':MAP_HEADER_DISTORTION_WORLD_GIRATINA_ROOM'), alpha);
       if (this.cameraRecord?.id === rec.id) this.cameraRecord = rec;
       else this.setCamera(rec);
+      this.fieldCamera = rec;
       const tables = [...this.reg.newGame.values()][0]?.distortionWorld;
       if (!tables) throw new Error('render: a Distortion World room without NewGame.distortionWorld');
       this.dwSky ??= new DistortionSky(tables.sky, (ref) => this.assets.texture(ref), (what) => this.failed(what));
@@ -1863,8 +1874,16 @@ class Field implements FieldRenderer {
       this.playerRoll = r.prev + ((((r.cur - r.prev + 540) % 360) - 180) * alpha);
       this.dwProps ??= new DistortionProps(this.scene, tables, (id) => this.animatedModel(id), (what) => this.failed(what));
     } else {
-      // The Vista Lighthouse binoculars' own camera replaces the zone's while it is up.
-      this.setCamera(view.viewCamera?.camera ?? need(this.reg.cameras, zone.camera, 'camera'));
+      // The Vista Lighthouse binoculars' own camera replaces the zone's while it is up; otherwise the zone's camera
+      // regions pick the camera for the player's tile (one record id while one blends: its numbers change each frame).
+      this.fieldCamera = view.viewCamera?.camera ?? need(this.reg.cameras, zone.camera, 'camera');
+      const rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads);
+      if (this.cameraRecord?.id === rec.id && this.cameraRecord !== rec) {
+        this.cameraRecord = rec;
+        this.camera.near = rec.near;
+        this.camera.far = rec.far;
+        this.applyProjection();
+      } else this.setCamera(rec);
       this.playerRoll = 0;
     }
     this.updateClock(view);
@@ -1967,6 +1986,7 @@ class Field implements FieldRenderer {
     const rec = this.cameraRecord!;
     this.weather.update(weather, view.darkness, view.lightning ?? 0, this.state.tick, view.loads, { x: aim.x, z: aim.z, ...weatherCameraScale(rec.fovY, rec.distance + (view.cameraDistance ?? 0)) });
     this.stats.weather = this.weather.stats();
+    this.stats.camera = { id: rec.id, distance: rec.distance, pitch: rec.angle[0], fovY: rec.fovY };
     if (dw) this.composite.configure(DISTORTION_FOG, false, { edges: this.debug.edges, ids: this.debug.polygonIds }, true);
     // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane.
     else this.composite.configure(view.features?.fog ?? this.weather.fog(), zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());
@@ -2060,7 +2080,7 @@ class Field implements FieldRenderer {
    * moves between two ticks. Whatever this misses at worst moves at the DS's 30 Hz until the next tick redraws it.
    */
   private repeatsPicture(view: FieldView, alpha: number): boolean {
-    if (this.enhancedConfig || view.storyScene || view.shipScene || view.tint || this.world.fadeState()) return false;
+    if (this.enhancedConfig || view.storyScene || view.shipScene || view.tint || this.world.fadeState() || this.cameraRegions.blending) return false;
     if (alpha === 1) return true;
     for (const c of this.chunks.values()) if (c.loops.length) return false;
     return stillBetweenTicks(view);

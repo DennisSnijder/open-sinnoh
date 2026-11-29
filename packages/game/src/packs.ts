@@ -82,6 +82,7 @@ export const REF_KIND_TARGET: Record<RefKind, RegistryName | 'labels'> = {
   map: 'zones',
   trainer: 'trainers',
   encounter: 'staticEncounters',
+  poketchApp: 'poketchApps',
 };
 
 /**

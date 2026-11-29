@@ -114,7 +114,8 @@ browser suite pass on the US, the European English and the German game.
   Fogbound Valley. Done: M1, the door into its new map (ref operands, one namespace per mod); M2, the quest in
   TypeScript scripts with its Dragonite static encounter, and mods added to and removed from saves; M3's mods for
   players (install from a file, mod assets, turning 3D characters, mod API 1.0.0) and for modders (`opensinnoh new`,
-  `eject`, `pack`, and the guide, docs/modding.md).
+  `eject`, `pack`, and the guide, docs/modding.md); M4, mod Pokétch apps run in the QuickJS sandbox (the Fogbound
+  Valley's Mist Compass) and camera regions.
 - **HeartGold/SoulSilver** as a second base pack: Johto and Kanto, the Pokégear, Apricorns, its Safari Zone and
   Battle Frontier, with its own checkpoint suite.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement

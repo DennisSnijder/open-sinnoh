@@ -1,12 +1,13 @@
 // Route 210 north: the old storyteller at the end of a misty nook (patched into the zone's objects) keeps the way
 // into the valley. He opens it once the Celestic Town story is over (VAR_CELESTIC_TOWN_STATE is 2 after Cynthia's
 // last scene there); his lines follow the quest. Corwin waits beside him once the mist has lifted.
-import { eq, ge, label, lt, map, ne, type Script } from '@opensinnoh/script';
+import { eq, ge, label, lt, map, ne, poketchApp, type Script } from '@opensinnoh/script';
 import { CELESTIC, DRACO_PLATE, f, FANFARE_ITEM, line, pv, Q, QUEST, RESULT, say, SE_SELECT, t, YES } from './lib/common.ts';
 
 const HAS_COMPASS = f('FLAG_HAS_COMPASS');
-// The Mist Compass, the elder's heirloom: lent when the quest starts, given back in the epilogue. For now a flag and
-// the lines; a later Pokétch app (M4) shows behind FLAG_HAS_COMPASS and attaches to these two labels.
+// The Mist Compass, the elder's heirloom: lent when the quest starts, given back in the epilogue. A Pokétch app of the
+// mod (data.json `poketchApps`, poketch/compass.ts), given and taken here; FLAG_HAS_COMPASS keeps what the lines say.
+const COMPASS = poketchApp('fogbound-valley:MIST_COMPASS');
 const COMPASS_GIVE = label('fogbound-valley:Compass_Give');
 const COMPASS_RETURN = label('fogbound-valley:Compass_Return');
 
@@ -77,6 +78,7 @@ export default [
     s.waitFanfare();
     s.waitButton();
     s.setFlag(HAS_COMPASS);
+    s.opensinnohGivePoketchApp(COMPASS);
     say(s, t('Text_CompassLendAfter'));
     s.return();
   }),
@@ -87,6 +89,7 @@ export default [
     s.playSe(SE_SELECT);
     line(s, t('Text_CompassReturned'));
     s.clearFlag(HAS_COMPASS);
+    s.opensinnohTakePoketchApp(COMPASS);
     s.return();
   }),
 

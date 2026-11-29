@@ -431,6 +431,7 @@ export const DE: Strings = {
     updated: (name, from, to) => `${name} von ${from} auf ${to} aktualisiert.`,
     devServed: (name) => `Solange der Dev-Server ${name} bereitstellt, wird seine Kopie hier gezeigt und gespielt.`,
     removed: (name) => `${name} entfernt.`,
+    appOff: (app, why) => `Die Pokétch-App ${app} funktioniert nicht mehr und bleibt aus, bis das Spiel neu startet. ${why}`,
     removeKept: (name, why) => `${name} bleibt installiert. ${why}`,
     refused: (why) => `Die Mod wurde nicht installiert. ${why}`,
     noRoom: 'Der Browser hat keinen Platz für die Mod. Schaffe etwas Platz und versuche es noch einmal.',
