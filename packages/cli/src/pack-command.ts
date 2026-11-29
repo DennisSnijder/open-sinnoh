@@ -22,6 +22,8 @@ export interface Packed {
   /** The zip's files, by path in the mod. */
   files: string[];
   bytes: number;
+  /** The labels of the packs below that the mod overrides (an override is often an edited ROM script: `packWarning`). */
+  overrides: string[];
 }
 
 /** Files under a folder, as paths relative to the mod. */
@@ -74,5 +76,18 @@ export async function packMod(packDir: string, dependencies: Record<string, stri
   if (unpacked > MAX_MOD_MB * 1024 * 1024) throw new Error(`${id} is ${(unpacked / 1024 / 1024).toFixed(0)} MB: a mod can be at most ${MAX_MOD_MB} MB`);
   const file = resolve(output ?? join(dirname(dir), `${id}-${version}.zip`));
   writeFileSync(file, zip);
-  return { file, files: sorted, bytes: zip.byteLength };
+  return { file, files: sorted, bytes: zip.byteLength, overrides: check.overrides.filter((o) => o.pack === id).map((o) => o.label) };
+}
+
+/**
+ * The warning `pack` prints for a mod that overrides labels: an override often starts as an ejected ROM script, and a
+ * mod may hold only scripts its author wrote. Not a refusal: a modder can rewrite a label from scratch.
+ */
+export function packWarning(p: Packed): string | null {
+  if (!p.overrides.length) return null;
+  return [
+    `warning: the mod replaces ${p.overrides.length} label${p.overrides.length === 1 ? '' : 's'} of the game below it: ${p.overrides.join(', ')}.`,
+    `  A replaced label is often an ejected script of your ROM, edited. Share only scripts you wrote yourself:`,
+    `  docs/modding.md#rom-content-what-you-may-never-share`,
+  ].join('\n');
 }

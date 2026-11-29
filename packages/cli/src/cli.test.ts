@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
-import { checkPack, checkSummary } from './check.ts';
+import { checkPack, checkSummary, ownFinding } from './check.ts';
 import { classifyOp, coverageReport, coverageSummary } from './coverage.ts';
 import { arrivalStatus, EXCLUDED_ZONE, EXEMPT_ZONE, m5Exemption, sweepSummary, sweepZones } from './sweep.ts';
 import { loadWorkspace } from './workspace.ts';
@@ -40,6 +40,35 @@ describe('opensinnoh cli', () => {
     const r = checkPack(dir, { fixture: join(PACKS, 'fixture') });
     expect(r.ok).toBe(false);
     expect(r.diagnostics.map((d) => d.message)).toEqual(["demo-mod: new texts record fixture:Text_NotMine is outside the mod's namespace (demo-mod:…)"]);
+  });
+
+  it("check shows the mod's own findings; the base game's are counted, and --all shows them", () => {
+    // A base with an unreachable label of its own, and a mod with one of its own.
+    const root = mkdtempSync(join(tmpdir(), 'opensinnoh-own-'));
+    cpSync(join(PACKS, 'fixture'), join(root, 'fixture'), { recursive: true });
+    cpSync(join(PACKS, 'demo-mod'), join(root, 'demo-mod'), { recursive: true });
+    writeFileSync(join(root, 'fixture/scripts.ir'), readFileSync(join(root, 'fixture/scripts.ir'), 'utf8') + '\nfixture:Base_Unused::\n  end\n');
+    writeFileSync(join(root, 'demo-mod/scripts.ir'), readFileSync(join(root, 'demo-mod/scripts.ir'), 'utf8') + '\ndemo-mod:Mod_Unused::\n  end\n');
+    const r = checkPack(join(root, 'demo-mod'));
+    expect(r.diagnostics).toEqual([{ severity: 'warning', location: 'label demo-mod:Mod_Unused', message: 'unreachable: no record or reachable label refers to it' }]);
+    expect(r.hidden).toEqual({ errors: 0, warnings: 1 });
+    expect(checkSummary(r)).toBe('demo-mod: ok (0 errors, 1 warnings, 2 packs, 1 label overrides; not shown: 1 warnings of the packs below it (--all shows them))');
+    const all = checkPack(join(root, 'demo-mod'), {}, true);
+    expect(all.diagnostics.map((d) => d.location).sort()).toEqual(['label demo-mod:Mod_Unused', 'label fixture:Base_Unused']);
+    expect(checkSummary(all)).toBe('demo-mod: ok (0 errors, 2 warnings, 2 packs, 1 label overrides)');
+  });
+
+  it("a finding is the mod's own when it names the mod, or sits in a record or label the mod's files hold", () => {
+    const ws = loadWorkspace(join(PACKS, 'demo-mod'));
+    const own = ownFinding(ws.packs[0]!, loadGamePacks(ws.packs));
+    const at = (location: string, message = 'unknown flags fixture:FLAG_X') => own({ severity: 'error', location, message });
+    expect(at('zones fixture:ROUTE_1 events/objects/0 label', 'unknown labels demo-mod:Nope')).toBe(true);
+    expect(at('species fixture:SPECIES_DRIPLING evolutions/0')).toBe(true); // patched by the mod
+    expect(at('zones fixture:TOWN events/objects/2 label')).toBe(true); // patched by the mod
+    expect(at('label fixture:Town_Guide #3 message')).toBe(true); // overridden by the mod
+    expect(at('label fixture:Town_Guide_Other #3 message')).toBe(false);
+    expect(at('zones fixture:ROUTE_1 events/objects/0 label')).toBe(false);
+    expect(at('species fixture:SPECIES_EMBERKIT')).toBe(false);
   });
 
   it('check fails loudly on a missing dependency', () => {

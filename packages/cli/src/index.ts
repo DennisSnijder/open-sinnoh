@@ -1,6 +1,6 @@
 /**
  * `pnpm opensinnoh <command>`:
- *   check <pack> [--dependency id=path]...              validate records and references (JSON on stdout)
+ *   check <pack> [--all] [--dependency id=path]...      validate records and references (JSON on stdout; --all: the base's findings too)
  *   test <pack> [--browser] [--replay f]... [--seed n]   run replays headless (and through the app)
  *   import <rom> --output <git-ignored dir>              build the base pack from a ROM
  *   build <pack>                                         compile the pack's scripts/*.ts to its scripts.ir
@@ -21,7 +21,7 @@ import { ejectToPack } from './eject-command.ts';
 import { loadEngine } from './engine.ts';
 import { importRom, importSummary } from './import-command.ts';
 import { newMod } from './new-command.ts';
-import { packMod } from './pack-command.ts';
+import { packMod, packWarning } from './pack-command.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
 import { sweepSummary, sweepZones } from './sweep.ts';
 import { testPack, testSummary } from './test-command.ts';
@@ -49,7 +49,7 @@ export function parseArgs(argv: readonly string[]): Args {
       if (!m) throw new Error('--dependency expects id=path');
       args.dependencies[m[1]!] = m[2]!;
     } else if (a === '--replay') args.replays.push(value());
-    else if (a === '--browser') args.flags.add('browser');
+    else if (a === '--browser' || a === '--all') args.flags.add(a.slice(2));
     else if (['--seed', '--port', '--output', '--zones', '--ticks', '--base', '--pack'].includes(a)) args.values[a.slice(2)] = value();
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
     else args.positional.push(a);
@@ -63,7 +63,7 @@ function int(s: string | undefined, name: string): number | undefined {
   return Number(s);
 }
 
-const USAGE = 'usage: opensinnoh check <pack> | test <pack> [--browser] | import <rom> --output <dir> | build <pack> | new <mod-id> [--base b] | eject <label> --pack <mod> | pack <mod> | dev <pack...> | coverage <pack> [--zones re] | sweep <pack> [--zones re] [--ticks n]';
+const USAGE = 'usage: opensinnoh check <pack> [--all] | test <pack> [--browser] | import <rom> --output <dir> | build <pack> | new <mod-id> [--base b] | eject <label> --pack <mod> | pack <mod> | dev <pack...> | coverage <pack> [--zones re] | sweep <pack> [--zones re] [--ticks n]';
 
 export async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -71,8 +71,8 @@ export async function main(argv: readonly string[]): Promise<number> {
   switch (command) {
     case 'check': {
       const pack = args.positional[0];
-      if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh check <pack> [--dependency id=path]');
-      const result = checkPack(pack, args.dependencies);
+      if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh check <pack> [--all] [--dependency id=path]');
+      const result = checkPack(pack, args.dependencies, args.flags.has('all'));
       process.stdout.write(JSON.stringify(result, null, 2) + '\n');
       process.stderr.write(checkSummary(result) + '\n');
       return result.ok ? 0 : 1;
@@ -129,6 +129,8 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh pack <mod> [--output file.zip] [--dependency id=path]');
       const r = await packMod(pack, args.dependencies, args.values.output);
       process.stderr.write(`wrote ${relative(process.cwd(), r.file)} (${r.files.length} files, ${(r.bytes / 1024).toFixed(1)} kB): ${r.files.join(', ')}\n`);
+      const warning = packWarning(r);
+      if (warning) process.stderr.write(warning + '\n');
       return 0;
     }
     case 'coverage': {

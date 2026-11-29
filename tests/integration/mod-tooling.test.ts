@@ -17,7 +17,7 @@ import { checkMod, zipFiles } from '../../packages/app/src/mod-install.ts';
 import { checkPack } from '../../packages/cli/src/check.ts';
 import { ejectToPack } from '../../packages/cli/src/eject-command.ts';
 import { newMod } from '../../packages/cli/src/new-command.ts';
-import { packMod } from '../../packages/cli/src/pack-command.ts';
+import { packMod, packWarning } from '../../packages/cli/src/pack-command.ts';
 import { CHECKOUT, readPackDir } from '../../packages/cli/src/workspace.ts';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { modFiles } from '../fixtures/mod.ts';
@@ -73,7 +73,15 @@ until idle
     expect(() => ejectToPack('hello-mod:Greeter', dir)).toThrow("hello-mod:Greeter is hello-mod's own label");
     expect(() => ejectToPack('fixture:Nope', dir)).toThrow('no label fixture:Nope in fixture');
 
-    const { packFile } = await pack(dir);
+    const packed = await packMod(dir);
+    // Packed with a warning (not refused): a replaced label is often an edited ROM script, which the modder may not share.
+    expect(packed.overrides).toEqual(['fixture:Town_Guide']);
+    expect(packWarning(packed)).toBe(
+      'warning: the mod replaces 1 label of the game below it: fixture:Town_Guide.\n' +
+        '  A replaced label is often an ejected script of your ROM, edited. Share only scripts you wrote yourself:\n' +
+        '  docs/modding.md#rom-content-what-you-may-never-share',
+    );
+    const packFile = packed.file;
     const ir = parseIR(new TextDecoder().decode(unzipSync(readFileSync(packFile))['scripts.ir']!));
     expect(ir.labels['fixture:Town_Guide' as never]).toEqual(fixture.scripts.labels['fixture:Town_Guide' as never]);
     expect(checkPack(dir).overrides).toEqual([{ label: 'fixture:Town_Guide', previousPack: 'fixture', pack: 'hello-mod' }]);
@@ -123,8 +131,10 @@ until idle
       writeFileSync(join(dir, path), bytes);
     }
     writeFileSync(join(dir, 'models/unused.png'), 'not named by any record');
-    const { packFile, files } = await pack(dir);
+    const packed = await packMod(dir);
+    const { file: packFile, files } = packed;
     expect(files).toEqual(['data.json', 'models/character.bin', 'models/character.gltf', 'pack.json', 'patches.json']);
+    expect(packWarning(packed)).toBeNull();
     expect(checkMod(zipFiles(new Uint8Array(readFileSync(packFile))), { packs: [fixture], engine: ENGINE_VERSION, bundled: [] }).assets.size).toBe(2);
     rmSync(join(dir, 'models/character.bin'));
     await expect(packMod(dir)).rejects.toThrow('models/character.gltf names character.bin, which is not in the mod');
