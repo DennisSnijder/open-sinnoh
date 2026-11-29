@@ -16,11 +16,11 @@ import { createWorld } from '@opensinnoh/world';
 import { checkMod, zipFiles } from '../../packages/app/src/mod-install.ts';
 import { checkPack } from '../../packages/cli/src/check.ts';
 import { ejectToPack } from '../../packages/cli/src/eject-command.ts';
-import { newMod } from '../../packages/cli/src/new-command.ts';
+import { newMod, pickLocalId } from '../../packages/cli/src/new-command.ts';
 import { packMod, packWarning } from '../../packages/cli/src/pack-command.ts';
 import { CHECKOUT, readDevStart, readPackDir } from '../../packages/cli/src/workspace.ts';
 import { readPack } from '../../packages/game/test/packs.ts';
-import { modFiles } from '../fixtures/mod.ts';
+import { characterGltf, modFiles } from '../fixtures/mod.ts';
 
 const ROOT = join(CHECKOUT, '.opensinnoh-cache/test-mods');
 mkdirSync(ROOT, { recursive: true });
@@ -58,6 +58,23 @@ until idle
     expect(r.ok).toBe(true);
   });
 
+  it("new gives the person a local id from the mod's id that no pack in the checkout uses in the zone", async () => {
+    const localIdOf = (dir: string) => (JSON.parse(readFileSync(join(dir, 'patches.json'), 'utf8')) as { operations: { value?: { localId: number } }[] }[])[0]!.operations[1]!.value!.localId;
+    const { dir } = await newMod('lamp-mod', 'fixture', join(runDir, 'lamp-mod'));
+    const id = localIdOf(dir);
+    expect(id).toBe(pickLocalId('lamp-mod', new Set([0, 100])));
+    expect(id).toBeGreaterThanOrEqual(100);
+    // It loads beside demo-mod, which puts its keeper (local id 100) into the same town.
+    expect(() => loadGamePacks([fixture, readPack('demo-mod'), readPackDir(dir)])).not.toThrow();
+    // The first free one from where the id points, wrapping within 100–255.
+    const all = new Set(Array.from({ length: 156 }, (_, i) => 100 + i));
+    all.delete(140);
+    expect(pickLocalId('lamp-mod', all)).toBe(140);
+    all.delete(140);
+    all.add(140);
+    expect(() => pickLocalId('lamp-mod', all)).toThrow('every local id from 100 to 255 is taken in that zone');
+  });
+
   it('new refuses a bad id, an unknown base, a folder that exists or one outside the checkout', async () => {
     await expect(newMod('Hello', 'fixture', join(runDir, 'x'))).rejects.toThrow('a mod id is lowercase letters');
     await expect(newMod('hello', 'emerald', join(runDir, 'x'))).rejects.toThrow('--base emerald: one of platinum, fixture');
@@ -75,8 +92,12 @@ until idle
     expect(() => ejectToPack('hello-mod:Greeter', dir)).toThrow("hello-mod:Greeter is hello-mod's own label");
     expect(() => ejectToPack('fixture:Nope', dir)).toThrow('no label fixture:Nope in fixture');
 
+    // As eject wrote it, the script is the game's: pack refuses the mod.
+    await expect(packMod(dir)).rejects.toThrow('scripts/Town_Guide.ts was written by opensinnoh eject: a mod may hold only scripts you wrote.');
+    // Rewritten as the modder's own (here: its eject lines dropped), it packs, with a warning: a replaced label is often an
+    // edited ROM script, which the modder may not share.
+    writeFileSync(r.file, readFileSync(r.file, 'utf8').split('\n').filter((l) => !l.startsWith('//')).join('\n'));
     const packed = await packMod(dir);
-    // Packed with a warning (not refused): a replaced label is often an edited ROM script, which the modder may not share.
     expect(packed.overrides).toEqual(['fixture:Town_Guide']);
     expect(packWarning(packed)).toBe(
       'warning: the mod replaces 1 label of the game below it: fixture:Town_Guide.\n' +
@@ -156,6 +177,20 @@ until idle
     expect(checkMod(zipFiles(new Uint8Array(readFileSync(packFile))), { packs: [fixture], engine: ENGINE_VERSION, bundled: [] }).assets.size).toBe(2);
     rmSync(join(dir, 'models/character.bin'));
     await expect(packMod(dir)).rejects.toThrow('models/character.gltf names character.bin, which is not in the mod');
+  });
+
+  it('pack refuses a record naming a folder, ".", or ".." instead of one file', async () => {
+    const dir = join(runDir, 'lantern-folk');
+    writeFileSync(join(dir, 'models/character.bin'), characterGltf().bin);
+    const data = JSON.parse(readFileSync(join(dir, 'data.json'), 'utf8')) as { models: { id: string; gltf: string }[] };
+    for (const [gltf, why] of [
+      ['lantern-folk:models', 'lantern-folk:models names a folder: a record names one file'],
+      ['lantern-folk:.', 'missing asset lantern-folk:.'],
+      ['lantern-folk:models/../data.json', 'lantern-folk:models/../data.json is not a path of a file in the mod'],
+    ]) {
+      writeFileSync(join(dir, 'data.json'), JSON.stringify({ ...data, models: [...data.models, { id: 'lantern-folk:MODEL_ODD', gltf }] }));
+      await expect(packMod(dir)).rejects.toThrow(why);
+    }
   });
 });
 

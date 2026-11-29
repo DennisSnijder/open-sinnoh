@@ -85,7 +85,7 @@ import { SoundSystem } from './sound.ts';
 import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm } from './battle-music.ts';
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
 import { CountingStubLog } from './stub-log.ts';
-import { ModApps, type ModFileReader } from './mod-apps.ts';
+import { ModApps, type ModFileReader, type SandboxLoader } from './mod-apps.ts';
 import { clearGameSave, continueAtStart, saveScreenStep, startClearGame, type ClearPhase } from './clear-game.ts';
 
 export interface NewGameOptions {
@@ -148,8 +148,17 @@ export interface GameOptions {
    * `loadModCode`. Needed only when the packs have such an app.
    */
   modFiles?: ModFileReader;
-  /** 0.54.0. A mod Pokétch app failed and is off (the app tells the player). Default: console.error. */
-  modAppFailed?: (app: PoketchAppRecord, error: Error) => void;
+  /**
+   * 0.55.0. Loads the sandbox the mod Pokétch apps' code runs in (packages/sandbox: `loadWorkerSandboxEngine` in the
+   * browser, which bounds a call's time; `loadSandboxEngine` headless). Needed only when the packs have such an app.
+   */
+  modSandbox?: SandboxLoader;
+  /**
+   * 0.54.0. A mod Pokétch app failed and is off (the app tells the player). Default: console.error. 0.55.0: `saved`, off
+   * in the save (`PoketchState.appsOff`) until its mod is updated; else off for this session (the browser stopped a call,
+   * or the sandbox could not load).
+   */
+  modAppFailed?: (app: PoketchAppRecord, error: Error, saved: boolean) => void;
 }
 
 export interface GameDevice {
@@ -391,7 +400,7 @@ export function createGame(options: GameOptions): Game {
   if (records.length !== 1) throw new Error(`expected exactly one newGame record, found ${records.length}`);
   const record = records[0]!;
   const log = options.log ?? new CountingStubLog();
-  const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)));
+  const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)));
   const now = options.now ?? (() => new Date().toISOString());
   const input = new InputState();
   let seed = options.seed;
@@ -543,6 +552,8 @@ export function createGame(options: GameOptions): Game {
     evolving = [];
     pendingMenu = false;
     poketch = null;
+    // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
+    modApps.reset();
     pendingFieldMove = null;
     popup.hide();
     seen = null;
@@ -1356,7 +1367,6 @@ export function createGame(options: GameOptions): Game {
       clockSource = optionClock;
       wildBattles = 'battle';
       evolutions = 'manual';
-      modApps.reset();
       startNew();
     },
   };

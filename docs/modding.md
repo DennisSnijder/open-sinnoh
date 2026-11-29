@@ -83,7 +83,7 @@ mods/my-mod/
   pack.json        the manifest
   data.json        records: new ones, and replacements of the base game's
   patches.json     JSON Patches to the base game's records (optional)
-  remove.json      records to remove (optional): [{ "registry": "...", "id": "..." }]
+  remove.json      records of its own to remove (optional): [{ "registry": "...", "id": "..." }]
   scripts/*.ts     scripts in TypeScript; helpers in a subfolder (scripts/lib/)
   scripts.ir       the compiled scripts, written by `opensinnoh build`: do not edit
   poketch/*.ts     Pokétch apps (optional), built to the .js beside each by `opensinnoh build`
@@ -116,6 +116,8 @@ mods/my-mod/
   declare `^1.0.0`.
 - `base`: the game the mod is for. A mod is loaded after its base and its `dependencies`; `loadAfter` orders it after
   other packs when they are present.
+- `dependencies`: the base game and its add-ons only. A mod cannot depend on another mod: players turn mods on and
+  off one by one, so the loader and the installer refuse that, saying so.
 - `author` and `description` show in the player's mod list.
 
 `dev.json` is `{ "at": "<zone>,<x>,<z>[,<facing>]" }`: `opensinnoh dev` prints a link with `&at=` that starts a
@@ -136,7 +138,12 @@ names where there are any (`platinum:MAP_HEADER_ROUTE_210_NORTH`, `platinum:FLAG
   refuses a new record or label with any other namespace, so a mod's flags and vars never clash with the base
   game's or another mod's, and a save can tell what belongs to the mod.
 - **A mod may change anything**: a record in `data.json` with an existing id replaces that record, a patch edits
-  one, `remove.json` removes one, and a label with an existing id overrides that label.
+  one, and a label with an existing id overrides that label. `remove.json` removes only the mod's own records: saves
+  name the base game's (a flag set, a Pokémon caught), so a mod that removed one could not be added to them. To take
+  something of the base game away, patch it (hide an object behind a flag, change a record).
+- **Nothing may dangle.** Installing a mod checks every reference as `check` does: a record or script naming a species,
+  flag or label the game lacks, a static encounter's form its species does not have, or a file of the game that the
+  game's own records do not name is refused, with the reason.
 - To find the base game's ids, read the decompilation's names (the
   [pokeplatinum](https://github.com/pret/pokeplatinum) project), the import in `.opensinnoh-cache/platinum`
   (`data.json`, `scripts.ir`), or eject a label (below). With `&debug=1`, Developer tools shows the map you are on
@@ -197,7 +204,9 @@ replacing the whole zone. The Fogbound Valley's elder on Route 210:
 
 - **Start with a `test` operation.** It checks that the record is the one you mean (here, the zone's number in the
   ROM). If it ever differs, the mod is refused with the reason instead of patching something else.
-- An object event: `localId` is the object's number in the zone (pick a high one no other pack uses there, from 100);
+- An object event: `localId` is the object's number in the zone, 0–255. Two packs that put the same one into a zone do
+  not load together (the game names both), so pick an unusual one between 100 and 255; `opensinnoh new` picks one from
+  your mod's id that no pack in your checkout uses there;
   `label` is the script that runs when the player talks to it; `x`/`z` are tiles in the zone's map (Developer tools
   shows yours); `hideFlag` hides the object while that flag is set; `movementType` is the decomp's movement type
   (0 stands still, 14–17 look up, down, left, right; 2 looks around; 3 wanders within `range`).
@@ -282,7 +291,8 @@ label with exactly the same script. Edit it to change what the guitarist does, o
 namespace and point your own objects at them to make a new script from it.
 
 An ejected script comes from your copy of the game: it stays on your machine (eject writes it only where git ignores
-it, such as `mods/`) and is never shared. See [ROM content](#rom-content-what-you-may-never-share). The frontier's
+it, such as `mods/`) and is never shared. Its first line says eject wrote it, and `pack` refuses a mod whose `scripts/`
+holds such a file: write your own script from it (and drop that line), or move it out of `scripts/`. See [ROM content](#rom-content-what-you-may-never-share). The frontier's
 own scene scripts (`fr_` ops) cannot be ejected, and neither can the few Battle Tower labels that pass a plain number
 where an op takes a var.
 
@@ -376,8 +386,11 @@ Players turn mods on and off on a running game, so a mod has to be safe to add t
 remove:
 
 - **Adding a mod** to a save always works. Its flags and vars start at their `initial` values.
-- **A new version** within the same major keeps the save. Keep ids stable: a renamed flag starts again from its
-  `initial` value. A new major version is refused for a save made with the old one.
+- **A new version** within the same major keeps the save. What the new version no longer has is dropped as when the mod
+  is removed: its flags and vars (a renamed flag starts again from its `initial` value), the saved places of objects
+  whose event is gone, and its Pokétch apps with their state. Its apps that were turned off run again. A save that
+  stands in or holds something the new version lacks (one of its zones, a Pokémon or item of it) keeps the old
+  version, and Options says where. So keep ids stable. A new major version is refused for a save made with the old one.
 - **Removing a mod** works when nothing in the save refers to it: the player is not in one of its zones, and no
   Pokémon, item or other part of the save names one of its records. Then its flags and vars are dropped, and so are
   the saved places of objects it patched into the base game's maps. Otherwise Options says where the save still uses
@@ -436,8 +449,16 @@ the order of your records; the player switches to them with the Pokétch's side 
   and blits from the base `poketch/…` sheets or the `ui2d` sheets the record lists in `sheets`. The Pokétch recolours
   everything to the player's screen colour.
 - The sandbox has no `Date`, no `Math.random` and no timers. Keep a seed in your state if you need chance.
-- A throw, an endless loop or a view that is not a drawable turns the app off until the game restarts, and the player
-  is told why. The game itself goes on.
+- Your code runs only on the game's tick: `view` runs after a `step` changed the state, never while a frame is drawn.
+  Every new game and loaded save starts the module afresh, so module variables never carry over: keep everything in
+  the state.
+- Limits per call: a budget of about 250,000 loop iterations (an endless loop runs out of it), 1 MB of
+  memory for the app, and a state of at most 64 kB of JSON. In the browser a call that runs past half a second (a
+  built-in function on a huge string, which the budget cannot see) is stopped too.
+- A throw, a limit, or a `view` that is not a drawable turns the app off, and the player is told why. The game itself
+  goes on. The app stays off in that save (a replay and a reload see the same) until a new version of your mod is
+  installed. A call the browser stopped for time turns it off only until OpenSinnoh is opened again: that depends on
+  the machine, so it is kept out of the save.
 - Write the app in TypeScript in `poketch/<app>.ts`, as one module with type imports only.
   `packs/fogbound-valley/poketch/compass.ts` is the Mist Compass, whose needle points to the next shrine stone, and
   `packs/demo-mod/poketch/tally.ts` is a small one. `opensinnoh build` writes the `.js` beside each `.ts` (the record's
@@ -492,7 +513,7 @@ in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency 
 | `check <mod> [--all]` | Loads the mod with its base and checks every record and reference; shows the mod's findings (`--all`: every one) |
 | `eject <label> --pack <mod>` | Writes a base game label as TypeScript into the mod's `scripts/` |
 | `test <mod>` | Runs the mod's replays headless |
-| `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder; warns when the mod replaces base labels |
+| `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder; warns when the mod replaces base labels, and refuses scripts eject wrote and records naming a folder |
 
 ## ROM content: what you may never share
 
@@ -500,8 +521,8 @@ The base game is the player's own copy, imported from their ROM on their device.
 in a mod, not in a repository, not in a screenshot of game content posted with your mod's files.
 
 - **Your import** (`.opensinnoh-cache/platinum`: records, scripts, models, textures, sounds) stays on your machine.
-- **Ejected labels** are the game's scripts: they stay on your machine. Ship scripts you wrote; reading the game's
-  scripts to learn how something is done is fine.
+- **Ejected labels** are the game's scripts: they stay on your machine (`pack` refuses a mod that holds one as eject
+  wrote it). Ship scripts you wrote; reading the game's scripts to learn how something is done is fine.
 - **Extracted art, models, sound and text** of the game are never put into a mod. Name them by id instead
   (`platinum:OBJ_EVENT_GFX_OLD_MAN`, `platinum:chunk/444`, `platinum:SEQ_D_LAKE`): the player's own game supplies them.
 - **What a mod may hold**: your own text, records and scripts; ids of the base game's content; your own original art,

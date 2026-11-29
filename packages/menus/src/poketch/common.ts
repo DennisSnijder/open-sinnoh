@@ -141,6 +141,8 @@ export interface PoketchApp {
   view(): AppLayers;
   /** The app is switched away from (decomp app Free: the dot artist saves its picture). */
   close?(): void;
+  /** 0.55.0. The end of every Pokétch tick, in any phase: a mod app makes its view here, at tick time. */
+  settle?(): void;
 }
 
 export type AppFactory = (ctx: AppCtx) => PoketchApp;
