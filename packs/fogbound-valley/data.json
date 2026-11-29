@@ -1,13 +1,16 @@
 {
   "cameras": [
     { "id": "fogbound-valley:CAMERA_SHRINE", "distance": 400, "angle": [-48, 25, 0], "projection": "perspective", "fovY": 20, "near": 150, "far": 900 },
-    { "id": "fogbound-valley:CAMERA_POND", "distance": 440, "angle": [-50, -20, 0], "projection": "perspective", "fovY": 20, "near": 150, "far": 900 }
+    { "id": "fogbound-valley:CAMERA_POND", "distance": 440, "angle": [-50, -20, 0], "projection": "perspective", "fovY": 20, "near": 150, "far": 900 },
+    { "id": "fogbound-valley:CAMERA_CARVING", "distance": 460, "angle": [-52, 0, 0], "projection": "perspective", "fovY": 18, "near": 150, "far": 900 },
+    { "id": "fogbound-valley:CAMERA_JETTY", "distance": 440, "angle": [-50, 0, 0], "projection": "perspective", "fovY": 18, "near": 150, "far": 900 }
   ],
   "texts": [
     { "id": "fogbound-valley:Text_ElderNotYet", "text": "Celestic Town is troubled.\nUntil it is at peace again,{clear}the mist keeps its old path closed.\nCome back to me then." },
-    { "id": "fogbound-valley:Text_ElderLegend", "text": "Ah, a traveler. Will you hear the\noldest tale of Celestic Town?{clear}Long ago, before the town had a name,\na little girl wandered into this mist.{clear}A great dragon found her by a pond\nand carried her home on its back.{clear}The people set three stones in the\nvalley to thank it, and to call it again.{clear}But that valley keeps strange time...\nThey say the day runs backward there.{clear}My student, Corwin, went in at dawn\nto read the old stones.{clear}He has not come back." },
+    { "id": "fogbound-valley:Text_ElderLegend", "text": "Ah, a traveler. Will you hear the\noldest tale of Celestic Town?{clear}Long ago, before the town had a name,\na little girl wandered into this mist.{clear}A great dragon found her by a lake\nand carried her home on its back.{clear}The people set three stones in a\nglade to thank it, and to call it again.{clear}But that valley keeps strange time...\nThey say the day runs backward there.{clear}My student, Corwin, went in at dawn\nto read the old stones.{clear}He has not come back." },
     { "id": "fogbound-valley:Text_ElderAsk", "text": "Will you walk into the mist\nand find him?" },
     { "id": "fogbound-valley:Text_ElderStay", "text": "The mist has waited this long.\nI only hope Corwin is patient, too." },
+    { "id": "fogbound-valley:Text_ElderLost", "text": "Corwin went past the Echo Hollow,\ninto the forest beyond it.{clear}Trust the Compass. The mist lies,\nbut its needle never does." },
     { "id": "fogbound-valley:Text_ElderStones", "text": "Corwin is safe? Thank goodness.{clear}The stones tell the tale in the order\nof a day. But in the valley...{clear}Well. You heard me the first time.\nThe day runs backward there." },
     { "id": "fogbound-valley:Text_ElderDragon", "text": "That roar... I heard it even here.\nThe dragon of the tale is awake!" },
     { "id": "fogbound-valley:Text_ElderAgain", "text": "Shall I open the way into the\nmist again?" },
@@ -20,34 +23,62 @@
     { "id": "fogbound-valley:Text_CompassReturned", "text": "{var 0} returned the\nMist Compass to the elder." },
     { "id": "fogbound-valley:Text_ElderAfter", "text": "Corwin is writing the tale down,\nso that it is never forgotten again.{clear}The valley is quiet now. Visit it\nwhenever you like." },
     { "id": "fogbound-valley:Text_ElderVisit", "text": "Will you visit the valley?" },
-
-    { "id": "fogbound-valley:Text_ArriveDay", "text": "The mist closes in behind you...\nThe path back has vanished!" },
-    { "id": "fogbound-valley:Text_ArriveNight", "text": "Moonlight turns the mist silver.\nThe path back has vanished!" },
-    { "id": "fogbound-valley:Text_CorwinFound", "text": "Corwin: Hello? Someone's there!\nDid the elder send you?{clear}I came to read the shrine stones, but\nthe mist keeps turning me around.{clear}I read the stone by the eastern trees\nfirst. Nothing happened at all.{clear}There are three stones: dusk, noon\nand dawn. The order must matter...{clear}If the day runs backward in here...\nwhere would the tale begin?" },
-    { "id": "fogbound-valley:Text_CorwinHint", "text": "Corwin: Dusk, noon, dawn... In here,\nthe day runs the other way round." },
-    { "id": "fogbound-valley:Text_CorwinLook", "text": "Corwin: Up there! Over the pond!" },
-    { "id": "fogbound-valley:Text_CorwinWaiting", "text": "Corwin: It's real! The dragon is\nwaiting in the mist over the pond!" },
-    { "id": "fogbound-valley:Text_CorwinBye", "text": "Corwin: I've never seen the valley\nin sunlight! It's beautiful.{clear}I'll run ahead and tell the elder.\nThank you so much!" },
     { "id": "fogbound-valley:Text_CorwinRoute210", "text": "Corwin: A hundred years, and nobody\nwent back to the stones...{clear}I'm going to write the whole tale\ndown, so nobody forgets it again." },
 
+    { "id": "fogbound-valley:Text_ArriveDay", "text": "The mist closes in behind you...\nOnly the Compass knows the way now." },
+    { "id": "fogbound-valley:Text_ArriveNight", "text": "Moonlight turns the mist silver.\nOnly the Compass knows the way now." },
+    { "id": "fogbound-valley:Text_NotesFound", "text": "A battered notebook lies on the\npath. Corwin's field notes!{clear}The last page reads:{clear}“The stones' verses were carved\nagain inside the Echo Hollow,{clear}so the tale would never be lost.\nFind the carvings first.{clear}Past the Hollow lies the Fogwood.\nIts paths turn travelers around...”" },
+    { "id": "fogbound-valley:Text_VillagerTale", "text": "My grandmother told me the dragon\nof the tale sleeps under a lake{clear}past the glade, dreaming in the\nmist. Nobody goes there anymore." },
+    { "id": "fogbound-valley:Text_VillagerAfter", "text": "The mist is gone... I never thought\nI would see the lake again." },
+    { "id": "fogbound-valley:Text_HikerOut", "text": "I followed your footsteps out of\nthat forest! Thank you, kid!" },
+    { "id": "fogbound-valley:Text_AceIntro", "text": "Training in thick fog sharpens\nthe senses! Battle me!" },
+    { "id": "fogbound-valley:Text_AceDefeat", "text": "My senses weren't sharp enough!" },
+    { "id": "fogbound-valley:Text_AceAfter", "text": "Fog or no fog, you're strong.\nGood luck in there." },
+    { "id": "fogbound-valley:Text_FoundSomething", "text": "There's something here!" },
+
+    { "id": "fogbound-valley:Text_CarvingDusk", "text": "Words are carved into the rock.\nA setting sun is drawn above them." },
+    { "id": "fogbound-valley:Text_CarvingNoon", "text": "Words are carved into the rock.\nA high sun is drawn above them." },
+    { "id": "fogbound-valley:Text_CarvingDawn", "text": "Words are carved into the rock.\nA rising sun is drawn above them." },
+    { "id": "fogbound-valley:Text_VerseNoted", "text": "{var 0} wrote the verse\ndown carefully." },
+    { "id": "fogbound-valley:Text_ResearcherHint", "text": "Listen... Every sound in here comes\nback to you the wrong way round.{clear}The old Celestic folk said time\nin this valley runs backward, too.{clear}If you read a tale here, perhaps\nyou should start from its end." },
+    { "id": "fogbound-valley:Text_TamerIntro", "text": "The dragon of the tale is real!\nMy dragons can smell it.{clear}Show me you're worthy to meet it!" },
+    { "id": "fogbound-valley:Text_TamerDefeat", "text": "Maybe you are worthy after all..." },
+    { "id": "fogbound-valley:Text_TamerAfter", "text": "Dragons answer to strength, and\nto respect. Show it both." },
+    { "id": "fogbound-valley:Text_HollowNoWay", "text": "The doorway was sealed with stone\nlong ago." },
+
+    { "id": "fogbound-valley:Text_WoodsLost", "text": "The mist swirls around you, and\nthe path turns back on itself..." },
+    { "id": "fogbound-valley:Text_HikerLost", "text": "Hiker: You too, huh? Every path in\nthis forest leads back here.{clear}I've walked in circles since dawn!\nIf only something could see{clear}through this mist..." },
+    { "id": "fogbound-valley:Text_CorwinFound", "text": "Corwin: Hello? Someone's there!\nDid the elder send you?{clear}I've gone around in circles for\nhours! Is that his Mist Compass?{clear}Then the glade is close. Its three\nshrine stones are dusk, noon, dawn.{clear}Read in the right order, the tale\nsays they call the dragon back.{clear}I'll go on ahead. The glade is\nnorth of here. Meet me there!" },
+
+    { "id": "fogbound-valley:Text_CorwinHint", "text": "Corwin: Dusk, noon, dawn... In here,\nthe day runs the other way round." },
+    { "id": "fogbound-valley:Text_CorwinVerses", "text": "Corwin: The stones are worn smooth.\nWithout the verses, they're silent.{clear}My notes! The verses were carved\nagain in the Echo Hollow." },
+    { "id": "fogbound-valley:Text_CorwinLook", "text": "Corwin: Up there! Over the pond!" },
+    { "id": "fogbound-valley:Text_FlyBy", "text": "A huge shape swept over the glade\nand vanished into the mist!" },
+    { "id": "fogbound-valley:Text_CorwinLake", "text": "Corwin: It flew toward the old lake,\nMistmere! Past the woods, northeast!{clear}The mist over that path is\nthinning. Go! Hurry!" },
+    { "id": "fogbound-valley:Text_CorwinWaiting", "text": "Corwin: The dragon flew to Mistmere!\nTake the woods' northeast path!" },
     { "id": "fogbound-valley:Text_StoneDuskTitle", "text": "The Stone of Dusk.\nIts carving faces the setting sun." },
     { "id": "fogbound-valley:Text_StoneNoonTitle", "text": "The Stone of Noon.\nIts carving faces the high sun." },
     { "id": "fogbound-valley:Text_StoneDawnTitle", "text": "The Stone of Dawn.\nIts carving faces the rising sun." },
+    { "id": "fogbound-valley:Text_StoneWorn", "text": "Its words are worn smooth...{clear}Maybe they were written down\nsomewhere else." },
+    { "id": "fogbound-valley:Text_StoneRecite", "text": "{var 0} read the copied\nverse aloud..." },
     { "id": "fogbound-valley:Text_StoneFaded", "text": "The words blur into the mist\nbefore you can read them..." },
     { "id": "fogbound-valley:Text_StoneDusk", "text": "“When the day ended, the dragon rose\nfrom the water, wings wet with mist.”" },
     { "id": "fogbound-valley:Text_StoneNoon", "text": "“When the day stood highest, it bore\nthe child across the sky.”" },
     { "id": "fogbound-valley:Text_StoneDawn", "text": "“When the day began, it set her down\nat home, and went back to wait.”" },
     { "id": "fogbound-valley:Text_StoneGlows", "text": "The carving gives off a faint glow!" },
     { "id": "fogbound-valley:Text_StoneStillGlows", "text": "The carving still glows faintly." },
-
     { "id": "fogbound-valley:Text_Roar", "text": "A roar echoes from somewhere\nabove the mist!" },
-    { "id": "fogbound-valley:Text_DragonDescends", "text": "A DRAGONITE descended\nfrom the mist!" },
-    { "id": "fogbound-valley:Text_PondMist", "text": "The mist over the pond stirs.\nSomething huge is waiting in it..." },
     { "id": "fogbound-valley:Text_PondStill", "text": "The mist hangs low and still\nover the pond." },
     { "id": "fogbound-valley:Text_PondCalm", "text": "Sunlight sparkles on the pond." },
-    { "id": "fogbound-valley:Text_DragoniteWaits", "text": "The DRAGONITE sank back into the\nmist over the pond." },
+    { "id": "fogbound-valley:Text_CorwinBye", "text": "Corwin: I've never seen the valley\nin sunlight! It's beautiful.{clear}I'll run ahead and tell the elder.\nThank you so much!" },
+
+    { "id": "fogbound-valley:Text_LakeChurns", "text": "The mist over the lake begins\nto churn..." },
+    { "id": "fogbound-valley:Text_DragonDescends", "text": "A DRAGONITE descended\nfrom the mist!" },
+    { "id": "fogbound-valley:Text_DragonWatches", "text": "The DRAGONITE is watching you\nfrom the mist over the water." },
+    { "id": "fogbound-valley:Text_DragoniteWaits", "text": "The DRAGONITE sank back into the\nmist over the lake." },
     { "id": "fogbound-valley:Text_DragoniteFlewOff", "text": "The DRAGONITE rose into the sky\nand vanished above the clouds." },
     { "id": "fogbound-valley:Text_MistLifts", "text": "A warm wind sweeps through the valley.\nThe mist is lifting!" },
+    { "id": "fogbound-valley:Text_LakeCalm", "text": "Sunlight sparkles on the lake." },
 
     { "id": "fogbound-valley:Text_GruntIntro", "text": "Hey! This valley's off-limits!\n...Says me.{clear}Team Galactic heard a legend is\nhiding in this fog.{clear}If there's a dragon in here, the boss\nwants it. Going to stop me?" },
     { "id": "fogbound-valley:Text_GruntNo", "text": "Smart kid. Now stay out of my way." },
@@ -61,21 +92,47 @@
     { "id": "fogbound-valley:FLAG_HIDE_GRUNT", "initial": false, "scope": "saved" },
     { "id": "fogbound-valley:FLAG_HAS_COMPASS", "initial": false, "scope": "saved" },
     { "id": "fogbound-valley:FLAG_VALLEY_CALM", "initial": false, "scope": "saved" },
-    { "id": "fogbound-valley:FLAG_HIDE_DRAGONITE", "initial": true, "scope": "saved" }
+    { "id": "fogbound-valley:FLAG_HIDE_DRAGONITE", "initial": true, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_FOUND_NOTES", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_VERSE_DUSK", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_VERSE_NOON", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_VERSE_DAWN", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_CORWIN_WOODS", "initial": true, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_CORWIN_MERE", "initial": true, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_HIKER_WOODS", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_HIKER_PATH", "initial": true, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_FLYBY", "initial": true, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_BEAT_ACE", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_BEAT_TAMER", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_ITEM_NOTES", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_ITEM_DUSK_BALLS", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_ITEM_MOON_STONE", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_ITEM_DRAGON_FANG", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_ITEM_DRAGON_SCALE", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_WOODS_SCALE", "initial": true, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_ITEM_RARE_CANDY", "initial": false, "scope": "saved" }
   ],
   "vars": [
     { "id": "fogbound-valley:VAR_FOGBOUND_QUEST", "initial": 0, "scope": "saved" },
+    { "id": "fogbound-valley:VAR_FOGBOUND_ARRIVED", "initial": 0, "scope": "saved" },
+    { "id": "fogbound-valley:VAR_WOODS_STEP", "initial": 0, "scope": "saved" },
     { "id": "fogbound-valley:VAR_VALLEY_EXIT", "initial": 0, "scope": "map" }
   ],
   "movements": [
     { "id": "fogbound-valley:MV_Exclaim", "steps": [{ "op": "emote_exclamation_mark", "count": 1 }] },
-    { "id": "fogbound-valley:MV_CorwinApproach", "steps": [{ "op": "emote_exclamation_mark", "count": 1 }, { "op": "walk_fast_east", "count": 3 }, { "op": "walk_fast_south", "count": 3 }] },
-    { "id": "fogbound-valley:MV_CorwinReturn", "steps": [{ "op": "walk_normal_north", "count": 3 }, { "op": "walk_normal_west", "count": 3 }, { "op": "face_east", "count": 1 }] },
-    { "id": "fogbound-valley:MV_FaceWest", "steps": [{ "op": "face_west", "count": 1 }] },
-    { "id": "fogbound-valley:MV_CameraToPond", "steps": [{ "op": "walk_slow_west", "count": 4 }, { "op": "walk_slow_south", "count": 2 }, { "op": "delay_32", "count": 1 }] },
-    { "id": "fogbound-valley:MV_CameraBack", "steps": [{ "op": "walk_normal_north", "count": 2 }, { "op": "walk_normal_east", "count": 4 }] },
+    { "id": "fogbound-valley:MV_StepWest", "steps": [{ "op": "walk_normal_west", "count": 1 }, { "op": "face_north", "count": 1 }] },
+    { "id": "fogbound-valley:MV_FaceNorth", "steps": [{ "op": "face_north", "count": 1 }] },
+    { "id": "fogbound-valley:MV_FaceEast", "steps": [{ "op": "face_east", "count": 1 }] },
+    { "id": "fogbound-valley:MV_CorwinApproachWoods", "steps": [{ "op": "emote_exclamation_mark", "count": 1 }, { "op": "walk_fast_west", "count": 3 }] },
+    { "id": "fogbound-valley:MV_CorwinLeaveWoods", "steps": [{ "op": "walk_fast_east", "count": 3 }, { "op": "walk_fast_north", "count": 2 }] },
+    { "id": "fogbound-valley:MV_FlyBy", "steps": [{ "op": "walk_faster_east", "count": 12 }, { "op": "walk_faster_north", "count": 10 }] },
+    { "id": "fogbound-valley:MV_CameraToLake", "steps": [{ "op": "walk_slow_north", "count": 1 }, { "op": "delay_32", "count": 1 }] },
+    { "id": "fogbound-valley:MV_CameraBack", "steps": [{ "op": "walk_normal_south", "count": 1 }] },
+    { "id": "fogbound-valley:MV_CorwinUpJetty", "steps": [{ "op": "walk_fast_north", "count": 1 }] },
+    { "id": "fogbound-valley:MV_CorwinDownJetty", "steps": [{ "op": "walk_fast_south", "count": 2 }] },
+    { "id": "fogbound-valley:MV_FaceSouth", "steps": [{ "op": "face_south", "count": 1 }] },
     { "id": "fogbound-valley:MV_GruntStartled", "steps": [{ "op": "emote_double_exclamation_mark", "count": 1 }, { "op": "walk_on_spot_fast_south", "count": 2 }] },
-    { "id": "fogbound-valley:MV_FollowerStartled", "steps": [{ "op": "emote_exclamation_mark", "count": 1 }, { "op": "walk_on_spot_fast_west", "count": 2 }, { "op": "face_west", "count": 1 }] }
+    { "id": "fogbound-valley:MV_FollowerStartled", "steps": [{ "op": "emote_exclamation_mark", "count": 1 }, { "op": "walk_on_spot_fast_north", "count": 2 }, { "op": "face_north", "count": 1 }] }
   ],
   "trainers": [
     {
@@ -94,6 +151,41 @@
       "className": "platinum:pl_msg_00000619_00073",
       "messages": { "defeat": "fogbound-valley:Text_GruntDefeat" },
       "encounterBgm": "platinum:SEQ_EYE_GINGA"
+    },
+    {
+      "id": "fogbound-valley:TRAINER_ACE_TRAINER_MAEVE",
+      "name": "Maeve",
+      "class": "platinum:TRAINER_CLASS_ACE_TRAINER_FEMALE",
+      "gender": "female",
+      "double": false,
+      "party": [
+        { "species": "platinum:SPECIES_ROSERADE", "level": 39, "ivs": 15, "pid": 5767168, "otId": 3101876542, "ballSeal": 0 },
+        { "species": "platinum:SPECIES_ALTARIA", "level": 41, "ivs": 15, "pid": 6815744, "otId": 3101876542, "ballSeal": 0 }
+      ],
+      "items": [],
+      "ai": 7,
+      "classPrize": 15,
+      "className": "platinum:pl_msg_00000619_00025",
+      "messages": { "defeat": "fogbound-valley:Text_AceDefeat" },
+      "encounterBgm": "platinum:SEQ_EYE_ELITE"
+    },
+    {
+      "id": "fogbound-valley:TRAINER_DRAGON_TAMER_ROURKE",
+      "name": "Rourke",
+      "class": "platinum:TRAINER_CLASS_DRAGON_TAMER",
+      "gender": "male",
+      "double": false,
+      "party": [
+        { "species": "platinum:SPECIES_GABITE", "level": 41, "ivs": 15, "pid": 8388608, "otId": 1987654321, "ballSeal": 0 },
+        { "species": "platinum:SPECIES_SHELGON", "level": 41, "ivs": 15, "pid": 8912896, "otId": 1987654321, "ballSeal": 0 },
+        { "species": "platinum:SPECIES_DRAGONAIR", "level": 43, "ivs": 15, "pid": 9961472, "otId": 1987654321, "ballSeal": 0 }
+      ],
+      "items": [],
+      "ai": 7,
+      "classPrize": 8,
+      "className": "platinum:pl_msg_00000619_00029",
+      "messages": { "defeat": "fogbound-valley:Text_TamerDefeat" },
+      "encounterBgm": "platinum:SEQ_EYE_ELITE"
     }
   ],
   "sprites": [{ "id": "fogbound-valley:SPRITE_DRAGONITE", "species": "platinum:SPECIES_DRAGONITE", "fallback": "platinum:OBJ_EVENT_GFX_INVISIBLE" }],
@@ -108,11 +200,245 @@
       "music": "platinum:SEQ_BA_SECRET2"
     }
   ],
-  "poketchApps": [
-    { "id": "fogbound-valley:MIST_COMPASS", "name": "Mist Compass", "code": "fogbound-valley:poketch/compass.js", "zones": ["platinum:MAP_HEADER_ROUTE_210_NORTH", "fogbound-valley:FOGBOUND_VALLEY"] }
+  "encounters": [
+    {
+      "id": "fogbound-valley:ENC_MISTWARD_PATH",
+      "landRate": 25,
+      "land": [
+        { "species": "platinum:SPECIES_SWABLU", "minLevel": 36, "maxLevel": 36 },
+        { "species": "platinum:SPECIES_MISDREAVUS", "minLevel": 36, "maxLevel": 36 },
+        { "species": "platinum:SPECIES_NOCTOWL", "minLevel": 37, "maxLevel": 37 },
+        { "species": "platinum:SPECIES_CHINGLING", "minLevel": 36, "maxLevel": 36 },
+        { "species": "platinum:SPECIES_SWABLU", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_MISDREAVUS", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_CHIMECHO", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_NOCTOWL", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_GRAVELER", "minLevel": 37, "maxLevel": 37 },
+        { "species": "platinum:SPECIES_BRONZOR", "minLevel": 37, "maxLevel": 37 },
+        { "species": "platinum:SPECIES_ALTARIA", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_ABSOL", "minLevel": 40, "maxLevel": 40 }
+      ],
+      "surfRate": 0,
+      "surf": [],
+      "oldRod": { "rate": 0, "slots": [] },
+      "goodRod": { "rate": 0, "slots": [] },
+      "superRod": { "rate": 0, "slots": [] },
+      "variants": {}
+    },
+    {
+      "id": "fogbound-valley:ENC_FOGWOOD",
+      "landRate": 30,
+      "land": [
+        { "species": "platinum:SPECIES_MISDREAVUS", "minLevel": 37, "maxLevel": 37 },
+        { "species": "platinum:SPECIES_KRICKETUNE", "minLevel": 37, "maxLevel": 37 },
+        { "species": "platinum:SPECIES_NOCTOWL", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_SWABLU", "minLevel": 37, "maxLevel": 37 },
+        { "species": "platinum:SPECIES_KRICKETUNE", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_MISDREAVUS", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_DUSKULL", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_DUSKULL", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_SWABLU", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_CHIMECHO", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_DRATINI", "minLevel": 30, "maxLevel": 30 },
+        { "species": "platinum:SPECIES_DRATINI", "minLevel": 32, "maxLevel": 32 }
+      ],
+      "surfRate": 0,
+      "surf": [],
+      "oldRod": { "rate": 0, "slots": [] },
+      "goodRod": { "rate": 0, "slots": [] },
+      "superRod": { "rate": 0, "slots": [] },
+      "variants": {}
+    },
+    {
+      "id": "fogbound-valley:ENC_ECHO_HOLLOW",
+      "landRate": 10,
+      "land": [
+        { "species": "platinum:SPECIES_GOLBAT", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_BRONZOR", "minLevel": 37, "maxLevel": 37 },
+        { "species": "platinum:SPECIES_CHINGLING", "minLevel": 37, "maxLevel": 37 },
+        { "species": "platinum:SPECIES_GRAVELER", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_GOLBAT", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_BRONZONG", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_CHIMECHO", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_GRAVELER", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_MISDREAVUS", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_DUSCLOPS", "minLevel": 41, "maxLevel": 41 },
+        { "species": "platinum:SPECIES_GIBLE", "minLevel": 30, "maxLevel": 30 },
+        { "species": "platinum:SPECIES_GABITE", "minLevel": 34, "maxLevel": 34 }
+      ],
+      "surfRate": 0,
+      "surf": [],
+      "oldRod": { "rate": 0, "slots": [] },
+      "goodRod": { "rate": 0, "slots": [] },
+      "superRod": { "rate": 0, "slots": [] },
+      "variants": {}
+    },
+    {
+      "id": "fogbound-valley:ENC_MISTMERE",
+      "landRate": 25,
+      "land": [
+        { "species": "platinum:SPECIES_SWABLU", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_GOLDUCK", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_NOCTOWL", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_MISDREAVUS", "minLevel": 39, "maxLevel": 39 },
+        { "species": "platinum:SPECIES_SWABLU", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_GOLDUCK", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_ALTARIA", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_KRICKETUNE", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_CHIMECHO", "minLevel": 40, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_DRATINI", "minLevel": 33, "maxLevel": 33 },
+        { "species": "platinum:SPECIES_DRAGONAIR", "minLevel": 38, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_DRAGONAIR", "minLevel": 40, "maxLevel": 40 }
+      ],
+      "surfRate": 20,
+      "surf": [
+        { "species": "platinum:SPECIES_GOLDUCK", "minLevel": 38, "maxLevel": 42 },
+        { "species": "platinum:SPECIES_PSYDUCK", "minLevel": 34, "maxLevel": 38 },
+        { "species": "platinum:SPECIES_DRATINI", "minLevel": 30, "maxLevel": 35 },
+        { "species": "platinum:SPECIES_DRAGONAIR", "minLevel": 35, "maxLevel": 40 },
+        { "species": "platinum:SPECIES_DRAGONAIR", "minLevel": 40, "maxLevel": 45 }
+      ],
+      "oldRod": { "rate": 0, "slots": [] },
+      "goodRod": { "rate": 0, "slots": [] },
+      "superRod": { "rate": 0, "slots": [] },
+      "variants": {}
+    }
   ],
-  "matrices": [{ "id": "fogbound-valley:MATRIX_VALLEY", "width": 1, "height": 1, "chunks": ["platinum:chunk/444"] }],
+  "poketchApps": [
+    {
+      "id": "fogbound-valley:MIST_COMPASS",
+      "name": "Mist Compass",
+      "code": "fogbound-valley:poketch/compass.js",
+      "zones": ["platinum:MAP_HEADER_ROUTE_210_NORTH", "fogbound-valley:MISTWARD_PATH", "fogbound-valley:ECHO_HOLLOW", "fogbound-valley:FOGWOOD", "fogbound-valley:FOGBOUND_VALLEY", "fogbound-valley:MISTMERE"]
+    }
+  ],
+  "matrices": [
+    {
+      "id": "fogbound-valley:MATRIX_PATH",
+      "width": 3,
+      "height": 3,
+      "chunks": ["platinum:chunk/175", "platinum:chunk/175", "platinum:chunk/175", "platinum:chunk/175", "platinum:chunk/61", "platinum:chunk/175", "platinum:chunk/175", "platinum:chunk/175", "platinum:chunk/175"],
+      "altitudes": [16, 16, 16, 20, 0, 0, 16, 16, 16]
+    },
+    { "id": "fogbound-valley:MATRIX_HOLLOW", "width": 1, "height": 1, "chunks": ["platinum:chunk/470"] },
+    {
+      "id": "fogbound-valley:MATRIX_WOODS",
+      "width": 2,
+      "height": 2,
+      "chunks": ["platinum:chunk/342", "platinum:chunk/343", "platinum:chunk/345", "platinum:chunk/346"]
+    },
+    { "id": "fogbound-valley:MATRIX_VALLEY", "width": 1, "height": 1, "chunks": ["platinum:chunk/444"] },
+    { "id": "fogbound-valley:MATRIX_MERE", "width": 2, "height": 2, "chunks": ["platinum:chunk/466", "platinum:chunk/467", "platinum:chunk/468", "platinum:chunk/469"] }
+  ],
   "zones": [
+    {
+      "id": "fogbound-valley:MISTWARD_PATH",
+      "name": "Mistward Path",
+      "matrix": "fogbound-valley:MATRIX_PATH",
+      "area": "platinum:area/10",
+      "camera": "platinum:CAMERA_TYPE_DEFAULT",
+      "mapType": "route",
+      "follow": "allow",
+      "weather": "platinum:OVERWORLD_WEATHER_FOG",
+      "music": { "day": "platinum:SEQ_ROAD_F_D", "night": "platinum:SEQ_ROAD_F_N" },
+      "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
+      "encounters": "fogbound-valley:ENC_MISTWARD_PATH",
+      "battleBackground": "platinum:BACKGROUND_MOUNTAIN",
+      "mapScripts": {
+        "onTransition": "fogbound-valley:MistwardPath_OnTransition",
+        "onFrame": [{ "var": "fogbound-valley:VAR_FOGBOUND_ARRIVED", "value": 0, "label": "fogbound-valley:MistwardPath_Arrival" }]
+      },
+      "events": {
+        "bgs": [{ "label": "fogbound-valley:MistwardPath_MoonStone", "kind": "interact", "x": 47, "z": 39, "y": 0, "facing": "any" }],
+        "objects": [
+          { "localId": 1, "sprite": "platinum:OBJ_EVENT_GFX_BOOK", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_ITEM_NOTES", "label": "fogbound-valley:MistwardPath_Notes", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 47, "z": 60, "y": 0 },
+          { "localId": 2, "sprite": "platinum:OBJ_EVENT_GFX_OLD_WOMAN", "movementType": 2, "trainerType": 0, "label": "fogbound-valley:MistwardPath_Villager", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 54, "z": 42, "y": 0 },
+          { "localId": 3, "sprite": "platinum:OBJ_EVENT_GFX_ACE_TRAINER_F", "movementType": 15, "trainerType": 0, "label": "fogbound-valley:MistwardPath_Ace", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 58, "z": 53, "y": 0 },
+          { "localId": 4, "sprite": "platinum:OBJ_EVENT_GFX_HIKER", "movementType": 2, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_HIKER_PATH", "label": "fogbound-valley:MistwardPath_Hiker", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 59, "z": 46, "y": 0 },
+          { "localId": 5, "sprite": "platinum:OBJ_EVENT_GFX_POKEBALL", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_ITEM_DUSK_BALLS", "label": "fogbound-valley:MistwardPath_DuskBalls", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 38, "z": 41, "y": 0 }
+        ],
+        "warps": [],
+        "coords": [
+          { "label": "fogbound-valley:MistwardPath_ExitEast", "x": 61, "z": 46, "width": 1, "length": 5, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 },
+          { "label": "fogbound-valley:MistwardPath_ToHollow", "x": 35, "z": 47, "width": 1, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 }
+        ]
+      },
+      "mapPopup": { "label": 1000, "window": "platinum:ui2d/map_popups/route", "onWarp": true }
+    },
+    {
+      "id": "fogbound-valley:ECHO_HOLLOW",
+      "name": "Echo Hollow",
+      "matrix": "fogbound-valley:MATRIX_HOLLOW",
+      "area": "platinum:area/56",
+      "camera": "platinum:CAMERA_TYPE_DEFAULT",
+      "mapType": "cave",
+      "follow": "allow",
+      "weather": "platinum:OVERWORLD_WEATHER_FOG",
+      "music": { "day": "platinum:SEQ_D_03", "night": "platinum:SEQ_D_03" },
+      "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
+      "encounters": "fogbound-valley:ENC_ECHO_HOLLOW",
+      "battleBackground": "platinum:BACKGROUND_CAVE_3",
+      "cameraRegions": [
+        { "x": 2, "z": 10, "width": 1, "height": 3, "camera": "fogbound-valley:CAMERA_CARVING", "blend": 24 },
+        { "x": 10, "z": 11, "width": 3, "height": 2, "camera": "fogbound-valley:CAMERA_CARVING", "blend": 24 },
+        { "x": 20, "z": 10, "width": 1, "height": 3, "camera": "fogbound-valley:CAMERA_CARVING", "blend": 24 }
+      ],
+      "mapScripts": { "onTransition": "fogbound-valley:EchoHollow_OnTransition", "onFrame": [] },
+      "events": {
+        "bgs": [
+          { "label": "fogbound-valley:EchoHollow_CarvingDusk", "kind": "interact", "x": 1, "z": 11, "y": 0, "facing": "left" },
+          { "label": "fogbound-valley:EchoHollow_CarvingNoon", "kind": "interact", "x": 11, "z": 13, "y": 0, "facing": "down" },
+          { "label": "fogbound-valley:EchoHollow_CarvingDawn", "kind": "interact", "x": 21, "z": 11, "y": 0, "facing": "right" },
+          { "label": "fogbound-valley:EchoHollow_DragonFang", "kind": "interact", "x": 16, "z": 6, "y": 0, "facing": "any" },
+          { "label": "fogbound-valley:EchoHollow_Sealed", "kind": "interact", "x": 11, "z": 21, "y": 0, "facing": "down" }
+        ],
+        "objects": [
+          { "localId": 1, "sprite": "platinum:OBJ_EVENT_GFX_SCIENTIST_F", "movementType": 2, "trainerType": 0, "label": "fogbound-valley:EchoHollow_Researcher", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 7, "z": 7, "y": 0 },
+          { "localId": 2, "sprite": "platinum:OBJ_EVENT_GFX_ACE_TRAINER_M", "movementType": 15, "trainerType": 0, "label": "fogbound-valley:EchoHollow_Tamer", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 19, "z": 5, "y": 0 }
+        ],
+        "warps": [],
+        "coords": [
+          { "label": "fogbound-valley:EchoHollow_ExitSouth", "x": 11, "z": 16, "width": 1, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 },
+          { "label": "fogbound-valley:EchoHollow_ExitNorth", "x": 11, "z": 1, "width": 1, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 }
+        ]
+      },
+      "mapPopup": { "label": 1000, "window": "platinum:ui2d/map_popups/cave", "onWarp": true }
+    },
+    {
+      "id": "fogbound-valley:FOGWOOD",
+      "name": "Fogwood",
+      "matrix": "fogbound-valley:MATRIX_WOODS",
+      "area": "platinum:area/54",
+      "camera": "platinum:CAMERA_TYPE_ZOOMED_IN",
+      "mapType": "outdoors",
+      "follow": "allow",
+      "weather": "platinum:OVERWORLD_WEATHER_FOG",
+      "music": { "day": "platinum:SEQ_D_02", "night": "platinum:SEQ_D_02" },
+      "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
+      "encounters": "fogbound-valley:ENC_FOGWOOD",
+      "battleBackground": "platinum:BACKGROUND_FOREST",
+      "mapScripts": {
+        "onTransition": "fogbound-valley:Fogwood_OnTransition",
+        "onFrame": [{ "var": "fogbound-valley:VAR_WOODS_STEP", "value": 4, "label": "fogbound-valley:Fogwood_CorwinFound" }]
+      },
+      "events": {
+        "bgs": [],
+        "objects": [
+          { "localId": 1, "sprite": "platinum:OBJ_EVENT_GFX_RUIN_MANIAC", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_CORWIN_WOODS", "label": "fogbound-valley:Fogwood_Corwin", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 37, "z": 54, "y": 0 },
+          { "localId": 2, "sprite": "platinum:OBJ_EVENT_GFX_HIKER", "movementType": 2, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_HIKER_WOODS", "label": "fogbound-valley:Fogwood_Hiker", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 38, "z": 52, "y": 0 },
+          { "localId": 3, "sprite": "platinum:OBJ_EVENT_GFX_POKEBALL", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_WOODS_SCALE", "label": "fogbound-valley:Fogwood_DragonScale", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 54, "z": 49, "y": 0 }
+        ],
+        "warps": [],
+        "coords": [
+          { "label": "fogbound-valley:Fogwood_ExitNorthwest", "x": 32, "z": 32, "width": 4, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 },
+          { "label": "fogbound-valley:Fogwood_ExitNorth", "x": 42, "z": 32, "width": 4, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 },
+          { "label": "fogbound-valley:Fogwood_ExitNortheast", "x": 52, "z": 32, "width": 4, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 },
+          { "label": "fogbound-valley:Fogwood_ExitWest", "x": 32, "z": 38, "width": 1, "length": 6, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 },
+          { "label": "fogbound-valley:Fogwood_ExitBack", "x": 32, "z": 50, "width": 1, "length": 6, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 }
+        ]
+      },
+      "mapPopup": { "label": 1000, "window": "platinum:ui2d/map_popups/forest", "onWarp": true }
+    },
     {
       "id": "fogbound-valley:FOGBOUND_VALLEY",
       "name": "Fogbound Valley",
@@ -126,30 +452,59 @@
       "altMusic": { "flag": "fogbound-valley:FLAG_VALLEY_CALM", "music": "platinum:SEQ_D_LAKE" },
       "cameraRegions": [
         { "x": 10, "z": 14, "width": 2, "height": 2, "camera": "fogbound-valley:CAMERA_SHRINE", "blend": 24 },
-        { "x": 15, "z": 10, "width": 3, "height": 2, "camera": "fogbound-valley:CAMERA_SHRINE", "blend": 24 },
+        { "x": 18, "z": 10, "width": 1, "height": 2, "camera": "fogbound-valley:CAMERA_SHRINE", "blend": 24 },
         { "x": 20, "z": 12, "width": 2, "height": 3, "camera": "fogbound-valley:CAMERA_SHRINE", "blend": 24 },
         { "x": 15, "z": 14, "width": 3, "height": 3, "camera": "fogbound-valley:CAMERA_POND", "blend": 30 }
       ],
       "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
       "battleBackground": "platinum:BACKGROUND_FOREST",
-      "mapScripts": {
-        "onTransition": "fogbound-valley:FogboundValley_OnTransition",
-        "onFrame": [{ "var": "fogbound-valley:VAR_FOGBOUND_QUEST", "value": 1, "label": "fogbound-valley:FogboundValley_Arrival" }]
-      },
+      "mapScripts": { "onTransition": "fogbound-valley:FogboundValley_OnTransition", "onFrame": [] },
       "events": {
         "bgs": [{ "label": "fogbound-valley:FogboundValley_Pond", "kind": "interact", "x": 16, "z": 15, "y": 0, "facing": "any" }],
         "objects": [
           { "localId": 1, "sprite": "platinum:OBJ_EVENT_GFX_RUIN_MANIAC", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_CORWIN_VALLEY", "label": "fogbound-valley:FogboundValley_Corwin", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 13, "z": 16, "y": 0 },
-          { "localId": 2, "sprite": "platinum:OBJ_EVENT_GFX_GRUNT_M", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_GRUNT", "label": "fogbound-valley:FogboundValley_Grunt", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 19, "z": 11, "y": 0 },
+          { "localId": 2, "sprite": "platinum:OBJ_EVENT_GFX_GRUNT_M", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_GRUNT", "label": "fogbound-valley:FogboundValley_Grunt", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 12, "z": 12, "y": 0 },
           { "localId": 3, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneDusk", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 10, "z": 14, "y": 0 },
-          { "localId": 4, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneNoon", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 16, "z": 10, "y": 0 },
-          { "localId": 6, "sprite": "fogbound-valley:SPRITE_DRAGONITE", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_DRAGONITE", "label": "fogbound-valley:FogboundValley_Pond", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 16, "z": 15, "y": 0 },
-          { "localId": 5, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneDawn", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 21, "z": 13, "y": 0 }
+          { "localId": 4, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneNoon", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 19, "z": 10, "y": 0 },
+          { "localId": 5, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneDawn", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 21, "z": 13, "y": 0 },
+          { "localId": 7, "sprite": "fogbound-valley:SPRITE_DRAGONITE", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_FLYBY", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 6, "z": 15, "y": 0 }
         ],
         "warps": [],
-        "coords": [{ "label": "fogbound-valley:FogboundValley_Exit", "x": 16, "z": 21, "width": 2, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 }]
+        "coords": [
+          { "label": "fogbound-valley:FogboundValley_Exit", "x": 16, "z": 21, "width": 2, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 }
+        ]
       },
       "mapPopup": { "label": 1000, "window": "platinum:ui2d/map_popups/forest", "onWarp": true }
+    },
+    {
+      "id": "fogbound-valley:MISTMERE",
+      "name": "Mistmere",
+      "matrix": "fogbound-valley:MATRIX_MERE",
+      "area": "platinum:area/62",
+      "camera": "platinum:CAMERA_TYPE_DEFAULT",
+      "mapType": "outdoors",
+      "follow": "allow",
+      "weather": "platinum:OVERWORLD_WEATHER_FOG",
+      "music": { "day": "platinum:SEQ_CITY04_D", "night": "platinum:SEQ_CITY04_N" },
+      "altMusic": { "flag": "fogbound-valley:FLAG_VALLEY_CALM", "music": "platinum:SEQ_D_LAKE" },
+      "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
+      "encounters": "fogbound-valley:ENC_MISTMERE",
+      "battleBackground": "platinum:BACKGROUND_WATER",
+      "cameraRegions": [{ "x": 29, "z": 33, "width": 2, "height": 4, "camera": "fogbound-valley:CAMERA_JETTY", "blend": 30 }],
+      "mapScripts": { "onTransition": "fogbound-valley:Mistmere_OnTransition", "onFrame": [] },
+      "events": {
+        "bgs": [{ "label": "fogbound-valley:Mistmere_RareCandy", "kind": "interact", "x": 45, "z": 28, "y": 0, "facing": "any" }],
+        "objects": [
+          { "localId": 1, "sprite": "fogbound-valley:SPRITE_DRAGONITE", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_DRAGONITE", "label": "fogbound-valley:Mistmere_Dragonite", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 29, "z": 33, "y": 0 },
+          { "localId": 2, "sprite": "platinum:OBJ_EVENT_GFX_RUIN_MANIAC", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_CORWIN_MERE", "facing": "up", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 29, "z": 37, "y": 0 }
+        ],
+        "warps": [],
+        "coords": [
+          { "label": "fogbound-valley:Mistmere_Exit", "x": 21, "z": 11, "width": 1, "length": 2, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 },
+          { "label": "fogbound-valley:Mistmere_Jetty", "x": 29, "z": 35, "width": 2, "length": 1, "y": 0, "var": "fogbound-valley:VAR_FOGBOUND_QUEST", "value": 5 }
+        ]
+      },
+      "mapPopup": { "label": 1000, "window": "platinum:ui2d/map_popups/lake", "onWarp": true }
     }
   ]
 }

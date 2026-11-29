@@ -7,7 +7,8 @@ nothing but what the game hands it. Scripts are written in TypeScript and compil
 
 A mod is made for a **base** game: `platinum` (the player's own Platinum, imported from their ROM) or `fixture` (the
 small original test game in `packs/fixture`, playable with no ROM). The worked example throughout this guide is the Fogbound
-Valley (`packs/fogbound-valley`), a quest north of Route 210 that ends in a battle with a Dragonite.
+Valley (`packs/fogbound-valley`), a quest through five foggy areas north of Route 210 that ends in a battle with a
+Dragonite.
 
 Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [Ids and namespaces](#ids-and-namespaces) ·
 [Records](#records) · [Patches](#patches) · [Scripts in TypeScript](#scripts-in-typescript) ·
@@ -161,9 +162,9 @@ wrong. The ones a mod needs most:
 | `flags` | `{ "id", "initial": false, "scope": "saved" }` (`map` flags clear on a map change) |
 | `vars` | `{ "id", "initial": 0, "scope": "saved" }` (`map` vars clear on a map change) |
 | `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased |
-| `trainers` | a trainer's class, party, AI, prize and lines |
+| `trainers` | a trainer's class, party, AI, prize and lines (met by talking: see [A map of your own](#a-map-of-your-own)) |
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
-| `zones`, `matrices` | maps ([below](#a-map-of-your-own)) |
+| `zones`, `matrices`, `encounters` | maps and their wild Pokémon ([below](#a-map-of-your-own)) |
 | `sprites`, `models` | what people and objects look like ([below](#assets-models-and-characters)) |
 
 The Fogbound Valley's quest state is one saved var and a few flags:
@@ -335,7 +336,7 @@ play instead of the battle music for the species). The Fogbound Valley's Dragoni
 }
 ```
 
-The script starts it and reads the result as the ROM's scripts do (`scripts/valley.ts`):
+The script starts it and reads the result as the ROM's scripts do (`scripts/mere.ts`):
 
 ```ts
 label('fogbound-valley:Dragonite_Battle', (s) => {
@@ -355,7 +356,7 @@ Showing up only once is the script's job: set the object's `hideFlag` after a ca
 
 A zone is data: a `matrices` record (a grid of chunks: the map's pieces of geometry and collision) and a `zones` record
 (area, camera, music, weather, events and map scripts). A mod can build one from whole ROM chunks by id, with its own
-events. The Fogbound Valley borrows one chunk of the ROM's Fullmoon Island:
+events. The Fogbound Valley's glade borrows one chunk of the ROM's Fullmoon Island:
 
 ```json
 "matrices": [{ "id": "fogbound-valley:MATRIX_VALLEY", "width": 1, "height": 1, "chunks": ["platinum:chunk/444"] }],
@@ -375,10 +376,21 @@ events. The Fogbound Valley borrows one chunk of the ROM's Fullmoon Island:
 ```
 
 (shortened: see `packs/fogbound-valley/data.json` for every field). The area must be the one the chunks were made
-for (their light and textures). `altMusic` plays other music while a flag is set: the valley turns calm after the
-quest. In and out are scripts: `s.warp(map('fogbound-valley:FOGBOUND_VALLEY'), 0, 16, 20, 0)` from the elder, and a
-`coords` event in the valley whose script warps back to Route 210. A warp names a mod's zone by ref, since a mod's
-zone has no number.
+for (their light and textures). `altMusic` plays other music while a flag is set: the glade turns calm after the
+quest.
+
+- **Bigger maps** take several chunks. Take them as the ROM lays them out, so their edges meet: the Fogwood is a 2×2
+  corner of a ROM forest, and the Mistward Path is one route chunk with the mountain filler chunks the ROM puts around
+  it, with their `altitudes` (a chunk's height, per cell). Chunks that were never neighbours leave gaps or cliffs
+  where they meet. Coordinates count across the whole matrix: the chunk in the middle of a 3×3 starts at tile 32.
+- **In and out** are scripts. `s.warp(map('fogbound-valley:MISTWARD_PATH'), 0, 59, 48, 2)` from the elder (the last
+  operand is the facing: 0 up, 1 down, 2 left, 3 right), and between areas `coords` events on a map var that is always
+  0, each running a script that warps. A warp names a mod's zone by ref, since a mod's zone has no number. A script
+  decides where an exit leads: the Fogwood's paths go deeper only in the right order (`scripts/woods.ts`).
+- **Wild Pokémon**: an `encounters` record (12 `land` slots, 5 `surf`, the rods; `variants: {}`), named by the zone's
+  `encounters`. Land encounters happen on grass and cave floor tiles, as in the ROM.
+- **Trainers** of a mod are met by talking to them: trainer sight and the defeated flag use the ROM's trainer flags,
+  which a mod's trainer does not have. `trainerTalk` in `scripts/lib/common.ts` battles and keeps a flag of its own.
 
 ## Mods and saves
 
@@ -499,7 +511,7 @@ the order of your records; the player switches to them with the Pokétch's side 
   installed. A call the browser stopped for time turns it off only until OpenSinnoh is opened again: that depends on
   the machine, so it is kept out of the save.
 - Write the app in TypeScript in `poketch/<app>.ts`, as one module with type imports only.
-  `packs/fogbound-valley/poketch/compass.ts` is the Mist Compass, whose needle points to the next shrine stone, and
+  `packs/fogbound-valley/poketch/compass.ts` is the Mist Compass, whose needle points at what the quest needs next, and
   `packs/demo-mod/poketch/tally.ts` is a small one. `opensinnoh build` writes the `.js` beside each `.ts` (the record's
   `code` names it), `dev` does on every save, and `pack` builds it and ships the `.js`: installing a mod keeps the
   `.js` files its apps name and leaves out other code. `opensinnoh test` runs your apps in its replays.

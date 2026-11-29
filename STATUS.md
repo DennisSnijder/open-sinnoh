@@ -54,7 +54,7 @@ Versions: contracts 0.56.0, importer `platinum-115`, HeartGold/SoulSilver asset 
 - Mods beyond the pack format, TypeScript scripts, the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
-  Valley expansion needs it, and plays its whole quest.
+  Valley expansion needs it, and plays its whole quest through five areas.
 - HeartGold and SoulSilver as games (only the follower sprites are imported from HeartGold).
 
 ## Tests

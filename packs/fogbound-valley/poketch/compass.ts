@@ -1,14 +1,20 @@
 // The Mist Compass, the elder's heirloom, as a Pokétch app (a mod app: this module runs in the mod sandbox; built to
 // compass.js by `opensinnoh build`). The elder lends it at the quest's start (Compass_Give) and takes it back in
-// the epilogue (Compass_Return); it shows only on Route 210 north and in the valley (data.json `poketchApps`). Its
-// needle points toward what the mist hides next: the shrine stone to read (Dusk, Noon, Dawn), then the pond, then the
-// way out; on Route 210 toward the elder's nook. A tap on the face spins the needle. Original art, drawn here.
+// the epilogue (Compass_Return); it shows only on Route 210 north and in the expansion's zones (data.json
+// `poketchApps`). Its needle points toward what the mist hides next, by the quest's progress: Corwin's notebook on the
+// Mistward Path, then the cave; each carving not yet copied in the Echo Hollow, then its north door; the true path
+// through the Fogwood, turn by turn; the shrine stone to read (Dusk, Noon, Dawn), or back to the Hollow for a missing
+// verse; the lake's jetty, or the dragon waiting there; the way out. On Route 210 it points at the elder. A tap on the
+// face spins the needle. Original art, drawn here.
 import type { PoketchModInput, PoketchModView, PoketchRect } from '@opensinnoh/contracts';
 
 const MOD = 'fogbound-valley';
-const VALLEY = `${MOD}:FOGBOUND_VALLEY`;
 const ROUTE = 'platinum:MAP_HEADER_ROUTE_210_NORTH';
-const QUEST = `${MOD}:VAR_FOGBOUND_QUEST`;
+const PATH = `${MOD}:MISTWARD_PATH`;
+const HOLLOW = `${MOD}:ECHO_HOLLOW`;
+const WOODS = `${MOD}:FOGWOOD`;
+const GLADE = `${MOD}:FOGBOUND_VALLEY`;
+const MERE = `${MOD}:MISTMERE`;
 
 interface State {
   /** Ticks the app has run (the needle's sway). */
@@ -23,21 +29,68 @@ interface State {
   steps: number | null;
 }
 
-/** What the needle seeks: an object of the zone (its local id) or a fixed tile, by the quest's progress (VAR_FOGBOUND_QUEST). */
-function seek(input: PoketchModInput): { name: string; x: number; z: number } | null {
+interface Goal {
+  name: string;
+  x: number;
+  z: number;
+}
+
+/** The Echo Hollow's carvings (its bg events: scripts/hollow.ts), Dusk, Noon, Dawn, and the flag each one sets. */
+const CARVINGS = [
+  { x: 1, z: 11, flag: `${MOD}:FLAG_VERSE_DUSK` },
+  { x: 11, z: 13, flag: `${MOD}:FLAG_VERSE_NOON` },
+  { x: 21, z: 11, flag: `${MOD}:FLAG_VERSE_DAWN` },
+];
+/** The Fogwood's exits (its coord events: scripts/woods.ts) and its true path, one exit per turn (VAR_WOODS_STEP). */
+const WOODS_EXITS = { NW: [33, 32], N: [43, 32], NE: [53, 32], W: [32, 40], BACK: [32, 53] } as const;
+const TRUE_PATH = ['N', 'W', 'NE', 'NW'] as const;
+
+/** What the needle seeks: a tile of the zone (fixed, or one of the mod's objects there), by the quest's progress. */
+function seek(input: PoketchModInput): Goal | null {
+  const quest = input.vars[`${MOD}:VAR_FOGBOUND_QUEST`] ?? 0;
+  const copied = (flag: string) => input.flags[flag] === true;
+  const at = (name: string, [x, z]: readonly [number, number]): Goal => ({ name, x, z });
   const object = (localId: number, name: string) => {
-    const o = input.objects.find((x) => x.localId === localId);
+    const o = input.objects.find((x) => x.localId === localId && x.shown);
     return o ? { name, x: o.x, z: o.z } : null;
   };
-  if (input.zone === ROUTE) return object(100, 'THE ELDER');
-  if (input.zone !== VALLEY) return null;
-  const quest = input.vars[QUEST] ?? 0;
-  if (quest <= 2) return object(3, 'DUSK STONE');
-  if (quest === 3) return object(4, 'NOON STONE');
-  if (quest === 4) return object(5, 'DAWN STONE');
-  // The pond's bg tile, where the Dragonite (object 6) comes down; then the valley's south mouth.
-  if (quest === 5) return object(6, 'THE POND');
-  return { name: 'THE WAY OUT', x: 16, z: 21 };
+  /** Homeward, once the dragon is settled. */
+  const done = quest >= 6;
+  switch (input.zone) {
+    case ROUTE:
+      return object(100, 'THE ELDER');
+    case PATH:
+      if (done) return at('THE WAY OUT', [61, 48]);
+      if (input.flags[`${MOD}:FLAG_FOUND_NOTES`] !== true) return object(1, 'A LOST PAGE');
+      return at('THE CAVE', [35, 47]);
+    case HOLLOW: {
+      if (done) return at('THE WAY OUT', [11, 16]);
+      const near = (c: { x: number; z: number }) => Math.abs(c.x - input.player.x) + Math.abs(c.z - input.player.z);
+      const next = CARVINGS.filter((c) => !copied(c.flag)).sort((a, b) => near(a) - near(b))[0];
+      return next ? at('A CARVING', [next.x, next.z]) : at('THE NORTH DOOR', [11, 1]);
+    }
+    case WOODS: {
+      if (done) return at('THE WAY OUT', WOODS_EXITS.BACK);
+      if (quest === 5) return at('THE LAKE', WOODS_EXITS.NE);
+      if (quest >= 2) return CARVINGS.every((c) => copied(c.flag)) ? at('THE GLADE', WOODS_EXITS.N) : at('THE HOLLOW', WOODS_EXITS.BACK);
+      const step = input.vars[`${MOD}:VAR_WOODS_STEP`] ?? 0;
+      return at('THE TRUE PATH', WOODS_EXITS[TRUE_PATH[Math.min(step, TRUE_PATH.length - 1)]!]);
+    }
+    case GLADE: {
+      if (done) return at('THE WAY OUT', [16, 21]);
+      if (quest >= 5) return at('THE LAKE', [16, 21]);
+      // The stone the tale reaches next (quest 2 Dusk, 3 Noon, 4 Dawn), or the Hollow while its verse is missing.
+      const next = Math.min(2, Math.max(0, quest - 2));
+      const name = ['DUSK STONE', 'NOON STONE', 'DAWN STONE'][next]!;
+      return copied(CARVINGS[next]!.flag) ? object(3 + next, name) : at('THE HOLLOW', [16, 21]);
+    }
+    case MERE:
+      if (done) return at('THE WAY OUT', [21, 11]);
+      // The jetty's end, where the dragon comes down; the dragon itself once it waits there.
+      return object(1, 'THE DRAGON') ?? at('THE JETTY', [29, 33]);
+    default:
+      return null;
+  }
 }
 
 /** The face: a circle the needle turns in (LCD px). */

@@ -1,9 +1,10 @@
 /**
  * Camera regions on the real ROM (OPENSINNOH_NDS_ROM; skipped without it), in the bundled Fogbound Valley expansion
- * (`Zone.cameraRegions`): next to a shrine stone and by the pond the camera blends from the valley's preset to the mod's
- * own (between them for a few ticks, never a jump) and back when the player walks out, and the finale's free camera
- * pans to the pond under the Stone of Dawn's camera. Screenshots go to OPENSINNOH_CAMERA_SHOTS, else
- * test-artifacts/fogbound-camera (gitignored: ROM content, never commit).
+ * (`Zone.cameraRegions`): next to a shrine stone, by the pond and out on Mistmere's jetty the camera blends from the
+ * zone's preset to the mod's own (between them for a few ticks, never a jump) and back when the player walks out; the
+ * dragon's flight over the glade plays under the Stone of Dawn's camera, and the descent's free camera pans over the
+ * lake under the jetty's. Screenshots go to OPENSINNOH_CAMERA_SHOTS, else test-artifacts/fogbound-camera (gitignored:
+ * ROM content, never commit).
  */
 import { expect, test, type Page } from '@playwright/test';
 import type { GameState } from '@opensinnoh/contracts';
@@ -16,6 +17,9 @@ const MOD = 'fogbound-valley';
 const ZONE_CAMERA = 'platinum:CAMERA_TYPE_ZOOMED_IN';
 const SHRINE = `${MOD}:CAMERA_SHRINE`;
 const POND = `${MOD}:CAMERA_POND`;
+const JETTY = `${MOD}:CAMERA_JETTY`;
+/** Mistmere's own camera, and its distance (the region cameras are closer). */
+const MERE_CAMERA = 'platinum:CAMERA_TYPE_DEFAULT';
 const BLEND = 'render:camera-region';
 
 test.describe.configure({ mode: 'serial' });
@@ -69,13 +73,18 @@ test.afterAll(async () => {
   await page?.context().close();
 });
 
-/** Arrives in the valley at (x, z), at noon, with `vars`/`flags` set over a fresh game. */
-async function arrive(x: number, z: number, facing: 'up' | 'down' | 'left' | 'right', edit: { vars?: Record<string, number>; flags?: Record<string, boolean> } = {}): Promise<void> {
+/** Arrives in the glade (or `zone`) at (x, z), at noon, with `vars`/`flags` set over a fresh game. */
+async function arrive(
+  x: number,
+  z: number,
+  facing: 'up' | 'down' | 'left' | 'right',
+  edit: { vars?: Record<string, number>; flags?: Record<string, boolean>; zone?: string } = {},
+): Promise<void> {
   const state: GameState = await page.evaluate(async () => {
     await window.openSinnohGame!.reset(1);
     return window.openSinnohGame!.snapshot().state;
   });
-  state.player = { zone: `${MOD}:FOGBOUND_VALLEY` as never, x, z, y: 0, facing };
+  state.player = { zone: `${MOD}:${edit.zone ?? 'FOGBOUND_VALLEY'}` as never, x, z, y: 0, facing };
   state.objects = [];
   state.follower = null;
   Object.assign(state.vars, edit.vars);
@@ -104,16 +113,27 @@ async function step(dir: 'up' | 'down' | 'left' | 'right', x: number, z: number)
   await frames();
 }
 
-/** Into a region and out: the zone's camera, half way, the region's (`dist` its distance), and back by half way. */
-async function blendInAndOut(name: string, region: string, dist: number, ticks: number, into: () => Promise<void>, out: () => Promise<void>): Promise<void> {
-  expect((await camera()).id).toBe(ZONE_CAMERA);
+/**
+ * Into a region and out: the zone's camera (`zone`, at `far`), half way, the region's (`dist` its distance), and back
+ * by half way.
+ */
+async function blendInAndOut(
+  name: string,
+  region: string,
+  dist: number,
+  ticks: number,
+  into: () => Promise<void>,
+  out: () => Promise<void>,
+  [zone, far] = [ZONE_CAMERA, 515.5],
+): Promise<void> {
+  expect((await camera()).id).toBe(zone);
   await shot(`${name}-outside`);
   await into();
   await advance(Math.round(ticks / 2));
   const half = await camera();
   expect(half.id, 'between the presets, not a jump').toBe(BLEND);
   expect(half.distance).toBeGreaterThan(dist);
-  expect(half.distance).toBeLessThan(515.5);
+  expect(half.distance).toBeLessThan(far);
   await shot(`${name}-blending`);
   await advance(ticks);
   expect((await camera()).id).toBe(region);
@@ -122,15 +142,15 @@ async function blendInAndOut(name: string, region: string, dist: number, ticks: 
   await advance(Math.round(ticks / 2));
   expect((await camera()).id).toBe(BLEND);
   await advance(ticks);
-  expect((await camera()).id).toBe(ZONE_CAMERA);
+  expect((await camera()).id).toBe(zone);
 }
 
 test('a shrine stone: the lower, closer camera blends in and back out', async () => {
   test.setTimeout(120_000);
   await arrive(12, 14, 'left');
   await blendInAndOut('dusk', SHRINE, 400, 24, () => step('left', 11, 14), () => step('right', 12, 14));
-  await arrive(16, 12, 'up');
-  await blendInAndOut('noon', SHRINE, 400, 24, () => step('up', 16, 11), () => step('down', 16, 12));
+  await arrive(17, 10, 'right');
+  await blendInAndOut('noon', SHRINE, 400, 24, () => step('right', 18, 10), () => step('left', 17, 10));
   expect(errors).toEqual([]);
 });
 
@@ -145,38 +165,63 @@ test('the pond: its own camera over the clearing', async () => {
   expect(errors).toEqual([]);
 });
 
-test("the finale's free camera pans to the pond under the Stone of Dawn's camera", async () => {
-  test.setTimeout(120_000);
-  // The tale read up to Noon, the Grunt gone: the Stone of Dawn wakes the dragon.
-  await arrive(20, 13, 'right', { vars: { [`${MOD}:VAR_FOGBOUND_QUEST`]: 4 }, flags: { [`${MOD}:FLAG_HIDE_GRUNT`]: true } });
-  expect((await camera()).id).toBe(SHRINE);
-  await shot('dawn-inside');
-  /** Shows each message up to the one that has `words`, closing the ones before. */
-  const until = (words: string) =>
-    page.evaluate((words) => {
-      const g = window.openSinnohGame!;
-      for (let i = 0; i < 12; i++) {
-        if (g.until({ kind: 'message' }, 600) === null) return 'no message';
-        const text = g.snapshot().view.message!.text;
-        if (text.includes(words)) return null;
-        if (g.advanceText(600, true) === null) return `stuck at "${text}"`;
-      }
-      return `never "${words}"`;
-    }, words);
-  await page.evaluate(() => {
+/** Shows each message up to the one that has `words`, closing the ones before. */
+const until = (words: string) =>
+  page.evaluate((words) => {
+    const g = window.openSinnohGame!;
+    for (let i = 0; i < 12; i++) {
+      if (g.until({ kind: 'message' }, 600) === null) return 'no message';
+      const text = g.snapshot().view.message!.text;
+      if (text.includes(words)) return null;
+      if (g.advanceText(600, true) === null) return `stuck at "${text}"`;
+    }
+    return `never "${words}"`;
+  }, words);
+const pressA = () =>
+  page.evaluate(() => {
     window.openSinnohGame!.press('a');
     window.openSinnohGame!.advance(1);
     window.openSinnohGame!.release('a');
   });
+
+test("the dragon's flight over the glade, under the Stone of Dawn's camera", async () => {
+  test.setTimeout(120_000);
+  // The tale read up to Noon with every verse copied, the Grunt gone: the Stone of Dawn wakes the dragon.
+  const verses = Object.fromEntries(['DUSK', 'NOON', 'DAWN'].map((v) => [`${MOD}:FLAG_VERSE_${v}`, true]));
+  await arrive(20, 13, 'right', { vars: { [`${MOD}:VAR_FOGBOUND_QUEST`]: 4 }, flags: { ...verses, [`${MOD}:FLAG_HIDE_GRUNT`]: true } });
+  expect((await camera()).id).toBe(SHRINE);
+  await shot('dawn-inside');
+  await pressA();
   expect(await until('Over the pond')).toBeNull();
   await page.evaluate(() => window.openSinnohGame!.advanceText(600, true));
-  // Half way through the pan (4 slow steps west, 2 south).
-  await advance(48);
+  // Part way through the flight (12 tiles east, then north, at the fastest walk).
+  await advance(24);
   expect((await camera()).id).toBe(SHRINE);
-  await shot('dawn-pan');
-  expect(await until('descended')).toBeNull();
+  await shot('dawn-flight');
+  expect(await until('swept over')).toBeNull();
   await frames();
   expect((await camera()).id).toBe(SHRINE);
-  await shot('dawn-pond');
+  expect(errors).toEqual([]);
+});
+
+test("Mistmere's jetty: its own camera, and the descent's free camera over the lake under it", async () => {
+  test.setTimeout(120_000);
+  const awake = { zone: 'MISTMERE', vars: { [`${MOD}:VAR_FOGBOUND_QUEST`]: 5 } };
+  await arrive(29, 38, 'up', awake);
+  await blendInAndOut('jetty', JETTY, 440, 30, () => step('up', 29, 36), () => step('down', 29, 37), [MERE_CAMERA, 666.93]);
+  // Out along the jetty: the lake churns, the camera turns to the water and the Dragonite comes down at its end.
+  await arrive(29, 36, 'up', awake);
+  expect((await camera()).id).toBe(JETTY);
+  await step('up', 29, 35);
+  expect(await until('churn')).toBeNull();
+  await shot('jetty-churns');
+  await page.evaluate(() => window.openSinnohGame!.advanceText(600, true));
+  await advance(40);
+  expect((await camera()).id).toBe(JETTY);
+  await shot('jetty-pan');
+  expect(await until('descended')).toBeNull();
+  await frames();
+  expect((await camera()).id).toBe(JETTY);
+  await shot('jetty-descended');
   expect(errors).toEqual([]);
 });
