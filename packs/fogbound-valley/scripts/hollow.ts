@@ -1,10 +1,10 @@
 // The Echo Hollow (one ROM chunk: a cave room in deep fog: an inner room in a ring of corridors whose outer doorways are long sealed): the three
 // verses of the shrine stones, carved again here so the tale would never be lost. Each carving read is copied down
 // (VERSE flags); the glade's stones read only with their verse. A researcher hints at the order, a Dragon Tamer
-// battles, a Dragon Fang hides in a corner. The inner room's door back to the Mistward Path; the north door into
-// the Fogwood.
+// spots the player and battles, a Dragon Fang hides in a corner. The inner room's door back to the Mistward Path; the
+// north door into the Fogwood. The view keeps to the room (the zone's cameraBounds): no void beside its corridors.
 import { item, label, not, type Flag, type Text } from '@opensinnoh/script';
-import { clearOnceCalm, DIR, f, find, line, say, SE_SELECT, SE_SPARKLE, t, talk, trainerTalk, VERSE, WOODS, zone } from './lib/common.ts';
+import { clearOnceCalm, DIR, f, find, line, say, SE_SELECT, SE_SPARKLE, t, talk, trainerSpots, trainerTalk, VERSE, WOODS, zone } from './lib/common.ts';
 
 /** A carving: its sun and verse; the first time, copied down. */
 const carving = (name: string, verse: Text, copied: Flag) =>
@@ -32,6 +32,8 @@ export default [
   carving('Dawn', t('Text_StoneDawn'), VERSE.DAWN),
 
   talk('fogbound-valley:EchoHollow_Researcher', t('Text_ResearcherHint')),
+  // The Dragon Tamer looks north up the east corridor's inner lane; he spots the player within five tiles.
+  ...trainerSpots('fogbound-valley:EchoHollow_TamerSpots', 'fogbound-valley:TRAINER_DRAGON_TAMER_ROURKE', f('FLAG_BEAT_TAMER'), t('Text_TamerIntro')),
   trainerTalk('fogbound-valley:EchoHollow_Tamer', 'fogbound-valley:TRAINER_DRAGON_TAMER_ROURKE', f('FLAG_BEAT_TAMER'), t('Text_TamerIntro'), t('Text_TamerAfter')),
   find('fogbound-valley:EchoHollow_DragonFang', item('platinum:ITEM_DRAGON_FANG'), 1, f('FLAG_ITEM_DRAGON_FANG')),
 

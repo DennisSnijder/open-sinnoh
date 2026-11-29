@@ -93,6 +93,35 @@ fogbound-valley:EchoHollow_Researcher::
   release_all
   end
 
+fogbound-valley:EchoHollow_TamerSpots::
+  lock_all
+  play_trainer_encounter_bgm trainer(fogbound-valley:TRAINER_DRAGON_TAMER_ROURKE)
+  start_approaching_trainer_task 0
+  go_to label(fogbound-valley:EchoHollow_TamerSpots_Walked)
+
+fogbound-valley:EchoHollow_TamerSpots_Walked::
+  check_is_approaching_trainer_task_done 0, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(fogbound-valley:EchoHollow_TamerSpots_Walked/1)
+  message text(fogbound-valley:Text_TamerIntro)
+  wait_button
+  close_message
+  start_trainer_battle trainer(fogbound-valley:TRAINER_DRAGON_TAMER_ROURKE), 0
+  check_won_battle var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(fogbound-valley:EchoHollow_TamerSpots_Walked/2)
+  set_flag flag(fogbound-valley:FLAG_BEAT_TAMER)
+  release_all
+  end
+
+fogbound-valley:EchoHollow_TamerSpots_Walked/1::
+  go_to label(fogbound-valley:EchoHollow_TamerSpots_Walked)
+
+fogbound-valley:EchoHollow_TamerSpots_Walked/2::
+  black_out_from_battle
+  release_all
+  end
+
 fogbound-valley:EchoHollow_Tamer::
   lock_all
   face_player
@@ -212,8 +241,12 @@ fogbound-valley:Mistmere_Jetty/3::
   wait_fade_screen
   clear_flag flag(fogbound-valley:FLAG_HIDE_DRAGONITE)
   add_object 1
+  apply_movement 1, movement(fogbound-valley:MV_DragoniteAloft)
+  wait_movement
   fade_screen 8, 2, 1, 1
   wait_fade_screen
+  apply_movement 1, movement(fogbound-valley:MV_DragoniteDescend)
+  wait_movement
   draw_pokemon_preview species(platinum:SPECIES_DRAGONITE), 0
   play_cry species(platinum:SPECIES_DRAGONITE), 0
   wait_cry
@@ -423,6 +456,35 @@ fogbound-valley:MistwardPath_Hiker::
   message text(fogbound-valley:Text_HikerOut)
   wait_button
   close_message
+  release_all
+  end
+
+fogbound-valley:MistwardPath_AceSpots::
+  lock_all
+  play_trainer_encounter_bgm trainer(fogbound-valley:TRAINER_ACE_TRAINER_MAEVE)
+  start_approaching_trainer_task 0
+  go_to label(fogbound-valley:MistwardPath_AceSpots_Walked)
+
+fogbound-valley:MistwardPath_AceSpots_Walked::
+  check_is_approaching_trainer_task_done 0, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(fogbound-valley:MistwardPath_AceSpots_Walked/1)
+  message text(fogbound-valley:Text_AceIntro)
+  wait_button
+  close_message
+  start_trainer_battle trainer(fogbound-valley:TRAINER_ACE_TRAINER_MAEVE), 0
+  check_won_battle var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(fogbound-valley:MistwardPath_AceSpots_Walked/2)
+  set_flag flag(fogbound-valley:FLAG_BEAT_ACE)
+  release_all
+  end
+
+fogbound-valley:MistwardPath_AceSpots_Walked/1::
+  go_to label(fogbound-valley:MistwardPath_AceSpots_Walked)
+
+fogbound-valley:MistwardPath_AceSpots_Walked/2::
+  black_out_from_battle
   release_all
   end
 

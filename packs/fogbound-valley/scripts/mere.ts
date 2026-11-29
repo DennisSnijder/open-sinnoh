@@ -1,6 +1,6 @@
 // Mistmere (four ROM chunks: a lake ringed by grassy paths, in fog): where the dragon of the tale waits. Once the
 // Stone of Dawn has woken it (quest 5), walking out on the old jetty brings it down: the lake churns, the camera turns
-// to the water, a flash, and a Dragonite descends from the mist over the lake. Caught or defeated, it never comes
+// to the water, a flash, and a Dragonite comes down out of the mist onto the jetty's end. Caught or defeated, it never comes
 // back and the mist lifts; after a run or a blackout it waits over the water by the jetty's end. Corwin catches up.
 //
 // The encounter itself is one label, `fogbound-valley:Dragonite_Battle` (the `staticEncounters` record DRAGONITE).
@@ -41,9 +41,22 @@ const HIDE_DRAGONITE = f('FLAG_HIDE_DRAGONITE');
 const HIDE_CORWIN = f('FLAG_HIDE_CORWIN_MERE');
 const DRAGONITE_BATTLE = label('fogbound-valley:Dragonite_Battle');
 
-/** The Dragonite comes down out of the mist (`arrives`: onto the water, in the flash), its picture and its cry. */
+/**
+ * The Dragonite comes down out of the mist (`arrives`: in the flash it is there, high above the jetty's end, and it comes
+ * down onto it), its picture and its cry.
+ */
 const dragonAppears = (s: Script, arrives: boolean) => {
-  flash(s, arrives ? (s) => (s.clearFlag(HIDE_DRAGONITE), s.addObject(DRAGONITE_OBJECT)) : undefined);
+  flash(
+    s,
+    arrives
+      ? (s) => {
+          s.clearFlag(HIDE_DRAGONITE);
+          s.addObject(DRAGONITE_OBJECT);
+          move(s, DRAGONITE_OBJECT, 'MV_DragoniteAloft');
+        }
+      : undefined,
+  );
+  if (arrives) move(s, DRAGONITE_OBJECT, 'MV_DragoniteDescend');
   s.drawPokemonPreview(DRAGONITE, 0);
   s.playCry(DRAGONITE, 0);
   s.waitCry();
