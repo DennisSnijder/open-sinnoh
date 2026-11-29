@@ -504,6 +504,8 @@ export interface RenderStats {
   enhancedFrame: { angled: boolean; lamps: number; quality: 'full' | 'phone' } | null;
   /** The weathers on screen in their fades (render/weather.ts): phase, live particles, and the fog's farthest density. */
   weather: { id: Id; phase: 'in' | 'steady' | 'out'; particles: number; fog: number | null }[];
+  /** The DS camera preset of the last field frame (a camera region's blend: `render:camera-region`), null before one. */
+  camera: { id: Id; distance: number; pitch: number; fovY: number } | null;
 }
 
 /**
@@ -648,7 +650,7 @@ class Field implements FieldRenderer {
   private failure: Error | null = null;
   private disposed = false;
   readonly debug: RenderDebug = { spritesOnly: false, heldTextureAnimations: [], edges: true, polygonIds: false, weather: true, syncTiming: false };
-  readonly stats: RenderStats = { frames: 0, renderMs: [], gpuMs: [], enhanced: null, enhancedFrame: null, chunks: 0, chunkBuilds: 0, doors: 0, doorsPosed: 0, geometries: 0, textures: 0, cachedModels: 0, actors: [], weather: [] };
+  readonly stats: RenderStats = { frames: 0, renderMs: [], gpuMs: [], enhanced: null, enhancedFrame: null, chunks: 0, chunkBuilds: 0, doors: 0, doorsPosed: 0, geometries: 0, textures: 0, cachedModels: 0, actors: [], weather: [], camera: null };
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -1875,7 +1877,7 @@ class Field implements FieldRenderer {
       // The Vista Lighthouse binoculars' own camera replaces the zone's while it is up; otherwise the zone's camera
       // regions pick the camera for the player's tile (one record id while one blends: its numbers change each frame).
       this.fieldCamera = view.viewCamera?.camera ?? need(this.reg.cameras, zone.camera, 'camera');
-      const rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha);
+      const rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads);
       if (this.cameraRecord?.id === rec.id && this.cameraRecord !== rec) {
         this.cameraRecord = rec;
         this.camera.near = rec.near;
@@ -1984,6 +1986,7 @@ class Field implements FieldRenderer {
     const rec = this.cameraRecord!;
     this.weather.update(weather, view.darkness, view.lightning ?? 0, this.state.tick, view.loads, { x: aim.x, z: aim.z, ...weatherCameraScale(rec.fovY, rec.distance + (view.cameraDistance ?? 0)) });
     this.stats.weather = this.weather.stats();
+    this.stats.camera = { id: rec.id, distance: rec.distance, pitch: rec.angle[0], fovY: rec.fovY };
     if (dw) this.composite.configure(DISTORTION_FOG, false, { edges: this.debug.edges, ids: this.debug.polygonIds }, true);
     // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane.
     else this.composite.configure(view.features?.fog ?? this.weather.fog(), zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());
