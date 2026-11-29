@@ -226,6 +226,36 @@ describe('createGame', () => {
     expect(() => createGame(options({ packs: [...fixture(), art({ registries: { items: [] } })] }))).toThrow('a cosmetic pack may only touch sprites, followers, followerTalk, not "items"');
   });
 
+  it('a save with a mod and the add-on it needs: the mod comes and goes by the pack-set rule, the add-on is no part of it', () => {
+    const blank = { scripts: { labels: {} }, patches: [], remove: [], provenance: 'original' as const };
+    const art: PackData = { manifest: { id: 'art', name: 'Art', version: '1.0.0', engine: '^1.0.0', dependencies: { fixture: '*' }, loadAfter: [], cosmetic: true, addon: true }, registries: { followers: [] }, ...blank };
+    const quest: PackData = {
+      manifest: { id: 'quest', name: 'Quest', version: '1.0.0', engine: '^1.0.0', base: 'fixture', dependencies: { fixture: '*', art: '^1.0.0' }, loadAfter: [] },
+      registries: { flags: [{ id: 'quest:FLAG_STARTED' as Id, initial: false, scope: 'saved' }] },
+      ...blank,
+    };
+    const both = createGame(options({ packs: [...fixture(), art, quest] }));
+    both.state.money = 4321;
+    both.state.flags['quest:FLAG_STARTED' as Id] = true;
+    const save = JSON.parse(JSON.stringify(both.save()));
+    expect(save.state.packs.map((p: { id: string }) => p.id)).toEqual(['fixture', 'quest']);
+    // With both again: nothing changes. The mod off (the add-on still there, or gone too): its flag goes, the rest stays.
+    expect(createGame(options({ packs: [...fixture(), art, quest] })).load(save)).toEqual({ added: [], removed: [], updated: [], dropped: 0 });
+    for (const packs of [[...fixture(), art], fixture()]) {
+      const g = createGame(options({ packs }));
+      expect(g.load(save)).toEqual({ added: [], removed: ['quest@1.0.0'], updated: [], dropped: 1 });
+      expect([g.state.money, g.state.flags['quest:FLAG_STARTED' as Id]]).toEqual([4321, undefined]);
+    }
+    // The mod cannot load without its add-on.
+    expect(() => createGame(options({ packs: [...fixture(), quest] }))).toThrow('quest requires missing pack art');
+    // A save that listed the HGSS asset pack under its old id (`hgss-followers`, before cosmetic packs were left out) loads.
+    const old = JSON.parse(JSON.stringify(createGame(options()).save()));
+    old.state.packs = [...old.state.packs, { id: 'hgss-followers', version: '1.0.0' }];
+    const g = createGame(options({ packs: [...fixture(), { ...art, manifest: { ...art.manifest, id: 'hgss' } }] }));
+    expect(g.load(old).removed).toEqual(['hgss-followers@1.0.0']);
+    expect(g.state.packs).toEqual([{ id: 'fixture', version: '0.1.0' }]);
+  });
+
   it('hot-reloads edited packs between scripts, keeping the state', () => {
     const game = createGame(options());
     game.state.money = 1234;
