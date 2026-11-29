@@ -203,6 +203,9 @@ importers:
       '@opensinnoh/world':
         specifier: workspace:*
         version: link:../world
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.3
 
   packages/contracts:
     dependencies:

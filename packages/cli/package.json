@@ -15,6 +15,7 @@
     "@opensinnoh/menus": "workspace:*",
     "@opensinnoh/script": "workspace:*",
     "@opensinnoh/vm": "workspace:*",
-    "@opensinnoh/world": "workspace:*"
+    "@opensinnoh/world": "workspace:*",
+    "fflate": "^0.8.2"
   }
 }

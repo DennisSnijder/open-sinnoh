@@ -33,11 +33,19 @@ function siblingPacks(parent: string): Map<string, string> {
   return out;
 }
 
-/** `overrides`: pack id → folder (from `--dependency id=path`). */
+/** The OpenSinnoh checkout this CLI runs from. */
+export const CHECKOUT = resolve(import.meta.dirname, '../../..');
+/** Where `opensinnoh import` puts the player's base game by default (git-ignored: ROM-derived). */
+export const LOCAL_IMPORTS = join(CHECKOUT, '.opensinnoh-cache');
+
+/**
+ * `overrides`: pack id → folder (from `--dependency id=path`). Other dependencies are found next to the pack, then
+ * among the checkout's own packs (`packs/`), then among local imports (`.opensinnoh-cache/<folder>`).
+ */
 export function loadWorkspace(packDir: string, overrides: Record<string, string> = {}): Workspace {
   const root = resolve(packDir);
   if (!existsSync(join(root, 'pack.json'))) throw new PackError(`${packDir}: no pack.json`);
-  const siblings = siblingPacks(dirname(root));
+  const siblings = new Map([...(existsSync(LOCAL_IMPORTS) ? siblingPacks(LOCAL_IMPORTS) : []), ...siblingPacks(join(CHECKOUT, 'packs')), ...siblingPacks(dirname(root))]);
   const dirs = new Map<string, string>();
   const packs: PackData[] = [];
   const visit = (dir: string) => {
@@ -50,7 +58,10 @@ export function loadWorkspace(packDir: string, overrides: Record<string, string>
     for (const dep of deps) {
       if (dirs.has(dep)) continue;
       const depDir = overrides[dep] ? resolve(overrides[dep]) : siblings.get(dep);
-      if (!depDir) throw new PackError(`${id} requires pack ${dep}: not found next to ${packDir}; pass --dependency ${dep}=<folder>`);
+      if (!depDir) {
+        const how = dep === 'platinum' ? `import your ROM once (pnpm opensinnoh import <rom.nds> --output .opensinnoh-cache/platinum) or pass` : 'pass';
+        throw new PackError(`${id} requires pack ${dep}: not found next to ${packDir}, in packs/ or in .opensinnoh-cache/; ${how} --dependency ${dep}=<folder>`);
+      }
       visit(depDir);
     }
   };
