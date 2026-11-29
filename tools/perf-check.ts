@@ -53,13 +53,14 @@ const kB = (n: number) => Math.round(n / 100) / 10;
 /**
  * The built app's JS (Vite's `dist`): the ROM page's JS is what index.html loads before any dynamic import (its
  * entry and the entry's static imports, transitively); the import worker is its own; the error-report chunk
- * (Sentry, loaded only when the player allows reports) is its own; the game is every other JS file the app can load
- * (the lazy battle engine and the audio worklet included). gzip -9 kB.
+ * (Sentry, loaded only when the player allows reports) is its own, as is the mod sandbox (QuickJS: its chunk, the
+ * Emscripten loader and the .wasm, loaded only when a mod has a Pokétch app); the game is every other JS file the app
+ * can load (the lazy battle engine and the audio worklet included). gzip -9 kB.
  */
 export function bundleMetrics(dist: string): { metrics: Metrics; files: Record<string, number> } {
   const assets = join(dist, 'assets');
   const gz = new Map<string, number>();
-  for (const f of readdirSync(assets).filter((f) => f.endsWith('.js'))) gz.set(f, gzipSync(readFileSync(join(assets, f)), { level: 9 }).length);
+  for (const f of readdirSync(assets).filter((f) => f.endsWith('.js') || f.endsWith('.wasm'))) gz.set(f, gzipSync(readFileSync(join(assets, f)), { level: 9 }).length);
   const html = readFileSync(join(dist, 'index.html'), 'utf8');
   const entries = [...html.matchAll(/<script[^>]+src="\/assets\/([^"]+\.js)"/g), ...html.matchAll(/<link[^>]+rel="modulepreload"[^>]+href="\/assets\/([^"]+\.js)"/g)].map((m) => m[1]!);
   if (!entries.length) throw new Error(`${dist}/index.html loads no /assets/*.js`);
@@ -78,10 +79,14 @@ export function bundleMetrics(dist: string): { metrics: Metrics; files: Record<s
   const sentry = [...gz.keys()].filter((f) => f.startsWith('sentry-'));
   if (sentry.length !== 1) throw new Error(`expected one sentry chunk, found ${sentry.length}`);
   if (rom.has(sentry[0]!)) throw new Error(`${sentry[0]} is loaded by the ROM page: error reports must stay opt-in`);
+  const sandbox = [...gz.keys()].filter((f) => f.startsWith('sandbox-') || f.startsWith('emscripten-module'));
+  if (!sandbox.some((f) => f.startsWith('sandbox-'))) throw new Error('expected a sandbox chunk (vite.config.ts names it)');
+  const eager = sandbox.find((f) => rom.has(f));
+  if (eager) throw new Error(`${eager} is loaded by the ROM page: the mod sandbox must stay lazy`);
   const sum = (fs: Iterable<string>) => [...fs].reduce((n, f) => n + gz.get(f)!, 0);
-  const game = [...gz.keys()].filter((f) => !worker.includes(f) && !sentry.includes(f));
+  const game = [...gz.keys()].filter((f) => f.endsWith('.js') && !worker.includes(f) && !sentry.includes(f) && !sandbox.includes(f));
   return {
-    metrics: { 'romPage.gzipKB': kB(sum(rom)), 'game.gzipKB': kB(sum(game)), 'importWorker.gzipKB': kB(sum(worker)), 'sentry.gzipKB': kB(sum(sentry)) },
+    metrics: { 'romPage.gzipKB': kB(sum(rom)), 'game.gzipKB': kB(sum(game)), 'importWorker.gzipKB': kB(sum(worker)), 'sentry.gzipKB': kB(sum(sentry)), 'sandbox.gzipKB': kB(sum(sandbox)) },
     files: Object.fromEntries([...gz].sort((a, b) => b[1] - a[1]).map(([f, n]) => [`${rom.has(f) ? '[rom page] ' : ''}${f}`, kB(n)])),
   };
 }

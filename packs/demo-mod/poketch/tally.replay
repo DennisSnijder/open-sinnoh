@@ -1,0 +1,35 @@
+# demo-mod's Pokétch app, Tally (a mod app: tally.js in the sandbox). With the Digital Watch and Tally given, DOWN on the
+# side button moves on to Tally (app 26, after the 25 base apps); two taps on its button count two, a tap beside it none;
+# its state (the saved appState) survives a save and a reload; UP goes back to the watch.
+# Not in replays/: `opensinnoh test` gives the game no mod files yet (tests/integration/poketch-mod-app.test.ts runs it).
+set state poketch.enabled true
+set state poketch.apps ["fixture:POKETCH_APPID_DIGITALWATCH","demo-mod:APP_TALLY"]
+set state poketch.current "fixture:POKETCH_APPID_DIGITALWATCH"
+warp fixture:TOWN 20 25 up
+until idle
++0 assert state poketchView.app "fixture:POKETCH_APPID_DIGITALWATCH"
+# DOWN (decomp sMainPoketchButtons: x 224–255, y 96–160): the screen closes and Tally opens
++1 touch 240 128
++2 untouch
++20 assert state poketch.current "demo-mod:APP_TALLY"
++0 assert state poketchView.app "demo-mod:APP_TALLY"
++0 assert state poketchView.info.taps 0
++0 assert state poketchView.targets [{"x":72,"y":104,"width":80,"height":40}]
+# two taps on its button, one beside it
++1 touch 100 120
++2 untouch
++1 assert state poketchView.info.taps 1
++2 touch 140 130
++2 untouch
++2 touch 40 60
++2 untouch
++1 assert state poketchView.info.taps 2
++0 assert state poketchView.text[1].text "2"
++0 assert state poketch.appState {"demo-mod:APP_TALLY":{"taps":2,"pressed":false,"steps":0,"hp":""}}
++1 reload
++1 assert state poketchView.info.taps 2
+# UP: back to the watch; Tally keeps its count
++1 touch 240 64
++2 untouch
++20 assert state poketch.current "fixture:POKETCH_APPID_DIGITALWATCH"
++0 assert state poketch.appState {"demo-mod:APP_TALLY":{"taps":2,"pressed":false,"steps":0,"hp":""}}

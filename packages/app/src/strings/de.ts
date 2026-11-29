@@ -429,6 +429,7 @@ export const DE: Strings = {
     installed: (name, version) => `${name} ${version} installiert. Schalte sie unten ein.`,
     updated: (name, from, to) => `${name} von ${from} auf ${to} aktualisiert.`,
     removed: (name) => `${name} entfernt.`,
+    appOff: (app, why) => `Die Pokétch-App ${app} funktioniert nicht mehr und bleibt aus, bis das Spiel neu startet. ${why}`,
     removeKept: (name, why) => `${name} bleibt installiert. ${why}`,
     refused: (why) => `Die Mod wurde nicht installiert. ${why}`,
     noRoom: 'Der Browser hat keinen Platz für die Mod. Schaffe etwas Platz und versuche es noch einmal.',

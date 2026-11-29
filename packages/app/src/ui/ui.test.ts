@@ -12,17 +12,17 @@ const texts = new Map(fixture.texts.map((t) => [t.id, t]));
 
 describe('UI strings', () => {
   it('reads the Pokétch app names from the base pack namespace (fixture has original strings)', () => {
-    expect(new UiStrings({ texts }, 'fixture').poketchApp('fixture:POKETCH_APPID_DIGITALWATCH' as Id)).toBe('CLOCK');
+    expect(new UiStrings({ texts, poketchApps: new Map() }, 'fixture').poketchApp('fixture:POKETCH_APPID_DIGITALWATCH' as Id)).toBe('CLOCK');
   });
 
   it('fails loudly when a pack lacks a name', () => {
     const partial = new Map([...texts].filter(([id]) => id !== 'fixture:pl_msg_00000457_00000'));
-    expect(() => new UiStrings({ texts: partial }, 'fixture')).toThrow(/fixture:pl_msg_00000457_00000/);
+    expect(() => new UiStrings({ texts: partial, poketchApps: new Map() }, 'fixture')).toThrow(/fixture:pl_msg_00000457_00000/);
   });
 
   it('maps Pokétch app ids by decomp name', () => {
-    expect(poketchAppIndex('platinum:POKETCH_APPID_PARTYSTATUS' as Id)).toBe(4);
-    expect(() => poketchAppIndex('platinum:POKETCH_APPID_NOPE' as Id)).toThrow();
+    expect(poketchAppIndex('platinum:POKETCH_APPID_PARTYSTATUS' as Id, new Map())).toBe(4);
+    expect(() => poketchAppIndex('platinum:POKETCH_APPID_NOPE' as Id, new Map())).toThrow();
   });
 });
 

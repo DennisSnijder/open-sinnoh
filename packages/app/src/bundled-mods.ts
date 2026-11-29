@@ -2,7 +2,8 @@
  * Original mod packs bundled into the app build. They hold no ROM content (their records patch and
  * override the player's imported base pack), so they ship with the app. The Mods menu offers those
  * whose base is loaded: `platinum-demo` and the `fogbound-valley` expansion when the imported `platinum` base runs.
- * To bundle another original mod, add its folder to the globs below. Its asset files (PNG, glTF and its buffers) are
+ * To bundle another original mod, add its folder to the globs below. Its asset files (PNG, glTF and its buffers; Pokétch
+ * apps' built `.js` modules, below) are
  * built as files of the app and fetched by URL (pack-source.ts `bundledAsset`); its folder name must be its pack id.
  */
 import { readPackFolder, type PackData } from '@opensinnoh/core';
@@ -35,5 +36,12 @@ export function assetsFromUrls(urls: Readonly<Record<string, string>>, packs: re
 const FILES = import.meta.glob(['/packs/{platinum-demo,fogbound-valley}/*.json', '/packs/{platinum-demo,fogbound-valley}/*.ir'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const ASSETS = import.meta.glob(['/packs/{platinum-demo,fogbound-valley}/**/*.{png,gltf,bin}', '!**/replays/**'], { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 
+/**
+ * Pokétch apps' built modules, as text in the bundle (a few kB): a `?url` JavaScript file would be served as a module by
+ * the dev server. Served from blob URLs like the other assets.
+ */
+const CODE = import.meta.glob(['/packs/{platinum-demo,fogbound-valley}/**/*.js', '!**/replays/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const codeUrls = Object.fromEntries(Object.entries(CODE).map(([path, text]) => [path, URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))]));
+
 export const BUNDLED_MODS: readonly PackData[] = packsFromFiles(FILES);
-export const BUNDLED_ASSETS: ReadonlyMap<AssetRef, string> = assetsFromUrls(ASSETS, BUNDLED_MODS);
+export const BUNDLED_ASSETS: ReadonlyMap<AssetRef, string> = assetsFromUrls({ ...ASSETS, ...codeUrls }, BUNDLED_MODS);

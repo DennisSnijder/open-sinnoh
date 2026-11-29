@@ -234,6 +234,7 @@ const zone = obj({
   weather: ref('weathers'),
   music: obj({ day: nullable(ref('sequences')), night: nullable(ref('sequences')) }),
   altMusic: opt(obj({ flag: ref('flags'), music: ref('sequences') })),
+  cameraRegions: opt(arr(obj({ x: int(0), z: int(0), width: int(1), height: int(1), camera: ref('cameras'), blend: int(1, 120) }))),
   noFishing: opt(bool),
   feebas: opt(obj({ species: ref('species'), tiles: arr(int(0, 0xffff)) })),
   flags: obj({ bike: bool, running: bool, escapeRope: bool, fly: bool }),
@@ -1328,6 +1329,18 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
       if (moves && (moves.length < 1 || moves.length > 4)) return `moves has ${moves.length} entries (1–4)`;
       return moves && new Set(moves).size !== moves.length ? 'moves has duplicates' : undefined;
     },
+  ),
+  // 0.54.0: a mod's Pokétch app; its code is a `.js` file of the pack.
+  poketchApps: obj(
+    {
+      id,
+      name: str(/^.{1,24}$/),
+      code: ref('assets'),
+      sheets: opt(arr(ref('ui2d'))),
+      unlockFlag: opt(ref('flags')),
+      zones: opt(arr(ref('zones'))),
+    },
+    (v) => (/\.js$/.test(v.code as string) ? undefined : `code ${String(v.code)} is not a .js file`),
   ),
   battleAnimData: obj({ id, positions: arr(arr(arr(ivec3))), axes: arr(arr(arr(ivec3))), backgrounds: arr(ref('ui2d')), statChange: arr(ref('ui2d')) }),
   aiScripts: obj(

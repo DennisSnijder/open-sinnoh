@@ -5,7 +5,8 @@
  * input is the panel touch (the DS bottom screen) while no script runs. The app draws its `PoketchView`
  * and nothing else, so a replay runs the same headless and in the browser.
  */
-import type { Id, Pokemon } from '@opensinnoh/core';
+import type { ClockTime, Id, JsonValue, Pokemon } from '@opensinnoh/core';
+import type { Facing, PoketchAppRecord } from './records.ts';
 import type { AudioHost } from './audio.ts';
 import type { Registries, StubLog } from './runtime.ts';
 import type { GameState, PoketchState } from './state.ts';
@@ -29,15 +30,32 @@ export const POKETCH_DEFAULT_MARKERS: readonly { x: number; y: number }[] = [104
 /** The DS bottom screen and the Pokétch's LCD inside it (decomp POKETCH_SCREEN_MIN/MAX_X/Y). */
 export const POKETCH_SCREEN = { width: 256, height: 192, lcd: { x: 16, y: 16, width: 192, height: 160 } } as const;
 
-/** `<ns>:POKETCH_APPID_<NAME>` → its index in `POKETCH_APPS`; throws on anything else. */
-export function poketchAppIndex(id: Id): number {
+/** A base app id (`<ns>:POKETCH_APPID_<NAME>`, `NAME` in `POKETCH_APPS`): its index, else -1. */
+function baseAppIndex(id: Id): number {
   const local = id.slice(id.indexOf(':') + 1);
-  const i = (POKETCH_APPS as readonly string[]).indexOf(local.replace(/^POKETCH_APPID_/, ''));
-  if (!local.startsWith('POKETCH_APPID_') || i < 0) throw new Error(`unknown Pokétch app id ${id}`);
-  return i;
+  return local.startsWith('POKETCH_APPID_') ? (POKETCH_APPS as readonly string[]).indexOf(local.slice('POKETCH_APPID_'.length)) : -1;
 }
 
-export const poketchAppName = (id: Id): PoketchAppName => POKETCH_APPS[poketchAppIndex(id)]!;
+/** A base app (one of the 25 decomp apps), not a mod's. */
+export const isBasePoketchApp = (id: Id): boolean => baseAppIndex(id) >= 0;
+
+/**
+ * An app's place in app order: `<ns>:POKETCH_APPID_<NAME>` → its index in `POKETCH_APPS` (0–24); a mod app
+ * (0.54.0, a `poketchApps` record) → 25 and on, in registry order. Throws on anything else.
+ */
+export function poketchAppIndex(id: Id, mods: ReadonlyMap<Id, PoketchAppRecord>): number {
+  const base = baseAppIndex(id);
+  if (base >= 0) return base;
+  if (mods.has(id)) return POKETCH_APPS.length + [...mods.keys()].indexOf(id);
+  throw new Error(`unknown Pokétch app id ${id}`);
+}
+
+/** A base app's name (`poketchAppIndex` without mods); throws on a mod app. */
+export const poketchAppName = (id: Id): PoketchAppName => {
+  const i = baseAppIndex(id);
+  if (i < 0) throw new Error(`not a base Pokétch app: ${id}`);
+  return POKETCH_APPS[i]!;
+};
 export const poketchAppId = (ns: string, name: PoketchAppName): Id => `${ns}:POKETCH_APPID_${name}` as Id;
 
 /** A new game's Pokétch (decomp Poketch_Init, minus the Digital Watch it registers: `enable_poketch` and the scripts add apps). */
@@ -45,9 +63,9 @@ export function newPoketchState(): PoketchState {
   return { enabled: false, apps: [], current: null, color: 0, steps: 0, alarm: { on: false, hour: 0, minute: 0 }, calendar: { month: 1, marks: 0 }, markers: POKETCH_DEFAULT_MARKERS.map((m) => ({ ...m })), dotArt: null, history: [] };
 }
 
-/** Decomp Poketch_RegisterApp: true when the app was new. The first app becomes the current one. */
-export function registerPoketchApp(p: PoketchState, app: Id): boolean {
-  poketchAppIndex(app);
+/** Decomp Poketch_RegisterApp (and 0.54.0 `opensinnoh_give_poketch_app`): true when the app was new. The first app becomes the current one. */
+export function registerPoketchApp(p: PoketchState, app: Id, mods: ReadonlyMap<Id, PoketchAppRecord>): boolean {
+  poketchAppIndex(app, mods);
   if (p.apps.includes(app)) return false;
   p.apps.push(app);
   p.current ??= app;
@@ -55,18 +73,43 @@ export function registerPoketchApp(p: PoketchState, app: Id): boolean {
 }
 
 /**
- * Decomp Poketch_IncrementAppID / DecrementAppID: the next (or previous) registered app in app id order,
- * wrapping; the current app when it is the only one.
+ * 0.54.0 (`opensinnoh_take_poketch_app`; the DS never removes an app): the app and its saved state go; when it was the
+ * current app, the next one in app order is (none: null). True when it was registered.
  */
-export function nextPoketchApp(p: PoketchState, dir: 1 | -1): Id | null {
+export function takePoketchApp(p: PoketchState, app: Id, mods: ReadonlyMap<Id, PoketchAppRecord>): boolean {
+  poketchAppIndex(app, mods);
+  if (!p.apps.includes(app)) return false;
+  const next = p.current === app ? nextPoketchApp(p, 1, mods) : p.current;
+  p.apps = p.apps.filter((a) => a !== app);
+  if (p.appState) delete p.appState[app];
+  p.current = next === app ? null : next;
+  return true;
+}
+
+/**
+ * 0.54.0. Whether a registered app shows now: a base app always; a mod app while its `unlockFlag` is set (when it has
+ * one) and the player is in one of its `zones` (when it lists them).
+ */
+export function poketchAppShown(id: Id, state: GameState, registries: Registries): boolean {
+  const app = registries.poketchApps.get(id);
+  if (!app) return true;
+  if (app.unlockFlag && !(state.flags[app.unlockFlag] ?? registries.flags.get(app.unlockFlag)?.initial ?? false)) return false;
+  return !app.zones || app.zones.includes(state.player.zone);
+}
+
+/**
+ * Decomp Poketch_IncrementAppID / DecrementAppID: the next (or previous) registered app in app order (the base apps,
+ * then the mod apps), wrapping, among those `shown` (0.54.0); the current app when no other is.
+ */
+export function nextPoketchApp(p: PoketchState, dir: 1 | -1, mods: ReadonlyMap<Id, PoketchAppRecord>, shown: (app: Id) => boolean = () => true): Id | null {
   if (p.current === null) return null;
-  const ns = p.current.slice(0, p.current.indexOf(':'));
-  const at = poketchAppIndex(p.current);
-  for (let k = 1; k <= POKETCH_APPS.length; k++) {
-    const id = poketchAppId(ns, POKETCH_APPS[(at + dir * k + POKETCH_APPS.length * 2) % POKETCH_APPS.length]!);
-    if (p.apps.includes(id)) return id;
-  }
-  return p.current;
+  const at = poketchAppIndex(p.current, mods);
+  const order = p.apps.filter((a) => a !== p.current && shown(a)).map((a) => ({ a, i: poketchAppIndex(a, mods) }));
+  if (!order.length) return p.current;
+  // The distance from the current app's index in the direction of travel, wrapping past the last index.
+  const n = POKETCH_APPS.length + mods.size;
+  const ahead = (i: number) => (((i - at) * dir) % n + n) % n;
+  return order.reduce((best, o) => (ahead(o.i) < ahead(best.i) ? o : best)).a;
 }
 
 /**
@@ -208,6 +251,48 @@ export interface PoketchDeps {
   sound?: AudioHost;
   /** 0.31.0. The live Poké Radar chain (`World.radarChain`; the Trainer Counter). Absent: none runs. */
   radarChain?(): { species: import('@opensinnoh/core').Id; count: number } | null;
+  /** 0.54.0. The mod apps' code (game `loadModCode`); absent when the packs have no `poketchApps`. */
+  modApps?: PoketchModHost;
 }
+
+// ---------- mod apps (0.54.0) ----------
+
+/** A mod app's module in the sandbox. `call` throws on any failure of the mod (packages/sandbox `SandboxError`). */
+export interface PoketchModCode {
+  call(fn: string, ...args: JsonValue[]): JsonValue | undefined;
+}
+
+export interface PoketchModHost {
+  /** The app's module, or null once it failed (off until the game is reloaded). Throws when the code is not loaded. */
+  code(app: Id): PoketchModCode | null;
+  /** A call failed or returned something that is not a view or state: the app is off and the player is told why. */
+  failed(app: Id, error: Error): void;
+}
+
+/**
+ * What a mod app's `step(state, input)` gets each tick it runs: the LCD touch (screen px, as the base apps get it) and a
+ * read-only snapshot of the game, limited to what a watch could know plus the mod's own data: the clock, the step
+ * count (RECORD_STEPS), the party, where the player stands, the mod's own flags and vars (its namespace) and the
+ * current zone's objects the mod added (all of its own zone's; in another zone those whose script is the mod's), with
+ * `shown` false while the object's hide flag is set.
+ */
+export interface PoketchModInput {
+  touch: { x: number; y: number } | null;
+  /** The touch went down this tick. */
+  tapped: boolean;
+  /** A script or field task runs (no touch reaches the app). */
+  busy: boolean;
+  clock: ClockTime;
+  steps: number;
+  party: { species: Id; form: number; egg: boolean; hp: number; maxHp: number }[];
+  zone: Id;
+  player: { x: number; z: number; facing: Facing };
+  flags: Record<string, boolean>;
+  vars: Record<string, number>;
+  objects: { localId: number; x: number; z: number; shown: boolean }[];
+}
+
+/** What a mod app's `view(state)` returns: the drawable part of `PoketchView` (every field optional, empty by default). */
+export type PoketchModView = Partial<Pick<PoketchView, 'fill' | 'bg' | 'blits' | 'bitmap' | 'sprites' | 'text' | 'targets' | 'info' | 'backlight'>>;
 
 export type CreatePoketch = (deps: PoketchDeps) => PoketchModel;

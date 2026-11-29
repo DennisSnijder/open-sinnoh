@@ -47,6 +47,8 @@ export interface GameSnapshot {
   mapPopup: MapPopupView | null;
   /** 0.23.0. The blackout screen, or null. */
   blackOut: BlackOutView | null;
+  /** 0.54.0. What the Pokétch shows (`Game.poketch()`), or null. */
+  poketch: import('./poketch.ts').PoketchView | null;
   /**
    * 0.27.19. The game reset after `clear_game`'s credits (decomp OS_ResetSystem): it no longer ticks; the
    * title's CONTINUE loads the save the clear wrote (`OpenSinnohBridge.resetSave`).

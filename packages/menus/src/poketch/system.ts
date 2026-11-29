@@ -3,11 +3,12 @@
  * and opening between apps, the app counter while skipping apps, and the current app. Headless: the game
  * steps it every field tick with the panel touch; the app draws its `PoketchView`.
  */
-import { nextPoketchApp, poketchAppIndex, poketchAppName, type CreatePoketch, type PoketchDeps, type PoketchModel, type PoketchTick, type PoketchView } from '@opensinnoh/contracts';
+import { isBasePoketchApp, nextPoketchApp, poketchAppIndex, poketchAppName, poketchAppShown, type CreatePoketch, type PoketchDeps, type PoketchModel, type PoketchTick, type PoketchView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { plainText } from '../strings.ts';
 import { Buttons, rect, SE, type AppCtx, type PoketchApp } from './common.ts';
 import { APPS } from './apps.ts';
+import { modApp } from './mod-app.ts';
 
 /** Decomp sMainPoketchButtons: the side button's halves (UP = previous app, DOWN = next). */
 const SIDE = [rect(224, 32, 255, 96), rect(224, 96, 255, 160)];
@@ -64,6 +65,9 @@ class Poketch implements PoketchModel {
     this.load();
   }
 
+  /** A registered app shows now (a mod app only in its zones and while its flag is set). */
+  private readonly shown = (app: Id) => poketchAppShown(app, this.deps.state, this.deps.registries);
+
   private current(): Id {
     const id = this.deps.state.poketch.current;
     if (id === null) throw new Error('Pokétch: no app is registered');
@@ -72,7 +76,7 @@ class Poketch implements PoketchModel {
 
   private load(): void {
     const id = this.current();
-    this.app = { id, model: APPS[poketchAppName(id)](this.ctx) };
+    this.app = { id, model: isBasePoketchApp(id) ? APPS[poketchAppName(id)](this.ctx) : modApp(id, this.ctx) };
   }
 
   step(tick: PoketchTick): void {
@@ -82,8 +86,13 @@ class Poketch implements PoketchModel {
     const changing = this.phase.kind !== 'run';
     // The app counter and app changes gate sounds as the decomp's appChanging does.
     this.quiet = tick.busy || changing;
-    // A script took the current app away (should not happen: apps are only added).
+    // A script took the current app away (`opensinnoh_take_poketch_app`; the DS only adds apps).
     if (this.app && this.app.id !== this.current() && this.phase.kind === 'run') this.load();
+    // A mod app that no longer shows (out of its zones, its flag cleared) gives way to the next one, as a press would.
+    if (this.phase.kind === 'run' && !this.shown(this.current()) && nextPoketchApp(this.deps.state.poketch, 1, this.deps.registries.poketchApps, this.shown) !== this.current()) {
+      this.app!.model.close?.();
+      this.phase = { kind: 'conceal', t: 0, dir: 1, skip: false };
+    }
 
     const side = tick.busy ? null : this.side.update(touch);
     if (side) {
@@ -127,7 +136,7 @@ class Poketch implements PoketchModel {
   private press(dir: 1 | -1): void {
     const p = this.phase;
     if (p.kind === 'run') {
-      if (this.deps.state.poketch.apps.length < 2) return;
+      if (this.deps.state.poketch.apps.filter(this.shown).length < 2) return;
       this.app!.model.close?.();
       this.phase = { kind: 'conceal', t: 0, dir, skip: false };
     } else if (p.kind === 'conceal') p.skip = true;
@@ -145,7 +154,7 @@ class Poketch implements PoketchModel {
   }
 
   private switchApp(dir: 1 | -1): void {
-    const next = nextPoketchApp(this.deps.state.poketch, dir);
+    const next = nextPoketchApp(this.deps.state.poketch, dir, this.deps.registries.poketchApps, this.shown);
     if (next !== null) this.deps.state.poketch.current = next;
   }
 
@@ -159,7 +168,7 @@ class Poketch implements PoketchModel {
     const l = app.model.view();
     const p = this.phase;
     const cover = p.kind === 'reveal' ? REVEAL[p.t]! : p.kind === 'conceal' ? CONCEAL[p.t]! : p.kind === 'run' ? 0 : 80;
-    const counter = p.kind === 'counter' ? poketchAppIndex(this.current()) + 1 : null;
+    const counter = p.kind === 'counter' ? poketchAppIndex(this.current(), this.deps.registries.poketchApps) + 1 : null;
     return {
       app: app.id,
       color: this.deps.state.poketch.color,

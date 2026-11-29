@@ -1,8 +1,8 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
-import { ACCESSORIES, DRESS_UP_PHOTOS, newTvState, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, newFashionCase, newSealCase, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, DEFAULT_DEVICE_OPTIONS, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, markSeen, MONEY_MAX, newPoketchState, newRoamerState, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, poketchAppIndex, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type Labels, type MysteryGiftState, WONDER_CARD_SLOTS, type ObjectState, type PoketchState, type Registries, type SaveEnvelope } from '@opensinnoh/contracts';
+import { ACCESSORIES, DRESS_UP_PHOTOS, newTvState, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, newFashionCase, newSealCase, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, DEFAULT_DEVICE_OPTIONS, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, markSeen, MONEY_MAX, newPoketchState, newRoamerState, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type Labels, type MysteryGiftState, WONDER_CARD_SLOTS, type ObjectState, type PoketchState, type Registries, type SaveEnvelope } from '@opensinnoh/contracts';
 import { addItem, CONDITIONS, createPokemon, MAX_CONDITION, zeroCondition, DAYCARE_SLOTS, DEFAULT_CLOCK, Dex, emptyBag, emptyDaycare, HONEY_SLATHER_MINUTES, HONEY_TREES, isDate, PARTY_SIZE, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS, type Id, type Pokemon, type UndergroundState } from '@opensinnoh/core';
 import { newBerryPatches } from '@opensinnoh/services';
-import { arr, bool, collectRefs, dict, id, int, lit, nullable, num, obj, ref, str, opt, tagged, tuple, union, validate, ValidationError, type Schema } from './schema.ts';
+import { arr, bool, collectRefs, dict, id, int, json, lit, nullable, num, obj, ref, str, opt, tagged, tuple, union, validate, ValidationError, type Schema } from './schema.ts';
 
 const facing = lit('up', 'down', 'left', 'right');
 const prng = obj({ seed: int(0, 0xffffffff) });
@@ -248,19 +248,20 @@ const poketchSchema: Schema = obj(
     markers: arr(point),
     dotArt: nullable(str(/^[0-9a-f]{240}$/)),
     history: arr(obj({ species: ref('species'), form: int(0, 63) })),
+    // 0.54.0: mod apps' state (same schema; older saves hold none).
+    appState: opt(dict(id, json)),
   },
   (v) => {
     if ((v.markers as unknown[]).length !== POKETCH_DEFAULT_MARKERS.length) return `markers has ${(v.markers as unknown[]).length} entries (${POKETCH_DEFAULT_MARKERS.length})`;
     if ((v.history as unknown[]).length > POKETCH_HISTORY_MAX) return `history has more than ${POKETCH_HISTORY_MAX} entries`;
+    // A mod app (0.54.0) is checked against the loaded packs once the pack-set rule has run (`checkSave`).
     const apps = v.apps as Id[];
-    for (const a of apps) {
-      try {
-        poketchAppIndex(a);
-      } catch (e) {
-        return (e as Error).message;
-      }
-    }
+    const bad = apps.find((a) => !isBasePoketchApp(a) && a.includes(':POKETCH_APPID_'));
+    if (bad) return `unknown Pokétch app id ${bad}`;
     if (new Set(apps).size !== apps.length) return 'apps has duplicates';
+    const states = Object.keys((v.appState ?? {}) as object);
+    const stray = states.find((a) => !apps.includes(a as Id) || isBasePoketchApp(a as Id));
+    if (stray) return `appState has ${stray}, which is not a registered mod app`;
     return v.current === null || apps.includes(v.current as Id) ? undefined : 'current is not a registered app';
   },
 );
@@ -1232,6 +1233,16 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     if (goneZone(state.previousZone)) state.previousZone = state.player.zone;
     if (goneZone(state.roamers.previous)) state.roamers.previous = null;
     if (goneZone(state.roamers.current)) state.roamers.current = null;
+    // Its Pokétch apps go as its flags do (with their state; the current app moves on), and a TV interview naming one.
+    const p = state.poketch;
+    const goneApps = p.apps.filter((a) => gone.has(namespaceOf(a)));
+    if (goneApps.length) {
+      const kept = p.apps.filter((a) => !goneApps.includes(a));
+      if (p.current !== null && goneApps.includes(p.current)) p.current = kept[0] ?? null;
+      p.apps = kept;
+      if (p.appState) for (const a of goneApps) delete p.appState[a];
+    }
+    state.tv.interviews = state.tv.interviews.map((r) => (r?.data.kind === 'poketch' && r.data.app !== null && gone.has(namespaceOf(r.data.app)) ? null : r));
     const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => gone.has(namespaceOf(u.id)));
     if (uses.length) {
       const inUse = removed.filter((p) => uses.some((u) => namespaceOf(u.id) === p.id));
@@ -1297,6 +1308,10 @@ export function checkSave(input: unknown, registries: Registries, packs: readonl
   for (const use of collectRefs(GAME_STATE_SCHEMA, adapted, 'state')) {
     if (use.to === 'assets') continue;
     if (use.to === 'labels' ? !labels.has(use.id) : !registries[use.to].has(use.id)) throw new SaveError(`invalid save: ${use.path}: unknown ${use.to} ${use.id}`);
+  }
+  // Mod Pokétch apps (0.54.0): the save schema checks only the base apps' ids.
+  for (const app of [...adapted.poketch.apps, ...adapted.tv.interviews.flatMap((r) => (r?.data.kind === 'poketch' && r.data.app !== null ? [r.data.app] : []))]) {
+    if (!isBasePoketchApp(app) && !registries.poketchApps.has(app)) throw new SaveError(`invalid save: state.poketch: unknown Pokétch app ${app}`);
   }
   return { env: { ...env, state: adapted }, change };
 }

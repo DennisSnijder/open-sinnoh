@@ -232,6 +232,9 @@ importers:
       '@opensinnoh/core':
         specifier: workspace:*
         version: link:../core
+      '@opensinnoh/sandbox':
+        specifier: workspace:*
+        version: link:../sandbox
       '@opensinnoh/services':
         specifier: workspace:*
         version: link:../services

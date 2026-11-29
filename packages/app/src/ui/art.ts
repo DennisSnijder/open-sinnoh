@@ -69,7 +69,9 @@ export class Art {
     return el;
   }
 
+  /** A base pack sheet by path (`poketch/digits`), or any pack's by full id (a mod Pokétch app's own sheets). */
   sheet(path: string): Ui2dSheet | undefined {
+    if (path.includes(':')) return this.registries().ui2d.get(path as Id);
     const ns = [...this.registries().newGame.keys()][0]!.split(':')[0]!;
     return this.registries().ui2d.get(`${ns}:ui2d/${path}` as Id);
   }

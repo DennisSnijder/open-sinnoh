@@ -415,6 +415,37 @@ test:Number::
     expect(() => bad.until(() => !bad.vm.running())).toThrow('fixture:TOWN has no number (sourceIndex)');
   });
 
+  it('opensinnoh_give_poketch_app / opensinnoh_take_poketch_app: a mod app by ref, given once and taken with its state', () => {
+    const tally = 'test:APP_TALLY' as Id;
+    const watch = 'fixture:POKETCH_APPID_DIGITALWATCH' as Id;
+    const registries = { ...fixture.registries, poketchApps: new Map([[tally, { id: tally, name: 'Tally', code: 'test:tally.js' as Id }]]) };
+    const labels = new Map([...fixture.labels, ...Object.entries(parseIR(`
+test:Give::
+  register_poketch_app 0
+  opensinnoh_give_poketch_app poketchApp(test:APP_TALLY)
+  opensinnoh_give_poketch_app poketchApp(test:APP_TALLY)
+  end
+test:Take::
+  opensinnoh_take_poketch_app poketchApp(test:APP_TALLY)
+  opensinnoh_take_poketch_app poketchApp(test:APP_TALLY)
+  end
+test:Unknown::
+  opensinnoh_give_poketch_app poketchApp(test:APP_NONE)
+  end
+`).labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
+    const d = new Driver(registries as never, labels, newState());
+    d.vm.start({ label: 'test:Give', zone: 'fixture:TOWN', source: 'test' });
+    d.until(() => !d.vm.running());
+    expect(d.state.poketch.apps).toEqual([watch.replace('fixture:', 'platinum:'), tally]);
+    d.state.poketch.current = tally;
+    d.state.poketch.appState = { [tally]: { taps: 3 } };
+    d.vm.start({ label: 'test:Take', zone: 'fixture:TOWN', source: 'test' });
+    d.until(() => !d.vm.running());
+    expect(d.state.poketch).toMatchObject({ apps: [watch.replace('fixture:', 'platinum:')], current: watch.replace('fixture:', 'platinum:'), appState: {} });
+    d.vm.start({ label: 'test:Unknown', zone: 'fixture:TOWN', source: 'test' });
+    expect(() => d.until(() => !d.vm.running())).toThrow('unknown poketchApps record test:APP_NONE');
+  });
+
 });
 
 describe('coverage', () => {

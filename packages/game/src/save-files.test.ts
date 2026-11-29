@@ -111,6 +111,27 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(checkSave(env, base.registries, base.loaded.order, base.labels).env.state.objects).toEqual([]);
   });
 
+  it("a save holding the mod's Pokétch app loads without it: the app, its state and a TV interview naming it go", () => {
+    const tally = 'demo-mod:APP_TALLY' as Id;
+    const watch = 'fixture:POKETCH_APPID_DIGITALWATCH' as Id;
+    const env = withMod((s) => {
+      Object.assign(s.poketch, { enabled: true, apps: [watch, tally], current: tally, appState: { [tally]: { taps: 2 } } });
+      s.tv.interviews[0] = { data: { kind: 'poketch', app: tally, word: 0 }, plays: 0 };
+    });
+    // With the mod the save loads as it is.
+    expect(game(true).load(structuredClone(env))).toMatchObject({ removed: [] });
+    const base = loadGamePacks([FIXTURE]);
+    const state = checkSave(env, base.registries, base.loaded.order, base.labels).env.state;
+    expect(state.poketch).toMatchObject({ apps: [watch], current: watch, appState: {} });
+    expect(state.tv.interviews[0]).toBeNull();
+    // An app no pack has, or state for an app not given, is refused.
+    const loadedWithMod = loadGamePacks([FIXTURE, MOD]);
+    const check = (edit: (s: GameState) => void) => () => checkSave(withMod(edit), loadedWithMod.registries, loadedWithMod.loaded.order, loadedWithMod.labels);
+    expect(check((s) => Object.assign(s.poketch, { apps: ['demo-mod:APP_NONE'], current: null }))).toThrow('invalid save: state.poketch: unknown Pokétch app demo-mod:APP_NONE');
+    expect(check((s) => Object.assign(s.poketch, { apps: [], current: null, appState: { [tally]: 1 } }))).toThrow(/appState has demo-mod:APP_TALLY, which is not a registered mod app/);
+    expect(check((s) => Object.assign(s.poketch, { apps: [tally], current: tally, appState: { [tally]: { f: Infinity } } }))).toThrow(/expected a JSON value/);
+  });
+
   it('a save that still uses the mod does not load without it, and says where', () => {
     const inHollow = refusal(() => game(false).load(withMod((s) => (s.player.zone = 'demo-mod:HOLLOW' as Id))));
     expect(inHollow.needed).toEqual(['demo-mod@0.1.0']);
