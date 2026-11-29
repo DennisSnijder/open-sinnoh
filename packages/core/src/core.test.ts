@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { satisfies } from './versions.ts';
 import { parseIR, printIR } from './ir.ts';
 import { jsonEqual, parseReplay, parseStateArg, parseStatePath, readStatePath, resolveStateArg, UNTIL_MAX } from './replay.ts';
-import { loadPacks, PackError, validateManifest, type PackData } from './packs.ts';
+import { loadPacks, PackError, unmetAddons, validateManifest, type PackData } from './packs.ts';
 import type { Id } from './ids.ts';
 
 describe('versions', () => {
@@ -365,5 +365,42 @@ describe('packs', () => {
     expect(() => loadPacks([base, own, onBase('mod2', {}, { base: '*', mod: '*' })], '0.1.0', noValidate)).toThrow(
       'mod2 requires the mod mod: a mod may depend only on its base game and add-ons, not on another mod',
     );
+  });
+
+  it('a mod may depend on an add-on (0.56.0): loaded with it, refused without it or at another version', () => {
+    const addon = (version: string) => {
+      const p = pack('art', { registries: { sprites: [{ id: 'art:SPRITE_FERN' }] } }, { base: '*' });
+      return { ...p, manifest: { ...p.manifest, version, addon: true, cosmetic: true } };
+    };
+    const onBase = (deps: Record<string, string>) => {
+      const p = pack('mod', { registries: { sprites: [{ id: 'mod:SPRITE_FERN', from: 'art:SPRITE_FERN' }] } }, deps);
+      return { ...p, manifest: { ...p.manifest, base: 'base' } };
+    };
+    const needsArt = onBase({ base: '*', art: '^1.0.0' });
+    const loaded = loadPacks([base, addon('1.2.0'), needsArt], '0.1.0', noValidate);
+    expect(loaded.order).toEqual([
+      { id: 'base', version: '0.1.0' },
+      { id: 'art', version: '1.2.0', cosmetic: true, addon: true },
+      { id: 'mod', version: '0.1.0', base: 'base' },
+    ]);
+    expect(() => loadPacks([base, needsArt], '0.1.0', noValidate)).toThrow('mod requires missing pack art');
+    expect(() => loadPacks([base, addon('2.0.0'), needsArt], '0.1.0', noValidate)).toThrow('mod requires art ^1.0.0, have 2.0.0');
+    // A base-less pack that is no add-on (another base game) is not one a mod may need.
+    expect(() => loadPacks([base, pack('other', {}, {}), onBase({ base: '*', other: '*' })], '0.1.0', noValidate)).toThrow(
+      'mod requires other, which is not an add-on: a mod may depend only on its base game and add-ons (packs marked "addon": true)',
+    );
+    // What the mod list shows: the add-ons a mod needs that the packs lack or have at another version.
+    const manifests = (...ps: PackData[]) => ps.map((p) => p.manifest);
+    expect(unmetAddons(needsArt.manifest, manifests(base, addon('1.0.3')))).toEqual([]);
+    expect(unmetAddons(needsArt.manifest, manifests(base))).toEqual([{ id: 'art', range: '^1.0.0', have: null }]);
+    expect(unmetAddons(needsArt.manifest, manifests(base, addon('2.0.0')))).toEqual([{ id: 'art', range: '^1.0.0', have: '2.0.0' }]);
+  });
+
+  it('an add-on is marked in its manifest and has no base', () => {
+    const m = { id: 'art', name: 'Art', version: '1.0.0', engine: '^1.0.0', addon: true };
+    expect(validateManifest(m, 'pack.json')).toEqual({ ...m, dependencies: {}, loadAfter: [] });
+    expect(validateManifest({ ...m, addon: false }, 'pack.json')).not.toHaveProperty('addon');
+    expect(() => validateManifest({ ...m, addon: 'yes' }, 'pack.json')).toThrow('pack.json: addon must be a boolean');
+    expect(() => validateManifest({ ...m, base: 'platinum' }, 'pack.json')).toThrow('pack.json: an add-on has no base');
   });
 });
