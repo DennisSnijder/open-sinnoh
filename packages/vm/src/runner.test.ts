@@ -370,7 +370,49 @@ test:Refs::
       return () => d.until(() => !d.vm.running());
     };
     expect(fails('warp map(fixture:NOWHERE), 0, 1, 1, 0')).toThrow('unknown zones record fixture:NOWHERE');
-    expect(fails('warp species(fixture:SPECIES_MOSSLET), 0, 1, 1, 0')).toThrow(/expected an int or var operand/);
+    // Only the operands REF_OPERANDS lists take a ref, of their kind.
+    expect(fails('warp species(fixture:SPECIES_MOSSLET), 0, 1, 1, 0')).toThrow('warp: operand 1 takes no species(...) ref');
+    expect(fails('play_se species(fixture:SPECIES_MOSSLET)')).toThrow('play_se: operand 1 takes no species(...) ref');
+    expect(fails('give_pokemon species(fixture:SPECIES_EMBERKIT), species(fixture:SPECIES_EMBERKIT), 0, var(fixture:VAR_RESULT)')).toThrow('operand 2 takes no species(...) ref');
+  });
+
+  it('the cry, the Pokémon preview, the eyes-meet music and a given held item take refs too', () => {
+    const d = run(`
+test:MoreRefs::
+  play_cry species(fixture:SPECIES_MOSSLET), 0
+  play_cry 3, 0
+  draw_pokemon_preview species(fixture:SPECIES_EMBERKIT), 0
+  remove_pokemon_preview
+  play_trainer_encounter_bgm trainer(fixture:TRAINER_HIKER)
+  give_pokemon species(fixture:SPECIES_EMBERKIT), 5, item(fixture:ITEM_TONIC), var(fixture:VAR_RESULT)
+  end
+`);
+    d.vm.start({ label: 'test:MoreRefs', zone: 'fixture:TOWN', source: 'test' });
+    d.until(() => !d.vm.running());
+    const species = fixture.registries.species;
+    const bySource = (n: number) => [...species.values()].find((s) => s.sourceIndex === n)!.id;
+    expect(d.audio.played.filter((p) => p.startsWith('cry'))).toEqual(['cry fixture:SPECIES_MOSSLET', `cry ${bySource(3)}`]);
+    expect(d.state.pokedex.seen).toContain('fixture:SPECIES_EMBERKIT');
+    // The Hiker has no eyes-meet music: logged, by ref as by number.
+    expect(d.log.keys.get('audio:trainer-music-missing')).toBe(1);
+    expect(d.state.party.map((m) => [m.species, m.heldItem])).toEqual([['fixture:SPECIES_EMBERKIT', 'fixture:ITEM_TONIC']]);
+  });
+
+  it('opensinnoh_set_var_from_record: a record by ref to its number, for the common scripts; a record without one fails', () => {
+    const d = run(`
+test:Number::
+  opensinnoh_set_var_from_record var(fixture:VAR_SCENE), item(fixture:ITEM_CAPTURE_ORB)
+  opensinnoh_party_follower_movement movement(fixture:MV_PLAYER_FACE_EAST)
+  end
+`);
+    d.vm.start({ label: 'test:Number', zone: 'fixture:TOWN', source: 'test' });
+    d.until(() => !d.vm.running());
+    expect(d.state.vars['fixture:VAR_SCENE']).toBe(3);
+    // The party follower's movement does not wait (the world plays it, drawn only).
+    expect(d.field.calls).toContain('partyFollowerMovement fixture:MV_PLAYER_FACE_EAST');
+    const bad = run('test:Bad::\n  opensinnoh_set_var_from_record var(fixture:VAR_RESULT), map(fixture:TOWN)\n  end\n');
+    bad.vm.start({ label: 'test:Bad', zone: 'fixture:TOWN', source: 'test' });
+    expect(() => bad.until(() => !bad.vm.running())).toThrow('fixture:TOWN has no number (sourceIndex)');
   });
 
 });

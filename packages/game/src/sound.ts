@@ -57,6 +57,8 @@ export interface SoundOptions {
   hour: () => number;
   /** The player's avatar state (decomp FieldBGM_GetEffective: surfing music; FieldBGM_TryFadeOut: the bike). */
   field: () => { surfing: boolean; cycling: boolean };
+  /** A flag's value (`Zone.altMusic`). */
+  flag: (id: Id) => boolean;
   output?: AudioOutput | null;
 }
 
@@ -280,7 +282,9 @@ export class SoundSystem implements AudioHost {
   fieldBgm(zone: Id): Id | null {
     const z = this.o.registries.zones.get(zone);
     if (!z) throw new Error(`sound: unknown zone ${zone}`);
-    // Not modelled: SystemFlag_GetAltMusicForHeader and the Cycling Road gates (FieldBGM_GetForMapHeader).
+    // SystemFlag_GetAltMusicForHeader: the zone's alternative while its flag is set (the ROM's own table, the lakes
+    // and Pal Park, is not imported). Not modelled: the Cycling Road gates (FieldBGM_GetForMapHeader).
+    if (z.altMusic && this.o.flag(z.altMusic.flag)) return z.altMusic.music;
     // decomp IsNight: TimeOfDayForHour is night or late night.
     return isNight(dayPeriod(this.o.hour())) ? z.music.night : z.music.day;
   }

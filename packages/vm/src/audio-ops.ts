@@ -46,9 +46,13 @@ export function audioHandlers(r: Runner): Record<string, Handler> {
       return r.pause(c, () => !audio.sePlaying(s));
     },
     play_cry: (t, _c, a) => {
-      // Sound_PlayPokemonCry: SPECIES_NONE and numbers past MAX_SPECIES play Bulbasaur's cry.
-      const n = val(t, a[0]);
-      audio.playCry(species(n > 0 && n <= MAX_SPECIES ? n : 1)!);
+      // A species ref (REF_OPERANDS) names its record. Sound_PlayPokemonCry: SPECIES_NONE and numbers past
+      // MAX_SPECIES play Bulbasaur's cry.
+      if (a[0]?.kind === 'species') audio.playCry(r.record(t, a[0], 'species'));
+      else {
+        const n = val(t, a[0]);
+        audio.playCry(species(n > 0 && n <= MAX_SPECIES ? n : 1)!);
+      }
       return 'continue';
     },
     wait_cry: (_t, c) => r.pause(c, () => !audio.cryPlaying()),

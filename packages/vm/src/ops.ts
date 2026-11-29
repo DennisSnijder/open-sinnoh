@@ -152,7 +152,7 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
     },
     // ScrCmd_PlayTrainerEncounterBGM: the field BGM pauses for the class's eyes-meet music (Sound_SwapBGM).
     play_trainer_encounter_bgm: (t, _c, a) => {
-      const tr = trainer(val(t, a[0]));
+      const tr = r.registries.trainers.get(r.record(t, a[0], 'trainers'))!;
       if (tr.encounterBgm) r.audio.swapBgm(tr.encounterBgm);
       else r.log.stub('audio:trainer-music-missing', `${tr.id} has no eyes-meet music in the packs`);
       return 'yield';

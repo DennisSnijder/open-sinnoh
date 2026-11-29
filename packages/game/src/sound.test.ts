@@ -20,8 +20,9 @@ function system(extra: Partial<Registries> = {}) {
   const log = new CountingStubLog(() => {});
   const field = { surfing: false, cycling: false };
   let hour = 12;
-  const sound = new SoundSystem({ registries, log, hour: () => hour, field: () => field, output: { send: (c) => void sent.push(c) } });
-  return { sound, sent, log, registries, field, setHour: (h: number) => (hour = h) };
+  const flags = new Set<Id>();
+  const sound = new SoundSystem({ registries, log, hour: () => hour, field: () => field, flag: (id) => flags.has(id), output: { send: (c) => void sent.push(c) } });
+  return { sound, sent, log, registries, field, flags, setHour: (h: number) => (hour = h) };
 }
 
 const ticks = (sound: SoundSystem, n: number) => {
@@ -80,6 +81,17 @@ describe('SoundSystem', () => {
     expect(sound.fieldBgm(F('TOWN'))).toBe(night);
     setHour(4);
     expect(sound.fieldBgm(F('TOWN'))).toBe(F('SEQ_TOWN'));
+  });
+
+  it("a zone's alternative music plays day and night while its flag is set (SystemFlag_GetAltMusicForHeader)", () => {
+    const zones = new Map(loadGamePacks([readPack('fixture')]).registries.zones);
+    zones.set(F('TOWN'), { ...zones.get(F('TOWN'))!, altMusic: { flag: F('FLAG_TALKED_TO_HELPER'), music: F('SEQ_ROUTE') } } as Zone);
+    const { sound, flags, setHour } = system({ zones });
+    expect(sound.fieldBgm(F('TOWN'))).toBe(F('SEQ_TOWN'));
+    flags.add(F('FLAG_TALKED_TO_HELPER'));
+    expect(sound.fieldBgm(F('TOWN'))).toBe(F('SEQ_ROUTE'));
+    setHour(22);
+    expect(sound.fieldBgm(F('TOWN'))).toBe(F('SEQ_ROUTE'));
   });
 
   it('a zone connection fades the BGM out over 60 ticks, then starts the new zone BGM', () => {

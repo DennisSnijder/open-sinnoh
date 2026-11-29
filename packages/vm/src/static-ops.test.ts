@@ -14,7 +14,7 @@ const registries = (() => {
   out.species!.set('test:SPECIES_GIRATINA' as Id, { ...base, id: 'test:SPECIES_GIRATINA', sourceIndex: 487, forms: [origin] });
   out.items!.set('test:ITEM_GRISEOUS_ORB' as Id, { ...(fixture.registries.items.get('fixture:ITEM_TONIC' as Id) as object), id: 'test:ITEM_GRISEOUS_ORB', sourceIndex: 112 });
   out.staticEncounters = new Map([
-    ['test:STATIC_SKYLET', { id: 'test:STATIC_SKYLET', species: 'fixture:SPECIES_SKYLET', level: 30, moves: ['fixture:MOVE_GUST_PECK', 'fixture:MOVE_STARE'], heldItem: 'fixture:ITEM_TONIC', legendary: true }],
+    ['test:STATIC_SKYLET', { id: 'test:STATIC_SKYLET', species: 'fixture:SPECIES_SKYLET', level: 30, moves: ['fixture:MOVE_GUST_PECK', 'fixture:MOVE_STARE'], heldItem: 'fixture:ITEM_TONIC', legendary: true, music: 'fixture:SEQ_ROUTE' }],
     ['test:STATIC_PLAIN', { id: 'test:STATIC_PLAIN', species: 'fixture:SPECIES_MOSSLET', level: 5, form: 0, ivs: { hp: 31, attack: 31, defense: 31, speed: 31, spAttack: 31, spDefense: 31 }, shiny: true }],
   ] as [Id, unknown][]);
   return out as unknown as Registries;
@@ -47,10 +47,10 @@ describe('static battles', () => {
     expect(d.battles).toEqual([]); // the game logs real battles, not the VM
   });
 
-  it('opensinnoh_static_battle: a staticEncounters record by ref, its set moves, held item, IVs and shininess; legendary picks the kind', () => {
+  it('opensinnoh_static_battle: a staticEncounters record by ref, its set moves, held item, IVs, shininess and music; legendary picks the kind', () => {
     const { d, a, b } = run('opensinnoh_static_battle encounter(test:STATIC_SKYLET)\nget_battle_result var(test:VAR_A)\ncheck_won_battle var(test:VAR_B)\nopensinnoh_static_battle encounter(test:STATIC_PLAIN)', 'caught');
     expect(d.field.battles).toEqual([
-      { kind: 'legendary', trainers: [], wild: [{ species: 'fixture:SPECIES_SKYLET', level: 30, moves: ['fixture:MOVE_GUST_PECK', 'fixture:MOVE_STARE'], heldItem: 'fixture:ITEM_TONIC' }] },
+      { kind: 'legendary', trainers: [], wild: [{ species: 'fixture:SPECIES_SKYLET', level: 30, moves: ['fixture:MOVE_GUST_PECK', 'fixture:MOVE_STARE'], heldItem: 'fixture:ITEM_TONIC' }], music: 'fixture:SEQ_ROUTE' },
       { kind: 'static', trainers: [], wild: [{ species: 'fixture:SPECIES_MOSSLET', level: 5, form: 0, ivs: { hp: 31, attack: 31, defense: 31, speed: 31, spAttack: 31, spDefense: 31 }, shiny: true }] },
     ]);
     expect([a, b]).toEqual([4, 1]);

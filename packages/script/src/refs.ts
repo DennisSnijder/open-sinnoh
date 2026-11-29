@@ -13,8 +13,14 @@ export type Movement = Ref<'movement'>;
 export type LabelRef = Ref<'label'>;
 /** A `staticEncounters` record (the engine-owned `opensinnoh_static_battle`). */
 export type Encounter = Ref<'encounter'>;
-/** A var-or-value operand: a number, a var, or a record the op names (zone, species, item, trainer). */
-export type Value = number | Var | Ref<'map' | 'species' | 'item' | 'trainer'>;
+/** A var-or-value operand: a number or a var. */
+export type Value = number | Var;
+/** Records an op may name by ref (vm REF_OPERANDS: only those operands take one, of their kind). */
+export type MapRef = Ref<'map'>;
+export type SpeciesRef = Ref<'species'>;
+export type ItemRef = Ref<'item'>;
+export type TrainerRef = Ref<'trainer'>;
+export type RecordRef = MapRef | SpeciesRef | ItemRef | TrainerRef;
 
 export function ref<K extends RefKind>(kind: K, id: Id): Ref<K> {
   if (!isId(id)) throw new Error(`${kind}(${JSON.stringify(id)}): expected an id like "my-mod:NAME"`);
@@ -26,10 +32,10 @@ export const flag = (id: Id): Flag => ref('flag', id);
 /** A var (`var` is a reserved word in TypeScript). */
 export const variable = (id: Id): Var => ref('var', id);
 export const movement = (id: Id): Movement => ref('movement', id);
-export const map = (id: Id): Ref<'map'> => ref('map', id);
-export const species = (id: Id): Ref<'species'> => ref('species', id);
-export const item = (id: Id): Ref<'item'> => ref('item', id);
-export const trainer = (id: Id): Ref<'trainer'> => ref('trainer', id);
+export const map = (id: Id): MapRef => ref('map', id);
+export const species = (id: Id): SpeciesRef => ref('species', id);
+export const item = (id: Id): ItemRef => ref('item', id);
+export const trainer = (id: Id): TrainerRef => ref('trainer', id);
 export const encounter = (id: Id): Encounter => ref('encounter', id);
 
 /** `go_to_if` / `call_if` conditions, on the last compare (`check_flag`: a set flag compares `eq`). */

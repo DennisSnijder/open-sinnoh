@@ -233,6 +233,7 @@ const zone = obj({
   mapType: lit('town', 'city', 'route', 'outdoors', 'indoors', 'cave', 'other'),
   weather: ref('weathers'),
   music: obj({ day: nullable(ref('sequences')), night: nullable(ref('sequences')) }),
+  altMusic: opt(obj({ flag: ref('flags'), music: ref('sequences') })),
   noFishing: opt(bool),
   feebas: opt(obj({ species: ref('species'), tiles: arr(int(0, 0xffff)) })),
   flags: obj({ bike: bool, running: bool, escapeRope: bool, fly: bool }),
@@ -1320,6 +1321,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
       ivs: opt(obj(Object.fromEntries(STATS.map((s) => [s, int(0, 31)])))),
       shiny: opt(lit(true)),
       legendary: opt(lit(true)),
+      music: opt(ref('sequences')),
     },
     (v) => {
       const moves = v.moves as string[] | undefined;

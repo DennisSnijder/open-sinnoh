@@ -1184,7 +1184,8 @@ const USES_SHOWN = 3;
 /**
  * The pack-set rule (docs/decisions.md, Saves): the base pack(s) as saved, exactly; a mod may be added (its flags and vars
  * start at their initial values), updated within its major version, or removed when nothing in the save refers to its
- * namespace: then its flags and vars are dropped, and saved objects whose event it added (a patched-in NPC) with them.
+ * namespace: then its flags and vars are dropped, and saved objects whose event it added (a patched-in NPC) with them;
+ * a previous zone that was the mod's is set to the player's (`GameState.previousZone`, the roamers' recent zones).
  * Edits `state` (packs, flags, vars, objects) to the new set and says what changed; throws `PackMismatchError` otherwise.
  * Cosmetic packs are not part of a save's identity. `state` is a current-schema state.
  */
@@ -1223,6 +1224,14 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     state.vars = vars;
     // An object a mod patched into a base zone has no event without it: its saved place goes too.
     state.objects = state.objects.filter((o) => (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId));
+    // Where the player came from, when that is a removed mod's zone (just out of it): the previous location (decomp
+    // FieldOverworldState previous, which only get_previous_map_id and Route 206's Cycling Road gate check read, and
+    // the next map change overwrites) becomes the zone the player stands in, as the clear's continue sets it; the
+    // roamers' recent zones none (a roamer avoids the player's previous route, and no mod zone is a roaming route).
+    const goneZone = (zone: Id | null) => zone !== null && gone.has(namespaceOf(zone));
+    if (goneZone(state.previousZone)) state.previousZone = state.player.zone;
+    if (goneZone(state.roamers.previous)) state.roamers.previous = null;
+    if (goneZone(state.roamers.current)) state.roamers.current = null;
     const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => gone.has(namespaceOf(u.id)));
     if (uses.length) {
       const inUse = removed.filter((p) => uses.some((u) => namespaceOf(u.id) === p.id));

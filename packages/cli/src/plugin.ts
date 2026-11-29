@@ -3,10 +3,12 @@
  *   GET /__opensinnoh/packs.json[?packs=a,b]  → { packs: PackData[] } (the named packs plus their dependencies; default all)
  *   GET /__opensinnoh/assets/<pack>/<path>    → a file inside that pack (AssetRef `<pack>:<path>`)
  * and sends the HMR custom event `opensinnoh:packs-changed` when a pack file changes, so the app can
- * reload data and labels between scripts. A changed `scripts/**.ts` rebuilds the pack's scripts.ir
- * (`opensinnoh build`), whose write then sends the event.
+ * reload data and labels between scripts. The dev server builds every pack's TypeScript scripts
+ * (`opensinnoh build`) when it starts, before it serves packs.json, and again when a `scripts/**.ts` changes
+ * (the write then sends the event). While a pack's last build failed, packs.json is refused with the error:
+ * its scripts.ir is stale.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import type { PackData } from '@opensinnoh/core';
@@ -39,14 +41,31 @@ export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies:
     return [...out.values()];
   };
 
-  const serve = (server: Pick<ViteDevServer, 'middlewares'>) => {
+  /** The dev server's script builds: the startup build of every pack with scripts, then the failed ones' errors. */
+  interface Builds {
+    /** Until the startup build is done (started by the first packs.json request or the server's listening). */
+    startup(): Promise<void> | null;
+    broken: Map<string, string>;
+  }
+
+  const serve = (server: Pick<ViteDevServer, 'middlewares'>, builds?: Builds) => {
     server.middlewares.use((req, res, next) => {
       const url = new URL(req.url ?? '/', 'http://local');
       try {
         if (url.pathname === '/__opensinnoh/packs.json') {
-          const ids = url.searchParams.get('packs');
-          res.setHeader('content-type', 'application/json');
-          res.end(JSON.stringify({ packs: packsFor(ids ? ids.split(',') : null) }));
+          const respond = () => {
+            if (builds?.broken.size) {
+              res.statusCode = 500;
+              res.end([...builds.broken.values()].join('\n'));
+              return;
+            }
+            const ids = url.searchParams.get('packs');
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ packs: packsFor(ids ? ids.split(',') : null) }));
+          };
+          const pending = builds?.startup();
+          if (pending) pending.then(respond, next);
+          else respond();
           return;
         }
         const m = /^\/__opensinnoh\/assets\/([a-z][a-z0-9-]*)\/(.+)$/.exec(url.pathname);
@@ -75,19 +94,42 @@ export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies:
     name: 'opensinnoh-packs',
     configurePreviewServer: serve,
     configureServer(server) {
+      const broken = new Map<string, string>();
+      // Loaded through Vite so edited modules and their imports are fresh. An error is logged and kept until the
+      // pack builds again (packs.json is refused meanwhile); the old IR stays on disk.
+      const build = (dir: string, verb: string) => {
+        server.moduleGraph.invalidateAll();
+        return writeScripts(dir, (f) => server.ssrLoadModule(f)).then(
+          (r) => {
+            broken.delete(dir);
+            server.config.logger.info(`opensinnoh: ${verb} ${r.file} (${r.labels} labels)`);
+          },
+          (e: Error) => {
+            const message = `opensinnoh: build ${dir}: ${e.message}`;
+            broken.set(dir, message);
+            server.config.logger.error(message);
+          },
+        );
+      };
+      const hasScripts = (dir: string) => existsSync(join(dir, 'scripts')) && readdirSync(join(dir, 'scripts')).some((f) => f.endsWith('.ts'));
+      let startup: Promise<void> | null | undefined;
+      const start = () => {
+        if (startup === undefined) {
+          const withScripts = [...dirs().values()].filter(hasScripts);
+          // One at a time: each build invalidates the module graph.
+          startup = withScripts.length ? withScripts.reduce((p, dir) => p.then(() => build(dir, 'built')), Promise.resolve()).then(() => void (startup = null)) : null;
+        }
+        return startup;
+      };
+      server.httpServer?.once('listening', () => void start());
       for (const dir of dirs().values()) server.watcher.add(dir);
       server.watcher.on('change', (file) => {
         const dir = [...dirs().values()].find((d) => file.startsWith(d + sep));
         if (!dir) return;
         if (!(file.startsWith(join(dir, 'scripts') + sep) && file.endsWith('.ts'))) return server.ws.send({ type: 'custom', event: PACKS_CHANGED_EVENT, data: { file } });
-        // Loaded through Vite so edited modules and their imports are fresh; an error is logged, the old IR stays.
-        server.moduleGraph.invalidateAll();
-        return writeScripts(dir, (f) => server.ssrLoadModule(f)).then(
-          (r) => server.config.logger.info(`opensinnoh: rebuilt ${r.file} (${r.labels} labels)`),
-          (e: Error) => server.config.logger.error(`opensinnoh: build ${dir}: ${e.message}`),
-        );
+        return build(dir, 'rebuilt');
       });
-      serve(server);
+      serve(server, { startup: start, broken });
     },
   };
 }

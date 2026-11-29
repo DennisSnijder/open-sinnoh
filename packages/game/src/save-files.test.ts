@@ -121,6 +121,18 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(met.uses).toEqual(['state.party[0].met.zone (demo-mod:HOLLOW)']);
   });
 
+  it("a save just out of the mod's zone loads without it: the previous zone becomes the player's, the roamers' recent zones none", () => {
+    const env = withMod((s) => {
+      s.previousZone = 'demo-mod:HOLLOW' as Id;
+      s.roamers.previous = 'demo-mod:HOLLOW' as Id;
+      s.roamers.current = s.player.zone;
+    });
+    const base = loadGamePacks([FIXTURE]);
+    const state = checkSave(env, base.registries, base.loaded.order, base.labels).env.state;
+    expect([state.previousZone, state.roamers.previous, state.roamers.current]).toEqual([state.player.zone, null, state.player.zone]);
+    expect(game(false).load(env)).toMatchObject({ removed: ['demo-mod@0.1.0'] });
+  });
+
   it('a mod may change version within its major; another major, or another base version, is refused', () => {
     const minor = withMod((s) => (s.packs[1]!.version = '0.0.9'));
     expect(game(true).load(minor)).toEqual({ added: [], removed: [], updated: ['demo-mod@0.0.9→0.1.0'], dropped: 0 });
