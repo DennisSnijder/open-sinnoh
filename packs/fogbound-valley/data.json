@@ -1,10 +1,94 @@
 {
   "texts": [
     { "id": "fogbound-valley:Text_ElderNotYet", "text": "Celestic Town is troubled.\nUntil it is at peace again,{clear}the mist keeps its old path closed.\nCome back to me then." },
-    { "id": "fogbound-valley:Text_ElderAsk", "text": "The oldest Celestic tale tells of\na dragon that sleeps in the mist.{clear}With the town at peace, the mist\nhas parted. Will you walk in?" },
-    { "id": "fogbound-valley:Text_ElderStay", "text": "The mist has waited this long.\nIt can wait a little longer." }
+    { "id": "fogbound-valley:Text_ElderLegend", "text": "Ah, a traveler. Will you hear the\noldest tale of Celestic Town?{clear}Long ago, before the town had a name,\na little girl wandered into this mist.{clear}A great dragon found her by a pond\nand carried her home on its back.{clear}The people set three stones in the\nvalley to thank it, and to call it again.{clear}But that valley keeps strange time...\nThey say the day runs backward there.{clear}My student, Corwin, went in at dawn\nto read the old stones.{clear}He has not come back." },
+    { "id": "fogbound-valley:Text_ElderAsk", "text": "Will you walk into the mist\nand find him?" },
+    { "id": "fogbound-valley:Text_ElderStay", "text": "The mist has waited this long.\nI only hope Corwin is patient, too." },
+    { "id": "fogbound-valley:Text_ElderStones", "text": "Corwin is safe? Thank goodness.{clear}The stones tell the tale in the order\nof a day. But in the valley...{clear}Well. You heard me the first time.\nThe day runs backward there." },
+    { "id": "fogbound-valley:Text_ElderDragon", "text": "That roar... I heard it even here.\nThe dragon of the tale is awake!" },
+    { "id": "fogbound-valley:Text_ElderAgain", "text": "Shall I open the way into the\nmist again?" },
+    { "id": "fogbound-valley:Text_ElderThanks", "text": "Corwin told me everything.\nThe mist has lifted from the valley.{clear}For a hundred years, nobody went\nback to the stones. We forgot.{clear}You kept the old promise for us.\nThank you, {var 0}." },
+    { "id": "fogbound-valley:Text_ElderGift", "text": "This was found by the first stone,\nlong ago. It belongs with you now." },
+    { "id": "fogbound-valley:Text_CompassLend", "text": "Thank you. Then take this with you.\nIt is my family's Mist Compass.{clear}Its needle always turns toward\nwhatever the mist is hiding." },
+    { "id": "fogbound-valley:Text_CompassReceived", "text": "{var 0} borrowed the\nMist Compass from the elder!" },
+    { "id": "fogbound-valley:Text_CompassLendAfter", "text": "Bring it back to me when you return.\nIt is the only one there is." },
+    { "id": "fogbound-valley:Text_CompassAsk", "text": "And my old Compass found its way home\nas well. May I have it back?" },
+    { "id": "fogbound-valley:Text_CompassReturned", "text": "{var 0} returned the\nMist Compass to the elder." },
+    { "id": "fogbound-valley:Text_ElderAfter", "text": "Corwin is writing the tale down,\nso that it is never forgotten again.{clear}The valley is quiet now. Visit it\nwhenever you like." },
+    { "id": "fogbound-valley:Text_ElderVisit", "text": "Will you visit the valley?" },
+
+    { "id": "fogbound-valley:Text_ArriveDay", "text": "The mist closes in behind you...\nThe path back has vanished!" },
+    { "id": "fogbound-valley:Text_ArriveNight", "text": "Moonlight turns the mist silver.\nThe path back has vanished!" },
+    { "id": "fogbound-valley:Text_CorwinFound", "text": "Corwin: Hello? Someone's there!\nDid the elder send you?{clear}I came to read the shrine stones, but\nthe mist keeps turning me around.{clear}I read the stone by the eastern trees\nfirst. Nothing happened at all.{clear}There are three stones: dusk, noon\nand dawn. The order must matter...{clear}If the day runs backward in here...\nwhere would the tale begin?" },
+    { "id": "fogbound-valley:Text_CorwinHint", "text": "Corwin: Dusk, noon, dawn... In here,\nthe day runs the other way round." },
+    { "id": "fogbound-valley:Text_CorwinLook", "text": "Corwin: Up there! Over the pond!" },
+    { "id": "fogbound-valley:Text_CorwinWaiting", "text": "Corwin: It's real! The dragon is\nwaiting in the mist over the pond!" },
+    { "id": "fogbound-valley:Text_CorwinBye", "text": "Corwin: I've never seen the valley\nin sunlight! It's beautiful.{clear}I'll run ahead and tell the elder.\nThank you so much!" },
+    { "id": "fogbound-valley:Text_CorwinRoute210", "text": "Corwin: A hundred years, and nobody\nwent back to the stones...{clear}I'm going to write the whole tale\ndown, so nobody forgets it again." },
+
+    { "id": "fogbound-valley:Text_StoneDuskTitle", "text": "The Stone of Dusk.\nIts carving faces the setting sun." },
+    { "id": "fogbound-valley:Text_StoneNoonTitle", "text": "The Stone of Noon.\nIts carving faces the high sun." },
+    { "id": "fogbound-valley:Text_StoneDawnTitle", "text": "The Stone of Dawn.\nIts carving faces the rising sun." },
+    { "id": "fogbound-valley:Text_StoneFaded", "text": "The words blur into the mist\nbefore you can read them..." },
+    { "id": "fogbound-valley:Text_StoneDusk", "text": "“When the day ended, the dragon rose\nfrom the water, wings wet with mist.”" },
+    { "id": "fogbound-valley:Text_StoneNoon", "text": "“When the day stood highest, it bore\nthe child across the sky.”" },
+    { "id": "fogbound-valley:Text_StoneDawn", "text": "“When the day began, it set her down\nat home, and went back to wait.”" },
+    { "id": "fogbound-valley:Text_StoneGlows", "text": "The carving gives off a faint glow!" },
+    { "id": "fogbound-valley:Text_StoneStillGlows", "text": "The carving still glows faintly." },
+
+    { "id": "fogbound-valley:Text_Roar", "text": "A roar echoes from somewhere\nabove the mist!" },
+    { "id": "fogbound-valley:Text_DragonDescends", "text": "A DRAGONITE descended\nfrom the mist!" },
+    { "id": "fogbound-valley:Text_PondMist", "text": "The mist over the pond stirs.\nSomething huge is waiting in it..." },
+    { "id": "fogbound-valley:Text_PondStill", "text": "The mist hangs low and still\nover the pond." },
+    { "id": "fogbound-valley:Text_PondCalm", "text": "Sunlight sparkles on the pond." },
+    { "id": "fogbound-valley:Text_DragoniteWaits", "text": "The DRAGONITE sank back into the\nmist over the pond." },
+    { "id": "fogbound-valley:Text_DragoniteFlewOff", "text": "The DRAGONITE rose into the sky\nand vanished above the clouds." },
+    { "id": "fogbound-valley:Text_MistLifts", "text": "A warm wind sweeps through the valley.\nThe mist is lifting!" },
+
+    { "id": "fogbound-valley:Text_GruntIntro", "text": "Hey! This valley's off-limits!\n...Says me.{clear}Team Galactic heard a legend is\nhiding in this fog.{clear}If there's a dragon in here, the boss\nwants it. Going to stop me?" },
+    { "id": "fogbound-valley:Text_GruntNo", "text": "Smart kid. Now stay out of my way." },
+    { "id": "fogbound-valley:Text_GruntDefeat", "text": "I can't see a thing in this fog!\nThat's why I lost!" },
+    { "id": "fogbound-valley:Text_GruntAfter", "text": "Fine! I'll report that it's all just\nfog! Plain, boring fog!" },
+    { "id": "fogbound-valley:Text_GruntFlee", "text": "Grunt: Wh-what was that?!\nI'm not paid enough for dragons!" }
   ],
-  "vars": [{ "id": "fogbound-valley:VAR_VALLEY_STATE", "initial": 0, "scope": "saved" }],
+  "flags": [
+    { "id": "fogbound-valley:FLAG_HIDE_CORWIN_VALLEY", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_CORWIN_ROUTE_210", "initial": true, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_GRUNT", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HAS_COMPASS", "initial": false, "scope": "saved" }
+  ],
+  "vars": [
+    { "id": "fogbound-valley:VAR_FOGBOUND_QUEST", "initial": 0, "scope": "saved" },
+    { "id": "fogbound-valley:VAR_VALLEY_EXIT", "initial": 0, "scope": "map" }
+  ],
+  "movements": [
+    { "id": "fogbound-valley:MV_Exclaim", "steps": [{ "op": "emote_exclamation_mark", "count": 1 }] },
+    { "id": "fogbound-valley:MV_CorwinApproach", "steps": [{ "op": "emote_exclamation_mark", "count": 1 }, { "op": "walk_fast_east", "count": 3 }, { "op": "walk_fast_south", "count": 3 }] },
+    { "id": "fogbound-valley:MV_CorwinReturn", "steps": [{ "op": "walk_normal_north", "count": 3 }, { "op": "walk_normal_west", "count": 3 }, { "op": "face_east", "count": 1 }] },
+    { "id": "fogbound-valley:MV_FaceWest", "steps": [{ "op": "face_west", "count": 1 }] },
+    { "id": "fogbound-valley:MV_CameraToPond", "steps": [{ "op": "walk_slow_west", "count": 4 }, { "op": "walk_slow_south", "count": 2 }, { "op": "delay_32", "count": 1 }] },
+    { "id": "fogbound-valley:MV_CameraBack", "steps": [{ "op": "walk_normal_north", "count": 2 }, { "op": "walk_normal_east", "count": 4 }] },
+    { "id": "fogbound-valley:MV_GruntStartled", "steps": [{ "op": "emote_double_exclamation_mark", "count": 1 }, { "op": "walk_on_spot_fast_south", "count": 2 }] }
+  ],
+  "trainers": [
+    {
+      "id": "fogbound-valley:TRAINER_GALACTIC_GRUNT_FOGBOUND_VALLEY",
+      "name": "Grunt",
+      "class": "platinum:TRAINER_CLASS_GALACTIC_GRUNT_MALE",
+      "gender": "male",
+      "double": false,
+      "party": [
+        { "species": "platinum:SPECIES_GOLBAT", "level": 37, "ivs": 3, "pid": 7340032, "otId": 2734912451, "ballSeal": 0 },
+        { "species": "platinum:SPECIES_HOUNDOOM", "level": 39, "ivs": 3, "pid": 9437184, "otId": 2734912451, "ballSeal": 0 }
+      ],
+      "items": [],
+      "ai": 1,
+      "classPrize": 10,
+      "className": "platinum:pl_msg_00000619_00073",
+      "messages": { "defeat": "fogbound-valley:Text_GruntDefeat" },
+      "encounterBgm": "platinum:SEQ_EYE_GINGA"
+    }
+  ],
   "matrices": [{ "id": "fogbound-valley:MATRIX_VALLEY", "width": 1, "height": 1, "chunks": ["platinum:chunk/444"] }],
   "zones": [
     {
@@ -19,12 +103,21 @@
       "music": { "day": "platinum:SEQ_CITY04_D", "night": "platinum:SEQ_CITY04_N" },
       "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
       "battleBackground": "platinum:BACKGROUND_FOREST",
-      "mapScripts": { "onFrame": [] },
+      "mapScripts": {
+        "onTransition": "fogbound-valley:FogboundValley_OnTransition",
+        "onFrame": [{ "var": "fogbound-valley:VAR_FOGBOUND_QUEST", "value": 1, "label": "fogbound-valley:FogboundValley_Arrival" }]
+      },
       "events": {
-        "bgs": [],
-        "objects": [],
+        "bgs": [{ "label": "fogbound-valley:FogboundValley_Pond", "kind": "interact", "x": 16, "z": 15, "y": 0, "facing": "any" }],
+        "objects": [
+          { "localId": 1, "sprite": "platinum:OBJ_EVENT_GFX_RUIN_MANIAC", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_CORWIN_VALLEY", "label": "fogbound-valley:FogboundValley_Corwin", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 13, "z": 16, "y": 0 },
+          { "localId": 2, "sprite": "platinum:OBJ_EVENT_GFX_GRUNT_M", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_GRUNT", "label": "fogbound-valley:FogboundValley_Grunt", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 19, "z": 11, "y": 0 },
+          { "localId": 3, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneDusk", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 10, "z": 14, "y": 0 },
+          { "localId": 4, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneNoon", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 16, "z": 10, "y": 0 },
+          { "localId": 5, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneDawn", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 21, "z": 13, "y": 0 }
+        ],
         "warps": [],
-        "coords": [{ "label": "fogbound-valley:FogboundValley_Exit", "x": 16, "z": 21, "width": 2, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_STATE", "value": 0 }]
+        "coords": [{ "label": "fogbound-valley:FogboundValley_Exit", "x": 16, "z": 21, "width": 2, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_EXIT", "value": 0 }]
       },
       "mapPopup": { "label": 1000, "window": "platinum:ui2d/map_popups/forest", "onWarp": true }
     }

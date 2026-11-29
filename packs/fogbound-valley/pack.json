@@ -1,7 +1,7 @@
 {
   "id": "fogbound-valley",
   "name": "The Fogbound Valley: a Celestic tale of a dragon in the mist",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "engine": "^0.1.0",
   "base": "platinum",
   "dependencies": { "platinum": "^0.1.0" },
