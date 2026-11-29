@@ -650,7 +650,7 @@ function modSettings(env: SettingsEnv): Setting[] {
       {
         group: 'mods',
         disabled: (e) => (e.where === 'title' ? S.options.modTitle : null),
-        confirm: () => S.options.modConfirm,
+        confirm: (e) => (e.data.mods.list().find((m) => m.id === mod.id)?.on ? S.options.modConfirmOff : S.options.modConfirmOn),
       },
     ),
   );

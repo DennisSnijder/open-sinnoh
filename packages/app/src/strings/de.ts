@@ -142,6 +142,10 @@ export const DE: Strings = {
     needs: (list, many) => `Er braucht ${list}, ${many ? 'die' : 'das'} nicht geladen ${many ? 'sind' : 'ist'}: Schalte diese Mod ein oder importiere das ROM, mit dem er erstellt wurde.`,
     otherVersion: (ids, list) => `Er wurde mit einer anderen Version von ${ids} erstellt (der Spielstand hat ${list}).`,
     without: (list, many) => `Er wurde ohne ${list} erstellt: Schalte ${many ? 'diese Mods' : 'diese Mod'} aus und importiere ihn dann noch einmal.`,
+    inUse: (list, where) => `Er braucht ${list} noch (${where}): Schalte sie ein, oder verlasse vorher ihre Orte und gib ihre Pokémon und Items ab.`,
+    usePlace: 'wo du stehst',
+    usePokemon: 'ein Pokémon aus ihr',
+    useItem: 'eines ihrer Items',
     damaged: (detail) => `Diese Spielstand-Datei ist beschädigt oder unvollständig (${detail}). Dein aktueller Spielstand wurde nicht verändert.`,
   },
 
@@ -169,7 +173,8 @@ export const DE: Strings = {
     visualsEased: 'Grafik reduziert, damit das Spiel flüssig bleibt',
     newGameStarted: 'Neues Spiel gestartet.',
     backAtSave: 'Zurück beim letzten Spielstand.',
-    newGameOtherPacks: 'Neues Spiel gestartet (dein Spielstand wurde mit anderen Paketen erstellt).',
+    backAtSaveDropped: (n) => `Zurück beim letzten Spielstand, ohne ${n === 1 ? 'den Schalter oder die Variable' : `die ${n} Schalter und Variablen`}, die die Mod darin gespeichert hatte.`,
+    modKept: (on, name, why) => `${name} bleibt ${on ? 'aus' : 'an'}. ${why}`,
     saveFirst: 'Sichere zuerst; die exportierte Datei ist dein letzter Spielstand.',
     exported: 'Exportiert.',
     saveTooLarge: 'Diese Datei ist zu groß für einen Spielstand.',
@@ -405,7 +410,8 @@ export const DE: Strings = {
     off: 'AUS',
     modText: 'Schaltet die Mod ein oder aus. Das Spiel\nstartet beim letzten Spielstand neu.',
     modTitle: 'Mods ändern das laufende Spiel:\nÖffne die Optionen in einem Spiel.',
-    modConfirm: 'Diese Mod ein- oder ausschalten? Das Spiel startet beim letzten Spielstand neu: Fortschritt seitdem geht verloren.',
+    modConfirmOn: 'Diese Mod einschalten? Das Spiel startet beim letzten Spielstand neu, mit der Mod: Fortschritt seitdem geht verloren.',
+    modConfirmOff: 'Diese Mod ausschalten? Das Spiel startet beim letzten Spielstand neu, ohne das, was die Mod darin gespeichert hat (ihre Schalter und Variablen): Fortschritt seitdem geht verloren. Braucht der Spielstand die Mod noch, bleibt sie an.',
   },
 
   modern: {

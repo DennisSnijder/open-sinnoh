@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
 import { BUNDLED_MODS, packsFromFiles } from './bundled-mods.ts';
+import { parseMods, rememberedMods } from './mods-store.ts';
 import { devPacksIfServed, modSource, toggleMod } from './pack-source.ts';
 
 const pack = (id: string, base?: string, name = id): PackData => ({
@@ -86,3 +87,27 @@ describe('the follower add-on', () => {
   });
 });
 
+
+describe('the mods that are on, kept across reloads (lantern-nds:mods)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('parses a list of distinct pack ids strictly, and says why it rejects one', () => {
+    expect(parseMods(null)).toEqual({ mods: [], problem: null });
+    expect(parseMods('["fogbound-valley","platinum-demo"]')).toEqual({ mods: ['fogbound-valley', 'platinum-demo'], problem: null });
+    expect(parseMods('{').problem).toMatch(/^not JSON/);
+    expect(parseMods('{"a":1}')).toEqual({ mods: [], problem: 'not a list' });
+    expect(parseMods('["Fogbound Valley"]')).toEqual({ mods: [], problem: '"Fogbound Valley" is not a pack id' });
+    expect(parseMods('[3]')).toEqual({ mods: [], problem: '3 is not a pack id' });
+    expect(parseMods('["a","a"]')).toEqual({ mods: [], problem: 'a mod is listed twice' });
+  });
+
+  it('keeps the stored mods this base offers, in order; a missing one or a bad list is left off with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(rememberedMods(['platinum-demo', 'fogbound-valley'], '["fogbound-valley","platinum-demo"]')).toEqual(['fogbound-valley', 'platinum-demo']);
+    expect(warn).not.toHaveBeenCalled();
+    expect(rememberedMods(['platinum-demo'], '["gone","platinum-demo"]')).toEqual(['platinum-demo']);
+    expect(warn).toHaveBeenLastCalledWith('lantern-nds:mods: gone not available, left off');
+    expect(rememberedMods(['platinum-demo'], 'nope')).toEqual([]);
+    expect(warn.mock.lastCall![0]).toMatch(/^lantern-nds:mods: ignored \(not JSON/);
+  });
+});
