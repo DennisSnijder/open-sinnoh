@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin, type PluginOption } from 'vite';
+import { demoPack } from './tools/demo-pack.ts';
 import { devCheckpoints } from './tools/dev-checkpoints.ts';
 import { splash } from './tools/splash.ts';
 
@@ -44,7 +45,8 @@ function trimBattleSim(): Plugin {
  * Writes the build's file list into the built `sw.js` (public/sw.js has a placeholder): the service worker caches
  * all of it at install, so the game starts offline after one visit. The id is a hash of the names and contents,
  * so a changed build is a changed service worker, which the browser then installs as an update. Source maps, the
- * store screenshots and the link card (og-image.png, for link previews) stay out.
+ * store screenshots and the link card (og-image.png, for link previews) stay out. The demo's files (tools/demo-pack.ts)
+ * are listed apart, as `demo`: the worker caches them the first time the demo is played, not for every visitor.
  */
 function precache(): Plugin {
   let outDir = '';
@@ -67,11 +69,15 @@ function precache(): Plugin {
           }
         };
         walk(outDir);
-        const shell = files.filter((f) => f !== 'sw.js' && f !== 'og-image.png' && !f.endsWith('.map') && !f.startsWith('screenshots/')).sort();
+        const demoFiles = files.filter((f) => f.startsWith('demo/')).sort();
+        const demoRoots = new Set(demoFiles.map((f) => f.split('/').slice(0, 2).join('/')));
+        if (demoRoots.size !== 1) throw new Error(`expected the demo in one folder of ${outDir}/demo, found ${demoRoots.size}`);
+        const shell = files.filter((f) => f !== 'sw.js' && f !== 'og-image.png' && !f.endsWith('.map') && !f.startsWith('screenshots/') && !f.startsWith('demo/')).sort();
         const hash = createHash('sha1');
-        for (const f of shell) hash.update(f).update(readFileSync(join(outDir, f)));
+        for (const f of [...shell, ...demoFiles]) hash.update(f).update(readFileSync(join(outDir, f)));
         const urls = shell.map((f) => (f === 'index.html' ? '/' : `/${f}`));
-        const build = JSON.stringify({ id: hash.digest('hex').slice(0, 16), urls });
+        const demo = { root: `/${[...demoRoots][0]}/`, urls: demoFiles.map((f) => `/${f}`) };
+        const build = JSON.stringify({ id: hash.digest('hex').slice(0, 16), urls, demo });
         const sw = readFileSync(swPath, 'utf8');
         if (!sw.includes('/*__BUILD__*/ null')) throw new Error('sw.js has no /*__BUILD__*/ placeholder to fill');
         writeFileSync(swPath, sw.replace('/*__BUILD__*/ null', () => build));
@@ -116,7 +122,7 @@ const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Em
 export default defineConfig({
   server: { headers: isolated },
   preview: { headers: isolated },
-  plugins: [trimBattleSim(), devCheckpoints(), splash(),thirdPartyNotices(), precache(), ...sentryMaps],
+  plugins: [trimBattleSim(), devCheckpoints(), splash(), thirdPartyNotices(), demoPack(), precache(), ...sentryMaps],
   worker: { format: 'es' },
   // The dev server pre-bundles what the app's page imports, scanned from index.html only (site/ is its own Vite
   // project). The scan follows the on-demand report chunk's import too, so loading it never re-optimizes the page.
