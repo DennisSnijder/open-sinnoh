@@ -109,8 +109,9 @@ const sentryMaps: PluginOption[] = uploadMaps
 export default defineConfig({
   plugins: [trimBattleSim(), devCheckpoints(), splash(),thirdPartyNotices(), precache(), ...sentryMaps],
   worker: { format: 'es' },
-  // The report chunk loads only on demand: pre-bundled in dev so loading it never re-optimizes (and reloads) the page.
-  optimizeDeps: { include: ['@sentry/browser'] },
+  // The dev server pre-bundles what the app's page imports, scanned from index.html only (site/ is its own Vite
+  // project). The scan follows the on-demand report chunk's import too, so loading it never re-optimizes the page.
+  optimizeDeps: { entries: ['index.html'] },
   build: { target: 'es2022', sourcemap: uploadMaps ? 'hidden' : false },
   define: {
     'import.meta.env.VITE_OPENSINNOH_RELEASE': JSON.stringify(release),
