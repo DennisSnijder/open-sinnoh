@@ -48,7 +48,9 @@ export interface DataActions {
   exportSave(): Promise<string>;
   /** Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. */
   importSave(ask: (question: string) => Promise<boolean>): Promise<string>;
-  /** The imported game's actions; null when the run has no imported ROM (dev packs). */
+  /** The demo's way to the ROM page (the player's own game); null when this is not the demo. */
+  demo: { leave(): Promise<string> } | null;
+  /** The imported game's actions; null when the run has no imported ROM (dev packs, the demo). */
   rom: {
     /** Asks for the Platinum ROM and imports it again. */
     reimport(): Promise<string>;
@@ -630,6 +632,7 @@ export const SETTINGS: readonly Setting[] = [
     },
     { group: 'app', available: (env) => !!env.update?.waiting(), confirm: (env) => (env.where === 'game' ? S.options.updateConfirm : null) },
   ),
+  action('ownGame', () => S.options.ownGame, () => S.options.romPage, () => S.options.ownGameText, (env) => env.data.demo!.leave(), { group: 'gameData', available: (env) => !!env.data.demo }),
   action('storage', () => S.options.storage, () => S.options.keepData, (env) => env.data.rom!.storage.line(), (env) => env.data.rom!.storage.keep(), { group: 'gameData', available: hasRom }),
   action('reimport', () => S.options.reimport, () => S.options.chooseRom, () => S.options.reimportText, (env) => env.data.rom!.reimport(), { group: 'gameData', available: hasRom }),
   action(

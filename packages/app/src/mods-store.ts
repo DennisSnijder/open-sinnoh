@@ -1,7 +1,10 @@
 /**
- * The mods turned on for the imported game (Options › DATA), kept across reloads, so the game opens with them and a
- * save made with a mod loads with it. An app setting of this device (localStorage), not in the save.
+ * The mods turned on for a game (Options › DATA), kept across reloads, so the game opens with them and a save made
+ * with a mod loads with it. An app setting of this device (localStorage), not in the save; one list per game
+ * (game-scope.ts: the imported game's is `lantern-nds:mods`, the demo's `lantern-nds:mods:demo`).
  */
+import { scoped, type GameScope } from './game-scope.ts';
+
 export const MODS_KEY = 'lantern-nds:mods'; // a new key with the stored names' pre-rename prefix
 
 const PACK_ID = /^[a-z][a-z0-9-]*$/;
@@ -22,9 +25,10 @@ export function parseMods(raw: string | null): { mods: string[]; problem: string
   return { mods: value as string[], problem: null };
 }
 
-function stored(): string | null {
+/** The stored list of this game's mods (unparsed), or null. */
+export function storedMods(scope: GameScope): string | null {
   try {
-    return localStorage.getItem(MODS_KEY);
+    return localStorage.getItem(scoped(MODS_KEY, scope));
   } catch {
     return null; // Blocked storage.
   }
@@ -34,7 +38,7 @@ function stored(): string | null {
  * The stored mods that `available` (the mods for this base) has, in the stored order. A list that does not parse,
  * or a mod no longer offered (removed from the build, a dev server's that is not running), is dropped with a warning.
  */
-export function rememberedMods(available: readonly string[], raw: string | null = stored()): string[] {
+export function rememberedMods(available: readonly string[], raw: string | null): string[] {
   const { mods, problem } = parseMods(raw);
   if (problem) console.warn(`${MODS_KEY}: ignored (${problem})`);
   const missing = mods.filter((id) => !available.includes(id));
@@ -43,9 +47,9 @@ export function rememberedMods(available: readonly string[], raw: string | null 
 }
 
 /** Stores the mods that are on; returns the error message when storage refuses (private mode, quota). */
-export function storeMods(mods: readonly string[]): string | null {
+export function storeMods(mods: readonly string[], scope: GameScope): string | null {
   try {
-    localStorage.setItem(MODS_KEY, JSON.stringify(mods));
+    localStorage.setItem(scoped(MODS_KEY, scope), JSON.stringify(mods));
     return null;
   } catch (e) {
     return (e as Error).message;

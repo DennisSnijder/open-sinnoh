@@ -39,7 +39,8 @@ export interface SuspendStore {
   remove(slot: string): Promise<void>;
 }
 
-export function createSuspend(deps: { game: () => Game; store: SuspendStore; on(): boolean }) {
+/** `slot`: this game's suspend slot (`SUSPEND_SLOT`, scoped to the game: game-scope.ts). */
+export function createSuspend(deps: { game: () => Game; store: SuspendStore; on(): boolean; slot: string }) {
   /** The last idle moment (an envelope), or null. */
   let idle: SaveEnvelope | null = null;
   let since = IDLE_EVERY;
@@ -55,20 +56,20 @@ export function createSuspend(deps: { game: () => Game; store: SuspendStore; on(
       if (!deps.on()) return Promise.resolve();
       const game = deps.game();
       const point = game.canSave() ? game.save() : idle;
-      return point ? deps.store.put(SUSPEND_SLOT, point) : Promise.resolve();
+      return point ? deps.store.put(deps.slot, point) : Promise.resolve();
     },
     /** A game was loaded or started: the old moment is gone, and the stored point is cleared. */
     loaded(): Promise<void> {
       idle = null;
       since = IDLE_EVERY;
-      return deps.store.remove(SUSPEND_SLOT);
+      return deps.store.remove(deps.slot);
     },
     /**
      * What CONTINUE loads: the suspend point's JSON when there is no save or it is newer than the save (more play
      * ticks), else the save's; undefined when there is neither.
      */
     async pick(save: string | undefined): Promise<string | undefined> {
-      const point = await deps.store.get(SUSPEND_SLOT);
+      const point = await deps.store.get(deps.slot);
       if (point === undefined || save === undefined) return point ?? save;
       return ticks(point) > ticks(save) ? point : save;
     },

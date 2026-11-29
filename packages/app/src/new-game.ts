@@ -1,9 +1,10 @@
 /**
- * New-game settings (the naming screen's names and gender), stored per device. Player input and the
+ * New-game settings (the naming screen's names and gender), stored per device and game (game-scope.ts). Player input and the
  * stored copy are both validated here: DS names are 1–7 characters, and every character must be one the
  * message font can draw.
  */
 import type { NewGameOptions } from '@opensinnoh/game';
+import { scoped, type GameScope } from './game-scope.ts';
 import { S } from './strings/index.ts';
 
 export const NAME_MAX = 7;
@@ -31,10 +32,10 @@ export function checkNewGame(input: unknown, fontChars: string): NewGameOptions 
 }
 
 /** The stored settings (unvalidated JSON), or null when none are stored. Throws when storage is unavailable or the entry is not JSON. */
-export function readNewGame(): unknown {
+export function readNewGame(scope: GameScope): unknown {
   let text: string | null;
   try {
-    text = localStorage.getItem(KEY);
+    text = localStorage.getItem(scoped(KEY, scope));
   } catch (e) {
     throw new NewGameSettingsError(S.newGame.blocked((e as Error).message));
   }
@@ -46,9 +47,9 @@ export function readNewGame(): unknown {
   }
 }
 
-export function storeNewGame(settings: NewGameOptions): void {
+export function storeNewGame(settings: NewGameOptions, scope: GameScope): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
+    localStorage.setItem(scoped(KEY, scope), JSON.stringify(settings));
   } catch (e) {
     throw new NewGameSettingsError(S.newGame.notStored((e as Error).message));
   }

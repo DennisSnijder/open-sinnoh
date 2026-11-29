@@ -15,6 +15,7 @@ import { Art } from '../ui/art.ts';
 import { wireTyping } from '../ui/index.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import { SetupFlow, SetupScreen, type SetupDeps } from './setup.ts';
+import type { GameScope } from '../game-scope.ts';
 import { markIntroSeen } from './intro-skip.ts';
 import '../ui/ui.css';
 import '../ui/apps.css';
@@ -151,6 +152,8 @@ export interface IntroDeps extends FlowDeps {
   done(form: { names: { player: string; rival: string }; gender: 'male' | 'female' }): void;
   /** Ask first whether to skip the intro (OpenSinnoh: this device has finished it, and the option is on). */
   offerSkip?: boolean;
+  /** The game whose intro this is (game-scope.ts): a finished intro is remembered for it. */
+  scope: GameScope;
 }
 
 /**
@@ -159,7 +162,7 @@ export interface IntroDeps extends FlowDeps {
  */
 export function newGameFlow(deps: IntroDeps): Sheet {
   const finish = (form: Parameters<IntroDeps['done']>[0]) => {
-    const err = markIntroSeen();
+    const err = markIntroSeen(deps.scope);
     if (err) console.warn(`intro skip: not remembered (${err})`);
     deps.done(form);
   };
