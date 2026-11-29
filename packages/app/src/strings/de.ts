@@ -409,7 +409,6 @@ export const DE: Strings = {
     reportsText: 'Fehlerberichte und eine Leistungsübersicht,\nkeine Namen. Besuche ohne Cookies gezählt.',
     on: 'EIN',
     off: 'AUS',
-    modText: 'Schaltet die Mod ein oder aus. Das Spiel\nstartet beim letzten Spielstand neu.',
     modTitle: 'Mods ändern das laufende Spiel:\nÖffne die Optionen in einem Spiel.',
     modConfirmOn: 'Diese Mod einschalten? Das Spiel startet beim letzten Spielstand neu, mit der Mod: Fortschritt seitdem geht verloren.',
     modConfirmOff: 'Diese Mod ausschalten? Das Spiel startet beim letzten Spielstand neu, ohne das, was die Mod darin gespeichert hat (ihre Schalter und Variablen): Fortschritt seitdem geht verloren. Braucht der Spielstand die Mod noch, bleibt sie an.',
@@ -421,8 +420,8 @@ export const DE: Strings = {
     installFolderText: 'Fügt eine Mod aus ihrem Ordner hinzu,\ndem mit der pack.json darin.',
     modLine: (version, author, source, description) =>
       `${version}${author ? ` von ${author}` : ''}, ${{ bundled: 'gehört zu OpenSinnoh', installed: 'installiert', dev: 'vom Dev-Server' }[source]}.${description ? ` ${description}` : ''}`,
-    removeMod: (name) => `${name} entfernen`,
-    removeModText: 'Löscht die Mod aus diesem Browser. Ist\nsie an, wird sie vorher ausgeschaltet.',
+    turnOn: 'EINSCHALTEN',
+    turnOff: 'AUSSCHALTEN',
     removeModConfirm: (name, on) => `${name} aus diesem Browser entfernen?${on ? ' Sie wird vorher ausgeschaltet: Das Spiel startet beim letzten Spielstand ohne sie neu, Fortschritt seitdem geht verloren.' : ''}`,
     removeModTitle: 'Die Mod ist an: Öffne die Optionen in einem\nSpiel, um sie auszuschalten und zu entfernen.',
   },

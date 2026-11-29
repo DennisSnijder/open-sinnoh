@@ -419,7 +419,6 @@ export const EN = {
     reportsText: 'Error reports and a speed summary, no\nnames. Visits counted without cookies.',
     on: 'ON',
     off: 'OFF',
-    modText: 'Turns the mod on or off. The game\nrestarts from your last save.',
     modTitle: 'Mods change the game being played:\nopen Options in a game.',
     modConfirmOn: 'Turn this mod on? The game restarts from your last save, with the mod: progress since then is lost.',
     modConfirmOff: 'Turn this mod off? The game restarts from your last save, without what the mod kept in it (its flags and variables): progress since then is lost. If the save still uses the mod, it stays on.',
@@ -432,8 +431,8 @@ export const EN = {
     /** A mod row's line: its version, who made it and where it comes from, then what it adds. */
     modLine: (version: string, author: string | undefined, source: 'bundled' | 'installed' | 'dev', description: string | undefined) =>
       `${version}${author ? ` by ${author}` : ''}, ${{ bundled: 'comes with OpenSinnoh', installed: 'installed', dev: 'from the dev server' }[source]}.${description ? ` ${description}` : ''}`,
-    removeMod: (name: string) => `Remove ${name}`,
-    removeModText: 'Deletes the mod from this browser. If it\nis on, it is turned off first.',
+    turnOn: 'TURN ON',
+    turnOff: 'TURN OFF',
     removeModConfirm: (name: string, on: boolean) => `Remove ${name} from this browser?${on ? ' It is turned off first: the game restarts from your last save without it, and progress since then is lost.' : ''}`,
     removeModTitle: 'The mod is on: open Options in a game\nto turn it off and remove it.',
   },

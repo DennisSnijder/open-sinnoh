@@ -1,8 +1,9 @@
 /**
  * Installing a mod from a file on the fixture (no ROM): Options › DATA's INSTALL A MOD takes the original test mod's
  * .zip (tests/fixtures/mod.ts), refuses one made for another mod API with the reason, lists the installed mod with its
- * version, author and origin, turns it on (the room's helper becomes the mod's turning 3D character, its glTF and
- * buffer served from the browser's storage), and removes it again, turning it off first.
+ * version, author and origin, turns it on from its row's sheet (the room's helper becomes the mod's turning 3D
+ * character, its glTF and buffer served from the browser's storage), and removes it again from the sheet, turning it
+ * off first. The sheet works with the keys too: the d-pad moves between its actions and B closes it.
  */
 import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
@@ -14,6 +15,9 @@ const data = (page: Page) => page.locator('[data-screen="options"]');
 /** The DATA rows; INSTALL A MOD FOLDER is listed where the browser picks folders (not on phones), so it is left out here. */
 const rows = (page: Page) => data(page).locator('[data-setting]').evaluateAll((r) => r.map((e) => e.getAttribute('data-setting')).filter((id) => id !== 'installModFolder'));
 const status = (page: Page) => data(page).locator('.options-desc.is-status');
+const sheet = (page: Page) => data(page).locator('.options-sheet');
+/** The sheet's action under the cursor. */
+const sheetCursor = (page: Page) => sheet(page).locator('.options-sheet-action.is-cursor');
 
 /** Clicks INSTALL A MOD and gives the file dialog `zip`. */
 async function install(page: Page, zip: Uint8Array, name = 'lantern-folk.zip'): Promise<void> {
@@ -41,7 +45,7 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   // The good one (zipped in its folder) is installed and listed with its version, author and origin.
   await install(page, modZip(modFiles(), 'lantern-folk'));
   await expect(status(page)).toHaveText('Installed Lantern folk 1.2.0. Turn it on below.');
-  expect(await rows(page)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', 'mod/lantern-folk', 'mod-remove/lantern-folk', 'mod/demo-mod']);
+  expect(await rows(page)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', 'mod/lantern-folk', 'mod/demo-mod']);
   const row = data(page).locator('[data-setting="mod/lantern-folk"]');
   await expect(row.locator('.desc')).toHaveText('1.2.0 by The OpenSinnoh tests, installed. The helper in the room as a 3D character, and a new table.');
   await expect(data(page).locator('[data-setting="mod/demo-mod"] .desc')).toHaveText('0.1.0 by OpenSinnoh, from the dev server. Swaps a starter and adds a new guide line.');
@@ -52,8 +56,27 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await expect(data(page).locator('.options-desc')).toHaveText(/\.$/);
   await page.screenshot({ path: `${SHOTS}/data-installed-${test.info().project.name}.png` });
 
+  // The row's A opens its sheet: TURN ON and REMOVE, the cursor on the first. The d-pad moves it; B closes the sheet.
+  await page.keyboard.press('z');
+  await expect(sheet(page)).toBeVisible();
+  await expect(sheet(page).locator('.os-tab')).toContainText('Lantern folk');
+  await expect(sheet(page).locator('.options-sheet-action')).toHaveText(['TURN ON', 'REMOVE']);
+  await expect(sheetCursor(page)).toHaveText('TURN ON');
+  await page.keyboard.press('ArrowRight');
+  await expect(sheetCursor(page)).toHaveText('REMOVE');
+  await page.waitForTimeout(400); // the sheet slides in
+  await page.screenshot({ path: `${SHOTS}/data-mod-sheet-${test.info().project.name}.png` });
+  await page.keyboard.press('x');
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(data(page)).toBeVisible();
+  // Its close button closes it too.
+  await row.locator('.options-value').click();
+  await sheet(page).locator('[data-tap="settings:choose:close"].os-btn').click();
+  await expect(sheet(page)).toHaveCount(0);
+
   // On: the game restarts at the save with it; the helper is the mod's 3D character, read from the browser's storage.
   await row.locator('.options-value').click();
+  await sheet(page).locator('[data-tap="settings:choose:0"]').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Lantern folk. Back at your last save.', { timeout: 60_000 });
   expect(await page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['fixture', 'lantern-folk']);
@@ -68,7 +91,9 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   // Removed: it is turned off first (the save does not use it), then its files go.
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
   await openOptionsData(page);
-  await data(page).locator('[data-setting="mod-remove/lantern-folk"] .options-value').click();
+  await data(page).locator('[data-setting="mod/lantern-folk"] .options-value').click();
+  await expect(sheet(page).locator('.options-sheet-action')).toHaveText(['TURN OFF', 'REMOVE']);
+  await sheet(page).locator('[data-tap="settings:choose:1"]').click();
   await expect(page.locator('.options-question')).toContainText('Remove Lantern folk from this browser? It is turned off first');
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await expect(page.locator('.ui-notice').last()).toContainText('Removed Lantern folk. Back at your last save.', { timeout: 60_000 });
