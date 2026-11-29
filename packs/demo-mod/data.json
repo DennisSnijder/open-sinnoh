@@ -19,14 +19,14 @@
       "legendary": true
     }
   ],
-  "matrices": [{ "id": "demo-mod:MATRIX_HOLLOW", "width": 1, "height": 1, "chunks": ["fixture:CHUNK_GROTTO"] }],
+  "matrices": [{ "id": "demo-mod:MATRIX_HOLLOW", "width": 1, "height": 1, "chunks": ["fixture:CHUNK_ROUTE_WEST"] }],
   "zones": [
     {
       "id": "demo-mod:HOLLOW",
       "name": "Quiet Hollow",
       "matrix": "demo-mod:MATRIX_HOLLOW",
-      "area": "fixture:AREA_INDOOR",
-      "camera": "fixture:CAM_INTERIOR",
+      "area": "fixture:AREA_OUTDOOR",
+      "camera": "fixture:CAM_OUTDOOR",
       "mapType": "cave",
       "weather": "fixture:OVERWORLD_WEATHER_CLEAR",
       "music": { "day": "fixture:SEQ_ROUTE", "night": "fixture:SEQ_ROUTE" },

@@ -1,0 +1,132 @@
+# demo: the whole adventure, from the new game to the lit lantern, with a save round trip at the end.
+0 wild auto
+0 assert map demo:HOME
+0 assert position demo:HOME 19 13
+until message
++0 assert text demo:Home_Text_Wake 0
+advance text 3000
+until idle
++0 assert var demo:VAR_STORY 1
+# out of the house: down, left onto the rug, down to the mat, push into the exit
++1 press down
+until position 19 17
++0 release down
++1 press left
+until position 15 17
++0 release left
++1 press down
+until state player.zone "demo:VILLAGE" 400
++0 release down
+until idle
++0 assert position demo:VILLAGE 7 42
+# east along the lane, then down into the square: the warden calls
++1 press right
+until position 15 42
++0 release right
++1 press down
+until message
++0 release down
++0 assert position demo:VILLAGE 15 44
++0 assert text demo:Village_Text_WardenCall 0 0=Robin
+advance text 4000
+until choice
+# the crate of lanterns: Dripling, the third (down twice), and YES
++1 press down
++1 release down
++4 press down
++1 release down
++4 press a
++1 release a
+until yesno
++1 press a
++1 release a
+until message
++0 assert party 0 demo:SPECIES_DRIPLING
+advance text 4000
+until idle
++0 assert var demo:VAR_STORY 2
++0 assert flag demo:FLAG_HIDE_FRIEND true
++0 assert state bag.balls[0] {"item":"demo:ITEM_CAPTURE_ORB","count":5}
+# north onto Windmeadow Path (the same matrix: a seamless walk), round to the meadow path in the west
++1 press up
+until position 15 26
++0 release up
++0 assert map demo:ROUTE
++1 press left
+until position 8 26
++0 release left
+# north through the meadow's tall grass (wild battles are fought on the way)
++1 press up
+until position 8 10
++0 release up
+until idle
+# east along the scout's row: he sees the player at x 12
++1 press right
+until position 12 10
++0 release right
+until battle 2000
+battle auto 20000
+advance text 4000
+until idle
++0 assert battle trainer demo:TRAINER_SCOUT won
++0 assert flag demo:FLAG_TRAINER_SCOUT true
+# on to the gap in the trees at the top of the path, and into the Glimmer Grove
++1 press right
+until position 15 10
++0 release right
++1 press up
+until state player.zone "demo:GROVE" 600
++0 release up
+until idle
++0 assert position demo:GROVE 16 30
+# up the path into the clearing (its camera region), where the guardian waits
++1 press up
+until message
++0 release up
++0 assert position demo:GROVE 16 13
++0 assert text demo:Grove_Text_Appears 0
+advance text 3000
+until battle 2000
+battle auto 20000
+advance text 4000
+until idle
++0 assert battle scripted demo:SPECIES_WICKWING won
++0 assert var demo:VAR_STORY 3
++0 assert flag demo:FLAG_HIDE_WICKWING true
++0 assert state bag.key_items[0] {"item":"demo:ITEM_LANTERN_SPARK","count":1}
+# home: out of the grove, back down the path (the scout only talks now) and the meadow
++1 press down
+until state player.zone "demo:ROUTE" 900
++0 release down
+until idle
++0 assert position demo:ROUTE 15 2
++1 press down
+until position 15 10
++0 release down
++1 press left
+until position 8 10
++0 release left
++1 press down
+until position 8 26
++0 release down
+until idle
++1 press right
+until position 15 26
++0 release right
+# south into the village and up to the square: the spark lights the lantern
++1 press down
+until message
++0 release down
++0 assert position demo:VILLAGE 15 44
+advance text 6000
+until idle
++0 assert var demo:VAR_STORY 4
++0 assert flag demo:FLAG_LANTERN_LIT true
++0 assert flag demo:FLAG_HIDE_LANTERN_LIGHT false
++0 assert flag demo:FLAG_GAME_COMPLETED true
++0 assert state objects[localId=1].x 17
+# the festival goes on after a reload
++0 reload
++0 assert flag demo:FLAG_LANTERN_LIT true
++0 assert map demo:VILLAGE
+until idle

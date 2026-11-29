@@ -9,9 +9,9 @@
 import { box, writeGltf } from './gltf.ts';
 import { encodePng } from './png.ts';
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
-class Pixels {
+export class Pixels {
   readonly rgba: Uint8Array;
   constructor(
     readonly width: number,

@@ -3,18 +3,23 @@
  * - dev/replay (`?packs=a,b`): the opensinnoh dev server (`pnpm opensinnoh dev <pack>...`, packages/cli plugin.ts)
  *     GET /__opensinnoh/packs.json[?packs=a,b] → { packs: PackData[] }, GET /__opensinnoh/assets/<pack>/<path>
  * - ROM: the imported base pack in IndexedDB (PackData JSON plus asset blobs, store.ts).
- * Mods (packs with a `base`) for the base: the original mods bundled into the build (bundled-mods.ts, imported base
- * only), those the player installed on this device (mods-db.ts, both), plus those the dev server serves when one runs
+ * - the demo (`?demo`): an original base pack built into the app as static files (tools/demo-pack.ts), its folder:
+ *     GET /demo/<hash>/files.json → { files: string[] }, GET /demo/<hash>/<path> → a file of the pack (pack.json, …)
+ *   (the hash is of the files: a new demo is a new folder, never a stale one; sw.js caches it once played).
+ * Mods (packs with a `base`) for the base: the original mods bundled into the build (bundled-mods.ts, those whose base
+ * is the imported or demo base), those the player installed on this device (mods-db.ts, both), plus those the dev server serves when one runs
  * (later wins on the same id: an installed mod over a bundled one, a served one over both, so it can be edited live).
  * Assets: each pack's files from where that pack came from (an AssetRef names its pack: `<pack>:<path>`).
  */
 import { ENGINE_VERSION } from '@opensinnoh/game';
-import type { PackData } from '@opensinnoh/core';
+import { readPackFolder, type PackData } from '@opensinnoh/core';
 import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
 import { BUNDLED_ASSETS, BUNDLED_MODS } from './bundled-mods.ts';
+import { StaleBuildError } from './chunk.ts';
+import type { GameScope } from './game-scope.ts';
 import { checkMod, type CheckedMod, type ModFiles } from './mod-install.ts';
 import { deleteInstalled, listInstalled, openModsDb, putInstalled, readInstalledFile } from './mods-db.ts';
-import { rememberedMods, storeMods } from './mods-store.ts';
+import { rememberedMods, storedMods, storeMods } from './mods-store.ts';
 import { batchedReader, ImportIncompleteError, readFile, PACK_DATA_PATH } from './store.ts';
 
 /** Where a mod comes from: the build, this device, or a running dev server. */
@@ -40,9 +45,11 @@ export interface ModInstalls {
 
 export interface PackSource {
   label: string;
-  /** Mods enabled when the app opens (dev: the mod packs named in the URL; imported: the ones last turned on, mods-store.ts). */
+  /** The game whose saves and game settings these are (game-scope.ts): null for the imported game and dev packs, the demo's base pack id. */
+  scope: GameScope;
+  /** Mods enabled when the app opens (dev: the mod packs named in the URL; imported and demo: the ones last turned on, mods-store.ts). */
   initialMods: readonly string[];
-  /** Keeps the mods that are on for the next visit (imported only: the dev URL names its own). */
+  /** Keeps the mods that are on for the next visit (not for dev packs: the dev URL names its own). */
   remember?(mods: readonly string[]): string | null;
   /** The base pack(s) plus the given mods (and their dependencies). */
   load(mods: readonly string[]): Promise<PackData[]>;
@@ -212,6 +219,7 @@ export async function devSource(ids: readonly string[]): Promise<PackSource> {
     );
   return {
     label: `dev packs ${ids.join(', ')}`,
+    scope: null,
     initialMods,
     async load(mods) {
       const all = await catalog();
@@ -252,8 +260,9 @@ export async function importedSource(db: IDBDatabase, key: string, addonKey: str
   const mods = modSource(base, BUNDLED_MODS, devPacksIfServed, addon ? [addon] : [], installed.list);
   return {
     label: `imported pack ${key}${addonKey ? ` with ${addonKey}` : ''}`,
-    initialMods: rememberedMods((await mods.mods()).map((m) => m.id)),
-    remember: storeMods,
+    scope: null,
+    initialMods: rememberedMods((await mods.mods()).map((m) => m.id), storedMods(null)),
+    remember: (list) => storeMods(list, null),
     ...mods,
     installs: installed.installs,
     assets: {
@@ -264,6 +273,48 @@ export async function importedSource(db: IDBDatabase, key: string, addonKey: str
         const b = await readAsset(from, path);
         if (!b) throw new ImportIncompleteError(`missing ${path} of pack ${pack}`);
         return b;
+      },
+    },
+  };
+}
+
+/** The files a pack folder holds the pack in (core readPackFolder); the others are its assets. */
+const PACK_FILES = ['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir'];
+
+/**
+ * The demo: a base pack served as a static pack folder of the build under `root` (`/demo/<hash>/`, tools/demo-pack.ts),
+ * plus the bundled mods for that base (none yet), the installed ones and those of a running dev server. Its saves and
+ * game settings are its own (`scope`: its pack id). A file list the server does not have means a newer build replaced
+ * this one (a tab or service worker of the old build): the crash screen offers the reload.
+ */
+export async function staticSource(root: string, get: typeof fetch = fetch, db?: IDBDatabase): Promise<PackSource> {
+  const file = async (path: string) => {
+    const r = await get(`${root}${path.split('/').map(encodeURIComponent).join('/')}`);
+    if (!r.ok) throw new Error(`the demo has no file ${path} (${r.status})`);
+    return r;
+  };
+  const list = await get(`${root}files.json`);
+  if (list.status === 404) throw new StaleBuildError(`GET ${root}files.json: 404 (the demo of another build)`);
+  if (!list.ok) throw new Error(`GET ${root}files.json: ${list.status} ${await list.text()}`);
+  const { files } = (await list.json()) as { files: string[] };
+  const texts = new Map(await Promise.all(PACK_FILES.filter((f) => files.includes(f)).map(async (f) => [f, await (await file(f)).text()] as const)));
+  const base = readPackFolder((p) => texts.get(p), `the demo (${root})`);
+  const id = base.manifest.id;
+  if (base.manifest.base !== undefined) throw new Error(`the demo (${root}): ${id} is a mod (its base is ${base.manifest.base}), not a base pack`);
+  const installed = await installedMods(async () => [base], BUNDLED_MODS.map((m) => m.manifest.id), db);
+  const mods = modSource(base, BUNDLED_MODS, () => devPacksIfServed(get), [], installed.list);
+  return {
+    label: `demo pack ${id}`,
+    scope: id,
+    initialMods: rememberedMods((await mods.mods()).map((m) => m.id), storedMods(id)),
+    remember: (list) => storeMods(list, id),
+    ...mods,
+    installs: installed.installs,
+    assets: {
+      async get(ref) {
+        const { pack, path } = splitRef(ref);
+        if (pack === id) return (await file(path)).blob();
+        return (await installed.file(pack, path)) ?? (await bundledAsset(ref)) ?? devAsset(pack, path);
       },
     },
   };

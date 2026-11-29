@@ -5,7 +5,9 @@
     "game.gzipKB": 1350,
     "importWorker.gzipKB": 400,
     "sentry.gzipKB": 40,
-    "sandbox.gzipKB": 260
+    "sandbox.gzipKB": 260,
+    "_demo": "dist/demo, the no-ROM demo's files (fetched only when it is played, cached by sw.js): its first play's download",
+    "demo.gzipKB": 6000
   },
   "fixture": {
     "heap.growthMB": 10

@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_OPENSINNOH_RELEASE: string;
   /** production, preview or development (VERCEL_ENV), set by vite.config.ts. */
   readonly VITE_OPENSINNOH_ENV: string;
+  /** The demo's folder in the build (`/demo/<hash>/`), set by tools/demo-pack.ts. */
+  readonly OPENSINNOH_DEMO: string;
   /** The browser-test build only: the service worker registers when the URL has `?sw` (vite.browser.config.ts). */
   readonly OPENSINNOH_SW?: boolean;
 }
