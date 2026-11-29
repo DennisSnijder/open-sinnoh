@@ -4,7 +4,8 @@
  * uses them), count as implemented in coverage, and the TypeScript builder gets a method for each
  * (packages/script/tools/gen-ops.ts reads this table). `opensinnoh_static_battle` is in static-ops.ts.
  */
-import type { RefKind } from '@opensinnoh/core';
+import type { Arg, Id, RefKind } from '@opensinnoh/core';
+import { registerPoketchApp, takePoketchApp } from '@opensinnoh/contracts';
 import { RECORD_REF_KIND } from './ref-operands.ts';
 import type { Handler, Runner } from './runner.ts';
 
@@ -32,6 +33,16 @@ export const ENGINE_COMMANDS: readonly EngineCommandSpec[] = [
     operands: [{ name: 'movement', kind: 'movement' }],
     doc: 'The following Pokémon, when one is out, plays a movement that keeps it on its tile (a turn, an emote); wait_movement does not wait for it, so the script plays the same with and without one.',
   },
+  {
+    name: 'opensinnoh_give_poketch_app',
+    operands: [{ name: 'app', kind: 'poketchApp' }],
+    doc: 'Gives the player a mod\'s Pokétch app (a `poketchApps` record), as register_poketch_app gives a base app by its number; giving one twice does nothing.',
+  },
+  {
+    name: 'opensinnoh_take_poketch_app',
+    operands: [{ name: 'app', kind: 'poketchApp' }],
+    doc: 'Takes a mod\'s Pokétch app back, with its saved state; when it is shown, the Pokétch moves on to the next app. Taking one the player does not have does nothing.',
+  },
 ];
 
 export const ENGINE_OPS: ReadonlySet<string> = new Set(ENGINE_COMMANDS.map((c) => c.name));
@@ -40,6 +51,11 @@ const RECORD_KINDS = new Set<string>(Object.values(RECORD_REF_KIND));
 const REGISTRY = Object.fromEntries(Object.entries(RECORD_REF_KIND).map(([registry, kind]) => [kind, registry])) as Record<string, keyof typeof RECORD_REF_KIND>;
 
 export function engineHandlers(r: Runner): Record<string, Handler> {
+  const modApp = (a: Arg | undefined): Id => {
+    const id = r.ref(a, 'poketchApp');
+    if (!r.registries.poketchApps.has(id)) throw new Error(`unknown poketchApps record ${id}`);
+    return id;
+  };
   return {
     opensinnoh_set_var_from_record: (t, _c, a) => {
       const ref = a[1];
@@ -52,5 +68,7 @@ export function engineHandlers(r: Runner): Record<string, Handler> {
       return 'continue';
     },
     opensinnoh_party_follower_movement: (_t, _c, a) => (r.field.partyFollowerMovement(r.ref(a[0], 'movement')), 'continue'),
+    opensinnoh_give_poketch_app: (_t, _c, a) => (registerPoketchApp(r.state.poketch, modApp(a[0]), r.registries.poketchApps), 'continue'),
+    opensinnoh_take_poketch_app: (_t, _c, a) => (takePoketchApp(r.state.poketch, modApp(a[0]), r.registries.poketchApps), 'continue'),
   };
 }

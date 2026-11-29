@@ -1330,6 +1330,18 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
       return moves && new Set(moves).size !== moves.length ? 'moves has duplicates' : undefined;
     },
   ),
+  // 0.54.0: a mod's Pokétch app; its code is a `.js` file of the pack.
+  poketchApps: obj(
+    {
+      id,
+      name: str(/^.{1,24}$/),
+      code: ref('assets'),
+      sheets: opt(arr(ref('ui2d'))),
+      unlockFlag: opt(ref('flags')),
+      zones: opt(arr(ref('zones'))),
+    },
+    (v) => (/\.js$/.test(v.code as string) ? undefined : `code ${String(v.code)} is not a .js file`),
+  ),
   battleAnimData: obj({ id, positions: arr(arr(arr(ivec3))), axes: arr(arr(arr(ivec3))), backgrounds: arr(ref('ui2d')), statChange: arr(ref('ui2d')) }),
   aiScripts: obj(
     {

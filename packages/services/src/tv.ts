@@ -95,6 +95,11 @@ function msg(c: TvContext, bank: string, name: string): number {
 }
 
 const speciesName = (c: TvContext, species: Id): TvSlot => ({ plain: c.registries.species.get(species)!.name });
+/** A Pokétch app's name: the ROM's bank entry for a base app (null: the first), a mod app's own name (0.54.0). */
+const appName = (c: TvContext, app: Id | null): TvSlot => {
+  const mod = app === null ? undefined : c.registries.poketchApps.get(app);
+  return mod ? { plain: mod.name } : { bank: 'TEXT_BANK_POKETCH_APP_NAMES', entry: app === null ? 0 : poketchAppIndex(app, c.registries.poketchApps) };
+};
 const itemName = (c: TvContext, item: Id): TvSlot => ({ plain: c.registries.items.get(item)!.name });
 const player = (c: TvContext): TvSlot => ({ plain: c.state.names.player });
 const location = (n: number): TvSlot => ({ bank: 'TEXT_BANK_LOCATION_NAMES', entry: n });
@@ -396,7 +401,7 @@ function savedMessage(c: TvContext, d: TvSegmentData): Omit<TvMessage, 'bank'> {
       if (d.nickname !== null) return m(I, 'TVProgramInterviews_Text_YourPokemonCorner_Nickname', { 0: player(c), 1: speciesName(c, d.species), 2: { plain: d.nickname }, 3: { word: d.word } });
       return m(I, 'TVProgramInterviews_Text_YourPokemonCorner_NoNickname', { 0: player(c), 1: speciesName(c, d.species), 3: { word: d.word } });
     case 'poketch':
-      return m(I, 'TVProgramInterviews_Text_ThePoketchWatch', { 0: player(c), 1: { bank: 'TEXT_BANK_POKETCH_APP_NAMES', entry: d.app === null ? 0 : poketchAppIndex(d.app) }, 2: { word: d.word } });
+      return m(I, 'TVProgramInterviews_Text_ThePoketchWatch', { 0: player(c), 1: appName(c, d.app), 2: { word: d.word } });
     case 'contest':
       return m(I, d.placement === 1 ? 'TVProgramInterviews_Text_ContestHall_Win' : 'TVProgramInterviews_Text_ContestHall_Lose', {
         0: speciesName(c, d.species),
@@ -658,7 +663,7 @@ export function tvInterviewMessage(c: TvContext, id: number): TvMessage {
   const slots: Record<number, TvSlot> = {};
   const p = c.state.tv.pending;
   if (id === 4) slots[0] = speciesName(c, firstHatched(c.state).species);
-  if (id === 6) slots[0] = { bank: 'TEXT_BANK_POKETCH_APP_NAMES', entry: c.state.poketch.current ? poketchAppIndex(c.state.poketch.current) : 0 };
+  if (id === 6) slots[0] = appName(c, c.state.poketch.current);
   if (id === 13 && p.amity) slots[0] = speciesName(c, p.amity.species);
   if (id === 14 && p.hall) slots[0] = speciesName(c, p.hall.species);
   if (id < 1 || id > 19) throw new Error(`tv: interview ${id}`);

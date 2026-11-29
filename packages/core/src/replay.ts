@@ -214,7 +214,8 @@ export type ReplayAction =
   /** `assert facing player <dir>` or `assert facing <localId> <dir>` (an object in the current zone). */
   | { type: 'assert'; what: 'facing'; target: 'player' | number; facing: ReplayFacing }
   /**
-   * `assert state <path> <json>`: the GameState value (or the battle log for `battles…`, the open app's view for `app…`)
+   * `assert state <path> <json>`: the GameState value (or the battle log for `battles…`, the open app's view for `app…`,
+   * the Pokétch's view for `poketchView…`)
    * equals the JSON. `assert state <path> <record id>`: equals that record's name or text in the game's language (`name`).
    */
   | { type: 'assert'; what: 'state'; path: StatePath; source: string; value: unknown; name?: Id }

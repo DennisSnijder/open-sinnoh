@@ -52,6 +52,7 @@ import {
   parseTextMarkup,
   type PoketchModel,
   type PoketchView,
+  type PoketchAppRecord,
   type NewGame,
   type Registries,
   type SaveEnvelope,
@@ -84,6 +85,7 @@ import { SoundSystem } from './sound.ts';
 import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm } from './battle-music.ts';
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
 import { CountingStubLog } from './stub-log.ts';
+import { ModApps, type ModFileReader } from './mod-apps.ts';
 import { clearGameSave, continueAtStart, saveScreenStep, startClearGame, type ClearPhase } from './clear-game.ts';
 
 export interface NewGameOptions {
@@ -141,6 +143,13 @@ export interface GameOptions {
    * still counts steps).
    */
   createPoketch?: CreatePoketch;
+  /**
+   * 0.54.0. Reads a mod file (an `AssetRef`) as text: the mod Pokétch apps' code (`poketchApps`), loaded by
+   * `loadModCode`. Needed only when the packs have such an app.
+   */
+  modFiles?: ModFileReader;
+  /** 0.54.0. A mod Pokétch app failed and is off (the app tells the player). Default: console.error. */
+  modAppFailed?: (app: PoketchAppRecord, error: Error) => void;
 }
 
 export interface GameDevice {
@@ -208,6 +217,11 @@ export interface Game {
   wildBattles: WildBattleMode;
   /** How the replay's waits treat the evolution scene (replay `evolve …`; `reset` restores `manual`). Not game logic. */
   evolutions: EvolutionMode;
+  /**
+   * 0.54.0. Resolves once the mod Pokétch apps' code is loaded (the sandbox and each app's module; at once without
+   * such apps). Call it before the game ticks: a mod app that runs before throws. Replays and the app await it.
+   */
+  loadModCode(): Promise<void>;
   /** Resolves once the battle engine (and the contests' move animations) are loaded (starting the load if needed); replays call it up front. */
   loadBattleEngine(): Promise<void>;
   press(button: Button): void;
@@ -377,6 +391,7 @@ export function createGame(options: GameOptions): Game {
   if (records.length !== 1) throw new Error(`expected exactly one newGame record, found ${records.length}`);
   const record = records[0]!;
   const log = options.log ?? new CountingStubLog();
+  const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)));
   const now = options.now ?? (() => new Date().toISOString());
   const input = new InputState();
   let seed = options.seed;
@@ -984,7 +999,7 @@ export function createGame(options: GameOptions): Game {
   /** The running Pokétch, created when it starts running and dropped when it stops (decomp PoketchSystem_Create / shutdown). */
   const poketchModel = (): PoketchModel | null => {
     if (!options.createPoketch || !poketchRuns(state, registries)) return (poketch = null);
-    return (poketch ??= options.createPoketch({ registries, state, log, rng, clock, sound, radarChain: () => world.radarChain() }));
+    return (poketch ??= options.createPoketch({ registries, state, log, rng, clock, sound, radarChain: () => world.radarChain(), ...(registries.poketchApps.size ? { modApps } : {}) }));
   };
   /**
    * One Pokétch tick (field ticks only: menus and battles pause it). Its input is the panel touch, as the DS
@@ -1084,6 +1099,7 @@ export function createGame(options: GameOptions): Game {
       if (v !== 'manual' && v !== 'auto' && v !== 'cancel') throw new Error(`invalid evolution mode ${String(v)}`);
       evolutions = v;
     },
+    loadModCode: () => modApps.load(),
     loadBattleEngine: () => Promise.all([loadEngine(), loadContestAnimation()]).then(() => {}),
     get textSpeed() {
       return textSpeed;
@@ -1280,6 +1296,7 @@ export function createGame(options: GameOptions): Game {
       app: app ? structuredClone(app.model.view()) : null,
       mapPopup: popup.view(),
       blackOut: blackOutView(),
+      poketch: poketchModel()?.view() ?? null,
       reset: clear?.phase === 'reset',
     }),
     canSave,
@@ -1339,6 +1356,7 @@ export function createGame(options: GameOptions): Game {
       clockSource = optionClock;
       wildBattles = 'battle';
       evolutions = 'manual';
+      modApps.reset();
       startNew();
     },
   };

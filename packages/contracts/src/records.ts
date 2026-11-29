@@ -65,6 +65,7 @@ export const REGISTRIES = [
   'cries',
   'distortionRooms',
   'staticEncounters',
+  'poketchApps',
 ] as const;
 export type RegistryName = (typeof REGISTRIES)[number];
 
@@ -950,6 +951,25 @@ export interface Mart {
 }
 
 /**
+ * 0.54.0. A mod's Pokétch app (OpenSinnoh, not the DS; contracts `poketch.ts`). Mod apps follow the 25 base apps in
+ * registry order. `code` is the app's JavaScript module (an ES module, bundled), run in the mod sandbox
+ * (packages/sandbox): `init() → state`, `step(state, input) → state` once a tick while it is the shown app,
+ * `view(state) → PoketchModView`; state is JSON the game saves (`PoketchState.appState`). Scripts give and take it
+ * (`opensinnoh_give_poketch_app` / `opensinnoh_take_poketch_app`). A given app shows only while `unlockFlag` is set
+ * (when it has one) and the player is in one of its `zones` (when it lists them); the side buttons skip it otherwise.
+ * `sheets`: the `ui2d` sheets of the mod its view may draw (by full id); the base pack's `poketch/…` sheets are always
+ * allowed. One language per mod: `name` is shown as is.
+ */
+export interface PoketchAppRecord {
+  id: Id;
+  name: string;
+  code: AssetRef;
+  sheets?: Id[];
+  unlockFlag?: Id;
+  zones?: Id[];
+}
+
+/**
  * 0.51.0. A scripted wild battle a pack defines (OpenSinnoh, not the DS): `opensinnoh_static_battle encounter(id)` starts
  * it like `start_wild_battle` (`legendary`: like `start_legendary_battle`, for its music). `moves` replace the level-up
  * moves (PP full); `heldItem` replaces the wild roll; `ivs` the rolled IVs; `shiny` makes the PID shiny with the
@@ -1781,4 +1801,5 @@ export interface RegistryTypes {
   cries: Cry;
   distortionRooms: DistortionRoom;
   staticEncounters: StaticEncounter;
+  poketchApps: PoketchAppRecord;
 }

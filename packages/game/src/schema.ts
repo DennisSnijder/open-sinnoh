@@ -13,6 +13,8 @@ export type Schema =
   | { t: 'int'; min?: number; max?: number }
   | { t: 'num' }
   | { t: 'bool' }
+  /** Any JSON value: plain objects, arrays, finite numbers, strings, booleans and null (a mod's own data). */
+  | { t: 'json' }
   | { t: 'lit'; values: readonly (string | number | boolean)[] }
   | { t: 'id' }
   | { t: 'ref'; to: RefTarget }
@@ -29,6 +31,7 @@ export const str = (re?: RegExp): Schema => (re ? { t: 'str', re } : { t: 'str' 
 export const int = (min?: number, max?: number): Schema => ({ t: 'int', ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) });
 export const num: Schema = { t: 'num' };
 export const bool: Schema = { t: 'bool' };
+export const json: Schema = { t: 'json' };
 export const lit = (...values: (string | number | boolean)[]): Schema => ({ t: 'lit', values });
 export const id: Schema = { t: 'id' };
 export const ref = (to: RefTarget): Schema => ({ t: 'ref', to });
@@ -76,7 +79,16 @@ function describe(s: Schema): string {
       return 'a number';
     case 'bool':
       return 'a boolean';
+    case 'json':
+      return 'a JSON value';
   }
+}
+
+function isJson(v: unknown): boolean {
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (Array.isArray(v)) return v.every(isJson);
+  return typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every(isJson);
 }
 
 /**
@@ -93,6 +105,8 @@ export function validate(s: Schema, v: unknown, path = ''): void {
 /** Whether `v` passes `s`: `explain` without paths or errors. */
 function valid(s: Schema, v: unknown): boolean {
   switch (s.t) {
+    case 'json':
+      return isJson(v);
     case 'str':
       return typeof v === 'string' && (!s.re || s.re.test(v));
     case 'int':
@@ -160,6 +174,9 @@ function explain(s: Schema, v: unknown, path: string): void {
       return;
     case 'bool':
       if (typeof v !== 'boolean') fail();
+      return;
+    case 'json':
+      if (!isJson(v)) fail();
       return;
     case 'lit':
       if (!s.values.includes(v as string | number | boolean)) fail();
