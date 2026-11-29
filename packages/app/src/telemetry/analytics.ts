@@ -20,6 +20,7 @@ export const COOKIELESS_ID = '$posthog_cookieless';
 /** Every game event and the only properties it may carry (besides the common ones); any other property is dropped. */
 const EVENTS = {
   app_open: [],
+  demo_start: [],
   rom_import_start: ['addon'],
   rom_import_done: ['duration', 'addon'],
   game_new: [],

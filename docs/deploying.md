@@ -1,7 +1,14 @@
 # Deploying
 
 The production build is a static site: `pnpm build` writes `dist/` (about 2 MB), and `pnpm preview` serves
-it locally. It contains no game content; players import their own ROM in the browser. The landing page builds
+it locally. It contains no ROM content; players import their own ROM in the browser. What it ships:
+
+- the app (`index.html`, `assets/` with content-hashed names, cached for a year) and `sw.js`, the service
+  worker, which caches the app at install;
+- the **demo** (`demo/<hash>/`): an original base pack for visitors without a ROM ("Play the demo" on the ROM
+  page, `/?demo`), copied from its pack folder by `tools/demo-pack.ts` with a `files.json` list, the folder named
+  by a hash of its files (immutable, cached for a year). The service worker caches it only once it is played.
+  `pnpm perf --bundle` measures it (`demo.gzipKB`). The landing page builds
 separately with `pnpm site:build` (`site/dist`, see `site/README.md`).
 
 **Vercel:** import the repository; `vercel.json` sets the pnpm install, the build, the `dist` output and cache

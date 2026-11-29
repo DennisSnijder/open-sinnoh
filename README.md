@@ -25,6 +25,9 @@ in any modern browser on desktop and phone, with keyboard, gamepad or touch, and
 You choose a dump of a cartridge you own; the importer converts it inside your browser, and the result and
 your saves stay on your device.
 
+**Try it without a ROM:** "Play the demo" on the ROM page runs a short original adventure made for
+OpenSinnoh, with its own saves.
+
 ## Status
 
 Beta. The whole of Pokémon Platinum is playable on real game data, from the new game to the Elite Four, the

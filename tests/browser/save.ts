@@ -6,16 +6,16 @@
 import { expect, type Page } from '@playwright/test';
 import { pageStrings } from './words.ts';
 
-/** Whether the app's save slot holds a save (without creating the database, which the app creates itself). */
-export function hasSave(page: Page): Promise<boolean> {
-  return page.evaluate(async () => {
+/** Whether the app's save slot holds a save (without creating the database, which the app creates itself); the demo's is `main:<its id>`. */
+export function hasSave(page: Page, slot = 'main'): Promise<boolean> {
+  return page.evaluate(async (slot) => {
     if (!(await indexedDB.databases()).some((d) => d.name === 'lantern-nds-saves')) return false;
     return new Promise<boolean>((resolve, reject) => {
       const open = indexedDB.open('lantern-nds-saves');
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
-        const get = db.transaction('saves').objectStore('saves').get('main');
+        const get = db.transaction('saves').objectStore('saves').get(slot);
         get.onerror = () => reject(get.error);
         get.onsuccess = () => {
           db.close();
@@ -23,15 +23,15 @@ export function hasSave(page: Page): Promise<boolean> {
         };
       };
     });
-  });
+  }, slot);
 }
 
-/** Normal play, an idle field: the start menu's SAVE, YES, then the confirmation is dismissed. */
-export async function saveGame(page: Page): Promise<void> {
+/** Normal play, an idle field: the start menu's SAVE, YES, then the confirmation is dismissed (into `slot`). */
+export async function saveGame(page: Page, slot = 'main'): Promise<void> {
   await page.getByRole('button', { name: (await pageStrings(page)).aria.hud.menu, exact: true }).click();
   await page.locator('[data-screen="start-menu"] [data-entry="save"]').click();
   await page.locator('[data-screen="save"] [data-tap="yes"]').click();
-  await expect.poll(() => hasSave(page)).toBe(true);
+  await expect.poll(() => hasSave(page, slot)).toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-screen]')).toHaveCount(0);
 }

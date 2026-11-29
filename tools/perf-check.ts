@@ -3,7 +3,7 @@
  * metrics of one section (a profile, `bundle` or `fixture`) against `perf-budgets.json`. Every budget is an upper
  * bound; a budgeted metric that was not measured fails (never passes silently).
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -55,7 +55,9 @@ const kB = (n: number) => Math.round(n / 100) / 10;
  * entry and the entry's static imports, transitively); the import worker is its own; the error-report chunk
  * (Sentry, loaded only when the player allows reports) is its own, as is the mod sandbox (QuickJS: its chunk, its Worker, the
  * Emscripten loader and the .wasm, loaded only when a mod has a Pokétch app); the game is every other JS file the app
- * can load (the lazy battle engine and the audio worklet included). gzip -9 kB.
+ * can load (the lazy battle engine and the audio worklet included). gzip -9 kB. The demo (`dist/demo`, tools/demo-pack.ts)
+ * is files the game fetches only when it is played, never JS: every one of its files, gzip -9 kB (what a first play
+ * downloads, about: images barely shrink).
  */
 export function bundleMetrics(dist: string): { metrics: Metrics; files: Record<string, number> } {
   const assets = join(dist, 'assets');
@@ -85,8 +87,11 @@ export function bundleMetrics(dist: string): { metrics: Metrics; files: Record<s
   if (eager) throw new Error(`${eager} is loaded by the ROM page: the mod sandbox must stay lazy`);
   const sum = (fs: Iterable<string>) => [...fs].reduce((n, f) => n + gz.get(f)!, 0);
   const game = [...gz.keys()].filter((f) => f.endsWith('.js') && !worker.includes(f) && !sentry.includes(f) && !sandbox.includes(f));
+  const demoFiles = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? demoFiles(join(dir, e.name)) : [join(dir, e.name)]));
+  if (!existsSync(join(dist, 'demo'))) throw new Error(`${dist} has no demo folder (tools/demo-pack.ts)`);
+  const demo = demoFiles(join(dist, 'demo')).reduce((n, f) => n + gzipSync(readFileSync(f), { level: 9 }).length, 0);
   return {
-    metrics: { 'romPage.gzipKB': kB(sum(rom)), 'game.gzipKB': kB(sum(game)), 'importWorker.gzipKB': kB(sum(worker)), 'sentry.gzipKB': kB(sum(sentry)), 'sandbox.gzipKB': kB(sum(sandbox)) },
+    metrics: { 'romPage.gzipKB': kB(sum(rom)), 'game.gzipKB': kB(sum(game)), 'importWorker.gzipKB': kB(sum(worker)), 'sentry.gzipKB': kB(sum(sentry)), 'sandbox.gzipKB': kB(sum(sandbox)), 'demo.gzipKB': kB(demo) },
     files: Object.fromEntries([...gz].sort((a, b) => b[1] - a[1]).map(([f, n]) => [`${rom.has(f) ? '[rom page] ' : ''}${f}`, kB(n)])),
   };
 }
