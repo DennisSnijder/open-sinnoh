@@ -1146,24 +1146,105 @@ export class SaveError extends Error {}
 export class NotASaveError extends SaveError {}
 /** A save written by a newer version of the game than this one. The message is for the player. */
 export class NewerSaveError extends SaveError {}
-/** A well-formed save made with a different pack set or pack versions (e.g. after toggling a mod). */
+/**
+ * A well-formed save this pack set cannot take (`validateSave`'s pack-set rule): another base pack or version, a mod
+ * at another major version, or a mod the save still uses turned off.
+ */
 export class PackMismatchError extends SaveError {
   constructor(
     message: string,
     /** `id@version` of the packs the save needs and this run does not have (or has at another version). */
     readonly needed: readonly string[] = [],
-    /** `id@version` of the packs this run has and the save was made without. */
+    /** `id@version` of the packs this run has and the save cannot take (a base pack, or a mod at another major version). */
     readonly extra: readonly string[] = [],
+    /** Where the save still uses a mod that is off (`state.player.zone (x:ZONE)`), the first few. */
+    readonly uses: readonly string[] = [],
   ) {
     super(message);
   }
 }
 
+/** What a save keeps and drops when it loads with other mods (`savePackChange`). */
+export interface PackChange {
+  /** `id@version` of the mods turned on since the save (their flags and vars start at their initial values). */
+  added: string[];
+  /** `id@version` of the mods turned off (nothing in the save refers to them). */
+  removed: string[];
+  /** `id@old→new` of the mods at another version within their major. */
+  updated: string[];
+  /** The removed mods' flags and vars the save had set, dropped. */
+  dropped: number;
+}
+
+const major = (version: string) => version.slice(0, version.indexOf('.'));
+const namespaceOf = (id: string) => id.slice(0, id.indexOf(':'));
+/** How many places a refusal names. */
+const USES_SHOWN = 3;
+
+/**
+ * The pack-set rule (docs/decisions.md, Saves): the base pack(s) as saved, exactly; a mod may be added (its flags and vars
+ * start at their initial values), updated within its major version, or removed when nothing in the save refers to its
+ * namespace: then its flags and vars are dropped, and saved objects whose event it added (a patched-in NPC) with them.
+ * Edits `state` (packs, flags, vars, objects) to the new set and says what changed; throws `PackMismatchError` otherwise.
+ * Cosmetic packs are not part of a save's identity. `state` is a current-schema state.
+ */
+export function savePackChange(state: GameState, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true; base?: string }[]): PackChange {
+  const cosmetic = new Set(packs.filter((p) => p.cosmetic).map((p) => p.id));
+  const current = packs.filter((p) => !p.cosmetic);
+  const saved = state.packs.filter((p) => !cosmetic.has(p.id));
+  const savedVersion = new Map(saved.map((p) => [p.id, p.version]));
+  const loaded = new Set(current.map((p) => p.id));
+  const at = (p: { id: string; version: string }) => `${p.id}@${p.version}`;
+  const change: PackChange = { added: [], removed: [], updated: [], dropped: 0 };
+  const needed: string[] = [];
+  const extra: string[] = [];
+  for (const p of current) {
+    const v = savedVersion.get(p.id);
+    if (v === undefined) {
+      if (p.base === undefined) extra.push(at(p));
+      else change.added.push(at(p));
+    } else if (v !== p.version) {
+      if (p.base === undefined || major(v) !== major(p.version)) {
+        needed.push(`${p.id}@${v}`);
+        extra.push(at(p));
+      } else change.updated.push(`${p.id}@${v}→${p.version}`);
+    }
+  }
+  const removed = saved.filter((p) => !loaded.has(p.id));
+  const message = () => `save was made with packs [${saved.map(at).join(', ')}], but [${current.map(at).join(', ')}] are loaded`;
+  if (needed.length || extra.length) throw new PackMismatchError(message(), [...needed, ...removed.map(at)], extra);
+  if (removed.length) {
+    const gone = new Set(removed.map((p) => p.id));
+    const keep = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !gone.has(namespaceOf(k))));
+    const flags = keep(state.flags);
+    const vars = keep(state.vars);
+    change.dropped = Object.keys(state.flags).length - Object.keys(flags).length + Object.keys(state.vars).length - Object.keys(vars).length;
+    state.flags = flags;
+    state.vars = vars;
+    // An object a mod patched into a base zone has no event without it: its saved place goes too.
+    state.objects = state.objects.filter((o) => (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId));
+    const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => gone.has(namespaceOf(u.id)));
+    if (uses.length) {
+      const inUse = removed.filter((p) => uses.some((u) => namespaceOf(u.id) === p.id));
+      throw new PackMismatchError(`${message()}; the save still uses ${inUse.map((p) => p.id).join(', ')}`, inUse.map(at), [], uses.slice(0, USES_SHOWN).map((u) => `${u.path} (${u.id})`));
+    }
+    change.removed = removed.map(at);
+  }
+  if (change.added.length || change.removed.length || change.updated.length) state.packs = current.map(({ id, version }) => ({ id, version }));
+  return change;
+}
+
 /**
  * Validates an untrusted save against the loaded packs. Throws SaveError naming the field.
- * v1–v23 saves are migrated to v24 (`migrateStateV1` … `migrateStateV23`) after validation. `packs` is the current load order; a save must have been made with the same packs and versions, cosmetic packs aside.
+ * v1–v23 saves are migrated to v24 (`migrateStateV1` … `migrateStateV23`) after validation. `packs` is the current load order;
+ * the save must fit it by the pack-set rule (`savePackChange`), and the returned state is adapted to it.
  */
-export function validateSave(input: unknown, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true }[], labels: Labels): SaveEnvelope {
+export function validateSave(input: unknown, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true; base?: string }[], labels: Labels): SaveEnvelope {
+  return checkSave(input, registries, packs, labels).env;
+}
+
+/** `validateSave`, and what the pack-set rule changed (mods added, removed, updated; flags and vars dropped). */
+export function checkSave(input: unknown, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true; base?: string }[], labels: Labels): { env: SaveEnvelope; change: PackChange } {
   if (typeof input !== 'object' || input === null || (input as { format?: unknown }).format !== 'lantern-nds-save') throw new NotASaveError('This file is not an OpenSinnoh save.');
   const version = (input as { state?: { schemaVersion?: unknown } } | null)?.state?.schemaVersion;
   if (typeof version === 'number' && version > SAVE_SCHEMA_VERSION) throw new NewerSaveError('This save was made by a newer version of OpenSinnoh. Update the app, then import it again.');
@@ -1201,20 +1282,14 @@ export function validateSave(input: unknown, registries: Registries, packs: read
   const v23 = v22 ? migrateStateV22(v22) : version === 23 ? (state as StateV23) : null;
   const env: SaveEnvelope = v23 ? { ...(input as SaveEnvelope), state: migrateStateV23(v23) } : (input as SaveEnvelope);
   // Cosmetic packs (art only) are not part of a save's identity: one made before such a pack was added, or
-  // while it was loaded, still loads. A save from before the flag may list one; it is dropped here.
-  const cosmetic = new Set(packs.filter((p) => p.cosmetic).map((p) => p.id));
-  const want = packs.filter((p) => !p.cosmetic).map((p) => `${p.id}@${p.version}`).join(', ');
-  const have = env.state.packs.filter((p) => !cosmetic.has(p.id)).map((p) => `${p.id}@${p.version}`).join(', ');
-  if (want !== have) {
-    const wanted = new Set(want ? want.split(', ') : []);
-    const had = new Set(have ? have.split(', ') : []);
-    throw new PackMismatchError(`save was made with packs [${have}], but [${want}] are loaded`, [...had].filter((p) => !wanted.has(p)), [...wanted].filter((p) => !had.has(p)));
-  }
-  for (const use of collectRefs(GAME_STATE_SCHEMA, env.state, 'state')) {
+  // while it was loaded, still loads. Mods may come and go by the pack-set rule (`savePackChange`), on a copy.
+  const adapted = structuredClone(env.state);
+  const change = savePackChange(adapted, registries, packs);
+  for (const use of collectRefs(GAME_STATE_SCHEMA, adapted, 'state')) {
     if (use.to === 'assets') continue;
     if (use.to === 'labels' ? !labels.has(use.id) : !registries[use.to].has(use.id)) throw new SaveError(`invalid save: ${use.path}: unknown ${use.to} ${use.id}`);
   }
-  return env;
+  return { env: { ...env, state: adapted }, change };
 }
 
 export function cloneState(state: GameState): GameState {

@@ -79,7 +79,7 @@ import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, useFieldItem, useRegisteredItem } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
-import { canonicalState, cloneState, encounterSeed, validateSave } from './save.ts';
+import { canonicalState, checkSave, cloneState, encounterSeed, type PackChange } from './save.ts';
 import { SoundSystem } from './sound.ts';
 import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm } from './battle-music.ts';
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
@@ -236,9 +236,10 @@ export interface Game {
   save(): SaveEnvelope;
   /**
    * Validates strictly (shape, pack set, ids) and re-enters the saved map as a loaded save (decomp
-   * FieldTask_LoadSavedGameMap). `arrival` enters it as a map change instead (the replay `warp` setup).
+   * FieldTask_LoadSavedGameMap). `arrival` enters it as a map change instead (the replay `warp` setup). Says which mods
+   * the save took on or left behind (save.ts `savePackChange`).
    */
-  load(envelope: unknown, entry?: MapEntry): void;
+  load(envelope: unknown, entry?: MapEntry): PackChange;
   /**
    * The player's CONTINUE from the title, after `load` (decomp FieldTask_LoadSavedGameMap): the roamers scatter
    * (World `continued`). Replays and their save round trips load without it.
@@ -300,7 +301,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
   const dailyRandom = newDailyRandom(fieldRng.next());
   return {
     schemaVersion: 24,
-    packs: order.map((p) => ({ ...p })),
+    packs: order.map(({ id, version }) => ({ id, version })),
     names: { ...(options?.names ?? record.names) },
     gender: options?.gender ?? record.gender,
     trainerId: trainerIdFor(seed),
@@ -1285,7 +1286,7 @@ export function createGame(options: GameOptions): Game {
       return envelope();
     },
     load(envelope, entry = 'load') {
-      const env = validateSave(envelope, registries, loaded.order, labels);
+      const { env, change } = checkSave(envelope, registries, loaded.order, labels);
       hasSave = true;
       lastSave = env;
       const next = cloneState(env.state);
@@ -1316,6 +1317,7 @@ export function createGame(options: GameOptions): Game {
           app!.journalRoll = today;
         } else openJournalPage(state, today, state.player.zone);
       }
+      return change;
     },
     onContinue() {
       world.continued();

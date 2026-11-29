@@ -198,7 +198,7 @@ export class ReplayRecorder {
     };
     game.load = (...args) => {
       r.stop('a save was loaded', game);
-      load.apply(game, args);
+      return load.apply(game, args);
     };
     r.restore = () => Object.assign(game, { battleChoose, reset, load });
     return r;

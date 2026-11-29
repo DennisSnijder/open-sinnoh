@@ -133,7 +133,7 @@ export function gameDriver(game: Game): ReplayDriver {
     tap: (id) => game.tap(id),
     snapshot: () => game.snapshot(),
     save: () => saveToJson(game.save()),
-    load: (json, entry) => game.load(saveFromJson(json), entry),
+    load: (json, entry) => void game.load(saveFromJson(json), entry),
     resetSave: () => {
       const save = game.resetSave();
       return save ? saveToJson(save) : null;
