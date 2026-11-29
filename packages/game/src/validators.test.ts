@@ -84,6 +84,28 @@ describe('record validators', () => {
     expect(refs).toContainEqual({ severity: 'error', location: 'zones fixture:TOWN cameraRegions[0].camera', message: 'unknown cameras fixture:CAM_NONE' });
   });
 
+  it('check camera bounds, the fog camera and flights (0.57.0)', () => {
+    const town = (edit: (z: Record<string, unknown>) => void) => withRecord('zones', 'fixture:TOWN', edit);
+    expect(loadGamePacks([town((z) => Object.assign(z, { cameraBounds: { x: 0, z: 0, width: 20, height: 12 }, fogCamera: 'fixture:CAM_INTERIOR' }))]).registries.zones.get('fixture:TOWN')).toMatchObject({ cameraBounds: { width: 20 }, fogCamera: 'fixture:CAM_INTERIOR' });
+    expect(load(town((z) => (z.cameraBounds = { x: 0, z: 0, width: 0, height: 12 })))).toThrow(/zones fixture:TOWN: cameraBounds\.width: expected an integer >= 1/);
+    const refs = checkReferences(loadGamePacks([town((z) => (z.fogCamera = 'fixture:CAM_NONE'))]));
+    expect(refs).toContainEqual({ severity: 'error', location: 'zones fixture:TOWN fogCamera', message: 'unknown cameras fixture:CAM_NONE' });
+    const flight = (altitude: unknown) => withRecord('movements', 'fixture:MV_GUIDE_APPROACH', (m) => ((m.steps as Record<string, unknown>[])[0]!.altitude = altitude));
+    expect(loadGamePacks([flight(64)]).registries.movements.get('fixture:MV_GUIDE_APPROACH')!.steps[0]).toMatchObject({ altitude: 64 });
+    expect(load(flight(-8))).toThrow(/movements fixture:MV_GUIDE_APPROACH: steps\[0\]\.altitude: expected an integer >= 0/);
+  });
+
+  it("check a mod's trainer (0.57.0): its own approach needs its defeated flag; one that spots the player needs its approach", () => {
+    const own = (edit: (t: Record<string, unknown>) => void) => withRecord('trainers', 'fixture:TRAINER_HIKER', (t) => {
+      delete t.sourceIndex;
+      edit(t);
+    });
+    expect(load(own((t) => (t.approach = 'fixture:Trainer_Hiker')))).toThrow(/trainers fixture:TRAINER_HIKER: .*approach needs defeatedFlag/);
+    const hiker = (edit: (t: Record<string, unknown>) => void) => checkReferences(loadGamePacks([own(edit)])).filter((d) => d.location.startsWith('zones fixture:ROUTE_E object'));
+    expect(hiker(() => {})).toEqual([{ severity: 'error', location: 'zones fixture:ROUTE_E object 0', message: 'fixture:TRAINER_HIKER spots the player (trainerType 1) but has no approach script' }]);
+    expect(hiker((t) => Object.assign(t, { approach: 'fixture:Trainer_Hiker', defeatedFlag: 'fixture:FLAG_TRAINER_HIKER' }))).toEqual([]);
+  });
+
   it('check mod Pokétch apps (0.54.0): a short name, a .js code file, ui2d sheets, a flag and zones by ref', () => {
     const mod = (edit: (r: Record<string, unknown>) => void) => {
       const pack = structuredClone(readPack('demo-mod'));

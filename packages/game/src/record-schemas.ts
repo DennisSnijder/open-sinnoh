@@ -235,6 +235,8 @@ const zone = obj({
   music: obj({ day: nullable(ref('sequences')), night: nullable(ref('sequences')) }),
   altMusic: opt(obj({ flag: ref('flags'), music: ref('sequences') })),
   cameraRegions: opt(arr(obj({ x: int(0), z: int(0), width: int(1), height: int(1), camera: ref('cameras'), blend: int(1, 120) }))),
+  cameraBounds: opt(obj({ x: int(0), z: int(0), width: int(1), height: int(1) })),
+  fogCamera: opt(ref('cameras')),
   noFishing: opt(bool),
   feebas: opt(obj({ species: ref('species'), tiles: arr(int(0, 0xffff)) })),
   flags: obj({ bike: bool, running: bool, escapeRope: bool, fly: bool }),
@@ -995,7 +997,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     emotes: arr(ref('sprites')),
     emoteFrames: arr(obj({ frame: int(0), ticks: int(0, 255) })),
   }),
-  movements: obj({ id, steps: arr(obj({ op: str(/^[a-z0-9][a-z0-9_]*$/), count: int(1) })) }),
+  movements: obj({ id, steps: arr(obj({ op: str(/^[a-z0-9][a-z0-9_]*$/), count: int(1), altitude: opt(int(0, 1024)) })) }),
   texts: obj({ id, text: str() }, (v) => {
     try {
       parseTextMarkup(v.text as string);
@@ -1034,7 +1036,10 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     encounterBgm: opt(ref('sequences')),
     className: ref('texts'),
     messages: dict(str(/^[a-z][a-zA-Z0-9]*$/), ref('texts')),
+    defeatedFlag: opt(ref('flags')),
+    approach: opt(label),
   }, (v) => {
+    if (v.approach !== undefined && v.defeatedFlag === undefined) return 'approach needs defeatedFlag (the flag it sets once the trainer is beaten)';
     const row = v.rematches as (string | null)[] | undefined;
     return row && (row.length < 1 || row.length > 6 || row[0] !== v.id || row.at(-1) === null) ? 'rematches must have 1–6 tiers, begin with this trainer and end with a populated tier' : undefined;
   }),
