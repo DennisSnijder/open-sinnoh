@@ -301,7 +301,7 @@ test('picker shows without an import; Options > DATA exports and toggles the dem
   // Options > DATA: the save file's actions and the mods; no ROM actions without an imported ROM.
   await openOptionsData(page);
   const data = page.locator('[data-screen="options"]');
-  expect(await data.locator('[data-setting]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-setting')))).toEqual(['exportSave', 'importSave', 'suspend', 'mod/demo-mod']);
+  expect(await data.locator('[data-setting]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-setting')).filter((id) => id !== 'installModFolder'))).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', 'mod/demo-mod']);
   const [download] = await Promise.all([page.waitForEvent('download'), data.locator('[data-setting="exportSave"] .options-value').click()]);
   expect(download.suggestedFilename()).toMatch(/^opensinnoh-save-.*\.json$/);
 
