@@ -899,6 +899,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until
   original geometry exists (docs/research/modding-1.md, M5).
+- **The no-ROM demo is a second original base pack, generated like the fixture.** `packs/demo` (id `demo`) is content
+  shaped for play, so the fixture stays stable for tests; `tools/demo/build-demo-pack.ts` writes it, reusing the
+  fixture's writers (glTF, PNG, font, door, battle texts, menus' art, UI words). Maps are painted on a 32×32 character
+  canvas (`tools/demo/tiles.ts`) that yields both the tile bytes and the model, so collision and looks cannot drift;
+  outdoor land is lit (normals and white vertex colours) so the area light's schedule gives morning, evening and night.
+  Deep woods draw a flat forest roof instead of trees, and every map edge a roof skirt, so the camera never sees the
+  void and the models stay about 1 MB. Like the fixture it carries none of Platinum's system vars
+  (`FIELD_SYSTEMS_OPTIONAL_IN`). One language (English), as packs are; a German translation would be a mod replacing
+  its texts, or per-language texts in the pack format.
 
 ## Testing
 
