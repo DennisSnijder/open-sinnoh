@@ -32,7 +32,6 @@
     "check": "node tools/check.ts",
     "opensinnoh": "tsx packages/cli/src/index.ts",
     "fixtures": "tsx tools/fixtures/build-fixture-pack.ts",
-    "build:poketch-apps": "tsx tools/build-poketch-apps.ts",
     "names": "tsx tools/names/generate.ts",
     "brand:assets": "tsx tools/brand-assets.ts",
     "import-local": "tsx tools/import-local.ts",

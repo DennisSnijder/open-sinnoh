@@ -842,6 +842,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   screen moves on when the shown one stops showing. Their code loads before the first tick (`Game.loadModCode`), so
   a mod app never runs late in the browser; the sandbox's WebAssembly is fetched only when a mod has an app.
 - **Removing a mod drops its Pokétch apps** with their state (as its flags), and a TV interview naming one.
+- **A mod app's `.js` is built by the CLI**: `opensinnoh build`, `dev` and `pack` strip the types of `poketch/*.ts` (an
+  app is one module with type imports only; the repo has no bundler for run-time imports), and the committed `.js` of
+  the project's packs must be those builds. `opensinnoh test` reads mod files from the pack folders, so a pack's
+  `replays/` run its apps.
 - **Camera hooks are data**: `Zone.cameraRegions` (a tile rectangle, a `cameras` preset, blend ticks), picked by the
   renderer from the player's tile; no code hook until a mod needs one. Presentation only: the simulation, saves and
   replays never see it. Chunks stay built and lit for the zone's own preset (lights are baked in view space), and a

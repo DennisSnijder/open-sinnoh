@@ -90,6 +90,12 @@ export function assetExists(ws: Workspace, ref: Id): boolean {
   return file.startsWith(dir + '/') && existsSync(file);
 }
 
+/** The text of a pack's file `<pack>:<path>` (a mod Pokétch app's code: the game's `modFiles`); throws when it is missing. */
+export function readAsset(ws: Workspace, ref: Id): string {
+  if (!assetExists(ws, ref)) throw new Error(`no file ${ref} in the packs (${[...ws.dirs.keys()].join(', ')})`);
+  return readFileSync(resolve(ws.dirs.get(ref.slice(0, ref.indexOf(':')))!, ref.slice(ref.indexOf(':') + 1)), 'utf8');
+}
+
 /** `from <file>` in a replay: a path relative to the replay that names it (or to the working directory). */
 export const fileReplayResolver: ReplayResolver = (file, base) => {
   const path = resolve(base ? dirname(resolve(base)) : process.cwd(), file);

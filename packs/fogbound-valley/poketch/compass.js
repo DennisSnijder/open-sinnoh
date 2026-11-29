@@ -1,4 +1,4 @@
-// Built from compass.ts by tools/build-poketch-apps.ts. Do not edit.
+// Built from compass.ts by `opensinnoh build`. Do not edit: change the TypeScript and build again.
 const MOD = 'fogbound-valley';
 const VALLEY = `${MOD}:FOGBOUND_VALLEY`;
 const ROUTE = 'platinum:MAP_HEADER_ROUTE_210_NORTH';

@@ -67,7 +67,7 @@ export default [
 ];
 `,
     ],
-    ['tsconfig.json', json({ extends: `${checkoutFromMod}/tsconfig.json`, include: ['scripts/**/*.ts'] })],
+    ['tsconfig.json', json({ extends: `${checkoutFromMod}/tsconfig.json`, include: ['scripts/**/*.ts', 'poketch/*.ts'] })],
     ['dev.json', json({ at: devStartOf(base) })],
     [
       'README.md',

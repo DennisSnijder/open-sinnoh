@@ -86,6 +86,7 @@ mods/my-mod/
   remove.json      records to remove (optional): [{ "registry": "...", "id": "..." }]
   scripts/*.ts     scripts in TypeScript; helpers in a subfolder (scripts/lib/)
   scripts.ir       the compiled scripts, written by `opensinnoh build`: do not edit
+  poketch/*.ts     Pokétch apps (optional), built to the .js beside each by `opensinnoh build`
   tsconfig.json    for your editor's types; not part of the mod
   dev.json         where `opensinnoh dev`'s link starts a new game; not part of the mod
   models/, sprites/, ...   your own files, named from records as `my-mod:<path>`
@@ -437,10 +438,11 @@ the order of your records; the player switches to them with the Pokétch's side 
 - The sandbox has no `Date`, no `Math.random` and no timers. Keep a seed in your state if you need chance.
 - A throw, an endless loop or a view that is not a drawable turns the app off until the game restarts, and the player
   is told why. The game itself goes on.
-- Write the app in TypeScript as one module with type imports only. `packs/fogbound-valley/poketch/compass.ts` is the
-  Mist Compass, whose needle points to the next shrine stone, and `packs/demo-mod/poketch/tally.ts` is a small one. In
-  this repository `pnpm build:poketch-apps` writes the `.js` beside each `.ts`. Ship the `.js`: installing a mod keeps
-  the `.js` files its apps name and leaves out other code.
+- Write the app in TypeScript in `poketch/<app>.ts`, as one module with type imports only.
+  `packs/fogbound-valley/poketch/compass.ts` is the Mist Compass, whose needle points to the next shrine stone, and
+  `packs/demo-mod/poketch/tally.ts` is a small one. `opensinnoh build` writes the `.js` beside each `.ts` (the record's
+  `code` names it), `dev` does on every save, and `pack` builds it and ships the `.js`: installing a mod keeps the
+  `.js` files its apps name and leaves out other code. `opensinnoh test` runs your apps in its replays.
 
 **Camera regions** are a zone field, `cameraRegions`. Each one is a tile rectangle, in the same coordinates as
 objects' `x`/`z`, with its own camera.
@@ -486,7 +488,7 @@ in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency 
 | `import <rom.nds> --output .opensinnoh-cache/platinum` | Imports your Platinum for the other commands (once per checkout; refuses a folder git would commit) |
 | `new <mod-id> [--base platinum\|fixture] [--output <dir>]` | Makes a mod that runs as it is, in `mods/<mod-id>` by default |
 | `dev <mod>...` | Serves the game with the mods and prints a link per mod with a `dev.json`; builds their scripts at start and on every save, and the game reloads the mods in place |
-| `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` |
+| `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` and the Pokétch apps' `poketch/*.ts` to `.js` |
 | `check <mod> [--all]` | Loads the mod with its base and checks every record and reference; shows the mod's findings (`--all`: every one) |
 | `eject <label> --pack <mod>` | Writes a base game label as TypeScript into the mod's `scripts/` |
 | `test <mod>` | Runs the mod's replays headless |

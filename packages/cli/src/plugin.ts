@@ -4,8 +4,8 @@
  *   GET /__opensinnoh/assets/<pack>/<path>    → a file inside that pack (AssetRef `<pack>:<path>`)
  * and sends the HMR custom event `opensinnoh:packs-changed` (`{ pack, file }`) when a pack file changes: the app
  * reloads the packs in place, where the player stands, at the next moment the game could be saved. The dev server
- * builds every pack's TypeScript scripts (`opensinnoh build`) when it starts, before it serves packs.json, and again
- * when a `scripts/**.ts` changes (the write then sends the event). While a pack's last build failed, packs.json is refused with the error:
+ * builds every pack's TypeScript scripts and Pokétch apps (`opensinnoh build`) when it starts, before it serves
+ * packs.json, and again when a `scripts/**.ts` or `poketch/*.ts` changes (the write then sends the event). While a pack's last build failed, packs.json is refused with the error:
  * its scripts.ir is stale.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import type { PackData } from '@opensinnoh/core';
 import { writeScripts } from './build-command.ts';
+import { writePoketchApps } from './poketch-build.ts';
 import { loadWorkspace } from './workspace.ts';
 
 export const PACKS_CHANGED_EVENT = 'opensinnoh:packs-changed';
@@ -116,10 +117,23 @@ export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies:
           },
         );
       };
+      // The Pokétch apps' `.js` (poketch-build.ts): a broken one is kept like a broken script build. Writing a `.js`
+      // sends the event (the watcher sees the write).
+      const buildApps = (dir: string) => {
+        try {
+          for (const js of writePoketchApps(dir)) server.config.logger.info(`opensinnoh: built ${js}`);
+          broken.delete(`${dir} poketch`);
+        } catch (e) {
+          const message = `opensinnoh: build ${dir}: ${(e as Error).message}`;
+          broken.set(`${dir} poketch`, message);
+          server.config.logger.error(message);
+        }
+      };
       const hasScripts = (dir: string) => existsSync(join(dir, 'scripts')) && readdirSync(join(dir, 'scripts')).some((f) => f.endsWith('.ts'));
       let startup: Promise<void> | null | undefined;
       const start = () => {
         if (startup === undefined) {
+          for (const dir of dirs().values()) buildApps(dir);
           const withScripts = [...dirs().values()].filter(hasScripts);
           // One at a time: each build invalidates the module graph.
           startup = withScripts.length ? withScripts.reduce((p, dir) => p.then(() => build(dir, 'built')), Promise.resolve()).then(() => void (startup = null)) : null;
@@ -131,6 +145,7 @@ export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies:
       server.watcher.on('change', (file) => {
         const [pack, dir] = [...dirs()].find(([, d]) => file.startsWith(d + sep)) ?? [];
         if (!pack || !dir) return;
+        if (file.startsWith(join(dir, 'poketch') + sep) && file.endsWith('.ts')) return buildApps(dir);
         if (!(file.startsWith(join(dir, 'scripts') + sep) && file.endsWith('.ts'))) return server.ws.send({ type: 'custom', event: PACKS_CHANGED_EVENT, data: { pack, file } });
         return build(dir, 'rebuilt');
       });

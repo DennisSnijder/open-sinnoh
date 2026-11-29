@@ -87,8 +87,10 @@ describe('opensinnoh cli', () => {
       ['hollow.replay', 'node', true, 'identical'],
       ['keeper-not-yet.replay', 'node', true, 'identical'],
       ['starter-swap.replay', 'node', true, 'identical'],
+      // The demo mod's Pokétch app runs in the sandbox, its code read from the pack folder.
+      ['tally.replay', 'node', true, 'identical'],
     ]);
-    expect(testSummary(r)).toBe('demo-mod: 5/5 replay runs passed');
+    expect(testSummary(r)).toBe('demo-mod: 6/6 replay runs passed');
     expect(JSON.parse(readFileSync(join(output, 'results.json'), 'utf8'))).toEqual(JSON.parse(JSON.stringify(r)));
     await expect(testPack({ packDir: join(PACKS, 'demo-mod'), files: [], engine: loadEngine, output })).rejects.toThrow(
       /no .replay files/,

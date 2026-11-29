@@ -115,6 +115,22 @@ until idle
     expect(town.events.objects.find((o) => o.label === 'hello-mod:Greeter')).toMatchObject({ x: 12, z: 15 });
   });
 
+  it("pack builds the mod's Pokétch app and ships its .js, not the TypeScript", async () => {
+    const dir = join(runDir, 'tally-mod');
+    cpSync(join(runDir, 'hello-mod'), dir, { recursive: true });
+    rmSync(join(dir, 'scripts/Town_Guide.ts'));
+    writeFileSync(join(dir, 'pack.json'), readFileSync(join(dir, 'pack.json'), 'utf8').replaceAll('hello-mod', 'tally-mod'));
+    writeFileSync(join(dir, 'scripts/greeter.ts'), readFileSync(join(dir, 'scripts/greeter.ts'), 'utf8').replaceAll('hello-mod', 'tally-mod'));
+    writeFileSync(join(dir, 'patches.json'), readFileSync(join(dir, 'patches.json'), 'utf8').replaceAll('hello-mod', 'tally-mod'));
+    writeFileSync(join(dir, 'data.json'), JSON.stringify({ texts: [{ id: 'tally-mod:Text_Hello', text: 'Hi' }], poketchApps: [{ id: 'tally-mod:APP_TALLY', name: 'Tally', code: 'tally-mod:poketch/tally.js' }] }));
+    mkdirSync(join(dir, 'poketch'));
+    cpSync(join(CHECKOUT, 'packs/demo-mod/poketch/tally.ts'), join(dir, 'poketch/tally.ts'));
+    const { packFile, files } = await pack(dir);
+    expect(files).toEqual(['data.json', 'pack.json', 'patches.json', 'poketch/tally.js', 'scripts.ir']);
+    expect(readFileSync(join(dir, 'poketch/tally.js'), 'utf8')).toBe(readFileSync(join(CHECKOUT, 'packs/demo-mod/poketch/tally.js'), 'utf8'));
+    expect(checkMod(zipFiles(new Uint8Array(readFileSync(packFile))), { packs: [fixture], engine: ENGINE_VERSION, bundled: [] }).assets.has('poketch/tally.js')).toBe(true);
+  });
+
   it('pack refuses a mod that does not check clean, or one with the id of a mod that comes with OpenSinnoh', async () => {
     const dir = join(runDir, 'broken');
     cpSync(join(runDir, 'hello-mod'), dir, { recursive: true });

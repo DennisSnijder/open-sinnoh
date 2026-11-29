@@ -1,5 +1,5 @@
 /**
- * `opensinnoh pack <dir> [--output file]`: builds the mod's scripts, checks it as `opensinnoh check` does and as the
+ * `opensinnoh pack <dir> [--output file]`: builds the mod's scripts and Pokétch apps, checks it as `opensinnoh check` does and as the
  * app does when a player installs it (it is a mod, its id is free, every file its records and glTF models name is in
  * it, its size), and writes `<id>-<version>.zip` (next to the mod folder by default) for Options › DATA › Install a
  * mod. The zip holds the pack's own files and the files its records name: no TypeScript, nothing else in the folder.
@@ -11,6 +11,7 @@ import { REGISTRIES } from '@opensinnoh/contracts';
 import { loadGamePacks, recordRefs } from '@opensinnoh/game';
 import { writeScripts } from './build-command.ts';
 import { checkPack } from './check.ts';
+import { writePoketchApps } from './poketch-build.ts';
 import { CHECKOUT, loadWorkspace } from './workspace.ts';
 
 /** The largest mod a player can install (the app's MAX_MOD_MB). */
@@ -36,6 +37,7 @@ function filesUnder(root: string, path: string): string[] {
 export async function packMod(packDir: string, dependencies: Record<string, string> = {}, output?: string): Promise<Packed> {
   const dir = resolve(packDir);
   if (existsSync(join(dir, 'scripts'))) await writeScripts(dir);
+  writePoketchApps(dir);
   const check = checkPack(dir, dependencies);
   const errors = check.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length) throw new Error(`${packDir} does not check clean:\n${errors.map((d) => `  ${d.location}: ${d.message}`).join('\n')}`);

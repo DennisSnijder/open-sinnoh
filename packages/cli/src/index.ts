@@ -3,7 +3,7 @@
  *   check <pack> [--all] [--dependency id=path]...      validate records and references (JSON on stdout; --all: the base's findings too)
  *   test <pack> [--browser] [--replay f]... [--seed n]   run replays headless (and through the app)
  *   import <rom> --output <git-ignored dir>              build the base pack from a ROM
- *   build <pack>                                         compile the pack's scripts/*.ts to its scripts.ir
+ *   build <pack>                                         compile scripts/*.ts to scripts.ir and poketch/*.ts to .js
  *   new <mod-id> [--base platinum|fixture] [--output d]  a ready-to-run mod folder (default mods/<mod-id>)
  *   eject <label> --pack <mod>                           a label of the mod's base as TypeScript, into its scripts/
  *   pack <mod> [--output file.zip]                       build, check and zip a mod for Options › DATA › Install a mod
@@ -11,7 +11,8 @@
  *   coverage <pack> [--zones regex]                      script ops reachable (ROM-wide, or from the zones): real, stub, unknown
  *   sweep <pack> [--zones regex] [--ticks n]             load every playable zone headless; errors and stubs per zone
  */
-import { relative, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { writeScripts } from './build-command.ts';
@@ -22,6 +23,7 @@ import { loadEngine } from './engine.ts';
 import { importRom, importSummary } from './import-command.ts';
 import { newMod } from './new-command.ts';
 import { packMod, packWarning } from './pack-command.ts';
+import { poketchAppFiles, writePoketchApps } from './poketch-build.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
 import { sweepSummary, sweepZones } from './sweep.ts';
 import { testPack, testSummary } from './test-command.ts';
@@ -105,8 +107,14 @@ export async function main(argv: readonly string[]): Promise<number> {
     case 'build': {
       const pack = args.positional[0];
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh build <pack>');
-      const r = await writeScripts(pack);
-      process.stderr.write(`wrote ${r.file} (${r.labels} labels)\n`);
+      const apps = poketchAppFiles(pack);
+      if (!existsSync(join(pack, 'scripts')) && !apps.length) throw new Error(`${pack}: nothing to build (no scripts/*.ts or poketch/*.ts)`);
+      if (existsSync(join(pack, 'scripts'))) {
+        const r = await writeScripts(pack);
+        process.stderr.write(`wrote ${r.file} (${r.labels} labels)\n`);
+      }
+      const written = writePoketchApps(pack);
+      if (apps.length) process.stderr.write(`built ${apps.length} Pokétch app${apps.length === 1 ? '' : 's'}${written.length ? `: wrote ${written.map((f) => relative(process.cwd(), f)).join(', ')}` : ' (up to date)'}\n`);
       return 0;
     }
     case 'new': {
