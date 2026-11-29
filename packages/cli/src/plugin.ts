@@ -93,6 +93,11 @@ export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies:
   return {
     name: 'opensinnoh-packs',
     configurePreviewServer: serve,
+    // A pack's files are this plugin's (the app reloads them in place): Vite neither reloads the page for them nor logs
+    // one (a script's module is in the server's graph, loaded there to build it).
+    hotUpdate({ file }) {
+      if ([...dirs().values()].some((d) => file.startsWith(d + sep))) return [];
+    },
     configureServer(server) {
       const broken = new Map<string, string>();
       // Loaded through Vite so edited modules and their imports are fresh. An error is logged and kept until the
