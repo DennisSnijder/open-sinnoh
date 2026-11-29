@@ -234,6 +234,7 @@ const zone = obj({
   weather: ref('weathers'),
   music: obj({ day: nullable(ref('sequences')), night: nullable(ref('sequences')) }),
   altMusic: opt(obj({ flag: ref('flags'), music: ref('sequences') })),
+  cameraRegions: opt(arr(obj({ x: int(0), z: int(0), width: int(1), height: int(1), camera: ref('cameras'), blend: int(1, 120) }))),
   noFishing: opt(bool),
   feebas: opt(obj({ species: ref('species'), tiles: arr(int(0, 0xffff)) })),
   flags: obj({ bike: bool, running: bool, escapeRope: bool, fly: bool }),

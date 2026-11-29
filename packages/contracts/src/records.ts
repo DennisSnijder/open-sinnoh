@@ -88,6 +88,13 @@ export interface Zone {
    * the lakes' FLAG_ALT_MUSIC_*): how a mod's zone changes its music after a quest.
    */
   altMusic?: { flag: Id; music: Id };
+  /**
+   * 0.54.0. Cameras for parts of the zone (OpenSinnoh; presentation only, never read by the simulation): while the
+   * player stands in a region's tile rectangle (zone event coordinates, like objects' x/z), the renderer blends from the
+   * zone's `camera` to the region's (a `cameras` preset) over `blend` ticks, and back when the player leaves. The first
+   * region holding the player wins.
+   */
+  cameraRegions?: { x: number; z: number; width: number; height: number; camera: Id; blend: number }[];
   /** CanUseFishingRod exclusions, resolved by the importer from header ids. */
   noFishing?: boolean;
   /** MapHeader_HasFeebasTiles: the Feebas species and the lake's fishing tiles (matrixWidth*32*z + x), from encdata_ex. */
