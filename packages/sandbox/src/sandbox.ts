@@ -9,6 +9,9 @@
  * Limits fail loudly as a `SandboxError` the caller decides on (the game turns the mod off with the reason):
  * a budget of interrupt checks per call, a memory limit per mod, a fixed stack limit and a cap on the result.
  * A failed call never breaks the host, and the sandbox stays usable unless the mod left async work behind.
+ * The budget counts QuickJS's interrupt checks, which run between bytecode instructions: a built-in function working
+ * on a huge input (a search in a long string) runs between two checks for as long as it takes. Only a sandbox in a
+ * Worker (`loadWorkerSandboxEngine`, worker-engine.ts) bounds a call's wall time.
  *
  * State: module-level variables live as long as the sandbox and are never saved. Engine APIs built on this
  * pass state in and out explicitly as JSON (`step(state, input) → state`), so the host owns it: it can be
@@ -16,24 +19,7 @@
  */
 import { newQuickJSWASMModuleFromVariant, DefaultIntrinsics, type QuickJSContext, type QuickJSHandle, type QuickJSRuntime, type QuickJSWASMModule } from 'quickjs-emscripten-core';
 import releaseSync from '@jitl/quickjs-wasmfile-release-sync';
-
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-/** A function the host exposes to the mod as `host.<name>(...args)`. A throw reaches the mod as an Error. */
-export type HostFunction = (...args: Json[]) => Json | undefined;
-
-export interface SandboxLimits {
-  /**
-   * Interrupt checks per call. QuickJS checks about every 10,000 loop iterations or calls; one check is
-   * roughly 0.4 ms of busy code on a 2022 laptop. The count is exact and the same on every run.
-   */
-  budget: number;
-  /** The mod's QuickJS heap, in bytes. */
-  memoryBytes: number;
-  /** The longest result, in characters of its JSON. */
-  resultChars: number;
-}
-
-export const DEFAULT_LIMITS: Readonly<SandboxLimits> = { budget: 50, memoryBytes: 8 << 20, resultChars: 256 * 1024 };
+import { DEFAULT_LIMITS, SandboxError, type Json, type Sandbox, type SandboxEngine, type SandboxErrorKind, type SandboxLimits, type SandboxOptions } from './api.ts';
 
 /**
  * QuickJS's own stack limit. Its frames run on the host's stack, which ends at about 1 MB in Node and
@@ -41,66 +27,6 @@ export const DEFAULT_LIMITS: Readonly<SandboxLimits> = { budget: 50, memoryBytes
  * WebAssembly module in an unknown state. 64 kB allows about 370 nested calls.
  */
 const STACK_BYTES = 64 * 1024;
-
-export type SandboxErrorKind =
-  /** The mod threw, or its source does not compile or load. */
-  | 'thrown'
-  /** The call used its whole budget of interrupt checks: an endless or very slow loop. */
-  | 'budget'
-  | 'memory'
-  | 'stack'
-  /** The result is not JSON or is over `resultChars`. */
-  | 'result'
-  /** The mod has no exported function of that name. */
-  | 'missing'
-  /** The mod left promise jobs behind; async code does not run in the sandbox. The sandbox stays broken. */
-  | 'async';
-
-const KIND_TEXT: Record<SandboxErrorKind, string> = {
-  thrown: 'threw',
-  budget: 'ran out of its budget (an endless or very slow loop)',
-  memory: 'ran out of memory',
-  stack: 'overflowed the stack (recursion too deep)',
-  result: 'returned a bad result',
-  missing: 'is not an exported function',
-  async: 'left async work behind (async code does not run in the sandbox)',
-};
-
-export class SandboxError extends Error {
-  override readonly name = 'SandboxError';
-  constructor(
-    readonly mod: string,
-    /** The exported function, or `<module>` while the source loads. */
-    readonly fn: string,
-    readonly kind: SandboxErrorKind,
-    readonly detail: string,
-  ) {
-    super(`mod ${mod}: ${fn} ${KIND_TEXT[kind]}: ${detail}`);
-  }
-}
-
-export interface SandboxOptions {
-  /** The mod's id, named in every error. */
-  mod: string;
-  /** The mod's code: one ES module, bundled (imports fail to load). */
-  source: string;
-  host?: Record<string, HostFunction>;
-  limits?: Partial<SandboxLimits>;
-}
-
-export interface Sandbox {
-  readonly mod: string;
-  /** The module's exported functions, sorted. */
-  readonly functions: readonly string[];
-  /** Calls an exported function. Throws `SandboxError` when the mod fails or breaks a limit. */
-  call(fn: string, ...args: Json[]): Json | undefined;
-  dispose(): void;
-}
-
-export interface SandboxEngine {
-  /** Compiles and runs the module's top level. Throws `SandboxError` (`fn` is `<module>`) when that fails. */
-  create(options: SandboxOptions): Sandbox;
-}
 
 /** Loads the WebAssembly engine (the one asynchronous step); sandboxes are then created and called synchronously. */
 export async function loadSandboxEngine(): Promise<SandboxEngine> {
@@ -156,6 +82,8 @@ const BOOTSTRAP = `(function (hostCall, hostNamesJson, resultChars) {
   defineProperty(globalThis, 'host', { value: freeze(host) });
   defineProperty(Math, 'random', { value: () => { throw new Error_('Math.random is not available in the sandbox: keep a seed in your state'); } });
   return {
+    // Runs until QuickJS's next interrupt check, which then counts a full 10,000 again (see QuickJsSandbox.restart).
+    drain: () => { for (;;) {} },
     functions: (ns) => stringify(keys(ns).filter((k) => typeof ns[k] === 'function')),
     call: (ns, name, argsJson) => {
       const r = ns[name](...parse(argsJson));
@@ -171,6 +99,8 @@ const BOOTSTRAP = `(function (hostCall, hostNamesJson, resultChars) {
       return json;
     },
     describe: (e) => {
+      // QuickJS throws null when it runs out of memory while making the out-of-memory error itself.
+      if (e === null) return stringify(['memory', 'out of memory (or the mod threw null)']);
       if (!(e instanceof Error_)) return stringify(['thrown', 'a non-Error value: ' + String_(e)]);
       const kind = e instanceof ResultError ? 'result'
         : e instanceof InternalError_ && e.message === 'out of memory' ? 'memory'
@@ -191,10 +121,12 @@ class QuickJsSandbox implements Sandbox {
   private readonly runtime: QuickJSRuntime;
   private readonly vm: QuickJSContext;
   private readonly handles: QuickJSHandle[] = [];
-  private readonly entry: { call: QuickJSHandle; describe: QuickJSHandle };
+  private readonly entry: { call: QuickJSHandle; describe: QuickJSHandle; drain: QuickJSHandle };
   private readonly namespace: QuickJSHandle;
   /** Interrupt checks so far in this call. */
   private checks = 0;
+  /** `restart` runs: the next interrupt check stops the drain. */
+  private draining = false;
   private broken: SandboxError | undefined;
 
   constructor(quickjs: QuickJSWASMModule, options: SandboxOptions) {
@@ -203,7 +135,7 @@ class QuickJsSandbox implements Sandbox {
     this.runtime = quickjs.newRuntime();
     this.runtime.setMemoryLimit(this.limits.memoryBytes);
     this.runtime.setMaxStackSize(STACK_BYTES);
-    this.runtime.setInterruptHandler(() => ++this.checks > this.limits.budget);
+    this.runtime.setInterruptHandler(() => this.draining || ++this.checks > this.limits.budget);
     // Date is left out (no clock); Promise stays because QuickJS evaluates modules through it.
     this.vm = this.runtime.newContext({ intrinsics: { ...DefaultIntrinsics, Date: false } });
     try {
@@ -219,8 +151,8 @@ class QuickJsSandbox implements Sandbox {
       const bootstrap = this.keep(this.internal(vm.evalCode(BOOTSTRAP, '<sandbox>')));
       const names = this.keep(vm.newString(JSON.stringify(Object.keys(host))));
       const entry = this.keep(this.internal(vm.callFunction(bootstrap, vm.undefined, hostCall, names, this.keep(vm.newNumber(this.limits.resultChars)))));
-      this.entry = { call: this.keep(vm.getProp(entry, 'call')), describe: this.keep(vm.getProp(entry, 'describe')) };
-      this.checks = 0;
+      this.entry = { call: this.keep(vm.getProp(entry, 'call')), describe: this.keep(vm.getProp(entry, 'describe')), drain: this.keep(vm.getProp(entry, 'drain')) };
+      this.restart();
       this.namespace = this.keep(this.unwrap(MODULE, vm.evalCode(options.source, `${options.mod}.js`, { type: 'module' })));
       const state = vm.getPromiseState(this.namespace);
       if (!(state.type === 'fulfilled' && state.notAPromise)) {
@@ -241,7 +173,7 @@ class QuickJsSandbox implements Sandbox {
     if (this.broken) throw this.broken;
     if (!this.functions.includes(fn)) throw new SandboxError(this.mod, fn, 'missing', `the module exports ${this.functions.length ? this.functions.join(', ') : 'no functions'}`);
     const vm = this.vm;
-    this.checks = 0;
+    this.restart();
     const name = vm.newString(fn);
     const argsJson = vm.newString(JSON.stringify(args));
     const result = vm.callFunction(this.entry.call, vm.undefined, this.namespace, name, argsJson);
@@ -261,6 +193,20 @@ class QuickJsSandbox implements Sandbox {
     for (const h of this.handles.splice(0)) if (h.alive) h.dispose();
     if (this.vm.alive) this.vm.dispose();
     if (this.runtime.alive) this.runtime.dispose();
+  }
+
+  /**
+   * A fresh budget. QuickJS counts down 10,000 instructions between interrupt checks, across calls, and offers no
+   * way to reset the count: running the drain loop until the next check restarts it at a full 10,000, so a call's
+   * budget never depends on the calls before it. Costs at most 10,000 empty loop iterations (tens of µs).
+   */
+  private restart(): void {
+    this.draining = true;
+    const r = this.vm.callFunction(this.entry.drain, this.vm.undefined);
+    this.draining = false;
+    if (r.error) r.error.dispose();
+    else r.value.dispose();
+    this.checks = 0;
   }
 
   private keep(handle: QuickJSHandle): QuickJSHandle {
@@ -284,7 +230,7 @@ class QuickJsSandbox implements Sandbox {
     let kind: SandboxErrorKind = 'thrown';
     let detail = 'the error could not be read';
     // A fresh budget for reading the error: a getter on it is mod code too.
-    this.checks = 0;
+    this.restart();
     const described = this.vm.callFunction(this.entry.describe, this.vm.undefined, error);
     if (!described.error) {
       [kind, detail] = JSON.parse(this.vm.getString(described.value)) as [SandboxErrorKind, string];

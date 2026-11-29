@@ -105,8 +105,17 @@ const sentryMaps: PluginOption[] = uploadMaps
   ? [(await import('@sentry/vite-plugin')).sentryVitePlugin({ authToken: SENTRY_AUTH_TOKEN, org: SENTRY_ORG, project: SENTRY_PROJECT, release: { name: release }, sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map'] }, telemetry: false })]
   : [];
 
+/**
+ * Cross-origin isolation, as vercel.json serves the app: the mod sandbox's Worker answers the page through a
+ * SharedArrayBuffer, which only an isolated page has (packages/sandbox worker-engine.ts). Everything the app loads is
+ * its own, so `require-corp` costs nothing.
+ */
+const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+
 // The app lives in packages/app; index.html and public/ sit at the root. Workers are ES modules.
 export default defineConfig({
+  server: { headers: isolated },
+  preview: { headers: isolated },
   plugins: [trimBattleSim(), devCheckpoints(), splash(),thirdPartyNotices(), precache(), ...sentryMaps],
   worker: { format: 'es' },
   // The dev server pre-bundles what the app's page imports, scanned from index.html only (site/ is its own Vite
