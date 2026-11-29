@@ -231,10 +231,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let startingRecording = false;
   // A recording runs on the replay's frozen clock, set before the reset creates the new state (its startDate).
   const sessionClock = import.meta.env.DEV && opts.clock ? () => (startingRecording || (recorder && !recorder.stopped) ? DEFAULT_CLOCK : opts.clock!()) : opts.clock;
+  /** Mod app notices from before the UI is up (a sandbox that did not load while the game opened). */
+  const earlyNotices: string[] = [];
   const open = async (withMods: readonly string[], seed: number) => {
     const s = await createSession(await source.load(withMods), source.assets, mainCanvas, seed, storedNewGame, device, sessionClock, (app, e, saved) => {
       console.error(`mod Pokétch app ${app.id} is off:`, e);
-      if (ui) ui.notice((saved ? S.mods.appOff : S.mods.appStopped)(app.name, e.message));
+      const text = (saved ? S.mods.appOff : S.mods.appStopped)(app.name, e.message);
+      if (ui) ui.notice(text);
+      else earlyNotices.push(text);
     });
     // Replays print at the default speed; the player's stored text speed applies otherwise.
     if (!opts.replay) s.game.textSpeed = device.options().textSpeed as TextSpeedOption;
@@ -1160,6 +1164,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   refreshMods().catch((e: Error) => ui!.notice(S.game.modsUnreadable(e.message)));
   if (newGameProblem) ui.notice(newGameProblem);
   if (modsProblem) ui.notice(modsProblem);
+  for (const text of earlyNotices.splice(0)) ui.notice(text);
 
   /** The setup's questions not yet answered on this device and where each answer is kept (title/setup.ts). */
   const setupDeps = () => {
