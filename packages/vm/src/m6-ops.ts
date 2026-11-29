@@ -62,7 +62,7 @@ export function m6Handlers(r: Runner): Record<string, Handler> {
      */
     draw_pokemon_preview: (t, _c, a) => {
       if (r.ui.pokemonPreview) throw new Error('draw_pokemon_preview: a preview is already shown');
-      const species = r.source('species', r.val(t, a[0]))!;
+      const species = r.record(t, a[0], 'species');
       r.ui.pokemonPreview = { ...POKEMON_PREVIEW, species, female: r.val(t, a[1]) === GENDER_FEMALE };
       markSeen(r.state, species, null);
       return 'continue';

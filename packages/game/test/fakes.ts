@@ -329,6 +329,7 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     talkToFollower: () => null,
     followerTalkPose: () => fail('follower talk'),
     followerBubble: () => fail('follower talk'),
+    partyFollowerMovement: () => fail('party follower movement'),
   };
   return world;
 };

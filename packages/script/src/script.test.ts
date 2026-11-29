@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseIR, printIR } from '@opensinnoh/core';
 import quest from '../examples/quest.ts';
 import { generateOps, OPS_FILE } from '../tools/gen-ops.ts';
-import { compile, encounter, eq, flag, ge, item, label, movement, ne, not, species, test, text, variable, type Body, type Script } from './index.ts';
+import { compile, encounter, eq, flag, ge, item, label, map, movement, ne, not, species, test, text, trainer, variable, type Body, type Script } from './index.ts';
 
 const ir = (...defs: Parameters<typeof compile>[0]) => printIR(compile(defs));
 /** One label's IR body (indented lines after the header). */
@@ -198,6 +198,21 @@ describe('script builder', () => {
     // @ts-expect-error no such op
     expect(bad((s) => s.lockAl())).toThrow('s.lockAl is not a function');
     expect(() => text('Text_1' as 'x:y')).toThrow('text("Text_1"): expected an id like "my-mod:NAME"');
+  });
+
+  it('a record ref goes only where the VM resolves one, of its kind (vm REF_OPERANDS)', () => {
+    const bad = (b: (s: Script) => void) => () => label('x:L', b);
+    expect(body((s) => (s.warp(map('x:ZONE'), 0, V, 2, 0), s.playCry(species('x:SPECIES_A'), 0), s.playTrainerEncounterBgm(trainer('x:TRAINER_A')), s.end()))).toBe(
+      lines('x:L::', 'warp map(x:ZONE), 0, var(x:VAR_A), 2, 0', 'play_cry species(x:SPECIES_A), 0', 'play_trainer_encounter_bgm trainer(x:TRAINER_A)', 'end'),
+    );
+    // @ts-expect-error a species where a zone goes
+    expect(bad((s) => s.warp(species('x:SPECIES_A'), 0, 1, 1, 0))).toThrow('x:L: warp operand 1: expected var(...) or map(...), got species(x:SPECIES_A)');
+    // @ts-expect-error an operand that names no record
+    expect(bad((s) => s.warp(map('x:ZONE'), 0, item('x:ITEM_A'), 1, 0))).toThrow('warp operand 3: expected var(...), got item(x:ITEM_A)');
+    // A record's number for the common scripts: any record kind, nothing else.
+    expect(body((s) => (s.opensinnohSetVarFromRecord(V, item('x:ITEM_A')), s.end()))).toBe(lines('x:L::', 'opensinnoh_set_var_from_record var(x:VAR_A), item(x:ITEM_A)', 'end'));
+    // @ts-expect-error a var is no record
+    expect(bad((s) => s.opensinnohSetVarFromRecord(V, W))).toThrow('expected map(...) or species(...) or item(...) or trainer(...), got var(x:VAR_B)');
   });
 
   it('fails loudly on a label that runs past its end, unreachable commands and duplicate labels', () => {

@@ -83,6 +83,11 @@ export interface Zone {
   weather: Id;
   /** The zone's BGM by day and by night (decomp MapHeader day/night music ids; `sequences`), null for none. */
   music: { day: Id | null; night: Id | null };
+  /**
+   * 0.52.0. Music in place of `music`, day and night, while a flag is set (decomp SystemFlag_GetAltMusicForHeader,
+   * the lakes' FLAG_ALT_MUSIC_*): how a mod's zone changes its music after a quest.
+   */
+  altMusic?: { flag: Id; music: Id };
   /** CanUseFishingRod exclusions, resolved by the importer from header ids. */
   noFishing?: boolean;
   /** MapHeader_HasFeebasTiles: the Feebas species and the lake's fishing tiles (matrixWidth*32*z + x), from encdata_ex. */
@@ -953,6 +958,8 @@ export interface StaticEncounter {
   ivs?: import('@opensinnoh/core').Stats;
   shiny?: true;
   legendary?: true;
+  /** 0.52.0. The battle music (a `sequences` id) instead of the one by species (decomp EncEffects_BGM). */
+  music?: Id;
 }
 
 /** A trainer's party member: core `TrainerMonData` (PID and OT id derived by the importer, as the DS does) and the ball seal. */

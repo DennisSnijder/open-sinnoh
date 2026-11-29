@@ -23,7 +23,7 @@ export interface Label extends LabelRef {
 
 const TERMINATORS = new Set(['end', 'go_to', 'return']);
 const MAX = { u8: 0xff, u16: 0xffff, u32: 0xffffffff } as const;
-const VALUE_KINDS: readonly RefKind[] = ['var', 'map', 'species', 'item', 'trainer'];
+const RECORD_KINDS: readonly RefKind[] = ['map', 'species', 'item', 'trainer'];
 
 const show = (a: unknown) => (typeof a === 'object' && a !== null && 'kind' in a && 'id' in a ? `${String(a.kind)}(${String(a.id)})` : JSON.stringify(a));
 
@@ -50,7 +50,14 @@ function operand(a: unknown, kind: OperandKind, where: string): Arg {
       throw new Error(`${where}: expected a condition (${CONDITIONS.join(', ')}), got ${show(a)}`);
     case 'value':
     case '...value':
-      return typeof a === 'number' ? int(a, MAX.u16, where) : refArg(a, VALUE_KINDS, where);
+      return typeof a === 'number' ? int(a, MAX.u16, where) : refArg(a, ['var'], where);
+    case 'value:map':
+    case 'value:species':
+    case 'value:item':
+    case 'value:trainer':
+      return typeof a === 'number' ? int(a, MAX.u16, where) : refArg(a, ['var', kind.slice('value:'.length) as RefKind], where);
+    case 'record':
+      return refArg(a, RECORD_KINDS, where);
     default:
       return refArg(a, [kind], where);
   }

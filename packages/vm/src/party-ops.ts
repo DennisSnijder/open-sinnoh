@@ -91,14 +91,15 @@ export function partyHandlers(r: Runner): Record<string, Handler> {
       const ok = party().length < PARTY_SIZE;
       if (ok) {
         const s = r.record(t, a[0], 'species');
-        const held = val(t, a[2]);
+        // The held item: an item ref, or its number (0: none).
+        const held = a[2]?.kind === 'item' ? r.record(t, a[2], 'items') : val(t, a[2]) ? item(val(t, a[2])) : null;
         const m = createRandomPokemon(dex(), r.rngSource(), {
           species: s,
           level: val(t, a[1]),
           trainer: { otId: state().trainerId, otName: state().names.player, otGender: state().gender },
           ball: newGameRecord(r.registries).pokeBall,
           met: { zone: state().player.zone, level: val(t, a[1]), date: null },
-          heldItem: held ? item(held) : null,
+          heldItem: held,
         });
         party().push(m);
         // Decomp Pokemon_GiveMonFromScript → SaveData_UpdateCatchRecords: the first catch of a species scores, the Pokédex, the Pokétch history.

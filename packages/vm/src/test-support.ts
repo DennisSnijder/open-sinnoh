@@ -127,6 +127,9 @@ export class FakeField implements FieldHost {
   movementDone(target: number | 'all'): boolean {
     return target === 'all' ? this.moving.size === 0 : !this.moving.has(target);
   }
+  partyFollowerMovement(movement: Id): void {
+    this.calls.push(`partyFollowerMovement ${movement}`);
+  }
   private log = (name: string) => (...args: unknown[]) => void this.calls.push([name, ...args].join(' '));
   lockAll = this.log('lockAll');
   releaseAll = this.log('releaseAll');

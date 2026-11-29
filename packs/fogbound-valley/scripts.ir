@@ -37,7 +37,7 @@ fogbound-valley:Route210North_Elder/3::
   call label(fogbound-valley:Compass_Return)
   message text(fogbound-valley:Text_ElderGift)
   wait_button
-  set_var_from_value var(platinum:VAR_0x8004), 311
+  opensinnoh_set_var_from_record var(platinum:VAR_0x8004), item(platinum:ITEM_DRACO_PLATE)
   set_var_from_value var(platinum:VAR_0x8005), 1
   call_common_script label(platinum:CommonScript_AddItemQuantityNoLineFeed)
   set_var_from_value var(fogbound-valley:VAR_FOGBOUND_QUEST), 7
@@ -309,8 +309,9 @@ fogbound-valley:FogboundValley_StoneDawn/3::
   end
 
 fogbound-valley:FogboundValley_Finale::
-  play_cry 149, 0
+  play_cry species(platinum:SPECIES_DRAGONITE), 0
   wait_cry
+  opensinnoh_party_follower_movement movement(fogbound-valley:MV_FollowerStartled)
   scr_cmd_29f 1
   apply_movement 255, movement(fogbound-valley:MV_Exclaim)
   wait_movement
@@ -350,10 +351,12 @@ fogbound-valley:FogboundValley_Finale/2::
   wait_movement
   fade_screen 2, 1, 0, 1
   wait_fade_screen
+  clear_flag flag(fogbound-valley:FLAG_HIDE_DRAGONITE)
+  add_object 6
   fade_screen 8, 2, 1, 1
   wait_fade_screen
-  draw_pokemon_preview 149, 0
-  play_cry 149, 0
+  draw_pokemon_preview species(platinum:SPECIES_DRAGONITE), 0
+  play_cry species(platinum:SPECIES_DRAGONITE), 0
   wait_cry
   message text(fogbound-valley:Text_DragonDescends)
   wait_button
@@ -384,8 +387,8 @@ fogbound-valley:FogboundValley_Pond/1::
   wait_fade_screen
   fade_screen 8, 2, 1, 1
   wait_fade_screen
-  draw_pokemon_preview 149, 0
-  play_cry 149, 0
+  draw_pokemon_preview species(platinum:SPECIES_DRAGONITE), 0
+  play_cry species(platinum:SPECIES_DRAGONITE), 0
   wait_cry
   message text(fogbound-valley:Text_DragonDescends)
   wait_button
@@ -404,7 +407,7 @@ fogbound-valley:FogboundValley_Pond/3::
   end
 
 fogbound-valley:Dragonite_Battle::
-  start_legendary_battle species(platinum:SPECIES_DRAGONITE), 50
+  opensinnoh_static_battle encounter(fogbound-valley:DRAGONITE)
   get_battle_result var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 2
   go_to_if "eq", label(fogbound-valley:Dragonite_Battle/1)
@@ -441,7 +444,10 @@ fogbound-valley:Dragonite_Battle/4::
   go_to label(fogbound-valley:Dragonite_Battle/5)
 
 fogbound-valley:Dragonite_Battle/5::
+  remove_object 6
+  set_flag flag(fogbound-valley:FLAG_HIDE_DRAGONITE)
   set_var_from_value var(fogbound-valley:VAR_FOGBOUND_QUEST), 6
+  set_flag flag(fogbound-valley:FLAG_VALLEY_CALM)
   set_flag flag(fogbound-valley:FLAG_HIDE_CORWIN_VALLEY)
   clear_flag flag(fogbound-valley:FLAG_HIDE_CORWIN_ROUTE_210)
   play_se 2121
@@ -457,7 +463,7 @@ fogbound-valley:FogboundValley_Grunt::
   play_se 1500
   lock_all
   face_player
-  play_trainer_encounter_bgm 416
+  play_trainer_encounter_bgm trainer(fogbound-valley:TRAINER_GALACTIC_GRUNT_FOGBOUND_VALLEY)
   message text(fogbound-valley:Text_GruntIntro)
   show_yes_no_menu var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 0

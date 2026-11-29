@@ -35,7 +35,7 @@ export default [
           line(s, t('Text_ElderThanks'));
           s.call(COMPASS_RETURN);
           line(s, t('Text_ElderGift'));
-          s.setVarFromValue(pv('VAR_0x8004'), DRACO_PLATE);
+          s.opensinnohSetVarFromRecord(pv('VAR_0x8004'), DRACO_PLATE);
           s.setVarFromValue(pv('VAR_0x8005'), 1);
           s.callCommonScript(label('platinum:CommonScript_AddItemQuantityNoLineFeed'));
           s.setVarFromValue(QUEST, Q.REWARDED);

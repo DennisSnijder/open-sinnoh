@@ -1132,6 +1132,8 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.containment && !this.containment.done()) return false;
     if (this.fishing || this.watering || this.boat || this.lookout || this.seeker?.done() === null || this.warpState || this.ugTransit || this.ug?.busy() || this.flyTask || this.teleportTask || this.fadeAnim || this.radarTask || this.sweet || !this.avatar.idle() || this.feature?.busy()) return false;
     for (const a of this.allActors()) {
+      // The party follower is drawn only: its walks and reactions never hold the field (partyFollowerMovement).
+      if (a === this.pet.actor) continue;
       if (a.script) return false;
       if (a.motion && a.motion.source !== 'type' && !(a === this.hero && a.motion.source === 'input' && a.motion.kind !== 'walk')) return false;
     }
@@ -2239,9 +2241,21 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   movementDone(target: number | 'all'): boolean {
-    if (target === 'all') return this.allActors().every((a) => !a.script && a.motion?.source !== 'script');
+    if (target === 'all') return this.allActors().every((a) => a === this.pet.actor || (!a.script && a.motion?.source !== 'script'));
     const a = this.resolve(target);
     return !a.script && a.motion?.source !== 'script';
+  }
+
+  partyFollowerMovement(movement: Id): void {
+    const steps = this.get('movements', movement).steps;
+    for (const step of steps) {
+      const kind = parseAction(step.op)?.kind;
+      if (kind !== 'face' && kind !== 'emote' && kind !== 'onspot' && kind !== 'delay') throw new Error(`world: the party follower's movement ${movement} may only turn, emote, step on the spot or wait, not ${step.op}`);
+    }
+    const a = this.pet.actor;
+    // None out, or hidden under the player until their next step: nothing to see.
+    if (!a?.visible) return;
+    a.script = { steps, index: 0, done: 0 };
   }
 
   /** Pauses the objects present now; objects added later by the script are not paused (decomp ScrCmd_LockAll). */

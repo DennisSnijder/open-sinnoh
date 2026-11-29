@@ -45,7 +45,7 @@ export function staticHandlers(r: Runner): Record<string, Handler> {
 
     /**
      * Engine-owned (engine-ops.ts): a pack's `staticEncounters` record, by ref only (mod records have no number), as
-     * start_wild_battle or, when `legendary`, start_legendary_battle; its set moves, held item, IVs and shininess.
+     * start_wild_battle or, when `legendary`, start_legendary_battle; its set moves, held item, IVs, shininess and music.
      */
     opensinnoh_static_battle: (t, c, a) => {
       const id = r.ref(a[0], 'encounter');
@@ -60,7 +60,7 @@ export function staticHandlers(r: Runner): Record<string, Handler> {
         ...(e.ivs ? { ivs: { ...e.ivs } } : {}),
         ...(e.shiny ? { shiny: true as const } : {}),
       };
-      return scriptBattle(r, t, c, { kind: e.legendary ? 'legendary' : 'static', trainers: [], wild: [wild] });
+      return scriptBattle(r, t, c, { kind: e.legendary ? 'legendary' : 'static', trainers: [], wild: [wild], ...(e.music ? { music: e.music } : {}) });
     },
 
     /** ScrCmd_GetBattleResult: the raw result (1–6), not cleared; TRUE. */

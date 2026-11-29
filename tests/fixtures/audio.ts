@@ -3,7 +3,7 @@ import { SoundSystem } from '@opensinnoh/game';
 import type { GameState, Registries, StubLog } from '@opensinnoh/contracts';
 
 export function fixtureAudio(registries: Registries, state: GameState, log: StubLog = { stub: () => {} }): SoundSystem {
-  return new SoundSystem({ registries, log, hour: () => 12, field: () => ({ surfing: state.playerState === 'surf', cycling: state.playerState === 'cycle' }), output: null });
+  return new SoundSystem({ registries, log, hour: () => 12, field: () => ({ surfing: state.playerState === 'surf', cycling: state.playerState === 'cycle' }), flag: (id) => state.flags[id] ?? registries.flags.get(id)!.initial, output: null });
 }
 
 /** Native numbers on our own blip/jingle records. Motor loops have no fixed end; short effects last two ticks. */
