@@ -1,0 +1,14 @@
+[
+  {
+    "registry": "zones",
+    "id": "platinum:MAP_HEADER_ROUTE_210_NORTH",
+    "operations": [
+      { "op": "test", "path": "/sourceIndex", "value": 363 },
+      {
+        "op": "add",
+        "path": "/events/objects/-",
+        "value": { "localId": 100, "sprite": "platinum:OBJ_EVENT_GFX_OLD_MAN", "movementType": 17, "trainerType": 0, "label": "fogbound-valley:Route210North_Elder", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 547, "z": 525, "y": 0 }
+      }
+    ]
+  }
+]

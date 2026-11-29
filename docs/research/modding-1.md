@@ -15,8 +15,8 @@ new map, a short quest and a scripted Dragonite encounter. The original no-ROM d
 - **Script overrides by label**: a pack binding an existing label replaces it (`overrides` lists who replaced
   whom). `packs/demo-mod` (on `fixture`) and `packs/platinum-demo` (on `platinum`) each patch two species'
   `starterSlot` and override one NPC label with a new text record.
-- **Namespaces are a convention only.** Both demo mods use their pack id (`demo-mod:Text_GuideRemix`), but the
-  loader does not check that a mod's new records live in its own namespace.
+- **Namespaces were a convention only** (before M1). Both demo mods use their pack id (`demo-mod:Text_GuideRemix`); M1
+  made the loader check that a mod's new records live in its own namespace.
 - **In the app**: original mods are bundled into the build (`app/src/bundled-mods.ts`, JSON and IR only, "assets
   are not bundled yet"); a running dev server can serve more. Options › DATA shows one ON/OFF row per mod whose
   `base` is loaded (`ui/settings.ts` `modSettings`). There is no way for a player to install a mod.
@@ -199,6 +199,18 @@ Separate from Modding 1.0. What the fixture lacks for it:
 - It falls out cheaply only in part: M3's asset serving and M4's sandbox are reused; the content is the cost.
 
 ## 4. Open questions (recommendation first)
+
+**Decided (owner):** the expansion is **The Fogbound Valley** (pack id and namespace `fogbound-valley`), a Celestic
+dragon tale. Q1: Route 210 north, opening once the Celestic Town story is over; the Dragonite around level 50 (M2).
+Q6: catchable once, never respawns, set moves and a held item. Q5: a mod can be added to an existing save and removed
+when nothing in the save refers to it. The other questions take the recommendation below.
+
+**M1 notes.** Q1: no ROM flag is named for the end of the Celestic Town story; the gate is `VAR_CELESTIC_TOWN_STATE`
+reaching 2 (Cynthia's last Celestic scene, the script that also opens Route 218). Q2: the ROM's unused maps are
+empty placeholders (blank chunks, unused Solaceon-style rooms, gates, a Galactic room), so the valley borrows
+Fullmoon Island's forest glade (`platinum:chunk/444`, area 54) for now; the chunk is one id in its matrix and can be
+swapped. The ref operands cover the ops that name a record directly (`warp`, the bag ops, `give_pokemon`,
+`buffer_item_name`, the static and trainer battles); ops that store a record's number in a var keep numbers.
 
 1. **Where the entrance goes and when it opens.** Recommended: Route 210 north (the foggy Celestic side), gated
    on the flag set after the Celestic Town story, a Dragonite at level 50, framed as a Celestic tale about a dragon

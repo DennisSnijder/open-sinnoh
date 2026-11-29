@@ -1,0 +1,12 @@
+# demo-mod: before the starter scene (VAR_SCENE 0) the keeper only says the hint line; the player stays.
+warp fixture:TOWN 20 25 up
+until idle
++1 press a
++1 release a
+until message
++0 assert text demo-mod:Text_KeeperNotYet 0
++1 press a
++1 release a
+until idle
++0 assert map fixture:TOWN
++0 assert position fixture:TOWN 20 25

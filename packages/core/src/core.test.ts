@@ -319,4 +319,27 @@ describe('packs', () => {
     ).toThrow(/species base:MOSS: hp too low/);
     expect(() => loadPacks([base], '0.2.0', noValidate)).toThrow(/needs engine/);
   });
+
+  it("a mod's new records and labels live in its namespace; it may replace and override any", () => {
+    const onBase = (extra: Partial<PackData>) => {
+      const p = pack('mod', extra, { base: '*' });
+      return { ...p, manifest: { ...p.manifest, base: 'base' } };
+    };
+    const ok = onBase({
+      registries: { species: [{ id: 'mod:EMBER', name: 'Ember', hp: 30 }, { id: 'base:MOSS', name: 'Moss II', hp: 41 }] },
+      scripts: parseIR('base:HELLO::\n  end\nmod:NEW::\n  end\n'),
+    });
+    const loaded = loadPacks([base, ok], '0.1.0', noValidate);
+    expect([...loaded.registries.species!.keys()]).toEqual(['base:MOSS', 'mod:EMBER']);
+    expect(loaded.labels.get('mod:NEW')?.pack).toBe('mod');
+    expect(() => loadPacks([base, onBase({ registries: { species: [{ id: 'base:FERN', name: 'Fern', hp: 1 }] } })], '0.1.0', noValidate)).toThrow(
+      "mod: new species record base:FERN is outside the mod's namespace (mod:…)",
+    );
+    expect(() => loadPacks([base, onBase({ registries: { species: [{ id: 'other:FERN', name: 'Fern', hp: 1 }] } })], '0.1.0', noValidate)).toThrow(/outside the mod's namespace/);
+    expect(() => loadPacks([base, onBase({ scripts: parseIR('base:NEW::\n  end\n') })], '0.1.0', noValidate)).toThrow(
+      "mod: new label base:NEW is outside the mod's namespace (mod:…)",
+    );
+    // A pack with no base (a base pack, an add-on) is not held to it.
+    expect(() => loadPacks([base, pack('addon', { registries: { species: [{ id: 'base:FERN', name: 'Fern', hp: 1 }] } }, { base: '*' })], '0.1.0', noValidate)).not.toThrow();
+  });
 });

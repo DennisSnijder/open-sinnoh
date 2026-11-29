@@ -1,0 +1,32 @@
+{
+  "texts": [
+    { "id": "fogbound-valley:Text_ElderNotYet", "text": "Celestic Town is troubled.\nUntil it is at peace again,{clear}the mist keeps its old path closed.\nCome back to me then." },
+    { "id": "fogbound-valley:Text_ElderAsk", "text": "The oldest Celestic tale tells of\na dragon that sleeps in the mist.{clear}With the town at peace, the mist\nhas parted. Will you walk in?" },
+    { "id": "fogbound-valley:Text_ElderStay", "text": "The mist has waited this long.\nIt can wait a little longer." }
+  ],
+  "vars": [{ "id": "fogbound-valley:VAR_VALLEY_STATE", "initial": 0, "scope": "saved" }],
+  "matrices": [{ "id": "fogbound-valley:MATRIX_VALLEY", "width": 1, "height": 1, "chunks": ["platinum:chunk/444"] }],
+  "zones": [
+    {
+      "id": "fogbound-valley:FOGBOUND_VALLEY",
+      "name": "Fogbound Valley",
+      "matrix": "fogbound-valley:MATRIX_VALLEY",
+      "area": "platinum:area/54",
+      "camera": "platinum:CAMERA_TYPE_ZOOMED_IN",
+      "mapType": "outdoors",
+      "follow": "allow",
+      "weather": "platinum:OVERWORLD_WEATHER_FOG",
+      "music": { "day": "platinum:SEQ_CITY04_D", "night": "platinum:SEQ_CITY04_N" },
+      "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
+      "battleBackground": "platinum:BACKGROUND_FOREST",
+      "mapScripts": { "onFrame": [] },
+      "events": {
+        "bgs": [],
+        "objects": [],
+        "warps": [],
+        "coords": [{ "label": "fogbound-valley:FogboundValley_Exit", "x": 16, "z": 21, "width": 2, "length": 1, "y": 0, "var": "fogbound-valley:VAR_VALLEY_STATE", "value": 0 }]
+      },
+      "mapPopup": { "label": 1000, "window": "platinum:ui2d/map_popups/forest", "onWarp": true }
+    }
+  ]
+}

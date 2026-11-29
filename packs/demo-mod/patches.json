@@ -12,5 +12,17 @@
     "registry": "species",
     "id": "fixture:SPECIES_MOSSLET",
     "operations": [{ "op": "replace", "path": "/starterSlot", "value": 2 }]
+  },
+  {
+    "registry": "zones",
+    "id": "fixture:TOWN",
+    "operations": [
+      { "op": "test", "path": "/name", "value": "Town" },
+      {
+        "op": "add",
+        "path": "/events/objects/-",
+        "value": { "localId": 100, "sprite": "fixture:SPRITE_HELPER", "movementType": 15, "trainerType": 0, "label": "demo-mod:Town_Keeper", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 20, "z": 24, "y": 0 }
+      }
+    ]
   }
 ]

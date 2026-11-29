@@ -66,11 +66,11 @@ export function partyHandlers(r: Runner): Record<string, Handler> {
     check_money2: (t, _c, a) => (dest(t, a[0], state().money >= val(t, a[1]) ? 1 : 0), 'continue'),
 
     // ---------------------------------------------------------------- bag
-    add_item: (t, _c, a) => (dest(t, a[2], giveItem(state(), r.registries, item(val(t, a[0])), val(t, a[1])) ? 1 : 0), 'continue'),
-    remove_item: (t, _c, a) => (dest(t, a[2], takeItem(state(), item(val(t, a[0])), val(t, a[1])) ? 1 : 0), 'continue'),
-    can_fit_item: (t, _c, a) => (dest(t, a[2], canGiveItem(state(), r.registries, item(val(t, a[0])), val(t, a[1])) ? 1 : 0), 'continue'),
-    check_item: (t, _c, a) => (dest(t, a[2], itemCount(state(), item(val(t, a[0]))) >= val(t, a[1]) ? 1 : 0), 'continue'),
-    get_item_quantity: (t, _c, a) => (dest(t, a[1], itemCount(state(), item(val(t, a[0])))), 'continue'),
+    add_item: (t, _c, a) => (dest(t, a[2], giveItem(state(), r.registries, r.record(t, a[0], 'items'), val(t, a[1])) ? 1 : 0), 'continue'),
+    remove_item: (t, _c, a) => (dest(t, a[2], takeItem(state(), r.record(t, a[0], 'items'), val(t, a[1])) ? 1 : 0), 'continue'),
+    can_fit_item: (t, _c, a) => (dest(t, a[2], canGiveItem(state(), r.registries, r.record(t, a[0], 'items'), val(t, a[1])) ? 1 : 0), 'continue'),
+    check_item: (t, _c, a) => (dest(t, a[2], itemCount(state(), r.record(t, a[0], 'items')) >= val(t, a[1]) ? 1 : 0), 'continue'),
+    get_item_quantity: (t, _c, a) => (dest(t, a[1], itemCount(state(), r.record(t, a[0], 'items'))), 'continue'),
     is_item_tmhm: (t, _c, a) => (dest(t, a[1], r.itemRecord(val(t, a[0])).tm ? 1 : 0), 'continue'),
     check_pocket_has_items: (t, _c, a) => {
       const pocket = newGameRecord(r.registries).pockets[val(t, a[0])];
@@ -90,7 +90,7 @@ export function partyHandlers(r: Runner): Record<string, Handler> {
       // Decomp Pokemon_GiveMonFromScript: random PID and IVs, the player as OT, a Poké Ball, the map as met location; party only.
       const ok = party().length < PARTY_SIZE;
       if (ok) {
-        const s = species(val(t, a[0]));
+        const s = r.record(t, a[0], 'species');
         const held = val(t, a[2]);
         const m = createRandomPokemon(dex(), r.rngSource(), {
           species: s,
@@ -198,7 +198,7 @@ export function partyHandlers(r: Runner): Record<string, Handler> {
       return 'continue';
     },
     check_party_has_species2: (t, _c, a) => {
-      const s = species(val(t, a[0]));
+      const s = r.record(t, a[0], 'species');
       dest(t, a[1], party().some((m) => !m.isEgg && m.species === s) ? 1 : 0);
       return 'continue';
     },

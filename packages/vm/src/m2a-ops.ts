@@ -56,39 +56,46 @@ export function m2aHandlers(r: Runner): Record<string, Handler> {
 
   const battle = (t: Thread, c: Context, request: BattleRequest): Result => scriptBattle(r, t, c, request);
 
+  /** A trainer operand (`Runner.record`), or null for 0 (none). */
+  const trainerOperand = (t: Thread, a: Arg | undefined): Trainer | null => {
+    if (a?.kind === 'trainer') return r.registries.trainers.get(r.record(t, a, 'trainers'))!;
+    const n = val(t, a);
+    return n === 0 ? null : trainer(n);
+  };
+
   /**
    * Decomp Encounter_NewVsTrainer: two distinct enemy trainers are a tag battle, with the partner (75) or without
    * (19); the same trainer twice is an ordinary double (3); one trainer battles alone, a double one as a double
    * (Trainer_Encounter ORs its header's doubles bit in). A partner beside an ordinary double or a single trainer
    * does not battle (only the two-enemy branch takes it).
    */
-  const trainerBattle = (t: Thread, c: Context, enemy1: number, enemy2: number, partner: number): Result => {
-    if (enemy1 === 0) throw new Error('trainer battle with no trainer');
-    if (enemy2 !== 0 && enemy1 !== enemy2) {
-      const enemies = [trainer(enemy1), trainer(enemy2)].map((x) => x.id);
-      if (partner === 0) return battle(t, c, { kind: 'trainer', trainers: enemies, wild: [], topology: 'trainer-pair' });
-      return battle(t, c, { kind: 'trainer', trainers: enemies, wild: [], topology: 'ai-partner', partner: trainer(partner).id });
+  const trainerBattle = (t: Thread, c: Context, enemy1: Trainer | null, enemy2: Trainer | null, partner: Trainer | null): Result => {
+    if (!enemy1) throw new Error('trainer battle with no trainer');
+    if (enemy2 && enemy1.id !== enemy2.id) {
+      const enemies = [enemy1.id, enemy2.id];
+      if (!partner) return battle(t, c, { kind: 'trainer', trainers: enemies, wild: [], topology: 'trainer-pair' });
+      return battle(t, c, { kind: 'trainer', trainers: enemies, wild: [], topology: 'ai-partner', partner: partner.id });
     }
-    const single = trainer(enemy1);
-    if (enemy1 === enemy2 || single.double) return battle(t, c, { kind: 'trainer', trainers: [single.id], wild: [], topology: 'double' });
-    return battle(t, c, { kind: 'trainer', trainers: [single.id], wild: [] });
+    if (enemy2 || enemy1.double) return battle(t, c, { kind: 'trainer', trainers: [enemy1.id], wild: [], topology: 'double' });
+    return battle(t, c, { kind: 'trainer', trainers: [enemy1.id], wild: [] });
   };
 
   /** Decomp ScrCmd_StartTrainerBattle: the walking partner battles too (SystemFlag_CheckHasPartner, VAR_PARTNER_TRAINER_ID). */
-  const walkingPartner = (t: Thread): number => {
-    if (!r.state.hasPartner) return 0;
+  const walkingPartner = (t: Thread): Trainer | null => {
+    if (!r.state.hasPartner) return null;
     const id = r.source('vars', VAR_PARTNER_TRAINER_ID);
     if (!id) throw new Error(`no var ${VAR_PARTNER_TRAINER_ID} (VAR_PARTNER_TRAINER_ID)`);
-    return r.getVar(t, id);
+    const n = r.getVar(t, id);
+    return n === 0 ? null : trainer(n);
   };
 
   const outcome = battleOutcome;
 
   return {
-    start_trainer_battle: (t, c, a) => trainerBattle(t, c, val(t, a[0]), val(t, a[1]), walkingPartner(t)),
+    start_trainer_battle: (t, c, a) => trainerBattle(t, c, trainerOperand(t, a[0]), trainerOperand(t, a[1]), walkingPartner(t)),
     // Decomp ScrCmd_StartTagBattle: partner, then the two enemies.
-    start_tag_battle: (t, c, a) => trainerBattle(t, c, val(t, a[1]), val(t, a[2]), val(t, a[0])),
-    start_first_battle: (t, c, a) => battle(t, c, { kind: 'first', trainers: [trainer(val(t, a[0])).id], wild: [] }),
+    start_tag_battle: (t, c, a) => trainerBattle(t, c, trainerOperand(t, a[1]), trainerOperand(t, a[2]), trainerOperand(t, a[0])),
+    start_first_battle: (t, c, a) => battle(t, c, { kind: 'first', trainers: [r.record(t, a[0], 'trainers')], wild: [] }),
     start_catching_tutorial: (t, c) => {
       // Decomp FieldBattleDTO_NewCatchingTutorial: the counterpart (the other gender's name from bank 553)
       // with the starter before the player's (SystemVars_GetPlayerCounterpartStarter), against Bidoof L2.

@@ -13,13 +13,21 @@ const pack = (id: string, base?: string, name = id): PackData => ({
 });
 
 describe('mods', () => {
-  it('bundles the original platinum-demo mod (no ROM content) for the platinum base', () => {
-    expect(BUNDLED_MODS.map((p) => [p.manifest.id, p.manifest.base, p.provenance])).toEqual([['platinum-demo', 'platinum', 'original']]);
-    const demo = BUNDLED_MODS[0]!;
+  it('bundles the original platinum-demo mod and the fogbound-valley expansion (no ROM content) for the platinum base', () => {
+    expect(BUNDLED_MODS.map((p) => [p.manifest.id, p.manifest.base, p.provenance])).toEqual([
+      ['fogbound-valley', 'platinum', 'original'],
+      ['platinum-demo', 'platinum', 'original'],
+    ]);
+    const [valley, demo] = BUNDLED_MODS as [PackData, PackData];
     expect(Object.keys(demo.scripts.labels)).toEqual(['platinum:TwinleafTown_Collector']);
     expect(demo.patches.map((p) => p.id)).toEqual(['platinum:SPECIES_CHIMCHAR', 'platinum:SPECIES_PIPLUP']);
-    // Its own records are all in its namespace.
-    for (const records of Object.values(demo.registries)) for (const r of records) expect(r.id).toMatch(/^platinum-demo:/);
+    // The expansion: its own zone of ROM chunks by id, an elder patched into Route 210 north, only new labels.
+    expect(valley.registries.zones!.map((z) => z.id)).toEqual(['fogbound-valley:FOGBOUND_VALLEY']);
+    expect(valley.registries.matrices![0]!.chunks).toEqual(['platinum:chunk/444']);
+    expect(valley.patches.map((p) => p.id)).toEqual(['platinum:MAP_HEADER_ROUTE_210_NORTH']);
+    expect(Object.keys(valley.scripts.labels).every((l) => l.startsWith('fogbound-valley:'))).toBe(true);
+    // Their own records are all in their namespace.
+    for (const mod of [valley, demo]) for (const records of Object.values(mod.registries)) for (const r of records) expect(r.id.startsWith(`${mod.manifest.id}:`)).toBe(true);
   });
 
   it('reads bundled files grouped by pack folder', () => {

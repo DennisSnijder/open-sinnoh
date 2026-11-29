@@ -28,7 +28,7 @@ export function staticHandlers(r: Runner): Record<string, Handler> {
    * narrowed to u8), the encounter task, the raw result kept for the script.
    */
   const staticBattle = (t: Thread, c: Context, a: Arg[], kind: BattleKind, giratina = false): Result => {
-    const species = r.source('species', val(t, a[0]))!;
+    const species = r.record(t, a[0], 'species');
     const level = val(t, a[1]) & 0xff;
     // Pokemon_SetGiratinaOriginForm: Origin only for Giratina; the status bits and terrain whatever the species.
     const form = giratina && r.source('species', SPECIES_GIRATINA, false) === species ? { form: GIRATINA_FORM_ORIGIN } : {};

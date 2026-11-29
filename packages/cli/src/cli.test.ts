@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -31,6 +31,17 @@ describe('opensinnoh cli', () => {
     expect(checkSummary(r)).toBe('demo-mod: ok (0 errors, 0 warnings, 2 packs, 1 label overrides)');
   });
 
+  it("check fails loudly on a mod record outside the mod's namespace", () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'opensinnoh-ns-')), 'demo-mod');
+    cpSync(join(PACKS, 'demo-mod'), dir, { recursive: true });
+    const data = JSON.parse(readFileSync(join(dir, 'data.json'), 'utf8')) as { texts: { id: string; text: string }[] };
+    data.texts.push({ id: 'fixture:Text_NotMine', text: 'Hello' });
+    writeFileSync(join(dir, 'data.json'), JSON.stringify(data));
+    const r = checkPack(dir, { fixture: join(PACKS, 'fixture') });
+    expect(r.ok).toBe(false);
+    expect(r.diagnostics.map((d) => d.message)).toEqual(["demo-mod: new texts record fixture:Text_NotMine is outside the mod's namespace (demo-mod:…)"]);
+  });
+
   it('check fails loudly on a missing dependency', () => {
     const r = checkPack(join(PACKS, 'demo-mod'), { fixture: join(PACKS, 'nope') });
     expect(r.ok).toBe(false);
@@ -41,8 +52,12 @@ describe('opensinnoh cli', () => {
     const output = mkdtempSync(join(tmpdir(), 'opensinnoh-test-'));
     const r = await testPack({ packDir: join(PACKS, 'demo-mod'), engine: loadEngine, output });
     expect(r.ok).toBe(true);
-    expect(r.results.map((x) => [x.mode, x.ok, x.roundTrip])).toEqual([['node', true, 'identical']]);
-    expect(testSummary(r)).toBe('demo-mod: 1/1 replay runs passed');
+    expect(r.results.map((x) => [x.file.replace(/.*\//, ''), x.mode, x.ok, x.roundTrip])).toEqual([
+      ['hollow.replay', 'node', true, 'identical'],
+      ['keeper-not-yet.replay', 'node', true, 'identical'],
+      ['starter-swap.replay', 'node', true, 'identical'],
+    ]);
+    expect(testSummary(r)).toBe('demo-mod: 3/3 replay runs passed');
     expect(JSON.parse(readFileSync(join(output, 'results.json'), 'utf8'))).toEqual(JSON.parse(JSON.stringify(r)));
     await expect(testPack({ packDir: join(PACKS, 'demo-mod'), files: [], engine: loadEngine, output })).rejects.toThrow(
       /no .replay files/,
