@@ -73,7 +73,8 @@ export function registerPoketchApp(p: PoketchState, app: Id, mods: ReadonlyMap<I
 }
 
 /**
- * 0.54.0 (`opensinnoh_take_poketch_app`; the DS never removes an app): the app and its saved state go; when it was the
+ * 0.54.0 (`opensinnoh_take_poketch_app`; the DS never removes an app): the app and its saved state go (0.55.0: and its
+ * `appsOff` entry); when it was the
  * current app, the next one in app order is (none: null). True when it was registered.
  */
 export function takePoketchApp(p: PoketchState, app: Id, mods: ReadonlyMap<Id, PoketchAppRecord>): boolean {
@@ -82,6 +83,7 @@ export function takePoketchApp(p: PoketchState, app: Id, mods: ReadonlyMap<Id, P
   const next = p.current === app ? nextPoketchApp(p, 1, mods) : p.current;
   p.apps = p.apps.filter((a) => a !== app);
   if (p.appState) delete p.appState[app];
+  if (p.appsOff) delete p.appsOff[app];
   p.current = next === app ? null : next;
   return true;
 }
