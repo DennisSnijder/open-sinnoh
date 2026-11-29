@@ -213,3 +213,40 @@ describe('party follower', () => {
     expect(g.state.partyFollower).toEqual({ x: 23, z: 16, facing: 'right', waiting: true });
   });
 });
+
+describe('party follower movement (opensinnoh_party_follower_movement)', () => {
+  const regs = (): Registries => {
+    const r = regsWith(set());
+    const movements = new Map(r.movements);
+    movements.set(f('MV_STARTLED'), { id: f('MV_STARTLED'), steps: [{ op: 'emote_exclamation_mark', count: 1 }, { op: 'walk_on_spot_fast_west', count: 2 }, { op: 'face_west', count: 1 }] });
+    movements.set(f('MV_AWAY'), { id: f('MV_AWAY'), steps: [{ op: 'face_east', count: 1 }, { op: 'walk_normal_east', count: 1 }] });
+    return { ...r, movements };
+  };
+
+  it('a shown follower turns and emotes on its tile; nothing waits for it, so the field is idle throughout', () => {
+    const g = setup(withLead(), { regs: regs() });
+    g.hold(['up'], 16);
+    g.hold([], 4);
+    expect(g.state.partyFollower).toMatchObject({ x: 14, z: 15, facing: 'up', waiting: false });
+    g.world.partyFollowerMovement(f('MV_STARTLED'));
+    expect(g.world.movementDone('all')).toBe(true);
+    g.tick();
+    expect(petView(g)?.emote).toBe(true);
+    expect(g.world.idle()).toBe(true);
+    g.hold([], 40);
+    expect(g.state.partyFollower).toMatchObject({ x: 14, z: 15, facing: 'left' });
+    expect(petView(g)?.emote).toBe(false);
+  });
+
+  it('without a follower out (or hidden under the player) nothing happens; a step off its tile fails loudly', () => {
+    const none = setup(newState(), { regs: regs() });
+    none.world.partyFollowerMovement(f('MV_STARTLED'));
+    none.hold([], 40);
+    expect(none.state.partyFollower).toBeNull();
+    const waiting = setup(withLead(), { regs: regs() });
+    waiting.world.partyFollowerMovement(f('MV_STARTLED'));
+    waiting.hold([], 40);
+    expect(waiting.state.partyFollower).toEqual({ x: 14, z: 16, facing: 'up', waiting: true });
+    expect(() => waiting.world.partyFollowerMovement(f('MV_AWAY'))).toThrow("the party follower's movement fixture:MV_AWAY may only turn, emote, step on the spot or wait, not walk_normal_east");
+  });
+});

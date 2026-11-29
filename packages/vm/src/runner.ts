@@ -38,6 +38,7 @@ import { safariHandlers } from './safari-ops.ts';
 import { dwHandlers } from './dw-ops.ts';
 import { sceneHandlers } from './scene-ops.ts';
 import { staticHandlers } from './static-ops.ts';
+import { engineHandlers } from './engine-ops.ts';
 import { formHandlers } from './form-ops.ts';
 import { sideHandlers } from './side-ops.ts';
 import { poffinHandlers } from './poffin-ops.ts';
@@ -55,12 +56,11 @@ import { journalHandlers } from './journal-ops.ts';
 import { tvHandlers } from './tv-ops.ts';
 import { npcHandlers } from './npc-ops.ts';
 import { townFieldHandlers } from './town-field-ops.ts';
+import { checkRefOperands, RECORD_REF_KIND, type RecordRegistry } from './ref-operands.ts';
 
 /** Fixed native vars, looked up by `sourceIndex` in the vars registry. */
 export const NATIVE_VARS = { PLAYER_STARTER: 0x4030, SCRIPT_PARAMETER_0: 0x8000, LAST_TALKED: 0x800d } as const;
 export const CALL_STACK_SLOTS = 20;
-/** The IR ref kind that names a record of each registry an operand may name directly (`Runner.record`). */
-const RECORD_REF_KIND = { zones: 'map', species: 'species', items: 'item', trainers: 'trainer' } as const;
 /** Commands per context per tick before we call it an infinite loop. */
 /** Decomp SE_CONFIRM (sequence 1500): the message boxes' and menus' sound. */
 const SE_CONFIRM = 1500;
@@ -554,6 +554,7 @@ export class Runner implements ScriptRunner {
       if (!h) r = this.fallback(t, cmd);
       else {
         try {
+          checkRefOperands(cmd.op, cmd.args);
           r = h(t, c, cmd.args);
         } catch (e) {
           throw new Error(`script ${c.label}[${c.pc - 1}] ${cmd.op}: ${(e as Error).message}`, { cause: e });
@@ -676,11 +677,11 @@ export class Runner implements ScriptRunner {
   }
 
   /**
-   * An operand that names a zone, species, item or trainer: its ref (`map(...)`, `species(...)`, `item(...)`,
-   * `trainer(...)`, how a mod names its own records, which have no `sourceIndex`) or an int or var operand looked
-   * up by `sourceIndex`, as the ROM's scripts do.
+   * An operand that names a zone, species, item or trainer (`REF_OPERANDS`): its ref (`map(...)`, `species(...)`,
+   * `item(...)`, `trainer(...)`, how a mod names its own records, which have no `sourceIndex`) or an int or var
+   * operand looked up by `sourceIndex`, as the ROM's scripts do.
    */
-  record(t: Thread, a: Arg | undefined, registry: keyof typeof RECORD_REF_KIND): Id {
+  record(t: Thread, a: Arg | undefined, registry: RecordRegistry): Id {
     if (a && 'id' in a && a.kind === RECORD_REF_KIND[registry]) {
       if (!this.registries[registry].has(a.id)) throw new Error(`unknown ${registry} record ${a.id}`);
       return a.id;
@@ -1059,6 +1060,7 @@ export class Runner implements ScriptRunner {
       ...dwHandlers(this),
       ...sceneHandlers(this),
       ...staticHandlers(this),
+      ...engineHandlers(this),
       ...formHandlers(this),
       ...hofHandlers(this),
       ...fieldSystemHandlers(this),

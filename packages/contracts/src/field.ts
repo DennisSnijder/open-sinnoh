@@ -58,8 +58,15 @@ export interface FieldHost {
   fieldReturned(): void;
   /** Starts a movement script on an object; throws if the object is not present. */
   applyMovement(target: number, movement: Id): void;
-  /** True when no script movement is running on `target` (or on any object for 'all'). */
+  /** True when no script movement is running on `target` (or on any object for 'all'; never the party follower's). */
   movementDone(target: number | 'all'): boolean;
+  /**
+   * 0.52.0. The party follower (an OpenSinnoh addition), when one is out and shown, plays a movement that keeps it
+   * on its tile (turns, emotes, steps on the spot, delays); without one, nothing. Drawn only, as the follower is:
+   * `movementDone` does not wait for it, so a script plays the same with and without one. Throws on a movement
+   * with a step that leaves the tile.
+   */
+  partyFollowerMovement(movement: Id): void;
   lockAll(): void;
   releaseAll(): void;
   lockObject(target: number): void;

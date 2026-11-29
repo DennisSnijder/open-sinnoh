@@ -4,8 +4,8 @@ Write a pack's scripts in TypeScript. They compile to the same script IR as `scr
 the VM only ever runs the IR, so a TypeScript script cannot change the tick, the random streams or replays.
 
 Put modules in your pack's `scripts/` folder (each `scripts/*.ts` default-exports its labels; shared helpers
-go in a subfolder) and run `pnpm opensinnoh build <pack>`, which writes `scripts.ir`. `opensinnoh dev` rebuilds
-it when a script changes.
+go in a subfolder) and run `pnpm opensinnoh build <pack>`, which writes `scripts.ir`. `opensinnoh dev` builds it
+when it starts and again when a script changes.
 
 ## An example
 
@@ -48,8 +48,11 @@ export default [
 - `label(id, (s) => …)` defines a label. Every op is a method on `s`, named in camelCase (`lock_all` is
   `s.lockAll()`), with typed operands from the VM's op table, so a typo or a flag where a text goes fails the
   type check. The builder checks the same at run time, and a label must end (`s.end()`, `s.goTo(…)`, `s.return()`).
-- Refs: `text(id)`, `flag(id)`, `variable(id)` (`var` is reserved), `movement(id)`, `map(id)`, `species(id)`,
-  `item(id)`, `trainer(id)`; `label(id)` refers to a label defined elsewhere, for `s.goTo` and `s.call`.
+- Refs: `text(id)`, `flag(id)`, `variable(id)` (`var` is reserved), `movement(id)`, `encounter(id)`; `map(id)`,
+  `species(id)`, `item(id)` and `trainer(id)` where the op names that record (vm `REF_OPERANDS`: `warp`, the bag
+  ops, `give_pokemon`, `play_cry`, the battles, …; elsewhere a number or a var), and in
+  `s.opensinnohSetVarFromRecord(v, item(id))` for the ROM's common scripts that read a number from a var;
+  `label(id)` refers to a label defined elsewhere, for `s.goTo` and `s.call`.
 - Branches: `s.if(cond, then, otherwise?)` and `s.switch(v, { 0: …, 1: … }, otherwise?)`. A condition is a flag
   (true when set), `not(cond)`, `eq`/`ne`/`lt`/`le`/`gt`/`ge(v, valueOrVar)`, or `test((s) => s.someCheck(…), 'eq')`
   for any other check op. Branches go into generated labels (`fixture:Quest_Healer/1`) and meet again at the next
@@ -88,5 +91,5 @@ fixture:Quest_Healer/3::
 ```
 
 `test/fixture/scripts/` is the whole fixture pack's `scripts.ir` written this way (it compiles to the same IR).
-The op methods are generated: after the VM's `commands.json` changes, run
+The op methods are generated: after the VM's `commands.json`, `ref-operands.ts` or `engine-ops.ts` changes, run
 `pnpm tsx packages/script/tools/gen-ops.ts`.
