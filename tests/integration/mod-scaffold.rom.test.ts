@@ -1,6 +1,7 @@
 /**
  * `opensinnoh new` on Platinum (OPENSINNOH_NDS_ROM): the new mod checks clean against the imported base, its person
- * stands on a free, walkable tile of Twinleaf Town, and talking to them shows the mod's line in the ROM's message box.
+ * stands on a free, walkable tile of Twinleaf Town, and talking to them (from where its dev.json starts the game) shows
+ * the mod's line in the ROM's message box.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +12,7 @@ import { checkReferences, createGame, gameDriver, loadGamePacks, runReplay } fro
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { newMod } from '../../packages/cli/src/new-command.ts';
-import { CHECKOUT, readPackDir } from '../../packages/cli/src/workspace.ts';
+import { CHECKOUT, readDevStart, readPackDir } from '../../packages/cli/src/workspace.ts';
 import { romSlice } from '../rom.ts';
 
 const TWINLEAF = 'platinum:MAP_HEADER_TWINLEAF_TOWN';
@@ -37,6 +38,8 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('a new Platinum mod (OPENSINNOH
     const taken = [...zone.events.objects.filter((o) => o !== person), ...zone.events.warps, ...zone.events.bgs].map((e) => `${e.x},${e.z}`);
     expect(taken).not.toContain(`${person.x},${person.z}`);
     expect(zone.events.objects.filter((o) => o.localId === person.localId)).toEqual([person]);
+    // `opensinnoh dev`'s link (dev.json) starts the game where the replay below stands.
+    expect(readDevStart(dir)).toBe(`${TWINLEAF},${person.x - 1},${person.z},right`);
 
     const g = createGame({ packs: [base, mod], createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
     const replay = `warp ${TWINLEAF} ${person.x - 1} ${person.z} right

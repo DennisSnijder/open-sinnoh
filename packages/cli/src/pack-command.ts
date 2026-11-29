@@ -1,5 +1,5 @@
 /**
- * `opensinnoh pack <dir> [--output file]`: builds the mod's scripts, checks it as `opensinnoh check` does and as the
+ * `opensinnoh pack <dir> [--output file]`: builds the mod's scripts and Pokétch apps, checks it as `opensinnoh check` does and as the
  * app does when a player installs it (it is a mod, its id is free, every file its records and glTF models name is in
  * it, its size), and writes `<id>-<version>.zip` (next to the mod folder by default) for Options › DATA › Install a
  * mod. The zip holds the pack's own files and the files its records name: no TypeScript, nothing else in the folder.
@@ -11,6 +11,7 @@ import { REGISTRIES } from '@opensinnoh/contracts';
 import { loadGamePacks, recordRefs } from '@opensinnoh/game';
 import { writeScripts } from './build-command.ts';
 import { checkPack } from './check.ts';
+import { writePoketchApps } from './poketch-build.ts';
 import { CHECKOUT, loadWorkspace } from './workspace.ts';
 
 /** The largest mod a player can install (the app's MAX_MOD_MB). */
@@ -22,6 +23,8 @@ export interface Packed {
   /** The zip's files, by path in the mod. */
   files: string[];
   bytes: number;
+  /** The labels of the packs below that the mod overrides (an override is often an edited ROM script: `packWarning`). */
+  overrides: string[];
 }
 
 /** Files under a folder, as paths relative to the mod. */
@@ -34,6 +37,7 @@ function filesUnder(root: string, path: string): string[] {
 export async function packMod(packDir: string, dependencies: Record<string, string> = {}, output?: string): Promise<Packed> {
   const dir = resolve(packDir);
   if (existsSync(join(dir, 'scripts'))) await writeScripts(dir);
+  writePoketchApps(dir);
   const check = checkPack(dir, dependencies);
   const errors = check.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length) throw new Error(`${packDir} does not check clean:\n${errors.map((d) => `  ${d.location}: ${d.message}`).join('\n')}`);
@@ -74,5 +78,18 @@ export async function packMod(packDir: string, dependencies: Record<string, stri
   if (unpacked > MAX_MOD_MB * 1024 * 1024) throw new Error(`${id} is ${(unpacked / 1024 / 1024).toFixed(0)} MB: a mod can be at most ${MAX_MOD_MB} MB`);
   const file = resolve(output ?? join(dirname(dir), `${id}-${version}.zip`));
   writeFileSync(file, zip);
-  return { file, files: sorted, bytes: zip.byteLength };
+  return { file, files: sorted, bytes: zip.byteLength, overrides: check.overrides.filter((o) => o.pack === id).map((o) => o.label) };
+}
+
+/**
+ * The warning `pack` prints for a mod that overrides labels: an override often starts as an ejected ROM script, and a
+ * mod may hold only scripts its author wrote. Not a refusal: a modder can rewrite a label from scratch.
+ */
+export function packWarning(p: Packed): string | null {
+  if (!p.overrides.length) return null;
+  return [
+    `warning: the mod replaces ${p.overrides.length} label${p.overrides.length === 1 ? '' : 's'} of the game below it: ${p.overrides.join(', ')}.`,
+    `  A replaced label is often an ejected script of your ROM, edited. Share only scripts you wrote yourself:`,
+    `  docs/modding.md#rom-content-what-you-may-never-share`,
+  ].join('\n');
 }

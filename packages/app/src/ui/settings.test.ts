@@ -21,6 +21,8 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
   };
   const taps: string[] = [];
   const calls: string[] = [];
+  /** The answers to the questions and sheets, in turn (YES and the first action when none is left); each is recorded in `calls`. */
+  const answers: (boolean | number | null)[] = [];
   const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
   const mods: ModRow[] = [
     { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false },
@@ -53,7 +55,14 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
     where,
     view,
     tap: (id) => taps.push(id),
-    ask: async () => true,
+    ask: async (question, danger) => {
+      calls.push(`ask${danger ? ' (danger)' : ''}: ${question}`);
+      return (answers.shift() ?? true) as boolean;
+    },
+    choose: async (title, _text, actions) => {
+      calls.push(`choose ${title}: ${actions.map((a) => `${a.label}${a.danger ? ' (danger)' : ''}`).join(', ')}`);
+      return answers.length ? (answers.shift() as number | null) : 0;
+    },
     audio: withApp ? { get: () => ({ volume: app.audio.volume, muted: app.audio.muted }), set: (s) => (app.audio = s) } : null,
     zoom: withApp ? { get: () => app.zoom, choices: () => ['auto', 3, 4, 5], set: (z) => (app.zoom = z) } : null,
     renderScale: withApp ? { get: () => app.renderScale, set: (s) => (app.renderScale = s) } : null,
@@ -66,11 +75,11 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
     update: null,
     fullscreen: null,
   };
-  return { env, taps, calls, app, view };
+  return { env, taps, calls, answers, app, view };
 }
 
 const byId = (id: string) => allSettings(fakeEnv().env).find((s) => s.id === id)!;
-const MOD_ROWS = ['installMod', 'installModFolder', 'mod/demo', 'mod/folk', 'mod-remove/folk'];
+const MOD_ROWS = ['installMod', 'installModFolder', 'mod/demo', 'mod/folk'];
 
 describe('the settings registry', () => {
   it('has unique ids, a known section each, and every DS option once', () => {
@@ -212,7 +221,7 @@ describe('the title and the game share the screen', () => {
     expect(pages(title).map((p) => p.settings.map((s) => s.id))).toEqual(pages(game).map((p) => p.settings.map((s) => s.id)));
     const off = (env: SettingsEnv) => allSettings(env).filter((s) => s.disabled?.(env)).map((s) => s.id);
     expect(off(game)).toEqual([]);
-    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'mod/demo', 'mod/folk']);
+    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'mod/demo']);
     // A muted setting does not step.
     const { env, taps } = fakeEnv({ where: 'title' });
     stepSetting(env, byId('frame'), 1);
@@ -244,31 +253,48 @@ describe('the data actions', () => {
     expect(byId('addon').confirm!(env)).toBeNull();
     expect(byId('exportSave').confirm).toBeUndefined();
     const mod = byId('mod/demo');
-    expect(mod.confirm!(env)).toMatch(/restarts/);
     expect(mod.values(env)).toEqual(['OFF']);
     await mod.run!(env);
-    expect(calls).toEqual(['mod demo true']);
+    expect(calls).toEqual([expect.stringMatching(/^ask: Turn this mod on\? The game restarts/), 'mod demo true']);
   });
 
-  it('installs a mod from a .zip or a folder; each mod says what it is; an installed one can be removed, after a question', async () => {
-    const { env, calls } = fakeEnv();
+  it('installs a mod from a .zip or a folder; each mod says what it is; an installed one opens a sheet to turn it on or off, or remove it', async () => {
+    const { env, calls, answers } = fakeEnv();
     await byId('installMod').run!(env);
     await byId('installModFolder').run!(env);
-    expect(calls).toEqual(['install zip', 'install folder']);
+    expect(calls.splice(0)).toEqual(['install zip', 'install folder']);
     expect(byId('mod/demo').label(env)).toBe('Demo');
     expect(byId('mod/demo').description(env)).toBe('0.1.0 by OpenSinnoh, comes with OpenSinnoh. A demo.');
     expect(byId('mod/folk').description(env)).toBe('1.2.0, installed.');
-    const remove = byId('mod-remove/folk');
-    expect([remove.label(env), remove.values(env), remove.danger!(env)]).toEqual(['Remove Lantern folk', ['REMOVE'], true]);
-    expect(remove.confirm!(env)).toBe('Remove Lantern folk from this browser?');
-    await remove.run!(env);
-    expect(calls.at(-1)).toBe('remove folk');
-    // At the title a mod that is on cannot be turned off, so it cannot be removed either; one that is off can.
-    const title = fakeEnv({ where: 'title' }).env;
-    expect(byId('mod-remove/folk').disabled!(title)).toBeNull();
-    title.data.mods.list()[1]!.on = true;
-    expect(byId('mod-remove/folk').disabled!(title)).toMatch(/open Options in a game/);
-    expect(byId('mod-remove/folk').confirm!(title)).toMatch(/turned off first/);
+    const folk = byId('mod/folk');
+    expect([folk.label(env), folk.values(env)]).toEqual(['Lantern folk', ['OFF']]);
+    // TURN ON, after its question.
+    await folk.run!(env);
+    expect(calls.splice(0)).toEqual(['choose Lantern folk: TURN ON, REMOVE (danger)', expect.stringMatching(/^ask: Turn this mod on\?/), 'mod folk true']);
+    // REMOVE, after its question (a danger YES); declined, nothing happens.
+    answers.push(1, false);
+    expect(await folk.run!(env)).toBe('');
+    answers.push(1);
+    await folk.run!(env);
+    expect(calls.splice(0)).toEqual([
+      'choose Lantern folk: TURN ON, REMOVE (danger)',
+      'ask (danger): Remove Lantern folk from this browser?',
+      'choose Lantern folk: TURN ON, REMOVE (danger)',
+      'ask (danger): Remove Lantern folk from this browser?',
+      'remove folk',
+    ]);
+    // The sheet closed: nothing.
+    answers.push(null);
+    expect(await folk.run!(env)).toBe('');
+    expect(calls.splice(0)).toEqual(['choose Lantern folk: TURN ON, REMOVE (danger)']);
+    // At the title mods are not turned on or off: one that is off can only be removed; one that is on, not even that.
+    const t = fakeEnv({ where: 'title' });
+    expect(folk.disabled!(t.env)).toBeNull();
+    t.answers.push(0);
+    await folk.run!(t.env);
+    expect(t.calls).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
+    t.env.data.mods.list()[1]!.on = true;
+    expect(folk.disabled!(t.env)).toMatch(/open Options in a game/);
   });
 
   it('an action only runs on A: stepping does nothing', () => {

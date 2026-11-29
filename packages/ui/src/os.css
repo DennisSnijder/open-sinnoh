@@ -271,7 +271,7 @@
 .os-foot { display: flex; gap: 8px; align-items: center; padding-top: 8px; }
 .os-foot > :first-child { flex: 1; min-width: 0; }
 .os-foot > .os-btn:last-child { margin-left: auto; }
-.os-foot > .os-btn.is-cursor, .os-dlg .acts > .os-btn.is-cursor { outline: 2px solid var(--os-accent); outline-offset: 2px; }
+.os-foot > .os-btn.is-cursor, .os-dlg .acts > .os-btn.is-cursor, .os-sheet .sa > .os-btn.is-cursor { outline: 2px solid var(--os-accent); outline-offset: 2px; }
 
 /* ---------- Toast, banner, dialog, sheet, tooltip ---------- */
 .os-toast-slot { position: absolute; left: 16px; bottom: 16px; z-index: 6; max-width: calc(100% - 32px); }
@@ -383,7 +383,7 @@
   .os-prog .cells { border: 2px solid CanvasText; }
   .os-banner { border-left: 4px solid CanvasText; }
   .os-file.drop { border: 2px dashed CanvasText; }
-  .os-foot > .os-btn.is-cursor, .os-dlg .acts > .os-btn.is-cursor { outline-color: Highlight; }
+  .os-foot > .os-btn.is-cursor, .os-dlg .acts > .os-btn.is-cursor, .os-sheet .sa > .os-btn.is-cursor { outline-color: Highlight; }
 }
 /* More contrast asked for: the quiet text and the lines take the full ink. */
 @media (prefers-contrast: more) {

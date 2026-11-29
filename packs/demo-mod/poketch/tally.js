@@ -1,4 +1,4 @@
-// Built from tally.ts by tools/build-poketch-apps.ts. Do not edit.
+// Built from tally.ts by `opensinnoh build`. Do not edit: change the TypeScript and build again.
 const BUTTON = { x: 72, y: 104, width: 80, height: 40 };
 const inside = (p, r) => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
 export function init() {

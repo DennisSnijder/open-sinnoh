@@ -37,18 +37,25 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
 
    It is a complete mod: a line of text, a youngster added to Twinleaf Town beside your house, and his script.
 
-3. **Play it.** Start the dev server and open the **Packs** URL it prints (`http://127.0.0.1:5173/?packs=my-mod`):
+3. **Play it.** Start the dev server and open the **my-mod** link it prints:
 
    ```sh
    pnpm opensinnoh dev mods/my-mod
    ```
 
-   The game starts in your room. Walk downstairs and out of the house: the youngster stands to the right of your
-   door. Talk to him (A, or Z on a keyboard). To get there faster, add `&debug=1` to the URL, open **Developer tools**
-   once the TV program is over, and warp to `platinum:MAP_HEADER_TWINLEAF_TOWN`, x 118, z 887, right beside him.
+   ```
+     ➜  Packs:   http://127.0.0.1:5173/?packs=my-mod
+     ➜  my-mod: http://127.0.0.1:5173/?packs=my-mod&at=platinum:MAP_HEADER_TWINLEAF_TOWN,118,887,right
+   ```
+
+   A new game starts in Twinleaf Town right beside the youngster, facing him (the intro and the TV program in your
+   room are skipped). Talk to him: A, or Z on a keyboard. The place comes from the mod's `dev.json`
+   ([below](#the-mod-folder)); the **Packs** link starts a new game in your room as usual.
 
 4. **Change it.** Edit the line in `mods/my-mod/data.json`, or the script in `mods/my-mod/scripts/greeter.ts`, and
-   reload the page. The dev server rebuilds the scripts whenever you save one.
+   save. The dev server rebuilds the scripts, and the game reloads the mod where you stand ("Reloaded my-mod"), as
+   soon as no script, menu or battle is running. Talk to him again to see the change. An edit your game cannot take
+   (it removes a flag the game has set, say) is refused with the reason, and the game goes on as it was.
 
 5. **Check and pack it.**
 
@@ -57,11 +64,14 @@ pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checko
    pnpm opensinnoh pack mods/my-mod      # writes mods/my-mod-0.1.0.zip
    ```
 
-   `check` prints every finding as JSON and a summary line; on Platinum it also lists about 900 warnings about the
-   base game's own unreachable labels, which are not your mod's. Look for errors, and for anything naming `my-mod:`.
+   `check` prints your mod's findings as JSON and a summary line, `my-mod: ok (0 errors, 0 warnings, …)`. It leaves
+   out the base game's own (on Platinum, about 900 warnings about its unreachable labels) and says how many;
+   `--all` shows them.
 
-6. **Install it.** In OpenSinnoh with your game imported (opensinnoh.com, or the plain URL of a dev server), open
-   Options › DATA › INSTALL A MOD, pick `my-mod-0.1.0.zip`, and turn the mod on in the list below.
+6. **Install it.** In OpenSinnoh with your game imported, open Options › DATA › INSTALL A MOD and pick
+   `my-mod-0.1.0.zip`. The mod is listed below: choose its row and TURN ON. Use opensinnoh.com, or the plain URL of a
+   dev server that does not serve the mod (stop `opensinnoh dev mods/my-mod` and run `pnpm dev`): while a dev server
+   serves `my-mod`, its copy is the one listed and played.
 
 No ROM at hand? `pnpm opensinnoh new my-mod --base fixture` makes the same mod on the fixture game. The person then
 stands beside the door you come out of in the fixture town, and everything above works the same, the import aside.
@@ -76,7 +86,9 @@ mods/my-mod/
   remove.json      records to remove (optional): [{ "registry": "...", "id": "..." }]
   scripts/*.ts     scripts in TypeScript; helpers in a subfolder (scripts/lib/)
   scripts.ir       the compiled scripts, written by `opensinnoh build`: do not edit
+  poketch/*.ts     Pokétch apps (optional), built to the .js beside each by `opensinnoh build`
   tsconfig.json    for your editor's types; not part of the mod
+  dev.json         where `opensinnoh dev`'s link starts a new game; not part of the mod
   models/, sprites/, ...   your own files, named from records as `my-mod:<path>`
 ```
 
@@ -105,6 +117,10 @@ mods/my-mod/
 - `base`: the game the mod is for. A mod is loaded after its base and its `dependencies`; `loadAfter` orders it after
   other packs when they are present.
 - `author` and `description` show in the player's mod list.
+
+`dev.json` is `{ "at": "<zone>,<x>,<z>[,<facing>]" }`: `opensinnoh dev` prints a link with `&at=` that starts a
+new game on that tile (the app's `?at=`, only with the dev server's `?packs=`). `new` points it beside its person;
+point it at whatever you are working on (Developer tools, with `&debug=1`, shows the map and tile you stand on).
 
 Mods live in `mods/` inside the checkout because their scripts import `@opensinnoh/script` from it. The checkout's
 own `packs/` folder holds the project's packs (the fixture, the demo mods, the Fogbound Valley); use it to read, not
@@ -251,7 +267,8 @@ find a ROM script that does what you want (eject it, below) and read how it is u
 ## Changing the game's scripts
 
 A label of the mod with the id of a base game label replaces it: every event that runs that label runs yours. `check`
-lists these as `overrides`.
+lists these as `overrides`, and `pack` warns about them: a replaced label is often an ejected ROM script, which you
+may not share ([ROM content](#rom-content-what-you-may-never-share)).
 
 To start from the game's own script, **eject** it into your mod:
 
@@ -421,10 +438,11 @@ the order of your records; the player switches to them with the Pokétch's side 
 - The sandbox has no `Date`, no `Math.random` and no timers. Keep a seed in your state if you need chance.
 - A throw, an endless loop or a view that is not a drawable turns the app off until the game restarts, and the player
   is told why. The game itself goes on.
-- Write the app in TypeScript as one module with type imports only. `packs/fogbound-valley/poketch/compass.ts` is the
-  Mist Compass, whose needle points to the next shrine stone, and `packs/demo-mod/poketch/tally.ts` is a small one. In
-  this repository `pnpm build:poketch-apps` writes the `.js` beside each `.ts`. Ship the `.js`: installing a mod keeps
-  the `.js` files its apps name and leaves out other code.
+- Write the app in TypeScript in `poketch/<app>.ts`, as one module with type imports only.
+  `packs/fogbound-valley/poketch/compass.ts` is the Mist Compass, whose needle points to the next shrine stone, and
+  `packs/demo-mod/poketch/tally.ts` is a small one. `opensinnoh build` writes the `.js` beside each `.ts` (the record's
+  `code` names it), `dev` does on every save, and `pack` builds it and ships the `.js`: installing a mod keeps the
+  `.js` files its apps name and leaves out other code. `opensinnoh test` runs your apps in its replays.
 
 **Camera regions** are a zone field, `cameraRegions`. Each one is a tile rectangle, in the same coordinates as
 objects' `x`/`z`, with its own camera.
@@ -442,7 +460,11 @@ objects' `x`/`z`, with its own camera.
 
 ## Testing a mod
 
-- `pnpm opensinnoh check mods/my-mod` loads the mod with its base as the game does and checks every reference.
+- `pnpm opensinnoh check mods/my-mod` loads the mod with its base as the game does and checks every reference. It
+  shows the mod's own findings: those naming its namespace, or in a record or label its files add, replace or patch.
+  `--all` shows the base game's too.
+- `pnpm opensinnoh dev mods/my-mod` reloads the mod in the running game as you save, keeping your place; reload the
+  page for a new game.
 - `pnpm opensinnoh test mods/my-mod` runs the replays in the mod's `replays/` folder headless: scripted input with
   assertions on the game state. The demo mod's are short examples (`packs/demo-mod/replays/`), and the replay
   grammar is in [contracts.md](contracts.md) (Replays). A replay to talk to the new mod's youngster:
@@ -465,12 +487,12 @@ in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency 
 |---|---|
 | `import <rom.nds> --output .opensinnoh-cache/platinum` | Imports your Platinum for the other commands (once per checkout; refuses a folder git would commit) |
 | `new <mod-id> [--base platinum\|fixture] [--output <dir>]` | Makes a mod that runs as it is, in `mods/<mod-id>` by default |
-| `dev <mod>...` | Serves the game with the mods; builds their scripts at start and on every save; reload to see edits |
-| `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` |
-| `check <mod>` | Loads the mod with its base and checks every record and reference |
+| `dev <mod>...` | Serves the game with the mods and prints a link per mod with a `dev.json`; builds their scripts at start and on every save, and the game reloads the mods in place |
+| `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` and the Pokétch apps' `poketch/*.ts` to `.js` |
+| `check <mod> [--all]` | Loads the mod with its base and checks every record and reference; shows the mod's findings (`--all`: every one) |
 | `eject <label> --pack <mod>` | Writes a base game label as TypeScript into the mod's `scripts/` |
 | `test <mod>` | Runs the mod's replays headless |
-| `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder |
+| `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder; warns when the mod replaces base labels |
 
 ## ROM content: what you may never share
 

@@ -23,6 +23,7 @@ import { setPlaying } from './update-toast.ts';
 import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import { toggleMod, type PackSource } from './pack-source.ts';
+import { parseAt, startAtSave } from './dev-start.ts';
 import { folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
 import { storageRefused } from './store.ts';
 import { AutoQuality, readStoredQuality, storeQuality } from './auto-quality.ts';
@@ -55,7 +56,7 @@ declare global {
   interface Window {
     openSinnohGame?: AppBridge;
     /** Debug/test handle (always present once the game is mounted). */
-    openSinnohApp?: { lastInput: InputFrame | null; ticks: number; layout: Layout; overlayFrame(): DsFrame; game: Game; sceneLoading(): boolean; ui: InGameUi; battleScene(): BattleSceneInfo; audio: WebAudio; zoom(): { setting: Zoom; scale: number }; renderScale(): { setting: RenderScale; pixelRatio: number }; loop: LoopStats; hold(): { holding: boolean; ms: number; reason: string }; speed(): { fast: number; latched: boolean; active: boolean; speed: number }; tileAt(x: number, y: number): { x: number; z: number } | null; qualityFrame(ms: number): void };
+    openSinnohApp?: { lastInput: InputFrame | null; ticks: number; layout: Layout; overlayFrame(): DsFrame; game: Game; sceneLoading(): boolean; ui: InGameUi; battleScene(): BattleSceneInfo; audio: WebAudio; zoom(): { setting: Zoom; scale: number }; renderScale(): { setting: RenderScale; pixelRatio: number }; loop: LoopStats; hold(): { holding: boolean; ms: number; reason: string }; speed(): { fast: number; latched: boolean; active: boolean; speed: number }; tileAt(x: number, y: number): { x: number; z: number } | null; qualityFrame(ms: number): void; packsChanged(pack: string): void };
   }
 }
 
@@ -71,6 +72,8 @@ export interface GameOptions {
    * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD NOW; `addon` is the add-on's ROM name, or null when none.
    */
   imported: { reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
+  /** Dev packs' `?at=` (`zone,x,z[,facing]`): the new game starts at this tile (dev-start.ts); never with the title or a replay. */
+  at?: string;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -222,6 +225,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     return s;
   };
   let session: Session = await open(mods, opts.replay ? 1 : randomSeed());
+  if (opts.at !== undefined) await session.load(startAtSave(session.game, parseAt(opts.at)), 'arrival');
   attachAudio(session);
   // The visual style and angled camera (visuals.ts; the renderer's enhanced visuals): the player's choice, applied
   // live; replays keep the DS look whatever is stored. Dev and test builds also get a hook to set a config directly.
@@ -249,6 +253,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // chunk away before the first battle (its failure shows at that battle).
   else void session.game.loadBattleEngine().then(() => warmBattleEngine(session.game), () => {});
   let ticks = 0;
+  /** The loop holds while the dev packs' reload moves the state over (`reloadPacks`). */
+  let holdForReload = false;
+  /** The dev server changed a pack: reloaded in place (`reloadPacks`, defined with the mods below). */
+  let packsChanged: (pack: string) => void = () => {};
   /** The last tick did not step the field (a menu or app over it): it is drawn at its last tick. */
   let fieldStill = false;
   let lastInput: InputFrame | null = null;
@@ -797,6 +805,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     speed: () => ({ fast: fastForward.fast, latched: fastForward.latched, active: fastForward.active, speed: fastForward.speed() }),
     tileAt: (x, y) => session.renderer.tileAt?.(x, y) ?? null,
     qualityFrame,
+    packsChanged: (pack) => packsChanged(pack),
   };
   // The title screen runs first (its own loop); the field shows and its loop starts once it is left.
   const titleRecord = opts.title ? [...session.game.registries.titleScreens.values()][0] : undefined;
@@ -841,6 +850,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // Leaving for good (not into the back/forward cache): close the save database's connection.
   addEventListener('pagehide', (e) => !e.persisted && saves.close());
   const loopTick = () => {
+    // The dev packs' reload moves the state to the rebuilt game: nothing may change in between.
+    if (holdForReload) return;
     watch.tick();
     const battleHold = battle.holding();
     if (!battleHold && !revealing()) {
@@ -929,6 +940,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         throw e;
       }
     }
+    await swapIn(fresh, next);
+    return result;
+  };
+  /** The rebuilt game (`fresh`, with the `next` mods) takes the old one's place. */
+  const swapIn = async (fresh: Session, next: readonly string[]) => {
     recorder?.stop('the packs changed', session.game);
     if (opts.replay) await fresh.game.loadBattleEngine();
     else warmBattleEngine(fresh.game);
@@ -941,8 +957,48 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     attachAudio(session);
     old.dispose();
     relayout();
-    return result;
   };
+  /**
+   * The dev server's pack edits (packages/cli plugin.ts `opensinnoh:packs-changed`): the packs are read again and the
+   * game is rebuilt where the player stands, the next time it could be saved (no script, menu or battle). The current
+   * state goes over as a save, so the save rules for mods apply; when it does not fit the edited packs, the old game
+   * goes on and a notice says why. Replays never reload.
+   */
+  const changedPacks = new Set<string>();
+  let reloading = false;
+  const reloadPacks = async (): Promise<void> => {
+    if (reloading || !changedPacks.size) return;
+    if (titleActive || !session.game.canSave()) return void setTimeout(() => void reloadPacks(), 250);
+    reloading = true;
+    const names = [...changedPacks].join(', ');
+    changedPacks.clear();
+    let fresh: Session | null = null;
+    try {
+      fresh = await open(mods, randomSeed());
+      // The packs were read while the game ran on: the state goes over once the game can be saved again.
+      while (!session.game.canSave()) await new Promise((r) => setTimeout(r, 100));
+      holdForReload = true;
+      await fresh.load(session.save());
+      await swapIn(fresh, mods);
+      fresh = null;
+      ui!.toast(S.game.packsReloaded(names), 2000);
+    } catch (e) {
+      fresh?.dispose();
+      console.error(e);
+      ui!.notice(S.game.packsNotReloaded(names, (e as Error).message));
+    } finally {
+      holdForReload = false;
+      reloading = false;
+      // Edits saved during the reload go in the next one.
+      void reloadPacks();
+    }
+  };
+  packsChanged = (pack) => {
+    if (opts.replay) throw new Error('a replay never reloads its packs');
+    changedPacks.add(pack);
+    void reloadPacks();
+  };
+  if (import.meta.hot && !opts.replay) import.meta.hot.on('opensinnoh:packs-changed', (data: { pack: string }) => packsChanged(data.pack));
   const imported = opts.imported;
   /** What the browser says about its storage, for Options > Data (an imported game only). */
   let storage: StorageStatus | null = null;
@@ -1040,7 +1096,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           if (mods.includes(id)) throw new ModRefused(S.mods.isOn(name));
           const was = await source.installs.put(mod);
           await refreshMods();
-          return was === null ? S.mods.installed(name, version) : S.mods.updated(name, was, version);
+          const done = was === null ? S.mods.installed(name, version) : S.mods.updated(name, was, version);
+          // A running dev server's mod with this id wins over the installed one (pack-source.ts): said, not hidden.
+          return modList.find((m) => m.id === id)?.source === 'dev' ? `${done} ${S.mods.devServed(name)}` : done;
         } catch (e) {
           if (e instanceof ModRefused) throw new Error(S.mods.refused(e.message), { cause: e });
           if (storageRefused(e)) throw new Error(S.mods.noRoom, { cause: e });

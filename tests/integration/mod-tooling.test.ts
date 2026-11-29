@@ -17,8 +17,8 @@ import { checkMod, zipFiles } from '../../packages/app/src/mod-install.ts';
 import { checkPack } from '../../packages/cli/src/check.ts';
 import { ejectToPack } from '../../packages/cli/src/eject-command.ts';
 import { newMod } from '../../packages/cli/src/new-command.ts';
-import { packMod } from '../../packages/cli/src/pack-command.ts';
-import { CHECKOUT, readPackDir } from '../../packages/cli/src/workspace.ts';
+import { packMod, packWarning } from '../../packages/cli/src/pack-command.ts';
+import { CHECKOUT, readDevStart, readPackDir } from '../../packages/cli/src/workspace.ts';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { modFiles } from '../fixtures/mod.ts';
 
@@ -32,7 +32,9 @@ const fixture = readPack('fixture');
 describe('the modder commands (fixture base)', () => {
   it('new makes a mod that builds, checks clean and plays: its person in the town says hello', async () => {
     const { dir, files } = await newMod('hello-mod', 'fixture', join(runDir, 'hello-mod'));
-    expect(files).toEqual(['README.md', 'data.json', 'pack.json', 'patches.json', 'scripts.ir', 'scripts/greeter.ts', 'tsconfig.json']);
+    expect(files).toEqual(['README.md', 'data.json', 'dev.json', 'pack.json', 'patches.json', 'scripts.ir', 'scripts/greeter.ts', 'tsconfig.json']);
+    // `opensinnoh dev`'s link starts the game beside the person, where the replay below stands.
+    expect(readDevStart(dir)).toBe('fixture:TOWN,11,15,right');
     expect(JSON.parse(readFileSync(join(dir, 'pack.json'), 'utf8'))).toMatchObject({ id: 'hello-mod', engine: '^1.0.0', base: 'fixture', dependencies: { fixture: '^0.1.0' } });
     expect(JSON.parse(readFileSync(join(dir, 'tsconfig.json'), 'utf8')).extends).toBe('../../../../tsconfig.json');
     expect(Object.keys(parseIR(readFileSync(join(dir, 'scripts.ir'), 'utf8')).labels)).toEqual(['hello-mod:Greeter']);
@@ -73,7 +75,15 @@ until idle
     expect(() => ejectToPack('hello-mod:Greeter', dir)).toThrow("hello-mod:Greeter is hello-mod's own label");
     expect(() => ejectToPack('fixture:Nope', dir)).toThrow('no label fixture:Nope in fixture');
 
-    const { packFile } = await pack(dir);
+    const packed = await packMod(dir);
+    // Packed with a warning (not refused): a replaced label is often an edited ROM script, which the modder may not share.
+    expect(packed.overrides).toEqual(['fixture:Town_Guide']);
+    expect(packWarning(packed)).toBe(
+      'warning: the mod replaces 1 label of the game below it: fixture:Town_Guide.\n' +
+        '  A replaced label is often an ejected script of your ROM, edited. Share only scripts you wrote yourself:\n' +
+        '  docs/modding.md#rom-content-what-you-may-never-share',
+    );
+    const packFile = packed.file;
     const ir = parseIR(new TextDecoder().decode(unzipSync(readFileSync(packFile))['scripts.ir']!));
     expect(ir.labels['fixture:Town_Guide' as never]).toEqual(fixture.scripts.labels['fixture:Town_Guide' as never]);
     expect(checkPack(dir).overrides).toEqual([{ label: 'fixture:Town_Guide', previousPack: 'fixture', pack: 'hello-mod' }]);
@@ -105,6 +115,22 @@ until idle
     expect(town.events.objects.find((o) => o.label === 'hello-mod:Greeter')).toMatchObject({ x: 12, z: 15 });
   });
 
+  it("pack builds the mod's Pokétch app and ships its .js, not the TypeScript", async () => {
+    const dir = join(runDir, 'tally-mod');
+    cpSync(join(runDir, 'hello-mod'), dir, { recursive: true });
+    rmSync(join(dir, 'scripts/Town_Guide.ts'));
+    writeFileSync(join(dir, 'pack.json'), readFileSync(join(dir, 'pack.json'), 'utf8').replaceAll('hello-mod', 'tally-mod'));
+    writeFileSync(join(dir, 'scripts/greeter.ts'), readFileSync(join(dir, 'scripts/greeter.ts'), 'utf8').replaceAll('hello-mod', 'tally-mod'));
+    writeFileSync(join(dir, 'patches.json'), readFileSync(join(dir, 'patches.json'), 'utf8').replaceAll('hello-mod', 'tally-mod'));
+    writeFileSync(join(dir, 'data.json'), JSON.stringify({ texts: [{ id: 'tally-mod:Text_Hello', text: 'Hi' }], poketchApps: [{ id: 'tally-mod:APP_TALLY', name: 'Tally', code: 'tally-mod:poketch/tally.js' }] }));
+    mkdirSync(join(dir, 'poketch'));
+    cpSync(join(CHECKOUT, 'packs/demo-mod/poketch/tally.ts'), join(dir, 'poketch/tally.ts'));
+    const { packFile, files } = await pack(dir);
+    expect(files).toEqual(['data.json', 'pack.json', 'patches.json', 'poketch/tally.js', 'scripts.ir']);
+    expect(readFileSync(join(dir, 'poketch/tally.js'), 'utf8')).toBe(readFileSync(join(CHECKOUT, 'packs/demo-mod/poketch/tally.js'), 'utf8'));
+    expect(checkMod(zipFiles(new Uint8Array(readFileSync(packFile))), { packs: [fixture], engine: ENGINE_VERSION, bundled: [] }).assets.has('poketch/tally.js')).toBe(true);
+  });
+
   it('pack refuses a mod that does not check clean, or one with the id of a mod that comes with OpenSinnoh', async () => {
     const dir = join(runDir, 'broken');
     cpSync(join(runDir, 'hello-mod'), dir, { recursive: true });
@@ -123,8 +149,10 @@ until idle
       writeFileSync(join(dir, path), bytes);
     }
     writeFileSync(join(dir, 'models/unused.png'), 'not named by any record');
-    const { packFile, files } = await pack(dir);
+    const packed = await packMod(dir);
+    const { file: packFile, files } = packed;
     expect(files).toEqual(['data.json', 'models/character.bin', 'models/character.gltf', 'pack.json', 'patches.json']);
+    expect(packWarning(packed)).toBeNull();
     expect(checkMod(zipFiles(new Uint8Array(readFileSync(packFile))), { packs: [fixture], engine: ENGINE_VERSION, bundled: [] }).assets.size).toBe(2);
     rmSync(join(dir, 'models/character.bin'));
     await expect(packMod(dir)).rejects.toThrow('models/character.gltf names character.bin, which is not in the mod');

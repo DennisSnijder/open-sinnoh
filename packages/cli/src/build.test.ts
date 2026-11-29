@@ -7,6 +7,7 @@ import { parseIR } from '@opensinnoh/core';
 import { compileScripts, GENERATED_HEADER, writeScripts } from './build-command.ts';
 import { main } from './index.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
+import { buildPoketchApp, writePoketchApps } from './poketch-build.ts';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const SCRIPT = pathToFileURL(join(ROOT, 'packages/script/src/index.ts')).href;
@@ -63,7 +64,7 @@ describe('opensinnoh build', () => {
     const logs: string[] = [];
     const server = {
       watcher: { add() {}, on: (_: string, fn: typeof onChange) => void (onChange = fn) },
-      ws: { send: () => logs.push('packs-changed') },
+      ws: { send: (e: { event: string; data: { pack: string } }) => logs.push(`${e.event} ${e.data.pack}`) },
       middlewares: { use() {} },
       moduleGraph: { invalidateAll() {} },
       ssrLoadModule: (f: string) => import(`${pathToFileURL(f).href}?v=${logs.length}`),
@@ -75,7 +76,56 @@ describe('opensinnoh build', () => {
     writeFileSync(file, 'export default 1;\n');
     await onChange(file);
     await onChange(join(dir, 'data.json'));
-    expect(logs).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, `opensinnoh: build ${dir}: scripts/a.ts: needs \`export default [label(...), ...]\``, 'packs-changed']);
+    expect(logs).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, `opensinnoh: build ${dir}: scripts/a.ts: needs \`export default [label(...), ...]\``, 'opensinnoh:packs-changed fixture']);
+  });
+
+  it('builds a Pokétch app to the .js beside it (types stripped), and refuses one that imports at run time', async () => {
+    const dir = tempPack({ 'a.ts': A, 'b.ts': B });
+    mkdirSync(join(dir, 'poketch'));
+    writeFileSync(join(dir, 'poketch/app.ts'), "import type { PoketchModInput } from '@opensinnoh/contracts';\nexport function init(): number {\n  return 0;\n}\nexport const step = (n: number, _input: PoketchModInput): number => n + 1;\n");
+    expect(await main(['build', dir])).toBe(0);
+    expect(readFileSync(join(dir, 'poketch/app.js'), 'utf8')).toBe(
+      '// Built from app.ts by `opensinnoh build`. Do not edit: change the TypeScript and build again.\nexport function init() {\n    return 0;\n}\nexport const step = (n, _input) => n + 1;\n',
+    );
+    // Up to date: nothing is written again.
+    expect(writePoketchApps(dir)).toEqual([]);
+    expect(() => buildPoketchApp("import { x } from './x.ts';\nexport const init = () => x;\n", 'poketch/b.ts')).toThrow('poketch/b.ts: a Pokétch app is one module: import only types');
+  });
+
+  it('the dev server builds a Pokétch app at startup and on every save; the write sends the change', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'opensinnoh-build-')), 'fixture');
+    cpSync(join(ROOT, 'packs/fixture'), dir, { recursive: true });
+    mkdirSync(join(dir, 'poketch'));
+    const app = join(dir, 'poketch/app.ts');
+    writeFileSync(app, 'export const init = (): number => 0;\n');
+    let onChange: (file: string) => Promise<void> | void = () => {};
+    const logs: string[] = [];
+    let use: (req: { url: string }, res: { statusCode: number; setHeader(): void; end(body: string): void }, next: (e?: unknown) => void) => void = () => {};
+    const server = {
+      watcher: { add() {}, on: (_: string, fn: typeof onChange) => void (onChange = fn) },
+      ws: { send: (e: { data: { file: string } }) => logs.push(`packs-changed ${e.data.file}`) },
+      middlewares: { use: (fn: typeof use) => void (use = fn) },
+      moduleGraph: { invalidateAll() {} },
+      ssrLoadModule: () => Promise.reject(new Error('no scripts here')),
+      config: { logger: { info: (m: string) => logs.push(m), error: (m: string) => logs.push(m) } },
+    };
+    (openSinnohPacksPlugin([dir]).configureServer as unknown as (s: typeof server) => void)(server);
+    const get = () =>
+      new Promise<number>((done, fail) => {
+        const res = { statusCode: 200, setHeader() {}, end: () => done(res.statusCode) };
+        use({ url: '/__opensinnoh/packs.json' }, res, fail);
+      });
+    expect(await get()).toBe(200);
+    expect(logs).toEqual([`opensinnoh: built ${join(dir, 'poketch/app.js')}`]);
+    writeFileSync(app, 'export const init = (): number => 1;\n');
+    await onChange(app);
+    expect(readFileSync(join(dir, 'poketch/app.js'), 'utf8')).toContain('export const init = () => 1;');
+    await onChange(join(dir, 'poketch/app.js'));
+    expect(logs.slice(1)).toEqual([`opensinnoh: built ${join(dir, 'poketch/app.js')}`, `packs-changed ${join(dir, 'poketch/app.js')}`]);
+    // A broken app is logged, and packs.json refused until it builds again.
+    writeFileSync(app, "import { x } from './x.ts';\nexport const init = () => x;\n");
+    await onChange(app);
+    expect(await get()).toBe(500);
   });
 
   it('the dev server builds scripts.ir at startup, before it serves packs.json, and refuses it while a build is broken', async () => {

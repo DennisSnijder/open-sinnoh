@@ -190,6 +190,9 @@ export const EN = {
     keepDone: 'Done. The browser will keep your game and saves.',
     keepRefused: 'The browser did not agree. It may clear your game when space is low, so export your save now and then.',
     modToggled: (on: boolean, name: string, result: string) => `${on ? 'Enabled' : 'Disabled'} ${name}. ${result}`,
+    /** The dev server's packs, edited, reloaded where the player stands (game-view.ts `reloadPacks`). */
+    packsReloaded: (names: string) => `Reloaded ${names}`,
+    packsNotReloaded: (names: string, why: string) => `${names} was not reloaded: ${why}. The game goes on as it was.`,
     modsUnreadable: (message: string) => `The list of mods could not be read: ${message}`,
     saveUnreadable: (message: string) => `Your save cannot be read: ${message}`,
     /** The card's back: `key` signs (signature-pen.ts); null: a tap on the box does. */
@@ -416,7 +419,6 @@ export const EN = {
     reportsText: 'Error reports and a speed summary, no\nnames. Visits counted without cookies.',
     on: 'ON',
     off: 'OFF',
-    modText: 'Turns the mod on or off. The game\nrestarts from your last save.',
     modTitle: 'Mods change the game being played:\nopen Options in a game.',
     modConfirmOn: 'Turn this mod on? The game restarts from your last save, with the mod: progress since then is lost.',
     modConfirmOff: 'Turn this mod off? The game restarts from your last save, without what the mod kept in it (its flags and variables): progress since then is lost. If the save still uses the mod, it stays on.',
@@ -429,8 +431,8 @@ export const EN = {
     /** A mod row's line: its version, who made it and where it comes from, then what it adds. */
     modLine: (version: string, author: string | undefined, source: 'bundled' | 'installed' | 'dev', description: string | undefined) =>
       `${version}${author ? ` by ${author}` : ''}, ${{ bundled: 'comes with OpenSinnoh', installed: 'installed', dev: 'from the dev server' }[source]}.${description ? ` ${description}` : ''}`,
-    removeMod: (name: string) => `Remove ${name}`,
-    removeModText: 'Deletes the mod from this browser. If it\nis on, it is turned off first.',
+    turnOn: 'TURN ON',
+    turnOff: 'TURN OFF',
     removeModConfirm: (name: string, on: boolean) => `Remove ${name} from this browser?${on ? ' It is turned off first: the game restarts from your last save without it, and progress since then is lost.' : ''}`,
     removeModTitle: 'The mod is on: open Options in a game\nto turn it off and remove it.',
   },
@@ -439,6 +441,8 @@ export const EN = {
   mods: {
     installed: (name: string, version: string) => `Installed ${name} ${version}. Turn it on below.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
+    /** A dev server serves a mod with the installed one's id: its copy is the one listed and played while it runs. */
+    devServed: (name: string) => `While the dev server serves ${name}, its copy is the one listed here and played.`,
     removed: (name: string) => `Removed ${name}.`,
     /** A mod's Pokétch app failed in the sandbox: it is off until the game restarts (`why` is the mod's error, as is). */
     appOff: (app: string, why: string) => `The Pokétch app ${app} stopped working and is off until the game restarts. ${why}`,
