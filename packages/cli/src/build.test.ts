@@ -63,7 +63,7 @@ describe('opensinnoh build', () => {
     const logs: string[] = [];
     const server = {
       watcher: { add() {}, on: (_: string, fn: typeof onChange) => void (onChange = fn) },
-      ws: { send: () => logs.push('packs-changed') },
+      ws: { send: (e: { event: string; data: { pack: string } }) => logs.push(`${e.event} ${e.data.pack}`) },
       middlewares: { use() {} },
       moduleGraph: { invalidateAll() {} },
       ssrLoadModule: (f: string) => import(`${pathToFileURL(f).href}?v=${logs.length}`),
@@ -75,7 +75,7 @@ describe('opensinnoh build', () => {
     writeFileSync(file, 'export default 1;\n');
     await onChange(file);
     await onChange(join(dir, 'data.json'));
-    expect(logs).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, `opensinnoh: build ${dir}: scripts/a.ts: needs \`export default [label(...), ...]\``, 'packs-changed']);
+    expect(logs).toEqual([`opensinnoh: rebuilt ${join(dir, 'scripts.ir')} (1 labels)`, `opensinnoh: build ${dir}: scripts/a.ts: needs \`export default [label(...), ...]\``, 'opensinnoh:packs-changed fixture']);
   });
 
   it('the dev server builds scripts.ir at startup, before it serves packs.json, and refuses it while a build is broken', async () => {

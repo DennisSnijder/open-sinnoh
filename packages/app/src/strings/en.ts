@@ -190,6 +190,9 @@ export const EN = {
     keepDone: 'Done. The browser will keep your game and saves.',
     keepRefused: 'The browser did not agree. It may clear your game when space is low, so export your save now and then.',
     modToggled: (on: boolean, name: string, result: string) => `${on ? 'Enabled' : 'Disabled'} ${name}. ${result}`,
+    /** The dev server's packs, edited, reloaded where the player stands (game-view.ts `reloadPacks`). */
+    packsReloaded: (names: string) => `Reloaded ${names}`,
+    packsNotReloaded: (names: string, why: string) => `${names} was not reloaded: ${why}. The game goes on as it was.`,
     modsUnreadable: (message: string) => `The list of mods could not be read: ${message}`,
     saveUnreadable: (message: string) => `Your save cannot be read: ${message}`,
     /** The card's back: `key` signs (signature-pen.ts); null: a tap on the box does. */

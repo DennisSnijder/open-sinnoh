@@ -186,6 +186,8 @@ export const DE: Strings = {
     keepDone: 'Erledigt. Der Browser behält dein Spiel und deine Spielstände.',
     keepRefused: 'Der Browser hat nicht zugestimmt. Er löscht dein Spiel vielleicht, wenn der Platz knapp wird. Exportiere deinen Spielstand also ab und zu.',
     modToggled: (on, name, result) => `${name} ${on ? 'eingeschaltet' : 'ausgeschaltet'}. ${result}`,
+    packsReloaded: (names) => `${names} neu geladen`,
+    packsNotReloaded: (names, why) => `${names} wurde nicht neu geladen: ${why}. Das Spiel läuft weiter wie bisher.`,
     modsUnreadable: (message) => `Die Liste der Mods konnte nicht gelesen werden: ${message}`,
     saveUnreadable: (message) => `Dein Spielstand kann nicht gelesen werden: ${message}`,
     signHint: (key) => (key ? `Drück ${key}, um zu unterschreiben` : 'Tippe auf das Feld, um zu unterschreiben'),

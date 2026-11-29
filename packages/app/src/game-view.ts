@@ -56,7 +56,7 @@ declare global {
   interface Window {
     openSinnohGame?: AppBridge;
     /** Debug/test handle (always present once the game is mounted). */
-    openSinnohApp?: { lastInput: InputFrame | null; ticks: number; layout: Layout; overlayFrame(): DsFrame; game: Game; sceneLoading(): boolean; ui: InGameUi; battleScene(): BattleSceneInfo; audio: WebAudio; zoom(): { setting: Zoom; scale: number }; renderScale(): { setting: RenderScale; pixelRatio: number }; loop: LoopStats; hold(): { holding: boolean; ms: number; reason: string }; speed(): { fast: number; latched: boolean; active: boolean; speed: number }; tileAt(x: number, y: number): { x: number; z: number } | null; qualityFrame(ms: number): void };
+    openSinnohApp?: { lastInput: InputFrame | null; ticks: number; layout: Layout; overlayFrame(): DsFrame; game: Game; sceneLoading(): boolean; ui: InGameUi; battleScene(): BattleSceneInfo; audio: WebAudio; zoom(): { setting: Zoom; scale: number }; renderScale(): { setting: RenderScale; pixelRatio: number }; loop: LoopStats; hold(): { holding: boolean; ms: number; reason: string }; speed(): { fast: number; latched: boolean; active: boolean; speed: number }; tileAt(x: number, y: number): { x: number; z: number } | null; qualityFrame(ms: number): void; packsChanged(pack: string): void };
   }
 }
 
@@ -250,6 +250,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // chunk away before the first battle (its failure shows at that battle).
   else void session.game.loadBattleEngine().then(() => warmBattleEngine(session.game), () => {});
   let ticks = 0;
+  /** The loop holds while the dev packs' reload moves the state over (`reloadPacks`). */
+  let holdForReload = false;
+  /** The dev server changed a pack: reloaded in place (`reloadPacks`, defined with the mods below). */
+  let packsChanged: (pack: string) => void = () => {};
   /** The last tick did not step the field (a menu or app over it): it is drawn at its last tick. */
   let fieldStill = false;
   let lastInput: InputFrame | null = null;
@@ -798,6 +802,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     speed: () => ({ fast: fastForward.fast, latched: fastForward.latched, active: fastForward.active, speed: fastForward.speed() }),
     tileAt: (x, y) => session.renderer.tileAt?.(x, y) ?? null,
     qualityFrame,
+    packsChanged: (pack) => packsChanged(pack),
   };
   // The title screen runs first (its own loop); the field shows and its loop starts once it is left.
   const titleRecord = opts.title ? [...session.game.registries.titleScreens.values()][0] : undefined;
@@ -842,6 +847,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // Leaving for good (not into the back/forward cache): close the save database's connection.
   addEventListener('pagehide', (e) => !e.persisted && saves.close());
   const loopTick = () => {
+    // The dev packs' reload moves the state to the rebuilt game: nothing may change in between.
+    if (holdForReload) return;
     watch.tick();
     const battleHold = battle.holding();
     if (!battleHold && !revealing()) {
@@ -930,6 +937,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         throw e;
       }
     }
+    await swapIn(fresh, next);
+    return result;
+  };
+  /** The rebuilt game (`fresh`, with the `next` mods) takes the old one's place. */
+  const swapIn = async (fresh: Session, next: readonly string[]) => {
     recorder?.stop('the packs changed', session.game);
     if (opts.replay) await fresh.game.loadBattleEngine();
     else warmBattleEngine(fresh.game);
@@ -942,8 +954,48 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     attachAudio(session);
     old.dispose();
     relayout();
-    return result;
   };
+  /**
+   * The dev server's pack edits (packages/cli plugin.ts `opensinnoh:packs-changed`): the packs are read again and the
+   * game is rebuilt where the player stands, the next time it could be saved (no script, menu or battle). The current
+   * state goes over as a save, so the save rules for mods apply; when it does not fit the edited packs, the old game
+   * goes on and a notice says why. Replays never reload.
+   */
+  const changedPacks = new Set<string>();
+  let reloading = false;
+  const reloadPacks = async (): Promise<void> => {
+    if (reloading || !changedPacks.size) return;
+    if (titleActive || !session.game.canSave()) return void setTimeout(() => void reloadPacks(), 250);
+    reloading = true;
+    const names = [...changedPacks].join(', ');
+    changedPacks.clear();
+    let fresh: Session | null = null;
+    try {
+      fresh = await open(mods, randomSeed());
+      // The packs were read while the game ran on: the state goes over once the game can be saved again.
+      while (!session.game.canSave()) await new Promise((r) => setTimeout(r, 100));
+      holdForReload = true;
+      await fresh.load(session.save());
+      await swapIn(fresh, mods);
+      fresh = null;
+      ui!.toast(S.game.packsReloaded(names), 2000);
+    } catch (e) {
+      fresh?.dispose();
+      console.error(e);
+      ui!.notice(S.game.packsNotReloaded(names, (e as Error).message));
+    } finally {
+      holdForReload = false;
+      reloading = false;
+      // Edits saved during the reload go in the next one.
+      void reloadPacks();
+    }
+  };
+  packsChanged = (pack) => {
+    if (opts.replay) throw new Error('a replay never reloads its packs');
+    changedPacks.add(pack);
+    void reloadPacks();
+  };
+  if (import.meta.hot && !opts.replay) import.meta.hot.on('opensinnoh:packs-changed', (data: { pack: string }) => packsChanged(data.pack));
   const imported = opts.imported;
   /** What the browser says about its storage, for Options > Data (an imported game only). */
   let storage: StorageStatus | null = null;

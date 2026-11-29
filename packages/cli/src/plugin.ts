@@ -2,10 +2,10 @@
  * Vite plugin that serves pack folders to the app:
  *   GET /__opensinnoh/packs.json[?packs=a,b]  → { packs: PackData[] } (the named packs plus their dependencies; default all)
  *   GET /__opensinnoh/assets/<pack>/<path>    → a file inside that pack (AssetRef `<pack>:<path>`)
- * and sends the HMR custom event `opensinnoh:packs-changed` when a pack file changes, so the app can
- * reload data and labels between scripts. The dev server builds every pack's TypeScript scripts
- * (`opensinnoh build`) when it starts, before it serves packs.json, and again when a `scripts/**.ts` changes
- * (the write then sends the event). While a pack's last build failed, packs.json is refused with the error:
+ * and sends the HMR custom event `opensinnoh:packs-changed` (`{ pack, file }`) when a pack file changes: the app
+ * reloads the packs in place, where the player stands, at the next moment the game could be saved. The dev server
+ * builds every pack's TypeScript scripts (`opensinnoh build`) when it starts, before it serves packs.json, and again
+ * when a `scripts/**.ts` changes (the write then sends the event). While a pack's last build failed, packs.json is refused with the error:
  * its scripts.ir is stale.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -124,9 +124,9 @@ export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies:
       server.httpServer?.once('listening', () => void start());
       for (const dir of dirs().values()) server.watcher.add(dir);
       server.watcher.on('change', (file) => {
-        const dir = [...dirs().values()].find((d) => file.startsWith(d + sep));
-        if (!dir) return;
-        if (!(file.startsWith(join(dir, 'scripts') + sep) && file.endsWith('.ts'))) return server.ws.send({ type: 'custom', event: PACKS_CHANGED_EVENT, data: { file } });
+        const [pack, dir] = [...dirs()].find(([, d]) => file.startsWith(d + sep)) ?? [];
+        if (!pack || !dir) return;
+        if (!(file.startsWith(join(dir, 'scripts') + sep) && file.endsWith('.ts'))) return server.ws.send({ type: 'custom', event: PACKS_CHANGED_EVENT, data: { pack, file } });
         return build(dir, 'rebuilt');
       });
       serve(server, { startup: start, broken });
