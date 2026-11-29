@@ -19,16 +19,16 @@ const VALLEY = zone('t:VALLEY', [
 describe('camera regions', () => {
   it('outside every region: the zone camera', () => {
     const r = new CameraRegions();
-    expect(r.camera(VALLEY, cameras, { x: 9, z: 14 }, 0)).toBe(BASE);
-    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 5)).toBe(BASE);
+    expect(r.camera(VALLEY, cameras, { x: 9, z: 14 }, 0, 0)).toBe(BASE);
+    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 5, 0)).toBe(BASE);
     expect(r.blending).toBe(false);
-    expect(r.camera(zone('t:PLAIN', undefined), cameras, { x: 10, z: 14 }, 6)).toBe(BASE);
+    expect(r.camera(zone('t:PLAIN', undefined), cameras, { x: 10, z: 14 }, 6, 0)).toBe(BASE);
   });
 
   it("entering blends to the region's camera over its ticks (angles the short way, frame alphas between ticks)", () => {
     const r = new CameraRegions();
-    r.camera(VALLEY, cameras, { x: 9, z: 15 }, 100);
-    const at = (now: number) => r.camera(VALLEY, cameras, { x: 10, z: 15 }, now);
+    r.camera(VALLEY, cameras, { x: 9, z: 15 }, 100, 0);
+    const at = (now: number) => r.camera(VALLEY, cameras, { x: 10, z: 15 }, now, 0);
     expect(at(110)).toBe(BASE);
     expect(r.blending).toBe(true);
     const half = at(120);
@@ -41,43 +41,46 @@ describe('camera regions', () => {
 
   it("leaving blends back over the left region's ticks, from wherever the camera is", () => {
     const r = new CameraRegions();
-    r.camera(VALLEY, cameras, { x: 11, z: 15 }, 0);
-    expect(r.camera(VALLEY, cameras, { x: 11, z: 15 }, 1)).toBe(LOW);
-    r.camera(VALLEY, cameras, { x: 12, z: 15 }, 10);
-    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 20).distance).toBe(450);
-    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 30)).toBe(BASE);
+    r.camera(VALLEY, cameras, { x: 11, z: 15 }, 0, 0);
+    expect(r.camera(VALLEY, cameras, { x: 11, z: 15 }, 1, 0)).toBe(LOW);
+    r.camera(VALLEY, cameras, { x: 12, z: 15 }, 10, 0);
+    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 20, 0).distance).toBe(450);
+    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 30, 0)).toBe(BASE);
     // Back in after 5 of the 20 ticks out: from that camera, not from the zone's.
-    r.camera(VALLEY, cameras, { x: 11, z: 15 }, 40);
-    r.camera(VALLEY, cameras, { x: 12, z: 15 }, 45);
-    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 45).distance).toBe(475);
-    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 55).distance).toBe(487.5);
+    r.camera(VALLEY, cameras, { x: 11, z: 15 }, 40, 0);
+    r.camera(VALLEY, cameras, { x: 12, z: 15 }, 45, 0);
+    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 45, 0).distance).toBe(475);
+    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 55, 0).distance).toBe(487.5);
   });
 
   it('the first region holding the player wins', () => {
     const r = new CameraRegions();
-    expect(r.camera(VALLEY, cameras, { x: 10, z: 14 }, 0)).toBe(LOW);
-    expect(r.camera(VALLEY, cameras, { x: 13, z: 14 }, 1)).toBe(LOW);
+    expect(r.camera(VALLEY, cameras, { x: 10, z: 14 }, 0, 0)).toBe(LOW);
+    expect(r.camera(VALLEY, cameras, { x: 13, z: 14 }, 1, 0)).toBe(LOW);
     // 350° to 20° the short way: through 0°, at 365° (5°) halfway.
-    expect(r.camera(VALLEY, cameras, { x: 13, z: 14 }, 6).angle[1] % 360).toBeCloseTo(5);
-    expect(r.camera(VALLEY, cameras, { x: 13, z: 14 }, 11)).toBe(WIDE);
+    expect(r.camera(VALLEY, cameras, { x: 13, z: 14 }, 6, 0).angle[1] % 360).toBeCloseTo(5);
+    expect(r.camera(VALLEY, cameras, { x: 13, z: 14 }, 11, 0)).toBe(WIDE);
   });
 
-  it('a new zone starts at its camera for the player tile, with no blend', () => {
+  it('a new zone or map load starts at its camera for the player tile, with no blend', () => {
     const r = new CameraRegions();
-    r.camera(VALLEY, cameras, { x: 9, z: 15 }, 0);
-    r.camera(VALLEY, cameras, { x: 10, z: 15 }, 1);
-    expect(r.camera(zone('t:OTHER', undefined), cameras, { x: 10, z: 15 }, 2)).toBe(BASE);
+    r.camera(VALLEY, cameras, { x: 9, z: 15 }, 0, 0);
+    r.camera(VALLEY, cameras, { x: 10, z: 15 }, 1, 0);
+    expect(r.camera(zone('t:OTHER', undefined), cameras, { x: 10, z: 15 }, 2, 0)).toBe(BASE);
     expect(r.blending).toBe(false);
-    expect(r.camera(VALLEY, cameras, { x: 10, z: 15 }, 3)).toBe(LOW);
+    expect(r.camera(VALLEY, cameras, { x: 10, z: 15 }, 3, 0)).toBe(LOW);
+    // A warp within the zone (FieldView.loads) as well.
+    expect(r.camera(VALLEY, cameras, { x: 12, z: 15 }, 4, 1)).toBe(BASE);
+    expect(r.blending).toBe(false);
   });
 
   it('fails loudly on an unknown camera or a blend across projections', () => {
-    expect(() => new CameraRegions().camera(zone('t:BAD', [{ x: 0, z: 0, width: 1, height: 1, camera: 't:NONE' as Id, blend: 4 }]), cameras, { x: 0, z: 0 }, 0)).toThrow('render: zone t:BAD names unknown camera t:NONE');
+    expect(() => new CameraRegions().camera(zone('t:BAD', [{ x: 0, z: 0, width: 1, height: 1, camera: 't:NONE' as Id, blend: 4 }]), cameras, { x: 0, z: 0 }, 0, 0)).toThrow('render: zone t:BAD names unknown camera t:NONE');
     const flat = cam('t:FLAT', 500, [-55, 0, 0], 20);
     flat.projection = 'orthographic';
     const r = new CameraRegions();
     const z = zone('t:MIXED', [{ x: 0, z: 0, width: 1, height: 1, camera: flat.id, blend: 4 }]);
-    r.camera(z, new Map([...cameras, [flat.id, flat]]), { x: 1, z: 0 }, 0);
-    expect(() => r.camera(z, new Map([...cameras, [flat.id, flat]]), { x: 0, z: 0 }, 1)).toThrow(/blends t:BASE \(perspective\) with t:FLAT \(orthographic\)/);
+    r.camera(z, new Map([...cameras, [flat.id, flat]]), { x: 1, z: 0 }, 0, 0);
+    expect(() => r.camera(z, new Map([...cameras, [flat.id, flat]]), { x: 0, z: 0 }, 1, 0)).toThrow(/blends t:BASE \(perspective\) with t:FLAT \(orthographic\)/);
   });
 });

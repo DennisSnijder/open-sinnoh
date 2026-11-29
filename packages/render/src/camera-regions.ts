@@ -11,22 +11,22 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /**
  * Zone.cameraRegions: the camera for the player's tile, blended from the camera in use when the player entered or left
  * a region to the new one over the region's `blend` ticks (leaving: the region left's). Distance, angles (the short
- * way), FOV and planes blend linearly in `now` (the tick plus the frame's alpha). A new zone starts at its camera for
- * the player's tile, with no blend. Presentation only.
+ * way), FOV and planes blend linearly in `now` (the tick plus the frame's alpha). A new zone or map load (`load`:
+ * FieldView.loads) starts at its camera for the player's tile, with no blend. Presentation only.
  */
 export class CameraRegions {
   /** `leave`: the blend of the region the player is in, or was last in (the blend back). */
-  private state: { zone: Id; target: Camera; from: Camera; start: number; ticks: number; leave: number } | null = null;
+  private state: { zone: Id; load: number; target: Camera; from: Camera; start: number; ticks: number; leave: number } | null = null;
   /** The last `camera` was still on its way to its preset: frames between two ticks differ. */
   blending = false;
 
-  camera(zone: Zone, cameras: ReadonlyMap<Id, Camera>, tile: { x: number; z: number }, now: number): Camera {
+  camera(zone: Zone, cameras: ReadonlyMap<Id, Camera>, tile: { x: number; z: number }, now: number, load: number): Camera {
     const region = zone.cameraRegions?.find((r) => tile.x >= r.x && tile.x < r.x + r.width && tile.z >= r.z && tile.z < r.z + r.height);
     const id = region?.camera ?? zone.camera;
     const target = cameras.get(id);
     if (!target) throw new Error(`render: zone ${zone.id} names unknown camera ${id}`);
     let s = this.state;
-    if (!s || s.zone !== zone.id) s = this.state = { zone: zone.id, target, from: target, start: now, ticks: 1, leave: 1 };
+    if (!s || s.zone !== zone.id || s.load !== load) s = this.state = { zone: zone.id, load, target, from: target, start: now, ticks: 1, leave: 1 };
     else if (s.target.id !== target.id) {
       const from = this.at(s, now);
       if (from.projection !== target.projection) throw new Error(`render: zone ${zone.id}: a camera region blends ${from.id} (${from.projection}) with ${target.id} (${target.projection})`);
