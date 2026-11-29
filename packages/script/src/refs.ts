@@ -1,0 +1,63 @@
+import { isId, type Id, type RefKind } from '@opensinnoh/core';
+import type { Script } from './script.ts';
+
+/** A reference to a record or label by id, printed as `kind(id)` in the IR. */
+export interface Ref<K extends RefKind> {
+  readonly kind: K;
+  readonly id: Id;
+}
+export type Text = Ref<'text'>;
+export type Flag = Ref<'flag'>;
+export type Var = Ref<'var'>;
+export type Movement = Ref<'movement'>;
+export type LabelRef = Ref<'label'>;
+/** A var-or-value operand: a number, a var, or a record the op names (zone, species, item, trainer). */
+export type Value = number | Var | Ref<'map' | 'species' | 'item' | 'trainer'>;
+
+export function ref<K extends RefKind>(kind: K, id: Id): Ref<K> {
+  if (!isId(id)) throw new Error(`${kind}(${JSON.stringify(id)}): expected an id like "my-mod:NAME"`);
+  return { kind, id };
+}
+
+export const text = (id: Id): Text => ref('text', id);
+export const flag = (id: Id): Flag => ref('flag', id);
+/** A var (`var` is a reserved word in TypeScript). */
+export const variable = (id: Id): Var => ref('var', id);
+export const movement = (id: Id): Movement => ref('movement', id);
+export const map = (id: Id): Ref<'map'> => ref('map', id);
+export const species = (id: Id): Ref<'species'> => ref('species', id);
+export const item = (id: Id): Ref<'item'> => ref('item', id);
+export const trainer = (id: Id): Ref<'trainer'> => ref('trainer', id);
+
+/** `go_to_if` / `call_if` conditions, on the last compare (`check_flag`: a set flag compares `eq`). */
+export const CONDITIONS = ['lt', 'eq', 'gt', 'le', 'ge', 'ne'] as const;
+export type Condition = (typeof CONDITIONS)[number];
+const INVERSE: Record<Condition, Condition> = { lt: 'ge', ge: 'lt', gt: 'le', le: 'gt', eq: 'ne', ne: 'eq' };
+
+/** A branch test: ops that set the compare result, then the condition that takes the branch. */
+export interface Test {
+  readonly kind: 'test';
+  readonly check: (s: Script) => void;
+  readonly cond: Condition;
+}
+/** What `s.if` takes: a flag (true when set) or a test. */
+export type Cond = Flag | Test;
+
+/** Any check op and condition, for branches the helpers below do not cover (`check_trainer_flag`). */
+export const test = (check: (s: Script) => void, cond: Condition): Test => ({ kind: 'test', check, cond });
+
+export const asTest = (c: Cond): Test => (c.kind === 'flag' ? test((s) => s.checkFlag(c), 'eq') : c);
+export const not = (c: Cond): Test => {
+  const t = asTest(c);
+  return test(t.check, INVERSE[t.cond]);
+};
+
+const compare = (cond: Condition) => (v: Var, x: number | Var) =>
+  test((s) => (typeof x === 'number' ? s.compareVarToValue(v, x) : s.compareVarToVar(v, x)), cond);
+/** `compare_var_to_value` (or `compare_var_to_var`) and the condition. */
+export const eq = compare('eq');
+export const ne = compare('ne');
+export const lt = compare('lt');
+export const le = compare('le');
+export const gt = compare('gt');
+export const ge = compare('ge');

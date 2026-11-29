@@ -3,13 +3,15 @@
  *   check <pack> [--dependency id=path]...              validate records and references (JSON on stdout)
  *   test <pack> [--browser] [--replay f]... [--seed n]   run replays headless (and through the app)
  *   import <rom> --output <git-ignored dir>              build the base pack from a ROM
- *   dev <pack>... [--port n]                             serve the app with packs (HMR on pack changes)
+ *   build <pack>                                         compile the pack's scripts/*.ts to its scripts.ir
+ *   dev <pack>... [--port n]                             serve the app with packs (HMR on pack changes, scripts rebuilt)
  *   coverage <pack> [--zones regex]                      script ops reachable (ROM-wide, or from the zones): real, stub, unknown
  *   sweep <pack> [--zones regex] [--ticks n]             load every playable zone headless; errors and stubs per zone
  */
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
+import { writeScripts } from './build-command.ts';
 import { checkPack, checkSummary } from './check.ts';
 import { coverageReport, coverageSummary } from './coverage.ts';
 import { loadEngine } from './engine.ts';
@@ -55,7 +57,7 @@ function int(s: string | undefined, name: string): number | undefined {
   return Number(s);
 }
 
-const USAGE = 'usage: opensinnoh check <pack> | test <pack> [--browser] | import <rom> --output <dir> | dev <pack...> | coverage <pack> [--zones re] | sweep <pack> [--zones re] [--ticks n]';
+const USAGE = 'usage: opensinnoh check <pack> | test <pack> [--browser] | import <rom> --output <dir> | build <pack> | dev <pack...> | coverage <pack> [--zones re] | sweep <pack> [--zones re] [--ticks n]';
 
 export async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -92,6 +94,13 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (!rom || !output) throw new Error('usage: opensinnoh import <rom> --output <git-ignored dir>');
       const result = await importRom(rom, output, (line) => process.stderr.write(`\r${line.padEnd(30)}`));
       process.stderr.write('\n' + importSummary(result) + '\n');
+      return 0;
+    }
+    case 'build': {
+      const pack = args.positional[0];
+      if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh build <pack>');
+      const r = await writeScripts(pack);
+      process.stderr.write(`wrote ${r.file} (${r.labels} labels)\n`);
       return 0;
     }
     case 'coverage': {
