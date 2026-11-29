@@ -1,0 +1,439 @@
+# Modding OpenSinnoh
+
+A mod changes the game it runs on: new people, places, quests and battles, changed records, new art. It is a folder of
+JSON records, patches to the base game's records and scripts, and players install it as a `.zip` in Options › DATA. A
+mod holds only data and compiled script IR, so installing one runs no code. Scripts are written in TypeScript and
+compiled to IR when you build the mod.
+
+A mod is made for a **base** game: `platinum` (the player's own Platinum, imported from their ROM) or `fixture` (the
+small original test game in `packs/fixture`, playable with no ROM). The worked example throughout this guide is the Fogbound
+Valley (`packs/fogbound-valley`), a quest north of Route 210 that ends in a battle with a Dragonite.
+
+Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [Ids and namespaces](#ids-and-namespaces) ·
+[Records](#records) · [Patches](#patches) · [Scripts in TypeScript](#scripts-in-typescript) ·
+[Changing the game's scripts](#changing-the-games-scripts) · [Engine-owned ops](#engine-owned-ops) ·
+[Static encounters](#static-encounters) · [A map of your own](#a-map-of-your-own) · [Mods and saves](#mods-and-saves) ·
+[Assets, models and characters](#assets-models-and-characters) · [Testing a mod](#testing-a-mod) ·
+[Commands](#commands) · [ROM content](#rom-content-what-you-may-never-share)
+
+## Quick start
+
+About five minutes. You need the OpenSinnoh checkout set up as in the [README](../README.md#development) (Node 24,
+pnpm 10, `pnpm install`) and your Platinum ROM. All commands run from the checkout's root.
+
+1. **Import your game once.** The commands find the base game in `.opensinnoh-cache/platinum` (git-ignored, on your
+   machine only). It takes about 20 seconds:
+
+   ```sh
+   pnpm opensinnoh import "/path/to/platinum.nds" --output .opensinnoh-cache/platinum
+   ```
+
+2. **Make a mod.** This writes `mods/my-mod` (the `mods/` folder is git-ignored) and builds its script:
+
+   ```sh
+   pnpm opensinnoh new my-mod
+   ```
+
+   It is a complete mod: a line of text, a youngster added to Twinleaf Town beside your house, and his script.
+
+3. **Play it.** Start the dev server and open the **Packs** URL it prints (`http://127.0.0.1:5173/?packs=my-mod`):
+
+   ```sh
+   pnpm opensinnoh dev mods/my-mod
+   ```
+
+   The game starts in your room. Walk downstairs and out of the house: the youngster stands to the right of your
+   door. Talk to him (A, or Z on a keyboard). To get there faster, add `&debug=1` to the URL, open **Developer tools**
+   once the TV program is over, and warp to `platinum:MAP_HEADER_TWINLEAF_TOWN`, x 118, z 887, right beside him.
+
+4. **Change it.** Edit the line in `mods/my-mod/data.json`, or the script in `mods/my-mod/scripts/greeter.ts`, and
+   reload the page. The dev server rebuilds the scripts whenever you save one.
+
+5. **Check and pack it.**
+
+   ```sh
+   pnpm opensinnoh check mods/my-mod
+   pnpm opensinnoh pack mods/my-mod      # writes mods/my-mod-0.1.0.zip
+   ```
+
+   `check` prints every finding as JSON and a summary line; on Platinum it also lists about 900 warnings about the
+   base game's own unreachable labels, which are not your mod's. Look for errors, and for anything naming `my-mod:`.
+
+6. **Install it.** In OpenSinnoh with your game imported (opensinnoh.com, or the plain URL of a dev server), open
+   Options › DATA › INSTALL A MOD, pick `my-mod-0.1.0.zip`, and turn the mod on in the list below.
+
+No ROM at hand? `pnpm opensinnoh new my-mod --base fixture` makes the same mod on the fixture game. The person then
+stands beside the door you come out of in the fixture town, and everything above works the same, the import aside.
+
+## The mod folder
+
+```
+mods/my-mod/
+  pack.json        the manifest
+  data.json        records: new ones, and replacements of the base game's
+  patches.json     JSON Patches to the base game's records (optional)
+  remove.json      records to remove (optional): [{ "registry": "...", "id": "..." }]
+  scripts/*.ts     scripts in TypeScript; helpers in a subfolder (scripts/lib/)
+  scripts.ir       the compiled scripts, written by `opensinnoh build`: do not edit
+  tsconfig.json    for your editor's types; not part of the mod
+  models/, sprites/, ...   your own files, named from records as `my-mod:<path>`
+```
+
+`pack.json`, as `opensinnoh new` writes it:
+
+```json
+{
+  "id": "my-mod",
+  "name": "My Mod",
+  "author": "Your name",
+  "description": "What your mod adds, in a sentence.",
+  "version": "0.1.0",
+  "engine": "^1.0.0",
+  "base": "platinum",
+  "dependencies": { "platinum": "^0.1.0" },
+  "loadAfter": ["platinum"]
+}
+```
+
+- `id`: lowercase letters, digits and dashes. It is the namespace of everything the mod adds and the key players'
+  saves remember it by: choose it once.
+- `version`: semver. Players' saves keep working across versions within the same major (`0.1.0` to `0.4.2`, `1.0.0`
+  to `1.3.0`); a new major is a different mod to a save. See [Mods and saves](#mods-and-saves).
+- `engine`: the mod API versions the mod works with. The mod API is 1.0.0 (`ENGINE_VERSION` in `packages/game`);
+  declare `^1.0.0`.
+- `base`: the game the mod is for. A mod is loaded after its base and its `dependencies`; `loadAfter` orders it after
+  other packs when they are present.
+- `author` and `description` show in the player's mod list.
+
+Mods live in `mods/` inside the checkout because their scripts import `@opensinnoh/script` from it. The checkout's
+own `packs/` folder holds the project's packs (the fixture, the demo mods, the Fogbound Valley); use it to read, not
+for your mods.
+
+## Ids and namespaces
+
+Every record, label and file has an id `namespace:NAME`. The base game's ids are `platinum:` plus the decompilation's
+names where there are any (`platinum:MAP_HEADER_ROUTE_210_NORTH`, `platinum:FLAG_HAS_POKEDEX`,
+`platinum:SPECIES_DRAGONITE`); a file is `pack:path` (`fogbound-valley:sprites/x.png`).
+
+- **A mod adds records and labels only in its own namespace** (`fogbound-valley:VAR_FOGBOUND_QUEST`). The loader
+  refuses a new record or label with any other namespace, so a mod's flags and vars never clash with the base
+  game's or another mod's, and a save can tell what belongs to the mod.
+- **A mod may change anything**: a record in `data.json` with an existing id replaces that record, a patch edits
+  one, `remove.json` removes one, and a label with an existing id overrides that label.
+- To find the base game's ids, read the decompilation's names (the
+  [pokeplatinum](https://github.com/pret/pokeplatinum) project), the import in `.opensinnoh-cache/platinum`
+  (`data.json`, `scripts.ir`), or eject a label (below). With `&debug=1`, Developer tools shows the map you are on
+  and reads any flag or var.
+
+## Records
+
+`data.json` maps a registry name to a list of records. The registries and their fields are in
+`packages/contracts/src/records.ts`; the loader checks every record strictly and `check` names the field that is
+wrong. The ones a mod needs most:
+
+| Registry | A record |
+|---|---|
+| `texts` | `{ "id", "text" }`: `\n` breaks the line, `{clear}` starts a new box, `{var 0}` prints buffer 0 (the player's name after `s.bufferPlayerName(0)`) |
+| `flags` | `{ "id", "initial": false, "scope": "saved" }` (`map` flags clear on a map change) |
+| `vars` | `{ "id", "initial": 0, "scope": "saved" }` (`map` vars clear on a map change) |
+| `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased |
+| `trainers` | a trainer's class, party, AI, prize and lines |
+| `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
+| `zones`, `matrices` | maps ([below](#a-map-of-your-own)) |
+| `sprites`, `models` | what people and objects look like ([below](#assets-models-and-characters)) |
+
+The Fogbound Valley's quest state is one saved var and a few flags:
+
+```json
+"flags": [{ "id": "fogbound-valley:FLAG_HIDE_GRUNT", "initial": false, "scope": "saved" }],
+"vars": [
+  { "id": "fogbound-valley:VAR_FOGBOUND_QUEST", "initial": 0, "scope": "saved" },
+  { "id": "fogbound-valley:VAR_VALLEY_EXIT", "initial": 0, "scope": "map" }
+]
+```
+
+Text: one language per mod for now. A mod's text shows as written in an English or a German game. Keep each line
+within the DS message box (about 30 characters; the Fogbound Valley's ROM test measures its text in the ROM font).
+
+## Patches
+
+`patches.json` holds [JSON Patches](https://datatracker.ietf.org/doc/html/rfc6902) to the records of the packs below
+the mod: `{ "registry", "id", "operations": [...] }`. This is how a mod puts a person into a base game's map without
+replacing the whole zone. The Fogbound Valley's elder on Route 210:
+
+```json
+{
+  "registry": "zones",
+  "id": "platinum:MAP_HEADER_ROUTE_210_NORTH",
+  "operations": [
+    { "op": "test", "path": "/sourceIndex", "value": 363 },
+    {
+      "op": "add",
+      "path": "/events/objects/-",
+      "value": { "localId": 100, "sprite": "platinum:OBJ_EVENT_GFX_OLD_MAN", "movementType": 17, "trainerType": 0,
+                 "label": "fogbound-valley:Route210North_Elder", "facing": "right", "data": [0, 0, 0],
+                 "range": { "x": 0, "z": 0 }, "x": 547, "z": 525, "y": 0 }
+    }
+  ]
+}
+```
+
+- **Start with a `test` operation.** It checks that the record is the one you mean (here, the zone's number in the
+  ROM). If it ever differs, the mod is refused with the reason instead of patching something else.
+- An object event: `localId` is the object's number in the zone (pick a high one no other pack uses there, from 100);
+  `label` is the script that runs when the player talks to it; `x`/`z` are tiles in the zone's map (Developer tools
+  shows yours); `hideFlag` hides the object while that flag is set; `movementType` is the decomp's movement type
+  (0 stands still, 14–17 look up, down, left, right; 2 looks around; 3 wanders within `range`).
+- Paths address a record's fields (`/events/objects/-` appends to the list, `/name` replaces a field). The demo mod
+  (`packs/demo-mod/patches.json`) also patches species records: a starter's name and slot.
+
+## Scripts in TypeScript
+
+A mod's scripts are TypeScript modules in `scripts/`, each exporting its labels. `opensinnoh build` (and `dev`, `pack`)
+compiles them to `scripts.ir`, which is what the game runs; the TypeScript never runs in the game. The builder and
+its full reference are in [packages/script/README.md](../packages/script/README.md). The new mod's script:
+
+```ts
+import { label, text } from '@opensinnoh/script';
+
+export default [
+  label('my-mod:Greeter', (s) => {
+    s.lockAll();
+    s.facePlayer();
+    s.message(text('my-mod:Text_Hello'));
+    s.waitButton();
+    s.closeMessage();
+    s.releaseAll();
+    s.end();
+  }),
+];
+```
+
+- Every script op is a method on `s`, named from the decompilation's command (`ScrCmd_LockAll` is `lock_all` in the
+  IR and `s.lockAll()` here), with typed operands: your editor completes them and flags a wrong kind. The builder
+  checks the same when it builds, and that every label ends (`s.end()`, `s.goTo(...)` or `s.return()`).
+- Refs: `text(id)`, `flag(id)`, `variable(id)`, `movement(id)`, `encounter(id)`, `label(id)`; `map(id)`,
+  `species(id)`, `item(id)` and `trainer(id)` in the operands that name such a record (`warp`, the bag ops,
+  `give_pokemon`, `play_cry`, the battles: the list is `REF_OPERANDS` in `packages/vm/src/ref-operands.ts`).
+  Elsewhere an operand takes a number or a var.
+- Branches: `s.if(cond, then, otherwise?)` and `s.switch(var, { 0: ..., 1: ... }, otherwise?)`, on a flag,
+  `eq`/`ne`/`lt`/`le`/`gt`/`ge(var, value)` or `not(...)`.
+- Helpers are plain functions. Put shared ones in a subfolder (`scripts/lib/`): only `scripts/*.ts` are compiled as
+  label modules.
+
+The Fogbound Valley's elder reads the quest var to pick his lines (from `packs/fogbound-valley/scripts/route210.ts`):
+
+```ts
+label('fogbound-valley:Route210North_Elder', (s) => {
+  s.playSe(SE_SELECT);
+  s.lockAll();
+  s.facePlayer();
+  s.if(lt(CELESTIC, 2), (s) => {
+    say(s, t('Text_ElderNotYet'));
+    s.releaseAll();
+    s.end();
+  });
+  s.switch(QUEST, {
+    0: (s) => {
+      line(s, t('Text_ElderLegend'));
+      s.message(t('Text_ElderAsk'));
+    },
+    // ...
+  });
+  // ...
+}),
+```
+
+`t`, `say`, `line` and the constants are a few lines in `scripts/lib/common.ts`. A good way to learn an op is to
+find a ROM script that does what you want (eject it, below) and read how it is used.
+
+## Changing the game's scripts
+
+A label of the mod with the id of a base game label replaces it: every event that runs that label runs yours. `check`
+lists these as `overrides`.
+
+To start from the game's own script, **eject** it into your mod:
+
+```sh
+pnpm opensinnoh eject platinum:TwinleafTown_Guitarist --pack mods/my-mod
+```
+
+This writes `mods/my-mod/scripts/TwinleafTown_Guitarist.ts`: the label and its inner blocks (the labels it branches
+to, `platinum:TwinleafTown/off_a3` and so on) as builder calls, one per IR command. Built as it is, it overrides the
+label with exactly the same script. Edit it to change what the guitarist does, or give the labels ids in your mod's
+namespace and point your own objects at them to make a new script from it.
+
+An ejected script comes from your copy of the game: it stays on your machine (eject writes it only where git ignores
+it, such as `mods/`) and is never shared. See [ROM content](#rom-content-what-you-may-never-share). The frontier's
+own scene scripts (`fr_` ops) cannot be ejected, and neither can the few Battle Tower labels that pass a plain number
+where an op takes a var.
+
+## Engine-owned ops
+
+Ops starting with `opensinnoh_` are the engine's own, for what mods need that the DS has no command for. Each is a
+builder method:
+
+| Op | Builder | What it does |
+|---|---|---|
+| `opensinnoh_static_battle encounter(...)` | `s.opensinnohStaticBattle(encounter(id))` | Starts a `staticEncounters` record's battle; `get_battle_result` and `check_won_battle` read its result |
+| `opensinnoh_set_var_from_record var(...), <ref>` | `s.opensinnohSetVarFromRecord(v, item(id))` | Sets a var to a zone's, species', item's or trainer's number in the base game, for the ROM's common scripts that read a number from a var (giving an item with `CommonScript_AddItemQuantityNoLineFeed`). A mod's own records have no number: this fails for them |
+| `opensinnoh_party_follower_movement movement(...)` | `s.opensinnohPartyFollowerMovement(movement(id))` | The following Pokémon, when one is out, plays a movement that keeps it on its tile (a turn, an emote). Never waited for, so the script plays the same with or without a follower |
+
+The Fogbound Valley gives its reward through the ROM's item script:
+
+```ts
+s.opensinnohSetVarFromRecord(pv('VAR_0x8004'), DRACO_PLATE); // item('platinum:ITEM_DRACO_PLATE')
+s.setVarFromValue(pv('VAR_0x8005'), 1);
+s.callCommonScript(label('platinum:CommonScript_AddItemQuantityNoLineFeed'));
+```
+
+## Static encounters
+
+A scripted wild battle with set values is a `staticEncounters` record: `species` and `level`, and optionally `form`,
+`moves` (one to four), `heldItem`, `ivs`, `shiny`, `legendary` (the legendary battle intro) and `music` (a sequence to
+play instead of the battle music for the species). The Fogbound Valley's Dragonite:
+
+```json
+{
+  "id": "fogbound-valley:DRAGONITE",
+  "species": "platinum:SPECIES_DRAGONITE",
+  "level": 50,
+  "moves": ["platinum:MOVE_DRAGON_RUSH", "platinum:MOVE_AQUA_TAIL", "platinum:MOVE_THUNDER_PUNCH", "platinum:MOVE_ROOST"],
+  "heldItem": "platinum:ITEM_LUM_BERRY",
+  "legendary": true,
+  "music": "platinum:SEQ_BA_SECRET2"
+}
+```
+
+The script starts it and reads the result as the ROM's scripts do (`scripts/valley.ts`):
+
+```ts
+label('fogbound-valley:Dragonite_Battle', (s) => {
+  s.opensinnohStaticBattle(DRAGONITE_ENCOUNTER);
+  s.getBattleResult(RESULT);
+  s.if(eq(RESULT, BATTLE.LOST), (s) => blackOut(s));
+  // ... fled: it waits; won or caught: hide it for good
+  s.removeObject(DRAGONITE_OBJECT);
+  s.setFlag(HIDE_DRAGONITE);
+  // ...
+}),
+```
+
+Showing up only once is the script's job: set the object's `hideFlag` after a catch or a win.
+
+## A map of your own
+
+A zone is data: a `matrices` record (a grid of chunks: the map's pieces of geometry and collision) and a `zones` record
+(area, camera, music, weather, events and map scripts). A mod can build one from whole ROM chunks by id, with its own
+events. The Fogbound Valley borrows one chunk of the ROM's Fullmoon Island:
+
+```json
+"matrices": [{ "id": "fogbound-valley:MATRIX_VALLEY", "width": 1, "height": 1, "chunks": ["platinum:chunk/444"] }],
+"zones": [{
+  "id": "fogbound-valley:FOGBOUND_VALLEY",
+  "name": "Fogbound Valley",
+  "matrix": "fogbound-valley:MATRIX_VALLEY",
+  "area": "platinum:area/54",
+  "camera": "platinum:CAMERA_TYPE_ZOOMED_IN",
+  "weather": "platinum:OVERWORLD_WEATHER_FOG",
+  "music": { "day": "platinum:SEQ_CITY04_D", "night": "platinum:SEQ_CITY04_N" },
+  "altMusic": { "flag": "fogbound-valley:FLAG_VALLEY_CALM", "music": "platinum:SEQ_D_LAKE" },
+  "mapScripts": { "onTransition": "fogbound-valley:FogboundValley_OnTransition", "onFrame": [] },
+  "events": { "objects": [], "warps": [], "coords": [], "bgs": [] },
+  ...
+}]
+```
+
+(shortened: see `packs/fogbound-valley/data.json` for every field). The area must be the one the chunks were made
+for (their light and textures). `altMusic` plays other music while a flag is set: the valley turns calm after the
+quest. In and out are scripts: `s.warp(map('fogbound-valley:FOGBOUND_VALLEY'), 0, 16, 20, 0)` from the elder, and a
+`coords` event in the valley whose script warps back to Route 210. A warp names a mod's zone by ref, since a mod's
+zone has no number.
+
+## Mods and saves
+
+Players turn mods on and off on a running game, so a mod has to be safe to add to a save and, where possible, to
+remove:
+
+- **Adding a mod** to a save always works. Its flags and vars start at their `initial` values.
+- **A new version** within the same major keeps the save. Keep ids stable: a renamed flag starts again from its
+  `initial` value. A new major version is refused for a save made with the old one.
+- **Removing a mod** works when nothing in the save refers to it: the player is not in one of its zones, and no
+  Pokémon, item or other part of the save names one of its records. Then its flags and vars are dropped, and so are
+  the saved places of objects it patched into the base game's maps. Otherwise Options says where the save still uses
+  the mod, and it stays on.
+- The base game must be the same as when the save was made.
+
+So prefer flags and vars over items and Pokémon of your own when you can, and give anything a player may keep a
+reason to exist after the mod is gone.
+
+## Assets, models and characters
+
+A mod's own files are named from its records as `<mod-id>:<path>` and packed with it. `pack` takes the files your
+records name, and the buffers and images their glTF models name, and nothing else.
+
+- **Replacing a model.** A `models` record is `{ "id", "gltf": "<mod-id>:models/x.gltf" }` (glTF 2.0 with PNG
+  textures). Patch a base model's `gltf` to your file, or add your own model.
+- **A 3D character in place of a billboard.** A `sprites` record can be a model sprite:
+  `{ "id": "fixture:SPRITE_HELPER", "model": "my-mod:MODEL_CHARACTER", "turns": true, "clips": { "stand": "stand", "walk": "walk" } }`.
+  `turns` turns the model (front at +Z) to the person's facing; `clips` names the glTF animations played standing and
+  walking, in step with the walk cycle. The record above replaces the fixture's helper; `tests/fixtures/mod.ts` makes
+  such a mod.
+- **Your own 2D sprites** are billboard records with an `atlas` PNG of your own (`"atlas": "my-mod:sprites/x.png"`, with
+  `frameSize`, `frameCount` and the `stand-<dir>`/`walk-<dir>` animations: see `BillboardSprite` in
+  `packages/contracts/src/records.ts`).
+- **A Pokémon in the field that Platinum has no sprite for** is a species sprite: it uses the follower sprites of the
+  HeartGold add-on when the player imported it, else a fallback sprite of the base game. No mod ships Nintendo's art:
+  ```json
+  { "id": "fogbound-valley:SPRITE_DRAGONITE", "species": "platinum:SPECIES_DRAGONITE", "fallback": "platinum:OBJ_EVENT_GFX_INVISIBLE" }
+  ```
+- The base game's art, sound and models are used by id (`platinum:OBJ_EVENT_GFX_YOUNGSTER`, `platinum:chunk/444`),
+  never copied into a mod.
+
+## Testing a mod
+
+- `pnpm opensinnoh check mods/my-mod` loads the mod with its base as the game does and checks every reference.
+- `pnpm opensinnoh test mods/my-mod` runs the replays in the mod's `replays/` folder headless: scripted input with
+  assertions on the game state. The demo mod's are short examples (`packs/demo-mod/replays/`), and the replay
+  grammar is in [contracts.md](contracts.md) (Replays). A replay to talk to the new mod's youngster:
+
+  ```
+  warp platinum:MAP_HEADER_TWINLEAF_TOWN 118 887 right
+  until idle
+  +1 press a
+  +1 release a
+  until message
+  +0 assert text my-mod:Text_Hello 0
+  ```
+
+## Commands
+
+Run as `pnpm opensinnoh <command>` from the checkout. A command that needs the base game finds it next to the mod,
+in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency <id>=<folder>` names another folder.
+
+| Command | What it does |
+|---|---|
+| `import <rom.nds> --output .opensinnoh-cache/platinum` | Imports your Platinum for the other commands (once per checkout; refuses a folder git would commit) |
+| `new <mod-id> [--base platinum\|fixture] [--output <dir>]` | Makes a mod that runs as it is, in `mods/<mod-id>` by default |
+| `dev <mod>...` | Serves the game with the mods; builds their scripts at start and on every save; reload to see edits |
+| `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` |
+| `check <mod>` | Loads the mod with its base and checks every record and reference |
+| `eject <label> --pack <mod>` | Writes a base game label as TypeScript into the mod's `scripts/` |
+| `test <mod>` | Runs the mod's replays headless |
+| `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder |
+
+## ROM content: what you may never share
+
+The base game is the player's own copy, imported from their ROM on their device. Nothing taken from it is shared: not
+in a mod, not in a repository, not in a screenshot of game content posted with your mod's files.
+
+- **Your import** (`.opensinnoh-cache/platinum`: records, scripts, models, textures, sounds) stays on your machine.
+- **Ejected labels** are the game's scripts: they stay on your machine. Ship scripts you wrote; reading the game's
+  scripts to learn how something is done is fine.
+- **Extracted art, models, sound and text** of the game are never put into a mod. Name them by id instead
+  (`platinum:OBJ_EVENT_GFX_OLD_MAN`, `platinum:chunk/444`, `platinum:SEQ_D_LAKE`): the player's own game supplies them.
+- **What a mod may hold**: your own text, records and scripts; ids of the base game's content; your own original art,
+  models and sound. The Fogbound Valley is built this way and holds nothing of the ROM.
+
+`mods/` is git-ignored in the checkout for this reason. If you keep your mod in a repository of its own, keep ejected
+scripts out of it.
