@@ -328,6 +328,46 @@ test:Unknown::
     expect(d.state.vars['fixture:VAR_SCENE']).toBeUndefined(); // the stub returned 0 (the initial value)
   });
 
+  it('zone, species, item and trainer operands take a ref as well as a number', () => {
+    // The fixture's zones have no sourceIndex: a script reaches them only by ref (as a mod's own records).
+    const d = run(`
+test:Refs::
+  warp map(fixture:GROTTO), 0, 16, 26, 0
+  add_item item(fixture:ITEM_TONIC), 2, var(fixture:VAR_RESULT)
+  add_item 3, 1, var(fixture:VAR_RESULT)
+  check_item item(fixture:ITEM_TONIC), 2, var(fixture:VAR_SCENE)
+  buffer_item_name 0, item(fixture:ITEM_CAPTURE_ORB)
+  give_pokemon species(fixture:SPECIES_EMBERKIT), 5, 0, var(fixture:VAR_RESULT)
+  start_wild_battle species(fixture:SPECIES_MOSSLET), 4
+  start_trainer_battle trainer(fixture:TRAINER_HIKER), 0
+  start_trainer_battle trainer(fixture:TRAINER_PAIR_A), trainer(fixture:TRAINER_PAIR_B)
+  start_trainer_battle 2, 0
+  end
+`);
+    d.vm.start({ label: 'test:Refs', zone: 'fixture:TOWN', source: 'test' });
+    d.until(() => !d.vm.running());
+    expect(d.field.calls).toContain('warp fixture:GROTTO 16 26 up');
+    expect(Object.values(d.state.bag).flat().map((s) => [s.item, s.count])).toEqual(expect.arrayContaining([['fixture:ITEM_TONIC', 2], ['fixture:ITEM_CAPTURE_ORB', 1]]));
+    expect(d.state.vars['fixture:VAR_SCENE']).toBe(1);
+    expect(d.state.party.map((m) => m.species)).toEqual(['fixture:SPECIES_EMBERKIT']);
+    expect(d.field.battles.map((b) => [b.kind, b.trainers, b.wild.map((w) => [w.species, w.level]), b.topology])).toEqual([
+      ['static', [], [['fixture:SPECIES_MOSSLET', 4]], undefined],
+      ['trainer', ['fixture:TRAINER_HIKER'], [], undefined],
+      ['trainer', ['fixture:TRAINER_PAIR_A', 'fixture:TRAINER_PAIR_B'], [], 'trainer-pair'],
+      ['trainer', ['fixture:TRAINER_HIKER'], [], undefined],
+    ]);
+  });
+
+  it('a ref operand to a missing record, or of the wrong kind, fails loudly', () => {
+    const fails = (line: string) => {
+      const d = run(`test:Bad::\n  ${line}\n  end\n`);
+      d.vm.start({ label: 'test:Bad', zone: 'fixture:TOWN', source: 'test' });
+      return () => d.until(() => !d.vm.running());
+    };
+    expect(fails('warp map(fixture:NOWHERE), 0, 1, 1, 0')).toThrow('unknown zones record fixture:NOWHERE');
+    expect(fails('warp species(fixture:SPECIES_MOSSLET), 0, 1, 1, 0')).toThrow(/expected an int or var operand/);
+  });
+
 });
 
 describe('coverage', () => {

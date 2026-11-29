@@ -59,6 +59,8 @@ import { townFieldHandlers } from './town-field-ops.ts';
 /** Fixed native vars, looked up by `sourceIndex` in the vars registry. */
 export const NATIVE_VARS = { PLAYER_STARTER: 0x4030, SCRIPT_PARAMETER_0: 0x8000, LAST_TALKED: 0x800d } as const;
 export const CALL_STACK_SLOTS = 20;
+/** The IR ref kind that names a record of each registry an operand may name directly (`Runner.record`). */
+const RECORD_REF_KIND = { zones: 'map', species: 'species', items: 'item', trainers: 'trainer' } as const;
 /** Commands per context per tick before we call it an infinite loop. */
 /** Decomp SE_CONFIRM (sequence 1500): the message boxes' and menus' sound. */
 const SE_CONFIRM = 1500;
@@ -673,6 +675,19 @@ export class Runner implements ScriptRunner {
     throw new Error(`expected an int or var operand, got ${JSON.stringify(a)}`);
   }
 
+  /**
+   * An operand that names a zone, species, item or trainer: its ref (`map(...)`, `species(...)`, `item(...)`,
+   * `trainer(...)`, how a mod names its own records, which have no `sourceIndex`) or an int or var operand looked
+   * up by `sourceIndex`, as the ROM's scripts do.
+   */
+  record(t: Thread, a: Arg | undefined, registry: keyof typeof RECORD_REF_KIND): Id {
+    if (a && 'id' in a && a.kind === RECORD_REF_KIND[registry]) {
+      if (!this.registries[registry].has(a.id)) throw new Error(`unknown ${registry} record ${a.id}`);
+      return a.id;
+    }
+    return this.source(registry, this.val(t, a))!;
+  }
+
   ref(a: Arg | undefined, kind: Arg['kind']): Id {
     if (a && a.kind === kind && 'id' in a) return a.id;
     throw new Error(`expected a ${kind}(...) operand, got ${JSON.stringify(a)}`);
@@ -936,7 +951,7 @@ export class Runner implements ScriptRunner {
       },
       wait_fade_screen: (_t, c) => this.pause(c, () => this.field.fadeDone()),
       warp: (t, c, a) => {
-        const zone = this.source('zones', this.val(t, a[0]))!;
+        const zone = this.record(t, a[0], 'zones');
         this.field.warp(zone, this.val(t, a[2]), this.val(t, a[3]), facingOf(this.val(t, a[4])));
         return this.pause(c, () => this.field.warpDone());
       },
@@ -957,7 +972,7 @@ export class Runner implements ScriptRunner {
       // strings
       buffer_player_name: (t, _c, a) => ((t.slots[this.int(a[0])] = plainMarkup(this.state.names.player)), 'continue'),
       buffer_rival_name: (t, _c, a) => ((t.slots[this.int(a[0])] = plainMarkup(this.state.names.rival)), 'continue'),
-      buffer_item_name: (t, _c, a) => ((t.slots[this.int(a[0])] = this.itemRecord(this.val(t, a[1])).name), 'continue'),
+      buffer_item_name: (t, _c, a) => ((t.slots[this.int(a[0])] = this.registries.items.get(this.record(t, a[1], 'items'))!.name), 'continue'),
       buffer_pocket_name: (t, _c, a) => {
         const pocket = this.val(t, a[1]);
         if (pocket >= POCKETS.length) throw new Error(`bad pocket ${pocket}`);
