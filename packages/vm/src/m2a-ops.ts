@@ -58,7 +58,7 @@ export function m2aHandlers(r: Runner): Record<string, Handler> {
 
   /** A trainer operand (`Runner.record`), or null for 0 (none). */
   const trainerOperand = (t: Thread, a: Arg | undefined): Trainer | null => {
-    if (a && 'id' in a) return r.registries.trainers.get(r.record(t, a, 'trainers'))!;
+    if (a?.kind === 'trainer') return r.registries.trainers.get(r.record(t, a, 'trainers'))!;
     const n = val(t, a);
     return n === 0 ? null : trainer(n);
   };
