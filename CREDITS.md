@@ -49,6 +49,9 @@ in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **[three.js](https://threejs.org/)** (MIT): the renderer.
 - **[fflate](https://github.com/101arrowz/fflate)** (MIT): PNG compression when the importer writes textures and sprites.
 - **[Sentry](https://github.com/getsentry/sentry-javascript)** (MIT): opt-out anonymous error reports.
+- **[QuickJS](https://bellard.org/quickjs/)** by Fabrice Bellard and Charlie Gordon, compiled to WebAssembly by
+  **[quickjs-emscripten](https://github.com/justjake/quickjs-emscripten)** (both MIT): the sandbox mod code runs in
+  (`packages/sandbox`).
 
 ## Fonts
 

@@ -179,6 +179,11 @@ The only place mod code runs.
 - Tests: sandbox unit tests (no globals reachable, budget and memory limits fail loudly, the same inputs give
   the same views over 1,000 ticks); a fixture mod Pokétch app with a pack replay that taps it and asserts
   `view().info`; camera region render tests; a browser spec (fixture) of the mod app on the Pokétch card.
+- **Done: the sandbox core** (`packages/sandbox`, game-agnostic, not wired into the game yet):
+  `loadSandboxEngine()` then `create({mod, source, host, limits})` and `call(fn, ...json)`, with the limits and
+  unit tests above. With it, the Pokétch app API passes state explicitly (`step(state, tick, info) → state`,
+  `view(state)`), and the lazy chunk is about 18 kB of JS plus a 236 kB (gzip) `.wasm`, which `pnpm perf
+  --bundle` does not count yet: give it its own budget, like Sentry's, when the app loads it.
 
 ### M5. Later: the original no-ROM demo pack
 

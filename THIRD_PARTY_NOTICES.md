@@ -52,6 +52,27 @@ Copyright (c) 2017 Mykola Bubelich
 
 Copyright (c) 2019 Functional Software, Inc. dba Sentry
 
+### quickjs-emscripten (the mod code sandbox)
+
+quickjs-emscripten-core 0.32.0, @jitl/quickjs-wasmfile-release-sync 0.32.0 and @jitl/quickjs-ffi-types 0.32.0,
+https://github.com/justjake/quickjs-emscripten
+
+Copyright (c) 2019-2024 Jake Teton-Landis
+
+### QuickJS (compiled into quickjs-emscripten's WebAssembly)
+
+QuickJS 2025-09-13, https://bellard.org/quickjs/
+
+Copyright (c) 2017-2021 Fabrice Bellard
+Copyright (c) 2017-2021 Charlie Gordon
+
+### Emscripten runtime and musl libc (in quickjs-emscripten's loader and WebAssembly)
+
+Emscripten, https://emscripten.org/ (used under its MIT option), and musl, https://musl.libc.org/
+
+Copyright (c) 2010-2014 Emscripten authors
+Copyright © 2005-2020 Rich Felker, et al.
+
 ### The MIT License text
 
 Each package above is distributed under these terms, with its copyright line above:
