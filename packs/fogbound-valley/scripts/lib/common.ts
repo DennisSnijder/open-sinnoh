@@ -47,10 +47,11 @@ export function say(s: Script, text: Text): void {
   s.closeMessage();
 }
 
-/** A full-screen flash: to white quickly, then back. */
-export function flash(s: Script): void {
+/** A full-screen flash: to white quickly, then back (`behind`: what changes while the screen is white). */
+export function flash(s: Script, behind?: (s: Script) => void): void {
   s.fadeScreen(2, 1, 0, 1);
   s.waitFadeScreen();
+  behind?.(s);
   s.fadeScreen(8, 2, 1, 1);
   s.waitFadeScreen();
 }

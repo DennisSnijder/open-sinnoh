@@ -56,7 +56,8 @@
     { "id": "fogbound-valley:FLAG_HIDE_CORWIN_ROUTE_210", "initial": true, "scope": "saved" },
     { "id": "fogbound-valley:FLAG_HIDE_GRUNT", "initial": false, "scope": "saved" },
     { "id": "fogbound-valley:FLAG_HAS_COMPASS", "initial": false, "scope": "saved" },
-    { "id": "fogbound-valley:FLAG_VALLEY_CALM", "initial": false, "scope": "saved" }
+    { "id": "fogbound-valley:FLAG_VALLEY_CALM", "initial": false, "scope": "saved" },
+    { "id": "fogbound-valley:FLAG_HIDE_DRAGONITE", "initial": true, "scope": "saved" }
   ],
   "vars": [
     { "id": "fogbound-valley:VAR_FOGBOUND_QUEST", "initial": 0, "scope": "saved" },
@@ -91,6 +92,7 @@
       "encounterBgm": "platinum:SEQ_EYE_GINGA"
     }
   ],
+  "sprites": [{ "id": "fogbound-valley:SPRITE_DRAGONITE", "species": "platinum:SPECIES_DRAGONITE", "fallback": "platinum:OBJ_EVENT_GFX_INVISIBLE" }],
   "staticEncounters": [
     {
       "id": "fogbound-valley:DRAGONITE",
@@ -128,6 +130,7 @@
           { "localId": 2, "sprite": "platinum:OBJ_EVENT_GFX_GRUNT_M", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_GRUNT", "label": "fogbound-valley:FogboundValley_Grunt", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 19, "z": 11, "y": 0 },
           { "localId": 3, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneDusk", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 10, "z": 14, "y": 0 },
           { "localId": 4, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneNoon", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 16, "z": 10, "y": 0 },
+          { "localId": 6, "sprite": "fogbound-valley:SPRITE_DRAGONITE", "movementType": 0, "trainerType": 0, "hideFlag": "fogbound-valley:FLAG_HIDE_DRAGONITE", "label": "fogbound-valley:FogboundValley_Pond", "facing": "right", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 16, "z": 15, "y": 0 },
           { "localId": 5, "sprite": "platinum:OBJ_EVENT_GFX_MOSS_ROCK", "movementType": 0, "trainerType": 0, "label": "fogbound-valley:FogboundValley_StoneDawn", "facing": "down", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 21, "z": 13, "y": 0 }
         ],
         "warps": [],

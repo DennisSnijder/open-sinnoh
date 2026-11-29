@@ -112,7 +112,10 @@ describe.skipIf(!romPath)('Fogbound Valley expansion (OPENSINNOH_NDS_ROM)', () =
     const { registries } = loadGamePacks([base, mod]);
     const zone = registries.zones.get(VALLEY as Id)!;
     const chunk = registries.chunks.get(registries.matrices.get(zone.matrix)!.chunks[0]!)!;
-    const objects = new Set(zone.events.objects.map((o) => `${o.x},${o.z}`));
+    // The Dragonite (6) stands on the pond's bg event only from its descent on: it blocks nothing on the way there.
+    const dragonite = zone.events.objects.find((o) => o.localId === 6)!;
+    expect([dragonite.x, dragonite.z]).toEqual([zone.events.bgs[0]!.x, zone.events.bgs[0]!.z]);
+    const objects = new Set(zone.events.objects.filter((o) => o !== dragonite).map((o) => `${o.x},${o.z}`));
     const walkable = (x: number, z: number) => x >= 0 && z >= 0 && x < 32 && z < 32 && (chunk.tiles[x + z * 32]! & 0x8000) === 0;
     for (const o of zone.events.objects) expect(walkable(o.x, o.z), `object ${o.localId}`).toBe(true);
     const seen = new Set(['16,20']);
@@ -210,6 +213,7 @@ advance message
 until idle
 +0 assert battle scripted platinum:SPECIES_DRAGONITE fled
 +0 assert var ${QUEST} 5
++0 assert flag ${MOD}:FLAG_HIDE_DRAGONITE false
 ${walk(['down', 20, 15], ['left', 17, 15])}
 ${talk}
 +0 assert text ${MOD}:Text_PondMist 0
@@ -247,6 +251,7 @@ until idle
 +0 assert map ${VALLEY}
 +0 assert state weather "platinum:OVERWORLD_WEATHER_CLEAR"
 +0 assert flag ${MOD}:FLAG_VALLEY_CALM true
++0 assert flag ${MOD}:FLAG_HIDE_DRAGONITE true
 `,
       (g, line) => {
         if ((line.action.type === 'battle' || line.action.type === 'battle-catch') && g.state.party.length === 1) battleMusic.push(g.sound.currentBgm());

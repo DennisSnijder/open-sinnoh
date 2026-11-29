@@ -351,6 +351,8 @@ fogbound-valley:FogboundValley_Finale/2::
   wait_movement
   fade_screen 2, 1, 0, 1
   wait_fade_screen
+  clear_flag flag(fogbound-valley:FLAG_HIDE_DRAGONITE)
+  add_object 6
   fade_screen 8, 2, 1, 1
   wait_fade_screen
   draw_pokemon_preview species(platinum:SPECIES_DRAGONITE), 0
@@ -442,6 +444,8 @@ fogbound-valley:Dragonite_Battle/4::
   go_to label(fogbound-valley:Dragonite_Battle/5)
 
 fogbound-valley:Dragonite_Battle/5::
+  remove_object 6
+  set_flag flag(fogbound-valley:FLAG_HIDE_DRAGONITE)
   set_var_from_value var(fogbound-valley:VAR_FOGBOUND_QUEST), 6
   set_flag flag(fogbound-valley:FLAG_VALLEY_CALM)
   set_flag flag(fogbound-valley:FLAG_HIDE_CORWIN_VALLEY)

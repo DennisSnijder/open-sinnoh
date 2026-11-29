@@ -13,6 +13,12 @@ import { CAMERA, DRAGONITE, DRAGONITE_ENCOUNTER, f, flash, line, pv, PLAYER, Q, 
 
 const CORWIN = 1;
 const GRUNT = 2;
+/**
+ * The Dragonite on the pond (a species sprite: the HGSS add-on's Dragonite when imported, else invisible, so the
+ * preview window shows it either way). Shown from its descent until it is caught or defeated.
+ */
+const DRAGONITE_OBJECT = 6;
+const HIDE_DRAGONITE = f('FLAG_HIDE_DRAGONITE');
 const HIDE_CORWIN = f('FLAG_HIDE_CORWIN_VALLEY');
 const HIDE_CORWIN_ROUTE_210 = f('FLAG_HIDE_CORWIN_ROUTE_210');
 const HIDE_GRUNT = f('FLAG_HIDE_GRUNT');
@@ -33,9 +39,9 @@ const move = (s: Script, who: number, name: string) => {
   s.waitMovement();
 };
 
-/** The Dragonite comes down out of the mist: a flash, its picture and its cry. */
-const dragonAppears = (s: Script) => {
-  flash(s);
+/** The Dragonite comes down out of the mist (`arrives`: onto the pond, in the flash), its picture and its cry. */
+const dragonAppears = (s: Script, arrives: boolean) => {
+  flash(s, arrives ? (s) => (s.clearFlag(HIDE_DRAGONITE), s.addObject(DRAGONITE_OBJECT)) : undefined);
   s.drawPokemonPreview(DRAGONITE, 0);
   s.playCry(DRAGONITE, 0);
   s.waitCry();
@@ -132,7 +138,7 @@ export default [
     s.getPlayerMapPos(pv('VAR_0x8000'), pv('VAR_0x8001'));
     s.addFreeCamera(pv('VAR_0x8000'), pv('VAR_0x8001'));
     move(s, CAMERA, 'MV_CameraToPond');
-    dragonAppears(s);
+    dragonAppears(s, true);
     move(s, CAMERA, 'MV_CameraBack');
     s.restoreCamera();
     s.goTo(DRAGONITE_BATTLE);
@@ -144,7 +150,7 @@ export default [
     s.if(eq(QUEST, Q.AWAKE), (s) => {
       say(s, t('Text_PondMist'));
       s.playMusic(SEQ_EV_LEGEND);
-      dragonAppears(s);
+      dragonAppears(s, false);
       s.goTo(DRAGONITE_BATTLE);
     });
     s.if(ge(QUEST, Q.DONE), (s) => say(s, t('Text_PondCalm')), (s) => say(s, t('Text_PondStill')));
@@ -166,7 +172,9 @@ export default [
       s.end();
     });
     s.if(eq(RESULT, BATTLE.WON), (s) => say(s, t('Text_DragoniteFlewOff')));
-    // The mist lifts: a warm wind, the weather clears and the valley's music turns calm.
+    // The mist lifts: the Dragonite is gone from the pond, a warm wind, the weather clears and the valley's music turns calm.
+    s.removeObject(DRAGONITE_OBJECT);
+    s.setFlag(HIDE_DRAGONITE);
     s.setVarFromValue(QUEST, Q.DONE);
     s.setFlag(CALM);
     s.setFlag(HIDE_CORWIN);

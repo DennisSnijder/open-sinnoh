@@ -154,8 +154,9 @@ The visible goal: the whole expansion, playable on an existing save.
   SEQ_D_LAKE, the lakes' music after their guardians). The cry, the preview, the Grunt's eyes-meet music and the
   Draco Plate name their records by ref (`opensinnoh_set_var_from_record` for the common script's item var). The elder
   takes the Compass back (`Compass_Return`) and gives a Draco Plate. One saved var (`VAR_FOGBOUND_QUEST`, 0–7)
-  carries the progress; the exit coord has its own map var. Platinum has no Dragonite overworld sprite, so the
-  Dragonite is shown through the preview window and met again at a bg event on the pond after a run or a blackout.
+  carries the progress; the exit coord has its own map var. The Dragonite is shown through the preview window and,
+  from its descent until it is caught or defeated, as an object on the pond (a species sprite, below), where it is met
+  again after a run or a blackout.
   ROM tests: text widths in the ROM font, object placement on the chunk, the whole quest and the optional
   Grunt as replays with a reload and leaving and coming back.
 - Packages: vm (op), contracts, battle (`wildMon`), game (pack-set rule, record schema), app (setMods messages),
@@ -208,15 +209,12 @@ The visible goal: the whole expansion, playable on an existing save.
   (refusals, the IndexedDB store, asset serving), `model-sprite.test.ts` (an original glTF from `tests/fixtures/mod.ts`,
   turning and clip timing), `mod-install.spec.ts` (install, a refused one, on, removal; the helper becomes the mod's
   3D character). Left for M3: eject, `docs/modding.md`.
-- **The Dragonite in the field.** Platinum has no Dragonite overworld sprite and no mod may ship one (it is Nintendo's
-  character), so a pack's sprite can name a species (`SpeciesSprite`, 0.53.0): `{ "id": "fogbound-valley:SPRITE_DRAGONITE",
-  "species": "platinum:SPECIES_DRAGONITE", "fallback": "<a ROM sprite>" }` resolves at load to the HGSS add-on's
-  follower set for Dragonite when the player imported HeartGold, else to the fallback. A mod's own original art works
-  the same way through an ordinary billboard record whose `atlas` is `fogbound-valley:sprites/<file>.png` (bundled
-  mods' PNGs are served now). To use it, the valley adds that sprites record and a Dragonite object on the pond in
-  `data.json` (`"sprite": "fogbound-valley:SPRITE_DRAGONITE"`, hidden by the quest's after-battle flag), and
-  `scripts/valley.ts`'s descent (line 39) adds it with `s.clearFlag(<its hide flag>)` and `s.addObject(<its local id>)` next to or instead of
-  `s.drawPokemonPreview(DRAGONITE_NUMBER, 0)`.
+- **Done: the Dragonite in the field.** Platinum has no Dragonite overworld sprite and no mod may ship one (it is
+  Nintendo's character), so the valley's sprites record `fogbound-valley:SPRITE_DRAGONITE` is a species sprite
+  (`SpeciesSprite`, 0.53.0): the HGSS add-on's follower set for Dragonite when the player imported HeartGold, else its
+  fallback, `OBJ_EVENT_GFX_INVISIBLE`, so without the add-on only the preview window shows it. Object 6 on the pond's
+  bg tile (16,15), hidden by `FLAG_HIDE_DRAGONITE`, is added in the descent's flash and removed once it is caught or
+  defeated.
 
 ### M4. The code sandbox: mod Pokétch apps and camera hooks (medium to large, ~10 days)
 
