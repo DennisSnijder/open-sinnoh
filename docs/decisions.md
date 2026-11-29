@@ -939,6 +939,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until
   original geometry exists (docs/research/modding-1.md, M5).
+- **The expansion's five areas are ROM chunks chosen so their seams hold.** A multi-chunk zone takes a block of ROM
+  neighbours as the ROM lays them out (Eterna Forest's corner for the Fogwood, a lake for Mistmere), or a chunk with the
+  mountain filler chunks the ROM surrounds it with, altitudes included (the Mistward Path): no gaps or cliffs where the
+  chunks meet. Areas connect by coord events whose scripts `warp` (facing and arrival tile under the script's control;
+  a lost-woods exit decides where it leads). The quest var keeps its 0.3.0 milestones and the search between them lives
+  in new flags and a var, so a save of 0.3.0, even one standing in the glade, carries over to 0.4.0.
+- **A mod's trainers are met by talking.** Trainer sight and the defeated flag read the ROM's flag at 0x550 + the
+  trainer's number, which a mod's trainer does not have; the expansion's trainers battle when spoken to and keep a
+  flag of their own.
 
 ## Testing
 
