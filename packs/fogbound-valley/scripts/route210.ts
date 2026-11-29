@@ -1,8 +1,8 @@
 // Route 210 north: the old storyteller at the end of a misty nook (patched into the zone's objects) keeps the way
 // into the valley. He opens it once the Celestic Town story is over (VAR_CELESTIC_TOWN_STATE is 2 after Cynthia's
 // last scene there); his lines follow the quest. Corwin waits beside him once the mist has lifted.
-import { eq, ge, label, lt, map, ne, poketchApp, type Script } from '@opensinnoh/script';
-import { CELESTIC, DRACO_PLATE, f, FANFARE_ITEM, line, pv, Q, QUEST, RESULT, say, SE_SELECT, t, YES } from './lib/common.ts';
+import { eq, ge, label, lt, ne, poketchApp, type Script } from '@opensinnoh/script';
+import { CELESTIC, DIR, DRACO_PLATE, f, FANFARE_ITEM, line, pv, Q, QUEST, RESULT, say, SE_SELECT, t, YES, zone } from './lib/common.ts';
 
 const HAS_COMPASS = f('FLAG_HAS_COMPASS');
 // The Mist Compass, the elder's heirloom: lent when the quest starts, given back in the epilogue. A Pokétch app of the
@@ -11,8 +11,13 @@ const COMPASS = poketchApp('fogbound-valley:MIST_COMPASS');
 const COMPASS_GIVE = label('fogbound-valley:Compass_Give');
 const COMPASS_RETURN = label('fogbound-valley:Compass_Return');
 
-/** Into the valley, at its south mouth, facing north. */
-const enterValley = (s: Script) => s.warp(map('fogbound-valley:FOGBOUND_VALLEY'), 0, 16, 20, 0);
+/** Into the mist: the Mistward Path's east end, facing west; once the dragon is settled, straight to the quiet glade. */
+const enterValley = (s: Script) =>
+  s.if(
+    ge(QUEST, Q.DONE),
+    (s) => s.warp(zone('FOGBOUND_VALLEY'), 0, 16, 20, DIR.UP),
+    (s) => s.warp(zone('MISTWARD_PATH'), 0, 59, 48, DIR.LEFT),
+  );
 
 export default [
   label('fogbound-valley:Route210North_Elder', (s) => {
@@ -30,6 +35,10 @@ export default [
         0: (s) => {
           line(s, t('Text_ElderLegend'));
           s.message(t('Text_ElderAsk'));
+        },
+        [Q.SENT]: (s) => {
+          line(s, t('Text_ElderLost'));
+          s.message(t('Text_ElderAgain'));
         },
         [Q.DONE]: (s) => {
           s.bufferPlayerName(0);
