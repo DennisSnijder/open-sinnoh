@@ -161,8 +161,8 @@ wrong. The ones a mod needs most:
 | `texts` | `{ "id", "text" }`: `\n` breaks the line, `{clear}` starts a new box, `{var 0}` prints buffer 0 (the player's name after `s.bufferPlayerName(0)`) |
 | `flags` | `{ "id", "initial": false, "scope": "saved" }` (`map` flags clear on a map change) |
 | `vars` | `{ "id", "initial": 0, "scope": "saved" }` (`map` vars clear on a map change) |
-| `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased |
-| `trainers` | a trainer's class, party, AI, prize and lines (met by talking: see [A map of your own](#a-map-of-your-own)) |
+| `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased; a step's `altitude` flies the object ([below](#flying)) |
+| `trainers` | a trainer's class, party, AI, prize and lines; its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
 | `zones`, `matrices`, `encounters` | maps and their wild Pokémon ([below](#a-map-of-your-own)) |
 | `sprites`, `models` | what people and objects look like ([below](#assets-models-and-characters)) |
@@ -389,8 +389,55 @@ quest.
   decides where an exit leads: the Fogwood's paths go deeper only in the right order (`scripts/woods.ts`).
 - **Wild Pokémon**: an `encounters` record (12 `land` slots, 5 `surf`, the rods; `variants: {}`), named by the zone's
   `encounters`. Land encounters happen on grass and cave floor tiles, as in the ROM.
-- **Trainers** of a mod are met by talking to them: trainer sight and the defeated flag use the ROM's trainer flags,
-  which a mod's trainer does not have. `trainerTalk` in `scripts/lib/common.ts` battles and keeps a flag of its own.
+- **Trainers** of a mod spot the player as the game's own do: an object with `trainerType` 1 (it looks along its
+  facing; 2 looks all four ways), its sight in tiles in `data[0]` and `trainer: { "id": ..., "battler": 0 }`. A base
+  game's trainer keeps its defeated flag by number, which a mod's trainer has none of, so its `trainers` record names
+  `defeatedFlag` (a flag of the mod) and `approach`, the script that runs when it spots the player. That script starts
+  the "!" and the walk up with `s.startApproachingTrainerTask(0)`, waits for `s.checkIsApproachingTrainerTaskDone`,
+  battles and sets the flag; trainer sight skips the trainer from then on. `trainerSpots` in `scripts/lib/common.ts`
+  writes it, and `trainerTalk` the script for talking to it. A mod's trainer approaches alone (never as one of two
+  singles), and the Vs. Seeker leaves it out. `check` names a trainer object that looks for the player without an
+  `approach`. The Fogbound Valley's Ace Trainer:
+
+  ```json
+  "trainers": [{ "id": "fogbound-valley:TRAINER_ACE_TRAINER_MAEVE", ...,
+                 "defeatedFlag": "fogbound-valley:FLAG_BEAT_ACE", "approach": "fogbound-valley:MistwardPath_AceSpots" }]
+  ```
+
+  ```json
+  { "localId": 3, "sprite": "platinum:OBJ_EVENT_GFX_ACE_TRAINER_F", "movementType": 16, "trainerType": 1,
+    "trainer": { "id": "fogbound-valley:TRAINER_ACE_TRAINER_MAEVE", "battler": 0 }, "label": "fogbound-valley:MistwardPath_Ace",
+    "facing": "left", "data": [5, 0, 0], "range": { "x": 0, "z": 0 }, "x": 58, "z": 53, "y": 0 }
+  ```
+- **Fog** (`weather` `platinum:OVERWORLD_WEATHER_FOG`) is drawn by depth, as on the DS, and is made for the default
+  camera: a closer camera (`CAMERA_TYPE_ZOOMED_IN`, a camera region) sees little of it. `"fogCamera":
+  "platinum:CAMERA_TYPE_DEFAULT"` on the zone draws it as that camera has it, whatever camera is in use; past the map
+  is then fog, not black. The Fogwood, the glade and the Echo Hollow use it.
+- **A small map** whose edges are a void (a single cave chunk) can keep the view on it: `"cameraBounds": { "x": 0,
+  "z": 0, "width": 22, "height": 22 }` (tiles) moves the camera so the ground it shows stays inside, centred where the
+  map is narrower than the screen; on a taller screen its near (south) edge stays inside. The Echo Hollow keeps to its
+  room this way. Only the view changes.
+
+### Flying
+
+A movement step's `altitude` lifts the object off the ground: world units above the height it took off from, reached by
+the end of the step (all its `count`) and moved to evenly from where the step starts. It stays there, flying level over
+whatever is below, until a step brings it back to 0. Only the drawing changes: its tile, height and collision stay on
+the ground, and its shadow stays on the ground below it. The Fogbound Valley's Dragonite in from the west high up, low
+over the glade's pond, away north climbing:
+
+```json
+{ "id": "fogbound-valley:MV_FlyBy", "steps": [
+  { "op": "face_east", "count": 1, "altitude": 128 },
+  { "op": "walk_fast_east", "count": 8, "altitude": 56 },
+  { "op": "walk_fast_east", "count": 4 },
+  { "op": "walk_fast_north", "count": 10, "altitude": 192 }
+] }
+```
+
+A tile is 16 units. The DS camera looks down at the field, so a flier is drawn higher up the screen the higher it is:
+an object north of the player at 112 starts above the top of the view, which is how Mistmere's Dragonite comes down
+out of the mist (`face_south` at 112 in the flash, then `walk_on_spot_slow_south` ×4 to 0).
 
 ## Mods and saves
 

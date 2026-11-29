@@ -961,9 +961,27 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   chunks meet. Areas connect by coord events whose scripts `warp` (facing and arrival tile under the script's control;
   a lost-woods exit decides where it leads). The quest var keeps its 0.3.0 milestones and the search between them lives
   in new flags and a var, so a save of 0.3.0, even one standing in the glade, carries over to 0.4.0.
-- **A mod's trainers are met by talking.** Trainer sight and the defeated flag read the ROM's flag at 0x550 + the
-  trainer's number, which a mod's trainer does not have; the expansion's trainers battle when spoken to and keep a
-  flag of their own.
+- **A mod's trainer spots the player with its own flag and its own approach script.** Trainer sight reads the ROM's
+  defeated flag at 0x550 + the trainer's number, which a mod's trainer does not have, and the ROM's shared approach
+  script reads trainers by number. So a mod's `trainers` record declares `defeatedFlag` (a flag of the mod) and
+  `approach` (its script, run with the approach context and the same "!" and walk). Declared, not derived from a
+  naming rule: the flag is often one the mod has already (the expansion's talk-to flags carried over to 0.5.0). Such a
+  trainer approaches alone (no two-singles pairing with another trainer, whose shared script needs numbers); ROM
+  trainers pair and battle as before. The Vs. Seeker leaves them out (no rematch table).
+- **Flight is a movement step's `altitude`, drawn over the height it took off from.** The world keeps the object's tile,
+  height and collision on the ground; the view gets how far above its ground to draw the sprite, so it flies level
+  over a lake below a jetty and its shadow stays on the ground. A step sets where it ends up; it stays until a step
+  lands it, so a hover needs no repeated steps.
+- **The forest areas' fog is measured against the default camera (`Zone.fogCamera`).** The ROM's forest models do take
+  the fog (every land material of those chunks has the fog flag); the DS fogs by window depth, and the FOG weather's
+  ramp sits just before the default camera's target, so the zoomed-in camera (and any closer camera region) sees
+  almost none of it. The option reads linear depth shifted to that camera's distance, as the angled camera already
+  does, so ROM zones draw exactly as before. Under it the rear plane takes the fog colour too. Mistmere keeps the DS's
+  own fog, so its jetty camera still opens the view over the lake.
+- **A small room keeps its view (`Zone.cameraBounds`).** The Echo Hollow is one cave chunk in a void; on a wide or tall
+  screen its corridors showed the void. The renderer moves the camera target so the ground it shows stays in the
+  room: centred where the room is narrower than the view, the near edge kept where it is shallower (the fogged far side
+  gives way). A clamp in the renderer rather than filler chunks, which never fit a cave room's edges.
 - **The no-ROM demo is a second original base pack, generated like the fixture.** `packs/demo` (id `demo`) is content
   shaped for play, so the fixture stays stable for tests; `tools/demo/build-demo-pack.ts` writes it, reusing the
   fixture's writers (glTF, PNG, font, door, battle texts, menus' art, UI words). Maps are painted on a 32×32 character
