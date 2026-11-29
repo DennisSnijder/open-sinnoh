@@ -875,6 +875,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A Pokémon Platinum has no overworld sprite for is a species sprite** (`SpeciesSprite`): drawn with the HGSS add-on's
   follower set for the species when the add-on is imported, else with a fallback sprite. Resolved once at load, so the
   world and renderer never see it; the add-on stays cosmetic, and no mod ships Nintendo art.
+- **Modders work in the checkout's git-ignored `mods/`** (`opensinnoh new`): a mod's scripts import
+  `@opensinnoh/script` from the checkout, and `packs/` stays for the project's own packs. The commands find a mod's base
+  next to it, in `packs/` or in `.opensinnoh-cache/` (the player's import, `opensinnoh import`), so `check`, `dev`,
+  `eject` and `pack` need no `--dependency` in the usual setup.
+- **Eject prints IR, not structure.** One builder call per IR command and one `label(...)` per IR label (the label and
+  the inner blocks it branches to), so the module always compiles back to the same IR; branches stay `s.goToIf` rather
+  than a rebuilt `s.if`. The builder checks every call as eject prints it, so what eject cannot express is refused with
+  the reason. A label of the player's import is written only where git ignores it.
+- **`opensinnoh pack` zips what the game reads:** the pack's own files and the files its records and glTF models name,
+  not the folder (no TypeScript, notes or ejected sources), after the checks `check` and the app's installer make.
 - **The first expansion reuses whole ROM chunks by id.** `packs/fogbound-valley` builds its zone from a ROM chunk
   (no tiles or terrain copied into git) and patches its entrance into a ROM zone's objects. The ROM's unused maps are
   empty placeholders (blank chunks, unused rooms), so the valley borrows a used one (Fullmoon Island's glade) until

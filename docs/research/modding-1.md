@@ -141,7 +141,7 @@ The visible goal: the whole expansion, playable on an existing save.
   operand kinds and counts, int ranges, unreachable commands and labels that run past their end at run time too
   (tsx strips types without checking). Tests: each construct's IR, and the whole fixture `scripts.ir` rewritten in
   TypeScript (`packages/script/test/fixture/scripts/`) compiles to the same IR. The engine-owned `opensinnoh_` ops
-  come from vm `engine-ops.ts` (above). Not yet: eject (M3).
+  come from vm `engine-ops.ts` (above). Eject: M3.
 - **Done: the quest content** (`packs/fogbound-valley/scripts/*.ts`, built to its `scripts.ir`). The Route 210 elder
   tells the tale, lends the Mist Compass (`Compass_Give`, a flag for now) and sends the player after his student
   Corwin; in the valley Corwin finds the player, three shrine stones (moss-rock objects: Dusk west, Noon north, Dawn
@@ -208,7 +208,19 @@ The visible goal: the whole expansion, playable on an existing save.
   hgss-followers-5). `ModelSprite.turns`/`clips` (render `FACING_YAW`, `modelClipAt`). Tests: `mod-install.test.ts`
   (refusals, the IndexedDB store, asset serving), `model-sprite.test.ts` (an original glTF from `tests/fixtures/mod.ts`,
   turning and clip timing), `mod-install.spec.ts` (install, a refused one, on, removal; the helper becomes the mod's
-  3D character). Left for M3: eject, `docs/modding.md`.
+  3D character).
+- **Done: the modder's side** (docs/modding.md, the guide, with a five-minute quick start on Platinum or the fixture).
+  `opensinnoh new <id> [--base platinum|fixture]` makes a mod in the git-ignored `mods/` (a text, a youngster patched
+  into Twinleaf Town or the fixture town, his TypeScript script, a tsconfig and a README) and builds it; `eject <label>
+  --pack <mod>` writes a base label and its inner blocks (the labels it branches to whose id has a `/`) as builder
+  calls (script `ejectLabel`, one call per IR command, checked by the builder as it prints), and writes a label of the
+  player's import only where git ignores it; `pack <mod>` builds, checks, and zips the pack files plus the files its
+  records and glTFs name. Dependencies are found next to the mod, in `packs/` and in `.opensinnoh-cache/` (where
+  `opensinnoh import` puts the player's game). Eject refuses the frontier scenes' own scripts (`fr_` ops) and the
+  Battle Tower's `call_battle_tower_function` with a plain 0 for its var. Tests: `eject.test.ts` (every label of the
+  fixture, demo mod and Fogbound Valley round-trips), `eject.rom.test.ts` (every field label of the sliced base, in
+  memory), `mod-tooling.test.ts` (new, eject, pack on the fixture; the app's `checkMod` takes the zip),
+  `mod-scaffold.rom.test.ts` (the Platinum scaffold checks clean, its youngster stands free and talks).
 - **Done: the Dragonite in the field.** Platinum has no Dragonite overworld sprite and no mod may ship one (it is
   Nintendo's character), so the valley's sprites record `fogbound-valley:SPRITE_DRAGONITE` is a species sprite
   (`SpeciesSprite`, 0.53.0): the HGSS add-on's follower set for Dragonite when the player imported HeartGold, else its

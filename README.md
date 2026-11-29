@@ -81,6 +81,12 @@ it there as a player would.
 Add `?debug=1` to the URL for the developer tools overlay (warp, flags and vars, items, Pokémon, clock); see
 [docs/development.md](docs/development.md). Deploying: [docs/deploying.md](docs/deploying.md).
 
+### Making mods
+
+[docs/modding.md](docs/modding.md) is the modder's guide: a five-minute start (`pnpm opensinnoh new my-mod`, play it
+with `opensinnoh dev`, zip it with `opensinnoh pack` and install it in Options › DATA), then records, patches,
+scripts in TypeScript, static encounters, saves, models, and what of the game may never be shared.
+
 ### Tests
 
 - **Unit and fixture tests** (`pnpm check`) use only original fixture data (`packs/fixture`) and bytes made by
