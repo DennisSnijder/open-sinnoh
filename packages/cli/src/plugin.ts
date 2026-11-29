@@ -3,12 +3,14 @@
  *   GET /__opensinnoh/packs.json[?packs=a,b]  → { packs: PackData[] } (the named packs plus their dependencies; default all)
  *   GET /__opensinnoh/assets/<pack>/<path>    → a file inside that pack (AssetRef `<pack>:<path>`)
  * and sends the HMR custom event `opensinnoh:packs-changed` when a pack file changes, so the app can
- * reload data and labels between scripts.
+ * reload data and labels between scripts. A changed `scripts/**.ts` rebuilds the pack's scripts.ir
+ * (`opensinnoh build`), whose write then sends the event.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { extname, resolve, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import type { PackData } from '@opensinnoh/core';
+import { writeScripts } from './build-command.ts';
 import { loadWorkspace } from './workspace.ts';
 
 export const PACKS_CHANGED_EVENT = 'opensinnoh:packs-changed';
@@ -75,7 +77,15 @@ export function openSinnohPacksPlugin(packDirs: readonly string[], dependencies:
     configureServer(server) {
       for (const dir of dirs().values()) server.watcher.add(dir);
       server.watcher.on('change', (file) => {
-        if ([...dirs().values()].some((d) => file.startsWith(d + sep))) server.ws.send({ type: 'custom', event: PACKS_CHANGED_EVENT, data: { file } });
+        const dir = [...dirs().values()].find((d) => file.startsWith(d + sep));
+        if (!dir) return;
+        if (!(file.startsWith(join(dir, 'scripts') + sep) && file.endsWith('.ts'))) return server.ws.send({ type: 'custom', event: PACKS_CHANGED_EVENT, data: { file } });
+        // Loaded through Vite so edited modules and their imports are fresh; an error is logged, the old IR stays.
+        server.moduleGraph.invalidateAll();
+        return writeScripts(dir, (f) => server.ssrLoadModule(f)).then(
+          (r) => server.config.logger.info(`opensinnoh: rebuilt ${r.file} (${r.labels} labels)`),
+          (e: Error) => server.config.logger.error(`opensinnoh: build ${dir}: ${e.message}`),
+        );
       });
       serve(server);
     },

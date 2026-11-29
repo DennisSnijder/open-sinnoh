@@ -41,6 +41,9 @@ importers:
       '@opensinnoh/nds':
         specifier: workspace:*
         version: link:packages/nds
+      '@opensinnoh/script':
+        specifier: workspace:*
+        version: link:packages/script
       '@opensinnoh/services':
         specifier: workspace:*
         version: link:packages/services
@@ -185,6 +188,9 @@ importers:
       '@opensinnoh/menus':
         specifier: workspace:*
         version: link:../menus
+      '@opensinnoh/script':
+        specifier: workspace:*
+        version: link:../script
       '@opensinnoh/vm':
         specifier: workspace:*
         version: link:../vm
@@ -299,6 +305,12 @@ importers:
       quickjs-emscripten-core:
         specifier: 0.32.0
         version: 0.32.0
+
+  packages/script:
+    dependencies:
+      '@opensinnoh/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/services:
     dependencies:

@@ -51,8 +51,8 @@ Versions: contracts 0.50.5, importer `platinum-114`, HeartGold follower add-on `
 
 - The TV's group and link segments.
 - Wireless and Wi-Fi features: they answer as "no connection".
-- Mods beyond the current pack format (no editor or mod tooling yet). The Fogbound Valley expansion is a skeleton:
-  its new map and the way in and out, no quest yet.
+- Mods beyond the current pack format and TypeScript scripts (`opensinnoh build`); no editor yet. The Fogbound
+  Valley expansion is a skeleton: its new map and the way in and out, no quest yet.
 - HeartGold and SoulSilver as games (only the follower sprites are imported from HeartGold).
 
 ## Tests
