@@ -1,4 +1,8 @@
 {
+  "cameras": [
+    { "id": "fogbound-valley:CAMERA_SHRINE", "distance": 400, "angle": [-48, 25, 0], "projection": "perspective", "fovY": 20, "near": 150, "far": 900 },
+    { "id": "fogbound-valley:CAMERA_POND", "distance": 440, "angle": [-50, -20, 0], "projection": "perspective", "fovY": 20, "near": 150, "far": 900 }
+  ],
   "texts": [
     { "id": "fogbound-valley:Text_ElderNotYet", "text": "Celestic Town is troubled.\nUntil it is at peace again,{clear}the mist keeps its old path closed.\nCome back to me then." },
     { "id": "fogbound-valley:Text_ElderLegend", "text": "Ah, a traveler. Will you hear the\noldest tale of Celestic Town?{clear}Long ago, before the town had a name,\na little girl wandered into this mist.{clear}A great dragon found her by a pond\nand carried her home on its back.{clear}The people set three stones in the\nvalley to thank it, and to call it again.{clear}But that valley keeps strange time...\nThey say the day runs backward there.{clear}My student, Corwin, went in at dawn\nto read the old stones.{clear}He has not come back." },
@@ -117,6 +121,12 @@
       "weather": "platinum:OVERWORLD_WEATHER_FOG",
       "music": { "day": "platinum:SEQ_CITY04_D", "night": "platinum:SEQ_CITY04_N" },
       "altMusic": { "flag": "fogbound-valley:FLAG_VALLEY_CALM", "music": "platinum:SEQ_D_LAKE" },
+      "cameraRegions": [
+        { "x": 10, "z": 14, "width": 2, "height": 2, "camera": "fogbound-valley:CAMERA_SHRINE", "blend": 24 },
+        { "x": 15, "z": 10, "width": 3, "height": 2, "camera": "fogbound-valley:CAMERA_SHRINE", "blend": 24 },
+        { "x": 20, "z": 12, "width": 2, "height": 3, "camera": "fogbound-valley:CAMERA_SHRINE", "blend": 24 },
+        { "x": 15, "z": 14, "width": 3, "height": 3, "camera": "fogbound-valley:CAMERA_POND", "blend": 30 }
+      ],
       "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
       "battleBackground": "platinum:BACKGROUND_FOREST",
       "mapScripts": {
