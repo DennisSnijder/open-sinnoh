@@ -64,7 +64,7 @@ test('the Mist Compass on the Pokétch card, its needle toward the Stone of Dusk
   state.objects = [];
   state.follower = null;
   Object.assign(state.vars, { [`${MOD}:VAR_FOGBOUND_QUEST`]: 2 });
-  Object.assign(state.flags, { [`${MOD}:FLAG_HAS_COMPASS`]: true });
+  Object.assign(state.flags, { [`${MOD}:FLAG_HAS_COMPASS`]: true, [`${MOD}:FLAG_VERSE_DUSK`]: true });
   Object.assign(state.poketch, { enabled: true, apps: [WATCH, COMPASS], current: COMPASS });
   await page.evaluate((json) => window.openSinnohGame!.load(json, 'arrival'), JSON.stringify({ format: 'lantern-nds-save', version: 1, savedAt: '1970-01-01T00:00:00.000Z', state }));
   await page.evaluate(() => window.openSinnohGame!.setClock(undefined, '12:00'));
