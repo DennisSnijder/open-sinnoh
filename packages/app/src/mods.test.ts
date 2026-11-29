@@ -47,13 +47,22 @@ describe('mods', () => {
     const bundled = [pack('platinum-demo', 'platinum', 'Demo'), pack('demo-mod', 'fixture')];
     const served = [pack('platinum-demo', 'platinum', 'Demo (dev server)'), pack('other', 'platinum', 'Other')];
     const offline = modSource(base, bundled, async () => []);
-    expect(await offline.mods()).toEqual([{ id: 'platinum-demo', name: 'Demo' }]);
+    expect(await offline.mods()).toEqual([{ id: 'platinum-demo', name: 'Demo', version: '0.1.0', source: 'bundled' }]);
     // A dev server's mod replaces the bundled one with the same id.
     const dev = modSource(base, bundled, async () => served);
     expect(await dev.mods()).toEqual([
-      { id: 'platinum-demo', name: 'Demo (dev server)' },
-      { id: 'other', name: 'Other' },
+      { id: 'platinum-demo', name: 'Demo (dev server)', version: '0.1.0', source: 'dev' },
+      { id: 'other', name: 'Other', version: '0.1.0', source: 'dev' },
     ]);
+    // An installed mod replaces a bundled one and gives way to a served one; its author and description are listed.
+    const mine = { ...pack('mine', 'platinum', 'Mine'), manifest: { ...pack('mine', 'platinum', 'Mine').manifest, author: 'Me', description: 'Mine.' } };
+    const installed = modSource(base, bundled, async () => [served[1]!], [], async () => [mine, pack('other', 'platinum', 'Other (installed)')]);
+    expect(await installed.mods()).toEqual([
+      { id: 'platinum-demo', name: 'Demo', version: '0.1.0', source: 'bundled' },
+      { id: 'mine', name: 'Mine', version: '0.1.0', author: 'Me', description: 'Mine.', source: 'installed' },
+      { id: 'other', name: 'Other', version: '0.1.0', source: 'dev' },
+    ]);
+    expect((await installed.load(['mine'])).map((p) => p.manifest.id)).toEqual(['platinum', 'mine']);
 
     let enabled = toggleMod([], 'platinum-demo', true);
     expect(enabled).toEqual(['platinum-demo']);
