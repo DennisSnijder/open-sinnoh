@@ -17,6 +17,10 @@ export interface PackManifest {
    * it, so it can be added or removed without losing progress.
    */
   cosmetic?: boolean;
+  /** Who made it, as the mod list shows it (0.52.0). */
+  author?: string;
+  /** One or two sentences on what it adds, shown in the mod list (0.52.0). */
+  description?: string;
 }
 
 export interface RegistryRecord {
@@ -66,7 +70,7 @@ export function validateManifest(m: unknown, where: string): PackManifest {
   };
   if (typeof m !== 'object' || m === null) return fail('manifest must be an object');
   const o = m as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!['id', 'name', 'version', 'engine', 'base', 'dependencies', 'loadAfter', 'cosmetic'].includes(k)) fail(`unknown field "${k}"`);
+  for (const k of Object.keys(o)) if (!['id', 'name', 'version', 'engine', 'base', 'dependencies', 'loadAfter', 'cosmetic', 'author', 'description'].includes(k)) fail(`unknown field "${k}"`);
   if (typeof o.id !== 'string' || !isPackId(o.id)) fail('id must match /^[a-z][a-z0-9-]*$/');
   if (typeof o.name !== 'string') fail('name must be a string');
   if (typeof o.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(o.version)) fail('version must be x.y.z');
@@ -77,6 +81,10 @@ export function validateManifest(m: unknown, where: string): PackManifest {
   const loadAfter = o.loadAfter ?? [];
   if (!Array.isArray(loadAfter) || loadAfter.some((v) => typeof v !== 'string')) fail('loadAfter must be a list of pack ids');
   if (o.cosmetic !== undefined && typeof o.cosmetic !== 'boolean') fail('cosmetic must be a boolean');
+  for (const k of ['author', 'description']) {
+    const v = o[k];
+    if (v !== undefined && (typeof v !== 'string' || !v.trim())) fail(`${k} must be a non-empty string`);
+  }
   return {
     id: o.id as string,
     name: o.name as string,
@@ -86,6 +94,8 @@ export function validateManifest(m: unknown, where: string): PackManifest {
     dependencies: deps as Record<string, string>,
     loadAfter: loadAfter as string[],
     ...(o.cosmetic === true ? { cosmetic: true } : {}),
+    ...(o.author !== undefined ? { author: o.author as string } : {}),
+    ...(o.description !== undefined ? { description: o.description as string } : {}),
   };
 }
 

@@ -5,7 +5,7 @@ import { parseMods, rememberedMods } from './mods-store.ts';
 import { devPacksIfServed, modSource, toggleMod } from './pack-source.ts';
 
 const pack = (id: string, base?: string, name = id): PackData => ({
-  manifest: { id, name, version: '0.1.0', engine: '^0.1.0', dependencies: base ? { [base]: '^0.1.0' } : {}, loadAfter: base ? [base] : [], ...(base ? { base } : {}) },
+  manifest: { id, name, version: '0.1.0', engine: '^1.0.0', dependencies: base ? { [base]: '^0.1.0' } : {}, loadAfter: base ? [base] : [], ...(base ? { base } : {}) },
   registries: {},
   scripts: { labels: {} },
   patches: [],

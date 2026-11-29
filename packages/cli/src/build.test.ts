@@ -15,7 +15,7 @@ const SCRIPT = pathToFileURL(join(ROOT, 'packages/script/src/index.ts')).href;
 function tempPack(scripts: Record<string, string>): string {
   const dir = join(mkdtempSync(join(tmpdir(), 'opensinnoh-build-')), 'mod');
   mkdirSync(join(dir, 'scripts'), { recursive: true });
-  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ id: 'mod', name: 'Mod', version: '0.1.0', engine: '^0.1.0', dependencies: {}, loadAfter: [] }));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ id: 'mod', name: 'Mod', version: '0.1.0', engine: '^1.0.0', dependencies: {}, loadAfter: [] }));
   for (const [name, src] of Object.entries(scripts)) writeFileSync(join(dir, 'scripts', name), src.replaceAll('@opensinnoh/script', SCRIPT));
   return dir;
 }

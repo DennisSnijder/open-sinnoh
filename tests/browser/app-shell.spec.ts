@@ -312,7 +312,7 @@ test('picker shows without an import; Options > DATA exports and toggles the dem
   await expect(mod).toHaveText('OFF');
   await mod.click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Demo mod: swapped starter and a new guide line. Back at your last save.', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Demo mod. Back at your last save.', { timeout: 60_000 });
   expect(await order()).toEqual(['fixture', 'demo-mod']);
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.packs.map((p) => p.id))).toEqual(['fixture', 'demo-mod']);
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
@@ -320,6 +320,6 @@ test('picker shows without an import; Options > DATA exports and toggles the dem
   await expect(page.locator('[data-setting="mod/demo-mod"] .options-value')).toHaveText('ON');
   await page.locator('[data-setting="mod/demo-mod"] .options-value').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
-  await expect(page.locator('.ui-notice').last()).toContainText('Disabled Demo mod: swapped starter and a new guide line. Back at your last save.', { timeout: 60_000 });
+  await expect(page.locator('.ui-notice').last()).toContainText('Disabled Demo mod. Back at your last save.', { timeout: 60_000 });
   expect(await order()).toEqual(['fixture']);
 });

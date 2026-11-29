@@ -6,7 +6,7 @@ import { ceilingsFor, type Ceiling } from './ceilings.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Id } from '@opensinnoh/core';
-import type { Area, AssetRef, Camera as CameraRecord, DoorView, FieldRenderer, GameState, MountFieldRenderer, Prop, Registries, BillboardSprite, StubLog, TextureAnimation } from '@opensinnoh/contracts';
+import type { Area, AssetRef, Camera as CameraRecord, DoorView, Facing, FieldRenderer, GameState, ModelSprite, MountFieldRenderer, Prop, Registries, BillboardSprite, StubLog, TextureAnimation } from '@opensinnoh/contracts';
 import { CHUNK_SIZE, MapGrid, gridOffset, type ActorView, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { AssetCache, disposeTree } from './assets.ts';
 import { cardFoot, restCards } from './cards.ts';
@@ -116,6 +116,40 @@ export function spriteFrame(sprite: BillboardSprite, anim: ActorView['anim'], fa
     if ((t -= f.ticks) < 0) return f.frame;
   }
   throw new Error('unreachable');
+}
+
+/** The yaw about +Y that turns a model's +Z front (glTF's forward) to a facing (contracts `ModelSprite.turns`). */
+export const FACING_YAW: Readonly<Record<Facing, number>> = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
+
+/** A model sprite's clips by use, found by name in its glTF (contracts `ModelSprite.clips`; a missing name throws). */
+export interface ModelClips {
+  stand?: THREE.AnimationClip;
+  walk?: THREE.AnimationClip;
+}
+
+export function modelClips(record: ModelSprite, animations: readonly THREE.AnimationClip[]): ModelClips {
+  const out: ModelClips = {};
+  for (const use of ['stand', 'walk'] as const) {
+    const name = record.clips?.[use];
+    if (name === undefined) continue;
+    const clip = animations.find((a) => a.name === name);
+    if (!clip) throw new Error(`render: sprite ${record.id} names clip "${name}" for ${use}, but its model has ${animations.map((a) => `"${a.name}"`).join(', ') || 'no animations'}`);
+    out[use] = clip;
+  }
+  return out;
+}
+
+/**
+ * The clip a model sprite plays this frame and where in it: `walk` while walking or running, `stand` otherwise, each
+ * at the actor's place in the DS's 16-frame walk loop spread over the clip, as the billboard's frames are timed. With
+ * one clip only, walking plays the stand clip, and standing holds the walk clip's first pose.
+ */
+export function modelClipAt(clips: ModelClips, v: Pick<ActorView, 'anim' | 'animTick'>): { clip: THREE.AnimationClip; time: number } | null {
+  const walking = v.anim !== 'stand';
+  const clip = walking ? (clips.walk ?? clips.stand) : (clips.stand ?? clips.walk);
+  if (!clip) return null;
+  const held = !walking && !clips.stand;
+  return { clip, time: held ? 0 : ((((v.animTick % 16) + 16) % 16) / 16) * clip.duration };
 }
 
 /**
@@ -378,7 +412,10 @@ interface BillboardActor {
 interface ModelActor {
   kind: 'model';
   sprite: Id;
+  record: ModelSprite;
   object: THREE.Object3D;
+  /** Its clips (`ModelSprite.clips`) and their mixer; null without clips. */
+  clips: { mixer: THREE.AnimationMixer; byUse: ModelClips } | null;
 }
 
 type ActorDraw = BillboardActor | ModelActor;
@@ -1226,6 +1263,7 @@ class Field implements FieldRenderer {
       a.reflection.material.dispose();
     } else {
       this.scene.remove(a.object);
+      a.clips?.mixer.uncacheRoot(a.object);
       a.object.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     }
   }
@@ -1289,10 +1327,12 @@ class Field implements FieldRenderer {
         done({ kind: 'billboard', sprite: v.sprite, record, object, texture, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
       }, this.failed(`sprite ${v.sprite}`));
     } else {
-      void this.modelObject(record.model!).then((object) => {
+      void (async () => {
+        const object = await this.modelObject(record.model!);
+        const byUse = record.clips ? modelClips(record, (await this.assets.model(need(this.reg.models, record.model!, 'model').gltf)).animations) : null;
         this.scene.add(object);
-        done({ kind: 'model', sprite: v.sprite, object });
-      }, this.failed(`model object ${v.sprite}`));
+        done({ kind: 'model', sprite: v.sprite, record, object, clips: byUse ? { mixer: new THREE.AnimationMixer(object), byUse } : null });
+      })().catch(this.failed(`model object ${v.sprite}`));
     }
     return null;
   }
@@ -1456,6 +1496,16 @@ class Field implements FieldRenderer {
     a.object.visible = v.visible;
     if (a.kind === 'model') {
       a.object.position.copy(p);
+      // A 3D character in place of a billboard: turned to its facing, its clip at the walk loop's frame.
+      if (a.record.turns) a.object.rotation.y = FACING_YAW[v.facing];
+      const at = a.clips && modelClipAt(a.clips.byUse, v);
+      if (at) {
+        a.clips!.mixer.stopAllAction();
+        const action = a.clips!.mixer.clipAction(at.clip);
+        action.play();
+        action.time = at.time;
+        a.clips!.mixer.update(0);
+      }
       return stats;
     }
     // The Distortion World turns the player's sprite as it changes surfaces (DistWorldMapObjectRotator).

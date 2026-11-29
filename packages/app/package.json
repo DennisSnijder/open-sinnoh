@@ -17,6 +17,7 @@
     "@opensinnoh/ui": "workspace:*",
     "@opensinnoh/vm": "workspace:*",
     "@opensinnoh/world": "workspace:*",
-    "@sentry/browser": "10.76.0"
+    "@sentry/browser": "10.76.0",
+    "fflate": "^0.8.2"
   }
 }
