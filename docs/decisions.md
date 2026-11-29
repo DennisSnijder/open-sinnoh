@@ -47,7 +47,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Packages:** `nds` (NitroFS, LZ10, BLZ), `g3d` (NSBMD/BCA/BTA/BTP to glTF), `importer`, `contracts`,
   `core`, `vm`, `world`, `game`, `battle`, `menus`, `services`, `text`, `audio`, `render`, `ui`, `app`,
-  `cli`. Packages depend on `@opensinnoh/contracts` and `@opensinnoh/core`, not on each other's internals.
+  `cli`, `sandbox`. Packages depend on `@opensinnoh/contracts` and `@opensinnoh/core`, not on each other's internals.
 - **Simulation tick = 30 Hz.** The decomp's main loop runs once per two vblanks; only the print task runs
   twice. Every timing ported from a SysTask counts one decomp frame per tick. Rendering interpolates at
   display rate. We swept for code that ran two decomp frames a tick (gauges, cut-ins, fades, evolution,
@@ -784,6 +784,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
 - **A mod change restarts from the last save** when the new pack set accepts it.
+- **Mod code runs in QuickJS compiled to WebAssembly** (`packages/sandbox`, quickjs-emscripten), one runtime per
+  mod, called synchronously on the tick. A Worker would answer a tick late and SES compartments cannot stop an
+  endless loop. Values cross as strict JSON strings; the mod sees only the host functions it is given. No `Date`,
+  `Math.random`, timers or async (a pending promise job shuts the sandbox), so headless and browser runs match.
+- **Sandbox limits fail as a typed `SandboxError`** naming the mod and function, and the caller decides (the game
+  turns the mod off): a budget of QuickJS interrupt checks per call (about every 10,000 loop iterations; a count,
+  not a clock, so it trips at the same point on every run), a heap limit, a result cap and a fixed 64 kB stack.
+  QuickJS frames run on the host stack, which a 256 kB limit nearly exhausts in Node and Chromium.
+- **Mod state is passed explicitly as JSON** (`step(state, input) → state`); the host keeps it, so it can be saved,
+  replayed and restored into a fresh sandbox. Module-level variables live as long as the sandbox and are never
+  saved: a fresh context per call would enforce this, but compiling the module every tick costs too much.
 
 ## Testing
 
