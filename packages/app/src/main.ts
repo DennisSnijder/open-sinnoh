@@ -1,6 +1,8 @@
 /**
  * Entry. URL modes:
  *   (none)          imported base pack from IndexedDB, or the ROM picker when there is none
+ *   ?demo           the demo: an original base pack built into the app (no ROM needed; pack-source.ts staticSource),
+ *                   with its own saves and game settings (game-scope.ts); the ROM page's "Play the demo"
  *   ?packs=a,b      packs from the opensinnoh dev server (`pnpm dev` = `opensinnoh dev packs/fixture packs/demo-mod`; no ROM needed)
  *   ?replay         wall clock off, `window.openSinnohGame` bridge on (combine with ?packs=fixture)
  *   ?reimport       show the ROM picker even when an import exists
@@ -104,7 +106,7 @@ function show(screen: 'picker' | 'importing'): void {
 
 /** Builds the ROM screen (once). A game started from the stored import has not built it yet. */
 function romScreen(): void {
-  buildRomScreen({ onFile: (file) => void pickBase(file), onStart: goHome });
+  buildRomScreen({ onFile: (file) => void pickBase(file), onStart: goHome, onDemo: () => location.assign(`${location.pathname}?demo`) });
 }
 
 /** Shows an error on the picker: a file's (with a retry hint) unless `heading` names another failure. */
@@ -408,10 +410,18 @@ async function start(): Promise<void> {
   track('app_open');
   if (!replay) showIosHint();
   const packs = params.get('packs');
-  setTag('source', packs !== null ? 'dev-packs' : 'imported');
+  const demo = params.has('demo');
+  setTag('source', packs !== null ? 'dev-packs' : demo ? 'demo' : 'imported');
   if (replay) setTag('replay', 'true');
   const at = params.get('at');
   if (at !== null && (packs === null || replay || title)) throw new Error('?at= starts a new game of the dev server\'s ?packs= at a tile: not without ?packs=, nor with ?replay or ?title');
+  if (demo) {
+    if (packs !== null) throw new Error('?demo and ?packs= are two different games: use one');
+    track('demo_start');
+    const [{ mountGame }, { staticSource }] = await Promise.all([loadChunk(() => import('./game-view.ts')), loadChunk(() => import('./pack-source.ts'))]);
+    // The ROM page is one step back (Play the demo is a link-like step forward); Options › DATA goes there too.
+    return mountGame(await staticSource(import.meta.env.OPENSINNOH_DEMO), { replay, title, imported: null, demo: { leave: goHome }, ...(clock ? { clock } : {}) });
+  }
   if (packs !== null) {
     const [{ mountGame }, { devSource }] = await Promise.all([loadChunk(() => import('./game-view.ts')), loadChunk(() => import('./pack-source.ts'))]);
     return mountGame(await devSource(packs.split(',').filter(Boolean)), { replay, title, imported: null, ...(clock ? { clock } : {}), ...(at !== null ? { at } : {}) });

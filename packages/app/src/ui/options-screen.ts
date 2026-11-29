@@ -344,7 +344,7 @@ export class OptionsScreen {
 
     // The description box: an action's result, a muted row's reason, or the row's help, typed at the Text speed.
     const slot = slots[this.cursor]!;
-    const text = oneLine(this.status || (slot.kind === 'setting' ? slot.setting.disabled?.(env) ?? slot.setting.description(env) : slot.kind === 'close' ? view.closeDescription : ''));
+    const text = oneLine(this.status || (slot.kind === 'setting' ? slot.setting.disabled?.(env) ?? slot.setting.muted?.(env) ?? slot.setting.description(env) : slot.kind === 'close' ? view.closeDescription : ''));
     const desc = h('p', `os-win os-desc options-desc${this.status ? ' is-status' : ''}`);
     desc.dataset.frame = 'slim';
     desc.setAttribute('aria-live', 'polite');
@@ -442,6 +442,7 @@ function tapOn(d: DrawContext, e: HTMLElement, id: string): void {
 /** One setting's row: its label, description and its control by kind. A tap on the row moves the cursor there. */
 function settingRow(d: DrawContext, env: SettingsEnv, s: Setting, slot: number, cursor: boolean): HTMLElement {
   const off = s.disabled?.(env) ?? null;
+  const muted = off ? null : (s.muted?.(env) ?? null);
   const label = labelCase(s.label(env));
   const v = s.get(env);
   const values = s.values(env);
@@ -476,7 +477,7 @@ function settingRow(d: DrawContext, env: SettingsEnv, s: Setting, slot: number, 
   }
   // A working control's click is its own; a muted one's moves the cursor to the row and shows why.
   if (!off) control.addEventListener('click', (e) => e.stopPropagation());
-  const r = osRow(label, oneLine(off ?? s.description(env)), control, { disabled: !!off, cursor });
+  const r = osRow(label, oneLine(off ?? muted ?? s.description(env)), control, { disabled: !!off, muted: !!muted, cursor });
   r.classList.add('options-row', `kind-${s.kind}`);
   r.querySelector('.lab')!.classList.add('options-label');
   r.dataset.setting = id;

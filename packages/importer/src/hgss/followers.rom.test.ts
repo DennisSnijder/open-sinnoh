@@ -29,11 +29,15 @@ describe.skipIf(!romPath)('HGSS follower add-on import (OPENSINNOH_HGSS_ROM)', (
     expect(sprites).toHaveLength(1132);
     for (const s of sprites) {
       expect(s.frameCount).toBe(8);
-      expect(r.assets.has(s.atlas.slice('hgss-followers:'.length))).toBe(true);
+      expect(r.assets.has(s.atlas.slice('hgss:'.length))).toBe(true);
       for (const d of ['up', 'down', 'left', 'right']) expect(s.animations[`walk-${d}`]!.length).toBeGreaterThan(1);
     }
-    expect(r.pack.manifest).toMatchObject({ id: 'hgss-followers', dependencies: { platinum: '*' } });
+    expect(r.pack.manifest).toMatchObject({ id: 'hgss', name: 'HeartGold/SoulSilver assets', version: '1.0.0', addon: true, cosmetic: true, dependencies: { platinum: '*' } });
     expect(r.pack.provenance).toBe('rom-derived');
+    // Sprites are named as the followers are, for mods to use: species, form, gender, shiny.
+    const ids = new Set(sprites.map((s) => s.id));
+    for (const id of ['DRAGONITE', 'DRAGONITE_SHINY', 'ROTOM_FORM_1', 'PIKACHU_FEMALE']) expect(ids.has(`hgss:SPRITE_FOLLOWER_${id}` as never), id).toBe(true);
+    expect((r.pack.registries.followers as unknown as FollowerSprite[]).find((f) => f.id === 'hgss:FOLLOWER_DRAGONITE')).toMatchObject({ sprite: 'hgss:SPRITE_FOLLOWER_DRAGONITE', shiny: 'hgss:SPRITE_FOLLOWER_DRAGONITE_SHINY' });
   });
 
   it('follower talk: the 70 global rules, their interactions, motions and messages, 14 bubbles', () => {

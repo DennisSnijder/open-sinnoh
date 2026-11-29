@@ -117,8 +117,8 @@ mods/my-mod/
   declare `^1.0.0`.
 - `base`: the game the mod is for. A mod is loaded after its base and its `dependencies`; `loadAfter` orders it after
   other packs when they are present.
-- `dependencies`: the base game and its add-ons only. A mod cannot depend on another mod: players turn mods on and
-  off one by one, so the loader and the installer refuse that, saying so.
+- `dependencies`: the base game and its add-ons only (see [Asset packs](#asset-packs)). A mod cannot depend on another
+  mod: players turn mods on and off one by one, so the loader and the installer refuse that, saying so.
 - `author` and `description` show in the player's mod list.
 
 `dev.json` is `{ "at": "<zone>,<x>,<z>[,<facing>]" }`: `opensinnoh dev` prints a link with `&at=` that starts a
@@ -428,12 +428,51 @@ records name, and the buffers and images their glTF models name, and nothing els
   `frameSize`, `frameCount` and the `stand-<dir>`/`walk-<dir>` animations: see `BillboardSprite` in
   `packages/contracts/src/records.ts`).
 - **A Pokémon in the field that Platinum has no sprite for** is a species sprite: it uses the follower sprites of the
-  HeartGold add-on when the player imported it, else a fallback sprite of the base game. No mod ships Nintendo's art:
+  HGSS asset pack when the player imported it, else a fallback sprite of the base game. No mod ships Nintendo's art
+  (to require the asset pack and use its sprites by id, see [Asset packs](#asset-packs)):
   ```json
   { "id": "fogbound-valley:SPRITE_DRAGONITE", "species": "platinum:SPECIES_DRAGONITE", "fallback": "platinum:OBJ_EVENT_GFX_INVISIBLE" }
   ```
 - The base game's art, sound and models are used by id (`platinum:OBJ_EVENT_GFX_YOUNGSTER`, `platinum:chunk/444`),
   never copied into a mod.
+
+## Asset packs
+
+An asset pack is an add-on: art (and later more) the player imports from a ROM of their own, beside the base game, that
+any mod may use. A mod never ships it, so it holds no Nintendo content. There is one today:
+
+- **`hgss`, the HeartGold/SoulSilver asset pack** (version 1.0.0). Players add it in Options › DATA › HGSS assets from
+  their own HeartGold or SoulSilver ROM. It holds every Pokémon's following sprite set: `hgss:SPRITE_FOLLOWER_<SPECIES>`
+  (`hgss:SPRITE_FOLLOWER_DRAGONITE`), with `_FORM_<n>` for a form (`hgss:SPRITE_FOLLOWER_ROTOM_FORM_1`), `_FEMALE` for a
+  female set (`hgss:SPRITE_FOLLOWER_PIKACHU_FEMALE`) and `_SHINY` after any of them; the follower records
+  `hgss:FOLLOWER_<SPECIES>…` that tie them to the species; and Ethan's and Lyra's sprites (`hgss:SPRITE_PLAYER_ETHAN`,
+  `…_LYRA`, `…_ETHAN_BIKE`, `…_LYRA_BIKE`). More HGSS sprites and models will join it in later minor versions.
+
+### Mods that need an add-on
+
+List the asset pack in `dependencies` with a version range, as you do the base game:
+
+```json
+"dependencies": { "platinum": "^0.1.0", "hgss": "^1.0.0" }
+```
+
+Then name its records by id, as you name the base game's: an object's sprite can be `hgss:SPRITE_FOLLOWER_DRAGONITE`.
+A minor version of the asset pack only adds records; a new major one may change them, so `^1.0.0` is the range to use.
+
+- **For players**, a mod that needs an add-on still installs without it (they can add it later), but it stays off: its
+  DATA row is muted and says which add-on it needs and where to add it, and turning it on is refused with the same
+  reason. When the add-on is added, the mod is checked against it as it is turned on. A mod that was on when the add-on
+  went (removed in Options, or replaced by an update that asks for the ROM again) is turned off when the game opens,
+  with a notice.
+- **Saves** do not record the asset pack (it changes only how things look): a save made with your mod loads without it
+  once your mod is off, as any save does.
+- **For the commands**, import it once next to the base game: `pnpm opensinnoh import <heartgold.nds> --output
+  .opensinnoh-cache/hgss`. Without it `check`, `pack`, `dev` and `test` stop and say so.
+- A **species sprite** (above) needs no dependency: it draws the asset pack's sprite when the player has it and its
+  fallback when not. Depend on the asset pack when your mod should not run without its art.
+
+A pack is an add-on when its `pack.json` says `"addon": true` (and it has no `base`). A mod may depend only on its base
+game and add-ons.
 
 ## Pokétch apps and camera regions
 
@@ -518,7 +557,7 @@ in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency 
 
 | Command | What it does |
 |---|---|
-| `import <rom.nds> --output .opensinnoh-cache/platinum` | Imports your Platinum for the other commands (once per checkout; refuses a folder git would commit) |
+| `import <rom.nds> --output .opensinnoh-cache/platinum` | Imports your Platinum for the other commands (once per checkout; refuses a folder git would commit). Given a HeartGold or SoulSilver ROM (`--output .opensinnoh-cache/hgss`), it imports the [HGSS asset pack](#asset-packs) |
 | `new <mod-id> [--base platinum\|fixture] [--output <dir>]` | Makes a mod that runs as it is, in `mods/<mod-id>` by default |
 | `dev <mod>...` | Serves the game with the mods and prints a link per mod with a `dev.json`; builds their scripts at start and on every save, and the game reloads the mods in place |
 | `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` and the Pokétch apps' `poketch/*.ts` to `.js` |

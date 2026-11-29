@@ -76,7 +76,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `CONTRACTS_VERSION` is semver: a minor bump for new or changed shapes, a patch for additive or
   documentation changes. Each bump gets a line in `docs/contracts.md`.
 - **`IMPORTER_VERSION`** (`platinum-N`) bumps on any change to importer output, or browsers keep a stale
-  cached import. The HGSS add-on has its own version (`hgss-followers-N`).
+  cached import. The HGSS asset pack has its own version (`hgss-N`; `hgss-followers-N` before the rename).
 - **The save schema** has its own version with migrations from every earlier version (tests per step).
   An added optional field or union member needs no migration; a bump still lets an older build refuse a
   newer save cleanly.
@@ -142,6 +142,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   566 follower sets from the decompressed ARM9 tables into a cosmetic `hgss-followers` pack, stored as
   its own IndexedDB import and kept across base re-imports. SoulSilver's tables are not measured yet; its
   import fails loudly until they are.
+- **The HGSS import is an asset pack** (`hgss`, 1.0.0; was `hgss-followers`): an add-on (`"addon": true`) any mod may
+  depend on (`"hgss": "^1.0.0"`) and name by id, its follower sprites named by species, so that later HGSS art joins one
+  pack rather than one add-on per feature. The rename bumped its import version (`hgss-6`): players add their HGSS ROM
+  again, as on every earlier bump; rewriting stored imports in place was not worth a migration. The stored meta marker
+  (`addon: 'hgss-followers'`) keeps its old name; saves never recorded the pack (cosmetic), and an old save that listed
+  it drops the entry as a removed pack.
 
 ## Saves and storage
 
@@ -165,7 +171,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`NotASaveError`, `NewerSaveError`, `PackMismatchError`, `SaveStorageFullError`); a failed write keeps
   the previous save (one transaction).
 - **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, device settings in
-  localStorage under `lantern-nds:*`, each validated per entry on read. Persistent storage is requested
+  localStorage under `lantern-nds:*`, each validated per entry on read.
+- **Saves and game settings are per base pack** (`game-scope.ts`): the imported game (and the dev packs) keep
+  the stored names they always had (`main`, `suspend`, `lantern-nds:mods`, `lantern-nds:new-game`,
+  `lantern-nds:intro-seen`); another base pack's carry its id after a colon (`main:demo`). So the demo and the
+  imported game never see each other's save, mods or names, and no stored name was renamed. Device settings
+  (options, controls, theme, the setup's answers) are the device's, shared by both. Persistent storage is requested
   after an import and from Options › Data, not at every boot (Firefox would ask each time).
 - **A refused storage write is the device's state, not a bug** (`storageRefused`: a QuotaExceededError, or
   Safari's abort with no failed request). Removing an outdated import at boot can be refused; it is retried
@@ -885,6 +896,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   loader refuses both). Players turn mods on and off one by one, and saves name the base game's records, so a mod
   that needed another or removed a base record could break a save it was added to. Supporting mod dependencies would
   mean resolving them at install and on load; nothing needs it yet.
+- **A mod may need an add-on** (a pack marked `"addon": true`, beside the base game: the HGSS asset pack), version-ranged
+  as the base. The player imports add-ons, so one can be missing: such a mod installs anyway (references into the
+  add-on are checked when it is turned on with it), its DATA row is muted with how to add it, turning it on is refused,
+  and a remembered one turns off when the game opens with a notice, before the other mods load. The Fogbound Valley
+  needs the HGSS asset pack; its tests load a stand-in (the manifest, no records).
 - **A zone's objects have distinct local ids across packs**: two packs that put one local id into a zone do not load
   together, and the error names both. Scripts, hide flags and saved places name an object by it. `opensinnoh new`
   picks one from the mod's id (100–255) that no pack in the checkout uses there.
@@ -948,6 +964,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A mod's trainers are met by talking.** Trainer sight and the defeated flag read the ROM's flag at 0x550 + the
   trainer's number, which a mod's trainer does not have; the expansion's trainers battle when spoken to and keep a
   flag of their own.
+- **The no-ROM demo is a second original base pack, generated like the fixture.** `packs/demo` (id `demo`) is content
+  shaped for play, so the fixture stays stable for tests; `tools/demo/build-demo-pack.ts` writes it, reusing the
+  fixture's writers (glTF, PNG, font, door, battle texts, menus' art, UI words). Maps are painted on a 32×32 character
+  canvas (`tools/demo/tiles.ts`) that yields both the tile bytes and the model, so collision and looks cannot drift;
+  outdoor land is lit (normals and white vertex colours) so the area light's schedule gives morning, evening and night.
+  Deep woods draw a flat forest roof instead of trees, and every map edge a roof skirt, so the camera never sees the
+  void and the models stay about 1 MB. Like the fixture it carries none of Platinum's system vars
+  (`FIELD_SYSTEMS_OPTIONAL_IN`). One language (English), as packs are; a German translation would be a mod replacing
+  its texts, or per-language texts in the pack format.
 
 ## Testing
 
@@ -1113,6 +1138,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   files are cache-first from the session's build, so a deploy cannot take a running session's chunks away.
   A new version waits (no `skipWaiting`) until the player restarts from a toast or Options › Data. Chunk
   loads retry once, then offer a reload.
+- **The demo is static files of the build** (`tools/demo-pack.ts`): an original base pack's folder as it is
+  (the pack layout plus `files.json`) under `demo/<hash>/`, read by the same `readPackFolder` as the dev
+  server's packs, so there is no server and no second format. The hash of its files names the folder: a new
+  demo is a new URL (immutable on Vercel, never stale), and a tab of an older build that asks for the old
+  folder gets a 404, shown as the "updated" crash with its reload. It is not precached: the service worker
+  caches it whole the first time it is played (its file list's request), so the ROM page costs a ROM player
+  nothing and the demo then plays offline. Not bundled: the JS stays the same size whatever the demo holds
+  (`demo.gzipKB` is its own budget). The ROM page offers it under the picker ("Play the demo", `?demo`);
+  Options › Data's YOUR GAME goes back.
 - **Install:** an install row appears only while the browser offers one; the manifest has a Continue
   shortcut and screenshots of the ROM page (no ROM content).
 - **Phone features** are feature-detected with no fallback: wake lock while playing, haptics on control

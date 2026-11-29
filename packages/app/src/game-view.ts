@@ -6,6 +6,7 @@ import { BUTTONS, DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '
 import { DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
 import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, saveFromJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, readNewGame, storeNewGame } from './new-game.ts';
+import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
 import { parseEnhanced, setEnhancedVisuals, visualStyleConfig, type EnhancedConfig } from '@opensinnoh/render';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
@@ -24,7 +25,7 @@ import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import { toggleMod, type PackSource } from './pack-source.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
-import { folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
+import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
 import { storageRefused } from './store.ts';
 import { AutoQuality, readStoredQuality, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
@@ -37,7 +38,7 @@ import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
-import { createSuspend, suspendOn } from './suspend.ts';
+import { createSuspend, SUSPEND_SLOT, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { isStarterChoice, StarterScene } from './starter/index.ts';
 import { createWebAudio, type WebAudio } from './audio.ts';
@@ -72,11 +73,14 @@ export interface GameOptions {
    * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD NOW; `addon` is the add-on's ROM name, or null when none.
    */
   imported: { reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
+  /** The demo (main.ts `?demo`): OPTIONS > DATA's way to the ROM page, for the player's own game. */
+  demo?: { leave(): void };
   /** Dev packs' `?at=` (`zone,x,z[,facing]`): the new game starts at this tile (dev-start.ts); never with the title or a replay. */
   at?: string;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/** The save slot the start menu's SAVE writes (this game's: game-scope.ts). */
 const SAVE_SLOT = 'main';
 /** Its own database: the app's `lantern-nds` database holds the imported packs. */
 const SAVES_DB = 'lantern-nds-saves'; // pre-rename name, kept: players' stored data uses it
@@ -176,6 +180,27 @@ export async function leftOffMods(source: Pick<PackSource, 'load' | 'mods'>, mod
   return S.mods.leftOff(failing.map(([name]) => name).join(', '), failing.map(([, why]) => why).join('; '));
 }
 
+/**
+ * Why the mod `id` cannot be turned on beside the `on` ones for want of an add-on, or null: an add-on it needs is missing
+ * or at another version, or (added after the mod was installed) lacks what the mod names of it.
+ */
+export async function addonProblem(source: Pick<PackSource, 'load' | 'mods'>, on: readonly string[], id: string): Promise<string | null> {
+  const mod = (await source.mods()).find((m) => m.id === id)!;
+  if (mod.needs.length) return S.mods.needsAddon(mod.name, mod.needs[0]!);
+  const packs = await source.load(toggleMod(on, id, true));
+  const manifest = packs.find((p) => p.manifest.id === id)!.manifest;
+  if (!Object.keys(manifest.dependencies).some((d) => d !== manifest.base)) return null;
+  let broken: string[];
+  try {
+    broken = addonRefErrors(loadGamePacks(packs), manifest);
+  } catch (e) {
+    // The packs do not load together: turning it on says why.
+    if (e instanceof PackError) return null;
+    throw e;
+  }
+  return broken.length ? S.mods.brokenRefs(mod.name, broken.slice(0, 3).join('; ')) : null;
+}
+
 export async function mountGame(source: PackSource, opts: GameOptions): Promise<void> {
   splashPhase('graphics');
   const root = $('game');
@@ -194,13 +219,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const panelCtx = panel.getContext('2d')!;
 
   const input = new InputState();
+  /** This game's save slot (the demo's saves are its own). */
+  const saveSlot = scoped(SAVE_SLOT, source.scope);
   let mods: readonly string[] = source.initialMods;
   /** Why the stored new-game settings were not used (shown as a notice), or ''. */
   let newGameProblem = '';
   const storedNewGame = (fontChars: string): NewGameOptions | undefined => {
     newGameProblem = '';
     try {
-      const stored = readNewGame();
+      const stored = readNewGame(source.scope);
       return stored === null ? undefined : checkNewGame(stored, fontChars);
     } catch (e) {
       newGameProblem = S.game.namesUnused((e as Error).message);
@@ -209,12 +236,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   const saves = new IndexedDbSaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && suspendOn() });
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && suspendOn(), slot: scoped(SUSPEND_SLOT, source.scope) });
   // The device: stored options and the save slot the start menu's SAVE writes (a failed write is shown).
   let ui: InGameUi | null = null;
   const device = createDevice({
     log: () => session.game.log,
-    write: (save) => saves.put(SAVE_SLOT, save),
+    write: (save) => saves.put(saveSlot, save),
     failed: (message) => (ui ? ui.notice(message) : console.error(message)),
     touch: matchMedia('(pointer: coarse)').matches,
   });
@@ -246,6 +273,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   /** Why the remembered mods were left off (shown as a notice), or ''. */
   let modsProblem = '';
+  if (mods.length && source.remember) {
+    // A remembered mod whose add-on is gone (removed in Options, or outdated by an update) is turned off, and said so.
+    const lacking = (await source.mods()).filter((m) => mods.includes(m.id) && m.needs.length);
+    if (lacking.length) {
+      mods = mods.filter((id) => !lacking.some((m) => m.id === id));
+      source.remember(mods);
+      modsProblem = S.mods.leftOffAddon(lacking.map((m) => m.name).join(', '), S.mods.addonName(lacking[0]!.needs[0]!.id));
+    }
+  }
   let session: Session;
   try {
     session = await open(mods, opts.replay ? 1 : randomSeed());
@@ -253,7 +289,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // A remembered mod that no longer loads (an update of OpenSinnoh, two mods that clash) would stop the game from ever
     // opening: it opens without the mods instead, forgets them and says which failed and why.
     if (!(e instanceof PackError) || !mods.length || !source.remember) throw e;
-    modsProblem = await leftOffMods(source, mods, e);
+    modsProblem = [modsProblem, await leftOffMods(source, mods, e)].filter(Boolean).join(' ');
     mods = [];
     source.remember([]);
     session = await open(mods, opts.replay ? 1 : randomSeed());
@@ -511,7 +547,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const cleared = session.game.hasReset() ? session.game.resetSave() : null;
     if (cleared && !opts.replay && !resetting) {
       resetting = true;
-      void saves.put(SAVE_SLOT, cleared).then(() => location.reload());
+      void saves.put(saveSlot, cleared).then(() => location.reload());
     }
     // The start menu's EXIT (after its save question): back to the title by a reload, as above, without `?continue`
     // (the installed app's shortcut would skip the title again). The suspend point goes first and none is written as the
@@ -960,7 +996,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
    * (`kept`: the player's line, given the reason).
    */
   const setMods = async (next: readonly string[], kept: (why: string) => string): Promise<string> => {
-    const save = (await saves.get(SAVE_SLOT)) ?? null;
+    const save = (await saves.get(saveSlot)) ?? null;
     let fresh: Session;
     try {
       fresh = await open(next, opts.replay ? 1 : randomSeed());
@@ -1048,9 +1084,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   if (imported) void refreshStorage();
   const dataActions: DataActions = {
     async exportSave() {
-      const json = await saves.get(SAVE_SLOT);
+      const json = await saves.get(saveSlot);
       if (json === undefined) throw new Error(S.game.saveFirst);
-      download(`opensinnoh-save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
+      download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
       return S.game.exported;
     },
     async importSave(ask) {
@@ -1072,11 +1108,19 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         ui!.notice(text, 'info');
         return text;
       }
-      await saves.put(SAVE_SLOT, saveFromJson(text) as SaveEnvelope);
+      await saves.put(saveSlot, saveFromJson(text) as SaveEnvelope);
       // The title read its save when it opened: start again so CONTINUE shows this one.
       location.reload();
       return S.game.savedRestarting;
     },
+    demo: opts.demo
+      ? {
+          async leave() {
+            opts.demo!.leave();
+            return '';
+          },
+        }
+      : null,
     rom: imported && {
       addon: imported.addon,
       storage: {
@@ -1110,6 +1154,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       list: () => modList,
       async set(id, on) {
         const name = modList.find((m) => m.id === id)!.name;
+        const lacks = on ? await addonProblem(source, mods, id) : null;
+        if (lacks) throw new Error(S.game.modKept(true, name, lacks));
         const result = await setMods(toggleMod(mods, id, on), (why) => S.game.modKept(on, name, why));
         await refreshMods();
         const text = S.game.modToggled(on, name, result);
@@ -1136,9 +1182,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           if (mods.includes(id)) throw new ModRefused(S.mods.isOn(name));
           const was = await source.installs.put(mod);
           await refreshMods();
-          const done = was === null ? S.mods.installed(name, version) : S.mods.updated(name, was, version);
+          const row = modList.find((m) => m.id === id)!;
+          const need = row.needs[0];
+          const done = was !== null ? S.mods.updated(name, was, version) : need ? S.mods.installedNeeds(name, version, S.mods.addonName(need.id)) : S.mods.installed(name, version);
           // A running dev server's mod with this id wins over the installed one (pack-source.ts): said, not hidden.
-          return modList.find((m) => m.id === id)?.source === 'dev' ? `${done} ${S.mods.devServed(name)}` : done;
+          return row.source === 'dev' ? `${done} ${S.mods.devServed(name)}` : done;
         } catch (e) {
           if (e instanceof ModRefused) throw new Error(S.mods.refused(e.message), { cause: e });
           if (storageRefused(e)) throw new Error(S.mods.noRoom, { cause: e });
@@ -1220,7 +1268,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   if (titleRecord) {
     // The title's CONTINUE shows (and loads) the save, or the suspend point when it is newer.
-    const real = await saves.get(SAVE_SLOT);
+    const real = await saves.get(saveSlot);
     const saved = await suspend.pick(real);
     let save: ContinueInfo | null = null;
     let saveProblem = '';
@@ -1238,6 +1286,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     }
     await showTitle({
       record: titleRecord,
+      scope: source.scope,
       registries: session.game.registries,
       ns: [...session.game.registries.newGame.keys()][0]!.split(':')[0]!,
       assets: source.assets,
@@ -1249,7 +1298,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
-        await session.load((await suspend.pick(await saves.get(SAVE_SLOT)))!);
+        await session.load((await suspend.pick(await saves.get(saveSlot)))!);
         await suspend.loaded();
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
@@ -1258,13 +1307,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       },
       mysteryGiftSave: async () => {
         const g = session.game;
-        const env = validateSave(saveFromJson((await saves.get(SAVE_SLOT))!), g.registries, g.loadOrder, g.labels);
-        return { state: env.state, write: () => saves.put(SAVE_SLOT, { ...env, savedAt: new Date().toISOString() }) };
+        const env = validateSave(saveFromJson((await saves.get(saveSlot))!), g.registries, g.loadOrder, g.labels);
+        return { state: env.state, write: () => saves.put(saveSlot, { ...env, savedAt: new Date().toISOString() }) };
       },
       today: () => session.game.clock().date,
       newGame: async (form) => {
         const settings = checkNewGame(form, session.messageChars);
-        storeNewGame(settings);
+        storeNewGame(settings, source.scope);
         newGameProblem = '';
         await session.reset(randomSeed(), settings);
         await suspend.loaded();

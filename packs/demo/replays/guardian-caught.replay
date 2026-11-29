@@ -1,0 +1,26 @@
+# demo: Wickwing caught (the static encounter's set moves and held item come with it), its spark given all the same;
+# a reload keeps it gone from the stone.
+party 0 demo:SPECIES_EMBERKIT 8
+give item demo:ITEM_CAPTURE_ORB 20
+set var demo:VAR_STORY 2
+warp demo:GROVE 16 14 up
+until idle
++1 press up
++1 release up
+until message
++0 assert text demo:Grove_Text_Appears 0
+advance text 3000
+until battle 2000
+battle catch demo:ITEM_CAPTURE_ORB 30000
++0 assert battle scripted demo:SPECIES_WICKWING caught
+advance text 6000
+until idle
++0 assert party 1 demo:SPECIES_WICKWING
++0 assert state party[1].level 7
++0 assert state party[1].moves ["demo:MOVE_WING_FLUTTER","demo:MOVE_GLOW_DUST","demo:MOVE_HUM","demo:MOVE_LANTERN_BLAZE"]
++0 assert state party[1].heldItem "demo:ITEM_TONIC"
++0 assert var demo:VAR_STORY 3
++0 assert flag demo:FLAG_HIDE_WICKWING true
++0 reload
++0 assert flag demo:FLAG_HIDE_WICKWING true
+until idle

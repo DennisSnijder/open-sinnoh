@@ -1,0 +1,10 @@
+{
+  "id": "demo",
+  "name": "OpenSinnoh Demo: The Lantern of Mossbrook",
+  "author": "The OpenSinnoh contributors",
+  "description": "A short original adventure that plays without a ROM.",
+  "version": "0.1.0",
+  "engine": "^1.0.0",
+  "dependencies": {},
+  "loadAfter": []
+}

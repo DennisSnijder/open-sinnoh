@@ -46,7 +46,7 @@ describe('bundleMetrics', () => {
   const dist = mkdtempSync(join(tmpdir(), 'opensinnoh-perf-test-'));
   afterAll(() => rmSync(dist, { recursive: true, force: true }));
 
-  it('counts the entry and its static imports as the ROM page, lazy chunks as the game, the worker, the Sentry chunk and the sandbox apart', () => {
+  it('counts the entry and its static imports as the ROM page, lazy chunks as the game, the worker, the Sentry chunk, the sandbox and the demo apart', () => {
     mkdirSync(join(dist, 'assets'));
     const write = (f: string, code: string) => writeFileSync(join(dist, 'assets', f), code);
     writeFileSync(join(dist, 'index.html'), '<script type="module" crossorigin src="/assets/index-a.js"></script>');
@@ -57,6 +57,9 @@ describe('bundleMetrics', () => {
     write('sentry-e.js', 's'.repeat(100) + 'q'.repeat(100));
     write('sandbox-f.js', 'v'.repeat(300));
     writeFileSync(join(dist, 'assets', 'emscripten-module-g.wasm'), 'u'.repeat(300));
+    mkdirSync(join(dist, 'demo', 'abc', 'models'), { recursive: true });
+    writeFileSync(join(dist, 'demo', 'abc', 'pack-data.json'), 'p'.repeat(400));
+    writeFileSync(join(dist, 'demo', 'abc', 'models', 'a.gltf'), 'm'.repeat(400));
     const gz = (s: string) => gzipSync(s, { level: 9 }).length;
     const { metrics } = bundleMetrics(dist);
     expect(metrics['romPage.gzipKB']).toBeCloseTo((gz('import{a as b}from"./shared-b.js";const g=()=>import("./game-c.js");' + 'x'.repeat(100)) + gz('export const a=1;' + 'y'.repeat(100))) / 1000, 1);
@@ -65,6 +68,8 @@ describe('bundleMetrics', () => {
     expect(metrics['sentry.gzipKB']).toBeCloseTo(gz('s'.repeat(100) + 'q'.repeat(100)) / 1000, 1);
     expect(metrics['sandbox.gzipKB']).toBe(Math.round((gz('v'.repeat(300)) + gz('u'.repeat(300))) / 100) / 10);
     const index = 'import{a as b}from"./shared-b.js";const g=()=>import("./game-c.js");' + 'x'.repeat(100);
+    // The demo's files are none of the JS.
+    expect(metrics['demo.gzipKB']).toBe(Math.round((gz('p'.repeat(400)) + gz('m'.repeat(400))) / 100) / 10);
     expect(metrics['game.gzipKB']).toBeCloseTo((gz(index) + gz('export const a=1;' + 'y'.repeat(100)) + gz('import"./shared-b.js";' + 'z'.repeat(5000))) / 1000, 1);
     rmSync(join(dist, 'assets', 'sentry-e.js'));
     expect(() => bundleMetrics(dist)).toThrow(/expected one sentry chunk, found 0/);

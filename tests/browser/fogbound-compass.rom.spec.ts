@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GameState } from '@opensinnoh/contracts';
 import { waitForScene } from '../../packages/cli/src/browser.ts';
-import { seedRomImport } from './seed.ts';
+import { seedHgssStandIn, seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -33,6 +33,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await seedRomImport(page);
+  await seedHgssStandIn(page);
   await page.evaluate((mod) => localStorage.setItem('lantern-nds:mods', JSON.stringify([mod])), MOD);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });

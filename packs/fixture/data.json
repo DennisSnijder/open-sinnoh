@@ -22815,6 +22815,549 @@
    ]
   },
   {
+   "id": "fixture:ui2d/battle/type_icons",
+   "atlas": "fixture:ui2d/battle/type_icons.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    },
+    {
+     "x": 0,
+     "y": 16,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    },
+    {
+     "x": 0,
+     "y": 32,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    },
+    {
+     "x": 0,
+     "y": 48,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    },
+    {
+     "x": 0,
+     "y": 64,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    },
+    {
+     "x": 0,
+     "y": 80,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    },
+    {
+     "x": 0,
+     "y": 96,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    },
+    {
+     "x": 0,
+     "y": 112,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    },
+    {
+     "x": 0,
+     "y": 128,
+     "w": 32,
+     "h": 16,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "names": [
+    "normal",
+    "fire",
+    "water",
+    "grass",
+    "flying",
+    "ground",
+    "physical",
+    "special",
+    "status"
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/fight",
+   "atlas": "fixture:ui2d/battle/buttons/fight.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 216,
+     "h": 93,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    19,
+    10,
+    19,
+    4
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/bag",
+   "atlas": "fixture:ui2d/battle/buttons/bag.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 78,
+     "h": 47,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    11,
+    10,
+    11,
+    4
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/pokemon",
+   "atlas": "fixture:ui2d/battle/buttons/pokemon.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 78,
+     "h": 47,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    11,
+    10,
+    11,
+    4
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/run",
+   "atlas": "fixture:ui2d/battle/buttons/run.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 78,
+     "h": 40,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    11,
+    10,
+    11,
+    4
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/cancel",
+   "atlas": "fixture:ui2d/battle/buttons/cancel.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 238,
+     "h": 40,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    11,
+    10,
+    11,
+    4
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/yes",
+   "atlas": "fixture:ui2d/battle/buttons/yes.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 248,
+     "h": 61,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    19,
+    10,
+    19,
+    4
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/no",
+   "atlas": "fixture:ui2d/battle/buttons/no.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 248,
+     "h": 61,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    19,
+    10,
+    19,
+    4
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/move_normal",
+   "atlas": "fixture:ui2d/battle/buttons/move_normal.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 124,
+     "h": 55,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    15,
+    14,
+    15,
+    15
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/move_fire",
+   "atlas": "fixture:ui2d/battle/buttons/move_fire.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 124,
+     "h": 55,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    15,
+    14,
+    15,
+    15
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/move_water",
+   "atlas": "fixture:ui2d/battle/buttons/move_water.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 124,
+     "h": 55,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    15,
+    14,
+    15,
+    15
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/move_grass",
+   "atlas": "fixture:ui2d/battle/buttons/move_grass.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 124,
+     "h": 55,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    15,
+    14,
+    15,
+    15
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/move_flying",
+   "atlas": "fixture:ui2d/battle/buttons/move_flying.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 124,
+     "h": 55,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    15,
+    14,
+    15,
+    15
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/move_ground",
+   "atlas": "fixture:ui2d/battle/buttons/move_ground.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 124,
+     "h": 55,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    15,
+    14,
+    15,
+    15
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/move_empty",
+   "atlas": "fixture:ui2d/battle/buttons/move_empty.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 124,
+     "h": 55,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    15,
+    14,
+    15,
+    15
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_0",
+   "atlas": "fixture:ui2d/battle/buttons/target_0.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 56,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    16,
+    10,
+    16,
+    8
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_0_empty",
+   "atlas": "fixture:ui2d/battle/buttons/target_0_empty.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 56,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    16,
+    10,
+    16,
+    8
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_1",
+   "atlas": "fixture:ui2d/battle/buttons/target_1.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 72,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    16,
+    10,
+    16,
+    8
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_1_empty",
+   "atlas": "fixture:ui2d/battle/buttons/target_1_empty.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 72,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    16,
+    10,
+    16,
+    8
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_2",
+   "atlas": "fixture:ui2d/battle/buttons/target_2.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 56,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    16,
+    10,
+    16,
+    8
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_2_empty",
+   "atlas": "fixture:ui2d/battle/buttons/target_2_empty.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 56,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    16,
+    10,
+    16,
+    8
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_3",
+   "atlas": "fixture:ui2d/battle/buttons/target_3.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 72,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    16,
+    10,
+    16,
+    8
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_3_empty",
+   "atlas": "fixture:ui2d/battle/buttons/target_3_empty.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 72,
+     "ox": 0,
+     "oy": 0
+    }
+   ],
+   "nineSlice": [
+    16,
+    10,
+    16,
+    8
+   ]
+  },
+  {
+   "id": "fixture:ui2d/battle/buttons/target_link",
+   "atlas": "fixture:ui2d/battle/buttons/target_link.png",
+   "cells": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 8,
+     "h": 8,
+     "ox": 0,
+     "oy": 0
+    }
+   ]
+  },
+  {
    "id": "fixture:ui2d/evolution/particles",
    "atlas": "fixture:ui2d/evolution/particles.png",
    "cells": [

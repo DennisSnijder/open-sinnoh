@@ -165,7 +165,7 @@ test('follower talk with the HGSS add-on: the talk shows over the field', async 
   expect(view.message?.text.length).toBeGreaterThan(0);
   await shot('talk');
   // The bubble as the renderer draws it (this seed's interaction has none): the first emote's second frame.
-  await page.evaluate(() => window.openSinnohApp!.game.world.followerBubble({ sprite: 'hgss-followers:SPRITE_EMOTE_0', frame: 1, rise: 0 }));
+  await page.evaluate(() => window.openSinnohApp!.game.world.followerBubble({ sprite: 'hgss:SPRITE_EMOTE_0', frame: 1, rise: 0 }));
   await page.evaluate(() => window.openSinnohGame!.advance(1));
   await expect.poll(() => page.evaluate(() => ((globalThis as unknown as { openSinnohRenderStats?: { actors: { key: string }[] } }).openSinnohRenderStats?.actors ?? []).some((a) => a.key.startsWith('256:')))).toBe(true);
   await shot('talk-bubble');
@@ -180,7 +180,7 @@ test('the HGSS look with the add-on: Ethan walks and runs in the field', async (
   await setOption('character', 1);
   await play('hgss-look', 'sys-follower-talk.replay', '# talk');
   const hero = () => page.evaluate(() => ((globalThis as unknown as { openSinnohRenderStats?: { actors: { sprite: string; key: string }[] } }).openSinnohRenderStats?.actors ?? []).map((a) => a.sprite));
-  await expect.poll(hero, { timeout: 30_000 }).toContain('hgss-followers:SPRITE_PLAYER_ETHAN');
+  await expect.poll(hero, { timeout: 30_000 }).toContain('hgss:SPRITE_PLAYER_ETHAN');
   // Walk a tile in view (the screen fades in after the replay's last load).
   await page.evaluate(() => {
     const g = window.openSinnohGame!;

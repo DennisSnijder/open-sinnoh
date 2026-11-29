@@ -180,6 +180,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
     row('Windows', 'The frame of OpenSinnoh windows.', pick(['Distortion', 'Slim', 'Drop'], 0, { label: 'Windows' })),
     row('Battle style', 'Kept in your save: change it once a game is open.', pick(['Shift', 'Set'], 0, { label: 'Battle style', disabled: true }), { disabled: true }),
     row('Export save', 'Downloads your last save as a file.', button('Export', { icon: 'export' })),
+    row('The Fogbound Valley', 'Needs the HeartGold/SoulSilver asset pack. Add it under Game data › HGSS assets.', button('Off'), { muted: true }),
   );
   col.append(card('List rows on a window (rest, the cursor row, disabled)', tabbed(titleTab('Options', { icon: 'gear' }), list)));
 

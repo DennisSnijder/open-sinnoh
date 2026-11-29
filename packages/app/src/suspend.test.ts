@@ -14,7 +14,7 @@ function fake() {
     remove: async (slot: string) => void slots.delete(slot),
   };
   let on = true;
-  const suspend = createSuspend({ game: () => game, store, on: () => on });
+  const suspend = createSuspend({ game: () => game, store, on: () => on, slot: SUSPEND_SLOT });
   const tick = (n: number) => {
     for (let i = 0; i < n; i++) {
       g.tick++;

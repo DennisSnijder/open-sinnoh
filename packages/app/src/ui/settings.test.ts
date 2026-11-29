@@ -7,8 +7,8 @@ import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.t
 import { allSettings, grouped, pages, SECTIONS, SETTINGS, stepSetting, type DataActions, type ModRow, type SettingsEnv } from './settings.ts';
 
 /** An env over a fake OPTIONS view (rows in the app's order) and in-memory app settings; taps and data calls are recorded. */
-function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean } = {}) {
-  const { app: withApp = true, where = 'game', rom = true } = opts;
+function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean; demo?: boolean } = {}) {
+  const { app: withApp = true, where = 'game', rom = true, demo = false } = opts;
   const keys = Object.keys(DEVICE_OPTION_COUNTS) as (keyof DeviceOptions)[];
   const view: OptionsView = {
     app: 'options',
@@ -25,12 +25,13 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean 
   const answers: (boolean | number | null)[] = [];
   const app = { audio: { volume: 80, muted: false }, zoom: 'auto' as Zoom, renderScale: 'auto' as RenderScale, visuals: { style: 'ds', angledCamera: false } as Visuals, speed: 2, reports: true, addon: 'HeartGold (US, rev 0)' as string | null, phone: { size: 1, opacity: 100, haptics: true, keepAwake: true } };
   const mods: ModRow[] = [
-    { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false },
-    { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false },
+    { id: 'demo', name: 'Demo', version: '0.1.0', author: 'OpenSinnoh', description: 'A demo.', source: 'bundled', on: false, needs: [] },
+    { id: 'folk', name: 'Lantern folk', version: '1.2.0', source: 'installed', on: false, needs: [] },
   ];
   const data: DataActions = {
     exportSave: async () => (calls.push('export'), 'Exported.'),
     importSave: async () => (calls.push('import'), 'Loaded.'),
+    demo: demo ? { leave: async () => (calls.push('leave'), '') } : null,
     rom: rom
       ? {
           get addon() {
@@ -99,7 +100,7 @@ describe('the settings registry', () => {
       zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device',
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
-      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
+      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
       reports: 'device',
     });
   });
@@ -231,6 +232,14 @@ describe('the title and the game share the screen', () => {
 });
 
 describe('the data actions', () => {
+  it('the demo (no imported ROM) has one game data row: the way to the ROM page', async () => {
+    const { env, calls } = fakeEnv({ rom: false, demo: true });
+    expect(pages(env).find((p) => p.section.id === 'data')!.settings.map((s) => s.id)).toEqual(['exportSave', 'importSave', 'suspend', 'ownGame', ...MOD_ROWS]);
+    expect([byId('ownGame').label(env), byId('ownGame').values(env)]).toEqual(['YOUR GAME', ['ROM PAGE']]);
+    await byId('ownGame').run!(env);
+    expect(calls).toEqual(['leave']);
+  });
+
   it('each row runs its action; the add-on row adds or removes by what is imported', async () => {
     const { env, calls, app } = fakeEnv();
     for (const id of ['exportSave', 'importSave', 'reimport', 'deleteRom']) await byId(id).run!(env);
@@ -295,6 +304,27 @@ describe('the data actions', () => {
     expect(t.calls).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
     t.env.data.mods.list()[1]!.on = true;
     expect(folk.disabled!(t.env)).toMatch(/open Options in a game/);
+  });
+
+  it('a mod that needs an add-on this game lacks is muted and says how to add it; an installed one can only be removed', async () => {
+    const { env, calls } = fakeEnv();
+    const hgss = { id: 'hgss', range: '^1.0.0', have: null };
+    for (const m of env.data.mods.list()) m.needs = [hgss];
+    const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
+    const needs = 'Needs the HeartGold/SoulSilver asset pack.\nAdd it under Game data › HGSS assets.';
+    // A bundled one does nothing: the row is off, with the reason.
+    expect(row('mod/demo').disabled!(env)).toBe(needs);
+    // An installed one looks muted with the reason, and its sheet only removes it.
+    const folk = row('mod/folk');
+    expect([folk.disabled!(env), folk.muted!(env)]).toEqual([null, needs]);
+    await folk.run!(env);
+    expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
+    // At another version: which one it needs, and which this game has.
+    env.data.mods.list()[0]!.needs = [{ id: 'hgss', range: '^2.0.0', have: '1.0.0' }];
+    expect(row('mod/demo').disabled!(env)).toBe('Needs the HeartGold/SoulSilver asset pack ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');
+    // Without needs, as before.
+    for (const m of env.data.mods.list()) m.needs = [];
+    expect([row('mod/demo').disabled!(env), row('mod/folk').muted!(env)]).toEqual([null, null]);
   });
 
   it('an action only runs on A: stepping does nothing', () => {

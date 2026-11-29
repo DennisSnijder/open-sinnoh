@@ -71,7 +71,12 @@ export function loadWorkspace(packDir: string, overrides: Record<string, string>
       if (dirs.has(dep)) continue;
       const depDir = overrides[dep] ? resolve(overrides[dep]) : siblings.get(dep);
       if (!depDir) {
-        const how = dep === 'platinum' ? `import your ROM once (pnpm opensinnoh import <rom.nds> --output .opensinnoh-cache/platinum) or pass` : 'pass';
+        const how =
+          dep === 'platinum'
+            ? 'import your ROM once (pnpm opensinnoh import <rom.nds> --output .opensinnoh-cache/platinum) or pass'
+            : dep === 'hgss'
+              ? 'it is the HGSS asset pack: import your HeartGold or SoulSilver ROM once (pnpm opensinnoh import <heartgold.nds> --output .opensinnoh-cache/hgss) or pass'
+              : 'pass';
         throw new PackError(`${id} requires pack ${dep}: not found next to ${packDir}, in packs/ or in .opensinnoh-cache/; ${how} --dependency ${dep}=<folder>`);
       }
       visit(depDir);

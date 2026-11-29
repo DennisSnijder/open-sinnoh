@@ -199,7 +199,7 @@ test('the optional HeartGold/SoulSilver add-on: picked in the first-run setup wh
   expect(result.error).toBeUndefined();
   await page.evaluate(() => window.openSinnohGame!.advance(12));
   await expect
-    .poll(async () => page.evaluate(() => ((globalThis as unknown as { openSinnohRenderStats?: { actors: Drawn[] } }).openSinnohRenderStats?.actors ?? []).filter((a) => a.kind === 'live' && a.sprite.startsWith('hgss-followers:') && a.visible && a.object).length), { timeout: 30_000 })
+    .poll(async () => page.evaluate(() => ((globalThis as unknown as { openSinnohRenderStats?: { actors: Drawn[] } }).openSinnohRenderStats?.actors ?? []).filter((a) => a.kind === 'live' && a.sprite.startsWith('hgss:') && a.visible && a.object).length), { timeout: 30_000 })
     .toBe(1);
   await waitForScene(page);
   await checkIdleStyle();
@@ -271,7 +271,7 @@ test('a large follower (Origin Giratina): one tile behind, drawn as HGSS draws i
     window.openSinnohGame!.advance(2);
   });
   // The renderer's stats come with the next drawn frame.
-  await expect.poll(async () => (await drawnFollower())[0]?.sprite ?? '', { timeout: 30_000 }).toMatch(/^hgss-followers:/);
+  await expect.poll(async () => (await drawnFollower())[0]?.sprite ?? '', { timeout: 30_000 }).toMatch(/^hgss:/);
   // The path: down 5, left 5, up 1 (a fence), right 5, down 4. After each leg the player stands still.
   for (const dir of ['down', 'left', 'up', 'right', 'down'] as const) {
     await page.evaluate((dir) => {

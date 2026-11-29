@@ -1,6 +1,6 @@
 /**
  * IndexedDB storage (main thread and the import worker).
- * - `imports`: one meta row per imported pack (the base, and the optional HGSS follower add-on with
+ * - `imports`: one meta row per imported pack (the base, and the optional HGSS asset pack with
  *   `addon` set), keyed `romSha1:importerVersion`. Written last, so an interrupted import never looks complete.
  * - `files`: the base pack as Blobs keyed [key, path]: its PackData JSON at PACK_DATA_PATH and its
  *   assets (models, textures, fonts) at their pack paths.
@@ -47,7 +47,10 @@ export interface ImportMeta {
   files: number;
   bytes: number;
   importedAt: string;
-  /** An add-on pack (the HGSS follower art), not a base game; absent for the base import. */
+  /**
+   * An add-on pack (the HGSS asset pack, pack id `hgss`), not a base game; absent for the base import. The value is a
+   * stored name from before the pack's rename (`hgss-followers`): it marks the kind of import, not the pack id.
+   */
   addon?: 'hgss-followers';
   /**
    * Every file's size was checked against `bytes` once (`checkImport`): by the import worker as it finishes, or on the

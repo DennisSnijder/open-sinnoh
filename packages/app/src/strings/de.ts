@@ -6,6 +6,9 @@
  */
 import type { Strings } from './en.ts';
 
+/** Ein Add-on nach seiner Id, wie ein Satz es nennt (das HeartGold/SoulSilver-Asset-Paket). */
+const addonName = (id: string) => (id === 'hgss' ? 'das HeartGold/SoulSilver-Asset-Paket' : `das Add-on ${id}`);
+
 export const DE: Strings = {
   decimal: ',',
 
@@ -22,6 +25,8 @@ export const DE: Strings = {
     dropHint: 'oder zieh es irgendwo auf diese Seite',
     install: 'App installieren',
     installWhy: 'Installiere OpenSinnoh, um im Vollbild und offline zu spielen.',
+    playDemo: 'Demo spielen',
+    demoWhy: 'Kein Spiel zur Hand? Probier ein kurzes, eigenes Abenteuer für OpenSinnoh. Es braucht kein ROM.',
     pickerLabel: 'Wähle dein ROM',
     readingFile: 'Datei wird gelesen …',
     importing: 'Import läuft',
@@ -49,7 +54,7 @@ export const DE: Strings = {
     notSupported: (code, names) => `Dieses ROM wird nicht unterstützt${code}. Unterstützt: ${names}. Nur ein unveränderter Dump mit passendem SHA-1 funktioniert.`,
     verifying: 'ROM wird geprüft (SHA-1)',
     saving: 'Wird im Browser gespeichert',
-    notHgss: (names) => `Das ist kein unterstütztes HeartGold- oder SoulSilver-ROM. Das Begleiter-Add-on braucht ${names}, einen unveränderten Dump mit passendem SHA-1.`,
+    notHgss: (names) => `Das ist kein unterstütztes HeartGold- oder SoulSilver-ROM. Das HeartGold/SoulSilver-Asset-Paket braucht ${names}, einen unveränderten Dump mit passendem SHA-1.`,
     or: ' oder ',
     quota: 'Dem Browser ist beim Import der Speicher ausgegangen. Schaffe etwas Platz auf deinem Gerät und wähle die Datei dann noch einmal.',
     storageAborted: 'Der Browser hat das Speichern des Imports abgebrochen. Das passiert, wenn die Seite in den Hintergrund geht (eine andere App, ein gesperrter Bildschirm) oder das Gerät fast voll ist. Lass OpenSinnoh bis zum Ende des Imports im Vordergrund geöffnet, schaffe bei Bedarf etwas Platz und wähle die Datei dann noch einmal.',
@@ -68,7 +73,7 @@ export const DE: Strings = {
     reimportUpdated: 'Für die neue Version muss dein ROM noch einmal importiert werden.',
     reimport: 'Dein ROM muss noch einmal importiert werden.',
     partMissing: (detail) => `Ein Teil des importierten Spiels fehlt (${detail}).`,
-    addonUpdated: 'Das Begleiter-Add-on wurde aktualisiert. Füge dein HeartGold- oder SoulSilver-ROM in den Optionen erneut hinzu, um es zu nutzen.',
+    addonUpdated: 'Das HeartGold/SoulSilver-Asset-Paket wurde aktualisiert. Füge dein HeartGold- oder SoulSilver-ROM in den Optionen erneut hinzu, um es zu nutzen.',
     couldNotStart: 'OpenSinnoh konnte nicht starten',
     padNote: 'Das Dateifenster gehört zu deinem System und braucht vielleicht Maus, Tastatur oder Touchscreen. Danach geht alles mit dem Controller.',
     padRefused: 'Dein Controller kann das Dateifenster hier nicht öffnen.',
@@ -392,15 +397,18 @@ export const DE: Strings = {
     updateConfirm: 'Neu starten und aktualisieren? Fortschritt seit dem letzten Sichern geht verloren.',
     storage: 'Speicher',
     keepData: 'DATEN BEHALTEN',
+    ownGame: 'Dein Spiel',
+    romPage: 'ROM-SEITE',
+    ownGameText: 'Das ist die Demo. Spiel dein eigenes\nPlatin-ROM: Der Demo-Spielstand bleibt.',
     reimport: 'ROM-Import',
     chooseRom: 'ROM WÄHLEN',
     reimportText: 'Importiert dein Platin-ROM noch einmal.\nDeine Spielstände bleiben erhalten.',
-    addon: 'HGSS-Add-on',
+    addon: 'HGSS-Assets',
     remove: 'ENTFERNEN',
     add: 'HINZUFÜGEN',
     addonOn: (game) => `Jedes Pokémon folgt dir, mit Grafiken aus\n${game}.`,
-    addonOff: 'Füge HeartGold oder SoulSilver hinzu und\njedes Pokémon folgt dir.',
-    addonConfirm: 'Die HeartGold/SoulSilver-Begleitergrafiken aus diesem Browser entfernen? Deine Spielstände bleiben erhalten.',
+    addonOff: 'Füge HeartGold oder SoulSilver hinzu: Jedes\nPokémon folgt dir, und Mods nutzen die Grafiken.',
+    addonConfirm: 'Das HeartGold/SoulSilver-Asset-Paket aus diesem Browser entfernen? Mods, die es brauchen, werden ausgeschaltet. Deine Spielstände bleiben erhalten.',
     deleteRom: 'ROM löschen',
     delete: 'LÖSCHEN',
     deleteRomText: 'Löscht das importierte Spiel aus diesem\nBrowser. Deine Spielstände bleiben erhalten.',
@@ -424,10 +432,23 @@ export const DE: Strings = {
     turnOff: 'AUSSCHALTEN',
     removeModConfirm: (name, on) => `${name} aus diesem Browser entfernen?${on ? ' Sie wird vorher ausgeschaltet: Das Spiel startet beim letzten Spielstand ohne sie neu, Fortschritt seitdem geht verloren.' : ''}`,
     removeModTitle: 'Die Mod ist an: Öffne die Optionen in einem\nSpiel, um sie auszuschalten und zu entfernen.',
+    modNeeds: (need) =>
+      need.have !== null
+        ? `Braucht ${addonName(need.id)} ${need.range} (dieses ist\n${need.have}): Such nach einer neueren Mod-Version.`
+        : need.id === 'hgss'
+          ? 'Braucht das HeartGold/SoulSilver-Asset-Paket.\nFüge es unter Spieldaten › HGSS-Assets hinzu.'
+          : `Braucht ${addonName(need.id)}, das\ndieses Spiel nicht hat.`,
   },
 
   mods: {
     installed: (name, version) => `${name} ${version} installiert. Schalte sie unten ein.`,
+    installedNeeds: (name, version, addon) => `${name} ${version} installiert. Sie braucht ${addon}, bevor sie eingeschaltet werden kann.`,
+    addonName,
+    needsAddon: (name, need) =>
+      need.have !== null
+        ? `${name} braucht ${addonName(need.id)} ${need.range}, und dieses Spiel hat ${need.have}. Such nach einer Version der Mod, die dafür gemacht ist.`
+        : `${name} braucht ${addonName(need.id)}, und das hat dieses Spiel noch nicht.${need.id === 'hgss' ? ' Füge es unter Optionen › Daten › HGSS-Assets hinzu, aus deinem eigenen HeartGold- oder SoulSilver-ROM.' : ''}`,
+    leftOffAddon: (names, addon) => `Das Spiel wurde ohne ${names} geöffnet: Sie braucht ${addon}. Füge es unter Optionen › Daten › HGSS-Assets wieder hinzu und schalte die Mod dann ein.`,
     updated: (name, from, to) => `${name} von ${from} auf ${to} aktualisiert.`,
     devServed: (name) => `Solange der Dev-Server ${name} bereitstellt, wird seine Kopie hier gezeigt und gespielt.`,
     removed: (name) => `${name} entfernt.`,

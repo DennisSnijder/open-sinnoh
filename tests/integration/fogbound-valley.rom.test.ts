@@ -19,6 +19,7 @@ import { checkReferences, createGame, gameDriver, loadGamePacks, PackMismatchErr
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { HGSS_STAND_IN } from '../hgss-stand-in.ts';
 import { romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
@@ -86,7 +87,7 @@ describe.skipIf(!romPath)('Fogbound Valley expansion (OPENSINNOH_NDS_ROM)', () =
 
   const newGame = (packs: PackData[]) => createGame({ packs, createWorld, createScriptRunner, createBattle, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
   const play = async (replay: string, beforeLine?: (g: ReturnType<typeof createGame>, line: ReplayLine) => void) => {
-    const g = newGame([base, mod]);
+    const g = newGame([base, HGSS_STAND_IN, mod]);
     const result = await runReplay(gameDriver(g), replay, { registries: g.registries, seed: 1, ...(beforeLine ? { beforeLine: (line: ReplayLine) => void beforeLine(g, line) } : {}) });
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
@@ -100,15 +101,15 @@ describe.skipIf(!romPath)('Fogbound Valley expansion (OPENSINNOH_NDS_ROM)', () =
   };
 
   it('checks clean against the base: every ref of its records and labels resolves', () => {
-    const game = loadGamePacks([base, mod]);
-    expect(game.loaded.order.map((p) => p.id)).toEqual(['platinum', MOD]);
+    const game = loadGamePacks([base, HGSS_STAND_IN, mod]);
+    expect(game.loaded.order.map((p) => p.id)).toEqual(['platinum', 'hgss', MOD]);
     expect(game.loaded.overrides).toEqual([]);
     // The base's own diagnostics (unreachable ROM labels) are not the expansion's.
     expect(checkReferences(game).filter((d) => `${d.location} ${d.message}`.includes(`${MOD}:`))).toEqual([]);
   });
 
   it('every line of its text fits the message box in the ROM font, a 7-letter name included', () => {
-    const { registries } = loadGamePacks([base, mod]);
+    const { registries } = loadGamePacks([base, HGSS_STAND_IN, mod]);
     const font = registries.fonts.get('platinum:FONT_MESSAGE' as Id)!;
     const glyph = new Map([...font.chars].map((c, i) => [c, { index: i, width: font.widths[i]! }]));
     const measure = measureWith({ cellWidth: font.cellWidth, glyph });
@@ -118,7 +119,7 @@ describe.skipIf(!romPath)('Fogbound Valley expansion (OPENSINNOH_NDS_ROM)', () =
   });
 
   it("places every zone's people, finds, carvings and exits where the player can reach them from where they arrive", () => {
-    const { registries } = loadGamePacks([base, mod]);
+    const { registries } = loadGamePacks([base, HGSS_STAND_IN, mod]);
     /** Each zone and the tiles the player arrives on (the scripts' warps in). */
     const arrivals: Record<string, [number, number][]> = {
       [PATH]: [[59, 48], [36, 47]],
@@ -182,7 +183,7 @@ until idle
     const vanilla = newGame([base]);
     expect(vanilla.load(structuredClone(save))).toMatchObject({ removed: [`${MOD}@${mod.manifest.version}`] });
     expect(vanilla.state.objects.some((o) => o.localId === 100)).toBe(false);
-    const again = newGame([base, mod]);
+    const again = newGame([base, HGSS_STAND_IN, mod]);
     expect(again.load(saved(vanilla))).toMatchObject({ added: [`${MOD}@${mod.manifest.version}`] });
   });
 
@@ -517,7 +518,7 @@ until idle
     const save = saved(g);
     const entry = save.state.packs.find((p) => p.id === MOD)!;
     entry.version = '0.3.0';
-    const next = newGame([base, mod]);
+    const next = newGame([base, HGSS_STAND_IN, mod]);
     expect(next.load(structuredClone(save))).toMatchObject({ updated: [`${MOD}@0.3.0→${mod.manifest.version}`] });
     expect(next.state.player.zone).toBe(GLADE);
     // Its stones are there, and the next one asks for its verse (the copied verses are new in this version).

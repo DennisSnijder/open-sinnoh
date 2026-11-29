@@ -162,6 +162,8 @@ test('held directions repeat on a DOM screen, the stick moves it, and its dead z
   await installPads(page);
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
+  // Only the test's buttons take focus: the ROM page's own actions (the picker, Play the demo) go.
+  await page.evaluate(() => document.querySelector('#play-demo')?.closest('.rom-demo')?.remove());
   await page.evaluate(() => document.querySelector('#picker .rom-body')!.replaceChildren(...Array.from({ length: 8 }, (_, i) => Object.assign(document.createElement('button'), { id: `b${i}`, textContent: `${i}` }))));
   await press(page, PAD.down);
   await expect(page.locator('#b0')).toBeFocused();

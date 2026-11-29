@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { loadGamePacks } from '@opensinnoh/game';
 import { checkPack, checkSummary, ownFinding } from './check.ts';
 import { classifyOp, coverageReport, coverageSummary } from './coverage.ts';
 import { arrivalStatus, EXCLUDED_ZONE, EXEMPT_ZONE, m5Exemption, sweepSummary, sweepZones } from './sweep.ts';
-import { loadWorkspace } from './workspace.ts';
+import { LOCAL_IMPORTS, loadWorkspace } from './workspace.ts';
 import { loadEngine } from './engine.ts';
 import { parseArgs } from './index.ts';
 import { testPack, testSummary } from './test-command.ts';
@@ -75,6 +75,18 @@ describe('opensinnoh cli', () => {
     const r = checkPack(join(PACKS, 'demo-mod'), { fixture: join(PACKS, 'nope') });
     expect(r.ok).toBe(false);
     expect(r.diagnostics[0]!.message).toMatch(/nope: no pack.json|missing pack.json/);
+  });
+
+  it.skipIf(existsSync(join(LOCAL_IMPORTS, 'hgss')))('check tells the modder to import the HGSS asset pack a mod needs', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'opensinnoh-addon-'));
+    const mod = join(dir, 'dragon');
+    cpSync(join(PACKS, 'demo-mod'), mod, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(mod, 'pack.json'), 'utf8')) as { dependencies: Record<string, string> };
+    writeFileSync(join(mod, 'pack.json'), JSON.stringify({ ...manifest, dependencies: { ...manifest.dependencies, hgss: '^1.0.0' } }));
+    const r = checkPack(mod, { fixture: join(PACKS, 'fixture') });
+    expect(r.ok).toBe(false);
+    expect(r.diagnostics[0]!.message).toContain('requires pack hgss: not found next to');
+    expect(r.diagnostics[0]!.message).toContain('it is the HGSS asset pack: import your HeartGold or SoulSilver ROM once (pnpm opensinnoh import <heartgold.nds> --output .opensinnoh-cache/hgss)');
   });
 
   it('test runs every replay headless on the real World and VM and writes results.json', async () => {

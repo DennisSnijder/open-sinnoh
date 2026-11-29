@@ -28,8 +28,8 @@ export const RECORD_EGGS_HATCHED = 11;
 export const RECORD_FISH_GOT_AWAY = 100;
 /** LoadFeebasLevelRange. */
 export const FEEBAS_LEVELS = { min: 10, max: 20 } as const;
-/** The base pack allowed to omit these systems: the original fixture pack has no Platinum vars. */
-const FIELD_SYSTEMS_OPTIONAL_IN = 'fixture';
+/** The base packs allowed to omit these systems: the original fixture and demo packs have no Platinum vars. */
+const FIELD_SYSTEMS_OPTIONAL_IN = new Set(['fixture', 'demo']);
 
 /** The registries these systems read (contracts `Registries` satisfies this). */
 export interface FieldSystemRegistries {
@@ -84,7 +84,7 @@ export function marshDailyOf(s: Pick<FieldSystemState, 'seed' | 'gameTime'>): nu
 const presence = new WeakMap<FieldSystemRegistries['vars'], boolean>();
 /**
  * Whether the pack carries these systems: every system var, FLAG_VS_SEEKER_USED and the Vs. Seeker item. A
- * base pack must carry all of them, except the original fixture pack, which may carry none. Anything else
+ * base pack must carry all of them, except the original fixture and demo packs, which may carry none. Anything else
  * fails loudly.
  */
 export function hasFieldSystems(reg: FieldSystemRegistries): boolean {
@@ -99,7 +99,7 @@ export function hasFieldSystems(reg: FieldSystemRegistries): boolean {
   has = parts.every(Boolean);
   if (!has) {
     const base = [...reg.newGame.values()].map((n) => n.id.slice(0, n.id.indexOf(':')));
-    if (base.length !== 1 || base[0] !== FIELD_SYSTEMS_OPTIONAL_IN || parts.some(Boolean)) {
+    if (base.length !== 1 || !FIELD_SYSTEMS_OPTIONAL_IN.has(base[0]!) || parts.some(Boolean)) {
       throw new Error(`field systems: base pack ${base.join(', ')} lacks system vars, FLAG_VS_SEEKER_USED or the Vs. Seeker item`);
     }
   }
