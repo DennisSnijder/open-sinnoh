@@ -1,5 +1,5 @@
 import { type Id, isId, isPackId } from './ids.ts';
-import { applyPatch, type JsonValue, type PatchOp } from './json-patch.ts';
+import { applyPatch, PatchError, type JsonValue, type PatchOp } from './json-patch.ts';
 import type { ScriptIR, Command } from './ir.ts';
 import { satisfies } from './versions.ts';
 
@@ -173,7 +173,13 @@ export function loadPacks(
     for (const patch of p.patches) {
       const current = reg(patch.registry).get(patch.id);
       if (!current) throw new PackError(`${pid}: cannot patch missing ${patch.registry} record ${patch.id}`);
-      const next = applyPatch(current, patch.operations) as RegistryRecord;
+      let next: RegistryRecord;
+      try {
+        next = applyPatch(current, patch.operations) as RegistryRecord;
+      } catch (e) {
+        if (e instanceof PatchError) throw new PackError(`${pid}: patch of ${patch.registry} ${patch.id}: ${e.message}`);
+        throw e;
+      }
       if (next.id !== patch.id) throw new PackError(`${pid}: patch may not change id of ${patch.id}`);
       reg(patch.registry).set(patch.id, next);
     }

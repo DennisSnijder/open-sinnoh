@@ -95,6 +95,22 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '^0.1.0', other: '*' } })), target))).toBe(S.mods.needsPack('Lantern folk', 'requires missing pack other'));
   });
 
+  it('refuses malformed pack files with the reason, never a raw error', () => {
+    const bad = (file: string, value: unknown) => refusal(() => checkMod(files({ [file]: json(value) }), target));
+    expect(bad('data.json', [])).toBe(S.mods.badFile('data.json: must be an object of registry names to record lists'));
+    expect(bad('data.json', { flags: [null] })).toBe(S.mods.badFile('data.json: flags[0] must be a record with a string id'));
+    expect(bad('data.json', { flags: [{ id: 7 }] })).toBe(S.mods.badFile('data.json: flags[0] must be a record with a string id'));
+    expect(bad('patches.json', {})).toBe(S.mods.badFile('patches.json: must be an array'));
+    expect(bad('patches.json', [{ registry: 'models', id: 'fixture:MODEL_TABLE' }])).toBe(S.mods.badFile('patches.json: [0] must be a patch {registry: string, id: string, operations: array}'));
+    expect(bad('remove.json', [null])).toBe(S.mods.badFile('remove.json: [0] must be a removal {registry: string, id: string}'));
+    expect(bad('patches.json', [{ registry: 'models', id: 'fixture:MODEL_TABLE', operations: [null] }])).toBe(
+      S.mods.badData('Lantern folk', 'patch of models fixture:MODEL_TABLE: patch op #0 must be an object with a string op and path (and from for move and copy)'),
+    );
+    expect(bad('patches.json', [{ registry: 'models', id: 'fixture:MODEL_TABLE', operations: [{ op: 'test', path: '/gltf', value: 'x' }] }])).toBe(
+      S.mods.badData('Lantern folk', 'patch of models fixture:MODEL_TABLE: patch op #0 (test /gltf): test failed at "/gltf"'),
+    );
+  });
+
   it("refuses records outside the mod's namespace, data the game rejects, and files its records or models name but it lacks", () => {
     const data = (models: unknown[]) => json({ models });
     expect(refusal(() => checkMod(files({ 'data.json': data([{ id: 'fixture:MODEL_NEW', gltf: 'lantern-folk:models/character.gltf' }]) }), target))).toBe(
