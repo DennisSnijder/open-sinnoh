@@ -6,6 +6,7 @@ export { CP_PATH_OPS, CP_PATH_OPS_M5A, CP_PATH_OPS_M5B, CP_PATH_OPS_M5C, CP_PATH
 export { BATTLEGROUND_GYM_LEADERS, BATTLEGROUND_STAT_TRAINERS, BATTLEGROUND_TRAINER_NONE } from './m6-ops.ts';
 export * from './decode/decode.ts';
 export { COMMANDS, COMMAND_BY_NAME, MOVEMENT_ACTIONS, SCRIPT_FILES, SCRIPT_RANGES, fileLabelName, memberKind, type CommandSpec, type OperandSpec } from './commands.ts';
+export { ENGINE_COMMANDS, ENGINE_OPS, type EngineCommandSpec } from './engine-ops.ts';
 export { decodeFrontierFile, decodeFrontierScripts, decodeFrontierMovement, decodeFrontierTable, type DecodedFrontierFile, type FrontierDecodeNames, type FrontierSceneScript } from './frontier/decode.ts';
 export { classifyFrontierOps, FRONTIER_STUBBED, type FrontierOpClassification } from './frontier/coverage.ts';
 export { FRONTIER_COMMANDS, FRONTIER_COMMAND_BY_NAME, FRONTIER_MOVEMENT_ACTIONS, FRONTIER_SCRIPT_FILES, FRONTIER_VARS, FRONTIER_TABLE, frontierFileLabelName, type FrontierCommandSpec, type FrontierOperandSpec } from './frontier/commands.ts';

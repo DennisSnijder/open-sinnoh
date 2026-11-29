@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseIR, printIR } from '@opensinnoh/core';
 import quest from '../examples/quest.ts';
 import { generateOps, OPS_FILE } from '../tools/gen-ops.ts';
-import { compile, eq, flag, ge, item, label, movement, ne, not, species, test, text, variable, type Body, type Script } from './index.ts';
+import { compile, encounter, eq, flag, ge, item, label, movement, ne, not, species, test, text, variable, type Body, type Script } from './index.ts';
 
 const ir = (...defs: Parameters<typeof compile>[0]) => printIR(compile(defs));
 /** One label's IR body (indented lines after the header). */
@@ -248,6 +248,11 @@ describe('script builder', () => {
         'end',
       ),
     );
+  });
+
+  it('the engine-owned ops: opensinnoh_static_battle takes an encounter ref and nothing else', () => {
+    expect(body((s) => (s.opensinnohStaticBattle(encounter('x:DRAGON')), s.end()))).toBe(lines('x:L::', 'opensinnoh_static_battle encounter(x:DRAGON)', 'end'));
+    expect(() => body((s) => s.opensinnohStaticBattle(species('x:SPECIES_A') as never))).toThrow(/expected encounter\(\.\.\.\), got species\(x:SPECIES_A\)/);
   });
 
   it('ops.ts is generated from the current op table', () => {

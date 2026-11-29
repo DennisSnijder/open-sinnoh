@@ -13,6 +13,10 @@ const registries = (() => {
   const origin = { ...base, form: 1, name: 'ORIGIN', baseStats: { hp: 45, attack: 80, defense: 30, speed: 45, spAttack: 80, spDefense: 30 }, abilities: ['fixture:ABILITY_BURROW', null] };
   out.species!.set('test:SPECIES_GIRATINA' as Id, { ...base, id: 'test:SPECIES_GIRATINA', sourceIndex: 487, forms: [origin] });
   out.items!.set('test:ITEM_GRISEOUS_ORB' as Id, { ...(fixture.registries.items.get('fixture:ITEM_TONIC' as Id) as object), id: 'test:ITEM_GRISEOUS_ORB', sourceIndex: 112 });
+  out.staticEncounters = new Map([
+    ['test:STATIC_SKYLET', { id: 'test:STATIC_SKYLET', species: 'fixture:SPECIES_SKYLET', level: 30, moves: ['fixture:MOVE_GUST_PECK', 'fixture:MOVE_STARE'], heldItem: 'fixture:ITEM_TONIC', legendary: true }],
+    ['test:STATIC_PLAIN', { id: 'test:STATIC_PLAIN', species: 'fixture:SPECIES_MOSSLET', level: 5, form: 0, ivs: { hp: 31, attack: 31, defense: 31, speed: 31, spAttack: 31, spDefense: 31 }, shiny: true }],
+  ] as [Id, unknown][]);
   return out as unknown as Registries;
 })();
 
@@ -41,6 +45,17 @@ describe('static battles', () => {
       { kind: 'legendary', trainers: [], wild: [{ species: 'fixture:SPECIES_DRIPLING', level: 50 }] },
     ]);
     expect(d.battles).toEqual([]); // the game logs real battles, not the VM
+  });
+
+  it('opensinnoh_static_battle: a staticEncounters record by ref, its set moves, held item, IVs and shininess; legendary picks the kind', () => {
+    const { d, a, b } = run('opensinnoh_static_battle encounter(test:STATIC_SKYLET)\nget_battle_result var(test:VAR_A)\ncheck_won_battle var(test:VAR_B)\nopensinnoh_static_battle encounter(test:STATIC_PLAIN)', 'caught');
+    expect(d.field.battles).toEqual([
+      { kind: 'legendary', trainers: [], wild: [{ species: 'fixture:SPECIES_SKYLET', level: 30, moves: ['fixture:MOVE_GUST_PECK', 'fixture:MOVE_STARE'], heldItem: 'fixture:ITEM_TONIC' }] },
+      { kind: 'static', trainers: [], wild: [{ species: 'fixture:SPECIES_MOSSLET', level: 5, form: 0, ivs: { hp: 31, attack: 31, defense: 31, speed: 31, spAttack: 31, spDefense: 31 }, shiny: true }] },
+    ]);
+    expect([a, b]).toEqual([4, 1]);
+    expect(() => run('opensinnoh_static_battle encounter(test:NOWHERE)')).toThrow('opensinnoh_static_battle: unknown staticEncounters record test:NOWHERE');
+    expect(() => run('opensinnoh_static_battle 3')).toThrow(/expected a encounter\(\.\.\.\) operand/);
   });
 
   it('get_battle_result writes the raw result 1–6 (decomp BATTLE_RESULT_*) and does not clear it; check_won_battle still works', () => {
