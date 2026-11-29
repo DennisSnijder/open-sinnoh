@@ -38,7 +38,7 @@ import { HmCutIn } from './hm-cut-in.ts';
 import { FlyTask } from './fly.ts';
 import { TELEPORT_FADE_TICKS, TeleportTask } from './teleport.ts';
 import { FieldSound } from './sound.ts';
-import { actorXZ, actorY, jumpHeight, advance, createActor, startAction, wait, walk, type Actor, type Motion } from './npc.ts';
+import { actorXZ, actorY, jumpHeight, advance, airborne, createActor, fly, startAction, wait, walk, type Actor, type Motion } from './npc.ts';
 import { spriteAnimView } from './sprite-anim.ts';
 import { Avatar } from './avatar.ts';
 import { Effects, grassRenderer } from './effects.ts';
@@ -690,6 +690,7 @@ export class FieldWorld implements OpenSinnohWorld {
         continue;
       }
       s.done++;
+      if (s.done === 1 && step.altitude !== undefined) s.from = a.altitude;
       const action = parseAction(step.op);
       if (action?.kind === 'pose' && !this.hasPose(a, action.pose)) {
         // The DS sets the anim code anyway; a sprite without that animation shows its standing frame.
@@ -1409,18 +1410,28 @@ export class FieldWorld implements OpenSinnohWorld {
 
   // ---------- trainers ----------
 
-  /** The trainer's defeated flag: the flag with sourceIndex 0x550 + trainer id (decomp Script_IsTrainerDefeated). */
+  /**
+   * The trainer's defeated flag: the flag with sourceIndex 0x550 + trainer id (decomp Script_IsTrainerDefeated), or a
+   * mod's trainer's own `defeatedFlag`.
+   */
   private trainerFlag(trainer: Id): Id {
-    const index = TRAINER_FLAGS_START + (this.get('trainers', trainer).sourceIndex ?? NaN);
+    const record = this.get('trainers', trainer);
+    if (record.defeatedFlag) return record.defeatedFlag;
+    if (record.sourceIndex === undefined) throw new Error(`world: trainer ${trainer} has no number of the base game and no defeatedFlag`);
+    const index = TRAINER_FLAGS_START + record.sourceIndex;
     for (const fl of this.reg.flags.values()) if (fl.sourceIndex === index) return fl.id;
     throw new Error(`world: no flag with sourceIndex 0x${index.toString(16)} for ${trainer}`);
   }
 
-  /** First undefeated trainer (object order) that sees the player, with its direction and distance. */
-  private trainerInSight(except: Actor | null): { t: Actor; dir: Facing; distance: number } | null {
+  /**
+   * First undefeated trainer (object order) that sees the player, with its direction and distance. `shared`: only
+   * trainers of the shared approach script (`NewGame.trainerApproach`), not those with their own (`Trainer.approach`).
+   */
+  private trainerInSight(except: Actor | null, shared = false): { t: Actor; dir: Facing; distance: number } | null {
     const p = this.hero;
     for (const t of this.actors.values()) {
       if (t === except || !t.trainer) continue;
+      if (shared && this.get('trainers', t.trainer.id).approach) continue;
       for (const dir of sightDirs(t)) {
         const distance = lineDistance(t, p, dir);
         if (distance === null || this.sightBlocked(t, dir, distance)) continue;
@@ -1447,7 +1458,8 @@ export class FieldWorld implements OpenSinnohWorld {
   /**
    * Decomp FieldSystem_CheckForTrainersWantingBattle: a single trainer (two singles when a second one also
    * sees the player and the party can fight two), or a double trainer with its partner object (needs two
-   * Pokémon, else nobody battles). Starts the shared approach script with the trainer context.
+   * Pokémon, else nobody battles). Starts the shared approach script with the trainer context (a mod's trainer:
+   * its own, `Trainer.approach`).
    */
   private checkTrainerSight(): boolean {
     const first = this.trainerInSight(null);
@@ -1457,14 +1469,17 @@ export class FieldWorld implements OpenSinnohWorld {
     const slot = (t: Actor, turnPlayer: boolean) => ({ localId: t.localId, dir: first.dir, distance: first.distance, turnPlayer });
     let sightType = APPROACH_SINGLES;
     let slots = [{ ...slot(first.t, true) }];
-    if (this.get('trainers', first.t.trainer!.id).double) {
+    const record = this.get('trainers', first.t.trainer!.id);
+    // A trainer with its own approach script (a mod's) approaches alone: a double one only with two Pokémon to fight.
+    if (record.approach) return record.double && !hasTwo ? false : this.startApproach(record.approach, slots, sightType);
+    if (record.double) {
       if (!hasTwo) return false;
       const partner = [...this.actors.values()].find((a) => a !== first.t && a.trainer?.id === first.t.trainer!.id && (a.trainerType === 1 || a.trainerType === 2));
       if (!partner) throw new Error(`world: double trainer ${first.t.trainer!.id} has no partner object in ${this.zone.id}`);
       sightType = APPROACH_DOUBLES;
       slots.push(slot(partner, false));
     } else if (hasTwo) {
-      const second = this.trainerInSight(first.t);
+      const second = this.trainerInSight(first.t, true);
       if (second) {
         sightType = APPROACH_VS2;
         slots = [slot(first.t, true), { localId: second.t.localId, dir: second.dir, distance: second.distance, turnPlayer: true }];
@@ -1472,6 +1487,11 @@ export class FieldWorld implements OpenSinnohWorld {
     }
     const label = [...this.reg.newGame.values()][0]?.trainerApproach;
     if (!label) throw new Error('world: a trainer spotted the player but newGame has no trainerApproach label');
+    return this.startApproach(label, slots, sightType);
+  }
+
+  /** Starts an approach script for the trainers that spotted the player (`slots`), the field held for it. */
+  private startApproach(label: Id, slots: Omit<Approach, 'phase' | 'walked'>[], sightType: number): true {
     this.sighting = slots;
     this.approaches = [];
     this.moving = false;
@@ -1659,7 +1679,10 @@ export class FieldWorld implements OpenSinnohWorld {
     }
     this.stepCompleted = false;
     this.stepCount++;
-    for (const a of this.allActors()) a.prev = [...a.cur];
+    for (const a of this.allActors()) {
+      a.prev = [...a.cur];
+      a.airPrev = a.air;
+    }
     this.cameraPrev = [...this.cameraCur];
 
     if (this.cutIn?.step()) this.cutIn = null;
@@ -1757,6 +1780,7 @@ export class FieldWorld implements OpenSinnohWorld {
         // The Underground's step count (sub_02058644): its 50th step of each hundred scores.
         if (this.ug && undergroundStep(undergroundState(this.state))) this.addTrainerScore(TRAINER_SCORE_UNDERGROUND_100_STEPS);
       }
+      fly(a);
       // A finished list ends now, so waiters see it on the tick its last action ends.
       const s = a.script;
       if (done && s && s.index === s.steps.length - 1 && s.done >= s.steps[s.index]!.count) a.script = null;
@@ -1764,7 +1788,10 @@ export class FieldWorld implements OpenSinnohWorld {
     for (const a of this.actors.values()) this.updateMovementType(a);
     // The avatar tasks switch the state without setPlayerState (surf mount and dismount): redraw with its sprite.
     if (!this.healAvatar) p.sprite = this.playerSprite();
-    for (const a of this.allActors()) this.updatePosition(a);
+    for (const a of this.allActors()) {
+      this.updatePosition(a);
+      airborne(a);
+    }
     this.effects.step(p, this.allActors());
     this.updateCamera();
     this.stepDoors();
@@ -2083,6 +2110,7 @@ export class FieldWorld implements OpenSinnohWorld {
       ...(a.emote > 0 && a.emoteDouble ? { emoteDouble: true as const } : {}),
       ...(a.pose ? { pose: a.pose, animTick: a.poseTick } : {}),
       ...(a.sink ? { sink: a.sink } : {}),
+      ...(a.air || a.airPrev ? { altitude: { cur: a.air, prev: a.airPrev } } : {}),
       ...(object ? { home: a.cloneOf ?? a.zone } : {}),
       ...(a.roll ? { roll: a.roll } : {}),
       ...(a.paletteDarkness !== undefined ? { paletteDarkness: a.paletteDarkness } : {}),

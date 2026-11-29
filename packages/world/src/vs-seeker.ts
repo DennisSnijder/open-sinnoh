@@ -116,12 +116,12 @@ export class VsSeekerTask {
     return true;
   }
 
-  /** VsSeekerSystem_CollectViableNPCs. */
+  /** VsSeekerSystem_CollectViableNPCs; a mod's trainers (no number of the base game, no rematch table) are left out. */
   private collect(): Actor[] {
     const p = this.h.state.player;
     const xMin = Math.max(0, p.x - RADIUS.left);
     const zMin = Math.max(0, p.z - RADIUS.up);
-    return this.h.objects().filter((a) => a.trainer && TRAINER_TYPES.includes(a.trainerType) && a.x >= xMin && a.x <= p.x + RADIUS.right && a.z >= zMin && a.z <= p.z + RADIUS.down && !DISGUISES.includes(a.movementType));
+    return this.h.objects().filter((a) => a.trainer && this.h.reg.trainers.get(a.trainer.id)?.sourceIndex !== undefined && TRAINER_TYPES.includes(a.trainerType) && a.x >= xMin && a.x <= p.x + RADIUS.right && a.z >= zMin && a.z <= p.z + RADIUS.down && !DISGUISES.includes(a.movementType));
   }
 
   /** VsSeekerSystem_PickRematchTrainers. */
