@@ -43,7 +43,7 @@ describe.skipIf(!romPath)('battle animations (OPENSINNOH_NDS_ROM)', () => {
       expect(animSupport(a, reg, true), a.id).toEqual([]);
       expect(animSupport(a, reg, false, true), a.id).toEqual([]);
       for (const r of scriptUse(a.code).spriteResources.values()) {
-        const sheet = reg.ui2d.get(animSpriteSheetId(r))!;
+        const sheet = reg.ui2d.get(animSpriteSheetId(r, 'platinum'))!;
         expect(sheet.cells.length, a.id).toBeGreaterThan(0);
         expect(sheet.animations?.length, a.id).toBeGreaterThan(0);
         expect(animSupport(a, { ...reg, ui2d: new Map() }), a.id).toContain(`sprite/${sheet.id}`);

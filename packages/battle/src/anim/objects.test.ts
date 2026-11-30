@@ -9,7 +9,7 @@ const command = (name: string, ...args: number[]) => [OP[name]!, ...args];
 const call = (name: string, ...args: number[]) => command('CallFunc', FUNCS.indexOf(name), args.length, ...args);
 const resource = { chars: 1, palette: 2, cells: 3, animation: 4 };
 const sheet: Ui2dSheet = {
-  id: animSpriteSheetId(resource), atlas: asId('test:original.png'),
+  id: animSpriteSheetId(resource, 'test'), atlas: asId('test:original.png'),
   cells: [0, 1].map((i) => ({ x: i * 8, y: 0, w: 8, h: 8, ox: 3, oy: 5 })),
   animations: [{ mode: 'forward', loopStart: 0, frames: [{ cell: 0, ticks: 8 }, { cell: 1, ticks: 12, dx: 2, dy: -3, rotation: 0.25, scaleX: 2, scaleY: 0.5 }] }, { mode: 'loop', loopStart: 0, frames: [{ cell: 1, ticks: 2 }] }],
 };

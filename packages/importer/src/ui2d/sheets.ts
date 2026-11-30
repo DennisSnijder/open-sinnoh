@@ -35,14 +35,17 @@ export class Sheets {
   readonly assets = new Map<string, Uint8Array>();
   private readonly ids = new Set<string>();
 
-  /** Adds a sheet of drawn cells at `ui2d/<path>.png`, id `platinum:ui2d/<path>`. */
+  /** `ns`: the records' namespace (HeartGold's base: `heartgold`). */
+  constructor(private readonly ns = 'platinum') {}
+
+  /** Adds a sheet of drawn cells at `ui2d/<path>.png`, id `<ns>:ui2d/<path>`. */
   add(path: string, cells: CellImage[], extra: Pick<Ui2dSheet, 'animations' | 'names' | 'nineSlice' | 'textColors' | 'emitters'> = {}): Id {
     if (this.ids.has(path)) throw new Error(`ui2d: sheet ${path} added twice`);
     this.ids.add(path);
     const packed = pack(cells);
     const asset = `ui2d/${path}.png`;
     this.assets.set(asset, encodeImage(packed.image));
-    const record: Ui2dSheet = { id: sheetId(path), atlas: asId(`platinum:${asset}`), cells: packed.cells, ...extra };
+    const record: Ui2dSheet = { id: asId(`${this.ns}:ui2d/${path}`), atlas: asId(`${this.ns}:${asset}`), cells: packed.cells, ...extra };
     this.records.push(record);
     return record.id;
   }

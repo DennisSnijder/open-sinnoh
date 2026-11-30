@@ -33,7 +33,7 @@ export function animSupport(anim: BattleAnimation, registries: AnimRegistries, f
     ...[...use.spriteFuncs].filter((f) => !ANIM_SPRITE_FUNCS.has(f)).map((f) => `SpriteFunc_${f}`),
   ];
   for (const r of use.spriteResources.values()) {
-    const id = animSpriteSheetId(r);
+    const id = animSpriteSheetId(r, anim.id.slice(0, anim.id.indexOf(':')));
     if (!registries.ui2d?.get(id)?.animations?.length) missing.push(`sprite/${id}`);
   }
   const particles = new Set([...registries.particleSystems.values()].filter((p) => !p.archive).map((p) => p.sourceIndex));

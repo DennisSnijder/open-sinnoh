@@ -321,4 +321,5 @@ export interface AnimSpriteResource {
   animation: number;
 }
 export const animSpriteKey = (r: AnimSpriteResource): string => `${r.chars}/${r.palette}/${r.cells}/${r.animation}`;
-export const animSpriteSheetId = (r: AnimSpriteResource): Id => asId(`platinum:ui2d/battle/objects/${animSpriteKey(r)}`);
+/** The resource combination's `ui2d` sheet in the game's namespace `ns` (the battleAnimData record's: `platinum`, `heartgold`). */
+export const animSpriteSheetId = (r: AnimSpriteResource, ns: string): Id => asId(`${ns}:ui2d/battle/objects/${animSpriteKey(r)}`);

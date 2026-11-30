@@ -83,8 +83,8 @@ export class ObjectSprites {
     const m = this.manager(id);
     for (const [kind, member] of [['chars', resource.chars], ['palettes', resource.palette], ['cells', resource.cells], ['animations', resource.animation]] as const)
       if (!m[kind].has(member)) throw new Error(`battle OBJ: ${kind} ${member} was not loaded into manager ${id}`);
-    const sheet = this.vm.deps.registries.ui2d?.get(animSpriteSheetId(resource));
-    if (!sheet) throw new Error(`battle OBJ: missing sheet ${animSpriteSheetId(resource)}`);
+    const sheet = this.vm.deps.registries.ui2d?.get(animSpriteSheetId(resource, this.vm.ns));
+    if (!sheet) throw new Error(`battle OBJ: missing sheet ${animSpriteSheetId(resource, this.vm.ns)}`);
     // A callback may make several sprites (hands, claws, roots) from one request.
     const spawn = () => {
       if (m.sprites.size >= m.max) throw new Error(`battle OBJ: manager ${id} exceeded ${m.max} sprites`);
@@ -99,8 +99,8 @@ export class ObjectSprites {
     const m = this.manager(id);
     for (const [kind, member] of [['chars', resource.chars], ['palettes', resource.palette], ['cells', resource.cells], ['animations', resource.animation]] as const)
       if (!m[kind].has(member)) throw new Error(`battle OBJ: ${kind} ${member} was not loaded into manager ${id}`);
-    const sheet = this.vm.deps.registries.ui2d?.get(animSpriteSheetId(resource));
-    if (!sheet) throw new Error(`battle OBJ: missing sheet ${animSpriteSheetId(resource)}`);
+    const sheet = this.vm.deps.registries.ui2d?.get(animSpriteSheetId(resource, this.vm.ns));
+    if (!sheet) throw new Error(`battle OBJ: missing sheet ${animSpriteSheetId(resource, this.vm.ns)}`);
     if (this.byId.has(spriteId)) throw new Error(`battle OBJ: sprite ${spriteId} added twice`);
     if (m.sprites.size >= m.max) throw new Error(`battle OBJ: manager ${id} exceeded ${m.max} sprites`);
     const s = new ObjectSprite(sheet);

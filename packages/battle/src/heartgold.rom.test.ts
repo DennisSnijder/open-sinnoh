@@ -209,7 +209,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
     const setup: BattleSetup = { kind: 'wild', trainers: [], wild: [{ species: roll.species, level: roll.level }], background: null, terrain: null, time: 'day' };
     const result = playSoak(world(), { facility: 'late-game' as SoakFacility, seed, setup, party: [playerMon('CYNDAQUIL', 5)], bag: {}, label: `Route 29 ${roll.species} L${roll.level}` });
     expect(['won', 'lost', 'fled', 'enemy-fled', 'caught']).toContain(result.outcome);
-    // Only the moves' animations are missing (the scene's half of H3): they play none and are counted.
-    expect(Object.keys(result.stubs).filter((k) => !k.startsWith('[stub] anim:'))).toEqual([]);
+    // Nothing is stubbed: the moves play HeartGold's own animations (hgss-anim.rom.test.ts covers them all).
+    expect(Object.keys(result.stubs)).toEqual([]);
   });
 });
