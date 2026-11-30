@@ -191,20 +191,20 @@ battle auto 9000
 until idle
 +0 wild flee
 +0 time 12:00
-+0 press right
-until position 603 398 120
-+0 release right
-until idle
-+0 press down
-until position 603 400 600
-+0 release down
-until idle
 +0 press left
-until position 596 400 600
+until position 589 398 600
 +0 release left
 until idle
 +0 press down
-until position 596 402 600
+until position 589 400 600
++0 release down
+until idle
++0 press right
+until position 594 400 600
++0 release right
+until idle
++0 press down
+until position 594 402 600
 +0 release down
 until idle
 +0 press left

@@ -447,6 +447,14 @@ export class Runner implements ScriptRunner {
     return id;
   }
 
+  /** Message `index` of the base game's text bank `bank`: the engine's own windows (the save info), whatever game's script opens them. */
+  baseBankText(bank: number, index: number): Id {
+    const b = bySource(this.registries.textBanks, bank, baseNs(this.registries));
+    const id = b?.messages[index];
+    if (!id) throw new Error(`text bank ${bank} of ${baseNs(this.registries)} has no message ${index}`);
+    return id;
+  }
+
   /** Index of a text in a bank (scripts store message numbers in vars). */
   bankIndex(bank: number, text: Id): number {
     const b = this.registries.textBanks.get(this.source('textBanks', bank)!)!;
@@ -981,7 +989,12 @@ export class Runner implements ScriptRunner {
       show_start_menu: (t) => ((t.startMenu = true), 'continue'),
 
       // objects and camera
-      apply_movement: (t, _c, a) => (this.field.applyMovement(this.val(t, a[0]), this.ref(a[1], 'movement')), 'continue'),
+      // HeartGold's following Pokémon (ScriptGame.partnerObject) is drawn only: its movements play on no object.
+      apply_movement: (t, _c, a) => {
+        const target = this.val(t, a[0]);
+        if (target !== this.game.partnerObject) this.field.applyMovement(target, this.ref(a[1], 'movement'));
+        return 'continue';
+      },
       wait_movement: (_t, c) => this.pause(c, () => this.field.movementDone('all')),
       lock_all: (_t, c) => {
         this.field.lockAll();

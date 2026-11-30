@@ -223,7 +223,8 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     direction_signpost: (t, c, a) => h('draw_signpost_instant_message')(t, c, [a[0]!, a[1]!]),
     // ScrCmd_WaitSignpost → NativeScript_WaitSignpost: A or B, or a direction (the player turns), and 0.
     wait_signpost: (t, c, a) => {
-      const dest = r.ref(a[0], 'var');
+      // The var by its number (the table's operand is a plain u16: VAR_SPECIAL_RESULT in every script).
+      const dest = r.source('vars', r.int(a[0]))!;
       return r.pause(c, (input) => {
         const dir = SIGNPOST_DIRS.find((d) => input.pressed.includes(d));
         if (!dir && !input.pressed.includes('a') && !input.pressed.includes('b')) return false;

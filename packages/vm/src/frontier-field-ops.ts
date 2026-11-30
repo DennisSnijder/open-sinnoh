@@ -178,14 +178,14 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
   /** Decomp SaveInfoWindow (overlay 5): the map, the player, the badges, the Pokédex while obtained, the play time. */
   const saveInfo = () => {
     const s = r.state;
-    const line = (i: number) => r.plainText(r.bankText(SAVE_INFO.bank, i));
-    const value = (i: number, slots: string[]) => r.plainSlots(r.textOf(r.bankText(SAVE_INFO.bank, i)), slots);
+    const line = (i: number) => r.plainText(r.baseBankText(SAVE_INFO.bank, i));
+    const value = (i: number, slots: string[]) => r.plainSlots(r.textOf(r.baseBankText(SAVE_INFO.bank, i)), slots);
     const zone = r.registries.zones.get(s.player.zone);
     if (!zone) throw new Error(`open_save_info: unknown zone ${s.player.zone}`);
     const seen = s.pokedex.obtained ? s.pokedex.seen.length : 0;
     const slots = ['', s.names.player, String(s.badges.length), String(seen), String(s.playTime.hours), String(s.playTime.minutes).padStart(2, '0')];
     const lines = [0, 1, 2, 3].filter((i) => i !== 2 || seen !== 0).map((i) => ({ label: line(SAVE_INFO.labels[i]!), value: value(SAVE_INFO.values[i]!, slots) }));
-    return { x: 8, y: 8, width: SAVE_INFO.width * 8, height: (seen ? SAVE_INFO.height : SAVE_INFO.height - 2) * 8, title: r.plainSlots(r.textOf(r.bankText(SAVE_INFO.bank, SAVE_INFO.map)), [r.plainSlots(zone.name, [])]), lines };
+    return { x: 8, y: 8, width: SAVE_INFO.width * 8, height: (seen ? SAVE_INFO.height : SAVE_INFO.height - 2) * 8, title: r.plainSlots(r.textOf(r.baseBankText(SAVE_INFO.bank, SAVE_INFO.map)), [r.plainSlots(zone.name, [])]), lines };
   };
 
   /** The last Scratch-Off Cards session's prizes (ScratchOffCardsAppArgs), until `free_scratch_off_cards_args`. */

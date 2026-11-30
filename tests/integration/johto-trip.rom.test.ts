@@ -20,6 +20,7 @@ import type { AudioCommand } from '@opensinnoh/contracts';
 import { PackError, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
 import { CountingStubLog, createGame, gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
+import { levelledTrainer } from '@opensinnoh/contracts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
@@ -84,11 +85,14 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
       // Elm's partner, at the band of no Johto badge (45).
       expect(game.state.party.find((m) => m.species === 'platinum:SPECIES_CYNDAQUIL')?.level).toBe(45);
       // Wild Pokémon 5 below the band and up (Route 29's slots are Lv. 2–4: 40–42); Route 30's trainers' best at 45.
-      const wild = game.battles.filter((b) => b.kind === 'wild' && b.result !== 'fled');
-      expect(wild.map((b) => b.species[0])).toEqual(['platinum:SPECIES_SENTRET', 'platinum:SPECIES_HOOTHOOT']);
-      const levels = battles.map((b) => Math.max(...b.levels));
+      // The probe saw each run's five battles (the replay runs twice): Sentret by morning, Hoothoot at night.
+      expect(battles.slice(0, 5).map((b) => b.species[0])).toEqual(['platinum:SPECIES_SENTRET', 'platinum:SPECIES_HOOTHOOT', 'platinum:SPECIES_RATTATA', 'platinum:SPECIES_PIDGEY', 'platinum:SPECIES_CATERPIE']);
+      const levels = battles.slice(0, 5).map((b) => Math.max(...b.levels));
       expect(levels.slice(0, 2).every((l) => l >= 40 && l <= 42)).toBe(true);
-      expect(levels.slice(-3)).toEqual([45, 45, 45]);
+      // Each trainer's lead as it came out (Mikey's Pidgey stands 2 below his Rattata); every party's best at the band.
+      expect(levels.slice(-3).every((l) => l >= 43 && l <= 45)).toBe(true);
+      for (const t of ['hgss:TRAINER_YOUNGSTER_JOEY', 'hgss:TRAINER_YOUNGSTER_MIKEY', 'hgss:TRAINER_BUG_CATCHER_DON'] as Id[])
+        expect(Math.max(...levelledTrainer(game.registries, game.state.badges, game.registries.trainers.get(t)!).party.map((m) => m.level)), t).toBe(45);
       // Johto's music in Platinum's scene: the wild and trainer battle themes, the eyes-meet music, the towns'.
       for (const seq of ['hgss:SEQ_GS_VS_NORAPOKE', 'hgss:SEQ_GS_VS_TRAINER', 'hgss:SEQ_GS_EYE_J_SHOUNEN', 'hgss:SEQ_GS_T_WAKABA', 'hgss:SEQ_GS_R_1_29', 'hgss:SEQ_GS_C_YOSHINO']) expect(started, seq).toContain(seq);
     }, 600_000);
@@ -121,7 +125,18 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     expect(texts.flatMap((t) => [...t.text.replace(/\{[^}]*\}|\n/g, '')].filter((c) => !glyph.has(c)).map((c) => `${t.id}: ${c}`))).toEqual([]);
   });
 
-  /** The game after the arrival and Elm's partner (j1-trip's first part), saved. */
+  /** The save, once the field is idle. */
+  const saved = (game: ReturnType<typeof newGame>) => {
+    // A scene the arrival starts (a zone's frame script) is pressed through.
+    for (let i = 0; i < 3000 && !game.canSave(); i++) {
+      if (i % 8 === 0) game.press(game.app() ? 'b' : 'a');
+      if (i % 8 === 1) game.release(game.app() ? 'b' : 'a');
+      game.tick();
+    }
+    return game.save();
+  };
+
+  /** The game after the arrival and Elm's partner (j1-trip's first part). */
   const arrived = async () => {
     const text = read('j1-trip.replay');
     const upTo = text.slice(0, text.indexOf('# out of the lab'));
@@ -133,7 +148,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
 
   it('every person and sign in J1\'s zones runs to its end: no throw, no scene stuck', async () => {
     const game = await arrived();
-    const save = game.save();
+    const save = saved(game);
     const stuck: string[] = [];
     let talked = 0;
     for (const zone of game.registries.zones.values()) {
@@ -142,24 +157,31 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
       const spawn = spawnPoint(zone, game.registries.matrices.get(zone.matrix)!, game.registries);
       state.player = { zone: zone.id, x: spawn.x, z: spawn.z, y: 0, facing: 'down' };
       game.load({ ...save, state }, 'arrival');
-      for (let i = 0; i < 30; i++) game.tick();
+      try {
+        saved(game);
+      } catch (e) {
+        stuck.push(`${zone.id} on arrival: ${(e as Error).message} (${game.scripts.view().message?.text ?? 'no message'})`);
+        continue;
+      }
       const shown = new Set(game.state.objects.filter((o) => o.zone === zone.id).map((o) => o.localId));
       const starts = [
         ...zone.events.objects.filter((o) => o.label && !o.trainer && shown.has(o.localId)).map((o) => ({ label: o.label!, lastTalked: o.localId, source: 'object' as const })),
         ...zone.events.bgs.filter((b) => b.kind !== 'hidden-item').map((b) => ({ label: b.label, source: 'bg' as const })),
       ];
-      for (const s of starts) {
-        const at = game.save();
+      // The mart's clerk waits for the player across the counter: j1-trip buys there.
+      for (const s of starts.filter((x) => x.label !== 'hgss:scr_seq_T21FS0101_000')) {
+        const at = saved(game);
         try {
           game.scripts.start({ ...s, zone: zone.id });
           let t = 0;
+          let held: 'a' | 'b' = 'a';
           for (; t < 6000 && (game.scripts.running() || game.app() || game.inBattle()); t++) {
-            const button = game.app() ? 'b' : 'a';
-            if (t % 8 === 0) game.press(button);
-            if (t % 8 === 1) game.release(button);
+            // A on messages, B out of menus and apps (a mart's BUY would loop): every scene ends.
+            if (t % 8 === 0) game.press((held = game.app() || game.scripts.view().menu ? 'b' : 'a'));
+            if (t % 8 === 1) game.release(held);
             game.tick();
           }
-          if (t >= 6000) stuck.push(`${zone.id} ${s.label}`);
+          if (t >= 6000) stuck.push(`${zone.id} ${s.label}: ${JSON.stringify({ message: game.scripts.view().message?.text, menu: !!game.scripts.view().menu, app: game.app()?.app, battle: game.inBattle() })}`);
           talked++;
         } catch (e) {
           stuck.push(`${zone.id} ${s.label}: ${(e as Error).message}`);
@@ -173,15 +195,13 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
   }, 600_000);
 
   it('saves: a Platinum save loads with Johto; a save in Sinnoh loads without it; a save in New Bark refuses', async () => {
-    const vanilla = newGame(1, [platinum]);
-    vanilla.load({ ...vanilla.save(), state: { ...vanilla.save().state } });
-    const plain = vanilla.save();
+    const plain = saved(newGame(1, [platinum]));
     // Without Johto made, with Johto loaded: the add-on and the expansion are added.
     const withJohto = newGame(1);
-    expect(withJohto.load(structuredClone(plain)).added.sort()).toEqual(['hgss', 'johto']);
+    expect(withJohto.load(structuredClone(plain)).added.sort()).toEqual(['hgss@1.1.0', 'johto@0.1.0']);
     // In New Bark, with a Johto partner and Apricorn Box: refused without them, the refusal naming what still uses them.
     const game = await arrived();
-    const inJohto = game.save();
+    const inJohto = saved(game);
     expect(inJohto.state.player.zone).toBe('hgss:MAP_NEW_BARK_ELMS_LAB_1F');
     expect(() => newGame(1, [platinum]).load(structuredClone(inJohto))).toThrow(PackMismatchError);
     expect(() => newGame(1, [platinum]).load(structuredClone(inJohto))).toThrow(/still uses (hgss|johto)/);
@@ -190,7 +210,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     const r = await runReplay(gameDriver(sinnoh), 'party 0 platinum:SPECIES_INFERNAPE 70\nset flag platinum:FLAG_GAME_COMPLETED true\nwarp platinum:MAP_HEADER_CANALAVE_CITY 44 751 right\nuntil idle', { registries: sinnoh.registries, seed: 1 });
     expect(r.error).toBeUndefined();
     const back = newGame(1, [platinum]);
-    expect(back.load(structuredClone(sinnoh.save())).removed.sort()).toEqual(['hgss', 'johto']);
+    expect(back.load(structuredClone(saved(sinnoh))).removed.sort()).toEqual(['hgss@1.1.0', 'johto@0.1.0']);
     expect(back.state.player.zone).toBe('platinum:MAP_HEADER_CANALAVE_CITY');
   }, 300_000);
 

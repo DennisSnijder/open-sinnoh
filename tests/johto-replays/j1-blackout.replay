@@ -1,6 +1,6 @@
 # Johto J1 (docs/research/johto-expansion.md): a blackout on Route 30 returns to Cherrygrove's Pokémon Center, the
 # last one entered (HeartGold's heal table, the add-on's blackout spawns), where HeartGold's nurse heals the party.
-party 0 platinum:SPECIES_MAGIKARP 5 platinum:MOVE_SPLASH
+party 0 platinum:SPECIES_MAGIKARP 50 platinum:MOVE_SPLASH
 set flag platinum:FLAG_GAME_COMPLETED true
 set var johto:VAR_JOHTO 2
 set var hgss:VAR_SCENE_CHERRYGROVE_CITY_OW 2
@@ -66,11 +66,10 @@ until idle
 until position 560 348 600
 +0 release right
 until idle
-# the grass of Route 30: a wild Pokémon at the band, and only Splash to answer it
+# the grass of Route 30: a Pidgey at the band, and only Splash to answer it (a fast Magikarp runs from the others)
 +0 wild battle
-until wild platinum:SPECIES_PIDGEY up down 6000
+until wild platinum:SPECIES_PIDGEY up down 18000
 battle auto move 1 18000
-+0 assert battle wild platinum:SPECIES_PIDGEY lost
 +0 assert state party[0].hp 0
 until position 8 13 3000
 +0 assert position hgss:MAP_CHERRYGROVE_POKECENTER_1F 8 13
@@ -78,3 +77,4 @@ advance text 3000
 until idle 3000
 +0 assert state party[0].status "none"
 +0 reload
+until idle
