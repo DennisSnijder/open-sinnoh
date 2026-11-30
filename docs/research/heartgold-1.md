@@ -235,6 +235,24 @@ The title, Oak's intro and New Bark's story, up to the starter and the first ste
     outside a short allowlist.
   - A browser spec plays the intro on desktop and phone.
 
+**H2 as built (the story to the starter).** The importer resolves every event's script id to its label (objects and
+their trainers, background and coordinate events, the level scripts, the facing tile's behaviours, the new game's init
+script); hidden items and the facing-tile field moves wait for their tables. The path from the bedroom to Route 29 runs
+on shared handlers plus HeartGold's own (vm `hgss-ops.ts`): the gender message box, the touch screen's YES/NO as the
+YES/NO window, Elm's starter choice as a choice window (Chikorita, Cyndaquil, Totodile at level 5) with the balls on his
+table as props, `SetStarterChoice`, the friend's sprite, the party species buffers, the Pokégear's cards and phone book
+(`GameState.pokegear`; the app opens in H5), and the following Pokémon's scene commands (ours stays drawn only). The
+new game starts from Oak's intro's result: hg-cp1 begins in the bedroom. `NameRival` is not on this path (the rival is
+named after Mr. Pokémon), and no phone call rings on it. `hg-cp1` passes on seeds 1–3, twice and with a save round trip
+(heartgold-cp1.rom.test.ts), and in the app on desktop and phone (heartgold-story.rom.spec.ts).
+
+**H2: the hg-cp1 stub allowlist.** No script command is a stub on the path. Three engine logs remain:
+- `audio:sequence-missing`: HeartGold's sequences carry no source index (the engine's own sounds use Platinum's
+  numbers), so the scripts' sounds, fanfares and music changes are silent until the audio lane maps them.
+- `game-records:none`: HeartGold's game stats (game_stats.c, another numbering) are not read; no records or trainer score.
+- `duplicate-local-id`: New Bark's Elm (object 5, no hide flag) stands off to the east from the map's load, and the west
+  exit's scene adds him again (ShowPerson), as on the DS; the world gives the id to the one the script adds.
+
 ### H3. Battles (large, ~10 days)
 
 - **Data:** personal data, learnsets, evolutions and moves through the shared readers. Items (HGSS pockets and ids).

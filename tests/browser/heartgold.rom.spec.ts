@@ -1,7 +1,7 @@
 /**
  * HeartGold as a base game (OPENSINNOH_HGSS_ROM; skipped without it; docs/research/heartgold-1.md H1 and H2's screens),
  * on desktop and phone: with Platinum imported too (a stand-in), the app asks which game to play; HeartGold's title
- * (Ho-Oh; the wordmark whole and on top across its flight), NEW GAME and Oak's intro (NO INFO NEEDED, the boy, a name) to the player's bedroom; down the stairs and out,
+ * (Ho-Oh; the wordmark whole and on top across its flight), NEW GAME and Oak's intro (NO INFO NEEDED, the boy, a name) to the player's bedroom; down the stairs, Mom's scene and out,
  * into the player's house and out, a save into HeartGold's own slot (`main:heartgold`), a reload, the choice again and
  * CONTINUE. A Platinum save on the same device is untouched. All with the HeartGold
  * preview on (seedHgssImport; heartgold-preview.ts); without it a HeartGold ROM on the game's picker is still the
@@ -102,6 +102,27 @@ async function walkTo(page: Page, key: string, x: number, z: number): Promise<vo
   await page.keyboard.up(key);
 }
 
+/**
+ * A scene's messages, answered with A (KeyZ) until the game can save again; a shot of its first message. The loop
+ * runs on the wall clock: each press waits until the message has changed or the scene is over.
+ */
+async function throughScene(page: Page, shot: string): Promise<void> {
+  const waiting = () => page.evaluate(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true);
+  await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 30_000 });
+  await page.screenshot({ path: shot });
+  for (let i = 0; i < 100 && !(await page.evaluate(() => window.openSinnohApp!.game.canSave())); i++) {
+    if (!(await waiting())) {
+      await page.waitForFunction(() => window.openSinnohApp!.game.canSave() || window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 30_000 });
+      continue;
+    }
+    const text = await page.evaluate(() => window.openSinnohApp!.game.scripts.view().message?.text);
+    await page.keyboard.down('KeyZ');
+    await page.waitForFunction((t) => window.openSinnohApp!.game.scripts.view().message?.text !== t || !window.openSinnohApp!.game.scripts.view().message?.waitingForInput, text, { timeout: 30_000 });
+    await page.keyboard.up('KeyZ');
+  }
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave(), undefined, { timeout: 30_000 });
+}
+
 /** Holds a direction until the player's zone is `zone`. */
 async function walkInto(page: Page, key: string, zone: string): Promise<void> {
   await page.keyboard.down(key);
@@ -153,10 +174,14 @@ test('HeartGold: chosen beside Platinum, the title, Oak\'s intro to the bedroom,
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-bedroom.png` });
 
-  // Down the stairs (3, 4: west into them) and out of the house's door.
+  // Down the stairs (3, 4: west into them), Mom's scene (A through her words), and out of the house's door: outside,
+  // Marill and Lyra run past.
   await walkTo(page, 'ArrowLeft', 3, 6);
   await walkTo(page, 'ArrowUp', 3, 4);
-  await walkInto(page, 'ArrowLeft', 'heartgold:MAP_NEW_BARK_PLAYER_HOUSE_1F');
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => window.openSinnohApp!.game.state.player.zone === 'heartgold:MAP_NEW_BARK_PLAYER_HOUSE_1F', undefined, { timeout: 30_000 });
+  await page.keyboard.up('ArrowLeft');
+  await throughScene(page, `${SHOTS}/${info.project.name}-mom.png`);
   await walkInto(page, 'ArrowDown', 'heartgold:MAP_NEW_BARK');
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.player)).toMatchObject({ zone: 'heartgold:MAP_NEW_BARK', x: 695, z: 397 });
   await settle(page);
