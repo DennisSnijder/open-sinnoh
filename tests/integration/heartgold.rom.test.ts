@@ -61,6 +61,17 @@ describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('the start menu opens: the menus find every message they check in the heartgold namespace', () => {
+    const { pack } = hgssSlice();
+    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+    game.advance(30);
+    game.press('start');
+    game.advance(2);
+    game.release('start');
+    game.advance(10);
+    expect(game.app()?.app).toBe('start-menu');
+  });
+
   it('talking to an object logs once that its script is not decoded, and counts it', () => {
     const { pack } = hgssSlice();
     const lines: string[] = [];

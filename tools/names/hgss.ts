@@ -4,7 +4,7 @@
  *
  * Reads pret/pokeheartgold (no licence: names and structure only), and pret/pokeplatinum for one table: the engine's
  * menus ask for Platinum's message names, so `uiTexts` pairs each of those names (the fixture's UI_TEXTS keys, the
- * names the UI asks a base pack for) with the HeartGold message whose English text is the same in both decomps
+ * names the UI asks a base pack for, and every name the menus check: packages/menus `menuTextNames`) with the HeartGold message whose English text is the same in both decomps
  * (compared without line breaks, spaces, case and colour codes). Only the two ids are written, never the text.
  *
  *   pnpm names:hgss [path/to/pokeheartgold] [path/to/pokeplatinum]
@@ -16,6 +16,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { HgssNamesFile } from '../../packages/importer/src/hgss/names.ts';
 import type { Runs } from '../../packages/importer/src/names.ts';
+import { menuTextNames } from '../../packages/menus/src/index.ts';
 import { UI_TEXTS } from '../fixtures/ui-texts.ts';
 
 const outFile = resolve(import.meta.dirname, '../../packages/importer/data/hgss-names.json');
@@ -145,7 +146,8 @@ for (const f of readdirSync(join(pl, 'res/text'))) {
   for (const m of (JSON.parse(readFileSync(join(pl, 'res/text', f), 'utf8')) as { messages: { id?: string; en_US?: unknown }[] }).messages) if (m.id) plText.set(m.id, flat(m.en_US));
 }
 const uiTexts: Record<string, string | null> = {};
-for (const name of Object.keys(UI_TEXTS).sort()) {
+const uiNames = [...new Set([...Object.keys(UI_TEXTS), ...menuTextNames()])].sort();
+for (const name of uiNames) {
   const t = plText.get(name);
   uiTexts[name] = (t === undefined ? undefined : hgByKey.get(key(t))) ?? null;
 }
@@ -172,4 +174,4 @@ const parts = Object.entries(names).map(([k, v]) => {
   return `${JSON.stringify(k)}: ${JSON.stringify(v)}`;
 });
 writeFileSync(outFile, `{\n${parts.join(',\n')}\n}\n`);
-console.log(`hgss-names.json: ${zones.length} zones, ${textBanks.length} text banks, ${scripts.length} script files, ${Object.values(uiTexts).filter(Boolean).length} of ${Object.keys(UI_TEXTS).length} UI names paired`);
+console.log(`hgss-names.json: ${zones.length} zones, ${textBanks.length} text banks, ${scripts.length} script files, ${Object.values(uiTexts).filter(Boolean).length} of ${uiNames.length} UI names paired`);
