@@ -16,7 +16,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   audio or ROM data.
 - **Supported ROMs** are pinned by whole-file SHA-1: Platinum US rev0
   (`ce81046eda7d232513069519cb2085349896dec7`, `packages/nds/src/supported-roms.ts`), European English rev10
-  (`6b1bd310a0f7293b0d6b260cc6684183146270cc`) and German rev0 (`5d009a175c77d4387cde26d34efb71aee825a938`); HeartGold/SoulSilver US only as the source of the follower add-on. Anything else is refused with a clear message. We hash the file as given, with no
+  (`6b1bd310a0f7293b0d6b260cc6684183146270cc`) and German rev0 (`5d009a175c77d4387cde26d34efb71aee825a938`); HeartGold US 1.0 as the `heartgold` base game (`SupportedRom.base`), and HeartGold/SoulSilver US as the source of the follower add-on (SoulSilver only that: as a game it is refused in plain words). Anything else is refused with a clear message. We hash the file as given, with no
   normalisation (the tail fill changes the hash).
 - **References.** `reference-projects/` is a local, gitignored checkout of pret/pokeplatinum. It has no
   licence, so it is used for names, offsets and understanding only; no code or assets are copied. Code is
@@ -138,7 +138,31 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Saves ignore them when checking the pack set, so adding or removing the HGSS add-on keeps progress.
 - **Engine text** our additions need (option labels, QoL prompts) lives in the base pack as `Lantern_*`
   text records, never in source. Game UI strings always come from the imported text banks.
-- **HGSS add-on** (optional, US 1.0 HeartGold/SoulSilver, pinned SHA-1s, never a base game): imports the
+- **HeartGold is a base game of its own** (docs/research/heartgold-1.md; H1, New Bark): one base pack per edition
+  (`heartgold`; SoulSilver later), its own importer (`importer/src/hgss/base.ts`, version `HEARTGOLD_VERSION`) beside
+  Platinum's, reusing Platinum's readers where the formats match (matrices, events, BDHC, textures, text, SDAT, the land
+  and build model converters, parameterised by namespace and archive) and adapters where they changed (the 24-byte
+  header, the land's soundplate prefix, the area record, the 36-byte camera, overlay 1's object resources). Its pinned
+  tables are by offset or RAM address and SHA-1, as Platinum's. No Platinum system is in its `NewGame` record, so its
+  game has none; the record's Platinum-only fields became optional where an empty one cannot be built (`pokeBall`,
+  `repelWoreOff`, `hatchEgg`, `gameRecords`: contracts 0.58.0), and Platinum's field systems (system vars by Platinum's
+  numbers) are off for it.
+- **HeartGold before its scripts** (H1): objects keep their native script id (`ObjectEvent.script`); talking to one
+  logs once and counts (`script:not-decoded`), bg and coord events, map scripts and tile interactions wait for H2. The
+  new game's flags come from its init script (scr_seq_0149, a straight list of SetFlag: read by a tiny reader that
+  fails on anything else), so the people scenes hide start hidden. NEW GAME starts at once (`NewGame.intro: 'none'`)
+  until Oak's intro (H2). Sequences carry no `sourceIndex`: the engine plays its own sounds by Platinum's numbers,
+  which mean other HeartGold sounds, so those lookups miss (logged, counted) instead of playing the wrong sound.
+- **HeartGold speaks Platinum's menu names** (H1): the menus ask the base for Platinum's message names. hgss-names.json
+  pairs each name with the HeartGold message whose English text is the same in both decomps (925 of 1,281, ids only);
+  OpenSinnoh's own option words are reused; the rest (Platinum-only systems, reworded options) are empty texts, listed
+  in the import report, until the menus are drawn for HeartGold (H4).
+- **One import per base game, and a choice** (H1): a new base import replaces the older import of the same base;
+  with two games imported the ROM page asks which to play at each launch, the last choice first (`lantern-nds:game`,
+  a new device key; `?game=` decides for dev and tests). Platinum's saves and settings stay unscoped; HeartGold's are
+  scoped (`main:heartgold`, `lantern-nds:mods:heartgold`), so no stored name changes. The follower add-on loads only
+  with Platinum: HeartGold draws its standing Pokémon from its own follower sets.
+- **HGSS add-on** (optional, US 1.0 HeartGold/SoulSilver, pinned SHA-1s): imports the
   566 follower sets from the decompressed ARM9 tables into a cosmetic `hgss-followers` pack, stored as
   its own IndexedDB import and kept across base re-imports. SoulSilver's tables are not measured yet; its
   import fails loudly until they are.
