@@ -115,31 +115,14 @@ Lantern of Mossbrook*, played from the ROM page.
 ## Next
 
 - **Town extras:** the TV's group segments, once groups exist.
-- **HeartGold/SoulSilver** as a second base pack (plan: docs/research/heartgold-1.md): Johto and Kanto, the Pokégear, Apricorns, its Safari Zone and
-  Battle Frontier, with its own checkpoint suite.
-  - Done: **H1, New Bark Town.** The HeartGold US ROM imports as the base `heartgold`; the app asks which game to play
-    when two are imported; New Bark and its houses walk with their map, collision, doors, NPCs and day and night music.
-    A preview behind `?heartgold` until it is playable.
-  - Done: **H2, the scripts and the new game.** The VM half. HeartGold's command table (853 opcodes, 522 on shared
-    Platinum ops), all 965 script files decode cleanly into the base pack, and `opensinnoh coverage` runs per base.
-    The screens: HeartGold's title (Ho-Oh, its sparkles and the camera's flight) and Oak's intro to the bedroom. The
-    story to the starter: the events run their scripts, and the new game plays past Mom, Elm's starter choice, Lyra and
-    the Pokégear's phone book to Route 29 (`hg-cp1`, seeds 1–3, headless and in the browser). Next: hidden items and the
-    facing-tile field moves, HeartGold's game stats.
-  - In progress: **H3, battles.** Done: the battle records (species, moves, items with icons, the 738 trainers with the
-    gender and ability override, the encounter tables with Rock Smash, the radio and swarm slots) and headless battles
-    on them, all 745 of its battle strings paired; the battle scene from HeartGold's art (backdrops by the zone header,
-    platforms, healthboxes, the command card's buttons, Pokémon, trainers and thrown balls), its battle, victory and
-    eyes-meet music, its trainer AI, and its move animations (463 of 468; five use HeartGold's own commands and play
-    the generic hit, counted). Next: `hg-cp2`, the caught ball's stars, Kanto's battle music.
-  - In progress: **H4, menus and services.** Done: the engine's own sounds by role (`NewGame.sounds`; the scripts' and
-    move animations' by HeartGold's numbers), its cries and door sounds; the menus on its records, Modern first (the start
-    menu's unlocks and a POKéGEAR placeholder, the party, summary, bag with its pockets, the Johto Pokédex with its
-    entries, the trainer card's sixteen badges and stars, options, naming, the PC, marts and the Day Care pick), their texts
-    paired or written, its window frames; the nurse, the PC and the marts' commands (`hg-h4-services`: a Potion used,
-    a heal, a deposit, a purchase; seeds 1–3 with a save round trip) and the Day Care's (`hg-h4-daycare`); a browser spec of every start menu screen in both
-    drawings. Next: the Original drawings from HeartGold's art (start menu, bag, party, summary, card, PC, Pokédex,
-    mart), the healing machine's art, the Day Care yard's Pokémon.
+- **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
+  packs are optional extras for players who want more after it.
+- **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 New Bark to Cherrygrove, J2 Violet, J3 Falkner,
+  J4 Azalea and Ilex, then the rest of Johto to its League.
+- **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
+  `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
+  and sounds. Its readers feed the Johto expansion.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
 - **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the

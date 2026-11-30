@@ -55,7 +55,7 @@ Versions: contracts 0.62.0, importer `platinum-115`, HeartGold importer `heartgo
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas.
-- HeartGold: preview behind ?heartgold. Beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New
+- HeartGold as its own game is paused (Platinum first; HGSS content comes as the Johto expansion, docs/research/johto-expansion.md). What was built stays behind ?heartgold, unextended. Beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New
   Bark Town and its houses are walkable (maps, collision, doors, standing and walking NPCs, day and night music); its title (Ho-Oh) and
   Oak's intro, which starts the game in the player's bedroom. Its menus (H4) open on its records in both drawings (the Modern
   ones and the original screens' stand-ins: its own art for them is not drawn yet): the start menu with its unlocks and a

@@ -8,6 +8,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Principles and rules
 
+- **Platinum first.** The full Platinum experience is the product. HeartGold/SoulSilver content, mods and expansion
+  packs are optional extras on top of a Platinum save, for players who want more after the story. HeartGold as a
+  second standalone game was paused after its fourth milestone (it stays behind `?heartgold`, unextended); its
+  readers feed the Johto expansion (docs/research/johto-expansion.md).
 - **Bring your own ROM.** The engine reimplements Platinum's systems and reads the player's own ROM once,
   to import it. We never ship or commit a ROM, anything extracted or derived from one, or screenshots of
   ROM content. ROM-derived output stays in local caches and ignored test artifacts.
