@@ -6,8 +6,8 @@
  * SHA-1 and let go, and the importer then reads the file a range at a time. Holding the 134 MB image through the
  * run, and stringifying the 25 MB pack JSON whole, set the old peak (719 MB).
  */
-import { HGSS_ROMS, type HashedRom } from '@opensinnoh/nds';
-import { ADDON_VERSION, IMPORTER_VERSION, runAddonImporter, runImporter } from './importer.ts';
+import { HGSS_ROMS, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
+import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION, runAddonImporter, runHeartGoldImporter, runImporter } from './importer.ts';
 import { jsonBytes } from './json-bytes.ts';
 import { verifyRom } from './rom-check.ts';
 import { S, setLanguage, type Language } from './strings/index.ts';
@@ -42,13 +42,16 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     post({ type: 'progress', stage: S.rom.verifying, done: 0, total: 1 });
     const check = await verifyRom(new Uint8Array(await e.data.rom.arrayBuffer()));
     sha1 = check.sha1;
-    // The optional HeartGold/SoulSilver ROM is told apart by its SHA-1 (dropped anywhere, or on its own picker).
-    const addon = !!HGSS_ROMS[sha1];
-    if (e.data.addon && !addon) return post({ type: 'error', message: S.rom.notHgss(Object.values(HGSS_ROMS).map((r) => r.name).join(S.rom.or)), sha1 });
-    if (!check.ok && !addon) return post({ type: 'error', message: check.message, sha1 });
+    // The add-on's picker takes a HeartGold or SoulSilver ROM as the follower add-on; the game's picker takes a base game
+    // (Platinum or HeartGold) and refuses SoulSilver, which is not a game yet, in plain words.
+    const addon = e.data.addon === true;
+    const hgss = HGSS_ROMS[sha1];
+    if (addon && !hgss) return post({ type: 'error', message: S.rom.notHgss(Object.values(HGSS_ROMS).map((r) => r.name).join(S.rom.or)), sha1 });
+    if (!addon && !check.ok) return post({ type: 'error', message: hgss ? S.rom.soulSilverNotBase(hgss.name) : check.message, sha1 });
+    const heartgold = !addon && SUPPORTED_ROMS[sha1]?.base === 'heartgold';
     const progress = (p: { stage: string; done: number; total: number }) => post({ type: 'progress', ...p });
     const rom = romFile(e.data.rom, sha1);
-    const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await runImporter(rom, progress)), romName: check.ok ? check.rom.name : '' };
+    const { pack, assets, romName } = addon ? await runAddonImporter(rom, progress) : { ...(await (heartgold ? runHeartGoldImporter : runImporter)(rom, progress)), romName: check.ok ? check.rom.name : '' };
     // Each asset is let go once its batch is written: holding every asset to the end set the import's memory peak.
     function* files(): Generator<[string, Uint8Array]> {
       yield [PACK_DATA_PATH, jsonBytes(pack)];
@@ -59,11 +62,11 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     }
     post({ type: 'progress', stage: S.rom.saving, done: 0, total: 1 });
     db = await openDb();
-    const version = addon ? ADDON_VERSION : IMPORTER_VERSION;
+    const version = addon ? ADDON_VERSION : heartgold ? HEARTGOLD_VERSION : IMPORTER_VERSION;
     key = importKey(sha1, version);
     await deleteImport(db, key); // re-import of the same ROM: never leave a half-overwritten pack marked complete
     const written = await putFiles(db, key, files());
-    const meta: ImportMeta = { key, romSha1: sha1, romName, importerVersion: version, ...written, importedAt: new Date().toISOString(), ...(addon ? { addon: 'hgss-followers' as const } : {}) };
+    const meta: ImportMeta = { key, romSha1: sha1, romName, importerVersion: version, ...written, importedAt: new Date().toISOString(), ...(addon ? { addon: 'hgss-followers' as const } : {}), ...(heartgold ? { base: 'heartgold' as const } : {}) };
     await putMeta(db, meta);
     // The full check (every size) once, here: later starts only count the files. A failure is a bug, reported as one.
     const checked = await checkImport(db, meta);

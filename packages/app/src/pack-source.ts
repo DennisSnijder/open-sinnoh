@@ -255,7 +255,7 @@ export async function devSource(ids: readonly string[]): Promise<PackSource> {
  * The imported base pack in IndexedDB, the imported add-on (the HGSS asset pack, `addonKey`) when there
  * is one, plus the bundled mods for that base, the installed ones and those of a running dev server.
  */
-export async function importedSource(db: IDBDatabase, key: string, addonKey: string | null = null): Promise<PackSource> {
+export async function importedSource(db: IDBDatabase, key: string, addonKey: string | null = null, scope: GameScope = null): Promise<PackSource> {
   const read = async (k: string) => {
     const blob = await readFile(db, k, PACK_DATA_PATH);
     if (!blob) throw new ImportIncompleteError('no pack data');
@@ -273,9 +273,9 @@ export async function importedSource(db: IDBDatabase, key: string, addonKey: str
   const mods = modSource(base, BUNDLED_MODS, devPacksIfServed, addon ? [addon] : [], installed.list);
   return {
     label: `imported pack ${key}${addonKey ? ` with ${addonKey}` : ''}`,
-    scope: null,
-    initialMods: rememberedMods((await mods.mods()).map((m) => m.id), storedMods(null)),
-    remember: (list) => storeMods(list, null),
+    scope,
+    initialMods: rememberedMods((await mods.mods()).map((m) => m.id), storedMods(scope)),
+    remember: (list) => storeMods(list, scope),
     ...mods,
     installs: installed.installs,
     assets: {

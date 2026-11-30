@@ -7,7 +7,7 @@
  * the same scene. Before the first main menu on a device, the setup asks its questions (setup.ts); NEW GAME runs
  * Rowan's intro (new-game-flow.ts). See docs/research/title-screen.md.
  */
-import type { AppHost, AssetSource, GameState, InputFrame, LoadedFont, Registries, StubLog, TitleModel, TitleScreen } from '@opensinnoh/contracts';
+import { newGameRecord, type AppHost, type AssetSource, type GameState, type InputFrame, type LoadedFont, type Registries, type StubLog, type TitleModel, type TitleScreen } from '@opensinnoh/contracts';
 import { createMysteryGift } from '@opensinnoh/menus';
 import { allowTestGiftCodes } from '@opensinnoh/services';
 import type { Button } from '@opensinnoh/core';
@@ -263,6 +263,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       newGameDefaults: deps.newGameDefaults,
       reducedMotion: reduced,
       se: (n) => deps.sound?.playSeBySource(n),
+      ...(newGameRecord(deps.registries).intro === 'none' ? { newGameNow: () => ({ names: { ...deps.newGameDefaults.names }, gender: deps.newGameDefaults.gender }) } : {}),
       newGameFlow: (done) =>
         newGameFlow({
           ...flowDeps,
