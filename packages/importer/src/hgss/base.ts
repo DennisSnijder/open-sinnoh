@@ -34,6 +34,7 @@ import { importHgssBattleData, type HgssBattleData } from './battle-data.ts';
 import { importHgssBattleAnims } from './battle-anim.ts';
 import { Sheets } from '../ui2d/sheets.ts';
 import { importHgssSprites } from './sprites.ts';
+import { HEARTGOLD_BACKGROUNDS, importHgssBattleArt } from './battle-art.ts';
 
 export class HeartGoldImportError extends Error {}
 
@@ -242,6 +243,14 @@ export async function importHeartGold(
     throw new HeartGoldImportError(`battle animations: ${(e as Error).message}`, { cause: e });
   }
   for (const [p, b] of animSheets.assets) assets.set(p, b);
+  // The battle scene's art: backgrounds, platforms, healthboxes, the touch screen's buttons, Pokémon and trainers (battle-art.ts).
+  let battleArt: Awaited<ReturnType<typeof importHgssBattleArt>>;
+  try {
+    battleArt = await importHgssBattleArt(fs, Array.from({ length: names.file.species.length }, (_, i) => names.species(i)), names.file.trainerClasses.map((_, i) => names.trainerClass(i)));
+  } catch (e) {
+    throw new HeartGoldImportError(`battle art: ${(e as Error).message}`, { cause: e });
+  }
+  for (const [p, b] of battleArt.assets) assets.set(p, b);
   onProgress('data', 1, 1);
 
   // --- sound: the whole archive; zone music by id. The engine plays its own sounds by Platinum's sequence numbers,
@@ -339,7 +348,6 @@ export async function importHeartGold(
   }
   for (const [i] of names.varNames) needVar(i);
   const weatherValues = new Set<number>();
-  const battleBackdrops = new Set<number>();
   const zones: Zone[] = headers.map((h, zi) => {
     const zid = names.zone(zi);
     const ev = events[zi]!;
@@ -374,7 +382,8 @@ export async function importHeartGold(
     if (h.area >= areas.length) throw new HeartGoldImportError(`${zid}: area ${h.area} outside area data`);
     weatherValues.add(h.weather);
     if (h.encounters !== null && h.encounters >= battle.encounters.length) throw new HeartGoldImportError(`${zid}: encounter table ${h.encounters} outside g_enc_data`);
-    battleBackdrops.add(h.battleBg);
+    const backdrop = HEARTGOLD_BACKGROUNDS[h.battleBg];
+    if (!backdrop) throw new HeartGoldImportError(`${zid}: battle background ${h.battleBg} is not a BattleBg`);
     return {
       id: zid,
       sourceIndex: zi,
@@ -387,14 +396,13 @@ export async function importHeartGold(
       weather: names.weather(h.weather),
       music: { day: sound.music(h.music.day, `${zid} day music`), night: sound.music(h.music.night, `${zid} night music`) },
       flags: { bike: h.bike, running: h.running, escapeRope: h.escapeRope, fly: h.fly },
+      battleBackground: asId(`${ns}:BACKGROUND_${backdrop}`),
       ...(h.encounters !== null ? { encounters: names.encounters(h.encounters) } : {}),
       mapScripts: { onFrame: [] },
       events: { bgs: [], objects, warps, coords: [] },
     };
   });
   onProgress('zones', zones.length, zones.length);
-  // The header's battle backdrop (BattleBg) names art the battle scene imports (H3's second half): not set yet.
-  unknown('battle-backgrounds', `the zones name backdrops ${[...battleBackdrops].sort((a, b) => a - b).join(', ')}: no battle art yet, zones carry none`);
   const weathers: Weather[] = [...weatherValues].sort((a, b) => a - b).map((v) => {
     const name = names.weatherNames.get(v)?.replace(/^WEATHER_/, '') ?? String(v);
     if (v !== 0) unknown('weather-effects', `weather ${v} (${name}): its effects are not read yet`);
@@ -652,7 +660,11 @@ export async function importHeartGold(
     trainers: battle.trainers,
     encounters: battle.encounters,
     aiScripts: battle.aiScripts,
-    ui2d: animSheets.records,
+    ui2d: [...animSheets.records, ...battleArt.ui2d],
+    pokemonSprites: battleArt.pokemonSprites,
+    trainerSprites: battleArt.trainerSprites,
+    battleBackgrounds: battleArt.battleBackgrounds,
+    battleTerrains: battleArt.battleTerrains,
     battleAnimations: anims.battleAnimations,
     particleSystems: anims.particleSystems,
     battleAnimData: anims.battleAnimData,

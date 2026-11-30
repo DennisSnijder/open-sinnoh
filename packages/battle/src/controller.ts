@@ -105,6 +105,8 @@ import { SendOutEffect } from './anim/send-out.ts';
 import { SplRandom } from './anim/spl.ts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 
+/** The player's trainer class by base (male, female); other namespaces name Platinum's TRAINER_CLASS_PLAYER_*. */
+const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERCLASS_PKMN_TRAINER_ETHAN', 'TRAINERCLASS_PKMN_TRAINER_LYRA'] };
 /**
  * Ticks a printed message stays before the next (A, B, X, Y or a tap ends it: `waitButtonAB`). Shortened: the
  * battle scripts wait WaitButtonABTime 30 after most messages, 15 or 60 after some, and not at all after
@@ -629,7 +631,7 @@ class BattleController implements Battle {
 
     const ns = newGameRecord(reg).id.slice(0, newGameRecord(reg).id.indexOf(':'));
     const gender = setup.kind === 'tutorial' ? setup.counterpart!.gender : deps.player.gender;
-    const playerClass = `${ns}:TRAINER_CLASS_PLAYER_${gender === 'male' ? 'MALE' : 'FEMALE'}` as Id;
+    const playerClass = `${ns}:${PLAYER_CLASSES[ns]?.[gender === 'male' ? 0 : 1] ?? `TRAINER_CLASS_PLAYER_${gender === 'male' ? 'MALE' : 'FEMALE'}`}` as Id;
     this.playerTrainer = reg.trainerSprites.has(playerClass) ? { class: playerClass, dx: 0, throwTick: null } : null;
     this.battlers = this.teams.map((team, b) => this.side(team.party[team.active]!, b));
     this.participants = this.teams.map((_, b) => new Set(b & 1 ? this.playerOut() : []));
