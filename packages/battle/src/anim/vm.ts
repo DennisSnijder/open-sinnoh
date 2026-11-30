@@ -248,6 +248,8 @@ export class AnimVm {
   /** The battlers' sprites by battler id (an empty slot's is hidden). */
   readonly sprites: MonSprite[];
   readonly data: BattleAnimData;
+  /** The game's namespace (its battleAnimData record's): the effect sprites' sheets are its. */
+  readonly ns: string;
   readonly rng: SplRandom;
   /** The script position (word index). */
   pc = 0;
@@ -290,6 +292,7 @@ export class AnimVm {
     const data = [...deps.registries.battleAnimData.values()];
     if (data.length !== 1) throw new Error(`battle anim: expected one battleAnimData record, found ${data.length}`);
     this.data = data[0]!;
+    this.ns = this.data.id.slice(0, this.data.id.indexOf(':'));
     this.rng = new SplRandom(deps.seed >>> 0);
     if (deps.battlers.length !== (deps.doubles ? 4 : 2)) throw new Error(`battle anim: ${deps.battlers.length} battlers in a ${deps.doubles ? 'double' : 'single'} battle`);
     if (deps.contest && (deps.doubles || deps.attacker !== 0 || deps.defender !== 1)) throw new Error('battle anim: a contest has the performer as battler 0 and its target as battler 1, singles');

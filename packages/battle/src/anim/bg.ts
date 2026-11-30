@@ -68,6 +68,8 @@ const VAR = { stepX: 0, stepY: 1, startX: 2, startY: 3, fadeType: 4, blendType: 
 /** BATTLE_BG_SWITCH_FLAG_* bits (of the param's high half) and the wave strips (decomp sBgWaveScrollSpeeds). */
 const FLAG_MOVE = 0x02;
 const FLAG_WAVE = 0x20;
+/** HeartGold's: the switched background's palette animation (overlay 7: a frame list per background), and its stop. */
+const FLAGS_PALETTE_ANIM = 0x80 | 0x100;
 const WAVE_SPEEDS = [32, 28, 24, 20, 16, 12, 8, 4, 4, 8, 12, 16, 20, 24, 28, 32];
 
 interface Effect {
@@ -113,6 +115,7 @@ export class BattleBg {
     const mode = param & 0xffff;
     const flags = param >>> 16;
     if (mode > 2) throw new Error(`battle anim: background switch mode ${mode}`);
+    if (flags & FLAGS_PALETTE_ANIM) this.vm.deps.log.stub('anim:bg-palette-anim', "HeartGold's switched-background palette animation is not drawn: the background stays still");
     const blend = vars[VAR.blendType];
     const [a0, b0, ta, tb] = blend === 1 ? [0, 31, 15, 7] : blend === 2 ? [7, 15, 29, 2] : [0, 31, 29, 2];
     let a = a0;
