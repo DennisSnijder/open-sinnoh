@@ -459,7 +459,9 @@ export type AppResult =
   /** 0.37.0. The slot machine closed (`SlotsResult`). */
   | import('./slots.ts').SlotsResult
   /** 0.27.30. Rowan's intro (packages/menus `createRowanIntro`): the names and gender the new game starts with. */
-  | { app: 'rowan-intro'; names: { player: string; rival: string }; gender: 'male' | 'female' };
+  | { app: 'rowan-intro'; names: { player: string; rival: string }; gender: 'male' | 'female' }
+  /** 0.59.0. Oak's intro (packages/menus `createOakIntro`): the player's name and gender; the rival's name is the default. */
+  | { app: 'oak-intro'; names: { player: string; rival: string }; gender: 'male' | 'female' };
 
 /** The game's services an app uses besides the state: device options, the save and field moves. */
 export interface AppHost {
@@ -600,6 +602,7 @@ export type AppView =
   | HallOfFameView
   | CreditsView
   | RowanIntroView
+  | OakIntroView
   | MoveReminderView
   | TradeView
   | EasyChatView
@@ -1524,6 +1527,34 @@ export interface RowanIntroView {
   /** Master brightness: −16 black … 0. */
   brightness: number;
   /** Blend brightness toward white (the Poké Ball's flash), 0–16; the Pokémon is not affected. */
+  flash: number;
+  message: AppMessage | null;
+  /** A text block (ADVENTURE INFO, in the system font): its top in DS px, its opacity, and whether it waits for A or B (tap `next`). */
+  block: { text: string; y: number; alpha: number; waiting: boolean } | null;
+  /** A choice window with its frame, in DS px. */
+  menu: { entries: string[]; cursor: number; rect: { x: number; y: number; w: number; h: number } } | null;
+  /** The gender choice is up, with the picked one: taps `boy` and `girl` pick, a tap on the picked one confirms. */
+  gender: 'male' | 'female' | null;
+}
+
+/**
+ * 0.59.0. Oak's intro (HeartGold; packages/menus `createOakIntro`), one DS screen: the base's `intro/*` sheets drawn as
+ * Rowan's are (`RowanIntroView`), with Marill's sprite in place of the Pokémon's picture and no touch screen.
+ */
+export interface OakIntroView {
+  app: 'oak-intro';
+  /** Main BG3, an `intro/backdrops` cell by name, or null: the black backdrop. */
+  backdrop: string | null;
+  /** Pictures back to front: an `intro/people` cell, the screen position of its layer's (0, 0), its opacity. */
+  layers: { cell: string; x: number; y: number; alpha: number }[];
+  /**
+   * Marill's sprite: frame `frame` of the `intro/marill` sheet's animation `anim` (its cell, moved, scaled and turned
+   * as the frame says) with its origin at x, y; its opacity, 0–16, and its whitening toward white, 0–16.
+   */
+  marill: { anim: number; frame: number; x: number; y: number; alpha: number; white: number } | null;
+  /** Master brightness: −16 black … 0. */
+  brightness: number;
+  /** Blend brightness toward white (the Poké Ball's flash), 0–16. */
   flash: number;
   message: AppMessage | null;
   /** A text block (ADVENTURE INFO, in the system font): its top in DS px, its opacity, and whether it waits for A or B (tap `next`). */
