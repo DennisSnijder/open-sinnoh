@@ -529,7 +529,7 @@ it is met, why it stays.
 - `anim:cry-mod:9` (cp5 seeds 1–2, cp6): a cry modulation without a CryMod plays as a normal cry.
 - `anim:platinum:MOVE_SPITE` (cp6 seeds 1–2): the animation still needs battler-to-BG support. Faint Attack, Foresight, String Shot, Mean Look and Metronome now animate and are no longer allowlisted.
 - `battle:protocol:-curestatus|P|psn|[msg]` (cp6 seed 1): Refresh (Cheryl's Chansey) cured its poison with no line; it now says its status returned to normal, and a held berry's cure names the berry (no longer a stub).
-- `battle:protocol:-formechange|P|Cherrim-Sunshine|[msg]|[from] ability: Flower Gift` (cp6 seeds 1–2): Gardenia's Cherrim changes form in the sun without its form change shown or its line.
+- `battle:protocol:-formechange|P|Cherrim-Sunshine|[msg]|[from] ability: Flower Gift` (cp6 seeds 1–2): Gardenia's Cherrim changed form in the sun without its form change shown or its line; it now plays subscript_form_change (no longer a stub).
 
 ### Replay findings for CP9–13 (2026-10-16)
 

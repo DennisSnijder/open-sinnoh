@@ -147,6 +147,9 @@ const BATTLE_TYPE_CATCH_TUTORIAL = 1 << 10;
 const FRONTIER_AI = 0b111;
 /** Decomp BATTLE_TYPE_ROAMER: a roaming Pokémon (contracts `WildSpec.roamer`). */
 const BATTLE_TYPE_ROAMER = 1 << 8;
+/** subscript_form_change's sounds (PlaySound 1980 and 1984). */
+const SEQ_SE_DP_W100 = 1980;
+const SEQ_SE_DP_W107 = 1984;
 /** Decomp SEQ_SE_DP_PINPON: the announcer's chime ("You're out of Safari Balls!"). */
 const SE_PINPON = 1521;
 /** Decomp SE_CONFIRM: a press that ends a message's {clear}/{scroll} wait (TextPrinter_Continue). */
@@ -2106,6 +2109,9 @@ class BattleController implements Battle {
           else this.deps.log.stub(`battle:protocol:-status:${b}`, 'no message yet');
           break;
         }
+        case '-formechange':
+          yield* this.formChange(this.sideOf(a), b);
+          break;
         case '-curestatus': {
           const target = this.sideOf(a);
           target.view.status = 'none';
@@ -2361,6 +2367,32 @@ class BattleController implements Battle {
   }
 
   /** A status cured: on waking or thawing, or by a held berry (decomp subscript_wake_up, _thaw_out, _held_item_*_restore). */
+  /**
+   * Forecast's and Flower Gift's form change (decomp subscript_form_change): its sound, the picture's mosaic up to
+   * intensity 8 a step every other frame (SetMosaic 8, 1), the new form, the second sound, the mosaic back, then
+   * "{0} transformed!". The sim names the forme; its place among the species' other formes is the decomp form.
+   */
+  private *formChange(target: Side, simForme: string): Tick {
+    const forme = this.sim.dex.species.get(simForme);
+    const form = forme.forme ? this.sim.dex.species.get(forme.baseSpecies).otherFormes!.indexOf(forme.name) + 1 : 0;
+    if (form < 0 || !this.deps.registries.pokemonSprites.get(target.view.species)?.forms[form]) throw new Error(`battle: ${target.view.species} has no form for ${simForme}`);
+    const mosaic = function* (view: Side['view'], to: number): Tick {
+      for (let intensity = (view.mosaic ?? 0) / 2; intensity !== to; ) {
+        yield;
+        yield;
+        intensity += intensity < to ? 1 : -1;
+        view.mosaic = intensity * 2;
+      }
+    };
+    this.engineSe(SEQ_SE_DP_W100);
+    yield* mosaic(target.view, 8);
+    target.view.form = form;
+    this.engineSe(SEQ_SE_DP_W107);
+    yield* mosaic(target.view, 0);
+    delete target.view.mosaic;
+    yield* this.say(this.text.get('PokemonTransformed', [target.view.name], this.who(target)));
+  }
+
   private *cureStatus(target: Side, status: string, from: string | undefined, parts: string[]): Tick {
     const name = target.view.name;
     if (from?.startsWith('item: ')) {

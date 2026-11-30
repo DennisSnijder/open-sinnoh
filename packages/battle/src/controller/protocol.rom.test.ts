@@ -17,7 +17,6 @@ const P = (s: string) => `platinum:${s}` as Id;
 
 /** Protocol lines with no message yet (logged stubs), by key pattern. */
 const LISTED: [RegExp, string][] = [
-  [/^battle:protocol:-formechange\|/, 'in-battle form changes (Cherrim, Castform): the forme sprite swap is not implemented'],
   [/^battle:protocol:-activate\|P\|ability: Shed Skin$/, 'ability status cures need the status names (decomp TAG 17)'],
   [/^battle:protocol:-curestatus\|P\|\w+\|\[msg\]$/, 'the cure after Shed Skin and Natural Cure: same'],
   [/^battle:protocol:-activate\|P\|move: Mimic\|/, 'Mimic\'s learned line has no foe or wild variant in the bank'],
