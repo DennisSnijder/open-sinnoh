@@ -5,13 +5,12 @@
  * test the import use this; platinum.rom.spec.ts keeps the real in-browser import (desktop).
  */
 import type { Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { HGSS_ROMS, SUPPORTED_ROMS } from '@opensinnoh/nds';
-import { importHgssAddon, platinumSpeciesOf } from '@opensinnoh/importer';
 import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
 import { HGSS_STAND_IN } from '../hgss-stand-in.ts';
 import { hgssFullFiles, hgssSha1 } from '../hgss-rom.ts';
+import { johtoFullFiles } from '../johto-rom.ts';
 import { romFullFiles, romSha1 } from '../rom.ts';
 import { SETUP_DONE } from './intro.ts';
 
@@ -116,22 +115,14 @@ async function writeImport(page: Page, files: [string, Uint8Array][], meta: { ro
   await page.unroute(`**${ROUTE}/*`);
 }
 
-let hgss: Promise<{ files: [string, Uint8Array][]; sha1: string; name: string }> | null = null;
-
 /**
- * Seeds the HGSS asset pack (OPENSINNOH_HGSS_ROM) as the ROM page's add-on picker leaves it: the add-on's import,
- * made once per worker in Node (importer `importHgssAddon`). Call after `seedRomImport`.
+ * Seeds the HGSS asset pack (OPENSINNOH_HGSS_ROM) as the ROM page's add-on picker leaves it: the add-on's full import,
+ * Johto included (tests/johto-rom.ts `johtoFullFiles`, the run's cached import). Call after `seedRomImport`.
  */
 export async function seedHgssAddon(page: Page): Promise<void> {
-  const rom = process.env.OPENSINNOH_HGSS_ROM;
-  if (!rom) throw new Error('seedHgssAddon: OPENSINNOH_HGSS_ROM is not set');
-  hgss ??= (async () => {
-    const { pack, assets, rom: id } = await importHgssAddon(new Uint8Array(readFileSync(rom)), platinumSpeciesOf);
-    const files: [string, Uint8Array][] = [[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(pack))], ...assets];
-    return { files, sha1: Object.entries(HGSS_ROMS).find(([, r]) => r === id)![0], name: id.name };
-  })();
-  const { files, sha1, name } = await hgss;
-  await writeImport(page, files, { romSha1: sha1, romName: name, importerVersion: ADDON_VERSION, addon: 'hgss-followers' });
+  if (!process.env.OPENSINNOH_HGSS_ROM) throw new Error('seedHgssAddon: OPENSINNOH_HGSS_ROM is not set');
+  const sha1 = hgssSha1();
+  await writeImport(page, johtoFullFiles(), { romSha1: sha1, romName: HGSS_ROMS[sha1]!.name, importerVersion: ADDON_VERSION, addon: 'hgss-followers' });
 }
 
 /**
