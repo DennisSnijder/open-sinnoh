@@ -19,7 +19,7 @@ async function toMenu(page: Page, touch: boolean, project: string, name: string)
   await expect(page.locator('#title')).toBeVisible();
   // No intro: the title opens on the scene with the wordmark, the prompt and the unofficial-project note.
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
-  await expect(page.getByRole('img', { name: 'OpenSinnoh' })).toBeVisible();
+  await expect(page.locator('#title').getByRole('img', { name: 'OpenSinnoh' })).toBeVisible(); // the ROM page's wordmark may still be leaving
   await expect(page.locator('.title-prompt')).toHaveText(touch ? 'Tap to start' : 'Press start');
   await expect(page.locator('.title-legal')).toContainText('not affiliated with Nintendo');
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 }); // frame-driven: slow under software GL
