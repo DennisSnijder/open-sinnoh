@@ -640,6 +640,7 @@ export async function importHeartGold(
     items: battle.items,
     trainers: battle.trainers,
     encounters: battle.encounters,
+    aiScripts: battle.aiScripts,
     flags,
     vars,
     newGame: [newGame],
