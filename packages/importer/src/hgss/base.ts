@@ -13,7 +13,7 @@
  */
 import type { Area, Camera, Chunk, Flag, Light, Matrix, NewGame, ObjectEvent, Prop, Text, TextBank, TileBehavior, TitleScreen, Var, WarpEvent, Weather, Zone } from '@opensinnoh/contracts';
 import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
-import { readTex0 } from '@opensinnoh/g3d';
+import { readTex0, type Tex0 } from '@opensinnoh/g3d';
 import { decodeMessageBank, NitroFs, readNarc, romsOfBase, sha1Hex, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
 import { importFont } from '@opensinnoh/text';
 import charmapFile from '../../data/charmap.json' with { type: 'json' };
@@ -89,6 +89,11 @@ const BUILD = {
   room: { models: '/a/1/4/8', list: '/a/1/0/8', matShp: '/fielddata/build_model/bm_room_matshp.dat' },
 } as const;
 
+/** Land models whose header vertex count differs from their decoded shapes (measured; every shape is drawn, no warning). */
+const STALE_VERTEX_COUNTS = new Set([468, 473, 475, 476]);
+/** Room build models whose display lists use skinning (SBC 0x09), which the model codec does not read: not converted, their placements dropped (measured: the only two). */
+const UNSUPPORTED_ROOM_MODELS = new Set([146, 147]);
+const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || !UNSUPPORTED_ROOM_MODELS.has(i);
 /** MAP_NEW_BARK and its houses (the slice and the new game). */
 const NEW_BARK_ZONES = /^MAP_NEW_BARK/;
 const MAP_NEW_BARK = 'MAP_NEW_BARK';
@@ -422,16 +427,20 @@ export async function importHeartGold(
       model: asId(`${ns}:MODEL_LAND_${i}`),
       props: !kind
         ? []
-        : land.props.map((p) => {
+        : land.props.flatMap((p) => {
             if (p.model < 0 || p.model >= archives[kind].files.length) throw new HeartGoldImportError(`land ${i}: prop model ${p.model} outside the ${kind} build models (${archives[kind].files.length})`);
-            return { prop: propId(kind, p.model), position: p.position, rotation: p.rotation, scale: p.scale };
+            if (!converts(kind, p.model)) {
+              unknown('prop-unsupported', `land ${i}: ${kind} model ${p.model} not placed (skinned display list)`);
+              return [];
+            }
+            return [{ prop: propId(kind, p.model), position: p.position, rotation: p.rotation, scale: p.scale }];
           }),
       terrain: land.terrain,
     };
   });
   if (soundplates.chunks) unknown('soundplates', `${soundplates.chunks} chunks carry a soundplate payload (${soundplates.bytes} bytes): kept out, its meaning is not read yet`);
   onProgress('maps', landMembers.length, landMembers.length);
-  const props: Prop[] = (['outdoor', 'room'] as const).flatMap((kind) => archives[kind].files.map((_, i) => ({ id: propId(kind, i), sourceIndex: i, model: asId(`${ns}:MODEL_BUILD_${kind.toUpperCase()}_${i}`) })));
+  const props: Prop[] = (['outdoor', 'room'] as const).flatMap((kind) => archives[kind].files.flatMap((_, i) => (converts(kind, i) ? [{ id: propId(kind, i), sourceIndex: i, model: asId(`${ns}:MODEL_BUILD_${kind.toUpperCase()}_${i}`) }] : [])));
 
   // --- models and textures (assets/index.ts): land chunks, build models, their texture sets ---
   const slice = new Set<number>();
@@ -470,27 +479,44 @@ export async function importHeartGold(
     const n = b[0]! | (b[1]! << 8);
     return Array.from({ length: n }, (_, k) => b[2 + k * 2]! | (b[3 + k * 2]! << 8));
   };
-  const warn = (w: string) => unknown('asset', w);
+  // Asset features seen but not converted, counted per kind (as Platinum's assets/index.ts reports them).
+  const assetWarnings = new Map<string, number>();
+  const warn = (w: string) => {
+    const kind = w.replace(/ \(material .*\)$/, '');
+    assetWarnings.set(kind, (assetWarnings.get(kind) ?? 0) + 1);
+  };
+  // Only the sets an area uses are read (some members are empty placeholders).
+  const mapSetMembers = readNarc(fs.file(PATHS.mapTextures));
+  const mapSets: Tex0[] = [];
+  for (const i of mapSetIds) mapSets[i] = must(readTex0(must(mapSetMembers[i], `map texture set ${i}`)), `map texture set ${i}: no TEX0`);
   const land = importLandAssets({
     ns,
     land: landMembers,
     landModel: (member) => readHgssLandData(member).model,
-    mapSets: readNarc(fs.file(PATHS.mapTextures)).map((b, i) => must(readTex0(b), `map texture set ${i}: no TEX0`)),
+    mapSets,
     swaps: readNarc(fs.file(PATHS.fldtanime)),
     chunkIds,
     mapSetIds,
+    staleVertexCounts: STALE_VERTEX_COUNTS,
     sliceChunks: options.slice ? (setId) => chunkIds.filter((c) => usedAreas.some((a) => areaData[a]!.mapTextureSet === setId && headers.some((h, zi) => h.area === a && chunksOfZone(zi).includes(c)))) : null,
     assets,
     warn,
   });
   onProgress('models', 1, 2);
   const listed = new Map<'outdoor' | 'room', Set<number>>([['outdoor', new Set()], ['room', new Set()]]);
-  for (const [set, kind] of propSets) for (const m of listOf(set)) listed.get(kind)!.add(m);
+  for (const [set, kind] of propSets) for (const m of listOf(set)) if (converts(kind, m)) listed.get(kind)!.add(m);
+  /** An areabm_texset member; a placeholder (no BTX0) leaves the props to their own embedded textures. */
+  const propTextureSet = (set: number): Tex0 | null => {
+    const b = must(propSetMembers[set], `areabm_texset ${set}`);
+    if (String.fromCharCode(...b.subarray(0, 4)) === 'BTX0') return readTex0(b);
+    unknown('prop-texture-placeholder', `areabm_texset ${set}: a ${b.length}-byte placeholder, the props use their own textures`);
+    return null;
+  };
   const build = importBuildAssets({
     ns,
     anime: readNarc(fs.file(PATHS.anime)),
     archives: (['outdoor', 'room'] as const).map((kind) => ({ archive: archives[kind], ids: [...listed.get(kind)!].sort((a, b) => a - b) })),
-    propSets: [...propSets].sort((a, b) => a[0] - b[0]).map(([set, kind]) => ({ set, tex0: readTex0(must(propSetMembers[set], `areabm_texset ${set}`)), archive: archives[kind], models: listOf(set) })),
+    propSets: [...propSets].sort((a, b) => a[0] - b[0]).map(([set, kind]) => ({ set, tex0: propTextureSet(set), archive: archives[kind], models: listOf(set).filter((m) => converts(kind, m)) })),
     doorModels: new Set(),
     platinumSpecials: false,
     assets,
@@ -577,6 +603,7 @@ export async function importHeartGold(
     remove: [],
     provenance: 'rom-derived',
   };
+  for (const [w, n] of assetWarnings) unknown('asset', `${w} ×${n}`);
   const counts = Object.fromEntries(Object.entries(registries).map(([k, v]) => [k, v.length]));
   counts.objects = zones.reduce((n, z) => n + z.events.objects.length, 0);
   counts.warps = zones.reduce((n, z) => n + z.events.warps.length, 0);

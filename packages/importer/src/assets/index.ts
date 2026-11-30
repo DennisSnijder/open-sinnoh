@@ -333,6 +333,8 @@ export function importLandAssets(o: {
   chunkIds: readonly number[];
   mapSetIds: readonly number[];
   sliceChunks: ((setId: number) => number[]) | null;
+  /** Chunks whose model header's vertex count is measured not to match its shapes (HeartGold has four). */
+  staleVertexCounts?: ReadonlySet<number>;
   assets: Map<string, Uint8Array>;
   warn: (w: string) => void;
 }): { models: Model[]; textureAnimations: TextureAnimation[] } {
@@ -346,7 +348,8 @@ export function importLandAssets(o: {
     if (!model || rest.length) throw new Error(`land_data ${i}: expected one model`);
     if (model.materials.some((m) => m.texture === null)) warn('land material without texture (drawn untextured)');
     const res = modelToGltf(model, { textureFormat: landFormats });
-    if (res.vertexCount !== model.numVertex) throw new Error(`land_data ${i}: decoded ${res.vertexCount} vertices, header says ${model.numVertex}`);
+    // A model's header vertex count guards the decoder; `staleVertexCounts` lists the chunks whose header is measured wrong.
+    if ((res.vertexCount !== model.numVertex) !== !!o.staleVertexCounts?.has(i)) throw new Error(`land_data ${i}: decoded ${res.vertexCount} vertices, header says ${model.numVertex}${o.staleVertexCounts?.has(i) ? ' (listed as stale)' : ''}`);
     res.warnings.forEach(warn);
     landModels.set(i, model);
     assets.set(`models/land/${i}.gltf`, enc.encode(JSON.stringify(res.gltf)));
@@ -675,7 +678,7 @@ function buildAnimations(
   /** One material's pattern keys as frames with their own (texture, palette) and length. */
   const patternOf = (a: PatternAnimation, m: PatternAnimation['materials'][number]) => {
     const mat = materials.find((x) => x.name === m.material);
-    if (!mat?.texture || !mat.palette) throw new Error(`build_model ${model}: pattern material ${m.material} has no textured material`);
+    if (!mat?.texture || !mat.palette) throw new Error(`${texanim}: pattern material ${m.material} has no textured material`);
     const frames = m.keys.map((key, i) => ({ texture: key.texture, palette: key.palette, ticks: (m.keys[i + 1]?.frame ?? a.frames) - key.frame }));
     return { base: mat.texture, basePalette: mat.palette, frames };
   };
@@ -742,12 +745,19 @@ function buildAnimations(
     } else if (magic === 'BTP0') {
       for (const a of readPatternAnimations(file)) {
         for (const m of a.materials) {
+          // HeartGold has patterns on materials a model lacks or draws untextured: the DS binds nothing there either.
+          const mat = materials.find((x) => x.name === m.material);
+          if (!mat?.texture) {
+            warn('texture pattern on a missing or untextured material (not converted)');
+            continue;
+          }
           const p = patternOf(a, m);
           patterns.push({ ...p, prefix: '' });
           out.push({ id: idOf(m.material), kind: 'frames', texture: p.base, frames: p.frames.map((f, i) => ({ texture: `${p.base}~${i}`, ticks: f.ticks })) });
         }
       }
-    } else throw new Error(`bm_anime ${id}: ${magic} is not a prop animation`);
+    } else if (magic === 'BMA0') warn('material colour animation (BMA0) not converted');
+    else throw new Error(`bm_anime ${id}: ${magic} is not a prop animation`);
   }
   if (isDoor && doorClips.length < 2) warn('door model without open/close animations (drawn closed)');
   const [open, close] = doorClips;
