@@ -27,6 +27,7 @@ Hearthome, Eterna, Canalave, Distortion World B1F, a single battle, a doubles ba
 | Renderer memory (desktop Chromium, private footprint) | In game **≤ 450 MB**, import peak **≤ 600 MB** |
 | GPU memory (estimate) | Live texture bytes ≤ 64 MB, geometry buffers ≤ 32 MB |
 | Storage | Base pack in IndexedDB **≤ 130 MB**; a save ≤ 2 MB |
+| The `hgss` add-on (Johto) | Its PackData JSON **≤ 24 MB** (read and checked at every boot, Johto on or off) and its assets **≤ 72 MB** in IndexedDB; with it and Johto on, the boot to a ready game at most **4 s** more than Platinum's alone (tests/browser/johto.rom.spec.ts). Measured at hgss-8: 20.8 MB, 64.6 MB; boot 2.6 s against 1.9 s (desktop, dev server); headless, its records add 78 ms of parsing and 106 ms of loading to Platinum's 92 and 128 ms |
 | Quota | The import refuses to start when `navigator.storage.estimate()` leaves **< 250 MB** free |
 | JS bundle (gzip) | ROM page before a ROM is picked **≤ 300 kB**; game JS ≤ 1.3 MB; import worker ≤ 380 kB; the opt-in error-report chunk ≤ 40 kB, counted apart from the game |
 | Load | Return visit to an interactive title **≤ 3 s** at phone-4×; CONTINUE to the first field frame ≤ 2 s at phone-4×; first visit to an interactive ROM page ≤ 4 s on Lighthouse's slow-4G profile (1.6 Mbps, 150 ms RTT) |
