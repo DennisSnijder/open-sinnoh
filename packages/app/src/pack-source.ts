@@ -34,7 +34,18 @@ export interface ModInfo {
   source: ModOrigin;
   /** The add-ons it depends on that this game lacks (or has at another version): it cannot be turned on until it has them. */
   needs: AddonNeed[];
+  /**
+   * A bundled expansion of an add-on's own content (`ADDON_EXPANSIONS`: Johto, from the player's HeartGold ROM) while
+   * that add-on is not imported: Options lists it only once it is, so a player without the ROM never sees it.
+   */
+  hidden?: true;
 }
+
+/**
+ * Bundled expansions that play an add-on's content (docs/research/johto-expansion.md decision 10): unlike the Fogbound
+ * Valley (muted, with how to add the add-on), they are not listed without the add-on.
+ */
+export const ADDON_EXPANSIONS: ReadonlySet<string> = new Set(['johto']);
 
 /** The mods installed on this device for this game (mods-db.ts). */
 export interface ModInstalls {
@@ -106,7 +117,8 @@ export async function devPacksIfServed(get: typeof fetch = fetch): Promise<PackD
 const info = (p: PackData, source: ModOrigin, packs: readonly PackData[]): ModInfo => {
   const { id, name, version, author, description } = p.manifest;
   const needs = unmetAddons(p.manifest, packs.map((q) => q.manifest));
-  return { id, name, version, ...(author !== undefined ? { author } : {}), ...(description !== undefined ? { description } : {}), source, needs };
+  const hidden = source === 'bundled' && ADDON_EXPANSIONS.has(id) && needs.some((n) => n.have === null);
+  return { id, name, version, ...(author !== undefined ? { author } : {}), ...(description !== undefined ? { description } : {}), source, needs, ...(hidden ? { hidden: true as const } : {}) };
 };
 
 type Catalog = Map<string, { pack: PackData; source: ModOrigin }>;

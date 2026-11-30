@@ -327,6 +327,16 @@ describe('the data actions', () => {
     expect([row('mod/demo').disabled!(env), row('mod/folk').muted!(env)]).toEqual([null, null]);
   });
 
+  it("an add-on's bundled expansion without the add-on has no row (Johto for a Platinum-only player)", () => {
+    const { env } = fakeEnv();
+    const demo = env.data.mods.list()[0]!;
+    demo.needs = [{ id: 'hgss', range: '^1.1.0', have: null }];
+    demo.hidden = true;
+    expect(allSettings(env).find((s) => s.id === 'mod/demo')!.available(env)).toBe(false);
+    delete demo.hidden;
+    expect(allSettings(env).find((s) => s.id === 'mod/demo')!.available(env)).toBe(true);
+  });
+
   it('an action only runs on A: stepping does nothing', () => {
     const { env, calls } = fakeEnv();
     stepSetting(env, byId('exportSave'), 1);
