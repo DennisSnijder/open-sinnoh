@@ -16,6 +16,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { HgssNamesFile } from '../../packages/importer/src/hgss/names.ts';
 import type { Runs } from '../../packages/importer/src/names.ts';
+import { battleStringNames, PARTY_STRINGS } from '../../packages/battle/src/messages.ts';
 import { menuTextNames } from '../../packages/menus/src/index.ts';
 import { UI_TEXTS } from '../fixtures/ui-texts.ts';
 
@@ -87,8 +88,82 @@ const varsMap = defines('include/constants/vars.h');
 const flagsMap = defines('include/constants/flags.h', defines('include/constants/trainers.h'));
 const flags = toRuns(firstPerValue(flagsMap, 'FLAG_', /^FLAG_ACTION_|^FLAG_NOTHING$/).filter(([v]) => v > 0 && v < 0x4000));
 const vars = toRuns(firstPerValue(varsMap, 'VAR_', /^VAR_BASE$/).filter(([v]) => v >= 0x4000));
-const species = dense(defines('include/constants/species.h'), 'SPECIES_', /^SPECIES_(EGG|BAD_EGG|MANAPHY_EGG)$|_COUNT$|^SPECIES_MAX$/);
-const items = dense(defines('include/constants/items.h'), 'ITEM_', /^ITEM_(MAX|COUNT)|_FIRST$|_LAST$|_COUNT$|_START$|_END$/);
+// Species 0–495 (SPECIES_EGG and SPECIES_BAD_EGG included, as Platinum's list has them); the forms with their own
+// personal member follow (496+) and become `dataForms`, paired with Platinum's form names (the same members in order).
+const speciesDefines = defines('include/constants/species.h');
+const allSpecies = dense(speciesDefines, 'SPECIES_', /^SPECIES_MANAPHY_EGG$|_COUNT$|^SPECIES_MAX$/);
+const SPECIES_BAD_EGG = speciesDefines.get('SPECIES_BAD_EGG')!;
+const species = allSpecies.slice(0, SPECIES_BAD_EGG + 1);
+if (species.length !== 496 || species.some((s) => s === null)) throw new Error(`species.h: ${species.length} species, expected 496 named`);
+const plNames = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../packages/importer/data/names.json'), 'utf8')) as import('../../packages/importer/src/names.ts').NamesFile;
+const formConstants = allSpecies.slice(SPECIES_BAD_EGG + 1);
+if (formConstants.length !== plNames.dataForms.length) throw new Error(`species.h: ${formConstants.length} form members, Platinum has ${plNames.dataForms.length}`);
+const dataForms = formConstants.map((c, k) => {
+  const pl = plNames.dataForms[k]!;
+  if (!c?.startsWith(`${pl.species}_`)) throw new Error(`form member ${k}: ${c} is not a form of ${pl.species}`);
+  return pl;
+});
+const items = dense(defines('include/constants/items.h'), 'ITEM_', /^ITEM_(MAX|COUNT)$|_FIRST$|_LAST$|_COUNT$|_START$|_END$/);
+if (items.length !== 537 || items.some((s) => s === null)) throw new Error(`items.h: ${items.length} items, expected 537 named`);
+const moves = dense(defines('include/constants/moves.h'), 'MOVE_', /^MOVE_ATTRIBUTE_/);
+if (moves.length !== 468 || moves.some((s) => s === null)) throw new Error(`moves.h: ${moves.length} moves, expected 468 named`);
+const abilities = dense(defines('include/constants/abilities.h'), 'ABILITY_');
+if (abilities.length !== 124 || abilities.some((s) => s === null)) throw new Error(`abilities.h: ${abilities.length} abilities, expected 124 named`);
+const trainers = dense(defines('include/constants/trainers.h'), 'TRAINER_', /^TRAINER_(MALE|FEMALE|DOUBLE)$/);
+if (trainers.length !== 738 || trainers.some((s) => s === null)) throw new Error(`trainers.h: ${trainers.length} trainers, expected 738 named`);
+// Battle trainer classes (the phone contacts' classes, 200 and up, never battle).
+const trainerClasses = dense(defines('include/constants/trainer_class.h'), 'TRAINERCLASS_').slice(0, 200);
+while (trainerClasses.length && trainerClasses[trainerClasses.length - 1] === null) trainerClasses.pop();
+if (trainerClasses.length !== 129 || trainerClasses.some((s) => s === null)) throw new Error(`trainer_class.h: ${trainerClasses.length} classes, expected 129 named`);
+// g_enc_data members in order, named by the map each was written for (gs_enc_data.json `map`).
+const encounters = (JSON.parse(read(hg, 'files/fielddata/encountdata/gs_enc_data.json')) as { encounters: { map: string }[] }).encounters.map((e) => `encounters_${e.map.toLowerCase()}`);
+if (encounters.length !== 142 || new Set(encounters).size !== 142) throw new Error(`gs_enc_data.json: ${encounters.length} tables, expected 142 distinct`);
+
+/**
+ * The battle vocabularies (natures, types, egg groups, growth rates, evolution methods, move classes, ranges and flags,
+ * battle effects, hold effects, pockets): HeartGold's engine keeps Platinum's values under other names
+ * (EVO_FRIENDSHIP is EVO_LEVEL_HAPPINESS, MOVE_EFFECT_HIT is BATTLE_EFFECT_HIT), and the shared engine reads Platinum's
+ * names. So the records take Platinum's name for each value; each list's length is checked against HeartGold's own.
+ */
+const countOf = (path: string, prefix: string, skip: RegExp = /^$/) => dense(defines(path), prefix, skip).length;
+const enumCount = (path: string, name: string) => {
+  const body = new RegExp(`enum ${name} \\{([^}]*)\\}`).exec(read(hg, path))?.[1];
+  if (!body) throw new Error(`enum ${name} not found in ${path}`);
+  return body.split(',').filter((e) => e.replace(/\/\/.*$/gm, '').trim()).length;
+};
+const vocabulary = (key: keyof Pick<import('../../packages/importer/src/names.ts').NamesFile, 'natures' | 'types' | 'eggGroups' | 'expRates' | 'evolutionMethods' | 'moveClasses' | 'moveRanges' | 'moveFlags' | 'battleEffects' | 'holdEffects' | 'pockets'>, hgCount: number) => {
+  const list = plNames[key] as (string | null)[];
+  if (list.length !== hgCount) throw new Error(`${key}: Platinum has ${list.length}, HeartGold ${hgCount}`);
+  return list;
+};
+const rangeBits = [...defines('include/constants/moves.h')].filter(([n]) => n.startsWith('RANGE_')).map(([, v]) => v);
+const battleVocabulary = {
+  natures: vocabulary('natures', countOf('include/constants/pokemon.h', 'NATURE_', /^NATURE_NUM$/)),
+  types: vocabulary('types', countOf('include/constants/pokemon.h', 'TYPE_', /^TYPE_(NONE|MUL_\w+|FORESIGHT|ENDTABLE)$/)),
+  eggGroups: vocabulary('eggGroups', countOf('include/constants/pokemon.h', 'EGG_GROUP_', /^EGG_GROUPS_PER_MON$/)),
+  expRates: vocabulary('expRates', countOf('include/constants/pokemon.h', 'GROWTH_')),
+  evolutionMethods: vocabulary('evolutionMethods', enumCount('include/constants/pokemon.h', 'EvoMethod')),
+  moveClasses: vocabulary('moveClasses', countOf('include/constants/moves.h', 'CATEGORY_')),
+  // Range i ≥ 1 is bit i − 1: HeartGold's highest bit must have a Platinum name.
+  moveRanges: (() => {
+    const top = Math.log2(Math.max(...rangeBits)) + 1;
+    if (!plNames.moveRanges[top]) throw new Error(`moveRanges: HeartGold's bit ${top - 1} has no Platinum name`);
+    return plNames.moveRanges;
+  })(),
+  // The decomp names no move flags; the flags byte is the same u8 (the importer fails on a bit Platinum does not name).
+  moveFlags: plNames.moveFlags,
+  battleEffects: vocabulary('battleEffects', countOf('include/constants/move_effects.h', 'MOVE_EFFECT_')),
+  holdEffects: vocabulary('holdEffects', countOf('include/constants/items.h', 'HOLD_EFFECT_')),
+  pockets: vocabulary('pockets', countOf('include/constants/items.h', 'POCKET_', /^POCKET_BAG_VIEW_END$/)) as string[],
+};
+// Trainer message types: HeartGold's 0–19 are Platinum's 0–19 (TRMSG_INTRO is TRMSG_PRE_BATTLE); its TRMSG_WIN is 20.
+const hgTrmsg = defines('include/constants/trainers.h');
+const plTrmsg = new Map(plNames.trainerMessageTypes.flatMap(([start, ns]) => ns.map((n, i) => [start + i, n] as const)));
+const trainerMessageTypes = toRuns([...hgTrmsg].filter(([n]) => n.startsWith('TRMSG_')).map(([n, v]): [number, string] => {
+  const name = n === 'TRMSG_WIN' ? 'TRMSG_WIN' : plTrmsg.get(v);
+  if (!name) throw new Error(`${n} (${v}) has no Platinum message type`);
+  return [v, name];
+}));
 const weathers = toRuns(firstPerValue(defines('include/constants/weather.h'), 'WEATHER_'));
 const movementActions = toRuns(firstPerValue(defines('include/constants/movements.h'), 'MOVEMENT_'));
 
@@ -146,7 +221,9 @@ for (const f of readdirSync(join(pl, 'res/text'))) {
   for (const m of (JSON.parse(readFileSync(join(pl, 'res/text', f), 'utf8')) as { messages: { id?: string; en_US?: unknown }[] }).messages) if (m.id) plText.set(m.id, flat(m.en_US));
 }
 const uiTexts: Record<string, string | null> = {};
-const uiNames = [...new Set([...Object.keys(UI_TEXTS), ...menuTextNames()])].sort();
+// The battle's strings too (packages/battle messages.ts): the controller checks for every one when a battle starts.
+const battleNames = [...battleStringNames().map((n) => `BattleStrings_Text_${n}`), ...PARTY_STRINGS.map((n) => `BattleParty_Text_${n}`)];
+const uiNames = [...new Set([...Object.keys(UI_TEXTS), ...menuTextNames(), ...battleNames])].sort();
 for (const name of uiNames) {
   const t = plText.get(name);
   uiTexts[name] = (t === undefined ? undefined : hgByKey.get(key(t))) ?? null;
@@ -159,7 +236,15 @@ const names: HgssNamesFile = {
   flags,
   vars,
   species,
+  dataForms,
   items,
+  moves,
+  abilities,
+  trainers,
+  trainerClasses,
+  trainerMessageTypes,
+  encounters,
+  ...battleVocabulary,
   weathers,
   tileBehaviors,
   movementActions,

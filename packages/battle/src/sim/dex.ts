@@ -24,11 +24,11 @@ export const PASS_MOVE = 'opensinnohpass';
 export const ESCAPE_MOVE = 'opensinnohescape';
 
 /**
- * The ROM import's namespace: its species and moves must all map to the sim's (by decomp name, with the
- * renames below); an unknown one throws instead of becoming a custom entry. The listed species are not
- * Pokémon and never battle.
+ * The namespaces of the base games imported from a ROM (Platinum, HeartGold): their species and moves must all map to
+ * the sim's (by decomp name, with the renames below); an unknown one throws instead of becoming a custom entry. The
+ * listed species are not Pokémon and never battle.
  */
-const ROM_NAMESPACE = 'platinum';
+const ROM_NAMESPACES = new Set(['platinum', 'heartgold']);
 const ROM_NOT_POKEMON = new Set(['SPECIES_NONE', 'SPECIES_EGG', 'SPECIES_BAD_EGG']);
 
 /** Decomp names that Showdown's ids and aliases miss (ROM test: every ROM move maps). */
@@ -151,7 +151,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
   };
   const stats = (s: Record<keyof typeof STAT_KEYS, number>) => Object.fromEntries(Object.entries(STAT_KEYS).map(([k, v]) => [v, s[k as keyof typeof STAT_KEYS]]));
 
-  const fromRom = (id: Id) => id.startsWith(`${ROM_NAMESPACE}:`);
+  const fromRom = (id: Id) => ROM_NAMESPACES.has(id.slice(0, id.indexOf(':')));
   const Pokedex: Record<string, unknown> = {};
   const speciesIds = new Map<Id, string>();
   /** `species#form` → the sim forme, for forms that are formes in the sim. */

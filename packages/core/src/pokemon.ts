@@ -494,6 +494,10 @@ export function rollWildHeldItem(stats: SpeciesStats, rng: Rng, compoundEyes = f
 }
 
 /** A trainer's party member as imported (contracts `TrainerMon`; pid and OT id derived by the importer). */
+/** Decomp CreateNPCTrainerParty's PID low byte by the class gender (before HeartGold's override). */
+export const PID_GENDER_FEMALE = 0x78;
+export const PID_GENDER_MALE = 0x88;
+
 export interface TrainerMonData {
   species: Id;
   form?: number;
@@ -504,6 +508,8 @@ export interface TrainerMonData {
   otId: number;
   moves?: Id[];
   item?: Id;
+  /** 0.59.0. HeartGold's: 255, or 0 with Frustration (TrMon_FrustrationCheckAndSetFriendship). Absent: the species' base friendship. */
+  friendship?: number;
 }
 
 /**
@@ -511,7 +517,7 @@ export interface TrainerMonData {
  * held item. The DS sets no OT name or gender here (gender 0, male); the trainer's name stands in.
  */
 export function createTrainerPokemon(dex: Dex, m: TrainerMonData, trainerName: string, ball: Id): Pokemon {
-  return createPokemon(dex, {
+  const mon = createPokemon(dex, {
     species: m.species,
     form: m.form ?? 0,
     level: m.level,
@@ -524,6 +530,8 @@ export function createTrainerPokemon(dex: Dex, m: TrainerMonData, trainerName: s
     heldItem: m.item ?? null,
     ...(m.moves ? { moves: m.moves } : {}),
   });
+  if (m.friendship !== undefined) mon.friendship = m.friendship;
+  return mon;
 }
 
 /** Restores HP, status and PP (decomp HealAllPokemonInParty for one member). Eggs are left alone. */
@@ -732,16 +740,16 @@ export class Lcrng {
 
 /**
  * Decomp TrainerData_BuildParty: the PID of a trainer's party member (LCRNG seeded with ivScale + level +
- * species + trainer id, advanced once per trainer class id, then shifted and offset by the class gender:
- * 120 female, else 136), the OT id the following rolls give (Pokemon_InitWith, OTID_NOT_SHINY), and the
- * IVs: ivScale · 31 / 255 kept in a u8; below 32 it is every IV, else (ivScale > 263) Pokemon_InitWith
- * rolls random IVs, here the next two rolls of the same seeded stream.
+ * species + trainer id, advanced once per trainer class id, then shifted and offset by `pidGender`: the class
+ * gender's 120 female, else 136, or HeartGold's override of it), the OT id the following rolls give
+ * (Pokemon_InitWith, OTID_NOT_SHINY), and the IVs: ivScale · 31 / 255 kept in a u8; below 32 it is every IV,
+ * else (ivScale > 263) Pokemon_InitWith rolls random IVs, here the next two rolls of the same seeded stream.
  */
-export function trainerMonValues(o: { ivScale: number; level: number; species: number; trainer: number; trainerClass: number; female: boolean }): { pid: number; otId: number; ivs: number | Stats } {
+export function trainerMonValues(o: { ivScale: number; level: number; species: number; trainer: number; trainerClass: number; pidGender: number }): { pid: number; otId: number; ivs: number | Stats } {
   const rng = new Lcrng(o.ivScale + o.level + o.species + o.trainer);
   let rnd = rng.state;
   for (let i = 0; i < o.trainerClass; i++) rnd = rng.next();
-  const pid = u32(u32(rnd << 8) + (o.female ? 120 : 136));
+  const pid = u32(u32(rnd << 8) + o.pidGender);
   let otId: number;
   do otId = u32(rng.next() | (rng.next() << 16));
   while (isShiny(otId, pid));
