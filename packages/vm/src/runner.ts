@@ -54,6 +54,7 @@ import { hofHandlers } from './hof-ops.ts';
 import { villaHandlers } from './villa-ops.ts';
 import { journalHandlers } from './journal-ops.ts';
 import { tvHandlers } from './tv-ops.ts';
+import { HGSS_BANKS, HGSS_POCKET_NAMES, hgssHandlers } from './hgss-ops.ts';
 import { npcHandlers } from './npc-ops.ts';
 import { townFieldHandlers } from './town-field-ops.ts';
 import { checkRefOperands, RECORD_REF_KIND, type RecordRegistry } from './ref-operands.ts';
@@ -416,6 +417,19 @@ export class Runner implements ScriptRunner {
     this.ui.signpost = { kind, offset: SIGNPOST_HIDDEN, command: SIGNPOST_CMD.none };
   }
 
+  /** The base's namespace (its new game record's: `platinum`, `heartgold`, a fixture's). */
+  get ns(): string {
+    return newGameRecord(this.registries).id.split(':')[0]!;
+  }
+
+  /** A text bank shared ops name by Platinum's number, as the base's number (HeartGold's: hgss-ops.ts HGSS_BANKS). */
+  baseBank(platinum: number): number {
+    if (this.ns !== 'heartgold') return platinum;
+    const hg = HGSS_BANKS[platinum];
+    if (hg === undefined) throw new Error(`text bank ${platinum}: HeartGold's bank of this table is not mapped (hgss-ops.ts HGSS_BANKS)`);
+    return hg;
+  }
+
   /** Message `index` of text bank `bank` (pl_msg number). */
   bankText(bank: number, index: number): Id {
     const b = this.registries.textBanks.get(this.source('textBanks', bank)!)!;
@@ -734,6 +748,27 @@ export class Runner implements ScriptRunner {
     };
   }
 
+  /** The starters as a choice panel under `title` (d-pad and A, or a touch); `picked` gets the species chosen. */
+  chooseStarter(c: Context, title: string, picked: (species: ReturnType<Runner['starterOptions']>[number]) => void): Result {
+    const options = this.starterOptions();
+    const panel = { kind: 'choice' as const, title, options: options.map((s) => ({ id: s.id, label: s.name })), cursor: 0 };
+    this.ui.panel = panel;
+    return this.pause(c, (input) => {
+      let pick = -1;
+      if (input.touch && input.touch.screen !== 'main' && !this.lastTouch) pick = hitChoice(options.length, input.touch);
+      if (pick < 0) {
+        if (has(input.pressed, 'up') || has(input.pressed, 'left')) panel.cursor = Math.max(0, panel.cursor - 1);
+        else if (has(input.pressed, 'down') || has(input.pressed, 'right')) panel.cursor = Math.min(options.length - 1, panel.cursor + 1);
+        else if (has(input.pressed, 'a')) pick = panel.cursor;
+      }
+      if (pick < 0) return false;
+      panel.cursor = pick;
+      picked(options[pick]!);
+      this.ui.panel = { kind: 'idle', title: '' };
+      return true;
+    });
+  }
+
   starterOptions() {
     const list = [...this.registries.species.values()].filter((s) => s.starterSlot !== undefined).sort((a, b) => a.starterSlot! - b.starterSlot!);
     if (!list.length) throw new Error('no species with a starterSlot');
@@ -977,8 +1012,10 @@ export class Runner implements ScriptRunner {
       buffer_pocket_name: (t, _c, a) => {
         const pocket = this.val(t, a[1]);
         if (pocket >= POCKETS.length) throw new Error(`bad pocket ${pocket}`);
-        const rec = this.registries.texts.get(pocketNameText(pocket));
-        if (!rec) throw new Error(`buffer_pocket_name: no text ${pocketNameText(pocket)}`);
+        // HeartGold's pocket names are msg_0226 (message_format.c BufferPocketName), by its own bank number.
+        const id = this.ns === 'heartgold' ? this.bankText(HGSS_POCKET_NAMES, pocket) : pocketNameText(pocket);
+        const rec = this.registries.texts.get(id);
+        if (!rec) throw new Error(`buffer_pocket_name: no text ${id}`);
         t.slots[this.int(a[0])] = rec.text;
         return 'continue';
       },
@@ -997,28 +1034,12 @@ export class Runner implements ScriptRunner {
         setDest(t, a[1], item >= PLATES.first && item <= PLATES.last ? 1 : 0);
         return 'continue';
       },
-      start_choose_starter_scene: (t, c) => {
-        const options = this.starterOptions();
+      start_choose_starter_scene: (t, c) =>
         // The prompt the DS prints over the choice (decomp choose_starter_app.c: bank 360, entry 7).
-        const title = this.plainText(this.bankText(BANKS.chooseStarter, CHOOSE_STARTER_PROMPT));
-        const panel = { kind: 'choice' as const, title, options: options.map((s) => ({ id: s.id, label: s.name })), cursor: 0 };
-        this.ui.panel = panel;
-        return this.pause(c, (input) => {
-          let pick = -1;
-          if (input.touch && input.touch.screen !== 'main' && !this.lastTouch) pick = hitChoice(options.length, input.touch);
-          if (pick < 0) {
-            if (has(input.pressed, 'up') || has(input.pressed, 'left')) panel.cursor = Math.max(0, panel.cursor - 1);
-            else if (has(input.pressed, 'down') || has(input.pressed, 'right')) panel.cursor = Math.min(options.length - 1, panel.cursor + 1);
-            else if (has(input.pressed, 'a')) pick = panel.cursor;
-          }
-          if (pick < 0) return false;
-          panel.cursor = pick;
-          t.chosenStarter = options[pick]!.sourceIndex ?? null;
-          if (t.chosenStarter === null) throw new Error(`starter ${options[pick]!.id} has no sourceIndex`);
-          this.ui.panel = { kind: 'idle', title: '' };
-          return true;
-        });
-      },
+        this.chooseStarter(c, this.plainText(this.bankText(BANKS.chooseStarter, CHOOSE_STARTER_PROMPT)), (s) => {
+          t.chosenStarter = s.sourceIndex ?? null;
+          if (t.chosenStarter === null) throw new Error(`starter ${s.id} has no sourceIndex`);
+        }),
       save_chosen_starter: (t) => {
         if (t.chosenStarter === null) throw new Error('save_chosen_starter before start_choose_starter_scene');
         this.setVar(t, this.source('vars', NATIVE_VARS.PLAYER_STARTER)!, t.chosenStarter);
@@ -1077,6 +1098,7 @@ export class Runner implements ScriptRunner {
       ...villaHandlers(this),
       ...journalHandlers(this),
       ...tvHandlers(this),
+      ...hgssHandlers(this),
       ...npcHandlers(this),
       ...townFieldHandlers(this),
       ...appearanceHandlers(this),

@@ -118,7 +118,7 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
   const val = (t: Thread, a: Arg | undefined) => r.val(t, a);
   const int = (a: Arg | undefined) => r.int(a);
   const slot = (t: Thread, a: Arg | undefined, markup: string) => void (t.slots[int(a)] = markup);
-  const bank = (b: number, i: number) => r.textOf(r.bankText(b, i));
+  const bank = (b: number, i: number) => r.textOf(r.bankText(r.baseBank(b), i));
   /** A buffer op that sets its slot to message `index(operand 1)` of a bank (decomp SetArgFromArchive). */
   const bankBuffer =
     (b: number, index: (v: number) => number = (v) => v): Handler =>

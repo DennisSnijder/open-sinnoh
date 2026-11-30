@@ -67,6 +67,13 @@ export interface FieldHost {
    * with a step that leaves the tile.
    */
   partyFollowerMovement(movement: Id): void;
+  /**
+   * 0.60.0. HeartGold's FollowingPokemonMovement: one movement action (`jump_near_fast_east`) on the party follower,
+   * when one is out and shown; without one, nothing. Any action: one that takes it off its tile leaves the player's
+   * trail, and the follower is recalled to the player on their next step, as when a script moves the player. Drawn
+   * only, like `partyFollowerMovement`.
+   */
+  partyFollowerAction(action: string): void;
   lockAll(): void;
   releaseAll(): void;
   lockObject(target: number): void;

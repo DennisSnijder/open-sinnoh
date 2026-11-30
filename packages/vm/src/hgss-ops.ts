@@ -1,0 +1,154 @@
+/**
+ * HeartGold's own script commands on the path of its new game (docs/research/heartgold-1.md, H2): the ones with no
+ * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
+ * file and function are named per op. Shared ops run Platinum's handlers by name.
+ */
+import { dexOf, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
+import { createRandomPokemon, PARTY_SIZE } from '@opensinnoh/core';
+import { scoreCatch } from '@opensinnoh/services';
+import { HEARTGOLD_COMMANDS } from './commands.ts';
+import { NATIVE_VARS, type Handler, type Runner } from './runner.ts';
+
+/**
+ * The text banks shared ops read by Platinum's number (m1b-ops.ts M1B_BANKS) → HeartGold's bank of the same table
+ * (message_format.c Buffer*). A shared op that reads a bank missing here fails on HeartGold.
+ */
+export const HGSS_BANKS: Readonly<Record<number, number>> = {
+  12: 15, // ball seal names
+  13: 16, // ball seal names, plural
+  202: 34, // nature names
+  393: 223, // item names with an article
+  394: 224, // item names, plural
+  413: 238, // species names with an article
+  618: 729, // NPC trainer names
+  619: 730, // trainer class names
+  620: 731, // trainer class names with an article
+  624: 735, // type names
+  647: 750, // move names
+};
+
+/** Platinum's species-with-article bank (M1B_BANKS.speciesNameWithArticles), HeartGold's msg_0238 through HGSS_BANKS. */
+const SPECIES_WITH_ARTICLE = 413;
+/** The bag pocket names (message_format.c BufferPocketName: msg_0226), one per pocket in POCKET_* order. */
+export const HGSS_POCKET_NAMES = 226;
+
+/** constants/pokegear_card.h GEARCARD_MAP and GEARCARD_RADIO (bits of SavePokegear.registeredCards). */
+const GEARCARD = { map: 1, radio: 2 } as const;
+/** constants/phone_contacts.h NUM_PHONE_CONTACTS. */
+const PHONE_CONTACTS = 75;
+
+/** The starter app's messages (choose_starter_app.c, msg_0190): 0 asks which one the player takes. */
+const STARTER_APP = { bank: 190, prompt: 0 };
+/** choose_starter.c CreateStarter: the starters are level 5. */
+const STARTER_LEVEL = 5;
+
+export function hgssHandlers(r: Runner): Record<string, Handler> {
+  /** A shared handler, looked up when the command runs (the table is built after this one). */
+  const h = (op: string): Handler => r.handlers[op]!;
+  const pokegear = () => (r.state.pokegear ??= { cards: 0, contacts: [] });
+  return {
+    // scrcmd_c.c ScrCmd_ChooseStarter → choose_starter.c: the three Poké Balls on Elm's table (an app on the DS), drawn
+    // as the starter choice window. The one taken joins the party: level 5, random PID and IVs, the player as OT, a
+    // Poké Ball, met here; the Pokédex records it caught.
+    choose_starter: (_t, c) =>
+      r.chooseStarter(c, r.plainText(r.bankText(STARTER_APP.bank, STARTER_APP.prompt)), (s) => {
+        const state = r.state;
+        if (state.party.length >= PARTY_SIZE) throw new Error('choose_starter: the party is full');
+        const m = createRandomPokemon(dexOf(r.registries), r.rngSource(), {
+          species: s.id,
+          level: STARTER_LEVEL,
+          trainer: { otId: state.trainerId, otName: state.names.player, otGender: state.gender },
+          ball: pokeBallOf(r.registries),
+          met: { zone: state.player.zone, level: STARTER_LEVEL, date: null },
+          heldItem: null,
+        });
+        state.party.push(m);
+        // The first catch of a species scores (GameStats); a base without the record tables keeps none (as the world).
+        if (newGameRecord(r.registries).gameRecords) scoreCatch(state, r.registries, m.species);
+        else r.log.stub('game-records:none', 'this base has no game record tables (NewGame.gameRecords): records and the trainer score are not kept');
+        markCaught(state, r.registries, m);
+      }),
+    // scrcmd_party.c ScrCmd_GetPartyMonSpecies: Platinum's, with a var-or-value slot (0 for an egg).
+    hg_get_party_mon_species: (t, _c, a) => {
+      const slot = r.val(t, a[0]);
+      const m = r.state.party[slot];
+      if (!m) throw new Error(`hg_get_party_mon_species: no party slot ${slot}`);
+      const n = m.isEgg ? 0 : r.registries.species.get(m.species)?.sourceIndex;
+      if (n === undefined) throw new Error(`hg_get_party_mon_species: ${m.species} has no source index`);
+      r.setVar(t, r.ref(a[1], 'var'), n);
+      return 'continue';
+    },
+    // scrcmd_strbuf.c ScrCmd_BufferPartyMonSpeciesNameIndef → BufferBoxMonSpeciesNameWithArticle: the party Pokémon's
+    // species with its article ("a CYNDAQUIL"), from the species-with-article bank.
+    buffer_party_mon_species_name_indef: (t, _c, a) => {
+      const slot = r.val(t, a[1]);
+      const m = r.state.party[slot];
+      if (!m) throw new Error(`buffer_party_mon_species_name_indef: no party slot ${slot}`);
+      const n = r.registries.species.get(m.species)?.sourceIndex;
+      if (n === undefined) throw new Error(`buffer_party_mon_species_name_indef: ${m.species} has no source index`);
+      t.slots[r.int(a[0])] = r.textOf(r.bankText(r.baseBank(SPECIES_WITH_ARTICLE), n));
+      return 'continue';
+    },
+    // The Pokégear's registrations (scrcmd_c.c → save_pokegear.c): its cards and its phone book. The Pokégear itself
+    // opens in H5.
+    register_pokegear_card: (_t, _c, a) => {
+      const gear = pokegear();
+      const card = r.int(a[0]);
+      // SavePokegear_RegisterCard: the phone card (0, and any other number) clears the bits; map 1 and radio 2 set theirs.
+      gear.cards = card === GEARCARD.map || card === GEARCARD.radio ? gear.cards | card : 0;
+      return 'continue';
+    },
+    register_gear_number: (t, _c, a) => {
+      const n = r.val(t, a[0]) & 0xff;
+      if (n < PHONE_CONTACTS && !pokegear().contacts.includes(n)) pokegear().contacts.push(n);
+      return 'continue';
+    },
+    check_registered_phone_number: (t, _c, a) => {
+      const n = r.val(t, a[0]) & 0xff;
+      r.setVar(t, r.ref(a[1], 'var'), n < PHONE_CONTACTS && (r.state.pokegear?.contacts.includes(n) ?? false) ? 1 : 0);
+      return 'continue';
+    },
+    // scrcmd_c.c ScrCmd_SetStarterChoice → Save_VarsFlags_SetStarter: VAR_PLAYER_STARTER, as on Platinum.
+    set_starter_choice: (t, _c, a) => (r.setVar(t, r.source('vars', NATIVE_VARS.PLAYER_STARTER)!, r.val(t, a[0])), 'continue'),
+    // scrcmd_message.c ScrCmd_GenderMsgBox: NPCMsg with the male or the female message, by the player's gender.
+    gender_msg_box: (t, c, a) => h('message')(t, c, [r.state.gender === 'male' ? a[0]! : a[1]!]),
+    // scrcmd_sound.c ScrCmd_PlayFanfare: Platinum's, with a var-or-value sequence.
+    hg_play_fanfare: (t, c, a) => h('play_fanfare')(t, c, a),
+    // scrcmd_c.c ScrCmd_TouchscreenMenuHide / Show: the touch screen's menu buttons slide away and back while a
+    // script asks on the touch screen. One screen, no buttons to move: they do nothing and do not wait.
+    touchscreen_menu_hide: () => 'continue',
+    touchscreen_menu_show: () => 'continue',
+    // scrcmd_c.c ScrCmd_GetMenuChoice: the touch screen's YES/NO (0 yes, 1 no), drawn as the YES/NO window.
+    get_menu_choice: (t, c, a) => h('show_yes_no_menu')(t, c, a),
+    // scrcmd_c.c ScrCmd_GetFriendSprite: the other gender's player sprite (SPRITE_HEROINE for a boy, SPRITE_HERO for a
+    // girl), the sprite of the friend (Lyra or Ethan) in an object's sprite var.
+    get_friend_sprite: (t, _c, a) => {
+      const sprites = newGameRecord(r.registries).playerSprite;
+      const sprite = r.registries.sprites.get(r.state.gender === 'male' ? sprites.female : sprites.male);
+      if (sprite?.sourceIndex === undefined) throw new Error('get_friend_sprite: the player sprite has no source index');
+      r.setVar(t, r.ref(a[0], 'var'), sprite.sourceIndex);
+      return 'continue';
+    },
+    // scrcmd_c.c ScrCmd_609, the first command of most scenes: the following Pokémon's step is cut short and it
+    // stands on its tile. Ours is drawn only (world party-follower.ts): its step ends on its own and never holds a
+    // scene up, so the command changes nothing.
+    hg_cmd_609: () => 'continue',
+    // The following Pokémon's scene commands (scrcmd_c.c). On the DS it is a map object that scenes pause, place and
+    // move; ours is drawn only (world party-follower.ts, docs/decisions.md): it walks the player's trail, comes out
+    // on their next step after it joins, and holds no script up, so a scene plays the same with and without it.
+    // FollowingPokemonMovement plays its one action on the follower when it is out (FieldHost.partyFollowerAction).
+    following_pokemon_movement: (t, _c, a) => {
+      const action = HEARTGOLD_COMMANDS.movementActions[r.val(t, a[0])];
+      if (!action) throw new Error(`following_pokemon_movement: no movement action ${r.val(t, a[0])}`);
+      r.field.partyFollowerAction(action);
+      return 'continue';
+    },
+    // ToggleFollowingPokemonMovement pauses (1) or resumes (0) its following; WaitFollowingPokemonMovement waits for its
+    // movement; ScrCmd_605 puts it beside the player and ScrCmd_608 plays its coming out. Ours follows on its own
+    // rule and holds nothing up: these change nothing.
+    toggle_following_pokemon_movement: () => 'continue',
+    wait_following_pokemon_movement: () => 'continue',
+    hg_cmd_605: () => 'continue',
+    hg_cmd_608: () => 'continue',
+  };
+}

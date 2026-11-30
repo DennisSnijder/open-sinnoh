@@ -272,6 +272,12 @@ export interface GameState {
    * the slot). Saved so a load puts it back where it was; same schema (v15), absent in older saves.
    */
   partyFollower?: { x: number; z: number; facing: Facing; waiting: boolean } | null;
+  /**
+   * 0.60.0. HeartGold's Pokégear (save_pokegear.c SavePokegear): `cards` the registered cards' bits (GEARCARD_MAP 1,
+   * GEARCARD_RADIO 2; registering the phone card clears them) and `contacts` the phone book (PHONE_CONTACT_* numbers,
+   * in the order they were registered, each once). Absent until a script registers one; Platinum has none. Same schema (v24).
+   */
+  pokegear?: { cards: number; contacts: number[] };
   rng: PrngState;
   /**
    * The new-game seed (never changes). Seeds per-object streams, e.g. a wanderer's stream from (seed,

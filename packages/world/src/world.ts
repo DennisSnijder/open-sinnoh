@@ -2288,6 +2288,13 @@ export class FieldWorld implements OpenSinnohWorld {
     a.script = { steps, index: 0, done: 0 };
   }
 
+  partyFollowerAction(action: string): void {
+    if (!parseAction(action)) throw new Error(`world: unknown movement action ${action}`);
+    const a = this.pet.actor;
+    if (!a?.visible) return;
+    a.script = { steps: [{ op: action, count: 1 }], index: 0, done: 0 };
+  }
+
   /** Pauses the objects present now; objects added later by the script are not paused (decomp ScrCmd_LockAll). */
   lockAll(): void {
     this.locked = true;
