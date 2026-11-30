@@ -69,7 +69,11 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
       const b = game.snapshot().battle;
       if (!b) return void (open = null);
       if (!open) battles.push((open = { levels: [], species: [], music: [...started.slice(-3)] }));
-      for (const x of b.battlers) if (x.side === 'enemy' && !open.species.includes(x.species)) open.levels.push(x.level), open.species.push(x.species);
+      for (const x of b.battlers) {
+        if (x.side !== 'enemy' || open.species.includes(x.species)) continue;
+        open.levels.push(x.level);
+        open.species.push(x.species);
+      }
     };
     const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, repeat, beforeLine });
     return { game, result, battles, started };
