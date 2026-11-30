@@ -11979,6 +11979,14 @@
    "text": "Take a Bonus Orb\nwith that, too."
   },
   {
+   "id": "demo:pl_msg_00000543_00011",
+   "text": "Done! The {var 0} will\nbe waiting in your den."
+  },
+  {
+   "id": "demo:pl_msg_00000543_00012",
+   "text": "Your den is packed.\nThere is no room for more."
+  },
+  {
    "id": "demo:pl_msg_00000543_00013",
    "text": "The {var 0} went into\nthe sticker book."
   },

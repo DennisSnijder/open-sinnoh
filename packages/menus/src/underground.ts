@@ -52,7 +52,7 @@ function ugText(ctx: MenuContext) {
     /** UndergroundMenu_Print*Description: the CLOSE row's, or item n's (spheres and treasures share a run). */
     description(kind: Kind, id: number | null): string {
       if (kind === 'traps') return bank('TEXT_BANK_UNDERGROUND_TRAPS', id === null ? indexOf('TEXT_BANK_UNDERGROUND_TRAPS', 'UndergroundTraps_Text_CloseDescription') : indexOf('TEXT_BANK_UNDERGROUND_TRAPS', 'UndergroundTraps_Text_MoveTrapUpDescription') + id - 1);
-      if (kind === 'goods') return bank('TEXT_BANK_UNDERGROUND_GOODS', indexOf('TEXT_BANK_UNDERGROUND_GOODS', 'UndergroundGoods_Text_CloseDescription') + (id ?? 0));
+      if (kind === 'goods') return bank('TEXT_BANK_UNDERGROUND_GOODS', indexOf('TEXT_BANK_UNDERGROUND_GOODS', 'UndergroundGoods_Text_CloseDescription') + (id === null ? 0 : id - 1));
       return bank('TEXT_BANK_UNDERGROUND_ITEMS', id === null ? indexOf('TEXT_BANK_UNDERGROUND_ITEMS', 'UndergroundItems_Text_CloseDescription') : indexOf('TEXT_BANK_UNDERGROUND_ITEMS', 'UndergroundItems_Text_PrismSphereDescription') - 1 + id);
     },
     close: (kind: Kind) =>

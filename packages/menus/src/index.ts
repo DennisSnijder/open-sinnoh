@@ -41,8 +41,10 @@ import { contestPhotoScreen } from './contest/photo.ts';
 import { galleryDressUpScreen, galleryPhotoScreen } from './gallery.ts';
 import { capsuleEditorScreen } from './capsule-editor.ts';
 import { sealMartScreen } from './seal-mart.ts';
+import { decorMartScreen } from './decor-mart.ts';
 import { factoryScreen, hallBoardScreen } from './frontier.ts';
 import { slotsScreen } from './slots.ts';
+import { scratchOffScreen } from './scratch-off.ts';
 import { journalScreen } from './journal.ts';
 import { diplomaScreen } from './diploma.ts';
 import { townMapScreen } from './town-map.ts';
@@ -56,7 +58,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'start-menu':
       return new AppStack(startMenu(ctx), { app: 'start-menu' });
     case 'mart':
-      return new AppStack('seals' in request ? sealMartScreen(ctx, request) : martScreen(ctx, request), { app: 'mart' });
+      return new AppStack('seals' in request ? sealMartScreen(ctx, request) : 'goods' in request ? decorMartScreen(ctx, request) : martScreen(ctx, request), { app: 'mart' });
     case 'bag-select':
       return new AppStack(battleBagScreen(ctx, request), { app: 'bag-select', item: null, target: null });
     case 'party-select':
@@ -137,6 +139,8 @@ export const createApp: CreateApp = (request, deps) => {
       return new AppStack(hallBoardScreen(ctx, request), { app: 'hall-board', cell: request.cursor });
     case 'slots':
       return new AppStack(slotsScreen(ctx, request), { app: 'slots', coins: ctx.state.coins, streak: 0, rounds: 0 });
+    case 'scratch-off':
+      return new AppStack(scratchOffScreen(ctx, request), { app: 'scratch-off', won: [] });
     case 'castle':
       return new AppStack(castleScreen(ctx, request), { app: 'castle', party: request.party, opponents: request.opponents, unlocked: request.unlocked, slot: 0 });
     case 'arcade':

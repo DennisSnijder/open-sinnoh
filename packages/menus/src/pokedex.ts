@@ -342,7 +342,9 @@ function entryScreen(
   let time = AREA_TIME[dayPeriod(state.gameTime.now.hour)];
   let formCursor = 0;
   const isCaught = () => !!caughtEntry || state.pokedex.caught.includes(entry.species.id);
-  const enabled = (p: PokedexPageId) => (caughtEntry ? p === 'info' : p === 'size' || p === 'forms' ? isCaught() : p === 'area' ? !!map : true);
+  /** The FORMS page is there only after the Route 218 gate's upgrade (decomp PokedexSort_CanDetectForms: no button before). */
+  const formDetection = !!state.pokedex.formDetection;
+  const enabled = (p: PokedexPageId) => (caughtEntry ? p === 'info' : p === 'forms' ? formDetection && isCaught() : p === 'size' ? isCaught() : p === 'area' ? !!map : true);
   /** The forms and genders seen, as the forms page lists them (decomp formmain.c). */
   const formList = () => {
     const sprites = ctx.registries.pokemonSprites.get(entry.species.id);
@@ -434,7 +436,7 @@ function entryScreen(
       return {
         app: 'pokedex',
         screen: 'entry',
-        pages: PAGES.map((id) => ({ id, label: text.t(id), enabled: enabled(id) })),
+        pages: PAGES.filter((id) => id !== 'forms' || formDetection).map((id) => ({ id, label: text.t(id), enabled: enabled(id) })),
         page,
         species: entry.species.id,
         form: pic.form,

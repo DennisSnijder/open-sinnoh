@@ -7,9 +7,9 @@
  * window (decomp scrcmd_money.c).
  */
 import { JOURNAL_EVENT, journalEvent, journalMart } from '@opensinnoh/contracts';
-import { bySource, monGender, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, createUnderground, monGender, undergroundInitSeed, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, STORAGE_MODES, tvRibbon } from '@opensinnoh/contracts';
-import { addToGameRecord, cardStars, incrementTrainerScore, localDexCompleted, nationalDexCompleted } from '@opensinnoh/services';
+import { addToGameRecord, cardStars, decorStock, incrementTrainerScore, localDexCompleted, nationalDexCompleted } from '@opensinnoh/services';
 import { toPrintOps } from '@opensinnoh/text';
 import { formatNumber, PADDING_SPACES } from './m1b-ops.ts';
 import type { Handler, Runner } from './runner.ts';
@@ -136,6 +136,19 @@ export function m3aHandlers(r: Runner): Record<string, Handler> {
       const n = r.val(t, a[0]);
       const countVar = DEPARTMENT_STORE_MARTS.has(n) ? r.source('vars', DEPARTMENT_STORE_COUNTER)! : null;
       return openMart(c, martBy(n), countVar);
+    },
+    /**
+     * Decomp ScrCmd_PokeMartDecor: Shop_Start(MART_TYPE_DECOR) with VeilstoneDeptStoreDecorationStocks[martID]; both
+     * counters (MART_DECOR_ID_VEILSTONE_4F_UP, _DOWN) count purchases. The goods go to the save's Underground block (made
+     * here, as SaveData_GetUnderground has it from the start).
+     */
+    poke_mart_decor: (t, c, a) => {
+      const goods = r.val(t, a[0]);
+      decorStock(r.registries, goods);
+      createUnderground(r.state, undergroundInitSeed(r.clock(), r.state.trainerId));
+      const greeting = r.ui.message ? r.ui.message.printer.text() : null;
+      r.ui.message = null;
+      return r.openApp(c, { app: 'mart', goods, countVar: r.source('vars', DEPARTMENT_STORE_COUNTER)!, greeting }, () => {});
     },
     // Decomp ScrCmd_CloseMessageWithoutErasing: the printer stops, the box stays drawn until the next message (or the end of the script).
     close_message_without_erasing: () => 'continue',

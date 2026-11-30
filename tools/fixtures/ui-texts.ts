@@ -106,6 +106,8 @@ export const UI_TEXTS: Record<string, string> = {
       36: '{var 0} ({var 3}) costs\n{var 2} pt for {var 1}. Fine?',
       37: 'Sorry, you are short\non points.',
       38: '{var 0} pt',
+      11: 'Done! The {var 0} will\nbe waiting in your den.',
+      12: 'Your den is packed.\nThere is no room for more.',
       13: 'The {var 0} went into\nthe sticker book.',
       14: 'The sticker book has no room\nfor more of those.',
     }).map(([n, t]) => [`pl_msg_00000543_${String(n).padStart(5, '0')}`, t]),

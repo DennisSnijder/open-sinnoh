@@ -11,6 +11,7 @@
  *   entry (SomethingWrittenTotalScore … FlagsRegistered) or 0.
  * - vendors.c sUndergroundVendors (overlay 23): {u16 vendorType, u16 x, u16 z} × 20.
  * - traps.c Traps_SpawnRandomTrap's `traps` (overlay 23): u8 trap id × 26.
+ * - mart_items.h VeilstoneDeptStoreDecorationStocks (arm9): a pointer per MART_DECOR_ID to u16 good ids, 0xFFFF-ended.
  */
 import type { MiningObject, Model, SpherePrice, UndergroundBaseTables, UndergroundTables, UndergroundTrapTables } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -40,6 +41,25 @@ export interface UndergroundRegions {
   goods: Uint8Array;
   vendors: Uint8Array;
   spawnTraps: Uint8Array;
+  /** The decoration marts' pointers, and arm9 with its RAM address (the lists they point at). */
+  decorMarts: { pointers: Uint8Array; arm9: Uint8Array; ram: number };
+}
+
+/** The decoration marts' good lists (SHOP_ITEM_END-ended); each good must have a money price. */
+function readDecorMarts(t: UndergroundRegions['decorMarts'], money: (good: number) => number): number[][] {
+  const ptrs = new Reader(t.pointers);
+  const arm9 = new Reader(t.arm9);
+  return Array.from({ length: t.pointers.length / 4 }, (_, k) => {
+    const out: number[] = [];
+    for (let o = ptrs.u32(k * 4) - t.ram; ; o += 2) {
+      const good = arm9.u16(o);
+      if (good === 0xffff) break;
+      if (good < 1 || good >= GOODS || !money(good)) throw new Error(`decoration mart ${k}: good ${good} is not for sale`);
+      out.push(good);
+    }
+    if (!out.length) throw new Error(`decoration mart ${k}: no goods`);
+    return out;
+  });
 }
 
 const price = (b: Uint8Array, at: number): SpherePrice => {
@@ -98,6 +118,7 @@ export function readUndergroundTables(
   const fossils = new Reader(b.fossils);
   const goods = new Reader(b.goods);
   const vendors = new Reader(b.vendors);
+  const money = (good: number) => goods.u32(good * GOOD_SIZE + 16);
   return {
     zone: ids.zone,
     miningObjects: readMiningObjects(b.miningObjects, b.shapes),
@@ -116,7 +137,7 @@ export function readUndergroundTables(
       if (collision.some((c) => c > 1)) throw new Error(`good ${i}: collision ${collision.join(',')}`);
       const interact = goods.u32(o + 20);
       if (interact !== 0 && (interact < INTERACT.first || interact > INTERACT.last)) throw new Error(`good ${i}: interact message ${interact} outside the records' decoration messages`);
-      return { price: price(b.goods, o + 11), natDex: nat === 1, width, depth, collision, interact, prop: i === 0 ? null : ids.goodProp(i) };
+      return { price: price(b.goods, o + 11), money: money(i), natDex: nat === 1, width, depth, collision, interact, prop: i === 0 ? null : ids.goodProp(i) };
     }),
     vendors: Array.from({ length: VENDORS }, (_, i) => {
       const kind = VENDOR_KINDS[vendors.u16(i * 6)];
@@ -129,6 +150,7 @@ export function readUndergroundTables(
     sparkle: ids.sparkle,
     traps: ids.traps,
     base: ids.base,
+    decorMarts: readDecorMarts(b.decorMarts, money),
   };
 }
 

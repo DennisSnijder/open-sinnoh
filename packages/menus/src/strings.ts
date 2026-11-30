@@ -524,6 +524,9 @@ export const MENU_TEXT = {
   /** The seal mart (MART_TYPE_SEAL): {var 0} = the seal (plural for more than one). */
   martSealPlaced: shop(13),
   martSealFull: shop(14),
+  /** The decoration counter (MART_TYPE_DECOR): {var 0} = the good, sent to the goods PC; the goods PC is full. */
+  martGoodSent: shop(11),
+  martGoodsFull: shop(12),
 
   /** The Ball Capsule editor (decomp TEXT_BANK_UNK_0008). */
   capsuleEdit: capsule(0),

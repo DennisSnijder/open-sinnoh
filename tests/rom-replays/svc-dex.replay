@@ -3,9 +3,10 @@
 # list runs to Bidoof (13 rows, gaps blank); scroll by one, by a page (R) and back; open the caught Piplup
 # (info, area, size, forms), step to the seen-only Starly (its area; size refused), back to the list, search
 # A to Z (results, then CANCEL), quit. The checks of each beat are in the test drivers. Then Rowan's PC at
-# the PC rates the 3 seen species (Rowan's PC rating text by count).
+# the PC rates the 3 seen species (Rowan's PC rating text by count). The Pokédex has the Route 218 gate's upgrade
+# (formDetection), so its FORMS page shows.
 party 0 platinum:SPECIES_PIPLUP 5
-set state pokedex {"obtained":true,"national":false,"seen":["platinum:SPECIES_PIPLUP","platinum:SPECIES_STARLY","platinum:SPECIES_BIDOOF"],"caught":["platinum:SPECIES_PIPLUP"],"forms":{"platinum:SPECIES_PIPLUP":[{"form":0,"gender":"female"},{"form":0,"gender":"male"}]}}
+set state pokedex {"obtained":true,"national":false,"seen":["platinum:SPECIES_PIPLUP","platinum:SPECIES_STARLY","platinum:SPECIES_BIDOOF"],"caught":["platinum:SPECIES_PIPLUP"],"forms":{"platinum:SPECIES_PIPLUP":[{"form":0,"gender":"female"},{"form":0,"gender":"male"}]},"formDetection":true}
 warp platinum:MAP_HEADER_JUBILIFE_CITY_POKECENTER_1F 12 4 up
 until idle
 +1 press x

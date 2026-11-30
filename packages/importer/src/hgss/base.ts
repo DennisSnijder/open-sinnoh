@@ -81,7 +81,7 @@ const HEARTGOLD_OWN_TEXTS: Record<string, string> = {
   TrainerCard_Text_Format_MMDD20YY: '{var 3} {var 4}, 20{var 2}',
 };
 /** The menus' messages for Platinum's own systems, which HeartGold has none of (reported apart from the empty ones). */
-const PLATINUM_ONLY_TEXT = /^(Contest|ContestCommon|ContestResults|Lantern_Contest|Poffin|PoffinCase|PoffinCutscene|RowanIntro|Ribbon_|pl_msg_00000457_|pl_msg_00000464_|pl_msg_00000465_|pl_msg_00000542_|pl_msg_00000543_00013|Bag_Text_(Poffin|Open|Plant)|PartyMenu_Text_PromptCustomBall|PokemonSummary_Text_(Beauty|Coolness|Cuteness|Smartness|Toughness)Enhanced|PokemonSummary_Text_(EatsAnything|FavoriteFood|LabelSheen|LikesIt|NothingChanged|PokemonWontEatMore))/;
+const PLATINUM_ONLY_TEXT = /^(Contest|ContestCommon|ContestResults|Lantern_Contest|Poffin|PoffinCase|PoffinCutscene|RowanIntro|Ribbon_|pl_msg_00000457_|pl_msg_00000464_|pl_msg_00000465_|pl_msg_00000542_|pl_msg_00000543_0001[123]|Bag_Text_(Poffin|Open|Plant)|PartyMenu_Text_PromptCustomBall|PokemonSummary_Text_(Beauty|Coolness|Cuteness|Smartness|Toughness)Enhanced|PokemonSummary_Text_(EatsAnything|FavoriteFood|LabelSheen|LikesIt|NothingChanged|PokemonWontEatMore))/;
 /** start_menu.c sStartMenuActions: POKéGEAR's label. */
 const START_MENU_POKEGEAR = { bank: 196, msg: 14 };
 /** constants/badge.h BADGE_ZEPHYR … BADGE_EARTH. */

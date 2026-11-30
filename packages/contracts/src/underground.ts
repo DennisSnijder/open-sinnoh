@@ -39,6 +39,11 @@ export interface UndergroundTables {
   /** 0.37.0. Traps and the secret base. */
   traps: UndergroundTrapTables;
   base: UndergroundBaseTables;
+  /**
+   * 0.63.0. The Veilstone Department Store's decoration counters (mart_items.h VeilstoneDeptStoreDecorationStocks, by
+   * MART_DECOR_ID: 4F up, 4F down): the good ids each sells, in order (ScrCmd_PokeMartDecor; the mart request's `goods`).
+   */
+  decorMarts: number[][];
 }
 
 /**
@@ -47,9 +52,12 @@ export interface UndergroundTables {
  * message, 0 none) and its prop (AreaDataManager_GetMapPropModelID: the Underground area's prop list at the good id;
  * null in an import that did not convert it, the slice). Goods 1–5 are the PC by flag rank, 6 the boulder, 129–132 the
  * base entrances (north, south, west, east).
+ * 0.63.0: `money`, the price in money at the Veilstone Department Store's decoration counters (moneyPrice, 0 for the
+ * goods it does not sell).
  */
 export interface UndergroundGood {
   price: SpherePrice;
+  money: number;
   natDex: boolean;
   width: number;
   depth: number;

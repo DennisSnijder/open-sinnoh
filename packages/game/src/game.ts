@@ -88,7 +88,7 @@ import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm, type BattleMusic } from 
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { ModApps, type ModFileReader, type SandboxLoader } from './mod-apps.ts';
-import { clearGameSave, continueAtStart, saveScreenStep, startClearGame, type ClearPhase } from './clear-game.ts';
+import { clearGameSave, continueAtStart, formDetectionOfOldSave, saveScreenStep, startClearGame, type ClearPhase } from './clear-game.ts';
 
 export interface NewGameOptions {
   names: { player: string; rival: string };
@@ -1331,6 +1331,7 @@ export function createGame(options: GameOptions): Game {
       const next = cloneState(env.state);
       // The clear's save continues upstairs in the player's house, a map change (decomp FieldTask_LoadSavedGameMap).
       if (continueAtStart(registries, next)) entry = 'arrival';
+      formDetectionOfOldSave(registries, next);
       // Decomp GameStartLoadSave_Main: a changed clock starts the penalty and turns Sky Forme Shaymin back to Land.
       if (clockChanged(next.gameTime, clock())) shayminToLand(registries, next.party);
       updateGameTime(

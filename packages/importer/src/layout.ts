@@ -39,6 +39,7 @@ const GERMAN_PATHS: Readonly<Record<string, string>> = Object.fromEntries(
     ['/resource/eng/zukan/zukan.narc', 'zukan/zukan.narc'],
     ['/resource/eng/frontier_graphic/frontier_bg.narc', 'frontier_graphic/frontier_bg.narc'],
     ['/resource/eng/frontier_graphic/frontier_obj.narc', 'frontier_graphic/frontier_obj.narc'],
+    ['/resource/eng/scratch/scratch.narc', 'scratch/scratch.narc'],
   ].map(([us, de]) => [us, `/resource/ger/${de}`]),
 );
 

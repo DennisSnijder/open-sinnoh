@@ -1,0 +1,18 @@
+/*
+ * The Scratch-Off Cards (ui/scratch-off.ts): one canvas; the stylus scratches on it, and the cards, the card's button and
+ * YES / NO are invisible buttons over their art (the keys' cursor is drawn on the canvas, as the slots do).
+ */
+.scratch-scene .ds-scene-canvas { touch-action: none; cursor: crosshair; }
+.ds-scene-boxes > .scratch-name, .ds-scene-boxes > .scratch-center { display: flex; justify-content: center; align-items: center; line-height: 0; white-space: nowrap; pointer-events: none; }
+.ui-layer .scratch-scene .ds-scene-boxes > .scratch-target,
+.ui-layer .scratch-scene .ds-scene-boxes > .scratch-target:is(:hover, :focus-visible, .is-cursor) {
+  position: absolute; display: flex; justify-content: center; align-items: center; min-width: 0; min-height: 0; padding: 0;
+  border: 0; background: none; box-shadow: none; outline: none; line-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ui-layer .scratch-scene .ds-scene-boxes > .scratch-card.is-cursor { outline: calc(var(--k) * 2) solid #f8f8f8; outline-offset: calc(var(--k) * -2); }
+.ui-layer .scratch-scene .ds-scene-boxes > .scratch-target.scratch-yesno,
+.ui-layer .scratch-scene .ds-scene-boxes > .scratch-target.scratch-yesno:is(:hover, :focus-visible, .is-cursor) {
+  background: #f8f8f8; border: calc(var(--k) * 1) solid #505058; border-radius: calc(var(--k) * 3);
+}
+.ui-layer .scratch-scene .ds-scene-boxes > .scratch-target.scratch-yesno.is-cursor { border: calc(var(--k) * 2) solid #f05040; }
+.ui-layer .scratch-scene .ds-scene-boxes > .scratch-target::before { display: none; }
