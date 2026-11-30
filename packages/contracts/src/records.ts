@@ -1255,6 +1255,11 @@ export interface NewGame {
   gyms?: GymTables;
   spearPillar?: import('./story-scenes.ts').SpearPillarAssets;
   containment?: { prop: Id; loopFrames: number; openingFrames: number };
+  /**
+   * 0.60.0. HeartGold's starter balls on Elm's table (scrcmd_c.c ScrCmd_PlaceStarterBallsInElmsLab): the prop and
+   * where each ball goes (world units), the first `n` placed for the balls still on the table.
+   */
+  starterBalls?: { prop: Id; positions: [number, number, number][] };
   /** The Distortion World's shared overlay 9 tables (0.27.18; `distortion.ts`). Absent: no Distortion World. */
   distortionWorld?: DistortionWorldTables;
   /** 0.29.0. The berry patches' tables (decomp berry_patches.c). Absent: berry soil is inert (logged). */

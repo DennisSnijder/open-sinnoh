@@ -243,6 +243,8 @@ export class FieldWorld implements OpenSinnohWorld {
   private cameraPrev: Vec3 = [0, 0, 0];
   /** Door props animating or held open; an `open` stays until its `close` ends. Cleared by a map load. */
   private doors: DoorAnim[] = [];
+  /** Props scripts placed (loadMapProp), until the next map load. */
+  private scriptProps: { prop: Id; position: [number, number, number] }[] = [];
   /** `moveCamera` offset (decomp Camera_Move); kept until the next map load. */
   private cameraOffset: Vec3 = [0, 0, 0];
   /** Terrain-driven field effects (FieldView.effects) and the player avatar (walk/cycle/surf, HM tasks). */
@@ -817,6 +819,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.lastTile = `${x},${z}`;
     this.camera = null;
     this.doors = [];
+    this.scriptProps = [];
     const honey = newGameRecord(this.reg).specialEncounters?.honeyTrees;
     this.honey = honey ? { matrix: this.matrix.id, shakes: new HoneyTreeShakes(honeyTreePlacements(this.reg, this.matrix.id, honey, this.zone.id), this.matrix.width) } : null;
     this.honeyCell = null;
@@ -2245,6 +2248,7 @@ export class FieldWorld implements OpenSinnohWorld {
       props.push(...this.honey.shakes.view(honey.prop, clip, this.state.tick));
     }
     if (this.ug) props.push(...this.ug.props());
+    this.scriptProps.forEach((p, i) => props.push({ key: `script-${i}`, prop: p.prop, position: [...p.position], rotation: [0, 0, 0] }));
     if (props.length) view.props = props;
     const alpha = this.sweet?.alpha() ?? 0;
     if (alpha > 0) view.tint = { color: SWEET_SCENT_COLOR, alpha };
@@ -2286,6 +2290,11 @@ export class FieldWorld implements OpenSinnohWorld {
     // None out, or hidden under the player until their next step: nothing to see.
     if (!a?.visible) return;
     a.script = { steps, index: 0, done: 0 };
+  }
+
+  loadMapProp(prop: Id, position: [number, number, number]): void {
+    this.get('props', prop);
+    this.scriptProps.push({ prop, position: [...position] });
   }
 
   partyFollowerAction(action: string): void {

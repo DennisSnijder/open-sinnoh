@@ -111,6 +111,11 @@ const PLAYER_ROOM = { zone: 'MAP_NEW_BARK_PLAYER_HOUSE_2F', x: 6, z: 6 };
 const LOCATION_BANK = 279;
 /** The PC boxes' default names (msg_0024 messages 6–23; NUM_BOXES 18). */
 const BOX_NAMES = { bank: 24, first: 6, count: 18 };
+/**
+ * Elm's starter balls (scrcmd_c.c ScrCmd_PlaceStarterBallsInElmsLab): room build model 0x8D at three positions on the
+ * table (world units).
+ */
+const STARTER_BALLS = { model: 0x8d, positions: [[131, 0, 65], [141, 0, 65], [136, 0, 72]] as [number, number, number][] };
 /** Background event types (BgEvent.type): 2 is a hidden item (script_manager.c AllocAndFetchNearbyHiddenItems). */
 const BG_KINDS: BgEvent['kind'][] = ['interact', 'sign', 'hidden-item'];
 const BG_HIDDEN_ITEM = 2;
@@ -645,6 +650,8 @@ export async function importHeartGold(
     if (!sprites.some((s) => s.id === id && !('model' in s))) throw new HeartGoldImportError(`player sprite ${name} did not convert`);
     return id;
   };
+  const starterBall = propId('room', STARTER_BALLS.model);
+  if (!props.some((p) => p.id === starterBall)) throw new HeartGoldImportError(`the starter ball (room model ${STARTER_BALLS.model}) is no prop of Elm's lab`);
   // The new game starts in the player's bedroom, where Oak's intro leaves the player.
   const room = zoneIndex(PLAYER_ROOM.zone);
   const newGame: NewGame = {
@@ -672,6 +679,7 @@ export async function importHeartGold(
     }),
     pokeBall: battle.pokeBall,
     premierBall: battle.premierBall,
+    starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) },
   };
   // --- the title and Oak's intro ---
   const title = importHgssTitle(fs, ns);

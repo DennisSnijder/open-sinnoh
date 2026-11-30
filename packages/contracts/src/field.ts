@@ -74,6 +74,11 @@ export interface FieldHost {
    * only, like `partyFollowerMovement`.
    */
   partyFollowerAction(action: string): void;
+  /**
+   * 0.60.0. MapPropManager_LoadOne: a prop a script places at `position` (world units), drawn until the next map load
+   * (HeartGold's starter balls in Elm's lab). It does not collide.
+   */
+  loadMapProp(prop: Id, position: [number, number, number]): void;
   lockAll(): void;
   releaseAll(): void;
   lockObject(target: number): void;

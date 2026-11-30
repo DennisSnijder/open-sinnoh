@@ -32,6 +32,9 @@ const SPECIES_WITH_ARTICLE = 413;
 /** The bag pocket names (message_format.c BufferPocketName: msg_0226), one per pocket in POCKET_* order. */
 export const HGSS_POCKET_NAMES = 226;
 
+/** constants/flags.h: what takes balls off Elm's table (ScrCmd_PlaceStarterBallsInElmsLab). */
+const FLAG_GOT_TM51_FROM_FALKNER = 0x73;
+const FLAG_MET_PASSERBY_BOY = 0x99;
 /** constants/pokegear_card.h GEARCARD_MAP and GEARCARD_RADIO (bits of SavePokegear.registeredCards). */
 const GEARCARD = { map: 1, radio: 2 } as const;
 /** constants/phone_contacts.h NUM_PHONE_CONTACTS. */
@@ -106,6 +109,16 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     check_registered_phone_number: (t, _c, a) => {
       const n = r.val(t, a[0]) & 0xff;
       r.setVar(t, r.ref(a[1], 'var'), n < PHONE_CONTACTS && (r.state.pokegear?.contacts.includes(n) ?? false) ? 1 : 0);
+      return 'continue';
+    },
+    // scrcmd_c.c ScrCmd_PlaceStarterBallsInElmsLab: the balls still on Elm's table (none once Falkner gave TM51, one once
+    // the passer-by boy was met, two with a Pokémon in the party, else three), as props until the next map load.
+    place_starter_balls_in_elms_lab: () => {
+      const balls = newGameRecord(r.registries).starterBalls;
+      if (!balls) throw new Error('place_starter_balls_in_elms_lab: the base has no NewGame.starterBalls');
+      const flag = (n: number) => r.getFlag(r.source('flags', n)!);
+      const n = flag(FLAG_GOT_TM51_FROM_FALKNER) ? 0 : flag(FLAG_MET_PASSERBY_BOY) ? 1 : r.state.party.length > 0 ? 2 : 3;
+      for (const p of balls.positions.slice(0, n)) r.field.loadMapProp(balls.prop, p);
       return 'continue';
     },
     // scrcmd_c.c ScrCmd_SetStarterChoice → Save_VarsFlags_SetStarter: VAR_PLAYER_STARTER, as on Platinum.

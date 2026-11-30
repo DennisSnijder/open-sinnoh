@@ -331,6 +331,7 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     followerBubble: () => fail('follower talk'),
     partyFollowerMovement: () => fail('party follower movement'),
     partyFollowerAction: () => fail('party follower action'),
+    loadMapProp: () => fail('load map prop'),
   };
   return world;
 };
