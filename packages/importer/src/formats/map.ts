@@ -63,15 +63,23 @@ export interface LandData {
 export const PROP_SIZE = 48;
 
 export function readLandData(bytes: Uint8Array): LandData {
+  return readLandSections(bytes, 16);
+}
+
+/**
+ * The four sections (attributes, props, NSBMD, BDHC) whose u32 sizes lead the member, starting at `start`: 16 on
+ * Platinum; HeartGold puts its soundplate header and payload in between (hgss/formats.ts).
+ */
+export function readLandSections(bytes: Uint8Array, start: number): LandData {
   const r = new Reader(bytes);
   const attrSize = r.u32(0);
   const propsSize = r.u32(4);
   const modelSize = r.u32(8);
   const bdhcSize = r.u32(12);
   if (attrSize !== 0x800) throw new Error(`land data: attribute size ${attrSize}, expected 0x800`);
-  if (16 + attrSize + propsSize + modelSize + bdhcSize !== bytes.length) throw new Error('land data: section sizes do not add up to the member length');
-  const tiles = Array.from({ length: 1024 }, (_, i) => r.u16(16 + i * 2));
-  const po = 16 + attrSize;
+  if (start + attrSize + propsSize + modelSize + bdhcSize !== bytes.length) throw new Error('land data: section sizes do not add up to the member length');
+  const tiles = Array.from({ length: 1024 }, (_, i) => r.u16(start + i * 2));
+  const po = start + attrSize;
   // One chunk on the ROM has 2 stray bytes after its props; the game reads whole records only.
   const props: RawProp[] = [];
   for (let i = 0; i < Math.floor(propsSize / PROP_SIZE); i++) {
