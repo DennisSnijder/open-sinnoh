@@ -10,10 +10,10 @@ import { createBattle } from '@opensinnoh/battle';
 import type { PackData } from '@opensinnoh/core';
 import type { DeviceOptions } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, memoryDevice, runReplay, type ReplayResolver } from '@opensinnoh/game';
-import { importHgssFollowers, platinumSpeciesOf } from '@opensinnoh/importer';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { johtoSlice } from '../johto-rom.ts';
 import { romSlice } from '../rom.ts';
 
 const HGSS = process.env.OPENSINNOH_HGSS_ROM;
@@ -23,9 +23,9 @@ const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM || !HGSS)('follower talk with the HGSS add-on (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)', () => {
   let hgss: PackData;
-  beforeAll(async () => {
-    hgss = (await importHgssFollowers(new Uint8Array(readFileSync(HGSS!)), platinumSpeciesOf)).pack;
-  }, 300_000);
+  beforeAll(() => {
+    hgss = johtoSlice();
+  }, 60_000);
   const newGame = (seed: number, options: Partial<DeviceOptions>) =>
     createGame({ packs: [romSlice().pack, hgss], createWorld, createScriptRunner, createApp, createBattle, seed, log: new CountingStubLog(() => {}), device: memoryDevice(options), now: () => '2026-01-01T00:00:00.000Z' });
 

@@ -126,7 +126,7 @@ export function importFollowerTalk(fs: NitroFs, ns: string): { record: FollowerT
     });
     const path = `talk/emote_${k}.png`;
     assets.set(path, encodePng(64, 32, rgba));
-    sprites.push({ id: asId(`${ns}:SPRITE_EMOTE_${k}`), sourceIndex: EMOTES.texture + k, atlas: asId(`${ns}:${path}`), frameSize: 32, frameCount: 2, animations: still });
+    sprites.push({ id: asId(`${ns}:SPRITE_EMOTE_${k}`), atlas: asId(`${ns}:${path}`), frameSize: 32, frameCount: 2, animations: still });
   }
   if (emoteFrames.some((f) => f.frame > 1)) throw new HgssImportError('emote sequence: a frame past the two textures');
   const record: FollowerTalk = { id: asId(`${ns}:FOLLOWER_TALK`), rules, interactions, motions, messages, emotes: sprites.map((s) => s.id as Id), emoteFrames };

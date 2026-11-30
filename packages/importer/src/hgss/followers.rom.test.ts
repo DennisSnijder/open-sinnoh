@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HGSS_PLAYER_SPRITES, type BillboardSprite, type FollowerSprite, type FollowerTalk } from '@opensinnoh/contracts';
-import { importHgssFollowers, platinumSpeciesOf, type HgssFollowersResult } from './followers.ts';
+import { importHgssAddon, platinumSpeciesOf, type HgssAddonResult } from './followers.ts';
 
 const romPath = process.env.OPENSINNOH_HGSS_ROM;
 
 describe.skipIf(!romPath)('HGSS follower add-on import (OPENSINNOH_HGSS_ROM)', () => {
-  let r: HgssFollowersResult;
+  let r: HgssAddonResult;
   beforeAll(async () => {
-    r = await importHgssFollowers(new Uint8Array(readFileSync(romPath!)), platinumSpeciesOf);
+    r = await importHgssAddon(new Uint8Array(readFileSync(romPath!)), platinumSpeciesOf);
   }, 120_000);
 
   it('gives every species a set: 566 sets with forms and female sets, shiny sprites, 31 large', () => {

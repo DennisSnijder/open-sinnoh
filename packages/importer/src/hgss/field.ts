@@ -160,8 +160,6 @@ export interface HgssFieldContext {
   sequenceNumber: (name: string) => number;
   /** The trainers by number: their defeated flags. */
   trainerNumbers: readonly number[];
-  /** A zone's blackout spawn, if it is one. */
-  blackOut?: (zi: number, zid: Id) => Zone['blackOut'] | undefined;
   unknown: (kind: string, what: string) => void;
   onProgress: ImportProgress;
   assets: Map<string, Uint8Array>;
@@ -380,7 +378,6 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
     if (h.area >= areas.length) throw new HgssFieldError(`${zid}: area ${h.area} outside area data`);
     weatherValues.add(h.weather);
     if (h.encounters !== null && h.encounters >= ctx.encounterTables) throw new HgssFieldError(`${zid}: encounter table ${h.encounters} outside g_enc_data`);
-    const blackOut = ctx.blackOut?.(zi, zid);
     return [
       {
         id: zid,
@@ -396,7 +393,6 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
         flags: { bike: h.bike, running: h.running, escapeRope: h.escapeRope, fly: h.fly },
         battleBackground: ctx.battleBackground(h, zid),
         ...(h.encounters !== null ? { encounters: names.encounters(h.encounters) } : {}),
-        ...(blackOut ? { blackOut } : {}),
         mapScripts: { ...(init.onLoad ? { onLoad: init.onLoad } : {}), ...(init.onTransition ? { onTransition: init.onTransition } : {}), ...(init.onResume ? { onResume: init.onResume } : {}), onFrame },
         events: { bgs, objects, warps, coords },
       },

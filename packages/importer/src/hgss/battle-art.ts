@@ -76,6 +76,13 @@ export interface HgssBattleArt {
   assets: Map<string, Uint8Array>;
 }
 
+/** HeartGold's trainer pictures alone, in namespace `ns` (the `hgss` add-on's trainers draw them in Platinum's scene). */
+export function importHgssTrainerSprites(fs: NitroFs, classIds: Id[], ns: string): { trainerSprites: TrainerSprite[]; ui2d: Ui2dSheet[]; assets: Map<string, Uint8Array> } {
+  const sheets = new Sheets(ns);
+  const trainerSprites = importTrainerSprites(fs, classIds, sheets, { ns, front: '/a/0/5/8', back: '/a/0/0/6', backClasses: BACK_CLASSES, classPrefix: 'TRAINERCLASS_' });
+  return { trainerSprites, ui2d: sheets.records, assets: sheets.assets };
+}
+
 /** `speciesIds[i]`, `classIds[i]`: the ids of species and trainer class i. */
 export async function importHgssBattleArt(fs: NitroFs, speciesIds: Id[], classIds: Id[]): Promise<HgssBattleArt> {
   const arm9 = fs.arm9Code();

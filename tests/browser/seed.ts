@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { HGSS_ROMS, SUPPORTED_ROMS } from '@opensinnoh/nds';
-import { importHgssFollowers, platinumSpeciesOf } from '@opensinnoh/importer';
+import { importHgssAddon, platinumSpeciesOf } from '@opensinnoh/importer';
 import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
 import { HGSS_STAND_IN } from '../hgss-stand-in.ts';
@@ -120,13 +120,13 @@ let hgss: Promise<{ files: [string, Uint8Array][]; sha1: string; name: string }>
 
 /**
  * Seeds the HGSS asset pack (OPENSINNOH_HGSS_ROM) as the ROM page's add-on picker leaves it: the add-on's import,
- * made once per worker in Node (importer `importHgssFollowers`). Call after `seedRomImport`.
+ * made once per worker in Node (importer `importHgssAddon`). Call after `seedRomImport`.
  */
 export async function seedHgssAddon(page: Page): Promise<void> {
   const rom = process.env.OPENSINNOH_HGSS_ROM;
   if (!rom) throw new Error('seedHgssAddon: OPENSINNOH_HGSS_ROM is not set');
   hgss ??= (async () => {
-    const { pack, assets, rom: id } = await importHgssFollowers(new Uint8Array(readFileSync(rom)), platinumSpeciesOf);
+    const { pack, assets, rom: id } = await importHgssAddon(new Uint8Array(readFileSync(rom)), platinumSpeciesOf);
     const files: [string, Uint8Array][] = [[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(pack))], ...assets];
     return { files, sha1: Object.entries(HGSS_ROMS).find(([, r]) => r === id)![0], name: id.name };
   })();

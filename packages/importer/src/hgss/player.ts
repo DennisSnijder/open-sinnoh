@@ -67,7 +67,7 @@ export async function importHgssPlayer(fs: NitroFs, ns: string): Promise<{ sprit
     const animations = frameTableAnimations(readFrameSequence(mm[s.sequence]!), FRAME_SEQ_NAMES.indexOf(s.walkRun ? 'walk-and-run' : 'bike'), atlas, tables[s.table]!);
     const path = `player/${s.member}.png`;
     assets.set(path, encodePng(atlas.width, atlas.frameSize, atlas.rgba));
-    sprites.push({ id: asId(s.id), sourceIndex: s.member, atlas: asId(`${ns}:${path}`), frameSize: atlas.frameSize, frameCount: atlas.frameCount, animations });
+    sprites.push({ id: asId(s.id), atlas: asId(`${ns}:${path}`), frameSize: atlas.frameSize, frameCount: atlas.frameCount, animations });
   }
   return { sprites, assets };
 }

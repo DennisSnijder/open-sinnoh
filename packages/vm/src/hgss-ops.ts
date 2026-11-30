@@ -182,6 +182,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // girl), the sprite of the friend (Lyra or Ethan) in an object's sprite var.
     get_friend_sprite: (t, _c, a) => {
       const sprites = r.tables().playerSprite;
+      if (!sprites) throw new Error(`get_friend_sprite: ${r.game.ns}'s tables have no playerSprite`);
       const sprite = r.registries.sprites.get(r.state.gender === 'male' ? sprites.female : sprites.male);
       if (sprite?.sourceIndex === undefined) throw new Error('get_friend_sprite: the player sprite has no source index');
       r.setVar(t, r.ref(a[0], 'var'), sprite.sourceIndex);
