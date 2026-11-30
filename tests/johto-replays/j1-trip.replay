@@ -183,11 +183,11 @@ until idle
 +0 wild battle
 +0 time 07:00
 until wild platinum:SPECIES_SENTRET left right 6000
-battle auto
+battle auto 9000
 until idle
 +0 time 21:00
 until wild platinum:SPECIES_HOOTHOOT left right 6000
-battle auto
+battle auto 9000
 until idle
 +0 wild flee
 +0 time 12:00
@@ -397,7 +397,7 @@ until message 600
 +0 release up
 advance text 3000
 until battle 600
-battle auto
+battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_YOUNGSTER_JOEY won
 +1 press up
@@ -405,6 +405,321 @@ until message 600
 +0 release up
 advance text 3000
 until battle 600
-battle auto
+battle auto 9000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_YOUNGSTER_MIKEY won
++0 press left
+until position 551 327 600
++0 release left
+until idle
++0 press up
+until position 551 315 600
++0 release up
+until idle
++0 press left
+until position 548 315 600
++0 release left
+until idle
++0 press up
+until position 548 307 600
++0 release up
+until idle
++0 press left
+until position 547 307 600
++0 release left
+until idle
++0 press up
+until position 547 301 600
++0 release up
+until idle
++0 press right
+until position 551 301 600
++0 release right
+until idle
+# Don, the bug catcher, spots the player walking north
++1 press up
+until message 600
++0 release up
+advance text 3000
+until battle 600
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_BUG_CATCHER_DON won
++0 assert battles trainer 3
+# the edge of what is open: the road to Route 31 turns the player back
++0 press up
+until position 551 293 600
++0 release up
+until idle
++0 press right
+until position 553 293 600
++0 release right
+until idle
++0 press up
+until position 553 290 600
++0 release up
+until idle
++0 press left
+until position 551 290 600
++0 release left
+until idle
++1 press up
+until message 300
++0 release up
++0 assert text johto:Text_RoadClosed 0
+advance message
+until idle
++0 assert position hgss:MAP_ROUTE_30 551 289
++0 reload
+# home: back through Cherrygrove and Route 29 to New Bark's shore, and the boat to Canalave
++0 press down
+until position 551 291 600
++0 release down
+until idle
++0 press right
+until position 553 291 600
++0 release right
+until idle
++0 press down
+until position 553 302 600
++0 release down
+until idle
++0 press left
+until position 547 302 600
++0 release left
+until idle
++0 press down
+until position 547 310 600
++0 release down
+until idle
++0 press right
+until position 548 310 600
++0 release right
+until idle
++0 press down
+until position 548 322 600
++0 release down
+until idle
++0 press right
+until position 550 322 600
++0 release right
+until idle
++0 press down
+until position 550 327 600
++0 release down
+until idle
++0 press right
+until position 552 327 600
++0 release right
+until idle
++0 press down
+until position 552 339 600
++0 release down
+until idle
++0 press right
+until position 553 339 600
++0 release right
+until idle
++0 press down
+until position 553 343 600
++0 release down
+until idle
++0 press right
+until position 559 343 600
++0 release right
+until idle
++0 press down
+until position 559 376 600
++0 release down
+until idle
++0 press left
+until position 551 376 600
++0 release left
+until idle
++0 press down
+until position 551 383 600
++0 release down
+until idle
++0 press left
+until position 548 383 600
++0 release left
+until idle
++0 press down
+until position 548 394 600
++0 release down
+until idle
++0 press right
+until position 550 394 600
++0 release right
+until idle
++0 press down
+until position 550 395 600
++0 release down
+until idle
++0 press right
+until position 555 395 600
++0 release right
+until idle
++0 press down
+until position 555 396 600
++0 release down
+until idle
++0 press right
+until position 561 396 600
++0 release right
+until idle
++0 press down
+until position 561 398 600
++0 release down
+until idle
++0 press right
+until position 562 398 600
++0 release right
+until idle
++0 press down
+until position 562 400 600
++0 release down
+until idle
++0 press right
+until position 570 400 600
++0 release right
+until idle
++0 press down
+until position 570 401 600
++0 release down
+until idle
++0 press right
+until position 576 401 600
++0 release right
+until idle
++0 press down
+until position 576 402 600
++0 release down
+until idle
++0 press right
+until position 594 402 600
++0 release right
+until idle
++0 press up
+until position 594 398 600
++0 release up
+until idle
++0 press right
+until position 603 398 600
++0 release right
+until idle
++0 press up
+until position 603 397 600
++0 release up
+until idle
++0 press right
+until position 604 397 600
++0 release right
+until idle
++0 press up
+until position 604 394 600
++0 release up
+until idle
++0 press right
+until position 614 394 600
++0 release right
+until idle
++0 press down
+until position 614 396 600
++0 release down
+until idle
++0 press right
+until position 618 396 600
++0 release right
+until idle
++0 press down
+until position 618 398 600
++0 release down
+until idle
++0 press right
+until position 638 398 600
++0 release right
+until idle
++0 press down
+until position 638 403 600
++0 release down
+until idle
++0 press left
+until position 637 403 600
++0 release left
+until idle
++0 press down
+until position 637 406 600
++0 release down
+until idle
++0 press left
+until position 633 406 600
++0 release left
+until idle
++0 press down
+until position 633 411 600
++0 release down
+until idle
++0 press right
+until position 642 411 600
++0 release right
+until idle
++0 press up
+until position 642 408 600
++0 release up
+until idle
++0 press right
+until position 652 408 600
++0 release right
+until idle
++0 press up
+until position 652 401 600
++0 release up
+until idle
++0 press right
+until position 662 401 600
++0 release right
+until idle
++0 press up
+until position 662 400 600
++0 release up
+until idle
++0 press right
+until position 682 400 600
++0 release right
+until idle
++0 press down
+until position 682 401 600
++0 release down
+until idle
++0 press right
+until position 695 401 600
++0 release right
+until idle
++0 press up
+until position 695 400 600
++0 release up
+until idle
++0 press right
+until position 699 400 600
++0 release right
+until idle
++0 assert map hgss:MAP_NEW_BARK
++1 press right
++2 release right
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text johto:Text_NewBarkSailorAsk 0
++1 press a
++1 release a
+until message
++0 assert text johto:Text_NewBarkSailorAboard 0
+advance message
+until message 3000
++0 assert text johto:Text_CanalaveHome 0
+advance message
+until idle
++0 assert position platinum:MAP_HEADER_CANALAVE_CITY 44 751
++0 assert facing player left
