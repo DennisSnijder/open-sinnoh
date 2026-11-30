@@ -66,7 +66,6 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
   'cp10.replay': {
   },
   'cp11.replay': {
-    'stub:turn_on_pokedex_form_detection': ALL,
   },
   'cp12.replay': {
   },
@@ -82,7 +81,7 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
   // M5b branches.
   'm5-rival-pastoria-turtwig.replay': {},
   'm5-valor-lakefront-chimchar.replay': {},
-  'm5-canalave-chimchar.replay': { 'stub:turn_on_pokedex_form_detection': ALL },
+  'm5-canalave-chimchar.replay': {},
   'm5-library-lucas.replay': {},
   'm5-lake-verity-lucas.replay': { 'anim:cry-mod:9': ALL },
   'm5-lake-acuity-turtwig.replay': {},

@@ -227,7 +227,8 @@ const stateV11Fields: Record<string, Schema> = {
   schemaVersion: lit(11),
   party: arr(POKEMON_V11_SCHEMA),
   boxes: arr(obj({ name: str(), wallpaper: int(0, 255), slots: arr(nullable(POKEMON_V11_SCHEMA)) })),
-  pokedex: obj({ obtained: bool, national: bool, seen: arr(ref('species')), caught: arr(ref('species')), forms: dict(ref('species'), arr(seenForm)) }),
+  // 0.65.0: formDetection (optional; older saves have it off, as the DS's).
+  pokedex: obj({ obtained: bool, national: bool, seen: arr(ref('species')), caught: arr(ref('species')), forms: dict(ref('species'), arr(seenForm)), formDetection: opt(lit(true)) }),
   daycare: daycareOf(POKEMON_V11_SCHEMA),
 };
 

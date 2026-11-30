@@ -198,6 +198,7 @@ describe('Pokédex entry (decomp infomain.c, ov21_021E29DC.c)', () => {
   it('a caught species shows its category, types, height, weight and description; every page opens', () => {
     const state = fresh([], [MOSSGROVE]);
     state.party.push(setupPokemon(state, registries, 0, MOSSGROVE, 20));
+    state.pokedex.formDetection = true;
     const app = openDex(state);
     press(app, 'down', 'a');
     const v = entry(app);
@@ -233,9 +234,22 @@ describe('Pokédex entry (decomp infomain.c, ov21_021E29DC.c)', () => {
     expect(entry(app).cry).toBe('CALL');
   });
 
+  it('before the Route 218 gate\'s upgrade (formDetection) there is no FORMS page: R goes from SIZE to INFO', () => {
+    const state = fresh([], [MOSSGROVE]);
+    const app = openDex(state);
+    press(app, 'down', 'a');
+    expect(entry(app).pages.map((p) => p.id)).toEqual(['info', 'area', 'cry', 'size']);
+    tap(app, 'page:3');
+    press(app, 'r');
+    expect(entry(app).page).toBe('info');
+    tap(app, 'page:4');
+    expect(entry(app).page).toBe('info');
+  });
+
   it('the forms page lists the genders seen, first seen first (GameState v9); one picture per distinct sprite', () => {
     const s = fresh([], [MOSSGROVE]);
     s.pokedex.forms[MOSSGROVE] = [{ form: 0, gender: 'female' }, { form: 0, gender: 'male' }, { form: 0, gender: 'female' }];
+    s.pokedex.formDetection = true;
     const app = openDex(s);
     press(app, 'down', 'a');
     expect(entry(app).species).toBe(MOSSGROVE);

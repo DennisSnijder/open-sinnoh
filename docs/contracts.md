@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.65.0 (on 0.64.0; same schema v24, an optional field): `GameState.pokedex.formDetection?` (the Route 218 gate's upgrade, `turn_on_pokedex_form_detection`): the Pokédex entry's FORMS page is listed and opens only once it is set.
 - 0.64.0 (on 0.63.0; same schema v24; importer platinum-117): the Battle Frontier's Scratch-Off Cards: `NewGame.scratchOff` (`ScratchOffTables`: the berries and the Nugget), the app request `scratch-off` (`ScratchOffRequest`, a seed), its result (`ScratchOffResult`: each card's prize) and `ScratchOffView`; `SCRATCH_OFF`.
 - 0.63.0 (on 0.62.1; same schema v24; importer platinum-116): the decoration counters (ScrCmd_PokeMartDecor): `UndergroundTables.decorMarts` (each counter's goods), `UndergroundGood.money` (the money price), the mart request `{ goods, countVar, greeting }` and `MartView.goods?`.
 - 0.62.1 (on 0.62.0; same schema v24): `BattlerView.mosaic?` (the battler picture's mosaic in px, Forecast's and Flower Gift's form change).

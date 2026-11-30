@@ -196,8 +196,8 @@ export const REAL_M5 = {
     'init_persisted_map_features_for_pastoria_gym', 'press_pastoria_gym_button', 'init_persisted_map_features_for_canalave_gym',
     // scenes: the boat, the library explosion, Iron Island staging (Riley's collision)
     'play_boat_cutscene', 'scr_cmd_29f', 'start_library_tv', 'scr_cmd_2b6',
-    // Route 214's gate (the Unown count)
-    'get_unown_forms_seen_count',
+    // Route 214's gate (the Unown count); Route 218's gate (the Pokédex's FORMS page)
+    'get_unown_forms_seen_count', 'turn_on_pokedex_form_detection',
   ],
   M5c: [
     // Galactic HQ and Spear Pillar

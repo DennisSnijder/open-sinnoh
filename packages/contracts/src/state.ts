@@ -290,9 +290,10 @@ export interface GameState {
   /**
    * Seen and caught species (decomp Pokedex), in the order first seen/caught; caught ⊆ seen. `forms`
    * (v11): per seen species, the forms and genders seen, in order (absent when seen without a Pokémon,
-   * e.g. `set_species_seen`).
+   * e.g. `set_species_seen`). 0.65.0: `formDetection`, the Route 218 gate's upgrade (decomp canDetectForms,
+   * `turn_on_pokedex_form_detection`): the entry's FORMS page shows from then on (absent before).
    */
-  pokedex: { obtained: boolean; national: boolean; seen: Id[]; caught: Id[]; forms: Record<Id, SeenForm[]> };
+  pokedex: { obtained: boolean; national: boolean; seen: Id[]; caught: Id[]; forms: Record<Id, SeenForm[]>; formDetection?: true };
   poketch: PoketchState;
   playerState: 'walk' | 'cycle' | 'surf';
   /** Bike gear (decomp PlayerData cycling gear): 0 = slow, 1 = fast. Kept while walking, as on the DS. */

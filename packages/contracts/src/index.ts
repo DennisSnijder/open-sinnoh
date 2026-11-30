@@ -26,5 +26,5 @@ export * from './tv.ts';
 
 export * from './anim-script.ts';
 
-export const CONTRACTS_VERSION = '0.64.0';
+export const CONTRACTS_VERSION = '0.65.0';
 

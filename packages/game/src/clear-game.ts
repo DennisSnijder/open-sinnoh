@@ -69,6 +69,18 @@ export function clearGameSave(registries: Registries, state: GameState, clock: C
 }
 
 /**
+ * 0.65.0: a save made past the Route 218 gate before `pokedex.formDetection` was kept (its scene does not play again)
+ * gets it on load: the gate's script sets VAR_ROUTE_218_GATE_TO_CANALAVE_CITY_STATE to 1 right after
+ * `turn_on_pokedex_form_detection`. A pack without the var (the fixture) has no gate.
+ */
+export function formDetectionOfOldSave(registries: Registries, state: GameState): void {
+  const id = `${nsOf(registries)}:VAR_ROUTE_218_GATE_TO_CANALAVE_CITY_STATE` as Id;
+  const def = registries.vars.get(id);
+  if (!def || state.pokedex.formDetection) return;
+  if ((state.vars[id] ?? def.initial) >= 1) state.pokedex.formDetection = true;
+}
+
+/**
  * Decomp FieldTask_LoadSavedGameMap: a save with the Communication Club flag (the clear's) continues at the
  * special location, the flag cleared, the map's objects created afresh. Returns whether it did.
  */

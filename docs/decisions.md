@@ -952,6 +952,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Game records:** RECORD_STEPS counts when a player step starts, at the decomp's PlayerAvatar_IncrementStepsRecord sites
   (not forced slides, bumps, bike coasting, overworld ledge jumps or the fourth gear's ramp). RECORD_EGGS_HATCHED and
   score event 15 count when the field step starts a hatch (Field_UpdateDaycare), before the scene.
+- **The Pokédex's FORMS page** waits for the Route 218 gate's upgrade, as on the DS: `pokedex.formDetection` is an
+  optional save field (absent is off), so no schema bump. A save made past the gate before the field existed would never
+  see the scene again, so a load sets it when `VAR_ROUTE_218_GATE_TO_CANALAVE_CITY_STATE` is 1 (the gate's script sets
+  that var right after the upgrade).
 - **The Scratch-Off Cards** run as on the DS on the app's own LCRNG (seeded by one draw of the main stream, as the slots
   are): each card's deal makes the DS's draws in its order, the 30 failed tries of the two leftover loop turns included.
   The stylus samples a frame's point and points every 2 px back to the last one (the DS samples the touch pad several
