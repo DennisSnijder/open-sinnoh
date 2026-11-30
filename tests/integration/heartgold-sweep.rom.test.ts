@@ -19,7 +19,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold zone sweep (OPENSINNOH_HGSS_ROM)', () => {
     console.log(sweepSummary(r));
     expect(r.zones).toMatchObject({ registry: 540, swept: 540, exempt: 0 });
     expect(r.results.filter((z) => !z.ok).map((z) => `${z.zone}: ${z.error}`)).toEqual([]);
-    expect(Object.keys(r.unknownOps).filter((op) => HEARTGOLD_COMMANDS.byName.get(op)?.shared ?? true)).toEqual([]);
+    expect(Object.keys(r.unknownOps).filter((op) => HEARTGOLD_COMMANDS.byName.get(op)?.shared !== undefined || !HEARTGOLD_COMMANDS.byName.has(op))).toEqual([]);
     expect(badArrivals(r.results)).toEqual([]);
     expect(r.unknownMovementTypes).toEqual({});
   }, 120_000);

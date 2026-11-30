@@ -71,13 +71,14 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         else r.log.stub('game-records:none', 'this base has no game record tables (NewGame.gameRecords): records and the trainer score are not kept');
         markCaught(state, r.registries, m);
       }),
-    // scrcmd_party.c ScrCmd_GetPartyMonSpecies: Platinum's, with a var-or-value slot (0 for an egg).
+    // scrcmd_party.c ScrCmd_GetPartyMonSpecies: Platinum's, with a var-or-value slot (0 for an egg). An empty slot of the
+    // six reads the party's cleared data, SPECIES_NONE (Party_GetMonByIndex asserts only the slot < 6).
     hg_get_party_mon_species: (t, _c, a) => {
       const slot = r.val(t, a[0]);
+      if (slot >= PARTY_SIZE) throw new Error(`hg_get_party_mon_species: no party slot ${slot}`);
       const m = r.state.party[slot];
-      if (!m) throw new Error(`hg_get_party_mon_species: no party slot ${slot}`);
-      const n = m.isEgg ? 0 : r.registries.species.get(m.species)?.sourceIndex;
-      if (n === undefined) throw new Error(`hg_get_party_mon_species: ${m.species} has no source index`);
+      const n = !m || m.isEgg ? 0 : r.registries.species.get(m.species)?.sourceIndex;
+      if (n === undefined) throw new Error(`hg_get_party_mon_species: ${m!.species} has no source index`);
       r.setVar(t, r.ref(a[1], 'var'), n);
       return 'continue';
     },
