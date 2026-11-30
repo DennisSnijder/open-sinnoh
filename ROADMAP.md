@@ -120,7 +120,9 @@ Lantern of Mossbrook*, played from the ROM page.
   - Done: **H1, New Bark Town.** The HeartGold US ROM imports as the base `heartgold`; the app asks which game to play
     when two are imported; New Bark and its houses walk with their map, collision, doors, NPCs and day and night music.
     A preview behind `?heartgold` until it is playable.
-  - Next: H2, the scripts and the new game (Oak's intro, the starter).
+  - H2, the scripts and the new game: done, the screens: HeartGold's title (Ho-Oh, its sparkles and the camera's
+    flight) and Oak's intro to the bedroom. Next: the scripts, New Bark's story and the starter; the title's texture
+    patterns and Ho-Oh's cry.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
 - **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the

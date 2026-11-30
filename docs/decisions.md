@@ -150,9 +150,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **HeartGold before its scripts** (H1): objects keep their native script id (`ObjectEvent.script`); talking to one
   logs once and counts (`script:not-decoded`), bg and coord events, map scripts and tile interactions wait for H2. The
   new game's flags come from its init script (scr_seq_0149, a straight list of SetFlag: read by a tiny reader that
-  fails on anything else), so the people scenes hide start hidden. NEW GAME starts at once (`NewGame.intro: 'none'`)
-  until Oak's intro (H2). Sequences carry no `sourceIndex`: the engine plays its own sounds by Platinum's numbers,
+  fails on anything else), so the people scenes hide start hidden. Sequences carry no `sourceIndex`: the engine plays its own sounds by Platinum's numbers,
   which mean other HeartGold sounds, so those lookups miss (logged, counted) instead of playing the wrong sound.
+- **HeartGold's title and Oak's intro** (H2's screens): one full-bleed screen each, as Platinum's. The title is Ho-Oh's
+  scene (its sky is part of the model), its sparkles as `TitleScreen.effects`, and the camera's looped flight
+  (`TitleModel.path`, the decomp's script: hold, then 5 units a frame per axis); the model is drawn at the origin with
+  the DS's (30, 95, 0) moved into the camera. Our wordmark replaces the logo, as on Platinum. Ho-Oh blends nodes (SBC
+  NODEMIX), so g3d reads the envelope table and writes weighted glTF skins at the DS's rest pose; Platinum's models have
+  none, so its import is unchanged. Not played yet (in the report): Ho-Oh's texture patterns and material colours and
+  the sparkles' twinkle, and Ho-Oh's cry (no cries until H3).
+- **Oak's intro** (`NewGame.intro: 'oak'`, menus `oak-intro.ts`): a headless model beside Rowan's, drawn by the same
+  scene with the base's `intro/*` sheets. On one screen: no CONTROL INFO (as Rowan's), the topic menu and YES/NO are
+  choice windows, the gender's two frames replace Oak (the DS's lower screen), and Marill is its OBJ sprite with its
+  animations. The time of day's words read the device's clock. HeartGold's NO to "Your name is …?" goes back to the
+  gender, as on the DS; the rival is named in Elm's lab (H2's scripts), so the intro returns the default. No intro skip
+  (Rowan's skips to his own gender question). The new game starts where the DS leaves the player: the bedroom, (6, 6).
 - **HeartGold speaks Platinum's menu names** (H1): the menus ask the base for Platinum's message names. hgss-names.json
   pairs each name with the HeartGold message whose English text is the same in both decomps (925 of 1,281, ids only);
   OpenSinnoh's own option words are reused; the rest (Platinum-only systems, reworded options) are empty texts, listed
