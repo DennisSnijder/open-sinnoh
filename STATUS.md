@@ -55,7 +55,7 @@ Versions: contracts 0.58.0, importer `platinum-115`, HeartGold importer `heartgo
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas.
-- HeartGold beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New
+- HeartGold: preview behind ?heartgold. Beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New
   Bark Town and its houses are walkable (maps, collision, doors, standing and walking NPCs, day and night music), with no
   scripts, battles or menus of its own yet. SoulSilver only as the source of the follower sprites.
 

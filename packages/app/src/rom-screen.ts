@@ -278,13 +278,13 @@ export function setImportProgress(stage: string, value: number | null): void {
   $('import-progress').replaceWith(bar);
 }
 
-/** The base import is done. */
-export function setImportDone(): void {
+/** The base import of `game` is done. */
+export function setImportDone(game: 'platinum' | 'heartgold'): void {
   const bar = progress(S.rom.ready, 100);
   bar.id = 'import-progress';
   $('import-progress').replaceWith(bar);
   $('base-job').classList.add('done');
-  $('import-stage').replaceChildren(icon('check'), S.rom.imported);
+  $('import-stage').replaceChildren(icon('check'), game === 'heartgold' ? S.rom.importedHeartGold : S.rom.imported);
 }
 
 /** The add-on's row: waiting for the base import, importing (stage, progress), or added. */

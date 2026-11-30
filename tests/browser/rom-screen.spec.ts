@@ -169,7 +169,7 @@ for (const v of VIEWPORTS) {
 
     // Platinum is done: the add-on's import starts; Start playing waits for it too.
     await importDone(page, 0);
-    await expect(page.locator('#base-job')).toContainText('Your game is imported');
+    await expect(page.locator('#base-job')).toContainText('Pokémon Platinum is imported');
     await expect.poll(() => fakeImports(page)).toEqual([
       { name: 'platinum.nds', addon: false },
       { name: 'heartgold.nds', addon: true },

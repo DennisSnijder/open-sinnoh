@@ -44,6 +44,7 @@ export const DE: Strings = {
     chooseAnother: 'Andere Datei wählen',
     ready: 'Bereit',
     imported: 'Dein Spiel ist importiert.',
+    importedHeartGold: 'Pokémon HeartGold ist importiert.',
     added: 'Hinzugefügt',
     addonUnusable: 'Diese HeartGold- oder SoulSilver-Datei kann nicht verwendet werden.',
     addLater: ' Du kannst trotzdem spielen und es später in den Optionen hinzufügen.',

@@ -271,10 +271,14 @@ describe('ROM boundary', () => {
   it('rejects an unsupported ROM and reports its hash and game code', async () => {
     const bytes = new Uint8Array(0x4000);
     bytes.set(new TextEncoder().encode('TESTGAME\0\0\0\0ABCD'), 0);
-    const r = await verifyRom(bytes);
+    const r = await verifyRom(bytes, false);
     expect(r.ok).toBe(false);
     expect(r.sha1).toMatch(/^[0-9a-f]{40}$/);
     if (!r.ok) expect(r.message).toMatch(/not supported \(game code ABCD/);
+    // HeartGold is named as a supported game only with its preview on (heartgold-preview.ts).
+    if (!r.ok) expect(r.message).not.toMatch(/HeartGold/);
+    const on = await verifyRom(bytes, true);
+    if (!on.ok) expect(on.message).toMatch(/HeartGold \(US, rev 0\)/);
   });
 });
 
