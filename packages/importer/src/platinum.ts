@@ -33,7 +33,7 @@ import charmapFile from '../data/charmap.json' with { type: 'json' };
 import namesFile from '../data/names.json' with { type: 'json' };
 import { readCameraTable } from './formats/camera.ts';
 import { readObjectGfxTable, readScriptEntryOffsets } from './formats/data.ts';
-import { importPokemonData, type PokemonData } from './pokemon-data.ts';
+import { importPokemonData, platinumNewGameBag, PLATINUM_POKEMON_FILES, PLATINUM_STARTERS, type PokemonData } from './pokemon-data.ts';
 import { readJournalTables, readVillaTables, VILLA_ROW_SIZE } from './town-extras.ts';
 import { berryTreeGfx, readBerryTables, readNpcTrades, readTutorTables, TUTOR_MASK_SIZE, TUTOR_MOVE_SIZE } from './side-systems.ts';
 import { readTrainerAi } from './trainer-ai.ts';
@@ -1033,17 +1033,16 @@ export async function importPlatinum(
     tmMoves: await table('tmMoves'),
     eggMoves: await table('eggMoves'),
     trainerClassGenders: await table('trainerClassGenders'),
-    trainerClassPrizes: await table('trainerClassPrizes'),
+    trainerClassPrizes: [...(await table('trainerClassPrizes'))],
     typeChart: await table('typeChart'),
     natureAffinities: await table('natureAffinities'),
     martCommon: await table('martCommon'),
     martSpecialties: await table('martSpecialties'),
-    tutorMoves: await table('tutorMoves'),
-    tutorMasks: await table('tutorMasks'),
+    tutor: { moves: await table('tutorMoves'), masks: await table('tutorMasks') },
   };
   let mon: PokemonData;
   try {
-    mon = importPokemonData({ fs, names, tables: pokemonTables, bankIndex, bankText, unknown });
+    mon = importPokemonData({ fs, names, base: { files: PLATINUM_POKEMON_FILES, starters: PLATINUM_STARTERS }, tables: pokemonTables, bankIndex, bankText, unknown });
   } catch (e) {
     throw new ImportError(`Pokémon data: ${(e as Error).message}`);
   }
@@ -1218,8 +1217,7 @@ export async function importPlatinum(
     hatchEgg: commonScript(SCRIPT_ID_HATCH_EGG, 'hatch egg'),
     exclamationSprite: asId('platinum:SPRITE_EXCLAMATION'),
     doubleExclamationSprite: asId('platinum:SPRITE_DOUBLE_EXCLAMATION'),
-    pockets: mon.pockets,
-    boxNames: mon.boxNames,
+    ...platinumNewGameBag(names, bankIndex, bankText),
     pokeBall: mon.pokeBall,
     premierBall: mon.premierBall,
     gameRecords: await readGameRecordTables(),

@@ -40,6 +40,8 @@ const MON_SIZE = [8, 16, 10, 18];
 
 export interface RawTrainerMon {
   ivScale: number;
+  /** HeartGold: the gender (low nibble: 1 male, 2 female) and ability (high nibble: 1 first, 2 second) override. */
+  override?: number;
   level: number;
   species: number;
   form: number;
@@ -52,9 +54,10 @@ export interface RawTrainerMon {
 
 /**
  * trpoke member (decomp TrainerMon*): `partySize` mons of u16 ivScale, level, species (form in bits
- * 10–15), [item], [4 moves], ball seal.
+ * 10–15), [item], [4 moves], ball seal. With `overrides` (HeartGold's TrainerMonSpecies) the IV scale is a u8
+ * followed by the u8 gender and ability override.
  */
-export function readTrainerParty(bytes: Uint8Array, header: TrainerHeader): RawTrainerMon[] {
+export function readTrainerParty(bytes: Uint8Array, header: TrainerHeader, overrides = false): RawTrainerMon[] {
   const size = MON_SIZE[header.monDataType] as number;
   const r = new Reader(bytes);
   if (bytes.length < size * header.partySize) throw new Error(`trainer party: ${bytes.length} bytes for ${header.partySize} × ${size}`);
@@ -63,7 +66,9 @@ export function readTrainerParty(bytes: Uint8Array, header: TrainerHeader): RawT
   return Array.from({ length: header.partySize }, (_, i) => {
     let o = i * size;
     const sp = r.u16(o + 4);
-    const mon: RawTrainerMon = { ivScale: r.u16(o), level: r.u16(o + 2), species: sp & 0x3ff, form: sp >> 10, ballSeal: 0 };
+    const mon: RawTrainerMon = overrides
+      ? { ivScale: r.u8(o), override: r.u8(o + 1), level: r.u16(o + 2), species: sp & 0x3ff, form: sp >> 10, ballSeal: 0 }
+      : { ivScale: r.u16(o), level: r.u16(o + 2), species: sp & 0x3ff, form: sp >> 10, ballSeal: 0 };
     o += 6;
     if (withItem) {
       mon.item = r.u16(o);
@@ -76,6 +81,19 @@ export function readTrainerParty(bytes: Uint8Array, header: TrainerHeader): RawT
     mon.ballSeal = r.u16(o);
     return mon;
   });
+}
+
+/**
+ * HeartGold's TrMon_OverridePidGender: a gender override (low nibble 1 male, 2 female) makes the PID's low byte the
+ * species' gender ratio + 2 or − 2; an ability override (high nibble 1 first, 2 second) clears or sets its bit 0.
+ * The result stays the party's value for the Pokémon after it (CreateNPCTrainerParty keeps one variable).
+ */
+export function overridePidGender(pidGender: number, override: number, genderRatio: number): number {
+  let out = pidGender;
+  if (override & 0xf) out = genderRatio + ((override & 0xf) === 1 ? 2 : -2);
+  if (override >> 4 === 1) out &= ~1;
+  else if (override >> 4 === 2) out |= 1;
+  return out;
 }
 
 /** Overlay 5 table (decomp `gObjectEventGfxTexturesTable`): `{u32 gfx, u32 mmodel member}` until gfx 0xFFFF. */

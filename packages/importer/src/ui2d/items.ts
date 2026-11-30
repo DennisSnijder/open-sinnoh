@@ -29,23 +29,23 @@ export function importIconFrames(fs: NitroFs, sheets: Sheets): void {
   sheets.add('pokemon/icon_frames', [frame(), frame()], { animations: animations(seqs) });
 }
 
-const ITEM_ICONS = { path: '/itemtool/itemdata/item_icon.narc', count: 711 };
-/** sItemArchiveIDs entries: ITEM_NONE … NUM_ITEMS. */
-export const ITEM_ARCHIVE_ENTRIES = 468;
+/** Platinum's icon archive and its sItemArchiveIDs entries (ITEM_NONE … NUM_ITEMS). */
+const PLATINUM_ITEM_ICONS = { path: '/itemtool/itemdata/item_icon.narc', count: 711, entries: 468 };
+export const ITEM_ARCHIVE_ENTRIES = PLATINUM_ITEM_ICONS.entries;
 const SIZE = 32;
 
 /**
  * Item index → its icon PNG's pack path (`ui2d/items/<icon>-<palette>.png`), and the PNGs. `archive` is
- * sItemArchiveIDs (8 bytes per item).
+ * sItemArchiveIDs (8 bytes per item); HeartGold's sItemNarcIds is the same table, with its own icon archive.
  */
-export function importItemIcons(fs: NitroFs, archive: Uint8Array): { icons: Map<number, string>; assets: Map<string, Uint8Array> } {
-  const narc = readNarc(fs.file(ITEM_ICONS.path));
-  if (narc.length !== ITEM_ICONS.count) throw new Error(`${ITEM_ICONS.path}: ${narc.length} members, expected ${ITEM_ICONS.count}`);
-  if (archive.length !== ITEM_ARCHIVE_ENTRIES * 8) throw new Error(`item archive table: ${archive.length} bytes`);
+export function importItemIcons(fs: NitroFs, archive: Uint8Array, source = PLATINUM_ITEM_ICONS): { icons: Map<number, string>; assets: Map<string, Uint8Array> } {
+  const narc = readNarc(fs.file(source.path));
+  if (narc.length !== source.count) throw new Error(`${source.path}: ${narc.length} members, expected ${source.count}`);
+  if (archive.length !== source.entries * 8) throw new Error(`item archive table: ${archive.length} bytes`);
   const dv = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
   const icons = new Map<number, string>();
   const assets = new Map<string, Uint8Array>();
-  for (let item = 0; item < ITEM_ARCHIVE_ENTRIES; item++) {
+  for (let item = 0; item < source.entries; item++) {
     const iconId = dv.getUint16(item * 8 + 2, true);
     const paletteId = dv.getUint16(item * 8 + 4, true);
     const path = `ui2d/items/${iconId}-${paletteId}.png`;
