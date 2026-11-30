@@ -106,27 +106,19 @@ Pokémon, follower talk and the HGSS look.
 A presses, and the ROM tests and browser specs name texts by id, so the story chain, every system replay and the
 browser suite pass on the US, the European English and the German game.
 
+**Modding 1.0** (plan: docs/research/modding-1.md; guide: docs/modding.md). Mods installed from a .zip in Options ›
+DATA and added to or removed from saves; scripts in TypeScript; `opensinnoh new`, `dev`, `check`, `pack` and `eject`;
+mod Pokétch apps in a QuickJS sandbox; maps, trainers, static encounters, 3D characters, camera regions and fog; mods
+may need an add-on (the HGSS asset pack). The first expansion, the Fogbound Valley, and an original no-ROM demo, *The
+Lantern of Mossbrook*, played from the ROM page.
+
 ## Next
 
 - **Town extras:** the TV's group segments, once groups exist.
-- **Modding 1.0** (plan: docs/research/modding-1.md): script eject to TypeScript, a mod sandbox, mod docs, and Gen 4
-  extension points (3D model replacement, mod Pokétch apps, camera hooks), built around the first expansion, the
-  Fogbound Valley. Done: M1, the door into its new map (ref operands, one namespace per mod); M2, the quest in
-  TypeScript scripts with its Dragonite static encounter, and mods added to and removed from saves; M3's mods for
-  players (install from a file, mod assets, turning 3D characters, mod API 1.0.0) and for modders (`opensinnoh new`,
-  `eject`, `pack`, and the guide, docs/modding.md); M4, mod Pokétch apps run in the QuickJS sandbox (the Fogbound
-  Valley's Mist Compass) and camera regions; then hardened: a Worker that stops a stuck call, mod code only at tick
-  time, install-time reference checks, and saves that survive mod updates; mods may need an add-on, the HGSS import
-  being an asset pack (`hgss`) they name by id (the Fogbound Valley needs it). The expansion is now a five-area quest
-  (the Mistward Path, Echo Hollow, Fogwood, the glade, Mistmere) with search steps, a lost-woods forest, trainers and
-  wild encounters; mod trainers spot the player (their own defeated flag and approach script), objects fly
-  (a movement step's `altitude`), and zones may measure fog against another camera (`fogCamera`) and keep the view on
-  their tiles (`cameraBounds`).
 - **HeartGold/SoulSilver** as a second base pack: Johto and Kanto, the Pokégear, Apricorns, its Safari Zone and
   Battle Frontier, with its own checkpoint suite.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
-- **An original demo pack** that needs no ROM.
 - **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the
   pattern: `pnpm relocate`, a layout, a paths table, a strings table).
 
