@@ -1079,7 +1079,14 @@ export interface EncounterTable {
   oldRod: { rate: number; slots: EncounterSlot[] };
   goodRod: { rate: number; slots: EncounterSlot[] };
   superRod: { rate: number; slots: EncounterSlot[] };
-  /** Replacement slots kept raw for later milestones (time of day, radar, swarms, dual-slot), by kind. */
+  /** 0.59.0. HeartGold's Rock Smash encounters (2 slots; rate 0 = none). Absent: the base has none in its tables. */
+  rockSmash?: { rate: number; slots: EncounterSlot[] };
+  /**
+   * Replacement slots kept raw for later milestones, by kind: Platinum's time of day, radar, swarms and dual slots;
+   * HeartGold's (0.59.0) `day` and `night` land species, the radio's `hoenn` and `sinnoh`, `swarm`, `surfSwarm`, the
+   * rods' swarms (`oldRodSwarm`, `goodRodSwarm`, `superRodSwarm`) and night fishing (`goodRodNight`, `superRodNight`),
+   * each by the slot of its own table.
+   */
   variants: Record<string, { slot: number; species: Id }[]>;
 }
 
