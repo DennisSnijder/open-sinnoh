@@ -245,6 +245,34 @@ for (const name of uiNames) {
   uiTexts[name] = (t === undefined ? undefined : hgByKey.get(key(t))) ?? REWORDED[name] ?? null;
 }
 
+// --- the engine's own sounds: Platinum's sequence numbers (and a few roles) → HeartGold's sequence for the same use ---
+// A Platinum number whose SDAT name HeartGold's SDAT has too is that sequence (the DP-era sound effects both games
+// share). The rest are paired by hand with the sequence HeartGold's own code plays at the same moment.
+const plSeqs = (JSON.parse(read(pl, 'res/sound/pl_sound_data.json')) as { seqInfo: { name?: string }[] }).seqInfo.map((s) => s.name ?? '');
+const hgSeqs = defines('include/constants/sndseq.h');
+const ENGINE_SOUNDS_BY_HAND: Record<string, string> = {
+  // The evolution scene (HeartGold unk_020755E8: its music, then the evolved fanfare) and the level-up fanfare.
+  SEQ_SHINKA: 'SEQ_GS_SHINKA',
+  SEQ_FANFA5: 'SEQ_ME_SHINKAOME',
+  SEQ_FANFA1: 'SEQ_ME_LVUP',
+  // The Pokémon Center's heal jingle (pokecenter healing machine).
+  SEQ_ASA: 'SEQ_ME_ASA',
+  // Surfing and the bike's music (FieldBGM_GetEffective, field_use_item.c's bike).
+  SEQ_NAMINORI: 'SEQ_GS_NAMINORI',
+  SEQ_BICYCLE: 'SEQ_GS_BICYCLE',
+};
+/** Sounds HeartGold plays at a moment where Platinum plays the same number as elsewhere (start_menu.c: B and X cancel). */
+const ENGINE_SOUND_ROLES: Record<string, string> = { 'start-cancel': 'SEQ_SE_GS_GEARCANCEL' };
+const engineSounds: Record<string, string> = {};
+plSeqs.forEach((name, n) => {
+  if (!name) return;
+  const hgName = ENGINE_SOUNDS_BY_HAND[name] ?? (hgSeqs.has(name) ? name : undefined);
+  if (hgName) engineSounds[String(n)] = hgName;
+});
+for (const [plName, hgName] of Object.entries(ENGINE_SOUNDS_BY_HAND)) if (plName !== hgName) engineSounds[plName] = hgName;
+Object.assign(engineSounds, ENGINE_SOUND_ROLES);
+for (const hgName of Object.values(engineSounds)) if (!hgSeqs.has(hgName)) throw new Error(`engine sounds: HeartGold has no ${hgName}`);
+
 const names: HgssNamesFile = {
   source: 'pret/pokeheartgold (names only); uiTexts pairs pret/pokeplatinum message ids with pokeheartgold ones by equal text',
   zones: zones as string[],
@@ -267,6 +295,7 @@ const names: HgssNamesFile = {
   textBanks,
   scripts,
   uiTexts,
+  engineSounds,
 };
 
 /** One top-level key per line group, one list entry per line: small diffs, still compact. */

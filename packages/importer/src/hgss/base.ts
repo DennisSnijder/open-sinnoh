@@ -76,6 +76,13 @@ const TABLES = {
   sequenceMembers: { where: 1, ram: 0x022072cc, count: 19, size: 4, sha1: 'c8b33b7d1fb16ceac177195a95ffb17dee050307' },
 } as const;
 
+/** Overlay 1 GetDoorSE: a door type's opening and closing sounds (none closes types 2 and 3). */
+const DOOR_SOUNDS: Record<number, [string, string | null]> = {
+  1: ['SEQ_SE_DP_DOOR_OPEN', 'SEQ_SE_DP_DOOR_CLOSE2'],
+  2: ['SEQ_SE_DP_DOOR10', null],
+  3: ['SEQ_SE_PL_DOOR_OPEN5', null],
+  4: ['SEQ_SE_GS_HIKIDO_OPEN', 'SEQ_SE_GS_HIKIDO_CLOSE'],
+};
 /** sndseq.h SEQ_GS_EYE_J_SHOUNEN: FieldBGM_GetEyesMeetForTrainer's default. */
 const SEQ_GS_EYE_J_SHOUNEN = 1108;
 
@@ -264,10 +271,24 @@ export async function importHeartGold(
   for (const [p, b] of battleArt.assets) assets.set(p, b);
   onProgress('data', 1, 1);
 
-  // --- sound: the whole archive; zone music by id. The engine plays its own sounds by Platinum's sequence numbers,
-  // which are not HeartGold's: the sequences carry no sourceIndex, so those lookups miss (logged, counted).
-  const sound = importSound(fs, [], (done, total) => onProgress('sound', done, total), { path: PATHS.sdat, ns });
-  for (const s of sound.sequences) delete s.sourceIndex;
+  // --- sound: the whole archive and a cry per species (banks 1–493, as Platinum's); zone music by id. The sequences
+  // keep HeartGold's own numbers (`sourceIndex`: what its scripts and move animations name); the engine's own sounds,
+  // named by Platinum's numbers, go through the new game's table (`NewGame.sounds`, hgss-names.json `engineSounds`).
+  const sound = importSound(fs, Array.from({ length: names.file.species.length }, (_, i) => names.species(i)), (done, total) => onProgress('sound', done, total), { path: PATHS.sdat, ns });
+  const sequenceIds = new Set(sound.sequences.map((q) => q.id));
+  const engineSounds: Record<string, Id> = {};
+  for (const [key, name] of Object.entries(names.file.engineSounds)) {
+    const id = asId(`${ns}:${name}`);
+    if (!sequenceIds.has(id)) throw new HeartGoldImportError(`engine sound ${key}: no sequence ${name} in the sound archive`);
+    engineSounds[key] = id;
+  }
+  // A door's sounds by its type (the animation list's door byte; overlay 1 GetDoorSE), as HeartGold's own numbers.
+  const seqNumber = (name: string) => must(sound.sequences.find((q) => q.id === `${ns}:${name}`)?.sourceIndex, `sequence ${name}`);
+  const doorSoundsOf = (type: number, where: string): { open: number; close: number } => {
+    const names = DOOR_SOUNDS[type];
+    if (!names) throw new HeartGoldImportError(`${where}: door type ${type} has no sounds (GetDoorSE knows 1–4)`);
+    return { open: seqNumber(names[0]), close: names[1] ? seqNumber(names[1]) : 0 };
+  };
   // The eyes-meet music by class (FieldBGM_GetEyesMeetForTrainer: Johto's column; SEQ_GS_EYE_J_SHOUNEN when the class has no row).
   const eyes = await table('eyesMeet');
   const eyesByClass = new Map<Id, number>();
@@ -607,7 +628,8 @@ export async function importHeartGold(
       if (!converts(kind, i) || (!options.slice && !listed.get(kind)!.has(i))) return [];
       const model = `MODEL_BUILD_${kind.toUpperCase()}_${i}`;
       const animations = build.propAnimations.get(model);
-      return [{ id: propId(kind, i), sourceIndex: i, model: asId(`${ns}:${model}`), ...(animations ? { animations } : {}) }];
+      const doorType = archives[kind].doors.has(i) ? archives[kind].animeList[i]![4]! : 0;
+      return [{ id: propId(kind, i), sourceIndex: i, model: asId(`${ns}:${model}`), ...(animations ? { animations } : {}), ...(doorType ? { doorSounds: doorSoundsOf(doorType, `${kind} build model ${i}`) } : {}) }];
     }),
   );
   // An area whose texture set converted nothing (a slice leaves most out) names none.
@@ -642,6 +664,7 @@ export async function importHeartGold(
     names: { ...DEFAULT_NAMES },
     gender: 'male',
     intro: 'oak',
+    sounds: engineSounds,
     playerSprite: { male: spriteOf(PLAYER_SPRITES.walk.male), female: spriteOf(PLAYER_SPRITES.walk.female) },
     playerCycleSprite: { male: spriteOf(PLAYER_SPRITES.cycle.male), female: spriteOf(PLAYER_SPRITES.cycle.female) },
     playerSurfSprite: { male: spriteOf(PLAYER_SPRITES.surf.male), female: spriteOf(PLAYER_SPRITES.surf.female) },
@@ -658,7 +681,6 @@ export async function importHeartGold(
   const title = importHgssTitle(fs, ns);
   for (const [p, b] of title.assets) assets.set(p, b);
   if (!sound.sequences.some((q) => q.id === title.titleScreen.music)) throw new HeartGoldImportError(`the title's music ${title.titleScreen.music} is not in the sound archive`);
-  unknown('title', `${title.titleScreen.cry}'s cry: no cries yet (H3)`);
   const sheets = new Sheets(ns);
   importHgssIntroArt(fs, sheets);
   for (const [p, b] of sheets.assets) assets.set(p, b);
@@ -707,6 +729,7 @@ export async function importHeartGold(
     soundBanks: sound.soundBanks,
     waveArchives: sound.waveArchives,
     soundPlayers: sound.soundPlayers,
+    cries: sound.cries,
   };
   const pack: PackData = {
     manifest: { ...HEARTGOLD_MANIFEST, dependencies: {}, loadAfter: [] },

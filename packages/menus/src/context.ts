@@ -1,4 +1,4 @@
-import type { AppHost, GameState, Registries, StubLog } from '@opensinnoh/contracts';
+import { engineSequence, type AppHost, type GameState, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { EVOLUTION_STRINGS } from './evolution.ts';
 import { STORAGE_MESSAGES } from './storage.ts';
 import { MenuText } from './strings.ts';
@@ -44,14 +44,14 @@ export function menuContext(deps: { registries: Registries; state: GameState; lo
   return { ...deps, text, memory };
 }
 
-const soundIndexes = new WeakMap<Registries, Map<number, import('@opensinnoh/core').Id>>();
-/** Accepted menu transitions address SDAT sequences, just like the VM. */
-export function menuSe(ctx: Pick<MenuContext, 'registries' | 'log'> & { host: Pick<AppHost, 'sound'> }, source: number): void {
-  let indexes = soundIndexes.get(ctx.registries);
-  if (!indexes) soundIndexes.set(ctx.registries, indexes = new Map([...ctx.registries.sequences.values()].flatMap((s) => s.sourceIndex === undefined ? [] : [[s.sourceIndex, s.id] as const])));
-  const seq = indexes.get(source);
+/**
+ * Accepted menu transitions play the engine's own sounds by Platinum's sequence numbers (contracts `engineSequence`: the
+ * base's equivalent; `role`, a sound the base plays there instead, as HeartGold's cancel).
+ */
+export function menuSe(ctx: Pick<MenuContext, 'registries' | 'log'> & { host: Pick<AppHost, 'sound'> }, source: number, role?: string): void {
+  const seq = engineSequence(ctx.registries, source, role);
   if (seq) ctx.host.sound?.playSe(seq);
-  else ctx.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs: not played`);
+  else ctx.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs (the engine's own sound): not played`);
 }
 
 /** Play time (GameState.playTime) in the trainer card's H:MM format. */

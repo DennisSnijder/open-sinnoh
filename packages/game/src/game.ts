@@ -932,9 +932,11 @@ export function createGame(options: GameOptions): Game {
             b.redHp.flag = 2;
           },
           // The battle animations' sound effects and cries, on the game's deterministic sound state.
-          se: (n) => sound.playSeBySource(n),
-          stopSe: (n) => sound.stopSeBySource(n),
-          sePlaying: (n) => (n === undefined ? sound.anySePlaying() : sound.sePlayingBySource(n)),
+          se: (n) => sound.playSeNative(n),
+          stopSe: (n) => sound.stopSeNative(n),
+          sePlaying: (n) => (n === undefined ? sound.anySePlaying() : sound.sePlayingNative(n)),
+          // The battle's own sounds (the controller's chime, confirm, escape and ball), by Platinum's numbers.
+          engineSe: (n) => sound.playSeBySource(n),
           cry: (species, form, mod, pan, volume) => sound.playCry(species, form, mod, pan, volume),
           cryPlaying: () => sound.cryPlaying(),
           stopCries: () => sound.stopCries(),

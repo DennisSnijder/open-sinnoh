@@ -18,7 +18,7 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { DAY_PERIODS, dayPeriod, type Arg, type Command, type Id, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { LOCALID_FOLLOWER, newGameRecord, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StubLog } from '@opensinnoh/contracts';
+import { engineSequence, LOCALID_FOLLOWER, newGameRecord, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -614,15 +614,23 @@ export class Runner implements ScriptRunner {
 
   /** A sequence by its SDAT name (`SEQ_SE_DP_GAGAGA`), or undefined (logged) when the packs have none. */
   namedSequence(name: string): Id | undefined {
-    for (const s of this.registries.sequences.values()) if (s.id.endsWith(`:${name}`)) return s.id;
+    const id = engineSequence(this.registries, name);
+    if (id) return id;
     this.log.stub('audio:sequence-missing', `no sequence ${name} in the packs: not played`);
     return undefined;
   }
 
+  /** The engine's own sound by Platinum's sequence number (contracts `engineSequence`); a miss is logged. */
+  engineSequence(source: number): Id | null {
+    const id = engineSequence(this.registries, source);
+    if (!id) this.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs (the engine's own sound): not played`);
+    return id ?? null;
+  }
+
+  /** Sound_PlayEffect of the engine's own sound (the message boxes' and menus' confirm), by Platinum's number. */
   playFieldSe(source: number): void {
-    const id = this.source('sequences', source, false);
+    const id = this.engineSequence(source);
     if (id) this.audio.playSe(id);
-    else this.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs: not played`);
   }
 
   source(registry: 'vars' | 'flags' | 'species' | 'items' | 'zones' | 'trainers' | 'textBanks' | 'weathers' | 'sequences', sourceIndex: number, required = true): Id | undefined {

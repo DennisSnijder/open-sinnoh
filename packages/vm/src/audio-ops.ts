@@ -7,7 +7,7 @@
 import type { Id } from '@opensinnoh/core';
 import type { Handler, Runner, Thread } from './runner.ts';
 
-/** decomp SEQ_BICYCLE (sourceIndex) and SEQ_BICYCLE_sseq_1 = SEQ_PL_BICYCLE (set_cycling_bgm). */
+/** decomp SEQ_BICYCLE and SEQ_BICYCLE_sseq_1 = SEQ_PL_BICYCLE (set_cycling_bgm): the engine's own (Platinum's numbers). */
 export const SEQ_BICYCLE = 1152;
 export const SEQ_PL_BICYCLE = 1189;
 /** decomp PLAYER_FIELD / PLAYER_BGM (set_bgm_player_paused). */
@@ -107,14 +107,14 @@ export function audioHandlers(r: Runner): Record<string, Handler> {
       return 'continue';
     },
     // ScrCmd_SetCyclingBGM: only the override (Cycling Road gates play it on the next map load).
-    set_cycling_bgm: () => (audio.setSpecialBgm(seq(SEQ_PL_BICYCLE)), 'continue'),
+    set_cycling_bgm: () => (audio.setSpecialBgm(r.engineSequence(SEQ_PL_BICYCLE)), 'continue'),
     get_current_bgm: (t, _c, a) => (dest(t, a[0], native(audio.currentBgm())), 'continue'),
   };
 }
 
 /** ScrCmd_SetPlayerBike's music: the bike BGM as the override, faded to (or back to the zone's). */
 export function bikeMusic(r: Runner, ride: boolean): void {
-  const bike = ride ? (r.source('sequences', SEQ_BICYCLE, false) ?? null) : null;
+  const bike = ride ? r.engineSequence(SEQ_BICYCLE) : null;
   r.audio.setSpecialBgm(bike);
   r.audio.fadeToBgm(ride ? bike : r.audio.effectiveBgm(r.state.player.zone));
 }

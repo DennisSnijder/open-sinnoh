@@ -1084,6 +1084,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     pockets: arr(pocket),
     boxNames: arr(ref('texts')),
     intro: opt(lit('none', 'oak')),
+    sounds: opt(dict(str(), ref('sequences'))),
     pokeBall: opt(ref('items')),
     premierBall: opt(ref('items')),
     healMachine: opt(obj({ machine: ref('props'), ball: ref('props'), hallOfFame: opt(ref('props')), screen: opt(ref('props')) })),

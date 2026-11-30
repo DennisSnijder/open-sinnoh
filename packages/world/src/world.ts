@@ -3644,7 +3644,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!clip) throw new Error(`world: door prop at ${door.x},${door.z} has no ${kind} animation`);
     this.doors = this.doors.filter((d) => d.x !== door.x || d.z !== door.z);
     this.doors.push({ x: door.x, z: door.z, anim: kind, tick: 0, ticks: clip.ticks });
-    if (door.sounds) this.sound.play(door.sounds[kind]);
+    if (door.sounds) this.sound.playNative(door.sounds[kind]);
   }
 
   doorDone(): boolean {

@@ -88,7 +88,7 @@ export function startMenu(ctx: MenuContext): Screen {
     }),
     input(i: Input): Step {
       if ('tap' in i) {
-        if (i.tap === 'back') { menuSe(ctx, 1500); return CLOSE; }
+        if (i.tap === 'back') { menuSe(ctx, 1500, 'start-cancel'); return CLOSE; }
         const n = tapIndex(i.tap, 'entry');
         return n === null ? undefined : select(n);
       }
@@ -99,7 +99,7 @@ export function startMenu(ctx: MenuContext): Screen {
         cursor = next;
         ctx.memory.startEntry = entries()[cursor]!.id;
       } else if (b === 'a') return select(cursor);
-      else if (b === 'b' || b === 'x' || b === 'start') { menuSe(ctx, 1500); return CLOSE; }
+      else if (b === 'b' || b === 'x' || b === 'start') { menuSe(ctx, 1500, 'start-cancel'); return CLOSE; }
       return;
     },
     /**

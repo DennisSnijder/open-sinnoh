@@ -1,4 +1,4 @@
-import { soundFramesToTicks, type AudioHost, type AudioOutput, type CryMod, type Registries, type Sequence, type StubLog } from '@opensinnoh/contracts';
+import { engineSequence, soundFramesToTicks, type AudioHost, type AudioOutput, type CryMod, type Registries, type Sequence, type StubLog } from '@opensinnoh/contracts';
 import { dayPeriod, isNight, type Id } from '@opensinnoh/core';
 
 /**
@@ -81,6 +81,7 @@ export class SoundSystem implements AudioHost {
   private dualCry = false;
   private nextCry = 0;
   private cryDuration: number | null = null;
+  /** The base's own sequence numbers (`sourceIndex`: what its move animations name). */
   private readonly bySource = new Map<number, Id>();
   output: AudioOutput | null;
 
@@ -89,25 +90,45 @@ export class SoundSystem implements AudioHost {
     for (const s of o.registries.sequences.values()) if (s.sourceIndex !== undefined) this.bySource.set(s.sourceIndex, s.id);
   }
 
-  /** A decomp sequence number (`sourceIndex`) → its record; a pack without it plays nothing (logged). */
-  sequenceBySource(n: number): Id | null {
-    const id = this.bySource.get(n);
-    if (!id) this.o.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs: not played`);
+  /**
+   * The engine's own sound by Platinum's sequence number (contracts `engineSequence`: the base's equivalent); a pack
+   * without one plays nothing (logged).
+   */
+  sequenceBySource(n: number, role?: string): Id | null {
+    const id = engineSequence(this.o.registries, n, role);
+    if (!id) this.o.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs (the engine's own sound): not played`);
     return id ?? null;
   }
 
-  /** Sound_PlayEffect of a decomp sequence number (UI and field sounds the game plays itself). */
-  playSeBySource(n: number): void {
-    const seq = this.sequenceBySource(n);
+  /** Sound_PlayEffect of the engine's own sound (UI and field sounds the game plays itself), by Platinum's number. */
+  playSeBySource(n: number, role?: string): void {
+    const seq = this.sequenceBySource(n, role);
     if (seq) this.playSe(seq);
   }
 
   stopSeBySource(n: number): void {
-    const seq = this.bySource.get(n);
+    const seq = engineSequence(this.o.registries, n);
     if (seq) this.stopSe(seq);
   }
 
   sePlayingBySource(n: number): boolean {
+    const seq = engineSequence(this.o.registries, n);
+    return seq !== undefined && this.sePlaying(seq);
+  }
+
+  /** Sound_PlayEffect of the base's own sequence number (`sourceIndex`: a move animation's operand); a miss is logged. */
+  playSeNative(n: number): void {
+    const seq = this.bySource.get(n);
+    if (seq) this.playSe(seq);
+    else this.o.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs: not played`);
+  }
+
+  stopSeNative(n: number): void {
+    const seq = this.bySource.get(n);
+    if (seq) this.stopSe(seq);
+  }
+
+  sePlayingNative(n: number): boolean {
     const seq = this.bySource.get(n);
     return seq !== undefined && this.sePlaying(seq);
   }
@@ -293,7 +314,7 @@ export class SoundSystem implements AudioHost {
   effectiveBgm(zone: Id): Id | null {
     const f = this.o.field();
     if (f.surfing) {
-      const surf = this.bySource.get(SEQ_NAMINORI);
+      const surf = engineSequence(this.o.registries, SEQ_NAMINORI);
       if (surf) return surf;
     }
     return this.special ?? this.fieldBgm(zone);
@@ -324,7 +345,7 @@ export class SoundSystem implements AudioHost {
 
   /** Sound_Impl_PauseOrStopFieldBGM. */
   private pauseOrStopFieldBgm(): void {
-    if (!this.fadeActive() && this.handles.has('field-bgm') && this.current !== this.bySource.get(SEQ_KUSAGASA)) {
+    if (!this.fadeActive() && this.handles.has('field-bgm') && this.current !== engineSequence(this.o.registries, SEQ_KUSAGASA)) {
       this.stopAll();
       this.setBgmPaused('field', true);
     } else this.stopAllSequences();

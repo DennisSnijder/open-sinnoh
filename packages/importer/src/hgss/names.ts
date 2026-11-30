@@ -55,6 +55,11 @@ export interface HgssNamesFile {
    * names) → the HeartGold message id with the same English text (`msg_0199_00000`), or null when HeartGold has none.
    */
   uiTexts: Record<string, string | null>;
+  /**
+   * The engine's own sounds (`NewGame.sounds`): Platinum's sequence number, a Platinum SDAT name whose HeartGold
+   * equivalent is named otherwise, or a role (`start-cancel`) → the HeartGold SDAT name played for the same use.
+   */
+  engineSounds: Record<string, string>;
 }
 
 function fromRuns(runs: Runs): Map<number, string> {

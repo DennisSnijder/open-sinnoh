@@ -1194,6 +1194,13 @@ export interface NewGame {
    */
   intro?: 'none' | 'oak';
   /**
+   * 0.61.0. The engine's own sounds on this base (`engineSequence`): the menus, field, battle and title name their
+   * sounds by Platinum's sequence numbers (and a few by a role, `start-cancel`); a base whose SDAT numbers differ maps
+   * each of those keys to its own sequence. Absent (Platinum, the fixture): the sequence with that `sourceIndex`. A key
+   * the table lacks plays nothing (logged as `audio:sequence-missing`).
+   */
+  sounds?: Record<string, Id>;
+  /**
    * The ball of gift and trainer Pokémon (decomp ITEM_POKE_BALL). 0.58.0: optional, for a base without items yet
    * (HeartGold until H3); `pokeBallOf` fails loudly where one is needed.
    */
