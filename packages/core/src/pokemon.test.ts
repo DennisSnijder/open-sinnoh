@@ -21,6 +21,8 @@ import {
   rollWildHeldItem,
   setDefaultMoves,
   trainerMonValues,
+  PID_GENDER_FEMALE,
+  PID_GENDER_MALE,
   uniformStats,
   type MonRegistries,
   type NatureData,
@@ -160,11 +162,11 @@ describe('creation', () => {
       rnd = st >> 16n;
     }
     const want = Number(((rnd << 8n) + 136n) & 0xffffffffn);
-    const { pid, otId } = trainerMonValues({ ivScale: 0, level: 5, species: 390, trainer: 1, trainerClass: 63, female: false });
+    const { pid, otId } = trainerMonValues({ ivScale: 0, level: 5, species: 390, trainer: 1, trainerClass: 63, pidGender: PID_GENDER_MALE });
     expect(pid).toBe(want);
     expect(pid & 0xff).toBe(136);
     expect(isShiny(otId, pid)).toBe(false);
-    expect(trainerMonValues({ ivScale: 0, level: 5, species: 390, trainer: 1, trainerClass: 0, female: true }).pid).toBe(((seed << 8) + 120) >>> 0);
+    expect(trainerMonValues({ ivScale: 0, level: 5, species: 390, trainer: 1, trainerClass: 0, pidGender: PID_GENDER_FEMALE }).pid).toBe(((seed << 8) + 120) >>> 0);
   });
 });
 

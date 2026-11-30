@@ -3,7 +3,7 @@
  * are the fixture's Mosslet, Emberkit and Dripling; Skylet and Burrowbit roam the meadow, Glimmit comes out at
  * night, and Wickwing, the lantern moth, guards the Glimmer Grove. Shapes follow the contracts' registries.
  */
-import { trainerMonValues, type Stats } from '../../packages/core/src/index.ts';
+import { PID_GENDER_FEMALE, PID_GENDER_MALE, trainerMonValues, type Stats } from '../../packages/core/src/index.ts';
 
 const id = (s: string) => `demo:${s}`;
 /** Descriptions, Pokédex and item texts (original), collected as the records are made. */
@@ -345,7 +345,7 @@ export function trainerParty(trainer: number, trainerClass: number, female: bool
   return mons.map((m) => {
     const sp = species.find((s) => s.id === id(m.species));
     if (!sp) throw new Error(`demo trainer: unknown ${m.species}`);
-    const { pid, otId, ivs } = trainerMonValues({ ivScale: 0, level: m.level, species: sp.sourceIndex, trainer, trainerClass, female });
+    const { pid, otId, ivs } = trainerMonValues({ ivScale: 0, level: m.level, species: sp.sourceIndex, trainer, trainerClass, pidGender: female ? PID_GENDER_FEMALE : PID_GENDER_MALE });
     return { species: id(m.species), level: m.level, ivs, pid, otId, ...(m.moves ? { moves: m.moves.map((x) => id(`MOVE_${x}`)) } : {}), ballSeal: 0 };
   });
 }

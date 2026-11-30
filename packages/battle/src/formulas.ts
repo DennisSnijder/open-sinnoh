@@ -25,10 +25,16 @@ export function prizeMoney(partyLevels: readonly number[], classPrize: number, p
   return (last & 0xff) * 4 * prizeMul * classPrize;
 }
 
-/** Decomp BattleSystem_CalcMoneyPenalty: the party's highest level · 4 · {2,4,6,9,12,16,20,25,30}[badges], at most the money. */
+/** HeartGold's Johto and Kanto badges. */
+const MAX_BADGES = 16;
+
+/**
+ * Decomp BattleSystem_CalcMoneyPenalty: the party's highest level · 4 · {2,4,6,9,12,16,20,25,30}[badges], at most the
+ * money. HeartGold's CalcMoneyLoss counts 16 badges and takes 8 or more as 8 (Platinum never has more than 8).
+ */
 export function moneyPenalty(partyLevels: readonly number[], badges: number, money: number): number {
-  const mul = [2, 4, 6, 9, 12, 16, 20, 25, 30][badges];
-  if (mul === undefined) throw new Error(`money penalty: ${badges} badges`);
+  if (!Number.isInteger(badges) || badges < 0 || badges > MAX_BADGES) throw new Error(`money penalty: ${badges} badges`);
+  const mul = [2, 4, 6, 9, 12, 16, 20, 25, 30][Math.min(badges, 8)]!;
   return Math.min(money, Math.max(0, ...partyLevels) * 4 * mul);
 }
 
