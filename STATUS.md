@@ -60,7 +60,8 @@ Versions: contracts 0.62.0, importer `platinum-115`, HeartGold importer `heartgo
   Oak's intro, which starts the game in the player's bedroom. Its menus (H4) open on its records in both drawings (the Modern
   ones and the original screens' stand-ins: its own art for them is not drawn yet): the start menu with its unlocks and a
   POKéGEAR placeholder, the party, summary, bag with its pockets, the Johto Pokédex, the trainer card's sixteen badges,
-  options, naming, the PC, marts and the Day Care pick; the nurse heals, the PC stores and the mart sells (`hg-h4-services`);
+  options, naming, the PC, marts and the Day Care pick; the nurse heals, the PC stores, the mart sells and the Day Care takes a Pokémon (`hg-h4-services`,
+  `hg-h4-daycare`);
   its sounds, cries and window frames are its own. Its scripts decode (all 965 files) and its events run them: the new game plays
   from the bedroom past Mom, Elm's call and the starter choice, Lyra and the Pokégear, to Route 29 (`hg-cp1`); no game records are kept, hidden items and the
   facing-tile field moves are not wired. Its battle records import (species, moves, items, the 738 trainers, the wild

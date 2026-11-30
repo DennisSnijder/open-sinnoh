@@ -137,9 +137,9 @@ Lantern of Mossbrook*, played from the ROM page.
     menu's unlocks and a POKéGEAR placeholder, the party, summary, bag with its pockets, the Johto Pokédex with its
     entries, the trainer card's sixteen badges and stars, options, naming, the PC, marts and the Day Care pick), their texts
     paired or written, its window frames; the nurse, the PC and the marts' commands (`hg-h4-services`: a Potion used,
-    a heal, a deposit, a purchase; seeds 1–3 with a save round trip); a browser spec of every start menu screen in both
+    a heal, a deposit, a purchase; seeds 1–3 with a save round trip) and the Day Care's (`hg-h4-daycare`); a browser spec of every start menu screen in both
     drawings. Next: the Original drawings from HeartGold's art (start menu, bag, party, summary, card, PC, Pokédex,
-    mart), the healing machine's art, the Day Care's script path.
+    mart), the healing machine's art, the Day Care yard's Pokémon.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
 - **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the
