@@ -327,6 +327,33 @@ Build order, smallest playable first. Each lands on its own; sizes are rough wor
 - decision 1's importer split and the `hgss` content import (Johto, `hgss-7`);
 - the save rule for add-ons.
 
+*As built (the groundwork's first part: decisions 2 and 3 and the save rule; the importer split and the `hgss` content
+import come next):*
+- **Numbers.** Core `bySource(records, n, ns, archive?)` and `bySharedSource(records, n)` replace every lookup by
+  number. Each lookup names its namespace:
+  - the runner: the running label's game;
+  - a zone's sprite vars, a matrix's tile behaviours and a trainer's defeated flag: the record's game;
+  - the engine's systems, sounds, menus and journal: the base's.
+
+  The loader builds every index once (`checkNumbers`), so a duplicate fails at load, naming both records. Field effects,
+  battle animations and props are left out: their numbers repeat by design (the footprints share a renderer; HeartGold
+  numbers its outdoor and room props apart). Types, natures and growth rates join the shared numbering.
+- **The overlap the plan found is gone.** With Platinum and the add-on loaded together, Platinum's sprite numbers name
+  Platinum's sprites, whichever pack's records come first (`tests/integration/numbers.rom.test.ts`). A second latent
+  case turned up in the fixture: `VAR_TRAINER_0`/`_1` and `VAR_0x8004`/`_5` shared numbers, so lookups by name and by
+  number reached different vars. The aliases are gone.
+- **Profiles are code, not records** (contracts `SCRIPT_GAMES`: `platinum`, `fixture`, `demo`, `heartgold`). They are
+  constants the engine knows, so the importers' output and the players' imports stay as they were. A profile names its
+  game's new game record for what is imported: the trainer approach label, the starter balls and the friend's sprite.
+  The `hgss` profile and its own record come with the content import.
+- **Not in profiles.** The standard message banks and the starter app's bank are HGSS-only constants in `hgss-ops.ts`,
+  read in the running game's namespace. The player's own systems stay the base's: the bag's pockets, game records, the
+  Poké Ball and items.
+- **One change in the hidden base:** `get_game_version` now answers HeartGold's version (7), where it answered
+  Platinum's.
+- **The save rule:** `savePackChange` treats a non-cosmetic add-on as a mod. The `hgss` add-on stays cosmetic until its
+  content import, so saves do not change yet.
+
 **Merge 2, the trip:**
 - the `johto` pack, the sailors both ways, and the arrival's state;
 - Elm's welcome and partner;

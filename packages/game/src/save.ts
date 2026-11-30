@@ -1192,14 +1192,17 @@ export interface PackChange {
   dropped: number;
 }
 
+/** A loaded pack as the pack-set rule sees it (core `LoadedPacks.order`): a mod has a `base`, an add-on is `addon`. */
+type SavedPack = { id: string; version: string; cosmetic?: true; base?: string; addon?: true };
+
 const major = (version: string) => version.slice(0, version.indexOf('.'));
 const namespaceOf = (id: string) => id.slice(0, id.indexOf(':'));
 /** How many places a refusal names. */
 const USES_SHOWN = 3;
 
 /**
- * The pack-set rule (docs/decisions.md, Saves): the base pack(s) as saved, exactly; a mod may be added (its flags and vars
- * start at their initial values), updated within its major version, or removed. A removed or updated mod's namespace is
+ * The pack-set rule (docs/decisions.md, Saves): the base pack(s) as saved, exactly; a mod or an add-on may be added (its
+ * flags and vars start at their initial values), updated within its major version, or removed. A removed or updated mod's namespace is
  * adapted to what the packs have now: its flags and vars they lack are dropped, saved objects whose event is gone (a
  * patched-in NPC) with them, its Pokétch apps they lack (with their state) and a TV interview naming one, and a previous
  * zone they lack becomes the player's (`GameState.previousZone`, the roamers' recent zones). Anything else of that
@@ -1208,7 +1211,7 @@ const USES_SHOWN = 3;
  * apps) to the new set and says what changed; throws `PackMismatchError` otherwise. Cosmetic packs are not part of a
  * save's identity. `state` is a current-schema state.
  */
-export function savePackChange(state: GameState, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true; base?: string }[], labels?: Labels): PackChange {
+export function savePackChange(state: GameState, registries: Registries, packs: readonly SavedPack[], labels?: Labels): PackChange {
   const cosmetic = new Set(packs.filter((p) => p.cosmetic).map((p) => p.id));
   const current = packs.filter((p) => !p.cosmetic);
   const saved = state.packs.filter((p) => !cosmetic.has(p.id));
@@ -1219,13 +1222,15 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   const needed: string[] = [];
   const extra: string[] = [];
   const updated: { id: string; version: string }[] = [];
+  // Mods and add-ons come and go (docs/research/johto-expansion.md decision 1); a base game is the save's.
+  const optional = (p: SavedPack) => p.base !== undefined || p.addon === true;
   for (const p of current) {
     const v = savedVersion.get(p.id);
     if (v === undefined) {
-      if (p.base === undefined) extra.push(at(p));
+      if (!optional(p)) extra.push(at(p));
       else change.added.push(at(p));
     } else if (v !== p.version) {
-      if (p.base === undefined || major(v) !== major(p.version)) {
+      if (!optional(p) || major(v) !== major(p.version)) {
         needed.push(`${p.id}@${v}`);
         extra.push(at(p));
       } else {
@@ -1284,12 +1289,12 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
  * v1–v23 saves are migrated to v24 (`migrateStateV1` … `migrateStateV23`) after validation. `packs` is the current load order;
  * the save must fit it by the pack-set rule (`savePackChange`), and the returned state is adapted to it.
  */
-export function validateSave(input: unknown, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true; base?: string }[], labels: Labels): SaveEnvelope {
+export function validateSave(input: unknown, registries: Registries, packs: readonly SavedPack[], labels: Labels): SaveEnvelope {
   return checkSave(input, registries, packs, labels).env;
 }
 
 /** `validateSave`, and what the pack-set rule changed (mods added, removed, updated; flags and vars dropped). */
-export function checkSave(input: unknown, registries: Registries, packs: readonly { id: string; version: string; cosmetic?: true; base?: string }[], labels: Labels): { env: SaveEnvelope; change: PackChange } {
+export function checkSave(input: unknown, registries: Registries, packs: readonly SavedPack[], labels: Labels): { env: SaveEnvelope; change: PackChange } {
   if (typeof input !== 'object' || input === null || (input as { format?: unknown }).format !== 'lantern-nds-save') throw new NotASaveError('This file is not an OpenSinnoh save.');
   const version = (input as { state?: { schemaVersion?: unknown } } | null)?.state?.schemaVersion;
   if (typeof version === 'number' && version > SAVE_SCHEMA_VERSION) throw new NewerSaveError('This save was made by a newer version of OpenSinnoh. Update the app, then import it again.');
