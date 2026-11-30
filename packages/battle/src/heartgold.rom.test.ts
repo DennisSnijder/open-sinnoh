@@ -33,7 +33,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
     reg = loadGamePacks([pack]).registries;
     data = simData(reg, log);
     const ai = fixtureAiScript(H, [...reg.moves.values()].map((m) => m.effect), [...reg.items.values()].map((i) => i.holdEffect));
-    withAi = loadGamePacks([{ ...pack, registries: { ...pack.registries, aiScripts: [ai] } as PackData['registries'] }]).registries;
+    withAi = loadGamePacks([{ ...pack, registries: { ...pack.registries, aiScripts: [ai] } as unknown as PackData['registries'] }]).registries;
   });
 
   /** A party of one for the player: `species` at `level`, its default moves. */
