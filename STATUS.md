@@ -39,7 +39,7 @@ Versions: contracts 0.64.0, importer `platinum-117`, HeartGold importer `heartgo
   Villa (furniture, the daily visitors); the journal; the two Pokédex diplomas; the TV (the programme schedule, the
   segments the game records, the interviews, commercials) and the Jubilife TV gallery's dress-up and photo frames; the
   Vs. Seeker (charge, the scan, the rematch spin and teams); Dr. Footstep's footprint reading and ribbon; the Unown
-  inscriptions; the Vista Lighthouse binoculars; the step and egg records; and several small NPC rules.
+  inscriptions; the Vista Lighthouse binoculars; the step, egg and evolution records; and several small NPC rules.
 - **Audio:** the ROM's sound archive on a DS sequencer and synth in an AudioWorklet: zone music by day and
   night, sound effects, fanfares and cries.
 - **App:** the ROM import in the browser, saves with file export and import, the setup, Options, following

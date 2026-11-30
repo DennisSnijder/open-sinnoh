@@ -13,8 +13,9 @@
  * with its callbacks ({wait 3} the evolution fanfare, {wait 5} the move fanfare, {wait 2} waits for a
  * fanfare to end, {wait 4} the "Poof!" sound).
  */
-import { addPoketchHistory, dexOf, engineSequence, itemCount, markCaught, takeItem, type AppYesNo, type EvolutionRequest, type EvolutionSpriteView, type EvolutionView, type InputFrame, type Ui2dEmitter } from '@opensinnoh/contracts';
+import { addPoketchHistory, dexOf, engineSequence, itemCount, markCaught, newGameRecord, takeItem, type AppYesNo, type EvolutionRequest, type EvolutionSpriteView, type EvolutionView, type InputFrame, type Ui2dEmitter } from '@opensinnoh/contracts';
 import { evolve, isShiny, monGender, movesAtLevel, PARTY_SIZE, setMoveSlot, shedinjaFrom, type Id, type Pokemon } from '@opensinnoh/core';
+import { addToGameRecord, incrementTrainerScore } from '@opensinnoh/services';
 import { TEXT_SPEED, TextPrinter, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import type { MenuContext } from './context.ts';
 import { monName } from './party.ts';
@@ -110,6 +111,9 @@ const WAIT_NEXT: Partial<Record<State, State>> = {
   'wait-and': 'print-learned',
   'wait-not-learned': 'check-learn',
 };
+
+/** Decomp RECORD_POKEMON_EVOLVED (generated/game_records.txt). */
+const RECORD_POKEMON_EVOLVED = 12;
 
 export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'app'>, done: (evolved: boolean) => Step): Screen {
   const reg = ctx.registries;
@@ -236,6 +240,13 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
     yesNo = { yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor: 0, question, then };
   };
 
+  /** RECORD_POKEMON_EVOLVED and TRAINER_SCORE_EVENT_CAUGHT_SPECIES (every evolution, Shedinja's too); a base without game record tables keeps none. */
+  const recordEvolution = () => {
+    if (!newGameRecord(ctx.registries).gameRecords) return ctx.log.stub('game-records:none', 'this base has no game record tables (NewGame.gameRecords): records and the trainer score are not kept');
+    addToGameRecord(ctx.state, ctx.registries, RECORD_POKEMON_EVOLVED, 1);
+    incrementTrainerScore(ctx.state, ctx.registries, 'CAUGHT_SPECIES');
+  };
+
   // --- the end (Evolution_ProcessEvolutionEffects) ---
   const effects = () => {
     if (req.method === 'LEVEL_NINJASK' || req.method === 'LEVEL_SHEDINJA') {
@@ -244,7 +255,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
         const shedinja = shedinjaFrom(dex, mon, `${ns}:SPECIES_SHEDINJA` as Id, ball);
         ctx.state.party.push(shedinja);
         markCaught(ctx.state, ctx.registries, shedinja);
-        ctx.log.stub('evolution:records', 'the game records (RECORD_POKEMON_EVOLVED, trainer score) are not kept');
+        recordEvolution();
         addPoketchHistory(ctx.state, shedinja);
         takeItem(ctx.state, ball, 1);
       }
@@ -377,7 +388,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
       case 'log':
         if (!printing() && --delay === 0) {
           markCaught(ctx.state, ctx.registries, mon);
-          ctx.log.stub('evolution:records', 'the game records (RECORD_POKEMON_EVOLVED, trainer score) are not kept');
+          recordEvolution();
           addPoketchHistory(ctx.state, mon);
           pendingMoves = movesAtLevel(dex, mon);
           state = 'check-learn';

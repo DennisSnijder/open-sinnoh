@@ -51,11 +51,9 @@ const ALL = [1, 2, 3];
  */
 const STUBS: Record<string, Record<string, readonly number[]>> = {
   'cp5.replay': {
-    'evolution:records': ALL,
     'anim:cry-mod:9': [1, 2],
   },
   'cp6.replay': {
-    'evolution:records': ALL,
     'anim:cry-mod:9': ALL,
   },
   'cp7.replay': {
