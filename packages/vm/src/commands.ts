@@ -68,6 +68,26 @@ export interface CommandTable {
   /** Positional label of entry `index` of a file. */
   entryLabel(file: string, index: number): string;
   memberKind(member: number): 'script' | 'init';
+  /** The script ids the field starts by number (HeartGold's from std_script.h; Platinum's importer keeps its own). */
+  scriptIds?: ScriptIds;
+}
+
+export interface ScriptIds {
+  /** Trainer scripts: singleBattles + trainer − 1 (battler 0), doubleBattles + … (battler 1). */
+  singleBattles: number;
+  doubleBattles: number;
+  /** The approaching trainer's script (std_trainer_approach). */
+  trainerApproach: number;
+  visibleItems: number;
+  /** Hidden item n: script hiddenItems + n, flag hiddenItemFlags + n. */
+  hiddenItems: number;
+  hiddenItemFlags: number;
+  newGame: number;
+  followingMon: number;
+  hatchEgg: number;
+  repelWoreOff: number;
+  /** Facing-tile field moves: the move's snake name (`rock_smash`) → script id. */
+  fieldMoves: Record<string, number>;
 }
 
 /** `scripts_twinleaf_town_player_house_2f` → `TwinleafTownPlayerHouse2F`. */
@@ -129,6 +149,7 @@ export const HEARTGOLD_COMMANDS: CommandTable = {
     // Level-script tables are the `_hdr` members.
     return name.endsWith('_hdr') ? 'init' : 'script';
   },
+  scriptIds: hgssTable.scriptIds,
 };
 
 export const COMMAND_TABLES = { platinum: PLATINUM_COMMANDS, heartgold: HEARTGOLD_COMMANDS } as const;
