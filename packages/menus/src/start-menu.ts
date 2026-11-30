@@ -25,6 +25,8 @@ const ENTRIES: { id: EntryId; label: MenuKey }[] = [
   { id: 'pokedex', label: 'startPokedex' },
   { id: 'pokemon', label: 'startPokemon' },
   { id: 'bag', label: 'startBag' },
+  // The Pokégear's label is the base's (`NewGame.startMenu.pokegear.label`), not a Platinum message.
+  { id: 'pokegear', label: 'startBag' },
   { id: 'trainer', label: 'startTrainer' },
   { id: 'save', label: 'startSave' },
   { id: 'options', label: 'startOptions' },
@@ -40,12 +42,38 @@ function safariGame(ctx: MenuContext): boolean {
   return !!flag && (ctx.state.flags[flag] ?? ctx.registries.flags.get(flag)?.initial ?? false);
 }
 
+const flagSet = (ctx: MenuContext, flag: import('@opensinnoh/core').Id) => ctx.state.flags[flag] ?? ctx.registries.flags.get(flag)?.initial ?? false;
+
+/**
+ * HeartGold's unlocks (start_menu.c FieldSystem_ShouldDrawStartMenuIcon: CheckGotMenuIconI, CheckGotPokegear): an entry
+ * with a flag shows once it is set; without `NewGame.startMenu` (Platinum) these always show and the Pokégear never.
+ */
+function unlocked(ctx: MenuContext, id: EntryId): boolean {
+  const gates = newGameRecord(ctx.registries).startMenu;
+  switch (id) {
+    case 'bag':
+      return !gates || flagSet(ctx, gates.bag);
+    case 'pokegear':
+      return !!gates && flagSet(ctx, gates.pokegear.flag);
+    case 'trainer':
+      return !gates || flagSet(ctx, gates.trainerCard);
+    case 'save':
+      return !gates || flagSet(ctx, gates.save);
+    case 'options':
+      return !gates || flagSet(ctx, gates.options);
+    default:
+      return true;
+  }
+}
+
 export function startMenu(ctx: MenuContext): Screen {
   // StartMenu_GetSafariHiddenOptions: in a Safari Game SAVE (and CHAT) are hidden; otherwise RETIRE is.
   const entries = () => {
     const safari = safariGame(ctx);
-    return ENTRIES.filter((e) => (e.id !== 'pokedex' || ctx.state.pokedex.obtained) && (e.id !== 'pokemon' || ctx.state.party.length > 0) && (e.id !== 'retire' || safari) && (e.id !== 'save' || !safari));
+    return ENTRIES.filter((e) => unlocked(ctx, e.id) && (e.id !== 'pokedex' || ctx.state.pokedex.obtained) && (e.id !== 'pokemon' || ctx.state.party.length > 0) && (e.id !== 'retire' || safari) && (e.id !== 'save' || !safari));
   };
+  const label = (e: (typeof ENTRIES)[number]) =>
+    e.id === 'pokegear' ? ctx.text.text(newGameRecord(ctx.registries).startMenu!.pokegear.label) : e.id === 'trainer' ? ctx.text.t(e.label, ctx.state.names.player) : ctx.text.t(e.label);
   let cursor = Math.max(0, entries().findIndex((e) => e.id === ctx.memory.startEntry));
   /** The entry whose screen is open over the menu. */
   let open: string | null = null;
@@ -65,6 +93,8 @@ export function startMenu(ctx: MenuContext): Screen {
         return { push: partyScreen(ctx, { kind: 'field' }) };
       case 'bag':
         return { push: bagScreen(ctx, { kind: 'field' }) };
+      case 'pokegear':
+        return { push: pokegearScreen(ctx, label(entry)) };
       case 'trainer':
         return { push: trainerCardScreen(ctx) };
       case 'save':
@@ -79,7 +109,7 @@ export function startMenu(ctx: MenuContext): Screen {
     view: () => ({
       app: 'start-menu',
       title: ctx.text.t('startTrainer', ctx.state.names.player),
-      entries: entries().map((e) => ({ id: e.id, label: e.id === 'trainer' ? ctx.text.t(e.label, ctx.state.names.player) : ctx.text.t(e.label) })),
+      entries: entries().map((e) => ({ id: e.id, label: label(e) })),
       cursor,
       // StartMenu_PrintBallCount: the count, 2 digits without padding.
       ...(safariGame(ctx) ? { ballStock: { label: ctx.text.t('startSafariBalls'), stock: ctx.text.t('startBallStock', String(ctx.state.safari?.balls ?? 0)) } } : {}),
@@ -114,8 +144,26 @@ export function startMenu(ctx: MenuContext): Screen {
   };
 }
 
+/**
+ * POKéGEAR until the device is built (HeartGold H5): a screen with its name that A, B or a tap closes. Opening it logs
+ * once (`menus:pokegear`), so the gap is counted.
+ */
+function pokegearScreen(ctx: MenuContext, title: string): Screen {
+  ctx.log.stub('menus:pokegear', 'the Pokégear is not built yet (HeartGold H5): its screen is a placeholder');
+  return {
+    view: () => ({ app: 'pokegear', title }),
+    input(i: Input): Step {
+      if ('tap' in i ? i.tap === 'back' : i.button === 'a' || i.button === 'b') {
+        menuSe(ctx, 1500, 'start-cancel');
+        return 'pop';
+      }
+      return;
+    },
+  };
+}
+
 /** The start menu's entries whose screen is a DS child process (FieldSystem_StartChildProcess). */
-const FIELD_MAP_APPS = new Set(['pokedex', 'pokemon', 'bag', 'trainer', 'options']);
+const FIELD_MAP_APPS = new Set(['pokedex', 'pokemon', 'bag', 'pokegear', 'trainer', 'options']);
 
 function objective(ctx: MenuContext): Pick<StartMenuView, 'objective'> {
   if (ctx.host.options().objective !== 0) return {};

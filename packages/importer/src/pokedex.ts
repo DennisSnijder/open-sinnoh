@@ -47,15 +47,37 @@ export interface PokedexImport {
   assets: Map<string, Uint8Array>;
 }
 
+/**
+ * Where a game keeps its Pokédex data: Platinum's (the default), or HeartGold's (zukan_data at /a/0/7/4 and /a/2/1/4, 102 members each,
+ * pokefoot at /a/0/6/9, its banks; no area lists: its zukan_enc is another format, read with the Pokégear's map).
+ */
+export interface PokedexLayout {
+  ns: string;
+  data: { path: string; gira: string; count: number };
+  /** The area lists and the area map's fields and dungeons; absent, every list is empty and the map has none. */
+  enc?: { path: string; count: number };
+  footprints: string;
+  banks: typeof BANKS;
+}
+export const PLATINUM_POKEDEX: PokedexLayout = { ns: 'platinum', data: ZUKAN_DATA, enc: ZUKAN_ENC, footprints: POKEFOOT.path, banks: BANKS };
+export const HEARTGOLD_POKEDEX: PokedexLayout = {
+  ns: 'heartgold',
+  data: { path: '/a/0/7/4', gira: '/a/2/1/4', count: 102 },
+  footprints: '/a/0/6/9',
+  // dex_mon_measures.c: weight 812 (813 Altered Giratina), height 814 (815); the English entries 805; categories 816.
+  banks: { description: 805, weight: 812, weightGira: 813, height: 814, heightGira: 815, category: 816 },
+};
+
 /** `text(bank, msg)`: the text record id of a message. */
-export function importPokedex(fs: NitroFs, text: (bank: number, msg: number) => Id): PokedexImport {
-  const data = readNarc(fs.file(ZUKAN_DATA.path));
-  const gira = readNarc(fs.file(ZUKAN_DATA.gira));
-  const enc = readNarc(fs.file(ZUKAN_ENC.path));
-  const foot = readNarc(fs.file(POKEFOOT.path));
-  if (data.length !== ZUKAN_DATA.count || gira.length !== ZUKAN_DATA.count) throw new Error(`zukan_data: ${data.length}/${gira.length} members, expected ${ZUKAN_DATA.count}`);
-  if (enc.length !== ZUKAN_ENC.count) throw new Error(`${ZUKAN_ENC.path}: ${enc.length} members, expected ${ZUKAN_ENC.count}`);
-  if (foot.length !== POKEFOOT.count) throw new Error(`${POKEFOOT.path}: ${foot.length} members, expected ${POKEFOOT.count}`);
+export function importPokedex(fs: NitroFs, text: (bank: number, msg: number) => Id, layout: PokedexLayout = PLATINUM_POKEDEX): PokedexImport {
+  const banks = layout.banks;
+  const data = readNarc(fs.file(layout.data.path));
+  const gira = readNarc(fs.file(layout.data.gira));
+  const enc = layout.enc ? readNarc(fs.file(layout.enc.path)) : null;
+  const foot = readNarc(fs.file(layout.footprints));
+  if (data.length !== layout.data.count || gira.length !== layout.data.count) throw new Error(`zukan_data: ${data.length}/${gira.length} members, expected ${layout.data.count}`);
+  if (enc && enc.length !== layout.enc!.count) throw new Error(`${layout.enc!.path}: ${enc.length} members, expected ${layout.enc!.count}`);
+  if (foot.length !== POKEFOOT.count) throw new Error(`${layout.footprints}: ${foot.length} members, expected ${POKEFOOT.count}`);
 
   const array = (narc: Uint8Array[], member: number, size: 1 | 2 | 4, signed = false) => {
     const m = narc[member]!;
@@ -81,9 +103,9 @@ export function importPokedex(fs: NitroFs, text: (bank: number, msg: number) => 
     const dv = new DataView(m.buffer, m.byteOffset, m.byteLength);
     return Array.from({ length: m.length / 4 }, (_, i) => dv.getUint32(i * 4, true));
   };
-  const dungeonsRaw = enc[0]!;
+  const dungeonsRaw = enc?.[0] ?? new Uint8Array(0);
   const dungeons = Array.from({ length: dungeonsRaw.length / 4 }, (_, i) => ({ x: dungeonsRaw[i * 4]!, y: dungeonsRaw[i * 4 + 1]!, coronet: dungeonsRaw[i * 4 + 2] === 1 }));
-  const fieldsRaw = enc[2]!;
+  const fieldsRaw = enc?.[2] ?? new Uint8Array(0);
   if (fieldsRaw.length % 36) throw new Error(`zukan_enc_platinum fields: ${fieldsRaw.length} bytes`);
   // FieldCoordinates {u8 y, x, height, width, cellMatrix[32]}: the decomp's "y" runs across the screen (the window blit takes it as x), "height" is its extent; the matrix is row-major with rows of "height" cells.
   const fields = Array.from({ length: fieldsRaw.length / 36 }, (_, i) => {
@@ -95,6 +117,7 @@ export function importPokedex(fs: NitroFs, text: (bank: number, msg: number) => 
   });
   // The lists end with a 0 terminator (the loops stop one short).
   const list = (category: number, species: number, count: number) => {
+    if (!enc) return [];
     const values = u32s(enc[4 + species + ENC_STRIDE * category]!);
     if (values.at(-1) !== 0) throw new Error(`zukan_enc_platinum: species ${species} list ${category} has no terminator`);
     const out = values.slice(0, -1);
@@ -136,25 +159,25 @@ export function importPokedex(fs: NitroFs, text: (bank: number, msg: number) => 
     ) as Record<DexAreaList, DexArea>;
     const foot = footprint(n);
     const entry: SpeciesDex = {
-      category: text(BANKS.category, n),
-      description: text(BANKS.description, n),
-      heightText: text(n === GIRATINA ? BANKS.heightGira : BANKS.height, n),
-      weightText: text(n === GIRATINA ? BANKS.weightGira : BANKS.weight, n),
+      category: text(banks.category, n),
+      description: text(banks.description, n),
+      heightText: text(n === GIRATINA ? banks.heightGira : banks.height, n),
+      weightText: text(n === GIRATINA ? banks.weightGira : banks.weight, n),
       height: t.height(n),
       weight: t.weight(n),
       shape: t.shape(n),
-      footprint: foot ? asId(`platinum:${foot}`) : null,
+      footprint: foot ? asId(`${layout.ns}:${foot}`) : null,
       size: t.size(n),
       area,
     };
     if (n === GIRATINA)
-      entry.forms = [{ form: 1, heightText: text(BANKS.height, n), weightText: text(BANKS.weight, n), height: plain.height(n), weight: plain.weight(n), size: plain.size(n) }];
+      entry.forms = [{ form: 1, heightText: text(banks.height, n), weightText: text(banks.weight, n), height: plain.height(n), weight: plain.weight(n), size: plain.size(n) }];
     entries.set(n, entry);
   }
   return {
     entries,
     map: { origin: AREA_GRID.origin, dungeonOrigin: AREA_GRID.dungeonOrigin, cell: AREA_GRID.cell, columns: AREA_GRID.columns, rows: AREA_GRID.rows, fields, dungeons },
-    unknown: { category: text(BANKS.category, 0), height: text(BANKS.height, 0), weight: text(BANKS.weight, 0) },
+    unknown: { category: text(banks.category, 0), height: text(banks.height, 0), weight: text(banks.weight, 0) },
     assets,
   };
 }

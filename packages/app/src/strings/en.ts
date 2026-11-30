@@ -519,6 +519,8 @@ export const EN = {
     emptySlot: (n: number) => `Empty slot ${n}`,
     nothingHere: 'No Pokémon here.',
     marks: ['Circle', 'Triangle', 'Square', 'Heart', 'Star', 'Diamond'],
+    /** HeartGold's POKéGEAR until it is built (H5). */
+    pokegearSoon: 'The Pokégear isn’t ready in this preview yet.',
   },
 
   /** @opensinnoh/ui's own words (components.ts `setUiWords`). */

@@ -583,6 +583,7 @@ export interface AppYesNo {
  */
 export type AppView =
   | StartMenuView
+  | PokegearView
   | SaveView
   | PartyView
   | BagView
@@ -644,11 +645,18 @@ export interface ItemWheelView {
 export const WHEEL_DIRECTIONS = ['up', 'right', 'down', 'left'] as const;
 
 /** Taps: `entry:<i>`. */
+/** 0.61.0. The start menu's POKéGEAR until the device is built (HeartGold H5): its name, nothing else; B or A closes it. */
+export interface PokegearView {
+  app: 'pokegear';
+  title: string;
+}
+
 export interface StartMenuView {
   app: 'start-menu';
   title: string;
   /** 0.29.1: `retire`, first in a Safari Game (decomp START_MENU_OPTION_RETIRE), where SAVE is hidden. */
-  entries: { id: 'retire' | 'pokedex' | 'pokemon' | 'bag' | 'trainer' | 'save' | 'options' | 'exit'; label: string }[];
+  /** 0.61.0: `pokegear`, after BAG on a base with `NewGame.startMenu.pokegear` once its flag is set. */
+  entries: { id: 'retire' | 'pokedex' | 'pokemon' | 'bag' | 'pokegear' | 'trainer' | 'save' | 'options' | 'exit'; label: string }[];
   cursor: number;
   /**
    * 0.29.1. In a Safari Game, the ball window beside the menu (decomp StartMenu_PrintBallCount: tile 1, 1, 12×4 tiles):

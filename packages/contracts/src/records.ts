@@ -1201,6 +1201,14 @@ export interface NewGame {
    */
   sounds?: Record<string, Id>;
   /**
+   * 0.61.0. The start menu's entries a flag unlocks (HeartGold: FLAG_GOT_BAG, FLAG_GOT_TRAINER_CARD, FLAG_GOT_SAVE_BUTTON,
+   * FLAG_GOT_OPTIONS_BUTTON; start_menu.c CheckGotMenuIconI), and its POKéGEAR (FLAG_GOT_POKEGEAR, its label). Absent
+   * (Platinum): BAG, the trainer card, SAVE and OPTIONS always show and there is no Pokégear.
+   */
+  startMenu?: { bag: Id; trainerCard: Id; save: Id; options: Id; pokegear: { flag: Id; label: Id } };
+  /** 0.61.0. The trainer card's badges in their case's order (HeartGold: Johto's eight, then Kanto's). Absent: Platinum's eight. */
+  badges?: Id[];
+  /**
    * The ball of gift and trainer Pokémon (decomp ITEM_POKE_BALL). 0.58.0: optional, for a base without items yet
    * (HeartGold until H3); `pokeBallOf` fails loudly where one is needed.
    */

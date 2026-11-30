@@ -13,7 +13,7 @@
  * decompressed ARM9; the camera table, the object resource table, the billboard infos and the frame sequences' members
  * in overlay 1. The area's light kind maps to an arealight member in code (AreaDataManager_GetAreaLightArchiveID).
  */
-import type { Area, Camera, Chunk, Flag, Light, Matrix, NewGame, ObjectEvent, Prop, Text, TextBank, TileBehavior, TitleScreen, Var, WarpEvent, Weather, Zone } from '@opensinnoh/contracts';
+import type { Area, Camera, Chunk, Flag, Light, Mart, Matrix, NewGame, ObjectEvent, Prop, Text, TextBank, TileBehavior, TitleScreen, Var, WarpEvent, Weather, Zone } from '@opensinnoh/contracts';
 import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { readTex0, type Tex0 } from '@opensinnoh/g3d';
 import { decodeMessageBank, NitroFs, readNarc, romsOfBase, sha1Hex, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
@@ -35,6 +35,8 @@ import { HgssNames, type HgssNamesFile } from './names.ts';
 import { importHgssBattleData, type HgssBattleData } from './battle-data.ts';
 import { importHgssBattleAnims } from './battle-anim.ts';
 import { Sheets } from '../ui2d/sheets.ts';
+import { HEARTGOLD_POKEDEX, importPokedex } from '../pokedex.ts';
+import { HEARTGOLD_WINDOW_FRAMES, importWindowFrames } from '../ui2d/windows.ts';
 import { importHgssSprites } from './sprites.ts';
 import { HEARTGOLD_BACKGROUNDS, importHgssBattleArt } from './battle-art.ts';
 import { importHgssIntroArt } from './intro.ts';
@@ -74,8 +76,45 @@ const TABLES = {
   eyesMeet: { where: 'arm9', offset: 0xfc61c, count: 44, size: 6, sha1: '58fac03cf56db51ceacb2fd1235e6fd2c3328394' },
   /** The frame sequences' mmodel members (overlay 1 ov01_022072CC): {sequence, member} until 0xFF. */
   sequenceMembers: { where: 1, ram: 0x022072cc, count: 19, size: 4, sha1: 'c8b33b7d1fb16ceac177195a95ffb17dee050307' },
+  /** ScrCmd_MartBuy's items (scrcmd_mart.c _020FBF22): {item, tier} × 19. */
+  martTiers: { where: 'arm9', offset: 0xfbf22, count: 19, size: 4, sha1: '629e5850dc3cb17581aea879813e36eeed80c6ea' },
+  /** ScrCmd_SpecialMartBuy's lists (scrcmd_mart.c _0210FA3C): 30 pointers to item lists ending in 0xFFFF. */
+  specialMarts: { where: 'arm9', offset: 0x10fa3c, count: 30, size: 4, sha1: '61e88e1823caf1bd717c6b2558ba42ee197c41aa' },
 } as const;
+/** The decompressed ARM9's RAM address (its load address). */
+const ARM9_RAM = 0x02000000;
+/** ScrCmd_MartBuy: the tier the badge count reaches (0 → 1, 1–2 → 2, 3–4 → 3, 5–6 → 4, 7 → 5, 8+ → 6), as the fewest badges per tier. */
+const MART_TIER_BADGES = [0, 0, 1, 3, 5, 7, 8];
 
+/**
+ * OpenSinnoh's own words for the menus' labels HeartGold has no message for (H4): pocket names it draws as pictures,
+ * the bag's close row, the options' descriptions (its options screen has none), the mart's count in the bag (two
+ * messages there) and the trainer card's date layout.
+ */
+const HEARTGOLD_OWN_TEXTS: Record<string, string> = {
+  pl_msg_00000395_00001: 'MEDICINE',
+  pl_msg_00000395_00003: 'TMs & HMs',
+  pl_msg_00000395_00007: 'KEY ITEMS',
+  Bag_Text_CloseBag: 'CLOSE BAG',
+  Bag_Text_CloseBagDescription: 'Close the Bag.',
+  Bag_Text_CannotUseNoFishing: 'Nothing seems to be biting here.',
+  OptionsMenu_Text_TextSpeedDescription: 'How fast messages are printed.',
+  OptionsMenu_Text_BattleSceneDescription: 'Show or skip the move animations\nin battle.',
+  OptionsMenu_Text_BattleStyleDescription: 'SHIFT asks whether to switch when\na foe’s next Pokémon comes out.',
+  OptionsMenu_Text_SoundModeDescription: 'Stereo or mono sound.',
+  OptionsMenu_Text_ButtonModeDescription: 'How the buttons are assigned.',
+  OptionsMenu_Text_ButtonModeStartIs_x: 'START = X',
+  OptionsMenu_Text_MessageBoxStyleDescription: 'The message window’s frame.',
+  OptionsMenu_Text_CloseDescription: 'Back to the game.',
+  pl_msg_00000543_00020: 'In Bag: {var 0}',
+  TrainerCard_Text_Format_MMDD20YY: '{var 3} {var 4}, 20{var 2}',
+};
+/** The menus' messages for Platinum's own systems, which HeartGold has none of (reported apart from the empty ones). */
+const PLATINUM_ONLY_TEXT = /^(Contest|ContestCommon|ContestResults|Lantern_Contest|Poffin|PoffinCase|PoffinCutscene|RowanIntro|Ribbon_|pl_msg_00000457_|pl_msg_00000464_|pl_msg_00000465_|pl_msg_00000542_|pl_msg_00000543_00013|Bag_Text_(Poffin|Open|Plant)|PartyMenu_Text_PromptCustomBall|PokemonSummary_Text_(Beauty|Coolness|Cuteness|Smartness|Toughness)Enhanced|PokemonSummary_Text_(EatsAnything|FavoriteFood|LabelSheen|LikesIt|NothingChanged|PokemonWontEatMore))/;
+/** start_menu.c sStartMenuActions: POKéGEAR's label. */
+const START_MENU_POKEGEAR = { bank: 196, msg: 14 };
+/** constants/badge.h BADGE_ZEPHYR … BADGE_EARTH. */
+const BADGES = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING', 'BOULDER', 'CASCADE', 'THUNDER', 'RAINBOW', 'SOUL', 'MARSH', 'VOLCANO', 'EARTH'];
 /** Overlay 1 GetDoorSE: a door type's opening and closing sounds (none closes types 2 and 3). */
 const DOOR_SOUNDS: Record<number, [string, string | null]> = {
   1: ['SEQ_SE_DP_DOOR_OPEN', 'SEQ_SE_DP_DOOR_CLOSE2'],
@@ -218,6 +257,8 @@ export async function importHeartGold(
       } catch (e) {
         throw new HeartGoldImportError(`text bank ${b} message ${m}: ${(e as Error).message}`, { cause: e });
       }
+      // HeartGold's month name (STRVAR_34 16, a group the decoder keeps raw) is a template slot, as Platinum's.
+      text = text.replace(/\{raw 3410 (\d+),0\}/g, '{var $1}');
       const id = names.text(b, m);
       ids.push(id);
       textById.set(id, text);
@@ -234,12 +275,15 @@ export async function importHeartGold(
   };
   // The menus name Platinum's messages in the base namespace (packages/menus strings.ts): HeartGold's message with the
   // same English text, OpenSinnoh's own option and objective words, else an empty text (in the report).
-  const own: Record<string, string> = { ...MODERN_OPTION_TEXTS_EN, ...objectiveTexts('en') };
+  // A message HeartGold words with its slots in another order takes the menu's arguments by `uiTextSlots`.
+  const own: Record<string, string> = { ...MODERN_OPTION_TEXTS_EN, ...objectiveTexts('en'), ...HEARTGOLD_OWN_TEXTS };
   for (const [name, text] of Object.entries(own)) texts.push({ id: asId(`${ns}:${name}`), text });
   for (const [name, hg] of Object.entries(names.file.uiTexts)) {
     if (name in own) continue;
-    if (hg === null) unknown('ui-text-empty', name);
-    texts.push({ id: asId(`${ns}:${name}`), text: hg === null ? '' : must(textById.get(asId(`${ns}:${hg}`)), `UI text ${name}: no ${hg}`) });
+    if (hg === null) unknown(PLATINUM_ONLY_TEXT.test(name) ? 'ui-text-platinum-only' : 'ui-text-empty', name);
+    const slots = names.file.uiTextSlots[name];
+    const text = hg === null ? '' : must(textById.get(asId(`${ns}:${hg}`)), `UI text ${name}: no ${hg}`);
+    texts.push({ id: asId(`${ns}:${name}`), text: slots ? text.replace(/\{var (\d+)\}/g, (_, n: string) => `{var ${must(slots[Number(n)], `UI text ${name}: slot ${n}`)}}`) : text });
   }
   onProgress('text', bankMembers.length, bankMembers.length);
 
@@ -252,6 +296,35 @@ export async function importHeartGold(
     throw new HeartGoldImportError(`Pokémon data: ${(e as Error).message}`, { cause: e });
   }
   for (const [p, b] of battle.assets) assets.set(p, b);
+  // The marts (scrcmd_mart.c): the common mart, whose items come with badges (`minBadges` from the tiers), and the
+  // special marts by number (`sourceIndex`), from the ARM9's tables.
+  const itemOf = (n: number, where: string): Id => {
+    const id = names.item(n);
+    if (!battle.items.some((i) => i.id === id)) throw new HeartGoldImportError(`${where}: no item ${n}`);
+    return id;
+  };
+  const tiers = new DataView((await table('martTiers')).slice().buffer);
+  const marts: Mart[] = [{ id: asId(`${ns}:MART_COMMON`), items: Array.from({ length: TABLES.martTiers.count }, (_, i) => ({ item: itemOf(tiers.getUint16(i * 4, true), `common mart row ${i}`), minBadges: must(MART_TIER_BADGES[tiers.getUint16(i * 4 + 2, true)], `common mart row ${i}'s tier`) })) }];
+  const specials = new DataView((await table('specialMarts')).slice().buffer);
+  for (let m = 0; m < TABLES.specialMarts.count; m++) {
+    const at = specials.getUint32(m * 4, true) - ARM9_RAM;
+    const items: Mart['items'] = [];
+    for (let k = at; ; k += 2) {
+      const n = arm9[k]! | (arm9[k + 1]! << 8);
+      if (n === 0xffff) break;
+      if (items.length >= 64) throw new HeartGoldImportError(`special mart ${m}: no end within 64 items`);
+      items.push({ item: itemOf(n, `special mart ${m}`), minBadges: 0 });
+    }
+    marts.push({ id: asId(`${ns}:MART_SPECIAL_${m}`), sourceIndex: m, items });
+  }
+  // The Pokédex: entries on the species (texts, height and weight, shape, size against the player, footprints); its
+  // order is the species' `regionalDex` (johtozukan). No area lists yet (its zukan_enc is read with the Pokégear's map).
+  const dex = importPokedex(fs, (bank, msg) => (bankText(bank, msg), names.text(bank, msg)), HEARTGOLD_POKEDEX);
+  for (const [p, b] of dex.assets) assets.set(p, b);
+  for (const s of battle.species) {
+    const entry = s.sourceIndex !== undefined ? dex.entries.get(s.sourceIndex) : undefined;
+    if (entry) s.dex = entry;
+  }
   // Move animations: the scripts, the particle files (textures as ui2d sheets) and the VM's tables (battle-anim.ts).
   const animSheets = new Sheets(ns);
   let anims: Awaited<ReturnType<typeof importHgssBattleAnims>>;
@@ -654,6 +727,11 @@ export async function importHeartGold(
   };
   // The new game starts in the player's bedroom, where Oak's intro leaves the player.
   const room = zoneIndex(PLAYER_ROOM.zone);
+  const flagNamed = (name: string): Id => {
+    const i = [...names.flagNames].find(([, n]) => n === name)?.[0];
+    if (i === undefined) throw new HeartGoldImportError(`hgss-names.json has no flag ${name}`);
+    return needFlag(i);
+  };
   const newGame: NewGame = {
     id: asId(`${ns}:NEW_GAME`),
     zone: names.zone(room),
@@ -676,6 +754,18 @@ export async function importHeartGold(
     }),
     pokeBall: battle.pokeBall,
     premierBall: battle.premierBall,
+    pokedexUnknown: dex.unknown,
+    // start_menu.c: BAG, the trainer card, SAVE and OPTIONS once their FLAG_GOT_* is set (CheckGotMenuIconI), POKéGEAR
+    // with FLAG_GOT_POKEGEAR, named by msg_0196_00014.
+    startMenu: {
+      bag: flagNamed('FLAG_GOT_BAG'),
+      trainerCard: flagNamed('FLAG_GOT_TRAINER_CARD'),
+      save: flagNamed('FLAG_GOT_SAVE_BUTTON'),
+      options: flagNamed('FLAG_GOT_OPTIONS_BUTTON'),
+      pokegear: { flag: flagNamed('FLAG_GOT_POKEGEAR'), label: (bankText(START_MENU_POKEGEAR.bank, START_MENU_POKEGEAR.msg), names.text(START_MENU_POKEGEAR.bank, START_MENU_POKEGEAR.msg)) },
+    },
+    // constants/badge.h: Johto's eight, then Kanto's.
+    badges: BADGES.map((b) => asId(`${ns}:BADGE_${b}`)),
   };
   // --- the title and Oak's intro ---
   const title = importHgssTitle(fs, ns);
@@ -683,6 +773,8 @@ export async function importHeartGold(
   if (!sound.sequences.some((q) => q.id === title.titleScreen.music)) throw new HeartGoldImportError(`the title's music ${title.titleScreen.music} is not in the sound archive`);
   const sheets = new Sheets(ns);
   importHgssIntroArt(fs, sheets);
+  // The window frames (gs_winframe): the message boxes (the options' FRAME, the battle textbox) and the standard frames.
+  importWindowFrames(fs, sheets, HEARTGOLD_WINDOW_FRAMES);
   for (const [p, b] of sheets.assets) assets.set(p, b);
   const titleScreen: TitleScreen = title.titleScreen;
 
@@ -709,6 +801,7 @@ export async function importHeartGold(
     natures: battle.natures,
     growthRates: battle.growthRates,
     items: battle.items,
+    marts,
     trainers,
     encounters: battle.encounters,
     aiScripts: battle.aiScripts,

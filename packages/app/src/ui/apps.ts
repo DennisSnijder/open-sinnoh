@@ -4,7 +4,7 @@
  * the browser runs exactly what a headless replay runs. Windows use the ROM's frames (`ui2d/windows`)
  * where the pack has them. Layout: docs/ui/design.md §3 and docs/research/menus-and-services.md §3.
  */
-import type { AppView, MartView, Registries, SaveView, StartMenuView } from '@opensinnoh/contracts';
+import type { AppView, MartView, PokegearView, Registries, SaveView, StartMenuView } from '@opensinnoh/contracts';
 import { trainerCard } from './apps-m3a.ts';
 import { bag } from './bag.ts';
 import { naming } from './naming.ts';
@@ -38,6 +38,7 @@ import { modernParty } from './modern-party.ts';
 import { modernDex } from './modern-dex.ts';
 import { modernStorage } from './modern-storage.ts';
 import { modernSummary } from './modern-summary.ts';
+import { footButton, screen } from './modern.ts';
 import { summary } from './summary.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { bgPicture } from './sprites.ts';
@@ -128,6 +129,8 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
   switch (v.app) {
     case 'start-menu':
       return { kind: 'window', root: startMenu(d, v) };
+    case 'pokegear':
+      return d.modern ? { kind: 'os', root: modernPokegear(d, v) } : { kind: 'window', root: pokegear(d, v) };
     case 'save':
       return { kind: 'window', root: save(d, v) };
     case 'party':
@@ -222,9 +225,9 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
   }
 }
 
-const START_ICONS: Record<StartMenuView['entries'][number]['id'], IconName> = { retire: 'exit', pokedex: 'dex', pokemon: 'team', bag: 'bag', trainer: 'card', save: 'save', options: 'options', exit: 'exit' };
+const START_ICONS: Record<StartMenuView['entries'][number]['id'], IconName> = { retire: 'exit', pokedex: 'dex', pokemon: 'team', bag: 'bag', pokegear: 'watch', trainer: 'card', save: 'save', options: 'options', exit: 'exit' };
 /** start_menu.c enum StartMenuOption: each entry's icon animations start at option × 3 (none, swell, wiggle); the female bag's at 9 × 3. */
-const START_OPTION: Record<StartMenuView['entries'][number]['id'], number> = { retire: 8, pokedex: 0, pokemon: 1, bag: 2, trainer: 3, save: 4, options: 5, exit: 6 };
+const START_OPTION: Record<StartMenuView['entries'][number]['id'], number> = { retire: 8, pokedex: 0, pokemon: 1, bag: 2, pokegear: 7, trainer: 3, save: 4, options: 5, exit: 6 };
 const ICON_ANIM_WIGGLE = 2;
 /** One NANR frame tick (contracts Ui2dFrame: 30 Hz). */
 const TICK_MS = 1000 / 30;
@@ -276,6 +279,17 @@ function startIcon(d: DrawContext, id: StartMenuView['entries'][number]['id'], c
     node.animate(keyframes, { duration: total * TICK_MS, iterations: Infinity });
   }
   return node;
+}
+
+/** HeartGold's POKéGEAR until it is built (H5): its name over our line, in a field window; A, B or the line closes it. */
+function pokegear(d: DrawContext, v: PokegearView): HTMLElement {
+  const root = framed(d, 'pokegear-window', el('h2', 'pokegear-title', d.text(v.title)), stop(d, 'back', [d.flow(S.modern.pokegearSoon, false)], 'message message-button', true));
+  root.setAttribute('aria-label', v.title);
+  return root;
+}
+
+function modernPokegear(d: DrawContext, v: PokegearView): HTMLElement {
+  return screen('mm-pokegear', v.title, 'system', 'clock', [el('p', 'mm-empty', S.modern.pokegearSoon)], [], [footButton(d, 'back', S.ui.back, true)], []);
 }
 
 function save(d: DrawContext, v: SaveView): HTMLElement {
