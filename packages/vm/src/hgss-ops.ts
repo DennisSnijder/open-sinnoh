@@ -3,7 +3,8 @@
  * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
  * file and function are named per op. Shared ops run Platinum's handlers by name.
  */
-import { dexOf, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
+import { dexOf, giveItem, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
+import { plainMarkup } from '@opensinnoh/text';
 import { createRandomPokemon, PARTY_SIZE, type Id } from '@opensinnoh/core';
 import { cardStars, scoreCatch } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
@@ -72,6 +73,38 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     mart_sell: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'sell' }, () => {}),
     // scrcmd_message.c ScrCmd_GetStdMsgNaix: the bank of a standard message group (ov01_022067C8), else 0.
     get_std_msg_naix: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), STD_MSG_BANKS[r.val(t, a[0])] ?? 0), 'continue'),
+    // scrcmd_sound.c ScrCmd_PlayCry: PlayCryEx with the species first and the variation second (0, the plain cry, in
+    // the scripts this path reaches).
+    hg_play_cry: (t, c, a) => {
+      if (r.val(t, a[1]) !== 0) throw new Error(`hg_play_cry: cry variation ${r.val(t, a[1])} is not read yet`);
+      return h('play_cry')(t, c, [a[0]!]);
+    },
+    // scrcmd_daycare.c ScrCmd_DaycareSanitizeMon: before a party Pokémon is stored, its Griseous Orb goes to the bag
+    // (0xFF: no room) and Giratina, Rotom and Shaymin take their plain forms; 0 when done.
+    daycare_sanitize_mon: (t, _c, a) => {
+      const slot = r.val(t, a[0]);
+      const result = (v: number) => (r.setVar(t, r.ref(a[1], 'var'), v), 'continue' as const);
+      if (slot === 0xff) return result(0);
+      const m = r.state.party[slot];
+      if (!m) throw new Error(`daycare_sanitize_mon: no Pokémon in party slot ${slot}`);
+      if (m.heldItem === `${r.ns}:ITEM_GRISEOUS_ORB`) {
+        if (!giveItem(r.state, r.registries, m.heldItem, 1)) return result(0xff);
+        m.heldItem = null;
+      }
+      if (m.form > 0) throw new Error(`daycare_sanitize_mon: ${m.species} form ${m.form}: the form reverts are not read yet`);
+      return result(0);
+    },
+    // scrcmd_daycare.c ScrCmd_GetTailDaycareMonSpeciesAndNick (Save_Daycare_BufferTailMonNick): the last Pokémon stored,
+    // its nickname in slot 0 and its species to the var.
+    get_tail_daycare_mon_species_and_nick: (t, _c, a) => {
+      const m = [...(r.state.daycare?.mons ?? [])].reverse().find((d) => d)?.mon;
+      if (!m) throw new Error('get_tail_daycare_mon_species_and_nick: the Day Care holds no Pokémon');
+      t.slots[0] = plainMarkup(m.nickname ?? r.registries.species.get(m.species)!.name);
+      const n = r.registries.species.get(m.species)?.sourceIndex;
+      if (n === undefined) throw new Error(`species ${m.species} has no sourceIndex`);
+      r.setVar(t, r.ref(a[0], 'var'), n);
+      return 'continue';
+    },
     // scrcmd_c.c ScrCmd_ChooseStarter → choose_starter.c: the three Poké Balls on Elm's table (an app on the DS), drawn
     // as the starter choice window. The one taken joins the party: level 5, random PID and IVs, the player as OT, a
     // Poké Ball, met here; the Pokédex records it caught.

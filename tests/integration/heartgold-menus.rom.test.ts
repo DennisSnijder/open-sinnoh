@@ -17,6 +17,7 @@ import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
 
 const hg = (s: string) => `heartgold:${s}` as Id;
 const services = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-h4-services.replay'), 'utf8');
+const daycare = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-h4-daycare.replay'), 'utf8');
 /**
  * The logs on the services' path: the follower command before the nurse's (ScrCmd_599, the follower lane's), the
  * healing machine timed without its art (no NewGame.healMachine yet), HeartGold's game records (not read), and the
@@ -141,5 +142,18 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     expect(game.state.party.map((m) => m.hp === m.stats.hp)).toEqual([true]);
     expect(game.state.boxes[0]!.slots[0]?.species).toBe(hg('SPECIES_PIDGEY'));
     expect(log.report().map((s) => s.key).sort()).toEqual(SERVICE_STUBS);
+  }, 300_000);
+
+  it('hg-h4-daycare.replay: the Day Care takes a Pokémon (seed 1, twice, with a save round trip)', async () => {
+    const { pack } = hgssSlice();
+    const log = new CountingStubLog(() => {});
+    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const result = await runReplay(gameDriver(game), daycare, { registries: game.registries, seed: 1, name: 'hg-h4-daycare.replay', repeat: true });
+    expect(result.error).toBeUndefined();
+    expect(result.ok).toBe(true);
+    expect(result.determinism).toBe('identical');
+    expect(result.roundTrip).toBe('identical');
+    // The yard's Pokémon (the stored ones as objects) are not drawn yet.
+    expect(log.report().map((s) => s.key).sort()).toEqual(['cmd:update_daycare_mon_objects']);
   }, 300_000);
 });
