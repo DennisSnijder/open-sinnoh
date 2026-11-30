@@ -111,7 +111,9 @@ test('loads free the last scene: GL objects and the heap stay level over round t
   console.log(`live objects (MB): ${first.objects.toFixed(2)} → ${last.objects.toFixed(2)}`);
   // Before the fix each load kept the old renderer (its programs, GL state and scene): about 0.3 MB and every
   // texture and geometry of the scene per load.
-  expect(last.geometries).toBeLessThanOrEqual(first.geometries);
+  // A few short-lived effect geometries come and go with the frame a load lands on (60–62 over 12 round trips, no
+  // trend); a leak adds the scene's every geometry per load.
+  expect(last.geometries).toBeLessThanOrEqual(first.geometries + 3);
   expect(last.textures).toBeLessThanOrEqual(first.textures);
   expect(last.objects - first.objects).toBeLessThan(2);
   expect(errors).toEqual([]);
