@@ -1,0 +1,74 @@
+# Johto J1 (docs/research/johto-expansion.md): a post-game Platinum trainer sails from Canalave to New Bark Town.
+party 0 platinum:SPECIES_INFERNAPE 70 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT
+party 1 platinum:SPECIES_STARAPTOR 65 platinum:MOVE_BRAVE_BIRD
+set flag platinum:FLAG_GAME_COMPLETED true
+date 2009-03-22 12:00
+warp platinum:MAP_HEADER_CANALAVE_CITY 44 751 right
++0 wild flee
+until idle
+# the sailor beside Eldritch: Elm's letter, and the boat
++1 press a
++1 release a
+until message
++0 assert text johto:Text_SailorFirst 0
+advance text
+until yesno
++0 assert text johto:Text_SailorAsk 0
++1 press a
++1 release a
+until message
++0 assert text johto:Text_SailorAboard 0
+advance message
++0 assert var johto:VAR_JOHTO 1
+until message 3000
++0 assert map hgss:MAP_NEW_BARK
++0 assert text johto:Text_ArriveFirst 0
+advance text
+until idle
++0 assert position hgss:MAP_NEW_BARK 699 400
++0 reload
+# into Elm's lab: the welcome, and a partner
++0 press up
+until position 699 398 300
++0 release up
+until idle
++0 press left
+until position 684 398 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_NEW_BARK_ELMS_LAB_1F" 600
++0 release up
+until idle
++0 press up
+until position 4 6 600
++0 release up
+until idle
++0 press right
+until position 6 6 300
++0 release right
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text johto:Text_ElmWelcome 0
+advance text
+until yesno
++0 assert text johto:Text_ElmAskChikorita 0
++1 press b
++1 release b
+until yesno
++0 assert text johto:Text_ElmAskCyndaquil 0
++1 press a
++1 release a
+until message
++0 assert text johto:Text_GotCyndaquil 0
+advance text
+until idle
++0 assert party 2 platinum:SPECIES_CYNDAQUIL
++0 assert var hgss:VAR_PLAYER_STARTER 155
++0 assert var johto:VAR_JOHTO 2
++0 reload

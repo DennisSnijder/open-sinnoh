@@ -160,6 +160,8 @@ export interface HgssFieldContext {
   sequenceNumber: (name: string) => number;
   /** The trainers by number: their defeated flags. */
   trainerNumbers: readonly number[];
+  /** Build models placed by scripts rather than by an area's list (Elm's starter balls): converted and kept as props. */
+  scriptProps?: readonly { kind: 'outdoor' | 'room'; model: number }[];
   unknown: (kind: string, what: string) => void;
   onProgress: ImportProgress;
   assets: Map<string, Uint8Array>;
@@ -578,6 +580,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
   onProgress('models', 1, 2);
   const listed = new Map<'outdoor' | 'room', Set<number>>([['outdoor', new Set()], ['room', new Set()]]);
   for (const [set, kind] of propSets) for (const m of listOf(set)) if (converts(kind, m)) listed.get(kind)!.add(m);
+  for (const p of ctx.scriptProps ?? []) listed.get(p.kind)!.add(p.model);
   /** An areabm_texset member; a placeholder (no BTX0) leaves the props to their own embedded textures. */
   const propTextureSet = (set: number): Tex0 | null => {
     const b = must(propSetMembers[set], `areabm_texset ${set}`);

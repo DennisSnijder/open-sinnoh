@@ -160,6 +160,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
       return n;
     },
     trainerNumbers: battle.trainers.map((t) => t.sourceIndex!),
+    scriptProps: [{ kind: 'room', model: STARTER_BALLS.model }],
     unknown,
     onProgress,
     assets,
@@ -172,6 +173,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
   }
   const commands = hgssCommands(ns);
   const starterBall = field.propId('room', STARTER_BALLS.model);
+  if (!field.props.some((p) => p.id === starterBall)) throw new Error(`the starter ball (room model ${STARTER_BALLS.model}) is no prop`);
   const sprite = (name: string) => {
     const id = asId(`${ns}:${name}`);
     if (!field.sprites.some((s) => s.id === id && !('model' in s))) throw new Error(`sprite ${name} did not convert`);
@@ -180,7 +182,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
   const tables: GameTables = {
     id: asId(`${ns}:GAME`),
     trainerApproach: field.globalLabel(commands.scriptIds!.trainerApproach, 'the approaching trainer'),
-    ...(field.props.some((p) => p.id === starterBall) ? { starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) } } : {}),
+    starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) },
     playerSprite: { male: sprite(PLAYER_SPRITES.walk.male), female: sprite(PLAYER_SPRITES.walk.female) },
   };
 

@@ -582,7 +582,7 @@ export const OPS: Record<string, readonly [string, ...OperandKind[]]> = {
   getPartyMonFootprintType: ['get_party_mon_footprint_type', 'var', 'var', 'value'],
   playPokecenterHealingAnimation: ['play_pokecenter_healing_animation', 'value'],
   playElevatorAnimation: ['play_elevator_animation', 'value', 'value'],
-  playBoatCutscene: ['play_boat_cutscene', 'u8', 'u8', 'u16', 'u16', 'u16'],
+  playBoatCutscene: ['play_boat_cutscene', 'u8', 'u8', 'value:map', 'u16', 'u16'],
   mysteryGiftGive: ['mystery_gift_give', 'u16', '...value'],
   dummy23F: ['dummy23_f'],
   dummy240: ['dummy240'],
@@ -854,6 +854,7 @@ export const OPS: Record<string, readonly [string, ...OperandKind[]]> = {
   opensinnohPartyFollowerMovement: ['opensinnoh_party_follower_movement', 'movement'],
   opensinnohGivePoketchApp: ['opensinnoh_give_poketch_app', 'poketchApp'],
   opensinnohTakePoketchApp: ['opensinnoh_take_poketch_app', 'poketchApp'],
+  opensinnohRunLabel: ['opensinnoh_run_label', 'label'],
 };
 
 /** One method per script op, in opcode order, then the engine-owned ops. */
@@ -2005,7 +2006,7 @@ export interface Ops {
   /** `play_elevator_animation` (decomp PlayElevatorAnimation) */
   playElevatorAnimation(elevatorDir: Value, loopCount: Value): void;
   /** `play_boat_cutscene` (decomp PlayBoatCutscene) */
-  playBoatCutscene(travelDir: number, exitDir: number, mapID: number, x: number, z: number): void;
+  playBoatCutscene(travelDir: number, exitDir: number, mapID: Value | MapRef, x: number, z: number): void;
   /** `mystery_gift_give` (decomp MysteryGiftGive) */
   mysteryGiftGive(stage: number, ...more: Value[]): void;
   /** `dummy23_f` (decomp Dummy23F) */
@@ -2548,4 +2549,6 @@ export interface Ops {
   opensinnohGivePoketchApp(app: PoketchApp): void;
   /** `opensinnoh_take_poketch_app` (engine-owned): Takes a mod's Pokétch app back, with its saved state; when it is shown, the Pokétch moves on to the next app. Taking one the player does not have does nothing. */
   opensinnohTakePoketchApp(app: PoketchApp): void;
+  /** `opensinnoh_run_label` (engine-owned): Runs a label to its end at once, as a map's load script runs (it must not wait), then goes on: an expansion runs a game's own new-game script on the first arrival, whose `end` would otherwise end the caller. */
+  opensinnohRunLabel(label: LabelRef): void;
 }

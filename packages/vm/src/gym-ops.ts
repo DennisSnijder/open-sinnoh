@@ -33,7 +33,7 @@ export function gymHandlers(r: Runner): Record<string, Handler> {
     play_boat_cutscene: (t, c, a) => {
       const exit = (['up', 'down', 'left', 'right'] as const)[r.int(a[1])];
       if (!exit) throw new Error(`play_boat_cutscene: exit direction ${r.int(a[1])}`);
-      r.field.playBoatCutscene(r.int(a[0]), exit, r.source('zones', r.val(t, a[2]))!, r.val(t, a[3]), r.val(t, a[4]));
+      r.field.playBoatCutscene(r.int(a[0]), exit, r.record(t, a[2], 'zones'), r.val(t, a[3]), r.val(t, a[4]));
       return r.pause(c, () => r.field.boatCutsceneDone());
     },
     press_pastoria_gym_button: (_t, c) => {

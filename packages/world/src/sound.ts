@@ -1,5 +1,5 @@
 import { bySource } from '@opensinnoh/core';
-import { baseNs, engineSequence, type AudioHost, type Registries, type StubLog } from '@opensinnoh/contracts';
+import { engineSequence, type AudioHost, type Registries, type StubLog } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 
 /**
