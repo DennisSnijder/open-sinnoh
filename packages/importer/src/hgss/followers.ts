@@ -31,7 +31,7 @@ export class HgssImportError extends Error {}
  * Bump when the asset pack's output changes (records, assets, layout): cached imports of it are then redone. Before
  * `hgss-6` the pack was `hgss-followers` (versions `hgss-followers-1` to `-5`).
  */
-export const HGSS_VERSION = 'hgss-6';
+export const HGSS_VERSION = 'hgss-7';
 /** The asset pack's id, its records' namespace. */
 export const HGSS_PACK = 'hgss';
 /**
@@ -204,7 +204,9 @@ export async function importHgssFollowers(
       const a = followerAtlas(tex0, palette);
       const path = `followers/${s}${suffix.toLowerCase()}.png`;
       assets.set(path, a.png);
-      sprites.push({ id: asId(`${ns}:SPRITE_FOLLOWER_${nameOf.get(s)!}${suffix}`), sourceIndex: MMODEL.first + s, atlas: asId(`${ns}:${path}`), frameSize: size, frameCount: 8, animations });
+      // The plain set carries the mmodel member's number; the shiny one is its other palette and has none (a number
+      // names one record in a namespace).
+      sprites.push({ id: asId(`${ns}:SPRITE_FOLLOWER_${nameOf.get(s)!}${suffix}`), ...(palette === 0 ? { sourceIndex: MMODEL.first + s } : {}), atlas: asId(`${ns}:${path}`), frameSize: size, frameCount: 8, animations });
     }
   }
   onProgress('followers', SETS, SETS);

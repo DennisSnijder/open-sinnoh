@@ -129,7 +129,7 @@ A player with only Platinum sees no Johto row, no sailor and no change.
      changes when formats change, not with every milestone that opens more maps. The open part grows through the
      expansion's own data (decision 9). Warps into Kanto zones are dropped and listed in the import report.
    - **Versions.** The add-on becomes 1.1.0 (a minor bump adds records, so mods on `^1.0.0` keep working) with
-     `HGSS_VERSION = 'hgss-7'`. The add-on stops being `cosmetic`. **The save rule then treats add-ons as mods:**
+     `HGSS_VERSION = 'hgss-8'` (hgss-7 went to the groundwork's sprite numbers). The add-on stops being `cosmetic`. **The save rule then treats add-ons as mods:**
      - an add-on can be added to a save;
      - it can be removed when nothing in the save refers to it;
      - it can update within its major version.
@@ -324,7 +324,7 @@ Build order, smallest playable first. Each lands on its own; sizes are rough wor
 
 **Merge 1, the groundwork (no visible change):**
 - decisions 2 and 3: numbers per namespace and script profiles;
-- decision 1's importer split and the `hgss` content import (Johto, `hgss-7`);
+- decision 1's importer split and the `hgss` content import (Johto, `hgss-8`);
 - the save rule for add-ons.
 
 *As built (the groundwork's first part: decisions 2 and 3 and the save rule; the importer split and the `hgss` content
@@ -338,6 +338,9 @@ import come next):*
   The loader builds every index once (`checkNumbers`), so a duplicate fails at load, naming both records. Field effects,
   battle animations and props are left out: their numbers repeat by design (the footprints share a renderer; HeartGold
   numbers its outdoor and room props apart). Types, natures and growth rates join the shared numbering.
+- **The add-on had duplicates of its own.** Each follower's shiny sprite had the plain one's number (the mmodel
+  member). Now the shiny one has no number, so the add-on loads under the rule. That changes the add-on's output, so it
+  is `hgss-7`: players add their HGSS ROM again, as on every earlier bump. A stored `hgss-6` import is not loaded.
 - **The overlap the plan found is gone.** With Platinum and the add-on loaded together, Platinum's sprite numbers name
   Platinum's sprites, whichever pack's records come first (`tests/integration/numbers.rom.test.ts`). A second latent
   case turned up in the fixture: `VAR_TRAINER_0`/`_1` and `VAR_0x8004`/`_5` shared numbers, so lookups by name and by
