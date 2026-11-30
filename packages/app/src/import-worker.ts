@@ -11,7 +11,7 @@ import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION, runAddonImporter, r
 import { jsonBytes } from './json-bytes.ts';
 import { verifyRom } from './rom-check.ts';
 import { S, setLanguage, type Language } from './strings/index.ts';
-import { checkImport, deleteImport, importKey, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, type ImportMeta } from './store.ts';
+import { checkImport, deleteImport, importKey, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageWriteFailed, type ImportMeta } from './store.ts';
 
 /**
  * `addon`: the file was given as the optional HeartGold/SoulSilver ROM (anything else is refused then); `language`: the
@@ -82,7 +82,7 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     db?.close();
     if ((err as Error).name === 'QuotaExceededError') return post({ type: 'error', message: S.rom.quota, ...(sha1 ? { sha1 } : {}) });
     // Still reported: the cause (the page suspended, or a full device) is not known for sure.
-    const message = err instanceof StorageAbortedError ? S.rom.storageAborted : S.rom.importFailed((err as Error).message);
+    const message = err instanceof StorageAbortedError ? S.rom.storageAborted : storageWriteFailed(err) ? S.rom.storageWriteFailed : S.rom.importFailed((err as Error).message);
     post({ type: 'error', message, thrown: (err as Error).stack ?? '', ...(sha1 ? { sha1 } : {}) });
   }
 };

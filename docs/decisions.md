@@ -312,6 +312,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Safari aborts on a full device (no error, or an AbortError) gets the same plain out-of-storage message as a
   QuotaExceededError, in English and German. A refused removal of the import a new one replaces (at the end
   of an import) shows the same "old game data is still stored" banner, not a report.
+- **A failed storage write is told as one:** an IndexedDB UnknownError while the import is saved (Chrome's "Failed to
+  write blobs (IOError)") comes from the device (a nearly full disk the quota does not see, a Guest or private session):
+  the player is told to free space or use a normal window, and it is still reported, as the cause is not certain.
 - **`.sav` import:** one-way, Platinum US first.
 
 ## Script VM
@@ -654,6 +657,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   move, whose before-turn callback takes it out of the sim's queue, so no move-time effect sees it (Taunt, a Choice
   lock, sleep, paralysis, confusion, Encore) and it never becomes a last move (Spite, Encore, Disable, Mimic, Sketch,
   Copycat; decomp: the item and run commands skip UpdateMoveBuffers). Truant's loafing turn still flips (the DS counts turns).
+- **The sim's request is not the battler's moves:** it is made at the end of the last turn, so it still lists that
+  turn's pass or escape slot (a trapped roamer's failed escape), and it hides a move a foe's Imprison seals from the
+  last Pokémon a side has. The wild AI picks from the sim's own move slots; the request is read only for what the sim
+  offers (a lock, Struggle), without the pass and escape slots.
 - **No usable move is not a lock:** when no move can be used (no PP, or every move refused, a foe's unrevealed Imprison
   included: read from the sim's own move list, not the request), the battler still chooses its command, as the DS's
   STRUGGLING_ALL does: the bag, the party, run; FIGHT struggles. Only a move the battler is locked into (Outrage,

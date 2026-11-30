@@ -343,6 +343,11 @@ export interface BattlerView {
    * level and healthbox stay its own.
    */
   look?: BattlerLook;
+  /**
+   * 0.62.1. Mosaic blocks of this many px over the battler's picture (decomp MON_SPRITE_MOSAIC_INTENSITY, which repeats
+   * twice its value in px each way: Forecast's and Flower Gift's form change); absent, none.
+   */
+  mosaic?: number;
 }
 
 /** 0.48.0. What a battler's sprite shows (`BattlerView.look`). */

@@ -91,6 +91,9 @@ const BATTLE_TYPE_CATCH_TUTORIAL = 1 << 10;
 const FRONTIER_AI = 0b111;
 /** Decomp BATTLE_TYPE_ROAMER: a roaming Pokémon (contracts `WildSpec.roamer`). */
 const BATTLE_TYPE_ROAMER = 1 << 8;
+/** subscript_form_change's sounds (PlaySound 1980 and 1984). */
+const SEQ_SE_DP_W100 = 1980;
+const SEQ_SE_DP_W107 = 1984;
 /** Decomp SEQ_SE_DP_PINPON: the announcer's chime ("You're out of Safari Balls!"). */
 const SE_PINPON = 1521;
 /** Decomp SE_CONFIRM: a press that ends a message's {clear}/{scroll} wait (TextPrinter_Continue). */
@@ -1659,10 +1662,9 @@ class BattleController implements Battle {
     if (this.battleType === BATTLE_TYPE_ROAMER && !this.roamerTrapped()) return { kind: 'escape' };
     if (!trainer) {
       // Decomp wild AI: a uniformly random usable move; in a double its target a random opponent standing
-      // (Task_TrainerShowMoveSelectMenu: BattleSystem_Defender with the random flag).
-      const request = this.sim[this.simSideOf(battler)]!.activeRequest as { active?: { moves: { disabled?: boolean | string; pp?: number }[] }[] } | null;
-      const moves = request?.active?.[this.simPos(battler)]?.moves ?? [];
-      const usable = moves.map((m, i) => ({ m, i })).filter(({ m }) => !m.disabled && (m.pp ?? 1) > 0);
+      // (Task_TrainerShowMoveSelectMenu: BattleSystem_Defender with the random flag). Usable by the move slots' own
+      // flags, not the request's: the request hides a move the player's Imprison seals (the DS knows it).
+      const usable = sim.moveSlots.map((m, i) => ({ m, i })).filter(({ m }) => !m.disabled && m.pp > 0);
       const slot = usable.length ? usable[this.rng.next16() % usable.length]!.i : 0;
       if (!this.doubles) return { kind: 'move', slot };
       const target = sim.moveSlots[slot]?.target;
@@ -1764,10 +1766,14 @@ class BattleController implements Battle {
     return at + 1;
   }
 
-  /** The moves the sim's request offers battler `b` this turn (its active request; absent while none waits). */
+  /**
+   * The moves the sim's request offers battler `b` this turn (its active request; absent while none waits). The
+   * request is made at the end of the last turn, while a pass or escape slot added for that turn was still there
+   * (`addPass`; a roamer's escape fails when it is trapped): that slot is gone now and is left out.
+   */
   private offered(b: number): { id: string }[] | undefined {
     const request = this.sim[this.simSideOf(b)]!.activeRequest as { active?: ({ moves: { id: string }[] } | null)[] } | null;
-    return request?.active?.[this.simPos(b)]?.moves;
+    return request?.active?.[this.simPos(b)]?.moves.filter((m) => m.id !== PASS_MOVE && m.id !== ESCAPE_MOVE);
   }
 
   /**
@@ -2048,10 +2054,16 @@ class BattleController implements Battle {
           else this.deps.log.stub(`battle:protocol:-status:${b}`, 'no message yet');
           break;
         }
+        case '-formechange':
+          yield* this.formChange(this.sideOf(a), b);
+          break;
         case '-curestatus': {
           const target = this.sideOf(a);
           target.view.status = 'none';
-          yield* this.cureStatus(target, b, from, parts);
+          // A berry's cure comes right after its eaten line, with no source of its own (the sim's cureStatus).
+          const eaten = lines[i - 1];
+          const berry = !from && eaten?.[1] === '-enditem' && eaten[2] === a && eaten.includes('[eat]') ? `item: ${eaten[3]}` : from;
+          yield* this.cureStatus(target, b, berry, parts);
           break;
         }
         case '-ability': {
@@ -2300,6 +2312,32 @@ class BattleController implements Battle {
   }
 
   /** A status cured: on waking or thawing, or by a held berry (decomp subscript_wake_up, _thaw_out, _held_item_*_restore). */
+  /**
+   * Forecast's and Flower Gift's form change (decomp subscript_form_change): its sound, the picture's mosaic up to
+   * intensity 8 a step every other frame (SetMosaic 8, 1), the new form, the second sound, the mosaic back, then
+   * "{0} transformed!". The sim names the forme; its place among the species' other formes is the decomp form.
+   */
+  private *formChange(target: Side, simForme: string): Tick {
+    const forme = this.sim.dex.species.get(simForme);
+    const form = forme.forme ? this.sim.dex.species.get(forme.baseSpecies).otherFormes!.indexOf(forme.name) + 1 : 0;
+    if (form < 0 || !this.deps.registries.pokemonSprites.get(target.view.species)?.forms[form]) throw new Error(`battle: ${target.view.species} has no form for ${simForme}`);
+    const mosaic = function* (view: Side['view'], to: number): Tick {
+      for (let intensity = (view.mosaic ?? 0) / 2; intensity !== to; ) {
+        yield;
+        yield;
+        intensity += intensity < to ? 1 : -1;
+        view.mosaic = intensity * 2;
+      }
+    };
+    this.engineSe(SEQ_SE_DP_W100);
+    yield* mosaic(target.view, 8);
+    target.view.form = form;
+    this.engineSe(SEQ_SE_DP_W107);
+    yield* mosaic(target.view, 0);
+    delete target.view.mosaic;
+    yield* this.say(this.text.get('PokemonTransformed', [target.view.name], this.who(target)));
+  }
+
   private *cureStatus(target: Side, status: string, from: string | undefined, parts: string[]): Tick {
     const name = target.view.name;
     if (from?.startsWith('item: ')) {
@@ -2307,6 +2345,9 @@ class BattleController implements Battle {
       const message = item === 'Lum Berry' ? 'PokemonNormalizedItsStatusUsingItsItem' : ({ par: 'PokemonsItemCuredItsParalysis', psn: 'PokemonsItemCuredItsPoison', tox: 'PokemonsItemCuredItsPoison', brn: 'PokemonsItemCuredItsBurn', frz: 'PokemonsItemDefrostedIt', slp: 'PokemonsItemWokeItUp' } as Record<string, string>)[status];
       if (!message) throw new Error(`battle: ${item} cured an unknown status ${status}`);
       yield* this.say(this.text.get(message, [name, this.itemName(item)], this.who(target)));
+    } else if (parts.includes('[msg]') && this.lastMove?.move === 'refresh') {
+      // decomp subscript_recover_psn_prz_brn (Refresh, BATTLE_EFFECT_HEAL_STATUS).
+      yield* this.say(this.text.get('PokemonsStatusReturnedToNormal', [name], this.who(target)));
     } else if (parts.includes('[msg]') && status === 'slp') yield* this.say(this.text.get('PokemonWokeUp', [name], this.who(target)));
     else if (parts.includes('[msg]') && status === 'frz') yield* this.say(this.text.get('PokemonThawedOut', [name], this.who(target)));
     else if (!parts.includes('[silent]')) this.stub(parts);

@@ -62,6 +62,7 @@ export const DE: Strings = {
     chooseGameWhy: 'Auf diesem Gerät ist mehr als ein Spiel importiert. Jedes hat eigene Spielstände.',
     quota: 'Dem Browser ist beim Import der Speicher ausgegangen. Schaffe etwas Platz auf deinem Gerät und wähle die Datei dann noch einmal.',
     storageAborted: 'Der Browser hat das Speichern des Imports abgebrochen. Das passiert, wenn die Seite in den Hintergrund geht (eine andere App, ein gesperrter Bildschirm) oder das Gerät fast voll ist. Lass OpenSinnoh bis zum Ende des Imports im Vordergrund geöffnet, schaffe bei Bedarf etwas Platz und wähle die Datei dann noch einmal.',
+    storageWriteFailed: 'Der Browser konnte den Import nicht auf dein Gerät schreiben. Meist ist das Gerät fast voll, auch wenn der Browser noch freien Platz anzeigt. Schaffe etwas Platz auf deinem Gerät und wähle die Datei dann noch einmal. Ein privates Fenster oder eine Gastsitzung behält so viele Daten womöglich nicht: nimm ein normales Fenster.',
     importFailed: (message) => `Import fehlgeschlagen: ${message}`,
     workerCrashed: 'Der Import ist abgestürzt (zu wenig Arbeitsspeicher?).',
     importFailedHeading: 'Der Import ist fehlgeschlagen',

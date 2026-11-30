@@ -15,7 +15,7 @@ import { createBattle } from '../controller.ts';
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
 /** As in protocol.rom.test.ts: protocol lines with no message yet. */
-const LISTED = [/^battle:protocol:-formechange\|/, /^battle:protocol:-activate\|P\|ability: Shed Skin$/, /^battle:protocol:-curestatus\|P\|\w+\|\[msg\]$/, /^battle:protocol:-activate\|P\|move: Mimic\|/];
+const LISTED = [/^battle:protocol:-activate\|P\|ability: Shed Skin$/, /^battle:protocol:-curestatus\|P\|\w+\|\[msg\]$/, /^battle:protocol:-activate\|P\|move: Mimic\|/];
 
 describe.skipIf(!ROM)('doubles over the ROM (OPENSINNOH_NDS_ROM)', () => {
   it('every double trainer, and samples of the other topologies, fight to the end with every line shown', () => {

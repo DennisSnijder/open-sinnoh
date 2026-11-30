@@ -765,7 +765,7 @@ export class BattleScene {
     const look = b.look ?? b;
     const picture = (copy ? copy.picture : anim?.picture) ?? { battler: b.battler, species: look.species, form: look.form, back: b.side !== 'enemy' };
     const { form, face, img } = this.picture(picture);
-    const mosaic = copy?.mosaic ?? 0;
+    const mosaic = copy?.mosaic ?? b.mosaic ?? 0;
     const k = this.scale;
     const cx = pos.x + b.dx + (t?.dx ?? 0);
     const top = pos.y + (face?.yOffset ?? 0) - 40 + (t?.dy ?? 0);
