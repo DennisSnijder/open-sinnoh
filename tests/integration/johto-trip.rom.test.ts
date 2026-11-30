@@ -16,9 +16,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
-import type { AudioCommand, Id } from '@opensinnoh/contracts';
-import type { PackData, ReplayLine } from '@opensinnoh/core';
-import { CountingStubLog, createGame, gameDriver, loadGamePacks, PackError, PackMismatchError, runReplay, type Game } from '@opensinnoh/game';
+import type { AudioCommand } from '@opensinnoh/contracts';
+import { PackError, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
+import { CountingStubLog, createGame, gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -99,7 +99,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
       expect(game.log.report().map((s) => s.key).sort()).toEqual(BLACKOUT_STUBS);
-      expect(game.state.party[0]!.hp).toBe(game.state.party[0]!.maxHp);
+      expect(game.state.party[0]!.hp).toBe(game.state.party[0]!.stats.hp);
     }, 300_000);
 
   it('without the hgss add-on the expansion does not load; with it every record and label resolves', () => {
@@ -206,4 +206,3 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
   });
 });
 
-export type { Game };
