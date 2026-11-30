@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
 import type { Registries } from '@opensinnoh/contracts';
-import { Driver, loadFixture, newState } from './test-support.ts';
+import { Driver, loadFixture, newState, testMon } from './test-support.ts';
 
 const LOCAL_BANK = 900;
 
@@ -27,6 +27,20 @@ function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = ()
 }
 
 describe("HeartGold's own ops", () => {
+  it('get_party_lead_alive is the first Pokémon that can battle, else 0; get_std_msg_naix a standard group\'s bank', () => {
+    const { registries } = loadFixture();
+    const d = run(['get_party_lead_alive var(fixture:VAR_SCENE)', 'get_std_msg_naix 3, var(fixture:VAR_ROOM_INTRO)'], (s) => {
+      s.party = [testMon(registries, 'fixture:SPECIES_MOSSLET', 5), testMon(registries, 'fixture:SPECIES_DRIPLING', 5)];
+      s.party[0]!.hp = 0;
+    });
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(1);
+    expect(d.state.vars['fixture:VAR_ROOM_INTRO' as Id]).toBe(435);
+    const none = run(['get_party_lead_alive var(fixture:VAR_SCENE)']);
+    none.until(() => !none.vm.running(), 5);
+    expect(none.state.vars['fixture:VAR_SCENE' as Id] ?? 0).toBe(0);
+  });
+
   it('gender_msg_box shows the male or the female message', () => {
     const male = run(['gender_msg_box text(fixture:Text_HelperAgain), text(fixture:Text_RoomIntro)', 'wait_button']);
     male.readMessage('Go on, the guide is east of here.');
