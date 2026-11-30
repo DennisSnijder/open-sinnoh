@@ -1,7 +1,7 @@
 import type { Ability, GrowthRate, Item, ItemPartyUse, Mart, Move, Nature, PokemonType, Species, Trainer, TrainerMon } from '@opensinnoh/contracts';
 import { asId, PID_GENDER_FEMALE, PID_GENDER_MALE, trainerMonValues, type BagPocket, type Evolution, type Id, type SpeciesForm, type SpeciesStats, type StatName } from '@opensinnoh/core';
 import { NitroFs, readNarc, Reader } from '@opensinnoh/nds';
-import { readTrainerHeader, readTrainerMessages, readTrainerParty } from './formats/data.ts';
+import { overridePidGender, readTrainerHeader, readTrainerMessages, readTrainerParty } from './formats/data.ts';
 import {
   PERSONAL_STATS,
   readCommonMart,
@@ -458,10 +458,8 @@ export function importPokemonData(ctx: PokemonDataContext): PokemonData {
     let pidGender = gender === 'female' ? PID_GENDER_FEMALE : PID_GENDER_MALE;
     const party: TrainerMon[] = raw.map((p) => {
       const override = p.override ?? 0;
-      if (override & 0xf) pidGender = genderRatio(p.species, p.form) + ((override & 0xf) === 1 ? 2 : -2);
-      if (override >> 4 === 1) pidGender &= ~1;
-      else if (override >> 4 === 2) pidGender |= 1;
-      if ((override & 0xf) > 2 || override >> 4 > 2) unknown('trainer-override', `${names.trainer(i)}: override byte 0x${override.toString(16)}`);
+      if ((override & 0xf) > 2 || override >> 4 > 2) fail(`${names.trainer(i)}: override byte 0x${override.toString(16)}`);
+      if (override) pidGender = overridePidGender(pidGender, override, genderRatio(p.species, p.form));
       const { pid, otId, ivs } = trainerMonValues({ ivScale: p.ivScale, level: p.level, species: p.species, trainer: i, trainerClass: header.trainerClass, pidGender });
       // Empty slots (0) are dropped; one before a move would leave a gap on the DS (none expected).
       const moves = p.moves?.filter((mv) => mv);

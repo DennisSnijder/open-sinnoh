@@ -1,0 +1,180 @@
+/**
+ * HeartGold H3's data half on the real ROM (OPENSINNOH_HGSS_ROM; docs/research/heartgold-1.md): every trainer party and
+ * wild encounter slot resolves to real species, moves and items the battle maps, the trainers' gender and ability
+ * override byte reaches the battle, and wild battles on Route 29's grass and a trainer battle run to their end through the
+ * controller (headless, the soak's seeded player).
+ */
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { PRNG } from '@pkmn/sim';
+import { abilityFor, createPokemon, createTrainerPokemon, monGender, Prng, type Id, type PackData, type Pokemon } from '@opensinnoh/core';
+import { dexOf, pokeBallOf, type Battle, type BattleSetup, type Registries } from '@opensinnoh/contracts';
+import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
+import { NitroFs, readNarc } from '@opensinnoh/nds';
+import { createBattle } from './controller.ts';
+import { simData, simSet } from './sim/dex.ts';
+import { readTrainerHeader, readTrainerParty } from '../../importer/src/formats/data.ts';
+import { encounterSlots } from '../../world/src/encounters.ts';
+import { fixtureAiScript } from '../../../tools/fixtures/battle.ts';
+import { playSoak, type SoakFacility, type SoakWorld } from '../../../tests/battle-soak.ts';
+import { HGSS_ROM, hgssSlice } from '../../../tests/hgss-rom.ts';
+
+const H = (s: string) => `heartgold:${s}` as Id;
+const NOT_POKEMON = [H('SPECIES_NONE'), H('SPECIES_EGG'), H('SPECIES_BAD_EGG')];
+
+describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => {
+  let reg: Registries;
+  /** The registries with a stand-in trainer AI (the fixture's: every move scores the same), until HeartGold's own comes. */
+  let withAi: Registries;
+  const log = new CountingStubLog(() => {});
+  let data: ReturnType<typeof simData>;
+  beforeAll(() => {
+    const { pack } = hgssSlice();
+    reg = loadGamePacks([pack]).registries;
+    data = simData(reg, log);
+    const ai = fixtureAiScript(H, [...reg.moves.values()].map((m) => m.effect), [...reg.items.values()].map((i) => i.holdEffect));
+    withAi = loadGamePacks([{ ...pack, registries: { ...pack.registries, aiScripts: [ai] } as PackData['registries'] }]).registries;
+  });
+
+  /** A party of one for the player: `species` at `level`, its default moves. */
+  const playerMon = (species: string, level: number): Pokemon =>
+    createPokemon(dexOf(reg), { species: H(`SPECIES_${species}`), level, pid: 0x1234_5679, ivs: 20, otId: 0x0001_0002, otName: 'Ethan', otGender: 'male', ball: pokeBallOf(reg) });
+  const world = (): SoakWorld => ({ reg: withAi }) as SoakWorld;
+
+  it('imports the battle records and maps every species, move and item to the sim', () => {
+    expect([reg.species.size, reg.moves.size, reg.abilities.size, reg.types.size, reg.natures.size, reg.items.size, reg.trainers.size, reg.encounters.size]).toEqual([496, 467, 123, 18, 25, 515, 738, 142]);
+    const unmapped = [...reg.species.keys()].filter((id) => {
+      try {
+        data.species(id);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(unmapped).toEqual(NOT_POKEMON);
+    for (const m of reg.moves.values()) expect(() => data.move(m.id), m.id).not.toThrow();
+    for (const i of reg.items.values()) expect(() => data.item(i.id), i.id).not.toThrow();
+    // The Johto starters and the Apricorn balls are HeartGold's own records.
+    expect(reg.species.get(H('SPECIES_CYNDAQUIL'))!.regionalDex).toBe(4);
+    expect(reg.items.get(H('ITEM_FAST_BALL'))!.pocket).toBe('balls');
+    expect(log.report().map((s) => s.key)).toEqual([]);
+  });
+
+  it('every trainer party resolves and builds a legal sim team', () => {
+    const dex = dexOf(reg);
+    let mons = 0;
+    for (const t of reg.trainers.values()) {
+      for (const m of t.party) {
+        expect(NOT_POKEMON, t.id).not.toContain(m.species);
+        for (const mv of m.moves ?? []) expect(reg.moves.has(mv), `${t.id} ${mv}`).toBe(true);
+        if (m.item) expect(reg.items.has(m.item), `${t.id} ${m.item}`).toBe(true);
+      }
+      for (const it of t.items) expect(reg.items.has(it), `${t.id} ${it}`).toBe(true);
+      if (!t.party.length) continue;
+      const party = t.party.map((m) => createTrainerPokemon(dex, m, t.name, pokeBallOf(reg)));
+      const sim = data.createBattle('trainer', 'singles', { prng: new PRNG('sodium,00000000000000000000000000000000') } as never);
+      sim.setPlayer('p1', { name: 'trainer', team: party.map((m) => simSet(data, dex, m, t.name)) } as never);
+      sim.setPlayer('p2', { name: 'player', team: [simSet(data, dex, party[0]!, 'x')] } as never);
+      party.forEach((m, i) => {
+        const s = sim.p1.pokemon[i]!;
+        expect(s.species.id, `${t.id} #${i + 1}`).toBe(data.species(m.species, m.form));
+        expect(s.baseMoveSlots.map((x) => x.id), `${t.id} #${i + 1}`).toEqual(m.moves.map((x) => data.move(x)));
+        mons++;
+      });
+    }
+    expect(mons).toBeGreaterThan(1500);
+    expect(log.report().map((s) => s.key)).toEqual([]);
+  });
+
+  it('every encounter slot and replacement resolves to a Pokémon, and every zone names a table there is', () => {
+    let slots = 0;
+    for (const e of reg.encounters.values()) {
+      const all = [...e.land, ...e.surf, ...e.oldRod.slots, ...e.goodRod.slots, ...e.superRod.slots, ...(e.rockSmash?.slots ?? [])].map((s) => s.species);
+      for (const list of Object.values(e.variants)) all.push(...list.map((v) => v.species));
+      for (const sp of all) {
+        expect(NOT_POKEMON, e.id).not.toContain(sp);
+        expect(() => data.species(sp), `${e.id} ${sp}`).not.toThrow();
+      }
+      slots += all.length;
+    }
+    expect(slots).toBeGreaterThan(3000);
+    const route29 = reg.zones.get(H('MAP_ROUTE_29'))!;
+    expect(route29.encounters).toBe(H('encounters_r29'));
+    for (const z of reg.zones.values()) if (z.encounters) expect(reg.encounters.has(z.encounters), z.id).toBe(true);
+    // Route 29 at night: Hoothoot instead of Pidgey (the night species).
+    const r29 = reg.encounters.get(H('encounters_r29'))!;
+    expect(r29.landRate).toBeGreaterThan(0);
+    expect(r29.variants.night!.some((v) => v.species === H('SPECIES_HOOTHOOT'))).toBe(true);
+  });
+
+  it("applies the override byte: each overridden Pokémon has the forced gender and ability slot (read from the ROM's parties)", () => {
+    const fs = new NitroFs(new Uint8Array(readFileSync(HGSS_ROM!)));
+    const trData = readNarc(fs.file('/a/0/5/5'));
+    const trPoke = readNarc(fs.file('/a/0/5/6'));
+    const dex = dexOf(reg);
+    let overridden = 0;
+    trData.forEach((m, i) => {
+      const raw = readTrainerParty(trPoke[i]!, readTrainerHeader(m), true);
+      const t = [...reg.trainers.values()].find((x) => x.sourceIndex === i)!;
+      raw.forEach((p, k) => {
+        if (!p.override) return;
+        overridden++;
+        const mon = createTrainerPokemon(dex, t.party[k]!, t.name, pokeBallOf(reg));
+        const stats = dex.form(mon.species, mon.form);
+        const gender = p.override & 0xf;
+        if (gender && stats.genderRatio > 0 && stats.genderRatio < 254) expect(monGender(dex, mon), `${t.id} #${k + 1}`).toBe(gender === 1 ? 'male' : 'female');
+        const ability = p.override >> 4;
+        if (ability && stats.abilities[1]) expect(mon.ability, `${t.id} #${k + 1}`).toBe(stats.abilities[ability - 1]);
+      });
+    });
+    expect(overridden).toBeGreaterThan(0);
+  });
+
+  it('a trainer whose lead has the override byte battles with it through the controller, to the end', () => {
+    const dex = dexOf(reg);
+    const fs = new NitroFs(new Uint8Array(readFileSync(HGSS_ROM!)));
+    const trData = readNarc(fs.file('/a/0/5/5'));
+    const trPoke = readNarc(fs.file('/a/0/5/6'));
+    // The first single-battle trainer whose lead's gender override decides (a species with both genders).
+    const index = trData.findIndex((m, i) => {
+      const header = readTrainerHeader(m);
+      const lead = readTrainerParty(trPoke[i]!, header, true)[0];
+      const t = [...reg.trainers.values()].find((x) => x.sourceIndex === i);
+      if (!lead || !(lead.override! & 0xf) || !t || t.double) return false;
+      const ratio = dex.form(t.party[0]!.species, t.party[0]!.form ?? 0).genderRatio;
+      return ratio > 0 && ratio < 254;
+    });
+    expect(index).toBeGreaterThanOrEqual(0);
+    const trainer = [...reg.trainers.values()].find((x) => x.sourceIndex === index)!;
+    const lead = createTrainerPokemon(dex, trainer.party[0]!, trainer.name, pokeBallOf(reg));
+    const forced = (readTrainerParty(trPoke[index]!, readTrainerHeader(trData[index]!), true)[0]!.override! & 0xf) === 1 ? 'male' : 'female';
+    expect(monGender(dex, lead)).toBe(forced);
+    expect(lead.ability).toBe(abilityFor(dex.form(lead.species, lead.form), lead.pid));
+
+    const setup: BattleSetup = { kind: 'trainer', trainers: [trainer.id], wild: [], background: null, terrain: null, time: 'day' };
+    const top = Math.max(...trainer.party.map((m) => m.level));
+    const party = [playerMon('TYPHLOSION', Math.min(100, top + 10)), playerMon('FERALIGATR', Math.min(100, top + 10))];
+    // The controller's own enemy lead: the gender the battle shows.
+    const b = createBattle(setup, { registries: withAi, party: structuredClone(party), bag: {}, pc: { current: { box: 0, name: 'BOX 1' }, free: { box: 0, name: 'BOX 1' }, metBebe: false }, met: { zone: null, date: null }, player: { name: 'Ethan', gender: 'male', trainerId: 1, rival: 'Silver' }, money: 3000, badges: 0, caught: [], seed: 7, textSpeed: 1, log: new CountingStubLog(() => {}) }) as Battle;
+    let shown: string | undefined;
+    for (let i = 0; i < 5000 && !shown; i++) {
+      shown = b.view().battlers.find((x) => x.side === 'enemy' && x.visible)?.gender;
+      b.step({ held: [], pressed: [], touch: null });
+    }
+    expect(shown).toBe(forced);
+
+    const result = playSoak(world(), { facility: 'late-game' as SoakFacility, seed: 1, setup, party, bag: {}, label: trainer.id });
+    expect(['won', 'lost']).toContain(result.outcome);
+  });
+
+  it.each([1, 2, 3, 4, 5])("a wild battle on Route 29's grass runs to its end (seed %i)", (seed) => {
+    const table = reg.encounters.get(reg.zones.get(H('MAP_ROUTE_29'))!.encounters!)!;
+    const { roll } = encounterSlots(table, 'TALL_GRASS', new Prng(seed), { count: 0 }, 'day', false);
+    expect(table.land.map((s) => s.species).concat(table.variants.day!.map((v) => v.species))).toContain(roll.species);
+    const setup: BattleSetup = { kind: 'wild', trainers: [], wild: [{ species: roll.species, level: roll.level }], background: null, terrain: null, time: 'day' };
+    const result = playSoak(world(), { facility: 'late-game' as SoakFacility, seed, setup, party: [playerMon('CYNDAQUIL', 5)], bag: {}, label: `Route 29 ${roll.species} L${roll.level}` });
+    expect(['won', 'lost', 'fled', 'enemy-fled', 'caught']).toContain(result.outcome);
+    // Only the moves' animations are missing (the scene's half of H3): they play none and are counted.
+    expect(Object.keys(result.stubs).filter((k) => !k.startsWith('[stub] anim:'))).toEqual([]);
+  });
+});

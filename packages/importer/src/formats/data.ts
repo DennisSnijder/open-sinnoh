@@ -83,6 +83,19 @@ export function readTrainerParty(bytes: Uint8Array, header: TrainerHeader, overr
   });
 }
 
+/**
+ * HeartGold's TrMon_OverridePidGender: a gender override (low nibble 1 male, 2 female) makes the PID's low byte the
+ * species' gender ratio + 2 or − 2; an ability override (high nibble 1 first, 2 second) clears or sets its bit 0.
+ * The result stays the party's value for the Pokémon after it (CreateNPCTrainerParty keeps one variable).
+ */
+export function overridePidGender(pidGender: number, override: number, genderRatio: number): number {
+  let out = pidGender;
+  if (override & 0xf) out = genderRatio + ((override & 0xf) === 1 ? 2 : -2);
+  if (override >> 4 === 1) out &= ~1;
+  else if (override >> 4 === 2) out |= 1;
+  return out;
+}
+
 /** Overlay 5 table (decomp `gObjectEventGfxTexturesTable`): `{u32 gfx, u32 mmodel member}` until gfx 0xFFFF. */
 export function readObjectGfxTable(bytes: Uint8Array): Map<number, number> {
   const r = new Reader(bytes);
