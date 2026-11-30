@@ -326,6 +326,9 @@
       "zones": ["platinum:MAP_HEADER_ROUTE_210_NORTH", "fogbound-valley:MISTWARD_PATH", "fogbound-valley:ECHO_HOLLOW", "fogbound-valley:FOGWOOD", "fogbound-valley:FOGBOUND_VALLEY", "fogbound-valley:MISTMERE"]
     }
   ],
+  "weathers": [
+    { "id": "fogbound-valley:WEATHER_MIST", "name": "MIST", "layer": { "image": "platinum:weather/bg6.png", "scroll": [0, 0], "alpha": 0.3 }, "fog": { "slope": 7, "offset": 30037, "color": [1, 1, 1], "alpha": 31, "densities": [0, 1, 2, 3, 4, 6, 7, 9, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 31, 33, 35, 37, 40, 42, 44, 47, 49, 52, 54, 57, 59, 62] }, "fade": { "fog": { "in": 1, "out": 1 }, "layer": { "in": 30, "out": 30 } } }
+  ],
   "matrices": [
     {
       "id": "fogbound-valley:MATRIX_PATH",
@@ -387,7 +390,7 @@
       "camera": "platinum:CAMERA_TYPE_DEFAULT",
       "mapType": "cave",
       "follow": "allow",
-      "weather": "platinum:OVERWORLD_WEATHER_FOG",
+      "weather": "fogbound-valley:WEATHER_MIST",
       "fogCamera": "platinum:CAMERA_TYPE_DEFAULT",
       "music": { "day": "platinum:SEQ_D_03", "night": "platinum:SEQ_D_03" },
       "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
@@ -428,7 +431,7 @@
       "camera": "platinum:CAMERA_TYPE_ZOOMED_IN",
       "mapType": "outdoors",
       "follow": "allow",
-      "weather": "platinum:OVERWORLD_WEATHER_FOG",
+      "weather": "fogbound-valley:WEATHER_MIST",
       "fogCamera": "platinum:CAMERA_TYPE_DEFAULT",
       "music": { "day": "platinum:SEQ_D_02", "night": "platinum:SEQ_D_02" },
       "flags": { "bike": false, "running": true, "escapeRope": false, "fly": false },
@@ -464,7 +467,7 @@
       "camera": "platinum:CAMERA_TYPE_ZOOMED_IN",
       "mapType": "outdoors",
       "follow": "allow",
-      "weather": "platinum:OVERWORLD_WEATHER_FOG",
+      "weather": "fogbound-valley:WEATHER_MIST",
       "fogCamera": "platinum:CAMERA_TYPE_DEFAULT",
       "music": { "day": "platinum:SEQ_CITY04_D", "night": "platinum:SEQ_CITY04_N" },
       "altMusic": { "flag": "fogbound-valley:FLAG_VALLEY_CALM", "music": "platinum:SEQ_D_LAKE" },
