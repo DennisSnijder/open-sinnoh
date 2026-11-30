@@ -88,6 +88,8 @@ export interface ScriptIds {
   repelWoreOff: number;
   /** Facing-tile field moves: the move's snake name (`rock_smash`) → script id. */
   fieldMoves: Record<string, number>;
+  /** The facing tile's behaviour (name without TILE_BEHAVIOR_) → its script and the facing it needs. */
+  tileBehaviors: Record<string, { script: number; facing: 'up' | 'any' }>;
 }
 
 /** `scripts_twinleaf_town_player_house_2f` → `TwinleafTownPlayerHouse2F`. */
@@ -149,7 +151,7 @@ export const HEARTGOLD_COMMANDS: CommandTable = {
     // Level-script tables are the `_hdr` members.
     return name.endsWith('_hdr') ? 'init' : 'script';
   },
-  scriptIds: hgssTable.scriptIds,
+  scriptIds: hgssTable.scriptIds as ScriptIds,
 };
 
 export const COMMAND_TABLES = { platinum: PLATINUM_COMMANDS, heartgold: HEARTGOLD_COMMANDS } as const;

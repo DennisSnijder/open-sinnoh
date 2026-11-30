@@ -269,11 +269,6 @@ export interface ObjectEvent {
   /** Object is hidden while this flag is set. */
   hideFlag?: Id;
   label?: Id;
-  /**
-   * 0.58.0. The object's native script id while its base's scripts are not decoded (HeartGold until H2): talking to it
-   * logs once that the script is not run, and is counted. Never with `label`.
-   */
-  script?: number;
   facing: Facing;
   /** data[0] = trainer sight range in tiles (trainerType ≠ 0). */
   data: [number, number, number];

@@ -313,6 +313,27 @@ const scriptIds = {
   repelWoreOff: stdId('std_repel_wore_off'),
   /** Facing-tile field moves (std_field_*): the move's snake name → script id. */
   fieldMoves: Object.fromEntries([...stdIds].filter(([n]) => n.startsWith('std_field_')).map(([n, v]) => [n.slice('std_field_'.length), v])),
+  /**
+   * The facing tile's behaviour → its script and the facing it needs (field_control.c GetInteractedMetatileScript;
+   * behaviour names without TILE_BEHAVIOR_).
+   */
+  tileBehaviors: Object.fromEntries(
+    (
+      [
+        ['PC', 'std_pokecenter_pc', 'up'],
+        ['SMALL_BOOKSHELF_1', 'std_picture_books', 'any'],
+        ['SMALL_BOOKSHELF_2', 'std_books_for_pkmn', 'any'],
+        ['BOOKSHELF_1', 'std_chock_full', 'any'],
+        ['BOOKSHELF_2', 'std_magazines', 'any'],
+        ['EMPTY_TRASH_CAN', 'std_trash_empty', 'any'],
+        ['MART_SHELF_1', 'std_vibrant_pkmn_goods', 'any'],
+        ['MART_SHELF_2', 'std_convenient_items', 'any'],
+        ['MART_SHELF_3', 'std_pkmn_merchandise', 'any'],
+        ['TOWN_MAP', 'std_town_map', 'any'],
+        ['TV', 'std_tv', 'up'],
+      ] as const
+    ).map(([behavior, std, facing]) => [behavior, { script: stdId(std), facing }]),
+  ),
 };
 if (firstTrainer !== 1) throw new Error(`FIRST_TRAINER_INDEX is ${firstTrainer}`);
 

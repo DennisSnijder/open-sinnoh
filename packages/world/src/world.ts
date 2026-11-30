@@ -1177,9 +1177,6 @@ export class FieldWorld implements OpenSinnohWorld {
         ? [...this.actors.values()].find((a) => a.x === ahead.x && a.z === ahead.z && Math.trunc(Math.trunc(a.y / 8) / 2) === ahead.y && a.visible)
         : [...this.actors.values()].find((a) => a.x === ox && a.z === oz && a.visible);
       if (obj?.label) return this.scripts.start({ label: obj.label, zone, lastTalked: obj.localId, source: 'object' });
-      // An object whose base's scripts are not decoded yet (ObjectEvent.script: HeartGold until H2): logged once, counted.
-      const script = obj && this.zone.events.objects.find((o) => o.localId === obj.localId)?.script;
-      if (script !== undefined) return this.log.stub('script:not-decoded', `${zone} object ${obj!.localId}: script ${script} is not decoded yet (nothing runs)`);
       // Off the land (a support), no background events; the facing tile's behaviour is the support's cell's.
       if (dw && dw.surface() !== 'land') {
         const fieldMove = this.avatar.fieldMoveScript(fx, fz, dw.facingBehaviour());
