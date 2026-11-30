@@ -6,8 +6,10 @@
  *   ?packs=a,b      packs from the opensinnoh dev server (`pnpm dev` = `opensinnoh dev packs/fixture packs/demo-mod`; no ROM needed)
  *   ?replay         wall clock off, `window.openSinnohGame` bridge on (combine with ?packs=fixture)
  *   ?reimport       show the ROM picker even when an import exists
+ *   ?heartgold, ?heartgold=0
+ *                   turns the HeartGold game preview on or off for this device (heartgold-preview.ts)
  *   ?game=platinum|heartgold
- *                   with more than one game imported: play that one, without asking (dev and tests; game-scope.ts)
+ *                   with the preview on and more than one game imported: play that one, without asking (dev and tests)
  *   ?title          show the title screen with ?packs= too (it is skipped there and in replay mode)
  *   ?at=zone,x,z[,facing]
  *                   with ?packs=: the new game starts at that tile, the intro and the room's TV program skipped
@@ -24,6 +26,7 @@ import { clockOverride, deviceClock } from './clock.ts';
 import { startFlashing } from './flashing.ts';
 import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION } from './importer.ts';
 import { gameParam, importedScope, storedGame, storeGame, type ImportedGame } from './game-scope.ts';
+import { heartgoldPreview } from './heartgold-preview.ts';
 import type { ImportMessage, ImportRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary } from './platform.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
@@ -174,7 +177,7 @@ function runImport(file: File, addon: boolean, onProgress: (stage: string, value
       resolve(finishImport(m.meta, m.ms));
     };
     // The File, not its bytes: the worker reads it (once whole for the SHA-1, then a range at a time).
-    worker.postMessage({ rom: file, addon, language: language() } satisfies ImportRequest);
+    worker.postMessage({ rom: file, addon, language: language(), heartgold: heartgoldPreview() } satisfies ImportRequest);
   });
 }
 
@@ -304,9 +307,14 @@ async function pickBase(file: File): Promise<void> {
   try {
     const meta = await runImport(file, false, setImportProgress);
     session.baseRunning = false;
-    if (meta.addon) throw new Error('the game picker imported the add-on');
+    if (meta.addon) {
+      // A HeartGold/SoulSilver ROM on the game's picker without the HeartGold preview: kept as the add-on.
+      show('picker');
+      showRomNote(S.rom.addedNeedPlatinum(meta.romName));
+      return;
+    }
     session.baseReady = true;
-    setImportDone();
+    setImportDone(meta.base ?? 'platinum');
     if (session.addonQueued) void importAddon(session.addonQueued);
     updateStart();
   } catch (e) {
@@ -443,7 +451,8 @@ async function start(): Promise<void> {
   const imports = await listImports(db);
   const stale = imports.filter(outdated);
   // One import per base game: with more than one, the player chooses (remembered; `?game=` decides for dev and tests).
-  const games = (['platinum', 'heartgold'] as const).flatMap((g) => {
+  // Without the HeartGold preview only Platinum plays (a stored HeartGold import stays, unused).
+  const games = (heartgoldPreview() ? (['platinum', 'heartgold'] as const) : (['platinum'] as const)).flatMap((g) => {
     const m = imports.find((x) => kindOf(x) === g && !outdated(x));
     return m ? [{ game: g, meta: m }] : [];
   });

@@ -2,11 +2,12 @@
  * HeartGold as a base game (OPENSINNOH_HGSS_ROM; skipped without it; docs/research/heartgold-1.md H1), on desktop and
  * phone: with Platinum imported too (a stand-in), the app asks which game to play; HeartGold's title, NEW GAME (no intro
  * yet) and New Bark's field; a walk into the player's house and out, a save into HeartGold's own slot (`main:heartgold`),
- * a reload, the choice again and CONTINUE. A Platinum save on the same device is untouched. Screenshots go to
- * test-artifacts/heartgold.
+ * a reload, the choice again and CONTINUE. A Platinum save on the same device is untouched. All with the HeartGold
+ * preview on (seedHgssImport; heartgold-preview.ts); without it a HeartGold ROM on the game's picker is still the
+ * follower add-on. Screenshots go to test-artifacts/heartgold.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { press } from './intro.ts';
+import { press, skipSetup } from './intro.ts';
 import { hasSave, saveGame } from './save.ts';
 import { seedHgssImport, seedPlatinumStandIn } from './seed.ts';
 import { settle } from './settle.ts';
@@ -113,4 +114,27 @@ test('HeartGold: chosen beside Platinum, a new game in New Bark, a walk, a save,
   expect(await slot(page, 'main')).toBe(PLATINUM_SAVE);
   expect(await hasSave(page, SLOT)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('without the HeartGold preview, a HeartGold ROM on the game picker imports as the follower add-on, as before', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the import: one project');
+  test.setTimeout(300_000);
+  await skipSetup(page);
+  await page.goto('/');
+  await page.locator('#rom-input').setInputFiles(ROM!);
+  await expect(page.locator('#picker-note')).toContainText('every Pokémon can follow you. Now choose your Pokémon Platinum ROM', { timeout: 240_000 });
+  const metas = await page.evaluate(
+    () =>
+      new Promise<{ addon?: string; base?: string }[]>((resolve, reject) => {
+        const open = indexedDB.open('lantern-nds');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction('imports').objectStore('imports').getAll();
+          get.onsuccess = () => (open.result.close(), resolve(get.result as { addon?: string; base?: string }[]));
+          get.onerror = () => reject(get.error);
+        };
+      }),
+  );
+  expect(metas.map((m) => ({ addon: m.addon, base: m.base }))).toEqual([{ addon: 'hgss-followers', base: undefined }]);
+  await expect(page.locator('#game-choice')).toBeHidden();
 });
