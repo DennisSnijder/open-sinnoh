@@ -23,6 +23,7 @@ export * from './villa.ts';
 export * from './journal.ts';
 export * from './tv.ts';
 export * from './script-games.ts';
+export * from './level-rules.ts';
 
 export * from './anim-script.ts';
 

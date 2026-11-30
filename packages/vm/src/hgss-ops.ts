@@ -28,6 +28,9 @@ const STARTER_LEVEL = 5;
 
 /** scrcmd_message.c ov01_022067C8: the standard message groups' banks (the day siblings, field moves, the photographer, the marts). */
 const STD_MSG_BANKS = [752, 211, 30, 435];
+/** LoadPhoneBookEntryI: no phone book entry. */
+const NO_PHONE_CONTACT = 0xff;
+const SIGNPOST_DIRS = ['up', 'down', 'left', 'right'] as const;
 
 export function hgssHandlers(r: Runner): Record<string, Handler> {
   const martOf = (id: string): Id => {
@@ -205,6 +208,58 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // ToggleFollowingPokemonMovement pauses (1) or resumes (0) its following; WaitFollowingPokemonMovement waits for its
     // movement; ScrCmd_605 puts it beside the player and ScrCmd_608 plays its coming out. Ours follows on its own
     // rule and holds nothing up: these change nothing.
+    // --- the trainers on the Johto expansion's path (docs/research/johto-expansion.md J1) ---
+    // scrcmd_battle.c ScrCmd_TrainerBattle → SetupAndStartTrainerBattle: the two enemies (the second 0 or the same for a
+    // single or a double), the walking follower's trainer when one walks along. Platinum's start_trainer_battle; the
+    // third operand (BATTLE_TYPE_CAN_LOSE) and the fourth change nothing the scripts on the path read.
+    trainer_battle: (t, c, a) => h('start_trainer_battle')(t, c, [a[0]!, a[1]!]),
+    // ScrCmd_EncounterMusic → FieldBGM_GetEyesMeetForTrainer: the trainer's eyes-meet music (the import's Johto column).
+    encounter_music: (t, c, a) => h('play_trainer_encounter_bgm')(t, c, [a[0]!]),
+    // ScrCmd_PartyCheckForDouble → HasEnoughAlivePokemonForDoubleBattle: two Pokémon that can battle.
+    party_check_for_double: (t, c, a) => h('check_has_two_alive_mons')(t, c, [a[0]!]),
+    // scrcmd_c.c ScrCmd_DirectionSignpost (message, type, map, unused var): the signpost of that type with the message
+    // printed at once (SetSignpostMap and MAPSIGNCOMMAND_SHOW), as Platinum's draw_signpost_instant_message. The script
+    // slides it in next (SetSignpostAction MAPSIGNCOMMAND_WIPE_IN).
+    direction_signpost: (t, c, a) => h('draw_signpost_instant_message')(t, c, [a[0]!, a[1]!]),
+    // ScrCmd_WaitSignpost → NativeScript_WaitSignpost: A or B, or a direction (the player turns), and 0.
+    wait_signpost: (t, c, a) => {
+      const dest = r.ref(a[0], 'var');
+      return r.pause(c, (input) => {
+        const dir = SIGNPOST_DIRS.find((d) => input.pressed.includes(d));
+        if (!dir && !input.pressed.includes('a') && !input.pressed.includes('b')) return false;
+        if (dir) r.field.turnPlayer(dir);
+        r.setVar(t, dest, 0);
+        return true;
+      });
+    },
+    // ScrCmd_TrainerTips → NativeScript_WaitTrainerTips: the message printed in the signpost; 2 once it is printed, 0
+    // when a direction turns the player first. Platinum's draw_signpost_scrolling_message has an X answer HGSS lacks.
+    trainer_tips: (t, c, a) => {
+      const p = r.showMessage(t, r.ref(a[0], 'text'), r.textSpeed());
+      const dest = r.ref(a[1], 'var');
+      return r.pause(c, (input) => {
+        const dir = SIGNPOST_DIRS.find((d) => input.pressed.includes(d));
+        if (!p.done && !dir) return false;
+        if (p.done) r.setVar(t, dest, 2);
+        else {
+          r.field.turnPlayer(dir!);
+          r.setVar(t, dest, 0);
+        }
+        return true;
+      });
+    },
+    // scrcmd_c.c ScrCmd_LoadPhoneDat: a trainer's phone book entry, 0xFF when it has none. The Pokégear's phone is not
+    // part of Johto in Platinum (docs/research/johto-expansion.md decision 8): no trainer is a contact, so none asks for
+    // the player's number and there are no phone rematches.
+    load_phone_dat: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), NO_PHONE_CONTACT), 'continue'),
+    // ScrCmd_ExtinguishEcruteakGymCandle: only in Ecruteak's gym (its gymmick); anywhere else it does nothing but wait a frame.
+    extinguish_ecruteak_gym_candle: () => 'yield',
+    // ScrCmd_BindEcruteakGymCandleToTrainerSprite / Unbind…: the approaching trainer's candle, in Ecruteak's gym only.
+    bind_ecruteak_gym_candle_to_trainer_sprite: () => 'continue',
+    unbind_ecruteak_gym_candle_from_trainer_sprite: () => 'continue',
+    // scrcmd_c.c ScrCmd_729 (FollowMon_IsActive): whether the following Pokémon is a map object the script moves. Ours is
+    // drawn only (as hg_cmd_609 says), so the scripts take their branch without one.
+    hg_cmd_729: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), 0), 'continue'),
     toggle_following_pokemon_movement: () => 'continue',
     wait_following_pokemon_movement: () => 'continue',
     hg_cmd_605: () => 'continue',

@@ -2,7 +2,7 @@
  * Game composition: packs → registries/labels, GameState, VM + world, the fixed 30 Hz tick, saves.
  * Headless: no DOM. The app (packages/app) renders `world` and `scripts.view()` and drives input.
  */
-import { DAY_PERIODS, dayPeriod, monGender, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, heal, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type PackData } from '@opensinnoh/core';
+import { DAY_PERIODS, dayPeriod, nsOf, monGender, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, heal, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type PackData } from '@opensinnoh/core';
 import {
   BOX_SIZE,
   DEFAULT_DEVICE_OPTIONS,
@@ -71,6 +71,8 @@ import {
   journalEvent,
   journalMon,
   journalTrainer,
+  levelledTrainers,
+  blackOutZone,
 } from '@opensinnoh/contracts';
 import { elapseBerryMinutes, newBerryPatches, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
@@ -601,7 +603,7 @@ export function createGame(options: GameOptions): Game {
       for (const w of setup.wild) markSeen(state, w.species, null);
       battle = { setup, seed: rng(), run: null, redHp: { flag: 0, delay: 0 } };
       // EncEffects_BGM: the battle BGM starts with the encounter effect; the field BGM pauses. A static encounter's own music wins.
-      sound.playBattleBgm(setup.music ?? musicSequence(battleBgm(setup, registries)));
+      sound.playBattleBgm(setup.music ?? musicSequence(battleBgm(setup, registries, state.player.zone)));
       if (!engine) loadEngine().catch(() => {});
     };
     const worldDeps = { audio: sound, mapLoaded: (zone: Id, loads: number) => { sound.playForZone(zone); heard = { zone, loads }; }, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1 };
@@ -619,9 +621,7 @@ export function createGame(options: GameOptions): Game {
   /** The blackout spawn: the last one entered by a warp, else the default (spawn 1). */
   const startBlackOut = () => {
     if (blackOut) throw new Error('blackOut: a blackout is already under way');
-    const zone = state.blackOut ? registries.zones.get(state.blackOut) : [...registries.zones.values()].find((z) => z.blackOut?.spawn === 1);
-    if (!zone?.blackOut) throw new Error(`blackOut: no blackout spawn (${state.blackOut ?? 'the default spawn 1'})`);
-    blackOut = { phase: 'pending', label: zone.blackOut.label, text: '', t: 0, out: false };
+    blackOut = { phase: 'pending', label: blackOutZone(registries, state).blackOut.label, text: '', t: 0, out: false };
   };
   /** decomp sub_02052AA4: the blackout scene's message 3 (a Pokémon Center), or 4 at the default spawn (home). */
   const blackOutText = (home: boolean): string => {
@@ -646,9 +646,10 @@ export function createGame(options: GameOptions): Game {
   const blackOutStep = (frame: InputFrame) => {
     if (!blackOut || scripts.running()) return;
     if (blackOut.phase === 'pending') {
-      const zone = state.blackOut ? registries.zones.get(state.blackOut)! : [...registries.zones.values()].find((z) => z.blackOut?.spawn === 1)!;
-      world.warp(zone.id, zone.blackOut!.x, zone.blackOut!.z, 'up');
-      Object.assign(blackOut, { phase: 'screen', text: blackOutText(zone.blackOut!.spawn === 1), t: 0, out: false });
+      const zone = blackOutZone(registries, state);
+      world.warp(zone.id, zone.blackOut.x, zone.blackOut.z, 'up');
+      // Home is the base game's default spawn; an add-on numbers its own spawns.
+      Object.assign(blackOut, { phase: 'screen', text: blackOutText(zone.blackOut.spawn === 1 && nsOf(zone.id) === nsOf(record.id)), t: 0, out: false });
       return;
     }
     if (blackOut.phase === 'screen') {
@@ -905,7 +906,8 @@ export function createGame(options: GameOptions): Game {
       const ns = record.id.slice(0, record.id.indexOf(':'));
       const bebe = `${ns}:FLAG_MET_BEBE` as Id;
       b.run = engine(b.setup, {
-        registries,
+        // An expansion's level bands (contracts levelRules): its trainers as the bands field them; unchanged without rules.
+        registries: registries.levelRules.size ? { ...registries, trainers: levelledTrainers(registries, state.badges) } : registries,
         party: structuredClone(state.party),
         bag: structuredClone(state.bag),
         player: { name: state.names.player, gender: state.gender, trainerId: state.trainerId, rival: state.names.rival },
@@ -927,7 +929,7 @@ export function createGame(options: GameOptions): Game {
           // The victory music (decomp: the result check for trainers, the exp or catch for wild battles);
           // it turns the low-HP beep off for the rest of the battle (BattleSystem_SetRedHPSoundFlag 2).
           victory: () => {
-            sound.playBgm(musicSequence(victoryBgm(b.setup, registries)));
+            sound.playBgm(musicSequence(victoryBgm(b.setup, registries, state.player.zone)));
             if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
             b.redHp.flag = 2;
           },

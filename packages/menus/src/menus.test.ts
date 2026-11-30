@@ -108,7 +108,8 @@ describe('mart app (headless model)', () => {
 
   it('shows the stock for the badge count when it opens', () => {
     const s = fresh();
-    s.badges.push(id('BADGE_1'));
+    // A badge of the mart's game (contracts badgeCount): the fixture plays on Platinum's eight.
+    s.badges.push('platinum:BADGE_ID_COAL' as Id);
     const app = open(s);
     tap(app, 'menu:0');
     expect(view(app).rows.map((r) => r.item)).toEqual([id('ITEM_CAPTURE_ORB'), id('ITEM_TONIC'), id('ITEM_LAMP_OIL')]);

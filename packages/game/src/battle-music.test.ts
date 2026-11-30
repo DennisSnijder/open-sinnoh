@@ -63,6 +63,16 @@ describe('battle music', () => {
     expect(victoryBgm(setup('trainer'), hg('TRAINERCLASS_CHAMPION'))).toBe(HG('WIN3'));
   });
 
+  it("plays the hgss add-on's Johto music in Platinum's scene: its trainers' classes, and Platinum's species in its zones", () => {
+    const johto = 'hgss:MAP_ROUTE_29' as Id;
+    expect(battleBgm(setup('wild', 'platinum:SPECIES_PIDGEY'), reg('X'), johto)).toBe('hgss:SEQ_GS_VS_NORAPOKE');
+    expect(victoryBgm(setup('wild', 'platinum:SPECIES_PIDGEY'), reg('X'), johto)).toBe('hgss:SEQ_GS_WIN2');
+    expect(battleBgm(setup('trainer'), reg('TRAINERCLASS_YOUNGSTER', false, 'hgss'), johto)).toBe('hgss:SEQ_GS_VS_TRAINER');
+    // In Sinnoh the same wild Pokémon plays Platinum's; a Platinum trainer in Johto plays Platinum's (a mod's).
+    expect(battleBgm(setup('wild', 'platinum:SPECIES_PIDGEY'), reg('X'), 'platinum:MAP_HEADER_ROUTE_201' as Id)).toBe(1116);
+    expect(battleBgm(setup('trainer'), reg('TRAINER_CLASS_YOUNGSTER'), johto)).toBe(1119);
+  });
+
   it('the low-HP beep: a red gauge is 1–9 of 48 pixels, never at full HP', () => {
     expect(redHp(20, 100)).toBe(true);
     expect(redHp(21, 100)).toBe(false);
