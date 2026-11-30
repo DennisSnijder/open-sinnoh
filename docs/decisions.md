@@ -157,7 +157,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   pairs each name with the HeartGold message whose English text is the same in both decomps (925 of 1,281, ids only);
   OpenSinnoh's own option words are reused; the rest (Platinum-only systems, reworded options) are empty texts, listed
   in the import report, until the menus are drawn for HeartGold (H4).
-- **One import per base game, and a choice** (H1): a new base import replaces the older import of the same base;
+- **HeartGold: preview behind `?heartgold`** until it is playable (main deploys to production): off, a HeartGold ROM on
+  the game's picker is the follower add-on as before, no game choice shows and the ROM page reads as before; `?heartgold`
+  turns it on for the device (`lantern-nds:heartgold-preview`, a stored name that never changes), `?heartgold=0` off. The
+  gate is one function (packages/app `heartgold-preview.ts`; the worker gets it in its request): removing it is making it
+  return true.
+- **One import per base game, and a choice** (H1, with the preview on): a new base import replaces the older import of the same base;
   with two games imported the ROM page asks which to play at each launch, the last choice first (`lantern-nds:game`,
   a new device key; `?game=` decides for dev and tests). Platinum's saves and settings stay unscoped; HeartGold's are
   scoped (`main:heartgold`, `lantern-nds:mods:heartgold`), so no stored name changes. The follower add-on loads only

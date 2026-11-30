@@ -13,8 +13,11 @@ import { verifyRom } from './rom-check.ts';
 import { S, setLanguage, type Language } from './strings/index.ts';
 import { checkImport, deleteImport, importKey, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, type ImportMeta } from './store.ts';
 
-/** `addon`: the file was given as the optional HeartGold/SoulSilver ROM (anything else is refused then); `language`: the page's, for the messages. */
-export type ImportRequest = { rom: File; addon?: boolean; language: Language };
+/**
+ * `addon`: the file was given as the optional HeartGold/SoulSilver ROM (anything else is refused then); `language`: the
+ * page's, for the messages; `heartgold`: the HeartGold game is on (heartgold-preview.ts; the worker has no storage).
+ */
+export type ImportRequest = { rom: File; addon?: boolean; language: Language; heartgold: boolean };
 export type ImportMessage =
   | { type: 'progress'; stage: string; done: number; total: number }
   /** `thrown`: the stack of an error the importer threw (a bug, reported); absent for a rejected file. */
@@ -40,12 +43,13 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
   setLanguage(e.data.language);
   try {
     post({ type: 'progress', stage: S.rom.verifying, done: 0, total: 1 });
-    const check = await verifyRom(new Uint8Array(await e.data.rom.arrayBuffer()));
+    const check = await verifyRom(new Uint8Array(await e.data.rom.arrayBuffer()), e.data.heartgold);
     sha1 = check.sha1;
-    // The add-on's picker takes a HeartGold or SoulSilver ROM as the follower add-on; the game's picker takes a base game
-    // (Platinum or HeartGold) and refuses SoulSilver, which is not a game yet, in plain words.
-    const addon = e.data.addon === true;
+    // The add-on's picker takes a HeartGold or SoulSilver ROM as the follower add-on. With the HeartGold game on, the
+    // game's picker takes a base game (Platinum or HeartGold) and refuses SoulSilver, which is not a game yet, in plain
+    // words; off, a HeartGold/SoulSilver ROM dropped there is the add-on too.
     const hgss = HGSS_ROMS[sha1];
+    const addon = e.data.addon === true || (!e.data.heartgold && !!hgss);
     if (addon && !hgss) return post({ type: 'error', message: S.rom.notHgss(Object.values(HGSS_ROMS).map((r) => r.name).join(S.rom.or)), sha1 });
     if (!addon && !check.ok) return post({ type: 'error', message: hgss ? S.rom.soulSilverNotBase(hgss.name) : check.message, sha1 });
     const heartgold = !addon && SUPPORTED_ROMS[sha1]?.base === 'heartgold';

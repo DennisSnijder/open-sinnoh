@@ -119,6 +119,7 @@ Lantern of Mossbrook*, played from the ROM page.
   Battle Frontier, with its own checkpoint suite.
   - Done: **H1, New Bark Town.** The HeartGold US ROM imports as the base `heartgold`; the app asks which game to play
     when two are imported; New Bark and its houses walk with their map, collision, doors, NPCs and day and night music.
+    A preview behind `?heartgold` until it is playable.
   - Next: H2, the scripts and the new game (Oak's intro, the starter).
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.

@@ -34,14 +34,15 @@ export async function seedRomImport(page: Page): Promise<void> {
 
 /**
  * Seeds the HeartGold base game (OPENSINNOH_HGSS_ROM; the run's cached full import, tests/hgss-rom.ts) as the game's
- * picker leaves it, with the setup answered. Navigates the page.
+ * picker leaves it with the HeartGold preview on, and the setup answered. Navigates the page.
  */
 export async function seedHgssImport(page: Page): Promise<void> {
   const sha1 = hgssSha1();
   await writeImport(page, hgssFullFiles(), { romSha1: sha1, romName: SUPPORTED_ROMS[sha1]!.name, importerVersion: HEARTGOLD_VERSION, base: 'heartgold' });
+  // The HeartGold preview on (packages/app/src/heartgold-preview.ts), and the setup answered.
   await page.evaluate((entries) => {
     for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
-  }, SETUP_DONE);
+  }, { ...SETUP_DONE, 'lantern-nds:heartgold-preview': '1' });
 }
 
 /**
