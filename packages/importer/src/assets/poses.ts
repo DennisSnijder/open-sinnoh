@@ -32,11 +32,12 @@ const POSE_NAMES: Partial<Record<(typeof FRAME_SEQ_NAMES)[number], Record<number
  * at 0, 16, 32, 48 are `walk-<dir>` (and 4–7 at 64.. are `run-<dir>`); `stand-<dir>` is the first
  * frame of the walk. Every other animation is a pose (`POSE_NAMES`, else `pose-<sequence>-<index>`).
  * Sets without walks stand on the first frame of their first animation (or of the facing's pose when
- * the poses are direction-indexed). Frames are inclusive, one per 30 Hz tick (decomp billboard.c).
+ * the poses are direction-indexed). Frames are inclusive, one per 30 Hz tick (decomp billboard.c). `sequence`: a
+ * Platinum frame sequence by index, or another game's sequence by name (HeartGold's: hgss/sprites.ts).
  */
-export function frameTableAnimations(seq: FrameSequence, seqIndex: number, atlas: SpriteAtlas, anims: BillboardAnim[]): Animations {
-  const seqName = FRAME_SEQ_NAMES[seqIndex];
-  if (!seqName) throw new Error(`frame table: unknown frame sequence ${seqIndex}`);
+export function frameTableAnimations(seq: FrameSequence, sequence: number | string, atlas: SpriteAtlas, anims: BillboardAnim[]): Animations {
+  const seqName = typeof sequence === 'string' ? sequence : FRAME_SEQ_NAMES[sequence];
+  if (!seqName) throw new Error(`frame table: unknown frame sequence ${sequence}`);
   const frameAt = (f: number) => {
     const slot = atlas.frameOfTexture[textureAt(seq, f)];
     if (slot === undefined) throw new Error(`frame table ${seqName}: frame ${f} names texture ${textureAt(seq, f)} beyond ${atlas.frameCount} textures`);
@@ -59,7 +60,7 @@ export function frameTableAnimations(seq: FrameSequence, seqIndex: number, atlas
   anims.forEach((a, k) => {
     if (walks && k < 4) out[`walk-${BILLBOARD_DIRECTIONS[k]}`] = frames(a);
     else if (runs && k < 8) out[`run-${BILLBOARD_DIRECTIONS[k - 4]}`] = frames(a);
-    else out[POSE_NAMES[seqName]?.[k] ?? `pose-${seqName}-${k}`] = frames(a);
+    else out[POSE_NAMES[seqName as (typeof FRAME_SEQ_NAMES)[number]]?.[k] ?? `pose-${seqName}-${k}`] = frames(a);
   });
   const facingPose = (dir: string) => Object.keys(out).find((k) => k.startsWith('pose-') && k.endsWith(`-${dir}`));
   BILLBOARD_DIRECTIONS.forEach((dir) => {

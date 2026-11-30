@@ -570,6 +570,9 @@ export function plainText(markup: string, slots: readonly string[] = []): string
   return plainPages(markup, slots).join('\n');
 }
 
+/** Every message MenuText checks itself (the extras its users pass are theirs). */
+export const MENU_TEXT_NAMES: readonly string[] = [...Object.values(MENU_TEXT), ...POCKET_NAMES, ...FRAME_TYPES, ...MONTHS, ...STAT_NAMES];
+
 export class MenuText {
   private readonly texts: Registries['texts'];
   readonly ns: string;
@@ -583,7 +586,7 @@ export class MenuText {
     this.ns = game.id.slice(0, game.id.indexOf(':'));
     this.pocketIds = game.pockets.map((p) => p.name);
     if (this.pocketIds.length !== POCKET_NAMES.length) throw new Error(`menus: ${this.pocketIds.length} bag pockets, the menus name ${POCKET_NAMES.length}`);
-    const names = [...Object.values(MENU_TEXT), ...POCKET_NAMES, ...FRAME_TYPES, ...MONTHS, ...STAT_NAMES, ...extra];
+    const names = [...MENU_TEXT_NAMES, ...extra];
     const missing = names.filter((n) => !this.texts.has(this.id(n)));
     if (missing.length) throw new Error(`menus: the ${this.ns} pack has no text for ${missing.map((n) => this.id(n)).join(', ')}`);
   }

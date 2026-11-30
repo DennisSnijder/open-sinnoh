@@ -32,11 +32,14 @@ export interface SoundImport {
   music(index: number, where: string): Id | null;
 }
 
-export function importSound(fs: NitroFs, speciesIds: readonly Id[], onProgress: (done: number, total: number) => void): SoundImport {
+/** `sdat`: the archive's path and the records' namespace (HeartGold's: `/data/sound/gs_sound_data.sdat`, `heartgold`). */
+export function importSound(fs: NitroFs, speciesIds: readonly Id[], onProgress: (done: number, total: number) => void, sdatOf: { path: string; ns: string } = { path: SDAT_PATH, ns: 'platinum' }): SoundImport {
+  const SDAT_PATH = sdatOf.path;
+  const ns = sdatOf.ns;
   const sdat = readSdat(fs.file(SDAT_PATH));
   const source = sdatSource(sdat);
   const assets = new Map<string, Uint8Array>();
-  const id = (name: string | null, kind: string, i: number) => asId(`platinum:${name ?? `${kind}/${i}`}`);
+  const id = (name: string | null, kind: string, i: number) => asId(`${ns}:${name ?? `${kind}/${i}`}`);
   const playerIds = sdat.players.map((p, i) => (p ? id(p.name, 'sound-player', i) : null));
   const waveIds = sdat.waveArchives.map((w, i) => (w ? id(w.name, 'wave-archive', i) : null));
   const bankIds = sdat.banks.map((b, i) => (b ? id(b.name, 'sound-bank', i) : null));
@@ -54,7 +57,7 @@ export function importSound(fs: NitroFs, speciesIds: readonly Id[], onProgress: 
     if (!w) return;
     const path = `sound/wave/${w.file}.swar`;
     if (!assets.has(path)) assets.set(path, sdat.file(w.file).slice());
-    waveArchives.push({ id: waveIds[i]!, sourceIndex: i, data: asId(`platinum:${path}`) });
+    waveArchives.push({ id: waveIds[i]!, sourceIndex: i, data: asId(`${ns}:${path}`) });
   });
 
   const soundBanks: SoundBank[] = [];
@@ -76,7 +79,7 @@ export function importSound(fs: NitroFs, speciesIds: readonly Id[], onProgress: 
     sequences.push({
       id: id(q.name, 'sequence', i),
       sourceIndex: i,
-      data: asId(`platinum:${path}`),
+      data: asId(`${ns}:${path}`),
       bank: need(bankIds, q.bank, `bank of sequence ${i}`),
       volume: q.volume,
       channelPriority: q.channelPriority,

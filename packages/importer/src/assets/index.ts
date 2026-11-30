@@ -16,7 +16,7 @@
  * them from the area's texture set. Prop textures come from the area prop set (what the game renders),
  * with the model's embedded TEX0 filling names the set lacks.
  */
-import type { Id } from '@opensinnoh/core';
+import { asId, type Id } from '@opensinnoh/core';
 import type { Model, BillboardSprite, FieldEffect, Prop, TextureAnimation } from '@opensinnoh/contracts';
 import { NitroFs, Reader, readNarc } from '@opensinnoh/nds';
 import {
@@ -175,154 +175,36 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
   if (opts.slice) for (const id of [...doorModels, ...PC_MODELS, ELEVATOR_LIGHTS_MODEL, ...(opts.sliceModels ?? [])]) if (areaBuild.some((list) => list.includes(id))) listed.add(id);
   const buildIds = [...listed].sort((a, b) => a - b);
 
-  const formatLookup = (sets: (Tex0 | null)[]) => {
-    const formats = new Map<string, { format: TexelFormat; color0Transparent: boolean }>();
-    for (const s of sets) for (const t of s?.textures ?? []) if (!formats.has(t.name) || t.format === 'a3i5' || t.format === 'a5i3') formats.set(t.name, t);
-    return (name: string) => formats.get(name);
-  };
+  const landResult = importLandAssets({
+    ns: 'platinum',
+    land,
+    landModel: landDataModel,
+    mapSets,
+    swaps: readNarc(fs.file(PATHS.fldtanime)),
+    chunkIds,
+    mapSetIds,
+    sliceChunks: opts.slice ? (setId) => Object.entries(SLICE_AREAS).filter(([a]) => areaData[Number(a)]?.mapTex === setId).flatMap(([, c]) => c) : null,
+    assets,
+    warn,
+  });
+  models.push(...landResult.models);
+  textureAnimations.push(...landResult.textureAnimations);
 
-  // ---- land chunk models ----
-  const landFormats = formatLookup(mapSetIds.map((i) => must(mapSets[i], `map_tex_set ${i}`)));
-  const landModels = new Map<number, G3dModel>();
-  for (const i of chunkIds) {
-    const [model, ...rest] = readModels(landDataModel(must(land[i], `land_data ${i}`)));
-    if (!model || rest.length) throw new Error(`land_data ${i}: expected one model`);
-    if (model.materials.some((m) => m.texture === null)) warn('land material without texture (drawn untextured)');
-    const res = modelToGltf(model, { textureFormat: landFormats });
-    if (res.vertexCount !== model.numVertex) throw new Error(`land_data ${i}: decoded ${res.vertexCount} vertices, header says ${model.numVertex}`);
-    res.warnings.forEach(warn);
-    landModels.set(i, model);
-    assets.set(`models/land/${i}.gltf`, enc.encode(JSON.stringify(res.gltf)));
-    models.push({ id: `platinum:MODEL_LAND_${i}`, gltf: `platinum:models/land/${i}.gltf` });
-  }
-  log(`land models: ${landModels.size}`);
-
-  // ---- map texture sets: every (texture, palette) pair used by a chunk that resolves in the set ----
-  const swaps = readNarc(fs.file(PATHS.fldtanime));
-  const swapTable = readFrameSwapTable(must(swaps[0], 'fldtanime table'));
-  const swapsByTexture = new Map(swapTable.map((s, i) => [s.texture, { swap: s, index: i, tex0: must(readTex0(must(swaps[i + 1], `fldtanime ${i + 1}`)), 'fldtanime frame set') }]));
-  const usedSwaps = new Set<number>();
-  const resolved = new Set<number>();
-  for (const setId of mapSetIds) {
-    const set = must(mapSets[setId], `map_tex_set ${setId}`);
-    const pairs = new Map<string, [string, string]>();
-    const sliceChunks = opts.slice ? Object.entries(SLICE_AREAS).filter(([a]) => areaData[Number(a)]?.mapTex === setId).flatMap(([, c]) => c) : null;
-    for (const [i, model] of landModels) {
-      const fits = model.materials.every((m) => !m.texture || (has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
-      if (sliceChunks?.includes(i) && !fits) {
-        const missing = model.materials.filter((m) => m.texture && !(has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
-        throw new Error(`land_data ${i}: ${missing.map((m) => `${m.texture}/${m.palette}`).join(', ')} missing from map_tex_set ${setId}`);
-      }
-      if (sliceChunks && !sliceChunks.includes(i)) continue;
-      if (fits) resolved.add(i);
-      // Pairs the set holds, also for chunks that only partly resolve in it: the DS binds each name it
-      // finds and leaves the others unbound (drawn untextured), and the renderer does the same.
-      for (const m of model.materials) if (m.texture && m.palette && has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)) pairs.set(pairKey(m.texture, m.palette), [m.texture, m.palette]);
-    }
-    for (const [key, [tex, pal]] of pairs) {
-      const t = set.textures.find((x) => x.name === tex)!;
-      const p = set.palettes.find((x) => x.name === pal)!;
-      assets.set(`textures/map/${setId}/${key}.png`, encodePng(t.width, t.height, decodeTexture(set, t, p)));
-      const s = swapsByTexture.get(tex);
-      if (!s) continue;
-      usedSwaps.add(s.index);
-      for (const f of s.swap.frames) {
-        const ft = s.tex0.textures[f.textureIndex];
-        if (!ft) throw new Error(`fldtanime ${s.index}: frame texture ${f.textureIndex} missing`);
-        // The game copies the base texture's byte size from the frame data, whatever the frame's own size.
-        if (ft.width !== t.width || ft.height !== t.height || ft.format !== t.format) warn(`fldtanime frame differs in size/format from the map texture (decoded as the game does)`);
-        const path = `textures/map/${setId}/${pairKey(`${tex}~${f.textureIndex}`, pal)}.png`;
-        if (!assets.has(path)) assets.set(path, encodePng(t.width, t.height, decodeTexture(set, t, p, { reader: s.tex0.reader, data: ft.data })));
-      }
-    }
-  }
-  const unresolved = [...landModels.keys()].filter((i) => !resolved.has(i));
-  if (unresolved.length) warn(`land chunks whose names resolve in no map texture set: ${unresolved.length}`);
-  for (const index of [...usedSwaps].sort((a, b) => a - b)) {
-    const { swap } = [...swapsByTexture.values()].find((s) => s.index === index)!;
-    textureAnimations.push({
-      id: `platinum:TEXANIM_MAP_${index}`,
-      kind: 'frames',
-      texture: swap.texture,
-      frames: swap.frames.map((f) => ({ texture: `${swap.texture}~${f.textureIndex}`, ticks: f.ticks })),
-    });
-  }
-
-  // ---- build models + prop texture sets ----
-  const propTex = new Map(propSetIds.map((s) => [s, readTex0(must(propSets[s], `areabm_texset ${s}`))]));
-  const buildFormats = formatLookup([...propTex.values()]);
-  const animeList = readNarc(fs.file(PATHS.bmAnimeList));
-  const anime = readNarc(fs.file(PATHS.bmAnime));
-  const matShp = readMatShp(fs.file(PATHS.buildMatShp));
-  const buildModels = new Map<number, { model: G3dModel; embedded: Tex0 | null; patterns: PatternFrames[] }>();
-  for (const i of buildIds) {
-    const bytes = must(buildFiles[i], `build_model ${i}`);
-    const [model, ...rest] = readModels(bytes);
-    if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
-    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(i, doorModels.has(i) || PC_MODELS.has(i), must(animeList[i], `bm_anime_list ${i}`), anime, model.materials, warn);
-    // Door pattern clips are texture animations, not glTF clips.
-    const clips = door ? DOOR_USES.flatMap((use) => ('joint' in door[use] ? [{ clip: use, animation: door[use].joint }] : [])) : joints;
-    const pairs = matShp[i] ?? [];
-    if (pairs.length && (animations.length || clips.length)) throw new Error(`build_model ${i}: has a material/shape list and animations`);
-    const res = modelToGltf(pairs.length ? drawnByMatShp(model, pairs) : model, { textureFormat: buildFormats, animations: clips });
-    if (res.vertexCount !== model.numVertex) throw new Error(`build_model ${i}: decoded ${res.vertexCount} vertices, header says ${model.numVertex}`);
-    res.warnings.forEach(warn);
-    buildModels.set(i, { model, embedded: readTex0(bytes), patterns });
-    assets.set(`models/build/${i}.gltf`, enc.encode(JSON.stringify(res.gltf)));
-    const record: Model = { id: `platinum:MODEL_BUILD_${i}`, gltf: `platinum:models/build/${i}.gltf` };
-    if (door) {
-      const clip = (use: (typeof DOOR_USES)[number]) => {
-        const c = door[use];
-        if ('joint' in c) return { clip: use, ticks: c.joint.frames };
-        textureAnimations.push(c.pattern);
-        return { clip: c.pattern.id, ticks: c.ticks };
-      };
-      propAnimations.set(i, PC_MODELS.has(i) ? { 'pc-on': clip('open'), 'pc-off': clip('close') } : { open: clip('open'), close: clip('close') });
-    } else if (elevator.length) {
-      textureAnimations.push(...elevator);
-      propAnimations.set(i, Object.fromEntries(elevator.map((a, k) => [ELEVATOR_USES[k], { clip: a.id, ticks: a.frames }])));
-    } else if (joints.length) propAnimations.set(i, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') ? {} : { loop: true }) }])));
-    if (animations.length) {
-      // The healing machine's ball and screen: their one-shot patterns (healing_machine_animation/pokecenter.c).
-      if (HEAL_ONE_SHOTS.has(i)) {
-        const pattern = animations[0]!;
-        if (animations.length !== 1 || pattern.kind !== 'frames') throw new Error(`healing machine model ${i}: expected one texture pattern`);
-        propAnimations.set(i, { flash: { clip: pattern.id, ticks: pattern.frames.reduce((n, f) => n + f.ticks, 0) } });
-      } else record.animations = animations.map((a) => a.id);
-      textureAnimations.push(...animations);
-    }
-    models.push(record);
-  }
-  for (const [setId, set] of propTex) {
-    const pairs = new Map<string, { source: Tex0; tex: string; pal: string }>();
-    for (const id of must(areaBuild[setId], `area_build ${setId}`)) {
-      const { model, embedded, patterns } = must(buildModels.get(id), `build model ${id}`);
-      const sourceOf = (tex: string, pal: string) => {
-        const source = set && has(set, 'textures', tex) && has(set, 'palettes', pal) ? set : embedded && has(embedded, 'textures', tex) && has(embedded, 'palettes', pal) ? embedded : null;
-        if (!source) throw new Error(`build_model ${id}: ${tex}/${pal} is in neither areabm_texset ${setId} nor its embedded TEX0`);
-        if (source !== set) warn('prop texture taken from the model’s embedded TEX0 (missing from the area prop set)');
-        return source;
-      };
-      for (const m of model.materials) {
-        if (!m.texture || !m.palette) continue;
-        pairs.set(pairKey(m.texture, m.palette), { source: sourceOf(m.texture, m.palette), tex: m.texture, pal: m.palette });
-      }
-      // Pattern frames are stored under the base pair's palette name, decoded with their own pair.
-      for (const p of patterns) p.frames.forEach((f, k) => pairs.set(pairKey(`${p.base}~${p.prefix}${k}`, p.basePalette), { source: sourceOf(f.texture, f.palette), tex: f.texture, pal: f.palette }));
-    }
-    for (const [key, { source, tex, pal }] of pairs) {
-      const t = source.textures.find((x) => x.name === tex)!;
-      assets.set(`textures/build/${setId}/${key}.png`, encodePng(t.width, t.height, decodeTexture(source, t, source.palettes.find((x) => x.name === pal)!)));
-    }
-  }
-  log(`build models: ${buildModels.size}, prop sets: ${propTex.size}`);
-  // Each texture set lists the pairs it holds (`index.json`): the renderer leaves only unlisted names unbound.
-  const setPairs = new Map<string, string[]>();
-  for (const path of assets.keys()) {
-    const m = /^(textures\/(?:map|build)\/\d+)\/(.+)\.png$/.exec(path);
-    if (m) setPairs.set(m[1]!, [...(setPairs.get(m[1]!) ?? []), m[2]!]);
-  }
-  for (const [dir, pairs] of setPairs) assets.set(`${dir}/index.json`, enc.encode(JSON.stringify(pairs.sort())));
+  const archive: BuildArchive = { kind: '', listIdsAt: 4, doors: doorModels, files: buildFiles, animeList: readNarc(fs.file(PATHS.bmAnimeList)), matShp: readMatShp(fs.file(PATHS.buildMatShp)) };
+  const buildResult = importBuildAssets({
+    ns: 'platinum',
+    anime: readNarc(fs.file(PATHS.bmAnime)),
+    archives: [{ archive, ids: buildIds }],
+    propSets: propSetIds.map((set) => ({ set, tex0: readTex0(must(propSets[set], `areabm_texset ${set}`)), archive, models: must(areaBuild[set], `area_build ${set}`) })),
+    platinumSpecials: true,
+    assets,
+    warn,
+  });
+  models.push(...buildResult.models);
+  textureAnimations.push(...buildResult.textureAnimations);
+  for (const [id, a] of buildResult.propAnimations) propAnimations.set(Number(id.slice('MODEL_BUILD_'.length)), a);
+  log(`build models: ${buildIds.length}, prop sets: ${propSetIds.length}`);
+  writeSetIndexes(assets);
 
   // ---- overworld characters ----
   const mm = readNarc(fs.file(PATHS.mmodel));
@@ -427,6 +309,220 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
     assets,
     warnings: [...warnings].map(([w, n]) => `${w} ×${n}`),
   };
+}
+
+/** Texel formats by texture name across texture sets (the a3i5/a5i3 entry wins: the models need its alpha). */
+function formatLookup(sets: (Tex0 | null)[]) {
+  const formats = new Map<string, { format: TexelFormat; color0Transparent: boolean }>();
+  for (const s of sets) for (const t of s?.textures ?? []) if (!formats.has(t.name) || t.format === 'a3i5' || t.format === 'a5i3') formats.set(t.name, t);
+  return (name: string) => formats.get(name);
+}
+
+/**
+ * Land chunk models (`<ns>:MODEL_LAND_<i>`, `models/land/<i>.gltf`) and the map texture sets they draw from, with the
+ * fldtanime frame swaps their textures use (`<ns>:TEXANIM_MAP_<n>`). `landModel` takes a land member's NSBMD (the
+ * wrapper differs per game); `sliceChunks(set)`, in a slice, the chunks drawn from that set (the others skipped).
+ */
+export function importLandAssets(o: {
+  ns: string;
+  land: Uint8Array[];
+  landModel: (member: Uint8Array) => Uint8Array;
+  mapSets: Tex0[];
+  swaps: Uint8Array[];
+  chunkIds: readonly number[];
+  mapSetIds: readonly number[];
+  sliceChunks: ((setId: number) => number[]) | null;
+  /** Chunks whose model header's vertex count is measured not to match its shapes (HeartGold has four). */
+  staleVertexCounts?: ReadonlySet<number>;
+  assets: Map<string, Uint8Array>;
+  warn: (w: string) => void;
+}): { models: Model[]; textureAnimations: TextureAnimation[] } {
+  const { ns, land, mapSets, swaps, chunkIds, mapSetIds, assets, warn } = o;
+  const models: Model[] = [];
+  const textureAnimations: TextureAnimation[] = [];
+  const landFormats = formatLookup(mapSetIds.map((i) => must(mapSets[i], `map_tex_set ${i}`)));
+  const landModels = new Map<number, G3dModel>();
+  for (const i of chunkIds) {
+    const [model, ...rest] = readModels(o.landModel(must(land[i], `land_data ${i}`)));
+    if (!model || rest.length) throw new Error(`land_data ${i}: expected one model`);
+    if (model.materials.some((m) => m.texture === null)) warn('land material without texture (drawn untextured)');
+    const res = modelToGltf(model, { textureFormat: landFormats });
+    // A model's header vertex count guards the decoder; `staleVertexCounts` lists the chunks whose header is measured wrong.
+    if ((res.vertexCount !== model.numVertex) !== !!o.staleVertexCounts?.has(i)) throw new Error(`land_data ${i}: decoded ${res.vertexCount} vertices, header says ${model.numVertex}${o.staleVertexCounts?.has(i) ? ' (listed as stale)' : ''}`);
+    res.warnings.forEach(warn);
+    landModels.set(i, model);
+    assets.set(`models/land/${i}.gltf`, enc.encode(JSON.stringify(res.gltf)));
+    models.push({ id: `${ns}:MODEL_LAND_${i}`, gltf: `${ns}:models/land/${i}.gltf` });
+  }
+
+  // ---- map texture sets: every (texture, palette) pair used by a chunk that resolves in the set ----
+  const swapTable = readFrameSwapTable(must(swaps[0], 'fldtanime table'));
+  const swapsByTexture = new Map(swapTable.map((s, i) => [s.texture, { swap: s, index: i, tex0: must(readTex0(must(swaps[i + 1], `fldtanime ${i + 1}`)), 'fldtanime frame set') }]));
+  const usedSwaps = new Set<number>();
+  const resolved = new Set<number>();
+  for (const setId of mapSetIds) {
+    const set = must(mapSets[setId], `map_tex_set ${setId}`);
+    const pairs = new Map<string, [string, string]>();
+    const sliceChunks = o.sliceChunks ? o.sliceChunks(setId) : null;
+    for (const [i, model] of landModels) {
+      const fits = model.materials.every((m) => !m.texture || (has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
+      if (sliceChunks?.includes(i) && !fits) {
+        const missing = model.materials.filter((m) => m.texture && !(has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
+        throw new Error(`land_data ${i}: ${missing.map((m) => `${m.texture}/${m.palette}`).join(', ')} missing from map_tex_set ${setId}`);
+      }
+      if (sliceChunks && !sliceChunks.includes(i)) continue;
+      if (fits) resolved.add(i);
+      // Pairs the set holds, also for chunks that only partly resolve in it: the DS binds each name it
+      // finds and leaves the others unbound (drawn untextured), and the renderer does the same.
+      for (const m of model.materials) if (m.texture && m.palette && has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)) pairs.set(pairKey(m.texture, m.palette), [m.texture, m.palette]);
+    }
+    for (const [key, [tex, pal]] of pairs) {
+      const t = set.textures.find((x) => x.name === tex)!;
+      const p = set.palettes.find((x) => x.name === pal)!;
+      assets.set(`textures/map/${setId}/${key}.png`, encodePng(t.width, t.height, decodeTexture(set, t, p)));
+      const s = swapsByTexture.get(tex);
+      if (!s) continue;
+      usedSwaps.add(s.index);
+      for (const f of s.swap.frames) {
+        const ft = s.tex0.textures[f.textureIndex];
+        if (!ft) throw new Error(`fldtanime ${s.index}: frame texture ${f.textureIndex} missing`);
+        // The game copies the base texture's byte size from the frame data, whatever the frame's own size.
+        if (ft.width !== t.width || ft.height !== t.height || ft.format !== t.format) warn(`fldtanime frame differs in size/format from the map texture (decoded as the game does)`);
+        const path = `textures/map/${setId}/${pairKey(`${tex}~${f.textureIndex}`, pal)}.png`;
+        if (!assets.has(path)) assets.set(path, encodePng(t.width, t.height, decodeTexture(set, t, p, { reader: s.tex0.reader, data: ft.data })));
+      }
+    }
+  }
+  const unresolved = [...landModels.keys()].filter((i) => !resolved.has(i));
+  if (unresolved.length) warn(`land chunks whose names resolve in no map texture set: ${unresolved.length}`);
+  for (const index of [...usedSwaps].sort((a, b) => a - b)) {
+    const { swap } = [...swapsByTexture.values()].find((s) => s.index === index)!;
+    textureAnimations.push({
+      id: `${ns}:TEXANIM_MAP_${index}`,
+      kind: 'frames',
+      texture: swap.texture,
+      frames: swap.frames.map((f) => ({ texture: `${swap.texture}~${f.textureIndex}`, ticks: f.ticks })),
+    });
+  }
+
+  return { models, textureAnimations };
+}
+
+/**
+ * A build model archive: Platinum's one (`kind` '': `MODEL_BUILD_<i>`, `models/build/<i>.gltf`) or one of HeartGold's
+ * two (`outdoor`, `room`: `MODEL_BUILD_OUTDOOR_<i>`, `models/build/outdoor/<i>.gltf`), with its animation lists and
+ * material/shape lists.
+ */
+export interface BuildArchive {
+  kind: '' | 'outdoor' | 'room';
+  files: Uint8Array[];
+  animeList: Uint8Array[];
+  /** Where an animation list's four archive ids start: 4 on Platinum, 8 on HeartGold (MapPropAnimListFile's extra u32). */
+  listIdsAt: number;
+  /** The door models (open and close clips are animations 0 and 1). */
+  doors: ReadonlySet<number>;
+  matShp: [number, number][][];
+}
+
+/** A build model's record id (without the namespace) and pack path. */
+export function buildName(kind: BuildArchive['kind'], i: number): { id: string; path: string } {
+  return kind ? { id: `MODEL_BUILD_${kind.toUpperCase()}_${i}`, path: `models/build/${kind}/${i}.gltf` } : { id: `MODEL_BUILD_${i}`, path: `models/build/${i}.gltf` };
+}
+
+/**
+ * Build (prop) models and the prop texture sets (`textures/build/<set>/`) their areas draw them with. Prop textures
+ * come from the area prop set, with the model's embedded TEX0 filling names the set lacks. `platinumSpecials`: Platinum's
+ * build models with their own clips (PCs, the elevator lights, the healing machine, …, by index); doors are each archive's
+ * `doors`. `propAnimations` are by model record id (without the namespace).
+ */
+export function importBuildAssets(o: {
+  ns: string;
+  anime: Uint8Array[];
+  archives: { archive: BuildArchive; ids: readonly number[] }[];
+  propSets: { set: number; tex0: Tex0 | null; archive: BuildArchive; models: readonly number[] }[];
+  platinumSpecials: boolean;
+  assets: Map<string, Uint8Array>;
+  warn: (w: string) => void;
+}): { models: Model[]; textureAnimations: TextureAnimation[]; propAnimations: Map<string, NonNullable<Prop['animations']>> } {
+  const { ns, anime, assets, warn } = o;
+  const models: Model[] = [];
+  const textureAnimations: TextureAnimation[] = [];
+  const propAnimations = new Map<string, NonNullable<Prop['animations']>>();
+  const buildFormats = formatLookup(o.propSets.map((p) => p.tex0));
+  const buildModels = new Map<string, { model: G3dModel; embedded: Tex0 | null; patterns: PatternFrames[] }>();
+  for (const { archive, ids } of o.archives) for (const i of ids) {
+    const name = buildName(archive.kind, i);
+    const bytes = must(archive.files[i], `build_model ${archive.kind}${i}`);
+    const [model, ...rest] = readModels(bytes);
+    if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
+    const specials = o.platinumSpecials ? i : -1;
+    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, warn);
+    // Door pattern clips are texture animations, not glTF clips.
+    const clips = door ? DOOR_USES.flatMap((use) => ('joint' in door[use] ? [{ clip: use, animation: door[use].joint }] : [])) : joints;
+    const pairs = archive.matShp[i] ?? [];
+    if (pairs.length && (animations.length || clips.length)) throw new Error(`build_model ${i}: has a material/shape list and animations`);
+    const res = modelToGltf(pairs.length ? drawnByMatShp(model, pairs) : model, { textureFormat: buildFormats, animations: clips });
+    if (res.vertexCount !== model.numVertex) throw new Error(`build_model ${i}: decoded ${res.vertexCount} vertices, header says ${model.numVertex}`);
+    res.warnings.forEach(warn);
+    buildModels.set(name.id, { model, embedded: readTex0(bytes), patterns });
+    assets.set(name.path, enc.encode(JSON.stringify(res.gltf)));
+    const record: Model = { id: `${ns}:${name.id}`, gltf: `${ns}:${name.path}` };
+    if (door) {
+      const clip = (use: (typeof DOOR_USES)[number]) => {
+        const c = door[use];
+        if ('joint' in c) return { clip: use, ticks: c.joint.frames };
+        textureAnimations.push(c.pattern);
+        return { clip: c.pattern.id, ticks: c.ticks };
+      };
+      propAnimations.set(name.id, specials >= 0 && PC_MODELS.has(i) ? { 'pc-on': clip('open'), 'pc-off': clip('close') } : { open: clip('open'), close: clip('close') });
+    } else if (elevator.length) {
+      textureAnimations.push(...elevator);
+      propAnimations.set(name.id, Object.fromEntries(elevator.map((a, k) => [ELEVATOR_USES[k], { clip: a.id, ticks: a.frames }])));
+    } else if (joints.length) propAnimations.set(name.id, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') ? {} : { loop: true }) }])));
+    if (animations.length) {
+      // The healing machine's ball and screen: their one-shot patterns (healing_machine_animation/pokecenter.c).
+      if (HEAL_ONE_SHOTS.has(specials)) {
+        const pattern = animations[0]!;
+        if (animations.length !== 1 || pattern.kind !== 'frames') throw new Error(`healing machine model ${i}: expected one texture pattern`);
+        propAnimations.set(name.id, { flash: { clip: pattern.id, ticks: pattern.frames.reduce((n, f) => n + f.ticks, 0) } });
+      } else record.animations = animations.map((a) => a.id);
+      textureAnimations.push(...animations);
+    }
+    models.push(record);
+  }
+  for (const { set: setId, tex0: set, archive, models: listed } of o.propSets) {
+    const pairs = new Map<string, { source: Tex0; tex: string; pal: string }>();
+    for (const id of listed) {
+      const { model, embedded, patterns } = must(buildModels.get(buildName(archive.kind, id).id), `build model ${archive.kind}${id}`);
+      const sourceOf = (tex: string, pal: string) => {
+        const source = set && has(set, 'textures', tex) && has(set, 'palettes', pal) ? set : embedded && has(embedded, 'textures', tex) && has(embedded, 'palettes', pal) ? embedded : null;
+        if (!source) throw new Error(`build_model ${id}: ${tex}/${pal} is in neither areabm_texset ${setId} nor its embedded TEX0`);
+        if (source !== set) warn('prop texture taken from the model’s embedded TEX0 (missing from the area prop set)');
+        return source;
+      };
+      for (const m of model.materials) {
+        if (!m.texture || !m.palette) continue;
+        pairs.set(pairKey(m.texture, m.palette), { source: sourceOf(m.texture, m.palette), tex: m.texture, pal: m.palette });
+      }
+      // Pattern frames are stored under the base pair's palette name, decoded with their own pair.
+      for (const p of patterns) p.frames.forEach((f, k) => pairs.set(pairKey(`${p.base}~${p.prefix}${k}`, p.basePalette), { source: sourceOf(f.texture, f.palette), tex: f.texture, pal: f.palette }));
+    }
+    for (const [key, { source, tex, pal }] of pairs) {
+      const t = source.textures.find((x) => x.name === tex)!;
+      assets.set(`textures/build/${setId}/${key}.png`, encodePng(t.width, t.height, decodeTexture(source, t, source.palettes.find((x) => x.name === pal)!)));
+    }
+  }
+  return { models, textureAnimations, propAnimations };
+}
+
+/** Each texture set lists the pairs it holds (`index.json`): the renderer leaves only unlisted names unbound. */
+export function writeSetIndexes(assets: Map<string, Uint8Array>): void {
+  const setPairs = new Map<string, string[]>();
+  for (const path of assets.keys()) {
+    const m = /^(textures\/(?:map|build)\/\d+)\/(.+)\.png$/.exec(path);
+    if (m) setPairs.set(m[1]!, [...(setPairs.get(m[1]!) ?? []), m[2]!]);
+  }
+  for (const [dir, pairs] of setPairs) assets.set(`${dir}/index.json`, enc.encode(JSON.stringify(pairs.sort())));
 }
 
 /**
@@ -542,7 +638,7 @@ export const HONEY_TREE_MODEL = 26;
 type DoorClip = { joint: JointAnimation } | { pattern: Extract<TextureAnimation, { kind: 'frames' }>; ticks: number };
 
 /**
- * Animations of a build model (bm_anime_list: u8 has, u8 flags, u8 slope, u8 pad, s32 ids[4]; decomp
+ * Animations of a build model (`model`: its Platinum index, for the specials by index, or −1; bm_anime_list: u8 has, u8 flags, u8 slope, u8 pad, s32 ids[4]; decomp
  * map_prop_animation.c). Flags bit 0 = loaded on demand, bit 1 = added to the model on demand: with
  * neither (and not a bike slope) every listed animation loops from map load (BTA0 scrolls, BTP0
  * patterns, BCA0 joint loops). Doors (the ROM's door models) carry their open and close clips as
@@ -552,8 +648,10 @@ type DoorClip = { joint: JointAnimation } | { pattern: Extract<TextureAnimation,
  */
 function buildAnimations(
   model: number,
+  texanim: string,
   isDoor: boolean,
   list: Uint8Array,
+  idsAt: number,
   anime: Uint8Array[],
   materials: G3dModel['materials'],
   warn: (w: string) => void,
@@ -571,7 +669,13 @@ function buildAnimations(
   const joints: { clip: string; animation: JointAnimation }[] = [];
   const doorClips: DoorClip[] = [];
   const elevator: Extract<TextureAnimation, { kind: 'scroll' }>[] = [];
-  const idOf = (material: string): Id => `platinum:TEXANIM_BUILD_${model}_${material.replace(/[^A-Za-z0-9_.-]/g, '_')}`;
+  const idOf = (material: string): Id => asId(`${texanim}_${material.replace(/[^A-Za-z0-9_.-]/g, '_')}`);
+  /** HeartGold lists alternative animations of one material (one plays at a time, chosen by the game): the first is kept. */
+  const taken = (material: string) => {
+    if (!out.some((a) => a.id === idOf(material))) return false;
+    warn('another animation of an animated material (the first kept)');
+    return true;
+  };
   const oneJoint = (file: Uint8Array, id: number) => {
     const [anim, ...more] = readJointAnimations(file);
     if (!anim || more.length) throw new Error(`bm_anime ${id}: expected one joint animation`);
@@ -580,12 +684,12 @@ function buildAnimations(
   /** One material's pattern keys as frames with their own (texture, palette) and length. */
   const patternOf = (a: PatternAnimation, m: PatternAnimation['materials'][number]) => {
     const mat = materials.find((x) => x.name === m.material);
-    if (!mat?.texture || !mat.palette) throw new Error(`build_model ${model}: pattern material ${m.material} has no textured material`);
+    if (!mat?.texture || !mat.palette) throw new Error(`${texanim}: pattern material ${m.material} has no textured material`);
     const frames = m.keys.map((key, i) => ({ texture: key.texture, palette: key.palette, ticks: (m.keys[i + 1]?.frame ?? a.frames) - key.frame }));
     return { base: mat.texture, basePalette: mat.palette, frames };
   };
   for (let k = 0; k < 4; k++) {
-    const id = r.i32(4 + k * 4);
+    const id = r.i32(idsAt + k * 4);
     if (id < 0) break;
     const file = must(anime[id], `bm_anime ${id}`);
     const magic = String.fromCharCode(...file.subarray(0, 4));
@@ -641,18 +745,27 @@ function buildAnimations(
       for (const a of readSrtAnimations(file)) {
         for (const m of a.materials) {
           if (m.scaleS !== 1 || m.scaleT !== 1 || m.rotation[0] !== 0 || m.rotation[1] !== 1) warn('SRT scale/rotation ignored');
+          if (taken(m.material)) continue;
           out.push({ id: idOf(m.material), kind: 'scroll', material: m.material, frames: a.frames, translateS: m.translateS, translateT: m.translateT });
         }
       }
     } else if (magic === 'BTP0') {
       for (const a of readPatternAnimations(file)) {
         for (const m of a.materials) {
+          // HeartGold has patterns on materials a model lacks or draws untextured: the DS binds nothing there either.
+          const mat = materials.find((x) => x.name === m.material);
+          if (!mat?.texture) {
+            warn('texture pattern on a missing or untextured material (not converted)');
+            continue;
+          }
+          if (taken(m.material)) continue;
           const p = patternOf(a, m);
           patterns.push({ ...p, prefix: '' });
           out.push({ id: idOf(m.material), kind: 'frames', texture: p.base, frames: p.frames.map((f, i) => ({ texture: `${p.base}~${i}`, ticks: f.ticks })) });
         }
       }
-    } else throw new Error(`bm_anime ${id}: ${magic} is not a prop animation`);
+    } else if (magic === 'BMA0') warn('material colour animation (BMA0) not converted');
+    else throw new Error(`bm_anime ${id}: ${magic} is not a prop animation`);
   }
   if (isDoor && doorClips.length < 2) warn('door model without open/close animations (drawn closed)');
   const [open, close] = doorClips;

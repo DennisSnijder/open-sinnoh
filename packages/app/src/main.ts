@@ -6,6 +6,8 @@
  *   ?packs=a,b      packs from the opensinnoh dev server (`pnpm dev` = `opensinnoh dev packs/fixture packs/demo-mod`; no ROM needed)
  *   ?replay         wall clock off, `window.openSinnohGame` bridge on (combine with ?packs=fixture)
  *   ?reimport       show the ROM picker even when an import exists
+ *   ?game=platinum|heartgold
+ *                   with more than one game imported: play that one, without asking (dev and tests; game-scope.ts)
  *   ?title          show the title screen with ?packs= too (it is skipped there and in replay mode)
  *   ?at=zone,x,z[,facing]
  *                   with ?packs=: the new game starts at that tile, the intro and the room's TV program skipped
@@ -20,7 +22,8 @@ import { CONTRACTS_VERSION } from '@opensinnoh/contracts';
 import { installUi, setUiWords } from '@opensinnoh/ui';
 import { clockOverride, deviceClock } from './clock.ts';
 import { startFlashing } from './flashing.ts';
-import { ADDON_VERSION, IMPORTER_VERSION } from './importer.ts';
+import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION } from './importer.ts';
+import { gameParam, importedScope, storedGame, storeGame, type ImportedGame } from './game-scope.ts';
 import type { ImportMessage, ImportRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary } from './platform.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
@@ -29,7 +32,7 @@ import { checkImport, deleteImport, ImportIncompleteError, listImports, openDb, 
 import { crash } from './telemetry/crash.ts';
 import { IMPORT_SECONDS_KEY } from './telemetry/perf.ts';
 import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
-import { buildRomScreen, chooseRomFile, clearRomError, hideBaseJob, mountWizard, setAddonJob, setImportDone, setImportProgress, setStart, showAddonError, showDialogRefused, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep } from './rom-screen.ts';
+import { buildRomScreen, chooseRomFile, clearRomError, hideBaseJob, showGameChoice, mountWizard, setAddonJob, setImportDone, setImportProgress, setStart, showAddonError, showDialogRefused, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep } from './rom-screen.ts';
 import { openFileDialog } from './file-dialog.ts';
 import { FirstRun, pendingSteps } from './first-run.ts';
 import { startPadNav } from './pad-nav.ts';
@@ -145,7 +148,7 @@ async function preflight(file: File, addon: boolean): Promise<ImportFailure | nu
 
 /**
  * One import in the worker. `addon`: the file came from the add-on's picker (the worker refuses any other ROM then);
- * a HeartGold/SoulSilver ROM from the Platinum picker imports as the add-on too (the result's `addon` says so).
+ * from the game's picker a Platinum or HeartGold ROM imports as that base game (the result's `base` says which).
  * Resolves with the stored import, once the older one of its kind is gone; rejects with an ImportFailure.
  */
 function runImport(file: File, addon: boolean, onProgress: (stage: string, value: number | null) => void): Promise<ImportMeta> {
@@ -189,8 +192,10 @@ async function finishImport(meta: ImportMeta, ms: number): Promise<ImportMeta> {
   await requestPersistence();
   const db = await openDb();
   try {
-    // One base and at most one add-on: a new import replaces the older one of its kind.
-    for (const other of await listImports(db)) if (other.key !== meta.key && !!other.addon === !!meta.addon) await deleteImport(db, other.key);
+    // One import per base game and at most one add-on: a new import replaces the older one of its kind. A new base
+    // import is the game this device plays next.
+    for (const other of await listImports(db)) if (other.key !== meta.key && kindOf(other) === kindOf(meta)) await deleteImport(db, other.key);
+    if (!meta.addon) storeGame(meta.base ?? 'platinum');
   } catch (e) {
     // The browser refused the removal (a full device): not a bug. The new import is stored; the player frees space and chooses the file again.
     if (!storageRefused(e)) throw e;
@@ -202,8 +207,12 @@ async function finishImport(meta: ImportMeta, ms: number): Promise<ImportMeta> {
   return meta;
 }
 
+/** What an import is: the add-on, or a base game's (Platinum's metas carry no `base`). */
+const kindOf = (m: ImportMeta): 'addon' | ImportedGame => (m.addon ? 'addon' : (m.base ?? 'platinum'));
+/** The importer version an import of this kind must have. */
+const VERSIONS: Record<'addon' | ImportedGame, string> = { addon: ADDON_VERSION, platinum: IMPORTER_VERSION, heartgold: HEARTGOLD_VERSION };
 /** An import from an older importer (or add-on version): never played again, only removed. */
-const outdated = (m: ImportMeta) => m.importerVersion !== (m.addon ? ADDON_VERSION : IMPORTER_VERSION);
+const outdated = (m: ImportMeta) => m.importerVersion !== VERSIONS[kindOf(m)];
 
 /**
  * The imports from an older importer, removed once the page is up (deleting 14,600 files held the ROM page for 1.8 s).
@@ -244,11 +253,17 @@ async function removeOutdated(): Promise<ImportFailure | null> {
   }
 }
 
-/** The bytes of the stored import (base or add-on) that a new import of that kind replaces. */
+/**
+ * The bytes of the stored import (base or add-on) that a new import of that kind replaces. Which base game a file is
+ * is known only once it is read: with two base games stored, the smaller one's bytes count.
+ */
 async function replacedBytes(addon: boolean): Promise<number> {
   const db = await openDb();
   try {
-    return (await listImports(db)).filter((m) => !!m.addon === addon).reduce((sum, m) => sum + m.bytes, 0);
+    const imports = await listImports(db);
+    if (addon) return imports.filter((m) => m.addon).reduce((sum, m) => sum + m.bytes, 0);
+    const byGame = (['platinum', 'heartgold'] as const).map((g) => imports.filter((m) => kindOf(m) === g).reduce((sum, m) => sum + m.bytes, 0)).filter((n) => n > 0);
+    return byGame.length ? Math.min(...byGame) : 0;
   } finally {
     db.close();
   }
@@ -289,12 +304,7 @@ async function pickBase(file: File): Promise<void> {
   try {
     const meta = await runImport(file, false, setImportProgress);
     session.baseRunning = false;
-    if (meta.addon) {
-      // A HeartGold/SoulSilver ROM on the Platinum picker: kept as the add-on; the game still needs Platinum.
-      show('picker');
-      showRomNote(S.rom.addedNeedPlatinum(meta.romName));
-      return;
-    }
+    if (meta.addon) throw new Error('the game picker imported the add-on');
     session.baseReady = true;
     setImportDone();
     if (session.addonQueued) void importAddon(session.addonQueued);
@@ -432,8 +442,26 @@ async function start(): Promise<void> {
   addEventListener('pagehide', (e) => !e.persisted && db.close());
   const imports = await listImports(db);
   const stale = imports.filter(outdated);
-  let current: ImportMeta | undefined = imports.find((m) => !m.addon && m.importerVersion === IMPORTER_VERSION);
-  let addon: ImportMeta | undefined = imports.find((m) => m.addon && m.importerVersion === ADDON_VERSION);
+  // One import per base game: with more than one, the player chooses (remembered; `?game=` decides for dev and tests).
+  const games = (['platinum', 'heartgold'] as const).flatMap((g) => {
+    const m = imports.find((x) => kindOf(x) === g && !outdated(x));
+    return m ? [{ game: g, meta: m }] : [];
+  });
+  const asked = gameParam(params.get('game'));
+  if (asked && !games.some((g) => g.game === asked)) throw new Error(`?game=${asked}: that game is not imported on this device`);
+  let game: ImportedGame | undefined = asked ?? (games.length === 1 ? games[0]!.game : undefined);
+  if (!game && games.length > 1 && !params.has('reimport')) {
+    const remembered = storedGame();
+    const ordered = [...games].sort((a, b) => Number(b.game === remembered) - Number(a.game === remembered));
+    romScreen();
+    splashDone();
+    game = await new Promise<ImportedGame>((resolve) => showGameChoice(ordered.map((g) => ({ id: g.game, name: g.meta.romName })), (id) => resolve(id as ImportedGame)));
+    storeGame(game);
+    $('rom').hidden = true;
+  }
+  let current: ImportMeta | undefined = games.find((g) => g.game === game)?.meta;
+  // The follower add-on is Platinum's (docs/research/heartgold-1.md decision 3): HeartGold imports its own art.
+  let addon: ImportMeta | undefined = game === 'heartgold' ? undefined : imports.find((m) => m.addon && m.importerVersion === ADDON_VERSION);
   // The stored game's language (an older import's too: its re-import notice speaks it), else the browser's.
   applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1, navigator.languages));
   // A stored game: its chunk (three.js and the engine, its own chunk so the ROM page never loads it) downloads while
@@ -477,7 +505,7 @@ async function start(): Promise<void> {
     return removeStale(db, stale);
   }
   const { importedSource } = await loadChunk(() => import('./pack-source.ts'));
-  const source = await importedSource(db, current.key, addon?.key ?? null);
+  const source = await importedSource(db, current.key, addon?.key ?? null, importedScope(game ?? 'platinum'));
   if (!viewLoaded) splashPhase('game');
   const { mountGame } = await view!;
   setTag('rom', current.romSha1);

@@ -193,3 +193,11 @@ export { calcDigit, calcEval, calcText, calcZero, type CalcValue } from './poket
 export { cellPosition, cellZone, flyLocationAt, foundHidden, locationCell, namedCell, startCell, townMapScreen, unlockedLocations } from './town-map.ts';
 export { printJournalPage } from './journal.ts';
 export { currentObjective } from './objective.ts';
+
+import { CONTEXT_TEXTS } from './context.ts';
+import { EASY_CHAT_MESSAGES } from './easy-chat.ts';
+import { MYSTERY_GIFT_MESSAGES } from './mystery-gift.ts';
+import { INTRO_TEXT } from './rowan-intro.ts';
+import { MENU_TEXT_NAMES } from './strings.ts';
+/** Every Platinum message name the menus check in a base pack (tools/names/hgss.ts pairs them with HeartGold's). */
+export const menuTextNames = (): string[] => [...new Set([...MENU_TEXT_NAMES, ...CONTEXT_TEXTS, ...INTRO_TEXT, ...EASY_CHAT_MESSAGES, ...MYSTERY_GIFT_MESSAGES])];

@@ -58,6 +58,8 @@ export interface MenuDeps {
   choose(choice: MenuChoice): Promise<void>;
   /** The NEW GAME flow (Rowan's intro). */
   newGameFlow(done: (form: unknown) => void): Sheet;
+  /** A base with no intro (`NewGame.intro` 'none'): NEW GAME starts at once with this form (the record's names). */
+  newGameNow?: () => unknown;
   /** The OPTIONS screen; `close` is called when the player leaves it. */
   optionsFlow(close: () => void): OptionsFlow;
   /** MYSTERY GIFT over the save; `close` when it ends, with a problem to show (the gift was not saved) or null. */
@@ -163,6 +165,7 @@ export class MainMenu {
 
   /** NEW GAME: Rowan's intro (a rejected start shows its message in the menu again). */
   private openNewGame(): void {
+    if (this.deps.newGameNow) return void this.choose({ kind: 'new', form: this.deps.newGameNow() });
     const flow = this.deps.newGameFlow((form) => void this.choose({ kind: 'new', form }));
     this.showSheet(flow);
   }

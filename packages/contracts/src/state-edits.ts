@@ -41,6 +41,13 @@ export function newGameRecord(registries: Registries): NewGame {
   return records[0]!;
 }
 
+/** The base's Poké Ball item (`NewGame.pokeBall`); a base without one (no items yet) fails here, where a ball is needed. */
+export function pokeBallOf(registries: Registries): Id {
+  const record = newGameRecord(registries);
+  if (!record.pokeBall) throw new Error(`newGame ${record.id} has no pokeBall: this base has no items yet`);
+  return record.pokeBall;
+}
+
 /** The bag pocket an item goes in (its record's `pocket` in `NewGame.pockets`). */
 export function pocketOf(registries: Registries, item: Id): BagPocket {
   const rec = registries.items.get(item);
@@ -147,7 +154,7 @@ export function setupPokemon(state: GameState, registries: Registries, slot: num
     otId: state.trainerId,
     otName: state.names.player,
     otGender: state.gender,
-    ball: newGameRecord(registries).pokeBall,
+    ball: pokeBallOf(registries),
     met: { zone: state.player.zone, level, date: null },
     ...(moves.length ? { moves: [...moves] } : {}),
   });

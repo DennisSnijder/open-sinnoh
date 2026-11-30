@@ -88,6 +88,7 @@ import {
   type Move,
   type ParticleSystem,
   type Trainer,
+  pokeBallOf,
 } from '@opensinnoh/contracts';
 import { canEscape, EXP_PIXELS, gaugeFrame, gaugeTemp, HP_PIXELS, levelUpFriendship, moneyPenalty, prizeMoney } from './formulas.ts';
 import { ballModifier, CAUGHT, catchShakes, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
@@ -428,7 +429,7 @@ class BattleController implements Battle {
     this.bag = deps.bag;
     const prng = new Prng(deps.seed);
     const rng = { next: () => prng.next(), below: (n: number) => prng.below(n) };
-    const ball = newGameRecord(reg).pokeBall;
+    const ball = pokeBallOf(reg);
 
     // A frontier battle's trainers are its own (FieldBattleDTO_InitFrontierTrainer): a battle `Trainer` per frontier
     // trainer, the facility's AI flags (the tower's AI_FLAG_BASIC | EVAL_ATTACK | EXPERT), no items, its party as built by
@@ -1588,7 +1589,7 @@ class BattleController implements Battle {
     const gender = this.setup.counterpart!.gender === 'male' ? 0 : 1;
     yield* this.say(this.text.get(gender ? 'OKTheGotIsHPDownTimeItsReadyForAPokeBall' : 'AllRightIGotItsHPDownTimeToThrowAPokeBall'));
     for (let t = 0; t < TUTORIAL_WAIT; t++) yield;
-    const ball = this.deps.registries.items.get(newGameRecord(this.deps.registries).pokeBall)!;
+    const ball = this.deps.registries.items.get(pokeBallOf(this.deps.registries))!;
     yield* this.say(this.text.get('PlayerUsedOneItem', [this.setup.counterpart!.name, ball.name]));
     // The capture sequence of any ball (decomp BattleScript_CatchMonTask): ALWAYS_CATCH, so three shakes and caught.
     this.catchSide = this.enemy;

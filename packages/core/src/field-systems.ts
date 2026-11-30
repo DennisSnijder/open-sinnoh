@@ -30,6 +30,11 @@ export const RECORD_FISH_GOT_AWAY = 100;
 export const FEEBAS_LEVELS = { min: 10, max: 20 } as const;
 /** The base packs allowed to omit these systems: the original fixture and demo packs have no Platinum vars. */
 const FIELD_SYSTEMS_OPTIONAL_IN = new Set(['fixture', 'demo']);
+/**
+ * Base packs of another game (HeartGold, docs/research/heartgold-1.md): their native var and flag numbers mean other
+ * things, so Platinum's systems are off there whatever they carry (the game's own come with its milestones).
+ */
+const OTHER_GAMES = new Set(['heartgold']);
 
 /** The registries these systems read (contracts `Registries` satisfies this). */
 export interface FieldSystemRegistries {
@@ -90,6 +95,11 @@ const presence = new WeakMap<FieldSystemRegistries['vars'], boolean>();
 export function hasFieldSystems(reg: FieldSystemRegistries): boolean {
   let has = presence.get(reg.vars);
   if (has !== undefined) return has;
+  const bases = [...reg.newGame.values()].map((n) => n.id.slice(0, n.id.indexOf(':')));
+  if (bases.length === 1 && OTHER_GAMES.has(bases[0]!)) {
+    presence.set(reg.vars, false);
+    return false;
+  }
   const vars = new Set([...reg.vars.values()].map((v) => v.sourceIndex));
   const parts = [
     ...Object.values(FIELD_VARS).map((n) => vars.has(n)),

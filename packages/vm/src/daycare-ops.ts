@@ -5,7 +5,7 @@
  * rules (`egg.ts`). The daycare's party menu and the hatch scene are menu apps the script waits on.
  */
 import { compatibilityLevel, createEgg, daycareFee, daycareLevel, daycareLevelsGained, daycareState, depositMon, eggFromDaycare, firstHatchingEgg, hatchEgg, monGender, PARTY_SIZE, withdrawMon, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
-import { addPoketchHistory, dexOf, giveItem, markCaught, newGameRecord, saveTvSegment } from '@opensinnoh/contracts';
+import { addPoketchHistory, dexOf, giveItem, markCaught, saveTvSegment, pokeBallOf } from '@opensinnoh/contracts';
 import { revertForm, scoreCatch, shayminToLand, zoneLabel } from '@opensinnoh/services';
 import { plainMarkup } from '@opensinnoh/text';
 import type { Handler, Runner, Thread } from './runner.ts';
@@ -23,7 +23,7 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
   const state = () => r.state;
   const daycare = () => r.state.daycare;
   const trainer = () => ({ otId: r.state.trainerId, otName: r.state.names.player, otGender: r.state.gender });
-  const ball = () => newGameRecord(r.registries).pokeBall;
+  const ball = () => pokeBallOf(r.registries);
   const native = (species: Id) => {
     const n = r.registries.species.get(species)?.sourceIndex;
     if (n === undefined) throw new Error(`species ${species} has no sourceIndex`);

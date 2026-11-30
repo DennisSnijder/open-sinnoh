@@ -8,7 +8,7 @@
  * tower RNG at the challenge's start, so a streak's trainers and teams never take a draw from the game's streams.
  */
 import { createPokemon, dailyRandomOf, goodsPcHasRoom, readUnderground, isShiny, natureIndex, recalc, STATS, type Dex, type Id, type Pokemon, type Stats } from '@opensinnoh/core';
-import { canGiveItem, dexOf, giveItem, newGameRecord, saveTvSegment, tvRibbon, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierState, type FrontierTables, type GameState, type Registries } from '@opensinnoh/contracts';
+import { canGiveItem, dexOf, giveItem, newGameRecord, saveTvSegment, tvRibbon, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierState, type FrontierTables, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
 import { addToGameRecord, incrementTrainerScore } from './score.ts';
 import { MAX_TRANSACTION } from './mart.ts';
 
@@ -443,7 +443,7 @@ export class BattleTower {
     const otId = (this.random() | (this.random() << 16)) >>> 0;
     const reserved = refusals >= 50;
     const name = this.trainerName(trainer);
-    const ball = newGameRecord(this.registries).pokeBall;
+    const ball = pokeBallOf(this.registries);
     const party = picks.map((setId, i) => {
       const set = tables.sets[setId]!;
       const nature = this.registries.natures.get(set.nature)?.sourceIndex;
@@ -460,7 +460,7 @@ export class BattleTower {
   private rebuild(trainer: number, saved: { otId: number; sets: number[]; pids: number[]; reserved: boolean }): TowerOpponent {
     const tables = this.tables;
     const name = this.trainerName(trainer);
-    const ball = newGameRecord(this.registries).pokeBall;
+    const ball = pokeBallOf(this.registries);
     const party = saved.sets.map((setId, i) =>
       frontierPokemon(dexOf(this.registries), tables.sets, setId, { otId: saved.otId, pid: saved.pids[i]!, ivs: towerIvs(trainer), item: saved.reserved ? tables.tower.reservedItems[i]! : tables.sets[setId]!.item, otName: name, ball }),
     );

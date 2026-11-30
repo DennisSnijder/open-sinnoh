@@ -117,6 +117,9 @@ Lantern of Mossbrook*, played from the ROM page.
 - **Town extras:** the TV's group segments, once groups exist.
 - **HeartGold/SoulSilver** as a second base pack (plan: docs/research/heartgold-1.md): Johto and Kanto, the Pokégear, Apricorns, its Safari Zone and
   Battle Frontier, with its own checkpoint suite.
+  - Done: **H1, New Bark Town.** The HeartGold US ROM imports as the base `heartgold`; the app asks which game to play
+    when two are imported; New Bark and its houses walk with their map, collision, doors, NPCs and day and night music.
+  - Next: H2, the scripts and the new game (Oak's intro, the starter).
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
 - **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the
