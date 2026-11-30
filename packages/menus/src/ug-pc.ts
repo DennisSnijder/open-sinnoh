@@ -103,7 +103,8 @@ export function undergroundPcScreen(ctx: MenuContext): Screen {
     return plainText(ctx.registries.texts.get(id)!.text);
   };
   const goodName = (g: number) => bankText('TEXT_BANK_UNDERGROUND_GOODS', g);
-  const goodDescription = (g: number | null) => bankText('TEXT_BANK_UNDERGROUND_GOODS', bankIndex('TEXT_BANK_UNDERGROUND_GOODS', 'UndergroundGoods_Text_CloseDescription') + (g ?? 0));
+  // UndergroundMenu_PrintGoodDescription: CLOSE's, or good g's at CloseDescription + g − 1.
+  const goodDescription = (g: number | null) => bankText('TEXT_BANK_UNDERGROUND_GOODS', bankIndex('TEXT_BANK_UNDERGROUND_GOODS', 'UndergroundGoods_Text_CloseDescription') + (g === null ? 0 : g - 1));
   const u = () => readUnderground(ctx.state);
   const base = () => {
     const b = u().base;

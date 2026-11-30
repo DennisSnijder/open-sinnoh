@@ -127,6 +127,12 @@ export type AppRequest =
    */
   | { app: 'mart'; seals: number; greeting: string | null }
   /**
+   * 0.63.0. Decomp ScrCmd_PokeMartDecor → Shop_Start(MART_TYPE_DECOR): the Veilstone Department Store's decoration counter
+   * with `UndergroundTables.decorMarts[goods]` (a MART_DECOR_ID). BUY / SEE YA! only, one good per purchase at its
+   * `money` price, into the Underground's goods PC; `countVar` counts purchases as the store's other marts do.
+   */
+  | { app: 'mart'; goods: number; countVar: Id | null; greeting: string | null }
+  /**
    * 0.34.0. Decomp PARTY_MENU_MODE_BATTLE_TOWER (sub_0204A358 → sub_0206BBFC): the party picking `count` Pokémon in order
    * for the Battle Tower, then CONFIRM. Eggs and the Battle Frontier banlist (`FrontierTables.banlist`) are NOT ABLE; the
    * result is the party slots in the order picked, or null (CANCEL or B). 0.39.0: `castle`, the Castle's and the Arcade's
@@ -1138,6 +1144,11 @@ export interface MartView {
    * as `seal:<id>`; "In Bag" counts the seals owned.
    */
   seals?: true;
+  /**
+   * 0.63.0. The decoration counter (MART_TYPE_DECOR): drawn as the seal mart (BUY / SEE YA!, no item icon); rows and
+   * `item` name a good as `good:<id>`; no quantity window (one good per purchase).
+   */
+  goods?: true;
 }
 
 /** A Pokémon in the PC (box or party column): its icon and held item. */

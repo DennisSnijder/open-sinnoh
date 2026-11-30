@@ -18,8 +18,8 @@ ROM bytes or text. Tool: `pnpm relocate <rom> [--us <us.nds>] [--layout <file.ts
 - **RAM:** every German overlay loads 0x1A0 higher than its US one (the larger arm9). The tool solved the US
   addresses it needed from their pointer tables: ov5 `0x021D0D80`, ov8 and ov9 `0x02249960`, ov23 `0x0223E140`,
   ov104 `0x0222DCE0`.
-- **Pins:** all 186 placed. Shifts are small and constant per module: arm9 +0x58 and +0x19c, ov5 +0x1c (the
-  weather tasks +0x20), ov16 +0x1c/+0x20, ov17 +0x4, ov7 −0x48, ov99 −0x50/0, the rest 0. 118 differ from US and
+- **Pins:** all 187 placed. Shifts are small and constant per module: arm9 +0x58 and +0x19c, ov5 +0x1c (the
+  weather tasks +0x20), ov16 +0x1c/+0x20, ov17 +0x4, ov7 −0x48, ov99 −0x50/0, the rest 0. 119 differ from US and
   are in `importer/src/layouts/platinum-de.ts`.
 - **Placed by hand** (`tools/relocate-pins.ts`, each with its reason): the weather tasks (ov5 function pointers;
   matched by rank in `formats/weather.ts`), `contestEffectClasses` (handler pointers, not read), the staff credits

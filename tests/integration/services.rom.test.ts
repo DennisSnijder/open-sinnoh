@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Id, PackData, ReplayLine } from '@opensinnoh/core';
-import { soundFramesToTicks, type ScriptView } from '@opensinnoh/contracts';
+import { soundFramesToTicks, type NewGame, type ScriptView } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, runReplay, type ReplayResolver } from '@opensinnoh/game';
 import { romBuildId, romSlice } from '../rom.ts';
 import { InputState } from '../../packages/app/src/input.ts';
@@ -20,7 +20,7 @@ import { createWorld } from '@opensinnoh/world';
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
-export const SERVICE_REPLAYS = ['svc-pokecenter', 'svc-mart', 'svc-mart-badge1', 'svc-mart-badge3', 'svc-dept-store', 'svc-dept-store-2f', 'svc-dept-store-3f', 'svc-dept-store-b1f'];
+export const SERVICE_REPLAYS = ['svc-pokecenter', 'svc-mart', 'svc-mart-badge1', 'svc-mart-badge3', 'svc-dept-store', 'svc-dept-store-2f', 'svc-dept-store-3f', 'svc-dept-store-4f', 'svc-dept-store-b1f'];
 
 describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
   let pack: PackData;
@@ -176,7 +176,17 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
     }
   }, 120_000);
 
-  it('svc-dept-store(-2f, -3f, -b1f): each vendor sells its decomp stock (mart_items.h VeilstoneDeptStoreStock_*); the money window', async () => {
+  it('the decoration counters: VeilstoneDeptStoreDecorationStocks and the goods\' money prices (goods.c moneyPrice)', () => {
+    const t = (pack.registries.newGame as unknown as NewGame[])[0]!.underground!;
+    expect(t.decorMarts).toEqual([
+      [7, 22, 25, 26, 27],
+      [115, 116, 117, 119, 120, 121],
+    ]);
+    expect(t.decorMarts.flat().map((g) => t.goods[g]!.money)).toEqual([500, 1000, 4500, 1000, 3000, 2000, 2000, 2000, 3000, 3000, 3000]);
+    expect(t.goods[0]!.money).toBe(0);
+  });
+
+  it('svc-dept-store(-2f, -3f, -4f, -b1f): each vendor sells its decomp stock (mart_items.h VeilstoneDeptStoreStock_*); the money window', async () => {
     const items = (...names: string[]) => names.map((n) => `platinum:ITEM_${n}`);
     const want: Record<string, string[]> = {
       'dept-medicine': items('POTION', 'SUPER_POTION', 'HYPER_POTION', 'MAX_POTION', 'REVIVE', 'ANTIDOTE', 'PARLYZ_HEAL', 'BURN_HEAL', 'ICE_HEAL', 'AWAKENING', 'FULL_HEAL'),
@@ -185,11 +195,14 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
       'dept-3f-up': items('TM83', 'TM17', 'TM54', 'TM20', 'TM33', 'TM16', 'TM70'),
       'dept-3f-down': items('TM38', 'TM25', 'TM14', 'TM22', 'TM52', 'TM15'),
       'dept-b1f': items('FIGY_BERRY', 'WIKI_BERRY', 'MAGO_BERRY', 'AGUAV_BERRY', 'IAPAPA_BERRY'),
+      // The decoration counters (VeilstoneDeptStoreStock_4F_UP, _DOWN) by good id.
+      'dept-4f-up': [7, 22, 25, 26, 27].map((g) => `good:${g}`),
+      'dept-4f-down': [115, 116, 117, 119, 120, 121].map((g) => `good:${g}`),
     };
     const seen: Record<string, string[]> = {};
     const money: Record<string, ScriptView['moneyWindow']> = {};
     let menu: MenuText | undefined;
-    for (const name of ['svc-dept-store', 'svc-dept-store-2f', 'svc-dept-store-3f', 'svc-dept-store-b1f']) {
+    for (const name of ['svc-dept-store', 'svc-dept-store-2f', 'svc-dept-store-3f', 'svc-dept-store-4f', 'svc-dept-store-b1f']) {
       const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
       menu = new MenuText(game.registries);
       const r = await runReplay(gameDriver(game), read(`${name}.replay`), {

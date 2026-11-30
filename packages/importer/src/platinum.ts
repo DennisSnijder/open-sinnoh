@@ -184,6 +184,8 @@ const TABLES = {
   sealTypes: { where: 'arm9', offset: 0xf64d0, count: 81, size: SEAL_TYPE_SIZE, sha1: 'b722c8b73768aadb1bd5caba5a8c3477a9c43978' },
   /** mart_items.h SunyshoreMarketDailyStocks: a pointer per MART_SEAL_ID_SUNYSHORE_* (Monday … Sunday) to a 0xFFFF-ended list. */
   sealMarts: { where: 'arm9', offset: 0x100b00, count: 7, size: 4, sha1: '8c6bc435bd5fe5d257264b242e39f1dbeeb48252' },
+  /** mart_items.h VeilstoneDeptStoreDecorationStocks: a pointer per MART_DECOR_ID (4F up, 4F down) to a 0xFFFF-ended good list. */
+  decorMarts: { where: 'arm9', offset: 0x100af8, count: 2, size: 4, sha1: '7ef9b490aaf5f394a4aee4bc3d42e55df6f5458a' },
   /** ov12_02237EA0's delay table: a seal emitter's start delay in frames by distance step. */
   sealDelays: { where: 12, offset: 0x1b420, count: 7, size: 1, sha1: 'f5af31e595e4a5912f406ed78354562d53375f26' },
   /** ov12_02235E94.c Unk_ov12_0223AD70: the default ball-open burst per ball, {ball_particle member, emitter count} (s32 each). */
@@ -1644,6 +1646,7 @@ export async function importPlatinum(
         goods: await table('goods'),
         vendors: await table('ugVendors'),
         spawnTraps: await table('spawnTraps'),
+        decorMarts: { pointers: await table('decorMarts'), arm9: fs.arm9(), ram: fs.header.arm9RamAddress },
       },
       {
         zone: names.zone(UNDERGROUND_ZONE),

@@ -1,0 +1,89 @@
+# svc-dept-store-4f: Veilstone Department Store 4F (decomp scripts_veilstone_store_4f.s). The decoration counters
+# (ScrCmd_PokeMartDecor, MART_TYPE_DECOR): top (MART_DECOR_ID_VEILSTONE_4F_UP) and bottom (_DOWN); BUY / SEE YA!, one good
+# per purchase at its money price into the Underground's goods PC, "We'll send the … to your PC." (bank 543 #11), the
+# store's purchase counter and RECORD_MONEY_SPENT. tests/integration/services.rom.test.ts checks each stock list at its
+# screenshot beat. The save keeps the goods.
+set money 20000
+warp platinum:MAP_HEADER_VEILSTONE_STORE_4F 4 5 left
+until idle
++1 press a
++1 release a
+until app mart
++0 assert state app.goods true
++0 assert state app.menu.length 2
++1 tap menu:0
++1 screenshot dept-4f-up
++1 tap row:0
++1 assert state app.quantity null
++0 tap yes
++1 assert state underground.goodsPc [7]
++0 assert text platinum:pl_msg_00000543_00011 0
++0 assert state money 19500
++0 assert state records.counts["35"] 500
++0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 1
++1 tap next
++1 tap cancel
++1 tap menu:1
++1 tap next
+until app none 5
+until idle
+# the bottom counter: right 1, down 5, left 3 (each turn first), then face north over the counter
++1 press right
++1 release right
+until idle
++1 press right
++1 release right
+until idle
++1 press down
++1 release down
+until idle
++1 press down
++1 release down
+until idle
++1 press down
++1 release down
+until idle
++1 press down
++1 release down
+until idle
++1 press down
++1 release down
+until idle
++1 press down
++1 release down
+until idle
++1 press left
++1 release left
+until idle
++1 press left
++1 release left
+until idle
++1 press left
++1 release left
+until idle
++1 press left
++1 release left
+until idle
++1 press up
++1 release up
+until idle
++0 assert position platinum:MAP_HEADER_VEILSTONE_STORE_4F 2 10
++1 press a
++1 release a
+until app mart
++1 tap menu:0
++1 screenshot dept-4f-down
++1 tap row:0
++1 tap yes
++1 assert state underground.goodsPc [7,115]
++0 assert state money 17500
++0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 2
++1 tap next
++1 tap cancel
++1 tap menu:1
++1 tap next
+until app none 5
+until idle
++0 reload
+until idle
++0 assert state underground.goodsPc [7,115]

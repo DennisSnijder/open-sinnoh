@@ -343,13 +343,13 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   const root = board(`mart mart-${v.mode} mart-board${listing ? ' mart-screen' : ''}`);
   const message = v.message ? place(messageBox(d, v.message.text, v.message.waiting), 'message') : null;
   if (!listing) {
-    if (v.mode === 'menu') root.append(place(framed(d, 'mart-menu', ...v.menu.map((m, i) => stop(d, `menu:${i}`, [d.text(m)], 'menu-entry', i === v.menuCursor))), v.seals ? 'menuSeal' : 'menu'));
+    if (v.mode === 'menu') root.append(place(framed(d, 'mart-menu', ...v.menu.map((m, i) => stop(d, `menu:${i}`, [d.text(m)], 'menu-entry', i === v.menuCursor))), v.seals || v.goods ? 'menuSeal' : 'menu'));
     if (message) root.append(message);
     return root;
   }
   // A pack without the shop's art (the fixture): a CSS stand-in.
   const bp = v.currency === 'bp';
-  const panel = bgPicture(d, bp ? 'shop/panel_frontier' : v.seals ? 'shop/panel_seal' : 'shop/panel', 0, 0, 'mart-panel') ?? at(el('span', 'mart-css-panel'), 0, 0, 256, 192);
+  const panel = bgPicture(d, bp ? 'shop/panel_frontier' : v.seals || v.goods ? 'shop/panel_seal' : 'shop/panel', 0, 0, 'mart-panel') ?? at(el('span', 'mart-css-panel'), 0, 0, 256, 192);
   const money = bp
     ? place(framed(d, 'money-window money-window-bp', el('span', 'money-value', d.text(v.money.value))), 'moneyBp')
     : place(framed(d, 'money-window', d.text(v.money.label), el('span', 'money-value', d.text(v.money.value))), 'money');
@@ -380,7 +380,7 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   root.append(panel, money, listWindow);
   // The DS draws the message box over the description and the icon.
   if (message) root.append(message);
-  else if (v.item && v.seals) root.append(place(el('div', 'item-panel-text mart-description', d.flow(v.item.description, true, 'light')), 'descriptionSeal'));
+  else if (v.item && (v.seals || v.goods)) root.append(place(el('div', 'item-panel-text mart-description', d.flow(v.item.description, true, 'light')), 'descriptionSeal'));
   else if (v.item) {
     root.append(
       at(el('span', 'mart-item-icon', d.art.itemIcon(v.item.id as never, true)), MART_ICON.x - 16, MART_ICON.y - 16, 32, 32),

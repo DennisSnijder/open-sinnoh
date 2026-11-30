@@ -41,6 +41,7 @@ import { contestPhotoScreen } from './contest/photo.ts';
 import { galleryDressUpScreen, galleryPhotoScreen } from './gallery.ts';
 import { capsuleEditorScreen } from './capsule-editor.ts';
 import { sealMartScreen } from './seal-mart.ts';
+import { decorMartScreen } from './decor-mart.ts';
 import { factoryScreen, hallBoardScreen } from './frontier.ts';
 import { slotsScreen } from './slots.ts';
 import { journalScreen } from './journal.ts';
@@ -56,7 +57,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'start-menu':
       return new AppStack(startMenu(ctx), { app: 'start-menu' });
     case 'mart':
-      return new AppStack('seals' in request ? sealMartScreen(ctx, request) : martScreen(ctx, request), { app: 'mart' });
+      return new AppStack('seals' in request ? sealMartScreen(ctx, request) : 'goods' in request ? decorMartScreen(ctx, request) : martScreen(ctx, request), { app: 'mart' });
     case 'bag-select':
       return new AppStack(battleBagScreen(ctx, request), { app: 'bag-select', item: null, target: null });
     case 'party-select':

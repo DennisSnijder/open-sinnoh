@@ -3,8 +3,10 @@
  * the mart menu model (packages/menus) calls these, and so may scripts and tests. Money is clamped as
  * TrainerInfo_TakeMoney / GiveMoney do.
  */
-import type { Id } from '@opensinnoh/core';
-import { canGiveItem, giveItem, itemCount, MONEY_MAX, newGameRecord, takeItem, type GameState, type Item, type Mart, type Registries } from '@opensinnoh/contracts';
+import { goodsPcHasRoom, tryAddGoodPc, underground, type Id } from '@opensinnoh/core';
+import { canGiveItem, giveItem, itemCount, MONEY_MAX, newGameRecord, takeItem, type GameState, type Item, type Mart, type Registries, type UndergroundTables } from '@opensinnoh/contracts';
+import { addToGameRecord } from './score.ts';
+import { RECORD_MONEY_SPENT } from './seals.ts';
 
 /** At most this many of one item per purchase or sale (decomp shop_menu.c, bag/main.c: capped at 99). */
 export const MAX_TRANSACTION = 99;
@@ -45,16 +47,59 @@ export function buy(state: GameState, registries: Registries, id: Id, count: num
   if (!canGiveItem(state, registries, id, count)) return { ok: false, reason: 'room' };
   giveItem(state, registries, id, count);
   state.money = Math.max(0, state.money - total);
-  if (countVar) {
-    const def = registries.vars.get(countVar);
-    if (!def) throw new Error(`mart: unknown purchase counter ${countVar}`);
-    const next = Math.min(PURCHASE_COUNT_MAX, (state.vars[countVar] ?? def.initial) + 1);
-    if (next === def.initial) delete state.vars[countVar];
-    else state.vars[countVar] = next;
-  }
+  countPurchase(state, registries, countVar);
   const game = newGameRecord(registries);
   const premierBall = !!game.premierBall && id === game.pokeBall && count >= PREMIER_BALL_MIN && giveItem(state, registries, game.premierBall, 1);
   return { ok: true, premierBall };
+}
+
+/** Decomp SystemVars_IncrementDepartmentStoreBuyCount: the Veilstone Department Store's counter, up to 10000. */
+function countPurchase(state: GameState, registries: Registries, countVar: Id | null): void {
+  if (!countVar) return;
+  const def = registries.vars.get(countVar);
+  if (!def) throw new Error(`mart: unknown purchase counter ${countVar}`);
+  const next = Math.min(PURCHASE_COUNT_MAX, (state.vars[countVar] ?? def.initial) + 1);
+  if (next === def.initial) delete state.vars[countVar];
+  else state.vars[countVar] = next;
+}
+
+function undergroundTables(registries: Registries): UndergroundTables {
+  const t = newGameRecord(registries).underground;
+  if (!t) throw new Error('decoration mart: the packs have no Underground (NewGame.underground)');
+  return t;
+}
+
+/** A decoration mart's goods (decomp VeilstoneDeptStoreDecorationStocks[martID]). */
+export function decorStock(registries: Registries, mart: number): number[] {
+  const stock = undergroundTables(registries).decorMarts[mart];
+  if (!stock) throw new Error(`decoration mart: no stock ${mart}`);
+  return stock;
+}
+
+/** A good's money price (decomp Good_GetMoneyPrice); a good without one is not sold. */
+export function goodPrice(registries: Registries, good: number): number {
+  const price = undergroundTables(registries).goods[good]?.money;
+  if (!price) throw new Error(`decoration mart: good ${good} has no price`);
+  return price;
+}
+
+/**
+ * The decoration counter's purchase (decomp Shop_SelectBuyMenu → Shop_ShowPurchaseMessage → Shop_ConfirmItemPurchase,
+ * MART_TYPE_DECOR): one good at a time, refused when the money does not cover it or the goods PC is full
+ * (Underground_GetGoodsCountPC == MAX_GOODS_PC_SLOTS); else the good goes into the goods PC, the money is taken,
+ * RECORD_MONEY_SPENT grows and the store's counter counts one. The state has its Underground block (the script command
+ * makes it).
+ */
+export function buyGood(state: GameState, registries: Registries, good: number, countVar: Id | null): { ok: true } | { ok: false; reason: 'money' | 'room' } {
+  const price = goodPrice(registries, good);
+  if (price > state.money) return { ok: false, reason: 'money' };
+  const u = underground(state);
+  if (!goodsPcHasRoom(u)) return { ok: false, reason: 'room' };
+  tryAddGoodPc(u, good);
+  state.money -= price;
+  addToGameRecord(state, registries, RECORD_MONEY_SPENT, price);
+  countPurchase(state, registries, countVar);
+  return { ok: true };
 }
 
 /** Whether the mart buys it: not a key item kind (decomp ITEM_PARAM_PREVENT_TOSS) and priced. */

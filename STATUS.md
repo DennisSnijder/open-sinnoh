@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.62.1, importer `platinum-115`, HeartGold importer `heartgold-7`, HeartGold/SoulSilver asset pack `hgss-6`.
+Versions: contracts 0.63.0, importer `platinum-116`, HeartGold importer `heartgold-7`, HeartGold/SoulSilver asset pack `hgss-6`.
 
 ## Works
 
@@ -23,7 +23,8 @@ Versions: contracts 0.62.1, importer `platinum-115`, HeartGold importer `heartgo
   trainer AI, catching, the bag, switching, move learning, evolution, prize money and the blackout; the DS
   battle scene and touch card; the ROM's move animations (every move, in battles and in the contests' acting round) and
   the shiny sparkle.
-- **Menus:** the start menu, party, summary, bag, PC storage, Pokédex, trainer card, naming keyboard, marts,
+- **Menus:** the start menu, party, summary, bag, PC storage, Pokédex, trainer card, naming keyboard, marts (the Veilstone
+  Department Store's decoration counters too),
   the Pokémon Center, the Pokétch (25 apps), Mystery Gift, the Day Care and eggs, the Hall of Fame and credits.
 - **Side and post-game systems:** berries, move tutors, the move relearner and deleter, NPC trades, honey
   trees, the Poké Radar, swarms, the Trophy Garden, Poffins and Amity Square, the Underground played solo

@@ -952,6 +952,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Game records:** RECORD_STEPS counts when a player step starts, at the decomp's PlayerAvatar_IncrementStepsRecord sites
   (not forced slides, bumps, bike coasting, overworld ledge jumps or the fourth gear's ramp). RECORD_EGGS_HATCHED and
   score event 15 count when the field step starts a hatch (Field_UpdateDaycare), before the scene.
+- **The Veilstone decoration counters** are the mart app in a goods mode (the seal mart's screen, no quantity window),
+  not a new app. Their stock and the goods' money prices come from the ROM (arm9's VeilstoneDeptStoreDecorationStocks,
+  pinned per build; goods.c's moneyPrice). The command makes the save's Underground block, as the DS has it from the
+  start, so a good bought before the first visit underground waits in the goods PC. The store's counter counts a
+  completed purchase only, like the other Veilstone marts (the DS also counts a purchase refused for money or room).
 
 ## Mods
 

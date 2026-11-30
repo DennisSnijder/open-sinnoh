@@ -60,7 +60,7 @@ export const REAL_M1B = [
  * records): `real: 'M3a'` in the export; `opensinnoh coverage` fails if one is not implemented.
  */
 export const REAL_M3A = [
-  'poke_mart_common', 'poke_mart_specialties', 'close_message_without_erasing', 'play_pokecenter_healing_animation', 'open_pokemon_storage', 'open_pokemon_naming_screen',
+  'poke_mart_common', 'poke_mart_specialties', 'poke_mart_decor', 'close_message_without_erasing', 'play_pokecenter_healing_animation', 'open_pokemon_storage', 'open_pokemon_naming_screen',
   'select_move_tutor_pokemon', 'get_selected_party_slot',
   'count_party_ribbons', 'count_party_mon_ribbons_unused', 'get_party_mon_ribbon', 'set_party_mon_ribbon', 'buffer_ribbon_name',
   'increment_trainer_score', 'increment_trainer_score2', 'get_trainer_card_level', 'check_local_dex_completed', 'check_national_dex_completed', 'start_signature_app',
