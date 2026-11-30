@@ -302,9 +302,11 @@ export interface ModelSpec {
   shapes: ShapeSpec[];
   /** Raw SBC; default draws (MAT i, SHP i) under node 0 with POSSCALE. */
   sbc?: number[];
+  /** The envelope table, per node: its 4×3 inverse bind matrix's 12 values row by row (the 3×3 normal matrix is identity). */
+  inverseBinds?: number[][];
 }
 
-export const SBC = { NOP: 0, RET: 1, NODE: 2, MTX: 3, MAT: 4, SHP: 5, NODEDESC: 6, BB: 7, BBY: 8, POSSCALE: 0x0b } as const;
+export const SBC = { NOP: 0, RET: 1, NODE: 2, MTX: 3, MAT: 4, SHP: 5, NODEDESC: 6, BB: 7, BBY: 8, NODEMIX: 9, POSSCALE: 0x0b } as const;
 
 function defaultSbc(spec: ModelSpec): number[] {
   const out: number[] = [SBC.NODEDESC, 0, 0, 0, SBC.NODE, 0, 1, SBC.POSSCALE];
@@ -329,7 +331,7 @@ export function writeMdl0(models: ModelSpec[]): Uint8Array {
     const ofsSbc = w.u32(0);
     const ofsMat = w.u32(0);
     const ofsShp = w.u32(0);
-    w.u32(0); // ofsEvpMtx
+    const ofsEvp = w.u32(0);
     const nodes = spec.nodes ?? [{ name: 'root' }];
     w.bytes([0, 0, 0, nodes.length, spec.materials.length, spec.shapes.length, 1, 0]);
     const ps = spec.posScale ?? 1;
@@ -438,6 +440,11 @@ export function writeMdl0(models: ModelSpec[]): Uint8Array {
       w.setU32(field, w.length - (field - 8)); // relative to the shape start
       w.bytes(s.dl);
     });
+    if (spec.inverseBinds) {
+      w.align(4);
+      w.setU32(ofsEvp, w.length - m);
+      for (const inv of spec.inverseBinds) for (const v of [...inv, 1, 0, 0, 0, 1, 0, 0, 0, 1]) w.u32(fx32(v));
+    }
     w.align(4);
     w.setU32(size, w.length - m);
   });
