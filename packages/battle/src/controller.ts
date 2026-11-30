@@ -1714,9 +1714,9 @@ class BattleController implements Battle {
     if (this.battleType === BATTLE_TYPE_ROAMER && !this.roamerTrapped()) return { kind: 'escape' };
     if (!trainer) {
       // Decomp wild AI: a uniformly random usable move; in a double its target a random opponent standing
-      // (Task_TrainerShowMoveSelectMenu: BattleSystem_Defender with the random flag).
-      const moves = this.offered(battler) ?? [];
-      const usable = moves.map((m, i) => ({ m, i })).filter(({ m }) => !m.disabled && (m.pp ?? 1) > 0);
+      // (Task_TrainerShowMoveSelectMenu: BattleSystem_Defender with the random flag). Usable by the move slots' own
+      // flags, not the request's: the request hides a move the player's Imprison seals (the DS knows it).
+      const usable = sim.moveSlots.map((m, i) => ({ m, i })).filter(({ m }) => !m.disabled && m.pp > 0);
       const slot = usable.length ? usable[this.rng.next16() % usable.length]!.i : 0;
       if (!this.doubles) return { kind: 'move', slot };
       const target = sim.moveSlots[slot]?.target;
@@ -1823,8 +1823,8 @@ class BattleController implements Battle {
    * request is made at the end of the last turn, while a pass or escape slot added for that turn was still there
    * (`addPass`; a roamer's escape fails when it is trapped): that slot is gone now and is left out.
    */
-  private offered(b: number): { id: string; disabled?: boolean | string; pp?: number }[] | undefined {
-    const request = this.sim[this.simSideOf(b)]!.activeRequest as { active?: ({ moves: { id: string; disabled?: boolean | string; pp?: number }[] } | null)[] } | null;
+  private offered(b: number): { id: string }[] | undefined {
+    const request = this.sim[this.simSideOf(b)]!.activeRequest as { active?: ({ moves: { id: string }[] } | null)[] } | null;
     return request?.active?.[this.simPos(b)]?.moves.filter((m) => m.id !== PASS_MOVE && m.id !== ESCAPE_MOVE);
   }
 
