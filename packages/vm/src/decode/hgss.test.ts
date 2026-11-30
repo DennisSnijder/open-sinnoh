@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseIR, printIR } from '@opensinnoh/core';
+import { parseIR, printIR, type Id } from '@opensinnoh/core';
 import { decodeScriptFile, resolveScriptId } from './decode.ts';
 import { COMMAND_BY_NAME, HEARTGOLD_COMMANDS as HG, hgssFileLabel } from '../commands.ts';
 import { classifyHeartGoldOps, implementedOps } from '../coverage.ts';
+import { Driver, loadFixture, newState } from '../test-support.ts';
 
 /** Synthetic HeartGold bytecode by op name (our own writer; no ROM bytes). */
 class Asm {
@@ -128,5 +129,17 @@ describe('decodeScriptFile with the HeartGold table (synthetic)', () => {
     // The branch lands on wait_time's first operand, whose bytes (02 00) read as `end`.
     const b = new Asm().rel('A').u16(0xfd13).label('A').op('go_to_if').u8(1).rel('X').op('wait_time').label('X').u16(2).u16(0x8000).op('end');
     expect(() => decodeScriptFile(b.build(), { member: NEW_BARK, textBank: 542, isMapFile: true, table: HG })).toThrow(/starts inside the command before it/);
+  });
+});
+
+describe('the runner on HeartGold-only ops', () => {
+  it('logs and counts each, and goes on (a no-op until it has a handler)', () => {
+    const fixture = loadFixture();
+    const ir = parseIR(['test:Hg::', '  hg_cmd_596 0', '  toggle_following_pokemon_movement 0', '  hg_cmd_596 0', '  end', ''].join('\n'));
+    const labels = new Map([...fixture.labels, ...Object.entries(ir.labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
+    const d = new Driver(fixture.registries, labels, newState());
+    d.vm.start({ label: 'test:Hg' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
+    d.until(() => !d.vm.running(), 10);
+    expect(Object.fromEntries(d.log.keys)).toEqual({ 'cmd:hg_cmd_596': 2, 'cmd:toggle_following_pokemon_movement': 1 });
   });
 });

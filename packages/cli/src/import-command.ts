@@ -1,13 +1,14 @@
 /**
  * `opensinnoh import <rom> --output <dir>`: imports the ROM and writes its pack folder (ROM-derived: git-ignored only):
  * Platinum's base pack, or from a HeartGold/SoulSilver ROM the HGSS asset pack (`hgss`, the add-on mods may depend on).
+ * With `--base heartgold`, a HeartGold ROM becomes the `heartgold` base pack instead (docs/research/heartgold-1.md).
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { printIR, type PackData } from '@opensinnoh/core';
-import { formatDistortionAudit, hgssRomOf, importHgssFollowers, importPlatinum, platinumSpeciesOf, type ImportReport } from '@opensinnoh/importer';
+import { formatDistortionAudit, hgssRomOf, importHeartGold, importHgssFollowers, importPlatinum, platinumSpeciesOf, type ImportReport } from '@opensinnoh/importer';
 
 export interface ImportResult {
   output: string;
@@ -66,6 +67,21 @@ export async function importHgssRom(rom: string, output: string, progress: (line
   const { pack, assets, rom: id } = await importHgssFollowers(new Uint8Array(readFileSync(rom)), platinumSpeciesOf, (stage, done, total) => progress(`${stage} ${done}/${total}`));
   const written = writePackFolder(output, pack, assets);
   return `imported the HGSS asset pack ${pack.manifest.id} ${pack.manifest.version} from ${id.name} into ${output} in ${Date.now() - t0} ms: ${written.files} asset files, ${(written.assets / 1e6).toFixed(1)} MB`;
+}
+
+/** Imports the `heartgold` base pack from a HeartGold ROM into `output`; its summary line. */
+export async function importHeartGoldRom(rom: string, output: string, progress: (line: string) => void = () => {}): Promise<string> {
+  if (!existsSync(rom)) throw new Error(`no such ROM file: ${rom}`);
+  if (existsSync(output)) throw new Error(`refusing to overwrite ${output}`);
+  assertIgnored(output);
+  const { pack, assets, report } = await importHeartGold(new Uint8Array(readFileSync(rom)), (stage, done, total) => progress(`${stage} ${done}/${total}`));
+  const written = writePackFolder(output, pack, assets);
+  const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
+  return [
+    `imported the HeartGold base ${pack.manifest.id} from ${report.rom} into ${output} in ${report.ms} ms`,
+    `  data.json ${mb(written.data)}, scripts.ir ${mb(written.scripts)}, ${written.files} asset files ${mb(written.assets)}`,
+    `  ${Object.entries(report.counts).map(([k, v]) => `${k} ${v}`).join(', ')}`,
+  ].join('\n');
 }
 
 export function importSummary(r: ImportResult): string {
