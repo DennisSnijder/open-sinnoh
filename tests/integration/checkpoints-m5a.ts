@@ -57,8 +57,6 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
   'cp6.replay': {
     'evolution:records': ALL,
     'anim:cry-mod:9': ALL,
-    'battle:protocol:-curestatus|P|psn|[msg]': [1],
-    'battle:protocol:-formechange|P|Cherrim-Sunshine|[msg]|[from] ability: Flower Gift': [1, 2],
   },
   'cp7.replay': {
   },

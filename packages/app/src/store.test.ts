@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import { batchedReader, checkImport, deleteImport, ImportIncompleteError, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageRefused, type ImportMeta } from './store.ts';
+import { batchedReader, checkImport, deleteImport, ImportIncompleteError, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageRefused, storageWriteFailed, type ImportMeta } from './store.ts';
 
 const bytes = (n: number) => new Uint8Array(n).fill(7);
 const metaFor = (key: string, files: number, size: number): ImportMeta => ({ key, romSha1: 'abc', romName: 'Test ROM', importerVersion: 'v', files, bytes: size, importedAt: 'now' });
@@ -136,6 +136,25 @@ describe('import integrity', () => {
     del.mockRestore();
     expect(storageRefused(new Error('IndexedDB transaction failed'))).toBe(false);
     expect(await checkImport(db, meta)).toMatchObject({ key: meta.key });
+    db.close();
+  });
+
+  it("a write the device fails (Chrome's Failed to write blobs (IOError), a full disk) is storageWriteFailed", async () => {
+    const db = await openDb();
+    // Sentry OPEN-SINNOH-F: the files' commit fails with the browser's UnknownError as the transaction's error.
+    const failed = new DOMException('Failed to write blobs (IOError)', 'UnknownError');
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore) {
+      Object.defineProperty(this.transaction, 'error', { value: failed });
+      this.transaction.abort();
+      return {} as IDBRequest<IDBValidKey>;
+    });
+    const thrown = await putFiles(db, importKey('h', 'v'), [['models/1.gltf', bytes(100)]]).catch((e: unknown) => e);
+    put.mockRestore();
+    expect(thrown).toBe(failed);
+    expect(storageWriteFailed(thrown)).toBe(true);
+    expect(storageRefused(thrown)).toBe(false);
+    expect(storageWriteFailed(new StorageAbortedError())).toBe(false);
+    expect(storageWriteFailed(new Error('IndexedDB transaction failed'))).toBe(false);
     db.close();
   });
 });

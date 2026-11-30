@@ -39,6 +39,15 @@ export function storageRefused(e: unknown): boolean {
   return e instanceof StorageAbortedError || (e instanceof Error && e.name === 'QuotaExceededError');
 }
 
+/**
+ * The browser's storage failed to write what it had accepted: an IndexedDB UnknownError, such as Chrome's "Failed to
+ * write blobs (IOError)" when the device's disk fills up although the quota says there is room (the quota is a share of
+ * the disk, not of its free space). The player can act on it (free space); a report says how often it happens.
+ */
+export function storageWriteFailed(e: unknown): boolean {
+  return e instanceof Error && e.name === 'UnknownError';
+}
+
 export interface ImportMeta {
   key: string;
   romSha1: string;
