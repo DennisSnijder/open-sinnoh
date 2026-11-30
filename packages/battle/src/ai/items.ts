@@ -32,9 +32,10 @@ const BOOSTS: [string, number][] = [
 ];
 
 /**
- * TrainerAI_ShouldUseItem, with the DS's loop as it is: once one item applies, every later item the loop
- * still reaches is spent too (and the last one is the item used). Items later in the list are only
- * reached when few enough Pokémon are left (`alive <= count - i + 1`).
+ * TrainerAI_ShouldUseItem, with the DS's loop as it is. Items later in the list are only reached when few enough
+ * Pokémon are left. Platinum's (`AiScript.itemAi` absent): slot i when `alive <= count - i + 1`, and once one item
+ * applies, every later item the loop still reaches is spent too (the last one is the item used). HeartGold's
+ * (`heartgold`): slot i when `alive <= count - i`, and the loop stops at the first item that applies.
  */
 export function shouldUseItem(c: Calc, battler: number): AiItemUse | null {
   const v = c.view;
@@ -49,8 +50,10 @@ export function shouldUseItem(c: Calc, battler: number): AiItemUse | null {
   let category = 0;
   let condition = 0;
   let used = 0;
+  const heartgold = c.dex.script.itemAi === 'heartgold';
+  const reach = heartgold ? 0 : 1;
   for (let i = 0; i < 4; i++) {
-    if (!(i === 0 || alive <= mem.itemCounts[half]! - i + 1)) continue;
+    if (!(i === 0 || alive <= mem.itemCounts[half]! - i + reach)) continue;
     const item = mem.items[half]![i]!;
     if (!item) continue;
     const data = c.dex.item(item);
@@ -89,6 +92,7 @@ export function shouldUseItem(c: Calc, battler: number): AiItemUse | null {
     if (result) {
       used = item;
       mem.items[half]![i] = 0;
+      if (heartgold) break;
     }
   }
   return result ? { item: used, category, condition } : null;

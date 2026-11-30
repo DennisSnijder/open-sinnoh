@@ -3,7 +3,10 @@ import type { BattleSetup, Registries, TimeOfDay, Zone } from '@opensinnoh/contr
 import { isSurfable } from './behaviours.ts';
 import type { WildRoll } from './encounters.ts';
 
-/** Decomp sTerrainForBackground (field_battle_data_transfer.c): the platforms when the tile says nothing. */
+/**
+ * Decomp sTerrainForBackground (field_battle_data_transfer.c; HeartGold's battle_setup.c table is the same, with its
+ * League rooms): the platforms when the tile says nothing.
+ */
 const TERRAIN_FOR_BACKGROUND: Record<string, string> = {
   PLAIN: 'PLAIN',
   WATER: 'WATER',
@@ -22,6 +25,11 @@ const TERRAIN_FOR_BACKGROUND: Record<string, string> = {
   FLINT: 'FLINT',
   LUCIAN: 'LUCIAN',
   CYNTHIA: 'CYNTHIA',
+  WILL: 'WILL',
+  KOGA: 'KOGA',
+  BRUNO: 'BRUNO',
+  KAREN: 'KAREN',
+  LANCE: 'LANCE',
   DISTORTION_WORLD: 'DISTORTION_WORLD',
   BATTLE_TOWER: 'BATTLE_TOWER',
   BATTLE_FACTORY: 'BATTLE_FACTORY',

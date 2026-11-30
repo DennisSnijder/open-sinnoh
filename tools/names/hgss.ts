@@ -224,9 +224,25 @@ const uiTexts: Record<string, string | null> = {};
 // The battle's strings too (packages/battle messages.ts): the controller checks for every one when a battle starts.
 const battleNames = [...battleStringNames().map((n) => `BattleStrings_Text_${n}`), ...PARTY_STRINGS.map((n) => `BattleParty_Text_${n}`)];
 const uiNames = [...new Set([...Object.keys(UI_TEXTS), ...menuTextNames(), ...battleNames])].sort();
+/**
+ * The battle's messages HeartGold words otherwise (Bill's PC for Bebe's, "target" for "opponent", a white mist for a
+ * white fog, a YES/NO box): paired by hand with HeartGold's message for the same moment, checked to exist below.
+ */
+const REWORDED: Record<string, string> = {
+  BattleStrings_Text_BoxInBebesPCIsFullPokemonWasTransferredToOtherBoxInstead: 'msg_0197_01177',
+  BattleStrings_Text_PokemonWasTransferredToBoxInBebesPC: 'msg_0197_01175',
+  BattleStrings_Text_CoinsScatteredEverywhere: 'msg_0197_00818',
+  BattleStrings_Text_PokemonSwappedAbilitiesWithItsTarget_Foe: 'msg_0197_00561',
+  BattleStrings_Text_ShouldAMoveBeDeleted: 'msg_0197_01195',
+  BattleStrings_Text_StopTryingToTeachMove: 'msg_0197_01197',
+  BattleStrings_Text_What: 'msg_0197_00916',
+  BattleStrings_Text_YourTeamBecameShroudedInAWhiteFog: 'msg_0197_01204',
+};
+const hgIds = new Set(hgTexts.map((t) => t.id));
+for (const [name, id] of Object.entries(REWORDED)) if (!hgIds.has(id)) throw new Error(`${name}: HeartGold has no message ${id}`);
 for (const name of uiNames) {
   const t = plText.get(name);
-  uiTexts[name] = (t === undefined ? undefined : hgByKey.get(key(t))) ?? null;
+  uiTexts[name] = (t === undefined ? undefined : hgByKey.get(key(t))) ?? REWORDED[name] ?? null;
 }
 
 const names: HgssNamesFile = {

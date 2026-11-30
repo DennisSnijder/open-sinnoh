@@ -15,10 +15,14 @@ import { blankImage, crop, type Image } from './compose.ts';
 import { PaletteRam, readNclr, readNcgr, readNscr, renderScreen } from './nitro2d.ts';
 import type { Sheets } from './sheets.ts';
 
-const BATT_BG = '/battle/graphic/pl_batt_bg.narc';
-const TILES = 28;
-const PALETTES = 242;
-const SCREEN = { command: 42, moves: 43, yesNo: 45, target: 44, targetFrames: 48 };
+/** The touch screen's BG art: the archive, its 4bpp tiles, its palette file and the menus' screens. */
+export interface BattleButtonsLayout {
+  path: string;
+  tiles: number;
+  palettes: number;
+  screen: { command: number; moves: number; yesNo: number; target: number; targetFrames: number };
+}
+export const PLATINUM_BATTLE_BUTTONS: BattleButtonsLayout = { path: '/battle/graphic/pl_batt_bg.narc', tiles: 28, palettes: 242, screen: { command: 42, moves: 43, yesNo: 45, target: 44, targetFrames: 48 } };
 /**
  * The target screen (sBgScreenNarcIndices 4 and 5: BG4 the buttons, BG5 their frames): its four battler buttons by
  * battler id at their touch rects' art (sTargetSelectMenuTouchRects), the blank a slot that cannot be aimed at shows
@@ -48,14 +52,14 @@ const MOVE_PALETTE_SLOT: Record<string, number> = {
 };
 
 /** [name, screen, x, y, width, height, nine-slice insets (left, top, right, bottom), mirror a bottom edge]. */
-const BUTTONS: [string, number, number, number, number, number, [number, number, number, number], boolean][] = [
-  ['fight', SCREEN.command, 20, 34, 216, 93, [19, 10, 19, 4], false],
-  ['bag', SCREEN.command, 1, 144, 78, 47, [11, 10, 11, 4], false],
-  ['pokemon', SCREEN.command, 177, 144, 78, 47, [11, 10, 11, 4], false],
-  ['run', SCREEN.command, 89, 152, 78, 40, [11, 10, 11, 4], true],
-  ['cancel', SCREEN.moves, 9, 152, 238, 40, [11, 10, 11, 4], true],
-  ['yes', SCREEN.yesNo, 4, 34, 248, 61, [19, 10, 19, 4], false],
-  ['no', SCREEN.yesNo, 4, 106, 248, 61, [19, 10, 19, 4], false],
+const BUTTONS: [string, keyof BattleButtonsLayout['screen'], number, number, number, number, [number, number, number, number], boolean][] = [
+  ['fight', 'command', 20, 34, 216, 93, [19, 10, 19, 4], false],
+  ['bag', 'command', 1, 144, 78, 47, [11, 10, 11, 4], false],
+  ['pokemon', 'command', 177, 144, 78, 47, [11, 10, 11, 4], false],
+  ['run', 'command', 89, 152, 78, 40, [11, 10, 11, 4], true],
+  ['cancel', 'moves', 9, 152, 238, 40, [11, 10, 11, 4], true],
+  ['yes', 'yesNo', 4, 34, 248, 61, [19, 10, 19, 4], false],
+  ['no', 'yesNo', 4, 106, 248, 61, [19, 10, 19, 4], false],
 ];
 /** The first move button and its insets: the centre is the cream panel's flat middle. */
 const MOVE_BUTTON = { x: 2, y: 24, w: 124, h: 55, slice: [15, 14, 15, 15] as [number, number, number, number] };
@@ -70,10 +74,11 @@ function withBottomEdge(img: Image): Image {
 }
 
 /** `movePalettes`: the overlay bytes of MOVE_PALETTES (checked by the caller). */
-export function importBattleButtons(fs: NitroFs, sheets: Sheets, movePalettes: Uint8Array): void {
-  const bg = readNarc(fs.file(BATT_BG));
-  const chars = readNcgr(bg[TILES]!);
-  const palette = readNclr(bg[PALETTES]!);
+export function importBattleButtons(fs: NitroFs, sheets: Sheets, movePalettes: Uint8Array, layout: BattleButtonsLayout = PLATINUM_BATTLE_BUTTONS): void {
+  const SCREEN = layout.screen;
+  const bg = readNarc(fs.file(layout.path));
+  const chars = readNcgr(bg[layout.tiles]!);
+  const palette = readNclr(bg[layout.palettes]!);
   const ram = () => new PaletteRam().load(palette, 0, 512);
   const parsed = new Map(Object.values(SCREEN).map((s) => [s, readNscr(bg[s]!)]));
   /** The screen's top-left `width`×`height` (its entries changed by `edit` first, on a copy). */
@@ -85,7 +90,7 @@ export function importBattleButtons(fs: NitroFs, sheets: Sheets, movePalettes: U
   };
   const screens = new Map(Object.values(SCREEN).map((s) => [s, render(s, ram())]));
   for (const [name, screen, x, y, w, h, nineSlice, mirror] of BUTTONS) {
-    const img = crop(screens.get(screen)!, x, y, w, h);
+    const img = crop(screens.get(SCREEN[screen])!, x, y, w, h);
     sheets.image(`battle/buttons/${name}`, mirror ? withBottomEdge(img) : img, { nineSlice });
   }
   const move = (name: string, colors: Uint16Array, edit?: (entries: Uint16Array) => void) => {

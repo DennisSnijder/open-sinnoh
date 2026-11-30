@@ -147,7 +147,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   game has none; the record's Platinum-only fields became optional where an empty one cannot be built (`pokeBall`,
   `repelWoreOff`, `hatchEgg`, `gameRecords`: contracts 0.58.0), and Platinum's field systems (system vars by Platinum's
   numbers) are off for it.
-- **HeartGold's events run their scripts** (H2, `heartgold-5`): the importer resolves every event's script id as
+- **HeartGold's events run their scripts** (H2, `heartgold-6`): the importer resolves every event's script id as
   script_manager.c does (a global range's file, else the map's file, id − 1) to a decoded label: objects (and their
   trainer, by `scriptIds`), background and coordinate events, the level scripts (on load, transition, resume, the frame
   table) and the facing tile's behaviours (field_control.c's table, in `scriptIds.tileBehaviors`). The new game runs its
@@ -200,10 +200,31 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **HeartGold's encounters in the shared table** (H3): the morning species are `land`, the day (and evening) and night
   ones `variants.day` and `variants.night`, which the field's `landSlot` already reads by period; Rock Smash is
   `rockSmash`; the radio and swarm species are kept as `variants` by the slot each replaces (unused until H5).
-- **HeartGold's zones carry no battle backdrop yet** (H3): the header's `battleBg` names backgrounds whose art (a
-  different NARC layout from Platinum's) comes with the battle scene, so `Zone.battleBackground` stays absent and the
-  report lists the backdrops named. Battle music is not a header field in HeartGold (it is by encounter and class in
-  code), so it comes with the scene too.
+- **HeartGold's battle scene through Platinum's 2D import** (H3): `importBattleArt`, `importBattleButtons`,
+  `importPokemon` and `importTrainerSprites` take where a game keeps its art (`BattleArtLayout` and friends; Platinum's is
+  the default, its output unchanged by hash) instead of a fork. HeartGold's BG archive is Platinum's layout with the
+  palettes 4 members later; its platforms and thrown balls come from overlay 12's and overlay 7's tables, the healthbox
+  parts from overlay 12, the move palettes from overlay 6, each pinned by RAM address and SHA-1. Zones name their
+  backdrop from the header's BattleBg. Backdrops and terrains take Platinum's names by position, but for HeartGold's
+  five League rooms (WILL … LANCE). Its battle backgrounds' NCGRs count a trailing block the files leave out: the 2D
+  reader accepts missing whole trailing blocks only. Not yet: the caught ball's stars, the window frames (the
+  textbox draws its plain box), Kanto's music and the cave's forced night palette.
+- **HeartGold's battle music in code** (H3): as Platinum's (battle-music.ts), by HeartGold's class and species names
+  (BattleSetup_GetTransitionAndMusicParam: Johto and Kanto leaders, Rockets, the legendary trios; a double plays the
+  trainer music but for the Rockets, Red and the Kimono Girls), its sequences by id since they carry no sourceIndex. A
+  battle is HeartGold's when its enemy class or wild species is. The eyes-meet music is imported per trainer from
+  `sTrainerEncounterMusicParam` (Johto's column).
+- **HeartGold's trainer AI is Platinum's script** (H3): its trainer_ai overlay holds the same bytecode and helper tables
+  byte for byte (Platinum's SHA-1 pins), with the same 109 commands and constants, so Platinum's reader and interpreter
+  run it (`heartgold:TRAINER_AI`). The one difference is the item routine: HeartGold reaches item slot i only when
+  alive ≤ count − i and stops at the first item that applies (`AiScript.itemAi: 'heartgold'`).
+- **HeartGold's move animations through Platinum's VM** (H3): SPA 486/486, the effect sprites byte for byte Platinum's,
+  overlay 7's command table Platinum's 0–84 plus three of its own; its import runs Platinum's animation pieces on its own
+  archives and overlay 7's tables. The five scripts using HeartGold's commands (85 a brightness flash, 86 an offset
+  SwitchBg, 87 a flag jump) are left out and play the generic hit, counted; the background palette animation (flags
+  0x80/0x100) is logged as `anim:bg-palette-anim` and not drawn.
+- **HeartGold's reworded battle messages** (H3): the 8 battle strings HeartGold words otherwise (Bill's PC, a white
+  mist, a YES/NO box) are paired by hand in tools/names/hgss.ts with its message for the same moment.
 - **HeartGold: preview behind `?heartgold`** until it is playable (main deploys to production): off, a HeartGold ROM on
   the game's picker is the follower add-on as before, no game choice shows and the ROM page reads as before; `?heartgold`
   turns it on for the device (`lantern-nds:heartgold-preview`, a stored name that never changes), `?heartgold=0` off. The

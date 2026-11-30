@@ -1,13 +1,13 @@
 /**
  * HeartGold's battle records (docs/research/heartgold-1.md H3, the data half): types, abilities, natures, growth
- * rates, moves, items with their icons, species, the 738 trainers with their parties and the 142 wild encounter
- * tables. Through Platinum's readers (pokemon-data.ts) with HeartGold's files, tables and names: the formats are the
+ * rates, moves, items with their icons, species, the 738 trainers with their parties, the 142 wild encounter
+ * tables and the trainer AI (trainer-ai.ts). Through Platinum's readers (pokemon-data.ts) with HeartGold's files, tables and names: the formats are the
  * same but the trainer party's first byte pair (HeartGold's gender and ability override) and the encounter tables
  * (encounters.ts). No marts or move tutors yet (H4).
  *
  * Fixed tables are read by offset and checked by SHA-1 (measured on HeartGold US 1.0), as base.ts's.
  */
-import type { EncounterSlot, EncounterTable, Item, TextBank } from '@opensinnoh/contracts';
+import type { AiScript, EncounterSlot, EncounterTable, Item, TextBank } from '@opensinnoh/contracts';
 import { asId } from '@opensinnoh/core';
 import { readNarc, sha1Hex, type NitroFs } from '@opensinnoh/nds';
 import type { RawWaterEncounters } from '../formats/encounters.ts';
@@ -15,6 +15,7 @@ import { importPokemonData, type PokemonData } from '../pokemon-data.ts';
 import { importItemIcons } from '../ui2d/items.ts';
 import { hgssReplacements, readHgssEncounters } from './encounters.ts';
 import type { HgssNames } from './names.ts';
+import { readHgssTrainerAi } from './trainer-ai.ts';
 
 /** The starters in the order of Elm's lab's three Poké Balls (choose_starter.c CreateStarter). */
 const HGSS_STARTERS = ['SPECIES_CHIKORITA', 'SPECIES_CYNDAQUIL', 'SPECIES_TOTODILE'];
@@ -83,6 +84,8 @@ export interface HgssBattleData extends PokemonData {
   encounters: EncounterTable[];
   /** `TextBank` records under Platinum's names (`heartgold:TEXT_BANK_SPECIES_NAME`), for the engine's lookups. */
   textBanks: TextBank[];
+  /** The trainer AI (trainer-ai.ts). */
+  aiScripts: AiScript[];
   assets: Map<string, Uint8Array>;
 }
 
@@ -195,7 +198,7 @@ export async function importHgssBattleData(ctx: {
     return { id: asId(`${ns}:${name}`), messages: [...own.messages] };
   });
 
-  return { ...mon, items, encounters, textBanks, assets: icons.assets };
+  return { ...mon, items, encounters, textBanks, aiScripts: [await readHgssTrainerAi(fs, names)], assets: icons.assets };
 }
 
 /**

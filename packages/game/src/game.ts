@@ -82,7 +82,7 @@ import { MapPopupState } from './map-popup.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
 import { canonicalState, checkSave, cloneState, encounterSeed, type PackChange } from './save.ts';
 import { SoundSystem } from './sound.ts';
-import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm } from './battle-music.ts';
+import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm, type BattleMusic } from './battle-music.ts';
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { ModApps, type ModFileReader, type SandboxLoader } from './mod-apps.ts';
@@ -512,6 +512,8 @@ export function createGame(options: GameOptions): Game {
   let clockSource = optionClock;
   const clock = (): ClockTime => checkClock(clockSource());
   let sound!: SoundSystem;
+  /** A battle or victory music pick as a sequence: Platinum's by decomp number, HeartGold's by id. */
+  const musicSequence = (m: BattleMusic): Id | null => (typeof m === 'number' ? sound.sequenceBySource(m) : m);
   const newSound = (output: AudioOutput | null) =>
     new SoundSystem({
       registries,
@@ -599,7 +601,7 @@ export function createGame(options: GameOptions): Game {
       for (const w of setup.wild) markSeen(state, w.species, null);
       battle = { setup, seed: rng(), run: null, redHp: { flag: 0, delay: 0 } };
       // EncEffects_BGM: the battle BGM starts with the encounter effect; the field BGM pauses. A static encounter's own music wins.
-      sound.playBattleBgm(setup.music ?? sound.sequenceBySource(battleBgm(setup, registries)));
+      sound.playBattleBgm(setup.music ?? musicSequence(battleBgm(setup, registries)));
       if (!engine) loadEngine().catch(() => {});
     };
     const worldDeps = { audio: sound, mapLoaded: (zone: Id, loads: number) => { sound.playForZone(zone); heard = { zone, loads }; }, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1 };
@@ -925,7 +927,7 @@ export function createGame(options: GameOptions): Game {
           // The victory music (decomp: the result check for trainers, the exp or catch for wild battles);
           // it turns the low-HP beep off for the rest of the battle (BattleSystem_SetRedHPSoundFlag 2).
           victory: () => {
-            sound.playBgm(sound.sequenceBySource(victoryBgm(b.setup, registries)));
+            sound.playBgm(musicSequence(victoryBgm(b.setup, registries)));
             if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
             b.redHp.flag = 2;
           },

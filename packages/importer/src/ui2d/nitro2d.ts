@@ -21,11 +21,16 @@ export function blocks(packed: Uint8Array, magic: string): { r: Reader; blocks: 
   const r = new Reader(bytes);
   if (r.ascii(0, 4) !== magic) throw new Error(`2D: expected ${magic}, got "${r.ascii(0, 4)}"`);
   if (r.u16(4) !== 0xfeff) throw new Error(`2D ${magic}: bad byte-order mark`);
-  if (r.u32(8) > bytes.length) throw new Error(`2D ${magic}: header size ${r.u32(8)} exceeds ${bytes.length} bytes`);
+  // HeartGold's battle backgrounds count a last block the file leaves out (the header's size is 16 bytes more): the
+  // blocks that are there must be whole, and only whole trailing blocks may be missing.
+  const declared = r.u32(8);
   const out = new Map<string, number>();
   let o = r.u16(12);
   for (let i = 0; i < r.u16(14); i++) {
+    if (o === bytes.length && declared > bytes.length) break;
+    if (o + 8 > bytes.length) throw new Error(`2D ${magic}: header size ${declared} exceeds ${bytes.length} bytes`);
     const size = r.u32(o + 4);
+    if (o + size > bytes.length) throw new Error(`2D ${magic}: block ${r.ascii(o, 4)} of ${size} bytes overruns ${bytes.length} bytes`);
     if (size < 8) throw new Error(`2D ${magic}: block ${r.ascii(o, 4)} of ${size} bytes`);
     out.set(r.ascii(o, 4), o);
     o += size;
