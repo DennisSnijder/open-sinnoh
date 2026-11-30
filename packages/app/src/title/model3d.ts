@@ -68,6 +68,7 @@ void main() {
 const SIDES = { back: THREE.FrontSide, front: THREE.BackSide, none: THREE.DoubleSide } as const;
 
 type Scroll = NonNullable<TitleModel['scroll']>[number];
+type Pattern = NonNullable<TitleModel['patterns']>[number];
 
 /**
  * Replaces every mesh material of a converted DS model (or a flat-coloured fixture model) with the DS
@@ -133,7 +134,7 @@ class Pass {
   readonly camera: THREE.PerspectiveCamera;
   private readonly root = new THREE.Group();
   private readonly mixer: THREE.AnimationMixer;
-  private readonly materials: { material: THREE.ShaderMaterial; scroll?: Scroll }[] = [];
+  private readonly materials: { material: THREE.ShaderMaterial; scroll?: Scroll; pattern?: Pattern }[] = [];
   private readonly duration: number;
   private readonly hfov4x3: number;
   /** The camera's positions over one loop of its flight (`record.path`), a frame each. */
@@ -144,6 +145,8 @@ class Pass {
     private readonly record: TitleModel,
     loaded: { scene: THREE.Group; animations: THREE.AnimationClip[] },
     shade: number,
+    /** The patterns' images, loaded. */
+    private readonly textures: Map<string, THREE.Texture>,
   ) {
     const cam = record.camera;
     this.camera = new THREE.PerspectiveCamera(cam.fovY, 4 / 3, cam.near, cam.far);
@@ -157,7 +160,8 @@ class Pass {
     this.scene.add(this.root);
     dsMaterials(loaded.scene, { dir: lightDir, color: lightColor }, shade, (material, src) => {
       const scroll = record.scroll?.find((sc) => sc.material === src.name);
-      this.materials.push(scroll ? { material, scroll } : { material });
+      const pattern = record.patterns?.find((pt) => pt.material === src.name);
+      this.materials.push({ material, ...(scroll ? { scroll } : {}), ...(pattern ? { pattern } : {}) });
     });
     this.mixer = new THREE.AnimationMixer(loaded.scene);
     const clip = record.clip ? loaded.animations.find((a) => a.name === record.clip) : undefined;
@@ -182,6 +186,12 @@ class Pass {
   /** Clip and scrolls at DS frame `frame`, hover `y`. */
   pose(frame: number, y: number): void {
     if (this.duration) this.mixer.setTime((frame / 30) % this.duration);
+    for (const { material, pattern } of this.materials) {
+      if (!pattern) continue;
+      const t = frame % pattern.frames;
+      material.uniforms.map!.value = this.textures.get(pattern.keys.filter((k) => k.frame <= t).at(-1)!.image)!;
+      material.uniforms.hasMap!.value = 1;
+    }
     for (const { material, scroll } of this.materials) {
       if (!scroll) continue;
       const i = frame % scroll.frames;
@@ -245,7 +255,17 @@ export class TitleScene3d {
 
   static async load(parts: TitleScene3dParts, assets: AssetSource): Promise<TitleScene3d> {
     const cache = new AssetCache(assets);
-    const load = async (p: TitleScene3dParts['model'], shade: number) => (p ? new Pass(p.record, await cache.model(p.gltf as never), shade) : null);
+    const load = async (p: TitleScene3dParts['model'], shade: number) => {
+      if (!p) return null;
+      const textures = new Map<string, THREE.Texture>();
+      await Promise.all((p.record.patterns ?? []).flatMap((pt) => pt.keys.map(async (k) => {
+        const t = await cache.texture(k.image);
+        t.magFilter = t.minFilter = THREE.NearestFilter;
+        t.colorSpace = THREE.NoColorSpace;
+        textures.set(k.image, t);
+      })));
+      return new Pass(p.record, await cache.model(p.gltf as never), shade, textures);
+    };
     const [model, background, ...effects] = await Promise.all([load(parts.model, 1), load(parts.background, 0.45), ...(parts.effects ?? []).map((e) => load(e, 1))]);
     return new TitleScene3d(model, background, effects as Pass[]);
   }
