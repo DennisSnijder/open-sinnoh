@@ -190,7 +190,7 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
   models.push(...landResult.models);
   textureAnimations.push(...landResult.textureAnimations);
 
-  const archive: BuildArchive = { kind: '', files: buildFiles, animeList: readNarc(fs.file(PATHS.bmAnimeList)), matShp: readMatShp(fs.file(PATHS.buildMatShp)) };
+  const archive: BuildArchive = { kind: '', listIdsAt: 4, files: buildFiles, animeList: readNarc(fs.file(PATHS.bmAnimeList)), matShp: readMatShp(fs.file(PATHS.buildMatShp)) };
   const buildResult = importBuildAssets({
     ns: 'platinum',
     anime: readNarc(fs.file(PATHS.bmAnime)),
@@ -415,6 +415,8 @@ export interface BuildArchive {
   kind: '' | 'outdoor' | 'room';
   files: Uint8Array[];
   animeList: Uint8Array[];
+  /** Where an animation list's four archive ids start: 4 on Platinum, 8 on HeartGold (MapPropAnimListFile's extra u32). */
+  listIdsAt: number;
   matShp: [number, number][][];
 }
 
@@ -451,7 +453,7 @@ export function importBuildAssets(o: {
     const [model, ...rest] = readModels(bytes);
     if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
     const specials = o.platinumSpecials ? i : -1;
-    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, o.platinumSpecials && (doorModels.has(i) || PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), anime, model.materials, warn);
+    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, o.platinumSpecials && (doorModels.has(i) || PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, warn);
     // Door pattern clips are texture animations, not glTF clips.
     const clips = door ? DOOR_USES.flatMap((use) => ('joint' in door[use] ? [{ clip: use, animation: door[use].joint }] : [])) : joints;
     const pairs = archive.matShp[i] ?? [];
@@ -646,6 +648,7 @@ function buildAnimations(
   texanim: string,
   isDoor: boolean,
   list: Uint8Array,
+  idsAt: number,
   anime: Uint8Array[],
   materials: G3dModel['materials'],
   warn: (w: string) => void,
@@ -677,7 +680,7 @@ function buildAnimations(
     return { base: mat.texture, basePalette: mat.palette, frames };
   };
   for (let k = 0; k < 4; k++) {
-    const id = r.i32(4 + k * 4);
+    const id = r.i32(idsAt + k * 4);
     if (id < 0) break;
     const file = must(anime[id], `bm_anime ${id}`);
     const magic = String.fromCharCode(...file.subarray(0, 4));

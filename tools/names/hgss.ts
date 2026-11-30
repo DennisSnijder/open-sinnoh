@@ -144,11 +144,10 @@ for (const f of readdirSync(join(pl, 'res/text'))) {
   if (!f.endsWith('.json')) continue;
   for (const m of (JSON.parse(readFileSync(join(pl, 'res/text', f), 'utf8')) as { messages: { id?: string; en_US?: unknown }[] }).messages) if (m.id) plText.set(m.id, flat(m.en_US));
 }
-const uiTexts: Record<string, string> = {};
+const uiTexts: Record<string, string | null> = {};
 for (const name of Object.keys(UI_TEXTS).sort()) {
   const t = plText.get(name);
-  const id = t === undefined ? undefined : hgByKey.get(key(t));
-  if (id) uiTexts[name] = id;
+  uiTexts[name] = (t === undefined ? undefined : hgByKey.get(key(t))) ?? null;
 }
 
 const names: HgssNamesFile = {
@@ -173,4 +172,4 @@ const parts = Object.entries(names).map(([k, v]) => {
   return `${JSON.stringify(k)}: ${JSON.stringify(v)}`;
 });
 writeFileSync(outFile, `{\n${parts.join(',\n')}\n}\n`);
-console.log(`hgss-names.json: ${zones.length} zones, ${textBanks.length} text banks, ${scripts.length} script files, ${Object.keys(uiTexts).length} of ${Object.keys(UI_TEXTS).length} UI names paired`);
+console.log(`hgss-names.json: ${zones.length} zones, ${textBanks.length} text banks, ${scripts.length} script files, ${Object.values(uiTexts).filter(Boolean).length} of ${Object.keys(UI_TEXTS).length} UI names paired`);

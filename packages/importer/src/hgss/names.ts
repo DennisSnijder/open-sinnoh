@@ -23,10 +23,10 @@ export interface HgssNamesFile {
   /** scr_seq member names in order (`scr_seq_0842_T20`). */
   scripts: string[];
   /**
-   * The engine's Platinum-named UI messages (`StartMenu_Text_Save`) → the HeartGold message id with the same English
-   * text (`msg_0199_00000`). Names without a HeartGold match are left out (hgss/ui-texts.ts words them).
+   * Every Platinum-named UI message the engine asks a base pack for (`StartMenu_Text_Save`; the fixture's UI_TEXTS
+   * names) → the HeartGold message id with the same English text (`msg_0199_00000`), or null when HeartGold has none.
    */
-  uiTexts: Record<string, string>;
+  uiTexts: Record<string, string | null>;
 }
 
 function fromRuns(runs: Runs): Map<number, string> {

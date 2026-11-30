@@ -1,0 +1,590 @@
+/**
+ * The HeartGold base pack (docs/research/heartgold-1.md, milestone H1): the player's HeartGold US 1.0 ROM as the base
+ * game `heartgold`. H1 imports the field: every map header, matrix, land chunk, area, light, camera, prop, event and
+ * overworld sprite, the text banks, the sound archive and the message font, and a `NewGame` record that starts outdoors
+ * in New Bark Town. No scripts yet (H2): objects keep their native script ids (`ObjectEvent.script`), and background and
+ * coordinate events, map scripts and tile interactions wait for them. No Platinum systems: the record has none of their
+ * tables. Readers are Platinum's where the formats match (matrices, events, BDHC, textures, text, SDAT); the changed ones
+ * are in hgss/formats.ts.
+ *
+ * Fixed tables are read by offset and checked by SHA-1 (measured on HeartGold US 1.0): the map headers in the
+ * decompressed ARM9; the camera table, the object resource table, the billboard infos and the frame sequences' members
+ * in overlay 1. The area's light kind maps to an arealight member in code (AreaDataManager_GetAreaLightArchiveID).
+ */
+import type { Area, Camera, Chunk, Flag, Light, Matrix, NewGame, ObjectEvent, Prop, Text, TextBank, TileBehavior, TitleScreen, Var, WarpEvent, Weather, Zone } from '@opensinnoh/contracts';
+import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
+import { readTex0 } from '@opensinnoh/g3d';
+import { decodeMessageBank, NitroFs, readNarc, romsOfBase, sha1Hex, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
+import { importFont } from '@opensinnoh/text';
+import charmapFile from '../../data/charmap.json' with { type: 'json' };
+import namesFile from '../../data/hgss-names.json' with { type: 'json' };
+import { importBuildAssets, importLandAssets, writeSetIndexes, type BuildArchive } from '../assets/index.ts';
+import { lightRecord } from '../formats/area-light.ts';
+import { readZoneEvents } from '../formats/events.ts';
+import { readMapMatrix } from '../formats/map.ts';
+import { decodeText } from '../formats/text.ts';
+import { charTable, type CharmapFile } from '../names.ts';
+import { objectiveTexts } from '../objectives.ts';
+import { MODERN_OPTION_TEXTS_EN, type ImportProgress } from '../platinum.ts';
+import { readMatShp } from '../assets/index.ts';
+import { importSound } from '../sound.ts';
+import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readObjectResources, readSequenceMembers, type HgssAreaData } from './formats.ts';
+import { HgssNames, type HgssNamesFile } from './names.ts';
+import { importHgssSprites } from './sprites.ts';
+
+export class HeartGoldImportError extends Error {}
+
+/** The base pack's id and its records' namespace. */
+export const HEARTGOLD_PACK = 'heartgold';
+export const HEARTGOLD_MANIFEST = { id: HEARTGOLD_PACK, name: 'Pokémon HeartGold (imported from your ROM)', version: '0.1.0', engine: '^1.0.0', dependencies: {}, loadAfter: [] } satisfies PackData['manifest'];
+
+export interface HeartGoldImportOptions {
+  /** Convert only New Bark Town's chunk models, prop models and texture sets (faster; other zones lack models). */
+  slice?: boolean;
+}
+
+/** Counts and anything the importer could not map exactly. */
+export interface HeartGoldImportReport {
+  rom: string;
+  counts: Record<string, number>;
+  unknowns: Record<string, string[]>;
+  ms: number;
+}
+
+/** Fixed tables: `where` the ARM9 (decompressed) or an overlay, at a decompressed offset or a RAM address. */
+const TABLES = {
+  /** sMapHeaders (src/data/map_headers.h): 540 × 24 bytes. */
+  mapHeaders: { where: 'arm9', offset: 0xf6be0, count: 540, size: 24, sha1: '4c0f77d192eb7132c3861ac5b83795db4585ff4d' },
+  /** FieldCamera_Create's camera table (overlay 1 ov01_02206478): 17 × 36 bytes. */
+  cameras: { where: 1, ram: 0x02206478, count: 17, size: 36, sha1: '62d7897356f71a9c1a406e8bb0e4f8dcb0f9d086' },
+  /** The object resource table (overlay 1 ov01_022074A8): {sprite, mmodel, billboard info} until sprite 0xFFFF. */
+  objectResources: { where: 1, ram: 0x022074a8, count: 902, size: 6, sha1: '0ce60ec67bd15fded4eb47514b91b203a20b3154' },
+  /** The billboard infos (overlay 1 ov01_02207318): {model, sequence, animation table} × 24. */
+  billboardInfos: { where: 1, ram: 0x02207318, count: 24, size: 8, sha1: 'e2f96cf8d756502fcb87d4527a8d2fc68eab6ba6' },
+  /** The frame sequences' mmodel members (overlay 1 ov01_022072CC): {sequence, member} until 0xFF. */
+  sequenceMembers: { where: 1, ram: 0x022072cc, count: 19, size: 4, sha1: 'c8b33b7d1fb16ceac177195a95ffb17dee050307' },
+} as const;
+
+/** The runtime paths (pokeheartgold include/filesystem_files_def.h NARC ids; hgss-import.md §1). */
+const PATHS = {
+  matrices: '/a/0/4/1',
+  events: '/a/0/3/2',
+  areas: '/a/0/4/2',
+  areaBuild: '/a/0/4/3',
+  mapTextures: '/a/0/4/4',
+  propTextures: '/a/0/7/0',
+  land: '/a/0/6/5',
+  anime: '/a/1/0/6',
+  mmodel: '/a/0/8/1',
+  text: '/a/0/2/7',
+  font: '/a/0/1/6',
+  scripts: '/a/0/1/2',
+  fldtanime: '/data/fldtanime.narc',
+  arealight: '/data/arealight.narc',
+  sdat: '/data/sound/gs_sound_data.sdat',
+};
+/** AreaDataManager_Alloc: an outdoor area's props are NARC 40 with list 107, a room's NARC 148 with list 108. */
+const BUILD = {
+  outdoor: { models: '/a/0/4/0', list: '/a/1/0/7', matShp: '/fielddata/build_model/bm_field_matshp.dat' },
+  room: { models: '/a/1/4/8', list: '/a/1/0/8', matShp: '/fielddata/build_model/bm_room_matshp.dat' },
+} as const;
+
+/** MAP_NEW_BARK and its houses (the slice and the new game). */
+const NEW_BARK_ZONES = /^MAP_NEW_BARK/;
+const MAP_NEW_BARK = 'MAP_NEW_BARK';
+const MAP_PLAYER_HOUSE_1F = 'MAP_NEW_BARK_PLAYER_HOUSE_1F';
+/** The location names (msg_0279, indexed by map section; message_format.c). */
+const LOCATION_BANK = 279;
+/** The PC boxes' default names (msg_0024 messages 6–23; NUM_BOXES 18). */
+const BOX_NAMES = { bank: 24, first: 6, count: 18 };
+/** FONT_MESSAGE in /a/0/1/6 (include/font.h). */
+const MESSAGE_FONT = 1;
+/** Bag pockets (include/constants/items.h POCKET_* order, NUM_BAG_* sizes); counts, limits and sorting as Platinum's bag. */
+const POCKETS: NewGame['pockets'] = [
+  { name: 'items', size: 165, max: 999, sorted: false },
+  { name: 'medicine', size: 40, max: 999, sorted: false },
+  { name: 'balls', size: 24, max: 999, sorted: false },
+  { name: 'tmhms', size: 101, max: 99, sorted: true },
+  { name: 'berries', size: 64, max: 999, sorted: true },
+  { name: 'mail', size: 12, max: 999, sorted: false },
+  { name: 'battle_items', size: 30, max: 999, sorted: false },
+  { name: 'key_items', size: 50, max: 999, sorted: false },
+];
+/** The default names (OpenSinnoh's: Oak's intro, which asks for them, comes in H2). */
+const DEFAULT_NAMES = { player: 'Ethan', rival: 'Silver' };
+/** pokeheartgold enum MapType: 1 city/town, 2 route, 3 cave, 4 interior, 5 Pokémon Center (unused). */
+const MAP_TYPES: Record<number, Zone['mapType']> = { 1: 'town', 2: 'outdoors', 3: 'cave', 4: 'indoors', 5: 'indoors' };
+const OBJECT_DIRS: ObjectEvent['facing'][] = ['up', 'down', 'left', 'right'];
+/** Map-local flags (MAPTEMP_FLAG_BASE 1, NUM_MAPTEMP_FLAGS 64), map vars below 0x4020 (VAR_OBJ_0). */
+const MAP_FLAGS = { first: 1, last: 0x40 };
+const VAR_OBJ_0 = 0x4020;
+/** A warp to "where you came from" (the saved dynamic warp), as on Platinum. */
+const MAP_DYNAMIC = 4095;
+const SPRITE_VAR_0 = 100;
+/** The follower sets start at this mmodel member (MMODEL_FOLLOWER_MON_*): their sprites are the follower art's. */
+const FOLLOWER_MMODELS = 297;
+
+const PLAYER_SPRITES = {
+  walk: { male: 'SPRITE_HERO', female: 'SPRITE_HEROINE' },
+  cycle: { male: 'SPRITE_CYCLEHERO', female: 'SPRITE_CYCLEHEROINE' },
+  surf: { male: 'SPRITE_SWIMHERO', female: 'SPRITE_SWIMHEROINE' },
+} as const;
+
+export async function importHeartGold(
+  romBytes: Uint8Array | HashedRom,
+  onProgress: ImportProgress = () => {},
+  options: HeartGoldImportOptions = {},
+): Promise<{ pack: PackData; assets: Map<string, Uint8Array>; report: HeartGoldImportReport }> {
+  const start = Date.now();
+  onProgress('verify', 0, 1);
+  const sha1 = romBytes instanceof Uint8Array ? await sha1Hex(romBytes) : romBytes.sha1;
+  const supported = SUPPORTED_ROMS[sha1];
+  if (supported?.base !== 'heartgold') {
+    const known = romsOfBase('heartgold').map(([h, r]) => `${r.name} (SHA1 ${h})`);
+    throw new HeartGoldImportError(`Unsupported ROM: SHA1 ${sha1}. The HeartGold game needs an untrimmed dump of ${known.join(' or ')}.`);
+  }
+  const fs = new NitroFs(romBytes);
+  if (fs.header.gameCode !== supported.gameCode || fs.header.version !== supported.revision) throw new HeartGoldImportError(`${supported.name}: header says ${fs.header.gameCode} revision ${fs.header.version}`);
+  const ns = HEARTGOLD_PACK;
+  const names = new HgssNames(namesFile as unknown as HgssNamesFile, ns);
+  const chars = charTable(charmapFile as CharmapFile);
+  const unknowns: Record<string, string[]> = {};
+  const unknown = (kind: string, what: string) => (unknowns[kind] ??= []).push(what);
+  const assets = new Map<string, Uint8Array>();
+
+  const arm9 = fs.arm9Code();
+  const ov1 = fs.overlays().find((o) => o.id === 1);
+  if (!ov1) throw new HeartGoldImportError('no overlay 1');
+  const ov1Code = fs.overlayCode(1);
+  const table = async (key: keyof typeof TABLES): Promise<Uint8Array> => {
+    const t = TABLES[key];
+    const [code, at] = t.where === 'arm9' ? [arm9, t.offset] : [ov1Code, t.ram - ov1.ramAddress];
+    const bytes = code.subarray(at, at + t.count * t.size);
+    const got = await sha1Hex(bytes);
+    if (got !== t.sha1) throw new HeartGoldImportError(`ROM table ${key} at ${t.where}:0x${at.toString(16)} has SHA1 ${got}, expected ${t.sha1}`);
+    return bytes;
+  };
+  const headers = readHgssZoneHeaders(await table('mapHeaders'), TABLES.mapHeaders.count);
+  if (names.file.zones.length !== headers.length) throw new HeartGoldImportError(`${headers.length} map headers, hgss-names.json lists ${names.file.zones.length}`);
+  const zoneIndex = (name: string) => {
+    const i = names.file.zones.indexOf(name);
+    if (i < 0) throw new HeartGoldImportError(`hgss-names.json has no ${name}`);
+    return i;
+  };
+  onProgress('verify', 1, 1);
+
+  // --- text: every bank, then the engine's Platinum-named UI messages ---
+  const bankMembers = readNarc(fs.file(PATHS.text));
+  if (bankMembers.length !== names.file.textBanks.length) throw new HeartGoldImportError(`msg has ${bankMembers.length} members, hgss-names.json lists ${names.file.textBanks.length}`);
+  const texts: Text[] = [];
+  const textBanks: TextBank[] = [];
+  const textById = new Map<Id, string>();
+  const textStats = { unknownChars: new Map<number, number>() };
+  bankMembers.forEach((member, b) => {
+    const ids: Id[] = [];
+    decodeMessageBank(member).forEach((codes, m) => {
+      let text: string;
+      try {
+        text = decodeText(codes, chars, textStats);
+      } catch (e) {
+        throw new HeartGoldImportError(`text bank ${b} message ${m}: ${(e as Error).message}`, { cause: e });
+      }
+      const id = names.text(b, m);
+      ids.push(id);
+      textById.set(id, text);
+      texts.push({ id, text });
+    });
+    textBanks.push({ id: asId(`${ns}:${names.file.textBanks[b]!.stem}`), sourceIndex: b, messages: ids });
+    if (b % 50 === 0) onProgress('text', b, bankMembers.length);
+  });
+  for (const [c, n] of textStats.unknownChars) unknown('char', `0x${c.toString(16)} ×${n}`);
+  const bankText = (bank: number, msg: number) => {
+    const t = textById.get(names.text(bank, msg));
+    if (t === undefined) throw new HeartGoldImportError(`text bank ${bank} has no message ${msg}`);
+    return t;
+  };
+  // The menus name Platinum's messages in the base namespace (packages/menus strings.ts): HeartGold's message with the
+  // same English text, OpenSinnoh's own option and objective words, else an empty text (in the report).
+  const own: Record<string, string> = { ...MODERN_OPTION_TEXTS_EN, ...objectiveTexts('en') };
+  for (const [name, text] of Object.entries(own)) texts.push({ id: asId(`${ns}:${name}`), text });
+  for (const [name, hg] of Object.entries(names.file.uiTexts)) {
+    if (name in own) continue;
+    if (hg === null) unknown('ui-text-empty', name);
+    texts.push({ id: asId(`${ns}:${name}`), text: hg === null ? '' : must(textById.get(asId(`${ns}:${hg}`)), `UI text ${name}: no ${hg}`) });
+  }
+  onProgress('text', bankMembers.length, bankMembers.length);
+
+  // --- sound: the whole archive; zone music by id. The engine plays its own sounds by Platinum's sequence numbers,
+  // which are not HeartGold's: the sequences carry no sourceIndex, so those lookups miss (logged, counted).
+  const sound = importSound(fs, [], (done, total) => onProgress('sound', done, total), { path: PATHS.sdat, ns });
+  for (const s of sound.sequences) delete s.sourceIndex;
+
+  // --- areas, lights, cameras ---
+  const areaData: HgssAreaData[] = readNarc(fs.file(PATHS.areas)).map((m, i) => {
+    try {
+      return readHgssAreaData(m);
+    } catch (e) {
+      throw new HeartGoldImportError(`area ${i}: ${(e as Error).message}`, { cause: e });
+    }
+  });
+  const lightMembers = readNarc(fs.file(PATHS.arealight));
+  // AreaDataManager's outdoor lighting (ov01_021FBA00: a light kind other than 0) is arealight 0 and 3, as on Platinum.
+  const lights: Light[] = lightMembers.map((m, i) => lightRecord(m, names.numbered('light', i), i, i === 0 || i === 3));
+  const kindOf = (outdoor: boolean): 'outdoor' | 'room' => (outdoor ? 'outdoor' : 'room');
+  const areas: Area[] = areaData.map((a, i) => {
+    if (a.light >= lights.length) throw new HeartGoldImportError(`area ${i}: light ${a.light} outside arealight (${lights.length})`);
+    if (a.propAnimations !== null) unknown('area-prop-animations', `area ${i}: prop animation file ${a.propAnimations} not read`);
+    return {
+      id: names.numbered('area', i),
+      sourceIndex: i,
+      light: names.numbered('light', a.light),
+      mapTextures: asId(`${ns}:textures/map/${a.mapTextureSet}`),
+      propTextures: asId(`${ns}:textures/build/${a.propSet}`),
+    };
+  });
+  const cameras: Camera[] = readHgssCameras(await table('cameras'), TABLES.cameras.count).map((c, i) => {
+    if (c.offset.some((v) => v !== 0)) unknown('camera-offset', `camera ${i}: target offset ${c.offset.join(', ')} not applied`);
+    return { id: names.numbered('camera', i), sourceIndex: i, distance: c.distance, angle: c.angle, projection: c.projection, fovY: c.fovYHalf * 2, near: c.near, far: c.far };
+  });
+
+  // --- sprites (hgss/sprites.ts): every overworld set but the followers', and every sprite an object names ---
+  const resources = readObjectResources(await table('objectResources'));
+  const eventMembers = readNarc(fs.file(PATHS.events));
+  const events = headers.map((h, zi) => {
+    const raw = eventMembers[h.events];
+    if (!raw) throw new HeartGoldImportError(`map ${zi}: no event member ${h.events}`);
+    try {
+      return readZoneEvents(raw);
+    } catch (e) {
+      throw new HeartGoldImportError(`map ${zi} events ${h.events}: ${(e as Error).message}`, { cause: e });
+    }
+  });
+  const spriteIds = new Set(resources.filter((r) => r.mmodel < FOLLOWER_MMODELS).map((r) => r.sprite));
+  for (const ev of events) for (const o of ev.objects) if (o.gfx < SPRITE_VAR_0 || o.gfx >= SPRITE_VAR_0 + 16) spriteIds.add(o.gfx);
+  const mm = readNarc(fs.file(PATHS.mmodel));
+  const spriteImport = importHgssSprites(
+    mm,
+    { resources, billboards: readBillboardInfos(await table('billboardInfos')), sequences: readSequenceMembers(await table('sequenceMembers')), overlay: { code: ov1Code, ram: ov1.ramAddress } },
+    spriteIds,
+    ns,
+    (s) => names.sprite(s),
+    unknown,
+  );
+  for (const [p, b] of spriteImport.assets) assets.set(p, b);
+  const sprites = spriteImport.sprites;
+  onProgress('sprites', 1, 1);
+
+  // --- zones ---
+  const flagIds = new Set<Id>();
+  const varIds = new Set<Id>();
+  const flags: Flag[] = [];
+  const vars: Var[] = [];
+  const needFlag = (i: number): Id => {
+    const id = names.flag(i);
+    if (!flagIds.has(id)) {
+      flagIds.add(id);
+      flags.push({ id, sourceIndex: i, initial: false, scope: i >= MAP_FLAGS.first && i <= MAP_FLAGS.last ? 'map' : 'saved' });
+    }
+    return id;
+  };
+  const needVar = (i: number): Id => {
+    const id = names.var(i);
+    if (!varIds.has(id)) {
+      varIds.add(id);
+      vars.push({ id, sourceIndex: i, initial: 0, scope: i >= 0x8000 ? 'temp' : i < VAR_OBJ_0 ? 'map' : 'saved' });
+    }
+    return id;
+  };
+  for (const [i] of names.flagNames) needFlag(i);
+  for (const [i] of names.varNames) needVar(i);
+  const weatherValues = new Set<number>();
+  const zones: Zone[] = headers.map((h, zi) => {
+    const zid = names.zone(zi);
+    const ev = events[zi]!;
+    if (ev.bgs.length) unknown('bg-events-waiting', `${zid}: ${ev.bgs.length} (scripts come in H2)`);
+    if (ev.coords.length) unknown('coord-events-waiting', `${zid}: ${ev.coords.length} (scripts come in H2)`);
+    const objects: ObjectEvent[] = ev.objects.map((o, i) => {
+      const facing = OBJECT_DIRS[o.dir];
+      if (!facing) throw new HeartGoldImportError(`${zid} object ${i}: direction ${o.dir}`);
+      return {
+        localId: o.localId,
+        sprite: o.gfx >= SPRITE_VAR_0 && o.gfx < SPRITE_VAR_0 + 16 ? { var: needVar(VAR_OBJ_0 + o.gfx - SPRITE_VAR_0) } : names.sprite(o.gfx),
+        movementType: o.movementType,
+        trainerType: o.trainerType,
+        ...(o.hiddenFlag ? { hideFlag: needFlag(o.hiddenFlag) } : {}),
+        ...(o.script ? { script: o.script } : {}),
+        facing,
+        data: o.data,
+        range: { x: o.rangeX, z: o.rangeZ },
+        x: o.x,
+        z: o.z,
+        y: o.y,
+      };
+    });
+    const warps: WarpEvent[] = ev.warps.map((w, i) => {
+      if (w.destZone === MAP_DYNAMIC) return { x: w.x, z: w.z, toZone: 'dynamic' as const, toWarp: w.destWarp };
+      if (w.destZone >= headers.length) throw new HeartGoldImportError(`${zid} warp ${i}: destination map ${w.destZone}`);
+      return { x: w.x, z: w.z, toZone: names.zone(w.destZone), toWarp: w.destWarp };
+    });
+    const mapType = MAP_TYPES[h.mapType] ?? 'other';
+    if (!MAP_TYPES[h.mapType]) unknown('map-type', `${zid}: ${h.mapType} imported as other`);
+    if (h.camera >= cameras.length) throw new HeartGoldImportError(`${zid}: camera ${h.camera} outside the table`);
+    if (h.area >= areas.length) throw new HeartGoldImportError(`${zid}: area ${h.area} outside area data`);
+    weatherValues.add(h.weather);
+    return {
+      id: zid,
+      sourceIndex: zi,
+      name: bankText(LOCATION_BANK, h.mapSection),
+      matrix: names.numbered('matrix', h.matrix),
+      area: names.numbered('area', h.area),
+      camera: names.numbered('camera', h.camera),
+      mapType,
+      follow: h.follow,
+      weather: names.weather(h.weather),
+      music: { day: sound.music(h.music.day, `${zid} day music`), night: sound.music(h.music.night, `${zid} night music`) },
+      flags: { bike: h.bike, running: h.running, escapeRope: h.escapeRope, fly: h.fly },
+      mapScripts: { onFrame: [] },
+      events: { bgs: [], objects, warps, coords: [] },
+    };
+  });
+  onProgress('zones', zones.length, zones.length);
+  const weathers: Weather[] = [...weatherValues].sort((a, b) => a - b).map((v) => {
+    const name = names.weatherNames.get(v)?.replace(/^WEATHER_/, '') ?? String(v);
+    if (v !== 0) unknown('weather-effects', `weather ${v} (${name}): its effects are not read yet`);
+    return { id: names.weather(v), sourceIndex: v, name };
+  });
+
+  // --- maps: matrices, then which build archive each chunk's props index (its zones' areas) ---
+  const matrixMembers = readNarc(fs.file(PATHS.matrices));
+  const rawMatrices = matrixMembers.map((m, i) => {
+    try {
+      return readMapMatrix(m);
+    } catch (e) {
+      throw new HeartGoldImportError(`matrix ${i}: ${(e as Error).message}`, { cause: e });
+    }
+  });
+  const matrices: Matrix[] = rawMatrices.map((mx, i) => ({
+    id: names.numbered('matrix', i),
+    sourceIndex: i,
+    width: mx.width,
+    height: mx.height,
+    chunks: mx.chunks.map((c) => (c === null ? null : names.numbered('chunk', c))),
+    ...(mx.zones
+      ? {
+          zones: mx.zones.map((z) => {
+            if (z < headers.length) return names.zone(z);
+            unknown('matrix-zone', `matrix ${i}: cell zone ${z} imported as null`);
+            return null;
+          }),
+        }
+      : {}),
+    ...(mx.altitudes ? { altitudes: mx.altitudes } : {}),
+  }));
+  /** The chunks a map draws: its matrix cells, only those of its own zone where the matrix names zones per cell. */
+  const chunksOfZone = (zi: number): number[] => {
+    const mx = rawMatrices[headers[zi]!.matrix];
+    if (!mx) throw new HeartGoldImportError(`${names.zone(zi)}: matrix ${headers[zi]!.matrix} outside the matrices`);
+    return mx.chunks.flatMap((c, k) => (c === null || (mx.zones && mx.zones[k] !== zi) ? [] : [c]));
+  };
+  const chunkKind = new Map<number, 'outdoor' | 'room'>();
+  headers.forEach((h, zi) => {
+    const kind = kindOf(areaData[h.area]!.outdoor);
+    for (const c of chunksOfZone(zi)) {
+      const had = chunkKind.get(c);
+      if (had && had !== kind) unknown('chunk-kind', `chunk ${c}: in ${had} and ${kind} areas (${had} kept)`);
+      else chunkKind.set(c, kind);
+    }
+  });
+  const landMembers = readNarc(fs.file(PATHS.land));
+  const archives = Object.fromEntries(
+    (['outdoor', 'room'] as const).map((kind) => [kind, { kind, listIdsAt: 8, files: readNarc(fs.file(BUILD[kind].models)), animeList: readNarc(fs.file(BUILD[kind].list)), matShp: readMatShp(fs.file(BUILD[kind].matShp)) } satisfies BuildArchive]),
+  ) as Record<'outdoor' | 'room', BuildArchive>;
+  const propId = (kind: 'outdoor' | 'room', i: number) => asId(`${ns}:prop/${kind}/${i}`);
+  const soundplates = { chunks: 0, bytes: 0 };
+  const chunks: Chunk[] = landMembers.map((m, i) => {
+    let land;
+    try {
+      land = readHgssLandData(m);
+    } catch (e) {
+      throw new HeartGoldImportError(`land ${i}: ${(e as Error).message}`, { cause: e });
+    }
+    if (land.soundplate.length) {
+      soundplates.chunks++;
+      soundplates.bytes += land.soundplate.length;
+    }
+    const kind = chunkKind.get(i);
+    if (!kind && land.props.length) unknown('chunk-unused', `chunk ${i}: no map draws it; its ${land.props.length} props are not placed`);
+    if (i % 100 === 0) onProgress('maps', i, landMembers.length);
+    return {
+      id: names.numbered('chunk', i),
+      sourceIndex: i,
+      tiles: land.tiles,
+      model: asId(`${ns}:MODEL_LAND_${i}`),
+      props: !kind
+        ? []
+        : land.props.map((p) => {
+            if (p.model < 0 || p.model >= archives[kind].files.length) throw new HeartGoldImportError(`land ${i}: prop model ${p.model} outside the ${kind} build models (${archives[kind].files.length})`);
+            return { prop: propId(kind, p.model), position: p.position, rotation: p.rotation, scale: p.scale };
+          }),
+      terrain: land.terrain,
+    };
+  });
+  if (soundplates.chunks) unknown('soundplates', `${soundplates.chunks} chunks carry a soundplate payload (${soundplates.bytes} bytes): kept out, its meaning is not read yet`);
+  onProgress('maps', landMembers.length, landMembers.length);
+  const props: Prop[] = (['outdoor', 'room'] as const).flatMap((kind) => archives[kind].files.map((_, i) => ({ id: propId(kind, i), sourceIndex: i, model: asId(`${ns}:MODEL_BUILD_${kind.toUpperCase()}_${i}`) })));
+
+  // --- models and textures (assets/index.ts): land chunks, build models, their texture sets ---
+  const slice = new Set<number>();
+  if (options.slice) {
+    const newBark = names.file.zones.flatMap((n, i) => (NEW_BARK_ZONES.test(n) ? [i] : []));
+    for (const zi of newBark) for (const c of chunksOfZone(zi)) slice.add(c);
+    // The overworld chunks around New Bark show at its edges.
+    const world = rawMatrices[headers[zoneIndex(MAP_NEW_BARK)]!.matrix]!;
+    world.chunks.forEach((c, k) => {
+      if (c === null || world.zones?.[k] !== zoneIndex(MAP_NEW_BARK)) return;
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = (k % world.width) + dx;
+          const z = Math.floor(k / world.width) + dz;
+          const n = x >= 0 && z >= 0 && x < world.width && z < world.height ? world.chunks[z * world.width + x] : null;
+          if (n !== null && n !== undefined) slice.add(n);
+        }
+    });
+  }
+  const sliceAreas = options.slice ? [...new Set(headers.flatMap((h, zi) => (NEW_BARK_ZONES.test(names.file.zones[zi]!) ? [h.area] : [])))] : null;
+  const usedAreas = sliceAreas ?? [...new Set(headers.map((h) => h.area))];
+  const chunkIds = options.slice ? [...slice].sort((a, b) => a - b) : landMembers.map((_, i) => i);
+  const mapSetIds = [...new Set(usedAreas.map((a) => areaData[a]!.mapTextureSet))].sort((a, b) => a - b);
+  const areaBuild = readNarc(fs.file(PATHS.areaBuild));
+  const propSetMembers = readNarc(fs.file(PATHS.propTextures));
+  const propSets = new Map<number, 'outdoor' | 'room'>();
+  for (const a of usedAreas) {
+    const { propSet, outdoor } = areaData[a]!;
+    const had = propSets.get(propSet);
+    if (had && had !== kindOf(outdoor)) throw new HeartGoldImportError(`prop set ${propSet}: used by outdoor and room areas`);
+    propSets.set(propSet, kindOf(outdoor));
+  }
+  const listOf = (set: number): number[] => {
+    const b = areaBuild[set];
+    if (!b) throw new HeartGoldImportError(`area_build has no list ${set}`);
+    const n = b[0]! | (b[1]! << 8);
+    return Array.from({ length: n }, (_, k) => b[2 + k * 2]! | (b[3 + k * 2]! << 8));
+  };
+  const warn = (w: string) => unknown('asset', w);
+  const land = importLandAssets({
+    ns,
+    land: landMembers,
+    landModel: (member) => readHgssLandData(member).model,
+    mapSets: readNarc(fs.file(PATHS.mapTextures)).map((b, i) => must(readTex0(b), `map texture set ${i}: no TEX0`)),
+    swaps: readNarc(fs.file(PATHS.fldtanime)),
+    chunkIds,
+    mapSetIds,
+    sliceChunks: options.slice ? (setId) => chunkIds.filter((c) => usedAreas.some((a) => areaData[a]!.mapTextureSet === setId && headers.some((h, zi) => h.area === a && chunksOfZone(zi).includes(c)))) : null,
+    assets,
+    warn,
+  });
+  onProgress('models', 1, 2);
+  const listed = new Map<'outdoor' | 'room', Set<number>>([['outdoor', new Set()], ['room', new Set()]]);
+  for (const [set, kind] of propSets) for (const m of listOf(set)) listed.get(kind)!.add(m);
+  const build = importBuildAssets({
+    ns,
+    anime: readNarc(fs.file(PATHS.anime)),
+    archives: (['outdoor', 'room'] as const).map((kind) => ({ archive: archives[kind], ids: [...listed.get(kind)!].sort((a, b) => a - b) })),
+    propSets: [...propSets].sort((a, b) => a[0] - b[0]).map(([set, kind]) => ({ set, tex0: readTex0(must(propSetMembers[set], `areabm_texset ${set}`)), archive: archives[kind], models: listOf(set) })),
+    doorModels: new Set(),
+    platinumSpecials: false,
+    assets,
+    warn,
+  });
+  writeSetIndexes(assets);
+  onProgress('models', 2, 2);
+  // An area whose texture set converted nothing (a slice leaves most out) names none.
+  const assetDirs = new Set([...assets.keys()].map((p) => p.slice(0, p.lastIndexOf('/'))));
+  for (const a of areas)
+    for (const key of ['mapTextures', 'propTextures'] as const) {
+      const ref = a[key];
+      if (ref && !assetDirs.has(ref.slice(ns.length + 1))) delete a[key];
+    }
+
+  // --- tile behaviours: every named one (no interactions or field moves until the scripts come) ---
+  const tileBehaviors: TileBehavior[] = names.file.tileBehaviors.flatMap((name, i) => (name ? [{ id: names.tileBehavior(i), sourceIndex: i, name: name.replace(/^TILE_BEHAVIOR_/, '') }] : []));
+
+  // --- the message font, the title, the new game ---
+  const font = importFont(must(readNarc(fs.file(PATHS.font))[MESSAGE_FONT], 'the message font'), chars, { id: asId(`${ns}:FONT_MESSAGE`), atlas: asId(`${ns}:fonts/message.png`) });
+  assets.set('fonts/message.png', font.png);
+  for (const [p, b] of sound.assets) assets.set(p, b);
+  const spriteOf = (name: string): Id => {
+    const id = asId(`${ns}:${name}`);
+    if (!sprites.some((s) => s.id === id && !('model' in s))) throw new HeartGoldImportError(`player sprite ${name} did not convert`);
+    return id;
+  };
+  // The new game starts outdoors in New Bark, on the tile south of the player's house door, facing down.
+  const newBark = zoneIndex(MAP_NEW_BARK);
+  const door = zones[newBark]!.events.warps.find((w) => w.toZone === names.zone(zoneIndex(MAP_PLAYER_HOUSE_1F)));
+  if (!door) throw new HeartGoldImportError(`${MAP_NEW_BARK} has no warp into ${MAP_PLAYER_HOUSE_1F}`);
+  const newGame: NewGame = {
+    id: asId(`${ns}:NEW_GAME`),
+    zone: names.zone(newBark),
+    x: door.x,
+    z: door.z + 1,
+    facing: 'down',
+    money: 3000,
+    names: { ...DEFAULT_NAMES },
+    gender: 'male',
+    intro: 'none',
+    playerSprite: { male: spriteOf(PLAYER_SPRITES.walk.male), female: spriteOf(PLAYER_SPRITES.walk.female) },
+    playerCycleSprite: { male: spriteOf(PLAYER_SPRITES.cycle.male), female: spriteOf(PLAYER_SPRITES.cycle.female) },
+    playerSurfSprite: { male: spriteOf(PLAYER_SPRITES.surf.male), female: spriteOf(PLAYER_SPRITES.surf.female) },
+    messageFont: font.record.id,
+    pockets: POCKETS.map((p) => ({ ...p })),
+    boxNames: Array.from({ length: BOX_NAMES.count }, (_, b) => {
+      bankText(BOX_NAMES.bank, BOX_NAMES.first + b);
+      return names.text(BOX_NAMES.bank, BOX_NAMES.first + b);
+    }),
+  };
+  const titleScreen: TitleScreen = { id: asId(`${ns}:TITLE_SCREEN`) };
+
+  const registries = {
+    zones,
+    matrices,
+    chunks,
+    areas,
+    lights,
+    weathers,
+    tileBehaviors,
+    props,
+    cameras,
+    models: [...land.models, ...build.models],
+    textureAnimations: [...land.textureAnimations, ...build.textureAnimations],
+    sprites,
+    fonts: [font.record],
+    texts,
+    textBanks,
+    flags,
+    vars,
+    newGame: [newGame],
+    titleScreens: [titleScreen],
+    sequences: sound.sequences,
+    soundBanks: sound.soundBanks,
+    waveArchives: sound.waveArchives,
+    soundPlayers: sound.soundPlayers,
+  };
+  const pack: PackData = {
+    manifest: { ...HEARTGOLD_MANIFEST, dependencies: {}, loadAfter: [] },
+    registries: registries as unknown as Record<string, RegistryRecord[]>,
+    scripts: { labels: {} },
+    patches: [],
+    remove: [],
+    provenance: 'rom-derived',
+  };
+  const counts = Object.fromEntries(Object.entries(registries).map(([k, v]) => [k, v.length]));
+  counts.objects = zones.reduce((n, z) => n + z.events.objects.length, 0);
+  counts.warps = zones.reduce((n, z) => n + z.events.warps.length, 0);
+  counts.assets = assets.size;
+  return { pack, assets, report: { rom: supported.id, counts, unknowns, ms: Date.now() - start } };
+}
+
+function must<T>(v: T | null | undefined, what: string): T {
+  if (v === null || v === undefined) throw new HeartGoldImportError(`missing ${what}`);
+  return v;
+}
