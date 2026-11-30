@@ -2,7 +2,8 @@
  * HeartGold H3's data half on the real ROM (OPENSINNOH_HGSS_ROM; docs/research/heartgold-1.md): every trainer party and
  * wild encounter slot resolves to real species, moves and items the battle maps, the trainers' gender and ability
  * override byte reaches the battle, HeartGold's own trainer AI is imported and decodes, and wild battles on Route 29's
- * grass and trainer battles on that AI run to their end through the controller (headless, the soak's seeded player).
+ * grass and trainer battles on that AI run to their end through the controller (headless, the soak's seeded player), on
+ * HeartGold's backdrops, platforms, healthboxes, buttons and pictures, with its battle, victory and eyes-meet music.
  */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -17,6 +18,8 @@ import { createAiDex } from './ai/dex.ts';
 import { decodeAiScript } from './ai/opcodes.ts';
 import { readTrainerHeader, readTrainerParty } from '../../importer/src/formats/data.ts';
 import { encounterSlots } from '../../world/src/encounters.ts';
+import { battleScene } from '../../world/src/battle-setup.ts';
+import { battleBgm, victoryBgm } from '../../game/src/battle-music.ts';
 import { playSoak, type SoakFacility, type SoakWorld } from '../../../tests/battle-soak.ts';
 import { HGSS_ROM, hgssSlice } from '../../../tests/hgss-rom.ts';
 
@@ -70,6 +73,42 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
     for (const m of reg.moves.values()) expect(() => dex.move(m.sourceIndex!), m.id).not.toThrow();
     for (const i of reg.items.values()) if (i.sourceIndex) expect(() => dex.item(i.sourceIndex!), i.id).not.toThrow();
     for (const t of reg.trainers.values()) for (const it of t.items) expect(dex.itemNumber(it), `${t.id} ${it}`).toBeGreaterThan(0);
+  });
+
+  it("imports the battle scene's art: every zone's backdrop and platforms, the healthboxes and buttons, every Pokémon and trainer class", () => {
+    const sheet = (path: string) => expect(reg.ui2d.has(H(`ui2d/${path}`)), path).toBe(true);
+    expect([reg.battleBackgrounds.size, reg.battleTerrains.size]).toEqual([23, 24]);
+    for (const z of reg.zones.values()) {
+      const scene = battleScene(z, 'NONE', false, 'night');
+      expect(reg.battleBackgrounds.has(scene.background!), z.id).toBe(true);
+      expect(reg.battleTerrains.has(scene.terrain!), z.id).toBe(true);
+    }
+    // Route 29's grass: the plain backdrop over the grass platforms (BattleBg 0, the tall grass under the player).
+    expect(battleScene(reg.zones.get(H('MAP_ROUTE_29'))!, 'TALL_GRASS', false, 'day')).toEqual({ background: H('BACKGROUND_PLAIN'), terrain: H('TERRAIN_GRASS'), time: 'day' });
+    for (const t of reg.battleTerrains.values()) for (const side of [t.player, t.enemy]) for (const time of ['day', 'twilight', 'night'] as const) expect(reg.ui2d.has(side[time]), t.id).toBe(true);
+    for (const n of ['enemy', 'player_singles', 'player_doubles', 'safari', 'parts', 'digits']) sheet(`battle/healthbox/${n}`);
+    for (const n of ['fight', 'bag', 'pokemon', 'run', 'cancel', 'yes', 'no', 'move_fire', 'move_empty', 'target_0', 'target_link']) sheet(`battle/buttons/${n}`);
+    for (const n of ['type_icons', 'party_gauge', 'ball_throws/poke_ball', 'ball_throws/master_ball', 'ball_throws/sport_ball']) sheet(`battle/${n}`);
+    // Every Pokémon (the egg included) has its pictures; Spiky-eared Pichu is HeartGold's own form.
+    expect(reg.pokemonSprites.size).toBe(494);
+    expect(reg.pokemonSprites.get(H('SPECIES_PICHU'))!.forms.map((f) => f.name)).toEqual(['base', 'spiky_eared']);
+    expect(reg.trainerSprites.size).toBe(129);
+    for (const t of reg.trainers.values()) expect(reg.trainerSprites.get(t.class)?.front, t.id).toBeDefined();
+    for (const c of ['PKMN_TRAINER_ETHAN', 'PKMN_TRAINER_LYRA']) expect(reg.trainerSprites.get(H(`TRAINERCLASS_${c}`))!.back).toBeDefined();
+  });
+
+  it('picks the battle, victory and eyes-meet music among its own sequences', () => {
+    const wild: BattleSetup = { kind: 'wild', trainers: [], wild: [{ species: H('SPECIES_PIDGEY'), level: 3 }], background: null, terrain: null, time: 'day' };
+    expect([battleBgm(wild, reg), victoryBgm(wild, reg)]).toEqual([H('SEQ_GS_VS_NORAPOKE'), H('SEQ_GS_WIN2')]);
+    for (const t of reg.trainers.values()) {
+      const setup: BattleSetup = { kind: 'trainer', trainers: [t.id], wild: [], background: null, terrain: null, time: 'day' };
+      for (const m of [battleBgm(setup, reg), victoryBgm(setup, reg), t.encounterBgm!]) expect(reg.sequences.has(m as Id), `${t.id} ${String(m)}`).toBe(true);
+    }
+    const falkner = [...reg.trainers.values()].find((t) => t.class === H('TRAINERCLASS_LEADER_FALKNER'))!;
+    expect(battleBgm({ kind: 'trainer', trainers: [falkner.id], wild: [], background: null, terrain: null, time: 'day' }, reg)).toBe(H('SEQ_GS_VS_GYMREADER'));
+    // Youngster Joey's eyes-meet music is the Johto boy's.
+    const youngster = [...reg.trainers.values()].find((t) => t.class === H('TRAINERCLASS_YOUNGSTER'))!;
+    expect(youngster.encounterBgm).toBe(H('SEQ_GS_EYE_J_SHOUNEN'));
   });
 
   it('every trainer party resolves and builds a legal sim team', () => {
@@ -194,7 +233,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
       const label = trainer.id;
       const lvl = Math.min(100, Math.max(...trainer.party.map((m) => m.level)) + 5);
       const party = [playerMon('TYPHLOSION', lvl), playerMon('FERALIGATR', lvl), playerMon('MEGANIUM', lvl)];
-      const setup: BattleSetup = { kind: 'trainer', trainers: [trainer.id], wild: [], background: null, terrain: null, time: 'day', ...(trainer.double ? { topology: 'double' as const } : {}) };
+      const setup: BattleSetup = { kind: 'trainer', trainers: [trainer.id], wild: [], ...battleScene(reg.zones.get(H('MAP_ROUTE_30'))!, 'NONE', false, 'day'), ...(trainer.double ? { topology: 'double' as const } : {}) };
       const result = playSoak(world(), { facility: 'late-game' as SoakFacility, seed: 3, setup, party, bag: {}, label });
       expect(['won', 'lost'], label).toContain(result.outcome);
       // Only the moves' animations are missing (the scene's half of H3): they play none and are counted.
@@ -206,7 +245,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
     const table = reg.encounters.get(reg.zones.get(H('MAP_ROUTE_29'))!.encounters!)!;
     const { roll } = encounterSlots(table, 'TALL_GRASS', new Prng(seed), { count: 0 }, 'day', false);
     expect(table.land.map((s) => s.species).concat(table.variants.day!.map((v) => v.species))).toContain(roll.species);
-    const setup: BattleSetup = { kind: 'wild', trainers: [], wild: [{ species: roll.species, level: roll.level }], background: null, terrain: null, time: 'day' };
+    const setup: BattleSetup = { kind: 'wild', trainers: [], wild: [{ species: roll.species, level: roll.level }], ...battleScene(reg.zones.get(H('MAP_ROUTE_29'))!, 'TALL_GRASS', false, 'day') };
     const result = playSoak(world(), { facility: 'late-game' as SoakFacility, seed, setup, party: [playerMon('CYNDAQUIL', 5)], bag: {}, label: `Route 29 ${roll.species} L${roll.level}` });
     expect(['won', 'lost', 'fled', 'enemy-fled', 'caught']).toContain(result.outcome);
     // Nothing is stubbed: the moves play HeartGold's own animations (hgss-anim.rom.test.ts covers them all).
