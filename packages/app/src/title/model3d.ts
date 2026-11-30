@@ -1,5 +1,6 @@
 /**
- * The title screen's 3D: the model (Giratina on the ROM) and, behind it with its own camera, the
+ * The title screen's 3D: the model (Giratina on the ROM; HeartGold's Ho-Oh, with its sparkles as effects drawn in
+ * the model's frame and depth, and its camera's flight) and, behind it with its own camera, the
  * background scene (the intro's portal). Each is a glTF with its loop clip and texture scrolls, lit per
  * vertex with the DS formula (emission + Σ light × (diffuse · max(0, −L·N) + ambient), clamped) from
  * its record's lights. One full-frame canvas, drawn at DS-pixel size and upscaled crisply.
@@ -135,6 +136,8 @@ class Pass {
   private readonly materials: { material: THREE.ShaderMaterial; scroll?: Scroll }[] = [];
   private readonly duration: number;
   private readonly hfov4x3: number;
+  /** The camera's positions over one loop of its flight (`record.path`), a frame each. */
+  private readonly flight: [number, number, number][] | null;
 
   /** `shade` darkens the whole pass (the background sits back behind the model). */
   constructor(
@@ -161,6 +164,7 @@ class Pass {
     if (record.clip && !clip) throw new Error(`title model: no clip ${record.clip}`);
     this.duration = clip?.duration ?? 0;
     if (clip) this.mixer.clipAction(clip).play();
+    this.flight = record.path ? flight(cam.position, record.path) : null;
   }
 
   /** The frame's size (DS px), how far to raise the picture (share of the height) and how far to pull back (FOV factor). */
@@ -184,13 +188,41 @@ class Pass {
       const at = (v: number[] | number) => (typeof v === 'number' ? v : v[i]!);
       (material.uniforms.uvOffset!.value as THREE.Vector2).set(at(scroll.translateS), at(scroll.translateT));
     }
-    this.root.position.y = y;
+    this.root.position.y = this.record.still ? 0 : y;
+    if (this.flight) {
+      this.camera.position.set(...this.flight[frame % this.flight.length]!);
+      this.camera.lookAt(...this.record.camera.target);
+    }
   }
+}
+
+/**
+ * The camera's positions over one loop of its flight (TitleScreenAnim_GetCameraNextPosition): each frame the leg's timer
+ * counts; past `hold` the camera moves `speed` on every axis more than a unit from the leg's end; within a unit on all
+ * three, the next leg starts (its timer at 0). The loop ends where it began: leg 0, timer 0, the start position.
+ */
+export function flight(start: [number, number, number], path: NonNullable<TitleModel['path']>): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  let p: [number, number, number] = [...start];
+  let leg = 0;
+  let timer = 0;
+  for (let f = 0; f < 100_000; f++) {
+    out.push([...p]);
+    const { hold, to } = path.legs[leg]!;
+    if (++timer > hold) {
+      const d = to.map((v, i) => v - p[i]!);
+      p = p.map((v, i) => (d[i]! > 1 ? v + path.speed : d[i]! < -1 ? v - path.speed : v)) as [number, number, number];
+      if (d.every((v) => Math.abs(v) <= 1)) [timer, leg] = [0, (leg + 1) % path.legs.length];
+    }
+    if (leg === 0 && timer === 0 && p.every((v, i) => v === start[i])) return out;
+  }
+  throw new Error('title: the camera flight does not come back to its start');
 }
 
 export interface TitleScene3dParts {
   model?: { record: TitleModel; gltf: string };
   background?: { record: TitleModel; gltf: string };
+  effects?: { record: TitleModel; gltf: string }[];
 }
 
 export class TitleScene3d {
@@ -200,6 +232,7 @@ export class TitleScene3d {
   private constructor(
     private readonly model: Pass | null,
     private readonly background: Pass | null,
+    private readonly effects: Pass[],
   ) {
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'title-3d';
@@ -213,8 +246,8 @@ export class TitleScene3d {
   static async load(parts: TitleScene3dParts, assets: AssetSource): Promise<TitleScene3d> {
     const cache = new AssetCache(assets);
     const load = async (p: TitleScene3dParts['model'], shade: number) => (p ? new Pass(p.record, await cache.model(p.gltf as never), shade) : null);
-    const [model, background] = await Promise.all([load(parts.model, 1), load(parts.background, 0.45)]);
-    return new TitleScene3d(model, background);
+    const [model, background, ...effects] = await Promise.all([load(parts.model, 1), load(parts.background, 0.45), ...(parts.effects ?? []).map((e) => load(e, 1))]);
+    return new TitleScene3d(model, background, effects as Pass[]);
   }
 
   /** CSS size and DS-pixel scale (drawn at width/scale × height/scale); `lift` raises and `zoom` pulls back the model's picture. */
@@ -225,7 +258,7 @@ export class TitleScene3d {
     this.renderer.setSize(w, h, false);
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
-    this.model?.frame(w, h, lift, zoom);
+    for (const p of [this.model, ...this.effects]) p?.frame(w, h, lift, zoom);
     this.background?.frame(w, h, 0, 1);
   }
 
@@ -237,9 +270,10 @@ export class TitleScene3d {
       this.renderer.render(this.background.scene, this.background.camera);
       this.renderer.clearDepth();
     }
-    if (this.model) {
-      this.model.pose(frame, y);
-      this.renderer.render(this.model.scene, this.model.camera);
+    for (const p of [this.model, ...this.effects]) {
+      if (!p) continue;
+      p.pose(frame, y);
+      this.renderer.render(p.scene, p.camera);
     }
   }
 

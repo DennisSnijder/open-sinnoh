@@ -128,7 +128,7 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
     if (!rec) throw new Error(`title: no model ${m.model}`);
     return { record: m, gltf: rec.gltf };
   };
-  const scene3d = record.model || record.background ? await TitleScene3d.load({ model: part(record.model), background: part(record.background) }, deps.assets) : null;
+  const scene3d = record.model || record.background ? await TitleScene3d.load({ model: part(record.model), background: part(record.background), effects: (record.effects ?? []).map((m) => part(m)!) }, deps.assets) : null;
 
   // --- DOM: 3D, vignette, brand (wordmark + prompt), legal line, screen fade, (menu) ---
   const root = el('section', 'title');
@@ -208,12 +208,12 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
    * theme waits for the menu's SE_CONFIRM to end (the DS plays it out during the menu's fade; the cutscene BGM stops
    * every sequence).
    */
-  const titleMusic = () => deps.sound?.playCutsceneBgm(deps.sound.sequenceBySource(SEQ_TITLE01));
+  const titleMusic = () => deps.sound?.playCutsceneBgm(record.music ?? deps.sound.sequenceBySource(SEQ_TITLE01));
   let titleMusicPending = false;
   const pressed = () => {
     deps.sound?.fadeOutBgm(0, 60);
-    const giratina = `${deps.ns}:SPECIES_GIRATINA` as const;
-    if (deps.registries.cries.has(giratina)) deps.sound?.playCry(giratina, 1);
+    const cry = record.cry ?? (`${deps.ns}:SPECIES_GIRATINA` as const);
+    if (deps.registries.cries.has(cry)) deps.sound?.playCry(cry, 1);
     go('exit');
   };
   root.addEventListener('pointerdown', (e) => {
@@ -272,7 +272,8 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
           textDelay: () => deps.setup.textDelay(deps.setup.textSpeed()),
           autoLowercase: () => deps.options.host.options().autoLowercase === 0,
           defaults: deps.newGameDefaults.names,
-          offerSkip: offerIntroSkip(deps.scope),
+          // Oak's intro has no skip (Rowan's skip jumps to his gender question).
+          offerSkip: newGameRecord(deps.registries).intro !== 'oak' && offerIntroSkip(deps.scope),
           scope: deps.scope,
           done,
         }),

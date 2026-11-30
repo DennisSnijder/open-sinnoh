@@ -1,14 +1,14 @@
 /**
  * The title's screens before a game exists: the setup (setup.ts, once per device; OpenSinnoh's own screen) and
- * NEW GAME, Rowan's intro from the ROM (packages/menus `createRowanIntro`: it replaces
+ * NEW GAME, Rowan's intro from the ROM (packages/menus `createRowanIntro`; HeartGold's: Oak's, `createOakIntro`: it replaces
  * the boy/girl and name form), drawn as one composed DS screen (ui/rowan-intro.ts); the intro's naming keyboard is
  * the in-game one (`ui/apps.ts`). Keys and gamepad drive them through the title's input; taps and typing send tap
  * ids. Neither can be skipped (the DS's intro has no skip; A and B speed up its text).
  */
 import { uiScales } from '../layout.ts';
-import type { AppModel, AppView, AssetSource, InputFrame, NamingView, Registries, StubLog } from '@opensinnoh/contracts';
+import { newGameRecord, type AppModel, type AppView, type AssetSource, type InputFrame, type NamingView, type Registries, type StubLog } from '@opensinnoh/contracts';
 import type { SoundSystem } from '@opensinnoh/game';
-import { createRowanIntro } from '@opensinnoh/menus';
+import { createOakIntro, createRowanIntro } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
 import { drawApp, type DrawContext } from '../ui/apps.ts';
 import { Art } from '../ui/art.ts';
@@ -95,14 +95,15 @@ export class TitleFlow {
     this.root.dataset.mode = box.width < 700 && box.height > box.width ? 'compact' : 'wide';
     const d: DrawContext = { text: (t, palette = 'ink', className, k = scale) => this.deps.font.label(t, palette, k, className), flow: (t, lines, palette = 'ink', k = scale) => this.deps.font.flow(t, palette, k, lines), measure: (t) => this.deps.font.measure(t), tap: (id) => this.deps.tap(id), art: this.art, registries: this.deps.registries, frame: this.deps.frame(), scale, unit, compact: this.root.dataset.mode === 'compact', size: box };
     if (view.app !== 'naming') {
-      // Rowan's intro redraws itself in place (its canvas changes every frame); the other screens (Mystery Gift, its
+      // The intros redraw themselves in place (their canvas changes every frame); the other screens (Mystery Gift, its
       // Easy Chat) only when their view changes, so a tap's target stays in place.
+      const intro = view.app === 'rowan-intro' || view.app === 'oak-intro';
       const key = `${scale}|${unit}|${box.width}x${box.height}|${JSON.stringify(view)}`;
-      if (view.app !== 'rowan-intro' && key === this.drawn) return;
+      if (!intro && key === this.drawn) return;
       const root = drawApp(d, view).root;
       root.classList.add('ui-screen');
       if (root.parentElement !== this.root) this.root.replaceChildren(root);
-      this.drawn = view.app === 'rowan-intro' ? '' : key;
+      this.drawn = intro ? '' : key;
       this.root.style.background = '';
       return;
     }
@@ -190,9 +191,15 @@ export function newGameFlow(deps: IntroDeps): Sheet {
 function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): TitleFlow {
   // rowan_intro_app.c starts on Sound_SetSceneAndPlayBGM(SOUND_SCENE_2, SEQ_OPENING) then Sound_StopBGM: a
   // cutscene scene, so nothing from before plays on; the intro starts SEQ_OPENING itself when Rowan fades in. The
-  // stop waits for the menu's SE_CONFIRM to end (the DS plays it out during the menu's fade).
+  // stop waits for the menu's SE_CONFIRM to end (the DS plays it out during the menu's fade). Oak's starts the same way
+  // (Sound_SetSceneAndPlayBGM(2, …), StopBGM) and plays SEQ_GS_STARTING on its first frame: the quiet waits for that too.
   let quiet = false;
-  const app: AppModel = createRowanIntro({ registries: deps.registries, log: deps.log, ...(deps.sound ? { sound: deps.sound } : {}), textDelay: deps.textDelay(), defaults: deps.defaults, autoLowercase: deps.autoLowercase, skip });
+  const sound = deps.sound ? { sound: deps.sound } : {};
+  const oak = newGameRecord(deps.registries).intro === 'oak';
+  const now = new Date();
+  const app: AppModel = oak
+    ? createOakIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, autoLowercase: deps.autoLowercase, time: { hour: now.getHours(), minute: now.getMinutes() } })
+    : createRowanIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, autoLowercase: deps.autoLowercase, skip });
   let finished = false;
   return new TitleFlow(deps, S.title.newGameHeading.tab, {
     view: () => app.view(),
@@ -202,8 +209,9 @@ function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): Tit
         quiet = true;
         deps.sound?.stopAllSequences();
       }
+      if (oak && !quiet) return;
       const r = app.step(f);
-      if (r?.app === 'rowan-intro') {
+      if (r?.app === 'rowan-intro' || r?.app === 'oak-intro') {
         finished = true;
         done({ names: r.names, gender: r.gender });
       }
