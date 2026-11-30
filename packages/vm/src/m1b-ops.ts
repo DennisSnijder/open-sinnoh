@@ -204,7 +204,11 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
         return times-- === 0;
       });
     },
-    release_object: (t, _c, a) => (r.field.releaseObject(val(t, a[0])), 'continue'),
+    release_object: (t, _c, a) => {
+      const target = val(t, a[0]);
+      if (target !== r.game.partnerObject) r.field.releaseObject(target);
+      return 'continue';
+    },
     force_bicycling: (_t, _c, a) => (r.field.forceBicycling(int(a[0]) !== 0), 'continue'),
     // Decomp ScrCmd_SetPlayerHeightCalculationEnabled returns TRUE: the script resumes next frame.
     set_player_height_calculation_enabled: (_t, _c, a) => (r.field.setPlayerHeightCalculation(int(a[0]) !== 0), 'yield'),

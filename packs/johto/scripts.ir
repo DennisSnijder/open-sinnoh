@@ -8,6 +8,8 @@ johto:Arrive_SetStory::
   set_flag flag(hgss:FLAG_GOT_POKEGEAR)
   set_flag flag(hgss:FLAG_HIDE_CAMERON)
   set_flag flag(hgss:FLAG_HIDE_NEW_BARK_MARILL)
+  set_flag flag(hgss:FLAG_HIDE_ROUTE_30_BATTLERS)
+  clear_flag flag(hgss:FLAG_HIDE_ROUTE_30_YOUNGSTER_JOEY)
   set_var_from_value var(hgss:VAR_SCENE_PLAYERS_HOUSE_1F), 2
   set_var_from_value var(hgss:VAR_SCENE_NEW_BARK_TOWN_OW), 2
   set_var_from_value var(hgss:VAR_SCENE_ELMS_LAB), 2

@@ -990,7 +990,12 @@ export class Runner implements ScriptRunner {
         return 'yield';
       },
       release_all: () => (this.field.releaseAll(), 'yield'),
-      lock_object: (t, _c, a) => (this.field.lockObject(this.val(t, a[0])), 'continue'),
+      // HeartGold's following Pokémon (ScriptGame.partnerObject) is no map object of ours: locking it does nothing.
+      lock_object: (t, _c, a) => {
+        const target = this.val(t, a[0]);
+        if (target !== this.game.partnerObject) this.field.lockObject(target);
+        return 'continue';
+      },
       add_object: (t, _c, a) => (this.field.addObject(this.val(t, a[0])), 'continue'),
       remove_object: (t, _c, a) => (this.field.removeObject(this.val(t, a[0])), 'continue'),
       add_free_camera: (t, _c, a) => (this.field.addFreeCamera(this.val(t, a[0]), this.val(t, a[1])), 'continue'),

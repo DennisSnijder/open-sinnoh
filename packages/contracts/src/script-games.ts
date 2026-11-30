@@ -71,6 +71,11 @@ export interface ScriptGame {
   /** TRAINER_FLAGS_START: a trainer's defeated flag is this + the trainer's number. */
   trainerFlags: number;
   /**
+   * 0.64.0. The following Pokémon's map object (HeartGold's obj_partner_poke, 253), or null. Ours is drawn only, never a
+   * map object (world party-follower.ts): a script's lock and release of it do nothing, as on the DS without one.
+   */
+  partnerObject: number | null;
+  /**
    * Its imported tables the runner and the world read: a base's new game record (the trainer approach label, the starter
    * balls, the players' sprites, Platinum's system tables), an add-on's `gameTables` record (0.64.0).
    */
@@ -120,10 +125,11 @@ const hgssRules = (ns: string, tables: Id): ScriptGame => ({
   pocketNames: 226,
   vars: NATIVE_VARS,
   trainerFlags: TRAINER_FLAGS,
+  partnerObject: 253,
   tables,
 });
 
-const platinumRules = (ns: string): ScriptGame => ({ ns, version: VERSION.platinum, badges: PLATINUM_BADGES, banks: null, pocketNames: null, vars: NATIVE_VARS, trainerFlags: TRAINER_FLAGS, tables: `${ns}:NEW_GAME` });
+const platinumRules = (ns: string): ScriptGame => ({ ns, version: VERSION.platinum, badges: PLATINUM_BADGES, banks: null, pocketNames: null, vars: NATIVE_VARS, trainerFlags: TRAINER_FLAGS, partnerObject: null, tables: `${ns}:NEW_GAME` });
 
 /**
  * The games whose scripts the packs carry, by namespace. The original fixture and demo packs are games on Platinum's
