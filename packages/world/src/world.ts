@@ -243,6 +243,8 @@ export class FieldWorld implements OpenSinnohWorld {
   private cameraPrev: Vec3 = [0, 0, 0];
   /** Door props animating or held open; an `open` stays until its `close` ends. Cleared by a map load. */
   private doors: DoorAnim[] = [];
+  /** Props scripts placed (loadMapProp), until the next map load. */
+  private scriptProps: { prop: Id; position: [number, number, number] }[] = [];
   /** `moveCamera` offset (decomp Camera_Move); kept until the next map load. */
   private cameraOffset: Vec3 = [0, 0, 0];
   /** Terrain-driven field effects (FieldView.effects) and the player avatar (walk/cycle/surf, HM tasks). */
@@ -817,6 +819,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.lastTile = `${x},${z}`;
     this.camera = null;
     this.doors = [];
+    this.scriptProps = [];
     const honey = newGameRecord(this.reg).specialEncounters?.honeyTrees;
     this.honey = honey ? { matrix: this.matrix.id, shakes: new HoneyTreeShakes(honeyTreePlacements(this.reg, this.matrix.id, honey, this.zone.id), this.matrix.width) } : null;
     this.honeyCell = null;
@@ -1177,9 +1180,6 @@ export class FieldWorld implements OpenSinnohWorld {
         ? [...this.actors.values()].find((a) => a.x === ahead.x && a.z === ahead.z && Math.trunc(Math.trunc(a.y / 8) / 2) === ahead.y && a.visible)
         : [...this.actors.values()].find((a) => a.x === ox && a.z === oz && a.visible);
       if (obj?.label) return this.scripts.start({ label: obj.label, zone, lastTalked: obj.localId, source: 'object' });
-      // An object whose base's scripts are not decoded yet (ObjectEvent.script: HeartGold until H2): logged once, counted.
-      const script = obj && this.zone.events.objects.find((o) => o.localId === obj.localId)?.script;
-      if (script !== undefined) return this.log.stub('script:not-decoded', `${zone} object ${obj!.localId}: script ${script} is not decoded yet (nothing runs)`);
       // Off the land (a support), no background events; the facing tile's behaviour is the support's cell's.
       if (dw && dw.surface() !== 'land') {
         const fieldMove = this.avatar.fieldMoveScript(fx, fz, dw.facingBehaviour());
@@ -2248,6 +2248,7 @@ export class FieldWorld implements OpenSinnohWorld {
       props.push(...this.honey.shakes.view(honey.prop, clip, this.state.tick));
     }
     if (this.ug) props.push(...this.ug.props());
+    this.scriptProps.forEach((p, i) => props.push({ key: `script-${i}`, prop: p.prop, position: [...p.position], rotation: [0, 0, 0] }));
     if (props.length) view.props = props;
     const alpha = this.sweet?.alpha() ?? 0;
     if (alpha > 0) view.tint = { color: SWEET_SCENT_COLOR, alpha };
@@ -2289,6 +2290,18 @@ export class FieldWorld implements OpenSinnohWorld {
     // None out, or hidden under the player until their next step: nothing to see.
     if (!a?.visible) return;
     a.script = { steps, index: 0, done: 0 };
+  }
+
+  loadMapProp(prop: Id, position: [number, number, number]): void {
+    this.get('props', prop);
+    this.scriptProps.push({ prop, position: [...position] });
+  }
+
+  partyFollowerAction(action: string): void {
+    if (!parseAction(action)) throw new Error(`world: unknown movement action ${action}`);
+    const a = this.pet.actor;
+    if (!a?.visible) return;
+    a.script = { steps: [{ op: action, count: 1 }], index: 0, done: 0 };
   }
 
   /** Pauses the objects present now; objects added later by the script are not paused (decomp ScrCmd_LockAll). */

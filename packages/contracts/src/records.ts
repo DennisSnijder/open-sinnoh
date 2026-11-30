@@ -269,11 +269,6 @@ export interface ObjectEvent {
   /** Object is hidden while this flag is set. */
   hideFlag?: Id;
   label?: Id;
-  /**
-   * 0.58.0. The object's native script id while its base's scripts are not decoded (HeartGold until H2): talking to it
-   * logs once that the script is not run, and is counted. Never with `label`.
-   */
-  script?: number;
   facing: Facing;
   /** data[0] = trainer sight range in tiles (trainerType ≠ 0). */
   data: [number, number, number];
@@ -1260,6 +1255,11 @@ export interface NewGame {
   gyms?: GymTables;
   spearPillar?: import('./story-scenes.ts').SpearPillarAssets;
   containment?: { prop: Id; loopFrames: number; openingFrames: number };
+  /**
+   * 0.60.0. HeartGold's starter balls on Elm's table (scrcmd_c.c ScrCmd_PlaceStarterBallsInElmsLab): the prop and
+   * where each ball goes (world units), the first `n` placed for the balls still on the table.
+   */
+  starterBalls?: { prop: Id; positions: [number, number, number][] };
   /** The Distortion World's shared overlay 9 tables (0.27.18; `distortion.ts`). Absent: no Distortion World. */
   distortionWorld?: DistortionWorldTables;
   /** 0.29.0. The berry patches' tables (decomp berry_patches.c). Absent: berry soil is inert (logged). */

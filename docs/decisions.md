@@ -147,14 +147,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   game has none; the record's Platinum-only fields became optional where an empty one cannot be built (`pokeBall`,
   `repelWoreOff`, `hatchEgg`, `gameRecords`: contracts 0.58.0), and Platinum's field systems (system vars by Platinum's
   numbers) are off for it.
-- **HeartGold before its scripts** (H1): objects keep their native script id (`ObjectEvent.script`); talking to one
-  logs once and counts (`script:not-decoded`), bg and coord events, map scripts and tile interactions wait for H2.
-  H2's VM half (`heartgold-3`) writes every script file into the pack's labels and movements; the events stay unwired
-  until the story lane runs them, so H1's field behaves as before. The ids the field starts by number (trainers and the
-  approaching trainer, hidden and visible items, field moves, the new game) are in HeartGold's table (`scriptIds`). The
-  new game's flags come from its init script (scr_seq_0149, a straight list of SetFlag: read by a tiny reader that
-  fails on anything else), so the people scenes hide start hidden. Sequences carry no `sourceIndex`: the engine plays its own sounds by Platinum's numbers,
-  which mean other HeartGold sounds, so those lookups miss (logged, counted) instead of playing the wrong sound.
+- **HeartGold's events run their scripts** (H2, `heartgold-6`): the importer resolves every event's script id as
+  script_manager.c does (a global range's file, else the map's file, id − 1) to a decoded label: objects (and their
+  trainer, by `scriptIds`), background and coordinate events, the level scripts (on load, transition, resume, the frame
+  table) and the facing tile's behaviours (field_control.c's table, in `scriptIds.tileBehaviors`). The new game runs its
+  init script (scr_seq_0149) as Platinum runs 9600. An id the file lacks, and script 0, are dropped and reported.
+  Hidden items (their item table) and the facing-tile field moves are not wired yet; `ObjectEvent.script` is gone.
+  Sequences carry no `sourceIndex`: the engine plays its own sounds by Platinum's numbers, which mean other HeartGold
+  sounds, so those lookups miss (logged, counted) instead of playing the wrong sound; the scripts' sounds wait for the
+  audio lane with them.
 - **HeartGold's title and Oak's intro** (H2's screens): one full-bleed screen each, as Platinum's. The title is Ho-Oh's
   scene (its sky is part of the model), its sparkles as `TitleScreen.effects`, and the camera's looped flight
   (`TitleModel.path`, the decomp's script: hold, then 5 units a frame per axis); the model is drawn at the origin with
@@ -321,6 +322,20 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `lock_object`, `release_object`, `face_player` and `lock_last_talked` differ from Platinum's only in HeartGold's
   following Pokémon (object 253: a no-op when absent, let finish its step) and Platinum's X-opens-the-menu case; the
   shared handlers take those cases when HeartGold's follower runs scripts.
+- **HeartGold's own ops** (H2, vm `hgss-ops.ts`): each read from its pokeheartgold handler. Where one is a Platinum op
+  with another operand kind it calls Platinum's handler (`hg_play_fanfare`, `hg_get_party_mon_species`); the touch
+  screen's YES/NO (`get_menu_choice`) is the YES/NO window and its menu-button ops do nothing (one screen); Elm's
+  starter choice (`choose_starter`) is the starter choice window over the field (the base has no briefcase art, so the
+  app draws no briefcase), and the starter joins as choose_starter.c makes it. Shared ops that read a well-known text
+  bank by Platinum's number take HeartGold's bank of the same table (`HGSS_BANKS`); one not mapped fails loudly.
+- **HeartGold's following Pokémon stays drawn only** (H2): its scene commands (ScrCmd_609, 605, 608, the toggle and
+  the wait) change nothing and wait for nothing, and FollowingPokemonMovement plays its one action on the follower
+  when it is out (`FieldHost.partyFollowerAction`), so a scene plays the same with the option on or off, as on
+  Platinum. On the DS it is a map object the scenes pause and place.
+- **HeartGold keeps no game records yet** (H2): its game stats (game_stats.c) number events and records otherwise;
+  until they are read, the world and the starter's first catch log `game-records:none` instead of scoring.
+- **The Pokégear's registrations are saved before it opens** (H2): `GameState.pokegear` (cards' bits, the phone book
+  in registration order) is written by `register_pokegear_card` and `register_gear_number`; the app itself is H5.
 - **HeartGold's ids are the decomp's labels:** entries `heartgold:scr_seq_T20_000`, internal targets
   `heartgold:scr_seq_T20/off_<hex>` (the file's suffix, or its number when it has none), so a mod names them as the
   decomp does. `RunScript` (`unused_013`) takes a script id like `call_common_script` and decodes to its label.

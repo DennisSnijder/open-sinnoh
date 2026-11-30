@@ -214,10 +214,10 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
     },
 
     // ---------------------------------------------------------------- progress
-    check_badge_acquired: (t, _c, a) => (dest(t, a[1], r.state.badges.includes(badge(val(t, a[0]))) ? 1 : 0), 'continue'),
-    count_badges_acquired: (t, _c, a) => (dest(t, a[0], BADGES.filter((b) => r.state.badges.includes(b)).length), 'continue'),
+    check_badge_acquired: (t, _c, a) => (dest(t, a[1], r.state.badges.includes(badge(r, val(t, a[0]))) ? 1 : 0), 'continue'),
+    count_badges_acquired: (t, _c, a) => (dest(t, a[0], badgesOf(r).filter((b) => r.state.badges.includes(b)).length), 'continue'),
     give_badge: (t, _c, a) => {
-      const b = badge(val(t, a[0]));
+      const b = badge(r, val(t, a[0]));
       if (!r.state.badges.includes(b)) r.state.badges.push(b);
       return 'continue';
     },
@@ -333,8 +333,18 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
   };
 }
 
-function badge(n: number): Id {
-  const b = BADGES[n];
+/**
+ * HeartGold's badges (constants/badge.h BADGE_ZEPHYR … BADGE_EARTH: Johto's eight, then Kanto's), by their number.
+ */
+export const HGSS_BADGES = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING', 'BOULDER', 'CASCADE', 'THUNDER', 'RAINBOW', 'SOUL', 'MARSH', 'VOLCANO', 'EARTH'].map((b) => `heartgold:BADGE_${b}` as Id);
+
+/** The base's badges in badge-number order. */
+function badgesOf(r: Runner): readonly Id[] {
+  return r.ns === 'heartgold' ? HGSS_BADGES : BADGES;
+}
+
+function badge(r: Runner, n: number): Id {
+  const b = badgesOf(r)[n];
   if (!b) throw new Error(`bad badge ${n}`);
   return b;
 }

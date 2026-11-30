@@ -1,6 +1,6 @@
 /** HeartGold's changed field formats, on bytes our own writers make (no ROM). */
 import { describe, expect, it } from 'vitest';
-import { readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readNewGameFlags, readObjectResources, readSequenceMembers, SOUNDPLATE_MAGIC } from './formats.ts';
+import { readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readObjectResources, readSequenceMembers, SOUNDPLATE_MAGIC } from './formats.ts';
 
 const u16 = (v: number) => [v & 0xff, v >> 8];
 const u32 = (v: number) => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, v >>> 24];
@@ -111,17 +111,5 @@ describe('overlay 1 tables', () => {
 
   it('sequence members until 0xFF', () => {
     expect([...readSequenceMembers(new Uint8Array([...u16(1), ...u16(281), ...u16(0xff), ...u16(0)]))]).toEqual([[1, 281]]);
-  });
-});
-
-describe('the new game script', () => {
-  const script = (body: number[]) => new Uint8Array([...u32(2), ...u16(0xfd13), ...body]);
-
-  it('reads its SetFlags, skips LotoIDSet and ends', () => {
-    expect(readNewGameFlags(script([...u16(30), ...u16(0x2a6), ...u16(505), ...u16(30), ...u16(0x12b), ...u16(2)]))).toEqual({ flags: [0x2a6, 0x12b], skipped: ['LotoIDSet (the lottery id)'] });
-  });
-
-  it('refuses any other command', () => {
-    expect(() => readNewGameFlags(script([...u16(41), ...u16(0x4000), ...u16(1), ...u16(2)]))).toThrow(/command 41/);
   });
 });

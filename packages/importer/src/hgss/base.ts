@@ -3,9 +3,10 @@
  * game `heartgold`. H1 imports the field: every map header, matrix, land chunk, area, light, camera, prop, event and
  * overworld sprite, the text banks, the sound archive and the message font, and a `NewGame` record that starts outdoors
  * in New Bark Town. H2 adds the scripts: every script file decoded with HeartGold's command table (vm `decodeScripts`,
- * `HEARTGOLD_COMMANDS`) into the pack's labels and movements. The events do not run them yet: objects keep their native
- * script ids (`ObjectEvent.script`), and background and coordinate events, map scripts and tile interactions wait for
- * the story (H2's new-game lane). No Platinum systems: the record has none of their
+ * `HEARTGOLD_COMMANDS`) into the pack's labels and movements, and the events that start them: objects, background and
+ * coordinate events, the level scripts (on load, transition, resume, the frame table) and the facing tile's behaviours,
+ * resolved by script id as script_manager.c does. Hidden items and the facing-tile field moves wait for their tables.
+ * No Platinum systems: the record has none of their
  * tables. Readers are Platinum's where the formats match (matrices, events, BDHC, textures, text, SDAT); the changed ones
  * are in hgss/formats.ts.
  *
@@ -13,7 +14,7 @@
  * decompressed ARM9; the camera table, the object resource table, the billboard infos and the frame sequences' members
  * in overlay 1. The area's light kind maps to an arealight member in code (AreaDataManager_GetAreaLightArchiveID).
  */
-import type { Area, Camera, Chunk, Flag, Light, Matrix, NewGame, ObjectEvent, Prop, Text, TextBank, TileBehavior, TitleScreen, Var, WarpEvent, Weather, Zone } from '@opensinnoh/contracts';
+import type { Area, BgEvent, Camera, Chunk, CoordEvent, Flag, Light, Matrix, NewGame, ObjectEvent, Prop, Text, TextBank, TileBehavior, TitleScreen, Var, WarpEvent, Weather, Zone } from '@opensinnoh/contracts';
 import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { readTex0, type Tex0 } from '@opensinnoh/g3d';
 import { decodeMessageBank, NitroFs, readNarc, romsOfBase, sha1Hex, SUPPORTED_ROMS, type HashedRom } from '@opensinnoh/nds';
@@ -30,7 +31,7 @@ import { objectiveTexts } from '../objectives.ts';
 import { MODERN_OPTION_TEXTS_EN, type ImportProgress } from '../platinum.ts';
 import { readMatShp } from '../assets/index.ts';
 import { importSound } from '../sound.ts';
-import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readNewGameFlags, readObjectResources, readSequenceMembers, type HgssAreaData } from './formats.ts';
+import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readObjectResources, readSequenceMembers, type HgssAreaData } from './formats.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
 import { importHgssBattleData, type HgssBattleData } from './battle-data.ts';
 import { importHgssBattleAnims } from './battle-anim.ts';
@@ -39,7 +40,7 @@ import { importHgssSprites } from './sprites.ts';
 import { HEARTGOLD_BACKGROUNDS, importHgssBattleArt } from './battle-art.ts';
 import { importHgssIntroArt } from './intro.ts';
 import { importHgssTitle } from './title.ts';
-import { decodeScripts, HEARTGOLD_COMMANDS } from '@opensinnoh/vm';
+import { decodeInitScripts, decodeScripts, HEARTGOLD_COMMANDS, resolveScriptId } from '@opensinnoh/vm';
 
 export class HeartGoldImportError extends Error {}
 
@@ -117,8 +118,16 @@ const PLAYER_ROOM = { zone: 'MAP_NEW_BARK_PLAYER_HOUSE_2F', x: 6, z: 6 };
 const LOCATION_BANK = 279;
 /** The PC boxes' default names (msg_0024 messages 6–23; NUM_BOXES 18). */
 const BOX_NAMES = { bank: 24, first: 6, count: 18 };
-/** The new game's init script (script_manager.c: `_std_init` is scr_seq_0149). */
-const NEW_GAME_SCRIPT = 149;
+/**
+ * Elm's starter balls (scrcmd_c.c ScrCmd_PlaceStarterBallsInElmsLab): room build model 0x8D at three positions on the
+ * table (world units).
+ */
+const STARTER_BALLS = { model: 0x8d, positions: [[131, 0, 65], [141, 0, 65], [136, 0, 72]] as [number, number, number][] };
+/** Background event types (BgEvent.type): 2 is a hidden item (script_manager.c AllocAndFetchNearbyHiddenItems). */
+const BG_KINDS: BgEvent['kind'][] = ['interact', 'sign', 'hidden-item'];
+const BG_HIDDEN_ITEM = 2;
+/** BgEvent.dir, as on Platinum. */
+const BG_DIRS: BgEvent['facing'][] = ['up', 'right', 'left', 'down', 'any', 'horizontal', 'vertical'];
 /** FONT_MESSAGE in /a/0/1/6 (include/font.h). */
 const MESSAGE_FONT = 1;
 /** Bag pockets (include/constants/items.h POCKET_* order, NUM_BAG_* sizes); counts, limits and sorting as Platinum's bag. */
@@ -140,6 +149,8 @@ const OBJECT_DIRS: ObjectEvent['facing'][] = ['up', 'down', 'left', 'right'];
 /** Map-local flags (MAPTEMP_FLAG_BASE 1, NUM_MAPTEMP_FLAGS 64), map vars below 0x4020 (VAR_OBJ_0). */
 const MAP_FLAGS = { first: 1, last: 0x40 };
 const VAR_OBJ_0 = 0x4020;
+/** constants/flags.h TRAINER_FLAG_BASE: trainer n's defeated flag is this + n. */
+const TRAINER_FLAG_BASE = 0x550;
 /** A warp to "where you came from" (the saved dynamic warp), as on Platinum. */
 const MAP_DYNAMIC = 4095;
 const SPRITE_VAR_0 = 100;
@@ -351,34 +362,75 @@ export async function importHeartGold(
     return id;
   };
   for (const [i] of names.flagNames) needFlag(i);
-  // The new game's flags (scr_seq_0149, the only script H1 reads): who is hidden when the game starts.
-  {
-    const file = readNarc(fs.file(PATHS.scripts))[NEW_GAME_SCRIPT];
-    if (names.scriptFile(NEW_GAME_SCRIPT) !== 'scr_seq_0149' || !file) throw new HeartGoldImportError(`script file ${NEW_GAME_SCRIPT} is not the new game's init script`);
-    const init = readNewGameFlags(file);
-    for (const f of init.flags) {
-      const id = needFlag(f);
-      flags.find((x) => x.id === id)!.initial = true;
-    }
-    for (const s of init.skipped) unknown('new-game-script', `${s} not run`);
-  }
+  // Each trainer's defeated flag (constants/flags.h TRAINER_FLAG_BASE + trainer; script_manager.c TrainerFlagCheck).
+  for (const tr of battle.trainers) needFlag(TRAINER_FLAG_BASE + tr.sourceIndex!);
   for (const [i] of names.varNames) needVar(i);
+  // --- scripts: every script file (map files with their map's bank), names from hgss-names.json ---
+  onProgress('scripts', 0, 1);
+  const scriptMembers = readNarc(fs.file(PATHS.scripts));
+  if (scriptMembers.length !== HEARTGOLD_COMMANDS.scriptFiles.length || HEARTGOLD_COMMANDS.scriptFiles.some((f, m) => f !== names.file.scripts[m])) throw new HeartGoldImportError('the vm command table and hgss-names.json disagree on scr_seq file names');
+  const mapTextBanks = new Map<number, number>();
+  for (const h of headers) if (!mapTextBanks.has(h.scripts)) mapTextBanks.set(h.scripts, h.textBank);
+  const decoded = decodeScripts({ members: scriptMembers, mapTextBanks, table: HEARTGOLD_COMMANDS, names: { text: (b, m) => names.text(b, m), flag: needFlag, var: needVar } });
+  onProgress('scripts', 1, 1);
+  // Script ids resolve as on the DS (script_manager.c LoadScriptsAndMessagesByMapId): a global range's file, else the
+  // map's own file (id − 1). An id whose entry the file does not have is reported and dropped.
+  const ids = HEARTGOLD_COMMANDS.scriptIds!;
+  const labelFor = (scriptId: number, mapMember: number | null, where: string): Id | undefined => {
+    if (scriptId === 0) return undefined;
+    const ref = resolveScriptId(scriptId, mapMember, HEARTGOLD_COMMANDS);
+    const label = asId(HEARTGOLD_COMMANDS.entryLabel(HEARTGOLD_COMMANDS.scriptFiles[ref.member]!, ref.entry));
+    if (decoded.ir.labels[label]) return label;
+    unknown('dangling-script', `${where}: script ${scriptId} → ${label} (dropped)`);
+    return undefined;
+  };
+  const globalLabel = (scriptId: number, what: string): Id => {
+    const label = labelFor(scriptId, null, what);
+    if (!label) throw new HeartGoldImportError(`${what}: script ${scriptId} has no label`);
+    return label;
+  };
   const weatherValues = new Set<number>();
   const zones: Zone[] = headers.map((h, zi) => {
     const zid = names.zone(zi);
     const ev = events[zi]!;
-    if (ev.bgs.length) unknown('bg-events-waiting', `${zid}: ${ev.bgs.length} (scripts come in H2)`);
-    if (ev.coords.length) unknown('coord-events-waiting', `${zid}: ${ev.coords.length} (scripts come in H2)`);
+    const where = (kind: string, i: number) => `${zid} ${kind} ${i}`;
+    const bgs: BgEvent[] = [];
+    ev.bgs.forEach((b, i) => {
+      // Hidden items (type 2) need their item table (script_manager.c sHiddenItemParam), not read yet: left out.
+      if (b.type === BG_HIDDEN_ITEM) return unknown('hidden-items', `${where('bg', i)}: script ${b.script} (the hidden-item table is not read yet)`);
+      const label = labelFor(b.script, h.scripts, where('bg', i));
+      if (!label) return b.script === 0 ? unknown('bg-no-script', where('bg', i)) : undefined;
+      const facing = BG_DIRS[b.facing];
+      if (!facing) throw new HeartGoldImportError(`${where('bg', i)}: facing ${b.facing}`);
+      bgs.push({ label, kind: BG_KINDS[b.type] ?? 'other', sourceType: b.type, x: b.x, z: b.z, y: b.y, facing });
+    });
+    const coords: CoordEvent[] = ev.coords.flatMap((c, i) => {
+      const label = labelFor(c.script, h.scripts, where('coord', i));
+      if (!label) return c.script === 0 ? (unknown('coord-no-script', where('coord', i)), []) : [];
+      return [{ label, x: c.x, z: c.z, width: c.width, length: c.length, y: c.y, var: needVar(c.var), value: c.value }];
+    });
+    const init = decodeInitScripts(must(scriptMembers[h.initScripts], `${zid} level scripts ${h.initScripts}`), h.scripts, { var: needVar }, HEARTGOLD_COMMANDS);
+    for (const k of ['onLoad', 'onTransition', 'onResume'] as const) if (init[k] && !decoded.ir.labels[init[k]]) throw new HeartGoldImportError(`${zid} ${k}: ${init[k]} is no label`);
+    const onFrame = init.onFrame.map((row, i) => {
+      if (typeof row.value !== 'number') throw new HeartGoldImportError(`${zid} onFrame ${i}: compares with a var`);
+      if (!decoded.ir.labels[row.label]) throw new HeartGoldImportError(`${zid} onFrame ${i}: ${row.label} is no label`);
+      return { var: row.var, value: row.value, label: row.label };
+    });
     const objects: ObjectEvent[] = ev.objects.map((o, i) => {
       const facing = OBJECT_DIRS[o.dir];
       if (!facing) throw new HeartGoldImportError(`${zid} object ${i}: direction ${o.dir}`);
+      const label = labelFor(o.script, h.scripts, where('object', i));
+      // Trainer scripts (script_manager.c Script_GetTrainerID): singleBattles + trainer − 1, doubleBattles + … for battler 1.
+      const battler: 0 | 1 = o.script >= ids.doubleBattles ? 1 : 0;
+      const trainer = o.script >= ids.singleBattles && o.script < ids.visibleItems ? { id: names.trainer(o.script - (battler ? ids.doubleBattles : ids.singleBattles) + 1), battler } : undefined;
       return {
         localId: o.localId,
         sprite: o.gfx >= SPRITE_VAR_0 && o.gfx < SPRITE_VAR_0 + 16 ? { var: needVar(VAR_OBJ_0 + o.gfx - SPRITE_VAR_0) } : names.sprite(o.gfx),
         movementType: o.movementType,
         trainerType: o.trainerType,
         ...(o.hiddenFlag ? { hideFlag: needFlag(o.hiddenFlag) } : {}),
-        ...(o.script ? { script: o.script } : {}),
+        ...(label ? { label } : {}),
+        ...(trainer ? { trainer } : {}),
         facing,
         data: o.data,
         range: { x: o.rangeX, z: o.rangeZ },
@@ -414,19 +466,11 @@ export async function importHeartGold(
       flags: { bike: h.bike, running: h.running, escapeRope: h.escapeRope, fly: h.fly },
       battleBackground: asId(`${ns}:BACKGROUND_${backdrop}`),
       ...(h.encounters !== null ? { encounters: names.encounters(h.encounters) } : {}),
-      mapScripts: { onFrame: [] },
-      events: { bgs: [], objects, warps, coords: [] },
+      mapScripts: { ...(init.onLoad ? { onLoad: init.onLoad } : {}), ...(init.onTransition ? { onTransition: init.onTransition } : {}), ...(init.onResume ? { onResume: init.onResume } : {}), onFrame },
+      events: { bgs, objects, warps, coords },
     };
   });
   onProgress('zones', zones.length, zones.length);
-  // --- scripts: every script file (map files with their map's bank), names from hgss-names.json ---
-  onProgress('scripts', 0, 1);
-  const scriptMembers = readNarc(fs.file(PATHS.scripts));
-  if (scriptMembers.length !== HEARTGOLD_COMMANDS.scriptFiles.length || HEARTGOLD_COMMANDS.scriptFiles.some((f, m) => f !== names.file.scripts[m])) throw new HeartGoldImportError('the vm command table and hgss-names.json disagree on scr_seq file names');
-  const mapTextBanks = new Map<number, number>();
-  for (const h of headers) if (!mapTextBanks.has(h.scripts)) mapTextBanks.set(h.scripts, h.textBank);
-  const decoded = decodeScripts({ members: scriptMembers, mapTextBanks, table: HEARTGOLD_COMMANDS, names: { text: (b, m) => names.text(b, m), flag: needFlag, var: needVar } });
-  onProgress('scripts', 1, 1);
   const weathers: Weather[] = [...weatherValues].sort((a, b) => a - b).map((v) => {
     const name = names.weatherNames.get(v)?.replace(/^WEATHER_/, '') ?? String(v);
     if (v !== 0) unknown('weather-effects', `weather ${v} (${name}): its effects are not read yet`);
@@ -618,8 +662,15 @@ export async function importHeartGold(
       if (ref && !assetDirs.has(ref.slice(ns.length + 1))) delete a[key];
     }
 
-  // --- tile behaviours: every named one (no interactions or field moves until the scripts come) ---
-  const tileBehaviors: TileBehavior[] = names.file.tileBehaviors.flatMap((name, i) => (name ? [{ id: names.tileBehavior(i), sourceIndex: i, name: name.replace(/^TILE_BEHAVIOR_/, '') }] : []));
+  // --- tile behaviours: every named one, with the script the facing tile starts (no field moves yet) ---
+  const tileBehaviors: TileBehavior[] = names.file.tileBehaviors.flatMap((name, i) => {
+    if (!name) return [];
+    const short = name.replace(/^TILE_BEHAVIOR_/, '');
+    const use = ids.tileBehaviors[short];
+    return [{ id: names.tileBehavior(i), sourceIndex: i, name: short, ...(use ? { interact: { label: globalLabel(use.script, `tile behaviour ${short}`), facing: use.facing } } : {}) }];
+  });
+  for (const b of Object.keys(ids.tileBehaviors)) if (!tileBehaviors.some((t) => t.name === b)) throw new HeartGoldImportError(`tile behaviour ${b} is not in hgss-names.json`);
+  unknown('field-moves', 'the facing-tile field moves (Surf, Waterfall, Rock Climb, Headbutt, Whirlpool) are not wired yet');
 
   // --- the message font, the title, the new game ---
   const font = importFont(must(readNarc(fs.file(PATHS.font))[MESSAGE_FONT], 'the message font'), chars, { id: asId(`${ns}:FONT_MESSAGE`), atlas: asId(`${ns}:fonts/message.png`) });
@@ -630,6 +681,8 @@ export async function importHeartGold(
     if (!sprites.some((s) => s.id === id && !('model' in s))) throw new HeartGoldImportError(`player sprite ${name} did not convert`);
     return id;
   };
+  const starterBall = propId('room', STARTER_BALLS.model);
+  if (!props.some((p) => p.id === starterBall)) throw new HeartGoldImportError(`the starter ball (room model ${STARTER_BALLS.model}) is no prop of Elm's lab`);
   // The new game starts in the player's bedroom, where Oak's intro leaves the player.
   const room = zoneIndex(PLAYER_ROOM.zone);
   const newGame: NewGame = {
@@ -639,6 +692,10 @@ export async function importHeartGold(
     z: PLAYER_ROOM.z,
     facing: 'down',
     money: 3000,
+    label: globalLabel(ids.newGame, 'the new game'),
+    trainerApproach: globalLabel(ids.trainerApproach, 'the approaching trainer'),
+    repelWoreOff: globalLabel(ids.repelWoreOff, 'Repel wore off'),
+    hatchEgg: globalLabel(ids.hatchEgg, 'hatch egg'),
     names: { ...DEFAULT_NAMES },
     gender: 'male',
     intro: 'oak',
@@ -653,6 +710,7 @@ export async function importHeartGold(
     }),
     pokeBall: battle.pokeBall,
     premierBall: battle.premierBall,
+    starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) },
   };
   // --- the title and Oak's intro ---
   const title = importHgssTitle(fs, ns);

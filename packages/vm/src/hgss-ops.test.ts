@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { parseIR, type Id } from '@opensinnoh/core';
+import type { Registries } from '@opensinnoh/contracts';
+import { Driver, loadFixture, newState } from './test-support.ts';
+
+const LOCAL_BANK = 900;
+
+/** The fixture's registries with a local text bank (LOCAL_BANK: Rest, Stay) for the touch screen's menu. */
+function registries(fixture: ReturnType<typeof loadFixture>): Registries {
+  const out: Record<string, Map<Id, unknown>> = Object.fromEntries(Object.entries(fixture.registries).map(([k, m]) => [k, new Map(m as Map<Id, unknown>)]));
+  out.textBanks!.set('test:LOCAL' as Id, { id: 'test:LOCAL', sourceIndex: LOCAL_BANK, messages: ['test:Rest', 'test:Stay'] });
+  out.texts!.set('test:Rest' as Id, { id: 'test:Rest', text: 'Rest' });
+  out.texts!.set('test:Stay' as Id, { id: 'test:Stay', text: 'Stay' });
+  return out as unknown as Registries;
+}
+
+/** A driver running `body` as the script `test:S` over the fixture. */
+function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = () => {}) {
+  const fixture = loadFixture();
+  const ir = parseIR(['test:S::', ...body.map((l) => `  ${l}`), '  end', ''].join('\n'));
+  const labels = new Map([...fixture.labels, ...Object.entries(ir.labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
+  const state = newState();
+  edit(state);
+  const d = new Driver(registries(fixture), labels, state);
+  d.vm.start({ label: 'test:S' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
+  return d;
+}
+
+describe("HeartGold's own ops", () => {
+  it('gender_msg_box shows the male or the female message', () => {
+    const male = run(['gender_msg_box text(fixture:Text_HelperAgain), text(fixture:Text_RoomIntro)', 'wait_button']);
+    male.readMessage('Go on, the guide is east of here.');
+    const female = run(['gender_msg_box text(fixture:Text_HelperAgain), text(fixture:Text_RoomIntro)', 'wait_button'], (s) => (s.gender = 'female'));
+    female.readMessage('Morning light fills the room.');
+  });
+
+  it("get_menu_choice is the YES/NO window (0 yes, 1 no); the touch screen's menu ops do not wait", () => {
+    const d = run(['touchscreen_menu_hide', 'get_menu_choice var(fixture:VAR_SCENE)', 'touchscreen_menu_show']);
+    d.until(() => d.vm.view().yesNo !== null && d.vm.view().yesNo !== undefined, 5);
+    d.press('down');
+    d.press('a');
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(1);
+  });
+
+  it("the touch screen's menu is the field's menu of the script's own messages", () => {
+    const d = run([`menu_init 1, 1, 0, 1, var(fixture:VAR_SCENE), ${LOCAL_BANK}`, 'menu_item_add 0, 255, 7', 'menu_item_add 1, 255, 9', 'menu_exec']);
+    d.until(() => d.vm.view().menu !== null, 5);
+    expect(d.vm.view().menu!.entries).toEqual(['Rest', 'Stay']);
+    // Input starts after 3 ticks (as Platinum's menus).
+    for (let i = 0; i < 3; i++) d.tick();
+    d.press('down');
+    d.press('a');
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(9);
+  });
+
+  it("registers the Pokégear's cards and phone numbers once each", () => {
+    const d = run([
+      'register_gear_number 1',
+      'register_gear_number 0',
+      'register_gear_number 1',
+      'register_gear_number 75',
+      'register_pokegear_card 2',
+      'register_pokegear_card 1',
+      'check_registered_phone_number 0, var(fixture:VAR_SCENE)',
+    ]);
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.pokegear).toEqual({ cards: 3, contacts: [1, 0] });
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(1);
+    // The phone card clears the others' bits (SavePokegear_RegisterCard).
+    const e = run(['register_pokegear_card 2', 'register_pokegear_card 0']);
+    e.until(() => !e.vm.running(), 5);
+    expect(e.state.pokegear).toEqual({ cards: 0, contacts: [] });
+  });
+
+  it("plays the following Pokémon's one action and holds nothing up", () => {
+    const d = run(['hg_cmd_609', 'toggle_following_pokemon_movement 0', 'following_pokemon_movement 55', 'wait_following_pokemon_movement', 'hg_cmd_605 3, 2', 'hg_cmd_608']);
+    expect(d.until(() => !d.vm.running(), 3)).toBeLessThanOrEqual(1);
+    expect(d.field.calls).toContain('partyFollowerAction jump_near_fast_east');
+    expect(d.log.keys.size).toBe(0);
+  });
+});

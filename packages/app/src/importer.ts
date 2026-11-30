@@ -22,7 +22,7 @@ export async function runImporter(rom: HashedRom, onProgress: (p: ImportProgress
  * The HeartGold base's importer version (importer `hgss/base.ts`): bump whenever its output changes, as
  * `IMPORTER_VERSION` for Platinum's.
  */
-export const HEARTGOLD_VERSION = 'heartgold-5';
+export const HEARTGOLD_VERSION = 'heartgold-6';
 
 /** The HeartGold ROM → the `heartgold` base pack and its assets. */
 export async function runHeartGoldImporter(rom: HashedRom, onProgress: (p: ImportProgress) => void): Promise<{ pack: PackData; assets: Map<string, Uint8Array> }> {
