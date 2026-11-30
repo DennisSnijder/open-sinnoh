@@ -271,7 +271,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   pack rather than one add-on per feature. The rename bumped its import version (`hgss-6`): players add their HGSS ROM
   again, as on every earlier bump; rewriting stored imports in place was not worth a migration. The stored meta marker
   (`addon: 'hgss-followers'`) keeps its old name; saves never recorded the pack (cosmetic), and an old save that listed
-  it drops the entry as a removed pack.
+  it drops the entry as a removed pack. `hgss-7` (numbers per namespace): a follower's shiny sprite no longer shares the
+  plain one's number; players add their HGSS ROM again.
 
 ## Saves and storage
 
