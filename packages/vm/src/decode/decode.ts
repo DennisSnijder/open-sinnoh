@@ -7,10 +7,15 @@
  *
  * Label ids: entries use `names.entry` or `platinum:<FileName>/<i>` (i = 0-based entry index); internal
  * targets are `platinum:<FileName>/off_<hex>` (file offset). Movement lists are `platinum:<FileName>/mv_<hex>`.
+ *
+ * Each base game has its own command table (`CommandTable`, commands.ts): the opcodes, operand layouts, movement
+ * actions, script files and script id ranges, and the namespace and label stems of positional ids. Every function
+ * here takes one and defaults to Platinum's. HeartGold's entries are the decomp's labels (`heartgold:scr_seq_T20_000`),
+ * its internal targets `heartgold:scr_seq_T20/off_<hex>`.
  */
 import type { Arg, Command, Id, ScriptIR } from '@opensinnoh/core';
 import type { Movement } from '@opensinnoh/contracts';
-import { COMMANDS, CONDITIONS, DUMMY_SCRIPT, LOCAL_BANK_OPS, MOVEMENT_ACTIONS, SCRIPT_FILES, SCRIPT_RANGES, fileLabelName, memberKind, type CommandSpec } from '../commands.ts';
+import { CONDITIONS, LOCAL_BANK_OPS, PLATINUM_COMMANDS, type CommandSpec, type CommandTable } from '../commands.ts';
 
 /** Readable names (the importer's names table). Every function may return undefined → positional fallback. */
 export interface ScriptNames {
@@ -26,12 +31,17 @@ export interface ScriptNames {
   frontierScene?(scene: number): Id | undefined;
 }
 
-export const fallbackNames = {
-  entry: (file: string, index: number): Id => `platinum:${fileLabelName(file)}/${index}`,
-  text: (bank: number, index: number): Id => `platinum:text/${bank}/${index}`,
-  flag: (flag: number): Id => `platinum:flag/${flag}`,
-  var: (varId: number): Id => `platinum:var/${varId}`,
-};
+/** Positional ids of a base's unnamed entries, texts, flags and vars. */
+export function fallbackNamesOf(table: CommandTable) {
+  return {
+    entry: (file: string, index: number): Id => table.entryLabel(file, index) as Id,
+    text: (bank: number, index: number): Id => `${table.ns}:text/${bank}/${index}` as Id,
+    flag: (flag: number): Id => `${table.ns}:flag/${flag}` as Id,
+    var: (varId: number): Id => `${table.ns}:var/${varId}` as Id,
+  };
+}
+
+export const fallbackNames = fallbackNamesOf(PLATINUM_COMMANDS);
 
 export class ScriptDecodeError extends Error {}
 
@@ -46,6 +56,8 @@ export interface DecodedFile {
 }
 
 interface Ctx {
+  table: CommandTable;
+  fallback: ReturnType<typeof fallbackNamesOf>;
   member: number;
   file: string;
   textBank: number | null;
@@ -78,20 +90,20 @@ export function scriptEntries(bytes: Uint8Array): number[] {
 }
 
 /** Resolves a global script id to (file, entry index, text bank). Id 1–1999 needs the map file. */
-export function resolveScriptId(id: number, mapMember: number | null): { member: number; entry: number; textBank: number | null } {
-  if (id === 0) return { member: DUMMY_SCRIPT.member, entry: 0, textBank: DUMMY_SCRIPT.textBank };
-  for (const r of SCRIPT_RANGES) if (id >= r.base) return { member: r.member, entry: id - r.base, textBank: r.textBank };
+export function resolveScriptId(id: number, mapMember: number | null, table: CommandTable = PLATINUM_COMMANDS): { member: number; entry: number; textBank: number | null } {
+  if (id === 0) return { member: table.dummyScript.member, entry: 0, textBank: table.dummyScript.textBank };
+  for (const r of table.scriptRanges) if (id >= r.base) return { member: r.member, entry: id - r.base, textBank: r.textBank };
   if (mapMember === null) throw new ScriptDecodeError(`script id ${id} needs a map file`);
   return { member: mapMember, entry: id - 1, textBank: null };
 }
 
 function scriptLabel(id: number, ctx: Ctx): Id {
-  const r = resolveScriptId(id, ctx.isMapFile ? ctx.member : null);
-  const file = SCRIPT_FILES[r.member]!;
-  return ctx.names.entry?.(file, r.entry) ?? fallbackNames.entry(file, r.entry);
+  const r = resolveScriptId(id, ctx.isMapFile ? ctx.member : null, ctx.table);
+  const file = ctx.table.scriptFiles[r.member]!;
+  return ctx.names.entry?.(file, r.entry) ?? ctx.fallback.entry(file, r.entry);
 }
 
-const varRef = (v: number, ctx: Ctx): Arg => ({ kind: 'var', id: ctx.names.var?.(v) ?? fallbackNames.var(v) });
+const varRef = (v: number, ctx: Ctx): Arg => ({ kind: 'var', id: ctx.names.var?.(v) ?? ctx.fallback.var(v) });
 
 interface Raw {
   spec: CommandSpec;
@@ -101,9 +113,9 @@ interface Raw {
   values: { type: string; kind?: string; value: number }[];
 }
 
-function decodeAt(bytes: Uint8Array, offset: number): Raw {
+function decodeAt(bytes: Uint8Array, offset: number, table: CommandTable): Raw {
   const opcode = u16(bytes, offset);
-  const spec = COMMANDS[opcode];
+  const spec = table.commands[opcode];
   if (!spec) throw new ScriptDecodeError(`unknown opcode 0x${hex(opcode)} at 0x${hex(offset)}`);
   let o = offset + 2;
   const values: Raw['values'] = [];
@@ -125,7 +137,13 @@ function decodeAt(bytes: Uint8Array, offset: number): Raw {
     return value;
   };
   for (const op of spec.operands) read(op.type, op.kind);
-  if (spec.variable) {
+  if (spec.variable === 'hg_group_connection') {
+    // HeartGold's group connection (pokeheartgold ScrCmd_465): actions 0–1 read a group and a destination var, 2–3 two
+    // var-or-values, 4 and 7 a destination var, 5 a var-or-value, 6 nothing.
+    const kinds = ([['vov', 'var'], ['vov', 'var'], ['vov', 'vov'], ['vov', 'vov'], ['var'], ['vov'], [], ['var']] as const)[values[0]!.value];
+    if (!kinds) throw new ScriptDecodeError(`${spec.name} at 0x${hex(offset)}: unknown action ${values[0]!.value}`);
+    for (const k of kinds) read('u16', k);
+  } else if (spec.variable) {
     const first = values[0]!.value;
     const extra =
       spec.variable === 'field_move'
@@ -154,17 +172,21 @@ function decodeAt(bytes: Uint8Array, offset: number): Raw {
 }
 
 const TERMINATORS = new Set(['end', 'go_to', 'return']);
+/** Ops whose operand is a global script id, decoded as the entry label it runs (HeartGold's RunScript is unused_013). */
+const SCRIPT_ID_OPS = new Set(['call_common_script', 'unused_013']);
 const BRANCHES = new Set(['go_to', 'call', 'go_to_if', 'call_if', 'go_to_if_target_trainer_defeated', 'unused_017', 'unused_018', 'unused_019']);
 
 /** Decodes one script file (a member of scr_seq that holds code, not a level-script table). */
-export function decodeScriptFile(bytes: Uint8Array, opts: { member: number; textBank: number | null; isMapFile: boolean; names?: ScriptNames }): DecodedFile {
-  const file = SCRIPT_FILES[opts.member];
+export function decodeScriptFile(bytes: Uint8Array, opts: { member: number; textBank: number | null; isMapFile: boolean; names?: ScriptNames; table?: CommandTable }): DecodedFile {
+  const table = opts.table ?? PLATINUM_COMMANDS;
+  const file = table.scriptFiles[opts.member];
   if (file === undefined) throw new ScriptDecodeError(`no scr_seq member ${opts.member}`);
-  const ctx: Ctx = { member: opts.member, file, textBank: opts.textBank, isMapFile: opts.isMapFile, names: opts.names ?? {} };
+  const ctx: Ctx = { table, fallback: fallbackNamesOf(table), member: opts.member, file, textBank: opts.textBank, isMapFile: opts.isMapFile, names: opts.names ?? {} };
   const where = (o: number) => `${file} @0x${hex(o)}`;
-  const fname = fileLabelName(file);
+  const fname = table.fileLabel(file);
+  const ns = table.ns;
   const entryOffsets = scriptEntries(bytes);
-  const entries = entryOffsets.map((_, i) => ctx.names.entry?.(file, i) ?? fallbackNames.entry(file, i));
+  const entries = entryOffsets.map((_, i) => ctx.names.entry?.(file, i) ?? ctx.fallback.entry(file, i));
 
   // Pass 1: discover label starts and movement lists.
   const starts = new Set(entryOffsets);
@@ -177,7 +199,7 @@ export function decodeScriptFile(bytes: Uint8Array, opts: { member: number; text
       if (decoded.has(o)) break;
       let raw: Raw;
       try {
-        raw = decodeAt(bytes, o);
+        raw = decodeAt(bytes, o, table);
       } catch (e) {
         throw new ScriptDecodeError(`${where(o)}: ${(e as Error).message}`);
       }
@@ -196,16 +218,22 @@ export function decodeScriptFile(bytes: Uint8Array, opts: { member: number; text
       o = raw.next;
     }
   }
+  // A wrong operand layout desyncs the walk: some branch then lands inside another command's bytes.
+  let end = 0;
+  for (const raw of [...decoded.values()].sort((a, b) => a.offset - b.offset)) {
+    if (raw.offset < end) throw new ScriptDecodeError(`${where(raw.offset)}: ${raw.spec.name} starts inside the command before it`);
+    end = raw.next;
+  }
 
   const labelAt = new Map<number, Id>();
   entryOffsets.forEach((o, i) => labelAt.has(o) || labelAt.set(o, entries[i]!));
-  for (const o of [...starts].sort((a, b) => a - b)) if (!labelAt.has(o)) labelAt.set(o, `platinum:${fname}/off_${hex(o)}`);
-  const movementId = (o: number): Id => `platinum:${fname}/mv_${hex(o)}`;
+  for (const o of [...starts].sort((a, b) => a - b)) if (!labelAt.has(o)) labelAt.set(o, `${ns}:${fname}/off_${hex(o)}` as Id);
+  const movementId = (o: number): Id => `${ns}:${fname}/mv_${hex(o)}` as Id;
 
   const toArgs = (raw: Raw): Arg[] => {
     const args = operandArgs(raw);
     // The script's own text bank, for commands that pick its messages by a runtime number.
-    if (LOCAL_BANK_OPS.has(raw.spec.name) && ctx.textBank !== null) args.push({ kind: 'int', value: ctx.textBank });
+    if ((LOCAL_BANK_OPS.has(raw.spec.name) || raw.spec.localBank) && ctx.textBank !== null) args.push({ kind: 'int', value: ctx.textBank });
     if (raw.spec.name === 'launch_battle_frontier_scene' && ctx.names.frontierScene) {
       const label = ctx.names.frontierScene(raw.values[0]!.value);
       if (!label) throw new ScriptDecodeError(`${where(raw.offset)}: launch_battle_frontier_scene of scene ${raw.values[0]!.value}, which has no script`);
@@ -222,13 +250,13 @@ export function decodeScriptFile(bytes: Uint8Array, opts: { member: number; text
         if (!c) throw new ScriptDecodeError(`${where(raw.offset)}: bad condition ${v.value}`);
         return { kind: 'string', value: c };
       }
-      if (name === 'call_common_script') return { kind: 'label', id: scriptLabel(v.value, ctx) };
+      if (SCRIPT_ID_OPS.has(name)) return { kind: 'label', id: scriptLabel(v.value, ctx) };
       if (v.kind === 'msg') {
         // A map file no map header uses has no known bank.
-        if (ctx.textBank === null) return { kind: 'text', id: `platinum:${fname}/msg_${v.value}` };
-        return { kind: 'text', id: ctx.names.text?.(ctx.textBank, v.value) ?? fallbackNames.text(ctx.textBank, v.value) };
+        if (ctx.textBank === null) return { kind: 'text', id: `${ns}:${fname}/msg_${v.value}` as Id };
+        return { kind: 'text', id: ctx.names.text?.(ctx.textBank, v.value) ?? ctx.fallback.text(ctx.textBank, v.value) };
       }
-      if (v.kind === 'flag') return { kind: 'flag', id: ctx.names.flag?.(v.value) ?? fallbackNames.flag(v.value) };
+      if (v.kind === 'flag') return { kind: 'flag', id: ctx.names.flag?.(v.value) ?? ctx.fallback.flag(v.value) };
       if ((v.kind === 'var' || v.kind === 'vov') && v.value >= 0x4000) return varRef(v.value, ctx);
       return { kind: 'int', value: v.value };
     });
@@ -244,7 +272,7 @@ export function decodeScriptFile(bytes: Uint8Array, opts: { member: number; text
         cmds.push({ op: 'go_to', args: [{ kind: 'label', id: labelAt.get(o)! }] });
         break;
       }
-      const raw = decoded.get(o) ?? decodeAt(bytes, o);
+      const raw = decoded.get(o) ?? decodeAt(bytes, o, table);
       opcodes.set(raw.spec.opcode, (opcodes.get(raw.spec.opcode) ?? 0) + 1);
       cmds.push({ op: raw.spec.name, args: toArgs(raw) });
       if (TERMINATORS.has(raw.spec.name)) break;
@@ -258,19 +286,21 @@ export function decodeScriptFile(bytes: Uint8Array, opts: { member: number; text
     if (labelAt.get(o) !== id) labels[id] = [{ op: 'go_to', args: [{ kind: 'label', id: labelAt.get(o)! }] }];
   });
 
-  const movements = [...movementOffsets].sort((a, b) => a - b).map((o) => ({ id: movementId(o), steps: decodeMovement(bytes, o, where(o)) }));
+  const movements = [...movementOffsets].sort((a, b) => a - b).map((o) => ({ id: movementId(o), steps: decodeMovement(bytes, o, where(o), table) }));
   return { ir: { labels }, movements, entries, instructions: [...opcodes.values()].reduce((a, b) => a + b, 0), opcodes };
 }
 
 /** Movement list: {u16 action, u16 count} until action 0xFE. */
-export function decodeMovement(bytes: Uint8Array, offset: number, where = `@0x${hex(offset)}`): Movement['steps'] {
+export function decodeMovement(bytes: Uint8Array, offset: number, where = `@0x${hex(offset)}`, table: CommandTable = PLATINUM_COMMANDS): Movement['steps'] {
   const steps: Movement['steps'] = [];
   for (let o = offset; ; o += 4) {
     const action = u16(bytes, o);
     if (action === 0xfe) return steps;
-    const op = MOVEMENT_ACTIONS[action];
+    const op = table.movementActions[action];
     if (!op) throw new ScriptDecodeError(`${where}: unknown movement action ${action}`);
-    steps.push({ op, count: u16(bytes, o + 2) });
+    // A count of 0 runs the action once, as 1 does: the movement task counts up after each run, then compares
+    // (Platinum MovementAnimation_Increment). HeartGold's scripts use it (`PauseAnimation 0`); Platinum's do not.
+    steps.push({ op, count: Math.max(1, u16(bytes, o + 2)) });
   }
 }
 
@@ -283,8 +313,8 @@ export interface DecodedInitScripts {
   onFrame: { var: Id; value: number | { var: Id }; label: Id }[];
 }
 
-export function decodeInitScripts(bytes: Uint8Array, mapMember: number, names: ScriptNames = {}): DecodedInitScripts {
-  const ctx: Ctx = { member: mapMember, file: SCRIPT_FILES[mapMember]!, textBank: null, isMapFile: true, names };
+export function decodeInitScripts(bytes: Uint8Array, mapMember: number, names: ScriptNames = {}, table: CommandTable = PLATINUM_COMMANDS): DecodedInitScripts {
+  const ctx: Ctx = { table, fallback: fallbackNamesOf(table), member: mapMember, file: table.scriptFiles[mapMember]!, textBank: null, isMapFile: true, names };
   const out: DecodedInitScripts = { onFrame: [] };
   const fixed = { 2: 'onTransition', 3: 'onResume', 4: 'onLoad' } as const;
   for (let o = 0; ; o += 5) {
@@ -297,8 +327,8 @@ export function decodeInitScripts(bytes: Uint8Array, mapMember: number, names: S
         const v = u16(bytes, t);
         const cmp = u16(bytes, t + 2);
         out.onFrame.push({
-          var: names.var?.(v) ?? fallbackNames.var(v),
-          value: cmp >= 0x4000 ? { var: names.var?.(cmp) ?? fallbackNames.var(cmp) } : cmp,
+          var: names.var?.(v) ?? ctx.fallback.var(v),
+          value: cmp >= 0x4000 ? { var: names.var?.(cmp) ?? ctx.fallback.var(cmp) } : cmp,
           label: scriptLabel(u16(bytes, t + 4), ctx),
         });
         t += 6;
@@ -318,6 +348,8 @@ export interface DecodeAllInput {
   /** scr_seq member → text bank of the map scripts that use it (from map headers). */
   mapTextBanks: ReadonlyMap<number, number>;
   names?: ScriptNames;
+  /** The base's command table (default Platinum's). */
+  table?: CommandTable;
 }
 
 export interface DecodeAllResult {
@@ -333,17 +365,18 @@ export interface DecodeAllResult {
  * Level-script members are skipped here; decode them per map with `decodeInitScripts`.
  */
 export function decodeScripts(input: DecodeAllInput): DecodeAllResult {
-  const globalBanks = new Map<number, number>([[DUMMY_SCRIPT.member, DUMMY_SCRIPT.textBank], ...SCRIPT_RANGES.map((r) => [r.member, r.textBank] as const)]);
+  const table = input.table ?? PLATINUM_COMMANDS;
+  const globalBanks = new Map<number, number>([[table.dummyScript.member, table.dummyScript.textBank], ...table.scriptRanges.map((r) => [r.member, r.textBank] as const)]);
   const labels: Record<Id, Command[]> = {};
   const movements: Movement[] = [];
   const opcodes = new Map<number, number>();
   let files = 0;
   let instructions = 0;
   input.members.forEach((bytes, member) => {
-    if (memberKind(member) !== 'script') return;
+    if (table.memberKind(member) !== 'script') return;
     const isMapFile = !globalBanks.has(member);
     const textBank = globalBanks.get(member) ?? input.mapTextBanks.get(member) ?? null;
-    const d = decodeScriptFile(bytes, { member, textBank, isMapFile, ...(input.names ? { names: input.names } : {}) });
+    const d = decodeScriptFile(bytes, { member, textBank, isMapFile, table, ...(input.names ? { names: input.names } : {}) });
     for (const [id, cmds] of Object.entries(d.ir.labels)) {
       if (labels[id as Id]) throw new ScriptDecodeError(`duplicate label ${id}`);
       labels[id as Id] = cmds;

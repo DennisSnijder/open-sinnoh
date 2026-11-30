@@ -2,8 +2,10 @@
  * The HeartGold base pack (docs/research/heartgold-1.md, milestone H1): the player's HeartGold US 1.0 ROM as the base
  * game `heartgold`. H1 imports the field: every map header, matrix, land chunk, area, light, camera, prop, event and
  * overworld sprite, the text banks, the sound archive and the message font, and a `NewGame` record that starts outdoors
- * in New Bark Town. No scripts yet (H2): objects keep their native script ids (`ObjectEvent.script`), and background and
- * coordinate events, map scripts and tile interactions wait for them. No Platinum systems: the record has none of their
+ * in New Bark Town. H2 adds the scripts: every script file decoded with HeartGold's command table (vm `decodeScripts`,
+ * `HEARTGOLD_COMMANDS`) into the pack's labels and movements. The events do not run them yet: objects keep their native
+ * script ids (`ObjectEvent.script`), and background and coordinate events, map scripts and tile interactions wait for
+ * the story (H2's new-game lane). No Platinum systems: the record has none of their
  * tables. Readers are Platinum's where the formats match (matrices, events, BDHC, textures, text, SDAT); the changed ones
  * are in hgss/formats.ts.
  *
@@ -35,6 +37,9 @@ import { importHgssBattleAnims } from './battle-anim.ts';
 import { Sheets } from '../ui2d/sheets.ts';
 import { importHgssSprites } from './sprites.ts';
 import { HEARTGOLD_BACKGROUNDS, importHgssBattleArt } from './battle-art.ts';
+import { importHgssIntroArt } from './intro.ts';
+import { importHgssTitle } from './title.ts';
+import { decodeScripts, HEARTGOLD_COMMANDS } from '@opensinnoh/vm';
 
 export class HeartGoldImportError extends Error {}
 
@@ -106,7 +111,8 @@ const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || 
 /** MAP_NEW_BARK and its houses (the slice and the new game). */
 const NEW_BARK_ZONES = /^MAP_NEW_BARK/;
 const MAP_NEW_BARK = 'MAP_NEW_BARK';
-const MAP_PLAYER_HOUSE_1F = 'MAP_NEW_BARK_PLAYER_HOUSE_1F';
+/** Where Oak's intro leaves the player (location_backup.c sLocation_PlayerRoom): the bedroom, (6, 6), facing south. */
+const PLAYER_ROOM = { zone: 'MAP_NEW_BARK_PLAYER_HOUSE_2F', x: 6, z: 6 };
 /** The location names (msg_0279, indexed by map section; message_format.c). */
 const LOCATION_BANK = 279;
 /** The PC boxes' default names (msg_0024 messages 6–23; NUM_BOXES 18). */
@@ -126,7 +132,7 @@ const POCKETS: NewGame['pockets'] = [
   { name: 'battle_items', size: 30, max: 999, sorted: false },
   { name: 'key_items', size: 50, max: 999, sorted: false },
 ];
-/** The default names (OpenSinnoh's: Oak's intro, which asks for them, comes in H2). */
+/** The default names (OpenSinnoh's): the player's when the naming keyboard is left empty; the rival is named in Elm's lab. */
 const DEFAULT_NAMES = { player: 'Ethan', rival: 'Silver' };
 /** pokeheartgold enum MapType: 1 city/town, 2 route, 3 cave, 4 interior, 5 Pokémon Center (unused). */
 const MAP_TYPES: Record<number, Zone['mapType']> = { 1: 'town', 2: 'outdoors', 3: 'cave', 4: 'indoors', 5: 'indoors' };
@@ -413,6 +419,14 @@ export async function importHeartGold(
     };
   });
   onProgress('zones', zones.length, zones.length);
+  // --- scripts: every script file (map files with their map's bank), names from hgss-names.json ---
+  onProgress('scripts', 0, 1);
+  const scriptMembers = readNarc(fs.file(PATHS.scripts));
+  if (scriptMembers.length !== HEARTGOLD_COMMANDS.scriptFiles.length || HEARTGOLD_COMMANDS.scriptFiles.some((f, m) => f !== names.file.scripts[m])) throw new HeartGoldImportError('the vm command table and hgss-names.json disagree on scr_seq file names');
+  const mapTextBanks = new Map<number, number>();
+  for (const h of headers) if (!mapTextBanks.has(h.scripts)) mapTextBanks.set(h.scripts, h.textBank);
+  const decoded = decodeScripts({ members: scriptMembers, mapTextBanks, table: HEARTGOLD_COMMANDS, names: { text: (b, m) => names.text(b, m), flag: needFlag, var: needVar } });
+  onProgress('scripts', 1, 1);
   const weathers: Weather[] = [...weatherValues].sort((a, b) => a - b).map((v) => {
     const name = names.weatherNames.get(v)?.replace(/^WEATHER_/, '') ?? String(v);
     if (v !== 0) unknown('weather-effects', `weather ${v} (${name}): its effects are not read yet`);
@@ -616,20 +630,18 @@ export async function importHeartGold(
     if (!sprites.some((s) => s.id === id && !('model' in s))) throw new HeartGoldImportError(`player sprite ${name} did not convert`);
     return id;
   };
-  // The new game starts outdoors in New Bark, on the tile south of the player's house door, facing down.
-  const newBark = zoneIndex(MAP_NEW_BARK);
-  const door = zones[newBark]!.events.warps.find((w) => w.toZone === names.zone(zoneIndex(MAP_PLAYER_HOUSE_1F)));
-  if (!door) throw new HeartGoldImportError(`${MAP_NEW_BARK} has no warp into ${MAP_PLAYER_HOUSE_1F}`);
+  // The new game starts in the player's bedroom, where Oak's intro leaves the player.
+  const room = zoneIndex(PLAYER_ROOM.zone);
   const newGame: NewGame = {
     id: asId(`${ns}:NEW_GAME`),
-    zone: names.zone(newBark),
-    x: door.x,
-    z: door.z + 1,
+    zone: names.zone(room),
+    x: PLAYER_ROOM.x,
+    z: PLAYER_ROOM.z,
     facing: 'down',
     money: 3000,
     names: { ...DEFAULT_NAMES },
     gender: 'male',
-    intro: 'none',
+    intro: 'oak',
     playerSprite: { male: spriteOf(PLAYER_SPRITES.walk.male), female: spriteOf(PLAYER_SPRITES.walk.female) },
     playerCycleSprite: { male: spriteOf(PLAYER_SPRITES.cycle.male), female: spriteOf(PLAYER_SPRITES.cycle.female) },
     playerSurfSprite: { male: spriteOf(PLAYER_SPRITES.surf.male), female: spriteOf(PLAYER_SPRITES.surf.female) },
@@ -642,7 +654,15 @@ export async function importHeartGold(
     pokeBall: battle.pokeBall,
     premierBall: battle.premierBall,
   };
-  const titleScreen: TitleScreen = { id: asId(`${ns}:TITLE_SCREEN`) };
+  // --- the title and Oak's intro ---
+  const title = importHgssTitle(fs, ns);
+  for (const [p, b] of title.assets) assets.set(p, b);
+  if (!sound.sequences.some((q) => q.id === title.titleScreen.music)) throw new HeartGoldImportError(`the title's music ${title.titleScreen.music} is not in the sound archive`);
+  unknown('title', `${title.titleScreen.cry}'s cry: no cries yet (H3)`);
+  const sheets = new Sheets(ns);
+  importHgssIntroArt(fs, sheets);
+  for (const [p, b] of sheets.assets) assets.set(p, b);
+  const titleScreen: TitleScreen = title.titleScreen;
 
   const registries = {
     zones,
@@ -654,7 +674,7 @@ export async function importHeartGold(
     tileBehaviors,
     props,
     cameras,
-    models: [...land.models, ...build.models],
+    models: [...land.models, ...build.models, ...title.models],
     textureAnimations: [...land.textureAnimations, ...build.textureAnimations],
     sprites,
     fonts: [font.record],
@@ -670,7 +690,7 @@ export async function importHeartGold(
     trainers,
     encounters: battle.encounters,
     aiScripts: battle.aiScripts,
-    ui2d: [...animSheets.records, ...battleArt.ui2d],
+    ui2d: [...animSheets.records, ...battleArt.ui2d, ...sheets.records],
     pokemonSprites: battleArt.pokemonSprites,
     trainerSprites: battleArt.trainerSprites,
     battleBackgrounds: battleArt.battleBackgrounds,
@@ -681,6 +701,7 @@ export async function importHeartGold(
     flags,
     vars,
     newGame: [newGame],
+    movements: decoded.movements,
     titleScreens: [titleScreen],
     sequences: sound.sequences,
     soundBanks: sound.soundBanks,
@@ -690,7 +711,7 @@ export async function importHeartGold(
   const pack: PackData = {
     manifest: { ...HEARTGOLD_MANIFEST, dependencies: {}, loadAfter: [] },
     registries: registries as unknown as Record<string, RegistryRecord[]>,
-    scripts: { labels: {} },
+    scripts: decoded.ir,
     patches: [],
     remove: [],
     provenance: 'rom-derived',
@@ -700,6 +721,7 @@ export async function importHeartGold(
   counts.objects = zones.reduce((n, z) => n + z.events.objects.length, 0);
   counts.warps = zones.reduce((n, z) => n + z.events.warps.length, 0);
   counts.assets = assets.size;
+  counts.labels = Object.keys(decoded.ir.labels).length;
   return { pack, assets, report: { rom: supported.id, counts, unknowns, ms: Date.now() - start } };
 }
 

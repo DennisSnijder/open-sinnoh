@@ -166,6 +166,7 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
     case 'credits':
       return { kind: 'scene', root: credits(d, v) };
     case 'rowan-intro':
+    case 'oak-intro':
       return { kind: 'scene', root: rowanIntro(d, v) };
     case 'move-reminder':
       return { kind: 'sheet', root: moveReminder(d, v) };

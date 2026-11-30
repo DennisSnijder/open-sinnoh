@@ -120,13 +120,16 @@ Lantern of Mossbrook*, played from the ROM page.
   - Done: **H1, New Bark Town.** The HeartGold US ROM imports as the base `heartgold`; the app asks which game to play
     when two are imported; New Bark and its houses walk with their map, collision, doors, NPCs and day and night music.
     A preview behind `?heartgold` until it is playable.
+  - H2, the scripts and the new game. Done: the VM half. HeartGold's command table (853 opcodes, 522 on shared
+    Platinum ops), all 965 script files decode cleanly into the base pack, and `opensinnoh coverage` runs per base.
+    The screens: HeartGold's title (Ho-Oh, its sparkles and the camera's flight) and Oak's intro to the bedroom. Next:
+    wiring the events and running the new-game story (the starter, Route 29: `hg-cp1`).
   - In progress: **H3, battles.** Done: the battle records (species, moves, items with icons, the 738 trainers with the
     gender and ability override, the encounter tables with Rock Smash, the radio and swarm slots) and headless battles
     on them, all 745 of its battle strings paired; the battle scene from HeartGold's art (backdrops by the zone header,
     platforms, healthboxes, the command card's buttons, Pokémon, trainers and thrown balls), its battle, victory and
     eyes-meet music, its trainer AI, and its move animations (463 of 468; five use HeartGold's own commands and play
     the generic hit, counted). Next: `hg-cp2`, the caught ball's stars, the window frames, Kanto's battle music.
-  - Next: H2, the scripts and the new game (Oak's intro, the starter).
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
 - **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the

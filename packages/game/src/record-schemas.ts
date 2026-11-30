@@ -18,6 +18,9 @@ const titleModel = obj({
   scroll: opt(arr(obj({ material: str(), frames: int(1), translateS: union(num, arr(num)), translateT: union(num, arr(num)) }))),
   camera: obj({ position: vec3, target: vec3, fovY: num, near: num, far: num }),
   lights: arr(obj({ direction: vec3, color: tuple(num, num, num) })),
+  path: opt(obj({ speed: num, legs: arr(obj({ hold: int(0), to: vec3 })) }, (v) => ((v.legs as unknown[]).length && (v.speed as number) > 0 ? undefined : 'path: needs legs and a positive speed'))),
+  still: opt(lit(true)),
+  patterns: opt(arr(obj({ material: str(), frames: int(1), keys: arr(obj({ frame: int(0), image: ref('assets') })) }))),
 });
 const shipTrack = union(num, arr(num));
 const shipScene = obj({
@@ -1080,7 +1083,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     doubleExclamationSprite: opt(ref('sprites')),
     pockets: arr(pocket),
     boxNames: arr(ref('texts')),
-    intro: opt(lit('none')),
+    intro: opt(lit('none', 'oak')),
     pokeBall: opt(ref('items')),
     premierBall: opt(ref('items')),
     healMachine: opt(obj({ machine: ref('props'), ball: ref('props'), hallOfFame: opt(ref('props')), screen: opt(ref('props')) })),
@@ -1254,6 +1257,9 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     id,
     model: opt(titleModel),
     background: opt(titleModel),
+    effects: opt(arr(titleModel)),
+    music: opt(ref('sequences')),
+    cry: opt(str()),
   }),
   ui2d: obj(
     {

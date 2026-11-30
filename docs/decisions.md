@@ -148,11 +148,31 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `repelWoreOff`, `hatchEgg`, `gameRecords`: contracts 0.58.0), and Platinum's field systems (system vars by Platinum's
   numbers) are off for it.
 - **HeartGold before its scripts** (H1): objects keep their native script id (`ObjectEvent.script`); talking to one
-  logs once and counts (`script:not-decoded`), bg and coord events, map scripts and tile interactions wait for H2. The
+  logs once and counts (`script:not-decoded`), bg and coord events, map scripts and tile interactions wait for H2.
+  H2's VM half (`heartgold-3`) writes every script file into the pack's labels and movements; the events stay unwired
+  until the story lane runs them, so H1's field behaves as before. The ids the field starts by number (trainers and the
+  approaching trainer, hidden and visible items, field moves, the new game) are in HeartGold's table (`scriptIds`). The
   new game's flags come from its init script (scr_seq_0149, a straight list of SetFlag: read by a tiny reader that
-  fails on anything else), so the people scenes hide start hidden. NEW GAME starts at once (`NewGame.intro: 'none'`)
-  until Oak's intro (H2). Sequences carry no `sourceIndex`: the engine plays its own sounds by Platinum's numbers,
+  fails on anything else), so the people scenes hide start hidden. Sequences carry no `sourceIndex`: the engine plays its own sounds by Platinum's numbers,
   which mean other HeartGold sounds, so those lookups miss (logged, counted) instead of playing the wrong sound.
+- **HeartGold's title and Oak's intro** (H2's screens): one full-bleed screen each, as Platinum's. The title is Ho-Oh's
+  scene (its sky is part of the model), its sparkles as `TitleScreen.effects`, and the camera's looped flight
+  (`TitleModel.path`, the decomp's script: hold, then 5 units a frame per axis); the model is drawn at the origin with
+  the DS's (30, 95, 0) moved into the camera. Our wordmark replaces the logo, as on Platinum. Ho-Oh blends nodes (SBC
+  NODEMIX), so g3d reads the envelope table and writes weighted glTF skins at the DS's rest pose; Platinum's models have
+  none, so its import is unchanged. The sparkles twinkle (`TitleModel.patterns`). The pattern and colours the DS binds
+  to Ho-Oh name only the sparkles' materials, so they change nothing there and are left out (the importer checks it).
+  Ho-Oh's cry waits for the cries (H3; in the report).
+  The camera is the DS's (its position, target and 32° view; landscape shows 1.3× its field), so Ho-Oh fills the frame as
+  it fills the DS's lower screen, and its wings pass behind the wordmark (the DS shows its logo on the other screen).
+  The wordmark is drawn above the 3D, as on Platinum: the HeartGold spec checks it is whole and on top at six moments
+  of the flight and logs how much of its box Ho-Oh's body covers.
+- **Oak's intro** (`NewGame.intro: 'oak'`, menus `oak-intro.ts`): a headless model beside Rowan's, drawn by the same
+  scene with the base's `intro/*` sheets. On one screen: no CONTROL INFO (as Rowan's), the topic menu and YES/NO are
+  choice windows, the gender's two frames replace Oak (the DS's lower screen), and Marill is its OBJ sprite with its
+  animations. The time of day's words read the device's clock. HeartGold's NO to "Your name is …?" goes back to the
+  gender, as on the DS; the rival is named in Elm's lab (H2's scripts), so the intro returns the default. No intro skip
+  (Rowan's skips to his own gender question). The new game starts where the DS leaves the player: the bedroom, (6, 6).
 - **HeartGold speaks Platinum's menu names** (H1): the menus ask the base for Platinum's message names. hgss-names.json
   pairs each name with the HeartGold message whose English text is the same in both decomps (925 of 1,281, ids only);
   OpenSinnoh's own option words are reused; the rest (Platinum-only systems, reworded options) are empty texts, listed
@@ -289,6 +309,25 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   script that opens an app), when the start menu's Pokédex, party, bag, trainer card or options close back to it
   (StartMenu_Exit* → FieldSystem_StartFieldMap; SAVE runs over the field), before a field move or item those started,
   and after a battle. The field itself stays up; only the scripts and the dynamic features run again.
+- **One op vocabulary, one decode table per base** (HeartGold, H2): `CommandTable` (vm `commands.ts`) holds a base's
+  opcodes, operand layouts, movement actions, script files, script id ranges and id stems; decoding takes one (default
+  Platinum's, whose output is unchanged byte for byte). HeartGold's 853 opcodes (`hgss-commands.json`, generated from
+  pokeheartgold) put 522 on a Platinum op name: an alias in `tools/hgss-aliases.ts` exists only where both decomp
+  handlers were read and do the same thing, and the generator then decodes with the Platinum op's operands and fails
+  when the layouts differ. The other 331 get their handler's name (`menu_item_add`), `hg_cmd_NNN` when unnamed, or
+  `hg_<name>` when that name is a Platinum op that does something else (`hg_play_cry` reads a cry pattern). A wrong
+  alias would run the wrong behaviour silently, a missing one only leaves a logged no-op, so doubt means no alias.
+- **Shared on purpose, with known differences** (HeartGold): `wait_button`, `apply_movement`, `lock_all`,
+  `lock_object`, `release_object`, `face_player` and `lock_last_talked` differ from Platinum's only in HeartGold's
+  following Pokémon (object 253: a no-op when absent, let finish its step) and Platinum's X-opens-the-menu case; the
+  shared handlers take those cases when HeartGold's follower runs scripts.
+- **HeartGold's ids are the decomp's labels:** entries `heartgold:scr_seq_T20_000`, internal targets
+  `heartgold:scr_seq_T20/off_<hex>` (the file's suffix, or its number when it has none), so a mod names them as the
+  decomp does. `RunScript` (`unused_013`) takes a script id like `call_common_script` and decodes to its label.
+- **A movement count of 0 runs once**, as 1 does (the movement task counts up after each run, then compares):
+  HeartGold's scripts use it, Platinum's do not, and the contract keeps counts ≥ 1.
+- **The decoder fails on a desynced file:** a command that starts inside the one before it (a wrong operand layout
+  sends a branch there) throws, so "every file decodes" means every path ends cleanly.
 - **Choices where the decomp is undefined** throw rather than guess (for example AI commands that never
   advance, an unknown operand).
 - **Link commands answer "no connection".** Field link stubs return 0 or a cancelled connection; the frontier's link and

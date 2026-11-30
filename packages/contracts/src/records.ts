@@ -1189,9 +1189,10 @@ export interface NewGame {
   boxNames: Id[];
   /**
    * 0.58.0. NEW GAME's intro: absent, Rowan's (packages/menus `createRowanIntro`, the base's `RowanIntro_Text_*`);
-   * `none`, the game starts at once with `names` and `gender` (HeartGold until H2 brings Oak's intro).
+   * `none`, the game starts at once with `names` and `gender`. 0.59.0: `oak`, Oak's intro (HeartGold; packages/menus
+   * `createOakIntro`, the base's `msg_0219_*` messages and `intro/*` sheets), naming the player only.
    */
-  intro?: 'none';
+  intro?: 'none' | 'oak';
   /**
    * The ball of gift and trainer Pokémon (decomp ITEM_POKE_BALL). 0.58.0: optional, for a base without items yet
    * (HeartGold until H3); `pokeBallOf` fails loudly where one is needed.
@@ -1448,6 +1449,12 @@ export interface TitleScreen {
   model?: TitleModel;
   /** A 3D scene drawn behind the model with its own camera, filling the frame (Platinum: the intro's portal). */
   background?: TitleModel;
+  /** 0.59.0. More models drawn with the model, in its frame and depth (HeartGold: Ho-Oh's sparkles). */
+  effects?: TitleModel[];
+  /** 0.59.0. The title's music (a `sequences` id); absent: SEQ_TITLE01 by source number (Platinum's). */
+  music?: Id;
+  /** 0.59.0. The species whose cry plays on A or Start; absent: the base's SPECIES_GIRATINA (Platinum's). */
+  cry?: Id;
 }
 
 export interface TitleModel {
@@ -1462,6 +1469,16 @@ export interface TitleModel {
   scroll?: { material: string; frames: number; translateS: number[] | number; translateT: number[] | number }[];
   /** Perspective camera in world units. */
   camera: { position: [number, number, number]; target: [number, number, number]; fovY: number; near: number; far: number };
+  /**
+   * 0.59.0. The camera's flight, looped (HeartGold: TitleScreenAnim_GetCameraNextPosition): from `camera.position` it
+   * holds `hold` frames, then moves `speed` world units a frame on each axis until it is within one unit of `to`,
+   * then the next leg; after the last, the first again. The target stays.
+   */
+  path?: { speed: number; legs: { hold: number; to: [number, number, number] }[] };
+  /** 0.59.0. Drawn where it is, without the title's hover (the model flies by its own clip). */
+  still?: true;
+  /** 0.59.0. Texture patterns by glTF material name (DS BTP0): from each key's frame on, its image is the material's texture. */
+  patterns?: { material: string; frames: number; keys: { frame: number; image: AssetRef }[] }[];
   /** DS lights (world-space directions, 0..1 colours), up to 4. */
   lights: { direction: [number, number, number]; color: [number, number, number] }[];
 }

@@ -375,6 +375,43 @@ describe('rigidly skinned shapes (MTX_RESTORE in the display list)', () => {
   });
 });
 
+describe('envelope-skinned shapes (SBC NODEMIX)', () => {
+  const fx = (v: number) => ({ u32: Math.round(v * 4096) >>> 0 });
+  // A vertex restored from slot 2, which NODEMIX filled with node 0 (slot 0) and node 1 (slot 1), weights 64 and 192 of 256.
+  const dl = packDisplayList([[0x14, 2], gx.begin(0), gx.vtx16(1, 0, 0), gx.vtx16(0, 1, 0), gx.vtx16(0, 0, 1), gx.end()]);
+  const spec = (inverse1: number[]): ModelSpec => ({
+    name: 'env',
+    numVertex: 3,
+    nodes: [{ name: 'root' }, { name: 'arm', flag: 0x0002 | 0x0004, data: [fx(10), fx(0), fx(0)] }],
+    materials: [{ name: 'm' }],
+    shapes: [{ name: 's', dl }],
+    sbc: [SBC.NODEDESC | 0x20, 0, 0, 0, 0, SBC.NODEDESC | 0x20, 1, 0, 0, 1, SBC.NODEMIX, 2, 2, 0, 0, 64, 1, 1, 192, SBC.MAT, 0, SBC.SHP, 0, SBC.RET],
+    inverseBinds: [[1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], inverse1],
+  });
+
+  it('keeps the weights and moves the vertices by the blended matrix at rest', () => {
+    // The arm's inverse bind undoes its translation: at rest the blend is the identity.
+    const [model] = readModels(writeBmd0([spec([1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, 0])]));
+    expect(model!.draws[0]!.stack![2]).toEqual([{ node: 0, weight: 0.25 }, { node: 1, weight: 0.75 }]);
+    const g = modelToGltf(model!).gltf as GltfJson;
+    const prim = g.meshes[g.nodes.find((n) => n.name === 'env-skinned')!.mesh!]!.primitives[0]!;
+    expect(round(accessor(g, prim.attributes.POSITION!))).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    expect(accessor(g, prim.attributes.JOINTS_0!).slice(0, 4)).toEqual([0, 1, 0, 0]);
+    expect(accessor(g, prim.attributes.WEIGHTS_0!).slice(0, 4)).toEqual([0.25, 0.75, 0, 0]);
+    // An inverse bind that is not the node's: the vertex moves by the blend, as the DS draws it at rest.
+    const [shifted] = readModels(writeBmd0([spec([1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 0])]));
+    const gs = modelToGltf(shifted!).gltf as GltfJson;
+    const ps = gs.meshes[gs.nodes.find((n) => n.name === 'env-skinned')!.mesh!]!.primitives[0]!;
+    expect(round(accessor(gs, ps.attributes.POSITION!)).slice(0, 3)).toEqual([4, 0, 0]);
+  });
+
+  it('fails loudly on a term whose slot holds another node, and on weights that do not sum to 256', () => {
+    const bad = (sbc: number[]) => () => readModels(writeBmd0([{ ...spec([1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, 0]), sbc }]));
+    expect(bad([SBC.NODEDESC | 0x20, 0, 0, 0, 0, SBC.NODEDESC | 0x20, 1, 0, 0, 1, SBC.NODEMIX, 2, 1, 0, 1, 255, SBC.RET])).toThrow(/reads slot 0/);
+    expect(bad([SBC.NODEDESC | 0x20, 0, 0, 0, 0, SBC.NODEDESC | 0x20, 1, 0, 0, 1, SBC.NODEMIX, 2, 1, 0, 0, 200, SBC.RET])).toThrow(/sum to 200/);
+  });
+});
+
 describe('JNT0 basis-table rotations (rot5)', () => {
   /** Packs two unit rows (the sixth value split over the low bits) like the ROM's rot5 table. */
   const pack5 = (v: number[]): number[] => {

@@ -1,5 +1,6 @@
 /**
- * Rowan's intro and the setup before it (contracts `RowanIntroView`; packages/menus rowan-intro.ts and
+ * Rowan's intro, Oak's (`OakIntroView`: HeartGold's, the same scene with Marill's sprite and no touch screen) and the
+ * setup before them (contracts `RowanIntroView`; packages/menus rowan-intro.ts, oak-intro.ts and
  * title/setup.ts own the timing): one 256×192 DS screen on a canvas at a whole number of device pixels per DS
  * pixel, as large as fits but at most `MAX_SCALE` CSS px per DS pixel, centred on black (full width on phones).
  * The message box, the choice windows (the ROM's frames) and ADVENTURE INFO's text are DOM at their DS places;
@@ -7,7 +8,7 @@
  * backdrop (BG3), the people (BG1, BG2) at their opacity, the flash toward white, the Pokémon (BG2, not flashed),
  * then the master brightness over everything. Packs without the art (the fixture) get plain stand-ins.
  */
-import type { RowanIntroView, Ui2dSheet } from '@opensinnoh/contracts';
+import type { OakIntroView, RowanIntroView, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { capFlash } from '@opensinnoh/render/flash';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
@@ -84,7 +85,7 @@ class IntroScene {
   private readonly flash = el('div', 'intro-flash');
   private readonly bands = new Map<string, string[]>();
   private boxesKey = '';
-  private last: { d: DrawContext; v: RowanIntroView } | null = null;
+  private last: { d: DrawContext; v: IntroView } | null = null;
 
   constructor(private readonly art: Art) {
     this.canvas.width = W;
@@ -145,7 +146,7 @@ class IntroScene {
     return ctx.size ?? { width: innerWidth, height: innerHeight };
   }
 
-  draw(ctx: DrawContext, v: RowanIntroView): void {
+  draw(ctx: DrawContext, v: IntroView): void {
     this.last = { d: ctx, v };
     const size = this.room(ctx);
     const k = introScale(size.width, size.height, devicePixelRatio || 1);
@@ -159,10 +160,11 @@ class IntroScene {
     g.globalAlpha = 1;
     g.clearRect(0, 0, W, H);
     // Packs without the art get a plain stand-in colour, also viewport-wide.
-    const standIn = v.screen !== 'touch' && v.backdrop && !this.art.sheet('intro/backdrops') ? (v.backdrop === 'plain' ? '#e8e0a8' : '#9cc8f0') : null;
-    const bands = standIn ?? (v.screen !== 'touch' && v.backdrop ? this.gradient(v.backdrop, k) : null);
+    const touch = v.app === 'rowan-intro' && v.screen === 'touch';
+    const standIn = !touch && v.backdrop && !this.art.sheet('intro/backdrops') ? (v.backdrop === 'adventure' ? '#9cc8f0' : '#e8e0a8') : null;
+    const bands = standIn ?? (!touch && v.backdrop ? this.gradient(v.backdrop, k) : null);
     this.root.style.background = bands ?? '';
-    if (v.screen === 'touch') {
+    if (v.app === 'rowan-intro' && v.screen === 'touch') {
       if (!this.drawCell('intro/ball', 'screen', 0, 0)) this.standInBall();
       if (v.ball && this.art.sheet('intro/ball')) this.drawCell('intro/ball', v.ball, 0, 0);
     } else {
@@ -186,7 +188,8 @@ class IntroScene {
       g.fillRect(0, 0, W, H);
       g.globalAlpha = 1;
     }
-    if (v.pokemon) this.drawPokemon(d, v.pokemon);
+    if (v.app === 'rowan-intro' && v.pokemon) this.drawPokemon(d, v.pokemon);
+    if (v.app === 'oak-intro' && v.marill) this.drawMarill(v.marill);
     this.shade.style.opacity = String(-v.brightness / 16);
     this.drawBoxes(d, v);
   }
@@ -211,6 +214,37 @@ class IntroScene {
     this.g.globalAlpha = 1;
   }
 
+  /** Marill's sprite: its animation frame's cell at the sprite's place (moved, scaled and turned about its origin), whitened. */
+  private drawMarill(m: NonNullable<OakIntroView['marill']>): void {
+    const sheet = this.art.sheet('intro/marill');
+    const f = sheet?.animations?.[m.anim]?.frames[m.frame];
+    if (!sheet || !f) throw new Error(`ui: intro/marill has no animation ${m.anim} frame ${m.frame}`);
+    const img = this.image(sheet.atlas);
+    if (!img) return;
+    const c = sheet.cells[f.cell]!;
+    const g = this.g;
+    const s = this.scratch;
+    if (s.width < c.w || s.height < c.h) [s.width, s.height] = [Math.max(s.width, c.w), Math.max(s.height, c.h)];
+    const sc = s.getContext('2d')!;
+    sc.globalCompositeOperation = 'source-over';
+    sc.globalAlpha = 1;
+    sc.clearRect(0, 0, s.width, s.height);
+    sc.drawImage(img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+    if (m.white) {
+      sc.globalCompositeOperation = 'source-atop';
+      sc.globalAlpha = m.white / 16;
+      sc.fillStyle = '#fff';
+      sc.fillRect(0, 0, c.w, c.h);
+    }
+    g.save();
+    g.globalAlpha = m.alpha / 16;
+    g.translate(m.x + (f.dx ?? 0), m.y + (f.dy ?? 0));
+    if (f.rotation) g.rotate(f.rotation * 2 * Math.PI);
+    g.scale(f.scaleX ?? 1, f.scaleY ?? 1);
+    g.drawImage(s, 0, 0, c.w, c.h, -c.ox, -c.oy, c.w, c.h);
+    g.restore();
+  }
+
   private standInBall(): void {
     const g = this.g;
     g.fillStyle = '#e8e0a8';
@@ -233,8 +267,9 @@ class IntroScene {
     g.fill();
   }
 
-  private drawBoxes(d: DrawContext, v: RowanIntroView): void {
-    const key = JSON.stringify([v.message, v.menu, v.block, v.screen, v.ball !== null, v.gender, v.gender ? v.layers.map((l) => [l.cell, l.x]) : null, d.scale, d.frame]);
+  private drawBoxes(d: DrawContext, v: IntroView): void {
+    const ball = v.app === 'rowan-intro' && v.screen === 'touch' && v.ball !== null;
+    const key = JSON.stringify([v.message, v.menu, v.block, ball, v.gender, v.gender ? v.layers.map((l) => [l.cell, l.x]) : null, d.scale, d.frame]);
     if (key === this.boxesKey) return;
     this.boxesKey = key;
     const parts: HTMLElement[] = [];
@@ -249,7 +284,7 @@ class IntroScene {
       }
       parts.push(block);
     }
-    if (v.screen === 'touch' && v.ball) {
+    if (ball) {
       const button = el('button', 'intro-ball');
       button.type = 'button';
       button.dataset.tap = 'ball';
@@ -260,7 +295,7 @@ class IntroScene {
     }
     if (v.gender) {
       for (const l of v.layers) {
-        const kind = l.cell.startsWith('boy') ? 'boy' : 'girl';
+        const kind = l.cell.startsWith('boy') || l.cell.startsWith('ethan') ? 'boy' : 'girl';
         const cell = this.art.sheet('intro/people');
         const c = cell?.cells[cell.names!.indexOf(l.cell)];
         const rect = c ? { x: l.x - c.ox, y: l.y - c.oy, w: c.w, h: c.h } : { x: l.x + STAND_IN.x, y: l.y + STAND_IN.y, w: STAND_IN.w, h: STAND_IN.h };
@@ -292,8 +327,10 @@ class IntroScene {
 
 const scenes = new WeakMap<Art, IntroScene>();
 
-/** The scene's root, redrawn in place. */
-export function rowanIntro(d: DrawContext, v: RowanIntroView): HTMLElement {
+type IntroView = RowanIntroView | OakIntroView;
+
+/** The scene's root, redrawn in place (Rowan's or Oak's intro). */
+export function rowanIntro(d: DrawContext, v: IntroView): HTMLElement {
   let scene = scenes.get(d.art);
   if (!scene || !scene.root.isConnected) scenes.set(d.art, (scene = new IntroScene(d.art)));
   scene.draw(d, v);
