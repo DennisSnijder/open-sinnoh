@@ -18,7 +18,7 @@ function fresh(): GameState {
   const s = newGameState(record, registries, loaded.order, 1);
   s.party.push(setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 12));
   const rng = Prng.from({ seed: 7 });
-  s.party.push(createEgg(dexOf(registries), { next: () => rng.next(), below: (n) => rng.below(n) }, { species: id('SPECIES_SKYLET'), trainer: { otId: s.trainerId, otName: s.names.player, otGender: s.gender }, ball: record.pokeBall, met: { zone: id('TOWN'), level: 0, date: '2026-01-02' } }));
+  s.party.push(createEgg(dexOf(registries), { next: () => rng.next(), below: (n) => rng.below(n) }, { species: id('SPECIES_SKYLET'), trainer: { otId: s.trainerId, otName: s.names.player, otGender: s.gender }, ball: record.pokeBall!, met: { zone: id('TOWN'), level: 0, date: '2026-01-02' } }));
   return s;
 }
 function open(s: GameState, request: AppRequest): AppModel {
@@ -71,7 +71,7 @@ describe('the hatch scene (EggHatchCutscene_Normal)', () => {
   it('cracks the egg, shows the Pokémon and asks for a nickname; YES opens the naming screen', () => {
     const s = fresh();
     const egg = s.party[1]!;
-    hatchEgg(dexOf(registries), egg, { ball: record.pokeBall, zone: id('TOWN'), date: '2026-01-03' });
+    hatchEgg(dexOf(registries), egg, { ball: record.pokeBall!, zone: id('TOWN'), date: '2026-01-03' });
     const app = open(s, { app: 'hatch', slot: 1 });
     const frames: number[] = [];
     let v = app.view() as HatchView;
@@ -90,7 +90,7 @@ describe('the hatch scene (EggHatchCutscene_Normal)', () => {
 
   it('NO closes without a nickname', () => {
     const s = fresh();
-    hatchEgg(dexOf(registries), s.party[1]!, { ball: record.pokeBall, zone: null, date: null });
+    hatchEgg(dexOf(registries), s.party[1]!, { ball: record.pokeBall!, zone: null, date: null });
     const app = open(s, { app: 'hatch', slot: 1 });
     let result = null;
     for (let i = 0; i < 400 && !result; i++) result = app.step({ held: ['b'], pressed: ['b'], touch: null });

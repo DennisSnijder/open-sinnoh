@@ -8,7 +8,7 @@
  *
  * Draws take the caller's `rand` (decomp LCRNG_Next), in the decomp's order.
  */
-import { dexOf, newGameRecord, type BattleCastleTables, type CastleRental, type CastleState, type CastleUnlocks, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierTables, type GameState, type Registries } from '@opensinnoh/contracts';
+import { dexOf, type BattleCastleTables, type CastleRental, type CastleState, type CastleUnlocks, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierTables, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
 import { heal, maxPp, recalc, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { frontierPokemon, frontierState, frontierTables, setIfBetter } from './battle-tower.ts';
 import { AI_FLAGS, frontierMon, NEXT_BATTLE, type FactoryMon, type Rand16 } from './battle-factory.ts';
@@ -341,7 +341,7 @@ export class BattleCastle {
   /** Decomp FrontierPokemon_InitPokemon at level 50, then BattleCastle_AddMonToParty (the player as its trainer). */
   private opponentMon(m: FactoryMon): Pokemon {
     const set = this.tables.sets[m.set]!;
-    return frontierPokemon(this.dex, this.tables.sets, m.set, { otId: this.state.trainerId, pid: m.pid, ivs: m.ivs, item: set.item, otName: this.state.names.player, ball: newGameRecord(this.registries).pokeBall, level: CASTLE.maxLevel });
+    return frontierPokemon(this.dex, this.tables.sets, m.set, { otId: this.state.trainerId, pid: m.pid, ivs: m.ivs, item: set.item, otName: this.state.names.player, ball: pokeBallOf(this.registries), level: CASTLE.maxLevel });
   }
 
   /** Decomp BattleCastle_SetupFirstOpponentsParty / SetupOpponentsParty. */

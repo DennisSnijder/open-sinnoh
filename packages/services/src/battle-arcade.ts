@@ -8,7 +8,7 @@
  *
  * Draws take the caller's `rand` (decomp LCRNG_Next), in the decomp's order.
  */
-import { dexOf, newGameRecord, type ArcadeState, type BattleArcadeTables, type BattleWeather, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierTables, type GameState, type Registries } from '@opensinnoh/contracts';
+import { dexOf, type ArcadeState, type BattleArcadeTables, type BattleWeather, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierTables, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
 import { heal, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { frontierPokemon, frontierState, frontierTables, setIfBetter } from './battle-tower.ts';
 import { AI_FLAGS, frontierMon, NEXT_BATTLE, type FactoryMon, type Rand16 } from './battle-factory.ts';
@@ -348,7 +348,7 @@ export class BattleArcade {
   setupOpponentsParty(): void {
     this.opponents = this.opponentMons.map((m) => {
       const set = this.tables.sets[m.set]!;
-      return frontierPokemon(this.dex, this.tables.sets, m.set, { otId: this.state.trainerId, pid: m.pid, ivs: m.ivs, item: set.item, otName: this.state.names.player, ball: newGameRecord(this.registries).pokeBall, level: ARCADE.maxLevel });
+      return frontierPokemon(this.dex, this.tables.sets, m.set, { otId: this.state.trainerId, pid: m.pid, ivs: m.ivs, item: set.item, otName: this.state.names.player, ball: pokeBallOf(this.registries), level: ARCADE.maxLevel });
     });
     for (const m of this.opponents) m.heldItem = null;
   }

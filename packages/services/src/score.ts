@@ -3,7 +3,7 @@
  * GameRecords_AddToRecordValue, GameRecords_IncrementTrainerScoreOnCatch; encounter.c UpdateGameRecords). Headless: the game applies it
  * when a battle ends, the VM for `increment_trainer_score(2)` and gift Pokémon, the card when it is signed.
  */
-import { GAME_RECORDS, isWildKind, newGameRecord, TRAINER_SCORE_MAX, type BattleKind, type BattleOutcome, type GameState, type Registries } from '@opensinnoh/contracts';
+import { GAME_RECORDS, isWildKind, newGameRecord, TRAINER_SCORE_MAX, type BattleKind, type BattleOutcome, type GameState, type NewGame, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 
 /** Decomp TRAINER_SCORE_EVENT_* in order (generated/trainer_score_events.txt); increments are `NewGame.gameRecords.scoreIncrements`. */
@@ -21,10 +21,17 @@ const EVENTS = [
 /** A trainer score event: its decomp name without `TRAINER_SCORE_EVENT_`, or its number (script operands). */
 export type ScoreEvent = 'BERRY_HARVESTED' | 'TV_INTERVIEW_GIVEN' | 'SIGNED_TRAINER_CARD' | 'WON_WILD_BATTLE' | 'CAPTURED_REGIONAL_MON' | 'CAPTURED_NATIONAL_MON' | 'WON_TRAINER_BATTLE' | 'CAUGHT_SPECIES' | 'BADGE_EARNED' | number;
 
+/** The base's game record tables (`NewGame.gameRecords`); a base without them fails here. */
+function gameRecordsOf(registries: Registries): NonNullable<NewGame['gameRecords']> {
+  const record = newGameRecord(registries);
+  if (!record.gameRecords) throw new Error(`newGame ${record.id} has no gameRecords tables`);
+  return record.gameRecords;
+}
+
 /** Decomp GameRecords_IncrementTrainerScore: adds the event's increment, capped at TRAINER_SCORE_LIMIT. */
 export function incrementTrainerScore(state: GameState, registries: Registries, event: ScoreEvent): void {
   const i = typeof event === 'number' ? event : EVENTS.indexOf(event);
-  const add = newGameRecord(registries).gameRecords.scoreIncrements[i];
+  const add = gameRecordsOf(registries).scoreIncrements[i];
   if (add === undefined) throw new Error(`trainer score: no event ${event}`);
   state.records.score = Math.min(TRAINER_SCORE_MAX, state.records.score + add);
 }
@@ -37,7 +44,7 @@ export function incrementTrainerScore(state: GameState, registries: Registries, 
 export function addToGameRecord(state: GameState, registries: Registries, id: number, n: number): void {
   if (!Number.isInteger(id) || id < 0 || id >= GAME_RECORDS.count) throw new Error(`game record: no record ${id}`);
   if (id === GAME_RECORDS.trainerScore) throw new Error('game record: the trainer score is added through incrementTrainerScore');
-  const high = newGameRecord(registries).gameRecords.highLimit[id]!;
+  const high = gameRecordsOf(registries).highLimit[id]!;
   const limit = id < GAME_RECORDS.u32 ? (high ? GAME_RECORDS.u32High : GAME_RECORDS.u32Low) : high ? GAME_RECORDS.u16High : GAME_RECORDS.u16Low;
   state.records.counts[id] = Math.min(limit, (state.records.counts[id] ?? 0) + n);
 }

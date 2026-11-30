@@ -4,7 +4,7 @@
  * the theme, judges and rivals, the condition score, the final scoring and placement, and the rewards. Pure rules over
  * `GameState` and `ContestTables`; the VM and the contest app call them. Independent implementation.
  */
-import { CONTEST_COMPETITION, CONTEST_ENTRANTS, CONTEST_TYPES, dexOf, markSeen, newGameRecord, seenFormOf, tvRibbon, type ContestEntrant, type ContestOpponent, type ContestRawScores, type ContestResult, type ContestSession, type ContestTables, type FashionCase, type GameState, type Registries } from '@opensinnoh/contracts';
+import { CONTEST_COMPETITION, CONTEST_ENTRANTS, CONTEST_TYPES, dexOf, markSeen, seenFormOf, tvRibbon, type ContestEntrant, type ContestOpponent, type ContestRawScores, type ContestResult, type ContestSession, type ContestTables, type FashionCase, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
 import { createPokemon, MAX_FRIENDSHIP, type ConditionName, type Id, type Pokemon } from '@opensinnoh/core';
 import { canFitAccessory } from './fashion.ts';
 import { bySource } from './forms.ts';
@@ -171,7 +171,7 @@ export function opponentMon(registries: Registries, o: ContestOpponent, rng: () 
     otId: 0x0f0f0f0f,
     otName,
     otGender: o.gender,
-    ball: newGameRecord(registries).pokeBall,
+    ball: pokeBallOf(registries),
     moves: o.moves,
     nickname: text(o.nickname),
   });

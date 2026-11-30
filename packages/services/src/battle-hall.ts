@@ -8,7 +8,7 @@
  * Draws take the caller's `rand` (decomp LCRNG_Next), in the decomp's order. The opponent's level is the decomp's
  * fixed-point and single-precision arithmetic, step by step.
  */
-import { dexOf, newGameRecord, type BattleHallTables, type FrontierBattle, type FrontierTables, type GameState, type HallState, type Registries } from '@opensinnoh/contracts';
+import { dexOf, type BattleHallTables, type FrontierBattle, type FrontierTables, type GameState, type HallState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
 import { heal, isShiny, type Id, type Pokemon } from '@opensinnoh/core';
 import { frontierBanned, frontierPokemon, frontierState, frontierTables } from './battle-tower.ts';
 import { AI_FLAGS, frontierMon, NEXT_BATTLE, type FactoryMon, type Rand16 } from './battle-factory.ts';
@@ -425,7 +425,7 @@ export class BattleHall {
     const party = Array.from({ length: size }, () => {
       do mon.pid = (mon.pid > PID_STEP ? mon.pid - PID_STEP : mon.pid + PID_STEP) >>> 0;
       while (isShiny(mon.otId, mon.pid));
-      return frontierPokemon(dex, this.t.sets, mon.set, { otId: mon.otId, pid: mon.pid, ivs: mon.ivs, item: this.t.sets[mon.set]!.item, otName: name, ball: newGameRecord(this.registries).pokeBall, level });
+      return frontierPokemon(dex, this.t.sets, mon.set, { otId: mon.otId, pid: mon.pid, ivs: mon.ivs, item: this.t.sets[mon.set]!.item, otName: name, ball: pokeBallOf(this.registries), level });
     });
     this.opponent = mon;
     const copies = this.mons().map((m) => structuredClone(m));

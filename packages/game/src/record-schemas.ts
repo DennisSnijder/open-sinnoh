@@ -260,6 +260,7 @@ const zone = obj({
         trainerType: int(0),
         hideFlag: opt(ref('flags')),
         label: opt(label),
+        script: opt(int(1, 0xffff)),
         facing,
         data: tuple(int(), int(), int()),
         range: obj({ x: int(-1), z: int(-1) }),
@@ -1076,7 +1077,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     doubleExclamationSprite: opt(ref('sprites')),
     pockets: arr(pocket),
     boxNames: arr(ref('texts')),
-    pokeBall: ref('items'),
+    intro: opt(lit('none')),
+    pokeBall: opt(ref('items')),
     premierBall: opt(ref('items')),
     healMachine: opt(obj({ machine: ref('props'), ball: ref('props'), hallOfFame: opt(ref('props')), screen: opt(ref('props')) })),
     creditsRide: opt(obj({ models: tuple(...Array.from({ length: 7 }, () => ref('models'))), rows: tuple(creditsRows, creditsRows, creditsRows), nightTrees: arr(int(0, 1)) })),
@@ -1084,17 +1086,17 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     townMap: opt(townMap),
     flyDestinations: opt(arr(obj({ zone: ref('zones'), x: int(0), z: int(0) }))),
     pokedexUnknown: opt(obj({ category: ref('texts'), height: ref('texts'), weight: ref('texts') })),
-    repelWoreOff: label,
-    hatchEgg: label,
+    repelWoreOff: opt(label),
+    hatchEgg: opt(label),
     ribbons: opt(arr(obj({ name: ref('texts'), description: ref('texts') }))),
     credits: opt(arr(obj({ text: ref('texts'), y: int(0, 0xffff), centered: bool }))),
-    gameRecords: obj(
+    gameRecords: opt(obj(
       { scoreIncrements: arr(int(0, TRAINER_SCORE_MAX)), highLimit: arr(bool) },
       (v) =>
         (v.highLimit as unknown[]).length !== GAME_RECORDS.count ? `highLimit has ${(v.highLimit as unknown[]).length} records (${GAME_RECORDS.count})`
         : (v.scoreIncrements as unknown[]).length !== GAME_RECORDS.scoreEvents ? `scoreIncrements has ${(v.scoreIncrements as unknown[]).length} events (${GAME_RECORDS.scoreEvents})`
         : undefined,
-    ),
+    )),
     gyms: opt(gyms),
     distortionWorld: opt(distortionWorld),
     berries: opt(berryTables),

@@ -7,7 +7,7 @@
  * error, or a battle that stops asking and never ends, is a finding; the facility and seed reproduce it.
  */
 import { createPokemon, Prng, type Bag, type Id, type PackData, type Pokemon } from '@opensinnoh/core';
-import { dexOf, newGameRecord, type Battle, type BattleChoice, type BattleSetup, type FrontierTables, type GameState, type InputFrame, type NewGame, type Registries } from '@opensinnoh/contracts';
+import { dexOf, pokeBallOf, type Battle, type BattleChoice, type BattleSetup, type FrontierTables, type GameState, type InputFrame, type NewGame, type Registries } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks, newGameState } from '@opensinnoh/game';
 import { BattleArcade, BattleCastle, BattleFactory, BattleHall, BattleTower, frontierPokemon, frontierTables, TOWER_MODE } from '@opensinnoh/services';
 import { createBattle } from '../packages/battle/src/controller.ts';
@@ -114,7 +114,7 @@ function playerParty(w: SoakWorld, r: () => number, count: number, level: number
     if (picked.some((p) => w.tables.sets[p]!.species === s.species || (s.item !== null && w.tables.sets[p]!.item === s.item))) continue;
     picked.push(set);
   }
-  return picked.map((set) => frontierPokemon(dex, w.tables.sets, set, { otId, pid: ((r() << 16) | r()) >>> 0, ivs: r() % 32, item: w.tables.sets[set]!.item, otName: 'Soak', ball: newGameRecord(w.reg).pokeBall, level }));
+  return picked.map((set) => frontierPokemon(dex, w.tables.sets, set, { otId, pid: ((r() << 16) | r()) >>> 0, ivs: r() % 32, item: w.tables.sets[set]!.item, otName: 'Soak', ball: pokeBallOf(w.reg), level }));
 }
 
 function freshState(w: SoakWorld, seed: number, party: Pokemon[]): GameState {
@@ -184,7 +184,7 @@ export function soakCase(w: SoakWorld, facility: SoakFacility, seed: number): So
     if (double) {
       // Doubles enters two of one species: the same set twice (a second PID).
       const set = w.tables.sets.findIndex((x) => x.species === mons[0]!.species);
-      mons = [mons[0]!, frontierPokemon(dex, w.tables.sets, set, { otId, pid: ((r() << 16) | r()) >>> 0, ivs: r() % 32, item: null, otName: 'Soak', ball: newGameRecord(w.reg).pokeBall, level })];
+      mons = [mons[0]!, frontierPokemon(dex, w.tables.sets, set, { otId, pid: ((r() << 16) | r()) >>> 0, ivs: r() % 32, item: null, otName: 'Soak', ball: pokeBallOf(w.reg), level })];
     }
     const s = freshState(w, seed, mons);
     const h = BattleHall.init(s, w.reg, r, false, double ? 1 : 0, 0, double ? 1 : 0);
@@ -232,7 +232,7 @@ export function soakCase(w: SoakWorld, facility: SoakFacility, seed: number): So
     party = frontier.party;
     setup = trainerBattle(frontier, double ? 'double' : undefined);
   } else if (facility === 'specials') {
-    const ball = newGameRecord(w.reg).pokeBall;
+    const ball = pokeBallOf(w.reg);
     const picked: number[] = [];
     while (picked.length < 3 + (r() % 4)) {
       const i = r() % SPECIALS.length;

@@ -75,7 +75,7 @@ describe('movement', () => {
     g.tick();
     expect(g.scripts.starts.at(-1)?.label).toBe(f('Common_HatchEgg'));
     expect(g.state.records.counts[RECORD_EGGS_HATCHED]).toBe(1);
-    expect(g.state.records.score).toBe(score + registries.newGame.get(f('NEW_GAME'))!.gameRecords.scoreIncrements[15]!);
+    expect(g.state.records.score).toBe(score + registries.newGame.get(f('NEW_GAME'))!.gameRecords!.scoreIncrements[15]!);
   });
 
   it('runs (4 ticks per tile) with B only once the running shoes are obtained', () => {

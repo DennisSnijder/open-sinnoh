@@ -122,7 +122,7 @@ const previewSquare = (x: number, z: number) => x * 65536 + z;
  */
 
 export type { Vec3, ActorView, FieldView } from '@opensinnoh/contracts';
-import type { Vec3, ActorView, DwObject, EffectView, FeatureModelView, FieldView, FlySceneView, MapEntry, UndergroundDecorationView } from '@opensinnoh/contracts';
+import type { NewGame, Vec3, ActorView, DwObject, EffectView, FeatureModelView, FieldView, FlySceneView, MapEntry, UndergroundDecorationView } from '@opensinnoh/contracts';
 import { countPoketchStep, saveTvSegment } from '@opensinnoh/contracts';
 
 /** Kept as an alias: World now includes view(). */
@@ -1225,7 +1225,9 @@ export class FieldWorld implements OpenSinnohWorld {
       if (this.daycareStep()) {
         this.addGameRecord(RECORD_EGGS_HATCHED);
         this.addTrainerScore(SCORE_EGG_HATCHED);
-        return this.scripts.start({ label: newGameRecord(this.reg).hatchEgg, zone, source: 'step' });
+        const hatch = newGameRecord(this.reg).hatchEgg;
+        if (!hatch) throw new Error('world: an egg hatched but newGame has no hatchEgg label');
+        return this.scripts.start({ label: hatch, zone, source: 'step' });
       }
       // Decomp Field_ProcessStep → Repel_UpdateSteps: the last step of a Repel starts CommonScript_RepelsEffectWoreOff.
       if (this.state.repel > 0 && --this.state.repel === 0) {
@@ -2356,7 +2358,9 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** GameRecords_IncrementRecordValue (services `addToGameRecord`, which the world does not depend on). */
   private addGameRecord(id: number): void {
-    const high = newGameRecord(this.reg).gameRecords.highLimit[id];
+    const records = this.gameRecordTables();
+    if (!records) return;
+    const high = records.highLimit[id];
     if (high === undefined) throw new Error(`game record: no record ${id}`);
     const limit = id < GAME_RECORDS.u32 ? (high ? GAME_RECORDS.u32High : GAME_RECORDS.u32Low) : high ? GAME_RECORDS.u16High : GAME_RECORDS.u16Low;
     this.state.records.counts[id] = Math.min(limit, (this.state.records.counts[id] ?? 0) + 1);
@@ -3356,9 +3360,18 @@ export class FieldWorld implements OpenSinnohWorld {
     return [...this.actors.values()].find((a) => a.x === x && a.z === z && a.visible)?.localId ?? null;
   }
 
+  /** The base's game record tables; a base without them (HeartGold, not read yet) keeps no records: logged once, counted. */
+  private gameRecordTables(): NonNullable<NewGame['gameRecords']> | undefined {
+    const records = newGameRecord(this.reg).gameRecords;
+    if (!records) this.log.stub('game-records:none', 'this base has no game record tables (NewGame.gameRecords): records and the trainer score are not kept');
+    return records;
+  }
+
   /** GameRecords_IncrementTrainerScore (services' rule; the world does not depend on services). */
   private addTrainerScore(event: number): void {
-    const add = newGameRecord(this.reg).gameRecords.scoreIncrements[event];
+    const records = this.gameRecordTables();
+    if (!records) return;
+    const add = records.scoreIncrements[event];
     if (add === undefined) throw new Error(`world: no trainer score event ${event}`);
     this.state.records.score = Math.min(TRAINER_SCORE_MAX, this.state.records.score + add);
   }
