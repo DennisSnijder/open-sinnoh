@@ -2109,7 +2109,10 @@ class BattleController implements Battle {
         case '-curestatus': {
           const target = this.sideOf(a);
           target.view.status = 'none';
-          yield* this.cureStatus(target, b, from, parts);
+          // A berry's cure comes right after its eaten line, with no source of its own (the sim's cureStatus).
+          const eaten = lines[i - 1];
+          const berry = !from && eaten?.[1] === '-enditem' && eaten[2] === a && eaten.includes('[eat]') ? `item: ${eaten[3]}` : from;
+          yield* this.cureStatus(target, b, berry, parts);
           break;
         }
         case '-ability': {
@@ -2365,6 +2368,9 @@ class BattleController implements Battle {
       const message = item === 'Lum Berry' ? 'PokemonNormalizedItsStatusUsingItsItem' : ({ par: 'PokemonsItemCuredItsParalysis', psn: 'PokemonsItemCuredItsPoison', tox: 'PokemonsItemCuredItsPoison', brn: 'PokemonsItemCuredItsBurn', frz: 'PokemonsItemDefrostedIt', slp: 'PokemonsItemWokeItUp' } as Record<string, string>)[status];
       if (!message) throw new Error(`battle: ${item} cured an unknown status ${status}`);
       yield* this.say(this.text.get(message, [name, this.itemName(item)], this.who(target)));
+    } else if (parts.includes('[msg]') && this.lastMove?.move === 'refresh') {
+      // decomp subscript_recover_psn_prz_brn (Refresh, BATTLE_EFFECT_HEAL_STATUS).
+      yield* this.say(this.text.get('PokemonsStatusReturnedToNormal', [name], this.who(target)));
     } else if (parts.includes('[msg]') && status === 'slp') yield* this.say(this.text.get('PokemonWokeUp', [name], this.who(target)));
     else if (parts.includes('[msg]') && status === 'frz') yield* this.say(this.text.get('PokemonThawedOut', [name], this.who(target)));
     else if (!parts.includes('[silent]')) this.stub(parts);
