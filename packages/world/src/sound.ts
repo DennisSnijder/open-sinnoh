@@ -1,4 +1,5 @@
-import { engineSequence, type AudioHost, type Registries, type StubLog } from '@opensinnoh/contracts';
+import { bySource } from '@opensinnoh/core';
+import { baseNs, engineSequence, type AudioHost, type Registries, type StubLog } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 
 /**
@@ -42,7 +43,7 @@ export class FieldSound {
   /** Sound_PlayEffect of a record's sequence number, the base's own (`sourceIndex`: a door's sounds); 0 is silence. */
   playNative(source: number): void {
     if (source === 0) return;
-    const id = [...this.reg.sequences.values()].find((s) => s.sourceIndex === source)?.id;
+    const id = bySource(this.reg.sequences, source, baseNs(this.reg))?.id;
     if (id) this.audio.playSe(id);
     else this.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs: not played`);
   }

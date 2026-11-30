@@ -13,8 +13,8 @@
  * checked yet: Surf from an elevated bridge (PlayerAvatar_CanUseSurf; the world has no bridge layer yet) and
  * the link rooms.
  */
-import type { Id } from '@opensinnoh/core';
-import { loadedMatrix, newGameRecord, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
+import { bySource, type Id } from '@opensinnoh/core';
+import { baseNs, gameOf, loadedMatrix, newGameRecord, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
@@ -72,12 +72,8 @@ export function behaviourAt(registries: Registries, state: GameState, zone: Id, 
   const chunkId = matrix.chunks[cx + cz * matrix.width];
   if (!chunkId) return null;
   const tile = registries.chunks.get(chunkId)!.tiles[(x % 32) + (z % 32) * 32]!;
-  return behaviourRecord(registries, tile & 0xff)?.name ?? null;
-}
-
-function behaviourRecord(registries: Registries, sourceIndex: number) {
-  for (const b of registries.tileBehaviors.values()) if (b.sourceIndex === sourceIndex) return b;
-  return undefined;
+  // The behaviour byte in the matrix's game's numbering (world MapGrid).
+  return bySource(registries.tileBehaviors, tile & 0xff, gameOf(registries, matrix.id).ns)?.name ?? null;
 }
 
 /** What FieldMoves_SetUsableMoves found: the usable move names and the facing object, if any. */
@@ -126,9 +122,11 @@ function objectSprite(registries: Registries, state: GameState, zone: Id, localI
   const ev = (registries.distortionRooms.get(zone)?.objects ?? registries.zones.get(zone)!.events.objects).find((e) => e.localId === localId);
   if (!ev) return null;
   if (typeof ev.sprite === 'string') return ev.sprite;
+  // A sprite var holds a sprite number of the zone's game (world spriteFor).
   const value = state.vars[ev.sprite.var] ?? registries.vars.get(ev.sprite.var)!.initial;
-  for (const s of registries.sprites.values()) if (s.sourceIndex === value) return s.id;
-  throw new Error(`field moves: object ${localId} sprite var ${ev.sprite.var} = ${value} names no sprite`);
+  const sprite = bySource(registries.sprites, value, gameOf(registries, zone).ns);
+  if (!sprite) throw new Error(`field moves: object ${localId} sprite var ${ev.sprite.var} = ${value} names no sprite`);
+  return sprite.id;
 }
 
 /** Decomp FLAG_SAFARI_GAME_ACTIVE and FLAG_IN_PAL_PARK (PlayerInSafariZoneOrPalPark). */
@@ -136,8 +134,9 @@ const FLAG_SAFARI_GAME_ACTIVE = 2407;
 const FLAG_IN_PAL_PARK = 2425;
 
 function systemFlag(registries: Registries, state: GameState, index: number): boolean {
-  for (const f of registries.flags.values()) if (f.sourceIndex === index) return state.flags[f.id] ?? f.initial;
-  throw new Error(`field moves: no flag with sourceIndex ${index}`);
+  const f = bySource(registries.flags, index, baseNs(registries));
+  if (!f) throw new Error(`field moves: no flag with sourceIndex ${index}`);
+  return state.flags[f.id] ?? f.initial;
 }
 
 /**

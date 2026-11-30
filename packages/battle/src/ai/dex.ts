@@ -1,5 +1,5 @@
 import type { AiScript, Registries } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { sharedNumberIndex, type Id } from '@opensinnoh/core';
 
 /** decomp MoveTable fields the AI reads, as decomp numbers. */
 export interface AiMove {
@@ -42,9 +42,9 @@ const NO_MOVE: AiMove = { type: 0, power: 0, effect: 0, class: 0, range: 'SINGLE
 /** decomp ITEM_NONE (item 0): no hold effect; packs need not carry a record for it. */
 const NO_ITEM: AiItem = { holdEffect: 0, holdEffectName: 'NONE', naturalGiftPower: 0, naturalGiftType: 0, flingPower: 0, partyFlags: new Set(), stages: {}, hpRestored: 0 };
 
-function bySourceIndex<T extends { id: Id; sourceIndex?: number }>(what: string, records: ReadonlyMap<Id, T>): Map<number, T> {
-  const out = new Map<number, T>();
-  for (const r of records.values()) if (r.sourceIndex !== undefined) out.set(r.sourceIndex, r);
+/** Moves, items and species by number: numberings all games share. */
+function bySourceIndex<T extends { id: Id; sourceIndex?: number }>(what: string, records: ReadonlyMap<Id, T>): ReadonlyMap<number, T> {
+  const out = sharedNumberIndex(records);
   if (!out.size) throw new Error(`trainer AI: no ${what} with a sourceIndex`);
   return out;
 }

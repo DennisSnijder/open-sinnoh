@@ -8,7 +8,7 @@
  * A message is `{ bank, message, slots }`: a text bank by its decomp name, the message index in it, and the string
  * template's arguments by index, which the VM turns into text.
  */
-import { dayOfWeek, dayPeriod, swarmDailyOf, swarmIndex, yearlyDayIndex, type Id } from '@opensinnoh/core';
+import { bySharedSource, dayOfWeek, dayPeriod, swarmDailyOf, swarmIndex, yearlyDayIndex, type Id } from '@opensinnoh/core';
 import {
   ACCESSORIES,
   newGameRecord,
@@ -103,9 +103,7 @@ const appName = (c: TvContext, app: Id | null): TvSlot => {
 const itemName = (c: TvContext, item: Id): TvSlot => ({ plain: c.registries.items.get(item)!.name });
 const player = (c: TvContext): TvSlot => ({ plain: c.state.names.player });
 const location = (n: number): TvSlot => ({ bank: 'TEXT_BANK_LOCATION_NAMES', entry: n });
-function speciesByNumber(c: TvContext): Map<number, Id> {
-  return new Map([...c.registries.species.values()].flatMap((s) => (s.sourceIndex !== undefined ? [[s.sourceIndex, s.id] as const] : [])));
-}
+
 function sourceOf(c: TvContext, registry: 'zones' | 'items', id: Id): number {
   const n = c.registries[registry].get(id)?.sourceIndex;
   if (n === undefined) throw new Error(`tv: ${id} has no source index`);
@@ -562,10 +560,9 @@ function sinnohNowMessage(c: TvContext, id: number): Omit<TvMessage, 'bank'> | n
 
 /** The first seen species from a number (sub_0206F01C, sub_0206F160): counts up through the national dex, wrapping. */
 function seenFrom(c: TvContext, start: number, wrapAt: number): Id | null {
-  const byNumber = speciesByNumber(c);
   let n = start;
   for (let i = 1; i <= NATIONAL_DEX; i++) {
-    const s = byNumber.get(n);
+    const s = bySharedSource(c.registries.species, n)?.id;
     if (s && seen(c, s)) return s;
     n++;
     if (n >= wrapAt) n = 1;

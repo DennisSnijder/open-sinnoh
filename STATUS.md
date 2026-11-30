@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.62.1, importer `platinum-115`, HeartGold importer `heartgold-7`, HeartGold/SoulSilver asset pack `hgss-6`.
+Versions: contracts 0.63.1, importer `platinum-115`, HeartGold importer `heartgold-7`, HeartGold/SoulSilver asset pack `hgss-7`.
 
 ## Works
 
@@ -55,6 +55,9 @@ Versions: contracts 0.62.1, importer `platinum-115`, HeartGold importer `heartgo
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas.
+- The Johto expansion (docs/research/johto-expansion.md): only J1's groundwork, with no change for players. Record numbers
+  belong to a namespace, so the HGSS add-on's sprite numbers no longer overlap Platinum's; each game's scripts run with
+  its own profile; add-ons come and go in saves as mods do.
 - HeartGold as its own game is paused (Platinum first; HGSS content comes as the Johto expansion, docs/research/johto-expansion.md). What was built stays behind ?heartgold, unextended. Beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New
   Bark Town and its houses are walkable (maps, collision, doors, standing and walking NPCs, day and night music); its title (Ho-Oh) and
   Oak's intro, which starts the game in the player's bedroom. Its menus (H4) open on its records in both drawings (the Modern

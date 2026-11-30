@@ -1,3 +1,5 @@
+import { baseNs } from '@opensinnoh/contracts';
+import { ownNumber } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
 import type { EffectView, Facing, Registries, StubLog, Vec3 } from '@opensinnoh/contracts';
 
@@ -88,7 +90,12 @@ export class Effects {
     private readonly reg: Registries,
     private readonly log: StubLog,
   ) {
-    for (const e of reg.fieldEffects.values()) if (e.sourceIndex !== undefined) this.byIndex.set(e.sourceIndex, [...(this.byIndex.get(e.sourceIndex) ?? []), { id: e.id, name: e.name }]);
+    // The renderers are the base game's, by its numbers (several effects share one: the footprints and tracks).
+    const base = baseNs(reg);
+    for (const e of reg.fieldEffects.values()) {
+      const n = ownNumber(e, base);
+      if (n !== undefined) this.byIndex.set(n, [...(this.byIndex.get(n) ?? []), { id: e.id, name: e.name }]);
+    }
   }
 
   /**

@@ -22,8 +22,9 @@ export * from './slots.ts';
 export * from './villa.ts';
 export * from './journal.ts';
 export * from './tv.ts';
+export * from './script-games.ts';
 
 export * from './anim-script.ts';
 
-export const CONTRACTS_VERSION = '0.62.1';
+export const CONTRACTS_VERSION = '0.63.1';
 

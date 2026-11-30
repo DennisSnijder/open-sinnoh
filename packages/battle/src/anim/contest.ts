@@ -4,7 +4,7 @@
  * picture at the contestant's place) and battler 1 the next contestant's Pokémon, hidden. A move without a script, or
  * whose contest path needs what the VM does not run, gets no animation: logged and counted, the act goes on.
  */
-import type { AudioHost, ContestMoveAnimation, CreateContestMoveAnimation, Registries } from '@opensinnoh/contracts';
+import { baseSequence, type AudioHost, type ContestMoveAnimation, type CreateContestMoveAnimation, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { animSupport, moveAnimation } from './index.ts';
 import { AnimVm, type AnimBattler, type AnimSound } from './vm.ts';
@@ -18,9 +18,8 @@ function contestBattler(registries: Registries, species: Id, form: number, visib
 
 /** The game's sound for the animation by SDAT index; SEs this animation started count as playing ones. */
 function contestSound(registries: Registries, sound: AudioHost): AnimSound {
-  const ids = new Map([...registries.sequences.values()].flatMap((s) => (s.sourceIndex === undefined ? [] : [[s.sourceIndex, s.id] as const])));
   const started = new Set<Id>();
-  const id = (n: number): Id | null => ids.get(n) ?? null;
+  const id = (n: number): Id | null => baseSequence(registries, n) ?? null;
   return {
     se: (n) => {
       const s = id(n);

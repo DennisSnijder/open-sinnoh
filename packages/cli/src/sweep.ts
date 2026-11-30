@@ -7,8 +7,8 @@
  * unknown ops (`cmd:` stubs), other stubs, spawned objects, warp arrivals and tick times per zone.
  * `UNUSED_*` zones and the two placeholders are reported, not swept.
  */
-import type { Id, PackData } from '@opensinnoh/core';
-import type { Facing, GameState, Registries, Zone } from '@opensinnoh/contracts';
+import { bySource, type Id, type PackData } from '@opensinnoh/core';
+import { gameOf, type Facing, type GameState, type Registries, type Zone } from '@opensinnoh/contracts';
 import { cloneState, CountingStubLog, createGame } from '@opensinnoh/game';
 import { BEHAVIOUR_PUSH_WARP, BEHAVIOUR_WARP_NORTH, INERT_UNKNOWN, MapGrid, gridOffset } from '@opensinnoh/world';
 import type { Engine } from './engine.ts';
@@ -295,12 +295,12 @@ export function sweepZones(packs: readonly PackData[], engine: Engine, options: 
 function walkableBehaviours(registries: Registries, zone: Zone): ZoneSweep['behaviours'] {
   const out: ZoneSweep['behaviours'] = { unnamed: {}, inert: {}, exempt: {} };
   const matrix = registries.matrices.get(zone.matrix)!;
-  const names = new Map([...registries.tileBehaviors.values()].map((b) => [b.sourceIndex, b.name]));
+  const ns = gameOf(registries, matrix.id).ns;
   matrix.chunks.forEach((id, cell) => {
     if (!id || (matrix.zones && matrix.zones[cell] !== zone.id)) return;
     for (const t of registries.chunks.get(id)!.tiles) {
       if (t & 0x8000) continue;
-      const name = names.get(t & 0xff) ?? `UNKNOWN_x${(t & 0xff).toString(16).toUpperCase()}`;
+      const name = bySource(registries.tileBehaviors, t & 0xff, ns)?.name ?? `UNKNOWN_x${(t & 0xff).toString(16).toUpperCase()}`;
       const bucket = INERT_UNKNOWN.has(name) ? out.inert : UNNAMED_BEHAVIOUR.test(name) ? out.unnamed : m5Exemption('behaviour', name) ? out.exempt : null;
       if (bucket) bucket[name] = (bucket[name] ?? 0) + 1;
     }

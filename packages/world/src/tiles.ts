@@ -1,5 +1,5 @@
-import type { Id } from '@opensinnoh/core';
-import type { Chunk, Facing, Matrix, Registries, TileBehavior } from '@opensinnoh/contracts';
+import { bySource, type Id } from '@opensinnoh/core';
+import { baseNs, gameOf, type Chunk, type Facing, type Matrix, type Registries, type TileBehavior } from '@opensinnoh/contracts';
 import { terrainHeight } from './terrain.ts';
 
 export const TILE = 16;
@@ -24,21 +24,16 @@ export const BEHAVIOUR_PUSH_WARP: Partial<Record<string, Facing>> = {
   ...BEHAVIOUR_STAIRS,
 };
 
-const namesCache = new WeakMap<Registries['tileBehaviors'], Map<number, string>>();
-function behaviourNames(reg: Registries): Map<number, string> {
-  let m = namesCache.get(reg.tileBehaviors);
-  if (!m) {
-    m = new Map([...reg.tileBehaviors.values()].map((b) => [b.sourceIndex, b.name]));
-    namesCache.set(reg.tileBehaviors, m);
-  }
-  return m;
+/** The tile behaviour record of a behaviour byte in a game's numbering (a missing record fails loudly). */
+function behaviourOf(reg: Registries, byte: number, ns: string): TileBehavior {
+  const b = bySource(reg.tileBehaviors, byte, ns);
+  if (!b) throw new Error(`world: tile behaviour 0x${byte.toString(16)} has no ${ns} tileBehaviors record`);
+  return b;
 }
 
-/** The `tileBehaviors` name of a behaviour byte (a missing record fails loudly). */
+/** The `tileBehaviors` name of a behaviour byte of the base game (the Distortion World's cells). */
 export function behaviourName(reg: Registries, byte: number): string {
-  const name = behaviourNames(reg).get(byte);
-  if (name === undefined) throw new Error(`world: tile behaviour 0x${byte.toString(16)} has no tileBehaviors record`);
-  return name;
+  return behaviourOf(reg, byte, baseNs(reg)).name;
 }
 
 /**
@@ -65,14 +60,15 @@ export function gridOffset(reg: Registries, zone: Id): GridOffset {
  * `offset.y` units (decomp TerrainCollisionManager GetHeight and GetTileAttributes).
  */
 export class MapGrid {
-  private readonly names: Map<number, string>;
+  /** The namespace whose tile behaviour numbers the matrix's chunks use: its game's. */
+  private readonly ns: string;
 
   constructor(
     private readonly reg: Registries,
     readonly matrix: Matrix,
     readonly offset: GridOffset = NO_OFFSET,
   ) {
-    this.names = behaviourNames(reg);
+    this.ns = gameOf(reg, matrix.id).ns;
   }
 
   private chunk(id: Id): Chunk {
@@ -102,19 +98,19 @@ export class MapGrid {
     return c ? c.chunk.tiles[((tx - this.offset.x) % CHUNK_TILES) + ((tz - this.offset.z) % CHUNK_TILES) * CHUNK_TILES]! : null;
   }
 
-  /** The tile's behaviour name (`tileBehaviors` record by byte); outside the matrix = NONE. */
+  /** The tile's behaviour record (by byte, in the matrix's game's numbering); outside the matrix, behaviour 0 (NONE). */
+  behaviourRecord(tx: number, tz: number): TileBehavior {
+    return behaviourOf(this.reg, (this.tile(tx, tz) ?? 0) & 0xff, this.ns);
+  }
+
+  /** The tile's behaviour name; outside the matrix = NONE. */
   behaviour(tx: number, tz: number): string {
-    const byte = (this.tile(tx, tz) ?? 0) & 0xff;
-    const name = this.names.get(byte);
-    if (name === undefined) throw new Error(`world: tile behaviour 0x${byte.toString(16)} at ${tx},${tz} has no tileBehaviors record`);
-    return name;
+    return this.behaviourRecord(tx, tz).name;
   }
 
   /** The A-press script of the tile's behaviour, if it has one. */
   interaction(tx: number, tz: number): TileBehavior['interact'] | undefined {
-    const name = this.behaviour(tx, tz);
-    for (const b of this.reg.tileBehaviors.values()) if (b.name === name) return b.interact;
-    return undefined;
+    return this.behaviourRecord(tx, tz).interact;
   }
 
   blocked(tx: number, tz: number): boolean {

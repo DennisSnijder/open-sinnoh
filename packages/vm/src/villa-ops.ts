@@ -4,7 +4,7 @@
  * ScrCmd_CheckMetFurnitureRequirements). The furniture itself is the world's map feature (world villa.ts). The TV
  * segments (`save_tv_segment_home_and_manor*`) stay counted stubs.
  */
-import { newGameRecord, type VillaTables } from '@opensinnoh/contracts';
+import { type VillaTables } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import type { Handler, Runner } from './runner.ts';
 
@@ -18,14 +18,14 @@ const PRINT_STATES = ['FACTORY', 'HALL', 'CASTLE', 'ARCADE', 'TOWER'].map((f) =>
 
 /** `NewGame.villa`, required where a Villa command runs. */
 export function villaTables(r: Runner): VillaTables {
-  const v = newGameRecord(r.registries).villa;
+  const v = r.tables().villa;
   if (!v) throw new Error('the Villa needs NewGame.villa (the import reads overlay 5)');
   return v;
 }
 
 export function villaHandlers(r: Runner): Record<string, Handler> {
   const record = (id: number) => r.state.records.counts[id] ?? 0;
-  const ns = () => newGameRecord(r.registries).id.split(':')[0]!;
+  const ns = () => r.game.ns;
   const seq = (n: number) => {
     const id = n ? r.source('sequences', n, false) : undefined;
     if (n && !id) r.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs: not played`);

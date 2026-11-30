@@ -13,12 +13,13 @@ const root = join(import.meta.dirname, '../../../../packs/fixture');
 const base = loadGamePacks([readPackFolder((p) => existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined, 'packs/fixture')]).registries;
 const stats = { hp: 100, attack: 100, defense: 100, spAttack: 100, spDefense: 100, speed: 100 };
 const species = new Map(base.species);
-for (const [name, types, baseExp] of [
+for (const [i, [name, types, baseExp]] of ([
   ['PIKACHU', ['ELECTRIC'], 50], ['PIDGEY', ['NORMAL', 'FLYING'], 50], ['BULBASAUR', ['GRASS', 'POISON'], 64],
   ['MAGIKARP', ['WATER'], 20], ['DUSKULL', ['GHOST'], 50], ['SQUIRTLE', ['WATER'], 50],
   ['PSYDUCK', ['WATER'], 50], ['SNORLAX', ['NORMAL'], 50],
-] as const) {
-  species.set(f(`SPECIES_${name}`), { ...base.species.get(f('SPECIES_MOSSLET'))!, id: f(`SPECIES_${name}`), name: name[0]! + name.slice(1).toLowerCase(), types: [f(`TYPE_${types[0]}`), f(`TYPE_${types[types.length - 1]}`)], baseStats: { ...stats }, baseExp, evYield: { ...stats, hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: name === 'MAGIKARP' ? 1 : 0 }, abilities: [null, null], learnset: [{ level: 1, move: f('MOVE_SPLASH') }] });
+] as const).entries()) {
+  // Copies of Mosslet, each with a number of its own (a number names one record).
+  species.set(f(`SPECIES_${name}`), { ...base.species.get(f('SPECIES_MOSSLET'))!, id: f(`SPECIES_${name}`), sourceIndex: 900 + i, name: name[0]! + name.slice(1).toLowerCase(), types: [f(`TYPE_${types[0]}`), f(`TYPE_${types[types.length - 1]}`)], baseStats: { ...stats }, baseExp, evYield: { ...stats, hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: name === 'MAGIKARP' ? 1 : 0 }, abilities: [null, null], learnset: [{ level: 1, move: f('MOVE_SPLASH') }] });
 }
 const moves = new Map(base.moves);
 const gen4 = SimDex.forGen(4);
@@ -27,7 +28,7 @@ for (const name of ['SHADOW_FORCE', 'SEISMIC_TOSS', 'QUICK_ATTACK', 'NIGHT_SHADE
   moves.set(f(`MOVE_${name}`), { ...base.moves.get(f('MOVE_BOP'))!, id: f(`MOVE_${name}`), name: m.name, sourceIndex: m.num, type: f(`TYPE_${m.type.toUpperCase()}`), power: m.basePower, accuracy: m.accuracy === true ? 0 : m.accuracy, pp: m.pp, priority: m.priority, category: m.category.toLowerCase() as 'physical' | 'special' | 'status', target: m.target === 'self' ? 'USER' : 'SINGLE_TARGET' });
 }
 const items = new Map(base.items);
-for (const [name, holdEffect] of [['LUCKY_EGG', 'EXP_UP'], ['EXP_SHARE', 'EXP_SHARE']] as const) items.set(f(`ITEM_${name}`), { ...base.items.get(f('ITEM_CAPTURE_ORB'))!, id: f(`ITEM_${name}`), name, holdEffect });
+for (const [i, [name, holdEffect]] of ([['LUCKY_EGG', 'EXP_UP'], ['EXP_SHARE', 'EXP_SHARE']] as const).entries()) items.set(f(`ITEM_${name}`), { ...base.items.get(f('ITEM_CAPTURE_ORB'))!, id: f(`ITEM_${name}`), name, holdEffect, sourceIndex: 900 + i });
 const types = new Map(base.types);
 for (const [sourceIndex, name] of ['NORMAL', 'FIGHTING', 'FLYING', 'POISON', 'GROUND', 'ROCK', 'BUG', 'GHOST', 'STEEL', 'MYSTERY', 'FIRE', 'WATER', 'GRASS', 'ELECTRIC', 'PSYCHIC', 'ICE', 'DRAGON', 'DARK'].entries()) {
   types.set(f(`TYPE_${name}`), { ...base.types.get(f('TYPE_NORMAL'))!, id: f(`TYPE_${name}`), name, sourceIndex });

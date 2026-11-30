@@ -15,7 +15,7 @@
  * resources.
  */
 import type { AnimBattlerView, AnimParticle, AnimPicture, AnimSpriteView, AnimView, BattleAnimData, CryMod, ParticleSystem, Registries, StubLog } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { bySource, type Id } from '@opensinnoh/core';
 import { BattleBg } from './bg.ts';
 import { ParticleCamera } from './camera.ts';
 import { createEmitterCallback } from './callbacks.ts';
@@ -764,7 +764,9 @@ export class AnimVm {
   }
 
   private particleSystem(member: number): ParticleSystem {
-    for (const p of this.deps.registries.particleSystems.values()) if (!p.archive && p.sourceIndex === member) return p;
+    // The animation data's game's particle archive (waza_particle.narc).
+    const p = bySource(this.deps.registries.particleSystems, member, this.ns);
+    if (p) return p;
     throw new Error(`battle anim: no particle system ${member} in the packs`);
   }
 

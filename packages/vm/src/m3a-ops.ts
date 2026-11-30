@@ -7,8 +7,8 @@
  * window (decomp scrcmd_money.c).
  */
 import { JOURNAL_EVENT, journalEvent, journalMart } from '@opensinnoh/contracts';
-import { monGender, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, newGameRecord, STORAGE_MODES, tvRibbon } from '@opensinnoh/contracts';
+import { bySource, monGender, type Id, type Pokemon } from '@opensinnoh/core';
+import { dexOf, STORAGE_MODES, tvRibbon } from '@opensinnoh/contracts';
 import { addToGameRecord, cardStars, incrementTrainerScore, localDexCompleted, nationalDexCompleted } from '@opensinnoh/services';
 import { toPrintOps } from '@opensinnoh/text';
 import { formatNumber, PADDING_SPACES } from './m1b-ops.ts';
@@ -30,11 +30,12 @@ const RIBBON_MAX = 80;
 export const MONEY_WINDOW = { bank: 543, label: 18, amount: 19, width: 80, height: 32, digits: 6 } as const;
 
 export function m3aHandlers(r: Runner): Record<string, Handler> {
-  /** The `marts` record of a decomp mart id (specialties carry it as `sourceIndex`; the common mart is MART_COMMON). */
-  const martBy = (pick: (id: Id, sourceIndex: number | undefined) => boolean, what: string): Id => {
-    const found = [...r.registries.marts.values()].filter((m) => pick(m.id, m.sourceIndex));
-    if (found.length !== 1) throw new Error(`${found.length} marts match ${what}`);
-    return found[0]!.id;
+  /** The running game's `marts` record of a decomp mart id (specialties carry it as `sourceIndex`; the common mart is MART_COMMON). */
+  const martBy = (n: number | 'common'): Id => {
+    const ns = r.game.ns;
+    const id = n === 'common' ? (`${ns}:MART_COMMON` as Id) : bySource(r.registries.marts, n, ns)?.id;
+    if (!id || !r.registries.marts.has(id)) throw new Error(`no ${ns} mart ${n === 'common' ? 'MART_COMMON' : `numbered ${n}`}`);
+    return id;
   };
   const openMart = (c: Parameters<Handler>[1], mart: Id, countVar: Id | null) => {
     // The greeting stays drawn (close_message_without_erasing); the mart shows it in its own box.
@@ -124,17 +125,17 @@ export function m3aHandlers(r: Runner): Record<string, Handler> {
     },
     buffer_ribbon_name: (t, _c, a) => {
       const id = ribbonId('buffer_ribbon_name', r.val(t, a[1]));
-      const texts = newGameRecord(r.registries).ribbons?.[id];
+      const texts = r.tables().ribbons?.[id];
       if (!texts) throw new Error(`buffer_ribbon_name: the pack has no texts for ribbon ${id}`);
       t.slots[r.int(a[0])] = r.registries.texts.get(texts.name)!.text;
       return 'continue';
     },
     // Decomp ScrCmd_PokeMartCommon: the operand is unused (0 in Sandgem, 1 elsewhere); the stock follows the badges.
-    poke_mart_common: (_t, c) => openMart(c, martBy((id) => id.endsWith(':MART_COMMON'), 'MART_COMMON'), null),
+    poke_mart_common: (_t, c) => openMart(c, martBy('common'), null),
     poke_mart_specialties: (t, c, a) => {
       const n = r.val(t, a[0]);
       const countVar = DEPARTMENT_STORE_MARTS.has(n) ? r.source('vars', DEPARTMENT_STORE_COUNTER)! : null;
-      return openMart(c, martBy((_id, source) => source === n, `specialty mart ${n}`), countVar);
+      return openMart(c, martBy(n), countVar);
     },
     // Decomp ScrCmd_CloseMessageWithoutErasing: the printer stops, the box stays drawn until the next message (or the end of the script).
     close_message_without_erasing: () => 'continue',

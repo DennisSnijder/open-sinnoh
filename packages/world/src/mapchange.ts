@@ -1,5 +1,5 @@
-import { hasFieldSystems, resetSeeker, type Id } from '@opensinnoh/core';
-import { journalWarp, journalZoneConnection, type GameState, type Registries, type Zone } from '@opensinnoh/contracts';
+import { bySource, hasFieldSystems, resetSeeker, type Id } from '@opensinnoh/core';
+import { baseNs, journalWarp, journalZoneConnection, type GameState, type Registries, type Zone } from '@opensinnoh/contracts';
 import { FLAG_STRENGTH_ACTIVE } from './avatar.ts';
 import { roamersOnContinue, roamersOnWarp, roamersOnZoneConnection } from './roamers.ts';
 
@@ -10,17 +10,9 @@ export const FLAG_ON_CYCLING_ROAD = 2452;
 export const FLAG_FORCE_BIKING_IN_GATE = 2454;
 export const FLAG_SAFARI_GAME_ACTIVE = 2407;
 
-const flagCache = new WeakMap<Registries['flags'], Map<number, Id>>();
-
-/** The flag record with a fixed number (`sourceIndex`); a pack without it is a broken pack. */
+/** The base game's flag record with a fixed number (`sourceIndex`); a pack without it is a broken pack. */
 export function flagId(reg: Registries, index: number): Id {
-  let m = flagCache.get(reg.flags);
-  if (!m) {
-    m = new Map();
-    for (const f of reg.flags.values()) if (f.sourceIndex !== undefined && !m.has(f.sourceIndex)) m.set(f.sourceIndex, f.id);
-    flagCache.set(reg.flags, m);
-  }
-  const id = m.get(index);
+  const id = bySource(reg.flags, index, baseNs(reg))?.id;
   if (!id) throw new Error(`world: no flag with sourceIndex ${index}`);
   return id;
 }

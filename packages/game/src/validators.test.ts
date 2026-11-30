@@ -22,6 +22,18 @@ describe('record validators', () => {
     expect(game.loaded.overrides).toEqual([{ label: 'fixture:Town_Guide', previousPack: 'fixture', pack: 'demo-mod' }]);
   });
 
+  it('a number is unique within a namespace (and in the shared numberings): a duplicate fails at load, naming both', () => {
+    const blank = { scripts: { labels: {} }, patches: [], remove: [], provenance: 'original' as const };
+    const guide = readPack('fixture').registries.sprites!.find((s) => s.id === 'fixture:SPRITE_GUIDE')!;
+    const addon = (sprites: RegistryRecord[]): PackData => ({ manifest: { id: 'addon', name: 'Add-on', version: '1.0.0', engine: '^1.0.0', dependencies: { fixture: '*' }, loadAfter: [], addon: true }, registries: { sprites }, ...blank });
+    // Another namespace may use the base's numbers (the HGSS add-on's sprites 297–862 beside Platinum's).
+    expect(() => loadGamePacks([readPack('fixture'), addon([{ ...guide, id: 'addon:SPRITE_A' }])])).not.toThrow();
+    expect(() => loadGamePacks([readPack('fixture'), addon([{ ...guide, id: 'addon:SPRITE_A' }, { ...guide, id: 'addon:SPRITE_B' }])])).toThrow('sprites: addon:SPRITE_A and addon:SPRITE_B both have number 3 in namespace addon');
+    expect(load(withRecord('flags', 'fixture:FLAG_TRAINER_TWINS', (r) => (r.sourceIndex = 1362)))).toThrow('flags: fixture:FLAG_TRAINER_HIKER and fixture:FLAG_TRAINER_TWINS both have number 1362 in namespace fixture');
+    const items = readPack('fixture').registries.items!;
+    expect(load(withRecord('items', items[1]!.id, (r) => (r.sourceIndex = items[0]!.sourceIndex!)))).toThrow(`items: ${items[0]!.id} and ${items[1]!.id} both have number ${items[0]!.sourceIndex} (one numbering all games share)`);
+  });
+
   it('name the registry, record id and field', () => {
     expect(load(withRecord('zones', 'fixture:ROOM', (r) => delete r.camera))).toThrow('zones fixture:ROOM: camera: missing (expected an id (cameras))');
     expect(load(withRecord('zones', 'fixture:ROOM', (r) => (r.colour = 'red')))).toThrow('zones fixture:ROOM: colour: unknown field');

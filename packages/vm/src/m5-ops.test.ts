@@ -2,24 +2,25 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
 import type { Registries, Zone } from '@opensinnoh/contracts';
-import { Driver, loadFixture, newState } from './test-support.ts';
+import { Driver, loadFixture, newState, replaceByNumber } from './test-support.ts';
 import { WEATHER_GALACTIC_FOG } from './m5-ops.ts';
 
 const fixture = loadFixture();
 const town = fixture.registries.zones.get('fixture:TOWN' as Id)!;
 const registries = (() => {
   const out = Object.fromEntries(Object.entries(fixture.registries).map(([k, m]) => [k, new Map(m as Map<Id, unknown>)])) as Record<string, Map<Id, unknown>>;
-  out.weathers!.set('test:OVERWORLD_WEATHER_26' as Id, { id: 'test:OVERWORLD_WEATHER_26', sourceIndex: WEATHER_GALACTIC_FOG, name: '26' });
+  out.weathers!.set('fixture:OVERWORLD_WEATHER_26' as Id, { id: 'fixture:OVERWORLD_WEATHER_26', sourceIndex: WEATHER_GALACTIC_FOG, name: '26' });
   const spawn = (n: number, id: string): Zone => ({ ...town, id: id as Id, blackOut: { spawn: n, x: 8, z: 6, label: town.mapScripts.onLoad ?? ('fixture:Nothing' as Id) } });
-  for (const z of [spawn(2, 'test:SANDGEM_POKECENTER'), spawn(9, 'test:ETERNA_POKECENTER')]) out.zones!.set(z.id, z);
-  out.species!.set('test:UNOWN' as Id, { id: 'test:UNOWN', sourceIndex: 201, name: 'UNOWN' });
+  for (const z of [spawn(2, 'fixture:SANDGEM_POKECENTER'), spawn(9, 'fixture:ETERNA_POKECENTER')]) out.zones!.set(z.id, z);
+  out.species!.set('fixture:UNOWN' as Id, { id: 'fixture:UNOWN', sourceIndex: 201, name: 'UNOWN' });
   for (const [i, n] of ['DARKRAI', 'SHAYMIN', 'ARCEUS', 'ROTOM', 'RESULT'].entries())
-    out.vars!.set(`test:VAR_${n}` as Id, { id: `test:VAR_${n}`, sourceIndex: n === 'RESULT' ? 0x8000 : 0x4043 + i, initial: 0, scope: n === 'RESULT' ? 'temp' : 'saved' });
+    out.vars!.set(`fixture:VAR_${n}` as Id, { id: `fixture:VAR_${n}`, sourceIndex: n === 'RESULT' ? 0x8000 : 0x4043 + i, initial: 0, scope: n === 'RESULT' ? 'temp' : 'saved' });
+  replaceByNumber(out, fixture.registries);
   return out as unknown as Registries;
 })();
 
 function run(body: string, edit: (d: Driver) => void = () => {}) {
-  const ir = `test:Script::\n${body
+  const ir = `fixture:Script::\n${body
     .trim()
     .split('\n')
     .map((l) => `  ${l.trim()}`)
@@ -27,7 +28,7 @@ function run(body: string, edit: (d: Driver) => void = () => {}) {
   const labels = new Map([...fixture.labels, ...Object.entries(parseIR(ir).labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
   const d = new Driver(registries, labels, newState());
   edit(d);
-  d.vm.start({ label: 'test:Script' as Id, zone: 'fixture:TOWN', source: 'test' });
+  d.vm.start({ label: 'fixture:Script' as Id, zone: 'fixture:TOWN', source: 'test' });
   return d;
 }
 
@@ -60,14 +61,14 @@ describe('M5 commands', () => {
 
   it('check_distribution_event: TRUE only when the event var holds its magic number (decomp SystemVars_CheckDistributionEvent)', () => {
     const result = (edit: (d: Driver) => void, event = 2) => {
-      const d = run(`check_distribution_event ${event}, var(test:VAR_RESULT)\nset_var_from_var var(test:VAR_DARKRAI), var(test:VAR_RESULT)`, edit);
+      const d = run(`check_distribution_event ${event}, var(fixture:VAR_RESULT)\nset_var_from_var var(fixture:VAR_DARKRAI), var(fixture:VAR_RESULT)`, edit);
       d.until(() => !d.vm.running());
-      return d.state.vars['test:VAR_DARKRAI' as Id] ?? 0;
+      return d.state.vars['fixture:VAR_DARKRAI' as Id] ?? 0;
     };
     expect(result(() => {})).toBe(0);
-    expect(result((d) => (d.state.vars['test:VAR_ARCEUS' as Id] = 0x1123))).toBe(1);
-    expect(result((d) => (d.state.vars['test:VAR_ARCEUS' as Id] = 0x1209))).toBe(0); // Darkrai's number in Arceus's var
-    expect(result((d) => (d.state.vars['test:VAR_ROTOM' as Id] = 0x1103), 3)).toBe(1);
+    expect(result((d) => (d.state.vars['fixture:VAR_ARCEUS' as Id] = 0x1123))).toBe(1);
+    expect(result((d) => (d.state.vars['fixture:VAR_ARCEUS' as Id] = 0x1209))).toBe(0); // Darkrai's number in Arceus's var
+    expect(result((d) => (d.state.vars['fixture:VAR_ROTOM' as Id] = 0x1103), 3)).toBe(1);
     expect(() => result(() => {}, 4)).toThrow(/bad event 4/);
   });
 
@@ -95,8 +96,8 @@ describe('M5 commands', () => {
   it('scr_cmd_2cd switches the weather to effect 26 and yields once (decomp returns TRUE)', () => {
     const d = run('scr_cmd_2cd');
     d.tick();
-    expect(d.field.calls).toEqual(['setWeather test:OVERWORLD_WEATHER_26']);
-    expect(d.state.weather).toBe('test:OVERWORLD_WEATHER_26');
+    expect(d.field.calls).toEqual(['setWeather fixture:OVERWORLD_WEATHER_26']);
+    expect(d.state.weather).toBe('fixture:OVERWORLD_WEATHER_26');
     expect(d.vm.running()).toBe(true);
     d.tick();
     expect(d.vm.running()).toBe(false);
@@ -106,10 +107,10 @@ describe('M5 commands', () => {
   it('set_black_out_warp_id makes the zone of that spawn the blackout destination, from a value or a var', () => {
     const d = run('set_black_out_warp_id 9');
     d.until(() => !d.vm.running());
-    expect(d.state.blackOut).toBe('test:ETERNA_POKECENTER');
-    const v = run('set_var_from_value var(fixture:VAR_SCENE), 2\nset_black_out_warp_id var(fixture:VAR_SCENE)', (dr) => void (dr.state.blackOut = 'test:ETERNA_POKECENTER' as Id));
+    expect(d.state.blackOut).toBe('fixture:ETERNA_POKECENTER');
+    const v = run('set_var_from_value var(fixture:VAR_SCENE), 2\nset_black_out_warp_id var(fixture:VAR_SCENE)', (dr) => void (dr.state.blackOut = 'fixture:ETERNA_POKECENTER' as Id));
     v.until(() => !v.vm.running());
-    expect(v.state.blackOut).toBe('test:SANDGEM_POKECENTER');
+    expect(v.state.blackOut).toBe('fixture:SANDGEM_POKECENTER');
     expect([...v.log.keys.keys()]).toEqual([]);
   });
 
@@ -128,7 +129,7 @@ describe('M5 commands', () => {
 
   it('get_unown_forms_seen_count counts the Unown forms the Pokédex recorded, not their genders or other species', () => {
     const d = run('get_unown_forms_seen_count var(fixture:VAR_SCENE)', (dr) => {
-      dr.state.pokedex.forms['test:UNOWN' as Id] = [
+      dr.state.pokedex.forms['fixture:UNOWN' as Id] = [
         { form: 0, gender: 'none' },
         { form: 25, gender: 'none' },
         { form: 3, gender: 'none' },

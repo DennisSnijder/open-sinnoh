@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Arg, type Id } from '@opensinnoh/core';
 import { giveItem, itemCount, takeItem, type Registries, type RegistryTypes } from '@opensinnoh/contracts';
-import { Driver, loadFixture, newState, TestLog, testMon } from './test-support.ts';
+import { Driver, loadFixture, newState, replaceByNumber, TestLog, testMon } from './test-support.ts';
 import { M1B_BANKS } from './m1b-ops.ts';
 import { appearanceTrainerClass, calculateAppearance, newGameAppearance } from './appearance-ops.ts';
 import { FRONTIER_LINK_OPS, frontierHandlers } from './frontier/ops.ts';
@@ -18,8 +18,8 @@ const fixture = loadFixture();
 type Recs = { [K in keyof RegistryTypes]?: RegistryTypes[K][] };
 
 function bank(sourceIndex: number, name: string, texts: string[]): Recs {
-  const ids = texts.map((_, i) => `test:${name}_${i}` as Id);
-  return { textBanks: [{ id: `test:${name}` as Id, sourceIndex, messages: ids }], texts: texts.map((text, i) => ({ id: ids[i]!, text })) };
+  const ids = texts.map((_, i) => `fixture:${name}_${i}` as Id);
+  return { textBanks: [{ id: `fixture:${name}` as Id, sourceIndex, messages: ids }], texts: texts.map((text, i) => ({ id: ids[i]!, text })) };
 }
 
 const registries = (() => {
@@ -36,27 +36,28 @@ const registries = (() => {
     }),
     {
       texts: [
-        { id: 'test:Out' as Id, text: '{var 0}|{var 1}|{var 2}|{var 3}' },
-        { id: 'test:Out2' as Id, text: '{var 0}|{var 1}' },
-        { id: 'test:Out1' as Id, text: '{var 0}' },
+        { id: 'fixture:Out' as Id, text: '{var 0}|{var 1}|{var 2}|{var 3}' },
+        { id: 'fixture:Out2' as Id, text: '{var 0}|{var 1}' },
+        { id: 'fixture:Out1' as Id, text: '{var 0}' },
       ],
       vars: [
-        ...[0, 1, 2, 3].map((i) => ({ id: `test:VAR_OUT_${i}` as Id, sourceIndex: 0x4100 + i, initial: 0, scope: 'saved' as const })),
+        ...[0, 1, 2, 3].map((i) => ({ id: `fixture:VAR_OUT_${i}` as Id, sourceIndex: 0x4100 + i, initial: 0, scope: 'saved' as const })),
         // VAR_UNDERGROUND_FOSSILS_UNEARTHED, _TRAPS_SET, _TALK_COUNTER, _ITEMS_GIVEN_AWAY.
-        ...[['FOSSILS', 0x4047], ['TRAPS', 0x4048], ['TALKS', 0x4049], ['GIFTS', 0x4054]].map(([n, i]) => ({ id: `test:VAR_UG_${n}` as Id, sourceIndex: i as number, initial: 0, scope: 'saved' as const })),
+        ...[['FOSSILS', 0x4047], ['TRAPS', 0x4048], ['TALKS', 0x4049], ['GIFTS', 0x4054]].map(([n, i]) => ({ id: `fixture:VAR_UG_${n}` as Id, sourceIndex: i as number, initial: 0, scope: 'saved' as const })),
       ],
     },
   ];
   for (const p of parts) for (const [k, recs] of Object.entries(p)) for (const r of recs as { id: Id }[]) out[k]!.set(r.id, r);
   // Giratina (decomp SPECIES_GIRATINA 487) with an Origin form; the Griseous Orb (ITEM_GRISEOUS_ORB 112).
   const base = fixture.registries.species.get('fixture:SPECIES_MOSSLET' as Id) as object;
-  out.species!.set('test:SPECIES_GIRATINA' as Id, { ...base, id: 'test:SPECIES_GIRATINA', sourceIndex: 487, forms: [{ ...base, form: 1, name: 'ORIGIN' }] });
-  out.items!.set('test:ITEM_GRISEOUS_ORB' as Id, { ...(fixture.registries.items.get('fixture:ITEM_TONIC' as Id) as object), id: 'test:ITEM_GRISEOUS_ORB', sourceIndex: 112 });
+  out.species!.set('fixture:SPECIES_GIRATINA' as Id, { ...base, id: 'fixture:SPECIES_GIRATINA', sourceIndex: 487, forms: [{ ...base, form: 1, name: 'ORIGIN' }] });
+  out.items!.set('fixture:ITEM_GRISEOUS_ORB' as Id, { ...(fixture.registries.items.get('fixture:ITEM_TONIC' as Id) as object), id: 'fixture:ITEM_GRISEOUS_ORB', sourceIndex: 112 });
+  replaceByNumber(out, fixture.registries);
   return out as unknown as Registries;
 })();
 
 function run(body: string, edit: (d: Driver) => void = () => {}) {
-  const ir = `test:Script::\n${body
+  const ir = `fixture:Script::\n${body
     .trim()
     .split('\n')
     .map((l) => `  ${l.trim()}`)
@@ -64,19 +65,19 @@ function run(body: string, edit: (d: Driver) => void = () => {}) {
   const labels = new Map([...fixture.labels, ...Object.entries(parseIR(ir).labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
   const d = new Driver(registries, labels, newState());
   edit(d);
-  d.vm.start({ label: 'test:Script' as Id, zone: 'fixture:TOWN', source: 'test' });
+  d.vm.start({ label: 'fixture:Script' as Id, zone: 'fixture:TOWN', source: 'test' });
   return d;
 }
-const v = (d: Driver, n: string) => d.state.vars[`test:VAR_${n}` as Id] ?? 0;
+const v = (d: Driver, n: string) => d.state.vars[`fixture:VAR_${n}` as Id] ?? 0;
 
 describe('Underground counters (decomp ScrCmd_GetUnderground*)', () => {
   it('read their system vars', () => {
     const d = run(
-      `get_underground_fossils_unearthed var(test:VAR_OUT_0)
-       get_underground_traps_set var(test:VAR_OUT_1)
-       get_underground_talk_counter var(test:VAR_OUT_2)
-       get_underground_items_given_away var(test:VAR_OUT_3)`,
-      (d) => Object.assign(d.state.vars, { 'test:VAR_UG_FOSSILS': 7, 'test:VAR_UG_TRAPS': 3, 'test:VAR_UG_TALKS': 2, 'test:VAR_UG_GIFTS': 1 }),
+      `get_underground_fossils_unearthed var(fixture:VAR_OUT_0)
+       get_underground_traps_set var(fixture:VAR_OUT_1)
+       get_underground_talk_counter var(fixture:VAR_OUT_2)
+       get_underground_items_given_away var(fixture:VAR_OUT_3)`,
+      (d) => Object.assign(d.state.vars, { 'fixture:VAR_UG_FOSSILS': 7, 'fixture:VAR_UG_TRAPS': 3, 'fixture:VAR_UG_TALKS': 2, 'fixture:VAR_UG_GIFTS': 1 }),
     );
     d.until(() => !d.vm.running());
     expect([0, 1, 2, 3].map((i) => v(d, `OUT_${i}`))).toEqual([7, 3, 2, 1]);
@@ -85,7 +86,7 @@ describe('Underground counters (decomp ScrCmd_GetUnderground*)', () => {
 
 describe('party checks', () => {
   it('check_party_has_bad_egg: no party Egg fails a checksum', () => {
-    const d = run('set_var_from_value var(test:VAR_UG_FOSSILS), 5\ncheck_party_has_bad_egg var(test:VAR_UG_FOSSILS)', (d) => {
+    const d = run('set_var_from_value var(fixture:VAR_UG_FOSSILS), 5\ncheck_party_has_bad_egg var(fixture:VAR_UG_FOSSILS)', (d) => {
       const egg = testMon(registries, 'fixture:SPECIES_MOSSLET', 1);
       egg.isEgg = true;
       d.state.party = [egg];
@@ -95,12 +96,12 @@ describe('party checks', () => {
   });
 
   it('try_revert_party_pokemon_forms: the Orbs go back to the bag together, then every form reverts; a full bag changes nothing', () => {
-    const orb = 'test:ITEM_GRISEOUS_ORB' as Id;
+    const orb = 'fixture:ITEM_GRISEOUS_ORB' as Id;
     const party = (d: Driver) => {
-      const holders = [0, 1].map(() => Object.assign(testMon(registries, 'test:SPECIES_GIRATINA', 47), { heldItem: orb }));
+      const holders = [0, 1].map(() => Object.assign(testMon(registries, 'fixture:SPECIES_GIRATINA', 47), { heldItem: orb }));
       d.state.party = [...holders, testMon(registries, 'fixture:SPECIES_EMBERKIT', 10)];
     };
-    const script = 'set_party_giratina_form 1\ntry_revert_party_pokemon_forms var(test:VAR_OUT_0)';
+    const script = 'set_party_giratina_form 1\ntry_revert_party_pokemon_forms var(fixture:VAR_OUT_0)';
     const ok = run(script, party);
     ok.until(() => !ok.vm.running());
     expect(v(ok, 'OUT_0')).toBe(0);
@@ -121,7 +122,7 @@ describe('party checks', () => {
 
 describe('text buffers', () => {
   it('buffer_mon_nickname_from_pc reads box * 30 + slot; buffer_trainer_class_name reads the class names', () => {
-    const d = run('buffer_mon_nickname_from_pc 0, 31\nbuffer_trainer_class_name 1, 24\nmessage text(test:Out2)\nwait_button', (d) => {
+    const d = run('buffer_mon_nickname_from_pc 0, 31\nbuffer_trainer_class_name 1, 24\nmessage text(fixture:Out2)\nwait_button', (d) => {
       d.state.boxes = [0, 1].map((i) => ({ name: `Box ${i + 1}`, wallpaper: 0, slots: Array.from({ length: 30 }, () => null) }));
       d.state.boxes[1]!.slots[1] = Object.assign(testMon(registries, 'fixture:SPECIES_DRIPLING', 5), { nickname: 'Drip' });
     });
@@ -134,13 +135,13 @@ describe('trainer appearance (decomp appearance.c)', () => {
   it('offers the trainer id row of the shuffle table, picks one, and buffers its class', () => {
     const d = run(
       `load_trainer_appearances
-       message text(test:Out)
+       message text(fixture:Out)
        wait_button
-       get_trainer_info_trainer_class 2, var(test:VAR_OUT_0)
-       calculate_trainer_info_appearance 2, var(test:VAR_OUT_1)
-       set_trainer_info_appearance var(test:VAR_OUT_1)
+       get_trainer_info_trainer_class 2, var(fixture:VAR_OUT_0)
+       calculate_trainer_info_appearance 2, var(fixture:VAR_OUT_1)
+       set_trainer_info_appearance var(fixture:VAR_OUT_1)
        buffer_trainer_class_from_appearance 0
-       message text(test:Out)
+       message text(fixture:Out)
        wait_button`,
       (d) => {
         d.state.gender = 'male';
@@ -159,13 +160,13 @@ describe('trainer appearance (decomp appearance.c)', () => {
     expect(appearanceTrainerClass(s, newGameAppearance(s))).toBe(25);
     expect(appearanceTrainerClass(s, 3)).toBe(60); // SCHOOL_KID_M's index is male: GetAppearanceIndex returns 0
     expect(() => calculateAppearance(s, 4)).toThrow('variant 4');
-    const d = run('buffer_trainer_class_from_appearance 0\nmessage text(test:Out1)\nwait_button', (d) => Object.assign(d.state, { gender: 'female', trainerId: 3 }));
+    const d = run('buffer_trainer_class_from_appearance 0\nmessage text(fixture:Out1)\nwait_button', (d) => Object.assign(d.state, { gender: 'female', trainerId: 3 }));
     d.readMessage('a Class 25');
   });
 });
 
 describe('tough words (decomp easy_chat_words.c)', () => {
-  const script = 'check_all_tough_words_unlocked var(test:VAR_OUT_0)\ntry_buffer_and_unlock_random_tough_word var(test:VAR_OUT_1), 0\nmessage text(test:Out1)\nwait_button';
+  const script = 'check_all_tough_words_unlocked var(fixture:VAR_OUT_0)\ntry_buffer_and_unlock_random_tough_word var(fixture:VAR_OUT_1), 0\nmessage text(fixture:Out1)\nwait_button';
 
   it('a locked word is drawn among the locked ones, unlocked and buffered; its bank entry is the result', () => {
     const d = run(script, (d) => (d.state.unlockedToughWords = 0b010));
@@ -178,7 +179,7 @@ describe('tough words (decomp easy_chat_words.c)', () => {
   });
 
   it('with every word unlocked the check is TRUE and the draw gives -1 without buffering', () => {
-    const d = run('check_all_tough_words_unlocked var(test:VAR_OUT_0)\ntry_buffer_and_unlock_random_tough_word var(test:VAR_OUT_1), 0', (d) => (d.state.unlockedToughWords = 0b111));
+    const d = run('check_all_tough_words_unlocked var(fixture:VAR_OUT_0)\ntry_buffer_and_unlock_random_tough_word var(fixture:VAR_OUT_1), 0', (d) => (d.state.unlockedToughWords = 0b111));
     d.until(() => !d.vm.running());
     expect([v(d, 'OUT_0'), v(d, 'OUT_1')]).toEqual([1, 0xffff]);
     expect(d.state.unlockedToughWords).toBe(0b111);
@@ -188,7 +189,7 @@ describe('tough words (decomp easy_chat_words.c)', () => {
 describe('group connection (no record-mixing group)', () => {
   // VAR_OUT_0 is var 0x4100 (16640): the action's extra operands are raw numbers.
   it('no entry is valid, the names buffer empty and the naming screen reads as left empty', () => {
-    const d = run('set_var_from_value var(test:VAR_OUT_0), 9\ndo_group_connection_action 0, 1, 16640\nset_var_from_value var(test:VAR_OUT_1), 9\ndo_group_connection_action 4, 16641\ndo_group_connection_action 2, 1, 0\ndo_group_connection_action 3, 1, 1\nmessage text(test:Out2)\nwait_button');
+    const d = run('set_var_from_value var(fixture:VAR_OUT_0), 9\ndo_group_connection_action 0, 1, 16640\nset_var_from_value var(fixture:VAR_OUT_1), 9\ndo_group_connection_action 4, 16641\ndo_group_connection_action 2, 1, 0\ndo_group_connection_action 3, 1, 1\nmessage text(fixture:Out2)\nwait_button');
     d.readMessage('|');
     d.until(() => !d.vm.running());
     expect([v(d, 'OUT_0'), v(d, 'OUT_1')]).toEqual([0, 1]);

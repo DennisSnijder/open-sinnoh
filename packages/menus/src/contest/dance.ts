@@ -16,7 +16,7 @@
  * presentation, and the VBlank that moves the beat clock. Steps are graded on the tick their input arrives.
  */
 import { isShiny, monGender, type Id } from '@opensinnoh/core';
-import { CONTEST_COMPETITION, dexOf, type AppMessage, type ContestDanceRoundView, type ContestDanceTables, type ContestDancerView, type ContestDressUp, type ContestRound, type ContestRoundContext, type InputFrame } from '@opensinnoh/contracts';
+import { baseSequence, CONTEST_COMPETITION, dexOf, type AppMessage, type ContestDanceRoundView, type ContestDanceTables, type ContestDancerView, type ContestDressUp, type ContestRound, type ContestRoundContext, type InputFrame } from '@opensinnoh/contracts';
 import { contestTables, npcOutfit, roundWeights, visualRaw } from '@opensinnoh/services';
 import { plainPages, plainText } from '../strings.ts';
 import { contestPicture } from './picture.ts';
@@ -272,7 +272,7 @@ class DanceRound implements ContestRound {
   }
 
   private bySource(n: number): Id | null {
-    return [...this.ctx.registries.sequences.values()].find((q) => q.sourceIndex === n)?.id ?? null;
+    return baseSequence(this.ctx.registries, n) ?? null;
   }
 
   private monName(id: number): string {

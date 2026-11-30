@@ -6,8 +6,8 @@
  * and its front animation, the hold, the recall and the undim. `done` once the editor may go on.
  */
 import { SendOutEffect, ParticleCamera, ParticleManager, type SplRandom } from '@opensinnoh/battle/particles';
-import type { AnimParticle, BattleAnimData, CapsuleEditorView, ParticleSystem, PokemonSpriteAnim, Registries, SealTables } from '@opensinnoh/contracts';
-import type { Pokemon } from '@opensinnoh/core';
+import { baseNs, type AnimParticle, type BattleAnimData, type CapsuleEditorView, type ParticleSystem, type PokemonSpriteAnim, type Registries, type SealTables } from '@opensinnoh/contracts';
+import { bySource, type Pokemon } from '@opensinnoh/core';
 
 /** CAPSULE_MON_SPRITE_X / _Y_BASE; the ball sits 38 px under it (ov12_02237B14, type 1). */
 const MON_AT = { x: 192, y: 48 };
@@ -294,7 +294,8 @@ export class CapsuleTest {
 
   /** A `ball_particle.narc` system record. */
   private system(member: number): ParticleSystem {
-    for (const p of this.deps.registries.particleSystems.values()) if (p.archive === 'ball' && p.sourceIndex === member) return p;
+    const p = bySource(this.deps.registries.particleSystems, member, baseNs(this.deps.registries), 'ball');
+    if (p) return p;
     throw new Error(`capsule test: no ball_particle system ${member} in the packs`);
   }
 

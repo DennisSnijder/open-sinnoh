@@ -1,7 +1,7 @@
 /** The M6 commands on synthetic IR, the fixture's records and a fake field (no ROM). */
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
-import { Driver, loadFixture, newState } from './test-support.ts';
+import { Driver, loadFixture, newState, replaceByNumber } from './test-support.ts';
 import type { Registries } from '@opensinnoh/contracts';
 import { BATTLEGROUND_GYM_LEADERS, BATTLEGROUND_STAT_TRAINERS, BATTLEGROUND_TRAINER_NONE, POKEMON_PREVIEW, RUINS_STATE_ACTIVATED_ALL_DOTS, TURNBACK } from './m6-ops.ts';
 
@@ -9,21 +9,22 @@ const fixture = loadFixture();
 const town = fixture.registries.zones.get('fixture:TOWN' as Id)!;
 const registries = (() => {
   const out = Object.fromEntries(Object.entries(fixture.registries).map(([k, m]) => [k, new Map(m as Map<Id, unknown>)])) as Record<string, Map<Id, unknown>>;
-  for (const n of [TURNBACK.entrance, TURNBACK.pillarRoom, TURNBACK.giratinaRoom, ...TURNBACK.rooms]) out.zones!.set(`test:ZONE_${n}` as Id, { ...town, id: `test:ZONE_${n}`, sourceIndex: n });
-  for (const [i, n] of ['A', 'B', 'C', 'D', 'P', 'R'].entries()) out.vars!.set(`test:VAR_${n}` as Id, { id: `test:VAR_${n}`, sourceIndex: 0x4100 + i, initial: 0, scope: 'saved' });
+  for (const n of [TURNBACK.entrance, TURNBACK.pillarRoom, TURNBACK.giratinaRoom, ...TURNBACK.rooms]) out.zones!.set(`fixture:ZONE_${n}` as Id, { ...town, id: `fixture:ZONE_${n}`, sourceIndex: n });
+  for (const [i, n] of ['A', 'B', 'C', 'D', 'P', 'R'].entries()) out.vars!.set(`fixture:VAR_${n}` as Id, { id: `fixture:VAR_${n}`, sourceIndex: 0x4100 + i, initial: 0, scope: 'saved' });
   // A receptionist's bank: messages 0–2 by the number of banned species seen; Mewtwo and Dialga from the banlist.
-  out.textBanks!.set('test:BANK' as Id, { id: 'test:BANK', sourceIndex: 900, messages: ['test:T0', 'test:T1', 'test:T2'] });
-  out.texts!.set('test:T0' as Id, { id: 'test:T0', text: 'Bring {var 0}.' });
-  out.texts!.set('test:T1' as Id, { id: 'test:T1', text: 'Bring {var 0}. No {var 1}.' });
-  out.texts!.set('test:T2' as Id, { id: 'test:T2', text: 'Bring {var 0}. No {var 1} or {var 2}.' });
+  out.textBanks!.set('fixture:BANK' as Id, { id: 'fixture:BANK', sourceIndex: 900, messages: ['fixture:T0', 'fixture:T1', 'fixture:T2'] });
+  out.texts!.set('fixture:T0' as Id, { id: 'fixture:T0', text: 'Bring {var 0}.' });
+  out.texts!.set('fixture:T1' as Id, { id: 'fixture:T1', text: 'Bring {var 0}. No {var 1}.' });
+  out.texts!.set('fixture:T2' as Id, { id: 'fixture:T2', text: 'Bring {var 0}. No {var 1} or {var 2}.' });
   const base = fixture.registries.species.get('fixture:SPECIES_MOSSLET' as Id) as object;
-  for (const [n, name] of [[150, 'MEWTWO'], [483, 'DIALGA']] as const) out.species!.set(`test:SPECIES_${name}` as Id, { ...base, id: `test:SPECIES_${name}`, sourceIndex: n, name });
-  out.sequences!.set('test:SEQ_SE_PL_JUMP2' as Id, { ...([...fixture.registries.sequences.values()][0] as object), id: 'test:SEQ_SE_PL_JUMP2', sourceIndex: 1487 });
+  for (const [n, name] of [[150, 'MEWTWO'], [483, 'DIALGA']] as const) out.species!.set(`fixture:SPECIES_${name}` as Id, { ...base, id: `fixture:SPECIES_${name}`, sourceIndex: n, name });
+  out.sequences!.set('fixture:SEQ_SE_PL_JUMP2' as Id, { ...([...fixture.registries.sequences.values()][0] as object), id: 'fixture:SEQ_SE_PL_JUMP2', sourceIndex: 1487 });
+  replaceByNumber(out, fixture.registries);
   return out as unknown as Registries;
 })();
 
 function run(body: string, edit: (d: Driver) => void = () => {}) {
-  const ir = `test:Script::\n${body
+  const ir = `fixture:Script::\n${body
     .trim()
     .split('\n')
     .map((l) => `  ${l.trim()}`)
@@ -31,7 +32,7 @@ function run(body: string, edit: (d: Driver) => void = () => {}) {
   const labels = new Map([...fixture.labels, ...Object.entries(parseIR(ir).labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
   const d = new Driver(registries, labels, newState());
   edit(d);
-  d.vm.start({ label: 'test:Script' as Id, zone: 'fixture:TOWN', source: 'test' });
+  d.vm.start({ label: 'fixture:Script' as Id, zone: 'fixture:TOWN', source: 'test' });
   return d;
 }
 
@@ -59,9 +60,9 @@ describe('M6 commands', () => {
 
   /** Runs init_turnback_cave with the pillars and rooms counts, the player on a tile; returns the warp edits. */
   const turnback = (pillars: number, rooms: number, x: number, z: number, before = 0) => {
-    const d = run(`${'get_random var(test:VAR_A), 7\n'.repeat(before)}init_turnback_cave var(test:VAR_P), var(test:VAR_R)`, (d) => {
-      d.state.vars['test:VAR_P' as Id] = pillars;
-      d.state.vars['test:VAR_R' as Id] = rooms;
+    const d = run(`${'get_random var(fixture:VAR_A), 7\n'.repeat(before)}init_turnback_cave var(fixture:VAR_P), var(fixture:VAR_R)`, (d) => {
+      d.state.vars['fixture:VAR_P' as Id] = pillars;
+      d.state.vars['fixture:VAR_R' as Id] = rooms;
       d.state.player = { ...d.state.player, x, z };
     });
     d.until(() => !d.vm.running());
@@ -69,7 +70,7 @@ describe('M6 commands', () => {
   };
 
   it('init_turnback_cave: three pillars lead to the Giratina room, 30 rooms back to the entrance; the door the player came by keeps its target (decomp ScrCmd_InitTurnbackCave)', () => {
-    const doors = (zone: number, except: number) => [0, 1, 2, 3].filter((w) => w !== except).map((w) => `setWarpDestination ${w} test:ZONE_${zone}`);
+    const doors = (zone: number, except: number) => [0, 1, 2, 3].filter((w) => w !== except).map((w) => `setWarpDestination ${w} fixture:ZONE_${zone}`);
     expect(turnback(3, 40, 11, 1)).toEqual(doors(TURNBACK.giratinaRoom, 0));
     expect(turnback(1, 30, 20, 11)).toEqual(doors(TURNBACK.entrance, 1));
     expect(turnback(2, 31, 11, 20)).toEqual(doors(TURNBACK.entrance, 2));
@@ -95,9 +96,9 @@ describe('M6 commands', () => {
   it('get_random_battleground_trainers: a gym leader, up to two more distinct ones, maybe a stat trainer, else NONE (decomp ScrCmd_GetRandomBattlegroundTrainers)', () => {
     const picks = new Set<string>();
     for (let before = 0; before < 60; before++) {
-      const d = run(`${'get_random var(test:VAR_A), 7\n'.repeat(before)}get_random_battleground_trainers var(test:VAR_A), var(test:VAR_B), var(test:VAR_C), var(test:VAR_D)`);
+      const d = run(`${'get_random var(fixture:VAR_A), 7\n'.repeat(before)}get_random_battleground_trainers var(fixture:VAR_A), var(fixture:VAR_B), var(fixture:VAR_C), var(fixture:VAR_D)`);
       d.until(() => !d.vm.running());
-      const [a, b, c, s] = ['A', 'B', 'C', 'D'].map((n) => d.state.vars[`test:VAR_${n}` as Id]!);
+      const [a, b, c, s] = ['A', 'B', 'C', 'D'].map((n) => d.state.vars[`fixture:VAR_${n}` as Id]!);
       expect(BATTLEGROUND_GYM_LEADERS).toContain(a);
       for (const v of [b, c]) expect([...BATTLEGROUND_GYM_LEADERS, BATTLEGROUND_TRAINER_NONE]).toContain(v);
       const leaders = [a, b, c].filter((v) => v !== BATTLEGROUND_TRAINER_NONE);
@@ -110,9 +111,9 @@ describe('M6 commands', () => {
 
   it('activate_regi_ruins_dot: each dot tile sets its bit with the jump sound; all seven activate the ruin; other tiles change nothing', () => {
     const dots = (type: number, tiles: [number, number][], start = 0) => {
-      const d = run(tiles.map(([x, z]) => `activate_regi_ruins_dot var(test:VAR_A), ${type}, ${x}, ${z}`).join('\n'), (d) => (d.state.vars['test:VAR_A' as Id] = start));
+      const d = run(tiles.map(([x, z]) => `activate_regi_ruins_dot var(fixture:VAR_A), ${type}, ${x}, ${z}`).join('\n'), (d) => (d.state.vars['fixture:VAR_A' as Id] = start));
       d.until(() => !d.vm.running());
-      return { value: d.state.vars['test:VAR_A' as Id], sounds: d.audio.played.filter((c) => c.includes('SEQ_SE_PL_JUMP2')).length };
+      return { value: d.state.vars['fixture:VAR_A' as Id], sounds: d.audio.played.filter((c) => c.includes('SEQ_SE_PL_JUMP2')).length };
     };
     expect(dots(588, [[5, 5], [6, 6]])).toEqual({ value: 0b10, sounds: 1 });
     expect(dots(588, [[4, 7], [5, 5], [5, 9], [7, 7], [9, 5], [9, 9], [10, 7]])).toEqual({ value: RUINS_STATE_ACTIVATED_ALL_DOTS, sounds: 7 });
@@ -128,15 +129,15 @@ describe('M6 commands', () => {
       return d.vm.view().message?.text;
     };
     expect(text([])).toBe('Bring 3.');
-    expect(text(['test:SPECIES_DIALGA'])).toBe('Bring 3. No DIALGA.');
-    expect(text(['test:SPECIES_DIALGA', 'test:SPECIES_MEWTWO'])).toBe('Bring 3. No MEWTWO or DIALGA.');
+    expect(text(['fixture:SPECIES_DIALGA'])).toBe('Bring 3. No DIALGA.');
+    expect(text(['fixture:SPECIES_DIALGA', 'fixture:SPECIES_MEWTWO'])).toBe('Bring 3. No MEWTWO or DIALGA.');
   });
 
   it('check_should_show_ghost: TRUE when the draw (0–100) is at most the chance; above 100 counts as 100', () => {
     const ghost = (chance: number) => {
-      const d = run(`check_should_show_ghost ${chance}, var(test:VAR_A)`);
+      const d = run(`check_should_show_ghost ${chance}, var(fixture:VAR_A)`);
       d.until(() => !d.vm.running());
-      return d.state.vars['test:VAR_A' as Id];
+      return d.state.vars['fixture:VAR_A' as Id];
     };
     expect(ghost(100)).toBe(1);
     expect(ghost(255)).toBe(1);

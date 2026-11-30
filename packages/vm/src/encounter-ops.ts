@@ -4,7 +4,7 @@
  * ScrCmd_AddTrophyGardenMon, ScrCmd_GetTrophyGardenSlot1Species). The rules are core's (special-encounters.ts); the
  * rolls take the field stream (the DS's LCRNG), so they move nothing else.
  */
-import { newGameRecord, type SpecialEncounterTables } from '@opensinnoh/contracts';
+import { type SpecialEncounterTables } from '@opensinnoh/contracts';
 import {
   addTrophyGardenMon, honeyTreeLevel, honeyTreeSpecies, honeyTreeStatus, nextFieldRandom, readSpecialEncounters, slatherHoneyTree, specialEncounters, swarmDailyOf, swarmIndex, type Arg, type Id,
 } from '@opensinnoh/core';
@@ -13,7 +13,7 @@ import type { Handler, Runner, Thread } from './runner.ts';
 
 export function encounterHandlers(r: Runner): Record<string, Handler> {
   const tables = (op: string): SpecialEncounterTables => {
-    const t = newGameRecord(r.registries).specialEncounters;
+    const t = r.tables().specialEncounters;
     if (!t) throw new Error(`${op}: the packs have no special encounters (NewGame.specialEncounters)`);
     return t;
   };

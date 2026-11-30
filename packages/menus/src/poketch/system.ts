@@ -3,7 +3,7 @@
  * and opening between apps, the app counter while skipping apps, and the current app. Headless: the game
  * steps it every field tick with the panel touch; the app draws its `PoketchView`.
  */
-import { isBasePoketchApp, nextPoketchApp, poketchAppIndex, poketchAppName, poketchAppShown, type CreatePoketch, type PoketchDeps, type PoketchModel, type PoketchTick, type PoketchView } from '@opensinnoh/contracts';
+import { baseSequence, isBasePoketchApp, nextPoketchApp, poketchAppIndex, poketchAppName, poketchAppShown, type CreatePoketch, type PoketchDeps, type PoketchModel, type PoketchTick, type PoketchView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { plainText } from '../strings.ts';
 import { Buttons, rect, SE, type AppCtx, type PoketchApp } from './common.ts';
@@ -32,7 +32,6 @@ export const createPoketch: CreatePoketch = (deps) => new Poketch(deps);
 
 class Poketch implements PoketchModel {
   private readonly ns: string;
-  private readonly sequences = new Map<number, Id>();
   private readonly side = new Buttons(SIDE, { timers: { 0: [UP_HOLD, 0] } });
   private app: { id: Id; model: PoketchApp } | null = null;
   private phase: Phase = { kind: 'reveal', t: 0 };
@@ -43,13 +42,12 @@ class Poketch implements PoketchModel {
 
   constructor(private readonly deps: PoketchDeps) {
     this.ns = [...deps.registries.newGame.keys()][0]!.split(':')[0]!;
-    for (const s of deps.registries.sequences.values()) if (s.sourceIndex !== undefined) this.sequences.set(s.sourceIndex, s.id);
     this.ctx = {
       deps,
       ns: this.ns,
       se: (n) => {
         if (this.quiet || !deps.sound) return;
-        const seq = this.sequences.get(n);
+        const seq = baseSequence(deps.registries, n);
         if (seq) deps.sound.playSe(seq);
         else deps.log.stub('poketch:sound-missing', `sequence ${n} is not in the packs: not played`);
       },
@@ -150,7 +148,7 @@ class Poketch implements PoketchModel {
 
   private sideSound(half: boolean): void {
     // Decomp TASK_UP/DOWN_PRESSED plays DENSI01; the half-pressed image DENSI04 (heard even while busy).
-    const seq = this.sequences.get(half ? SE.DENSI04 : SE.DENSI01);
+    const seq = baseSequence(this.deps.registries, half ? SE.DENSI04 : SE.DENSI01);
     if (seq) this.deps.sound?.playSe(seq);
   }
 

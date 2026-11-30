@@ -425,6 +425,16 @@ describe('map load', () => {
     expect(g.state.vars[f('VAR_MAP_LOCAL_0')]).toBe(1);
   });
 
+  it("a sprite var names a sprite of its zone's game: an add-on's sprite with the same number, even listed first, is not it", () => {
+    // The HGSS add-on numbers its follower sprites 297–862, as Platinum numbers many of its own (johto-expansion.md §1).
+    const guide = registries.sprites.get(f('SPRITE_GUIDE'))!;
+    const other = { ...guide, id: 'addon:SPRITE_FOLLOWER' as Id };
+    const sprites = new Map([[other.id, other], ...registries.sprites]);
+    const g = setup(undefined, { regs: { ...registries, sprites } as Registries });
+    leaveRoom(g);
+    expect(g.world.view().actors.find((a) => a.localId === 0)?.sprite).toBe(f('SPRITE_GUIDE'));
+  });
+
   it('does not spawn objects whose hide flag is set', () => {
     const state = newState('TOWN', 20, 16);
     state.flags[f('FLAG_HIDE_GUIDE')] = true;
@@ -701,7 +711,7 @@ describe('script movements', () => {
     const hero = sprites.get(f('SPRITE_HERO'))! as BillboardSprite;
     const guide = sprites.get(f('SPRITE_GUIDE'))! as BillboardSprite;
     sprites.set(f('SPRITE_GUIDE'), { ...guide, animations: { ...guide.animations, 'pose-bow': [{ frame: 0, ticks: 5 }] } });
-    sprites.set(f('SPRITE_HEAL'), { ...hero, id: f('SPRITE_HEAL'), animations: { ...hero.animations, 'pose-give': [{ frame: 0, ticks: 21 }], 'pose-receive': [{ frame: 1, ticks: 21 }] } });
+    sprites.set(f('SPRITE_HEAL'), { ...hero, id: f('SPRITE_HEAL'), sourceIndex: 900, animations: { ...hero.animations, 'pose-give': [{ frame: 0, ticks: 21 }], 'pose-receive': [{ frame: 1, ticks: 21 }] } });
     const ng = [...registries.newGame.values()][0]!;
     const regs = { ...registries, sprites, newGame: new Map([[ng.id, { ...ng, playerHealSprite: { male: f('SPRITE_HEAL'), female: f('SPRITE_HEAL') } }]]) } as Registries;
     const moves = registries.movements as Map<Id, { id: Id; steps: { op: string; count: number }[] }>;

@@ -87,7 +87,7 @@ describe('rod field checks', () => {
     const water = [...reg.tileBehaviors.values()].find((b) => b.name === 'WATER_RIVER');
     // Original fixture behavior added if its tiny room does not need water.
     const n = water?.sourceIndex ?? 201;
-    (reg.tileBehaviors as Map<string, unknown>).set(f('ORIGINAL_WATER'), { id: f('ORIGINAL_WATER'), sourceIndex: n, name: 'WATER_RIVER', flags: [] });
+    if (!water) (reg.tileBehaviors as Map<string, unknown>).set(f('ORIGINAL_WATER'), { id: f('ORIGINAL_WATER'), sourceIndex: n, name: 'WATER_RIVER', flags: [] });
     const zone = reg.zones.get(f('ROOM'))!;
     const matrix = reg.matrices.get(zone.matrix)!;
     const chunk = reg.chunks.get(matrix.chunks[0]!)!;

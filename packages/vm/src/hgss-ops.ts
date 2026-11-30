@@ -3,36 +3,15 @@
  * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
  * file and function are named per op. Shared ops run Platinum's handlers by name.
  */
-import { dexOf, giveItem, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
+import { baseNs, dexOf, giveItem, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createRandomPokemon, PARTY_SIZE, type Id } from '@opensinnoh/core';
 import { cardStars, scoreCatch } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
-import { NATIVE_VARS, type Handler, type Runner } from './runner.ts';
+import type { Handler, Runner } from './runner.ts';
 
-/**
- * The text banks shared ops read by Platinum's number (m1b-ops.ts M1B_BANKS) → HeartGold's bank of the same table
- * (message_format.c Buffer*). A shared op that reads a bank missing here fails on HeartGold.
- */
-export const HGSS_BANKS: Readonly<Record<number, number>> = {
-  12: 15, // ball seal names
-  361: 191, // the field's menu entries (MenuInitStdGmm's bank)
-  13: 16, // ball seal names, plural
-  202: 34, // nature names
-  393: 223, // item names with an article
-  394: 224, // item names, plural
-  413: 238, // species names with an article
-  618: 729, // NPC trainer names
-  619: 730, // trainer class names
-  620: 731, // trainer class names with an article
-  624: 735, // type names
-  647: 750, // move names
-};
-
-/** Platinum's species-with-article bank (M1B_BANKS.speciesNameWithArticles), HeartGold's msg_0238 through HGSS_BANKS. */
+/** Platinum's species-with-article bank (M1B_BANKS.speciesNameWithArticles), HeartGold's msg_0238 through `ScriptGame.banks`. */
 const SPECIES_WITH_ARTICLE = 413;
-/** The bag pocket names (message_format.c BufferPocketName: msg_0226), one per pocket in POCKET_* order. */
-export const HGSS_POCKET_NAMES = 226;
 
 /** constants/flags.h: what takes balls off Elm's table (ScrCmd_PlaceStarterBallsInElmsLab). */
 const FLAG_GOT_TM51_FROM_FALKNER = 0x73;
@@ -68,9 +47,9 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // scrcmd_mart.c ScrCmd_MartBuy: the common mart's stock for the badges got (the importer's MART_COMMON, minBadges
     // from its tiers), straight into the list (the script asked BUY / SELL itself); ScrCmd_SpecialMartBuy: the special
     // mart of that number; ScrCmd_MartSell: the bag in sell mode. The operand MartBuy reads is unused.
-    mart_buy: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'buy' }, () => {}),
-    special_mart_buy: (t, c, a) => r.openApp(c, { app: 'mart', mart: martOf(`${r.ns}:MART_SPECIAL_${r.val(t, a[0])}`), countVar: null, greeting: null, start: 'buy' }, () => {}),
-    mart_sell: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'sell' }, () => {}),
+    mart_buy: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.game.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'buy' }, () => {}),
+    special_mart_buy: (t, c, a) => r.openApp(c, { app: 'mart', mart: martOf(`${r.game.ns}:MART_SPECIAL_${r.val(t, a[0])}`), countVar: null, greeting: null, start: 'buy' }, () => {}),
+    mart_sell: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.game.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'sell' }, () => {}),
     // scrcmd_message.c ScrCmd_GetStdMsgNaix: the bank of a standard message group (ov01_022067C8), else 0.
     get_std_msg_naix: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), STD_MSG_BANKS[r.val(t, a[0])] ?? 0), 'continue'),
     // scrcmd_sound.c ScrCmd_PlayCry: PlayCryEx with the species first and the variation second (0, the plain cry, in
@@ -87,7 +66,8 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       if (slot === 0xff) return result(0);
       const m = r.state.party[slot];
       if (!m) throw new Error(`daycare_sanitize_mon: no Pokémon in party slot ${slot}`);
-      if (m.heldItem === `${r.ns}:ITEM_GRISEOUS_ORB`) {
+      // Items are the base game's (one numbering all games share).
+      if (m.heldItem === `${baseNs(r.registries)}:ITEM_GRISEOUS_ORB`) {
         if (!giveItem(r.state, r.registries, m.heldItem, 1)) return result(0xff);
         m.heldItem = null;
       }
@@ -170,15 +150,15 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // scrcmd_c.c ScrCmd_PlaceStarterBallsInElmsLab: the balls still on Elm's table (none once Falkner gave TM51, one once
     // the passer-by boy was met, two with a Pokémon in the party, else three), as props until the next map load.
     place_starter_balls_in_elms_lab: () => {
-      const balls = newGameRecord(r.registries).starterBalls;
-      if (!balls) throw new Error('place_starter_balls_in_elms_lab: the base has no NewGame.starterBalls');
+      const balls = r.tables().starterBalls;
+      if (!balls) throw new Error(`place_starter_balls_in_elms_lab: ${r.game.ns} has no NewGame.starterBalls`);
       const flag = (n: number) => r.getFlag(r.source('flags', n)!);
       const n = flag(FLAG_GOT_TM51_FROM_FALKNER) ? 0 : flag(FLAG_MET_PASSERBY_BOY) ? 1 : r.state.party.length > 0 ? 2 : 3;
       for (const p of balls.positions.slice(0, n)) r.field.loadMapProp(balls.prop, p);
       return 'continue';
     },
     // scrcmd_c.c ScrCmd_SetStarterChoice → Save_VarsFlags_SetStarter: VAR_PLAYER_STARTER, as on Platinum.
-    set_starter_choice: (t, _c, a) => (r.setVar(t, r.source('vars', NATIVE_VARS.PLAYER_STARTER)!, r.val(t, a[0])), 'continue'),
+    set_starter_choice: (t, _c, a) => (r.setVar(t, r.source('vars', r.game.vars.playerStarter)!, r.val(t, a[0])), 'continue'),
     // scrcmd_message.c ScrCmd_GenderMsgBox: NPCMsg with the male or the female message, by the player's gender.
     gender_msg_box: (t, c, a) => h('message')(t, c, [r.state.gender === 'male' ? a[0]! : a[1]!]),
     // scrcmd_sound.c ScrCmd_PlayFanfare: Platinum's, with a var-or-value sequence.
@@ -201,7 +181,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // scrcmd_c.c ScrCmd_GetFriendSprite: the other gender's player sprite (SPRITE_HEROINE for a boy, SPRITE_HERO for a
     // girl), the sprite of the friend (Lyra or Ethan) in an object's sprite var.
     get_friend_sprite: (t, _c, a) => {
-      const sprites = newGameRecord(r.registries).playerSprite;
+      const sprites = r.tables().playerSprite;
       const sprite = r.registries.sprites.get(r.state.gender === 'male' ? sprites.female : sprites.male);
       if (sprite?.sourceIndex === undefined) throw new Error('get_friend_sprite: the player sprite has no source index');
       r.setVar(t, r.ref(a[0], 'var'), sprite.sourceIndex);

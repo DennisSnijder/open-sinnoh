@@ -256,6 +256,39 @@ describe('createGame', () => {
     expect(g.state.packs).toEqual([{ id: 'fixture', version: '0.1.0' }]);
   });
 
+  it('a content add-on comes and goes as a mod does: added to any save, removed while nothing refers to it, updated within its major', () => {
+    const blank = { scripts: { labels: {} }, patches: [], remove: [], provenance: 'original' as const };
+    const ball = readPack('fixture').registries.items!.find((i) => i.id === 'fixture:ITEM_CAPTURE_ORB')!;
+    const content = (version = '1.0.0'): PackData => ({
+      manifest: { id: 'content', name: 'Content', version, engine: '^1.0.0', dependencies: { fixture: '*' }, loadAfter: [], addon: true },
+      registries: { flags: [{ id: 'content:FLAG_MET' as Id, initial: false, scope: 'saved' }], items: [{ ...ball, id: 'content:ITEM_APRICORN' as Id, sourceIndex: 900 }] },
+      ...blank,
+    });
+    // A save made without it loads with it; one made with it lists it.
+    const plain = JSON.parse(JSON.stringify(createGame(options()).save()));
+    const g = createGame(options({ packs: [...fixture(), content()] }));
+    expect(g.load(plain)).toEqual({ added: ['content@1.0.0'], removed: [], updated: [], dropped: 0 });
+    g.state.flags['content:FLAG_MET' as Id] = true;
+    const save = JSON.parse(JSON.stringify(g.save()));
+    expect(save.state.packs.map((p: { id: string }) => p.id)).toEqual(['fixture', 'content']);
+    // Without it: its flag goes, the save loads. Within its major: updated. Another major: refused.
+    expect(createGame(options()).load(save)).toEqual({ added: [], removed: ['content@1.0.0'], updated: [], dropped: 1 });
+    expect(createGame(options({ packs: [...fixture(), content('1.1.0')] })).load(save)).toEqual({ added: [], removed: [], updated: ['content@1.0.0→1.1.0'], dropped: 0 });
+    expect(() => createGame(options({ packs: [...fixture(), content('2.0.0')] })).load(save)).toThrow(PackMismatchError);
+    // A save that holds one of its items keeps it: removing it is refused, and the refusal says where.
+    g.state.bag.items = [{ item: 'content:ITEM_APRICORN' as Id, count: 1 }];
+    const holding = JSON.parse(JSON.stringify(g.save()));
+    let refusal: unknown = null;
+    try {
+      createGame(options()).load(holding);
+    } catch (e) {
+      refusal = e;
+    }
+    expect(refusal).toBeInstanceOf(PackMismatchError);
+    expect((refusal as PackMismatchError).message).toContain('the save still uses content');
+    expect((refusal as PackMismatchError).uses?.join(' ')).toContain('content:ITEM_APRICORN');
+  });
+
   it('hot-reloads edited packs between scripts, keeping the state', () => {
     const game = createGame(options());
     game.state.money = 1234;

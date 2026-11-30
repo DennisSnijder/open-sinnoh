@@ -4,8 +4,8 @@
  * the move deleter (scrcmd_party_mon_moves.c, scrcmd_party.c), and the in-game trades (scrcmd.c ScrCmd_*NPCTrade).
  * The rules are services' (berries.ts, tutors.ts, trades.ts); 'yield' where the decomp handler returns TRUE.
  */
-import { addPoketchHistory, dexOf, giveItem, markCaught, newGameRecord, saveTvSegment, type BerryTables } from '@opensinnoh/contracts';
-import { dayPeriod, setMoveSlot, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
+import { addPoketchHistory, dexOf, giveItem, markCaught, saveTvSegment, type BerryTables } from '@opensinnoh/contracts';
+import { bySharedSource, dayPeriod, setMoveSlot, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   addToGameRecord, berryPatch, berryStageIndex, canAffordTutorMove, createTradeMon, harvestBerryPatch, incrementTrainerScore, mulchBerryPatch, npcTrade, patchMoisture,
   payShardCost, plantBerry, reminderMoves, scoreCatch, shardCost, tutorMovesAt,
@@ -41,7 +41,7 @@ export function sideHandlers(r: Runner): Record<string, Handler> {
     return rec.sourceIndex;
   };
   const moveId = (n: number): Id => {
-    const id = [...r.registries.moves.values()].find((m) => m.sourceIndex === n)?.id;
+    const id = bySharedSource(r.registries.moves, n)?.id;
     if (!id) throw new Error(`no move with sourceIndex ${n}`);
     return id;
   };
@@ -56,7 +56,7 @@ export function sideHandlers(r: Runner): Record<string, Handler> {
     return m;
   };
   const tables = (op: string): BerryTables => {
-    const b = newGameRecord(r.registries).berries;
+    const b = r.tables().berries;
     if (!b) throw new Error(`${op}: the packs have no NewGame.berries`);
     return b;
   };
@@ -271,7 +271,7 @@ export function sideHandlers(r: Runner): Record<string, Handler> {
   };
 
   function exitText(): Id {
-    const ns = newGameRecord(r.registries).id.split(':')[0]!;
+    const ns = r.game.ns;
     return `${ns}:${MENU_ENTRY_EXIT}` as Id;
   }
 

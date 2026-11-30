@@ -16,9 +16,9 @@ import type { BattleTower } from '@opensinnoh/services';
  * - The message printer runs after the scripts, 2 sub-steps per tick (DS print task runs twice per loop).
  * - Flags/vars live in the shared GameState; only values that differ from the registry `initial` are stored.
  */
-import { DAY_PERIODS, dayPeriod, type Arg, type Command, type Id, type Rng } from '@opensinnoh/core';
+import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { engineSequence, LOCALID_FOLLOWER, newGameRecord, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -54,13 +54,11 @@ import { hofHandlers } from './hof-ops.ts';
 import { villaHandlers } from './villa-ops.ts';
 import { journalHandlers } from './journal-ops.ts';
 import { tvHandlers } from './tv-ops.ts';
-import { HGSS_BANKS, HGSS_POCKET_NAMES, hgssHandlers } from './hgss-ops.ts';
+import { hgssHandlers } from './hgss-ops.ts';
 import { npcHandlers } from './npc-ops.ts';
 import { townFieldHandlers } from './town-field-ops.ts';
 import { checkRefOperands, RECORD_REF_KIND, type RecordRegistry } from './ref-operands.ts';
 
-/** Fixed native vars, looked up by `sourceIndex` in the vars registry. */
-export const NATIVE_VARS = { PLAYER_STARTER: 0x4030, SCRIPT_PARAMETER_0: 0x8000, LAST_TALKED: 0x800d } as const;
 export const CALL_STACK_SLOTS = 20;
 /** Commands per context per tick before we call it an infinite loop. */
 /** Decomp SE_CONFIRM (sequence 1500): the message boxes' and menus' sound. */
@@ -197,7 +195,8 @@ export class Runner implements ScriptRunner {
   /** The game clock (ops that read the RTC directly); the field's time of day is `state.gameTime.now`. */
   readonly clock: Parameters<CreateScriptRunner>[0]['clock'];
   readonly handlers: Record<string, Handler>;
-  readonly bySource = new Map<string, Map<number, Id>>();
+  /** The thread and context running now (runContext; a runImmediate inside a command nests and restores it). */
+  private current: { t: Thread; c: Context } | null = null;
   /** Ops seen by this runner (coverage). */
   readonly seen = new Set<string>();
   /** A script that asked for the start menu has ended; the app takes the request (takeStartMenuRequest). */
@@ -417,17 +416,27 @@ export class Runner implements ScriptRunner {
     this.ui.signpost = { kind, offset: SIGNPOST_HIDDEN, command: SIGNPOST_CMD.none };
   }
 
-  /** The base's namespace (its new game record's: `platinum`, `heartgold`, a fixture's). */
-  get ns(): string {
-    return newGameRecord(this.registries).id.split(':')[0]!;
+  /**
+   * The script profile of the running context (contracts `scriptGameOf`: its label's game, else the game of the zone its
+   * thread started in); outside a script, the base game's.
+   */
+  get game(): ScriptGame {
+    const now = this.current;
+    return now ? scriptGameOf(this.registries, now.c.label, now.t.zone) : scriptGame(baseNs(this.registries));
   }
 
-  /** A text bank shared ops name by Platinum's number, as the base's number (HeartGold's: hgss-ops.ts HGSS_BANKS). */
+  /** The running game's imported tables (its new game record). */
+  tables() {
+    return gameTables(this.registries, this.game);
+  }
+
+  /** A text bank shared ops name by Platinum's number, as the running game's number (`ScriptGame.banks`). */
   baseBank(platinum: number): number {
-    if (this.ns !== 'heartgold') return platinum;
-    const hg = HGSS_BANKS[platinum];
-    if (hg === undefined) throw new Error(`text bank ${platinum}: HeartGold's bank of this table is not mapped (hgss-ops.ts HGSS_BANKS)`);
-    return hg;
+    const banks = this.game.banks;
+    if (!banks) return platinum;
+    const own = banks[platinum];
+    if (own === undefined) throw new Error(`text bank ${platinum}: ${this.game.ns}'s bank of this table is not mapped (ScriptGame.banks)`);
+    return own;
   }
 
   /** Message `index` of text bank `bank` (pl_msg number). */
@@ -488,7 +497,7 @@ export class Runner implements ScriptRunner {
 
   /** The YES/NO box's labels (decomp Menu_MakeYesNoChoice: MenuEntries_Text_Yes and _No of the base pack). */
   private yesNoLabels(): { yes: string; no: string } {
-    const ns = newGameRecord(this.registries).id.split(':')[0]!;
+    const ns = baseNs(this.registries);
     return { yes: this.plainText(`${ns}:MenuEntries_Text_Yes` as Id), no: this.plainText(`${ns}:MenuEntries_Text_No` as Id) };
   }
 
@@ -520,12 +529,20 @@ export class Runner implements ScriptRunner {
       doors: new Map(),
       immediate,
     };
-    if (start.lastTalked !== undefined) {
-      const v = this.source('vars', NATIVE_VARS.LAST_TALKED, false);
-      if (v) this.setVar(t, v, start.lastTalked);
+    // The thread's first context runs with its label's profile: the native vars are that game's.
+    const prev = this.current;
+    this.current = { t, c: t.contexts[0]! };
+    try {
+      const vars = this.game.vars;
+      if (start.lastTalked !== undefined) {
+        const v = this.source('vars', vars.lastTalked, false);
+        if (v) this.setVar(t, v, start.lastTalked);
+      }
+      // Script parameters (decomp FieldSystem_SetScriptParameters) live in VAR_0x8000.. .
+      start.params?.forEach((value, i) => this.setVar(t, this.source('vars', vars.scriptParameter0 + i)!, value));
+    } finally {
+      this.current = prev;
     }
-    // Script parameters (decomp FieldSystem_SetScriptParameters) live in VAR_0x8000.. .
-    start.params?.forEach((value, i) => this.setVar(t, this.source('vars', NATIVE_VARS.SCRIPT_PARAMETER_0 + i)!, value));
     return t;
   }
 
@@ -550,6 +567,16 @@ export class Runner implements ScriptRunner {
 
   /** One tick of a context; false when it has stopped. */
   runContext(t: Thread, c: Context, input: InputFrame): boolean {
+    const prev = this.current;
+    this.current = { t, c };
+    try {
+      return this.stepContext(t, c, input);
+    } finally {
+      this.current = prev;
+    }
+  }
+
+  private stepContext(t: Thread, c: Context, input: InputFrame): boolean {
     if (c.state === 'stopped') return false;
     if (c.state === 'waiting') {
       if (c.wait!(input)) {
@@ -647,15 +674,14 @@ export class Runner implements ScriptRunner {
     if (id) this.audio.playSe(id);
   }
 
+  /**
+   * The record a script names by number: in the running game's namespace (contracts `ScriptGame`), or in the numbering
+   * all games share (species, items).
+   */
   source(registry: 'vars' | 'flags' | 'species' | 'items' | 'zones' | 'trainers' | 'textBanks' | 'weathers' | 'sequences', sourceIndex: number, required = true): Id | undefined {
-    let m = this.bySource.get(registry);
-    if (!m) {
-      m = new Map();
-      for (const r of this.registries[registry].values()) if (r.sourceIndex !== undefined) m.set(r.sourceIndex, r.id);
-      this.bySource.set(registry, m);
-    }
-    const id = m.get(sourceIndex);
-    if (!id && required) throw new Error(`no ${registry} record with sourceIndex ${sourceIndex}`);
+    const records: ReadonlyMap<Id, Numbered> = this.registries[registry];
+    const id = (SHARED_NUMBERS.includes(registry) ? bySharedSource(records, sourceIndex) : bySource(records, sourceIndex, this.game.ns))?.id;
+    if (!id && required) throw new Error(`no ${registry} record with sourceIndex ${sourceIndex}${SHARED_NUMBERS.includes(registry) ? '' : ` in ${this.game.ns}`}`);
     return id;
   }
 
@@ -1021,7 +1047,8 @@ export class Runner implements ScriptRunner {
         const pocket = this.val(t, a[1]);
         if (pocket >= POCKETS.length) throw new Error(`bad pocket ${pocket}`);
         // HeartGold's pocket names are msg_0226 (message_format.c BufferPocketName), by its own bank number.
-        const id = this.ns === 'heartgold' ? this.bankText(HGSS_POCKET_NAMES, pocket) : pocketNameText(pocket);
+        const own = this.game.pocketNames;
+        const id = own === null ? pocketNameText(pocket) : this.bankText(own, pocket);
         const rec = this.registries.texts.get(id);
         if (!rec) throw new Error(`buffer_pocket_name: no text ${id}`);
         t.slots[this.int(a[0])] = rec.text;
@@ -1050,10 +1077,10 @@ export class Runner implements ScriptRunner {
         }),
       save_chosen_starter: (t) => {
         if (t.chosenStarter === null) throw new Error('save_chosen_starter before start_choose_starter_scene');
-        this.setVar(t, this.source('vars', NATIVE_VARS.PLAYER_STARTER)!, t.chosenStarter);
+        this.setVar(t, this.source('vars', this.game.vars.playerStarter)!, t.chosenStarter);
         return 'continue';
       },
-      get_player_starter_species: (t, _c, a) => (setDest(t, a[0], this.getVar(t, this.source('vars', NATIVE_VARS.PLAYER_STARTER)!)), 'continue'),
+      get_player_starter_species: (t, _c, a) => (setDest(t, a[0], this.getVar(t, this.source('vars', this.game.vars.playerStarter)!)), 'continue'),
       // Decomp ScrCmd_ReturnToField → FieldTransition_StartMap: the field map starts again after the script's app.
       return_to_field: () => (this.fieldReturn(), 'yield'),
 
@@ -1128,7 +1155,7 @@ export class Runner implements ScriptRunner {
 
   /** Rival's starter: the next starter slot after the player's (Turtwig → Chimchar → Piplup → Turtwig). */
   rivalStarter(t: Thread) {
-    const player = this.getVar(t, this.source('vars', NATIVE_VARS.PLAYER_STARTER)!);
+    const player = this.getVar(t, this.source('vars', this.game.vars.playerStarter)!);
     const options = this.starterOptions();
     const slot = options.findIndex((s) => s.sourceIndex === player);
     return options[(slot + 1) % options.length]!;

@@ -9,7 +9,7 @@
  * (TEXT_BANK_BATTLE_CASTLE_SELF_APP, _OPPONENT_APP); they print at once, as the apps' do.
  */
 import type { Button, Id, Pokemon } from '@opensinnoh/core';
-import { isShiny, monGender, natureIndex } from '@opensinnoh/core';
+import { bySharedSource, isShiny, monGender, natureIndex } from '@opensinnoh/core';
 import { dexOf, type CastleRequest, type CastleUnlocks, type CastleView, type Ui2dSheet } from '@opensinnoh/contracts';
 import { adjustOpponentLevel, CASTLE_COST, CASTLE_RANK, castleHeal, castlePoints, castleRank, castleRentals, frontierTables, maxPps, missingPp, raiseCastleRank, spendCastlePoints } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
@@ -355,7 +355,7 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
         { text: msg(`MoveName${i + 1}`, ...Array(i).fill(''), ctx.registries.moves.get(move)?.name ?? move), x: (self ? 24 : 32), y: 12 + i * 24, align: 'left' as const },
         { text: msg('MovePP', '', '', '', '', String(m.pp[i] ?? 0), String(maxPps(dex, m)[i] ?? 0)), x: self ? 137 : 145, y: 12 + i * 24, align: 'centre' as const },
       ]);
-    const nature = [...ctx.registries.natures.values()].find((n) => n.sourceIndex === natureIndex(dex, m.pid))?.name ?? '';
+    const nature = bySharedSource(ctx.registries.natures, natureIndex(dex, m.pid))?.name ?? '';
     const ability = m.ability ? (ctx.registries.abilities.get(m.ability)?.name ?? '') : '';
     const item = m.heldItem ? itemName(m.heldItem) : '';
     return [

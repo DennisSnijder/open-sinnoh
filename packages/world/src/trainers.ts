@@ -29,8 +29,6 @@ const FACING_TYPES = new Set([1, 4, 5, 6, 7, 8]);
 const VIEW_ALL_DIRECTIONS = 2;
 const ALL_DIRS: Facing[] = ['up', 'down', 'left', 'right'];
 
-/** Decomp TRAINER_DEFEATED_FLAGS_START: the trainer flag is the flag with sourceIndex 0x550 + trainer id. */
-export const TRAINER_FLAGS_START = 0x550;
 
 const EMOTE_TICKS = 30;
 const AFTER_WALK_TICKS = 8;

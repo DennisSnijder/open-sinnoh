@@ -4,7 +4,7 @@
  * streak check (ScrCmd_CheckBonusRoundStreak), the prizes (scrcmd_game_corner_prize.c) and the guitarist's Hidden Power
  * type (ov5_021F6454.c ScrCmd_CalcHiddenPowerType).
  */
-import { COINS_MAX, newGameRecord, saveTvSegment, SLOT, type SlotTables } from '@opensinnoh/contracts';
+import { COINS_MAX, saveTvSegment, SLOT, type SlotTables } from '@opensinnoh/contracts';
 import { dailyRandomOf, STATS, type Arg, type Id } from '@opensinnoh/core';
 import { addToGameRecord, incrementTrainerScore, slotMode } from '@opensinnoh/services';
 import { formatNumber, PADDING_SPACES } from './m1b-ops.ts';
@@ -27,7 +27,7 @@ export function gameCornerHandlers(r: Runner): Record<string, Handler> {
   const val = (t: Thread, a: Arg | undefined) => r.val(t, a);
   const dest = (t: Thread, a: Arg | undefined, v: number) => r.setVar(t, r.ref(a, 'var'), v);
   const tables = (op: string): SlotTables => {
-    const s = newGameRecord(r.registries).slots;
+    const s = r.tables().slots;
     if (!s) throw new Error(`${op}: the packs have no Game Corner tables (NewGame.slots)`);
     return s;
   };

@@ -5,7 +5,7 @@
  * (PoketchMemory is reset whenever the app changes).
  */
 import { POKETCH_COLORS, type PoketchBlit } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { bySharedSource, type Id } from '@opensinnoh/core';
 import { Buttons, digit, digitsOf, insideLcd, layers, rect, SE, tile, type AppCtx, type PoketchApp, type Point } from './common.ts';
 
 // ---------------------------------------------------------------- calculator
@@ -137,7 +137,7 @@ export function calculator(ctx: AppCtx): PoketchApp {
     if (n < 1 || n > 493) return;
     const reg = ctx.deps.registries.species;
     const state = ctx.deps.state;
-    const species = [...reg.values()].find((s) => (state.pokedex.national ? s.sourceIndex === n : s.regionalDex === n));
+    const species = state.pokedex.national ? bySharedSource(reg, n) : [...reg.values()].find((s) => s.regionalDex === n);
     if (species && state.pokedex.seen.includes(species.id)) ctx.cry(species.id, 0);
   };
   const reset = () => {
