@@ -89,7 +89,7 @@ test('the expansion turned on over a save keeps its progress, stays on after a r
   await expect(page.locator('.ui-notice.is-info').last()).toContainText(words.game.modToggled(true, NAME, words.game.backAtSave), { timeout: 60_000 });
   expect(await loadOrder()).toEqual(['platinum', 'hgss', MOD]);
   expect(await money()).toBe(4321);
-  expect(await page.evaluate(() => window.openSinnohApp!.game.state.packs.map((p) => p.id))).toEqual(['platinum', MOD]);
+  expect(await page.evaluate(() => window.openSinnohApp!.game.state.packs.map((p) => p.id))).toEqual(['platinum', 'hgss', MOD]);
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:mods'))).toBe(JSON.stringify([MOD]));
 
   // A reload opens the game with it, and the save (still the one made without it) loads.
