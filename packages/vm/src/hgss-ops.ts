@@ -3,9 +3,10 @@
  * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
  * file and function are named per op. Shared ops run Platinum's handlers by name.
  */
-import { dexOf, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
-import { createRandomPokemon, PARTY_SIZE } from '@opensinnoh/core';
-import { scoreCatch } from '@opensinnoh/services';
+import { dexOf, giveItem, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
+import { plainMarkup } from '@opensinnoh/text';
+import { createRandomPokemon, PARTY_SIZE, type Id } from '@opensinnoh/core';
+import { cardStars, scoreCatch } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
 import { NATIVE_VARS, type Handler, type Runner } from './runner.ts';
 
@@ -15,6 +16,7 @@ import { NATIVE_VARS, type Handler, type Runner } from './runner.ts';
  */
 export const HGSS_BANKS: Readonly<Record<number, number>> = {
   12: 15, // ball seal names
+  361: 191, // the field's menu entries (MenuInitStdGmm's bank)
   13: 16, // ball seal names, plural
   202: 34, // nature names
   393: 223, // item names with an article
@@ -45,11 +47,64 @@ const STARTER_APP = { bank: 190, prompt: 0 };
 /** choose_starter.c CreateStarter: the starters are level 5. */
 const STARTER_LEVEL = 5;
 
+/** scrcmd_message.c ov01_022067C8: the standard message groups' banks (the day siblings, field moves, the photographer, the marts). */
+const STD_MSG_BANKS = [752, 211, 30, 435];
+
 export function hgssHandlers(r: Runner): Record<string, Handler> {
+  const martOf = (id: string): Id => {
+    if (!r.registries.marts.has(id as Id)) throw new Error(`no mart ${id}`);
+    return id as Id;
+  };
   /** A shared handler, looked up when the command runs (the table is built after this one). */
   const h = (op: string): Handler => r.handlers[op]!;
   const pokegear = () => (r.state.pokegear ??= { cards: 0, contacts: [] });
   return {
+    // scrcmd_c.c ScrCmd_GetTrcardStars (sub_020691E8): the trainer card's stars (services cardStars, NewGame.cardStarFlags);
+    // the nurse greets a four-star trainer otherwise.
+    get_trcard_stars: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), cardStars(r.state, r.registries)), 'continue'),
+    // scrcmd_party.c ScrCmd_GetPartyLeadAlive (Save_GetPartyLeadAlive): the first party slot with a Pokémon that can
+    // battle (no Egg, HP left), else 0.
+    get_party_lead_alive: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), Math.max(0, r.state.party.findIndex((m) => !m.isEgg && m.hp > 0))), 'continue'),
+    // scrcmd_mart.c ScrCmd_MartBuy: the common mart's stock for the badges got (the importer's MART_COMMON, minBadges
+    // from its tiers), straight into the list (the script asked BUY / SELL itself); ScrCmd_SpecialMartBuy: the special
+    // mart of that number; ScrCmd_MartSell: the bag in sell mode. The operand MartBuy reads is unused.
+    mart_buy: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'buy' }, () => {}),
+    special_mart_buy: (t, c, a) => r.openApp(c, { app: 'mart', mart: martOf(`${r.ns}:MART_SPECIAL_${r.val(t, a[0])}`), countVar: null, greeting: null, start: 'buy' }, () => {}),
+    mart_sell: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'sell' }, () => {}),
+    // scrcmd_message.c ScrCmd_GetStdMsgNaix: the bank of a standard message group (ov01_022067C8), else 0.
+    get_std_msg_naix: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), STD_MSG_BANKS[r.val(t, a[0])] ?? 0), 'continue'),
+    // scrcmd_sound.c ScrCmd_PlayCry: PlayCryEx with the species first and the variation second (0, the plain cry, in
+    // the scripts this path reaches).
+    hg_play_cry: (t, c, a) => {
+      if (r.val(t, a[1]) !== 0) throw new Error(`hg_play_cry: cry variation ${r.val(t, a[1])} is not read yet`);
+      return h('play_cry')(t, c, [a[0]!]);
+    },
+    // scrcmd_daycare.c ScrCmd_DaycareSanitizeMon: before a party Pokémon is stored, its Griseous Orb goes to the bag
+    // (0xFF: no room) and Giratina, Rotom and Shaymin take their plain forms; 0 when done.
+    daycare_sanitize_mon: (t, _c, a) => {
+      const slot = r.val(t, a[0]);
+      const result = (v: number) => (r.setVar(t, r.ref(a[1], 'var'), v), 'continue' as const);
+      if (slot === 0xff) return result(0);
+      const m = r.state.party[slot];
+      if (!m) throw new Error(`daycare_sanitize_mon: no Pokémon in party slot ${slot}`);
+      if (m.heldItem === `${r.ns}:ITEM_GRISEOUS_ORB`) {
+        if (!giveItem(r.state, r.registries, m.heldItem, 1)) return result(0xff);
+        m.heldItem = null;
+      }
+      if (m.form > 0) throw new Error(`daycare_sanitize_mon: ${m.species} form ${m.form}: the form reverts are not read yet`);
+      return result(0);
+    },
+    // scrcmd_daycare.c ScrCmd_GetTailDaycareMonSpeciesAndNick (Save_Daycare_BufferTailMonNick): the last Pokémon stored,
+    // its nickname in slot 0 and its species to the var.
+    get_tail_daycare_mon_species_and_nick: (t, _c, a) => {
+      const m = [...(r.state.daycare?.mons ?? [])].reverse().find((d) => d)?.mon;
+      if (!m) throw new Error('get_tail_daycare_mon_species_and_nick: the Day Care holds no Pokémon');
+      t.slots[0] = plainMarkup(m.nickname ?? r.registries.species.get(m.species)!.name);
+      const n = r.registries.species.get(m.species)?.sourceIndex;
+      if (n === undefined) throw new Error(`species ${m.species} has no sourceIndex`);
+      r.setVar(t, r.ref(a[0], 'var'), n);
+      return 'continue';
+    },
     // scrcmd_c.c ScrCmd_ChooseStarter → choose_starter.c: the three Poké Balls on Elm's table (an app on the DS), drawn
     // as the starter choice window. The one taken joins the party: level 5, random PID and IVs, the player as OT, a
     // Poké Ball, met here; the Pokédex records it caught.
@@ -139,6 +194,8 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // add_menu_entry (message, value) and show_menu. MenuItemAdd's second operand is a help message the touch screen
     // shows under the list (255: none); one screen shows none.
     menu_init: (t, c, a) => h('init_local_text_menu')(t, c, a),
+    // scrcmd_c.c ScrCmd_MenuInitStdGmm: MenuInit over the field's menu entries (msg_0191), Platinum's global text menu.
+    menu_init_std_gmm: (t, c, a) => h('init_global_text_menu')(t, c, a),
     menu_item_add: (t, c, a) => h('add_menu_entry')(t, c, [a[0]!, a[2]!]),
     menu_exec: (t, c, a) => h('show_menu')(t, c, a),
     // scrcmd_c.c ScrCmd_GetFriendSprite: the other gender's player sprite (SPRITE_HEROINE for a boy, SPRITE_HERO for a

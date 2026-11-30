@@ -1,17 +1,17 @@
-import type { AudioHost, Registries, StubLog } from '@opensinnoh/contracts';
+import { engineSequence, type AudioHost, type Registries, type StubLog } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 
-/** Native field tasks address SDAT sequence numbers; the existing AudioHost owns players and waits. */
+/**
+ * Native field tasks address the engine's own sounds by Platinum's sequence numbers or names (contracts
+ * `engineSequence`: a base maps them to its own); the existing AudioHost owns players and waits.
+ */
 export class FieldSound {
-  private readonly sequences: Map<number, Id>;
-  constructor(readonly audio: AudioHost, private readonly reg: Registries, private readonly log: StubLog) {
-    this.sequences = new Map([...reg.sequences.values()].flatMap((s) => s.sourceIndex === undefined ? [] : [[s.sourceIndex, s.id] as const]));
-  }
+  constructor(readonly audio: AudioHost, private readonly reg: Registries, private readonly log: StubLog) {}
   /** A sequence by its decomp name (`SEQ_SE_PL_SYUWA3`), or undefined (logged) when the packs have none. */
   private named(name: string): Id | undefined {
-    for (const s of this.reg.sequences.values()) if (s.id.endsWith(`:${name}`)) return s.id;
-    this.log.stub('audio:sequence-missing', `no sequence ${name} in the packs: not played`);
-    return undefined;
+    const id = engineSequence(this.reg, name);
+    if (!id) this.log.stub('audio:sequence-missing', `no sequence ${name} in the packs: not played`);
+    return id;
   }
   /** Sound_PlayEffect by name; `ifIdle`: unless it plays already (the Distortion World's PlaySoundIfNotActive). */
   playNamed(name: string, ifIdle = false): void {
@@ -35,9 +35,16 @@ export class FieldSound {
   }
   private sequence(source: number): Id | undefined {
     if (source === 0) return;
-    const id = this.sequences.get(source);
-    if (!id) this.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs: not played`);
+    const id = engineSequence(this.reg, source);
+    if (!id) this.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs (the engine's own sound): not played`);
     return id;
+  }
+  /** Sound_PlayEffect of a record's sequence number, the base's own (`sourceIndex`: a door's sounds); 0 is silence. */
+  playNative(source: number): void {
+    if (source === 0) return;
+    const id = [...this.reg.sequences.values()].find((s) => s.sourceIndex === source)?.id;
+    if (id) this.audio.playSe(id);
+    else this.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs: not played`);
   }
   play(source: number): void {
     const id = this.sequence(source);

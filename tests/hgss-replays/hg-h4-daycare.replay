@@ -1,0 +1,26 @@
+# HeartGold H4: the Day Care on Route 34. With three Pokémon (one may go), the woman's YES, the party pick (Sentret,
+# STORE), its cry, then NO to raising a second one.
+party 0 heartgold:SPECIES_CYNDAQUIL 10
+party 1 heartgold:SPECIES_PIDGEY 4
+party 2 heartgold:SPECIES_SENTRET 4
+warp heartgold:MAP_ROUTE_34_DAYCARE 3 6 up
+until idle
++1 press a
++1 release a
+advance text 600
+until yesno 60
++1 press a
++1 release a
+advance text 600
+until app party 120
++1 tap slot:2
++1 tap menu:0
+until app none 120
+advance text 1200
++0 assert state daycare.mons[0].mon.species "heartgold:SPECIES_SENTRET"
++0 assert state party.length 2
+until yesno 60
++1 press b
++1 release b
+advance text 1200
+until idle 600

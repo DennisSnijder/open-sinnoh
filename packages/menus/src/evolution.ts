@@ -13,7 +13,7 @@
  * with its callbacks ({wait 3} the evolution fanfare, {wait 5} the move fanfare, {wait 2} waits for a
  * fanfare to end, {wait 4} the "Poof!" sound).
  */
-import { addPoketchHistory, dexOf, itemCount, markCaught, takeItem, type AppYesNo, type EvolutionRequest, type EvolutionSpriteView, type EvolutionView, type InputFrame, type Ui2dEmitter } from '@opensinnoh/contracts';
+import { addPoketchHistory, dexOf, engineSequence, itemCount, markCaught, takeItem, type AppYesNo, type EvolutionRequest, type EvolutionSpriteView, type EvolutionView, type InputFrame, type Ui2dEmitter } from '@opensinnoh/contracts';
 import { evolve, isShiny, monGender, movesAtLevel, PARTY_SIZE, setMoveSlot, shedinjaFrom, type Id, type Pokemon } from '@opensinnoh/core';
 import { TEXT_SPEED, TextPrinter, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import type { MenuContext } from './context.ts';
@@ -41,7 +41,7 @@ export const EVOLUTION_STRINGS = [
   'EvolvedPokemonLearnedMove',
 ].map((n) => `BattleStrings_Text_${n}`);
 
-/** Decomp sequence numbers (SEQ_*), played by `sourceIndex`; a pack without one plays nothing (logged). */
+/** Decomp sequence numbers (SEQ_*), the engine's own sounds (`engineSequence`); a pack without one plays nothing (logged). */
 const SEQ = { shinka: 1141, fanfa1: 1155, fanfa5: 1156, confirm: 1500, kon: 1510, w025: 1529, w060c: 1530, w062: 1531, w080: 1532 } as const;
 /** Decomp sub_0207C854: the emitters start 8 · 172 / 4096 units above the centre. */
 const PARTICLE_ORIGIN: [number, number, number] = [0, (8 * 172) / 4096, 0];
@@ -120,11 +120,9 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
   dex.species(req.target);
   const canCancel = req.source === 'battle' || req.source === 'level';
   const sound = ctx.host.sound;
-  const bySource = new Map<number, Id>();
-  for (const s of reg.sequences.values()) if (s.sourceIndex !== undefined) bySource.set(s.sourceIndex, s.id);
   const seq = (n: number): Id | null => {
-    const id = bySource.get(n) ?? null;
-    if (!id && sound) ctx.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs: not played`);
+    const id = engineSequence(reg, n) ?? null;
+    if (!id && sound) ctx.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs (the engine's own sound): not played`);
     return id;
   };
   const playSe = (n: number) => {

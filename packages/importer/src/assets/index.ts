@@ -421,6 +421,8 @@ export interface BuildArchive {
   listIdsAt: number;
   /** The door models (open and close clips are animations 0 and 1). */
   doors: ReadonlySet<number>;
+  /** The PC models (`pc-on` and `pc-off`, animations 0 and 1, played like a door's); Platinum's are `PC_MODELS` instead. */
+  pcs?: ReadonlySet<number>;
   matShp: [number, number][][];
 }
 
@@ -456,7 +458,7 @@ export function importBuildAssets(o: {
     const [model, ...rest] = readModels(bytes);
     if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
     const specials = o.platinumSpecials ? i : -1;
-    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, warn);
+    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || !!archive.pcs?.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, warn);
     // Door pattern clips are texture animations, not glTF clips.
     const clips = door ? DOOR_USES.flatMap((use) => ('joint' in door[use] ? [{ clip: use, animation: door[use].joint }] : [])) : joints;
     const pairs = archive.matShp[i] ?? [];
@@ -474,7 +476,7 @@ export function importBuildAssets(o: {
         textureAnimations.push(c.pattern);
         return { clip: c.pattern.id, ticks: c.ticks };
       };
-      propAnimations.set(name.id, specials >= 0 && PC_MODELS.has(i) ? { 'pc-on': clip('open'), 'pc-off': clip('close') } : { open: clip('open'), close: clip('close') });
+      propAnimations.set(name.id, (specials >= 0 && PC_MODELS.has(i)) || archive.pcs?.has(i) ? { 'pc-on': clip('open'), 'pc-off': clip('close') } : { open: clip('open'), close: clip('close') });
     } else if (elevator.length) {
       textureAnimations.push(...elevator);
       propAnimations.set(name.id, Object.fromEntries(elevator.map((a, k) => [ELEVATOR_USES[k], { clip: a.id, ticks: a.frames }])));

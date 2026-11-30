@@ -68,9 +68,10 @@ describe.skipIf(!HGSS_ROM)("HeartGold's title and Oak's intro (OPENSINNOH_HGSS_R
     expect(title.model!.clip).toBe('houou_test');
     expect(title.model!.path!.legs).toHaveLength(4);
     expect(title.effects!.map((e) => registries.models.has(e.model))).toEqual([true]);
-    // The sparkles twinkle (their texture pattern); Ho-Oh's cry waits for the cries (H3).
+    // The sparkles twinkle (their texture pattern); Ho-Oh's cry is imported (H4).
     expect(title.effects![0]!.patterns!.map((p) => p.material)).toContain('lambert30');
-    expect(report.unknowns.title).toEqual([expect.stringContaining('SPECIES_HO_OH')]);
+    expect(report.unknowns.title).toBeUndefined();
+    expect(registries.cries.has(title.cry!)).toBe(true);
   });
 
   it('runs Oak\'s intro to the bedroom: the girl, a name, with a NO at each question', () => {
@@ -147,9 +148,10 @@ describe.skipIf(!HGSS_ROM)("HeartGold's title and Oak's intro (OPENSINNOH_HGSS_R
     d.until((v) => v.app === 'oak-intro' && v.layers.some((l) => l.cell === 'lyra-shrink-4'));
     d.until(() => d.result !== null);
     expect(d.result).toEqual({ app: 'oak-intro', names: { player: 'Lyra', rival: 'Silver' }, gender: 'female' });
-    expect([...new Set(played)].filter((s) => !s.endsWith('SEQ_SE_DP_SELECT'))).toEqual(['heartgold:SEQ_GS_STARTING', 'heartgold:SEQ_GS_STARTING2', 'heartgold:SEQ_SE_DP_BOWA2', 'heartgold:SEQ_SE_GS_HERO_SHUKUSHOU']);
-    // Missing: Marill's cry (no cries until H3) and the naming keyboard's sounds (Platinum's sequence numbers, H1).
-    expect([...new Set(stubs)].sort()).toEqual(['audio:sequence-missing', 'menus:intro-marill-cry']);
+    // The naming keyboard's keys and OK play HeartGold's own sounds (NewGame.sounds, H4).
+    expect([...new Set(played)].filter((s) => !s.endsWith('SEQ_SE_DP_SELECT'))).toEqual(['heartgold:SEQ_GS_STARTING', 'heartgold:SEQ_GS_STARTING2', 'heartgold:SEQ_SE_DP_BOWA2', 'heartgold:SEQ_SE_DP_BOX02', 'heartgold:SEQ_SE_DP_PIRORIRO', 'heartgold:SEQ_SE_GS_HERO_SHUKUSHOU']);
+    // Marill cries (the cries are imported, H4) and nothing is missing.
+    expect([...new Set(stubs)]).toEqual([]);
 
     // The game starts in the player's bedroom with that name and gender.
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z', newGame: { names: { player: 'Lyra', rival: 'Silver' }, gender: 'female' } });

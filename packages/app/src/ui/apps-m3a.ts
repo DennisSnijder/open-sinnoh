@@ -24,6 +24,8 @@ const SIGNATURE_AT = { x: 32, y: 112 };
 const SIGNATURE_INK = '#737373';
 /** sprites.c sBadgeCoordinates (decomp BADGE_ID_* order). */
 const BADGES: [number, number][] = [[24, 40], [80, 40], [136, 40], [192, 40], [24, 72], [80, 72], [136, 72], [192, 72]];
+/** Sixteen badges (HeartGold: Johto's eight over Kanto's), each row of eight 28 px apart; no ROM art for them yet. */
+const BADGES_16: [number, number][] = Array.from({ length: 16 }, (_, i) => [16 + (i % 8) * 28, i < 8 ? 40 : 96]);
 /** The case's button (the badge_case art's bottom centre), which closes the card. */
 const CASE_BUTTON = [112, 152, 32, 32] as const;
 /** Signing on the case: DONE, YES/NO (the standard YES/NO window), the prompt or message box along the bottom. */
@@ -125,12 +127,13 @@ function caseBoard(d: DrawContext, v: TrainerCardView): HTMLElement {
   const root = board('badge-case');
   const bg = bgPicture(d, 'trainer_case/case', 0, 0, 'case-art');
   root.append(bg ?? at(el('span', 'case-css'), 0, 0, 256, 192));
-  root.setAttribute('aria-label', `${v.badges.filter(Boolean).length} / 8`);
+  root.setAttribute('aria-label', `${v.badges.filter(Boolean).length} / ${v.badges.length}`);
+  const slots = v.badges.length === 16 ? BADGES_16 : BADGES;
   v.badges.forEach((got, i) => {
     if (!got) return;
-    const [x, y] = BADGES[i]!;
-    const badge = sprite(d, 'trainer_case/badges', i, x, y, 'badge-slot got rom');
-    root.append(badge ?? at(el('span', 'badge-slot got css'), x, y, 32, 32));
+    const [x, y] = slots[i]!;
+    const badge = v.badges.length === 16 ? null : sprite(d, 'trainer_case/badges', i, x, y, 'badge-slot got rom');
+    root.append(badge ?? at(el('span', 'badge-slot got css'), x, y, v.badges.length === 16 ? 24 : 32, v.badges.length === 16 ? 24 : 32));
   });
   const s = v.signing;
   if (!s) {

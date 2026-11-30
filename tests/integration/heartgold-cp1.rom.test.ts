@@ -16,15 +16,14 @@ import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
 const replay = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-cp1.replay'), 'utf8');
 
 /**
- * The stubs on hg-cp1's path (docs/research/heartgold-1.md "H2: the hg-cp1 stub allowlist"), none a script command:
- * - `audio:sequence-missing`: HeartGold's sequences carry no Platinum source index (the engine's own sounds use
- *   Platinum's numbers), so the scripts' sound effects, fanfares and music changes are not played yet.
+ * The stubs on hg-cp1's path (docs/research/heartgold-1.md "H2: the hg-cp1 stub allowlist"), none a script command
+ * (the scripts' sounds, fanfares and music play HeartGold's own sequences since H4):
  * - `game-records:none`: HeartGold's game stats (game_stats.c) are not read yet, so steps and the first catch keep no
  *   records or trainer score.
  * - `duplicate-local-id`: New Bark's Elm (object 5) has no hide flag and is always loaded off to the east; ShowPerson
  *   adds him again at the lab door, as on the DS. The world gives the id to the one the script adds.
  */
-const STUBS = ['audio:sequence-missing', 'duplicate-local-id', 'game-records:none'];
+const STUBS = ['duplicate-local-id', 'game-records:none'];
 
 describe.skipIf(!HGSS_ROM)('HeartGold checkpoint 1 (OPENSINNOH_HGSS_ROM)', () => {
   it.each([1, 2, 3])('hg-cp1.replay passes, twice from seed %i, and round-trips its save', async (seed) => {

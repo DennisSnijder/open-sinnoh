@@ -642,6 +642,11 @@ export interface BattleDeps {
      * state. Absent (all of them): animations are silent and never wait on sound.
      */
     se?(seq: number): void;
+    /**
+     * 0.61.0. The battle's own sounds (the controller's confirm, chime, escape and ball opening), by Platinum's sequence
+     * numbers (`engineSequence`); `se` takes the base's own numbers, the animations'. Absent: `se` plays them too.
+     */
+    engineSe?(seq: number): void;
     stopSe?(seq: number): void;
     /** A sound effect plays: `seq`, or any when undefined. */
     sePlaying?(seq?: number): boolean;

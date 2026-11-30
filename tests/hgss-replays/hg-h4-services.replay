@@ -1,0 +1,139 @@
+# HeartGold H4: the services, in Cherrygrove. A Potion from the bag on a hurt Cyndaquil; the Pokémon Center's nurse heals
+# it; its PC deposits the Pidgey into BOX 1 (SOMEONE'S PC before meeting Bill); the mart sells a Potion.
+party 0 heartgold:SPECIES_CYNDAQUIL 10
+party 1 heartgold:SPECIES_PIDGEY 4
+set state party[0].hp 5
+set state money 3000
+give item heartgold:ITEM_POTION 1
+set flag heartgold:FLAG_GOT_BAG true
+set flag heartgold:FLAG_GOT_TRAINER_CARD true
+set flag heartgold:FLAG_GOT_SAVE_BUTTON true
+set flag heartgold:FLAG_GOT_OPTIONS_BUTTON true
+warp heartgold:MAP_CHERRYGROVE_POKECENTER_1F 8 13 up
+until idle
+# The start menu (X), BAG, MEDICINE: the Potion on Cyndaquil, 20 HP back, none left.
++1 press x
++1 release x
+until app start-menu
++0 assert state app.entries[1].id "bag"
++1 tap entry:1
++1 assert app bag
++1 tap pocket:1
++1 tap row:0
++1 tap menu:0
++1 assert app party
++1 tap slot:0
++1 assert state party[0].hp 25
++0 assert state bag.medicine []
++1 press a
++1 release a
++1 assert app bag
++1 press b
++1 release b
+until app start-menu
++1 press b
++1 release b
+until app none
+until idle
+# The nurse: YES, the machine, the healed party.
++1 press a
++1 release a
+advance text 600
+until yesno 60
++1 press a
++1 release a
+advance text 3000
+until idle 600
+# The PC (the counter's end): BILL'S PC (SOMEONE'S PC before meeting Bill), DEPOSIT POKéMON: the Pidgey into BOX 1.
++1 press right
+until position 11 13
++0 release right
+until idle
++1 press up
++6 release up
+until idle
++0 assert state player.facing "up"
++1 press a
++1 release a
+advance text 600
+until menu 60
++5 press a
++1 release a
+advance text 600
++5 assert state player.zone "heartgold:MAP_CHERRYGROVE_POKECENTER_1F"
+until menu 60
++5 press a
++1 release a
+until app storage 300
++1 tap party:1
++1 tap menu:0
++1 press a
++1 release a
++5 assert state boxes[0].slots[0].species "heartgold:SPECIES_PIDGEY"
++0 assert state party.length 1
+# Out of the Box ("Exit the Box?" YES), then B out of the PC's menus.
++1 press b
++1 release b
++1 tap yes
+until app none 120
+until menu 300
++5 press b
++1 release b
+until menu 300
++5 press b
++1 release b
+advance text 600
+until idle 600
+# Out of the Pokémon Center and west along the street to the mart's door.
++1 press left
+until position 8 13
++0 release left
++1 press down
+until state player.zone "heartgold:MAP_CHERRYGROVE" 600
++0 release down
+until idle 600
++0 assert position heartgold:MAP_CHERRYGROVE 564 392
++1 press left
+until position 555 392
++0 release left
++1 press up
+until state player.zone "heartgold:MAP_CHERRYGROVE_POKEMART" 600
++0 release up
+until idle 600
+# The clerk across the counter: BUY.
++1 press up
+until position 4 6
++0 release up
+until idle
++1 press left
++6 release left
+until idle
++1 press a
++1 release a
+advance text 600
+until menu 60
++5 press a
++1 release a
+until app mart 300
+# One Potion for $300; the clerk's thanks, then out of the list and SEE YA!
++1 tap row:1
++1 tap ok
++1 tap yes
++1 assert state money 2700
++0 assert state bag.medicine [{"item":"heartgold:ITEM_POTION","count":1}]
+advance message 300
++1 press b
++1 release b
+until app none 120
+# "Is there anything else I may do for you?" over BUY / SELL / SEE YA! again: SEE YA!
++60 assert app none
+until menu 300
++5 press down
++1 release down
++1 press down
++1 release down
++1 press a
++1 release a
+advance text 600
+until idle 600
++0 assert state money 2700

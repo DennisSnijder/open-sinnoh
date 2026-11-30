@@ -4,7 +4,7 @@
  * card's back here; from the card itself, `sign` on the back opens it too). The Pokédex is pokedex.ts.
  */
 import type { Button } from '@opensinnoh/core';
-import { encodeSignature, type TrainerCardView } from '@opensinnoh/contracts';
+import { encodeSignature, newGameRecord, type TrainerCardView } from '@opensinnoh/contracts';
 import { cardStars, dexCounts, dexList, incrementTrainerScore, SignaturePad, type PenPoint } from '@opensinnoh/services';
 import { menuSe, playTime, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
@@ -14,6 +14,12 @@ type Input = { button: Button } | { tap: string };
 
 /** The badge order (decomp BADGE_ID_*): the card's case shows badge i in slot i. */
 const BADGES = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'];
+/** The case's badges got: the base's (`NewGame.badges`, HeartGold's sixteen), else Platinum's eight (BADGE_ID_*). */
+function badgesGot(ctx: MenuContext): boolean[] {
+  const got = ctx.state.badges;
+  const own = newGameRecord(ctx.registries).badges;
+  return own ? own.map((b) => got.includes(b)) : BADGES.map((b) => got.some((id) => id.endsWith(`:BADGE_ID_${b}`)));
+}
 
 /** `pen:<x>,<y>[;<x>,<y>…]` → the samples (signature-window pixels); throws on anything else. */
 function penPoints(tap: string): PenPoint[] {
@@ -105,7 +111,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
           { label: t.t('cardLinkTrades'), value: number(s.records.linkTrades) },
         ],
         gender: s.gender,
-        badges: BADGES.map((b) => s.badges.some((id) => id.endsWith(`:BADGE_ID_${b}`))),
+        badges: badgesGot(ctx),
         stars: cardStars(s, ctx.registries),
         pokedex: s.pokedex.obtained,
         signature: pad ? encodeSignature(pad.pixels) : s.signature,

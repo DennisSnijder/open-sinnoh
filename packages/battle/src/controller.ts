@@ -1251,7 +1251,7 @@ class BattleController implements Battle {
     const tables = newGameRecord(reg).seals;
     const data = [...reg.battleAnimData.values()][0];
     for (const side of sides) {
-      this.deps.sound?.se?.(SE_BALL_OPEN);
+      this.engineSe(SE_BALL_OPEN);
       if (!tables || !data) {
         if (side.mon.capsule) throw new Error('battle: a Pokémon with a ball capsule, but the packs have no seal tables or battle animation data');
         continue;
@@ -1627,7 +1627,7 @@ class BattleController implements Battle {
     if (this.outcome) return;
     if (flees) {
       // subscript_enemy_escape.
-      this.deps.sound?.se?.(SE_ESCAPE);
+      this.engineSe(SE_ESCAPE);
       yield* this.say(this.text.get('TheWildPokemonFled', [foe.view.name]));
       this.outcome = 'enemy-fled';
     } else yield* this.say(this.text.get('PokemonIsWatchingCarefully', [foe.view.name]));
@@ -1658,7 +1658,7 @@ class BattleController implements Battle {
     }
     yield* this.say(this.text.get(BROKE_FREE[shakes]!));
     if (s.balls > 0) return;
-    this.deps.sound?.se?.(SE_PINPON);
+    this.engineSe(SE_PINPON);
     yield* this.say(this.text.get('YoureOutOfSafariBallsGameOver'));
     this.outcome = 'fled';
   }
@@ -2800,6 +2800,13 @@ class BattleController implements Battle {
     this.anim = null;
   }
 
+  /** One of the battle's own sounds, by Platinum's sequence number (BattleDeps.sound `engineSe`, else `se`). */
+  private engineSe(n: number): void {
+    const s = this.deps.sound;
+    if (s?.engineSe) s.engineSe(n);
+    else s?.se?.(n);
+  }
+
   /** The game's sound for animations (BattleDeps.sound), when it has the animation calls. */
   private get animSound(): AnimSound | null {
     const s = this.deps.sound;
@@ -3668,7 +3675,7 @@ class BattleController implements Battle {
       touchHeld: this.input.touch !== null,
     };
     // SE_CONFIRM for each press that ends a {clear}/{scroll} wait early; the auto-scroll's own end is silent.
-    for (let i = 0; i < 2; i++) if (p.subStep(input)) this.deps.sound?.se?.(SE_CONFIRM);
+    for (let i = 0; i < 2; i++) if (p.subStep(input)) this.engineSe(SE_CONFIRM);
     // The view's `done`: the text so far is all printed (the printer finished, or waits at a {clear}/{scroll}).
     this.message = { text: p.text(), done: p.done || p.waiting };
   }

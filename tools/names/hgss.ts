@@ -238,12 +238,91 @@ const REWORDED: Record<string, string> = {
   BattleStrings_Text_What: 'msg_0197_00916',
   BattleStrings_Text_YourTeamBecameShroudedInAWhiteFog: 'msg_0197_01204',
 };
+/**
+ * The menus' messages HeartGold words otherwise (H4): its message for the same moment of the same screen (the shop,
+ * the Box, the summary, the bag, the egg hatching), read in its code's banks. A list of numbers is where each of
+ * HeartGold's `{var N}` slots takes the menu's (Platinum's) argument, when the two put them in another order or
+ * leave one out (`uiTextSlots`).
+ */
+const REWORDED_MENU: Record<string, string | [string, number[]]> = {
+  // The shop (msg_0435, the mart's own bank; the greeting is the mart intro's, msg_0040). HeartGold's price question
+  // names the count and the total, not the item: Platinum's slots 1 and 2.
+  pl_msg_00000543_00000: 'msg_0040_00038',
+  pl_msg_00000543_00002: 'msg_0435_00006',
+  pl_msg_00000543_00005: ['msg_0435_00014', [1, 2]],
+  pl_msg_00000543_00006: 'msg_0435_00015',
+  pl_msg_00000543_00007: 'msg_0435_00016',
+  pl_msg_00000543_00027: ['msg_0435_00014', [1, 2]],
+  Bag_Text_SellHowMany: 'msg_0010_00077',
+  // The Box (msg_0025) and the summary (msg_0302).
+  BoxText_ConfirmExit: 'msg_0025_00011',
+  BoxText_PickDepositBox: 'msg_0025_00019',
+  BoxText_MarkMon: 'msg_0025_00035',
+  BoxText_NoItem: 'msg_0006_00020',
+  PokemonSummary_Text_PageTitleInfo: 'msg_0302_00007',
+  PokemonSummary_Text_PageTitleSkills: 'msg_0302_00109',
+  PokemonSummary_Text_LabelDexNum: 'msg_0302_00008',
+  pl_msg_00000455_00049: 'msg_0302_00049',
+  pl_msg_00000455_00050: 'msg_0302_00050',
+  pl_msg_00000455_00052: 'msg_0302_00052',
+  pl_msg_00000455_00053: 'msg_0302_00053',
+  pl_msg_00000455_00101: 'msg_0302_00101',
+  pl_msg_00000455_00102: 'msg_0302_00102',
+  // Oak's words in place of Rowan's; the hatched Egg's nickname; the party's level-up stat gains.
+  CommonStrings_Text_CantDoThatRightNow: 'msg_0040_00037',
+  EggHatch_Text_WantToNickname: 'msg_0040_00064',
+  PartyMenu_Text_LevelUpStatIncrease: 'msg_0197_00948',
+  MoveReminder_Text_PpValue: 'msg_0010_00022',
+  // The Pokédex (msg_0802): its search, results, switch and form buttons; the player's height on the size screen
+  // (Ethan's, then Lyra's); MOVE_NONE's name (the move names' message 0).
+  pl_msg_pokedex_search: 'msg_0802_00012',
+  pl_msg_pokedex_results: 'msg_0802_00014',
+  pl_msg_pokedex_switch: 'msg_0802_00132',
+  pl_msg_pokedex_anotherform: 'msg_0802_00032',
+  pl_msg_pokedex_lucasheight: 'msg_0802_00138',
+  pl_msg_pokedex_dawnheight: 'msg_0802_00139',
+  'text/647/0': 'msg_0750_00000',
+  // The Safari Zone's balls left beside the start menu (the battle's count).
+  StartMenu_Text_BallStock: 'msg_0197_00951',
+};
+const uiTextSlots: Record<string, number[]> = {};
 const hgIds = new Set(hgTexts.map((t) => t.id));
 for (const [name, id] of Object.entries(REWORDED)) if (!hgIds.has(id)) throw new Error(`${name}: HeartGold has no message ${id}`);
+for (const [name, v] of Object.entries(REWORDED_MENU)) if (!hgIds.has(typeof v === 'string' ? v : v[0])) throw new Error(`${name}: HeartGold has no message ${String(v)}`);
 for (const name of uiNames) {
   const t = plText.get(name);
-  uiTexts[name] = (t === undefined ? undefined : hgByKey.get(key(t))) ?? REWORDED[name] ?? null;
+  const menu = REWORDED_MENU[name];
+  if (Array.isArray(menu)) uiTextSlots[name] = menu[1];
+  uiTexts[name] = (t === undefined ? undefined : hgByKey.get(key(t))) ?? REWORDED[name] ?? (typeof menu === 'string' ? menu : menu?.[0]) ?? null;
 }
+
+// --- the engine's own sounds: Platinum's sequence numbers (and a few roles) → HeartGold's sequence for the same use ---
+// A Platinum number whose SDAT name HeartGold's SDAT has too is that sequence (the DP-era sound effects both games
+// share). The rest are paired by hand with the sequence HeartGold's own code plays at the same moment.
+const plSeqs = (JSON.parse(read(pl, 'res/sound/pl_sound_data.json')) as { seqInfo: { name?: string }[] }).seqInfo.map((s) => s.name ?? '');
+const hgSeqs = defines('include/constants/sndseq.h');
+const ENGINE_SOUNDS_BY_HAND: Record<string, string> = {
+  // The evolution scene (HeartGold unk_020755E8: its music, then the evolved fanfare) and the level-up fanfare.
+  SEQ_SHINKA: 'SEQ_GS_SHINKA',
+  SEQ_FANFA5: 'SEQ_ME_SHINKAOME',
+  SEQ_FANFA1: 'SEQ_ME_LVUP',
+  // The Pokémon Center's heal jingle (pokecenter healing machine).
+  SEQ_ASA: 'SEQ_ME_ASA',
+  // Surfing and the bike's music (FieldBGM_GetEffective, field_use_item.c's bike).
+  SEQ_NAMINORI: 'SEQ_GS_NAMINORI',
+  SEQ_BICYCLE: 'SEQ_GS_BICYCLE',
+};
+/** Sounds HeartGold plays at a moment where Platinum plays the same number as elsewhere (start_menu.c: B and X cancel). */
+const ENGINE_SOUND_ROLES: Record<string, string> = { 'start-cancel': 'SEQ_SE_GS_GEARCANCEL' };
+const engineSounds: Record<string, string> = {};
+plSeqs.forEach((name, n) => {
+  if (!name) return;
+  const hgName = ENGINE_SOUNDS_BY_HAND[name] ?? (hgSeqs.has(name) ? name : undefined);
+  if (hgName) engineSounds[String(n)] = hgName;
+});
+for (const [plName, hgName] of Object.entries(ENGINE_SOUNDS_BY_HAND)) if (plName !== hgName) engineSounds[plName] = hgName;
+Object.assign(engineSounds, ENGINE_SOUND_ROLES);
+for (const hgName of Object.values(engineSounds)) if (!hgSeqs.has(hgName)) throw new Error(`engine sounds: HeartGold has no ${hgName}`);
 
 const names: HgssNamesFile = {
   source: 'pret/pokeheartgold (names only); uiTexts pairs pret/pokeplatinum message ids with pokeheartgold ones by equal text',
@@ -267,6 +346,8 @@ const names: HgssNamesFile = {
   textBanks,
   scripts,
   uiTexts,
+  uiTextSlots,
+  engineSounds,
 };
 
 /** One top-level key per line group, one list entry per line: small diffs, still compact. */

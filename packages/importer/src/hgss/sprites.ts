@@ -16,8 +16,12 @@ import { frameTableAnimations } from '../assets/poses.ts';
 import { followerAnimations, followerAtlas, MMODEL as FOLLOWER_SETS } from './followers.ts';
 import type { BillboardInfo, ObjectResource } from './formats.ts';
 
-/** HeartGold's frame sequences by sequence index: the three Platinum also has keep its names (and its pose names). */
-const SEQUENCE_NAMES: Readonly<Record<number, string>> = { 0: 'generic-walk', 1: 'walk-and-run', 3: 'bike' };
+/**
+ * HeartGold's frame sequences by sequence index: those Platinum also has keep its names (and its pose names): the
+ * Pokémon Center's nurse (11: her bow) and the player's healing set (13: SPRITE_POKEHERO's give and receive, the
+ * PlayerGive and PlayerReceive movements' animations 0 and 1, as Platinum's sequence 15).
+ */
+const SEQUENCE_NAMES: Readonly<Record<number, string>> = { 0: 'generic-walk', 1: 'walk-and-run', 3: 'bike', 11: 'pokecenter-nurse', 13: 'heal-pokecenter' };
 export const hgssSequenceName = (seq: number): string => SEQUENCE_NAMES[seq] ?? `hg-seq-${seq}`;
 
 /** An animation table: `{u32 start, u32 end, u32 type}` rows, type 0 loops, 1 plays once, 2 ends the table. */

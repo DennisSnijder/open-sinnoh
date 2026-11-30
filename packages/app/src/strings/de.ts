@@ -496,6 +496,7 @@ export const DE: Strings = {
     emptySlot: (n) => `Freier Platz ${n}`,
     nothingHere: 'Hier ist kein Pokémon.',
     marks: ['Kreis', 'Dreieck', 'Quadrat', 'Herz', 'Stern', 'Raute'],
+    pokegearSoon: 'Der PokéCom ist in dieser Vorschau noch nicht fertig.',
   },
 
   ui: {

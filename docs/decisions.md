@@ -153,9 +153,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   table) and the facing tile's behaviours (field_control.c's table, in `scriptIds.tileBehaviors`). The new game runs its
   init script (scr_seq_0149) as Platinum runs 9600. An id the file lacks, and script 0, are dropped and reported.
   Hidden items (their item table) and the facing-tile field moves are not wired yet; `ObjectEvent.script` is gone.
-  Sequences carry no `sourceIndex`: the engine plays its own sounds by Platinum's numbers, which mean other HeartGold
-  sounds, so those lookups miss (logged, counted) instead of playing the wrong sound; the scripts' sounds wait for the
-  audio lane with them.
+  H4 gave the engine's own sounds roles (below), so the sequences carry HeartGold's own numbers again.
 - **HeartGold's title and Oak's intro** (H2's screens): one full-bleed screen each, as Platinum's. The title is Ho-Oh's
   scene (its sky is part of the model), its sparkles as `TitleScreen.effects`, and the camera's looped flight
   (`TitleModel.path`, the decomp's script: hold, then 5 units a frame per axis); the model is drawn at the origin with
@@ -176,8 +174,25 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (Rowan's skips to his own gender question). The new game starts where the DS leaves the player: the bedroom, (6, 6).
 - **HeartGold speaks Platinum's menu names** (H1): the menus ask the base for Platinum's message names. hgss-names.json
   pairs each name with the HeartGold message whose English text is the same in both decomps (925 of 1,281, ids only);
-  OpenSinnoh's own option words are reused; the rest (Platinum-only systems, reworded options) are empty texts, listed
-  in the import report, until the menus are drawn for HeartGold (H4).
+  OpenSinnoh's own option words are reused. H4 pairs the reworded ones by hand with HeartGold's message for the same
+  moment (`REWORDED_MENU`; where it orders or drops slots, `uiTextSlots` renumbers its `{var N}` to the menu's
+  arguments), writes our own words for labels it draws as pictures or has none of (three pocket names, the options'
+  descriptions, the bag's close row), and reports Platinum-only systems' names apart (`ui-text-platinum-only`).
+- **The engine's own sounds by role** (H4): the menus, field, battle controller, title and VM play their own sounds by
+  Platinum's sequence numbers (and names); `engineSequence` answers those from the base's `NewGame.sounds` (every
+  Platinum SDAT name HeartGold's SDAT has too, the same DP-era sound, plus hand pairs: the evolution, level-up, heal,
+  surf and bike music; a role where HeartGold plays another sound at the same moment: `start-cancel`), and without a
+  table by `sourceIndex`, so Platinum is unchanged. Data numbers (scripts, move animations, door records) are the base's
+  own (`sourceIndex`; the battle's `se` beside the controller's `engineSe`). A key the table lacks plays nothing, logged.
+- **HeartGold's menus on Modern first** (H4, decision 7): the shared menus run on its records; screens whose original
+  drawing needs Platinum's art draw the CSS stand-ins the fixture uses until HeartGold's art is imported. Its start menu
+  is the list, not the DS's touch grid: BAG, the card, SAVE and OPTIONS show once their FLAG_GOT_* is set and POKéGEAR
+  after BAG (`NewGame.startMenu`), which opens a placeholder (logged) until H5. The card has sixteen badges and its stars
+  by flags (`NewGame.cardStarFlags`; the Frontier star waits for H9). The Pokédex is Platinum's model on the johtozukan
+  order and HeartGold's zukan_data (no area lists: its zukan_enc is another format). Marts: the common mart's tiers
+  become `minBadges` and the special marts are numbered; HeartGold's script asks BUY or SELL itself, so its MartBuy and
+  MartSell open the list directly (`start`). Its PCs are room models 0x21 and 0x8A; behaviour 0x80 is Platinum's TABLE.
+  The slice takes Cherrygrove's Pokémon Center and mart and Route 34's Day Care for the services replay.
 - **HeartGold's battle records through Platinum's readers** (H3, data): `importPokemonData` takes a base's files, tables
   and names (`PokemonDataBase`) instead of a fork: HeartGold's personal data, learnsets, evolutions, moves, items and
   trainers are Platinum's formats. Its items take their data member from the ARM9's `sItemNarcIds` (not Platinum's
