@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.58.0, importer `platinum-115`, HeartGold importer `heartgold-2`, HeartGold/SoulSilver asset pack `hgss-6`.
+Versions: contracts 0.59.0, importer `platinum-115`, HeartGold importer `heartgold-3`, HeartGold/SoulSilver asset pack `hgss-6`.
 
 ## Works
 
@@ -56,9 +56,10 @@ Versions: contracts 0.58.0, importer `platinum-115`, HeartGold importer `heartgo
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas.
 - HeartGold: preview behind ?heartgold. Beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New
-  Bark Town and its houses are walkable (maps, collision, doors, standing and walking NPCs, day and night music). Its
-  scripts decode (H2's VM half: all 965 files, 691 distinct ops, 393 of them shared with Platinum) but the events do
-  not run them yet; no battles or menus of its own yet. SoulSilver only as the source of the follower sprites.
+  Bark Town and its houses are walkable (maps, collision, doors, standing and walking NPCs, day and night music), with no
+  menus of its own yet. Its scripts decode (H2's VM half: all 965 files, 691 distinct ops, 393 of them shared with
+  Platinum) but the events do not run them yet. Its battle records import (species, moves, items, the 738 trainers, the wild
+  encounters) and battles run headless; no battle scene, animations or trainer AI of its own yet (H3). SoulSilver only as the source of the follower sprites.
 
 ## Tests
 

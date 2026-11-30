@@ -123,6 +123,10 @@ Lantern of Mossbrook*, played from the ROM page.
   - H2, the scripts and the new game. Done: the VM half. HeartGold's command table (853 opcodes, 522 on shared
     Platinum ops), all 965 script files decode cleanly into the base pack, and `opensinnoh coverage` runs per base.
     Next: wiring the events and running the new-game story (Oak's intro, the starter, Route 29: `hg-cp1`).
+  - In progress: **H3, battles.** Done: the battle records (species, moves, items with icons, the 738 trainers with the
+    gender and ability override, the encounter tables with Rock Smash, the radio and swarm slots) and headless battles
+    on them, its battle strings paired with Platinum's (737 of 745). Next: the battle scene and backdrops from HeartGold's
+    art, its trainer AI, battle music, and `hg-cp2`.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
 - **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the

@@ -32,6 +32,7 @@ import { readMatShp } from '../assets/index.ts';
 import { importSound } from '../sound.ts';
 import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readNewGameFlags, readObjectResources, readSequenceMembers, type HgssAreaData } from './formats.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
+import { importHgssBattleData, type HgssBattleData } from './battle-data.ts';
 import { importHgssSprites } from './sprites.ts';
 import { decodeScripts, HEARTGOLD_COMMANDS } from '@opensinnoh/vm';
 
@@ -224,6 +225,17 @@ export async function importHeartGold(
   }
   onProgress('text', bankMembers.length, bankMembers.length);
 
+  // --- battle records: species, moves, items, trainers, wild encounters (battle-data.ts) ---
+  onProgress('data', 0, 1);
+  let battle: HgssBattleData;
+  try {
+    battle = await importHgssBattleData({ fs, names, textBanks, bankText, unknown });
+  } catch (e) {
+    throw new HeartGoldImportError(`Pokémon data: ${(e as Error).message}`, { cause: e });
+  }
+  for (const [p, b] of battle.assets) assets.set(p, b);
+  onProgress('data', 1, 1);
+
   // --- sound: the whole archive; zone music by id. The engine plays its own sounds by Platinum's sequence numbers,
   // which are not HeartGold's: the sequences carry no sourceIndex, so those lookups miss (logged, counted).
   const sound = importSound(fs, [], (done, total) => onProgress('sound', done, total), { path: PATHS.sdat, ns });
@@ -319,6 +331,7 @@ export async function importHeartGold(
   }
   for (const [i] of names.varNames) needVar(i);
   const weatherValues = new Set<number>();
+  const battleBackdrops = new Set<number>();
   const zones: Zone[] = headers.map((h, zi) => {
     const zid = names.zone(zi);
     const ev = events[zi]!;
@@ -352,6 +365,8 @@ export async function importHeartGold(
     if (h.camera >= cameras.length) throw new HeartGoldImportError(`${zid}: camera ${h.camera} outside the table`);
     if (h.area >= areas.length) throw new HeartGoldImportError(`${zid}: area ${h.area} outside area data`);
     weatherValues.add(h.weather);
+    if (h.encounters !== null && h.encounters >= battle.encounters.length) throw new HeartGoldImportError(`${zid}: encounter table ${h.encounters} outside g_enc_data`);
+    battleBackdrops.add(h.battleBg);
     return {
       id: zid,
       sourceIndex: zi,
@@ -364,11 +379,14 @@ export async function importHeartGold(
       weather: names.weather(h.weather),
       music: { day: sound.music(h.music.day, `${zid} day music`), night: sound.music(h.music.night, `${zid} night music`) },
       flags: { bike: h.bike, running: h.running, escapeRope: h.escapeRope, fly: h.fly },
+      ...(h.encounters !== null ? { encounters: names.encounters(h.encounters) } : {}),
       mapScripts: { onFrame: [] },
       events: { bgs: [], objects, warps, coords: [] },
     };
   });
   onProgress('zones', zones.length, zones.length);
+  // The header's battle backdrop (BattleBg) names art the battle scene imports (H3's second half): not set yet.
+  unknown('battle-backgrounds', `the zones name backdrops ${[...battleBackdrops].sort((a, b) => a - b).join(', ')}: no battle art yet, zones carry none`);
 
   // --- scripts: every script file (map files with their map's bank), names from hgss-names.json ---
   onProgress('scripts', 0, 1);
@@ -604,6 +622,8 @@ export async function importHeartGold(
       bankText(BOX_NAMES.bank, BOX_NAMES.first + b);
       return names.text(BOX_NAMES.bank, BOX_NAMES.first + b);
     }),
+    pokeBall: battle.pokeBall,
+    premierBall: battle.premierBall,
   };
   const titleScreen: TitleScreen = { id: asId(`${ns}:TITLE_SCREEN`) };
 
@@ -622,7 +642,16 @@ export async function importHeartGold(
     sprites,
     fonts: [font.record],
     texts,
-    textBanks,
+    textBanks: [...textBanks, ...battle.textBanks],
+    species: battle.species,
+    moves: battle.moves,
+    abilities: battle.abilities,
+    types: battle.types,
+    natures: battle.natures,
+    growthRates: battle.growthRates,
+    items: battle.items,
+    trainers: battle.trainers,
+    encounters: battle.encounters,
     flags,
     vars,
     newGame: [newGame],
