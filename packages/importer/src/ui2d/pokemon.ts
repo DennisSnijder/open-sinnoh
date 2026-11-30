@@ -13,14 +13,15 @@ import { charactersOf, readNclr, readNcgrData, rgb555 } from './nitro2d.ts';
 import { IndexedPng } from './png.ts';
 import { MON_HEIGHT, MON_WIDTH, readMonPicture } from './pokegra.ts';
 
-const NARCS = {
+type NarcKey = 'pokegra' | 'otherpoke' | 'height' | 'heightO' | 'pokeData' | 'icons';
+const NARCS: Record<NarcKey, { path: string; count: number }> = {
   pokegra: { path: '/poketool/pokegra/pl_pokegra.narc', count: 2964 },
   otherpoke: { path: '/poketool/pokegra/pl_otherpoke.narc', count: 253 },
   height: { path: '/poketool/pokegra/height.narc', count: 1976 },
   heightO: { path: '/poketool/pokegra/height_o.narc', count: 156 },
   pokeData: { path: '/poketool/poke_edit/pl_poke_data.narc', count: 1 },
   icons: { path: '/poketool/icongra/pl_poke_icon.narc', count: 547 },
-} as const;
+};
 
 /** decomp FACE_BACK / FACE_FRONT. */
 const BACK = 0;
@@ -41,7 +42,7 @@ const ICON_COUNT = 540;
  * from the character member after the eggs), the form names (constants/forms.h) and, for forms other
  * than 0, the icon (PokeIconSpriteIndex: ICON_* = icon index; Unown B is 497 + form).
  */
-interface OtherForms {
+export interface OtherForms {
   forms: string[];
   char: (face: number, form: number) => number;
   palette: (shiny: number, form: number) => number;
@@ -71,6 +72,14 @@ export const OTHER_FORMS: Record<number, OtherForms> = {
   [SPECIES_EGG]: { forms: ['base', 'manaphy'], char: (_face, form) => 132 + form, palette: (_s, f) => 226 + f, icon: (f) => (f ? ICON.manaphyEgg : ICON.egg) },
 };
 
+/** Where a game keeps its Pokémon pictures: the archives and the species drawn from the other-forms archive. */
+export interface PokemonArtLayout {
+  ns: string;
+  narcs: Record<NarcKey, { path: string; count: number }>;
+  otherForms: Record<number, OtherForms>;
+}
+export const PLATINUM_POKEMON_ART: PokemonArtLayout = { ns: 'platinum', narcs: NARCS, otherForms: OTHER_FORMS };
+
 export interface PokemonImport {
   records: PokemonSprites[];
   assets: Map<string, Uint8Array>;
@@ -97,10 +106,12 @@ function readAnim(r: Reader, at: number): PokemonSpriteAnim {
 }
 
 /** `speciesIds[i]` = the id of species i (names.json order: SPECIES_NONE … SPECIES_ARCEUS, SPECIES_EGG, SPECIES_BAD_EGG). */
-export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes: Uint8Array): Promise<PokemonImport> {
-  const narc = (k: keyof typeof NARCS) => {
-    const m = readNarc(fs.file(NARCS[k].path));
-    if (m.length !== NARCS[k].count) throw new Error(`${NARCS[k].path}: ${m.length} members, expected ${NARCS[k].count}`);
+export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes: Uint8Array, layout: PokemonArtLayout = PLATINUM_POKEMON_ART): Promise<PokemonImport> {
+  const { ns } = layout;
+  const narc = (k: NarcKey) => {
+    const n = layout.narcs[k];
+    const m = readNarc(fs.file(n.path));
+    if (m.length !== n.count) throw new Error(`${n.path}: ${m.length} members, expected ${n.count}`);
     return m;
   };
   const pokegra = narc('pokegra');
@@ -137,8 +148,9 @@ export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes:
   for (let species = 1; species <= SPECIES_EGG; species++) {
     const id = speciesIds[species];
     if (!id) throw new Error(`pokemon: no species id for ${species}`);
-    const base = id.replace(/^platinum:SPECIES_/, '').toLowerCase();
-    const o = OTHER_FORMS[species];
+    if (!id.startsWith(`${ns}:SPECIES_`)) throw new Error(`pokemon: species ${id} is not ${ns}:SPECIES_*`);
+    const base = id.slice(`${ns}:SPECIES_`.length).toLowerCase();
+    const o = layout.otherForms[species];
     const formCount = o ? o.forms.length : 1;
     const forms: PokemonSpriteForm[] = [];
     for (let form = 0; form < formCount; form++) {
@@ -181,13 +193,13 @@ export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes:
       });
       forms.push({
         ...(o ? { name: o.forms[form]! } : {}),
-        atlas: asId(`platinum:pokemon/${name}.png`),
-        shinyAtlas: asId(`platinum:pokemon/${name}-shiny.png`),
+        atlas: asId(`${ns}:pokemon/${name}.png`),
+        shinyAtlas: asId(`${ns}:pokemon/${name}-shiny.png`),
         front: face('front'),
         back: face('back'),
         ...(faces.frontFemale ? { frontFemale: face('frontFemale') } : {}),
         ...(faces.backFemale ? { backFemale: face('backFemale') } : {}),
-        icon: asId(`platinum:pokemon/${name}-icon.png`),
+        icon: asId(`${ns}:pokemon/${name}-icon.png`),
       });
     }
     // pl_poke_data covers species 0–493; the egg has no entry (no animation, no shadow).

@@ -1946,6 +1946,7 @@ export async function importPlatinum(
           weightToPower: await table('aiWeightToPower'),
         },
         names,
+        'platinum',
       ),
     ],
   };

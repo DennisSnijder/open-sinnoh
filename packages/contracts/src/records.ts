@@ -1690,7 +1690,8 @@ export interface BattlePlatform {
  * jumps are word offsets relative to the end of the operand that holds them, table operands relative to
  * the end of the instruction's operands (decomp `aicmd.inc`). Operands are decomp numbers (move, ability,
  * type, item and `BATTLE_EFFECT_*` ids, condition masks); `battleEffects` and `holdEffects` give the decomp
- * order of the two enums records name by string.
+ * order of the two enums records name by string. HeartGold's script and tables are Platinum's, byte for byte
+ * (`heartgold:TRAINER_AI`); only its item-use routine differs (`itemAi`).
  */
 export interface AiScript {
   id: Id;
@@ -1706,6 +1707,12 @@ export interface AiScript {
   battleEffects: Id[];
   /** `Item.holdEffect` names by decomp value. */
   holdEffects: string[];
+  /**
+   * The trainer item routine's revision (TrainerAI_ShouldUseItem). Absent: Platinum's, which reaches item slot i when
+   * alive <= count - i + 1 and, once one item applies, spends every later item it reaches. `heartgold`: HeartGold's,
+   * which reaches slot i when alive <= count - i and stops at the first item that applies.
+   */
+  itemAi?: 'heartgold';
 }
 
 /**

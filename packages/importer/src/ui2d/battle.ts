@@ -14,17 +14,13 @@ import { encodeImage } from './png.ts';
 import type { Sheets } from './sheets.ts';
 import { readSpa, spaTexture } from '../battle/spa.ts';
 
-const BATT_BG = { path: '/battle/graphic/pl_batt_bg.narc', count: 342 };
-const BATT_OBJ = { path: '/battle/graphic/pl_batt_obj.narc', count: 343 };
-
 /** decomp BACKGROUND_* (generated/battle_backgrounds.txt). The first six have day/twilight/night palettes (BattleSystem_GetBackgroundTimeOffset). */
 export const BACKGROUNDS = ['PLAIN', 'WATER', 'CITY', 'FOREST', 'MOUNTAIN', 'SNOW', 'INDOORS_1', 'INDOORS_2', 'INDOORS_3', 'CAVE_1', 'CAVE_2', 'CAVE_3', 'AARON', 'BERTHA', 'FLINT', 'LUCIAN', 'CYNTHIA', 'DISTORTION_WORLD', 'BATTLE_TOWER', 'BATTLE_FACTORY', 'BATTLE_ARCADE', 'BATTLE_CASTLE', 'BATTLE_HALL'];
 const TIMED_BACKGROUNDS = 6;
 const TIMES = ['day', 'twilight', 'night'] as const;
-/** pl_batt_bg: the shared BG3 tilemap, each background's 8bpp tiles and its three palettes. */
+/** The battle BG archive: the shared BG3 tilemap, each background's 8bpp tiles and its three palettes (from `paletteBase`). */
 const BG_TILEMAP = 2;
 const bgTiles = (bg: number) => 3 + bg;
-const bgPalette = (bg: number, time: number) => 172 + bg * 3 + time;
 
 /**
  * pl_batt_obj platform graphics (sprites.order `terrain/<name>/{player,enemy}.NCGR.lz` and the
@@ -117,7 +113,7 @@ const PART_NAMES = [
  * so ink 1 → primary healthbox colour 14 (white), ink 2 → colour 2 (the dark outline), the rest the
  * box's own colour 15, left transparent here (it is the box's fill under them).
  */
-const SPECIAL_CHARS = { path: '/graphic/pl_font.narc', member: 4, digits: 10, fg: 14, shadow: 2 };
+const SPECIAL_CHARS = { digits: 10, fg: 14, shadow: 2 };
 
 /** type_icon.c: type order (TYPE_*), then the contest types and the move classes; palette (of 3) per icon. pl_batt_obj members per sprites.order. */
 const TYPE_ICONS: [string, number, number][] = [
@@ -144,7 +140,6 @@ const BALLS: [string, number, number, number, number][] = [
  * column): [ball, member, emitter]. Every ball's star emitter is the same but for its texture, which is
  * imported as `battle/ball_stars/<ball>`; the app draws the emitter (STAR_EMITTER, checked here).
  */
-const BALL_PARTICLES = '/wazaeffect/effectdata/ball_particle.narc';
 const BALL_STARS: [string, number, number][] = [
   ['master_ball', 19, 0], ['ultra_ball', 20, 2], ['great_ball', 21, 1], ['poke_ball', 22, 3], ['safari_ball', 23, 1], ['net_ball', 24, 1],
   ['dive_ball', 25, 1], ['nest_ball', 26, 1], ['repeat_ball', 27, 2], ['timer_ball', 28, 3], ['luxury_ball', 29, 1], ['premier_ball', 30, 0],
@@ -153,57 +148,99 @@ const BALL_STARS: [string, number, number][] = [
 /** The star emitter: 3 particles on a circle around its axis, 19 frames each, with gravity (app battle/scene.ts STARS). */
 const STAR_EMITTER = { emission: 3, count: 3, radius: 305, velPos: 381, velAxis: 990, scale: 1457, color: 0x4fff, particleLife: 19, air: 123, gravityY: -73 };
 
+/** One platform's art: its characters, its day, twilight and night palettes (in the OBJ archive) and its sheets' path. */
+export interface PlatformArt {
+  ncgr: number;
+  nclr: [number, number, number];
+  /** The sheets are `battle/terrain/<key>-<time>`. */
+  key: string;
+}
+
+/**
+ * Where a game keeps its battle art: the BG and OBJ archives, the backgrounds by `BACKGROUND_*` name, the terrains'
+ * platforms, the healthbox digits' font member, the thrown balls ([name, characters, cells, animations, palette]) and
+ * the caught ball's star particles (absent: the app draws plain stars). The rest (healthboxes, the party gauge, the
+ * type icons) is at the same OBJ members in Platinum and HeartGold.
+ */
+export interface BattleArtLayout {
+  ns: string;
+  bg: { path: string; count: number; paletteBase: number };
+  obj: { path: string; count: number };
+  backgrounds: string[];
+  terrains: { name: string; player: PlatformArt; enemy: PlatformArt }[];
+  specialChars: { path: string; member: number };
+  balls: [string, number, number, number, number][];
+  ballStars?: { path: string; stars: [string, number, number][] };
+}
+
+/** Platinum's (pl_batt_bg, pl_batt_obj, pl_font, ball_particle). */
+export const PLATINUM_BATTLE_ART: BattleArtLayout = {
+  ns: 'platinum',
+  bg: { path: '/battle/graphic/pl_batt_bg.narc', count: 342, paletteBase: 172 },
+  obj: { path: '/battle/graphic/pl_batt_obj.narc', count: 343 },
+  backgrounds: BACKGROUNDS,
+  terrains: TERRAINS.map(([name, playerGfx, enemyGfx, paletteGfx]) => {
+    const platform = (side: 'player' | 'enemy', gfx: string): PlatformArt => {
+      const base = PLATFORM_GFX[paletteGfx]![2];
+      return { ncgr: PLATFORM_GFX[gfx]![side === 'player' ? 0 : 1], nclr: [base, base + 1, base + 2], key: `${gfx}/${side}${paletteGfx === gfx ? '' : `-${paletteGfx}`}` };
+    };
+    return { name, player: platform('player', playerGfx), enemy: platform('enemy', enemyGfx) };
+  }),
+  specialChars: { path: '/graphic/pl_font.narc', member: 4 },
+  balls: BALLS,
+  ballStars: { path: '/wazaeffect/effectdata/ball_particle.narc', stars: BALL_STARS },
+};
+
 export interface BattleArtImport {
   backgrounds: BattleBackground[];
   terrains: BattleTerrain[];
 }
 
-/** `healthboxParts`: the overlay bytes of HEALTHBOX_PARTS (checked by the caller). */
-export function importBattleArt(fs: NitroFs, sheets: Sheets, assets: Map<string, Uint8Array>, healthboxParts: Uint8Array): BattleArtImport {
-  const bg = readNarc(fs.file(BATT_BG.path));
-  const obj = readNarc(fs.file(BATT_OBJ.path));
-  if (bg.length !== BATT_BG.count) throw new Error(`${BATT_BG.path}: ${bg.length} members, expected ${BATT_BG.count}`);
-  if (obj.length !== BATT_OBJ.count) throw new Error(`${BATT_OBJ.path}: ${obj.length} members, expected ${BATT_OBJ.count}`);
+/** `healthboxParts`: the code bytes of the healthbox parts strip (HEALTHBOX_PARTS; checked by the caller). */
+export function importBattleArt(fs: NitroFs, sheets: Sheets, assets: Map<string, Uint8Array>, healthboxParts: Uint8Array, layout: BattleArtLayout = PLATINUM_BATTLE_ART): BattleArtImport {
+  const { ns } = layout;
+  const bg = readNarc(fs.file(layout.bg.path));
+  const obj = readNarc(fs.file(layout.obj.path));
+  if (bg.length !== layout.bg.count) throw new Error(`${layout.bg.path}: ${bg.length} members, expected ${layout.bg.count}`);
+  if (obj.length !== layout.obj.count) throw new Error(`${layout.obj.path}: ${obj.length} members, expected ${layout.obj.count}`);
 
   // Backgrounds: BG3, 512×256, 8bpp; transparent pixels show the backdrop, palette colour 0.
   const tilemap = readNscr(bg[BG_TILEMAP]!);
-  const backgrounds = BACKGROUNDS.map((name, i): BattleBackground => {
+  const backgrounds = layout.backgrounds.map((name, i): BattleBackground => {
     const chars = readNcgr(bg[bgTiles(i)]!);
     const paths = TIMES.map((time, t) => {
       if (i >= TIMED_BACKGROUNDS && t) return null;
       const path = `battle/backgrounds/${name.toLowerCase()}${i < TIMED_BACKGROUNDS ? `-${time}` : ''}.png`;
-      const pal = readNclr(bg[bgPalette(i, t)]!);
+      const pal = readNclr(bg[layout.bg.paletteBase + i * 3 + t]!);
       const ram = new PaletteRam().load(pal, 0, Math.min(512, pal.colors.length * 2));
       const rgba = renderScreen(tilemap, chars, ram);
       const [r, g, b] = rgb555(ram.colors[0]!);
       for (let p = 3; p < rgba.length; p += 4) if (!rgba[p]) rgba.set([r, g, b, 255], p - 3);
       assets.set(path, encodeImage({ width: tilemap.width, height: tilemap.height, rgba }));
-      return asId(`platinum:${path}`);
+      return asId(`${ns}:${path}`);
     });
     const day = paths[0]!;
-    return { id: asId(`platinum:BACKGROUND_${name}`), sourceIndex: i, day, twilight: paths[1] ?? day, night: paths[2] ?? day };
+    return { id: asId(`${ns}:BACKGROUND_${name}`), sourceIndex: i, day, twilight: paths[1] ?? day, night: paths[2] ?? day };
   });
 
   // Platforms: one sheet per graphic, side and distinct palette; terrains name them per time.
-  const platformSheet = (gfx: string, side: 'player' | 'enemy', paletteGfx: string, time: number) => {
-    const [playerChars, enemyChars] = PLATFORM_GFX[gfx]!;
-    const paletteBase = PLATFORM_GFX[paletteGfx]![2];
+  const platformSheet = (art: PlatformArt, side: 'player' | 'enemy', time: number) => {
     // "all" palettes repeat one file three times: reuse the day sheet when the bytes match.
     const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, k) => v === b[k]);
-    const t = time && same(obj[paletteBase + time]!, obj[paletteBase]!) ? 0 : time;
-    const path = `battle/terrain/${gfx}/${side}${paletteGfx === gfx ? '' : `-${paletteGfx}`}-${TIMES[t]}`;
-    const id = asId(`platinum:ui2d/${path}`);
-    if (!sheets.records.some((s) => s.id === id)) sheets.obj(path, obj, { ncgr: side === 'player' ? playerChars : enemyChars, nclr: paletteBase + t, ...PLATFORM_CELLS[side] });
+    const t = time && same(obj[art.nclr[time]!]!, obj[art.nclr[0]]!) ? 0 : time;
+    const path = `battle/terrain/${art.key}-${TIMES[t]}`;
+    const id = asId(`${ns}:ui2d/${path}`);
+    if (!sheets.records.some((s) => s.id === id)) sheets.obj(path, obj, { ncgr: art.ncgr, nclr: art.nclr[t]!, ...PLATFORM_CELLS[side] });
     return id;
   };
-  const terrains = TERRAINS.map(([name, playerGfx, enemyGfx, paletteGfx], i): BattleTerrain => {
-    const platform = (side: 'player' | 'enemy', gfx: string): BattlePlatform => ({
-      day: platformSheet(gfx, side, paletteGfx, 0),
-      twilight: platformSheet(gfx, side, paletteGfx, 1),
-      night: platformSheet(gfx, side, paletteGfx, 2),
+  const terrains = layout.terrains.map(({ name, player, enemy }, i): BattleTerrain => {
+    const platform = (side: 'player' | 'enemy', art: PlatformArt): BattlePlatform => ({
+      day: platformSheet(art, side, 0),
+      twilight: platformSheet(art, side, 1),
+      night: platformSheet(art, side, 2),
       ...PLATFORM_AT[side],
     });
-    return { id: asId(`platinum:TERRAIN_${name}`), sourceIndex: i, player: platform('player', playerGfx), enemy: platform('enemy', enemyGfx) };
+    return { id: asId(`${ns}:TERRAIN_${name}`), sourceIndex: i, player: platform('player', player), enemy: platform('enemy', enemy) };
   });
 
   for (const [name, [ncgr, ncer, nanr, nclr]] of Object.entries(HEALTHBOXES)) sheets.obj(`battle/healthbox/${name}`, obj, { ncgr, ncer, nanr, nclr });
@@ -219,7 +256,7 @@ export function importBattleArt(fs: NitroFs, sheets: Sheets, assets: Map<string,
     return img;
   });
   sheets.add('battle/healthbox/parts', parts, { names: PART_NAMES });
-  const special = charactersOf(readNcgrData(readNarc(fs.file(SPECIAL_CHARS.path))[SPECIAL_CHARS.member]!).data, 4).tiles;
+  const special = charactersOf(readNcgrData(readNarc(fs.file(layout.specialChars.path))[layout.specialChars.member]!).data, 4).tiles;
   if (special.length < SPECIAL_CHARS.digits) throw new Error(`font_special_chars: ${special.length} characters, expected at least ${SPECIAL_CHARS.digits}`);
   const ink = [null, primary[SPECIAL_CHARS.fg]!, primary[SPECIAL_CHARS.shadow]!];
   const digits: CellImage[] = special.slice(0, SPECIAL_CHARS.digits).map((tile) => {
@@ -241,14 +278,14 @@ export function importBattleArt(fs: NitroFs, sheets: Sheets, assets: Map<string,
   const icons = TYPE_ICONS.map(([, ncgr, palette]) => renderCell(typeBank.cells[0]!, readNcgrData(obj[ncgr]!).data, typeColors, { mapping: typeBank.mapping, palette }));
   sheets.add('battle/type_icons', icons, { names: TYPE_ICONS.map(([n]) => n) });
 
-  for (const [name, ncgr, ncer, nanr, nclr] of BALLS) sheets.obj(`battle/ball_throws/${name}`, obj, { ncgr, ncer, nanr, nclr });
-  const particles = readNarc(fs.file(BALL_PARTICLES));
-  for (const [name, member, emitter] of BALL_STARS) {
+  for (const [name, ncgr, ncer, nanr, nclr] of layout.balls) sheets.obj(`battle/ball_throws/${name}`, obj, { ncgr, ncer, nanr, nclr });
+  const particles = layout.ballStars ? readNarc(fs.file(layout.ballStars.path)) : [];
+  for (const [name, member, emitter] of layout.ballStars?.stars ?? []) {
     const spa = readSpa(particles[member]!);
     const e = spa.emitters[emitter]!;
     const got = { emission: e.flags & 15, count: e.count, radius: e.radius, velPos: e.velPos, velAxis: e.velAxis, scale: e.scale, color: e.color, particleLife: e.particleLife, air: e.air, gravityY: e.gravity ? e.gravity[1] : null };
     const want = { ...STAR_EMITTER, count: STAR_EMITTER.count * 4096 };
-    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${BALL_PARTICLES} member ${member} emitter ${emitter} (${name} stars): ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${layout.ballStars!.path} member ${member} emitter ${emitter} (${name} stars): ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
     sheets.add(`battle/ball_stars/${name}`, [{ ...spaTexture(spa, e.texture), originX: 0, originY: 0 }]);
   }
   return { backgrounds, terrains };

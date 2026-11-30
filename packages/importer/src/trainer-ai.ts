@@ -1,7 +1,6 @@
 import type { AiScript } from '@opensinnoh/contracts';
-import { asId } from '@opensinnoh/core';
+import { asId, type Id } from '@opensinnoh/core';
 import { Reader } from '@opensinnoh/nds';
-import type { Names } from './names.ts';
 
 /** Decomp `AI_FLAG_*` names by bit (generated/ai_flags.txt, a mask enum: bit i is the i-th name after NONE). */
 export const AI_FLAG_NAMES = [
@@ -42,11 +41,17 @@ function u16List(bytes: Uint8Array): number[] {
   }
 }
 
+/** The names the record takes the two effect enums from (Platinum's `Names`, HeartGold's `HgssNames`). */
+export interface TrainerAiNames {
+  file: { battleEffects: readonly unknown[]; holdEffects: readonly (string | null)[] };
+  battleEffect(i: number): Id;
+}
+
 /**
- * The trainer AI record. The flag table holds word distances from its own start (decomp `LabelDistance`),
+ * The trainer AI record (`<ns>:TRAINER_AI`). The flag table holds word distances from its own start (decomp `LabelDistance`),
  * so the table and the code are one word array, as the DS reads them (`aiScriptTemp[thinkingBitShift]`).
  */
-export function readTrainerAi(t: TrainerAiTables, names: Names): AiScript {
+export function readTrainerAi(t: TrainerAiTables, names: TrainerAiNames, ns: string, extra: Pick<AiScript, 'itemAi'> = {}): AiScript {
   const r = new Reader(t.script);
   const code = Array.from({ length: t.script.length / 4 }, (_, i) => r.i32(i * 4));
   const flags = AI_FLAG_NAMES.map((name, bit) => ({ name, entry: code[bit]! }));
@@ -54,7 +59,7 @@ export function readTrainerAi(t: TrainerAiTables, names: Names): AiScript {
   const weightToPower: [number, number][] = [];
   for (let o = 0; w.u16(o) !== 0xffff; o += 4) weightToPower.push([w.u16(o), w.u16(o + 2)]);
   return {
-    id: asId('platinum:TRAINER_AI'),
+    id: asId(`${ns}:TRAINER_AI`),
     code,
     flags,
     noDamageCalcEffects: u16List(t.noDamageCalcEffects),
@@ -65,5 +70,6 @@ export function readTrainerAi(t: TrainerAiTables, names: Names): AiScript {
       if (!n) throw new Error(`names: hold effect ${i} has no name`);
       return n.replace(/^HOLD_EFFECT_/, '');
     }),
+    ...extra,
   };
 }

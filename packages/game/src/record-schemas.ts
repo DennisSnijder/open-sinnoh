@@ -1369,6 +1369,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
       weightToPower: arr(tuple(int(0), int(0))),
       battleEffects: arr(str()),
       holdEffects: arr(str()),
+      itemAi: opt(lit('heartgold')),
     },
     (v) => {
       const n = (v.code as unknown[]).length;

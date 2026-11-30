@@ -9,10 +9,12 @@ import { readPack } from '../test/packs.ts';
 const F = (s: string) => `fixture:${s}` as Id;
 const base = loadGamePacks([readPack('fixture')]).registries;
 
-function reg(classId: string, double = false): Registries {
+function reg(classId: string, double = false, ns = 'platinum'): Registries {
   const t = [...base.trainers.values()][0]!;
-  return { ...base, trainers: new Map([[F('T'), { ...t, id: F('T'), class: `platinum:${classId}` as Id, double }]]) } as Registries;
+  return { ...base, trainers: new Map([[F('T'), { ...t, id: F('T'), class: `${ns}:${classId}` as Id, double }]]) } as Registries;
 }
+const hg = (classId: string, double = false) => reg(classId, double, 'heartgold');
+const HG = (seq: string) => `heartgold:SEQ_GS_${seq}`;
 
 const setup = (kind: 'wild' | 'trainer', species = 'platinum:SPECIES_BIDOOF'): BattleSetup => ({
   kind,
@@ -42,6 +44,23 @@ describe('battle music', () => {
     expect(victoryBgm(setup('trainer'), reg('TRAINER_CLASS_LEADER_ROARK'))).toBe(1129);
     expect(victoryBgm(setup('trainer'), reg('TRAINER_CLASS_COMMANDER_MARS'))).toBe(1131);
     expect(victoryBgm(setup('trainer'), reg('TRAINER_CLASS_GALACTIC_BOSS'))).toBe(1132);
+  });
+
+  it("picks HeartGold's battle and victory music by its classes and species (BattleSetup_GetTransitionAndMusicParam)", () => {
+    expect(battleBgm(setup('wild', 'heartgold:SPECIES_PIDGEY'), hg('X'))).toBe(HG('VS_NORAPOKE'));
+    expect(battleBgm(setup('wild', 'heartgold:SPECIES_SUICUNE'), hg('X'))).toBe(HG('VS_SUICUNE'));
+    expect(battleBgm(setup('wild', 'heartgold:SPECIES_KYOGRE'), hg('X'))).toBe(HG('VS_KODAI'));
+    expect(battleBgm(setup('trainer'), hg('TRAINERCLASS_YOUNGSTER'))).toBe(HG('VS_TRAINER'));
+    expect(battleBgm(setup('trainer'), hg('TRAINERCLASS_LEADER_FALKNER'))).toBe(HG('VS_GYMREADER'));
+    expect(battleBgm(setup('trainer'), hg('TRAINERCLASS_LEADER_BROCK'))).toBe(HG('VS_GYMREADER_KANTO'));
+    expect(battleBgm(setup('trainer'), hg('TRAINERCLASS_RIVAL'))).toBe(HG('VS_RIVAL'));
+    expect(battleBgm(setup('trainer'), hg('TRAINERCLASS_TEAM_ROCKET'))).toBe(HG('VS_ROCKET'));
+    // A double keeps the Rockets', Red's and the Kimono Girls' music; everyone else's is the trainer music.
+    expect(battleBgm(setup('trainer'), hg('TRAINERCLASS_TEAM_ROCKET', true))).toBe(HG('VS_ROCKET'));
+    expect(battleBgm(setup('trainer'), hg('TRAINERCLASS_LEADER_CLAIR', true))).toBe(HG('VS_TRAINER'));
+    expect(victoryBgm(setup('wild', 'heartgold:SPECIES_PIDGEY'), hg('X'))).toBe(HG('WIN2'));
+    expect(victoryBgm(setup('trainer'), hg('TRAINERCLASS_YOUNGSTER'))).toBe(HG('WIN1'));
+    expect(victoryBgm(setup('trainer'), hg('TRAINERCLASS_CHAMPION'))).toBe(HG('WIN3'));
   });
 
   it('the low-HP beep: a red gauge is 1–9 of 48 pixels, never at full HP', () => {

@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.59.1, importer `platinum-115`, HeartGold importer `heartgold-4`, HeartGold/SoulSilver asset pack `hgss-6`.
+Versions: contracts 0.60.1, importer `platinum-115`, HeartGold importer `heartgold-5`, HeartGold/SoulSilver asset pack `hgss-6`.
 
 ## Works
 
@@ -59,7 +59,7 @@ Versions: contracts 0.59.1, importer `platinum-115`, HeartGold importer `heartgo
   Bark Town and its houses are walkable (maps, collision, doors, standing and walking NPCs, day and night music); its title (Ho-Oh) and
   Oak's intro, which starts the game in the player's bedroom; no menus of its own yet. Its scripts decode (H2's VM half: all 965 files, 691 distinct ops, 393 of them shared with
   Platinum) but the events do not run them yet. Its battle records import (species, moves, items, the 738 trainers, the wild
-  encounters) and battles run headless; no battle scene, animations or trainer AI of its own yet (H3). SoulSilver only as the source of the follower sprites.
+  encounters), and its battles play on its own scene, music, trainer AI and move animations (H3); no story battles yet (hg-cp2). SoulSilver only as the source of the follower sprites.
 
 ## Tests
 

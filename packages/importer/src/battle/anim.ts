@@ -12,6 +12,8 @@
  *   emitter callback's EmitterAxisConfigs1–8, each checked by SHA-1.
  * Scripts stay words (records); the battle package's VM runs them. Textures become one `ui2d` sheet per
  * particle file (`battle/particles/<n>`, cell n = texture n) through the shared 2D encoder.
+ * The pieces (`animScripts`, `animSpriteSheets`, `particleSystem`, `animTable`, `animData`) take the base's namespace
+ * and files: HeartGold's import (hgss/battle-anim.ts) runs them on its own archives and overlay 7's tables.
  */
 import { placeTables, type Layout } from '../layout.ts';
 import { animSpriteKey, scriptUse, type AnimSpriteResource, type BattleAnimation, type BattleAnimData, type ParticleSystem } from '@opensinnoh/contracts';
@@ -125,6 +127,7 @@ const STAT_CHANGE_PALETTE = 8;
 /** The rodata order of the axis tables (config numbers). */
 const AXIS_ORDER = [2, 3, 6, 4, 1, 5, 7, 8];
 
+
 export interface AnimImport {
   battleAnimations: BattleAnimation[];
   particleSystems: ParticleSystem[];
@@ -134,41 +137,71 @@ export interface AnimImport {
 /** `moveIds[n]`: the id of move n (from the move records' `sourceIndex`). */
 export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Map<number, Id>, sheets: Sheets): Promise<AnimImport> {
   const tables = placeTables(TABLES, layout, 'anim');
-  const words = (b: Uint8Array, what: string): number[] => {
-    if (b.length % 4) throw new Error(`${what}: ${b.length} bytes is not whole words`);
-    const dv = new DataView(b.buffer, b.byteOffset, b.length);
-    return Array.from({ length: b.length / 4 }, (_, i) => dv.getInt32(i * 4, true));
-  };
   const moves = readNarc(fs.file(MOVE_ANIMS));
   if (moves.length < MOVE_SCRIPTS) throw new Error(`${MOVE_ANIMS}: ${moves.length} members, expected at least ${MOVE_SCRIPTS}`);
-  const common = readNarc(fs.file(COMMON_ANIMS));
-  if (common.length !== COMMON_ANIM_NAMES.length) throw new Error(`${COMMON_ANIMS}: ${common.length} members, expected ${COMMON_ANIM_NAMES.length}`);
-  const battleAnimations: BattleAnimation[] = [
-    ...moves.slice(0, MOVE_SCRIPTS).map((m, n): BattleAnimation => {
-      const move = moveIds.get(n);
-      if (n && !move) throw new Error(`${MOVE_ANIMS}: member ${n} has no move record`);
-      return {
-        id: asId(`platinum:battle_anim/move/${n}`),
-        ...(move ? { move } : {}),
-        sourceIndex: n,
-        code: words(m, `${MOVE_ANIMS} member ${n}`),
-      };
+  const battleAnimations = animScripts('platinum', { path: MOVE_ANIMS, members: moves.slice(0, MOVE_SCRIPTS) }, { path: COMMON_ANIMS, members: readNarc(fs.file(COMMON_ANIMS)) }, moveIds);
+  animSpriteSheets(
+    battleAnimations,
+    ['wechar', 'wepltt', 'wecell', 'wecellanm'].map((name) => readNarc(fs.file(`/wazaeffect/effectclact/${name}.narc`))),
+    sheets,
+  );
+  const ballNarc = readNarc(fs.file(BALL_PARTICLES));
+  const particleSystems = [
+    ...readNarc(fs.file(PARTICLES)).map((bytes, n) => particleSystem('platinum', PARTICLES, bytes, n, sheets)),
+    ...SEND_OUT_PARTICLES.map((n) => {
+      const bytes = ballNarc[n];
+      if (!bytes) throw new Error(`${BALL_PARTICLES}: no member ${n}`);
+      return particleSystem('platinum', BALL_PARTICLES, bytes, n, sheets, 'ball');
     }),
-    ...common.map((m, n): BattleAnimation => ({
-      id: asId(`platinum:battle_anim/common/${COMMON_ANIM_NAMES[n]}`),
+    ...readNarc(fs.file(FRONTIER_PARTICLES)).map((bytes, n) => particleSystem('platinum', FRONTIER_PARTICLES, bytes, n, sheets, 'frontier')),
+  ];
+  const table = (key: keyof typeof TABLES) => {
+    const t = tables[key];
+    return animTable(key, fs.overlay(t.overlay), t.overlay, t.offset, t.size, t.sha1);
+  };
+  const data = animData('platinum', { positions: await table('positions'), axes: await table('axes'), backgrounds: await table('backgrounds'), statChange: await table('statChange') }, BATT_BG, readNarc(fs.file(BATT_BG)), sheets);
+  return { battleAnimations, particleSystems, battleAnimData: [data] };
+}
+
+/** A script file's 32-bit words. */
+export const scriptWords = (b: Uint8Array, what: string): number[] => {
+  if (b.length % 4) throw new Error(`${what}: ${b.length} bytes is not whole words`);
+  const dv = new DataView(b.buffer, b.byteOffset, b.length);
+  return Array.from({ length: b.length / 4 }, (_, i) => dv.getInt32(i * 4, true));
+};
+
+/**
+ * The move scripts (member n is move n's; 0 = `none`) and the 50 common ones (`COMMON_ANIM_NAMES` order) as `ns`
+ * records. A move member that is `null` is left out (the base's importer says why).
+ */
+export function animScripts(ns: string, moves: { path: string; members: (Uint8Array | null)[] }, common: { path: string; members: Uint8Array[] }, moveIds: Map<number, Id>): BattleAnimation[] {
+  if (common.members.length !== COMMON_ANIM_NAMES.length) throw new Error(`${common.path}: ${common.members.length} members, expected ${COMMON_ANIM_NAMES.length}`);
+  return [
+    ...moves.members.flatMap((m, n): BattleAnimation[] => {
+      if (!m) return [];
+      const move = moveIds.get(n);
+      if (n && !move) throw new Error(`${moves.path}: member ${n} has no move record`);
+      return [{ id: asId(`${ns}:battle_anim/move/${n}`), ...(move ? { move } : {}), sourceIndex: n, code: scriptWords(m, `${moves.path} member ${n}`) }];
+    }),
+    ...common.members.map((m, n): BattleAnimation => ({
+      id: asId(`${ns}:battle_anim/common/${COMMON_ANIM_NAMES[n]}`),
       common: COMMON_ANIM_NAMES[n]!,
       sourceIndex: n,
-      code: words(m, `${COMMON_ANIMS} member ${n}`),
+      code: scriptWords(m, `${common.path} member ${n}`),
     })),
   ];
+}
 
-  // The shared instruction walk includes every battle branch and subroutine. Compose only the resource
-  // combinations scripts actually request, retaining NANR sequences and NCER origins in the shared sheets.
+/**
+ * The generic OBJ sheets (`battle/objects/<chars/palette/cells/animation>`) of the resource combinations the scripts
+ * request on every battle branch and subroutine, NANR sequences and NCER origins kept. `archives`: the effect sprites'
+ * characters, palettes, cells and cell animations.
+ */
+export function animSpriteSheets(battleAnimations: BattleAnimation[], archives: Uint8Array[][], sheets: Sheets): void {
   const resources = new Map<string, AnimSpriteResource>();
   for (const a of battleAnimations) if (a.code.length) {
     for (const friendly of [false, true]) for (const [key, r] of scriptUse(a.code, friendly).spriteResources) resources.set(key, r);
   }
-  const archives = ['wechar', 'wepltt', 'wecell', 'wecellanm'].map((name) => readNarc(fs.file(`/wazaeffect/effectclact/${name}.narc`)));
   for (const r of resources.values()) {
     const members = [r.chars, r.palette, r.cells, r.animation].map((n, i) => {
       const bytes = archives[i]![n];
@@ -177,53 +210,51 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
     });
     sheets.obj(`battle/objects/${animSpriteKey(r)}`, members, { ncgr: 0, nclr: 1, ncer: 2, nanr: 3, palette: 0 });
   }
+}
 
-  const particleSystem = (path: string, bytes: Uint8Array, n: number, archive?: 'ball' | 'frontier'): ParticleSystem => {
-    const name = archive === 'ball' ? 'ball_particles' : archive === 'frontier' ? 'frontier_particles' : 'particles';
-    try {
-      const spa = readSpa(bytes);
-      const textures = sheets.add(
-        archive === 'frontier' ? `frontier/particles/${n}` : `battle/${name}/${n}`,
-        spa.textures.map((_, t) => ({
-          ...spaTexture(spa, t),
-          originX: 0,
-          originY: 0,
-        })),
-      );
-      return {
-        id: asId(`platinum:${name}/${n}`),
-        sourceIndex: n,
-        ...(archive ? { archive } : {}),
-        textures,
-        textureParams: spa.textures.map((_, t) => spaTextureParam(spa, t)),
-        emitters: spa.emitters,
-      };
-    } catch (e) {
-      throw new Error(`${path} member ${n}: ${(e as Error).message}`, { cause: e });
-    }
-  };
-  const ballNarc = readNarc(fs.file(BALL_PARTICLES));
-  const particleSystems = [
-    ...readNarc(fs.file(PARTICLES)).map((bytes, n) => particleSystem(PARTICLES, bytes, n)),
-    ...SEND_OUT_PARTICLES.map((n) => {
-      const bytes = ballNarc[n];
-      if (!bytes) throw new Error(`${BALL_PARTICLES}: no member ${n}`);
-      return particleSystem(BALL_PARTICLES, bytes, n, 'ball');
-    }),
-    ...readNarc(fs.file(FRONTIER_PARTICLES)).map((bytes, n) => particleSystem(FRONTIER_PARTICLES, bytes, n, 'frontier')),
-  ];
+/** One SPA file as a `ns` particle system, its textures one `ui2d` sheet (cell n = texture n). */
+export function particleSystem(ns: string, path: string, bytes: Uint8Array, n: number, sheets: Sheets, archive?: 'ball' | 'frontier'): ParticleSystem {
+  const name = archive === 'ball' ? 'ball_particles' : archive === 'frontier' ? 'frontier_particles' : 'particles';
+  try {
+    const spa = readSpa(bytes);
+    const textures = sheets.add(
+      archive === 'frontier' ? `frontier/particles/${n}` : `battle/${name}/${n}`,
+      spa.textures.map((_, t) => ({
+        ...spaTexture(spa, t),
+        originX: 0,
+        originY: 0,
+      })),
+    );
+    return {
+      id: asId(`${ns}:${name}/${n}`),
+      sourceIndex: n,
+      ...(archive ? { archive } : {}),
+      textures,
+      textureParams: spa.textures.map((_, t) => spaTextureParam(spa, t)),
+      emitters: spa.emitters,
+    };
+  } catch (e) {
+    throw new Error(`${path} member ${n}: ${(e as Error).message}`, { cause: e });
+  }
+}
 
-  const table = async (key: keyof typeof TABLES): Promise<Int32Array> => {
-    const t = tables[key];
-    const bytes = fs.overlay(t.overlay).subarray(t.offset, t.offset + t.size);
-    const got = await sha1Hex(bytes);
-    if (got !== t.sha1) throw new Error(`ROM table ${key} at ${t.overlay}:0x${t.offset.toString(16)} has SHA1 ${got}, expected ${t.sha1}`);
-    return new Int32Array(bytes.slice().buffer);
-  };
+/** A table of overlay `overlay`'s code at `offset`, checked by SHA-1. */
+export async function animTable(key: string, code: Uint8Array, overlay: number, offset: number, size: number, sha1: string): Promise<Int32Array> {
+  const bytes = code.subarray(offset, offset + size);
+  const got = await sha1Hex(bytes);
+  if (got !== sha1) throw new Error(`ROM table ${key} at ${overlay}:0x${offset.toString(16)} has SHA1 ${got}, expected ${sha1}`);
+  return new Int32Array(bytes.slice().buffer);
+}
+
+/**
+ * The VM's tables as the `ns` battleAnimData record: the positions, the emitter axes, and the switched backgrounds (one
+ * row of 5 members per background) and the stat change patterns (4 rows of 4) drawn from `bg`, the battle BG archive.
+ */
+export function animData(ns: string, t: Record<'positions' | 'axes' | 'backgrounds' | 'statChange', Int32Array>, bgPath: string, bg: Uint8Array[], sheets: Sheets): BattleAnimData {
   const vec = (a: Int32Array, i: number): [number, number, number] => [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 2]!];
-  const pos = await table('positions');
+  const pos = t.positions;
   const positions = Array.from({ length: 8 }, (_, type) => Array.from({ length: 12 }, (_, kind) => [vec(pos, type * 24 + kind * 2), vec(pos, type * 24 + kind * 2 + 1)]));
-  const ax = await table('axes');
+  const ax = t.axes;
   const axes = Array.from({ length: 8 }, (_, c) => {
     const at = AXIS_ORDER.indexOf(c + 1);
     return Array.from({ length: 6 }, (_, from) => Array.from({ length: 6 }, (_, to) => vec(ax, at * 36 + from * 6 + to)));
@@ -231,17 +262,17 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
   // The switched backgrounds (BattleBgSwitch_SetBg): 4bpp tiles, one palette into slot 9, a 256 or 512 px wide
   // tilemap; one sheet per distinct member set, cell 0 as drawn for the player's side, cell 1 mirrored and cell 2 the
   // contest's screen (BG_NARC_MEMBER_NSCR3).
-  const bgTable = await table('backgrounds');
-  const bg = readNarc(fs.file(BATT_BG));
+  const bgTable = t.backgrounds;
+  if (bgTable.length % 5) throw new Error(`switched backgrounds: ${bgTable.length} words is not rows of 5`);
   const bgSheets = new Map<string, Id>();
-  const backgrounds = Array.from({ length: 58 }, (_, i) => {
+  const backgrounds = Array.from({ length: bgTable.length / 5 }, (_, i) => {
     const [ncgr, nclr, nscr1, nscr2, nscr3] = [0, 1, 2, 3, 4].map((k) => bgTable[i * 5 + k]!);
     const key = `${ncgr}/${nclr}/${nscr1}/${nscr2}/${nscr3}`;
     const known = bgSheets.get(key);
     if (known) return known;
     const member = (m: number) => {
       const b = bg[m!];
-      if (!b) throw new Error(`${BATT_BG}: no member ${m} (switched background ${i})`);
+      if (!b) throw new Error(`${bgPath}: no member ${m} (switched background ${i})`);
       return b;
     };
     const chars = readNcgr(member(ncgr!));
@@ -255,21 +286,17 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
     return id;
   });
   // The stat change patterns: palette slot 8 (BATTLE_BG_PALETTE_MON_SPRITE), tiled under a battler's silhouette.
-  const scTable = await table('statChange');
+  const scTable = t.statChange;
   const statChange = Array.from({ length: 4 }, (_, i) => {
     const [ncgr, nclr, nscr] = [0, 1, 2].map((k) => scTable[i * 4 + k]!);
     const member = (m: number) => {
       const b = bg[m];
-      if (!b) throw new Error(`${BATT_BG}: no member ${m} (stat change pattern ${i})`);
+      if (!b) throw new Error(`${bgPath}: no member ${m} (stat change pattern ${i})`);
       return b;
     };
     const screen = readNscr(member(nscr!));
     const ram = new PaletteRam().load(readNclr(member(nclr!)), STAT_CHANGE_PALETTE * 32, 32);
     return sheets.add(`battle/stat_change/${i}`, [{ width: screen.width, height: screen.height, rgba: renderScreen(screen, readNcgr(member(ncgr!)), ram), originX: 0, originY: 0 }]);
   });
-  return {
-    battleAnimations,
-    particleSystems,
-    battleAnimData: [{ id: asId('platinum:battle_anim_data'), positions, axes, backgrounds, statChange }],
-  };
+  return { id: asId(`${ns}:battle_anim_data`), positions, axes, backgrounds, statChange };
 }
