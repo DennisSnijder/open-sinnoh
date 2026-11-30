@@ -1,0 +1,725 @@
+# Johto J1 (docs/research/johto-expansion.md): a post-game Platinum trainer sails from Canalave to New Bark Town.
+party 0 platinum:SPECIES_INFERNAPE 70 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT
+party 1 platinum:SPECIES_STARAPTOR 65 platinum:MOVE_BRAVE_BIRD
+set flag platinum:FLAG_GAME_COMPLETED true
+date 2009-03-22 12:00
+warp platinum:MAP_HEADER_CANALAVE_CITY 44 751 right
++0 wild flee
+until idle
+# the sailor beside Eldritch: Elm's letter, and the boat
++1 press a
++1 release a
+until message
++0 assert text johto:Text_SailorFirst 0
+advance text
+until yesno
++0 assert text johto:Text_SailorAsk 0
++1 press a
++1 release a
+until message
++0 assert text johto:Text_SailorAboard 0
+advance message
++0 assert var johto:VAR_JOHTO 1
+until message 3000
++0 assert map hgss:MAP_NEW_BARK
++0 assert text johto:Text_ArriveFirst 0
+advance text
+until idle
++0 assert position hgss:MAP_NEW_BARK 699 400
++0 reload
+# into Elm's lab: the welcome, and a partner
++0 press up
+until position 699 398 300
++0 release up
+until idle
++0 press left
+until position 684 398 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_NEW_BARK_ELMS_LAB_1F" 600
++0 release up
+until idle
++0 press up
+until position 4 6 600
++0 release up
+until idle
++0 press right
+until position 6 6 300
++0 release right
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text johto:Text_ElmWelcome 0
+advance text
+until yesno
++0 assert text johto:Text_ElmAskChikorita 0
++1 press b
++1 release b
+until yesno
++0 assert text johto:Text_ElmAskCyndaquil 0
++1 press a
++1 release a
+until message
++0 assert text johto:Text_GotCyndaquil 0
+advance text
+until idle
++0 assert party 2 platinum:SPECIES_CYNDAQUIL
++0 assert var hgss:VAR_PLAYER_STARTER 155
++0 assert var johto:VAR_JOHTO 2
++0 reload
+# out of the lab, west to Route 29
++0 press left
+until position 4 6 300
++0 release left
+until idle
++0 press down
+until state player.zone "hgss:MAP_NEW_BARK" 600
++0 release down
+until idle
++0 assert position hgss:MAP_NEW_BARK 684 394
++0 press down
+until position 684 400 600
++0 release down
+until idle
++0 press left
+until position 677 400 600
++0 release left
+until idle
++0 press down
+until position 677 402 600
++0 release down
+until idle
++0 press left
+until position 665 402 600
++0 release left
+until idle
++0 press down
+until position 665 406 600
++0 release down
+until idle
++0 press left
+until position 657 406 600
++0 release left
+until idle
++0 press down
+until position 657 408 600
++0 release down
+until idle
++0 press left
+until position 655 408 600
++0 release left
+until idle
++0 press down
+until position 655 410 600
++0 release down
+until idle
++0 press left
+until position 649 410 600
++0 release left
+until idle
++0 press down
+until position 649 411 600
++0 release down
+until idle
++0 press left
+until position 637 411 600
++0 release left
+until idle
++0 press up
+until position 637 408 600
++0 release up
+until idle
++0 press left
+until position 633 408 600
++0 release left
+until idle
++0 press up
+until position 633 402 600
++0 release up
+until idle
++0 press right
+until position 638 402 600
++0 release right
+until idle
++0 press up
+until position 638 396 600
++0 release up
+until idle
++0 press left
+until position 629 396 600
++0 release left
+until idle
++0 press up
+until position 629 394 600
++0 release up
+until idle
++0 press left
+until position 611 394 600
++0 release left
+until idle
++0 press down
+until position 611 396 600
++0 release down
+until idle
++0 press left
+until position 607 396 600
++0 release left
+until idle
++0 press down
+until position 607 398 600
++0 release down
+until idle
++0 press left
+until position 603 398 600
++0 release left
+until idle
++0 assert map hgss:MAP_ROUTE_29
+# Route 29 by morning and by night: Sentret by day, Hoothoot at night, at the band
++0 wild battle
++0 time 07:00
+until wild platinum:SPECIES_SENTRET left right 6000
+battle auto 9000
+until idle
++0 time 21:00
+until wild platinum:SPECIES_HOOTHOOT left right 6000
+battle auto 9000
+until idle
++0 wild flee
++0 time 12:00
++0 press left
+until position 589 398 600
++0 release left
+until idle
++0 press down
+until position 589 400 600
++0 release down
+until idle
++0 press right
+until position 594 400 600
++0 release right
+until idle
++0 press down
+until position 594 402 600
++0 release down
+until idle
++0 press left
+until position 587 402 600
++0 release left
+until idle
++0 press up
+until position 587 398 600
++0 release up
+until idle
++0 press left
+until position 567 398 600
++0 release left
+until idle
++0 assert map hgss:MAP_CHERRYGROVE
+# the guide gent shows the town (HeartGold scene as decoded)
++0 press left
+until message 300
++0 release left
+advance text 12000
+until idle 3000
++0 assert var hgss:VAR_SCENE_CHERRYGROVE_CITY_OW 1
++0 press up
+until position 557 403 600
++0 release up
+until idle
++0 press right
+until position 563 403 600
++0 release right
+until idle
++0 press up
+until position 563 392 600
++0 release up
+until idle
++0 press right
+until position 564 392 600
++0 release right
+until idle
+# Cherrygrove's Pokémon Center: the nurse heals the party
++1 press up
+until state player.zone "hgss:MAP_CHERRYGROVE_POKECENTER_1F" 600
++0 release up
+until idle 600
++1 press up
+until position 8 13 600
++0 release up
+until idle
++1 press a
++1 release a
+advance text 600
+until yesno 60
++1 press a
++1 release a
+advance text 3000
+until idle 600
++1 press down
+until state player.zone "hgss:MAP_CHERRYGROVE" 600
++0 release down
+until idle 600
++0 assert position hgss:MAP_CHERRYGROVE 564 392
++1 press left
+until position 555 392 600
++0 release left
++1 press up
+until state player.zone "hgss:MAP_CHERRYGROVE_POKEMART" 600
++0 release up
+until idle 600
+# the mart: Johto's common stock for no Johto badge; a Potion (Platinum's item, the numbers both games share)
++1 press up
+until position 4 6
++0 release up
+until idle
++1 press left
++6 release left
+until idle
++1 press a
++1 release a
+advance text 600
+until menu 60
++5 press a
++1 release a
+until app mart 300
++1 tap row:1
++1 tap ok
++1 tap yes
++1 assert state money 2700
++0 assert state bag.medicine [{"item":"platinum:ITEM_POTION","count":1}]
+advance message 300
++1 press b
++1 release b
+until app none 120
+until menu 300
++5 press down
++1 release down
++1 press down
++1 release down
++1 press a
++1 release a
+advance text 600
+until idle 600
++1 press down
+until state player.zone "hgss:MAP_CHERRYGROVE" 600
++0 release down
+until idle 600
+# north out of Cherrygrove: the guide gent says goodbye (his scene as decoded)
++0 press left
+until position 551 392 600
++0 release left
+until idle
++0 press up
+until position 551 388 600
++0 release up
+until idle
++0 press left
+until position 550 388 600
++0 release left
+until idle
++0 press up
+until position 550 386 600
++0 release up
+until idle
++0 press left
+until position 548 386 600
++0 release left
+until idle
++1 press up
+until message 300
++0 release up
+advance text 6000
+until idle 3000
++0 assert var hgss:VAR_SCENE_CHERRYGROVE_CITY_OW 2
+# Route 30
++1 press up
+until state player.zone "hgss:MAP_ROUTE_30" 600
++0 release up
+until idle
++0 press up
+until position 548 374 900
++0 release up
+until idle
++0 press right
+until position 557 374 600
++0 release right
+until idle
++0 press up
+until position 557 369 600
++0 release up
+until idle
++0 press right
+until position 558 369 600
++0 release right
+until idle
++0 press up
+until position 558 356 600
++0 release up
+until idle
++0 press right
+until position 559 356 600
++0 release right
+until idle
+# Joey's battle with his Rattata, which HeartGold shows the first time north (its scene as decoded)
++1 press up
+until message 300
++0 release up
+advance text 6000
+until idle 3000
++0 press right
+until position 558 356 600
++0 release right
+until idle
++0 press up
+until position 558 353 600
++0 release up
+until idle
++0 press right
+until position 559 353 600
++0 release right
+until idle
++0 press up
+until position 559 334 600
++0 release up
+until idle
++0 press left
+until position 552 334 600
++0 release left
+until idle
+# Route 30's trainers, at the band: Joey spots the player, then Mikey
++1 press up
+until message 600
++0 release up
+advance text 3000
+until battle 600
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_YOUNGSTER_JOEY won
++1 press up
+until message 600
++0 release up
+advance text 3000
+until battle 600
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_YOUNGSTER_MIKEY won
++0 press left
+until position 551 327 600
++0 release left
+until idle
++0 press up
+until position 551 315 600
++0 release up
+until idle
++0 press left
+until position 548 315 600
++0 release left
+until idle
++0 press up
+until position 548 307 600
++0 release up
+until idle
++0 press left
+until position 547 307 600
++0 release left
+until idle
++0 press up
+until position 547 301 600
++0 release up
+until idle
++0 press right
+until position 551 301 600
++0 release right
+until idle
+# Don, the bug catcher, spots the player walking north
++1 press up
+until message 600
++0 release up
+advance text 3000
+until battle 600
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_BUG_CATCHER_DON won
++0 assert battles trainer 3
+# the edge of what is open: the road to Route 31 turns the player back
++0 press up
+until position 551 293 600
++0 release up
+until idle
++0 press right
+until position 553 293 600
++0 release right
+until idle
++0 press up
+until position 553 290 600
++0 release up
+until idle
++0 press left
+until position 551 290 600
++0 release left
+until idle
++1 press up
+until message 300
++0 release up
++0 assert text johto:Text_RoadClosed 0
+advance message
+until idle
++0 assert position hgss:MAP_ROUTE_30 551 289
++0 reload
+# home: back through Cherrygrove and Route 29 to New Bark's shore, and the boat to Canalave
++0 press down
+until position 551 291 600
++0 release down
+until idle
++0 press right
+until position 553 291 600
++0 release right
+until idle
++0 press down
+until position 553 302 600
++0 release down
+until idle
++0 press left
+until position 547 302 600
++0 release left
+until idle
++0 press down
+until position 547 310 600
++0 release down
+until idle
++0 press right
+until position 548 310 600
++0 release right
+until idle
++0 press down
+until position 548 322 600
++0 release down
+until idle
++0 press right
+until position 550 322 600
++0 release right
+until idle
++0 press down
+until position 550 327 600
++0 release down
+until idle
++0 press right
+until position 552 327 600
++0 release right
+until idle
++0 press down
+until position 552 339 600
++0 release down
+until idle
++0 press right
+until position 553 339 600
++0 release right
+until idle
++0 press down
+until position 553 343 600
++0 release down
+until idle
++0 press right
+until position 559 343 600
++0 release right
+until idle
++0 press down
+until position 559 376 600
++0 release down
+until idle
++0 press left
+until position 551 376 600
++0 release left
+until idle
++0 press down
+until position 551 383 600
++0 release down
+until idle
++0 press left
+until position 548 383 600
++0 release left
+until idle
++0 press down
+until position 548 394 600
++0 release down
+until idle
++0 press right
+until position 550 394 600
++0 release right
+until idle
++0 press down
+until position 550 395 600
++0 release down
+until idle
++0 press right
+until position 555 395 600
++0 release right
+until idle
++0 press down
+until position 555 396 600
++0 release down
+until idle
++0 press right
+until position 561 396 600
++0 release right
+until idle
++0 press down
+until position 561 398 600
++0 release down
+until idle
++0 press right
+until position 562 398 600
++0 release right
+until idle
++0 press down
+until position 562 400 600
++0 release down
+until idle
++0 press right
+until position 570 400 600
++0 release right
+until idle
++0 press down
+until position 570 401 600
++0 release down
+until idle
++0 press right
+until position 576 401 600
++0 release right
+until idle
++0 press down
+until position 576 402 600
++0 release down
+until idle
++0 press right
+until position 594 402 600
++0 release right
+until idle
++0 press up
+until position 594 398 600
++0 release up
+until idle
++0 press right
+until position 603 398 600
++0 release right
+until idle
++0 press up
+until position 603 397 600
++0 release up
+until idle
++0 press right
+until position 604 397 600
++0 release right
+until idle
++0 press up
+until position 604 394 600
++0 release up
+until idle
++0 press right
+until position 614 394 600
++0 release right
+until idle
++0 press down
+until position 614 396 600
++0 release down
+until idle
++0 press right
+until position 618 396 600
++0 release right
+until idle
++0 press down
+until position 618 398 600
++0 release down
+until idle
++0 press right
+until position 638 398 600
++0 release right
+until idle
++0 press down
+until position 638 403 600
++0 release down
+until idle
++0 press left
+until position 637 403 600
++0 release left
+until idle
++0 press down
+until position 637 406 600
++0 release down
+until idle
++0 press left
+until position 633 406 600
++0 release left
+until idle
++0 press down
+until position 633 411 600
++0 release down
+until idle
++0 press right
+until position 642 411 600
++0 release right
+until idle
++0 press up
+until position 642 408 600
++0 release up
+until idle
++0 press right
+until position 652 408 600
++0 release right
+until idle
++0 press up
+until position 652 401 600
++0 release up
+until idle
++0 press right
+until position 662 401 600
++0 release right
+until idle
++0 press up
+until position 662 400 600
++0 release up
+until idle
++0 press right
+until position 682 400 600
++0 release right
+until idle
++0 press down
+until position 682 401 600
++0 release down
+until idle
++0 press right
+until position 695 401 600
++0 release right
+until idle
++0 press up
+until position 695 400 600
++0 release up
+until idle
++0 press right
+until position 699 400 600
++0 release right
+until idle
++0 assert map hgss:MAP_NEW_BARK
++1 press right
++2 release right
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text johto:Text_NewBarkSailorAsk 0
++1 press a
++1 release a
+until message
++0 assert text johto:Text_NewBarkSailorAboard 0
+advance message
+until message 3000
++0 assert text johto:Text_CanalaveHome 0
+advance message
+until idle
++0 assert position platinum:MAP_HEADER_CANALAVE_CITY 44 751
++0 assert facing player left

@@ -13,8 +13,8 @@
  * checked yet: Surf from an elevated bridge (PlayerAvatar_CanUseSurf; the world has no bridge layer yet) and
  * the link rooms.
  */
-import { bySource, type Id } from '@opensinnoh/core';
-import { baseNs, gameOf, loadedMatrix, newGameRecord, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
+import { bySource, nsOf, type Id } from '@opensinnoh/core';
+import { baseNs, blackOutZone, gameOf, loadedMatrix, newGameRecord, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
@@ -194,11 +194,12 @@ export function flyDestination(registries: Registries, location: number): { zone
 
 /**
  * Where Teleport lands (FieldWarp ChangeMap: Location_InitFly of the blackout spawn): outside the Pokémon Center last
- * entered (`GameState.blackOut`), else at the default spawn's fly position.
+ * entered (`GameState.blackOut`), else at the default spawn's fly position. A Pokémon Center of an add-on's game (Johto's)
+ * has no fly position in the base's table: Teleport lands inside it, where a blackout does.
  */
 export function teleportDestination(registries: Registries, state: GameState): { zone: Id; x: number; z: number } {
-  const zone = state.blackOut ? registries.zones.get(state.blackOut) : [...registries.zones.values()].find((z) => z.blackOut?.spawn === 1);
-  if (!zone?.blackOut) throw new Error(`Teleport: no blackout spawn (${state.blackOut ?? 'the default spawn 1'})`);
+  const zone = blackOutZone(registries, state);
+  if (nsOf(zone.id) !== baseNs(registries)) return { zone: zone.id, x: zone.blackOut.x, z: zone.blackOut.z };
   const dest = newGameRecord(registries).flyDestinations?.[zone.blackOut.spawn - 1];
   if (!dest) throw new Error(`Teleport: no fly destination for spawn ${zone.blackOut.spawn}`);
   return dest;

@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HGSS_PLAYER_SPRITES, type BillboardSprite, type FollowerSprite, type FollowerTalk } from '@opensinnoh/contracts';
-import { importHgssFollowers, platinumSpeciesOf, type HgssFollowersResult } from './followers.ts';
+import { importHgssAddon, platinumSpeciesOf, type HgssAddonResult } from './followers.ts';
 
 const romPath = process.env.OPENSINNOH_HGSS_ROM;
 
 describe.skipIf(!romPath)('HGSS follower add-on import (OPENSINNOH_HGSS_ROM)', () => {
-  let r: HgssFollowersResult;
+  let r: HgssAddonResult;
   beforeAll(async () => {
-    r = await importHgssFollowers(new Uint8Array(readFileSync(romPath!)), platinumSpeciesOf);
+    r = await importHgssAddon(new Uint8Array(readFileSync(romPath!)), platinumSpeciesOf);
   }, 120_000);
 
   it('gives every species a set: 566 sets with forms and female sets, shiny sprites, 31 large', () => {
@@ -25,14 +25,17 @@ describe.skipIf(!romPath)('HGSS follower add-on import (OPENSINNOH_HGSS_ROM)', (
   });
 
   it('writes a normal and a shiny atlas per set, 8 frames each, with the four directions', () => {
-    const sprites = (r.pack.registries.sprites as unknown as BillboardSprite[]).filter((s) => s.id.includes('FOLLOWER'));
+    // The follower sets' sprites (Johto's zones' own follower-mon sprites are not theirs).
+    const sets = new Set((r.pack.registries.followers as unknown as FollowerSprite[]).flatMap((f) => [f.sprite, f.shiny]));
+    const sprites = (r.pack.registries.sprites as unknown as BillboardSprite[]).filter((s) => sets.has(s.id));
     expect(sprites).toHaveLength(1132);
     for (const s of sprites) {
       expect(s.frameCount).toBe(8);
       expect(r.assets.has(s.atlas.slice('hgss:'.length))).toBe(true);
       for (const d of ['up', 'down', 'left', 'right']) expect(s.animations[`walk-${d}`]!.length).toBeGreaterThan(1);
     }
-    expect(r.pack.manifest).toMatchObject({ id: 'hgss', name: 'HeartGold/SoulSilver assets', version: '1.0.0', addon: true, cosmetic: true, dependencies: { platinum: '*' } });
+    expect(r.pack.manifest).toMatchObject({ id: 'hgss', name: 'HeartGold/SoulSilver assets', version: '1.1.0', addon: true, dependencies: { platinum: '*' } });
+    expect(r.pack.manifest.cosmetic).toBeUndefined();
     expect(r.pack.provenance).toBe('rom-derived');
     // Sprites are named as the followers are, for mods to use: species, form, gender, shiny.
     const ids = new Set(sprites.map((s) => s.id));

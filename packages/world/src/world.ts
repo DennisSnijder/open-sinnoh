@@ -12,6 +12,7 @@ import {
   GAME_RECORDS,
   gameOf,
   gameTables,
+  levelledTable,
   HGSS_PLAYER_SPRITES,
   itemCount,
   newGameRecord,
@@ -1339,7 +1340,8 @@ export class FieldWorld implements OpenSinnohWorld {
    * Pokédex; a Poké Radar hard shake adds the Radar species (`radarEncounter`).
    */
   private encounterTable(radar = false): EncounterTable {
-    const base = safariEncounterTable(this.reg, this.state, this.get('encounters', this.zone.encounters!), this.zone.id);
+    // An expansion's level bands (contracts levelRules) raise its tables' levels; Platinum's are unchanged.
+    const base = safariEncounterTable(this.reg, this.state, levelledTable(this.reg, this.state.badges, this.get('encounters', this.zone.encounters!)), this.zone.id);
     const special = newGameRecord(this.reg).specialEncounters;
     if (!special) return base;
     const enc = readSpecialEncounters(this.state);
@@ -2360,7 +2362,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const [dx, dz] = DELTA[this.hero.facing];
     // PlayerAvatar_IsFacingFeebasTile: the facing tile as matrixWidth*32*z + x.
     const facingFeebas = feebas && (() => isFeebasTile(feebas.tiles, dailyRandomOf(this.state), this.matrix.width * CHUNK_TILES * (this.hero.z + dz) + this.hero.x + dx));
-    const encounter = this.zone.encounters ? fishingRoll(this.get('encounters', this.zone.encounters), rod, this.state.encounterRng, feebas && { species: feebas.species, facing: facingFeebas! }) : null;
+    const encounter = this.zone.encounters ? fishingRoll(levelledTable(this.reg, this.state.badges, this.get('encounters', this.zone.encounters)), rod, this.state.encounterRng, feebas && { species: feebas.species, facing: facingFeebas! }) : null;
     if (encounter) this.state.encounterRng = encounter.random;
     this.lockAll();
     const next = () => {
@@ -3668,7 +3670,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!clip) throw new Error(`world: door prop at ${door.x},${door.z} has no ${kind} animation`);
     this.doors = this.doors.filter((d) => d.x !== door.x || d.z !== door.z);
     this.doors.push({ x: door.x, z: door.z, anim: kind, tick: 0, ticks: clip.ticks });
-    if (door.sounds) this.sound.playNative(door.sounds[kind]);
+    if (door.sounds) this.sound.playNative(door.sounds[kind], door.ns);
   }
 
   doorDone(): boolean {
@@ -3702,11 +3704,11 @@ export class FieldWorld implements OpenSinnohWorld {
     return [item, h.quantity, flag];
   }
 
-  private findDoor(x: number, z: number): { x: number; z: number; animations: NonNullable<Prop['animations']>; sounds: Prop['doorSounds'] } | null {
+  private findDoor(x: number, z: number): { x: number; z: number; animations: NonNullable<Prop['animations']>; sounds: Prop['doorSounds']; ns: string } | null {
     for (const { prop, wx, wz } of this.loadedProps()) {
       if (!prop.animations?.open) continue;
       if (wx >= (x - 1) * TILE && wx <= (x + 2) * TILE && wz >= z * TILE && wz <= (z + 1) * TILE) {
-        return { x: Math.floor(wx / TILE), z: Math.floor(wz / TILE), animations: prop.animations, sounds: prop.doorSounds };
+        return { x: Math.floor(wx / TILE), z: Math.floor(wz / TILE), animations: prop.animations, sounds: prop.doorSounds, ns: gameOf(this.reg, prop.id).ns };
       }
     }
     return null;

@@ -99,6 +99,11 @@ once in the setup (DS by default): bloom, grading by the hour, particles, depth 
 sun; the angled camera on fogged routes too (fog from linear depth); night glows on the map's lamps, signs and windows, street lamps drawn as land included;
 a cheaper post chain on phones. Replays and tests keep the DS look.
 
+**Johto, J1** (docs/research/johto-expansion.md). With the player's HeartGold ROM, the `hgss` add-on imports Johto
+beside Platinum, and the bundled `johto` expansion sails there from Canalave after the Hall of Fame: Elm's partner,
+New Bark, Route 29, Cherrygrove and Route 30 with Johto's people, music, wild Pokémon by time of day and trainers at
+level bands; a blackout returns to Cherrygrove; the boat home. Options › DATA lists it only with the add-on.
+
 **HeartGold/SoulSilver add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
 
@@ -118,10 +123,9 @@ Lantern of Mossbrook*, played from the ROM page.
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 New Bark to Cherrygrove, J2 Violet, J3 Falkner,
-  J4 Azalea and Ilex, then the rest of Johto to its League. J1's groundwork has started: numbers belong to a
-  namespace, one runner runs each game's scripts with its own profile, and add-ons come and go in saves as mods do;
-  next in J1's first merge, the importer split and the `hgss` content import.
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 is done: the boat from Canalave to New Bark, Elm's
+  partner, New Bark to Route 30 with level bands. Next J2 (Mr. Pokémon's errand, the rival, Violet), J3 Falkner, J4
+  Azalea and Ilex, then the rest of Johto to its League.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.

@@ -49,6 +49,9 @@ Hall of Fame and the credits, then on into the post-game:
   and accessibility options (reduce flashing, screen-reader announcements).
 - **Mobile:** a single-screen layout made for phones in portrait and landscape, touch controls, offline play
   after the first visit.
+- **Johto (optional, early):** after the Hall of Fame, a boat from Canalave to New Bark Town, with your own team and
+  save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); so far New Bark, Route 29, Cherrygrove
+  and Route 30.
 
 Still to come: the other Battle Frontier facilities, Contests, the Underground's traps and secret
 bases, Wi-Fi features (answered as "no connection"), modding tools, then HeartGold and SoulSilver. See
@@ -61,9 +64,22 @@ bases, Wi-Fi features (answered as "no connection"), modding tools, then HeartGo
 | Pokémon Platinum | US, rev 0 | `ce81046eda7d232513069519cb2085349896dec7` | The game |
 | Pokémon Platinum | Europe (English), rev 10 | `6b1bd310a0f7293b0d6b260cc6684183146270cc` | The game |
 | Pokémon Platin-Edition | Germany, rev 0 | `5d009a175c77d4387cde26d34efb71aee825a938` | The game, in German |
-| Pokémon HeartGold | US, rev 0 | `4fcded0e2713dc03929845de631d0932ea2b5a37` | Optional follower add-on |
+| Pokémon HeartGold | US, rev 0 | `4fcded0e2713dc03929845de631d0932ea2b5a37` | Optional add-on: follower sprites and Johto |
 
 Other dumps are refused with a message. The list lives in `packages/nds/src/supported-roms.ts`.
+
+### Johto
+
+Johto is an optional expansion for after the story, for players who also own Pokémon HeartGold:
+
+1. Import your HeartGold ROM as the add-on: **Options › DATA › HGSS assets** (or the add-on picker on the ROM page).
+   Nothing from it is uploaded; it stays in your browser like the Platinum import (about 85 MB more).
+2. Turn on **Johto** in **Options › DATA** (the row appears once the add-on is imported).
+3. After you have entered the Hall of Fame, a sailor waits on Canalave City's dock, beside Eldritch. He sails to
+   New Bark Town, and the sailor on New Bark's shore takes you home at any time.
+
+Your save stays one Platinum save. Johto can be turned off again while nothing in the save is from it (you are in
+Sinnoh, with no Pokémon or item from Johto); otherwise Options says what still uses it.
 
 ## Development
 

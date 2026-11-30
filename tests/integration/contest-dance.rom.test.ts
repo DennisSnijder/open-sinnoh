@@ -17,12 +17,12 @@ import { NitroFs } from '@opensinnoh/nds';
 import { contestRandom, contestTables, newContest, npcOutfit } from '@opensinnoh/services';
 import { CONTEST_DANCE_SOUNDS, CONTEST_DANCE_TEXTS } from '../../packages/menus/src/contest/dance.ts';
 import { danceTiming, sequencerTicks, snap } from '../../packages/menus/src/contest/dance-rules.ts';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { poffinReplay } from './poffin-replays.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 const P = (s: string) => `platinum:${s}` as Id;
-const game = (seed = 1) => createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+const game = (seed = 1) => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
 const dance = () => (romSlice().pack.registries.newGame as unknown as NewGame[])[0]!.contests!.dance;
 
 describe.skipIf(!ROM)('the Dance Competition (OPENSINNOH_NDS_ROM)', () => {

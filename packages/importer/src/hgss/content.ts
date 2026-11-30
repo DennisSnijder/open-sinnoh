@@ -1,0 +1,229 @@
+/**
+ * The `hgss` add-on's Johto content (docs/research/johto-expansion.md decision 1): Johto's zones from the player's
+ * HeartGold ROM, beside Platinum, in the `hgss:` namespace. Read with the hidden base's readers (field.ts, texts.ts,
+ * battle-data.ts, sound.ts: one reader, two namespaces):
+ * - the 341 Johto zones (header region bit 0) with their chunks, models, areas, props, cameras, lights, weathers, tile
+ *   behaviours and events; Kanto's zones are left out and the warps into them dropped (in the report);
+ * - every script file decoded, its labels and movements, every text bank, the flags and vars;
+ * - the trainers and their classes' pictures, the wild encounters by period, the marts, the 69 HGSS-only items (468–536)
+ *   with their icons;
+ * - the sound archive's sequences, banks, wave archives and players (no cries: Platinum's play);
+ * - the Pokémon Centers' blackout spawns (sSpawnMaps rows with the blackout bit; not Mom's house, spawn 1);
+ * - the tables the `hgss` script profile reads (`gameTables`: the trainer approach, Elm's starter balls, the friend's sprites).
+ *
+ * What names a species, move, ability or an item both games have names Platinum's record (`platinum:SPECIES_CHIKORITA`),
+ * by number: both games number them alike (docs/research/johto-expansion.md §1). Item 424 is HM05 in both, Defog in
+ * Platinum and Whirlpool in HeartGold: Platinum's is named until Whirlpool's milestone.
+ */
+import type { EncounterTable, GameTables, Item, Mart, Trainer } from '@opensinnoh/contracts';
+import { asId, type Id, type ScriptIR } from '@opensinnoh/core';
+import type { NitroFs } from '@opensinnoh/nds';
+import { hgssCommands } from '@opensinnoh/vm';
+import namesFile from '../../data/hgss-names.json' with { type: 'json' };
+import platinumNamesFile from '../../data/names.json' with { type: 'json' };
+import { BACKGROUNDS } from '../ui2d/battle.ts';
+import { Names, type NamesFile } from '../names.ts';
+import type { ImportProgress } from '../platinum.ts';
+import { importSound } from '../sound.ts';
+import { importHgssTrainerSprites } from './battle-art.ts';
+import { importHgssBattleData } from './battle-data.ts';
+import { eyesMeetByClass, importHgssMarts, PLAYER_SPRITES, SEQ_GS_EYE_J_SHOUNEN, STARTER_BALLS } from './base.ts';
+import { HGSS_PATHS, HGSS_TABLES, HgssRomTables, importHgssField, isJohto, LOCATION_BANK } from './field.ts';
+import { HgssNames, type HgssNamesFile } from './names.ts';
+import { importHgssTexts } from './texts.ts';
+
+/** The add-on's namespace. */
+export const HGSS_NS = 'hgss';
+/** The first item number HeartGold has and Platinum has not (ITEM_RED_APRICORN). */
+const FIRST_HGSS_ITEM = 468;
+/** std_whited_out_to_pokecenter (constants/std_script.h): the blackout's recover script at a Pokémon Center. */
+const STD_WHITED_OUT_TO_POKECENTER = 2013;
+/** GetMomSpawnId: spawn 1, the player's house (not a place a Sinnoh trainer blacks out to). */
+const MOM_SPAWN = 1;
+
+/** J1's zones (docs/research/johto-expansion.md §4): what a slice converts models for. */
+export const J1_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46)\b/;
+/** J1's outdoor zones: the overworld chunks around them show at their edges. */
+const J1_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30'];
+
+export interface HgssContentOptions {
+  /** Convert only J1's zones' models (and the overworld around them): what the headless tests need. */
+  slice?: boolean;
+}
+
+export interface HgssContent {
+  registries: Record<string, unknown[]>;
+  scripts: ScriptIR;
+  assets: Map<string, Uint8Array>;
+  unknowns: Record<string, string[]>;
+}
+
+export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress, options: HgssContentOptions = {}): Promise<HgssContent> {
+  const ns = HGSS_NS;
+  const names = new HgssNames(namesFile as unknown as HgssNamesFile, ns);
+  const platinum = new Names(platinumNamesFile as unknown as NamesFile, 'platinum');
+  const unknowns: Record<string, string[]> = {};
+  const unknown = (kind: string, what: string) => (unknowns[kind] ??= []).push(what);
+  const assets = new Map<string, Uint8Array>();
+  const rom = new HgssRomTables(fs);
+  const headers = await rom.headers();
+  if (names.file.zones.length !== headers.length) throw new Error(`${headers.length} map headers, hgss-names.json lists ${names.file.zones.length}`);
+
+  const { texts, textBanks, bankText } = importHgssTexts(fs, names, onProgress, unknown);
+
+  // --- battle records, in Platinum's species, moves and items ---
+  onProgress('data', 0, 1);
+  const battle = await importHgssBattleData({ fs, names, textBanks, bankText, unknown });
+  const numberOf = (records: readonly { id: Id; sourceIndex?: number }[]) => new Map(records.flatMap((r) => (r.sourceIndex === undefined ? [] : [[r.id, r.sourceIndex] as const])));
+  const speciesNumber = numberOf(battle.species);
+  const moveNumber = numberOf(battle.moves);
+  const itemNumber = numberOf(battle.items);
+  const mapped = (map: Map<Id, number>, to: (n: number) => Id, what: string) => (id: Id): Id => {
+    const n = map.get(id);
+    if (n === undefined) throw new Error(`${what} ${id} has no number`);
+    return to(n);
+  };
+  const speciesOf = mapped(speciesNumber, (n) => platinum.species(n), 'species');
+  const moveOf = mapped(moveNumber, (n) => platinum.move(n), 'move');
+  /** An item by number: Platinum's when Platinum has it, else the add-on's own. */
+  const itemByNumber = (n: number): Id => (n < FIRST_HGSS_ITEM ? platinum.item(n) : names.item(n));
+  const itemOf = mapped(itemNumber, itemByNumber, 'item');
+  const ownItems: Item[] = battle.items.filter((i) => i.sourceIndex! >= FIRST_HGSS_ITEM).map((i) => toPlatinumTypes(i));
+  const ownItemIds = new Set(ownItems.map((i) => i.id));
+  const trainersRaw: Trainer[] = battle.trainers.map((t) => ({
+    ...t,
+    party: t.party.map((m) => ({ ...m, species: speciesOf(m.species), ...(m.moves ? { moves: m.moves.map(moveOf) } : {}), ...(m.item ? { item: itemOf(m.item) } : {}) })),
+    items: t.items.map(itemOf),
+  }));
+  const encounters: EncounterTable[] = battle.encounters.map((e) => {
+    const slots = <T extends { species: Id }>(list: T[]) => list.map((s) => ({ ...s, species: speciesOf(s.species) }));
+    return {
+      ...e,
+      land: slots(e.land),
+      surf: slots(e.surf),
+      oldRod: { ...e.oldRod, slots: slots(e.oldRod.slots) },
+      goodRod: { ...e.goodRod, slots: slots(e.goodRod.slots) },
+      superRod: { ...e.superRod, slots: slots(e.superRod.slots) },
+      ...(e.rockSmash ? { rockSmash: { ...e.rockSmash, slots: slots(e.rockSmash.slots) } } : {}),
+      variants: Object.fromEntries(Object.entries(e.variants ?? {}).map(([k, v]) => [k, slots(v)])),
+    };
+  });
+  for (const [p, b] of battle.assets) if (ownItems.some((i) => i.icon === `${ns}:${p}`)) assets.set(p, b);
+  const marts: Mart[] = await importHgssMarts(rom, ns, (n, where) => {
+    const id = itemByNumber(n);
+    if (n >= FIRST_HGSS_ITEM && !ownItemIds.has(id)) throw new Error(`${where}: no item ${n}`);
+    return id;
+  });
+  onProgress('data', 1, 1);
+
+  // --- sound: the archive without cries; the eyes-meet music by class ---
+  const sound = importSound(fs, [], (done, total) => onProgress('sound', done, total), { path: HGSS_PATHS.sdat, ns });
+  for (const [p, b] of sound.assets) assets.set(p, b);
+  const eyesByClass = await eyesMeetByClass(rom, names);
+  const trainers = trainersRaw.map((t) => ({ ...t, encounterBgm: sound.music(eyesByClass.get(t.class) ?? SEQ_GS_EYE_J_SHOUNEN, `${t.id} eyes-meet music`)! }));
+  const art = importHgssTrainerSprites(fs, names.file.trainerClasses.map((_, i) => names.trainerClass(i)), ns);
+  for (const [p, b] of art.assets) assets.set(p, b);
+
+  // --- the blackout spawns (sSpawnMaps): the Pokémon Centers of Johto ---
+  const spawnRows = await rom.table('spawns');
+  const spawnView = new DataView(spawnRows.buffer, spawnRows.byteOffset, spawnRows.byteLength);
+  const spawnOf = new Map<number, { spawn: number; x: number; z: number }>();
+  for (let i = 0; i < HGSS_TABLES.spawns.count; i++) {
+    const o = i * HGSS_TABLES.spawns.size;
+    const bits = spawnView.getUint16(o, true);
+    const zone = spawnView.getUint16(o + 2, true);
+    const xz = spawnView.getUint16(o + 4, true);
+    if (!(bits & 0x100) || i + 1 === MOM_SPAWN || spawnOf.has(zone)) continue;
+    spawnOf.set(zone, { spawn: i + 1, x: xz & 0xff, z: xz >> 8 });
+  }
+
+  // --- the field and the scripts: Johto's zones ---
+
+  const field = await importHgssField({
+    rom,
+    names,
+    headers,
+    keep: (zi) => isJohto(headers[zi]!),
+    slice: options.slice ? { zones: (name) => J1_ZONES.test(name), around: J1_OUTDOORS } : null,
+    zoneName: (h) => bankText(LOCATION_BANK, h.mapSection),
+    // Platinum's backdrop of the same name (the scene is Platinum's), by HeartGold's BattleBg number.
+    battleBackground: (h, zid) => {
+      const name = BACKGROUNDS[h.battleBg];
+      if (!name) throw new Error(`${zid}: battle background ${h.battleBg} is not a BattleBg`);
+      return asId(`platinum:BACKGROUND_${name}`);
+    },
+    encounterTables: battle.encounters.length,
+    music: (index, where) => sound.music(index, where),
+    sequenceNumber: (name) => {
+      const n = sound.sequences.find((q) => q.id === `${ns}:${name}`)?.sourceIndex;
+      if (n === undefined) throw new Error(`no sequence ${name}`);
+      return n;
+    },
+    trainerNumbers: battle.trainers.map((t) => t.sourceIndex!),
+    scriptProps: [{ kind: 'room', model: STARTER_BALLS.model }],
+    unknown,
+    onProgress,
+    assets,
+  });
+  // The blackout's recover script is a global script, named once the scripts are decoded.
+  const blackOutLabel = field.globalLabel(STD_WHITED_OUT_TO_POKECENTER, 'the blackout at a Pokémon Center');
+  for (const z of field.zones) {
+    const s = spawnOf.get(z.sourceIndex!);
+    if (s) z.blackOut = { ...s, label: blackOutLabel };
+  }
+  const commands = hgssCommands(ns);
+  const starterBall = field.propId('room', STARTER_BALLS.model);
+  if (!field.props.some((p) => p.id === starterBall)) throw new Error(`the starter ball (room model ${STARTER_BALLS.model}) is no prop`);
+  const sprite = (name: string) => {
+    const id = asId(`${ns}:${name}`);
+    if (!field.sprites.some((s) => s.id === id && !('model' in s))) throw new Error(`sprite ${name} did not convert`);
+    return id;
+  };
+  const tables: GameTables = {
+    id: asId(`${ns}:GAME`),
+    trainerApproach: field.globalLabel(commands.scriptIds!.trainerApproach, 'the approaching trainer'),
+    starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) },
+    playerSprite: { male: sprite(PLAYER_SPRITES.walk.male), female: sprite(PLAYER_SPRITES.walk.female) },
+  };
+
+  return {
+    registries: {
+      zones: field.zones,
+      matrices: field.matrices,
+      chunks: field.chunks,
+      areas: field.areas,
+      lights: field.lights,
+      weathers: field.weathers,
+      tileBehaviors: field.tileBehaviors,
+      props: field.props,
+      cameras: field.cameras,
+      models: [...field.landModels, ...field.buildModels],
+      textureAnimations: field.textureAnimations,
+      sprites: field.sprites,
+      texts,
+      textBanks,
+      items: ownItems,
+      marts,
+      trainers,
+      encounters,
+      trainerSprites: art.trainerSprites,
+      ui2d: art.ui2d,
+      flags: field.flags,
+      vars: field.vars,
+      movements: field.movements,
+      sequences: sound.sequences,
+      soundBanks: sound.soundBanks,
+      waveArchives: sound.waveArchives,
+      soundPlayers: sound.soundPlayers,
+      gameTables: [tables],
+    },
+    scripts: field.scripts,
+    assets,
+    unknowns,
+  };
+}
+
+/** An HGSS-only item with Platinum's types (Natural Gift's): the battle vocabulary is Platinum's by name. */
+function toPlatinumTypes(item: Item): Item {
+  return item.naturalGift ? { ...item, naturalGift: { ...item.naturalGift, type: asId(`platinum:${item.naturalGift.type.slice(item.naturalGift.type.indexOf(':') + 1)}`) } } : item;
+}

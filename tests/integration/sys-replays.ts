@@ -13,7 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData, ReplayLine } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { NEEDS, SYS_REPLAYS, readReplay, resolveReplay, type ProbeContext } from '../rom-replays/sys-replays.ts';
@@ -68,7 +68,7 @@ export function describeSystemReplays(group: number): void {
       ({ pack } = romSlice());
     }, 60_000);
 
-    const newGame = (seed: number) => createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+    const newGame = (seed: number) => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
 
     /**
      * The systems replays test the field: their wild encounters flee without a battle (a stub;

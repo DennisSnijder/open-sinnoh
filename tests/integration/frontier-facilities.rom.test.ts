@@ -10,7 +10,7 @@ import { BattleFactory, BattleHall, factoryState, hallOpponentPick, hallState, N
 import { createGame, CountingStubLog } from '@opensinnoh/game';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const rand16 = (seed: number) => {
   const p = new Prng(seed);
@@ -18,7 +18,7 @@ const rand16 = (seed: number) => {
 };
 
 function game(): { state: GameState; registries: Registries } {
-  const g = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+  const g = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
   return { state: g.state, registries: g.registries };
 }
 

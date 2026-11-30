@@ -17,7 +17,7 @@ import { BattleText, createBattle, pages } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay, type ReplayResolver } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -45,7 +45,7 @@ export function describeM2a(seeds: readonly (1 | 2 | 3)[]): void {
     /** Plays a replay twice from `seed` with a round trip; every finished battle message along the way. */
     const play = async (file: string, seed: number) => {
       const log = new CountingStubLog(() => {});
-      const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+      const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
       const messages: string[] = [];
       const blackOuts: { text: string; alpha: number }[] = [];
       const tick = game.tick.bind(game);

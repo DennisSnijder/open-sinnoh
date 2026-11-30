@@ -15,6 +15,8 @@ export type RecordRefKind = (typeof RECORD_REF_KIND)[RecordRegistry];
 /** Op → operand index → the registry its ref names. */
 export const REF_OPERANDS: Readonly<Record<string, Readonly<Record<number, RecordRegistry>>>> = {
   warp: { 0: 'zones' },
+  // A map of another game (the Johto expansion's boat to New Bark): a ref, as the decoder writes a number.
+  play_boat_cutscene: { 2: 'zones' },
   add_item: { 0: 'items' },
   remove_item: { 0: 'items' },
   can_fit_item: { 0: 'items' },

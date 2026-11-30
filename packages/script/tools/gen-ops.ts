@@ -27,6 +27,8 @@ function operandKind(op: string, o: Operand, i: number): string {
   if (o.kind === 'msg') return 'text';
   if (o.kind === 'flag') return 'flag';
   if (o.kind === 'var') return 'var';
+  // A plain number that names a record (play_boat_cutscene's map) also takes a ref of that kind, as a var-or-value one.
+  if (o.kind === undefined && REF_OPERANDS[op]?.[i]) return `value:${RECORD_REF_KIND[REF_OPERANDS[op][i]]}`;
   if (o.kind === 'vov') {
     // A var-or-value operand that names a record (vm REF_OPERANDS) also takes a ref of that kind.
     const registry = REF_OPERANDS[op]?.[i];
@@ -66,7 +68,10 @@ export function generateOps(): string {
   // Every listed ref operand is a var-or-value operand of a real op.
   for (const [op, operands] of Object.entries(REF_OPERANDS)) {
     const c = commands.find((x) => x.name === op);
-    for (const i of Object.keys(operands)) if (c?.operands[Number(i)]?.kind !== 'vov') fail(`REF_OPERANDS: ${op} operand ${i} is not a var-or-value operand`);
+    for (const i of Object.keys(operands)) {
+      const o = c?.operands[Number(i)];
+      if (o?.kind !== 'vov' && !(o && o.kind === undefined && /^u(8|16|32)$/.test(o.type))) fail(`REF_OPERANDS: ${op} operand ${i} is neither a var-or-value operand nor a number`);
+    }
   }
   for (const c of commands) {
     const method = methodName(c.name);

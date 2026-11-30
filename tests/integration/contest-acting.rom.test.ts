@@ -13,10 +13,10 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { animSupport, contestAnimCoverage, createBattle, createContestMoveAnimation } from '@opensinnoh/battle';
 import { actingRules, createApp, createContestRound } from '@opensinnoh/menus';
 import { conditionPoints, contestRandom, newContest } from '@opensinnoh/services';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { poffinReplay } from './poffin-replays.ts';
 
-const game = (seed = 1) => createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+const game = (seed = 1) => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
 const acting = (): ContestActingTables => (romSlice().pack.registries.newGame as unknown as NewGame[])[0]!.contests!.acting!;
 const P = (s: string) => `platinum:${s}` as Id;
 const { EFFECT } = actingRules;

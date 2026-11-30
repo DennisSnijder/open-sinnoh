@@ -12,7 +12,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 const R = (room: string) => `platinum:MAP_HEADER_DISTORTION_WORLD_${room}`;
 
@@ -143,7 +143,7 @@ describe.skipIf(!ROM)('Distortion World supports, jumps and elevators (OPENSINNO
   beforeAll(() => {
     ({ pack } = romSlice());
   });
-  const newGame = (seed: number) => createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+  const newGame = (seed: number) => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
 
   for (const [name, text] of Object.entries(REPLAYS)) {
     for (const seed of [1, 2, 3]) {

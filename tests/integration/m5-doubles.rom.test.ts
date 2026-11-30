@@ -18,7 +18,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -32,7 +32,7 @@ describe.skipIf(!ROM)('doubles: types 3, 19, 74 and 75 by sight and in the grass
   for (const file of ['m5-double-twins.replay', 'm5-double-vs2.replay', 'm5-cheryl-wild-double.replay']) {
     it(`${file} passes twice from seed 1 and round-trips its save`, async () => {
       const log = new CountingStubLog(() => {});
-      const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+      const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
       const resolve: ReplayResolver = (f) => ({ name: f, text: read(f) });
       const topologies: string[] = [];
       const result = await runReplay(gameDriver(game), read(file), {

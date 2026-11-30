@@ -5,6 +5,8 @@
  *
  * - `hgssSlice()`: the `{ slice: true }` import (New Bark's models), what the headless game needs.
  * - `hgssFullFiles()`: the full import as the app's import worker writes it, for the browser specs.
+ * - The `hgss` add-on beside Platinum (importer `importHgssAddon`; tests/johto-rom.ts reads it): its `{ slice: true }`
+ *   import (J1's models) and, for the browser specs, its full import.
  *
  * Tests of the importer itself call `importHeartGold` directly.
  */
@@ -13,8 +15,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 import type { PackData } from '@opensinnoh/core';
-import { importHeartGold, type HeartGoldImportReport } from '@opensinnoh/importer';
-import { HEARTGOLD_VERSION } from '../packages/app/src/importer.ts';
+import { importHeartGold, importHgssAddon, platinumSpeciesOf, type HeartGoldImportReport } from '@opensinnoh/importer';
+import { ADDON_VERSION, HEARTGOLD_VERSION } from '../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../packages/app/src/store.ts';
 
 export const HGSS_ROM = process.env.OPENSINNOH_HGSS_ROM;
@@ -41,7 +43,7 @@ function sourceFiles(dir: string): string[] {
 function currentKey(rom: Uint8Array): Key {
   const sources = createHash('sha1');
   for (const file of [...SOURCES.flatMap((d) => sourceFiles(join(REPO, d))), join(REPO, 'packages/app/src/importer.ts')]) sources.update(file.slice(REPO.length)).update('\0').update(readFileSync(file)).update('\0');
-  return { romSha1: createHash('sha1').update(rom).digest('hex'), importerVersion: HEARTGOLD_VERSION, sources: sources.digest('hex').slice(0, 16) };
+  return { romSha1: createHash('sha1').update(rom).digest('hex'), importerVersion: `${HEARTGOLD_VERSION}+${ADDON_VERSION}`, sources: sources.digest('hex').slice(0, 16) };
 }
 
 const dirOf = (key: Key) => join(ROOT, `${key.romSha1.slice(0, 12)}-${key.importerVersion}-${key.sources}`);
@@ -66,7 +68,12 @@ export async function prepareHgssCache(options: { full?: boolean } = {}): Promis
     console.log(`hgss cache: ${file} imported in ${Date.now() - t0} ms → ${dir}`);
   };
   await ensure('slice.v8', async () => serialize(await importHeartGold(rom, () => {}, { slice: true }).then(({ pack, report }) => ({ pack, report }))));
+  await ensure('addon-slice.v8', async () => serialize((await importHgssAddon(rom, platinumSpeciesOf, () => {}, { slice: true })).pack));
   if (options.full) {
+    await ensure('addon-full.v8', async () => {
+      const { pack, assets } = await importHgssAddon(rom, platinumSpeciesOf, () => {});
+      return serialize([[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(pack))], ...assets]);
+    });
     await ensure('full.v8', async () => {
       const { pack, assets } = await importHeartGold(rom, () => {}, {});
       return serialize([[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(pack))], ...assets]);
@@ -77,7 +84,7 @@ export async function prepareHgssCache(options: { full?: boolean } = {}): Promis
   process.env[ENV] = dir;
 }
 
-function load<T>(file: string): T {
+export function load<T>(file: string): T {
   const dir = process.env[ENV];
   if (!dir) throw new Error(`${ENV} is not set: HeartGold ROM tests need the global setup (prepareHgssCache)`);
   const path = join(dir, file);

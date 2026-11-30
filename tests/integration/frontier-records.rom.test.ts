@@ -11,7 +11,7 @@ import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { frontierReplay } from './frontier-replays.ts';
 
@@ -22,7 +22,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Frontier records (OPENSINNOH_N
     const sheet = (pack.registries.ui2d as unknown as Ui2dSheet[]).find((s) => s.id === art)!;
     expect(sheet.cells[0]).toMatchObject({ w: 256 });
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2009-03-22T12:00:00Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2009-03-22T12:00:00Z' });
     const views: FrontierRecordsView[] = [];
     const menus: string[][] = [];
     const tick = game.tick.bind(game);

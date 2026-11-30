@@ -7,7 +7,7 @@
  * prices, the total and the purse in BP (Shop_GetItemBPPrice) and its own messages.
  */
 import type { Button, Id } from '@opensinnoh/core';
-import { canGiveItem, itemCount, saveTvSegment, type Item, type Mart, type MartView } from '@opensinnoh/contracts';
+import { badgeCount, canGiveItem, gameOf, itemCount, saveTvSegment, type Item, type Mart, type MartView } from '@opensinnoh/contracts';
 import { battlePoints, bpPrice, buy, buyWithBp, canSell, martStock, maxBuy, maxBuyBp, maxSell, sell, sellPrice } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
@@ -30,7 +30,8 @@ export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id |
   if (!mart) throw new Error(`mart: unknown mart ${request.mart}`);
   const t = ctx.text;
   // The stock is fixed when the mart opens (decomp ScrCmd_PokeMartCommon filters by the badge count then).
-  const stock = martStock(mart, ctx.state.badges.length);
+  // Each game counts its own badges (contracts badgeCount): Johto's marts the Johto badges, Platinum's the eight.
+  const stock = martStock(mart, badgeCount(ctx.state.badges, gameOf(ctx.registries, mart.id)));
   for (const id of stock) if (!ctx.registries.items.has(id)) throw new Error(`mart ${mart.id}: unknown item ${id}`);
   // 0.62.0 `start`: the script chose BUY or SELL in its own menu (HeartGold's MartBuy, MartSell): the list opens at once
   // and leaving it closes the mart.

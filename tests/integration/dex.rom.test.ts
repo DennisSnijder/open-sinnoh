@@ -12,7 +12,7 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@
 import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const REPLAY = readFileSync(join(import.meta.dirname, '../rom-replays/svc-dex.replay'), 'utf8');
@@ -79,7 +79,7 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
 
   it('svc-dex.replay passes twice from seed 1 with a save round trip, and on seeds 2–3; every beat shows what it should', async () => {
     const log = new CountingStubLog(() => {});
-    const game: Game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game: Game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const seen: string[] = [];
     const BEATS = beats(game.registries);
     const result = await runReplay(gameDriver(game), REPLAY, {
@@ -101,7 +101,7 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
     expect(seen).toEqual([...Object.keys(BEATS), ...Object.keys(BEATS)]);
     // Seeds 2 and 3 once more, with the save round trip.
     for (const seed of [2, 3]) {
-      const g = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+      const g = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
       const r = await runReplay(gameDriver(g), REPLAY, { registries: g.registries, seed, name: 'svc-dex.replay', repeat: false });
       expect(r.error, `seed ${seed}`).toBeUndefined();
       expect(r.roundTrip, `seed ${seed}`).toBe('identical');
@@ -109,7 +109,7 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
   }, 120_000);
 
   it('a save made past the Route 218 gate before formDetection was kept gets the FORMS page on load', async () => {
-    const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
     for (let i = 0; i < 600 && !game.canSave(); i++) game.advance(1);
     const save = structuredClone(game.save());
     expect(save.state.pokedex.formDetection).toBeUndefined();

@@ -1368,6 +1368,25 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     (v) => (/\.js$/.test(v.code as string) ? undefined : `code ${String(v.code)} is not a .js file`),
   ),
   battleAnimData: obj({ id, positions: arr(arr(arr(ivec3))), axes: arr(arr(arr(ivec3))), backgrounds: arr(ref('ui2d')), statChange: arr(ref('ui2d')) }),
+  // 0.64.0: an add-on game's tables for its script profile (contracts ScriptGame.tables).
+  gameTables: obj({
+    id,
+    trainerApproach: opt(label),
+    starterBalls: opt(obj({ prop: ref('props'), positions: arr(vec3) })),
+    playerSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
+  }),
+  // 0.64.0: an expansion's level bands (johto-expansion.md decision 5).
+  levelRules: obj(
+    {
+      id,
+      ns: str(/^[a-z0-9][a-z0-9-]*$/),
+      badges: arr(str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/)),
+      bands: arr(int(1, 100)),
+      wildBelow: int(0, 99),
+      swaps: opt(dict(ref('trainers'), ref('trainers'))),
+    },
+    (v) => ((v.bands as unknown[]).length ? undefined : 'bands needs a level for 0 badges'),
+  ),
   aiScripts: obj(
     {
       id,

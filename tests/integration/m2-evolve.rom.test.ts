@@ -15,7 +15,7 @@ import { CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay, type
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -54,7 +54,7 @@ describe.skipIf(!ROM)('evolution (OPENSINNOH_NDS_ROM)', () => {
 
   const play = async (file: string, seed: number): Promise<{ game: Game; log: CountingStubLog }> => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
     const resolve: ReplayResolver = (f) => ({ name: f, text: read(f) });
     const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, resolve });
     expect(result.error).toBeUndefined();

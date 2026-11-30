@@ -10,14 +10,14 @@ import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 describe.skipIf(!ROM)('the Giratina room (OPENSINNOH_NDS_ROM)', () => {
   for (const file of ['sys-giratina-caught', 'sys-giratina-defeated', 'sys-giratina-fled'])
     for (const seed of [1, 2, 3])
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
-        const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+        const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
         await game.loadBattleEngine();
         const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
         expect(result.error).toBeUndefined();

@@ -15,7 +15,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -26,7 +26,7 @@ describe.skipIf(!ROM)('Spear Pillar battles: types 19 and 75, the two-alive chec
     for (const seed of [1, 2, 3])
       it(`${file} passes twice from seed ${seed} and round-trips its save`, async () => {
         const log = new CountingStubLog(() => {});
-        const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+        const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
         const resolve: ReplayResolver = (f) => ({ name: f, text: read(f) });
         const setups: string[] = [];
         const result = await runReplay(gameDriver(game), read(file), {

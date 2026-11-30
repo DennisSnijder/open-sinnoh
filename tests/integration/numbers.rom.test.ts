@@ -3,21 +3,20 @@
  * OPENSINNOH_HGSS_ROM): the HGSS add-on's follower sprites are numbered 297–862, and Platinum numbers many of its own
  * sprites there. Platinum's lookups by number get Platinum's sprites, whichever pack's records come first.
  */
-import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { bySource, nsOf, type Id, type PackData } from '@opensinnoh/core';
 import { checkNumbers, gameOf, type Registries, type Sprite } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
-import { importHgssFollowers, platinumSpeciesOf } from '@opensinnoh/importer';
+import { johtoSlice } from '../johto-rom.ts';
 import { romSlice } from '../rom.ts';
 
 const HGSS = process.env.OPENSINNOH_HGSS_ROM;
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM || !HGSS)('numbers per namespace with Platinum and the HGSS add-on (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)', () => {
   let hgss: PackData;
-  beforeAll(async () => {
-    hgss = (await importHgssFollowers(new Uint8Array(readFileSync(HGSS!)), platinumSpeciesOf)).pack;
-  }, 300_000);
+  beforeAll(() => {
+    hgss = johtoSlice();
+  }, 60_000);
 
   it("both load together; every Platinum sprite number the add-on also uses names Platinum's sprite, in either order", () => {
     const { registries } = loadGamePacks([romSlice().pack, hgss]);

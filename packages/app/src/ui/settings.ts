@@ -87,6 +87,8 @@ export interface ModRow {
   on: boolean;
   /** The add-ons it needs that this game lacks or has at another version (core `AddonNeed`): it cannot be turned on. */
   needs: { id: string; range: string; have: string | null }[];
+  /** An add-on's bundled expansion while the add-on is not imported (pack-source `ADDON_EXPANSIONS`): no row at all. */
+  hidden?: true;
 }
 
 /** The app's settings hooks (game-view.ts); null where this run has none (no audio). */
@@ -700,7 +702,7 @@ function modSettings(env: SettingsEnv): Setting[] {
     const value = (e: SettingsEnv) => (now(e, mod.id).on ? S.options.on : S.options.off);
     const needs = mod.needs[0] ? S.options.modNeeds(mod.needs[0]) : null;
     if (mod.source !== 'installed') {
-      rows.push(action(`mod/${mod.id}`, () => mod.name, value, line, (e) => toggle(e, mod.id), { group: 'mods', disabled: (e) => needs ?? (e.where === 'title' ? S.options.modTitle : null) }));
+      rows.push(action(`mod/${mod.id}`, () => mod.name, value, line, (e) => toggle(e, mod.id), { group: 'mods', disabled: (e) => needs ?? (e.where === 'title' ? S.options.modTitle : null), available: () => !mod.hidden }));
       continue;
     }
     rows.push(

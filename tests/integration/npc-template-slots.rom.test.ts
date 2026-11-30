@@ -11,11 +11,11 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const FLAG = 'platinum:FLAG_DAILY_HEARD_TRENDY_SAYING_SNOWPOINT_CITY_EAST_HOUSE' as Id;
-const newGame = () => createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+const newGame = () => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
 const step = (game: Game, b?: Button) => game.step({ held: b ? [b] : [], pressed: b ? [b] : [], touch: null });
 const play = async (game: Game, text: string) => {
   const r = await runReplay(gameDriver(game), text, { name: 'inline', registries: game.registries, resolve: resolveReplay, seed: 1, repeat: false });

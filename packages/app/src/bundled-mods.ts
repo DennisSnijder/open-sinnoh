@@ -1,7 +1,8 @@
 /**
  * Original mod packs bundled into the app build. They hold no ROM content (their records patch and
  * override the player's imported base pack), so they ship with the app. The Mods menu offers those
- * whose base is loaded: `platinum-demo` and the `fogbound-valley` expansion when the imported `platinum` base runs.
+ * whose base is loaded: `platinum-demo`, the `fogbound-valley` expansion and the `johto` expansion (listed once the `hgss`
+ * add-on is imported: pack-source.ts `ADDON_EXPANSIONS`) when the imported `platinum` base runs.
  * To bundle another original mod, add its folder to the globs below. Its asset files (PNG, glTF and its buffers; Pokétch
  * apps' built `.js` modules, below) are
  * built as files of the app and fetched by URL (pack-source.ts `bundledAsset`); its folder name must be its pack id.
@@ -33,14 +34,14 @@ export function assetsFromUrls(urls: Readonly<Record<string, string>>, packs: re
   );
 }
 
-const FILES = import.meta.glob(['/packs/{platinum-demo,fogbound-valley}/*.json', '/packs/{platinum-demo,fogbound-valley}/*.ir'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const ASSETS = import.meta.glob(['/packs/{platinum-demo,fogbound-valley}/**/*.{png,gltf,bin}', '!**/replays/**'], { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const FILES = import.meta.glob(['/packs/{platinum-demo,fogbound-valley,johto}/*.json', '/packs/{platinum-demo,fogbound-valley,johto}/*.ir'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const ASSETS = import.meta.glob(['/packs/{platinum-demo,fogbound-valley,johto}/**/*.{png,gltf,bin}', '!**/replays/**'], { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 
 /**
  * Pokétch apps' built modules, as text in the bundle (a few kB): a `?url` JavaScript file would be served as a module by
  * the dev server. Served from blob URLs like the other assets.
  */
-const CODE = import.meta.glob(['/packs/{platinum-demo,fogbound-valley}/**/*.js', '!**/replays/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const CODE = import.meta.glob(['/packs/{platinum-demo,fogbound-valley,johto}/**/*.js', '!**/replays/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const codeUrls = Object.fromEntries(Object.entries(CODE).map(([path, text]) => [path, URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))]));
 
 export const BUNDLED_MODS: readonly PackData[] = packsFromFiles(FILES);

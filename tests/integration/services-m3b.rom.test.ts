@@ -15,7 +15,7 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type Game, type Rep
 import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -68,7 +68,7 @@ describe.skipIf(!romPath)('daycare and egg replays (OPENSINNOH_NDS_ROM)', () => 
 
   const play = (name: string, seed: number, repeat: boolean) => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
     const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
     const checked: string[] = [];
     const run = runReplay(gameDriver(game), read(`${name}.replay`), {

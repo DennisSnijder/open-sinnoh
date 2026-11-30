@@ -15,21 +15,22 @@ import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld, gridOffset, MapGrid } from '@opensinnoh/world';
 import { EXCLUDED_ZONE } from '../../packages/cli/src/sweep.ts';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
 describe.skipIf(!romPath)('door sweep (OPENSINNOH_NDS_ROM)', () => {
   it('pushing into every door warp plays its door prop’s open clip', () => {
     const { pack } = romSlice();
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, log: new CountingStubLog(() => {}), now: () => '1970-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, log: new CountingStubLog(() => {}), now: () => '1970-01-01T00:00:00.000Z' });
     const reg = game.registries;
     const base: GameState = cloneState(game.state);
     const failures: string[] = [];
     const gated: Id[] = [];
     let doors = 0;
     for (const zone of reg.zones.values()) {
-      if (EXCLUDED_ZONE.test(zone.id)) continue;
+      // Platinum's doors (with Johto loaded, the add-on's slice has only J1's models: j1-trip walks its doors).
+      if (EXCLUDED_ZONE.test(zone.id) || !zone.id.startsWith('platinum:')) continue;
       const grid = new MapGrid(reg, reg.matrices.get(zone.matrix)!, gridOffset(reg, zone.id));
       for (const w of zone.events.warps) {
         if (grid.behaviour(w.x, w.z) !== 'DOOR') continue;

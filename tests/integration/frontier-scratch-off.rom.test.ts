@@ -12,7 +12,7 @@ import { createApp } from '@opensinnoh/menus';
 import { SCRATCH_CELL_BOXES, scratchWin } from '@opensinnoh/services';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { frontierReplay } from './frontier-replays.ts';
 
@@ -29,7 +29,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Battle Frontier: Scratch-Off C
 
   it('a session played to a win on every card: the prizes reach the bag through GetScratchOffCardsWonItem', async () => {
     const { pack } = romSlice();
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed: 4, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed: 4, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
     // The replay up to the app (its first lines), then the session by hand.
     const prefix = readReplay('sys-scratch-off.replay').split('\n');
     const open = prefix.findIndex((l) => l.startsWith('until app scratch-off'));

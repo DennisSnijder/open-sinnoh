@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, runReplay, type ReplayResolver } from '@opensinnoh/game';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { actorKeys } from '../../packages/render/src/index.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -19,7 +19,7 @@ describe.skipIf(!romPath)('Platinum opening (OPENSINNOH_NDS_ROM)', () => {
     // The slice is enough: the headless game reads no models.
     const { pack } = romSlice();
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const read = (file: string) => readFileSync(join(import.meta.dirname, '../rom-replays', file), 'utf8');
     const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
     const replay = read('opening.replay');
@@ -55,7 +55,7 @@ describe.skipIf(!romPath)('Platinum opening (OPENSINNOH_NDS_ROM)', () => {
     { gender: 'female', counterpart: 'platinum:OBJ_EVENT_GFX_PLAYER_M', says: 'platinum:Route201_Text_LucasYouLeftYourBriefcase' },
   ] as const)('Route 201 starter scene ($gender): Rowan and the counterpart are drawn, the counterpart speaks', async ({ gender, counterpart, says }) => {
     const { pack } = romSlice();
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
     game.reset(1, { names: { ...game.state.names }, gender });
     const lines = readFileSync(join(import.meta.dirname, '../rom-replays/opening-rival.replay'), 'utf8').split('\n');
     const replay = lines.slice(0, lines.findIndex((l) => l.includes('screenshot route201-counterpart')) + 1).join('\n');

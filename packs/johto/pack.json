@@ -1,0 +1,11 @@
+{
+  "id": "johto",
+  "name": "Johto",
+  "author": "OpenSinnoh",
+  "description": "After the Hall of Fame, a boat from Canalave to New Bark Town: Johto from your HeartGold ROM, with your own team.",
+  "version": "0.1.0",
+  "engine": "^1.0.0",
+  "base": "platinum",
+  "dependencies": { "platinum": "^0.1.0", "hgss": "^1.1.0" },
+  "loadAfter": ["platinum", "hgss"]
+}

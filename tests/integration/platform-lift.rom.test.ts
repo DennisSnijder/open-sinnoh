@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 describe.skipIf(!ROM)('platform lift presentation data (OPENSINNOH_NDS_ROM)', () => {
   it.each([
@@ -17,7 +17,7 @@ describe.skipIf(!ROM)('platform lift presentation data (OPENSINNOH_NDS_ROM)', ()
     ['POKEMON_LEAGUE_ELEVATOR_TO_CHAMPION_ROOM', 4, 23, 'pokemonLeague', 0],
     ['POKEMON_LEAGUE_CHAMPION_ROOM', 8, 18, 'pokemonLeague', 0],
   ] as const)('%s exposes its prop at the bottom floor without a stub', async (zone, x, z, kind, y) => {
-    const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}) });
+    const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}) });
     const wait = zone === 'POKEMON_LEAGUE_CHAMPION_ROOM' ? 'until message' : 'until idle';
     const r = await runReplay(gameDriver(game), `warp platinum:MAP_HEADER_${zone} ${x} ${z} up\n${wait}`, { registries: game.registries, seed: 1, repeat: false });
     expect(r.error).toBeUndefined();

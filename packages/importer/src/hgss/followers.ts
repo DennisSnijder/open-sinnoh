@@ -1,7 +1,8 @@
 /**
  * The optional HeartGold/SoulSilver asset pack (docs/research/hgss-import.md §3; docs/decisions.md; docs/modding.md
  * › Asset packs): from the player's own HGSS ROM, an add-on pack `hgss` beside a Platinum game that mods may depend on.
- * Today it holds every species' follower set. The follower art and parameters are read, and HGSS's follower talk (follower-talk.ts); HGSS's maps and scripts are not.
+ * It holds every species' follower set (their art and parameters), HGSS's follower talk (follower-talk.ts), Ethan's and
+ * Lyra's sprites (player.ts) and, from 1.1.0, Johto's content (content.ts: docs/research/johto-expansion.md).
  *
  * Inputs, all checked: the whole-ROM SHA-1 (nds `HGSS_ROMS`), three lookup tables in the decompressed ARM9
  * (by offset and SHA-1, measured on HeartGold US 1.0), the mmodel archive's 566 follower sets and their
@@ -24,21 +25,23 @@ import { HGSS_ROMS, NitroFs, readNarc, sha1Hex, type HashedRom, type HgssRom } f
 import namesFile from '../../data/names.json' with { type: 'json' };
 import { importFollowerTalk } from './follower-talk.ts';
 import { importHgssPlayer } from './player.ts';
+import { importHgssContent, type HgssContentOptions } from './content.ts';
 
 export class HgssImportError extends Error {}
 
 /**
  * Bump when the asset pack's output changes (records, assets, layout): cached imports of it are then redone. Before
- * `hgss-6` the pack was `hgss-followers` (versions `hgss-followers-1` to `-5`).
+ * `hgss-6` the pack was `hgss-followers` (versions `hgss-followers-1` to `-5`). `hgss-8`: Johto's content.
  */
-export const HGSS_VERSION = 'hgss-7';
+export const HGSS_VERSION = 'hgss-8';
 /** The asset pack's id, its records' namespace. */
 export const HGSS_PACK = 'hgss';
 /**
- * Its manifest: an add-on (mods depend on it with `"hgss": "^1.0.0"`) and cosmetic (saves ignore it). `version` is the
- * pack's for mods: a minor bump adds records, a major one changes or removes some.
+ * Its manifest: an add-on (mods depend on it with `"hgss": "^1.0.0"`). `version` is the pack's for mods: a minor bump adds
+ * records (1.1.0: Johto's content), a major one changes or removes some. Not cosmetic since 1.1.0: a save records it, and
+ * it comes and goes in saves as a mod does (game `savePackChange`).
  */
-export const HGSS_MANIFEST = { id: HGSS_PACK, name: 'HeartGold/SoulSilver assets', version: '1.0.0', engine: '^1.0.0', dependencies: { platinum: '*' }, loadAfter: [], cosmetic: true, addon: true } satisfies PackData['manifest'];
+export const HGSS_MANIFEST = { id: HGSS_PACK, name: 'HeartGold/SoulSilver assets', version: '1.1.0', engine: '^1.0.0', dependencies: { platinum: '*' }, loadAfter: [], addon: true } satisfies PackData['manifest'];
 
 /** The HeartGold/SoulSilver ROM with this whole-ROM SHA-1, or null (the CLI's `import` tells the two games apart by it). */
 export const hgssRomOf = (sha1: string): HgssRom | null => HGSS_ROMS[sha1] ?? null;
@@ -136,22 +139,25 @@ export function platinumSpeciesOf(dex: number): Id {
   return asId(`platinum:${name}`);
 }
 
-export interface HgssFollowersResult {
+export interface HgssAddonResult {
   pack: PackData;
   assets: Map<string, Uint8Array>;
   rom: HgssRom;
+  /** What the content import could not map exactly (content.ts). */
+  unknowns: Record<string, string[]>;
 }
 
 /**
  * Imports the asset pack. `speciesOf(n)` is the species translator: the Platinum species id of
  * National Pokédex number n (1–493). Throws for any ROM but the pinned editions, and on any table, set or
- * sequence that is not what was measured.
+ * sequence that is not what was measured. `slice`: Johto's models only for J1's zones (the headless tests).
  */
-export async function importHgssFollowers(
+export async function importHgssAddon(
   romBytes: Uint8Array | HashedRom,
   speciesOf: (dex: number) => Id,
   onProgress: (stage: string, done: number, total: number) => void = () => {},
-): Promise<HgssFollowersResult> {
+  options: HgssContentOptions = {},
+): Promise<HgssAddonResult> {
   onProgress('verify', 0, 1);
   const sha1 = romBytes instanceof Uint8Array ? await sha1Hex(romBytes) : romBytes.sha1;
   const rom = HGSS_ROMS[sha1];
@@ -204,9 +210,8 @@ export async function importHgssFollowers(
       const a = followerAtlas(tex0, palette);
       const path = `followers/${s}${suffix.toLowerCase()}.png`;
       assets.set(path, a.png);
-      // The plain set carries the mmodel member's number; the shiny one is its other palette and has none (a number
-      // names one record in a namespace).
-      sprites.push({ id: asId(`${ns}:SPRITE_FOLLOWER_${nameOf.get(s)!}${suffix}`), ...(palette === 0 ? { sourceIndex: MMODEL.first + s } : {}), atlas: asId(`${ns}:${path}`), frameSize: size, frameCount: 8, animations });
+      // No number: the add-on's sprite numbers are the object sprite ids of Johto's zones (content.ts).
+      sprites.push({ id: asId(`${ns}:SPRITE_FOLLOWER_${nameOf.get(s)!}${suffix}`), atlas: asId(`${ns}:${path}`), frameSize: size, frameCount: 8, animations });
     }
   }
   onProgress('followers', SETS, SETS);
@@ -232,13 +237,23 @@ export async function importHgssFollowers(
   const player = await importHgssPlayer(fs, ns);
   for (const [path, png] of player.assets) assets.set(path, png);
   sprites.push(...player.sprites);
+  // Johto (content.ts).
+  const content = await importHgssContent(fs, onProgress, options);
+  for (const [path, bytes] of content.assets) {
+    if (assets.has(path)) throw new HgssImportError(`asset ${path}: written by the followers and by Johto's content`);
+    assets.set(path, bytes);
+  }
+  const registries: Record<string, unknown[]> = { ...content.registries };
+  registries.sprites = [...sprites, ...(registries.sprites ?? [])];
+  registries.followers = followers;
+  registries.followerTalk = [talk.record];
   const pack: PackData = {
     manifest: { ...HGSS_MANIFEST, dependencies: { ...HGSS_MANIFEST.dependencies }, loadAfter: [] },
-    registries: { sprites: sprites as unknown as RegistryRecord[], followers: followers as unknown as RegistryRecord[], followerTalk: [talk.record] as unknown as RegistryRecord[] },
-    scripts: { labels: {} },
+    registries: registries as Record<string, RegistryRecord[]>,
+    scripts: content.scripts,
     patches: [],
     remove: [],
     provenance: 'rom-derived',
   };
-  return { pack, assets, rom };
+  return { pack, assets, rom, unknowns: content.unknowns };
 }

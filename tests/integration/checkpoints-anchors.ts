@@ -23,7 +23,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romCacheDir, romSlice } from '../rom.ts';
+import { romCacheDir, romPacks, romSlice } from '../rom.ts';
 import { anchorFile, chainOf, M5A, M5B, M5C, M6, readReplay, REPLAYS, type Chunk } from './anchor-key.ts';
 
 export { chainOf, M5A, M5B, M5C, M6, readReplay, REPLAYS, type Chunk };
@@ -46,7 +46,7 @@ function storyPack(): PackData {
 
 /** A headless game as the checkpoint tests play it (the menu apps run, as in the browser). */
 export function storyGame(seed: number, log = new CountingStubLog(() => {})): Game {
-  return createGame({ packs: [storyPack()], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+  return createGame({ packs: romPacks(storyPack()), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
 }
 
 /** The anchor's cache file for `prefix` on `seed`. */

@@ -9,7 +9,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const OPS = ['scr_cmd_32d', 'scr_cmd_32e', 'scr_cmd_331', 'scr_cmd_332', 'scr_cmd_2cd', 'set_black_out_warp_id'];
@@ -22,7 +22,7 @@ describe.skipIf(!romPath)('script ops (OPENSINNOH_NDS_ROM)', () => {
 
   const play = async (name: string, text: string) => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const result = await runReplay(gameDriver(game), text, { registries: game.registries, seed: 1, name, repeat: false });
     expect(result.error, name).toBeUndefined();
     expect(result.ok, name).toBe(true);

@@ -14,12 +14,17 @@ const pack = (id: string, base?: string, name = id): PackData => ({
 });
 
 describe('mods', () => {
-  it('bundles the original platinum-demo mod and the fogbound-valley expansion (no ROM content) for the platinum base', () => {
+  it('bundles the original platinum-demo mod and the fogbound-valley and johto expansions (no ROM content) for the platinum base', () => {
     expect(BUNDLED_MODS.map((p) => [p.manifest.id, p.manifest.base, p.provenance])).toEqual([
       ['fogbound-valley', 'platinum', 'original'],
+      ['johto', 'platinum', 'original'],
       ['platinum-demo', 'platinum', 'original'],
     ]);
-    const [valley, demo] = BUNDLED_MODS as [PackData, PackData];
+    const [valley, johto, demo] = BUNDLED_MODS as [PackData, PackData, PackData];
+    // Johto: the add-on's content made playable; its own labels, and patches into Platinum's and the add-on's zones.
+    expect(johto.manifest.dependencies).toEqual({ platinum: '^0.1.0', hgss: '^1.1.0' });
+    expect(Object.keys(johto.scripts.labels).every((l) => l.startsWith('johto:'))).toBe(true);
+    expect(johto.patches.map((p) => p.id)).toContain('platinum:MAP_HEADER_CANALAVE_CITY');
     expect(Object.keys(demo.scripts.labels)).toEqual(['platinum:TwinleafTown_Collector']);
     expect(demo.patches.map((p) => p.id)).toEqual(['platinum:SPECIES_CHIMCHAR', 'platinum:SPECIES_PIPLUP']);
     // The expansion: its own zones of ROM chunks by id, an elder patched into Route 210 north, only new labels.
@@ -103,6 +108,15 @@ describe('the HGSS asset pack (an add-on)', () => {
     expect(await needs([])).toEqual([{ id: 'hgss', range: '^1.0.0', have: null }]);
     expect(await needs([addon('2.0.0')])).toEqual([{ id: 'hgss', range: '^1.0.0', have: '2.0.0' }]);
     expect(await needs([addon('1.1.0')])).toEqual([]);
+  });
+
+  it('the bundled Johto expansion is not listed without it, and listed with it (Options › DATA shows no Johto row to a Platinum-only player)', async () => {
+    const johto = BUNDLED_MODS.find((m) => m.manifest.id === 'johto')!;
+    const valley = BUNDLED_MODS.find((m) => m.manifest.id === 'fogbound-valley')!;
+    const listed = async (addons: PackData[]) => (await modSource(base, [johto, valley], async () => [], addons).mods()).map((m) => [m.id, m.hidden ?? false]);
+    // Without the add-on: Johto hidden, the Fogbound Valley listed (muted with how to add it).
+    expect(await listed([])).toEqual([['johto', true], ['fogbound-valley', false]]);
+    expect(await listed([addon('1.1.0')])).toEqual([['johto', false], ['fogbound-valley', false]]);
   });
 
   it('the bundled Fogbound Valley needs it', () => {

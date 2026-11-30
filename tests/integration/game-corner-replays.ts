@@ -12,7 +12,7 @@ import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
-import { hasSlotMachines, romSlice } from '../rom.ts';
+import { hasSlotMachines, romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 export function gameCornerReplay(file: string, needsSlots = false): void {
@@ -20,7 +20,7 @@ export function gameCornerReplay(file: string, needsSlots = false): void {
     it(`${file}: twice on seed ${seed}, save round trip`, async (ctx) => {
       if (needsSlots && !hasSlotMachines()) return ctx.skip('this build has no slot machines');
       const { pack } = romSlice();
-      const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+      const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
       const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true });
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });

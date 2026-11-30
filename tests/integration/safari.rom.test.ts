@@ -12,7 +12,7 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld, dailyMarshSpecies } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const OPS = ['start_end_safari_game', 'get_current_safari_game_caught_num', 'init_great_marsh_tram', 'move_great_marsh_tram', 'check_great_marsh_tram_location', 'start_great_marsh_lookout'];
@@ -57,7 +57,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Great Marsh and the Safari
     for (const seed of [1, 2, 3])
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
-        const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
+        const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
         const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
         if (result.error) throw new Error(result.error);
         expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
@@ -66,7 +66,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Great Marsh and the Safari
       }, 300_000);
 
   it('the daily species change with the day, and the National Pokédex swaps the table', () => {
-    const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+    const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
     const g = newGameRecord(game.registries).greatMarsh!;
     expect(g.zones).toHaveLength(6);
     expect(g.lookout).toHaveLength(36);

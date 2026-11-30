@@ -10,7 +10,7 @@ import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 export const SIDE_REPLAYS = ['sys-trade-abra', 'sys-trade-chatot', 'sys-tutor-shards', 'sys-relearner', 'sys-move-deleter', 'sys-berries', 'sys-berries-bag'];
@@ -51,7 +51,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('side systems (OPENSINNOH_NDS_R
   for (const file of SIDE_REPLAYS) for (const seed of [1, 2, 3]) {
     it(`${file}: twice on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
-      const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+      const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
       const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true });
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });

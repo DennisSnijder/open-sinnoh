@@ -13,14 +13,14 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 /** The ops and logs: none may be a stub any more. */
 const OPS = ['get_honey_tree_status', 'slather_honey_tree', 'start_honey_tree_battle', 'stop_honey_tree_shaking', 'enable_swarms', 'get_swarm_map_and_species', 'add_trophy_garden_mon', 'get_trophy_garden_slot1_species', 'field:item-use', 'poketch:trainer-counter', 'poketch:berries'];
 
 const newGame = (seed = 1, log = new CountingStubLog(() => {})) =>
-  createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
+  createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
 
 const CHECKS: Record<string, (game: Game) => void> = {
   'sys-honey-tree': (game) => {

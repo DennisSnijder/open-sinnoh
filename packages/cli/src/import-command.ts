@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { printIR, type PackData } from '@opensinnoh/core';
-import { formatDistortionAudit, hgssRomOf, importHeartGold, importHgssFollowers, importPlatinum, platinumSpeciesOf, type ImportReport } from '@opensinnoh/importer';
+import { formatDistortionAudit, hgssRomOf, importHeartGold, importHgssAddon, importPlatinum, platinumSpeciesOf, type ImportReport } from '@opensinnoh/importer';
 
 export interface ImportResult {
   output: string;
@@ -64,7 +64,7 @@ export async function importHgssRom(rom: string, output: string, progress: (line
   if (existsSync(output)) throw new Error(`refusing to overwrite ${output}`);
   assertIgnored(output);
   const t0 = Date.now();
-  const { pack, assets, rom: id } = await importHgssFollowers(new Uint8Array(readFileSync(rom)), platinumSpeciesOf, (stage, done, total) => progress(`${stage} ${done}/${total}`));
+  const { pack, assets, rom: id } = await importHgssAddon(new Uint8Array(readFileSync(rom)), platinumSpeciesOf, (stage, done, total) => progress(`${stage} ${done}/${total}`));
   const written = writePackFolder(output, pack, assets);
   return `imported the HGSS asset pack ${pack.manifest.id} ${pack.manifest.version} from ${id.name} into ${output} in ${Date.now() - t0} ms: ${written.files} asset files, ${(written.assets / 1e6).toFixed(1)} MB`;
 }

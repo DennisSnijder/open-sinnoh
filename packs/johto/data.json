@@ -1,0 +1,56 @@
+{
+  "texts": [
+    {"id": "johto:Text_SailorFirst", "text": "Ahoy! You must be the new\nChampion. I’ve been waiting for you!{clear}My ship sails south-west, across\nthe sea to a region called Johto."},
+    {"id": "johto:Text_SailorElm", "text": "A professor there, Elm of New Bark\nTown, wrote to Professor Rowan.{clear}He asked for a seasoned trainer\nto help with his research.{clear}Rowan gave him your name.\nSo here I am!"},
+    {"id": "johto:Text_SailorAsk", "text": "Shall we set sail for Johto?"},
+    {"id": "johto:Text_SailorLater", "text": "No rush. The sea will still be\nhere when you’re ready."},
+    {"id": "johto:Text_SailorAboard", "text": "All aboard! Next stop,\nNew Bark Town!"},
+    {"id": "johto:Text_ArriveFirst", "text": "New Bark Town...\nThe wind here smells of new leaves.{clear}The professor’s lab should be\nsomewhere in this little town."},
+    {"id": "johto:Text_ArriveLook", "text": "The sailor will wait by the shore\nto take you home to Sinnoh."},
+    {"id": "johto:Text_NewBarkSailorAsk", "text": "Ahoy! Ready to head home\nto Canalave?"},
+    {"id": "johto:Text_NewBarkSailorStay", "text": "Take your time. Johto has plenty\nto see. I’ll be right here."},
+    {"id": "johto:Text_NewBarkSailorAboard", "text": "Weigh anchor!\nWe’re bound for Sinnoh!"},
+    {"id": "johto:Text_CanalaveHome", "text": "Welcome back to Canalave!\nCome find me when Johto calls."},
+    {"id": "johto:Text_ElmWelcome", "text": "Oh! You must be {var 0}!\nThe Champion from Sinnoh!{clear}I’m Professor Elm. Thank you for\ncoming all this way!"},
+    {"id": "johto:Text_ElmRowan", "text": "Professor Rowan and I have written\nto each other for years.{clear}He says your Pokémon trust you\nmore than any he’s ever seen."},
+    {"id": "johto:Text_ElmStudy", "text": "I study how Pokémon grow and\nevolve, and how eggs come to be.{clear}But I’ve only ever seen it\nhere in Johto.{clear}With a trainer from another region,\nI’ll learn so much more!"},
+    {"id": "johto:Text_ElmPartyFull", "text": "I’d like to give you a Pokémon,\nbut your party is full!{clear}Leave one in a PC and come back.\nI’ll keep it safe till then."},
+    {"id": "johto:Text_ElmOffer", "text": "Here’s a thank-you. These three\nwere raised right here in my lab.{clear}They’re strong, so they’ll keep up\nwith your team. Take one with you!"},
+    {"id": "johto:Text_ElmAskChikorita", "text": "This is CHIKORITA, the Grass type.\nWill you take CHIKORITA?"},
+    {"id": "johto:Text_ElmAskCyndaquil", "text": "This is CYNDAQUIL, the Fire type.\nWill you take CYNDAQUIL?"},
+    {"id": "johto:Text_ElmAskTotodile", "text": "This is TOTODILE, the Water type.\nWill you take TOTODILE?"},
+    {"id": "johto:Text_GotChikorita", "text": "{var 0} received CHIKORITA!"},
+    {"id": "johto:Text_GotCyndaquil", "text": "{var 0} received CYNDAQUIL!"},
+    {"id": "johto:Text_GotTotodile", "text": "{var 0} received TOTODILE!"},
+    {"id": "johto:Text_ElmAfterPartner", "text": "It already looks happy with you!\nI knew it would."},
+    {"id": "johto:Text_ElmErrand", "text": "There’s an errand I’d love your\nhelp with, too.{clear}A friend of mine, Mr. Pokémon,\nlives up north past Cherrygrove.{clear}He says he’s found something\nremarkable."},
+    {"id": "johto:Text_ElmErrandLater", "text": "But he’s away on a trip just now.\nI’ll let you know when he’s back.{clear}Until then, enjoy Johto!\nRoute 29 is just west of here."},
+    {"id": "johto:Text_ElmNoneYet", "text": "Can’t decide? I understand.\nTake your time and talk to me again."},
+    {"id": "johto:Text_FriendHello", "text": "Oh, hi! You came on that big ship,\ndidn’t you? I saw it from my house!"},
+    {"id": "johto:Text_FriendSinnoh", "text": "You’re from Sinnoh? Wow...\nI’ve never been that far away!{clear}My Marill and I want to travel\nlike that someday."},
+    {"id": "johto:Text_FriendElm", "text": "If you’re looking for Professor Elm,\nhis lab is the big building up north."},
+    {"id": "johto:Text_MomHello", "text": "Oh my, a visitor!\nYou must be from out of town."},
+    {"id": "johto:Text_MomChild", "text": "My child left on a journey not long\nago. The house feels so quiet now.{clear}Seeing a young trainer like you\nreminds me of those first days."},
+    {"id": "johto:Text_MomRest", "text": "Make yourself at home, dear.\nYou’re welcome here any time."},
+    {"id": "johto:Text_MomPartner", "text": "A Pokémon from the professor!\nTake good care of each other."},
+    {"id": "johto:Text_MomAgain", "text": "Don’t push yourself too hard.\nEven Champions need their rest."},
+    {"id": "johto:Text_RoadClosed", "text": "The way ahead isn’t open yet.\nPerhaps another time..."},
+    {"id": "johto:Text_MrPokemonAway", "text": "There’s a note on the door.{clear}“Gone on a trip. Back soon!\n- Mr. Pokémon”"}
+  ],
+  "flags": [
+    {"id": "johto:FLAG_HIDE_CANALAVE_SAILOR", "initial": true, "scope": "saved"},
+    {"id": "johto:FLAG_LANDED", "initial": false, "scope": "saved"},
+    {"id": "johto:FLAG_MET_FRIEND", "initial": false, "scope": "saved"},
+    {"id": "johto:FLAG_MET_MOM", "initial": false, "scope": "saved"}
+  ],
+  "vars": [
+    {"id": "johto:VAR_JOHTO", "initial": 0, "scope": "saved"},
+    {"id": "johto:VAR_EDGE", "initial": 0, "scope": "map"}
+  ],
+  "movements": [
+    {"id": "johto:MV_StepSouth", "steps": [{"op": "walk_normal_south", "count": 1}]}
+  ],
+  "levelRules": [
+    {"id": "johto:LEVELS", "ns": "hgss", "badges": ["hgss:BADGE_ZEPHYR", "hgss:BADGE_HIVE", "hgss:BADGE_PLAIN", "hgss:BADGE_FOG", "hgss:BADGE_STORM", "hgss:BADGE_MINERAL", "hgss:BADGE_GLACIER", "hgss:BADGE_RISING"], "bands": [45, 47, 49, 51, 53, 55, 57, 59, 60], "wildBelow": 5}
+  ]
+}

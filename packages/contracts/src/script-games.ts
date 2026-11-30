@@ -9,7 +9,7 @@
  *   of the zone its thread started in, else the base game's (`scriptGameOf`).
  */
 import { bySharedSource, bySource, nsOf, numberIndex, sharedNumberIndex, type Id, type Numbered } from '@opensinnoh/core';
-import type { NewGame, RegistryName } from './records.ts';
+import type { GameTables, NewGame, RegistryName } from './records.ts';
 import type { Registries } from './runtime.ts';
 
 /** Registries whose numbers every game shares: an HGSS label's species, move or item number is Platinum's. */
@@ -71,10 +71,15 @@ export interface ScriptGame {
   /** TRAINER_FLAGS_START: a trainer's defeated flag is this + the trainer's number. */
   trainerFlags: number;
   /**
-   * Its new game record, which holds the game's imported tables the runner and the world read: the trainer approach
-   * label, the starter balls, the players' sprites (HGSS's friend is the other one) and Platinum's system tables.
+   * 0.64.0. The following Pokémon's map object (HeartGold's obj_partner_poke, 253), or null. Ours is drawn only, never a
+   * map object (world party-follower.ts): a script's lock and release of it do nothing, as on the DS without one.
    */
-  newGame: Id;
+  partnerObject: number | null;
+  /**
+   * Its imported tables the runner and the world read: a base's new game record (the trainer approach label, the starter
+   * balls, the players' sprites, Platinum's system tables), an add-on's `gameTables` record (0.64.0).
+   */
+  tables: Id;
 }
 
 /** Decomp VERSION_PLATINUM, VERSION_HEARTGOLD. */
@@ -82,8 +87,9 @@ const VERSION = { platinum: 12, heartgold: 7 } as const;
 
 /** Platinum's badges (BADGE_ID_COAL … BADGE_ID_BEACON); the fixture and the demo use them too. */
 export const PLATINUM_BADGES = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}` as Id);
-/** HeartGold's badges (constants/badge.h BADGE_ZEPHYR … BADGE_EARTH: Johto's eight, then Kanto's). */
-export const HEARTGOLD_BADGES = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING', 'BOULDER', 'CASCADE', 'THUNDER', 'RAINBOW', 'SOUL', 'MARSH', 'VOLCANO', 'EARTH'].map((b) => `heartgold:BADGE_${b}` as Id);
+/** HeartGold's badges in a namespace (constants/badge.h BADGE_ZEPHYR … BADGE_EARTH: Johto's eight, then Kanto's). */
+export const hgssBadges = (ns: string): Id[] => ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING', 'BOULDER', 'CASCADE', 'THUNDER', 'RAINBOW', 'SOUL', 'MARSH', 'VOLCANO', 'EARTH'].map((b) => `${ns}:BADGE_${b}` as Id);
+export const HEARTGOLD_BADGES = hgssBadges('heartgold');
 
 /**
  * The text banks shared ops read by Platinum's number (vm m1b-ops.ts M1B_BANKS) → HeartGold's bank of the same table
@@ -109,7 +115,21 @@ const NATIVE_VARS = { playerStarter: 0x4030, scriptParameter0: 0x8000, lastTalke
 /** TRAINER_FLAGS_START (0x550 in both games). */
 const TRAINER_FLAGS = 0x550;
 
-const platinumRules = (ns: string): ScriptGame => ({ ns, version: VERSION.platinum, badges: PLATINUM_BADGES, banks: null, pocketNames: null, vars: NATIVE_VARS, trainerFlags: TRAINER_FLAGS, newGame: `${ns}:NEW_GAME` });
+/** HeartGold's rules in a namespace: the hidden base's `heartgold`, the add-on's `hgss`. */
+const hgssRules = (ns: string, tables: Id): ScriptGame => ({
+  ns,
+  version: VERSION.heartgold,
+  badges: hgssBadges(ns),
+  banks: HEARTGOLD_BANKS,
+  // message_format.c BufferPocketName: msg_0226, one per pocket in POCKET_* order.
+  pocketNames: 226,
+  vars: NATIVE_VARS,
+  trainerFlags: TRAINER_FLAGS,
+  partnerObject: 253,
+  tables,
+});
+
+const platinumRules = (ns: string): ScriptGame => ({ ns, version: VERSION.platinum, badges: PLATINUM_BADGES, banks: null, pocketNames: null, vars: NATIVE_VARS, trainerFlags: TRAINER_FLAGS, partnerObject: null, tables: `${ns}:NEW_GAME` });
 
 /**
  * The games whose scripts the packs carry, by namespace. The original fixture and demo packs are games on Platinum's
@@ -119,17 +139,9 @@ export const SCRIPT_GAMES: Readonly<Record<string, ScriptGame>> = {
   platinum: platinumRules('platinum'),
   fixture: platinumRules('fixture'),
   demo: platinumRules('demo'),
-  heartgold: {
-    ns: 'heartgold',
-    version: VERSION.heartgold,
-    badges: HEARTGOLD_BADGES,
-    banks: HEARTGOLD_BANKS,
-    // message_format.c BufferPocketName: msg_0226, one per pocket in POCKET_* order.
-    pocketNames: 226,
-    vars: NATIVE_VARS,
-    trainerFlags: TRAINER_FLAGS,
-    newGame: 'heartgold:NEW_GAME',
-  },
+  heartgold: hgssRules('heartgold', 'heartgold:NEW_GAME'),
+  // The `hgss` add-on's Johto (docs/research/johto-expansion.md decision 3): HeartGold's rules, its tables in `hgss:GAME`.
+  hgss: hgssRules('hgss', 'hgss:GAME'),
 };
 
 /** The profile of a game namespace, or a loud failure. */
@@ -152,9 +164,14 @@ export function scriptGameOf(registries: Pick<Registries, 'newGame'>, label: Id,
   return SCRIPT_GAMES[nsOf(label)] ?? gameOf(registries, zone);
 }
 
-/** A game's new game record: its imported tables. */
-export function gameTables(registries: Pick<Registries, 'newGame'>, game: ScriptGame): NewGame {
-  const record = registries.newGame.get(game.newGame);
-  if (!record) throw new Error(`script game ${game.ns}: no new game record ${game.newGame} (its tables)`);
+/** A game's imported tables: a base's new game record, an add-on's `gameTables` record. */
+export function gameTables(registries: Pick<Registries, 'newGame' | 'gameTables'>, game: ScriptGame): Partial<NewGame> & GameTables {
+  const record = registries.newGame.get(game.tables) ?? registries.gameTables.get(game.tables);
+  if (!record) throw new Error(`script game ${game.ns}: no tables ${game.tables} (a new game or gameTables record)`);
   return record;
+}
+
+/** How many of a game's badges the player has (a mart's tiers, count_badges_acquired): each game counts its own. */
+export function badgeCount(badges: readonly Id[], game: ScriptGame): number {
+  return game.badges.filter((b) => badges.includes(b)).length;
 }

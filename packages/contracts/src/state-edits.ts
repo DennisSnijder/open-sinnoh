@@ -3,8 +3,8 @@
  * model's `Dex`, and the deterministic Pokémon of replay setup lines and save migrations. The VM, the
  * game and the app use these, so they agree on the rules.
  */
-import { addItem, bagCount, bySource, canAddItem, createPokemon, dayPeriod, Dex, ENGLISH, GERMAN, heal, isNight, monGender, PARTY_SIZE, Prng, randomIvs, randomPid, removeItem, type BagPocket, type ClockTime, type EvolutionTrigger, type Id, type Pokemon, type Stats } from '@opensinnoh/core';
-import type { NewGame } from './records.ts';
+import { addItem, bagCount, bySource, nsOf, canAddItem, createPokemon, dayPeriod, Dex, ENGLISH, GERMAN, heal, isNight, monGender, PARTY_SIZE, Prng, randomIvs, randomPid, removeItem, type BagPocket, type ClockTime, type EvolutionTrigger, type Id, type Pokemon, type Stats } from '@opensinnoh/core';
+import type { NewGame, Zone } from './records.ts';
 import type { Registries } from './runtime.ts';
 import { baseNs, sharedRecord } from './script-games.ts';
 import { HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, ROAMING_SLOTS, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, type GameState, type HallOfFameMon, type MysteryGiftId, type RoamerState, type SeenForm } from './state.ts';
@@ -40,6 +40,17 @@ export function newGameRecord(registries: Registries): NewGame {
   const records = [...registries.newGame.values()];
   if (records.length !== 1) throw new Error(`expected exactly one newGame record, found ${records.length}`);
   return records[0]!;
+}
+
+/**
+ * The zone a blackout returns to: the Pokémon Center last entered (`GameState.blackOut`, a zone of any game: Johto's
+ * are the `hgss` add-on's), else the base game's default spawn (spawn 1; an add-on numbers its own spawns).
+ */
+export function blackOutZone(registries: Registries, state: Pick<GameState, 'blackOut'>): Zone & { blackOut: NonNullable<Zone['blackOut']> } {
+  const base = baseNs(registries);
+  const zone = state.blackOut ? registries.zones.get(state.blackOut) : [...registries.zones.values()].find((z) => z.blackOut?.spawn === 1 && nsOf(z.id) === base);
+  if (!zone?.blackOut) throw new Error(`no blackout spawn (${state.blackOut ?? 'the default spawn 1'})`);
+  return zone as Zone & { blackOut: NonNullable<Zone['blackOut']> };
 }
 
 /** The base's Poké Ball item (`NewGame.pokeBall`); a base without one (no items yet) fails here, where a ball is needed. */

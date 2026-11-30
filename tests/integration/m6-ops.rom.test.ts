@@ -8,7 +8,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
@@ -21,7 +21,7 @@ describe.skipIf(!romPath)('script ops (OPENSINNOH_NDS_ROM)', () => {
   /** Plays a replay; `previews` collects the species of every Pokémon preview on screen after a tick. */
   const play = async (name: string, text: string, ops: string[], seed = 1): Promise<{ game: Game; previews: Set<Id> }> => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
     const previews = new Set<Id>();
     const step = game.step.bind(game);
     game.step = (input) => {

@@ -36,6 +36,14 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.66.0 (on 0.65.1; same schema v24): Johto J1's trip (docs/research/johto-expansion.md). Registries `gameTables`
+  (an add-on game's tables for its script profile: `hgss:GAME`) and `levelRules` (an expansion's level bands:
+  `levelledTrainer`, `levelledTrainers`, `levelledTable`). `ScriptGame.newGame` is `tables` (a new game or
+  `gameTables` record; `gameTables()` answers either); `ScriptGame.partnerObject` (HeartGold's following Pokémon, 253:
+  a lock, release or movement of it does nothing); the `hgss` profile (`hgssBadges(ns)`); `badgeCount` (each game counts
+  its own badges: a mart's tiers). `blackOutZone` (the default spawn is the base game's). Engine op
+  `opensinnoh_run_label`; `play_boat_cutscene`'s map takes a `map(...)` ref. The `hgss` add-on is 1.1.0 and no longer
+  `cosmetic` (importer hgss-8).
 - 0.65.1 (merge: the Platinum gaps' 0.63.0–0.65.0 on 0.62.1, and the Johto expansion J1's groundwork 0.63.1, its own 0.63.0 being another than the decoration counters' below; same schema v24; importer platinum-117; HeartGold importer heartgold-8: the decoration counters' two shop texts are Platinum-only there).
 - 0.65.0 (on 0.64.0; same schema v24, an optional field): `GameState.pokedex.formDetection?` (the Route 218 gate's upgrade, `turn_on_pokedex_form_detection`): the Pokédex entry's FORMS page is listed and opens only once it is set.
 - 0.64.0 (on 0.63.0; same schema v24; importer platinum-117): the Battle Frontier's Scratch-Off Cards: `NewGame.scratchOff` (`ScratchOffTables`: the berries and the Nugget), the app request `scratch-off` (`ScratchOffRequest`, a seed), its result (`ScratchOffResult`: each card's prize) and `ScratchOffView`; `SCRATCH_OFF`.

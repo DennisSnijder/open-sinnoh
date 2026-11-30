@@ -14,7 +14,7 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type Game, type Rep
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const resolve: ReplayResolver = (file, base) => {
@@ -50,7 +50,7 @@ describe.skipIf(!ROM)('Hall of Fame and credits (OPENSINNOH_NDS_ROM)', () => {
   beforeAll(() => {
     ({ pack } = romSlice());
   });
-  const newGame = (seed: number) => createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+  const newGame = (seed: number) => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
 
   for (const file of ['sys-hall-of-fame.replay', 'sys-hof-pc.replay']) {
     for (const seed of [1, 2, 3]) {

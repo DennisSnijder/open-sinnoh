@@ -8,7 +8,7 @@ import { BattleTower, newFrontierState } from '@opensinnoh/services';
 import { createGame, CountingStubLog } from '@opensinnoh/game';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { frontierReplay } from './frontier-replays.ts';
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Battle Frontier tables (OPENSINNOH_NDS_ROM)', () => {
@@ -44,7 +44,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Battle Frontier tables (OPENSI
 
   it('draws Palmer at the singles 21st and 49th opponents and fills a challenge without repeats', () => {
     const { pack } = romSlice();
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
     const state: GameState = game.state;
     const registries: Registries = game.registries;
     state.frontier = newFrontierState();

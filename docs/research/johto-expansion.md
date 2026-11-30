@@ -328,7 +328,7 @@ Build order, smallest playable first. Each lands on its own; sizes are rough wor
 - the save rule for add-ons.
 
 *As built (the groundwork's first part: decisions 2 and 3 and the save rule; the importer split and the `hgss` content
-import come next):*
+import came with merge 2, below):*
 - **Numbers.** Core `bySource(records, n, ns, archive?)` and `bySharedSource(records, n)` replace every lookup by
   number. Each lookup names its namespace:
   - the runner: the running label's game;
@@ -401,6 +401,50 @@ import come next):*
 - **Browser:** `johto.rom.spec.ts` turns Johto on over a post-game save, sails, walks into Cherrygrove, saves, reloads
   and continues, on desktop and phone. Without the add-on, the DATA row is absent.
 - **Boot:** the boot time with the add-on is measured and given a budget (`pnpm perf`).
+
+*As built (merge 2, the trip):*
+- **The importer split.** `importHeartGold`'s field, scripts and texts are `hgss/field.ts` and `texts.ts`, taking the
+  namespace (`hgssCommands(ns)`), the zones to keep, the backdrop and music by zone; the marts and the eyes-meet music
+  are shared functions. The hidden base's import is unchanged by hash (the slice and the full import, before and after;
+  `tools/hash-imports.ts`); Platinum's importer is untouched (`platinum-117` stays).
+- **The add-on's content** (`hgss-8`, 1.1.0, not cosmetic; `hgss/content.ts`): Johto's 341 zones, every script and
+  text, flags and vars, the trainers, encounters, marts, the 69 HGSS-only items and the sound archive (no cries), in
+  `hgss:`; species, moves and shared items are Platinum's by number. Backdrops are Platinum's of the same BattleBg
+  number. Blackout spawns from sSpawnMaps (the Pokémon Centers; not Mom's house), with HeartGold's recover script. The
+  `hgss` profile's tables are a `gameTables` record (`hgss:GAME`): the trainer approach, Elm's starter balls, the
+  friend's sprites. Follower and player sprites lost their numbers (the add-on's sprite numbers are object sprite ids).
+- **Size and boot.** 20.8 MB of JSON and 64.6 MB of assets (Node import 28 s). With Johto off the add-on still loads:
+  its records add 78 ms of parsing and 106 ms of loading headless; the app's boot to a ready game went from 1.9 s to
+  2.6 s with it and Johto on (desktop, dev server). Budget (docs/performance.md): JSON ≤ 24 MB, assets ≤ 72 MB, boot
+  ≤ 4 s more; checked by tests/browser/johto.rom.spec.ts. The labels are not split per zone.
+- **The engine.** The ops on the path (decision 8's list, plus `trainer_tips`, `load_phone_dat` answering no phone
+  contact, the Ecruteak candle ops as no-ops outside its gym, `hg_cmd_729` answering no follower); HeartGold's following
+  Pokémon (object 253) is no map object of ours (`ScriptGame.partnerObject`); battle music by the game of the class or
+  the zone; `levelRules` (contracts `levelledTrainers`, `levelledTable`); the default blackout spawn is the base's, an
+  add-on's Center is a blackout target (Teleport lands inside it); door sounds by the prop's game; marts count their
+  own game's badges; the save info's words are the base's; the engine op `opensinnoh_run_label`;
+  `play_boat_cutscene`'s map takes a ref.
+- **The `johto` pack** (packs/johto, 0.1.0): 36 messages (about 50 message boxes) of its own; the Canalave sailor (beside
+  Eldritch, shown once `FLAG_GAME_COMPLETED` is set by a wrapper of Canalave's transition script), the boat to New Bark's
+  east shore and back, the arrival (`Arrive_SetStory`: HeartGold's new game script, then the start menu's unlocks, the
+  Pokégear, Mom's, the town's and Elm's first scenes as done), Elm's welcome and partner (one of three at Lv. 45, by a
+  YES/NO each; party only: with a full party he keeps it until there is room), the friend's and the neighbour's lines,
+  and the edges (Route 30 north, the Route 46 gatehouse, a note on Mr. Pokémon's door). `levelRules`: 45, +2 a Johto
+  badge to 60, wild 5 below.
+- **Choices the plan left open.** Route 30's battle demonstration (for a new trainer) is set as over on arrival, so
+  Joey stands on the road and the three trainers are J1's; HeartGold opens it after Mr. Pokémon. Cherrygrove's guide and
+  the Apricorn Box scene play as decoded. No HGSS-only builder methods were needed: the glue uses Platinum's ops (the
+  partner by `give_pokemon`, not `choose_starter`'s level-5 window). `hgss:` trainers use Platinum's trainer AI (one
+  `aiScripts` record; HeartGold's item routine waits). Item 424 stays Platinum's HM05.
+- **Tests.** `tests/integration/johto-trip.rom.test.ts` (both ROMs): `j1-trip` (the sailor, the boat, Elm's partner,
+  Route 29 by morning and night, Cherrygrove's guide, Center and mart, Route 30's three trainers at the band with
+  Johto's music, the edge, the boat home) and `j1-blackout`, twice on seeds 1–3 with save round trips; the talk sweep
+  (every person and sign of J1's zones runs to its end); the saves; the text in the ROM font; no load without the add-on.
+  The stub allowlist: `battle:wild-flee` (the walks' fleeing encounters), `cmd:mystery_gift`, `cmd:nop_var490` and
+  `cmd:hg_cmd_599` (the Center's wireless corner and Mystery Gift deliveryman), `cmd:mom_gift_check` (the mart's check
+  for Mom's gifts). `OPENSINNOH_WITH_JOHTO=1` plays every Platinum ROM test with the add-on and the expansion loaded
+  (tests/rom.ts `romPacks`). `tests/browser/johto.rom.spec.ts` (desktop, phone). `seedHgssAddon` seeds the cached
+  add-on import.
 
 ### J2. Elm's errand, to Violet City (medium–large, ~10 days)
 

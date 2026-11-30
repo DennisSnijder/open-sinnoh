@@ -11,7 +11,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createRowanIntro, plainPages, plainText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
@@ -23,7 +23,7 @@ describe.skipIf(!romPath)("Rowan's intro (OPENSINNOH_NDS_ROM)", () => {
 
   it('plays the ROM intro and returns the names and gender', () => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const sent: AudioCommand[] = [];
     game.audioOutput = { send: (c) => void sent.push(c) };
     const app = createRowanIntro({ registries: game.registries, log, sound: game.sound, textDelay: 1, defaults: { player: 'A', rival: 'B' } });

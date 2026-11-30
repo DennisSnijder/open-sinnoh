@@ -1,0 +1,62 @@
+[
+  {
+    "registry": "zones",
+    "id": "platinum:MAP_HEADER_CANALAVE_CITY",
+    "operations": [
+      { "op": "test", "path": "/mapScripts/onTransition", "value": "platinum:CanalaveCity_OnTransition" },
+      { "op": "replace", "path": "/mapScripts/onTransition", "value": "johto:Canalave_OnTransition" },
+      {
+        "op": "add",
+        "path": "/events/objects/-",
+        "value": { "localId": 160, "sprite": "platinum:OBJ_EVENT_GFX_SAILOR", "movementType": 16, "trainerType": 0, "hideFlag": "johto:FLAG_HIDE_CANALAVE_SAILOR", "label": "johto:Canalave_Sailor", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 45, "z": 751, "y": 16 }
+      }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_NEW_BARK",
+    "operations": [
+      { "op": "test", "path": "/events/objects/8/label", "value": "hgss:scr_seq_T20_004" },
+      { "op": "replace", "path": "/events/objects/8/label", "value": "johto:NewBark_Friend" },
+      {
+        "op": "add",
+        "path": "/events/objects/-",
+        "value": { "localId": 160, "sprite": "platinum:OBJ_EVENT_GFX_SAILOR", "movementType": 16, "trainerType": 0, "label": "johto:NewBark_Sailor", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 700, "z": 400, "y": 0 }
+      }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_NEW_BARK_ELMS_LAB_1F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_T20R0101_000" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:ElmsLab_Elm" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_NEW_BARK_PLAYER_HOUSE_1F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_T20R0201_001" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:Neighbour_Mom" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_30",
+    "operations": [
+      { "op": "test", "path": "/events/warps/0/toZone", "value": "hgss:MAP_ROUTE_30_MR_POKEMON_HOUSE" },
+      { "op": "remove", "path": "/events/warps/0" },
+      { "op": "add", "path": "/events/bgs/-", "value": { "label": "johto:Edge_MrPokemonDoor", "kind": "interact", "sourceType": 0, "x": 568, "z": 294, "y": 0, "facing": "up" } },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route30North", "x": 550, "z": 288, "width": 3, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_29_ROUTE_46_GATEHOUSE",
+    "operations": [
+      { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_ROUTE_46" },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route46Gate", "x": 4, "z": 3, "width": 3, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+    ]
+  }
+]

@@ -181,10 +181,10 @@ until idle
     const save = saved(g);
     expect(save.state.objects.some((o) => o.localId === 100)).toBe(true);
     const vanilla = newGame([base]);
-    expect(vanilla.load(structuredClone(save))).toMatchObject({ removed: [`${MOD}@${mod.manifest.version}`] });
+    expect(vanilla.load(structuredClone(save))).toMatchObject({ removed: [`hgss@${HGSS_STAND_IN.manifest.version}`, `${MOD}@${mod.manifest.version}`] });
     expect(vanilla.state.objects.some((o) => o.localId === 100)).toBe(false);
     const again = newGame([base, HGSS_STAND_IN, mod]);
-    expect(again.load(saved(vanilla))).toMatchObject({ added: [`${MOD}@${mod.manifest.version}`] });
+    expect(again.load(saved(vanilla))).toMatchObject({ added: [`hgss@${HGSS_STAND_IN.manifest.version}`, `${MOD}@${mod.manifest.version}`] });
   });
 
   it('the quest on foot: notebook, carvings, the Fogwood, Corwin, the stones, the dragon (run, then caught), home, the reward', async () => {
@@ -424,7 +424,7 @@ ${leave('right', ROUTE)}
     const save = saved(g);
     expect(save.state.previousZone).toBe(PATH);
     const vanilla = newGame([base]);
-    expect(vanilla.load(structuredClone(save))).toMatchObject({ removed: [`${MOD}@${mod.manifest.version}`] });
+    expect(vanilla.load(structuredClone(save))).toMatchObject({ removed: [`hgss@${HGSS_STAND_IN.manifest.version}`, `${MOD}@${mod.manifest.version}`] });
     expect([vanilla.state.player.zone, vanilla.state.previousZone]).toEqual([ROUTE, ROUTE]);
   }, 120_000);
 

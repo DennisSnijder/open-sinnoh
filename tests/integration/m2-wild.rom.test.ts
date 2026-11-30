@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
 import { battleStringNames, createBattle, simData } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay, type ReplayResolver } from '@opensinnoh/game';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 
@@ -43,7 +43,7 @@ describe.skipIf(!romPath)('a wild battle on Route 201 (OPENSINNOH_NDS_ROM)', () 
   for (const seed of [1, 2, 3]) {
     it(`m2-wild-201.replay wins a wild battle, twice from seed ${seed}, with save round trips`, async () => {
       const log = new CountingStubLog(() => {});
-      const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+      const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
       const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
       const result = await runReplay(gameDriver(game), read('m2-wild-201.replay'), { registries: game.registries, seed, name: 'm2-wild-201.replay', resolve });
       console.log(`m2-wild-201 seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; Piplup L${game.state.party[0]!.level} exp ${game.state.party[0]!.exp}; stubs ${log.report().filter((s) => s.key.startsWith('battle')).map((s) => `${s.key}×${s.count}`).join(', ') || 'none'}`);

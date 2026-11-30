@@ -66,6 +66,8 @@ export const REGISTRIES = [
   'distortionRooms',
   'staticEncounters',
   'poketchApps',
+  'gameTables',
+  'levelRules',
 ] as const;
 export type RegistryName = (typeof REGISTRIES)[number];
 
@@ -1862,6 +1864,41 @@ export interface BattleAnimData {
   statChange: Id[];
 }
 
+/**
+ * 0.64.0. The imported tables a game's script profile reads (contracts `ScriptGame.tables`) when the game is not the
+ * base (an add-on's: `hgss:GAME`), as the base's `NewGame` holds its own: the trainer approach label, Elm's starter
+ * balls, the players' sprites (HGSS's friend is the other one).
+ */
+export interface GameTables {
+  id: Id;
+  trainerApproach?: Id;
+  starterBalls?: NewGame['starterBalls'];
+  playerSprite?: NewGame['playerSprite'];
+}
+
+/**
+ * 0.64.0. Levels for one game's battles (docs/research/johto-expansion.md decision 5; an expansion's data, the `johto`
+ * pack's): fixed bands by the badges the player has of `badges`, the same for every player (they do not look at the party).
+ * - **Trainers** of namespace `ns`: a trainer in `swaps` uses that trainer's party instead; then a party below the band
+ *   is raised so its strongest Pokémon stands at the band, the others keeping their distance below it. A raised Pokémon
+ *   keeps its species and held item; set moves are kept, else its moves are the learnset's at the new level.
+ * - **Wild Pokémon** of an encounter table of namespace `ns`: the slot's level over the table's lowest, above
+ *   `band − wildBelow`. Rates and species are the table's.
+ */
+export interface LevelRules {
+  id: Id;
+  /** The game whose trainers and encounter tables the rules raise. */
+  ns: string;
+  /** The badges counted, in any order. */
+  badges: Id[];
+  /** The trainers' band by the badges counted: `bands[n]` for n badges, the last for more. */
+  bands: number[];
+  /** Wild Pokémon stand this many levels below the band. */
+  wildBelow: number;
+  /** A trainer → the trainer whose party it uses (a variant written for the band). */
+  swaps?: Record<Id, Id>;
+}
+
 export interface RegistryTypes {
   zones: Zone;
   matrices: Matrix;
@@ -1913,4 +1950,6 @@ export interface RegistryTypes {
   distortionRooms: DistortionRoom;
   staticEncounters: StaticEncounter;
   poketchApps: PoketchAppRecord;
+  gameTables: GameTables;
+  levelRules: LevelRules;
 }

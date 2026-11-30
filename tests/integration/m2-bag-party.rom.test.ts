@@ -13,7 +13,7 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type Game, type Rep
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -37,7 +37,7 @@ describe.skipIf(!romPath)('catching, bag, switching, learning and running (OPENS
   /** Plays a replay twice with a round trip; the finished battle messages and the player's battler species over time. */
   const play = async (file: string, seed: number): Promise<{ game: Game; log: CountingStubLog; messages: string[]; leads: string[] }> => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
     const messages: string[] = [];
     const leads: string[] = [];
     const tick = game.tick.bind(game);

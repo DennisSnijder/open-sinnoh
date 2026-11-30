@@ -14,7 +14,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -27,7 +27,7 @@ describe.skipIf(!ROM)('the Jubilife tag battle (OPENSINNOH_NDS_ROM)', () => {
 
   it('m5-tag-jubilife.replay passes twice from seed 1 and round-trips its save', async () => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
     const result = await runReplay(gameDriver(game), read('m5-tag-jubilife.replay'), { registries: game.registries, seed: 1, name: 'm5-tag-jubilife.replay', resolve });
     console.log(`m5-tag-jubilife: ${result.ticks} ticks, ${result.assertions} asserts, round trip ${JSON.stringify(result.roundTrip)}; stubs ${log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);

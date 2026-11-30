@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { followerAnimations, followerSets, importHgssFollowers, platinumSpeciesOf } from './followers.ts';
+import { followerAnimations, followerSets, importHgssAddon, platinumSpeciesOf } from './followers.ts';
 
 describe('HGSS follower add-on readers (original values)', () => {
   /** 493 species, one set each, plus the extra forms and female sets given. */
@@ -62,6 +62,6 @@ describe('HGSS follower add-on readers (original values)', () => {
   });
 
   it('accepts only the pinned HGSS identities', async () => {
-    await expect(importHgssFollowers(new Uint8Array(64), platinumSpeciesOf)).rejects.toThrow(/Unsupported ROM: SHA1 [0-9a-f]{40}.*HeartGold \(US, rev 0\).*SoulSilver/);
+    await expect(importHgssAddon(new Uint8Array(64), platinumSpeciesOf)).rejects.toThrow(/Unsupported ROM: SHA1 [0-9a-f]{40}.*HeartGold \(US, rev 0\).*SoulSilver/);
   });
 });
