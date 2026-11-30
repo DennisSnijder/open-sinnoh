@@ -163,6 +163,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   none, so its import is unchanged. The sparkles twinkle (`TitleModel.patterns`). The pattern and colours the DS binds
   to Ho-Oh name only the sparkles' materials, so they change nothing there and are left out (the importer checks it).
   Ho-Oh's cry waits for the cries (H3; in the report).
+  The camera is the DS's (its position, target and 32° view; landscape shows 1.3× its field), so Ho-Oh fills the frame as
+  it fills the DS's lower screen, and its wings pass behind the wordmark (the DS shows its logo on the other screen).
+  The wordmark is drawn above the 3D, as on Platinum: the HeartGold spec checks it is whole and on top at six moments
+  of the flight and logs how much of its box Ho-Oh's body covers.
 - **Oak's intro** (`NewGame.intro: 'oak'`, menus `oak-intro.ts`): a headless model beside Rowan's, drawn by the same
   scene with the base's `intro/*` sheets. On one screen: no CONTROL INFO (as Rowan's), the topic menu and YES/NO are
   choice windows, the gender's two frames replace Oak (the DS's lower screen), and Marill is its OBJ sprite with its
