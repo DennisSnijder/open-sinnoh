@@ -1,3 +1,5 @@
+import { baseNs } from '@opensinnoh/contracts';
+import { bySource } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
 import type { BattleSetup, Registries, TimeOfDay, Zone } from '@opensinnoh/contracts';
 import { isSurfable } from './behaviours.ts';
@@ -64,7 +66,7 @@ export const VAR_PARTNER_TRAINER_ID = 0x403f;
  * `partner` its value) in battler 2.
  */
 export function partnerWildBattleSetup(reg: Registries, zone: Zone, behaviour: string, rolls: [WildRoll, WildRoll], partner: number, time: TimeOfDay): BattleSetup {
-  const trainer = [...reg.trainers.values()].find((t) => t.sourceIndex === partner);
+  const trainer = bySource(reg.trainers, partner, baseNs(reg));
   if (!trainer) throw new Error(`world: the walking partner is trainer ${partner} (VAR_PARTNER_TRAINER_ID), which no pack has`);
   return { kind: 'wild', trainers: [], wild: rolls.map((r) => ({ species: r.species, level: r.level })), topology: 'ai-partner', partner: trainer.id, ...battleScene(zone, behaviour, false, time) };
 }

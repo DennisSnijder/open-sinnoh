@@ -13,10 +13,9 @@
  *   ends the frontier; a battle (a sub-app) suspends the scripts until it is done.
  * - Unimplemented commands log once (`frontier:<op>`) and do nothing, as the field VM's.
  */
-import type { Arg, Command, Id } from '@opensinnoh/core';
+import { bySource, type Arg, type Command, type Id } from '@opensinnoh/core';
 import { SplRandom } from '@opensinnoh/battle/particles';
-import type { AppRequest, AppResult, FrontierSceneData, FrontierTables, FrontierView, InputFrame, ParticleSystem, Ui2dAnimation } from '@opensinnoh/contracts';
-import { newGameRecord } from '@opensinnoh/contracts';
+import { baseNs, type AppRequest, type AppResult, type FrontierSceneData, type FrontierTables, type FrontierView, type InputFrame, type ParticleSystem, type Ui2dAnimation } from '@opensinnoh/contracts';
 import type { BattleArcade, BattleCastle, BattleFactory, BattleHall, BattleTower } from '@opensinnoh/services';
 import type { Runner } from '../runner.ts';
 import { FRONTIER_VARS } from './commands.ts';
@@ -92,7 +91,7 @@ export class FrontierRunner {
     entry: Id,
     readonly tower: () => BattleTower | null,
   ) {
-    const tables = newGameRecord(r.registries).frontier;
+    const tables = r.tables().frontier;
     if (!tables) throw new Error('launch_battle_frontier_scene: the packs have no Battle Frontier (NewGame.frontier)');
     this.tables = tables;
     this.handlers = { ...frontierHandlers(), ...towerFrontierHandlers(), ...factoryFrontierHandlers(), ...hallFrontierHandlers(), ...castleFrontierHandlers(), ...arcadeFrontierHandlers() };
@@ -149,7 +148,8 @@ export class FrontierRunner {
 
   /** A frontier_particle.narc particle system (decomp FrontierScrCmd_InitParticleSystem's narcIdx). */
   private particleSystem(narcIdx: number): ParticleSystem {
-    for (const p of this.r.registries.particleSystems.values()) if (p.archive === 'frontier' && p.sourceIndex === narcIdx) return p;
+    const p = bySource(this.r.registries.particleSystems, narcIdx, baseNs(this.r.registries), 'frontier');
+    if (p) return p;
     throw new Error(`frontier: no frontier particle system ${narcIdx} in the packs`);
   }
 

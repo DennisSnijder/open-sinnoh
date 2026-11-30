@@ -2,8 +2,8 @@
 import { label, type Script } from '@opensinnoh/script';
 import { RESULT, v } from './lib/common.ts';
 
-const TRAINER_0 = v('VAR_TRAINER_0');
-const TRAINER_1 = v('VAR_TRAINER_1');
+const TRAINER_0 = v('VAR_0x8004');
+const TRAINER_1 = v('VAR_0x8005');
 const PRE = v('VAR_MSG_PRE');
 const POST = v('VAR_MSG_POST');
 const FEW = v('VAR_MSG_FEW');

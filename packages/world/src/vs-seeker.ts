@@ -1,3 +1,4 @@
+import { baseNs } from '@opensinnoh/contracts';
 /**
  * The Vs. Seeker's field task (decomp src/overlay005/vs_seeker.c VsSeeker_Start, VsSeeker_ExecuteTask), started by
  * `start_vs_seeker` from the item's script (scripts_vs_seeker.s). One state runs per frame:
@@ -11,7 +12,7 @@
  * - once the emotes end and the beep is over, the player's walking avatar is back.
  * Independent implementation.
  */
-import { FIELD_VARS, nextFieldRandom, readSystemVar, SEEKER_SPIN, SEEKER_USED, systemFlag, trainerDefeated, writeSystemVar } from '@opensinnoh/core';
+import { ownNumber, FIELD_VARS, nextFieldRandom, readSystemVar, SEEKER_SPIN, SEEKER_USED, systemFlag, trainerDefeated, writeSystemVar } from '@opensinnoh/core';
 import type { GameState, Registries } from '@opensinnoh/contracts';
 import type { Actor } from './npc.ts';
 
@@ -116,12 +117,12 @@ export class VsSeekerTask {
     return true;
   }
 
-  /** VsSeekerSystem_CollectViableNPCs; a mod's trainers (no number of the base game, no rematch table) are left out. */
+  /** VsSeekerSystem_CollectViableNPCs; a trainer with no number of the base game (a mod's, another game's) is left out. */
   private collect(): Actor[] {
     const p = this.h.state.player;
     const xMin = Math.max(0, p.x - RADIUS.left);
     const zMin = Math.max(0, p.z - RADIUS.up);
-    return this.h.objects().filter((a) => a.trainer && this.h.reg.trainers.get(a.trainer.id)?.sourceIndex !== undefined && TRAINER_TYPES.includes(a.trainerType) && a.x >= xMin && a.x <= p.x + RADIUS.right && a.z >= zMin && a.z <= p.z + RADIUS.down && !DISGUISES.includes(a.movementType));
+    return this.h.objects().filter((a) => a.trainer && ownNumber(this.h.reg.trainers.get(a.trainer.id), baseNs(this.h.reg)) !== undefined && TRAINER_TYPES.includes(a.trainerType) && a.x >= xMin && a.x <= p.x + RADIUS.right && a.z >= zMin && a.z <= p.z + RADIUS.down && !DISGUISES.includes(a.movementType));
   }
 
   /** VsSeekerSystem_PickRematchTrainers. */
@@ -157,8 +158,8 @@ export class VsSeekerTask {
   }
 
   private source(a: Actor): number {
-    const n = this.h.reg.trainers.get(a.trainer!.id)?.sourceIndex;
-    if (n === undefined) throw new Error(`Vs. Seeker: ${a.trainer!.id} has no sourceIndex`);
+    const n = ownNumber(this.h.reg.trainers.get(a.trainer!.id), baseNs(this.h.reg));
+    if (n === undefined) throw new Error(`Vs. Seeker: ${a.trainer!.id} has no number of the base game`);
     return n;
   }
 

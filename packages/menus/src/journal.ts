@@ -6,8 +6,8 @@
  * comes in on top (steps 8 → 0), to a newer one the old page leaves from the top (steps 0 → 8). The printer's lines are
  * plain text (journal_printer.c), the pages' paper the page number's palette.
  */
-import { JOURNAL_EVENT, journalTables, type JournalPage, type JournalPageView, type JournalTables, type JournalView } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { baseNs, JOURNAL_EVENT, journalTables, type JournalPage, type JournalPageView, type JournalTables, type JournalView } from '@opensinnoh/contracts';
+import { bySource as coreBySource, type Id } from '@opensinnoh/core';
 import { menuSe, type MenuContext } from './context.ts';
 import type { Screen, Step } from './stack.ts';
 
@@ -49,9 +49,11 @@ export function printJournalPage(ctx: MenuContext, t: JournalTables, page: Journ
     if (label === undefined) throw new Error(`journal: ${zone} has no map label`);
     return label;
   };
-  const bySource = <T extends { sourceIndex?: number }>(m: ReadonlyMap<Id, T>, n: number, what: string): T => {
-    for (const r of m.values()) if (r.sourceIndex === n) return r;
-    throw new Error(`journal: no ${what} ${n}`);
+  // The journal's numbers are the base game's (Platinum's journal).
+  const bySource = <T extends { id: Id; sourceIndex?: number }>(m: ReadonlyMap<Id, T>, n: number, what: string): T => {
+    const r = coreBySource(m, n, baseNs(reg));
+    if (!r) throw new Error(`journal: no ${what} ${n}`);
+    return r;
   };
   const mapLabel = (header: number) => zoneLabel(bySource(reg.zones, header, 'map header').id as Id);
   const trainerName = (n: number) => bySource(reg.trainers, n, 'trainer').name;

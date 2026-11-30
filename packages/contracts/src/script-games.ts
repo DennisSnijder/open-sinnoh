@@ -1,0 +1,160 @@
+/**
+ * Games and their numbers (docs/research/johto-expansion.md decisions 2 and 3).
+ *
+ * - **Numbers belong to a namespace.** `checkNumbers` is the loader's rule: a record's number (`sourceIndex`) is unique
+ *   per registry and namespace, or in one numbering all games share (`SHARED_NUMBERS`). Lookups go through core
+ *   `bySource` / `bySharedSource`, naming the namespace.
+ * - **One runner, one script profile per game.** `SCRIPT_GAMES` holds what the runner reads per game whose scripts the
+ *   packs carry. A label of a game's namespace runs with that game's profile; any other label (a mod's) with the profile
+ *   of the zone its thread started in, else the base game's (`scriptGameOf`).
+ */
+import { bySharedSource, bySource, nsOf, numberIndex, sharedNumberIndex, type Id, type Numbered } from '@opensinnoh/core';
+import type { NewGame, RegistryName } from './records.ts';
+import type { Registries } from './runtime.ts';
+
+/** Registries whose numbers every game shares: an HGSS label's species, move or item number is Platinum's. */
+export const SHARED_NUMBERS: readonly RegistryName[] = ['species', 'moves', 'abilities', 'items', 'types', 'natures', 'growthRates'];
+
+/**
+ * Registries whose numbers are not keys, never looked up as one record: a field effect's number is its renderer, which
+ * several effects share (the footprints and tracks); a battle animation's is its archive member, moves' and the common
+ * animations' alike; props are numbered per model archive (HeartGold's outdoor and room props).
+ */
+const UNKEYED_NUMBERS: readonly RegistryName[] = ['fieldEffects', 'battleAnimations', 'props'];
+
+/** The loader's rule: builds every registry's number index, which throws on a duplicate number in one namespace. */
+export function checkNumbers(registries: Registries): void {
+  for (const [name, records] of Object.entries(registries) as [RegistryName, ReadonlyMap<Id, Numbered>][]) {
+    if (UNKEYED_NUMBERS.includes(name)) continue;
+    try {
+      if (SHARED_NUMBERS.includes(name)) sharedNumberIndex(records);
+      else numberIndex(records);
+    } catch (e) {
+      throw new Error(`${name}: ${(e as Error).message}`, { cause: e });
+    }
+  }
+}
+
+/** The base game's namespace (its new game record's: `platinum`, `heartgold`, `fixture`). */
+export function baseNs(registries: Pick<Registries, 'newGame'>): string {
+  const records = [...registries.newGame.values()];
+  if (records.length !== 1) throw new Error(`expected exactly one newGame record, found ${records.length}`);
+  return nsOf(records[0]!.id);
+}
+
+/** The base game's sequence numbered `n` (the engine's own sounds and the menus'), or undefined. */
+export function baseSequence(registries: Pick<Registries, 'sequences' | 'newGame'>, n: number): Id | undefined {
+  return bySource(registries.sequences, n, baseNs(registries))?.id;
+}
+
+/** A record of a shared numbering by number, or a loud failure. */
+export function sharedRecord<T extends { id: Id; sourceIndex?: number }>(records: ReadonlyMap<Id, T>, n: number, what: string): T {
+  const r = bySharedSource(records, n);
+  if (!r) throw new Error(`no ${what} ${n}`);
+  return r;
+}
+
+/** What the one runner reads per game. */
+export interface ScriptGame {
+  /** The namespace of its labels, flags, vars, text banks and marts. */
+  ns: string;
+  /** What get_game_version answers (decomp VERSION_*), so the scripts take this game's branches. */
+  version: number;
+  /** The badges in badge-number order (count_badges_acquired, the badge ops). */
+  badges: readonly Id[];
+  /** Platinum's number of a text bank shared ops read → this game's bank of the same table; null: Platinum's numbers. */
+  banks: Readonly<Record<number, number>> | null;
+  /** The bag pocket names' bank (BufferPocketName); null: Platinum's pocket names. */
+  pocketNames: number | null;
+  /** The native vars the runner sets and reads by number: the starter, the script parameters (0x8000..) and the last talked. */
+  vars: { playerStarter: number; scriptParameter0: number; lastTalked: number };
+  /** TRAINER_FLAGS_START: a trainer's defeated flag is this + the trainer's number. */
+  trainerFlags: number;
+  /**
+   * Its new game record, which holds the game's imported tables the runner and the world read: the trainer approach
+   * label, the starter balls, the players' sprites (HGSS's friend is the other one) and Platinum's system tables.
+   */
+  newGame: Id;
+}
+
+/** Decomp VERSION_PLATINUM, VERSION_HEARTGOLD. */
+const VERSION = { platinum: 12, heartgold: 7 } as const;
+
+/** Platinum's badges (BADGE_ID_COAL … BADGE_ID_BEACON); the fixture and the demo use them too. */
+export const PLATINUM_BADGES = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}` as Id);
+/** HeartGold's badges (constants/badge.h BADGE_ZEPHYR … BADGE_EARTH: Johto's eight, then Kanto's). */
+export const HEARTGOLD_BADGES = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING', 'BOULDER', 'CASCADE', 'THUNDER', 'RAINBOW', 'SOUL', 'MARSH', 'VOLCANO', 'EARTH'].map((b) => `heartgold:BADGE_${b}` as Id);
+
+/**
+ * The text banks shared ops read by Platinum's number (vm m1b-ops.ts M1B_BANKS) → HeartGold's bank of the same table
+ * (message_format.c Buffer*). A shared op that reads a bank missing here fails on HeartGold.
+ */
+export const HEARTGOLD_BANKS: Readonly<Record<number, number>> = {
+  12: 15, // ball seal names
+  361: 191, // the field's menu entries (MenuInitStdGmm's bank)
+  13: 16, // ball seal names, plural
+  202: 34, // nature names
+  393: 223, // item names with an article
+  394: 224, // item names, plural
+  413: 238, // species names with an article
+  618: 729, // NPC trainer names
+  619: 730, // trainer class names
+  620: 731, // trainer class names with an article
+  624: 735, // type names
+  647: 750, // move names
+};
+
+/** VAR_PLAYER_STARTER, VAR_0x8000 and VAR_LAST_TALKED: the same numbers in both games. */
+const NATIVE_VARS = { playerStarter: 0x4030, scriptParameter0: 0x8000, lastTalked: 0x800d };
+/** TRAINER_FLAGS_START (0x550 in both games). */
+const TRAINER_FLAGS = 0x550;
+
+const platinumRules = (ns: string): ScriptGame => ({ ns, version: VERSION.platinum, badges: PLATINUM_BADGES, banks: null, pocketNames: null, vars: NATIVE_VARS, trainerFlags: TRAINER_FLAGS, newGame: `${ns}:NEW_GAME` });
+
+/**
+ * The games whose scripts the packs carry, by namespace. The original fixture and demo packs are games on Platinum's
+ * rules (their own namespace, Platinum's numbers). The hidden `heartgold` base (`?heartgold`) is HeartGold's.
+ */
+export const SCRIPT_GAMES: Readonly<Record<string, ScriptGame>> = {
+  platinum: platinumRules('platinum'),
+  fixture: platinumRules('fixture'),
+  demo: platinumRules('demo'),
+  heartgold: {
+    ns: 'heartgold',
+    version: VERSION.heartgold,
+    badges: HEARTGOLD_BADGES,
+    banks: HEARTGOLD_BANKS,
+    // message_format.c BufferPocketName: msg_0226, one per pocket in POCKET_* order.
+    pocketNames: 226,
+    vars: NATIVE_VARS,
+    trainerFlags: TRAINER_FLAGS,
+    newGame: 'heartgold:NEW_GAME',
+  },
+};
+
+/** The profile of a game namespace, or a loud failure. */
+export function scriptGame(ns: string): ScriptGame {
+  const game = SCRIPT_GAMES[ns];
+  if (!game) throw new Error(`no script game ${ns} (contracts SCRIPT_GAMES)`);
+  return game;
+}
+
+/** The game whose numbers a record uses: its namespace's game, else (a mod's record) the base game. */
+export function gameOf(registries: Pick<Registries, 'newGame'>, id: Id): ScriptGame {
+  return SCRIPT_GAMES[nsOf(id)] ?? scriptGame(baseNs(registries));
+}
+
+/**
+ * The profile a label runs with: its own game's when its namespace is a game's, else (a mod's label) the game of the
+ * zone its thread started in (`gameOf`).
+ */
+export function scriptGameOf(registries: Pick<Registries, 'newGame'>, label: Id, zone: Id): ScriptGame {
+  return SCRIPT_GAMES[nsOf(label)] ?? gameOf(registries, zone);
+}
+
+/** A game's new game record: its imported tables. */
+export function gameTables(registries: Pick<Registries, 'newGame'>, game: ScriptGame): NewGame {
+  const record = registries.newGame.get(game.newGame);
+  if (!record) throw new Error(`script game ${game.ns}: no new game record ${game.newGame} (its tables)`);
+  return record;
+}

@@ -2,8 +2,8 @@
  * The Pokédex counts and completion rules (decomp pokedex.c) and the trainer card's stars (trainer_case.c).
  * Headless; the Pokédex itself is packages/menus pokedex.ts.
  */
-import type { Id } from '@opensinnoh/core';
-import type { GameState, Registries, Species } from '@opensinnoh/contracts';
+import { bySource, type Id } from '@opensinnoh/core';
+import { baseNs, type GameState, type Registries, type Species } from '@opensinnoh/contracts';
 import { dexNameOrder, gameLanguage, nameInitial } from './language.ts';
 
 /**
@@ -62,9 +62,9 @@ export function nationalDexCompleted(state: GameState, registries: Registries): 
 const FLAG_GAME_COMPLETED = 2404;
 const FLAG_CONTEST_MASTERS = [2408, 2409, 2410, 2411, 2412];
 
-/** A fixed system flag by its decomp number (`flags` sourceIndex); throws when the packs lack it. */
+/** A fixed system flag by the base game's number (`flags` sourceIndex); throws when the packs lack it. */
 export function systemFlag(state: GameState, registries: Registries, sourceIndex: number): boolean {
-  const flag = [...registries.flags.values()].find((f) => f.sourceIndex === sourceIndex);
+  const flag = bySource(registries.flags, sourceIndex, baseNs(registries));
   if (!flag) throw new Error(`no flag with sourceIndex ${sourceIndex}`);
   return state.flags[flag.id] ?? flag.initial;
 }

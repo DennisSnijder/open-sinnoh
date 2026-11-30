@@ -25,7 +25,8 @@ function setup(bicycle: ReturnType<World['bicycleCheck']> = null) {
     ['ITEM_ESCAPE_ROPE', 21],
     ['ITEM_VS_SEEKER', 15],
   ];
-  for (const [name, fieldUse] of extra) items.push({ ...structuredClone(bike), id: `fixture:${name}`, fieldUse } as Item);
+  // Copies of the bike, each with a number of its own (a number names one record).
+  extra.forEach(([name, fieldUse], i) => items.push({ ...structuredClone(bike), id: `fixture:${name}`, fieldUse, sourceIndex: 900 + i } as Item));
   const town = pack.registries.zones!.find((z) => z.id === 'fixture:TOWN') as unknown as Zone;
   pack.registries.zones!.push({ ...structuredClone(town), id: 'fixture:CAVE', mapType: 'cave', flags: { ...town.flags, escapeRope: true } } as never);
   let use: Id | null = null;

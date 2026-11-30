@@ -10,7 +10,7 @@
  * stirs clockwise and Left counter-clockwise round the pot at a fixed radius, faster with A held.
  */
 import { Prng, type Button, type Id } from '@opensinnoh/core';
-import { takeItem, type InputFrame, type PoffinCookingView, type Ui2dAnimation } from '@opensinnoh/contracts';
+import { baseSequence, takeItem, type InputFrame, type PoffinCookingView, type Ui2dAnimation } from '@opensinnoh/contracts';
 import { addPoffin, addToGameRecord, batterScale, berryFlavors, cookCheck, incrementTrainerScore, poffinLevel, POT_CENTER, POT_SPEED, PoffinCook } from '@opensinnoh/services';
 import { bagScreen } from './bag.ts';
 import { menuSe, type MenuContext } from './context.ts';
@@ -147,7 +147,7 @@ export function cookingScreen(ctx: MenuContext, berry: Id, done: (again: boolean
   const cook = new PoffinCook(rng);
   const berryData = berryFlavors(ctx.registries, berry);
   const se = (n: number) => menuSe(ctx, n);
-  const bgm = ctx.registries.sequences.get(`${t.ns}:SEQ_KINOMI1` as Id)?.id ?? [...ctx.registries.sequences.values()].find((s) => s.sourceIndex === BGM_COOKING)?.id;
+  const bgm = ctx.registries.sequences.get(`${t.ns}:SEQ_KINOMI1` as Id)?.id ?? baseSequence(ctx.registries, BGM_COOKING);
   if (bgm) ctx.host.sound?.playBgm(bgm);
 
   const lengths = {

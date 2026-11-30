@@ -3,9 +3,10 @@
  * model's `Dex`, and the deterministic Pokémon of replay setup lines and save migrations. The VM, the
  * game and the app use these, so they agree on the rules.
  */
-import { addItem, bagCount, canAddItem, createPokemon, dayPeriod, Dex, ENGLISH, GERMAN, heal, isNight, monGender, PARTY_SIZE, Prng, randomIvs, randomPid, removeItem, type BagPocket, type ClockTime, type EvolutionTrigger, type Id, type Pokemon, type Stats } from '@opensinnoh/core';
+import { addItem, bagCount, bySource, canAddItem, createPokemon, dayPeriod, Dex, ENGLISH, GERMAN, heal, isNight, monGender, PARTY_SIZE, Prng, randomIvs, randomPid, removeItem, type BagPocket, type ClockTime, type EvolutionTrigger, type Id, type Pokemon, type Stats } from '@opensinnoh/core';
 import type { NewGame } from './records.ts';
 import type { Registries } from './runtime.ts';
+import { baseNs, sharedRecord } from './script-games.ts';
 import { HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, ROAMING_SLOTS, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, type GameState, type HallOfFameMon, type MysteryGiftId, type RoamerState, type SeenForm } from './state.ts';
 
 const dexes = new WeakMap<Registries, Dex>();
@@ -222,15 +223,16 @@ const DEV_REGIGIGAS_LEVEL = 100;
 /** Decomp VAR_SHAYMIN_EVENT_STATE (`vars` sourceIndex): Oak's Letter's gift sets it to 1 when 0 (InitShayminEvent). */
 const SHAYMIN_EVENT_STATE_VAR = 0x4057;
 
-function bySource<T extends { id: Id; sourceIndex?: number }>(records: ReadonlyMap<Id, T>, n: number, what: string): T {
-  const r = [...records.values()].find((x) => x.sourceIndex === n);
-  if (!r) throw new Error(`mystery gift: no ${what} ${n}`);
+/** A var of the base game by its number. */
+function baseVar(registries: Registries, n: number) {
+  const r = bySource(registries.vars, n, baseNs(registries));
+  if (!r) throw new Error(`mystery gift: no var ${n}`);
   return r;
 }
 
 /** The fateful Regigigas the `regigigas` gift (and the dev flag) gives: deterministic, as replay setup Pokémon. */
 function fatefulRegigigas(state: GameState, registries: Registries): Pokemon {
-  const species = bySource(registries.species, SPECIES_REGIGIGAS, 'species').id;
+  const species = sharedRecord(registries.species, SPECIES_REGIGIGAS, 'species').id;
   const mon = setupPokemon(state, registries, state.party.length, species, DEV_REGIGIGAS_LEVEL);
   mon.fatefulEncounter = true;
   return mon;
@@ -238,10 +240,10 @@ function fatefulRegigigas(state: GameState, registries: Registries): Pokemon {
 
 /** Decomp SystemVars_SetDistributionEventMagic, and InitShayminEvent's VAR_SHAYMIN_EVENT_STATE 0 → 1. */
 function setDistributionEvent(state: GameState, registries: Registries, event: number): void {
-  const v = bySource(registries.vars, DISTRIBUTION_EVENT_VAR + event, 'var');
+  const v = baseVar(registries, DISTRIBUTION_EVENT_VAR + event);
   state.vars[v.id] = DISTRIBUTION_EVENT_MAGIC[event]!;
   if (event === DEV_EVENTS.shaymin.event) {
-    const shaymin = bySource(registries.vars, SHAYMIN_EVENT_STATE_VAR, 'var');
+    const shaymin = baseVar(registries, SHAYMIN_EVENT_STATE_VAR);
     if ((state.vars[shaymin.id] ?? shaymin.initial) === 0) state.vars[shaymin.id] = 1;
   }
 }
@@ -255,7 +257,7 @@ function setDistributionEvent(state: GameState, registries: Registries, event: n
 export function grantDevEvent(state: GameState, registries: Registries, event: DevEvent): void {
   const def = DEV_EVENTS[event];
   if (def) {
-    const item = bySource(registries.items, def.item, 'item').id;
+    const item = sharedRecord(registries.items, def.item, 'item').id;
     if (itemCount(state, item) === 0 && !giveItem(state, registries, item, 1)) throw new Error(`grantDevEvent: ${item} does not fit the bag`);
     setDistributionEvent(state, registries, def.event);
     return;
@@ -309,7 +311,7 @@ export const MYSTERY_GIFT_TEXT: Readonly<Record<number, Readonly<Record<MysteryG
 /** Decomp CanReceiveMemberCard and the other key items (Bag_CanFitItem), CanReceivePokemon (a free party slot). */
 export function canReceiveMysteryGift(state: GameState, registries: Registries, gift: MysteryGiftId): boolean {
   const def = DEV_EVENTS[gift];
-  if (def) return canGiveItem(state, registries, bySource(registries.items, def.item, 'item').id, 1);
+  if (def) return canGiveItem(state, registries, sharedRecord(registries.items, def.item, 'item').id, 1);
   return state.party.length < PARTY_SIZE;
 }
 
@@ -322,7 +324,7 @@ export function giveMysteryGift(state: GameState, registries: Registries, gift: 
   if (!canReceiveMysteryGift(state, registries, gift)) throw new Error(`giveMysteryGift: no room for ${gift}`);
   const def = DEV_EVENTS[gift];
   if (def) {
-    giveItem(state, registries, bySource(registries.items, def.item, 'item').id, 1);
+    giveItem(state, registries, sharedRecord(registries.items, def.item, 'item').id, 1);
     setDistributionEvent(state, registries, def.event);
     return;
   }

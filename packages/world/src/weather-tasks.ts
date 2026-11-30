@@ -1,3 +1,4 @@
+import { ownNumber, hasNumber } from '@opensinnoh/core';
 import { WEATHER_LOAD_TICKS, weatherFadeTicks, type Weather } from '@opensinnoh/contracts';
 import type { FieldSound } from './sound.ts';
 
@@ -29,7 +30,11 @@ export class WeatherTasks {
   private loads = -1;
   private field = false;
 
-  constructor(private readonly sound: FieldSound) {}
+  /** `base`: the base game's namespace, whose weather numbers the tasks know. */
+  constructor(
+    private readonly sound: FieldSound,
+    private readonly base: string,
+  ) {}
 
   /** One tick with the state's weather and the map load count; `field`: the field map is up (no battle or menu app). */
   step(weather: Weather, loads: number, field: boolean): void {
@@ -76,12 +81,13 @@ export class WeatherTasks {
 
   private start(weather: Weather): void {
     this.shown = weather;
-    const loop = LOOPS[weather.sourceIndex ?? -1];
+    // The weather tasks are the base game's, by its weather numbers.
+    const loop = LOOPS[ownNumber(weather, this.base) ?? -1];
     if (loop) {
       this.sound.playNamed(loop);
       this.loop = loop;
     }
-    if (weather.sourceIndex === THUNDERSTORM) this.lightning = new Lightning();
+    if (hasNumber(weather, THUNDERSTORM, this.base)) this.lightning = new Lightning();
   }
 
   /** The fade out's start: the loop stops, the lightning ends. */

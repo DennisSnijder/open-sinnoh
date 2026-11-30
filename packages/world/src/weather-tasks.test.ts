@@ -14,7 +14,7 @@ const SAND = weather(10);
 function tasks() {
   const sent: string[] = [];
   const sound = { playNamed: (n: string) => void sent.push(`play ${n}`), stopNamed: (n: string) => void sent.push(`stop ${n}`) } as unknown as FieldSound;
-  return { w: new WeatherTasks(sound), sent };
+  return { w: new WeatherTasks(sound, 't'), sent };
 }
 
 describe('weather tasks (ov5_021D5EB8.c)', () => {

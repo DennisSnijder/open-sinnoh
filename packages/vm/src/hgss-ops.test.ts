@@ -1,28 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
 import type { Registries } from '@opensinnoh/contracts';
-import { Driver, loadFixture, newState, testMon } from './test-support.ts';
+import { Driver, loadFixture, newState, replaceByNumber, testMon } from './test-support.ts';
 
 const LOCAL_BANK = 900;
 
 /** The fixture's registries with a local text bank (LOCAL_BANK: Rest, Stay) for the touch screen's menu. */
 function registries(fixture: ReturnType<typeof loadFixture>): Registries {
   const out: Record<string, Map<Id, unknown>> = Object.fromEntries(Object.entries(fixture.registries).map(([k, m]) => [k, new Map(m as Map<Id, unknown>)]));
-  out.textBanks!.set('test:LOCAL' as Id, { id: 'test:LOCAL', sourceIndex: LOCAL_BANK, messages: ['test:Rest', 'test:Stay'] });
-  out.texts!.set('test:Rest' as Id, { id: 'test:Rest', text: 'Rest' });
-  out.texts!.set('test:Stay' as Id, { id: 'test:Stay', text: 'Stay' });
+  out.textBanks!.set('fixture:LOCAL' as Id, { id: 'fixture:LOCAL', sourceIndex: LOCAL_BANK, messages: ['fixture:Rest', 'fixture:Stay'] });
+  out.texts!.set('fixture:Rest' as Id, { id: 'fixture:Rest', text: 'Rest' });
+  out.texts!.set('fixture:Stay' as Id, { id: 'fixture:Stay', text: 'Stay' });
+  replaceByNumber(out, fixture.registries);
   return out as unknown as Registries;
 }
 
-/** A driver running `body` as the script `test:S` over the fixture. */
+/** A driver running `body` as the script `fixture:S` over the fixture. */
 function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = () => {}) {
   const fixture = loadFixture();
-  const ir = parseIR(['test:S::', ...body.map((l) => `  ${l}`), '  end', ''].join('\n'));
+  const ir = parseIR(['fixture:S::', ...body.map((l) => `  ${l}`), '  end', ''].join('\n'));
   const labels = new Map([...fixture.labels, ...Object.entries(ir.labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
   const state = newState();
   edit(state);
   const d = new Driver(registries(fixture), labels, state);
-  d.vm.start({ label: 'test:S' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
+  d.vm.start({ label: 'fixture:S' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
   return d;
 }
 

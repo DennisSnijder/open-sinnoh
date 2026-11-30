@@ -1,4 +1,3 @@
-import { newGameRecord } from '@opensinnoh/contracts';
 import { SpearFieldEffects } from './spear-field.ts';
 import { SpearPillarApplication } from './spear-app.ts';
 /**
@@ -79,7 +78,7 @@ export function sceneHandlers(r: Runner): Record<string, Handler> {
     effect = null; update = null; r.field.setStoryScene(null);
   };
   const data = () => {
-    const d = newGameRecord(r.registries).spearPillar;
+    const d = r.tables().spearPillar;
     if (!d) throw new Error('Spear Pillar scene assets missing');
     return d;
   };

@@ -4,7 +4,7 @@
  * ScrCmd_StartGreatMarshLookout; scrcmd_tv_broadcast.c ScrCmd_GetCurrentSafariGameCaughtNum). Names and behaviour only.
  */
 import { JOURNAL_EVENT, journalEvent } from '@opensinnoh/contracts';
-import { newGameRecord, saveTvSegment } from '@opensinnoh/contracts';
+import { saveTvSegment } from '@opensinnoh/contracts';
 import type { Handler, Runner } from './runner.ts';
 
 /** Decomp SAFARI_GAME_ACTIVE / SAFARI_GAME_INACTIVE. */
@@ -17,7 +17,7 @@ export const GREAT_MARSH_TRAM = { atLocation: 5, notAtLocation: 6, call: 3, ride
 
 export function safariHandlers(r: Runner): Record<string, Handler> {
   const marsh = () => {
-    const g = newGameRecord(r.registries).greatMarsh;
+    const g = r.tables().greatMarsh;
     if (!g) throw new Error('safari: the packs have no Great Marsh (NewGame.greatMarsh)');
     return g;
   };

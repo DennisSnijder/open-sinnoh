@@ -3,7 +3,6 @@
  * features (`FieldHost.initMapFeatures`, the Eterna clock task). Names and behaviour follow the decomp
  * handlers (scrcmd.c); 'continue' where they return FALSE, 'yield' where they return TRUE.
  */
-import { newGameRecord } from '@opensinnoh/contracts';
 import type { TextPrinter } from '@opensinnoh/text';
 import type { Handler, Runner } from './runner.ts';
 
@@ -50,7 +49,7 @@ export function gymHandlers(r: Runner): Record<string, Handler> {
      */
     advance_eterna_gym_clock: (t, c) => {
       if (!r.field.advanceEternaGymClock()) return 'yield';
-      const text = newGameRecord(r.registries).gyms?.eterna.message;
+      const text = r.tables().gyms?.eterna.message;
       if (!text) throw new Error('advance_eterna_gym_clock: NewGame.gyms has no Eterna Gym message');
       let printer: TextPrinter | null = null;
       let printed = false;

@@ -8,7 +8,9 @@ export function fieldPack(): PackData {
   const records = <K extends keyof RegistryTypes>(key: K) => (p.registries[key] ??= []) as unknown as RegistryTypes[K][];
   for (const n of Object.values(FIELD_VARS)) records('vars').push({ id: f(`FIELD_${n}`), sourceIndex: n, initial: 0, scope: 'saved' });
   for (const n of [SEEKER_USED, 2431, 2432, 2433, 2434, 2435, 2739, 1360 + 700, 1360 + 701, 1360 + 702, 1360 + 703]) records('flags').push({ id: f(`FIELD_FLAG_${n}`), sourceIndex: n, initial: false, scope: 'saved' });
-  const bike = records('items').find((i) => i.fieldUse === 4)!;
+  // The field items are the bike's copies without its number (items share one numbering).
+  const bike = { ...records('items').find((i) => i.fieldUse === 4)! };
+  delete bike.sourceIndex;
   for (const [name, fieldUse] of [['SEEKER', 15], ['OLD', 16], ['GOOD', 17], ['SUPER', 18], ['ROPE', 21]] as const) records('items').push({ ...bike, id: f(name), fieldUse, pocket: fieldUse === 21 ? 'items' : bike.pocket } as Item);
   const tr = records('trainers')[0]!;
   for (const n of [700, 701, 702, 703]) records('trainers').push({ ...tr, id: f(`TRAINER_${n}`), sourceIndex: n, rematches: n === 700 ? [f('TRAINER_700'), null, f('TRAINER_701'), f('TRAINER_702'), null, f('TRAINER_703')] : undefined } as Trainer);

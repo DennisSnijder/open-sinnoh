@@ -11,8 +11,8 @@
  * Pokémon pops up on its white disc with its name and type; the message window asks the DS's question.
  * See docs/research/starter-choice.md.
  */
-import type { Id } from '@opensinnoh/core';
-import { choiceRects, type AssetSource, type LoadedFont, type PanelView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
+import { bySource, type Id } from '@opensinnoh/core';
+import { baseNs, choiceRects, type AssetSource, type LoadedFont, type PanelView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { drawText } from '@opensinnoh/text';
 import type { InputState } from '../input.ts';
 import { starterLayout, type Rect, type StarterLayout } from './layout.ts';
@@ -246,7 +246,7 @@ export class StarterScene {
       if (!s) throw new Error(`starter scene: no ui2d sheet ${ns}:ui2d/choose_starter/${name}`);
       return s;
     };
-    const bank = [...registries.textBanks.values()].find((b) => b.sourceIndex === CHOOSE_STARTER_BANK);
+    const bank = bySource(registries.textBanks, CHOOSE_STARTER_BANK, baseNs(registries));
     if (!bank) throw new Error(`starter scene: no text bank ${CHOOSE_STARTER_BANK}`);
     const message = (i: number) => {
       const text = registries.texts.get(bank.messages[i]!)?.text;

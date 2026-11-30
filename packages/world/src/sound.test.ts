@@ -134,13 +134,13 @@ it('rejects overlapping Waterfall before starting another HM presenter', () => {
 
 it('named sounds resolve by the bare SDAT name (SEQ_SE_DP_TELE2, the warp panel); a missing one is logged, not played', () => {
   const blip = registries.sequences.get(f('SEQ_SE_BLIP'))!;
-  const tele = { ...blip, id: 'platinum:SEQ_SE_DP_TELE2' as Id };
+  const tele = { ...blip, id: 'fixture:SEQ_SE_DP_TELE2' as Id };
   const played: Id[] = [];
   const stubs: string[] = [];
   const audio = { playSe: (id: Id) => void played.push(id), sePlaying: () => false } as unknown as AudioHost;
   const sound = new FieldSound(audio, { ...registries, sequences: new Map([...registries.sequences, [tele.id, tele]]) }, { stub: (key) => void stubs.push(key) });
   sound.playNamed('SEQ_SE_DP_TELE2');
   sound.playNamed('SEQ_SE_DP_TELE2_sseq');
-  expect(played).toEqual(['platinum:SEQ_SE_DP_TELE2']);
+  expect(played).toEqual(['fixture:SEQ_SE_DP_TELE2']);
   expect(stubs).toEqual(['audio:sequence-missing']);
 });

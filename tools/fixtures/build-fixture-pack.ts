@@ -704,8 +704,6 @@ const data = {
     { id: id('VAR_MSG_PRE'), sourceIndex: 0x8000, initial: 0, scope: 'temp' },
     { id: id('VAR_MSG_POST'), sourceIndex: 0x8001, initial: 0, scope: 'temp' },
     { id: id('VAR_MSG_FEW'), sourceIndex: 0x8002, initial: 0, scope: 'temp' },
-    { id: id('VAR_TRAINER_0'), sourceIndex: 0x8004, initial: 0, scope: 'temp' },
-    { id: id('VAR_TRAINER_1'), sourceIndex: 0x8005, initial: 0, scope: 'temp' },
     { id: id('VAR_0x8004'), sourceIndex: 0x8004, initial: 0, scope: 'temp' },
     { id: id('VAR_0x8005'), sourceIndex: 0x8005, initial: 0, scope: 'temp' },
     { id: id('VAR_0x8006'), sourceIndex: 0x8006, initial: 0, scope: 'temp' },
@@ -1432,8 +1430,8 @@ fixture:Trainer_Picnicker::
 fixture:Battles_Trainer::
   lock_all
   face_player
-  get_trainer_id var(fixture:VAR_TRAINER_0)
-  check_trainer_flag var(fixture:VAR_TRAINER_0)
+  get_trainer_id var(fixture:VAR_0x8004)
+  check_trainer_flag var(fixture:VAR_0x8004)
   go_to_if "eq", label(fixture:Battles_PostBattle)
   check_is_trainer_double_battle var(fixture:VAR_RESULT)
   compare_var_to_value var(fixture:VAR_RESULT), 1
@@ -1444,22 +1442,22 @@ fixture:Battles_Trainer::
   go_to label(fixture:Battles_Encounter)
 
 fixture:Battles_Encounter::
-  play_trainer_encounter_bgm var(fixture:VAR_TRAINER_0)
+  play_trainer_encounter_bgm var(fixture:VAR_0x8004)
   open_message
   get_trainer_message_types var(fixture:VAR_MSG_PRE), var(fixture:VAR_MSG_POST), var(fixture:VAR_MSG_FEW)
-  print_trainer_dialogue var(fixture:VAR_TRAINER_0), var(fixture:VAR_MSG_PRE)
+  print_trainer_dialogue var(fixture:VAR_0x8004), var(fixture:VAR_MSG_PRE)
   close_message
   set_move_code_for_facing_direction
-  start_trainer_battle var(fixture:VAR_TRAINER_0), 0
+  start_trainer_battle var(fixture:VAR_0x8004), 0
   check_won_battle var(fixture:VAR_RESULT)
-  set_trainer_flag var(fixture:VAR_TRAINER_0)
+  set_trainer_flag var(fixture:VAR_0x8004)
   release_all
   end
 
 fixture:Battles_PostBattle::
   open_message
   get_trainer_message_types var(fixture:VAR_MSG_PRE), var(fixture:VAR_MSG_POST), var(fixture:VAR_MSG_FEW)
-  print_trainer_dialogue var(fixture:VAR_TRAINER_0), var(fixture:VAR_MSG_POST)
+  print_trainer_dialogue var(fixture:VAR_0x8004), var(fixture:VAR_MSG_POST)
   wait_button
   close_message
   release_all
@@ -1468,7 +1466,7 @@ fixture:Battles_PostBattle::
 fixture:Battles_NotEnough::
   open_message
   get_trainer_message_types var(fixture:VAR_MSG_PRE), var(fixture:VAR_MSG_POST), var(fixture:VAR_MSG_FEW)
-  print_trainer_dialogue var(fixture:VAR_TRAINER_0), var(fixture:VAR_MSG_FEW)
+  print_trainer_dialogue var(fixture:VAR_0x8004), var(fixture:VAR_MSG_FEW)
   wait_ab_press
   close_message
   release_all
@@ -1482,53 +1480,53 @@ fixture:Battles_ApproachingTrainer::
   go_to_if "eq", label(fixture:Battles_ApproachDouble)
   compare_var_to_value var(fixture:VAR_RESULT), 2
   go_to_if "eq", label(fixture:Battles_ApproachTwo)
-  get_approaching_trainer_id 0, var(fixture:VAR_TRAINER_0)
-  play_trainer_encounter_bgm var(fixture:VAR_TRAINER_0)
+  get_approaching_trainer_id 0, var(fixture:VAR_0x8004)
+  play_trainer_encounter_bgm var(fixture:VAR_0x8004)
   start_approaching_trainer_task 0
   call label(fixture:Battles_WaitApproach0)
   open_message
-  print_trainer_dialogue var(fixture:VAR_TRAINER_0), 0
+  print_trainer_dialogue var(fixture:VAR_0x8004), 0
   close_message
-  start_trainer_battle var(fixture:VAR_TRAINER_0), 0
+  start_trainer_battle var(fixture:VAR_0x8004), 0
   check_won_battle var(fixture:VAR_RESULT)
-  set_trainer_flag var(fixture:VAR_TRAINER_0)
+  set_trainer_flag var(fixture:VAR_0x8004)
   release_all
   end
 
 fixture:Battles_ApproachDouble::
-  get_approaching_trainer_id 0, var(fixture:VAR_TRAINER_0)
-  play_trainer_encounter_bgm var(fixture:VAR_TRAINER_0)
+  get_approaching_trainer_id 0, var(fixture:VAR_0x8004)
+  play_trainer_encounter_bgm var(fixture:VAR_0x8004)
   start_approaching_trainer_task 0
   start_approaching_trainer_task 1
   call label(fixture:Battles_WaitApproach0)
   call label(fixture:Battles_WaitApproach1)
   open_message
-  print_trainer_dialogue var(fixture:VAR_TRAINER_0), 3
+  print_trainer_dialogue var(fixture:VAR_0x8004), 3
   close_message
-  start_trainer_battle var(fixture:VAR_TRAINER_0), 0
+  start_trainer_battle var(fixture:VAR_0x8004), 0
   check_won_battle var(fixture:VAR_RESULT)
-  set_trainer_flag var(fixture:VAR_TRAINER_0)
+  set_trainer_flag var(fixture:VAR_0x8004)
   release_all
   end
 
 fixture:Battles_ApproachTwo::
-  get_approaching_trainer_id 0, var(fixture:VAR_TRAINER_0)
-  play_trainer_encounter_bgm var(fixture:VAR_TRAINER_0)
+  get_approaching_trainer_id 0, var(fixture:VAR_0x8004)
+  play_trainer_encounter_bgm var(fixture:VAR_0x8004)
   start_approaching_trainer_task 0
   call label(fixture:Battles_WaitApproach0)
   open_message
-  print_trainer_dialogue var(fixture:VAR_TRAINER_0), 0
+  print_trainer_dialogue var(fixture:VAR_0x8004), 0
   close_message
   start_approaching_trainer_task 1
   call label(fixture:Battles_WaitApproach1)
-  get_approaching_trainer_id 1, var(fixture:VAR_TRAINER_1)
+  get_approaching_trainer_id 1, var(fixture:VAR_0x8005)
   open_message
-  print_trainer_dialogue var(fixture:VAR_TRAINER_1), 0
+  print_trainer_dialogue var(fixture:VAR_0x8005), 0
   close_message
-  start_trainer_battle var(fixture:VAR_TRAINER_0), var(fixture:VAR_TRAINER_1)
+  start_trainer_battle var(fixture:VAR_0x8004), var(fixture:VAR_0x8005)
   check_won_battle var(fixture:VAR_RESULT)
-  set_trainer_flag var(fixture:VAR_TRAINER_0)
-  set_trainer_flag var(fixture:VAR_TRAINER_1)
+  set_trainer_flag var(fixture:VAR_0x8004)
+  set_trainer_flag var(fixture:VAR_0x8005)
   release_all
   end
 

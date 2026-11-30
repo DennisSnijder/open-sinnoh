@@ -14,7 +14,7 @@
  * Poké Ball's fade until the flash, where the DS shows both; the TV programme after the intro (RowanIntroTv) is not
  * played. The naming keyboard is the in-game one; OK with nothing entered keeps the default name.
  */
-import type { AppMessage, AudioHost, InputFrame, Registries, RowanIntroView, StubLog } from '@opensinnoh/contracts';
+import { baseSequence, type AppMessage, type AudioHost, type InputFrame, type Registries, type RowanIntroView, type StubLog } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { plainMarkup, TextPrinter, toPrintOps } from '@opensinnoh/text';
 import { namingScreen } from './naming.ts';
@@ -117,9 +117,8 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
   const text = new MenuText(o.registries, INTRO_TEXT);
   const markup = (name: string) => o.registries.texts.get(text.id(P + name))!.text;
   const label = (name: string) => plainText(markup(name));
-  const bySource = new Map([...o.registries.sequences.values()].flatMap((s) => (s.sourceIndex === undefined ? [] : [[s.sourceIndex, s.id] as const])));
   const sequence = (n: number): Id | null => {
-    const id = bySource.get(n) ?? null;
+    const id = baseSequence(o.registries, n) ?? null;
     if (!id) o.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs: not played`);
     return id;
   };

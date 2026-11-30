@@ -41,8 +41,6 @@ export const FIELD_MOVE_FUNC = { clear: 0, set: 1, check: 2 } as const;
 export const FIELD_MOVE_FLAGS = { strength: 2402, flash: 2426, defog: 2427 } as const;
 /** Decomp OVERWORLD_WEATHER_CLEAR (`weathers` sourceIndex). */
 const WEATHER_CLEAR = 0;
-/** Decomp GAME_VERSION = VERSION_PLATINUM. */
-export const VERSION_PLATINUM = 12;
 /** Decomp VAR_HIDDEN_LOCATION_FULL_MOON_ISLAND (`vars` sourceIndex); the next three are New Moon, Spring Path, Seabreak Path. */
 const VAR_HIDDEN_LOCATION_FIRST = 0x4036;
 /** Decomp sHiddenLocationMagicNumbers (system_vars.c), by enum HiddenLocation. */
@@ -306,7 +304,7 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
 
     // ---------------------------------------------------------------- system
     set_flag_from_var: (t, _c, a) => (r.setFlag(r.source('flags', r.getVar(t, r.ref(a[0], 'var')))!, true), 'continue'),
-    get_game_version: (t, _c, a) => (dest(t, a[0], VERSION_PLATINUM), 'continue'),
+    get_game_version: (t, _c, a) => (dest(t, a[0], r.game.version), 'continue'),
     // Decomp ScrCmd_CheckHeapMemory asserts on heap use (debug); nothing to do.
     check_heap_memory: () => 'continue',
     dummy316: () => 'yield',

@@ -1,8 +1,8 @@
 /** Test helpers: fixture pack registries, a fake FieldHost and an input driver. Not used at runtime. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUTTONS, DEFAULT_CLOCK, emptyDaycare, loadPacks, readPackFolder, type Button, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
-import { newPoketchState, newRoamerState, REGISTRIES, setupPokemon, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
+import { BUTTONS, DEFAULT_CLOCK, emptyDaycare, loadPacks, nsOf, readPackFolder, type Button, type ClockTime, type Id, type Numbered, type Pokemon } from '@opensinnoh/core';
+import { newPoketchState, newRoamerState, REGISTRIES, SHARED_NUMBERS, setupPokemon, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
 import type { AudioHost, BattleLogEntry, BattleRequest, BattleResult, Facing, FieldHost, GameState, InputFrame, Labels, PlayerPosition, Registries, ScriptRunner, StubLog } from '@opensinnoh/contracts';
 import { createScriptRunner } from './runner.ts';
 import { TEXT_SPEED } from '@opensinnoh/text';
@@ -16,6 +16,28 @@ export function loadFixture(): { registries: Registries; labels: Labels } {
   // loadPacks omits empty registries; the game adds empty maps (as here).
   const registries = Object.fromEntries(REGISTRIES.map((r) => [r, loaded.registries[r] ?? new Map()]));
   return { registries: registries as unknown as Registries, labels };
+}
+
+/**
+ * Test records that stand in for a base record by number replace the base's record with that number (numbers are unique
+ * per namespace, and in one numbering for species, moves, items and the like): the base's own records (still the
+ * objects of `base`) that share a number with an added record are dropped.
+ */
+export function replaceByNumber(out: Record<string, Map<Id, unknown>>, base: Registries): void {
+  for (const [name, records] of Object.entries(out)) {
+    const own = (base as unknown as Record<string, ReadonlyMap<Id, unknown>>)[name];
+    const shared = (SHARED_NUMBERS as readonly string[]).includes(name);
+    const byKey = new Map<string, Numbered[]>();
+    for (const r of records.values() as Iterable<Numbered>) {
+      if (r.sourceIndex === undefined) continue;
+      const key = shared ? `${r.sourceIndex}` : `${nsOf(r.id)}/${r.archive ?? ''}/${r.sourceIndex}`;
+      byKey.set(key, [...(byKey.get(key) ?? []), r]);
+    }
+    for (const same of byKey.values()) {
+      if (same.length < 2) continue;
+      for (const r of same) if (own?.get(r.id) === r) records.delete(r.id);
+    }
+  }
 }
 
 /** A Pokémon of the given registries (contracts `setupPokemon` on a fresh test state, slot 0). */

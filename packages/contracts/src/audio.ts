@@ -11,9 +11,10 @@
  * sound data procedural: sequences are SSEQ bytecode, banks are instrument tables, wave archives are
  * the SWAR samples (PCM8/PCM16/IMA-ADPCM). Nothing is pre-rendered.
  */
-import type { Id } from '@opensinnoh/core';
+import { nsOf, type Id } from '@opensinnoh/core';
 import type { AssetRef } from './records.ts';
 import type { Registries } from './runtime.ts';
+import { baseNs } from './script-games.ts';
 
 const engineSounds = new WeakMap<Registries, { table: Record<string, Id> | null; bySource: Map<number, Id>; byName: Map<string, Id> }>();
 
@@ -22,8 +23,8 @@ const engineSounds = new WeakMap<Registries, { table: Record<string, Id> | null;
  * battle and title sounds; not a script's or an animation's operand, which are the base's own numbers: `sourceIndex`).
  * A base with a `NewGame.sounds` table answers a number from it (`role` first, when given and in the table: a sound the
  * base plays where Platinum plays that number, as HeartGold's start menu closing with its own cancel), and a name from
- * it or else by the base's own sequence of that name; without a table, the sequence whose `sourceIndex` is the number,
- * or whose id ends in the name. Undefined when the packs have none.
+ * it or else by the base's own sequence of that name; without a table, the base's sequence whose `sourceIndex` is the
+ * number, or whose id ends in the name. Undefined when the packs have none.
  */
 export function engineSequence(registries: Registries, sound: number | string, role?: string): Id | undefined {
   let e = engineSounds.get(registries);
@@ -31,7 +32,9 @@ export function engineSequence(registries: Registries, sound: number | string, r
     const tables = [...registries.newGame.values()].flatMap((g) => (g.sounds ? [g.sounds] : []));
     const bySource = new Map<number, Id>();
     const byName = new Map<string, Id>();
+    const base = baseNs(registries);
     for (const s of registries.sequences.values()) {
+      if (nsOf(s.id) !== base) continue;
       if (s.sourceIndex !== undefined) bySource.set(s.sourceIndex, s.id);
       const name = s.id.slice(s.id.indexOf(':') + 1);
       if (!byName.has(name)) byName.set(name, s.id);

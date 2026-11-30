@@ -4,8 +4,8 @@
  * the theme, judges and rivals, the condition score, the final scoring and placement, and the rewards. Pure rules over
  * `GameState` and `ContestTables`; the VM and the contest app call them. Independent implementation.
  */
-import { CONTEST_COMPETITION, CONTEST_ENTRANTS, CONTEST_TYPES, dexOf, markSeen, seenFormOf, tvRibbon, type ContestEntrant, type ContestOpponent, type ContestRawScores, type ContestResult, type ContestSession, type ContestTables, type FashionCase, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
-import { createPokemon, MAX_FRIENDSHIP, type ConditionName, type Id, type Pokemon } from '@opensinnoh/core';
+import { baseNs, CONTEST_COMPETITION, CONTEST_ENTRANTS, CONTEST_TYPES, dexOf, markSeen, seenFormOf, tvRibbon, type ContestEntrant, type ContestOpponent, type ContestRawScores, type ContestResult, type ContestSession, type ContestTables, type FashionCase, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
+import { bySource as coreBySource, createPokemon, MAX_FRIENDSHIP, type ConditionName, type Id, type Pokemon } from '@opensinnoh/core';
 import { canFitAccessory } from './fashion.ts';
 import { bySource } from './forms.ts';
 import { addToGameRecord, incrementTrainerScore } from './score.ts';
@@ -395,7 +395,7 @@ export function endContest(state: GameState, registries: Registries, session: Co
 }
 
 function setFlagBySource(state: GameState, registries: Registries, sourceIndex: number): void {
-  const flag = [...registries.flags.values()].find((f) => f.sourceIndex === sourceIndex);
+  const flag = coreBySource(registries.flags, sourceIndex, baseNs(registries));
   if (!flag) throw new Error(`no flag with sourceIndex ${sourceIndex}`);
   state.flags[flag.id] = true;
 }

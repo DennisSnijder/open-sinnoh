@@ -10615,18 +10615,6 @@
    "scope": "temp"
   },
   {
-   "id": "fixture:VAR_TRAINER_0",
-   "sourceIndex": 32772,
-   "initial": 0,
-   "scope": "temp"
-  },
-  {
-   "id": "fixture:VAR_TRAINER_1",
-   "sourceIndex": 32773,
-   "initial": 0,
-   "scope": "temp"
-  },
-  {
    "id": "fixture:VAR_0x8004",
    "sourceIndex": 32772,
    "initial": 0,

@@ -32,64 +32,8 @@
  * Not yet (logged when hit or refused): the protocol lines with no message mapped.
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import {
-  addExp,
-  bagCount,
-  medicineEffect,
-  PARTY_SIZE,
-  removeItem,
-  type Bag,
-  type Button,
-  calcStats,
-  createPokemon,
-  createRandomPokemon,
-  ENGLISH,
-  shinyPid,
-  createTrainerPokemon,
-  expGain,
-  expShares,
-  gainEvs,
-  isShiny,
-  maxPp,
-  monGender,
-  Prng,
-  randomIvs,
-  rollWildHeldItem,
-  setMoveSlot,
-  type Dex,
-  type Id,
-  type Pokemon,
-  type StatusCondition,
-} from '@opensinnoh/core';
-import {
-  dexOf,
-  isWildKind,
-  MONEY_MAX,
-  newGameRecord,
-  trainerCapsule,
-  type Battle,
-  type BattleChoice,
-  type BattleDeps,
-  type BattleOwner,
-  type BattleTopology,
-  type BattleMoveView,
-  type BattleOutcome,
-  type BattlePrompt,
-  type BattleResult,
-  type BattlerView,
-  type BattleSetup,
-  type BattleView,
-  type CreateBattle,
-  type AppRequest,
-  type AppResult,
-  type BattleAnimation,
-  type InputFrame,
-  type Item,
-  type Move,
-  type ParticleSystem,
-  type Trainer,
-  pokeBallOf,
-} from '@opensinnoh/contracts';
+import { bySharedSource, bySource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
+import { baseNs, dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type ParticleSystem, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { canEscape, EXP_PIXELS, gaugeFrame, gaugeTemp, HP_PIXELS, levelUpFriendship, moneyPenalty, prizeMoney } from './formulas.ts';
 import { ballModifier, CAUGHT, catchShakes, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who, type WhoPair } from './messages.ts';
@@ -1266,7 +1210,8 @@ class BattleController implements Battle {
 
   /** A `ball_particle.narc` system record. */
   private ballParticles(member: number): ParticleSystem {
-    for (const p of this.deps.registries.particleSystems.values()) if (p.archive === 'ball' && p.sourceIndex === member) return p;
+    const p = bySource(this.deps.registries.particleSystems, member, baseNs(this.deps.registries), 'ball');
+    if (p) return p;
     throw new Error(`battle: no ball_particle system ${member} in the packs`);
   }
 
@@ -1973,7 +1918,7 @@ class BattleController implements Battle {
    * on the active Pokémon. The AI already took the item from its list.
    */
   private *foeItem(user: Side, itemNumber: number, category: number): Tick {
-    const item = [...this.deps.registries.items.values()].find((i) => i.sourceIndex === itemNumber);
+    const item = bySharedSource(this.deps.registries.items, itemNumber);
     if (!item) throw new Error(`battle: the trainer AI used item ${itemNumber}, which no pack has`);
     yield* this.say(this.text.get('TrUsedOneItem', [...this.trainerVars(this.trainers[user.id]!), item.name]));
     const sim = this.activeSim(this.teams[user.id]!);

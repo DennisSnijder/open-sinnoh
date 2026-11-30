@@ -343,8 +343,8 @@ test:Refs::
   start_trainer_battle trainer(fixture:TRAINER_HIKER), 0
   start_trainer_battle trainer(fixture:TRAINER_PAIR_A), trainer(fixture:TRAINER_PAIR_B)
   start_trainer_battle 2, 0
-  set_var_from_value var(fixture:VAR_TRAINER_0), 2
-  start_trainer_battle var(fixture:VAR_TRAINER_0), var(fixture:VAR_TRAINER_1)
+  set_var_from_value var(fixture:VAR_0x8004), 2
+  start_trainer_battle var(fixture:VAR_0x8004), var(fixture:VAR_0x8005)
   end
 `);
     d.vm.start({ label: 'test:Refs', zone: 'fixture:TOWN', source: 'test' });

@@ -5,7 +5,7 @@
  * with SEQ_CO_FANFA). A practice ends after its one round with the player's placement. Everything the app decides is
  * written to `GameState.contest` for the script (placements, the player's outfit).
  */
-import { CONTEST_COMPETITION, CONTEST_ROUNDS, type ContestRawScores, type ContestRound, type ContestRoundKind, type ContestSession, type ContestView } from '@opensinnoh/contracts';
+import { baseSequence, CONTEST_COMPETITION, CONTEST_ROUNDS, type ContestRawScores, type ContestRound, type ContestRoundKind, type ContestSession, type ContestView } from '@opensinnoh/contracts';
 import { conditionPoints, contestRandom, finalResult, practicePlacement } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from '../context.ts';
 import { Dialog } from '../dialog.ts';
@@ -51,7 +51,7 @@ export function contestScreen(ctx: MenuContext): Screen {
   const session = s();
   const sound = ctx.host.sound;
   const play = (n: number) => {
-    const id = [...ctx.registries.sequences.values()].find((q) => q.sourceIndex === n)?.id;
+    const id = baseSequence(ctx.registries, n);
     if (id) sound?.playBgm(id);
     else ctx.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs: not played`);
   };

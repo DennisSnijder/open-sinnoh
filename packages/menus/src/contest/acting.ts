@@ -10,19 +10,7 @@
  * each heart in) is a straight 16-frame flight; the panels' fade (ov17_022426E8, two 8-frame blends) is one 18-frame
  * fade; the heart sound's rising pitch (Sound_SetPitchForSequence) is not played.
  */
-import {
-  CONTEST_COMPETITION,
-  type ContestActingMessage,
-  type ContestActingProgress,
-  type ContestActingRoundView,
-  type ContestActingTables,
-  type ContestMoveAnimation,
-  type ContestRound,
-  type ContestRoundContext,
-  type ContestRoundOutcome,
-  type ContestSession,
-  type InputFrame,
-} from '@opensinnoh/contracts';
+import { baseSequence, CONTEST_COMPETITION, type ContestActingMessage, type ContestActingProgress, type ContestActingRoundView, type ContestActingTables, type ContestMoveAnimation, type ContestRound, type ContestRoundContext, type ContestRoundOutcome, type ContestSession, type InputFrame } from '@opensinnoh/contracts';
 import { genderOf, isShiny, type Button, type Id } from '@opensinnoh/core';
 import { contestTables, roundWeights, visualRaw } from '@opensinnoh/services';
 import { plainMarkup, TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
@@ -245,7 +233,7 @@ export function actingRound(ctx: ContestRoundContext): ContestRound {
   /** Decomp ov17_022431A0 / ov17_022431E8: the applause (SEQ_SE_DP_CON_007 at `volume`), the audience's frames, and with `voltage` the glow. */
   function* applause(volume: number, voltage: number | null = null): Tick {
     se(SE.CON_007);
-    const seq = [...reg.sequences.values()].find((q) => q.sourceIndex === SE.CON_007)?.id;
+    const seq = baseSequence(reg, SE.CON_007);
     if (seq) ctx.host.sound?.setPlayerVolume(seq, volume);
     let frame = 0;
     for (let cycle = 0; cycle < 3; cycle++)

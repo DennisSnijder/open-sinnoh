@@ -1,5 +1,5 @@
-import { calcStats, Prng, randomIvs, randomPid, type Id } from '@opensinnoh/core';
-import { dexOf, ROAMING_ROUTES, ROAMING_SLOTS, type BattleOutcome, type BattleResult, type GameState, type Registries, type Roamer, type WildSpec } from '@opensinnoh/contracts';
+import { bySource, calcStats, Prng, randomIvs, randomPid, type Id } from '@opensinnoh/core';
+import { baseNs, dexOf, ROAMING_ROUTES, ROAMING_SLOTS, type BattleOutcome, type BattleResult, type GameState, type Registries, type Roamer, type WildSpec } from '@opensinnoh/contracts';
 
 /**
  * The roaming Pokémon (decomp src/roaming_pokemon.c, special_encounter.c, overlay006/roamer_after_battle.c and the
@@ -195,13 +195,13 @@ function moveOffZone(reg: Registries, state: GameState, zone: Id, rng: Prng): vo
 }
 
 function safariGame(reg: Registries, state: GameState): boolean {
-  const f = [...reg.flags.values()].find((x) => x.sourceIndex === FLAG_SAFARI_GAME_ACTIVE);
+  const f = bySource(reg.flags, FLAG_SAFARI_GAME_ACTIVE, baseNs(reg));
   if (!f) throw new Error(`roamers: no flag ${FLAG_SAFARI_GAME_ACTIVE} (FLAG_SAFARI_GAME_ACTIVE)`);
   return state.flags[f.id] ?? f.initial;
 }
 
 function setVar(reg: Registries, state: GameState, index: number, value: number): void {
-  const v = [...reg.vars.values()].find((x) => x.sourceIndex === index);
+  const v = bySource(reg.vars, index, baseNs(reg));
   if (!v) throw new Error(`roamers: no var ${index}`);
   if (value === v.initial) delete state.vars[v.id];
   else state.vars[v.id] = value;

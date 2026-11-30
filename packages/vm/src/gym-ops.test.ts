@@ -61,10 +61,10 @@ describe('gym commands', () => {
 
   it('press_sunyshore_gym_button plays SEQ_SE_DP_GAGAGA by its SDAT name; a pack without it logs the miss', () => {
     const blip = registries.sequences.get('fixture:SEQ_SE_BLIP' as Id)!;
-    const gagaga = { ...blip, id: 'platinum:SEQ_SE_DP_GAGAGA' as Id };
+    const gagaga = { ...blip, id: 'fixture:SEQ_SE_DP_GAGAGA' as Id };
     const d = run('press_sunyshore_gym_button 0', undefined, { ...registries, sequences: new Map([...registries.sequences, [gagaga.id, gagaga]]) });
     d.until(() => !d.vm.running());
-    expect(d.audio.played).toEqual(['se platinum:SEQ_SE_DP_GAGAGA']);
+    expect(d.audio.played).toEqual(['se fixture:SEQ_SE_DP_GAGAGA']);
     const missing = run('press_sunyshore_gym_button 0');
     missing.until(() => !missing.vm.running());
     expect(missing.audio.played).toEqual([]);

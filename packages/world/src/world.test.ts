@@ -701,7 +701,7 @@ describe('script movements', () => {
     const hero = sprites.get(f('SPRITE_HERO'))! as BillboardSprite;
     const guide = sprites.get(f('SPRITE_GUIDE'))! as BillboardSprite;
     sprites.set(f('SPRITE_GUIDE'), { ...guide, animations: { ...guide.animations, 'pose-bow': [{ frame: 0, ticks: 5 }] } });
-    sprites.set(f('SPRITE_HEAL'), { ...hero, id: f('SPRITE_HEAL'), animations: { ...hero.animations, 'pose-give': [{ frame: 0, ticks: 21 }], 'pose-receive': [{ frame: 1, ticks: 21 }] } });
+    sprites.set(f('SPRITE_HEAL'), { ...hero, id: f('SPRITE_HEAL'), sourceIndex: 900, animations: { ...hero.animations, 'pose-give': [{ frame: 0, ticks: 21 }], 'pose-receive': [{ frame: 1, ticks: 21 }] } });
     const ng = [...registries.newGame.values()][0]!;
     const regs = { ...registries, sprites, newGame: new Map([[ng.id, { ...ng, playerHealSprite: { male: f('SPRITE_HEAL'), female: f('SPRITE_HEAL') } }]]) } as Registries;
     const moves = registries.movements as Map<Id, { id: Id; steps: { op: string; count: number }[] }>;
