@@ -1,5 +1,22 @@
-# HeartGold H1: New Bark Town from a new game. Into the player's house and out, into Elm's lab and out, then east
-# along the street until the town's edge blocks the player. No scripts run yet (H2).
+# HeartGold H1: New Bark Town from a new game. From the bedroom (where Oak's intro leaves the player) down the stairs
+# and out, into the player's house and out, into Elm's lab and out, then east along the street until the town's edge
+# blocks the player. No scripts run yet.
+until idle
++0 assert position heartgold:MAP_NEW_BARK_PLAYER_HOUSE_2F 6 6
+# west to column 3, up onto the stairs (3, 4) and west into them, down to the ground floor and out of its door (3, 10)
++1 press left
+until position 3 6
++0 release left
++1 press up
+until position 3 4
++0 release up
++1 press left
+until state player.zone "heartgold:MAP_NEW_BARK_PLAYER_HOUSE_1F" 300
++0 release left
+until idle
++1 press down
+until state player.zone "heartgold:MAP_NEW_BARK" 400
++0 release down
 until idle
 +0 assert position heartgold:MAP_NEW_BARK 695 397
 +0 assert flag heartgold:FLAG_HIDE_NEW_BARK_MOM true
