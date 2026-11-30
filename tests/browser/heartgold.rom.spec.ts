@@ -1,14 +1,14 @@
 /**
  * HeartGold as a base game (OPENSINNOH_HGSS_ROM; skipped without it; docs/research/heartgold-1.md H1 and H2's screens),
  * on desktop and phone: with Platinum imported too (a stand-in), the app asks which game to play; HeartGold's title
- * (Ho-Oh), NEW GAME and Oak's intro (NO INFO NEEDED, the boy, a name) to the player's bedroom; down the stairs and out,
+ * (Ho-Oh; the wordmark whole and on top across its flight), NEW GAME and Oak's intro (NO INFO NEEDED, the boy, a name) to the player's bedroom; down the stairs and out,
  * into the player's house and out, a save into HeartGold's own slot (`main:heartgold`), a reload, the choice again and
  * CONTINUE. A Platinum save on the same device is untouched. All with the HeartGold
  * preview on (seedHgssImport; heartgold-preview.ts); without it a HeartGold ROM on the game's picker is still the
  * follower add-on. Screenshots go to test-artifacts/heartgold.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { press, skipSetup, TitleScreens } from './intro.ts';
+import { press, skipSetup, ticks, TitleScreens } from './intro.ts';
 import { hasSave, saveGame } from './save.ts';
 import { seedHgssImport, seedPlatinumStandIn } from './seed.ts';
 import { settle } from './settle.ts';
@@ -51,11 +51,45 @@ async function chooseHeartGold(page: Page, touch: boolean): Promise<void> {
   else await hg.click();
 }
 
+/** Moments of the title's scene: the flight's holds and legs, and the wing beats over the wordmark (measured). */
+const TITLE_FRAMES = [100, 200, 500, 800, 1100, 1300];
+
+/**
+ * The title's composition over its flight: at each sampled frame the wordmark shows every letter (its reveal over)
+ * and is what the page draws at each letter's centre (nothing of the 3D over it), and a shot of the frame. Returns the
+ * share of the wordmark's box Ho-Oh's body draws behind it at each frame (logged: the DS frames Ho-Oh to fill its
+ * screen, so its wings pass behind the wordmark).
+ */
+async function titleComposition(page: Page, shot: string): Promise<number[]> {
+  const letters = page.locator('.title-brand svg g.f');
+  await expect.poll(() => letters.evaluateAll((gs) => gs.length > 0 && gs.every((g) => getComputedStyle(g).visibility === 'visible'))).toBe(true);
+  const covers: number[] = [];
+  for (const frame of TITLE_FRAMES) {
+    await page.evaluate((f) => window.openSinnohTitle!.seekScene(f), frame);
+    await ticks(page, 2);
+    // The brand takes no pointer events (taps go to the title), which hit testing skips: on for the test only.
+    const onTop = await letters.evaluateAll((gs) => {
+      const brand = document.querySelector<HTMLElement>('.title-brand')!;
+      brand.style.pointerEvents = 'auto';
+      const hits = gs.map((g) => {
+        const r = g.getBoundingClientRect();
+        return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.title-brand');
+      });
+      brand.style.pointerEvents = '';
+      return hits;
+    });
+    expect(onTop.every(Boolean), `frame ${frame}: a letter of the wordmark is under something`).toBe(true);
+    covers.push(await page.evaluate(() => window.openSinnohTitle!.modelOverWordmark()));
+    await page.screenshot({ path: `${shot}-${frame}.png` });
+  }
+  return covers;
+}
+
 /** The title, then the main menu. */
 async function toMenu(page: Page, touch: boolean, shot?: string): Promise<void> {
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 120_000 });
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
-  if (shot) await page.screenshot({ path: shot });
+  if (shot) console.log(`${shot}: Ho-Oh's body behind the wordmark at frames ${TITLE_FRAMES.join(', ')}: ${(await titleComposition(page, shot)).map((c) => c.toFixed(2)).join(', ')}`);
   if (touch) await page.locator('#title').tap();
   else await press(page, 'Enter');
   await expect.poll(() => page.evaluate(() => window.openSinnohTitle?.phase)).toBe('menu');
@@ -88,7 +122,7 @@ test('HeartGold: chosen beside Platinum, the title, Oak\'s intro to the bedroom,
 
   await page.goto('/');
   await chooseHeartGold(page, touch);
-  await toMenu(page, touch, `${SHOTS}/${info.project.name}-title.png`);
+  await toMenu(page, touch, `${SHOTS}/${info.project.name}-title`);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-title-menu.png` });
   // No save yet: NEW GAME runs Oak's intro.
   if (touch) await page.locator('.tm-new-game').tap();

@@ -183,6 +183,14 @@ class Pass {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Draws only the lit meshes (a creature's body, not the unlit sky and clouds around it), or all again. */
+  litOnly(on: boolean): void {
+    this.scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.visible = !on || (mesh.material as THREE.ShaderMaterial).uniforms.lit!.value === 1;
+    });
+  }
+
   /** Clip and scrolls at DS frame `frame`, hover `y`. */
   pose(frame: number, y: number): void {
     if (this.duration) this.mixer.setTime((frame / 30) % this.duration);
@@ -295,6 +303,36 @@ export class TitleScene3d {
       p.pose(frame, y);
       this.renderer.render(p.scene, p.camera);
     }
+  }
+
+  /**
+   * The share of a box (CSS px in the canvas) the model's lit meshes cover at `frame` (its body: HeartGold's sky and
+   * clouds are unlit parts of the model; the effects' sparkles are left out): they are drawn alone, their pixels in the box counted, then the
+   * frame is drawn again in full (browser specs check the title's composition).
+   */
+  modelCover(box: { x: number; y: number; w: number; h: number }, frame: number): number {
+    const k = this.canvas.width / this.canvas.clientWidth;
+    this.renderer.clear();
+    if (this.model) {
+      this.model.litOnly(true);
+      this.model.pose(frame, 0);
+      this.renderer.render(this.model.scene, this.model.camera);
+      this.model.litOnly(false);
+    }
+    const gl = this.renderer.getContext();
+    const x0 = Math.max(0, Math.floor(box.x * k));
+    const x1 = Math.min(this.canvas.width, Math.ceil((box.x + box.w) * k));
+    const y0 = Math.max(0, Math.floor(box.y * k));
+    const y1 = Math.min(this.canvas.height, Math.ceil((box.y + box.h) * k));
+    const [w, h] = [x1 - x0, y1 - y0];
+    let covered = 0;
+    if (w > 0 && h > 0) {
+      const px = new Uint8Array(w * h * 4);
+      gl.readPixels(x0, this.canvas.height - y1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let i = 3; i < px.length; i += 4) if (px[i]! > 0) covered++;
+    }
+    this.render(frame, 0);
+    return w > 0 && h > 0 ? covered / (w * h) : 0;
   }
 
   dispose(): void {

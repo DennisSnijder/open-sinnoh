@@ -90,6 +90,11 @@ export interface TitleHandle {
   readonly frameMs: number[];
   /** Mystery Gift takes the test-only gift codes (browser specs; services `TEST_GIFT_CODES`). */
   allowTestGiftCodes(): void;
+  /** The scene's frame (its clips, scrolls and camera flight); `seekScene` sets it (browser specs sample the loop). */
+  readonly sceneFrame: number;
+  seekScene(frame: number): void;
+  /** The share of the wordmark's box (0–1) the model's body draws over at the scene's frame (browser specs). */
+  modelOverWordmark(): number;
 }
 
 declare global {
@@ -195,6 +200,16 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
       return setup?.setup.question ?? null;
     },
     allowTestGiftCodes,
+    get sceneFrame() {
+      return sceneFrame;
+    },
+    seekScene: (f: number) => void (sceneFrame = f),
+    modelOverWordmark: () => {
+      if (!scene3d) return 0;
+      const r = root.getBoundingClientRect();
+      const m = mark.getBoundingClientRect();
+      return scene3d.modelCover({ x: m.left - r.left, y: m.top - r.top, w: m.width, h: m.height }, reduced ? 0 : sceneFrame);
+    },
   };
   const go = (next: Phase) => {
     phase = next;
