@@ -190,20 +190,19 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
   models.push(...landResult.models);
   textureAnimations.push(...landResult.textureAnimations);
 
-  const archive: BuildArchive = { kind: '', listIdsAt: 4, files: buildFiles, animeList: readNarc(fs.file(PATHS.bmAnimeList)), matShp: readMatShp(fs.file(PATHS.buildMatShp)) };
+  const archive: BuildArchive = { kind: '', listIdsAt: 4, doors: doorModels, files: buildFiles, animeList: readNarc(fs.file(PATHS.bmAnimeList)), matShp: readMatShp(fs.file(PATHS.buildMatShp)) };
   const buildResult = importBuildAssets({
     ns: 'platinum',
     anime: readNarc(fs.file(PATHS.bmAnime)),
     archives: [{ archive, ids: buildIds }],
     propSets: propSetIds.map((set) => ({ set, tex0: readTex0(must(propSets[set], `areabm_texset ${set}`)), archive, models: must(areaBuild[set], `area_build ${set}`) })),
-    doorModels,
     platinumSpecials: true,
     assets,
     warn,
   });
   models.push(...buildResult.models);
   textureAnimations.push(...buildResult.textureAnimations);
-  for (const [i, a] of buildResult.propAnimations) propAnimations.set(i, a);
+  for (const [id, a] of buildResult.propAnimations) propAnimations.set(Number(id.slice('MODEL_BUILD_'.length)), a);
   log(`build models: ${buildIds.length}, prop sets: ${propSetIds.length}`);
   writeSetIndexes(assets);
 
@@ -420,6 +419,8 @@ export interface BuildArchive {
   animeList: Uint8Array[];
   /** Where an animation list's four archive ids start: 4 on Platinum, 8 on HeartGold (MapPropAnimListFile's extra u32). */
   listIdsAt: number;
+  /** The door models (open and close clips are animations 0 and 1). */
+  doors: ReadonlySet<number>;
   matShp: [number, number][][];
 }
 
@@ -431,23 +432,22 @@ export function buildName(kind: BuildArchive['kind'], i: number): { id: string; 
 /**
  * Build (prop) models and the prop texture sets (`textures/build/<set>/`) their areas draw them with. Prop textures
  * come from the area prop set, with the model's embedded TEX0 filling names the set lacks. `platinumSpecials`: Platinum's
- * build models with their own clips (doors from `doorModels`, PCs, the elevator lights, the healing machine, …, by index).
- * Animations by build index (`propAnimations`) are Platinum's (archive '').
+ * build models with their own clips (PCs, the elevator lights, the healing machine, …, by index); doors are each archive's
+ * `doors`. `propAnimations` are by model record id (without the namespace).
  */
 export function importBuildAssets(o: {
   ns: string;
   anime: Uint8Array[];
   archives: { archive: BuildArchive; ids: readonly number[] }[];
   propSets: { set: number; tex0: Tex0 | null; archive: BuildArchive; models: readonly number[] }[];
-  doorModels: ReadonlySet<number>;
   platinumSpecials: boolean;
   assets: Map<string, Uint8Array>;
   warn: (w: string) => void;
-}): { models: Model[]; textureAnimations: TextureAnimation[]; propAnimations: Map<number, NonNullable<Prop['animations']>> } {
-  const { ns, anime, doorModels, assets, warn } = o;
+}): { models: Model[]; textureAnimations: TextureAnimation[]; propAnimations: Map<string, NonNullable<Prop['animations']>> } {
+  const { ns, anime, assets, warn } = o;
   const models: Model[] = [];
   const textureAnimations: TextureAnimation[] = [];
-  const propAnimations = new Map<number, NonNullable<Prop['animations']>>();
+  const propAnimations = new Map<string, NonNullable<Prop['animations']>>();
   const buildFormats = formatLookup(o.propSets.map((p) => p.tex0));
   const buildModels = new Map<string, { model: G3dModel; embedded: Tex0 | null; patterns: PatternFrames[] }>();
   for (const { archive, ids } of o.archives) for (const i of ids) {
@@ -456,7 +456,7 @@ export function importBuildAssets(o: {
     const [model, ...rest] = readModels(bytes);
     if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
     const specials = o.platinumSpecials ? i : -1;
-    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, o.platinumSpecials && (doorModels.has(i) || PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, warn);
+    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, warn);
     // Door pattern clips are texture animations, not glTF clips.
     const clips = door ? DOOR_USES.flatMap((use) => ('joint' in door[use] ? [{ clip: use, animation: door[use].joint }] : [])) : joints;
     const pairs = archive.matShp[i] ?? [];
@@ -474,17 +474,17 @@ export function importBuildAssets(o: {
         textureAnimations.push(c.pattern);
         return { clip: c.pattern.id, ticks: c.ticks };
       };
-      propAnimations.set(i, specials >= 0 && PC_MODELS.has(i) ? { 'pc-on': clip('open'), 'pc-off': clip('close') } : { open: clip('open'), close: clip('close') });
+      propAnimations.set(name.id, specials >= 0 && PC_MODELS.has(i) ? { 'pc-on': clip('open'), 'pc-off': clip('close') } : { open: clip('open'), close: clip('close') });
     } else if (elevator.length) {
       textureAnimations.push(...elevator);
-      propAnimations.set(i, Object.fromEntries(elevator.map((a, k) => [ELEVATOR_USES[k], { clip: a.id, ticks: a.frames }])));
-    } else if (joints.length) propAnimations.set(i, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') ? {} : { loop: true }) }])));
+      propAnimations.set(name.id, Object.fromEntries(elevator.map((a, k) => [ELEVATOR_USES[k], { clip: a.id, ticks: a.frames }])));
+    } else if (joints.length) propAnimations.set(name.id, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') ? {} : { loop: true }) }])));
     if (animations.length) {
       // The healing machine's ball and screen: their one-shot patterns (healing_machine_animation/pokecenter.c).
       if (HEAL_ONE_SHOTS.has(specials)) {
         const pattern = animations[0]!;
         if (animations.length !== 1 || pattern.kind !== 'frames') throw new Error(`healing machine model ${i}: expected one texture pattern`);
-        propAnimations.set(i, { flash: { clip: pattern.id, ticks: pattern.frames.reduce((n, f) => n + f.ticks, 0) } });
+        propAnimations.set(name.id, { flash: { clip: pattern.id, ticks: pattern.frames.reduce((n, f) => n + f.ticks, 0) } });
       } else record.animations = animations.map((a) => a.id);
       textureAnimations.push(...animations);
     }
@@ -670,6 +670,12 @@ function buildAnimations(
   const doorClips: DoorClip[] = [];
   const elevator: Extract<TextureAnimation, { kind: 'scroll' }>[] = [];
   const idOf = (material: string): Id => asId(`${texanim}_${material.replace(/[^A-Za-z0-9_.-]/g, '_')}`);
+  /** HeartGold lists alternative animations of one material (one plays at a time, chosen by the game): the first is kept. */
+  const taken = (material: string) => {
+    if (!out.some((a) => a.id === idOf(material))) return false;
+    warn('another animation of an animated material (the first kept)');
+    return true;
+  };
   const oneJoint = (file: Uint8Array, id: number) => {
     const [anim, ...more] = readJointAnimations(file);
     if (!anim || more.length) throw new Error(`bm_anime ${id}: expected one joint animation`);
@@ -739,6 +745,7 @@ function buildAnimations(
       for (const a of readSrtAnimations(file)) {
         for (const m of a.materials) {
           if (m.scaleS !== 1 || m.scaleT !== 1 || m.rotation[0] !== 0 || m.rotation[1] !== 1) warn('SRT scale/rotation ignored');
+          if (taken(m.material)) continue;
           out.push({ id: idOf(m.material), kind: 'scroll', material: m.material, frames: a.frames, translateS: m.translateS, translateT: m.translateT });
         }
       }
@@ -751,6 +758,7 @@ function buildAnimations(
             warn('texture pattern on a missing or untextured material (not converted)');
             continue;
           }
+          if (taken(m.material)) continue;
           const p = patternOf(a, m);
           patterns.push({ ...p, prefix: '' });
           out.push({ id: idOf(m.material), kind: 'frames', texture: p.base, frames: p.frames.map((f, i) => ({ texture: `${p.base}~${i}`, ticks: f.ticks })) });

@@ -195,3 +195,29 @@ export function readSequenceMembers(bytes: Uint8Array): Map<number, number> {
     out.set(seq, r.u16(o + 2));
   }
 }
+
+/** The opcodes the new game's init script uses (pokeheartgold gScriptCmdTable / asm/macros/script.inc). */
+const OP = { end: 2, setFlag: 30, lotoIdSet: 505 } as const;
+
+/**
+ * The flags the new game's init script sets (scr_seq_0149, script_manager.c `_std_init`): a straight list of SetFlag,
+ * one LotoIDSet (the lottery id, drawn at random: returned as `skipped`) and End. Any other command fails: the field
+ * scripts are not decoded yet (H2).
+ */
+export function readNewGameFlags(file: Uint8Array): { flags: number[]; skipped: string[] } {
+  const r = new Reader(file);
+  const entry = r.i32(0) + 4;
+  if (r.u16(4) !== 0xfd13) throw new Error('new game script: more than one entry');
+  const flags: number[] = [];
+  const skipped: string[] = [];
+  for (let o = entry; ; ) {
+    const op = r.u16(o);
+    o += 2;
+    if (op === OP.end) return { flags, skipped };
+    if (op === OP.setFlag) {
+      flags.push(r.u16(o));
+      o += 2;
+    } else if (op === OP.lotoIdSet) skipped.push('LotoIDSet (the lottery id)');
+    else throw new Error(`new game script: command ${op} at 0x${(o - 2).toString(16)} is not read`);
+  }
+}

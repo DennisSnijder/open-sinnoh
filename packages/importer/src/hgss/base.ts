@@ -28,7 +28,7 @@ import { objectiveTexts } from '../objectives.ts';
 import { MODERN_OPTION_TEXTS_EN, type ImportProgress } from '../platinum.ts';
 import { readMatShp } from '../assets/index.ts';
 import { importSound } from '../sound.ts';
-import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readObjectResources, readSequenceMembers, type HgssAreaData } from './formats.ts';
+import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readNewGameFlags, readObjectResources, readSequenceMembers, type HgssAreaData } from './formats.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
 import { importHgssSprites } from './sprites.ts';
 
@@ -102,6 +102,8 @@ const MAP_PLAYER_HOUSE_1F = 'MAP_NEW_BARK_PLAYER_HOUSE_1F';
 const LOCATION_BANK = 279;
 /** The PC boxes' default names (msg_0024 messages 6–23; NUM_BOXES 18). */
 const BOX_NAMES = { bank: 24, first: 6, count: 18 };
+/** The new game's init script (script_manager.c: `_std_init` is scr_seq_0149). */
+const NEW_GAME_SCRIPT = 149;
 /** FONT_MESSAGE in /a/0/1/6 (include/font.h). */
 const MESSAGE_FONT = 1;
 /** Bag pockets (include/constants/items.h POCKET_* order, NUM_BAG_* sizes); counts, limits and sorting as Platinum's bag. */
@@ -301,6 +303,17 @@ export async function importHeartGold(
     return id;
   };
   for (const [i] of names.flagNames) needFlag(i);
+  // The new game's flags (scr_seq_0149, the only script H1 reads): who is hidden when the game starts.
+  {
+    const file = readNarc(fs.file(PATHS.scripts))[NEW_GAME_SCRIPT];
+    if (names.scriptFile(NEW_GAME_SCRIPT) !== 'scr_seq_0149' || !file) throw new HeartGoldImportError(`script file ${NEW_GAME_SCRIPT} is not the new game's init script`);
+    const init = readNewGameFlags(file);
+    for (const f of init.flags) {
+      const id = needFlag(f);
+      flags.find((x) => x.id === id)!.initial = true;
+    }
+    for (const s of init.skipped) unknown('new-game-script', `${s} not run`);
+  }
   for (const [i] of names.varNames) needVar(i);
   const weatherValues = new Set<number>();
   const zones: Zone[] = headers.map((h, zi) => {
@@ -401,9 +414,14 @@ export async function importHeartGold(
     }
   });
   const landMembers = readNarc(fs.file(PATHS.land));
-  const archives = Object.fromEntries(
-    (['outdoor', 'room'] as const).map((kind) => [kind, { kind, listIdsAt: 8, files: readNarc(fs.file(BUILD[kind].models)), animeList: readNarc(fs.file(BUILD[kind].list)), matShp: readMatShp(fs.file(BUILD[kind].matShp)) } satisfies BuildArchive]),
-  ) as Record<'outdoor' | 'room', BuildArchive>;
+  // A door is a build model whose animation list has its door byte (MapPropAnimListFile offset 4; the field's door search,
+  // ov01_021E90DC, opens the colliding prop that has it): clips 0 and 1 open and close it.
+  const archiveOf = (kind: 'outdoor' | 'room'): BuildArchive => {
+    const animeList = readNarc(fs.file(BUILD[kind].list));
+    const doors = new Set(animeList.flatMap((l, i) => (l.length >= 8 && l[4] !== 0 ? [i] : [])));
+    return { kind, listIdsAt: 8, doors, files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
+  };
+  const archives = { outdoor: archiveOf('outdoor'), room: archiveOf('room') };
   const propId = (kind: 'outdoor' | 'room', i: number) => asId(`${ns}:prop/${kind}/${i}`);
   const soundplates = { chunks: 0, bytes: 0 };
   const chunks: Chunk[] = landMembers.map((m, i) => {
@@ -440,8 +458,7 @@ export async function importHeartGold(
   });
   if (soundplates.chunks) unknown('soundplates', `${soundplates.chunks} chunks carry a soundplate payload (${soundplates.bytes} bytes): kept out, its meaning is not read yet`);
   onProgress('maps', landMembers.length, landMembers.length);
-  const props: Prop[] = (['outdoor', 'room'] as const).flatMap((kind) => archives[kind].files.flatMap((_, i) => (converts(kind, i) ? [{ id: propId(kind, i), sourceIndex: i, model: asId(`${ns}:MODEL_BUILD_${kind.toUpperCase()}_${i}`) }] : [])));
-
+  
   // --- models and textures (assets/index.ts): land chunks, build models, their texture sets ---
   const slice = new Set<number>();
   if (options.slice) {
@@ -517,13 +534,21 @@ export async function importHeartGold(
     anime: readNarc(fs.file(PATHS.anime)),
     archives: (['outdoor', 'room'] as const).map((kind) => ({ archive: archives[kind], ids: [...listed.get(kind)!].sort((a, b) => a - b) })),
     propSets: [...propSets].sort((a, b) => a[0] - b[0]).map(([set, kind]) => ({ set, tex0: propTextureSet(set), archive: archives[kind], models: listOf(set).filter((m) => converts(kind, m)) })),
-    doorModels: new Set(),
     platinumSpecials: false,
     assets,
     warn,
   });
   writeSetIndexes(assets);
   onProgress('models', 2, 2);
+  const props: Prop[] = (['outdoor', 'room'] as const).flatMap((kind) =>
+    archives[kind].files.flatMap((_, i) => {
+      // Props of the models an area lists (what converts); a slice lists New Bark's only, as Platinum's slice does its own.
+      if (!converts(kind, i) || (!options.slice && !listed.get(kind)!.has(i))) return [];
+      const model = `MODEL_BUILD_${kind.toUpperCase()}_${i}`;
+      const animations = build.propAnimations.get(model);
+      return [{ id: propId(kind, i), sourceIndex: i, model: asId(`${ns}:${model}`), ...(animations ? { animations } : {}) }];
+    }),
+  );
   // An area whose texture set converted nothing (a slice leaves most out) names none.
   const assetDirs = new Set([...assets.keys()].map((p) => p.slice(0, p.lastIndexOf('/'))));
   for (const a of areas)

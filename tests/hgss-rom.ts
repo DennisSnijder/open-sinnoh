@@ -1,0 +1,99 @@
+/**
+ * The HeartGold import, shared by HeartGold ROM tests (OPENSINNOH_HGSS_ROM), as tests/rom.ts shares Platinum's: made once
+ * per run by the global setups, kept in the gitignored `.opensinnoh-cache/tests-hgss/`, keyed by the ROM's SHA-1,
+ * `HEARTGOLD_VERSION` and a hash of the importer's sources (the same sources as tests/rom.ts).
+ *
+ * - `hgssSlice()`: the `{ slice: true }` import (New Bark's models), what the headless game needs.
+ * - `hgssFullFiles()`: the full import as the app's import worker writes it, for the browser specs.
+ *
+ * Tests of the importer itself call `importHeartGold` directly.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { deserialize, serialize } from 'node:v8';
+import type { PackData } from '@opensinnoh/core';
+import { importHeartGold, type HeartGoldImportReport } from '@opensinnoh/importer';
+import { HEARTGOLD_VERSION } from '../packages/app/src/importer.ts';
+import { PACK_DATA_PATH } from '../packages/app/src/store.ts';
+
+export const HGSS_ROM = process.env.OPENSINNOH_HGSS_ROM;
+
+const REPO = join(import.meta.dirname, '..');
+const ROOT = join(REPO, '.opensinnoh-cache/tests-hgss');
+const ENV = 'OPENSINNOH_TEST_HGSS_CACHE';
+const SOURCES = ['importer', 'nds', 'g3d', 'text', 'vm', 'core', 'contracts', 'audio'].flatMap((p) => [`packages/${p}/src`, `packages/${p}/data`]);
+
+interface Key {
+  romSha1: string;
+  importerVersion: string;
+  sources: string;
+}
+
+function sourceFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((f) => !/\.test\.ts$/.test(f) && statSync(join(dir, f)).isFile())
+    .sort()
+    .map((f) => join(dir, f));
+}
+
+function currentKey(rom: Uint8Array): Key {
+  const sources = createHash('sha1');
+  for (const file of [...SOURCES.flatMap((d) => sourceFiles(join(REPO, d))), join(REPO, 'packages/app/src/importer.ts')]) sources.update(file.slice(REPO.length)).update('\0').update(readFileSync(file)).update('\0');
+  return { romSha1: createHash('sha1').update(rom).digest('hex'), importerVersion: HEARTGOLD_VERSION, sources: sources.digest('hex').slice(0, 16) };
+}
+
+const dirOf = (key: Key) => join(ROOT, `${key.romSha1.slice(0, 12)}-${key.importerVersion}-${key.sources}`);
+
+function writeAtomic(path: string, data: Uint8Array): void {
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, data);
+  renameSync(tmp, path);
+}
+
+/** Makes sure the HeartGold cache exists (importing on a miss) and points the test workers at it; `full` also the app's files. */
+export async function prepareHgssCache(options: { full?: boolean } = {}): Promise<void> {
+  if (!HGSS_ROM) return;
+  const rom = new Uint8Array(readFileSync(HGSS_ROM));
+  const key = currentKey(rom);
+  const dir = dirOf(key);
+  mkdirSync(dir, { recursive: true });
+  const ensure = async (file: string, build: () => Promise<Uint8Array>) => {
+    if (existsSync(join(dir, file))) return;
+    const t0 = Date.now();
+    writeAtomic(join(dir, file), await build());
+    console.log(`hgss cache: ${file} imported in ${Date.now() - t0} ms → ${dir}`);
+  };
+  await ensure('slice.v8', async () => serialize(await importHeartGold(rom, () => {}, { slice: true }).then(({ pack, report }) => ({ pack, report }))));
+  if (options.full) {
+    await ensure('full.v8', async () => {
+      const { pack, assets } = await importHeartGold(rom, () => {}, {});
+      return serialize([[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(pack))], ...assets]);
+    });
+  }
+  writeAtomic(join(dir, 'key.json'), new TextEncoder().encode(JSON.stringify(key)));
+  for (const other of readdirSync(ROOT)) if (join(ROOT, other) !== dir) rmSync(join(ROOT, other), { recursive: true, force: true });
+  process.env[ENV] = dir;
+}
+
+function load<T>(file: string): T {
+  const dir = process.env[ENV];
+  if (!dir) throw new Error(`${ENV} is not set: HeartGold ROM tests need the global setup (prepareHgssCache)`);
+  const path = join(dir, file);
+  if (!existsSync(path)) throw new Error(`HeartGold test cache has no ${file}: the global setup did not prepare it (or another run pruned it)`);
+  return deserialize(readFileSync(path)) as T;
+}
+
+/** The ROM's SHA-1, as the cache key has it. */
+export const hgssSha1 = (): string => (JSON.parse(readFileSync(join(process.env[ENV]!, 'key.json'), 'utf8')) as Key).romSha1;
+
+/** A fresh copy of `importHeartGold(rom, …, { slice: true })`'s pack and report. */
+export function hgssSlice(): { pack: PackData; report: HeartGoldImportReport } {
+  return load('slice.v8');
+}
+
+/** The full import as the app stores it: [path, bytes] for the PackData JSON and every asset. */
+export function hgssFullFiles(): [string, Uint8Array][] {
+  return load('full.v8');
+}
