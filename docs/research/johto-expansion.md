@@ -1,0 +1,485 @@
+# The Johto expansion
+
+A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
+Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
+small (New Bark to Violet) and grows a few towns at a time. Plan only: no engine code is written here.
+
+**Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
+mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
+needs the player's own HeartGold ROM and is off by default, so a player with only Platinum never sees it. The hidden
+standalone `heartgold` base (`?heartgold`, docs/research/heartgold-1.md) is not extended. The expansion reuses its
+importer and VM work, and §6 lists what the expansion would leave unused.
+
+**Sources.** HGSS names and understanding come from `pret/pokeheartgold` at
+`1bb969ba758933a0bc319bbf4017ea0a2ffda588`, local in `reference-projects/pokeheartgold`. As in heartgold-1.md, they are
+used for names, offsets and understanding only. **Measured** below means a read-only pass over the HeartGold US 1.0 ROM's
+current import (`heartgold-7`, the test cache's full import) and Platinum's (`platinum-115`). Only counts and sizes
+were kept.
+
+## 1. Where things stand
+
+- **The `hgss` add-on** (`importer/src/hgss/followers.ts`, `HGSS_VERSION = 'hgss-6'`, `HGSS_MANIFEST`) is an add-on beside
+  Platinum. It is `cosmetic` and `addon`, with `dependencies: { platinum: '*' }`. It holds the 566 follower sets, the
+  follower talk, and Ethan's and Lyra's sprites. Mods may depend on it (`"hgss": "^1.0.0"`), and the Fogbound Valley
+  does. Cosmetic packs may touch only `sprites` and `followers`. Saves ignore them.
+- **The hidden `heartgold` base** (`importer/src/hgss/base.ts`, `HEARTGOLD_VERSION = 'heartgold-7'`) imports all 540
+  map headers, matrices, chunks, areas, props, sprites, texts and the SDAT. It decodes all 965 script files with
+  HeartGold's table (`hgss-commands.json`: 853 opcodes, 522 on shared Platinum op names) and resolves every event's
+  script id to its label. It also imports the battle records (species, moves, items, the 738 trainers with the override
+  byte in the PID, encounters with morning/day/night variants), the battle art and music, the trainer AI, the menus' data
+  and the sounds by role. The game is played as its own base, scoped `main:heartgold`. Its story runs from the bedroom
+  to Route 29 (`hg-cp1`), with no story battles yet.
+- **The runner already runs both vocabularies.** HeartGold's labels decode at import into IR whose ops are either
+  Platinum names (the aliases) or HeartGold-only names (`hg_*`, `menu_item_add`, `choose_starter`). The handler table is
+  one map with `hgssHandlers` spread into it (`runner.ts:1109`). Flags, vars, texts, labels and movements in the IR are
+  ids (`heartgold:FLAG_*`), so a label of one game cannot write another game's flag by id.
+- **What the runner reads by number is not namespaced.** `Runner.source(registry, n)` builds one `sourceIndex → id`
+  map per registry. Several other caches do the same, and they all keep the last record with a number:
+  - core `field-systems.ts` `bySource` (Platinum's system vars and flags);
+  - services `forms.ts` `bySource`;
+  - contracts `engineSequence`;
+  - world `tiles.ts` (tile behaviour names).
+
+  Others scan the records and keep the first (`world.ts:434` sprites, `field-moves.ts`). Today that is safe only
+  because one base owns the numbers. About 76 such sites in 52 files outside the importer read records by number.
+- **Assumptions of "the game is HeartGold"** are made per base, from `newGameRecord()`:
+  - `Runner.ns` and the checks against it: `baseBank` (`HGSS_BANKS`), the pocket names, and `badgesOf` (`ops.ts`, a
+    hard-coded `heartgold:BADGE_*` list);
+  - in `hgss-ops.ts`:
+    - `` `${r.ns}:MART_COMMON` `` and `` `${r.ns}:ITEM_GRISEOUS_ORB` ``;
+    - `newGameRecord().starterBalls`;
+    - `.playerSprite` (the friend's sprite);
+    - `source('flags', 0x73 / 0x99)`;
+    - `source('vars', NATIVE_VARS.PLAYER_STARTER)` (0x4030, also Platinum's starter var);
+    - the starter app's bank 190 and the standard message banks;
+  - the runner's `NATIVE_VARS` (last talked, script parameters) at every thread start;
+  - `battle-music.ts` (a battle is HeartGold's when an id starts `heartgold:`);
+  - the decoder's `HEARTGOLD_COMMANDS.ns` and `entryLabel` (`heartgold:` written in);
+  - the world's trainer approach label (`NewGame.trainerApproach`).
+- **Saves.** `savePackChange` treats every non-cosmetic pack without a `base` as part of the save's identity. A
+  non-cosmetic add-on would therefore make every save made without it refuse to load with it.
+- **Platinum pieces the trip can use as they are:**
+  - the boat (`play_boat_cutscene`, `NewGame.boat`, Canalave's ship);
+  - patches into any namespace and label overrides;
+  - TypeScript scripts compiled to IR;
+  - static encounters;
+  - `Zone.altMusic`, camera regions and the party follower (which reads `Zone.follow`, an HGSS header field);
+  - `staticEncounters`, `trainers.defeatedFlag` and `approach`;
+  - day/night encounter variants;
+  - the save rule for mods: add a mod, and remove it once nothing refers to it.
+
+### Measured
+
+| | Count or size |
+|---|---|
+| Full `heartgold-7` import | 132 MB, 15,058 files: models 86 MB (land 72, buildings 14.5), pack JSON 28 MB, sound 8.1 MB, Pokémon art 3.1 MB, map textures 2.3 MB, title 1.6 MB, UI 2D 1.5 MB (H1's ~113 MB has grown with H3–H4) |
+| Johto (header region bit 0) | 341 of 540 zones, 412 chunks, models 51 MB. Kanto's 199 zones add 29 MB of models of their own. |
+| New Bark → Route 30, Route 46's gate | 23 zones, 26 chunks, 2.8 MB of models |
+| … to Violet, Sprout Tower, Route 32, the Ruins of Alph, Union Cave | 65 zones, 7.7 MB of models |
+| Johto content, estimated | models 51, sound ≤ 8, textures 2.3, sprites and trainer art 0.7, JSON ≤ 20 (texts 4.7, labels ~5, chunks 2.5, zones 0.7): about **75–80 MB**, beside Platinum's 162 MB |
+| Numbers both games share | species 496 = 496, moves 467 = 467, abilities 123 = 123, cries 493: same numbers. Items: all 446 of Platinum's item numbers mean the same item in HGSS. HGSS adds 69 at 468–536 (Apricorns, Apricorn balls, Johto key items, data cards). **One exception: item 424 `ITEM_HM05` teaches Defog in Platinum and Whirlpool in HGSS.** |
+| Numbers each game has its own | zones, trainers, flags (Platinum 4,096, HGSS 2,911), vars, text banks, sequences, sprites, trainer classes, tile behaviours (197 of HGSS's 238 behaviour numbers name a different behaviour in Platinum, for example 0x2C `REFLECTIVE`/`MAGMA`) |
+| Already overlapping | the `hgss` add-on's follower sprites are numbered 297–862, and 194 Platinum sprite numbers are ≥ 297: today's first-match scans keep Platinum's |
+| Ops J1's zones reach | 815 labels, 5,795 commands, 250 distinct ops: 148 Platinum ops and 102 HGSS-only ops. About 70 of the HGSS-only ops have no handler. Most are on side branches (phone, Apricorn trees, Mom's bank, the photographer). On the path are `trainer_battle`, `encounter_music`, `party_check_for_double`, `direction_signpost`, `wait_signpost`, `name_rival` and `nickname_input`. |
+| Trainers | 738. 92 have numbered variants (336 records); 402 have one party only. Leaders' rematch parties (`LEADER_*_2`): six Pokémon at Lv. 48–62. Elite Four `_2`: 58–64. Lance `_2`: 68–75. Silver's last teams (`RIVAL_SILVER_19`–`21`, by starter): 55–60. 68 trainers have a variant at Lv. 45 or more. |
+| The first slice's trainers | Route 29: none. Route 30: Joey (4), Mikey (2/4), Don (3/3). The first rival battle is in Cherrygrove (`TRAINER_PASSERBY_BOY`, Lv. 5, by starter). Falkner: 9/13. |
+| Blackout spawns | none of HeartGold's 540 zones has `Zone.blackOut` yet |
+
+## 2. The target
+
+A player who has entered the Hall of Fame, imported their HeartGold ROM and turned on **Johto** in Options › DATA talks
+to a sailor at Canalave's harbour and sails to New Bark Town. Professor Elm welcomes a trainer from Sinnoh and gives a
+Johto partner. The player then walks Johto's routes with their own team, among Johto's NPCs, wild Pokémon by time of day,
+and trainers at post-game strength. They earn Johto's badges beside Sinnoh's eight, and can sail home at any time. The
+save stays one Platinum save. Turning Johto off works while nothing in the save refers to it.
+
+What stays the same:
+- Platinum's battle scene, menus, bag, PC, Pokédex, Pokétch, options and saves.
+- The 30 Hz tick, the seeded streams and replays.
+- Nothing from either ROM is committed: the expansion names ROM content by id only.
+
+A player with only Platinum sees no Johto row, no sailor and no change.
+
+## 3. Decisions (recommendation first)
+
+1. **Packaging: the `hgss` add-on grows into Johto's content, and a bundled `johto` expansion wires it into Platinum.**
+   - **The add-on (ROM-derived, imported from the player's ROM)** holds Johto's 341 zones with their chunks, models,
+     areas, props, cameras, lights, weathers and tile behaviours. It also holds:
+     - the decoded labels and movements;
+     - texts and text banks;
+     - flags and vars;
+     - trainers and trainer classes, with HGSS's trainer sprites for the classes Platinum lacks;
+     - encounters, marts and the HGSS-only items with their icons;
+     - Johto's music, with the banks and wave archives it uses;
+     - the badges;
+     - a script profile (decision 3).
+
+     All of it is in the `hgss:` namespace (`hgss:MAP_NEW_BARK`, `hgss:scr_seq_T20_000`, `hgss:FLAG_*`), next to the
+     follower sets that are there now. Records that name a species, move, ability or shared item name Platinum's
+     record (`platinum:SPECIES_CHIKORITA`), as the follower import already does by dex number.
+   - **The `johto` pack (original, bundled like the Fogbound Valley)** has base `platinum` and depends on
+     `"hgss": "^1.1.0"`. It holds:
+     - the entrance and the return;
+     - the story glue in TypeScript (decision 6), with its own English texts;
+     - patches (the sailor objects, the frontier blockers);
+     - label overrides of the HGSS scenes it rewrites;
+     - the difficulty records (decision 5);
+     - its own flags and vars.
+   - **All of Johto at once, Kanto left out.** One import holds all of Johto (about 75–80 MB), so the import version
+     changes when formats change, not with every milestone that opens more maps. The open part grows through the
+     expansion's own data (decision 9). Warps into Kanto zones are dropped and listed in the import report.
+   - **Versions.** The add-on becomes 1.1.0 (a minor bump adds records, so mods on `^1.0.0` keep working) with
+     `HGSS_VERSION = 'hgss-7'`. The add-on stops being `cosmetic`. **The save rule then treats add-ons as mods:**
+     - an add-on can be added to a save;
+     - it can be removed when nothing in the save refers to it;
+     - it can update within its major version.
+
+     A follower-only player keeps their progress whether the add-on is on or off. A save standing in Johto, or holding
+     a Pokémon caught there or an Apricorn ball, keeps the add-on, and the refusal says where.
+   - **Load cost.** The add-on's records load with Platinum even when Johto is off: about 15–20 MB more JSON beside
+     Platinum's 22 MB. Measure the boot in J1 and give it a budget. Only if the budget fails, load the add-on's labels
+     per zone. The import checks for about 120 MB of free space instead of the follower pack's small need.
+   - **Reuse, don't fork.** `importHeartGold` is one 700-line function. J1 splits its field, script, text, sound and
+     trainer parts into functions that take a context: the namespace, the zones to keep, and whose species, move, item
+     and ability names to use. `importHeartGold` (namespace `heartgold`, all zones, its own battle data) and the add-on
+     (namespace `hgss`, Johto, Platinum's battle data) then call the same code. `HgssNames` and the HGSS command table
+     take the namespace (`hgssCommands('hgss')`) instead of writing `heartgold:` in.
+   - **SoulSilver.** HeartGold only, as the add-on is today. SoulSilver content waits until its tables and encounter
+     archive are measured, under the same ids. A German Platinum with the US HeartGold shows Johto in English.
+
+2. **Numbers belong to a namespace.** `sourceIndex` becomes unique per registry *and namespace*. The loader refuses two
+   records of one namespace with the same number, and every lookup by number names its namespace:
+   - **For a running script:** its profile's namespace (decision 3).
+   - **For a chunk's tile behaviours, a zone's sprites and a trainer's defeated flag:** the record's own namespace.
+   - **For the engine's systems:** the base's namespace (Platinum's repel steps, Vs. Seeker, system flags and engine
+     sounds).
+   - **Species, moves, abilities and items** are one shared numbering. An HGSS label's species, move, ability or item
+     number resolves in the base's namespace. The 69 HGSS-only items keep their numbers (468–536, no clash) as `hgss:`
+     records in that shared space.
+   - **HM05** is the one clash: HGSS's Whirlpool HM is a separate `hgss:` item, which the import puts where the HGSS
+     scripts give item 424. It is not reachable before Mahogany.
+
+   This is J1's first piece of work: one helper in core (`bySource(registries, kind, n, ns)`) replaces the ~76 sites.
+   The proof is that every Platinum replay passes with the Johto content loaded. Without this rule, the add-on's
+   records silently change Platinum's lookups: the tile behaviour map would rename Sinnoh's tiles, and the field
+   systems would find HGSS vars. The same rule removes today's sprite-number overlap.
+
+3. **One runner. The game-specific parts come from a script profile per namespace, not from the base.** A new
+   registry, `scriptGames`, holds one record per game whose scripts the packs carry (`platinum:GAME`, `hgss:GAME`; the
+   hidden base's `heartgold:GAME`). A record lists:
+   - the command table (`heartgold`) and the game version `get_game_version` answers (HeartGold's, so the scripts take
+     HeartGold's branches);
+   - the badges in number order;
+   - the text bank map (`HGSS_BANKS`, today a vm constant) and the pocket names bank;
+   - the native vars and the trainer flag base;
+   - the trainer approach label, the hidden and visible item scripts and the tile behaviour scripts;
+   - the friend sprites (Ethan and Lyra) and the starter balls;
+   - the standard message banks;
+   - the mart ids.
+
+   The runner keeps the profile per context:
+   - a label of a game's namespace runs with that game's profile;
+   - a mod's own label runs with the profile of the zone its thread started in.
+
+   So the Canalave sailor's script runs as Platinum and Elm's rewritten scene as HGSS. Every `ns === 'heartgold'` and
+   every `newGameRecord()` read in the VM becomes a profile read. The HGSS rival name gets its own slot (decision 7).
+   The HGSS starter goes to `hgss:VAR_PLAYER_STARTER`, never to Platinum's 0x4030. The TypeScript builder gives a mod
+   that depends on `hgss` the HGSS-only op methods too (their names never clash with Platinum's). Coverage and
+   `classify` report per namespace. The hidden base keeps working through `heartgold:GAME`. This is the same work
+   heartgold-1.md filed as "per base", done per namespace.
+
+4. **The entrance: Canalave's harbour, after the Hall of Fame.**
+   - **Trigger:** `platinum:FLAG_GAME_COMPLETED`, set when the player enters the Hall of Fame (the game's clear sets
+     it). It is the earliest point where the player has a post-game team, and Platinum's story is untouched.
+   - **Place:** a sailor patched onto Canalave's dock (a high local id, a hide flag cleared by the trigger). Canalave
+     already has Eldritch's harbour, the ship prop and `play_boat_cutscene`, so the departure reuses the Iron Island
+     boat's scene and the trip ends with a warp to New Bark.
+   - **Arrival:** a sailor and a mooring on New Bark's east shore, the town's sea edge. J1's ROM test checks that the
+     tiles are walkable. A `hideFlag` sailor and a coord event are the only additions. No chunk or collision is edited.
+   - **Return:** the New Bark sailor takes the player back to Canalave at any time, which also leaves the save in
+     Sinnoh.
+   - Snowpoint's harbour was the alternative. It is the post-game ferry to the Fight Area, but further from the story
+     and a worse fit for "Johto lies to the south-west".
+
+5. **Difficulty: Johto's own post-game teams where HGSS has them, fixed level bands for the rest.**
+   - **The problem.** The player arrives with a team at Lv. 50–60 or more. Johto's story trainers are 2–41 (Falkner
+     9/13, Clair 38–41), and its wild Pokémon start at 2.
+   - **HGSS rematch parties only.** These are ROM-authored six-Pokémon teams: leaders 48–62, Elite Four 58–64, Lance
+     68–75, Silver's last teams 55–60, and 68 route trainers at 45 or more. They cover the headliners, but 402 of the 738
+     trainers have one party only, so most routes would stay at Lv. 2–30.
+   - **Scaling to the party.** This reacts to over-training and punishes it. The DS never does it, the levels move
+     under the player, and replays and tests depend on the party.
+   - **Recommended: both, kept as data.** A `levelRules` record in the `johto` pack holds two things:
+     - a **party swap** list: every Johto leader to their `_2` party; the Elite Four and Lance to `_2` (the League,
+       later); every Silver battle to `RIVAL_SILVER_19`–`21` by the rival's starter; the first rival (`PASSERBY_BOY*`)
+       to the same. Each trainer with a variant at the band or above uses the highest one at or below the band.
+     - **fixed bands** by Johto badges: trainers about Lv. 45 at New Bark, about +2 a badge, up to 60. Wild Pokémon run
+       a few levels below the trainers. A party with no swap is raised to the band.
+
+     How the rules apply:
+     - **Trainers.** A raised Pokémon keeps its species and held item. Its moves come from the level-up learnset at the
+       new level, as `wildMon` does, unless the trainer has set moves, which are kept.
+     - **Wild Pokémon.** A wild Pokémon keeps the table's species and rates and the slot's spread above the band.
+     - **Rewards.** Prize money and experience follow the levels as they are.
+
+     The bands do not look at the party, so a replay, a test or a guide reads the same numbers for every player. One
+     record holds every number, so the owner can tune them after play-testing. An option for the original levels (a
+     "tour" for players who want it) is one more record, later.
+   - **Introduced in J1** (Route 30's trainers and the wild Pokémon are the first test). The first leader is tuned in J3.
+
+6. **The story: keep Johto's world, rewrite only the scenes that assume a new trainer from New Bark.** The player is
+   Lucas or Dawn, the Sinnoh champion, with a team. HGSS's scripts assume Ethan or Lyra leaving home with Mom, Elm's
+   first Pokémon, Oak's Pokédex and the Pokégear.
+   - **The arrival sets the HGSS intro as done.** An init label of the expansion sets the `hgss:` flags and vars of a
+     new game that has finished the bedroom, Mom, the Pokégear and Lyra's catching demonstration. It runs once, on the
+     first arrival. The map scripts then never start the new-trainer scenes, and every other ROM script runs as
+     decoded. The list is checked against the decomp's scripts (T20, R29, T21) and tested by walking every J1 zone
+     without a stuck scene.
+   - **Glue written as `johto` labels or overrides of `hgss:` labels, in TypeScript.** Messages are counted per scene;
+     the total is in the milestones.
+
+     | Scene | What it becomes | Writing |
+     |---|---|---|
+     | Canalave: the sailor | Elm of New Bark asked Professor Rowan for a seasoned trainer, and a boat leaves for Johto | ~8 messages |
+     | New Bark: arrival, the sailor, the trip home | landing, a first look at the town, the trip home on demand | ~10 |
+     | Elm's lab (first visit) | Elm meets the champion from Sinnoh and gives a Johto partner, as HGSS's `choose_starter` (one of three; the party or the PC), then asks for the errand to Mr. Pokémon | ~20 |
+     | The player's house in HGSS (Mom) | a neighbour's house: Mom's labels give a few kind lines (no Pokégear, running shoes, bank or naming) | ~8 |
+     | The friend (Lyra or Ethan, by the player's gender as HGSS does) | kept, with the first greeting rewritten | ~6 |
+     | Mr. Pokémon and Oak (J2) | Oak knows the champion from Sinnoh and gives no Pokédex. The Mystery Egg is kept. | ~15 |
+     | Elm's phone calls (J2) | HGSS's forced calls are phone scripts in C, not field scripts. They become short scenes: an aide meets the player, or the Pokétch rings and the message shows | ~10 per call |
+     | The police in the lab, naming the rival (J2) | kept, with the name in its own slot | 0 |
+     | Gym leaders, the rival | kept. The ROM's texts of the `_2` parties are used where the swap changes the party | 0–4 each |
+     | The trip's end (the League, later) | the League's own scenes, plus a short close in Sinnoh | ~10 |
+
+     That is about 50 new messages in J1, about 35 in J2, then a few per milestone, in English (one language per mod).
+   - **Skipped:** Oak's intro, the bedroom, Mom's gifts, the Pokégear gift, the Pokédex gift, the catching
+     demonstration, and naming the player.
+
+7. **Badges, HMs and the player's identity.**
+   - **Badges.** Johto's badges are `hgss:BADGE_*` in `state.badges`, beside Platinum's eight (the field is a list of
+     ids). Counting is per namespace:
+     - Johto's marts (their `minBadges`) and `count_badges_acquired` in an HGSS label count Johto's;
+     - Platinum's marts, the title's save summary, the trainer card's front, the TV and the frontier count Platinum's.
+
+     The card gets a Johto page, using the 16-slot layout the hidden base already draws.
+   - **HMs.** The engine has no disobedience, and none is added. In Johto zones, field moves follow HGSS's rule: each
+     HM needs its Johto badge, through the HGSS field-move scripts and obstacle sprites. This keeps HGSS's story gates
+     (Ilex Forest's tree, Whirlpool, Waterfall) in place for a champion who could Cut, Surf and Climb from Sinnoh.
+     Platinum's Fly still works from Johto's outdoor zones and flies home to Sinnoh (Platinum's map has no Johto). The
+     only way into Johto is the boat. These rules land with the first obstacle (J4).
+   - **Names.** HGSS's `name_rival` and its rival buffers write a namespaced name slot (`state.names` gets an `extra`
+     map keyed `hgss:rival`), never Platinum's rival (Barry).
+
+8. **Systems: what Johto needs, and when.**
+   - **Pokégear: not in the first slices.** The Pokétch stays the device. HGSS's card and phone registration ops are
+     already real (`GameState.pokegear`) and stay so: the registrations are kept, nothing opens. Story calls become
+     scenes (decision 6). Phone rematches, the radio (which changes encounter rates and Unown's station) and the map
+     card come later, if ever. Johto's rematch strength already comes from decision 5.
+   - **Followers:** yes, as they are. The party follower reads Johto's `Zone.follow` from its headers, and the add-on's
+     sets are there. HGSS's follower talk with its map sections comes later, as cosmetic polish.
+   - **Day and night encounters:** yes, as they are. H3 imported morning as `land` and day and night as `variants`,
+     which the field reads by period. The clock periods match. The radio and swarm slots stay unused.
+   - **Apricorns:** J4, with Kurt (the box, the trees refreshed daily, the seven balls' catch rules in `catch.ts`). Until
+     then a tree's script logs once and is counted.
+   - **Battles:** Platinum's battle scene and UI. Johto's music by class and zone: `battle-music.ts`'s HeartGold tables,
+     chosen by the trainer's namespace or the zone's for wild battles instead of an id prefix. Backdrops: Platinum's
+     backdrop of the same name first (18 of 23 names match), HGSS's own art later (cosmetic). Trainer AI: Platinum's
+     interpreter, with `itemAi: 'heartgold'` for `hgss:` trainers.
+   - **Pokédex:** Platinum's national Pokédex records Johto's Pokémon. There is no Johto order and no area map.
+     HGSS's dex ops (Oak's and Elm's ratings) read Platinum's Pokédex.
+   - **Bag:** Platinum's bag and pockets (the same eight). HGSS-only items are `hgss:` items with their icons. Key items
+     that only drive HGSS scripts (the Mystery Egg, the SquirtBottle) work as items.
+   - **Blackout:** Johto's Pokémon Centers get `Zone.blackOut` spawns from HGSS's heal table, a new import. Before the
+     first Johto Center, a blackout returns to the last one in Sinnoh.
+   - **The rest is the player's:** money, the PC, the Day Care, repels, the Poké Radar, the Vs. Seeker (no Johto
+     rematches) and the step counters stay Platinum's. Sinnoh-only items say they can't be used (the Explorer Kit
+     outside Sinnoh's namespace).
+
+9. **The open part of Johto is data.** Johto's overworld is one matrix, so walking does not stop where a milestone
+   stops. The `johto` pack places blockers at the edge of what is open: an NPC or a coord event with one line ("the road
+   ahead is closed for now"). Each milestone moves them. Fly cannot reach Johto, so nothing else leaks. A save in a zone
+   a later version opens loads as usual.
+
+10. **Off by default and invisible without the ROM.** The `johto` row in Options › DATA shows only when the `hgss`
+    add-on is imported. This differs from the Fogbound Valley, whose row is muted with how to add the add-on. A Platinum-only
+    player sees nothing. The sailor appears only after the Hall of Fame and only with Johto on. Turning Johto off follows
+    the mod rules: refused while the save stands in Johto or holds something of it, and the refusal says where.
+
+## 4. Milestones
+
+Build order, smallest playable first. Each lands on its own; sizes are rough working days.
+
+**Tests for all of them:**
+- **ROM tests** need both ROMs. They read `OPENSINNOH_NDS_ROM` and `OPENSINNOH_HGSS_ROM` and skip without either.
+- **One shared import per run.** `johtoSlice()` (a new `tests/johto-rom.ts`) makes the add-on import once per run,
+  cached in `.opensinnoh-cache/tests-hgss/` and keyed by the HGSS SHA-1, `HGSS_VERSION` and the importer's sources.
+  The slice holds the milestone's zones; `romSlice()` gives Platinum's.
+- **Where the replays start.** They start from Platinum's post-game anchor (cp24's end, or a placed start with
+  `FLAG_GAME_COMPLETED`) at Canalave, and live in `tests/johto-replays/jN-*.replay`.
+- **Browser specs** call `seedRomImport(page)` and a new `seedHgssAddon(page)`.
+- **Without a ROM:** a fixture add-on written by our writers in the test, numbered over the fixture's own records,
+  covers the namespace rules.
+
+### J1. To New Bark and Cherrygrove (large, ~15 days, two merges)
+
+**Merge 1, the groundwork (no visible change):**
+- decisions 2 and 3: numbers per namespace and script profiles;
+- decision 1's importer split and the `hgss` content import (Johto, `hgss-7`);
+- the save rule for add-ons.
+
+**Merge 2, the trip:**
+- the `johto` pack, the sailors both ways, and the arrival's state;
+- Elm's welcome and partner;
+- New Bark (with the lab and houses), Route 29, Route 46's gate, Cherrygrove (Center, Mart, houses) and Route 30
+  (houses, but not Mr. Pokémon's, which is blocked).
+
+**The ops on the path**, shared with the hidden base's unfinished `hg-cp2`:
+- `trainer_battle`, `encounter_music` and `party_check_for_double` (trainer sight and the approach script on the HGSS
+  profile);
+- the route signposts `direction_signpost` and `wait_signpost`.
+
+**Data:**
+- `levelRules` (decision 5) on Route 30's three trainers and the wild Pokémon;
+- Johto's Center blackout spawns;
+- the HGSS trainer sprites the slice needs;
+- Johto's music in its zones.
+
+**Risks:**
+- A missed bare number lookup misbehaves silently. Mitigation: the helper fails on a lookup with no namespace, and the
+  Platinum suite runs with the content loaded.
+- The HGSS intro state list misses a flag and a new-trainer scene starts. Mitigation: walk every J1 zone in a replay.
+- Two SDATs in one audio host (players, wave archives).
+- The add-on import's time and size in the browser.
+- New Bark's shore tiles for the sailor.
+
+**Done when:**
+- **Fixture tests:** a colliding number resolves per namespace for flags, vars, text banks, tile behaviours and
+  sprites; a label runs with its profile and a mod label with its zone's; the save rule adds and removes a content
+  add-on; a fixture trainer is swapped and raised by `levelRules`, and a wild Pokémon is raised with learnset moves.
+- **Platinum is unaffected:** every Platinum system replay and cp1–24 pass with the `hgss` content loaded (ROM, both
+  ROMs).
+- **The trip as replays:**
+  - `j1-trip`: Canalave sailor, the boat, the arrival, Elm's partner, Route 29 at morning and at night (the encounter
+    species follow the period), Cherrygrove's Center and Mart (Johto stock, `minBadges` 0), Route 30's three trainers
+    beaten at band levels with Johto's battle music, and the sail home;
+  - with a save round trip and on seeds 1–3;
+  - `j1-blackout`: a blackout on Route 30 returns to Cherrygrove.
+- **No dead ends:** a sweep loads every J1 zone and talks to every object, with no thrown error and no stuck scene.
+  Coverage lists the HGSS-only ops reached (logged, counted).
+- **Saves:** a Platinum save without Johto loads with it. A save in Sinnoh loads without it. A save in New Bark refuses,
+  naming the zone.
+- **Browser:** `johto.rom.spec.ts` turns Johto on over a post-game save, sails, walks into Cherrygrove, saves, reloads
+  and continues, on desktop and phone. Without the add-on, the DATA row is absent.
+- **Boot:** the boot time with the add-on is measured and given a budget (`pnpm perf`).
+
+### J2. Elm's errand, to Violet City (medium–large, ~10 days)
+
+**Scope:**
+- Mr. Pokémon's house, with Oak rewritten and the Mystery Egg (an `hgss:` item);
+- Elm's forced calls rewritten as scenes;
+- the rival's theft, the police and naming the rival (the namespaced name);
+- the Cherrygrove rival battle on Silver's swapped party by starter;
+- Route 31 (Wade), Dark Cave's Route 31 room;
+- Violet City (Center, Mart, the school, houses) and Sprout Tower (the sages raised, Li, TM70).
+
+**Risks:**
+- The rival's party follows `hgss:VAR_PLAYER_STARTER`, so the partner choice in J1 must be right.
+- Dark Cave's darkness: the HGSS flash radius on Platinum's darkness.
+
+**Done when:**
+- `j2-errand`: from J1's end to Sprout Tower's top, with the rival battle won and lost (a blackout case), the rival's
+  name shown in an HGSS text and Barry's name unchanged in a Platinum text;
+- a sweep of the J2 zones;
+- the browser spec extended to Violet.
+
+### J3. Falkner and the first Johto badge (medium, ~8 days)
+
+**Scope:**
+- Violet Gym: its elevator and init (`violet_gym_elevator`, `violet_gym_init`), and Falkner on `FALKNER_2` with
+  `levelRules` tuned;
+- `hgss:BADGE_ZEPHYR` and the trainer card's Johto page;
+- Elm's aide and the Togepi egg (`give_togepi_egg`, Platinum's eggs);
+- Route 32 to the Pokémon Center;
+- the Ruins of Alph exterior (no puzzles).
+
+**Done when:**
+- `j3-falkner`: the gym's trainers, the badge in `state.badges` beside Platinum's, the Platinum card still showing eight,
+  Johto's mart stock changing with the badge, the egg hatching in the party;
+- a browser spec of the card's Johto page in both drawings.
+
+### J4. Azalea and Ilex Forest (large, ~14 days)
+
+**Scope:**
+- Union Cave, Route 33, Azalea, the Slowpoke Well (Team Rocket) and the Azalea rival;
+- Bugsy's gym (`azalea_gym_*` spinners and switches);
+- Kurt and Apricorns (the box, the trees daily on the clock, the seven balls with their catch rules);
+- Ilex Forest with Johto's HM rule (decision 7): Cut through HGSS's field-move script and tree sprite, the
+  Farfetch'd chase and the shrine.
+
+**Risks:**
+- The HGSS facing-tile field moves were never wired, even on the hidden base.
+- The spinners use their own movement on the gym tiles.
+
+**Done when:**
+- `j4-hive`: from Union Cave to the Hive Badge;
+- a catch test per Apricorn ball on the seeded stream;
+- a replay where Platinum's Cut does not open Ilex's tree before Johto's badge.
+
+### Later (each about 1–2 weeks, outline only)
+
+- **Goldenrod:** Whitney, the Radio Tower card and the Bug-Catching Contest. Decide the Pokégear's radio here.
+- **Ecruteak:** Morty, the Burned Tower, and the beasts set roaming on Platinum's roamer system, among Johto's routes.
+- **Olivine and Cianwood:** the lighthouse, Chuck's winch, Jasmine, and the S.S. Aqua's port as a second dock to
+  Canalave.
+- **Mahogany:** the Lake of Rage, the Rocket hideout and the Radio Tower; Whirlpool as the `hgss:` HM05.
+- **Blackthorn, then Johto's League** on the Elite Four's and Lance's `_2` parties, as the expansion's finale.
+- **Kanto is not planned:** its 199 zones and 29 MB of models would make another expansion.
+
+## 5. Open questions (recommendation first)
+
+1. **Level bands' numbers.** Recommended: trainers at about 45 at New Bark and about +2 a Johto badge up to 60; wild
+   Pokémon about 5 below. Tuned by play-testing in J3, in one record.
+2. **A "tour" option with the original levels.** Recommended: not in J1–J4. It is one more record when someone asks.
+3. **The partner from Elm.** Recommended: one of Chikorita, Cyndaquil and Totodile at band level, to the party or the
+   PC. The alternative, no partner, leaves the rival's starter logic without the player's choice.
+4. **Splitting the add-on's JSON** if the boot budget fails. Recommended: only then, and per zone for the labels.
+5. **Johto's own battle backdrops.** Recommended: after J3, as a cosmetic part of the add-on.
+
+## 6. What the expansion takes from the hidden `heartgold` game
+
+**Reused as is:**
+- `hgss/formats.ts` (the 24-byte header, soundplate, area record, cameras, object resources, billboard infos);
+- the map, area, event, BDHC, texture, land and build model converters with their HGSS adapters;
+- events resolved to labels by script id;
+- `hgss-commands.json`, the alias list and the decoder (with the namespace as a parameter);
+- the movement actions and `hgss-names.json` (with a namespace);
+- the trainers' import (override byte in the PID, prize classes) and the encounters' period variants;
+- the marts' tiers as `minBadges`;
+- the battle music tables and the per-trainer eyes-meet music;
+- the trainer AI's `itemAi: 'heartgold'`;
+- the SDAT import, `GameState.pokegear`, `Zone.follow` from the header;
+- `tests/hgss-rom.ts`' cache pattern.
+
+**Reused once parameterised per namespace instead of per base:**
+- `hgss-ops.ts` (marts, the starter, friend sprite, banks, starter balls, flags and vars by number);
+- `Runner.ns`, `baseBank` and `HGSS_BANKS`, `badgesOf` and pocket names;
+- `NATIVE_VARS`;
+- every `bySource` cache;
+- the decoder's command table;
+- battle music's game test;
+- the trainer card's 16-badge layout;
+- `importHeartGold`'s field, script, text, sound and trainer parts (decision 1).
+
+**Not used by the expansion (candidates for removal later, if the standalone game stays hidden):**
+- the title (Ho-Oh, sparkles, camera flight, NODEMIX skinning) and Oak's intro;
+- HeartGold's `NewGame` (start in the bedroom, start menu unlocks, pockets, box names, card stars);
+- HeartGold's own species, move, ability and item records and Pokémon data import (Platinum's are used);
+- its battle art, healthbox and platforms, move animations and particle import;
+- the Modern and stand-in menus on HeartGold's records;
+- its window frames and the reworded menu-text pairing;
+- the Johto-order Pokédex;
+- the engine sounds by role (`NewGame.sounds`);
+- the game choice, `main:heartgold` scoping and the `?heartgold` gate;
+- `hg-cp1`, the H4 services and Day Care replays and the standalone browser specs.
+
+The VM's shared handlers and the format readers stay either way.
