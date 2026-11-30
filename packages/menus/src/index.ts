@@ -22,6 +22,7 @@ import { libraryTvScreen } from './library-tv.ts';
 import { hallOfFamePcScreen, hallOfFameRecordScreen } from './hall-of-fame.ts';
 import { creditsScreen } from './credits.ts';
 import { rowanIntroScreen, type RowanIntroOptions } from './rowan-intro.ts';
+import { oakIntroScreen, type OakIntroOptions } from './oak-intro.ts';
 import { bagScreen } from './bag.ts';
 import { moveReminderScreen } from './move-reminder.ts';
 import { tradeScreen } from './trade.ts';
@@ -173,6 +174,12 @@ export function createRowanIntro(options: RowanIntroOptions): AppModel {
 }
 
 export { INTRO_TEXT, type RowanIntroOptions } from './rowan-intro.ts';
+
+/** Oak's intro (HeartGold's NEW GAME, `NewGame.intro: 'oak'`): closes with the player's name and gender. */
+export function createOakIntro(options: OakIntroOptions): AppModel {
+  return new AppStack(oakIntroScreen(options, (r) => ({ close: { app: 'oak-intro', ...r } })), { app: 'oak-intro', names: { player: '', rival: '' }, gender: 'male' });
+}
+export { OAK_INTRO_TEXT, timeOfDayMessage, type OakIntroOptions } from './oak-intro.ts';
 export { competitionRounds } from './contest/contest.ts';
 export { CAPSULE_BUTTONS, listSlotAt } from './capsule-editor.ts';
 export { createContestRound, placeholderRound } from './contest/rounds.ts';

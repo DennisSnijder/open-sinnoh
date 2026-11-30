@@ -1,13 +1,14 @@
 /**
- * HeartGold as a base game (OPENSINNOH_HGSS_ROM; skipped without it; docs/research/heartgold-1.md H1), on desktop and
- * phone: with Platinum imported too (a stand-in), the app asks which game to play; HeartGold's title, NEW GAME (no intro
- * yet) and New Bark's field; a walk into the player's house and out, a save into HeartGold's own slot (`main:heartgold`),
- * a reload, the choice again and CONTINUE. A Platinum save on the same device is untouched. All with the HeartGold
+ * HeartGold as a base game (OPENSINNOH_HGSS_ROM; skipped without it; docs/research/heartgold-1.md H1 and H2's screens),
+ * on desktop and phone: with Platinum imported too (a stand-in), the app asks which game to play; HeartGold's title
+ * (Ho-Oh; the wordmark whole and on top across its flight), NEW GAME and Oak's intro (NO INFO NEEDED, the boy, a name) to the player's bedroom; down the stairs and out,
+ * into the player's house and out, a save into HeartGold's own slot (`main:heartgold`), a reload, the choice again and
+ * CONTINUE. A Platinum save on the same device is untouched. All with the HeartGold
  * preview on (seedHgssImport; heartgold-preview.ts); without it a HeartGold ROM on the game's picker is still the
  * follower add-on. Screenshots go to test-artifacts/heartgold.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { press, skipSetup } from './intro.ts';
+import { press, skipSetup, ticks, TitleScreens } from './intro.ts';
 import { hasSave, saveGame } from './save.ts';
 import { seedHgssImport, seedPlatinumStandIn } from './seed.ts';
 import { settle } from './settle.ts';
@@ -50,13 +51,55 @@ async function chooseHeartGold(page: Page, touch: boolean): Promise<void> {
   else await hg.click();
 }
 
+/** Moments of the title's scene: the flight's holds and legs, and the wing beats over the wordmark (measured). */
+const TITLE_FRAMES = [100, 200, 500, 800, 1100, 1300];
+
+/**
+ * The title's composition over its flight: at each sampled frame the wordmark shows every letter (its reveal over)
+ * and is what the page draws at each letter's centre (nothing of the 3D over it), and a shot of the frame. Returns the
+ * share of the wordmark's box Ho-Oh's body draws behind it at each frame (logged: the DS frames Ho-Oh to fill its
+ * screen, so its wings pass behind the wordmark).
+ */
+async function titleComposition(page: Page, shot: string): Promise<number[]> {
+  const letters = page.locator('.title-brand svg g.f');
+  await expect.poll(() => letters.evaluateAll((gs) => gs.length > 0 && gs.every((g) => getComputedStyle(g).visibility === 'visible'))).toBe(true);
+  const covers: number[] = [];
+  for (const frame of TITLE_FRAMES) {
+    await page.evaluate((f) => window.openSinnohTitle!.seekScene(f), frame);
+    await ticks(page, 2);
+    // The brand takes no pointer events (taps go to the title), which hit testing skips: on for the test only.
+    const onTop = await letters.evaluateAll((gs) => {
+      const brand = document.querySelector<HTMLElement>('.title-brand')!;
+      brand.style.pointerEvents = 'auto';
+      const hits = gs.map((g) => {
+        const r = g.getBoundingClientRect();
+        return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.title-brand');
+      });
+      brand.style.pointerEvents = '';
+      return hits;
+    });
+    expect(onTop.every(Boolean), `frame ${frame}: a letter of the wordmark is under something`).toBe(true);
+    covers.push(await page.evaluate(() => window.openSinnohTitle!.modelOverWordmark()));
+    await page.screenshot({ path: `${shot}-${frame}.png` });
+  }
+  return covers;
+}
+
 /** The title, then the main menu. */
-async function toMenu(page: Page, touch: boolean): Promise<void> {
+async function toMenu(page: Page, touch: boolean, shot?: string): Promise<void> {
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 120_000 });
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
+  if (shot) console.log(`${shot}: Ho-Oh's body behind the wordmark at frames ${TITLE_FRAMES.join(', ')}: ${(await titleComposition(page, shot)).map((c) => c.toFixed(2)).join(', ')}`);
   if (touch) await page.locator('#title').tap();
   else await press(page, 'Enter');
   await expect.poll(() => page.evaluate(() => window.openSinnohTitle?.phase)).toBe('menu');
+}
+
+/** Holds a direction until the player stands at (x, z). */
+async function walkTo(page: Page, key: string, x: number, z: number): Promise<void> {
+  await page.keyboard.down(key);
+  await page.waitForFunction(([x, z]) => window.openSinnohApp!.game.state.player.x === x && window.openSinnohApp!.game.state.player.z === z, [x, z] as const, { timeout: 30_000 });
+  await page.keyboard.up(key);
 }
 
 /** Holds a direction until the player's zone is `zone`. */
@@ -67,8 +110,8 @@ async function walkInto(page: Page, key: string, zone: string): Promise<void> {
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave(), undefined, { timeout: 30_000 });
 }
 
-test('HeartGold: chosen beside Platinum, a new game in New Bark, a walk, a save, a reload and CONTINUE', async ({ page }, info) => {
-  test.setTimeout(400_000);
+test('HeartGold: chosen beside Platinum, the title, Oak\'s intro to the bedroom, a walk, a save, a reload and CONTINUE', async ({ page }, info) => {
+  test.setTimeout(600_000);
   const touch = info.project.name === 'phone';
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -79,15 +122,43 @@ test('HeartGold: chosen beside Platinum, a new game in New Bark, a walk, a save,
 
   await page.goto('/');
   await chooseHeartGold(page, touch);
-  await toMenu(page, touch);
-  // No save yet: NEW GAME starts the game at once (no intro until H2).
+  await toMenu(page, touch, `${SHOTS}/${info.project.name}-title`);
+  await page.screenshot({ path: `${SHOTS}/${info.project.name}-title-menu.png` });
+  // No save yet: NEW GAME runs Oak's intro.
   if (touch) await page.locator('.tm-new-game').tap();
   else await press(page, 'KeyZ');
-  await expect(page.locator('#title')).toHaveCount(0, { timeout: 30_000 });
+  const screens = new TitleScreens(page, touch);
+  const intro = screens.flow('New game');
+  await expect(intro).toBeVisible({ timeout: 30_000 });
+  expect(await screens.menu(intro)).toEqual(['ADVENTURE INFO', 'NO INFO NEEDED']);
+  await page.screenshot({ path: `${SHOTS}/${info.project.name}-intro-topics.png` });
+  await screens.choose(intro, 1);
+  // Oak, Marill, then the gender choice: Ethan and Lyra in their frames.
+  await screens.advance(intro, async () => (await intro.locator('.intro-avatar').count()) === 2, 2000);
+  await page.screenshot({ path: `${SHOTS}/${info.project.name}-intro-gender.png` });
+  await screens.gender(intro, 'boy');
+  expect(await screens.menu(intro)).toEqual(['YES', 'NO']);
+  await screens.choose(intro, 0);
+  await screens.name(intro, 'Kai', ['page:0', 'key:1:0', 'page:1', 'key:0:0', 'key:0:8']);
+  expect(await screens.menu(intro)).toEqual(['YES', 'NO']);
+  await page.screenshot({ path: `${SHOTS}/${info.project.name}-intro-name.png` });
+  await screens.choose(intro, 0);
+  // The closing words and the shrink, then the game in the bedroom.
+  await screens.advance(intro, async () => (await page.locator('#title').count()) === 0, 2000);
   await expect(page.locator('#game')).toBeVisible();
   expect(await page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['heartgold']);
-  expect(await page.evaluate(() => window.openSinnohApp!.game.state.player)).toMatchObject({ zone: 'heartgold:MAP_NEW_BARK', x: 695, z: 397 });
+  expect(await page.evaluate(() => window.openSinnohApp!.game.state.player)).toMatchObject({ zone: 'heartgold:MAP_NEW_BARK_PLAYER_HOUSE_2F', x: 6, z: 6 });
+  expect(await page.evaluate(() => [window.openSinnohApp!.game.state.names.player, window.openSinnohApp!.game.state.gender])).toEqual(['Kai', 'male']);
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave(), undefined, { timeout: 60_000 });
+  await settle(page);
+  await page.screenshot({ path: `${SHOTS}/${info.project.name}-bedroom.png` });
+
+  // Down the stairs (3, 4: west into them) and out of the house's door.
+  await walkTo(page, 'ArrowLeft', 3, 6);
+  await walkTo(page, 'ArrowUp', 3, 4);
+  await walkInto(page, 'ArrowLeft', 'heartgold:MAP_NEW_BARK_PLAYER_HOUSE_1F');
+  await walkInto(page, 'ArrowDown', 'heartgold:MAP_NEW_BARK');
+  expect(await page.evaluate(() => window.openSinnohApp!.game.state.player)).toMatchObject({ zone: 'heartgold:MAP_NEW_BARK', x: 695, z: 397 });
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-new-bark.png` });
 
@@ -106,7 +177,7 @@ test('HeartGold: chosen beside Platinum, a new game in New Bark, a walk, a save,
   await chooseHeartGold(page, touch);
   await toMenu(page, touch);
   const resume = page.locator('.tm-continue');
-  await expect(resume).toContainText('Ethan');
+  await expect(resume).toContainText('Kai');
   if (touch) await resume.tap();
   else await press(page, 'Enter');
   await expect(page.locator('#title')).toHaveCount(0, { timeout: 30_000 });

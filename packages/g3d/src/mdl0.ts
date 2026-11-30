@@ -36,13 +36,16 @@ export interface Shape {
   dlEnd: number;
 }
 
+/** A weighted blend of nodes (SBC NODEMIX): each node's matrix times its inverse bind, by `weight` (they sum to 1). */
+export type Envelope = { node: number; weight: number }[];
+
 /** One draw from the SBC: material + shape under a node. */
 export interface Draw {
   node: number;
   material: number;
   shape: number;
-  /** Matrix stack slot → node at the time of the draw (what a display list's MTX_RESTORE loads). */
-  stack?: (number | null)[];
+  /** Matrix stack slot → node (or envelope) at the time of the draw (what a display list's MTX_RESTORE loads). */
+  stack?: (number | Envelope | null)[];
 }
 
 export interface Model {
@@ -58,6 +61,11 @@ export interface Model {
   materials: Material[];
   shapes: Shape[];
   draws: Draw[];
+  /**
+   * Per node, its inverse bind matrix (column-major 4×4) from the model's envelope table, read when the SBC blends
+   * nodes (NODEMIX); absent otherwise.
+   */
+  inverseBinds?: number[][];
   reader: Reader;
 }
 
@@ -100,7 +108,20 @@ function parseModel(r: Reader, m: number, name: string): Model {
     reader: r,
   };
   runSbc(r, sbc, model);
+  if (model.draws.some((d) => d.stack?.some((e) => Array.isArray(e)))) model.inverseBinds = readInverseBinds(r, m + r.u32(m + 0x10), nodes.length);
   return model;
+}
+
+/**
+ * The envelope table (one entry per node: a 4×3 fx32 matrix for row vectors, then a 3×3 fx32 normal matrix): the
+ * 4×3's rows are the column-major 4×4's columns.
+ */
+function readInverseBinds(r: Reader, o: number, count: number): number[][] {
+  return Array.from({ length: count }, (_, i) => {
+    const at = o + i * 84;
+    const v = (k: number) => fx(r.i32(at + k * 4));
+    return [v(0), v(1), v(2), 0, v(3), v(4), v(5), 0, v(6), v(7), v(8), 0, v(9), v(10), v(11), 1];
+  });
 }
 
 function parseNode(r: Reader, o: number, name: string): Node {
@@ -200,7 +221,7 @@ function parseMaterials(r: Reader, o: number): Material[] {
 function runSbc(r: Reader, o: number, model: Model): void {
   let node = 0;
   let material = -1;
-  const stack = new Map<number, number>();
+  const stack = new Map<number, number | Envelope>();
   for (let p = o; ; ) {
     const cmd = r.u8(p);
     const op = cmd & 31;
@@ -217,6 +238,7 @@ function runSbc(r: Reader, o: number, model: Model): void {
       case 0x03: {
         const n = stack.get(r.u8(p + 1));
         if (n === undefined) throw new Error(`SBC ${model.name}: MTX restores empty slot ${r.u8(p + 1)}`);
+        if (typeof n !== 'number') throw new Error(`SBC ${model.name}: MTX restores the envelope in slot ${r.u8(p + 1)} as the draw's node`);
         node = n;
         p += 2;
         break;
@@ -259,10 +281,25 @@ function runSbc(r: Reader, o: number, model: Model): void {
         p += 3;
         break;
       }
-      case 0x09:
+      case 0x09: {
+        // NODEMIX: dest slot, term count, then (source slot, node, weight of 256) per term.
+        const n = r.u8(p + 2);
+        const terms: Envelope = [];
+        let total = 0;
+        for (let k = 0; k < n; k++) {
+          const [src, node, ratio] = [r.u8(p + 3 + k * 3), r.u8(p + 4 + k * 3), r.u8(p + 5 + k * 3)];
+          if (stack.get(src) !== node) throw new Error(`SBC ${model.name}: NODEMIX term reads slot ${src} (${String(stack.get(src))}), not node ${node}`);
+          terms.push({ node, weight: ratio / 256 });
+          total += ratio;
+        }
+        if (total !== 256) throw new Error(`SBC ${model.name}: NODEMIX weights sum to ${total} of 256`);
+        stack.set(r.u8(p + 1), terms);
+        p += 3 + n * 3;
+        break;
+      }
       case 0x0a:
       case 0x0c:
-        throw new Error(`SBC ${model.name}: command 0x${op.toString(16)} (skinning/CALLDL/env/proj map) is not supported`);
+        throw new Error(`SBC ${model.name}: command 0x${op.toString(16)} (CALLDL/env map) is not supported`);
       default:
         throw new Error(`SBC ${model.name}: unknown command 0x${cmd.toString(16)} at 0x${p.toString(16)}`);
     }

@@ -34,6 +34,9 @@ import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData
 import { HgssNames, type HgssNamesFile } from './names.ts';
 import { importHgssBattleData, type HgssBattleData } from './battle-data.ts';
 import { importHgssSprites } from './sprites.ts';
+import { Sheets } from '../ui2d/sheets.ts';
+import { importHgssIntroArt } from './intro.ts';
+import { importHgssTitle } from './title.ts';
 import { decodeScripts, HEARTGOLD_COMMANDS } from '@opensinnoh/vm';
 
 export class HeartGoldImportError extends Error {}
@@ -101,7 +104,8 @@ const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || 
 /** MAP_NEW_BARK and its houses (the slice and the new game). */
 const NEW_BARK_ZONES = /^MAP_NEW_BARK/;
 const MAP_NEW_BARK = 'MAP_NEW_BARK';
-const MAP_PLAYER_HOUSE_1F = 'MAP_NEW_BARK_PLAYER_HOUSE_1F';
+/** Where Oak's intro leaves the player (location_backup.c sLocation_PlayerRoom): the bedroom, (6, 6), facing south. */
+const PLAYER_ROOM = { zone: 'MAP_NEW_BARK_PLAYER_HOUSE_2F', x: 6, z: 6 };
 /** The location names (msg_0279, indexed by map section; message_format.c). */
 const LOCATION_BANK = 279;
 /** The PC boxes' default names (msg_0024 messages 6–23; NUM_BOXES 18). */
@@ -121,7 +125,7 @@ const POCKETS: NewGame['pockets'] = [
   { name: 'battle_items', size: 30, max: 999, sorted: false },
   { name: 'key_items', size: 50, max: 999, sorted: false },
 ];
-/** The default names (OpenSinnoh's: Oak's intro, which asks for them, comes in H2). */
+/** The default names (OpenSinnoh's): the player's when the naming keyboard is left empty; the rival is named in Elm's lab. */
 const DEFAULT_NAMES = { player: 'Ethan', rival: 'Silver' };
 /** pokeheartgold enum MapType: 1 city/town, 2 route, 3 cave, 4 interior, 5 Pokémon Center (unused). */
 const MAP_TYPES: Record<number, Zone['mapType']> = { 1: 'town', 2: 'outdoors', 3: 'cave', 4: 'indoors', 5: 'indoors' };
@@ -599,20 +603,18 @@ export async function importHeartGold(
     if (!sprites.some((s) => s.id === id && !('model' in s))) throw new HeartGoldImportError(`player sprite ${name} did not convert`);
     return id;
   };
-  // The new game starts outdoors in New Bark, on the tile south of the player's house door, facing down.
-  const newBark = zoneIndex(MAP_NEW_BARK);
-  const door = zones[newBark]!.events.warps.find((w) => w.toZone === names.zone(zoneIndex(MAP_PLAYER_HOUSE_1F)));
-  if (!door) throw new HeartGoldImportError(`${MAP_NEW_BARK} has no warp into ${MAP_PLAYER_HOUSE_1F}`);
+  // The new game starts in the player's bedroom, where Oak's intro leaves the player.
+  const room = zoneIndex(PLAYER_ROOM.zone);
   const newGame: NewGame = {
     id: asId(`${ns}:NEW_GAME`),
-    zone: names.zone(newBark),
-    x: door.x,
-    z: door.z + 1,
+    zone: names.zone(room),
+    x: PLAYER_ROOM.x,
+    z: PLAYER_ROOM.z,
     facing: 'down',
     money: 3000,
     names: { ...DEFAULT_NAMES },
     gender: 'male',
-    intro: 'none',
+    intro: 'oak',
     playerSprite: { male: spriteOf(PLAYER_SPRITES.walk.male), female: spriteOf(PLAYER_SPRITES.walk.female) },
     playerCycleSprite: { male: spriteOf(PLAYER_SPRITES.cycle.male), female: spriteOf(PLAYER_SPRITES.cycle.female) },
     playerSurfSprite: { male: spriteOf(PLAYER_SPRITES.surf.male), female: spriteOf(PLAYER_SPRITES.surf.female) },
@@ -625,7 +627,15 @@ export async function importHeartGold(
     pokeBall: battle.pokeBall,
     premierBall: battle.premierBall,
   };
-  const titleScreen: TitleScreen = { id: asId(`${ns}:TITLE_SCREEN`) };
+  // --- the title and Oak's intro ---
+  const title = importHgssTitle(fs, ns);
+  for (const [p, b] of title.assets) assets.set(p, b);
+  if (!sound.sequences.some((q) => q.id === title.titleScreen.music)) throw new HeartGoldImportError(`the title's music ${title.titleScreen.music} is not in the sound archive`);
+  unknown('title', `${title.titleScreen.cry}'s cry: no cries yet (H3)`);
+  const sheets = new Sheets(ns);
+  importHgssIntroArt(fs, sheets);
+  for (const [p, b] of sheets.assets) assets.set(p, b);
+  const titleScreen: TitleScreen = title.titleScreen;
 
   const registries = {
     zones,
@@ -637,7 +647,7 @@ export async function importHeartGold(
     tileBehaviors,
     props,
     cameras,
-    models: [...land.models, ...build.models],
+    models: [...land.models, ...build.models, ...title.models],
     textureAnimations: [...land.textureAnimations, ...build.textureAnimations],
     sprites,
     fonts: [font.record],
@@ -657,6 +667,7 @@ export async function importHeartGold(
     newGame: [newGame],
     movements: decoded.movements,
     titleScreens: [titleScreen],
+    ui2d: sheets.records,
     sequences: sound.sequences,
     soundBanks: sound.soundBanks,
     waveArchives: sound.waveArchives,

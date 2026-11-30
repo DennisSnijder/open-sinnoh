@@ -77,8 +77,8 @@ describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
     const lines: string[] = [];
     const log = new CountingStubLog((l) => lines.push(l));
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
-    // The woman at (683, 399) looks about; step beside her and talk, twice.
-    game.load({ format: 'lantern-nds-save', version: 1, savedAt: '2026-01-01T00:00:00.000Z', state: { ...game.state, player: { ...game.state.player, x: 684, z: 399, facing: 'left' } } }, 'arrival');
+    // The woman at (683, 399) looks about; step beside her (outdoors: the new game starts in the bedroom) and talk, twice.
+    game.load({ format: 'lantern-nds-save', version: 1, savedAt: '2026-01-01T00:00:00.000Z', state: { ...game.state, player: { ...game.state.player, zone: 'heartgold:MAP_NEW_BARK' as Id, x: 684, z: 399, facing: 'left' } } }, 'arrival');
     // Past the arrival's fade.
     game.advance(20);
     for (let i = 0; i < 2; i++) {

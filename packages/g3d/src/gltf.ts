@@ -1,4 +1,4 @@
-import { decodeShape, type Material, type Model } from './mdl0.ts';
+import { decodeShape, type Envelope, type Material, type Model } from './mdl0.ts';
 import { triangulate } from './gx.ts';
 import { decodeTexture, findPalette, findTexture, type Tex0, type TexelFormat } from './tex0.ts';
 import { encodePng } from './png.ts';
@@ -167,18 +167,23 @@ export function modelToGltf(model: Model, opts: ConvertOptions = {}): ConvertRes
     vertexCount += verts.length;
     if (!verts.length) continue;
     // Rigid skinning: vertices after an MTX_RESTORE are in that stack slot's node space. They are moved to
-    // the bind pose and bound to that node with weight 1 (glTF skin over all nodes).
-    const joints = verts.some((v) => v.matrix !== undefined)
-      ? verts.map((v) => {
+    // the bind pose and bound to that node with weight 1 (glTF skin over all nodes). An envelope slot (NODEMIX)
+    // blends nodes: its vertices move by Σ weight × world × inverse bind (the DS's matrix at rest) and keep the weights.
+    const slots = verts.some((v) => v.matrix !== undefined)
+      ? verts.map((v): number | Envelope => {
           if (v.matrix === undefined) return draw.node;
-          const node = draw.stack?.[v.matrix];
-          if (node === null || node === undefined) throw new Error(`model ${model.name}: shape ${shape.name} restores empty matrix slot ${v.matrix}`);
-          return node;
+          const at = draw.stack?.[v.matrix];
+          if (at === null || at === undefined) throw new Error(`model ${model.name}: shape ${shape.name} restores empty matrix slot ${v.matrix}`);
+          if (typeof at !== 'number' && at.length > 4) throw new Error(`model ${model.name}: shape ${shape.name} blends ${at.length} nodes (glTF takes 4)`);
+          return at;
         })
       : null;
-    if (joints && !opts.localJointVertices) {
+    if (opts.localJointVertices && slots?.some((at) => typeof at !== 'number')) throw new Error(`model ${model.name}: envelopes need the bind pose (not localJointVertices)`);
+    const joints = slots?.map((at): Envelope => (typeof at === 'number' ? [{ node: at, weight: 1 }] : at)) ?? null;
+    if (slots && !opts.localJointVertices) {
       verts = verts.map((v, i) => {
-        const m = world[joints[i]!]!;
+        const at = slots[i]!;
+        const m = typeof at === 'number' ? world[at]! : blend(model, world, at);
         const n = v.normal ? transformDir(m, v.normal) : null;
         return { ...v, position: transformPoint(m, v.position), normal: n ? normalize(n) : null };
       });
@@ -228,10 +233,12 @@ export function modelToGltf(model: Model, opts: ConvertOptions = {}): ConvertRes
     if (joints) {
       const j = new Uint16Array(n * 4);
       const w = new Float32Array(n * 4);
-      joints.forEach((node, i) => {
-        j[i * 4] = node;
-        w[i * 4] = 1;
-      });
+      joints.forEach((terms, i) =>
+        terms.forEach((t, k) => {
+          j[i * 4 + k] = t.node;
+          w[i * 4 + k] = t.weight;
+        }),
+      );
       attributes.JOINTS_0 = addAccessor({ bufferView: addView(new Uint8Array(j.buffer), 34962), componentType: 5123, count: n, type: 'VEC4' });
       attributes.WEIGHTS_0 = addAccessor({ bufferView: addView(new Uint8Array(w.buffer), 34962), componentType: 5126, count: n, type: 'VEC4' });
     }
@@ -366,6 +373,17 @@ function worldMatrices(model: Model): number[][] {
     return m;
   };
   return model.nodes.map((_, i) => at(i));
+}
+
+/** An envelope's matrix at rest: Σ weight × world × inverse bind (the model's envelope table). */
+function blend(model: Model, world: number[][], terms: Envelope): number[] {
+  if (!model.inverseBinds) throw new Error(`model ${model.name}: an envelope without the envelope table`);
+  const out = new Array<number>(16).fill(0);
+  for (const t of terms) {
+    const m = mul4(world[t.node]!, model.inverseBinds[t.node]!);
+    for (let k = 0; k < 16; k++) out[k]! += t.weight * m[k]!;
+  }
+  return out;
 }
 
 function mul4(a: number[], b: number[]): number[] {
