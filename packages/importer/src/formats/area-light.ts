@@ -1,3 +1,5 @@
+import type { Light, LightTemplate } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
 /**
  * arealight.narc member: an ASCII list of light templates, one per time-of-day slot, ended by a line
  * starting with `EOF`. Lines end in CR (an LF after it is ignored). Each template is 10 lines:
@@ -64,4 +66,32 @@ export function readAreaLight(bytes: Uint8Array): RawLightTemplate[] {
 export function templateAt(templates: readonly RawLightTemplate[], secondsSinceMidnight: number): RawLightTemplate {
   const t = secondsSinceMidnight / 2;
   return templates.find((x) => x.endTime > t) ?? (templates[0] as RawLightTemplate);
+}
+
+const MIDDAY = 12 * 3600;
+const c31 = (c: readonly number[]) => c.map((x) => x / 31) as [number, number, number];
+const lightTemplate = (t: RawLightTemplate): LightTemplate => ({
+  lights: t.lights.map((l) => (l ? { color: c31(l.color), direction: l.direction.map((x) => x / 4096) as [number, number, number] } : null)),
+  diffuse: c31(t.diffuse),
+  ambient: c31(t.ambient),
+  specular: c31(t.specular),
+  emission: c31(t.emission),
+});
+
+/**
+ * An arealight member as a light record: the midday template, and every time-of-day template as the schedule (decomp
+ * AreaLightManager; end times are seconds since midnight / 2). A set whose templates all equal the midday one (the
+ * interiors) has no schedule. `outdoor`: land models take the template's colours (AreaDataManager_IsOutdoorsLighting).
+ */
+export function lightRecord(member: Uint8Array, id: Id, sourceIndex: number, outdoor: boolean): Light {
+  let all;
+  try {
+    all = readAreaLight(member);
+  } catch (e) {
+    throw new Error(`arealight ${sourceIndex}: ${(e as Error).message}`, { cause: e });
+  }
+  const midday = lightTemplate(templateAt(all, MIDDAY));
+  const schedule = all.map((t) => ({ until: t.endTime * 2, ...lightTemplate(t) }));
+  const same = schedule.every(({ until: _, ...t }) => JSON.stringify(t) === JSON.stringify(midday));
+  return { id, sourceIndex, ...midday, ...(same ? {} : { schedule }), ...(outdoor ? {} : { indoor: true as const }) };
 }

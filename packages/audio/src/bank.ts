@@ -67,8 +67,12 @@ export function readBank(bytes: Uint8Array): (InstrumentRegion[] | null)[] {
         const high = r.u8(o + k);
         if (high === 0) break;
         const t = r.u16(s);
-        if (t !== 0) regions.push(region(t, s + 2, low, high));
-        low = high + 1;
+        // The DS takes the first split whose high key is at or above the note: a split at or below an earlier one's
+        // high key never sounds (HeartGold has some), and is left out.
+        if (high >= low) {
+          if (t !== 0) regions.push(region(t, s + 2, low, high));
+          low = high + 1;
+        }
         s += 12;
       }
       return regions;

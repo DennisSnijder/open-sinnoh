@@ -2,7 +2,7 @@
  * The in-game trades (decomp overlay006/npc_trade.c): the Pokémon an NPC gives, built from its `NpcTrade` record.
  */
 import { createPokemon, type Pokemon } from '@opensinnoh/core';
-import { dexOf, newGameRecord, type NpcTrade, type Registries } from '@opensinnoh/contracts';
+import { dexOf, newGameRecord, type NpcTrade, type Registries, pokeBallOf } from '@opensinnoh/contracts';
 
 export function npcTrade(registries: Registries, id: number): NpcTrade {
   const t = newGameRecord(registries).npcTrades?.[id];
@@ -25,7 +25,7 @@ export function createTradeMon(registries: Registries, trade: NpcTrade, level: n
     otName: trade.otName,
     otGender: trade.otGender,
     language: trade.language,
-    ball: newGameRecord(registries).pokeBall,
+    ball: pokeBallOf(registries),
     met: { zone: null, level, date },
     heldItem: trade.heldItem,
     nickname: trade.nickname,

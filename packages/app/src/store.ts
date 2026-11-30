@@ -53,6 +53,11 @@ export interface ImportMeta {
    */
   addon?: 'hgss-followers';
   /**
+   * The base game of a base import other than Platinum (`heartgold`, its own importer version); absent for Platinum's,
+   * whose stored metas predate the field.
+   */
+  base?: 'heartgold';
+  /**
    * Every file's size was checked against `bytes` once (`checkImport`): by the import worker as it finishes, or on the
    * first start of an import stored before this field. Later starts count the files only.
    */

@@ -15,3 +15,4 @@ export * from './pokedex.ts';
 export * from './distortion/index.ts';
 export * from './hgss/followers.ts';
 export { objectiveTexts } from './objectives.ts';
+export * from './hgss/base.ts';

@@ -269,6 +269,11 @@ export interface ObjectEvent {
   /** Object is hidden while this flag is set. */
   hideFlag?: Id;
   label?: Id;
+  /**
+   * 0.58.0. The object's native script id while its base's scripts are not decoded (HeartGold until H2): talking to it
+   * logs once that the script is not run, and is counted. Never with `label`.
+   */
+  script?: number;
   facing: Facing;
   /** data[0] = trainer sight range in tiles (trainerType ≠ 0). */
   data: [number, number, number];
@@ -1175,8 +1180,16 @@ export interface NewGame {
   pockets: BagPocket[];
   /** The PC boxes' default names (texts, one per box; decomp PCBoxes_Init). Their number is the box count. */
   boxNames: Id[];
-  /** The ball of gift and trainer Pokémon (decomp ITEM_POKE_BALL). */
-  pokeBall: Id;
+  /**
+   * 0.58.0. NEW GAME's intro: absent, Rowan's (packages/menus `createRowanIntro`, the base's `RowanIntro_Text_*`);
+   * `none`, the game starts at once with `names` and `gender` (HeartGold until H2 brings Oak's intro).
+   */
+  intro?: 'none';
+  /**
+   * The ball of gift and trainer Pokémon (decomp ITEM_POKE_BALL). 0.58.0: optional, for a base without items yet
+   * (HeartGold until H3); `pokeBallOf` fails loudly where one is needed.
+   */
+  pokeBall?: Id;
   /** The mart's bonus for 10 or more `pokeBall` bought at once (decomp ITEM_PREMIER_BALL; 0.11.0). Absent: no bonus. */
   premierBall?: Id;
   /**
@@ -1210,10 +1223,16 @@ export interface NewGame {
   flyDestinations?: { zone: Id; x: number; z: number }[];
   /** 0.16.0: what a seen-only entry shows (decomp: species 0's category, height and weight texts). */
   pokedexUnknown?: { category: Id; height: Id; weight: Id };
-  /** Started when the Repel steps run out (0.12.0; decomp common script 32, CommonScript_RepelsEffectWoreOff). */
-  repelWoreOff: Id;
-  /** Started when a party egg hatches on a step (0.19.0; decomp common script 31, CommonScript_HatchEgg, from Field_UpdateDaycare). */
-  hatchEgg: Id;
+  /**
+   * Started when the Repel steps run out (0.12.0; decomp common script 32, CommonScript_RepelsEffectWoreOff). 0.58.0:
+   * optional, for a base without scripts yet (HeartGold until H2); the world fails loudly when one is needed.
+   */
+  repelWoreOff?: Id;
+  /**
+   * Started when a party egg hatches on a step (0.19.0; decomp common script 31, CommonScript_HatchEgg, from
+   * Field_UpdateDaycare). 0.58.0: optional, as `repelWoreOff`.
+   */
+  hatchEgg?: Id;
   /**
    * 0.20.0: each ribbon's name and description texts, indexed by ribbon id (decomp enum Ribbon,
    * `Pokemon.ribbons`); ribbon i is cell i of the `ui2d/summary/ribbons` sheet. Absent = no ribbons.
@@ -1222,9 +1241,10 @@ export interface NewGame {
   /**
    * The game records' tables (decomp game_records.c, read from arm9): `scoreIncrements[e]` is the
    * trainer score of TRAINER_SCORE_EVENT_* `e` (sTrainerScoreIncrements); `highLimit[id]` says record
-   * RECORD_* `id` caps at the high limit (sUsesHighLimit; GAME_RECORD_LIMITS).
+   * RECORD_* `id` caps at the high limit (sUsesHighLimit; GAME_RECORD_LIMITS). 0.58.0: optional, for a base whose
+   * record tables are not read yet (HeartGold): its records and trainer score are not kept (logged once, counted).
    */
-  gameRecords: { scoreIncrements: number[]; highLimit: boolean[] };
+  gameRecords?: { scoreIncrements: number[]; highLimit: boolean[] };
   /**
    * The gym puzzles' tables (0.27.0; decomp overlay 8 gym_features.c, read from the ROM; `gyms.ts`). Absent: a
    * zone whose onTransition selects a gym feature fails to load.

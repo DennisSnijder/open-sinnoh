@@ -14,11 +14,11 @@ describe.skipIf(!romPath)('HGSS ROM (OPENSINNOH_HGSS_ROM)', () => {
   let rom: Uint8Array;
   beforeAll(() => { rom = new Uint8Array(readFileSync(romPath!)); });
 
-  it('is a pinned HGSS identity and not a base game', async () => {
+  it('is a pinned HGSS identity, and HeartGold the heartgold base', async () => {
     const hash = await sha1Hex(rom);
     const id = HGSS_ROMS[hash];
     expect(id).toBeDefined();
-    expect(SUPPORTED_ROMS[hash]).toBeUndefined();
+    expect(SUPPORTED_ROMS[hash]?.base).toBe(id!.edition === 'heartgold' ? 'heartgold' : undefined);
     const fs = new NitroFs(rom);
     expect(fs.header.gameCode).toBe(id!.gameCode);
     expect(fs.header.version).toBe(0);

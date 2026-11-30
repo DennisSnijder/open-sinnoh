@@ -46,7 +46,7 @@ export const hgssRomOf = (sha1: string): HgssRom | null => HGSS_ROMS[sha1] ?? nu
 const SPECIES = 493;
 const SETS = 566;
 /** mmodel: the follower sets and their frame sequence (BILLBOARD_SEQUENCE_FOLLOW_MON). */
-const MMODEL = { path: '/a/0/8/1', first: 297, sequence: 292 };
+export const MMODEL = { path: '/a/0/8/1', first: 297, sequence: 292 };
 const PARAMS = '/a/1/4/1';
 
 /** Decompressed ARM9 tables by edition (offset, u16 count, SHA-1 of the region). SoulSilver is not measured. */
@@ -115,7 +115,7 @@ export function followerAnimations(bytes: Uint8Array): Record<(typeof DIRECTIONS
 }
 
 /** An atlas of a set's 8 textures in dictionary order (the sequence's texture indexes), in one palette. */
-function atlas(tex0: Tex0, palette: number): { png: Uint8Array; size: number } {
+export function followerAtlas(tex0: Tex0, palette: number): { png: Uint8Array; size: number } {
   const size = tex0.textures[0]!.width;
   const width = size * tex0.textures.length;
   const rgba = new Uint8Array(width * size * 4);
@@ -201,7 +201,7 @@ export async function importHgssFollowers(
     const tall = params[s]![1] !== 0;
     if (tall !== (size === 64)) throw new HgssImportError(`follower set ${s}: ${size} px but too-tall ${params[s]![1]}`);
     for (const [palette, suffix] of [[0, ''], [1, '_SHINY']] as const) {
-      const a = atlas(tex0, palette);
+      const a = followerAtlas(tex0, palette);
       const path = `followers/${s}${suffix.toLowerCase()}.png`;
       assets.set(path, a.png);
       sprites.push({ id: asId(`${ns}:SPRITE_FOLLOWER_${nameOf.get(s)!}${suffix}`), sourceIndex: MMODEL.first + s, atlas: asId(`${ns}:${path}`), frameSize: size, frameCount: 8, animations });

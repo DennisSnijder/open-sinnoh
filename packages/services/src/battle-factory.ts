@@ -6,7 +6,7 @@
  *
  * Draws take the caller's `rand` (decomp LCRNG_Next: a u16 per call), in the decomp's order.
  */
-import { dexOf, newGameRecord, type BattleFactoryTables, type FactoryPool, type FactoryState, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierTables, type GameState, type Registries } from '@opensinnoh/contracts';
+import { dexOf, type BattleFactoryTables, type FactoryPool, type FactoryState, type FrontierBattle, type FrontierBattleTrainer, type FrontierSetData, type FrontierTables, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
 import { heal, isShiny, natureIndex, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { frontierPokemon, frontierState, frontierTables, setIfBetter } from './battle-tower.ts';
 import { addToGameRecord } from './score.ts';
@@ -227,7 +227,7 @@ export class BattleFactory {
   private mon(m: FactoryMon): Pokemon {
     const dex = dexOf(this.registries);
     const set = this.tables.sets[m.set]!;
-    return frontierPokemon(dex, this.tables.sets, m.set, { otId: m.otId, pid: m.pid, ivs: m.ivs, item: set.item, otName: this.otName, ball: newGameRecord(this.registries).pokeBall, level: this.level });
+    return frontierPokemon(dex, this.tables.sets, m.set, { otId: m.otId, pid: m.pid, ivs: m.ivs, item: set.item, otName: this.otName, ball: pokeBallOf(this.registries), level: this.level });
   }
 
   private draw(picks: { set: number; ivs: number }[], pids?: number[]): FactoryMon[] {

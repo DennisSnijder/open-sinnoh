@@ -34,6 +34,7 @@
     "fixtures": "tsx tools/fixtures/build-fixture-pack.ts",
     "demo": "tsx tools/demo/build-demo-pack.ts",
     "names": "tsx tools/names/generate.ts",
+    "names:hgss": "tsx tools/names/hgss.ts",
     "brand:assets": "tsx tools/brand-assets.ts",
     "import-local": "tsx tools/import-local.ts",
     "ui2d-dump": "tsx tools/ui2d-dump.ts",

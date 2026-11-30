@@ -32,13 +32,15 @@ export interface MenuMemory {
 }
 
 const memories = new WeakMap<GameState, MenuMemory>();
+/** The messages the menu apps' shared strings check when they are made, beyond MenuText's own. */
+export const CONTEXT_TEXTS = [...SUMMARY_MESSAGES, ...STORAGE_MESSAGES, ...EVOLUTION_STRINGS, ...MOVE_REMINDER_MESSAGES, ...TRADE_MESSAGES, ...POFFIN_TEXTS, ...CONTEST_APP_TEXTS, ...CONTEST_ROUND_TEXTS, ...FRONTIER_APP_TEXTS, ...CASTLE_APP_TEXTS];
 const texts = new WeakMap<Registries, MenuText>();
 
 export function menuContext(deps: { registries: Registries; state: GameState; log: StubLog; host: AppHost }): MenuContext {
   let memory = memories.get(deps.state);
   if (!memory) memories.set(deps.state, (memory = { startEntry: 'bag', bagPocket: 0, battlePocket: 0 }));
   let text = texts.get(deps.registries);
-  if (!text) texts.set(deps.registries, (text = new MenuText(deps.registries, [...SUMMARY_MESSAGES, ...STORAGE_MESSAGES, ...EVOLUTION_STRINGS, ...MOVE_REMINDER_MESSAGES, ...TRADE_MESSAGES, ...POFFIN_TEXTS, ...CONTEST_APP_TEXTS, ...CONTEST_ROUND_TEXTS, ...FRONTIER_APP_TEXTS, ...CASTLE_APP_TEXTS])));
+  if (!text) texts.set(deps.registries, (text = new MenuText(deps.registries, CONTEXT_TEXTS)));
   return { ...deps, text, memory };
 }
 

@@ -3,7 +3,7 @@ import { objectiveTables, objectiveTexts } from './objectives.ts';
 import { importSpearPillar } from './spear-pillar.ts';
 import { animationFrames } from './gyms/index.ts';
 import { readSunyshoreTables, SUNYSHORE_REGION } from './gyms/sunyshore.ts';
-import type { Area, BgEvent, Model, Light, LightTemplate, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
+import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
 import { GAME_RECORDS } from '@opensinnoh/contracts';
 import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importFont } from '@opensinnoh/text';
@@ -28,7 +28,7 @@ import { matrixVariants } from './matrix-variants.ts';
 import { flyDestinations, readTownMap } from './town-map.ts';
 import { frontierSceneEntry, importFrontier, type FrontierRomTables } from './frontier.ts';
 import { PLATINUM_FOLLOW_MODES, platinumFollowers } from './followers.ts';
-import { decodeMessageBank, NitroFs, Reader, readNarc, sha1Hex, SUPPORTED_ROMS, type HashedRom, type RomLanguage } from '@opensinnoh/nds';
+import { decodeMessageBank, NitroFs, Reader, readNarc, romsOfBase, sha1Hex, SUPPORTED_ROMS, type HashedRom, type RomLanguage } from '@opensinnoh/nds';
 import charmapFile from '../data/charmap.json' with { type: 'json' };
 import namesFile from '../data/names.json' with { type: 'json' };
 import { readCameraTable } from './formats/camera.ts';
@@ -40,7 +40,7 @@ import { readTrainerAi } from './trainer-ai.ts';
 import { readEncounters, REPLACEMENT_SLOTS, type RawWaterEncounters } from './formats/encounters.ts';
 import { readZoneEvents, type RawZoneEvents } from './formats/events.ts';
 import { readInitScripts } from './formats/init-scripts.ts';
-import { readAreaLight, templateAt, type RawLightTemplate } from './formats/area-light.ts';
+import { lightRecord } from './formats/area-light.ts';
 import { readAreaData, readLandData, readMapMatrix } from './formats/map.ts';
 import { decodeText } from './formats/text.ts';
 import { readWeatherBgs, readWeatherTasks, usWeatherTasks, readYearlyWeather, WEATHER_BG_COUNT, weatherBgPng, weatherParts, weatherSpriteSet, WEATHER_TASK_COUNT, WEATHER_TASK_SIZE } from './formats/weather.ts';
@@ -375,7 +375,7 @@ const DW_TABLES: Overlay9Layout = {
 
 /** The modern options' labels (original wording, ours): the OPTIONS row and its description; the QoL additions' texts.
  * The `Lantern_` ids are the pre-rename names, kept: stored imports and mods use them. */
-const MODERN_OPTION_TEXTS_EN = {
+export const MODERN_OPTION_TEXTS_EN = {
   Lantern_Options_TradeEvolution: 'TRADE EVOS',
   Lantern_Options_TradeEvolutionDescription: 'Pokémon that evolve by trading\nevolve by leveling up instead.',
   Lantern_Options_FollowerStyle: 'FOLLOWER STYLE',
@@ -607,7 +607,6 @@ const MESSAGE_FONT = 1;
 /** pl_font.narc member of the Unown font (decomp FONT_UNOWN, `message_unown`). */
 const UNOWN_FONT = 3;
 /** Seconds since midnight of the area light template a `Light` carries outside its schedule (title and scene models). */
-const MIDDAY = 12 * 3600;
 
 
 
@@ -622,8 +621,8 @@ export async function importPlatinum(
   onProgress('verify', 0, 1);
   const sha1 = rom instanceof Uint8Array ? await sha1Hex(rom) : rom.sha1;
   const supported = SUPPORTED_ROMS[sha1];
-  if (!supported) {
-    const known = Object.entries(SUPPORTED_ROMS).map(([h, r]) => `${r.name} (SHA1 ${h})`);
+  if (supported?.base !== 'platinum') {
+    const known = romsOfBase('platinum').map(([h, r]) => `${r.name} (SHA1 ${h})`);
     throw new ImportError(`Unsupported ROM: SHA1 ${sha1}. OpenSinnoh needs an untrimmed dump of ${known.join(' or ')}.`);
   }
   const build = romBuild(supported);
@@ -987,29 +986,14 @@ export async function importPlatinum(
     };
   });
   onProgress('maps', landMembers.length, landMembers.length);
-  // Area lights: the midday template, and every time-of-day template as the schedule (decomp
-  // AreaLightManager; end times are seconds since midnight / 2). A set whose templates all equal the
-  // midday one (the interiors) has no schedule.
-  const c31 = (c: readonly number[]) => c.map((x) => x / 31) as [number, number, number];
-  const template = (t: RawLightTemplate): LightTemplate => ({
-    lights: t.lights.map((l) => (l ? { color: c31(l.color), direction: l.direction.map((x) => x / 4096) as [number, number, number] } : null)),
-    diffuse: c31(t.diffuse),
-    ambient: c31(t.ambient),
-    specular: c31(t.specular),
-    emission: c31(t.emission),
-  });
+  // Area lights (formats/area-light.ts). AreaDataManager_IsOutdoorsLighting: land models take the template's colours
+  // under arealight 0 and 3 only.
   const lights: Light[] = readNarc(fs.file('/data/arealight.narc')).map((m, i) => {
-    let all;
     try {
-      all = readAreaLight(m);
+      return lightRecord(m, names.light(i), i, i === 0 || i === 3);
     } catch (e) {
-      throw new ImportError(`arealight ${i}: ${(e as Error).message}`);
+      throw new ImportError((e as Error).message);
     }
-    const midday = template(templateAt(all, MIDDAY));
-    const schedule = all.map((t) => ({ until: t.endTime * 2, ...template(t) }));
-    const same = schedule.every(({ until: _, ...t }) => JSON.stringify(t) === JSON.stringify(midday));
-    // AreaDataManager_IsOutdoorsLighting: land models take the template's colours under arealight 0 and 3 only.
-    return { id: names.light(i), sourceIndex: i, ...midday, ...(same ? {} : { schedule }), ...(i === 0 || i === 3 ? {} : { indoor: true as const }) };
   });
   const areas: Area[] = readNarc(fs.file('/fielddata/areadata/area_data.narc')).map((m, i) => {
     const a = readAreaData(m);

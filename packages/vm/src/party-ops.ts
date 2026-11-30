@@ -3,7 +3,7 @@
  * its decomp handler (src/scrcmd_party.c, scrcmd_item.c, scrcmd_money.c, scrcmd.c); script operands are
  * native numbers (species, items, moves, natures, types), mapped through the records' `sourceIndex`.
  */
-import { addPoketchHistory, BOX_SIZE, canGiveItem, dexOf, giveItem, itemCount, markCaught, markSeen, MONEY_MAX, newGameRecord, takeItem } from '@opensinnoh/contracts';
+import { addPoketchHistory, BOX_SIZE, canGiveItem, dexOf, giveItem, itemCount, markCaught, markSeen, MONEY_MAX, newGameRecord, takeItem, pokeBallOf } from '@opensinnoh/contracts';
 import { createRandomPokemon, heal, natureIndex, PARTY_SIZE, STATS, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
 import { localDexGoal, localSeenCount, nationalCaughtCount, scoreCatch, systemFlag } from '@opensinnoh/services';
 import { plainMarkup } from '@opensinnoh/text';
@@ -97,7 +97,7 @@ export function partyHandlers(r: Runner): Record<string, Handler> {
           species: s,
           level: val(t, a[1]),
           trainer: { otId: state().trainerId, otName: state().names.player, otGender: state().gender },
-          ball: newGameRecord(r.registries).pokeBall,
+          ball: pokeBallOf(r.registries),
           met: { zone: state().player.zone, level: val(t, a[1]), date: null },
           heldItem: held,
         });

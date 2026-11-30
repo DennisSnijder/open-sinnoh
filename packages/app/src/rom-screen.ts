@@ -8,6 +8,7 @@
  *   runs, the add-on's import if one was picked, and Start playing, enabled once the game is ready. It never starts
  *   on its own.
  * A re-import (the engine was updated, or the stored data is incomplete) shows a calm info banner above the window.
+ * - the game choice, when more than one game is imported (Platinum, HeartGold): one button per game (main.ts).
  * main.ts runs the imports; this module builds the DOM (into `#rom`) and updates it. Ids are the page's test hooks.
  */
 import { banner, button, filePicker, h, icon, progress, snapPixels, titleTab, wordmark as brandWordmark } from '@opensinnoh/ui';
@@ -124,6 +125,14 @@ export function buildRomScreen(deps: RomScreenDeps): void {
   importing.setAttribute('aria-label', S.rom.settingUp);
   importing.hidden = true;
 
+  // The game choice: one button per imported game (filled by showGameChoice).
+  const games = h('div', 'rom-games');
+  games.id = 'game-choice-list';
+  const choose = h('section', 'rom-step', h('div', 'rom-body', h('p', 'rom-need', S.rom.chooseGameWhy), games));
+  choose.id = 'game-choice';
+  choose.setAttribute('aria-label', S.rom.chooseGame);
+  choose.hidden = true;
+
   const notice = h('div', 'rom-notice');
   notice.id = 'rom-notice';
   notice.hidden = true;
@@ -134,7 +143,7 @@ export function buildRomScreen(deps: RomScreenDeps): void {
       'div',
       'rom-panel',
       brand,
-      h('div', 'rom-main', notice, h('div', 'os-win rom-win', tab('picker'), rail, picker, importing)),
+      h('div', 'rom-main', notice, h('div', 'os-win rom-win', tab('picker'), rail, picker, importing, choose)),
       h('footer', 'rom-foot', h('p', '', S.rom.legal), h('p', '', S.rom.reportsOff), storage),
     ),
   );
@@ -152,20 +161,21 @@ function startButton(why: string | null, onStart: () => void): HTMLButtonElement
 }
 
 /** The window's title tab: what the window is about now. */
-function tab(step: 'picker' | 'importing'): HTMLElement {
-  const t = step === 'picker' ? titleTab(S.rom.yourGame, { icon: 'file', tone: 'system' }) : titleTab(S.rom.settingUp, { icon: 'disk', tone: 'system' });
+function tab(step: 'picker' | 'importing' | 'choose'): HTMLElement {
+  const t = step === 'picker' ? titleTab(S.rom.yourGame, { icon: 'file', tone: 'system' }) : step === 'choose' ? titleTab(S.rom.chooseGame, { icon: 'file', tone: 'system' }) : titleTab(S.rom.settingUp, { icon: 'disk', tone: 'system' });
   t.id = 'rom-tab';
   return t;
 }
 
 /** Shows the picker or the session (the imports and the setup). */
-export function showRomStep(step: 'picker' | 'importing'): void {
+export function showRomStep(step: 'picker' | 'importing' | 'choose'): void {
   $('rom').hidden = false;
   $('rom').dataset.step = step;
   $('picker').hidden = step !== 'picker';
   $('importing').hidden = step !== 'importing';
+  $('game-choice').hidden = step !== 'choose';
   $('rom-tab').replaceWith(tab(step));
-  rail(step === 'picker' ? 0 : 1);
+  rail(step === 'picker' ? 0 : step === 'choose' ? 2 : 1);
   void document.fonts.ready.then(() => snapPixels($('rom')));
 }
 
@@ -179,6 +189,20 @@ function rail(at: number): void {
       if (i === at) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
     });
+}
+
+/** The game choice: one button per imported game, `onChoose` with the one picked (main.ts remembers it). */
+export function showGameChoice(games: readonly { id: string; name: string }[], onChoose: (id: string) => void): void {
+  $('game-choice-list').replaceChildren(
+    ...games.map((g, i) => {
+      const b = button(g.name, { variant: i === 0 ? 'primary' : undefined, big: true, onClick: () => onChoose(g.id) });
+      b.append(icon('right'));
+      b.dataset.game = g.id;
+      return b;
+    }),
+  );
+  showRomStep('choose');
+  ($('game-choice-list').firstElementChild as HTMLElement | null)?.focus();
 }
 
 /** The calm notice above the window: why the ROM page is back (a re-import), and that the save is safe. */
@@ -254,13 +278,13 @@ export function setImportProgress(stage: string, value: number | null): void {
   $('import-progress').replaceWith(bar);
 }
 
-/** The base import is done. */
-export function setImportDone(): void {
+/** The base import of `game` is done. */
+export function setImportDone(game: 'platinum' | 'heartgold'): void {
   const bar = progress(S.rom.ready, 100);
   bar.id = 'import-progress';
   $('import-progress').replaceWith(bar);
   $('base-job').classList.add('done');
-  $('import-stage').replaceChildren(icon('check'), S.rom.imported);
+  $('import-stage').replaceChildren(icon('check'), game === 'heartgold' ? S.rom.importedHeartGold : S.rom.imported);
 }
 
 /** The add-on's row: waiting for the base import, importing (stage, progress), or added. */

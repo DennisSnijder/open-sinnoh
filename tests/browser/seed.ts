@@ -8,9 +8,10 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { HGSS_ROMS, SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { importHgssFollowers, platinumSpeciesOf } from '@opensinnoh/importer';
-import { ADDON_VERSION, IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
+import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
 import { HGSS_STAND_IN } from '../hgss-stand-in.ts';
+import { hgssFullFiles, hgssSha1 } from '../hgss-rom.ts';
 import { romFullFiles, romSha1 } from '../rom.ts';
 import { SETUP_DONE } from './intro.ts';
 
@@ -32,10 +33,32 @@ export async function seedRomImport(page: Page): Promise<void> {
 }
 
 /**
+ * Seeds the HeartGold base game (OPENSINNOH_HGSS_ROM; the run's cached full import, tests/hgss-rom.ts) as the game's
+ * picker leaves it with the HeartGold preview on, and the setup answered. Navigates the page.
+ */
+export async function seedHgssImport(page: Page): Promise<void> {
+  const sha1 = hgssSha1();
+  await writeImport(page, hgssFullFiles(), { romSha1: sha1, romName: SUPPORTED_ROMS[sha1]!.name, importerVersion: HEARTGOLD_VERSION, base: 'heartgold' });
+  // The HeartGold preview on (packages/app/src/heartgold-preview.ts), and the setup answered.
+  await page.evaluate((entries) => {
+    for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
+  }, { ...SETUP_DONE, 'lantern-nds:heartgold-preview': '1' });
+}
+
+/**
+ * A Platinum import's stand-in (no Platinum ROM): a meta row and a pack file that is never read, so the app sees two
+ * games and asks which to play. Choosing it would fail; heartgold.rom.spec.ts chooses HeartGold.
+ */
+export async function seedPlatinumStandIn(page: Page): Promise<void> {
+  const [sha1, rom] = Object.entries(SUPPORTED_ROMS).find(([, r]) => r.base === 'platinum')!;
+  await writeImport(page, [[PACK_DATA_PATH, new TextEncoder().encode('{}')]], { romSha1: sha1, romName: rom.name, importerVersion: IMPORTER_VERSION });
+}
+
+/**
  * Writes an import's files and its meta row (store.ts), as the import worker does, in parts the DevTools pipe takes.
  * Navigates the page (to a static pack endpoint).
  */
-async function writeImport(page: Page, files: [string, Uint8Array][], meta: { romSha1: string; romName: string; importerVersion: string; addon?: 'hgss-followers' }): Promise<void> {
+async function writeImport(page: Page, files: [string, Uint8Array][], meta: { romSha1: string; romName: string; importerVersion: string; addon?: 'hgss-followers'; base?: 'heartgold' }): Promise<void> {
   const parts: [string, Uint8Array][][] = [[]];
   let size = 0;
   for (const file of files) {

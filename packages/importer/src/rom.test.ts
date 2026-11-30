@@ -344,7 +344,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       ['platinum:MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_2', 5, 5],
     ]);
     // The SHA1-checked game record tables: one increment per score event, one limit per record (structure only).
-    const { scoreIncrements, highLimit } = (pack.registries.newGame![0] as unknown as NewGame).gameRecords;
+    const { scoreIncrements, highLimit } = (pack.registries.newGame![0] as unknown as NewGame).gameRecords!;
     expect(scoreIncrements).toHaveLength(51);
     expect(scoreIncrements.every((n) => Number.isInteger(n) && n > 0)).toBe(true);
     expect(highLimit).toHaveLength(148);
