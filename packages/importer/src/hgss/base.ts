@@ -2,8 +2,10 @@
  * The HeartGold base pack (docs/research/heartgold-1.md, milestone H1): the player's HeartGold US 1.0 ROM as the base
  * game `heartgold`. H1 imports the field: every map header, matrix, land chunk, area, light, camera, prop, event and
  * overworld sprite, the text banks, the sound archive and the message font, and a `NewGame` record that starts outdoors
- * in New Bark Town. No scripts yet (H2): objects keep their native script ids (`ObjectEvent.script`), and background and
- * coordinate events, map scripts and tile interactions wait for them. No Platinum systems: the record has none of their
+ * in New Bark Town. H2 adds the scripts: every script file decoded with HeartGold's command table (vm `decodeScripts`,
+ * `HEARTGOLD_COMMANDS`) into the pack's labels and movements. The events do not run them yet: objects keep their native
+ * script ids (`ObjectEvent.script`), and background and coordinate events, map scripts and tile interactions wait for
+ * the story (H2's new-game lane). No Platinum systems: the record has none of their
  * tables. Readers are Platinum's where the formats match (matrices, events, BDHC, textures, text, SDAT); the changed ones
  * are in hgss/formats.ts.
  *
@@ -30,10 +32,12 @@ import { readMatShp } from '../assets/index.ts';
 import { importSound } from '../sound.ts';
 import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readNewGameFlags, readObjectResources, readSequenceMembers, type HgssAreaData } from './formats.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
+import { importHgssBattleData, type HgssBattleData } from './battle-data.ts';
 import { importHgssSprites } from './sprites.ts';
 import { Sheets } from '../ui2d/sheets.ts';
 import { importHgssIntroArt } from './intro.ts';
 import { importHgssTitle } from './title.ts';
+import { decodeScripts, HEARTGOLD_COMMANDS } from '@opensinnoh/vm';
 
 export class HeartGoldImportError extends Error {}
 
@@ -225,6 +229,17 @@ export async function importHeartGold(
   }
   onProgress('text', bankMembers.length, bankMembers.length);
 
+  // --- battle records: species, moves, items, trainers, wild encounters (battle-data.ts) ---
+  onProgress('data', 0, 1);
+  let battle: HgssBattleData;
+  try {
+    battle = await importHgssBattleData({ fs, names, textBanks, bankText, unknown });
+  } catch (e) {
+    throw new HeartGoldImportError(`Pokémon data: ${(e as Error).message}`, { cause: e });
+  }
+  for (const [p, b] of battle.assets) assets.set(p, b);
+  onProgress('data', 1, 1);
+
   // --- sound: the whole archive; zone music by id. The engine plays its own sounds by Platinum's sequence numbers,
   // which are not HeartGold's: the sequences carry no sourceIndex, so those lookups miss (logged, counted).
   const sound = importSound(fs, [], (done, total) => onProgress('sound', done, total), { path: PATHS.sdat, ns });
@@ -320,6 +335,7 @@ export async function importHeartGold(
   }
   for (const [i] of names.varNames) needVar(i);
   const weatherValues = new Set<number>();
+  const battleBackdrops = new Set<number>();
   const zones: Zone[] = headers.map((h, zi) => {
     const zid = names.zone(zi);
     const ev = events[zi]!;
@@ -353,6 +369,8 @@ export async function importHeartGold(
     if (h.camera >= cameras.length) throw new HeartGoldImportError(`${zid}: camera ${h.camera} outside the table`);
     if (h.area >= areas.length) throw new HeartGoldImportError(`${zid}: area ${h.area} outside area data`);
     weatherValues.add(h.weather);
+    if (h.encounters !== null && h.encounters >= battle.encounters.length) throw new HeartGoldImportError(`${zid}: encounter table ${h.encounters} outside g_enc_data`);
+    battleBackdrops.add(h.battleBg);
     return {
       id: zid,
       sourceIndex: zi,
@@ -365,11 +383,23 @@ export async function importHeartGold(
       weather: names.weather(h.weather),
       music: { day: sound.music(h.music.day, `${zid} day music`), night: sound.music(h.music.night, `${zid} night music`) },
       flags: { bike: h.bike, running: h.running, escapeRope: h.escapeRope, fly: h.fly },
+      ...(h.encounters !== null ? { encounters: names.encounters(h.encounters) } : {}),
       mapScripts: { onFrame: [] },
       events: { bgs: [], objects, warps, coords: [] },
     };
   });
   onProgress('zones', zones.length, zones.length);
+  // The header's battle backdrop (BattleBg) names art the battle scene imports (H3's second half): not set yet.
+  unknown('battle-backgrounds', `the zones name backdrops ${[...battleBackdrops].sort((a, b) => a - b).join(', ')}: no battle art yet, zones carry none`);
+
+  // --- scripts: every script file (map files with their map's bank), names from hgss-names.json ---
+  onProgress('scripts', 0, 1);
+  const scriptMembers = readNarc(fs.file(PATHS.scripts));
+  if (scriptMembers.length !== HEARTGOLD_COMMANDS.scriptFiles.length || HEARTGOLD_COMMANDS.scriptFiles.some((f, m) => f !== names.file.scripts[m])) throw new HeartGoldImportError('the vm command table and hgss-names.json disagree on scr_seq file names');
+  const mapTextBanks = new Map<number, number>();
+  for (const h of headers) if (!mapTextBanks.has(h.scripts)) mapTextBanks.set(h.scripts, h.textBank);
+  const decoded = decodeScripts({ members: scriptMembers, mapTextBanks, table: HEARTGOLD_COMMANDS, names: { text: (b, m) => names.text(b, m), flag: needFlag, var: needVar } });
+  onProgress('scripts', 1, 1);
   const weathers: Weather[] = [...weatherValues].sort((a, b) => a - b).map((v) => {
     const name = names.weatherNames.get(v)?.replace(/^WEATHER_/, '') ?? String(v);
     if (v !== 0) unknown('weather-effects', `weather ${v} (${name}): its effects are not read yet`);
@@ -594,6 +624,8 @@ export async function importHeartGold(
       bankText(BOX_NAMES.bank, BOX_NAMES.first + b);
       return names.text(BOX_NAMES.bank, BOX_NAMES.first + b);
     }),
+    pokeBall: battle.pokeBall,
+    premierBall: battle.premierBall,
   };
   // --- the title and Oak's intro ---
   const title = importHgssTitle(fs, ns);
@@ -620,10 +652,20 @@ export async function importHeartGold(
     sprites,
     fonts: [font.record],
     texts,
-    textBanks,
+    textBanks: [...textBanks, ...battle.textBanks],
+    species: battle.species,
+    moves: battle.moves,
+    abilities: battle.abilities,
+    types: battle.types,
+    natures: battle.natures,
+    growthRates: battle.growthRates,
+    items: battle.items,
+    trainers: battle.trainers,
+    encounters: battle.encounters,
     flags,
     vars,
     newGame: [newGame],
+    movements: decoded.movements,
     titleScreens: [titleScreen],
     ui2d: sheets.records,
     sequences: sound.sequences,
@@ -634,7 +676,7 @@ export async function importHeartGold(
   const pack: PackData = {
     manifest: { ...HEARTGOLD_MANIFEST, dependencies: {}, loadAfter: [] },
     registries: registries as unknown as Record<string, RegistryRecord[]>,
-    scripts: { labels: {} },
+    scripts: decoded.ir,
     patches: [],
     remove: [],
     provenance: 'rom-derived',
@@ -644,6 +686,7 @@ export async function importHeartGold(
   counts.objects = zones.reduce((n, z) => n + z.events.objects.length, 0);
   counts.warps = zones.reduce((n, z) => n + z.events.warps.length, 0);
   counts.assets = assets.size;
+  counts.labels = Object.keys(decoded.ir.labels).length;
   return { pack, assets, report: { rom: supported.id, counts, unknowns, ms: Date.now() - start } };
 }
 

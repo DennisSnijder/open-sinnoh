@@ -135,6 +135,9 @@ the anchors, so an anchor cannot hide nondeterminism or a gap in the save. Brows
 
 - `opensinnoh coverage [--zones <regex>]` classifies every field script op the ROM uses as real or a logged stub.
   Roots are each zone's map scripts and events; branches, calls and common scripts are followed. An unknown op fails.
+  It runs per base: `opensinnoh import <heartgold.nds> --base heartgold --output .opensinnoh-cache/heartgold`, then
+  `opensinnoh coverage .opensinnoh-cache/heartgold --base heartgold` lists HeartGold's reached ops, shared with Platinum
+  (classified as Platinum's) and HeartGold-only (logged no-ops until they have handlers).
 - `tools/cp-path-ops.ts` regenerates `packages/vm/src/cp-path.ts`: the ops each story chunk reaches. The story path
   has no stub except a short allowlist (journal, TV and shared link ops).
 - A stub returns the decomp's "nothing happened" value, logs once and is counted. Where a branch depends on a stub's

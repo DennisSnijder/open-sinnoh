@@ -1,7 +1,7 @@
 import { DEFAULT_CLOCK, type Command } from '@opensinnoh/core';
 import type { CreateScriptRunner, Registries } from '@opensinnoh/contracts';
 import { BUCKETS, bucketOf, classifyOp, milestoneOf, TRIAGE, type Bucket } from './classify.ts';
-import { COMMANDS } from './commands.ts';
+import { COMMANDS, HEARTGOLD_COMMANDS } from './commands.ts';
 import { CP_PATH_OPS, CP_PATH_OPS_M5A, CP_PATH_OPS_M5B, CP_PATH_OPS_M5C, CP_PATH_OPS_M6A, CP_PATH_OPS_M6B } from './cp-path.ts';
 import { Runner } from './runner.ts';
 
@@ -278,6 +278,20 @@ export function classifyOps(): OpClassification[] {
     if (impl.has(c.name)) return stand.has(c.name) ? { ...base, status: 'stubbed', milestone: TRIAGE[c.name]?.milestone ?? milestoneOf(c.name, bucket), default: 'stand-in (see the handler)' } : { ...base, status: 'implemented' };
     const f = classifyOp(c.name);
     return { ...base, status: f.status, milestone: f.milestone, default: f.default };
+  });
+}
+
+/**
+ * HeartGold's ops (docs/research/heartgold-1.md, decision 5): a shared op takes its Platinum classification (one
+ * handler serves both bases, without Platinum's story tags); a HeartGold-only op has no handler yet and runs as a
+ * logged no-op (`cmd:<op>`).
+ */
+export function classifyHeartGoldOps(): OpClassification[] {
+  const platinum = new Map(classifyOps().map((o) => [o.op, o]));
+  return HEARTGOLD_COMMANDS.commands.map((c): OpClassification => {
+    if (!c.shared) return { op: c.name, opcode: c.opcode, bucket: bucketOf(c.name), cpPath: false, status: 'unimplemented', milestone: 'HeartGold (H2 onwards)', default: 'no-op (unimplemented)' };
+    const o = platinum.get(c.name)!;
+    return { op: o.op, opcode: c.opcode, status: o.status, bucket: o.bucket, cpPath: false, ...(o.milestone ? { milestone: o.milestone } : {}), ...(o.default ? { default: o.default } : {}) };
   });
 }
 

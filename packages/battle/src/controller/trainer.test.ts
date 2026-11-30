@@ -197,6 +197,10 @@ describe('money formulas (decomp)', () => {
   it('penalty: highest level · 4 · {2,4,6,9,12,16,20,25,30}[badges], at most the money', () => {
     expect(moneyPenalty([5, 9], 0, 3000)).toBe(9 * 4 * 2);
     expect(moneyPenalty([30], 8, 99999)).toBe(30 * 4 * 30);
+    // HeartGold's 16 badges: 8 or more pay as 8 (CalcMoneyLoss).
+    expect(moneyPenalty([30], 16, 99999)).toBe(30 * 4 * 30);
+    expect(moneyPenalty([30], 12, 99999)).toBe(30 * 4 * 30);
+    expect(() => moneyPenalty([30], 17, 99999)).toThrow(/17 badges/);
     expect(moneyPenalty([30], 3, 100)).toBe(100);
   });
 });

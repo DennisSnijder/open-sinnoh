@@ -3,7 +3,7 @@
  * up for tests). Contracts 0.9 registries: species, moves, abilities, types, natures, growthRates, items,
  * marts, trainers, plus the newGame bag pockets, box names and gift ball.
  */
-import { trainerMonValues, type Stats } from '../../packages/core/src/index.ts';
+import { PID_GENDER_FEMALE, PID_GENDER_MALE, trainerMonValues, type Stats } from '../../packages/core/src/index.ts';
 
 const id = (s: string) => `fixture:${s}`;
 /** Move and ability descriptions and the Pokédex entries (original). */
@@ -421,7 +421,7 @@ export function trainerParty(trainer: number, trainerClass: number, female: bool
     const ivScale = m.ivScale ?? 0;
     const sp = species.find((s) => s.id === id(m.species));
     if (!sp) throw new Error(`fixture trainer: unknown ${m.species}`);
-    const { pid, otId, ivs } = trainerMonValues({ ivScale, level: m.level, species: sp.sourceIndex, trainer, trainerClass, female });
+    const { pid, otId, ivs } = trainerMonValues({ ivScale, level: m.level, species: sp.sourceIndex, trainer, trainerClass, pidGender: female ? PID_GENDER_FEMALE : PID_GENDER_MALE });
     return {
       species: id(m.species),
       level: m.level,
