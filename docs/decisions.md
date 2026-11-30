@@ -157,8 +157,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`TitleModel.path`, the decomp's script: hold, then 5 units a frame per axis); the model is drawn at the origin with
   the DS's (30, 95, 0) moved into the camera. Our wordmark replaces the logo, as on Platinum. Ho-Oh blends nodes (SBC
   NODEMIX), so g3d reads the envelope table and writes weighted glTF skins at the DS's rest pose; Platinum's models have
-  none, so its import is unchanged. Not played yet (in the report): Ho-Oh's texture patterns and material colours and
-  the sparkles' twinkle, and Ho-Oh's cry (no cries until H3).
+  none, so its import is unchanged. The sparkles twinkle (`TitleModel.patterns`). The pattern and colours the DS binds
+  to Ho-Oh name only the sparkles' materials, so they change nothing there and are left out (the importer checks it).
+  Ho-Oh's cry waits for the cries (H3; in the report).
 - **Oak's intro** (`NewGame.intro: 'oak'`, menus `oak-intro.ts`): a headless model beside Rowan's, drawn by the same
   scene with the base's `intro/*` sheets. On one screen: no CONTROL INFO (as Rowan's), the topic menu and YES/NO are
   choice windows, the gender's two frames replace Oak (the DS's lower screen), and Marill is its OBJ sprite with its
