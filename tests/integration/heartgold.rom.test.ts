@@ -1,19 +1,16 @@
 /**
- * HeartGold H1 on the real ROM (OPENSINNOH_HGSS_ROM; docs/research/heartgold-1.md): the import's records resolve and New
- * Bark Town plays from a new game: the walking replay (tests/hgss-replays), seeds 1–3, with the runner's save round trip.
+ * HeartGold H1 on the real ROM (OPENSINNOH_HGSS_ROM; docs/research/heartgold-1.md): the import's records resolve, the
+ * start menu opens and an object's script runs. The new game's walk through New Bark is hg-cp1 (heartgold-cp1.rom.test.ts).
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
-import { checkReferences, CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay } from '@opensinnoh/game';
+import { checkReferences, CountingStubLog, createGame, loadGamePacks } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { importHeartGold } from '@opensinnoh/importer';
 import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
-
-const replay = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-h1-new-bark.replay'), 'utf8');
 
 describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
   it('imports every map header with its matrix, chunks, area, camera, sprites and music, and every reference resolves', () => {
@@ -52,15 +49,6 @@ describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
     console.log(`HeartGold full import: ${assets.size} files, ${[...assets.values()].reduce((n, b) => n + b.length, 0)} bytes; ${JSON.stringify(report.counts)}`);
   }, 120_000);
 
-  it.each([1, 2, 3])('walks New Bark from a new game: the house, the lab and a blocked edge (seed %i, with a save round trip)', async (seed) => {
-    const { pack } = hgssSlice();
-    const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
-    const result = await runReplay(gameDriver(game), replay, { registries: game.registries, seed });
-    expect(result.error).toBeUndefined();
-    expect(result.ok).toBe(true);
-  });
-
   it('the start menu opens: the menus find every message they check in the heartgold namespace', () => {
     const { pack } = hgssSlice();
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
@@ -72,22 +60,19 @@ describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
     expect(game.app()?.app).toBe('start-menu');
   });
 
-  it('talking to an object logs once that its script is not decoded, and counts it', () => {
+  it("talking to an object runs its script: New Bark's woman speaks, and no command is left unrun", () => {
     const { pack } = hgssSlice();
-    const lines: string[] = [];
-    const log = new CountingStubLog((l) => lines.push(l));
+    const log = new CountingStubLog(() => {});
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
-    // The woman at (683, 399) looks about; step beside her (outdoors: the new game starts in the bedroom) and talk, twice.
+    // The woman at (683, 399) looks about; step beside her (outdoors: the new game starts in the bedroom) and talk.
     game.load({ format: 'lantern-nds-save', version: 1, savedAt: '2026-01-01T00:00:00.000Z', state: { ...game.state, player: { ...game.state.player, zone: 'heartgold:MAP_NEW_BARK' as Id, x: 684, z: 399, facing: 'left' } } }, 'arrival');
     // Past the arrival's fade.
     game.advance(20);
-    for (let i = 0; i < 2; i++) {
-      game.press('a');
-      game.advance(1);
-      game.release('a');
-      game.advance(4);
-    }
-    expect(log.counts.get('script:not-decoded')).toBe(2);
-    expect(lines.filter((l) => l.includes('script:not-decoded'))).toHaveLength(1);
+    game.press('a');
+    game.advance(1);
+    game.release('a');
+    game.advance(60);
+    expect(game.scripts.view().message?.text).toBeTruthy();
+    expect(log.report().filter((s) => s.key.startsWith('cmd:'))).toEqual([]);
   });
 });

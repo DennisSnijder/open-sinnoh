@@ -1,0 +1,161 @@
+# HeartGold checkpoint 1 (docs/research/heartgold-1.md, H2): from Oak's intro's result (the new game in the bedroom) to
+# the first step onto Route 29. Mom gives the bag and the Trainer Card; Lyra and Marill run past the house; Elm's call,
+# the starter (Cyndaquil, no nickname) and the aide's Potions; Lyra's visit outside the lab; home, where Mom gives the
+# Pokégear; the town's east edge; Elm runs out at the west exit to register his number; Route 29.
+until idle
++0 assert position heartgold:MAP_NEW_BARK_PLAYER_HOUSE_2F 6 6
++0 assert flag heartgold:FLAG_HIDE_NEW_BARK_MOM true
++0 assert flag heartgold:FLAG_HIDE_ELMS_LAB_OFFICER true
+# the bedroom: west to column 3, up onto the stairs (3, 4) and west into them
++1 press left
+until position 3 6
++0 release left
++1 press up
+until position 3 4
++0 release up
++1 press left
+until state player.zone "heartgold:MAP_NEW_BARK_PLAYER_HOUSE_1F" 300
++0 release left
+# Mom (the frame script at VAR_SCENE_PLAYERS_HOUSE_1F 0): the bag, the Trainer Card, SAVE and OPTIONS
+until message 300
++0 assert var heartgold:VAR_SCENE_PLAYERS_HOUSE_1F 0
+advance text 3000
+until idle
++0 assert var heartgold:VAR_SCENE_PLAYERS_HOUSE_1F 1
++0 assert flag heartgold:FLAG_GOT_BAG true
++0 assert flag heartgold:FLAG_GOT_TRAINER_CARD true
++0 assert flag heartgold:FLAG_GOT_SAVE_BUTTON true
++0 assert flag heartgold:FLAG_GOT_OPTIONS_BUTTON true
+# out of the door; outside, Marill runs off and Lyra follows it (no message)
++1 press down
+until state player.zone "heartgold:MAP_NEW_BARK" 400
++0 release down
+until idle
++0 assert position heartgold:MAP_NEW_BARK 695 397
++0 assert var heartgold:VAR_SCENE_PLAYERS_HOUSE_1F 2
++0 assert flag heartgold:FLAG_HIDE_NEW_BARK_FRIEND true
+# west along the street to x 684, then up to Elm's lab door (684, 393)
++1 press left
+until position 684 397
++0 release left
++1 press up
+until state player.zone "heartgold:MAP_NEW_BARK_ELMS_LAB_1F" 400
++0 release up
+until idle
++0 assert position heartgold:MAP_NEW_BARK_ELMS_LAB_1F 4 14
+# a step in: Elm greets the player, his computer beeps (Mr. Pokémon's email), and he asks for help
++1 press up
+until message 200
++0 release up
+advance text 3000
+until idle
++0 assert flag heartgold:FLAG_ELMS_LAB_PREVENT_PLAYER_ESCAPE true
++0 assert position heartgold:MAP_NEW_BARK_ELMS_LAB_1F 4 7
+# the machine with the three Poké Balls (its sign at 8, 4): the starter choice, Cyndaquil (the middle one)
++1 press right
+until position 8 7
++0 release right
++1 press up
+until position 8 5
++30 release up
+until idle
++0 assert facing player up
++1 press a
++1 release a
+until choice 300
++1 press right
++1 release right
++1 press a
++1 release a
+# "give it a nickname?" No
+advance text 3000
+until yesno 300
++0 assert party 0 heartgold:SPECIES_CYNDAQUIL
++0 assert flag heartgold:FLAG_GOT_STARTER true
++1 press b
++1 release b
+advance text 3000
+until idle
++0 assert var heartgold:VAR_PLAYER_STARTER 155
++0 assert var heartgold:VAR_SCENE_ELMS_LAB 1
++0 assert var heartgold:VAR_SCENE_NEW_BARK_TOWN_OW 1
++0 assert flag heartgold:FLAG_ELMS_LAB_PREVENT_PLAYER_ESCAPE false
+# on the way out the aide gives five Potions
++0 assert position heartgold:MAP_NEW_BARK_ELMS_LAB_1F 4 7
++1 press down
+until position 4 11
++0 release down
+until message 200
+advance text 3000
+until idle
++0 assert var heartgold:VAR_SCENE_ELMS_LAB 2
++0 assert state bag.medicine[0] {"item":"heartgold:ITEM_POTION","count":5}
+# out of the lab: Lyra and Marill come to see the starter
++1 press down
+until state player.zone "heartgold:MAP_NEW_BARK" 400
++0 release down
+until message 300
+advance text 3000
+until idle
++0 assert var heartgold:VAR_SCENE_NEW_BARK_TOWN_OW 2
++0 assert flag heartgold:FLAG_HIDE_NEW_BARK_FRIEND true
++0 assert position heartgold:MAP_NEW_BARK 685 396
+# home to Mom, who gives the Pokégear ("do you remember how to phone?" Yes)
++1 press down
+until position 685 397
++0 release down
++1 press right
+until position 695 397
++0 release right
++1 press up
+until state player.zone "heartgold:MAP_NEW_BARK_PLAYER_HOUSE_1F" 300
++0 release up
+until idle
++1 press up
+until position 3 8
++0 release up
++1 press right
+until position 6 8
++0 release right
++1 press up
++8 release up
+until idle
++0 assert facing player up
++1 press a
++1 release a
+advance text 3000
+until yesno 300
++1 press a
++1 release a
+advance text 3000
+until idle
++0 assert flag heartgold:FLAG_GOT_POKEGEAR true
+# out again, and east until the town's edge stops the player at x 698
++1 press left
+until position 3 8
++0 release left
++1 press down
+until state player.zone "heartgold:MAP_NEW_BARK" 400
++0 release down
+until idle
++0 assert position heartgold:MAP_NEW_BARK 695 397
++1 press right
+until position 698 397
++30 release right
+until idle
++0 assert position heartgold:MAP_NEW_BARK 698 397
+# west to the town's exit: Elm runs out of the lab and registers his number in the Pokégear
++1 press left
+until message 600
++0 release left
+advance text 3000
+until idle
++0 assert var heartgold:VAR_SCENE_NEW_BARK_WEST_EXIT 1
++0 assert state pokegear {"cards":0,"contacts":[1]}
+# Route 29
++1 press left
+until state player.zone "heartgold:MAP_ROUTE_29" 600
++0 release left
+until idle
++0 assert map heartgold:MAP_ROUTE_29
++0 assert party 0 heartgold:SPECIES_CYNDAQUIL
