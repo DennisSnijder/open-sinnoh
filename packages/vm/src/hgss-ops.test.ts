@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
+import type { Registries } from '@opensinnoh/contracts';
 import { Driver, loadFixture, newState } from './test-support.ts';
+
+const LOCAL_BANK = 900;
+
+/** The fixture's registries with a local text bank (LOCAL_BANK: Rest, Stay) for the touch screen's menu. */
+function registries(fixture: ReturnType<typeof loadFixture>): Registries {
+  const out: Record<string, Map<Id, unknown>> = Object.fromEntries(Object.entries(fixture.registries).map(([k, m]) => [k, new Map(m as Map<Id, unknown>)]));
+  out.textBanks!.set('test:LOCAL' as Id, { id: 'test:LOCAL', sourceIndex: LOCAL_BANK, messages: ['test:Rest', 'test:Stay'] });
+  out.texts!.set('test:Rest' as Id, { id: 'test:Rest', text: 'Rest' });
+  out.texts!.set('test:Stay' as Id, { id: 'test:Stay', text: 'Stay' });
+  return out as unknown as Registries;
+}
 
 /** A driver running `body` as the script `test:S` over the fixture. */
 function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = () => {}) {
@@ -9,7 +21,7 @@ function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = ()
   const labels = new Map([...fixture.labels, ...Object.entries(ir.labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
   const state = newState();
   edit(state);
-  const d = new Driver(fixture.registries, labels, state);
+  const d = new Driver(registries(fixture), labels, state);
   d.vm.start({ label: 'test:S' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
   return d;
 }
@@ -29,6 +41,18 @@ describe("HeartGold's own ops", () => {
     d.press('a');
     d.until(() => !d.vm.running(), 5);
     expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(1);
+  });
+
+  it("the touch screen's menu is the field's menu of the script's own messages", () => {
+    const d = run([`menu_init 1, 1, 0, 1, var(fixture:VAR_SCENE), ${LOCAL_BANK}`, 'menu_item_add 0, 255, 7', 'menu_item_add 1, 255, 9', 'menu_exec']);
+    d.until(() => d.vm.view().menu !== null, 5);
+    expect(d.vm.view().menu!.entries).toEqual(['Rest', 'Stay']);
+    // Input starts after 3 ticks (as Platinum's menus).
+    for (let i = 0; i < 3; i++) d.tick();
+    d.press('down');
+    d.press('a');
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(9);
   });
 
   it("registers the Pokégear's cards and phone numbers once each", () => {

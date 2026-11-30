@@ -142,6 +142,8 @@ const OBJECT_DIRS: ObjectEvent['facing'][] = ['up', 'down', 'left', 'right'];
 /** Map-local flags (MAPTEMP_FLAG_BASE 1, NUM_MAPTEMP_FLAGS 64), map vars below 0x4020 (VAR_OBJ_0). */
 const MAP_FLAGS = { first: 1, last: 0x40 };
 const VAR_OBJ_0 = 0x4020;
+/** constants/flags.h TRAINER_FLAG_BASE: trainer n's defeated flag is this + n. */
+const TRAINER_FLAG_BASE = 0x550;
 /** A warp to "where you came from" (the saved dynamic warp), as on Platinum. */
 const MAP_DYNAMIC = 4095;
 const SPRITE_VAR_0 = 100;
@@ -331,6 +333,8 @@ export async function importHeartGold(
     return id;
   };
   for (const [i] of names.flagNames) needFlag(i);
+  // Each trainer's defeated flag (constants/flags.h TRAINER_FLAG_BASE + trainer; script_manager.c TrainerFlagCheck).
+  for (const tr of battle.trainers) needFlag(TRAINER_FLAG_BASE + tr.sourceIndex!);
   for (const [i] of names.varNames) needVar(i);
   // --- scripts: every script file (map files with their map's bank), names from hgss-names.json ---
   onProgress('scripts', 0, 1);

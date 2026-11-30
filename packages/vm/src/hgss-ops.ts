@@ -133,6 +133,13 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     touchscreen_menu_show: () => 'continue',
     // scrcmd_c.c ScrCmd_GetMenuChoice: the touch screen's YES/NO (0 yes, 1 no), drawn as the YES/NO window.
     get_menu_choice: (t, c, a) => h('show_yes_no_menu')(t, c, a),
+    // scrcmd_c.c ScrCmd_MenuInit / MenuItemAdd / MenuExec: the touch screen's menu of the script's own messages, drawn as
+    // the field's menu window: Platinum's init_local_text_menu (the same operands, the bank appended by the decoder),
+    // add_menu_entry (message, value) and show_menu. MenuItemAdd's second operand is a help message the touch screen
+    // shows under the list (255: none); one screen shows none.
+    menu_init: (t, c, a) => h('init_local_text_menu')(t, c, a),
+    menu_item_add: (t, c, a) => h('add_menu_entry')(t, c, [a[0]!, a[2]!]),
+    menu_exec: (t, c, a) => h('show_menu')(t, c, a),
     // scrcmd_c.c ScrCmd_GetFriendSprite: the other gender's player sprite (SPRITE_HEROINE for a boy, SPRITE_HERO for a
     // girl), the sprite of the friend (Lyra or Ethan) in an object's sprite var.
     get_friend_sprite: (t, _c, a) => {
