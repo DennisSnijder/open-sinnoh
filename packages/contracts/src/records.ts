@@ -1470,6 +1470,8 @@ export interface TitleModel {
   path?: { speed: number; legs: { hold: number; to: [number, number, number] }[] };
   /** 0.59.0. Drawn where it is, without the title's hover (the model flies by its own clip). */
   still?: true;
+  /** 0.59.0. Texture patterns by glTF material name (DS BTP0): from each key's frame on, its image is the material's texture. */
+  patterns?: { material: string; frames: number; keys: { frame: number; image: AssetRef }[] }[];
   /** DS lights (world-space directions, 0..1 colours), up to 4. */
   lights: { direction: [number, number, number]; color: [number, number, number] }[];
 }

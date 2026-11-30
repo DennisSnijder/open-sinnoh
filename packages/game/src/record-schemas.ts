@@ -20,6 +20,7 @@ const titleModel = obj({
   lights: arr(obj({ direction: vec3, color: tuple(num, num, num) })),
   path: opt(obj({ speed: num, legs: arr(obj({ hold: int(0), to: vec3 })) }, (v) => ((v.legs as unknown[]).length && (v.speed as number) > 0 ? undefined : 'path: needs legs and a positive speed'))),
   still: opt(lit(true)),
+  patterns: opt(arr(obj({ material: str(), frames: int(1), keys: arr(obj({ frame: int(0), image: ref('assets') })) }))),
 });
 const shipTrack = union(num, arr(num));
 const shipScene = obj({
