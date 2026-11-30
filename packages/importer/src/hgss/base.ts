@@ -33,7 +33,7 @@ import { HgssNames, type HgssNamesFile } from './names.ts';
 import { importHgssSprites } from './sprites.ts';
 import { Sheets } from '../ui2d/sheets.ts';
 import { importHgssIntroArt } from './intro.ts';
-import { importHgssTitle, TITLE_SKIPPED } from './title.ts';
+import { importHgssTitle } from './title.ts';
 
 export class HeartGoldImportError extends Error {}
 
@@ -598,7 +598,6 @@ export async function importHeartGold(
   // --- the title and Oak's intro ---
   const title = importHgssTitle(fs, ns);
   for (const [p, b] of title.assets) assets.set(p, b);
-  for (const what of TITLE_SKIPPED) unknown('title', `${what}: not played`);
   if (!sound.sequences.some((q) => q.id === title.titleScreen.music)) throw new HeartGoldImportError(`the title's music ${title.titleScreen.music} is not in the sound archive`);
   unknown('title', `${title.titleScreen.cry}'s cry: no cries yet (H3)`);
   const sheets = new Sheets(ns);
