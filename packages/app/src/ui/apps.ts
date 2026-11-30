@@ -29,6 +29,7 @@ import { contestDance } from './contest-dance.ts';
 import { contestPhoto, galleryDressUp, galleryPhoto } from './contest-visual.ts';
 import { capsuleEditor } from './capsule.ts';
 import { slots } from './slots.ts';
+import { scratchOff } from './scratch-off.ts';
 import { arcadeApp, frontierRecords, castleApp, factoryApp, hallBoard } from './frontier.ts';
 import { credits, hallOfFame } from './hall-of-fame.ts';
 import { icon, type IconName } from './icons.ts';
@@ -216,6 +217,8 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
       return { kind: 'scene', root: hallBoard(d, v) };
     case 'slots':
       return { kind: 'scene', root: slots(d, v) };
+    case 'scratch-off':
+      return { kind: 'scene', root: scratchOff(d, v) };
     case 'castle':
       return { kind: 'scene', root: castleApp(d, v) };
     case 'arcade':

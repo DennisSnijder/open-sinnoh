@@ -1,0 +1,53 @@
+# The Battle Frontier's Scratch-Off Cards (decomp scripts_scratch_off_cards.s, applications/scratch_off_cards): the
+# attendant at the northwest booth, SCRATCH, YES for 1 BP, then the app: three cards picked with the keys, each card
+# stopped (B, YES) so no prize is due whatever the deal; "Please visit again." and 4 BP left.
+# tests/integration/frontier-scratch-off.rom.test.ts plays a winning session from the same start.
+party 0 platinum:SPECIES_GARCHOMP 60 platinum:MOVE_EARTHQUAKE
+set state frontier {"bp":5,"towerFlags":0,"towerRooms":[0,0,0,0,0,0],"towerStreaks":[{"record":0,"latest":0},{"record":0,"latest":0},{"record":0,"latest":0},{"record":0,"latest":0},{"record":0,"latest":0}],"towerSave":{"inProgress":false,"mode":0,"nextOpponent":0,"slots":[0,0,0,0],"trainers":[0,0,0,0,0,0,0,0,0,0,0,0,0,0],"seed":0,"partner":0}}
+warp platinum:MAP_HEADER_BATTLE_FRONTIER 46 37 left
+until idle
++0 press a
++1 release a
+advance text
+until menu 300
++4 press a
++1 release a
+advance text
+until yesno 300
++4 press a
++1 release a
+advance message 300
+until app scratch-off 600
+until state app.phase "pick" 120
++1 press a
++1 release a
+until state app.phase "pick" 120
++1 press right
++1 release right
++1 press a
++1 release a
+until state app.phase "pick" 120
++1 press a
++1 release a
+until state app.phase "scratch" 300
++0 assert state app.picks [0,1,1]
++0 screenshot scratch-card
++1 press b
++1 release b
++0 assert state app.phase "confirm"
++1 press a
++1 release a
+until state app.phase "scratch" 300
++1 press b
++1 release b
++1 press a
++1 release a
+until state app.phase "scratch" 300
++1 press b
++1 release b
++1 press a
++1 release a
+until app none 300
+advance text
+until idle 600
++0 assert state frontier.bp 4

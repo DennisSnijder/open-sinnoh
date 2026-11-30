@@ -1128,6 +1128,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     }, (v) => ((v.zones as unknown[]).length !== 6 ? 'greatMarsh.zones must have the 6 areas' : (v.daily as { regional: unknown[]; national: unknown[] }).regional.length !== 32 || (v.daily as { national: unknown[] }).national.length !== 32 ? 'greatMarsh.daily tables must have 32 species' : undefined))),
     contestHallFlag: opt(ref('flags')),
     slots: opt(slotTables),
+    // 0.64.0: the Scratch-Off Cards' prizes.
+    scratchOff: opt(obj({ berries: arr(ref('items')), nugget: ref('items') }, (v) => ((v.berries as unknown[]).length < 3 ? 'scratchOff.berries must have at least the 3 prizes a card draws' : undefined))),
     // 0.35.0: the Super Contests' tables (contracts ContestTables).
     contests: opt(obj({
       opponents: arr(obj({

@@ -22,7 +22,7 @@ import { resolveUnscriptedClones } from './object-clones.ts';
 import { importShips } from './ships.ts';
 import { importTitle } from './title/index.ts';
 import { importCreditsRide } from './credits.ts';
-import { accessoryPictures, BACKGROUNDS, importSlotArt, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
+import { accessoryPictures, BACKGROUNDS, importScratchOffArt, importSlotArt, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
 import { HIDDEN_LOCATIONS, importPokedex } from './pokedex.ts';
 import { matrixVariants } from './matrix-variants.ts';
 import { flyDestinations, readTownMap } from './town-map.ts';
@@ -95,6 +95,8 @@ const AMITY_ITEM_GIFTS = 9;
 const VILLA_FURNITURE_MODELS = Array.from({ length: 20 }, (_, i) => 559 + i);
 /** MAP_HEADER_UNDERGROUND. */
 const UNDERGROUND_ZONE = 2;
+/** Decomp ITEM_NUGGET: every scratch card's one non-berry prize (SelectItemsWinnableOnCard). */
+const ITEM_NUGGET = 92;
 /** The badges by decomp BADGE_ID_* number. */
 const BADGE_IDS = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => asId(`platinum:BADGE_ID_${b}`));
 
@@ -322,6 +324,8 @@ const TABLES = {
   contestAiRules: { where: 17, offset: 0x18af0, count: AI_RULES, size: AI_RULE_SIZE, sha1: 'fc154d44a628d2943337163a6fcccce44373db8a' },
   contestButtonPalettes: { where: 17, offset: 0x18378, count: BUTTON_PALETTES * 16, size: 2, sha1: '88229a78266a8e8de6b1f9f93f3fdee09ac60f55' },
   /** The Game Corner (slots.ts, docs/research/game-corner.md §3): arm9's machine modes and prizes, then overlay 101's tables (RAM base 0x021D0D80). */
+  /** scratch_off_cards/main.c sAvailableItems (overlay 111): the berries a scratch card draws its prizes from. */
+  scratchOffBerries: { where: 111, offset: 0x2a64, count: 23, size: 2, sha1: 'c9fbb48d981da7a01f5d55fe0880f63c1472f89e' },
   slotModes: { where: 'arm9', offset: 0xea17c, count: 12, size: 1, sha1: 'c24ba7efc829cc45b324f5a4b181897495e182f9' },
   slotPrizes: { where: 'arm9', offset: 0xec018, count: SLOT_PRIZES, size: 4, sha1: '5dbdef6918073da6526d07dcc8014e4c65a00576' },
   slotReels: { where: 101, offset: 0x8908, count: 3, size: 84, sha1: '3121f7360c16df1344591a6e68e2ba33221ede8d' },
@@ -1688,6 +1692,17 @@ export async function importPlatinum(
       { item: (i) => names.item(i), messages: [0, 1, 2].map((n) => names.text(bank, n)), streakVar: names.var(v[0]) },
     );
     importSlotArt(fs, slotSheets, newGame.slots, { balls: readSpriteMembers(await table('slotHintSprites'), 5), clefairy: readSpriteMembers(await table('slotClefairySprites'), 3) });
+    for (const [path, bytes] of slotSheets.assets) assets.set(path, bytes);
+  }
+  {
+    // The Battle Frontier's Scratch-Off Cards: the prizes (sAvailableItems and the Nugget) and the app's art.
+    const berries = new Reader(await table('scratchOffBerries'));
+    newGame.scratchOff = {
+      berries: Array.from({ length: T.scratchOffBerries.count }, (_, i) => names.item(berries.u16(i * 2))),
+      nugget: names.item(ITEM_NUGGET),
+    };
+    if (!newGame.scratchOff.nugget.endsWith(':ITEM_NUGGET')) throw new ImportError(`scratch-off: item ${ITEM_NUGGET} is ${newGame.scratchOff.nugget}, not the Nugget`);
+    importScratchOffArt(fs, slotSheets);
     for (const [path, bytes] of slotSheets.assets) assets.set(path, bytes);
   }
   // The gym puzzles (gyms/index.ts): overlay 8 tables, the clock hand props, the gym field effects.

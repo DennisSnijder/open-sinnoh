@@ -44,6 +44,7 @@ import { sealMartScreen } from './seal-mart.ts';
 import { decorMartScreen } from './decor-mart.ts';
 import { factoryScreen, hallBoardScreen } from './frontier.ts';
 import { slotsScreen } from './slots.ts';
+import { scratchOffScreen } from './scratch-off.ts';
 import { journalScreen } from './journal.ts';
 import { diplomaScreen } from './diploma.ts';
 import { townMapScreen } from './town-map.ts';
@@ -138,6 +139,8 @@ export const createApp: CreateApp = (request, deps) => {
       return new AppStack(hallBoardScreen(ctx, request), { app: 'hall-board', cell: request.cursor });
     case 'slots':
       return new AppStack(slotsScreen(ctx, request), { app: 'slots', coins: ctx.state.coins, streak: 0, rounds: 0 });
+    case 'scratch-off':
+      return new AppStack(scratchOffScreen(ctx, request), { app: 'scratch-off', won: [] });
     case 'castle':
       return new AppStack(castleScreen(ctx, request), { app: 'castle', party: request.party, opponents: request.opponents, unlocked: request.unlocked, slot: 0 });
     case 'arcade':

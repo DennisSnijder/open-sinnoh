@@ -328,6 +328,8 @@ export type AppRequest =
   | { app: 'capsule-editor' }
   /** 0.37.0. Decomp ScrCmd_267: the Game Corner's slot machine (`SlotsRequest`). */
   | import('./slots.ts').SlotsRequest
+  /** 0.64.0. The Battle Frontier's Scratch-Off Cards (decomp applications/scratch_off_cards). Result `scratch-off`. */
+  | import('./scratch-off.ts').ScratchOffRequest
   | EvolutionRequest;
 
 /**
@@ -464,6 +466,7 @@ export type AppResult =
   | { app: 'capsule-editor' }
   /** 0.37.0. The slot machine closed (`SlotsResult`). */
   | import('./slots.ts').SlotsResult
+  | import('./scratch-off.ts').ScratchOffResult
   /** 0.27.30. Rowan's intro (packages/menus `createRowanIntro`): the names and gender the new game starts with. */
   | { app: 'rowan-intro'; names: { player: string; rival: string }; gender: 'male' | 'female' }
   /** 0.59.0. Oak's intro (packages/menus `createOakIntro`): the player's name and gender; the rival's name is the default. */
@@ -632,6 +635,7 @@ export type AppView =
   | import('./frontier.ts').FactoryView
   | import('./frontier.ts').HallBoardView
   | import('./slots.ts').SlotsView
+  | import('./scratch-off.ts').ScratchOffView
   | import('./frontier.ts').CastleView
   | import('./frontier.ts').ArcadeView
   | import('./frontier.ts').FrontierRecordsView;

@@ -13,12 +13,12 @@ ROM bytes or text. Tool: `pnpm relocate <rom> [--us <us.nds>] [--layout <file.ts
 - **Pokédex text:** bank 706 (`TEXT_BANK_SPECIES_POKEDEX_ENTRY_EN` in the decomp's names) holds the game's own
   language: German on CPUD, so the importer needs no change. Heights and weights are metric strings;
   nothing parses them.
-- **Files:** 19 files with text drawn in live in `/resource/ger/<folder>/` instead of their US paths (the general
+- **Files:** 20 files with text drawn in live in `/resource/ger/<folder>/` instead of their US paths (the general
   folders or `/resource/eng/`); no file exists in both places. `GERMAN_PATHS` in `importer/src/layout.ts`.
 - **RAM:** every German overlay loads 0x1A0 higher than its US one (the larger arm9). The tool solved the US
   addresses it needed from their pointer tables: ov5 `0x021D0D80`, ov8 and ov9 `0x02249960`, ov23 `0x0223E140`,
   ov104 `0x0222DCE0`.
-- **Pins:** all 187 placed. Shifts are small and constant per module: arm9 +0x58 and +0x19c, ov5 +0x1c (the
+- **Pins:** all 188 placed. Shifts are small and constant per module: arm9 +0x58 and +0x19c, ov5 +0x1c (the
   weather tasks +0x20), ov16 +0x1c/+0x20, ov17 +0x4, ov7 −0x48, ov99 −0x50/0, the rest 0. 119 differ from US and
   are in `importer/src/layouts/platinum-de.ts`.
 - **Placed by hand** (`tools/relocate-pins.ts`, each with its reason): the weather tasks (ov5 function pointers;
