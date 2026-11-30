@@ -46,14 +46,10 @@ describe("HeartGold's command table", () => {
   });
 
   it('shares Platinum ops by name, with their operands, and names the rest its own', () => {
-    const handlers = new Set(implementedOps());
     for (const c of HG.commands) {
       const pl = COMMAND_BY_NAME.get(c.name);
       if (c.shared) expect(pl?.operands, c.name).toEqual(c.operands);
-      else {
-        expect(pl, `${c.name} is a Platinum op`).toBeUndefined();
-        expect(handlers.has(c.name), `${c.name} has a handler`).toBe(false);
-      }
+      else expect(pl, `${c.name} is a Platinum op`).toBeUndefined();
     }
     // One name, one handler: ScrCmd_Dummy is listed at 1 and 486.
     const byName = new Map<string, number[]>();
@@ -61,11 +57,15 @@ describe("HeartGold's command table", () => {
     expect([...byName].filter(([, ops]) => ops.length > 1)).toEqual([['dummy', [1, 486]]]);
   });
 
-  it('classifies shared ops as Platinum does and HeartGold-only ops as unimplemented', () => {
+  it('classifies shared ops as Platinum does, and HeartGold-only ops by their own handlers', () => {
     const ops = classifyHeartGoldOps();
     expect(ops.length).toBe(853);
     expect(ops.find((o) => o.op === 'message')).toMatchObject({ opcode: 45, status: 'implemented' });
-    expect(ops.find((o) => o.opcode === 603)).toMatchObject({ op: 'wait_following_pokemon_movement', status: 'unimplemented' });
+    expect(ops.find((o) => o.opcode === 132)).toMatchObject({ op: 'gender_msg_box', status: 'implemented' });
+    expect(ops.find((o) => o.opcode === 780)).toMatchObject({ op: 'casino_game', status: 'unimplemented' });
+    // Every HeartGold-only handler is an op of HeartGold's table, never a Platinum op.
+    const hgOnly = new Set(HG.commands.filter((c) => !c.shared).map((c) => c.name));
+    for (const op of implementedOps()) if (!COMMAND_BY_NAME.has(op) && hgOnly.has(op)) expect(ops.find((o) => o.op === op)?.status).toBe('implemented');
   });
 
   it('resolves script ids by its own ranges', () => {
@@ -135,11 +135,11 @@ describe('decodeScriptFile with the HeartGold table (synthetic)', () => {
 describe('the runner on HeartGold-only ops', () => {
   it('logs and counts each, and goes on (a no-op until it has a handler)', () => {
     const fixture = loadFixture();
-    const ir = parseIR(['test:Hg::', '  hg_cmd_596 0', '  toggle_following_pokemon_movement 0', '  hg_cmd_596 0', '  end', ''].join('\n'));
+    const ir = parseIR(['test:Hg::', '  hg_cmd_596 0', '  follow_mon_face_player', '  hg_cmd_596 0', '  end', ''].join('\n'));
     const labels = new Map([...fixture.labels, ...Object.entries(ir.labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
     const d = new Driver(fixture.registries, labels, newState());
     d.vm.start({ label: 'test:Hg' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
     d.until(() => !d.vm.running(), 10);
-    expect(Object.fromEntries(d.log.keys)).toEqual({ 'cmd:hg_cmd_596': 2, 'cmd:toggle_following_pokemon_movement': 1 });
+    expect(Object.fromEntries(d.log.keys)).toEqual({ 'cmd:hg_cmd_596': 2, 'cmd:follow_mon_face_player': 1 });
   });
 });

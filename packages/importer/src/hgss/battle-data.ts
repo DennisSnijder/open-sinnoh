@@ -17,6 +17,9 @@ import { hgssReplacements, readHgssEncounters } from './encounters.ts';
 import type { HgssNames } from './names.ts';
 import { readHgssTrainerAi } from './trainer-ai.ts';
 
+/** The starters in the order of Elm's lab's three Poké Balls (choose_starter.c CreateStarter). */
+const HGSS_STARTERS = ['SPECIES_CHIKORITA', 'SPECIES_CYNDAQUIL', 'SPECIES_TOTODILE'];
+
 /** Fixed tables: the decompressed ARM9 at an offset, or an overlay at a RAM address. */
 const TABLES = {
   /** item.c sTMHMMoves: the move per TM01–TM92, HM01–HM08. */
@@ -131,7 +134,7 @@ export async function importHgssBattleData(ctx: {
   const mon = importPokemonData({
     fs,
     names,
-    base: { files: FILES, itemDataMember: (item) => itemIds.getUint16(item * 8, true), partyOverrides: true },
+    base: { files: FILES, itemDataMember: (item) => itemIds.getUint16(item * 8, true), partyOverrides: true, starters: HGSS_STARTERS },
     tables: {
       tmMoves: await table('tmMoves'),
       eggMoves: eggMovesTable(eggMoves),

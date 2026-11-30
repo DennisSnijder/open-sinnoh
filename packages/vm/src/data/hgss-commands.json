@@ -2113,5 +2113,5 @@
  {"base":2000,"member":3,"textBank":40}
 ],
 "dummyScript": {"member":140,"textBank":184},
-"scriptIds": {"singleBattles":3000,"doubleBattles":5000,"trainerApproach":3739,"visibleItems":7000,"hiddenItems":8000,"hiddenItemFlags":800,"newGame":9600,"followingMon":9700,"hatchEgg":2021,"repelWoreOff":2022,"fieldMoves":{"cut":10000,"rock_smash":10001,"strength":10002,"rock_climb":10003,"surf":10004,"waterfall":10005,"flash":10006,"headbutt":10014,"whirlpool":10016}}
+"scriptIds": {"singleBattles":3000,"doubleBattles":5000,"trainerApproach":3739,"visibleItems":7000,"hiddenItems":8000,"hiddenItemFlags":800,"newGame":9600,"followingMon":9700,"hatchEgg":2021,"repelWoreOff":2022,"fieldMoves":{"cut":10000,"rock_smash":10001,"strength":10002,"rock_climb":10003,"surf":10004,"waterfall":10005,"flash":10006,"headbutt":10014,"whirlpool":10016},"tileBehaviors":{"PC":{"script":2010,"facing":"up"},"SMALL_BOOKSHELF_1":{"script":2500,"facing":"any"},"SMALL_BOOKSHELF_2":{"script":2501,"facing":"any"},"BOOKSHELF_1":{"script":2502,"facing":"any"},"BOOKSHELF_2":{"script":2503,"facing":"any"},"EMPTY_TRASH_CAN":{"script":2504,"facing":"any"},"MART_SHELF_1":{"script":2505,"facing":"any"},"MART_SHELF_2":{"script":2506,"facing":"any"},"MART_SHELF_3":{"script":2507,"facing":"any"},"TOWN_MAP":{"script":2508,"facing":"any"},"TV":{"script":10100,"facing":"up"}}}
 }

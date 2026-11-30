@@ -787,7 +787,16 @@ const stateV23Check = (v: Record<string, unknown>) => stateV22FullCheck(v) ?? ((
 export const GAME_STATE_V23_SCHEMA: Schema = obj({ ...stateV23Fields, schemaVersion: lit(23) }, stateV23Check);
 
 /** v24: the unlocked tough words (decomp unlockedToughWordBits, a u32). */
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV23Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), unlockedToughWords: int(0, 0xffffffff) }, stateV23Check);
+export const GAME_STATE_SCHEMA: Schema = obj(
+  {
+    ...stateV23Fields,
+    schemaVersion: lit(SAVE_SCHEMA_VERSION),
+    unlockedToughWords: int(0, 0xffffffff),
+    // 0.60.0, same schema v24: HeartGold's Pokégear (NUM_PHONE_CONTACTS 75).
+    pokegear: opt(obj({ cards: int(0, 3), contacts: arr(int(0, 74)) }, (v) => (new Set(v.contacts as number[]).size !== (v.contacts as number[]).length ? 'a phone contact is registered twice' : undefined))),
+  },
+  stateV23Check,
+);
 
 const envelope = (state: Schema): Schema =>
   obj({

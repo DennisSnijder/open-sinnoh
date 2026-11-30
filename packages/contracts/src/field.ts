@@ -67,6 +67,18 @@ export interface FieldHost {
    * with a step that leaves the tile.
    */
   partyFollowerMovement(movement: Id): void;
+  /**
+   * 0.60.0. HeartGold's FollowingPokemonMovement: one movement action (`jump_near_fast_east`) on the party follower,
+   * when one is out and shown; without one, nothing. Any action: one that takes it off its tile leaves the player's
+   * trail, and the follower is recalled to the player on their next step, as when a script moves the player. Drawn
+   * only, like `partyFollowerMovement`.
+   */
+  partyFollowerAction(action: string): void;
+  /**
+   * 0.60.0. MapPropManager_LoadOne: a prop a script places at `position` (world units), drawn until the next map load
+   * (HeartGold's starter balls in Elm's lab). It does not collide.
+   */
+  loadMapProp(prop: Id, position: [number, number, number]): void;
   lockAll(): void;
   releaseAll(): void;
   lockObject(target: number): void;

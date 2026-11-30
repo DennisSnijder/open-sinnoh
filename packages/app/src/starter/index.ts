@@ -76,9 +76,17 @@ const FRAME = { border: '#484850', inner: '#a8b0b8' };
 const LINE = 16;
 const FPS = 30;
 
-/** True when a choice panel offers species with starter slots: the briefcase scene draws it. */
+/** A sheet of the briefcase scene: the base has the scene's art when it has this one. */
+const BRIEFCASE_SHEET = 'cursor';
+
+/**
+ * True when a choice panel offers species with starter slots and the base has the briefcase's art (Platinum's
+ * `ui2d/choose_starter` sheets): the briefcase scene draws it. HeartGold's starter choice (Elm's table) is a choice window.
+ */
 export function isStarterChoice(view: PanelView, registries: Registries): view is ChoicePanel {
-  return view.kind === 'choice' && view.options.length > 0 && view.options.every((o) => registries.species.get(o.id as Id)?.starterSlot !== undefined);
+  if (view.kind !== 'choice' || !view.options.length || !view.options.every((o) => registries.species.get(o.id as Id)?.starterSlot !== undefined)) return false;
+  const ns = [...registries.newGame.keys()][0]!.split(':')[0]!;
+  return registries.ui2d.has(`${ns}:ui2d/choose_starter/${BRIEFCASE_SHEET}` as Id);
 }
 
 export interface StarterDeps {

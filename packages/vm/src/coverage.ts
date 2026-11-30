@@ -283,12 +283,14 @@ export function classifyOps(): OpClassification[] {
 
 /**
  * HeartGold's ops (docs/research/heartgold-1.md, decision 5): a shared op takes its Platinum classification (one
- * handler serves both bases, without Platinum's story tags); a HeartGold-only op has no handler yet and runs as a
- * logged no-op (`cmd:<op>`).
+ * handler serves both bases, without Platinum's story tags); a HeartGold-only op is implemented when it has a handler
+ * (hgss-ops.ts), else it runs as a logged no-op (`cmd:<op>`).
  */
 export function classifyHeartGoldOps(): OpClassification[] {
   const platinum = new Map(classifyOps().map((o) => [o.op, o]));
+  const impl = new Set(implementedOps());
   return HEARTGOLD_COMMANDS.commands.map((c): OpClassification => {
+    if (!c.shared && impl.has(c.name)) return { op: c.name, opcode: c.opcode, bucket: bucketOf(c.name), cpPath: false, status: 'implemented' };
     if (!c.shared) return { op: c.name, opcode: c.opcode, bucket: bucketOf(c.name), cpPath: false, status: 'unimplemented', milestone: 'HeartGold (H2 onwards)', default: 'no-op (unimplemented)' };
     const o = platinum.get(c.name)!;
     return { op: o.op, opcode: c.opcode, status: o.status, bucket: o.bucket, cpPath: false, ...(o.milestone ? { milestone: o.milestone } : {}), ...(o.default ? { default: o.default } : {}) };

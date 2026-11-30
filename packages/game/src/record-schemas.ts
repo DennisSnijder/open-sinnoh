@@ -1074,6 +1074,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     playerSurfSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     platformLiftProps: opt(obj({ ironIsland: ref('props'), pokemonLeague: ref('props') })),
     containment: opt(obj({ prop: ref('props'), loopFrames: int(1), openingFrames: int(1) })),
+    starterBalls: opt(obj({ prop: ref('props'), positions: arr(vec3) })),
     spearPillar: opt(obj({ models: dict(str(), shipScene), backgrounds: dict(str(), ref('assets')), messages: arr(ref('texts')) })),
     boat: opt(obj({ ship: ref('props'), bridges: tuple(ref('props'), ref('props')), cinematicFrames: arr(int(1)), snowpointShip: opt(ref('props')), scenes: opt(arr(shipScene)) })),
     messageFont: ref('fonts'),

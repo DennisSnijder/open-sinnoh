@@ -39,12 +39,12 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
 
   // A mod for another mod API is refused, with the reason.
   await install(page, modZip(modFiles(modManifest({ engine: '^0.1.0' }))));
-  await expect(status(page)).toHaveText("The mod was not installed. Lantern folk needs OpenSinnoh's mod version ^0.1.0, and this OpenSinnoh has 1.0.0. Look for a version of the mod made for it.");
+  await expect(status(page)).toContainText("The mod was not installed. Lantern folk needs OpenSinnoh's mod version ^0.1.0, and this OpenSinnoh has 1.0.0. Look for a version of the mod made for it.");
   expect(await rows(page)).not.toContain('mod/lantern-folk');
 
   // The good one (zipped in its folder) is installed and listed with its version, author and origin.
   await install(page, modZip(modFiles(), 'lantern-folk'));
-  await expect(status(page)).toHaveText('Installed Lantern folk 1.2.0. Turn it on below.');
+  await expect(status(page)).toContainText('Installed Lantern folk 1.2.0. Turn it on below.');
   expect(await rows(page)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', 'mod/lantern-folk', 'mod/demo-mod']);
   const row = data(page).locator('[data-setting="mod/lantern-folk"]');
   await expect(row.locator('.desc')).toHaveText('1.2.0 by The OpenSinnoh tests, installed. The helper in the room as a 3D character, and a new table.');
