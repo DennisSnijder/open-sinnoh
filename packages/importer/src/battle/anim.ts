@@ -163,7 +163,8 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
   return { battleAnimations, particleSystems, battleAnimData: [data] };
 }
 
-const words = (b: Uint8Array, what: string): number[] => {
+/** A script file's 32-bit words. */
+export const scriptWords = (b: Uint8Array, what: string): number[] => {
   if (b.length % 4) throw new Error(`${what}: ${b.length} bytes is not whole words`);
   const dv = new DataView(b.buffer, b.byteOffset, b.length);
   return Array.from({ length: b.length / 4 }, (_, i) => dv.getInt32(i * 4, true));
@@ -180,13 +181,13 @@ export function animScripts(ns: string, moves: { path: string; members: (Uint8Ar
       if (!m) return [];
       const move = moveIds.get(n);
       if (n && !move) throw new Error(`${moves.path}: member ${n} has no move record`);
-      return [{ id: asId(`${ns}:battle_anim/move/${n}`), ...(move ? { move } : {}), sourceIndex: n, code: words(m, `${moves.path} member ${n}`) }];
+      return [{ id: asId(`${ns}:battle_anim/move/${n}`), ...(move ? { move } : {}), sourceIndex: n, code: scriptWords(m, `${moves.path} member ${n}`) }];
     }),
     ...common.members.map((m, n): BattleAnimation => ({
       id: asId(`${ns}:battle_anim/common/${COMMON_ANIM_NAMES[n]}`),
       common: COMMON_ANIM_NAMES[n]!,
       sourceIndex: n,
-      code: words(m, `${common.path} member ${n}`),
+      code: scriptWords(m, `${common.path} member ${n}`),
     })),
   ];
 }

@@ -31,6 +31,8 @@ import { importSound } from '../sound.ts';
 import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readNewGameFlags, readObjectResources, readSequenceMembers, type HgssAreaData } from './formats.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
 import { importHgssBattleData, type HgssBattleData } from './battle-data.ts';
+import { importHgssBattleAnims } from './battle-anim.ts';
+import { Sheets } from '../ui2d/sheets.ts';
 import { importHgssSprites } from './sprites.ts';
 
 export class HeartGoldImportError extends Error {}
@@ -231,6 +233,15 @@ export async function importHeartGold(
     throw new HeartGoldImportError(`Pokémon data: ${(e as Error).message}`, { cause: e });
   }
   for (const [p, b] of battle.assets) assets.set(p, b);
+  // Move animations: the scripts, the particle files (textures as ui2d sheets) and the VM's tables (battle-anim.ts).
+  const animSheets = new Sheets(ns);
+  let anims: Awaited<ReturnType<typeof importHgssBattleAnims>>;
+  try {
+    anims = await importHgssBattleAnims(fs, new Map(battle.moves.map((m) => [m.sourceIndex!, m.id])), animSheets, unknown);
+  } catch (e) {
+    throw new HeartGoldImportError(`battle animations: ${(e as Error).message}`, { cause: e });
+  }
+  for (const [p, b] of animSheets.assets) assets.set(p, b);
   onProgress('data', 1, 1);
 
   // --- sound: the whole archive; zone music by id. The engine plays its own sounds by Platinum's sequence numbers,
@@ -640,6 +651,10 @@ export async function importHeartGold(
     items: battle.items,
     trainers: battle.trainers,
     encounters: battle.encounters,
+    ui2d: animSheets.records,
+    battleAnimations: anims.battleAnimations,
+    particleSystems: anims.particleSystems,
+    battleAnimData: anims.battleAnimData,
     flags,
     vars,
     newGame: [newGame],
