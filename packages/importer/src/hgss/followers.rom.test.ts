@@ -25,8 +25,9 @@ describe.skipIf(!romPath)('HGSS follower add-on import (OPENSINNOH_HGSS_ROM)', (
   });
 
   it('writes a normal and a shiny atlas per set, 8 frames each, with the four directions', () => {
-    // The follower sets' sprites (Johto's zones name static follower-mon sprites too: SPRITE_FOLLOWER_MON_STATIC_*).
-    const sprites = (r.pack.registries.sprites as unknown as BillboardSprite[]).filter((s) => /^hgss:SPRITE_FOLLOWER_(?!MON_)/.test(s.id));
+    // The follower sets' sprites (Johto's zones' own follower-mon sprites are not theirs).
+    const sets = new Set((r.pack.registries.followers as unknown as FollowerSprite[]).flatMap((f) => [f.sprite, f.shiny]));
+    const sprites = (r.pack.registries.sprites as unknown as BillboardSprite[]).filter((s) => sets.has(s.id));
     expect(sprites).toHaveLength(1132);
     for (const s of sprites) {
       expect(s.frameCount).toBe(8);
