@@ -442,7 +442,7 @@ const fieldEffect = obj(
 );
 
 /** Slot counts of the decomp encounter tables (land 12, surf and each rod 5); a rate of 0 means no slots. */
-export const ENCOUNTER_SLOTS = { land: 12, water: 5 } as const;
+export const ENCOUNTER_SLOTS = { land: 12, water: 5, rockSmash: 2 } as const;
 const slot = obj({ species: ref('species'), minLevel: int(1, 100), maxLevel: int(1, 100) }, (v) =>
   (v.minLevel as number) <= (v.maxLevel as number) ? undefined : `minLevel ${v.minLevel as number} > maxLevel ${v.maxLevel as number}`,
 );
@@ -458,6 +458,7 @@ const encounterTable = obj(
     oldRod: rod,
     goodRod: rod,
     superRod: rod,
+    rockSmash: opt(rod),
     variants: dict(str(/^[a-z][a-zA-Z0-9]*$/), arr(obj({ slot: int(0), species: ref('species') }))),
   },
   (v) => {
@@ -468,6 +469,7 @@ const encounterTable = obj(
         const r = v[k] as { rate: number; slots: unknown[] };
         return [`${k}.slots`, r.rate, r.slots, ENCOUNTER_SLOTS.water];
       }),
+      ...(v.rockSmash ? [['rockSmash.slots', (v.rockSmash as { rate: number }).rate, (v.rockSmash as { slots: unknown[] }).slots, ENCOUNTER_SLOTS.rockSmash] as [string, number, unknown[], number]] : []),
     ];
     for (const [name, rate, slots, n] of groups) {
       const want = rate ? n : 0;
@@ -609,6 +611,7 @@ const trainerMon = obj({
   otId: int(0, 0xffffffff),
   moves: opt(arr(ref('moves'))),
   item: opt(ref('items')),
+  friendship: opt(int(0, 255)),
   ballSeal: int(0, 0xffff),
 });
 const instrumentRegion = obj(

@@ -19,7 +19,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
   it('imports every map header with its matrix, chunks, area, camera, sprites and music, and every reference resolves', () => {
     const { pack, report } = hgssSlice();
     expect(report.rom).toBe('heartgold-us-rev0');
-    expect(report.counts).toMatchObject({ zones: 540, matrices: 288, chunks: 676, areas: 106, cameras: 17, textBanks: 829, newGame: 1 });
+    expect(report.counts).toMatchObject({ zones: 540, matrices: 288, chunks: 676, areas: 106, cameras: 17, textBanks: 844, newGame: 1 });
     const game = loadGamePacks([pack]);
     // The slice converts New Bark's models only: references to the others' models and texture sets are the only misses.
     const errors = checkReferences(game).filter((d) => d.severity === 'error' && !/unknown models heartgold:MODEL_(LAND|BUILD)_/.test(d.message));

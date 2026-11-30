@@ -73,6 +73,7 @@ describe('sim ids', () => {
   it('an unknown ROM species or move fails', () => {
     expect(() => simData(withRecord('species', f('SPECIES_MOSSLET'), 'platinum:SPECIES_MOSSLET' as Id), new CountingStubLog(() => {}))).toThrow('the ROM species platinum:SPECIES_MOSSLET maps to no sim species');
     expect(() => simData(withRecord('moves', f('MOVE_LEAF_TAP'), 'platinum:MOVE_LEAF_TAP' as Id), new CountingStubLog(() => {}))).toThrow('the ROM move platinum:MOVE_LEAF_TAP maps to no sim move');
+    expect(() => simData(withRecord('species', f('SPECIES_MOSSLET'), 'heartgold:SPECIES_MOSSLET' as Id), new CountingStubLog(() => {}))).toThrow('the ROM species heartgold:SPECIES_MOSSLET maps to no sim species');
     // A ROM id the sim knows maps.
     expect(simData(withRecord('moves', f('MOVE_SURF'), 'platinum:MOVE_SURF' as Id), new CountingStubLog(() => {})).move('platinum:MOVE_SURF' as Id)).toBe('surf');
   });
