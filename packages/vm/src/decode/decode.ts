@@ -298,7 +298,9 @@ export function decodeMovement(bytes: Uint8Array, offset: number, where = `@0x${
     if (action === 0xfe) return steps;
     const op = table.movementActions[action];
     if (!op) throw new ScriptDecodeError(`${where}: unknown movement action ${action}`);
-    steps.push({ op, count: u16(bytes, o + 2) });
+    // A count of 0 runs the action once, as 1 does: the movement task counts up after each run, then compares
+    // (Platinum MovementAnimation_Increment). HeartGold's scripts use it (`PauseAnimation 0`); Platinum's do not.
+    steps.push({ op, count: Math.max(1, u16(bytes, o + 2)) });
   }
 }
 
