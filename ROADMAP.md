@@ -122,8 +122,10 @@ Lantern of Mossbrook*, played from the ROM page.
     A preview behind `?heartgold` until it is playable.
   - In progress: **H3, battles.** Done: the battle records (species, moves, items with icons, the 738 trainers with the
     gender and ability override, the encounter tables with Rock Smash, the radio and swarm slots) and headless battles
-    on them, its battle strings paired with Platinum's (737 of 745). Next: the battle scene and backdrops from HeartGold's
-    art, its trainer AI, battle music, and `hg-cp2`.
+    on them, all 745 of its battle strings paired; the battle scene from HeartGold's art (backdrops by the zone header,
+    platforms, healthboxes, the command card's buttons, Pokémon, trainers and thrown balls), its battle, victory and
+    eyes-meet music, its trainer AI, and its move animations (463 of 468; five use HeartGold's own commands and play
+    the generic hit, counted). Next: `hg-cp2`, the caught ball's stars, the window frames, Kanto's battle music.
   - Next: H2, the scripts and the new game (Oak's intro, the starter).
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
