@@ -50,17 +50,25 @@ test("HeartGold: a wild battle in Route 29's grass on HeartGold's backdrop, pict
   await page.keyboard.press('Shift');
   await page.waitForFunction(() => window.openSinnohApp!.audio.context.state === 'running', undefined, { timeout: 10_000 });
 
-  // New Bark's new game with a Cyndaquil, moved onto the first tall grass of Route 29 west of town.
-  const spot = await page.evaluate((mon) => {
+  // A new game with a Cyndaquil, moved onto the first tall grass of Route 29 west of New Bark.
+  const spot = await page.evaluate(async (mon) => {
     const g = window.openSinnohGame!;
     const game = window.openSinnohApp!.game;
     for (let i = 0; i < 600 && !game.canSave(); i++) g.advance(1);
-    const grid = (game.world as unknown as { grid: { behaviour(x: number, z: number): string } }).grid;
     const env = JSON.parse(g.save()) as { state: { player: { zone: string; x: number; z: number }; party: unknown[]; objects: unknown[]; follower: unknown } };
-    const { x: x0, z: z0 } = env.state.player;
+    // Outdoors in New Bark (the new game starts in the bedroom since Oak's intro), where Route 29's grass is loaded.
+    const [x0, z0] = [695, 397];
+    env.state.player = { ...env.state.player, zone: 'heartgold:MAP_NEW_BARK', x: x0, z: z0 };
     env.state.party = [mon];
     env.state.objects = [];
     env.state.follower = null;
+    g.load(JSON.stringify(env), 'arrival');
+    // The map loads its chunks before the field is idle again.
+    for (let i = 0; i < 600 && !game.canSave(); i++) {
+      g.advance(1);
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    const grid = (game.world as unknown as { grid: { behaviour(x: number, z: number): string } }).grid;
     // Grass two tiles wide (a step back and forth stays in it), west of the start.
     for (let x = x0 - 1; x > x0 - 120; x--)
       for (let z = z0 - 20; z < z0 + 20; z++) {
