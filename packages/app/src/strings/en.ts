@@ -63,6 +63,7 @@ export const EN = {
     chooseGameWhy: 'More than one game is imported on this device. Each keeps its own saves.',
     quota: 'The browser ran out of storage space during the import. Free some space on your device, then choose the file again.',
     storageAborted: 'The browser stopped saving the import. This happens when the page goes to the background (another app, a locked screen) or the device is nearly full. Keep OpenSinnoh open in front until the import is done, free some space if needed, then choose the file again.',
+    storageWriteFailed: "The browser could not write the import to your device. This usually means the device is nearly full, even when the browser still counts free room. Free some space on your device, then choose the file again. A private window or a Guest session may not keep this much data: use a normal window.",
     importFailed: (message: string) => `Import failed: ${message}`,
     workerCrashed: 'The import worker crashed (out of memory?).',
     importFailedHeading: 'The import failed',
