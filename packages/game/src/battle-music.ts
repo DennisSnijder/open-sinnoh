@@ -6,7 +6,12 @@ import type { Id } from '@opensinnoh/core';
  * victory music by trainer class (battle_controller_player.c, the result check; battle_script.c for wild
  * battles). Sequences are the decomp's (sourceIndex): BATTLE_* and VICTORY_* are the SDAT's SEQ_BA_* and
  * SEQ_WIN* names. Classes and species are matched by their decomp names.
+ *
+ * HeartGold's (pokeheartgold BattleSetup_GetTransitionAndMusicParam, BattleStartGetMusic; the victory in
+ * battle_controller_player.c and battle_command.c) are its sequences by id (`heartgold:SEQ_GS_*`: its sequences carry
+ * no sourceIndex): a battle is HeartGold's when its enemy class or wild species is.
  */
+export type BattleMusic = number | Id;
 
 const SEQ = {
   wild: 1116, // SEQ_BA_POKE (BATTLE_WILD_POKEMON)
@@ -68,6 +73,69 @@ const WILD: Record<string, number> = {
 
 const local = (id: Id) => id.slice(id.indexOf(':') + 1);
 
+/** HeartGold's music by the param BattleSetup_GetTransitionAndMusicParam picks: its wild species and trainer classes. */
+const HG = (seq: string) => `heartgold:SEQ_GS_${seq}` as Id;
+const HG_WILD: Record<string, string> = {
+  SPECIES_RAIKOU: 'VS_RAIKOU',
+  SPECIES_ENTEI: 'VS_ENTEI',
+  SPECIES_SUICUNE: 'VS_SUICUNE',
+  SPECIES_LUGIA: 'VS_LUGIA',
+  SPECIES_HO_OH: 'VS_HOUOU',
+  SPECIES_GROUDON: 'VS_KODAI',
+  SPECIES_KYOGRE: 'VS_KODAI',
+  SPECIES_RAYQUAZA: 'VS_KODAI',
+  SPECIES_MEWTWO: 'VS_NORAPOKE_KANTO',
+  SPECIES_LATIOS: 'VS_NORAPOKE_KANTO',
+  SPECIES_LATIAS: 'VS_NORAPOKE_KANTO',
+};
+const HG_JOHTO_LEADERS = ['FALKNER', 'BUGSY', 'WHITNEY', 'MORTY', 'JASMINE', 'CHUCK', 'PRYCE', 'CLAIR'].map((n) => `TRAINERCLASS_LEADER_${n}`);
+const HG_KANTO_LEADERS = ['BROCK', 'MISTY', 'LT_SURGE', 'ERIKA', 'JANINE', 'SABRINA', 'BLAINE', 'BLUE'].map((n) => `TRAINERCLASS_LEADER_${n}`);
+const HG_ELITE_FOUR = ['WILL', 'KOGA', 'BRUNO', 'KAREN'].map((n) => `TRAINERCLASS_ELITE_FOUR_${n}`);
+const HG_ROCKETS = ['TRAINERCLASS_EXECUTIVE_ARCHER', 'TRAINERCLASS_EXECUTIVE_ARIANA', 'TRAINERCLASS_EXECUTIVE_PROTON', 'TRAINERCLASS_EXECUTIVE_PETREL', 'TRAINERCLASS_ROCKET_BOSS', 'TRAINERCLASS_TEAM_ROCKET', 'TRAINERCLASS_TEAM_ROCKET_F'];
+/** The classes whose music a double battle keeps (params 29–34, 43, 44); every other trainer's double plays VS_TRAINER. */
+const HG_KEEP_IN_DOUBLES = [...HG_ROCKETS, 'TRAINERCLASS_KIMONO_GIRL', 'TRAINERCLASS_PKMN_TRAINER_RED'];
+const HG_TRAINER: Record<string, string> = {
+  ...Object.fromEntries([...HG_JOHTO_LEADERS, ...HG_ELITE_FOUR].map((c) => [c, 'VS_GYMREADER'])),
+  ...Object.fromEntries(HG_KANTO_LEADERS.map((c) => [c, 'VS_GYMREADER_KANTO'])),
+  ...Object.fromEntries(HG_ROCKETS.map((c) => [c, 'VS_ROCKET'])),
+  TRAINERCLASS_CHAMPION: 'VS_CHAMP',
+  TRAINERCLASS_RIVAL: 'VS_RIVAL',
+  TRAINERCLASS_PASSERBY: 'VS_RIVAL',
+  TRAINERCLASS_KIMONO_GIRL: 'VS_TRAINER',
+  TRAINERCLASS_PKMN_TRAINER_RED: 'VS_CHAMP',
+};
+const HG_VICTORY_GYM = [...HG_JOHTO_LEADERS, ...HG_KANTO_LEADERS, ...HG_ELITE_FOUR, 'TRAINERCLASS_CHAMPION'];
+const HG_FRONTIER_BRAINS = ['TOWER_TYCOON', 'HALL_MATRON', 'FACTORY_HEAD', 'ARCADE_STAR', 'CASTLE_VALET'].map((n) => `TRAINERCLASS_${n}`);
+
+/** The battle's enemy class or wild species is HeartGold's. */
+function heartgold(setup: BattleSetup, registries: Registries): boolean {
+  const first = setup.trainers[0];
+  const id = setup.kind === 'wild' || setup.kind === 'tutorial' || !first ? setup.wild[0]?.species : registries.trainers.get(first)?.class;
+  return !!id && id.startsWith('heartgold:');
+}
+
+/** HeartGold's battle music: BattleSetup_GetTransitionAndMusicParam's param, BattleStartGetMusic's sequence (Johto's). */
+function heartgoldBattleBgm(setup: BattleSetup, registries: Registries): Id {
+  const cls = enemyClass(setup, registries);
+  if (cls === null) {
+    // The first wild Pokémon's row, else the wild music (a double wild battle's param 38 plays it too).
+    const species = setup.wild[0]?.species;
+    return HG((species && HG_WILD[local(species)]) ?? 'VS_NORAPOKE');
+  }
+  const doubles = setup.trainers.length > 1 || registries.trainers.get(setup.trainers[0]!)!.double;
+  if (doubles && !HG_KEEP_IN_DOUBLES.includes(cls)) return HG('VS_TRAINER');
+  return HG(HG_TRAINER[cls] ?? 'VS_TRAINER');
+}
+
+/** HeartGold's victory music: WIN2 for a wild battle, WIN3 for the leaders, the Elite Four and the Champion. */
+function heartgoldVictoryBgm(setup: BattleSetup, registries: Registries): Id {
+  const cls = enemyClass(setup, registries);
+  if (cls === null) return HG('WIN2');
+  if (HG_VICTORY_GYM.includes(cls)) return HG('WIN3');
+  if (HG_FRONTIER_BRAINS.includes(cls)) return HG('WINBRAIN');
+  return HG('WIN1');
+}
+
 /** The opposing trainer's class (decomp: trainer[1], the first enemy), or null in a wild battle. */
 function enemyClass(setup: BattleSetup, registries: Registries): string | null {
   // A frontier battle's trainers are its own (FieldBattleDTO_InitFrontierTrainer): the Tower Tycoon is a brain.
@@ -79,8 +147,9 @@ function enemyClass(setup: BattleSetup, registries: Registries): string | null {
   return local(trainer.class);
 }
 
-/** EncEffects_BGM: the battle's music (a decomp sequence number). */
-export function battleBgm(setup: BattleSetup, registries: Registries): number {
+/** EncEffects_BGM: the battle's music (a decomp sequence number; HeartGold's: a sequence id). */
+export function battleBgm(setup: BattleSetup, registries: Registries): BattleMusic {
+  if (heartgold(setup, registries)) return heartgoldBattleBgm(setup, registries);
   const cls = enemyClass(setup, registries);
   if (cls === null) {
     const species = setup.wild[0]?.species;
@@ -103,8 +172,9 @@ export function battleBgm(setup: BattleSetup, registries: Registries): number {
   return SEQ.trainer;
 }
 
-/** The victory music (a decomp sequence number): VICTORY_WILD_POKEMON, or by the trainer's class. */
-export function victoryBgm(setup: BattleSetup, registries: Registries): number {
+/** The victory music (a decomp sequence number; HeartGold's: a sequence id): VICTORY_WILD_POKEMON, or by the trainer's class. */
+export function victoryBgm(setup: BattleSetup, registries: Registries): BattleMusic {
+  if (heartgold(setup, registries)) return heartgoldVictoryBgm(setup, registries);
   const cls = enemyClass(setup, registries);
   if (cls === null) return VICTORY.wild;
   if (LEADERS.includes(cls)) return VICTORY.gymLeader;

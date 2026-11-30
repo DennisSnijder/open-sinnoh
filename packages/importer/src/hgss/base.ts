@@ -65,9 +65,14 @@ const TABLES = {
   objectResources: { where: 1, ram: 0x022074a8, count: 902, size: 6, sha1: '0ce60ec67bd15fded4eb47514b91b203a20b3154' },
   /** The billboard infos (overlay 1 ov01_02207318): {model, sequence, animation table} × 24. */
   billboardInfos: { where: 1, ram: 0x02207318, count: 24, size: 8, sha1: 'e2f96cf8d756502fcb87d4527a8d2fc68eab6ba6' },
+  /** sTrainerEncounterMusicParam (field_bgm.c): {class, Johto music, Kanto music} × 44. */
+  eyesMeet: { where: 'arm9', offset: 0xfc61c, count: 44, size: 6, sha1: '58fac03cf56db51ceacb2fd1235e6fd2c3328394' },
   /** The frame sequences' mmodel members (overlay 1 ov01_022072CC): {sequence, member} until 0xFF. */
   sequenceMembers: { where: 1, ram: 0x022072cc, count: 19, size: 4, sha1: 'c8b33b7d1fb16ceac177195a95ffb17dee050307' },
 } as const;
+
+/** sndseq.h SEQ_GS_EYE_J_SHOUNEN: FieldBGM_GetEyesMeetForTrainer's default. */
+const SEQ_GS_EYE_J_SHOUNEN = 1108;
 
 /** The runtime paths (pokeheartgold include/filesystem_files_def.h NARC ids; hgss-import.md §1). */
 const PATHS = {
@@ -257,6 +262,11 @@ export async function importHeartGold(
   // which are not HeartGold's: the sequences carry no sourceIndex, so those lookups miss (logged, counted).
   const sound = importSound(fs, [], (done, total) => onProgress('sound', done, total), { path: PATHS.sdat, ns });
   for (const s of sound.sequences) delete s.sourceIndex;
+  // The eyes-meet music by class (FieldBGM_GetEyesMeetForTrainer: Johto's column; SEQ_GS_EYE_J_SHOUNEN when the class has no row).
+  const eyes = await table('eyesMeet');
+  const eyesByClass = new Map<Id, number>();
+  for (let i = 0; i < TABLES.eyesMeet.count; i++) eyesByClass.set(names.trainerClass(eyes[i * 6]! | (eyes[i * 6 + 1]! << 8)), eyes[i * 6 + 2]! | (eyes[i * 6 + 3]! << 8));
+  const trainers = battle.trainers.map((t) => ({ ...t, encounterBgm: sound.music(eyesByClass.get(t.class) ?? SEQ_GS_EYE_J_SHOUNEN, `${t.id} eyes-meet music`)! }));
 
   // --- areas, lights, cameras ---
   const areaData: HgssAreaData[] = readNarc(fs.file(PATHS.areas)).map((m, i) => {
@@ -657,7 +667,7 @@ export async function importHeartGold(
     natures: battle.natures,
     growthRates: battle.growthRates,
     items: battle.items,
-    trainers: battle.trainers,
+    trainers,
     encounters: battle.encounters,
     aiScripts: battle.aiScripts,
     ui2d: [...animSheets.records, ...battleArt.ui2d],
