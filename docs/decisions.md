@@ -157,6 +157,32 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   pairs each name with the HeartGold message whose English text is the same in both decomps (925 of 1,281, ids only);
   OpenSinnoh's own option words are reused; the rest (Platinum-only systems, reworded options) are empty texts, listed
   in the import report, until the menus are drawn for HeartGold (H4).
+- **HeartGold's battle records through Platinum's readers** (H3, data): `importPokemonData` takes a base's files, tables
+  and names (`PokemonDataBase`) instead of a fork: HeartGold's personal data, learnsets, evolutions, moves, items and
+  trainers are Platinum's formats. Its items take their data member from the ARM9's `sItemNarcIds` (not Platinum's
+  in-order rule); its prize multipliers come from overlay 12's {class, multiplier} rows, a class without one taking row
+  2's as the DS does; the last three trainers (the partner rivals) are past the message offsets and have no field
+  messages. No marts or tutors yet (H4).
+- **HeartGold speaks Platinum's battle vocabulary** (H3): its decomp names the same values otherwise (EVO_FRIENDSHIP is
+  EVO_LEVEL_HAPPINESS, MOVE_EFFECT_HIT is BATTLE_EFFECT_HIT, TRMSG_INTRO is TRMSG_PRE_BATTLE), and the shared engine
+  switches on Platinum's names, so its records take Platinum's name for each value: tools/names/hgss.ts writes the
+  natures, types, egg groups, growth rates, evolution methods, move classes, ranges and flags, battle effects, hold
+  effects, pockets and message types in Platinum's names after checking HeartGold has as many. Species, moves, items,
+  abilities, trainers and classes keep HeartGold's names (`heartgold:TRAINERCLASS_RIVAL`).
+  The battle's strings are paired by English text like the menus' (737 of 745; the rest are empty texts in the report),
+  and Platinum's bank names the battle and pokemon-data.ts read (`TEXT_BANK_MOVES_USED_IN_BATTLE`, …) are `TextBank`
+  records over HeartGold's msg members, found through the decomp's readers.
+- **The trainer override byte is in the PID** (H3): HeartGold's party byte after the IV scale forces the gender (the
+  PID's low byte becomes the form's gender ratio ± 2) and the ability (bit 0), and, as on the DS, the changed byte stays
+  for the party's later Pokémon. The importer bakes it into each `TrainerMon.pid`, so the battle needs nothing new.
+  Its trainer Pokémon have full friendship, none with Frustration (`TrainerMon.friendship`).
+- **HeartGold's encounters in the shared table** (H3): the morning species are `land`, the day (and evening) and night
+  ones `variants.day` and `variants.night`, which the field's `landSlot` already reads by period; Rock Smash is
+  `rockSmash`; the radio and swarm species are kept as `variants` by the slot each replaces (unused until H5).
+- **HeartGold's zones carry no battle backdrop yet** (H3): the header's `battleBg` names backgrounds whose art (a
+  different NARC layout from Platinum's) comes with the battle scene, so `Zone.battleBackground` stays absent and the
+  report lists the backdrops named. Battle music is not a header field in HeartGold (it is by encounter and class in
+  code), so it comes with the scene too.
 - **HeartGold: preview behind `?heartgold`** until it is playable (main deploys to production): off, a HeartGold ROM on
   the game's picker is the follower add-on as before, no game choice shows and the ROM page reads as before; `?heartgold`
   turns it on for the device (`lantern-nds:heartgold-preview`, a stored name that never changes), `?heartgold=0` off. The
