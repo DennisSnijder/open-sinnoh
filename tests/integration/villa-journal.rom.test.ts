@@ -11,12 +11,12 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const ng = () => (romSlice().pack.registries.newGame as unknown as NewGame[])[0]!;
 const newGame = (seed = 1, log = new CountingStubLog(() => {})) =>
-  createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, createContestAnimation: createContestMoveAnimation, seed, log, now: () => '2009-03-22T12:00:00Z' });
+  createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, createContestAnimation: createContestMoveAnimation, seed, log, now: () => '2009-03-22T12:00:00Z' });
 /** Plays a replay's text once (no repeat, no round trip check of its own) on `game`. */
 const play = async (game: Game, text: string) => {
   const r = await runReplay(gameDriver(game), text, { name: 'inline', registries: game.registries, resolve: resolveReplay, seed: 1, repeat: false });

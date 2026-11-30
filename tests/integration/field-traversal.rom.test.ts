@@ -13,13 +13,13 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { MapGrid } from '../../packages/world/src/tiles.ts';
 import { walkLines } from '../../tools/replays/path.ts';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 /** Decomp TRAINER_DEFEATED_FLAGS_START. */
 const TRAINER_FLAGS_START = 0x550;
 
-const newGame = (seed = 1) => createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+const newGame = (seed = 1) => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
 
 /** Setup lines: a warp into `zone` with its trainers beaten (they stand, but neither see nor battle) and its hideable objects hidden. */
 function setup(game: Game, zone: string, x: number, z: number, facing: string, extra: string[] = []): string {

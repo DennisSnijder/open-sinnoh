@@ -13,12 +13,12 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type ReplayResolver
 import { createApp, plainText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
 const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
-const newGame = (seed: number, log = new CountingStubLog(() => {})) => createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+const newGame = (seed: number, log = new CountingStubLog(() => {})) => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
 const id = (s: string) => `platinum:${s}` as Id;
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Fly and Teleport (OPENSINNOH_NDS_ROM)', () => {

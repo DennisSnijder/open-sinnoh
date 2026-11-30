@@ -7,7 +7,7 @@ import type { Id, PackData } from '@opensinnoh/core';
 import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const P = (name: string) => `platinum:${name}` as Id;
@@ -17,7 +17,7 @@ describe.skipIf(!romPath)('gate fixes (OPENSINNOH_NDS_ROM)', () => {
   beforeAll(() => {
     ({ pack } = romSlice());
   });
-  const newGame = () => createGame({ packs: [pack], createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+  const newGame = () => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
   const run = async (text: string) => {
     const game = newGame();
     const driver = gameDriver(game);

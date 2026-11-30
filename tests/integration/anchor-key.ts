@@ -54,5 +54,7 @@ export function anchorFile(cacheDir: string, prefix: string, seed: number): stri
   const hash = createHash('sha1');
   for (const file of chainOf(prefix)) hash.update(file).update('\0').update(readReplay(file)).update('\0');
   hash.update(engineSources());
+  // With Johto loaded (tests/rom.ts romPacks) the anchors are their own.
+  if (process.env.OPENSINNOH_WITH_JOHTO) hash.update('\0with-johto');
   return join(cacheDir, 'anchors', `${prefix.replace(/\.replay$/, '')}-s${seed}-${hash.digest('hex').slice(0, 16)}.json`);
 }

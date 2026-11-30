@@ -14,7 +14,7 @@ import { CountingStubLog, createGame, gameDriver, runReplay, type ReplayResolver
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -30,7 +30,7 @@ export function describeServicesM3a(group: 0 | 1): void {
 
     const play = (name: string, seed: number, repeat: boolean) => {
       const log = new CountingStubLog(() => {});
-      const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+      const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
       const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
       return runReplay(gameDriver(game), read(`${name}.replay`), { registries: game.registries, seed, name: `${name}.replay`, resolve, repeat });
     };
@@ -42,7 +42,7 @@ export function describeServicesM3a(group: 0 | 1): void {
       expect(without.split('\n').filter((l) => !l.startsWith('#')).join('\n')).not.toMatch(/repel|assert battles/);
       for (const seed of [1, 2, 3]) {
         const log = new CountingStubLog(() => {});
-        const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+        const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
         const r = await runReplay(gameDriver(game), without, { registries: game.registries, seed, name: 'svc-repel (no Repel)', repeat: false });
         expect(r.error, `seed ${seed}`).toBeUndefined();
         expect(r.ok, `seed ${seed}`).toBe(true);

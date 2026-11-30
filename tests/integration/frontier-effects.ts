@@ -9,7 +9,7 @@ import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 export interface Sampled {
@@ -23,7 +23,7 @@ export interface Sampled {
 export async function sampleFrontier(file: string): Promise<Sampled> {
   const { pack } = romSlice();
   const log = new CountingStubLog(() => {});
-  const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2009-03-22T12:00:00Z' });
+  const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2009-03-22T12:00:00Z' });
   const views: FrontierView[] = [];
   const bgm: (string | null)[] = [];
   const tick = game.tick.bind(game);

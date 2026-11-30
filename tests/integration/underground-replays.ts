@@ -8,7 +8,7 @@ import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const DAY = ['clock:daily-events'];
@@ -25,7 +25,7 @@ export function undergroundReplay(file: string): void {
     it(`${file}: twice on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
       const log = new CountingStubLog(() => {});
-      const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
+      const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
       const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true });
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });

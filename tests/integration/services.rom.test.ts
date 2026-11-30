@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Id, PackData, ReplayLine } from '@opensinnoh/core';
 import { soundFramesToTicks, type NewGame, type ScriptView } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, runReplay, type ReplayResolver } from '@opensinnoh/game';
-import { romBuildId, romSlice } from '../rom.ts';
+import { romBuildId, romPacks, romSlice } from '../rom.ts';
 import { InputState } from '../../packages/app/src/input.ts';
 import { runTicks } from '../../packages/app/src/loop.ts';
 import { createApp, MenuText } from '@opensinnoh/menus';
@@ -30,7 +30,7 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
 
   const play = (name: string, seed: number, repeat: boolean) => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
     const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
     return runReplay(gameDriver(game), read(`${name}.replay`), { registries: game.registries, seed, name: `${name}.replay`, resolve, repeat });
   };
@@ -47,7 +47,7 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
     let party: { isEgg: boolean }[] = [];
     const log = new CountingStubLog(() => {});
     const game = createGame({
-      packs: [pack],
+      packs: romPacks(pack),
       createWorld: (deps) => {
         const world = createWorld(deps);
         const heal = world.healAnimation.bind(world);
@@ -80,7 +80,7 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
     let healed = -1;
     let tick = 0;
     const game = createGame({
-      packs: [pack],
+      packs: romPacks(pack),
       createWorld: (deps) => {
         const world = createWorld(deps);
         const step = world.step.bind(world);
@@ -140,7 +140,7 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
     const head = replay.slice(0, replay.indexOf('+0 assert state party[0].pp'));
     for (const speed of [1, 8]) {
       const game = createGame({
-        packs: [pack],
+        packs: romPacks(pack),
         createWorld: (deps) => Object.assign(createWorld(deps), { turnPlayer: () => {} }),
         createScriptRunner,
         createApp,
@@ -203,7 +203,7 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
     const money: Record<string, ScriptView['moneyWindow']> = {};
     let menu: MenuText | undefined;
     for (const name of ['svc-dept-store', 'svc-dept-store-2f', 'svc-dept-store-3f', 'svc-dept-store-4f', 'svc-dept-store-b1f']) {
-      const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+      const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
       menu = new MenuText(game.registries);
       const r = await runReplay(gameDriver(game), read(`${name}.replay`), {
         registries: game.registries,

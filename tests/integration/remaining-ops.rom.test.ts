@@ -10,7 +10,7 @@ import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/
 import { createApp } from '@opensinnoh/menus';
 import { appearanceTrainerClass, calculateAppearance, createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { resolveReplay } from '../rom-replays/sys-replays.ts';
 
 /** pl_msg TEXT_BANK_TRAINER_CLASS_NAMES_WITH_ARTICLES. */
@@ -19,7 +19,7 @@ const CLASS_NAMES_WITH_ARTICLES = 620;
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('trainer appearance at Oreburgh Pokémon Center (OPENSINNOH_NDS_ROM)', () => {
   it('the psychic offers four looks, saves the first, and names its class when talked to again', async () => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2009-03-22T12:00:00Z' });
+    const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2009-03-22T12:00:00Z' });
     const replay = `warp platinum:MAP_HEADER_OREBURGH_CITY_POKECENTER_1F 6 9 left
 until idle
 +0 press a

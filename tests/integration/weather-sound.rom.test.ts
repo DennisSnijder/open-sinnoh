@@ -11,7 +11,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const AME = 'platinum:SEQ_SE_DP_T_AME';
@@ -20,7 +20,7 @@ type Sent = { tick: number; command: AudioCommand };
 const zone = (name: string) => `platinum:MAP_HEADER_${name}` as Id;
 
 function newGame() {
-  const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+  const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
   const sent: Sent[] = [];
   game.audioOutput = { send: (command) => void sent.push({ tick: game.state.tick, command }) };
   return { game, sent };

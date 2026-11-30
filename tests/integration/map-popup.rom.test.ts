@@ -9,7 +9,7 @@ import type { GameState } from '@opensinnoh/contracts';
 import { createGame, type Game } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const TWINLEAF = 'platinum:MAP_HEADER_TWINLEAF_TOWN';
@@ -24,7 +24,7 @@ describe.skipIf(!romPath)('map-name popup (OPENSINNOH_NDS_ROM)', () => {
 
   /** A loaded save standing in Twinleaf at x/z facing up, after the load's popup has gone. */
   function at(x: number, z: number): Game {
-    const g = createGame({ packs: [pack], createWorld, createScriptRunner, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
+    const g = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, seed: 1, now: () => '2026-01-01T00:00:00.000Z' });
     const state: GameState = structuredClone(g.state);
     state.player = { zone: TWINLEAF, x, z, y: 0, facing: 'up' };
     state.objects = [];

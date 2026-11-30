@@ -15,7 +15,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
-import { ROM, romSlice } from '../rom.ts';
+import { ROM, romPacks, romSlice } from '../rom.ts';
 
 export function dwReplays(title: string, names: readonly string[]): void {
   describe.skipIf(!ROM)(`Distortion World replays: ${title} (OPENSINNOH_NDS_ROM)`, () => {
@@ -23,7 +23,7 @@ export function dwReplays(title: string, names: readonly string[]): void {
     beforeAll(() => {
       ({ pack } = romSlice());
     });
-    const newGame = (seed: number) => createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+    const newGame = (seed: number) => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
 
     for (const name of names) {
       for (const seed of [1, 2, 3]) {

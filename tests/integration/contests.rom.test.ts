@@ -13,10 +13,10 @@ import { createApp, createContestRound } from '@opensinnoh/menus';
 import { setupPokemon, type GameState } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { contestEligible, contestRibbon, newContest, opponentPool } from '@opensinnoh/services';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { poffinReplay } from './poffin-replays.ts';
 
-const game = () => createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+const game = () => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Super Contests (OPENSINNOH_NDS_ROM)', () => {
   it('imports contest_data.narc: opponents, judges, outfits, the twelve themes', () => {

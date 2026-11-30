@@ -9,7 +9,7 @@ import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { poffinReplay } from './poffin-replays.ts';
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Jubilife TV gallery (OPENSINNOH_NDS_ROM)', () => {
@@ -20,7 +20,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Jubilife TV gallery (OPENSINNO
     expect(sheet('contest/gallery_photo_bg')?.cells[0]).toMatchObject({ w: 256, h: 192 });
     expect(sheet('contest/dress_photo_bg')?.cells[0]).toMatchObject({ w: 256, h: 192 });
     expect(sheet('gallery/yes_no')?.cells.map((c) => [c.w, c.h])).toEqual(Array.from({ length: 8 }, () => [48, 32]));
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
     expect(game.state.dressUpPhotos).toEqual(Array.from({ length: 11 }, () => null));
   });
 

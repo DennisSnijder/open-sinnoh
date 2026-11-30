@@ -14,7 +14,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { FieldSound } from '../../packages/world/src/sound.ts';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -23,7 +23,7 @@ const read = (file: string) => readFileSync(join(dir, file), 'utf8');
 async function opening(pack: PackData) {
   const sent: { tick: number; command: AudioCommand }[] = [];
   const log = new CountingStubLog(() => {});
-  const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+  const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
   game.audioOutput = { send: (command) => void sent.push({ tick: game.state.tick, command }) };
   const resolve: ReplayResolver = (file) => ({ name: file, text: read(file) });
   const result = await runReplay(gameDriver(game), read('opening.replay'), { registries: game.registries, seed: 1, name: 'opening.replay', resolve, repeat: false });
@@ -57,7 +57,7 @@ describe.skipIf(!romPath)('sound on the opening (OPENSINNOH_NDS_ROM)', () => {
 
   it('every sequence the code plays by name resolves and plays (warp panel, Sunyshore gym, Spear Pillar, Distortion World)', () => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const played: Id[] = [];
     const audio = { playSe: (id: Id) => void played.push(id), sePlaying: () => false } as unknown as AudioHost;
     const sound = new FieldSound(audio, game.registries, log);

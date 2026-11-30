@@ -11,14 +11,14 @@ import { cloneState, CountingStubLog, createGame } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
 describe.skipIf(!romPath)('hidden items (OPENSINNOH_NDS_ROM)', () => {
   it('pressing A gives the item and sets its flag; a found one no longer answers', () => {
     const { pack } = romSlice();
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, log: new CountingStubLog(() => {}), now: () => '1970-01-01T00:00:00.000Z' });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, log: new CountingStubLog(() => {}), now: () => '1970-01-01T00:00:00.000Z' });
     const reg = game.registries;
     const zone = [...reg.zones.values()].find((z) => z.events.bgs.some((b) => b.hiddenItem));
     const bg = zone!.events.bgs.find((b) => b.hiddenItem)!;

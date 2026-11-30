@@ -14,11 +14,11 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp, createContestRound } from '@opensinnoh/menus';
 import { accessoryHit, accessoryOpaque, contestRandom, dressUpPoints, newContest, npcOutfit } from '@opensinnoh/services';
 import type { Id } from '@opensinnoh/core';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { poffinReplay } from './poffin-replays.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
-const game = () => createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+const game = () => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
 const frame = (o: Partial<InputFrame> = {}): InputFrame => ({ held: [], pressed: [], touch: null, ...o });
 
 /** A visual round over a fresh contest of `rank` with Staravia and the given Fashion Case. */

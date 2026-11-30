@@ -11,7 +11,7 @@ import { CountingStubLog, createGame, loadGamePacks } from '@opensinnoh/game';
 import { lightAt } from '../../packages/render/src/lighting.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld, landSlot } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const P = (s: string) => `platinum:${s}` as Id;
@@ -62,7 +62,7 @@ describe.skipIf(!romPath)('time of day (OPENSINNOH_NDS_ROM)', () => {
 
   it('a game at night: the saved clock, the time ops and the battle palette read it', () => {
     const log = new CountingStubLog(() => {});
-    const game = createGame({ packs: [pack], createWorld, createScriptRunner, seed: 1, log, now: () => 'now', clock: () => ({ date: '2026-10-14', hour: 21, minute: 30, second: 0 }) });
+    const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, seed: 1, log, now: () => 'now', clock: () => ({ date: '2026-10-14', hour: 21, minute: 30, second: 0 }) });
     expect(game.state.gameTime.now).toMatchObject({ hour: 21, minute: 30 });
     expect(game.world.view().clock).toEqual({ seconds: 21 * 3600 + 30 * 60, period: 'night' });
     // No script reads the time on the opening's first ticks; nothing is stubbed for it.

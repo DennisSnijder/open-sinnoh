@@ -9,12 +9,12 @@ import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const FILE = 'sys-game-records.replay';
 const newGame = (seed: number) =>
-  createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
+  createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('game records (OPENSINNOH_NDS_ROM)', () => {
   it('the order form lists the Masterpiece and the Chandelier only once their records reach the gate', async () => {

@@ -18,6 +18,7 @@ import type { PackData } from '@opensinnoh/core';
 import { importPlatinum, romBuildOfHeader, type ImportReport } from '@opensinnoh/importer';
 import { IMPORTER_VERSION } from '../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../packages/app/src/store.ts';
+import { johtoPack, johtoSlice } from './johto-rom.ts';
 
 export const ROM = process.env.OPENSINNOH_NDS_ROM;
 
@@ -133,6 +134,17 @@ export const hasSlotMachines = (): boolean => romBuildId() === 'platinum-us-rev0
 /** A fresh copy of `importPlatinum(rom, …, { slice: true })`'s pack and report. */
 export function romSlice(): { pack: PackData; report: ImportReport } {
   return load('slice.v8');
+}
+
+/**
+ * The packs a Platinum ROM test plays: Platinum, and with OPENSINNOH_WITH_JOHTO=1 the `hgss` add-on's Johto and the
+ * `johto` expansion beside it (docs/research/johto-expansion.md J1: every Platinum test passes with Johto loaded; both
+ * ROMs then).
+ */
+export function romPacks(pack: PackData): PackData[] {
+  if (!process.env.OPENSINNOH_WITH_JOHTO) return [pack];
+  if (!process.env.OPENSINNOH_HGSS_ROM) throw new Error('OPENSINNOH_WITH_JOHTO needs OPENSINNOH_HGSS_ROM');
+  return [pack, johtoSlice(), johtoPack()];
 }
 
 /** The full import as the app stores it: [path, bytes] for the PackData JSON and every asset. */

@@ -9,7 +9,7 @@ import { createApp } from '@opensinnoh/menus';
 import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
 import { BATTLEGROUND_GYM_LEADERS, BATTLEGROUND_STAT_TRAINERS, BATTLEGROUND_TRAINER_NONE, createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const OPS = ['init_turnback_cave', 'get_random_battleground_trainers', 'activate_regi_ruins_dot', 'check_should_show_ghost', 'pokemon_preview'];
@@ -38,7 +38,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('system replays', () => {
     for (const seed of [1, 2, 3])
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
-        const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
+        const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
         const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
         expect(result.error).toBeUndefined();
         expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });

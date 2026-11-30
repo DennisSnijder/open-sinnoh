@@ -13,7 +13,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld, gridOffset, MapGrid } from '@opensinnoh/world';
-import { romSlice } from '../rom.ts';
+import { romPacks, romSlice } from '../rom.ts';
 
 const ZONE = 'platinum:MAP_HEADER_';
 type Dir = 'up' | 'down' | 'left' | 'right';
@@ -66,7 +66,7 @@ function path(game: Game, to: readonly [number, number]): string {
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Turnback Cave routing (OPENSINNOH_NDS_ROM)', () => {
   for (const seed of [1, 2, 3])
     it(`seed ${seed}: the walk ends in the Giratina room or, after 30 rooms, back at the entrance; twice, save round trip`, async () => {
-      const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createBattle, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+      const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
       const counts = () => ({ pillars: game.state.vars['platinum:VAR_TURNBACK_CAVE_PILLARS_SEEN' as Id] ?? 0, rooms: game.state.vars['platinum:VAR_TURNBACK_CAVE_ROOMS_VISITED' as Id] ?? 0 });
       const play = (text: string, repeat: boolean) => runReplay(gameDriver(game), text, { registries: game.registries, seed, name: `turnback-${seed}`, repeat });
       let text = `warp ${ZONE}SENDOFF_SPRING 31 17 up\nuntil idle\n+0 press up\n+1 release up\nuntil idle 600\n`;
