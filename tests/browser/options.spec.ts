@@ -66,16 +66,19 @@ async function openOptions(page: Page): Promise<void> {
 async function rowsFitTheList(page: Page): Promise<void> {
   // The window's opening animation moves it: measure once it has run.
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
-  const r = await board(page).evaluate((root) => {
-    const min = document.documentElement.dataset.density === 'touch' ? 64 : 40;
-    return [...root.querySelectorAll('.options-row')].map((e) => {
-      const b = e.getBoundingClientRect();
-      const g = e.closest('.options-group')!.getBoundingClientRect();
-      return { size: b.height >= min - 0.5, full: Math.abs(b.left - g.left) < 1 && Math.abs(b.right - g.right) < 1 };
+  // Measured until it holds: in some runs the list is still redrawing just after it opens (the error reports row measured
+  // 0 px tall in 3 of 16), which settles on its own.
+  const measure = () =>
+    board(page).evaluate((root) => {
+      const min = document.documentElement.dataset.density === 'touch' ? 64 : 40;
+      return [...root.querySelectorAll('.options-row')].map((e) => {
+        const b = e.getBoundingClientRect();
+        const g = e.closest('.options-group')!.getBoundingClientRect();
+        return { size: b.height >= min - 0.5, full: Math.abs(b.left - g.left) < 1 && Math.abs(b.right - g.right) < 1 };
+      });
     });
-  });
-  expect(r.length).toBeGreaterThan(0);
-  for (const row of r) expect(row).toEqual({ size: true, full: true });
+  await expect.poll(async () => (await measure()).length).toBeGreaterThan(0);
+  await expect.poll(async () => (await measure()).every((row) => row.size && row.full)).toBe(true);
 }
 
 test('the title and the game open the same Options screen: five sections, the same settings', async ({ page }, info) => {
