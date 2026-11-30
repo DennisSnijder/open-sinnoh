@@ -2,13 +2,13 @@
  * `pnpm opensinnoh <command>`:
  *   check <pack> [--all] [--dependency id=path]...      validate records and references (JSON on stdout; --all: the base's findings too)
  *   test <pack> [--browser] [--replay f]... [--seed n]   run replays headless (and through the app)
- *   import <rom> --output <git-ignored dir>              build the base pack from a ROM (HGSS: the hgss asset pack)
+ *   import <rom> --output <git-ignored dir> [--base heartgold]   build the base pack from a ROM (HGSS: the hgss asset pack, or with --base heartgold the HeartGold base)
  *   build <pack>                                         compile scripts/*.ts to scripts.ir and poketch/*.ts to .js
  *   new <mod-id> [--base platinum|fixture] [--output d]  a ready-to-run mod folder (default mods/<mod-id>)
  *   eject <label> --pack <mod>                           a label of the mod's base as TypeScript, into its scripts/
  *   pack <mod> [--output file.zip]                       build, check and zip a mod for Options › DATA › Install a mod
  *   dev <pack>... [--port n]                             serve the app with packs (HMR on pack changes, scripts rebuilt)
- *   coverage <pack> [--zones regex]                      script ops reachable (ROM-wide, or from the zones): real, stub, unknown
+ *   coverage <pack> [--zones regex] [--base b]           script ops reachable (ROM-wide, or from the zones): real, stub, unknown; per the pack's base game
  *   sweep <pack> [--zones regex] [--ticks n]             load every playable zone headless; errors and stubs per zone
  */
 import { existsSync } from 'node:fs';
@@ -20,7 +20,7 @@ import { checkPack, checkSummary } from './check.ts';
 import { coverageReport, coverageSummary } from './coverage.ts';
 import { ejectToPack } from './eject-command.ts';
 import { loadEngine } from './engine.ts';
-import { hgssRomName, importHgssRom, importRom, importSummary } from './import-command.ts';
+import { hgssRomName, importHeartGoldRom, importHgssRom, importRom, importSummary } from './import-command.ts';
 import { newMod } from './new-command.ts';
 import { packMod, packWarning } from './pack-command.ts';
 import { poketchAppFiles, writePoketchApps } from './poketch-build.ts';
@@ -99,9 +99,11 @@ export async function main(argv: readonly string[]): Promise<number> {
     case 'import': {
       const rom = args.positional[0];
       const output = args.values.output;
-      if (!rom || !output) throw new Error('usage: opensinnoh import <rom> --output <git-ignored dir>');
+      const base = args.values.base;
+      if (!rom || !output || (base !== undefined && base !== 'heartgold')) throw new Error('usage: opensinnoh import <rom> --output <git-ignored dir> [--base heartgold]');
       const progress = (line: string) => process.stderr.write(`\r${line.padEnd(30)}`);
-      const summary = hgssRomName(rom) !== null ? await importHgssRom(rom, output, progress) : importSummary(await importRom(rom, output, progress));
+      const summary =
+        base === 'heartgold' ? await importHeartGoldRom(rom, output, progress) : hgssRomName(rom) !== null ? await importHgssRom(rom, output, progress) : importSummary(await importRom(rom, output, progress));
       process.stderr.write('\n' + summary + '\n');
       return 0;
     }
@@ -144,8 +146,9 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
     case 'coverage': {
       const pack = args.positional[0];
-      if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh coverage <pack> [--zones regex]');
+      if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh coverage <pack> [--zones regex] [--base platinum|heartgold]');
       const result = coverageReport(pack, args.dependencies, args.values.zones ?? null);
+      if (args.values.base !== undefined && args.values.base !== result.base) throw new Error(`${pack} is a ${result.base} pack, not ${args.values.base}`);
       process.stdout.write(JSON.stringify(result, null, 2) + '\n');
       process.stderr.write(coverageSummary(result) + '\n');
       return result.realMissing.length ? 1 : 0;
