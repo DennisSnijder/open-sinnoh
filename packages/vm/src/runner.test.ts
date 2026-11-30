@@ -343,8 +343,8 @@ test:Refs::
   start_trainer_battle trainer(fixture:TRAINER_HIKER), 0
   start_trainer_battle trainer(fixture:TRAINER_PAIR_A), trainer(fixture:TRAINER_PAIR_B)
   start_trainer_battle 2, 0
-  set_var_from_value var(fixture:VAR_TRAINER_0), 2
-  start_trainer_battle var(fixture:VAR_TRAINER_0), var(fixture:VAR_TRAINER_1)
+  set_var_from_value var(fixture:VAR_0x8004), 2
+  start_trainer_battle var(fixture:VAR_0x8004), var(fixture:VAR_0x8005)
   end
 `);
     d.vm.start({ label: 'test:Refs', zone: 'fixture:TOWN', source: 'test' });
@@ -446,6 +446,46 @@ test:Unknown::
     expect(() => d.until(() => !d.vm.running())).toThrow('unknown poketchApps record test:APP_NONE');
   });
 
+});
+
+describe('one runner, a script profile per game (contracts SCRIPT_GAMES)', () => {
+  // A second game beside the fixture: a zone, and a trainer flag numbered as the fixture's (1362), set.
+  const town = fixture.registries.zones.get('fixture:TOWN' as Id)!;
+  const registries = {
+    ...fixture.registries,
+    zones: new Map([...fixture.registries.zones, ['heartgold:MAP_NEW_BARK' as Id, { ...town, id: 'heartgold:MAP_NEW_BARK' as Id }]]),
+    flags: new Map([...fixture.registries.flags, ['heartgold:FLAG_TRAINER_JOEY' as Id, { id: 'heartgold:FLAG_TRAINER_JOEY' as Id, sourceIndex: 1362, initial: false, scope: 'saved' as const }]]),
+    vars: new Map([...fixture.registries.vars, ...['VERSION', 'BEATEN'].map((n) => [`test:VAR_${n}` as Id, { id: `test:VAR_${n}` as Id, initial: 0, scope: 'saved' as const }] as const)]),
+  };
+  const body = (ns: string) => `
+${ns}:Check::
+  get_game_version var(test:VAR_VERSION)
+  check_trainer_flag 2
+  go_to_if "eq", label(${ns}:Beaten)
+  end
+${ns}:Beaten::
+  set_var_from_value var(test:VAR_BEATEN), 1
+  end
+`;
+  const labels = new Map([...fixture.labels, ...['fixture', 'heartgold', 'mod'].flatMap((ns) => Object.entries(parseIR(body(ns)).labels).map(([id, commands]) => [id as Id, { pack: ns, commands }] as const))]);
+  const run = (label: string, zone: string) => {
+    const state = newState();
+    state.flags['heartgold:FLAG_TRAINER_JOEY' as Id] = true;
+    const d = new Driver(registries, labels, state);
+    d.vm.start({ label: label as Id, zone: zone as Id, source: 'test' });
+    d.until(() => !d.vm.running());
+    return [state.vars['test:VAR_VERSION' as Id] ?? 0, state.vars['test:VAR_BEATEN' as Id] ?? 0];
+  };
+
+  it("a game's label runs with its game: its version, its numbers", () => {
+    expect(run('heartgold:Check', 'fixture:TOWN')).toEqual([7, 1]);
+    expect(run('fixture:Check', 'heartgold:MAP_NEW_BARK')).toEqual([12, 0]);
+  });
+
+  it("a mod's label runs with the game of the zone its thread started in", () => {
+    expect(run('mod:Check', 'heartgold:MAP_NEW_BARK')).toEqual([7, 1]);
+    expect(run('mod:Check', 'fixture:TOWN')).toEqual([12, 0]);
+  });
 });
 
 describe('coverage', () => {

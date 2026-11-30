@@ -1,3 +1,5 @@
+import { baseNs } from '@opensinnoh/contracts';
+import { hasNumber } from '@opensinnoh/core';
 import type { FieldSound } from './sound.ts';
 import type { Id } from '@opensinnoh/core';
 import type { Facing, GameState, InputFrame, Registries, StubLog, Vec3 } from '@opensinnoh/contracts';
@@ -766,7 +768,7 @@ export class Avatar {
     const [dx, dz] = DELTA[dir];
     const boulder = this.h.occupant(p.x + dx, p.z + dz, p);
     if (!boulder || !boulder.sprite || boulder.motion?.kind === 'walk' || boulder.x !== p.x + dx || boulder.z !== p.z + dz) return false;
-    if (this.h.reg.sprites.get(boulder.sprite)?.sourceIndex !== BOULDER_GFX) return false;
+    if (!hasNumber(this.h.reg.sprites.get(boulder.sprite), BOULDER_GFX, baseNs(this.h.reg))) return false;
     // A Distortion World boulder may be pushed into a hole or pit (DistWorld_WillBoulderBeAtFallLocation).
     if ((this.h.objectCollision(boulder, dir) & ~1) !== 0 && !this.h.distortion()?.boulderWillFall(boulder, dir)) return false;
     this.task = { kind: 'strength', dir, boulder, phase: 'wait' };

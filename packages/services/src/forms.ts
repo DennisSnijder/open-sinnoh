@@ -4,7 +4,7 @@
  * Each changes the stored Pokémon: form, ability and stats (and Rotom's appliance move), so battles and saves
  * see the new form. Records are found by their decomp constant (`sourceIndex`), as the VM finds them.
  */
-import { abilityFor, MAX_MOVES, recalc, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { abilityFor, bySharedSource, MAX_MOVES, recalc, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type GameState, type Registries } from '@opensinnoh/contracts';
 
 /** Decomp SPECIES_* of the species with form rules or party checks. */
@@ -28,14 +28,9 @@ const ARCEUS_TYPES: Record<string, number> = {
 const DISTORTION_WORLD = /^MAP_HEADER_DISTORTION_WORLD_/;
 
 const local = (id: Id) => id.slice(id.indexOf(':') + 1);
-const caches = new WeakMap<object, Map<number, Id>>();
-
-/** The record of a registry with that decomp constant (`sourceIndex`), or undefined. */
+/** The record of a registry with that decomp constant (`sourceIndex`, a numbering all games share), or undefined. */
 export function bySource(registries: Registries, kind: 'species' | 'moves' | 'items' | 'abilities', index: number): Id | undefined {
-  const records = registries[kind] as ReadonlyMap<Id, { id: Id; sourceIndex?: number }>;
-  let ids = caches.get(records);
-  if (!ids) caches.set(records, (ids = new Map([...records.values()].flatMap((r) => (r.sourceIndex === undefined ? [] : [[r.sourceIndex, r.id] as const])))));
-  return ids.get(index);
+  return bySharedSource(registries[kind] as ReadonlyMap<Id, { id: Id; sourceIndex?: number }>, index)?.id;
 }
 
 /** Whether the Pokémon is of the species with decomp constant `index`. */

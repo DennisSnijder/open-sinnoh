@@ -50,7 +50,7 @@ const emitter: ParticleEmitter = {
 };
 const ballSystem = (n: number, emitterLife = 4): ParticleSystem => {
   const e = { ...emitter, emitterLife };
-  return { id: `test:ball_particles/${n}` as Id, sourceIndex: n, archive: 'ball', textures: 'test:ui2d/b' as Id, textureParams: [0], emitters: [e, e, e] };
+  return { id: `fixture:ball_particles/${n}` as Id, sourceIndex: n, archive: 'ball', textures: 'test:ui2d/b' as Id, textureParams: [0], emitters: [e, e, e] };
 };
 const types = Array.from({ length: 81 }, (_, id) => ({ sheet: 184, name: id, particle: 36 + id, alphabet: id >= 50 && id <= 77, price: 0, description: 0 }));
 const tables: SealTables = {

@@ -12,7 +12,7 @@
  * list's cursor move, choice and cancel, and when "no gift" shows; SEQ_SE_DP_UG_020 when the gift is received;
  * SEQ_SE_DP_CARD2 on another card and on turning a card over; SEQ_SE_DP_SAVE once a trashed card is saved away.
  */
-import { forLanguage, type Button, type Id } from '@opensinnoh/core';
+import { bySharedSource, forLanguage, type Button, type Id } from '@opensinnoh/core';
 import { MYSTERY_GIFT_TEXT, MYSTERY_GIFTS, type AppHost, type GameState, type MysteryGiftId, type MysteryGiftView, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { cardGiftPending, gameLanguage, giftForCode, giftReceivable, GIFT_CODE_LENGTH, mysteryGiftOf, receiveGift, trashCard } from '@opensinnoh/services';
 import { menuSe } from './context.ts';
@@ -83,7 +83,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
   const mg = () => mysteryGiftOf(o.state);
   const cards = () => mg().cards.flatMap((c, slot) => (c ? [slot] : []));
   const speciesId = (n: number): Id => {
-    const s = [...o.registries.species.values()].find((x) => x.sourceIndex === n);
+    const s = bySharedSource(o.registries.species, n);
     if (!s) throw new Error(`mystery gift: no species ${n}`);
     return s.id;
   };

@@ -7,7 +7,7 @@
  * - Keys (our addition: the DS app is touch only): ← → and A pick a card; the d-pad moves over the cells and A held
  *   scratches the one under the cursor; B is NEXT CARD / CANCEL; ↑ ↓ and A (B for NO) answer the question.
  */
-import { newGameRecord, type InputFrame, type ScratchOffRequest, type ScratchOffView } from '@opensinnoh/contracts';
+import { baseSequence, newGameRecord, type InputFrame, type ScratchOffRequest, type ScratchOffView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { ScratchOffGame, SCRATCH_SE } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
@@ -28,8 +28,8 @@ export function scratchOffScreen(ctx: MenuContext, request: ScratchOffRequest): 
   };
   const se = (name: keyof typeof SCRATCH_SE) => SCRATCH_SE[name];
   const stopSe = (source: number) => {
-    const seq = [...ctx.registries.sequences.values()].find((q) => q.sourceIndex === source);
-    if (seq) ctx.host.sound?.stopSe(seq.id);
+    const seq = baseSequence(ctx.registries, source);
+    if (seq) ctx.host.sound?.stopSe(seq);
   };
 
   return {

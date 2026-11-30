@@ -6,7 +6,7 @@
  * its own lists; POKéMON lists the seen species and TOUGH WORDS the unlocked ones, as the DS does); POKéMON 2, MOVE 2
  * and ABC mode are not offered, and every greeting is (the DS locks the other languages' ones).
  */
-import type { Button, Id } from '@opensinnoh/core';
+import { bySharedSource, type Button, type Id } from '@opensinnoh/core';
 import type { EasyChatView, GameState, Registries } from '@opensinnoh/contracts';
 import { easyChatWord, gameLanguage, isToughWordUnlocked, wordOrder, WORD_NONE, type EasyChatBank } from '@opensinnoh/services';
 import { Dialog } from './dialog.ts';
@@ -41,14 +41,13 @@ export const EASY_CHAT_MESSAGES = [...Object.values(TEXT), ...GROUPS.map((g) => 
  */
 function groupWords(registries: Registries, text: MenuText, state: GameState, banks: readonly EasyChatBank[]): { word: number; text: string }[] {
   const seen = new Set(state.pokedex.seen);
-  const speciesAt = new Map([...registries.species.values()].map((x) => [x.sourceIndex, x.id]));
   const words = new Map<string, number>();
   const ns = text.ns;
   for (const bank of banks) {
     const messages = registries.textBanks.get(`${ns}:${bank}` as Id)!.messages;
     messages.forEach((id, entry) => {
       if (bank === 'TEXT_BANK_SPECIES_NAME') {
-        const species = speciesAt.get(entry);
+        const species = bySharedSource(registries.species, entry)?.id;
         if (!species || !seen.has(species)) return;
       }
       if (bank === 'TEXT_BANK_TOUGH_WORDS' && !isToughWordUnlocked(state.unlockedToughWords, entry)) return;

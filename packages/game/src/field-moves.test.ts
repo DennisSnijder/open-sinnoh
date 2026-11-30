@@ -20,7 +20,8 @@ function setup() {
   town.events.objects.push({ localId: 9, sprite: 'fixture:OBJ_EVENT_GFX_ROCK_SMASH', movementType: 0, trainerType: 0, facing: 'down', data: [0, 0, 0], range: { x: 0, z: 0 }, x: 10, z: 20, y: 0 });
   for (const name of ['Cut', 'RockSmash', 'Strength', 'RockClimb', 'Surf', 'Waterfall', 'Defog', 'Flash']) pack.scripts.labels[`fixture:FieldMoves_Use${name}FromMenu`] = [{ op: 'end', args: [] }];
   const surf = reg.moves!.find((m) => m.id === 'fixture:MOVE_SURF')!;
-  for (const name of ['TACKLE', 'CUT', 'ROCK_SMASH', 'DEFOG', 'FLASH', 'FLY']) reg.moves!.push({ ...structuredClone(surf), id: `fixture:MOVE_${name}` } as never);
+  // Copies of Surf, each with a number of its own (a number names one record).
+  ['TACKLE', 'CUT', 'ROCK_SMASH', 'DEFOG', 'FLASH', 'FLY'].forEach((name, i) => reg.moves!.push({ ...structuredClone(surf), id: `fixture:MOVE_${name}`, sourceIndex: 900 + i } as never));
   const starts: ScriptStart[] = [];
   const createScriptRunner: CreateScriptRunner = (deps) => {
     const r = createFakeScriptRunner(deps);
@@ -102,7 +103,7 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     const pack = structuredClone(readPack('fixture')) as PackData;
     const reg = pack.registries;
     const surf = reg.moves!.find((m) => m.id === 'fixture:MOVE_SURF')!;
-    for (const name of ['FLY', 'TELEPORT', 'DIG', 'CHATTER']) reg.moves!.push({ ...structuredClone(surf), id: `fixture:MOVE_${name}` } as never);
+    ['FLY', 'TELEPORT', 'DIG', 'CHATTER'].forEach((name, i) => reg.moves!.push({ ...structuredClone(surf), id: `fixture:MOVE_${name}`, sourceIndex: 900 + i } as never));
     pack.scripts.labels['fixture:RecordChatotCry_Chatter'] = [{ op: 'end', args: [] }];
     const flag = reg.flags![0]!.id;
     // The system flags the checks read (decomp FLAG_SAFARI_GAME_ACTIVE, FLAG_IN_PAL_PARK).

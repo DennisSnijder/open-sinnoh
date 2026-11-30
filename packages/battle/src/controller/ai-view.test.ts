@@ -189,7 +189,7 @@ describe('AI view: histories and absent positions', () => {
   });
 
   it('a live sim resets move history on reentry and carries Gen 4 Recycle history across replacements', () => {
-    const herb = { ...registries.items.get(f('ITEM_TONIC'))!, id: f('ITEM_WHITE_HERB') };
+    const herb = { ...registries.items.get(f('ITEM_TONIC'))!, id: f('ITEM_WHITE_HERB'), sourceIndex: 900 };
     const reg = { ...registries, items: new Map(registries.items).set(herb.id, herb) };
     const data = simData(reg, new CountingStubLog(() => {}));
     const sim = data.createBattle('trainer', 'singles', { prng: new PRNG('sodium,00000000000000000000000000000000'), strictChoices: true });

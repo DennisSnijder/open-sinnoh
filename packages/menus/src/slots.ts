@@ -6,7 +6,7 @@
  *   START quits, A or B close a message; A, B, X or Y held counts the payout twice as fast.
  * - Taps (our addition: the DS has no touch here) press the same buttons: `stop:<0–2>`, `bet`, `spin`, `quit`, `next`.
  */
-import { newGameRecord, SLOT, type InputFrame, type SlotsRequest, type SlotsView } from '@opensinnoh/contracts';
+import { baseSequence, newGameRecord, SLOT, type InputFrame, type SlotsRequest, type SlotsView } from '@opensinnoh/contracts';
 import { asId, type Button, type Id } from '@opensinnoh/core';
 import { SlotMachine, type SlotMusic } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
@@ -31,9 +31,9 @@ export function slotsScreen(ctx: MenuContext, request: SlotsRequest): Screen {
     return plainText(t.text);
   });
   const sequence = (source: number): Id => {
-    const s = [...ctx.registries.sequences.values()].find((q) => q.sourceIndex === source);
+    const s = baseSequence(ctx.registries, source);
     if (!s) throw new Error(`slots: no sequence with SDAT index ${source}`);
-    return s.id;
+    return s;
   };
   const music = (op: 'stop' | 'play', bgm: SlotMusic) => {
     const sound = ctx.host.sound;

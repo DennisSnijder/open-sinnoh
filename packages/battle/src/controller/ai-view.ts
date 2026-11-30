@@ -11,7 +11,7 @@
  * (doubles), Roost.
  */
 import type { Battle as SimBattle } from '@pkmn/sim';
-import { monGender, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
+import { sharedNumberIndex, monGender, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type Item, type Move, type Registries } from '@opensinnoh/contracts';
 import { battlerAbility, battlerHeldItem, divide } from '../ai/calc.ts';
 import { PASS_MOVE } from '../sim/dex.ts';
@@ -86,7 +86,7 @@ interface Tables {
   dex: Dex;
   /** By decomp number, with MOVE_NONE (0) as the DS move table's all-zero entry. */
   moves: Map<number, ViewMove>;
-  items: Map<number, Item>;
+  items: ReadonlyMap<number, Item>;
   abilityNames: Map<number, string>;
   abilityNumbers: Map<string, number>;
   typeNumber: (id: Id) => number;
@@ -104,7 +104,8 @@ const tablesCache = new WeakMap<Registries, Tables>();
 function tablesOf(reg: Registries): Tables {
   const cached = tablesCache.get(reg);
   if (cached) return cached;
-  const bySource = <T extends { sourceIndex?: number }>(m: ReadonlyMap<Id, T>) => new Map([...m.values()].flatMap((r) => (r.sourceIndex === undefined ? [] : [[r.sourceIndex, r] as const])));
+  // Moves, items, abilities, types and species: numberings all games share.
+  const bySource = <T extends { id: Id; sourceIndex?: number }>(m: ReadonlyMap<Id, T>) => sharedNumberIndex(m);
   const number: Tables['number'] = (kind, id) => {
     if (!id) return 0;
     const n = (reg[kind] as ReadonlyMap<Id, { sourceIndex?: number }>).get(id)?.sourceIndex;
@@ -120,7 +121,7 @@ function tablesOf(reg: Registries): Tables {
   for (const t of reg.types.values()) for (const m of t.matchups) rows.push([typeNumber(t.id), typeNumber(m.type), m.multiplier, m.foresight]);
   // Table order: non-Foresight rows first, by attacking type in record order, then the Foresight rows.
   const chart = [...rows.filter((r) => !r[3]), ...rows.filter((r) => r[3])];
-  const abilityNames = new Map([...reg.abilities.values()].flatMap((a) => (a.sourceIndex === undefined ? [] : [[a.sourceIndex, bare(a.id, 'ABILITY_')] as const])));
+  const abilityNames = new Map([...bySource(reg.abilities)].map(([n, a]) => [n, bare(a.id, 'ABILITY_')] as const));
   const t: Tables = {
     dex: dexOf(reg),
     moves: new Map<number, ViewMove>([[0, none], ...bySource(reg.moves)]),
@@ -128,11 +129,11 @@ function tablesOf(reg: Registries): Tables {
     abilityNames,
     abilityNumbers: new Map([...abilityNames].map(([n, name]) => [name, n])),
     typeNumber,
-    typeName: new Map([...reg.types.values()].flatMap((x) => (x.sourceIndex === undefined ? [] : [[x.sourceIndex, bare(x.id, 'TYPE_')] as const]))),
+    typeName: new Map([...bySource(reg.types)].map(([n, x]) => [n, bare(x.id, 'TYPE_')] as const)),
     chart,
     number,
     normal: typeNumber(none.type),
-    speciesNames: new Map([...reg.species.values()].flatMap((x) => (x.sourceIndex === undefined ? [] : [[x.sourceIndex, bare(x.id, 'SPECIES_')] as const]))),
+    speciesNames: new Map([...bySource(reg.species)].map(([n, x]) => [n, bare(x.id, 'SPECIES_')] as const)),
   };
   tablesCache.set(reg, t);
   return t;

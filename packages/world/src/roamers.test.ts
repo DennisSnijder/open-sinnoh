@@ -12,14 +12,16 @@ const ROUTES = [
   'ROUTE_222', 'VALLEY_WINDWORKS_OUTSIDE', 'FUEGO_IRONWORKS_OUTSIDE',
 ];
 const zone = (i: number) => `test:MAP_HEADER_${ROUTES[i]}` as Id;
-const MESPRIT_STATE = 'test:VAR_ROAMING_MESPRIT_STATE' as Id;
-const SAFARI = 'test:FLAG_SAFARI_GAME_ACTIVE' as Id;
+// The base game's (the fixture's) vars and flags by number.
+const MESPRIT_STATE = 'fixture:VAR_ROAMING_MESPRIT_STATE' as Id;
+const SAFARI = 'fixture:FLAG_SAFARI_GAME_ACTIVE' as Id;
 
 const registries = (() => {
   const out = Object.fromEntries(Object.entries(fixture).map(([k, m]) => [k, new Map(m as Map<Id, unknown>)])) as Record<string, Map<Id, unknown>>;
   ROUTES.forEach((_, i) => out.zones!.set(zone(i), { ...(fixture.zones.get(f('TOWN')) as object), id: zone(i) }));
   const base = fixture.species.get(f('SPECIES_MOSSLET')) as object;
-  for (const name of ['MESPRIT', 'CRESSELIA', 'DARKRAI', 'MOLTRES', 'ZAPDOS', 'ARTICUNO']) out.species!.set(`test:SPECIES_${name}` as Id, { ...base, id: `test:SPECIES_${name}` });
+  // Copies of Mosslet, each with a number of its own (a number names one record).
+  ['MESPRIT', 'CRESSELIA', 'DARKRAI', 'MOLTRES', 'ZAPDOS', 'ARTICUNO'].forEach((name, i) => out.species!.set(`test:SPECIES_${name}` as Id, { ...base, id: `test:SPECIES_${name}`, sourceIndex: 900 + i }));
   out.vars!.set(MESPRIT_STATE, { id: MESPRIT_STATE, sourceIndex: 0x4059, initial: 0, scope: 'saved' });
   out.flags!.set(SAFARI, { id: SAFARI, sourceIndex: 2407, initial: false, scope: 'saved' });
   return out as unknown as Registries;

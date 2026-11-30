@@ -1,7 +1,7 @@
 /** Native command semantics: scrcmd_jubilife_lottery.c, scrcmd.c (1C1..1C5, 277..27B,
  * 2B5), overlay005/size_contest.c, overlay005/vs_seeker.c, revision 1dc13dc. */
 import { FIELD_VARS, initDailyLevel, lotteryWinner, nextFieldRandom, randomizeLottery, readSystemVar, rematchTrainer, sizeFactor, sizeInMillimetres, sizeInTenths, writeSystemVar, type Id } from '@opensinnoh/core';
-import { newGameRecord, saveTvSegment } from '@opensinnoh/contracts';
+import { saveTvSegment } from '@opensinnoh/contracts';
 import type { Handler, Runner } from './runner.ts';
 
 export function fieldSystemHandlers(r: Runner): Record<string, Handler> {
@@ -12,7 +12,7 @@ export function fieldSystemHandlers(r: Runner): Record<string, Handler> {
   };
   /** A species' size for a factor, through the pack's interval table (SizeContest). */
   const sizeOf = (species: Id, factor: number) => {
-    const intervals = newGameRecord(r.registries).sizeIntervals;
+    const intervals = r.tables().sizeIntervals;
     const height = r.registries.species.get(species)?.dex?.height;
     if (!intervals || height === undefined) throw new Error(`size contest: missing intervals or height for ${species}`);
     return sizeInTenths(intervals, height, factor);
@@ -48,7 +48,7 @@ export function fieldSystemHandlers(r: Runner): Record<string, Handler> {
       // sub_0206DC6C: a new record is the TV's, in millimetres.
       if (value > record) {
         const height = r.registries.species.get(mon.species)!.dex!.height;
-        saveTvSegment(r.state, { kind: 'size', species: mon.species, size: sizeInMillimetres(newGameRecord(r.registries).sizeIntervals!, height, sizeFactor(mon)) });
+        saveTvSegment(r.state, { kind: 'size', species: mon.species, size: sizeInMillimetres(r.tables().sizeIntervals!, height, sizeFactor(mon)) });
       }
       return 'continue';
     },

@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, isFeebasTile, isShiny, monGender, onMainMatrix, Prng, readSpecialEncounters, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, isFeebasTile, isShiny, monGender, onMainMatrix, Prng, readSpecialEncounters, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -7,8 +7,11 @@ import {
   type BattleResult,
   type BattleRequest,
   type BattleSetup,
+  baseNs,
   dexOf,
   GAME_RECORDS,
+  gameOf,
+  gameTables,
   HGSS_PLAYER_SPRITES,
   itemCount,
   newGameRecord,
@@ -48,7 +51,7 @@ import { blocksMovement, isSurfable, isBridge, isBridgeStart, isMud, isMudWithGr
 import { PlatformLift, LIFTS, initLift, liftOf } from './platform-lift.ts';
 import { BOAT_TRAVEL_DIR, BoatTrip } from './boat.ts';
 import { FLAG_FORCE_BIKING_IN_GATE, flagId, onEscape, onFlyOrTeleport, onWarp, onZoneConnection, unlockFlyLocation } from './mapchange.ts';
-import { APPROACH_DOUBLES, APPROACH_SINGLES, APPROACH_VS2, TRAINER_FLAGS_START, lineDistance, sightDirs, stepApproach, type Approach } from './trainers.ts';
+import { APPROACH_DOUBLES, APPROACH_SINGLES, APPROACH_VS2, lineDistance, sightDirs, stepApproach, type Approach } from './trainers.ts';
 import { ENCOUNTER_BEHAVIOURS, encounterGate, encounterSlots, landSlot, landSlotIndex, replaceLandSlots, tileEncounterRate, type WildRoll } from './encounters.ts';
 import { PokeRadar, type RadarEncounter } from './poke-radar.ts';
 import { SWEET_SCENT_BLOCKED_WEATHERS, SWEET_SCENT_COLOR, SweetScentTask } from './sweet-scent.ts';
@@ -350,7 +353,7 @@ export class FieldWorld implements OpenSinnohWorld {
     private readonly hgssCharacter: () => boolean,
   ) {
     this.sound = new FieldSound(audio, reg, log);
-    this.weatherTasks = new WeatherTasks(this.sound);
+    this.weatherTasks = new WeatherTasks(this.sound, baseNs(reg));
     this.effects = new Effects(reg, log);
     this.featureHost = this.makeFeatureHost();
     this.avatar = new Avatar({
@@ -428,11 +431,14 @@ export class FieldWorld implements OpenSinnohWorld {
     return this.state.vars[id] ?? this.get('vars', id).initial;
   }
 
-  private spriteFor(ev: ObjectEvent): Id {
+  /** An object's sprite; a sprite var holds a sprite number of the game of the zone that lists the object. */
+  private spriteFor(ev: ObjectEvent, zone: Id): Id {
     if (typeof ev.sprite === 'string') return ev.sprite;
     const value = this.varValue(ev.sprite.var);
-    for (const s of this.reg.sprites.values()) if (s.sourceIndex === value) return s.id;
-    throw new Error(`world: object ${ev.localId} sprite var ${ev.sprite.var} = ${value} names no sprite`);
+    const ns = gameOf(this.reg, zone).ns;
+    const sprite = bySource(this.reg.sprites, value, ns);
+    if (!sprite) throw new Error(`world: object ${ev.localId} sprite var ${ev.sprite.var} = ${value} names no ${ns} sprite`);
+    return sprite.id;
   }
 
   // ---------- map queries ----------
@@ -580,7 +586,7 @@ export class FieldWorld implements OpenSinnohWorld {
    * The DS spawns both and finds the first by local id; the duplicate is kept under a key no local id uses.
    */
   private spawn(ev: ObjectEvent, duplicateKey?: number, zone: Id = this.zone.id, saved?: ObjectState): Actor {
-    const a = createActor(ev.localId, this.spriteFor(ev), saved?.x ?? ev.x, saved?.z ?? ev.z, saved?.y ?? ev.y, saved?.facing ?? ev.facing, saved?.movementType ?? ev.movementType, zone);
+    const a = createActor(ev.localId, this.spriteFor(ev, zone), saved?.x ?? ev.x, saved?.z ?? ev.z, saved?.y ?? ev.y, saved?.facing ?? ev.facing, saved?.movementType ?? ev.movementType, zone);
     if (saved?.passThrough) a.passThrough = true;
     a.trainerType = ev.trainerType;
     if (ev.trainer) a.trainer = ev.trainer;
@@ -904,9 +910,11 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   private mapChangeWeather(zone: Zone): Id {
+    // Defog's and Flash's flags are the base game's system flags.
     return mapChangeWeather(this.reg, zone, this.date, (index) => {
-      for (const fl of this.reg.flags.values()) if (fl.sourceIndex === index) return this.flag(fl.id);
-      throw new Error(`world: no flag with sourceIndex ${index}`);
+      const fl = bySource(this.reg.flags, index, baseNs(this.reg));
+      if (!fl) throw new Error(`world: no flag with sourceIndex ${index}`);
+      return this.flag(fl.id);
     });
   }
 
@@ -1312,7 +1320,7 @@ export class FieldWorld implements OpenSinnohWorld {
     }
     if (this.state.repel > 0 && lead && [roll, second].some((r) => r && lead.level > r.level)) return false;
     if (second) {
-      const v = [...this.reg.vars.values()].find((x) => x.sourceIndex === VAR_PARTNER_TRAINER_ID);
+      const v = bySource(this.reg.vars, VAR_PARTNER_TRAINER_ID, baseNs(this.reg));
       if (!v) throw new Error('world: no VAR_PARTNER_TRAINER_ID var (0x403F) for the walking partner');
       this.startWild(partnerWildBattleSetup(this.reg, this.zone, behaviour, [roll, second], this.varValue(v.id), this.battleTime()));
       return true;
@@ -1416,16 +1424,25 @@ export class FieldWorld implements OpenSinnohWorld {
   // ---------- trainers ----------
 
   /**
-   * The trainer's defeated flag: the flag with sourceIndex 0x550 + trainer id (decomp Script_IsTrainerDefeated), or a
-   * mod's trainer's own `defeatedFlag`.
+   * The trainer's defeated flag: the flag of the trainer's game numbered TRAINER_FLAGS_START + trainer id (decomp
+   * Script_IsTrainerDefeated), or a mod's trainer's own `defeatedFlag`.
    */
   private trainerFlag(trainer: Id): Id {
     const record = this.get('trainers', trainer);
     if (record.defeatedFlag) return record.defeatedFlag;
     if (record.sourceIndex === undefined) throw new Error(`world: trainer ${trainer} has no number of the base game and no defeatedFlag`);
-    const index = TRAINER_FLAGS_START + record.sourceIndex;
-    for (const fl of this.reg.flags.values()) if (fl.sourceIndex === index) return fl.id;
-    throw new Error(`world: no flag with sourceIndex 0x${index.toString(16)} for ${trainer}`);
+    const game = gameOf(this.reg, trainer);
+    const index = game.trainerFlags + record.sourceIndex;
+    const fl = bySource(this.reg.flags, index, game.ns);
+    if (!fl) throw new Error(`world: no ${game.ns} flag with sourceIndex 0x${index.toString(16)} for ${trainer}`);
+    return fl.id;
+  }
+
+  /** The shared trainer approach label of the zone's game (its tables' `NewGame.trainerApproach`). */
+  private trainerApproachLabel(): Id {
+    const label = gameTables(this.reg, gameOf(this.reg, this.zone.id)).trainerApproach;
+    if (!label) throw new Error(`world: a trainer spotted the player but ${gameOf(this.reg, this.zone.id).ns}'s new game record has no trainerApproach label`);
+    return label;
   }
 
   /**
@@ -1490,9 +1507,7 @@ export class FieldWorld implements OpenSinnohWorld {
         slots = [slot(first.t, true), { localId: second.t.localId, dir: second.dir, distance: second.distance, turnPlayer: true }];
       }
     }
-    const label = [...this.reg.newGame.values()][0]?.trainerApproach;
-    if (!label) throw new Error('world: a trainer spotted the player but newGame has no trainerApproach label');
-    return this.startApproach(label, slots, sightType);
+    return this.startApproach(this.trainerApproachLabel(), slots, sightType);
   }
 
   /** Starts an approach script for the trainers that spotted the player (`slots`), the field held for it. */
@@ -1513,8 +1528,7 @@ export class FieldWorld implements OpenSinnohWorld {
   private featureSight(): boolean {
     const seen = this.feature?.playerSight?.();
     if (!seen) return false;
-    const label = newGameRecord(this.reg).trainerApproach;
-    if (!label) throw new Error('world: a trainer spotted the player but newGame has no trainerApproach label');
+    const label = this.trainerApproachLabel();
     this.sighting = [{ localId: seen.trainer.localId, dir: seen.dir, distance: seen.distance, turnPlayer: true }];
     this.approaches = [];
     this.moving = false;
@@ -1887,7 +1901,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const kept = new Set([...this.actors.values()].map((a) => a.localId));
     this.events.objects.forEach((ev, i) => {
       if (ev.hideFlag && this.flag(ev.hideFlag)) return;
-      const carried = leaving.findIndex((a) => a.sprite === this.spriteFor(ev) && (ev.cloneOf
+      const carried = leaving.findIndex((a) => a.sprite === this.spriteFor(ev, next) && (ev.cloneOf
         ? !a.cloneOf && a.zone === ev.cloneOf && a.localId === (ev.cloneLocalId ?? ev.localId)
         : a.cloneOf === next && (a.cloneLocalId ?? a.localId) === ev.localId));
       if (carried >= 0) return this.carryOver(leaving.splice(carried, 1)[0]!, ev, i);
@@ -2558,7 +2572,7 @@ export class FieldWorld implements OpenSinnohWorld {
   vistaBinoculars(): void {
     if (this.lookout) throw new Error('world: the binoculars are already in use');
     const zone = (index: number) => {
-      const z = [...this.reg.zones.values()].find((r) => r.sourceIndex === index);
+      const z = bySource(this.reg.zones, index, baseNs(this.reg));
       if (!z) throw new Error(`world: no zone with sourceIndex ${index} (the Vista Lighthouse binoculars)`);
       return z.id;
     };
@@ -3002,7 +3016,7 @@ export class FieldWorld implements OpenSinnohWorld {
     }
     this.sweet = new SweetScentTask({
       cutIn,
-      blocked: () => SWEET_SCENT_BLOCKED_WEATHERS.has(this.get('weathers', this.state.weather).sourceIndex ?? 0),
+      blocked: () => [...SWEET_SCENT_BLOCKED_WEATHERS].some((n) => hasNumber(this.get('weathers', this.state.weather), n, baseNs(this.reg))),
       zoneEncounters: () => !!this.zone.encounters,
       tileRate: () => this.tileHasEncounterRate(),
       playSe: () => this.sound.audio.playSe(tables.sweetScent.sound),
@@ -3043,7 +3057,7 @@ export class FieldWorld implements OpenSinnohWorld {
       return this.startWild({ ...wildBattleSetup(this.zone, behaviour, this.state.playerState === 'surf', spec, this.battleTime()), wild: [spec] });
     }
     if (second) {
-      const v = [...this.reg.vars.values()].find((x) => x.sourceIndex === VAR_PARTNER_TRAINER_ID);
+      const v = bySource(this.reg.vars, VAR_PARTNER_TRAINER_ID, baseNs(this.reg));
       if (!v) throw new Error('world: no VAR_PARTNER_TRAINER_ID var (0x403F) for the walking partner');
       return this.startWild(partnerWildBattleSetup(this.reg, this.zone, behaviour, [roll, second], this.varValue(v.id), this.battleTime()));
     }
@@ -3074,10 +3088,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const [dx, dz] = DELTA[p.facing];
     if (a.x !== p.x + dx || a.z !== p.z + dz) return null;
     a.facing = OPPOSITE[p.facing];
-    const name = this.behaviour(a.x, a.z);
-    const behavior = [...this.reg.tileBehaviors.values()].find((b) => b.name === name)?.sourceIndex;
-    if (behavior === undefined) throw new Error(`world: no tile behaviour record ${name}`);
-    return { facing: a.facing, behavior };
+    return { facing: a.facing, behavior: this.grid.behaviourRecord(a.x, a.z).sourceIndex };
   }
 
   followerTalkPose(pose: { dx: number; dy: number; dz: number; facing: Facing } | null): void {
@@ -3248,7 +3259,7 @@ export class FieldWorld implements OpenSinnohWorld {
    */
   private breakSnowball(x: number, z: number): void {
     const a = [...this.actors.values()].find((o) => o.x === x && o.z === z && !this.featureActors.has(o));
-    if (!a?.sprite || this.reg.sprites.get(a.sprite)?.sourceIndex !== SNOWBALL_GFX) return;
+    if (!a?.sprite || !hasNumber(this.reg.sprites.get(a.sprite), SNOWBALL_GFX, baseNs(this.reg))) return;
     this.effects.addNamed(SNOWBALL_BREAK, 'break', [...a.cur]);
     this.sound.play(1627);
     for (const [key, actor] of this.actors) if (actor === a) this.actors.delete(key);

@@ -1,5 +1,5 @@
-import { engineSequence, soundFramesToTicks, type AudioHost, type AudioOutput, type CryMod, type Registries, type Sequence, type StubLog } from '@opensinnoh/contracts';
-import { dayPeriod, isNight, type Id } from '@opensinnoh/core';
+import { baseNs, engineSequence, soundFramesToTicks, type AudioHost, type AudioOutput, type CryMod, type Registries, type Sequence, type StubLog } from '@opensinnoh/contracts';
+import { bySource, dayPeriod, isNight, type Id } from '@opensinnoh/core';
 
 /**
  * The game's sound system (contracts `AudioHost`): the decomp's sound_system.c state machine, the BGM
@@ -81,13 +81,15 @@ export class SoundSystem implements AudioHost {
   private dualCry = false;
   private nextCry = 0;
   private cryDuration: number | null = null;
-  /** The base's own sequence numbers (`sourceIndex`: what its move animations name). */
-  private readonly bySource = new Map<number, Id>();
   output: AudioOutput | null;
 
   constructor(private readonly o: SoundOptions) {
     this.output = o.output ?? null;
-    for (const s of o.registries.sequences.values()) if (s.sourceIndex !== undefined) this.bySource.set(s.sourceIndex, s.id);
+  }
+
+  /** The base's own sequence numbers (`sourceIndex`: what its move animations name). */
+  private native(n: number): Id | undefined {
+    return bySource(this.o.registries.sequences, n, baseNs(this.o.registries))?.id;
   }
 
   /**
@@ -118,18 +120,18 @@ export class SoundSystem implements AudioHost {
 
   /** Sound_PlayEffect of the base's own sequence number (`sourceIndex`: a move animation's operand); a miss is logged. */
   playSeNative(n: number): void {
-    const seq = this.bySource.get(n);
+    const seq = this.native(n);
     if (seq) this.playSe(seq);
     else this.o.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs: not played`);
   }
 
   stopSeNative(n: number): void {
-    const seq = this.bySource.get(n);
+    const seq = this.native(n);
     if (seq) this.stopSe(seq);
   }
 
   sePlayingNative(n: number): boolean {
-    const seq = this.bySource.get(n);
+    const seq = this.native(n);
     return seq !== undefined && this.sePlaying(seq);
   }
 
@@ -477,7 +479,7 @@ export class SoundSystem implements AudioHost {
   }
 
   setFieldVolume(volume: number): void {
-    const player = [...this.o.registries.soundPlayers.values()].find((p) => p.sourceIndex === PLAYER_FIELD);
+    const player = bySource(this.o.registries.soundPlayers, PLAYER_FIELD, baseNs(this.o.registries));
     if (!player) throw new Error(`sound: no sound player ${PLAYER_FIELD} (PLAYER_FIELD)`);
     this.send({ op: 'player-volume', player: player.id, volume: Math.max(0, Math.min(127, volume)) });
   }

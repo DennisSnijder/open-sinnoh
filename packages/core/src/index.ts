@@ -11,6 +11,7 @@ export * from './pokemon.ts';
 export * from './egg.ts';
 export * from './bag.ts';
 export * from './medicine.ts';
+export * from './numbers.ts';
 export * from './field-systems.ts';
 export * from './special-encounters.ts';
 export * from './underground.ts';

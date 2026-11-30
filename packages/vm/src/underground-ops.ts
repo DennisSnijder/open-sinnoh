@@ -4,7 +4,7 @@
  * ScrCmd_UndergroundNPCMessage, ScrCmd_CloseUndergroundNPCMessage, ScrCmd_SetCommPlayerDir, ScrCmd_Dummy19E, the
  * ScrCmd_GetUnderground* counters; scrcmd_fossil.c). The rules are core's (underground.ts); the tables are `NewGame.underground`.
  */
-import { itemCount, newGameRecord, type UndergroundTables } from '@opensinnoh/contracts';
+import { itemCount, type UndergroundTables } from '@opensinnoh/contracts';
 import { createUnderground, goodsPcHasRoom, readUnderground, tryAddGoodPc, tryAddSphere, tryAddTrap, undergroundInitSeed, type Arg, type Id } from '@opensinnoh/core';
 import { plainMarkup } from '@opensinnoh/text';
 import type { Handler, Runner, Thread } from './runner.ts';
@@ -20,7 +20,7 @@ const DIRS = ['up', 'down', 'left', 'right'] as const;
 
 export function undergroundHandlers(r: Runner): Record<string, Handler> {
   const tables = (op: string): UndergroundTables => {
-    const t = newGameRecord(r.registries).underground;
+    const t = r.tables().underground;
     if (!t) throw new Error(`${op}: the packs have no Underground (NewGame.underground)`);
     return t;
   };
@@ -35,7 +35,7 @@ export function undergroundHandlers(r: Runner): Record<string, Handler> {
   const underground = () => createUnderground(r.state, undergroundInitSeed(r.clock(), r.state.trainerId));
   /** TEXT_BANK_UNDERGROUND_NPCS, the bank the Underground's NPC messages come from. */
   const npcText = (n: number): Id => {
-    const ns = newGameRecord(r.registries).id.split(':')[0];
+    const ns = r.game.ns;
     const bank = r.registries.textBanks.get(`${ns}:TEXT_BANK_UNDERGROUND_NPCS` as Id);
     const id = bank?.messages[n];
     if (!id) throw new Error(`underground_npc_message: TEXT_BANK_UNDERGROUND_NPCS has no message ${n}`);

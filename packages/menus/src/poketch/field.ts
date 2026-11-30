@@ -2,8 +2,8 @@
  * The field apps (decomp src/applications/poketch/{pedometer,dowsing_machine,marking_map,berry_searcher,
  * link_searcher}, poketch_map.c): they read the player's position, the zone's hidden items and the steps.
  */
-import { POKETCH_DEFAULT_MARKERS } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { baseNs, POKETCH_DEFAULT_MARKERS } from '@opensinnoh/contracts';
+import { hasNumber, type Id } from '@opensinnoh/core';
 import { Buttons, digit, digitsOf, insideLcd, layers, rect, SE, type AppCtx, type PoketchApp, type Point } from './common.ts';
 
 /** Decomp pedometer: five digits with leading zeros; the button resets the count on release inside it. */
@@ -126,7 +126,7 @@ class MapCursor {
   get(): Point | null {
     const { state, registries } = this.ctx.deps;
     const zone = registries.zones.get(state.player.zone)!;
-    if (registries.matrices.get(zone.matrix)?.sourceIndex === 0) this.last = mapPosition(Math.floor(state.player.x / 32), Math.floor(state.player.z / 32));
+    if (hasNumber(registries.matrices.get(zone.matrix), 0, baseNs(registries))) this.last = mapPosition(Math.floor(state.player.x / 32), Math.floor(state.player.z / 32));
     return this.last;
   }
 }

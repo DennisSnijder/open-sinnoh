@@ -3,7 +3,7 @@
  * ScrCmd_GiveJournal, ScrCmd_CreateJournalEvent, ScrCmd_ShowDiplomaSinnoh, ScrCmd_ShowDiplomaNationalDex). The journal's
  * rules are contracts `journal.ts`; its other entries come from the field (world, game).
  */
-import { JOURNAL_EVENT, journalDate, journalEvent, journalTables, newGameRecord, openJournalPage } from '@opensinnoh/contracts';
+import { JOURNAL_EVENT, journalDate, journalEvent, journalTables, openJournalPage } from '@opensinnoh/contracts';
 import type { Handler, Runner } from './runner.ts';
 
 /** The event types `create_journal_event` makes (every other type is a no-op on the DS). */
@@ -39,5 +39,5 @@ export function journalHandlers(r: Runner): Record<string, Handler> {
 }
 
 function diploma(r: Runner): void {
-  if (!newGameRecord(r.registries).diploma) throw new Error('the diploma needs NewGame.diploma (the import draws /demo/syoujyou)');
+  if (!r.tables().diploma) throw new Error('the diploma needs NewGame.diploma (the import draws /demo/syoujyou)');
 }

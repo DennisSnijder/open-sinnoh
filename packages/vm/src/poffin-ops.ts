@@ -5,7 +5,7 @@
  * ScrCmd_TryGetRandomMassageGirlAccessory) and Amity Square (scrcmd_amity_square.c; ov5_021F6454.c ScrCmd_338/339).
  * The rules are services' (poffins.ts, fashion.ts); 'yield' where the decomp handler returns TRUE.
  */
-import { POFFIN_CASE_SIZE, newGameRecord, type AmitySquareTables } from '@opensinnoh/contracts';
+import { POFFIN_CASE_SIZE, type AmitySquareTables } from '@opensinnoh/contracts';
 import { type Arg } from '@opensinnoh/core';
 import {
   addAccessory, addBackdrop, addPoffin, canFitAccessory, cookCheck, hasBackdrop, makePoffin, MASSAGE_ACCESSORIES, removeAccessory,
@@ -22,7 +22,7 @@ export function poffinHandlers(r: Runner): Record<string, Handler> {
   const dest = (t: Thread, a: Arg | undefined, v: number) => r.setVar(t, r.ref(a, 'var'), v);
   const fc = () => r.state.fashionCase;
   const amity = (op: string): AmitySquareTables => {
-    const tables = newGameRecord(r.registries).amitySquare;
+    const tables = r.tables().amitySquare;
     if (!tables) throw new Error(`${op}: the packs have no NewGame.amitySquare`);
     return tables;
   };

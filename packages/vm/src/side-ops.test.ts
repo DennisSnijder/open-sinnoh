@@ -59,7 +59,7 @@ const registries = (() => {
   const line = (n: number, text: string) => out.texts!.set(`test:MENU_${n}` as Id, { id: `test:MENU_${n}`, text });
   ['Red', 'Blue', 'Yellow', 'Green'].forEach((c, i) => line(273 + i, `${c} Shard`));
   line(277, '{var 0} pieces');
-  out.textBanks!.set('test:BANK_361' as Id, { id: 'test:BANK_361', sourceIndex: 361, messages: Array.from({ length: 278 }, (_, i) => `test:MENU_${i}`) });
+  out.textBanks!.set('fixture:BANK_361' as Id, { id: 'fixture:BANK_361', sourceIndex: 361, messages: Array.from({ length: 278 }, (_, i) => `test:MENU_${i}`) });
   out.texts!.set('fixture:MenuEntries_Text_Exit' as Id, { id: 'fixture:MenuEntries_Text_Exit', text: 'LEAVE' });
   return out as unknown as Registries;
 })();

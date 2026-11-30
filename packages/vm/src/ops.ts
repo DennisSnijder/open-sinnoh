@@ -6,7 +6,7 @@
  * The battle commands are in m2a-ops.ts.
  */
 import { dayOfWeek, type Arg, type Id } from '@opensinnoh/core';
-import type { Facing, InputFrame } from '@opensinnoh/contracts';
+import { PLATINUM_BADGES, type Facing, type InputFrame } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { LIST_HEADER, MENU_RESULT, NO_ALT_TEXT, ScriptMenu, type MenuKind } from './menu.ts';
 import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
@@ -14,9 +14,8 @@ import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
 /** pl_msg banks the commands read by number (decomp TEXT_BANK_*; `textBanks` sourceIndex). */
 export const BANKS = { chooseStarter: 360, menuEntries: 361, pokedexRatings: 383, speciesNameWithArticles: 413, poketchAppNames: 457, counterpartNames: 553 } as const;
 /** Decomp TRAINER_DEFEATED_FLAGS_START: the defeated flag of trainer N is flag START + N. */
-export const TRAINER_FLAGS_START = 1360;
 /** Decomp sBadgeIDs order = BADGE_ID_* values. */
-export const BADGES = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}` as Id);
+export const BADGES = PLATINUM_BADGES;
 /** Decomp enum TrainerMessageType (generated/trainer_message_types.txt), as the importer's message kinds. */
 const TRMSG = [
   'PRE_BATTLE', 'DEFEAT', 'POST_BATTLE', 'PRE_DOUBLE_BATTLE_1', 'DOUBLE_BATTLE_DEFEAT_1', 'POST_DOUBLE_BATTLE_1', 'DOUBLE_BATTLE_NOT_ENOUGH_POKEMON_1',
@@ -44,7 +43,7 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
   const stub = (key: string, detail: string) => r.log.stub(`stub:${key}`, detail);
   const slot = (t: Thread, a: Arg | undefined, markup: string) => void (t.slots[int(a)] = markup);
   const trainer = (id: number) => r.registries.trainers.get(r.source('trainers', id)!)!;
-  const trainerFlag = (id: number) => r.source('flags', TRAINER_FLAGS_START + id)!;
+  const trainerFlag = (id: number) => r.source('flags', r.game.trainerFlags + id)!;
 
   const sourceOf = (id: Id) => {
     const tr = r.registries.trainers.get(id);
@@ -333,14 +332,9 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
   };
 }
 
-/**
- * HeartGold's badges (constants/badge.h BADGE_ZEPHYR … BADGE_EARTH: Johto's eight, then Kanto's), by their number.
- */
-export const HGSS_BADGES = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING', 'BOULDER', 'CASCADE', 'THUNDER', 'RAINBOW', 'SOUL', 'MARSH', 'VOLCANO', 'EARTH'].map((b) => `heartgold:BADGE_${b}` as Id);
-
-/** The base's badges in badge-number order. */
+/** The running game's badges in badge-number order (`ScriptGame.badges`). */
 function badgesOf(r: Runner): readonly Id[] {
-  return r.ns === 'heartgold' ? HGSS_BADGES : BADGES;
+  return r.game.badges;
 }
 
 function badge(r: Runner, n: number): Id {

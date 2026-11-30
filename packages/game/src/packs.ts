@@ -1,6 +1,6 @@
 /** Pack boundary: core loadPacks + strict record validation, then typed registries and labels. */
 import { loadPacks, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
-import { REGISTRIES, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
+import { checkNumbers, REGISTRIES, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 
 export const ENGINE_VERSION = '1.0.0';
@@ -37,6 +37,11 @@ export function loadGamePacks(packs: readonly PackData[]): GamePacks {
   const registries = Object.fromEntries(REGISTRIES.map((name) => [name, loaded.registries[name] ?? new Map()])) as unknown as Registries;
   const labels: Labels = new Map([...loaded.labels].map(([label, { pack, binding }]) => [label, { pack, commands: binding.commands }]));
   resolveSpeciesSprites(registries);
+  try {
+    checkNumbers(registries);
+  } catch (e) {
+    throw new PackError((e as Error).message);
+  }
   checkObjectIds(loaded.order.map((o) => packs.find((p) => p.manifest.id === o.id)!), registries);
   return { loaded, registries, labels };
 }

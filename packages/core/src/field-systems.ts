@@ -6,8 +6,9 @@
 import type { Id } from './ids.ts';
 import { Prng, type PrngState } from './prng.ts';
 import type { Pokemon } from './pokemon.ts';
+import { bySource, nsOf, numbered } from './numbers.ts';
 
-/** The native system vars these systems read and write, by `sourceIndex`. */
+/** The native system vars these systems read and write, by the base game's number (`sourceIndex`). */
 /** `newsPress`: VAR_NEWS_PRESS_DEADLINE (system_vars.c SystemVars_GetNewsPressDeadline), counted down each day. */
 export const FIELD_VARS = { battery: 16435, activeSteps: 16436, size: 16437, newsPress: 16443, lotteryLow: 16444, lotteryHigh: 16445, level: 16449 } as const;
 /** FLAG_VS_SEEKER_USED. */
@@ -42,8 +43,8 @@ export interface FieldSystemRegistries {
   flags: ReadonlyMap<Id, { id: Id; sourceIndex?: number; initial: boolean }>;
   items: ReadonlyMap<Id, { id: Id; fieldUse: number }>;
   zones: ReadonlyMap<Id, { matrix: Id }>;
-  matrices: ReadonlyMap<Id, { sourceIndex?: number }>;
-  trainers: ReadonlyMap<Id, { sourceIndex?: number; rematches?: (Id | null)[] }>;
+  matrices: ReadonlyMap<Id, { id: Id; sourceIndex?: number }>;
+  trainers: ReadonlyMap<Id, { id: Id; sourceIndex?: number; rematches?: (Id | null)[] }>;
   newGame: ReadonlyMap<Id, { id: Id }>;
 }
 
@@ -100,10 +101,10 @@ export function hasFieldSystems(reg: FieldSystemRegistries): boolean {
     presence.set(reg.vars, false);
     return false;
   }
-  const vars = new Set([...reg.vars.values()].map((v) => v.sourceIndex));
+  const base = baseOf(reg);
   const parts = [
-    ...Object.values(FIELD_VARS).map((n) => vars.has(n)),
-    [...reg.flags.values()].some((f) => f.sourceIndex === SEEKER_USED),
+    ...Object.values(FIELD_VARS).map((n) => bySource(reg.vars, n, base) !== undefined),
+    bySource(reg.flags, SEEKER_USED, base) !== undefined,
     [...reg.items.values()].some((i) => i.fieldUse === FIELD_USE_VS_SEEKER),
   ];
   has = parts.every(Boolean);
@@ -117,33 +118,33 @@ export function hasFieldSystems(reg: FieldSystemRegistries): boolean {
   return has;
 }
 
-function bySource<T extends { id: Id; sourceIndex?: number }>(cache: WeakMap<object, Map<number, Id>>, records: ReadonlyMap<Id, T>, index: number, kind: string): Id {
-  let ids = cache.get(records);
-  if (!ids) {
-    ids = new Map([...records.values()].flatMap((r) => (r.sourceIndex === undefined ? [] : [[r.sourceIndex, r.id] as const])));
-    cache.set(records, ids);
-  }
-  const id = ids.get(index);
+/** The base game's namespace: these systems are the base's, on its numbers (its one new game record's namespace). */
+function baseOf(reg: Pick<FieldSystemRegistries, 'newGame'>): string {
+  const records = [...reg.newGame.values()];
+  if (records.length !== 1) throw new Error(`field systems: expected one newGame record, found ${records.length}`);
+  return nsOf(records[0]!.id);
+}
+
+function systemRecord(reg: Pick<FieldSystemRegistries, 'newGame'>, records: ReadonlyMap<Id, { id: Id; sourceIndex?: number }>, index: number, kind: string): Id {
+  const id = bySource(records, index, baseOf(reg))?.id;
   if (!id) throw new Error(`field systems: missing ${kind} ${index}`);
   return id;
 }
-const varIds = new WeakMap<object, Map<number, Id>>();
-const flagIds = new WeakMap<object, Map<number, Id>>();
 
-export const systemVar = (reg: Pick<FieldSystemRegistries, 'vars'>, index: number): Id => bySource(varIds, reg.vars, index, 'var');
-export const systemFlag = (reg: Pick<FieldSystemRegistries, 'flags'>, index: number): Id => bySource(flagIds, reg.flags, index, 'flag');
+export const systemVar = (reg: Pick<FieldSystemRegistries, 'vars' | 'newGame'>, index: number): Id => systemRecord(reg, reg.vars, index, 'var');
+export const systemFlag = (reg: Pick<FieldSystemRegistries, 'flags' | 'newGame'>, index: number): Id => systemRecord(reg, reg.flags, index, 'flag');
 
-export function readSystemVar(reg: Pick<FieldSystemRegistries, 'vars'>, s: Pick<FieldSystemState, 'vars'>, index: number): number {
+export function readSystemVar(reg: Pick<FieldSystemRegistries, 'vars' | 'newGame'>, s: Pick<FieldSystemState, 'vars'>, index: number): number {
   const id = systemVar(reg, index);
   return s.vars[id] ?? reg.vars.get(id)!.initial;
 }
-export function writeSystemVar(reg: Pick<FieldSystemRegistries, 'vars'>, s: Pick<FieldSystemState, 'vars'>, index: number, value: number): void {
+export function writeSystemVar(reg: Pick<FieldSystemRegistries, 'vars' | 'newGame'>, s: Pick<FieldSystemState, 'vars'>, index: number, value: number): void {
   const id = systemVar(reg, index);
   const v = value & 0xffff;
   if (v === reg.vars.get(id)!.initial) delete s.vars[id];
   else s.vars[id] = v;
 }
-export function readSystemFlag(reg: Pick<FieldSystemRegistries, 'flags'>, s: Pick<FieldSystemState, 'flags'>, index: number): boolean {
+export function readSystemFlag(reg: Pick<FieldSystemRegistries, 'flags' | 'newGame'>, s: Pick<FieldSystemState, 'flags'>, index: number): boolean {
   const id = systemFlag(reg, index);
   return s.flags[id] ?? reg.flags.get(id)!.initial;
 }
@@ -152,13 +153,13 @@ function clearFlag(reg: Pick<FieldSystemRegistries, 'flags'>, s: Pick<FieldSyste
   else delete s.flags[id];
 }
 
-/** CanUseVsSeeker / MapHeader_IsOnMainMatrix: matrix number zero, independent of map names. */
-export function onMainMatrix(reg: Pick<FieldSystemRegistries, 'zones' | 'matrices'>, zone: Id): boolean {
+/** CanUseVsSeeker / MapHeader_IsOnMainMatrix: the base game's matrix number zero, independent of map names. */
+export function onMainMatrix(reg: Pick<FieldSystemRegistries, 'zones' | 'matrices' | 'newGame'>, zone: Id): boolean {
   const z = reg.zones.get(zone);
   if (!z) throw new Error(`field systems: unknown zone ${zone}`);
   const matrix = reg.matrices.get(z.matrix);
   if (!matrix) throw new Error(`field systems: unknown matrix ${z.matrix}`);
-  return matrix.sourceIndex === 0;
+  return matrix === bySource(reg.matrices, 0, baseOf(reg));
 }
 
 /** FieldMapChange_UpdateGameData / UpdateGameDataDistortionWorld reset the active timer, not the battery. */
@@ -187,7 +188,7 @@ export function seekerStep(reg: FieldSystemRegistries, s: FieldSystemState, coun
 }
 
 /** Whether a trainer (by source index) has been defeated (TRAINER_FLAGS_START + id). */
-export const trainerDefeated = (reg: Pick<FieldSystemRegistries, 'flags'>, s: Pick<FieldSystemState, 'flags'>, trainer: number): boolean =>
+export const trainerDefeated = (reg: Pick<FieldSystemRegistries, 'flags' | 'newGame'>, s: Pick<FieldSystemState, 'flags'>, trainer: number): boolean =>
   readSystemFlag(reg, s, TRAINER_FLAGS + trainer);
 
 /** VsSeeker_GetCurrentLevelForRematchData / AdjustRematchLevel: one lower populated tier, not
@@ -282,9 +283,7 @@ export function dailyEvents(reg: FieldSystemRegistries, s: FieldSystemState, day
   s.gameTime.swarmDaily = random;
   // sub_0206C008: the tower's RNG is the day's random through its reseed LCG; absent, it derives from the day's.
   if (s.frontier) delete s.frontier.towerRng;
-  for (const f of reg.flags.values()) {
-    if (f.sourceIndex !== undefined && f.sourceIndex >= DAILY_FLAGS[0] && f.sourceIndex <= DAILY_FLAGS[1]) clearFlag(reg, s, f.id);
-  }
+  for (const [n, f] of numbered(reg.flags, baseOf(reg))) if (n >= DAILY_FLAGS[0] && n <= DAILY_FLAGS[1]) clearFlag(reg, s, f.id);
   writeSystemVar(reg, s, FIELD_VARS.newsPress, Math.max(0, readSystemVar(reg, s, FIELD_VARS.newsPress) - days));
   setLottery(reg, s, (Math.imul(random, 0x41c64e6d) + 12345) >>> 0);
   initDailyLevel(reg, s, () => nextFieldRandom(s));

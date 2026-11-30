@@ -62,7 +62,7 @@ describe.skipIf(!romPath)('VM on ROM scripts', () => {
             if (codes) texts.set(a.id, { id: a.id, text: roughMarkup(codes) });
           }
         }
-    const registries = { vars, flags, texts, species: new Map(), items: new Map(), zones: new Map(), sequences: new Map(), newGame: new Map() } as unknown as Registries;
+    const registries = { vars, flags, texts, species: new Map(), items: new Map(), zones: new Map(), sequences: new Map(), newGame: new Map([['platinum:NEW_GAME', { id: 'platinum:NEW_GAME' }]]) } as unknown as Registries; // the base: Platinum
     const labels = new Map(Object.entries(r.ir.labels).map(([id, commands]) => [id as Id, { pack: 'platinum', commands }]));
     const d = new Driver(registries, labels, newState());
     d.vm.start({ label: 'platinum:TwinleafTownPlayerHouse2F/6', zone: 'platinum:zone/415', source: 'coord' });

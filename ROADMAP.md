@@ -119,7 +119,9 @@ Lantern of Mossbrook*, played from the ROM page.
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
   the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 New Bark to Cherrygrove, J2 Violet, J3 Falkner,
-  J4 Azalea and Ilex, then the rest of Johto to its League.
+  J4 Azalea and Ilex, then the rest of Johto to its League. J1's groundwork has started: numbers belong to a
+  namespace, one runner runs each game's scripts with its own profile, and add-ons come and go in saves as mods do;
+  next in J1's first merge, the importer split and the `hgss` content import.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.

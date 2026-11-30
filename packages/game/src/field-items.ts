@@ -11,8 +11,8 @@
  *   and Pearl's Select): nothing registered or a bag-message item prints its usage message
  *   (UseBagMessageItem, BagContext_FormatUsageMessage), else the check, then the use.
  */
-import { DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, newGameRecord, takeItem, type AppHost, type GameState, type Registries, type ScriptRunner, type StubLog, type World } from '@opensinnoh/contracts';
-import { onMainMatrix, type Id } from '@opensinnoh/core';
+import { baseNs, DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, newGameRecord, takeItem, type AppHost, type GameState, type Registries, type ScriptRunner, type StubLog, type World } from '@opensinnoh/contracts';
+import { bySource, hasNumber, onMainMatrix, type Id } from '@opensinnoh/core';
 import { facingSoil, totalAccessories, totalBackdrops } from '@opensinnoh/services';
 import type { SoundSystem } from './sound.ts';
 
@@ -94,13 +94,14 @@ export function fieldItemCheck(d: Pick<FieldItemDeps, 'registries' | 'state' | '
     case USE.azureFlute: {
       // Decomp CanUseAzureFlute: the game completed, the Arceus distribution, the National Pokédex, Spear Pillar.
       const reg = d.registries;
-      const completed = [...reg.flags.values()].find((f) => f.sourceIndex === FLAG_GAME_COMPLETED);
-      const event = [...reg.vars.values()].find((v) => v.sourceIndex === DISTRIBUTION_EVENT_VAR + DISTRIBUTION_EVENT_ARCEUS);
+      const base = baseNs(reg);
+      const completed = bySource(reg.flags, FLAG_GAME_COMPLETED, base);
+      const event = bySource(reg.vars, DISTRIBUTION_EVENT_VAR + DISTRIBUTION_EVENT_ARCEUS, base);
       if (!completed || !event) throw new Error('Azure Flute: no FLAG_GAME_COMPLETED or VAR_DISTRIBUTION_EVENT_ARCEUS in the packs');
       if (!(s.flags[completed.id] ?? completed.initial)) return 'generic';
       if ((s.vars[event.id] ?? event.initial) !== DISTRIBUTION_EVENT_MAGIC[DISTRIBUTION_EVENT_ARCEUS]) return 'generic';
       if (!s.pokedex.national) return 'generic';
-      return AZURE_FLUTE_ZONES.includes(reg.zones.get(s.player.zone)?.sourceIndex ?? -1) ? null : 'generic';
+      return AZURE_FLUTE_ZONES.some((n) => hasNumber(reg.zones.get(s.player.zone), n, base)) ? null : 'generic';
     }
     default:
       return null;
