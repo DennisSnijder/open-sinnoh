@@ -334,7 +334,6 @@ export function oakIntroScreen(o: OakIntroOptions, done: (result: { names: { pla
   };
 
   const result = () => ({ names: { player, rival: o.defaults.rival }, gender });
-  const avatar = () => (gender === 'male' ? boy : girl);
 
   const tick = (f: InputFrame): Step => {
     if (fade) {

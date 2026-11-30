@@ -43,9 +43,10 @@ const WORDS: Record<number, string> = {
   47: 'YES',
   48: 'NO',
 };
+const texts = new Map(registries.texts);
 for (const [n, text] of Object.entries(WORDS)) {
   const id = asId(`${ns}:msg_0219_${n.padStart(5, '0')}`);
-  registries.texts.set(id, { id, text });
+  texts.set(id, { id, text });
 }
 /** Marill's sheet: the ball (anim 3), coming out (anim 1, forward once over 4 ticks) and the cry (anim 2). */
 const marill: Ui2dSheet = {
@@ -69,8 +70,8 @@ class Driver {
   readonly played: string[] = [];
   constructor(time = { hour: 9, minute: 0 }, withMarill = true) {
     // The intro's sounds by name (the fixture's archive has none of HeartGold's): records enough for the lookup.
-    const sequences = new Map([...registries.sequences, ...['SEQ_GS_STARTING', 'SEQ_GS_STARTING2', 'SEQ_SE_DP_SELECT', 'SEQ_SE_DP_BOWA2', 'SEQ_SE_GS_HERO_SHUKUSHOU'].map((n) => [asId(`${ns}:${n}`), { id: asId(`${ns}:${n}`) }] as const)]) as typeof registries.sequences;
-    const regs = { ...registries, sequences, ...(withMarill ? { ui2d: new Map([...registries.ui2d, [marill.id, marill]]) } : {}) };
+    const sequences = new Map([...registries.sequences, ...['SEQ_GS_STARTING', 'SEQ_GS_STARTING2', 'SEQ_SE_DP_SELECT', 'SEQ_SE_DP_BOWA2', 'SEQ_SE_GS_HERO_SHUKUSHOU'].map((n) => [asId(`${ns}:${n}`), { id: asId(`${ns}:${n}`) }] as const)]) as unknown as typeof registries.sequences;
+    const regs = { ...registries, texts, sequences, ...(withMarill ? { ui2d: new Map([...registries.ui2d, [marill.id, marill]]) } : {}) };
     const log = { stub: (key: string) => void this.stubs.push(key) } as unknown as StubLog;
     const sound = { playBgm: (s: string) => this.played.push(s), playSe: () => {}, fadeOutBgm: () => {}, fadeActive: () => false, stopBgm: () => {}, playCry: () => {} } as unknown as AudioHost;
     this.app = createOakIntro({ registries: regs, log, sound, textDelay: 1, defaults: { player: 'Ari', rival: 'Bo' }, time });
