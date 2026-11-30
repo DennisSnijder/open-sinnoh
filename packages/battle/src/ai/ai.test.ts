@@ -334,6 +334,28 @@ describe('items, switching and the post-KO choice', () => {
     expect(view.memory.items[0]).toEqual([0, 0, 0, 0]);
   });
 
+  it("HeartGold's item routine stops at the first item that applies, and reaches slot i only when alive <= count - i", () => {
+    const potion = { partyFlags: new Set(['hpRestore']), hpRestored: 20 };
+    const { ai, view } = singles({ ...empty, itemAi: 'heartgold' }, [1], {}, { items: { 17: potion, 26: { ...potion, hpRestored: 50 } } });
+    view.memory.items[0] = [17, 26, 0, 0];
+    view.memory.itemCounts[0] = 2;
+    view.battlers[1]!.hp = 20;
+    view.parties[1] = [partyMon()];
+    // One Pokémon left: slot 1 is reached (1 <= 2 - 1), but the Potion in slot 0 applies first and ends the loop.
+    expect(ai.chooseAction(view, trainer, scriptedRng([])).action).toEqual({ kind: 'item', item: 17, category: ITEM_AI_CATEGORY.RECOVER_HP, condition: 0 });
+    expect(view.memory.items[0]).toEqual([0, 26, 0, 0]);
+    // Two Pokémon left and a Super Potion only in slot 1: Platinum reaches it (2 <= 2 - 1 + 1), HeartGold does not (2 <= 2 - 1).
+    view.memory.items[0] = [0, 26, 0, 0];
+    view.parties[1] = [partyMon(), partyMon()];
+    expect(ai.chooseAction(view, trainer, scriptedRng([0, 0, 0, 0, 0])).action.kind).toBe('move');
+    const pt = singles(empty, [1], {}, { items: { 26: { ...potion, hpRestored: 50 } } });
+    pt.view.memory.items[0] = [0, 26, 0, 0];
+    pt.view.memory.itemCounts[0] = 2;
+    pt.view.battlers[1]!.hp = 20;
+    pt.view.parties[1] = [partyMon(), partyMon()];
+    expect(pt.ai.chooseAction(pt.view, trainer, scriptedRng([])).action).toEqual({ kind: 'item', item: 26, category: ITEM_AI_CATEGORY.RECOVER_HP, condition: 0 });
+  });
+
   it('switches when every damaging move fails on the foe, to a bench Pokémon with a super-effective move (rand % 3 < 2)', () => {
     const chart: [number, number, number][] = [
       [TYPE.NORMAL, TYPE.GHOST, 0],
