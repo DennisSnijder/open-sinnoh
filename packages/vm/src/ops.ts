@@ -82,10 +82,10 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
     if (a?.kind !== 'int') throw new Error(`${op}: no text bank operand (a map script with no known bank)`);
     return a.value;
   };
-  /** A menu entry: the bank message formatted with the template slots, as plain text. */
+  /** A menu entry: the bank message formatted with the template slots, as plain text (a line break a space: HeartGold's two-line entries). */
   const entryText = (t: Thread, bank: number, index: number) =>
     toPrintOps(r.textOf(r.bankText(bank, index)), t.slots)
-      .map((op) => (op.kind === 'char' ? op.c : ''))
+      .map((op) => (op.kind === 'char' ? op.c : op.kind === 'newline' ? ' ' : ''))
       .join('');
 
   // ---------------------------------------------------------------- menus
