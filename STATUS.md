@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.63.1, importer `platinum-115`, HeartGold importer `heartgold-7`, HeartGold/SoulSilver asset pack `hgss-7`.
+Versions: contracts 0.65.1, importer `platinum-117`, HeartGold importer `heartgold-7`, HeartGold/SoulSilver asset pack `hgss-7`.
 
 ## Works
 
@@ -23,13 +23,14 @@ Versions: contracts 0.63.1, importer `platinum-115`, HeartGold importer `heartgo
   trainer AI, catching, the bag, switching, move learning, evolution, prize money and the blackout; the DS
   battle scene and touch card; the ROM's move animations (every move, in battles and in the contests' acting round) and
   the shiny sparkle.
-- **Menus:** the start menu, party, summary, bag, PC storage, Pokédex, trainer card, naming keyboard, marts,
+- **Menus:** the start menu, party, summary, bag, PC storage, Pokédex, trainer card, naming keyboard, marts (the Veilstone
+  Department Store's decoration counters too),
   the Pokémon Center, the Pokétch (25 apps), Mystery Gift, the Day Care and eggs, the Hall of Fame and credits.
 - **Side and post-game systems:** berries, move tutors, the move relearner and deleter, NPC trades, honey
   trees, the Poké Radar, swarms, the Trophy Garden, Poffins and Amity Square, the Underground played solo
   (mining, spheres, vendors, fossil revival, traps and their escape games, the secret base and its decoration),
   legendaries, roamers and forms, the Battle Tower (singles, doubles, multi), the Battle Factory, the Battle Hall,
-  the Battle Castle and the Battle Arcade (singles and doubles, with Thorton, Argenta, Darach and Dahlia; the Brains' cut-ins, the scenes' particles and lights, each facility's pre-battle wipe; the record viewer), the event legendaries through Mystery Gift, and the offline Super Contest circuit (reception, rivals, judging,
+  the Battle Castle and the Battle Arcade (singles and doubles, with Thorton, Argenta, Darach and Dahlia; the Brains' cut-ins, the scenes' particles and lights, each facility's pre-battle wipe; the record viewer), the Frontier's Scratch-Off Cards, the event legendaries through Mystery Gift, and the offline Super Contest circuit (reception, rivals, judging,
   results, ribbons, prizes, Master flags, the visual round's dress-up and judging, the lobby's photo frames, the Dance
   Competition with the dancers in their outfits, and the acting round with the move animations).
 - **Town extras:** Seals and Ball Capsules (the Seal Case, the Solaceon gifts, the Sunyshore seal shop, the PC's
@@ -38,7 +39,7 @@ Versions: contracts 0.63.1, importer `platinum-115`, HeartGold importer `heartgo
   Villa (furniture, the daily visitors); the journal; the two Pokédex diplomas; the TV (the programme schedule, the
   segments the game records, the interviews, commercials) and the Jubilife TV gallery's dress-up and photo frames; the
   Vs. Seeker (charge, the scan, the rematch spin and teams); Dr. Footstep's footprint reading and ribbon; the Unown
-  inscriptions; the Vista Lighthouse binoculars; the step and egg records; and several small NPC rules.
+  inscriptions; the Vista Lighthouse binoculars; the step, egg and evolution records; and several small NPC rules.
 - **Audio:** the ROM's sound archive on a DS sequencer and synth in an AudioWorklet: zone music by day and
   night, sound effects, fanfares and cries.
 - **App:** the ROM import in the browser, saves with file export and import, the setup, Options, following

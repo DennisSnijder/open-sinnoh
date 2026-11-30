@@ -60,7 +60,7 @@ export const REAL_M1B = [
  * records): `real: 'M3a'` in the export; `opensinnoh coverage` fails if one is not implemented.
  */
 export const REAL_M3A = [
-  'poke_mart_common', 'poke_mart_specialties', 'close_message_without_erasing', 'play_pokecenter_healing_animation', 'open_pokemon_storage', 'open_pokemon_naming_screen',
+  'poke_mart_common', 'poke_mart_specialties', 'poke_mart_decor', 'close_message_without_erasing', 'play_pokecenter_healing_animation', 'open_pokemon_storage', 'open_pokemon_naming_screen',
   'select_move_tutor_pokemon', 'get_selected_party_slot',
   'count_party_ribbons', 'count_party_mon_ribbons_unused', 'get_party_mon_ribbon', 'set_party_mon_ribbon', 'buffer_ribbon_name',
   'increment_trainer_score', 'increment_trainer_score2', 'get_trainer_card_level', 'check_local_dex_completed', 'check_national_dex_completed', 'start_signature_app',
@@ -196,8 +196,8 @@ export const REAL_M5 = {
     'init_persisted_map_features_for_pastoria_gym', 'press_pastoria_gym_button', 'init_persisted_map_features_for_canalave_gym',
     // scenes: the boat, the library explosion, Iron Island staging (Riley's collision)
     'play_boat_cutscene', 'scr_cmd_29f', 'start_library_tv', 'scr_cmd_2b6',
-    // Route 214's gate (the Unown count)
-    'get_unown_forms_seen_count',
+    // Route 214's gate (the Unown count); Route 218's gate (the Pokédex's FORMS page)
+    'get_unown_forms_seen_count', 'turn_on_pokedex_form_detection',
   ],
   M5c: [
     // Galactic HQ and Spear Pillar

@@ -188,6 +188,9 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
     return { x: 8, y: 8, width: SAVE_INFO.width * 8, height: (seen ? SAVE_INFO.height : SAVE_INFO.height - 2) * 8, title: r.plainSlots(r.textOf(r.bankText(SAVE_INFO.bank, SAVE_INFO.map)), [r.plainSlots(zone.name, [])]), lines };
   };
 
+  /** The last Scratch-Off Cards session's prizes (ScratchOffCardsAppArgs), until `free_scratch_off_cards_args`. */
+  let scratchWon: { item: Id | null; count: number }[] | null = null;
+
   const wifi = (fn: number) => r.log.stub(`communication:battle-tower-wifi-${fn}`, `Battle Tower function ${fn} is the Wi-Fi tower's (no wireless): it reads as no Wi-Fi data`);
 
   return {
@@ -488,6 +491,29 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
     remove_battle_points: (t, _c, a) => (removeBattlePoints(r.state, r.registries, val(t, a[0])), 'continue'),
     // Decomp ScrCmd_CheckBattlePoints: whether the player has at least the value.
     check_battle_points: (t, _c, a) => (dest(t, a[1], battlePoints(r.state) >= val(t, a[0]) ? 1 : 0), 'continue'),
+
+    // Decomp ScrCmd_OpenScratchOffCardsApp: the app with its own LCRNG (one draw of the main stream); the script waits.
+    open_scratch_off_cards_app: (_t, c) =>
+      r.openApp(c, { app: 'scratch-off', seed: r.rngSource().next() }, (result) => {
+        if (result.app !== 'scratch-off') throw new Error(`open_scratch_off_cards_app: got a ${result.app} result`);
+        scratchWon = result.won;
+      }),
+    // Decomp ScrCmd_GetScratchOffCardsWonItem(card, item var, count var): 0 and 0 for a card that won nothing.
+    get_scratch_off_cards_won_item: (t, _c, a) => {
+      if (!scratchWon) throw new Error('get_scratch_off_cards_won_item: no Scratch-Off Cards session ran');
+      const won = scratchWon[val(t, a[0])];
+      if (!won) throw new Error(`get_scratch_off_cards_won_item: no card ${val(t, a[0])}`);
+      const item = won.item ? r.registries.items.get(won.item)?.sourceIndex : 0;
+      if (item === undefined) throw new Error(`get_scratch_off_cards_won_item: item ${won.item} has no sourceIndex`);
+      dest(t, a[1], item);
+      dest(t, a[2], won.count);
+      return 'continue';
+    },
+    free_scratch_off_cards_args: () => {
+      if (!scratchWon) throw new Error('free_scratch_off_cards_args: no Scratch-Off Cards session ran');
+      scratchWon = null;
+      return 'continue';
+    },
 
     // Decomp ScrCmd_PokeMartFrontier → Shop_Start(MART_TYPE_FRONTIER): the exchange counter, priced in BP.
     poke_mart_frontier: (_t, c, a) => {

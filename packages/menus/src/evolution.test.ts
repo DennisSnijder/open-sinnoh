@@ -90,6 +90,9 @@ describe('the evolution scene (decomp evolution.c)', () => {
     expect([mon.species, mon.nickname, mon.ability]).toEqual([id('SPECIES_MOSSGROVE'), null, id('ABILITY_SPROUT')]);
     expect(mon.stats.hp).toBeGreaterThan(before);
     expect(s.pokedex.caught).toContain(id('SPECIES_MOSSGROVE'));
+    // RECORD_POKEMON_EVOLVED (12) and TRAINER_SCORE_EVENT_CAUGHT_SPECIES (evolution.c).
+    expect(s.records.counts[12]).toBe(1);
+    expect(s.records.score).toBeGreaterThan(0);
     // Decomp Poketch_PokemonHistoryEnqueue: the evolved Pokémon joins the Pokétch's history.
     expect(s.poketch.history.at(-1)).toEqual({ species: id('SPECIES_MOSSGROVE'), form: 0 });
     // Mossgrove learns Quick Dash at 16 (Mosslet's moves were set by hand without it).
@@ -139,6 +142,7 @@ describe('the evolution scene (decomp evolution.c)', () => {
     expect(result).toEqual({ app: 'evolution', evolved: false });
     expect(s.party[0]!.species).toBe(species);
     expect(s.pokedex.caught).not.toContain(id('SPECIES_MOSSGROVE'));
+    expect(s.records.counts[12]).toBeUndefined();
   });
 
   it('an evolution stone cannot be stopped (no cancellable phase)', () => {

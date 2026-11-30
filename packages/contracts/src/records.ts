@@ -1309,6 +1309,8 @@ export interface NewGame {
   seals?: import('./seals.ts').SealTables;
   /** 0.37.0. The Game Corner's slot tables and prizes (`SlotTables`). Absent: the Game Corner ops fail loudly. */
   slots?: import('./slots.ts').SlotTables;
+  /** 0.64.0. The Battle Frontier's Scratch-Off Cards' prizes (`ScratchOffTables`). Absent: the app fails loudly. */
+  scratchOff?: import('./scratch-off.ts').ScratchOffTables;
   /** 0.37.0. The Villa (`VillaTables`). Absent: the Villa's ops fail loudly. */
   villa?: import('./villa.ts').VillaTables;
   /** 0.37.0. The journal (`JournalTables`). Absent: no journal (`give_journal` fails loudly, nothing is recorded). */

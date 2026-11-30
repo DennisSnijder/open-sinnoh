@@ -19,6 +19,7 @@ export * from './underground.ts';
 export * from './contests.ts';
 export * from './seals.ts';
 export * from './slots.ts';
+export * from './scratch-off.ts';
 export * from './villa.ts';
 export * from './journal.ts';
 export * from './tv.ts';
@@ -26,5 +27,5 @@ export * from './script-games.ts';
 
 export * from './anim-script.ts';
 
-export const CONTRACTS_VERSION = '0.63.1';
+export const CONTRACTS_VERSION = '0.65.1';
 

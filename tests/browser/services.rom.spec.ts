@@ -291,6 +291,46 @@ test('svc-dept-store(-2f, -3f, -b1f): the Veilstone Department Store floors with
   expect(errors).toEqual([]);
 });
 
+test('svc-dept-store-4f: the decoration counters in the goods mode (no item icon, the goods\' names and descriptions); the goods PC', async () => {
+  const project = test.info().project.name;
+  test.setTimeout(300_000);
+  const min = project === 'phone' ? 48 : 40;
+  const bank = registries.textBanks.get('platinum:TEXT_BANK_UNDERGROUND_GOODS' as Id)!.messages;
+  const goodsText = (i: number) => plainText(registries.texts.get(bank[i]!)!.text).replace(/\s+/g, ' ').trim();
+  const close = bank.indexOf('platinum:UndergroundGoods_Text_CloseDescription' as Id);
+  // The first row's good at each beat: its name in the list, its description at CloseDescription + good − 1.
+  const first: Record<string, number> = { 'dept-4f-up': 7, 'dept-4f-down': 115 };
+  const checks: string[] = [];
+  await page.evaluate(() => window.openSinnohGame!.reset(1));
+  const driver = pageDriver(page, SHOTS, `${project}-dept-store-4f`);
+  const result = await runReplay(driver, read('svc-dept-store-4f.replay'), {
+    registries,
+    name: 'svc-dept-store-4f.replay',
+    repeat: false,
+    async beforeLine(line: ReplayLine) {
+      if (line.action.type !== 'screenshot') return;
+      await settle(page);
+      const screen = page.locator('[data-screen="mart"]');
+      await expect(screen).toBeVisible();
+      // The goods mode: the ROM's panel (the seal mart's, without the icon box), and no item icon.
+      expect(await page.evaluate(() => (window.openSinnohGame!.snapshot().app as { goods?: true } | null)?.goods)).toBe(true);
+      await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ui-host .mart-panel')].filter((e) => e.style.backgroundImage.startsWith('url(')).length), { timeout: 10_000 }).toBe(1);
+      expect(await screen.locator('.mart-item-icon').count()).toBe(0);
+      const good = first[line.action.name]!;
+      expect((await screen.locator('.item-row .item-name').first().textContent())!.replace(/\s+/g, ' ').trim()).toBe(goodsText(good));
+      expect((await screen.locator('.mart-description').textContent())!.replace(/\s+/g, ' ').trim()).toBe(goodsText(close + good - 1));
+      await martScreenChecks(project === 'phone');
+      await layoutChecks(min);
+      checks.push(line.action.name);
+    },
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.ok).toBe(true);
+  expect(checks).toEqual(['dept-4f-up', 'dept-4f-down']);
+  expect(await page.evaluate(() => window.openSinnohGame!.snapshot().state.underground?.goodsPc)).toEqual([7, 115]);
+  expect(errors).toEqual([]);
+});
+
 test('party and bag sheets: Pokémon icons, HP bars, status, held items, item icons and descriptions', async () => {
   const project = test.info().project.name;
   test.setTimeout(120_000);

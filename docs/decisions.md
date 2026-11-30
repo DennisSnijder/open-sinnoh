@@ -971,6 +971,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Game records:** RECORD_STEPS counts when a player step starts, at the decomp's PlayerAvatar_IncrementStepsRecord sites
   (not forced slides, bumps, bike coasting, overworld ledge jumps or the fourth gear's ramp). RECORD_EGGS_HATCHED and
   score event 15 count when the field step starts a hatch (Field_UpdateDaycare), before the scene.
+- **The Pokédex's FORMS page** waits for the Route 218 gate's upgrade, as on the DS: `pokedex.formDetection` is an
+  optional save field (absent is off), so no schema bump. A save made past the gate before the field existed would never
+  see the scene again, so a load sets it when `VAR_ROUTE_218_GATE_TO_CANALAVE_CITY_STATE` is 1 (the gate's script sets
+  that var right after the upgrade).
+- **The Scratch-Off Cards** run as on the DS on the app's own LCRNG (seeded by one draw of the main stream, as the slots
+  are): each card's deal makes the DS's draws in its order, the 30 failed tries of the two leftover loop turns included.
+  The stylus samples a frame's point and points every 2 px back to the last one (the DS samples the touch pad several
+  times a frame); a cell reveals at the DS's 380 of 500 pixels. The keys are ours: a cursor on the cells and A held sweeps
+  the cell. The prize board and the card are one composition (the card in front, its frame on the board's foot); the
+  Pokémon rest 16 px left of their table places, as the DS leaves them one step short of the slide.
+- **The Veilstone decoration counters** are the mart app in a goods mode (the seal mart's screen, no quantity window),
+  not a new app. Their stock and the goods' money prices come from the ROM (arm9's VeilstoneDeptStoreDecorationStocks,
+  pinned per build; goods.c's moneyPrice). The command makes the save's Underground block, as the DS has it from the
+  start, so a good bought before the first visit underground waits in the goods PC. The store's counter counts a
+  completed purchase only, like the other Veilstone marts (the DS also counts a purchase refused for money or room).
 
 ## Mods
 

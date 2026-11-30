@@ -172,6 +172,8 @@ export function m6Handlers(r: Runner): Record<string, Handler> {
      * which is saved and is where the Pokédex reads it; the op itself keeps nothing more.
      */
     turn_on_pokedex_language_detection: () => 'continue',
+    /** Decomp ScrCmd_TurnOnPokedexFormDetection (Pokedex_TurnOnFormDetection): the Pokédex's FORMS page, saved. */
+    turn_on_pokedex_form_detection: () => ((r.state.pokedex.formDetection = true), 'continue'),
 
     /**
      * Decomp ScrCmd_MessageSeenBanlistSpecies (BattleFrontier_MakeSeenBanlistSpeciesMsg): a Frontier receptionist's

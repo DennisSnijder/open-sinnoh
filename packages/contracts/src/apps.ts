@@ -127,6 +127,12 @@ export type AppRequest =
    */
   | { app: 'mart'; seals: number; greeting: string | null }
   /**
+   * 0.63.0. Decomp ScrCmd_PokeMartDecor → Shop_Start(MART_TYPE_DECOR): the Veilstone Department Store's decoration counter
+   * with `UndergroundTables.decorMarts[goods]` (a MART_DECOR_ID). BUY / SEE YA! only, one good per purchase at its
+   * `money` price, into the Underground's goods PC; `countVar` counts purchases as the store's other marts do.
+   */
+  | { app: 'mart'; goods: number; countVar: Id | null; greeting: string | null }
+  /**
    * 0.34.0. Decomp PARTY_MENU_MODE_BATTLE_TOWER (sub_0204A358 → sub_0206BBFC): the party picking `count` Pokémon in order
    * for the Battle Tower, then CONFIRM. Eggs and the Battle Frontier banlist (`FrontierTables.banlist`) are NOT ABLE; the
    * result is the party slots in the order picked, or null (CANCEL or B). 0.39.0: `castle`, the Castle's and the Arcade's
@@ -322,6 +328,8 @@ export type AppRequest =
   | { app: 'capsule-editor' }
   /** 0.37.0. Decomp ScrCmd_267: the Game Corner's slot machine (`SlotsRequest`). */
   | import('./slots.ts').SlotsRequest
+  /** 0.64.0. The Battle Frontier's Scratch-Off Cards (decomp applications/scratch_off_cards). Result `scratch-off`. */
+  | import('./scratch-off.ts').ScratchOffRequest
   | EvolutionRequest;
 
 /**
@@ -458,6 +466,7 @@ export type AppResult =
   | { app: 'capsule-editor' }
   /** 0.37.0. The slot machine closed (`SlotsResult`). */
   | import('./slots.ts').SlotsResult
+  | import('./scratch-off.ts').ScratchOffResult
   /** 0.27.30. Rowan's intro (packages/menus `createRowanIntro`): the names and gender the new game starts with. */
   | { app: 'rowan-intro'; names: { player: string; rival: string }; gender: 'male' | 'female' }
   /** 0.59.0. Oak's intro (packages/menus `createOakIntro`): the player's name and gender; the rival's name is the default. */
@@ -626,6 +635,7 @@ export type AppView =
   | import('./frontier.ts').FactoryView
   | import('./frontier.ts').HallBoardView
   | import('./slots.ts').SlotsView
+  | import('./scratch-off.ts').ScratchOffView
   | import('./frontier.ts').CastleView
   | import('./frontier.ts').ArcadeView
   | import('./frontier.ts').FrontierRecordsView;
@@ -1138,6 +1148,11 @@ export interface MartView {
    * as `seal:<id>`; "In Bag" counts the seals owned.
    */
   seals?: true;
+  /**
+   * 0.63.0. The decoration counter (MART_TYPE_DECOR): drawn as the seal mart (BUY / SEE YA!, no item icon); rows and
+   * `item` name a good as `good:<id>`; no quantity window (one good per purchase).
+   */
+  goods?: true;
 }
 
 /** A Pokémon in the PC (box or party column): its icon and held item. */

@@ -42,6 +42,7 @@ export const LAYOUT: Layout = {
   'platinum.martSpecialties': { offset: 0x100cb8, sha1: '97f1d8a45cc6de60d5403b21572ce2eea0ac584a' },
   'platinum.sealTypes': { offset: 0xf6528, sha1: 'b722c8b73768aadb1bd5caba5a8c3477a9c43978' },
   'platinum.sealMarts': { offset: 0x100c9c, sha1: '29703e65c5dc7df23cab3bcc93318e6e92afa54d' },
+  'platinum.decorMarts': { offset: 0x100c94, sha1: 'be7faa32943b0c6708f8f5f57ad317821f407e32' },
   'platinum.distortionWorld': { offset: 0x78b4, sha1: '8dc053f19b17274b961621a691a6f7d4f169304e' },
   'platinum.sunyshore': { offset: 0x2d78, sha1: 'a970a0bc0ba625a05f04b513219481d9bbe1e763' },
   'platinum.gyms': { offset: 0x2e04, sha1: 'f69c40f03d55ed21bca9e86d8d7c05ee725ec83f' },

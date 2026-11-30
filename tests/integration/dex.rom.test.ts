@@ -107,4 +107,16 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
       expect(r.roundTrip, `seed ${seed}`).toBe('identical');
     }
   }, 120_000);
+
+  it('a save made past the Route 218 gate before formDetection was kept gets the FORMS page on load', async () => {
+    const game = createGame({ packs: [romSlice().pack], createWorld, createScriptRunner, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
+    for (let i = 0; i < 600 && !game.canSave(); i++) game.advance(1);
+    const save = structuredClone(game.save());
+    expect(save.state.pokedex.formDetection).toBeUndefined();
+    game.load(structuredClone(save));
+    expect(game.snapshot().state.pokedex.formDetection).toBeUndefined();
+    save.state.vars['platinum:VAR_ROUTE_218_GATE_TO_CANALAVE_CITY_STATE' as Id] = 1;
+    game.load(save);
+    expect(game.snapshot().state.pokedex.formDetection).toBe(true);
+  });
 });

@@ -24,4 +24,5 @@ export * from './contest.ts';
 export * from './contest-visual.ts';
 export * from './seals.ts';
 export * from './slots.ts';
+export * from './scratch-off.ts';
 export * from './tv.ts';
