@@ -3,16 +3,26 @@
  * (the engine's own sounds by role, cries, door sounds, window frames, the Johto Pokédex, the marts, the start menu's
  * unlocks and the sixteen badges, the menus' texts) and every menu opening headless on them.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createBattle } from '@opensinnoh/battle';
 import { DEFAULT_CLOCK, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, engineSequence, giveItem, markCaught, newGameRecord, setupPokemon, type AppHost, type AppRequest, type AppView, type BagView, type MartView, type StartMenuView } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, loadGamePacks } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay } from '@opensinnoh/game';
 import { createApp, menuTextNames } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
 
 const hg = (s: string) => `heartgold:${s}` as Id;
+const services = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-h4-services.replay'), 'utf8');
+/**
+ * The logs on the services' path: the follower command before the nurse's (ScrCmd_599, the follower lane's), the
+ * healing machine timed without its art (no NewGame.healMachine yet), HeartGold's game records (not read), and the
+ * mart's delivery men's checks (Mystery Gift and Mom's gifts, not built).
+ */
+const SERVICE_STUBS = ['cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'game-records:none', 'heal-machine'];
 
 describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_ROM)', () => {
   it("plays the engine's own sounds as HeartGold's, by its numbers in its own data, with its cries", () => {
@@ -117,4 +127,19 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     // Only the Pokégear placeholder is logged: every sound the menus played is HeartGold's.
     expect([...new Set(stubs.map((l) => l.slice(0, l.indexOf(':', l.indexOf(':') + 1))))]).toEqual(['[stub] menus:pokegear']);
   });
+
+  it.each([1, 2, 3])('hg-h4-services.replay: uses a Potion, heals, deposits into the PC and buys, twice from seed %i, with a save round trip', async (seed) => {
+    const { pack } = hgssSlice();
+    const log = new CountingStubLog(() => {});
+    const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
+    const result = await runReplay(gameDriver(game), services, { registries: game.registries, seed, name: 'hg-h4-services.replay', repeat: true });
+    expect(result.error).toBeUndefined();
+    expect(result.ok).toBe(true);
+    expect(result.determinism).toBe('identical');
+    expect(result.roundTrip).toBe('identical');
+    // Healed to full, the Pidgey in BOX 1, the Potion bought.
+    expect(game.state.party.map((m) => m.hp === m.stats.hp)).toEqual([true]);
+    expect(game.state.boxes[0]!.slots[0]?.species).toBe(hg('SPECIES_PIDGEY'));
+    expect(log.report().map((s) => s.key).sort()).toEqual(SERVICE_STUBS);
+  }, 300_000);
 });

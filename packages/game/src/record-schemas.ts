@@ -1088,6 +1088,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     sounds: opt(dict(str(), ref('sequences'))),
     startMenu: opt(obj({ bag: ref('flags'), trainerCard: ref('flags'), save: ref('flags'), options: ref('flags'), pokegear: obj({ flag: ref('flags'), label: ref('texts') }) })),
     badges: opt(arr(str(/^[a-z][a-z0-9_-]*:BADGE_[A-Z0-9_]+$/))),
+    cardStarFlags: opt(arr(ref('flags'))),
     pokeBall: opt(ref('items')),
     premierBall: opt(ref('items')),
     healMachine: opt(obj({ machine: ref('props'), ball: ref('props'), hallOfFame: opt(ref('props')), screen: opt(ref('props')) })),

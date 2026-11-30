@@ -25,15 +25,17 @@ type Phase =
 
 const MENU = ['martBuy', 'martSell', 'martSeeYa'] as const;
 
-export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id | null; greeting: string | null; currency?: 'bp' }): Screen {
+export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id | null; greeting: string | null; currency?: 'bp'; start?: 'buy' | 'sell' }): Screen {
   const mart: Mart | undefined = ctx.registries.marts.get(request.mart);
   if (!mart) throw new Error(`mart: unknown mart ${request.mart}`);
   const t = ctx.text;
   // The stock is fixed when the mart opens (decomp ScrCmd_PokeMartCommon filters by the badge count then).
   const stock = martStock(mart, ctx.state.badges.length);
   for (const id of stock) if (!ctx.registries.items.has(id)) throw new Error(`mart ${mart.id}: unknown item ${id}`);
-  let mode: 'menu' | 'buy' | 'sell' | 'exit' = 'menu';
-  let phase: Phase = { kind: 'menu' };
+  // 0.62.0 `start`: the script chose BUY or SELL in its own menu (HeartGold's MartBuy, MartSell): the list opens at once
+  // and leaving it closes the mart.
+  let mode: 'menu' | 'buy' | 'sell' | 'exit' = request.start ?? 'menu';
+  let phase: Phase = request.start ? { kind: 'list' } : { kind: 'menu' };
   let menuCursor = 0;
   let menuMessage: string | null = request.greeting;
   let cursor = 0;
@@ -55,7 +57,8 @@ export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id |
     mode === 'sell' ? (ctx.state.bag[pockets[pocket]!] ?? []).map((s) => ({ item: s.item, count: s.count })) : stock.map((id) => ({ item: id, count: 0 }));
   const message = (pages: string[], then: () => Phase): Phase => ({ kind: 'message', pages, page: 0, then });
   const toList = (): Phase => ({ kind: 'list' });
-  const toMenu = (): Phase => {
+  const toMenu = (): Phase | 'close' => {
+    if (request.start) return 'close';
     mode = 'menu';
     menuMessage = t.t('martAnythingElse');
     return { kind: 'menu' };
@@ -109,7 +112,7 @@ export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id |
     return message([t.t('bagSold', name, String(total))], toList);
   };
 
-  const pickRow = (row: number): Phase => {
+  const pickRow = (row: number): Phase | 'close' => {
     menuSe(ctx, 1500);
     cursor = row;
     const r = rows()[row];

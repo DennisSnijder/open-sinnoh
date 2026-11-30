@@ -116,6 +116,13 @@ const PLATINUM_ONLY_TEXT = /^(Contest|ContestCommon|ContestResults|Lantern_Conte
 const START_MENU_POKEGEAR = { bank: 196, msg: 14 };
 /** constants/badge.h BADGE_ZEPHYR … BADGE_EARTH. */
 const BADGES = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING', 'BOULDER', 'CASCADE', 'THUNDER', 'RAINBOW', 'SOUL', 'MARSH', 'VOLCANO', 'EARTH'];
+/** The PCs (ScrCmd_500's ov02_0224BF58 looks for room build models 0x21 and 0x8A around the player): their on and off clips. */
+const PC_MODELS: ReadonlySet<number> = new Set([0x21, 0x8a]);
+/**
+ * Behaviours the decomp leaves numbered that the shared field reads by Platinum's name: 0x80 is the counter the facing
+ * object is talked to across (FieldSystem_GetFacingObject's sub_0205B700), Platinum's TABLE.
+ */
+const BEHAVIOUR_NAMES: Readonly<Record<number, string>> = { 0x80: 'TABLE' };
 /** Overlay 1 GetDoorSE: a door type's opening and closing sounds (none closes types 2 and 3). */
 const DOOR_SOUNDS: Record<number, [string, string | null]> = {
   1: ['SEQ_SE_DP_DOOR_OPEN', 'SEQ_SE_DP_DOOR_CLOSE2'],
@@ -155,8 +162,11 @@ const STALE_VERTEX_COUNTS = new Set([468, 473, 475, 476]);
 /** Room build models whose display lists use skinning (SBC 0x09), which the model codec does not read: not converted, their placements dropped (measured: the only two). */
 const UNSUPPORTED_ROOM_MODELS = new Set([146, 147]);
 const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || !UNSUPPORTED_ROOM_MODELS.has(i);
-/** MAP_NEW_BARK and its houses (the slice and the new game). */
-const NEW_BARK_ZONES = /^MAP_NEW_BARK/;
+/**
+ * The slice's zones: MAP_NEW_BARK and its houses (the new game), and the rooms H4's services replay uses (Cherrygrove's
+ * Pokémon Center and mart, Route 34's Day Care).
+ */
+const SLICE_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE_POKE|ROUTE_34_DAYCARE)/;
 const MAP_NEW_BARK = 'MAP_NEW_BARK';
 /** Where Oak's intro leaves the player (location_backup.c sLocation_PlayerRoom): the bedroom, (6, 6), facing south. */
 const PLAYER_ROOM = { zone: 'MAP_NEW_BARK_PLAYER_HOUSE_2F', x: 6, z: 6 };
@@ -207,6 +217,7 @@ const PLAYER_SPRITES = {
   walk: { male: 'SPRITE_HERO', female: 'SPRITE_HEROINE' },
   cycle: { male: 'SPRITE_CYCLEHERO', female: 'SPRITE_CYCLEHEROINE' },
   surf: { male: 'SPRITE_SWIMHERO', female: 'SPRITE_SWIMHEROINE' },
+  heal: { male: 'SPRITE_POKEHERO', female: 'SPRITE_POKEHEROINE' },
 } as const;
 
 export async function importHeartGold(
@@ -618,7 +629,7 @@ export async function importHeartGold(
   const archiveOf = (kind: 'outdoor' | 'room'): BuildArchive => {
     const animeList = readNarc(fs.file(BUILD[kind].list));
     const doors = new Set(animeList.flatMap((l, i) => (l.length >= 8 && l[4] !== 0 ? [i] : [])));
-    return { kind, listIdsAt: 8, doors, files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
+    return { kind, listIdsAt: 8, doors, ...(kind === 'room' ? { pcs: PC_MODELS } : {}), files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
   };
   const archives = { outdoor: archiveOf('outdoor'), room: archiveOf('room') };
   const propId = (kind: 'outdoor' | 'room', i: number) => asId(`${ns}:prop/${kind}/${i}`);
@@ -661,7 +672,7 @@ export async function importHeartGold(
   // --- models and textures (assets/index.ts): land chunks, build models, their texture sets ---
   const slice = new Set<number>();
   if (options.slice) {
-    const newBark = names.file.zones.flatMap((n, i) => (NEW_BARK_ZONES.test(n) ? [i] : []));
+    const newBark = names.file.zones.flatMap((n, i) => (SLICE_ZONES.test(n) ? [i] : []));
     for (const zi of newBark) for (const c of chunksOfZone(zi)) slice.add(c);
     // The overworld chunks around New Bark show at its edges.
     const world = rawMatrices[headers[zoneIndex(MAP_NEW_BARK)]!.matrix]!;
@@ -676,7 +687,7 @@ export async function importHeartGold(
         }
     });
   }
-  const sliceAreas = options.slice ? [...new Set(headers.flatMap((h, zi) => (NEW_BARK_ZONES.test(names.file.zones[zi]!) ? [h.area] : [])))] : null;
+  const sliceAreas = options.slice ? [...new Set(headers.flatMap((h, zi) => (SLICE_ZONES.test(names.file.zones[zi]!) ? [h.area] : [])))] : null;
   const usedAreas = sliceAreas ?? [...new Set(headers.map((h) => h.area))];
   const chunkIds = options.slice ? [...slice].sort((a, b) => a - b) : landMembers.map((_, i) => i);
   const mapSetIds = [...new Set(usedAreas.map((a) => areaData[a]!.mapTextureSet))].sort((a, b) => a - b);
@@ -760,7 +771,7 @@ export async function importHeartGold(
   // --- tile behaviours: every named one, with the script the facing tile starts (no field moves yet) ---
   const tileBehaviors: TileBehavior[] = names.file.tileBehaviors.flatMap((name, i) => {
     if (!name) return [];
-    const short = name.replace(/^TILE_BEHAVIOR_/, '');
+    const short = BEHAVIOUR_NAMES[i] ?? name.replace(/^TILE_BEHAVIOR_/, '');
     const use = ids.tileBehaviors[short];
     return [{ id: names.tileBehavior(i), sourceIndex: i, name: short, ...(use ? { interact: { label: globalLabel(use.script, `tile behaviour ${short}`), facing: use.facing } } : {}) }];
   });
@@ -803,6 +814,8 @@ export async function importHeartGold(
     playerSprite: { male: spriteOf(PLAYER_SPRITES.walk.male), female: spriteOf(PLAYER_SPRITES.walk.female) },
     playerCycleSprite: { male: spriteOf(PLAYER_SPRITES.cycle.male), female: spriteOf(PLAYER_SPRITES.cycle.female) },
     playerSurfSprite: { male: spriteOf(PLAYER_SPRITES.surf.male), female: spriteOf(PLAYER_SPRITES.surf.female) },
+    // SetAvatarBits PLAYER_TRANSITION_HEAL: the player handing over the Pokémon at the counter.
+    playerHealSprite: { male: spriteOf(PLAYER_SPRITES.heal.male), female: spriteOf(PLAYER_SPRITES.heal.female) },
     messageFont: font.record.id,
     pockets: POCKETS.map((p) => ({ ...p })),
     boxNames: Array.from({ length: BOX_NAMES.count }, (_, b) => {
@@ -821,6 +834,8 @@ export async function importHeartGold(
       options: flagNamed('FLAG_GOT_OPTIONS_BUTTON'),
       pokegear: { flag: flagNamed('FLAG_GOT_POKEGEAR'), label: (bankText(START_MENU_POKEGEAR.bank, START_MENU_POKEGEAR.msg), names.text(START_MENU_POKEGEAR.bank, START_MENU_POKEGEAR.msg)) },
     },
+    // The trainer card's stars (sub_020691E8): the game cleared, and flags 0xF1 and 0x184 (unnamed in the decomp).
+    cardStarFlags: [flagNamed('FLAG_GAME_CLEAR'), flagNamed('FLAG_UNK_0F1'), flagNamed('FLAG_UNK_184')],
     // constants/badge.h: Johto's eight, then Kanto's.
     badges: BADGES.map((b) => asId(`${ns}:BADGE_${b}`)),
     starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) },

@@ -120,7 +120,7 @@ export type AppRequest =
    * per purchase up to 10000 (SystemVars_IncrementDepartmentStoreBuyCount); null elsewhere. `greeting`
    * is the message the script left in the box (`close_message_without_erasing`), plain text, or null.
    */
-  | { app: 'mart'; mart: Id; countVar: Id | null; greeting: string | null; currency?: 'bp' }
+  | { app: 'mart'; mart: Id; countVar: Id | null; greeting: string | null; currency?: 'bp'; start?: 'buy' | 'sell' }
   /**
    * Decomp ScrCmd_PokeMartSeal → Shop_Start(MART_TYPE_SEAL): the seal mart with `NewGame.seals.marts[seals]` (a
    * MART_SEAL_ID: the Sunyshore merchant's day). BUY / CANCEL only; seals go to the Seal Case.

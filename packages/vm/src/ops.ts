@@ -273,9 +273,9 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
     },
 
     // ---------------------------------------------------------------- scripted menus
-    init_global_text_menu: initMenu(() => BANKS.menuEntries),
+    init_global_text_menu: initMenu(() => r.baseBank(BANKS.menuEntries)),
     init_local_text_menu: initMenu((a) => localBank(a[5], 'init_local_text_menu')),
-    init_global_text_list_menu: initMenu(() => BANKS.menuEntries),
+    init_global_text_list_menu: initMenu(() => r.baseBank(BANKS.menuEntries)),
     init_local_text_list_menu: initMenu((a) => localBank(a[5], 'init_local_text_list_menu')),
     add_menu_entry_imm: (t, _c, a) => {
       const m = menu();

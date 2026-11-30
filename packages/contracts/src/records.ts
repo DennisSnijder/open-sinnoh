@@ -1204,6 +1204,11 @@ export interface NewGame {
   /** 0.61.0. The trainer card's badges in their case's order (HeartGold: Johto's eight, then Kanto's). Absent: Platinum's eight. */
   badges?: Id[];
   /**
+   * 0.62.0. The trainer card's stars by flag (HeartGold's sub_020691E8: the game cleared and two more), each set flag a
+   * star, the National Dex one more. Absent: Platinum's (services `cardStars`).
+   */
+  cardStarFlags?: Id[];
+  /**
    * The ball of gift and trainer Pokémon (decomp ITEM_POKE_BALL). 0.58.0: optional, for a base without items yet
    * (HeartGold until H3); `pokeBallOf` fails loudly where one is needed.
    */

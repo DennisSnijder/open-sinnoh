@@ -75,9 +75,10 @@ export function systemFlag(state: GameState, registries: Registries, sourceIndex
  * Underground platinum base flag. The Battle Tower record and the Underground are not tracked (always 0).
  */
 export function cardStars(state: GameState, registries: Registries): number {
-  // Platinum's stars are its system flags; a base whose new game has its own start menu (HeartGold) has other flag
-  // numbers: its Hall of Fame and its National Dex only, until its card's own rules are read.
-  if ([...registries.newGame.values()].some((g) => g.startMenu)) return (state.hallOfFame.total > 0 ? 1 : 0) + (nationalDexCompleted(state, registries) ? 1 : 0);
+  // A base with its own star flags (HeartGold's sub_020691E8): one per flag set, one for the National Dex. Its fifth
+  // star, a Battle Frontier record of 100, waits for its Frontier (H9).
+  const own = [...registries.newGame.values()].find((g) => g.cardStarFlags)?.cardStarFlags;
+  if (own) return own.filter((f) => state.flags[f] ?? registries.flags.get(f)?.initial ?? false).length + (nationalDexCompleted(state, registries) ? 1 : 0);
   let stars = 0;
   if (systemFlag(state, registries, FLAG_GAME_COMPLETED)) stars++;
   if (nationalDexCompleted(state, registries)) stars++;
