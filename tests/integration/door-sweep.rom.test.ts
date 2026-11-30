@@ -29,7 +29,8 @@ describe.skipIf(!romPath)('door sweep (OPENSINNOH_NDS_ROM)', () => {
     const gated: Id[] = [];
     let doors = 0;
     for (const zone of reg.zones.values()) {
-      if (EXCLUDED_ZONE.test(zone.id)) continue;
+      // Platinum's doors (with Johto loaded, the add-on's slice has only J1's models: j1-trip walks its doors).
+      if (EXCLUDED_ZONE.test(zone.id) || !zone.id.startsWith('platinum:')) continue;
       const grid = new MapGrid(reg, reg.matrices.get(zone.matrix)!, gridOffset(reg, zone.id));
       for (const w of zone.events.warps) {
         if (grid.behaviour(w.x, w.z) !== 'DOOR') continue;
