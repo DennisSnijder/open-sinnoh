@@ -115,7 +115,7 @@ Lantern of Mossbrook*, played from the ROM page.
 ## Next
 
 - **Town extras:** the TV's group segments, once groups exist.
-- **HeartGold/SoulSilver** as a second base pack: Johto and Kanto, the Pokégear, Apricorns, its Safari Zone and
+- **HeartGold/SoulSilver** as a second base pack (plan: docs/research/heartgold-1.md): Johto and Kanto, the Pokégear, Apricorns, its Safari Zone and
   Battle Frontier, with its own checkpoint suite.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
