@@ -1,5 +1,5 @@
 // Canalave City: a sailor beside Eldritch on the dock (patched into the zone's objects) appears once the player has
-// entered the Hall of Fame, and sails to Johto. Her ship leaves as the Iron Island boat does (Platinum's boat scene),
+// entered the Hall of Fame, and sails to Johto. His ship leaves as the Iron Island boat does (Platinum's boat scene),
 // and the trip ends on New Bark Town's shore. The first time, HeartGold's new game is set as finished up to the
 // player's walk to Route 29 (arrive.ts), so Johto's scripts never start the scenes of a new trainer from New Bark.
 import { eq, label, ne, not, type Script } from '@opensinnoh/script';

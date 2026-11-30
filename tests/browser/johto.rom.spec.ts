@@ -11,7 +11,8 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Registries } from '@opensinnoh/contracts';
 import { loadGamePacks, runReplay } from '@opensinnoh/game';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
-import { johtoPack, johtoSlice } from '../johto-rom.ts';
+import { johtoFullFiles, johtoPack, johtoSlice } from '../johto-rom.ts';
+import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
 import { romSlice } from '../rom.ts';
 import { openData } from './save.ts';
 import { seedHgssAddon, seedRomImport } from './seed.ts';
@@ -31,6 +32,13 @@ until idle
 
 let page: Page;
 let registries: Registries;
+/** The game's boot (the page to a ready game), ms: with the add-on and Johto on, and Platinum alone. */
+const boot = { addon: 0, base: 0 };
+/**
+ * The add-on's budget (docs/performance.md): its PackData JSON (read and checked at every boot, Johto on or off) and
+ * its assets in the browser's storage. Measured at hgss-8: 20.8 MB of JSON, 64.6 MB of assets.
+ */
+const BUDGET = { jsonMB: 24, assetsMB: 72, bootExtraMs: 4000 };
 const errors: string[] = [];
 
 test.beforeAll(async ({ browser }, info) => {
@@ -47,8 +55,10 @@ test.beforeAll(async ({ browser }, info) => {
   await seedHgssAddon(page);
   // Johto on, as Options › DATA leaves it.
   await page.evaluate(() => localStorage.setItem('lantern-nds:mods', JSON.stringify(['johto'])));
+  const t0 = Date.now();
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
+  boot.addon = Date.now() - t0;
   expect(await page.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['platinum', 'hgss', 'johto']);
 });
 
@@ -98,8 +108,10 @@ test('without the add-on, Options › DATA shows no Johto row (the Fogbound Vall
   const plain = await context.newPage();
   try {
     await seedRomImport(plain);
+    const t0 = Date.now();
     await plain.goto('/?replay');
     await plain.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
+    boot.base = Date.now() - t0;
     expect(await plain.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id))).toEqual(['platinum']);
     await openData(plain);
     await expect(plain.locator('[data-setting="mod/fogbound-valley"]')).toHaveCount(1);
@@ -108,4 +120,14 @@ test('without the add-on, Options › DATA shows no Johto row (the Fogbound Vall
   } finally {
     await context.close();
   }
+});
+
+test("the add-on stays within its size budget, and its boot cost with Platinum's", () => {
+  const files = johtoFullFiles();
+  const json = files.find(([p]) => p === PACK_DATA_PATH)![1].length / 1e6;
+  const assets = files.reduce((n, [p, b]) => (p === PACK_DATA_PATH ? n : n + b.length), 0) / 1e6;
+  console.log(`hgss add-on: JSON ${json.toFixed(1)} MB, assets ${assets.toFixed(1)} MB; boot ${boot.addon} ms with it and Johto on, ${boot.base} ms without`);
+  expect(json).toBeLessThan(BUDGET.jsonMB);
+  expect(assets).toBeLessThan(BUDGET.assetsMB);
+  expect(boot.addon - boot.base).toBeLessThan(BUDGET.bootExtraMs);
 });

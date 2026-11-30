@@ -273,6 +273,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`addon: 'hgss-followers'`) keeps its old name; saves never recorded the pack (cosmetic), and an old save that listed
   it drops the entry as a removed pack. `hgss-7` (numbers per namespace): a follower's shiny sprite no longer shares the
   plain one's number; players add their HGSS ROM again.
+- **The `hgss` add-on holds Johto** (J1, `hgss-8`, 1.1.0; docs/research/johto-expansion.md decision 1): the hidden
+  base's readers split into shared pieces (`hgss/field.ts`, `texts.ts`; the namespace a parameter, `hgssCommands(ns)`),
+  so the hidden base imports as before (by hash) and the add-on imports Johto's 341 zones (header region bit), every
+  script and text, the trainers, encounters, marts, the 69 HGSS-only items and the sound archive (no cries) in `hgss:`.
+  What names a species, move, ability or shared item names Platinum's record by number. Kanto is left out; warps into
+  it are dropped and listed. The follower and player sprites no longer carry numbers: the add-on's sprite numbers are
+  the object sprite ids of Johto's zones. Battle backdrops are Platinum's of the same BattleBg number. Johto's Pokémon
+  Centers are blackout spawns (sSpawnMaps rows with the blackout bit; not Mom's house); their recover script is
+  HeartGold's (`std_whited_out_to_pokecenter`). Item 424 is Platinum's HM05 (Defog) until Whirlpool's milestone.
+- **The add-on is no longer cosmetic** (J1): a save records it, and it comes and goes as a mod does. A save made
+  without it loads with it; one that stands in Johto or holds something of it refuses without it, naming what uses it.
 
 ## Saves and storage
 
@@ -326,7 +337,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   mod's label runs with the game of the zone its thread started in. The fixture and the demo are games on Platinum's
   rules in their own namespaces. The player's own systems stay the base's whatever script runs: the bag's pockets, game
   records, the Poké Ball and items. The profiles are code, not pack records: the importers' output and the players'
-  imports stay as they are. The add-on's profile comes with its content import.
+  imports stay as they are. The add-on's profile came with its content import (J1's trip): `hgss`, HeartGold's rules,
+  its tables in a `gameTables` record (`hgss:GAME`, the profile's `tables`), since a pack set has one new game record.
+- **HeartGold's following Pokémon is no map object** (J1): scripts lock, release and move object 253
+  (`obj_partner_poke`); ours is drawn only, so on a HeartGold game's profile (`ScriptGame.partnerObject`) those do
+  nothing, as on the DS without a follower; `hg_cmd_729` (is the follower out) answers no.
+- **The trainer path's HeartGold ops** (J1): `trainer_battle`, `encounter_music` and `party_check_for_double` run
+  Platinum's handlers; `direction_signpost`, `wait_signpost` and `trainer_tips` draw Platinum's signpost; the Ecruteak
+  gym's candle ops do nothing outside its gym; `load_phone_dat` answers that no trainer is a phone contact (the
+  Pokégear's phone is not part of Johto in Platinum), so no trainer asks for the player's number and there are no phone
+  rematches.
+- **`opensinnoh_run_label`** (J1): runs a label to its end at once, as a map's load script runs. The Johto expansion
+  runs HeartGold's own new game script (its hide flags) on the first trip, inside its own scene, whose `end` would
+  otherwise end the caller. Not a copy: the flags stay the ROM's.
+- **The engine's own windows speak the base game** (J1): the save info window's words are the base game's bank
+  whatever game's script opens it (`baseBankText`).
 - **Op names from the decomp's handler table**, operand layouts from the `scrcmd.inc` macros. Unnamed
   handlers become `scr_cmd_0a2`. Message banks by number come from a `textBanks` registry.
 - **Coverage:** `opensinnoh coverage` classifies every op (real, stub by bucket, unimplemented) over
@@ -670,6 +695,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   they act now: a non-Ghost's Curse aims at its user (decomp RANGE_USER), whatever the slot says.
 - **A trapped Pokémon can't be switched out from the command card** (decomp Battler_IsTrapped, read from the sim's trap
   state); the party sheet refuses the pick with the ROM's message. A replacement after a faint is never trapped.
+
+- **Johto's battles in Platinum's scene** (J1): the music is the HeartGold game's when the enemy class or wild species
+  is a HeartGold game's, or (Platinum's species) the zone is (`hgss:SEQ_GS_*`); the eyes-meet music is imported per
+  class. Trainer AI is Platinum's (one `aiScripts` record; HeartGold's item routine is not applied to `hgss:` trainers
+  yet). Each game counts its own badges for its marts (`badgeCount`): Cherrygrove's mart sells the no-badge tier to
+  Sinnoh's Champion.
 
 ## Menus and UI
 
@@ -1181,6 +1212,26 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   void and the models stay about 1 MB. Like the fixture it carries none of Platinum's system vars
   (`FIELD_SYSTEMS_OPTIONAL_IN`). One language (English), as packs are; a German translation would be a mod replacing
   its texts, or per-language texts in the pack format.
+
+- **The Johto expansion is a bundled mod on the add-on** (J1; packs/johto, base `platinum`, `hgss ^1.1.0`): its own
+  words in TypeScript (the sailors, Elm's welcome, the friend, the neighbour, the edges), patches into Canalave and the
+  add-on's zones, a `levelRules` record. Options › DATA lists it only once the add-on is imported (app
+  `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: a Platinum-only player never sees it. The Canalave
+  sailor's hide flag follows `FLAG_GAME_COMPLETED` in a wrapper of Canalave's transition script (patched in), which then
+  runs Canalave's own.
+- **Johto starts where a Sinnoh trainer joins it** (J1, decision 6): the first trip sets HeartGold's story as a new
+  trainer's on the way to Route 29 (HeartGold's new game script, the start menu's unlocks, the Pokégear, Mom's, the
+  town's and Elm's first scenes); Route 30's battle demonstration is over (Joey on the road), since a champion needs
+  none and Route 30's trainers are J1's; Mr. Pokémon's errand waits (his door has a note). Elm gives one of the three
+  partners at the band (45) to the party; with a full party he keeps it until there is room (no PC hand-off yet).
+- **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (Route
+  30 north to Route 31, the Route 46 gatehouse) says the way is not open and steps the player back; Mr. Pokémon's
+  house's warp is patched out, a note on its door instead. Cherrygrove's guide and the Apricorn Box scene play as
+  decoded.
+- **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
+  (`swaps`), then raised so their best stands at the band (45 with no Johto badge, +2 a badge to 60), the others
+  keeping their distance below; wild tables of its namespace from the band − 5, each kind keeping its spread. Prize
+  money follows the levels. Without the record nothing changes: Platinum's battles never read it.
 
 ## Testing
 

@@ -309,6 +309,7 @@ builder method:
 | `opensinnoh_party_follower_movement movement(...)` | `s.opensinnohPartyFollowerMovement(movement(id))` | The following Pokémon, when one is out, plays a movement that keeps it on its tile (a turn, an emote). Never waited for, so the script plays the same with or without a follower |
 | `opensinnoh_give_poketch_app poketchApp(...)` | `s.opensinnohGivePoketchApp(poketchApp(id))` | Gives the player one of your Pokétch apps (see [Pokétch apps](#pokétch-apps-and-camera-regions)); giving it twice does nothing |
 | `opensinnoh_take_poketch_app poketchApp(...)` | `s.opensinnohTakePoketchApp(poketchApp(id))` | Takes it back, with its saved state |
+| `opensinnoh_run_label label(...)` | `s.opensinnohRunLabel(label(id))` | Runs a label to its end at once, as a map's load script runs (it must not wait), then goes on: the Johto expansion runs HeartGold's new game script this way |
 
 The Fogbound Valley gives its reward through the ROM's item script:
 
@@ -488,12 +489,18 @@ records name, and the buffers and images their glTF models name, and nothing els
 An asset pack is an add-on: art (and later more) the player imports from a ROM of their own, beside the base game, that
 any mod may use. A mod never ships it, so it holds no Nintendo content. There is one today:
 
-- **`hgss`, the HeartGold/SoulSilver asset pack** (version 1.0.0). Players add it in Options › DATA › HGSS assets from
-  their own HeartGold or SoulSilver ROM. It holds every Pokémon's following sprite set: `hgss:SPRITE_FOLLOWER_<SPECIES>`
+- **`hgss`, the HeartGold/SoulSilver asset pack** (version 1.1.0). Players add it in Options › DATA › HGSS assets from
+  their own HeartGold ROM. It holds every Pokémon's following sprite set: `hgss:SPRITE_FOLLOWER_<SPECIES>`
   (`hgss:SPRITE_FOLLOWER_DRAGONITE`), with `_FORM_<n>` for a form (`hgss:SPRITE_FOLLOWER_ROTOM_FORM_1`), `_FEMALE` for a
   female set (`hgss:SPRITE_FOLLOWER_PIKACHU_FEMALE`) and `_SHINY` after any of them; the follower records
   `hgss:FOLLOWER_<SPECIES>…` that tie them to the species; and Ethan's and Lyra's sprites (`hgss:SPRITE_PLAYER_ETHAN`,
-  `…_LYRA`, `…_ETHAN_BIKE`, `…_LYRA_BIKE`). More HGSS sprites and models will join it in later minor versions.
+  `…_LYRA`, `…_ETHAN_BIKE`, `…_LYRA_BIKE`). Since 1.1.0 it also holds Johto (docs/research/johto-expansion.md):
+  Johto's zones by the decomp's map names (`hgss:MAP_NEW_BARK`), their scripts (`hgss:scr_seq_T20_000`), texts, flags
+  and vars (`hgss:FLAG_*`, `hgss:VAR_*`), trainers (`hgss:TRAINER_YOUNGSTER_JOEY`), encounters and marts, the
+  HGSS-only items (`hgss:ITEM_RED_APRICORN`), the sound archive (`hgss:SEQ_GS_*`). Its species, moves and shared items
+  are Platinum's. HeartGold's scripts run with HeartGold's rules (a mod's label in a Johto zone too). The bundled
+  `johto` expansion (packs/johto) is the example of a mod on it: the boat from Canalave, patches into `hgss:` zones,
+  a `levelRules` record.
 
 ### Mods that need an add-on
 
@@ -511,8 +518,8 @@ A minor version of the asset pack only adds records; a new major one may change 
   reason. When the add-on is added, the mod is checked against it as it is turned on. A mod that was on when the add-on
   went (removed in Options, or replaced by an update that asks for the ROM again) is turned off when the game opens,
   with a notice.
-- **Saves** do not record the asset pack (it changes only how things look): a save made with your mod loads without it
-  once your mod is off, as any save does.
+- **Saves** record the asset pack since 1.1.0 (it holds places, Pokémon and items now), as they record a mod: a save
+  made without it loads with it, and one loads without it while nothing in it is the add-on's.
 - **For the commands**, import it once next to the base game: `pnpm opensinnoh import <heartgold.nds> --output
   .opensinnoh-cache/hgss`. Without it `check`, `pack`, `dev` and `test` stop and say so.
 - A **species sprite** (above) needs no dependency: it draws the asset pack's sprite when the player has it and its
