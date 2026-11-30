@@ -51,7 +51,8 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await expect(data(page).locator('[data-setting="mod/demo-mod"] .desc')).toHaveText('0.1.0 by OpenSinnoh, from the dev server. Swaps a starter and adds a new guide line.');
   // Its row says what it is in the description box too, once the cursor is on it.
   await row.locator('.options-label').click();
-  await expect(data(page).locator('.options-desc')).toHaveText('1.2.0 by The OpenSinnoh tests, installed. The helper in the room as a 3D character, and a new table.');
+  // While it types, the box holds the whole text for screen readers beside the typed part: contained, not equal.
+  await expect(data(page).locator('.options-desc')).toContainText('1.2.0 by The OpenSinnoh tests, installed. The helper in the room as a 3D character, and a new table.');
   await page.waitForTimeout(3000); // typed at the Text speed
   await expect(data(page).locator('.options-desc')).toHaveText(/\.$/);
   await page.screenshot({ path: `${SHOTS}/data-installed-${test.info().project.name}.png` });
