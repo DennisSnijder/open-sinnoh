@@ -52,6 +52,7 @@ Versions: contracts 0.67.0, importer `platinum-117`, HeartGold importer `heartgo
 ## Not yet
 
 - The TV's group and link segments.
+- The Floaroma Flower Shop's Berries-for-Accessories exchange: the clerk does not answer yet (its table needs importing).
 - Mail: it cannot be written, so the PC's mailbox is always empty.
 - Wireless and Wi-Fi features: they answer as "no connection".
 - Mods beyond the pack format, TypeScript scripts, the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
