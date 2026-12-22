@@ -50,15 +50,16 @@ async function notch() {
 async function safe(selector: string) {
   const insets = await notch();
   await expect(page.locator(selector).first()).toBeVisible({ timeout: 30_000 });
-  const boxes = await page.locator(selector).evaluateAll((els) => els.map((e) => {
+  const measure = () => page.locator(selector).evaluateAll((els) => els.map((e) => {
     const r = e.getBoundingClientRect();
     return { name: e.className, left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
   }));
+  // Until none is 0 px: a redraw between finding and measuring leaves the old, detached element (all zeros).
+  let boxes = await measure();
+  await expect.poll(async () => (boxes = await measure()).every((b) => b.width > 0 && b.height > 0), `${selector}: visible size`).toBe(true);
   expect(boxes.length, selector).toBeGreaterThan(0);
   const view = page.viewportSize()!;
   for (const b of boxes) {
-    expect.soft(b.width, `${selector}: visible width`).toBeGreaterThan(0);
-    expect.soft(b.height, `${selector}: visible height`).toBeGreaterThan(0);
     expect.soft(b.left, `${selector}: left`).toBeGreaterThanOrEqual(insets.left - 0.5);
     expect.soft(b.top, `${selector}: top`).toBeGreaterThanOrEqual(insets.top - 0.5);
     expect.soft(b.right, `${selector}: right`).toBeLessThanOrEqual(view.width - insets.right + 0.5);
