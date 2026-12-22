@@ -12,24 +12,13 @@
  * - Saves: a Platinum save without Johto loads with it, a save in Sinnoh loads without it, a save in New Bark refuses.
  * - Without the add-on the expansion does not load; its text fits the message box.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createBattle } from '@opensinnoh/battle';
-import type { AudioCommand } from '@opensinnoh/contracts';
-import { PackError, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
-import { CountingStubLog, createGame, gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
-import { createApp } from '@opensinnoh/menus';
+import { PackError, type Id, type PackData } from '@opensinnoh/core';
+import { gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
 import { levelledTrainer } from '@opensinnoh/contracts';
-import { createScriptRunner } from '@opensinnoh/vm';
-import { createWorld } from '@opensinnoh/world';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
-import { spawnPoint } from '../../packages/cli/src/sweep.ts';
-import { JOHTO_ROMS, johtoPack, johtoSlice } from '../johto-rom.ts';
-import { romSlice } from '../rom.ts';
-
-const dir = join(import.meta.dirname, '../johto-replays');
-const read = (file: string) => readFileSync(join(dir, file), 'utf8');
+import { johtoGame, johtoPacks, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
+import { JOHTO_ROMS } from '../johto-rom.ts';
 
 /**
  * The stubs on J1's path (docs/research/johto-expansion.md, J1 as built), each a HeartGold command logged once and
@@ -51,37 +40,14 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
   let hgss: PackData;
   let johto: PackData;
   beforeAll(() => {
-    platinum = romSlice().pack;
-    hgss = johtoSlice();
-    johto = johtoPack();
+    ({ platinum, hgss, johto } = johtoPacks());
   }, 120_000);
 
-  const newGame = (seed: number, packs = [platinum, hgss, johto], audio?: { send(c: AudioCommand): void }) =>
-    createGame({ packs, createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z', ...(audio ? { audio } : {}) });
-
-  /** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. */
-  const play = async (file: string, seed: number, repeat: boolean) => {
-    const started: Id[] = [];
-    const game = newGame(seed, undefined, { send: (c) => void (c.op === 'start' && started.push(c.seq)) });
-    const battles: { levels: number[]; species: Id[]; music: Id[] }[] = [];
-    let open: (typeof battles)[number] | null = null;
-    const beforeLine = (_line: ReplayLine) => {
-      const b = game.snapshot().battle;
-      if (!b) return void (open = null);
-      if (!open) battles.push((open = { levels: [], species: [], music: [...started.slice(-3)] }));
-      for (const x of b.battlers) {
-        if (x.side !== 'enemy' || open.species.includes(x.species)) continue;
-        open.levels.push(x.level);
-        open.species.push(x.species);
-      }
-    };
-    const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, repeat, beforeLine });
-    return { game, result, battles, started };
-  };
+  const newGame = johtoGame;
 
   for (const seed of [1, 2, 3])
     it(`j1-trip: twice on seed ${seed}, with save round trips`, async () => {
-      const { game, result, battles, started } = await play('j1-trip.replay', seed, true);
+      const { game, result, battles, started } = await playJohto('j1-trip.replay', seed, true);
       console.log(`j1-trip seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}; battles ${JSON.stringify(battles.map((b) => b.levels))}`);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
@@ -103,7 +69,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
 
   for (const seed of [1, 2, 3])
     it(`j1-blackout: a blackout on Route 30 returns to Cherrygrove's Pokémon Center, seed ${seed}`, async () => {
-      const { game, result } = await play('j1-blackout.replay', seed, true);
+      const { game, result } = await playJohto('j1-blackout.replay', seed, true);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
       expect(game.log.report().map((s) => s.key).sort()).toEqual(BLACKOUT_STUBS);
@@ -129,83 +95,29 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     expect(texts.flatMap((t) => [...t.text.replace(/\{[^}]*\}|\n/g, '')].filter((c) => !glyph.has(c)).map((c) => `${t.id}: ${c}`))).toEqual([]);
   });
 
-  /** The save, once the field is idle. */
-  const saved = (game: ReturnType<typeof newGame>) => {
-    // A scene the arrival starts (a zone's frame script) is pressed through.
-    for (let i = 0; i < 3000 && !game.canSave(); i++) {
-      if (i % 8 === 0) game.press(game.app() ? 'b' : 'a');
-      if (i % 8 === 1) game.release(game.app() ? 'b' : 'a');
-      game.tick();
-    }
-    return game.save();
-  };
-
   /** The game after the arrival and Elm's partner (j1-trip's first part). */
-  const arrived = async () => {
-    const text = read('j1-trip.replay');
-    const upTo = text.slice(0, text.indexOf('# out of the lab'));
-    const game = newGame(1);
-    const result = await runReplay(gameDriver(game), upTo, { registries: game.registries, seed: 1 });
-    expect(result.error).toBeUndefined();
-    return game;
+  const arrived = () => {
+    const text = readJohtoReplay('j1-trip.replay');
+    return playedTo(text.slice(0, text.indexOf('# out of the lab')));
   };
 
   it('every person and sign in J1\'s zones runs to its end: no throw, no scene stuck', async () => {
     const game = await arrived();
-    const save = saved(game);
-    const stuck: string[] = [];
-    let talked = 0;
-    for (const zone of game.registries.zones.values()) {
-      if (!J1_ZONES.test(zone.id)) continue;
-      const state = structuredClone(save.state);
-      const spawn = spawnPoint(zone, game.registries.matrices.get(zone.matrix)!, game.registries);
-      state.player = { zone: zone.id, x: spawn.x, z: spawn.z, y: 0, facing: 'down' };
-      game.load({ ...save, state }, 'arrival');
-      try {
-        saved(game);
-      } catch (e) {
-        stuck.push(`${zone.id} on arrival: ${(e as Error).message} (${game.scripts.view().message?.text ?? 'no message'})`);
-        continue;
-      }
-      const shown = new Set(game.state.objects.filter((o) => o.zone === zone.id).map((o) => o.localId));
-      const starts = [
-        ...zone.events.objects.filter((o) => o.label && !o.trainer && shown.has(o.localId)).map((o) => ({ label: o.label!, lastTalked: o.localId, source: 'object' as const })),
-        ...zone.events.bgs.filter((b) => b.kind !== 'hidden-item').map((b) => ({ label: b.label, source: 'bg' as const })),
-      ];
-      // The mart's clerk waits for the player across the counter: j1-trip buys there.
-      for (const s of starts.filter((x) => x.label !== 'hgss:scr_seq_T21FS0101_000')) {
-        const at = saved(game);
-        try {
-          game.scripts.start({ ...s, zone: zone.id });
-          let t = 0;
-          let held: 'a' | 'b' = 'a';
-          for (; t < 6000 && (game.scripts.running() || game.app() || game.inBattle()); t++) {
-            // A on messages, B out of menus and apps (a mart's BUY would loop): every scene ends.
-            if (t % 8 === 0) game.press((held = game.app() || game.scripts.view().menu ? 'b' : 'a'));
-            if (t % 8 === 1) game.release(held);
-            game.tick();
-          }
-          if (t >= 6000) stuck.push(`${zone.id} ${s.label}: ${JSON.stringify({ message: game.scripts.view().message?.text, menu: !!game.scripts.view().menu, app: game.app()?.app, battle: game.inBattle() })}`);
-          talked++;
-        } catch (e) {
-          stuck.push(`${zone.id} ${s.label}: ${(e as Error).message}`);
-        }
-        game.load(at);
-      }
-    }
+    // The mart's clerk waits for the player across the counter: j1-trip buys there.
+    const { talked, stuck } = talkSweep(game, J1_ZONES, ['hgss:scr_seq_T21FS0101_000']);
     console.log(`J1 talk sweep: ${talked} scripts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
     expect(talked).toBeGreaterThan(50);
     expect(stuck).toEqual([]);
   }, 600_000);
 
   it('saves: a Platinum save loads with Johto; a save in Sinnoh loads without it; a save in New Bark refuses', async () => {
-    const plain = saved(newGame(1, [platinum]));
+    const plain = savedGame(newGame(1, [platinum]));
     // Without Johto made, with Johto loaded: the add-on and the expansion are added.
     const withJohto = newGame(1);
-    expect(withJohto.load(structuredClone(plain)).added.sort()).toEqual(['hgss@1.1.0', 'johto@0.1.0']);
+    expect(withJohto.load(structuredClone(plain)).added.sort()).toEqual(['hgss@1.1.0', 'johto@0.2.0']);
     // In New Bark, with a Johto partner and Apricorn Box: refused without them, the refusal naming what still uses them.
     const game = await arrived();
-    const inJohto = saved(game);
+    const inJohto = savedGame(game);
     expect(inJohto.state.player.zone).toBe('hgss:MAP_NEW_BARK_ELMS_LAB_1F');
     expect(() => newGame(1, [platinum]).load(structuredClone(inJohto))).toThrow(PackMismatchError);
     expect(() => newGame(1, [platinum]).load(structuredClone(inJohto))).toThrow(/still uses (hgss|johto)/);
@@ -214,7 +126,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     const r = await runReplay(gameDriver(sinnoh), 'party 0 platinum:SPECIES_INFERNAPE 70\nset flag platinum:FLAG_GAME_COMPLETED true\nwarp platinum:MAP_HEADER_CANALAVE_CITY 44 751 right\nuntil idle', { registries: sinnoh.registries, seed: 1 });
     expect(r.error).toBeUndefined();
     const back = newGame(1, [platinum]);
-    expect(back.load(structuredClone(saved(sinnoh))).removed.sort()).toEqual(['hgss@1.1.0', 'johto@0.1.0']);
+    expect(back.load(structuredClone(savedGame(sinnoh))).removed.sort()).toEqual(['hgss@1.1.0', 'johto@0.2.0']);
     expect(back.state.player.zone).toBe('platinum:MAP_HEADER_CANALAVE_CITY');
   }, 300_000);
 

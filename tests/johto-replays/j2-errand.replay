@@ -771,3 +771,4 @@ advance text 6000
 until idle 3000
 +0 assert battle trainer hgss:TRAINER_ELDER_LI won
 +0 reload
+until idle
