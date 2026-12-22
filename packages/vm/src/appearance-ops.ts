@@ -50,7 +50,8 @@ export function appearanceTrainerClass(s: GameState, appearance: number): number
 }
 
 export function appearanceHandlers(r: Runner): Record<string, Handler> {
-  const className = (bank: number, trainerClass: number) => r.textOf(r.bankText(bank, trainerClass));
+  // The appearances are Platinum's (the player's save), so their class names are the base game's in any game's script.
+  const className = (bank: number, trainerClass: number) => r.textOf(r.baseBankText(bank, trainerClass));
   return {
     // Appearance_LoadVariants: slots 0–3 are the trainer classes of the four appearances offered.
     load_trainer_appearances: (t) => {

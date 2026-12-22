@@ -22,7 +22,8 @@
         "op": "add",
         "path": "/events/objects/-",
         "value": { "localId": 160, "sprite": "platinum:OBJ_EVENT_GFX_SAILOR", "movementType": 16, "trainerType": 0, "label": "johto:NewBark_Sailor", "facing": "left", "data": [0, 0, 0], "range": { "x": 0, "z": 0 }, "x": 700, "z": 400, "y": 0 }
-      }
+      },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } }
     ]
   },
   {
@@ -30,7 +31,8 @@
     "id": "hgss:MAP_NEW_BARK_ELMS_LAB_1F",
     "operations": [
       { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_T20R0101_000" },
-      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:ElmsLab_Elm" }
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:ElmsLab_Elm" },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "hgss:VAR_SCENE_ROUTE_30_PHONE_CALL", "value": 1, "label": "johto:ElmsLab_ErrandDone" } }
     ]
   },
   {
@@ -46,9 +48,11 @@
     "id": "hgss:MAP_ROUTE_30",
     "operations": [
       { "op": "test", "path": "/events/warps/0/toZone", "value": "hgss:MAP_ROUTE_30_MR_POKEMON_HOUSE" },
-      { "op": "remove", "path": "/events/warps/0" },
-      { "op": "add", "path": "/events/bgs/-", "value": { "label": "johto:Edge_MrPokemonDoor", "kind": "interact", "sourceType": 0, "x": 568, "z": 294, "y": 0, "facing": "up" } },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route30North", "x": 550, "z": 288, "width": 3, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+      { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_R30_001" },
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Call_ElmPanic" },
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_MrPokemonDoor", "x": 568, "z": 295, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_JOHTO", "value": 1 } },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route30North", "x": 550, "z": 288, "width": 3, "length": 1, "y": 0, "var": "johto:VAR_ROUTE_30_NORTH", "value": 0 } }
     ]
   },
   {
@@ -57,6 +61,56 @@
     "operations": [
       { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_ROUTE_46" },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route46Gate", "x": 4, "z": 3, "width": 3, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_29",
+    "operations": [
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_CHERRYGROVE",
+    "operations": [
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_31_VIOLET_GATEHOUSE",
+    "operations": [
+      { "op": "test", "path": "/events/coords/0/label", "value": "hgss:scr_seq_R31R0101_000" },
+      { "op": "replace", "path": "/events/coords/0/label", "value": "johto:Gatehouse_Friend" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_VIOLET",
+    "operations": [
+      { "op": "test", "path": "/events/warps/2/toZone", "value": "hgss:MAP_VIOLET_GYM" },
+      { "op": "replace", "path": "/events/warps/2/z", "value": 256 },
+      { "op": "add", "path": "/events/bgs/-", "value": { "label": "johto:VioletGymDoor", "kind": "interact", "sourceType": 0, "x": 479, "z": 257, "y": 0, "facing": "up" } },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_VioletSouth", "x": 470, "z": 284, "width": 4, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_VIOLET_ROUTE_36_GATEHOUSE",
+    "operations": [
+      { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_ROUTE_36" },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route36Gate", "x": 3, "z": 6, "width": 1, "length": 3, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_DARK_CAVE_ROUTE_31_SIDE",
+    "operations": [
+      { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
+      { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" },
+      { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_DARK_CAVE_ROUTE_45_SIDE" },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_DarkCaveNorth", "x": 26, "z": 5, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
     ]
   }
 ]

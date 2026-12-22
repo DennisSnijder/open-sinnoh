@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. Plan only: no engine code is written here.
+small (New Bark to Violet) and grows a few towns at a time. J1 and J2 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -465,6 +465,38 @@ import came with merge 2, below):*
   name shown in an HGSS text and Barry's name unchanged in a Platinum text;
 - a sweep of the J2 zones;
 - the browser spec extended to Violet.
+
+*As built:*
+- **The errand plays HeartGold's scenes** (Mr. Pokémon, the Cherrygrove rival, the police and the naming, the friend in
+  Violet's gatehouse, Sprout Tower with the rival and Elder Li); the `johto` pack (0.2.0, 14 more messages) replaces
+  Oak's part (he meets a Champion, whose Pokédex he only admires: no Pokédex, no radio card, no phone number, no black
+  screen between), Elm's calls (they ring the Pokétch) and the errand's close (no catching lesson on Route 29, no call
+  from Mom). The Mystery Egg is `hgss:ITEM_MYSTERY_EGG`, given and handed to Elm as decoded. The friend walks on when the
+  player already has Sinnoh's Vs. Recorder.
+- **The story's var** `johto:VAR_JOHTO` goes on: 2 a partner from a 0.1.0 save, 3 the errand, 4 the errand done. A save
+  at 2 gets Elm's call in New Bark or on Routes 29 and 30 or in Cherrygrove and moves to 3; a save at 1 (Elm keeps the
+  partner) gets the errand with the partner, and Mr. Pokémon is away until then.
+- **The rival** is named in `names.extra['hgss:rival']`; `buffer_rival_name` in a HeartGold script reads it and throws
+  when it is not there yet. The naming screen asks in HeartGold's words and draws no face (Barry's is the base's). Route
+  30's north end opens only when the errand is done, so he always has a name before Sprout Tower.
+- **The rival battle** may be lost, as in HeartGold: the party is healed and the scene goes on. (The plan expected a
+  blackout; the tower's sages and Li do black out.) His party by `VAR_PLAYER_STARTER` is `SILVER_19`–`_21`, whose best
+  comes **down** to the band too: a swapped party stands at the band either way. Wade is `WADE_2`.
+- **Edges now:** the Route 46 gatehouse, Violet's south (Route 32), the Route 36 gatehouse, Dark Cave's way to Route 45
+  (by Surf), and a note on Violet Gym's door (its warp moved off the door, so the others keep their numbers). Dark
+  Cave's way to Route 46 is behind Rock Smash and Strength objects, which wait for J4's field moves.
+- **Dark Cave** has Platinum's `DARK_FLASH` weather by a patch: HeartGold's weather effects are not read. Flash lights it
+  as in Sinnoh, by Platinum's rule (decision 7's Johto rule comes with J4).
+- **Engine:** `name_rival`; `trainer_battle` with its may-be-lost operand; `unused_06_a` (a person's coordinates, for
+  the police scene); `walk_on_spot_slower_*`; the base's trainer class names in the Center's trainer appearances;
+  `anim_apricorn_tree` (no tree bears anything until J4, `apricorn:trees`, so its script says so).
+- **Tests.** `tests/integration/johto-errand.rom.test.ts`: `j2-errand` (from `j1-trip`'s end) and `j2-rival-lost`, twice
+  on seeds 1–3 with save round trips; the rival's parties; Barry's name in Platinum's text; three J1 saves going on
+  into J2, one through the whole errand; the gatehouse with a Vs. Recorder; Dark Cave; the talk sweep over J1's and J2's
+  zones after the errand. The stubs on the path are J1's. The browser spec adds the naming screen, Violet City, Sprout
+  Tower and Dark Cave.
+- **Left:** the Violet Center's profile corner (`prompt_easy_chat`) and a few of the houses' and Center's side ops are
+  logged and counted; the naming screen without a face (HeartGold's icon is not in the add-on); Flash's widening circle.
 
 ### J3. Falkner and the first Johto badge (medium, ~8 days)
 

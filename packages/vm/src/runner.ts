@@ -250,6 +250,20 @@ export class Runner implements ScriptRunner {
     this.app.result = result;
   }
 
+  /** The rival of the running script's game: the base's in `names.rival`, another game's in its own slot (`names.extra`). */
+  rivalName(): string {
+    const { names } = this.state;
+    if (this.game.ns === baseNs(this.registries)) return names.rival;
+    const name = names.extra?.[`${this.game.ns}:rival`];
+    if (name === undefined) throw new Error(`${this.game.ns}'s rival has no name yet (name_rival)`);
+    return name;
+  }
+  setRivalName(name: string): void {
+    const { names } = this.state;
+    if (this.game.ns === baseNs(this.registries)) names.rival = name;
+    else names.extra = { ...names.extra, [`${this.game.ns}:rival`]: name };
+  }
+
   /** Yields until the game has run the app (decomp: the script waits on the field task of the application). */
   openApp(c: Context, request: AppRequest, done: (result: AppResult) => void): Result {
     if (this.app) throw new Error(`open ${request.app}: the script already waits on ${this.app.request.app}`);
@@ -1059,7 +1073,7 @@ export class Runner implements ScriptRunner {
 
       // strings
       buffer_player_name: (t, _c, a) => ((t.slots[this.int(a[0])] = plainMarkup(this.state.names.player)), 'continue'),
-      buffer_rival_name: (t, _c, a) => ((t.slots[this.int(a[0])] = plainMarkup(this.state.names.rival)), 'continue'),
+      buffer_rival_name: (t, _c, a) => ((t.slots[this.int(a[0])] = plainMarkup(this.rivalName())), 'continue'),
       buffer_item_name: (t, _c, a) => ((t.slots[this.int(a[0])] = this.registries.items.get(this.record(t, a[1], 'items'))!.name), 'continue'),
       buffer_pocket_name: (t, _c, a) => {
         const pocket = this.val(t, a[1]);

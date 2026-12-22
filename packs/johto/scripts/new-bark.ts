@@ -67,7 +67,8 @@ export default [
         givePartner(s, p);
         line(s, t('Text_ElmAfterPartner'));
         line(s, t('Text_ElmErrand'));
-        say(s, t('Text_ElmErrandLater'));
+        say(s, t('Text_ElmErrandGo'));
+        s.setVarFromValue(JOHTO, J.ERRAND);
         s.releaseAll();
         s.end();
       });

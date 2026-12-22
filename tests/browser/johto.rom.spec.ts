@@ -1,16 +1,17 @@
 /**
- * Johto J1 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 and J2 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
- * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. Without the add-on, Options shows
- * no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
+ * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
+ * the naming screen, and the walk goes on through Violet City to Sprout Tower and into Dark Cave's dark. Without the
+ * add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { Registries } from '@opensinnoh/contracts';
 import { loadGamePacks, runReplay } from '@opensinnoh/game';
-import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
+import { mainCanvasStats, pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { johtoFullFiles, johtoPack, johtoSlice } from '../johto-rom.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
 import { romSlice } from '../rom.ts';
@@ -28,6 +29,42 @@ until wild platinum:SPECIES_PIDGEY left right 6000
 +0 screenshot route-29-battle
 battle auto 9000
 until idle
+`;
+
+const errand = readFileSync(join(import.meta.dirname, '../johto-replays/j2-errand.replay'), 'utf8');
+/** j2-errand from one of its lines (`from`, after `section`) up to the comment `to`. */
+const part = (section: string, from: string, to: string) => {
+  const s = errand.slice(errand.indexOf(section), errand.indexOf(to));
+  return s.slice(s.indexOf(from));
+};
+const START = `party 0 platinum:SPECIES_INFERNAPE 70 platinum:MOVE_FLAMETHROWER
+party 1 platinum:SPECIES_BIBAREL 50 platinum:MOVE_FLASH
+set flag platinum:FLAG_GAME_COMPLETED true
+date 2009-03-22 12:00
+`;
+/** The police scene in Elm's lab (j2-errand's), with the naming screen. */
+const NAMING = `${START}set var johto:VAR_JOHTO 3
+set var hgss:VAR_SCENE_ELMS_LAB 3
+set flag hgss:FLAG_HIDE_NEW_BARK_RIVAL true
+set flag hgss:FLAG_HIDE_ELMS_LAB_OFFICER false
+warp hgss:MAP_NEW_BARK 684 394 up
++0 wild flee
+until idle
+${part('# back to the lab', '+0 press up\nuntil state player.zone "hgss:MAP_NEW_BARK_ELMS_LAB_1F"', '# north again').replace('until app naming 600\n', 'until app naming 600\n+30 screenshot thief-name\n')}`;
+/** The gatehouse, Violet City and its Pokémon Center, then Sprout Tower's door and first floor. */
+const VIOLET = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_ROUTE_31_VIOLET_GATEHOUSE 8 7 left
++0 wild flee
+until idle
+${part('# the gatehouse: the friend', '+0 press left', '# the edges of what').replace("# Violet City's", "+0 screenshot violet-city\n# Violet City's")}until idle
++0 screenshot violet-center-door
+`;
+const TOWER = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_VIOLET 487 236 up
++0 wild flee
+until idle
++0 screenshot sprout-tower
+${part('# Sprout Tower, first floor', '+0 press up\nuntil position 487 230', '+0 press up\nuntil position 15 21')}+0 screenshot sprout-tower-1f
 `;
 
 let page: Page;
@@ -98,6 +135,54 @@ test("the Canalave sailor, the boat to New Bark, and a battle on Route 29 in Pla
   expect(result.error).toBeUndefined();
   expect(result.ok).toBe(true);
   expect(errors).toEqual([]);
+});
+
+async function play(name: string, text: string, at: Record<string, () => Promise<void>> = {}) {
+  const result = await runReplay(pageDriver(page, SHOTS, test.info().project.name), text, {
+    registries,
+    name,
+    seed: 1,
+    repeat: false,
+    async beforeLine(line) {
+      if (line.action.type !== 'screenshot') return;
+      await at[line.action.name]?.();
+      await waitForScene(page);
+      // The field is drawn, read from the canvas: under load a phone screenshot can miss the WebGL frame and come out black.
+      if (line.action.name !== 'thief-name') expect((await mainCanvasStats(page)).litShare, line.action.name).toBeGreaterThan(0.02);
+    },
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.ok).toBe(true);
+  expect(errors).toEqual([]);
+}
+
+test("the police ask the thief's name on Platinum's naming screen: he has his own, Barry keeps his", async () => {
+  test.setTimeout(600_000);
+  await play('johto-naming.replay', NAMING, {
+    'thief-name': async () => {
+      const app = await page.evaluate(() => window.openSinnohApp!.game.app());
+      expect(app).toMatchObject({ app: 'naming', noIcon: true });
+      await expect(page.locator('.naming-icon')).toHaveCount(0);
+    },
+  });
+  expect(await page.evaluate(() => window.openSinnohApp!.game.state.names)).toMatchObject({ rival: 'Barry', extra: { 'hgss:rival': 'Soren' } });
+});
+
+test('Violet City: the gatehouse, the town and its Pokémon Center, and Sprout Tower', async () => {
+  test.setTimeout(600_000);
+  const zone = (id: string) => async () => expect(await page.evaluate(() => window.openSinnohApp!.game.state.player.zone)).toBe(id);
+  await play('johto-violet.replay', VIOLET, { 'violet-city': zone('hgss:MAP_VIOLET'), 'violet-center-door': zone('hgss:MAP_VIOLET') });
+  await play('johto-tower.replay', TOWER, { 'sprout-tower': zone('hgss:MAP_VIOLET'), 'sprout-tower-1f': zone('hgss:MAP_SPROUT_TOWER_1F') });
+});
+
+test('Dark Cave is dark around the player until Flash', async () => {
+  test.setTimeout(300_000);
+  const w = registries.zones.get('hgss:MAP_DARK_CAVE_ROUTE_31_SIDE')!.events.warps[0]!;
+  const dark = () => page.evaluate(() => window.openSinnohApp!.game.world.view().darkness);
+  await play('johto-cave.replay', `${START}warp hgss:MAP_DARK_CAVE_ROUTE_31_SIDE ${w.x} ${w.z - 1} up\n+0 wild flee\nuntil idle\n+0 screenshot dark-cave\n+0 field move 1 platinum:MOVE_FLASH\nadvance text\nuntil idle\n+0 screenshot dark-cave-flash\n`, {
+    'dark-cave': async () => expect(await dark()).toEqual({ radius: 32 }),
+    'dark-cave-flash': async () => expect(await dark()).toBeNull(),
+  });
 });
 
 test('without the add-on, Options › DATA shows no Johto row (the Fogbound Valley is there, muted)', async ({ browser }, info) => {

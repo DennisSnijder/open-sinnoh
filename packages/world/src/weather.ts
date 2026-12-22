@@ -1,5 +1,5 @@
 import { bySource, hasNumber, yearlyDayIndex, type Id } from '@opensinnoh/core';
-import { gameOf, type Registries, type Weather, type Zone } from '@opensinnoh/contracts';
+import { baseNs, type Registries, type Weather, type Zone } from '@opensinnoh/contracts';
 
 /**
  * The weather a map change sets (decomp FieldMapChange_UpdateGameData → FieldSystem_GetWeather,
@@ -25,12 +25,13 @@ export function weatherBySource(reg: Registries, value: number, ns: string): Wea
   return w;
 }
 
-/** The weather a map change into `zone` sets (by the zone's game's weather numbers). `flag(sourceIndex)` reads a flag by its source index. */
+/** The weather a map change into `zone` sets. `flag(sourceIndex)` reads a flag by its source index. */
 export function mapChangeWeather(reg: Registries, zone: Zone, date: () => string, flag: (sourceIndex: number) => boolean): Id {
   let weather = reg.weathers.get(zone.weather);
   if (!weather) throw new Error(`world: ${zone.id} has unknown weather ${zone.weather}`);
   if (weather.yearly || weather.pending?.includes('yearly')) weather = yearlyWeather(reg, weather, date);
-  const ns = gameOf(reg, zone.id).ns;
+  // By the weather's number in the base game, whose flags these are (an add-on's zone may have the base's weather).
+  const ns = baseNs(reg);
   if ((hasNumber(weather, WEATHER_FOG, ns) && flag(FLAG_DEFOG_ACTIVE)) || (hasNumber(weather, WEATHER_DARK_FLASH, ns) && flag(FLAG_FLASH_ACTIVE))) {
     return weatherBySource(reg, WEATHER_CLEAR, ns).id;
   }

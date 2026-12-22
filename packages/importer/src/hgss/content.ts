@@ -41,13 +41,13 @@ const STD_WHITED_OUT_TO_POKECENTER = 2013;
 /** GetMomSpawnId: spawn 1, the player's house (not a place a Sinnoh trainer blacks out to). */
 const MOM_SPAWN = 1;
 
-/** J1's zones (docs/research/johto-expansion.md §4): what a slice converts models for. */
-export const J1_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46)\b/;
-/** J1's outdoor zones: the overworld chunks around them show at their edges. */
-const J1_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30'];
+/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 and J2): what a slice converts models for. */
+export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F)(_|$)/;
+/** Its outdoor zones: the overworld chunks around them show at their edges. */
+const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET'];
 
 export interface HgssContentOptions {
-  /** Convert only J1's zones' models (and the overworld around them): what the headless tests need. */
+  /** Convert only the open zones' models (and the overworld around them): what the headless tests need. */
   slice?: boolean;
 }
 
@@ -144,7 +144,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
     names,
     headers,
     keep: (zi) => isJohto(headers[zi]!),
-    slice: options.slice ? { zones: (name) => J1_ZONES.test(name), around: J1_OUTDOORS } : null,
+    slice: options.slice ? { zones: (name) => OPEN_ZONES.test(name), around: OPEN_OUTDOORS } : null,
     zoneName: (h) => bankText(LOCATION_BANK, h.mapSection),
     // Platinum's backdrop of the same name (the scene is Platinum's), by HeartGold's BattleBg number.
     battleBackground: (h, zid) => {
