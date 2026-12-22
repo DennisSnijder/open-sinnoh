@@ -46,7 +46,7 @@ const WALK_TICKS: Record<string, number> = { slower: 32, slow: 16, normal: 8, fa
  */
 const UNEVEN_WALK_TICKS: Record<string, number> = { fast: 6, faster: 3 };
 /** WALK_ON_SPOT_<speed>: slow 16, normal 8, fast 4, faster 2. */
-const ON_SPOT_TICKS: Record<string, number> = { slow: 16, normal: 8, fast: 4, faster: 2 };
+const ON_SPOT_TICKS: Record<string, number> = { slower: 32, slow: 16, normal: 8, fast: 4, faster: 2 };
 /** RUN_<dir>: 4 u/frame, 4 frames (MovementAction_RunNorth_Step0). */
 export const RUN_TICKS = 4;
 export const WALK_NORMAL_TICKS = 8;
@@ -77,7 +77,7 @@ export function parseAction(op: string): Action | null {
   if (m) return { kind: 'walk', dir: DIRS[m[2]!]!, ticks: UNEVEN_WALK_TICKS[m[1]!]!, anim: 'walk' };
   m = /^run_(north|south|west|east)$/.exec(op);
   if (m) return { kind: 'walk', dir: DIRS[m[1]!]!, ticks: RUN_TICKS, anim: 'run' };
-  m = /^walk_on_spot_(slow|normal|fast|faster)_(north|south|west|east)$/.exec(op);
+  m = /^walk_on_spot_(slower|slow|normal|fast|faster)_(north|south|west|east)$/.exec(op);
   if (m) return { kind: 'onspot', dir: DIRS[m[2]!]!, ticks: ON_SPOT_TICKS[m[1]!]! };
   m = /^face_(north|south|west|east)$/.exec(op);
   if (m) return { kind: 'face', dir: DIRS[m[1]!]! };

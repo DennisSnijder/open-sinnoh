@@ -1227,15 +1227,23 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Johto starts where a Sinnoh trainer joins it** (J1, decision 6): the first trip sets HeartGold's story as a new
   trainer's on the way to Route 29 (HeartGold's new game script, the start menu's unlocks, the Pokégear, Mom's, the
   town's and Elm's first scenes); Route 30's battle demonstration is over (Joey on the road), since a champion needs
-  none and Route 30's trainers are J1's; Mr. Pokémon's errand waits (his door has a note). Elm gives one of the three
-  partners at the band (45) to the party; with a full party he keeps it until there is room (no PC hand-off yet).
-- **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (Route
-  30 north to Route 31, the Route 46 gatehouse) says the way is not open and steps the player back; Mr. Pokémon's
-  house's warp is patched out, a note on its door instead. Cherrygrove's guide and the Apricorn Box scene play as
-  decoded.
+  none and Route 30's trainers are J1's. Elm gives one of the three partners at the band (45) to the party; with a full
+  party he keeps it until there is room (no PC hand-off yet).
+- **Elm's errand is HeartGold's own story, cut where it is a beginner's** (J2): its scenes run as decoded; Oak's part,
+  the phone calls (on the Pokétch) and the close are the expansion's. A save made at J1 is called by Elm where it stands
+  in Johto, so a new milestone never needs a new trip.
+- **Another game's rival has his own name** (J2, decision 7): `name_rival` and the rival buffers of an `hgss:` script use
+  `names.extra['hgss:rival']`. Reading it before it is given throws, rather than showing Barry's; the story's gate (Route
+  30 north opens after the police scene) makes that impossible in play. The naming screen shows no face for him.
+- **A battle HeartGold lets the player lose is lost as there** (J2): after the Cherrygrove rival's the party is healed and
+  the scene goes on, no blackout.
+- **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (Violet's
+  south, the gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
+  closed building's warp is moved off its door (the others keep their numbers), with a note there: Violet's Gym since
+  J2. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
-  (`swaps`), then raised so their best stands at the band (45 with no Johto badge, +2 a badge to 60), the others
-  keeping their distance below; wild tables of its namespace from the band − 5, each kind keeping its spread. Prize
+  (`swaps`), then raised (a swapped party lowered too) so their best stands at the band (45 with no Johto badge, +2 a
+  badge to 60), the others keeping their distance below; wild tables of its namespace from the band − 5, each kind keeping its spread. Prize
   money follows the levels. Without the record nothing changes: Platinum's battles never read it.
 
 ## Testing

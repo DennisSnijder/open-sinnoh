@@ -24,7 +24,7 @@
     {"id": "johto:Text_GotTotodile", "text": "{var 0} received TOTODILE!"},
     {"id": "johto:Text_ElmAfterPartner", "text": "It already looks happy with you!\nI knew it would."},
     {"id": "johto:Text_ElmErrand", "text": "There’s an errand I’d love your\nhelp with, too.{clear}A friend of mine, Mr. Pokémon,\nlives up north past Cherrygrove.{clear}He says he’s found something\nremarkable."},
-    {"id": "johto:Text_ElmErrandLater", "text": "But he’s away on a trip just now.\nI’ll let you know when he’s back.{clear}Until then, enjoy Johto!\nRoute 29 is just west of here."},
+    {"id": "johto:Text_ElmErrandGo", "text": "Would you visit him for me and\nsee what it is?{clear}Take Route 29 west to Cherrygrove,\nthen Route 30 north."},
     {"id": "johto:Text_ElmNoneYet", "text": "Can’t decide? I understand.\nTake your time and talk to me again."},
     {"id": "johto:Text_FriendHello", "text": "Oh, hi! You came on that big ship,\ndidn’t you? I saw it from my house!"},
     {"id": "johto:Text_FriendSinnoh", "text": "You’re from Sinnoh? Wow...\nI’ve never been that far away!{clear}My Marill and I want to travel\nlike that someday."},
@@ -35,7 +35,21 @@
     {"id": "johto:Text_MomPartner", "text": "A Pokémon from the professor!\nTake good care of each other."},
     {"id": "johto:Text_MomAgain", "text": "Don’t push yourself too hard.\nEven Champions need their rest."},
     {"id": "johto:Text_RoadClosed", "text": "The way ahead isn’t open yet.\nPerhaps another time..."},
-    {"id": "johto:Text_MrPokemonAway", "text": "There’s a note on the door.{clear}“Gone on a trip. Back soon!\n- Mr. Pokémon”"}
+    {"id": "johto:Text_MrPokemonAway", "text": "There’s a note on the door.{clear}“Gone on a trip. Back soon!\n- Mr. Pokémon”"},
+    {"id": "johto:Text_Route30ElmFirst", "text": "Professor Elm is waiting for you\nin New Bark Town. Best see him first."},
+    {"id": "johto:Text_Route30ErrandFirst", "text": "There’s still the errand for\nProfessor Elm. Best finish it first."},
+    {"id": "johto:Text_VioletGymDoor", "text": "The door is locked.\nThere’s a note from the Gym.{clear}“Our Leader is out training with\nhis birds. Please come back later.”"},
+    {"id": "johto:Text_CallElmBack", "text": "The Pokétch is ringing.\nIt’s a call from Professor Elm!{clear}“{var 0}? Good news!\nMr. Pokémon is back from his trip.”"},
+    {"id": "johto:Text_CallElmErrand", "text": "“Could you visit him and see what\nhe’s found? I’m so curious!”{clear}“His house is on Route 30, past\nCherrygrove. Thank you!”"},
+    {"id": "johto:Text_CallElmPanic", "text": "The Pokétch is ringing.\nIt’s a call from Professor Elm!{clear}“{var 0}? It’s awful!\nI don’t know where to begin...”{clear}“Someone broke into the lab!\nPlease, come back right away!”"},
+    {"id": "johto:Text_OakHello", "text": "Good day! I’m Oak.\nI study Pokémon over in Kanto.{clear}And you must be {var 0}, the\nChampion of Sinnoh!{clear}Rowan told me about you.\nHe and I are old friends."},
+    {"id": "johto:Text_OakPokemon", "text": "Let me look at your partner...\nYes, one of Elm’s, isn’t it?{clear}You’ve only just met, and it\nalready trusts you. Wonderful!"},
+    {"id": "johto:Text_OakPokedex", "text": "I’d offer you a Pokédex, but I see\nRowan has beaten me to it.{clear}Then let me give you some advice.\nTake your time in Johto.{clear}The old towns here remember a lot\nabout people and Pokémon."},
+    {"id": "johto:Text_OakBye", "text": "Now, I’m expected in Goldenrod.\nThey’ve put me on the radio!{clear}I’m sure we’ll meet again,\n{var 0}. Safe travels!"},
+    {"id": "hgss:msg_0543_T20R0101_00036", "text": "Professor Elm: And you met Oak, too?\nWhat a day you’ve had!{clear}{var 0}, since you’re here, why\nnot see more of Johto?{clear}The Gym Leaders would love to face\na Champion from far away.{clear}The nearest is in Violet City,\nnorth of Route 30.{clear}"},
+    {"id": "hgss:msg_0543_T20R0101_00037", "text": "Professor Elm: And you met Oak, too?\nWhat a day you’ve had!{clear}{var 0}, since you’re here, why\nnot see more of Johto?{clear}The Gym Leaders would love to face\na Champion from far away.{clear}The nearest is in Violet City,\nnorth of Route 30.{clear}"},
+    {"id": "hgss:msg_0543_T20R0101_00038", "text": "And {var 0}, if you see that\nboy again, please be careful.{clear}I just hope the Pokémon he took\nis all right.{clear}"},
+    {"id": "hgss:msg_0543_T20R0101_00039", "text": "And {var 0}, if you see that\nboy again, please be careful.{clear}I just hope the Pokémon he took\nis all right.{clear}"}
   ],
   "flags": [
     {"id": "johto:FLAG_HIDE_CANALAVE_SAILOR", "initial": true, "scope": "saved"},
@@ -45,12 +59,15 @@
   ],
   "vars": [
     {"id": "johto:VAR_JOHTO", "initial": 0, "scope": "saved"},
+    {"id": "johto:VAR_ROUTE_30_NORTH", "initial": 0, "scope": "saved"},
     {"id": "johto:VAR_EDGE", "initial": 0, "scope": "map"}
   ],
   "movements": [
-    {"id": "johto:MV_StepSouth", "steps": [{"op": "walk_normal_south", "count": 1}]}
+    {"id": "johto:MV_StepSouth", "steps": [{"op": "walk_normal_south", "count": 1}]},
+    {"id": "johto:MV_StepNorth", "steps": [{"op": "walk_normal_north", "count": 1}]},
+    {"id": "johto:MV_StepEast", "steps": [{"op": "walk_normal_east", "count": 1}]}
   ],
   "levelRules": [
-    {"id": "johto:LEVELS", "ns": "hgss", "badges": ["hgss:BADGE_ZEPHYR", "hgss:BADGE_HIVE", "hgss:BADGE_PLAIN", "hgss:BADGE_FOG", "hgss:BADGE_STORM", "hgss:BADGE_MINERAL", "hgss:BADGE_GLACIER", "hgss:BADGE_RISING"], "bands": [45, 47, 49, 51, 53, 55, 57, 59, 60], "wildBelow": 5}
+    {"id": "johto:LEVELS", "ns": "hgss", "badges": ["hgss:BADGE_ZEPHYR", "hgss:BADGE_HIVE", "hgss:BADGE_PLAIN", "hgss:BADGE_FOG", "hgss:BADGE_STORM", "hgss:BADGE_MINERAL", "hgss:BADGE_GLACIER", "hgss:BADGE_RISING"], "bands": [45, 47, 49, 51, 53, 55, 57, 59, 60], "wildBelow": 5, "swaps": {"hgss:TRAINER_PASSERBY_BOY": "hgss:TRAINER_RIVAL_SILVER_19", "hgss:TRAINER_PASSERBY_BOY_2": "hgss:TRAINER_RIVAL_SILVER_20", "hgss:TRAINER_PASSERBY_BOY_3": "hgss:TRAINER_RIVAL_SILVER_21", "hgss:TRAINER_BUG_CATCHER_WADE": "hgss:TRAINER_BUG_CATCHER_WADE_2"}}
   ]
 }

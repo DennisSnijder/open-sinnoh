@@ -1,0 +1,27 @@
+# Johto J2 (docs/research/johto-expansion.md): the Cherrygrove rival battle lost. HeartGold lets it be lost: the party is
+# healed and the scene goes on as if won (no blackout). Totodile: he has the Grass starter.
+party 0 platinum:SPECIES_MAGIKARP 50 platinum:MOVE_SPLASH
+set flag platinum:FLAG_GAME_COMPLETED true
+set var johto:VAR_JOHTO 3
+set var hgss:VAR_PLAYER_STARTER 158
+set var hgss:VAR_SCENE_ROUTE_30_OW 3
+set var hgss:VAR_SCENE_CHERRYGROVE_CITY_OW 3
+set var hgss:VAR_SCENE_ELMS_LAB 3
+set flag hgss:FLAG_HIDE_CHERRYGROVE_RIVAL false
+set money 10000
+warp hgss:MAP_CHERRYGROVE 573 399 right
++0 wild flee
+until idle
++0 press right
+until message 1200
++0 release right
+advance text 3000
+battle auto move 1 18000
++0 assert battle trainer hgss:TRAINER_PASSERBY_BOY lost
+advance text 12000
+until idle 6000
++0 assert map hgss:MAP_CHERRYGROVE
++0 assert state party[0].status "none"
++0 assert var hgss:VAR_SCENE_CHERRYGROVE_CITY_OW 4
++0 reload
+until idle

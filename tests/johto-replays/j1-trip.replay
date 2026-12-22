@@ -70,7 +70,7 @@ advance text
 until idle
 +0 assert party 2 platinum:SPECIES_CYNDAQUIL
 +0 assert var hgss:VAR_PLAYER_STARTER 155
-+0 assert var johto:VAR_JOHTO 2
++0 assert var johto:VAR_JOHTO 3
 +0 reload
 # out of the lab, west to Route 29
 +0 press left
@@ -466,7 +466,7 @@ until idle
 +1 press up
 until message 300
 +0 release up
-+0 assert text johto:Text_RoadClosed 0
++0 assert text johto:Text_Route30ErrandFirst 0
 advance message
 until idle
 +0 assert position hgss:MAP_ROUTE_30 551 289

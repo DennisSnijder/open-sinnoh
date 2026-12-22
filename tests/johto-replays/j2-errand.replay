@@ -1,0 +1,774 @@
+from j1-trip.replay
+# Johto J2 (docs/research/johto-expansion.md): from J1's end, Elm's errand to Mr. Pokémon (Oak, the Mystery Egg), the
+# rival in Cherrygrove, his name for the police, then Route 31, Violet City and Sprout Tower to its top.
++0 wild flee
+# back to Johto with the sailor
++1 press right
++2 release right
+until idle
++1 press a
++1 release a
+until yesno 600
++1 press a
++1 release a
+advance text
+until idle 3000
+# along Route 29 and through Cherrygrove to Mr. Pokémon's house on Route 30
++0 press left
+until position 686 400 600
++0 release left
+until idle
++0 press up
+until position 686 398 600
++0 release up
+until idle
++0 press left
+until position 652 398 600
++0 release left
+until idle
++0 press down
+until position 652 410 600
++0 release down
+until idle
++0 press left
+until position 642 410 600
++0 release left
+until idle
++0 press down
+until position 642 411 600
++0 release down
+until idle
++0 press left
+until position 633 411 600
++0 release left
+until idle
++0 press up
+until position 633 402 600
++0 release up
+until idle
++0 press right
+until position 638 402 600
++0 release right
+until idle
++0 press up
+until position 638 396 600
++0 release up
+until idle
++0 press left
+until position 614 396 600
++0 release left
+until idle
++0 press up
+until position 614 394 600
++0 release up
+until idle
++0 press left
+until position 604 394 600
++0 release left
+until idle
++0 press down
+until position 604 399 600
++0 release down
+until idle
++0 press left
+until position 565 399 600
++0 release left
+until idle
++0 press left
+until position 562 399 600
++0 release left
+until idle
++0 press up
+until position 562 392 600
++0 release up
+until idle
++0 press left
+until position 550 392 600
++0 release left
+until idle
++0 press up
+until position 550 374 600
++0 release up
+until idle
++0 press right
+until position 560 374 600
++0 release right
+until idle
++0 press up
+until position 560 329 600
++0 release up
+until idle
++0 press right
+until position 568 329 600
++0 release right
+until idle
++0 press up
+until position 568 311 600
++0 release up
+until idle
++0 press right
+until position 571 311 600
++0 release right
+until idle
++0 press up
+until position 571 303 600
++0 release up
+until idle
++0 press left
+until position 568 303 600
++0 release left
+until idle
++0 press up
+until position 568 295 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_ROUTE_30_MR_POKEMON_HOUSE" 600
++0 release up
+# HeartGold's meeting: the Mystery Egg, a rest, and Oak's part rewritten for a Champion
+until message 3000
+advance text 6000
+until idle 600
++0 assert var hgss:VAR_SCENE_ELMS_LAB 3
++0 reload
+# outside, Elm calls
++0 press left
+until position 4 6 600
++0 release left
+until idle
++0 press down
+until position 4 9 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ROUTE_30" 600
++0 release down
+until message 600
++0 assert text johto:Text_CallElmPanic 0
+advance text 3000
+until idle 600
++0 assert var hgss:VAR_SCENE_ROUTE_30_OW 3
+# Cherrygrove: the boy who stole the starter strong against Elm's partner, at the band (HeartGold's scene)
++0 press down
+until position 568 305 600
++0 release down
+until idle
++0 press right
+until position 571 305 600
++0 release right
+until idle
++0 press down
+until position 571 314 600
++0 release down
+until idle
++0 press left
+until position 567 314 600
++0 release left
+until idle
++0 press down
+until position 567 336 600
++0 release down
+until idle
++0 press left
+until position 554 336 600
++0 release left
+until idle
++0 press down
+until position 554 339 600
++0 release down
+until idle
++0 press left
+until position 550 339 600
++0 release left
+until idle
++0 press down
+until position 550 395 600
++0 release down
+until idle
++0 press right
+until position 565 395 600
++0 release right
+until idle
++0 press down
+until position 565 399 600
++0 release down
+until idle
++0 press right
+until position 574 399 600
++0 release right
+until idle
++0 press right
+until message 1200
++0 release right
+advance text 3000
+until battle 3000
+battle auto 20000
+advance text 12000
+until idle 6000
++0 assert battle trainer hgss:TRAINER_PASSERBY_BOY_3 won
++0 assert var hgss:VAR_SCENE_CHERRYGROVE_CITY_OW 4
++0 reload
+# back to the lab: the police, the friend's word, and the thief's name (HeartGold's scene)
++0 press right
+until position 587 398 600
++0 release right
+until idle
++0 press down
+until position 587 403 600
++0 release down
+until idle
++0 press right
+until position 610 403 600
++0 release right
+until idle
++0 press down
+until position 610 408 600
++0 release down
+until idle
++0 press right
+until position 633 408 600
++0 release right
+until idle
++0 press up
+until position 633 402 600
++0 release up
+until idle
++0 press right
+until position 677 402 600
++0 release right
+until idle
++0 press up
+until position 677 396 600
++0 release up
+until idle
++0 press right
+until position 684 396 600
++0 release right
+until idle
++0 press up
+until position 684 394 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_NEW_BARK_ELMS_LAB_1F" 600
++0 release up
+until message 3000
+advance text 6000
+until app naming 600
++1 tap type:Soren
++1 tap ok
+until yesno 600
++0 assert state names {"player":"Lucas","rival":"Barry","extra":{"hgss:rival":"Soren"}}
++1 press a
++1 release a
+advance text 12000
+until idle 3000
++0 assert var johto:VAR_JOHTO 4
++0 assert var hgss:VAR_SCENE_ELMS_LAB 4
++0 assert var hgss:VAR_SCENE_ROUTE_30_PHONE_CALL 0
++0 assert var hgss:VAR_UNK_408B 0
++0 reload
+# north again: Route 30 is open to Route 31
++0 press down
+until position 4 13 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_NEW_BARK" 600
++0 release down
+until idle 600
++0 press down
+until position 684 398 600
++0 release down
+until idle
++0 press left
+until position 652 398 600
++0 release left
+until idle
++0 press down
+until position 652 410 600
++0 release down
+until idle
++0 press left
+until position 642 410 600
++0 release left
+until idle
++0 press down
+until position 642 411 600
++0 release down
+until idle
++0 press left
+until position 633 411 600
++0 release left
+until idle
++0 press up
+until position 633 402 600
++0 release up
+until idle
++0 press right
+until position 638 402 600
++0 release right
+until idle
++0 press up
+until position 638 396 600
++0 release up
+until idle
++0 press left
+until position 614 396 600
++0 release left
+until idle
++0 press up
+until position 614 394 600
++0 release up
+until idle
++0 press left
+until position 604 394 600
++0 release left
+until idle
++0 press down
+until position 604 399 600
++0 release down
+until idle
++0 press left
+until position 565 399 600
++0 release left
+until idle
++0 press left
+until position 562 399 600
++0 release left
+until idle
++0 press up
+until position 562 392 600
++0 release up
+until idle
++0 press left
+until position 550 392 600
++0 release left
+until idle
++0 press up
+until position 550 374 600
++0 release up
+until idle
++0 press right
+until position 559 374 600
++0 release right
+until idle
++0 press up
+until position 559 337 600
++0 release up
+until idle
++0 press left
+until position 552 337 600
++0 release left
+until idle
++0 press up
+until position 552 334 600
++0 release up
+until idle
++0 press up
+until position 552 327 600
++0 release up
+until idle
++0 press left
+until position 549 327 600
++0 release left
+until idle
++0 press up
+until position 549 324 600
++0 release up
+until idle
++0 press right
+until position 550 324 600
++0 release right
+until idle
++0 press up
+until position 550 315 600
++0 release up
+until idle
++0 press left
+until position 548 315 600
++0 release left
+until idle
++0 press up
+until position 548 307 600
++0 release up
+until idle
++0 press left
+until position 547 307 600
++0 release left
+until idle
++0 press up
+until position 547 302 600
++0 release up
+until idle
++0 press right
+until position 553 302 600
++0 release right
+until idle
++0 press up
+until position 553 290 600
++0 release up
+until idle
++0 press left
+until position 551 290 600
++0 release left
+until idle
++0 press up
+until position 551 285 600
++0 release up
+until idle
++0 assert map hgss:MAP_ROUTE_31
+# Route 31: Bug Catcher Wade, at the band
++0 press up
+until position 551 282 600
++0 release up
+until idle
++0 press right
+until position 563 282 600
++0 release right
+until idle
++0 press up
+until position 563 274 600
++0 release up
+until idle
++0 press left
+until position 541 274 600
++0 release left
+until idle
++0 press down
+until position 541 278 600
++0 release down
+until idle
++0 press left
+until position 540 278 600
++0 release left
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_BUG_CATCHER_WADE won
++0 press left
+until position 524 278 600
++0 release left
+until idle
++0 press up
+until position 524 270 600
++0 release up
+until idle
++0 press left
+until position 519 270 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_ROUTE_31_VIOLET_GATEHOUSE" 600
++0 release left
+until idle 600
++0 reload
+# the gatehouse: the friend and the Vs. Recorder (HeartGold's scene)
++0 press left
+until position 5 7 600
++0 release left
+until message 1200
+advance text 6000
+until idle 1200
++0 press left
+until position 2 7 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_VIOLET" 600
++0 release left
+until idle 600
+# Violet City's Pokémon Center: its nurse heals the party
++0 press left
+until position 503 269 600
++0 release left
+until idle
++0 press down
+until position 503 273 600
++0 release down
+until idle
++0 press left
+until position 497 273 600
++0 release left
+until idle
++0 press up
+until position 497 272 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_VIOLET_POKECENTER_1F" 600
++0 release up
+until idle 600
++1 press up
+until position 8 13 600
++0 release up
+until idle
++1 press a
++1 release a
+advance text 600
+until yesno 60
++1 press a
++1 release a
+advance text 3000
+until idle 600
++1 press down
+until state player.zone "hgss:MAP_VIOLET" 600
++0 release down
+until idle 600
++0 reload
+# the edges of what is open: the Gym's door, the walk south to Route 32, the gatehouse to Route 36
++0 press left
+until position 489 272 600
++0 release left
+until idle
++0 press up
+until position 489 258 600
++0 release up
+until idle
++0 press left
+until position 479 258 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
++0 assert text johto:Text_VioletGymDoor 0
+advance message
+until idle
++0 press left
+until position 469 258 600
++0 release left
+until idle
++0 press down
+until position 469 278 600
++0 release down
+until idle
++0 press right
+until position 471 278 600
++0 release right
+until idle
++0 press down
+until position 471 282 600
++0 release down
+until idle
++0 press down
+until message 300
++0 release down
++0 assert text johto:Text_RoadClosed 0
+advance message
+until idle
++0 assert position hgss:MAP_VIOLET 471 283
++0 press up
+until position 471 274 600
++0 release up
+until idle
++0 press left
+until position 466 274 600
++0 release left
+until idle
++0 press up
+until position 466 247 600
++0 release up
+until idle
++0 press left
+until position 455 247 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_VIOLET_ROUTE_36_GATEHOUSE" 600
++0 release left
+until idle 600
++0 press left
+until message 300
++0 release left
++0 assert text johto:Text_RoadClosed 0
+advance message
+until idle
++0 assert position hgss:MAP_VIOLET_ROUTE_36_GATEHOUSE 4 7
++0 press right
+until state player.zone "hgss:MAP_VIOLET" 600
++0 release right
+until idle 600
+# Sprout Tower, first floor
++0 press right
+until position 467 246 600
++0 release right
+until idle
++0 press down
+until position 467 258 600
++0 release down
+until idle
++0 press right
+until position 487 258 600
++0 release right
+until idle
++0 press up
+until position 487 236 600
++0 release up
+until idle
++0 press up
+until position 487 230 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_SPROUT_TOWER_1F" 600
++0 release up
+until idle 600
++0 press up
+until position 15 21 600
++0 release up
+until idle
++0 press left
+until position 10 21 600
++0 release left
+until idle
++0 press up
+until position 10 16 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_SPROUT_TOWER_2F" 600
++0 release up
+until idle 600
+# the second floor: Sage Nico, and down the east stairs
++0 press up
+until position 11 13 600
++0 release up
+until idle
++0 press right
+until position 18 13 600
++0 release right
+until idle
++0 press down
+until position 18 15 600
++0 release down
+until idle
++0 press right
+until position 20 15 600
++0 release right
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_SAGE_NICO won
++0 press right
+until position 24 15 600
++0 release right
+until idle
++0 press up
+until position 24 10 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_SPROUT_TOWER_1F" 600
++0 release up
+until idle 600
+# the first floor's gallery: Sage Chow, and up the west stairs
++0 press left
+until position 6 9 600
++0 release left
+until idle
++0 press down
+until position 6 10 600
++0 release down
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_SAGE_CHOW won
++0 press down
+until position 6 14 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_SPROUT_TOWER_2F" 600
++0 release down
+until idle 600
+# the second floor's gallery: Sage Edmond, and up to the third
++0 press down
+until position 6 28 600
++0 release down
+until idle
++0 press right
+until position 12 28 600
++0 release right
+until idle
++0 press up
+until position 12 27 600
++0 release up
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_SAGE_EDMOND won
++0 press down
+until position 12 28 600
++0 release down
+until idle
++0 press right
+until position 14 28 600
++0 release right
+until idle
++0 press right
+until position 15 28 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_SPROUT_TOWER_3F" 600
++0 release up
+until idle 600
++0 reload
+# the third floor: Sages Jin and Neal
++0 press up
+until position 15 25 600
++0 release up
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_SAGE_JIN won
++0 press up
+until position 15 22 600
++0 release up
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_SAGE_NEAL won
+# the rival and the Elder: his name in HeartGold's text, Barry's in Platinum's untouched
++0 press up
+until position 15 20 600
++0 release up
+until idle
++0 press left
+until position 13 20 600
++0 release left
+until idle
++0 press up
+until position 13 17 600
++0 release up
+until message 3000
++0 assert text hgss:msg_0056_D15R0103_00000 0
+advance message 6000
+until message 1200
++0 assert text hgss:msg_0056_D15R0103_00001 0 0=Soren
+advance text 6000
+until idle 1200
++0 press up
+until position 13 10 600
++0 release up
+until idle
++0 press left
+until position 12 10 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 3000
+battle auto 9000
+advance text 6000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_ELDER_LI won
++0 reload
+until idle

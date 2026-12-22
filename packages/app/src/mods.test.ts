@@ -21,9 +21,9 @@ describe('mods', () => {
       ['platinum-demo', 'platinum', 'original'],
     ]);
     const [valley, johto, demo] = BUNDLED_MODS as [PackData, PackData, PackData];
-    // Johto: the add-on's content made playable; its own labels, and patches into Platinum's and the add-on's zones.
+    // Johto: the add-on's content made playable; its own labels and one of HeartGold's, and patches into Platinum's and the add-on's zones.
     expect(johto.manifest.dependencies).toEqual({ platinum: '^0.1.0', hgss: '^1.1.0' });
-    expect(Object.keys(johto.scripts.labels).every((l) => l.startsWith('johto:'))).toBe(true);
+    expect(Object.keys(johto.scripts.labels).filter((l) => !l.startsWith('johto:'))).toEqual(['hgss:scr_seq_R30R0201/off_2e8']); // Oak's part at Mr. Pokémon's house
     expect(johto.patches.map((p) => p.id)).toContain('platinum:MAP_HEADER_CANALAVE_CITY');
     expect(Object.keys(demo.scripts.labels)).toEqual(['platinum:TwinleafTown_Collector']);
     expect(demo.patches.map((p) => p.id)).toEqual(['platinum:SPECIES_CHIMCHAR', 'platinum:SPECIES_PIPLUP']);

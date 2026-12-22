@@ -2,7 +2,7 @@
 # last one entered (HeartGold's heal table, the add-on's blackout spawns), where HeartGold's nurse heals the party.
 party 0 platinum:SPECIES_MAGIKARP 50 platinum:MOVE_SPLASH
 set flag platinum:FLAG_GAME_COMPLETED true
-set var johto:VAR_JOHTO 2
+set var johto:VAR_JOHTO 3
 set var hgss:VAR_SCENE_CHERRYGROVE_CITY_OW 2
 set var hgss:VAR_SCENE_ROUTE_30_OW 1
 set money 10000
