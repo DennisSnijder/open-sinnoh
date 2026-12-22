@@ -14,7 +14,7 @@ export function soakSuite(facilities: SoakFacility[]): void {
     it(`${facility}: seeds ${SEEDS.join(', ')} play to the end`, () => {
       for (const seed of SEEDS) {
         const result = playSoak(world, soakCase(world, facility, seed));
-        expect(['won', 'lost', 'draw', 'turn-cap']).toContain(result.outcome);
+        expect(['won', 'lost', 'draw', 'turn-cap', 'fled', 'enemy-fled', 'caught']).toContain(result.outcome);
       }
     });
   }

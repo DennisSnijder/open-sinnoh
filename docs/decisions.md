@@ -1285,9 +1285,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Long ROM work is spread over files;** vitest runs files in parallel and tests in a file in order.
 - **`pnpm flaky`** repeats a test in fresh processes, without retries, to measure a pass rate.
 - **The battle soak** (`tests/battle-soak.ts`) plays whole battles through the real controller and trainer AI: the
-  Frontier facilities' own party generation on many seeds and late-game trainers, against a seeded player policy that
+  Frontier facilities' own party generation on many seeds, late-game trainers, and random parties of any species, move,
+  ability and held item (`any-*`: wild, double, two trainers, with a partner), against a seeded player policy that
   answers every prompt the card can (the trainer AI's pick for the player's battler, refused moves, switches, sheets,
-  items, run). Two ROM test files play a few fixed seeds; `tools/battle-soak.ts` runs thousands over worker processes
+  items, run). Three ROM test files play a few fixed seeds; `tools/battle-soak.ts` runs thousands over worker processes
   and groups the findings (errors and hangs) by message with their seeds.
 - **Specs hold under a full-suite load** (ten workers on software GL, where a frame can take seconds): waits count drawn
   frames or wait for the state or event itself, never wall time; speed checks measure the ticks the loop asks for (run

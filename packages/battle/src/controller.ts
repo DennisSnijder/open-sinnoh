@@ -209,7 +209,9 @@ interface Side {
 interface Team {
   party: Pokemon[];
   sims: (SimMon | null)[];
+  /** The party slot out; -1 while the battler stands empty, its fainted Pokémon revived (`emptySlot`). */
   active: number;
+  empty?: SimMon;
 }
 
 /** What an AI battler does this turn, decided before the turn runs (the DS's command phase); `target` a battler id. */
@@ -589,7 +591,8 @@ class BattleController implements Battle {
    * Type 19's owner map on the one enemy sim side (sim/trainer-pair.proof.test.ts): each member's trainer (battler
    * 1's or 3's) for the owner-aware moves (`simOwners`); a fainted battler whose trainer has no reserve is not
    * flagged for a replacement although the other trainer has some (the slot stays empty; decomp: the replacement
-   * scans the battler's own party); Roar and Whirlwind drag a member of the dragged-out battler's trainer.
+   * scans the battler's own party); Roar and Whirlwind drag a member of the dragged-out battler's trainer. Baton Pass,
+   * U-turn, Healing Wish and the like look for a reserve of the user's trainer only (`canSwitch`).
    */
   private ownerAdapter(): void {
     const side = this.sim.p2;
@@ -600,6 +603,15 @@ class BattleController implements Battle {
     sim.checkFainted = () => {
       checkFainted();
       for (const p of side.active as SimMon[]) if (p?.fainted && !reserve(simOwners.get(p)!).length) p.switchFlag = false;
+    };
+    const canSwitch = this.sim.canSwitch.bind(this.sim);
+    this.sim.canSwitch = (s) => {
+      if (s !== side) return canSwitch(s);
+      // During a move: the one it switches (Roar's target, else the user). Before a switch request: the flagged ones.
+      const { activeMove, activePokemon, activeTarget } = this.sim;
+      const asked = activeMove ? [activeMove.forceSwitch ? activeTarget! : activePokemon!] : side.active.filter((p) => p?.switchFlag);
+      if (!asked.length) return canSwitch(s);
+      return asked.reduce((n, p) => n + reserve(simOwners.get(p)!).length, 0);
     };
     const actions = this.sim.actions as unknown as { dragIn(s: unknown, pos: number): boolean; switchIn(p: SimMon, pos: number, effect: null, dragged: boolean): boolean };
     const dragIn = actions.dragIn.bind(actions);
@@ -618,6 +630,7 @@ class BattleController implements Battle {
   private playerOut(): number[] {
     return this.playerBattlers()
       .map((b) => this.teams[b]!.active)
+      .filter((i) => i >= 0)
       .filter((i) => !this.own.sims[i] || this.own.sims[i]!.hp > 0);
   }
 
@@ -933,7 +946,9 @@ class BattleController implements Battle {
     // The sheets show the battle's own party: HP, status and PP as the sim has them now.
     this.own.sims.forEach((sm, i) => sm && this.pullSim(this.own, i));
     const party = structuredClone(this.party);
-    const active = this.teams[this.actor]!.active;
+    // An empty battler (`emptySlot`) has no slot: one past the party (the DS's 6).
+    const out = this.teams[this.actor]!.active;
+    const active = out < 0 ? party.length : out;
     if (p.kind === 'party') {
       // A double the player commands alone: the other battler's Pokémon is in battle, and the first command's pick
       // already chosen (decomp partnerPokemonPartySlot, doubleBattleFirstSelectedPartySlot).
@@ -1767,32 +1782,23 @@ class BattleController implements Battle {
   }
 
   /**
-   * The moves the sim's request offers battler `b` this turn (its active request; absent while none waits). The
-   * request is made at the end of the last turn, while a pass or escape slot added for that turn was still there
-   * (`addPass`; a roamer's escape fails when it is trapped): that slot is gone now and is left out.
-   */
-  private offered(b: number): { id: string }[] | undefined {
-    const request = this.sim[this.simSideOf(b)]!.activeRequest as { active?: ({ moves: { id: string }[] } | null)[] } | null;
-    return request?.active?.[this.simPos(b)]?.moves.filter((m) => m.id !== PASS_MOVE && m.id !== ESCAPE_MOVE);
-  }
-
-  /**
    * No move can be used (decomp BattleSystem_CheckInvalidMoves STRUGGLING_ALL: none with PP, or every one with PP
    * refused by Disable, Encore, Taunt, Torment, Imprison, Gravity, Heal Block or a Choice item): any move choice
    * struggles. The battler still gets its command (the bag, the party, run); FIGHT struggles. From the sim's own move
    * list, not the request's: the request hides a foe's Imprison until its move is revealed (the DS knows it).
    */
   private struggling(b: number): boolean {
-    return this.activeSim(this.teams[b]!).getMoves().length === 0;
+    return !this.locked(b) && this.activeSim(this.teams[b]!).getMoves().length === 0;
   }
 
   /**
    * A battler that must struggle answers the request's move 1, which the sim turns into Struggle. The request may still
-   * offer its moves (a hidden Imprison): in doubles the sim then checks that move's target first, so it gets one.
+   * offer its moves (a hidden Imprison): in doubles the sim then checks that move's target first, so it gets one. The
+   * moves as the sim checks them now, not the request it sent at the last turn's end: that one still has the slot
+   * added for a turn spent on an item (`addPass`).
    */
   private struggleChoice(b: number): string {
-    const first = this.offered(b)?.[0] as { id: string; target?: string } | undefined;
-    if (!first) throw new Error(`battle: battler ${b} has no move request`);
+    const first = this.activeSim(this.teams[b]!).getMoveRequestData().moves[0]!;
     const targets = first.id === 'struggle' ? null : this.targets(this.battlers[b]!, first);
     return targets ? `move 1 ${this.simTarget(b, targets[0] ?? b ^ 2)}` : 'move 1';
   }
@@ -1820,14 +1826,12 @@ class BattleController implements Battle {
   }
 
   /**
-   * The battler's Pokémon must use one move (the sim's request offers only it, as move 1, while it knows more): a
-   * move it is locked into (Outrage, Uproar, Bide, a recharge, a charged second turn). Struggle is not one: a battler
-   * with no usable move still chooses its command.
+   * The battler's Pokémon must use one move: a move it is locked into (Outrage, Uproar, Rollout, Bide, a recharge, a
+   * charged second turn), with or without PP left in it. The sim's own lock, not the request's single move: a Pokémon
+   * may know only one. Struggle is not a lock: a battler with no usable move still chooses its command.
    */
   private locked(b: number): boolean {
-    const offered = this.offered(b);
-    const known = this.activeSim(this.teams[b]!).moveSlots.filter((m) => m.id !== PASS_MOVE);
-    return !!offered && offered.length === 1 && offered[0]!.id !== 'struggle' && known.length > 1;
+    return this.activeSim(this.teams[b]!).getLockedMove() !== null;
   }
 
   /** The sim side of battler `b`: one per battler, or in doubles p1 for 0 and 2, p2 for 1 and 3. */
@@ -3401,6 +3405,8 @@ class BattleController implements Battle {
       sim.fainted = false;
       sim.faintQueued = false;
       sim.side.pokemonLeft++;
+      const b = this.playerBattlers().find((x) => this.teams[x]!.active === slot);
+      if (b !== undefined) this.emptySlot(b, sim);
     }
     sim.hp = effect.hp;
     const status = STATUS_TO_SIM[effect.status];
@@ -3417,6 +3423,25 @@ class BattleController implements Battle {
       yield* this.gauge(shown, effect.hp);
     }
     yield* this.say(this.text.party(MEDICINE_TEXT[effect.message]!, [this.nameOf(mon), String(effect.amount)]));
+  }
+
+  /**
+   * A double's fainted battler whose Pokémon is revived, with nobody left to take its place: the DS keeps the battler
+   * empty (it has no party slot) until the turn's end, where it is replaced (decomp BattleControllerPlayer_ReplaceFainted).
+   * The sim has it still in its position, so a fainted stand-in takes that, and the revived one goes to the bench.
+   */
+  private emptySlot(b: number, revived: SimMon): void {
+    const side = this.sim[this.simSideOf(b)]!;
+    const empty = side.addPokemon(revived.set) as SimMon | null;
+    if (!empty) throw new Error('battle: the side has no room for an empty battler');
+    side.pokemonLeft--;
+    Object.assign(empty, { hp: 0, fainted: true, isActive: true });
+    revived.isActive = false;
+    [revived.position, empty.position] = [empty.position, revived.position];
+    side.active[empty.position] = empty;
+    side.pokemon[empty.position] = empty;
+    side.pokemon[revived.position] = revived;
+    Object.assign(this.teams[b]!, { active: -1, empty });
   }
 
   /** X items, Guard Spec. and Dire Hit on the active Pokémon (decomp BattleSystem_UseBagItem; Gen 4: +1 stage). */
@@ -3844,7 +3869,7 @@ class BattleController implements Battle {
   }
 
   private activeSim(team: Team): SimMon {
-    const s = team.sims[team.active];
+    const s = team.active < 0 ? team.empty : team.sims[team.active];
     if (!s) throw new Error('battle: no active Pokémon');
     return s;
   }
