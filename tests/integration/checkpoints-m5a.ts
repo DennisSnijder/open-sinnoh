@@ -51,10 +51,8 @@ const ALL = [1, 2, 3];
  */
 const STUBS: Record<string, Record<string, readonly number[]>> = {
   'cp5.replay': {
-    'anim:cry-mod:9': [1, 2],
   },
   'cp6.replay': {
-    'anim:cry-mod:9': ALL,
   },
   'cp7.replay': {
   },
@@ -83,7 +81,7 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
   'm5-valor-lakefront-chimchar.replay': {},
   'm5-canalave-chimchar.replay': {},
   'm5-library-lucas.replay': {},
-  'm5-lake-verity-lucas.replay': { 'anim:cry-mod:9': ALL },
+  'm5-lake-verity-lucas.replay': {},
   'm5-lake-acuity-turtwig.replay': {},
   'm5-tag-riley.replay': {},
   // M5c (docs/research/story-cp5-19.md §"Stub allowlist (M5c)").
@@ -105,7 +103,6 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
     'battle:wild-flee': ALL,
   },
   'cp17.replay': {
-    'anim:cry-mod:9': [1, 2],
     'battle:wild-flee': ALL,
   },
   'cp18.replay': {
