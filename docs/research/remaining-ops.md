@@ -2398,7 +2398,7 @@ Immediate visual change; the command does not itself initiate battle. [src/scrcm
 Provides record/ranking lists and deletion confirmation for stored entries while protecting the player’s own ranking; the task blocks until cleanup completes. [src/scrcmd.c:4926–4932](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/scrcmd.c#L4926-L4932); [src/rankings_machine.c:264–280](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/rankings_machine.c#L264-L280); [src/rankings_machine.c:921–994](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/rankings_machine.c#L921-L994)
 
 **Dependencies:** New rankings records and group/global datasets; existing list menus, profile names and field-task UI seam.\
-**Effort:** 2–4 person-days shared rankings-machine foundation
+**Status:** done with the player's own records (`packages/vm/src/rankings-ops.ts`); the other entries come only from wireless record mixing.
 
 <a id="system-33"></a>
 

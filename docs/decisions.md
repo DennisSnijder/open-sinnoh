@@ -886,6 +886,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   services module the VM's `call_tv_broadcast` drives. Its MTRNG and LCRNG draws are the main stream's, in the DS's
   order, so a watch replays exactly. The DS's quirk of excluding played segments only up to the first ineligible one
   is kept.
+- **The ranking machines** (Jubilife TV 3F) show the player's own row only: the other entries come from mixing records over
+  wireless, so SELECT's deletion is left out too. Defeated and caught Pokémon count from the version that added them; an
+  older save starts those two at 0.
 - **The TV gallery's dress-up** shares the visual round's case and stage (menus `contest/dress-up.ts`) behind a gallery
   flag, as overlay022 does, rather than a copy; the app writes `dressUpPhotos[0]` itself at its exit as
   `ov22_02256098` does, and the script sets the title. Offline only slot 0 is ever filled (the rest is record mixing).

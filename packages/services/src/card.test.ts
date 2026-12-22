@@ -2,10 +2,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readPackFolder, type Id } from '@opensinnoh/core';
+import { readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { decodeSignature, encodeSignature, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, TRAINER_SCORE_MAX, type GameState } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
-import { addToGameRecord, cardStars, incrementTrainerScore, localDexCompleted, nationalCaughtCount, nationalDexCompleted, nationalDexGoal, penLine, scoreBattle, scoreCatch, SignaturePad } from './index.ts';
+import { addToGameRecord, cardStars, incrementTrainerScore, localDexCompleted, nationalCaughtCount, nationalDexCompleted, nationalDexGoal, penLine, recordBattle, scoreBattle, scoreCatch, SignaturePad } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -51,6 +51,15 @@ describe('trainer score (decomp sTrainerScoreIncrements, from the pack)', () => 
 });
 
 describe('game records (decomp GameRecords_AddToRecordValue, GetRecordLimit)', () => {
+  it('a battle grows the fainted foes and the caught Pokémon, whatever its outcome', () => {
+    const s = fresh();
+    recordBattle(s, registries, { defeated: 0, caught: null });
+    expect(s.records.counts).toEqual({});
+    recordBattle(s, registries, { defeated: 3, caught: null });
+    recordBattle(s, registries, { defeated: 1, caught: { mon: { species: id('SPECIES_MOSSLET') } as Pokemon, box: null } });
+    expect(s.records.counts).toEqual({ 41: 4, 9: 1 });
+  });
+
   it('adds to a record up to its u32/u16 high or low limit; the score and unknown ids throw', () => {
     const s = fresh();
     addToGameRecord(s, registries, 34, 1);

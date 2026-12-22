@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.67.0 (on 0.66.1; same schema v24): `BattleResult.defeated` (the foes that fainted, for the game record the TV's
+  ranking machine shows); a ranking machine's ranking uses `ScriptView.floorWindow`.
 - 0.66.1 (on 0.66.0; same schema v24): the backwards cries of Hyper Voice and Growl: `CryMod` `hyper-voice-1` and
   `uproar-1`, and `AudioCommand` `start.reversed` (the sample rate its waves play backwards at).
 - 0.66.0 (on 0.65.1; same schema v24): Johto J1's trip (docs/research/johto-expansion.md). Registries `gameTables`

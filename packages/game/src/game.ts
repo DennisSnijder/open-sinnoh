@@ -74,7 +74,7 @@ import {
   levelledTrainers,
   blackOutZone,
 } from '@opensinnoh/contracts';
-import { elapseBerryMinutes, newBerryPatches, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
+import { elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, teleportDestination, usableFieldMoves } from './field-moves.ts';
@@ -596,7 +596,7 @@ export function createGame(options: GameOptions): Game {
       if (setup.kind === 'wild' && wildBattles === 'flee') {
         log.stub('battle:wild-flee', 'replay "wild flee": the wild Pokémon is met and the player flees without a battle');
         battleLog({ kind: 'wild', trainers: [], species: setup.wild.map((w) => w.species), result: 'fled' });
-        lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [] };
+        lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, defeated: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [] };
         return;
       }
       // Decomp: a wild Pokémon is seen when the battle starts.
@@ -960,6 +960,7 @@ export function createGame(options: GameOptions): Game {
       b.run.appDone({ app: 'pokedex-entry' });
     }
     const result = b.run.done();
+    if (result) recordBattle(state, registries, result);
     if (result && b.setup.frontier) {
       // A frontier battle (FieldBattleDTO_NewBattleTower): it played on copies; nothing goes back to the save, the
       // field does not return (the frontier scene goes on), and its music is the scene's (BattleFrontier_RunSubApp).

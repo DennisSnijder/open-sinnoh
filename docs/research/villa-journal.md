@@ -406,7 +406,7 @@ TV, Battle Frontier, Underground, wireless/union/GTS, the Chatot microphone and 
 | 3 | `show_accessory_shop` | Floaroma Flower Shop | accessory shop (contest accessories exist) |
 | 3 | `show_dress_up_photo`, `dress_up_photo_has_data`, `set_dress_up_photo_title`, `scr_cmd_0a6`, `buffer_custom_message_word` | Jubilife TV 2F gallery, Sunyshore NE house | photo gallery (contest photos are saved already) and Easy Chat words |
 | 3 | `check_all_tough_words_unlocked`, `try_buffer_and_unlock_random_tough_word`, `get_wallpaper_from_custom_message_words` | Snowpoint east house, Jubilife TV 3F | Easy Chat word unlocks and the wallpaper password |
-| 3 | `start_rankings_machine` | Jubilife TV 3F | record-mixing rankings (own records offline) |
+| 3 | `start_rankings_machine` | Jubilife TV 3F | record-mixing rankings (own records offline); done, rankings-ops.ts |
 | 3 | `buffer_mon_nickname_from_pc`, `check_is_today_player_birthday`, `set_step_flag` | Jubilife TV 1F, counterpart talk, Route 201 | small; the birthday has no data source (stays FALSE) |
 | 4 | `poke_mart_decor`, `scr_cmd_27c` (Amity Square), `scr_cmd_2b8` (Eterna condominiums) | | Underground goods / TV-tagged |
 
