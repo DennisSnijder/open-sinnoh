@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.66.1 (on 0.66.0; same schema v24): the backwards cries of Hyper Voice and Growl: `CryMod` `hyper-voice-1` and
+  `uproar-1`, and `AudioCommand` `start.reversed` (the sample rate its waves play backwards at).
 - 0.66.0 (on 0.65.1; same schema v24): Johto J1's trip (docs/research/johto-expansion.md). Registries `gameTables`
   (an add-on game's tables for its script profile: `hgss:GAME`) and `levelRules` (an expansion's level bands:
   `levelledTrainer`, `levelledTrainers`, `levelledTable`). `ScriptGame.newGame` is `tables` (a new game or

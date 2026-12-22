@@ -23,16 +23,23 @@ const FANFARE_DELAY = 15;
 
 type State = 'idle' | 'play' | 'playing' | 'fade-in' | 'fade-out' | 'fade-out-play' | 'fade-out-fade-in';
 
-/** Pitch (1/64 semitones), duration (ticks) and echo of each cry variation (Sound_PlayPokemonCryEx). */
-const CRY_MODS: Record<CryMod, { pitch: number; duration?: number; echo?: number }> = {
+/** The sample rate Sound_PlayWaveOutReversed plays a cry's wave at (before its speed). */
+const WAVE_OUT_RATE = 13379;
+/**
+ * Pitch (1/64 semitones), duration (ticks) and echo of each cry variation (Sound_PlayPokemonCryEx). `reversed`: the cry
+ * backwards at that speed, on the DS's wave-out channel: it stops at its duration without the fade.
+ */
+const CRY_MODS: Record<CryMod, { pitch: number; duration?: number; echo?: number; reversed?: number }> = {
   normal: { pitch: 0 },
   half: { pitch: 0, duration: 20 },
   'field-event': { pitch: 64, echo: 20 },
   'mid-move': { pitch: 192, duration: 30, echo: 16 },
   faint: { pitch: -224 },
+  'hyper-voice-1': { pitch: 0, duration: 15, echo: 0, reversed: 1.046875 },
   'hyper-voice-2': { pitch: 44, echo: -64 },
   'howl-1': { pitch: -128, duration: 11 },
   'howl-2': { pitch: 60, duration: 60 },
+  'uproar-1': { pitch: 0, duration: 13, reversed: 0.8125 },
   'uproar-2': { pitch: -44, duration: 100 },
   pinch: { pitch: -96 },
   'pinch-half': { pitch: -96, duration: 20 },
@@ -81,6 +88,7 @@ export class SoundSystem implements AudioHost {
   private dualCry = false;
   private nextCry = 0;
   private cryDuration: number | null = null;
+  private cryReversed = false;
   output: AudioOutput | null;
 
   constructor(private readonly o: SoundOptions) {
@@ -151,9 +159,9 @@ export class SoundSystem implements AudioHost {
     this.output?.send(command);
   }
 
-  private start(handle: string, seq: Id, frames: number | null, bank?: Id): void {
+  private start(handle: string, seq: Id, frames: number | null, bank?: Id, reversed?: number): void {
     this.handles.set(handle, { seq, player: this.playerOf(seq), left: frames === null ? null : soundFramesToTicks(frames), paused: false, played: 0 });
-    this.send(bank ? { op: 'start', handle, seq, bank } : { op: 'start', handle, seq });
+    this.send({ op: 'start', handle, seq, ...(bank ? { bank } : {}), ...(reversed ? { reversed } : {}) });
   }
 
   private stopHandle(handle: string, ticks = 0): void {
@@ -192,7 +200,7 @@ export class SoundSystem implements AudioHost {
     }
     if (this.cryDuration !== null) {
       // Sound_Impl_CryDurationTask.
-      if (this.cryDuration === 10) for (const h of ['cry', 'echo']) this.send({ op: 'volume', handle: h, volume: 0, ticks: 10 });
+      if (this.cryDuration === 10 && !this.cryReversed) for (const h of ['cry', 'echo']) this.send({ op: 'volume', handle: h, volume: 0, ticks: 10 });
       this.cryDuration--;
       if (!this.cryPlaying()) this.cryDuration = 0;
       if (this.cryDuration <= 0) {
@@ -528,11 +536,12 @@ export class SoundSystem implements AudioHost {
     const primary = this.dualCry && this.nextCry++ % 2 ? 'cry-2' : 'cry';
     const scale = (pitch: number) => Math.ceil(variant.frames * Math.pow(2, -pitch / 768));
     // Both handles count as the cry player (Sound_IsPokemonCryPlaying counts PLAYER_PV).
-    this.start(primary, cry.sequence, scale(m.pitch), variant.bank);
+    const reversed = m.reversed && Math.round(WAVE_OUT_RATE * m.reversed);
+    this.start(primary, cry.sequence, scale(m.pitch), variant.bank, reversed);
     this.handles.get(primary)!.player = PLAYER_PV;
     const handles = [primary];
     if (m.echo !== undefined) {
-      this.start('echo', cry.sequence, scale(m.echo), variant.bank);
+      this.start('echo', cry.sequence, scale(m.echo), variant.bank, reversed);
       this.handles.get('echo')!.player = PLAYER_PV;
       handles.push('echo');
     }
@@ -550,6 +559,7 @@ export class SoundSystem implements AudioHost {
       if (m.echo !== undefined) this.send({ op: 'initial-volume', handle: 'echo', volume: Math.max(1, volume - 30) });
     }
     this.cryDuration = m.duration ?? null;
+    this.cryReversed = reversed !== undefined;
   }
 
   cryPlaying(): boolean {

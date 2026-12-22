@@ -225,6 +225,26 @@ describe('synth', () => {
     expect(freq(72)).toBeLessThan(516);
   });
 
+  it('a reversed start plays the wave backwards, once, at the given sample rate', () => {
+    const samples = Int16Array.from({ length: 480 }, (_, i) => i * 60);
+    const wave: Wave = { format: 1, loop: true, rate: 16000, timer: Math.round(CHANNEL_CLOCK / 16000), loopStart: 0, length: 480, samples };
+    const play = (reversed?: number) => {
+      const engine = new SoundEngine(source({ s: new Seq().note(60, 127, 0).end().build() }, [[pcm(0)]], [wave]), 48000);
+      engine.start('h', 's', undefined, reversed);
+      const l = new Float32Array(4800);
+      engine.render(l, new Float32Array(4800));
+      return l;
+    };
+    // 480 samples at 24,000 a second: 20 ms (960 output samples), falling, then silence.
+    const back = play(24000);
+    expect(back[300]!).toBeGreaterThan(back[600]!);
+    expect(back[600]!).toBeGreaterThan(back[900]!);
+    expect(back.slice(1000).every((v) => v === 0)).toBe(true);
+    const forward = play();
+    expect(forward[300]!).toBeLessThan(forward[600]!);
+    expect(samples[1]).toBe(60);
+  });
+
   it('game speed: the sequencer and fades run N times faster, the pitch stays', () => {
     const seq = new Seq().tempo(120).noteWait(false).note(60, 100, 1).wait(10).note(62, 100, 1).wait(10).note(64, 100, 1).wait(1).end().build();
     // Tempo 120: a tick every 2 frames; notes 10 ticks apart = 20 frames, 10 at 2x, 5 at 4x, 2.5 at 8x.

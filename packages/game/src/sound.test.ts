@@ -182,6 +182,25 @@ describe('SoundSystem', () => {
     expect(sent.filter((c) => c.op === 'start').map((c) => (c as { handle: string }).handle)).toEqual(['cry', 'echo']);
   });
 
+  it('Hyper Voice and Growl play the cry backwards, cut at their length without a fade', () => {
+    const cries = new Map([[F('SPECIES_MOSSLET'), { id: F('SPECIES_MOSSLET'), sequence: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE'), frames: 192 }]]);
+    const { sound, sent } = system({ cries } as Partial<Registries>);
+    const start = { op: 'start', seq: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE') };
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'hyper-voice-1', 0, 100);
+    expect(sent.filter((c) => c.op === 'start')).toEqual([{ ...start, handle: 'cry', reversed: 14006 }, { ...start, handle: 'echo', reversed: 14006 }]);
+    expect(sent).toContainEqual({ op: 'initial-volume', handle: 'echo', volume: 70 });
+    ticks(sound, 14);
+    expect(sound.cryPlaying()).toBe(true);
+    sound.tick();
+    expect(sound.cryPlaying()).toBe(false);
+    sent.length = 0;
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'uproar-1');
+    expect(sent.filter((c) => c.op === 'start')).toEqual([{ ...start, handle: 'cry', reversed: 10870 }]);
+    ticks(sound, 13);
+    expect(sound.cryPlaying()).toBe(false);
+    expect(sent.some((c) => c.op === 'volume')).toBe(false);
+  });
+
   it('Spear Pillar permits two cry handles, then restores ordinary single-cry playback', () => {
     const cries = new Map([[F('SPECIES_MOSSLET'), { id: F('SPECIES_MOSSLET'), sequence: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE'), frames: 192 }]]);
     const { sound, sent } = system({ cries } as Partial<Registries>);

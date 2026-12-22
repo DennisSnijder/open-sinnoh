@@ -3,6 +3,8 @@
  * with an optional loop. This module runs in the AudioWorklet too, so it reads bytes with a DataView only.
  */
 
+import { CHANNEL_CLOCK } from './tables.ts';
+
 export const WAVE_PCM8 = 0;
 export const WAVE_PCM16 = 1;
 export const WAVE_ADPCM = 2;
@@ -82,6 +84,11 @@ export function readWave(bytes: Uint8Array): Wave {
     throw new Error(`SWAV: unknown wave format ${format}`);
   }
   return { format, loop, rate, timer, loopStart, length: samples.length, samples };
+}
+
+/** The wave played backwards once at `rate` samples a second (Sound_PlayWaveOutReversed). */
+export function reversedWave(wave: Wave, rate: number): Wave {
+  return { ...wave, loop: false, rate, timer: Math.round(CHANNEL_CLOCK / rate), samples: wave.samples.slice().reverse() };
 }
 
 /** SWAR: the archive's waves in order. */

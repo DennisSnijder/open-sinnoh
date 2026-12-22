@@ -124,7 +124,7 @@ class OpenSinnohSynth extends AudioWorkletProcessor {
     const e = this.engine;
     switch (c.op) {
       case 'start':
-        e.start(c.handle, c.seq, c.bank);
+        e.start(c.handle, c.seq, c.bank, c.reversed);
         return;
       case 'stop':
         e.stop(c.handle, c.ticks);
