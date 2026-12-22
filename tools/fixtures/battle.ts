@@ -5,7 +5,7 @@
  */
 import type { AiScript, Text, TextBank } from '@opensinnoh/contracts';
 import { Asm } from '../../packages/battle/src/ai/testing/asm.ts';
-import { PROTOCOL_STRINGS } from '../../packages/battle/src/messages.ts';
+import { PROTOCOL_STRINGS, UNEVEN } from '../../packages/battle/src/messages.ts';
 import type { Id } from '@opensinnoh/core';
 
 const sided = (own: string, wild: string, foe: string) => ({ Ally: own, Wild: wild, Foe: foe });
@@ -176,9 +176,6 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
   const add = (name: string, text: string) => texts.push({ id: id(`BattleStrings_Text_${name}`), text });
   for (const [name, text] of Object.entries(PLAIN)) add(name, text);
   for (const [name, text] of Object.entries(SIDED)) for (const who of ['Ally', 'Wild', 'Foe'] as const) add(`${name}_${who}`, as(who, text).replace(/^wild/, 'The wild').replace(/^rival/, 'Rival'));
-  add('PokemonsAttackMissed_Ally', MISSED.Ally);
-  add('PokemonsAttackMissed_Wild', MISSED.Wild);
-  add('TheAttackOfPokemonMissed_Foe', MISSED.Foe);
   for (const [name, text] of Object.entries(PARTY)) texts.push({ id: id(`BattleParty_Text_${name}`), text });
   const prefix = { Ally: '', Wild: 'wild ', Foe: 'rival ' } as const;
   for (const name of PROTOCOL_STRINGS.plain) add(name, protocolText(name, ''));
@@ -186,6 +183,7 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
   for (const name of PROTOCOL_STRINGS.pair) {
     for (const pair of ['AllyAlly', 'AllyWild', 'AllyFoe', 'WildAlly', 'WildWild', 'FoeAlly', 'FoeFoe']) add(`${name}_${pair}`, protocolText(name, prefix[pair.match(/^(Ally|Wild|Foe)/)![1] as 'Ally']));
   }
+  for (const [kind, names] of Object.entries(UNEVEN)) for (const who of ['Ally', 'Wild', 'Foe'] as const) add(names[who], kind === 'missed' ? MISSED[who] : `${prefix[who]}{var 0}: ${kind}`);
   for (const name of PROTOCOL_STRINGS.species) for (const who of ['Ally', 'Wild', 'Foe'] as const) add(`${name}_${who}Ally`, `${protocolText(name, prefix[who])} {var 1}`);
 
   const top = Math.max(...moves.map((m) => m.sourceIndex ?? 0));
@@ -203,6 +201,11 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
     texts.push({ id: tid, text: name });
     return tid;
   });
+  const conditions = ['doze', 'venom', 'scorch', 'stiffness', 'frost', 'daze', 'crush'].map((name, i) => {
+    const tid = id(`Text_ConditionName_${i}`);
+    texts.push({ id: tid, text: name });
+    return tid;
+  });
   // The blackout screen (TEXT_BANK_BLACK_OUT_SCENE: messages 3, a centre, and 4, home; 0–2 unused).
   const blackOut = ['', '', '', '{var 0} hurried back to\nthe rest stop to let\nthe team recover.', '{var 0} hurried back\nhome to let the\nteam recover.'].map((text, i) => {
     const tid = id(`Text_BlackOut_${i}`);
@@ -215,6 +218,7 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
       { id: id('TEXT_BANK_BLACK_OUT_SCENE'), sourceIndex: 373, messages: blackOut },
       { id: id('TEXT_BANK_MOVES_USED_IN_BATTLE'), sourceIndex: 0, messages: used },
       { id: id('TEXT_BANK_POKEMON_STAT_NAMES'), sourceIndex: 551, messages: stats },
+      { id: id('TEXT_BANK_STATUS_CONDITION_NAMES'), sourceIndex: 219, messages: conditions },
     ],
   };
 }

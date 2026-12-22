@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.67.0, importer `platinum-117`, HeartGold importer `heartgold-8`, HeartGold/SoulSilver asset pack `hgss-8` (1.1.0).
+Versions: contracts 0.67.1, importer `platinum-117`, HeartGold importer `heartgold-9`, HeartGold/SoulSilver asset pack `hgss-8` (1.1.0).
 
 ## Works
 
@@ -37,7 +37,8 @@ Versions: contracts 0.67.0, importer `platinum-117`, HeartGold importer `heartgo
   capsule editor, capsules on party Pokémon and NPC trainers, the seals' effect at a battle send-out); the Veilstone
   Game Corner (the slot machines with the DS's odds, reel control and bonus rounds, coins, the Prize Exchange); the
   Villa (furniture, the daily visitors); the journal; the two Pokédex diplomas; the TV (the programme schedule, the
-  segments the game records, the interviews, commercials) and the Jubilife TV gallery's dress-up and photo frames; the
+  segments the game records, the interviews, commercials), the Jubilife TV gallery's dress-up and photo frames and its
+  ranking machines (the player's own records); the
   Vs. Seeker (charge, the scan, the rematch spin and teams); Dr. Footstep's footprint reading and ribbon; the Unown
   inscriptions; the Vista Lighthouse binoculars; the step, egg and evolution records; and several small NPC rules.
 - **Audio:** the ROM's sound archive on a DS sequencer and synth in an AudioWorklet: zone music by day and
@@ -51,6 +52,8 @@ Versions: contracts 0.67.0, importer `platinum-117`, HeartGold importer `heartgo
 ## Not yet
 
 - The TV's group and link segments.
+- The Floaroma Flower Shop's Berries-for-Accessories exchange: the clerk does not answer yet (its table needs importing).
+- Mail: it cannot be written, so the PC's mailbox is always empty.
 - Wireless and Wi-Fi features: they answer as "no connection".
 - Mods beyond the pack format, TypeScript scripts, the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)

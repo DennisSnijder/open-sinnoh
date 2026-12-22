@@ -29,6 +29,12 @@ export const SOAK_FACILITIES = [
   'arcade-double',
   'late-game',
   'specials',
+  'any-wild',
+  'any-wild-double',
+  'any-trainer',
+  'any-double',
+  'any-pair',
+  'any-tag',
 ] as const;
 export type SoakFacility = (typeof SOAK_FACILITIES)[number];
 
@@ -74,6 +80,10 @@ export interface SoakWorld {
   tables: FrontierTables;
   /** Frontier sets a player may enter (not set 0, not a banned species). */
   playerSets: number[];
+  /** Every species, move (not Struggle) and item a Pokémon can hold, for the `any-*` battles. */
+  species: Id[];
+  moves: Id[];
+  items: Id[];
   /** Late-game trainers: the Elite Four, the Champion, the League rival, the gym leaders and the Vs. Seeker rematches. */
   late: Id[];
 }
@@ -85,7 +95,11 @@ export function soakWorld(pack: PackData): SoakWorld {
   const tables = frontierTables(reg);
   const playerSets = tables.sets.map((_, i) => i).filter((i) => i > 0 && !tables.banlist.includes(tables.sets[i]!.species));
   const late = [...reg.trainers.values()].filter((t) => /ELITE_FOUR|CHAMPION|RIVAL_POKEMON_LEAGUE|LEADER_|_REMATCH/.test(t.id) && !/DUMMY/.test(t.id) && t.party.length).map((t) => t.id);
-  return { reg, record, order: loaded.loaded.order, tables, playerSets, late };
+  const numbered = <T extends { id: Id; sourceIndex?: number }>(m: ReadonlyMap<Id, T>, max: number) => [...m.values()].filter((x) => x.sourceIndex !== undefined && x.sourceIndex > 0 && x.sourceIndex <= max).map((x) => x.id);
+  const species = numbered(reg.species, 493);
+  const moves = numbered(reg.moves, 467).filter((m) => m !== 'platinum:MOVE_STRUGGLE');
+  const items = [...reg.items.values()].filter((i) => ['items', 'medicine', 'berries', 'mail', 'battle_items', 'balls'].includes(i.pocket!)).map((i) => i.id);
+  return { reg, record, order: loaded.loaded.order, tables, playerSets, species, moves, items, late };
 }
 
 /** A seeded u16 stream (the facilities' Rand16 shape). */
@@ -95,6 +109,8 @@ function rand16(seed: number): () => number {
 }
 
 export interface SoakCase {
+  /** The registries with the case's own trainers (the `any-*` battles); absent, the world's. */
+  reg?: Registries;
   facility: SoakFacility;
   seed: number;
   setup: BattleSetup;
@@ -131,6 +147,70 @@ function lateBag(): Bag {
   return { medicine: slots({ FULL_RESTORE: 3, HYPER_POTION: 3, REVIVE: 2, FULL_HEAL: 2, ETHER: 2, ELIXIR: 1 }), balls: slots({ ULTRA_BALL: 2 }), battle: slots({ X_ATTACK: 2, X_SPEED: 1, GUARD_SPEC: 1, DIRE_HIT: 1 }) };
 }
 
+/** Any species with any four moves, item, ability slot and form: combinations no trainer has. */
+function anyMon(w: SoakWorld, r: () => number, level: number) {
+  const id = w.species[r() % w.species.length]!;
+  const forms = Object.keys(w.reg.species.get(id)!.forms ?? {}).map(Number);
+  const moves: Id[] = [];
+  const count = r() % 8 ? 4 : 1 + (r() % 3);
+  while (moves.length < count) {
+    const m = w.moves[r() % w.moves.length]!;
+    if (!moves.includes(m)) moves.push(m);
+  }
+  return { species: id, form: forms.length && r() & 1 ? forms[r() % forms.length]! : 0, level, moves, item: r() % 4 ? w.items[r() % w.items.length]! : null };
+}
+
+/** The `any-*` battles: wild (some of them roamers), trainers with random parties in every topology; bag, balls, exp and RUN as in play. */
+function anyCase(w: SoakWorld, r: () => number, facility: SoakFacility, seed: number, otId: number): SoakCase {
+  const dex = dexOf(w.reg);
+  const level = [5, 20, 50, 100][r() % 4]! + (r() % 3) - (r() % 3);
+  const at = () => Math.min(100, Math.max(1, level + (r() % 5) - 2));
+  const party = Array.from({ length: 2 + (r() % 5) }, (_, i) => {
+    const m = anyMon(w, r, at());
+    const mon = createPokemon(dex, { species: m.species, form: m.form, level: m.level, pid: ((r() << 16) | r()) >>> 0, ivs: r() % 32, otId: r() % 4 ? otId : 1, otName: 'Soak', otGender: 'male', ball: pokeBallOf(w.reg), heldItem: m.item, moves: m.moves });
+    if (r() % 4 === 0) mon.status = (['sleep', 'poison', 'burn', 'freeze', 'paralysis', 'toxic'] as const)[r() % 6]!;
+    if (r() % 4 === 0) mon.hp = 1 + (r() % mon.hp);
+    if (r() % 5 === 0) mon.pp = mon.pp.map((pp) => r() % (pp + 1));
+    if (i >= 2 && r() % 8 === 0) mon.isEgg = true;
+    if (i >= 2 && r() % 8 === 0) mon.hp = 0;
+    if (r() % 6 === 0) mon.pokerus = 0x13;
+    return mon;
+  });
+  const bases = [...w.reg.trainers.values()].filter((t) => t.party.length && t.classPrize);
+  const trainers = new Map(w.reg.trainers);
+  const trainer = (name: string, double: boolean): Id => {
+    const base = bases[r() % bases.length]!;
+    const id = `platinum:TRAINER_SOAK_${name}` as Id;
+    const mons = Array.from({ length: (double ? 2 : 1) + (r() % 4) }, () => {
+      const { item, ...m } = anyMon(w, r, at());
+      return { ...base.party[0]!, ...m, pid: ((r() << 16) | r()) >>> 0, item: item ?? undefined };
+    });
+    trainers.set(id, { ...base, id, double, party: mons });
+    return id;
+  };
+  const wild = () => {
+    const m = anyMon(w, r, at());
+    return { species: m.species, form: m.form, level: m.level, moves: m.moves, ...(m.item ? { heldItem: m.item } : {}) };
+  };
+  const setup: BattleSetup = { kind: 'trainer', trainers: [], wild: [], background: null, terrain: null, time: (['day', 'twilight', 'night'] as const)[r() % 3]! };
+  if (facility.startsWith('any-wild')) setup.kind = 'wild';
+  if (facility === 'any-wild') {
+    const m = wild();
+    setup.wild = [m];
+    if (r() % 5 === 0) setup.wild = [{ species: m.species, level: m.level, roamer: { pid: ((r() << 16) | r()) >>> 0, ivs: { hp: 20, attack: 20, defense: 20, speed: 20, spAttack: 20, spDefense: 20 }, hp: 1 + (r() % 12), status: 'none' } }];
+  } else if (facility === 'any-wild-double') Object.assign(setup, { topology: 'ai-partner', wild: [wild(), wild()], partner: trainer('PARTNER', false) });
+  else if (facility === 'any-trainer') setup.trainers = [trainer('A', false)];
+  else if (facility === 'any-double') Object.assign(setup, { topology: 'double', trainers: [trainer('A', true)] });
+  else if (facility === 'any-pair') Object.assign(setup, { topology: 'trainer-pair', trainers: [trainer('A', false), trainer('B', false)] });
+  else Object.assign(setup, { topology: 'ai-partner', trainers: [trainer('A', false), trainer('B', false)], partner: trainer('PARTNER', false) });
+  const weather = ([undefined, undefined, undefined, 'rain', 'sun', 'sandstorm', 'hail', 'fog', 'trickroom'] as const)[r() % 9];
+  if (weather) setup.weather = weather;
+  for (const m of party.slice(0, 2)) if (m.hp === 0) m.hp = 1;
+  const reg = { ...w.reg, trainers } as Registries;
+  const foes = setup.trainers.concat(setup.partner ?? []).map((id) => trainers.get(id)!.party.map((m) => `${m.species} L${m.level} @${m.item} [${m.moves!.join('/')}]`).join('; '));
+  return { facility, seed, setup, party, bag: lateBag(), reg, label: `${describe(w, setup, party)} | ${foes.join(' + ')}${JSON.stringify(setup.wild)}`.replaceAll('platinum:', '') };
+}
+
 /** The battle for `facility` and `seed`, built the way the facility's script commands build it. */
 export function soakCase(w: SoakWorld, facility: SoakFacility, seed: number): SoakCase {
   const r = rand16(seed * 7919 + SOAK_FACILITIES.indexOf(facility));
@@ -139,6 +219,7 @@ export function soakCase(w: SoakWorld, facility: SoakFacility, seed: number): So
   let setup: BattleSetup;
   let party: Pokemon[];
   let bag: Bag = {};
+  if (facility.startsWith('any-')) return anyCase(w, r, facility, seed, otId);
   const double = facility.endsWith('-double');
   if (facility.startsWith('tower')) {
     const mode = facility === 'tower-single' ? TOWER_MODE.single : facility === 'tower-double' ? TOWER_MODE.double : TOWER_MODE.multi;
@@ -320,7 +401,7 @@ function events(log: string[]): string[] {
 }
 
 /** What the battle may refuse from the policy: the card's and sheets' own refusals, not internal states. */
-const REFUSALS = /can't be used now|can't be switched out|is already in battle|is already coming in|has no energy left|no Pokémon in party slot|won't do any good|won't have any effect|is not available in this battle|nothing to go back to|can't aim at battler|no .* in the bag|restores one move's PP|takes no move|there is no room/;
+const REFUSALS = /can't be used now|can't be switched out|is already in battle|is already coming in|has no energy left|no Pokémon in party slot|won't do any good|won't have any effect|is not available in this battle|nothing to go back to|can't aim at battler|no .* in the bag|restores one move's PP|takes no move|there is no room|an Egg can.t battle/;
 
 export class SoakFailure extends Error {
   constructor(
@@ -342,8 +423,9 @@ export function playSoak(w: SoakWorld, c: SoakCase): SoakResult {
   const pct = (n: number) => r() % 100 < n;
   const stubs: Record<string, number> = {};
   const log = new CountingStubLog((key: string) => (stubs[key] = (stubs[key] ?? 0) + 1));
+  const reg = c.reg ?? w.reg;
   const b = createBattle(c.setup, {
-    registries: w.reg,
+    registries: reg,
     party: structuredClone(c.party),
     bag: structuredClone(c.bag),
     pc: { current: { box: 0, name: 'BOX 1' }, free: { box: 0, name: 'BOX 1' }, metBebe: false },
@@ -467,7 +549,8 @@ export function playSoak(w: SoakWorld, c: SoakCase): SoakResult {
         recent.push(`bag ${item} ${target} ${move}`);
         try {
           const one = /ETHER|LEPPA/.test(item);
-          b.appDone({ app: 'bag-select', item, target, ...(one ? { move: move % app.party[target]!.moves.length } : {}) });
+          const ball = /BALL/.test(item);
+          b.appDone({ app: 'bag-select', item, target: ball ? null : target, ...(one ? { move: move % app.party[target]!.moves.length } : {}) });
         } catch (e) {
           if (!REFUSALS.test((e as Error).message)) throw e;
           refused++;
@@ -484,12 +567,13 @@ export function playSoak(w: SoakWorld, c: SoakCase): SoakResult {
       case 'shift':
         return void tryChoose(pct(60) ? { kind: 'keep' } : pct(50) ? { kind: 'party' } : { kind: 'switch', slot: r() % 6 });
       case 'next':
-        return void tryChoose({ kind: 'party' });
+        return void tryChoose(pct(80) ? { kind: 'party' } : { kind: 'run' });
       case 'nickname':
-        return void tryChoose({ kind: 'nickname', give: false });
+        return void tryChoose({ kind: 'nickname', give: pct(50) });
       case 'naming':
+        return b.appDone({ app: 'naming', name: 'SOAK' });
       case 'pokedex':
-        throw new Error(`soak: a ${p.kind} prompt in a trainer battle`);
+        return b.appDone({ app: 'pokedex-entry' });
     }
   };
   try {

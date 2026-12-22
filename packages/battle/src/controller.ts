@@ -123,6 +123,62 @@ const CANT_MESSAGES: Record<string, string> = { par: 'PokemonIsParalyzedItCantMo
 /** Protocol lines with nothing to show (`-anim`: a move's animation the sim names, e.g. Solar Beam's in sun; no message on the DS). */
 const QUIET = new Set(['', 't:', 'gametype', 'player', 'teamsize', 'gen', 'tier', 'start', 'turn', 'upkeep', 'debug', '-anim']);
 
+/** An item a battler used up, for the lines of what it did; `told` once a cure's message named it. */
+interface UsedItem {
+  battler: string;
+  item: string;
+  told: boolean;
+}
+/** The lines a used item's effects come as. */
+const AFTER_ITEM = new Set(['-enditem', '-curestatus', '-end', '-boost', '-start', '-activate', '-heal', '-clearnegativeboost']);
+/** Items whose use is told by the line after it. */
+const QUIET_ITEMS = new Set(['Mental Herb', 'Micle Berry', 'Berry Juice']);
+/** Healing Wish and Lunar Dance: the line before the newcomer's HP fills. */
+const WISHES: Record<string, string> = { 'move: Healing Wish': 'TheHealingWishCameTrue', 'move: Lunar Dance': 'ItBecameCloakedInAMysticalMoonlight' };
+/** The abilities that cure their holder of a status they keep off, or of any (Shed Skin, Hydration). */
+const STATUS_ABILITIES = new Set(['Shed Skin', 'Hydration', 'Immunity', 'Insomnia', 'Limber', 'Magma Armor', 'Vital Spirit', 'Water Veil', 'Own Tempo', 'Oblivious']);
+/** What an ability that stops a move says, by its sim name; slots: the holder, the ability, the move. */
+const IMMUNE_MESSAGES: Record<string, string> = {
+  Levitate: 'PokemonMakesGroundMovesMissByUsingAbility',
+  'Wonder Guard': 'PokemonAvoidedDamageByUsingAbility',
+  Soundproof: 'PokemonsAbilityBlocksMove',
+  Insomnia: 'PokemonStayedAwakeBecauseOfItsAbility',
+  'Vital Spirit': 'PokemonStayedAwakeBecauseOfItsAbility',
+  Limber: 'PokemonsAbilityPreventsParalysis',
+  Immunity: 'PokemonsAbilityPreventsPoisoning',
+  'Water Veil': 'PokemonsAbilityPreventsBurns',
+  'Own Tempo': 'PokemonsAbilityPreventsConfusion',
+  Oblivious: 'PokemonsAbilityPreventsRomance',
+  Sturdy: 'PokemonWasProtectedByAbility',
+  // Water and Volt Absorb and Dry Skin at full HP (decomp subscript_ability_restores_hp): the move did nothing.
+  'Water Absorb': 'PokemonsAbilityMadeMoveUseless',
+  'Volt Absorb': 'PokemonsAbilityMadeMoveUseless',
+  'Dry Skin': 'PokemonsAbilityMadeMoveUseless',
+  // Motor Drive at top Speed (decomp subscript_absorb_and_speed_up_1_stage).
+  'Motor Drive': 'PokemonsAbilityMadeMoveUseless',
+  // Flash Fire already raised (decomp subscript_absorb_and_boost_fire_type_moves).
+  'Flash Fire': 'PokemonsAbilityMadeMoveIneffective',
+};
+const LEAF_GUARD_MESSAGES: Record<string, string> = {
+  slp: 'PokemonStayedAwakeBecauseOfItsAbility',
+  par: 'PokemonsAbilityPreventsParalysis',
+  psn: 'PokemonsAbilityPreventsPoisoning',
+  tox: 'PokemonsAbilityPreventsPoisoning',
+  brn: 'PokemonsAbilityPreventsBurns',
+};
+/** What a failed move says by the sim's reason, where it is not "But it failed!". */
+const FAIL_MESSAGES: Record<string, string> = {
+  par: 'PokemonIsAlreadyParalyzed',
+  brn: 'PokemonAlreadyHasABurn',
+  psn: 'PokemonIsAlreadyPoisoned',
+  tox: 'PokemonIsAlreadyPoisoned',
+  heal: 'PokemonsHPIsFull',
+  'move: Substitute': 'PokemonAlreadyHasASubstitute',
+  'move: Heal Block': 'ItFailedToAffectPokemon',
+};
+/** The stat a `-fail|unboost` line names, by its sim key. */
+const STAT_KEYS: Record<string, string> = { Attack: 'atk', accuracy: 'accuracy' };
+
 /** Item.battlePocket bits (decomp BATTLE_POCKET_MASK_*). */
 const POCKET_BALLS = 1;
 const POCKET_BATTLE_ITEMS = 2;
@@ -209,7 +265,9 @@ interface Side {
 interface Team {
   party: Pokemon[];
   sims: (SimMon | null)[];
+  /** The party slot out; -1 while the battler stands empty, its fainted Pokémon revived (`emptySlot`). */
   active: number;
+  empty?: SimMon;
 }
 
 /** What an AI battler does this turn, decided before the turn runs (the DS's command phase); `target` a battler id. */
@@ -260,6 +318,8 @@ class BattleController implements Battle {
   private firstDamageShown = false;
   /** An ability whose stat change the next -boost/-unboost line is (Intimidate, Speed Boost: one message). */
   private abilityStat: { user: Side; ability: string } | null = null;
+  /** The ability whose `-activate` line announced a cure: the cure's own line follows it. */
+  private abilityCure: string | null = null;
   /** The weather now (the sim's id), for its end message. */
   private weather: string | null = null;
   private initialFieldLog: string[] = [];
@@ -345,6 +405,8 @@ class BattleController implements Battle {
   private victoryPlayed = false;
   /** The trainer's Pokémon sent out so far (BattleResult.seen). */
   private readonly seen: Id[] = [];
+  /** Foes that fainted (`BattleResult.defeated`). */
+  private defeated = 0;
   /** Party slots that levelled up (decomp leveledUpMonsMask). */
   private readonly levelled = new Set<number>();
   /** decomp battleCtx->hpTemp: the foe's HP when the player's Pokémon came in (the recall message). */
@@ -589,7 +651,8 @@ class BattleController implements Battle {
    * Type 19's owner map on the one enemy sim side (sim/trainer-pair.proof.test.ts): each member's trainer (battler
    * 1's or 3's) for the owner-aware moves (`simOwners`); a fainted battler whose trainer has no reserve is not
    * flagged for a replacement although the other trainer has some (the slot stays empty; decomp: the replacement
-   * scans the battler's own party); Roar and Whirlwind drag a member of the dragged-out battler's trainer.
+   * scans the battler's own party); Roar and Whirlwind drag a member of the dragged-out battler's trainer. Baton Pass,
+   * U-turn, Healing Wish and the like look for a reserve of the user's trainer only (`canSwitch`).
    */
   private ownerAdapter(): void {
     const side = this.sim.p2;
@@ -600,6 +663,15 @@ class BattleController implements Battle {
     sim.checkFainted = () => {
       checkFainted();
       for (const p of side.active as SimMon[]) if (p?.fainted && !reserve(simOwners.get(p)!).length) p.switchFlag = false;
+    };
+    const canSwitch = this.sim.canSwitch.bind(this.sim);
+    this.sim.canSwitch = (s) => {
+      if (s !== side) return canSwitch(s);
+      // During a move: the one it switches (Roar's target, else the user). Before a switch request: the flagged ones.
+      const { activeMove, activePokemon, activeTarget } = this.sim;
+      const asked = activeMove ? [activeMove.forceSwitch ? activeTarget! : activePokemon!] : side.active.filter((p) => p?.switchFlag);
+      if (!asked.length) return canSwitch(s);
+      return asked.reduce((n, p) => n + reserve(simOwners.get(p)!).length, 0);
     };
     const actions = this.sim.actions as unknown as { dragIn(s: unknown, pos: number): boolean; switchIn(p: SimMon, pos: number, effect: null, dragged: boolean): boolean };
     const dragIn = actions.dragIn.bind(actions);
@@ -618,6 +690,7 @@ class BattleController implements Battle {
   private playerOut(): number[] {
     return this.playerBattlers()
       .map((b) => this.teams[b]!.active)
+      .filter((i) => i >= 0)
       .filter((i) => !this.own.sims[i] || this.own.sims[i]!.hp > 0);
   }
 
@@ -933,7 +1006,9 @@ class BattleController implements Battle {
     // The sheets show the battle's own party: HP, status and PP as the sim has them now.
     this.own.sims.forEach((sm, i) => sm && this.pullSim(this.own, i));
     const party = structuredClone(this.party);
-    const active = this.teams[this.actor]!.active;
+    // An empty battler (`emptySlot`) has no slot: one past the party (the DS's 6).
+    const out = this.teams[this.actor]!.active;
+    const active = out < 0 ? party.length : out;
     if (p.kind === 'party') {
       // A double the player commands alone: the other battler's Pokémon is in battle, and the first command's pick
       // already chosen (decomp partnerPokemonPartySlot, doubleBattleFirstSelectedPartySlot).
@@ -1767,32 +1842,23 @@ class BattleController implements Battle {
   }
 
   /**
-   * The moves the sim's request offers battler `b` this turn (its active request; absent while none waits). The
-   * request is made at the end of the last turn, while a pass or escape slot added for that turn was still there
-   * (`addPass`; a roamer's escape fails when it is trapped): that slot is gone now and is left out.
-   */
-  private offered(b: number): { id: string }[] | undefined {
-    const request = this.sim[this.simSideOf(b)]!.activeRequest as { active?: ({ moves: { id: string }[] } | null)[] } | null;
-    return request?.active?.[this.simPos(b)]?.moves.filter((m) => m.id !== PASS_MOVE && m.id !== ESCAPE_MOVE);
-  }
-
-  /**
    * No move can be used (decomp BattleSystem_CheckInvalidMoves STRUGGLING_ALL: none with PP, or every one with PP
    * refused by Disable, Encore, Taunt, Torment, Imprison, Gravity, Heal Block or a Choice item): any move choice
    * struggles. The battler still gets its command (the bag, the party, run); FIGHT struggles. From the sim's own move
    * list, not the request's: the request hides a foe's Imprison until its move is revealed (the DS knows it).
    */
   private struggling(b: number): boolean {
-    return this.activeSim(this.teams[b]!).getMoves().length === 0;
+    return !this.locked(b) && this.activeSim(this.teams[b]!).getMoves().length === 0;
   }
 
   /**
    * A battler that must struggle answers the request's move 1, which the sim turns into Struggle. The request may still
-   * offer its moves (a hidden Imprison): in doubles the sim then checks that move's target first, so it gets one.
+   * offer its moves (a hidden Imprison): in doubles the sim then checks that move's target first, so it gets one. The
+   * moves as the sim checks them now, not the request it sent at the last turn's end: that one still has the slot
+   * added for a turn spent on an item (`addPass`).
    */
   private struggleChoice(b: number): string {
-    const first = this.offered(b)?.[0] as { id: string; target?: string } | undefined;
-    if (!first) throw new Error(`battle: battler ${b} has no move request`);
+    const first = this.activeSim(this.teams[b]!).getMoveRequestData().moves[0]!;
     const targets = first.id === 'struggle' ? null : this.targets(this.battlers[b]!, first);
     return targets ? `move 1 ${this.simTarget(b, targets[0] ?? b ^ 2)}` : 'move 1';
   }
@@ -1820,14 +1886,12 @@ class BattleController implements Battle {
   }
 
   /**
-   * The battler's Pokémon must use one move (the sim's request offers only it, as move 1, while it knows more): a
-   * move it is locked into (Outrage, Uproar, Bide, a recharge, a charged second turn). Struggle is not one: a battler
-   * with no usable move still chooses its command.
+   * The battler's Pokémon must use one move: a move it is locked into (Outrage, Uproar, Rollout, Bide, a recharge, a
+   * charged second turn), with or without PP left in it. The sim's own lock, not the request's single move: a Pokémon
+   * may know only one. Struggle is not a lock: a battler with no usable move still chooses its command.
    */
   private locked(b: number): boolean {
-    const offered = this.offered(b);
-    const known = this.activeSim(this.teams[b]!).moveSlots.filter((m) => m.id !== PASS_MOVE);
-    return !!offered && offered.length === 1 && offered[0]!.id !== 'struggle' && known.length > 1;
+    return this.activeSim(this.teams[b]!).getLockedMove() !== null;
   }
 
   /** The sim side of battler `b`: one per battler, or in doubles p1 for 0 and 2, p2 for 1 and 3. */
@@ -1850,8 +1914,8 @@ class BattleController implements Battle {
     this.speedRand = [0, 1, 2, 3].map(() => this.speedRng.next16());
   }
 
-  /** The last move used and its side, for Pursuit's switch check. */
-  private lastMove: { move: string; side: string; name: string } | null = null;
+  /** The last move used, its user (`p1a: X`) and its side. */
+  private lastMove: { move: string; user: string; side: string; name: string } | null = null;
 
   /**
    * decomp BattleContext_SetupLoop resets powerMul to 10 for every move; BtlCmd_CalcRevengePowerMul sets 20
@@ -1860,7 +1924,7 @@ class BattleController implements Battle {
   private updatePowerMul(user: string, simMove: string): void {
     const side = user.slice(0, 2);
     const move = this.data.packMove(simMove);
-    this.lastMove = { move: toID(simMove), side, name: move.name };
+    this.lastMove = { move: toID(simMove), user, side, name: move.name };
     this.powerMul = bare(move.effect) === 'BATTLE_EFFECT_DOUBLE_POWER_IF_HIT' && this.hitThisTurn.has(this.battlerOf(user)) ? 20 : 10;
   }
 
@@ -1951,6 +2015,12 @@ class BattleController implements Battle {
     this.levelHp.clear();
     /** -crit / effectiveness lines come before the damage in the log; the DS prints them after the hit. */
     let afterHit: string[][] = [];
+    /** The item a battler just used up, while the lines of what it did follow (a berry's cure, boost or heal names no source). */
+    let used: UsedItem | null = null;
+    /** The battler Rest just put to sleep, until its heal. */
+    let resting = '';
+    /** Who fell to a Destiny Bond holder: its line comes before the attacker faints. */
+    let bond: Side | null = null;
     for (let i = 0; i < lines.length; i++) {
       const parts = lines[i]!;
       const [, cmd = '', a = '', b = '', c = ''] = parts;
@@ -1963,12 +2033,14 @@ class BattleController implements Battle {
       if (QUIET.has(cmd)) continue;
       // Intimidate cuts each foe in turn, each with its own message (decomp subscript_intimidate): it lasts over the
       // run of -unboost lines that follows it.
-      if (this.abilityStat?.ability === 'Intimidate' && cmd !== '-unboost') this.abilityStat = null;
+      if (this.abilityStat?.ability === 'Intimidate' && cmd !== '-unboost' && cmd !== '-fail') this.abilityStat = null;
+      if (used && !(cmd === '-message' || (a === used.battler && AFTER_ITEM.has(cmd)))) used = null;
       switch (cmd) {
         case 'move': {
           yield* this.flush(afterHit);
           afterHit = [];
           this.abilityStat = null;
+          resting = '';
           if (b === 'OpenSinnoh Pass') break;
           this.updatePowerMul(a, b);
           const user = this.sideOf(a);
@@ -1989,10 +2061,15 @@ class BattleController implements Battle {
             if (h && h.target === target) h.played = true;
             yield* this.hit(target);
           }
+          const wish = cmd === '-heal' && from ? WISHES[from] : undefined;
+          if (wish) yield* this.say(this.text.get(wish));
           yield* this.gauge(target, this.lineHp(target, b));
           if (!from) {
             yield* this.flush(afterHit);
             afterHit = [];
+            // A healing move (decomp subscript_recover_hp), and Rest's heal, which the sim logs as silent.
+            if (cmd === '-heal' && (!parts.includes('[silent]') || resting === a)) yield* this.say(this.text.get('PokemonRegainedHealth', [target.view.name], this.who(target)));
+            if (cmd === '-damage') yield* this.drainedNothing(lines, i, target);
           } else if (!parts.includes('[silent]')) yield* this.sourcedHp(cmd, target, from, parts);
           break;
         }
@@ -2004,25 +2081,24 @@ class BattleController implements Battle {
         case '-immune': {
           const target = this.sideOf(a);
           const ability = from?.startsWith('ability: ') ? from.slice(9) : null;
-          if (ability === 'Levitate') yield* this.say(this.text.get('PokemonMakesGroundMovesMissByUsingAbility', [target.view.name, this.abilityName(ability)], this.who(target)));
-          else if (ability === 'Wonder Guard') yield* this.say(this.text.get('PokemonAvoidedDamageByUsingAbility', [target.view.name, this.abilityName(ability)], this.who(target)));
-          else if (ability === 'Soundproof') yield* this.say(this.text.get('PokemonsAbilityBlocksMove', [target.view.name, this.abilityName(ability), this.lastMove!.name], this.who(target)));
-          else if (ability === 'Insomnia' || ability === 'Vital Spirit') yield* this.say(this.text.get('PokemonStayedAwakeBecauseOfItsAbility', [target.view.name, this.abilityName(ability)], this.who(target)));
-          // Water and Volt Absorb at full HP (decomp subscript_ability_restores_hp): the move did nothing.
-          else if (ability === 'Water Absorb' || ability === 'Volt Absorb') yield* this.say(this.text.get('PokemonsAbilityMadeMoveUseless', [target.view.name, this.abilityName(ability), this.lastMove!.name], this.who(target)));
-          // Flash Fire already raised (decomp subscript_absorb_and_boost_fire_type_moves, BATTLEMON_FLASH_FIRE set): the move did nothing.
-          else if (ability === 'Flash Fire') yield* this.say(this.text.get('PokemonsAbilityMadeMoveIneffective', [target.view.name, this.abilityName(ability), this.lastMove!.name], this.who(target)));
-          else if (ability) this.deps.log.stub(`battle:protocol:-immune:${ability}`, 'no message yet');
+          if (ability) {
+            // Leaf Guard keeps off what the move gives, worded as the status' own ability would.
+            const message = IMMUNE_MESSAGES[ability] ?? (ability === 'Leaf Guard' ? LEAF_GUARD_MESSAGES[this.sim.dex.moves.get(this.lastMove!.move).status ?? ''] : undefined);
+            if (message) yield* this.say(this.text.get(message, [target.view.name, this.abilityName(ability), this.lastMove!.name], this.who(target)));
+            else this.deps.log.stub(`battle:protocol:-immune:${ability}`, 'no message yet');
+          }
+          // A one-hit KO move on a higher level.
+          else if (parts.includes('[ohko]')) yield* this.say(this.text.get('PokemonIsUnaffected', [target.view.name], this.who(target)));
           else yield* this.say(this.text.get('ItDoesntAffectPokemon', [target.view.name], this.who(target)));
           break;
         }
         case '-miss': {
           const user = this.sideOf(a);
-          yield* this.say(this.text.missed(user.view.name, this.who(user)));
+          yield* this.say(this.text.uneven('missed', [user.view.name], this.who(user)));
           break;
         }
         case '-fail':
-          yield* this.say(this.text.get('ButItFailed'));
+          yield* this.failLine(parts, from);
           break;
         case '-boost':
         case '-unboost': {
@@ -2037,6 +2113,13 @@ class BattleController implements Battle {
             break;
           }
           const up = cmd === '-boost';
+          const berry = used?.item ?? (from?.startsWith('item: ') ? from.slice(6) : null);
+          if (up && n > 0 && berry) {
+            // decomp subscript_held_item_raise_stat, _sharply_raise_stat.
+            yield* this.statusAnimation('stat_boost', target);
+            yield* this.say(this.text.get(n === 1 ? 'TheItemRaisedPokemonsStat' : 'TheItemSharplyRaisedPokemonsStat', [target.view.name, this.itemName(berry), this.text.stat(b)], this.who(target)));
+            break;
+          }
           const name = n === 0 ? (up ? 'PokemonsStatWontGoHigher' : 'PokemonsStatWontGoLower') : n === 1 ? (up ? 'PokemonsStatRose' : 'PokemonsStatFell') : up ? 'PokemonsStatSharplyRose' : 'PokemonsStatHarshlyFell';
           // The stat change's arrows before its message (decomp subscript_update_stat_stage; none when it cannot change).
           if (n !== 0) yield* this.statusAnimation(up ? 'stat_boost' : 'stat_drop', target);
@@ -2048,10 +2131,10 @@ class BattleController implements Battle {
           // The condition's animation, then its message (decomp subscript_poison, _burn, _paralyze …).
           const common = ({ psn: 'poison', tox: 'poison', brn: 'burn', par: 'paralysis', slp: 'sleep', frz: 'freeze' } as Record<string, string>)[b];
           if (common) yield* this.statusAnimation(common, target);
+          const healthy = target.view.status === 'none';
           target.view.status = STATUS_FROM_SIM[b] ?? 'none';
-          const name = STATUS_MESSAGES[b];
-          if (name) yield* this.say(this.text.get(name, [target.view.name], this.who(target)));
-          else this.deps.log.stub(`battle:protocol:-status:${b}`, 'no message yet');
+          if (from === 'move: Rest') resting = a;
+          yield* this.statusLine(target, b, from, healthy, parts);
           break;
         }
         case '-formechange':
@@ -2061,9 +2144,8 @@ class BattleController implements Battle {
           const target = this.sideOf(a);
           target.view.status = 'none';
           // A berry's cure comes right after its eaten line, with no source of its own (the sim's cureStatus).
-          const eaten = lines[i - 1];
-          const berry = !from && eaten?.[1] === '-enditem' && eaten[2] === a && eaten.includes('[eat]') ? `item: ${eaten[3]}` : from;
-          yield* this.cureStatus(target, b, berry, parts);
+          yield* this.cureStatus(target, b, !from && used ? `item: ${used.item}` : from, parts);
+          if (used) used.told = true;
           break;
         }
         case '-ability': {
@@ -2081,15 +2163,15 @@ class BattleController implements Battle {
           }
           const target = this.sideOf(a);
           aiRevealHeldItem(this.memory, this.battlerOf(a), cmd === '-item' ? this.itemNumber(target.mon) : 0);
-          if (cmd === '-item' && from === 'ability: Frisk') yield* this.say(this.text.get('PokemonFriskedItsFoeAndFoundOneItem', [this.ofSide(parts).view.name, this.itemName(b)], this.who(this.ofSide(parts))));
-          else if (cmd === '-item' && from === 'move: Trick') yield* this.say(this.text.get('PokemonObtainedOneItem', [target.view.name, this.itemName(b)], this.who(target)));
-          // A berry's own line follows (its heal or cure); a used-up item has no message of its own.
-          else if (!(cmd === '-enditem' && (parts.includes('[eat]') || parts.includes('[silent]')))) this.deps.log.stub(`battle:protocol:${cmd}:${b}${from ? `:${from}` : ''}`, 'held item line not shown yet');
+          if (cmd === '-enditem' && !from) used = { battler: a, item: b, told: false };
+          // Hanging on is told after the hit it survived.
+          if (cmd === '-enditem' && b === 'Focus Sash') afterHit.push(['-hungon', a, b]);
+          else yield* this.itemLine(parts, from);
           break;
         }
         case 'cant': {
           const target = this.sideOf(a);
-          yield* this.cantLine(target, b, c);
+          yield* this.cantLine(target, b, c, parts);
           // Then the condition's animation (decomp subscript_fully_paralyzed, _sleeping, _frozen).
           const common = ({ par: 'paralysis', slp: 'sleep', frz: 'freeze' } as Record<string, string>)[b];
           if (common) yield* this.statusAnimation(common, target);
@@ -2098,6 +2180,8 @@ class BattleController implements Battle {
         case 'faint':
           yield* this.flush(afterHit);
           afterHit = [];
+          if (bond) yield* this.say(this.text.get('PokemonTookPokemonDownWithIt', [bond.view.name, this.sideOf(a).view.name], this.pair(bond, this.sideOf(a))));
+          bond = null;
           yield* this.faint(this.sideOf(a));
           break;
         case 'switch':
@@ -2130,8 +2214,22 @@ class BattleController implements Battle {
           yield* this.say(this.text.get('PokemonCantEscape', [roamer.view.name], 'Ally'));
           break;
         }
-        default:
-          yield* this.effectLine(parts, from);
+        default: {
+          // Brick Break's screens fall right after its line: one message for both (decomp subscript_break_screens).
+          if (cmd === '-sideend' && !from && this.lastMove?.move === 'brickbreak') {
+            let k = i - 1;
+            while (lines[k]?.[1] === '-sideend' || lines[k]?.[1] === 'debug') k--;
+            if (lines[k]?.[1] === 'move') {
+              if (lines[i - 1]?.[1] !== '-sideend') yield* this.say(this.text.get('ItShatteredTheBarrier'));
+              break;
+            }
+          }
+          // What Defog blows away the sim ends twice: the condition's own end, then the line that names Defog.
+          if (cmd === '-sideend' && !from && lines[i + 1]?.includes('[from] move: Defog')) break;
+          if (cmd === '-activate' && b === 'move: Destiny Bond') bond = this.sideOf(a);
+          else if (cmd === '-activate' && b === 'item: Focus Band') afterHit.push(['-hungon', a, 'Focus Band']);
+          else yield* this.effectLine(parts, from, used);
+        }
       }
     }
     yield* this.flush(afterHit);
@@ -2265,6 +2363,25 @@ class BattleController implements Battle {
     return (this.battlerOf(sideId) & 1) === 0;
   }
 
+  /**
+   * A draining move's line when its user gained nothing: the sim logs no heal at full HP or under Heal Block, where the
+   * DS says the same line, or why not (decomp subscript_drain_half_damage_dealt, _dream_eater).
+   */
+  private *drainedNothing(lines: string[][], at: number, target: Side): Tick {
+    const last = this.lastMove;
+    if (!last || !this.sim.dex.moves.get(last.move).drain) return;
+    let start = at;
+    while (start >= 0 && lines[start]![1] !== 'move') start--;
+    // A blank line ends the turn's moves: later hits (Future Sight's) are not this move's.
+    if (start < 0 || lines.slice(start, at).some((l) => l[1] === '')) return;
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((l) => l[1] === 'move' || l[1] === '');
+    if ((end < 0 ? rest : rest.slice(0, end)).some((l) => l.includes('[from] drain') || l.includes('[from] ability: Liquid Ooze'))) return;
+    const user = this.sideOf(last.user);
+    if (this.activeSim(this.teams[user.id]!).volatiles['healblock']) yield* this.say(this.text.get('PokemonWasPreventedFromHealingDueToMove', [user.view.name, this.moveName('Heal Block')], this.who(user)));
+    else yield* this.say(this.text.get(last.move === 'dreameater' ? 'PokemonsDreamWasEaten' : 'PokemonHadItsEnergyDrained', [target.view.name], this.who(target)));
+  }
+
   /** HP lost or gained from something other than a move's hit (decomp: the effect's subscript message). */
   private *sourcedHp(cmd: string, target: Side, from: string, parts: string[]): Tick {
     const say = (name: string, vars: string[], who: Who | WhoPair = this.who(target)) => this.say(this.text.get(name, vars, who));
@@ -2279,6 +2396,9 @@ class BattleController implements Battle {
     }
     else if (from === 'confusion') yield* this.say(this.text.get('ItHurtItselfInItsConfusion'));
     else if (from === 'Recoil' || from === 'recoil') yield* say('PokemonIsHitWithRecoil', [name]);
+    else if (from === 'drain' && this.lastMove?.move === 'dreameater') yield* say('PokemonsDreamWasEaten', [this.ofSide(parts).view.name], this.who(this.ofSide(parts)));
+    else if (from === 'Nightmare') yield* say('PokemonIsLockedInANightmare', [name]);
+    else if (WISHES[from]) yield* say('PokemonRegainedHealth', [name]);
     else if (from === 'drain') yield* say('PokemonHadItsEnergyDrained', [this.ofSide(parts).view.name], this.who(this.ofSide(parts)));
     else if (from === 'Leech Seed') yield* say('PokemonsHealthIsSappedByLeechSeed', [name]);
     else if (from === 'Curse') yield* say('PokemonIsAfflictedByTheCurse', [name]);
@@ -2293,7 +2413,10 @@ class BattleController implements Battle {
       const item = from.slice(6);
       // decomp: Life Orb's cost has no message (subscript_lose_hp_from_item); Leftovers, Black Sludge and Shell Bell "a little HP".
       if (item === 'Life Orb') return;
-      if (cmd === '-damage') yield* say('PokemonIsHurtByItsItem', [name, this.itemName(item)]);
+      const owner = parts.some((x) => x.startsWith('[of] ')) ? this.ofSide(parts) : target;
+      // Jaboca and Rowap Berries hurt the one who struck their holder.
+      if (cmd === '-damage' && owner !== target) yield* say('PokemonIsHurtByPokemonsItem', [name, owner.view.name, this.itemName(item)], this.pair(target, owner));
+      else if (cmd === '-damage') yield* say('PokemonIsHurtByItsItem', [name, this.itemName(item)]);
       else if (item === 'Leftovers' || item === 'Black Sludge' || item === 'Shell Bell') yield* say('PokemonRestoredALittleHPUsingItsItem', [name, this.itemName(item)]);
       else yield* say('PokemonRestoredItsHealthUsingItsItem', [name, this.itemName(item)]);
     } else if (from.startsWith('ability: ')) {
@@ -2305,6 +2428,9 @@ class BattleController implements Battle {
       else if (ability === 'Aftermath') {
         const owner = this.ofSide(parts);
         yield* say('PokemonWasHurtByPokemonsAbility', [owner.view.name, this.abilityName(ability), name], this.pair(target, owner));
+      } else if (ability === 'Bad Dreams') {
+        const owner = this.ofSide(parts);
+        yield* say('PokemonIsTormentedByPokemonsAbility', [owner.view.name, this.abilityName(ability), name], this.pair(target, owner));
       } else if (cmd === '-heal') yield* say('PokemonRestoredHPUsingItsAbility', [name, this.abilityName(ability)]);
       else if (ability === 'Dry Skin' || ability === 'Solar Power') yield* say('PokemonIsHurtByItsAbility', [name, this.abilityName(ability)]);
       else this.stub(parts);
@@ -2340,6 +2466,13 @@ class BattleController implements Battle {
 
   private *cureStatus(target: Side, status: string, from: string | undefined, parts: string[]): Tick {
     const name = target.view.name;
+    // An ability's cure is announced by the `-activate` line before it.
+    if (this.abilityCure) {
+      const message = this.abilityCure === 'Shed Skin' || this.abilityCure === 'Hydration' ? 'PokemonsAbilityCuredItsStatus' : 'PokemonCuredItsStatusWithItsAbility';
+      yield* this.say(this.text.get(message, [name, this.abilityName(this.abilityCure), this.text.condition(status)], this.who(target)));
+      this.abilityCure = null;
+      return;
+    }
     if (from?.startsWith('item: ')) {
       const item = from.slice(6);
       const message = item === 'Lum Berry' ? 'PokemonNormalizedItsStatusUsingItsItem' : ({ par: 'PokemonsItemCuredItsParalysis', psn: 'PokemonsItemCuredItsPoison', tox: 'PokemonsItemCuredItsPoison', brn: 'PokemonsItemCuredItsBurn', frz: 'PokemonsItemDefrostedIt', slp: 'PokemonsItemWokeItUp' } as Record<string, string>)[status];
@@ -2350,7 +2483,70 @@ class BattleController implements Battle {
       yield* this.say(this.text.get('PokemonsStatusReturnedToNormal', [name], this.who(target)));
     } else if (parts.includes('[msg]') && status === 'slp') yield* this.say(this.text.get('PokemonWokeUp', [name], this.who(target)));
     else if (parts.includes('[msg]') && status === 'frz') yield* this.say(this.text.get('PokemonThawedOut', [name], this.who(target)));
-    else if (!parts.includes('[silent]')) this.stub(parts);
+    else if (from?.startsWith('move: ') && status === 'frz') yield* this.say(this.text.get('PokemonWasDefrostedByMove', [name, this.moveName(from)], this.who(target)));
+    else if (status === 'par' && this.lastMove?.move === 'smellingsalts') yield* this.say(this.text.get('PokemonWasHealedOfParalysis', [name], this.who(target)));
+    // Psycho Shift hands the user's status over without a word for the cure (decomp subscript_give_target_own_status).
+    else if (!parts.includes('[silent]') && this.lastMove?.move !== 'psychoshift') this.stub(parts);
+  }
+
+  /** A status given: by a move, or by an ability or a held orb that names itself (decomp subscript_poison, _burn, _rest …). */
+  private *statusLine(target: Side, status: string, from: string | undefined, healthy: boolean, parts: string[]): Tick {
+    const name = target.view.name;
+    if (from?.startsWith('ability: ')) {
+      const owner = this.ofSide(parts);
+      const message = ({ par: 'PokemonsAbilityParalyzedPokemon', brn: 'PokemonsAbilityBurnedPokemon', psn: 'PokemonsAbilityPoisonedPokemon', tox: 'PokemonsAbilityPoisonedPokemon', slp: 'PokemonsAbilityMadePokemonFallAsleep' } as Record<string, string>)[status];
+      if (!message) throw new Error(`battle: ${from} gave the status ${status}`);
+      yield* this.say(this.text.get(message, [owner.view.name, this.abilityName(from), name], this.pair(owner, target)));
+    } else if (from?.startsWith('item: ')) yield* this.say(this.text.get(status === 'brn' ? 'PokemonGotABurnFromTheItem' : 'PokemonWasBadlyPoisonedByTheItem', [name, this.itemName(from)], this.who(target)));
+    else if (from === 'move: Rest') yield* this.say(this.text.get(healthy ? 'PokemonWentToSleep' : 'PokemonSleptAndBecameHealthy', [name], this.who(target)));
+    else if (STATUS_MESSAGES[status]) yield* this.say(this.text.get(STATUS_MESSAGES[status], [name], this.who(target)));
+    else this.deps.log.stub(`battle:protocol:-status:${status}`, 'no message yet');
+  }
+
+  /** Why a move failed, where the DS has more to say than "But it failed!". */
+  private *failLine(parts: string[], from: string | undefined): Tick {
+    const [, , a = '', reason = '', stat = ''] = parts;
+    const target = a ? this.sideOf(a) : null;
+    const status = FAIL_MESSAGES[reason];
+    if (!target || (!status && reason !== 'unboost' && reason !== 'slp')) yield* this.say(this.text.get('ButItFailed'));
+    else if (reason === 'unboost') {
+      const ability = from!.slice(9);
+      const vars = [target.view.name, this.abilityName(ability)];
+      const cause = this.abilityStat;
+      if (cause) yield* this.say(this.text.get('PokemonsAbilitySuppressedPokemonsAbility', [...vars, cause.user.view.name, this.abilityName(cause.ability)], this.pair(target, cause.user)));
+      else if (STAT_KEYS[stat]) yield* this.say(this.text.uneven('statKept', [...vars, this.text.stat(STAT_KEYS[stat])], this.who(target)));
+      else yield* this.say(this.text.get('PokemonsAbilityPreventsStatLoss', vars, this.who(target)));
+    } else if (reason === 'slp') {
+      const uproar = parts.includes('[from] Uproar') ? (parts.includes('[msg]') ? 'ButPokemonCantSleepInAnUproar' : 'ButTheUproarKeptPokemonAwake') : 'PokemonIsAlreadyAsleep';
+      yield* this.say(this.text.get(uproar, [target.view.name], this.who(target)));
+    } else if (parts.includes('[weak]')) yield* this.say(this.text.get('ItWasTooWeakToMakeASubstitute'));
+    else yield* this.say(this.text.get(status!, [target.view.name], this.who(target)));
+  }
+
+  /** A held item gained, lost or used (decomp: the item's subscript). What a berry does is told by the lines after it. */
+  private *itemLine(parts: string[], from: string | undefined): Tick {
+    const [, cmd = '', a = '', b = ''] = parts;
+    const t = this.sideOf(a);
+    const n = t.view.name;
+    const sided = (side: Side, name: string, vars: string[]) => this.say(this.text.get(name, vars, this.who(side)));
+    if (parts.includes('[silent]')) return;
+    if (cmd === '-item') {
+      if (from === 'ability: Frisk') yield* sided(this.ofSide(parts), 'PokemonFriskedItsFoeAndFoundOneItem', [this.ofSide(parts).view.name, this.itemName(b)]);
+      else if (from === 'move: Trick' || from === 'move: Switcheroo') yield* sided(t, 'PokemonObtainedOneItem', [n, this.itemName(b)]);
+      else if (from === 'move: Recycle') yield* sided(t, 'PokemonFoundOneItem', [n, this.itemName(b)]);
+      else if (from === 'move: Thief' || from === 'move: Covet') yield* this.say(this.text.get('PokemonStolePokemonsItem', [n, this.ofSide(parts).view.name, this.itemName(b)], this.pair(t, this.ofSide(parts))));
+      else this.stub(parts, 'held item line not shown yet');
+      return;
+    }
+    if (from === 'move: Knock Off') yield* this.say(this.text.get('PokemonKnockedOffPokemonsItem', [this.ofSide(parts).view.name, n, this.itemName(b)], this.pair(this.ofSide(parts), t)));
+    else if (from === 'stealeat') yield* sided(this.ofSide(parts), 'PokemonStoleAndAteItsFoesItem', [this.ofSide(parts).view.name, this.itemName(b)]);
+    else if (from === 'move: Fling') yield* sided(t, 'PokemonFlungItsItem', [n, this.itemName(b)]);
+    else if (parts.includes('[weaken]')) yield* this.say(this.text.get('TheItemWeakenedMovesPower', [this.itemName(b), this.lastMove!.name]));
+    else if (b === 'White Herb') yield* sided(t, 'PokemonRestoredItsStatusUsingItsItem', [n, this.itemName(b)]);
+    else if (b === 'Power Herb') yield* sided(t, 'PokemonBecameFullyChargedDueToItsItem', [n, this.itemName(b)]);
+    // Told when it is eaten; the sim logs it again when the boosted move comes.
+    else if (b === 'Micle Berry' && parts.includes('[eat]')) yield* sided(t, 'PokemonsBoostedTheAccuracyOfItsNextMoveUsingItsItem', [n, this.itemName(b)]);
+    else if (!parts.includes('[eat]') && !QUIET_ITEMS.has(b) && from !== 'move: Natural Gift') this.stub(parts, 'held item line not shown yet');
   }
 
   /** An ability announced (decomp: its switch-in or trigger subscript). */
@@ -2362,7 +2558,9 @@ class BattleController implements Battle {
     } else if (from === 'move: Role Play') {
       const of = this.ofSide(parts);
       yield* this.say(this.text.get('PokemonCopiedPokemonsAbility', [name, of.view.name, this.abilityName(ability)], this.pair(side, of)));
-    } else if (from === 'move: Worry Seed' || from === 'move: Skill Swap') yield* this.say(this.text.get(from === 'move: Worry Seed' ? 'PokemonAcquiredAbility' : 'PokemonSwappedAbilitiesWithItsTarget', [name, this.abilityName(ability)], this.who(side))); else if ((ability === 'Intimidate' || ability === 'Speed Boost') && extra === 'boost') this.abilityStat = { user: side, ability };
+    } else if (from === 'move: Worry Seed' || from === 'move: Skill Swap') yield* this.say(this.text.get(from === 'move: Worry Seed' ? 'PokemonAcquiredAbility' : 'PokemonSwappedAbilitiesWithItsTarget', [name, this.abilityName(ability)], this.who(side)));
+    // An ability that changes a stat (Intimidate, Speed Boost, Download, Steadfast, Motor Drive): the change's line tells it.
+    else if (extra === 'boost') this.abilityStat = { user: side, ability };
     else if (ability === 'Pressure') yield* this.say(this.text.get('PokemonIsExertingItsAbility', [name, this.abilityName(ability)], this.who(side)));
     else if (ability === 'Mold Breaker') yield* this.say(this.text.get('PokemonWasAbility', [name, this.abilityName(ability)], this.who(side)));
     else if (ability === 'Anticipation') yield* this.say(this.text.get('PokemonsAbilityMadeItShudder', [this.abilityName(ability), name], this.who(side)));
@@ -2370,7 +2568,7 @@ class BattleController implements Battle {
   }
 
   /** A battler that cannot move this turn (decomp: the check's subscript). */
-  private *cantLine(target: Side, reason: string, move: string): Tick {
+  private *cantLine(target: Side, reason: string, move: string, parts: string[]): Tick {
     const name = target.view.name;
     const say = (message: string, vars: string[]) => this.say(this.text.get(message, vars, this.who(target)));
     const status = CANT_MESSAGES[reason];
@@ -2382,6 +2580,14 @@ class BattleController implements Battle {
     else if (reason === 'Disable') yield* say('PokemonsMoveIsDisabled', [name, this.moveName(move)]);
     else if (reason === 'move: Imprison') yield* say('PokemonCantUseTheSealedMove', [name, this.moveName(move)]);
     else if (reason === 'Focus Punch') yield* say('PokemonLostItsFocusAndCouldntMove', [name]);
+    else if (reason === 'ability: Truant') yield* say('PokemonIsLoafingAround', [name]);
+    else if (reason === 'move: Gravity') yield* say('PokemonCantUseMoveBecauseOfGravity', [name, this.moveName(move)]);
+    else if (reason === 'move: Heal Block') yield* say('PokemonCantUseMoveBecauseOfMove', [name, this.moveName(reason), this.moveName(move)]);
+    else if (reason === 'nopp') yield* this.say(this.text.get('ButThereWasNoPPLeftForTheMove'));
+    else if (reason === 'ability: Damp') {
+      const owner = this.ofSide(parts);
+      yield* this.say(this.text.get('PokemonsAbilityPreventsPokemonFromUsingMove', [owner.view.name, this.abilityName(reason), name, this.moveName(move)], this.pair(owner, target)));
+    }
     else this.stub(['', 'cant', 'P', reason]);
   }
 
@@ -2422,13 +2628,13 @@ class BattleController implements Battle {
   };
 
   /** Every other protocol line: the decomp's message for it, or a logged stub. */
-  private *effectLine(parts: string[], from: string | undefined): Tick {
+  private *effectLine(parts: string[], from: string | undefined, used: UsedItem | null): Tick {
     const [, cmd = '', a = '', b = '', c = ''] = parts;
     const silent = parts.includes('[silent]');
     const effect = (x: string) => x.replace(/^(move|ability|item): /, '');
     const plain = (name: string, vars: string[] = []) => this.say(this.text.get(name, vars));
     const sided = (side: Side, name: string, vars: string[]) => this.say(this.text.get(name, vars, this.who(side)));
-    const user = () => this.sideOf(this.lastMove?.side ?? 'p2');
+    const user = () => this.sideOf(this.lastMove!.user);
     switch (cmd) {
       case '-activate': {
         const t = this.sideOf(a);
@@ -2462,7 +2668,27 @@ class BattleController implements Battle {
         else if (e === 'trapped') yield* sided(t, 'PokemonCanNoLongerEscape', [t.view.name]);
         else if (e === 'Spite') yield* sided(t, 'ItReducedThePPOfPokemonsMoveByX', [t.view.name, this.moveName(c), parts[5] ?? '']);
         else if (e === 'Heal Bell') yield* plain('ABellChimed');
-        else this.stub(parts);
+        else if (e === 'Forewarn') yield* this.say(this.text.uneven('forewarn', [t.view.name, this.abilityName(e), this.moveName(c)], this.who(t)));
+        else if (e === 'Mimic') yield* this.say(this.text.uneven('learned', [t.view.name, this.moveName(c)], this.who(t)));
+        else if (e === 'Skill Swap') yield* sided(t, 'PokemonSwappedAbilitiesWithItsTarget', [t.view.name]);
+        else if (e === 'Lightning Rod' || e === 'Storm Drain') yield* sided(t, 'PokemonsAbilityTookTheAttack', [t.view.name, this.abilityName(e)]);
+        else if (e === 'Sticky Hold') yield* sided(t, 'PokemonsAbilityMadeMoveIneffective', [t.view.name, this.abilityName(e), this.lastMove!.name]);
+        else if (e === 'Suction Cups') yield* sided(t, 'PokemonAnchorsItselfWithAbility', [t.view.name, this.abilityName(e)]);
+        else if (e === 'Ingrain') yield* sided(t, 'PokemonAnchoredItselfWithItsRoots', [t.view.name]);
+        // The cure's own line follows (`cureStatus`, or the end of the confusion or infatuation).
+        else if (b.startsWith('ability: ') && STATUS_ABILITIES.has(e)) this.abilityCure = e;
+        else if (e === 'Leppa Berry') yield* sided(t, 'PokemonRestoredMovesPPUsingItsItem', [t.view.name, this.itemName(e), this.moveName(c)]);
+        else if (e === 'Quick Claw') yield* sided(t, 'PokemonsItemLetItMoveFirst', [t.view.name, this.itemName(e)]);
+        else if (e === 'Grudge') yield* sided(t, 'PokemonsMoveLostAllItsPPDueToTheGrudge', [t.view.name, this.moveName(c)]);
+        else if (e === 'Snatch') yield* this.say(this.text.get('PokemonSnatchedPokemonsMove', [t.view.name, this.ofSide(parts).view.name], this.pair(t, this.ofSide(parts))));
+        else if (e === 'Trick') yield* sided(t, 'PokemonSwitchedItemsWithItsTarget', [t.view.name]);
+        else if (parts.includes('[broken]')) yield* sided(t, 'ItBrokeThroughPokemonsProtection', [t.view.name]);
+        // The Flying types and Levitate's were told with Gravity's own line.
+        else if (e === 'Gravity') {
+          if (!this.flies(t)) yield* sided(t, 'PokemonCouldntStayAirborneBecauseOfGravity', [t.view.name]);
+        }
+        // Pursuit on a leaving Pokémon: only its own "used" line.
+        else if (e !== 'Pursuit') this.stub(parts);
         return;
       }
       case '-start': {
@@ -2472,7 +2698,10 @@ class BattleController implements Battle {
         if (silent) return;
         if (e === 'confusion') yield* sided(t, parts.includes('[fatigue]') ? 'PokemonBecameConfusedDueToFatigue' : 'PokemonBecameConfused', [n]);
         else if (e === 'Substitute') yield* sided(t, 'PokemonMadeASubstitute', [n]);
+        else if (e === 'Focus Energy' && used) yield* sided(t, 'PokemonUsedTheItemToGetPumped', [n, this.itemName(used.item)]);
         else if (e === 'Focus Energy') yield* sided(t, 'PokemonIsGettingPumped', [n]);
+        else if (e === 'Nightmare') yield* sided(t, 'PokemonBeganHavingANightmare', [n]);
+        else if (e === 'Mimic') yield* this.say(this.text.uneven('learned', [n, this.moveName(c)], this.who(t)));
         else if (e === 'Foresight' || e === 'Miracle Eye') yield* this.say(this.text.get('PokemonIdentifiedPokemon', [user().view.name, n], this.pair(user(), t)));
         else if (e === 'Taunt') yield* sided(t, 'PokemonFellForTheTaunt', [n]);
         else if (e === 'Encore') yield* sided(t, 'PokemonReceivedAnEncore', [n]);
@@ -2498,6 +2727,9 @@ class BattleController implements Battle {
         else if (e === 'Attract' && from?.startsWith('ability: ')) {
           const owner = this.ofSide(parts);
           yield* this.say(this.text.get('PokemonsAbilityInfatuatedPokemon', [owner.view.name, this.abilityName(from), n], this.pair(owner, t)));
+        } else if (e === 'Attract' && from?.startsWith('item: ')) {
+          const holder = this.ofSide(parts);
+          yield* this.say(this.text.get('PokemonsItemInfatuatedPokemon', [holder.view.name, this.itemName(from), n], this.pair(holder, t)));
         } else if (e === 'typechange') yield* sided(t, 'PokemonTransformedIntoType', [n, this.recordName('types', 'TYPE_', c)]);
         else if (e === 'Charge') yield* sided(t, 'PokemonBeganChargingPower', [n]);
         else if (e === 'Torment') yield* sided(t, 'PokemonWasSubjectedToTorment', [n]);
@@ -2516,7 +2748,15 @@ class BattleController implements Battle {
         const e = effect(b);
         const n = t.view.name;
         if (silent) return;
-        if (e === 'confusion') yield* sided(t, 'PokemonSnappedOutOfConfusion', [n]);
+        if (this.abilityCure) {
+          yield* sided(t, 'PokemonCuredItsStatusWithItsAbility', [n, this.abilityName(this.abilityCure), this.text.condition(e.toLowerCase())]);
+          this.abilityCure = null;
+        } else if (e === 'confusion' && used) {
+          // Lum Berry tells its cures once.
+          if (!used.told) yield* sided(t, used.item === 'Lum Berry' ? 'PokemonNormalizedItsStatusUsingItsItem' : 'PokemonsItemSnappedItOutOfConfusion', [n, this.itemName(used.item)]);
+        } else if (e === 'confusion') yield* sided(t, 'PokemonSnappedOutOfConfusion', [n]);
+        else if (e === 'Attract' && from?.startsWith('item: ')) yield* sided(t, 'PokemonCuredItsStatusUsingItsItem', [n, this.itemName(from), this.text.condition('attract')]);
+        else if (from === 'move: Rapid Spin') yield* sided(this.ofSide(parts), 'PokemonBlewAwayHazards', [this.ofSide(parts).view.name, this.moveName(e)]);
         else if (e === 'Substitute') yield* sided(t, 'PokemonsSubstituteFaded', [n]);
         else if (e === 'Future Sight' || e === 'Doom Desire') yield* sided(t, 'PokemonTookTheMoveAttack', [n, this.moveName(e)]);
         else if (parts.includes('[partiallytrapped]')) yield* sided(t, 'PokemonWasFreedFromMove', [n, this.moveName(e)]);
@@ -2529,8 +2769,7 @@ class BattleController implements Battle {
         else if (e === 'Power Trick') yield* sided(t, 'PokemonSwitchedItsAttackAndDefense', [n]);
         else if (e === 'Embargo') yield* sided(t, 'PokemonCanUseItemsAgain', [n]);
         else if (e === 'Heal Block') yield* sided(t, 'PokemonsMoveWoreOff', [n, this.moveName('Heal Block')]);
-        // decomp subscript_magnet_rise_end: the foe's line is named differently in the bank.
-        else if (e === 'Magnet Rise') yield* this.say(this.text.get(this.who(t) === 'Foe' ? 'TheElectromagnetismOfPokemonsWoreOff_Foe' : `PokemonsElectromagnetismWoreOff_${this.who(t)}`, [n]));
+        else if (e === 'Magnet Rise') yield* this.say(this.text.uneven('electromagnetism', [n], this.who(t)));
         // Decomp subscript_slow_start_end: the fifth turn's end.
         else if (e === 'Slow Start') yield* sided(t, 'PokemonFinallyGotItsActTogether', [n]);
         else this.stub(parts);
@@ -2548,6 +2787,7 @@ class BattleController implements Battle {
           const helper = this.ofSide(parts);
           yield* this.say(this.text.get('PokemonIsReadyToHelpPokemon', [helper.view.name, t.view.name], this.pair(helper, t)));
         }
+        else if (e === 'Snatch') yield* sided(t, 'PokemonWaitsForATargetToMakeAMove', [t.view.name]);
         else if (e === 'Focus Punch') yield* sided(t, 'PokemonIsTighteningItsFocus', [t.view.name]);
         // Roost: the DS says nothing for the landing (the heal line follows).
         else if (e !== 'Roost') this.stub(parts);
@@ -2555,6 +2795,10 @@ class BattleController implements Battle {
       }
       case '-sidestart':
       case '-sideend': {
+        if (from === 'move: Rapid Spin' || from === 'move: Defog') {
+          yield* sided(user(), from === 'move: Defog' ? 'PokemonBlewAwayMove' : 'PokemonBlewAwayHazards', [user().view.name, this.moveName(effect(b))]);
+          return;
+        }
         const pair = (cmd === '-sidestart' ? BattleController.SIDE_START : BattleController.SIDE_END)[effect(b)];
         if (!pair) {
           this.stub(parts);
@@ -2592,13 +2836,22 @@ class BattleController implements Battle {
       case '-fieldstart':
       case '-fieldend':
         if (effect(a) === 'Trick Room') yield* plain(cmd === '-fieldstart' ? 'TheDimensionsBecameDistorted' : 'TheTwistedDimensionsReturnedToNormal');
-        else if (effect(a) === 'Gravity') yield* plain(cmd === '-fieldstart' ? 'GravityIntensified' : 'GravityReturnedToNormal');
+        else if (effect(a) === 'Gravity') {
+          yield* plain(cmd === '-fieldstart' ? 'GravityIntensified' : 'GravityReturnedToNormal');
+          // Decomp subscript_gravity_start: everyone in the air comes down, the fastest first.
+          const flying = cmd === '-fieldstart' ? this.battlers.filter((x) => x.view.visible && this.flies(x)) : [];
+          const speed = (x: Side) => this.activeSim(this.teams[x.id]!).getActionSpeed();
+          for (const x of flying.sort((x, y) => speed(y) - speed(x))) yield* sided(x, 'PokemonCouldntStayAirborneBecauseOfGravity', [x.view.name]);
+        }
         else this.stub(parts);
         return;
       case '-message':
         if (a === 'opensinnoh-defog') {
           const user = this.sideOf(b);
           yield* sided(user, 'PokemonBlewAwayTheDeepFogWithMove', [user.view.name, this.moveName(c)]);
+        } else if (a === 'Custap Berry activated.' && used) {
+          const user = this.sideOf(used.battler);
+          yield* sided(user, 'PokemonsItemLetItMoveFirst', [user.view.name, this.itemName(used.item)]);
         } else this.stub(parts);
         return;
       case '-fieldactivate':
@@ -2615,7 +2868,10 @@ class BattleController implements Battle {
       }
       case '-setboost':
         if (from === 'move: Belly Drum') yield* sided(this.sideOf(a), 'PokemonCutItsOwnHPAndMaximizedItsAttack', [this.sideOf(a).view.name]);
-        else this.stub(parts);
+        else if (from === 'ability: Anger Point') {
+          yield* this.statusAnimation('stat_boost', this.sideOf(a));
+          yield* sided(this.sideOf(a), 'PokemonMaxedItsStatWithAbility', [this.sideOf(a).view.name, this.abilityName(from), this.text.stat(b)]);
+        } else this.stub(parts);
         return;
       case '-transform': {
         // Decomp subscript_transform_into_target: BtlCmd_Transform copies the target's species, form and shininess (its
@@ -2674,7 +2930,11 @@ class BattleController implements Battle {
       case '-singlemove':
         // Rage's flag has no message (decomp subscript_set_rage_flag); Grudge's has.
         if (effect(b) === 'Grudge') yield* sided(this.sideOf(a), 'PokemonWantsTheFoeToBearAGrudge', [this.sideOf(a).view.name]);
+        else if (effect(b) === 'Destiny Bond') yield* sided(this.sideOf(a), 'PokemonIsTryingToTakeItsFoeWithIt', [this.sideOf(a).view.name]);
         else if (effect(b) !== 'Rage') this.stub(parts);
+        return;
+      // White Herb's own line has told it.
+      case '-clearnegativeboost':
         return;
       // The recharge turn's own line ("must recharge") comes with `cant`; hints are the sim's notes.
       case '-mustrecharge':
@@ -2685,9 +2945,16 @@ class BattleController implements Battle {
     }
   }
 
+  /** Whether a battler is off the ground by its type or Levitate. */
+  private flies(side: Side): boolean {
+    const sim = this.activeSim(this.teams[side.id]!);
+    return !sim.volatiles['ingrain'] && (sim.hasType('Flying') || sim.hasAbility('levitate'));
+  }
+
   private *flush(lines: string[][]): Tick {
-    for (const [cmd] of lines) {
-      if (cmd === '-crit') yield* this.say(this.text.get('ACriticalHit'));
+    for (const [cmd, a = '', item = ''] of lines) {
+      if (cmd === '-hungon') yield* this.say(this.text.get('PokemonHungOnUsingItsItem', [this.sideOf(a).view.name, this.itemName(item)], this.who(this.sideOf(a))));
+      else if (cmd === '-crit') yield* this.say(this.text.get('ACriticalHit'));
       else if (cmd === '-supereffective') yield* this.say(this.text.get('ItsSuperEffective'));
       else yield* this.say(this.text.get('ItsNotVeryEffective'));
     }
@@ -2832,7 +3099,10 @@ class BattleController implements Battle {
     side.view.healthbox.visible = false;
     yield* this.say(this.text.get('PokemonFainted', [side.view.name], this.who(side)));
     // Decomp: exp per defeated foe, from that foe's participants (the player's party only, never the partner's).
-    if (side.id & 1) yield* this.grantExp(side);
+    if (side.id & 1) {
+      this.defeated++;
+      yield* this.grantExp(side);
+    }
   }
 
   /** The player's Pokémon `index` came in: it takes part against every foe out now (decomp the exp masks). */
@@ -3162,7 +3432,7 @@ class BattleController implements Battle {
     const levelled = this.setup.kind === 'tutorial' ? [] : [...this.levelled].sort((a, b) => a - b);
     // A roamer's HP and status go back to the field (decomp RoamerAfterBattle_UpdateRoamers reads the enemy party).
     const roamer = this.battleType === BATTLE_TYPE_ROAMER ? this.roamerAfter() : {};
-    this.result = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, party, money: this.money, bag: this.bag, caught: this.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
+    this.result = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, defeated: this.defeated, party, money: this.money, bag: this.bag, caught: this.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
     for (;;) yield;
   }
 
@@ -3401,6 +3671,8 @@ class BattleController implements Battle {
       sim.fainted = false;
       sim.faintQueued = false;
       sim.side.pokemonLeft++;
+      const b = this.playerBattlers().find((x) => this.teams[x]!.active === slot);
+      if (b !== undefined) this.emptySlot(b, sim);
     }
     sim.hp = effect.hp;
     const status = STATUS_TO_SIM[effect.status];
@@ -3417,6 +3689,25 @@ class BattleController implements Battle {
       yield* this.gauge(shown, effect.hp);
     }
     yield* this.say(this.text.party(MEDICINE_TEXT[effect.message]!, [this.nameOf(mon), String(effect.amount)]));
+  }
+
+  /**
+   * A double's fainted battler whose Pokémon is revived, with nobody left to take its place: the DS keeps the battler
+   * empty (it has no party slot) until the turn's end, where it is replaced (decomp BattleControllerPlayer_ReplaceFainted).
+   * The sim has it still in its position, so a fainted stand-in takes that, and the revived one goes to the bench.
+   */
+  private emptySlot(b: number, revived: SimMon): void {
+    const side = this.sim[this.simSideOf(b)]!;
+    const empty = side.addPokemon(revived.set) as SimMon | null;
+    if (!empty) throw new Error('battle: the side has no room for an empty battler');
+    side.pokemonLeft--;
+    Object.assign(empty, { hp: 0, fainted: true, isActive: true });
+    revived.isActive = false;
+    [revived.position, empty.position] = [empty.position, revived.position];
+    side.active[empty.position] = empty;
+    side.pokemon[empty.position] = empty;
+    side.pokemon[revived.position] = revived;
+    Object.assign(this.teams[b]!, { active: -1, empty });
   }
 
   /** X items, Guard Spec. and Dire Hit on the active Pokémon (decomp BattleSystem_UseBagItem; Gen 4: +1 stage). */
@@ -3844,7 +4135,7 @@ class BattleController implements Battle {
   }
 
   private activeSim(team: Team): SimMon {
-    const s = team.sims[team.active];
+    const s = team.active < 0 ? team.empty : team.sims[team.active];
     if (!s) throw new Error('battle: no active Pokémon');
     return s;
   }

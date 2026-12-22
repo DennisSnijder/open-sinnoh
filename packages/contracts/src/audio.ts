@@ -139,7 +139,8 @@ export interface Cry {
 
 /**
  * Cry variations (decomp enum PokemonCryMod, Sound_PlayPokemonCryEx): pitch, length and the echo
- * (chorus) by use. `pokedex` is the plain cry; `pokedex-chorus` adds the echo.
+ * (chorus) by use. `pokedex` is the plain cry; `pokedex-chorus` adds the echo. `hyper-voice-1` (Hyper Voice) and
+ * `uproar-1` (Growl) play the cry backwards (0.66.1).
  */
 export type CryMod =
   | 'normal'
@@ -151,7 +152,9 @@ export type CryMod =
   | 'mid-move'
   | 'howl-1'
   | 'howl-2'
+  | 'hyper-voice-1'
   | 'hyper-voice-2'
+  | 'uproar-1'
   | 'uproar-2'
   | 'pokedex'
   | 'pokedex-chorus';
@@ -223,8 +226,11 @@ export interface AudioHost {
  * another stops it. Tick counts are the game's 30 Hz ticks (one NNS_SndMain call each).
  */
 export type AudioCommand =
-  /** Start `seq` on `handle` (with `bank` instead of the sequence's own: cries). */
-  | { op: 'start'; handle: string; seq: Id; bank?: Id }
+  /**
+   * Start `seq` on `handle` (with `bank` instead of the sequence's own: cries). `reversed` (0.66.1): its waves play
+   * backwards, once, at this many samples a second (Sound_PlayWaveOutReversed).
+   */
+  | { op: 'start'; handle: string; seq: Id; bank?: Id; reversed?: number }
   /** Stop, after a fade to silence over `ticks` (0 = now, the notes release). */
   | { op: 'stop'; handle: string; ticks: number }
   /** NNS_SndPlayerMoveVolume: the handle's volume to `volume` (0–127) over `ticks`. */

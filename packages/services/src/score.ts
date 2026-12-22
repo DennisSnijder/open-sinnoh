@@ -3,7 +3,7 @@
  * GameRecords_AddToRecordValue, GameRecords_IncrementTrainerScoreOnCatch; encounter.c UpdateGameRecords). Headless: the game applies it
  * when a battle ends, the VM for `increment_trainer_score(2)` and gift Pokémon, the card when it is signed.
  */
-import { GAME_RECORDS, isWildKind, newGameRecord, TRAINER_SCORE_MAX, type BattleKind, type BattleOutcome, type GameState, type NewGame, type Registries } from '@opensinnoh/contracts';
+import { GAME_RECORDS, isWildKind, newGameRecord, TRAINER_SCORE_MAX, type BattleKind, type BattleOutcome, type BattleResult, type GameState, type NewGame, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 
 /** Decomp TRAINER_SCORE_EVENT_* in order (generated/trainer_score_events.txt); increments are `NewGame.gameRecords.scoreIncrements`. */
@@ -52,6 +52,15 @@ export function addToGameRecord(state: GameState, registries: Registries, id: nu
 /** Decomp GameRecords_IncrementTrainerScoreOnCatch: a species caught for the first time (call before marking it caught). */
 export function scoreCatch(state: GameState, registries: Registries, species: Id): void {
   if (!state.pokedex.caught.includes(species)) incrementTrainerScore(state, registries, 'CAUGHT_SPECIES');
+}
+
+/** Decomp RECORD_CAUGHT_POKEMON and RECORD_FAINTED_IN_BATTLE (generated/game_records.txt). */
+const RECORD = { caught: 9, defeated: 41 } as const;
+
+/** The records a battle grows as it goes, whatever its outcome (decomp BtlCmd_IncrementGameRecord, the catch): the foes that fainted, a caught Pokémon. */
+export function recordBattle(state: GameState, registries: Registries, result: Pick<BattleResult, 'defeated' | 'caught'>): void {
+  if (result.defeated) addToGameRecord(state, registries, RECORD.defeated, result.defeated);
+  if (result.caught) addToGameRecord(state, registries, RECORD.caught, 1);
 }
 
 /**

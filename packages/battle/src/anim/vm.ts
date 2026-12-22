@@ -727,7 +727,7 @@ export class AnimVm {
         return;
       case OP.PlayPokemonCry: {
         const b = this.deps.battlers[this.attacker]!;
-        this.deps.sound?.cry(b.species, b.form, cryMod(a(1), this.deps.log), this.pan(a(2)), a(3));
+        this.deps.sound?.cry(b.species, b.form, cryMod(a(1)), this.pan(a(2)), a(3));
         next();
         return;
       }
@@ -932,19 +932,19 @@ export class AnimVm {
   }
 }
 
-/** Decomp enum PokemonCryMod → contracts CryMod (UPROAR_1 and HYPERVOICE_1 have no CryMod: played as normal, logged). */
-function cryMod(mod: number, log: StubLog): CryMod {
-  const mods: (CryMod | null)[] = [
+/** Decomp enum PokemonCryMod → contracts CryMod. */
+function cryMod(mod: number): CryMod {
+  const mods: CryMod[] = [
     'normal',
     'half',
     'field-event',
     'mid-move',
-    null,
+    'hyper-voice-1',
     'faint',
     'hyper-voice-2',
     'howl-1',
     'howl-2',
-    null,
+    'uproar-1',
     'uproar-2',
     'pinch',
     'pinch-half',
@@ -953,6 +953,5 @@ function cryMod(mod: number, log: StubLog): CryMod {
   ];
   const m = mods[mod];
   if (m === undefined) throw new Error(`battle anim: cry modulation ${mod}`);
-  if (m === null) log.stub(`anim:cry-mod:${mod}`, 'cry modulation without a CryMod: played as a normal cry');
-  return m ?? 'normal';
+  return m;
 }

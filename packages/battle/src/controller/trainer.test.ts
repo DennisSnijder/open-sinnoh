@@ -55,7 +55,7 @@ describe('trainer battles (fixture pack)', () => {
     expect(messages.slice(0, 3)).toEqual(['Scout Ash\nwants a match!', 'Scout Ash\ncalls on Skylet!', 'Your turn, Mosslet!']);
     expect(messages).toContain('Rival Skylet is out!'); // the fixture's foe wording
     const r = b.done()!;
-    expect(r.outcome).toBe('won');
+    expect(r).toMatchObject({ outcome: 'won', defeated: 1 });
     const prize = 4 * 4 * 4; // Skylet L4 · 4 · class prize 4
     expect(r.money).toBe(3000 + prize);
     expect(messages).toContain(`Ash earned\n$${prize}!`);
@@ -135,7 +135,7 @@ describe('trainer battles (fixture pack)', () => {
     const b = battle('trainer', [mon('SPECIES_MOSSLET', 2, { moves: ['MOVE_STARE'] })], 1, { trainers: [f('TRAINER_HIKER')] }, 1000);
     const { messages } = play(b);
     const r = b.done()!;
-    expect(r.outcome).toBe('lost');
+    expect(r).toMatchObject({ outcome: 'lost', defeated: 0 });
     const penalty = 2 * 4 * 4; // level 2 · 4 · 4 (one badge)
     expect(r.money).toBe(1000 - penalty);
     expect(messages.slice(-4)).toEqual(['Ash has no one\nleft to battle!', `Ash handed over\n$${penalty}.`, '...', 'Ash ran out of companions!']);

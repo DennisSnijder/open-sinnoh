@@ -28,5 +28,5 @@ export * from './level-rules.ts';
 
 export * from './anim-script.ts';
 
-export const CONTRACTS_VERSION = '0.67.0';
+export const CONTRACTS_VERSION = '0.67.1';
 

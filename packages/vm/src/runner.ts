@@ -51,6 +51,7 @@ import { undergroundHandlers } from './underground-ops.ts';
 import { appearanceHandlers } from './appearance-ops.ts';
 import { mysteryGiftHandlers } from './mystery-gift-ops.ts';
 import { hofHandlers } from './hof-ops.ts';
+import { rankingsHandlers } from './rankings-ops.ts';
 import { villaHandlers } from './villa-ops.ts';
 import { journalHandlers } from './journal-ops.ts';
 import { tvHandlers } from './tv-ops.ts';
@@ -153,8 +154,8 @@ export class Runner implements ScriptRunner {
     menu: ScriptMenu | null;
     signpost: Signpost | null;
     panel: PanelView;
-    /** The current-floor window (m1b-ops show_current_floor) and the var that closes it at 0xFFFF. */
-    floorWindow: { view: NonNullable<ScriptView['floorWindow']>; thread: Thread; closeVar: Id } | null;
+    /** The current-floor window (m1b-ops show_current_floor) and the var that closes it at 0xFFFF (null: its op closes it). */
+    floorWindow: { view: NonNullable<ScriptView['floorWindow']>; thread: Thread; closeVar: Id | null } | null;
     /** The money window (m3a-ops show_money … hide_money). */
     moneyWindow: NonNullable<ScriptView['moneyWindow']> | null;
     /** The Pokémon preview (m6-ops draw_pokemon_preview … remove_pokemon_preview). */
@@ -374,7 +375,7 @@ export class Runner implements ScriptRunner {
     this.stepSignpost();
     // Decomp CurrentFloorWindowSystaskCallback, every frame: the window closes once its var is 0xFFFF.
     const fw = this.ui.floorWindow;
-    if (fw && this.getVar(fw.thread, fw.closeVar) === 0xffff) this.ui.floorWindow = null;
+    if (fw?.closeVar && this.getVar(fw.thread, fw.closeVar) === 0xffff) this.ui.floorWindow = null;
     const printer = this.ui.message?.printer;
     if (printer) {
       const ab = { pressed: has(input.pressed, 'a') || has(input.pressed, 'b'), held: has(input.held, 'a') || has(input.held, 'b') };
@@ -1165,6 +1166,7 @@ export class Runner implements ScriptRunner {
       ...villaHandlers(this),
       ...journalHandlers(this),
       ...tvHandlers(this),
+      ...rankingsHandlers(this),
       ...hgssHandlers(this),
       ...npcHandlers(this),
       ...townFieldHandlers(this),

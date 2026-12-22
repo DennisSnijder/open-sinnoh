@@ -9,7 +9,8 @@ describe('Shadow Force charge message', () => {
     b.choose({ kind: 'move', slot: 0 });
     const charge = untilPrompt(b);
     expect(charge).toContain(`${opponent ? 'wild ' : ''}Duskull: PokemonVanishedInstantly`);
-    b.choose({ kind: 'move', slot: 0 });
+    // The player's own charging Pokémon gets no command: its attack turn follows at once.
+    if (opponent) b.choose({ kind: 'move', slot: 0 });
     expect(untilPrompt(b)).not.toContain(`${opponent ? 'wild ' : ''}Duskull: PokemonVanishedInstantly`);
   });
 });

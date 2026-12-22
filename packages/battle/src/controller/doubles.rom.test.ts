@@ -2,8 +2,7 @@
  * Doubles over the real ROM's data (OPENSINNOH_NDS_ROM): every double trainer (type 3) and samples of two trainers
  * against the player alone (19), a wild double with a walking partner (74) and two trainers with a partner (75)
  * fight to the end, both sides on random usable moves and random targets, the player's party built from another
- * trainer's. Every battle must end, and every protocol line print its decomp battle string (the protocol test's
- * listed exceptions aside).
+ * trainer's. Every battle must end, and every protocol line print its decomp battle string.
  */
 import { describe, expect, it } from 'vitest';
 import { createTrainerPokemon, Prng, type Id, type PackData } from '@opensinnoh/core';
@@ -14,8 +13,6 @@ import { createBattle } from '../controller.ts';
 
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
-/** As in protocol.rom.test.ts: protocol lines with no message yet. */
-const LISTED = [/^battle:protocol:-activate\|P\|ability: Shed Skin$/, /^battle:protocol:-curestatus\|P\|\w+\|\[msg\]$/, /^battle:protocol:-activate\|P\|move: Mimic\|/];
 
 describe.skipIf(!ROM)('doubles over the ROM (OPENSINNOH_NDS_ROM)', () => {
   it('every double trainer, and samples of the other topologies, fight to the end with every line shown', () => {
@@ -98,7 +95,7 @@ describe.skipIf(!ROM)('doubles over the ROM (OPENSINNOH_NDS_ROM)', () => {
     }
     console.log(`doubles over the ROM: ${JSON.stringify(ended)}`);
     expect(doubles.length).toBeGreaterThan(8);
-    const unlisted = log.report().filter((s) => (s.key.startsWith('battle:protocol') && !LISTED.some((re) => re.test(s.key))) || s.key === 'battle:party-in-battle');
+    const unlisted = log.report().filter((s) => s.key.startsWith('battle:protocol') || s.key === 'battle:party-in-battle');
     expect(unlisted.map((s) => `${s.key} ×${s.count}`)).toEqual([]);
   }, 600_000);
 });

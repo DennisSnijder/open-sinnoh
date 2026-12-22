@@ -303,6 +303,23 @@ export async function importedSource(db: IDBDatabase, key: string, addonKey: str
   };
 }
 
+/**
+ * A fetch that asks once more, a second later, when the connection failed (fetch's TypeError): the demo's files come
+ * over the network as they are needed until sw.js has them all, so one drop on a phone stopped the game (OPEN-SINNOH-H).
+ */
+const retried =
+  (request: typeof fetch): typeof fetch =>
+  async (...args) => {
+    try {
+      return await request(...args);
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+      console.warn(`GET ${String(args[0])} failed, retrying once:`, e.message);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return request(...args);
+    }
+  };
+
 /** The files a pack folder holds the pack in (core readPackFolder); the others are its assets. */
 const PACK_FILES = ['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir'];
 
@@ -312,7 +329,8 @@ const PACK_FILES = ['pack.json', 'data.json', 'patches.json', 'remove.json', 'sc
  * game settings are its own (`scope`: its pack id). A file list the server does not have means a newer build replaced
  * this one (a tab or service worker of the old build): the crash screen offers the reload.
  */
-export async function staticSource(root: string, get: typeof fetch = fetch, db?: IDBDatabase): Promise<PackSource> {
+export async function staticSource(root: string, request: typeof fetch = fetch, db?: IDBDatabase): Promise<PackSource> {
+  const get = retried(request);
   const file = async (path: string) => {
     const r = await get(`${root}${path.split('/').map(encodeURIComponent).join('/')}`);
     if (!r.ok) throw new Error(`the demo has no file ${path} (${r.status})`);
@@ -327,7 +345,7 @@ export async function staticSource(root: string, get: typeof fetch = fetch, db?:
   const id = base.manifest.id;
   if (base.manifest.base !== undefined) throw new Error(`the demo (${root}): ${id} is a mod (its base is ${base.manifest.base}), not a base pack`);
   const installed = await installedMods(async () => [base], BUNDLED_MODS.map((m) => m.manifest.id), db);
-  const mods = modSource(base, BUNDLED_MODS, () => devPacksIfServed(get), [], installed.list);
+  const mods = modSource(base, BUNDLED_MODS, () => devPacksIfServed(request), [], installed.list);
   return {
     label: `demo pack ${id}`,
     scope: id,

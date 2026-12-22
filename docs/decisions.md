@@ -646,7 +646,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Pursuit, fog, field weather, EXP rules). Remaining gaps are listed in `docs/research/battle-parity.md`.
 - **Messages are the ROM's battle strings** with their markup, printed by the shared `TextPrinter` with
   the battle's flags (A/B and touch speed-up, auto-scroll). Every protocol line maps to a string or the
-  test fails.
+  test fails. Where the sim tells it otherwise than the DS, the DS's telling wins: a berry's line names the berry
+  (the sim logs the item, then a plain boost or cure), a hit survived by a Focus Sash is told after the hit, a draining
+  move at full HP still says so, and Brick Break and Defog tell their screens once.
 - **Presentation from the ROM:** the command card is the touch-screen buttons, the target screen and the
   move-learn flow are the decomp's, healthbox digits are the ROM's, and the scene preloads its art (the
   game holds on the cut-in's black screen until it is in; a 5 s watchdog fails loudly).
@@ -884,6 +886,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   services module the VM's `call_tv_broadcast` drives. Its MTRNG and LCRNG draws are the main stream's, in the DS's
   order, so a watch replays exactly. The DS's quirk of excluding played segments only up to the first ineligible one
   is kept.
+- **The ranking machines** (Jubilife TV 3F) show the player's own row only: the other entries come from mixing records over
+  wireless, so SELECT's deletion is left out too. Defeated and caught Pokémon count from the version that added them; an
+  older save starts those two at 0.
 - **The TV gallery's dress-up** shares the visual round's case and stage (menus `contest/dress-up.ts`) behind a gallery
   flag, as overlay022 does, rather than a copy; the app writes `dressUpPhotos[0]` itself at its exit as
   `ov22_02256098` does, and the script sets the title. Offline only slot 0 is ever filled (the rest is record mixing).
@@ -1293,9 +1298,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Long ROM work is spread over files;** vitest runs files in parallel and tests in a file in order.
 - **`pnpm flaky`** repeats a test in fresh processes, without retries, to measure a pass rate.
 - **The battle soak** (`tests/battle-soak.ts`) plays whole battles through the real controller and trainer AI: the
-  Frontier facilities' own party generation on many seeds and late-game trainers, against a seeded player policy that
+  Frontier facilities' own party generation on many seeds, late-game trainers, and random parties of any species, move,
+  ability and held item (`any-*`: wild, double, two trainers, with a partner), against a seeded player policy that
   answers every prompt the card can (the trainer AI's pick for the player's battler, refused moves, switches, sheets,
-  items, run). Two ROM test files play a few fixed seeds; `tools/battle-soak.ts` runs thousands over worker processes
+  items, run). Three ROM test files play a few fixed seeds; `tools/battle-soak.ts` runs thousands over worker processes
   and groups the findings (errors and hangs) by message with their seeds.
 - **Specs hold under a full-suite load** (ten workers on software GL, where a frame can take seconds): waits count drawn
   frames or wait for the state or event itself, never wall time; speed checks measure the ticks the loop asks for (run
@@ -1414,6 +1420,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   nothing and the demo then plays offline. Not bundled: the JS stays the same size whatever the demo holds
   (`demo.gzipKB` is its own budget). The ROM page offers it under the picker ("Play the demo", `?demo`);
   Options › Data's YOUR GAME goes back.
+- **A demo file whose download drops is asked for once more** after a second (`pack-source.ts`): phones lose a request
+  now and then, and one lost picture stopped the demo. A second failure is still an error.
 - **Install:** an install row appears only while the browser offers one; the manifest has a Continue
   shortcut and screenshots of the ROM page (no ROM content).
 - **Phone features** are feature-detected with no fallback: wake lock while playing, haptics on control

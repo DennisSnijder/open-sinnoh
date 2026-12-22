@@ -16,7 +16,7 @@ import {
   sustainLevel,
   timerFor,
 } from './tables.ts';
-import type { Wave } from './wave.ts';
+import { reversedWave, type Wave } from './wave.ts';
 
 /**
  * The DS sound engine (docs/research/audio.md §2–3): the NITRO sequencer (players, tracks, the SSEQ
@@ -156,6 +156,7 @@ interface Player {
   seq: string;
   data: SequenceData;
   bank: BankData;
+  reversed: number | null;
   channels: number;
   priority: number;
   tracks: (Track | null)[];
@@ -233,7 +234,8 @@ export class SoundEngine {
 
   // ------------------------------------------------------------------ handles (NNS)
 
-  start(handle: string, seq: string, bankOverride?: string): void {
+  /** `reversed`: the sequence's waves play backwards at this many samples a second. */
+  start(handle: string, seq: string, bankOverride?: string, reversed?: number): void {
     this.stop(handle, 0);
     const data = this.source.sequence(seq);
     const bank = this.source.bank(bankOverride ?? data.bank);
@@ -242,6 +244,7 @@ export class SoundEngine {
       seq,
       data,
       bank,
+      reversed: reversed ?? null,
       channels: this.source.player(data.player).channels || 0xffff,
       priority: data.channelPriority,
       tracks: Array.from({ length: 16 }, () => null),
@@ -606,7 +609,7 @@ export class SoundEngine {
         if (!archive) throw new Error(`sequence ${p.seq}: instrument ${t.program} plays an empty wave archive slot ${region.archive}`);
         const wave = this.source.waves(archive)[region.wave!];
         if (!wave) throw new Error(`sequence ${p.seq}: wave archive ${archive} has no wave ${region.wave}`);
-        ch.wave = wave;
+        ch.wave = p.reversed === null ? wave : reversedWave(wave, p.reversed);
       }
       ch.duty = region.duty ?? 0;
       ch.priority = priority;

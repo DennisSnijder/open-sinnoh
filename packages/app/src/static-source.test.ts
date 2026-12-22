@@ -53,6 +53,31 @@ describe('the demo (a static pack source)', () => {
     await expect(staticSource(ROOT, server(folder({ 'pack.json': { id: 'demo' } })).get, await openModsDb())).rejects.toThrow(/pack\.json/);
   });
 
+  it('a dropped connection asks for the file once more; a second failure is the error', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { get, asked } = server(folder({ 'pack.json': manifest, 'models/a.gltf': '{}' }));
+    let drops = 0;
+    const flaky = (async (...args: Parameters<typeof fetch>) => {
+      if (drops > 0 && drops--) throw new TypeError('Failed to fetch');
+      return get(...args);
+    }) as typeof fetch;
+    const source = await staticSource(ROOT, flaky, await openModsDb());
+    vi.useFakeTimers();
+    try {
+      drops = 1;
+      const read = source.assets.get('demo:models/a.gltf');
+      await vi.runAllTimersAsync();
+      expect(await (await read)!.text()).toBe('{}');
+      expect(asked.at(-1)).toBe(`${ROOT}models/a.gltf`);
+      drops = 2;
+      const lost = expect(source.assets.get('demo:models/a.gltf')).rejects.toThrow('Failed to fetch');
+      await vi.runAllTimersAsync();
+      await lost;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps its mods under its own name, never the imported game's", async () => {
     const stored = new Map<string, string>([['lantern-nds:mods', '["platinum-demo"]']]);
     vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) });

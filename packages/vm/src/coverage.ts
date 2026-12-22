@@ -148,6 +148,8 @@ export const REAL_TV = [
   'call_tv_broadcast', 'call_tv_interview', 'check_tv_interview_eligible', 'save_tv_segment_hidden_item', 'scr_cmd_2b8',
   'save_tv_segment_pokemon_storage_bulletin', 'save_tv_segment_home_and_manor_no_furniture', 'save_tv_segment_home_and_manor', 'scr_cmd_27c',
   'get_battle_frontier_reporter_position',
+  // rankings-ops.ts: the ranking machines, with the player's own records.
+  'start_rankings_machine',
 ];
 
 /**

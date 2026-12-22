@@ -5,6 +5,7 @@
  *
  *   OPENSINNOH_NDS_ROM=/path/to/platinum.nds npx tsx tools/battle-soak.ts [--count 200] [--from 1] [--workers 6] [--only tower-single,hall-double]
  *
+ * `--lines` lists the sim's protocol lines that printed no message too.
  * Reproduce one: `--only <facility> --from <seed> --count 1 --workers 1 --verbose`.
  */
 import { fork } from 'node:child_process';
@@ -33,7 +34,7 @@ interface Outcome {
   events?: string[];
 }
 
-const { values } = parseArgs({ options: { count: { type: 'string', default: '50' }, from: { type: 'string', default: '1' }, workers: { type: 'string' }, only: { type: 'string' }, timeout: { type: 'string', default: '30' }, verbose: { type: 'boolean', default: false }, worker: { type: 'boolean', default: false } } });
+const { values } = parseArgs({ options: { count: { type: 'string', default: '50' }, from: { type: 'string', default: '1' }, workers: { type: 'string' }, only: { type: 'string' }, timeout: { type: 'string', default: '30' }, lines: { type: 'boolean', default: false }, verbose: { type: 'boolean', default: false }, worker: { type: 'boolean', default: false } } });
 
 if (values.worker) {
   const world = soakWorld(romSlice().pack);
@@ -120,10 +121,10 @@ if (values.worker) {
     console.log(`${f.padEnd(15)} ${mine.length} battles, ${mine.filter((x) => !x.ok).length} failed, ${mine.filter((x) => x.outcome === 'turn-cap').length} turn-capped, avg ${Math.round(mine.reduce((a, x) => a + x.ms, 0) / Math.max(1, mine.length))} ms`);
   }
   const stubs: Record<string, number> = {};
-  // The battle's own fallbacks (protocol lines without a message are left out: they are display gaps, not decisions).
+  // The battle's own fallbacks (protocol lines without a message only with --lines: they are display gaps, not decisions).
   for (const r of results) for (const [k, n] of Object.entries(r.stubs ?? {})) {
-    if (k.includes('battle:protocol:') || k.includes('anim:')) continue;
-    const key = k.split(':').slice(0, 3).join(':');
+    if (k.includes('anim:') || (k.includes('battle:protocol:') && !values.lines)) continue;
+    const key = values.lines ? k : k.split(':').slice(0, 3).join(':');
     stubs[key] = (stubs[key] ?? 0) + n;
   }
   console.log('\nstubs:', stubs);

@@ -526,7 +526,7 @@ it is met, why it stays.
 - `stub:check_tv_interview_eligible` (cp7): the TV system comes later; the op answers "not eligible", so no interviewer scene.
 - `render:hm-cut-in` (cp5–7, `m5-eterna-egg-declined`): the HM cut-in graphic was not drawn; it is now (no longer a stub).
 - `evolution:records` (cp5, cp6): an evolution now adds RECORD_POKEMON_EVOLVED and its trainer score (no longer a stub).
-- `anim:cry-mod:9` (cp5 seeds 1–2, cp6): a cry modulation without a CryMod plays as a normal cry.
+- `anim:cry-mod:9` (cp5 seeds 1–2, cp6): Growl played as a normal cry; it plays backwards first now, as on the DS (no longer a stub).
 - `anim:platinum:MOVE_SPITE` (cp6 seeds 1–2): the animation still needs battler-to-BG support. Faint Attack, Foresight, String Shot, Mean Look and Metronome now animate and are no longer allowlisted.
 - `battle:protocol:-curestatus|P|psn|[msg]` (cp6 seed 1): Refresh (Cheryl's Chansey) cured its poison with no line; it now says its status returned to normal, and a held berry's cure names the berry (no longer a stub).
 - `battle:protocol:-formechange|P|Cherrim-Sunshine|[msg]|[from] ability: Flower Gift` (cp6 seeds 1–2): Gardenia's Cherrim changed form in the sun without its form change shown or its line; it now plays subscript_form_change (no longer a stub).
