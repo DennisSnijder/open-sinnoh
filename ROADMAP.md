@@ -104,6 +104,10 @@ beside Platinum, and the bundled `johto` expansion sails there from Canalave aft
 New Bark, Route 29, Cherrygrove and Route 30 with Johto's people, music, wild Pokémon by time of day and trainers at
 level bands; a blackout returns to Cherrygrove; the boat home. Options › DATA lists it only with the add-on.
 
+**Johto, J2.** Elm's errand: Mr. Pokémon and Professor Oak, the Mystery Egg, the theft at the lab, the rival in
+Cherrygrove and his name for the police (beside Barry's, not over it), Route 31, Dark Cave's near room, Violet City and
+Sprout Tower to its top. A J1 save goes on into it.
+
 **HeartGold/SoulSilver add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
 
@@ -123,9 +127,9 @@ Lantern of Mossbrook*, played from the ROM page.
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 is done: the boat from Canalave to New Bark, Elm's
-  partner, New Bark to Route 30 with level bands. Next J2 (Mr. Pokémon's errand, the rival, Violet), J3 Falkner, J4
-  Azalea and Ilex, then the rest of Johto to its League.
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 and J2 are done: the boat from Canalave, Elm's partner
+  and errand, the rival, New Bark to Violet City and Sprout Tower, with level bands. Next J3 (Falkner and the first
+  Johto badge), J4 Azalea and Ilex, then the rest of Johto to its League.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.
