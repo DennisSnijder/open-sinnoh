@@ -103,6 +103,7 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
         app: 'naming',
         kind: request.kind,
         prompt: request.prompt !== undefined ? request.prompt : request.kind === 'gift-code' ? forLanguage(language, GIFT_CODE_PROMPT) : t.t(PROMPTS[request.kind], species?.name ?? ''),
+        ...(request.prompt !== undefined ? { noIcon: true as const } : {}),
         gender: request.gender,
         pokemon: request.pokemon,
         text,

@@ -1281,6 +1281,8 @@ export interface NamingView {
   app: 'naming';
   kind: NamingRequest['kind'];
   prompt: string;
+  /** 0.67.0. Another game's person (`NamingRequest.prompt`): the base's icon for the kind is someone else's, so none is drawn. */
+  noIcon?: true;
   gender: 'male' | 'female';
   pokemon: NamingRequest['pokemon'];
   text: string;

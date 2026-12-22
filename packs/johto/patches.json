@@ -107,6 +107,8 @@
     "registry": "zones",
     "id": "hgss:MAP_DARK_CAVE_ROUTE_31_SIDE",
     "operations": [
+      { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
+      { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" },
       { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_DARK_CAVE_ROUTE_45_SIDE" },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_DarkCaveNorth", "x": 26, "z": 5, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
     ]

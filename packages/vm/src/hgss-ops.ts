@@ -112,6 +112,13 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         else r.log.stub('game-records:none', 'this base has no game record tables (NewGame.gameRecords): records and the trainer score are not kept');
         markCaught(state, r.registries, m);
       }),
+    // scrcmd_apricorn_tree.c ScrCmd_AnimApricornTree: shakes the tree and reads whether it bears one. None does yet (the
+    // trees come with Kurt, docs/research/johto-expansion.md J4), so the script says so.
+    anim_apricorn_tree: (t, _c, a) => {
+      r.log.stub('apricorn:trees', 'the Apricorn trees bear nothing yet');
+      r.setVar(t, r.ref(a[0], 'var'), 0);
+      return 'continue';
+    },
     // scrcmd_c.c ScrCmd_GetPersonCoords (Platinum's unused 0x6A): the tile of an object on the map.
     unused_06_a: (t, _c, a) => {
       const id = r.val(t, a[0]);

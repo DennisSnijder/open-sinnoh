@@ -36,10 +36,10 @@ export function naming(outer: DrawContext, v: NamingView): HTMLElement {
 
   // The player's, the rival's and the tablet's icons are the screen's own OBJ (decomp NamingScreen_InitIconSprite: the
   // boy 48, the girl 49, Barry 51, the Shaymin tablet 55; its first frame, at (24, 8)); packs without it (the fixture) get stand-ins.
-  const person = v.kind === 'rival' ? 51 : v.kind === 'player' ? (v.gender === 'female' ? 49 : 48) : v.kind === 'tablet' ? 55 : null;
+  const person = v.noIcon ? null : v.kind === 'rival' ? 51 : v.kind === 'player' ? (v.gender === 'female' ? 49 : 48) : v.kind === 'tablet' ? 55 : null;
   const cell = person === null ? null : animCell(d, 'naming/sprites', person);
   if (cell !== null) screen.append(sprite(d, 'naming/sprites', cell, SPRITE.x, SPRITE.y, `naming-icon naming-icon-${v.kind}`)!);
-  else {
+  else if (!v.noIcon) {
     const icon =
       v.pokemon ? d.art.pokemonIcon(v.pokemon.species, v.pokemon.form, ICON_ANIM.hpMax, false)
       : v.kind === 'box' ? el('span', 'naming-box-icon')
