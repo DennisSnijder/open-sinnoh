@@ -36,6 +36,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.67.0 (on 0.66.0; same schema v24, an optional field): Johto J2 (docs/research/johto-expansion.md).
+  `GameState.names.extra?` (a name another game's scripts give, by namespace: `hgss:rival`; the base's rival is never
+  written), dropped with its pack. `NamingRequest.prompt?` (the question in the asking game's words). `levelRules.swaps`: a swapped
+  party's best comes to the band, down as well as up.
 - 0.66.0 (on 0.65.1; same schema v24): Johto J1's trip (docs/research/johto-expansion.md). Registries `gameTables`
   (an add-on game's tables for its script profile: `hgss:GAME`) and `levelRules` (an expansion's level bands:
   `levelledTrainer`, `levelledTrainers`, `levelledTable`). `ScriptGame.newGame` is `tables` (a new game or

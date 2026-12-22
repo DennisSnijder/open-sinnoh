@@ -25,7 +25,7 @@ const objectState = {
 const stateV1Fields = {
   schemaVersion: lit(1),
   packs: arr(obj({ id: str(/^[a-z][a-z0-9-]*$/), version: str(/^\d+\.\d+\.\d+$/) })),
-  names: obj({ player: str(), rival: str() }),
+  names: obj({ player: str(), rival: str(), extra: opt(dict(str(/^[a-z0-9-]+:[a-z0-9_]+$/), str())) }),
   gender: lit('male', 'female'),
   flags: dict(ref('flags'), bool),
   vars: dict(ref('vars'), int(0, 0xffff)),
@@ -1250,6 +1250,9 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     const lacks = (to: RegistryName | 'labels', id: Id) => gone(id) && (to === 'labels' ? !(labels?.has(id) ?? false) : !registries[to].has(id));
     const flags = Object.fromEntries(Object.entries(state.flags).filter(([k]) => !lacks('flags', k as Id)));
     const vars = Object.fromEntries(Object.entries(state.vars).filter(([k]) => !lacks('vars', k as Id)));
+    const names = Object.entries(state.names.extra ?? {}).filter(([k]) => !removed.some((m) => m.id === namespaceOf(k)));
+    if (names.length) state.names.extra = Object.fromEntries(names);
+    else delete state.names.extra;
     change.dropped = Object.keys(state.flags).length - Object.keys(flags).length + Object.keys(state.vars).length - Object.keys(vars).length;
     state.flags = flags;
     state.vars = vars;

@@ -235,7 +235,11 @@ export interface GameState {
   escapeLocation?: { zone: Id; x: number; z: number; facing: Facing };
   schemaVersion: 24;
   packs: { id: string; version: string }[];
-  names: { player: string; rival: string };
+  /**
+   * The player's and the base game's rival's names. 0.67.0 `extra`: a name another game's scripts give (`name_rival` in
+   * Johto), keyed by its namespace (`hgss:rival`), so it never touches the base's.
+   */
+  names: { player: string; rival: string; extra?: Record<string, string> };
   gender: 'male' | 'female';
   /** The player's trainer id (low 16 bits) and secret id (high 16 bits), rolled at new game (decomp TrainerInfo id). */
   trainerId: number;

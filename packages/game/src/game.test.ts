@@ -269,11 +269,16 @@ describe('createGame', () => {
     const g = createGame(options({ packs: [...fixture(), content()] }));
     expect(g.load(plain)).toEqual({ added: ['content@1.0.0'], removed: [], updated: [], dropped: 0 });
     g.state.flags['content:FLAG_MET' as Id] = true;
+    g.state.names.extra = { 'content:rival': 'SOREN' };
     const save = JSON.parse(JSON.stringify(g.save()));
     expect(save.state.packs.map((p: { id: string }) => p.id)).toEqual(['fixture', 'content']);
-    // Without it: its flag goes, the save loads. Within its major: updated. Another major: refused.
-    expect(createGame(options()).load(save)).toEqual({ added: [], removed: ['content@1.0.0'], updated: [], dropped: 1 });
-    expect(createGame(options({ packs: [...fixture(), content('1.1.0')] })).load(save)).toEqual({ added: [], removed: [], updated: ['content@1.0.0→1.1.0'], dropped: 0 });
+    // Without it: its flag and the name its game gave go, the save loads. Within its major: updated. Another major: refused.
+    const without = createGame(options());
+    expect(without.load(save)).toEqual({ added: [], removed: ['content@1.0.0'], updated: [], dropped: 1 });
+    expect(without.state.names).toEqual({ player: save.state.names.player, rival: save.state.names.rival });
+    const newer = createGame(options({ packs: [...fixture(), content('1.1.0')] }));
+    expect(newer.load(save)).toEqual({ added: [], removed: [], updated: ['content@1.0.0→1.1.0'], dropped: 0 });
+    expect(newer.state.names.extra).toEqual({ 'content:rival': 'SOREN' });
     expect(() => createGame(options({ packs: [...fixture(), content('2.0.0')] })).load(save)).toThrow(PackMismatchError);
     // A save that holds one of its items keeps it: removing it is refused, and the refusal says where.
     g.state.bag.items = [{ item: 'content:ITEM_APRICORN' as Id, count: 1 }];

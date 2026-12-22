@@ -1895,7 +1895,7 @@ export interface LevelRules {
   bands: number[];
   /** Wild Pokémon stand this many levels below the band. */
   wildBelow: number;
-  /** A trainer → the trainer whose party it uses (a variant written for the band). */
+  /** A trainer → the trainer whose party it uses, its best brought to the band. */
   swaps?: Record<Id, Id>;
 }
 

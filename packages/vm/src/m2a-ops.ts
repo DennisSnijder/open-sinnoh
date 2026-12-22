@@ -25,14 +25,15 @@ const outcomes = new WeakMap<Thread, BattleOutcome>();
 
 /**
  * Starts the battle and waits for its end (the game runs it in battle mode, and the field's return), keeping its
- * outcome for the script.
+ * outcome for the script; `after` runs then.
  */
-export function scriptBattle(r: Runner, t: Thread, c: Context, request: BattleRequest): Result {
+export function scriptBattle(r: Runner, t: Thread, c: Context, request: BattleRequest, after?: (outcome: BattleOutcome) => void): Result {
   r.field.startBattle(request);
   return r.pause(c, () => {
     const result = r.field.battleDone();
     if (!result) return false;
     outcomes.set(t, result.outcome);
+    after?.(result.outcome);
     return true;
   });
 }

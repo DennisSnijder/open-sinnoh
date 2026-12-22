@@ -27,7 +27,7 @@ export function gameMode(game: Game, title: boolean, holding: boolean): string {
 export function gameSecrets(game: Game): string[] {
   const s = game.state;
   const mons = [...s.party, ...s.boxes.flatMap((b) => b.slots)];
-  return [s.names.player, s.names.rival, ...s.boxes.map((b) => b.name), ...mons.flatMap((m) => (m ? [m.nickname ?? '', m.otName] : []))].filter(Boolean);
+  return [s.names.player, s.names.rival, ...Object.values(s.names.extra ?? {}), ...s.boxes.map((b) => b.name), ...mons.flatMap((m) => (m ? [m.nickname ?? '', m.otName] : []))].filter(Boolean);
 }
 
 /** Registers the game's context and secrets; `tick` (once a loop tick) leaves breadcrumbs on zone and mode changes. */

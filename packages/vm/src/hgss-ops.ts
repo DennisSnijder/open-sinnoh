@@ -8,6 +8,7 @@ import { plainMarkup } from '@opensinnoh/text';
 import { createRandomPokemon, PARTY_SIZE, type Id } from '@opensinnoh/core';
 import { cardStars, scoreCatch } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
+import { scriptBattle } from './m2a-ops.ts';
 import type { Handler, Runner } from './runner.ts';
 
 /** Platinum's species-with-article bank (M1B_BANKS.speciesNameWithArticles), HeartGold's msg_0238 through `ScriptGame.banks`. */
@@ -23,6 +24,8 @@ const PHONE_CONTACTS = 75;
 
 /** The starter app's messages (choose_starter_app.c, msg_0190): 0 asks which one the player takes. */
 const STARTER_APP = { bank: 190, prompt: 0 };
+/** The naming screen's words (naming_screen.c, msg_0249): 3 asks the rival's name; a trainer's name is up to 7 letters. */
+const NAMING = { bank: 249, rivalPrompt: 3, length: 7 };
 /** choose_starter.c CreateStarter: the starters are level 5. */
 const STARTER_LEVEL = 5;
 
@@ -109,6 +112,15 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         else r.log.stub('game-records:none', 'this base has no game record tables (NewGame.gameRecords): records and the trainer score are not kept');
         markCaught(state, r.registries, m);
       }),
+    // scrcmd_c.c ScrCmd_GetPersonCoords (Platinum's unused 0x6A): the tile of an object on the map.
+    unused_06_a: (t, _c, a) => {
+      const id = r.val(t, a[0]);
+      const o = r.state.objects.find((x) => x.localId === id);
+      if (!o) throw new Error(`get_person_coords: no object ${id} on the map`);
+      r.setVar(t, r.ref(a[1], 'var'), o.x);
+      r.setVar(t, r.ref(a[2], 'var'), o.z);
+      return 'continue';
+    },
     // scrcmd_party.c ScrCmd_GetPartyMonSpecies: Platinum's, with a var-or-value slot (0 for an egg). An empty slot of the
     // six reads the party's cleared data, SPECIES_NONE (Party_GetMonByIndex asserts only the slot < 6).
     hg_get_party_mon_species: (t, _c, a) => {
@@ -162,6 +174,17 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     },
     // scrcmd_c.c ScrCmd_SetStarterChoice → Save_VarsFlags_SetStarter: VAR_PLAYER_STARTER, as on Platinum.
     set_starter_choice: (t, _c, a) => (r.setVar(t, r.source('vars', r.game.vars.playerStarter)!, r.val(t, a[0])), 'continue'),
+    // scrcmd_c.c ScrCmd_NameRival: the naming screen for the rival, seven letters, in this game's words; the var reads
+    // 1 when nothing was typed (the scripts ask again). A game beside the base keeps the name in its own slot.
+    name_rival: (t, c, a) => {
+      const v = r.ref(a[0], 'var');
+      const prompt = r.plainText(r.bankText(NAMING.bank, NAMING.rivalPrompt));
+      return r.openApp(c, { app: 'naming', kind: 'rival', initial: '', maxLength: NAMING.length, gender: r.state.gender, pokemon: null, prompt }, (result) => {
+        if (result.app !== 'naming') throw new Error(`name_rival: got a ${result.app} result`);
+        if (result.name !== null) r.setRivalName(result.name);
+        r.setVar(t, v, result.name === null ? 1 : 0);
+      });
+    },
     // scrcmd_message.c ScrCmd_GenderMsgBox: NPCMsg with the male or the female message, by the player's gender.
     gender_msg_box: (t, c, a) => h('message')(t, c, [r.state.gender === 'male' ? a[0]! : a[1]!]),
     // scrcmd_sound.c ScrCmd_PlayFanfare: Platinum's, with a var-or-value sequence.
@@ -211,8 +234,15 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // --- the trainers on the Johto expansion's path (docs/research/johto-expansion.md J1) ---
     // scrcmd_battle.c ScrCmd_TrainerBattle → SetupAndStartTrainerBattle: the two enemies (the second 0 or the same for a
     // single or a double), the walking follower's trainer when one walks along. Platinum's start_trainer_battle; the
-    // third operand (BATTLE_TYPE_CAN_LOSE) and the fourth change nothing the scripts on the path read.
-    trainer_battle: (t, c, a) => h('start_trainer_battle')(t, c, [a[0]!, a[1]!]),
+    // fourth operand changes nothing the scripts on the path read. The third is BATTLE_TYPE_CAN_LOSE (one trainer
+    // only): a battle not won heals the party and the script goes on (encounter.c Task_StartEncounter), no blackout.
+    trainer_battle: (t, c, a) => {
+      if (r.val(t, a[2]) === 0) return h('start_trainer_battle')(t, c, [a[0]!, a[1]!]);
+      if (r.val(t, a[1]) !== 0) throw new Error('trainer_battle: a battle that may be lost is against one trainer');
+      return scriptBattle(r, t, c, { kind: 'trainer', trainers: [r.record(t, a[0], 'trainers')], wild: [] }, (outcome) => {
+        if (outcome === 'lost' || outcome === 'draw') h('heal_party')(t, c, []);
+      });
+    },
     // ScrCmd_EncounterMusic → FieldBGM_GetEyesMeetForTrainer: the trainer's eyes-meet music (the import's Johto column).
     encounter_music: (t, c, a) => h('play_trainer_encounter_bgm')(t, c, [a[0]!]),
     // ScrCmd_PartyCheckForDouble → HasEnoughAlivePokemonForDoubleBattle: two Pokémon that can battle.

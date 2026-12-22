@@ -370,6 +370,8 @@ export interface NamingRequest {
   /** The player's gender (the player icon). */
   gender: 'male' | 'female';
   pokemon: { species: Id; form: number; gender: Gender } | null;
+  /** 0.67.0. The question, in the words of the game whose script asks; absent: the base's for the kind. */
+  prompt?: string;
 }
 
 /** What an app returns to whoever opened it (a script op writes it to its vars; the battle plays the pick). */

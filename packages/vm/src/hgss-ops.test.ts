@@ -9,21 +9,24 @@ const LOCAL_BANK = 900;
 function registries(fixture: ReturnType<typeof loadFixture>): Registries {
   const out: Record<string, Map<Id, unknown>> = Object.fromEntries(Object.entries(fixture.registries).map(([k, m]) => [k, new Map(m as Map<Id, unknown>)]));
   out.textBanks!.set('fixture:LOCAL' as Id, { id: 'fixture:LOCAL', sourceIndex: LOCAL_BANK, messages: ['fixture:Rest', 'fixture:Stay'] });
+  const naming = ['', '', '', 'HisName'];
+  out.textBanks!.set('hgss:NAMING' as Id, { id: 'hgss:NAMING', sourceIndex: 249, messages: naming.map((t) => `hgss:${t || 'Blank'}`) });
+  for (const t of new Set(naming)) out.texts!.set(`hgss:${t || 'Blank'}` as Id, { id: `hgss:${t || 'Blank'}`, text: t && 'His name?' });
   out.texts!.set('fixture:Rest' as Id, { id: 'fixture:Rest', text: 'Rest' });
   out.texts!.set('fixture:Stay' as Id, { id: 'fixture:Stay', text: 'Stay' });
   replaceByNumber(out, fixture.registries);
   return out as unknown as Registries;
 }
 
-/** A driver running `body` as the script `fixture:S` over the fixture. */
-function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = () => {}) {
+/** A driver running `body` as the script `<ns>:S` over the fixture (`hgss`: an add-on game's script beside the base). */
+function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = () => {}, ns = 'fixture') {
   const fixture = loadFixture();
-  const ir = parseIR(['fixture:S::', ...body.map((l) => `  ${l}`), '  end', ''].join('\n'));
+  const ir = parseIR([`${ns}:S::`, ...body.map((l) => `  ${l}`), '  end', ''].join('\n'));
   const labels = new Map([...fixture.labels, ...Object.entries(ir.labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
   const state = newState();
   edit(state);
   const d = new Driver(registries(fixture), labels, state);
-  d.vm.start({ label: 'fixture:S' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
+  d.vm.start({ label: `${ns}:S` as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
   return d;
 }
 
@@ -94,5 +97,43 @@ describe("HeartGold's own ops", () => {
     expect(d.until(() => !d.vm.running(), 3)).toBeLessThanOrEqual(1);
     expect(d.field.calls).toContain('partyFollowerAction jump_near_fast_east');
     expect(d.log.keys.size).toBe(0);
+  });
+
+  it("name_rival names the running game's rival: another game's beside the base has its own slot, 1 when nothing is typed", () => {
+    const body = ['name_rival var(fixture:VAR_SCENE)', 'buffer_rival_name 1'];
+    const answer = (d: ReturnType<typeof run>, name: string | null) => {
+      d.until(() => d.vm.view().app !== null, 5);
+      d.vm.appDone({ app: 'naming', name });
+      d.until(() => !d.vm.running(), 5);
+    };
+    const add = run(['name_rival var(fixture:VAR_SCENE)'], () => {}, 'hgss');
+    const base = { ...add.state.names };
+    add.until(() => add.vm.view().app !== null, 5);
+    expect(add.vm.view().app).toMatchObject({ app: 'naming', kind: 'rival', maxLength: 7, prompt: 'His name?' });
+    answer(add, null);
+    expect(add.state.vars['fixture:VAR_SCENE' as Id]).toBe(1);
+    expect(add.state.names).toEqual(base);
+    const named = run(body, () => {}, 'hgss');
+    answer(named, 'SOREN');
+    expect(named.state.vars['fixture:VAR_SCENE' as Id] ?? 0).toBe(0);
+    expect(named.state.names).toEqual({ ...base, extra: { 'hgss:rival': 'SOREN' } });
+    // Read before it is given: a loud failure, never the base's rival.
+    expect(() => run(['buffer_rival_name 1'], () => {}, 'hgss').tick()).toThrow(/hgss's rival has no name/);
+  });
+
+  it('trainer_battle that may be lost heals the party on a loss and goes on', () => {
+    const { registries } = loadFixture();
+    const trainer = [...registries.trainers.values()][0]!.sourceIndex;
+    for (const [outcome, hp] of [['lost', 'full'], ['won', 0]] as const) {
+      const d = run([`trainer_battle ${trainer}, 0, 1, 0`, 'set_var_from_value var(fixture:VAR_SCENE), 9'], (s) => {
+        s.party = [testMon(registries, 'fixture:SPECIES_MOSSLET', 5)];
+        s.party[0]!.hp = 0;
+      });
+      d.field.nextOutcome = outcome;
+      d.until(() => !d.vm.running(), 200);
+      expect(d.state.party[0]!.hp).toBe(hp === 'full' ? d.state.party[0]!.stats.hp : hp);
+      expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(9);
+      expect(d.field.calls).not.toContain('blackOut');
+    }
   });
 });
