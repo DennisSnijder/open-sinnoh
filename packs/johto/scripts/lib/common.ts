@@ -3,6 +3,7 @@ import { flag, label, map, movement, text, variable, type Script, type Text } fr
 
 export const t = (name: string) => text(`johto:${name}`);
 export const f = (name: string) => flag(`johto:${name}`);
+export const v = (name: string) => variable(`johto:${name}`);
 export const mv = (name: string) => movement(`johto:${name}`);
 /** Platinum's and the `hgss` add-on's (HeartGold's) flags and vars. */
 export const pf = (name: string) => flag(`platinum:${name}`);
@@ -21,10 +22,11 @@ export const BOAT = { TO_CANALAVE: 0, FROM_CANALAVE: 3 } as const;
 
 /**
  * The trip, one saved var: 0 never sailed; 1 arrived in Johto (HeartGold's new game and its finished intro set:
- * arrive.ts); 2 Elm's partner taken.
+ * arrive.ts); 2 Elm's partner taken (0.1.0 stopped here, with Mr. Pokémon away); 3 on Mr. Pokémon's errand; 4 the
+ * errand done, the thief named and Route 30 open north (errand.ts).
  */
 export const JOHTO = variable('johto:VAR_JOHTO');
-export const J = { ARRIVED: 1, PARTNER: 2 } as const;
+export const J = { ARRIVED: 1, PARTNER: 2, ERRAND: 3, ERRAND_DONE: 4 } as const;
 
 /** Where the boats land: New Bark's east shore and Canalave's dock (the Iron Island boat's spot). */
 export const NEW_BARK = map('hgss:MAP_NEW_BARK');
@@ -36,6 +38,9 @@ export const CANALAVE_DOCK = { x: 44, z: 751 } as const;
 export const SE_SELECT = 1500;
 /** HeartGold's SEQ_ME_POKEGET: a Pokémon received (a script in a Johto zone plays HeartGold's sounds). */
 export const HG_FANFARE_POKEMON = 1187;
+
+/** HeartGold's SEQ_SE_GS_PHONE0, a phone ringing. */
+export const HG_SE_RING = 2168;
 
 /** HeartGold's new game script (scr_seq_0149, script 9600): the hide flags a new game starts with. */
 export const HG_NEW_GAME = label('hgss:scr_seq_0149_000');

@@ -87,16 +87,6 @@ johto:Canalave_Sailor/7::
   release_all
   end
 
-johto:Edge_Route30North::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepSouth)
-  wait_movement
-  release_all
-  end
-
 johto:Edge_Route46Gate::
   lock_all
   message text(johto:Text_RoadClosed)
@@ -107,14 +97,166 @@ johto:Edge_Route46Gate::
   release_all
   end
 
-johto:Edge_MrPokemonDoor::
+johto:Edge_VioletSouth::
+  lock_all
+  message text(johto:Text_RoadClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepNorth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_Route36Gate::
+  lock_all
+  message text(johto:Text_RoadClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepEast)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_DarkCaveNorth::
+  lock_all
+  message text(johto:Text_RoadClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:VioletGymDoor::
   play_se 1500
   lock_all
-  message text(johto:Text_MrPokemonAway)
+  message text(johto:Text_VioletGymDoor)
   wait_button
   close_message
   release_all
   end
+
+johto:Edge_Route30North::
+  lock_all
+  compare_var_to_value var(johto:VAR_JOHTO), 3
+  go_to_if "lt", label(johto:Edge_Route30North/1)
+  message text(johto:Text_Route30ErrandFirst)
+  wait_button
+  close_message
+  go_to label(johto:Edge_Route30North/2)
+
+johto:Edge_Route30North/1::
+  message text(johto:Text_Route30ElmFirst)
+  wait_button
+  close_message
+  go_to label(johto:Edge_Route30North/2)
+
+johto:Edge_Route30North/2::
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_MrPokemonDoor::
+  lock_all
+  message text(johto:Text_MrPokemonAway)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Call_ErrandReady::
+  lock_all
+  play_se 2168
+  wait_se 2168
+  play_se 2168
+  wait_se 2168
+  buffer_player_name 0
+  message text(johto:Text_CallElmBack)
+  wait_button
+  message text(johto:Text_CallElmErrand)
+  wait_button
+  close_message
+  set_var_from_value var(johto:VAR_JOHTO), 3
+  release_all
+  end
+
+hgss:scr_seq_R30R0201/off_2e8::
+  play_music 1067
+  apply_movement 1, movement(hgss:scr_seq_R30R0201/mv_424)
+  wait_movement
+  apply_movement 255, movement(hgss:scr_seq_R30R0201/mv_414)
+  wait_movement
+  buffer_player_name 0
+  message text(johto:Text_OakHello)
+  wait_button
+  close_message
+  apply_movement 1, movement(hgss:scr_seq_R30R0201/mv_438)
+  wait_movement
+  message text(johto:Text_OakPokemon)
+  wait_button
+  close_message
+  apply_movement 1, movement(hgss:scr_seq_R30R0201/mv_444)
+  wait_movement
+  message text(johto:Text_OakPokedex)
+  wait_button
+  message text(johto:Text_OakBye)
+  wait_button
+  close_message
+  apply_movement 1, movement(hgss:scr_seq_R30R0201/mv_450)
+  wait_movement
+  play_se 1538
+  remove_object 1
+  wait_se 1538
+  fade_out_bgm 0, 30
+  stop_music 0
+  play_default_music
+  set_flag flag(hgss:FLAG_HIDE_MR_POKEMONS_HOUSE_OAK)
+  set_flag flag(hgss:FLAG_HIDE_NEW_BARK_RIVAL)
+  clear_flag flag(hgss:FLAG_HIDE_CHERRYGROVE_RIVAL)
+  clear_flag flag(hgss:FLAG_HIDE_ELMS_LAB_OFFICER)
+  set_var_from_value var(hgss:VAR_SCENE_MR_POKEMONS_HOUSE), 1
+  set_var_from_value var(hgss:VAR_SCENE_ROUTE_30_OW), 2
+  set_var_from_value var(hgss:VAR_SCENE_CHERRYGROVE_CITY_OW), 3
+  set_var_from_value var(hgss:VAR_SCENE_ELMS_LAB), 3
+  release_all
+  end
+
+johto:Call_ElmPanic::
+  lock_all
+  play_se 2168
+  wait_se 2168
+  play_se 2168
+  wait_se 2168
+  buffer_player_name 0
+  message text(johto:Text_CallElmPanic)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_GOT_ELMS_PANIC_CALL)
+  set_var_from_value var(hgss:VAR_SCENE_ROUTE_30_OW), 3
+  release_all
+  end
+
+johto:ElmsLab_ErrandDone::
+  set_flag flag(hgss:FLAG_HIDE_ROUTE_29_FRIEND)
+  set_flag flag(hgss:FLAG_HIDE_ROUTE_29_MARILL)
+  set_var_from_value var(hgss:VAR_UNK_408B), 0
+  set_var_from_value var(hgss:VAR_SCENE_ROUTE_30_PHONE_CALL), 0
+  set_var_from_value var(johto:VAR_ROUTE_30_NORTH), 1
+  set_var_from_value var(johto:VAR_JOHTO), 4
+  end
+
+johto:Gatehouse_Friend::
+  check_item item(platinum:ITEM_VS_RECORDER), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:Gatehouse_Friend/1)
+  set_var_from_value var(hgss:VAR_UNK_4132), 1
+  end
+
+johto:Gatehouse_Friend/1::
+  go_to label(hgss:scr_seq_R31R0101_000)
 
 johto:NewBark_Sailor::
   play_se 1500
@@ -200,9 +342,10 @@ johto:ElmsLab_Elm/3::
   wait_button
   message text(johto:Text_ElmErrand)
   wait_button
-  message text(johto:Text_ElmErrandLater)
+  message text(johto:Text_ElmErrandGo)
   wait_button
   close_message
+  set_var_from_value var(johto:VAR_JOHTO), 3
   release_all
   end
 
@@ -219,9 +362,10 @@ johto:ElmsLab_Elm/4::
   wait_button
   message text(johto:Text_ElmErrand)
   wait_button
-  message text(johto:Text_ElmErrandLater)
+  message text(johto:Text_ElmErrandGo)
   wait_button
   close_message
+  set_var_from_value var(johto:VAR_JOHTO), 3
   release_all
   end
 
@@ -238,9 +382,10 @@ johto:ElmsLab_Elm/5::
   wait_button
   message text(johto:Text_ElmErrand)
   wait_button
-  message text(johto:Text_ElmErrandLater)
+  message text(johto:Text_ElmErrandGo)
   wait_button
   close_message
+  set_var_from_value var(johto:VAR_JOHTO), 3
   release_all
   end
 
