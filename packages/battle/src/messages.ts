@@ -145,8 +145,8 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'ItHurtItselfInItsConfusion', 'HitXTimes', 'ButNothingHappened', 'ButThereWasNoTarget', 'ItsAOneHitKO', 'MagnitudeX', 'AllStatChangesWereEliminated',
     'ASoothingAromaWaftedThroughTheArea', 'ABellChimed', 'TheBattlersSharedTheirPain', 'AllPokemonHearingTheSongWillFaintInThreeTurns', 'GravityIntensified',
     'GravityReturnedToNormal', 'FirePowerWasWeakened', 'ElectricitysPowerWasWeakened', 'PokemonHasNoMovesLeft', 'CoinsScatteredEverywhere', 'ItSuckedUpTheLiquidOoze',
-    // Magnet Rise's end: the foe's line has its own name.
-    'PokemonsElectromagnetismWoreOff_Ally', 'PokemonsElectromagnetismWoreOff_Wild', 'TheElectromagnetismOfPokemonsWoreOff_Foe',
+    'TheHealingWishCameTrue', 'ItBecameCloakedInAMysticalMoonlight', 'ItShatteredTheBarrier', 'ItWasTooWeakToMakeASubstitute', 'TheItemWeakenedMovesPower',
+    'ButThereWasNoPPLeftForTheMove',
     'ItStartedToRain', 'RainContinuesToFall', 'TheRainStopped', 'TheSunlightTurnedHarsh', 'TheSunlightIsStrong', 'TheSunlightFaded',
     'ASandstormBrewed', 'TheSandstormRages', 'TheSandstormSubsided', 'ItStartedToHail', 'HailContinuesToFall', 'TheHailStopped',
     // Side conditions: the player's side's message, then the foe's (decomp TAG_NONE_SIDE_CONSCIOUS).
@@ -186,6 +186,23 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     // Slow Start (decomp subscript_slow_start, _end) and Flash Fire (subscript_absorb_and_boost_fire_type_moves).
     'PokemonCantGetItGoingBecauseOfItsAbility', 'PokemonFinallyGotItsActTogether', 'PokemonsAbilityMadeMoveIneffective',
     'PokemonsAbilityBlocksMove', 'PokemonSealedTheOpponentsMoves', 'PokemonCantUseItemsAnymore', 'PokemonCanUseItemsAgain', 'PokemonsMoveWoreOff', 'PokemonWantsTheFoeToBearAGrudge',
+    // Healing moves and Rest (decomp subscript_recover_hp, _rest, _dream_eater).
+    'PokemonRegainedHealth', 'PokemonsHPIsFull', 'PokemonWentToSleep', 'PokemonSleptAndBecameHealthy', 'PokemonsDreamWasEaten', 'PokemonWasPreventedFromHealingDueToMove',
+    // A status that cannot be given again, or that an ability or an uproar keeps off.
+    'PokemonIsAlreadyAsleep', 'PokemonIsAlreadyPoisoned', 'PokemonAlreadyHasABurn', 'PokemonIsAlreadyParalyzed', 'ButTheUproarKeptPokemonAwake', 'ButPokemonCantSleepInAnUproar',
+    'PokemonsAbilityPreventsParalysis', 'PokemonsAbilityPreventsPoisoning', 'PokemonsAbilityPreventsBurns', 'PokemonsAbilityPreventsConfusion', 'PokemonsAbilityPreventsRomance',
+    'PokemonsAbilityPreventsStatLoss', 'PokemonWasProtectedByAbility', 'PokemonIsUnaffected', 'PokemonAlreadyHasASubstitute', 'ItFailedToAffectPokemon',
+    // A status cured by an ability or a move.
+    'PokemonsAbilityCuredItsStatus', 'PokemonCuredItsStatusWithItsAbility', 'PokemonWasDefrostedByMove', 'PokemonWasHealedOfParalysis',
+    // Held items (decomp subscript_held_item_*, _item_skip_charge_turn, _steal_item, _exchange_items, _pluck).
+    'PokemonsItemSnappedItOutOfConfusion', 'PokemonCuredItsStatusUsingItsItem', 'PokemonHungOnUsingItsItem', 'PokemonRestoredMovesPPUsingItsItem', 'PokemonRestoredItsStatusUsingItsItem',
+    'PokemonBecameFullyChargedDueToItsItem', 'PokemonsBoostedTheAccuracyOfItsNextMoveUsingItsItem', 'PokemonUsedTheItemToGetPumped', 'TheItemRaisedPokemonsStat',
+    'TheItemSharplyRaisedPokemonsStat', 'PokemonsItemLetItMoveFirst', 'PokemonGotABurnFromTheItem', 'PokemonWasBadlyPoisonedByTheItem', 'PokemonStoleAndAteItsFoesItem', 'PokemonFlungItsItem',
+    'PokemonFoundOneItem', 'PokemonSwitchedItemsWithItsTarget',
+    // Abilities and moves on their own.
+    'PokemonsAbilityTookTheAttack', 'PokemonAnchorsItselfWithAbility', 'PokemonAnchoredItselfWithItsRoots', 'PokemonMaxedItsStatWithAbility', 'PokemonIsLoafingAround',
+    'PokemonIsTryingToTakeItsFoeWithIt', 'PokemonsMoveLostAllItsPPDueToTheGrudge', 'PokemonWaitsForATargetToMakeAMove', 'ItBrokeThroughPokemonsProtection', 'PokemonBeganHavingANightmare',
+    'PokemonIsLockedInANightmare', 'PokemonBlewAwayHazards', 'PokemonBlewAwayMove', 'PokemonCouldntStayAirborneBecauseOfGravity',
   ],
   pair: [
     'PokemonWasSqueezedByPokemon', 'PokemonWasWrappedByPokemon', 'PokemonClampedPokemon', 'PokemonIsInLoveWithPokemon', 'PokemonTookAimAtPokemon',
@@ -193,6 +210,11 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'PokemonWasHurtByPokemonsAbility', 'PokemonTracedPokemonsAbility', 'PokemonsAbilityInfatuatedPokemon', 'PokemonCopiedPokemonsStatChanges', 'PokemonCopiedPokemonsAbility',
     // Doubles: Helping Hand.
     'PokemonIsReadyToHelpPokemon',
+    // A status an ability gives; an ability that keeps another's off (Intimidate) or a move from use (Damp); Bad Dreams.
+    'PokemonsAbilityParalyzedPokemon', 'PokemonsAbilityBurnedPokemon', 'PokemonsAbilityPoisonedPokemon', 'PokemonsAbilityMadePokemonFallAsleep',
+    'PokemonsAbilitySuppressedPokemonsAbility', 'PokemonsAbilityPreventsPokemonFromUsingMove', 'PokemonIsTormentedByPokemonsAbility',
+    'PokemonTookPokemonDownWithIt', 'PokemonStolePokemonsItem', 'PokemonKnockedOffPokemonsItem', 'PokemonSnatchedPokemonsMove', 'PokemonIsHurtByPokemonsItem',
+    'PokemonsItemInfatuatedPokemon',
   ],
   // A battler, then a species name (TAG_NICKNAME_POKE): by the battler's side only (`_AllyAlly`, `_WildAlly`, `_FoeAlly`).
   species: ['PokemonTransformedIntoPokemon'],
@@ -215,14 +237,22 @@ export const PARTY_STRINGS = [
   'ItemCuredSleep',
 ] as const;
 export type PartyString = (typeof PARTY_STRINGS)[number];
-/** The miss message is worded differently per side (decomp: _Ally, _Wild, then TheAttackOfPokemonMissed_Foe). */
-export const MISSED = { Ally: 'PokemonsAttackMissed_Ally', Wild: 'PokemonsAttackMissed_Wild', Foe: 'TheAttackOfPokemonMissed_Foe' } as const;
+/** Sided messages whose three versions have names of their own in the bank. */
+export const UNEVEN = {
+  missed: { Ally: 'PokemonsAttackMissed_Ally', Wild: 'PokemonsAttackMissed_Wild', Foe: 'TheAttackOfPokemonMissed_Foe' },
+  // Magnet Rise's end.
+  electromagnetism: { Ally: 'PokemonsElectromagnetismWoreOff_Ally', Wild: 'PokemonsElectromagnetismWoreOff_Wild', Foe: 'TheElectromagnetismOfPokemonsWoreOff_Foe' },
+  // Mimic and Sketch in battle; Forewarn; Keen Eye and Hyper Cutter.
+  learned: { Ally: 'PokemonLearnedMove2_Ally', Wild: 'PokemonLearnedMove_Wild', Foe: 'PokemonLearnedMove_Foe' },
+  forewarn: { Ally: 'PokemonsAbilityAlertedItToMove_Ally', Wild: 'PokemonsForewarnAlertedItToMove_Wild', Foe: 'PokemonsForewarnAlertedItToMove_Foe' },
+  statKept: { Ally: 'PokemonsAbilityPreventsBufferStatLoss', Wild: '00705', Foe: '00706' },
+} as const satisfies Record<string, Record<Who, string>>;
 
 /** Every battle string name as stored (`Name` or `Name_Ally`, …). */
 export function battleStringNames(): string[] {
   return [
     ...Object.entries(BATTLE_STRINGS).flatMap(([name, sided]) => (sided ? ['Ally', 'Wild', 'Foe'].map((w) => `${name}_${w}`) : [name])),
-    ...Object.values(MISSED),
+    ...Object.values(UNEVEN).flatMap((v) => Object.values(v)),
     ...PROTOCOL_STRINGS.plain,
     ...PROTOCOL_STRINGS.sided.flatMap((name) => ['Ally', 'Wild', 'Foe'].map((w) => `${name}_${w}`)),
     ...PROTOCOL_STRINGS.pair.flatMap((name) => PAIRS.map((w) => `${name}_${w}`)),
@@ -232,6 +262,9 @@ export function battleStringNames(): string[] {
 
 /** Stat names bank order: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def, accuracy, evasiveness. */
 const STAT_INDEX: Record<string, number> = { atk: 1, def: 2, spe: 3, spa: 4, spd: 5, accuracy: 6, evasion: 7 };
+
+/** Condition names bank order (decomp TEXT_BANK_STATUS_CONDITION_NAMES): sleep, poison, burn, paralysis, frozen, confusion, infatuation. */
+const CONDITION_INDEX: Record<string, number> = { slp: 0, psn: 1, tox: 1, brn: 2, par: 3, frz: 4, confusion: 5, attract: 6 };
 
 export class BattleText {
   private readonly ns: string;
@@ -246,11 +279,12 @@ export class BattleText {
     if (party.length) throw new Error(`battle: the packs lack battle party texts ${party.map((n) => `${this.ns}:BattleParty_Text_${n}`).join(', ')}`);
     this.bank('TEXT_BANK_MOVES_USED_IN_BATTLE');
     this.bank('TEXT_BANK_POKEMON_STAT_NAMES');
+    this.bank('TEXT_BANK_STATUS_CONDITION_NAMES');
   }
 
-  /** The side's miss message. */
-  missed(user: string, who: Who): string {
-    return fill(this.text(`${this.ns}:BattleStrings_Text_${MISSED[who]}` as Id), [user]);
+  /** One of the `UNEVEN` messages in the side's wording. */
+  uneven(kind: keyof typeof UNEVEN, vars: readonly string[], who: Who): string {
+    return this.get(UNEVEN[kind][who], vars);
   }
 
   private text(id: Id): string {
@@ -291,6 +325,14 @@ export class BattleText {
     const i = STAT_INDEX[stat];
     const id = i === undefined ? undefined : this.bank('TEXT_BANK_POKEMON_STAT_NAMES')[i];
     if (!id) throw new Error(`battle: no stat name for ${stat}`);
+    return plainText(this.text(id));
+  }
+
+  /** A condition's name in "cured its … status", by its sim id. */
+  condition(status: string): string {
+    const i = CONDITION_INDEX[status];
+    const id = i === undefined ? undefined : this.bank('TEXT_BANK_STATUS_CONDITION_NAMES')[i];
+    if (!id) throw new Error(`battle: no condition name for ${status}`);
     return plainText(this.text(id));
   }
 }

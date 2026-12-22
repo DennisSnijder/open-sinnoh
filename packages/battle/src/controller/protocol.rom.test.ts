@@ -1,8 +1,7 @@
 /**
  * Battle text coverage on the real ROM (OPENSINNOH_NDS_ROM): every third singles trainer of the ROM fights a
  * party built from another trainer's (levelled to match), both sides picking random usable moves, and every
- * protocol line the sim writes must print its decomp battle string. The lines that still have no message are
- * listed here, each with the reason; anything else that comes up fails.
+ * protocol line the sim writes must print its decomp battle string.
  */
 import { describe, expect, it } from 'vitest';
 import { createTrainerPokemon, Prng, type Id, type PackData } from '@opensinnoh/core';
@@ -15,15 +14,8 @@ import { BattleText, pages } from '../messages.ts';
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
 
-/** Protocol lines with no message yet (logged stubs), by key pattern. */
-const LISTED: [RegExp, string][] = [
-  [/^battle:protocol:-activate\|P\|ability: Shed Skin$/, 'ability status cures need the status names (decomp TAG 17)'],
-  [/^battle:protocol:-curestatus\|P\|\w+\|\[msg\]$/, 'the cure after Shed Skin and Natural Cure: same'],
-  [/^battle:protocol:-activate\|P\|move: Mimic\|/, 'Mimic\'s learned line has no foe or wild variant in the bank'],
-];
-
 describe.skipIf(!ROM)('battle text coverage (OPENSINNOH_NDS_ROM)', () => {
-  it('every protocol line of a third of the ROM trainers\' battles prints its battle string, or is listed', () => {
+  it('every protocol line of a third of the ROM trainers\' battles prints its battle string', () => {
     const { pack } = romSlice() as { pack: PackData };
     const { registries: reg } = loadGamePacks([pack]);
     const dex = dexOf(reg);
@@ -89,7 +81,7 @@ describe.skipIf(!ROM)('battle text coverage (OPENSINNOH_NDS_ROM)', () => {
       expect(b.done(), t.id).not.toBeNull();
       battles++;
     });
-    const unlisted = log.report().filter((s) => s.key.startsWith('battle:protocol') && !LISTED.some(([re]) => re.test(s.key)));
+    const unlisted = log.report().filter((s) => s.key.startsWith('battle:protocol'));
     expect(battles).toBeGreaterThan(250);
     expect(withStart).toBeGreaterThan(20);
     expect(unlisted.map((s) => `${s.key} ×${s.count}`)).toEqual([]);

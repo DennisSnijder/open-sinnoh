@@ -646,7 +646,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   Pursuit, fog, field weather, EXP rules). Remaining gaps are listed in `docs/research/battle-parity.md`.
 - **Messages are the ROM's battle strings** with their markup, printed by the shared `TextPrinter` with
   the battle's flags (A/B and touch speed-up, auto-scroll). Every protocol line maps to a string or the
-  test fails.
+  test fails. Where the sim tells it otherwise than the DS, the DS's telling wins: a berry's line names the berry
+  (the sim logs the item, then a plain boost or cure), a hit survived by a Focus Sash is told after the hit, a draining
+  move at full HP still says so, and Brick Break and Defog tell their screens once.
 - **Presentation from the ROM:** the command card is the touch-screen buttons, the target screen and the
   move-learn flow are the decomp's, healthbox digits are the ROM's, and the scene preloads its art (the
   game holds on the cut-in's black screen until it is in; a 5 s watchdog fails loudly).
@@ -1407,6 +1409,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   nothing and the demo then plays offline. Not bundled: the JS stays the same size whatever the demo holds
   (`demo.gzipKB` is its own budget). The ROM page offers it under the picker ("Play the demo", `?demo`);
   Options › Data's YOUR GAME goes back.
+- **A demo file whose download drops is asked for once more** after a second (`pack-source.ts`): phones lose a request
+  now and then, and one lost picture stopped the demo. A second failure is still an error.
 - **Install:** an install row appears only while the browser offers one; the manifest has a Continue
   shortcut and screenshots of the ROM page (no ROM content).
 - **Phone features** are feature-detected with no fallback: wake lock while playing, haptics on control
