@@ -42,7 +42,11 @@ declare global {
   }
 }
 
-/** The page's clock (animation frame times and `performance.now()`) at `titleSpeed` and `openingSpeed`: once a page, however many helpers ask. */
+/**
+ * The page's clock (animation frame times and `performance.now()`) at `titleSpeed` and `openingSpeed`: once a page, however
+ * many helpers ask. In real time while a key is down: a short press on a busy machine must not last the 8 ticks that
+ * start the d-pad's repeat.
+ */
 async function fastClock(page: Page): Promise<void> {
   await page.addInitScript(() => {
     if (window.fastClock) return;
@@ -51,7 +55,12 @@ async function fastClock(page: Page): Promise<void> {
     const frame = window.requestAnimationFrame.bind(window);
     let real = now();
     let shown = real;
-    const speed = () => (window.openSinnohTitle ? window.titleSpeed : window.openSinnohApp ? window.openingSpeed : 1) ?? 1;
+    const down = new Set<string>();
+    // Down before the time up to it is counted: the next frame's ticks all see the key.
+    window.addEventListener('keydown', (e) => (down.add(e.code), at(now())), true);
+    window.addEventListener('keyup', (e) => (at(now()), down.delete(e.code)), true);
+    window.addEventListener('blur', () => down.clear());
+    const speed = () => (down.size ? 1 : window.openSinnohTitle ? window.titleSpeed : window.openSinnohApp ? window.openingSpeed : 1) ?? 1;
     // One clock for both, never backwards: a frame's time is a little before the calls made in it.
     const at = (t: number) => {
       if (t > real) {
