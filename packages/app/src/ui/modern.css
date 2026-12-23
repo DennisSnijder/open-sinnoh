@@ -110,7 +110,8 @@
 
 .mm .os-foot { padding-top: 8px; }
 .mm .lab { font: 500 20px/24px var(--os-font-px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: top; min-width: 0; }
-.mm .lab > .os-ico { display: inline-block; vertical-align: -2px; margin-left: 2px; }
+/* A name's ♂ or ♀ (gameText) stays in its line. */
+.mm :is(.lab, p, h3, .mm-msgtext) > .os-ico { display: inline-block; vertical-align: -2px; margin-left: 2px; }
 .mm-win .lab { text-shadow: var(--os-tsd); }
 .mm-nl { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mm-wrap { flex-wrap: wrap; }

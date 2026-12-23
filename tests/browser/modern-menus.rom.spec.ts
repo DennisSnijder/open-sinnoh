@@ -161,6 +161,8 @@ test('Mail: a letter marks its holder, its MAIL menu reads and takes it, and the
   const actions = root.locator('.mm-prompt .os-item');
   await expect(actions.filter({ hasText: romText('PartyMenu_Text_Mail') })).toHaveCount(1);
   if ((await layoutOf(root)) === 'desk') await expect(root.locator('.mm-info')).toContainText(letter);
+  // NIDORAN♂'s sign stays in the question's line.
+  await expect(root.locator('.mm-prompt-line .os-ico[data-icon="male"]').first()).toHaveCSS('display', 'inline-block');
   await shot('mail-actions');
   await tap(actions.filter({ hasText: romText('PartyMenu_Text_Mail') }));
   await expect(actions.filter({ hasText: romText('PartyMenu_Text_MailTake') })).toHaveCount(1);
