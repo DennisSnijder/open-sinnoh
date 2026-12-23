@@ -16,6 +16,7 @@ import { johtoFullFiles, johtoPack, johtoSlice } from '../johto-rom.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
 import { romSlice } from '../rom.ts';
 import { openData } from './save.ts';
+import { appStrings } from './words.ts';
 import { seedHgssAddon, seedRomImport } from './seed.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -204,6 +205,44 @@ test('without the add-on, Options › DATA shows no Johto row (the Fogbound Vall
     // Only the row that adds HeartGold names it.
     await expect(plain.locator('[data-setting]', { hasText: 'Johto' })).toHaveCount(1);
     await expect(plain.locator('[data-setting="addon"]')).toContainText('Johto');
+  } finally {
+    await context.close();
+  }
+});
+
+test('HeartGold added before the ROM page offered Johto: Johto stays off, its row says where to turn it on, and the switch is kept', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the switch is the same on both');
+  test.setTimeout(300_000);
+  const words = appStrings();
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport });
+  await context.routeWebSocket(/./, () => {});
+  const old = await context.newPage();
+  const loadOrder = () => old.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id));
+  const stored = () => old.evaluate(() => [localStorage.getItem('lantern-nds:johto'), localStorage.getItem('lantern-nds:mods')]);
+  /** Options › DATA, Johto's row, YES. */
+  const flip = async () => {
+    await old.locator('[data-setting="mod/johto"] .options-value').click();
+    await old.evaluate(() => window.openSinnohGame!.advance(2));
+    await old.locator('[data-tap="settings:answer:yes"]').click();
+    await old.evaluate(() => window.openSinnohGame!.advance(2));
+  };
+  try {
+    await seedRomImport(old);
+    await seedHgssAddon(old);
+    await old.evaluate(() => localStorage.removeItem('lantern-nds:johto'));
+    await old.goto('/?replay');
+    await old.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
+    expect(await loadOrder()).toEqual(['platinum', 'hgss']);
+    expect(await stored()).toEqual(['off', null]);
+    await openData(old);
+    await expect(old.locator('[data-setting="addon"]')).toContainText(words.options.addonOn(false).replace('\n', ' '));
+    await flip();
+    await expect.poll(loadOrder, { timeout: 60_000 }).toEqual(['platinum', 'hgss', 'johto']);
+    await expect.poll(stored).toEqual(['on', '["johto"]']);
+    await openData(old);
+    await flip();
+    await expect.poll(loadOrder, { timeout: 60_000 }).toEqual(['platinum', 'hgss']);
+    await expect.poll(stored).toEqual(['off', '[]']);
   } finally {
     await context.close();
   }

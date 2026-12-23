@@ -60,7 +60,8 @@ Versions: contracts 0.67.1, importer `platinum-117`, HeartGold importer `heartgo
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas.
 - The Johto expansion (docs/research/johto-expansion.md) is at J2, for players who add their HeartGold ROM (the ROM page
-  offers it under Platinum, and adding it turns Johto on): the `hgss` add-on imports Johto (its zones, scripts, trainers and encounters; Kanto left out), and after the Hall of Fame a
+  offers it under Platinum, and adding it turns Johto on): the `hgss` add-on imports Johto (its zones, scripts,
+  trainers and encounters; Kanto left out), and after the Hall of Fame a
   sailor at Canalave sails to New Bark. Elm gives a Johto partner and an errand to Mr. Pokémon; the rival (with a name of
   his own) steals from the lab and battles in Cherrygrove; the way goes on over Routes 30 and 31 to Violet City and up
   Sprout Tower, with Johto's people, wild Pokémon by time of day and trainers at fixed level bands, in Platinum's battle

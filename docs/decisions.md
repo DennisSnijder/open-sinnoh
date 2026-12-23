@@ -785,7 +785,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   playing is there once what was added is imported, never an auto-start; what was on screen then counts as answered, and
   the title asks only the rest.
 - **Either ROM first, in either place:** the page reads the game code and sends a file to its game's place, saying so;
-  the whole file's SHA-1 still decides what imports. Imports run one at a time (memory on phones), Platinum's first.
+  the whole file's SHA-1 still decides what imports. Imports run one at a time (memory on phones), Platinum's
+  first when both wait.
 - **Adding HeartGold turns Johto on.** The page offers HeartGold for Johto, so leaving it off in Options would be a
   second, hidden step; the sailor still waits for the Hall of Fame. A player who added HeartGold for the followers
   before this is not switched on unasked: `lantern-nds:johto` keeps how a device with a HeartGold import has Johto (from
@@ -1232,7 +1233,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The Johto expansion is a bundled mod on the add-on** (J1; packs/johto, base `platinum`, `hgss ^1.1.0`): its own
   words in TypeScript (the sailors, Elm's welcome, the friend, the neighbour, the edges), patches into Canalave and the
   add-on's zones, a `levelRules` record. Options › DATA lists it only once the add-on is imported (app
-  `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: until then only the row that adds HeartGold names it. The Canalave
+  `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: until then only the row that adds HeartGold
+  names it. The Canalave
   sailor's hide flag follows `FLAG_GAME_COMPLETED` in a wrapper of Canalave's transition script (patched in), which then
   runs Canalave's own.
 - **Johto starts where a Sinnoh trainer joins it** (J1, decision 6): the first trip sets HeartGold's story as a new

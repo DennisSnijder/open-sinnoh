@@ -2,8 +2,9 @@
  * The gamepad on the page's plain DOM screens: the ROM page (the picker, the import session and its first-run setup,
  * the update toast), the crash screen and the iOS hint. These run before or after the game, so no game input reaches
  * them. While one shows it owns the pad (`controls.padTaken`: the game reads nothing): the d-pad and stick move focus
- * by position (left and right first step the values of a control that has them), wrapping up and down, repeating while held; DS A presses; DS B dismisses what can be dismissed (each pad's own, controls.ts). The screens
- * themselves stay plain buttons: this module only knows focus and clicks.
+ * by position (left and right first step the values of a control that has them), wrapping up and down, repeating while
+ * held; DS A presses; DS B dismisses what can be dismissed (each pad's own, controls.ts). The screens themselves stay
+ * plain buttons: this module only knows focus and clicks.
  *
  * A press acts in the same task as the `getGamepads()` that saw it, which is what lets Chromium's activation reach
  * the file dialog (file-dialog.ts). A button already down when a screen appears does nothing there, and one still
@@ -41,8 +42,9 @@ function owners(): HTMLElement[] | null {
   return update ? [rom, update] : [rom];
 }
 
-/** What a file input shows as: the label around it. */
-const box = (e: HTMLElement) => (e.closest('label') ?? e).getBoundingClientRect();
+/** What a stop shows as: a file input is the label around it, a value its whole row (its place in the row is no direction). */
+const shown = (e: HTMLElement) => e.closest('label, .os-row') ?? e;
+const box = (e: HTMLElement) => shown(e).getBoundingClientRect();
 
 function stops(screens: readonly HTMLElement[]): HTMLElement[] {
   return screens.flatMap((s) => [...s.querySelectorAll<HTMLElement>(STOPS)]).filter((e) => box(e).width > 0 && !e.closest('[inert], [hidden]') && !e.matches('details:not([open]) :not(summary)') && e.tabIndex >= 0 && !(e as HTMLButtonElement).disabled);
@@ -74,7 +76,7 @@ function focus(e: HTMLElement): void {
   e.focus();
   // Focus by a script after a click shows no ring in some browsers; the pad's cursor must always show (os.css).
   document.documentElement.dataset.padFocus = '';
-  (e.closest('label') ?? e).scrollIntoView({ block: 'nearest' });
+  shown(e).scrollIntoView({ block: 'nearest' });
 }
 
 export function startPadNav(deps: PadNavDeps): void {
