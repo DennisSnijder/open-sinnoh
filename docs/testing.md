@@ -43,7 +43,7 @@ What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `p
 | | Gate | Soak adds |
 |---|---|---|
 | ROM replays | once, on seed 1, with the save round trip | seeds 2 and 3, and a second identical run on each |
-| Story | each checkpoint and branch from its saved start | seeds 2 and 3, starts 1, 2, 5 and 15 ticks late, and the whole story from a new game twice |
+| Story, and Johto's replays | each from its saved start | seeds 2 and 3, starts 1, 2, 5 and 15 ticks late, and the whole story from a new game twice |
 | Battles over the ROM's trainers | a sample | three to six times as many |
 | Imported data | one shared copy per worker | the same, frozen, so a test that writes to it fails |
 | ROM browser specs | desktop; the phone too for specs with their own touch input or phone layout | `OPENSINNOH_SOAK=1 pnpm test:browser`: every spec on the phone too |

@@ -121,11 +121,15 @@ export function storedAnchor(prefix: string, seed: number): Anchor | null {
 
 /** Stores `save` as the end of `prefix` on `seed`, in place of any older one (also of an older text of its chain). */
 export function storeAnchor(prefix: string, seed: number, start: string | null, save: string): void {
-  const path = anchorPath(prefix, seed);
+  writeAnchor(anchorPath(prefix, seed), { engine: engineKey(), start: start === null ? null : saveHash(start), save });
+}
+
+/** Writes an anchor file (`<name>-<hash of its chain's texts>.json`) and removes the ones of older texts. */
+export function writeAnchor(path: string, anchor: Anchor): void {
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ engine: engineKey(), start: start === null ? null : saveHash(start), save } satisfies Anchor));
+  writeFileSync(tmp, JSON.stringify(anchor));
   renameSync(tmp, path);
   const name = basename(path);
   const own = name.slice(0, name.lastIndexOf('-') + 1);

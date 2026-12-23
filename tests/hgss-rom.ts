@@ -100,6 +100,11 @@ export async function keptHgssImport<T>(name: string, make: () => Promise<T>): P
   return load<T>(`${name}.v8`);
 }
 
+/** The HeartGold import the tests read, by ROM and importer versions. */
+export const hgssImport = (): string => {
+  const { romSha1, importerVersion } = JSON.parse(readFileSync(join(process.env[ENV]!, 'key.json'), 'utf8')) as Key;
+  return `${romSha1.slice(0, 12)}-${importerVersion}`;
+};
 /** The ROM's SHA-1, as the cache key has it. */
 export const hgssSha1 = (): string => (JSON.parse(readFileSync(join(process.env[ENV]!, 'key.json'), 'utf8')) as Key).romSha1;
 

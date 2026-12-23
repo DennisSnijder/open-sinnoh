@@ -2,7 +2,7 @@
  * Johto J2 headless (docs/research/johto-expansion.md §4; both ROMs): Elm's errand, to Violet City.
  *
  * - `j2-errand`: from J1's end, Mr. Pokémon and Oak, the Cherrygrove rival, the police and his name, Route 31, Violet
- *   City and Sprout Tower to its top; twice on seeds 1–3, with save round trips.
+ *   City and Sprout Tower to its top, with save round trips.
  * - `j2-rival-lost`: the rival battle lost: the party is healed and the scene goes on.
  * - The rival's party by the partner taken; his name in his own slot, Barry's in Platinum's text.
  * - A J1 save (the expansion at 0.1.0) goes on into J2, with a partner or with Elm still keeping it.
@@ -12,10 +12,10 @@ import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
 import { levelledTrainer } from '@opensinnoh/contracts';
-import { johtoGame, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
+import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
-import { SEEDS } from '../soak.ts';
+import { SEEDS, SOAK } from '../soak.ts';
 
 /** The stubs on J2's path: J1's (see johto-trip.rom.test.ts), none on the story's path. */
 const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
@@ -38,12 +38,12 @@ function asJ1(game: Game, story: 1 | 2) {
 
 describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)", () => {
   for (const seed of SEEDS)
-    it(`j2-errand: twice on seed ${seed}, with save round trips`, async () => {
+    it(`j2-errand: seed ${seed}, with save round trips`, async () => {
       const { game, result, started } = await playJohto('j2-errand.replay', seed);
       console.log(`j2-errand seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-      expect(game.log.report().map((s) => s.key).sort()).toEqual(STUBS);
+      expectJohtoStubs(game, STUBS);
       expect(game.state.player.zone).toBe('hgss:MAP_SPROUT_TOWER_3F');
       expect(game.state.names).toMatchObject({ rival: 'Barry', extra: { 'hgss:rival': 'Soren' } });
       expect(Object.values(game.state.bag).flat().map((i) => i!.item)).not.toContain('hgss:ITEM_MYSTERY_EGG');
@@ -81,15 +81,15 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
     for (const p of rivals) expect(Math.max(...p.map((m) => m.level))).toBe(45);
   });
 
-  it('a J1 save with a partner, at home in Canalave: Elm calls on the way back, and the errand plays to the end', async () => {
-    const save = asJ1(await playedTo(readJohtoReplay('j1-trip.replay')), 2);
+  it('a J1 save with a partner, at home in Canalave: Elm calls on the way back (the soak plays the errand to its end)', async () => {
+    const save = asJ1(await playedEnd('j1-trip.replay'), 2);
     const leave = errand.indexOf('# along Route 29 and through Cherrygrove');
     const boat = errand.slice(errand.indexOf('# back to Johto'), leave);
     // The boat's arrival, then the call as soon as the town is up: HeartGold's scenes from there.
     const call = 'until message 6000\n+0 assert text johto:Text_CallElmBack 0\nadvance text\nuntil idle\n+0 assert var johto:VAR_JOHTO 3\n+0 reload\n';
-    const { game, change } = await playedFrom(save, `${boat.slice(0, boat.lastIndexOf('advance text'))}until message\nadvance message\n${call}${errand.slice(leave)}`);
+    const { game, change } = await playedFrom(save, `${boat.slice(0, boat.lastIndexOf('advance text'))}until message\nadvance message\n${call}${SOAK ? errand.slice(leave) : ''}`);
     expect(change.updated).toEqual(['johto@0.1.0→0.3.0']);
-    expect(game.state.names.extra).toEqual({ 'hgss:rival': 'Soren' });
+    if (SOAK) expect(game.state.names.extra).toEqual({ 'hgss:rival': 'Soren' });
   }, 300_000);
 
   it('a J1 save on Route 30: Elm calls there', async () => {
@@ -140,7 +140,7 @@ until idle
   });
 
   it('every person and sign of the open zones runs to its end after the errand: no throw, no scene stuck', async () => {
-    const game = await playedTo(errand);
+    const game = await playedEnd('j2-errand.replay');
     const { talked, stuck } = talkSweep(game, ZONES, CLERKS);
     console.log(`J2 talk sweep: ${talked} scripts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
     expect(talked).toBeGreaterThan(120);

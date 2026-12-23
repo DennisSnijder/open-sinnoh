@@ -3,7 +3,7 @@
  *
  * - `j3-falkner`: from Sprout Tower's top, Violet Gym's elevator, its trainers and Falkner, Elm's call, the Togepi Egg
  *   from his aide, the mart's stock for one Johto badge, the Ruins of Alph outside, Route 32 to its Pokémon Center and
- *   Union Cave's closed mouth; twice on seeds 1–3, with save round trips.
+ *   Union Cave's closed mouth, with save round trips.
  * - `j3-hatch`: the Egg hatches in the party on Route 32; Elm gives the Everstone for it.
  * - `j3-blackout`: a battle lost on Route 32 returns to its Pokémon Center.
  * - The trainer card shows Sinnoh's eight badges and, on its own page, Johto's.
@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { baseBadgeCount, levelledTrainer, type AppView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
-import { johtoGame, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
+import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS, SOAK } from '../soak.ts';
@@ -58,7 +58,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
       console.log(`j3-falkner seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-      expect(game.log.report().map((s) => s.key).sort()).toEqual(STUBS);
+      expectJohtoStubs(game, STUBS);
       for (const seq of ['hgss:SEQ_GS_GYM', 'hgss:SEQ_GS_VS_GYMREADER', 'hgss:SEQ_GS_R_2_30']) expect(started, seq).toContain(seq);
       // The Zephyr Badge beside Sinnoh's eight, which stay eight where the base game counts them.
       expect(game.state.badges).toHaveLength(9);
@@ -81,7 +81,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
       const { game, result } = await playJohto('j3-hatch.replay', seed);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-      expect(game.log.report().map((s) => s.key).sort()).toEqual(STUBS);
+      expectJohtoStubs(game, STUBS);
       if (seed !== 1) return;
       // Elm sees the Togepi at the head of the party: HeartGold's Everstone.
       const save = savedGame(game);
@@ -139,7 +139,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
   }, 600_000);
 
   it('a J2 save anywhere in what J2 opened loads, moves on and reaches the Gym', async () => {
-    const done = await playedTo(errand);
+    const done = await playedEnd('j2-errand.replay');
     // The errand's end, and the places it passed: each loads where it was saved, idle and with nothing waiting.
     for (const [zone, x, z] of [['NEW_BARK', 689, 398], ['CHERRYGROVE', 551, 392], ['ROUTE_30', 560, 348], ['ROUTE_31', 520, 268], ['VIOLET', 497, 273], ['VIOLET', 471, 285], ['VIOLET', 479, 260]] as const) {
       const save = asJ2(done);
@@ -156,7 +156,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
 
   it.runIf(SOAK)("a J1 save reaches Violet's Gym and Route 32 only through Elm's errand", async () => {
     // J1's end, as 0.1.0 wrote it: the errand, then J3's story, all from that one save.
-    const game = await playedTo(readJohtoReplay('j1-trip.replay'));
+    const game = await playedEnd('j1-trip.replay');
     const save = structuredClone(savedGame(game));
     save.state.vars['johto:VAR_JOHTO' as Id] = 2;
     delete save.state.vars['johto:VAR_ROUTE_30_NORTH' as Id];
@@ -175,8 +175,8 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
 
   it('every person and sign of the zones J3 opens runs to its end, before the badge and after: no throw, no scene stuck', async () => {
     // Falkner before his badge is a whole battle: j3-falkner fights it.
-    for (const [text, skip] of [[errand, ['hgss:scr_seq_T22GYM0101_001']], [falkner, []]] as const) {
-      const game = await playedTo(text);
+    for (const [file, skip] of [['j2-errand.replay', ['hgss:scr_seq_T22GYM0101_001']], ['j3-falkner.replay', []]] as const) {
+      const game = await playedEnd(file);
       const { talked, stuck } = talkSweep(game, ZONES, [...CLERKS, ...skip]);
       console.log(`J3 talk sweep: ${talked} scripts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
       expect(talked).toBeGreaterThan(50);
