@@ -611,12 +611,9 @@ Writes the ownership boolean immediately; no item is consumed. [src/scrcmd.c:513
 **Decomp:** Starts the flower-shop accessory-exchange field task.\
 Yields until the shop workflow finishes. [src/scrcmd_shop.c:123–127](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/scrcmd_shop.c#L123-L127)
 
-**Dependencies:** the exchange table, `sAccessoryShop_ItemLists` (overlay007/accessory_shop.c): US rev 0 overlay 7 at
-`0x5854`, 22 rows of `{u32 accessory, u32 berry (item − the first berry), u32 count}`, SHA-1
-`df97a40701843d8f8e523710447eecfc874c082c`. It needs an `IMPORTER_VERSION` bump and its place in the German build
-(`pnpm relocate` with that ROM), so it belongs with the next importer change. The rest exists: the Fashion Case, the Bag,
-the list, yes/no and info windows (`rankings-ops.ts` shows the pattern).\
-**Effort:** 0.5 d
+**Engine:** done (contracts 0.68.0, `accessory-shop-ops.ts`). The table, `sAccessoryShop_ItemLists` (overlay007/accessory_shop.c),
+is US rev 0 overlay 7 at `0x5854`: 22 rows of `{u32 accessory, u32 berry (item − the first berry), u32 count}`. Its place
+in the German build is not measured: see [german-rom.md](german-rom.md) (Unmeasured).
 
 ### `try_get_random_massage_girl_accessory` — `0x26C`
 

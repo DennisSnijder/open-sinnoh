@@ -150,6 +150,8 @@ export const REAL_TV = [
   'get_battle_frontier_reporter_position',
   // rankings-ops.ts: the ranking machines, with the player's own records.
   'start_rankings_machine',
+  // accessory-shop-ops.ts: the Flower Shop's accessories for berries.
+  'show_accessory_shop',
 ];
 
 /**

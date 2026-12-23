@@ -45,7 +45,8 @@ import { readAreaData, readLandData, readMapMatrix } from './formats/map.ts';
 import { decodeText } from './formats/text.ts';
 import { readWeatherBgs, readWeatherTasks, usWeatherTasks, readYearlyWeather, WEATHER_BG_COUNT, weatherBgPng, weatherParts, weatherSpriteSet, WEATHER_TASK_COUNT, WEATHER_TASK_SIZE } from './formats/weather.ts';
 import { readZoneHeaders, type ZoneHeader } from './formats/zone-headers.ts';
-import { placeTables, romBuild } from './layout.ts';
+import { ACCESSORY_SHOP_ROW, isAccessoryShop, readAccessoryShop } from './accessory-shop.ts';
+import { findTable, placeTables, romBuild } from './layout.ts';
 import { charTable, Names, type CharmapFile, type NamesFile } from './names.ts';
 import { convertBaseCursor, readUndergroundTables } from './underground.ts';
 import { readContestTables } from './contests.ts';
@@ -359,6 +360,8 @@ const TABLES = {
   /** system_vars.c sNumPossibleVillaVisitors (u8 × 3) and sVillaVisitorPercentChances (u8 × 3). */
   villaVisitorCounts: { where: 'arm9', offset: 0xefa6c, count: 3, size: 1, sha1: '137eb7237c866fe1409e7196a37aaf21ebf6470a' },
   villaVisitorChances: { where: 'arm9', offset: 0xefa70, count: 3, size: 1, sha1: '6442add075d55961da0127e7affc33da9d54a58e' },
+  /** accessory_shop.c sAccessoryShop_ItemLists (accessory-shop.ts). */
+  accessoryShop: { where: 7, offset: 0x5854, count: 22, size: ACCESSORY_SHOP_ROW, sha1: 'df97a40701843d8f8e523710447eecfc874c082c' },
   /** journal.c sGymsInfo and sMapsInfo; journal_controller.c Unk_ov81_021D33E8 (the page-turn wipe). */
   journalGyms: { where: 'arm9', offset: 0xe5b50, count: 8, size: 8, sha1: '994042d1434960e8c09c39489b17751b43463803' },
   journalBuildings: { where: 'arm9', offset: 0xe5b90, count: 27, size: 8, sha1: '9d43b00d536d0cbac0567ea6da46c9f2cf57250c' },
@@ -1693,6 +1696,12 @@ export async function importPlatinum(
     );
     importSlotArt(fs, slotSheets, newGame.slots, { balls: readSpriteMembers(await table('slotHintSprites'), 5), clefairy: readSpriteMembers(await table('slotClefairySprites'), 3) });
     for (const [path, bytes] of slotSheets.assets) assets.set(path, bytes);
+  }
+  {
+    // The Flower Shop's accessory exchange. An unmeasured build's table is looked for by its content; without it only she trades nothing.
+    const shop = build.unmeasured.has('platinum.accessoryShop') ? await findTable(fs.overlay(T.accessoryShop.where), T.accessoryShop, isAccessoryShop) : await table('accessoryShop');
+    if (shop) newGame.accessoryShop = readAccessoryShop(shop, (n) => names.item(FIRST_BERRY_ITEM + n));
+    else unknown('unmeasured-table', `accessoryShop: its place in ${supported.name} is not known and its content was not found (the Floaroma Flower Shop trades no accessories)`);
   }
   {
     // The Battle Frontier's Scratch-Off Cards: the prizes (sAvailableItems and the Nugget) and the app's art.

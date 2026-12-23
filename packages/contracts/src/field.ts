@@ -392,6 +392,7 @@ export interface ScriptView {
    * It stays open, also after the script, until the op's var becomes 0xFFFF (CurrentFloorWindowSystaskCallback).
    * 0.29.0: the move tutors' shard cost window uses it too (decomp FieldMenuManager_NewMoveTutorCostWindow, 10×16
    * tiles: each shard's name and its cost below it), from `show_shard_cost` until `close_shard_cost_window`.
+   * 0.68.0: and what the Flower Shop asks for an accessory (`show_accessory_shop`, 14×6 tiles), while its list is open.
    * 0.67.1: and the ranking of a ranking machine (`start_rankings_machine`, 24×12 tiles), until A or B.
    * Absent = closed.
    */

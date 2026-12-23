@@ -1313,6 +1313,11 @@ export interface NewGame {
   slots?: import('./slots.ts').SlotTables;
   /** 0.64.0. The Battle Frontier's Scratch-Off Cards' prizes (`ScratchOffTables`). Absent: the app fails loudly. */
   scratchOff?: import('./scratch-off.ts').ScratchOffTables;
+  /**
+   * 0.68.0. The Floaroma Flower Shop's accessory exchange (`show_accessory_shop`, decomp sAccessoryShop_ItemLists), in
+   * list order: `count` of `berry` for one `accessory`. Absent (a build whose table was not found): she trades nothing.
+   */
+  accessoryShop?: { accessory: number; berry: Id; count: number }[];
   /** 0.37.0. The Villa (`VillaTables`). Absent: the Villa's ops fail loudly. */
   villa?: import('./villa.ts').VillaTables;
   /** 0.37.0. The journal (`JournalTables`). Absent: no journal (`give_journal` fails loudly, nothing is recorded). */

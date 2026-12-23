@@ -53,6 +53,15 @@ ROM bytes or text. Tool: `pnpm relocate <rom> [--us <us.nds>] [--layout <file.ts
 - **The shell** (`packages/app/src/strings/`) is German for a German game, or before an import with a German
   browser.
 
+## Unmeasured
+
+Pinned since the last `pnpm relocate` run on a German ROM, so its place there is not known (`UNMEASURED` in
+`importer/src/layout.ts`): `accessoryShop` (overlay 7, the Flower Shop's exchange). The import never reads the US place on
+such a build. It looks for the table by the US table's SHA-1 in the same overlay and takes the one match; with none, or
+more than one, the import goes on without it, reports `unmeasured-table`, and only that shop trades nothing (the op logs).
+This has run on made-up data only, not on a German ROM. To settle it: `pnpm relocate <german.nds> --us <us.nds> --layout
+packages/importer/src/layouts/platinum-de.ts`, then remove the entry.
+
 ## Left
 
 - **Mods:** custom species and moves get their sim id from `toID(name)` (`battle/src/sim/dex.ts`); an umlaut is

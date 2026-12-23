@@ -284,6 +284,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   HeartGold's (`std_whited_out_to_pokecenter`). Item 424 is Platinum's HM05 (Defog) until Whirlpool's milestone.
 - **The add-on is no longer cosmetic** (J1): a save records it, and it comes and goes as a mod does. A save made
   without it loads with it; one that stands in Johto or holds something of it refuses without it, naming what uses it.
+- **A pin nobody has measured on a build is marked, not assumed** (`UNMEASURED`, `importer/src/layout.ts`). A table added
+  since the last German `pnpm relocate` would fail the SHA check and with it the whole German import. Such a table is
+  looked for by its content (the US SHA-1, one match only); without it the import reports it and its one feature is off.
 
 ## Saves and storage
 
