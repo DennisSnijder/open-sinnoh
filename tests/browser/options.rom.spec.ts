@@ -1,5 +1,5 @@
 /**
- * OPTIONS on the real ROM (OPENSINNOH_NDS_ROM; skipped without it), at every menu viewport: the OpenSinnoh UI
+ * OPTIONS on the real ROM (OPENSINNOH_NDS_ROM; skipped without it), at every screen size of viewports.ts: the OpenSinnoh UI
  * window (design system, no ROM art), one page per section, the whole window in the viewport on whole pixels
  * with every row's control inside it; the keyboard changes a value on each page; the device settings survive a
  * reload; and the DS options still apply in the game (text speed, FRAME, BUTTON MODE, battle style).
@@ -16,6 +16,7 @@ import { strings } from '../../packages/app/src/strings/index.ts';
 import { romSha1, romSlice } from '../rom.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
+import { onEveryScreen } from './viewports.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -142,12 +143,14 @@ test('the Options window: no ROM art, a page per section, fits on whole pixels',
   await expect(board().locator('.ds-picture, .rom canvas')).toHaveCount(0);
   await expect(board().locator('.options-row.is-cursor')).toHaveCount(1);
   await expect(board().locator('[role="tab"]')).toHaveCount(5);
-  for (const [i, id] of SECTIONS.entries()) {
-    await expect(board().locator(`[role="tab"][data-section="${id}"]`)).toHaveAttribute('aria-selected', 'true');
-    await shot(`${i}-${id}`);
-    await fits();
-    await key('KeyE');
-  }
+  await onEveryScreen(page, test.info(), async (screen) => {
+    for (const [i, id] of SECTIONS.entries()) {
+      await expect(board().locator(`[role="tab"][data-section="${id}"]`)).toHaveAttribute('aria-selected', 'true');
+      await shot(`${screen}-${i}-${id}`);
+      await fits();
+      await key('KeyE');
+    }
+  });
   // R wraps to GAME; the GAME page opens with the DS's six options in the DS's order (OpenSinnoh's QoL rows follow), and Back closes.
   await expect(board().locator('[role="tab"][data-section="game"]')).toHaveAttribute('aria-selected', 'true');
   const ids = await board().locator('[data-setting]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-setting')));
@@ -158,7 +161,7 @@ test('the Options window: no ROM art, a page per section, fits on whole pixels',
 
 test('the keyboard changes a value on every page; the device settings survive a reload', async () => {
   test.setTimeout(180_000);
-  test.skip(test.info().project.name !== 'mid' && test.info().project.name !== 'desktop', 'keyboard: one desktop project is enough');
+  test.skip(test.info().project.name !== 'desktop', 'keyboard: one desktop project is enough');
   await openOptions();
   const opts = () => page.evaluate(() => JSON.parse(localStorage.getItem('lantern-nds:options') ?? '{}') as Record<string, number>);
   // GAME: TEXT SPEED (the first row) mid → fast.
@@ -223,7 +226,7 @@ test('the keyboard changes a value on every page; the device settings survive a 
 
 test('the DS options apply in the game: text speed, FRAME, battle style, BUTTON MODE', async () => {
   test.setTimeout(180_000);
-  test.skip(test.info().project.name !== 'mid' && test.info().project.name !== 'desktop', 'keyboard: one desktop project is enough');
+  test.skip(test.info().project.name !== 'desktop', 'keyboard: one desktop project is enough');
   await page.evaluate(() => localStorage.clear());
   await boot();
   await openOptions();
@@ -271,7 +274,6 @@ test('the DS options apply in the game: text speed, FRAME, battle style, BUTTON 
 
 test('FOLLOWER STYLE defaults to Still and keeps Walk in place on this device after a reload', async () => {
   test.setTimeout(180_000);
-  test.skip(!['desktop', 'phone'].includes(test.info().project.name), 'desktop and phone cover the device option');
   await page.evaluate(() => localStorage.clear());
   await boot();
   await openOptions();

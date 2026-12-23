@@ -4,9 +4,9 @@
  * replays through the bridge (the same menu models as headless), with checks at their screenshot beats: the
  * screen is up, its ROM art is drawn (box wallpapers, box marks, the compare pages, the summary's page tabs,
  * front sprite and ribbons, type icons, the naming screen's panels (its keys and glyphs on the panel's cells), badges, the card, its portrait and
- * signature), no horizontal scroll and tap targets of 40/48 px. A pointer drag on the card's signature pad
- * draws (the DOM's pen taps). At every beat the open app also passes fit.rom.spec.ts's fit checks (fit.ts), and no
- * replay needs a fractional fit.
+ * signature), no horizontal scroll and tap targets of 40 px (mouse) or 48 px (touch). A pointer drag on the card's signature pad
+ * draws (the DOM's pen taps). At every beat the open app also passes fit.rom.spec.ts's fit checks (fit.ts), on every
+ * screen size of viewports.ts, and no replay needs a fractional fit.
  * Screenshots go to test-artifacts/menus-rom (gitignored: ROM content, never commit), or OPENSINNOH_MENU_SHOTS.
  */
 import { readFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { expectNamingGrid } from './naming-grid.ts';
 import { narrowRowHits } from './row-hits.ts';
 import { replayPage } from './rom-context.ts';
 import { fromChainAnchor } from './replay-anchor.ts';
-import { settle } from './settle.ts';
+import { onEveryScreen } from './viewports.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -53,9 +53,6 @@ test.beforeEach(() => {
 test.afterEach(() => {
   page.off('pageerror', onPageError);
 });
-
-/** The smallest tap target outside a DS screen per project (design.md §2): 48 px on phones and tablets (touch), 40 on desktops. */
-const minTarget = (project: string) => (project.startsWith('phone') || project.startsWith('tablet') || project === 'landscape' ? 48 : 40);
 
 /**
  * The page never scrolls sideways, and every tap target of the open app is big enough. The naming keys
@@ -264,13 +261,14 @@ for (const name of ['svc-pc-storage', 'svc-pc-compare', 'svc-naming', 'svc-bag',
         if (!beat) throw new Error(`no checks for the beat ${shot}`);
         if (beat.screen) await expect(page.locator(`[data-screen="${beat.screen}"]`)).toBeVisible({ timeout: 30_000 });
         await expect.poll(async () => beat.art(await art()), { timeout: 30_000, message: `${line.action.name}: ${JSON.stringify(await art())}` }).toBe(true);
-        await layoutChecks(minTarget(project));
-        if (beat.screen === 'naming') {
-          expect(await namingTextOnFill()).toEqual({ '.naming-prompt': 1, '.naming-entry': 1 });
-          await expectNamingGrid(page);
-        }
-        await settle(page);
-        misfits.push(...(await screenProblems(page)).map((p) => `${shot}: ${p}`));
+        await onEveryScreen(page, test.info(), async (screen) => {
+          await layoutChecks(project === 'phone' ? 48 : 40);
+          if (beat.screen === 'naming') {
+            expect(await namingTextOnFill()).toEqual({ '.naming-prompt': 1, '.naming-entry': 1 });
+            await expectNamingGrid(page);
+          }
+          misfits.push(...(await screenProblems(page)).map((p) => `${shot} (${screen}): ${p}`));
+        });
         checks.push(line.action.name);
       },
     });
@@ -345,19 +343,21 @@ until app bag
   expect(result.error).toBeUndefined();
   // The warp's field scene loads first (its frames are the slowest: textures and shaders on the first draws).
   await page.waitForFunction(() => window.openSinnohApp?.sceneLoading() === false, undefined, { timeout: 120_000 });
-  for (let pocket = 0; pocket < 8; pocket++) {
-    await page.evaluate(p => { window.openSinnohGame!.tap(`pocket:${p}`); window.openSinnohGame!.advance(1); }, pocket);
-    // The tick has run; the DOM shows it on the next rendered frame, which draws the field under the bag too. Under
-    // load a frame can take seconds (software WebGL on the big viewports), past the default 5 s: allow what the
-    // replay beats allow. The tab and the highlight are drawn in one build, so once the tab shows the pocket both are
-    // placed.
-    await expect(page.locator('.pocket-tab.on')).toHaveAttribute('data-tap', `pocket:${pocket}`, { timeout: 30_000 });
-    const delta = await page.evaluate(() => {
-      const icon = document.querySelector('.pocket-tab.on canvas')!.getBoundingClientRect();
-      const hl = document.querySelector('.pocket-highlight')!.getBoundingClientRect();
-      return { x: Math.abs((icon.left + icon.right - hl.left - hl.right) / 2), y: Math.abs((icon.top + icon.bottom - hl.top - hl.bottom) / 2) };
-    });
-    expect(delta.x, `pocket ${pocket}: horizontal centre`).toBeLessThanOrEqual(0.5);
-    expect(delta.y, `pocket ${pocket}: vertical centre`).toBeLessThanOrEqual(0.5);
-  }
+  await onEveryScreen(page, test.info(), async (screen) => {
+    for (let pocket = 0; pocket < 8; pocket++) {
+      await page.evaluate(p => { window.openSinnohGame!.tap(`pocket:${p}`); window.openSinnohGame!.advance(1); }, pocket);
+      // The tick has run; the DOM shows it on the next rendered frame, which draws the field under the bag too. Under
+      // load a frame can take seconds (software WebGL on the big viewports), past the default 5 s: allow what the
+      // replay beats allow. The tab and the highlight are drawn in one build, so once the tab shows the pocket both are
+      // placed.
+      await expect(page.locator('.pocket-tab.on')).toHaveAttribute('data-tap', `pocket:${pocket}`, { timeout: 30_000 });
+      const delta = await page.evaluate(() => {
+        const icon = document.querySelector('.pocket-tab.on canvas')!.getBoundingClientRect();
+        const hl = document.querySelector('.pocket-highlight')!.getBoundingClientRect();
+        return { x: Math.abs((icon.left + icon.right - hl.left - hl.right) / 2), y: Math.abs((icon.top + icon.bottom - hl.top - hl.bottom) / 2) };
+      });
+      expect(delta.x, `${screen}, pocket ${pocket}: horizontal centre`).toBeLessThanOrEqual(0.5);
+      expect(delta.y, `${screen}, pocket ${pocket}: vertical centre`).toBeLessThanOrEqual(0.5);
+    }
+  });
 });

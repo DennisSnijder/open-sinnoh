@@ -1,8 +1,7 @@
 /**
- * Every menu app fits its screen (real ROM: OPENSINNOH_NDS_ROM; skipped without it), on every viewport
- * project: desktop 1280×720, mid 1000×750 at dpr 2, fhd 1920×1080, big 2560×1440, phone 390×844,
- * phone-small 375×812 and landscape 844×390. The svc-*
- * replays run through the bridge; at each screenshot beat with an app open:
+ * Every menu app fits its screen (real ROM: OPENSINNOH_NDS_ROM; skipped without it). The svc-* replays
+ * run through the bridge, once with a mouse and once by touch; at each screenshot beat with an app open, on each of
+ * the desktop, phone and tablet sizes of viewports.ts:
  * - the app's screen lies inside the viewport, centred in the room (the field view less the landscape controls'
  *   columns and the portrait HUD row: layout.ts `room`), for sheets and scenes;
  * - it never covers an on-screen control or HUD button (they stay usable over every menu);
@@ -10,7 +9,7 @@
  * - nothing in it is clipped or scrolled out: the screen and every panel in it have no overflow, except
  *   lists that scroll on purpose (`data-scrolls`), whose rows must then still fit their width;
  * - every pixel label lies inside its window (text never runs past a frame).
- * The svc-* replays that menus.rom.spec.ts plays run these checks there, at the same beats on the same projects, so
+ * The svc-* replays that menus.rom.spec.ts plays run these checks there, at the same beats and sizes, so
  * each replay plays once per project; this file plays the rest.
  * Screenshots go to test-artifacts/fit-rom (gitignored: ROM content, never commit), or OPENSINNOH_FIT_SHOTS.
  */
@@ -22,7 +21,7 @@ import type { Registries } from '@opensinnoh/contracts';
 import { loadGamePacks, runReplay } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
 import { replayPage } from './rom-context.ts';
-import { settle } from './settle.ts';
+import { onEveryScreen } from './viewports.ts';
 import { FIT_PROBE, screenProblems } from './fit.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 
@@ -74,8 +73,10 @@ for (const name of REPLAY_FILES) {
       repeat: false,
       async beforeLine(line: ReplayLine) {
         if (line.action.type !== 'screenshot') return;
-        await settle(page);
-        found.push(...(await screenProblems(page)).map((p) => `${line.action.type === 'screenshot' ? line.action.name : ''}: ${p}`));
+        const shot = line.action.name;
+        await onEveryScreen(page, test.info(), async (screen) => {
+          found.push(...(await screenProblems(page)).map((p) => `${shot} (${screen}): ${p}`));
+        });
         beats++;
       },
     });
