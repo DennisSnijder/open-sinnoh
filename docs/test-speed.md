@@ -12,6 +12,8 @@ number between the later rows.
 | `pnpm test:rom` after the second (8ea324b) | 19.5–20.9s | 137s |
 | ROM `pnpm test`, everything (8ea324b), 3,006 tests | 29.9s | 177s |
 | `pnpm test:soak` (8ea324b), 3,811 tests: about what `main` ran every time | 2m 50s | 707s |
+| `pnpm test:browser` (8ea324b), 868 tests, 4 workers | 20m 13s | |
+| `pnpm test:browser` (ae5533d), 868 tests, 8 workers: [`browser-tests.md`](browser-tests.md) | 7m 14s | |
 
 Nine workers are slower than six there (27.9–31.3s for `test:rom`): the time per file doubles.
 

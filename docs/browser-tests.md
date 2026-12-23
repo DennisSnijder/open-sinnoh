@@ -5,7 +5,7 @@ Use Node 24, `pnpm install --frozen-lockfile`, and an installed Chromium
 
 ```sh
 OPENSINNOH_NDS_ROM="$PWD/Pokemon - Platinum Version (USA).nds" pnpm test:browser
-OPENSINNOH_TEST_WORKERS=4 pnpm test:browser tests/browser/debug.spec.ts
+OPENSINNOH_TEST_WORKERS=2 pnpm test:browser tests/browser/debug.spec.ts
 pnpm test:browser:changed --list
 ```
 
@@ -28,7 +28,8 @@ hooks, `window.openSinnohApp`, and `/__test/*.js` module entries. The regular
 
 `OPENSINNOH_TEST_WORKERS` is a positive integer override (Playwright's `--workers`
 also works). The automatic default considers the process's available CPU cores
-(including affinity) and memory limit: four workers per three available CPUs (rounded down), capped at one worker per
+(including affinity) and memory limit: four workers per three available CPUs (four per five on macOS, which draws with
+the GPU), rounded down, capped at one worker per
 2 GiB after reserving 2 GiB for the OS/build, with a minimum of one worker.
 Software GL uses multiple threads per browser. Divide the host's worker budget
 between concurrent shard processes; each process otherwise sees the whole host.
@@ -43,6 +44,22 @@ GL backend (`browserGlArgs` in `tools/browser-options.ts`, `OPENSINNOH_TEST_HARD
 - `=0` forces SwiftShader anywhere: use it to compare with CI.
 - A spec that reads the canvas right after two animation frames must wait for the art it checks. On the GPU two frames
   take a few milliseconds, too short for the art to load.
+
+## Writing a spec that is quick
+
+Most of a spec's time is waiting for the page. These keep what is tested the same and drop the wait:
+
+- `seedRomImport(page)`: the page reads the import's files from the test server as it needs them
+  (`served-import.ts`, `tools/test-imports.ts`). `{ stored: true }` writes all 16,000 to IndexedDB, for specs about
+  storage or without a network.
+- `runReplay` from `tests/browser/replay.ts` runs the replay in the page (`page-replay.ts`). What a spec adds to the driver
+  still runs in the spec, one round trip a call: name the lines `beforeLine` acts on in `beforeLineAt`.
+- `fastTitle(page)` and `fastOpening(page)` (`intro.ts`) run the title, and a new game's opening message, 8 times
+  faster: the same ticks in the same order. `inRealTime` is for a tap on something that moves.
+- `fastForward(page, f)` runs a scene the spec only waits for at the app's own 8x.
+- `fakeImportWorker` (`fake-import.ts`) for specs about the page around an import. platinum.rom and storage.rom each
+  keep a real one.
+- A page kept between specs must stop drawing when no spec uses it (`restReplayPage` in `rom-context.ts`).
 
 ## Changed specs
 
@@ -113,6 +130,22 @@ the test gate; report generation is not a substitute for checking them.
 
 ## Measurements
 
+2026-12-23, the same M1 Max, warm caches, full ROM suite (868 tests):
+
+| | Workers | Wall | Test-seconds |
+| --- | ---: | ---: | ---: |
+| fewer projects per spec (8ea324b) | 4 | 20m 13s | |
+| title and intro on a faster clock (43305cf) | 8 | 18m 50s | |
+| import read from the test server (49e106d) | 6 | 11m 5s | 3,622 |
+| replays in the page (ae5533d) | 6 | 7m 49s | 2,466 |
+| the same | 8 | 7m 14s | 2,984 |
+
+- Seeding a context fell from 7.8 s to 0.1 s (median): it was mostly files the spec never read.
+- 34 story replays fell from 429 s to 76 s. One made 6,300 calls from Node into the page, more time than its ticks.
+- The kept replay page drew at 120 frames a second while no spec used it, about a quarter of a core per worker.
+- The two ae5533d runs each had 769 passes and the same 2 failures (a stand-in import in storage.rom, fixed since).
+- The default on macOS is now 8 workers on this machine (it was 13).
+
 2026-11-16, Apple M1 Max (10 cores, 32 GB), Playwright 1.64.0, headless shell 1234, ROM import cache warm. Other
 agents ran browser specs alongside: the 1-minute load average is given for each run.
 
@@ -127,8 +160,7 @@ agents ran browser specs alongside: the 1-minute load average is given for each 
 - Workers on Metal, 271 tests: 3 / 6 / 8 workers took 626 / 637 / 680 s (load 29 / 115 / 65). Each extra worker
   repeats setup: Playwright starts a new worker for each project it switches to (69 workers at 8), and in parallel mode
   it runs a file's `beforeAll` before each test, because every test is its own group. The CPU-bound story replays stop
-  gaining past about 4 workers. The automatic default (13 here) was not changed: run with `OPENSINNOH_TEST_WORKERS=4` on
-  this machine.
+  gaining past about 4 workers. (With the replays in the page they do: see above.)
 - fit.rom used to play 8 of the svc replays that menus.rom plays, on the same 9 projects. menus.rom now runs fit's checks
   at those beats, and fit.rom keeps the other 6 (72 fewer replay runs). fit, menus and battle-anim keep one ready
   `/?replay` page per worker (`replayPage`): on the 271-test sample their `beforeAll` time fell from 364 s to 269 s.

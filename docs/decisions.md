@@ -1309,6 +1309,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Each test once per gate.** `pnpm check` runs what needs no ROM, `pnpm test:rom` only the files that read one.
 - **An import is tested once per importer.** What a test measures on a whole import (every land chunk, every sprite's size) is
   kept beside the import cache (`keptImport`), keyed by the ROM, the importer's sources and the test's own file.
+- **Browser specs do not pay for what they do not test.** The import's files come from the test server instead of being
+  written to IndexedDB first, replays run in the page, and the title and the opening message run on a faster clock
+  (the same ticks). platinum.rom and storage.rom keep a real import into IndexedDB. Frame times at 4x and 8x, the
+  walking frame times and the first battle at 1x measure real time and find few bugs: they moved to the soak.
 - **Menu screen sizes by resizing.** Menus, fit and options play once with a mouse and once by touch, and resize the
   open page through the nine sizes (`tests/browser/viewports.ts`): a resized page lays out exactly as a fresh one.
 - **Browser checks after `advance`** wait for the drawn state with the replay checks' 30 s timeout, once the field scene

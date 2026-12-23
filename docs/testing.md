@@ -51,11 +51,13 @@ What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `p
 Rules:
 - ROM tests use original fixtures when no ROM is present. Every other test uses `packs/fixture` or bytes from our own
   writers. No test fixture is cut from a ROM.
-- ROM tests import `runReplay` from `tests/replay.ts` and take their seeds from `tests/soak.ts`.
+- ROM tests import `runReplay` from `tests/replay.ts` (browser specs from `tests/browser/replay.ts`) and take their seeds
+  from `tests/soak.ts`.
 - ROM tests share one import: `romSlice()` in `tests/rom.ts`, one read-only copy per worker (copy what a test
   changes). It is made once per run and cached in
   `.opensinnoh-cache/tests`, keyed by the ROM's SHA-1, `IMPORTER_VERSION` and the importer's sources. Browser specs
-  that need the imported game but do not test the import call `seedRomImport(page)` (`tests/browser/seed.ts`).
+  that need the imported game but do not test the import call `seedRomImport(page)` (`tests/browser/seed.ts`),
+  which serves the files from that cache.
   Call `importPlatinum` directly only to test the importer.
 - Vitest runs files in parallel and the tests in a file in order, so spread long ROM work over files.
 - Any change to what the importer writes bumps `IMPORTER_VERSION` in `packages/app/src/importer.ts`, or browsers keep
