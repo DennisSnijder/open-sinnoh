@@ -783,6 +783,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   as on the DS; they move across only on a row with no value to change.
 - **First run** on the ROM page: one picker, the setup (add-on, error reports, text speed) answered while
   the import runs, and Start playing once the game is ready, never an auto-start.
+- **Mail is a message on the held item** (`Pokemon.mail`): it goes where the Pokémon goes (the Day Care, an NPC trade), and only
+  the party's MAIL menu and the PC's MAILBOX take it off. The PC's boxes refuse its holder, no other item goes over it,
+  and in battle only Knock Off reaches it. Taken into the Bag it is blank paper again. Stationery held in an older save
+  has no message and is taken as a plain item. Without `NewGame.mail` (HeartGold, a build whose art was not found) all mail is one.
 
 ## OpenSinnoh UI and brand
 

@@ -2479,8 +2479,8 @@ Clears any Poké Radar chain and increments the wild-battles-fought game record 
 **Decomp:** Starts the mailbox field task used by the PC Mailbox option.\
 The task opens the mail-management workflow and yields until it completes. [src/scrcmd.c:4910–4914](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/scrcmd.c#L4910-L4914); [src/unk_020722AC.c:187–213](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/unk_020722AC.c#L187-L213); [src/unk_020722AC.c:1263–1294](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/unk_020722AC.c#L1263-L1294)
 
-**Dependencies:** New saved mail/messages, mailbox list/actions and party-mail transfer; existing PC/app host.\
-**Effort:** 1–2 d; mailbox/save/actions foundation 3–5 d
+**Engine:** done (contracts 0.68.0): the app `mailbox` (menus `mailbox.ts`: READ, ERASE, GIVE), the message in the save
+(`Pokemon.mail`, `GameState.mailbox`, schema v25), the letter's screen and Easy Chat's sentences (`mail.ts`, `easy-chat.ts`).
 
 ### `count_mail_in_mailbox` — `0x1B4`
 
@@ -2493,8 +2493,7 @@ The task opens the mail-management workflow and yields until it completes. [src/
 **Decomp:** Counts mail stored in the PC mailbox context.\
 Writes the count immediately; party-held mail is not included. [src/scrcmd.c:4916–4924](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/scrcmd.c#L4916-L4924)
 
-**Dependencies:** New saved mail/messages, mailbox list/actions and party-mail transfer; existing PC/app host.\
-**Effort:** 0.25–0.5 d
+**Engine:** done (contracts 0.68.0).
 
 <a id="system-35"></a>
 

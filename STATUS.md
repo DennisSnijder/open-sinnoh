@@ -37,7 +37,8 @@ Versions: contracts 0.68.0, importer `platinum-118`, HeartGold importer `heartgo
   capsule editor, capsules on party Pokémon and NPC trainers, the seals' effect at a battle send-out); the Veilstone
   Game Corner (the slot machines with the DS's odds, reel control and bonus rounds, coins, the Prize Exchange); the
   Villa (furniture, the daily visitors); the journal; the two Pokédex diplomas; the Floaroma
-  Flower Shop's accessories for Berries; the TV (the programme schedule, the
+  Flower Shop's accessories for Berries; Mail (written with Easy Chat on a held stationery item, read and taken in the
+  party, the PC's MAILBOX); the TV (the programme schedule, the
   segments the game records, the interviews, commercials), the Jubilife TV gallery's dress-up and photo frames and its
   ranking machines (the player's own records) and the producer's PC wallpaper passwords; the
   Vs. Seeker (charge, the scan, the rematch spin and teams); Dr. Footstep's footprint reading and ribbon; the Unown
@@ -53,7 +54,6 @@ Versions: contracts 0.68.0, importer `platinum-118`, HeartGold importer `heartgo
 ## Not yet
 
 - The TV's group and link segments.
-- Mail: it cannot be written, so the PC's mailbox is always empty.
 - Wireless and Wi-Fi features: they answer as "no connection".
 - Mods beyond the pack format, TypeScript scripts, the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
