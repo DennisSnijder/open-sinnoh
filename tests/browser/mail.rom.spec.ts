@@ -70,6 +70,8 @@ test('sys-mail in the app', async ({ page }, info) => {
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         await checks[name]!();
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        // The screen's slide in.
+        await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a as CSSAnimation).animationName?.startsWith('ui-in')).map((a) => a.finished)));
         expect(await screenProblems(page), name).toEqual([]);
         seen.push(name);
         return base.screenshot!(name);

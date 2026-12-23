@@ -76,6 +76,11 @@ describe.skipIf(!ROM)('ROM battle data in the sim (OPENSINNOH_NDS_ROM)', () => {
   it('knows every ROM item: the sim has it, or it is inert in the sim (no stub), and maps back', () => {
     for (const i of reg.items.values()) {
       const name = data.item(i.id);
+      // The sim has one Mail for the twelve; a mail never changes hands, so its item is never read back.
+      if (i.pocket === 'mail') {
+        expect(name).toBe('Mail');
+        continue;
+      }
       if (name) expect(data.packItem(toID(name)), i.id).toBe(i.id);
     }
     expect(log.report()).toEqual([]);
