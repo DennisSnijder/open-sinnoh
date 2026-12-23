@@ -15,6 +15,7 @@ import { baseBadgeCount, levelledTrainer, type AppView } from '@opensinnoh/contr
 import type { Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
 import { johtoGame, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
+import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
@@ -52,11 +53,11 @@ const card = (game: Game) => game.app() as Extract<AppView, { app: 'trainer-card
 
 describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)', () => {
   for (const seed of SEEDS)
-    it(`j3-falkner: twice on seed ${seed}, with save round trips`, async () => {
-      const { game, result, started } = await playJohto('j3-falkner.replay', seed, true);
+    it(`j3-falkner: seed ${seed}, with save round trips`, async () => {
+      const { game, result, started } = await playJohto('j3-falkner.replay', seed);
       console.log(`j3-falkner seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(game.log.report().map((s) => s.key).sort()).toEqual(STUBS);
       for (const seq of ['hgss:SEQ_GS_GYM', 'hgss:SEQ_GS_VS_GYMREADER', 'hgss:SEQ_GS_R_2_30']) expect(started, seq).toContain(seq);
       // The Zephyr Badge beside Sinnoh's eight, which stay eight where the base game counts them.
@@ -77,9 +78,9 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
 
   for (const seed of SEEDS)
     it(`j3-hatch: the Togepi Egg hatches in the party, seed ${seed}`, async () => {
-      const { game, result } = await playJohto('j3-hatch.replay', seed, true);
+      const { game, result } = await playJohto('j3-hatch.replay', seed);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(game.log.report().map((s) => s.key).sort()).toEqual(STUBS);
       if (seed !== 1) return;
       // Elm sees the Togepi at the head of the party: HeartGold's Everstone.
@@ -92,9 +93,9 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
 
   for (const seed of SEEDS)
     it(`j3-blackout: a battle lost on Route 32 returns to its Pokémon Center, seed ${seed}`, async () => {
-      const { game, result } = await playJohto('j3-blackout.replay', seed, true);
+      const { game, result } = await playJohto('j3-blackout.replay', seed);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(game.state.party[0]!.hp).toBe(game.state.party[0]!.stats.hp);
     }, 300_000);
 

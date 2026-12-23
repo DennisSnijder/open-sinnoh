@@ -49,7 +49,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
 
   for (const seed of SEEDS)
     it(`j1-trip on seed ${seed}, with save round trips`, async () => {
-      const { game, result, battles, started } = await playJohto('j1-trip.replay', seed, true);
+      const { game, result, battles, started } = await playJohto('j1-trip.replay', seed);
       console.log(`j1-trip seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}; battles ${JSON.stringify(battles.map((b) => b.levels))}`);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
@@ -71,7 +71,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
 
   for (const seed of SEEDS)
     it(`j1-blackout: a blackout on Route 30 returns to Cherrygrove's Pokémon Center, seed ${seed}`, async () => {
-      const { game, result } = await playJohto('j1-blackout.replay', seed, true);
+      const { game, result } = await playJohto('j1-blackout.replay', seed);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(game.log.report().map((s) => s.key).sort()).toEqual(BLACKOUT_STUBS);

@@ -13,6 +13,7 @@ import type { Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
 import { levelledTrainer } from '@opensinnoh/contracts';
 import { johtoGame, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
+import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
 
@@ -38,10 +39,10 @@ function asJ1(game: Game, story: 1 | 2) {
 describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)", () => {
   for (const seed of SEEDS)
     it(`j2-errand: twice on seed ${seed}, with save round trips`, async () => {
-      const { game, result, started } = await playJohto('j2-errand.replay', seed, true);
+      const { game, result, started } = await playJohto('j2-errand.replay', seed);
       console.log(`j2-errand seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(game.log.report().map((s) => s.key).sort()).toEqual(STUBS);
       expect(game.state.player.zone).toBe('hgss:MAP_SPROUT_TOWER_3F');
       expect(game.state.names).toMatchObject({ rival: 'Barry', extra: { 'hgss:rival': 'Soren' } });
@@ -63,9 +64,9 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
 
   for (const seed of SEEDS)
     it(`j2-rival-lost: the rival battle lost heals the party and goes on, seed ${seed}`, async () => {
-      const { game, result } = await playJohto('j2-rival-lost.replay', seed, true);
+      const { game, result } = await playJohto('j2-rival-lost.replay', seed);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(game.state.party[0]!.hp).toBe(game.state.party[0]!.stats.hp);
     }, 300_000);
 

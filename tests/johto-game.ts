@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { createBattle } from '@opensinnoh/battle';
 import type { AudioCommand } from '@opensinnoh/contracts';
 import type { Id, PackData, ReplayLine } from '@opensinnoh/core';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { spawnPoint } from '../packages/cli/src/sweep.ts';
 import { johtoPack, johtoSlice } from './johto-rom.ts';
+import { runReplay } from './replay.ts';
 import { romSlice } from './rom.ts';
 
 const dir = join(import.meta.dirname, 'johto-replays');
@@ -25,7 +26,7 @@ export function johtoGame(seed: number, use: PackData[] = Object.values(johtoPac
 }
 
 /** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. */
-export async function playJohto(file: string, seed: number, repeat: boolean) {
+export async function playJohto(file: string, seed: number) {
   const started: Id[] = [];
   const game = johtoGame(seed, undefined, { send: (c) => void (c.op === 'start' && started.push(c.seq)) });
   const battles: { levels: number[]; species: Id[]; music: Id[] }[] = [];
@@ -40,15 +41,24 @@ export async function playJohto(file: string, seed: number, repeat: boolean) {
       open.species.push(x.species);
     }
   };
-  const result = await runReplay(gameDriver(game), readJohtoReplay(file), { registries: game.registries, seed, name: file, repeat, beforeLine, resolve: resolveJohtoReplay });
+  const result = await runReplay(gameDriver(game), readJohtoReplay(file), { registries: game.registries, seed, name: file, beforeLine, resolve: resolveJohtoReplay });
   return { game, result, battles, started };
 }
+
+/** The saves `playedTo` reached, by text: several tests go on from the same place. */
+const reached = new Map<string, string>();
 
 /** The game after some lines of a Johto replay (or any replay text). */
 export async function playedTo(text: string): Promise<Game> {
   const game = johtoGame(1);
+  const known = reached.get(text);
+  if (known) {
+    game.load(JSON.parse(known) as ReturnType<Game['save']>);
+    return game;
+  }
   const result = await runReplay(gameDriver(game), text, { registries: game.registries, seed: 1, resolve: resolveJohtoReplay });
   if (result.error) throw new Error(result.error);
+  if (game.canSave()) reached.set(text, JSON.stringify(game.save()));
   return game;
 }
 
