@@ -1306,6 +1306,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `Math.random` and the machine's clock in the game's packages. `docs/testing.md` lists what each run plays.
 - **Story anchors outlive engine changes.** Keyed by the engine's sources, every engine change replayed the whole
   story before the first test. Each replay's own end now checks and renews the next one's start.
+- **Each test once per gate.** `pnpm check` runs what needs no ROM, `pnpm test:rom` only the files that read one.
+- **An import is tested once per importer.** What a test measures on a whole import (every land chunk, every sprite's size) is
+  kept beside the import cache (`keptImport`), keyed by the ROM, the importer's sources and the test's own file.
 - **Menu screen sizes by resizing.** Menus, fit and options play once with a mouse and once by touch, and resize the
   open page through the nine sizes (`tests/browser/viewports.ts`): a resized page lays out exactly as a fresh one.
 - **Browser checks after `advance`** wait for the drawn state with the replay checks' 30 s timeout, once the field scene

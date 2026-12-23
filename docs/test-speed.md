@@ -1,4 +1,23 @@
-# Test speed measurements — 2026-10-18
+# Test speed: the small gate — 2026-12-23
+
+On an M1 Max (10 cores, 6 Vitest workers), warm caches. Other programs ran on the machine, so CPU time is the fairer
+number between the later rows.
+
+| What ran | Wall | CPU |
+| --- | ---: | ---: |
+| ROM `pnpm test` on `main` (ef8b9b14), 3,817 tests | 10m 13s | |
+| ROM `pnpm test`, first rework (dddd6a85), 3,004 tests | 1m 7s | |
+| `pnpm test:rom` (edab3eea), 777 tests; `pnpm check` runs the others | 34.9s | 200s |
+| `pnpm test:rom` after the profile's fixes (57ece978) | 23.7s | 154s |
+
+Where the time went: late starts 1,129 s of 3,636 s summed over the files, other ROM integration 962 s, story checkpoints
+700 s, proofs of the whole chain 406 s, Johto and HeartGold 220 s, the packages' ROM tests 155 s, everything without a ROM 64 s.
+
+What the gate no longer does, and where it went, is the table in [`testing.md`](testing.md) (Test tiers). To find the
+next cost: `pnpm test:rom --execArgv=--cpu-prof --execArgv=--cpu-prof-dir=<folder>`, then `node tools/cpu-top.ts <folder>`.
+The largest rows are now the game's own ticks, spread thin: no function has over 6 %.
+
+# Earlier measurements — 2026-10-18
 
 Observed warm ROM wall time: **13m 28.0s → 11m 54.5s (-11.6%)**. Warm `pnpm check`: **14.93s → 6.12s (-59.0%)**. All original scenarios and assertions remain. Host contention changed between measurements: these wall-time differences are observed results, not isolated estimates of the code’s effect.
 
