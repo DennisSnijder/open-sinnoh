@@ -36,13 +36,17 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
-- 0.68.0 (on 0.67.1): the Flower Shop's exchange: `NewGame.accessoryShop?` ({accessory, berry, count}[]); its cost window is
+- 0.69.0 (on 0.68.0): the Flower Shop's exchange: `NewGame.accessoryShop?` ({accessory, berry, count}[]); its cost window is
   `ScriptView.floorWindow`. The PC wallpapers' password words: `NewGame.passwordWords?` (texts of the Easy Chat banks), and
   `EASY_CHAT_BANKS` moves here from services.
   Mail, save schema v25: `Pokemon.mail?` (core `Mail`: its item, writer, icons and three sentences, on the held item),
   `GameState.mailbox` (at most 20; older saves migrate with none, and stationery held in them stays without a message),
   `NewGame.mail?` (each stationery's text colours; absent, mail is a plain held item), `MAIL`, `EASY_CHAT_SENTENCE_BANKS`. The app
   `mailbox` (request, result, `MailboxView`), the letter's `MailView`, and `EasyChatView.sentence?` (a sentence with blanks).
+- 0.68.0 (on 0.67.1; same schema v24): Johto J3 (docs/research/johto-expansion.md). `badgeCases` (`BadgeCase`): an
+  expansion's page of the trainer card's badge case; `TrainerCardView.extra?` and its tap `case`. `levelRules.above?`: a
+  Gym Leader's levels above the band. `baseBadgeCount`: the save info and the title count the base game's badges.
+  `GameState.platformLift.lift` 9: HeartGold's Violet Gym elevator.
 - 0.67.1 (merge: 0.66.1 and the Platinum polish below on Johto J2's 0.67.0; same schema v24): `BattleResult.defeated` (the foes that fainted, for the game record the TV's
   ranking machine shows); a ranking machine's ranking uses `ScriptView.floorWindow`.
 - 0.67.0 (on 0.66.0; same schema v24, an optional field): Johto J2 (docs/research/johto-expansion.md).

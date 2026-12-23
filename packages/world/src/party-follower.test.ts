@@ -45,6 +45,15 @@ describe('party follower', () => {
     expect(g.world.idle()).toBe(true);
   });
 
+  it('sent off by a scene, it is saved as a load brings it back: under the player', () => {
+    const g = setup(withLead(), { regs: regsWith(set()) });
+    g.hold(['up'], 16);
+    g.hold([], 4);
+    g.world.partyFollowerAction('jump_far_east');
+    g.hold([], 60);
+    expect(g.state.partyFollower).toEqual({ x: 14, z: 14, facing: 'up', waiting: true });
+  });
+
   it('never blocks the player: walking back into it swaps places', () => {
     const g = setup(withLead(), { regs: regsWith(set()) });
     g.hold(['up'], 16);

@@ -25,7 +25,8 @@ export interface ContinueInfo {
   /** Play time in 30 Hz ticks. */
   ticks: number;
   badges: number;
-  pokedex: boolean;
+  /** The species seen; null before the Pokédex. */
+  pokedex: number | null;
   /** The save has unlocked Mystery Gift (decomp SystemData isMysteryGiftUnlocked). */
   mysteryGift: boolean;
 }
@@ -102,14 +103,13 @@ export class MainMenu {
         [strings.t('time'), strings.t('playTime', String(Math.floor(minutes / 60)), String(minutes % 60).padStart(2, '0'))],
         [strings.t('badges'), strings.t('badgeCount', String(save.badges))],
       ];
-      // The DS shows the seen count; GameState does not keep it yet.
-      if (save.pokedex) rows.push([strings.t('pokedex'), strings.t('dashes')]);
+      if (save.pokedex !== null) rows.push([strings.t('pokedex'), String(save.pokedex)]);
       const info = el('dl', 'tm-info', ...rows.flatMap(([k, v]) => [el('dt', '', this.label(k, color)), el('dd', '', this.label(v, color))]));
       list.append(this.window('continue', [this.label(strings.t('continue')), info], () => this.choose({ kind: 'continue' })));
     }
     list.append(this.window('new-game', [this.label(strings.t('newGame'))], () => this.openNewGame()));
     // RenderMysteryGiftOption: unlocked (the Jubilife TV questionnaire) and the Pokédex obtained.
-    if (save?.mysteryGift && save.pokedex) list.append(this.window('mystery-gift', [this.label(strings.t('mysteryGift'))], () => this.openMysteryGift()));
+    if (save?.mysteryGift && save.pokedex !== null) list.append(this.window('mystery-gift', [this.label(strings.t('mysteryGift'))], () => this.openMysteryGift()));
     list.append(this.window('options', [this.label(strings.t('options'))], () => this.openOptions()));
     this.status.textContent = this.deps.notice;
     this.root.replaceChildren(list, this.status);

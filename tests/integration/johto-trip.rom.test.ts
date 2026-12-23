@@ -114,7 +114,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     const plain = savedGame(newGame(1, [platinum]));
     // Without Johto made, with Johto loaded: the add-on and the expansion are added.
     const withJohto = newGame(1);
-    expect(withJohto.load(structuredClone(plain)).added.sort()).toEqual(['hgss@1.1.0', 'johto@0.2.0']);
+    expect(withJohto.load(structuredClone(plain)).added.sort()).toEqual(['hgss@1.1.0', 'johto@0.3.0']);
     // In New Bark, with a Johto partner and Apricorn Box: refused without them, the refusal naming what still uses them.
     const game = await arrived();
     const inJohto = savedGame(game);
@@ -126,7 +126,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
     const r = await runReplay(gameDriver(sinnoh), 'party 0 platinum:SPECIES_INFERNAPE 70\nset flag platinum:FLAG_GAME_COMPLETED true\nwarp platinum:MAP_HEADER_CANALAVE_CITY 44 751 right\nuntil idle', { registries: sinnoh.registries, seed: 1 });
     expect(r.error).toBeUndefined();
     const back = newGame(1, [platinum]);
-    expect(back.load(structuredClone(savedGame(sinnoh))).removed.sort()).toEqual(['hgss@1.1.0', 'johto@0.2.0']);
+    expect(back.load(structuredClone(savedGame(sinnoh))).removed.sort()).toEqual(['hgss@1.1.0', 'johto@0.3.0']);
     expect(back.state.player.zone).toBe('platinum:MAP_HEADER_CANALAVE_CITY');
   }, 300_000);
 

@@ -5,3 +5,15 @@
 @import '@fontsource/figtree/latin-400.css';
 @import '@fontsource/figtree/latin-600.css';
 @import '@fontsource/jetbrains-mono/latin-400.css';
+
+/*
+ * The pixel text's digits, B and Z. Pixelify's 5, 2, 8, B and Z read as one another, so `--os-font-px` takes these
+ * from Silkscreen, whose capitals are as tall at the same size.
+ */
+@font-face {
+  font-family: 'OpenSinnoh Digits';
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+30-39, U+42, U+5A;
+}

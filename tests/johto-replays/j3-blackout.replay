@@ -1,0 +1,32 @@
+# Johto J3 (docs/research/johto-expansion.md): a battle lost on Route 32 returns to its own Pokémon Center, the last
+# one entered (HeartGold's heal table, the add-on's blackout spawns), where HeartGold's nurse heals the party.
+party 0 platinum:SPECIES_MAGIKARP 50 platinum:MOVE_SPLASH
+set flag platinum:FLAG_GAME_COMPLETED true
+set var johto:VAR_JOHTO 4
+set state money 10000
+warp hgss:MAP_ROUTE_32_POKECENTER_1F 8 18 up
++0 wild flee
+until idle
++0 assert state blackOut "hgss:MAP_ROUTE_32_POKECENTER_1F"
++0 press down
+until state player.zone "hgss:MAP_ROUTE_32" 600
++0 release down
+until idle 1200
++0 press down
+until position 468 421 600
++0 release down
+until idle
++0 press down
+until message 900
++0 release down
+advance text 1200
+battle auto move 1 18000
++0 assert state party[0].hp 0
+until position 8 13 3000
++0 assert position hgss:MAP_ROUTE_32_POKECENTER_1F 8 13
+advance text 3000
+until idle 3000
++0 assert state party[0].status "none"
++0 assert battle trainer hgss:TRAINER_BIRD_KEEPER_GS_PETER lost
++0 reload
+until idle

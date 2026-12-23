@@ -12,6 +12,8 @@ const PARTNERS = [
 ] as const;
 const PARTNER_LEVEL = 45;
 const PARTY_SIZE = 6;
+/** SPECIES_TOGEPI. */
+const TOGEPI = 175;
 
 const MET_FRIEND = f('FLAG_MET_FRIEND');
 const MET_MOM = f('FLAG_MET_MOM');
@@ -46,8 +48,19 @@ export default [
   }),
 
   label('johto:ElmsLab_Elm', (s) => {
-    // Once the partner is taken, Elm is HeartGold's Elm.
-    s.if(ge(JOHTO, J.PARTNER), (s) => s.goTo(label('hgss:scr_seq_T20R0101_000')));
+    // Once the partner is taken, Elm is HeartGold's Elm. He hears that the Togepi Egg hatched when a Togepi walks in
+    // first and no Egg is left in the party (HeartGold marks it as it hatches).
+    s.if(ge(JOHTO, J.PARTNER), (s) => {
+      s.if(hf('FLAG_GOT_EGG_FROM_ELMS_ASSISTANT'), (s) => {
+        s.countPartyEggs(RESULT);
+        s.if(eq(RESULT, 0), (s) => {
+          s.getFirstNonEggInParty(RESULT);
+          s.getPartyMonSpecies(RESULT, RESULT);
+          s.if(eq(RESULT, TOGEPI), (s) => s.setFlag(hf('FLAG_SYS_HATCHED_TOGEPI_EGG')));
+        });
+      });
+      s.goTo(label('hgss:scr_seq_T20R0101_000'));
+    });
     greet(s);
     s.bufferPlayerName(0);
     line(s, t('Text_ElmWelcome'));

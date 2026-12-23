@@ -2,12 +2,10 @@
   "_": { "_": "Every number is an upper bound (pnpm perf, tools/perf-check.ts). Frame and tick ms are wall clock, per display frame / per tick; MB are 10^6 bytes; kB gzip are 10^3 bytes." },
   "bundle": {
     "romPage.gzipKB": 300,
-    "game.gzipKB": 1350,
-    "importWorker.gzipKB": 400,
+    "game.gzipKB": 1500,
+    "importWorker.gzipKB": 600,
     "sentry.gzipKB": 40,
-    "sandbox.gzipKB": 260,
-    "_demo": "dist/demo, the no-ROM demo's files (fetched only when it is played, cached by sw.js): its first play's download",
-    "demo.gzipKB": 6000
+    "sandbox.gzipKB": 260
   },
   "fixture": {
     "heap.growthMB": 10

@@ -68,6 +68,7 @@ export const REGISTRIES = [
   'poketchApps',
   'gameTables',
   'levelRules',
+  'badgeCases',
 ] as const;
 export type RegistryName = (typeof REGISTRIES)[number];
 
@@ -1314,17 +1315,17 @@ export interface NewGame {
   /** 0.64.0. The Battle Frontier's Scratch-Off Cards' prizes (`ScratchOffTables`). Absent: the app fails loudly. */
   scratchOff?: import('./scratch-off.ts').ScratchOffTables;
   /**
-   * 0.68.0. The Floaroma Flower Shop's accessory exchange (`show_accessory_shop`, decomp sAccessoryShop_ItemLists), in
+   * 0.69.0. The Floaroma Flower Shop's accessory exchange (`show_accessory_shop`, decomp sAccessoryShop_ItemLists), in
    * list order: `count` of `berry` for one `accessory`. Absent (a build whose table was not found): she trades nothing.
    */
   accessoryShop?: { accessory: number; berry: Id; count: number }[];
   /**
-   * 0.68.0. The words a PC wallpaper password is made of (`get_wallpaper_from_custom_message_words`; the ROM's
+   * 0.69.0. The words a PC wallpaper password is made of (`get_wallpaper_from_custom_message_words`; the ROM's
    * pms_aikotoba.narc), in its order, as the Easy Chat banks' texts. Absent (a build whose file was not found): no
    * password is accepted.
    */
   passwordWords?: Id[];
-  /** 0.68.0. The mail stationery (`Stationery`). Absent: mail is a plain held item. */
+  /** 0.69.0. The mail stationery (`Stationery`). Absent: mail is a plain held item. */
   mail?: import('./mail.ts').Stationery[];
   /** 0.37.0. The Villa (`VillaTables`). Absent: the Villa's ops fail loudly. */
   villa?: import('./villa.ts').VillaTables;
@@ -1910,6 +1911,20 @@ export interface LevelRules {
   wildBelow: number;
   /** A trainer → the trainer whose party it uses, its best brought to the band. */
   swaps?: Record<Id, Id>;
+  /** 0.68.0. A trainer (a Gym Leader) → how many levels above the band its best stands. */
+  above?: Record<Id, number>;
+}
+
+/**
+ * 0.68.0. An expansion's page of the trainer card's badge case (the `johto` pack's): shown beside the base game's own
+ * page once the player has one of its badges.
+ */
+export interface BadgeCase {
+  id: Id;
+  /** The page's name ("Johto"). */
+  title: string;
+  /** The page's badges in slot order, each with the name under it. */
+  badges: { badge: Id; name: string }[];
 }
 
 export interface RegistryTypes {
@@ -1965,4 +1980,5 @@ export interface RegistryTypes {
   poketchApps: PoketchAppRecord;
   gameTables: GameTables;
   levelRules: LevelRules;
+  badgeCases: BadgeCase;
 }

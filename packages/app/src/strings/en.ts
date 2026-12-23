@@ -361,7 +361,7 @@ export const EN = {
     visualStyleHeavy: 'Depth of field and light shafts too.\nHeavier: it may run slower on a phone.',
     visualStyleText: 'DS draws the field as the DS did. SUBTLE\nadds glow, colour and particles.',
     menus: 'MENUS',
-    menusModern: "OpenSinnoh's own style for the Pokémon and\nBag screens. The game is unchanged.",
+    menusModern: "OpenSinnoh's own style for Pokémon, Bag, PC\nand Pokédex. The game is unchanged.",
     menusOriginal: 'As the DS drew them, from your ROM.\nThe game is the same either way.',
     menuStyles: ['ORIGINAL', 'MODERN'] as [string, string],
     fullscreen: 'FULLSCREEN',

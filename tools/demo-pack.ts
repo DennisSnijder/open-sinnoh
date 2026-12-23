@@ -1,11 +1,12 @@
 /**
- * The demo (docs/deploying.md): an original base pack that a visitor without a ROM plays (the ROM page's "Play the
- * demo", the app's `?demo`). This Vite plugin ships its pack folder as static files of the build under `demo/<hash>/`,
+ * The demo (docs/decisions.md): an original base pack that plays without a ROM (the ROM page's "Play the demo", the app's
+ * `?demo`), for development and tests only: the dev server and the browser-test build (vite.browser.config.ts) have it,
+ * the production build does not. This Vite plugin ships its pack folder as static files of the build under `demo/<hash>/`,
  * in the pack folder layout (pack.json, data.json, scripts.ir, … and the asset files by their path in the pack, AssetRef
  * `<id>:<path>`), plus `files.json` (`{ "files": [...] }`: every path the folder has, so the app reads only the pack
  * files that exist and the service worker can cache all of them).
  * The hash is of every file's path and content, so a new demo is a new folder: nothing serves a stale one, and the
- * files are immutable (vercel.json). The app reads the folder from `import.meta.env.OPENSINNOH_DEMO`
+ * files are immutable. The app reads the folder from `import.meta.env.OPENSINNOH_DEMO`
  * (packages/app/src/pack-source.ts `staticSource`, which reads the pack as the dev server does); the service worker
  * (public/sw.js) caches it once played. The dev server serves the same paths from the pack folder (read on each
  * request, so edits show on reload).

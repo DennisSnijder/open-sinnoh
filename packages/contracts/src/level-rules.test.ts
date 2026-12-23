@@ -37,6 +37,12 @@ describe('level rules', () => {
     expect(levelledTrainer(registries, [], trainers.get(id('game:JOEY'))!).party.map((m) => [m.species, m.level])).toEqual([['base:RATICATE', 45]]);
   });
 
+  it('a trainer listed in `above` (a Gym Leader) stands that many levels above the band', () => {
+    const led = { ...registries, levelRules: new Map([[rules.id, { ...rules, above: { [id('game:MIKEY')]: 5 } }]]) };
+    expect(levelledTrainer(led, [], trainers.get(id('game:MIKEY'))!).party.map((m) => m.level)).toEqual([48, 50]);
+    expect(levelledTrainer(led, [id('game:BADGE_A')], trainers.get(id('game:JOEY'))!).party.map((m) => m.level)).toEqual([47]);
+  });
+
   it("leaves other games' trainers and the registries alone; without rules the map is the registries' own", () => {
     expect(levelledTrainer(registries, [], trainers.get(id('other:ACE'))!)).toBe(trainers.get(id('other:ACE')));
     const all = levelledTrainers(registries, []);

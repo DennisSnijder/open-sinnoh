@@ -38,7 +38,8 @@
   image-rendering: pixelated;
 }
 .mon-icon-sprite.icon-flip { animation: icon-flip var(--icon-period) steps(1) infinite; }
-@keyframes icon-flip { 50% { background-position: 0 calc(var(--dot) * -32); } }
+/* The second frame is the picture's lower half, at any drawn size (the Modern PC draws icons larger). */
+@keyframes icon-flip { 50% { background-position: 0 100%; } }
 .mon-icon-sprite.icon-shake { animation: icon-shake var(--icon-period) steps(1) infinite; }
 @keyframes icon-shake { 88.9% { transform: translateX(var(--dot)); } 94.4% { transform: translateX(calc(var(--dot) * -1)); } }
 @media (prefers-reduced-motion: reduce) { .mon-icon-sprite { animation: none !important; } }

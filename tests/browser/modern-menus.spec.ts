@@ -450,7 +450,9 @@ test('the Modern PC: the box and the party beside it, the preview, moving and ma
   await expect(root.locator('.mm-boxparty .mm-cell.is-cursor')).toBeFocused();
   await expect(root.locator('.mm-right')).toContainText('Emberkit');
   await press(page, root.locator('.os-foot [data-tap="close"]'), touch);
-  await expect(root.locator('[data-tap="yes"]')).toBeVisible();
+  // The question is in the dialog with its answers, not behind it.
+  await expect(root.locator('.os-dlg [data-tap="yes"]')).toBeVisible();
+  await expect(root.locator('.os-dlg h3')).toHaveText(/\S/);
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${project}-pc-close.png` });
   await press(page, root.locator('[data-tap="yes"]'), touch);

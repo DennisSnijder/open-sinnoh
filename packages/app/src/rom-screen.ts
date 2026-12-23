@@ -3,7 +3,7 @@
  * from the landing page (the Beta eyebrow, the animated wordmark, the pitch on the dot-grid field). It shows before
  * any ROM exists, so it uses no ROM art. One window with two views:
  * - the picker: one drop zone for the Platinum ROM (the whole page takes a drop), errors as a banner on top, and
- *   below it the demo for a visitor without a ROM (an original mini-adventure built into the app, main.ts `?demo`);
+ *   below it, outside production builds, the demo (an original mini-adventure that needs no ROM, main.ts `?demo`);
  * - the session, once a file is picked: the import's progress (compact), the first-run setup (first-run.ts) while it
  *   runs, the add-on's import if one was picked, and Start playing, enabled once the game is ready. It never starts
  *   on its own.
@@ -24,8 +24,8 @@ export interface RomScreenDeps {
   onFile(file: File): void;
   /** Start playing. */
   onStart(): void;
-  /** Play the demo. */
-  onDemo(): void;
+  /** Play the demo; null in a build without it. */
+  onDemo: (() => void) | null;
 }
 
 /** Builds the screen into `#rom` (once). */
@@ -78,13 +78,18 @@ export function buildRomScreen(deps: RomScreenDeps): void {
   installRow.id = 'install-row';
   installRow.hidden = !canInstall();
   onInstallChange(() => (installRow.hidden = !canInstall()));
+  const picker = h('section', 'rom-step', h('div', 'rom-body', error, note, drop, need, padNote));
   // No ROM at hand: the demo.
-  const playDemo = button(S.rom.playDemo, { onClick: () => deps.onDemo() });
-  playDemo.append(icon('right'));
-  playDemo.id = 'play-demo';
-  const demoRow = h('div', 'rom-install rom-demo', h('p', 'rom-need', S.rom.demoWhy), playDemo);
-  demoRow.id = 'demo-row';
-  const picker = h('section', 'rom-step', h('div', 'rom-body', error, note, drop, need, padNote), demoRow, installRow);
+  const { onDemo } = deps;
+  if (onDemo) {
+    const playDemo = button(S.rom.playDemo, { onClick: onDemo });
+    playDemo.append(icon('right'));
+    playDemo.id = 'play-demo';
+    const demoRow = h('div', 'rom-install rom-demo', h('p', 'rom-need', S.rom.demoWhy), playDemo);
+    demoRow.id = 'demo-row';
+    picker.append(demoRow);
+  }
+  picker.append(installRow);
   picker.id = 'picker';
   picker.setAttribute('aria-label', S.rom.pickerLabel);
   picker.hidden = true;

@@ -1,0 +1,28 @@
+from j3-falkner.replay
+# Johto J3: Elm's Egg hatches in the party. It has no cycles left (set here; a cycle is 255 steps) and the counter is five
+# steps short of a cycle: Platinum's hatching scene runs in Johto, and the Togepi knows Extrasensory.
+set state party[5].friendship 0
+set state daycare.stepCounter 250
++0 wild flee
+until idle
++0 press down
+until position 462 435 300
++0 release down
++0 press right
+until state daycare.stepCounter 0 300
++0 release right
++0 assert state party[5].isEgg true
++30 press a
++1 release a
+until app hatch 600
++0 assert state party[5].isEgg false
++0 assert state party[5].species "platinum:SPECIES_TOGEPI"
++0 assert state party[5].moves ["platinum:MOVE_GROWL","platinum:MOVE_CHARM","platinum:MOVE_EXTRASENSORY"]
++0 assert state party[5].met.zone "hgss:MAP_ROUTE_32"
++520 tap no
+until app none 600
+advance text
+until idle 600
++0 assert map hgss:MAP_ROUTE_32
++0 reload
+until idle
