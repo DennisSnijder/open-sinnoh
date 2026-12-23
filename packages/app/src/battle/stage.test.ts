@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { portraitStage, side } from './stage.ts';
+
+/** The battlers' centres (scene.ts POS, DOUBLES_POS) by side; their pictures are 80 px square. */
+const SPOTS = {
+  single: { foe: [[192, 50]], own: [[64, 112]] },
+  double: { foe: [[216, 50], [176, 42]], own: [[40, 112], [80, 120]] },
+} as const;
+/** The views (CSS px, the canvas without the touch controls' strip): phones with and without controls, tablets. */
+const VIEWS = [
+  [390, 632, 3],
+  [390, 844, 3],
+  [375, 455, 2],
+  [375, 667, 2],
+  [360, 588, 3],
+  [412, 703, 2.625],
+  [430, 932, 3],
+  [820, 968, 2],
+  [820, 1180, 2],
+  [768, 1024, 1],
+] as const;
+
+describe('portraitStage', () => {
+  for (const [w, h, dpr] of VIEWS)
+    for (const doubles of [false, true])
+      it(`${w}×${h} @${dpr}${doubles ? ' doubles' : ''}: the battlers and boxes are in the view, the foe over the player, no row bare`, () => {
+        const W = Math.round(w * dpr);
+        const H = Math.round(h * dpr);
+        const s = portraitStage(W, H, dpr, doubles);
+        const { frame, back, boxes, text, deck } = s;
+        for (const v of [frame.x, frame.y, frame.k, back.x, back.y, back.kx, back.ky, text.x, text.y, text.k, boxes.enemy.y, boxes.player.x]) expect(Number.isInteger(v)).toBe(true);
+        // The deck rests on the bottom, room for three rows of buttons.
+        expect(deck.y + deck.height).toBe(H);
+        expect(deck.height / dpr).toBeGreaterThanOrEqual(168);
+        // On a phone, at least the scale at which the whole DS screen fits the width.
+        if (w < 700) expect(frame.k).toBeGreaterThanOrEqual(Math.floor(W / 256));
+        const at = ([x, y]: readonly [number, number]) => ({ x: frame.x + s.shift(x, y).x + x * frame.k, y: frame.y + s.shift(x, y).y + y * frame.k });
+        const spots = SPOTS[doubles ? 'double' : 'single'];
+        const half = 40 * frame.k;
+        for (const p of [...spots.foe, ...spots.own]) {
+          const c = at(p as readonly [number, number]);
+          expect(c.x - half, 'left edge').toBeGreaterThanOrEqual(0);
+          expect(c.x + half, 'right edge').toBeLessThanOrEqual(W);
+        }
+        const foe = at(spots.foe[0]);
+        const own = at(spots.own[0]);
+        // Never closer than on the DS, and the player's Pokémon where the DS has it over the textbox's row.
+        expect(own.y - foe.y).toBeGreaterThanOrEqual(62 * frame.k);
+        expect(own.y).toBe(deck.y - 32 * frame.k);
+        // The backgrounds pass behind both battlers at the DS's rows.
+        expect(Math.abs(back.y + 50 * back.ky - foe.y)).toBeLessThanOrEqual(1);
+        expect(back.y + 112 * back.ky).toBe(own.y);
+        expect(boxes.enemy.y).toBeGreaterThanOrEqual(0);
+        // The player's lowest box ends at DS row 144 in singles and 148 in doubles, and bobs a row: clear of the deck.
+        expect(boxes.player.y + (doubles ? 149 : 144) * boxes.player.k).toBeLessThanOrEqual(deck.y);
+        expect(boxes.player.x + 256 * boxes.player.k).toBeLessThanOrEqual(W);
+      });
+
+  it('moves a thing at a battler with it, and nothing jumps between the two', () => {
+    const s = portraitStage(1170, 1896, 3, false);
+    const foe = s.shift(192, 50);
+    const own = s.shift(64, 112);
+    expect(own.y).toBeCloseTo(0);
+    expect(foe.y).toBeLessThan(0);
+    // An impact's particles around either battler keep their places about it.
+    for (const [dx, dy] of [[-24, 0], [16, -24], [24, 16], [0, 24]] as const) {
+      expect(Math.abs(s.shift(192 + dx, 50 + dy).y - foe.y)).toBeLessThanOrEqual(-foe.y * 0.12);
+      expect(Math.abs(s.shift(64 + dx, 112 + dy).y - own.y)).toBeLessThanOrEqual(-foe.y * 0.12);
+    }
+    // A projectile's way across: each step on is a step up and right, with no jump.
+    let last = side(64, 112);
+    for (let t = 1; t <= 32; t++) {
+      const now = side(64 + 4 * t, 112 - (62 * t) / 32);
+      expect(now).toBeGreaterThanOrEqual(last);
+      expect(now - last).toBeLessThan(0.1);
+      last = now;
+    }
+    expect(last).toBeGreaterThan(0.95);
+  });
+});

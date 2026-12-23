@@ -357,7 +357,7 @@ export class BattleScene {
   }
 
   /** Draws the battle; `field` is the field view's canvas, just rendered this frame (the transition cuts it up). */
-  draw(view: BattleView, field: CanvasImageSource): void {
+  draw(view: BattleView, field: HTMLCanvasElement): void {
     const { ctx, canvas } = this;
     this.healthboxes = [];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -495,7 +495,7 @@ export class BattleScene {
    * shudder out and back, then apart off the screen, leaving black. The DS also pulls the field camera back
    * and in meanwhile (not done here, nor the water, cave and trainer cut-ins).
    */
-  private drawTransition(view: BattleView, field: CanvasImageSource): void {
+  private drawTransition(view: BattleView, field: HTMLCanvasElement): void {
     const t = view.transition!;
     const { ctx, canvas } = this;
     const W = canvas.width;
@@ -507,10 +507,12 @@ export class BattleScene {
       ctx.fillRect(0, 0, W, H);
       const dx = sliceOffset(t.close * SLICE.frames, higher) * (W / SCENE.width);
       const band = (higher ? SLICE.higherRows : SLICE.lowerRows) * (H / SCENE.height);
+      const ky = field.height / H;
       for (let i = 0; i * band < H; i++) {
         const y = Math.round(i * band);
         const h = Math.round((i + 1) * band) - y;
-        ctx.drawImage(field, 0, y, W, h, i % 2 ? dx : -dx, y, W, h);
+        // The field's canvas may have fewer pixels than this one (the render scale's cap on phones).
+        ctx.drawImage(field, 0, y * ky, field.width, h * ky, i % 2 ? dx : -dx, y, W, h);
       }
     }
     // Reduce flashing caps the white one (render/flash.ts).
@@ -1085,7 +1087,9 @@ export class BattleScene {
 
   private drawTextbox(view: BattleView): void {
     const frame = this.deps.registries().ui2d.get(this.ns(messageFrame(this.deps.frame())));
-    const r = TEXTBOX;
+    // Portrait: the box fills the deck, its two lines in the middle.
+    const more = this.stage ? Math.max(0, Math.floor(this.stage.deck.height / this.scale) - (SCENE.height - TEXTBOX.y + 8)) : 0;
+    const r = { ...TEXTBOX, height: TEXTBOX.height + more };
     if (frame?.nineSlice) {
       const img = this.image(frame.atlas);
       // A view narrower than the DS's cuts the frame's sides off: there it runs past both edges.
@@ -1097,7 +1101,7 @@ export class BattleScene {
     }
     const m = view.message;
     if (!m) return;
-    m.text.split('\n').slice(0, 2).forEach((line, i) => this.text(line, r.x, r.y + i * 16, ['#484848', '#d0d0c8']));
+    m.text.split('\n').slice(0, 2).forEach((line, i) => this.text(line, r.x, r.y + Math.floor(more / 2) + i * 16, ['#484848', '#d0d0c8']));
   }
 
   /** The window frame around an interior rect: corners, repeated edges, and the centre as the fill. */

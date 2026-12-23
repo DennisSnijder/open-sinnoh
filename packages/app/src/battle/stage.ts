@@ -52,6 +52,8 @@ const HUD = 52;
 const FOE_ABOVE = 30;
 /** The healthboxes run off the DS screen by some px; here that much inward, so both show their whole frame. */
 const BOX_INSET = 8;
+/** Doubles: the lower box of the player's side reaches 4 px into the DS's textbox, and it bobs; here both clear the deck. */
+const BOX_LIFT = { single: 0, double: 6 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -81,7 +83,7 @@ export function portraitStage(W: number, H: number, dpr: number, doubles: boolea
   return {
     frame,
     back: { x: frame.x, y: own - OWN_Y * ky, kx: k, ky },
-    boxes: { enemy: { x: BOX_INSET * ui, y: own - rise - (OWN_Y - FOE_Y) * k - FOE_Y * ui, k: ui }, player: { x: W - (WIDTH + BOX_INSET) * ui, y: floor - FLOOR * ui, k: ui } },
+    boxes: { enemy: { x: BOX_INSET * ui, y: own - rise - (OWN_Y - FOE_Y) * k - FOE_Y * ui, k: ui }, player: { x: W - (WIDTH + BOX_INSET) * ui, y: floor - (FLOOR + BOX_LIFT[kind]) * ui, k: ui } },
     text: { x: Math.floor(W / 2) - (WIDTH / 2) * ui, y: floor - FLOOR * ui, k: ui },
     deck: { y: floor, height: deckH },
     shift(x, y) {

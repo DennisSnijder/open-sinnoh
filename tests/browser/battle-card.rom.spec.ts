@@ -140,11 +140,11 @@ function checkFits(m: Measured, label: string): void {
   const view = { x: 0, y: 0, width: m.page.w, height: m.page.h };
   const cardBottom = m.card.y + m.card.height;
   if (m.page.h > m.page.w) {
-    // Portrait: the card under the scene, the two resting on the view's bottom; text as big as the scene's.
+    // Portrait: the card under the scene, the two resting on the view's bottom; text as big as the healthboxes' (128 px wide).
     expect.soft(inside(m.card, view), `${label}: card ${JSON.stringify(m.card)} in the view`).toBe(true);
     expect.soft(m.card.y, `${label}: the card under the scene`).toBeGreaterThanOrEqual(s.y + s.height - 0.5);
     expect.soft(m.page.h - cardBottom, `${label}: the composition rests on the view's bottom`).toBeLessThan(2);
-    expect.soft(m.dot, `${label}: text scale`).toBeGreaterThanOrEqual(m.scene.scale / m.dpr - 1e-6);
+    expect.soft(m.dot, `${label}: text scale`).toBeGreaterThanOrEqual(m.scene.healthboxes[0]!.rect.width / 128 - 1e-6);
   } else {
     // Landscape (a window or a scene filling the view): the card is a band under the player's healthbox, in the
     // view, and covers no healthbox (the DS keeps them on the main screen while the commands show).

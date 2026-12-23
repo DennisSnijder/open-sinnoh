@@ -44,21 +44,37 @@ export function battleSceneStats(page: Page) {
   });
 }
 
-/** Light pixels (all channels > 220, opaque) in a DS-px rect of the battle scene, counted in DS px. */
-export function battleRegionLight(page: Page, ds: { x: number; y: number; w: number; h: number }) {
-  return page.evaluate((r) => {
-    const info = window.openSinnohApp!.battleScene();
+interface PxRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * A region of a battler's healthbox (DS px from the box's top left, 128 px wide) on the battle canvas: device px, and
+ * how many of them a DS px takes. Portrait draws the boxes at their own place and scale.
+ */
+export function healthboxRegion(page: Page, battler: number, r: PxRegion): Promise<PxRegion & { k: number }> {
+  return page.evaluate(([battler, r]) => {
     const src = document.getElementById('battle-canvas') as HTMLCanvasElement;
-    const box = src.getBoundingClientRect();
-    const dpr = src.width / box.width;
-    const k = info.scale;
-    const x0 = Math.round((info.rect.x - box.x) * dpr) + r.x * k;
-    const y0 = Math.round((info.rect.y - box.y) * dpr) + r.y * k;
-    const px = src.getContext('2d')!.getImageData(x0, y0, r.w * k, r.h * k).data;
+    const canvas = src.getBoundingClientRect();
+    const dpr = src.width / canvas.width;
+    const box = window.openSinnohApp!.battleScene().healthboxes.find((h) => h.battler === battler)!.rect;
+    const k = Math.round((box.width * dpr) / 128);
+    return { x: Math.round((box.x - canvas.x) * dpr) + r.x * k, y: Math.round((box.y - canvas.y) * dpr) + r.y * k, w: r.w * k, h: r.h * k, k };
+  }, [battler, r] as const);
+}
+
+/** Light pixels (all channels > 220, opaque) in a region of the battle canvas, counted in DS px. */
+export function battleRegionLight(page: Page, region: PxRegion & { k: number }) {
+  return page.evaluate((r) => {
+    const src = document.getElementById('battle-canvas') as HTMLCanvasElement;
+    const px = src.getContext('2d')!.getImageData(r.x, r.y, r.w, r.h).data;
     let light = 0;
     for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255 && px[i]! > 220 && px[i + 1]! > 220 && px[i + 2]! > 220) light++;
-    return light / (k * k);
-  }, ds);
+    return light / (r.k * r.k);
+  }, region);
 }
 
 /**
@@ -78,8 +94,9 @@ export function ballMask(page: Page, only: 'ball' | 'stars' = 'ball') {
     const k = info.scale;
     const ball = battle.view().ball!;
     const r = what === 'ball' ? 16 : 64;
-    const x0 = Math.round((info.rect.x - box.x) * dpr) + (ball.x - r) * k;
-    const y0 = Math.round((info.rect.y - box.y) * dpr) + (ball.y - r) * k;
+    const at = info.drawnAt(ball.x, ball.y);
+    const x0 = Math.round((at.x - box.x) * dpr) - r * k;
+    const y0 = Math.round((at.y - box.y) * dpr) - r * k;
     const read = () => src.getContext('2d')!.getImageData(x0, y0, 2 * r * k, 2 * r * k).data;
     await frame();
     const shown = read();

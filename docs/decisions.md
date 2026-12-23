@@ -537,6 +537,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   fit is a counted last resort that tests require to stay at zero. The UI's `dot` and `unit` are whole device
   pixels too (at 175 % a 2-px dot is 3.5 device px, and pixel text drawn at 4 wrapped out of its box): the nearest
   whole size that fits, else the one below.
+- **A DS screen on a desktop is about 72 % of the view's height** (`deskScale`, the nearest whole scale, for the menu
+  apps, the battle window and the evolution alike): ×3 up to a 900-px view, ×4 from 934 (so a maximised browser on a
+  1080p screen has it, not only full screen), ×5 at 1440p, always what fits.
 - **Message boxes are the DS's text window.** Scene boxes use the field's full-width window (2,19) 27×4, 216 px
   of text; the waiting arrow takes no width, so a line never re-wraps when it shows.
 - **Render scale:** Auto caps the field's 3D at 2 device px per CSS px on coarse pointers; 2D keeps the
@@ -682,6 +685,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   answer once per card shown.
 - **Layout:** a framed window over the dimmed field on big landscape views, full screen on phones; scene
   and card composed at the largest whole-pixel scale.
+- **Portrait battles are a stage over a command deck** (`battle/stage.ts`), not the DS's 4:3 frame: the deck (27 % of
+  the view) holds the textbox and the command card in turn, the stage fills the rest, the foe stands higher and both
+  sides draw bigger, their healthboxes at the view's edges. The backdrop's rows stretch by a whole scale of their own,
+  so the DS's background rows still pass behind both battlers; above them the art is mirrored (in landscape too).
+- **Portrait moves the battlers, so everything placed in DS coordinates moves with them:** particles, cells, sprite
+  copies, balls and lunges are shifted whole, by the shift at their centre: one amount around the foe, another around
+  the player's Pokémon, a smooth blend between. An impact keeps its shape on its battler; a projectile leaves one and
+  arrives at the other, its path bent a little. The timing, the animation VM and landscape are untouched. The other way
+  (a larger DS frame centred under a sky, no battler moved) left the foe small and the height unused.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
 - **A turn outside the sim is no move:** a bag item, a trainer's item or a failed run gives the battler the hidden pass
   move, whose before-turn callback takes it out of the sim's queue, so no move-time effect sees it (Taunt, a Choice
@@ -730,8 +742,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Every menu app is a DS screen** laid out in DS pixels at a whole unit (`ui/board.ts`), windows at the
   decomp's rects. Menus never scroll internally or clip; only lists the DS scrolls do. On phones a DS
   screen sits on a backdrop of its art's edge colours over the whole view.
-- **Touch on DS screens:** rows keep their DS size (16 DS px at the unit); a row alone on its line taps
-  across its whole window, and the d-pad drives every menu. Outside DS screens targets are 44 px.
+- **The bag grows on a phone in portrait** instead of sitting in that backdrop: the ROM's picture is cut in its plain
+  rows and columns (`Art.pieces`), the list takes the room, and the parts under and right of it move along at their DS
+  distances. The party's column there gives up the second line of the prompt for bigger panels: a two-line message
+  lies over the last one, as the DS's do.
+- **Touch on DS screens:** rows keep their DS size (16 DS px at the unit; 24 in the portrait bag and party menu); a row
+  alone on its line taps across its whole window, and the d-pad drives every menu. Outside DS screens targets are 44 px;
+  the start menu's rows are at least 40 (on a phone in landscape it is drawn at a bigger dot than the sheets).
 - **Text reflows to its window;** message boxes wrap a line only when it does not fit.
 - **Words the game draws come from the ROM where the DS has them** (YES/NO, AP/PP, the level mark from the font), so a
   German game shows German. Where the DS has no such text (the gift-code prompt, the Wonder Cards, our credits card),

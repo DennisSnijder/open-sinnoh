@@ -74,10 +74,11 @@ const battleView = () => page.evaluate(() => window.openSinnohGame!.battleView()
 
 /**
  * The scene pixels (device px of the scene's rect) and the same frame drawn without the animation's
- * effect layer: the count of changed pixels and their centre in DS px.
+ * effect layer: the count of changed pixels and their centre in DS px, measured from where `near` (DS px) is
+ * drawn (a phone in portrait moves the two sides apart, and what is around them with them: battle/stage.ts).
  */
-async function animationDiff(kind: Kind | 'send-out'): Promise<{ changed: number; x: number; y: number }> {
-  return page.evaluate(async (kind) => {
+async function animationDiff(kind: Kind | 'send-out', near: { x: number; y: number }): Promise<{ changed: number; x: number; y: number }> {
+  return page.evaluate(async ([kind, near]) => {
     const app = window.openSinnohApp!;
     const grab = () => {
       const info = app.battleScene();
@@ -123,8 +124,14 @@ async function animationDiff(kind: Kind | 'send-out'): Promise<{ changed: number
       sx += (i / 4) % a.w;
       sy += Math.floor(i / 4 / a.w);
     }
-    return { changed: changed / (a.k * a.k), x: changed ? sx / changed / a.k : 0, y: changed ? sy / changed / a.k : 0 };
-  }, kind);
+    const info = app.battleScene();
+    // The screen's middle is the scene's, whatever its height.
+    const { rect } = info;
+    const at = near.x === 128 && near.y === 96 ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : info.drawnAt(near.x, near.y);
+    const css = a.w / info.rect.width;
+    const ds = (sum: number, from: number, dsAt: number) => (changed ? dsAt + (sum / changed - from * css) / a.k : 0);
+    return { changed: changed / (a.k * a.k), x: ds(sx, at.x - info.rect.x, near.x), y: ds(sy, at.y - info.rect.y, near.y) };
+  }, [kind, near] as const);
 }
 
 /** Appends the scene as drawn (DS size) to a strip of frames, 8 a row. */
@@ -244,7 +251,7 @@ for (const proof of PROOF) {
           if (visible && ticks % (proof.kind ? 8 : 3) === 0) {
             // The effect's atlas loads when first drawn: wait for it, or a slow load leaves every sample bare.
             await waitForScene(page);
-            const d = await animationDiff(proof.kind ?? 'particles');
+            const d = await animationDiff(proof.kind ?? 'particles', AT[proof.near]);
             if (d.changed > best.changed) best = d;
           }
           await page.evaluate(() => window.openSinnohGame!.advance(1));
@@ -257,7 +264,10 @@ for (const proof of PROOF) {
     expect(ticks, 'the animation ran').toBeGreaterThan(10);
     expect(best.changed, `${proof.kind ?? 'particles'} are drawn`).toBeGreaterThan(proof.min);
     const at = AT[proof.near];
-    expect(Math.hypot(best.x - at.x, best.y - at.y), `the effect is around the ${proof.near} (centre ${best.x.toFixed(0)}, ${best.y.toFixed(0)})`).toBeLessThan(56);
+    // Portrait shows fewer columns than the DS: Role Play's copy, 32 px left of the player's Pokémon, is cut by the
+    // view's edge there, and the copy fading at the target weighs more.
+    const reach = proof.near === 'beside' && project === 'phone' ? 80 : 56;
+    expect(Math.hypot(best.x - at.x, best.y - at.y), `the effect is around the ${proof.near} (centre ${best.x.toFixed(0)}, ${best.y.toFixed(0)})`).toBeLessThan(reach);
     expect(await page.evaluate((move) => window.openSinnohApp!.game.log.report().filter((s) => s.key === `anim:platinum:${move}`), proof.move)).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -304,7 +314,7 @@ test("a Ball Capsule's seals play at the player's send-out, around the Pokémon"
           }
           if (ticks % 3 === 0) {
             await waitForScene(page);
-            const d = await animationDiff('send-out');
+            const d = await animationDiff('send-out', AT.player);
             if (d.changed > best.changed) {
               best = d;
               await page.screenshot({ path: `test-artifacts/battle-anim/${project}-capsule-send-out.png` });
@@ -358,7 +368,7 @@ test("a shiny lead sparkles at the player's send-out (common animation shiny), a
           ticks++;
           if (ticks % 3 === 0) {
             await waitForScene(page);
-            const d = await animationDiff('particles');
+            const d = await animationDiff('particles', AT.player);
             if (d.changed > best.changed) best = d;
           }
         }

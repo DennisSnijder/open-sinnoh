@@ -21,7 +21,7 @@ Versions: contracts 0.69.0, importer `platinum-118`, HeartGold importer `heartgo
   implemented are logged once and counted by `pnpm opensinnoh coverage`.
 - **Battles:** wild, trainer, double, multi and tag battles on @pkmn/sim with the ROM's data, the ported
   trainer AI, catching, the bag, switching, move learning, evolution, prize money and the blackout; the DS
-  battle scene and touch card; the ROM's move animations (every move, in battles and in the contests' acting round) and
+  battle scene and touch card (on a phone in portrait a stage of its own that fills the view); the ROM's move animations (every move, in battles and in the contests' acting round) and
   the shiny sparkle.
 - **Menus:** the start menu, party, summary, bag, PC storage, Pokédex, trainer card, naming keyboard, marts (the Veilstone
   Department Store's decoration counters too),

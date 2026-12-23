@@ -74,7 +74,9 @@ async function geometry(page: Page): Promise<void> {
   expect(m.overflow).toEqual([]);
   expect(m.scene.scale).toBeGreaterThan(0);
   expect(Number.isInteger(m.scene.scale)).toBe(true);
-  expect(m.scene.rect.width * m.dpr / 256).toBeCloseTo(m.scene.scale, 5);
+  // In portrait the scene is the stage, as wide as the view (battle/stage.ts).
+  if (m.viewport.width > m.viewport.height) expect(m.scene.rect.width * m.dpr / 256).toBeCloseTo(m.scene.scale, 5);
+  else expect(m.scene.rect.width).toBeCloseTo(m.viewport.width, 5);
   expect(m.dot).toBeCloseTo(Math.round(m.dot), 5);
   expect(m.card.x).toBeGreaterThanOrEqual(0);
   expect(m.card.y).toBeGreaterThanOrEqual(0);

@@ -38,7 +38,7 @@ font. The layout reflows: it does not scale a 256×192 bitmap.
   navigation moves real DOM focus. Hover never moves the cursor, matching the DS. The start menu and
   the bag remember their cursor and pocket.
 - **Touch.** Outside DS screens, stops are at least 40 px tall on desktop and 48 px on phones. On a DS screen
-  (every menu app) targets are the DS's own, at least a 16-px DS row at the unit, each tapping across its full
+  (every menu app) targets are the DS's own, at least a 16-px DS row at the unit (24 in the portrait bag), each tapping across its full
   row or button; the d-pad drives every menu. A row alone on its line in a window also
   taps across the window's frame, through an invisible extension (`ui/hits.ts`). HUD buttons and the
   Pokétch side buttons are 44 px or larger.
@@ -54,8 +54,8 @@ font. The layout reflows: it does not scale a 256×192 bitmap.
 
 | Surface | Desktop / landscape | Phone portrait |
 |---|---|---|
-| Window (start menu, save) | Column at the top right of the field, under the HUD (where the DS draws it) | Bottom sheet over the field, full width, one column |
-| DS screen (party, summary, bag, PC, naming, options, card, dex) | One or two DS boards at the unit, centred in the room (clear of the landscape controls and the HUD), field dimmed | Full screen: the board at the width's unit on an opaque backdrop of its edge colours; the controls strip and HUD stay usable |
+| Window (start menu, save) | Column at the top right of the field, under the HUD (where the DS draws it), or beside the touch controls from the top; rows at least 40 px | Bottom sheet over the field, full width, one column |
+| DS screen (party, summary, bag, PC, naming, options, card, dex) | One or two DS boards at the unit, centred in the room (clear of the landscape controls and the HUD), field dimmed | Full screen: the board at the width's unit on an opaque backdrop of its edge colours (the bag's own art grows to fill it); the controls strip and HUD stay usable |
 | Pokétch card | Device at the bottom right; the field keeps running | Bottom centre above the controls strip |
 | VM panel (choices, M1 `PanelView`) | Unchanged: card above the message box | Same |
 

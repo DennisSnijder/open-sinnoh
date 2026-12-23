@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, controlMetrics, CONTROLS_STRIP, panelScale, SHEET, uiScales, type Rect } from './layout.ts';
+import { computeLayout, controlMetrics, CONTROLS_STRIP, panelScale, SHEET, startMenuScale, uiScales, type Rect } from './layout.ts';
 import { gamepadButtons, InputState, KEY_MAP } from './input.ts';
 import { bottomFrame, choiceRects, hitChoice, toOverlayPoint, toPanelPoint } from './panel.ts';
 import { MAX_CATCH_UP, stepClock, TICK_MS } from './loop.ts';
@@ -80,10 +80,24 @@ describe('layout', () => {
     expect(Number.isInteger(l.panel.scale)).toBe(true);
   });
 
-  it('UI scales: the DS unit as the battle window (x3 to 1080p, x4 at 1440p), the sheet dot, whole device pixels', () => {
+  it('start menu: rows of 40 px on a phone in landscape at the largest whole-device-pixel dot, the sheets\' dot elsewhere', () => {
+    expect(startMenuScale(1, 7, 374, 3)).toEqual({ dot: 5 / 3, row: 40 });
+    expect(startMenuScale(1, 7, 359, 2)).toEqual({ dot: 1.5, row: 40 });
+    // Eight entries under the HUD's row: what fits, still within the height.
+    const tight = startMenuScale(1, 8, 318, 3);
+    expect(8 * tight.row + 16 * tight.dot).toBeLessThanOrEqual(318);
+    expect(tight.row).toBeGreaterThan(35);
+    expect(startMenuScale(2, 8, 828, 1)).toEqual({ dot: 2, row: 48 });
+    expect(startMenuScale(3, 8, 1008, 1)).toEqual({ dot: 3, row: 72 });
+  });
+
+  it('UI scales: the DS unit as the battle window (x3 at 900, x4 at 1080p, x5 at 1440p), the sheet dot, whole device pixels', () => {
     expect(uiScales(1280, 720, 1, false)).toEqual({ dot: 2, unit: 3, compact: false });
-    expect(uiScales(1920, 1080, 1, false)).toEqual({ dot: 2, unit: 3, compact: false });
-    expect(uiScales(2560, 1440, 1, false)).toEqual({ dot: 3, unit: 4, compact: false });
+    expect(uiScales(1440, 900, 1, false)).toEqual({ dot: 2, unit: 3, compact: false });
+    // A maximised browser on a 1080p screen, and the screen itself (the sheets' 3-px dot needs its 948 px).
+    expect(uiScales(1920, 945, 1, false)).toEqual({ dot: 2, unit: 4, compact: false });
+    expect(uiScales(1920, 1080, 1, false)).toEqual({ dot: 3, unit: 4, compact: false });
+    expect(uiScales(2560, 1440, 1, false)).toEqual({ dot: 3, unit: 5, compact: false });
     expect(uiScales(844, 390, 3, false)).toEqual({ dot: 1, unit: 2, compact: false });
     expect(uiScales(390, 696, 3, true)).toEqual({ dot: 2, unit: 4 / 3, compact: true });
     for (const [w, h, dpr] of [
