@@ -52,12 +52,12 @@ export async function playJohto(file: string, seed: number) {
 }
 
 /**
- * The stubs a replay met. The gate's part of the chain meets some of the chain's (`playChained`); the soak plays all of
- * it, and must meet each one, so the list stays honest.
+ * The stubs a replay met: `own` in the gate, which plays only its part of the chain (`playChained`), and `chain` in the
+ * soak, which plays all of it. Without `own` the gate only refuses a stub the chain does not list.
  */
-export function expectJohtoStubs(game: Game, chain: readonly string[]): void {
+export function expectJohtoStubs(game: Game, chain: readonly string[], own?: readonly string[]): void {
   const met = game.log.report().map((s) => s.key).sort();
-  if (SOAK) expect(met).toEqual(chain);
+  if (SOAK || own) expect(met).toEqual(SOAK ? chain : own);
   else expect(met.filter((key) => !chain.includes(key))).toEqual([]);
 }
 

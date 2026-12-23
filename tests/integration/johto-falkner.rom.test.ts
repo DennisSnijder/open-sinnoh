@@ -58,7 +58,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
       console.log(`j3-falkner seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-      expectJohtoStubs(game, STUBS);
+      expectJohtoStubs(game, STUBS, STUBS);
       for (const seq of ['hgss:SEQ_GS_GYM', 'hgss:SEQ_GS_VS_GYMREADER', 'hgss:SEQ_GS_R_2_30']) expect(started, seq).toContain(seq);
       // The Zephyr Badge beside Sinnoh's eight, which stay eight where the base game counts them.
       expect(game.state.badges).toHaveLength(9);

@@ -43,7 +43,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
       console.log(`j2-errand seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-      expectJohtoStubs(game, STUBS);
+      expectJohtoStubs(game, STUBS, ['battle:wild-flee', 'cmd:hg_cmd_599']);
       expect(game.state.player.zone).toBe('hgss:MAP_SPROUT_TOWER_3F');
       expect(game.state.names).toMatchObject({ rival: 'Barry', extra: { 'hgss:rival': 'Soren' } });
       expect(Object.values(game.state.bag).flat().map((i) => i!.item)).not.toContain('hgss:ITEM_MYSTERY_EGG');
