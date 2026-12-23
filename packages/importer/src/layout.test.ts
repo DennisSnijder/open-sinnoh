@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { asId } from '@opensinnoh/core';
 import { SUPPORTED_ROMS, sha1Hex } from '@opensinnoh/nds';
 import { ACCESSORY_SHOP_ROW, isAccessoryShop, readAccessoryShop } from './accessory-shop.ts';
-import { findTable, romBuild } from './layout.ts';
+import { findFile, findTable, romBuild } from './layout.ts';
 import { PLATINUM_TABLES } from './platinum.ts';
 
 /** Two rows of our own: accessory 5 for 3 of berry 2, accessory 7 for 1 of berry 0. */
@@ -41,6 +41,14 @@ describe('unmeasured tables', () => {
         expect(key.startsWith('platinum.') && key.slice(9) in PLATINUM_TABLES, key).toBe(true);
       }
     }
+  });
+
+  it('files are found by their name under /resource/, once', () => {
+    const us = '/resource/eng/words/words.narc';
+    expect(findFile([us, '/resource/ger/words/words.narc'], us)).toBe(us);
+    expect(findFile(['/a.narc', '/resource/ger/w/words.narc'], us)).toBe('/resource/ger/w/words.narc');
+    expect(findFile(['/other/words.narc', '/resource/ger/w/xwords.narc'], us)).toBeNull();
+    expect(findFile(['/resource/ger/w/words.narc', '/resource/ger/x/words.narc'], us)).toBeNull();
   });
 
   it('rows that are no exchange fail', () => {

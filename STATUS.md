@@ -39,7 +39,7 @@ Versions: contracts 0.68.0, importer `platinum-118`, HeartGold importer `heartgo
   Villa (furniture, the daily visitors); the journal; the two Pokédex diplomas; the Floaroma
   Flower Shop's accessories for Berries; the TV (the programme schedule, the
   segments the game records, the interviews, commercials), the Jubilife TV gallery's dress-up and photo frames and its
-  ranking machines (the player's own records); the
+  ranking machines (the player's own records) and the producer's PC wallpaper passwords; the
   Vs. Seeker (charge, the scan, the rematch spin and teams); Dr. Footstep's footprint reading and ribbon; the Unown
   inscriptions; the Vista Lighthouse binoculars; the step, egg and evolution records; and several small NPC rules.
 - **Audio:** the ROM's sound archive on a DS sequencer and synth in an AudioWorklet: zone music by day and

@@ -51,8 +51,7 @@ const COLUMNS = 6;
 const storageText = (n: number) => `pl_msg_00000018_${String(n).padStart(5, '0')}`;
 /** Storage system bank messages read by number: the box and Pokémon menus (24–27, 58–77) and the themes and wallpapers (28–57). */
 export const STORAGE_MESSAGES = Array.from({ length: 54 }, (_, i) => storageText(24 + i));
-/** Decomp box themes: 4 wallpapers each, the last two (FRIENDS) the unlockable ones. */
-const THEMES = 6;
+/** Decomp box themes: 4 wallpapers each; past the default ones the two FRIENDS pages, the unlocked wallpapers in order. */
 const WALLPAPERS_PER_THEME = 4;
 const MODE_TITLES: Record<StorageMode, MenuKey> = { deposit: 'pcDeposit', withdraw: 'pcWithdraw', move: 'pcMove', items: 'pcItems', compare: 'pcCompare' };
 const REFUSALS: Record<StorageRefusal, MenuKey> = { 'party-full': 'boxPartyFull', 'box-full': 'boxBoxFull', 'last-mon': 'boxLastMon', mail: 'boxRemoveMail', capsule: 'boxDetachCapsule' };
@@ -250,16 +249,11 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     );
   const themeMenu = (): Step => {
     const open = availableWallpapers(s);
-    const themes = Array.from({ length: THEMES }, (_, i) => i).filter((th) => open.includes(th * WALLPAPERS_PER_THEME));
+    const themes = Array.from({ length: Math.ceil(open.length / WALLPAPERS_PER_THEME) }, (_, th) => open.slice(th * WALLPAPERS_PER_THEME, (th + 1) * WALLPAPERS_PER_THEME));
     return openMenu(
-      themes.map((th) => ({
+      themes.map((wallpapers, th) => ({
         label: t.message(storageText(28 + th)),
-        run: () =>
-          openMenu(
-            Array.from({ length: WALLPAPERS_PER_THEME }, (_, k) => th * WALLPAPERS_PER_THEME + k)
-              .filter((w) => open.includes(w))
-              .map((w) => ({ label: t.message(storageText(34 + w)), run: () => void ((menu = null), setWallpaper(s, box(), w)) })),
-          ),
+        run: () => openMenu(wallpapers.map((w) => ({ label: t.message(storageText(34 + w)), run: () => void ((menu = null), setWallpaper(s, box(), w)) }))),
       })),
     );
   };

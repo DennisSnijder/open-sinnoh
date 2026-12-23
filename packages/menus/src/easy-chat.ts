@@ -7,8 +7,8 @@
  * and ABC mode are not offered, and every greeting is (the DS locks the other languages' ones).
  */
 import { bySharedSource, type Button, type Id } from '@opensinnoh/core';
-import type { EasyChatView, GameState, Registries } from '@opensinnoh/contracts';
-import { easyChatWord, gameLanguage, isToughWordUnlocked, wordOrder, WORD_NONE, type EasyChatBank } from '@opensinnoh/services';
+import type { EasyChatBank, EasyChatView, GameState, Registries } from '@opensinnoh/contracts';
+import { easyChatWord, gameLanguage, isToughWordUnlocked, wordOrder, WORD_NONE } from '@opensinnoh/services';
 import { Dialog } from './dialog.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import { MenuText } from './strings.ts';

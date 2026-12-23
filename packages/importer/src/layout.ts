@@ -12,6 +12,8 @@ export interface RomBuild {
   layout: Layout;
   /** Tables (`<set>.<table>`) whose place in this build nobody has measured: the importer may not use the US place. */
   unmeasured: ReadonlySet<string>;
+  /** Files (US paths) nobody has looked for in this build (`findFile`). */
+  unmeasuredFiles: ReadonlySet<string>;
   /** US path → this build's path (NitroFs `paths`), for the files a localized build keeps elsewhere. */
   paths: Readonly<Record<string, string>>;
 }
@@ -55,9 +57,13 @@ const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = {
 const UNMEASURED: Readonly<Record<string, readonly string[]>> = {
   'platinum-de-rev0': ['platinum.accessoryShop'],
 };
+/** The same for files: `findFile` looks for the name where this build keeps its localized files. */
+const UNMEASURED_FILES: Readonly<Record<string, readonly string[]>> = {
+  'platinum-de-rev0': ['/resource/eng/pms_aikotoba/pms_aikotoba.narc'],
+};
 
 export function romBuild(rom: SupportedRom): RomBuild {
-  return { rom, layout: layoutOf(rom.id), unmeasured: new Set(UNMEASURED[rom.id]), paths: PATHS[rom.language] };
+  return { rom, layout: layoutOf(rom.id), unmeasured: new Set(UNMEASURED[rom.id]), unmeasuredFiles: new Set(UNMEASURED_FILES[rom.id]), paths: PATHS[rom.language] };
 }
 
 /**
@@ -119,4 +125,12 @@ export function placeTables<T extends Record<string, { offset: number; sha1: str
       return [name, { ...t, offset: place.offset, sha1: place.sha1, ...(place.count === undefined ? {} : { count: place.count }) }];
     }),
   ) as { [K in keyof T]: Placed<T[K]> };
+}
+
+/** An unmeasured file's path in the build: the US path, else the one file of that name under `/resource/`, else null. */
+export function findFile(paths: readonly string[], usPath: string): string | null {
+  if (paths.includes(usPath)) return usPath;
+  const name = usPath.slice(usPath.lastIndexOf('/'));
+  const found = paths.filter((p) => p.startsWith('/resource/') && p.endsWith(name));
+  return found.length === 1 ? found[0]! : null;
 }

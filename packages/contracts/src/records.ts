@@ -1318,6 +1318,12 @@ export interface NewGame {
    * list order: `count` of `berry` for one `accessory`. Absent (a build whose table was not found): she trades nothing.
    */
   accessoryShop?: { accessory: number; berry: Id; count: number }[];
+  /**
+   * 0.68.0. The words a PC wallpaper password is made of (`get_wallpaper_from_custom_message_words`; the ROM's
+   * pms_aikotoba.narc), in its order, as the Easy Chat banks' texts. Absent (a build whose file was not found): no
+   * password is accepted.
+   */
+  passwordWords?: Id[];
   /** 0.37.0. The Villa (`VillaTables`). Absent: the Villa's ops fail loudly. */
   villa?: import('./villa.ts').VillaTables;
   /** 0.37.0. The journal (`JournalTables`). Absent: no journal (`give_journal` fails loudly, nothing is recorded). */

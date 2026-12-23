@@ -150,6 +150,8 @@ export const REAL_TV = [
   'get_battle_frontier_reporter_position',
   // rankings-ops.ts: the ranking machines, with the player's own records.
   'start_rankings_machine',
+  // mystery-gift-ops.ts: the producer's PC wallpaper passwords.
+  'get_wallpaper_from_custom_message_words',
   // accessory-shop-ops.ts: the Flower Shop's accessories for berries.
   'show_accessory_shop',
 ];

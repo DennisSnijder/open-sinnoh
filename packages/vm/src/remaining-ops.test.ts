@@ -11,7 +11,7 @@ import { M1B_BANKS } from './m1b-ops.ts';
 import { appearanceTrainerClass, calculateAppearance, newGameAppearance } from './appearance-ops.ts';
 import { FRONTIER_LINK_OPS, frontierHandlers } from './frontier/ops.ts';
 import { classifyFrontierOps } from './frontier/coverage.ts';
-import { EASY_CHAT_BANKS } from '@opensinnoh/services';
+import { EASY_CHAT_BANKS } from '@opensinnoh/contracts';
 import type { FrontierContext, FrontierRunner } from './frontier/runner.ts';
 
 const fixture = loadFixture();

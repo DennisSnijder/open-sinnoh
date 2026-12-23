@@ -592,6 +592,24 @@ describe('PC boxes (storage)', () => {
     return out;
   };
 
+  it('offers the unlocked wallpapers in order on the FRIENDS pages (decomp BoxMenu_FillWallpapersMenu)', () => {
+    const s = fresh();
+    /** The open wallpaper menu after WALLPAPER and the menu entries `path`, and its entries without CANCEL. */
+    const wallpaperMenu = (...path: number[]) => {
+      const app = open(s, { app: 'storage', mode: 'move' });
+      for (const id of ['header', 'menu:0', ...path.map((n) => `menu:${n}`)]) tap(app, id);
+      return { app, entries: view(app).menu ? view(app).menu!.entries.length - 1 : null };
+    };
+    const pages = () => Array.from({ length: wallpaperMenu().entries! }, (_, i) => wallpaperMenu(i).entries);
+    expect(pages()).toEqual([4, 4, 4, 4]);
+    s.wallpapersUnlocked = 0b00100010;
+    expect(pages()).toEqual([4, 4, 4, 4, 2]);
+    wallpaperMenu(4, 1);
+    expect(s.boxes[0]!.wallpaper).toBe(16 + 5);
+    s.wallpapersUnlocked = 0b10111111;
+    expect(pages()).toEqual([4, 4, 4, 4, 4, 3]);
+  });
+
   it('releases from the box and the party after the DS refusals and its NO-first question', () => {
     const s = boxed();
     const app = open(s, { app: 'storage', mode: 'withdraw' });

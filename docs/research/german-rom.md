@@ -59,7 +59,9 @@ Pinned since the last `pnpm relocate` run on a German ROM, so its place there is
 `importer/src/layout.ts`): `accessoryShop` (overlay 7, the Flower Shop's exchange). The import never reads the US place on
 such a build. It looks for the table by the US table's SHA-1 in the same overlay and takes the one match; with none, or
 more than one, the import goes on without it, reports `unmeasured-table`, and only that shop trades nothing (the op logs).
-This has run on made-up data only, not on a German ROM. To settle it: `pnpm relocate <german.nds> --us <us.nds> --layout
+Files are the same (`UNMEASURED_FILES`): `pms_aikotoba.narc` (the wallpaper passwords' words) is taken from its US path, else from
+the one file of that name under `/resource/`; if it is not there, or not as expected, the import reports `unmeasured-file` and
+only its feature is off. This has run on made-up data only, not on a German ROM. To settle it: `pnpm relocate <german.nds> --us <us.nds> --layout
 packages/importer/src/layouts/platinum-de.ts`, then remove the entry.
 
 ## Left

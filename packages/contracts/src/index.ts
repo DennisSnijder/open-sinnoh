@@ -27,6 +27,7 @@ export * from './script-games.ts';
 export * from './level-rules.ts';
 
 export * from './anim-script.ts';
+export * from './easy-chat.ts';
 
 export const CONTRACTS_VERSION = '0.68.0';
 

@@ -286,7 +286,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   without it loads with it; one that stands in Johto or holds something of it refuses without it, naming what uses it.
 - **A pin nobody has measured on a build is marked, not assumed** (`UNMEASURED`, `importer/src/layout.ts`). A table added
   since the last German `pnpm relocate` would fail the SHA check and with it the whole German import. Such a table is
-  looked for by its content (the US SHA-1, one match only); without it the import reports it and its one feature is off.
+  looked for by its content (the US SHA-1, one match only), a file by its name; without it the import reports it and its one feature is off.
 
 ## Saves and storage
 

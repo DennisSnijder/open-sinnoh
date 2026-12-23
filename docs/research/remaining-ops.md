@@ -2182,8 +2182,10 @@ Buffers that localized word for later dialogue, without selecting/unlocking a wo
 **Decomp:** Checks four words against the trainer-specific wallpaper password algorithm.\
 Writes 0xFF for invalid/out-of-range, zero if already unlocked, or wallpaper index + 1 after unlocking a new PC wallpaper. [src/scrcmd.c:5573–5598](https://github.com/pret/pokeplatinum/blob/1dc13dcea40c04ab53f1f607de46023dc409ef20/src/scrcmd.c#L5573-L5598)
 
-**Dependencies:** Password algorithm and player trainer ID/profile, saved PC wallpaper unlock bits; existing PC storage UI.\
-**Effort:** 1–2 person-days
+**Engine:** done (contracts 0.68.0). A password is four words of the ROM's password bank (`pms_aikotoba.narc`: one member of
+u32 Easy Chat word numbers, no word twice): their places in it, as steps from one word to the next, are scrambled bytes that hold the
+wallpaper, a check and the low half of the trainer id (services `passwordWallpaper`). The eight wallpapers' art was already
+imported; the PC's FRIENDS pages list the unlocked ones in order, four to a page.
 
 ### `try_buffer_and_unlock_random_tough_word` — `0x27D`
 

@@ -4,7 +4,7 @@ import { importSpearPillar } from './spear-pillar.ts';
 import { animationFrames } from './gyms/index.ts';
 import { readSunyshoreTables, SUNYSHORE_REGION } from './gyms/sunyshore.ts';
 import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
-import { GAME_RECORDS } from '@opensinnoh/contracts';
+import { EASY_CHAT_BANKS, GAME_RECORDS } from '@opensinnoh/contracts';
 import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importFont } from '@opensinnoh/text';
 import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
@@ -46,7 +46,8 @@ import { decodeText } from './formats/text.ts';
 import { readWeatherBgs, readWeatherTasks, usWeatherTasks, readYearlyWeather, WEATHER_BG_COUNT, weatherBgPng, weatherParts, weatherSpriteSet, WEATHER_TASK_COUNT, WEATHER_TASK_SIZE } from './formats/weather.ts';
 import { readZoneHeaders, type ZoneHeader } from './formats/zone-headers.ts';
 import { ACCESSORY_SHOP_ROW, isAccessoryShop, readAccessoryShop } from './accessory-shop.ts';
-import { findTable, placeTables, romBuild } from './layout.ts';
+import { PASSWORD_WORDS_PATH, readPasswordWords } from './password-words.ts';
+import { findFile, findTable, placeTables, romBuild } from './layout.ts';
 import { charTable, Names, type CharmapFile, type NamesFile } from './names.ts';
 import { convertBaseCursor, readUndergroundTables } from './underground.ts';
 import { readContestTables } from './contests.ts';
@@ -649,6 +650,20 @@ export async function importPlatinum(
     const got = await sha1Hex(bytes);
     if (got !== t.sha1) throw new ImportError(`ROM table ${key} at ${t.where}:0x${t.offset.toString(16)} has SHA1 ${got}, expected ${t.sha1}`);
     return bytes;
+  };
+  /**
+   * `read` over a file. On a build that has not measured where the file is (layout.ts), a file that is not found or not
+   * what `read` expects is reported, and only the feature it is for goes without.
+   */
+  const readFile = <R>(path: string, without: string, read: (bytes: Uint8Array) => R): R | null => {
+    if (!build.unmeasuredFiles.has(path)) return read(fs.file(path));
+    const at = findFile(fs.listPaths(), path);
+    if (!at) return unknown('unmeasured-file', `${path}: not found in ${supported.name} (${without})`), null;
+    try {
+      return read(fs.file(at));
+    } catch (e) {
+      return unknown('unmeasured-file', `${path}: ${at} in ${supported.name} is not as expected: ${(e as Error).message} (${without})`), null;
+    }
   };
   /** The naming keyboard's pages: 13 characters a row, each row ended by CHAR_EOS (naming_screen.c sCharCodes). */
   const readKeyboard = async (): Promise<string[][]> => {
@@ -1702,6 +1717,12 @@ export async function importPlatinum(
     const shop = build.unmeasured.has('platinum.accessoryShop') ? await findTable(fs.overlay(T.accessoryShop.where), T.accessoryShop, isAccessoryShop) : await table('accessoryShop');
     if (shop) newGame.accessoryShop = readAccessoryShop(shop, (n) => names.item(FIRST_BERRY_ITEM + n));
     else unknown('unmeasured-table', `accessoryShop: its place in ${supported.name} is not known and its content was not found (the Floaroma Flower Shop trades no accessories)`);
+  }
+  {
+    // The PC wallpapers' passwords (password-words.ts).
+    const words = EASY_CHAT_BANKS.flatMap((b) => textBanks[bankIndex(b)]!.messages);
+    const password = readFile(PASSWORD_WORDS_PATH, 'no wallpaper password is accepted', (file) => readPasswordWords(file, words));
+    if (password) newGame.passwordWords = password;
   }
   {
     // The Battle Frontier's Scratch-Off Cards: the prizes (sAvailableItems and the Nugget) and the app's art.

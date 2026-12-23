@@ -2,10 +2,12 @@
  * Mystery Gift's script commands: the Poké Mart deliveryman (decomp scrcmd_mystery_gift.c ScrCmd_MysteryGiftGive and
  * its gift handlers, over the save's gifts: services mystery-gift.ts, contracts `giveMysteryGift`), the message his
  * script prints from a bank (ScrCmd_MessageFromBank), and the Jubilife TV questionnaire that unlocks Mystery Gift
- * (ScrCmd_ChooseCustomMessageWord(s), ScrCmd_CheckIsMysteryGiftPhrase, ScrCmd_UnlockMysteryGift).
+ * (ScrCmd_ChooseCustomMessageWord(s), ScrCmd_CheckIsMysteryGiftPhrase, ScrCmd_UnlockMysteryGift) or a PC wallpaper
+ * (ScrCmd_GetWallpaperFromCustomMessageWords).
  */
+import type { Id } from '@opensinnoh/core';
 import { canReceiveMysteryGift, DEV_EVENTS, giveMysteryGift, MYSTERY_GIFTS, type AppResult } from '@opensinnoh/contracts';
-import { easyChatWordText, firstDelivery, mysteryGiftOf, takeFirstDelivery, WORD_NONE } from '@opensinnoh/services';
+import { easyChatWordText, firstDelivery, mysteryGiftOf, passwordWallpaper, takeFirstDelivery, WORD_NONE } from '@opensinnoh/services';
 import { plainMarkup, TEXT_SPEED, toPrintOps } from '@opensinnoh/text';
 import type { Handler, Runner, Thread } from './runner.ts';
 
@@ -19,6 +21,8 @@ const RECEIVED_ITEM_TEXT = { darkrai: DELIVERYMAN.memberCard, shaymin: DELIVERYM
 const SPECIES_WITH_ARTICLE_BANK = 413;
 /** Decomp TEXT_BANK_MYSTERY_GIFT_PHRASE: MysteryGiftPhrase_EveryoneHappyWiFiConnection, _CustomMessageWords. */
 const PHRASE_BANK = 372;
+/** The result for words that are no wallpaper password. */
+const NO_WALLPAPER = 0xff;
 const PHRASE = { answer: 0, words: 1 } as const;
 
 export function mysteryGiftHandlers(r: Runner): Record<string, Handler> {
@@ -101,6 +105,22 @@ export function mysteryGiftHandlers(r: Runner): Record<string, Handler> {
 
     choose_custom_message_word: chooseWords(1),
     choose_two_custom_message_words: chooseWords(2),
+
+    /**
+     * Decomp ScrCmd_GetWallpaperFromCustomMessageWords: the four words as a PC wallpaper password (services
+     * passwordWallpaper): 0xFF not one of the player's, 0 a wallpaper they have, else it is unlocked and is its number + 1.
+     */
+    get_wallpaper_from_custom_message_words: (t, _c, a) => {
+      const bank = [...r.registries.newGame.values()][0]?.passwordWords;
+      if (!bank) r.log.stub('scripts:wallpaper-passwords', "the import has no password words (this ROM build's file was not found): no password is accepted");
+      const words = a.slice(1, 5).map((x) => r.val(t, x));
+      const wallpaper = !bank || words.includes(WORD_NONE) ? null : passwordWallpaper(bank, r.state.trainerId, words.map((w) => easyChatWordText(r.registries, w)) as [Id, Id, Id, Id]);
+      if (wallpaper === null) return dest(t, a[0], NO_WALLPAPER), 'continue';
+      const bit = 1 << wallpaper;
+      dest(t, a[0], r.state.wallpapersUnlocked & bit ? 0 : wallpaper + 1);
+      r.state.wallpapersUnlocked |= bit;
+      return 'continue';
+    },
 
     /** Decomp ScrCmd_CheckIsMysteryGiftPhrase: the four words in the phrase's template equal "EVERYONE HAPPY / WI-FI CONNECTION". */
     check_is_mystery_gift_phrase: (t, _c, a) => {

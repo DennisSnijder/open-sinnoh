@@ -1132,6 +1132,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     scratchOff: opt(obj({ berries: arr(ref('items')), nugget: ref('items') }, (v) => ((v.berries as unknown[]).length < 3 ? 'scratchOff.berries must have at least the 3 prizes a card draws' : undefined))),
     // 0.68.0: the Flower Shop's accessory exchange.
     accessoryShop: opt(arr(obj({ accessory: int(0, ACCESSORIES.count - 1), berry: ref('items'), count: int(1, 999) }))),
+    // 0.68.0: the PC wallpaper passwords' words.
+    passwordWords: opt(arr(ref('texts'))),
     // 0.35.0: the Super Contests' tables (contracts ContestTables).
     contests: opt(obj({
       opponents: arr(obj({

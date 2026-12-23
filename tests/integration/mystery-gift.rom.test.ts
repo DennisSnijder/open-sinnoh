@@ -17,8 +17,6 @@ import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 
 const REPLAYS = ['sys-mystery-gift-unlock', 'sys-mystery-gift-receive', 'sys-mystery-gift-regigigas'];
-/** The stand-ins each replay meets: the questionnaire's wallpaper passwords are not checked (no wallpaper). */
-const STUBS: Record<string, string[]> = { 'sys-mystery-gift-unlock': ['stub:get_wallpaper_from_custom_message_words'] };
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_ROM)', () => {
   it('imports the vars and texts the gifts use', () => {
@@ -37,7 +35,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
         const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true });
         expect(result.error).toBeUndefined();
         expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
-        expect(log.report().map((s) => s.key).sort()).toEqual(STUBS[file] ?? []);
+        expect(log.report().map((s) => s.key).sort()).toEqual([]);
       }, 180000);
 
   /** The Mystery Gift app over a new game's state, with the sound system's starts traced by sequence number. */
