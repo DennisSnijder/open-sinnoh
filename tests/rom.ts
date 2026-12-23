@@ -123,9 +123,13 @@ function load<T>(file: string): T {
   return deserialize(readFileSync(path)) as T;
 }
 
-/** An import a test makes itself, kept beside the shared one: made again only when the importer or the ROM changes. */
-export async function keptImport<T>(name: string, make: () => Promise<T>): Promise<T> {
-  const path = join(cacheDir(), `${name}.v8`);
+/**
+ * An import a test makes itself, kept beside the shared one: made again only when the importer or the ROM changes. A test
+ * that keeps what it measured on an import passes its file (`import.meta.filename`), and measures again when that changes.
+ */
+export async function keptImport<T>(name: string, make: () => T | Promise<T>, testFile?: string): Promise<T> {
+  const key = testFile ? `-${createHash('sha1').update(readFileSync(testFile)).digest('hex').slice(0, 12)}` : '';
+  const path = join(cacheDir(), `${name}${key}.v8`);
   if (existsSync(path)) return deserialize(readFileSync(path)) as T;
   const value = await make();
   writeAtomic(path, serialize(value));

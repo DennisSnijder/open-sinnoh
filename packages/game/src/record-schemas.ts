@@ -1420,10 +1420,15 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   ),
 };
 
+const passed = new WeakMap<RegistryRecord, string>();
+
 /** RecordValidator for core `loadPacks`: unknown registries and bad records throw (loadPacks prefixes registry and id). */
 export function validateRecord(registry: string, record: RegistryRecord): void {
+  // Records are read-only once loaded: the same objects in another set of packs (a mod switched on) pass as they did.
+  if (passed.get(record) === registry) return;
   if (!(REGISTRIES as readonly string[]).includes(registry)) throw new Error(`unknown registry "${registry}" (known: ${REGISTRIES.join(', ')})`);
   validate(schemaFor(registry as RegistryName, record), record);
+  passed.set(record, registry);
 }
 
 export function recordRefs(registry: RegistryName, record: RegistryRecord): RefUse[] {

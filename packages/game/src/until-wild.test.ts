@@ -19,6 +19,7 @@ function target(foes: string[]) {
     },
     canSave: () => !battle,
     state: () => ({ player }) as unknown as GameState,
+    prompting: () => battle !== null,
     battle: () => (battle ? ({ kind: 'wild', battlers: [{ side: 'enemy', species: battle.species }], prompt: { kind: 'command' } } as unknown as BattleView) : null),
     inBattle: () => battle !== null,
     battleChoose(c: BattleChoice) {

@@ -765,6 +765,18 @@ export class FieldWorld implements OpenSinnohWorld {
     return bits;
   }
 
+  /**
+   * The height under an actor. One that stands still stays on its plate: the height closest to the one it has is that one.
+   * Only the map's own land is fixed so: a lift or a feature's plate moves under it.
+   */
+  private groundAt(a: Actor, wx: number, wz: number): number {
+    const g = a.ground;
+    if (g && g.grid === this.grid && g.x === wx && g.z === wz && g.y === a.y && !this.platformLift && !this.feature?.plate) return g.y;
+    const y = this.heightAt(wx, wz, a.y);
+    a.ground = { grid: this.grid, x: wx, z: wz, y };
+    return y;
+  }
+
   private updatePosition(a: Actor): void {
     const override = a === this.hero ? this.avatar.positionOverride() : null;
     if (override) {
@@ -774,7 +786,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const [wx, wz] = actorXZ(a);
     // A step that moves the height itself (Distortion World walls and jumps) keeps it: no height is calculated.
     const authored = a.motion?.kind === 'walk' && a.motion.fromY !== undefined;
-    a.y = a === this.camera || (a === this.hero && !this.heightCalc) || a.heightFixed || authored ? a.y : this.heightAt(wx, wz, a.y);
+    a.y = a === this.camera || (a === this.hero && !this.heightCalc) || a.heightFixed || authored ? a.y : this.groundAt(a, wx, wz);
     // A Distortion World jump arcs on its own axis, the other way when inverted.
     const m = a.motion;
     const arc = jumpHeight(a) * (m?.jumpInverted ? -1 : 1);

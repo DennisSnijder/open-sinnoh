@@ -884,7 +884,7 @@ export function createGame(options: GameOptions): Game {
   const lowHpBeep = (b: NonNullable<typeof battle>) => {
     const r = b.redHp;
     if (r.flag & 2 || b.setup.kind === 'tutorial' || !b.run) return;
-    const red = b.run.view().battlers.some((x) => x.side === 'player' && x.visible && redHp(x.hp, x.maxHp));
+    const red = b.run.playerHp().some((x) => redHp(x.hp, x.maxHp));
     if (red && !r.flag) {
       sound.playSeBySource(SEQ_SE_DP_HINSI);
       r.flag = 1;

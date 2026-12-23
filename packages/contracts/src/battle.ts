@@ -597,6 +597,10 @@ export interface Battle {
   /** Answers the current prompt directly (touch, replays). Throws when no prompt waits or the choice is not allowed. */
   choose(choice: BattleChoice): void;
   view(): BattleView;
+  /** 0.69.2. What the loop and the replay waits read every tick, without building a view: whether a prompt waits (`BattleView.prompt`)… */
+  prompting(): boolean;
+  /** …and the HP of the player's battlers on screen (`BattleView.battlers`: the player's side, visible), for the low-HP beep. */
+  playerHp(): { hp: number; maxHp: number }[];
   /** The result once the battle is over and its exit has played; null until then. */
   done(): BattleResult | null;
   /**

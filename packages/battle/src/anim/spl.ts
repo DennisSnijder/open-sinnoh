@@ -6,7 +6,7 @@
  * draw); `draw()` projects what SPLManager_Draw would submit into screen-space quads (`AnimParticle`).
  */
 import type { AnimParticle, ParticleEmitter, ParticleSystem } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { copyPlain, type Id } from '@opensinnoh/core';
 import { dirToView, PX_PER_UNIT, SCREEN_CENTER, toView, type ParticleCamera, type ViewMatrix } from './camera.ts';
 import { cosIdx, cross, fxMul, idiv, normalize, s16, sinIdx, type Vec } from './fx.ts';
 
@@ -147,17 +147,15 @@ const rgb = (r: number, g: number, b: number) => (r & 31) | ((g & 31) << 5) | ((
 export class ParticleManager {
   /** Newest first (SPLEmitterList_PushFront). */
   emitters: Emitter[] = [];
-  /** The resources, copied: emitter callbacks write the behaviours (ParticleSystem_SetEmitter*). */
-  readonly resources: ParticleEmitter[];
+  /** The resources used so far, copied: emitter callbacks write the behaviours (ParticleSystem_SetEmitter*). */
+  private readonly resources: ParticleEmitter[] = [];
   private particleCount = 0;
 
   constructor(
     readonly system: ParticleSystem,
     readonly camera: ParticleCamera,
     private readonly rng: SplRandom,
-  ) {
-    this.resources = structuredClone(system.emitters);
-  }
+  ) {}
 
   get textures(): Id {
     return this.system.textures;
@@ -165,8 +163,9 @@ export class ParticleManager {
 
   /** SPLManager_CreateEmitterWithCallback: the callback runs before the emitter is listed. */
   createEmitter(resource: number, init: (e: Emitter) => void): Emitter | null {
-    const res = this.resources[resource];
-    if (!res) throw new Error(`particles ${this.system.id}: no emitter resource ${resource} of ${this.resources.length}`);
+    const own = this.system.emitters[resource];
+    if (!own) throw new Error(`particles ${this.system.id}: no emitter resource ${resource} of ${this.system.emitters.length}`);
+    const res = (this.resources[resource] ??= copyPlain(own));
     if (this.emitters.length >= MAX_EMITTERS) return null;
     const e = new Emitter(res, [0, 0, 0]);
     init(e);

@@ -49,6 +49,7 @@ export function createBridge(deps: {
     mapPopup: () => deps.session().game.mapPopup(),
     radar: () => deps.session().game.world.radarPatches(),
     battle: () => deps.session().game.battle?.view() ?? null,
+    prompting: () => deps.session().game.battle?.prompting() ?? false,
     inBattle: () => deps.session().game.inBattle(),
     app: () => deps.session().game.app()?.app ?? null,
     blackOutWaiting: () => deps.session().game.blackOutScreen()?.waiting === true,

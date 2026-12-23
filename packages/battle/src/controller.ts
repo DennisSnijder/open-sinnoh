@@ -987,6 +987,14 @@ class BattleController implements Battle {
     };
   }
 
+  prompting(): boolean {
+    return this.prompt !== null;
+  }
+
+  playerHp(): { hp: number; maxHp: number }[] {
+    return this.battlers.filter(({ view: v }) => v.side === 'player' && v.visible).map(({ view: v }) => ({ hp: v.hp, maxHp: v.maxHp }));
+  }
+
   done(): BattleResult | null {
     return this.result;
   }
