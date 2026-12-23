@@ -1411,14 +1411,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   files are cache-first from the session's build, so a deploy cannot take a running session's chunks away.
   A new version waits (no `skipWaiting`) until the player restarts from a toast or Options › Data. Chunk
   loads retry once, then offer a reload.
-- **The demo is static files of the build** (`tools/demo-pack.ts`): an original base pack's folder as it is
+- **The demo is for development and tests, not production** (owner): the dev server and the browser-test build have
+  it, `pnpm build` does not (no files, no button, `?demo` opens the app as usual), and the production service worker
+  deletes a demo an earlier version cached. A demo player's save stays in the browser, unused.
+- **Where it is built, the demo is static files** (`tools/demo-pack.ts`): an original base pack's folder as it is
   (the pack layout plus `files.json`) under `demo/<hash>/`, read by the same `readPackFolder` as the dev
   server's packs, so there is no server and no second format. The hash of its files names the folder: a new
-  demo is a new URL (immutable on Vercel, never stale), and a tab of an older build that asks for the old
+  demo is a new URL (never stale), and a tab of an older build that asks for the old
   folder gets a 404, shown as the "updated" crash with its reload. It is not precached: the service worker
   caches it whole the first time it is played (its file list's request), so the ROM page costs a ROM player
-  nothing and the demo then plays offline. Not bundled: the JS stays the same size whatever the demo holds
-  (`demo.gzipKB` is its own budget). The ROM page offers it under the picker ("Play the demo", `?demo`);
+  nothing and the demo then plays offline. Not bundled: the JS stays the same size whatever the demo holds.
+  The ROM page offers it under the picker ("Play the demo", `?demo`);
   Options › Data's YOUR GAME goes back.
 - **A demo file whose download drops is asked for once more** after a second (`pack-source.ts`): phones lose a request
   now and then, and one lost picture stopped the demo. A second failure is still an error.

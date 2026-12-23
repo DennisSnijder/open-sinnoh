@@ -119,7 +119,7 @@ browser suite pass on the US, the European English and the German game.
 DATA and added to or removed from saves; scripts in TypeScript; `opensinnoh new`, `dev`, `check`, `pack` and `eject`;
 mod Pokétch apps in a QuickJS sandbox; maps, trainers, static encounters, 3D characters, camera regions and fog; mods
 may need an add-on (the HGSS asset pack). The first expansion, the Fogbound Valley, and an original no-ROM demo, *The
-Lantern of Mossbrook*, played from the ROM page.
+Lantern of Mossbrook*, for development and tests (not in the production build).
 
 ## Next
 
