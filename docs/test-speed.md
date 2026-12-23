@@ -8,7 +8,7 @@ number between the later rows.
 | ROM `pnpm test` on `main` (ef8b9b14), 3,817 tests | 10m 13s | |
 | ROM `pnpm test`, first rework (dddd6a85), 3,004 tests | 1m 7s | |
 | `pnpm test:rom` (edab3eea), 777 tests; `pnpm check` runs the others | 34.9s | 200s |
-| `pnpm test:rom` after the profile's fixes (57ece978) | 23.7s | 154s |
+| `pnpm test:rom` after the profile's fixes (57ece972) | 23.7s | 154s |
 
 Where the time went: late starts 1,129 s of 3,636 s summed over the files, other ROM integration 962 s, story checkpoints
 700 s, proofs of the whole chain 406 s, Johto and HeartGold 220 s, the packages' ROM tests 155 s, everything without a ROM 64 s.
