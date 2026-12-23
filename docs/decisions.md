@@ -688,7 +688,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Portrait battles are a stage over a command deck** (`battle/stage.ts`), not the DS's 4:3 frame: the deck (27 % of
   the view) holds the textbox and the command card in turn, the stage fills the rest, the foe stands higher and both
   sides draw bigger, their healthboxes at the view's edges. The backdrop's rows stretch by a whole scale of their own,
-  so the DS's background rows still pass behind both battlers; above them the art is mirrored (in landscape too).
+  so the DS's background rows still pass behind both battlers; above them the art is mirrored (in landscape too). The backdrop runs on under a
+  notch; the battlers, the boxes and the deck keep clear of it.
 - **Portrait moves the battlers, so everything placed in DS coordinates moves with them:** particles, cells, sprite
   copies, balls and lunges are shifted whole, by the shift at their centre: one amount around the foe, another around
   the player's Pokémon, a smooth blend between. An impact keeps its shape on its battler; a projectile leaves one and

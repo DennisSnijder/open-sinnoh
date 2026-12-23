@@ -65,17 +65,24 @@ export function side(x: number, y: number): number {
   return s * s * (3 - 2 * s);
 }
 
+/** What the notch and the home indicator take of the canvas (CSS px): the backdrop runs under them, nothing else does. */
+export interface StageInsets {
+  top: number;
+  bottom: number;
+}
+
 /** The portrait stage for a canvas of `W` × `H` device px at `dpr`. */
-export function portraitStage(W: number, H: number, dpr: number, doubles: boolean): Stage {
+export function portraitStage(W: number, H: number, dpr: number, doubles: boolean, inset: StageInsets): Stage {
   const kind = doubles ? 'double' : 'single';
-  const deckH = Math.round(clamp((H / dpr) * DECK.share, DECK.min, DECK.max) * dpr);
-  const floor = H - deckH;
-  const k = Math.max(1, Math.min(Math.floor(W / MIN_WIDTH[kind]), Math.floor(floor / MIN_HEIGHT)));
+  const deckH = Math.round(clamp((H / dpr - inset.top - inset.bottom) * DECK.share, DECK.min, DECK.max) * dpr);
+  const floor = H - Math.round(inset.bottom * dpr) - deckH;
+  const top = Math.round(inset.top * dpr);
+  const k = Math.max(1, Math.min(Math.floor(W / MIN_WIDTH[kind]), Math.floor((floor - top) / MIN_HEIGHT)));
   const ui = Math.max(1, Math.min(k, Math.floor(W / MIN_UI_WIDTH)));
   const frame = { x: Math.floor(W / 2) - (WIDTH / 2) * k, y: floor - FLOOR * k, k };
   // The backgrounds' rows: high enough to reach the view's top, but with the foe clear of the HUD's buttons.
   const own = frame.y + OWN_Y * k;
-  const ky = Math.max(k, Math.min(Math.ceil(own / OWN_Y), Math.floor((own - HUD * dpr - FOE_ABOVE * k) / (OWN_Y - FOE_Y))));
+  const ky = Math.max(k, Math.min(Math.ceil(own / OWN_Y), Math.floor((own - top - HUD * dpr - FOE_ABOVE * k) / (OWN_Y - FOE_Y))));
   const rise = (OWN_Y - FOE_Y) * (ky - k);
   // Sideways: the pictures inside the view.
   const foeX = Math.min(0, W - (frame.x + SPAN[kind].foe * k));

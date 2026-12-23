@@ -26,7 +26,7 @@ describe('portraitStage', () => {
       it(`${w}×${h} @${dpr}${doubles ? ' doubles' : ''}: the battlers and boxes are in the view, the foe over the player, no row bare`, () => {
         const W = Math.round(w * dpr);
         const H = Math.round(h * dpr);
-        const s = portraitStage(W, H, dpr, doubles);
+        const s = portraitStage(W, H, dpr, doubles, { top: 0, bottom: 0 });
         const { frame, back, boxes, text, deck } = s;
         for (const v of [frame.x, frame.y, frame.k, back.x, back.y, back.kx, back.ky, text.x, text.y, text.k, boxes.enemy.y, boxes.player.x]) expect(Number.isInteger(v)).toBe(true);
         // The deck rests on the bottom, room for three rows of buttons.
@@ -56,8 +56,17 @@ describe('portraitStage', () => {
         expect(boxes.player.x + 256 * boxes.player.k).toBeLessThanOrEqual(W);
       });
 
+  it('runs the backdrop under the notch and keeps the foe, its box and the deck clear of the insets', () => {
+    const H = 844 * 3;
+    const s = portraitStage(1170, H, 3, false, { top: 47, bottom: 34 });
+    expect(s.deck.y + s.deck.height).toBe(H - 34 * 3);
+    expect(s.boxes.enemy.y).toBeGreaterThanOrEqual(47 * 3);
+    // The foe's 80 px picture under the HUD's buttons, which are under the notch.
+    expect(s.frame.y + s.shift(192, 50).y + 20 * s.frame.k).toBeGreaterThanOrEqual((47 + 52) * 3 - 1);
+  });
+
   it('moves a thing at a battler with it, and nothing jumps between the two', () => {
-    const s = portraitStage(1170, 1896, 3, false);
+    const s = portraitStage(1170, 1896, 3, false, { top: 0, bottom: 0 });
     const foe = s.shift(192, 50);
     const own = s.shift(64, 112);
     expect(own.y).toBeCloseTo(0);

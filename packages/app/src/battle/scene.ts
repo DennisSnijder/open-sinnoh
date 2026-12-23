@@ -17,7 +17,7 @@
  */
 import type { Id } from '@opensinnoh/core';
 import { deskScale } from '../layout.ts';
-import { type Frame, portraitStage, type Stage } from './stage.ts';
+import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
 import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PokemonFace, type PokemonSpriteForm, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
 import { drawText } from '@opensinnoh/text';
@@ -170,7 +170,7 @@ export class BattleScene {
   }
 
   /** Sizes the canvas (CSS px of the main view) and places the scene (see the header). */
-  resize(width: number, height: number, dpr: number, portrait: boolean): void {
+  resize(width: number, height: number, dpr: number, portrait: StageInsets | null): void {
     this.canvas.width = Math.max(1, Math.round(width * dpr));
     this.canvas.height = Math.max(1, Math.round(height * dpr));
     this.size = { width, height, dpr, portrait };
@@ -190,7 +190,7 @@ export class BattleScene {
   }
 
   /** The view `resize` gave, kept to place the scene again when the battle's topology changes the allowed crop. */
-  private size = { width: 1, height: 1, dpr: 1, portrait: false };
+  private size: { width: number; height: number; dpr: number; portrait: StageInsets | null } = { width: 1, height: 1, dpr: 1, portrait: null };
 
   private layoutScene(): void {
     const { width, height, dpr, portrait } = this.size;
@@ -198,8 +198,8 @@ export class BattleScene {
     const H = this.canvas.height;
     const fitW = Math.max(1, Math.floor(W / SCENE.width));
     const band = this.cardBand;
-    this.panel = panelScale(width, height, portrait);
-    this.stage = portrait ? portraitStage(W, H, dpr, this.doubles) : null;
+    this.panel = panelScale(width, height, !!portrait);
+    this.stage = portrait ? portraitStage(W, H, dpr, this.doubles, portrait) : null;
     if (this.stage) {
       const { frame, deck } = this.stage;
       this.scale = frame.k;
@@ -438,7 +438,7 @@ export class BattleScene {
     if (view.ball) this.shifted(view.ball.x, view.ball.y, () => this.drawBall(view.ball!));
     if (this.stage) {
       ctx.fillStyle = DECK_FILL;
-      ctx.fillRect(0, this.stage.deck.y, canvas.width, this.stage.deck.height);
+      ctx.fillRect(0, this.stage.deck.y, canvas.width, canvas.height - this.stage.deck.y);
     }
     // The card covers the textbox while it shows a choice.
     if (!view.prompt) {

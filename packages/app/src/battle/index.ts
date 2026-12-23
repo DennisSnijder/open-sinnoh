@@ -8,7 +8,7 @@
 import { isShiny } from '@opensinnoh/core';
 import type { AssetSource, BattleSetup, BattleView } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import type { Layout } from '../layout.ts';
+import type { Layout, Rect } from '../layout.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import type { CardStrings } from './strings.ts';
 import { BattleCard } from './card.ts';
@@ -61,6 +61,14 @@ export interface BattleSceneInfo {
   drawnAt(x: number, y: number): { x: number; y: number };
 }
 
+/**
+ * The canvas's place in the page: the part clear of the notch and the home indicator, to whose edges the scene
+ * composes. In portrait the full height, with the backdrop running on under them (stage.ts).
+ */
+function area({ mode, main, safe }: Layout): Rect {
+  return mode === 'portrait' ? { x: safe.x, y: main.y, width: safe.width, height: main.height } : safe;
+}
+
 export function mountBattle(deps: {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
@@ -82,8 +90,7 @@ export function mountBattle(deps: {
   const placeCard = () => {
     if (!layout) return;
     const r = scene.rect;
-    // The scene composes to the edges of its view: the part clear of the notch and the home indicator.
-    const main = layout.safe;
+    const main = area(layout);
     const s = card.el.style;
     const portrait = layout.mode === 'portrait';
     card.el.classList.toggle('is-band', !portrait);
@@ -160,9 +167,9 @@ export function mountBattle(deps: {
     },
     layout(next) {
       layout = next;
-      const m = next.safe;
+      const m = area(next);
       Object.assign(deps.canvas.style, { left: `${m.x}px`, top: `${m.y}px`, width: `${m.width}px`, height: `${m.height}px` });
-      scene.resize(m.width, m.height, devicePixelRatio || 1, next.mode === 'portrait');
+      scene.resize(m.width, m.height, devicePixelRatio || 1, next.mode === 'portrait' ? { top: next.safe.y - m.y, bottom: m.y + m.height - next.safe.y - next.safe.height } : null);
       placeCard();
     },
     loading() {
@@ -176,7 +183,7 @@ export function mountBattle(deps: {
     },
     holdReason: () => [...scene.missing(), ...card.loadingArt()].join(', ') || 'nothing',
     scene: () => {
-      const m = layout?.safe ?? { x: 0, y: 0 };
+      const m = layout ? area(layout) : { x: 0, y: 0 };
       const r = scene.rect;
       return {
         rect: { x: m.x + r.x, y: m.y + r.y, width: r.width, height: r.height },
