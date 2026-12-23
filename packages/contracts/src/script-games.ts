@@ -175,3 +175,9 @@ export function gameTables(registries: Pick<Registries, 'newGame' | 'gameTables'
 export function badgeCount(badges: readonly Id[], game: ScriptGame): number {
   return game.badges.filter((b) => badges.includes(b)).length;
 }
+
+/** The badges the save info and the title count: all but those on an expansion's own page (`badgeCases`). */
+export function baseBadgeCount(badges: readonly Id[], registries: Pick<Registries, 'badgeCases'>): number {
+  const paged = new Set([...registries.badgeCases.values()].flatMap((c) => c.badges.map((b) => b.badge)));
+  return badges.filter((b) => !paged.has(b)).length;
+}

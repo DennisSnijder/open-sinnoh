@@ -1384,8 +1384,14 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
       bands: arr(int(1, 100)),
       wildBelow: int(0, 99),
       swaps: opt(dict(ref('trainers'), ref('trainers'))),
+      above: opt(dict(ref('trainers'), int(0, 100))),
     },
     (v) => ((v.bands as unknown[]).length ? undefined : 'bands needs a level for 0 badges'),
+  ),
+  // 0.68.0: an expansion's page of the trainer card's badge case (the badge case shows eight).
+  badgeCases: obj(
+    { id, title: str(), badges: arr(obj({ badge: str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/), name: str() })) },
+    (v) => ((v.badges as unknown[]).length === 8 ? undefined : 'badges needs the eight of the page'),
   ),
   aiScripts: obj(
     {

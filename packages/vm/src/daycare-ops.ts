@@ -4,8 +4,8 @@
  * ScrCmd_TryRevertPartyPokemonForms) over core's daycare
  * rules (`egg.ts`). The daycare's party menu and the hatch scene are menu apps the script waits on.
  */
-import { compatibilityLevel, createEgg, daycareFee, daycareLevel, daycareLevelsGained, daycareState, depositMon, eggFromDaycare, firstHatchingEgg, hatchEgg, monGender, PARTY_SIZE, withdrawMon, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
-import { addPoketchHistory, dexOf, giveItem, markCaught, saveTvSegment, pokeBallOf } from '@opensinnoh/contracts';
+import { compatibilityLevel, createEgg, daycareFee, daycareLevel, daycareLevelsGained, daycareState, depositMon, eggFromDaycare, firstHatchingEgg, hatchEgg, monGender, nsOf, PARTY_SIZE, withdrawMon, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
+import { addPoketchHistory, baseNs, dexOf, giveItem, markCaught, saveTvSegment, pokeBallOf } from '@opensinnoh/contracts';
 import { revertForm, scoreCatch, shayminToLand, zoneLabel } from '@opensinnoh/services';
 import { plainMarkup } from '@opensinnoh/text';
 import type { Handler, Runner, Thread } from './runner.ts';
@@ -185,9 +185,11 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
     hatch_egg: (_t, c) => {
       const slot = firstHatchingEgg(state().party);
       if (slot < 0) throw new Error('hatch_egg: no party egg is ready to hatch');
-      // FieldSystem_HatchEgg: the Happy Happy Egg Club's segment (the party's first Egg, here).
+      // FieldSystem_HatchEgg: the Happy Happy Egg Club's segment (the party's first Egg, here). Sinnoh's TV names
+      // Sinnoh's places only: an Egg hatched in another region is no story of the club's.
       const egg = state().party.find((p) => p.isEgg)!;
-      saveTvSegment(state(), { kind: 'egg', species: egg.species, location: zoneLabel(r.registries, state().player.zone) });
+      const { zone } = state().player;
+      if (nsOf(zone) === baseNs(r.registries)) saveTvSegment(state(), { kind: 'egg', species: egg.species, location: zoneLabel(r.registries, zone) });
       const m = state().party[slot]!;
       hatchEgg(dex(), m, { ball: ball(), zone: state().player.zone, date: r.clock().date });
       // Decomp egg_hatch.c → SaveData_UpdateCatchRecords: a first catch of the species scores (CAUGHT_SPECIES), the Pokédex, the Pokétch history.

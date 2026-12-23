@@ -68,6 +68,7 @@ export const REGISTRIES = [
   'poketchApps',
   'gameTables',
   'levelRules',
+  'badgeCases',
 ] as const;
 export type RegistryName = (typeof REGISTRIES)[number];
 
@@ -1897,6 +1898,20 @@ export interface LevelRules {
   wildBelow: number;
   /** A trainer → the trainer whose party it uses, its best brought to the band. */
   swaps?: Record<Id, Id>;
+  /** 0.68.0. A trainer (a Gym Leader) → how many levels above the band its best stands. */
+  above?: Record<Id, number>;
+}
+
+/**
+ * 0.68.0. An expansion's page of the trainer card's badge case (the `johto` pack's): shown beside the base game's own
+ * page once the player has one of its badges.
+ */
+export interface BadgeCase {
+  id: Id;
+  /** The page's name ("Johto"). */
+  title: string;
+  /** The page's badges in slot order, each with the name under it. */
+  badges: { badge: Id; name: string }[];
 }
 
 export interface RegistryTypes {
@@ -1952,4 +1967,5 @@ export interface RegistryTypes {
   poketchApps: PoketchAppRecord;
   gameTables: GameTables;
   levelRules: LevelRules;
+  badgeCases: BadgeCase;
 }

@@ -26,6 +26,8 @@ const SIGNATURE_INK = '#737373';
 const BADGES: [number, number][] = [[24, 40], [80, 40], [136, 40], [192, 40], [24, 72], [80, 72], [136, 72], [192, 72]];
 /** Sixteen badges (HeartGold: Johto's eight over Kanto's), each row of eight 28 px apart; no ROM art for them yet. */
 const BADGES_16: [number, number][] = Array.from({ length: 16 }, (_, i) => [16 + (i % 8) * 28, i < 8 ? 40 : 96]);
+/** An expansion's page of the case, drawn by us (no ROM art): four columns, each badge over its name; the title; the page button. */
+const EXTRA = { badge: (i: number) => [22 + (i % 4) * 60, i < 4 ? 40 : 92] as const, title: [12, 12, 150, 16], turn: [172, 4, 80, 30] } as const;
 /** The case's button (the badge_case art's bottom centre), which closes the card. */
 const CASE_BUTTON = [112, 152, 32, 32] as const;
 /** Signing on the case: DONE, YES/NO (the standard YES/NO window), the prompt or message box along the bottom. */
@@ -122,8 +124,28 @@ function yesNoWindow(d: DrawContext, yn: AppYesNo): HTMLElement {
   return framed(d, 'yes-no', stop(d, 'yes', [d.text(yn.yes)], 'menu-entry', yn.cursor === 0), stop(d, 'no', [d.text(yn.no)], 'menu-entry', yn.cursor === 1));
 }
 
+/** The button that turns the case to an expansion's page and back. */
+function turnCase(d: DrawContext, open: boolean, title: string): HTMLElement {
+  return at(tapButton(d, 'case', 'case-turn', [d.text(open ? S.aria.back : title)]), ...EXTRA.turn);
+}
+
+/** An expansion's page of the case (Johto's badges): its title, the eight with their names, the case's button. */
+function extraCaseBoard(d: DrawContext, v: TrainerCardView, page: NonNullable<TrainerCardView['extra']>): HTMLElement {
+  const root = board('badge-case extra');
+  root.setAttribute('aria-label', `${page.title}: ${page.badges.filter((b) => b.got).length} / ${page.badges.length}`);
+  root.append(at(el('span', 'case-css'), 0, 0, 256, 192), at(el('div', 'case-title', d.text(page.title)), ...EXTRA.title), turnCase(d, true, page.title));
+  page.badges.forEach((b, i) => {
+    const [x, y] = EXTRA.badge(i);
+    root.append(at(el('span', `badge-slot css ${b.got ? 'got' : 'empty'}`), x, y, 32, 32));
+    if (b.got) root.append(at(el('div', 'badge-name', d.text(b.name)), x - 14, y + 33, 60, 16));
+  });
+  root.append(at(tapButton(d, 'done', 'case-button plain', [d.text(v.done)], v.done), 88, 160, 80, 28));
+  return root;
+}
+
 /** The badge case: its art, the badges got, its button (closes); while signing, the prompt, DONE and the confirmation. */
 function caseBoard(d: DrawContext, v: TrainerCardView): HTMLElement {
+  if (v.extra?.open && !v.signing) return extraCaseBoard(d, v, v.extra);
   const root = board('badge-case');
   const bg = bgPicture(d, 'trainer_case/case', 0, 0, 'case-art');
   root.append(bg ?? at(el('span', 'case-css'), 0, 0, 256, 192));
@@ -137,6 +159,7 @@ function caseBoard(d: DrawContext, v: TrainerCardView): HTMLElement {
   });
   const s = v.signing;
   if (!s) {
+    if (v.extra) root.append(turnCase(d, false, v.extra.title));
     root.append(at(tapButton(d, 'done', 'case-button', [el('span', 'sr-only', v.done)], v.done), ...CASE_BUTTON));
     return root;
   }

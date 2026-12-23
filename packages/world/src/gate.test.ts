@@ -127,7 +127,9 @@ describe('platform lifts (platform_lift.c)', () => {
       'POKEMON_LEAGUE_ELEVATOR_TO_LUCIAN_ROOM',
       'POKEMON_LEAGUE_ELEVATOR_TO_CHAMPION_ROOM',
       'POKEMON_LEAGUE_CHAMPION_ROOM',
+      'MAP_VIOLET_GYM',
     ]);
+    expect(liftOf('hgss:MAP_VIOLET_GYM' as Id)).toBe(9);
     expect(liftOf('platinum:MAP_HEADER_IRON_ISLAND_B3F' as Id)).toBe(2);
     expect(liftOf('platinum:MAP_HEADER_IRON_ISLAND_B3' as Id)).toBe(-1);
   });
@@ -160,5 +162,18 @@ describe('platform lifts (platform_lift.c)', () => {
     expect(n).toBe(80);
     league.trigger();
     expect(league.done()).toBe(true);
+  });
+
+  it("the Violet Gym's elevator: always lowered on arrival, a 3-tile-deep plate, 16 units a tick both ways", () => {
+    const data = initLift(9, 4);
+    expect(data).toEqual({ lift: 9, floor: 'bottom', notUsedWhenEntered: true });
+    const lift = new PlatformLift(9, data, [0, 0]);
+    expect([lift.plateAt(15, 21), lift.plateAt(15, 22)]).toEqual([32, null]);
+    for (const [floor, height] of [['top', 496], ['bottom', 32]] as const) {
+      lift.trigger();
+      let moved = 0;
+      while (!lift.done()) moved += lift.step().height !== undefined ? 1 : 0;
+      expect([data.floor, lift.plateAt(15, 20), moved]).toEqual([floor, height, 29]);
+    }
   });
 });

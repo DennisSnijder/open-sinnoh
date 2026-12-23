@@ -5,7 +5,7 @@
  */
 import { baseNs, dexOf, giveItem, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
-import { createRandomPokemon, PARTY_SIZE, type Id } from '@opensinnoh/core';
+import { createEgg, createRandomPokemon, PARTY_SIZE, setMoveSlot, type Id } from '@opensinnoh/core';
 import { cardStars, scoreCatch } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
 import { scriptBattle } from './m2a-ops.ts';
@@ -290,6 +290,29 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // part of Johto in Platinum (docs/research/johto-expansion.md decision 8): no trainer is a contact, so none asks for
     // the player's number and there are no phone rematches.
     load_phone_dat: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), NO_PHONE_CONTACT), 'continue'),
+    // ScrCmd_GetPhoneBookRematch (PhoneBookTrainerGetRematchInfo): 0, no rematch arranged by phone.
+    get_phone_book_rematch: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), 0), 'continue'),
+    // scrcmd_c.c ScrCmd_VioletGymInit and ScrCmd_VioletGymElevator → violet.c: the gym's elevator, a platform lift
+    // (world platform-lift.ts): lowered on arrival; the coord event on it rides to the other floor.
+    violet_gym_init: (t, c, a) => h('init_persisted_map_features_for_platform_lift')(t, c, a),
+    violet_gym_elevator: (t, c, a) => h('trigger_platform_lift')(t, c, a),
+    // scrcmd_pokemon_misc.c ScrCmd_GiveTogepiEgg: Elm's Togepi Egg joins the party (nothing with six), knowing
+    // Extrasensory in its first free move, else its last.
+    give_togepi_egg: () => {
+      const { party, trainerId, names, gender, player } = r.state;
+      if (party.length >= PARTY_SIZE) return 'continue';
+      const ns = baseNs(r.registries);
+      const dex = dexOf(r.registries);
+      const egg = createEgg(dex, r.rngSource(), {
+        species: `${ns}:SPECIES_TOGEPI` as Id,
+        trainer: { otId: trainerId, otName: names.player, otGender: gender },
+        ball: pokeBallOf(r.registries),
+        met: { zone: player.zone, level: 0, date: r.clock().date },
+      });
+      setMoveSlot(dex, egg, Math.min(egg.moves.length, 3), `${ns}:MOVE_EXTRASENSORY` as Id);
+      party.push(egg);
+      return 'continue';
+    },
     // ScrCmd_ExtinguishEcruteakGymCandle: only in Ecruteak's gym (its gymmick); anywhere else it does nothing but wait a frame.
     extinguish_ecruteak_gym_candle: () => 'yield',
     // ScrCmd_BindEcruteakGymCandleToTrainerSprite / Unbind…: the approaching trainer's candle, in Ecruteak's gym only.

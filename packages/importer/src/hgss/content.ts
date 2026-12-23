@@ -41,10 +41,10 @@ const STD_WHITED_OUT_TO_POKECENTER = 2013;
 /** GetMomSpawnId: spawn 1, the player's house (not a place a Sinnoh trainer blacks out to). */
 const MOM_SPAWN = 1;
 
-/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 and J2): what a slice converts models for. */
-export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F)(_|$)/;
+/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 to J3): what a slice converts models for. */
+export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F|ROUTE_32)(_|$)|^MAP_RUINS_OF_ALPH$/;
 /** Its outdoor zones: the overworld chunks around them show at their edges. */
-const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET'];
+const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET', 'MAP_ROUTE_32', 'MAP_RUINS_OF_ALPH'];
 
 export interface HgssContentOptions {
   /** Convert only the open zones' models (and the overworld around them): what the headless tests need. */
