@@ -7,7 +7,7 @@
  * sounding handles).
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { press, TitleScreens } from './intro.ts';
+import { fastTitle, press, TitleScreens } from './intro.ts';
 import { saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
@@ -30,6 +30,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await seedRomImport(page);
+  await fastTitle(page);
 });
 
 test.afterAll(async () => {

@@ -7,7 +7,7 @@ import type { Id } from '@opensinnoh/core';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { seedRomImport } from './seed.ts';
-import { TitleScreens } from './intro.ts';
+import { fastTitle, TitleScreens } from './intro.ts';
 import { expectNamingGrid } from './naming-grid.ts';
 import { settle } from './settle.ts';
 import { selectBall, starterReady } from './starter.ts';
@@ -35,6 +35,7 @@ test.beforeAll(async ({ browser }, info) => {
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await seedRomImport(page);
+  await fastTitle(page);
 });
 test.afterAll(async () => { await context?.close(); });
 test.afterEach(() => { expect(errors).toEqual([]); });

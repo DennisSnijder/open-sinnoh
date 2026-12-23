@@ -3,7 +3,7 @@
  * and its naming keyboard, to the field with the player in control. Nothing here is a key, a click or a tap.
  */
 import { expect, test } from '@playwright/test';
-import { skipSetup } from './intro.ts';
+import { fastTitle, skipSetup } from './intro.ts';
 import { installPads, PAD, press } from './pad.ts';
 import { seedRomImport } from './seed.ts';
 
@@ -17,6 +17,8 @@ test('the title to the field by pad alone', async ({ page }, info) => {
   await seedRomImport(page);
   await installPads(page);
   await skipSetup(page);
+  // 3 times: a pad press lasts 3 frames, which must stay under the held repeat's 8 ticks.
+  await fastTitle(page, 3);
   // Fast text: the intro is dozens of pages, each one press on a software-rendered title.
   await page.addInitScript(() => localStorage.setItem('lantern-nds:options', JSON.stringify({ textSpeed: 2 })));
   await page.goto('/');

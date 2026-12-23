@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { seedRomImport } from './seed.ts';
-import { TitleScreens, press, skipSetup } from './intro.ts';
+import { TitleScreens, fastTitle, press, skipSetup } from './intro.ts';
 import { appStrings } from './words.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');
@@ -19,6 +19,7 @@ test('Rowan intro: every page fits its box at 175 %, ADVENTURE INFO opens', asyn
   page.on('pageerror', (e) => errors.push(e.message));
   await seedRomImport(page);
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/');
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked, undefined, { timeout: 60_000 });
   await press(page, 'Enter');

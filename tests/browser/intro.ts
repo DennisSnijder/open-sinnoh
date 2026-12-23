@@ -1,7 +1,7 @@
 /**
  * Driving the title's DS screens before a game (packages/app/src/title): the setup and Rowan's intro, by keys on
  * desktop and by taps on the phone, through the DOM they draw (message box, choice windows, the Poké Ball's button,
- * the avatars, the naming keyboard). Real time: the title runs its own 30 Hz loop.
+ * the avatars, the naming keyboard). The title runs its own 30 Hz loop; `fastTitle` runs that loop's clock faster.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { strings, type Strings } from '../../packages/app/src/strings/index.ts';
@@ -28,6 +28,60 @@ export async function skipSetup(page: Page): Promise<void> {
   }, SETUP_DONE);
 }
 
+/** How much faster `fastTitle` runs the title: 4 ticks per 60 Hz frame, under the loop's catch-up cap (MAX_CATCH_UP). */
+const TITLE_SPEED = 8;
+
+declare global {
+  interface Window {
+    /** `fastTitle`'s speed while the title is up. */
+    titleSpeed?: number;
+  }
+}
+
+/**
+ * Runs the title (its scene, menus, setup and intro) `speed` times faster than real time: the same ticks in the
+ * same order, only the page's clock (animation frame times and `performance.now()`) runs faster. The field keeps real
+ * time: a held direction there must stop on its tile. For specs about where the title leads, not how long it takes.
+ */
+export async function fastTitle(page: Page, speed = TITLE_SPEED): Promise<void> {
+  await page.addInitScript((fast) => {
+    window.titleSpeed = fast;
+    const now = performance.now.bind(performance);
+    const frame = window.requestAnimationFrame.bind(window);
+    let real = now();
+    let shown = real;
+    // One clock for both, never backwards: a frame's time is a little before the calls made in it.
+    const at = (t: number) => {
+      if (t > real) {
+        shown += (t - real) * (window.openSinnohTitle ? window.titleSpeed! : 1);
+        real = t;
+      }
+      return shown;
+    };
+    performance.now = () => at(now());
+    window.requestAnimationFrame = (f) => frame((t) => f(at(t)));
+  }, speed);
+}
+
+/**
+ * Runs `f` with the title in real time: to look at one moment of its scene, or to tap something it redraws as it moves
+ * (a tap waits for an element that stands still for two frames). Nothing changes without `fastTitle`.
+ */
+export async function inRealTime<T>(page: Page, f: () => Promise<T>): Promise<T> {
+  const set = (speed: number | undefined) =>
+    page.evaluate((s) => {
+      const before = window.titleSpeed;
+      if (before !== undefined && s !== undefined) window.titleSpeed = s;
+      return before;
+    }, speed);
+  const fast = await set(1);
+  try {
+    return await f();
+  } finally {
+    await set(fast);
+  }
+}
+
 export class TitleScreens {
   constructor(
     readonly page: Page,
@@ -44,16 +98,18 @@ export class TitleScreens {
   /** A on the waiting message box or text block (a tap on the phone), else a tick, until `done`. */
   async advance(flow: Locator, done: () => Promise<boolean>, max = 900): Promise<void> {
     for (let i = 0; i < max; i++) {
-      if (await done()) return;
       const box = flow.locator('.msg-box.waiting, .intro-block[role="button"]');
-      if (await box.isVisible()) {
+      // Before `done`: a waiting page stands still, so `done` sees every page before the A that turns it.
+      const waiting = await box.isVisible();
+      if (await done()) return;
+      if (waiting) {
         const previous = await box.allTextContents();
         // A bounded tap: an unbounded one on a box that goes first waits for it until the test times out.
         if (this.touch) await box.tap({ timeout: 5_000 }).catch(() => undefined);
         else await press(this.page, 'KeyZ');
         // One A per page: the tap's click can land frames later on a loaded machine.
         // A fast render can pass through the gap to the next waiting page between polls.
-        await expect.poll(() => box.allTextContents(), { timeout: 15_000 }).not.toEqual(previous);
+        await expect.poll(() => box.allTextContents(), { timeout: 15_000, intervals: [20, 50, 100] }).not.toEqual(previous);
       } else await ticks(this.page, 2);
     }
     throw new Error('the title screen did not get there');
@@ -94,7 +150,7 @@ export class TitleScreens {
       const box = flow.locator('.msg-box.waiting');
       if (!this.touch) await press(this.page, 'KeyZ');
       else if (await box.isVisible()) await box.tap({ timeout: 5_000 }).catch(() => undefined);
-      else await ball.tap({ timeout: 5_000 }).catch(() => undefined);
+      else await inRealTime(this.page, () => ball.tap({ timeout: 5_000 }).catch(() => undefined));
       await ticks(this.page, 4);
     }
     await expect(ball).toHaveCount(0);
@@ -105,11 +161,13 @@ export class TitleScreens {
     const avatars = flow.locator('.intro-avatar');
     await this.advance(flow, async () => (await avatars.count()) === 2);
     const pick = flow.locator(`.intro-avatar[data-tap="${gender}"]`);
-    if (this.touch) {
-      if ((await pick.getAttribute('aria-pressed')) !== 'true') await pick.tap();
-      await expect(pick).toHaveAttribute('aria-pressed', 'true');
-      await pick.tap();
-    } else {
+    if (this.touch)
+      await inRealTime(this.page, async () => {
+        if ((await pick.getAttribute('aria-pressed')) !== 'true') await pick.tap();
+        await expect(pick).toHaveAttribute('aria-pressed', 'true');
+        await pick.tap();
+      });
+    else {
       if ((await pick.getAttribute('aria-pressed')) !== 'true') await press(this.page, 'ArrowRight');
       await expect(pick).toHaveAttribute('aria-pressed', 'true');
       await press(this.page, 'KeyZ');
