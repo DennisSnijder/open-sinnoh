@@ -8,12 +8,13 @@
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import type { Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
 import { strings } from '../../packages/app/src/strings/index.ts';
 import { romSha1, romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
 import { onEveryScreen } from './viewports.ts';

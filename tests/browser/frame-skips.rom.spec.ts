@@ -6,7 +6,7 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { saveSlot } from './save.ts';
-import { fastTitle } from './intro.ts';
+import { fastForward, fastTitle, setFastSpeed } from './intro.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { appStrings } from './words.ts';
 
@@ -28,6 +28,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await resetRomDevice(page);
   await fastTitle(page);
+  await setFastSpeed(page);
 });
 
 test.afterAll(async () => {
@@ -213,22 +214,24 @@ test('the windowed battle draws its field once, and again after a resize and whe
     await page.locator('#dev-debug output').filter({ hasText: 'Done.' }).waitFor();
   });
   const battling = () => page.evaluate(() => window.openSinnohApp!.game.inBattle());
-  for (let k = 0; !(await battling()); k++) {
-    const key = k % 2 ? 'ArrowLeft' : 'ArrowRight';
-    await page.keyboard.down(key);
-    await page.waitForTimeout(700);
-    await page.keyboard.up(key);
-    expect(k, 'a wild battle within 200 walks').toBeLessThan(200);
-  }
-  await expect
-    .poll(
-      async () => {
-        await page.keyboard.press('KeyZ');
-        return page.evaluate(() => !!window.openSinnohApp!.game.battle?.view()?.prompt);
-      },
-      { timeout: 90_000, intervals: [300] },
-    )
-    .toBe(true);
+  await fastForward(page, async () => {
+    for (let k = 0; !(await battling()); k++) {
+      const key = k % 2 ? 'ArrowLeft' : 'ArrowRight';
+      await page.keyboard.down(key);
+      await page.waitForTimeout(300);
+      await page.keyboard.up(key);
+      expect(k, 'a wild battle within 200 walks').toBeLessThan(200);
+    }
+    await expect
+      .poll(
+        async () => {
+          await page.keyboard.press('KeyZ');
+          return page.evaluate(() => !!window.openSinnohApp!.game.battle?.view()?.prompt);
+        },
+        { timeout: 90_000, intervals: [100] },
+      )
+      .toBe(true);
+  });
   expect((await page.evaluate(() => window.openSinnohApp!.battleScene())).windowed).toBe(true);
 
   const [a, b] = await afterFrames(30);
@@ -259,19 +262,21 @@ test('the windowed battle draws its field once, and again after a resize and whe
   await expect.poll(hash, { message: 'the turn is drawn', timeout: 30_000 }).not.toBe(before);
 
   // Out by running: away from a wild one at level 25, whatever the turn left to answer.
-  await expect
-    .poll(
-      async () => {
-        await page.keyboard.press('KeyZ');
-        return page.evaluate(() => {
-          const game = window.openSinnohApp!.game;
-          if (game.battle?.view().prompt?.kind === 'command') game.battle.choose({ kind: 'run' });
-          return game.inBattle();
-        });
-      },
-      { timeout: 120_000, intervals: [300] },
-    )
-    .toBe(false);
+  await fastForward(page, () =>
+    expect
+      .poll(
+        async () => {
+          await page.keyboard.press('KeyZ');
+          return page.evaluate(() => {
+            const game = window.openSinnohApp!.game;
+            if (game.battle?.view().prompt?.kind === 'command') game.battle.choose({ kind: 'run' });
+            return game.inBattle();
+          });
+        },
+        { timeout: 120_000, intervals: [100] },
+      )
+      .toBe(false),
+  );
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(300);
   const [c, d] = await afterFrames(20);

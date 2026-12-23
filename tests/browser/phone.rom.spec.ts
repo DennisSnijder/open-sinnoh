@@ -8,8 +8,9 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { ReplayLine } from '@opensinnoh/core';
 import type { BattleView, Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 
@@ -84,6 +85,7 @@ test('rotating mid-battle keeps the battle and the card in view; insets keep the
     name: 'phone-battle.replay',
     seed: 1,
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line: ReplayLine) {
       if (line.action.type !== 'screenshot') return;
       for (let i = 0; i < 2000; i++) {

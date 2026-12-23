@@ -18,9 +18,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type * as THREE from 'three';
 import type { Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 
 const SHOTS = 'test-artifacts/field-effect-depth';

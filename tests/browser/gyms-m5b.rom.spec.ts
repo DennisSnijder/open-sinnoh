@@ -15,13 +15,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { CountingStubLog, createGame, gameDriver, runReplay, saveToJson } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, saveToJson } from '@opensinnoh/game';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { freshRomPage } from './rom-context.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;

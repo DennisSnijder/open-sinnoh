@@ -7,10 +7,11 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { setupPokemon, type GameState, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
-import { fastTitle } from './intro.ts';
+import { fastForward, fastTitle, setFastSpeed } from './intro.ts';
+import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { saveSlot } from './save.ts';
 import { settle } from './settle.ts';
@@ -67,6 +68,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await resetRomDevice(page);
   await fastTitle(page);
+  await setFastSpeed(page);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
   await page.evaluate(() => window.openSinnohGame!.reset(1));
@@ -345,15 +347,17 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
 test('a battle opens the Modern bag and party; the battle itself stays the original', async () => {
   test.setTimeout(240_000);
   // The grass by the route's start, up and down until something appears.
-  await expect(async () => {
-    for (const code of ['ArrowUp', 'ArrowDown']) {
-      if (await page.evaluate(() => window.openSinnohApp!.game.inBattle())) break;
-      await page.keyboard.down(code);
-      await page.waitForTimeout(500);
-      await page.keyboard.up(code);
-    }
-    expect(await page.evaluate(() => window.openSinnohApp!.game.battle?.view().prompt?.kind)).toBe('command');
-  }).toPass({ timeout: 180_000, intervals: [100] });
+  await fastForward(page, () =>
+    expect(async () => {
+      for (const code of ['ArrowUp', 'ArrowDown']) {
+        if (await page.evaluate(() => window.openSinnohApp!.game.inBattle())) break;
+        await page.keyboard.down(code);
+        await page.waitForTimeout(300);
+        await page.keyboard.up(code);
+      }
+      expect(await page.evaluate(() => window.openSinnohApp!.game.battle?.view().prompt?.kind)).toBe('command');
+    }).toPass({ timeout: 180_000, intervals: [100] }),
+  );
   await expect(page.locator('.battle-card .bc-button.is-cursor')).toBeVisible();
   await tap(page.locator('.battle-card .bc-button', { hasText: registries.texts.get('platinum:BattleStrings_Text_Bag' as Id)!.text }));
   const bag = page.locator('[data-screen="bag"]');

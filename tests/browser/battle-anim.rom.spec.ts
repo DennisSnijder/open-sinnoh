@@ -14,9 +14,10 @@ import { join } from 'node:path';
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 import type { ReplayLine } from '@opensinnoh/core';
 import type { BattleView, Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
-import { replayPage } from './rom-context.ts';
+import { runReplay } from './replay.ts';
+import { replayPage, restReplayPage } from './rom-context.ts';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -37,6 +38,8 @@ test.beforeAll(async ({ browser }, info) => {
   registries ??= loadGamePacks([romSlice().pack]).registries;
   page = await replayPage(browser, info.project.use, 'battle-anim');
 });
+
+test.afterAll(restReplayPage);
 
 // Each test starts its own game on the worker's shared page (rom-context.ts `replayPage`).
 test.beforeEach(() => {
@@ -216,6 +219,7 @@ for (const proof of PROOF) {
       name: `${proof.move}.replay`,
       seed: 1,
       repeat: false,
+      beforeLineAt: ['screenshot'],
       async beforeLine(line: ReplayLine) {
         if (line.action.type !== 'screenshot') return;
         // Step until the animation starts, then through it: the frame with the most particles is checked.

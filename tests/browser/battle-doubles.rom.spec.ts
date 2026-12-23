@@ -16,8 +16,9 @@ import { join } from 'node:path';
 import { expect, test, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import type { ReplayLine } from '@opensinnoh/core';
 import type { BattleMoveView, BattlePrompt, BattleView, Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 
@@ -259,6 +260,7 @@ async function playTo(replay: string, at: () => Promise<void>, file = 'battle-do
     name: `${file}.replay`,
     seed: 1,
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line: ReplayLine) {
       if (line.action.type !== 'screenshot') return;
       if (!ran) await at();

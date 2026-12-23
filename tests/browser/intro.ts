@@ -39,11 +39,11 @@ declare global {
 }
 
 /**
- * Runs the title (its scene, menus, setup and intro) `speed` times faster than real time: the same ticks in the
+ * Runs the title (its scene, menus, setup and intro) `TITLE_SPEED` times faster than real time: the same ticks in the
  * same order, only the page's clock (animation frame times and `performance.now()`) runs faster. The field keeps real
  * time: a held direction there must stop on its tile. For specs about where the title leads, not how long it takes.
  */
-export async function fastTitle(page: Page, speed = TITLE_SPEED): Promise<void> {
+export async function fastTitle(page: Page): Promise<void> {
   await page.addInitScript((fast) => {
     // Once a page, however many helpers ask.
     if (window.titleSpeed) return;
@@ -62,7 +62,22 @@ export async function fastTitle(page: Page, speed = TITLE_SPEED): Promise<void> 
     };
     performance.now = () => at(now());
     window.requestAnimationFrame = (f) => frame((t) => f(at(t)));
-  }, speed);
+  }, TITLE_SPEED);
+}
+
+/** Has the field's fast-forward run at 8x (`fastForward`): before the page loads. */
+export async function setFastSpeed(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:speed', '8'));
+}
+
+/** Runs `f` with the field fast-forwarded (the app's own latch, at the speed `setFastSpeed` set): for a scene a spec only waits for. */
+export async function fastForward<T>(page: Page, f: () => Promise<T>): Promise<T> {
+  await page.keyboard.press('Backquote');
+  await expect(page.locator('.speed-indicator')).toHaveText('>> 8x');
+  const result = await f();
+  await page.keyboard.press('Backquote');
+  await expect(page.locator('.speed-indicator')).toBeHidden();
+  return result;
 }
 
 /**

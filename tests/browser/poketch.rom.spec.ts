@@ -9,8 +9,9 @@ import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { ReplayLine } from '@opensinnoh/core';
 import type { Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
@@ -70,6 +71,7 @@ test('svc-poketch: the device and its apps drawn from the ROM, driven like the D
     registries,
     name: 'svc-poketch.replay',
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line: ReplayLine) {
       if (line.action.type !== 'screenshot') return;
       const name = line.action.name;

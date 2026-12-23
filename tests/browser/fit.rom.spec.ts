@@ -18,9 +18,10 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { ReplayLine } from '@opensinnoh/core';
 import type { Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
-import { replayPage } from './rom-context.ts';
+import { runReplay } from './replay.ts';
+import { replayPage, restReplayPage } from './rom-context.ts';
 import { onEveryScreen } from './viewports.ts';
 import { FIT_PROBE, screenProblems } from './fit.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
@@ -44,6 +45,8 @@ test.beforeAll(async ({ browser }, info) => {
   registries ??= loadGamePacks([romSlice().pack]).registries;
   page = await replayPage(browser, info.project.use, 'menus');
 });
+
+test.afterAll(restReplayPage);
 
 // Each test starts its own game on the worker's shared page (rom-context.ts `replayPage`).
 test.beforeEach(() => {
@@ -71,6 +74,7 @@ for (const name of REPLAY_FILES) {
       name: `${name}.replay`,
       resolve: (file) => ({ name: file, text: read(file) }),
       repeat: false,
+      beforeLineAt: ['screenshot'],
       async beforeLine(line: ReplayLine) {
         if (line.action.type !== 'screenshot') return;
         const shot = line.action.name;

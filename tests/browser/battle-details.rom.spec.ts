@@ -1,9 +1,10 @@
 /** DS battle details on desktop and phone. ROM gated; DOM, draw metadata and state only, no pixel comparisons. */
 import { expect, test, type Page } from '@playwright/test';
 import type { BattleView } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');

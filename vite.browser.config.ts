@@ -29,6 +29,7 @@ export default mergeConfig(app, defineConfig({
         '__test/pack-source': 'packages/app/src/pack-source.ts',
         '__test/renderer': 'packages/render/src/renderer.ts',
         '__test/distortion': 'packages/render/src/distortion/index.ts',
+        '__test/replay': 'tests/browser/page-replay.ts',
         '__test/world': 'packages/world/src/index.ts',
         '__test/sandbox-worker': 'packages/sandbox/src/worker-engine.ts',
       },

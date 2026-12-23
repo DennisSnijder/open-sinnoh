@@ -61,6 +61,15 @@ export async function freshRomPage(browser: Browser, use: BrowserContextOptions)
   }
 }
 
+type RestingWindow = Window & { restFrames?(on: boolean): void };
+const rest = (page: Page, on: boolean): Promise<void> => page.evaluate((on) => (window as RestingWindow).restFrames!(on), on);
+
+/** Stops the shared page's drawing until a spec asks for it again: it drew 120 frames a second beside the worker's other specs. */
+export async function restReplayPage(): Promise<void> {
+  // A page that failed to open, or closed with its failed test, has nothing to rest.
+  await shared?.page.then((p) => rest(p, true)).catch(() => undefined);
+}
+
 let shared: { key: string; page: Promise<Page> } | null = null;
 
 /**
@@ -69,16 +78,32 @@ let shared: { key: string; page: Promise<Page> } | null = null;
  * as much as the tests that ran on it. Specs that pass the same `group` share the page: each of their tests starts its
  * own game (a reset, or a replay's setup lines). A worker keeps one page: asking for another group or other options
  * closes it. A failed test ends the worker, so the next test starts on a new page. Callers attach their listeners per
- * test and never close the page.
+ * test and never close the page; they let it rest (`restReplayPage`) after their tests.
  */
 export function replayPage(browser: Browser, use: BrowserContextOptions, group: string): Promise<Page> {
   const key = JSON.stringify([group, use]);
-  if (shared?.key === key) return shared.page;
+  if (shared?.key === key) {
+    const { page } = shared;
+    return page.then(async (p) => (await rest(p, false), p));
+  }
   const previous = shared?.page;
   const page = (async () => {
     // A page that failed to open has already failed its test.
     await previous?.then((p) => p.close(), () => undefined);
     const page = await (await romContext(browser, use)).newPage();
+    await page.addInitScript(() => {
+      const w = window as RestingWindow;
+      const frame = window.requestAnimationFrame.bind(window);
+      let resting = false;
+      let waiting: FrameRequestCallback[] = [];
+      window.requestAnimationFrame = (f) => (resting ? waiting.push(f) && 0 : frame(f));
+      w.restFrames = (on) => {
+        resting = on;
+        if (on) return;
+        for (const f of waiting) frame(f);
+        waiting = [];
+      };
+    });
     await resetRomDevice(page);
     await page.goto('/?replay');
     await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });

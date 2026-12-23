@@ -3,7 +3,7 @@
  * and its naming keyboard, to the field with the player in control. Nothing here is a key, a click or a tap.
  */
 import { expect, test } from '@playwright/test';
-import { fastTitle, skipSetup } from './intro.ts';
+import { fastTitle, inRealTime, skipSetup } from './intro.ts';
 import { installPads, PAD, press } from './pad.ts';
 import { seedRomImport } from './seed.ts';
 
@@ -17,8 +17,7 @@ test('the title to the field by pad alone', async ({ page }, info) => {
   await seedRomImport(page);
   await installPads(page);
   await skipSetup(page);
-  // 3 times: a pad press lasts 3 frames, which must stay under the held repeat's 8 ticks.
-  await fastTitle(page, 3);
+  await fastTitle(page);
   // Fast text: the intro is dozens of pages, each one press on a software-rendered title.
   await page.addInitScript(() => localStorage.setItem('lantern-nds:options', JSON.stringify({ textSpeed: 2 })));
   await page.goto('/');
@@ -48,11 +47,14 @@ test('the title to the field by pad alone', async ({ page }, info) => {
     const yesNo = entries > 0 && /^(yes|ja)$/i.test((await list.first().getAttribute('aria-label')) ?? (await list.first().innerText()));
     if (entries > 1 && !yesNo) {
       const cursor = () => page.locator('.intro-menu [aria-current="true"]').getAttribute('data-tap');
-      while ((await cursor()) !== `menu:${entries - 1}`) await press(page, PAD.down);
+      // In real time: a press lasts 3 frames, which on the faster clock can reach the held repeat and step over the entry.
+      await inRealTime(page, async () => {
+        while ((await cursor()) !== `menu:${entries - 1}`) await press(page, PAD.down);
+      });
     }
     await press(page, PAD.a);
     expect(await inField()).toBe(true);
-  }).toPass({ timeout: 240_000, intervals: [0] });
+  }).toPass({ timeout: 240_000, intervals: [20] });
 
   // The opening's script runs on A too, until the field is the player's.
   await expect(async () => {

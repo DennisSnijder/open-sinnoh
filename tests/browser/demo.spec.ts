@@ -104,7 +104,7 @@ test('the ROM page plays the demo: new game, the field, a save, a reload and CON
         if (await page.evaluate(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true)) await press(page, 'KeyZ');
         return false;
       },
-      { timeout: 30_000 },
+      { timeout: 30_000, intervals: [50] },
     )
     .toBe(true);
   await saveGame(page, `main:${DEMO_ID}`);
