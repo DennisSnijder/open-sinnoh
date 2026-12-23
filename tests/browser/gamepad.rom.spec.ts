@@ -35,18 +35,23 @@ test('the title to the field by pad alone', async ({ page }, info) => {
 
   // The intro's pages and questions take A; its naming keyboard takes Start (the cursor to OK), then A. Rowan's list of
   // topics comes round until its last entry says enough, so the pad moves there first.
+  // A only on what waits for it: pressed at a page that is still typing, it could land on the list that opens next.
+  const waiting = page.locator('.msg-box.waiting, .intro-block[role="button"], .intro-ball, .intro-avatar, .intro-menu [data-tap^="menu:"], [data-naming]');
+  const inField = () => page.evaluate(() => !window.openSinnohTitle && !!window.openSinnohApp);
   await expect(async () => {
+    if (await inField()) return;
+    expect(await waiting.count()).toBeGreaterThan(0);
     const naming = await page.locator('[data-naming]').count();
     if (naming) await press(page, PAD.start);
     const list = page.locator('.intro-menu [data-tap^="menu:"]');
     const entries = await list.count();
-    const yesNo = /^(yes|ja)$/i.test((await list.first().getAttribute('aria-label', { timeout: 200 }).catch(() => null)) ?? (entries ? await list.first().innerText() : ''));
+    const yesNo = entries > 0 && /^(yes|ja)$/i.test((await list.first().getAttribute('aria-label')) ?? (await list.first().innerText()));
     if (entries > 1 && !yesNo) {
       const cursor = () => page.locator('.intro-menu [aria-current="true"]').getAttribute('data-tap');
       while ((await cursor()) !== `menu:${entries - 1}`) await press(page, PAD.down);
     }
     await press(page, PAD.a);
-    expect(await page.evaluate(() => !window.openSinnohTitle && !!window.openSinnohApp)).toBe(true);
+    expect(await inField()).toBe(true);
   }).toPass({ timeout: 240_000, intervals: [0] });
 
   // The opening's script runs on A too, until the field is the player's.
