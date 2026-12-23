@@ -51,7 +51,7 @@ Hall of Fame and the credits, then on into the post-game:
   after the first visit.
 - **Johto (optional, early):** after the Hall of Fame, a boat from Canalave to New Bark Town, with your own team and
   save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); so far New Bark to
-  Violet City and Sprout Tower.
+  Violet City, its Gym and the first Johto badge, and Route 32.
 
 Still to come: the other Battle Frontier facilities, Contests, the Underground's traps and secret
 bases, Wi-Fi features (answered as "no connection"), modding tools, then HeartGold and SoulSilver. See

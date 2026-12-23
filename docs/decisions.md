@@ -1237,13 +1237,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   30 north opens after the police scene) makes that impossible in play. The naming screen shows no face for him.
 - **A battle HeartGold lets the player lose is lost as there** (J2): after the Cherrygrove rival's the party is healed and
   the scene goes on, no blackout.
-- **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (Violet's
-  south, the gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
-  closed building's warp is moved off its door (the others keep their numbers), with a note there: Violet's Gym since
-  J2. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+- **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (the
+  gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
+  closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
+  Gym and its south; Union Cave and the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+- **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
+  game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
+  a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
+  "badges" for the base (the save info, the title) leaves a page's badges out (`baseBadgeCount`).
+- **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
   (`swaps`), then raised (a swapped party lowered too) so their best stands at the band (45 with no Johto badge, +2 a
-  badge to 60), the others keeping their distance below; wild tables of its namespace from the band − 5, each kind keeping its spread. Prize
+  badge to 60; a Gym Leader `above` it: Falkner by 5), the others keeping their distance below; wild tables of its namespace from the band − 5, each kind keeping its spread. Prize
   money follows the levels. Without the record nothing changes: Platinum's battles never read it.
 
 ## Testing

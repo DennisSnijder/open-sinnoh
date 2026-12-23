@@ -513,6 +513,36 @@ import came with merge 2, below):*
   Johto's mart stock changing with the badge, the egg hatching in the party;
 - a browser spec of the card's Johto page in both drawings.
 
+*As built* (the `johto` pack at 0.3.0; no import version moved, so nobody imports again):
+- **Violet Gym** plays as decoded. Its elevator is Platinum's platform lift (`platform-lift.ts`, lift 9: 16 units a tick,
+  always down on arrival); HeartGold's Gym guide stands on the plate until Sprout Tower is climbed. Falkner is
+  `FALKNER_2`, his best 5 above the band (`levelRules.above`: 50 with no Johto badge); Abe and Rod stand at it. TM51
+  comes by the scene.
+- **The badge** is `hgss:BADGE_ZEPHYR` in `state.badges`. The card's badge case opens on Platinum's eight; a button (or
+  left and right) turns it to a page of the expansion's (`badgeCases`, the pack's record `johto:BADGES`), there only once
+  one of its badges is got. The page is eight named slots of our own drawing: HeartGold's badge art is not in the add-on.
+  The card has one drawing, used with both menu styles. The save info, the title's CONTINUE and the save window count the
+  base's badges only (`baseBadgeCount`).
+- **The mart** needed nothing new: the common stock follows Johto's badges (4 rows with none, 10 with the first).
+- **Elm's calls** outside the Gym are the pack's (they ring the Pokétch); his aide gives the Egg by HeartGold's scene. It
+  is Platinum's Egg (`give_togepi_egg`: a Togepi with Extrasensory in its last move) and hatches by Platinum's rules.
+  Elm gives the Everstone once the Togepi leads the party: he looks at the party when talked to, since the call
+  HeartGold makes at the hatching is not made. An Egg hatched in Johto is no story of Sinnoh's Egg Club on TV.
+- **Route 32** plays as decoded: its man lets a trainer with the badge and the Egg pass (Miracle Seed), the Center has the
+  Old Rod and the blackout spawn. Liz and Ralph use their third parties. No trainer asks for a phone number.
+- **Edges now:** Violet's south and the Gym's note are gone. New: Union Cave's mouth, and in the Ruins of Alph the
+  chambers and the hall, the Research Center (its doorstep holds HeartGold's Arceus event, which is replaced), the Route
+  36 gatehouse and the cave's back door. Still there: the Route 46 and 36 gatehouses and Dark Cave's far side.
+- **Engine:** a following Pokémon a scene sent away is saved as a load brings it back; a door without clips opens with
+  its sound and logs `door:no-clip` (Violet Gym's, whose texture animation the importer does not read).
+- **Tests.** `tests/integration/johto-falkner.rom.test.ts`: `j3-falkner` (from `j2-errand`'s end), `j3-hatch` and
+  `j3-blackout` (Route 32's Center), twice on seeds 1–3 with save round trips; the card; the mart's stock; Falkner's
+  levels; J2 saves from Sprout Tower and six other places, and a J1 save through the errand to the badge; the talk sweep
+  of J3's zones before and after the badge. The stubs on the path are J1's and `door:no-clip`. The browser spec adds the
+  Gym's elevator, Route 32, the Ruins and the card's Johto page in both menu styles.
+- **Left:** the Gym door's animation and the badge art (both need an import bump: take them with J4's); Elm's call at the
+  hatching.
+
 ### J4. Azalea and Ilex Forest (large, ~14 days)
 
 **Scope:**
