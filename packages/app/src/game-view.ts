@@ -24,6 +24,7 @@ import { setPlaying } from './update-toast.ts';
 import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import { toggleMod, type PackSource } from './pack-source.ts';
+import { JOHTO, storeJohto } from './johto.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
 import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
 import { storageRefused } from './store.ts';
@@ -70,7 +71,7 @@ export interface GameOptions {
   /**
    * OPTIONS > DATA's imported-game actions; null in fixture mode (no re-import/delete). `reimport` goes to the ROM
    * page (the crash screen's button); `importRom` imports the chosen file (`addon`: the HGSS follower add-on) and
-   * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD NOW; `addon` is the add-on's ROM name, or null when none.
+   * offers Start playing when it is done (the ROM page's session); `addAddon` is the setup's ADD HEARTGOLD; `addon` is the add-on's ROM name, or null when none.
    */
   imported: { reimport(): void; importRom(file: File, addon: boolean): void; remove(): Promise<void>; addon: string | null; removeAddon(): Promise<void>; addAddon(file: File): void } | null;
   /** The demo (main.ts `?demo`): OPTIONS > DATA's way to the ROM page, for the player's own game. */
@@ -1157,6 +1158,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         const lacks = on ? await addonProblem(source, mods, id) : null;
         if (lacks) throw new Error(S.game.modKept(true, name, lacks));
         const result = await setMods(toggleMod(mods, id, on), (why) => S.game.modKept(on, name, why));
+        if (id === JOHTO) storeJohto(on);
         await refreshMods();
         const text = S.game.modToggled(on, name, result);
         // The restart closes the OPTIONS app that asked.
@@ -1275,11 +1277,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (saved !== undefined) {
       try {
         // Only the info panel is read here; Continue loads (and fully validates) the save.
+        // An early save has no list of species seen yet (Continue migrates it).
         const s = (saveFromJson(saved) as { state?: Partial<GameState> } | null)?.state;
-        if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean' || !Array.isArray(s.pokedex.seen))
+        if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean')
           throw new Error('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
-        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: baseBadgeCount(s.badges, session.game.registries), pokedex: s.pokedex.obtained ? s.pokedex.seen.length : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
+        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: baseBadgeCount(s.badges, session.game.registries), pokedex: s.pokedex.obtained ? ((s.pokedex.seen as readonly unknown[] | undefined)?.length ?? 0) : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
         saveProblem = S.game.saveUnreadable((e as Error).message);
       }

@@ -20,6 +20,7 @@ import { townMap } from './town-map.ts';
 import { rowanIntro } from './rowan-intro.ts';
 import { moveReminder } from './move-reminder.ts';
 import { trade } from './trade.ts';
+import { mail, mailbox } from './mail.ts';
 import { easyChat, mysteryGift } from './mystery-gift.ts';
 import { itemWheel } from './item-wheel.ts';
 import { poffinCase, poffinCooking, poffinFeed } from './poffin.ts';
@@ -178,6 +179,10 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
       return { kind: 'scene', root: trade(d, v) };
     case 'easy-chat':
       return { kind: 'sheet', root: easyChat(d, v) };
+    case 'mail':
+      return { kind: 'sheet', root: mail(d, v) };
+    case 'mailbox':
+      return { kind: 'mart', root: mailbox(d, v) };
     case 'mystery-gift':
       return { kind: 'sheet', root: mysteryGift(d, v) };
     case 'item-wheel':

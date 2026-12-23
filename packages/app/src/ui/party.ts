@@ -63,6 +63,7 @@ const MENU = { x: 19, bottom: 23, width: 12 };
 export const STATUS_CELLS: Record<Exclude<PartySlotView['status'], 'none'>, number> = { paralysis: 1, freeze: 2, sleep: 3, poison: 4, toxic: 4, burn: 5, fainted: 6 };
 /** party/held cells: held item, mail, ball capsule. */
 const HELD_ITEM = 0;
+const HELD_MAIL = 1;
 const HELD_CAPSULE = 2;
 
 /** A sprite: the sheet's cell drawn with its origin at (x, y) of the parent's DS px; null without the sheet. */
@@ -116,8 +117,9 @@ function slot(d: DrawContext, v: PartyView, i: number, m: PartySlotView, x: numb
   const anim = m.egg ? ICON_ANIM.hpMax : m.status === 'fainted' ? ICON_ANIM.fainted : m.status !== 'none' ? ICON_ANIM.statused : { max: ICON_ANIM.hpMax, green: ICON_ANIM.hpGreen, yellow: ICON_ANIM.hpYellow, red: ICON_ANIM.hpRed }[hpColor(m.hp, m.maxHp)];
   parts.push(at(el('span', 'party-icon', d.art.pokemonIcon(m.species, m.form, anim, m.egg)), ICON.x - 16, ICON.y - 16, 32, 32));
   if (m.heldItem) {
-    const held = sprite(d, 'party/held', HELD_ITEM, HELD.x, HELD.y, 'held-item') ?? at(el('span', 'held-item css'), HELD.x, HELD.y, 8, 8);
-    held.title = d.registries.items.get(m.heldItem)?.name ?? '';
+    const rec = d.registries.items.get(m.heldItem);
+    const held = sprite(d, 'party/held', rec?.pocket === 'mail' ? HELD_MAIL : HELD_ITEM, HELD.x, HELD.y, 'held-item') ?? at(el('span', 'held-item css'), HELD.x, HELD.y, 8, 8);
+    held.title = rec?.name ?? '';
     parts.push(held);
   }
   // PartyMenu_AlignMemberBallSeal: the Ball Capsule marker 8 px right of the held item's place.

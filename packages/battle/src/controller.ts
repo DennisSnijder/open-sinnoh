@@ -2350,7 +2350,14 @@ class BattleController implements Battle {
     return this.recordName('abilities', 'ABILITY_', simName.replace(/^ability: /, ''));
   }
 
-  private itemName(simName: string): string {
+  private itemName(simName: string, holder?: Side): string {
+    // The sim has one Mail for every stationery: its holder's names it.
+    if (toID(simName) === 'mail') {
+      const mails = (holder ? [holder] : this.battlers).map((b) => (b.mon.heldItem ? this.deps.registries.items.get(b.mon.heldItem) : undefined));
+      const mail = mails.find((i) => i?.pocket === 'mail');
+      if (!mail) throw new Error('battle: no battler holds the Mail the sim names');
+      return mail.name;
+    }
     return this.recordName('items', 'ITEM_', simName.replace(/^item: /, ''));
   }
 
@@ -2538,7 +2545,7 @@ class BattleController implements Battle {
       else this.stub(parts, 'held item line not shown yet');
       return;
     }
-    if (from === 'move: Knock Off') yield* this.say(this.text.get('PokemonKnockedOffPokemonsItem', [this.ofSide(parts).view.name, n, this.itemName(b)], this.pair(this.ofSide(parts), t)));
+    if (from === 'move: Knock Off') yield* this.say(this.text.get('PokemonKnockedOffPokemonsItem', [this.ofSide(parts).view.name, n, this.itemName(b, t)], this.pair(this.ofSide(parts), t)));
     else if (from === 'stealeat') yield* sided(this.ofSide(parts), 'PokemonStoleAndAteItsFoesItem', [this.ofSide(parts).view.name, this.itemName(b)]);
     else if (from === 'move: Fling') yield* sided(t, 'PokemonFlungItsItem', [n, this.itemName(b)]);
     else if (parts.includes('[weaken]')) yield* this.say(this.text.get('TheItemWeakenedMovesPower', [this.itemName(b), this.lastMove!.name]));

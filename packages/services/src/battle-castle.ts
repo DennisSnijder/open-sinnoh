@@ -282,6 +282,7 @@ export class BattleCastle {
     this.players = field.slice(0, castlePartySize(this.challengeType)).map((m) => {
       const mon = structuredClone(m);
       mon.heldItem = null;
+      delete mon.mail;
       if (mon.level > CASTLE.maxLevel) setLevel(dex, mon, CASTLE.maxLevel);
       return mon;
     });

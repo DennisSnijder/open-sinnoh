@@ -86,6 +86,19 @@ test.describe('options', () => {
     }
   });
 
+  test('an arrow key on a focused value moves it by one', async ({ page }) => {
+    await optionsFromTitle(page);
+    const values = board(page).locator('[data-setting="textSpeed"] .options-value');
+    const chosen = () => values.evaluateAll((all) => all.findIndex((b) => b.getAttribute('aria-pressed') === 'true'));
+    for (const [from, key, to] of [[1, 'ArrowRight', 2], [2, 'ArrowLeft', 1], [1, 'ArrowLeft', 0]] as const) {
+      await values.nth(from).focus();
+      await expect(board(page).locator('[data-setting="textSpeed"]')).toHaveClass(/is-cursor/);
+      expect(await chosen()).toBe(from);
+      await page.keyboard.press(key);
+      await expect.poll(chosen).toBe(to);
+    }
+  });
+
   test('Options with a binding waiting and a question open are clean too', async ({ page }) => {
     test.setTimeout(120_000);
     await optionsFromTitle(page);
@@ -189,7 +202,7 @@ test('the setup, the ROM page, the crash screen and the gallery are clean', asyn
     await settled(p);
     await expectClean(p, undefined, `rom page setup (${colorScheme})`);
     await importDone(p, 0);
-    await p.locator('#wizard .os-choice', { hasText: 'Skip' }).click();
+    await p.locator('#wizard .os-choice', { hasText: "Don't allow" }).click();
     await expect(p.locator('#start-playing')).not.toHaveAttribute('aria-disabled');
     await settled(p);
     await expectClean(p, undefined, `rom page ready (${colorScheme})`);

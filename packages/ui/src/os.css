@@ -340,10 +340,16 @@
 .os-file.drop .os-ico { color: var(--os-ink); margin-bottom: 4px; }
 .os-file.drop .fl { font: 500 20px/24px var(--os-font-px); }
 .os-file.drop .fh { color: var(--os-muted); font-size: 12px; line-height: 16px; }
+/* The primary pick: the label is the window's title question, and the words are on the teal button face; the box is the control, so a press anywhere in it drops the face a dot. */
+.os-file.drop:has(.fa) .fl { font-size: 32px; line-height: 40px; text-wrap: balance; }
+.os-file.drop .fa { margin: 8px 0 4px; }
+@container os-screen (max-width: 480px) { .os-file.drop:has(.fa) .fl { font-size: 24px; line-height: 32px; } }
+.os-file.drop:active .fa { transform: translateY(2px); border-image-source: var(--os-ctl-primary-down); }
 .os-file.drop.over { background-color: var(--os-sel); }
 @media (hover: hover) { .os-file.drop:hover { background-color: var(--os-face-alt); } }
 .os-file.quiet { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px; font: 500 20px/24px var(--os-font-px); border-style: solid; border-color: transparent; border-width: 4px; border-image: var(--os-ctl) 2 fill / 4px / 0 stretch; }
 @media (hover: hover) { .os-file.quiet:hover { border-image-source: var(--os-ctl-hover); } }
+.os-file.quiet.over { border-image-source: var(--os-ctl-hover); }
 :root[data-pad-focus] .os-file:has(input:focus), .os-file:has(input:focus-visible) { outline: 2px solid var(--os-accent); outline-offset: 2px; }
 [data-density="touch"] .os-file.quiet { min-height: 44px; padding: 0 16px; }
 

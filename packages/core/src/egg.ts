@@ -31,7 +31,7 @@ import {
 
 /** Decomp NUM_DAYCARE_MONS. */
 export const DAYCARE_SLOTS = 2;
-/** One daycare slot (decomp DaycareMon; mail is not modelled): the Pokémon and the steps it walked. */
+/** One daycare slot (decomp DaycareMon; its mail stays on the Pokémon): the Pokémon and the steps it walked. */
 export interface DaycareMon {
   mon: Pokemon;
   /** u32 steps since the deposit; exp 1 per step on withdrawal. */

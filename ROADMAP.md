@@ -112,7 +112,7 @@ Sprout Tower to its top. A J1 save goes on into it.
 trainer card's case beside Platinum's eight; marts and levels that follow Johto's badges; the Togepi Egg, which hatches in
 the party; Route 32 to its Pokémon Center and the Ruins of Alph outside. J1 and J2 saves go on into it.
 
-**HeartGold/SoulSilver add-on.** An optional second import adds the HGSS follower set for Platinum's following
+**HeartGold add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
 
 **Tests in every language.** The ROM replays wait on the game (`advance message`, `advance text`) instead of counting

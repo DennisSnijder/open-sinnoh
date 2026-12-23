@@ -6,6 +6,7 @@
 import { PARTY_SIZE, type Id, type Pokemon } from '@opensinnoh/core';
 import { BOX_SIZE, DEFAULT_WALLPAPERS, EXTRA_WALLPAPERS, giveItem, type GameState, type Registries } from '@opensinnoh/contracts';
 import { boxHeldItemChanged, setShayminForm, SHAYMIN_SKY, isSpecies, SPECIES } from './forms.ts';
+import { isMail } from './mail.ts';
 
 /** Decomp BoxPokemon_SetShayminForm(…, SHAYMIN_FORM_LAND) on every store into a box. */
 function storedInBox(registries: Registries, mon: Pokemon): void {
@@ -62,10 +63,9 @@ export function isLastBattler(state: GameState, partySlot: number): boolean {
 /** `mail` and `capsule`: a party Pokémon holding Mail or with a Ball Capsule cannot go into a box (BoxAppMan_IsPreviewedMonHoldingMailOrHasBallCapsule). */
 export type StorageRefusal = 'party-full' | 'box-full' | 'last-mon' | 'mail' | 'capsule';
 
-const holdsMail = (registries: Registries, mon: Pokemon) => !!mon.heldItem && registries.items.get(mon.heldItem)!.pocket === 'mail';
 /** Decomp BoxAppMan_IsPreviewedMonHoldingMailOrHasBallCapsule: what keeps a party Pokémon out of the boxes. */
 function boxRefusal(registries: Registries, mon: Pokemon): 'mail' | 'capsule' | null {
-  if (holdsMail(registries, mon)) return 'mail';
+  if (isMail(registries, mon.heldItem)) return 'mail';
   return mon.capsule ? 'capsule' : null;
 }
 
@@ -151,7 +151,7 @@ export function releaseRefusal(state: GameState, registries: Registries, at: Mon
   const mon = monAt(state, at);
   if (!mon) throw new Error(`storage: nothing to release at ${JSON.stringify(at)}`);
   if (mon.isEgg) return 'egg';
-  if (holdsMail(registries, mon)) return 'mail';
+  if (isMail(registries, mon.heldItem)) return 'mail';
   if (mon.capsule) return 'capsule';
   if (at.area === 'party' && canBattle(mon) && isLastBattler(state, at.slot)) return 'last-mon';
   return null;
@@ -188,11 +188,12 @@ export function setMarkings(state: GameState, at: MonPlace, markings: number): v
   mon.markings = markings;
 }
 
-/** MOVE ITEMS: takes a Pokémon's held item into the hand (returns it), or null when it holds none; Arceus and Giratina follow (forms.ts). */
+/** MOVE ITEMS: takes a Pokémon's held item into the hand (returns it), or null when it holds none; Arceus and Giratina follow (forms.ts). Written Mail stays on. */
 export function takeItemFrom(state: GameState, registries: Registries, at: MonPlace): Id | null {
   const mon = monAt(state, at);
   if (!mon) throw new Error(`storage: no Pokémon at ${JSON.stringify(at)}`);
   const held = mon.heldItem;
+  if (mon.mail) throw new Error('storage: Mail cannot be taken');
   mon.heldItem = null;
   boxHeldItemChanged(registries, mon);
   return held;
@@ -203,6 +204,7 @@ export function giveItemTo(state: GameState, registries: Registries, at: MonPlac
   const mon = monAt(state, at);
   if (!mon || mon.isEgg) throw new Error(`storage: cannot give an item at ${JSON.stringify(at)}`);
   const held = mon.heldItem;
+  if (mon.mail) throw new Error('storage: Mail cannot be taken');
   mon.heldItem = item;
   boxHeldItemChanged(registries, mon);
   return held;

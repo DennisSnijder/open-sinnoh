@@ -1,7 +1,7 @@
 # Mystery Gift unlocked as on the DS (docs/decisions.md "Mystery Gift with gift codes"): Jubilife TV 3F's
 # questionnaire (decomp JubilifeTV3F_GymGuide2). YES, then the Easy Chat word picker twice (choose_two_custom_message_words):
-# EVERYONE HAPPY (PEOPLE, FEELINGS), then WI-FI CONNECTION (UNION, twice). The wallpaper passwords are not checked
-# (get_wallpaper_from_custom_message_words stays a stub: no wallpaper), so check_is_mystery_gift_phrase compares with
+# EVERYONE HAPPY (PEOPLE, FEELINGS), then WI-FI CONNECTION (UNION, twice). The wallpaper passwords are checked first
+# (get_wallpaper_from_custom_message_words: these words are none), then check_is_mystery_gift_phrase compares with
 # the ROM's own phrase and unlock_mystery_gift sets the save's flag (`mysteryGift.unlocked`). A wrong answer first
 # (EVERYONE HAPPY, HAPPY EVERYONE): thanks, nothing unlocked.
 party 0 platinum:SPECIES_TURTWIG 10 platinum:MOVE_TACKLE

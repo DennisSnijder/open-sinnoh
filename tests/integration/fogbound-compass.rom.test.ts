@@ -50,7 +50,8 @@ warp ${zone.includes(':') ? zone : `${MOD}:${zone}`} ${x} ${z} up
 until idle`;
 const verses = ['DUSK', 'NOON', 'DAWN'].map((v) => `set flag ${MOD}:FLAG_VERSE_${v} true`);
 
-describe.skipIf(!romPath)('the Mist Compass (OPENSINNOH_NDS_ROM)', () => {
+// Each walks a whole area twice over (the replay and its round trip): over the usual minute on a busy machine.
+describe.skipIf(!romPath)('the Mist Compass (OPENSINNOH_NDS_ROM)', { timeout: 180_000 }, () => {
   let base: PackData;
   const modDir = join(import.meta.dirname, `../../packs/${MOD}`);
   const mod = readPackFolder((p) => (existsSync(join(modDir, p)) ? readFileSync(join(modDir, p), 'utf8') : undefined), `packs/${MOD}`);

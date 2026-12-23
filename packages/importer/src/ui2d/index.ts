@@ -51,6 +51,7 @@ export { importTrapArt, importUndergroundArt, miningObjectCell } from './undergr
 export { accessoryPictures } from './contests.ts';
 export { importSlotArt } from './slots.ts';
 export { importScratchOffArt } from './scratch-off.ts';
+export { importMailArt, MAIL_PATH } from './mail.ts';
 
 /** Code tables the 2D import reads, each verified by SHA1. */
 const TABLES = {

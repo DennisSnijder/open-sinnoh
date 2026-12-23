@@ -51,6 +51,7 @@ import { undergroundHandlers } from './underground-ops.ts';
 import { appearanceHandlers } from './appearance-ops.ts';
 import { mysteryGiftHandlers } from './mystery-gift-ops.ts';
 import { hofHandlers } from './hof-ops.ts';
+import { accessoryShopHandlers } from './accessory-shop-ops.ts';
 import { rankingsHandlers } from './rankings-ops.ts';
 import { villaHandlers } from './villa-ops.ts';
 import { journalHandlers } from './journal-ops.ts';
@@ -1167,6 +1168,7 @@ export class Runner implements ScriptRunner {
       ...journalHandlers(this),
       ...tvHandlers(this),
       ...rankingsHandlers(this),
+      ...accessoryShopHandlers(this),
       ...hgssHandlers(this),
       ...npcHandlers(this),
       ...townFieldHandlers(this),

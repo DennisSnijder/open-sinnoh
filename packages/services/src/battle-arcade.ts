@@ -295,6 +295,7 @@ export class BattleArcade {
     this.players = field.slice(0, castlePartySize(this.challengeType)).map((m) => {
       const mon = structuredClone(m);
       mon.heldItem = null;
+      delete mon.mail;
       if (mon.level > ARCADE.maxLevel) setLevel(dex, mon, ARCADE.maxLevel);
       return mon;
     });

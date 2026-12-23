@@ -5,8 +5,8 @@
  * Labels in capitals follow the DS's Options style (options-screen.ts shows them in sentence case).
  */
 
-/** An add-on by its id, as a sentence names it (the HeartGold/SoulSilver asset pack, importer `HGSS_PACK`). */
-const addonName = (id: string) => (id === 'hgss' ? 'the HeartGold/SoulSilver asset pack' : `the add-on ${id}`);
+/** An add-on by its id, as a sentence names it (the pack of the player's HeartGold ROM, importer `HGSS_PACK`). */
+const addonName = (id: string) => (id === 'hgss' ? 'the HeartGold asset pack' : `the add-on ${id}`);
 
 export const EN = {
   /** The decimal separator in sizes (1.5 MB). */
@@ -17,37 +17,34 @@ export const EN = {
     kicker: 'Playable in your browser',
     pitch: 'Pokémon Platinum, rebuilt from the ground up.',
     runs: 'Runs right in your browser. No emulator, no download.',
-    tagline: 'Your ROM stays yours: it is read on this device. Nothing is uploaded.',
-    rail: ['Your ROM', 'Setup', 'Play'] as [string, string, string],
-    railLabel: 'Getting started',
-    /** The picker's line: `b` marks a game's name, `code` the file type. */
-    need: <T>(b: (s: string) => T, code: (s: string) => T): (T | string)[] => ['You need ', b('Pokémon Platinum'), ' (US, European English or German) as an ', code('.nds'), ' file, made from your own cartridge.'],
-    choose: 'Choose your Platinum ROM',
+    choose: 'Add your Pokémon Platinum ROM',
+    chooseAgain: 'Add your Pokémon Platinum ROM again',
+    chooseFile: 'Choose file',
+    /** Which file, under the picker: `code` marks the file type. */
+    need: <T>(code: (s: string) => T): (T | string)[] => ['The US, European English or German version, as an ', code('.nds'), ' file made from your own cartridge.'],
+    private: 'Your ROM is read on this device. Nothing is uploaded.',
     dropHint: 'or drop it anywhere on this page',
     install: 'Install the app',
     installWhy: 'Install OpenSinnoh to play full screen and offline.',
     playDemo: 'Play the demo',
     demoWhy: 'No game at hand? Try a short original adventure made for OpenSinnoh. It needs no ROM.',
-    pickerLabel: 'Choose your ROM',
+    pickerLabel: 'Pokémon Platinum',
     readingFile: 'Reading file…',
-    importing: 'Importing',
-    addonGames: 'HeartGold or SoulSilver',
+    platinum: 'Pokémon Platinum',
+    heartgold: 'Pokémon HeartGold',
     stillImporting: 'Your game is still importing.',
-    addonStillImporting: 'HeartGold or SoulSilver is still importing.',
+    addonStillImporting: 'HeartGold is still importing.',
     settingUp: 'Setting up your game',
     yourGame: 'Your game',
+    readyToPlay: 'Ready to play',
     legal: 'Unofficial fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.',
     reportsOff: 'Error reports are off until you allow them.',
     startPlaying: 'Start playing',
     sha1: ' SHA-1 of your file: ',
     tryAgain: ' Choose another file to try again.',
     fileUnusable: 'That file could not be used.',
-    chooseAnother: 'Choose another file',
-    ready: 'Ready',
-    imported: 'Pokémon Platinum is imported.',
-    importedHeartGold: 'Pokémon HeartGold is imported.',
-    added: 'Added',
-    addonUnusable: 'That HeartGold or SoulSilver file could not be used.',
+    imported: 'Imported',
+    addonUnusable: 'That file could not be used for Johto.',
     addLater: ' You can still play, and add it later in Options.',
     gameReady: 'Your game is ready.',
     tooSmall: (bytes: number) => `This file is too small to be a DS ROM (${bytes} bytes).`,
@@ -56,9 +53,9 @@ export const EN = {
     notSupported: (code: string, names: string) => `This ROM is not supported${code}. Supported: ${names}. Only an unmodified dump with a matching SHA-1 works.`,
     verifying: 'Verifying ROM (SHA-1)',
     saving: 'Saving to browser storage',
-    notHgss: (names: string) => `This is not a supported HeartGold or SoulSilver ROM. The HeartGold/SoulSilver asset pack needs ${names}, an unmodified dump with a matching SHA-1.`,
-    or: ' or ',
-    soulSilverNotBase: (name: string) => `${name} cannot be played yet: only HeartGold can. It can still add every Pokémon's following sprites to Platinum, in Options › Data.`,
+    notHeartGold: (name: string) => `This is not a supported HeartGold ROM. Johto needs ${name}, an unmodified dump with a matching SHA-1.`,
+    soulSilver: 'This is Pokémon SoulSilver, which is not supported. The game needs Pokémon Platinum, and Johto needs Pokémon HeartGold.',
+    platinumForJohto: 'This is Pokémon Platinum, which you already added. Johto needs Pokémon HeartGold.',
     chooseGame: 'Choose your game',
     chooseGameWhy: 'More than one game is imported on this device. Each keeps its own saves.',
     quota: 'The browser ran out of storage space during the import. Free some space on your device, then choose the file again.',
@@ -70,16 +67,15 @@ export const EN = {
     oldDataHeading: 'The old game data is still stored',
     oldDataStuck: "The browser would not remove the previous version's game data, and the new import needs that room. Your save is stored apart and stays safe. Free some space on your device, then choose the file again. Your browser's settings can also remove other websites' data; keep OpenSinnoh's, which holds your save.",
     notEnoughStorage: 'Not enough storage',
-    addedNeedPlatinum: (name: string) => `Added ${name}: every Pokémon can follow you. Now choose your Pokémon Platinum ROM.`,
+    wentToJohto: 'That is your HeartGold ROM, so it goes to Johto. Now add Pokémon Platinum, the game itself.',
+    wentToGame: 'That is your Platinum ROM, so it is imported as your game. HeartGold can still go here.',
     waitingForPlatinum: 'Waiting for Pokémon Platinum to finish.',
-    addonDone: (name: string) => `${name} is added. Every Pokémon can follow you.`,
-    addonPresent: (name: string) => `${name} is added: every Pokémon can follow you.`,
-    dropOne: 'Drop exactly one ROM file.',
+    waitingForHeartGold: 'Waiting for Pokémon HeartGold to finish.',
+    dropOne: 'Drop one Platinum ROM, with one HeartGold ROM if you have it.',
     saveSafe: "Don't worry, your save is safe.",
     reimportUpdated: 'We need to re-import your ROM for the updated engine.',
     reimport: 'We need to re-import your ROM.',
     partMissing: (detail: string) => `Part of the imported game is missing (${detail}).`,
-    addonUpdated: 'The HeartGold/SoulSilver asset pack was updated. Add your HeartGold or SoulSilver ROM again in Options to use it.',
     couldNotStart: 'OpenSinnoh could not start',
     padNote: "The file dialog is your system's, so it can need a mouse, keyboard or touch screen. Your controller works for everything after it.",
     padRefused: 'Your controller cannot open the file dialog here.',
@@ -87,6 +83,22 @@ export const EN = {
     confirmWith: (button: string) => `Confirm with ${button}.`,
     /** What the player sees when the browser refuses the file dialog (the ROM page has its own, longer one). */
     dialogRefused: 'This browser opens the file dialog only for a key press, click or tap: press Enter, click or tap this button.',
+  },
+
+  /** The ROM page's second place: HeartGold, for Johto. `b` marks a game's name. */
+  johto: {
+    optional: 'Optional',
+    title: 'Sail on to Johto',
+    offer: <T>(b: (s: string) => T): (T | string)[] => ['Have ', b('Pokémon HeartGold'), ' too? Add it, and after the Hall of Fame a boat takes you and your team to Johto. It also lets every Pokémon follow you.'],
+    facts: 'US version. Johto is new and still growing. About 85 MB and 20 seconds more.',
+    /** While the game imports: the same offer, in a line. */
+    short: 'Optional. With your HeartGold ROM, a boat waits after the Hall of Fame.',
+    again: 'This version of OpenSinnoh needs your HeartGold ROM once more.',
+    add: 'Add HeartGold',
+    added: 'HeartGold is added',
+    on: "Johto is on. After the Hall of Fame, talk to the sailor on Canalave City's dock. You can turn it off in Options › Data.",
+    off: 'Every Pokémon can follow you. Johto is off: turn it on to sail there after the Hall of Fame.',
+    turnOn: 'Turn on Johto',
   },
 
   /** index.html's static parts (main.ts sets them at boot). */
@@ -225,9 +237,10 @@ export const EN = {
     setupHeading: { tab: 'Welcome to OpenSinnoh', lead: 'A few quick choices for this device. You can change them anytime in Options.' },
     newGameHeading: { tab: 'New game', lead: 'A choice for this new game.' },
     question: (step: number, steps: number) => `Question ${step} of ${steps}`,
-    allSet: 'All set',
+    /** The ROM page's setup: the choices that have a usual answer, together. */
+    yourWay: 'Set it up your way',
     changeLater: 'You can change these anytime in Options.',
-    chooseAddon: 'Choose HeartGold or SoulSilver',
+    speedSample: 'Messages appear at this speed.',
   },
 
   /** The setup's questions (title/setup-questions.ts): an answer's index is the stored choice. */
@@ -241,10 +254,10 @@ export const EN = {
       ],
     },
     addon: {
-      title: 'Add HeartGold or SoulSilver?',
-      text: 'Optional. With your own HeartGold or SoulSilver (US) ROM, every Pokémon can follow you, not only the 24 that Platinum draws walking.',
+      title: 'Sail on to Johto?',
+      text: 'Optional. With your own Pokémon HeartGold ROM (US), a boat to Johto waits after the Hall of Fame, and every Pokémon can follow you.',
       entries: [
-        { label: 'Add now', description: 'Choose the .nds file. Nothing is uploaded.' },
+        { label: 'Add HeartGold', description: 'Choose the .nds file. Nothing is uploaded.' },
         { label: 'Skip', description: 'You can add it later in Options.' },
       ],
     },
@@ -419,12 +432,12 @@ export const EN = {
     reimport: 'ROM IMPORT',
     chooseRom: 'CHOOSE ROM',
     reimportText: 'Imports your Platinum ROM again.\nYour saves are kept.',
-    addon: 'HGSS ASSETS',
+    addon: 'HeartGold ROM',
     remove: 'REMOVE',
     add: 'ADD',
-    addonOn: (game: string) => `Every Pokémon follows with art from\n${game}.`,
-    addonOff: 'Add HeartGold or SoulSilver: every Pokémon\nfollows you, and mods can use its art.',
-    addonConfirm: 'Remove the HeartGold/SoulSilver asset pack from this browser? Mods that need it turn off. Your saves are kept.',
+    addonOn: (johto: boolean): string => (johto ? 'HeartGold is added: Johto is on, and\nevery Pokémon can follow you.' : 'HeartGold is added: every Pokémon can\nfollow you. Turn on Johto under Mods.'),
+    addonOff: 'Adds your HeartGold ROM: Johto after the\nHall of Fame, and every Pokémon can follow.',
+    addonConfirm: 'Remove HeartGold from this browser? Johto and the mods that need it turn off. Your saves are kept, but one that uses them needs HeartGold again.',
     deleteRom: 'DELETE ROM',
     delete: 'DELETE',
     deleteRomText: 'Deletes the imported game from this\nbrowser. Your saves are kept.',
@@ -454,7 +467,7 @@ export const EN = {
       need.have !== null
         ? `Needs ${addonName(need.id)} ${need.range} (this one\nis ${need.have}): look for a newer mod version.`
         : need.id === 'hgss'
-          ? 'Needs the HeartGold/SoulSilver asset pack.\nAdd it under Game data › HGSS assets.'
+          ? 'Needs the HeartGold asset pack.\nAdd it under Game data › HeartGold ROM.'
           : `Needs ${addonName(need.id)}, which\nthis game does not have.`,
   },
 
@@ -469,9 +482,9 @@ export const EN = {
     needsAddon: (name: string, need: { id: string; range: string; have: string | null }) =>
       need.have !== null
         ? `${name} needs ${addonName(need.id)} ${need.range}, and this game has ${need.have}. Look for a version of the mod made for it.`
-        : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › DATA › HGSS assets, from your own HeartGold or SoulSilver ROM.' : ''}`,
+        : `${name} needs ${addonName(need.id)}, which this game does not have yet.${need.id === 'hgss' ? ' Add it under Options › DATA › HeartGold ROM.' : ''}`,
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
-    leftOffAddon: (names: string, addon: string) => `The game opened without ${names}: it needs ${addon}. Add it again under Options › DATA › HGSS assets, then turn the mod on.`,
+    leftOffAddon: (names: string, addon: string) => `The game opened without ${names}: it needs ${addon}. Add it again under Options › DATA › HeartGold ROM, and turn the mod on there if it is still off.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
     /** A dev server serves a mod with the installed one's id: its copy is the one listed and played while it runs. */
     devServed: (name: string) => `While the dev server serves ${name}, its copy is the one listed here and played.`,
@@ -571,6 +584,9 @@ export const EN = {
     capsule: (n: number) => `Capsule ${n}`,
     pocket: (prev: boolean): string => (prev ? 'Previous pocket' : 'Next pocket'),
     scroll: (up: boolean): string => (up ? 'Scroll up' : 'Scroll down'),
+    mailLine: (n: number): string => `Line ${n}, empty`,
+    mailClose: 'Close the letter',
+    sentence: (next: boolean): string => (next ? 'Next sentence' : 'Previous sentence'),
     ballButton: 'The button on the Poké Ball',
     boy: 'Boy',
     girl: 'Girl',

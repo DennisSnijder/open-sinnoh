@@ -19,7 +19,7 @@ const EVENTS = [
 ];
 
 /** A trainer score event: its decomp name without `TRAINER_SCORE_EVENT_`, or its number (script operands). */
-export type ScoreEvent = 'BERRY_HARVESTED' | 'TV_INTERVIEW_GIVEN' | 'SIGNED_TRAINER_CARD' | 'WON_WILD_BATTLE' | 'CAPTURED_REGIONAL_MON' | 'CAPTURED_NATIONAL_MON' | 'WON_TRAINER_BATTLE' | 'CAUGHT_SPECIES' | 'BADGE_EARNED' | number;
+export type ScoreEvent = 'BERRY_HARVESTED' | 'MAIL_WRITTEN' | 'TV_INTERVIEW_GIVEN' | 'SIGNED_TRAINER_CARD' | 'WON_WILD_BATTLE' | 'CAPTURED_REGIONAL_MON' | 'CAPTURED_NATIONAL_MON' | 'WON_TRAINER_BATTLE' | 'CAUGHT_SPECIES' | 'BADGE_EARNED' | number;
 
 /** The base's game record tables (`NewGame.gameRecords`); a base without them fails here. */
 function gameRecordsOf(registries: Registries): NonNullable<NewGame['gameRecords']> {

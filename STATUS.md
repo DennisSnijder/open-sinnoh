@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.67.1, importer `platinum-117`, HeartGold importer `heartgold-9`, HeartGold/SoulSilver asset pack `hgss-8` (1.1.0).
+Versions: contracts 0.69.0, importer `platinum-118`, HeartGold importer `heartgold-9`, HeartGold asset pack `hgss-8` (1.1.0).
 
 ## Works
 
@@ -36,9 +36,11 @@ Versions: contracts 0.67.1, importer `platinum-117`, HeartGold importer `heartgo
 - **Town extras:** Seals and Ball Capsules (the Seal Case, the Solaceon gifts, the Sunyshore seal shop, the PC's
   capsule editor, capsules on party Pokémon and NPC trainers, the seals' effect at a battle send-out); the Veilstone
   Game Corner (the slot machines with the DS's odds, reel control and bonus rounds, coins, the Prize Exchange); the
-  Villa (furniture, the daily visitors); the journal; the two Pokédex diplomas; the TV (the programme schedule, the
+  Villa (furniture, the daily visitors); the journal; the two Pokédex diplomas; the Floaroma
+  Flower Shop's accessories for Berries; Mail (written with Easy Chat on a held stationery item, read and taken in the
+  party, the PC's MAILBOX); the TV (the programme schedule, the
   segments the game records, the interviews, commercials), the Jubilife TV gallery's dress-up and photo frames and its
-  ranking machines (the player's own records); the
+  ranking machines (the player's own records) and the producer's PC wallpaper passwords; the
   Vs. Seeker (charge, the scan, the rematch spin and teams); Dr. Footstep's footprint reading and ribbon; the Unown
   inscriptions; the Vista Lighthouse binoculars; the step, egg and evolution records; and several small NPC rules.
 - **Audio:** the ROM's sound archive on a DS sequencer and synth in an AudioWorklet: zone music by day and
@@ -52,21 +54,20 @@ Versions: contracts 0.67.1, importer `platinum-117`, HeartGold importer `heartgo
 ## Not yet
 
 - The TV's group and link segments.
-- The Floaroma Flower Shop's Berries-for-Accessories exchange: the clerk does not answer yet (its table needs importing).
-- Mail: it cannot be written, so the PC's mailbox is always empty.
 - Wireless and Wi-Fi features: they answer as "no connection".
 - Mods beyond the pack format, TypeScript scripts, the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas.
-- The Johto expansion (docs/research/johto-expansion.md) is at J3, for players with a HeartGold ROM who turn it on: the
-  `hgss` add-on imports Johto (its zones, scripts, trainers and encounters; Kanto left out), and after the Hall of Fame a
+- The Johto expansion (docs/research/johto-expansion.md) is at J3, for players who add their HeartGold ROM (the ROM page
+  offers it under Platinum, and adding it turns Johto on): the `hgss` add-on imports Johto (its zones, scripts,
+  trainers and encounters; Kanto left out), and after the Hall of Fame a
   sailor at Canalave sails to New Bark. Elm gives a Johto partner and an errand to Mr. Pokémon; the rival (with a name of
   his own) steals from the lab and battles in Cherrygrove; the way goes on over Routes 30 and 31 to Violet City and up
   Sprout Tower; Falkner gives the first Johto badge (its own page on the trainer card), Elm's aide the Togepi Egg, and
   Route 32 leads past the Ruins of Alph (outside only) to its Pokémon Center. Johto's people, wild Pokémon by time of day
   and trainers at fixed level bands, in Platinum's battle scene with Johto's music. Union Cave and the south wait for J4.
-  A Platinum-only player sees none of it.
+  A Platinum-only player sees none of it in the game.
 - HeartGold as its own game is paused (Platinum first; HGSS content comes as the Johto expansion, docs/research/johto-expansion.md). What was built stays behind ?heartgold, unextended. Beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New
   Bark Town and its houses are walkable (maps, collision, doors, standing and walking NPCs, day and night music); its title (Ho-Oh) and
   Oak's intro, which starts the game in the player's bedroom. Its menus (H4) open on its records in both drawings (the Modern
