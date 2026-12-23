@@ -21,7 +21,6 @@ export const TITLE_TEXT = {
   playTime: 'MainMenuOptions_Text_PlayTime',
   /** {var 0} = badge count. */
   badgeCount: 'MainMenuOptions_Text_BadgeCount',
-  dashes: 'TrainerCard_Text_TwoDashes',
   /** The start menu's OPTIONS, for the main menu's Options window (the DS lists Nintendo WFC settings there). */
   options: 'StartMenu_Text_Options',
 } as const;

@@ -54,8 +54,8 @@ function listDetail(d: DrawContext, v: PokedexListView): Node[] {
 
 function drawList(d: DrawContext, v: PokedexListView): HTMLElement {
   const counts = v.counts.map((c) => h('span', 'os-num mm-count', ...gameText(`${c.label} ${c.value}`)));
-  const one = (s: string) => s.replace(/\s*\n\s*/g, ' ');
-  const actions = [v.searchLabel ? tapButton(d, 'search', [icon('search'), ...gameText(one(v.searchLabel))]) : null, v.switchLabel ? tapButton(d, 'switch', [icon('sort'), ...gameText(one(v.switchLabel))]) : null].filter((n): n is HTMLButtonElement => !!n);
+  const one = (s: string) => h('span', 'mm-actlab', ...gameText(s.replace(/\s*\n\s*/g, ' ')));
+  const actions = [v.searchLabel ? tapButton(d, 'search', [icon('search'), one(v.searchLabel)]) : null, v.switchLabel ? tapButton(d, 'switch', [icon('sort'), one(v.switchLabel)]) : null].filter((n): n is HTMLButtonElement => !!n);
   const root = screen(`mm-dex mm-dex-list${v.national ? ' national' : ''}`, v.title, 'world', 'dex', [list(d, v)], listDetail(d, v), [...actions, footButton(d, 'quit', v.quitLabel, false)], [], counts);
   return root;
 }
@@ -91,15 +91,19 @@ function entryPage(d: DrawContext, v: PokedexEntryView): Node[] {
 function drawEntry(d: DrawContext, v: PokedexEntryView): HTMLElement {
   const sel = v.forms?.list[v.forms.cursor];
   const steps = [tapButton(d, 'prev', [icon('up')], 'os-btn icon', S.aria.previous), tapButton(d, 'next', [icon('down')], 'os-btn icon', S.aria.next)];
-  // The footprint (16 × 16), at the pictures' scale.
+  // The footprint (16 × 16), at the pictures' scale: its shape masks the theme's ink.
   const print = v.footprint ? h('span', 'mm-foot') : null;
   if (print && v.footprint) {
     const c = document.createElement('canvas');
     c.width = 16;
     c.height = 16;
-    c.setAttribute('aria-hidden', 'true');
-    void d.art.image(v.footprint).then((img) => c.getContext('2d')!.drawImage(img, 0, 0));
-    print.append(c);
+    print.setAttribute('aria-hidden', 'true');
+    print.style.visibility = 'hidden';
+    void d.art.image(v.footprint).then((img) => {
+      c.getContext('2d')!.drawImage(img, 0, 0);
+      print.style.maskImage = `url(${c.toDataURL()})`;
+      print.style.visibility = '';
+    });
   }
   const hero = h(
     'div',

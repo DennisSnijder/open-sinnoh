@@ -53,6 +53,8 @@ time (`site/prerender.ts`) and adds only its layout and the device bezels.
     Titles are 32/40 (`pixelTitle`), the wordmark and landing headline 700 at 64/72 and 40/48. Titles are live
     text (selectable, read aloud, scaled with zoom). On a window face pixel text carries the 1-dot shadow
     (`--os-tsd`). Ligatures are off: Pixelify's "fi" reads as an A.
+    Its 5, 2, 8, B and Z read as one another, so `--os-font-px` takes the digits, B and Z from Silkscreen
+    (`fonts.css`, 'OpenSinnoh Digits'). Use the variable, never the family name.
   - Silkscreen 16/20 is for numbers, counts and steps (`.os-num`, counters, badges).
   - Figtree is the reading face: 14/20 body, 16/24 lead, 12/16 small. JetBrains Mono 12/16 for crash details and
     hashes.

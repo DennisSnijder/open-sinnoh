@@ -795,6 +795,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   override.
 - **Fonts** (OFL, self-hosted): Pixelify Sans for titles, Silkscreen for numbers and labels, Figtree for
   reading text. Gameplay text always uses the ROM font.
+  Pixelify's 5, 2, 8, B and Z read as one another, so the pixel text's digits, B and Z are Silkscreen's, by a
+  `unicode-range` face, not by marking up every number.
 - **Game words come from the ROM, also where the DS draws a picture.** The Modern party's status is the ROM's picture
   (`summary/status`): each build has its own, and the text banks have no chip-sized word on every build (the US and
   European menu entries say POISONED, the German ones GIF) and no word for fainted at all. Its screen-reader name is the

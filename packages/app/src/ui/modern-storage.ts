@@ -135,13 +135,14 @@ export function modernStorage(d: DrawContext, v: StorageView): HTMLElement {
   const sheet = actionsInSheet(d);
   const right: Node[] = [];
   // "Deposit in which Box?", "Mark your Pokémon.": the game's lines while it waits for a pick, not a message box.
-  const asked = v.message && !v.message.waiting ? h('p', 'mm-prompt-line', ...gameText(v.message.text)) : null;
+  const asked = v.message && !v.message.waiting && !v.yesNo ? h('p', 'mm-prompt-line', ...gameText(v.message.text)) : null;
   if (v.compare) right.push(compare(d, v.compare));
   else right.push(...preview(d, v));
   if (asked) right.push(asked);
   if (v.menu && !sheet) right.push(actionsPane(d, v.menu));
   if (v.marking && !sheet) right.push(marking(d, v.marking));
-  const waiting = v.message?.waiting ? v.message : null;
-  const extras = [...(v.menu && sheet ? actionsSheet(d, v.menu) : []), ...(v.marking && sheet ? promptSheet(d, markRows(d, v.marking)) : []), ...prompts(d, { message: waiting, yesNo: v.yesNo })];
+  // A YES/NO's question belongs to its dialog ("Release this Pokémon?").
+  const spoken = v.message?.waiting || v.yesNo ? v.message : null;
+  const extras = [...(v.menu && sheet ? actionsSheet(d, v.menu) : []), ...(v.marking && sheet ? promptSheet(d, markRows(d, v.marking)) : []), ...prompts(d, { message: spoken, yesNo: v.yesNo })];
   return screen(`mm-pc mm-pc-${v.mode}`, v.title, 'team', 'party', [header(d, v), box(d, v)], right, [footButton(d, 'close', v.close, false)], extras);
 }

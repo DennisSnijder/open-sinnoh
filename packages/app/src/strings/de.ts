@@ -350,7 +350,7 @@ export const DE: Strings = {
     visualStyleHeavy: 'Dazu Tiefenschärfe und Lichtstrahlen.\nAnspruchsvoller: Auf Handys evtl. langsamer.',
     visualStyleText: 'DS zeigt das Feld wie der DS. DEZENT\nfügt Leuchten, Farbe und Partikel hinzu.',
     menus: 'Menüs',
-    menusModern: 'Der eigene Stil von OpenSinnoh für Pokémon\nund Beutel. Das Spiel bleibt gleich.',
+    menusModern: 'OpenSinnohs Stil für Pokémon, Beutel, PC\nund Pokédex. Das Spiel bleibt gleich.',
     menusOriginal: 'Wie auf dem DS, aus deinem ROM.\nDas Spiel bleibt gleich.',
     menuStyles: ['ORIGINAL', 'MODERN'],
     fullscreen: 'Vollbild',
