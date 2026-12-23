@@ -14,6 +14,11 @@ On Windows, Chromium is found in `%LOCALAPPDATA%\ms-playwright`. Check the repo 
 cores, set `OPENSINNOH_TEST_WORKERS` (8 on a 24-core machine): the default starts more software-GL browsers than the
 CPU can draw for, and specs time out.
 
+Projects: `desktop` runs every spec; `phone` runs the no-ROM specs and the ROM specs with their own touch input or phone
+layout (`PHONE_ROM_SPECS` in `playwright.config.ts`: add a spec there when it has either); `landscape` runs the notch
+scenes and the Frontier. `OPENSINNOH_SOAK=1` runs every ROM spec on the phone too. Specs that must fit every screen
+resize their page with `onEveryScreen` (`tests/browser/viewports.ts`) instead of running in a project per size.
+
 Without `OPENSINNOH_NDS_ROM`, ROM specs skip. `tools/browser-server.ts` builds once
 with `vite.browser.config.ts`, then serves static Vite preview files and fixture
 pack endpoints. It already did this before the runner tuning. The browser-only

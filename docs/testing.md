@@ -33,11 +33,24 @@ Packs: `packs/fixture` (original content, built by `pnpm fixtures`), `packs/demo
   `pnpm vitest run <file>`. Run only the browser specs a change touches: `pnpm test:browser tests/browser/<spec>`.
 - **Full:** `pnpm check` (lint, typecheck, unit tests and pack replays, in parallel), then the ROM tests:
   `OPENSINNOH_NDS_ROM="$PWD/Pokemon - Platinum Version (USA).nds" pnpm test`, then the full ROM `pnpm test:browser`.
+- **Soak, for what the gate no longer repeats:** ROM `pnpm test:soak`. Run it after a change to the PRNG, the tick
+  order, saves, the replay runner or the battle controller, and before a release.
+
+What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `playwright.config.ts`):
+
+| | Gate | Soak adds |
+|---|---|---|
+| ROM replays | once, on seed 1, with the save round trip | seeds 2 and 3, and a second identical run on each |
+| Story | each checkpoint and branch from its saved start | seeds 2 and 3, starts 1, 2, 5 and 15 ticks late, and the whole story from a new game twice |
+| Imported data | one shared copy per worker | the same, frozen, so a test that writes to it fails |
+| ROM browser specs | desktop; the phone too for specs with their own touch input or phone layout | `OPENSINNOH_SOAK=1 pnpm test:browser`: every spec on the phone too |
 
 Rules:
 - ROM tests use original fixtures when no ROM is present. Every other test uses `packs/fixture` or bytes from our own
   writers. No test fixture is cut from a ROM.
-- ROM tests share one import: `romSlice()` in `tests/rom.ts`. It is made once per run and cached in
+- ROM tests import `runReplay` from `tests/replay.ts` and take their seeds from `tests/soak.ts`.
+- ROM tests share one import: `romSlice()` in `tests/rom.ts`, one read-only copy per worker (copy what a test
+  changes). It is made once per run and cached in
   `.opensinnoh-cache/tests`, keyed by the ROM's SHA-1, `IMPORTER_VERSION` and the importer's sources. Browser specs
   that need the imported game but do not test the import call `seedRomImport(page)` (`tests/browser/seed.ts`).
   Call `importPlatinum` directly only to test the importer.
@@ -111,19 +124,20 @@ rematches (a fixed set team), because levelling that far in play would take hour
 the details.
 
 **Every checkpoint passes:**
-- headless, twice from seeds 1–3, with a save round trip;
-- started +1, +2, +5 and +15 ticks late;
+- headless with a save round trip, on seed 1; in the soak twice on seeds 1–3 and started +1, +2, +5 and +15 ticks late;
 - with every scripted battle asserted in the battle log by trainer id, result and topology (gym leaders set their
   trainers' flags in bulk, so flags alone prove nothing);
 - with no `party` setup lines inside the chain apart from the set-team steps: the team is caught and levelled in
   play, HM users included;
-- in the browser on desktop and phone, from the previous chunk's save, with one checked beat per checkpoint.
+- in the browser, from the previous chunk's save, with one checked beat per checkpoint.
 
-**Chain anchors.** A chunk's prefix is played once per seed and cached under `.opensinnoh-cache/tests`, keyed by
-every replay text in the prefix, the importer key and the headless game's sources (`tests/integration/anchor-key.ts`).
-The chunk's replays and late starts run from the anchor. One from-scratch run per chunk compares the full chain with
-the anchors, so an anchor cannot hide nondeterminism or a gap in the save. Browser specs load anchors through
-`tests/browser/story-seed.ts`. `tools/replays/explore.ts` plays a replay from an anchor and prints where it stopped.
+**Chain anchors.** The save each replay starts from is kept under `.opensinnoh-cache/story`, by the text of the replays
+before it, the seed, the ROM and `IMPORTER_VERSION` (`tests/integration/anchor-key.ts`). It outlives engine changes: the
+replay before it plays in the same run and must still pass, and if its end moved it replaces the save. With the same
+engine its end must equal the stored save. Only a new save schema, pack version or replay text plays the way there
+again. The soak plays the whole chain from a new game and checks the saves against it, so an anchor cannot hide
+nondeterminism or a gap in the save. Browser specs load anchors through `tests/browser/story-seed.ts`.
+`tools/replays/explore.ts` plays a replay from an anchor and prints where it stopped.
 
 **Branches and systems.**
 - `m5-*` and `m6-*` replays branch from a checkpoint anchor (other starters, losses, legendary outcomes). Their only

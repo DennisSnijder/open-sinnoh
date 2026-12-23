@@ -1286,9 +1286,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   writers generate). ROM tests read `OPENSINNOH_NDS_ROM` (and `OPENSINNOH_HGSS_ROM` for the add-on) and
   skip without it. No ROM text, images or tables appear in committed tests: replays name messages by text
   id.
-- **Replays are the main proof.** A replay runs twice from the same seed and must match, then save,
-  reset, load: the loaded state must equal the save byte for byte. One runner, two drivers (headless and
-  the browser bridge).
+- **Replays are the main proof.** A replay passes its asserts, then save, reset, load: the loaded state must
+  equal the save byte for byte. One runner, two drivers (headless and the browser bridge).
+- **A small gate and a soak.** The gate plays each ROM replay once, on one seed: more seeds, late starts and second
+  runs were most of its time and look for one kind of bug (a random stream or a tick order that leaks into the
+  result), so they moved to `pnpm test:soak`. The fixture replays still run twice in the gate, and lint refuses
+  `Math.random` and the machine's clock in the game's packages. `docs/testing.md` lists what each run plays.
+- **Story anchors outlive engine changes.** Keyed by the engine's sources, every engine change replayed the whole
+  story before the first test. Each replay's own end now checks and renews the next one's start.
+- **Menu screen sizes by resizing.** Menus, fit and options play once with a mouse and once by touch, and resize the
+  open page through the nine sizes (`tests/browser/viewports.ts`): a resized page lays out exactly as a fresh one.
 - **Browser checks after `advance`** wait for the drawn state with the replay checks' 30 s timeout, once the field scene
   has loaded: under load a frame (which also draws the field) can take seconds, while the tick itself is deterministic.
 - **Replays wait on the game, not recorded ticks:** `until message|yesno|menu|position|state|wild`,
@@ -1302,9 +1309,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `assert state <path> <id>`, `tap word:<id>`), and a ROM test compares with `texts.get(id)`. A sample in English
   stays only behind a check that the game is English. Browser specs do the same: OpenSinnoh's own words follow the
   game's language, so they come from the app's string tables (`tests/browser/words.ts`), the game's from its records.
-- **Story checkpoints** chain from a new game to the post-game, each run twice on seeds 1–3 with save
-  round trips and late starts. Chunk replays start from cached anchors keyed by every replay text, the
-  import and the engine's sources; an anchor proof replays the chain from a new game. Chain replays carry
+- **Story checkpoints** chain from a new game to the post-game. Each starts from a cached anchor keyed by every
+  replay text before it and the import; the soak replays the chain from a new game. Chain replays carry
   no setup lines except two set-team steps (before Cyrus and before the rematches), because the replay
   auto policy does not heal or switch mid-battle. Branch replays may stage their start.
 - **Stub allowlists:** each story replay lists every stub it meets, per seed; a new stub or a listed one
@@ -1312,12 +1318,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Pending is checked, not trusted:** a replay waiting on a feature fails once the feature works.
 - **Browser tests prove pixels, not just state:** non-blank frames, with-and-without comparisons for
   effects, measured row centres and overlaps, whole-pixel fits, axe and contrast checks. They run on a
-  built preview with dev hooks, across desktop, phone, landscape and tablet projects. ROM screenshots stay
+  built preview with dev hooks, across desktop, phone and landscape projects. ROM screenshots stay
   in ignored `test-artifacts`. The WebGL canvases keep no drawing buffer: a frame that draws nothing leaves its
   picture on screen, but the buffer may already be cleared, so a spec reads a canvas in the task that drew it (or
   takes a screenshot), never at an arbitrary later frame.
 - **ROM tests share one import** per run (`romSlice()`, cached by ROM SHA-1, `IMPORTER_VERSION` and the
-  importer's sources); browser specs seed it (`seedRomImport`).
+  importer's sources), and one checked copy per worker: `loadGamePacks` gives the same result for the same pack
+  objects. Browser specs seed it (`seedRomImport`).
 - **Tiers:** fast (`pnpm test:changed`, one file, changed browser specs) while working; full
   (`pnpm check`, ROM `pnpm test`, ROM `pnpm test:browser`) before merging. `pnpm check` runs lint,
   typecheck, unit tests and pack replays in parallel. Browser runs shard natively and merge reports.
