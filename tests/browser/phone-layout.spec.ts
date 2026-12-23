@@ -5,6 +5,7 @@
  * landscape, nothing the player touches or reads sits under the notch or the home indicator.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { fastOpening } from './intro.ts';
 
 /** The game's state a rotation must not change. */
 const snapshotState = () => {
@@ -49,6 +50,7 @@ test('rotating mid-message and mid-menu keeps the game and lays out again in one
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   const state = () => page.evaluate(snapshotState);
@@ -119,6 +121,7 @@ for (const [name, { size, insets }] of Object.entries(INSETS)) {
       for (const [side, room] of Object.entries(out)) expect(room, `the ROM page at its ${at}: ${side}`).toBeGreaterThanOrEqual(-0.5);
     }
 
+    await fastOpening(page);
     await page.goto('/?packs=fixture');
     await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
     await page.evaluate((ins) => window.openSinnohSafeArea!(ins), insets);

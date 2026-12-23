@@ -8,6 +8,7 @@ import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
 import { openOptionsData, saveGame } from './save.ts';
+import { fastOpening } from './intro.ts';
 
 const SHOTS = process.env.OPENSINNOH_ADDON_SHOTS ?? 'test-artifacts/mod-addon';
 const data = (page: Page) => page.locator('[data-screen="options"]');
@@ -18,6 +19,7 @@ test('a mod that needs the HGSS asset pack installs, is muted with how to add it
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   await page.keyboard.press('z');

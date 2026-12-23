@@ -28,41 +28,63 @@ export async function skipSetup(page: Page): Promise<void> {
   }, SETUP_DONE);
 }
 
-/** How much faster `fastTitle` runs the title: 4 ticks per 60 Hz frame, under the loop's catch-up cap (MAX_CATCH_UP). */
-const TITLE_SPEED = 8;
+/** How much faster `fastTitle` and `fastOpening` run: 4 ticks per 60 Hz frame, under the loop's catch-up cap (MAX_CATCH_UP). */
+const FAST = 8;
 
 declare global {
   interface Window {
     /** `fastTitle`'s speed while the title is up. */
     titleSpeed?: number;
+    /** `fastOpening`'s speed; 1 once the opening's message waits. */
+    openingSpeed?: number;
+    /** The page's clock is `fastClock`'s. */
+    fastClock?: true;
   }
 }
 
-/**
- * Runs the title (its scene, menus, setup and intro) `TITLE_SPEED` times faster than real time: the same ticks in the
- * same order, only the page's clock (animation frame times and `performance.now()`) runs faster. The field keeps real
- * time: a held direction there must stop on its tile. For specs about where the title leads, not how long it takes.
- */
-export async function fastTitle(page: Page): Promise<void> {
-  await page.addInitScript((fast) => {
-    // Once a page, however many helpers ask.
-    if (window.titleSpeed) return;
-    window.titleSpeed = fast;
+/** The page's clock (animation frame times and `performance.now()`) at `titleSpeed` and `openingSpeed`: once a page, however many helpers ask. */
+async function fastClock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window.fastClock) return;
+    window.fastClock = true;
     const now = performance.now.bind(performance);
     const frame = window.requestAnimationFrame.bind(window);
     let real = now();
     let shown = real;
+    const speed = () => (window.openSinnohTitle ? window.titleSpeed : window.openSinnohApp ? window.openingSpeed : 1) ?? 1;
     // One clock for both, never backwards: a frame's time is a little before the calls made in it.
     const at = (t: number) => {
       if (t > real) {
-        shown += (t - real) * (window.openSinnohTitle ? window.titleSpeed! : 1);
+        shown += (t - real) * speed();
         real = t;
       }
       return shown;
     };
     performance.now = () => at(now());
-    window.requestAnimationFrame = (f) => frame((t) => f(at(t)));
-  }, TITLE_SPEED);
+    window.requestAnimationFrame = (f) =>
+      frame((t) => {
+        const app = window.openSinnohApp;
+        // A game that opens without a message is not kept fast (the fixture's opening takes 70 ticks).
+        if (window.openingSpeed !== undefined && app && !window.openSinnohTitle && (app.ticks > 150 || app.game.scripts.view().message?.waitingForInput)) window.openingSpeed = 1;
+        f(at(t));
+      });
+  });
+}
+
+/**
+ * Runs the title (its scene, menus, setup and intro) `FAST` times faster than real time: the same ticks in the same
+ * order, only the page's clock runs faster. The field keeps real time: a held direction there must stop on its tile.
+ * For specs about where the title leads, not how long it takes.
+ */
+export async function fastTitle(page: Page): Promise<void> {
+  await page.addInitScript((fast) => void (window.titleSpeed ??= fast), FAST);
+  await fastClock(page);
+}
+
+/** Runs a new game's opening as fast, until its first message waits for A: 2 s of a spec that only wants the field. */
+export async function fastOpening(page: Page): Promise<void> {
+  await page.addInitScript((fast) => void (window.openingSpeed ??= fast), FAST);
+  await fastClock(page);
 }
 
 /** Has the field's fast-forward run at 8x (`fastForward`): before the page loads. */

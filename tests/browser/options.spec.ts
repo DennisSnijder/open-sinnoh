@@ -7,7 +7,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { fastTitle, skipSetup } from './intro.ts';
+import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
 const SECTIONS = ['game', 'device', 'controls', 'data', 'privacy'];
@@ -50,6 +50,7 @@ async function fromTitle(page: Page): Promise<void> {
 
 /** The game on its idle field (wall clock). */
 async function toField(page: Page): Promise<void> {
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
   await page.keyboard.press('KeyZ');
@@ -325,6 +326,7 @@ test('Controls: a pad without a standard layout is bound by its raw buttons, and
   await padButton(page, 11, true);
   await expect(bindButton(page, 'a')).toHaveText('Z, J, Space · Button 11');
   await padButton(page, 11, false);
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   await padButton(page, 11, true);
@@ -352,6 +354,7 @@ test('Controls: a rebound key plays the game, and the old keys do not', async ({
   await page.addInitScript(() => {
     if (!localStorage.getItem('lantern-nds:controls')) localStorage.setItem('lantern-nds:controls', JSON.stringify({ keys: { a: ['KeyG'] } }));
   });
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   await page.keyboard.press('KeyZ');

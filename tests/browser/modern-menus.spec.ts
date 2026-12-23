@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { setupPokemon, type GameState } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
-import { skipSetup } from './intro.ts';
+import { fastOpening, skipSetup } from './intro.ts';
 import { screenProblems } from './fit.ts';
 import { settle } from './settle.ts';
 
@@ -26,6 +26,7 @@ const app = (page: Page) => page.evaluate(() => window.openSinnohApp!.game.app()
 /** The game on its idle field, with a party and items (wall clock: `?replay` keeps the original menus). */
 /** `byTouch`: no key pressed, so the touch controls stay on. */
 async function toField(page: Page, query = '', byTouch = false): Promise<void> {
+  if (!query.includes('replay')) await fastOpening(page);
   await page.goto(`/?packs=fixture${query}`);
   if (query.includes('replay')) {
     // The bridge: no wall clock, so the intro's message is played through by hand.

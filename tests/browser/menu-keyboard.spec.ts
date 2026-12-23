@@ -1,7 +1,9 @@
 /** Browser keyboard navigation must activate the focused menu control in normal (non-replay) play. */
 import { expect, test } from '@playwright/test';
+import { fastOpening } from './intro.ts';
 
 test('menus contain focus, activate the focused control, and return focus when closed', async ({ page }) => {
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput);
   await page.keyboard.press('KeyZ');

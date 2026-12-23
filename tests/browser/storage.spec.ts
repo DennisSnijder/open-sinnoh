@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { fakeImports, fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
-import { fastTitle, skipSetup } from './intro.ts';
+import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
 const board = (page: Page) => page.locator('[data-screen="options"]');
@@ -310,6 +310,7 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
 /** The game on its idle field (wall clock). */
 async function toField(page: Page): Promise<void> {
   await skipSetup(page);
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   await page.keyboard.press('KeyZ');

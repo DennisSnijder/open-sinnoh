@@ -4,6 +4,7 @@
  * is kept on the device across a reload; `?replay` draws the DS look whatever is stored.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { fastOpening } from './intro.ts';
 
 type Stats = { enhanced: { camera: string; dof: boolean; bloom: boolean } | null; frames: number };
 const board = (page: Page) => page.locator('[data-screen="options"]');
@@ -12,6 +13,7 @@ const drawn = (page: Page) => page.evaluate(() => (globalThis as unknown as { op
 
 /** The game on its idle field (wall clock). */
 async function toField(page: Page, query = ''): Promise<void> {
+  await fastOpening(page);
   await page.goto(`/?packs=fixture${query}`);
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
   await page.keyboard.press('KeyZ');
