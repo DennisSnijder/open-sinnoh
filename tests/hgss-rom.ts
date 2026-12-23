@@ -93,6 +93,13 @@ export function load<T>(file: string): T {
   return deserialize(readFileSync(path)) as T;
 }
 
+/** An import a test makes itself, kept beside the shared one: made again only when the importer or the ROM changes. */
+export async function keptHgssImport<T>(name: string, make: () => Promise<T>): Promise<T> {
+  const path = join(process.env[ENV]!, `${name}.v8`);
+  if (!existsSync(path)) writeAtomic(path, serialize(await make()));
+  return load<T>(`${name}.v8`);
+}
+
 /** The ROM's SHA-1, as the cache key has it. */
 export const hgssSha1 = (): string => (JSON.parse(readFileSync(join(process.env[ENV]!, 'key.json'), 'utf8')) as Key).romSha1;
 

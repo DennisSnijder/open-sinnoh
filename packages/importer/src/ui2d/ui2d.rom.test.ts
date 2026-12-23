@@ -7,6 +7,7 @@ import { romBuildOfHeader } from '../layout.ts';
 import { Names, type NamesFile } from '../names.ts';
 import { decodeImage } from './png.ts';
 import { importUi2d, type Ui2dImport } from './index.ts';
+import { keptImport } from '../../../../tests/rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
@@ -26,12 +27,12 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     const names = new Names(namesFile as NamesFile);
     const bytes = new Uint8Array(readFileSync(romPath!));
     const fs = new NitroFs(bytes, { paths: romBuildOfHeader(bytes).paths });
-    out = await importUi2d(
+    out = await keptImport('ui2d', () => importUi2d(
       fs,
       romBuildOfHeader(bytes),
       names.file.species.map((_, i) => names.species(i)),
       names.file.trainerClasses.map((_, i) => names.trainerClass(i)),
-    );
+    ));
   });
 
   it('decodes every species and form with the expected dimensions', { timeout: 30_000 }, () => {

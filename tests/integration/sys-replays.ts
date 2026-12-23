@@ -18,6 +18,7 @@ import { romPacks, romSlice } from '../rom.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { NEEDS, SYS_REPLAYS, readReplay, resolveReplay, type ProbeContext } from '../rom-replays/sys-replays.ts';
+import { anchoredDriver, anchoredText, chainAnchor } from './checkpoints-anchors.ts';
 import { MORE_SEEDS, SEEDS, SOAK } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
@@ -87,12 +88,15 @@ export function describeSystemReplays(group: number): void {
       return driver;
     };
 
-    const play = (file: string, seed: number, repeat: boolean, extra = '') => {
+    const play = async (file: string, seed: number, repeat: boolean, extra = '') => {
       const game = newGame(seed);
       const beforeLine = (line: ReplayLine) => {
         if (line.action.type === 'screenshot') SCREENSHOT_CHECKS[line.action.name]?.(game);
       };
-      return runReplay(fieldDriver(game), readReplay(file) + extra, { registries: game.registries, seed, name: file, resolve: resolveReplay, repeat, beforeLine });
+      // Rock Smash goes on from CP4's end: the soak plays the way there and counts its battles too.
+      const from = file === 'sys-rock-smash.replay' && !SOAK ? 'cp4.replay' : null;
+      const driver = from ? anchoredDriver(fieldDriver(game), await chainAnchor(from, seed)) : fieldDriver(game);
+      return runReplay(driver, (from ? anchoredText(file, from) : readReplay(file)) + (from ? '' : extra), { registries: game.registries, seed, name: file, resolve: resolveReplay, repeat, beforeLine });
     };
 
     const probes: ProbeContext = {
@@ -103,8 +107,7 @@ export function describeSystemReplays(group: number): void {
       },
     };
 
-    // Rock Smash keeps the full CP4 prefix and its cumulative wild-battle counts.
-    // The other independent scenarios are distributed over four files.
+    // The independent scenarios are distributed over four files.
     for (const r of SYS_REPLAYS.filter((r, i) => (r.file === 'sys-rock-smash.replay' ? 0 : 1 + i % 4) === group)) {
       const waits = (r.pending ?? []).map((k) => `${NEEDS[k].area}: ${NEEDS[k].what}`);
       it.skipIf(waits.length > 0)(`${r.file}${waits.length ? ` (pending: ${waits.join('; ')})` : ''} passes from seed 1 with a round trip`, async () => {

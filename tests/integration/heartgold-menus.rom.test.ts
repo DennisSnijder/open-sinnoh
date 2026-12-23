@@ -10,7 +10,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { DEFAULT_CLOCK, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, engineSequence, giveItem, markCaught, newGameRecord, setupPokemon, type AppHost, type AppRequest, type AppView, type BagView, type MartView, type StartMenuView } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, loadGamePacks } from '@opensinnoh/game';
-import { runReplay } from '../replay.ts';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp, menuTextNames } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -138,7 +138,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     const result = await runReplay(gameDriver(game), services, { registries: game.registries, seed, name: 'hg-h4-services.replay' });
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
-    expect(result.determinism).toBe('identical');
+    expect(result.determinism).toBe(DETERMINISM);
     expect(result.roundTrip).toBe('identical');
     // Healed to full, the Pidgey in BOX 1, the Potion bought.
     expect(game.state.party.map((m) => m.hp === m.stats.hp)).toEqual([true]);
@@ -153,7 +153,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     const result = await runReplay(gameDriver(game), daycare, { registries: game.registries, seed: 1, name: 'hg-h4-daycare.replay' });
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
-    expect(result.determinism).toBe('identical');
+    expect(result.determinism).toBe(DETERMINISM);
     expect(result.roundTrip).toBe('identical');
     // The yard's Pokémon (the stored ones as objects) are not drawn yet.
     expect(log.report().map((s) => s.key).sort()).toEqual(['cmd:update_daycare_mon_objects']);

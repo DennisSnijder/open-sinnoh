@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CountingStubLog, createGame, gameDriver } from '@opensinnoh/game';
-import { runReplay } from '../replay.ts';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
@@ -36,7 +36,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold checkpoint 1 (OPENSINNOH_HGSS_ROM)', () =>
     console.log(`hg-cp1 seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
-    expect(result.determinism).toBe('identical');
+    expect(result.determinism).toBe(DETERMINISM);
     expect(result.roundTrip).toBe('identical');
     expect(log.report().map((s) => s.key).sort()).toEqual(STUBS);
   }, 300_000);

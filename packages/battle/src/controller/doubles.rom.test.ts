@@ -1,5 +1,5 @@
 /**
- * Doubles over the real ROM's data (OPENSINNOH_NDS_ROM): every double trainer (type 3) and samples of two trainers
+ * Doubles over the real ROM's data (OPENSINNOH_NDS_ROM): every fourth double trainer (type 3; all in the soak) and samples of two trainers
  * against the player alone (19), a wild double with a walking partner (74) and two trainers with a partner (75)
  * fight to the end, both sides on random usable moves and random targets, the player's party built from another
  * trainer's. Every battle must end, and every protocol line print its decomp battle string.
@@ -9,13 +9,14 @@ import { createTrainerPokemon, Prng, type Id, type PackData } from '@opensinnoh/
 import { dexOf, type Battle, type BattleSetup, type InputFrame, type Trainer } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
+import { SOAK } from '../../../../tests/soak.ts';
 import { createBattle } from '../controller.ts';
 
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
 
 describe.skipIf(!ROM)('doubles over the ROM (OPENSINNOH_NDS_ROM)', () => {
-  it('every double trainer, and samples of the other topologies, fight to the end with every line shown', () => {
+  it('double trainers, and samples of the other topologies, fight to the end with every line shown', () => {
     const { pack } = romSlice() as { pack: PackData };
     const { registries: reg } = loadGamePacks([pack]);
     const dex = dexOf(reg);
@@ -76,12 +77,13 @@ describe.skipIf(!ROM)('doubles over the ROM (OPENSINNOH_NDS_ROM)', () => {
     };
     const ended: Record<string, number> = { double: 0, 'trainer-pair': 0, 'ai-partner wild': 0, 'ai-partner trainer': 0 };
     doubles.forEach((t, n) => {
+      if (n % (SOAK ? 1 : 4)) return;
       expect(fight({ trainers: [t.id], topology: 'double' }, top([t]), n + 1).done(), t.id).not.toBeNull();
       ended.double!++;
     });
     const cheryl = reg.trainers.get(P('TRAINER_CHERYL_ETERNA_FOREST'))!;
     const species = [...reg.species.values()].filter((s) => s.sourceIndex && s.sourceIndex > 0 && s.sourceIndex < 494);
-    for (let n = 0; n < 24; n++) {
+    for (let n = 0; n < (SOAK ? 24 : 6); n++) {
       const a = singles[rng.below(singles.length)]!;
       let b = singles[rng.below(singles.length)]!;
       while (b === a) b = singles[rng.below(singles.length)]!;
