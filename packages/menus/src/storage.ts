@@ -23,6 +23,7 @@ import {
   deposit,
   depositRefusal,
   giveItemTo,
+  holdsStationery,
   monAt,
   moveMon,
   releaseMon,
@@ -40,6 +41,7 @@ import {
 } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
+import { mailText } from './mail.ts';
 import { namingScreen } from './naming.ts';
 import { monName } from './party.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
@@ -209,6 +211,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     const mon = monAt(s, place);
     if (!mon) return;
     if (mon.isEgg) return say('boxEggNoItem');
+    if (holdsStationery(ctx.registries, mon)) return void (menuSe(ctx, 1523), dialog.say(mailText(ctx.registries).messagePages('BoxText_CantTakeMail')));
     if (heldItem) {
       heldItem = giveItemTo(s, ctx.registries, place, heldItem);
       return;

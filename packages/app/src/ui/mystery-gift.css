@@ -19,5 +19,12 @@
 .easy-chat-screen .ec-slots { display: flex; gap: calc(var(--unit) * 8); }
 .easy-chat-screen .ec-slot { flex: 1; height: calc(var(--unit) * 16); border-bottom: var(--unit) solid #8890a8; }
 .easy-chat-screen .ec-blank { display: block; width: calc(var(--unit) * 64); }
+/* A line of Mail (sentence mode): the blanks inside the sentence. */
+.easy-chat-screen .ec-line { display: flex; align-items: center; height: calc(var(--unit) * 16); white-space: pre; }
+.easy-chat-screen .ec-line .ec-slot { flex: 0 0 auto; padding-right: calc(var(--unit) * 4); }
+.easy-chat-screen .ec-confirm .ec-slot { border-bottom: 0; }
+.easy-chat-screen .ec-turn { display: grid; }
+.easy-chat-screen .ec-turn .mg-arrow::before { background: #585868; }
+.easy-chat-screen .ec-turn .mg-arrow.right::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
 /* DS rows: 16 px a choice, as the mart's board (the layer's touch-size minimum does not apply inside the board). */
 .ui-layer .mystery-gift-screen :is(.yes-no .choice, .mg-entry), .ui-layer .easy-chat-screen :is(.yes-no .choice, .ec-group, .ec-word, .ec-slot) { min-width: 0; min-height: 0; height: var(--row); }

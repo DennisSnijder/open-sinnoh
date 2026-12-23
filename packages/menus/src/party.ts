@@ -15,17 +15,20 @@
  *   detached. Will that be OK?" (YES detaches it and goes on, NO stays).
  * - `ball-seal` (the capsule editor's SET): SET, CANCEL on a non-Egg (an Egg buzzes); SET puts the capsule on, or says
  *   "Two capsules can't be set." when it has one; then back to the editor.
+ * - `paper` (the MAILBOX's ERASE: a Pokémon for the empty stationery) and `mailbox` (its GIVE).
+ * A Pokémon with a written Mail has MAIL (READ, TAKE) in place of ITEM; giving Mail opens the writing first.
  * Every panel shows the Ball Capsule marker of a Pokémon with one.
  * The battle's party (`party-select`) and the battle bag's target are battle.ts.
  */
-import { evolutionTarget, isShiny, maxPp, monGender, movesAtLevel, setMoveSlot, type Button, type Id, type Pokemon, type Stats } from '@opensinnoh/core';
-import { dexOf, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
-import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canUseItemOn, giveHeldItem, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
+import { evolutionTarget, isShiny, maxPp, monGender, movesAtLevel, setMoveSlot, type Button, type Id, type Mail, type Pokemon, type Stats } from '@opensinnoh/core';
+import { canGiveItem, dexOf, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
+import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canUseItemOn, giveHeldItem, giveMailFromPc, giveWrittenMail, isMail, sendMailToPc, stationeryOf, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import type { MenuKey } from './strings.ts';
 import { bagScreen } from './bag.ts';
+import { mailText, readMailScreen, writeMailScreen } from './mail.ts';
 import { evolutionScreen } from './evolution.ts';
 import { summaryScreen } from './summary.ts';
 import { townMapScreen } from './town-map.ts';
@@ -66,7 +69,11 @@ export type PartyMode =
   /** An NPC trade's pick (decomp PARTY_MENU_MODE_NPC_TRADE): as `select`, but a Ball Capsule must come off first (CheckForItemApplication). */
   | { kind: 'trade' }
   /** The capsule editor's SET (decomp PARTY_MENU_MODE_BALL_SEAL): capsule `index` onto a non-Egg Pokémon (SET, CANCEL); then `done`. */
-  | { kind: 'ball-seal'; index: number };
+  | { kind: 'ball-seal'; index: number }
+  /** The MAILBOX's erased Mail `mailbox` (decomp PARTY_MENU_MODE_GIVE_ITEM from unk_020722AC.c): as `give`, `done(true)` once it is written and held. */
+  | { kind: 'paper'; item: Id; mailbox: number; done: (given: boolean) => Step }
+  /** The MAILBOX's GIVE (decomp PARTY_MENU_MODE_MAILBOX): Mail `index` to a Pokémon with empty hands; an Egg buzzes. */
+  | { kind: 'mailbox'; index: number; done: (given: boolean) => Step };
 
 /** A context or submenu entry: its label and what A does. */
 interface Entry {
@@ -148,6 +155,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   let flow: { from: number; to: number; amount: number; phase: 'donate' | 'receive'; done: number } | null = null;
   /** An evolution scene was pushed from here: when it pops, the party closes too (decomp: back to the bag). */
   let closeOnResume = false;
+  /** What a screen that popped (the bag, the writing) leaves to do here. */
+  let pending: (() => Step) | null = null;
   /** Order mode: the slots entered, in order (decomp selectionOrder). */
   const picks: number[] = [];
   const ordering = mode.kind === 'order';
@@ -156,7 +165,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   const cancelStop = () => stops() - 1;
   const confirmStop = () => party().length;
   const close = (result: AppResult): Step => ({ close: result });
-  const cancel = (): Step => (mode.kind === 'contest' ? close({ app: 'contest-select', slot: null }) : mode.kind === 'select' || mode.kind === 'trade' ? close({ app: 'party', slot: null }) : mode.kind === 'ball-seal' ? done() : mode.kind === 'feed' ? mode.pick(null) : ordering ? close({ app: 'party-order', order: null }) : 'pop');
+  const cancel = (): Step => (mode.kind === 'contest' ? close({ app: 'contest-select', slot: null }) : mode.kind === 'select' || mode.kind === 'trade' ? close({ app: 'party', slot: null }) : mode.kind === 'ball-seal' ? done() : mode.kind === 'feed' ? mode.pick(null) : mode.kind === 'paper' || mode.kind === 'mailbox' ? mode.done(false) : ordering ? close({ app: 'party-order', order: null }) : 'pop');
   const name = (slot: number) => monName(ctx, party()[slot]!);
   const itemName = (id: Id) => itemRecord(ctx.registries, id).name;
   const moveName = (id: Id) => ctx.registries.moves.get(id)!.name;
@@ -176,7 +185,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       for (const move of mon.moves) if (FIELD_MOVES.has(localName(move))) entries.push({ label: moveName(move), run: () => fieldMove(slot, move) });
     }
     entries.push({ label: t.t('partySwitch'), run: () => startSwitch(slot) });
-    if (!mon.isEgg) entries.push({ label: t.t('partyItem'), run: () => itemMenu(slot) });
+    if (mon.mail) entries.push({ label: mailText(ctx.registries).message('PartyMenu_Text_Mail'), run: () => mailMenu(slot, mon.mail!) });
+    else if (!mon.isEgg) entries.push({ label: t.t('partyItem'), run: () => itemMenu(slot) });
     return openMenu(t.t(mon.isEgg ? 'partyPromptEgg' : 'partyPromptMon', name(slot)), entries);
   };
   // --- order: ENTER / NO ENTRY, SUMMARY, CANCEL (decomp sub_0208022C, PartyMenu_CheckEligibility) ---
@@ -352,7 +362,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     bagScreen(ctx, {
       kind: 'give',
       pick: (item) => {
-        give(slot, item);
+        const step = give(slot, item);
+        pending = () => step;
         return 'pop';
       },
     });
@@ -368,10 +379,15 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   };
   const give = (slot: number, item: Id, after: () => Step = () => undefined): Step => {
     const mon = party()[slot]!;
+    if (mon.mail) return sayMail('MustRemoveMail', after);
+    const paper = isMail(ctx.registries, item) && stationeryOf(ctx.registries, item) !== null;
+    if (isMail(ctx.registries, item) && !paper) ctx.log.stub('menus:mail', 'no mail stationery in the packs: nothing is written on it, it is held as a plain item');
+    if (paper && !mon.heldItem) return write(slot, item, after);
     if (mon.heldItem) {
       const old = mon.heldItem;
       return dialog.confirm(t.pages('partyAlreadyHolding', name(slot), itemName(old)), (yes) => {
-        if (!yes) return;
+        if (!yes) return mode.kind === 'paper' ? after() : undefined;
+        if (paper) return canGiveItem(ctx.state, ctx.registries, old, 1) ? write(slot, item, after) : say('partyBagFull', [], after);
         const r = giveHeldItem(ctx.state, ctx.registries, slot, item);
         if (r === 'bag-full') return say('partyBagFull', [], after);
         return say('partyItemSwapped', [name(slot), itemName(old), itemName(item)], r.formChanged ? () => formChange(slot, after) : after);
@@ -380,6 +396,45 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     const r = giveHeldItem(ctx.state, ctx.registries, slot, item);
     if (r === 'bag-full') throw new Error('party: a give into an empty hand cannot fill the bag');
     return say('partyGiven', [name(slot), itemName(item)], r.formChanged ? () => formChange(slot, after) : after);
+  };
+  // --- Mail (decomp PartyMenu_SelectMail…, PARTY_MENU_EXIT_CODE_WRITE_MAIL) ---
+  const sayMail = (name: string, then: () => Step = () => undefined): Step => dialog.say(mailText(ctx.registries).messagePages(`PartyMenu_Text_${name}`), then);
+  /** The writing for a member who will hold it; stopping it goes on as if the item was not given. */
+  const write = (slot: number, item: Id, after: () => Step): Step => {
+    const old = party()[slot]!.heldItem;
+    return {
+      push: writeMailScreen(ctx, item, slot, (mail) => {
+        if (!mail) pending = after;
+        else {
+          const { formChanged } = giveWrittenMail(ctx.state, ctx.registries, slot, mail, mode.kind === 'paper' ? { mailbox: mode.mailbox } : 'bag');
+          const then = mode.kind === 'paper' ? () => mode.done(true) : after;
+          const told = formChanged ? () => formChange(slot, then) : then;
+          if (old) say('partyItemSwapped', [name(slot), itemName(old), itemName(item)], told);
+          else say('partyGiven', [name(slot), itemName(item)], told);
+        }
+        return 'pop';
+      }),
+    };
+  };
+  const mailMenu = (slot: number, mail: Mail): Step => {
+    const m = mailText(ctx.registries);
+    return openMenu(m.message('PartyMenu_Text_DoWhatWithMail'), [
+      { label: m.message('PartyMenu_Text_MailRead'), run: () => ((menu = null), { push: readMailScreen(ctx, mail) }) },
+      { label: m.message('PartyMenu_Text_MailTake'), run: () => takeMail(slot) },
+    ]);
+  };
+  /** TAKE: to the PC's mailbox, or into the Bag without its message. */
+  const takeMail = (slot: number): Step => {
+    menu = null;
+    const m = mailText(ctx.registries);
+    const mon = party()[slot]!;
+    return dialog.confirm(m.messagePages('PartyMenu_Text_SendMailToPC'), (toPc) => {
+      if (toPc) return sayMail(sendMailToPc(ctx.state, ctx.registries, mon) ? 'MailWasSentToYourPC' : 'MailboxIsFull');
+      return dialog.confirm(m.messagePages('PartyMenu_Text_IfMailIsRemovedMessageWillBeLostConfirm'), (lose) => {
+        if (!lose) return;
+        return takeHeldItem(ctx.state, ctx.registries, mon) === 'bag-full' ? say('partyBagFull', []) : sayMail('MailWasTakenFromMon');
+      });
+    });
   };
   const takeItem = (slot: number): Step => {
     menu = null;
@@ -545,7 +600,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     cursor = slot;
     if (transfer && slot !== cancelStop()) return transferTo(slot);
     // Decomp HandleSpecialInput: using an item, an Egg cannot be picked (SEQ_SE_DP_CUSTOM06, the party stays).
-    if ((mode.kind === 'use' || mode.kind === 'ball-seal') && slot !== cancelStop() && party()[slot]!.isEgg) return void menuSe(ctx, SE_CUSTOM06);
+    if ((mode.kind === 'use' || mode.kind === 'ball-seal' || mode.kind === 'mailbox') && slot !== cancelStop() && party()[slot]!.isEgg) return void menuSe(ctx, SE_CUSTOM06);
     menuSe(ctx, 1500);
     if (transfer) {
       transfer = null;
@@ -563,6 +618,13 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       case 'give':
         if (party()[slot]!.isEgg) return say('partyEggNoItem', []);
         return give(slot, mode.item, done);
+      case 'paper':
+        if (party()[slot]!.isEgg) return say('partyEggNoItem', []);
+        return give(slot, mode.item, () => mode.done(false));
+      case 'mailbox': {
+        const given = giveMailFromPc(ctx.state, mode.index, slot);
+        return sayMail(given ? 'MailWasTransferredFromMailbox' : 'MonHoldingItemCannotHoldMail', () => mode.done(given));
+      }
       case 'use': {
         if (itemCount(ctx.state, mode.item) < 1) return done();
         if (mode.item === bySource(ctx.registries, 'items', ITEM_GRACIDEA)) return useGracidea(slot);
@@ -601,6 +663,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     if (transfer) return t.t('partyTransferWhich');
     switch (mode.kind) {
       case 'give':
+      case 'paper':
+      case 'mailbox':
         return t.t('partyGiveToWhich');
       case 'use':
         return t.t('partyUseOnWhich');
@@ -643,7 +707,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
           : null;
       return {
         app: 'party',
-        mode: mode.kind,
+        // The MAILBOX's two picks look as the bag's GIVE.
+        mode: mode.kind === 'paper' || mode.kind === 'mailbox' ? 'give' : mode.kind,
         title: t.t('startPokemon'),
         slots: Array.from({ length: 6 }, (_, i) => (party()[i] ? slotView(ctx, party()[i]!) : null)),
         prompt: menu ? menu.title : prompt(),
@@ -659,6 +724,11 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       };
     },
     resume(): Step {
+      if (pending) {
+        const next = pending;
+        pending = null;
+        return next();
+      }
       if (!closeOnResume) return;
       closeOnResume = false;
       return done();

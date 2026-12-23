@@ -1,0 +1,19 @@
+/* Mail (mail.ts): the letter's board, and the MAILBOX's windows over the field (the mart board's rows). */
+.mail-screen .mail-paper { display: block; background: #f8f0d8; }
+.mail-screen :is(.mail-field, .mail-line, .mail-button) { display: flex; padding: 0; border: 0; background: none; box-shadow: none; text-align: left; }
+.mail-screen .mail-button { align-items: center; justify-content: center; }
+.mail-screen .mail-icon { display: block; }
+.mail-screen .mail-close { background: none; border: 0; padding: 0; }
+.ui-layer .mail-screen :is(.mail-field, .mail-button)[data-nav] { min-width: 0; min-height: 0; }
+.ui-layer .mail-screen :is(.mail-field, .mail-button).is-cursor { background: none; box-shadow: none; }
+.ui-layer .mail-screen :is(.mail-field, .mail-button).is-cursor::before { display: none; }
+@media (hover: hover) { .ui-layer .mail-screen :is(.mail-field, .mail-button):hover { background: none; } }
+.ui-layer .mail-screen .yes-no .choice { min-width: 0; min-height: 0; height: var(--row); }
+/* Decomp: the selected panel's colour goes to 12/16 of white and back, a step a frame. */
+.mail-screen .mail-glow { pointer-events: none; animation: mail-glow 400ms steps(12, end) infinite alternate; }
+@keyframes mail-glow { from { opacity: 0; } to { opacity: 0.75; } }
+@media (prefers-reduced-motion: reduce) { .mail-screen .mail-glow { animation: none; opacity: 0.6; } }
+.mailbox-board .mailbox-title { display: flex; align-items: center; }
+.mailbox-board .mailbox-arrow { display: grid; place-items: center; background: none; border: 0; padding: 0; z-index: 1; }
+.mailbox-board .mailbox-arrow::before { content: ''; width: calc(var(--unit) * 12); height: calc(var(--unit) * 7); background: #e04038; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.mailbox-board .mailbox-arrow.down::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }
