@@ -160,7 +160,7 @@ export function modernStorage(d: DrawContext, v: StorageView): HTMLElement {
   const { width } = roomOf(d);
   const own = menuLayout(d);
   const layout = own === 'desk' && width < SMALL_DESK ? 'tall' : own === 'side' && width < SIDE_BOX + SIDE_FACTS ? 'phone' : own;
-  const f = frameOf(d, { layout, desk: 0.48, tall: 0.56, side: Math.max(0.5, SIDE_BOX / width), info: 340, facts: 460, max: 1100 });
+  const f = frameOf(d, { layout, desk: 0.48, tall: 0.54, side: Math.max(0.5, SIDE_BOX / width), info: 352, facts: 460, max: 1100 });
   const phone = f.layout === 'phone';
   // "Deposit in which Box?", "Mark your Pokémon.": the game's lines while it waits for a pick, not a message box.
   const asked = v.message && !v.message.waiting && !v.yesNo ? v.message.text : null;

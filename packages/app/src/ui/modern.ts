@@ -72,7 +72,7 @@ export function frameOf(d: DrawContext, o: { layout?: MenuLayout; desk?: number;
   const { width, height } = roomOf(d);
   if (layout === 'desk') {
     const main = Math.round(clamp(o.min ?? 340, width * (o.desk ?? 0.3), o.max ?? 480));
-    const facts = o.info === false ? 0 : (o.info ?? Math.round(clamp(340, width * 0.3, 480)));
+    const facts = o.info === false ? 0 : (o.info ?? Math.round(clamp(352, width * 0.3, 480)));
     return { layout, main, info: facts, stage: { width: width - 2 * EDGE - main - GAP - (facts ? facts + GAP : 0), height: height - TOP - EDGE - PLATE - UNDER } };
   }
   if (layout === 'tall') {
@@ -80,7 +80,7 @@ export function frameOf(d: DrawContext, o: { layout?: MenuLayout; desk?: number;
     const right = width - 3 * GAP - main;
     const free = height - TOP - GAP - PLATE;
     // Facts under the stage take what they need and the picture gets the rest; without any it stands over the middle.
-    return { layout, main, info: right, stage: { width: right, height: o.info === false ? Math.min(free / 2, free - UNDER) : Math.max(LEAST, free - (o.facts ?? 420)) } };
+    return { layout, main, info: right, stage: { width: right, height: o.info === false ? Math.min(free / 2, free - UNDER) : Math.max(LEAST, free - (o.facts ?? 456)) } };
   }
   const main = layout === 'side' ? Math.round(Math.max(SIDE_LIST, width * (o.side ?? 0.56))) : width;
   return { layout, main, info: width - main, stage: { width: layout === 'side' ? width - main : width, height } };

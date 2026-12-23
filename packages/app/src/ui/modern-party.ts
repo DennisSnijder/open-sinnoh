@@ -11,7 +11,7 @@ import type { InputFrame, PartySlotView, PartyView } from '@opensinnoh/contracts
 import type { Button } from '@opensinnoh/core';
 import { ICON_ANIM, hpColor } from './art.ts';
 import type { DrawContext } from './apps.ts';
-import { actions, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
+import { actions, footButton, frameOf, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
 import { STATUS_CELLS } from './party.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
