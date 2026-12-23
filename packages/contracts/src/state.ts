@@ -233,7 +233,7 @@ export interface GameState {
   fieldRng?: PrngState;
   /** FieldOverworldState exit location (not the elevator special location). Absent until an entrance is recorded. */
   escapeLocation?: { zone: Id; x: number; z: number; facing: Facing };
-  schemaVersion: 24;
+  schemaVersion: 25;
   packs: { id: string; version: string }[];
   /**
    * The player's and the base game's rival's names. 0.67.0 `extra`: a name another game's scripts give (`name_rival` in
@@ -452,6 +452,8 @@ export interface GameState {
    * TEXT_BANK_TOUGH_WORDS entry `i`. None at a new game; the Snowpoint expert unlocks one a day.
    */
   unlockedToughWords: number;
+  /** 0.68.0. The PC's MAILBOX (schema v25; decomp Mailbox): at most `MAIL.mailbox` mails, in the order they came. */
+  mailbox: import('./mail.ts').Mail[];
 }
 
 /** Decomp MAX_POFFINS. */

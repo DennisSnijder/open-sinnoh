@@ -203,6 +203,29 @@ export interface Pokemon {
    * index + 1 (1–12) and a copy of its seals, which the send-out effect reads. Absent = none (a boxed Pokémon has none).
    */
   capsule?: { id: number; seals: BallSeal[] };
+  /** The Mail it holds (decomp MON_DATA_MAIL; `mail.item` is `heldItem`). Absent = none, or stationery nobody wrote on. */
+  mail?: Mail;
+}
+
+/**
+ * A written Mail (decomp Mail): the stationery, who wrote it, the writer's Pokémon shown on it (at most 3) and its three
+ * sentences.
+ */
+export interface Mail {
+  item: Id;
+  writer: { name: string; id: number; gender: 'male' | 'female' };
+  icons: MailIcon[];
+  sentences: [MailSentence | null, MailSentence | null, MailSentence | null];
+}
+export interface MailIcon {
+  species: Id;
+  form: number;
+  egg?: true;
+}
+/** An Easy Chat sentence (decomp EasyChatSentence): a sentence text and the words in its blanks, both by text id. */
+export interface MailSentence {
+  template: Id;
+  words: Id[];
 }
 
 /**
@@ -704,7 +727,7 @@ export function movesAtLevel(dex: Dex, mon: Pokemon): Id[] {
 /**
  * Decomp Evolution_ProcessEvolutionEffects for EVO_LEVEL_NINJASK: a copy of the evolved Pokémon as
  * `species` (Shedinja) in `ball`, holding nothing, no nickname, no status, its ability and gender from the
- * PID, stats recalculated, no Ball Capsule (evolution.c: a zeroed capsule). Markings, ribbons and mail are not modelled. The caller checks for
+ * PID, stats recalculated, no Ball Capsule (evolution.c: a zeroed capsule) and no mail. Markings and ribbons are not modelled. The caller checks for
  * room and a Poké Ball, takes the ball and adds the copy.
  */
 export function shedinjaFrom(dex: Dex, mon: Pokemon, species: Id, ball: Id): Pokemon {
@@ -715,6 +738,7 @@ export function shedinjaFrom(dex: Dex, mon: Pokemon, species: Id, ball: Id): Pok
   copy.nickname = null;
   copy.status = 'none';
   delete copy.capsule;
+  delete copy.mail;
   copy.ability = abilityFor(dex.form(species, copy.form), copy.pid);
   recalc(dex, copy);
   return copy;

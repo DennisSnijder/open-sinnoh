@@ -1324,6 +1324,8 @@ export interface NewGame {
    * password is accepted.
    */
   passwordWords?: Id[];
+  /** 0.68.0. The mail stationery (`Stationery`). Absent: mail is a plain held item. */
+  mail?: import('./mail.ts').Stationery[];
   /** 0.37.0. The Villa (`VillaTables`). Absent: the Villa's ops fail loudly. */
   villa?: import('./villa.ts').VillaTables;
   /** 0.37.0. The journal (`JournalTables`). Absent: no journal (`give_journal` fails loudly, nothing is recorded). */

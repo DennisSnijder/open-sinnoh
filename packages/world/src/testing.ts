@@ -64,7 +64,7 @@ export class FakeRunner implements ScriptRunner {
 
 export function newState(zone = 'ROOM', x = 14, z = 16, facing: Facing = 'up'): GameState {
   return {
-    schemaVersion: 24,
+    schemaVersion: 25,
     packs: [],
     names: { player: 'Ari', rival: 'Bo' },
     gender: 'male',
@@ -111,6 +111,7 @@ export function newState(zone = 'ROOM', x = 14, z = 16, facing: Facing = 'up'): 
     tv: newTvState(),
     dressUpPhotos: Array.from({ length: DRESS_UP_PHOTOS.count }, () => null),
     unlockedToughWords: 0,
+    mailbox: [],
     signature: null,
     options: { sound: 0, battleScene: 0, battleStyle: 0, buttonMode: 0, frame: 0 },
     daycare: emptyDaycare(),

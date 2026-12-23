@@ -1,5 +1,5 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
-import { pokeBallOf, ACCESSORIES, DRESS_UP_PHOTOS, newTvState, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, newFashionCase, newSealCase, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, DEFAULT_DEVICE_OPTIONS, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, markSeen, MONEY_MAX, newPoketchState, newRoamerState, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type Labels, type MysteryGiftState, WONDER_CARD_SLOTS, type ObjectState, type PoketchState, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
+import { pokeBallOf, ACCESSORIES, MAIL, DRESS_UP_PHOTOS, newTvState, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, newFashionCase, newSealCase, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, DEFAULT_DEVICE_OPTIONS, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, markSeen, MONEY_MAX, newPoketchState, newRoamerState, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type Labels, type MysteryGiftState, WONDER_CARD_SLOTS, type ObjectState, type PoketchState, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
 import { addItem, CONDITIONS, createPokemon, MAX_CONDITION, zeroCondition, DAYCARE_SLOTS, DEFAULT_CLOCK, Dex, emptyBag, emptyDaycare, HONEY_SLATHER_MINUTES, HONEY_TREES, isDate, PARTY_SIZE, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS, type Id, type Pokemon, type UndergroundState } from '@opensinnoh/core';
 import { newBerryPatches } from '@opensinnoh/services';
 import { arr, bool, collectRefs, dict, id, int, json, lit, nullable, num, obj, ref, str, opt, tagged, tuple, union, validate, ValidationError, type Schema } from './schema.ts';
@@ -127,17 +127,29 @@ const POKEMON_V11_SCHEMA: Schema = obj(pokemonV11Fields, pokemonV11Check);
 /** contracts `BallSeal`: a seal id 1–80 at a u8 place. */
 const ballSealSchema: Schema = obj({ seal: int(1, SEALS.count), x: int(0, 255), y: int(0, 255) });
 const ballSealsSchema: Schema = arr(ballSealSchema);
+/** core `Mail` (schema v25). */
+const sentenceSchema: Schema = nullable(obj({ template: ref('texts'), words: arr(ref('texts')) }, (v) => ((v.words as unknown[]).length > MAIL.words ? `a sentence has at most ${MAIL.words} words` : undefined)));
+const mailSchema: Schema = obj(
+  {
+    item: ref('items'),
+    writer: obj({ name: str(), id: int(0, 0xffffffff), gender: lit('male', 'female') }),
+    icons: arr(obj({ species: ref('species'), form: int(0, 63), egg: opt(lit(true)) })),
+    sentences: tuple(sentenceSchema, sentenceSchema, sentenceSchema),
+  },
+  (v) => ((v.icons as unknown[]).length > MAIL.icons ? `mail shows at most ${MAIL.icons} Pokémon` : undefined),
+);
 /**
  * core `Pokemon` (schema v19: the contest condition, decomp MON_DATA_COOL … MON_DATA_SHEEN; v22: the optional Ball
- * Capsule, id 1–12 and at most 8 seals, which no earlier save has).
+ * Capsule, id 1–12 and at most 8 seals; v25: the optional mail; no earlier save has either).
  */
 export const POKEMON_SCHEMA: Schema = obj(
   {
     ...pokemonV11Fields,
     condition: obj(Object.fromEntries(CONDITIONS.map((c) => [c, int(0, MAX_CONDITION)]))),
     capsule: opt(obj({ id: int(1, SEALS.capsules), seals: ballSealsSchema }, (v) => ((v.seals as unknown[]).length > SEALS.perCapsule ? `a capsule holds at most ${SEALS.perCapsule} seals` : undefined))),
+    mail: opt(mailSchema),
   },
-  pokemonV11Check,
+  (v) => pokemonV11Check(v) ?? (v.mail !== undefined && (v.mail as { item: unknown }).item !== v.heldItem ? 'mail must be on the held item' : undefined),
 );
 
 // v5 replaces `items` with `bag`.
@@ -382,7 +394,7 @@ const stateV17Fields: Record<string, Schema> = {
 export const GAME_STATE_V17_SCHEMA: Schema = obj(stateV17Fields, stateV7Check);
 
 /** The state version this build writes (older ones are migrated on load). */
-export const SAVE_SCHEMA_VERSION = 24;
+export const SAVE_SCHEMA_VERSION = 25;
 
 /** Decomp BerryPatch (0.29.0): an empty patch has no berry, stage none and no yield. */
 const berryPatchSchema: Schema = obj(
@@ -787,16 +799,18 @@ const stateV23Check = (v: Record<string, unknown>) => stateV22FullCheck(v) ?? ((
 /** Saves of the TV and the gallery (v23) before the tough words. Only read to migrate. */
 export const GAME_STATE_V23_SCHEMA: Schema = obj({ ...stateV23Fields, schemaVersion: lit(23) }, stateV23Check);
 
-/** v24: the unlocked tough words (decomp unlockedToughWordBits, a u32). */
-export const GAME_STATE_SCHEMA: Schema = obj(
-  {
-    ...stateV23Fields,
-    schemaVersion: lit(SAVE_SCHEMA_VERSION),
-    unlockedToughWords: int(0, 0xffffffff),
-    // 0.60.0, same schema v24: HeartGold's Pokégear (NUM_PHONE_CONTACTS 75).
-    pokegear: opt(obj({ cards: int(0, 3), contacts: arr(int(0, 74)) }, (v) => (new Set(v.contacts as number[]).size !== (v.contacts as number[]).length ? 'a phone contact is registered twice' : undefined))),
-  },
-  stateV23Check,
+const stateV24Fields: Record<string, Schema> = {
+  ...stateV23Fields,
+  unlockedToughWords: int(0, 0xffffffff),
+  // 0.60.0, same schema v24: HeartGold's Pokégear (NUM_PHONE_CONTACTS 75).
+  pokegear: opt(obj({ cards: int(0, 3), contacts: arr(int(0, 74)) }, (v) => (new Set(v.contacts as number[]).size !== (v.contacts as number[]).length ? 'a phone contact is registered twice' : undefined))),
+};
+/** Saves of the tough words (v24; decomp unlockedToughWordBits, a u32) before mail. Only read to migrate. */
+export const GAME_STATE_V24_SCHEMA: Schema = obj({ ...stateV24Fields, schemaVersion: lit(24) }, stateV23Check);
+
+/** v25: the PC's mailbox (and the mail Pokémon hold). */
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV24Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), mailbox: arr(mailSchema) }, (v) =>
+  stateV23Check(v) ?? ((v.mailbox as unknown[]).length > MAIL.mailbox ? `more than ${MAIL.mailbox} mails in the mailbox` : undefined),
 );
 
 const envelope = (state: Schema): Schema =>
@@ -831,6 +845,7 @@ const OLD_SAVE_SCHEMAS: Record<number, Schema> = {
   21: envelope(GAME_STATE_V21_SCHEMA),
   22: envelope(GAME_STATE_V22_SCHEMA),
   23: envelope(GAME_STATE_V23_SCHEMA),
+  24: envelope(GAME_STATE_V24_SCHEMA),
 };
 
 /**
@@ -860,8 +875,10 @@ type PokemonV18 = Omit<Pokemon, 'condition'>;
 /** v18 (berries, Mystery Gift): no condition, no Poffin Case, no Fashion Case. */
 /** v20 (the contest photos): the Underground without laid traps, a base or their records. */
 type UndergroundV20 = Omit<UndergroundState, 'placedTraps' | 'base' | 'records'> & { records: Omit<UndergroundState['records'], 'trapsTriggered' | 'baseMoves'> };
+/** v24 (the tough words): no mailbox. */
+type StateV24 = Omit<GameState, 'schemaVersion' | 'mailbox'> & { schemaVersion: 24 };
 /** v23 (the TV, the gallery): no unlocked tough words. */
-type StateV23 = Omit<GameState, 'schemaVersion' | 'unlockedToughWords'> & { schemaVersion: 23 };
+type StateV23 = Omit<StateV24, 'schemaVersion' | 'unlockedToughWords'> & { schemaVersion: 23 };
 /** v22 (the Seal Case, the journal): no TV, no gallery photos. */
 type StateV22 = Omit<StateV23, 'schemaVersion' | 'tv' | 'dressUpPhotos'> & { schemaVersion: 22 };
 /** v21 (the Underground's traps and base): no Seal Case. */
@@ -1154,8 +1171,16 @@ export function migrateStateV22(v22: StateV22): StateV23 {
  * v23 → v24 (the tough words): none unlocked, as at a new game (decomp EasyChatWords_Init); the Snowpoint expert's
  * commands were logged stubs, so no word could be unlocked before.
  */
-export function migrateStateV23(v23: StateV23): GameState {
+export function migrateStateV23(v23: StateV23): StateV24 {
   return { ...v23, schemaVersion: 24, unlockedToughWords: 0 };
+}
+
+/**
+ * v24 → v25 (mail): an empty mailbox. Mail given to a Pokémon before was never written on, so it stays what it was, a held
+ * item without a message.
+ */
+export function migrateStateV24(v24: StateV24): GameState {
+  return { ...v24, schemaVersion: 25, mailbox: [] };
 }
 
 export class SaveError extends Error {}
@@ -1290,7 +1315,7 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
 
 /**
  * Validates an untrusted save against the loaded packs. Throws SaveError naming the field.
- * v1–v23 saves are migrated to v24 (`migrateStateV1` … `migrateStateV23`) after validation. `packs` is the current load order;
+ * v1–v24 saves are migrated to v25 (`migrateStateV1` … `migrateStateV24`) after validation. `packs` is the current load order;
  * the save must fit it by the pack-set rule (`savePackChange`), and the returned state is adapted to it.
  */
 export function validateSave(input: unknown, registries: Registries, packs: readonly SavedPack[], labels: Labels): SaveEnvelope {
@@ -1334,7 +1359,8 @@ export function checkSave(input: unknown, registries: Registries, packs: readonl
   const v21 = v20 ? migrateStateV20(v20) : version === 21 ? (state as StateV21) : null;
   const v22 = v21 ? migrateStateV21(v21) : version === 22 ? (state as StateV22) : null;
   const v23 = v22 ? migrateStateV22(v22) : version === 23 ? (state as StateV23) : null;
-  const env: SaveEnvelope = v23 ? { ...(input as SaveEnvelope), state: migrateStateV23(v23) } : (input as SaveEnvelope);
+  const v24 = v23 ? migrateStateV23(v23) : version === 24 ? (state as StateV24) : null;
+  const env: SaveEnvelope = v24 ? { ...(input as SaveEnvelope), state: migrateStateV24(v24) } : (input as SaveEnvelope);
   // Cosmetic packs (art only) are not part of a save's identity: one made before such a pack was added, or
   // while it was loaded, still loads. Mods may come and go by the pack-set rule (`savePackChange`), on a copy.
   const adapted = structuredClone(env.state);

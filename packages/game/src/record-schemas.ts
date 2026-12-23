@@ -1134,6 +1134,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     accessoryShop: opt(arr(obj({ accessory: int(0, ACCESSORIES.count - 1), berry: ref('items'), count: int(1, 999) }))),
     // 0.68.0: the PC wallpaper passwords' words.
     passwordWords: opt(arr(ref('texts'))),
+    // 0.68.0: the mail stationery.
+    mail: opt(arr(obj({ item: ref('items'), ink: tuple(str(), str()), writeInk: tuple(str(), str()) }))),
     // 0.35.0: the Super Contests' tables (contracts ContestTables).
     contests: opt(obj({
       opponents: arr(obj({

@@ -18,3 +18,14 @@ export const EASY_CHAT_BANKS = [
   'TEXT_BANK_UNION_WORDS',
 ] as const;
 export type EasyChatBank = (typeof EASY_CHAT_BANKS)[number];
+
+/** The sentence banks by type (decomp sTextBanksByType): before a battle, winning, losing, general, the Union Room. */
+export const EASY_CHAT_SENTENCE_BANKS = [
+  'TEXT_BANK_PRE_BATTLE_SENTENCES',
+  'TEXT_BANK_WIN_SENTENCES',
+  'TEXT_BANK_LOSS_SENTENCES',
+  'TEXT_BANK_GENERAL_SENTENCES',
+  'TEXT_BANK_UNION_ROOM_SENTENCES',
+] as const;
+/** Decomp EASY_CHAT_SENTENCE_TYPE_GENERAL: where a new sentence starts. */
+export const EASY_CHAT_GENERAL = 3;
