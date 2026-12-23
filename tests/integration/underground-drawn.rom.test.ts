@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { EffectView, UndergroundTransitionView } from '@opensinnoh/contracts';
-import { createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { runReplay } from '../replay.ts';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';

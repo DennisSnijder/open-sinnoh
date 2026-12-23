@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Id, PackData, ReplayLine } from '@opensinnoh/core';
 import { newGameRecord, type PokedexEntryView, type PokedexListView, type PokedexSearchView, type Registries } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -78,7 +79,7 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
     ({ pack } = romSlice());
   }, 60_000);
 
-  it('svc-dex.replay passes twice from seed 1 with a save round trip, and on seeds 2–3; every beat shows what it should', async () => {
+  it('svc-dex.replay passes from seed 1 with a save round trip, and on seeds 2–3; every beat shows what it should', async () => {
     const log = new CountingStubLog(() => {});
     const game: Game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const seen: string[] = [];
@@ -87,7 +88,6 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
       registries: game.registries,
       seed: 1,
       name: 'svc-dex.replay',
-      repeat: true,
       beforeLine(line: ReplayLine) {
         if (line.action.type !== 'screenshot') return;
         const view = game.app();
@@ -97,7 +97,7 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
       },
     });
     expect(result.error).toBeUndefined();
-    expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+    expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     // Both runs check every beat.
     expect(seen).toEqual([...Object.keys(BEATS), ...Object.keys(BEATS)]);
     // Seeds 2 and 3 once more, with the save round trip.

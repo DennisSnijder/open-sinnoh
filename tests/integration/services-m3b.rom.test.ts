@@ -1,7 +1,7 @@
 /**
  * Daycare and egg replays, headless (OPENSINNOH_NDS_ROM): the Solaceon Day Care
  * (deposit through the daycare party menu, exp per step, the old man's line, the fee and withdrawal), the
- * egg from the old man, and its hatching (the scene, the nickname). Each runs twice from seed 1
+ * egg from the old man, and its hatching (the scene, the nickname). Each runs from seed 1
  * (determinism) with a save round trip; seeds 2 and 3 run once more. The checks at the `screenshot` beats
  * read the script's message and the open app's view.
  */
@@ -11,12 +11,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
 import { ENGLISH, type Id, type PackData } from '@opensinnoh/core';
 import { dexOf, type HatchView, type SummaryView } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
-import { MORE_SEEDS } from '../soak.ts';
+import { MORE_SEEDS, SOAK } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -90,10 +91,10 @@ describe.skipIf(!romPath)('daycare and egg replays (OPENSINNOH_NDS_ROM)', () => 
   };
 
   for (const name of SERVICE_REPLAYS_M3B) {
-    it(`${name}.replay passes twice from seed 1 with a save round trip, and on seeds 2–3`, async () => {
-      const { result, checked } = await play(name, 1, true);
+    it(`${name}.replay passes from seed 1 with a save round trip`, async () => {
+      const { result, checked } = await play(name, 1, SOAK);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(checked.length).toBeGreaterThan(0);
       for (const seed of MORE_SEEDS) {
         const r = (await play(name, seed, false)).result;

@@ -1,6 +1,7 @@
-/** Full field-system replays: twice on EACH seed, with the driver's canonical save round trip. */
+/** Full field-system replays: on each seed, with the driver's canonical save round trip. */
 import { describe, expect, it } from 'vitest';
-import { createGame, CountingStubLog, gameDriver, runReplay } from '@opensinnoh/game';
+import { createGame, CountingStubLog, gameDriver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
@@ -20,16 +21,16 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('field items and daily events (
     expect(Math.floor(tiles.length / 4)).toBeLessThan(256);
   });
   for (const file of ['sys-vs-seeker', 'sys-fishing', 'sys-escape-rope', 'sys-escape-rope-north', 'svc-daily-events']) for (const seed of SEEDS) {
-    it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+    it(`${file} on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
       const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
-      const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true, beforeLine: (line) => {
+      const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, beforeLine: (line) => {
         if (file === 'sys-fishing' && line.action.type === 'press' && line.action.button === 'a') {
           expect(game.world.view().actors.find((a) => a.localId === 255)!.emote).toBe(true);
         }
       } });
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     }, 120000);
   }
 });

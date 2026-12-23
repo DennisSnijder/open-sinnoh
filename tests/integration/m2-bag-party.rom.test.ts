@@ -1,6 +1,6 @@
 /**
  * Wild battles on the real ROM (OPENSINNOH_NDS_ROM): catching, the bag, switching, learning a move and running
- * in wild battles on Route 202, as replays (tests/rom-replays/m2-*.replay), each run twice from its seeds
+ * in wild battles on Route 202, as replays (tests/rom-replays/m2-*.replay), each from its seeds
  * with a save round trip after the battle. The game hosts the menu apps, so m2-bag drives the battle bag
  * and party sheets by keys and taps, as the browser does.
  */
@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
 import { BattleText, createBattle, pages } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -35,7 +36,7 @@ describe.skipIf(!romPath)('catching, bag, switching, learning and running (OPENS
     ({ pack } = romSlice());
   }, 60_000);
 
-  /** Plays a replay twice with a round trip; the finished battle messages and the player's battler species over time. */
+  /** Plays a replay with a round trip; the finished battle messages and the player's battler species over time. */
   const play = async (file: string, seed: number): Promise<{ game: Game; log: CountingStubLog; messages: string[]; leads: string[] }> => {
     const log = new CountingStubLog(() => {});
     const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
@@ -53,13 +54,13 @@ describe.skipIf(!romPath)('catching, bag, switching, learning and running (OPENS
     const resolve: ReplayResolver = (f) => ({ name: f, text: read(f) });
     const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, resolve });
     expect(result.error).toBeUndefined();
-    expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+    expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     return { game, log, messages, leads };
   };
 
   for (const [file, seeds] of REPLAYS) {
     for (const seed of seeds) {
-      it(`${file} passes from seed ${seed}, twice, with a save round trip`, async () => {
+      it(`${file} passes from seed ${seed}, with a save round trip`, async () => {
         const { game, log, messages, leads } = await play(file, seed);
         const text = new BattleText(game.registries);
         const name = (species: string) => game.registries.species.get(species as never)!.name;

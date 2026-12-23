@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData, ReplayLine } from '@opensinnoh/core';
 import type { PoketchView } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -45,7 +46,7 @@ describe.skipIf(!romPath)('svc-poketch (OPENSINNOH_NDS_ROM)', () => {
     ({ pack } = romSlice());
   }, 60_000);
 
-  it.each(SEEDS)('svc-poketch.replay passes twice from seed %i with a save round trip; every beat shows what it should', async (seed) => {
+  it.each(SEEDS)('svc-poketch.replay passes from seed %i with a save round trip; every beat shows what it should', async (seed) => {
     const log = new CountingStubLog(() => {});
     const game: Game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createPoketch, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
     const seen: string[] = [];
@@ -53,7 +54,6 @@ describe.skipIf(!romPath)('svc-poketch (OPENSINNOH_NDS_ROM)', () => {
       registries: game.registries,
       seed,
       name: 'svc-poketch.replay',
-      repeat: true,
       beforeLine(line: ReplayLine) {
         if (line.action.type !== 'screenshot') return;
         const view = game.poketch();
@@ -63,7 +63,7 @@ describe.skipIf(!romPath)('svc-poketch (OPENSINNOH_NDS_ROM)', () => {
       },
     });
     expect(result.error).toBeUndefined();
-    expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+    expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     expect(seen).toEqual([...Object.keys(POKETCH_BEATS), ...Object.keys(POKETCH_BEATS)]);
   }, 120_000);
 });

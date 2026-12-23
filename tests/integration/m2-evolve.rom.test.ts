@@ -1,6 +1,6 @@
 /**
  * Evolution on the real ROM (OPENSINNOH_NDS_ROM): the imported scene art and particle emitters, the zones'
- * special evolution methods, and the replays (tests/rom-replays), each twice with a save round trip:
+ * special evolution methods, and the replays (tests/rom-replays), each with a save round trip:
  * - m2-evolve: a level-up in a wild battle evolves Piplup into Prinplup, which learns Metal Claw;
  * - m2-evolve-cancel: the same, stopped with B;
  * - svc-evolve-stone: a Water Stone from the bag (ABLE! / UNABLE!, no effect on Piplup) evolves Eevee;
@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, loadGamePacks, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -59,13 +60,13 @@ describe.skipIf(!ROM)('evolution (OPENSINNOH_NDS_ROM)', () => {
     const resolve: ReplayResolver = (f) => ({ name: f, text: read(f) });
     const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, resolve });
     expect(result.error).toBeUndefined();
-    expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+    expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     return { game, log };
   };
 
   for (const [file, seeds] of REPLAYS) {
     for (const seed of seeds) {
-      it(`${file} passes from seed ${seed}, twice, with a save round trip`, async () => {
+      it(`${file} passes from seed ${seed}, with a save round trip`, async () => {
         const { game } = await play(file, seed);
         if (file === 'm2-evolve.replay') expect(game.state.pokedex.caught).toContain(P('SPECIES_PRINPLUP'));
         if (file === 'svc-evolve-stone.replay') expect(game.state.pokedex.caught).toContain(P('SPECIES_VAPOREON'));

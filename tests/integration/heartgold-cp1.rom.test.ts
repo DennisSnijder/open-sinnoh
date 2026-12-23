@@ -1,12 +1,13 @@
 /**
  * HeartGold checkpoint 1 on the real ROM (OPENSINNOH_HGSS_ROM; docs/research/heartgold-1.md, H2): from the new game in
- * the bedroom (Oak's intro's result) to Route 29 with the starter, twice from seeds 1–3 (determinism), ending with a save
+ * the bedroom (Oak's intro's result) to Route 29 with the starter, on the run's seeds (tests/soak.ts) (determinism), ending with a save
  * round trip. The stubs met on the way are exactly the allowlist below.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver } from '@opensinnoh/game';
+import { runReplay } from '../replay.ts';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
@@ -27,11 +28,11 @@ const replay = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-cp1.re
 const STUBS = ['duplicate-local-id', 'game-records:none'];
 
 describe.skipIf(!HGSS_ROM)('HeartGold checkpoint 1 (OPENSINNOH_HGSS_ROM)', () => {
-  it.each(SEEDS)('hg-cp1.replay passes, twice from seed %i, and round-trips its save', async (seed) => {
+  it.each(SEEDS)('hg-cp1.replay passes from seed %i and round-trips its save', async (seed) => {
     const { pack } = hgssSlice();
     const log = new CountingStubLog(() => {});
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
-    const result = await runReplay(gameDriver(game), replay, { registries: game.registries, seed, name: 'hg-cp1.replay', repeat: true });
+    const result = await runReplay(gameDriver(game), replay, { registries: game.registries, seed, name: 'hg-cp1.replay' });
     console.log(`hg-cp1 seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);

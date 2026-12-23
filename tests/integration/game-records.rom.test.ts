@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -39,10 +40,10 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('game records (OPENSINNOH_NDS_R
   }, 120_000);
 
   for (const seed of SEEDS)
-    it(`${FILE}: twice on seed ${seed}, save round trip`, async () => {
+    it(`${FILE} on seed ${seed}, save round trip`, async () => {
       const game = newGame(seed);
-      const result = await runReplay(gameDriver(game), readReplay(FILE), { name: FILE, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
+      const result = await runReplay(gameDriver(game), readReplay(FILE), { name: FILE, registries: game.registries, resolve: resolveReplay, seed });
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     }, 300_000);
 });

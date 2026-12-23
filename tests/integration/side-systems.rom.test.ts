@@ -1,11 +1,12 @@
 /**
  * The side systems on the ROM: berry patches, the shard tutors, the relearner and the deleter, the in-game trades.
- * The imported tables are checked against what the decomp says, and each `sys-` replay runs twice on seeds 1–3 with
+ * The imported tables are checked against what the decomp says, and each `sys-` replay runs on the run's seeds (tests/soak.ts) with
  * the driver's save round trip.
  */
 import { describe, expect, it } from 'vitest';
 import type { NewGame } from '@opensinnoh/contracts';
-import { createGame, CountingStubLog, gameDriver, runReplay } from '@opensinnoh/game';
+import { createGame, CountingStubLog, gameDriver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
@@ -50,12 +51,12 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('side systems (OPENSINNOH_NDS_R
   });
 
   for (const file of SIDE_REPLAYS) for (const seed of SEEDS) {
-    it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+    it(`${file} on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
       const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
-      const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true });
+      const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed });
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     }, 180000);
   }
 });

@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver } from '@opensinnoh/game';
+import { runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { appearanceTrainerClass, calculateAppearance, createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';

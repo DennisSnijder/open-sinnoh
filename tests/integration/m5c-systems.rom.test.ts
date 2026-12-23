@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, CountingStubLog, gameDriver, runReplay } from '@opensinnoh/game';
+import { createGame, CountingStubLog, gameDriver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
@@ -12,7 +13,7 @@ const files = ['sys-gym-sunyshore', 'sys-hq-warp-panels', 'sys-hq-warp-panel-lab
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('system replays', () => {
   for (const file of files)
     for (const seed of SEEDS)
-      it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+      it(`${file} on seed ${seed}, save round trip`, async () => {
         const game = createGame({
           packs: [m5cSystemPack(romSlice().pack)],
           createWorld,
@@ -38,10 +39,9 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('system replays', () => {
           registries: game.registries,
           resolve: resolveReplay,
           seed,
-          repeat: true,
         });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         expect(game.world.view().storyScene).toBeUndefined();
         if (file === 'sys-spear-pillar-chain') expect([...phases]).toEqual(['summoning', 'guardians', 'giratina']);
         expect(

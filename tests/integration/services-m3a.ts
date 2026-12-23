@@ -2,7 +2,7 @@
  * Service replays, headless (OPENSINNOH_NDS_ROM): the PC boxes from a
  * Pokémon Center PC (and release, marks and compare mode), the naming keyboard (a nickname in Rowan's lab and by typing), the bag (a Potion,
  * a TM with the forget flow, Repel, toss, register), the party (switch, items, summary, a field move)
- * and the trainer card. Each runs twice from seed 1 (determinism) with a save round trip;
+ * and the trainer card. Each runs from seed 1 (determinism) with a save round trip;
  * seeds 2 and 3 run once more. The menu apps are the real models, driven by buttons and taps.
  */
 import { readFileSync } from 'node:fs';
@@ -10,12 +10,13 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
 import type { PackData } from '@opensinnoh/core';
-import { CountingStubLog, createGame, gameDriver, runReplay, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
-import { MORE_SEEDS, SEEDS } from '../soak.ts';
+import { MORE_SEEDS, SEEDS, SOAK } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -51,10 +52,10 @@ export function describeServicesM3a(group: 0 | 1): void {
     }, 120_000);
 
     for (const name of SERVICE_REPLAYS_M3A.filter((_, i) => i % 2 === group)) {
-      it(`${name}.replay passes twice from seed 1 with a save round trip, and on seeds 2–3`, async () => {
-        const result = await play(name, 1, true);
+      it(`${name}.replay passes from seed 1 with a save round trip`, async () => {
+        const result = await play(name, 1, SOAK);
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         for (const seed of MORE_SEEDS) {
           const r = await play(name, seed, false);
           expect(r.error, `seed ${seed}`).toBeUndefined();

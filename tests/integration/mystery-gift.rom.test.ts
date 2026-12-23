@@ -1,10 +1,11 @@
 /**
  * Mystery Gift on the ROM (docs/decisions.md "Mystery Gift with gift codes"): the questionnaire's unlock, gifts by
  * (test-only) gift code with the refusals, the Wonder Cards, and the Poké Mart deliveryman's item and Pokémon gifts.
- * Each `sys-` replay runs twice on seeds 1–3 with the driver's save round trip.
+ * Each `sys-` replay runs on the run's seeds (tests/soak.ts) with the driver's save round trip.
  */
 import { describe, expect, it } from 'vitest';
-import { createGame, CountingStubLog, gameDriver, runReplay } from '@opensinnoh/game';
+import { createGame, CountingStubLog, gameDriver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
@@ -29,13 +30,13 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
 
   for (const file of REPLAYS)
     for (const seed of SEEDS)
-      it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+      it(`${file} on seed ${seed}, save round trip`, async () => {
         const { pack } = romSlice();
         const log = new CountingStubLog(() => {});
         const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
-        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true });
+        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         expect(log.report().map((s) => s.key).sort()).toEqual([]);
       }, 180000);
 

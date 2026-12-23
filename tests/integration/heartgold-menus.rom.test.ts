@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
 import { DEFAULT_CLOCK, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, engineSequence, giveItem, markCaught, newGameRecord, setupPokemon, type AppHost, type AppRequest, type AppView, type BagView, type MartView, type StartMenuView } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, loadGamePacks } from '@opensinnoh/game';
+import { runReplay } from '../replay.ts';
 import { createApp, menuTextNames } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -130,11 +131,11 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     expect([...new Set(stubs.map((l) => l.slice(0, l.indexOf(':', l.indexOf(':') + 1))))]).toEqual(['[stub] menus:pokegear']);
   });
 
-  it.each(SEEDS)('hg-h4-services.replay: uses a Potion, heals, deposits into the PC and buys, twice from seed %i, with a save round trip', async (seed) => {
+  it.each(SEEDS)('hg-h4-services.replay: uses a Potion, heals, deposits into the PC and buys, from seed %i with a save round trip', async (seed) => {
     const { pack } = hgssSlice();
     const log = new CountingStubLog(() => {});
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
-    const result = await runReplay(gameDriver(game), services, { registries: game.registries, seed, name: 'hg-h4-services.replay', repeat: true });
+    const result = await runReplay(gameDriver(game), services, { registries: game.registries, seed, name: 'hg-h4-services.replay' });
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
     expect(result.determinism).toBe('identical');
@@ -145,11 +146,11 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     expect(log.report().map((s) => s.key).sort()).toEqual(SERVICE_STUBS);
   }, 300_000);
 
-  it('hg-h4-daycare.replay: the Day Care takes a Pokémon (seed 1, twice, with a save round trip)', async () => {
+  it('hg-h4-daycare.replay: the Day Care takes a Pokémon (seed 1, with a save round trip)', async () => {
     const { pack } = hgssSlice();
     const log = new CountingStubLog(() => {});
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
-    const result = await runReplay(gameDriver(game), daycare, { registries: game.registries, seed: 1, name: 'hg-h4-daycare.replay', repeat: true });
+    const result = await runReplay(gameDriver(game), daycare, { registries: game.registries, seed: 1, name: 'hg-h4-daycare.replay' });
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
     expect(result.determinism).toBe('identical');
