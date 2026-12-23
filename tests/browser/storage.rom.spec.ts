@@ -42,7 +42,7 @@ test('Options › Data shows the storage and asks the browser to keep it; a miss
     navigator.storage.persisted = async () => kept;
     navigator.storage.persist = async () => (kept = (window as { grantPersist?: boolean }).grantPersist === true);
   });
-  await seedRomImport(page);
+  await seedRomImport(page, { stored: true });
   await skipSetup(page);
   await page.goto('/');
   await toMenu(page);
@@ -112,7 +112,7 @@ test('Options › Data re-imports the ROM when the game started from the stored 
   test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await seedRomImport(page);
+  await seedRomImport(page, { stored: true });
   await skipSetup(page);
   await page.goto('/');
   await toMenu(page);
@@ -152,7 +152,7 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
   test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await seedRomImport(page);
+  await seedRomImport(page, { stored: true });
   await skipSetup(page);
   // A save in the slot, made in the game.
   await page.goto('/?replay');

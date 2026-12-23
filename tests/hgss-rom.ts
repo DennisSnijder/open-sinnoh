@@ -4,7 +4,7 @@
  * `HEARTGOLD_VERSION` and a hash of the importer's sources (the same sources as tests/rom.ts).
  *
  * - `hgssSlice()`: the `{ slice: true }` import (New Bark's models), what the headless game needs.
- * - `hgssFullFiles()`: the full import as the app's import worker writes it, for the browser specs.
+ * - `hgssCacheDir()`: where it is; the browser specs read its `full.v8`, the full import as the app's import worker writes it.
  * - The `hgss` add-on beside Platinum (importer `importHgssAddon`; tests/johto-rom.ts reads it): its `{ slice: true }`
  *   import (J1's models) and, for the browser specs, its full import.
  *
@@ -100,6 +100,13 @@ export async function keptHgssImport<T>(name: string, make: () => Promise<T>): P
   return load<T>(`${name}.v8`);
 }
 
+/** The prepared cache directory (served to the browser specs: tests/browser/seed.ts). */
+export const hgssCacheDir = (): string => {
+  const dir = process.env[ENV];
+  if (!dir) throw new Error(`${ENV} is not set: HeartGold ROM tests need the global setup (prepareHgssCache)`);
+  return dir;
+};
+
 /** The HeartGold import the tests read, by ROM and importer versions. */
 export const hgssImport = (): string => {
   const { romSha1, importerVersion } = JSON.parse(readFileSync(join(process.env[ENV]!, 'key.json'), 'utf8')) as Key;
@@ -110,8 +117,3 @@ export const hgssSha1 = (): string => (JSON.parse(readFileSync(join(process.env[
 
 /** `importHeartGold(rom, …, { slice: true })`'s pack and report, shared by the worker's test files. */
 export const hgssSlice = shared((): { pack: PackData; report: HeartGoldImportReport } => load('slice.v8'));
-
-/** The full import as the app stores it: [path, bytes] for the PackData JSON and every asset. */
-export function hgssFullFiles(): [string, Uint8Array][] {
-  return load('full.v8');
-}
