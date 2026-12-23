@@ -501,7 +501,7 @@ export function createGame(options: GameOptions): Game {
     return z;
   };
   const watchZone = () => {
-    const now = { zone: state.player.zone, loads: world.view().loads };
+    const now = { zone: state.player.zone, loads: world.loads };
     const before = seen;
     seen = now;
     // The binoculars' temporary map changes request no location name (Task_GreatMarshLookout uses FieldTransition_StartMap).
@@ -746,7 +746,7 @@ export function createGame(options: GameOptions): Game {
       const period = DAY_PERIODS.indexOf(dayPeriod(state.gameTime.now.hour));
       const genderOf = (g: string | undefined) => (g === 'male' ? 0 : g === 'female' ? 1 : 2);
       if (result.outcome === 'won') {
-        const loads = world.view().loads;
+        const loads = world.loads;
         if (loads !== wildDefeats.loads || world !== wildDefeats.world) Object.assign(wildDefeats, { world, loads, count: 0 });
         if (++wildDefeats.count >= 5) {
           const foe = battle?.run?.view().battlers.find((x) => x.side === 'enemy');

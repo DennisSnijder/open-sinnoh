@@ -240,8 +240,10 @@ export interface FieldView {
 export type MapEntry = 'arrival' | 'load';
 
 export interface World extends FieldHost {
-  /** Read-only view for the renderer. */
+  /** Read-only view for the renderer. Built on each call: the tick loop reads `loads` instead. */
   view(): FieldView;
+  /** 0.69.1. The view's `loads`. */
+  readonly loads: number;
   /** Map load for state.player, following the load order in field.ts for an arrival or a loaded save. */
   enter(entry: MapEntry): void;
   /** Tick step 2 (called when no script runs): between steps, fires at most one trigger via the ScriptRunner. */

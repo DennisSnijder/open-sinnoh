@@ -233,7 +233,7 @@ export class FieldWorld implements OpenSinnohWorld {
   private fadeAnim: Fade | null = null;
   private fadeAlpha = 0;
   private fadeColor: 'black' | 'white' = 'black';
-  private loads = 0;
+  loads = 0;
   /** Zone connections so far, and the objects the latest one deleted (FieldView.departed; null after a map load). */
   private crossings = 0;
   private departed: FieldView['departed'] | null = null;
@@ -1073,18 +1073,23 @@ export class FieldWorld implements OpenSinnohWorld {
   private syncState(): void {
     const p = this.hero;
     this.state.player = { zone: this.zone.id, x: p.x, z: p.z, y: p.y, facing: p.facing };
-    this.state.objects = [...this.actors.values()].filter((a) => !this.featureActors.has(a)).map((a) => ({
-      zone: a.zone,
-      ...(a.type ? { wander: { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } } } : {}),
-      localId: a.localId,
-      ...(a.cloneOf ? { cloneOf: a.cloneOf } : {}),
-      x: a.x,
-      z: a.z,
-      y: a.y,
-      facing: a.facing,
-      movementType: a.movementType,
-      ...(a.passThrough ? { passThrough: true } : {}),
-    }));
+    // Every tick, for every object: assignments, since spreads with conditions cost several times as much.
+    const objects: GameState['objects'] = [];
+    for (const a of this.actors.values()) {
+      if (this.featureActors.has(a)) continue;
+      const o = { zone: a.zone } as GameState['objects'][number];
+      if (a.type) o.wander = { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } };
+      o.localId = a.localId;
+      if (a.cloneOf) o.cloneOf = a.cloneOf;
+      o.x = a.x;
+      o.z = a.z;
+      o.y = a.y;
+      o.facing = a.facing;
+      o.movementType = a.movementType;
+      if (a.passThrough) o.passThrough = true;
+      objects.push(o);
+    }
+    this.state.objects = objects;
     const f = this.follower();
     this.state.follower = f ? { zone: f.zone, localId: f.localId, x: f.x, z: f.z, y: f.y, facing: f.facing, movementType: f.movementType, sprite: f.sprite!, ...(f.label ? { label: f.label } : {}) } : null;
     this.state.partyFollower = this.pet.saved();
