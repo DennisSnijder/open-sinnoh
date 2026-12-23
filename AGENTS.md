@@ -35,7 +35,7 @@ This guide is for everyone who changes the code, people and AI coding assistants
   - **Fast tier, while you work:** `pnpm test:changed` (tests touched by your diff against `main`; add the
     ROM variable for ROM tests), or `pnpm vitest run <file>`, and the browser specs your change touches
     (`pnpm test:browser tests/browser/<spec>`, or `pnpm test:browser:changed`).
-  - **Full tier, before merging:** `pnpm check`, ROM `pnpm test` and the full ROM `pnpm test:browser`.
+  - **Full tier, before merging:** `pnpm check`, ROM `pnpm test:rom` and the full ROM `pnpm test:browser`.
   - **Soak:** ROM `pnpm test:soak` (more seeds, late starts, second runs) after a change to the PRNG, the tick order,
     saves, the replay runner or the battle controller (`docs/testing.md`).
   - **ROM tests share one import.** Use `romSlice()` from `tests/rom.ts` (HeartGold's: `hgssSlice()` from `tests/hgss-rom.ts`, and `seedHgssImport(page)`) (the `{ slice: true }` import, made

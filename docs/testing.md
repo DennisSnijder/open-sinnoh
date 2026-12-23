@@ -32,7 +32,9 @@ Packs: `packs/fixture` (original content, built by `pnpm fixtures`), `packs/demo
 - **Fast, while working:** `pnpm test:changed` (tests touched by the diff against `main`), or
   `pnpm vitest run <file>`. Run only the browser specs a change touches: `pnpm test:browser tests/browser/<spec>`.
 - **Full:** `pnpm check` (lint, typecheck, unit tests and pack replays, in parallel), then the ROM tests:
-  `OPENSINNOH_NDS_ROM="$PWD/Pokemon - Platinum Version (USA).nds" pnpm test`, then the full ROM `pnpm test:browser`.
+  `OPENSINNOH_NDS_ROM="$PWD/Pokemon - Platinum Version (USA).nds" pnpm test:rom`, then the full ROM
+  `pnpm test:browser`. `test:rom` runs only the files that read a ROM (`*rom.test.ts`), as `check` ran the others.
+  ROM `pnpm test` runs both kinds in one go.
 - **Soak, for what the gate no longer repeats:** ROM `pnpm test:soak`. Run it after a change to the PRNG, the tick
   order, saves, the replay runner or the battle controller, and before a release.
 

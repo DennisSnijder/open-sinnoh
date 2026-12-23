@@ -38,6 +38,7 @@ To test against the real game, keep your own dump of a supported Pokémon Platin
 pnpm check                                                   # the gate without a ROM
 pnpm test:changed                                            # tests touched by your diff, while you work
 OPENSINNOH_NDS_ROM="/path/to/platinum.nds" pnpm test         # unit, integration and ROM replay tests
+OPENSINNOH_NDS_ROM="/path/to/platinum.nds" pnpm test:rom     # only the tests that read a ROM (after pnpm check)
 OPENSINNOH_NDS_ROM="/path/to/platinum.nds" pnpm test:soak    # the ROM replays on more seeds and late starts
 pnpm test:browser tests/browser/app-shell.spec.ts            # one Playwright spec, no ROM
 OPENSINNOH_NDS_ROM="/path/to/platinum.nds" pnpm test:browser # the full browser suite

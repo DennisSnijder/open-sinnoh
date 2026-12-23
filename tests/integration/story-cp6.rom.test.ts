@@ -1,4 +1,4 @@
-/** The story's cp6 to cp8, seed 1: see story.ts. */
+/** The story's cp6, seed 1: see story.ts. A file each, so workers share them out. */
 import { describeStory } from './story.ts';
 
-describeStory(['cp6.replay', 'cp7.replay', 'cp8.replay'], 1);
+describeStory(['cp6.replay'], 1);

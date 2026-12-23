@@ -1,4 +1,4 @@
-/** The story's cp15-dw-cyrus to cp15, seed 1: see story.ts. */
+/** The story's cp15-dw-cyrus, seed 1: see story.ts. A file each, so workers share them out. */
 import { describeStory } from './story.ts';
 
-describeStory(['cp15-dw-cyrus.replay', 'cp15-giratina-room.replay', 'cp15.replay'], 1);
+describeStory(['cp15-dw-cyrus.replay'], 1);
