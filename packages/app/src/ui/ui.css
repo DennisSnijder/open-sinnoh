@@ -105,11 +105,13 @@
 
 /* --- Start menu (a window at the right of the field, as on the DS) ---------------------------- */
 .ui-window { top: calc(var(--room-top, 0px) + 60px); right: calc(var(--room-right, 0px) + 12px); max-height: calc(100% - var(--room-top, 0px) - 72px); }
+/* The side controls' HUD is at the left: the window may use the whole height. */
+.ui-layer[data-controls='side'] .ui-window { top: calc(var(--room-top, 0px) + 8px); max-height: calc(100% - var(--room-top, 0px) - 16px); }
 .start-menu { padding: calc(var(--dot) * 4); overflow: auto; }
 .start-list { display: grid; }
 .start-entry {
   display: grid; grid-template-columns: calc(var(--dot) * 8) auto 1fr; align-items: center; gap: calc(var(--dot) * 3);
-  min-width: calc(var(--dot) * 88); height: var(--row); padding: 0 calc(var(--dot) * 6) 0 0;
+  min-width: calc(var(--dot) * 88); height: var(--start-row, var(--row)); padding: 0 calc(var(--dot) * 6) 0 0;
 }
 .start-entry .ui-icon { grid-column: 2; }
 .start-entry .px { grid-column: 3; }
@@ -129,10 +131,10 @@
 .start-balls ~ .start-objective { top: calc(var(--dot) * 40); }
 .start-objective-title, .start-objective-text { margin: 0; font: inherit; line-height: calc(var(--dot) * 16); }
 .ui-layer[data-mode='compact'] .start-objective { top: auto; left: 0; right: 0; bottom: calc(100% + 8px); width: auto; }
-.start-list.rom .start-entry { position: relative; display: flex; align-items: center; min-width: calc(var(--dot) * 88); height: calc(var(--dot) * 24); padding: 0 0 0 calc(var(--dot) * 28); box-sizing: border-box; }
+.start-list.rom .start-entry { position: relative; display: flex; align-items: center; min-width: calc(var(--dot) * 88); height: var(--start-row); padding: 0 0 0 calc(var(--dot) * 28); box-sizing: border-box; }
 .start-list.rom .start-entry.is-cursor, .start-list.rom .start-entry:hover { background: none; box-shadow: none; }
 .start-list.rom .start-entry.is-cursor::before { display: none; }
-.start-list.rom .start-icon, .start-list.rom .start-cursor { position: absolute; top: calc(var(--dot) * -4); line-height: 0; pointer-events: none; }
+.start-list.rom .start-icon, .start-list.rom .start-cursor { position: absolute; top: calc(50% - var(--dot) * 16); line-height: 0; pointer-events: none; }
 .start-list.rom .start-icon { left: calc(var(--dot) * -2); }
 .start-list.rom .start-cursor { left: calc(var(--dot) * -4); }
 .start-list.rom .start-entry .px { position: relative; }
@@ -152,7 +154,7 @@
 .save-window { display: grid; gap: calc(var(--dot) * 4); padding: calc(var(--dot) * 6); min-width: calc(var(--dot) * 120); }
 .save-info { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--dot) * 1) calc(var(--dot) * 8); margin: 0; padding: calc(var(--dot) * 4); background: var(--paper-2); }
 .save-info dd { margin: 0; justify-self: end; }
-.save-box { display: grid; gap: calc(var(--dot) * 3); border-top: var(--dot) solid var(--frame-hi); padding-top: calc(var(--dot) * 4); }
+.save-box { display: grid; gap: calc(var(--dot) * 3); border-top: var(--dot) solid var(--frame-hi); padding: calc(var(--dot) * 4) calc(var(--dot) * 4) calc(var(--dot) * 2); }
 .message { margin: 0; min-height: calc(var(--dot) * 32); }
 .message-button { display: block; padding: calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 9); }
 .choices { display: flex; gap: calc(var(--dot) * 2); justify-content: flex-end; }

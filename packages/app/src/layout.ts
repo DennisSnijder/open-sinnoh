@@ -46,9 +46,8 @@ export interface Layout {
 
 /**
  * - `unit`: CSS px per DS px for DS-proportioned things (the boards of the DS-art apps, the field windows of
- *   scripts and the mart): the battle window's rule (×3 up to 1080p, ×4 at 1440p; capped and centred on big
- *   screens); views too small for ×3 with a margin fill instead (largest whole-device-pixel fit); phones in
- *   portrait fit the DS width.
+ *   scripts and the mart): `deskScale`, the battle window's rule too; views too small for ×3 with a margin fill
+ *   instead (largest whole-device-pixel fit); phones in portrait fit the DS width.
  * - `dot`: CSS px per font pixel on the generic sheets (400 × 300 dots, centred): 3 once the unit is 4, else 2,
  *   or what fits on small views. Both are whole device pixels (the nearest that fits at fractional scaling). Phones in portrait (`compact`) get full-screen sheets at 2.
  */
@@ -63,7 +62,32 @@ export const SHEET = { width: 400, height: 300 } as const;
 const DS = { width: 256, height: 192 } as const;
 const UI_MARGIN = 24;
 const UNIT_MIN = 3;
-const UNIT_HEIGHT_SHARE = 0.55;
+const UNIT_HEIGHT_SHARE = 0.72;
+
+/**
+ * A DS screen's scale on a desktop: the whole one whose height is nearest to 72 % of the view, at least ×3 (×3 at 900,
+ * ×4 from 934 so a maximised browser on a 1080p screen has it too, ×5 at 1440p). The caller keeps it to what fits.
+ */
+export function deskScale(height: number): number {
+  return Math.max(UNIT_MIN, Math.round((height * UNIT_HEIGHT_SHARE) / DS.height));
+}
+
+/** The start menu's rows are at least this high (CSS px): a comfortable touch target. */
+const MENU_ROW = 40;
+/** The start menu in dots: a row, and the window's frame above and below the rows. */
+const MENU_DOTS = { row: 24, frame: 16 };
+
+/**
+ * The start menu's dot and row height (CSS px) for `rows` entries in `height`: where the sheets' dot draws its rows
+ * smaller than `MENU_ROW` (a phone in landscape), the largest whole-device-pixel dot that does not pass it, and rows of
+ * `MENU_ROW` or what fits.
+ */
+export function startMenuScale(dot: number, rows: number, height: number, dpr: number): { dot: number; row: number } {
+  if (MENU_DOTS.row * dot >= MENU_ROW) return { dot, row: MENU_DOTS.row * dot };
+  const fit = Math.min(MENU_ROW / MENU_DOTS.row, height / (MENU_DOTS.row * rows + MENU_DOTS.frame));
+  const d = Math.max(dot, Math.floor(fit * dpr + 1e-6) / dpr);
+  return { dot: d, row: Math.max(MENU_DOTS.row * d, Math.min(MENU_ROW, Math.floor((height - MENU_DOTS.frame * d) / rows))) };
+}
 
 export function uiScales(width: number, height: number, dpr: number, portrait: boolean): UiScales {
   const whole = (css: number) => Math.max(1, Math.floor(css * dpr + 1e-6)) / dpr;
@@ -77,7 +101,7 @@ export function uiScales(width: number, height: number, dpr: number, portrait: b
   const fit = Math.min((width - 2 * UI_MARGIN) / DS.width, (height - 2 * UI_MARGIN) / DS.height);
   const unit =
     compact ? whole(width / DS.width)
-    : fit >= UNIT_MIN ? snap(Math.min(Math.floor(fit), Math.max(UNIT_MIN, Math.floor((height * UNIT_HEIGHT_SHARE) / DS.height))), (u) => u <= fit)
+    : fit >= UNIT_MIN ? snap(Math.min(Math.floor(fit), deskScale(height)), (u) => u <= fit)
     : whole(Math.min(width / DS.width, height / DS.height));
   if (compact) return { dot: whole(2), unit, compact };
   const fits = (dot: number) => SHEET.width * dot <= width - 2 * UI_MARGIN && SHEET.height * dot <= height - 2 * UI_MARGIN;

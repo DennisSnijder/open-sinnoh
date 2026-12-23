@@ -216,8 +216,8 @@ function windows(d: DrawContext, v: PartyView): HTMLElement[] {
   return out;
 }
 
-/** Phones: the six panels in one column (empty ones as the DS's empty panel) over the prompt and CANCEL (room for a two-line message, 48 px as on the DS); at least `width` DS px wide (the prompt beside CANCEL). */
-const COLUMN = { gap: 2, foot: 48, width: 192 };
+/** Phones: the six panels in one column (empty ones as the DS's empty panel) over the prompt and CANCEL (a two-line message lies over the last panel, as the DS's do); at least `width` DS px wide (the prompt beside CANCEL). */
+const COLUMN = { gap: 2, foot: 32, width: 192 };
 
 /** The column's unit (the largest whole one its content fits at) and its size: the whole room (full screen on phones). */
 function compactBoard(d: DrawContext, members: number): { unit: number; width: number; height: number; content: number } {

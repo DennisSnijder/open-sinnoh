@@ -16,6 +16,7 @@
  * as the DS loads during the encounter flash), and until it is in the scene stays black.
  */
 import type { Id } from '@opensinnoh/core';
+import { deskScale } from '../layout.ts';
 import { type Frame, portraitStage, type Stage } from './stage.ts';
 import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PokemonFace, type PokemonSpriteForm, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
@@ -40,21 +41,19 @@ export const LANDSCAPE_CARD = { single: { top: 140, height: 84 }, double: { top:
 const WINDOW_MARGIN = 32;
 /** Window mode: the smallest scale (CSS px per DS px) worth a window; below it the scene fills the view. */
 const WINDOW_MIN_SCALE = 3;
-/** Window mode: the scene takes at most about this share of the view's height (×3 at 1080p, ×4 at 1440p). */
-const WINDOW_HEIGHT_SHARE = 0.55;
 /** The field around the window: darkened by this much. */
 const WINDOW_DIM = 0.55;
 
 /**
  * Window mode's scale (CSS px per DS px), or 0 when the scene should fill the view (portrait, phones in
- * landscape, small laptops): landscape views where a ×3 scene fits with the margin get a window, capped
- * at the larger of ×3 and the scale that keeps the scene near WINDOW_HEIGHT_SHARE of the height.
+ * landscape, small laptops): landscape views where a ×3 scene fits with the margin get a window, at the DS
+ * screens' desktop scale (layout.ts `deskScale`) or what fits.
  */
 export function panelScale(width: number, height: number, portrait: boolean): number {
   if (portrait) return 0;
   const fit = Math.min(Math.floor((width - 2 * WINDOW_MARGIN) / SCENE.width), Math.floor((height - 2 * WINDOW_MARGIN) / SCENE.height));
   if (fit < WINDOW_MIN_SCALE) return 0;
-  return Math.min(fit, Math.max(WINDOW_MIN_SCALE, Math.floor((height * WINDOW_HEIGHT_SHARE) / SCENE.height)));
+  return Math.min(fit, deskScale(height));
 }
 
 /** Battler centres and healthbox anchors in DS px (decomp battle_display.c, healthbox.c). */

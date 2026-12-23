@@ -305,9 +305,10 @@ function save(d: DrawContext, v: SaveView): HTMLElement {
   for (const f of v.info) info.append(el('dt', '', d.text(f.label)), el('dd', '', d.text(f.value)));
   const box = el('div', 'save-box');
   if (v.phase === 'ask') {
-    box.append(el('p', 'message', d.text(v.message)), el('div', 'choices', stop(d, 'yes', [d.text(v.yes)], 'choice', v.cursor === 0), stop(d, 'no', [d.text(v.no)], 'choice', v.cursor === 1)));
+    // One line where the window can be that wide; a phone's wraps it into the two lines the box always has.
+    box.append(el('p', 'message', d.flow(v.message, true)), el('div', 'choices', stop(d, 'yes', [d.text(v.yes)], 'choice', v.cursor === 0), stop(d, 'no', [d.text(v.no)], 'choice', v.cursor === 1)));
   } else {
-    const msg = v.phase === 'done' ? d.text(v.message) : el('span', 'ui-error', v.message);
+    const msg = v.phase === 'done' ? d.flow(v.message, true) : el('span', 'ui-error', v.message);
     box.append(stop(d, 'ok', [msg], 'message message-button', true));
   }
   box.setAttribute('aria-live', 'polite');

@@ -5,10 +5,15 @@
  * 16 px on the DS; here the rows inside the list frame, scrolling with the cursor), the item's icon and
  * description, and the action window, toss count, YES/NO and message box at their DS windows. Without the
  * sheets (the fixture) our own CSS stands in for the ROM pictures at the same places.
+ *
+ * Phones in portrait (compact) get the same screen made larger, not a DS-sized one in a void: `grown` says by how much,
+ * the ROM picture grows in its plain parts (`grownScreen`), the list takes the room, and what is under or right of it
+ * moves along.
  */
 import type { BagView } from '@opensinnoh/contracts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
-import { at, atTiles, board, boardContext } from './board.ts';
+import type { Piece } from './art.ts';
+import { DS_HEIGHT, DS_WIDTH, at, board, boardContext } from './board.ts';
 import { el } from './core.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
 import './bag.css';
@@ -29,26 +34,80 @@ const COUNT_RIGHT = 17 * 8 - 2;
 const REGISTERED_X = 96;
 /** The description window (0, 18) 32 × 6 tiles, text from x 40. */
 const DESCRIPTION = { x: 40, y: 144, w: 216, h: 48 };
+/** Phones: rows as tall as the party menu's there (more than the DS's 16 px, for a finger). */
+const TALL_ROW = 24;
+/** Phones: how far the picture runs on past the board on every side (DS px): under the HUD and the notch, and over a part of a pixel at the sides. */
+const BLEED = { x: 2, y: 160 };
+
+/** The board beyond the DS screen: `x` more columns and `y` more rows in the list, `foot` more rows under the description. */
+interface Grown {
+  x: number;
+  y: number;
+  foot: number;
+  row: number;
+}
+
+function grown(d: DrawContext): Grown {
+  if (!d.compact) return { x: 0, y: 0, foot: 0, row: LIST.row };
+  const size = d.size ?? { width: innerWidth, height: innerHeight };
+  const x = Math.max(0, Math.floor(size.width / d.unit + 1e-6) - DS_WIDTH);
+  const spare = Math.max(0, Math.floor(size.height / d.unit + 1e-6) - DS_HEIGHT);
+  // Whole rows between the list's 8-px margins; what is left goes under the description.
+  const inside = LIST.h - 16;
+  const y = Math.max(0, Math.floor((inside + spare) / TALL_ROW) * TALL_ROW - inside);
+  return { x, y, foot: spare - y, row: TALL_ROW };
+}
+
+/**
+ * `bag/screen` at the phone's size: its column 180 (inside the list, plain in every row) fills the new columns; its rows
+ * 41–48 (one period of the blue pane's stripes, between the green panel's corner and the bag's shadow) repeat in the new
+ * rows; its edges run on past the board.
+ */
+function grownScreen(d: DrawContext, g: Grown): HTMLElement | null {
+  const width = DS_WIDTH + g.x + 2 * BLEED.x;
+  const top = BLEED.y;
+  const foot = g.foot + BLEED.y;
+  const cols: [from: number, w: number, to: number, w: number][] = [
+    [0, 1, 0, BLEED.x],
+    [0, 180, BLEED.x, 180],
+    [180, 1, BLEED.x + 180, g.x],
+    [180, 76, BLEED.x + 180 + g.x, 76],
+    [255, 1, width - BLEED.x, BLEED.x],
+  ];
+  const rows: [from: number, h: number, to: number, h: number][] = [[0, 49, top, 49]];
+  for (let y = 0; y < g.y; y += 8) rows.push([41, Math.min(8, g.y - y), top + 49 + y, Math.min(8, g.y - y)]);
+  rows.push([49, 143, top + 49 + g.y, 143], [191, 1, top + DS_HEIGHT + g.y, foot]);
+  const parts = rows.flatMap(([sy, sh, y, h]) => cols.map(([sx, sw, x, w]): Piece => ({ from: [sx, sy, sw, sh], to: [x, y, w, h] })));
+  // Above the screen: the blue pane's top row, and from the green panel's edge (x 93, 94) on its plain row 3, over its top line.
+  const edge = BLEED.x + 93;
+  parts.push({ from: [0, 0, 1, 1], to: [0, 0, edge, top] }, { from: [93, 4, 2, 1], to: [edge, 0, 2, top + 4] }, { from: [100, 4, 1, 1], to: [edge + 2, 0, width - edge - 2, top + 4] });
+  const height = top + DS_HEIGHT + g.y + foot;
+  const canvas = d.art.pieces('bag/screen', width, height, parts, d.unit);
+  return canvas && at(el('span', 'ds-picture', canvas), -BLEED.x, -top, width, height);
+}
 
 export function bag(wide: DrawContext, v: BagView): HTMLElement {
   const d = boardContext(wide);
-  const root = board(`ds-screen bag-board bag-${v.mode}`);
+  const g = grown(wide);
+  const root = board(`ds-screen bag-board bag-${v.mode}${wide.compact ? ' grown' : ''}`, DS_WIDTH + g.x, DS_HEIGHT + g.y + g.foot);
+  root.style.setProperty('--row-h', String(g.row));
+  root.style.setProperty('--list-h', String(LIST.h + g.y));
   const types = v.pocketTypes;
   if (types.length !== v.pockets.length) throw new Error(`ui: the bag has ${v.pockets.length} pockets and ${types.length} pocket types`);
-  const screen = bgPicture(d, 'bag/screen', 0, 0);
+  const screen = wide.compact ? grownScreen(d, g) : bgPicture(d, 'bag/screen', 0, 0);
   root.classList.toggle('rom', !!screen);
   if (screen) root.dataset.backdrop = 'bag/screen';
-  root.append(screen ?? at(el('span', 'bag-css-screen'), 0, 0, 256, 192));
+  root.append(screen ?? at(el('span', 'bag-css-screen'), 0, 0, DS_WIDTH + g.x, DS_HEIGHT + g.y + g.foot));
   const bagSheet = `bag/bag_${d.gender ?? 'male'}`;
   const bagCell = animCell(d, bagSheet, types[v.pocket]!);
-  if (bagCell !== null) root.append(sprite(d, bagSheet, bagCell, SPRITES.bag[0], SPRITES.bag[1], 'bag-picture')!);
-  root.append(...pockets(d, v, types));
+  if (bagCell !== null) root.append(sprite(d, bagSheet, bagCell, SPRITES.bag[0], SPRITES.bag[1] + g.y, 'bag-picture')!);
+  root.append(...pockets(d, v, types, g.y));
 
   // The item list (the DS's ListMenu rows; the cursor row carries the item highlight).
-  const list = at(el('div', 'item-list'), LIST.x, LIST.y, LIST.w, LIST.h);
+  const list = at(el('div', 'item-list'), LIST.x, LIST.y, LIST.w + g.x, LIST.h + g.y);
   list.dataset.scrolls = '';
   list.setAttribute('role', 'tabpanel');
-  const highlight = () => sprite(d, 'bag/item_highlight', 0, LIST.highlightX - LIST.x, LIST.row / 2, 'item-highlight');
+  const highlight = () => itemHighlight(d, g);
   v.rows.forEach((r, i) => {
     const content: Node[] = [el('span', 'item-name', d.text(r.label))];
     if (r.registered) content.push(sprite(d, 'bag/entry_icons', 'registered', REGISTERED_X + LIST.textX - LIST.x, 0, 'registered-mark') ?? el('span', 'registered-mark css', 'SELECT'));
@@ -69,19 +128,34 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
 
   // The selected item's icon and description (BAG_SPRITE_ITEM; the description window).
   const selected = v.rows[v.cursor];
-  if (selected) root.append(at(el('span', 'bag-item-icon', d.art.itemIcon(selected.item, true)), SPRITES.item[0] - 16, SPRITES.item[1] - 16, 32, 32));
-  root.append(at(el('div', 'item-panel-text', d.flow(v.description, true, 'light')), DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.w, DESCRIPTION.h));
+  if (selected) root.append(at(el('span', 'bag-item-icon', d.art.itemIcon(selected.item, true)), SPRITES.item[0] - 16, SPRITES.item[1] + g.y - 16, 32, 32));
+  root.append(at(el('div', 'item-panel-text', d.flow(v.description, true, 'light')), DESCRIPTION.x, DESCRIPTION.y + g.y, DESCRIPTION.w + g.x, DESCRIPTION.h));
 
   if (v.menu || v.message || v.quantity || v.yesNo) for (const e of [...root.children]) (e as HTMLElement).inert = true;
-  root.append(...overlays(d, v));
+  root.append(...overlays(d, v, g));
   return root;
+}
+
+/** The cursor row's highlight (`bag/item_highlight`), centred in its row; its middle column makes it as wide as the list. */
+function itemHighlight(d: DrawContext, g: Grown): HTMLElement | null {
+  const cell = d.art.sheet('bag/item_highlight')?.cells[0];
+  if (!cell) return null;
+  const half = cell.w / 2;
+  const parts: Piece[] = [
+    { from: [0, 0, half, cell.h], to: [0, 0, half, cell.h] },
+    { from: [half, 0, 1, cell.h], to: [half, 0, g.x, cell.h] },
+    { from: [half, 0, half, cell.h], to: [half + g.x, 0, half, cell.h] },
+  ];
+  const node = el('span', 'ds-sprite item-highlight', d.art.pieces('bag/item_highlight', cell.w + g.x, cell.h, parts, d.unit)!);
+  node.setAttribute('aria-hidden', 'true');
+  return at(node, LIST.highlightX - LIST.x - cell.ox, g.row / 2 - cell.oy, cell.w + g.x, cell.h);
 }
 
 /**
  * The pocket icons (BagUI_DrawPocketSelectorIcons) as tabs, the highlight, the arrows and the pocket's name. As on the DS
- * (InitSprites), one pocket has no arrows and the Poffin bag (BAG_MODE_POFFIN_*) no highlight.
+ * (InitSprites), one pocket has no arrows and the Poffin bag (BAG_MODE_POFFIN_*) no highlight. `dy`: how far down they are (`Grown`).
  */
-function pockets(d: DrawContext, v: BagView, types: number[]): HTMLElement[] {
+function pockets(d: DrawContext, v: BagView, types: number[], dy: number): HTMLElement[] {
   const n = v.pockets.length;
   // main.c: pocketSelectorIconsX and pocketSelectorIconsSpacing.
   const iconsX = 6 + Math.floor((90 - ICON * n) / (n + 1));
@@ -96,13 +170,14 @@ function pockets(d: DrawContext, v: BagView, types: number[]): HTMLElement[] {
     tab.setAttribute('aria-selected', String(on));
     tab.tabIndex = on ? 0 : -1;
     tab.title = p;
-    tabs.append(at(tab, iconsX + spacing * i - (spacing - ICON) / 2, ICON_Y - 3, spacing, 16));
+    tabs.append(at(tab, iconsX + spacing * i - (spacing - ICON) / 2, ICON_Y + dy - 3, spacing, 16));
   });
   const out: HTMLElement[] = [tabs];
-  const hl = v.mode === 'poffin' ? null : sprite(d, 'bag/pocket_highlight', 0, iconsX + spacing * v.pocket + ICON / 2, ICON_Y + ICON / 2, 'pocket-highlight');
+  const hl = v.mode === 'poffin' ? null : sprite(d, 'bag/pocket_highlight', 0, iconsX + spacing * v.pocket + ICON / 2, ICON_Y + dy + ICON / 2, 'pocket-highlight');
   if (hl) out.push(hl);
   const arrow = (dir: 'prev' | 'next') => {
-    const [x, y] = dir === 'prev' ? SPRITES.prevArrow : SPRITES.nextArrow;
+    const [x, top] = dir === 'prev' ? SPRITES.prevArrow : SPRITES.nextArrow;
+    const y = top + dy;
     // sprites.c: the left arrow plays animation 1, the right 0.
     const cell = animCell(d, 'bag/arrows', dir === 'prev' ? 1 : 0);
     const art = cell === null ? null : sprite(d, 'bag/arrows', cell, x, y);
@@ -114,42 +189,44 @@ function pockets(d: DrawContext, v: BagView, types: number[]): HTMLElement[] {
     arrow('next');
   }
   // windows.c PrintPocketNameCentered: centred at x 50, 2 px into the window at tile row 13.
-  out.push(at(el('div', 'pocket-name', d.text(v.pockets[v.pocket]!)), 0, 106, 100, 16));
+  out.push(at(el('div', 'pocket-name', d.text(v.pockets[v.pocket]!)), 0, 106 + dy, 100, 16));
   return out;
 }
 
 /** The DS windows over the screen: the action menu, the toss count, YES/NO and the message box. */
-function overlays(d: DrawContext, v: BagView): HTMLElement[] {
+function overlays(d: DrawContext, v: BagView, g: Grown): HTMLElement[] {
+  // Their DS tile rects, along with the list's right and bottom edges; the message box keeps the left one.
+  const tiles = (node: HTMLElement, x: number, y: number, w: number, h: number) => at(node, x * 8 + g.x, y * 8 + g.y, w * 8, h * 8);
   const out: HTMLElement[] = [];
   if (v.menu) {
     // windows.c BagUI_ShowItemActionsMenu: 7 tiles wide at tile x 24, its bottom at row 23 (frame included here).
     const n = v.menu.entries.length;
     const list = el('div', 'app-menu-list');
     v.menu.entries.forEach((e, i) => list.append(stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', i === v.menu!.cursor)));
-    const w = atTiles(framed(d, 'app-menu', list), 23, 22 - 2 * n, 9, 2 * n + 2);
+    const w = tiles(framed(d, 'app-menu', list), 23, 22 - 2 * n, 9, 2 * n + 2);
     w.setAttribute('role', 'menu');
     out.push(w);
   }
   if (v.message) {
     // The message box over the description (the narrow one beside the toss count).
-    out.push(atTiles(messageBox(d, v.message.text, v.message.waiting), 0, 18, v.quantity ? 23 : 32, 6));
+    out.push(at(messageBox(d, v.message.text, v.message.waiting), 0, 144 + g.y, (v.quantity ? 184 : DS_WIDTH) + g.x, 48));
   }
   if (v.quantity) {
     // BAG_UI_WINDOW_THROW_AWAY_COUNT (24, 19) 7 × 4 tiles; the count arrows at x 220, y 156 / 180 (sprites.c).
-    out.push(atTiles(framed(d, 'qty-window'), 23, 18, 9, 6));
-    const step = (id: string, label: string, cls: string, x: number, y: number, w: number) => at(tapButton(d, id, `qty-step ${cls}`, [], label), x, y, w, 16);
+    out.push(tiles(framed(d, 'qty-window'), 23, 18, 9, 6));
+    const step = (id: string, label: string, cls: string, x: number, y: number, w: number) => at(tapButton(d, id, `qty-step ${cls}`, [], label), x + g.x, y + g.y, w, 16);
     out.push(
       step('qty:+1', S.aria.oneMore, 'up', 212, 144, 16),
       step('qty:-1', S.aria.oneFewer, 'down', 212, 176, 16),
       step('qty:-10', S.aria.tenFewer, 'down10', 192, 160, 12),
       step('qty:+10', S.aria.tenMore, 'up10', 244, 160, 12),
-      at(stop(d, 'ok', [d.text(v.quantity.count)], 'qty-count', true), 204, 160, 40, 16),
+      at(stop(d, 'ok', [d.text(v.quantity.count)], 'qty-count', true), 204 + g.x, 160 + g.y, 40, 16),
     );
   }
   if (v.yesNo) {
     // sYesNoMenuTemplate: (23, 13) 7 × 4 tiles.
     const yn = v.yesNo;
-    out.push(atTiles(framed(d, 'yes-no', stop(d, 'yes', [d.text(yn.yes)], 'choice', yn.cursor === 0), stop(d, 'no', [d.text(yn.no)], 'choice', yn.cursor === 1)), 22, 12, 9, 6));
+    out.push(tiles(framed(d, 'yes-no', stop(d, 'yes', [d.text(yn.yes)], 'choice', yn.cursor === 0), stop(d, 'no', [d.text(yn.no)], 'choice', yn.cursor === 1)), 22, 12, 9, 6));
   }
   return out;
 }

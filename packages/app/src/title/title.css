@@ -30,6 +30,11 @@
   cursor: default; font: 14px/1.4 system-ui, sans-serif; color: #2a2f3a;
 }
 @media (min-width: 900px) and (min-height: 700px) { .title-menu { --dot: 3px; } }
+/* A phone in landscape: CONTINUE, NEW GAME and OPTIONS fit its height. */
+@media (max-height: 480px) {
+  .title-menu { padding-block: max(8px, var(--sat)) max(8px, var(--sab)); }
+  .title-menu .tm-list { gap: calc(var(--dot) * 4); }
+}
 .title-menu canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 .title-menu .px { display: inline-flex; align-items: center; }
 .tm-list { display: grid; gap: calc(var(--dot) * 8); width: min(100%, calc(var(--dot) * 224)); }

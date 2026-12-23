@@ -7,7 +7,7 @@
 import type { Button } from '@opensinnoh/core';
 import type { AppView, AssetSource, InputFrame, LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import type { Layout } from '../layout.ts';
+import { startMenuScale, type Layout } from '../layout.ts';
 import { controls } from '../input.ts';
 import { drawApp, type DrawContext } from './apps.ts';
 import { dexInput } from './dex.ts';
@@ -245,6 +245,11 @@ export function mountUi(deps: UiDeps): InGameUi {
     return layer.dataset.mode === 'compact' || root.matches('.ds-screen, .board') ? r : { width: r.width - 2 * SHEET_MARGIN, height: r.height - 2 * SHEET_MARGIN };
   };
 
+  /** The save window's height in start-menu rows. */
+  const SAVE_ROWS = 6;
+  /** The start menu's margins above and below (ui.css `.ui-window`): under the HUD's row, or beside it with the side controls. */
+  const menuMargins = () => (layer.dataset.controls === 'side' ? 16 : 72);
+
   /** Phones (portrait, or landscape with the side controls) show a DS screen full screen. */
   const phone = () => layer.dataset.mode === 'compact' || layer.dataset.controls === 'side';
   const build = (view: AppView, dot: number, u: number, entering: boolean) => {
@@ -330,8 +335,12 @@ export function mountUi(deps: UiDeps): InGameUi {
       returnFocus?.focus({ preventScroll: true });
       return;
     }
-    fitted = { app: view.app, dot: scale, unit };
+    // The field's windows with choices are a finger's size on a phone in landscape, where the sheets' dot is small.
+    const rows = view.app === 'start-menu' ? view.entries.length : view.app === 'save' ? SAVE_ROWS : 0;
+    const menu = rows ? startMenuScale(scale, rows, roomSize().height - menuMargins(), devicePixelRatio || 1) : null;
+    fitted = { app: view.app, dot: menu?.dot ?? scale, unit };
     let built = build(view, fitted.dot, fitted.unit, entering);
+    if (menu) built?.root.style.setProperty('--start-row', `${menu.row}px`);
     if (!built) {
       const root = host.querySelector<HTMLElement>('[data-screen]')!;
       const scrim = host.querySelector<HTMLElement>('.ui-scrim.opaque');
