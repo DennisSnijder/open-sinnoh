@@ -1,0 +1,126 @@
+# Mail (decomp applications/mail.c, party_menu, unk_020722AC.c the PC's MAILBOX): Staravia gets Grass Mail from the bag, a
+# line is written with Easy Chat, READ shows it and TAKE sends it to the PC; the PC's own script opens the MAILBOX, whose
+# GIVE hands it to Piplup.
+party 0 platinum:SPECIES_STARAVIA 20 platinum:MOVE_WING_ATTACK
+party 1 platinum:SPECIES_PIPLUP 15 platinum:MOVE_POUND
+give item platinum:ITEM_GRASS_MAIL 1
+warp platinum:MAP_HEADER_OREBURGH_CITY_POKECENTER_1F 12 4 up
+until idle
++1 press x
++1 release x
+until app start-menu 60
++1 tap entry:0
+until app party 60
+# ITEM, GIVE: the bag's mail pocket; Grass Mail opens for writing.
++1 tap slot:0
++1 tap menu:2
++1 tap menu:0
++1 assert app bag
++1 tap pocket:5
++1 tap row:0
+until app mail 60
++0 assert state app.write true
++0 screenshot mail-write
+# CONFIRM wants a line first.
++1 tap confirm
++1 assert text platinum:Mail_Text_EnterPhraseOrWord 0
++1 tap next
+# The first line: the first general sentence, with a PEOPLE word.
++1 tap field:0
+until app easy-chat 60
++0 screenshot mail-sentence
++1 tap slot:0
++1 assert state app.mode "groups"
++1 tap group:4
++1 screenshot mail-words
++1 tap word:0
++1 assert text platinum:pl_msg_00000437_00006 0
++1 tap yes
++1 assert app mail
++0 assert state party[0].heldItem null
++0 screenshot mail-written
++1 press start
++1 release start
++1 assert state app.cursor 3
++1 press a
++1 release a
++1 assert app party
++0 assert state party[0].heldItem "platinum:ITEM_GRASS_MAIL"
++0 assert state party[0].mail.sentences[0].words.length 1
++0 assert state party[0].mail.icons.length 2
++0 assert state bag.mail.length 0
++1 tap next
+# MAIL, READ; then TAKE, to the PC.
++1 tap slot:0
++1 tap menu:2
++1 assert state app.menu.entries.length 3
++1 tap menu:0
++1 assert app mail
++0 assert state app.write false
++0 screenshot mail-read
++1 press b
++1 release b
++1 tap slot:0
++1 tap menu:2
++1 tap menu:1
++1 assert text platinum:PartyMenu_Text_SendMailToPC 0
++1 tap yes
++1 assert text platinum:PartyMenu_Text_MailWasSentToYourPC 0
++0 assert state mailbox.length 1
++0 assert state party[0].heldItem null
++1 tap next
++1 press b
++1 release b
+until app start-menu 60
++1 press b
++1 release b
+until app none 60
+# The save keeps the mailbox.
++0 reload
+until idle
++0 assert state mailbox.length 1
+# <player>'s PC, MAILBOX.
++1 press a
++1 release a
+advance text
+until menu
++5 press down
++1 release down
++5 press a
++1 release a
+advance text
+until menu
++5 press a
++1 release a
+until app mailbox 300
++0 assert state app.rows.length 1
++0 screenshot mailbox
++1 press a
++1 release a
++1 assert state app.menu.entries.length 4
++0 screenshot mailbox-menu
++1 tap menu:2
++1 assert app party
++1 tap slot:1
++1 assert text platinum:PartyMenu_Text_MailWasTransferredFromMailbox 0
++0 assert state party[1].mail.item "platinum:ITEM_GRASS_MAIL"
++1 tap next
+# The mailbox is empty: it closes, and the PC now says so.
+until app none 60
+until menu
++0 assert state mailbox.length 0
++5 press a
++1 release a
+advance text
+until menu
++5 press b
++1 release b
+advance text
+until menu
++5 press b
++1 release b
+advance text
+until idle
++0 reload
+until idle
++0 assert state party[1].mail.sentences[0].words.length 1
