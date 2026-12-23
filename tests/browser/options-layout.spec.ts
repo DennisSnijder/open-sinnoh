@@ -4,7 +4,7 @@
  * row with no value to change to the row beside it, and on a value row they change the value and stay.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { skipSetup } from './intro.ts';
+import { fastTitle, skipSetup } from './intro.ts';
 import { hold, installPads, PAD, press, run } from './pad.ts';
 
 test.skip(({ isMobile }) => isMobile, 'a window size test: the phone is in options.rom.spec.ts');
@@ -22,6 +22,7 @@ const key = async (page: Page, code: string) => {
 async function optionsFromTitle(page: Page): Promise<void> {
   await installPads(page);
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/?packs=fixture&title');
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });

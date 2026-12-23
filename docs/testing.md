@@ -46,7 +46,7 @@ What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `p
 | Story, and Johto's replays | each from its saved start | seeds 2 and 3, starts 1, 2, 5 and 15 ticks late, and the whole story from a new game twice |
 | Battles over the ROM's trainers | a sample | three to six times as many |
 | Imported data | one shared copy per worker | the same, frozen, so a test that writes to it fails |
-| ROM browser specs | desktop; the phone too for specs with their own touch input or phone layout | `OPENSINNOH_SOAK=1 pnpm test:browser`: every spec on the phone too |
+| ROM browser specs | desktop; the phone too for specs with their own touch input or phone layout | `OPENSINNOH_SOAK=1 pnpm test:browser`: every spec on the phone too, the frame-time measurements, and the first battle at 1x |
 
 Rules:
 - ROM tests use original fixtures when no ROM is present. Every other test uses `packs/fixture` or bytes from our own

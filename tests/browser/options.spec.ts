@@ -7,7 +7,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { skipSetup } from './intro.ts';
+import { fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
 const SECTIONS = ['game', 'device', 'controls', 'data', 'privacy'];
@@ -40,6 +40,7 @@ async function toMenu(page: Page): Promise<void> {
 async function fromTitle(page: Page): Promise<void> {
   // The device has answered the first-run setup (onboarding.spec.ts tests it).
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/?packs=fixture&title');
   await toMenu(page);
   await page.locator('.tm-options').click();

@@ -5,7 +5,9 @@
  * loop's frame times at 4x and 8x while walking (perf, logged and attached to the report).
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { SOAK } from '../soak.ts';
 import { saveSlot } from './save.ts';
+import { fastTitle } from './intro.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -55,6 +57,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await resetRomDevice(page);
+  await fastTitle(page);
   // A save on Route 201: the bedroom opening played through on the replay bridge, the player moved there.
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
@@ -147,6 +150,7 @@ test('Route 201 BGM at 2x: the sequencer follows, no worklet errors or underruns
 });
 
 test('frame times at 4x and 8x while walking (perf)', async ({ browserName: _ }, info) => {
+  test.skip(!SOAK, 'half a minute of real time to measure frames: the soak, on a machine that does nothing else');
   test.skip(info.project.name === 'phone', 'one run is enough (desktop keys)');
   test.setTimeout(240_000);
   for (const fast of [4, 8]) {

@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { fakeImports, fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
-import { skipSetup } from './intro.ts';
+import { fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
 const board = (page: Page) => page.locator('[data-screen="options"]');
@@ -237,6 +237,7 @@ async function toMenu(page: Page): Promise<void> {
 /** To the title's main menu, then its Options window on the DATA page. */
 async function toData(page: Page): Promise<void> {
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/?packs=fixture&title');
   await toMenu(page);
   await page.locator('.tm-options').click();

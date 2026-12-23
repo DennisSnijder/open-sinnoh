@@ -163,20 +163,27 @@ test('Taunt on the contest stage: the mirrored hand at the contest spot', async 
       const c = document.querySelector('.acting-canvas') as HTMLCanvasElement;
       return [...c.getContext('2d')!.getImageData(112, 64, 32, 32).data];
     });
-  let before: number[] | null = null;
-  let hand: { x: number; y: number; scaleX: number; alpha: number } | null = null;
-  for (let i = 0; i < 3000 && !hand; i++) {
-    await page.evaluate(() => window.openSinnohGame!.advance(1));
-    const v = await acting();
-    if (v.performer?.contestant !== 0) continue;
-    if (!v.anim) {
-      await frame();
-      before = await region();
-      continue;
+  // Tick by tick in the page (a round trip per tick took half a minute). A frame is waited for only where the stage is
+  // compared: Staravia performing, her animation not begun.
+  const { before, hand } = await page.evaluate(async () => {
+    const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    let before: number[] | null = null;
+    for (let i = 0; i < 3000; i++) {
+      window.openSinnohGame!.advance(1);
+      const round = (window.openSinnohApp!.game.app() as ContestView | null)?.round;
+      if (!round || round.placeholder || round.round !== 'acting') throw new Error(`not in the acting round: ${JSON.stringify(round)}`);
+      if (round.performer?.contestant !== 0) continue;
+      if (!round.anim) {
+        await drawn();
+        const c = document.querySelector('.acting-canvas') as HTMLCanvasElement;
+        before = [...c.getContext('2d')!.getImageData(112, 64, 32, 32).data];
+        continue;
+      }
+      const cell = round.anim.sprites.find((s) => s.kind === 'cell' && s.alpha > 0.8);
+      if (cell?.kind === 'cell') return { before, hand: cell };
     }
-    const cell = v.anim.sprites.find((s) => s.kind === 'cell' && s.alpha > 0.8);
-    if (cell?.kind === 'cell') hand = cell;
-  }
+    return { before, hand: null };
+  });
   expect(hand).not.toBeNull();
   expect(before).not.toBeNull();
   expect(hand).toMatchObject({ x: 128, y: 80 });

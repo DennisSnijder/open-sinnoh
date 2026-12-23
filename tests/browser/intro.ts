@@ -45,6 +45,8 @@ declare global {
  */
 export async function fastTitle(page: Page, speed = TITLE_SPEED): Promise<void> {
   await page.addInitScript((fast) => {
+    // Once a page, however many helpers ask.
+    if (window.titleSpeed) return;
     window.titleSpeed = fast;
     const now = performance.now.bind(performance);
     const frame = window.requestAnimationFrame.bind(window);

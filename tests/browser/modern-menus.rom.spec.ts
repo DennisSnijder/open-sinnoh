@@ -10,6 +10,7 @@ import type { Id } from '@opensinnoh/core';
 import { loadGamePacks, runReplay } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { fastTitle } from './intro.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { saveSlot } from './save.ts';
 import { settle } from './settle.ts';
@@ -65,6 +66,7 @@ test.beforeAll(async ({ browser }, info) => {
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await resetRomDevice(page);
+  await fastTitle(page);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
   await page.evaluate(() => window.openSinnohGame!.reset(1));

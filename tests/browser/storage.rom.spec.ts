@@ -6,6 +6,8 @@
  *   mark (stored before it) is checked fully once on its first start and marked, a new import as it finishes;
  * - a file missing from the import (the Sentry issue "imported pack platinum has no file ...") leads to the ROM page
  *   with a calm re-import notice instead of a crash; choosing the ROM again repairs it and Start playing opens the title;
+ *   This one imports the ROM; in the two below the import worker is stood in for (fake-import.ts), as they are about the
+ *   page around it.
  * - Options › Data's re-import works when the game started from the stored import, before the ROM screen was ever built
  *   (the Sentry issue "Cannot set properties of null" in clearRomError);
  * - an import from an older importer (an engine update) shows the same notice, asks no setup again, and the save
@@ -14,7 +16,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { romSha1 } from '../rom.ts';
-import { skipSetup } from './intro.ts';
+import { fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
+import { fastTitle, skipSetup } from './intro.ts';
 import { saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
@@ -44,6 +47,7 @@ test('Options › Data shows the storage and asks the browser to keep it; a miss
   });
   await seedRomImport(page, { stored: true });
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/');
   await toMenu(page);
   await page.locator('.tm-options').click();
@@ -112,24 +116,27 @@ test('Options › Data re-imports the ROM when the game started from the stored 
   test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await seedRomImport(page, { stored: true });
+  await seedRomImport(page);
+  await fakeImportWorker(page);
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/');
   await toMenu(page);
   await page.locator('.tm-options').click();
   await board(page).locator('[role="tab"][data-section="data"]').click();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="reimport"] .options-value').click()]);
-  await chooser.setFiles(ROM!);
-  await reimported(page);
+  await chooser.setFiles(fakeRom());
+  await reimported(page, () => importDone(page, 0));
   await toMenu(page);
   expect(errors).toEqual([]);
 });
 
-/** The re-import's session: no setup (answered before), the import, then Start playing to the title. */
-async function reimported(page: Page): Promise<void> {
+/** The re-import's session: no setup (answered before), the import (`finish` ends a stood-in one), then Start playing to the title. */
+async function reimported(page: Page, finish?: () => Promise<void>): Promise<void> {
   await expect(page.locator('#importing')).toBeVisible();
   await expect(page.locator('#wizard')).toHaveCount(0);
   await expect(page.locator('#start-playing')).toHaveAttribute('aria-disabled', 'true');
+  await finish?.();
   await expect(page.locator('#start-playing')).not.toHaveAttribute('aria-disabled', { timeout: 300_000 });
   await page.locator('#start-playing').click();
 }
@@ -152,8 +159,10 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
   test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await seedRomImport(page, { stored: true });
+  await seedRomImport(page);
+  await fakeImportWorker(page);
   await skipSetup(page);
+  await fastTitle(page);
   // A save in the slot, made in the game.
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
@@ -170,22 +179,31 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
   await saveSlot(page);
   const save = await storedSave(page);
   expect(save).toBeDefined();
-  // The stored import now says an older importer made it (as after an update that bumped IMPORTER_VERSION).
-  await page.evaluate(async (sha1) => {
-    const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
-    const db = await store.openDb();
-    const meta = (await store.listImports(db)).find((m) => m.romSha1 === sha1 && !m.addon)!;
-    await store.putMeta(db, { ...meta, importerVersion: 'platinum-0' });
-    db.close();
-  }, romSha1());
+  /** Which importer the stored import says made it. */
+  const importedBy = (version: string) =>
+    page.evaluate(
+      async ({ sha1, version }) => {
+        const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
+        const db = await store.openDb();
+        const meta = (await store.listImports(db)).find((m) => m.romSha1 === sha1 && !m.addon)!;
+        await store.putMeta(db, { ...meta, importerVersion: version });
+        db.close();
+      },
+      { sha1: romSha1(), version },
+    );
+  // As after an update that bumped IMPORTER_VERSION.
+  await importedBy('platinum-0');
 
   await page.goto('/');
   const notice = page.locator('#rom-notice .os-banner.info');
   await expect(notice).toContainText(appStrings().rom.reimportUpdated);
   await expect(notice).toContainText(appStrings().rom.saveSafe);
   await expect(page.locator('#picker-error')).toBeHidden();
-  await page.locator('#rom-input').setInputFiles(ROM!);
-  await reimported(page);
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await reimported(page, async () => {
+    await importedBy(IMPORTER_VERSION);
+    await importDone(page, 0);
+  });
   await toMenu(page);
   // The save is untouched, and CONTINUE loads it.
   expect(await storedSave(page)).toEqual(save);
