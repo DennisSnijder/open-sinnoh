@@ -6,7 +6,7 @@
  */
 import { dayPeriod, type Button, type DayPeriod, type Id } from '@opensinnoh/core';
 import { dexNameOrder, gameLanguage, nameInitial } from '@opensinnoh/services';
-import { newGameRecord, type PokedexEntryView, type PokedexListView, type PokedexPageId, type PokedexRow, type PokedexSearchView, type Registries, type Species, type SpeciesDex, type GameState, type SeenForm } from '@opensinnoh/contracts';
+import { newGameRecord, type PokedexEntryView, type PokedexFacts, type PokedexListView, type PokedexPageId, type PokedexRow, type PokedexSearchView, type Registries, type Species, type SpeciesDex, type GameState, type SeenForm } from '@opensinnoh/contracts';
 import type { MenuContext } from './context.ts';
 import { DexScroll } from './pokedex-scroll.ts';
 import { namingScreen } from './naming.ts';
@@ -238,6 +238,7 @@ export function pokedexScreen(ctx: MenuContext): Screen {
       const list = rows();
       const seen = new Set(state.pokedex.seen);
       const caught = new Set(state.pokedex.caught);
+      const at = list[scroll.cursor];
       const counts = results
         ? [{ label: text.t('results'), value: String(results.length) }]
         : [
@@ -260,6 +261,7 @@ export function pokedexScreen(ctx: MenuContext): Screen {
         switchLabel: canSwitch() ? text.t('switch') : null,
         searchLabel: results ? null : text.t('search'),
         quitLabel: text.t(results ? 'cancel' : 'quit'),
+        facts: at ? entryFacts(ctx, text, at, picture(ctx.registries, state, at).form, caught.has(at.species.id)) : null,
       };
     },
     input(i: Input): Step {
@@ -318,6 +320,27 @@ function picture(registries: Registries, state: GameState, e: DexEntry): { form:
   return { form: first.form, female: first.gender === 'female' && !!registries.pokemonSprites.get(e.species.id)?.forms[first.form]?.frontFemale };
 }
 
+/** The entry's data in a form (its own height, weight and text where it has them). */
+function dexFor(e: DexEntry, form: number): SpeciesDex {
+  const f = e.dex.forms?.find((x) => x.form === form);
+  return f ? { ...e.dex, ...f } : e.dex;
+}
+
+/** The INFO page's facts: "?" placeholders, no types and no text for a species seen but not caught. */
+function entryFacts(ctx: MenuContext, text: DexText, e: DexEntry, form: number, caught: boolean): PokedexFacts {
+  const dex = dexFor(e, form);
+  const unknown = caught ? null : newGameRecord(ctx.registries).pokedexUnknown;
+  if (unknown === undefined) throw new Error('pokedex: the base pack has no NewGame.pokedexUnknown texts for seen-only entries');
+  return {
+    category: text.record(unknown ? unknown.category : dex.category),
+    types: caught ? [...new Set(e.species.types)] : [],
+    height: { label: text.t('ht'), value: text.record(unknown ? unknown.height : dex.heightText) },
+    weight: { label: text.t('wt'), value: text.record(unknown ? unknown.weight : dex.weightText) },
+    description: caught ? text.record(dex.description) : '',
+    footprint: caught ? dex.footprint : null,
+  };
+}
+
 /** The area page's time (0 morning, 1 day, 2 night) by period. */
 const AREA_TIME: Record<DayPeriod, number> = { morning: 0, day: 1, twilight: 1, night: 2, lateNight: 2 };
 
@@ -368,15 +391,6 @@ function entryScreen(
     for (const g of genders) if (g !== 'none') add(0, g === 'female' && !!sprites?.forms[0]?.frontFemale, text.t(g));
     return out;
   };
-  const dexFor = (form: number) => {
-    const f = entry.dex.forms?.find((x) => x.form === form);
-    return f ? { ...entry.dex, ...f } : entry.dex;
-  };
-  const unknownTexts = () => {
-    const u = newGameRecord(ctx.registries).pokedexUnknown;
-    if (!u) throw new Error('pokedex: the base pack has no NewGame.pokedexUnknown texts for seen-only entries');
-    return u;
-  };
   let cryLogged = false;
   const step = (delta: number) => {
     const list = seenList();
@@ -412,8 +426,7 @@ function entryScreen(
       const forms = caught ? formList() : [];
       formCursor = Math.min(formCursor, Math.max(0, forms.length - 1));
       const pic = caughtEntry ? { form: caughtEntry.form, female: false } : page === 'forms' && forms[formCursor] ? forms[formCursor]! : picture(ctx.registries, state, entry);
-      const dex = dexFor(pic.form);
-      const unknown = caught ? null : unknownTexts();
+      const dex = dexFor(entry, pic.form);
       const gender = state.gender;
       let area: PokedexEntryView['area'] = null;
       if (page === 'area' && map) {
@@ -444,12 +457,7 @@ function entryScreen(
         number: number(entry),
         name: entry.species.name,
         caught,
-        category: text.record(unknown ? unknown.category : dex.category),
-        types: caught ? [...new Set(entry.species.types)] : [],
-        height: { label: text.t('ht'), value: text.record(unknown ? unknown.height : dex.heightText) },
-        weight: { label: text.t('wt'), value: text.record(unknown ? unknown.weight : dex.weightText) },
-        description: caught ? text.record(dex.description) : '',
-        footprint: caught ? dex.footprint : null,
+        ...entryFacts(ctx, text, entry, pic.form, caught),
         area,
         size: size && {
           title: text.t('heightcheck_topscreen'),

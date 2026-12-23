@@ -108,8 +108,8 @@ test('the objective shows in the start menu, follows the story and the Options t
   const said = page.locator('[role="status"][aria-live="polite"] p', { hasText: 'PURPOSE: Find the guide east of here.' });
   await expect(said.last()).toBeAttached();
   const times = await said.count();
-  await placed(page);
   await settle(page);
+  await placed(page);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-fixture-start-menu.png` });
   // Moving the cursor keeps it, and does not read it again.
   await key(page, 'ArrowDown');
@@ -146,7 +146,7 @@ test('on the real game: the objective after the Coal Badge (OPENSINNOH_NDS_ROM)'
   const { registries } = loadGamePacks([romSlice().pack]);
   const words = (name: string) => plainText(registries.texts.get(`platinum:OpenSinnoh_Objective_${name}` as Id)!.text);
   await expect(objective).toHaveText(words('Title') + words('Floaroma'));
-  await placed(page);
   await settle(page);
+  await placed(page);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-rom-start-menu.png` });
 });

@@ -64,6 +64,34 @@ function dismiss(app: AppModel) {
   for (let i = 0; i < 20 && (app.view() as { message?: { waiting: boolean } | null }).message?.waiting; i++) press(app, 'a');
 }
 
+describe('a Pokémon\'s facts beside a list (MonSheetView)', () => {
+  it('are the summary\'s: types, item, stats with the nature\'s marks, ability, moves with their PP; none for an Egg', () => {
+    const s = fresh();
+    s.party[0]!.pp[0] = 3;
+    s.party[0]!.heldItem = id('ITEM_TONIC');
+    const app = open(s, { app: 'start-menu' });
+    openEntry(app, 'pokemon');
+    const sheet = party(app).slots[0]!.sheet!;
+    tap(app, 'slot:0');
+    press(app, 'a');
+    const sum = app.view() as SummaryView;
+    expect(sum.app).toBe('summary');
+    expect(sheet).toEqual({
+      types: sum.info.types,
+      item: sum.mon.item,
+      stats: sum.skills.stats,
+      ability: sum.skills.ability,
+      abilityDescription: sum.skills.abilityDescription,
+      moves: sum.moves.rows.map(({ isNew: _, ...row }) => row),
+    });
+    expect(sheet.moves[0]!.pp).toMatch(/^3\//);
+    s.party[1]!.isEgg = true;
+    const again = open(s, { app: 'start-menu' });
+    openEntry(again, 'pokemon');
+    expect(party(again).slots[1]).not.toHaveProperty('sheet');
+  });
+});
+
 describe('party menu (field)', () => {
   it('lists SUMMARY, the field moves, SWITCH, ITEM and CANCEL; SWITCH swaps two members', () => {
     const s = fresh();

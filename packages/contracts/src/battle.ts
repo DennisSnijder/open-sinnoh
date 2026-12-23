@@ -597,7 +597,7 @@ export interface Battle {
   /** Answers the current prompt directly (touch, replays). Throws when no prompt waits or the choice is not allowed. */
   choose(choice: BattleChoice): void;
   view(): BattleView;
-  /** 0.69.2. What the loop and the replay waits read every tick, without building a view: whether a prompt waits (`BattleView.prompt`)… */
+  /** 0.69.3. What the loop and the replay waits read every tick, without building a view: whether a prompt waits (`BattleView.prompt`)… */
   prompting(): boolean;
   /** …and the battlers on screen (`BattleView.battlers`, the visible ones): the low-HP beep, the foes the Pokédex has seen. */
   onScreen(): readonly Pick<BattlerView, 'side' | 'species' | 'form' | 'gender' | 'hp' | 'maxHp'>[];

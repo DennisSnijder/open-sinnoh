@@ -42,6 +42,7 @@ import {
 import { menuSe, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
 import { mailText } from './mail.ts';
+import { monSheet } from './mon-sheet.ts';
 import { namingScreen } from './naming.ts';
 import { monName } from './party.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
@@ -349,6 +350,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
       // The preview's type1 and type2 (box_app_manager.c), the second only when it differs.
       types: m.isEgg ? [] : [...new Set(dexOf(ctx.registries).form(m.species, m.form).types)],
       markings: m.markings,
+      ...(m.isEgg ? {} : { sheet: monSheet(ctx, m) }),
     };
   };
 

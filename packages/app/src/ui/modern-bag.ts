@@ -1,11 +1,13 @@
 /**
- * The Modern bag (modern.ts): the pockets as a rail, the pocket's items, the item under the cursor with its description
- * and action window beside them (a sheet on phones). The same `BagView`, modes and taps as bag.ts.
+ * The Modern bag (modern.ts): the pockets as a rail beside the pocket's items, and the item under the cursor large on the
+ * stage by the player's open bag (the ROM's), over its name and description, with its action window below (a sheet on
+ * phones, where the dock is the description). The same `BagView`, modes and taps as bag.ts.
  */
 import { h, icon, rail, type IconName } from '@opensinnoh/ui';
 import type { BagView } from '@opensinnoh/contracts';
 import { stop, type DrawContext } from './apps.ts';
-import { actionsInSheet, actionsPane, actionsSheet, footButton, gameText, item, line, prompts, screen } from './modern.ts';
+import { actions, footButton, frameOf, gameText, item, line, plate, prompts, screen, scrolls, stageScale, type Frame } from './modern.ts';
+import { animCell } from './sprites.ts';
 import { S } from '../strings/index.ts';
 
 /** By the DS pocket type (`BagView.pocketTypes`). */
@@ -31,17 +33,32 @@ function row(d: DrawContext, v: BagView, i: number): HTMLElement {
   return b;
 }
 
-function detail(d: DrawContext, v: BagView, inline: boolean): Node[] {
+const desc = (v: BagView) => h('p', 'mm-desc', ...gameText(v.description));
+
+function stage(d: DrawContext, v: BagView, f: Frame): Node[] {
   const r = v.rows[v.cursor];
-  const out: Node[] = [];
-  if (r) {
-    out.push(h('div', 'mm-hero mm-itemhero', d.art.itemIcon(r.item, true), h('div', 'mm-id', line('lab', r.label), r.count ? h('span', 'os-num', r.count) : null)));
-    out.push(h('p', 'mm-desc', ...gameText(v.description)));
-  } else out.push(h('p', 'mm-prompt-line', ...gameText(v.cancel)));
-  if (v.poffins) out.push(h('p', 'mm-prompt-line', ...gameText(`${v.poffins.label} ${v.poffins.value}`)));
-  if (inline && v.menu) out.push(actionsPane(d, v.menu));
+  const menu = v.menu ? actions(d, v.menu, null).onStage() : null;
+  const poffins = v.poffins ? h('p', 'mm-prompt-line', ...gameText(`${v.poffins.label} ${v.poffins.value}`)) : null;
+  const out: Node[] = [bagPicture(d, v, f)];
+  if (r) out.push(plate([line('lab', r.label), ...(r.count ? [h('span', 'os-num mm-lv', r.count)] : [])], [desc(v), poffins]));
+  else if (poffins) out.push(plate([line('lab', v.pockets[v.pocket]!)], [poffins]));
+  if (menu) out.push(menu);
   return out;
 }
+
+/** The player's bag, open at the pocket (`bag/bag_<gender>`, as the DS shows it), with the item in front of it. */
+function bagPicture(d: DrawContext, v: BagView, f: Frame): HTMLElement {
+  const sheet = `bag/bag_${d.gender ?? 'male'}`;
+  const cell = animCell(d, sheet, v.pocketTypes[v.pocket]!);
+  const r = v.rows[v.cursor];
+  const scale = f.layout === 'side' ? 1 : stageScale(f, BAG_PX, 4);
+  const icon = r ? d.art.itemIcon(r.item, true) : null;
+  const pic = h('span', 'mm-pic mm-bagpic', cell === null ? null : d.art.cells(sheet, [cell], scale), icon);
+  pic.style.setProperty('--k', String(scale));
+  return pic;
+}
+/** The bag picture's side in DS px. */
+const BAG_PX = 96;
 
 /** TOSS: how many. The game's arrows (±1, ±10) and OK. */
 function quantity(d: DrawContext, count: string): HTMLElement {
@@ -54,11 +71,22 @@ function quantity(d: DrawContext, count: string): HTMLElement {
 }
 
 export function modernBag(d: DrawContext, v: BagView): HTMLElement {
+  const f = frameOf(d, { desk: 0.42, tall: 0.62, side: 0.6, info: false, max: 800 });
+  const phone = f.layout === 'phone';
   const rows = v.rows.map((_, i) => row(d, v, i));
-  const list = h('div', 'os-list mm-list', ...rows);
+  const list = scrolls(h('div', 'os-list mm-list', ...rows));
   if (!rows.length) list.append(h('p', 'mm-empty', S.modern.emptyPocket));
-  list.dataset.scrolls = '';
-  const sheet = actionsInSheet(d);
-  const extras = [...(v.menu && sheet ? actionsSheet(d, v.menu) : []), ...prompts(d, v, v.quantity ? quantity(d, v.quantity.count) : undefined)];
-  return screen(`mm-bag mm-${v.mode}`, v.title, 'items', 'bag', [pockets(d, v), list], detail(d, v, !sheet), [footButton(d, 'cancel', v.cancel, v.cursor === v.rows.length && !v.menu)], extras);
+  return screen({
+    className: `mm-bag mm-${v.mode}`,
+    title: v.title,
+    tone: 'items',
+    icon: 'bag',
+    // The rail shows icons alone where there is no room: the pocket's name stands in the title bar.
+    end: phone || f.layout === 'side' ? [line('mm-pocket', v.pockets[v.pocket]!)] : [],
+    frame: f,
+    main: [pockets(d, v), list],
+    foot: [footButton(d, 'cancel', v.cancel, v.cursor === v.rows.length && !v.menu)],
+    stage: phone ? [desc(v)] : stage(d, v, f),
+    extras: [...(v.menu && phone ? actions(d, v.menu, null).asSheet() : []), ...prompts(d, v, v.quantity ? quantity(d, v.quantity.count) : undefined)],
+  });
 }

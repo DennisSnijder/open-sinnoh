@@ -1,27 +1,117 @@
 /*
- * The Modern menus (modern.ts): OpenSinnoh UI windows over the field, in a `.ui-frame.ui-os`. The root fills the room;
- * the field also covers what is outside it (the scrim), so the screen is one full-bleed composition.
+ * The Modern menus (modern.ts): the stage. The menu fills the room over the dimmed field: the list in a window, what is
+ * under the cursor large on the open stage, its facts in a window beside it. `data-layout` (modern.ts menuLayout) picks the
+ * arrangement: `desk` and `tall` have windows on the veil, `side` and `phone` one full-bleed face.
  */
-.ui-screen.mm { position: absolute; inset: 0; container: os-screen / size; background-color: var(--os-field); box-shadow: none; clip-path: none; pointer-events: auto; overflow: hidden; }
-.ui-scrim:has(+ .ui-os > .mm) { background: var(--os-field); }
+.ui-screen.mm { position: absolute; inset: 0; container: os-screen / size; background: none; box-shadow: none; clip-path: none; pointer-events: auto; overflow: hidden; display: grid; gap: 16px; --rowh: 56px; }
+/* The field stays there, dimmed: one veil over the whole view, so the room and what is outside it are one composition. */
+.ui-scrim:has(+ .ui-os > .mm) { background: color-mix(in srgb, var(--os-field) 82%, transparent); }
+/* The PC's script fades the field to black first: the system's quiet dot grid is behind it instead. */
+.ui-scrim:has(+ .ui-os > .mm-pc) { background: var(--os-field) radial-gradient(var(--os-dot) 1px, transparent 1.5px) 5px 5px / 12px 12px; }
+.ui-scrim:has(+ .ui-os > .mm:is([data-layout='side'], [data-layout='phone'])) { background: var(--os-face); }
 .ui-os.ui-enter .mm-win { animation: os-win-in calc(var(--os-f) * 4) steps(4) both; }
 
 /* The game layer's cursor band and hover are not ours. */
 .mm [data-nav].is-cursor { background: none; box-shadow: none; }
 .mm [data-nav].is-cursor::before { display: none; }
-.mm [data-nav]:hover:not(.is-cursor) { background: none; }
-.mm .os-item.is-cursor, .mm .os-item.is-selected { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
+.mm [data-nav]:hover:not(.is-cursor, .is-selected) { background: none; }
+.mm .os-item.is-cursor, .mm .os-item.is-selected[data-nav] { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
 .mm .os-item.is-selected > .cur { visibility: visible; }
 
-.mm-win { --w: min(1120px, calc(100% - 24px)); --h: min(720px, calc(100% - 40px)); grid-template-rows: auto minmax(0, 1fr) auto; }
-.mm-body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); min-height: 0; }
-.mm-left { display: grid; min-height: 0; min-width: 0; padding-right: 8px; }
-.mm-right { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; padding: 8px 4px 8px 12px; border-left: 2px solid var(--os-line); overflow: auto; scrollbar-width: none; }
-.mm-list { overflow: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; min-height: 0; padding: 4px 0; }
-.mm-list::-webkit-scrollbar, .mm-right::-webkit-scrollbar { display: none; }
-.mm .os-foot { padding-top: 4px; }
+/* A region that scrolls fades where it goes on (modern.ts scrolls); the cursor's row stays clear of the fade. */
+.mm-scroll { --fade: 32px; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; min-height: 0; scroll-padding-block: var(--fade); }
+.mm-scroll::-webkit-scrollbar { display: none; }
+.mm-scroll.more-down { mask-image: linear-gradient(to top, transparent, #000 var(--fade)); }
+.mm-scroll.more-up { mask-image: linear-gradient(to bottom, transparent, #000 var(--fade)); }
+.mm-scroll.more-up.more-down { mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
 
-.mm .lab { font: 500 20px/24px var(--os-font-px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+/* ---------- The frame of a screen ---------- */
+.mm-main { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.mm-left { display: grid; min-width: 0; min-height: 0; }
+.mm-list { padding: 4px 0; }
+.mm-right { display: grid; gap: 16px; min-width: 0; min-height: 0; }
+.mm-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; min-height: 0; }
+.mm-pic { display: grid; place-items: center; flex: none; position: relative; }
+.mm-pic canvas { display: block; }
+.mm-plate { display: grid; gap: 8px; width: min(100%, 440px); box-sizing: border-box; padding: 4px 8px 8px; align-content: start; }
+/* At a desk and on a tablet the stage's rows: the picture, its plate, the room under it. */
+.mm:is([data-layout='desk'], [data-layout='tall']) .mm-stage > :is(.mm-pic, .mm-dexopen) { grid-area: 1 / 1; align-self: end; }
+.mm-name { flex-wrap: wrap; }
+.mm-plate.is-covered { visibility: hidden; }
+.mm .mm-name .lab { font-size: 32px; line-height: 32px; }
+.mm-prompt { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.mm-stage > .mm-prompt { width: min(100%, 440px); max-height: 100%; box-sizing: border-box; z-index: 1; }
+.mm-prompt > .mm-prompt-line { padding: 4px 8px 8px; }
+.mm-info { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.mm-facts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.mm .os-foot { align-items: stretch; }
+.mm .os-foot > :first-child:not(.os-btn) { align-self: center; }
+.mm-fact { display: grid; gap: 4px; align-content: center; padding: 12px 8px; min-width: 0; }
+.mm-fact + .mm-fact { border-top: 2px solid var(--os-line); }
+
+.mm[data-layout='desk'] { grid-template-columns: var(--main) minmax(0, 1fr); padding: 60px 24px 24px; }
+.mm[data-layout='desk'] > .mm-right { grid-template-columns: minmax(0, 1fr) var(--info); }
+.mm[data-layout='desk'] > .mm-right:not(:has(> .mm-info)) { grid-template-columns: minmax(0, 1fr); }
+.mm[data-layout='desk'] .mm-facts { align-content: stretch; }
+.mm[data-layout='desk'] .mm-info .mm-kv { row-gap: 8px; }
+.mm[data-layout='desk'] .mm-factmove { min-height: 44px; }
+/* The stage: the picture on its plate, with the room under it that an action window takes. */
+.mm[data-layout='desk'] .mm-stage { grid-template-rows: minmax(0, 1fr) auto 176px; }
+.mm[data-layout='desk'] .mm-plate, .mm[data-layout='tall'] .mm-plate { grid-area: 2 / 1; }
+.mm[data-layout='desk'] .mm-stage > .mm-prompt { grid-area: 1 / 1 / 4 / 2; align-self: end; }
+
+.mm[data-layout='tall'] { grid-template-columns: var(--main) minmax(0, 1fr); padding: 40px 16px 16px; }
+[data-hud='corner'] .mm[data-layout='tall'] { padding-top: 60px; }
+.mm[data-layout='tall'] > .mm-right { grid-template-rows: minmax(min-content, 1fr) minmax(0, auto); }
+.mm[data-layout='tall'] .mm-stage { grid-template-rows: minmax(min-content, 1fr) auto; }
+.mm[data-layout='tall'] .mm-stage > .mm-prompt { grid-area: 1 / 1 / 3 / 2; align-self: end; }
+
+/* The phone's two: one face, no window frames; the main window's parts and the detail are cells of the screen. */
+.mm:is([data-layout='side'], [data-layout='phone']) { background: var(--os-face); gap: 0; }
+.mm:is([data-layout='side'], [data-layout='phone']) > .mm-main { display: contents; }
+.mm:is([data-layout='side'], [data-layout='phone']) > .mm-main > .os-tab { grid-area: tab; min-width: 0; }
+.mm:is([data-layout='side'], [data-layout='phone']) > .mm-main > .mm-left { grid-area: left; }
+.mm:is([data-layout='side'], [data-layout='phone']) > .mm-main > .os-foot { grid-area: foot; }
+.mm:is([data-layout='side'], [data-layout='phone']) > .mm-right { grid-area: right; }
+.mm:is([data-layout='side'], [data-layout='phone']) :is(.mm-plate, .mm-info) { border: 0; border-image: none; background: none; padding: 0; width: 100%; }
+.mm[data-layout='side'] { grid-template: 'tab right' auto 'left right' minmax(0, 1fr) 'left foot' auto / var(--main) minmax(0, 1fr); }
+.mm[data-layout='side'] > .mm-right { border-left: 2px solid var(--os-line); padding: 8px 12px 0; gap: 8px; align-content: start; overflow: auto; scrollbar-width: none; }
+.mm[data-layout='side'] > .mm-main > .os-foot { border-left: 2px solid var(--os-line); padding: 8px 12px; }
+.mm[data-layout='side'] > .mm-main > .os-tab { padding: 4px 12px; min-height: 36px; }
+[data-hud='corner'] .mm[data-layout='side'] > .mm-right { padding-top: 60px; }
+.mm[data-layout='side'] .mm-stage { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; justify-items: stretch; align-items: center; }
+.mm[data-layout='side'] .mm-stage > .mm-prompt { grid-column: 1 / -1; border: 0; border-image: none; padding: 0; width: 100%; }
+.mm[data-layout='side'] .mm-stage:has(> .mm-prompt) > :is(.mm-pic, .mm-plate), .mm[data-layout='side'] .mm-stage:has(> .mm-prompt) + .mm-info { display: none; }
+.mm[data-layout='side'].mm .mm-name .lab { font-size: 20px; line-height: 24px; }
+/* Between touch controls the detail's column is narrow: the name has a line of its own. */
+@container os-screen (max-width: 640px) {
+  .mm[data-layout='side'] > .mm-right { padding-inline: 8px; }
+  .mm[data-layout='side'] > .mm-main > .os-foot { padding-inline: 4px; flex-wrap: wrap; }
+  .mm[data-layout='side'] > .mm-main > .os-foot .os-btn { padding-inline: 4px; }
+  .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-stage:not(:has(> .mm-prompt)) > .mm-plate { display: contents; }
+  .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-stage > .mm-plate > * { grid-column: 2; }
+  .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-stage > .mm-plate > .mm-name { grid-area: 1 / 1 / 2 / -1; }
+  .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-stage > :is(.mm-pic, .mm-dexopen) { grid-area: 2 / 1 / 5 / 2; }
+  .mm-dex-list[data-layout='side'] .mm-stage > .mm-plate > :is(.mm-dexsize, .mm-dextext) { grid-column: 1 / -1; }
+  .mm.mm-dex-list[data-layout='side'] .mm-stage > :is(.mm-pic, .mm-dexopen) { grid-row: 2 / 4; }
+  .mm[data-layout='side']:not(.mm-sum, .mm-bag) .mm-plate .mm-lv { display: none; }
+}
+/* The narrowest (a 740-px phone): what the list's row or the title says goes first. */
+@container os-screen (max-width: 460px) {
+  .mm[data-layout='side'] > .mm-main > .os-foot > .mm-prompt-line, .mm-party[data-layout='side'] .mm-plate > .os-hpl { display: none; }
+  .mm.mm-party[data-layout='side']:not(.mm-sum) .mm-stage > .mm-plate > :not(.mm-name) { grid-column: 1 / -1; }
+  .mm.mm-party[data-layout='side']:not(.mm-sum) .mm-stage > .mm-pic { grid-row: 2 / 3; }
+}
+.mm[data-layout='phone'] { grid-template: 'tab' auto 'left' minmax(0, 1fr) 'right' auto 'foot' auto / minmax(0, 1fr); }
+.mm[data-layout='phone'] > .mm-right { border-top: 2px solid var(--os-line); padding: 8px 12px 0; }
+.mm[data-layout='phone'] > .mm-main > .os-foot { padding: 8px 12px calc(12px + var(--sab)); }
+.mm[data-layout='phone'] > .mm-main > .os-tab { padding-top: calc(8px + var(--sat)); }
+.mm[data-layout='phone'].mm .mm-name .lab { font-size: 20px; line-height: 24px; }
+
+.mm .os-foot { padding-top: 8px; }
+.mm .lab { font: 500 20px/24px var(--os-font-px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: top; min-width: 0; }
+/* A name's ♂ or ♀ (gameText) stays in its line. */
+.mm :is(.lab, p, h3, .mm-msgtext) > .os-ico { display: inline-block; vertical-align: -2px; margin-left: 2px; }
 .mm-win .lab { text-shadow: var(--os-tsd); }
 .mm-nl { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mm-wrap { flex-wrap: wrap; }
@@ -37,28 +127,73 @@
 .mm-heldname { display: inline-flex; align-items: center; gap: 4px; color: var(--os-muted); font-size: 12px; line-height: 16px; white-space: nowrap; }
 .mm-heldname .item-icon { width: 32px; height: 32px; background-size: 32px 32px; margin: -8px -4px; }
 
-/* The ROM's icons at whole scales: a party icon (32 × 32, two frames) at 2, an item icon at 1 and 2. */
+
+/* The ROM's icons at whole scales: a party icon (32 × 32, two frames) at 2, an item icon at 1. */
 .mm .mon-icon-box { width: 64px; height: 64px; margin: -8px -4px; }
 .mm .mon-icon-sprite { width: 64px; height: 64px; background-size: 64px 128px; }
-.mm .os-item .item-icon { width: 32px; height: 32px; background-size: 32px 32px; }
-.mm .mm-itemhero .item-icon { width: 64px; height: 64px; background-size: 64px 64px; }
+.mm .item-icon { width: 32px; height: 32px; background-size: 32px 32px; }
 
-.mm-slot { grid-template-columns: 24px 56px minmax(0, 1fr); min-height: 56px; }
-.mm-slot-empty { min-height: 56px; margin: 4px 0 4px 32px; box-shadow: inset 0 0 0 2px var(--os-line); opacity: .5; }
-.mm-party-list { align-content: start; }
+.mm-slot { grid-template-columns: 24px 56px minmax(0, 1fr); min-height: var(--rowh); }
+.mm-slot .os-hp { flex: 0 0 96px; }
+.mm[data-layout='tall'] .mm-slot .os-hp { flex-basis: 80px; }
+@container os-screen (max-width: 1160px) { .mm[data-layout='desk'] .mm-slot .os-hp { flex-basis: 64px; } .mm[data-layout='desk'].mm .mm-name .lab { font-size: 20px; line-height: 24px; } }
+.mm[data-layout='side'] .mm-slot .os-hp { flex-basis: 64px; }
+.mm-slot-empty { min-height: var(--rowh); margin: 4px 0 4px 32px; box-shadow: inset 0 0 0 2px var(--os-line); opacity: .5; }
+/* The six share the list's height. */
+.mm-party-list { align-content: stretch; grid-auto-rows: minmax(var(--rowh), 120px); }
+.mm:is([data-layout='desk'], [data-layout='tall']) .mm-party-list { grid-auto-rows: minmax(var(--rowh), 160px); }
+.mm[data-layout='phone'] { --rowh: 64px; }
+.mm[data-layout='side'] { --rowh: 48px; }
+.mm[data-layout='side'] .mm-slot { grid-template-columns: 24px 32px minmax(0, 1fr); padding-block: 0; }
+.mm[data-layout='side'] .mm-slot .mon-icon-box { width: 32px; height: 32px; margin: 0; }
+.mm[data-layout='side'] .mm-slot .mon-icon-sprite { width: 32px; height: 32px; background-size: 32px 64px; }
+.mm[data-layout='side'] .mm-st { gap: 0; }
+/* A short phone (its touch controls take a third) still shows all six. */
+@container os-screen (max-height: 460px) {
+  .mm[data-layout='phone'] > .mm-main > .os-tab { min-height: 36px; padding-block: calc(4px + var(--sat)) 4px; }
+  .mm[data-layout='phone'] .mm-slot { min-height: 44px; padding-block: 0; overflow: clip; }
+  .mm[data-layout='phone'] .mm-party-list { grid-auto-rows: minmax(44px, 1fr); padding: 0; }
+  .mm[data-layout='phone'] .mm-slot .mon-icon-box { margin-block: -10px; }
+  .mm[data-layout='phone'] .mm-slot .mm-st { gap: 0; }
+  .mm[data-layout='phone'] .mm-slot .mm-nl { height: 22px; }
+  .mm[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px calc(4px + var(--sab)); }
+  /* The species is in its row, and A opens it. */
+  .mm-dex-list[data-layout='phone'] > .mm-right { display: none; }
+  .mm-dex-list[data-layout='phone'] .mm-actlab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .is-moving { outline: 2px dashed var(--os-accent); outline-offset: -4px; }
-.mm-bagrow { grid-template-columns: 24px 32px minmax(0, 1fr) auto auto; min-height: 40px; padding-block: 2px; }
+.mm-bagrow { grid-template-columns: 24px 32px minmax(0, 1fr) auto auto; min-height: 44px; padding-block: 2px; }
 .mm-action { grid-template-columns: 24px minmax(0, 1fr) auto; min-height: 36px; padding-block: 0; }
+:is([data-density='touch'], [data-layout='side'], [data-layout='phone']) .mm-action { min-height: 44px; }
+.mm-factmoves { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mm-factmove { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 36px; }
+.mm-pp { display: inline-flex; align-items: center; gap: 8px; color: var(--os-muted); }
+.mm-pplab { font: 500 20px/24px var(--os-font-px); }
 
-.mm-hero { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; min-width: 0; }
-.mm-pic { display: block; flex: none; }
-.mm-pic canvas { display: block; }
-.mm-id { display: grid; gap: 8px; min-width: 0; flex: 1 1 140px; }
-.mm-actions { padding-top: 8px; border-top: 2px solid var(--os-line); overflow: auto; flex: none; }
-.mm-right:has(.mm-actions) .mm-pic canvas { width: 80px !important; height: 80px !important; }
-
-.mm-bag .mm-left { grid-template-columns: 152px minmax(0, 1fr); gap: 8px; }
-.mm-bag .mm-body { grid-template-columns: minmax(0, 11fr) minmax(0, 5fr); }
+.mm-bag .mm-left { grid-template-columns: 216px minmax(0, 1fr); gap: 8px; }
+.mm[data-layout='tall'].mm-bag .mm-left { grid-template-columns: 152px minmax(0, 1fr); }
+.mm[data-layout='side'].mm-bag .mm-left { grid-template-columns: 44px minmax(0, 1fr); gap: 0; }
+/* The rail stands on a phone's side in the narrowest room too (os.css lays it flat there). */
+.mm[data-layout='side'] .os-rail { grid-auto-flow: row; grid-auto-columns: auto; gap: 0; overflow: hidden auto; border-right: 2px solid var(--os-line); border-bottom: 0; }
+.mm[data-layout='side'] .os-rail [role="tab"][data-tap] { width: auto; justify-content: center; padding: 0; }
+.mm[data-layout='side'] .os-rail [role="tab"][aria-selected="true"] { box-shadow: inset 4px 0 0 var(--os-accent); }
+.mm:is([data-layout='side'], [data-layout='phone']) .os-rail [role="tab"] .rl { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* The title bar names a phone's pocket: the rail is its eight icons, all in view. */
+.mm[data-layout='phone'] .os-rail { grid-auto-columns: minmax(44px, 1fr); gap: 0; }
+.mm[data-layout='phone'] .os-rail [role="tab"][data-tap] { width: auto; justify-content: center; padding: 0; }
+.mm[data-layout='phone'].mm-bag .mm-left { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; padding: 0 8px; }
+/* No facts under it: the item stands in the middle of a tablet's stage, over its description on a phone's side. */
+.mm-bag[data-layout='tall'] > .mm-right { grid-template-rows: minmax(0, 1fr); }
+.mm-bag[data-layout='tall'] .mm-stage { grid-template-rows: minmax(0, 1fr) auto minmax(216px, 1fr); row-gap: 16px; }
+.mm-bag[data-layout='desk'] .mm-stage { grid-template-rows: minmax(0, 1fr) auto 216px; row-gap: 16px; }
+/* The description stays while its item's actions show under it. */
+.mm-bag.mm:is([data-layout='desk'], [data-layout='tall']) .mm-stage > .mm-prompt { grid-area: 3 / 1; align-self: start; }
+.mm.mm-bag[data-layout='side'] .mm-stage { grid-template-columns: minmax(0, 1fr); }
+.mm-bag[data-layout='side'] .mm-pic { justify-self: center; }
+.mm-bag[data-layout='side'] .mm-bagrow { gap: 4px; }
+.mm-pocket { color: var(--os-on-tone); }
+.mm-bagpic { min-width: calc(32px * var(--k)); min-height: calc(32px * var(--k)); }
+.mm .mm-bagpic .item-icon { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: calc(32px * var(--k)); height: calc(32px * var(--k)); background-size: 100% 100%; }
 
 .mm-msglayer { place-items: end center; }
 .mm-msg { width: min(100%, 520px); min-height: 64px; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 4px 8px; font: 500 20px/24px var(--os-font-px); }
@@ -68,75 +203,63 @@
 .mm-sheet { display: grid; grid-template-rows: none; padding: 8px 8px calc(12px + var(--sab)); overflow: auto; }
 .mm-qty { display: flex; justify-content: center; gap: 4px; padding: 4px 8px 8px; }
 
-@container os-screen (min-width: 1000px) {
-  .mm-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .mm-bag .mm-left { grid-template-columns: 216px minmax(0, 1fr); }
-}
-/* Phone: full bleed (the kit drops the frame), a list over a docked detail. */
-@container os-screen (max-width: 480px) {
-  .mm-win { --w: 100%; --h: 100%; }
-  .mm-body, .mm-bag .mm-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-  .mm-left { padding: 0 8px; }
-  .mm-right { border-left: 0; border-top: 2px solid var(--os-line); padding: 8px 12px; min-height: 96px; max-height: 148px; gap: 4px; }
-  .mm-slot { min-height: 72px; }
-  .mm-bagrow { min-height: 52px; }
-  .mm-hero .os-hpl { display: none; }
-  .mm-bag .mm-left { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .mm-itemhero { flex-wrap: nowrap; }
-  .mm .mm-itemhero .item-icon { width: 32px; height: 32px; background-size: 32px 32px; }
-  .mm .os-foot { padding: 8px 12px calc(12px + var(--sab)); }
-  .mm .os-tab { padding-top: calc(8px + var(--sat)); }
-  .mm-action { min-height: 52px; }
-}
-/* A phone on its side: Back on the title line, no room to lose. */
-@container os-screen (max-height: 400px) {
-  .mm-win { --h: calc(100% - 36px); --w: calc(100% - 16px); top: 30px; }
-  .mm .os-foot { position: absolute; right: 8px; top: -40px; padding: 0; z-index: 3; }
-  .mm .os-foot .fill { display: none; }
-  .mm .os-foot .os-btn { min-height: 44px; padding: 0 12px; }
-  /* Icons only beside the title's counts; the words stay for a screen reader. */
-  .mm-actlab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .mm-right { padding-top: 16px; }
-  .mm-party-list { padding-top: 12px; }
-  .mm-slot { grid-template-columns: 24px 32px minmax(0, 1fr); min-height: 44px; }
-  .mm .mm-slot .mon-icon-box { width: 32px; height: 32px; margin: 0; }
-  .mm .mm-slot .mon-icon-sprite { width: 32px; height: 32px; background-size: 32px 64px; }
-  .mm-st { gap: 0; }
-  .mm-slot .mm-lv { display: none; }
-  .mm-bagrow { min-height: 44px; }
-  .mm-bag .mm-left { grid-template-columns: 44px minmax(0, 1fr); }
-  .mm .os-rail [role="tab"] { justify-content: center; padding: 0; }
-  .mm .os-rail [role="tab"] .rl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .mm-right .mm-pic canvas { width: 80px !important; height: 80px !important; }
-}
-
-/* The summary: the Pokémon on the left, the page under its pager on the right. */
-.mm-sum .mm-body { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-.mm-sum .mm-left { align-content: start; padding: 8px 12px 8px 4px; overflow: auto; scrollbar-width: none; }
-.mm-sumhero { flex-direction: column; align-items: stretch; gap: 8px; }
-.mm-picrow { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.mm-sumhero .mm-id { flex: none; }
-.mm-monsteps { display: grid; gap: 4px; }
-.mm-ball { display: inline-flex; flex: none; }
-.mm-type { display: inline-flex; flex: none; }
+/* ---------- The summary ---------- */
+.mm-monsteps { display: flex; gap: 8px; }
+.mm-sum[data-layout='desk'] .mm-monsteps { grid-area: 2 / 1; }
+.mm-ball, .mm-type { display: inline-flex; flex: none; }
 .mm-type canvas { display: block; }
 .mm .mm-type.os-chip { --c: var(--os-face-alt); --t: var(--os-ink); }
-.mm-sum .mm-right { gap: 8px; overflow: hidden; }
-.mm-pager { display: flex; align-items: center; gap: 8px; min-width: 0; flex: none; }
-.mm-sum .mm-right > .mm-prompt-line { flex: none; margin: 0; }
+.mm-sum .mm-left { grid-template-rows: minmax(0, 1fr); gap: 8px; }
+.mm-sum .mm-left:has(> .mm-prompt-line) { grid-template-rows: auto minmax(0, 1fr); }
+.mm-sum .mm-left:has(> .mm-pager) { grid-template-rows: auto minmax(0, 1fr); padding: 8px 12px 0; }
+.mm-sum .mm-left:has(> .mm-pager):has(> .mm-prompt-line) { grid-template-rows: auto auto minmax(0, 1fr); }
+/* The Pokémon stands before its sheet: at a desk in the first column, on a tablet in a band over it. */
+.mm-sum[data-layout='desk'] { grid-template-columns: minmax(0, 1fr) var(--main); }
+.mm-sum:is([data-layout='desk'], [data-layout='tall']) > .mm-right { order: -1; }
+.mm-sum[data-layout='desk'] .mm-stage { grid-template-rows: minmax(0, 3fr) auto auto minmax(0, 1fr); gap: 12px; }
+.mm-sum[data-layout='desk'] .mm-stage > .mm-plate { grid-area: 3 / 1; }
+.mm.mm-sum[data-layout='tall'] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); row-gap: 40px; padding-top: 8px; }
+.mm-sum[data-layout='tall'] > .mm-right { grid-template-rows: auto; }
+.mm-sum[data-layout='tall'] .mm-stage { grid-template: auto / auto minmax(0, 440px) auto; justify-content: center; align-items: center; gap: 16px; }
+.mm-sum[data-layout='tall'] .mm-stage > .mm-plate { grid-area: 1 / 2; justify-self: stretch; }
+.mm-sum[data-layout='tall'] .mm-monsteps { grid-area: 1 / 3; flex-direction: column; }
+.mm-pager { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mm :is(.mm-pagestep, .mm-monsteps .os-btn) { width: 44px; min-height: 44px; }
-.mm-pagetitle { margin: 0; flex: 1 1 auto; min-width: 0; font: 500 20px/24px var(--os-font-px); color: var(--os-accent); text-shadow: var(--os-tsd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-pager .mm-pagestep:first-child + .mm-pagetitle { text-align: center; }
+.mm-pagetitle { margin: 0; flex: 1 1 auto; min-width: 0; font: 500 20px/24px var(--os-font-px); color: var(--os-accent); text-shadow: var(--os-tsd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .mm-pagecount { color: var(--os-muted); }
-.mm-page { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 4px 4px 8px; }
-.mm-page::-webkit-scrollbar, .mm-sum .mm-left::-webkit-scrollbar { display: none; }
+.mm-page.mm-scroll { display: flex; flex-direction: column; gap: 12px; padding: 4px 4px 8px; }
 .mm .mm-page:focus-visible { outline: none; }
-.mm-pagebtn { align-self: start; }
+.mm-pagebtn { align-self: start; justify-self: start; }
+.mm-sheetpages { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.mm-sheetcol { display: flex; flex-direction: column; min-width: 0; padding: 0 4px; }
+.mm-sheetcol + .mm-sheetcol { border-left: 2px solid var(--os-line); }
+.mm-sect { display: grid; gap: 12px; align-content: start; padding: 8px 12px 16px 20px; min-width: 0; }
+.mm-sect + .mm-sect { border-top: 2px solid var(--os-line); }
+.mm-sect-memo { gap: 4px; }
+.mm-sect > h3 { margin: 0; font: inherit; }
+.mm-sectname { position: relative; display: flex; align-items: center; gap: 4px; min-height: 36px; width: 100%; padding: 0; border: 0; background: none; color: var(--os-muted); cursor: pointer; text-align: left; }
+span.mm-sectname { cursor: default; }
+[data-density='touch'] .mm-sectname { min-height: 44px; }
+.mm-sectname > .cur { position: absolute; left: -14px; visibility: hidden; color: var(--os-accent); }
+.mm-sect.mm-page .mm-sectname { color: var(--os-accent); }
+.mm-sect.mm-page .mm-sectname > .cur { visibility: visible; }
+/* The section with the cursor carries the cursor's line, no fill: it is a place to read. */
+.mm-sect.mm-page.is-cursor { box-shadow: inset 0 0 0 2px var(--os-sel-line); }
+/* A move in a sheet's column is two lines, its PP under its name: long names fit. */
+.mm-sect .mm-move { grid-template-columns: 16px 64px minmax(0, 1fr); row-gap: 0; padding: 4px 4px 4px 0; }
+.mm-sect .mm-move > :is(.cur, .mm-type) { grid-row: 1 / 3; }
+.mm-sect .mm-move > .lab { grid-area: 1 / 3; }
+.mm-sect .mm-move > .mm-pp { grid-area: 2 / 3; justify-self: start; }
+.mm-sect .mm-ribbon { min-width: 0; padding: 0; }
+.mm-sect .mm-ribbons { grid-template-columns: repeat(var(--per-row), minmax(0, 1fr)); max-width: 320px; }
+.mm-sect .mm-graph { width: 120px; height: 120px; }
+.mm-sect .mm-cond { gap: 12px; }
 
 .mm-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; align-items: center; }
 .mm-kv dt { display: inline-flex; align-items: center; gap: 4px; color: var(--os-muted); font: 500 20px/24px var(--os-font-px); }
 .mm-kv dd { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font: 500 20px/24px var(--os-font-px); overflow-wrap: anywhere; }
 .mm-stats { max-width: 480px; }
+.mm-info .mm-stats { max-width: none; }
 .mm-stats dd { justify-content: end; }
 .mm-stats dd .os-hpl { flex: 1 1 auto; justify-content: end; }
 .mm-nature { display: inline-flex; color: var(--os-accent); }
@@ -144,19 +267,21 @@
 .mm-exp { flex: none; display: block; height: 8px; margin: 2px; background: var(--os-bg); box-shadow: 0 0 0 2px var(--os-edge); }
 .mm-exp i { display: block; height: 100%; background: var(--os-accent); }
 
+
 .mm-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
-.mm-graph { width: 176px; height: 176px; flex: none; }
+.mm-graph { width: 144px; height: 144px; flex: none; }
 .mm-graph .rim { fill: var(--os-bg); stroke: var(--os-edge); stroke-width: 2; }
 .mm-graph .mid { fill: none; stroke: var(--os-line); stroke-width: 2; }
 .mm-graph .value { fill: var(--os-accent); fill-opacity: .5; stroke: var(--os-accent); stroke-width: 2; stroke-linejoin: round; }
-.mm-cond .mm-kv { flex: 1 1 160px; }
+.mm-cond .mm-kv { flex: 1 1 96px; }
+.mm-cond .mm-kv dd { justify-content: end; }
 .mm-sheen { display: inline-flex; gap: 2px; }
 .mm-sheen i { width: 8px; height: 8px; box-shadow: inset 0 0 0 2px var(--os-edge); }
 .mm-sheen i.on { background: var(--os-accent); box-shadow: none; }
 
 .mm-moves { gap: 4px; }
-.mm-move { grid-template-columns: 24px minmax(0, 1fr) auto minmax(76px, auto); min-height: 44px; }
-.mm-move .mm-pp { justify-self: end; color: var(--os-muted); }
+.mm-move { grid-template-columns: 24px 64px minmax(0, 1fr) auto; min-height: 44px; }
+.mm-move .mm-pp { justify-self: end; }
 .mm-move.is-new .lab { color: var(--os-accent); }
 .mm-move-empty { display: grid; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; color: var(--os-ink-off); }
 .mm-move-empty .lab { text-shadow: none; }
@@ -165,44 +290,61 @@
 .mm-ribbons { display: grid; grid-template-columns: repeat(var(--per-row), max-content); gap: 4px; }
 .mm-ribbon { display: grid; place-items: center; min-width: 72px; min-height: 72px; padding: 4px; border: 0; background: none; color: var(--os-ink); cursor: pointer; }
 .mm .mm-ribbon.is-cursor { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
+/* Up to 80 of them: the picked one's name stays in view under the box. */
+.mm-ribbonbox { max-height: 232px; }
+.mm:is([data-layout='side'], [data-layout='phone']) .mm-ribbonbox { max-height: 156px; }
 .mm-ribbon canvas { display: block; image-rendering: pixelated; }
+.mm:is([data-layout='side'], [data-layout='phone']) .mm-ribbon { min-width: 48px; min-height: 48px; }
 
-@container os-screen (max-width: 480px) {
-  .mm-sum .mm-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .mm-sum .mm-left { padding: 8px 12px 0; overflow: visible; }
-  .mm-sum .mm-right { border-top: 2px solid var(--os-line); max-height: none; min-height: 0; padding: 8px 12px; }
-  .mm-sumhero { flex-direction: row; align-items: center; gap: 12px; }
-  .mm-picrow { display: contents; }
-  .mm-sumhero .mm-id { flex: 1 1 auto; gap: 4px; }
-  .mm-monsteps { order: 2; }
-  .mm-ribbon { min-width: 48px; min-height: 48px; }
-  .mm-graph { width: 136px; height: 136px; }
-}
-@container os-screen (max-height: 400px) {
-  .mm-sum .mm-left { padding-top: 16px; }
-}
+/* A phone's hero is a row over the pages: the picture, the plate, the steps. */
+.mm-sum[data-layout='phone'] { grid-template: 'tab' auto 'right' auto 'left' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr); }
+.mm-sum[data-layout='phone'] > .mm-right { border-top: 0; border-bottom: 2px solid var(--os-line); padding-bottom: 8px; }
+.mm-sum[data-layout='phone'] .mm-stage { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.mm-sum[data-layout='phone'] .mm-plate { grid-area: 1 / 2; gap: 4px; }
+.mm-sum[data-layout='phone'] .mm-monsteps { grid-area: 1 / 3; flex-direction: column; }
+.mm-sum[data-layout='side'] .mm-monsteps { flex-direction: column; justify-self: end; }
+.mm-sum[data-layout='side'] .mm-plate { grid-column: 1 / -1; }
 
-/* The PC: the box (its name between arrows, the 6 × 5 grid, the party beside it) and the preview. */
-.mm-pc .mm-left { grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 8px; padding: 8px 12px 8px 4px; }
+/* ---------- The PC ---------- */
+.mm-pc .mm-left { grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 4px 12px 0; }
 .mm-boxhead { display: flex; align-items: center; gap: 8px; }
 .mm .mm-boxstep { width: 44px; min-height: 44px; }
 .mm-boxname { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 12px; border: 0; background: none; color: var(--os-ink); font: 500 20px/24px var(--os-font-px); text-shadow: var(--os-tsd); cursor: pointer; }
 .mm .mm-boxname.is-cursor { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); color: var(--os-accent); }
 .mm-boxcount { color: var(--os-muted); text-shadow: none; }
-.mm-boxarea { display: grid; grid-template-columns: minmax(0, 6fr); gap: 12px; align-content: start; min-height: 0; }
-.mm-boxarea.with-party { grid-template-columns: minmax(0, 6fr) minmax(0, 1fr); }
-.mm-box { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; align-content: start; }
-.mm-boxparty { display: grid; grid-template-rows: repeat(6, auto); gap: 4px; align-content: start; padding-left: 12px; border-left: 2px solid var(--os-line); }
-.mm-cell { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-height: 44px; padding: 0; border: 0; background: var(--os-face-alt); color: var(--os-ink); cursor: pointer; }
+.mm-boxarea { display: flex; justify-content: center; align-items: start; gap: 12px; min-height: 0; padding: 28px 12px 12px; margin: -28px -12px -12px; pointer-events: none; /* room for what stands out of a cell: the hand, a wing */ }
+.mm-boxarea > * { pointer-events: auto; }
+.mm-box { display: grid; grid-template-columns: repeat(6, var(--cell)); gap: 4px; }
+.mm-boxparty { display: grid; grid-template-columns: var(--cell); gap: 4px; padding-left: 12px; border-left: 2px solid var(--os-line); }
+.mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-left { padding: 4px 8px 0; gap: 4px; }
+.mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-boxarea { gap: 4px; }
+.mm-pc:is([data-layout='side'], [data-layout='phone']) :is(.mm-box, .mm-boxparty) { gap: 2px; }
+.mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-boxparty { padding-left: 4px; }
+/* A phone's preview: the picture beside its plate, the PC's own list under them. */
+.mm-pc[data-layout='phone'] > .mm-right { padding-top: 4px; }
+.mm-pc[data-layout='phone'] > .mm-main > .os-foot { padding-block: 4px calc(8px + var(--sab)); }
+.mm-pc[data-layout='phone'] .mm-boxarea { padding-bottom: 0; margin-bottom: 0; }
+/* What hangs out under the last row is no more to scroll to. */
+.mm-pc[data-layout='phone'] .mm-cell:last-child:not(:has(> .mm-hand)) { overflow-y: clip; }
+.mm-pc[data-layout='phone'] .mm-stage { grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; justify-items: stretch; }
+.mm-pc[data-layout='phone'] :is(.mm-plate, .mm-kv) { row-gap: 0; }
+.mm-pc[data-layout='phone'] .mm-nothing { grid-column: 1 / -1; }
+/* No room for it under a short phone's touch controls: the box keeps its targets. */
+@container os-screen (max-height: 460px) { .mm-pc[data-layout='phone'] > .mm-right { display: none; } }
+.mm-cell { position: relative; display: grid; place-items: center; width: var(--cell); height: var(--cell); padding: 0; border: 0; background: var(--os-face-alt); color: var(--os-ink); cursor: pointer; }
 .mm .mm-cell.is-cursor { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
-.mm-box, .mm-boxparty { min-width: 0; }
-/* The ROM's icons (32 × 32, their Pokémon about half of it) at a whole scale that fills about 70 % of the cell. */
-.mm .mm-cell .mon-icon-box { width: 96px; height: 96px; margin: -16px; pointer-events: none; }
-.mm .mm-cell .mon-icon-sprite { width: 96px; height: 96px; background-size: 96px 192px; }
-.mm-cell .mm-held { z-index: 1; }
-/* The preview's labels: the game's words from two banks (NATURE, Item), in one case. */
-.mm-pc .mm-kv dt { text-transform: uppercase; }
-.mm-cell .mm-held { position: absolute; right: 2px; bottom: 2px; }
+/* The ROM's icons (32 × 32, their Pokémon about half of it) at a whole scale that fills most of the cell. */
+.mm .mm-cell .mon-icon-box { --i: calc(32px * var(--cell-k, 2)); width: var(--i); height: var(--i); margin: -32px; pointer-events: none; }
+.mm .mm-cell .mon-icon-sprite { width: var(--i); height: var(--i); background-size: 100% 200%; }
+/* Between touch controls each fact is two lines, and the marks have a line of their own. */
+@container os-screen (max-width: 640px) {
+  .mm-pc[data-layout='side'] .mm-info .mm-kv, .mm-sum[data-layout='side'] .mm-plate .mm-kv { display: block; }
+  .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-plate > .mm-marks { grid-column: 1 / -1; }
+  .mm.mm-pc[data-layout='side']:not(.mm-sum) .mm-stage > .mm-pic { grid-row: 2 / 4; }
+}
+/* A phone's preview prints the game's words from two banks (NATURE, Item): in one case. */
+.mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-kv dt { text-transform: uppercase; }
+.mm-cell .mm-held { position: absolute; right: 2px; bottom: 2px; z-index: 1; }
 .mm-hand { position: absolute; left: 50%; top: -12px; translate: -50% 0; z-index: 2; pointer-events: none; filter: drop-shadow(0 4px 0 var(--os-shadow)); }
 .mm-species { color: var(--os-muted); font: 500 20px/24px var(--os-font-px); }
 .mm-marks { display: inline-flex; gap: 4px; align-items: center; }
@@ -218,49 +360,56 @@
 .mm-comparebox { display: grid; gap: 12px; }
 .mm-comparebox .mm-nl { justify-content: space-between; }
 .mm-comparebox .os-btn { min-height: 44px; min-width: 44px; }
+.mm-comparing[data-layout='desk'] > .mm-right:not(:has(> .mm-stage)) { grid-template-columns: minmax(0, 1fr); }
 
-@container os-screen (max-width: 480px) {
-  .mm-pc .mm-left { padding: 8px 8px 0; }
-  .mm-boxarea.with-party { grid-template-columns: minmax(0, 6fr) minmax(44px, 1fr); gap: 4px; }
-  .mm-boxparty { padding-left: 4px; }
-  .mm-box { gap: 2px; }
-  .mm .mm-cell .mon-icon-box { width: 64px; height: 64px; margin: -8px; }
-  .mm .mm-cell .mon-icon-sprite { width: 64px; height: 64px; background-size: 64px 128px; }
-  .mm-pc .mm-body { grid-template-rows: auto minmax(0, 1fr); }
-  .mm-pc .mm-right { max-height: none; }
-  .mm-comparebox .mm-nl { order: -1; }
-}
-
-/* The Pokédex: the list beside the species under its cursor; an entry as the summary (.mm-sum); the search's rows. */
+/* ---------- The Pokédex ---------- */
 .mm-dexlist { scroll-behavior: auto; }
-.mm-dexrow { grid-template-columns: 24px 56px minmax(0, 1fr) auto; min-height: 40px; padding-block: 2px; }
+.mm-dexrow { grid-template-columns: 24px 56px minmax(0, 1fr) auto; min-height: 44px; padding-block: 2px; }
 .mm-dexno { color: var(--os-muted); }
 .mm .lab.off { color: var(--os-ink-off); text-shadow: none; }
-.mm-caught { display: inline-flex; flex: none; }
+.mm-caught { display: inline-flex; align-items: center; flex: none; height: 24px; }
 .mm-caught canvas { display: block; image-rendering: pixelated; }
-.mm-dexopen { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.mm-dexopen { display: grid; padding: 0; border: 0; background: none; cursor: pointer; }
 .mm-count { color: var(--os-on-tone); }
 .mm-dex .os-foot { gap: 8px; flex-wrap: wrap; }
+.mm-dexsize { justify-content: space-between; }
+.mm-dexcounts { grid-column: 1 / -1; }
+/* The list's facts stand on the plate: the stage has the rest of the view. */
+.mm-dex-list:is([data-layout='desk'], [data-layout='tall']) .mm-plate { min-height: 200px; }
+.mm-dex-list[data-layout='desk'] .mm-stage { grid-template-rows: minmax(0, 1fr) auto 40px; }
+.mm-dex-list[data-layout='tall'] > .mm-right { grid-template-rows: minmax(0, 1fr); }
 /* The ROM's footprint is black, for the DS's light page: here its shape (modern-dex.ts, the mask) in the theme's ink. */
 .mm-foot { flex: none; width: 32px; height: 32px; background: var(--os-ink); mask: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
-.mm-dexboard { display: grid; place-items: center; min-width: 0; overflow: hidden; }
+.mm-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid var(--os-line); }
+.mm-dex-entry .mm-left:has(> .mm-tabs) { grid-template-rows: auto minmax(0, 1fr); }
+.mm-tab { min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--os-muted); font: 500 20px/24px var(--os-font-px); text-shadow: var(--os-tsd); cursor: pointer; }
+.mm-tab[aria-current='page'] { color: var(--os-accent); box-shadow: inset 0 -4px 0 var(--os-accent); }
+/* An entry's INFO with room reads as a page: its few facts large, in the middle. */
+.mm-dex-entry:is([data-layout='desk'], [data-layout='tall']) .mm-page[data-page='info'] { justify-content: center; align-self: stretch; gap: 32px; }
+.mm-dex-entry:is([data-layout='desk'], [data-layout='tall']) .mm-page[data-page='info'] > * { width: min(100%, 560px); margin-inline: auto; }
+.mm-dex-entry:is([data-layout='desk'], [data-layout='tall']) .mm-page[data-page='info'] .mm-kv :is(dt, dd), .mm-dex-entry:is([data-layout='desk'], [data-layout='tall']) .mm-page[data-page='info'] .mm-kv .os-num { font-size: 32px; line-height: 40px; }
+.mm-dex-entry:is([data-layout='desk'], [data-layout='tall']) .mm-page[data-page='info'] .mm-foot { width: 64px; height: 64px; }
+.mm-dex-entry:is([data-layout='desk'], [data-layout='tall']) .mm-dextext { font: 500 20px/32px var(--os-font-px); }
+.mm-dexboard { display: grid; place-items: center; min-width: 0; flex: 1 1 auto; }
+/* On a phone the DS's screen gets the page's whole width. */
+.mm-dex-entry[data-layout='phone'] > .mm-right { padding-block: 4px; }
+.mm-dex-entry:is([data-layout='side'], [data-layout='phone']) .mm-page:has(> .mm-dexboard) { padding: 0; margin-inline: -12px; }
 .mm-forms { gap: 4px; }
-.mm-search { gap: 4px; align-content: start; overflow: auto; scrollbar-width: none; }
+.mm-search { gap: 4px; align-content: start; }
+.mm-dex-search .mm-left { grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+.mm-searchhelp { padding: 8px; border-top: 2px solid var(--os-line); }
 .mm-searchrow { grid-template-columns: 24px minmax(0, 1fr) auto; min-height: 48px; cursor: default; }
 .mm-searchvalue { display: flex; align-items: center; gap: 4px; }
 .mm-searchchoice { display: inline-flex; justify-content: center; width: 168px; min-width: 0; }
 .mm-searchchoice .lab { max-width: 100%; }
 .mm-shape canvas { display: block; image-rendering: pixelated; }
 .mm .mm-searchrow:focus-visible { outline: none; }
-
-@container os-screen (max-width: 480px) {
-  .mm-dexrow { min-height: 48px; }
-  .mm-dex-list .mm-right { max-height: 112px; }
-  .mm-dex-list .mm-sumhero { flex-direction: row; align-items: center; }
-  .mm-dex-list .mm-picrow { display: contents; }
-  .mm-dex .os-foot .os-btn { padding: 0 8px; }
-  .mm-dex-search .mm-body { grid-template-rows: minmax(0, 1fr) auto; }
-  .mm-searchrow { padding-right: 4px; gap: 4px; }
-  .mm-searchchoice { width: 128px; }
-  .mm-searchchoice .lab { font-size: 16px; }
-}
+/* A phone's list: the species under the cursor in a band over it. */
+.mm-dex-list[data-layout='phone'] { grid-template: 'tab' auto 'right' auto 'left' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr); }
+.mm-dex-list[data-layout='phone'] > .mm-right { border-top: 0; border-bottom: 2px solid var(--os-line); padding-block: 0; min-height: 120px; }
+.mm-dex-list[data-layout='phone'] .mm-stage { grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; justify-items: stretch; }
+.mm[data-layout='phone'] .mm-searchrow { padding-right: 4px; gap: 4px; }
+.mm[data-layout='phone'] .mm-searchchoice { width: 128px; }
+.mm[data-layout='phone'] .mm-searchchoice .lab { font-size: 16px; }
+/* Icons only on a phone's side; the words stay for a screen reader. */
+.mm[data-layout='side'] .mm-actlab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
