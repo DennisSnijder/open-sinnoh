@@ -1,14 +1,15 @@
 /**
  * The ROM page, as a first-time visitor sees it (no import, no ROM): the landing page's brand (the Beta eyebrow,
- * the wordmark), one Platinum picker (no add-on picker there), a drag over the page, a rejected drop with its error;
- * then a picked file (the import worker stubbed, fake-import.ts): the session with the first-run setup during the
- * import, Start playing held until the import is done and never pressed for the player, the HeartGold/SoulSilver
- * add-on from the setup. At phone portrait and landscape, a laptop at DPR 2 and full HD, in both themes, nothing
- * spills sideways and Start playing stays in view. Screenshots go to test-artifacts/rom-screen (original art only:
- * this screen shows before any ROM exists).
+ * the wordmark), the Platinum picker with the window's one primary, and under it Johto's optional place (HeartGold);
+ * a drag over the page, a rejected drop with its error; then a picked file (the import worker stubbed, fake-import.ts):
+ * the session with the first-run setup during the import, Start playing held until what was added is imported and never
+ * pressed for the player. Then the ways the two ROMs come in: HeartGold first, together, in the wrong place, refused; and
+ * that Johto is on for who adds it, and only for them. At phone portrait and landscape, a laptop at DPR 2 and full HD, in
+ * both themes, nothing spills sideways and Start playing stays in view. Screenshots go to test-artifacts/rom-screen
+ * (original art only: this screen shows before any ROM exists).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { fakeImports, fakeImportWorker, fakeRom, importDone, importProgress } from './fake-import.ts';
+import { fakeImports, fakeImportWorker, fakeRom, importDone, importProgress, sendImport } from './fake-import.ts';
 import { settle } from './settle.ts';
 
 const SHOTS = 'test-artifacts/rom-screen';
@@ -44,6 +45,19 @@ async function expectStartInView(page: Page): Promise<void> {
 }
 
 const start = (page: Page) => page.locator('#start-playing');
+const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+const MODS = 'lantern-nds:mods';
+
+/** Drops files on the page, or on the element `on` names. */
+const dropOn = (page: Page, on: string, files: { name: string; buffer: Buffer }[]) =>
+  page.evaluate(
+    ([on, files]) => {
+      const data = new DataTransfer();
+      for (const f of files) data.items.add(new File([new Uint8Array(f.bytes)], f.name));
+      document.querySelector(on)!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+    },
+    [on, files.map((f) => ({ name: f.name, bytes: [...f.buffer] }))] as const,
+  );
 
 for (const v of VIEWPORTS) {
   test(`ROM page at ${v.name} (${v.width}×${v.height}, ${v.theme})`, async ({ browser }, info) => {
@@ -56,29 +70,42 @@ for (const v of VIEWPORTS) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
 
-    // First visit: the landing page's hero (Beta, the wordmark, the pitch), one window, one picker: Platinum only.
+    // First visit: the landing page's hero (Beta, the wordmark, the pitch) and one window: Platinum's picker, with the
+    // window's one primary, then Johto's place.
     await expect(page.locator('#picker')).toBeVisible();
     await expect(page.locator('.rom-kick')).toContainText('Beta');
     await expect(page.getByRole('heading', { level: 1, name: 'OpenSinnoh' })).toBeVisible();
     await expect(page.locator('#rom-wordmark .os-wordmark.anim')).toBeVisible();
     await expect(page.locator('.rom-win.os-win')).toBeVisible();
-    await expect(page.locator('.rom-tagline')).toContainText('Nothing is uploaded');
-    await expect(page.getByText('Choose your Platinum ROM')).toBeVisible();
-    await expect(page.getByLabel(/Choose your Platinum ROM/)).toHaveAttribute('id', 'rom-input');
-    await expect(page.locator('#rom-need')).toContainText('Pokémon Platinum');
-    await expect(page.locator('#picker')).not.toContainText('HeartGold');
-    await expect(page.locator('#addon-input')).toHaveCount(0);
-    await expect(page.locator('#rom-rail li[aria-current="step"]')).toContainText('Your ROM');
+    await expect(page.locator('#rom-tab')).toHaveText('Your game');
+    await expect(page.getByLabel(/Add your Pokémon Platinum ROM/)).toHaveAttribute('id', 'rom-input');
+    await expect(page.locator('.rom-win .os-btn.primary:visible')).toHaveText(['Choose file']);
+    await expect(page.locator('#rom-need')).toContainText('US, European English or German');
+    await expect(page.locator('#picker .rom-private')).toContainText('Nothing is uploaded');
+    const johto = page.locator('#johto');
+    await expect(johto).toBeVisible();
+    await expect(johto).toContainText('Optional');
+    await expect(johto).toContainText('after the Hall of Fame');
+    await expect(johto).toContainText('US version');
+    await expect(johto).not.toContainText('SoulSilver');
+    await expect(page.getByLabel(/Add HeartGold/)).toHaveAttribute('id', 'addon-input');
+    // The question is the biggest line of the window, and comes first.
+    const size = (sel: string) => page.locator(sel).evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect(await size('#drop .fl')).toBeGreaterThan(await size('#johto-title'));
+    expect((await page.locator('#drop').boundingBox())!.y).toBeLessThan((await johto.boundingBox())!.y);
     await expect(page.locator('#rom-notice')).toBeHidden();
     await expect(page.locator('.rom-foot')).toContainText('not affiliated with Nintendo');
     await settle(page);
-    await expectFits(page, v.name !== 'phone-landscape' && v.name !== 'phone-small');
+    await expectFits(page, !v.name.startsWith('phone'));
     await page.screenshot({ path: `${SHOTS}/${v.name}-picker.png` });
 
     // Keyboard: Tab reaches the file input and the drop box shows focus.
     await page.keyboard.press('Tab');
     await expect(page.locator('#rom-input')).toBeFocused();
     expect(await page.locator('#drop').evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#addon-input')).toBeFocused();
+    expect(await page.locator('#johto-add').evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
 
     // A file dragged over the page lights the drop box; dropping one that is not a DS ROM explains why.
     await page.evaluate(() => document.body.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })));
@@ -103,125 +130,268 @@ for (const v of VIEWPORTS) {
     await expect(page.locator('#importing')).toBeVisible();
     await expect(page.locator('#picker')).toBeHidden();
     await expect(page.locator('#picker-error')).toBeHidden();
-    await expect(page.locator('#rom-rail li[aria-current="step"]')).toContainText('Setup');
+    await expect(page.locator('#rom-tab')).toHaveText('Setting up your game');
     expect(await fakeImports(page)).toEqual([{ name: 'platinum.nds', addon: false }]);
     await importProgress(page, 0, 'Converting maps', 6, 16);
     await expect(page.locator('#import-progress')).toHaveAttribute('aria-valuenow', '38');
     await expect(page.locator('#import-stage')).toHaveText('Converting maps');
+    // Johto's place is still under the game's; the setup asks about error reports first, with no answer marked. The
+    // keyboard is on the question, not on an answer.
+    await expect(johto).toContainText('Sail on to Johto');
     const wizard = page.locator('#wizard');
-    await expect(wizard).toBeVisible();
-    await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'addon');
-    await expect(wizard).toContainText('Question 1 of 5');
-    await expect(wizard).toContainText('later in Options');
+    await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'reports');
+    await expect(wizard).toContainText('without cookies');
+    await expect(wizard.locator('.os-choice.is-cursor')).toHaveCount(0);
+    await expect(wizard.getByRole('heading', { name: 'Send error reports?' })).toBeFocused();
     await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(page.locator('#start-why')).toHaveText('Your game is still importing.');
     await settle(page);
     await expectFits(page, false);
     await expectStartInView(page);
-    await page.screenshot({ path: `${SHOTS}/${v.name}-setup-addon.png` });
-
-    // Step 1: the add-on, from the setup (its own picker): queued until Platinum is done.
-    await page.locator('#addon-input').setInputFiles(fakeRom('heartgold.nds'));
-    await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'reports');
-    await expect(page.locator('#addon-stage')).toContainText('Waiting for Pokémon Platinum');
-    await expect(wizard).toContainText('Question 2 of 5');
-    // Step 2: error reports, with the analytics line; the keyboard is on the answers.
-    await expect(wizard).toContainText('without cookies');
-    await expect(wizard.locator('.os-choice').first()).toBeFocused();
-    await settle(page);
     await page.screenshot({ path: `${SHOTS}/${v.name}-setup-reports.png` });
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect(wizard.locator('.os-choice').nth(1)).toBeFocused();
     await expect(wizard.locator('.os-choice').nth(1)).toHaveClass(/is-cursor/);
     await page.keyboard.press('Enter');
-    expect(await page.evaluate(() => localStorage.getItem('lantern-nds:error-reports'))).toBe('false');
-    // Step 3: text speed, on the stored speed (Mid).
-    await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'textSpeed');
-    await expect(wizard.locator('.os-choice.is-cursor')).toContainText('Mid');
-    await wizard.locator('.os-choice', { hasText: 'Fast' }).click();
-    expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('lantern-nds:options')!) as { textSpeed: number }).textSpeed)).toBe(2);
-    // Step 4: the visual style, optional, on DS until chosen; each answer says what it adds.
-    await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'visualStyle');
-    await expect(wizard).toContainText('Question 4 of 5');
-    // The keyboard starts on DS (the mouse may rest on another answer, which then shows the cursor).
-    await expect(wizard.locator('.os-choice').first()).toBeFocused();
-    expect(await wizard.locator('.os-choice .cl').allInnerTexts()).toEqual(['DS', 'Subtle', 'Cinematic']);
-    await settle(page);
-    await page.screenshot({ path: `${SHOTS}/${v.name}-setup-visual-style.png` });
-    await wizard.locator('.os-choice', { hasText: 'Subtle' }).click();
-    expect(await page.evaluate(() => localStorage.getItem('lantern-nds:visual-style'))).toBe('subtle');
-    // Step 5: the menu style, on Original until chosen.
-    await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'menuStyle');
-    await expect(wizard).toContainText('Question 5 of 5');
-    expect(await wizard.locator('.os-choice .cl').allInnerTexts()).toEqual(['Original', 'Modern']);
-    await wizard.locator('.os-choice', { hasText: 'Original' }).click();
-    expect(await page.evaluate(() => localStorage.getItem('lantern-nds:menu-style'))).toBe('original');
-    expect(await page.evaluate(() => localStorage.getItem('lantern-nds:setup'))).toBe('["reports","addon","textSpeed","visualStyle","menuStyle"]');
-    // All answered before the import is done: the progress, and Start playing still held.
-    await expect(wizard).toContainText('All set');
-    await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
+    expect(await stored(page, 'lantern-nds:error-reports')).toBe('false');
+
+    // Then the choices with a usual answer, together, each on it; what one does is said under it.
+    await expect(wizard.getByRole('heading', { name: 'Set it up your way' })).toBeFocused();
+    await expect(wizard).toContainText('anytime in Options');
+    const chosen = () => wizard.locator('.os-pick [aria-pressed="true"]').allInnerTexts();
+    expect(await chosen()).toEqual(['Mid', 'DS', 'Original']);
+    const choose = (name: string) => (v.mobile ? wizard.getByRole('button', { name }).tap() : wizard.getByRole('button', { name }).click());
+    await choose('Fast');
+    expect((JSON.parse((await stored(page, 'lantern-nds:options'))!) as { textSpeed: number }).textSpeed).toBe(2);
+    await choose('Subtle');
+    expect(await stored(page, 'lantern-nds:visual-style')).toBe('subtle');
+    await expect(wizard.locator('[data-question="visualStyle"] .desc')).toContainText('Soft bloom');
+    await expect(wizard.locator('[data-question="visualStyle"] .desc')).toBeInViewport();
+    expect(await chosen()).toEqual(['Fast', 'Subtle', 'Original']);
+    if (v.mobile) for (const b of await wizard.locator('.os-pick button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // By key: one stop a row, on its chosen value; left and right pick.
+    await wizard.getByRole('button', { name: 'Subtle' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(wizard.getByRole('button', { name: 'Original' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    expect(await chosen()).toEqual(['Fast', 'Subtle', 'Modern']);
+    await page.keyboard.press('ArrowLeft');
+    expect(await stored(page, 'lantern-nds:menu-style')).toBe('original');
     // A press while it waits does nothing (aria-disabled: Playwright's click would wait for it to be enabled).
     await start(page).dispatchEvent('click');
     await expect(page.locator('#importing')).toBeVisible();
     await settle(page);
+    await expectFits(page, false);
     await expectStartInView(page);
-    await page.screenshot({ path: `${SHOTS}/${v.name}-waiting.png` });
+    await page.screenshot({ path: `${SHOTS}/${v.name}-setup-choices.png` });
 
-    // Platinum is done: the add-on's import starts; Start playing waits for it too.
+    // HeartGold, from the same place as on the first screen: it waits until Platinum is done, and Start playing for both.
+    await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
+    await expect(page.locator('#addon-stage')).toContainText('Waiting for Pokémon Platinum');
+    expect(await fakeImports(page)).toHaveLength(1);
     await importDone(page, 0);
-    await expect(page.locator('#base-job')).toContainText('Pokémon Platinum is imported');
+    await expect(page.locator('#base-job')).toContainText('Imported');
     await expect.poll(() => fakeImports(page)).toEqual([
       { name: 'platinum.nds', addon: false },
       { name: 'heartgold.nds', addon: true },
     ]);
-    await expect(page.locator('#start-why')).toHaveText('HeartGold or SoulSilver is still importing.');
+    await expect(page.locator('#start-why')).toHaveText('HeartGold is still importing.');
     await importProgress(page, 1, 'Converting followers', 1, 2);
     await expect(page.locator('#addon-progress')).toHaveAttribute('aria-valuenow', '50');
+    expect(await stored(page, MODS)).toBeNull();
     await importDone(page, 1, true);
-    await expect(page.locator('#addon-job')).toContainText('Every Pokémon can follow you');
-    // Ready: Start playing, with the keyboard on it; nothing starts on its own.
+    // Johto is on for who added it, and the page says so.
+    await expect(johto).toContainText('Johto is on');
+    expect(await stored(page, MODS)).toBe('["johto"]');
+    // Ready: Start playing; nothing starts on its own.
     await expect(start(page)).not.toHaveAttribute('aria-disabled');
-    await expect(start(page)).toBeFocused();
-    await expect(page.locator('#rom-rail li[aria-current="step"]')).toContainText('Play');
+    await expect(page.locator('#rom-tab')).toHaveText('Ready to play');
     await page.waitForTimeout(500);
     await expect(page.locator('#importing')).toBeVisible();
     await settle(page);
     await expectFits(page, false);
     await expectStartInView(page);
     await page.screenshot({ path: `${SHOTS}/${v.name}-ready.png` });
+    // What was on screen is answered: the title asks none of it again.
+    await start(page).click();
+    await expect(page.locator('#picker')).toBeVisible();
+    expect(await stored(page, 'lantern-nds:setup')).toBe('["reports","addon","textSpeed","visualStyle","menuStyle"]');
 
     expect(errors).toEqual([]);
     await context.close();
   });
 }
 
-test('the import finishes first: the setup goes on and Start playing is there; a failed import goes back to the picker', async ({ page }) => {
+test('Platinum only: the setup goes on after the import, Start playing takes the keyboard once nothing is asked, Johto stays off', async ({ page }) => {
   await fakeImportWorker(page);
   await page.goto('/');
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#wizard')).toBeVisible();
   await importDone(page, 0);
-  // The setup stays on its question; Start playing is ready (the title asks what is left), but has not taken the keyboard.
-  await expect(page.locator('#wizard .fr-choices')).toHaveAttribute('data-question', 'addon');
+  // The question stays; Start playing is ready (the title asks what is left), but has not taken the keyboard.
+  await expect(page.locator('#wizard .fr-choices')).toHaveAttribute('data-question', 'reports');
   await expect(start(page)).not.toHaveAttribute('aria-disabled');
   await expect(start(page)).not.toBeFocused();
-  await page.locator('#wizard .os-choice', { hasText: 'Skip' }).click();
   await page.locator('#wizard .os-choice', { hasText: 'Allow' }).first().click();
-  await page.locator('#wizard .os-choice', { hasText: 'Slow' }).click();
-  await page.locator('#wizard .os-choice', { hasText: 'The original look' }).click();
-  await page.locator('#wizard .os-choice', { hasText: 'Original' }).click();
-  await expect(page.locator('#wizard')).toContainText('All set');
   await expect(start(page)).toBeFocused();
-  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:error-reports'))).toBe('true');
+  expect(await stored(page, 'lantern-nds:error-reports')).toBe('true');
+  await start(page).click();
+  await expect(page.locator('#picker')).toBeVisible();
+  expect(await stored(page, MODS)).toBeNull();
 
-  // A refused file: back to the picker with the reason; the answers are kept and not asked again.
-  await page.goto('/');
+  // Everything is answered: the next import asks nothing. A refused file: back to the picker with the reason.
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
   await expect(page.locator('#wizard')).toHaveCount(0);
-  await page.evaluate(() => (window as unknown as { fakeImports: { onmessage(e: unknown): void }[] }).fakeImports[0]!.onmessage({ data: { type: 'error', message: 'This ROM is not supported.', sha1: '0'.repeat(40) } }));
+  await sendImport(page, 0, { type: 'error', message: 'This ROM is not supported.', sha1: '0'.repeat(40) });
   await expect(page.locator('#picker')).toBeVisible();
   await expect(page.locator('#picker-error')).toContainText('not supported');
+  await expect(page.locator('#picker-error')).toContainText('0'.repeat(40));
+  await expect(page.locator('#rom-input')).toBeFocused();
+  await expect(page.locator('#johto-add')).toBeVisible();
+});
+
+test('started with the question open: only that one is left for the title', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await importDone(page, 0);
+  await start(page).click();
+  await expect(page.locator('#picker')).toBeVisible();
+  expect(await stored(page, 'lantern-nds:setup')).toBe('["addon"]');
+  expect(await stored(page, 'lantern-nds:error-reports')).toBeNull();
+});
+
+test('HeartGold first: it imports on the first screen, Platinum stays the way on, and its file waits its turn', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
+  await expect.poll(() => fakeImports(page)).toEqual([{ name: 'heartgold.nds', addon: true }]);
+  await importProgress(page, 0, 'Converting followers', 1, 2);
+  await expect(page.locator('#picker')).toBeVisible();
+  await expect(page.locator('#johto #addon-progress')).toHaveAttribute('aria-valuenow', '50');
+  await expect(page.locator('#rom-input')).toBeFocused();
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeVisible();
+  await expect(page.locator('#import-stage')).toHaveText('Waiting for Pokémon HeartGold to finish.');
+  await expect(page.locator('#johto #addon-progress')).toHaveAttribute('aria-valuenow', '50');
+  expect(await fakeImports(page)).toHaveLength(1);
+  await importDone(page, 0, true);
+  await expect(page.locator('#johto')).toContainText('Johto is on');
+  expect(await stored(page, MODS)).toBe('["johto"]');
+  await expect.poll(() => fakeImports(page)).toHaveLength(2);
+  await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
+  await importDone(page, 1);
+  await expect(start(page)).not.toHaveAttribute('aria-disabled');
+});
+
+test('a ROM in the other one\'s place goes to its own, and says so', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  // HeartGold given as the game.
+  await page.locator('#rom-input').setInputFiles(fakeRom('IPKE'));
+  await expect(page.locator('#picker-note')).toContainText('goes to Johto. Now add Pokémon Platinum');
+  await expect.poll(() => fakeImports(page)).toEqual([{ name: 'heartgold.nds', addon: true }]);
+  await expect(page.locator('#picker')).toBeVisible();
+
+  // Platinum given for Johto: it is the game, and HeartGold can still be added.
+  await page.goto('/');
+  await page.locator('#addon-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeVisible();
+  await expect.poll(() => fakeImports(page)).toEqual([{ name: 'platinum.nds', addon: false }]);
+  await expect(page.locator('#johto-note')).toContainText('imported as your game');
+  await expect(page.locator('#johto-add')).toBeVisible();
+  // Again, with the game there already.
+  await page.locator('#addon-input').setInputFiles(fakeRom());
+  await expect(page.locator('#addon-error')).toContainText('Johto needs Pokémon HeartGold');
+  expect(await fakeImports(page)).toHaveLength(1);
+});
+
+test('SoulSilver is refused in both places, without an import', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  await page.locator('#rom-input').setInputFiles(fakeRom('IPGE'));
+  await expect(page.locator('#picker-error')).toContainText('SoulSilver, which is not supported');
+  await page.locator('#addon-input').setInputFiles(fakeRom('IPGE'));
+  await expect(page.locator('#addon-error')).toContainText('SoulSilver, which is not supported');
+  await expect(page.locator('#addon-error')).toBeInViewport();
+  await expect(page.locator('#picker-error')).toBeHidden();
+  expect(await fakeImports(page)).toEqual([]);
+});
+
+test('drops: both ROMs at once, one on Johto\'s place, and anything else refused', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  await expect(page.locator('#picker')).toBeVisible();
+  await dropOn(page, 'body', [fakeRom(), fakeRom()]);
+  await expect(page.locator('#picker-error')).toContainText('Drop one Platinum ROM');
+  await dropOn(page, 'body', [fakeRom('IPKE'), fakeRom()]);
+  await expect(page.locator('#importing')).toBeVisible();
+  await expect(page.locator('#addon-stage')).toContainText('Waiting for Pokémon Platinum');
+  await importDone(page, 0);
+  await expect.poll(() => fakeImports(page)).toEqual([
+    { name: 'platinum.nds', addon: false },
+    { name: 'heartgold.nds', addon: true },
+  ]);
+  await importDone(page, 1, true);
+  await expect(start(page)).not.toHaveAttribute('aria-disabled');
+  expect(await stored(page, MODS)).toBe('["johto"]');
+
+  // During the session a drop anywhere is Johto's.
+  await page.goto('/');
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await expect(page.locator('#importing')).toBeVisible();
+  await page.evaluate(() => document.body.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })));
+  await expect(page.locator('#johto-add')).toHaveClass(/over/);
+  await dropOn(page, 'body', [fakeRom('IPKE')]);
+  await expect(page.locator('#addon-stage')).toContainText('Waiting for Pokémon Platinum');
+});
+
+test('a refused HeartGold ROM: the reason in Johto\'s place, the game is ready all the same, and another file can be tried', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  await page.locator('#rom-input').setInputFiles(fakeRom());
+  await importDone(page, 0);
+  await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
+  await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
+  await sendImport(page, 1, { type: 'error', message: 'This is not a supported HeartGold ROM.', sha1: '1'.repeat(40) });
+  await expect(page.locator('#addon-error .os-banner')).toHaveAttribute('role', 'alert');
+  await expect(page.locator('#addon-error')).toContainText('You can still play');
+  await expect(page.locator('#addon-error')).toContainText('1'.repeat(40));
+  await expect(start(page)).not.toHaveAttribute('aria-disabled');
+  expect(await stored(page, MODS)).toBeNull();
+  await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
+  await expect(page.locator('#addon-error')).toBeHidden();
+  await importDone(page, 2, true);
+  await expect(page.locator('#johto')).toContainText('Johto is on');
+  expect(await stored(page, MODS)).toBe('["johto"]');
+});
+
+test('Johto off on a device that had HeartGold before: adding it again leaves it off, and offers it', async ({ page }) => {
+  await fakeImportWorker(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('lantern-nds:johto', 'off'));
+  await page.reload();
+  await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
+  await importDone(page, 0, true);
+  await expect(page.locator('#johto')).toContainText('Johto is off');
+  expect(await stored(page, MODS)).toBeNull();
+  await page.getByRole('button', { name: 'Turn on Johto' }).click();
+  await expect(page.locator('#johto')).toContainText('Johto is on');
+  await expect(page.locator('#rom-input')).toBeFocused();
+  expect(await stored(page, MODS)).toBe('["johto"]');
+});
+
+test('in German: both places, and HeartGold still the US version', async ({ browser }, info) => {
+  const context = await browser.newContext({ locale: 'de-DE', viewport: info.project.use.viewport ?? { width: 360, height: 740 } });
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page.locator('#drop')).toContainText('Füge dein Pokémon-Platin-ROM hinzu');
+  await expect(page.locator('#johto')).toContainText('Weiter nach Johto');
+  await expect(page.locator('#johto')).toContainText('US-Version');
+  await expectFits(page, false);
+  await context.close();
 });
 
 test('the icons named by the page and the manifest are served, a maskable one among them', async ({ page }, info) => {

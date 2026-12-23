@@ -35,7 +35,7 @@ export const MAX_MOD_MB = 256;
 export const MAX_MOD_FILES = 10_000;
 
 /**
- * The add-ons the player can add to this game later (Options › DATA): the HeartGold/SoulSilver asset pack (importer
+ * The add-ons the player can add to this game later (Options › DATA): the HeartGold asset pack (importer
  * `HGSS_PACK`). A mod that needs one installs without it and stays off until it is added.
  */
 export const IMPORTABLE_ADDONS: readonly string[] = ['hgss'];

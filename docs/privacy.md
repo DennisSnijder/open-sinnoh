@@ -24,7 +24,7 @@ yourself.
 
 Visits are counted anonymously, without cookies (PostHog EU Cloud in cookieless mode,
 `packages/app/src/telemetry/analytics.ts` and `site/src/analytics.ts`): a few events (the game opened, a ROM
-import started and finished with a coarse duration, new game or continue, the HeartGold/SoulSilver add-on
+import started and finished with a coarse duration, new game or continue, the HeartGold add-on
 added, a heartbeat per 5 minutes of play, badge and Hall of Fame counts) with the site, the app version, the
 device class, whether the app is installed and a coarse viewport size. Nothing is stored in your browser for
 it, nothing about your ROM or save is sent, and nothing at all with Do Not Track or Global Privacy Control on.

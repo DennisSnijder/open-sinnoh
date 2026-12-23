@@ -23,57 +23,80 @@
 @container (max-width: 309px) { .rom-wordmark { padding: 8px; } .rom-wordmark .os-wordmark { width: 232px; height: 44px; } }
 .rom-pitch { font-size: 20px; line-height: 28px; text-wrap: balance; }
 .rom-runs { margin-top: 4px; font-size: 16px; line-height: 24px; font-weight: 600; text-wrap: balance; }
-.rom-tagline { margin-top: 12px; max-width: 44ch; font-size: 14px; line-height: 20px; color: var(--os-muted); text-wrap: balance; }
 
 /* ---------- The window ---------- */
 .rom-main { display: grid; gap: 32px; min-width: 0; }
 .rom-win { display: grid; min-width: 0; }
+/* The window's parts lay out by its own width: it is narrow beside the brand on a landscape phone too. */
+.rom-step { container: rom-step / inline-size; min-width: 0; }
 .rom-body { display: grid; gap: 16px; padding: 8px; }
-.rom-need { color: var(--os-muted); font-size: 12px; line-height: 16px; text-wrap: pretty; }
-.rom-need strong { color: var(--os-ink); font-weight: 600; }
+.rom-need { color: var(--os-muted); text-wrap: pretty; }
 .rom-need code { font: 12px/16px var(--os-font-mono); color: var(--os-ink); }
-.rom-note, .rom-status { color: var(--os-ink); }
-.rom-status:empty { display: none; }
-.rom-win .os-file.drop { padding: 40px 16px; }
-.rom-install { display: grid; gap: 8px; justify-items: start; margin: 4px 8px 8px; padding-top: 12px; border-top: 2px solid var(--os-line); }
-/* The demo's row (the install row's look): its button carries the ▶ after the label, as Start playing does. */
+.rom-win .os-file.drop { padding: 24px 16px; }
+/* No dragging with a finger. */
+@media (hover: none) { .rom-win .os-file.drop .fh { display: none; } }
+/* Under the picker: which file, and that it stays here. */
+.rom-needs { display: grid; gap: 8px; padding: 0 4px 8px; }
+.rom-private { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 8px; }
+.rom-private .os-ico { color: var(--os-muted); }
+.rom-demo { display: grid; gap: 8px; justify-items: start; margin: 0 8px 8px; padding-top: 12px; border-top: 2px solid var(--os-line); }
+/* Its button carries the ▶ after the label, as Start playing does. */
 .rom-demo .os-btn { gap: 8px; }
 
-/* The rail: your ROM, setup, play (the landing page's three steps). The stage you are on is gold with a 2-dot bar,
-   like the active tab; the ones behind you carry a check. */
-.rom-rail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 8px 4px; padding: 0; list-style: none; }
-.rom-rail li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 4px; color: var(--os-muted); box-shadow: inset 0 -2px 0 var(--os-line); }
-.rom-rail .os-num { color: inherit; }
-.rom-rail .rn { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rom-rail .os-ico { display: none; color: var(--os-ok); }
-.rom-rail li.now { color: var(--os-accent); box-shadow: inset 0 -4px 0 var(--os-accent); }
-.rom-rail li.done .os-ico { display: block; }
-.rom-rail li.done .os-num { display: none; }
+/* ---------- Johto's place: under the game's, on the quieter face ---------- */
+.rom-johto { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 12px; padding: 16px 12px; border-top: 2px solid var(--os-line); background: var(--os-face-alt); }
+.johto-offer, .johto-added { display: grid; gap: 8px; justify-items: start; }
+.johto-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.johto-title { display: flex; align-items: center; gap: 8px; margin: 0; font: 500 20px/24px var(--os-font-px); }
+.johto-title .os-ico { color: var(--os-ok); }
+.johto-tag { font: 400 16px/20px var(--os-font-num); color: var(--os-muted); text-transform: uppercase; }
+.johto-text { text-wrap: pretty; }
+.johto-text strong { font-weight: 600; }
+.johto-facts { color: var(--os-muted); font-size: 12px; line-height: 16px; text-wrap: pretty; }
+.johto-note:empty { display: none; }
+.johto-offer .os-file { margin-top: 4px; }
+/* While the game imports the offer is a line, so the setup stays in view. */
+.johto-text .short, #importing .johto-text .long, #importing .johto-facts, #importing .johto-tag { display: none; }
+#importing .johto-text .short { display: inline; }
+#importing .johto-offer { gap: 4px 12px; }
+@container rom-step (min-width: 441px) {
+  #importing .johto-offer { grid-template-columns: minmax(0, 1fr) auto; }
+  #importing .johto-offer > :is(.rom-error, .johto-note) { grid-column: 1 / -1; grid-row: 3; }
+  #importing .johto-offer .os-file { grid-area: 1 / 2 / span 2; align-self: center; margin-top: 0; }
+}
 
-/* ---------- The session: the imports, compact ---------- */
-.rom-jobs { display: grid; gap: 12px; }
-.rom-job { display: grid; gap: 4px; }
+/* ---------- The session: the imports ---------- */
+.rom-job { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 12px; padding: 16px 12px; }
+.rom-jobline { display: grid; gap: 4px; }
+.rom-win .os-prog .cells { width: auto; }
+.rom-win .os-prog .cells i { flex: 1 1 0; }
 .rom-stage { display: flex; align-items: center; gap: 8px; min-height: 16px; color: var(--os-muted); font-size: 12px; line-height: 16px; }
-.rom-job.done .rom-stage { color: var(--os-ink); }
+/* Done: the name and its check are the news, not a full bar. */
+.rom-job.done .cells, .rom-job.done .lt span { display: none; }
+.rom-job.done .rom-stage { color: var(--os-ink); font-size: 14px; line-height: 20px; }
 .rom-job.done .rom-stage .os-ico { color: var(--os-ok); }
 
 /* ---------- The setup (first-run.ts) ---------- */
-.fr { padding-top: 16px; border-top: 2px solid var(--os-line); }
+.fr { padding: 16px 8px; border-top: 2px solid var(--os-line); }
 .fr-step { display: grid; gap: 12px; }
-.fr-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--os-muted); }
-.fr-count .os-num { font-size: 12px; line-height: 16px; text-transform: uppercase; }
-.fr-dots { display: flex; gap: 4px; }
-.fr-dots i { width: 8px; height: 8px; box-shadow: inset 0 0 0 2px var(--os-edge); }
-.fr-dots i.now { box-shadow: inset 0 0 0 2px var(--os-accent); }
-.fr-dots i.done { background: var(--os-accent); box-shadow: none; }
 .fr-ask { display: grid; gap: 4px; padding: 0 4px; }
 .fr-q { margin: 0; font: 500 24px/32px var(--os-font-px); text-wrap: balance; }
-.os-win .fr-q { text-shadow: var(--os-tsd); }
+.os-win :is(.fr-q, .johto-title) { text-shadow: var(--os-tsd); }
 .fr-q:focus { outline: none; }
 .fr-text { color: var(--os-muted); text-wrap: pretty; }
 @media (hover: hover) { .fr-choices .os-choice:hover:not(.is-cursor) { background: var(--os-face-alt); } }
-.fr-done { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 0 4px; }
-.fr-done > .os-ico { color: var(--os-ok); margin-top: 8px; }
+.fr-rows { display: grid; gap: 4px; }
+.fr-rows .os-row { min-height: 0; cursor: default; }
+/* What a choice does runs under the choice too. */
+.fr-rows .os-row > div:has(> .desc) { display: contents; }
+.fr-rows .os-row .desc { grid-column: 2 / -1; }
+.fr-rows .os-row .ctl { grid-area: 1 / 3; }
+@container rom-step (max-width: 440px) {
+  .fr-rows .os-row { grid-template-columns: 24px minmax(0, 1fr); }
+  .fr-rows .os-row .ctl { grid-area: 3 / 2; justify-self: start; margin-left: -8px; }
+}
+/* What each choice does is read here, in every density: this panel has no description box. */
+.rom-screen.os-screen .fr-rows .os-row .desc { position: static; width: auto; height: auto; min-height: 16px; clip-path: none; font-size: 12px; line-height: 16px; }
 
 /* ---------- Start playing ---------- */
 .rom-start { display: grid; gap: 8px; justify-items: stretch; padding: 12px 8px 8px; border-top: 2px solid var(--os-line); background: var(--os-face); }
@@ -83,17 +106,19 @@
 .rom-foot { display: grid; gap: 4px; text-align: center; color: var(--os-muted); font-size: 12px; line-height: 16px; }
 .rom-foot p { text-wrap: balance; }
 .rom-foot p:empty { display: none; }
+.rom-install { display: grid; gap: 8px; justify-items: center; margin-bottom: 12px; }
+.rom-status { color: var(--os-ink); }
 
 /* ---------- Wide and tall enough: the landing page's two columns ---------- */
 @media (min-width: 960px) and (min-height: 600px) {
   .rom-panel { width: min(100%, 1168px); grid-template-columns: minmax(0, 1fr) minmax(0, 520px); grid-template-rows: auto auto; align-items: center; column-gap: 64px; row-gap: 32px; }
-  .rom-brand { grid-area: 1 / 1; justify-items: start; text-align: left; }
+  .rom-brand { grid-area: 1 / 1; align-self: end; justify-items: start; text-align: left; }
   .rom-main { grid-area: 1 / 2 / span 2; }
   .rom-foot { grid-area: 2 / 1; align-self: start; text-align: left; }
   .rom-wordmark { margin: 16px 0 16px -10px; }
   .rom-wordmark .os-wordmark { width: 406px; height: 77px; }
   .rom-pitch { max-width: 30ch; }
-  .rom-tagline { margin-top: 20px; }
+  .rom-install { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 16px; justify-items: start; }
 }
 @media (min-width: 1200px) and (min-height: 600px) { .rom-wordmark .os-wordmark { width: 464px; height: 88px; } }
 
@@ -108,26 +133,25 @@
   .rom-wordmark { margin: 8px 0 4px; padding: 0; }
   .rom-pitch { font-size: 18px; line-height: 28px; }
   .os-win.rom-win { border-width: 0; border-image-source: none; background: var(--os-face); margin-inline: -16px; }
-  .rom-rail, .rom-body { padding-inline: 8px; }
   .rom-body { padding-block: 12px; }
-  /* Room for the demo's row on the first screen: a tap needs no tall drop target. */
+  /* Room for Johto on the first screen: a tap needs no tall drop target. */
   .rom-win .os-file.drop { padding: 16px; }
-  .rom-install { margin-top: 0; padding-top: 8px; }
   .rom-start { position: sticky; bottom: calc(-1 * max(24px, var(--sab))); padding: 12px 16px max(12px, var(--sab)); }
   .rom-start .os-btn { width: 100%; }
-  [data-step='importing'] .rom-brand :is(.rom-pitch, .rom-runs, .rom-tagline) { display: none; }
+  [data-step='importing'] .rom-brand :is(.rom-pitch, .rom-runs) { display: none; }
 }
 
 /* ---------- Short landscape phones: the brand and the footer on the left, the window on the right ---------- */
 @media (orientation: landscape) and (max-height: 500px) {
-  .rom-panel { width: min(100%, 860px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 32px; row-gap: 12px; }
-  .rom-brand { grid-area: 1 / 1; align-self: end; }
+  .rom-panel { width: min(100%, 860px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; column-gap: 32px; row-gap: 12px; }
+  .rom-brand { grid-area: 1 / 1; }
   .rom-foot { grid-area: 2 / 1; align-self: start; }
   .rom-main { grid-area: 1 / 2 / span 2; }
   .rom-wordmark { margin: 8px 0 4px; }
-  .rom-tagline, .rom-runs, .rom-rail { display: none; }
+  .rom-runs { display: none; }
   .rom-body { padding: 4px 8px 8px; gap: 8px; }
   .rom-win .os-file.drop { padding: 12px; }
   .rom-win .os-file.drop :is(.fh, .os-ico) { display: none; }
+  .rom-win .os-file.drop .fl { font-size: 24px; line-height: 32px; }
   .rom-start { position: sticky; bottom: calc(-1 * max(24px, var(--sab))); }
 }

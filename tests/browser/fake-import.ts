@@ -65,5 +65,12 @@ export function importDone(page: Page, i: number, addon = false): Promise<void> 
   });
 }
 
-/** A file the size of nothing much: it passes the page's size check (the stub never reads it). */
-export const fakeRom = (name = 'platinum.nds') => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.alloc(4096) });
+/**
+ * A file the size of nothing much: it passes the page's size check (the stub never reads it). `code` is the game code in
+ * its header (`CPUE` Platinum, `IPKE` HeartGold, `IPGE` SoulSilver), which the page sends it to its place by.
+ */
+export function fakeRom(code: 'CPUE' | 'IPKE' | 'IPGE' | '' = 'CPUE', name = { CPUE: 'platinum.nds', IPKE: 'heartgold.nds', IPGE: 'soulsilver.nds', '': 'file.nds' }[code]): { name: string; mimeType: string; buffer: Buffer } {
+  const buffer = Buffer.alloc(4096);
+  buffer.write(code, 0x0c, 'latin1');
+  return { name, mimeType: 'application/octet-stream', buffer };
+}

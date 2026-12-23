@@ -30,7 +30,7 @@ export async function runHeartGoldImporter(rom: HashedRom, onProgress: (p: Impor
   return { pack, assets };
 }
 
-/** The HeartGold/SoulSilver asset pack's version (its own cache key; importer `hgss/followers.ts`). */
+/** The HeartGold asset pack's version (its own cache key; importer `hgss/followers.ts`). */
 export const ADDON_VERSION = HGSS_VERSION;
 
 /** The HGSS ROM → the `hgss` asset pack (an add-on) for a Platinum base, and its assets. */
