@@ -246,7 +246,11 @@ describe('the data actions', () => {
     expect(calls).toEqual(['export', 'import', 'reimport', 'remove']);
     const addon = byId('addon');
     expect(addon.values(env)).toEqual(['REMOVE']);
-    expect(addon.description(env)).toContain('HeartGold');
+    // Whether Johto is on with it: a player who has it off is told where to turn it on.
+    expect(addon.description(env)).toContain('Turn on Johto under Mods');
+    env.data.mods.list().push({ id: 'johto', name: 'Johto', version: '1.0.0', source: 'bundled', on: true, needs: [] });
+    expect(addon.description(env)).toContain('Johto is on');
+    env.data.mods.list().pop();
     await addon.run!(env);
     app.addon = null;
     expect(addon.values(env)).toEqual(['ADD']);
@@ -257,7 +261,7 @@ describe('the data actions', () => {
   it('the destructive ones ask first; a mod flips by what is on', async () => {
     const { env, calls, app } = fakeEnv();
     expect(byId('deleteRom').confirm!(env)).toMatch(/Delete the imported game data/);
-    expect(byId('addon').confirm!(env)).toMatch(/Remove the HeartGold/);
+    expect(byId('addon').confirm!(env)).toMatch(/Remove HeartGold .* Johto and the mods that need it turn off/);
     app.addon = null;
     expect(byId('addon').confirm!(env)).toBeNull();
     expect(byId('exportSave').confirm).toBeUndefined();
@@ -311,7 +315,7 @@ describe('the data actions', () => {
     const hgss = { id: 'hgss', range: '^1.0.0', have: null };
     for (const m of env.data.mods.list()) m.needs = [hgss];
     const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
-    const needs = 'Needs the HeartGold/SoulSilver asset pack.\nAdd it under Game data › HGSS assets.';
+    const needs = 'Needs the HeartGold asset pack.\nAdd it under Game data › HeartGold ROM.';
     // A bundled one does nothing: the row is off, with the reason.
     expect(row('mod/demo').disabled!(env)).toBe(needs);
     // An installed one looks muted with the reason, and its sheet only removes it.
@@ -321,7 +325,7 @@ describe('the data actions', () => {
     expect(calls.splice(0)).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
     // At another version: which one it needs, and which this game has.
     env.data.mods.list()[0]!.needs = [{ id: 'hgss', range: '^2.0.0', have: '1.0.0' }];
-    expect(row('mod/demo').disabled!(env)).toBe('Needs the HeartGold/SoulSilver asset pack ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');
+    expect(row('mod/demo').disabled!(env)).toBe('Needs the HeartGold asset pack ^2.0.0 (this one\nis 1.0.0): look for a newer mod version.');
     // Without needs, as before.
     for (const m of env.data.mods.list()) m.needs = [];
     expect([row('mod/demo').disabled!(env), row('mod/folk').muted!(env)]).toEqual([null, null]);

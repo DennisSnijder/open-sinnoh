@@ -201,7 +201,9 @@ test('without the add-on, Options › DATA shows no Johto row (the Fogbound Vall
     await openData(plain);
     await expect(plain.locator('[data-setting="mod/fogbound-valley"]')).toHaveCount(1);
     await expect(plain.locator('[data-setting="mod/johto"]')).toHaveCount(0);
-    await expect(plain.locator('[data-screen="options"]')).not.toContainText('Johto');
+    // Only the row that adds HeartGold names it.
+    await expect(plain.locator('[data-setting]', { hasText: 'Johto' })).toHaveCount(1);
+    await expect(plain.locator('[data-setting="addon"]')).toContainText('Johto');
   } finally {
     await context.close();
   }

@@ -189,7 +189,7 @@ test('the setup, the ROM page, the crash screen and the gallery are clean', asyn
     await settled(p);
     await expectClean(p, undefined, `rom page setup (${colorScheme})`);
     await importDone(p, 0);
-    await p.locator('#wizard .os-choice', { hasText: 'Skip' }).click();
+    await p.locator('#wizard .os-choice', { hasText: "Don't allow" }).click();
     await expect(p.locator('#start-playing')).not.toHaveAttribute('aria-disabled');
     await settled(p);
     await expectClean(p, undefined, `rom page ready (${colorScheme})`);

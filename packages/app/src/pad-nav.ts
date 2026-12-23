@@ -2,7 +2,7 @@
  * The gamepad on the page's plain DOM screens: the ROM page (the picker, the import session and its first-run setup,
  * the update toast), the crash screen and the iOS hint. These run before or after the game, so no game input reaches
  * them. While one shows it owns the pad (`controls.padTaken`: the game reads nothing): the d-pad and stick move focus
- * by position, wrapping up and down, repeating while held; DS A presses; DS B dismisses what can be dismissed (each pad's own, controls.ts). The screens
+ * by position (left and right first step the values of a control that has them), wrapping up and down, repeating while held; DS A presses; DS B dismisses what can be dismissed (each pad's own, controls.ts). The screens
  * themselves stay plain buttons: this module only knows focus and clicks.
  *
  * A press acts in the same task as the `getGamepads()` that saw it, which is what lets Chromium's activation reach
@@ -86,21 +86,27 @@ export function startPadNav(deps: PadNavDeps): void {
   let nextAt = 0;
   addEventListener('pointerdown', () => delete document.documentElement.dataset.padFocus, true);
 
+  /** Focus is on no stop: it lands on the next one after where it is (a heading), else on the first. */
+  const land = (all: readonly HTMLElement[]) => {
+    const at = document.activeElement;
+    const to = (at && at !== document.body && all.find((e) => at.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) || all[0];
+    if (to) focus(to);
+  };
+
   const move = (screens: readonly HTMLElement[], d: Dir) => {
     const all = stops(screens);
     const at = document.activeElement as HTMLElement | null;
-    if (!at || !all.includes(at)) {
-      if (all[0]) focus(all[0]);
-      return;
-    }
-    // A long text box scrolls before focus leaves it.
-    if ((d === 'up' || d === 'down') && at.scrollHeight > at.clientHeight + 1) {
+    if (!at || !all.includes(at)) return land(all);
+    // A long text box scrolls before focus leaves it (a hidden file input overflows too, and does not scroll).
+    if ((d === 'up' || d === 'down') && at.matches('[tabindex="0"]') && at.scrollHeight > at.clientHeight + 1) {
       const room = d === 'up' ? at.scrollTop : at.scrollHeight - at.clientHeight - at.scrollTop;
       if (room > 1) {
         at.scrollTop += d === 'up' ? -SCROLL : SCROLL;
         return;
       }
     }
+    // A control with values of its own (`pick`) steps them.
+    if ((d === 'left' || d === 'right') && !at.dispatchEvent(new KeyboardEvent('keydown', { key: d === 'left' ? 'ArrowLeft' : 'ArrowRight', bubbles: true, cancelable: true }))) return;
     const others = all.filter((e) => e !== at);
     const to = nearest(box(at), others.map(box), d);
     if (to >= 0) return focus(others[to]!);
@@ -137,11 +143,11 @@ export function startPadNav(deps: PadNavDeps): void {
       used = true;
       deps.used(controls.confirmLabel);
     }
-    // Focus is on no stop (the first press, a redrawn step, a heading, a button gone): it lands on the first one, and
+    // Focus is on no stop (the first press, a redrawn step, a heading, a button gone): it lands on one, and
     // the press that brought it there acts on nothing unseen.
     if (used) {
       const all = stops(screens);
-      if (all[0] && !all.includes(document.activeElement as HTMLElement)) return focus(all[0]);
+      if (all.length && !all.includes(document.activeElement as HTMLElement)) return land(all);
     }
     const d = DIRS.find((x) => held.has(x)) ?? null;
     const t = performance.now();

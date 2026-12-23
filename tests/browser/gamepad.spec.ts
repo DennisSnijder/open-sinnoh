@@ -87,6 +87,11 @@ test('the ROM page: focus lands on a press, and a refused file dialog says what 
   // The first press only lands focus (nothing acts unseen), and says what the file dialog may need.
   await press(page, PAD.a);
   await expect(page.locator('#rom-input')).toBeFocused();
+  // Down is Johto's picker, up the game's again.
+  await press(page, PAD.down);
+  await expect(page.locator('#addon-input')).toBeFocused();
+  await press(page, PAD.up);
+  await expect(page.locator('#rom-input')).toBeFocused();
   await expect(page.locator('#picker-pad-note')).toBeVisible();
   await expect(page.locator('#rom-refused')).toHaveCount(0);
 
@@ -107,31 +112,40 @@ test('first page load to the title by pad: the setup, every answer, Start playin
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('#importing')).toBeVisible();
 
-  // The picker's control went with the step: focus moves to the first answer by itself, and nothing is picked unseen.
-  const question = () => page.locator('.fr-choices').getAttribute('data-question');
+  // The picker's control went with the step: focus moves to the question's first answer by itself, and nothing is picked unseen.
   const answer = page.locator('.fr-choices .os-choice');
   await expect(answer.nth(0)).toBeFocused();
-  expect(await question()).toBe('addon');
+  await expect(page.locator('.fr-choices')).toHaveAttribute('data-question', 'reports');
 
-  // The add-on's file dialog: refused for a stand-in, said in place; the question stays with focus on the answer.
+  // Up is Johto's picker: its file dialog is refused for a stand-in, said on the page, with focus kept on it.
+  await press(page, PAD.up);
+  await expect(page.locator('#addon-input')).toBeFocused();
   await press(page, PAD.a);
-  await expect(page.locator('.fr-note')).toContainText('only for a key press');
-  expect(await question()).toBe('addon');
-  await expect(answer.nth(0)).toBeFocused();
+  await expect(page.locator('#rom-refused')).toContainText('only for a key press');
+  await expect(page.locator('#addon-input')).toBeFocused();
 
-  // Down, A: skip it; each later step keeps focus on an answer and its cursor visible.
+  // Back down, to the second answer, and A.
+  await press(page, PAD.down);
+  await expect(answer.nth(0)).toBeFocused();
   await press(page, PAD.down);
   await expect(answer.nth(1)).toBeFocused();
   await expect(answer.nth(1)).toHaveClass(/is-cursor/);
   await press(page, PAD.a);
-  for (const q of ['reports', 'textSpeed', 'visualStyle', 'menuStyle']) {
-    await expect.poll(question).toBe(q);
-    await expect(page.locator('.fr-choices .os-choice:focus')).toHaveCount(1);
-    await press(page, PAD.a);
-  }
-  await expect(page.locator('.fr-done')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:error-reports'))).toBe('false');
 
-  // Start playing says why not until the import is done; focus goes to it, and it stays held back.
+  // The choices: one stop a row, on the chosen value; left and right pick the one beside it, down is the next row.
+  const speed = page.locator('[data-question="textSpeed"] .os-pick button');
+  await expect(speed.nth(1)).toBeFocused();
+  await press(page, PAD.right);
+  await expect(speed.nth(2)).toBeFocused();
+  await expect(speed.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await press(page, PAD.down);
+  await expect(page.locator('[data-question="visualStyle"] .os-pick button').nth(0)).toBeFocused();
+  await press(page, PAD.down);
+  await expect(page.locator('[data-question="menuStyle"] .os-pick button').nth(0)).toBeFocused();
+  await press(page, PAD.down);
+
+  // Start playing says why not until the import is done; it stays held back.
   await expect(page.locator('#start-playing')).toBeFocused();
   await press(page, PAD.a);
   await expect(page.locator('#importing')).toBeVisible();
@@ -154,7 +168,7 @@ test('a button held as a screen appears does nothing there; the pad held does no
   await page.locator('#rom-input').setInputFiles(fakeRom());
   await expect(page.locator('.fr-choices')).toBeVisible();
   await run(page, 250);
-  await expect(page.locator('.fr-choices')).toHaveAttribute('data-question', 'addon');
+  await expect(page.locator('.fr-choices')).toHaveAttribute('data-question', 'reports');
   await hold(page, PAD.a, false);
 });
 
@@ -162,8 +176,9 @@ test('held directions repeat on a DOM screen, the stick moves it, and its dead z
   await installPads(page);
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
-  // Only the test's buttons take focus: the ROM page's own actions (the picker, Play the demo) go.
+  // Only the test's buttons take focus: the ROM page's own actions (the pickers, Play the demo) go.
   await page.evaluate(() => document.querySelector('#play-demo')?.closest('.rom-demo')?.remove());
+  await page.evaluate(() => document.querySelector('#johto')!.remove());
   await page.evaluate(() => document.querySelector('#picker .rom-body')!.replaceChildren(...Array.from({ length: 8 }, (_, i) => Object.assign(document.createElement('button'), { id: `b${i}`, textContent: `${i}` }))));
   await press(page, PAD.down);
   await expect(page.locator('#b0')).toBeFocused();

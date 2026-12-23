@@ -2,7 +2,7 @@
  * Following Pokémon in the app (docs/decisions.md; OPENSINNOH_NDS_ROM; desktop and phone). The headless
  * `sys-follower-walk` replay runs through `window.openSinnohGame`; then the follower is drawn: the renderer has
  * it live and on screen behind the player, and the frame around the player changes when it is recalled
- * (the lead faints). With OPENSINNOH_HGSS_ROM also set, the HeartGold/SoulSilver add-on is imported from the
+ * (the lead faints). With OPENSINNOH_HGSS_ROM also set, the HeartGold add-on is imported from the
  * ROM page's optional picker into IndexedDB and the same lead follows with its art.
  * Screenshots go to test-artifacts/followers (gitignored: ROM content, never commit).
  */
@@ -14,7 +14,7 @@ import { mainCanvasStats, pageDriver, waitForScene } from '../../packages/cli/sr
 import { romSlice } from '../rom.ts';
 import { seedRomImport } from './seed.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
-import { appStrings, fixedPart } from './words.ts';
+import { appStrings } from './words.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
 const HGSS = process.env.OPENSINNOH_HGSS_ROM;
@@ -159,28 +159,27 @@ test('the lead follows: the walk replay in the app, drawn behind the player, gon
   expect(errors).toEqual([]);
 });
 
-test('the optional HeartGold/SoulSilver add-on: picked in the first-run setup while Platinum imports, stored in IndexedDB, drawn', async () => {
+test('HeartGold for Johto: picked beside Platinum while it imports, stored in IndexedDB, Johto on, its followers drawn', async () => {
   test.skip(!HGSS, 'OPENSINNOH_HGSS_ROM is not set');
   test.setTimeout(600_000);
-  // A player who has not answered the add-on's question, choosing the ROM: the setup asks it during the import.
+  // A player with every other question answered, choosing both ROMs: the session asks nothing.
   await page.evaluate(() => localStorage.setItem('lantern-nds:setup', '["reports","textSpeed","visualStyle"]'));
   await page.goto('/?reimport');
   // The picker is hidden until IndexedDB initialization finishes and its change handlers are wired.
   await expect(page.locator('#picker')).toBeVisible();
-  await expect(page.locator('#picker')).not.toContainText('HeartGold');
+  // The stored game's language (main.ts, a re-import).
+  const words = appStrings();
+  await expect(page.locator('#johto')).toContainText(words.johto.facts);
   const started = Date.now();
   await page.locator('#rom-input').setInputFiles(ROM!);
   await expect(page.locator('#importing')).toBeVisible();
-  await expect(page.locator('#wizard .fr-choices')).toHaveAttribute('data-question', 'addon');
-  // The stored game's language (main.ts, a re-import).
-  const words = appStrings();
-  await expect(page.locator('#wizard')).toContainText(words.ask.addon.entries[1]!.description);
+  await expect(page.locator('#wizard')).toHaveCount(0);
   await page.locator('#addon-input').setInputFiles(HGSS!);
-  await expect(page.locator('#wizard')).toContainText(words.title.allSet);
-  await expect(page.locator('#addon-job')).toBeVisible();
+  await expect(page.locator('#addon-stage')).toContainText(words.rom.waitingForPlatinum);
   // Platinum, then the add-on; Start playing waits for both, then goes home: the game opens with the add-on.
   await expect(page.locator('#start-playing')).not.toHaveAttribute('aria-disabled', { timeout: 420_000 });
-  await expect(page.locator('#addon-job')).toContainText(fixedPart((name) => words.rom.addonDone(name)));
+  await expect(page.locator('#johto')).toContainText(words.johto.on);
+  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:mods'))).toContain('"johto"');
   await page.locator('#start-playing').click();
   await page.waitForURL((url) => !url.search.includes('reimport'), { timeout: 60_000 });
   const meta = await page.evaluate(async () => {

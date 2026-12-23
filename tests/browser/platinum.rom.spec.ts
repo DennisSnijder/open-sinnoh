@@ -272,16 +272,14 @@ async function importThroughPicker(project: string): Promise<void> {
   // The first-run setup runs during the import, and Start playing waits for the import (never pressed for the player).
   const wizard = page.locator('#wizard');
   const start = page.locator('#start-playing');
-  await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'addon');
+  await expect(wizard.locator('.fr-choices')).toHaveAttribute('data-question', 'reports');
   await expect(start).toHaveAttribute('aria-disabled', 'true');
   // No game is stored yet: the page speaks the browser's language (English: playwright.config.ts) until the import reloads it.
   const words = strings('en');
-  await wizard.locator('.os-choice', { hasText: words.ask.addon.entries[1]!.label }).click();
   await wizard.locator('.os-choice', { hasText: words.ask.reports.entries[1]!.label }).click();
-  await wizard.locator('.os-choice', { hasText: words.ask.textSpeed.entries[1]!.label }).click();
-  await wizard.locator('.os-choice', { hasText: words.ask.visualStyle.entries[0]!.description }).click();
-  await wizard.locator('.os-choice', { hasText: words.ask.menuStyle.entries[0]!.label }).click();
-  await expect(wizard).toContainText(words.title.allSet);
+  // The rest is on its usual answers, together; one is picked, the others stand.
+  await expect(wizard).toContainText(words.title.yourWay);
+  await wizard.getByRole('button', { name: words.ask.textSpeed.entries[1]!.label }).click();
   await expect(start).not.toHaveAttribute('aria-disabled', { timeout: 240_000 });
   await expect(page.locator('#base-job')).toContainText(words.rom.imported);
   await expect(page.locator('#importing')).toBeVisible();

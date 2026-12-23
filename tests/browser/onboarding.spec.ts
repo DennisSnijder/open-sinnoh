@@ -1,14 +1,14 @@
 /**
  * The new-game onboarding on the fixture pack, on desktop (keys) and phone (taps):
- * the title's setup before the first main menu, for a player who did not answer on the ROM page (OpenSinnoh's own screen: error reports, text speed; the HeartGold/SoulSilver question only where an
- * add-on can be imported, so not here), stored as device options and not asked again; then NEW GAME's intro in
+ * the title's setup before the first main menu, for a player who did not answer on the ROM page (OpenSinnoh's own screen: error reports, text speed; the Johto question only where HeartGold
+ * can be imported, so not here), stored as device options and not asked again; then NEW GAME's intro in
  * the DS order: the welcome, Rowan (the fixture's warden) and the info choice, ADVENTURE INFO's text, the Poké
  * Ball on the touch screen, the boy and the girl, the naming keyboard, the rival's name choice, the closing lines,
  * and the field with the names and gender. Structure and flow, not pixels. Screenshots go to
  * test-artifacts/onboarding.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fakeImportWorker, fakeRom } from './fake-import.ts';
+import { fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
 import { press, TitleScreens } from './intro.ts';
 
 const SHOTS = 'test-artifacts/onboarding';
@@ -191,12 +191,11 @@ test('answered on the ROM page while the ROM imported: the title asks nothing', 
   await page.goto('/');
   await page.locator('#rom-input').setInputFiles(fakeRom());
   const wizard = page.locator('#wizard');
-  await wizard.locator('.os-choice', { hasText: 'Skip' }).click();
   await wizard.locator('.os-choice', { hasText: "Don't allow" }).click();
-  await wizard.locator('.os-choice', { hasText: 'Slow' }).click();
-  await wizard.locator('.os-choice', { hasText: 'The original look' }).click();
-  await wizard.locator('.os-choice', { hasText: 'Original' }).click();
-  await expect(wizard).toContainText('All set');
+  await wizard.getByRole('button', { name: 'Slow' }).click();
+  await importDone(page, 0);
+  await page.locator('#start-playing').click();
+  await expect(page.locator('#picker')).toBeVisible();
   await page.goto('/?packs=fixture&title');
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked);
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });

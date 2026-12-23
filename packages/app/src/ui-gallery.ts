@@ -180,7 +180,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
     row('Windows', 'The frame of OpenSinnoh windows.', pick(['Distortion', 'Slim', 'Drop'], 0, { label: 'Windows' })),
     row('Battle style', 'Kept in your save: change it once a game is open.', pick(['Shift', 'Set'], 0, { label: 'Battle style', disabled: true }), { disabled: true }),
     row('Export save', 'Downloads your last save as a file.', button('Export', { icon: 'export' })),
-    row('The Fogbound Valley', 'Needs the HeartGold/SoulSilver asset pack. Add it under Game data › HGSS assets.', button('Off'), { muted: true }),
+    row('The Fogbound Valley', 'Needs the HeartGold asset pack. Add it under Game data › HeartGold ROM.', button('Off'), { muted: true }),
   );
   col.append(card('List rows on a window (rest, the cursor row, disabled)', tabbed(titleTab('Options', { icon: 'gear' }), list)));
 
@@ -188,7 +188,7 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
   over.classList.add('over');
   col.append(
     card(
-      'Choices and file pickers (rest, cursor; drop, a file over it, quiet)',
+      'Choices and file pickers (rest, cursor; the primary drop, a plain one with a file over it, quiet)',
       choices(
         [
           { label: 'Allow', description: 'Sends the error only, never names or saves.' },
@@ -197,9 +197,9 @@ function themeColumn(theme: 'dark' | 'light'): HTMLElement {
         0,
         { label: 'Send error reports?' },
       ),
-      filePicker('Choose your ROM file', { hint: 'or drop it anywhere on this page', accept: '.nds' }),
+      filePicker('Add your ROM', { action: 'Choose file', hint: 'or drop it anywhere on this page', accept: '.nds', icon: 'file' }),
       over,
-      demo(filePicker('Add HeartGold or SoulSilver', { variant: 'quiet', icon: 'plus', accept: '.nds' })),
+      demo(filePicker('Add another ROM', { variant: 'quiet', icon: 'plus', accept: '.nds' })),
     ),
   );
 

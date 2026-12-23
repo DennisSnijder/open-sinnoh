@@ -212,13 +212,15 @@ test('HeartGold: chosen beside Platinum, the title, Oak\'s intro to the bedroom,
   expect(errors).toEqual([]);
 });
 
-test('without the HeartGold preview, a HeartGold ROM on the game picker imports as the follower add-on, as before', async ({ page }, info) => {
+test('without the HeartGold preview, a HeartGold ROM on the game picker goes to Johto, and the page asks for Platinum', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the import: one project');
   test.setTimeout(300_000);
   await skipSetup(page);
   await page.goto('/');
   await page.locator('#rom-input').setInputFiles(ROM!);
-  await expect(page.locator('#picker-note')).toContainText('every Pokémon can follow you. Now choose your Pokémon Platinum ROM', { timeout: 240_000 });
+  await expect(page.locator('#picker-note')).toContainText('goes to Johto. Now add Pokémon Platinum');
+  await expect(page.locator('#johto')).toContainText('Johto is on', { timeout: 240_000 });
+  await expect(page.locator('#picker')).toBeVisible();
   const metas = await page.evaluate(
     () =>
       new Promise<{ addon?: string; base?: string }[]>((resolve, reject) => {

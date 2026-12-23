@@ -62,13 +62,13 @@ test('the ROM page sends app_open and rom_import_start, cookieless, with the all
   expect(await traces(page)).toEqual({ cookie: '', local: [], session: [], dbs: [] });
 });
 
-test('the first run: rom_import_start and _done for Platinum, then for the add-on picked in the setup, and hgss_addon_enabled', async ({ page, context }) => {
+test('the first run: rom_import_start and _done for Platinum, then for HeartGold added beside it, and hgss_addon_enabled', async ({ page, context }) => {
   const sent = await intercept(context);
   await optIn(page);
   await fakeImportWorker(page);
   await page.goto('/');
   await page.locator('#rom-input').setInputFiles(fakeRom());
-  await page.locator('#addon-input').setInputFiles(fakeRom('heartgold.nds'));
+  await page.locator('#addon-input').setInputFiles(fakeRom('IPKE'));
   await importDone(page, 0);
   await expect.poll(() => fakeImports(page)).toHaveLength(2);
   await importDone(page, 1, true);
