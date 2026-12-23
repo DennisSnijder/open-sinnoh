@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData, ReplayLine } from '@opensinnoh/core';
 import type { PoketchView } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
-import { DETERMINISM, runReplay } from '../replay.ts';
+import { DETERMINISM, RUNS, runReplay } from '../replay.ts';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -64,6 +64,6 @@ describe.skipIf(!romPath)('svc-poketch (OPENSINNOH_NDS_ROM)', () => {
     });
     expect(result.error).toBeUndefined();
     expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-    expect(seen).toEqual([...Object.keys(POKETCH_BEATS), ...Object.keys(POKETCH_BEATS)]);
+    expect(seen).toEqual(Array(RUNS).fill(Object.keys(POKETCH_BEATS)).flat());
   }, 120_000);
 });

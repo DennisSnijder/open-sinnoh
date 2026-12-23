@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Id, PackData, ReplayLine } from '@opensinnoh/core';
 import { newGameRecord, type PokedexEntryView, type PokedexListView, type PokedexSearchView, type Registries } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
-import { DETERMINISM, runReplay } from '../replay.ts';
+import { DETERMINISM, RUNS, runReplay } from '../replay.ts';
 import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -98,8 +98,8 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
     });
     expect(result.error).toBeUndefined();
     expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-    // Both runs check every beat.
-    expect(seen).toEqual([...Object.keys(BEATS), ...Object.keys(BEATS)]);
+    // Every run checks every beat.
+    expect(seen).toEqual(Array(RUNS).fill(Object.keys(BEATS)).flat());
     // Seeds 2 and 3 once more, with the save round trip.
     for (const seed of MORE_SEEDS) {
       const g = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });

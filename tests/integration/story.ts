@@ -58,7 +58,8 @@ const ALL = [1, 2, 3];
  * stays honest.
  */
 const STUBS: Record<string, Record<string, readonly number[]>> = {
-  'cp4.replay': {},
+  // From a new game, so the opening's: the step flag is not modelled, and a script adds an object whose id is taken.
+  'cp4.replay': { 'duplicate-local-id': [1, 2, 3], 'stub:set_step_flag': [1, 2, 3] },
   'cp5.replay': {
   },
   'cp6.replay': {

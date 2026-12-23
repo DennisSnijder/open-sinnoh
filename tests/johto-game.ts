@@ -25,6 +25,9 @@ export function johtoGame(seed: number, use: PackData[] = Object.values(johtoPac
   return createGame({ packs: use, createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z', ...(audio ? { audio } : {}) });
 }
 
+/** The saves `playJohto` and `playedTo` reached, by text: several tests go on from the same place. */
+const reached = new Map<string, string>();
+
 /** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. */
 export async function playJohto(file: string, seed: number) {
   const started: Id[] = [];
@@ -42,11 +45,9 @@ export async function playJohto(file: string, seed: number) {
     }
   };
   const result = await runReplay(gameDriver(game), readJohtoReplay(file), { registries: game.registries, seed, name: file, beforeLine, resolve: resolveJohtoReplay });
+  if (seed === 1 && result.ok && game.canSave()) reached.set(readJohtoReplay(file), JSON.stringify(game.save()));
   return { game, result, battles, started };
 }
-
-/** The saves `playedTo` reached, by text: several tests go on from the same place. */
-const reached = new Map<string, string>();
 
 /** The game after some lines of a Johto replay (or any replay text). */
 export async function playedTo(text: string): Promise<Game> {

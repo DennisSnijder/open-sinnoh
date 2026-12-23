@@ -17,7 +17,7 @@ import type { Game } from '@opensinnoh/game';
 import { johtoGame, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
-import { SEEDS } from '../soak.ts';
+import { SEEDS, SOAK } from '../soak.ts';
 
 /** The stubs on J3's path: J1's (see johto-trip.rom.test.ts), and `door:no-clip`, Violet Gym's door (its texture animation is not imported: it opens at once, with its sound). */
 const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'door:no-clip'];
@@ -130,7 +130,8 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
     return save;
   };
 
-  it('a J2 save atop Sprout Tower plays j3-falkner to the end', async () => {
+  // The soak's: j3-falkner again from an older save. The gate checks the upgrades below and in johto-errand.
+  it.runIf(SOAK)('a J2 save atop Sprout Tower plays j3-falkner to the end', async () => {
     const save = asJ2(await playedTo(falkner.slice(0, falkner.indexOf('+0 wild flee'))));
     const { game, change } = await playedFrom(save, falkner.slice(falkner.indexOf('# down Sprout Tower')));
     expect(change.updated).toEqual(['johto@0.2.0→0.3.0']);
@@ -153,7 +154,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
     await playedFrom(save, 'until idle\n+0 press up\nuntil state player.zone "hgss:MAP_VIOLET_GYM" 600\n+0 release up\nuntil idle 1200', 'arrival');
   }, 600_000);
 
-  it("a J1 save reaches Violet's Gym and Route 32 only through Elm's errand", async () => {
+  it.runIf(SOAK)("a J1 save reaches Violet's Gym and Route 32 only through Elm's errand", async () => {
     // J1's end, as 0.1.0 wrote it: the errand, then J3's story, all from that one save.
     const game = await playedTo(readJohtoReplay('j1-trip.replay'));
     const save = structuredClone(savedGame(game));

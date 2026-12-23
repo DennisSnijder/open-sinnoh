@@ -15,7 +15,7 @@ import type { Id, PackData } from '@opensinnoh/core';
 import { parseTextMarkup, type Registries } from '@opensinnoh/contracts';
 import { BattleText, createBattle, pages } from '@opensinnoh/battle';
 import { CountingStubLog, createGame, gameDriver, loadGamePacks, type ReplayResolver } from '@opensinnoh/game';
-import { DETERMINISM, runReplay } from '../replay.ts';
+import { DETERMINISM, RUNS, runReplay } from '../replay.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romPacks, romSlice } from '../rom.ts';
@@ -104,12 +104,12 @@ export function describeM2a(seeds: readonly (1 | 2 | 3)[]): void {
 
       it(`m2-trainer-items: Roark's AI uses both Potions (seed ${seed})`, async () => {
         const { game, messages } = await play('m2-trainer-items.replay', seed);
-        // Two Potions in each of the two runs ("{class} {name} used one {item}!" from the ROM's battle strings).
+        // Two Potions in each run ("{class} {name} used one {item}!" from the ROM's battle strings).
         const reg = game.registries;
         const roark = reg.trainers.get(P('TRAINER_LEADER_ROARK'))!;
         const text = new BattleText(reg);
         const line = pages(text.get('TrUsedOneItem', [pages(reg.texts.get(roark.className)!.text, [])[0]!, roark.name, reg.items.get(P('ITEM_POTION'))!.name]), [])[0];
-        expect(messages.filter((m) => m === line)).toHaveLength(4);
+        expect(messages.filter((m) => m === line)).toHaveLength(2 * RUNS);
       }, 120_000);
     }
   });
