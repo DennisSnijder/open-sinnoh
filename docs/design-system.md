@@ -168,6 +168,14 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   Rows stand under group headings (the muted pixel label over a 2-px divider, in line with the row labels). A group
   stays whole in its column and the columns balance. The cursor reads down the first column, then the second; left
   and right keep changing the value, and move across only where a row has no value to change.
+- **The stage** (the Modern menus, `modern.ts` and `modern.css`): a full-bleed composition instead of one capped window.
+  The field stays behind it under a veil (`field` at 82 %). The list stands in a window with the title tab and the
+  footer; what is under the cursor stands on the open stage at the largest whole scale that fits, on a slim plate with
+  its name; its facts have a window beside it (under it on a tablet). An action window takes the plate's place. Windows
+  keep 24 px from the room's edge and 16 px from each other, and the top 60 px where the app's corner buttons are stay
+  free. A phone has no veil and no frames: one `face` from edge to edge, the title as a bar.
+- **A list that goes on fades** over 32 px at that edge (`scrolls()` in `modern.ts`), and the cursor's row stays clear of
+  the fade. Nothing is cut without an ellipsis.
 - **Motion** steps on the game's 30 Hz frame (`--os-f`, 33.3 ms): windows open in 4 frames (`.os-enter`), sheets
   in 6, toasts 6 in, 80 held, 4 out; a press drops a button one dot. Hover and cursor moves are instant. Reduced
   motion makes everything instant and nothing loops.

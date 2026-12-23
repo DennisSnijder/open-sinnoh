@@ -7,11 +7,12 @@
  * the new move or B gives up. On RIBBONS, A (or a tap on a ribbon) selects one: its name and description,
  * the cursor moving and scrolling by the DS's rules (ChangeSelectedRibbon); A or B lets go.
  */
-import { CONDITIONS, eggWatchMessage, isShiny, maxPp, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
+import { CONDITIONS, eggWatchMessage, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
 import { dexOf, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
 import { feedPoffin, flavorPreference, isHmMove, wontEat } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
+import { monSheet, moveRow, SKILL_STATS } from './mon-sheet.ts';
 import { monName } from './party.ts';
 import { namingScreen } from './naming.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
@@ -38,14 +39,6 @@ const PAGES: { id: SummaryPageId; label: MenuKey }[] = [
   { id: 'condition', label: 'sumCondition' },
   { id: 'moves', label: 'sumMoves' },
   { id: 'ribbons', label: 'sumRibbons' },
-];
-/** The five stats in the skills page order, with their labels. */
-const SKILL_STATS: { stat: StatName; label: MenuKey }[] = [
-  { stat: 'attack', label: 'sumAttack' },
-  { stat: 'defense', label: 'sumDefense' },
-  { stat: 'spAttack', label: 'sumSpAttack' },
-  { stat: 'spDefense', label: 'sumSpDefense' },
-  { stat: 'speed', label: 'sumSpeed' },
 ];
 /** The SKILLS page's numbers with the EV/IV view on (OpenSinnoh): A steps through them. */
 const VALUE_MODES = [
@@ -345,9 +338,8 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
       const table = dex.expTable(data.growthRate);
       const nextExp = m.level >= MAX_LEVEL ? m.exp : table[m.level + 1]!;
       const levelExp = table[m.level]!;
-      const nature = dex.nature(m.pid);
-      const types = [...new Set(data.types)].map((id) => ({ id, name: ctx.registries.types.get(id)!.name }));
-      const ability = m.ability ? ctx.registries.abilities.get(m.ability)! : null;
+      const sheet = monSheet(ctx, m);
+      const types = sheet.types;
       const rows = moveRows();
       const selected = moveCursor !== null ? rows[moveCursor] : undefined;
       const detail = selected ? ctx.registries.moves.get(selected)! : null;
@@ -369,7 +361,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
           name: monName(ctx, m),
           gender: m.isEgg ? 'none' : monGender(dex, m),
           level: String(m.level),
-          item: { label: t.t('sumItem'), value: m.heldItem ? ctx.registries.items.get(m.heldItem)!.name : t.t('sumNone') },
+          item: sheet.item,
           ball: m.ball,
           status: m.hp === 0 ? 'fainted' : m.status,
         },
@@ -392,18 +384,13 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
           hp: { label: t.t('sumHp'), value: values.mode === 'stats' ? `${m.hp}/${m.stats.hp}` : number('hp') },
           hpNow: m.hp,
           hpMax: m.stats.hp,
-          stats: SKILL_STATS.map((s) => ({ label: t.t(s.label), value: number(s.stat), nature: nature.up === s.stat && nature.down !== s.stat ? 'up' : nature.down === s.stat && nature.up !== s.stat ? 'down' : null })),
-          ability: { label: t.t('sumAbility'), value: ability?.name ?? t.t('sumNone') },
-          abilityDescription: ability ? t.text(ability.description) : '',
+          stats: sheet.stats.map((s, i) => ({ ...s, value: number(SKILL_STATS[i]!.stat) })),
+          ability: sheet.ability,
+          abilityDescription: sheet.abilityDescription,
           ...(statView() && !m.isEgg ? { values: { mode: values.mode, label: t.t(values.label) } } : {}),
         },
         moves: {
-          rows: rows.map((id, i) => {
-            const mv = ctx.registries.moves.get(id)!;
-            const isNew = i >= m.moves.length;
-            const pp = isNew ? `${mv.pp}/${mv.pp}` : `${m.pp[i]}/${maxPp(mv.pp, m.ppUps[i]!)}`;
-            return { move: id, name: mv.name, type: mv.type, pp, isNew };
-          }),
+          rows: [...sheet.moves.map((r) => ({ ...r, isNew: false })), ...(teach?.move ? [{ ...moveRow(ctx, teach.move, null), isNew: true }] : [])],
           cursor: moveCursor,
           swapping,
           detail: detail

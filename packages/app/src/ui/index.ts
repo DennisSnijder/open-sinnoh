@@ -456,6 +456,8 @@ export function mountUi(deps: UiDeps): InGameUi {
       for (const side of ['top', 'right', 'bottom', 'left'] as const) layer.style.setProperty(`--room-${side}`, `${l.room[side]}px`);
       // Landscape touch controls take the side columns; the HUD moves above the d-pad.
       layer.dataset.controls = l.controls && l.mode === 'landscape' ? 'side' : l.controls ? 'strip' : 'none';
+      // Where the HUD's buttons are: in the room's top right corner (landscape without controls), else outside the room.
+      layer.dataset.hud = l.mode === 'landscape' && !l.controls ? 'corner' : 'clear';
       fastButton.hidden = !l.controls || !deps.fastForward;
       const compact = l.ui.compact;
       scale = l.ui.dot;
