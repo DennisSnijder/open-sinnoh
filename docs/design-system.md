@@ -123,7 +123,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 | `button` | one primary (teal) per window; verbs; `danger` (danger text) or `solid-danger` only for destructive actions, which confirm; disabled stays focusable and says why | two primaries; danger without a confirm |
 | `iconButton` | repeated, well-known actions, with a tooltip | unique actions; essential info in the tooltip |
 | `toggle` | on/off that applies at once; the value is written next to it | settings that need a Save |
-| `pick` | a few short values, all inline; the chosen one in gold with a 1-dot underline and the row's one focus stop, left and right choose the one beside it | long lists |
+| `pick` | a few short values, all inline; the chosen one in gold with a 1-dot underline and the row's one focus stop, left and right choose the one beside it (`keyboard: false` where the screen steps values with its own keys, as Options does) | long lists |
 | `cycle` | ◀ value ▶ for 2 to 5 short values (the value in gold) | long names (use `select`) |
 | `slider` | levels of 10 steps or fewer, as cells, number shown | fine-grained values |
 | `textInput` | label above, help or error below; validate on blur and submit | placeholder as label |

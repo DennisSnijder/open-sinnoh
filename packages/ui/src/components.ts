@@ -112,8 +112,9 @@ export function toggle(on: boolean, o: { label?: string; labelledBy?: string; de
 /**
  * Every value inline, the chosen one in the accent with a 1-dot underline (never colour alone). Toggle buttons
  * (`aria-pressed`) with one focus stop, the chosen one: left and right choose the value beside it. It marks the choice itself.
+ * `keyboard: false` for a screen that steps its values with its own keys (Options): every value is a stop, and arrows are left to it.
  */
-export function pick(values: string[], index: number, o: { label: string; disabled?: boolean; onPick?(i: number): void }): HTMLElement {
+export function pick(values: string[], index: number, o: { label: string; disabled?: boolean; keyboard?: boolean; onPick?(i: number): void }): HTMLElement {
   const g = h('div', 'os-pick');
   g.setAttribute('role', 'group');
   g.setAttribute('aria-label', o.label);
@@ -122,7 +123,7 @@ export function pick(values: string[], index: number, o: { label: string; disabl
     buttons.forEach((b, i) => {
       b.classList.toggle('on', i === at);
       b.setAttribute('aria-pressed', String(i === at));
-      b.tabIndex = i === at ? 0 : -1;
+      if (o.keyboard !== false) b.tabIndex = i === at ? 0 : -1;
     });
   const choose = (i: number) => {
     if (o.disabled) return;
@@ -137,7 +138,7 @@ export function pick(values: string[], index: number, o: { label: string; disabl
     return b;
   });
   mark(index);
-  g.addEventListener('keydown', (e) => {
+  if (o.keyboard !== false) g.addEventListener('keydown', (e) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!step) return;
     e.preventDefault();
