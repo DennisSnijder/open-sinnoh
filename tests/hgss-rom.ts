@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
+import { shared } from './soak.ts';
 import type { PackData } from '@opensinnoh/core';
 import { importHeartGold, importHgssAddon, platinumSpeciesOf, type HeartGoldImportReport } from '@opensinnoh/importer';
 import { ADDON_VERSION, HEARTGOLD_VERSION } from '../packages/app/src/importer.ts';
@@ -95,10 +96,8 @@ export function load<T>(file: string): T {
 /** The ROM's SHA-1, as the cache key has it. */
 export const hgssSha1 = (): string => (JSON.parse(readFileSync(join(process.env[ENV]!, 'key.json'), 'utf8')) as Key).romSha1;
 
-/** A fresh copy of `importHeartGold(rom, …, { slice: true })`'s pack and report. */
-export function hgssSlice(): { pack: PackData; report: HeartGoldImportReport } {
-  return load('slice.v8');
-}
+/** `importHeartGold(rom, …, { slice: true })`'s pack and report, shared by the worker's test files. */
+export const hgssSlice = shared((): { pack: PackData; report: HeartGoldImportReport } => load('slice.v8'));
 
 /** The full import as the app stores it: [path, bytes] for the PackData JSON and every asset. */
 export function hgssFullFiles(): [string, Uint8Array][] {

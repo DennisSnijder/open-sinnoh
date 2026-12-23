@@ -18,6 +18,7 @@ import type { PackData } from '@opensinnoh/core';
 import { importPlatinum, romBuildOfHeader, type ImportReport } from '@opensinnoh/importer';
 import { IMPORTER_VERSION } from '../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../packages/app/src/store.ts';
+import { shared } from './soak.ts';
 import { johtoPack, johtoSlice } from './johto-rom.ts';
 
 export const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -134,10 +135,8 @@ export function romBuildId(): string {
 /** Whether the build has the slot machines: only the US one (docs/research/german-rom.md, docs/research/european-rom.md). */
 export const hasSlotMachines = (): boolean => romBuildId() === 'platinum-us-rev0';
 
-/** A fresh copy of `importPlatinum(rom, …, { slice: true })`'s pack and report. */
-export function romSlice(): { pack: PackData; report: ImportReport } {
-  return load('slice.v8');
-}
+/** `importPlatinum(rom, …, { slice: true })`'s pack and report, shared by the worker's test files: copy what a test changes. */
+export const romSlice = shared((): { pack: PackData; report: ImportReport } => load('slice.v8'));
 
 /**
  * The packs a Platinum ROM test plays: Platinum, and with OPENSINNOH_WITH_JOHTO=1 the `hgss` add-on's Johto and the
