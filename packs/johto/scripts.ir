@@ -97,16 +97,6 @@ johto:Edge_Route46Gate::
   release_all
   end
 
-johto:Edge_VioletSouth::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepNorth)
-  wait_movement
-  release_all
-  end
-
 johto:Edge_Route36Gate::
   lock_all
   message text(johto:Text_RoadClosed)
@@ -127,12 +117,43 @@ johto:Edge_DarkCaveNorth::
   release_all
   end
 
-johto:VioletGymDoor::
-  play_se 1500
+johto:Edge_UnionCave::
   lock_all
-  message text(johto:Text_VioletGymDoor)
+  message text(johto:Text_RoadClosed)
   wait_button
   close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_AlphRoads::
+  lock_all
+  message text(johto:Text_RoadClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_AlphChambers::
+  lock_all
+  message text(johto:Text_AlphChambersClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_AlphResearch::
+  lock_all
+  message text(johto:Text_AlphResearchClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
   release_all
   end
 
@@ -298,21 +319,21 @@ johto:ElmsLab_Elm::
   wait_button
   get_party_count var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 6
-  go_to_if "eq", label(johto:ElmsLab_Elm/2)
+  go_to_if "eq", label(johto:ElmsLab_Elm/6)
   message text(johto:Text_ElmOffer)
   wait_button
   message text(johto:Text_ElmAskChikorita)
   show_yes_no_menu var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(johto:ElmsLab_Elm/3)
+  go_to_if "eq", label(johto:ElmsLab_Elm/7)
   message text(johto:Text_ElmAskCyndaquil)
   show_yes_no_menu var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(johto:ElmsLab_Elm/4)
+  go_to_if "eq", label(johto:ElmsLab_Elm/8)
   message text(johto:Text_ElmAskTotodile)
   show_yes_no_menu var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 0
-  go_to_if "eq", label(johto:ElmsLab_Elm/5)
+  go_to_if "eq", label(johto:ElmsLab_Elm/9)
   message text(johto:Text_ElmNoneYet)
   wait_button
   close_message
@@ -320,16 +341,38 @@ johto:ElmsLab_Elm::
   end
 
 johto:ElmsLab_Elm/1::
-  go_to label(hgss:scr_seq_T20R0101_000)
+  check_flag flag(hgss:FLAG_GOT_EGG_FROM_ELMS_ASSISTANT)
+  go_to_if "eq", label(johto:ElmsLab_Elm/2)
+  go_to label(johto:ElmsLab_Elm/5)
 
 johto:ElmsLab_Elm/2::
+  count_party_eggs var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:ElmsLab_Elm/3)
+  go_to label(johto:ElmsLab_Elm/5)
+
+johto:ElmsLab_Elm/3::
+  get_first_non_egg_in_party var(platinum:VAR_RESULT)
+  get_party_mon_species var(platinum:VAR_RESULT), var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 175
+  go_to_if "eq", label(johto:ElmsLab_Elm/4)
+  go_to label(johto:ElmsLab_Elm/5)
+
+johto:ElmsLab_Elm/4::
+  set_flag flag(hgss:FLAG_SYS_HATCHED_TOGEPI_EGG)
+  go_to label(johto:ElmsLab_Elm/5)
+
+johto:ElmsLab_Elm/5::
+  go_to label(hgss:scr_seq_T20R0101_000)
+
+johto:ElmsLab_Elm/6::
   message text(johto:Text_ElmPartyFull)
   wait_button
   close_message
   release_all
   end
 
-johto:ElmsLab_Elm/3::
+johto:ElmsLab_Elm/7::
   give_pokemon species(platinum:SPECIES_CHIKORITA), 45, 0, var(platinum:VAR_RESULT)
   play_fanfare 1187
   message text(johto:Text_GotChikorita)
@@ -349,7 +392,7 @@ johto:ElmsLab_Elm/3::
   release_all
   end
 
-johto:ElmsLab_Elm/4::
+johto:ElmsLab_Elm/8::
   give_pokemon species(platinum:SPECIES_CYNDAQUIL), 45, 0, var(platinum:VAR_RESULT)
   play_fanfare 1187
   message text(johto:Text_GotCyndaquil)
@@ -369,7 +412,7 @@ johto:ElmsLab_Elm/4::
   release_all
   end
 
-johto:ElmsLab_Elm/5::
+johto:ElmsLab_Elm/9::
   give_pokemon species(platinum:SPECIES_TOTODILE), 45, 0, var(platinum:VAR_RESULT)
   play_fanfare 1187
   message text(johto:Text_GotTotodile)
@@ -440,5 +483,24 @@ johto:Neighbour_Mom/2::
   go_to label(johto:Neighbour_Mom/3)
 
 johto:Neighbour_Mom/3::
+  release_all
+  end
+
+johto:Call_ElmEgg::
+  lock_all
+  play_se 2168
+  wait_se 2168
+  play_se 2168
+  wait_se 2168
+  buffer_player_name 0
+  message text(johto:Text_CallElmBadge)
+  wait_button
+  message text(johto:Text_CallElmEgg)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_GOT_PICK_UP_EGG_CALL_FROM_ELM)
+  clear_flag flag(hgss:FLAG_HIDE_VIOLET_SHOP_LAB_AIDE)
+  set_flag flag(hgss:FLAG_HIDE_ELMS_LAB_AIDE)
+  set_var_from_value var(hgss:VAR_SCENE_VIOLET_CITY_OW), 2
   release_all
   end

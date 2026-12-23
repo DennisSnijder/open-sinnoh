@@ -38,7 +38,10 @@
     {"id": "johto:Text_MrPokemonAway", "text": "There’s a note on the door.{clear}“Gone on a trip. Back soon!\n- Mr. Pokémon”"},
     {"id": "johto:Text_Route30ElmFirst", "text": "Professor Elm is waiting for you\nin New Bark Town. Best see him first."},
     {"id": "johto:Text_Route30ErrandFirst", "text": "There’s still the errand for\nProfessor Elm. Best finish it first."},
-    {"id": "johto:Text_VioletGymDoor", "text": "The door is locked.\nThere’s a note from the Gym.{clear}“Our Leader is out training with\nhis birds. Please come back later.”"},
+    {"id": "johto:Text_AlphChambersClosed", "text": "The passage is roped off.\nThere’s a sign from the researchers.{clear}“Survey in progress. The ruins\nare closed to visitors for now.”"},
+    {"id": "johto:Text_AlphResearchClosed", "text": "The door is locked. Through the\nwindow you can see piles of notes.{clear}Everyone must be out surveying\nthe ruins."},
+    {"id": "johto:Text_CallElmBadge", "text": "The Pokétch is ringing.\nIt’s a call from Professor Elm!{clear}“{var 0}! I heard you won the\nZephyr Badge! Congratulations!”"},
+    {"id": "johto:Text_CallElmEgg", "text": "“I’m calling about the Egg, too.\nI’ve learned something new.”{clear}“My assistant took it to Violet\nCity. He’s at the Poké Mart.”{clear}“Could you go and see him?\nI’d trust no one else with it!”"},
     {"id": "johto:Text_CallElmBack", "text": "The Pokétch is ringing.\nIt’s a call from Professor Elm!{clear}“{var 0}? Good news!\nMr. Pokémon is back from his trip.”"},
     {"id": "johto:Text_CallElmErrand", "text": "“Could you visit him and see what\nhe’s found? I’m so curious!”{clear}“His house is on Route 30, past\nCherrygrove. Thank you!”"},
     {"id": "johto:Text_CallElmPanic", "text": "The Pokétch is ringing.\nIt’s a call from Professor Elm!{clear}“{var 0}? It’s awful!\nI don’t know where to begin...”{clear}“Someone broke into the lab!\nPlease, come back right away!”"},
@@ -68,6 +71,9 @@
     {"id": "johto:MV_StepEast", "steps": [{"op": "walk_normal_east", "count": 1}]}
   ],
   "levelRules": [
-    {"id": "johto:LEVELS", "ns": "hgss", "badges": ["hgss:BADGE_ZEPHYR", "hgss:BADGE_HIVE", "hgss:BADGE_PLAIN", "hgss:BADGE_FOG", "hgss:BADGE_STORM", "hgss:BADGE_MINERAL", "hgss:BADGE_GLACIER", "hgss:BADGE_RISING"], "bands": [45, 47, 49, 51, 53, 55, 57, 59, 60], "wildBelow": 5, "swaps": {"hgss:TRAINER_PASSERBY_BOY": "hgss:TRAINER_RIVAL_SILVER_19", "hgss:TRAINER_PASSERBY_BOY_2": "hgss:TRAINER_RIVAL_SILVER_20", "hgss:TRAINER_PASSERBY_BOY_3": "hgss:TRAINER_RIVAL_SILVER_21", "hgss:TRAINER_BUG_CATCHER_WADE": "hgss:TRAINER_BUG_CATCHER_WADE_2"}}
+    {"id": "johto:LEVELS", "ns": "hgss", "badges": ["hgss:BADGE_ZEPHYR", "hgss:BADGE_HIVE", "hgss:BADGE_PLAIN", "hgss:BADGE_FOG", "hgss:BADGE_STORM", "hgss:BADGE_MINERAL", "hgss:BADGE_GLACIER", "hgss:BADGE_RISING"], "bands": [45, 47, 49, 51, 53, 55, 57, 59, 60], "wildBelow": 5, "swaps": {"hgss:TRAINER_PASSERBY_BOY": "hgss:TRAINER_RIVAL_SILVER_19", "hgss:TRAINER_PASSERBY_BOY_2": "hgss:TRAINER_RIVAL_SILVER_20", "hgss:TRAINER_PASSERBY_BOY_3": "hgss:TRAINER_RIVAL_SILVER_21", "hgss:TRAINER_BUG_CATCHER_WADE": "hgss:TRAINER_BUG_CATCHER_WADE_2", "hgss:TRAINER_LEADER_FALKNER_FALKNER": "hgss:TRAINER_LEADER_FALKNER_FALKNER_2", "hgss:TRAINER_PICNICKER_LIZ": "hgss:TRAINER_PICNICKER_LIZ_3", "hgss:TRAINER_FISHERMAN_RALPH": "hgss:TRAINER_FISHERMAN_RALPH_3"}, "above": {"hgss:TRAINER_LEADER_FALKNER_FALKNER": 5}}
+  ],
+  "badgeCases": [
+    {"id": "johto:BADGES", "title": "Johto", "badges": [{"badge": "hgss:BADGE_ZEPHYR", "name": "Zephyr"}, {"badge": "hgss:BADGE_HIVE", "name": "Hive"}, {"badge": "hgss:BADGE_PLAIN", "name": "Plain"}, {"badge": "hgss:BADGE_FOG", "name": "Fog"}, {"badge": "hgss:BADGE_STORM", "name": "Storm"}, {"badge": "hgss:BADGE_MINERAL", "name": "Mineral"}, {"badge": "hgss:BADGE_GLACIER", "name": "Glacier"}, {"badge": "hgss:BADGE_RISING", "name": "Rising"}]}
   ]
 }

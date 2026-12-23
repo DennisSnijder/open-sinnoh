@@ -52,12 +52,12 @@ export async function playedTo(text: string): Promise<Game> {
   return game;
 }
 
-/** A new session that loads `save` and plays on by a replay's timed lines. */
-export async function playedFrom(save: ReturnType<Game['save']>, text: string): Promise<{ game: Game; change: ReturnType<Game['load']> }> {
+/** A new session that loads `save` (`arrival`: its place was moved, so its zone is set up anew) and plays on by a replay's timed lines. */
+export async function playedFrom(save: ReturnType<Game['save']>, text: string, how?: 'arrival'): Promise<{ game: Game; change: ReturnType<Game['load']> }> {
   const game = johtoGame(1);
   const base = gameDriver(game);
   let change: ReturnType<Game['load']> | undefined;
-  const driver = { ...base, reset: (seed: number) => (game.reset(seed), void (change = game.load(structuredClone(save)))) };
+  const driver = { ...base, reset: (seed: number) => (game.reset(seed), void (change = game.load(structuredClone(save), how))) };
   const result = await runReplay(driver, `+0 wild flee\n${text}`, { registries: game.registries, seed: 1 });
   if (result.error) throw new Error(result.error);
   return { game, change: change! };

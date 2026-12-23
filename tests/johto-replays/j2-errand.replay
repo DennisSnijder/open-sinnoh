@@ -516,7 +516,7 @@ until state player.zone "hgss:MAP_VIOLET" 600
 +0 release down
 until idle 600
 +0 reload
-# the edges of what is open: the Gym's door, the walk south to Route 32, the gatehouse to Route 36
+# the edge of what is open to the west: the gatehouse to Route 36
 +0 press left
 until position 489 272 600
 +0 release left
@@ -526,51 +526,11 @@ until position 489 258 600
 +0 release up
 until idle
 +0 press left
-until position 479 258 600
+until position 467 258 600
 +0 release left
 until idle
 +0 press up
-+2 release up
-until idle
-+1 press a
-+1 release a
-until message 300
-+0 assert text johto:Text_VioletGymDoor 0
-advance message
-until idle
-+0 press left
-until position 469 258 600
-+0 release left
-until idle
-+0 press down
-until position 469 278 600
-+0 release down
-until idle
-+0 press right
-until position 471 278 600
-+0 release right
-until idle
-+0 press down
-until position 471 282 600
-+0 release down
-until idle
-+0 press down
-until message 300
-+0 release down
-+0 assert text johto:Text_RoadClosed 0
-advance message
-until idle
-+0 assert position hgss:MAP_VIOLET 471 283
-+0 press up
-until position 471 274 600
-+0 release up
-until idle
-+0 press left
-until position 466 274 600
-+0 release left
-until idle
-+0 press up
-until position 466 247 600
+until position 467 247 600
 +0 release up
 until idle
 +0 press left

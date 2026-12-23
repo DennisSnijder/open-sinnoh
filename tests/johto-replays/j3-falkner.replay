@@ -1,0 +1,622 @@
+from j2-errand.replay
+# Johto J3 (docs/research/johto-expansion.md): from Sprout Tower's top, Violet Gym and Falkner, the Zephyr Badge, Elm's
+# aide and the Togepi Egg, the Ruins of Alph outside, and Route 32 to its Pokémon Center and Union Cave's closed mouth.
+party 3 platinum:SPECIES_LUXRAY 66 platinum:MOVE_DISCHARGE platinum:MOVE_ICE_FANG
+party 4 platinum:SPECIES_MAGNEZONE 64 platinum:MOVE_THUNDERBOLT
+# Sinnoh's eight badges (j1-trip's trainer has none): Johto's own count is what its marts and levels follow.
+set state badges ["platinum:BADGE_ID_COAL","platinum:BADGE_ID_FOREST","platinum:BADGE_ID_COBBLE","platinum:BADGE_ID_FEN","platinum:BADGE_ID_RELIC","platinum:BADGE_ID_MINE","platinum:BADGE_ID_ICICLE","platinum:BADGE_ID_BEACON"]
++0 wild flee
+until idle
+# down Sprout Tower
++0 press right
+until position 13 10 600
++0 release right
+until idle
++0 press down
+until position 13 26 600
++0 release down
+until idle
++0 press right
+until position 15 26 600
++0 release right
+until idle
++0 press down
+until state player.zone "hgss:MAP_SPROUT_TOWER_2F" 600
++0 release down
+until idle 1200
++0 press down
+until position 15 28 600
++0 release down
+until idle
++0 press left
+until position 6 28 600
++0 release left
+until idle
++0 press up
+until position 6 17 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_SPROUT_TOWER_1F" 600
++0 release up
+until idle 1200
++0 press right
+until position 7 16 600
++0 release right
+until idle
++0 press up
+until position 7 9 600
++0 release up
+until idle
++0 press right
+until position 23 9 600
++0 release right
+until idle
++0 press right
+until state player.zone "hgss:MAP_SPROUT_TOWER_2F" 600
++0 release right
+until idle 1200
++0 press down
+until position 24 14 600
++0 release down
+until idle
++0 press left
+until position 18 14 600
++0 release left
+until idle
++0 press up
+until position 18 13 600
++0 release up
+until idle
++0 press left
+until position 11 13 600
++0 release left
+until idle
++0 press down
+until state player.zone "hgss:MAP_SPROUT_TOWER_1F" 600
++0 release down
+until idle 1200
++0 press down
+until position 10 24 600
++0 release down
+until idle
++0 press right
+until position 15 24 600
++0 release right
+until idle
++0 press down
+until position 15 27 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_VIOLET" 600
++0 release down
+until idle 1200
++0 press down
+until position 487 258 600
++0 release down
+until idle
++0 press left
+until position 479 258 600
++0 release left
+until idle
+# Violet Gym: its elevator, and Falkner's two Bird Keepers
++0 press up
+until state player.zone "hgss:MAP_VIOLET_GYM" 600
++0 release up
+until idle 1200
++0 press up
+until position 15 21 600
++0 release up
+until idle
++0 press up
+until state player.y 496 300
++0 release up
++0 press up
+until position 15 18 300
++0 release up
+until idle
++0 press up
+until position 15 16 600
++0 release up
+until idle
++0 press up
+until position 15 15 300
++0 release up
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_BIRD_KEEPER_GS_ABE won
++0 press right
+until position 18 15 600
++0 release right
+until idle
++0 press up
+until position 18 13 600
++0 release up
+until idle
++0 press left
+until position 12 13 600
++0 release left
+until idle
++0 press up
+until position 12 11 600
++0 release up
+until idle
++0 press right
+until position 15 11 300
++0 release right
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_BIRD_KEEPER_GS_ROD won
++0 reload
++0 press up
+until position 15 5 600
++0 release up
+until idle
+# Falkner on his stronger party (LEADER_FALKNER_2), 5 levels above the band
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
++0 assert text hgss:msg_0558_T22GYM0101_00000 0
+advance text 3000
+battle auto 20000
+advance text 6000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_LEADER_FALKNER_FALKNER won
++0 assert state badges[8] "hgss:BADGE_ZEPHYR"
++0 assert var hgss:VAR_SCENE_VIOLET_CITY_OW 1
+# down the elevator; outside, Elm's call
++0 press down
+until position 15 8 600
++0 release down
+until idle
++0 press right
+until position 21 8 600
++0 release right
+until idle
++0 press down
+until position 21 18 600
++0 release down
+until idle
++0 press left
+until position 15 18 600
++0 release left
+until idle
++0 press down
+until state player.y 32 300
++0 release down
+until idle
++0 press down
+until position 15 27 300
++0 release down
+until idle
++0 press down
+until message 900
++0 release down
++0 assert text johto:Text_CallElmBadge 0
+advance text 3000
+until idle 600
++0 assert var hgss:VAR_SCENE_VIOLET_CITY_OW 2
++0 reload
++0 press left
+until position 469 259 600
++0 release left
+until idle
++0 press up
+until position 469 258 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_VIOLET_POKEMART" 600
++0 release up
+until idle 1200
++0 press right
+until position 6 11 600
++0 release right
+until idle
++0 press up
+until position 6 9 600
++0 release up
+until idle
+# his aide in the Poké Mart has the Togepi Egg
+until idle
++5 press a
++1 release a
+until message 900
+advance text 900
+until yesno 300
++1 press a
++1 release a
+advance text 3000
+until idle 900
++0 assert state party[5].isEgg true
++0 assert state party[5].species "platinum:SPECIES_TOGEPI"
++0 assert state party[5].moves ["platinum:MOVE_GROWL","platinum:MOVE_CHARM","platinum:MOVE_EXTRASENSORY"]
++0 assert var hgss:VAR_SCENE_VIOLET_CITY_OW 3
++0 assert var hgss:VAR_SCENE_ELMS_LAB 7
++0 reload
++0 press left
+until position 4 9 600
++0 release left
+until idle
++0 press up
+until position 4 6 600
++0 release up
+until idle
++1 press left
++6 release left
+until idle
++1 press a
++1 release a
+advance text 600
+until menu 60
++5 press a
++1 release a
+until app mart 300
+# one Johto badge: the third row is the Super Potion
++1 tap row:2
++1 tap ok
++1 tap yes
+advance message 300
++1 press b
++1 release b
+until app none 120
+until menu 300
++5 press down
++1 release down
++1 press down
++1 release down
++1 press a
++1 release a
+advance text 600
+until idle 600
++0 press down
+until position 4 10 600
++0 release down
+until idle
++0 press down
+until message 900
++0 release down
++0 assert text hgss:msg_0556_T22_00013 0
+advance text 3000
+until idle 900
++0 assert map hgss:MAP_VIOLET
++0 assert var hgss:VAR_SCENE_VIOLET_CITY_OW 4
++0 reload
+# the Pokémon Center, then south to Route 32 and west to the Ruins of Alph: their edges
++0 press right
+until position 494 259 600
++0 release right
+until idle
++0 press down
+until position 494 272 600
++0 release down
+until idle
++0 press right
+until position 497 272 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_VIOLET_POKECENTER_1F" 600
++0 release up
+until idle 1200
++1 press up
+until position 8 13 600
++0 release up
+until idle
++1 press a
++1 release a
+advance text 600
+until yesno 60
++1 press a
++1 release a
+advance text 3000
+until idle 600
++1 press down
+until state player.zone "hgss:MAP_VIOLET" 600
++0 release down
+until idle 600
++0 press left
+until position 488 272 600
++0 release left
+until idle
++0 press up
+until position 488 264 600
++0 release up
+until idle
++0 press left
+until position 469 264 600
++0 release left
+until idle
++0 press down
+until position 469 278 600
++0 release down
+until idle
++0 press right
+until position 471 278 600
++0 release right
+until idle
++0 press down
+until position 471 286 600
++0 release down
+until idle
++0 press down
+until position 471 294 600
++0 release down
+until idle
++0 press left
+until position 463 294 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_ROUTE_32_RUINS_OF_ALPH_GATEHOUSE" 600
++0 release left
+until idle 1200
++0 press left
+until position 3 7 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_RUINS_OF_ALPH" 600
++0 release left
+until idle 1200
+until idle
++0 assert map hgss:MAP_RUINS_OF_ALPH
++0 reload
++0 press left
+until position 441 293 600
++0 release left
+until idle
++0 press up
+until position 441 287 600
++0 release up
+until idle
++0 press up
+until message 300
++0 release up
++0 assert text johto:Text_AlphResearchClosed 0
+advance text
+until idle
++0 assert position hgss:MAP_RUINS_OF_ALPH 441 287
++0 press down
+until position 441 290 600
++0 release down
+until idle
++0 press left
+until position 431 290 600
++0 release left
+until idle
++0 press up
+until position 431 286 600
++0 release up
+until idle
++0 press up
+until message 300
++0 release up
++0 assert text johto:Text_AlphChambersClosed 0
+advance text
+until idle
++0 assert position hgss:MAP_RUINS_OF_ALPH 431 286
++0 press down
+until position 431 290 600
++0 release down
+until idle
++0 press right
+until position 436 290 600
++0 release right
+until idle
++0 press up
+until position 436 277 600
++0 release up
+until idle
++0 press left
+until position 431 277 600
++0 release left
+until idle
++0 press up
+until position 431 263 600
++0 release up
+until idle
++0 press up
+until message 300
++0 release up
++0 assert text johto:Text_RoadClosed 0
+advance text
+until idle
++0 assert position hgss:MAP_RUINS_OF_ALPH 431 263
++0 press down
+until position 431 279 600
++0 release down
+until idle
++0 press right
+until position 439 279 600
++0 release right
+until idle
++0 press down
+until position 439 293 600
++0 release down
+until idle
++0 press right
+until position 446 293 600
++0 release right
+until idle
++0 press right
+until state player.zone "hgss:MAP_ROUTE_32_RUINS_OF_ALPH_GATEHOUSE" 600
++0 release right
+until idle 1200
++0 press right
+until position 9 7 600
++0 release right
+until idle
++0 press right
+until state player.zone "hgss:MAP_ROUTE_32" 600
++0 release right
+until idle 1200
+# Route 32: HeartGold's man lets a trainer with the badge and the Egg pass
++0 press right
+until position 475 293 600
++0 release right
+until idle
++0 press down
+until position 475 304 600
++0 release down
+until idle
++0 press down
+until message 600
++0 release down
++0 assert text hgss:msg_0380_R32_00000 0
+advance text 3000
+until idle 900
++0 assert var hgss:VAR_UNK_408D 1
++0 assert state bag.items [{"item":"platinum:ITEM_MIRACLE_SEED","count":1}]
++0 press down
+until position 475 326 600
++0 release down
+until idle
++0 press left
+until position 471 326 600
++0 release left
+until idle
++0 press left
+until position 470 326 300
++0 release left
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_YOUNGSTER_ALBERT won
++0 press left
+until position 469 326 600
++0 release left
+until idle
++0 press down
+until position 469 346 600
++0 release down
+until idle
++0 press left
+until position 456 346 600
++0 release left
+until idle
++0 press down
+until position 456 358 600
++0 release down
+until idle
++0 press right
+until position 465 358 600
++0 release right
+until idle
++0 press down
+until position 465 382 600
++0 release down
+until idle
++0 press right
+until position 468 382 600
++0 release right
+until idle
++0 press down
+until position 468 383 300
++0 release down
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_FISHERMAN_RALPH won
++0 reload
++0 press right
+until position 469 383 600
++0 release right
+until idle
++0 press down
+until position 469 401 600
++0 release down
+until idle
++0 press left
+until position 459 401 600
++0 release left
+until idle
++0 press down
+until position 459 418 600
++0 release down
+until idle
++0 press right
+until position 465 418 600
++0 release right
+until idle
++0 press down
+until position 465 419 600
++0 release down
+until idle
++0 press right
+until position 468 419 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_ROUTE_32_POKECENTER_1F" 600
++0 release up
+until idle 1200
++0 assert state blackOut "hgss:MAP_ROUTE_32_POKECENTER_1F"
+# its Pokémon Center (the Old Rod), and the edge: Union Cave
++0 press left
+until position 4 19 600
++0 release left
+until idle
++0 press up
+until position 4 16 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 600
+until yesno 300
++1 press a
++1 release a
+advance text 3000
+until idle 900
++0 assert state bag.key_items[2] {"item":"platinum:ITEM_OLD_ROD","count":1}
++0 press right
+until position 8 16 600
++0 release right
+until idle
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ROUTE_32" 600
++0 release down
+until idle 1200
++0 press left
+until position 466 419 600
++0 release left
+until idle
++0 press down
+until position 466 434 600
++0 release down
+until idle
++0 press left
+until position 463 434 600
++0 release left
+until idle
++0 press up
+until position 463 432 600
++0 release up
+until idle
++0 press left
+until position 462 432 600
++0 release left
+until idle
++0 press up
+until message 300
++0 release up
++0 assert text johto:Text_RoadClosed 0
+advance text
+until idle
++0 assert position hgss:MAP_ROUTE_32 462 432
++0 reload
+until idle
