@@ -112,7 +112,8 @@ export function toggle(on: boolean, o: { label?: string; labelledBy?: string; de
 /**
  * Every value inline, the chosen one in the accent with a 1-dot underline (never colour alone). Toggle buttons
  * (`aria-pressed`) with one focus stop, the chosen one: left and right choose the value beside it. It marks the choice itself.
- * `keyboard: false` for a screen that steps its values with its own keys (Options): every value is a stop, and arrows are left to it.
+ * `keyboard: false` for a screen that steps its values with its own keys (Options): every value is a stop, arrows are left to it, and
+ * the mark moves when it redraws with the stored value.
  */
 export function pick(values: string[], index: number, o: { label: string; disabled?: boolean; keyboard?: boolean; onPick?(i: number): void }): HTMLElement {
   const g = h('div', 'os-pick');
@@ -127,7 +128,7 @@ export function pick(values: string[], index: number, o: { label: string; disabl
     });
   const choose = (i: number) => {
     if (o.disabled) return;
-    mark(i);
+    if (o.keyboard !== false) mark(i);
     o.onPick?.(i);
   };
   const buttons = values.map((v, i) => {
