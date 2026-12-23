@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { parseReplay } from '@opensinnoh/core';
+import { parseReplay, type Replay } from '@opensinnoh/core';
 import { sourceKey } from '../source-key.ts';
 
 const REPO = join(import.meta.dirname, '../..');
@@ -33,10 +33,19 @@ export const M6: Chunk = { name: 'M6', prefix: 'cp19.replay', replays: ['cp20.re
 export const CHUNKS: readonly Chunk[] = [M5A, M5B, M5C, M6];
 export const ANCHOR_SEEDS = [1, 2, 3] as const;
 
+/** Parsed replays by their text: a chain's key asks for each of its replays again and again. */
+const parsed = new Map<string, Replay>();
+export function parsedReplay(file: string): Replay {
+  const text = readReplay(file);
+  let replay = parsed.get(text);
+  if (!replay) parsed.set(text, (replay = parseReplay(text)));
+  return replay;
+}
+
 /** The replay files a replay chains through with `from`, itself first. */
 export function chainOf(file: string): string[] {
   const out = [file];
-  for (let from = parseReplay(readReplay(file)).from; from; from = parseReplay(readReplay(from.file)).from) out.push(from.file);
+  for (let from = parsedReplay(file).from; from; from = parsedReplay(from.file).from) out.push(from.file);
   return out;
 }
 

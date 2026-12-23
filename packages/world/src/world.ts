@@ -1079,7 +1079,12 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** Every actor that moves and is drawn: the player, the objects, the free camera and the party follower. */
   private allActors(): Actor[] {
-    return [this.hero, ...this.actors.values(), ...(this.camera ? [this.camera] : []), ...(this.pet.actor ? [this.pet.actor] : [])];
+    // Several times every tick: pushes, since spreading a map costs several times as much.
+    const out = [this.hero];
+    for (const a of this.actors.values()) out.push(a);
+    if (this.camera) out.push(this.camera);
+    if (this.pet.actor) out.push(this.pet.actor);
+    return out;
   }
 
   private syncState(): void {
@@ -1160,12 +1165,10 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.storyScene) return false;
     if (this.containment && !this.containment.done()) return false;
     if (this.fishing || this.watering || this.boat || this.lookout || this.seeker?.done() === null || this.warpState || this.ugTransit || this.ug?.busy() || this.flyTask || this.teleportTask || this.fadeAnim || this.radarTask || this.sweet || !this.avatar.idle() || this.feature?.busy()) return false;
-    for (const a of this.allActors()) {
-      // The party follower is drawn only: its walks and reactions never hold the field (partyFollowerMovement).
-      if (a === this.pet.actor) continue;
-      if (a.script) return false;
-      if (a.motion && a.motion.source !== 'type' && !(a === this.hero && a.motion.source === 'input' && a.motion.kind !== 'walk')) return false;
-    }
+    // The party follower is drawn only: its walks and reactions never hold the field (partyFollowerMovement).
+    const free = (a: Actor) => !a.script && !(a.motion && a.motion.source !== 'type' && !(a === this.hero && a.motion.source === 'input' && a.motion.kind !== 'walk'));
+    if (!free(this.hero) || (this.camera && !free(this.camera))) return false;
+    for (const a of this.actors.values()) if (!free(a)) return false;
     return true;
   }
 

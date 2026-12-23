@@ -599,8 +599,8 @@ export interface Battle {
   view(): BattleView;
   /** 0.69.2. What the loop and the replay waits read every tick, without building a view: whether a prompt waits (`BattleView.prompt`)… */
   prompting(): boolean;
-  /** …and the HP of the player's battlers on screen (`BattleView.battlers`: the player's side, visible), for the low-HP beep. */
-  playerHp(): { hp: number; maxHp: number }[];
+  /** …and the battlers on screen (`BattleView.battlers`, the visible ones): the low-HP beep, the foes the Pokédex has seen. */
+  onScreen(): readonly Pick<BattlerView, 'side' | 'species' | 'form' | 'gender' | 'hp' | 'maxHp'>[];
   /** The result once the battle is over and its exit has played; null until then. */
   done(): BattleResult | null;
   /**

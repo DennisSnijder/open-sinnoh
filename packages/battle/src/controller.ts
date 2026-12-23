@@ -991,8 +991,8 @@ class BattleController implements Battle {
     return this.prompt !== null;
   }
 
-  playerHp(): { hp: number; maxHp: number }[] {
-    return this.battlers.filter(({ view: v }) => v.side === 'player' && v.visible).map(({ view: v }) => ({ hp: v.hp, maxHp: v.maxHp }));
+  onScreen(): ReturnType<Battle['onScreen']> {
+    return this.battlers.filter(({ view: v }) => v.visible).map(({ view: v }) => v);
   }
 
   done(): BattleResult | null {

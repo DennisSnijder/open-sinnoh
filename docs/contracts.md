@@ -36,7 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
-- 0.69.2: `Battle.prompting` and `Battle.playerHp`, what the tick loop and the replay waits read of a battle every tick.
+- 0.69.2: `Battle.prompting` and `Battle.onScreen`, what the tick loop and the replay waits read of a battle every tick.
 - 0.69.1: `World.loads`, the map-load count of `FieldView`, so the tick loop builds no view to read it.
 - 0.69.0 (on 0.68.0): the Flower Shop's exchange: `NewGame.accessoryShop?` ({accessory, berry, count}[]); its cost window is
   `ScriptView.floorWindow`. The PC wallpapers' password words: `NewGame.passwordWords?` (texts of the Easy Chat banks), and

@@ -26,7 +26,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romCacheDir, romPacks, romSlice } from '../rom.ts';
-import { anchorFile, chainOf, engineKey, M5A, M5B, M5C, M6, readAnchor, readReplay, REPLAYS, type Anchor, type Chunk } from './anchor-key.ts';
+import { anchorFile, chainOf, engineKey, M5A, M5B, M5C, M6, parsedReplay, readAnchor, readReplay, REPLAYS, type Anchor, type Chunk } from './anchor-key.ts';
 
 export { chainOf, engineKey, M5A, M5B, M5C, M6, readReplay, REPLAYS, type Chunk };
 
@@ -56,7 +56,7 @@ export const anchorPath = (prefix: string, seed: number): string => anchorFile(r
 
 /** The replay a chunk replay starts from (`from <file>` then `+0 reload`), or undefined for any other replay. */
 export function chunkParent(file: string): string | undefined {
-  const replay = parseReplay(readReplay(file));
+  const replay = parsedReplay(file);
   const reload = replay.lines[0];
   const isReload = !replay.setup.length && reload?.action.type === 'reload' && 'after' in reload.at && reload.at.after === 0;
   return replay.from && isReload ? replay.from.file : undefined;
@@ -68,7 +68,7 @@ export function chunkParent(file: string): string | undefined {
  * any other replay.
  */
 export function branchParent(file: string): string | undefined {
-  const replay = parseReplay(readReplay(file));
+  const replay = parsedReplay(file);
   return chunkParent(file) ?? (replay.from && replay.setup.length ? replay.from.file : undefined);
 }
 

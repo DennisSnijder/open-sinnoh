@@ -679,8 +679,9 @@ export function createGame(options: GameOptions): Game {
   const envelope = (): SaveEnvelope => ({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: canonicalState(state) });
   /** A script or one of its boxes owns the screen: the start menu is unavailable (not just mid-step). */
   const scriptBusy = () => {
+    if (scripts.running()) return true;
     const v = scripts.view();
-    return scripts.running() || v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
+    return v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
   };
   /** A field move chosen in the party menu: it starts once the app has closed (decomp: back to the field first). */
   let pendingFieldMove: { slot: number; move: Id; location?: number } | null = null;
@@ -884,7 +885,7 @@ export function createGame(options: GameOptions): Game {
   const lowHpBeep = (b: NonNullable<typeof battle>) => {
     const r = b.redHp;
     if (r.flag & 2 || b.setup.kind === 'tutorial' || !b.run) return;
-    const red = b.run.playerHp().some((x) => redHp(x.hp, x.maxHp));
+    const red = b.run.onScreen().some((x) => x.side === 'player' && redHp(x.hp, x.maxHp));
     if (red && !r.flag) {
       sound.playSeBySource(SEQ_SE_DP_HINSI);
       r.flag = 1;
@@ -951,7 +952,7 @@ export function createGame(options: GameOptions): Game {
     lowHpBeep(b);
     // Decomp Pokedex_Encounter: a foe is seen with its form and gender once it is out (not in the frontier's
     // battles: BattleSystem_RecordSeenMon skips BATTLE_TYPE_FRONTIER).
-    if (!b.setup.frontier) for (const x of b.run.view().battlers) if (x.side === 'enemy' && x.visible) markSeen(state, x.species, { form: x.form, gender: x.gender });
+    if (!b.setup.frontier) for (const x of b.run.onScreen()) if (x.side === 'enemy') markSeen(state, x.species, { form: x.form, gender: x.gender });
     // The battle's bag or party sheet: the game hosts it like any app until it returns (see `step`).
     const request = b.run.app();
     if (request && options.createApp) openApp(request, false);
@@ -1293,7 +1294,7 @@ export function createGame(options: GameOptions): Game {
       // Both observers need the same load count, not two complete actor/feature views per tick.
       hearZone(watchZone());
       countTick();
-      const request = scripts.view().app;
+      const request = scripts.running() ? scripts.view().app : null;
       if (request?.app === 'hall-of-fame' && request.mode === 'record') {
         // `clear_game`: the clear task takes over; the script never resumes (the DS resets).
         clear = { phase: 'record', ...startClearGame(registries, state, clock()) };

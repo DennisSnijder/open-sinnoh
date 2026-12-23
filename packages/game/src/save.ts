@@ -1363,7 +1363,7 @@ export function checkSave(input: unknown, registries: Registries, packs: readonl
   const env: SaveEnvelope = v24 ? { ...(input as SaveEnvelope), state: migrateStateV24(v24) } : (input as SaveEnvelope);
   // Cosmetic packs (art only) are not part of a save's identity: one made before such a pack was added, or
   // while it was loaded, still loads. Mods may come and go by the pack-set rule (`savePackChange`), on a copy.
-  const adapted = structuredClone(env.state);
+  const adapted = copyPlain(env.state);
   const change = savePackChange(adapted, registries, packs, labels);
   for (const use of collectRefs(GAME_STATE_SCHEMA, adapted, 'state')) {
     if (use.to === 'assets') continue;
