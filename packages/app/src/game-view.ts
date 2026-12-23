@@ -1276,10 +1276,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       try {
         // Only the info panel is read here; Continue loads (and fully validates) the save.
         const s = (saveFromJson(saved) as { state?: Partial<GameState> } | null)?.state;
-        if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean')
+        if (typeof s?.names?.player !== 'string' || (s.gender !== 'male' && s.gender !== 'female') || typeof s.tick !== 'number' || !Array.isArray(s.badges) || typeof s.pokedex?.obtained !== 'boolean' || !Array.isArray(s.pokedex.seen))
           throw new Error('it has no player data');
         // MYSTERY GIFT edits the real save (never the suspend point), so it shows by that save's state.
-        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: s.badges.length, pokedex: s.pokedex.obtained, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
+        save = { player: s.names.player, gender: s.gender, ticks: s.tick, badges: s.badges.length, pokedex: s.pokedex.obtained ? s.pokedex.seen.length : null, mysteryGift: s.mysteryGift?.unlocked === true && real !== undefined && saved === real };
       } catch (e) {
         saveProblem = S.game.saveUnreadable((e as Error).message);
       }

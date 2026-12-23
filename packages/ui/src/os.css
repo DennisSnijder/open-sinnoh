@@ -10,7 +10,7 @@
 
 /* ---------- Base: three faces (pixel, numbers, reading) and the mono for details ---------- */
 :root {
-  --os-font-px: 'Pixelify Sans', ui-monospace, monospace;
+  --os-font-px: 'OpenSinnoh Digits', 'Pixelify Sans', ui-monospace, monospace;
   --os-font-num: Silkscreen, ui-monospace, monospace;
   --os-font-body: Figtree, system-ui, sans-serif;
   --os-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;

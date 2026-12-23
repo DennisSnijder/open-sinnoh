@@ -23,7 +23,7 @@
   --frame: #3a4256;
   --frame-hi: #aab3c4;
   --focus: rgb(255 230 165);
-  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: auto;
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: auto;
   padding: max(16px, var(--sat)) max(16px, var(--sar)) max(16px, var(--sab)) max(16px, var(--sal));
   /* The DS menu blue (GX_RGB(12, 12, 31)) as a wash over the still-running title scene. */
   background: linear-gradient(180deg, rgb(99 99 255 / 0.55), rgb(40 40 140 / 0.8));

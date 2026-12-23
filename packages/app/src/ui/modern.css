@@ -94,6 +94,8 @@
   .mm .os-foot { position: absolute; right: 8px; top: -40px; padding: 0; z-index: 3; }
   .mm .os-foot .fill { display: none; }
   .mm .os-foot .os-btn { min-height: 44px; padding: 0 12px; }
+  /* Icons only beside the title's counts; the words stay for a screen reader. */
+  .mm-actlab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .mm-right { padding-top: 16px; }
   .mm-party-list { padding-top: 12px; }
   .mm-slot { grid-template-columns: 24px 32px minmax(0, 1fr); min-height: 44px; }
@@ -239,8 +241,8 @@
 .mm-dexopen { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
 .mm-count { color: var(--os-on-tone); }
 .mm-dex .os-foot { gap: 8px; flex-wrap: wrap; }
-.mm-foot { display: inline-flex; flex: none; }
-.mm-foot canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+/* The ROM's footprint is black, for the DS's light page: here its shape (modern-dex.ts, the mask) in the theme's ink. */
+.mm-foot { flex: none; width: 32px; height: 32px; background: var(--os-ink); mask: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 .mm-dexboard { display: grid; place-items: center; min-width: 0; overflow: hidden; }
 .mm-forms { gap: 4px; }
 .mm-search { gap: 4px; align-content: start; overflow: auto; scrollbar-width: none; }
