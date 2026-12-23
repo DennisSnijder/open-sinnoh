@@ -14,6 +14,7 @@ export * from './trades.ts';
 export * from './mystery-gift.ts';
 export * from './easy-chat.ts';
 export * from './wallpaper-passwords.ts';
+export * from './mail.ts';
 export * from './poffins.ts';
 export * from './fashion.ts';
 export * from './battle-tower.ts';

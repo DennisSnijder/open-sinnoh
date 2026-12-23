@@ -335,7 +335,10 @@ export function simData(reg: Registries, log: StubLog): SimData {
 
   const dexOfItems = dexOf(reg);
   const packItems = new Map<string, Id>();
+  /** Every Mail is the sim's one Mail (its item 137): held, knocked off, and never stolen, swapped or flung. */
+  const mails = new Set([...reg.items.values()].filter((i) => i.pocket === 'mail').map((i) => i.id));
   for (const i of reg.items.values()) {
+    if (mails.has(i.id) && !packItems.has('mail')) packItems.set('mail', i.id);
     const known = gen4.items.get(toID(bare(i.id, 'ITEM_')));
     if (known.exists && known.num > 0) packItems.set(known.id, i.id);
   }
@@ -385,7 +388,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
   const modid = `gen4os${mods++}`;
   const dex = new PackDex(modid);
   // loadData consumes inheritance markers, including nested conditions. Every pack needs its own patch data.
-  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...doublesScripts(gen4) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, skilllink }, Items: accuracyItems }) as never);
+  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...doublesScripts(gen4) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, skilllink }, Items: { ...accuracyItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
   const formats = new Map<string, unknown>();
   const formatFor = (kind: BattleKind, gameType: SimGameType = 'singles', weather?: BattleWeather) => {
     const key = kind === 'first' || kind === 'tutorial' ? kind : 'normal';
@@ -442,6 +445,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
     },
     item(id) {
       if (!id) return '';
+      if (mails.has(id)) return 'Mail';
       const i = dex.items.get(toID(bare(id, 'ITEM_')));
       if (i.exists && i.num > 0) return i.name;
       if (!OUTSIDE_SIM.has(dexOfItems.holdEffect(id).holdEffect)) log.stub(`battle:item:${id}`, 'no sim item; it has no effect in battle');

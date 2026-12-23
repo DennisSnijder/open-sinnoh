@@ -22,7 +22,7 @@ import { resolveUnscriptedClones } from './object-clones.ts';
 import { importShips } from './ships.ts';
 import { importTitle } from './title/index.ts';
 import { importCreditsRide } from './credits.ts';
-import { accessoryPictures, BACKGROUNDS, importScratchOffArt, importSlotArt, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
+import { accessoryPictures, BACKGROUNDS, importMailArt, importScratchOffArt, importSlotArt, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAIL_PATH, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
 import { HIDDEN_LOCATIONS, importPokedex } from './pokedex.ts';
 import { matrixVariants } from './matrix-variants.ts';
 import { flyDestinations, readTownMap } from './town-map.ts';
@@ -1723,6 +1723,16 @@ export async function importPlatinum(
     const words = EASY_CHAT_BANKS.flatMap((b) => textBanks[bankIndex(b)]!.messages);
     const password = readFile(PASSWORD_WORDS_PATH, 'no wallpaper password is accepted', (file) => readPasswordWords(file, words));
     if (password) newGame.passwordWords = password;
+  }
+  {
+    // The mail stationery (ui2d/mail.ts): a row per mail item, in the items' order.
+    const stationery = mon.items.filter((i) => i.pocket === 'mail').sort((a, b) => a.sourceIndex! - b.sourceIndex!);
+    const colours = readFile(MAIL_PATH, 'a Pokémon holds mail as a plain item', (file) => importMailArt(file, slotSheets));
+    if (colours) {
+      if (stationery.length !== colours.length) throw new ImportError(`mail: ${stationery.length} mail items, ${colours.length} stationeries`);
+      newGame.mail = stationery.map((item, i) => ({ item: item.id, ...colours[i]! }));
+      for (const [path, bytes] of slotSheets.assets) assets.set(path, bytes);
+    }
   }
   {
     // The Battle Frontier's Scratch-Off Cards: the prizes (sAvailableItems and the Nugget) and the app's art.
