@@ -83,15 +83,16 @@ export class ParticleTextures {
     return c;
   }
 
-  /** Draws the particles: DS px → canvas by `scale` (device px per DS px) from `origin`. */
-  draw(ctx: CanvasRenderingContext2D, particles: AnimParticle[], origin: { x: number; y: number }, scale: number): void {
+  /** Draws the particles: DS px → canvas by `scale` (device px per DS px) from `origin`, each moved by the `shift` (device px) at its centre. */
+  draw(ctx: CanvasRenderingContext2D, particles: AnimParticle[], origin: { x: number; y: number }, scale: number, shift: (x: number, y: number) => { x: number; y: number } = () => ({ x: 0, y: 0 })): void {
     for (const p of particles) {
       const img = this.texture(p);
       if (!img) continue;
       const [a, b, c, d, e, f] = p.m;
+      const s = shift(e + (a + c) / 2, f + (b + d) / 2);
       ctx.save();
       ctx.globalAlpha = Math.min(1, p.alpha / 31);
-      ctx.setTransform((a * scale) / img.width, (b * scale) / img.width, (c * scale) / img.height, (d * scale) / img.height, origin.x + e * scale, origin.y + f * scale);
+      ctx.setTransform((a * scale) / img.width, (b * scale) / img.width, (c * scale) / img.height, (d * scale) / img.height, origin.x + s.x + e * scale, origin.y + s.y + f * scale);
       ctx.drawImage(img, 0, 0);
       ctx.restore();
     }

@@ -12,13 +12,13 @@ import type { Layout } from '../layout.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import type { CardStrings } from './strings.ts';
 import { BattleCard } from './card.ts';
-import { BattleScene, PORTRAIT_CARD, SCENE } from './scene.ts';
+import { BattleScene, SCENE } from './scene.ts';
 import './battle.css';
 
 /**
  * Landscape: the card is a band under the player's healthboxes (LANDSCAPE_CARD), the scene and band one
- * composition, so the healthboxes stay in view while a choice is open. Phones in portrait: the card sits under
- * the scene (PORTRAIT_CARD), the scene keeping its textbox.
+ * composition, so the healthboxes stay in view while a choice is open. Portrait: the card fills the deck under the
+ * stage (stage.ts). Either way it covers the textbox and carries its prompt.
  */
 /** Ticks the field takes to come back out of black after a battle that filled the view. */
 const RETURN_TICKS = 8;
@@ -48,7 +48,7 @@ export interface BattleUi {
 }
 
 /**
- * The scene's rect in CSS px of the page, its device px per DS px, whether it is a window over the field,
+ * The scene's rect in CSS px of the page (portrait: the stage over the deck), its device px per DS px, whether it is a window over the field,
  * and how many placeholder draws it has made (packs without art; 0 for a pack that has the art).
  */
 export interface BattleSceneInfo {
@@ -57,6 +57,8 @@ export interface BattleSceneInfo {
   windowed: boolean;
   placeholders: number;
   healthboxes: { battler: number; rect: BattleSceneInfo['rect']; hpDisplay: 'bar' | 'numbers' | 'both' }[];
+  /** Where what the DS has at (x, y) is drawn, in CSS px of the page (portrait moves the two sides apart: stage.ts). */
+  drawnAt(x: number, y: number): { x: number; y: number };
 }
 
 export function mountBattle(deps: {
@@ -82,25 +84,16 @@ export function mountBattle(deps: {
     const r = scene.rect;
     // The scene composes to the edges of its view: the part clear of the notch and the home indicator.
     const main = layout.safe;
-    const k = r.width / SCENE.width;
     const s = card.el.style;
-    card.el.classList.toggle('is-band', layout.mode !== 'portrait');
-    s.bottom = '';
-    s.maxHeight = '';
-    if (layout.mode === 'portrait') {
-      s.left = `${main.x + r.x}px`;
-      s.width = `${r.width}px`;
-      s.top = `${main.y + r.y + r.height + PORTRAIT_CARD.gap * k}px`;
-      s.height = `${PORTRAIT_CARD.height * k}px`;
-    } else {
-      // A window spans its width; a scene filling the view, the view's width between the touch controls.
-      const band = scene.cardBand;
-      const inset = scene.windowed || !layout.controls ? 0 : layout.room.left;
-      s.left = `${scene.windowed ? main.x + r.x : main.x + inset}px`;
-      s.width = `${scene.windowed ? r.width : main.width - 2 * inset}px`;
-      s.top = `${main.y + r.y + band.top * k}px`;
-      s.height = `${band.height * k}px`;
-    }
+    const portrait = layout.mode === 'portrait';
+    card.el.classList.toggle('is-band', !portrait);
+    // A window spans its width; a scene filling the view, the view's width between the touch controls.
+    const inset = portrait || scene.windowed || !layout.controls ? 0 : layout.room.left;
+    const { top, height } = scene.cardPlace;
+    s.left = `${scene.windowed ? main.x + r.x : main.x + inset}px`;
+    s.width = `${scene.windowed ? r.width : main.width - 2 * inset}px`;
+    s.top = `${main.y + top}px`;
+    s.height = `${height}px`;
   };
 
   /** After a battle that filled the view: the tick it ended (the field fades in from black). */
@@ -185,17 +178,20 @@ export function mountBattle(deps: {
     scene: () => {
       const m = layout?.safe ?? { x: 0, y: 0 };
       const r = scene.rect;
-      const k = r.width / SCENE.width;
       return {
         rect: { x: m.x + r.x, y: m.y + r.y, width: r.width, height: r.height },
-        scale: Math.round(k * (devicePixelRatio || 1)),
+        scale: Math.round(scene.cardPlace.k * (devicePixelRatio || 1)),
         windowed: scene.windowed,
         placeholders: scene.placeholders,
         healthboxes: scene.healthboxes.map((b) => ({
           battler: b.battler,
           hpDisplay: b.hpDisplay,
-          rect: { x: m.x + r.x + b.x * k, y: m.y + r.y + b.y * k, width: b.width * k, height: b.height * k },
+          rect: { x: m.x + b.x, y: m.y + b.y, width: b.width, height: b.height },
         })),
+        drawnAt: (x, y) => {
+          const p = scene.drawnAt(x, y);
+          return { x: m.x + p.x, y: m.y + p.y };
+        },
       };
     },
   };
