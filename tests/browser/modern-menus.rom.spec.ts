@@ -50,6 +50,9 @@ const errors: string[] = [];
 const itemName = (item: string) => registries.items.get(`platinum:${item}` as Id)!.name;
 const romText = (name: string) => registries.texts.get(`platinum:${name}` as Id)!.text;
 const tap = (target: Locator) => (test.info().project.name === 'phone' ? target.tap() : target.click());
+/** The room's layout (modern.ts menuLayout): a phone's two show one page at a time. */
+const layoutOf = (root: Locator) => root.getAttribute('data-layout');
+const paged = async (root: Locator) => ['phone', 'side'].includes((await layoutOf(root))!);
 const shot = async (name: string) => {
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-${name}.png` });
@@ -111,7 +114,7 @@ test('the party: ROM icons and the front picture, status, HP, held item, ♂ as 
   expect(poison[2]).not.toBe(fainted[2]);
   await expect(root.locator('.mm-slot').first().locator('.mm-held')).toHaveCount(1);
   // A phone's six rows are the whole screen; with room the Pokémon stands beside them with its facts.
-  if (test.info().project.name !== 'phone') {
+  if ((await layoutOf(root)) !== 'phone') {
     await expect(root.locator('.mm-info')).toContainText(itemName('ITEM_ORAN_BERRY'));
     await expect(root.locator('.mm-info .mm-factmove .mm-type canvas')).toHaveCount(4);
     const painted = () => root.locator('.mm-pic canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0));
@@ -150,7 +153,7 @@ test('the summary: the ROM front picture, ball, type and ribbon art, its words o
   await expect(root.locator('.mm-plate .mm-type canvas')).toHaveCount(1);
   await expect(root.locator('.mm-plate')).toContainText(itemName('ITEM_ORAN_BERRY'));
   await expect(body).toHaveAttribute('data-page', 'info');
-  const phone = test.info().project.name === 'phone';
+  const phone = await paged(root);
   await expect(root.locator(phone ? '.mm-pagetitle' : '.mm-page .mm-sectname')).toHaveText(romText('PokemonSummary_Text_PageTitleInfo'));
   await shot('summary');
   for (const id of ['memo', 'skills', 'condition', 'moves', 'ribbons'] as const) {
@@ -197,9 +200,10 @@ test('the Pokédex: the list with the ROM caught mark, an entry, its AREA, CRY a
   await expect(root.locator('.mm-page .mm-desc')).not.toBeEmpty();
   await shot('dex-entry');
   const body = root.locator('.mm-page');
+  const pager = await paged(root);
   for (const id of ['area', 'cry', 'size']) {
     await expect(async () => {
-      await tap(test.info().project.name === 'phone' ? root.locator('.mm-pagestep').last() : root.locator('.mm-tab').nth(['info', 'area', 'cry', 'size'].indexOf(id)));
+      await tap(pager ? root.locator('.mm-pagestep').last() : root.locator('.mm-tab').nth(['info', 'area', 'cry', 'size'].indexOf(id)));
       await expect(body).toHaveAttribute('data-page', id, { timeout: 1000 });
     }).toPass();
     await expect(root.locator('.mm-dexboard .dex-board')).toHaveCount(1);
@@ -253,7 +257,7 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   await expect(root).toHaveClass(/mm-pc/);
   await expect.poll(() => root.locator('.mm-box .mm-cell.filled .mon-icon-sprite').evaluateAll((e) => e.filter((n) => (n as HTMLElement).style.backgroundImage.startsWith('url(')).length)).toBe(2);
   await expect(root.locator('.mm-boxparty .mm-cell.filled')).toHaveCount(5);
-  await expect(root.locator('.mm-right .mm-type canvas')).toHaveCount(2);
+  await expect(root.locator('.mm-plate .mm-type canvas')).toHaveCount(2);
   await expect(root.locator('.mm-right .mm-marks canvas')).toHaveCount(6);
   await expect(root.locator('.mm-right .mm-marks')).toHaveAttribute('aria-label', /, .*, /);
   if (await root.locator('.mm-right .mm-pic canvas').count()) {
