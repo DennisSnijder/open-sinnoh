@@ -70,12 +70,13 @@ async function playChained(game: Game, file: string, seed: number, options: { be
   const text = readJohtoReplay(file);
   const run = { ...options, registries: game.registries, seed, name: file, resolve: resolveJohtoReplay };
   const base = gameDriver(game);
+  // The runner's round trip saves last, at the replay's end.
   let end: string | undefined;
   const driver = { ...base, save: () => (end = base.save() as string) };
   const from = SOAK ? undefined : parseReplay(text).from;
   if (!from) {
     const result = await runReplay(driver, text, run);
-    if (result.ok && end) keepEnd(file, seed, null, end);
+    if (result.ok && result.roundTrip === 'identical' && end) keepEnd(file, seed, null, end);
     return result;
   }
   const start = await johtoEnd(from.file, seed);
@@ -88,7 +89,7 @@ async function playChained(game: Game, file: string, seed: number, options: { be
   const lines = text.split('\n');
   lines[from.line - 1] = `# from ${from.file}: its end is loaded`;
   const result = await runReplay({ ...loaded, reset }, lines.join('\n'), run);
-  if (result.ok && end) keepEnd(file, seed, start, end);
+  if (result.ok && result.roundTrip === 'identical' && end) keepEnd(file, seed, start, end);
   return result;
 }
 
