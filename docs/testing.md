@@ -36,7 +36,7 @@ Packs: `packs/fixture` (original content, built by `pnpm fixtures`), `packs/demo
   `pnpm test:browser`. `test:rom` runs only the files that read a ROM (`*rom.test.ts`), as `check` ran the others.
   ROM `pnpm test` runs both kinds in one go.
 - **Soak, for what the gate no longer repeats:** ROM `pnpm test:soak`. Run it after a change to the PRNG, the tick
-  order, saves, the replay runner or the battle controller, and before a release.
+  order, saves, the replay runner or the battle controller, and before a release. It takes about three minutes.
 
 What each run plays (`tests/soak.ts`, `tests/replay.ts`, `PHONE_ROM_SPECS` in `playwright.config.ts`):
 
