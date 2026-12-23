@@ -16,7 +16,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { romSha1 } from '../rom.ts';
-import { fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
+import type { ImportMeta } from '../../packages/app/src/store.ts';
+import { fakeImportWorker, fakeRom, importDoneAs, importStarted } from './fake-import.ts';
 import { fastTitle, skipSetup } from './intro.ts';
 import { saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
@@ -120,16 +121,42 @@ test('Options › Data re-imports the ROM when the game started from the stored 
   await fakeImportWorker(page);
   await skipSetup(page);
   await fastTitle(page);
+  const meta = await storedImport(page);
   await page.goto('/');
   await toMenu(page);
   await page.locator('.tm-options').click();
   await board(page).locator('[role="tab"][data-section="data"]').click();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="reimport"] .options-value').click()]);
   await chooser.setFiles(fakeRom());
-  await reimported(page, () => importDone(page, 0));
+  await reimported(page, () => importAgain(page, meta));
   await toMenu(page);
   expect(errors).toEqual([]);
 });
+
+/** The stored Platinum import's row. */
+const storedImport = (page: Page) =>
+  page.evaluate(async (sha1) => {
+    const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
+    const db = await store.openDb();
+    const meta = (await store.listImports(db)).find((m) => m.romSha1 === sha1 && !m.addon)!;
+    db.close();
+    return meta;
+  }, romSha1());
+
+const putImport = (page: Page, meta: ImportMeta) =>
+  page.evaluate(async (meta) => {
+    const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
+    const db = await store.openDb();
+    await store.putMeta(db, meta);
+    db.close();
+  }, meta);
+
+/** The stood-in worker's end: the import stored as `meta` (its files are the test server's), then done, as the real worker leaves it. */
+async function importAgain(page: Page, meta: ImportMeta): Promise<void> {
+  await importStarted(page, 0);
+  await putImport(page, meta);
+  await importDoneAs(page, 0, meta);
+}
 
 /** The re-import's session: no setup (answered before), the import (`finish` ends a stood-in one), then Start playing to the title. */
 async function reimported(page: Page, finish?: () => Promise<void>): Promise<void> {
@@ -179,20 +206,9 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
   await saveSlot(page);
   const save = await storedSave(page);
   expect(save).toBeDefined();
-  /** Which importer the stored import says made it. */
-  const importedBy = (version: string) =>
-    page.evaluate(
-      async ({ sha1, version }) => {
-        const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
-        const db = await store.openDb();
-        const meta = (await store.listImports(db)).find((m) => m.romSha1 === sha1 && !m.addon)!;
-        await store.putMeta(db, { ...meta, importerVersion: version });
-        db.close();
-      },
-      { sha1: romSha1(), version },
-    );
   // As after an update that bumped IMPORTER_VERSION.
-  await importedBy('platinum-0');
+  const meta = await storedImport(page);
+  await putImport(page, { ...meta, importerVersion: 'platinum-0' });
 
   await page.goto('/');
   const notice = page.locator('#rom-notice .os-banner.info');
@@ -200,10 +216,7 @@ test('an engine update re-imports the ROM: the notice, no setup again, and the s
   await expect(notice).toContainText(appStrings().rom.saveSafe);
   await expect(page.locator('#picker-error')).toBeHidden();
   await page.locator('#rom-input').setInputFiles(fakeRom());
-  await reimported(page, async () => {
-    await importedBy(IMPORTER_VERSION);
-    await importDone(page, 0);
-  });
+  await reimported(page, () => importAgain(page, meta));
   await toMenu(page);
   // The save is untouched, and CONTINUE loads it.
   expect(await storedSave(page)).toEqual(save);
