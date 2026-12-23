@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, engineSequence, type AppHost, type AppModel, type NewGame, type Registries, type StartMenuView, type TrainerCardView } from '@opensinnoh/contracts';
+import { baseBadgeCount, DEFAULT_DEVICE_OPTIONS, engineSequence, type AppHost, type AppModel, type NewGame, type Registries, type StartMenuView, type TrainerCardView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { createApp } from './index.ts';
 
@@ -54,6 +54,33 @@ describe('a base with its own start menu unlocks (NewGame.startMenu, HeartGold)'
     expect(card.app).toBe('trainer-card');
     expect(card.badges.map((b, i) => (b ? i : -1)).filter((i) => i >= 0)).toEqual([0, 9]);
     expect(card.badges).toHaveLength(16);
+  });
+
+  it("the card turns to an expansion's page once one of its badges is got; the base's badges stay its own", () => {
+    const extra = Array.from({ length: 8 }, (_, i) => id(`EXTRA_${i}`));
+    const cased: Registries = { ...gated, badgeCases: new Map([[id('CASE'), { id: id('CASE'), title: 'Elsewhere', badges: extra.map((badge, i) => ({ badge, name: `Name ${i}` })) }]]) };
+    const state = newGameState(record, cased, loaded.order, 1);
+    state.badges = [BADGES[0]!];
+    state.flags[GATES.trainerCard] = true;
+    const open = () => {
+      const app = createApp({ app: 'start-menu' }, { registries: cased, state, host: host(), log: { stub: () => {} } });
+      app.step({ held: [], pressed: [], touch: null, tap: 'entry:0' });
+      return { app, card: () => app.view() as TrainerCardView };
+    };
+    const without = open();
+    press(without.app, 'right');
+    expect(without.card().extra).toBeUndefined();
+    state.badges.push(extra[2]!);
+    const { app, card } = open();
+    expect(card().extra).toMatchObject({ title: 'Elsewhere', open: false });
+    expect(card().extra!.badges.map((b) => b.got)).toEqual([false, false, true, false, false, false, false, false]);
+    expect(card().badges.filter(Boolean)).toHaveLength(1);
+    expect(card().badges).toHaveLength(16);
+    press(app, 'right');
+    expect(card().extra!.open).toBe(true);
+    app.step({ held: [], pressed: [], touch: null, tap: 'case' });
+    expect(card().extra!.open).toBe(false);
+    expect(baseBadgeCount(state.badges, cased)).toBe(1);
   });
 
   it('without the table (Platinum, the fixture) the entries and badges are as before', () => {

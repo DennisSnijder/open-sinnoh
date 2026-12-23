@@ -11,7 +11,7 @@ import type { InputFrame, PartySlotView, PartyView } from '@opensinnoh/contracts
 import type { Button } from '@opensinnoh/core';
 import { ICON_ANIM, hpColor } from './art.ts';
 import type { DrawContext } from './apps.ts';
-import { actions, footButton, frameOf, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
+import { actions, footButton, frameOf, heldMark, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
 import { STATUS_CELLS } from './party.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
@@ -58,7 +58,7 @@ function iconAnim(m: PartySlotView): number {
 }
 
 function row(d: DrawContext, v: PartyView, i: number, m: PartySlotView): HTMLElement {
-  const held = m.heldItem ? h('span', 'mm-held', icon('bag', 16, S.modern.heldItem)) : null;
+  const held = m.heldItem ? heldMark(d, m.heldItem) : null;
   const note = v.notes[i];
   const marks = [statusMark(d, m.status, m.egg), held].filter((n) => n !== null);
   const b = item(

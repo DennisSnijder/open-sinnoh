@@ -489,8 +489,8 @@ records name, and the buffers and images their glTF models name, and nothing els
 An asset pack is an add-on: art (and later more) the player imports from a ROM of their own, beside the base game, that
 any mod may use. A mod never ships it, so it holds no Nintendo content. There is one today:
 
-- **`hgss`, the HeartGold/SoulSilver asset pack** (version 1.1.0). Players add it in Options › DATA › HGSS assets from
-  their own HeartGold ROM. It holds every Pokémon's following sprite set: `hgss:SPRITE_FOLLOWER_<SPECIES>`
+- **`hgss`, the HeartGold asset pack** (version 1.1.0). Players add it on the ROM page or in Options › DATA › HeartGold
+  ROM, from their own HeartGold ROM. It holds every Pokémon's following sprite set: `hgss:SPRITE_FOLLOWER_<SPECIES>`
   (`hgss:SPRITE_FOLLOWER_DRAGONITE`), with `_FORM_<n>` for a form (`hgss:SPRITE_FOLLOWER_ROTOM_FORM_1`), `_FEMALE` for a
   female set (`hgss:SPRITE_FOLLOWER_PIKACHU_FEMALE`) and `_SHINY` after any of them; the follower records
   `hgss:FOLLOWER_<SPECIES>…` that tie them to the species; and Ethan's and Lyra's sprites (`hgss:SPRITE_PLAYER_ETHAN`,

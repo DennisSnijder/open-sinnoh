@@ -11,6 +11,7 @@ import type { Button, Id } from '@opensinnoh/core';
 import { itemCount, type BagView, type Item } from '@opensinnoh/contracts';
 import { facingSoil, FIELD_USE, fieldUseOf, isHmItem, isRegistered, itemRecord, toggleRegistered, tossItem, totalAccessories, totalBackdrops, totalSeals, useRepel } from '@opensinnoh/services';
 import { poffinCaseScreen } from './poffin-case.ts';
+import { checkMailScreen, mailText } from './mail.ts';
 import { menuSe, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
 import { partyScreen } from './party.ts';
@@ -86,6 +87,8 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     if (plant) out.push({ label: t.t('bagPlant'), run: () => ((menu = null), ctx.host.useFieldItem(id), { close: { app: 'start-menu' } }) });
     // MakeItemActionsMenu: the Poffin Case reads OPEN (ITEM_ACTION_OPEN).
     else if (fieldUseOf(ctx.registries, id) === 'poffin-case') out.push({ label: t.t('bagOpen'), run: () => use(id) });
+    // MakeItemActionsMenu: Mail reads CHECK (ITEM_ACTION_CHECK) and shows the stationery.
+    else if (fieldUseOf(ctx.registries, id) === 'mail') out.push({ label: mailText(ctx.registries).message('Bag_Text_Check'), run: () => use(id) });
     else if (fieldUseOf(ctx.registries, id) !== null) out.push({ label: t.t(walk ? 'bagWalk' : 'bagUse'), run: () => use(id) });
     if (!rec.preventToss) {
       out.push({ label: t.t('bagGive'), run: () => ((menu = null), { push: partyScreen(ctx, { kind: 'give', item: id }, () => (clampCursor(), 'pop')) }) });
@@ -120,6 +123,8 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
       case 'poffin-case':
         // UsePoffinCaseFromMenu: the Poffin Case app over the bag.
         return { push: poffinCaseScreen(ctx, () => (clampCursor(), 'pop')) };
+      case 'mail':
+        return { push: checkMailScreen(ctx, id) };
       case 'party':
         return { push: partyScreen(ctx, { kind: 'use', item: id }, () => (clampCursor(), 'pop')) };
       case 'tm': {

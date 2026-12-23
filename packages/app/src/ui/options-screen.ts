@@ -469,7 +469,7 @@ function settingRow(d: DrawContext, env: SettingsEnv, s: Setting, slot: number, 
     if (off) control.setAttribute('aria-disabled', 'true');
     tapOn(d, control, `settings:value:${id}:0`);
   } else {
-    control = osPick(values, v, { label, disabled: !!off, onPick: pick });
+    control = osPick(values, v, { label, keyboard: false, disabled: !!off, onPick: pick });
     for (const [i, b] of [...control.querySelectorAll<HTMLElement>('button')].entries()) {
       b.classList.add('options-value');
       b.dataset.tap = `settings:value:${id}:${i}`;

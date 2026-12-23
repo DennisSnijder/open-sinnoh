@@ -1,5 +1,5 @@
 /** Strict schemas for every registry in contracts `records.ts` (the pack boundary). */
-import { VILLA_FURNITURE_COUNT, DW_PLATFORM_FLAGS, DW_PROP_KINDS, DW_PUZZLE_FLAGS, DW_SUPPORT_KINDS, GAME_RECORDS, parseTextMarkup, REGISTRIES, SEALS, TRAINER_SCORE_MAX, type RegistryName } from '@opensinnoh/contracts';
+import { ACCESSORIES, VILLA_FURNITURE_COUNT, DW_PLATFORM_FLAGS, DW_PROP_KINDS, DW_PUZZLE_FLAGS, DW_SUPPORT_KINDS, GAME_RECORDS, parseTextMarkup, REGISTRIES, SEALS, TRAINER_SCORE_MAX, type RegistryName } from '@opensinnoh/contracts';
 import { STATS, type RegistryRecord } from '@opensinnoh/core';
 import { arr, bool, collectRefs, dict, id, int, lit, nullable, num, obj, opt, ref, str, tagged, tuple, union, validate, type RefUse, type Schema } from './schema.ts';
 
@@ -1130,6 +1130,12 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     slots: opt(slotTables),
     // 0.64.0: the Scratch-Off Cards' prizes.
     scratchOff: opt(obj({ berries: arr(ref('items')), nugget: ref('items') }, (v) => ((v.berries as unknown[]).length < 3 ? 'scratchOff.berries must have at least the 3 prizes a card draws' : undefined))),
+    // 0.69.0: the Flower Shop's accessory exchange.
+    accessoryShop: opt(arr(obj({ accessory: int(0, ACCESSORIES.count - 1), berry: ref('items'), count: int(1, 999) }))),
+    // 0.69.0: the PC wallpaper passwords' words.
+    passwordWords: opt(arr(ref('texts'))),
+    // 0.69.0: the mail stationery.
+    mail: opt(arr(obj({ item: ref('items'), ink: tuple(str(), str()), writeInk: tuple(str(), str()) }))),
     // 0.35.0: the Super Contests' tables (contracts ContestTables).
     contests: opt(obj({
       opponents: arr(obj({
@@ -1384,8 +1390,14 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
       bands: arr(int(1, 100)),
       wildBelow: int(0, 99),
       swaps: opt(dict(ref('trainers'), ref('trainers'))),
+      above: opt(dict(ref('trainers'), int(0, 100))),
     },
     (v) => ((v.bands as unknown[]).length ? undefined : 'bands needs a level for 0 badges'),
+  ),
+  // 0.68.0: an expansion's page of the trainer card's badge case (the badge case shows eight).
+  badgeCases: obj(
+    { id, title: str(), badges: arr(obj({ badge: str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/), name: str() })) },
+    (v) => ((v.badges as unknown[]).length === 8 ? undefined : 'badges needs the eight of the page'),
   ),
   aiScripts: obj(
     {

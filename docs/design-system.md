@@ -113,7 +113,7 @@ inline SVG.
 
 ## Icons
 
-53 original 16 × 16 icons in `packages/ui/src/icons.ts`, each with its meaning (`m`): solid silhouettes with
+54 original 16 × 16 icons in `packages/ui/src/icons.ts`, each with its meaning (`m`): solid silhouettes with
 1-pixel cut-outs, `currentColor`, ×1 or ×2. Ink or muted only, never a tone; the ▶ `cursor` is the accent.
 The clock has an open face and hands, the coin an edge-on rim and inset stamp, and Normal a hollow diamond, so their silhouettes differ at 16 px.
 Always beside a label; an icon-only button has an accessible name and a tooltip. Use an icon only for its meaning.
@@ -125,7 +125,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 | `button` | one primary (teal) per window; verbs; `danger` (danger text) or `solid-danger` only for destructive actions, which confirm; disabled stays focusable and says why | two primaries; danger without a confirm |
 | `iconButton` | repeated, well-known actions, with a tooltip | unique actions; essential info in the tooltip |
 | `toggle` | on/off that applies at once; the value is written next to it | settings that need a Save |
-| `pick` | a few short values, all inline; the chosen one in gold with a 1-dot underline | long lists |
+| `pick` | a few short values, all inline; the chosen one in gold with a 1-dot underline and the row's one focus stop, left and right choose the one beside it (`keyboard: false` where the screen steps values with its own keys, as Options does) | long lists |
 | `cycle` | ◀ value ▶ for 2 to 5 short values (the value in gold) | long names (use `select`) |
 | `slider` | levels of 10 steps or fewer, as cells, number shown | fine-grained values |
 | `textInput` | label above, help or error below; validate on blur and submit | placeholder as label |
@@ -138,7 +138,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 | `statusChip` | a status colour with its word, on our own screens; the Modern party shows the ROM's status picture instead | status by colour alone; a game word typed into source |
 | `genderMark` | ♂ or ♀ as an icon beside a name (no web font here has them) | the characters themselves |
 | `choices` | the answers to one question, all visible, each with a line under it (the setup) | more than 4 answers; settings that stay (use a row) |
-| `filePicker` | a file from the device: `drop` the big target with a dotted border (`.over` while a file is dragged over the page), `quiet` a secondary pick | a hidden input with a fake button |
+| `filePicker` | a file from the device: `drop` the big target with a dotted border (`.over` while a file is dragged over the page); with `action` it is the window's primary: the label is a 32-px question (24 on a phone) and the words stand on a teal button face, drawn, the box staying the one control; `quiet` a secondary pick | a hidden input with a fake button |
 | `titleTab` | one per window: its name on the top edge in the tone, an on-tone icon, an optional end (a step count); `bar` across the top (a sheet) | tone on icons, frames or text |
 | `pixelTitle` | a live pixel title: 32 (screens), 40 and 64 (wordmark) | big pixel text by font size elsewhere |
 | `typeText` | message-style text typed at the game's Text speed (3, 2, 1 frames a character), instant with reduced motion; the whole text is there for assistive tech at once | essential text that only exists typed |

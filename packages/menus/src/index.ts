@@ -40,6 +40,7 @@ import { contestScreen } from './contest/contest.ts';
 import { contestPhotoScreen } from './contest/photo.ts';
 import { galleryDressUpScreen, galleryPhotoScreen } from './gallery.ts';
 import { capsuleEditorScreen } from './capsule-editor.ts';
+import { mailboxScreen } from './mailbox.ts';
 import { sealMartScreen } from './seal-mart.ts';
 import { decorMartScreen } from './decor-mart.ts';
 import { factoryScreen, hallBoardScreen } from './frontier.ts';
@@ -133,6 +134,8 @@ export const createApp: CreateApp = (request, deps) => {
       return new AppStack(galleryPhotoScreen(ctx, request.slot), { app: 'gallery-photo' });
     case 'capsule-editor':
       return new AppStack(capsuleEditorScreen(ctx), { app: 'capsule-editor' });
+    case 'mailbox':
+      return new AppStack(mailboxScreen(ctx), { app: 'mailbox' });
     case 'factory':
       return new AppStack(factoryScreen(ctx, request), request.mode === 'rent' ? { app: 'factory', picks: [] } : { app: 'factory', swap: null });
     case 'hall-board':

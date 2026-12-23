@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { bySource, hasNumber, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, isFeebasTile, isShiny, monGender, onMainMatrix, Prng, readSpecialEncounters, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, isFeebasTile, isShiny, monGender, onMainMatrix, Prng, readSpecialEncounters, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -1038,16 +1038,15 @@ export class FieldWorld implements OpenSinnohWorld {
     if (lift < 0) return;
     const data = this.state.platformLift;
     if (data?.lift !== lift) throw new Error(`world: ${this.zone.id} has a platform lift but GameState.platformLift is ${JSON.stringify(data)} (its onTransition sets it)`);
-    const props = newGameRecord(this.reg).platformLiftProps;
     // Without the prop records (a pack slice) the lift and its plate still work; only the prop is not moved.
+    const props = this.liftProp();
     if (!props) this.log.stub('platform-lift-prop', 'no NewGame.platformLiftProps: the lift prop is drawn where the map places it');
-    const at = LIFTS[lift]!.loadedAt ?? (props ? this.liftPlacement() : [0, 0]);
+    const at = LIFTS[lift]!.loadedAt ?? (props ? this.liftPlacement(props) : [0, 0]);
     this.platformLift = new PlatformLift(lift, data, at);
   }
 
   /** Where the zone's chunks place the lift prop (world units x, z). */
-  private liftPlacement(): [number, number] {
-    const prop = this.liftProp();
+  private liftPlacement(prop: Id): [number, number] {
     for (let cell = 0; cell < this.matrix.chunks.length; cell++) {
       const id = this.matrix.chunks[cell];
       if (!id || (this.matrix.zones && this.matrix.zones[cell] !== this.zone.id)) continue;
@@ -1059,11 +1058,11 @@ export class FieldWorld implements OpenSinnohWorld {
     throw new Error(`world: ${this.zone.id} places no ${prop}`);
   }
 
-  /** The lift prop: NewGame.platformLiftProps by lift kind. */
-  private liftProp(): Id {
-    const props = newGameRecord(this.reg).platformLiftProps;
-    if (!props) throw new Error('world: no NewGame.platformLiftProps');
-    return props[LIFTS[liftOf(this.zone.id)]!.kind === 'iron-island' ? 'ironIsland' : 'pokemonLeague'];
+  /** The lift prop: NewGame.platformLiftProps by lift kind; the Violet Gym's is HeartGold's room prop 111 (violet.c). */
+  private liftProp(): Id | undefined {
+    const { kind } = LIFTS[liftOf(this.zone.id)]!;
+    if (kind === 'violet-gym') return `${nsOf(this.zone.id)}:prop/room/111` as Id;
+    return newGameRecord(this.reg).platformLiftProps?.[kind === 'iron-island' ? 'ironIsland' : 'pokemonLeague'];
   }
 
   /** Every actor that moves and is drawn: the player, the objects, the free camera and the party follower. */
@@ -2238,8 +2237,8 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.healMachine) view.healMachine = this.healMachine.view();
     const lights = this.elevatorRide?.view();
     if (lights) view.elevatorLights = lights;
-    const liftProps = newGameRecord(this.reg).platformLiftProps;
-    if (this.platformLift && liftProps) view.platformLift = { prop: this.liftProp(), position: this.platformLift.view() };
+    const liftProp = this.platformLift && this.liftProp();
+    if (this.platformLift && liftProp) view.platformLift = { prop: liftProp, position: this.platformLift.view() };
     if (feature?.features) view.features = feature.features;
     const props = this.boatProps();
     const containment = newGameRecord(this.reg).containment;
@@ -3666,6 +3665,12 @@ export class FieldWorld implements OpenSinnohWorld {
   playDoor(x: number, z: number, kind: 'open' | 'close'): void {
     const door = this.findDoor(x, z);
     if (!door) throw new Error(`world: no door prop at ${x - 1}..${x + 1},${z} in ${this.zone.id}`);
+    if (!door.animations) {
+      // HeartGold's Gym door slides by a texture animation the importer does not read yet: it is heard, not seen.
+      this.log.stub('door:no-clip', `${this.zone.id}: the door at ${door.x},${door.z} opens without its animation`);
+      this.sound.playNative(door.sounds![kind], door.ns);
+      return;
+    }
     const clip = door.animations[kind];
     if (!clip) throw new Error(`world: door prop at ${door.x},${door.z} has no ${kind} animation`);
     this.doors = this.doors.filter((d) => d.x !== door.x || d.z !== door.z);
@@ -3704,9 +3709,9 @@ export class FieldWorld implements OpenSinnohWorld {
     return [item, h.quantity, flag];
   }
 
-  private findDoor(x: number, z: number): { x: number; z: number; animations: NonNullable<Prop['animations']>; sounds: Prop['doorSounds']; ns: string } | null {
+  private findDoor(x: number, z: number): { x: number; z: number; animations: Prop['animations']; sounds: Prop['doorSounds']; ns: string } | null {
     for (const { prop, wx, wz } of this.loadedProps()) {
-      if (!prop.animations?.open) continue;
+      if (!prop.animations?.open && !prop.doorSounds) continue;
       if (wx >= (x - 1) * TILE && wx <= (x + 2) * TILE && wz >= z * TILE && wz <= (z + 1) * TILE) {
         return { x: Math.floor(wx / TILE), z: Math.floor(wz / TILE), animations: prop.animations, sounds: prop.doorSounds, ns: gameOf(this.reg, prop.id).ns };
       }

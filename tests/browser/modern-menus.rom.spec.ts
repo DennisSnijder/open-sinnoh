@@ -142,6 +142,51 @@ test('the bag: ROM item icons, pockets, the description', async () => {
   expect(errors).toEqual([]);
 });
 
+test('Mail: a letter marks its holder, its MAIL menu reads and takes it, and the bag has CHECK', async () => {
+  // A letter the player wrote (services newMail), held by the first Pokémon; one more in the Mail pocket.
+  await page.evaluate(() => {
+    const s = window.openSinnohApp!.game.state;
+    const item = 'platinum:ITEM_AIR_MAIL' as Id;
+    s.party[1]!.heldItem = item;
+    s.party[1]!.mail = { item, writer: { name: s.names.player, id: s.trainerId, gender: s.gender }, icons: [], sentences: [null, null, null] };
+    s.bag.mail = [{ item, count: 1 }];
+  });
+  const letter = itemName('ITEM_AIR_MAIL');
+  await entry('pokemon');
+  const root = page.locator('[data-screen="party"]');
+  const holder = root.locator('.mm-slot').nth(1);
+  await expect(holder.locator('.mm-held [data-icon="mail"]')).toHaveAttribute('aria-label', letter);
+  await expect(root.locator('.mm-slot').first().locator('.mm-held [data-icon="bag"]')).toHaveCount(1);
+  await tap(holder);
+  const actions = root.locator('.mm-prompt .os-item');
+  await expect(actions.filter({ hasText: romText('PartyMenu_Text_Mail') })).toHaveCount(1);
+  if ((await layoutOf(root)) === 'desk') await expect(root.locator('.mm-info')).toContainText(letter);
+  await shot('mail-actions');
+  await tap(actions.filter({ hasText: romText('PartyMenu_Text_Mail') }));
+  await expect(actions.filter({ hasText: romText('PartyMenu_Text_MailTake') })).toHaveCount(1);
+  await shot('mail-menu');
+  await tap(actions.filter({ hasText: romText('PartyMenu_Text_MailRead') }));
+  await expect(page.locator('.mail-screen')).toBeVisible();
+  await page.keyboard.press('KeyX');
+  await expect(page.locator('.mail-screen')).toHaveCount(0);
+  await closeAll();
+  await entry('bag');
+  const bag = page.locator('[data-screen="bag"]');
+  await tap(bag.locator('.os-rail [role="tab"]').nth(5));
+  await expect(bag.locator('.mm-bagrow').first()).toContainText(letter);
+  await tap(bag.locator('.mm-bagrow').first());
+  await expect(bag.locator('.mm-prompt .os-item').filter({ hasText: romText('Bag_Text_Check') })).toHaveCount(1);
+  await shot('mail-bag');
+  await closeAll();
+  await page.evaluate(() => {
+    const s = window.openSinnohApp!.game.state;
+    delete s.party[1]!.mail;
+    s.party[1]!.heldItem = null;
+    s.bag.mail = [];
+  });
+  expect(errors).toEqual([]);
+});
+
 test('the summary: the ROM front picture, ball, type and ribbon art, its words on every page', async () => {
   await entry('pokemon');
   await tap(page.locator('[data-screen="party"] .mm-slot').first());

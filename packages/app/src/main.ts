@@ -30,14 +30,14 @@ import { heartgoldPreview } from './heartgold-preview.ts';
 import type { ImportMessage, ImportRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary } from './platform.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
-import { checkRomSize } from './rom-check.ts';
+import { checkRomSize, romGame } from './rom-check.ts';
 import { checkImport, deleteImport, ImportIncompleteError, listImports, openDb, storageRefused, type ImportMeta } from './store.ts';
 import { crash } from './telemetry/crash.ts';
 import { IMPORT_SECONDS_KEY } from './telemetry/perf.ts';
 import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
-import { buildRomScreen, chooseRomFile, clearRomError, hideBaseJob, showGameChoice, mountWizard, setAddonJob, setImportDone, setImportProgress, setStart, showAddonError, showDialogRefused, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep } from './rom-screen.ts';
-import { openFileDialog } from './file-dialog.ts';
-import { FirstRun, pendingSteps } from './first-run.ts';
+import { buildRomScreen, clearRomError, focusLost, johtoOpen, mountWizard, openRomDialog, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomPlace } from './rom-screen.ts';
+import { answered, FirstRun, pendingQuestions } from './first-run.ts';
+import { johtoAdded, johtoOn, keepJohto, turnOnJohto } from './johto.ts';
 import { startPadNav } from './pad-nav.ts';
 import type { SetupQuestion } from './title/setup-questions.ts';
 import { splashDone, splashPhase } from './splash.ts';
@@ -88,7 +88,7 @@ installGlobalHandlers();
 // iPhone: no loupe, callout or page zoom on the game's surfaces (touch.ts).
 installTouchGuards();
 // The pad on the DOM screens that have no game behind them (the ROM page, the crash screen).
-startPadNav({ openFile: chooseRomFile, used: (confirm) => document.getElementById('picker-pad-note') && showPadNote(confirm) });
+startPadNav({ openFile: openRomDialog, used: (confirm) => document.getElementById('picker-pad-note') && showPadNote(confirm) });
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -114,7 +114,24 @@ function show(screen: 'picker' | 'importing'): void {
 
 /** Builds the ROM screen (once). A game started from the stored import has not built it yet. */
 function romScreen(): void {
-  buildRomScreen({ onFile: (file) => void pickBase(file), onStart: goHome, onDemo: DEMO === null ? null : () => location.assign(`${location.pathname}?demo`) });
+  if ($('rom').firstChild) return;
+  buildRomScreen({
+    onFile: (file, place) => void takeFiles([file], place),
+    onStart() {
+      // What the player saw is answered: the title asks only the rest (title/setup.ts).
+      answered('addon');
+      session.wizard?.finish();
+      goHome();
+    },
+    onJohto() {
+      turnOnJohto();
+      setJohto({ is: 'added', on: true });
+      placeFocus();
+    },
+    onDemo: DEMO === null ? null : () => location.assign(`${location.pathname}?demo`),
+  });
+  setJohto(johtoStart);
+  takeDrops();
 }
 
 /** Shows an error on the picker: a file's (with a retry hint) unless `heading` names another failure. */
@@ -274,135 +291,182 @@ async function replacedBytes(addon: boolean): Promise<number> {
   }
 }
 
+/** Johto's place as the page opens: HeartGold is stored or not, or an update needs it once more. Set at boot. */
+let johtoStart: JohtoState = { is: 'offer' };
+
 /**
- * The session: what runs and what is ready. Start playing waits for the base game (stored now or earlier) and for an
- * add-on import that is running; the setup's open questions do not hold it (the title asks them).
+ * The session: what is given, what runs and what is ready. One import runs at a time (their memory), the game's first.
+ * Start playing waits for the game (stored now or earlier) and for a HeartGold import that is given; the setup's open
+ * questions do not hold it (the title asks them).
  */
 const session = {
-  /** A base game is stored (a returning player adding the add-on, or this session's import is done). */
-  baseReady: false,
-  baseRunning: false,
-  /** The add-on's file, waiting for the base import to finish. */
-  addonQueued: null as File | null,
-  addonRunning: false,
+  /** The game is stored (this session's import is done, or a returning player adds HeartGold). */
+  gameReady: false,
+  /** The files not imported yet, by place. */
+  waiting: { game: null, johto: null } as Record<RomPlace, File | null>,
+  running: null as RomPlace | null,
   /** The first-run setup, when this session asks one. */
   wizard: null as FirstRun | null,
 };
 
+/** Whether a place's ROM is given and not ready yet. */
+const busy = (place: RomPlace) => session.running === place || session.waiting[place] !== null;
+
 /** Start playing's state, from the session's; the keyboard goes to it once nothing is left to answer. */
 function updateStart(): void {
-  const why = session.baseRunning || !session.baseReady ? S.rom.stillImporting : session.addonRunning || session.addonQueued ? S.rom.addonStillImporting : null;
-  setStart(why, !why && (!session.wizard || session.wizard.finished));
+  const why = !session.gameReady ? S.rom.stillImporting : busy('johto') ? S.rom.addonStillImporting : null;
+  setStart(why, !why && !session.wizard?.asking && (focusLost() || document.activeElement?.id === 'fr-q'));
 }
 
-/** A ROM from the Platinum picker (or dropped on the page): the session, the first-run setup, the import. */
-async function pickBase(file: File): Promise<void> {
-  if (session.baseRunning) return;
-  romScreen();
+/** The control that had the keyboard went away: it goes to what is next. */
+function placeFocus(): void {
+  if (!focusLost()) return;
+  if (!$('picker').hidden) $('rom-input').focus({ preventScroll: true });
+  else if (session.wizard?.asking) session.wizard.focus();
+  else $('start-playing').focus({ preventScroll: true });
+}
+
+/** The page cannot use what was given to `place`: said there. */
+function refuse(place: RomPlace, message: string): void {
+  if (place === 'game') return fail(message);
+  setJohto({ is: 'offer', error: { message } });
+  placeFocus();
+  // On a phone the place can be half below the fold.
+  $('addon-error').scrollIntoView({ block: 'nearest' });
+}
+
+/**
+ * Files given to the page: from a place's picker, or dropped on it. Each goes to the place of the game it says it is, so
+ * the two can come in either order, together, or to the wrong place; one that does not say is tried where it was given.
+ */
+async function takeFiles(files: readonly File[], place: RomPlace): Promise<void> {
+  const games = await Promise.all(files.map(romGame));
   clearRomError();
+  if (files.length === 2 && games.includes('platinum') && games.includes('heartgold') && !session.gameReady && !busy('game')) {
+    await addGame(files[games.indexOf('platinum')]!);
+    return addHeartGold(files[games.indexOf('heartgold')]!);
+  }
+  if (files.length !== 1) return refuse(place, S.rom.dropOne);
+  const [file, game] = [files[0]!, games[0]!];
+  if (game === 'soulsilver') return refuse(place, S.rom.soulSilver);
+  if (game === 'platinum' && place === 'johto') {
+    if (session.gameReady || busy('game')) return refuse(place, S.rom.platinumForJohto);
+    setJohto({ is: 'offer', note: S.rom.wentToGame });
+    return addGame(file);
+  }
+  // With the HeartGold preview on, a HeartGold ROM given as the game is the game (heartgold-preview.ts).
+  if (place === 'johto' || (game === 'heartgold' && !heartgoldPreview())) {
+    if (place === 'game') showRomNote(S.rom.wentToJohto);
+    return addHeartGold(file);
+  }
+  return addGame(file);
+}
+
+/** The game's ROM: the session, the first-run setup, the import. */
+async function addGame(file: File): Promise<void> {
+  if (busy('game')) return;
   const problem = await preflight(file, false);
   if (problem) return fail(problem.message, problem.sha1, problem.heading);
+  session.waiting.game = file;
+  setImportProgress(session.running ? S.rom.waitingForHeartGold : S.rom.readingFile, session.running ? 0 : null);
   show('importing');
-  startWizard();
-  session.baseRunning = true;
+  if (!session.wizard && setupQuestions.length) {
+    session.wizard = new FirstRun(setupQuestions, updateStart);
+    mountWizard(session.wizard.root);
+  }
   updateStart();
+  session.wizard?.focus();
+  void importNext();
+}
+
+/** The HeartGold ROM, for Johto: on the first screen too, before the game's. */
+function addHeartGold(file: File): void {
+  if (busy('johto')) return;
+  session.waiting.johto = file;
+  setJohto({ is: 'job', stage: session.running ? S.rom.waitingForPlatinum : S.rom.readingFile, value: session.running ? 0 : null });
+  if (!$('importing').hidden) updateStart();
+  placeFocus();
+  void importNext();
+}
+
+/** Imports what waits, one at a time. */
+async function importNext(): Promise<void> {
+  const place = session.waiting.game ? 'game' : 'johto';
+  const file = session.waiting[place];
+  if (session.running || !file) return;
+  session.waiting[place] = null;
+  session.running = place;
+  try {
+    await (place === 'game' ? importGame(file) : importHeartGold(file));
+  } finally {
+    session.running = null;
+    if (!$('importing').hidden) updateStart();
+  }
+  return importNext();
+}
+
+async function importGame(file: File): Promise<void> {
   try {
     const meta = await runImport(file, false, setImportProgress);
-    session.baseRunning = false;
-    if (meta.addon) {
-      // A HeartGold/SoulSilver ROM on the game's picker without the HeartGold preview: kept as the add-on.
-      show('picker');
-      showRomNote(S.rom.addedNeedPlatinum(meta.romName));
-      return;
-    }
-    session.baseReady = true;
+    session.gameReady = true;
     setImportDone(meta.base ?? 'platinum');
-    if (session.addonQueued) void importAddon(session.addonQueued);
-    updateStart();
   } catch (e) {
-    session.baseRunning = false;
     if (!(e instanceof ImportFailure)) throw e;
     // Back to the picker; the setup's answers so far are kept (each is stored at once).
     fail(e.message, e.sha1, e.heading);
   }
 }
 
-/** The add-on's file (the setup's question, or Options): imported now, or after the base import. */
-function pickAddon(file: File): void {
-  if (session.baseReady) return void importAddon(file);
-  session.addonQueued = file;
-  setAddonJob({ stage: S.rom.waitingForPlatinum, value: 0 });
-  updateStart();
-}
-
-async function importAddon(file: File): Promise<void> {
-  session.addonQueued = null;
-  session.addonRunning = true;
-  updateStart();
-  const failed = (e: ImportFailure) => showAddonError(e.heading ? `${e.heading}. ${e.message}` : e.message, e.sha1, () => void pickFile().then((f) => f && pickAddon(f)));
+async function importHeartGold(file: File): Promise<void> {
   try {
     const problem = await preflight(file, true);
-    if (problem) return failed(problem);
-    setAddonJob({ stage: S.rom.readingFile, value: null });
-    const meta = await runImport(file, true, (stage, value) => setAddonJob({ stage, value }));
-    setAddonJob({ stage: S.rom.addonDone(meta.romName), value: 1, done: true });
+    if (problem) throw problem;
+    await runImport(file, true, (stage, value) => setJohto({ is: 'job', stage, value }));
+    // The player added it for Johto: Johto is on (johto.ts says when it is not).
+    setJohto({ is: 'added', on: johtoAdded() });
   } catch (e) {
     if (!(e instanceof ImportFailure)) throw e;
-    failed(e);
-  } finally {
-    session.addonRunning = false;
-    updateStart();
+    setJohto({ is: 'offer', error: { message: e.heading ? `${e.heading}. ${e.message}` : e.message, ...(e.sha1 ? { sha1: e.sha1 } : {}) } });
   }
 }
 
-/** The system's file dialog for one ROM file (null when cancelled). */
-function pickFile(): Promise<File | null> {
-  const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.nds,application/octet-stream' });
-  return new Promise((resolve) => {
-    input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
-    input.addEventListener('cancel', () => resolve(null));
-    if (!openFileDialog(input)) {
-      showDialogRefused();
-      resolve(null);
-    }
-  });
-}
-
 /** The setup's questions still open on this device, set at boot (none: the session asks nothing). */
-let wizardQuestions: readonly SetupQuestion[] = [];
+let setupQuestions: readonly SetupQuestion[] = [];
 
-/** The first-run setup in the session, once. */
-function startWizard(): void {
-  if (session.wizard || !wizardQuestions.length) return;
-  session.wizard = new FirstRun(wizardQuestions, { addAddon: pickAddon, done: updateStart });
-  mountWizard(session.wizard.root);
-}
-
-function showPicker(o: { note?: string; notice?: { title: string; text: string } } = {}): void {
-  show('picker');
-  if (o.note) showRomNote(o.note);
-  if (o.notice) showRomNotice(o.notice.title, o.notice.text);
-  // The whole page takes the drop (and must not navigate away to the file); `depth` counts nested dragenters.
-  const drop = $('drop');
+/** The whole page takes a drop (and must not navigate away to the file); `depth` counts nested dragenters. */
+function takeDrops(): void {
+  /** Where a drop goes: the game's place while the picker shows, unless it lands on Johto's; only Johto's after that. */
+  const placeOf = (e: DragEvent): RomPlace | null => {
+    const picker = !$('picker').hidden;
+    if (picker && !(johtoOpen() && e.composedPath().includes($('johto')))) return 'game';
+    return johtoOpen() && (picker || !$('importing').hidden) ? 'johto' : null;
+  };
   let depth = 0;
+  const light = (place: RomPlace | null) => {
+    $('drop').classList.toggle('over', place === 'game');
+    $('johto-add').classList.toggle('over', place === 'johto');
+  };
   addEventListener('dragenter', (e) => {
     e.preventDefault();
     depth++;
-    drop.classList.toggle('over', !$('picker').hidden);
+    light(placeOf(e));
   });
   addEventListener('dragleave', () => {
-    if (--depth === 0) drop.classList.remove('over');
+    if (--depth === 0) light(null);
   });
   addEventListener('dragover', (e) => e.preventDefault());
   addEventListener('drop', (e) => {
     e.preventDefault();
     depth = 0;
-    drop.classList.remove('over');
-    if ($('picker').hidden) return;
-    const files = e.dataTransfer?.files;
-    if (!files || files.length !== 1) return fail(S.rom.dropOne);
-    void pickBase(files[0]!);
+    light(null);
+    const place = placeOf(e);
+    if (place && e.dataTransfer?.files.length) void takeFiles([...e.dataTransfer.files], place);
   });
+}
+
+function showPicker(notice?: { title: string; text: string }): void {
+  show('picker');
+  if (notice) showRomNotice(notice.title, notice.text);
   void storageSummary().then((s) => ($('picker-storage').textContent = s));
 }
 
@@ -411,13 +475,18 @@ const updatedNotice = () => ({ title: S.rom.reimportUpdated, text: S.rom.saveSaf
 const incompleteNotice = (e: ImportIncompleteError) => ({ title: S.rom.reimport, text: `${S.rom.partMissing(e.detail)} ${S.rom.saveSafe}` });
 
 /** OPTIONS > DATA and the title's setup: the game gives way to the session (no setup), which imports and then offers Start playing. */
-function importFromGame(file: File, addon: boolean): void {
+async function importFromGame(file: File, addon: boolean): Promise<void> {
   for (const id of ['game', 'title']) document.getElementById(id)?.setAttribute('hidden', '');
-  if (!addon) return void pickBase(file);
-  show('importing');
-  hideBaseJob();
-  session.baseReady = true;
-  pickAddon(file);
+  romScreen();
+  if (addon || ((await romGame(file)) === 'heartgold' && !heartgoldPreview())) {
+    // The game is here already: only HeartGold is added.
+    session.gameReady = true;
+    setImportDone('platinum');
+    show('importing');
+    updateStart();
+    return takeFiles([file], 'johto');
+  }
+  return takeFiles([file], 'game');
 }
 
 async function start(): Promise<void> {
@@ -452,6 +521,8 @@ async function start(): Promise<void> {
   addEventListener('pagehide', (e) => !e.persisted && db.close());
   const imports = await listImports(db);
   const stale = imports.filter(outdated);
+  // Before the game can open without the HeartGold import and drop Johto from its mods.
+  if (imports.some((m) => m.addon)) keepJohto();
   // One import per base game: with more than one, the player chooses (remembered; `?game=` decides for dev and tests).
   // Without the HeartGold preview only Platinum plays (a stored HeartGold import stays, unused).
   const games = (heartgoldPreview() ? (['platinum', 'heartgold'] as const) : (['platinum'] as const)).flatMap((g) => {
@@ -504,15 +575,11 @@ async function start(): Promise<void> {
       addon = undefined;
     }
   }
+  johtoStart = addon ? { is: 'added', on: johtoOn() } : { is: 'offer', again: stale.some((m) => m.addon) };
   if (!current || params.has('reimport')) {
     // The first-run setup asks what this device has not answered (a returning player's re-import: usually nothing).
-    wizardQuestions = pendingSteps({ addon: !!addon });
-    const reimport = !current && (stale.some((m) => !m.addon) || broken);
-    showPicker({
-      ...(reimport ? { notice: broken ?? updatedNotice() } : {}),
-      ...(stale.some((m) => m.addon) ? { note: S.rom.addonUpdated } : {}),
-      ...(addon ? { note: S.rom.addonPresent(addon.romName) } : {}),
-    });
+    setupQuestions = pendingQuestions();
+    showPicker(!current && (stale.some((m) => !m.addon) || broken) ? (broken ?? updatedNotice()) : undefined);
     return removeStale(db, stale);
   }
   const { importedSource } = await loadChunk(() => import('./pack-source.ts'));
@@ -534,10 +601,10 @@ async function start(): Promise<void> {
         if (addon) await deleteImport(db, addon.key);
         goHome();
       },
-      // OPTIONS > DATA and the title setup's ADD NOW: the ROM screen's session (the game or the title gives way to
+      // OPTIONS > DATA and the title setup's ADD HEARTGOLD: the ROM screen's session (the game or the title gives way to
       // its progress, then Start playing; a refused file shows on its picker).
-      importRom: importFromGame,
-      addAddon: (file) => importFromGame(file, true),
+      importRom: (file, addon) => void importFromGame(file, addon),
+      addAddon: (file) => void importFromGame(file, true),
       reimport: () => location.replace(`${location.pathname}?reimport`),
       remove: async () => {
         await deleteImport(db, current.key);
@@ -555,8 +622,8 @@ start().catch((e: Error) => {
   if (e instanceof ImportIncompleteError) {
     // Not a bug in the game: the stored import is damaged (a file went missing while the game was loading). Import again.
     captureError(e, 'start', { fatal: true });
-    wizardQuestions = pendingSteps({ addon: false });
-    showPicker({ notice: incompleteNotice(e) });
+    setupQuestions = pendingQuestions();
+    showPicker(incompleteNotice(e));
     return;
   }
   captureError(e, 'start', { fatal: true });

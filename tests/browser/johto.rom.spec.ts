@@ -1,9 +1,10 @@
 /**
- * Johto J1 and J2 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J3 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
- * the naming screen, and the walk goes on through Violet City to Sprout Tower and into Dark Cave's dark. Without the
+ * the naming screen, and the walk goes on through Violet City to Sprout Tower and into Dark Cave's dark, up Violet Gym's
+ * elevator, to Route 32 and the Ruins of Alph; the trainer card's Johto page, in both menu styles. Without the
  * add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
@@ -16,6 +17,7 @@ import { johtoFullFiles, johtoPack, johtoSlice } from '../johto-rom.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
 import { romSlice } from '../rom.ts';
 import { openData } from './save.ts';
+import { appStrings } from './words.ts';
 import { seedHgssAddon, seedRomImport } from './seed.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -56,7 +58,7 @@ const VIOLET = `${START}set var johto:VAR_JOHTO 4
 warp hgss:MAP_ROUTE_31_VIOLET_GATEHOUSE 8 7 left
 +0 wild flee
 until idle
-${part('# the gatehouse: the friend', '+0 press left', '# the edges of what').replace("# Violet City's", "+0 screenshot violet-city\n# Violet City's")}until idle
+${part('# the gatehouse: the friend', '+0 press left', '# the edge of what').replace("# Violet City's", "+0 screenshot violet-city\n# Violet City's")}until idle
 +0 screenshot violet-center-door
 `;
 const TOWER = `${START}set var johto:VAR_JOHTO 4
@@ -185,6 +187,95 @@ test('Dark Cave is dark around the player until Flash', async () => {
   });
 });
 
+/** Violet Gym from its door, Sprout Tower climbed (its guide is off the plate): the elevator up, in front of the first Bird Keeper; Route 32's Center; the Ruins outside. */
+const GYM = `${START}set var johto:VAR_JOHTO 4
+set flag hgss:FLAG_HIDE_VIOLET_GYM_GYM_GUY_AFTER_SPROUT true
+set flag hgss:FLAG_HIDE_VIOLET_GYM_GYM_GUY_BEFORE_SPROUT false
+warp hgss:MAP_VIOLET 479 259 up
++0 wild flee
+until idle
++0 screenshot violet-gym-door
++0 press up
+until state player.zone "hgss:MAP_VIOLET_GYM" 600
++0 release up
+until idle 1200
++0 screenshot violet-gym
++0 press up
+until state player.y 496 600
++0 release up
++0 press up
+until position 15 18 300
++0 release up
+until idle
++0 screenshot violet-gym-top
+`;
+const place = (zone: string, x: number, z: number, shot: string) => `${START}set var johto:VAR_JOHTO 4\nwarp ${zone} ${x} ${z} down\n+0 wild flee\nuntil idle\n+0 screenshot ${shot}\n`;
+
+test("Violet Gym's elevator, Route 32 and the Ruins of Alph outside", async () => {
+  test.setTimeout(600_000);
+  await play('johto-gym.replay', GYM);
+  await play('johto-r32.replay', place('hgss:MAP_ROUTE_32', 468, 419, 'route-32-center'));
+  await play('johto-alph.replay', place('hgss:MAP_RUINS_OF_ALPH', 441, 290, 'ruins-of-alph'));
+});
+
+const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);
+const cardAt = (badges: string[], shot: string) => `${START}set state badges ${JSON.stringify(badges)}
+warp hgss:MAP_VIOLET 497 273 down
+until idle
++0 press x
++2 release x
+until app start-menu 60
++2 tap entry:2
+until app trainer-card 60
++20 screenshot ${shot}
+`;
+
+for (const style of ['original', 'modern'] as const)
+  test(`the trainer card: Sinnoh's eight badges, and Johto's on their own page (${style} menus)`, async () => {
+    test.setTimeout(300_000);
+    await page.evaluate((s) => localStorage.setItem('lantern-nds:menu-style', s), style);
+    await page.reload();
+    await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
+    const cased = page.locator('[data-screen="trainer-card"] .badge-case');
+    const turn = page.locator('[data-screen="trainer-card"] .case-turn');
+    // No Johto badge yet: the card is Platinum's own.
+    await play('johto-card-none.replay', cardAt(SINNOH, `card-${style}-none`), {
+      [`card-${style}-none`]: async () => {
+        await expect(cased).toHaveAttribute('aria-label', '8 / 8');
+        await expect(turn).toHaveCount(0);
+      },
+    });
+    await play('johto-card.replay', cardAt([...SINNOH, 'hgss:BADGE_ZEPHYR'], `card-${style}`), {
+      [`card-${style}`]: async () => {
+        await expect(cased).toHaveAttribute('aria-label', '8 / 8');
+        await expect(turn).toHaveText('Johto');
+      },
+    });
+    const box = (await turn.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(test.info().project.name === 'phone' ? 40 : 24);
+    // The replay page has no clock of its own: the driver steps it.
+    const driver = pageDriver(page, SHOTS, test.info().project.name);
+    const tap = async (l: typeof turn) => {
+      await l.click();
+      await driver.advance(3);
+    };
+    await tap(turn);
+    await expect(cased).toHaveAttribute('aria-label', 'Johto: 1 / 8');
+    await expect(cased.locator('.badge-slot.got')).toHaveCount(1);
+    await expect(cased.locator('.badge-name')).toHaveText(['Zephyr']);
+    await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-card-${style}-johto.png` });
+    // Back to Sinnoh's page by the d-pad, and out by the case's button.
+    await driver.press('left');
+    await driver.advance(1);
+    await driver.release('left');
+    await driver.advance(1);
+    await expect(cased).toHaveAttribute('aria-label', '8 / 8');
+    await tap(turn);
+    await tap(cased.locator('.case-button'));
+    await expect(page.locator('[data-screen="trainer-card"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
 test('without the add-on, Options › DATA shows no Johto row (the Fogbound Valley is there, muted)', async ({ browser }, info) => {
   test.setTimeout(300_000);
   const use = info.project.use;
@@ -201,7 +292,47 @@ test('without the add-on, Options › DATA shows no Johto row (the Fogbound Vall
     await openData(plain);
     await expect(plain.locator('[data-setting="mod/fogbound-valley"]')).toHaveCount(1);
     await expect(plain.locator('[data-setting="mod/johto"]')).toHaveCount(0);
-    await expect(plain.locator('[data-screen="options"]')).not.toContainText('Johto');
+    // Only the row that adds HeartGold names it.
+    await expect(plain.locator('[data-setting]', { hasText: 'Johto' })).toHaveCount(1);
+    await expect(plain.locator('[data-setting="addon"]')).toContainText('Johto');
+  } finally {
+    await context.close();
+  }
+});
+
+test('HeartGold added before the ROM page offered Johto: Johto stays off, its row says where to turn it on, and the switch is kept', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the switch is the same on both');
+  test.setTimeout(300_000);
+  const words = appStrings();
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: info.project.use.viewport });
+  await context.routeWebSocket(/./, () => {});
+  const old = await context.newPage();
+  const loadOrder = () => old.evaluate(() => window.openSinnohApp!.game.loadOrder.map((p) => p.id));
+  const stored = () => old.evaluate(() => [localStorage.getItem('lantern-nds:johto'), localStorage.getItem('lantern-nds:mods')]);
+  /** Options › DATA, Johto's row, YES. */
+  const flip = async () => {
+    await old.locator('[data-setting="mod/johto"] .options-value').click();
+    await old.evaluate(() => window.openSinnohGame!.advance(2));
+    await old.locator('[data-tap="settings:answer:yes"]').click();
+    await old.evaluate(() => window.openSinnohGame!.advance(2));
+  };
+  try {
+    await seedRomImport(old);
+    await seedHgssAddon(old);
+    await old.evaluate(() => localStorage.removeItem('lantern-nds:johto'));
+    await old.goto('/?replay');
+    await old.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
+    expect(await loadOrder()).toEqual(['platinum', 'hgss']);
+    expect(await stored()).toEqual(['off', null]);
+    await openData(old);
+    await expect(old.locator('[data-setting="addon"]')).toContainText(words.options.addonOn(false).replace('\n', ' '));
+    await flip();
+    await expect.poll(loadOrder, { timeout: 60_000 }).toEqual(['platinum', 'hgss', 'johto']);
+    await expect.poll(stored).toEqual(['on', '["johto"]']);
+    await openData(old);
+    await flip();
+    await expect.poll(loadOrder, { timeout: 60_000 }).toEqual(['platinum', 'hgss']);
+    await expect.poll(stored).toEqual(['off', '[]']);
   } finally {
     await context.close();
   }

@@ -8,7 +8,7 @@ import { genderMark, h, icon } from '@opensinnoh/ui';
 import type { BoxMonView, StorageCompare, StorageView } from '@opensinnoh/contracts';
 import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
-import { actions, fields, footButton, frameOf, gameText, item, line, menuLayout, plate, promptLine, prompts, promptSheet, promptWindow, roomOf, screen, scrolls, sheetFacts, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
+import { actions, fields, footButton, frameOf, heldMark, gameText, item, line, menuLayout, plate, promptLine, prompts, promptSheet, promptWindow, roomOf, screen, scrolls, sheetFacts, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX } from './modern-party.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
@@ -26,7 +26,7 @@ function monIcon(d: DrawContext, m: BoxMonView): HTMLElement {
 /** A box or party cell: the icon, the held item's mark, the Pokémon in hand over the cursor's cell. */
 function cell(d: DrawContext, v: StorageView, id: string, m: BoxMonView | null, cursor: boolean, label: string): HTMLButtonElement {
   const hand = cursor && (v.held || v.heldItem) ? h('span', 'mm-hand', v.held ? monIcon(d, v.held) : d.art.itemIcon(v.heldItem!)) : null;
-  const b = stop(d, id, [m ? monIcon(d, m) : h('span'), m?.heldItem ? h('span', 'mm-held', icon('bag', 16, S.modern.heldItem)) : null, hand].filter((n): n is HTMLElement => !!n), `mm-cell${m ? ' filled' : ''}`, cursor);
+  const b = stop(d, id, [m ? monIcon(d, m) : h('span'), m?.heldItem ? heldMark(d, m.heldItem) : null, hand].filter((n): n is HTMLElement => !!n), `mm-cell${m ? ' filled' : ''}`, cursor);
   b.tabIndex = cursor ? 0 : -1;
   b.setAttribute('aria-label', label);
   if (m) b.dataset.species = m.species;

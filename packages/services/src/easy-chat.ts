@@ -3,24 +3,8 @@
  * species, move, type and ability names, then the trainer, people, greeting, lifestyle, feelings, tough and union
  * words), as EasyChatWord_FromBankAndEntry counts them. The script vars hold these ids.
  */
-import { newGameRecord, type Registries } from '@opensinnoh/contracts';
+import { EASY_CHAT_BANKS, newGameRecord, type EasyChatBank, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-
-/** Decomp sTextBanks. */
-export const EASY_CHAT_BANKS = [
-  'TEXT_BANK_SPECIES_NAME',
-  'TEXT_BANK_MOVE_NAMES_UPPERCASE',
-  'TEXT_BANK_POKEMON_TYPE_NAMES',
-  'TEXT_BANK_ABILITY_NAMES_UPPERCASE',
-  'TEXT_BANK_TRAINER_WORDS',
-  'TEXT_BANK_PEOPLE_WORDS',
-  'TEXT_BANK_GREETINGS',
-  'TEXT_BANK_LIFESTYLE_WORDS',
-  'TEXT_BANK_FEELINGS',
-  'TEXT_BANK_TOUGH_WORDS',
-  'TEXT_BANK_UNION_WORDS',
-] as const;
-export type EasyChatBank = (typeof EASY_CHAT_BANKS)[number];
 
 /** Decomp WORD_NONE: an empty blank. */
 export const WORD_NONE = 0xffff;

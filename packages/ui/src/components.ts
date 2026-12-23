@@ -111,21 +111,44 @@ export function toggle(on: boolean, o: { label?: string; labelledBy?: string; de
 
 /**
  * Every value inline, the chosen one in the accent with a 1-dot underline (never colour alone). Toggle buttons
- * (`aria-pressed`): the screen that owns the cursor steps them with its own keys.
+ * (`aria-pressed`) with one focus stop, the chosen one: left and right choose the value beside it. It marks the choice itself.
+ * `keyboard: false` for a screen that steps its values with its own keys (Options): every value is a stop, arrows are left to it, and
+ * the mark moves when it redraws with the stored value.
  */
-export function pick(values: string[], index: number, o: { label: string; disabled?: boolean; onPick?(i: number): void }): HTMLElement {
+export function pick(values: string[], index: number, o: { label: string; disabled?: boolean; keyboard?: boolean; onPick?(i: number): void }): HTMLElement {
   const g = h('div', 'os-pick');
   g.setAttribute('role', 'group');
   g.setAttribute('aria-label', o.label);
   if (o.disabled) g.setAttribute('aria-disabled', 'true');
-  values.forEach((v, i) => {
-    const b = h('button', i === index ? 'on' : '', v);
+  const mark = (at: number) =>
+    buttons.forEach((b, i) => {
+      b.classList.toggle('on', i === at);
+      b.setAttribute('aria-pressed', String(i === at));
+      if (o.keyboard !== false) b.tabIndex = i === at ? 0 : -1;
+    });
+  const choose = (i: number) => {
+    if (o.disabled) return;
+    if (o.keyboard !== false) mark(i);
+    o.onPick?.(i);
+  };
+  const buttons = values.map((v, i) => {
+    const b = h('button', '', v);
     b.type = 'button';
-    b.setAttribute('aria-pressed', String(i === index));
     if (o.disabled) b.setAttribute('aria-disabled', 'true');
-    if (o.onPick) b.addEventListener('click', () => !o.disabled && o.onPick!(i));
-    g.append(b);
+    b.addEventListener('click', () => choose(i));
+    return b;
   });
+  mark(index);
+  if (o.keyboard !== false) g.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const to = buttons.indexOf(e.target as HTMLButtonElement) + step;
+    if (!buttons[to]) return;
+    choose(to);
+    buttons[to].focus();
+  });
+  g.append(...buttons);
   return g;
 }
 
@@ -510,16 +533,25 @@ export function choices(items: { label: string; description?: string }[], cursor
 /**
  * A file picker: a label around a visually hidden file input, so the whole box opens the system's file dialog
  * and the input keeps the label as its name. `drop` is the big target (a page may light it with `.over` while
- * a file is dragged over it); `quiet` a secondary pick on the Control skin.
+ * a file is dragged over it); with `action` it is the window's primary: the words on a teal button face inside the
+ * box (drawing, not a second control). `quiet` is a secondary pick on the Control skin.
  */
-export function filePicker(label: string, o: { hint?: string; accept?: string; id?: string; describedBy?: string; variant?: 'drop' | 'quiet'; icon?: IconName; onFile?(f: File): void } = {}): HTMLLabelElement {
+export function filePicker(label: string, o: { hint?: string; action?: string; accept?: string; id?: string; describedBy?: string; variant?: 'drop' | 'quiet'; icon?: IconName; onFile?(f: File): void } = {}): HTMLLabelElement {
   const input = h('input');
   input.type = 'file';
   if (o.accept) input.accept = o.accept;
   if (o.id) input.id = o.id;
   if (o.describedBy) input.setAttribute('aria-describedby', o.describedBy);
   const drop = (o.variant ?? 'drop') === 'drop';
-  const box = h('label', `os-file ${drop ? 'drop' : 'quiet'}`, input, icon(o.icon ?? 'import', drop ? 32 : 16), h('span', 'fl', label), drop && o.hint ? h('span', 'fh', o.hint) : null);
+  const box = h(
+    'label',
+    `os-file ${drop ? 'drop' : 'quiet'}`,
+    input,
+    icon(o.icon ?? 'import', drop ? 32 : 16),
+    h('span', 'fl', label),
+    drop && o.action ? h('span', 'fa os-btn primary big', o.action) : null,
+    drop && o.hint ? h('span', 'fh', o.hint) : null,
+  );
   if (o.onFile)
     input.addEventListener('change', () => {
       const f = input.files?.[0];

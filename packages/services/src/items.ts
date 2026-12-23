@@ -5,11 +5,11 @@
  * the bag and party menu models call these.
  */
 import { evolutionTarget, MAX_FRIENDSHIP, MAX_LEVEL, MAX_MOVES, maxPp, recalc, STATS, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
-import { dexOf, giveItem, itemCount, ITEM_WHEEL_SIZE, takeItem, type GameState, type Item, type Registries } from '@opensinnoh/contracts';
+import { dexOf, giveItem, itemCount, ITEM_WHEEL_SIZE, newGameRecord, takeItem, type GameState, type Item, type Registries } from '@opensinnoh/contracts';
 import { heldItemChanged } from './forms.ts';
 
 /** Decomp ITEM_USE_FUNC_* (item.h) values the field uses. */
-export const FIELD_USE = { none: 0, healing: 1, townMap: 2, explorerKit: 3, journal: 5, bicycle: 4, poffinCase: 9, pokeRadar: 11, sprayduck: 12, mulch: 13, honey: 14, vsSeeker: 15, oldRod: 16, goodRod: 17, superRod: 18, escapeRope: 21, tmHm: 6, berry: 8, bagMessage: 19, evoStone: 20, azureFlute: 22, gracidea: 24 } as const;
+export const FIELD_USE = { none: 0, healing: 1, townMap: 2, explorerKit: 3, journal: 5, bicycle: 4, mail: 7, poffinCase: 9, pokeRadar: 11, sprayduck: 12, mulch: 13, honey: 14, vsSeeker: 15, oldRod: 16, goodRod: 17, superRod: 18, escapeRope: 21, tmHm: 6, berry: 8, bagMessage: 19, evoStone: 20, azureFlute: 22, gracidea: 24 } as const;
 /** Decomp HEAL_FULL_HP / HEAL_HALF_HP / HEAL_QUARTER_HP and HEAL_FULL_PP. */
 const HEAL_FULL = 255;
 const HEAL_HALF = 254;
@@ -40,12 +40,13 @@ export function itemRecord(registries: Registries, id: Id): Item {
  *   stones; PP items also pick a move);
  * - `tm`: teach its move (TM/HM);
  * - `repel`: start Repel steps;
+ * - `mail`: look at the stationery;
  * - `coins`: the Coin Case's usage message in the bag (BagContext_FormatUsageMessage);
  * - `field`: the bag closes and the field runs the use (the Bicycle: UseBicycleFromMenu);
  * - `stub`: a use that is not implemented yet (logged by the caller);
  * - null: no USE entry (decomp ITEM_USE_FUNC_NONE).
  */
-export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 'repel' | 'coins' | 'fashion' | 'seals' | 'poffin-case' | 'field' | 'stub' | null {
+export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 'repel' | 'coins' | 'fashion' | 'seals' | 'poffin-case' | 'mail' | 'field' | 'stub' | null {
   const rec = itemRecord(registries, id);
   switch (rec.fieldUse) {
     case FIELD_USE.none:
@@ -79,6 +80,8 @@ export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 're
       return 'field';
     case FIELD_USE.poffinCase: // UsePoffinCaseFromMenu: the Poffin Case app (the bag's OPEN)
       return 'poffin-case';
+    case FIELD_USE.mail: // UseMailFromMenu: the empty stationery (the bag's CHECK); a base without it has nothing to show
+      return newGameRecord(registries).mail ? 'mail' : 'stub';
     case FIELD_USE.bagMessage:
       if (localName(id) === 'ITEM_COIN_CASE') return 'coins';
       if (localName(id) === 'ITEM_FASHION_CASE') return 'fashion';
@@ -388,11 +391,12 @@ export function teachTm(state: GameState, registries: Registries, slot: number, 
 /**
  * GIVE (decomp party menu / bag give): the item moves from the bag to the Pokémon; one it held goes back
  * to the bag (the swap). Returns what it held and whether the Griseous Orb changed Giratina's form (forms.ts
- * `heldItemChanged`), or 'bag-full' when the swapped item does not fit (nothing changes).
+ * `heldItemChanged`), or 'bag-full' when the swapped item does not fit (nothing changes). Mail must be taken off first.
  */
 export function giveHeldItem(state: GameState, registries: Registries, slot: number, id: Id): { previous: Id | null; formChanged: boolean } | 'bag-full' {
   const mon = state.party[slot];
   if (!mon || mon.isEgg) throw new Error(`items: give ${id} to party slot ${slot}`);
+  if (mon.mail) throw new Error(`items: party slot ${slot} holds Mail`);
   const previous = mon.heldItem;
   if (!takeItem(state, id, 1)) throw new Error(`items: the bag has no ${id}`);
   if (previous && !giveItem(state, registries, previous, 1)) {
@@ -403,12 +407,13 @@ export function giveHeldItem(state: GameState, registries: Registries, slot: num
   return { previous, formChanged: heldItemChanged(state, registries, mon, previous ? 'swap' : 'give') };
 }
 
-/** TAKE: the held item goes to the bag (and the forms follow); null when it holds nothing, 'bag-full' when it does not fit. */
+/** TAKE: the held item goes to the bag (and the forms follow; a Mail's message is lost); null when it holds nothing, 'bag-full' when it does not fit. */
 export function takeHeldItem(state: GameState, registries: Registries, mon: Pokemon): { item: Id; formChanged: boolean } | null | 'bag-full' {
   const held = mon.heldItem;
   if (!held) return null;
   if (!giveItem(state, registries, held, 1)) return 'bag-full';
   mon.heldItem = null;
+  delete mon.mail;
   return { item: held, formChanged: heldItemChanged(state, registries, mon, 'take') };
 }
 

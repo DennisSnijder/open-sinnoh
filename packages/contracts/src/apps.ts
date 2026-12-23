@@ -326,6 +326,8 @@ export type AppRequest =
   | { app: 'gallery-photo'; slot: number }
   /** Decomp ScrCmd_OpenSealCapsuleEditor (the PC's BALL CAPSULES): the Ball Capsule editor (contracts `CapsuleEditorView`). */
   | { app: 'capsule-editor' }
+  /** 0.69.0. Decomp ScrCmd_1B3 (the PC's MAILBOX): `MailboxView`. */
+  | { app: 'mailbox' }
   /** 0.37.0. Decomp ScrCmd_267: the Game Corner's slot machine (`SlotsRequest`). */
   | import('./slots.ts').SlotsRequest
   /** 0.64.0. The Battle Frontier's Scratch-Off Cards (decomp applications/scratch_off_cards). Result `scratch-off`. */
@@ -466,6 +468,7 @@ export type AppResult =
   /** 0.42.0. The gallery's photo viewer closed. */
   | { app: 'gallery-photo' }
   | { app: 'capsule-editor' }
+  | { app: 'mailbox' }
   /** 0.37.0. The slot machine closed (`SlotsResult`). */
   | import('./slots.ts').SlotsResult
   | import('./scratch-off.ts').ScratchOffResult
@@ -634,6 +637,8 @@ export type AppView =
   | import('./contests.ts').GalleryDressUpView
   | import('./contests.ts').GalleryPhotoView
   | import('./seals.ts').CapsuleEditorView
+  | import('./mail.ts').MailView
+  | import('./mail.ts').MailboxView
   | import('./frontier.ts').FactoryView
   | import('./frontier.ts').HallBoardView
   | import('./slots.ts').SlotsView
@@ -968,7 +973,7 @@ export interface PoffinFeedView {
 }
 
 /**
- * Taps: `flip`, `done`; on the back `sign` (0.20.0). While signing (0.20.0, decomp signature.c): pen samples
+ * Taps: `flip`, `done`, `case` (0.68.0, with `extra`); on the back `sign` (0.20.0). While signing (0.20.0, decomp signature.c): pen samples
  * `pen:<x>,<y>[;<x>,<y>…]` in signature pixels (0..191, 0..63; the first of a stroke only sets its start,
  * each later one draws a DS pen line from the previous), `pen-up` ends the stroke, `clear`, `done` (then the
  * YES/NO questions, `yes`/`no`), `back` cancels when `signing.cancel`.
@@ -985,6 +990,11 @@ export interface TrainerCardView {
   gender: 'male' | 'female';
   /** Badge i of the eight (decomp badge order) obtained. */
   badges: boolean[];
+  /**
+   * 0.68.0. An expansion's page of the badge case (`badgeCases`), once the player has one of its badges; `open` shows it
+   * in place of `badges`, which stay the base game's. Taps: `case` turns the page (left and right too).
+   */
+  extra?: { title: string; open: boolean; badges: { name: string; got: boolean }[] };
   /** Decomp TrainerCase_CalculateTrainerCardLevel (the stars and the card colour): 0–5. */
   stars: number;
   /** 0.20.0. The Pokédex is obtained: without it the DS card has its own colour (trainer_card_normal_no_dex) and no Pokédex row. */
@@ -1265,11 +1275,14 @@ export interface StorageCompareSide {
  * (`cursor` its index); `groups`: the group list (`cursor` into `groups`, the last is CANCEL); `words`: the open group's
  * words in two columns (`cursor` into `words`, `top` the first row shown of `rows`). Taps: `slot:<i>`, `group:<i>`,
  * `word:<i>`, `up`, `down`, `next`, `yes`, `no`, `back`.
+ * 0.69.0: `sentence` (a line of Mail): the blanks sit in a sentence, whose lines are texts and blank indexes; `cursor`
+ * past the last blank is CONFIRM. Taps: also `sentence:prev`, `sentence:next`, `confirm`.
  */
 export interface EasyChatView {
   app: 'easy-chat';
   prompt: string;
   slots: string[];
+  sentence?: { lines: (string | number)[][]; confirm: string };
   mode: 'slots' | 'groups' | 'words';
   cursor: number;
   groups: string[];

@@ -24,6 +24,7 @@ import { RENDER_SCALES, type RenderScale } from '../layout.ts';
 import { zoomLabel, type Zoom } from '../zoom.ts';
 import { VISUAL_STYLES, type Visuals } from '../visuals.ts';
 import { MENU_STYLES, readMenuStyle, storeMenuStyle } from '../menu-style.ts';
+import { JOHTO } from '../johto.ts';
 import { S, type Strings } from '../strings/index.ts';
 
 export type SectionId = 'game' | 'device' | 'controls' | 'data' | 'privacy';
@@ -602,7 +603,7 @@ export const SETTINGS: readonly Setting[] = [
       return error ? S.options.keptForVisit(S.options.controlsReset, error) : S.options.controlsReset;
     },
   },
-  // DATA: the save file, the imported game, the optional HeartGold/SoulSilver follower art, and the mods.
+  // DATA: the save file, the imported game, the optional HeartGold ROM (Johto and the followers' art), and the mods.
   action('exportSave', () => S.options.exportSave, () => S.options.export, () => S.options.exportSaveText, (env) => env.data.exportSave(), { group: 'saves' }),
   action(
     'importSave',
@@ -648,7 +649,7 @@ export const SETTINGS: readonly Setting[] = [
     'addon',
     () => S.options.addon,
     (env) => (env.data.rom!.addon ? S.options.remove : S.options.add),
-    (env) => (env.data.rom!.addon ? S.options.addonOn(env.data.rom!.addon.replace(/ \(.*\)$/, '')) : S.options.addonOff),
+    (env) => (env.data.rom!.addon ? S.options.addonOn(env.data.mods.list().some((m) => m.id === JOHTO && m.on)) : S.options.addonOff),
     (env) => (env.data.rom!.addon ? env.data.rom!.removeAddon() : env.data.rom!.addAddon()),
     { group: 'gameData', available: hasRom, danger: (env) => !!env.data.rom!.addon, confirm: (env) => (env.data.rom!.addon ? S.options.addonConfirm : null) },
   ),

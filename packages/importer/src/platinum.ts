@@ -4,7 +4,7 @@ import { importSpearPillar } from './spear-pillar.ts';
 import { animationFrames } from './gyms/index.ts';
 import { readSunyshoreTables, SUNYSHORE_REGION } from './gyms/sunyshore.ts';
 import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
-import { GAME_RECORDS } from '@opensinnoh/contracts';
+import { EASY_CHAT_BANKS, GAME_RECORDS } from '@opensinnoh/contracts';
 import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importFont } from '@opensinnoh/text';
 import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
@@ -22,7 +22,7 @@ import { resolveUnscriptedClones } from './object-clones.ts';
 import { importShips } from './ships.ts';
 import { importTitle } from './title/index.ts';
 import { importCreditsRide } from './credits.ts';
-import { accessoryPictures, BACKGROUNDS, importScratchOffArt, importSlotArt, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
+import { accessoryPictures, BACKGROUNDS, importMailArt, importScratchOffArt, importSlotArt, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAIL_PATH, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
 import { HIDDEN_LOCATIONS, importPokedex } from './pokedex.ts';
 import { matrixVariants } from './matrix-variants.ts';
 import { flyDestinations, readTownMap } from './town-map.ts';
@@ -45,7 +45,9 @@ import { readAreaData, readLandData, readMapMatrix } from './formats/map.ts';
 import { decodeText } from './formats/text.ts';
 import { readWeatherBgs, readWeatherTasks, usWeatherTasks, readYearlyWeather, WEATHER_BG_COUNT, weatherBgPng, weatherParts, weatherSpriteSet, WEATHER_TASK_COUNT, WEATHER_TASK_SIZE } from './formats/weather.ts';
 import { readZoneHeaders, type ZoneHeader } from './formats/zone-headers.ts';
-import { placeTables, romBuild } from './layout.ts';
+import { ACCESSORY_SHOP_ROW, isAccessoryShop, readAccessoryShop } from './accessory-shop.ts';
+import { PASSWORD_WORDS_PATH, readPasswordWords } from './password-words.ts';
+import { findFile, findTable, placeTables, romBuild } from './layout.ts';
 import { charTable, Names, type CharmapFile, type NamesFile } from './names.ts';
 import { convertBaseCursor, readUndergroundTables } from './underground.ts';
 import { readContestTables } from './contests.ts';
@@ -359,6 +361,8 @@ const TABLES = {
   /** system_vars.c sNumPossibleVillaVisitors (u8 × 3) and sVillaVisitorPercentChances (u8 × 3). */
   villaVisitorCounts: { where: 'arm9', offset: 0xefa6c, count: 3, size: 1, sha1: '137eb7237c866fe1409e7196a37aaf21ebf6470a' },
   villaVisitorChances: { where: 'arm9', offset: 0xefa70, count: 3, size: 1, sha1: '6442add075d55961da0127e7affc33da9d54a58e' },
+  /** accessory_shop.c sAccessoryShop_ItemLists (accessory-shop.ts). */
+  accessoryShop: { where: 7, offset: 0x5854, count: 22, size: ACCESSORY_SHOP_ROW, sha1: 'df97a40701843d8f8e523710447eecfc874c082c' },
   /** journal.c sGymsInfo and sMapsInfo; journal_controller.c Unk_ov81_021D33E8 (the page-turn wipe). */
   journalGyms: { where: 'arm9', offset: 0xe5b50, count: 8, size: 8, sha1: '994042d1434960e8c09c39489b17751b43463803' },
   journalBuildings: { where: 'arm9', offset: 0xe5b90, count: 27, size: 8, sha1: '9d43b00d536d0cbac0567ea6da46c9f2cf57250c' },
@@ -646,6 +650,20 @@ export async function importPlatinum(
     const got = await sha1Hex(bytes);
     if (got !== t.sha1) throw new ImportError(`ROM table ${key} at ${t.where}:0x${t.offset.toString(16)} has SHA1 ${got}, expected ${t.sha1}`);
     return bytes;
+  };
+  /**
+   * `read` over a file. On a build that has not measured where the file is (layout.ts), a file that is not found or not
+   * what `read` expects is reported, and only the feature it is for goes without.
+   */
+  const readFile = <R>(path: string, without: string, read: (bytes: Uint8Array) => R): R | null => {
+    if (!build.unmeasuredFiles.has(path)) return read(fs.file(path));
+    const at = findFile(fs.listPaths(), path);
+    if (!at) return unknown('unmeasured-file', `${path}: not found in ${supported.name} (${without})`), null;
+    try {
+      return read(fs.file(at));
+    } catch (e) {
+      return unknown('unmeasured-file', `${path}: ${at} in ${supported.name} is not as expected: ${(e as Error).message} (${without})`), null;
+    }
   };
   /** The naming keyboard's pages: 13 characters a row, each row ended by CHAR_EOS (naming_screen.c sCharCodes). */
   const readKeyboard = async (): Promise<string[][]> => {
@@ -1693,6 +1711,28 @@ export async function importPlatinum(
     );
     importSlotArt(fs, slotSheets, newGame.slots, { balls: readSpriteMembers(await table('slotHintSprites'), 5), clefairy: readSpriteMembers(await table('slotClefairySprites'), 3) });
     for (const [path, bytes] of slotSheets.assets) assets.set(path, bytes);
+  }
+  {
+    // The Flower Shop's accessory exchange. An unmeasured build's table is looked for by its content; without it only she trades nothing.
+    const shop = build.unmeasured.has('platinum.accessoryShop') ? await findTable(fs.overlay(T.accessoryShop.where), T.accessoryShop, isAccessoryShop) : await table('accessoryShop');
+    if (shop) newGame.accessoryShop = readAccessoryShop(shop, (n) => names.item(FIRST_BERRY_ITEM + n));
+    else unknown('unmeasured-table', `accessoryShop: its place in ${supported.name} is not known and its content was not found (the Floaroma Flower Shop trades no accessories)`);
+  }
+  {
+    // The PC wallpapers' passwords (password-words.ts).
+    const words = EASY_CHAT_BANKS.flatMap((b) => textBanks[bankIndex(b)]!.messages);
+    const password = readFile(PASSWORD_WORDS_PATH, 'no wallpaper password is accepted', (file) => readPasswordWords(file, words));
+    if (password) newGame.passwordWords = password;
+  }
+  {
+    // The mail stationery (ui2d/mail.ts): a row per mail item, in the items' order.
+    const stationery = mon.items.filter((i) => i.pocket === 'mail').sort((a, b) => a.sourceIndex! - b.sourceIndex!);
+    const colours = readFile(MAIL_PATH, 'a Pokémon holds mail as a plain item', (file) => importMailArt(file, slotSheets));
+    if (colours) {
+      if (stationery.length !== colours.length) throw new ImportError(`mail: ${stationery.length} mail items, ${colours.length} stationeries`);
+      newGame.mail = stationery.map((item, i) => ({ item: item.id, ...colours[i]! }));
+      for (const [path, bytes] of slotSheets.assets) assets.set(path, bytes);
+    }
   }
   {
     // The Battle Frontier's Scratch-Off Cards: the prizes (sAvailableItems and the Nugget) and the app's art.

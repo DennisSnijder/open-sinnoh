@@ -48,7 +48,7 @@ Hall of Fame and the credits, then on into the post-game:
   after the first visit.
 - **Johto (optional, early):** after the Hall of Fame, a boat from Canalave to New Bark Town, with your own team and
   save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); so far New Bark to
-  Violet City and Sprout Tower.
+  Violet City, its Gym and the first Johto badge, and Route 32.
 
 Still to come: the other Battle Frontier facilities, Contests, the Underground's traps and secret
 bases, Wi-Fi features (answered as "no connection"), modding tools, then HeartGold and SoulSilver. See
@@ -69,9 +69,10 @@ Other dumps are refused with a message. The list lives in `packages/nds/src/supp
 
 Johto is an optional expansion for after the story, for players who also own Pokémon HeartGold:
 
-1. Import your HeartGold ROM as the add-on: **Options › DATA › HGSS assets** (or the add-on picker on the ROM page).
-   Nothing from it is uploaded; it stays in your browser like the Platinum import (about 85 MB more).
-2. Turn on **Johto** in **Options › DATA** (the row appears once the add-on is imported).
+1. Add your HeartGold ROM under **Sail on to Johto** on the ROM page, before, while or after Platinum imports, or later
+   in **Options › DATA › HeartGold ROM**. Nothing from it is uploaded; it stays in your browser like the Platinum import
+   (about 85 MB more). It also gives every Pokémon its HeartGold sprite to follow you with.
+2. That turns Johto on. **Options › DATA** has the switch (if you added HeartGold in an earlier version, turn it on there).
 3. After you have entered the Hall of Fame, a sailor waits on Canalave City's dock, beside Eldritch. He sails to
    New Bark Town, and the sailor on New Bark's shore takes you home at any time.
 

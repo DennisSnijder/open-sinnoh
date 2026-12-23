@@ -63,3 +63,14 @@ export function greet(s: Script): void {
   s.lockAll();
   s.facePlayer();
 }
+
+/** A call on the Pokétch: it rings twice, then the lines. */
+export function call(s: Script, ...lines: Text[]): void {
+  s.lockAll();
+  for (let i = 0; i < 2; i++) {
+    s.playSe(HG_SE_RING);
+    s.waitSe(HG_SE_RING);
+  }
+  s.bufferPlayerName(0);
+  lines.forEach((l, i) => (i < lines.length - 1 ? line(s, l) : say(s, l)));
+}

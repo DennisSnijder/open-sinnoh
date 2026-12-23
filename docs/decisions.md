@@ -265,7 +265,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **HGSS add-on** (optional, US 1.0 HeartGold/SoulSilver, pinned SHA-1s): imports the
   566 follower sets from the decompressed ARM9 tables into a cosmetic `hgss-followers` pack, stored as
   its own IndexedDB import and kept across base re-imports. SoulSilver's tables are not measured yet; its
-  import fails loudly until they are.
+  import would fail loudly, so the app refuses SoulSilver with a message.
 - **The HGSS import is an asset pack** (`hgss`, 1.0.0; was `hgss-followers`): an add-on (`"addon": true`) any mod may
   depend on (`"hgss": "^1.0.0"`) and name by id, its follower sprites named by species, so that later HGSS art joins one
   pack rather than one add-on per feature. The rename bumped its import version (`hgss-6`): players add their HGSS ROM
@@ -284,6 +284,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   HeartGold's (`std_whited_out_to_pokecenter`). Item 424 is Platinum's HM05 (Defog) until Whirlpool's milestone.
 - **The add-on is no longer cosmetic** (J1): a save records it, and it comes and goes as a mod does. A save made
   without it loads with it; one that stands in Johto or holds something of it refuses without it, naming what uses it.
+- **A pin nobody has measured on a build is marked, not assumed** (`UNMEASURED`, `importer/src/layout.ts`). A table added
+  since the last German `pnpm relocate` would fail the SHA check and with it the whole German import. Such a table is
+  looked for by its content (the US SHA-1, one match only), a file by its name; without it the import reports it and its one feature is off.
 
 ## Saves and storage
 
@@ -719,7 +722,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `menuLayout`; `modern.css` reads `data-layout`): `desk` (three columns), `tall` (a tablet: the list beside the stage, the
   facts under it), `side` (a phone on its side: two columns on one full-bleed face) and `phone` (one column). A phone's
   detail shows only what the list does not: the party has none, the bag's is the description. A list that goes on fades
-  at that edge. The facts are ones the game prints a button away (contracts 0.67.2), computed by the menus, never here.
+  at that edge. The facts are ones the game prints a button away (contracts 0.69.1), computed by the menus, never here.
   The action window takes the place of the Pokémon's plate; on a phone it is a bottom sheet.
   The party list is one column over the game's 2-column cursor: the app turns up and down into the presses that reach the
   next stop. The summary with room is one sheet with every page a section, in the DS's order down its columns: the open
@@ -790,8 +793,24 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   It takes the room: two columns of grouped rows in a wide window, so the longest page shows whole from about
   800 px tall. Up and down walk the columns in reading order, because left and right must keep changing values
   as on the DS; they move across only on a row with no value to change.
-- **First run** on the ROM page: one picker, the setup (add-on, error reports, text speed) answered while
-  the import runs, and Start playing once the game is ready, never an auto-start.
+- **First run** on the ROM page: one window with a place for each game. Platinum's has the window's one primary; Johto's
+  (HeartGold) stands under it, optional and quieter, and stays there through the import, so a visitor sees it before,
+  while and after adding Platinum. The setup runs meanwhile in two stages: error reports (a question with no default,
+  the keyboard on the question and not on an answer), then the choices that have a usual answer on one panel. Start
+  playing is there once what was added is imported, never an auto-start; what was on screen then counts as answered, and
+  the title asks only the rest.
+- **Either ROM first, in either place:** the page reads the game code and sends a file to its game's place, saying so;
+  the whole file's SHA-1 still decides what imports. Imports run one at a time (memory on phones), Platinum's
+  first when both wait.
+- **Adding HeartGold turns Johto on.** The page offers HeartGold for Johto, so leaving it off in Options would be a
+  second, hidden step; the sailor still waits for the Hall of Fame. A player who added HeartGold for the followers
+  before this is not switched on unasked: `lantern-nds:johto` keeps how a device with a HeartGold import has Johto (from
+  its first start, then each change), so an update that needs the ROM again brings it back as it was, with an offer to
+  turn it on. Options › DATA stays the switch.
+- **Mail is a message on the held item** (`Pokemon.mail`): it goes where the Pokémon goes (the Day Care, an NPC trade), and only
+  the party's MAIL menu and the PC's MAILBOX take it off. The PC's boxes refuse its holder, no other item goes over it,
+  and in battle only Knock Off reaches it. Taken into the Bag it is blank paper again. Stationery held in an older save
+  has no message and is taken as a plain item. Without `NewGame.mail` (HeartGold, a build whose art was not found) all mail is one.
 
 ## OpenSinnoh UI and brand
 
@@ -1235,7 +1254,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The Johto expansion is a bundled mod on the add-on** (J1; packs/johto, base `platinum`, `hgss ^1.1.0`): its own
   words in TypeScript (the sailors, Elm's welcome, the friend, the neighbour, the edges), patches into Canalave and the
   add-on's zones, a `levelRules` record. Options › DATA lists it only once the add-on is imported (app
-  `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: a Platinum-only player never sees it. The Canalave
+  `ADDON_EXPANSIONS`), unlike the Fogbound Valley's muted row: until then only the row that adds HeartGold
+  names it. The Canalave
   sailor's hide flag follows `FLAG_GAME_COMPLETED` in a wrapper of Canalave's transition script (patched in), which then
   runs Canalave's own.
 - **Johto starts where a Sinnoh trainer joins it** (J1, decision 6): the first trip sets HeartGold's story as a new
@@ -1251,13 +1271,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   30 north opens after the police scene) makes that impossible in play. The naming screen shows no face for him.
 - **A battle HeartGold lets the player lose is lost as there** (J2): after the Cherrygrove rival's the party is healed and
   the scene goes on, no blackout.
-- **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (Violet's
-  south, the gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
-  closed building's warp is moved off its door (the others keep their numbers), with a note there: Violet's Gym since
-  J2. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+- **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (the
+  gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
+  closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
+  Gym and its south; Union Cave and the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+- **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
+  game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
+  a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
+  "badges" for the base (the save info, the title) leaves a page's badges out (`baseBadgeCount`).
+- **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
   (`swaps`), then raised (a swapped party lowered too) so their best stands at the band (45 with no Johto badge, +2 a
-  badge to 60), the others keeping their distance below; wild tables of its namespace from the band − 5, each kind keeping its spread. Prize
+  badge to 60; a Gym Leader `above` it: Falkner by 5), the others keeping their distance below; wild tables of its namespace from the band − 5, each kind keeping its spread. Prize
   money follows the levels. Without the record nothing changes: Platinum's battles never read it.
 
 ## Testing

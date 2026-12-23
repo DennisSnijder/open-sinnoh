@@ -1,17 +1,16 @@
 /**
- * The first-run setup on the ROM page: while the Platinum ROM imports, a short wizard asks the
- * questions a new player answers once (the optional HeartGold/SoulSilver add-on, error reports, text speed, the visual
- * style). It is a
- * list of steps, so a later question is one more entry in `STEPS`. Each answer is stored at once where the title's
- * setup (title/setup.ts) keeps it, so a question answered here is never asked there, and one left open (the player
- * pressed Start playing first) is asked there.
+ * The first-run setup on the ROM page, while the ROM imports. Two short stages, each only for what this device has not
+ * answered: whether to send error reports (a question with no default: nothing is sent before a clear yes), then the
+ * choices that have a usual answer (text speed, visual style, menus), together on one panel, which stays until Start
+ * playing. Each choice is stored at once where the title's setup (title/setup.ts) keeps it. A question counts as answered
+ * once picked, or for the panel once the player starts with it on screen (`finish`); what was never shown is asked there.
+ * Johto is not a question here: it has its own place in the window (rom-screen.ts).
  *
- * Keys: Tab and the arrows move between the answers (the cursor follows focus), Enter or Space picks. The pad drives
- * the same buttons (pad-nav.ts).
+ * Keys: Tab moves between the controls, up and down between the question's answers (the cursor follows focus), left and
+ * right pick a value of a choice. The pad drives the same controls (pad-nav.ts).
  */
-import { choices, h, icon, snapPixels } from '@opensinnoh/ui';
-import { openFileDialog } from './file-dialog.ts';
-import { readReports, reportsAnswered } from './telemetry/settings.ts';
+import { choices, h, pick, row, snapPixels, typeText } from '@opensinnoh/ui';
+import { reportsAnswered } from './telemetry/settings.ts';
 import { setReportsEnabled } from './telemetry/index.ts';
 import { ASK, readAnswered, storeAnswered, type SetupQuestion } from './title/setup-questions.ts';
 import { OPTIONS_KEY, parseOptions, storeOption } from './ui/options-store.ts';
@@ -19,27 +18,11 @@ import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen } from './v
 import { MENU_STYLES, menuStyleChosen, readMenuStyle, storeMenuStyle } from './menu-style.ts';
 import { S } from './strings/index.ts';
 
-export interface FirstRunDeps {
-  /** The add-on's file was picked: import it (now, or once the base import is done). */
-  addAddon(file: File): void;
-  /** Every step is answered or skipped. */
-  done(): void;
-}
-
-interface Step {
-  id: SetupQuestion;
-  /** Whether to ask it on this device now. */
-  ask(o: { addon: boolean }): boolean;
-  /** The answer the cursor starts on (-1: none, for a question with no default answer). */
-  cursor(): number;
-  /** Stores answer `i`; false when the step stays (the add-on's file dialog is open). */
-  answer(i: number, deps: FirstRunDeps, pick: () => void): boolean;
-}
-
-const stored = (q: SetupQuestion) => {
+/** Marks a question answered on this device. */
+export function answered(q: SetupQuestion): void {
   const err = storeAnswered(q);
   if (err) console.warn(`the setup's answers are kept for this visit only: ${err}`);
-};
+}
 
 function storedTextSpeed(): number {
   try {
@@ -49,163 +32,96 @@ function storedTextSpeed(): number {
   }
 }
 
-/** The steps, in order. */
-const STEPS: readonly Step[] = [
-  {
-    id: 'addon',
-    ask: (o) => !o.addon,
-    cursor: () => -1,
-    answer(i, _deps, pick) {
-      if (i === 0) {
-        // The system's file dialog; the step moves on once a file is picked (the input's change), not on a cancel.
-        pick();
-        return false;
-      }
-      stored('addon');
-      return true;
-    },
-  },
-  {
-    id: 'reports',
-    ask: () => !reportsAnswered(),
-    cursor: () => (reportsAnswered() ? (readReports() ? 0 : 1) : -1),
-    answer(i) {
-      const err = setReportsEnabled(i === 0);
-      if (err) console.warn(`the error reports setting is kept for this visit only: ${err}`);
-      stored('reports');
-      return true;
-    },
-  },
-  {
-    id: 'textSpeed',
-    ask: () => true,
-    cursor: storedTextSpeed,
-    answer(i) {
-      const err = storeOption('textSpeed', i);
-      if (err) console.warn(`the text speed is kept for this visit only: ${err}`);
-      stored('textSpeed');
-      return true;
-    },
-  },
+interface Choice {
+  id: 'textSpeed' | 'visualStyle' | 'menuStyle';
+  /** Whether this device has not chosen it yet. */
+  open(): boolean;
+  /** The choice as it is stored: the usual one until the player picks. */
+  value(): number;
+  /** Stores choice `i`; returns the storage error, or null. */
+  store(i: number): string | null;
+}
+
+/** The panel's choices, in order. */
+const CHOICES: readonly Choice[] = [
+  { id: 'textSpeed', open: () => true, value: storedTextSpeed, store: (i) => storeOption('textSpeed', i) },
   {
     id: 'visualStyle',
-    ask: () => !visualStyleChosen(),
-    // DS until chosen.
-    cursor: () => VISUAL_STYLES.indexOf(readVisuals().style),
-    answer(i) {
-      const err = storeVisuals({ ...readVisuals(), style: VISUAL_STYLES[i]! });
-      if (err) console.warn(`the visual style is kept for this visit only: ${err}`);
-      stored('visualStyle');
-      return true;
-    },
+    open: () => !visualStyleChosen(),
+    value: () => VISUAL_STYLES.indexOf(readVisuals().style),
+    store: (i) => storeVisuals({ ...readVisuals(), style: VISUAL_STYLES[i]! }),
   },
   {
     id: 'menuStyle',
     // A new device only: a player past the setup finds it in Options.
-    ask: () => !readAnswered().includes('visualStyle') && !visualStyleChosen() && !menuStyleChosen(),
-    // Original until chosen.
-    cursor: () => MENU_STYLES.indexOf(readMenuStyle()),
-    answer(i) {
-      const err = storeMenuStyle(MENU_STYLES[i]!);
-      if (err) console.warn(`the menu style is kept for this visit only: ${err}`);
-      stored('menuStyle');
-      return true;
-    },
+    open: () => !readAnswered().includes('visualStyle') && !visualStyleChosen() && !menuStyleChosen(),
+    value: () => MENU_STYLES.indexOf(readMenuStyle()),
+    store: (i) => storeMenuStyle(MENU_STYLES[i]!),
   },
 ];
 
-/** The steps still open on this device. `addon`: an add-on is already imported (its question is not asked). */
-export function pendingSteps(o: { addon: boolean }): SetupQuestion[] {
-  const answered = readAnswered();
-  return STEPS.filter((s) => !answered.includes(s.id) && s.ask(o)).map((s) => s.id);
+/** The questions still open on this device. */
+export function pendingQuestions(): SetupQuestion[] {
+  const done = readAnswered();
+  return [...(reportsAnswered() || done.includes('reports') ? [] : ['reports' as const]), ...CHOICES.filter((c) => !done.includes(c.id) && c.open()).map((c) => c.id)];
 }
 
-/**
- * The wizard's DOM (`root`): the step count and dots, the question, its answers; then "All set". It redraws one
- * step at a time (the stepped opening on each new step; reduced motion shows it at once).
- */
 export class FirstRun {
-  readonly root: HTMLElement;
-  private index = 0;
-  private readonly steps: Step[];
-  private readonly input: HTMLInputElement;
+  readonly root = h('section', 'fr');
+  private readonly choices: readonly Choice[];
+  /** The error reports question is on screen, unanswered. */
+  asking: boolean;
 
+  /** `onAnswered`: the question was answered (Start playing may take the keyboard). */
   constructor(
     questions: readonly SetupQuestion[],
-    private readonly deps: FirstRunDeps,
+    private readonly onAnswered: () => void,
   ) {
-    this.steps = questions.map((q) => STEPS.find((s) => s.id === q)!);
-    this.root = h('section', 'fr');
+    this.choices = CHOICES.filter((c) => questions.includes(c.id));
+    this.asking = questions.includes('reports');
     this.root.id = 'wizard';
     this.root.setAttribute('aria-labelledby', 'fr-q');
-    // The add-on's file input: outside the redrawn step, so a pick that lands after a redraw still arrives.
-    this.input = h('input');
-    Object.assign(this.input, { type: 'file', accept: '.nds,application/octet-stream', id: 'addon-input', hidden: true });
-    this.input.setAttribute('aria-label', S.title.chooseAddon);
-    this.input.addEventListener('change', () => {
-      const file = this.input.files?.[0];
-      this.input.value = '';
-      if (!file || this.current?.id !== 'addon') return;
-      stored('addon');
-      this.deps.addAddon(file);
-      this.next(true);
+    this.draw();
+  }
+
+  /** The keyboard goes to the stage's heading: what is asked is read first, and Tab goes on to its first control. */
+  focus(): void {
+    this.root.querySelector<HTMLElement>('#fr-q')!.focus({ preventScroll: true });
+  }
+
+  /** Start playing: the panel's choices were on screen, so they stand as they are. */
+  finish(): void {
+    if (!this.asking) for (const c of this.choices) answered(c.id);
+  }
+
+  private draw(): void {
+    this.root.replaceChildren(this.asking ? this.question() : this.panel());
+    snapPixels(this.root);
+  }
+
+  private heading(title: string, text: string): HTMLElement {
+    const q = h('h3', 'fr-q', title);
+    q.id = 'fr-q';
+    q.tabIndex = -1;
+    return h('div', 'fr-ask', q, h('p', 'fr-text', text));
+  }
+
+  private question(): HTMLElement {
+    const ask = ASK.reports;
+    const list = choices(ask.entries, -1, {
+      label: ask.title,
+      onPick: (i) => {
+        const err = setReportsEnabled(i === 0);
+        if (err) console.warn(`the error reports setting is kept for this visit only: ${err}`);
+        answered('reports');
+        this.asking = false;
+        this.draw();
+        this.focus();
+        this.onAnswered();
+      },
     });
-    this.root.append(this.input);
-    this.draw(false);
-  }
-
-  get current(): Step | null {
-    return this.steps[this.index] ?? null;
-  }
-
-  get finished(): boolean {
-    return this.index >= this.steps.length;
-  }
-
-  /** The add-on's file dialog, or why the browser refused it (the question stays, focus on its answer). */
-  private pick(note: HTMLElement): void {
-    if (openFileDialog(this.input)) return;
-    note.textContent = S.rom.dialogRefused;
-    note.hidden = false;
-  }
-
-  private next(focus: boolean): void {
-    this.index++;
-    this.draw(focus);
-    if (this.finished) this.deps.done();
-  }
-
-  private draw(focus: boolean): void {
-    for (const el of [...this.root.children]) if (el !== this.input) el.remove();
-    const step = this.current;
-    const n = this.steps.length;
-    const body = h('div', 'fr-step os-enter');
-    if (!step) {
-      const done = h('div', 'fr-done', icon('check'), h('div', '', h('h2', 'fr-q', S.title.allSet), h('p', 'fr-text', S.title.changeLater)));
-      done.querySelector('h2')!.id = 'fr-q';
-      done.querySelector('h2')!.tabIndex = -1;
-      body.append(done);
-      this.root.append(body);
-      if (focus) done.querySelector('h2')!.focus({ preventScroll: true });
-      snapPixels(this.root);
-      return;
-    }
-    const ask = ASK[step.id];
-    // The count, as numbers and as dots (done, this one, to come).
-    const dots = h('span', 'fr-dots', ...this.steps.map((_, i) => h('i', i < this.index ? 'done' : i === this.index ? 'now' : '')));
-    dots.setAttribute('aria-hidden', 'true');
-    const count = h('p', 'fr-count', h('span', 'os-num', S.title.question(this.index + 1, n)), dots);
-    const title = h('h2', 'fr-q', ask.title);
-    title.id = 'fr-q';
-    const cursor = step.cursor();
-    const note = h('p', 'fr-text fr-note');
-    note.setAttribute('role', 'status');
-    note.hidden = true;
-    const list = choices(ask.entries, cursor, { label: ask.title, onPick: (i) => step.answer(i, this.deps, () => this.pick(note)) && this.next(true) });
     list.classList.add('fr-choices');
-    list.setAttribute('aria-labelledby', title.id);
-    list.removeAttribute('aria-label');
-    list.dataset.question = step.id;
+    list.dataset.question = 'reports';
     const buttons = [...list.querySelectorAll<HTMLButtonElement>('.os-choice')];
     // One cursor: it follows focus and the pointer, and the arrows move it.
     const moveCursor = (b: HTMLButtonElement) => buttons.forEach((x) => x.classList.toggle('is-cursor', x === b));
@@ -213,16 +129,44 @@ export class FirstRun {
       b.addEventListener('focus', () => moveCursor(b));
       b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && moveCursor(b));
     }
-    list.addEventListener('keydown', (e) => {
+    const step = h('div', 'fr-step os-enter', this.heading(ask.title, ask.text), list);
+    step.addEventListener('keydown', (e) => {
+      // From the heading (-1) too: down is the first answer.
       const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
       const to = e.key === 'ArrowDown' ? Math.min(buttons.length - 1, at + 1) : e.key === 'ArrowUp' ? Math.max(0, at - 1) : null;
       if (to === null) return;
       e.preventDefault();
       buttons[to]!.focus();
     });
-    body.append(count, h('div', 'fr-ask', title, h('p', 'fr-text', ask.text)), list, note);
-    this.root.append(body);
-    if (focus) (buttons[cursor] ?? buttons[0])!.focus({ preventScroll: true });
-    snapPixels(this.root);
+    return step;
+  }
+
+  /** The choices with a usual answer; with none open, only that everything can be changed later. */
+  private panel(): HTMLElement {
+    return h('div', 'fr-step os-enter', this.heading(S.title.yourWay, S.title.changeLater), h('div', 'fr-rows', ...this.choices.map((c) => this.choice(c))));
+  }
+
+  private choice(c: Choice): HTMLElement {
+    const ask = ASK[c.id];
+    const control = pick(ask.entries.map((e) => e.label), c.value(), {
+      label: ask.title,
+      onPick: (i) => {
+        const err = c.store(i);
+        if (err) console.warn(`the ${c.id} choice is kept for this visit only: ${err}`);
+        answered(c.id);
+        describe(i, true);
+      },
+    });
+    const r = row(ask.title, '', control);
+    r.dataset.question = c.id;
+    const desc = r.querySelector<HTMLElement>('.desc')!;
+    desc.setAttribute('aria-live', 'polite');
+    // What the choice does; the text speed shows it, typed at that speed.
+    const describe = (i: number, picked: boolean) => {
+      if (c.id === 'textSpeed' && picked) typeText(desc, S.title.speedSample, i);
+      else desc.textContent = ask.entries[i]!.description ?? S.title.speedSample;
+    };
+    describe(c.value(), false);
+    return r;
   }
 }

@@ -192,6 +192,9 @@ export function partyHandlers(r: Runner): Record<string, Handler> {
       return 'continue';
     },
     get_party_mon_held_item_unused: (t, _c, a) => (dest(t, a[0], native('items', mon(val(t, a[1])).heldItem)), 'continue'),
+    // The PC's MAILBOX (decomp Mailbox_CountMail; ScrCmd_1B3 runs it over the field until it closes).
+    count_mail_in_mailbox: (t, _c, a) => (dest(t, a[0], r.state.mailbox.length), 'continue'),
+    scr_cmd_1b3: (_t, c) => r.openApp(c, { app: 'mailbox' }, () => {}),
     delete_party_mon_held_item_unused: (t, _c, a) => ((mon(val(t, a[0])).heldItem = null), 'continue'),
     check_party_has_species: (t, _c, a) => {
       const s = species(val(t, a[1]));

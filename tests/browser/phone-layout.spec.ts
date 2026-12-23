@@ -101,11 +101,23 @@ for (const [name, { size, insets }] of Object.entries(INSETS)) {
         },
         [selector, insets] as const,
       );
-    // The ROM page (no import here): its window stays inside the safe area.
+    // The ROM page (no import here) stays inside the safe area. It is taller than a phone, so it scrolls: its top is clear
+    // of the notch at rest, its foot of the home indicator at the end, its sides always.
     await page.goto('/');
     await page.locator('#picker').waitFor({ state: 'visible' });
     await page.evaluate((ins) => window.openSinnohSafeArea!(ins), insets);
-    expect(await under('.rom-panel'), 'the ROM page').toEqual([]);
+    for (const at of ['top', 'end'] as const) {
+      const out = await page.evaluate(
+        ([at, ins]) => {
+          const rom = document.getElementById('rom')!;
+          rom.scrollTo(0, at === 'top' ? 0 : rom.scrollHeight);
+          const r = document.querySelector('.rom-panel')!.getBoundingClientRect();
+          return { left: r.left - ins.left, right: innerWidth - ins.right - r.right, edge: at === 'top' ? r.top - ins.top : innerHeight - ins.bottom - r.bottom };
+        },
+        [at, insets] as const,
+      );
+      for (const [side, room] of Object.entries(out)) expect(room, `the ROM page at its ${at}: ${side}`).toBeGreaterThanOrEqual(-0.5);
+    }
 
     await page.goto('/?packs=fixture');
     await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
