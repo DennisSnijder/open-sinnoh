@@ -25,6 +25,7 @@ import { canGiveItem, dexOf, itemCount, levelEvolutionTrigger, markCaught, newGa
 import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canUseItemOn, giveHeldItem, giveMailFromPc, giveWrittenMail, isMail, sendMailToPc, stationeryOf, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
+import { monSheet } from './mon-sheet.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import type { MenuKey } from './strings.ts';
 import { bagScreen } from './bag.ts';
@@ -82,7 +83,7 @@ interface Entry {
   run: () => Step;
 }
 
-/** The party panel view of one Pokémon (shared with the PC's party column). */
+/** The party panel view of one Pokémon (shared with the battle's party). */
 export function slotView(ctx: MenuContext, m: Pokemon): NonNullable<PartyView['slots'][number]> {
   return {
     species: m.species,
@@ -98,6 +99,7 @@ export function slotView(ctx: MenuContext, m: Pokemon): NonNullable<PartyView['s
     heldItem: m.heldItem,
     ...(isShiny(m.otId, m.pid) ? { shiny: true as const } : {}),
     ...(m.capsule ? { capsule: true as const } : {}),
+    ...(m.isEgg ? {} : { sheet: monSheet(ctx, m) }),
   };
 }
 

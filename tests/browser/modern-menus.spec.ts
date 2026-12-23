@@ -24,7 +24,8 @@ const menu = (page: Page) => page.locator('[data-screen="start-menu"]');
 const app = (page: Page) => page.evaluate(() => window.openSinnohApp!.game.app());
 
 /** The game on its idle field, with a party and items (wall clock: `?replay` keeps the original menus). */
-async function toField(page: Page, query = ''): Promise<void> {
+/** `byTouch`: no key pressed, so the touch controls stay on. */
+async function toField(page: Page, query = '', byTouch = false): Promise<void> {
   await page.goto(`/?packs=fixture${query}`);
   if (query.includes('replay')) {
     // The bridge: no wall clock, so the intro's message is played through by hand.
@@ -42,7 +43,8 @@ async function toField(page: Page, query = ''): Promise<void> {
     });
   } else {
     await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
-    await page.keyboard.press('KeyZ');
+    if (byTouch) await page.locator('[data-button="a"]').first().tap();
+    else await page.keyboard.press('KeyZ');
     await page.waitForFunction(() => window.openSinnohApp!.game.canSave() && !window.openSinnohApp!.game.scripts.running());
   }
   const state = await page.evaluate(() => window.openSinnohApp!.game.state);
@@ -73,9 +75,10 @@ async function open(page: Page, entry: 'pokemon' | 'bag' | 'options' | 'pokedex'
 }
 
 /** Leaves the open app and the start menu for the field. */
-async function close(page: Page): Promise<void> {
+async function close(page: Page, byTouch = false): Promise<void> {
   await expect(async () => {
-    await page.keyboard.press('Escape');
+    if (byTouch) await page.locator('[data-button="b"]').first().tap();
+    else await page.keyboard.press('Escape');
     await expect(page.locator('[data-screen]')).toHaveCount(0, { timeout: 500 });
   }).toPass();
 }
@@ -91,20 +94,35 @@ async function setStyle(page: Page, value: 'ORIGINAL' | 'MODERN', touch: boolean
   await close(page);
 }
 
-/** One full-bleed screen: nothing past the room, no sideways scroll, every target big enough. */
+/**
+ * One full-bleed screen: nothing past the room, no sideways scroll, every target big enough, nothing under the app's
+ * corner buttons, no line of text cut without an ellipsis; the field shows, dimmed, unless a phone's face covers it
+ * or it is the PC's (its script fades the field out).
+ */
 async function fitsModern(page: Page, min: number): Promise<void> {
   const r = await page.evaluate((min) => {
     const root = document.querySelector<HTMLElement>('.mm')!;
     const box = root.getBoundingClientRect();
-    const stops = [...root.querySelectorAll<HTMLElement>('[data-tap]')].filter((e) => e.offsetParent !== null);
+    const shown = (e: HTMLElement) => e.checkVisibility({ visibilityProperty: true });
+    const stops = [...root.querySelectorAll<HTMLElement>('[data-tap]')].filter(shown);
+    const lines = [...root.querySelectorAll<HTMLElement>('.lab, .os-num, .mm-desc, .t')].filter(shown);
+    const corner = [...document.querySelectorAll<HTMLElement>('.ui-hud button')].filter(shown).map((e) => e.getBoundingClientRect());
+    const under = (e: HTMLElement) => {
+      const b = e.getBoundingClientRect();
+      return corner.some((c) => b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top);
+    };
+    const name = (e: HTMLElement) => e.dataset.tap ?? e.textContent;
+    const alpha = getComputedStyle(document.querySelector('.ui-scrim')!).backgroundColor.match(/\/ ([\d.]+)\)/);
     return {
       scroll: document.scrollingElement!.scrollWidth - innerWidth,
-      out: stops.filter((e) => { const b = e.getBoundingClientRect(); return !e.closest('[data-scrolls], .os-rail') && (b.right > box.right + 0.5 || b.bottom > box.bottom + 0.5); }).map((e) => e.dataset.tap),
-      small: stops.filter((e) => e.getBoundingClientRect().height + 0.5 < min).map((e) => e.dataset.tap),
-      field: getComputedStyle(document.querySelector('.ui-scrim')!).backgroundColor === getComputedStyle(root).backgroundColor,
+      out: stops.filter((e) => { const b = e.getBoundingClientRect(); return !e.closest('[data-scrolls], .os-rail') && (b.right > box.right + 0.5 || b.bottom > box.bottom + 0.5); }).map(name),
+      small: stops.filter((e) => e.getBoundingClientRect().height + 0.5 < min).map(name),
+      under: [...stops, ...lines].filter(under).map(name),
+      cut: lines.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis').map(name),
+      veil: !!alpha && Number(alpha[1]) < 1,
     };
   }, min);
-  expect(r).toEqual({ scroll: 0, out: [], small: [], field: true });
+  expect(r).toEqual({ scroll: 0, out: [], small: [], under: [], cut: [], veil: await page.locator('.mm:not(.mm-pc):is([data-layout="desk"], [data-layout="tall"])').count() > 0 });
 }
 
 test('MENUS: Original by default, Modern from Options, kept across a reload, and replays stay original', async ({ page }, info) => {
@@ -154,6 +172,76 @@ test('MENUS: Original by default, Modern from Options, kept across a reload, and
   expect(errors).toEqual([]);
 });
 
+/** The sizes a menu is laid out for (modern.ts menuLayout), by project; the phone's with its touch controls on. */
+const SIZES: Record<string, [string, number, number][]> = {
+  desktop: [['desk', 1920, 1080], ['desk', 1440, 900], ['desk', 1280, 720], ['desk', 1000, 700], ['tall', 900, 640]],
+  phone: [['phone', 390, 844], ['phone', 375, 667], ['side', 844, 390], ['side', 740, 360], ['tall', 820, 1180]],
+};
+
+test('the Modern menus fit every size: a full party, long names, the corner buttons clear', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const project = info.project.name;
+  const touch = project === 'phone';
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('lantern-nds:menu-style', 'modern'));
+  await skipSetup(page);
+  await toField(page, '', touch);
+  await page.evaluate(() => {
+    const s = window.openSinnohApp!.game.state;
+    while (s.party.length < 6) s.party.push(structuredClone(s.party[s.party.length % 3]!));
+    s.party[1]!.nickname = 'WWWWWWWWWW';
+    s.pokedex.obtained = true;
+    s.pokedex.seen.push('fixture:SPECIES_EMBERKIT' as never, 'fixture:SPECIES_SKYLET' as never);
+    s.pokedex.caught.push('fixture:SPECIES_SKYLET' as never);
+  });
+  const root = page.locator('.mm');
+  const sizes = async (name: string, check?: (layout: string) => Promise<void>) => {
+    for (const [layout, width, height] of SIZES[project]!) {
+      await page.setViewportSize({ width, height });
+      await expect(root).toHaveAttribute('data-layout', layout);
+      await settle(page);
+      await test.step(`${name} ${width}x${height}`, async () => {
+        await fitsModern(page, touch ? 44 : 36);
+        await check?.(layout);
+      });
+      await page.screenshot({ path: `${SHOTS}/${project}-${name}-${width}x${height}.png` });
+    }
+  };
+  await open(page, 'pokemon', touch);
+  if (touch) await expect(page.locator('.ui-layer')).toHaveAttribute('data-controls', 'strip');
+  // All six rows are in view, whole, without scrolling; Emberkit's name is never cut.
+  await sizes('party', async () => {
+    const r = await root.locator('.mm-party-list').evaluate((l) => {
+      const box = l.getBoundingClientRect();
+      const name = l.querySelector('.lab')!;
+      return { rows: [...l.children].filter((e) => { const b = e.getBoundingClientRect(); return b.top >= box.top - 1 && b.bottom <= box.bottom + 1; }).length, faded: l.matches('.more-up, .more-down'), whole: name.scrollWidth <= name.clientWidth + 1 };
+    });
+    expect(r).toEqual({ rows: 6, faded: false, whole: true });
+  });
+  await press(page, root.locator('.mm-slot').first(), touch);
+  await sizes('party-actions', async () => {
+    // Every action is in view, or its region fades where they go on.
+    const last = root.locator('.mm-prompt .os-item').last();
+    if (!(await root.locator('.more-down:has(.mm-prompt), .mm-prompt .more-down').count())) await expect(last).toBeInViewport({ ratio: 1 });
+  });
+  await press(page, root.locator('.mm-prompt .os-item').first(), touch);
+  await sizes('summary', async (layout) => { await expect(root.locator('.mm-sect')).toHaveCount(['desk', 'tall'].includes(layout) ? 5 : 0); });
+  // A page that goes on under a short phone's controls fades there.
+  if (touch) {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect(root.locator('.mm-page.more-down')).toHaveCount(1);
+  }
+  await close(page, touch);
+  await open(page, 'bag', touch);
+  await sizes('bag');
+  await close(page, touch);
+  await open(page, 'pokedex', touch);
+  await sizes('dex');
+  await close(page, touch);
+  expect(errors).toEqual([]);
+});
+
 test('the Modern party: the list, the detail that follows the cursor, actions, keys and taps', async ({ page }, info) => {
   test.setTimeout(120_000);
   const project = info.project.name;
@@ -186,7 +274,12 @@ test('the Modern party: the list, the detail that follows the cursor, actions, k
   }
   await page.keyboard.press('ArrowDown');
   await expect.poll(cursor).toBe(1);
-  await expect(root.locator('.mm-right')).toContainText('Skylet');
+  // At a desk the Pokémon under the cursor is on the stage, with its facts; a phone's rows are the whole screen.
+  if (!touch) {
+    await expect(root.locator('.mm-stage .mm-plate')).toContainText('Skylet');
+    await expect(root.locator('.mm-info .mm-stats dd')).toHaveCount(5);
+    await expect(root.locator('.mm-info .mm-factmove')).toHaveCount(await page.evaluate(() => window.openSinnohApp!.game.state.party[1]!.moves.length));
+  } else await expect(root.locator('.mm-right')).toHaveCount(0);
   await expect(root.locator('.os-item.is-cursor')).toContainText('Skylet');
 
   // A: the action window; Tab stays in it, the list's row keeps the selection.
@@ -239,7 +332,7 @@ test('the Modern bag: pockets, the item under the cursor, actions, the toss coun
   await expect(pockets).toHaveCount(8);
   await expect(root.locator('.os-rail [aria-selected="true"]')).toHaveAttribute('data-tap', 'pocket:0');
   await expect(root.locator('.mm-bagrow')).toContainText(['Lamp Oil']);
-  await expect(root.locator('.mm-right')).toContainText('Lamp Oil');
+  if (!touch) await expect(root.locator('.mm-stage .mm-plate')).toContainText('Lamp Oil');
   await expect(root.locator('.mm-desc')).not.toBeEmpty();
   await settle(page);
   await fitsModern(page, touch ? 44 : 36);
@@ -281,7 +374,7 @@ test('the Modern bag: pockets, the item under the cursor, actions, the toss coun
   expect(errors).toEqual([]);
 });
 
-test('the Modern summary: the Pokémon beside its page, the pager, moves, keys and taps', async ({ page }, info) => {
+test('the Modern summary: the Pokémon beside its pages (one sheet at a desk, a pager on a phone), moves, keys and taps', async ({ page }, info) => {
   test.setTimeout(120_000);
   const project = info.project.name;
   const touch = project === 'phone';
@@ -313,8 +406,12 @@ test('the Modern summary: the Pokémon beside its page, the pager, moves, keys a
   await expect(title).toContainText('Skylet');
   await page.keyboard.press('ArrowUp');
   await expect(title).toContainText('Emberkit');
-  // The pager's arrows and the Pokémon's do the same by touch.
-  await press(page, root.locator('.mm-pagestep').last(), touch);
+  // The pager's arrows and the Pokémon's do the same by touch; on the sheet every page is there and a click opens one.
+  const pages = ['info', 'memo', 'skills', 'moves', 'ribbons'];
+  const turn = (id: string) => press(page, touch ? root.locator('.mm-pagestep').last() : root.locator(`.mm-sect-${id} h3`), touch);
+  await expect(root.locator('.mm-sect')).toHaveCount(touch ? 0 : pages.length);
+  await expect(body).toHaveCount(1);
+  await turn('skills');
   await expect(body).toHaveAttribute('data-page', 'skills');
   await expect(root.locator('.mm-stats .os-hp')).toHaveCount(1);
   await settle(page);
@@ -344,7 +441,17 @@ test('the Modern summary: the Pokémon beside its page, the pager, moves, keys a
   await page.keyboard.press('KeyX');
   await expect.poll(async () => (await view()).moves.cursor).toBe(null);
 
-  await press(page, root.locator('.mm-pagestep').last(), touch);
+  // A move clicked in the sheet from another page opens its page and picks it.
+  if (!touch) {
+    await turn('info');
+    await expect(body).toHaveAttribute('data-page', 'info');
+    await root.locator('.mm-move').first().click();
+    await expect(body).toHaveAttribute('data-page', 'moves');
+    await expect.poll(async () => (await view()).moves.cursor).toBe(0);
+    await page.keyboard.press('KeyX');
+    await expect.poll(async () => (await view()).moves.cursor).toBe(null);
+  }
+  await turn('ribbons');
   await expect(body).toHaveAttribute('data-page', 'ribbons');
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${project}-summary-ribbons.png` });

@@ -726,20 +726,32 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   battle, bag, party, summary, PC, Pokédex, naming, the intro) stays DS-faithful with the ROM's art, font
   and frames. OpenSinnoh's own screens use the OpenSinnoh UI design system, even when opened mid-game.
 - **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
-  by default) swaps a recreated screen for a second drawing of the same app view in the design system: one window, a
-  list and a detail that follows the cursor (the Inspector direction), for the party, bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original
-  drawing. The party and bag a battle opens follow it, like everywhere else: the battle screen itself stays ROM-drawn. The party list
-  is one column over the game's 2-column cursor: the app turns up and down into the presses that reach the next stop.
-  The summary is the Pokémon beside its page under a pager (◀ the page's name ▶): six long page names do not fit tabs on
-  a phone, and left and right turn the page as on the DS. With nothing picked the page holds the focus, so the d-pad and
-  A reach the game. It is not redrawn for the sheen's frame count (CONDITION would replace its buttons every frame).
+  by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,
+  bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original
+  drawing. The party and bag a battle opens follow it, like everywhere else: the battle screen itself stays ROM-drawn.
+  **The stage** (it replaced one capped window with a list and a detail, the Inspector direction, which was mostly empty at
+  a desk and cut on a phone): the menu fills the room over the dimmed field; the list in a window, what is under the
+  cursor large on the open stage, its facts in a window beside it. One of four layouts by the room's size (`modern.ts`
+  `menuLayout`; `modern.css` reads `data-layout`): `desk` (three columns), `tall` (a tablet: the list beside the stage, the
+  facts under it), `side` (a phone on its side: two columns on one full-bleed face) and `phone` (one column). A phone's
+  detail shows only what the list does not: the party has none, the bag's is the description. A list that goes on fades
+  at that edge. The facts are ones the game prints a button away (contracts 0.69.1), computed by the menus, never here.
+  The action window takes the place of the Pokémon's plate; on a phone it is a bottom sheet.
+  The party list is one column over the game's 2-column cursor: the app turns up and down into the presses that reach the
+  next stop. The summary with room is one sheet with every page a section, in the DS's order down its columns: the open
+  page is the section with the cursor, left and right move it, and a tap in another section opens that page first. On a
+  phone it keeps one page at a time under a pager (◀ the page's name ▶): six long page names do not fit tabs there. With
+  nothing picked the open page holds the focus, so the d-pad and A reach the game. It is not redrawn for the sheen's
+  frame count (CONDITION would replace its buttons every frame).
   The PC keeps the game's grid as it is (6 × 5, the header above, the party as one column to its right, as the cursor
   walks them), so the d-pad needs no translation; the party column shows whenever the mode has it, not only while the
   cursor is in it. The game's "pick a box" and "mark it" lines are a line in the detail, not a message box, so the box
   stays in reach.
   The Pokédex list is a plain scrolling list of every row that keeps the cursor's row in the middle, as the DS's wheel
   does; it is redrawn when the cursor moves, not for the wheel's position between rows. AREA, CRY and SIZE show the
-  DS's own screen for the page inside the window (the map, the waveform and the silhouettes are the ROM's pictures).
+  DS's own screen for the page inside the window (the map, the waveform and the silhouettes are the ROM's pictures), at
+  the largest whole number of device pixels that fits. The PC's script fades the field out first, so the design system's dot
+  grid is behind that one.
 - **Every menu app is a DS screen** laid out in DS pixels at a whole unit (`ui/board.ts`), windows at the
   decomp's rects. Menus never scroll internally or clip; only lists the DS scrolls do. On phones a DS
   screen sits on a backdrop of its art's edge colours over the whole view.

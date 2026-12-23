@@ -50,6 +50,9 @@ const errors: string[] = [];
 const itemName = (item: string) => registries.items.get(`platinum:${item}` as Id)!.name;
 const romText = (name: string) => registries.texts.get(`platinum:${name}` as Id)!.text;
 const tap = (target: Locator) => (test.info().project.name === 'phone' ? target.tap() : target.click());
+/** The room's layout (modern.ts menuLayout): a phone's two show one page at a time. */
+const layoutOf = (root: Locator) => root.getAttribute('data-layout');
+const paged = async (root: Locator) => ['phone', 'side'].includes((await layoutOf(root))!);
 const shot = async (name: string) => {
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-${name}.png` });
@@ -110,9 +113,10 @@ test('the party: ROM icons and the front picture, status, HP, held item, ♂ as 
   expect(poison[0]).toBeGreaterThan(0);
   expect(poison[2]).not.toBe(fainted[2]);
   await expect(root.locator('.mm-slot').first().locator('.mm-held')).toHaveCount(1);
-  await expect(root.locator('.mm-right')).toContainText(itemName('ITEM_ORAN_BERRY'));
-  // Phones in portrait dock the detail without the picture.
-  if (await root.locator('.mm-pic').count()) {
+  // A phone's six rows are the whole screen; with room the Pokémon stands beside them with its facts.
+  if ((await layoutOf(root)) !== 'phone') {
+    await expect(root.locator('.mm-info')).toContainText(itemName('ITEM_ORAN_BERRY'));
+    await expect(root.locator('.mm-info .mm-factmove .mm-type canvas')).toHaveCount(4);
     const painted = () => root.locator('.mm-pic canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0));
     await expect.poll(painted).toBe(true);
   }
@@ -131,10 +135,57 @@ test('the bag: ROM item icons, pockets, the description', async () => {
   await tap(root.locator('.os-rail [role="tab"]').nth(1));
   await expect(root.locator('.mm-bagrow')).toHaveCount(2);
   await expect(root.locator('.mm-bagrow').first()).toContainText(itemName('ITEM_POTION'));
-  await expect(root.locator('.mm-right .item-icon')).toHaveCSS('background-image', /url\(/);
+  await expect(root.locator('.mm-bagrow .item-icon').first()).toHaveCSS('background-image', /url\(/);
   await expect(root.locator('.mm-desc')).toContainText(/HP|KP/);
   await shot('bag');
   await closeAll();
+  expect(errors).toEqual([]);
+});
+
+test('Mail: a letter marks its holder, its MAIL menu reads and takes it, and the bag has CHECK', async () => {
+  // A letter the player wrote (services newMail), held by the first Pokémon; one more in the Mail pocket.
+  await page.evaluate(() => {
+    const s = window.openSinnohApp!.game.state;
+    const item = 'platinum:ITEM_AIR_MAIL' as Id;
+    s.party[1]!.heldItem = item;
+    s.party[1]!.mail = { item, writer: { name: s.names.player, id: s.trainerId, gender: s.gender }, icons: [], sentences: [null, null, null] };
+    s.bag.mail = [{ item, count: 1 }];
+  });
+  const letter = itemName('ITEM_AIR_MAIL');
+  await entry('pokemon');
+  const root = page.locator('[data-screen="party"]');
+  const holder = root.locator('.mm-slot').nth(1);
+  await expect(holder.locator('.mm-held [data-icon="mail"]')).toHaveAttribute('aria-label', letter);
+  await expect(root.locator('.mm-slot').first().locator('.mm-held [data-icon="bag"]')).toHaveCount(1);
+  await tap(holder);
+  const actions = root.locator('.mm-prompt .os-item');
+  await expect(actions.filter({ hasText: romText('PartyMenu_Text_Mail') })).toHaveCount(1);
+  if ((await layoutOf(root)) === 'desk') await expect(root.locator('.mm-info')).toContainText(letter);
+  // NIDORAN♂'s sign stays in the question's line.
+  await expect(root.locator('.mm-prompt-line .os-ico[data-icon="male"]').first()).toHaveCSS('display', 'inline-block');
+  await shot('mail-actions');
+  await tap(actions.filter({ hasText: romText('PartyMenu_Text_Mail') }));
+  await expect(actions.filter({ hasText: romText('PartyMenu_Text_MailTake') })).toHaveCount(1);
+  await shot('mail-menu');
+  await tap(actions.filter({ hasText: romText('PartyMenu_Text_MailRead') }));
+  await expect(page.locator('.mail-screen')).toBeVisible();
+  await page.keyboard.press('KeyX');
+  await expect(page.locator('.mail-screen')).toHaveCount(0);
+  await closeAll();
+  await entry('bag');
+  const bag = page.locator('[data-screen="bag"]');
+  await tap(bag.locator('.os-rail [role="tab"]').nth(5));
+  await expect(bag.locator('.mm-bagrow').first()).toContainText(letter);
+  await tap(bag.locator('.mm-bagrow').first());
+  await expect(bag.locator('.mm-prompt .os-item').filter({ hasText: romText('Bag_Text_Check') })).toHaveCount(1);
+  await shot('mail-bag');
+  await closeAll();
+  await page.evaluate(() => {
+    const s = window.openSinnohApp!.game.state;
+    delete s.party[1]!.mail;
+    s.party[1]!.heldItem = null;
+    s.bag.mail = [];
+  });
   expect(errors).toEqual([]);
 });
 
@@ -146,14 +197,14 @@ test('the summary: the ROM front picture, ball, type and ribbon art, its words o
   const body = root.locator('.mm-page');
   await expect(root).toHaveClass(/mm-sum/);
   await expect(root.locator('.mm-ball canvas')).toHaveCount(1);
-  await expect(root.locator('.mm-sumhero .mm-type canvas')).toHaveCount(1);
-  await expect(root.locator('.mm-sumhero')).toContainText(itemName('ITEM_ORAN_BERRY'));
+  await expect(root.locator('.mm-plate .mm-type canvas')).toHaveCount(1);
+  await expect(root.locator('.mm-plate')).toContainText(itemName('ITEM_ORAN_BERRY'));
   await expect(body).toHaveAttribute('data-page', 'info');
-  await expect(root.locator('.mm-pagetitle')).toHaveText(romText('PokemonSummary_Text_PageTitleInfo'));
+  const phone = await paged(root);
+  await expect(root.locator(phone ? '.mm-pagetitle' : '.mm-page .mm-sectname')).toHaveText(romText('PokemonSummary_Text_PageTitleInfo'));
   await shot('summary');
-  const next = root.locator('.mm-pagestep').last();
   for (const id of ['memo', 'skills', 'condition', 'moves', 'ribbons'] as const) {
-    await tap(next);
+    await tap(phone ? root.locator('.mm-pagestep').last() : root.locator(`.mm-sect-${id} h3`));
     await expect(body).toHaveAttribute('data-page', id);
     if (id === 'condition') {
       const words = ['Cool', 'Beauty', 'Cute', 'Smart', 'Tough'].map((w) => romText(`ContestCommon_Text_${w}`));
@@ -192,13 +243,14 @@ test('the Pokédex: the list with the ROM caught mark, an entry, its AREA, CRY a
   await expect(starly).toHaveClass(/is-cursor/);
   await tap(root.locator('[data-tap="open"]'));
   await expect(root).toHaveClass(/mm-dex-entry/);
-  await expect(root.locator('.mm-sumhero .mm-type canvas')).toHaveCount(2);
+  await expect(root.locator('.mm-plate .mm-type canvas')).toHaveCount(2);
   await expect(root.locator('.mm-page .mm-desc')).not.toBeEmpty();
   await shot('dex-entry');
   const body = root.locator('.mm-page');
+  const pager = await paged(root);
   for (const id of ['area', 'cry', 'size']) {
     await expect(async () => {
-      await tap(root.locator('.mm-pagestep').last());
+      await tap(pager ? root.locator('.mm-pagestep').last() : root.locator('.mm-tab').nth(['info', 'area', 'cry', 'size'].indexOf(id)));
       await expect(body).toHaveAttribute('data-page', id, { timeout: 1000 });
     }).toPass();
     await expect(root.locator('.mm-dexboard .dex-board')).toHaveCount(1);
@@ -206,9 +258,9 @@ test('the Pokédex: the list with the ROM caught mark, an entry, its AREA, CRY a
     await shot(`dex-${id}`);
   }
   // Up and down step to the next species the list has seen, as on the DS.
-  const number = await root.locator('.mm-sumhero .mm-lv').textContent();
+  const number = await root.locator('.os-tab .t').textContent();
   await page.keyboard.press('ArrowDown');
-  await expect(root.locator('.mm-sumhero .mm-lv')).not.toHaveText(number!);
+  await expect(root.locator('.os-tab .t')).not.toHaveText(number!);
   await tap(root.locator('.os-foot [data-tap="back"]'));
   await expect(root).toHaveClass(/mm-dex-list/);
   await tap(root.locator('.os-foot [data-tap="search"]'));
@@ -252,7 +304,7 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   await expect(root).toHaveClass(/mm-pc/);
   await expect.poll(() => root.locator('.mm-box .mm-cell.filled .mon-icon-sprite').evaluateAll((e) => e.filter((n) => (n as HTMLElement).style.backgroundImage.startsWith('url(')).length)).toBe(2);
   await expect(root.locator('.mm-boxparty .mm-cell.filled')).toHaveCount(5);
-  await expect(root.locator('.mm-right .mm-type canvas')).toHaveCount(2);
+  await expect(root.locator('.mm-plate .mm-type canvas')).toHaveCount(2);
   await expect(root.locator('.mm-right .mm-marks canvas')).toHaveCount(6);
   await expect(root.locator('.mm-right .mm-marks')).toHaveAttribute('aria-label', /, .*, /);
   if (await root.locator('.mm-right .mm-pic canvas').count()) {

@@ -741,6 +741,21 @@ export interface PartySlotView {
   shiny?: true;
   /** The Ball Capsule marker (decomp PartyMenu_DrawMemberBallSeal, `party/held` cell 2 at the item marker + 8 px). */
   capsule?: true;
+  /** 0.69.1. Its facts for a screen that shows them beside the list (the Modern party); absent for an Egg. */
+  sheet?: MonSheetView;
+}
+
+/**
+ * 0.69.1. A Pokémon's facts as the summary prints them (INFO, SKILLS, BATTLE MOVES), a button away on the DS: its types,
+ * held item, five stats (the nature's raised and lowered marks), ability with its description, and its moves.
+ */
+export interface MonSheetView {
+  types: { id: Id; name: string }[];
+  item: AppField;
+  stats: (AppField & { nature: 'up' | 'down' | null })[];
+  ability: AppField;
+  abilityDescription: string;
+  moves: { move: Id; name: string; type: Id; pp: string }[];
 }
 
 /**
@@ -1035,7 +1050,12 @@ export interface PokedexListView {
   switchLabel: string | null;
   searchLabel: string | null;
   quitLabel: string;
+  /** 0.69.1. The cursor's species as its entry's INFO page prints it; null on an unseen gap. */
+  facts: PokedexFacts | null;
 }
+
+/** 0.69.1. What an entry's INFO page prints ("?" placeholders, no types and no text for a species seen but not caught). */
+export type PokedexFacts = Pick<PokedexEntryView, 'category' | 'types' | 'height' | 'weight' | 'description' | 'footprint'>;
 
 export interface PokedexRow {
   /** null: an unseen gap. */
@@ -1200,9 +1220,9 @@ export interface StorageView {
    * The Pokémon under the cursor (or in hand): name, level, gender; `fields` its nature, item and (0.27.17)
    * ability, none for an Egg; `types` (0.27.17) its type or two (the decomp preview's type1, type2 when
    * different; none for an Egg); `markings` (0.20.0) its six box marks (bit i: circle, triangle, square, heart,
-   * star, diamond).
+   * star, diamond); `sheet` (0.69.1) its facts as the summary prints them, absent for an Egg.
    */
-  preview: { mon: BoxMonView; shiny: boolean; name: string; species: string; level: string; gender: Gender; fields: AppField[]; types: Id[]; markings: number } | null;
+  preview: { mon: BoxMonView; shiny: boolean; name: string; species: string; level: string; gender: Gender; fields: AppField[]; types: Id[]; markings: number; sheet?: MonSheetView } | null;
   /** The Pokémon's or the box's action window. */
   menu: AppMenu | null;
   /**

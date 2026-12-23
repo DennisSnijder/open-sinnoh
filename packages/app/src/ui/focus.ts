@@ -6,16 +6,21 @@ const controls = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(C
 /** Brings the cursor row into view: a list region scrolls itself only (scrollIntoView would also scroll the sheet's clipping ancestors). */
 export function scrollToCursor(root: HTMLElement): void {
   const cursor = root.querySelector<HTMLElement>('.is-cursor');
-  const list = cursor?.closest<HTMLElement>('[data-scrolls]');
-  // A list that keeps its cursor in the middle (the Modern Pokédex, as the DS's wheel).
-  if (cursor && list?.dataset.scrolls === 'center') list.scrollTop += cursor.getBoundingClientRect().top + cursor.offsetHeight / 2 - (list.getBoundingClientRect().top + list.clientHeight / 2);
-  else if (cursor && list) {
-    const pad = parseFloat(getComputedStyle(list).scrollPaddingTop) || 0;
+  let list = cursor?.closest<HTMLElement>('[data-scrolls]');
+  if (!list) cursor?.scrollIntoView({ block: 'nearest' });
+  // A region can stand in another (the Modern summary's ribbons in its sheet): from the inside out.
+  for (; cursor && list; list = list.parentElement!.closest<HTMLElement>('[data-scrolls]')) {
     const l = list.getBoundingClientRect();
     const c = cursor.getBoundingClientRect();
+    if (list.dataset.scrolls === 'center') {
+      // A list that keeps its cursor in the middle (the Modern Pokédex, as the DS's wheel).
+      list.scrollTop += c.top + cursor.offsetHeight / 2 - (l.top + list.clientHeight / 2);
+      continue;
+    }
+    const pad = parseFloat(getComputedStyle(list).scrollPaddingTop) || 0;
     if (c.top < l.top + pad) list.scrollTop -= l.top + pad - c.top;
     else if (c.bottom > l.bottom - pad) list.scrollTop += c.bottom - (l.bottom - pad);
-  } else cursor?.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 /** Covered menu rows cannot receive browser focus while a question, action menu or message waits. */
