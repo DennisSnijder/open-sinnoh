@@ -13,6 +13,7 @@ import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { MORE_SEEDS } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const REPLAY = readFileSync(join(import.meta.dirname, '../rom-replays/svc-dex.replay'), 'utf8');
@@ -100,7 +101,7 @@ describe.skipIf(!romPath)('svc-dex (OPENSINNOH_NDS_ROM)', () => {
     // Both runs check every beat.
     expect(seen).toEqual([...Object.keys(BEATS), ...Object.keys(BEATS)]);
     // Seeds 2 and 3 once more, with the save round trip.
-    for (const seed of [2, 3]) {
+    for (const seed of MORE_SEEDS) {
       const g = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
       const r = await runReplay(gameDriver(g), REPLAY, { registries: g.registries, seed, name: 'svc-dex.replay', repeat: false });
       expect(r.error, `seed ${seed}`).toBeUndefined();

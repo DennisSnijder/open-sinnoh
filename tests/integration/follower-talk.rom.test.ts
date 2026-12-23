@@ -15,6 +15,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { johtoSlice } from '../johto-rom.ts';
 import { romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const HGSS = process.env.OPENSINNOH_HGSS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -29,7 +30,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM || !HGSS)('follower talk with th
   const newGame = (seed: number, options: Partial<DeviceOptions>) =>
     createGame({ packs: [romSlice().pack, hgss], createWorld, createScriptRunner, createApp, createBattle, seed, log: new CountingStubLog(() => {}), device: memoryDevice(options), now: () => '2026-01-01T00:00:00.000Z' });
 
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`sys-follower-talk: twice on seed ${seed}, save round trip`, async () => {
       const game = newGame(seed, { followerTalk: 0 });
       const result = await runReplay(gameDriver(game), read('sys-follower-talk.replay'), { registries: game.registries, seed, name: 'sys-follower-talk.replay', resolve, repeat: true });

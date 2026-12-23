@@ -11,6 +11,7 @@ import { BATTLEGROUND_GYM_LEADERS, BATTLEGROUND_STAT_TRAINERS, BATTLEGROUND_TRAI
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const OPS = ['init_turnback_cave', 'get_random_battleground_trainers', 'activate_regi_ruins_dot', 'check_should_show_ghost', 'pokemon_preview'];
 const v = (game: Game, name: string) => game.state.vars[`platinum:${name}` as Id];
@@ -35,7 +36,7 @@ const FILES = ['sys-turnback-routing', 'sys-turnback-timeout', 'sys-turnback-rel
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('system replays', () => {
   for (const file of FILES)
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
         const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });

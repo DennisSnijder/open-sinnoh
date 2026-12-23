@@ -14,6 +14,7 @@ import { createApp, plainText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -23,7 +24,7 @@ const id = (s: string) => `platinum:${s}` as Id;
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Fly and Teleport (OPENSINNOH_NDS_ROM)', () => {
   for (const name of ['sys-fly', 'sys-teleport'])
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${name}: twice on seed ${seed}, save round trip`, async () => {
         const lines: string[] = [];
         const log = new CountingStubLog((l) => lines.push(l));
@@ -48,7 +49,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Fly and Teleport (OPENSINNOH_N
   }, 120_000);
 
   it('a flight scatters the roamers (FieldSystem_SetFlyFlags → RoamingPokemon_RandomizeAllLocations)', async () => {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of SEEDS) {
       const game = newGame(seed);
       await runReplay(gameDriver(game), 'give badge platinum:BADGE_ID_COBBLE\nparty 0 platinum:SPECIES_STARAPTOR 40 platinum:MOVE_FLY\nset flag platinum:FLAG_FIRST_ARRIVAL_JUBILIFE_CITY true\nwarp platinum:MAP_HEADER_OREBURGH_CITY 303 757 down\nuntil idle\n', { registries: game.registries, seed, name: 'roamer', resolve, repeat: false });
       // The runner's save round trip ends on a fresh load (its fade-in).

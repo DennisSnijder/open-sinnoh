@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { CountingStubLog, gameDriver, runReplay } from '@opensinnoh/game';
 import { ROM } from '../rom.ts';
 import { anchoredDriver, anchoredText, branchParent, chainAnchor, readReplay, storyGame } from './checkpoints-anchors.ts';
+import { SEEDS } from '../soak.ts';
 
-const ALL = [1, 2, 3];
 /** The stand-ins each replay meets, by the seeds that meet them (none listed: none met). */
 const STUBS: Record<string, Record<string, readonly number[]>> = {
   'sys-heatran-lost.replay': {},
@@ -20,7 +20,7 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
 export function describeM6(title: string, files: readonly string[]): void {
   describe.skipIf(!ROM)(`${title} (OPENSINNOH_NDS_ROM)`, () => {
     for (const file of files)
-      for (const seed of ALL)
+      for (const seed of SEEDS)
         it(`${file}: twice on seed ${seed}, save round trip`, async () => {
           const log = new CountingStubLog(() => {});
           const game = storyGame(seed, log);

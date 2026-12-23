@@ -16,6 +16,7 @@ import { runTicks } from '../../packages/app/src/loop.ts';
 import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { MORE_SEEDS } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -236,7 +237,7 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
       const result = await play(name, 1, true);
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
-      for (const seed of [2, 3]) {
+      for (const seed of MORE_SEEDS) {
         const r = await play(name, seed, false);
         expect(r.error, `seed ${seed}`).toBeUndefined();
         expect(r.roundTrip, `seed ${seed}`).toBe('identical');

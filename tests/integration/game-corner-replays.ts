@@ -14,9 +14,10 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { hasSlotMachines, romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 export function gameCornerReplay(file: string, needsSlots = false): void {
-  for (const seed of [1, 2, 3]) {
+  for (const seed of SEEDS) {
     it(`${file}: twice on seed ${seed}, save round trip`, async (ctx) => {
       if (needsSlots && !hasSlotMachines()) return ctx.skip('this build has no slot machines');
       const { pack } = romSlice();

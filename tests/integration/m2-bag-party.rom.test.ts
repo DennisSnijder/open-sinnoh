@@ -14,14 +14,15 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
 
 /** Replays and their seeds (m2-run's first try fails and its second escapes on seed 4 only). */
-const REPLAYS: [string, number[]][] = [
-  ['m2-catch-202.replay', [1, 2, 3]],
+const REPLAYS: [string, readonly number[]][] = [
+  ['m2-catch-202.replay', SEEDS],
   ['m2-bag.replay', [1, 2]],
   ['m2-switch.replay', [1, 2]],
   ['m2-learn-move.replay', [1]],

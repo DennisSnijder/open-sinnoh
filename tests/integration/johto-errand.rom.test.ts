@@ -14,6 +14,7 @@ import type { Game } from '@opensinnoh/game';
 import { levelledTrainer } from '@opensinnoh/contracts';
 import { johtoGame, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
+import { SEEDS } from '../soak.ts';
 
 /** The stubs on J2's path: J1's (see johto-trip.rom.test.ts), none on the story's path. */
 const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
@@ -35,7 +36,7 @@ function asJ1(game: Game, story: 1 | 2) {
 }
 
 describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)", () => {
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`j2-errand: twice on seed ${seed}, with save round trips`, async () => {
       const { game, result, started } = await playJohto('j2-errand.replay', seed, true);
       console.log(`j2-errand seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
@@ -60,7 +61,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
       expect(said).not.toContain('Soren');
     }, 600_000);
 
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`j2-rival-lost: the rival battle lost heals the party and goes on, seed ${seed}`, async () => {
       const { game, result } = await playJohto('j2-rival-lost.replay', seed, true);
       expect(result.error).toBeUndefined();

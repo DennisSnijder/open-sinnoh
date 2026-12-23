@@ -16,14 +16,15 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
 const P = (n: string) => `platinum:${n}` as Id;
 
-const REPLAYS: [string, number[]][] = [
-  ['m2-evolve.replay', [1, 2, 3]],
-  ['m2-evolve-cancel.replay', [1, 2, 3]],
+const REPLAYS: [string, readonly number[]][] = [
+  ['m2-evolve.replay', SEEDS],
+  ['m2-evolve-cancel.replay', SEEDS],
   ['svc-evolve-stone.replay', [1]],
   ['svc-rare-candy.replay', [1]],
 ];

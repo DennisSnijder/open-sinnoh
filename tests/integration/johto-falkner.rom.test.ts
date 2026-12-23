@@ -16,6 +16,7 @@ import type { Id } from '@opensinnoh/core';
 import type { Game } from '@opensinnoh/game';
 import { johtoGame, playedFrom, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
+import { SEEDS } from '../soak.ts';
 
 /** The stubs on J3's path: J1's (see johto-trip.rom.test.ts), and `door:no-clip`, Violet Gym's door (its texture animation is not imported: it opens at once, with its sound). */
 const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'door:no-clip'];
@@ -50,7 +51,7 @@ function openCard(game: Game): Extract<AppView, { app: 'trainer-card' }> {
 const card = (game: Game) => game.app() as Extract<AppView, { app: 'trainer-card' }>;
 
 describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENSINNOH_NDS_ROM, OPENSINNOH_HGSS_ROM)', () => {
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`j3-falkner: twice on seed ${seed}, with save round trips`, async () => {
       const { game, result, started } = await playJohto('j3-falkner.replay', seed, true);
       console.log(`j3-falkner seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}`);
@@ -74,7 +75,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
       expect(card(game).extra!.open).toBe(false);
     }, 600_000);
 
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`j3-hatch: the Togepi Egg hatches in the party, seed ${seed}`, async () => {
       const { game, result } = await playJohto('j3-hatch.replay', seed, true);
       expect(result.error).toBeUndefined();
@@ -89,7 +90,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
       expect(after.state.bag.items).toContainEqual({ item: 'platinum:ITEM_EVERSTONE', count: 1 });
     }, 600_000);
 
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`j3-blackout: a battle lost on Route 32 returns to its Pokémon Center, seed ${seed}`, async () => {
       const { game, result } = await playJohto('j3-blackout.replay', seed, true);
       expect(result.error).toBeUndefined();

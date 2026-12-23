@@ -11,6 +11,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const FILE = 'sys-game-records.replay';
 const newGame = (seed: number) =>
@@ -37,7 +38,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('game records (OPENSINNOH_NDS_R
     // The two new rows are the Masterpiece (type 17) and the Chandelier (type 19, the replay buys it from the last row).
   }, 120_000);
 
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`${FILE}: twice on seed ${seed}, save round trip`, async () => {
       const game = newGame(seed);
       const result = await runReplay(gameDriver(game), readReplay(FILE), { name: FILE, registries: game.registries, resolve: resolveReplay, seed, repeat: true });

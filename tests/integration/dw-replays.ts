@@ -16,6 +16,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { ROM, romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 export function dwReplays(title: string, names: readonly string[]): void {
   describe.skipIf(!ROM)(`Distortion World replays: ${title} (OPENSINNOH_NDS_ROM)`, () => {
@@ -26,7 +27,7 @@ export function dwReplays(title: string, names: readonly string[]): void {
     const newGame = (seed: number) => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
 
     for (const name of names) {
-      for (const seed of [1, 2, 3]) {
+      for (const seed of SEEDS) {
         it(`${name} passes twice from seed ${seed} and round-trips its save`, async () => {
           const game = newGame(seed);
           const file = `${name}.replay`;

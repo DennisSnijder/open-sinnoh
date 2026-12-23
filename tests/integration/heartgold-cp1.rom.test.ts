@@ -12,6 +12,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const replay = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-cp1.replay'), 'utf8');
 
@@ -26,7 +27,7 @@ const replay = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-cp1.re
 const STUBS = ['duplicate-local-id', 'game-records:none'];
 
 describe.skipIf(!HGSS_ROM)('HeartGold checkpoint 1 (OPENSINNOH_HGSS_ROM)', () => {
-  it.each([1, 2, 3])('hg-cp1.replay passes, twice from seed %i, and round-trips its save', async (seed) => {
+  it.each(SEEDS)('hg-cp1.replay passes, twice from seed %i, and round-trips its save', async (seed) => {
     const { pack } = hgssSlice();
     const log = new CountingStubLog(() => {});
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });

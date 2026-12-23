@@ -91,6 +91,9 @@ export async function prepareRomCache(options: { full?: boolean } = {}): Promise
   writeAtomic(join(dir, 'key.json'), stamp);
   // Older keys are dead weight (tens of MB each).
   for (const other of readdirSync(ROOT)) if (join(ROOT, other) !== dir) rmSync(join(ROOT, other), { recursive: true, force: true });
+  // The story's saves (tests/integration/anchor-key.ts `anchorDir`) outlive a change of the importer's sources, not of its version.
+  const story = join(ROOT, '../story');
+  if (existsSync(story)) for (const other of readdirSync(story)) if (!dir.startsWith(join(ROOT, `${other}-`))) rmSync(join(story, other), { recursive: true, force: true });
   process.env[ENV] = dir;
 }
 
@@ -105,7 +108,7 @@ function cacheDir(): string {
   return dir;
 }
 
-/** The prepared cache directory (chain anchors keep their saves under it: checkpoints-anchors.ts). */
+/** The prepared cache directory (the chain anchors' directory is named after it: anchor-key.ts). */
 export const romCacheDir = (): string => cacheDir();
 
 /** The ROM's SHA-1 (hex), as the cache key has it. */

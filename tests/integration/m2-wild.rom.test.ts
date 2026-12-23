@@ -13,6 +13,7 @@ import { CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay, type
 import { romPacks, romSlice } from '../rom.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { SEEDS } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -40,7 +41,7 @@ describe.skipIf(!romPath)('a wild battle on Route 201 (OPENSINNOH_NDS_ROM)', () 
     expect(registries.textBanks.get('platinum:TEXT_BANK_MOVES_USED_IN_BATTLE')!.messages).toHaveLength(468 * 3);
   });
 
-  for (const seed of [1, 2, 3]) {
+  for (const seed of SEEDS) {
     it(`m2-wild-201.replay wins a wild battle, twice from seed ${seed}, with save round trips`, async () => {
       const log = new CountingStubLog(() => {});
       const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });

@@ -14,6 +14,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld, dailyMarshSpecies } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const OPS = ['start_end_safari_game', 'get_current_safari_game_caught_num', 'init_great_marsh_tram', 'move_great_marsh_tram', 'check_great_marsh_tram_location', 'start_great_marsh_lookout'];
 
@@ -54,7 +55,7 @@ const FILES = ['sys-safari-retire', 'sys-safari-steps', 'sys-safari-battle', 'sy
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Great Marsh and the Safari Game', () => {
   for (const file of FILES)
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
         const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });

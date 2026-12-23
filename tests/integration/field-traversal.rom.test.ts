@@ -15,6 +15,7 @@ import { MapGrid } from '../../packages/world/src/tiles.ts';
 import { walkLines } from '../../tools/replays/path.ts';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 /** Decomp TRAINER_DEFEATED_FLAGS_START. */
 const TRAINER_FLAGS_START = 0x550;
@@ -105,7 +106,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('field traversal (OPENSINNOH_ND
   }, 300_000);
 
   for (const file of ['sys-load-heights-bridges', 'sys-load-heights-bike-bridge', 'sys-load-heights-hall-of-origin'])
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
         const game = newGame(seed);
         const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });

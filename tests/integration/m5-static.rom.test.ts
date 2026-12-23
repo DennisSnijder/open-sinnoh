@@ -22,6 +22,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const resolve: ReplayResolver = (file, base) => {
@@ -40,7 +41,7 @@ describe.skipIf(!ROM)('static and legendary battles, roamers (OPENSINNOH_NDS_ROM
     createGame({ packs, createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
 
   for (const file of ['sys-static-drifloon.replay', 'sys-static-lake-trio.replay', 'sys-static-azelf-early.replay']) {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of SEEDS) {
       it(`${file} passes twice from seed ${seed} and round-trips its save`, async () => {
         const game = newGame(seed);
         const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, resolve });

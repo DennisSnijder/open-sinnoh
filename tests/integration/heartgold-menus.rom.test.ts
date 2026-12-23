@@ -14,6 +14,7 @@ import { createApp, menuTextNames } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const hg = (s: string) => `heartgold:${s}` as Id;
 const services = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-h4-services.replay'), 'utf8');
@@ -129,7 +130,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     expect([...new Set(stubs.map((l) => l.slice(0, l.indexOf(':', l.indexOf(':') + 1))))]).toEqual(['[stub] menus:pokegear']);
   });
 
-  it.each([1, 2, 3])('hg-h4-services.replay: uses a Potion, heals, deposits into the PC and buys, twice from seed %i, with a save round trip', async (seed) => {
+  it.each(SEEDS)('hg-h4-services.replay: uses a Potion, heals, deposits into the PC and buys, twice from seed %i, with a save round trip', async (seed) => {
     const { pack } = hgssSlice();
     const log = new CountingStubLog(() => {});
     const game = createGame({ packs: [pack], createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });

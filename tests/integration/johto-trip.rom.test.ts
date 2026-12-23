@@ -19,6 +19,7 @@ import { levelledTrainer } from '@opensinnoh/contracts';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
 import { johtoGame, johtoPacks, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
+import { SEEDS } from '../soak.ts';
 
 /**
  * The stubs on J1's path (docs/research/johto-expansion.md, J1 as built), each a HeartGold command logged once and
@@ -45,7 +46,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
 
   const newGame = johtoGame;
 
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`j1-trip: twice on seed ${seed}, with save round trips`, async () => {
       const { game, result, battles, started } = await playJohto('j1-trip.replay', seed, true);
       console.log(`j1-trip seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}; battles ${JSON.stringify(battles.map((b) => b.levels))}`);
@@ -67,7 +68,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
       for (const seq of ['hgss:SEQ_GS_VS_NORAPOKE', 'hgss:SEQ_GS_VS_TRAINER', 'hgss:SEQ_GS_EYE_J_SHOUNEN', 'hgss:SEQ_GS_T_WAKABA', 'hgss:SEQ_GS_R_1_29', 'hgss:SEQ_GS_C_YOSHINO']) expect(started, seq).toContain(seq);
     }, 600_000);
 
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`j1-blackout: a blackout on Route 30 returns to Cherrygrove's Pokémon Center, seed ${seed}`, async () => {
       const { game, result } = await playJohto('j1-blackout.replay', seed, true);
       expect(result.error).toBeUndefined();

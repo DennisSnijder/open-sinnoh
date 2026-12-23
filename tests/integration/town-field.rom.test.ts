@@ -13,6 +13,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const ng = () => (romSlice().pack.registries.newGame as unknown as NewGame[])[0]!;
 const newGame = (seed = 1) => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
@@ -148,7 +149,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('town field commands (OPENSINNO
     expect(game.world.view().actors[0]!.sprite).not.toBe(seeker);
   });
 
-  for (const file of ['sys-vs-seeker']) for (const seed of [1, 2, 3]) {
+  for (const file of ['sys-vs-seeker']) for (const seed of SEEDS) {
     it(`${file}: twice on seed ${seed}, save round trip`, async () => {
       const game = newGame(seed);
       const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true });

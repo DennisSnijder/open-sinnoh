@@ -11,9 +11,10 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 export function frontierReplay(file: string): void {
-  for (const seed of [1, 2, 3]) {
+  for (const seed of SEEDS) {
     it(`${file}: twice on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
       const log = new CountingStubLog(() => {});

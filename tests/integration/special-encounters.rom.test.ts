@@ -15,6 +15,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 /** The ops and logs: none may be a stub any more. */
 const OPS = ['get_honey_tree_status', 'slather_honey_tree', 'start_honey_tree_battle', 'stop_honey_tree_shaking', 'enable_swarms', 'get_swarm_map_and_species', 'add_trophy_garden_mon', 'get_trophy_garden_slot1_species', 'field:item-use', 'poketch:trainer-counter', 'poketch:berries'];
@@ -72,7 +73,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('special encounters (OPENSINNOH
   });
 
   for (const file of SPECIAL_ENCOUNTER_REPLAYS)
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
         const game = newGame(seed, log);
@@ -83,7 +84,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('special encounters (OPENSINNOH
         expect([...log.counts.keys()].filter((k) => OPS.some((op) => k.includes(op)))).toEqual([]);
       }, 300_000);
 
-  for (const seed of [1, 2, 3]) {
+  for (const seed of SEEDS) {
     it(`the Trophy Garden's Pokémon of the day in slots 6–7 (seed ${seed}, twice, round trip)`, async () => {
       const probe = newGame(seed);
       const first = await runReplay(gameDriver(probe), readReplay('parts/trophy-garden-office.replay'), { name: 'parts/trophy-garden-office.replay', registries: probe.registries, resolve: resolveReplay, seed });

@@ -12,6 +12,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 export const SIDE_REPLAYS = ['sys-trade-abra', 'sys-trade-chatot', 'sys-tutor-shards', 'sys-relearner', 'sys-move-deleter', 'sys-berries', 'sys-berries-bag'];
 
@@ -48,7 +49,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('side systems (OPENSINNOH_NDS_R
     expect(species.get('platinum:SPECIES_ROTOM')!.forms!.find((f) => f.form === 1)!.tutorMoves).toContain('platinum:MOVE_TRICK');
   });
 
-  for (const file of SIDE_REPLAYS) for (const seed of [1, 2, 3]) {
+  for (const file of SIDE_REPLAYS) for (const seed of SEEDS) {
     it(`${file}: twice on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
       const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });

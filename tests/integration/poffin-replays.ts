@@ -10,9 +10,10 @@ import { createBattle, createContestMoveAnimation } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 export function poffinReplay(file: string): void {
-  for (const seed of [1, 2, 3]) {
+  for (const seed of SEEDS) {
     it(`${file}: twice on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
       const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, createContestAnimation: createContestMoveAnimation, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });

@@ -16,6 +16,7 @@ import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { MORE_SEEDS } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -94,7 +95,7 @@ describe.skipIf(!romPath)('daycare and egg replays (OPENSINNOH_NDS_ROM)', () => 
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
       expect(checked.length).toBeGreaterThan(0);
-      for (const seed of [2, 3]) {
+      for (const seed of MORE_SEEDS) {
         const r = (await play(name, seed, false)).result;
         expect(r.error, `seed ${seed}`).toBeUndefined();
         expect(r.roundTrip, `seed ${seed}`).toBe('identical');

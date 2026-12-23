@@ -13,6 +13,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -30,7 +31,7 @@ const REPLAYS: [string, Partial<DeviceOptions>][] = [
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Q1: party field moves and the repeat-Repel prompt (OPENSINNOH_NDS_ROM)', () => {
   for (const [name, options] of REPLAYS)
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${name}: twice on seed ${seed}, save round trip`, async () => {
         const lines: string[] = [];
         const log = new CountingStubLog((l) => lines.push(l));

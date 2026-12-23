@@ -16,6 +16,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -23,7 +24,7 @@ const p = (name: string) => `platinum:${name}` as Id;
 
 describe.skipIf(!ROM)('Spear Pillar battles: types 19 and 75, the two-alive check (OPENSINNOH_NDS_ROM)', () => {
   for (const file of ['m5-spear-pillar-barry.replay', 'm5-spear-pillar-one-alive.replay'])
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${file} passes twice from seed ${seed} and round-trips its save`, async () => {
         const log = new CountingStubLog(() => {});
         const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });

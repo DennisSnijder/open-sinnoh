@@ -6,11 +6,12 @@ import { createBattle } from '@opensinnoh/battle';
 import { romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { m5cSystemPack } from './m5c-systems.ts';
+import { SEEDS } from '../soak.ts';
 
 const files = ['sys-gym-sunyshore', 'sys-hq-warp-panels', 'sys-hq-warp-panel-lab', 'sys-hq-containment', 'sys-spear-pillar-chain'];
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('system replays', () => {
   for (const file of files)
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
         const game = createGame({
           packs: [m5cSystemPack(romSlice().pack)],

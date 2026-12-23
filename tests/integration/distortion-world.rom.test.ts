@@ -13,6 +13,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const R = (room: string) => `platinum:MAP_HEADER_DISTORTION_WORLD_${room}`;
 
@@ -146,7 +147,7 @@ describe.skipIf(!ROM)('Distortion World supports, jumps and elevators (OPENSINNO
   const newGame = (seed: number) => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
 
   for (const [name, text] of Object.entries(REPLAYS)) {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of SEEDS) {
       it(`${name} passes twice from seed ${seed} and round-trips its save`, async () => {
         const game = newGame(seed);
         const result = await runReplay(gameDriver(game), text, { registries: game.registries, seed, name });

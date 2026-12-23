@@ -15,6 +15,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { MORE_SEEDS, SEEDS } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -40,7 +41,7 @@ export function describeServicesM3a(group: 0 | 1): void {
       // The same replay with no Repel steps and, in place of its asserts, a wild encounter met on the way.
       const without = `${text.replace(/^set state repel 100\n/m, '').replace(/^\+0 assert (battles wild 0|state repel \d+)\n/gm, '')}+0 assert state battles[0].kind "wild"\n`;
       expect(without.split('\n').filter((l) => !l.startsWith('#')).join('\n')).not.toMatch(/repel|assert battles/);
-      for (const seed of [1, 2, 3]) {
+      for (const seed of SEEDS) {
         const log = new CountingStubLog(() => {});
         const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
         const r = await runReplay(gameDriver(game), without, { registries: game.registries, seed, name: 'svc-repel (no Repel)', repeat: false });
@@ -54,7 +55,7 @@ export function describeServicesM3a(group: 0 | 1): void {
         const result = await play(name, 1, true);
         expect(result.error).toBeUndefined();
         expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
-        for (const seed of [2, 3]) {
+        for (const seed of MORE_SEEDS) {
           const r = await play(name, seed, false);
           expect(r.error, `seed ${seed}`).toBeUndefined();
           expect(r.roundTrip, `seed ${seed}`).toBe('identical');

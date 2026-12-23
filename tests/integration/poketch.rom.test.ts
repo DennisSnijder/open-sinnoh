@@ -13,6 +13,7 @@ import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const REPLAY = readFileSync(join(import.meta.dirname, '../rom-replays/svc-poketch.replay'), 'utf8');
@@ -44,7 +45,7 @@ describe.skipIf(!romPath)('svc-poketch (OPENSINNOH_NDS_ROM)', () => {
     ({ pack } = romSlice());
   }, 60_000);
 
-  it.each([1, 2, 3])('svc-poketch.replay passes twice from seed %i with a save round trip; every beat shows what it should', async (seed) => {
+  it.each(SEEDS)('svc-poketch.replay passes twice from seed %i with a save round trip; every beat shows what it should', async (seed) => {
     const log = new CountingStubLog(() => {});
     const game: Game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createApp, createPoketch, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
     const seen: string[] = [];

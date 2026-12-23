@@ -17,6 +17,7 @@ import { romPacks, romSlice } from '../rom.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { NEEDS, SYS_REPLAYS, readReplay, resolveReplay, type ProbeContext } from '../rom-replays/sys-replays.ts';
+import { MORE_SEEDS, SEEDS } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
@@ -108,7 +109,7 @@ export function describeSystemReplays(group: number): void {
       it.skipIf(waits.length > 0)(`${r.file}${waits.length ? ` (pending: ${waits.join('; ')})` : ''} passes twice from seed 1 with a round trip, and on seeds 2–3`, async () => {
         if (r.wild === 'record') {
           const counts: number[] = [];
-          for (const seed of [1, 2, 3]) {
+          for (const seed of SEEDS) {
             const result = await play(r.file, seed, false, '\n+0 assert battles wild 999999\n');
             counts.push(Number(/got (\d+)/.exec(result.error ?? '')?.[1]));
           }
@@ -118,7 +119,7 @@ export function describeSystemReplays(group: number): void {
         const first = await play(r.file, 1, true, wild(1));
         expect(first.error).toBeUndefined();
         expect(first).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
-        for (const seed of [2, 3]) {
+        for (const seed of MORE_SEEDS) {
           const result = await play(r.file, seed, false, wild(seed));
           expect(result.error, `seed ${seed}`).toBeUndefined();
         }

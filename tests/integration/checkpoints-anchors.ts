@@ -1,32 +1,34 @@
 /**
- * Chain anchors: a story chunk's prefix (opening → cp4 for the first chunk) is played once
- * per seed and its end saved, cached in the ROM test cache (tests/rom.ts) under `anchors/`. The chunk's
- * replays then start from that save instead of replaying the whole story again.
+ * Chain anchors: the save at each story replay's end, per seed, kept in `.opensinnoh-cache/story/` (anchor-key.ts). A
+ * chunk's replays start from the save before them instead of replaying the whole story.
  *
- * - The key is every replay text in the prefix (its `from` chain), the import key (the cache directory:
- *   ROM SHA-1, IMPORTER_VERSION, importer sources) and a hash of the engine's sources (the headless packages and their runtime dependencies,
- *   the harness and lockfile, tests left out), so any change that can move the prefix's end rebuilds it.
+ * - An anchor is keyed by the ROM, the importer's version and every replay text of its chain, not by the engine: after
+ *   an engine change the story tests (story.ts) still play every replay at once, each from the save it has, and compare
+ *   each end with the next anchor. When every end is its anchor, the chain from a new game is proved for this engine
+ *   (each replay starts exactly where the one before it ends) without playing it in order. An end that moved replaces
+ *   its anchor.
+ * - An anchor this game cannot take as its own (another save schema or pack version) is played again.
  * - A chunk replay's first line is `from <prefix>`, then `+0 reload` (save → load) before any input:
  *   played from scratch it is the prefix, a save and a load; played from the anchor it is a load of the
- *   same save (both lines left out). Both runs are the same ticks from there (the anchor proof in
- *   checkpoints-m5a.ts compares their end states).
+ *   same save (both lines left out). Both runs are the same ticks from there (the soak's chain, story.ts, compares them).
  * - What a save does not hold is not in the anchor: the battle log (a chunk asserts its own battles, never
  *   counts since the new game) and the replay modes (`wild`, `evolve`: a chunk sets its own).
- * - Concurrent test files build an anchor once: a lock file, the others wait for it.
+ * - Concurrent test files build a missing anchor once: a lock file, the others wait for it.
  */
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { parseReplay, type PackData } from '@opensinnoh/core';
 import type { GameState } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game, type ReplayDriver, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, runReplay, SAVE_SCHEMA_VERSION, type Game, type ReplayDriver, type ReplayResolver } from '@opensinnoh/game';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romCacheDir, romPacks, romSlice } from '../rom.ts';
-import { anchorFile, chainOf, M5A, M5B, M5C, M6, readReplay, REPLAYS, type Chunk } from './anchor-key.ts';
+import { anchorFile, chainOf, engineKey, M5A, M5B, M5C, M6, readAnchor, readReplay, REPLAYS, type Anchor, type Chunk } from './anchor-key.ts';
 
-export { chainOf, M5A, M5B, M5C, M6, readReplay, REPLAYS, type Chunk };
+export { chainOf, engineKey, M5A, M5B, M5C, M6, readReplay, REPLAYS, type Chunk };
 
 // Checkpoint games only read the pack. Freeze it once per worker so a mutation fails at its source;
 // each createGame still validates the pack and builds fresh registries and mutable game state.
@@ -71,18 +73,18 @@ export function branchParent(file: string): string | undefined {
 }
 
 /**
- * Plays `prefix` on `seed` (once, no determinism run) and returns the save at its end. A chunk replay (one
+ * Plays `prefix` on `seed` (once, no determinism run) from `start` (null: a new game) and returns the save at its end. A chunk replay (one
  * that starts `from <parent>` and `+0 reload`) plays from its parent's anchor, so a chunk's anchors are
  * built one checkpoint at a time; so does a replay that stages its start with setup lines after `from <parent>`
  * (a constructed start); any other prefix plays from a new game.
  */
-export async function playPrefix(prefix: string, seed: number): Promise<string> {
+async function playPrefix(prefix: string, seed: number, start: string | null): Promise<string> {
   const game = storyGame(seed);
   const resolve: ReplayResolver = (file) => ({ name: file, text: readReplay(file) });
   // The runner's round trip saves the end (and loads it back, which starts the map's fade-in): keep that save.
   const parent = branchParent(prefix);
   const base = gameDriver(game);
-  const driver = parent ? anchoredDriver(base, await chainAnchor(parent, seed)) : base;
+  const driver = start === null ? base : anchoredDriver(base, start);
   const text = parent ? anchoredText(prefix, parent) : readReplay(prefix);
   let saved: string | undefined;
   const result = await runReplay({ ...driver, save: () => (saved = base.save() as string) }, text, { registries: game.registries, seed, name: prefix, repeat: false, resolve });
@@ -100,31 +102,67 @@ const pidAlive = (pid: number) => {
   }
 };
 
-/** The save at the end of `prefix` on `seed`: from the cache, or played now (and cached). */
+export const saveHash = (save: string): string => createHash('sha1').update(save).digest('hex');
+
+/** Whether this game takes the anchor's save as its own: its save schema and pack versions. */
+function current(anchor: Anchor): boolean {
+  const { state } = JSON.parse(anchor.save) as { state: GameState };
+  const packs = romPacks(storyPack()).filter((p) => !p.manifest.cosmetic).map((p) => `${p.manifest.id}@${p.manifest.version}`).sort();
+  return state.schemaVersion === SAVE_SCHEMA_VERSION && JSON.stringify(state.packs.map((p) => `${p.id}@${p.version}`).sort()) === JSON.stringify(packs);
+}
+
+/** The stored anchor of `prefix` on `seed`, or null when there is none this game can start from. */
+export function storedAnchor(prefix: string, seed: number): Anchor | null {
+  const path = anchorPath(prefix, seed);
+  if (!existsSync(path)) return null;
+  const anchor = readAnchor(path);
+  return current(anchor) ? anchor : null;
+}
+
+/** Stores `save` as the end of `prefix` on `seed`, in place of any older one (also of an older text of its chain). */
+export function storeAnchor(prefix: string, seed: number, start: string | null, save: string): void {
+  const path = anchorPath(prefix, seed);
+  const dir = dirname(path);
+  mkdirSync(dir, { recursive: true });
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ engine: engineKey(), start: start === null ? null : saveHash(start), save } satisfies Anchor));
+  renameSync(tmp, path);
+  const name = basename(path);
+  const own = name.slice(0, name.lastIndexOf('-') + 1);
+  for (const f of readdirSync(dir)) if (f !== name && f.startsWith(own) && /^[0-9a-f]{16}\.json$/.test(f.slice(own.length))) rmSync(join(dir, f), { force: true });
+}
+
+/** The save at the end of `prefix` on `seed`: the stored one, or played now (and stored). */
 export async function chainAnchor(prefix: string, seed: number): Promise<string> {
   const path = anchorPath(prefix, seed);
-  mkdirSync(join(path, '..'), { recursive: true });
+  mkdirSync(dirname(path), { recursive: true });
   const lock = `${path}.lock`;
   for (;;) {
-    if (existsSync(path)) return readFileSync(path, 'utf8');
+    const stored = storedAnchor(prefix, seed);
+    if (stored) return stored.save;
     let fd: number;
     try {
       fd = openSync(lock, 'wx');
     } catch {
       // Another worker builds it; take over only when that process is gone.
-      const holder = Number(readFileSync(lock, 'utf8') || 0);
+      let holder: number;
+      try {
+        holder = Number(readFileSync(lock, 'utf8') || 0);
+      } catch {
+        continue; // Released between the two calls.
+      }
       if (holder && !pidAlive(holder)) rmSync(lock, { force: true });
-      await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, 100));
       continue;
     }
     writeFileSync(fd, String(process.pid));
     closeSync(fd);
     try {
       const t0 = Date.now();
-      const save = await playPrefix(prefix, seed);
-      const tmp = `${path}.${process.pid}.tmp`;
-      writeFileSync(tmp, save);
-      renameSync(tmp, path);
+      const parent = branchParent(prefix);
+      const start = parent ? await chainAnchor(parent, seed) : null;
+      const save = await playPrefix(prefix, seed, start);
+      storeAnchor(prefix, seed, start, save);
       console.log(`anchor ${prefix} seed ${seed}: played in ${Date.now() - t0} ms → ${path}`);
       return save;
     } finally {

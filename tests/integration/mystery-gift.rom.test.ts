@@ -15,6 +15,7 @@ import { DEFAULT_CLOCK, type Button } from '@opensinnoh/core';
 import { audioTrace, fixtureAudio } from '../fixtures/audio.ts';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const REPLAYS = ['sys-mystery-gift-unlock', 'sys-mystery-gift-receive', 'sys-mystery-gift-regigigas'];
 
@@ -27,7 +28,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
   });
 
   for (const file of REPLAYS)
-    for (const seed of [1, 2, 3])
+    for (const seed of SEEDS)
       it(`${file}: twice on seed ${seed}, save round trip`, async () => {
         const { pack } = romSlice();
         const log = new CountingStubLog(() => {});

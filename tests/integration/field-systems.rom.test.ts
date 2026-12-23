@@ -7,6 +7,7 @@ import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('field items and daily events (OPENSINNOH_NDS_ROM)', () => {
   it('imports the Feebas tiles on Mt. Coronet B1F only (MapHeader_HasFeebasTiles)', () => {
@@ -18,7 +19,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('field items and daily events (
     expect(tiles.length).toBeGreaterThanOrEqual(4);
     expect(Math.floor(tiles.length / 4)).toBeLessThan(256);
   });
-  for (const file of ['sys-vs-seeker', 'sys-fishing', 'sys-escape-rope', 'sys-escape-rope-north', 'svc-daily-events']) for (const seed of [1, 2, 3]) {
+  for (const file of ['sys-vs-seeker', 'sys-fishing', 'sys-escape-rope', 'sys-escape-rope-north', 'svc-daily-events']) for (const seed of SEEDS) {
     it(`${file}: twice on seed ${seed}, save round trip`, async () => {
       const { pack } = romSlice();
       const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
