@@ -1,15 +1,15 @@
 /**
- * The Modern summary (modern.ts): the Pokémon beside its page. Left, the front picture, name, level, status, types,
- * held item and ball; right, the page (INFO, TRAINER MEMO, SKILLS, CONDITION, BATTLE MOVES, RIBBONS) under a pager.
- * The same `SummaryView`, modes and taps as summary.ts: left and right turn the page, up and down change the Pokémon,
- * A picks a move or ribbon. On a phone the Pokémon is a row over the page.
+ * The Modern summary (modern.ts): the Pokémon on the stage, and its pages. With room (a desk, a tablet) the pages are one
+ * sheet, every one a section, in the DS's order down the columns; the open page is the section with the cursor. On a phone
+ * there is one page at a time under a pager. The same `SummaryView`, modes and taps as summary.ts: left and right go to
+ * the next page, up and down change the Pokémon, A picks a move or ribbon of the open page.
  */
-import { genderMark, h, hpBar, icon } from '@opensinnoh/ui';
-import type { SummaryView } from '@opensinnoh/contracts';
+import { cursorMark, genderMark, h, hpBar, icon } from '@opensinnoh/ui';
+import type { SummaryPageId, SummaryView } from '@opensinnoh/contracts';
 import { ICON_ANIM, hpColor } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
-import { fields, footButton, gameText, item, line, prompts, screen, tapButton, typeMark } from './modern.ts';
-import { FRONT_SCALE, statusMark } from './modern-party.ts';
+import { bandScale, fields, footButton, frameOf, gameText, item, line, moveParts, plate, prompts, screen, scrolls, stageScale, statRows, tapButton, typeMark, type Frame } from './modern.ts';
+import { DOT_SCALE, FRONT_PX, statusMark } from './modern-party.ts';
 import { baseText, levelMark } from './strings.ts';
 import { S } from '../strings/index.ts';
 
@@ -21,39 +21,32 @@ const RIBBONS_PER_ROW = 4;
 /** The sheen's most sparkles (decomp MAX_SHEEN_SPRITES). */
 const SHEEN_MAX = 12;
 
-/**
- * The front picture's whole scale (80 DS px a side): on a phone the height of the name's three lines, on a big screen
- * three times, between them twice.
- */
-export function pictureScale(d: DrawContext): number {
-  const room = d.size ?? { width: innerWidth, height: innerHeight };
-  if (d.compact || room.height < 480) return 1;
-  return room.height >= 700 && room.width >= 1000 ? 3 : FRONT_SCALE;
-}
+/** A sheet this wide has three columns, a narrower one two. */
+const THREE_COLUMNS = 860;
 
-function hero(d: DrawContext, v: SummaryView, steps: HTMLElement[]): HTMLElement {
+/** The Pokémon on the stage: its picture between the steps to its neighbours, and the plate with what every page shares. */
+function hero(d: DrawContext, v: SummaryView, f: Frame, steps: HTMLElement[]): Node[] {
   const m = v.mon;
-  const pic = d.art.pokemonFront(m.species, m.form, m.shiny, m.gender === 'female', pictureScale(d), m.egg);
+  const small = f.layout === 'phone' || f.layout === 'side';
+  const pic = d.art.pokemonFront(m.species, m.form, m.shiny, m.gender === 'female', small ? 1 : f.layout === 'tall' ? bandScale(d) : stageScale(f, FRONT_PX), m.egg);
   const ballName = d.registries.items.get(m.ball)?.name;
-  const ballArt = d.art.sheet('summary/balls') ? d.art.cells('summary/balls', [m.ball.slice(m.ball.indexOf(':') + 1)], FRONT_SCALE) : null;
+  const ballArt = d.art.sheet('summary/balls') ? d.art.cells('summary/balls', [m.ball.slice(m.ball.indexOf(':') + 1)], DOT_SCALE) : null;
   const ball = ballArt ? h('span', 'mm-ball', ballArt) : null;
   if (ball && ballName) {
     ball.setAttribute('role', 'img');
     ball.setAttribute('aria-label', ballName);
   }
   const named = m.gender === 'none' || /[♂♀]/.test(m.name) ? null : genderMark(m.gender);
-  return h(
-    'div',
-    'mm-hero mm-sumhero',
-    h('div', 'mm-picrow', h('span', 'mm-pic', pic ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg)), steps.length ? h('div', 'mm-monsteps', ...steps) : null),
-    h(
-      'div',
-      'mm-id',
-      h('div', 'mm-nl', ball, line('lab', m.name), named),
-      h('div', 'mm-nl mm-wrap', m.egg ? null : h('span', 'os-num mm-lv', `${levelMark(d.registries)}${m.level}`), statusMark(d, m.status, m.egg), ...v.info.types.map((t) => typeMark(d, t.id, t.name))),
+  const level = m.egg ? null : h('span', 'os-num mm-lv', `${levelMark(d.registries)}${m.level}`);
+  return [
+    h('span', 'mm-pic', pic ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg)),
+    steps.length ? h('div', 'mm-monsteps', ...steps) : null,
+    // A phone's title bar has the name.
+    plate([ball, small ? null : line('lab', m.name), named, level].filter((n) => n !== null), [
+      h('div', 'mm-nl mm-wrap', ...v.info.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg)),
       fields([m.item], 'mm-helditem'),
-    ),
-  );
+    ]),
+  ].filter((n) => n !== null);
 }
 
 /** The page's name with the previous and next page beside it (the tabs of the DS); one page: the name alone. */
@@ -83,8 +76,7 @@ function skills(d: DrawContext, v: SummaryView): Node[] {
   const s = v.skills;
   const stats = !s.values || s.values.mode === 'stats';
   const hp = stats ? [hpBar(s.hpNow, s.hpMax, BAND[hpColor(s.hpNow, s.hpMax)])] : s.hp.value;
-  const nature = (n: 'up' | 'down' | null) => (n ? h('span', `mm-nature ${n}`, icon(n, 16, n === 'up' ? S.modern.natureUp : S.modern.natureDown)) : null);
-  const rows = [{ label: s.hp.label, value: hp }, ...s.stats.map((st) => ({ label: [...gameText(st.label), ...[nature(st.nature)].filter((n): n is HTMLElement => !!n)], value: [h('span', 'os-num', st.value)] }))];
+  const rows = [{ label: s.hp.label, value: hp }, ...statRows(s.stats)];
   return [
     fields(rows, 'mm-stats'),
     fields([{ label: s.ability.label, value: s.ability.value }]),
@@ -112,7 +104,8 @@ function graph(d: DrawContext, v: SummaryView): SVGSVGElement {
   };
   poly([0, 1, 2, 3, 4].map((i) => corner(i, 70)).join(' '), 'rim');
   poly([0, 1, 2, 3, 4].map((i) => corner(i, 35)).join(' '), 'mid');
-  const step = k.graph / 4;
+  // Beside the other sections it stands drawn; it grows on its own page and for a Poffin.
+  const step = v.page === 'condition' ? k.graph / 4 : 1;
   poly(k.values.map((to, i) => corner(i, 6 + (64 * (k.from[i]! + (to - k.from[i]!) * step)) / 255)).join(' '), 'value');
   const words = CONDITIONS.map((w) => baseText(d.registries, w));
   svg.setAttribute('role', 'img');
@@ -136,14 +129,13 @@ function condition(d: DrawContext, v: SummaryView): Node[] {
 
 function moves(d: DrawContext, v: SummaryView): Node[] {
   const m = v.moves;
-  const pp = baseText(d.registries, 'PokemonSummary_Text_LabelPp');
   const rows: HTMLElement[] = m.rows.map((r, i) => {
-    const b = item(d, `move:${i}`, [line('lab', r.name), typeMark(d, r.type, d.registries.types.get(r.type)?.name ?? ''), h('span', 'os-num mm-pp', `${pp} ${r.pp}`)], `mm-move${r.isNew ? ' is-new' : ''}${m.swapping === i ? ' is-moving' : ''}`, m.cursor === i);
+    const b = item(d, `move:${i}`, moveParts(d, r), `mm-move${r.isNew ? ' is-new' : ''}${m.swapping === i ? ' is-moving' : ''}`, m.cursor === i);
     b.dataset.move = r.move;
     return b;
   });
   // Empty slots (decomp PrintMoveNameAndPP with MOVE_NONE): the name and "--", nothing to pick.
-  for (let i = m.rows.length; i < 4; i++) rows.push(h('div', 'mm-move mm-move-empty', h('span'), line('lab', m.empty.name), h('span'), h('span', 'os-num mm-pp', m.empty.pp)));
+  for (let i = m.rows.length; i < 4; i++) rows.push(h('div', 'mm-move mm-move-empty', h('span'), h('span'), line('lab', m.empty.name), h('span', 'os-num mm-pp', m.empty.pp)));
   const list = h('div', 'os-list mm-moves', ...rows);
   const out: Node[] = [list];
   const dt = m.detail;
@@ -171,13 +163,13 @@ function ribbons(d: DrawContext, v: SummaryView): Node[] {
   );
   grid.style.setProperty('--per-row', String(RIBBONS_PER_ROW));
   const out: Node[] = [fields([r.count])];
-  if (r.list.length) out.push(grid);
+  if (r.list.length) out.push(scrolls(h('div', 'mm-ribbonbox', grid)));
   if (r.detail) out.push(h('div', 'mm-movedetail', h('div', 'mm-nl', line('lab', r.detail.name), h('span', 'os-num', r.detail.index)), h('p', 'mm-desc', ...gameText(r.detail.description))));
   return out;
 }
 
-function page(d: DrawContext, v: SummaryView): Node[] {
-  switch (v.page) {
+function page(d: DrawContext, v: SummaryView, id: SummaryPageId): Node[] {
+  switch (id) {
     case 'info':
       return info(d, v);
     case 'memo':
@@ -199,18 +191,62 @@ function page(d: DrawContext, v: SummaryView): Node[] {
  */
 export const summaryDrawn = (v: SummaryView): SummaryView => ({ ...v, condition: { ...v.condition, sheenFrame: 0 } });
 
+/** Marks the open page's element: with nothing picked in it, it holds the cursor, so the d-pad and A go to the game from it. */
+function openPage(v: SummaryView, e: HTMLElement, label: string): HTMLElement {
+  const choosing = v.moves.cursor !== null || v.ribbons.cursor !== null;
+  e.classList.add('mm-page');
+  e.classList.toggle('is-cursor', !choosing && !v.condition.prompt);
+  e.tabIndex = 0;
+  e.dataset.page = v.page;
+  e.setAttribute('role', 'region');
+  e.setAttribute('aria-label', label);
+  return e;
+}
+
+/** The sheet's sections by column, in the DS's page order down the columns; the forget-a-move question needs only the moves and the stats. */
+function sheetColumns(v: SummaryView, wide: boolean): SummaryPageId[][] {
+  if (v.mode === 'teach') return [['moves'], ['skills']];
+  const has = (id: SummaryPageId) => v.pages.some((p) => p.id === id);
+  const columns: SummaryPageId[][] = wide ? [['info', 'memo'], ['skills', 'condition'], ['moves', 'ribbons']] : [['info', 'memo', 'skills'], ['condition', 'moves', 'ribbons']];
+  return columns.map((c) => c.filter(has)).filter((c) => c.length);
+}
+
+/** Every page as a section. A tap in one opens its page first, so what it hits there answers as on that page. */
+function sheet(d: DrawContext, v: SummaryView, wide: boolean): HTMLElement {
+  const section = (id: SummaryPageId) => {
+    const label = v.pages.find((p) => p.id === id)!.label;
+    const open = v.page === id;
+    const turns = v.mode === 'view' && v.pages.length > 1;
+    const name = turns ? h('button', 'mm-sectname', cursorMark(), line('lab', label)) : h('span', 'mm-sectname', line('lab', label));
+    if (name instanceof HTMLButtonElement) name.type = 'button';
+    const e = h('section', `mm-sect mm-sect-${id}`, h('h3', '', name), ...page(d, v, id));
+    if (turns) name.dataset.tap = `page:${id}`;
+    if (turns && !open) e.addEventListener('click', () => d.tap(`page:${id}`), { capture: true });
+    return open ? openPage(v, e, label) : e;
+  };
+  const columns = sheetColumns(v, wide);
+  const e = scrolls(h('div', 'mm-sheetpages', ...columns.map((c) => h('div', 'mm-sheetcol', ...c.map(section)))));
+  e.style.setProperty('--cols', String(columns.length));
+  return e;
+}
+
 export function modernSummary(d: DrawContext, v: SummaryView): HTMLElement {
+  const f = frameOf(d, { desk: 0.7, tall: 1, side: 0.6, info: false, max: 1600 });
   const choosing = v.moves.cursor !== null || v.ribbons.cursor !== null;
   // The DS's hint is the A button's word (INFO, SWITCH, CANCEL) but for the forget-a-move question, which is a sentence.
-  const hint = v.mode === 'teach' ? v.moves.hint : '';
-  // With nothing picked, the page holds the cursor: the d-pad and A go to the game from it.
-  const body = h('div', `mm-page${!choosing && !v.condition.prompt ? ' is-cursor' : ''}`, ...page(d, v));
-  body.tabIndex = 0;
-  body.dataset.scrolls = '';
-  body.dataset.page = v.page;
-  body.setAttribute('role', 'region');
-  body.setAttribute('aria-label', v.pages.find((p) => p.id === v.page)!.label);
-  const right = [pager(d, v), hint ? h('p', 'mm-prompt-line', ...gameText(hint)) : null, body].filter((n): n is HTMLElement => !!n);
+  const hint = v.mode === 'teach' ? h('p', 'mm-prompt-line', ...gameText(v.moves.hint)) : null;
+  const paged = f.layout === 'phone' || f.layout === 'side';
+  const main = paged ? [pager(d, v), hint, openPage(v, scrolls(h('div', '', ...page(d, v, v.page))), v.pages.find((p) => p.id === v.page)!.label)] : [hint, sheet(d, v, f.main >= THREE_COLUMNS)];
   const steps = (v.mode === 'view' || v.mode === 'feed') && !choosing ? [tapButton(d, 'prev', [icon('up')], 'os-btn icon', S.aria.previousMon), tapButton(d, 'next', [icon('down')], 'os-btn icon', S.aria.nextMon)] : [];
-  return screen(`mm-sum mm-sum-${v.mode}`, v.mon.name, 'team', 'party', [hero(d, v, steps)], right, [footButton(d, 'back', S.ui.back, false)], prompts(d, { message: v.message, yesNo: null }));
+  return screen({
+    className: `mm-sum mm-sum-${v.mode}`,
+    title: v.mon.name,
+    tone: 'team',
+    icon: 'party',
+    frame: f,
+    main: main.filter((n) => n !== null),
+    foot: [footButton(d, 'back', S.ui.back, false)],
+    stage: hero(d, v, f, steps),
+    extras: prompts(d, { message: v.message, yesNo: null }),
+  });
 }

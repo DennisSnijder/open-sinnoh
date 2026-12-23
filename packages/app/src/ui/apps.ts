@@ -39,7 +39,7 @@ import { modernParty } from './modern-party.ts';
 import { modernDex } from './modern-dex.ts';
 import { modernStorage } from './modern-storage.ts';
 import { modernSummary } from './modern-summary.ts';
-import { footButton, screen } from './modern.ts';
+import { footButton, frameOf, screen } from './modern.ts';
 import { summary } from './summary.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { bgPicture } from './sprites.ts';
@@ -292,7 +292,7 @@ function pokegear(d: DrawContext, v: PokegearView): HTMLElement {
 }
 
 function modernPokegear(d: DrawContext, v: PokegearView): HTMLElement {
-  return screen('mm-pokegear', v.title, 'system', 'clock', [el('p', 'mm-empty', S.modern.pokegearSoon)], [], [footButton(d, 'back', S.ui.back, true)], []);
+  return screen({ className: 'mm-pokegear', title: v.title, tone: 'system', icon: 'clock', frame: frameOf(d), main: [el('p', 'mm-empty', S.modern.pokegearSoon)], foot: [footButton(d, 'back', S.ui.back, true)] });
 }
 
 function save(d: DrawContext, v: SaveView): HTMLElement {

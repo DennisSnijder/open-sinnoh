@@ -36,6 +36,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.67.2 (views only; same schema v24): facts for menus that show them beside their list (the Modern menus), all of
+  which the game prints a button away. `MonSheetView` (types, held item, stats with the nature's marks, ability, moves)
+  as `PartySlotView.sheet?` and `StorageView.preview.sheet?` (absent for an Egg); `PokedexListView.facts`, the cursor's
+  species as its entry's INFO page prints it (`PokedexFacts`).
 - 0.67.1 (merge: 0.66.1 and the Platinum polish below on Johto J2's 0.67.0; same schema v24): `BattleResult.defeated` (the foes that fainted, for the game record the TV's
   ranking machine shows); a ranking machine's ranking uses `ScriptView.floorWindow`.
 - 0.67.0 (on 0.66.0; same schema v24, an optional field): Johto J2 (docs/research/johto-expansion.md).

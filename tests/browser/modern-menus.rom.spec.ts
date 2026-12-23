@@ -110,9 +110,10 @@ test('the party: ROM icons and the front picture, status, HP, held item, ♂ as 
   expect(poison[0]).toBeGreaterThan(0);
   expect(poison[2]).not.toBe(fainted[2]);
   await expect(root.locator('.mm-slot').first().locator('.mm-held')).toHaveCount(1);
-  await expect(root.locator('.mm-right')).toContainText(itemName('ITEM_ORAN_BERRY'));
-  // Phones in portrait dock the detail without the picture.
-  if (await root.locator('.mm-pic').count()) {
+  // A phone's six rows are the whole screen; with room the Pokémon stands beside them with its facts.
+  if (test.info().project.name !== 'phone') {
+    await expect(root.locator('.mm-info')).toContainText(itemName('ITEM_ORAN_BERRY'));
+    await expect(root.locator('.mm-info .mm-factmove .mm-type canvas')).toHaveCount(4);
     const painted = () => root.locator('.mm-pic canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0));
     await expect.poll(painted).toBe(true);
   }
@@ -131,7 +132,7 @@ test('the bag: ROM item icons, pockets, the description', async () => {
   await tap(root.locator('.os-rail [role="tab"]').nth(1));
   await expect(root.locator('.mm-bagrow')).toHaveCount(2);
   await expect(root.locator('.mm-bagrow').first()).toContainText(itemName('ITEM_POTION'));
-  await expect(root.locator('.mm-right .item-icon')).toHaveCSS('background-image', /url\(/);
+  await expect(root.locator('.mm-bagrow .item-icon').first()).toHaveCSS('background-image', /url\(/);
   await expect(root.locator('.mm-desc')).toContainText(/HP|KP/);
   await shot('bag');
   await closeAll();
@@ -146,14 +147,14 @@ test('the summary: the ROM front picture, ball, type and ribbon art, its words o
   const body = root.locator('.mm-page');
   await expect(root).toHaveClass(/mm-sum/);
   await expect(root.locator('.mm-ball canvas')).toHaveCount(1);
-  await expect(root.locator('.mm-sumhero .mm-type canvas')).toHaveCount(1);
-  await expect(root.locator('.mm-sumhero')).toContainText(itemName('ITEM_ORAN_BERRY'));
+  await expect(root.locator('.mm-plate .mm-type canvas')).toHaveCount(1);
+  await expect(root.locator('.mm-plate')).toContainText(itemName('ITEM_ORAN_BERRY'));
   await expect(body).toHaveAttribute('data-page', 'info');
-  await expect(root.locator('.mm-pagetitle')).toHaveText(romText('PokemonSummary_Text_PageTitleInfo'));
+  const phone = test.info().project.name === 'phone';
+  await expect(root.locator(phone ? '.mm-pagetitle' : '.mm-page .mm-sectname')).toHaveText(romText('PokemonSummary_Text_PageTitleInfo'));
   await shot('summary');
-  const next = root.locator('.mm-pagestep').last();
   for (const id of ['memo', 'skills', 'condition', 'moves', 'ribbons'] as const) {
-    await tap(next);
+    await tap(phone ? root.locator('.mm-pagestep').last() : root.locator(`.mm-sect-${id} h3`));
     await expect(body).toHaveAttribute('data-page', id);
     if (id === 'condition') {
       const words = ['Cool', 'Beauty', 'Cute', 'Smart', 'Tough'].map((w) => romText(`ContestCommon_Text_${w}`));
@@ -192,13 +193,13 @@ test('the Pokédex: the list with the ROM caught mark, an entry, its AREA, CRY a
   await expect(starly).toHaveClass(/is-cursor/);
   await tap(root.locator('[data-tap="open"]'));
   await expect(root).toHaveClass(/mm-dex-entry/);
-  await expect(root.locator('.mm-sumhero .mm-type canvas')).toHaveCount(2);
+  await expect(root.locator('.mm-plate .mm-type canvas')).toHaveCount(2);
   await expect(root.locator('.mm-page .mm-desc')).not.toBeEmpty();
   await shot('dex-entry');
   const body = root.locator('.mm-page');
   for (const id of ['area', 'cry', 'size']) {
     await expect(async () => {
-      await tap(root.locator('.mm-pagestep').last());
+      await tap(test.info().project.name === 'phone' ? root.locator('.mm-pagestep').last() : root.locator('.mm-tab').nth(['info', 'area', 'cry', 'size'].indexOf(id)));
       await expect(body).toHaveAttribute('data-page', id, { timeout: 1000 });
     }).toPass();
     await expect(root.locator('.mm-dexboard .dex-board')).toHaveCount(1);
@@ -206,9 +207,9 @@ test('the Pokédex: the list with the ROM caught mark, an entry, its AREA, CRY a
     await shot(`dex-${id}`);
   }
   // Up and down step to the next species the list has seen, as on the DS.
-  const number = await root.locator('.mm-sumhero .mm-lv').textContent();
+  const number = await root.locator('.os-tab .t').textContent();
   await page.keyboard.press('ArrowDown');
-  await expect(root.locator('.mm-sumhero .mm-lv')).not.toHaveText(number!);
+  await expect(root.locator('.os-tab .t')).not.toHaveText(number!);
   await tap(root.locator('.os-foot [data-tap="back"]'));
   await expect(root).toHaveClass(/mm-dex-list/);
   await tap(root.locator('.os-foot [data-tap="search"]'));

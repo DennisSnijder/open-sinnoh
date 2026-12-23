@@ -279,6 +279,28 @@ describe('Pokédex entry (decomp infomain.c, ov21_021E29DC.c)', () => {
     expect(list(app).rows[list(app).cursor]!.species).toBe(EMBERKIT);
   });
 
+  it('the list carries the cursor\'s species as its entry prints it: known, seen only, and none on a gap', () => {
+    const app = openDex(fresh([EMBERKIT], [MOSSGROVE]));
+    // The wheel turns to a tapped row over a few frames.
+    const select = (i: number) => {
+      tap(app, `row:${i}`);
+      for (let n = 0; n < 30; n++) app.step({ held: [], pressed: [], touch: null });
+    };
+    const of = (species: Id) => {
+      select(list(app).rows.findIndex((r) => r.species === species));
+      const facts = list(app).facts!;
+      press(app, 'a');
+      const { category, types, height, weight, description, footprint } = entry(app);
+      press(app, 'b');
+      expect(facts).toEqual({ category, types, height, weight, description, footprint });
+      return facts;
+    };
+    expect(of(MOSSGROVE)).toMatchObject({ category: 'Grove kind', height: { value: '3 ft 3 in' } });
+    expect(of(EMBERKIT)).toMatchObject({ category: '????? kind', types: [], description: '' });
+    select(list(app).rows.findIndex((r) => !r.species));
+    expect(list(app).facts).toBeNull();
+  });
+
   it('touch selects a row; a second tap opens only a seen row', () => {
     const app = openDex(fresh([DRIPLING], [MOSSLET]));
     tap(app, 'row:1');

@@ -1,23 +1,22 @@
 /**
  * The Modern Pokédex (modern.ts). The list: every row of the view (number, name, the caught mark), the cursor's row
- * kept in the middle as the DS's wheel keeps it, and the species under it beside the list (tap the picture, or the row
- * again, to open it). An entry: the Pokémon on the left (picture, category, types, height, weight, footprint), its page
- * on the right under a pager; AREA, CRY and SIZE are the DS's own screens (dex.ts `dexPageBoard`) in the window. The
+ * kept in the middle as the DS's wheel keeps it, and the species under it on the stage (tap it, or the row again, to open
+ * it) over its entry's facts. An entry: the Pokémon on the stage, its page in the window under its tabs (a pager on
+ * a phone); AREA, CRY and SIZE are the DS's own screens (dex.ts `dexPageBoard`) in the window, as large as fits. The
  * search: a row per filter, ◀ value ▶. The same `PokedexView`, taps and keys as dex.ts.
  */
 import { h, icon } from '@opensinnoh/ui';
-import type { PokedexEntryView, PokedexListView, PokedexSearchView, PokedexView } from '@opensinnoh/contracts';
+import type { PokedexEntryView, PokedexFacts, PokedexListView, PokedexSearchView, PokedexView } from '@opensinnoh/contracts';
 import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { dexPageBoard } from './dex.ts';
-import { fields, footButton, gameText, item, line, screen, tapButton, typeMark } from './modern.ts';
-import { FRONT_SCALE } from './modern-party.ts';
-import { pictureScale } from './modern-summary.ts';
+import { bandScale, fields, footButton, frameOf, gameText, item, line, plate, promptLine, roomOf, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
+import { DOT_SCALE, FRONT_PX } from './modern-party.ts';
 import { animCell } from './sprites.ts';
 import { S } from '../strings/index.ts';
 
 /** The caught mark (`pokedex/body_shapes` animation 1, a ball) at a whole scale; null without the art. */
-function caughtMark(d: DrawContext, scale = FRONT_SCALE): HTMLElement | null {
+function caughtMark(d: DrawContext, scale = DOT_SCALE): HTMLElement | null {
   const cell = animCell(d, 'pokedex/body_shapes', 1);
   if (cell === null) return null;
   const mark = h('span', 'mm-caught', d.art.cells('pokedex/body_shapes', [cell], scale)!);
@@ -31,33 +30,74 @@ function picture(d: DrawContext, species: PokedexListView['rows'][number]['speci
   return h('span', 'mm-pic', d.art.pokemonFront(species, form, false, female, scale, false) ?? d.art.pokemonIcon(species, form, ICON_ANIM.hpMax, false));
 }
 
+/** The stage's picture scale; a phone's band has room for one and a half (whole device pixels: art.ts rounds). */
+const picScale = (f: Frame) => (f.layout === 'phone' ? 1.5 : f.layout === 'side' ? 1 : stageScale(f, FRONT_PX));
+
+const typeMarks = (d: DrawContext, types: PokedexFacts['types']) => (types.length ? h('div', 'mm-nl mm-wrap', ...types.map((t) => typeMark(d, t, d.registries.types.get(t)?.name ?? ''))) : null);
+
+/** The footprint (16 × 16), two dots a DS px: its shape masks the theme's ink. */
+function footprint(d: DrawContext, ref: NonNullable<PokedexFacts['footprint']>): HTMLElement {
+  const print = h('span', 'mm-foot');
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 16;
+  print.setAttribute('aria-hidden', 'true');
+  print.style.visibility = 'hidden';
+  void d.art.image(ref).then((img) => {
+    c.getContext('2d')!.drawImage(img, 0, 0);
+    print.style.maskImage = `url(${c.toDataURL()})`;
+    print.style.visibility = '';
+  });
+  return print;
+}
+
+/** The INFO page's facts under the name: height, weight and the footprint, then the text. */
+const infoFacts = (d: DrawContext, x: PokedexFacts): Node[] =>
+  [h('div', 'mm-nl mm-dexsize', fields([x.height, x.weight]), x.footprint ? footprint(d, x.footprint) : null), x.description ? h('p', 'mm-desc mm-dextext', ...gameText(x.description)) : null].filter((n) => n !== null);
+
 function list(d: DrawContext, v: PokedexListView): HTMLElement {
   const rows = v.rows.map((r, i) => {
     const b = item(d, `row:${i}`, [h('span', 'os-num mm-dexno', r.number), line(`lab${r.species ? '' : ' off'}`, r.name), r.caught ? (caughtMark(d, 1) ?? h('span')) : h('span')], 'mm-dexrow', i === v.cursor);
     if (r.species) b.dataset.species = r.species;
     return b;
   });
-  const l = h('div', 'os-list mm-list mm-dexlist', ...rows);
   // The DS's wheel keeps the cursor's row in the middle (focus.ts scrollToCursor).
-  l.dataset.scrolls = 'center';
+  const l = scrolls(h('div', 'os-list mm-list mm-dexlist', ...rows), 'center');
   l.setAttribute('aria-label', v.title);
   return l;
 }
 
-function listDetail(d: DrawContext, v: PokedexListView): Node[] {
-  const r = v.rows[v.cursor];
-  if (!r) return [];
-  const pic = picture(d, r.species, r.form, false, pictureScale(d));
-  const open = r.species ? tapButton(d, 'open', [pic], 'mm-dexopen', r.name) : pic;
-  return [h('div', 'mm-hero mm-sumhero', h('div', 'mm-picrow', open), h('div', 'mm-id', h('div', 'mm-nl', line('lab', r.name), r.caught ? caughtMark(d) : null), h('span', 'os-num mm-lv', r.number)))];
-}
-
 function drawList(d: DrawContext, v: PokedexListView): HTMLElement {
+  const f = frameOf(d, { tall: 0.5, info: false, min: 400, max: 480 });
   const counts = v.counts.map((c) => h('span', 'os-num mm-count', ...gameText(`${c.label} ${c.value}`)));
   const one = (s: string) => h('span', 'mm-actlab', ...gameText(s.replace(/\s*\n\s*/g, ' ')));
-  const actions = [v.searchLabel ? tapButton(d, 'search', [icon('search'), one(v.searchLabel)]) : null, v.switchLabel ? tapButton(d, 'switch', [icon('sort'), one(v.switchLabel)]) : null].filter((n): n is HTMLButtonElement => !!n);
-  const root = screen(`mm-dex mm-dex-list${v.national ? ' national' : ''}`, v.title, 'world', 'dex', [list(d, v)], listDetail(d, v), [...actions, footButton(d, 'quit', v.quitLabel, false)], [], counts);
-  return root;
+  const buttons = [v.searchLabel ? tapButton(d, 'search', [icon('search'), one(v.searchLabel)]) : null, v.switchLabel ? tapButton(d, 'switch', [icon('sort'), one(v.switchLabel)]) : null].filter((n) => n !== null);
+  const r = v.rows[v.cursor];
+  // The title bar of a phone's side is half as wide: the counts stand under the species.
+  const under = f.layout === 'side' ? [h('div', 'mm-dexcounts', fields(v.counts))] : [];
+  const pic = r ? picture(d, r.species, r.form, false, picScale(f)) : null;
+  return screen({
+    className: `mm-dex mm-dex-list${v.national ? ' national' : ''}`,
+    title: v.title,
+    tone: 'world',
+    icon: 'dex',
+    end: f.layout === 'side' ? [] : counts,
+    frame: f,
+    main: [list(d, v)],
+    foot: [...buttons, footButton(d, 'quit', v.quitLabel, false)],
+    stage: r && pic ? [r.species ? tapButton(d, 'open', [pic], 'mm-dexopen', r.name) : pic, plate([h('span', 'os-num mm-lv', r.number), line('lab', r.name), r.caught ? caughtMark(d, f.layout === 'desk' || f.layout === 'tall' ? DOT_SCALE : 1) : null].filter((n) => n !== null), v.facts ? [line('mm-species', v.facts.category), typeMarks(d, v.facts.types), ...(f.layout === 'phone' ? [] : infoFacts(d, v.facts))] : []), ...under] : under,
+  });
+}
+
+/** An entry's open pages as tabs: the DS's, in its order. */
+function pageTabs(d: DrawContext, v: PokedexEntryView): HTMLElement {
+  const strip = h('div', 'mm-tabs', ...v.pages.flatMap((p, i) => {
+    if (!p.enabled) return [];
+    const b = tapButton(d, `page:${i}`, gameText(p.label), 'mm-tab');
+    if (p.id === v.page) b.setAttribute('aria-current', 'page');
+    return [b];
+  }));
+  return strip;
 }
 
 /** The pager over an entry's pages: the enabled ones, in order (the DS's tabs). */
@@ -72,60 +112,56 @@ function pager(d: DrawContext, v: PokedexEntryView): HTMLElement {
   return h('div', 'mm-pager', step(-1), title, h('span', 'os-num mm-pagecount', `${k + 1}/${enabled.length}`), step(1));
 }
 
-/** The DS screen's whole scale for a page in the window: twice where the room has it. */
-const boardUnit = (d: DrawContext) => {
-  const room = d.size ?? { width: innerWidth, height: innerHeight };
-  return !d.compact && room.width >= 1000 && room.height >= 640 ? 2 : 1;
-};
+/** What stands around a page's DS screen, by layout (modern.css): beside it, and over and under it. */
+const AROUND = { desk: [44, 240], tall: [44, 220], side: [4, 96], phone: [0, 284] } as const;
 
-function entryPage(d: DrawContext, v: PokedexEntryView): Node[] {
-  if (v.page === 'info') return v.description ? [h('p', 'mm-desc', ...gameText(v.description))] : [];
+/** The largest scale in whole device pixels a page's DS screen (256 × 192) fits at. */
+function boardUnit(d: DrawContext, f: Frame): number {
+  const room = roomOf(d);
+  const [x, y] = AROUND[f.layout];
+  const dpr = devicePixelRatio || 1;
+  const band = f.layout === 'tall' ? FRONT_PX * bandScale(d) : 0;
+  return Math.max(1, Math.floor(Math.min((f.main - x) / 256, (room.height - band - y) / 192) * dpr) / dpr);
+}
+
+function entryPage(d: DrawContext, v: PokedexEntryView, f: Frame): Node[] {
+  if (v.page === 'info') return infoFacts(d, v);
   if (v.page === 'forms') {
-    const f = v.forms!;
-    const rows = f.list.map((o, i) => item(d, `form:${i}`, [line('lab', o.label)], 'mm-action', i === f.cursor));
-    return [h('p', 'mm-prompt-line', ...gameText(f.prompt)), h('div', 'os-list mm-forms', ...rows)];
+    const forms = v.forms!;
+    const rows = forms.list.map((o, i) => item(d, `form:${i}`, [line('lab', o.label)], 'mm-action', i === forms.cursor));
+    return [promptLine(forms.prompt), h('div', 'os-list mm-forms', ...rows)];
   }
-  return [h('div', 'mm-dexboard', dexPageBoard(d, v, boardUnit(d)))];
+  return [h('div', 'mm-dexboard', dexPageBoard(d, v, boardUnit(d, f)))];
 }
 
 function drawEntry(d: DrawContext, v: PokedexEntryView): HTMLElement {
+  const f = frameOf(d, { desk: 0.64, tall: 1, side: 0.68, info: false, max: 1400 });
+  const paged = f.layout === 'phone' || f.layout === 'side';
   const sel = v.forms?.list[v.forms.cursor];
   const steps = [tapButton(d, 'prev', [icon('up')], 'os-btn icon', S.aria.previous), tapButton(d, 'next', [icon('down')], 'os-btn icon', S.aria.next)];
-  // The footprint (16 × 16), at the pictures' scale: its shape masks the theme's ink.
-  const print = v.footprint ? h('span', 'mm-foot') : null;
-  if (print && v.footprint) {
-    const c = document.createElement('canvas');
-    c.width = 16;
-    c.height = 16;
-    print.setAttribute('aria-hidden', 'true');
-    print.style.visibility = 'hidden';
-    void d.art.image(v.footprint).then((img) => {
-      c.getContext('2d')!.drawImage(img, 0, 0);
-      print.style.maskImage = `url(${c.toDataURL()})`;
-      print.style.visibility = '';
-    });
-  }
-  const hero = h(
-    'div',
-    'mm-hero mm-sumhero',
-    h('div', 'mm-picrow', picture(d, v.species, sel?.form ?? v.form, sel?.female ?? v.female, pictureScale(d)), h('div', 'mm-monsteps', ...steps)),
-    h(
-      'div',
-      'mm-id',
-      h('div', 'mm-nl', line('lab', v.name), v.caught ? caughtMark(d) : null, h('span', 'os-num mm-lv', v.number)),
-      line('mm-species', v.category),
-      v.types.length ? h('div', 'mm-nl mm-wrap', ...v.types.map((t) => typeMark(d, t, d.registries.types.get(t)?.name ?? ''))) : null,
-      h('div', 'mm-nl', fields([v.height, v.weight]), print),
-    ),
-  );
-  const body = h('div', 'mm-page is-cursor', ...entryPage(d, v));
+  const scale = paged ? 1 : f.layout === 'tall' ? bandScale(d) : stageScale(f, FRONT_PX);
+  const body = scrolls(h('div', `mm-page${v.page === 'forms' ? '' : ' is-cursor'}`, ...entryPage(d, v, f)));
   body.tabIndex = 0;
-  body.dataset.scrolls = '';
   body.dataset.page = v.page;
   body.setAttribute('role', 'region');
   body.setAttribute('aria-label', v.pages.find((p) => p.id === v.page)!.label);
-  if (v.page === 'forms') body.classList.remove('is-cursor');
-  return screen(`mm-dex mm-sum mm-dex-entry`, `${v.number} ${v.name}`, 'world', 'dex', [hero], [pager(d, v), body], [footButton(d, 'back', S.ui.back, false)], []);
+  return screen({
+    className: 'mm-dex mm-sum mm-dex-entry',
+    title: `${v.number} ${v.name}`,
+    tone: 'world',
+    icon: 'dex',
+    frame: f,
+    main: [paged ? pager(d, v) : pageTabs(d, v), body],
+    foot: [footButton(d, 'back', S.ui.back, false)],
+    stage: [
+      picture(d, v.species, sel?.form ?? v.form, sel?.female ?? v.female, scale),
+      h('div', 'mm-monsteps', ...steps),
+      // A phone's title bar has the number and the name.
+      paged
+        ? plate([line('mm-species', v.category), v.caught ? caughtMark(d, 1) : null].filter((n) => n !== null), [typeMarks(d, v.types)])
+        : plate([h('span', 'os-num mm-lv', v.number), line('lab', v.name), v.caught ? caughtMark(d) : null].filter((n) => n !== null), [line('mm-species', v.category), typeMarks(d, v.types)]),
+    ],
+  });
 }
 
 function drawSearch(d: DrawContext, v: PokedexSearchView): HTMLElement {
@@ -134,7 +170,7 @@ function drawSearch(d: DrawContext, v: PokedexSearchView): HTMLElement {
     const k = r.value;
     const type = (r.id === 'type1' || r.id === 'type2') && k > 0 ? v.types[k] : null;
     const shapeCell = r.id === 'shape' && k > 0 ? d.art.sheet('pokedex/shapes')?.names?.indexOf(`shape_${v.shapes[k]}`) : undefined;
-    const shape = shapeCell !== undefined && shapeCell >= 0 ? d.art.cells('pokedex/shapes', [shapeCell], FRONT_SCALE) : null;
+    const shape = shapeCell !== undefined && shapeCell >= 0 ? d.art.cells('pokedex/shapes', [shapeCell], DOT_SCALE) : null;
     const value = type ? typeMark(d, type, d.registries.types.get(type)?.name ?? r.options[k]!) : shape ? h('span', 'mm-shape', shape) : line('lab', r.options[k]!);
     if (shape) {
       value.setAttribute('role', 'img');
@@ -149,7 +185,15 @@ function drawSearch(d: DrawContext, v: PokedexSearchView): HTMLElement {
   });
   const ok = stop(d, 'ok', gameText(v.ok), 'os-btn primary big', v.cursor === v.rows.length);
   const list = h('div', 'os-list mm-search', ...rows);
-  return screen('mm-dex mm-dex-search', v.title, 'world', 'search', [list], [h('p', 'mm-desc', ...gameText(v.message ?? v.description))], [ok, footButton(d, 'back', S.ui.back, false)], []);
+  return screen({
+    className: 'mm-dex mm-dex-search',
+    title: v.title,
+    tone: 'world',
+    icon: 'search',
+    frame: frameOf(d, { desk: 0.5, tall: 1, side: 1, info: false, max: 720 }),
+    main: [scrolls(list), h('p', 'mm-desc mm-searchhelp', ...gameText(v.message ?? v.description))],
+    foot: [ok, footButton(d, 'back', S.ui.back, false)],
+  });
 }
 
 /** What of the list view this drawing shows: all but the wheel's position between rows (it moves every frame). */

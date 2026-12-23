@@ -1,6 +1,7 @@
 /**
- * The Modern party (modern.ts): the members as a list, the detail of the one under the cursor beside it, the action
- * window in the detail pane (a sheet on phones). The same `PartyView`, modes and taps as party.ts.
+ * The Modern party (modern.ts): the members as a list, the one under the cursor large on the stage, its facts (stats,
+ * ability, item, moves) beside it, the action window in the plate's place. On a phone the six rows are the screen and the
+ * action window is a sheet. The same `PartyView`, modes and taps as party.ts.
  *
  * The game's cursor walks a 2-column grid; this list is one column, so `partyListInput` turns up and down into the
  * presses that reach the next stop. What reaches the game is ordinary presses.
@@ -10,7 +11,7 @@ import type { InputFrame, PartySlotView, PartyView } from '@opensinnoh/contracts
 import type { Button } from '@opensinnoh/core';
 import { ICON_ANIM, hpColor } from './art.ts';
 import type { DrawContext } from './apps.ts';
-import { actionsInSheet, actionsPane, actionsSheet, footButton, gameText, item, line, prompts, screen } from './modern.ts';
+import { actions, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
 import { STATUS_CELLS } from './party.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
@@ -26,15 +27,15 @@ const STATUS_WORD: Partial<Record<PartySlotView['status'], string>> = {
 };
 const BAND = { max: 'high', green: 'high', yellow: 'mid', red: 'low' } as const;
 
-/** The front picture's and the status picture's scale: a DS px is 2 CSS px, one dot. */
-export const FRONT_SCALE = 2;
+/** The small pictures' scale (the status, a ball, the marks): a DS px is 2 CSS px, one dot. */
+export const DOT_SCALE = 2;
 
 const hp = (m: PartySlotView) => hpBar(m.hp, m.maxHp, BAND[hpColor(m.hp, m.maxHp)]);
 
 /** The status as the game draws it: the build's own picture, its word and colour (packs without the sheet: nothing). */
 export function statusMark(d: DrawContext, status: PartySlotView['status'], egg: boolean): HTMLElement | null {
   if (status === 'none' || egg) return null;
-  const picture = d.art.cells('summary/status', [STATUS_CELLS[status]], FRONT_SCALE);
+  const picture = d.art.cells('summary/status', [STATUS_CELLS[status]], DOT_SCALE);
   if (!picture) return null;
   const s = h('span', 'mm-status', picture);
   const word = STATUS_WORD[status];
@@ -57,14 +58,15 @@ function iconAnim(m: PartySlotView): number {
 }
 
 function row(d: DrawContext, v: PartyView, i: number, m: PartySlotView): HTMLElement {
-  const mark = m.heldItem ? h('span', 'mm-held', icon('bag', 16, S.modern.heldItem)) : null;
+  const held = m.heldItem ? h('span', 'mm-held', icon('bag', 16, S.modern.heldItem)) : null;
   const note = v.notes[i];
+  const marks = [statusMark(d, m.status, m.egg), held].filter((n) => n !== null);
   const b = item(
     d,
     `slot:${i}`,
     [
       d.art.pokemonIcon(m.species, m.form, iconAnim(m), m.egg),
-      h('span', 'mm-st', h('span', 'mm-nl', line('lab', m.name), gender(m), level(m), mark, statusMark(d, m.status, m.egg)), note ? line('mm-note', note) : m.egg ? null : hp(m)),
+      h('span', 'mm-st', h('span', 'mm-nl', line('lab', m.name), gender(m), level(m)), h('span', 'mm-nl', note ? line('mm-note', note) : m.egg ? null : hp(m), ...marks)),
     ],
     `mm-slot${v.moving === i ? ' is-moving' : ''}`,
     v.cursor === i && !v.menu,
@@ -74,46 +76,46 @@ function row(d: DrawContext, v: PartyView, i: number, m: PartySlotView): HTMLEle
   return b;
 }
 
-function picture(d: DrawContext, m: PartySlotView): HTMLElement | null {
-  if (d.compact) return null;
-  const front = d.art.pokemonFront(m.species, m.form, !!m.shiny, m.gender === 'female', FRONT_SCALE, m.egg);
-  return h('span', 'mm-pic', front ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg));
-}
-
-function detail(d: DrawContext, v: PartyView, m: PartySlotView | null | undefined, inline: boolean): Node[] {
-  const prompt = h('p', 'mm-prompt-line', ...gameText(v.prompt));
-  const after = inline && v.menu ? actionsPane(d, v.menu) : prompt;
-  if (!m) return [after];
-  const heldName = m.heldItem ? d.registries.items.get(m.heldItem)?.name : null;
-  const held = heldName ? h('span', 'mm-heldname', d.art.itemIcon(m.heldItem!), ...gameText(heldName)) : null;
+/** The Pokémon under the cursor on the stage: its picture on the plate, or the action window in the plate's place. */
+function stage(d: DrawContext, v: PartyView, f: Frame, m: PartySlotView | null | undefined): Node[] {
+  const menu = v.menu ? actions(d, v.menu, v.prompt).onStage() : null;
+  if (!m) return menu ? [menu] : [];
+  const scale = f.layout === 'side' ? SIDE_SCALE : stageScale(f, FRONT_PX);
+  const front = d.art.pokemonFront(m.species, m.form, !!m.shiny, m.gender === 'female', scale, m.egg);
   const note = v.notes[v.cursor];
+  const types = m.sheet ? h('div', 'mm-nl mm-wrap', ...m.sheet.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg), m.capsule ? h('span', 'mm-heldname', icon('ball'), S.modern.capsule) : null) : null;
   return [
-    h(
-      'div',
-      'mm-hero',
-      picture(d, m),
-      h(
-        'div',
-        'mm-id',
-        h('div', 'mm-nl', line('lab', m.name), gender(m), level(m)),
-        note ? line('mm-note', note) : m.egg ? null : hp(m),
-        h('div', 'mm-nl mm-wrap', statusMark(d, m.status, m.egg), held, m.capsule ? h('span', 'mm-heldname', icon('ball'), S.modern.capsule) : null),
-      ),
-    ),
-    after,
+    h('span', 'mm-pic', front ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg)),
+    plate([line('lab', m.name), gender(m), level(m)].filter((n) => n !== null), [types, note ? line('mm-note', note) : m.egg ? null : hp(m)], !!menu),
+    ...(menu ? [menu] : []),
   ];
 }
+/** A front picture's side in DS px. */
+export const FRONT_PX = 80;
+/** On a phone's side the picture stands in the narrow column, beside its facts. */
+const SIDE_SCALE = 1;
 
 export function modernParty(d: DrawContext, v: PartyView): HTMLElement {
+  const f = frameOf(d);
+  const phone = f.layout === 'phone';
   const rows = v.slots.map((m, i) => (m ? row(d, v, i, m) : h('div', 'mm-slot-empty')));
-  const list = h('div', 'os-list mm-list mm-party-list', ...rows);
-  list.dataset.scrolls = '';
-  const sheet = actionsInSheet(d);
+  const list = scrolls(h('div', 'os-list mm-list mm-party-list', ...rows));
   const foot: HTMLElement[] = [];
   if (v.confirm) foot.push(footButton(d, 'confirm', v.confirm, v.cursor === 6 && !v.menu, true, false));
   if (v.cancel) foot.push(footButton(d, 'cancel', v.cancel, v.cursor === (v.confirm ? 7 : 6) && !v.menu));
-  const extras = [...(v.menu && sheet ? actionsSheet(d, v.menu) : []), ...prompts(d, v)];
-  return screen(`mm-party mm-${v.mode}`, v.title, 'team', 'party', [list], detail(d, v, v.slots[v.cursor], !sheet), foot, extras);
+  const m = v.slots[v.cursor];
+  return screen({
+    className: `mm-party mm-${v.mode}`,
+    title: v.title,
+    tone: 'team',
+    icon: 'party',
+    frame: f,
+    main: [list],
+    line: promptLine(v.menu ? '' : v.prompt),
+    foot,
+    ...(phone ? {} : { stage: stage(d, v, f, m), ...(m?.sheet ? { info: sheetFacts(d, m.sheet, m.heldItem) } : {}) }),
+    extras: [...(v.menu && phone ? actions(d, v.menu, v.prompt).asSheet() : []), ...prompts(d, v)],
+  });
 }
 
 /**
