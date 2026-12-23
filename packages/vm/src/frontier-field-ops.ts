@@ -8,6 +8,7 @@
  * `start_battle_server`) are logged and answer as a cancelled connection, so every such entry ends at the attendant's
  * goodbye.
  */
+import { baseBadgeCount } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import {
   BattleTower,
@@ -183,7 +184,7 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
     const zone = r.registries.zones.get(s.player.zone);
     if (!zone) throw new Error(`open_save_info: unknown zone ${s.player.zone}`);
     const seen = s.pokedex.obtained ? s.pokedex.seen.length : 0;
-    const slots = ['', s.names.player, String(s.badges.length), String(seen), String(s.playTime.hours), String(s.playTime.minutes).padStart(2, '0')];
+    const slots = ['', s.names.player, String(baseBadgeCount(s.badges, r.registries)), String(seen), String(s.playTime.hours), String(s.playTime.minutes).padStart(2, '0')];
     const lines = [0, 1, 2, 3].filter((i) => i !== 2 || seen !== 0).map((i) => ({ label: line(SAVE_INFO.labels[i]!), value: value(SAVE_INFO.values[i]!, slots) }));
     return { x: 8, y: 8, width: SAVE_INFO.width * 8, height: (seen ? SAVE_INFO.height : SAVE_INFO.height - 2) * 8, title: r.plainSlots(r.textOf(r.baseBankText(SAVE_INFO.bank, SAVE_INFO.map)), [r.plainSlots(zone.name, [])]), lines };
   };

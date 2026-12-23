@@ -168,7 +168,7 @@ const stateV6Fields: Record<string, Schema> = {
   ...stateV5Fields,
   schemaVersion: lit(6),
   previousZone: nullable(ref('zones')),
-  platformLift: nullable(obj({ lift: int(0, 8), floor: lit('bottom', 'top'), notUsedWhenEntered: bool })),
+  platformLift: nullable(obj({ lift: int(0, 9), floor: lit('bottom', 'top'), notUsedWhenEntered: bool })),
   blackOut: opt(ref('zones')),
 };
 

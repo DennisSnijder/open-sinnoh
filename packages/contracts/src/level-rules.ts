@@ -23,14 +23,15 @@ export function levelBand(rules: LevelRules, badges: readonly Id[]): number {
  * A trainer as the rules field it: raised so its strongest Pokémon stands at the band, the others keeping their distance
  * below it; its own party at the band or above is kept. A swapped party (another trainer's: a species list written for
  * another moment of the story) comes to the band either way, up or down. A moved Pokémon keeps its species and held item;
- * set moves are kept, else its moves are the learnset's at the new level.
+ * set moves are kept, else its moves are the learnset's at the new level. A trainer in `above` (a Gym Leader) stands that
+ * many levels above the band.
  */
 export function levelledTrainer(registries: Pick<Registries, 'levelRules' | 'trainers'>, badges: readonly Id[], trainer: Trainer): Trainer {
   const rules = levelRulesOf(registries, nsOf(trainer.id));
   if (!rules) return trainer;
   const swap = rules.swaps?.[trainer.id];
   const party = swap ? need(registries.trainers.get(swap), `levelRules ${rules.id}: no trainer ${swap}`).party : trainer.party;
-  const band = levelBand(rules, badges);
+  const band = levelBand(rules, badges) + (rules.above?.[trainer.id] ?? 0);
   const top = Math.max(...party.map((m) => m.level));
   const by = swap ? band - top : Math.max(0, band - top);
   return { ...trainer, party: party.map((m) => ({ ...m, level: Math.max(1, Math.min(100, m.level + by)) })) };

@@ -2,15 +2,15 @@ import type { GameState, Vec3 } from '@opensinnoh/contracts';
 import { TILE } from './tiles.ts';
 
 /**
- * Platform lifts (decomp src/platform_lift.c): Iron Island and the Pokémon League. A lift is a prop that
- * carries a 3×2-tile height plate (DynamicTerrainHeightManager_SetPlate) between two floor heights. Which
+ * Platform lifts (decomp src/platform_lift.c): Iron Island and the Pokémon League, and HeartGold's Violet Gym
+ * elevator (pokeheartgold violet.c), which works the same way. A lift is a prop that carries a 3×2-tile height plate (DynamicTerrainHeightManager_SetPlate) between two floor heights. Which
  * floor it is at is saved (`GameState.platformLift`, decomp PersistedMapFeatures); the zone's onTransition
  * sets it from the arrival tile (PersistedMapFeatures_InitForPlatformLift) and a coord event rides it
  * (PlatformLift_Trigger → FieldTask_PlatformLiftGoUp/GoDown).
  */
 
 interface LiftConfig {
-  /** Zone name without `MAP_HEADER_`; the index in LIFTS is the decomp PlatformLiftID. */
+  /** Zone name without `MAP_HEADER_`; the index in LIFTS is the decomp PlatformLiftID (the Violet Gym's comes after them). */
   zone: string;
   /** sPerMapPlatformLiftConfiguration floorHeights (MAP_OBJECT_TILE_SIZE = 16 units). */
   heights: [number, number];
@@ -19,8 +19,8 @@ interface LiftConfig {
   preventGoingDown: boolean;
   /** Arriving on this z is the bottom floor (*_BOTTOM_FLOOR_WARP_Z). */
   bottomZ: number;
-  kind: 'iron-island' | 'pokemon-league';
-  /** Iron Island B2F left room: the lift is not a map prop; it is loaded at a fixed spot (world units). */
+  kind: 'iron-island' | 'pokemon-league' | 'violet-gym';
+  /** Iron Island B2F left room and the Violet Gym: the lift is not a map prop; it is loaded at a fixed spot (world units). */
   loadedAt?: [number, number];
 }
 
@@ -47,27 +47,35 @@ export const LIFTS: LiftConfig[] = [
   { zone: 'POKEMON_LEAGUE_ELEVATOR_TO_LUCIAN_ROOM', heights: [0, T * 5], startX: 3, startZ: 11, preventGoingDown: true, bottomZ: ELITE_FOUR_BOTTOM_Z, kind: 'pokemon-league' },
   { zone: 'POKEMON_LEAGUE_ELEVATOR_TO_CHAMPION_ROOM', heights: [0, T * 5], startX: 3, startZ: 19, preventGoingDown: true, bottomZ: 23, kind: 'pokemon-league' },
   { zone: 'POKEMON_LEAGUE_CHAMPION_ROOM', heights: [0, T * 15], startX: 7, startZ: 8, preventGoingDown: true, bottomZ: 18, kind: 'pokemon-league' },
+  // The gym's init always lowers it: its one door is on the bottom floor.
+  { zone: 'MAP_VIOLET_GYM', heights: [T * 2, T * 31], startX: 14, startZ: 19, preventGoingDown: false, bottomZ: 28, kind: 'violet-gym', loadedAt: [T * 15 + 8, T * 20 + 8] },
 ];
 
-/** The plate: PLATFORM_LIFT_SIZE_X × PLATFORM_LIFT_SIZE_Y tiles from the start tile. */
-const PLATE_W = 3;
-const PLATE_D = 2;
+/** Units a tick going up and down, the ride's sound and how deep the plate is, by kind. The ride ends on sound 1562. */
+const KINDS = {
+  'iron-island': { up: 1, down: 1, se: 1553, depth: 2 },
+  'pokemon-league': { up: 2, down: 1, se: 1556, depth: 2 },
+  'violet-gym': { up: 16, down: 16, se: 1556, depth: 3 },
+} as const;
 
-/** The decomp PlatformLiftID of a zone id (`…:MAP_HEADER_<name>`), or -1. */
+/** The plate is PLATFORM_LIFT_SIZE_X tiles wide from the start tile. */
+const PLATE_W = 3;
+
+/** The decomp PlatformLiftID of a zone id (`…:MAP_HEADER_<name>`, HeartGold's `…:<name>`), or -1. */
 export function liftOf(zone: string): number {
-  return LIFTS.findIndex((l) => zone.endsWith(`:MAP_HEADER_${l.zone}`));
+  return LIFTS.findIndex((l) => zone.endsWith(`:MAP_HEADER_${l.zone}`) || (l.kind === 'violet-gym' && zone.endsWith(`:${l.zone}`)));
 }
 
 /** PersistedMapFeatures_InitForPlatformLift: the floor from the arrival z; a lift that goes up only was used when arriving on top. */
 export function initLift(lift: number, arrivalZ: number): NonNullable<GameState['platformLift']> {
   const c = LIFTS[lift]!;
-  const bottom = arrivalZ === c.bottomZ;
-  return { lift, floor: bottom ? 'bottom' : 'top', notUsedWhenEntered: bottom || c.kind === 'iron-island' };
+  const bottom = c.kind === 'violet-gym' || arrivalZ === c.bottomZ;
+  return { lift, floor: bottom ? 'bottom' : 'top', notUsedWhenEntered: bottom || c.kind !== 'pokemon-league' };
 }
 
 /**
  * The lift of the current zone: its height plate and the ride (one state step per tick: start, move by 1
- * unit a tick (2 going up in the League) until the target, set the plate, end). `prop` is the lift's map
+ * unit a tick (2 going up in the League, 16 in the Violet Gym) until the target, set the plate, end). `prop` is the lift's map
  * placement in world units (or the fixed spot of Iron Island B2F); its height is `height`.
  */
 export class PlatformLift {
@@ -91,7 +99,7 @@ export class PlatformLift {
   /** The plate's height on a tile, or null off the plate (DynamicTerrainHeightManager). */
   plateAt(tx: number, tz: number): number | null {
     const c = this.config;
-    return tx >= c.startX && tx < c.startX + PLATE_W && tz >= c.startZ && tz < c.startZ + PLATE_D ? this.platePlaced : null;
+    return tx >= c.startX && tx < c.startX + PLATE_W && tz >= c.startZ && tz < c.startZ + KINDS[c.kind].depth ? this.platePlaced : null;
   }
 
   /** PlatformLift_Trigger: no ride down a lift that goes up only; otherwise the saved floor flips now. */
@@ -118,15 +126,15 @@ export class PlatformLift {
     switch (r.phase) {
       case 'start':
         r.phase = 'move';
-        return { calc: false, play: this.config.kind === 'iron-island' ? 1553 : 1556 };
+        return { calc: false, play: KINDS[this.config.kind].se };
       case 'move': {
         const up = r.target > this.height;
-        this.height += up ? (this.config.kind === 'iron-island' ? 1 : 2) : -1;
+        this.height += up ? KINDS[this.config.kind].up : -KINDS[this.config.kind].down;
         if (up ? this.height >= r.target : this.height <= r.target) {
           this.height = r.target;
           r.phase = 'finish';
         }
-        return { height: this.height, ...(r.phase === 'finish' ? { stop: this.config.kind === 'iron-island' ? 1553 : 1556 } : {}) };
+        return { height: this.height, ...(r.phase === 'finish' ? { stop: KINDS[this.config.kind].se } : {}) };
       }
       case 'finish':
         this.platePlaced = r.target;

@@ -34,7 +34,7 @@ function penPoints(tap: string): PenPoint[] {
 }
 
 /**
- * `mode` 'card': the start menu's card (A flips, B leaves; `sign` on the back starts signing, B cancels it).
+ * `mode` 'card': the start menu's card (A flips, B leaves, left and right turn the case to an expansion's page; `sign` on the back starts signing, B cancels it).
  * 'signature': the signature app (decomp SignatureApp): signing on the back at once, no cancel; DONE and
  * YES close the app.
  */
@@ -43,6 +43,9 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
   if (mode === 'card') menuSe(ctx, 1685);
   let side: 'front' | 'back' = mode === 'signature' ? 'back' : 'front';
   let pad: SignaturePad | null = mode === 'signature' ? new SignaturePad() : null;
+  // An expansion's page of the case, once one of its badges is got; the case opens on the base game's.
+  const extra = mode === 'card' && [...ctx.registries.badgeCases.values()].find((c) => c.badges.some((b) => ctx.state.badges.includes(b.badge)));
+  let extraOpen = false;
   const dialog = new Dialog(t.t('yes'), t.t('no'), (n) => menuSe(ctx, n));
   const dateText = (date: string | null): string => {
     if (!date) return t.t('cardBlankDate');
@@ -67,6 +70,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
           }),
     );
   const flip = () => { menuSe(ctx, 1686); side = side === 'front' ? 'back' : 'front'; };
+  const turnCase = () => { if (extra) { menuSe(ctx, 1686); extraOpen = !extraOpen; } };
   const close = (): Step => { menuSe(ctx, 1689); return 'pop'; };
   const signInput = (p: SignaturePad, i: Input): Step => {
     if ('tap' in i && i.tap === 'pen-up') {
@@ -112,6 +116,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
         ],
         gender: s.gender,
         badges: badgesGot(ctx),
+        ...(extra ? { extra: { title: extra.title, open: extraOpen, badges: extra.badges.map((b) => ({ name: b.name, got: s.badges.includes(b.badge) })) } } : {}),
         stars: cardStars(s, ctx.registries),
         pokedex: s.pokedex.obtained,
         signature: pad ? encodeSignature(pad.pixels) : s.signature,
@@ -123,12 +128,14 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
       if (pad) return signInput(pad, i);
       if ('tap' in i) {
         if (i.tap === 'flip') flip();
+        else if (i.tap === 'case') turnCase();
         else if (i.tap === 'sign' && side === 'back') pad = new SignaturePad();
         else if (i.tap === 'done' || i.tap === 'back') return close();
         return;
       }
       if (i.button === 'a') flip();
       else if (i.button === 'b') return close();
+      else if (i.button === 'left' || i.button === 'right') turnCase();
       return;
     },
   };

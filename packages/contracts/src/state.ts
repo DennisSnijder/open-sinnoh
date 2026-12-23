@@ -326,7 +326,7 @@ export interface GameState {
   previousZone: Id | null;
   /**
    * The platform lift data (schema v6; decomp PersistedMapFeatures DYNAMIC_MAP_FEATURES_PLATFORM_LIFT_ROOM,
-   * saved): which lift (`PlatformLiftID` order), the floor it is at, and whether the player arrived on the
+   * saved): which lift (`PlatformLiftID` order; 9: HeartGold's Violet Gym elevator, 0.68.0), the floor it is at, and whether the player arrived on the
    * bottom floor of a lift that goes up only. Set by `FieldHost.initPlatformLift`; null before the first.
    */
   platformLift: { lift: number; floor: 'bottom' | 'top'; notUsedWhenEntered: boolean } | null;

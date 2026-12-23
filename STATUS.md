@@ -59,12 +59,13 @@ Versions: contracts 0.67.1, importer `platinum-117`, HeartGold importer `heartgo
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas.
-- The Johto expansion (docs/research/johto-expansion.md) is at J2, for players with a HeartGold ROM who turn it on: the
+- The Johto expansion (docs/research/johto-expansion.md) is at J3, for players with a HeartGold ROM who turn it on: the
   `hgss` add-on imports Johto (its zones, scripts, trainers and encounters; Kanto left out), and after the Hall of Fame a
   sailor at Canalave sails to New Bark. Elm gives a Johto partner and an errand to Mr. Pokémon; the rival (with a name of
   his own) steals from the lab and battles in Cherrygrove; the way goes on over Routes 30 and 31 to Violet City and up
-  Sprout Tower, with Johto's people, wild Pokémon by time of day and trainers at fixed level bands, in Platinum's battle
-  scene with Johto's music. Violet's Gym and the roads beyond (Routes 32, 36, 45 and 46) wait for J3.
+  Sprout Tower; Falkner gives the first Johto badge (its own page on the trainer card), Elm's aide the Togepi Egg, and
+  Route 32 leads past the Ruins of Alph (outside only) to its Pokémon Center. Johto's people, wild Pokémon by time of day
+  and trainers at fixed level bands, in Platinum's battle scene with Johto's music. Union Cave and the south wait for J4.
   A Platinum-only player sees none of it.
 - HeartGold as its own game is paused (Platinum first; HGSS content comes as the Johto expansion, docs/research/johto-expansion.md). What was built stays behind ?heartgold, unextended. Beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New
   Bark Town and its houses are walkable (maps, collision, doors, standing and walking NPCs, day and night music); its title (Ho-Oh) and

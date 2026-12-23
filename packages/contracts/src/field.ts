@@ -209,7 +209,7 @@ export interface FieldHost {
   /** Moves bg event `index` for this visit (0.12.0; decomp MapHeaderData_SetBgEventPos). */
   setBgEventPosition(index: number, x: number, z: number): void;
   /**
-   * Platform lifts (0.12.0; decomp platform_lift.c: Iron Island and the Pokémon League). `initPlatformLift`
+   * Platform lifts (0.12.0; decomp platform_lift.c: Iron Island and the Pokémon League; HeartGold's Violet Gym, 0.68.0). `initPlatformLift`
    * (decomp PersistedMapFeatures_InitForPlatformLift, from onTransition) sets `GameState.platformLift` for
    * this zone from the arrival tile; `platformLiftNotUsedWhenEntered` reads it; `triggerPlatformLift`
    * (PlatformLift_Trigger) rides the lift to the other floor, and the script waits on `platformLiftDone`.

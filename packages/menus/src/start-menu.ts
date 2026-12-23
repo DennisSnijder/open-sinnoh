@@ -7,7 +7,7 @@
  * then offers the DS's save question, and either answer goes to the title.
  */
 import type { Button } from '@opensinnoh/core';
-import { newGameRecord, type DeviceOptions, type OptionsView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
+import { baseBadgeCount, newGameRecord, type DeviceOptions, type OptionsView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
 import { bagScreen } from './bag.ts';
 import { trainerCardScreen } from './card-dex.ts';
 import { menuSe, playTime, type MenuContext } from './context.ts';
@@ -226,7 +226,7 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
       const s = ctx.state;
       const info = [
         { label: ctx.text.t('savePlayer'), value: s.names.player },
-        { label: ctx.text.t('saveBadges'), value: String(s.badges.length) },
+        { label: ctx.text.t('saveBadges'), value: String(baseBadgeCount(s.badges, ctx.registries)) },
         ...(s.pokedex.obtained ? [{ label: ctx.text.t('savePokedex'), value: String(s.pokedex.seen.length) }] : []),
         { label: ctx.text.t('saveTime'), value: playTime(ctx) },
       ];

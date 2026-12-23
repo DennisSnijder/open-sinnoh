@@ -28,6 +28,8 @@ export const PARTY_FOLLOWER_LOCALID = 0x100;
 const LARGE_OFFSET: Record<Actor['facing'], [number, number]> = { up: [0, 1], down: [0, -1], left: [10, 0], right: [-10, 0] };
 const SMALL_OFFSET: Record<Actor['facing'], [number, number]> = { up: [0, 0], down: [0, 0], left: [2, 0], right: [-2, 0] };
 
+/** The furthest the follower stands from the player on its trail: the two tiles of a ledge. */
+const NEAR = 2;
 /** Catch-up: the next faster walk for a step's length in ticks (slow → normal → fast → faster). */
 const FASTER: Record<number, number> = { 32: 16, 16: 8, 8: 4, 7: 4, 6: 3, 4: 2, 3: 2, 2: 1, 1: 1 };
 
@@ -102,7 +104,7 @@ export class PartyFollower {
 
   /**
    * A map load: recreated under the player (waiting), or for a loaded save where it stood when that is
-   * the player's tile or next to it. Call once the player stands on the arrival tile.
+   * on the player's trail. Call once the player stands on the arrival tile.
    */
   reset(saved: GameState['partyFollower'] | null): void {
     const hero = this.h.hero();
@@ -111,7 +113,7 @@ export class PartyFollower {
     this.heroTile = [hero.x, hero.z];
     const want = this.wanted();
     if (!want) return;
-    const near = saved && Math.abs(saved.x - hero.x) + Math.abs(saved.z - hero.z) <= 1;
+    const near = saved && Math.abs(saved.x - hero.x) + Math.abs(saved.z - hero.z) <= NEAR;
     if (saved && near) this.create(want, saved.x, saved.z, saved.facing, saved.waiting);
     else this.create(want, hero.x, hero.z, hero.facing, true);
   }
@@ -206,6 +208,9 @@ export class PartyFollower {
 
   saved(): NonNullable<GameState['partyFollower']> | null {
     const a = this.actor;
+    const hero = this.h.hero();
+    // A scene sent it off (Route 32's man in Johto): saved as `reset` brings it back, under the player.
+    if (a && Math.abs(a.x - hero.x) + Math.abs(a.z - hero.z) > NEAR) return { x: hero.x, z: hero.z, facing: hero.facing, waiting: true };
     return a ? { x: a.x, z: a.z, facing: a.facing, waiting: this.waiting } : null;
   }
 }
