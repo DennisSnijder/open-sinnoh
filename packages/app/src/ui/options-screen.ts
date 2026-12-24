@@ -5,7 +5,10 @@
  * the system-toned title tab, underline tabs for the sections, the rows under their group headings, in two columns
  * in a wide window (options.css) (the ▶, label, description and one control: every value of a choice inline,
  * ◀ value ▶ for a stepper, a switch for a toggle, cells for a slider, a button for an action), the description box
- * (typed at the Text speed) and the footer with Back.
+ * (typed at the Text speed; a hovered row's while the mouse is on it) and the footer with Back.
+ *
+ * A phone (`phoneRoom`) gets the same screen in less room, all in options.css: full bleed, a row one line with its
+ * control beside the label, the help only in the box, and Back up in the header, so the list has the height.
  *
  * The screen keeps its own page and cursor (the OPTIONS app's cursor covers only the DS options): while the
  * app is open it takes the d-pad, A, L and R from the input frame and the `settings:` taps of its DOM; a DS
@@ -37,6 +40,9 @@ const SECTION_ICONS: Record<SectionId, IconName> = { game: 'pad', device: 'scree
 /** A row of a page: the tab strip, a setting, or CLOSE (Back, always last). */
 type Slot = { kind: 'tabs' } | { kind: 'setting'; setting: Setting } | { kind: 'close' };
 
+/** A phone's room, upright or on its side (options.css reads it from `data-layout`); a tablet's and a desktop's are not. */
+const phoneRoom = ({ width, height }: { width: number; height: number }): boolean => width <= 480 || height < 480;
+
 /** The buttons the screen takes while open; the others (B) go to the OPTIONS app. */
 const TAKEN: readonly Button[] = ['up', 'down', 'left', 'right', 'a', 'l', 'r'];
 const DIRS: readonly Button[] = ['up', 'down', 'left', 'right'];
@@ -65,6 +71,12 @@ export class OptionsScreen {
   /** The held d-pad direction and its ticks (the screen takes the d-pad, so the app stack's repeat never sees it). */
   private held: Button | null = null;
   private heldFor = 0;
+  /** The last move was a tap or a click: its row is under the finger, so the list does not scroll it further in. */
+  private tapped = false;
+  /** Where the mouse last pointed at a row. */
+  private mouse = '';
+  /** The page last drawn (a redraw of the same one keeps its scroll). */
+  private drawnPage = -1;
   /** The screen last drawn (a press across columns reads where its rows are). */
   private drawn: HTMLElement | null = null;
 
@@ -225,6 +237,7 @@ export class OptionsScreen {
 
   /** `repeat`: a held direction's repeat, which steps and walks but never jumps a column (it would step the row it lands on). */
   private button(env: SettingsEnv, b: Button, repeat = false): void {
+    this.tapped = false;
     const slots = this.slots(env);
     const slot = slots[this.cursor]!;
     if (b === 'up' || b === 'down') this.moveTo((this.cursor + (b === 'up' ? slots.length - 1 : 1)) % slots.length);
@@ -263,6 +276,7 @@ export class OptionsScreen {
 
   /** A `settings:` tap of the DOM: `page:<i>`, `turn:<±1>`, `row:<slot>`, `value:<id>:<v>`, `step:<id>:<±1>`. */
   private tap(env: SettingsEnv, id: string): void {
+    this.tapped = true;
     const [what, a, b] = id.split(':');
     if (what === 'page') {
       this.page = Number(a);
@@ -298,6 +312,8 @@ export class OptionsScreen {
     const slots = this.slots(env);
     const root = h('div', 'os os-screen os-options');
     root.setAttribute('aria-label', view.title);
+    const phone = phoneRoom(d.size ?? { width: innerWidth, height: innerHeight });
+    if (phone) root.dataset.layout = 'phone';
     const panel = h('section', 'os-win os-panel');
     root.append(panel);
 
@@ -322,6 +338,10 @@ export class OptionsScreen {
     list.setAttribute('role', 'tabpanel');
     list.setAttribute('aria-label', labelCase(page.section.label));
     list.dataset.scrolls = '';
+    // The list is a new element on every change: it stands where the last one was (focus.ts scrollToCursor).
+    if (this.page === this.drawnPage) list.dataset.scrollTop = String(this.drawn!.querySelector('.options-rows')!.scrollTop);
+    if (this.tapped) list.style.scrollPadding = '0';
+    this.drawnPage = this.page;
     // Slots count the tab strip first, so the page's first setting is slot 1.
     let at = 1;
     const flow = h('div', 'options-flow');
@@ -334,30 +354,46 @@ export class OptionsScreen {
         box.append(heading);
       }
       for (const setting of group.settings) {
-        box.append(settingRow(d, env, setting, at, this.cursor === at));
-        at++;
+        const slot = at++;
+        const row = settingRow(d, env, setting, slot, this.cursor === slot);
+        // The mouse reads a row by pointing at it; off the rows the box is the cursor's again. A mouse that rests while
+        // the keys or a redraw move the rows under it sends its old place again: that is not pointing.
+        row.addEventListener('pointermove', (e) => {
+          const mouse = `${e.screenX},${e.screenY}`;
+          if (e.pointerType !== 'mouse' || mouse === this.mouse) return;
+          this.mouse = mouse;
+          describe(slot);
+        });
+        row.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && describe(this.cursor));
+        box.append(row);
       }
       flow.append(box);
     });
     list.append(flow);
     panel.append(list);
 
-    // The description box: an action's result, a muted row's reason, or the row's help, typed at the Text speed.
-    const slot = slots[this.cursor]!;
-    const text = oneLine(this.status || (slot.kind === 'setting' ? slot.setting.disabled?.(env) ?? slot.setting.muted?.(env) ?? slot.setting.description(env) : slot.kind === 'close' ? view.closeDescription : ''));
+    // The description box: an action's result, a muted row's reason, or the row's help, typed at the Text speed; a
+    // hovered row's at once, and on a phone, where the box is reading text (options.css).
     const desc = h('p', `os-win os-desc options-desc${this.status ? ' is-status' : ''}`);
     desc.dataset.frame = 'slim';
     desc.setAttribute('aria-live', 'polite');
-    if (text === this.typed) desc.textContent = text;
-    else typeText(desc, text, view.rows.find((r) => r.key === 'textSpeed')!.value);
-    this.typed = text;
+    const help = (s: Slot) => (s.kind === 'setting' ? s.setting.disabled?.(env) ?? s.setting.muted?.(env) ?? s.setting.description(env) : s.kind === 'close' ? view.closeDescription : '');
+    const describe = (at: number, speed?: number) => {
+      const text = oneLine(this.status || help(slots[at]!));
+      if (speed === undefined || phone || text === this.typed) desc.textContent = text;
+      else typeText(desc, text, speed);
+      this.typed = text;
+    };
+    describe(this.cursor, view.rows.find((r) => r.key === 'textSpeed')!.value);
+    // Nothing to say (the cursor on the tabs): a phone's list takes the box's room by touch.
+    desc.classList.toggle('is-idle', !this.typed);
     panel.append(desc);
 
     // The footer: Back (the CLOSE slot).
     const back = backButton();
     back.classList.add('options-close');
     tapOn(d, back, 'close');
-    if (slot.kind === 'close') {
+    if (slots[this.cursor]!.kind === 'close') {
       back.classList.add('is-cursor');
       back.setAttribute('aria-current', 'true');
     }

@@ -811,6 +811,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   It takes the room: two columns of grouped rows in a wide window, so the longest page shows whole from about
   800 px tall. Up and down walk the columns in reading order, because left and right must keep changing values
   as on the DS; they move across only on a row with no value to change.
+  On a phone every row is one line with all its values, and the help is only in the box under the list: Device went from
+  seven screens of rows to two and a half, and a change is still one tap. Pages per group would add a level and a tap to
+  every change, and a row that opens under the finger moves the rows below it. The key bindings stay listed on a touch
+  screen (a gamepad can come later), but the touch controls' own rows come first in Device there.
 - **First run** on the ROM page: one window with a place for each game. Platinum's has the window's one primary; Johto's
   (HeartGold) stands under it, optional and quieter, and stays there through the import, so a visitor sees it before,
   while and after adding Platinum. The setup runs meanwhile in two stages: error reports (a question with no default,

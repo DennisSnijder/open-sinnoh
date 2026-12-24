@@ -1,13 +1,14 @@
 /**
  * The Options window at each size, on the fixture pack from the title: it grows with the room, two columns of grouped
  * rows from 1120 px, and the pad walks them: up and down in reading order across the columns, left and right on a
- * row with no value to change to the row beside it, and on a value row they change the value and stay.
+ * row with no value to change to the row beside it, and on a value row they change the value and stay. The box shows the
+ * row the mouse points at.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { fastTitle, skipSetup } from './intro.ts';
 import { hold, installPads, PAD, press, run } from './pad.ts';
 
-test.skip(({ isMobile }) => isMobile, 'a window size test: the phone is in options.rom.spec.ts');
+test.skip(({ isMobile }) => isMobile, 'a window size test: the phone is in options-phone.spec.ts');
 
 const board = (page: Page) => page.locator('[data-screen="options"]');
 const tab = (page: Page, s: string) => board(page).locator(`[role="tab"][data-section="${s}"]`);
@@ -156,4 +157,26 @@ test('a muted row at the title moves across too; one column has nowhere to go', 
   await run(page, 100);
   await press(page, PAD.right);
   expect(await at(page)).not.toBe('sound');
+});
+
+test('the box shows the row the mouse points at, and the cursor row once the mouse leaves or a key is pressed', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await optionsFromTitle(page);
+  await tab(page, 'device').click();
+  await expect(tab(page, 'device')).toHaveAttribute('aria-selected', 'true');
+  const box = board(page).locator('.options-desc');
+  await expect(box).toHaveText('');
+  const help = (id: string) => board(page).locator(`[data-setting="${id}"] .desc`).textContent() as Promise<string>;
+  await board(page).locator('[data-setting="theme"]').hover();
+  await expect(box).toHaveText(await help('theme'));
+  await expect(tab(page, 'device')).toHaveClass(/is-cursor/);
+  await board(page).locator('[data-setting="volume"]').hover();
+  await expect(box).toHaveText(await help('volume'));
+  // The keys take the box back, though the mouse still rests on a row; a pointed-at row has it again.
+  await key(page, 'ArrowDown');
+  await expect(box).toContainText(await help('zoom'));
+  await board(page).locator('[data-setting="mute"]').hover();
+  await expect(box).toHaveText(await help('mute'));
+  await tab(page, 'device').hover();
+  await expect(box).toHaveText(await help('zoom'));
 });

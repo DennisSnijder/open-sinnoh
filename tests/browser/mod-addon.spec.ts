@@ -39,7 +39,8 @@ test('a mod that needs the HGSS asset pack installs, is muted with how to add it
   await row.locator('.options-label').click();
   await expect(data(page).locator('.options-desc')).toContainText(NEEDS);
   await row.scrollIntoViewIfNeeded();
-  await expect(data(page).locator('.options-desc span[aria-hidden]')).toHaveText(NEEDS, { timeout: 15_000 }); // typed at the Text speed
+  // Typed at the Text speed; on a phone there at once.
+  await expect(data(page).locator(test.info().project.name === 'phone' ? '.options-desc' : '.options-desc span[aria-hidden]')).toHaveText(NEEDS, { timeout: 15_000 });
   await page.screenshot({ path: `${SHOTS}/data-needs-addon-${test.info().project.name}.png` });
 
   // Its sheet only removes it.
