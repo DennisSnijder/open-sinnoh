@@ -359,7 +359,7 @@ const roamerSchema: Schema = obj(
   {
     slots: arr(roamerSlot),
     routes: arr(int(0, 28)),
-    // 0.76.0, same schema: Johto's two (JOHTO_ROAMING_ROUTES).
+    // 0.78.0, same schema: Johto's two (JOHTO_ROAMING_ROUTES).
     johto: opt(obj({ slots: tuple(roamerSlot, roamerSlot), routes: tuple(int(0, 15), int(0, 15)) })),
     current: nullable(ref('zones')),
     previous: nullable(ref('zones')),

@@ -51,8 +51,7 @@ import {
   type StorageRefusal,
 } from '@opensinnoh/services';
 import { bagScreen } from './bag.ts';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
 import { mailText } from './mail.ts';
 import { monSheet } from './mon-sheet.ts';
 import { namingScreen } from './naming.ts';
@@ -105,7 +104,7 @@ interface Group {
 export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   const t = ctx.text;
   const s = ctx.state;
-  const dialog = new Dialog(t.message(storageText(78)), t.message(storageText(79)), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx, { yes: t.message(storageText(78)), no: t.message(storageText(79)), ...INSTANT });
   // Decomp BoxAppMan_InitCursor: deposit starts in the party, compare on the box header.
   let area: StorageView['area'] = mode === 'deposit' ? 'party' : mode === 'compare' ? 'header' : 'box';
   let cursor = 0;
@@ -153,7 +152,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   };
   const passes = (m: Pokemon) => (!(filter & 2) || m.heldItem !== null) && ((m.markings << 2) & filter & ~3) === (filter & ~3);
   const view = (m: Pokemon): BoxMonView => ({ species: m.species, form: m.form, egg: m.isEgg, heldItem: m.heldItem, ...(passes(m) ? {} : { faint: true }) });
-  const say = (key: MenuKey, slots: string[] = [], then: () => Step = () => undefined) => dialog.say(t.pages(key, ...slots), then);
+  const say = (key: MenuKey, slots: string[] = [], then: () => Step = () => undefined) => dialog.say(t.print(key, ...slots), then);
   const openMenu = (entries: Entry[], message: string | null, cancel = 67): Step => {
     menu = { entries: [...entries, { label: t.message(storageText(cancel)), run: () => void (menu = null) }], cursor: 0, message };
     return;
@@ -374,7 +373,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     const r = releaseRefusal(s, ctx.registries, place);
     if (r) return say(RELEASE_REFUSALS[r]);
     return dialog.confirm(
-      t.pages('boxReleaseMon'),
+      t.print('boxReleaseMon'),
       (yes) => {
         if (!yes) return;
         const name = monName(ctx, monAt(s, place)!);
@@ -422,7 +421,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
 
   // --- held items ---
   const itemName = (id: Id) => ctx.registries.items.get(id)!.name;
-  const cantTakeMail = (): Step => void (menuSe(ctx, 1523), dialog.say(mailText(ctx.registries).messagePages('BoxText_CantTakeMail')));
+  const cantTakeMail = (): Step => void (menuSe(ctx, 1523), dialog.say(mailText(ctx.registries).printMessage('BoxText_CantTakeMail')));
   /** Whether `item` can go to the Pokémon, saying so when not (Mail is not in the PC's Bag on the DS). */
   const refusesItem = (mon: Pokemon, item: Id): boolean => {
     if (boxCanHold(ctx.registries, mon, item) && !isMail(ctx.registries, item)) return false;
@@ -447,7 +446,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     const mon = monAt(s, place)!;
     if (holdsStationery(ctx.registries, mon)) return cantTakeMail();
     const item = mon.heldItem!;
-    return dialog.confirm(t.pages('boxConfirmTake', itemName(item)), (yes) => {
+    return dialog.confirm(t.print('boxConfirmTake', itemName(item)), (yes) => {
       if (!yes) return;
       if (!stowItem(s, ctx.registries, item)) return say('boxBagFull');
       takeItemFrom(s, ctx.registries, place);
@@ -486,7 +485,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   const putAway = (place: MonPlace | null): Step => {
     if (!heldItem && holdsStationery(ctx.registries, monAt(s, place!)!)) return cantTakeMail();
     const item = heldItem ?? monAt(s, place!)!.heldItem!;
-    return dialog.confirm(t.pages('boxPutAway', itemName(item)), (yes) => {
+    return dialog.confirm(t.print('boxPutAway', itemName(item)), (yes) => {
       if (!yes) return;
       if (!stowItem(s, ctx.registries, item)) return say('boxBagFull');
       if (heldItem) heldItem = null;
@@ -560,8 +559,8 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     if (held) { menuSe(ctx, 1523); held = null; return; }
     if (heldItem) return putAway(null);
     const leave: Step = { close: { app: 'storage' } };
-    if (closing) return dialog.confirm(t.pages('boxConfirmExit'), (yes) => (yes ? leave : undefined), 1);
-    return dialog.confirm(t.pages('boxConfirmContinue'), (yes) => (yes ? undefined : leave));
+    if (closing) return dialog.confirm(t.print('boxConfirmExit'), (yes) => (yes ? leave : undefined), 1);
+    return dialog.confirm(t.print('boxConfirmContinue'), (yes) => (yes ? undefined : leave));
   };
 
   // --- cursor movement over the header, the 6 × 5 grid and the party column ---
@@ -705,6 +704,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
       pending = null;
       return next?.();
     },
+    dialog,
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       if (marking) {

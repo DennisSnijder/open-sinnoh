@@ -23,6 +23,23 @@
 .naming-keys.page-1:not(.rom-picture) { background-color: #f8dca0; box-shadow: inset 0 0 0 var(--unit) #a08048; }
 .naming-keys.page-2:not(.rom-picture) { background-color: #c0d8f0; box-shadow: inset 0 0 0 var(--unit) #5878a0; }
 .naming-key { display: block; padding: 0; }
+/* The ROM's page row, cursors and marks (naming/sprites): the stops only take the touches. */
+.naming-home { pointer-events: none; }
+.naming-home > [data-nav] { pointer-events: auto; }
+.naming-board .ds-sprite { display: block; pointer-events: none; }
+.naming-board.rom-cursors .naming-cell { box-shadow: none; }
+.ui-layer .naming-board.rom-cursors :is(.naming-page, .naming-back, .naming-ok, .naming-key):is(*, .is-cursor, :hover, :active) { background: none; box-shadow: none; }
+.naming-press { opacity: 0.5; }
+.naming-press, .naming-glow { position: absolute; inset: 0; pointer-events: none; }
+/* A sine over 18 ticks. */
+.naming-glow { animation: naming-glow 300ms cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
+@keyframes naming-glow { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .naming-glow { animation: none; opacity: 0; } }
+/* While a page slides in, its picture and glyphs do (.naming-slide, cut at the board), its keys wait at their places. */
+.naming-slide { overflow: clip; pointer-events: none; }
+.naming-keys.arriving, .naming-keys.arriving .naming-key:not(.is-cursor) { background: none !important; box-shadow: none; }
+.naming-keys.arriving .naming-glyph { visibility: hidden; }
+.naming-key:active { background: rgb(255 255 255 / 0.35); }
 /* A key's glyph where NamingScreen_PrintChars prints it in its cell (naming.ts). */
 .naming-glyph { position: absolute; left: calc(var(--unit) * var(--glyph-x)); top: calc(var(--unit) * var(--glyph-y)); }
 .naming-key.is-cursor { background: rgb(255 255 255 / 0.7); box-shadow: inset 0 0 0 var(--unit) var(--band-edge); }

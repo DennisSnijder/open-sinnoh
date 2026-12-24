@@ -3,7 +3,8 @@
  * integer scale. Geometry is in DS pixels of the 256×192 main screen, anchored bottom-centre in the canvas.
  * Frames are the ROM's window frames when given (`OverlayFrames`: the message box by the FRAME option, the
  * standard field frame for menus and the yes/no box), else original drawn borders (packs without them).
- * Signposts keep original looks.
+ * Signposts are the ROM's boards with their pictures (`OverlayFrames.signs`); without one, original drawn ones. The waiting
+ * arrow is the ROM's too (`OverlayFrames.arrow`), and the menus' cursor is the message font's.
  */
 import { menuRects, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind } from '@opensinnoh/contracts';
 import { LINE_HEIGHT } from './printer.ts';
@@ -12,6 +13,12 @@ import { MESSAGE_BOX } from './layout.ts';
 export const SCREEN = { width: 256, height: 192 } as const;
 /** Yes/no window interior (decomp: tiles 25,13, 6×4). */
 export const YES_NO_BOX = { x: 200, y: 104, width: 48, height: 32 } as const;
+/** YES and NO beside their cursor (Menu_MakeYesNoChoice). */
+const YES_NO_TEXT = 8;
+/** The waiting arrow, from the message box's interior: on the frame's right, two characters down (TextPrinter_DrawScrollArrow). */
+const WAITING_ARROW = { x: MESSAGE_BOX.x + MESSAGE_BOX.width + 8, y: MESSAGE_BOX.y + 16 };
+/** CHAR_ARROW_MENU, the menus' cursor (colored_arrow.c). */
+const MENU_CURSOR = '‣';
 
 /**
  * Signpost windows (decomp FieldMessage_AddSignpostWindow, DrawSignpostTiles): map and arrow signs have a
@@ -78,6 +85,8 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
   const messageFrame = (r: Rect) => (frames ? sliced(r, frames.message) : drawn(r));
   const ink = frames?.ink;
   const text = (s: string, x: number, y: number) => drawText(ctx, font, s, (ox + x) * scale, (oy + y) * scale, scale);
+  /** The cursor of a menu's line whose text is at `y`; packs whose font has none get a drawn one. */
+  const cursor = (x: number, y: number) => (font.glyph.has(MENU_CURSOR) ? text(MENU_CURSOR, x, y) : drawArrow(px, x, y + 4, 'right', ink));
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -91,14 +100,28 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
     ctx.beginPath();
     ctx.rect(ox * scale, oy * scale, SCREEN.width * scale, SCREEN.height * scale);
     ctx.clip();
-    if (sign) drawSignpost(px, drawn, sign.kind, at, dy);
+    const art = sign && frames?.signs?.[sign.kind];
+    if (sign && art) {
+      // One board, a message box's size, whatever its text window (decomp DrawSignpostTiles).
+      sliced({ ...MESSAGE_BOX, y: MESSAGE_BOX.y + dy }, art.board);
+      if (sign.picture !== undefined && art.pictures) {
+        const c = art.pictures.cells[sign.picture];
+        if (!c) throw new Error(`signpost ${sign.kind}: no picture ${sign.picture}`);
+        const p = SIGNPOST_BOX.picture;
+        ctx.drawImage(art.pictures.image, c.x, c.y, c.w, c.h, (ox + p.x) * scale, (oy + p.y + dy) * scale, c.w * scale, c.h * scale);
+      }
+    } else if (sign) drawSignpost(px, drawn, sign.kind, at, dy);
     else messageFrame(at);
     // Decomp ScrCmd_MessageUnown prints with FONT_UNOWN.
-    const messageFont = view.message.font === 'unown' ? unown : font;
+    const messageFont = view.message.font === 'unown' ? unown : (art?.font ?? font);
     if (!messageFont) throw new Error('drawScriptOverlay: an Unown message without the Unown font');
     view.message.text.split('\n').slice(0, 2).forEach((line, i) => drawText(ctx, messageFont, line, (ox + at.x) * scale, (oy + at.y + i * LINE_HEIGHT) * scale, scale));
-    // The DS draws the "more" arrow inside the box, at its bottom-right corner, clear of the frame.
-    if (view.message.waitingForInput) drawArrow(px, at.x + at.width - 8, at.y + at.height - 5, 'down', ink);
+    if (view.message.arrow !== undefined) {
+      const arrow = art ? art.arrow : frames?.arrow;
+      const c = arrow?.cells[view.message.arrow];
+      if (arrow && c) ctx.drawImage(arrow.image, c.x, c.y, c.w, c.h, (ox + WAITING_ARROW.x - c.ox) * scale, (oy + WAITING_ARROW.y + dy - c.oy) * scale, c.w * scale, c.h * scale);
+      else drawArrow(px, at.x + at.width - 8, at.y + at.height - 5, 'down', ink);
+    }
     ctx.restore();
   }
   if (view.frontier?.infoWindow) {
@@ -143,11 +166,11 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
   }
   // Decomp DrawPokemonPreviewWindow: the standard frame around a 10×10-tile window; the app draws the picture in it.
   if (view.pokemonPreview) frame(view.pokemonPreview);
-  if (view.menu) drawMenu(view.menu, frame, px, text, ink);
+  if (view.menu) drawMenu(view.menu, frame, px, text, cursor, ink);
   if (view.yesNo) {
     frame(YES_NO_BOX);
-    [view.yesNo.yes, view.yesNo.no].forEach((label, i) => text(label, YES_NO_BOX.x + 12, YES_NO_BOX.y + i * LINE_HEIGHT));
-    drawArrow(px, YES_NO_BOX.x + 2, YES_NO_BOX.y + view.yesNo.cursor * LINE_HEIGHT + 4, 'right', ink);
+    [view.yesNo.yes, view.yesNo.no].forEach((label, i) => text(label, YES_NO_BOX.x + YES_NO_TEXT, YES_NO_BOX.y + i * LINE_HEIGHT));
+    cursor(YES_NO_BOX.x, YES_NO_BOX.y + view.yesNo.cursor * LINE_HEIGHT);
   }
   ctx.restore();
 };
@@ -164,12 +187,12 @@ function drawArrow(px: Px, x: number, y: number, dir: 'down' | 'right' | 'up', c
 }
 
 /** A scripted menu: frame around all columns, entries 12 px in, the cursor 2 px in, list scroll marks. */
-function drawMenu(menu: MenuView, frame: (r: Rect) => void, px: Px, text: (s: string, x: number, y: number) => void, ink?: string) {
+function drawMenu(menu: MenuView, frame: (r: Rect) => void, px: Px, text: (s: string, x: number, y: number) => void, cursor: (x: number, y: number) => void, ink?: string) {
   frame({ x: menu.x, y: menu.y, width: menu.width * menu.columns, height: menu.rows * 16 });
   menuRects(menu).forEach((r, i) => {
     if (!r) return;
     text(menu.entries[i]!, r.x + 12, r.y);
-    if (i === menu.cursor) drawArrow(px, r.x + 2, r.y + 4, 'right', ink);
+    if (i === menu.cursor) cursor(r.x + 2, r.y);
   });
   const right = menu.x + menu.width * menu.columns - 8;
   if (menu.top > 0) drawArrow(px, right, menu.y - 5, 'up', ink);

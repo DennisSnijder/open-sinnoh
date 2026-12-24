@@ -281,7 +281,7 @@ test('m2-switch: POKéMON on the card opens the battle party; a tap on Starly sw
       await page.evaluate(() => window.openSinnohGame!.advance(1));
       // SHIFT on the Pokémon in battle is refused with the DS message; Starly goes in.
       await press(party.locator('[data-tap="menu:0"]'));
-      await page.evaluate(() => window.openSinnohGame!.advance(1));
+      await page.evaluate(() => window.openSinnohGame!.advance(120));
       const inBattle = fixedPart((...slots) => plainText(registries.texts.get('platinum:BattleParty_Text_CantSwitchWithPokemonAlreadyInBattle' as never)!.text, slots));
       await expect(party).toContainText(inBattle);
       // In the two-line message window (the DS's error window), both lines inside it; a tap clears it.
@@ -322,7 +322,7 @@ test('a medicine with no effect: the battle party refuses it in its message wind
   const party = page.locator('[data-screen="party"]');
   await expect(party).toContainText(text('BattleParty_Text_UseOnWhichPokemon'));
   await press(party.locator('[data-tap="slot:0"]'));
-  await page.evaluate(() => window.openSinnohGame!.advance(1));
+  await page.evaluate(() => window.openSinnohGame!.advance(120));
   const box = party.locator('.msg-box');
   await expect(box).toContainText(text('BattleParty_Text_ItemWontHaveAnyEffect'));
   await page.screenshot({ path: `${SHOTS}/${project}-no-effect.png` });

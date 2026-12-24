@@ -15,10 +15,12 @@ until idle
 until app mart
 +0 assert app mart
 # BUY: the first item (Capture Orb, 200) costs more than 150
+until printed
 +1 press a
 +1 release a
 +12 press a
 +1 release a
+until printed
 +0 assert state money 150
 # the refusal message waits for A; then B goes back to the menu
 +1 press a
@@ -26,18 +28,22 @@ until app mart
 +1 press b
 +1 release b
 # SELL (down, A): Lamp Oil ×3 → how many? up to 2, A, YES → +100
-+12 press down
++12 until printed
++0 press down
 +1 release down
 +1 press a
 +1 release a
 +1 press a
 +1 release a
+until printed
 +1 press up
 +1 release up
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +0 assert state money 250
 +0 assert state bag.items[0] {"item":"fixture:ITEM_LAMP_OIL","count":1}
 +1 press a
@@ -51,8 +57,10 @@ until app mart
 +1 release right
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +0 assert state money 750
 +0 assert state bag.tmhms []
 +1 press a
@@ -68,6 +76,7 @@ until app mart
 +1 release left
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
 +0 assert state bag.key_items [{"item":"fixture:ITEM_TOWN_GUIDE","count":1}]
@@ -75,24 +84,27 @@ until app mart
 # back to the menu, BUY (up to it), down to Tonic (300): two of them by tap
 +1 press b
 +1 release b
-+1 press up
++1 until printed
++0 press up
 +1 release up
 +1 tap menu:0
 +12 tap row:1
+until printed
 +1 tap qty:+1
 +1 tap ok
+until printed
 +1 tap yes
-+1 assert state money 150
+# two message pages (the money and the Tonics change hands after the first), then the list; B to the menu, B to the
+# goodbye, A closes
+advance message
++0 assert state money 150
 +0 assert state bag.medicine [{"item":"fixture:ITEM_TONIC","count":2}]
-# two message pages, then the list; B to the menu, B to the goodbye, A closes
-+1 press a
-+1 release a
-+1 press a
-+1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 10

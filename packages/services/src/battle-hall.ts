@@ -393,11 +393,13 @@ export class BattleHall {
     return this.t.battlePoints[Math.min(this.round, HALL.maxRounds)]!;
   }
 
-  /** Decomp BattleHall_GetAIMask: by rank (4+ basic, 8+ expert), Argenta and multi on expert. */
+  /**
+   * Decomp BattleHall_GetAIMask: by rank (4+ basic, 8+ expert), multi on expert. Its line for Argenta never applies:
+   * BattleHall_SetupBattle passes the battle's trainer index, already doubled, and it is doubled again.
+   */
   private aiMask(rank: number): number {
     const all = AI_FLAGS.basic | AI_FLAGS.evalAttack | AI_FLAGS.expert;
     let mask = rank + 1 >= 8 ? all : rank + 1 >= 4 ? AI_FLAGS.basic : 0;
-    if (this.challengeType === SINGLE && this.t.argenta.includes(this.trainers[this.battle * 2]!)) mask = all;
     if (this.challengeType === MULTI) mask = all;
     return mask;
   }

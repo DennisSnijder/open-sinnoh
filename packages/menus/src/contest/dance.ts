@@ -16,9 +16,11 @@
  * presentation, and the VBlank that moves the beat clock. Steps are graded on the tick their input arrives.
  */
 import { isShiny, monGender, type Id } from '@opensinnoh/core';
-import { baseNs, baseSequence, CONTEST_COMPETITION, dexOf, type AppMessage, type ContestDanceRoundView, type ContestDanceTables, type ContestDancerView, type ContestDressUp, type ContestRound, type ContestRoundContext, type InputFrame } from '@opensinnoh/contracts';
+import { baseNs, baseSequence, CONTEST_COMPETITION, dexOf, type ContestDanceRoundView, type ContestDanceTables, type ContestDancerView, type ContestDressUp, type ContestRound, type ContestRoundContext, type InputFrame } from '@opensinnoh/contracts';
 import { contestTables, npcOutfit, roundWeights, visualRaw } from '@opensinnoh/services';
-import { plainPages, plainText } from '../strings.ts';
+import { contestDialog } from '../context.ts';
+import type { Dialog, Text } from '../dialog.ts';
+import { plainText, printed } from '../strings.ts';
 import { contestPicture } from './picture.ts';
 import { backupStep, DanceClock, DanceLog, danceTiming, gradeStep, leadStep, newDanceAi, planLead, resetDanceAi, roundStart, songTicks, stepPoints, type DanceAi, type DanceStep, type DanceTiming } from './dance-rules.ts';
 
@@ -50,7 +52,6 @@ const SE = {
 } as const;
 export const CONTEST_DANCE_SOUNDS = [SE.open, SE.turn, ...SE.combo, SE.good, SE.wrong, SE.miss, SE.beat, SE.end, SE.rotate, SE.flash];
 const DRESSING_ROOM = 1135;
-const CONFIRM = 1500;
 
 /** The stage's depths (ov17_0224B06C): the back row's −640 draws at 0xC0/0x100, the lead's −512 at full size. */
 const Z_BACK = -0x200 - 0x80;
@@ -200,10 +201,11 @@ class DanceRound implements ContestRound {
   private white = 0;
   private fade = 16;
   private banner: string | null = null;
-  private message: { pages: string[]; page: number } | null = null;
+  private readonly dialog: Dialog;
   private idle = false;
 
   constructor(private readonly ctx: ContestRoundContext) {
+    this.dialog = contestDialog(ctx);
     this.tables = contestTables(ctx.registries).dance;
     const s = ctx.session;
     const pick = this.tables.choice[s.rank]![s.type]!;
@@ -259,8 +261,8 @@ class DanceRound implements ContestRound {
     return plainText(this.ctx.registries.texts.get(this.id(name))!.text, slots);
   }
 
-  private pages(name: string, ...slots: string[]): string[] {
-    return plainPages(this.ctx.registries.texts.get(this.id(name))!.text, slots);
+  private print(name: string, ...slots: string[]): Text {
+    return printed(this.ctx.registries.texts.get(this.id(name))!.text, slots);
   }
 
   private se(name: string): void {
@@ -310,7 +312,7 @@ class DanceRound implements ContestRound {
     }
     // ov17_0223E8AC: the MC (practice: its own lines, the player's Pokémon in them).
     const practice = s.mode === 'practice';
-    yield* this.say(practice ? this.pages(TEXT.practice, this.monName(0)) : this.pages(TEXT.ready));
+    yield* this.say(practice ? this.print(TEXT.practice, this.monName(0)) : this.print(TEXT.ready));
     // Command 3 (ov17_0224D41C): the dressing-room BGM fades out over 30 frames, the stage lights, the player's dancer hops.
     sound?.fadeOutBgm(0, 30);
     for (let i = 0; i <= 30; i++) yield;
@@ -361,7 +363,7 @@ class DanceRound implements ContestRound {
     if (sound && rooms) sound.playBgm(rooms);
     this.se(SE.open);
     // ov17_0223EEB8: the points, and the leader of the visual and dance rounds by their normalised sum (official).
-    if (s.competition === CONTEST_COMPETITION.full) yield* this.say(this.pages(TEXT.leading, s.entrants[this.leader()]!.trainerName, this.monName(this.leader())));
+    if (s.competition === CONTEST_COMPETITION.full) yield* this.say(this.print(TEXT.leading, s.entrants[this.leader()]!.trainerName, this.monName(this.leader())));
     // Command 4, the fade out.
     while (this.fade < 16) {
       this.fade = Math.min(16, this.fade + 2);
@@ -370,20 +372,12 @@ class DanceRound implements ContestRound {
     this.result = [...this.points];
   }
 
-  /** A message until A on its last page (the DS prints it; pages wait for A). */
-  private *say(pages: string[]): Gen {
-    this.message = { pages, page: 0 };
-    for (;;) {
+  private *say(text: Text): Gen {
+    this.dialog.say(text);
+    do {
       yield;
-      const m = this.message;
-      if (this.input.pressed.includes('a') || this.input.pressed.includes('b') || this.input.tap === 'next') {
-        const confirm = this.bySource(CONFIRM);
-        if (confirm) this.ctx.host.sound?.playSe(confirm);
-        if (m.page + 1 < m.pages.length) m.page++;
-        else break;
-      }
-    }
-    this.message = null;
+      this.dialog.run(this.input);
+    } while (this.dialog.active);
   }
 
   /** ov17_0224C718 (two hops) or ov17_0224C7B8 (a sway for Diglett and Dugtrio): the player's dancer before the song. */
@@ -966,7 +960,6 @@ class DanceRound implements ContestRound {
       pressView = { dir: press.dir, step: e >= 1 && e < 4 ? 0 : e >= 4 && e < 7 ? 1 : null, label: e >= 1 && e < 4 ? 16 : e >= 4 && e < 7 ? 12 : 0 };
     }
     const tint = this.tables.tints[this.tint]!;
-    const message: AppMessage | null = this.message ? { text: this.message.pages[this.message.page]!, waiting: true } : null;
     return {
       round: 'dance',
       placeholder: false,
@@ -987,7 +980,7 @@ class DanceRound implements ContestRound {
       buttons: this.layout === 1 ? { dim: this.dim, press: pressView, labels } : null,
       arrow: { x: Math.round(player.x / 256), y: Math.round(player.y / 256) - 40 },
       banner: this.banner,
-      message,
+      message: this.dialog.message(),
     };
   }
 }

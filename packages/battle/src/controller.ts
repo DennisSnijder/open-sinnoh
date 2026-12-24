@@ -187,6 +187,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private firstDamageShown = false;
   private initialFieldLog: string[] = [];
   private readonly expAlive = new WeakMap<SimMon, Set<number>>();
+  /** A foe fainted in the sim's action being run. */
+  private foeFell = false;
+  /** The sim's turn stands still after an action that felled a foe (`stopForExp`). */
+  private stopped = false;
   /** The foes that fainted in the move being told: their experience is due at its end (`payExp`). */
   private readonly expDue: Side[] = [];
   /** The player's Pokémon seen to faint in the lines being told. */
@@ -252,7 +256,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private logPos = 0;
   /**
    * HP a level-up added (decomp: curHP += the new max HP − the old) to a Pokémon whose later lines in the batch being
-   * played were written by the sim before it (the sim runs the whole turn first): added to the HP those lines show.
+   * played were written by the sim before it (the turn's end is one action of the sim): added to the HP those lines show.
    */
   levelHp = new Map<SimMon, number>();
   // View state.
@@ -483,7 +487,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         // Run after the other faint callbacks, which may themselves KO a participant (e.g. Destiny Bond).
         onFaintPriority: -100,
         onFaint: (fainted: SimMon) => {
-          if (fainted.side.n & 1) this.expAlive.set(fainted, new Set(this.own.sims.flatMap((sm, i) => sm && sm.hp > 0 ? [i] : [])));
+          if (!(fainted.side.n & 1)) return;
+          this.foeFell = true;
+          this.expAlive.set(fainted, new Set(this.own.sims.flatMap((sm, i) => sm && sm.hp > 0 ? [i] : [])));
         },
         ...(frontier ? {} : obedienceRules({ max: obeyLevel(deps.badges), traded: (sim) => this.traded(sim), rand16: () => this.rng.next16() })),
       },
@@ -498,6 +504,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     for (const side of this.sim.sides) side.pokemonLeft = (side.pokemon as SimMon[]).filter((m) => !m.fainted).length;
     if (this.format === 'multi') this.storyResult();
     if (this.battleType === BATTLE_TYPE_ROAMER) this.roamerEscape();
+    this.stopForExp();
     // The sim ran the battle's start inside setPlayer: both send-outs, then the switch-in effects (Intimidate,
     // Pressure, weather abilities, a berry eaten at once). The intro draws the send-outs; the effects play
     // after "Go! X!" like any other lines (decomp: the switch-in effects run once both battlers are out).
@@ -1929,6 +1936,26 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /**
+   * The sim's turn stops after an action that felled a foe while more is to come, so that the experience is paid, and a
+   * level gained counts, before the next action (decomp MoveEnd, AnyExpPayout); `play` lets it go on. An action that ends
+   * the battle or asks for a Pokémon stops the sim by itself.
+   */
+  private stopForExp(): void {
+    const sim = this.sim as unknown as { runAction(a: unknown): unknown; requestState: string; ended: boolean; queue: { list: unknown[] } };
+    const run = sim.runAction.bind(this.sim);
+    sim.runAction = (action) => {
+      this.foeFell = false;
+      const result = run(action);
+      if (this.foeFell && !sim.ended && !sim.requestState && sim.queue.list.length) {
+        this.stopped = true;
+        // Any request ends the sim's turn loop; `turnLoop` clears it when it goes on.
+        sim.requestState = 'move';
+      }
+      return result;
+    };
+  }
+
+  /**
    * A trainer item (decomp subscript_use_potion and friends): "{class} {name} used one X!", then its effect
    * on the active Pokémon. The AI already took the item from its list.
    */
@@ -1991,6 +2018,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.fallen.clear();
     yield* this.protocol.play(lines);
     if (this.outcome) return;
+    if (this.stopped) {
+      this.stopped = false;
+      this.sim.turnLoop();
+      yield* this.play();
+      return;
+    }
     // The sim asks for replacements once a battler fainted, each from its own owner's party (multi: one sim side
     // per owner; doubles: a shared party, or type 19's owner map). The AI battlers' come first (decomp: the trainer's
     // AI picks, BattleAI_PostKOSwitchIn): the enemies, then the partner; then the player's, the first battler first.
@@ -2383,7 +2416,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const foe = defeated.mon;
     const foeData = this.dex.form(foe.species, foe.form);
     // Progression is played after simulation; eligibility was captured at the native faint event.
-    // Applying level-up stats before subsequent moves still needs a sim pause/resume boundary (E3).
     const alive = this.expAlive.get(this.activeSim(this.teams[defeated.id]!));
     if (!alive) throw new Error('battle: foe faint has no EXP eligibility snapshot');
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
@@ -2412,8 +2444,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       let stats = mon.stats;
       const levels = addExp(this.dex, mon, exp);
       if (levels.length) this.levelled.add(i);
-      // The sim ran the whole turn: the HP pulled is the turn's end. The rest of the turn's lines show HP without the
-      // level-up's gain, so it is added to them (lineHp).
+      // A foe that falls at the turn's end (poison, weather): the sim has done the rest of it already, so the HP pulled is
+      // the end's. The lines left show HP without the level-up's gain, so it is added to them (lineHp).
       const sim = this.own.sims[i]!;
       if (mon.hp && mon.stats.hp !== before.maxHp) this.levelHp.set(sim, (this.levelHp.get(sim) ?? 0) + mon.stats.hp - before.maxHp);
       // The gauges of the battler showing it (doubles: either of the player's).
@@ -3384,6 +3416,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const sim = team.sims[index]!;
     this.applyStats(sim, mon);
     sim.hp = mon.hp;
+    if (!start) sim.updateSpeed();
     if (start) {
       if (mon.hp === 0) sim.fainted = true;
       const status = STATUS_TO_SIM[mon.status];

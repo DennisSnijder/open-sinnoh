@@ -23,6 +23,7 @@ until app mail 60
 +0 screenshot mail-write
 # CONFIRM wants a line first.
 +1 tap confirm
+until printed
 +1 assert text platinum:Mail_Text_EnterPhraseOrWord 0
 +1 tap next
 # The first line: the first general sentence, with a PEOPLE word.
@@ -44,6 +45,7 @@ until app easy-chat 60
 +1 assert state app.cursor 3
 +1 press a
 +1 release a
+until printed
 +1 assert app party
 +0 assert state party[0].heldItem "platinum:ITEM_GRASS_MAIL"
 +0 assert state party[0].mail.sentences[0].words.length 1
@@ -63,8 +65,10 @@ until app easy-chat 60
 +1 tap slot:0
 +1 tap menu:2
 +1 tap menu:1
+until printed
 +1 assert text platinum:PartyMenu_Text_SendMailToPC 0
 +1 tap yes
+until printed
 +1 assert text platinum:PartyMenu_Text_MailWasSentToYourPC 0
 +0 assert state mailbox.length 1
 +0 assert state party[0].heldItem null
@@ -97,11 +101,13 @@ until app mailbox 300
 +0 screenshot mailbox
 +1 press a
 +1 release a
+until printed
 +1 assert state app.menu.entries.length 4
 +0 screenshot mailbox-menu
 +1 tap menu:2
 +1 assert app party
 +1 tap slot:1
+until printed
 +1 assert text platinum:PartyMenu_Text_MailWasTransferredFromMailbox 0
 +0 assert state party[1].mail.item "platinum:ITEM_GRASS_MAIL"
 +1 tap next

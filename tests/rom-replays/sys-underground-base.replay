@@ -32,7 +32,9 @@ until app ug-menu
 +1 tap row:3
 until app ug-base
 +1 screenshot drill
-+40 tap next
++40 until printed
++0 tap next
+until printed
 +1 assert state app.yesNo.cursor 0
 +0 tap yes
 until app none
@@ -47,7 +49,9 @@ advance text
 +0 press down
 until app ug-base
 +0 release down
+until printed
 +1 tap yes
+until printed
 +1 tap yes
 until app none
 until idle
@@ -58,6 +62,7 @@ until idle
 +1 release x
 until app ug-menu
 +1 tap entry:5
+until printed
 +1 tap yes
 until state player.zone "platinum:MAP_HEADER_ETERNA_CITY"
 until idle
@@ -103,7 +108,9 @@ until idle
 +0 press up
 until app ug-base
 +0 release up
+until printed
 +1 tap yes
+until printed
 +1 tap next
 +1 assert state app.menu.entries.length 2
 +0 tap menu:1
@@ -188,7 +195,9 @@ until idle
 +0 press down
 until app ug-base
 +0 release down
+until printed
 +1 tap yes
+until printed
 +1 tap yes
 until app none
 until idle

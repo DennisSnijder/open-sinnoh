@@ -36,8 +36,8 @@ until app start-menu
   const party = page.locator('[data-screen="party"]');
   await expect(party).toBeVisible();
   await party.locator('[data-tap="slot:0"]').click();
-  // The HP bar counts up before the message.
-  await advance(30);
+  // The HP bar counts up before the message prints.
+  await advance(200);
   const message = party.locator('.msg-box.waiting');
   await expect(message).toBeFocused();
   await page.keyboard.press('Space');

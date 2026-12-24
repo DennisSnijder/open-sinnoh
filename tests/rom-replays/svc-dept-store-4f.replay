@@ -14,8 +14,10 @@ until app mart
 +1 tap menu:0
 +13 screenshot dept-4f-up
 +1 tap row:0
+until printed
 +1 assert state app.quantity null
 +0 tap yes
+until printed
 +1 assert state underground.goodsPc [7]
 +0 assert text platinum:pl_msg_00000543_00011 0
 +0 assert state money 19500
@@ -23,7 +25,9 @@ until app mart
 +0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 1
 +1 tap next
 +1 tap cancel
-+12 tap menu:1
++12 until printed
++0 tap menu:1
+until printed
 +1 tap next
 until app none 5
 until idle
@@ -74,13 +78,17 @@ until app mart
 +1 tap menu:0
 +13 screenshot dept-4f-down
 +1 tap row:0
+until printed
 +1 tap yes
+until printed
 +1 assert state underground.goodsPc [7,115]
 +0 assert state money 17500
 +0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 2
 +1 tap next
 +1 tap cancel
-+12 tap menu:1
++12 until printed
++0 tap menu:1
+until printed
 +1 tap next
 until app none 5
 until idle

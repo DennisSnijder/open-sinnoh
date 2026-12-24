@@ -365,32 +365,30 @@ until app start-menu
 +1 tap menu:0
 +90 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
 +1 assert app party
 +1 tap slot:4
+until printed
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
+until printed
 +1 press a
 +1 release a
 +1 assert app summary
 +1 tap move:2
 +1 tap move:2
+until printed
 +1 assert state party[4].moves ["platinum:MOVE_STRENGTH","platinum:MOVE_ROCK_CLIMB","platinum:MOVE_ROCK_SMASH","platinum:MOVE_HEADBUTT"]
-+260 press a
-+260 press a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b

@@ -26,12 +26,14 @@ until app start-menu
 +1 assert app bag
 +1 tap pocket:4
 +1 tap row:0
+until printed
 +1 assert state party[0].heldItem "platinum:ITEM_ORAN_BERRY"
 +1 press a
 +1 release a
 +1 tap slot:0
 +1 tap menu:3
 +1 tap menu:1
+until printed
 +1 assert state party[0].heldItem null
 +0 assert state bag.berries [{"item":"platinum:ITEM_ORAN_BERRY","count":1}]
 +1 press a

@@ -9,18 +9,24 @@ until idle
 until app mart
 +1 tap menu:0
 +12 tap row:1
+until printed
 +1 tap ok
+until printed
 +1 tap yes
+until printed
++1 press a
++1 release a
+until printed
 +1 assert state money 400
 +0 assert state bag.balls [{"item":"platinum:ITEM_POKE_BALL","count":10},{"item":"platinum:ITEM_PREMIER_BALL","count":1},{"item":"platinum:ITEM_HEAL_BALL","count":1},{"item":"platinum:ITEM_GREAT_BALL","count":1}]
 +1 press a
 +1 release a
-+1 press a
-+1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 5

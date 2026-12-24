@@ -11,7 +11,7 @@
  */
 import { isShiny, monGender, type Button, type Id } from '@opensinnoh/core';
 import { dexOf, type HatchView } from '@opensinnoh/contracts';
-import type { MenuContext } from './context.ts';
+import { menuDialog, type MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
 import { namingScreen } from './naming.ts';
 import { SplBurst } from './spl-burst.ts';
@@ -80,7 +80,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
   let fade: { from: number; to: number } | null = null;
   let showMon = false;
   let anim: FrontAnim | null = null;
-  let message: string | null = null;
+  const dialog = menuDialog(ctx);
   let yesNo: { cursor: 0 | 1 } | null = null;
   let answer: boolean | null = null;
 
@@ -194,7 +194,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
           // State 7's end: EggHatch_PlayMonAnim, the Pokémon's cry (at once, not after its delay) and the message.
           anim = new FrontAnim(ctx, mon, { silent: true });
           if (sound) sound.playCry(mon.species, mon.form);
-          message = t.t('hatchHatched', name);
+          dialog.tell(t.print('hatchHatched', name));
           next();
         }
         return;
@@ -205,12 +205,12 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
           if (f && sound) sound.playFanfare(f);
           sub = 1;
         }
-        if (sound?.waitFanfare()) return;
-        message = t.t('hatchNickname', name);
+        if (sound?.waitFanfare() || dialog.printing) return;
+        dialog.tell(t.print('hatchNickname', name));
         next();
         return;
-      case 7: // state 11: the YES/NO menu once the animation is over
-        if (!anim!.done) return;
+      case 7: // state 11: the YES/NO menu once it is said and the animation is over
+        if (dialog.printing || !anim!.done) return;
         yesNo = { cursor: 0 };
         next();
         return;
@@ -240,6 +240,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
 
   return {
     tick,
+    dialog,
     view(): HatchView {
       const female = monGender(dexOf(ctx.registries), mon) === 'female';
       const entrance = anim?.view;
@@ -251,7 +252,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
         particles: burst.particles,
         white,
         showMon,
-        message: message === null ? null : { text: message, waiting: false },
+        message: dialog.message(),
         yesNo: yesNo ? { yes: t.t('hatchYes'), no: t.t('hatchNo'), cursor: yesNo.cursor } : null,
       };
     },

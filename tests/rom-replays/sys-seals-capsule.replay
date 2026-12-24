@@ -86,6 +86,7 @@ until state app.message null 400
 +1 assert state app.mode "ball-seal"
 +1 tap slot:0
 +1 tap menu:0
+until printed
 +1 assert text platinum:PartyMenu_Text_BallCapsuleWasSet 0
 +1 assert state app.slots[0].capsule true
 +0 assert state party[0].capsule.id 1

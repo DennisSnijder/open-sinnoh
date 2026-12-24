@@ -69,20 +69,26 @@ until idle
 until app mart
 +1 tap menu:0
 +12 tap row:1
+until printed
 +1 tap qty:+10
 +1 tap qty:+10
 +1 tap qty:-1
 +1 tap ok
+until printed
 +1 tap yes
-+1 assert state bag.balls[item="platinum:ITEM_GREAT_BALL"].count 20
+until printed
 +1 press a
 +1 release a
+until printed
++1 assert state bag.balls[item="platinum:ITEM_GREAT_BALL"].count 20
 +1 press a
 +1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 5
@@ -473,30 +479,30 @@ until app start-menu
 +1 tap menu:0
 +90 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
 +1 assert app party
 +1 tap slot:0
+until printed
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
+until printed
 +1 press a
 +1 release a
 +1 assert app summary
 +1 tap move:1
 +1 tap move:1
+until printed
 +1 assert state party[0].moves ["platinum:MOVE_ROCK_SMASH","platinum:MOVE_GRASS_KNOT","platinum:MOVE_BRINE","platinum:MOVE_CUT"]
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b

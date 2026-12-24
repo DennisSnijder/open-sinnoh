@@ -52,6 +52,7 @@ import { isId, type Id } from './ids.ts';
  *   until idle [max]                  advance until no script runs and the world is idle (fails after max ticks)
  *   until message [max]               … until a message box waits for input (no yes/no, menu or choice up)
  *   until yesno|menu|choice [max]     … until the yes/no box, a script menu or the panel choice is up
+ *   until printed [max]               … until the open menu app's message has printed: its arrow, YES/NO or list is up
  *   until position <x> <z> [max]      … until the player's tile is x,z (set when a step starts)
  *   until state <path> <json> [max]   … until the GameState value (or `battles…`, `mapPopup…`, the open app's view
  *                                     `app…`) equals the JSON; a path
@@ -265,7 +266,7 @@ export function resolveStateArg(arg: StateArg, root: unknown): number {
 
 /** What an `until` waits for (plain data: the browser driver sends it into the page). */
 export type UntilCondition =
-  | { kind: 'idle' | 'message' | 'yesno' | 'menu' | 'choice' }
+  | { kind: 'idle' | 'message' | 'yesno' | 'menu' | 'choice' | 'printed' }
   /** `until battle`: a battle waits for a choice; `until battle end`: no battle runs (back in the field). */
   | { kind: 'battle' | 'battle-end' }
   | { kind: 'position'; x: number; z: number }
@@ -370,7 +371,7 @@ function parseAction(verb: string | undefined, rest: string[], tail: string, err
   };
   if (verb === 'until') {
     const [kind, a, b, c] = rest;
-    if ((kind === 'idle' || kind === 'message' || kind === 'yesno' || kind === 'menu' || kind === 'choice') && rest.length <= 2) return { type: 'until', until: { kind }, max: maxOf(a) };
+    if ((kind === 'idle' || kind === 'message' || kind === 'yesno' || kind === 'menu' || kind === 'choice' || kind === 'printed') && rest.length <= 2) return { type: 'until', until: { kind }, max: maxOf(a) };
     if (kind === 'battle' && a === 'end' && rest.length <= 3) return { type: 'until', until: { kind: 'battle-end' }, max: maxOf(b) };
     if (kind === 'battle' && rest.length <= 2) return { type: 'until', until: { kind }, max: maxOf(a) };
     if (kind === 'position' && (rest.length === 3 || rest.length === 4)) {

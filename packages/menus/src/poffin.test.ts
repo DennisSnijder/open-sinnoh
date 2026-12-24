@@ -7,7 +7,8 @@ import { DEFAULT_DEVICE_OPTIONS, dexOf, setupPokemon, type AppHost, type AppMode
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { poffinPreference } from '@opensinnoh/services';
 import type { MenuContext } from './context.ts';
-import { createApp } from './index.ts';
+import { createApp } from '../../../tests/fixtures/settled.ts';
+import { printed } from './strings.ts';
 import { feedScene } from './poffin-case.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
@@ -40,7 +41,7 @@ describe('the eating scene (poffin_case/cutscene.c)', () => {
     const flavors: Poffin['flavors'] = [0, 0, 0, 0, 0];
     flavors[flavor] = 32;
     const poffin = { type: flavor, flavors, smoothness: 20 };
-    const app = feedScene({ registries, state: s, text: { message: (id: string) => id }, host: {} } as unknown as MenuContext, 0, poffin, () => 'pop');
+    const app = feedScene({ registries, state: s, text: { t: (key: string) => key, printMessage: (name: string) => printed(name) }, host: { options: () => ({ ...DEFAULT_DEVICE_OPTIONS }) } } as unknown as MenuContext, 0, poffin, () => 'pop');
     const seen: PoffinFeedView[] = [];
     for (let v = app.view() as PoffinFeedView; !v.message; v = app.view() as PoffinFeedView) {
       seen.push(v);

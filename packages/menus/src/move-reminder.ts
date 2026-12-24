@@ -8,8 +8,7 @@
  */
 import { maxPp, monGender, type Button, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type MoveReminderView } from '@opensinnoh/contracts';
-import { fanfareCue, menuSe, SE_POOF, seCue, type MenuContext } from './context.ts';
-import { cued, Dialog } from './dialog.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import { monName } from './party.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
 import { summaryScreen } from './summary.ts';
@@ -28,7 +27,7 @@ export const MOVE_REMINDER_MESSAGES = [...KINDS.flatMap((k) => ASKS.map((a) => `
 export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: Id[]; tutor: boolean; done: (learned: boolean) => Step }): Screen {
   const t = ctx.text;
   const dex = dexOf(ctx.registries);
-  const dialog = new Dialog(t.t('yes'), t.t('no'), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx);
   const mon = (): Pokemon => {
     const m = ctx.state.party[o.slot];
     if (!m) throw new Error(`move reminder: no Pokémon in party slot ${o.slot}`);
@@ -41,8 +40,10 @@ export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: I
   const kind = o.tutor ? 'Reminder' : 'Tutor';
   const move = () => o.moves[cursor]!;
   const name = (id: Id) => ctx.registries.moves.get(id)!.name;
-  const say = (ask: Ask) => t.messagePages(`MoveReminder_Text_${kind}_${ask}`, monName(ctx, mon()), name(forget !== null && ask === '12AndPoof' ? mon().moves[forget]! : move()), ctx.state.names.player);
-  const askForget = () => t.messagePages(`MoveReminder_Text_${kind}_AskForgetThisMove`, name(mon().moves[forget!]!));
+  const say = (ask: Ask) => t.printMessage(`MoveReminder_Text_${kind}_${ask}`, monName(ctx, mon()), name(forget !== null && ask === '12AndPoof' ? mon().moves[forget]! : move()), ctx.state.names.player);
+  /** MoveReminder_DrawText: at once. */
+  const prompt = () => t.message(`MoveReminder_Text_${kind}_AskTeachWhichToMon`, monName(ctx, mon()));
+  const askForget = () => t.printMessage(`MoveReminder_Text_${kind}_AskForgetThisMove`, name(mon().moves[forget!]!));
   const done = (learned: boolean): Step => o.done(learned);
 
   /** Decomp MoveReminder_State_ReplaceOldMove: the move in the slot with full PP and no PP Ups. */
@@ -91,9 +92,6 @@ export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: I
   };
 
   return {
-    tick() {
-      dialog.tick();
-    },
     view(): MoveReminderView {
       const m = mon();
       const selected = cursor < o.moves.length ? ctx.registries.moves.get(move())! : null;
@@ -118,7 +116,7 @@ export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: I
               description: t.text(selected.description),
             }
           : null,
-        message: dialog.message() ?? { text: say('AskTeachWhichToMon').join('\n'), waiting: false },
+        message: dialog.message() ?? { text: prompt(), waiting: false },
         yesNo: dialog.yesNo(),
       };
     },
@@ -128,9 +126,10 @@ export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: I
       return dialog.confirm(askForget(), (yes) => {
         if (!yes) return pickForget();
         const slot = forget!;
-        return dialog.say([...cued(say('12AndPoof'), seCue(ctx, SE_POOF)), ...cued(say('LearnedMoveFanfare'), fanfareCue(ctx))], () => (learn(slot), done(true)));
+        return dialog.say([say('12AndPoof'), say('LearnedMoveFanfare')], () => (learn(slot), done(true)));
       });
     },
+    dialog,
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       const rows = o.moves.length + 1;

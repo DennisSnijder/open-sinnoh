@@ -154,6 +154,7 @@
 .save-info { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--dot) * 1) calc(var(--dot) * 8); margin: 0; padding: calc(var(--dot) * 4); background: var(--paper-2); }
 .save-info dd { margin: 0; justify-self: end; }
 .save-box { display: grid; gap: calc(var(--dot) * 3); border-top: var(--dot) solid var(--frame-hi); padding: calc(var(--dot) * 4) calc(var(--dot) * 4) calc(var(--dot) * 2); }
+.choices.to-come { visibility: hidden; }
 .message { margin: 0; min-height: calc(var(--dot) * 32); }
 .message-button { display: block; padding: calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 2) calc(var(--dot) * 9); }
 .choices { display: flex; gap: calc(var(--dot) * 2); justify-content: flex-end; }

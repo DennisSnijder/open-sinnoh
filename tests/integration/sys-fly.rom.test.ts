@@ -39,7 +39,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Fly and Teleport (OPENSINNOH_N
   it('the party prints the ROM refusals: no Cobble Badge, a building', async () => {
     const message = async (setup: string) => {
       const game = newGame(1);
-      await runReplay(gameDriver(game), `${setup}\nuntil idle\n+1 press x\n+1 release x\nuntil app start-menu\n+1 tap entry:0\n+1 tap slot:0\n+1 tap menu:1\n+1 assert app party\n`, { registries: game.registries, seed: 1, name: 'refusal', resolve, repeat: false });
+      await runReplay(gameDriver(game), `${setup}\nuntil idle\n+1 press x\n+1 release x\nuntil app start-menu\n+1 tap entry:0\n+1 tap slot:0\n+1 tap menu:1\n+1 until printed\n+0 assert app party\n`, { registries: game.registries, seed: 1, name: 'refusal', resolve, repeat: false });
       return (game.app() as PartyView).message?.text;
     };
     const party = 'party 0 platinum:SPECIES_STARAPTOR 40 platinum:MOVE_FLY';

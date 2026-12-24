@@ -185,6 +185,7 @@ test('MYSTERY GIFT: its music, list moves, choices and cancel', async () => {
   expect((await heard()).map((h) => h.source)).toEqual([SE_CONFIRM, SE_CONFIRM, 1515, 1506]);
   // No gift for the code: SE_CONFIRM as the message shows, and as A dismisses it.
   await expect.poll(async () => (await heard()).map((h) => h.source), { timeout: 10_000 }).toEqual([SE_CONFIRM]);
+  await expect(screen.locator('.msg-box.waiting')).toBeVisible();
   await press(page, 'KeyZ');
   await expect(screen.locator('[data-tap="menu:0"]')).toBeVisible();
   expect(await heard()).toEqual([{ source: SE_CONFIRM, cry: false }]);

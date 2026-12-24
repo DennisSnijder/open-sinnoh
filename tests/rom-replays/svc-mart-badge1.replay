@@ -18,19 +18,25 @@ until idle
 until app mart
 +1 tap menu:0
 +12 tap row:2
+until printed
 +1 tap ok
+until printed
 +1 tap yes
-+1 assert state money 300
-+0 assert state bag.medicine [{"item":"platinum:ITEM_POTION","count":1},{"item":"platinum:ITEM_SUPER_POTION","count":1}]
 +0 screenshot tier2
+until printed
 +1 press a
 +1 release a
+until printed
++1 assert state money 300
++0 assert state bag.medicine [{"item":"platinum:ITEM_POTION","count":1},{"item":"platinum:ITEM_SUPER_POTION","count":1}]
 +1 press a
 +1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 5

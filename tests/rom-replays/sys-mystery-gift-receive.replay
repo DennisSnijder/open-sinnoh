@@ -19,15 +19,18 @@ until app naming
 +1 tap ok
 until app mystery-gift
 +1 assert text platinum:MysteryGiftMenu_Text_SearchingForGift 0
-+65 assert text platinum:MysteryGiftMenu_Text_ReceiveThisGift 0
++65 until printed
++0 assert text platinum:MysteryGiftMenu_Text_ReceiveThisGift 0
 +0 assert state mysteryGift.received []
 +1 tap yes
 +1 assert text platinum:MysteryGiftMenu_Text_ReceivingGiftDontTurnOff 0
-+95 assert text platinum:MysteryGiftMenu_Text_GiftReceivedPickUpInPokeMart 0
++95 until printed
++0 assert text platinum:MysteryGiftMenu_Text_GiftReceivedPickUpInPokeMart 0
 +0 assert state mysteryGift.received ["darkrai"]
 +0 assert state mysteryGift.cards[0] {"gift":"darkrai","received":"2009-03-22"}
 +0 assert state mysteryGift.deliveries[0] {"gift":"darkrai","card":0}
 +1 tap next
+until printed
 +1 tap next
 until app none
 # A wrong code.
@@ -38,7 +41,8 @@ until app naming
 +1 tap type:QQQQQQQQ
 +1 tap ok
 until app mystery-gift
-+65 assert text platinum:MysteryGiftMenu_Text_NoGiftsToBeFound 0
++65 until printed
++0 assert text platinum:MysteryGiftMenu_Text_NoGiftsToBeFound 0
 +1 tap next
 +1 assert text platinum:MysteryGiftMenu_Text_Welcome 0
 # The same code again.
@@ -47,7 +51,8 @@ until app naming
 +1 tap type:TESTDARK
 +1 tap ok
 until app mystery-gift
-+65 assert text platinum:MysteryGiftMenu_Text_AlreadyReceivedCantGetAnotherOne 0
++65 until printed
++0 assert text platinum:MysteryGiftMenu_Text_AlreadyReceivedCantGetAnotherOne 0
 +1 tap next
 +1 assert state mysteryGift.cards[1] null
 +1 tap menu:2

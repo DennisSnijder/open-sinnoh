@@ -6,8 +6,7 @@
 import type { Button, Id } from '@opensinnoh/core';
 import { encodeSignature, engineSequence, newGameRecord, type TrainerCardView } from '@opensinnoh/contracts';
 import { addToGameRecord, cardStars, dexCounts, dexList, incrementTrainerScore, polishBadge, polishLevel, polishOf, SignaturePad, type PenPoint } from '@opensinnoh/services';
-import { menuSe, playTime, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { menuDialog, menuSe, playTime, type MenuContext } from './context.ts';
 import type { Screen, Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
@@ -119,7 +118,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
   let extraOpen = false;
   // HeartGold's sixteen have no polish.
   const cloth = mode === 'card' && !newGameRecord(ctx.registries).badges ? new BadgeCloth(ctx) : null;
-  const dialog = new Dialog(t.t('yes'), t.t('no'), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx);
   const dateText = (date: string | null): string => {
     if (!date) return t.t('cardBlankDate');
     const [y, m, d] = date.split('-').map(Number);
@@ -135,10 +134,10 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
   };
   // DONE: "Is this OK?" YES saves; NO asks "Redo your autograph?" (YES clears the window, NO goes on drawing).
   const done = (p: SignaturePad): Step =>
-    dialog.confirm([t.t('signOk')], (yes) =>
+    dialog.confirm(t.print('signOk'), (yes) =>
       yes
         ? save(p)
-        : dialog.confirm([t.t('signRedo')], (redo) => {
+        : dialog.confirm(t.print('signRedo'), (redo) => {
             if (redo) p.clear();
             return;
           }),
@@ -199,6 +198,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
         done: t.t('bagCancel'),
       };
     },
+    dialog,
     input(i: Input): Step {
       if (pad) return signInput(pad, i);
       if ('tap' in i) {

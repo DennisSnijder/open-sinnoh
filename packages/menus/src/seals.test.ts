@@ -9,7 +9,7 @@ import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh
 import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type AppRequest, type BattleAnimData, type CapsuleEditorView, type GameState, type MartView, type ParticleEmitter, type ParticleSystem, type Registries, type StorageView, type PartyView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { capsuleHolder, sealsOwned } from '@opensinnoh/services';
-import { createApp } from './index.ts';
+import { createApp } from '../../../tests/fixtures/settled.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');

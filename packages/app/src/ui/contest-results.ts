@@ -18,6 +18,7 @@ import { ICON_ANIM, type Art } from './art.ts';
 import { el } from './core.ts';
 import { place, sceneContext } from './evolution.ts';
 import { drawFront } from './front-picture.ts';
+import { stageLights } from './contest-lights.ts';
 import './contest-results.css';
 
 const W = 256;
@@ -36,15 +37,6 @@ const REPEAT = {
 } as const;
 /** The four Pokémon on the stage, left to right (their pictures' centres; the leftmost in front). */
 const STAGE = { x: [44, 100, 156, 212], y: 70 };
-/** The turning lights: place, cell, 1/65536 of a turn a tick. */
-const LIGHTS = [
-  { x: 13, y: 172, cell: 1, turn: -0x180 },
-  { x: 37, y: 164, cell: 1, turn: 0x300 },
-  { x: 64, y: 176, cell: 0, turn: -0x80 },
-  { x: 192, y: 176, cell: 0, turn: 0x80 },
-  { x: 219, y: 164, cell: 1, turn: -0x300 },
-  { x: 243, y: 172, cell: 1, turn: 0x180 },
-];
 /** The board: a row's height, its icon, names, bars (16 px a cell) and place. */
 const ROW = { h: 32, icon: { x: 28, y: 20 }, mon: 48, trainer: 128, name: 11, bar: { x: 48, y: 32, cell: 16 }, place: { x: 232, y: 13 } };
 const NAME = ['#686860', '#c0c8c8'] as const;
@@ -132,7 +124,7 @@ class ResultsScene {
     const d = sceneContext(ctx, k);
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.g.imageSmoothingEnabled = false;
-    if (v.scene === 'hall') this.hall(d, v, w, h, still);
+    if (v.scene === 'hall') this.hall(d, v, w, h);
     else this.board(d, v, w, h, still);
     const flash = this.flash.apply(v.flash / 16);
     if (flash > 0) {
@@ -167,7 +159,7 @@ class ResultsScene {
     return { k, w, h };
   }
 
-  private hall(d: DrawContext, v: ContestResultsView, w: number, h: number, still: boolean): void {
+  private hall(d: DrawContext, v: ContestResultsView, w: number, h: number): void {
     const { g } = this;
     const left = (w - W) / 2;
     // Upright, the stage and the audience under it are one picture at the page's foot, the backdrop's top above it.
@@ -175,7 +167,7 @@ class ResultsScene {
     for (let y = top - 8; y > -8; y -= 8) this.across('hall', '#003aff', y, 0, 8);
     this.across('hall', '#5a50b0', top);
     if (top + H < h) this.across('audience', '#101020', top + H);
-    for (const l of LIGHTS) this.cell('contest/results_lights', l.cell, left + l.x, top + l.y, still ? 0 : (v.tick * l.turn * 2 * Math.PI) / 0x10000);
+    stageLights(v.tick, (cell, x, y, angle) => this.cell('contest/results_lights', cell, left + x, top + y, angle));
     // The leftmost stands in front of the others.
     v.rows.map((r, i) => ({ r, i })).reverse().forEach(({ r, i }) => this.front(d, r, left + STAGE.x[i]!, top + STAGE.y, true));
     g.globalAlpha = 1;

@@ -7,6 +7,7 @@ import type { DrawContext } from './apps.ts';
 import { at } from './board.ts';
 import './ds-screen.css';
 import { el } from './core.ts';
+import { during } from './transition.ts';
 
 /** The cell of an animation's first frame (NANR sequence order), or null without the sheet. */
 export function animCell(d: DrawContext, path: string, anim: number): number | null {
@@ -27,6 +28,26 @@ export function sprite(d: DrawContext, path: string, cell: number | string, x: n
   const node = el('span', `ds-sprite ${className}`.trim(), d.art.cells(path, [i], d.unit)!);
   node.setAttribute('aria-hidden', 'true');
   return at(node, x - c.ox, y - c.oy, c.w, c.h);
+}
+
+/**
+ * A looping animation with its origin at DS (x, y): a node per frame, each shown in its turn (30 ticks a second; the
+ * first alone when motion is reduced). The phase is the page's clock, so a redraw goes on where it was. Empty without
+ * the sheet.
+ */
+export function playing(d: DrawContext, path: string, anim: number, x: number, y: number, className = ''): HTMLElement[] {
+  const sheet = d.art.sheet(path);
+  if (!sheet) return [];
+  const { frames } = sheet.animations![anim]!;
+  const total = frames.reduce((n, f) => n + f.ticks, 0);
+  const still = frames.length === 1 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let from = 0;
+  return frames.slice(0, still ? 1 : undefined).map((f) => {
+    const node = sprite(d, path, f.cell, x + (f.dx ?? 0), y + (f.dy ?? 0), className)!;
+    const [a, b] = [from / total, (from += f.ticks) / total];
+    if (!still) node.animate(during(a, b), { duration: (total * 1000) / 30, iterations: Infinity }).startTime = 0;
+    return node;
+  });
 }
 
 /** A tap-only control (not a cursor stop). */

@@ -229,13 +229,12 @@ until menu 600
 +1 release a
 until app mart 900
 +30 tap row:1
+until printed
 +1 tap ok
+until printed
 +1 tap yes
-+1 press a
-+1 release a
-+1 press a
-+1 release a
-+12 press b
+advance message 300
++1 press b
 +1 release b
 until menu 900
 +4 press b

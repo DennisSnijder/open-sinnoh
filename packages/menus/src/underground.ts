@@ -12,8 +12,8 @@
 import { burySphere, placeTrap, readUnderground, sellPrice, TRAP_DIGGER_DRILL, tryAddGood, tryAddSphere, tryAddTrap, underground, vendorStock, type Id, type UndergroundState, type VendorItem } from '@opensinnoh/core';
 import { canGiveItem, giveItem, newGameRecord, type AppMenu, type UndergroundMenuView, type UndergroundTables, type UndergroundVendorView } from '@opensinnoh/contracts';
 import { addToGameRecord } from '@opensinnoh/services';
-import { Dialog } from './dialog.ts';
-import { menuSe, type MenuContext } from './context.ts';
+import type { Text } from './dialog.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import { plainText } from './strings.ts';
 import type { Screen, Step } from './stack.ts';
 
@@ -45,6 +45,7 @@ function ugText(ctx: MenuContext) {
   };
   return {
     message,
+    print: (name: string, ...slots: string[]) => ctx.text.printMessage(`Underground${name}`, ...slots),
     item: (id: number) => bank('TEXT_BANK_UNDERGROUND_ITEMS', id),
     itemWithArticle: (id: number) => bank('TEXT_BANK_UNDERGROUND_ITEM_NAMES_WITH_ARTICLES', id),
     trap: (id: number) => bank('TEXT_BANK_UNDERGROUND_TRAPS', id),
@@ -107,7 +108,7 @@ class List {
 export function undergroundMenu(ctx: MenuContext): Screen {
   const t = ugText(ctx);
   const se = (n: number) => menuSe(ctx, n);
-  const dialog = new Dialog(ctx.text.t('bagYes'), ctx.text.t('bagNo'), se);
+  const dialog = menuDialog(ctx, { yes: ctx.text.t('bagYes'), no: ctx.text.t('bagNo') });
   const u = () => readUnderground(ctx.state);
   let entry = 0;
   let list: { kind: Kind; list: List } | null = null;
@@ -123,7 +124,7 @@ export function undergroundMenu(ctx: MenuContext): Screen {
     list?.list.clamp();
     return;
   };
-  const after = (pages: string[]): Step => dialog.say(pages, backToList);
+  const after = (text: Text): Step => dialog.say(text, backToList);
 
   /** UndergroundMenu_HandleSphereSelectedMenu's BURY (Spheres_TryBurySphere). */
   const bury = (slot: number): Step => {
@@ -135,19 +136,19 @@ export function undergroundMenu(ctx: MenuContext): Screen {
     selected = null;
     switch (result) {
       case 'secret-base':
-        return after([t.message('Common_Text_CantBuryInSecretBase')]);
+        return after(t.print('Common_Text_CantBuryInSecretBase'));
       case 'object':
-        return after([t.message('Common_Text_CantBePlacedThere')]);
+        return after(t.print('Common_Text_CantBePlacedThere'));
       case 'wall':
-        return after([t.message('Common_Text_CantBuryInWall')]);
+        return after(t.print('Common_Text_CantBuryInWall'));
       case 'other-sphere':
-        return after([t.message('Common_Text_SomethingAlreadyBuried')]);
+        return after(t.print('Common_Text_SomethingAlreadyBuried'));
     }
     ug.spheres.splice(slot, 1);
     se(SE.bury);
     ctx.state.flags[tables(ctx).flags.sphereAcquired] = true;
     addToGameRecord(ctx.state, ctx.registries, RECORD_SPHERES_BURIED, 1);
-    return after([t.message('Common_Text_SphereWasBuried', t.item(sphere.type), String(sphere.size))]);
+    return after(t.print('Common_Text_SphereWasBuried', t.item(sphere.type), String(sphere.size)));
   };
 
   /** The treasure's PUT IN BAG (Underground_ConvertTreasureToBagItem, Bag_TryAddItem). */
@@ -156,10 +157,10 @@ export function undergroundMenu(ctx: MenuContext): Screen {
     if (!item) throw new Error(`underground menu: treasure ${id} has no bag item`);
     selected = null;
     se(SE.confirm);
-    if (!canGiveItem(ctx.state, ctx.registries, item, 1)) return after([t.message('Common_Text_BagIsFullCouldntPutAway', t.item(id))]);
+    if (!canGiveItem(ctx.state, ctx.registries, item, 1)) return after(t.print('Common_Text_BagIsFullCouldntPutAway', t.item(id)));
     giveItem(ctx.state, ctx.registries, item, 1);
     underground(ctx.state).treasures.splice(slot, 1);
-    return after([t.message(REVIVES.includes(id) ? 'Common_Text_PlacedInMedicinePocket' : 'Common_Text_PlacedInItemsPocket', t.item(id))]);
+    return after(t.print(REVIVES.includes(id) ? 'Common_Text_PlacedInMedicinePocket' : 'Common_Text_PlacedInItemsPocket', t.item(id)));
   };
 
   /** UndergroundMenu_HandleTrapSelectedMenu's BURY (Traps_TryPlaceTrap, Traps_ProcessPlaceTrapResult): the menu closes after its message. */
@@ -168,20 +169,20 @@ export function undergroundMenu(ctx: MenuContext): Screen {
     if (!at) throw new Error('underground menu: BURY off the Underground');
     se(SE.bury);
     selected = null;
-    const closeAfter = (text: string): Step => dialog.say([text], () => ({ close: { app: 'ug-menu', goUp: false } }));
+    const closeAfter = (text: Text): Step => dialog.say(text, () => ({ close: { app: 'ug-menu', goUp: false } }));
     switch (placeTrap(underground(ctx.state), trap, at)) {
       case 'object':
-        return closeAfter(t.message('Common_Text_CantBePlacedThere'));
+        return closeAfter(t.print('Common_Text_CantBePlacedThere'));
       case 'secret-base':
-        return closeAfter(t.message('Common_Text_CantPutTrapInSecretBase'));
+        return closeAfter(t.print('Common_Text_CantPutTrapInSecretBase'));
       case 'wall':
-        return closeAfter(t.message('Common_Text_CantBuryInWall'));
+        return closeAfter(t.print('Common_Text_CantBuryInWall'));
       case 'occupied':
-        return closeAfter(t.message('Common_Text_SomethingAlreadyBuried'));
+        return closeAfter(t.print('Common_Text_SomethingAlreadyBuried'));
       case 'placed':
         underground(ctx.state).traps.splice(slot, 1);
         se(SE.trapSet);
-        return closeAfter(t.message('Common_Text_TrapWasSetInGround', '', '', '', t.trap(trap)));
+        return closeAfter(t.print('Common_Text_TrapWasSetInGround', '', '', '', t.trap(trap)));
     }
   };
 
@@ -191,7 +192,7 @@ export function undergroundMenu(ctx: MenuContext): Screen {
     selected = null;
     se(SE.confirm);
     const name = kind === 'traps' ? t.trap(id) : kind === 'goods' ? t.good(id) : t.item(id);
-    return after([t.message('Common_Text_ThrewAwayTheItem', '', '', name)]);
+    return after(t.print('Common_Text_ThrewAwayTheItem', '', '', name));
   };
 
   const select = (kind: Kind, slot: number) => {
@@ -319,8 +320,8 @@ export function undergroundMenu(ctx: MenuContext): Screen {
       case 'up': {
         // UndergroundMenu_GoUpCallback: not from a secret base.
         const place = ctx.host.undergroundPlace?.();
-        if (place === 'open' || place === 'closed') return dialog.say([t.message('Common_Text_CantReturnFromSecretBase')], () => ({ close: { app: 'ug-menu', goUp: false } }));
-        return dialog.confirm([t.message('Common_Text_WouldYouLikeToReturnToSurface')], (yes) => (yes ? { close: { app: 'ug-menu', goUp: true } } : undefined));
+        if (place === 'open' || place === 'closed') return dialog.say(t.print('Common_Text_CantReturnFromSecretBase'), () => ({ close: { app: 'ug-menu', goUp: false } }));
+        return dialog.confirm(t.print('Common_Text_WouldYouLikeToReturnToSurface'), (yes) => (yes ? { close: { app: 'ug-menu', goUp: true } } : undefined));
       }
       default:
         openList(ENTRIES[pick] as Kind);
@@ -328,7 +329,7 @@ export function undergroundMenu(ctx: MenuContext): Screen {
     }
   };
 
-  return { view, input: (i) => input(i as never) };
+  return { view, dialog, input: (i) => input(i as never) };
 }
 
 /** UndergroundVendors_ShopMenuTask. */
@@ -338,8 +339,9 @@ export function undergroundVendor(ctx: MenuContext, vendor: number): Screen {
   const v = tb.vendors[vendor];
   if (!v) throw new Error(`underground vendor: no vendor ${vendor}`);
   const se = (n: number) => menuSe(ctx, n);
-  const dialog = new Dialog(ctx.text.t('bagYes'), ctx.text.t('bagNo'), se);
+  const dialog = menuDialog(ctx, { yes: ctx.text.t('bagYes'), no: ctx.text.t('bagNo') });
   const npc = (name: string, ...slots: string[]) => ctx.text.message(`UndergroundNPCs_Text_${name}`, ...slots);
+  const says = (name: string, ...slots: string[]) => ctx.text.printMessage(`UndergroundNPCs_Text_${name}`, ...slots);
   const u = () => readUnderground(ctx.state);
   const kind = v.kind;
   const stock: VendorItem[] = kind === 'treasures' ? [] : vendorStock(u(), kind, vendor, kind === 'traps' ? tb.trapPrices : tb.goods.map((g) => g.price), tb.goods.map((g) => g.natDex), ctx.state.pokedex.national);
@@ -364,35 +366,35 @@ export function undergroundVendor(ctx: MenuContext, vendor: number): Screen {
     mode = { kind: 'options', cursor: 0 };
     return;
   };
-  const anythingElse = (): Step => dialog.say([npc('DoYouNeedAnythingElse')], toOptions);
-  const leave = (): Step => dialog.say([npc('BeSeeingYouThen')], () => ({ close: { app: 'ug-vendor' } }));
+  const anythingElse = (): Step => dialog.tell(says('DoYouNeedAnythingElse'), toOptions);
+  const leave = (): Step => dialog.say(says('BeSeeingYouThen'), () => ({ close: { app: 'ug-vendor' } }));
   se(SE.confirm);
-  dialog.say([kind === 'treasures' ? npc('IllTradeSpheresForTreasures') : npc('IllTradeYouSomething')], toOptions);
+  dialog.tell(says(kind === 'treasures' ? 'IllTradeSpheresForTreasures' : 'IllTradeYouSomething'), toOptions);
 
   /** UndergroundVendors_TryBuyItem. */
   const pay = (item: number, sphereSlot: number): Step => {
     const ug = underground(ctx.state);
     const line = stock[item]!;
     const sphere = ug.spheres[sphereSlot]!;
-    if (line.sphere !== sphere.type) return dialog.say([npc('WrongKindOfSphere')], anythingElse);
-    if (line.size > sphere.size) return dialog.say([npc('SphereTooSmall')], anythingElse);
+    if (line.sphere !== sphere.type) return dialog.say(says('WrongKindOfSphere'), anythingElse);
+    if (line.size > sphere.size) return dialog.say(says('SphereTooSmall'), anythingElse);
     const added = kind === 'traps' ? tryAddTrap(ug, line.item) : tryAddGood(ug, line.item);
-    if (!added) return dialog.say([npc('YouDontHaveRoom')], anythingElse);
+    if (!added) return dialog.say(says('YouDontHaveRoom'), anythingElse);
     ug.spheres.splice(sphereSlot, 1);
-    return dialog.say([npc('LetsDoThisTrade')], () => {
+    return dialog.say(says('LetsDoThisTrade'), () => {
       se(SE.obtained);
-      return dialog.say([npc('ItemWasObtained', '', '', nameOf(line.item))], anythingElse);
+      return dialog.say(says('ItemWasObtained', '', '', nameOf(line.item)), anythingElse);
     });
   };
 
   /** UndergroundVendors_TrySellItem after the YES. */
   const sell = (slot: number, offer: { sphere: number; size: number }): Step => {
     const ug = underground(ctx.state);
-    if (!tryAddSphere(ug, offer.sphere, Math.min(offer.size, 99))) return dialog.say([npc('YouDontHaveRoom')], anythingElse);
+    if (!tryAddSphere(ug, offer.sphere, Math.min(offer.size, 99))) return dialog.say(says('YouDontHaveRoom'), anythingElse);
     ({ goods: ug.goods, traps: ug.traps, treasures: ug.treasures } as Record<string, number[]>)[ownKind]!.splice(slot, 1);
-    return dialog.say([npc('AllRightLetsTrade')], () => {
+    return dialog.say(says('AllRightLetsTrade'), () => {
       se(SE.obtained);
-      return dialog.say([npc('YouObtainedSphere', '', '', t.item(offer.sphere), '', '', '', String(offer.size))], anythingElse);
+      return dialog.say(says('YouObtainedSphere', '', '', t.item(offer.sphere), '', '', '', String(offer.size)), anythingElse);
     });
   };
 
@@ -472,7 +474,7 @@ export function undergroundVendor(ctx: MenuContext, vendor: number): Screen {
       case 'buy':
         return listInput(m.list, stock.length, b, tap, (row) => {
           se(SE.confirm);
-          return dialog.say([npc('PickSpherePrompt', '', '', nameOf(stock[row]!.item))], () => {
+          return dialog.say(says('PickSpherePrompt', '', '', nameOf(stock[row]!.item)), () => {
             mode = { kind: 'pay', item: row, list: new List(() => u().spheres.length) };
             return;
           });
@@ -492,10 +494,10 @@ export function undergroundVendor(ctx: MenuContext, vendor: number): Screen {
           if (!offer) return;
           const name = nameOf(own()[row]!.id);
           mode = { kind: 'talk' };
-          return dialog.confirm([npc('ConfirmTradePrompt', '', '', name, '', t.item(offer.sphere))], (yes) => (yes ? sell(row, offer) : leave()));
+          return dialog.confirm(says('ConfirmTradePrompt', '', '', name, '', t.item(offer.sphere)), (yes) => (yes ? sell(row, offer) : leave()));
         }, toOptions);
     }
   };
 
-  return { view, input: (i) => input(i as never) };
+  return { view, dialog, input: (i) => input(i as never) };
 }

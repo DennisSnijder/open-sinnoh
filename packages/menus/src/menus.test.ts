@@ -5,7 +5,8 @@ import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh
 import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type BagView, type GameState, type MartView, type StartMenuView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { buy, martStock, maxBuy, maxSell, sell, sellPrice } from '@opensinnoh/services';
-import { createApp, MenuText, moveCursor, plainPages, REPEAT_DELAY } from './index.ts';
+import { createApp } from '../../../tests/fixtures/settled.ts';
+import { MenuText, moveCursor, plainPages, REPEAT_DELAY } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -97,9 +98,11 @@ describe('mart app (headless model)', () => {
     expect(view(app).yesNo).toMatchObject({ cursor: 0 });
     expect(view(app).message!.text).toBe('Capture Orb, 10 of them.\nThat comes to 2000c. Fine?');
     press(app, 'a');
-    expect(s.money).toBe(1000);
     expect(view(app).message).toEqual({ text: 'There you go!', waiting: true });
+    // Money and item change hands as the text ends.
+    expect(s.money).toBe(3000);
     press(app, 'a');
+    expect(s.money).toBe(1000);
     expect(view(app).message!.text).toBe('You stowed the Capture Orbs\nin the ORBS pouch.');
     press(app, 'a');
     expect(view(app).message!.text).toBe('Take a Bonus Orb\nwith that, too.');
@@ -205,7 +208,7 @@ describe('start menu app', () => {
     expect(app.view()).toMatchObject({ app: 'save', phase: 'ask' });
     expect(pose).toEqual([]);
     press(app, 'a');
-    expect(app.view()).toMatchObject({ app: 'save', phase: 'done', message: 'Ari wrote the record.' });
+    expect(app.view()).toMatchObject({ app: 'save', phase: 'done', message: { text: 'Ari wrote the record.', waiting: false } });
     expect(saves).toHaveLength(1);
     // The notebook while "saved" shows.
     expect(pose).toEqual([true]);
@@ -232,13 +235,13 @@ describe('start menu app', () => {
     const app = createApp({ app: 'start-menu' }, { registries, state: s, log: { stub: () => {} }, host: host(saves, s) });
     const exit = () => tap(app, 'entry:4');
     exit();
-    expect(app.view()).toMatchObject({ app: 'save', phase: 'ask', message: 'Head back to the title?', cursor: 0 });
+    expect(app.view()).toMatchObject({ app: 'save', phase: 'ask', message: { text: 'Head back to the title?' }, cursor: 0 });
     press(app, 'b');
     expect(app.view().app).toBe('start-menu');
     // YES, then YES to saving: saved, and A on "saved" quits.
     exit();
     press(app, 'a');
-    expect(app.view()).toMatchObject({ app: 'save', phase: 'ask', message: 'Write your journey into the record?' });
+    expect(app.view()).toMatchObject({ app: 'save', phase: 'ask', message: { text: 'Write your journey into the record?' } });
     press(app, 'a');
     expect(saves).toHaveLength(1);
     expect(press(app, 'a')).toEqual({ app: 'start-menu', quit: true });

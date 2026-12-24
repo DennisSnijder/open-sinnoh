@@ -29,6 +29,7 @@ until message
 advance text
 +0 assert app gallery-dress-up
 until state app.phase "intro" 60
+until printed
 +2 screenshot tv-gallery-help
 # The help's pages (seven in English)
 advance message 600

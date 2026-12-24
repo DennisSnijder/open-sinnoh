@@ -12,18 +12,24 @@ until app mart
 +1 tap menu:0
 +13 screenshot dept-b1f
 +1 tap row:0
+until printed
 +1 tap ok
+until printed
 +1 tap yes
+until printed
++1 press a
++1 release a
+until printed
 +1 assert state bag.berries [{"item":"platinum:ITEM_FIGY_BERRY","count":1}]
 +0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 1
 +1 press a
 +1 release a
-+1 press a
-+1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 5

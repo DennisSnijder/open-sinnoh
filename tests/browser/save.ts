@@ -30,9 +30,11 @@ export function hasSave(page: Page, slot = 'main'): Promise<boolean> {
 export async function saveGame(page: Page, slot = 'main'): Promise<void> {
   await page.getByRole('button', { name: (await pageStrings(page)).aria.hud.menu, exact: true }).click();
   await page.locator('[data-screen="start-menu"] [data-entry="save"]').click();
-  await page.locator('[data-screen="save"] [data-tap="yes"]').click();
+  const yes = page.locator('[data-screen="save"] [data-tap="yes"]');
+  await yes.click();
+  // Over an older save the slot is never empty: an Escape before the game has taken the YES would answer no.
+  await expect(yes).toHaveCount(0);
   await expect.poll(() => hasSave(page, slot)).toBe(true);
-  // Over an older save the slot is never empty: the first Escape can come before the confirmation takes it.
   await expect(async () => {
     if (await page.locator('[data-screen]').count()) await page.keyboard.press('Escape');
     await expect(page.locator('[data-screen]')).toHaveCount(0, { timeout: 500 });

@@ -216,7 +216,7 @@ export interface RoamerState {
   routes: number[];
   current: Id | null;
   previous: Id | null;
-  /** 0.76.0, same schema. HeartGold's Raikou and Entei (ROAMER_RAIKOU, ROAMER_ENTEI) on Johto's routes; absent before their release. */
+  /** 0.78.0, same schema. HeartGold's Raikou and Entei (ROAMER_RAIKOU, ROAMER_ENTEI) on Johto's routes; absent before their release. */
   johto?: { slots: (Roamer | null)[]; routes: number[] };
 }
 
