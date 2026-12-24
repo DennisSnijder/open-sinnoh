@@ -127,7 +127,7 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
   async 'ug-menu'(name) {
     expect((await app())?.app, name).toBe('ug-menu');
     await windows('.ug-menu', name);
-    expect(await page.locator('.ug-menu .menu-entry').count(), name).toBe(7);
+    expect(await page.locator('.ug-menu .start-entry').count(), name).toBe(7);
   },
   async 'mining-prompt'(name) {
     expect((await app())?.app, name).toBe('mining');
