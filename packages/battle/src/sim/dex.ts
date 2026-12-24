@@ -12,7 +12,7 @@
  * item turn is no move).
  */
 import { type ActiveMove, Battle, Dex, Pokemon as SimPokemon, toID } from '@pkmn/sim';
-import { monGender, type Dex as MonDex, type Id, type Pokemon } from '@opensinnoh/core';
+import { nsOf, monGender, type Dex as MonDex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
 import { damageAbilities, damageItems, damageScripts } from './damage.ts';
@@ -68,10 +68,7 @@ export interface SimData {
    * critical hits (decomp BtlCmd_CalcCrit returns 1 for both); the tutorial's moves also never miss
    * (BattleControllerPlayer_CheckMoveHitAccuracy). `gameType` 'multi' (0.25.0): four sides, one battler each
    * (p1 the player, p2 and p4 the enemies, p3 the AI partner). 'doubles' (0.27.1): two sides with two out each
-   * (trainer doubles, type 3; two enemy trainers in one sim side, type 19).
-   */
-  /**
-   * A battle on this pack's dex. `weather` is the field condition at entry; `rules` are extra format
+   * (trainer doubles, type 3; two enemy trainers in one sim side, type 19). `weather` is the field condition at entry; `rules` are extra format
    * callbacks (the controller's faint snapshot).
    */
   createBattle(kind: BattleKind, gameType: SimGameType, options: Omit<ConstructorParameters<typeof Battle>[0], 'format' | 'formatid'>, extra?: { weather?: BattleWeather; rules?: object }): Battle;
@@ -153,7 +150,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
   };
   const stats = (s: Record<keyof typeof STAT_KEYS, number>) => Object.fromEntries(Object.entries(STAT_KEYS).map(([k, v]) => [v, s[k as keyof typeof STAT_KEYS]]));
 
-  const fromRom = (id: Id) => ROM_NAMESPACES.has(id.slice(0, id.indexOf(':')));
+  const fromRom = (id: Id) => ROM_NAMESPACES.has(nsOf(id));
   const Pokedex: Record<string, unknown> = {};
   const speciesIds = new Map<Id, string>();
   /** `species#form` → the sim forme, for forms that are formes in the sim. */

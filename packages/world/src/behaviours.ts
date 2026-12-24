@@ -44,8 +44,6 @@ export const isDeepMudWithGrass = (b: string) => b === 'MUD_DEEP_WITH_GRASS';
 export const isSnow = (b: string) => b === 'SNOW_DEEP' || b === 'SNOW_DEEPER' || b === 'SNOW_DEEPEST' || b === 'SNOW_SHALLOW';
 export const isShallowSnow = (b: string) => b === 'SNOW_SHALLOW';
 export const isSnowWithShadows = (b: string) => b === 'SNOW_WITH_SHADOWS';
-/** Deep snow levels slow walking (MapObject_GetDeepSnowMovementAction). */
-export const isDeepSnowAny = (b: string) => b === 'SNOW_DEEP' || b === 'SNOW_DEEPER' || b === 'SNOW_DEEPEST';
 /**
  * How far a sprite sinks into the tile, in world units (decomp MapObject_SinkIntoTerrain: deep mud 14, mud
  * 12, deepest snow 16, deeper snow 14, deep snow 12; checked in that order).

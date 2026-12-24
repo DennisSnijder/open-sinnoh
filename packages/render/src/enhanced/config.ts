@@ -39,7 +39,6 @@ export const ENHANCED_PRESETS = {
 } as const satisfies Record<string, EnhancedConfig>;
 
 export type VisualStyle = 'ds' | keyof typeof ENHANCED_PRESETS;
-export const VISUAL_STYLES: readonly VisualStyle[] = ['ds', 'subtle', 'cinematic'];
 
 /**
  * The config for the Options' visual style and angled camera (the follow camera); null is the DS look. `eased`: the

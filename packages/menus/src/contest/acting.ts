@@ -10,7 +10,7 @@
  * each heart in) is a straight 16-frame flight; the panels' fade (ov17_022426E8, two 8-frame blends) is one 18-frame
  * fade; the heart sound's rising pitch (Sound_SetPitchForSequence) is not played.
  */
-import { baseSequence, CONTEST_COMPETITION, type ContestActingMessage, type ContestActingProgress, type ContestActingRoundView, type ContestActingTables, type ContestMoveAnimation, type ContestRound, type ContestRoundContext, type ContestRoundOutcome, type ContestSession, type InputFrame } from '@opensinnoh/contracts';
+import { baseNs, baseSequence, CONTEST_COMPETITION, type ContestActingMessage, type ContestActingProgress, type ContestActingRoundView, type ContestActingTables, type ContestMoveAnimation, type ContestRound, type ContestRoundContext, type ContestRoundOutcome, type ContestSession, type InputFrame } from '@opensinnoh/contracts';
 import { genderOf, isShiny, type Button, type Id } from '@opensinnoh/core';
 import { contestTables, roundWeights, visualRaw } from '@opensinnoh/services';
 import { plainMarkup, TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
@@ -72,7 +72,7 @@ export function actingRound(ctx: ContestRoundContext): ContestRound {
     if (!t) throw new Error('contest acting: the packs have no acting tables (ContestTables.acting)');
     return t;
   })();
-  const ns = [...reg.newGame.values()][0]!.id.split(':')[0]!;
+  const ns = baseNs(reg);
   const textOf = (id: Id): string => {
     const t = reg.texts.get(id);
     if (!t) throw new Error(`contest acting: no text ${id}`);

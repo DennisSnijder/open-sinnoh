@@ -2,7 +2,7 @@
  * Game composition: packs → registries/labels, GameState, VM + world, the fixed 30 Hz tick, saves.
  * Headless: no DOM. The app (packages/app) renders `world` and `scripts.view()` and drives input.
  */
-import { DAY_PERIODS, dayPeriod, nsOf, monGender, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, heal, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type PackData } from '@opensinnoh/core';
+import { nsOf, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type PackData } from '@opensinnoh/core';
 import {
   BOX_SIZE,
   DEFAULT_DEVICE_OPTIONS,
@@ -11,7 +11,6 @@ import {
   DEFAULT_WALLPAPERS,
   PLAY_HOURS_MAX,
   firstFreeBox,
-  markCaught,
   newPoketchState,
   newRoamerState,
   poketchRuns,
@@ -20,11 +19,9 @@ import {
   newFashionCase,
   newSealCase,
   newTvState,
-  tvCatch,
   tvDaily,
   tvTimeSlot,
   DRESS_UP_PHOTOS,
-  storeInBox,
   trainerIdFor,
   type AppHost,
   type AppModel,
@@ -62,19 +59,16 @@ import {
   type World,
   type AudioOutput,
   JOURNAL_EVENT,
-  isWildKind,
   journalDate,
   journalOpensOnContinue,
   journalOwned,
   openJournalPage,
   type JournalDate,
   journalEvent,
-  journalMon,
-  journalTrainer,
   levelledTrainers,
   blackOutZone,
 } from '@opensinnoh/contracts';
-import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
+import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, teleportDestination, usableFieldMoves } from './field-moves.ts';
@@ -82,8 +76,10 @@ import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
-import { canonicalState, checkSave, cloneState, encounterSeed, type PackChange } from './save.ts';
+import { canonicalState, checkSave, cloneState, type PackChange } from './save.ts';
+import { encounterSeed } from './save-migrations.ts';
 import { SoundSystem } from './sound.ts';
+import { applyBattleResult } from './battle-result.ts';
 import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm, type BattleMusic } from './battle-music.ts';
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
 import { CountingStubLog } from './stub-log.ts';
@@ -755,31 +751,12 @@ export function createGame(options: GameOptions): Game {
   // Follower talk (OpenSinnoh, with the HGSS add-on's data): the field's own task while it runs.
   const talk = followerTalk({ registries, state: () => state, world: () => world, scripts: () => scripts, sound, rng, ns, on: () => device.options().followerTalk === 0 });
   const repel = repelPrompt({ registries, state: () => state, scripts: () => scripts, ns, on: () => device.options().repelPrompt === 0 });
-  /**
-   * Decomp encounter.c's journal entries at a field battle's end: a won wild battle (wild, roamer, AI partner, Safari)
-   * from the fifth since the last map change (wildMonDefeated, reset by FieldMapChange_UpdateGameData: any map load
-   * here) writes the defeated line, a capture the caught line (the battle's time of day: the clock's period at the
-   * end, inferred); a won trainer or tag battle the trainer entry. The count is not saved: a load (a new world) starts
-   * it again, as the DS's field system does.
-   */
+  /** The wild Pokémon defeated since the last map change (battle-result.ts `BattleField`). */
   const wildDefeats: { world: unknown; loads: number; count: number } = { world: null, loads: -1, count: 0 };
-  const journalBattle = (setup: BattleSetup, result: BattleResult) => {
-    if (isWildKind(setup.kind)) {
-      const period = DAY_PERIODS.indexOf(dayPeriod(state.gameTime.now.hour));
-      const genderOf = (g: string | undefined) => (g === 'male' ? 0 : g === 'female' ? 1 : 2);
-      if (result.outcome === 'won') {
-        const loads = world.loads;
-        if (loads !== wildDefeats.loads || world !== wildDefeats.world) Object.assign(wildDefeats, { world, loads, count: 0 });
-        if (++wildDefeats.count >= 5) {
-          const foe = battle?.run?.view().battlers.find((x) => x.side === 'enemy');
-          if (foe) journalMon(registries, state, 'defeated', foe.species, genderOf(foe.gender), period);
-        }
-      } else if (result.outcome === 'caught' && result.caught) {
-        journalMon(registries, state, 'caught', result.caught.mon.species, genderOf(monGender(dexOf(registries), result.caught.mon)), period);
-      }
-    } else if ((setup.kind === 'trainer' || setup.kind === 'first') && result.outcome === 'won' && setup.trainers[0]) {
-      journalTrainer(registries, state, setup.trainers[0], state.player.zone);
-    }
+  const countDefeat = () => {
+    const loads = world.loads;
+    if (loads !== wildDefeats.loads || world !== wildDefeats.world) Object.assign(wildDefeats, { world, loads, count: 0 });
+    return ++wildDefeats.count;
   };
   const host: AppHost = {
     // The DS options in SAVED_OPTIONS are saved with the game (GameState v6); text speed and the modern options are the device's.
@@ -997,28 +974,8 @@ export function createGame(options: GameOptions): Game {
       if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
       battle = null;
     } else if (result) {
-      state.party = result.party;
-      state.bag = result.bag;
-      for (const species of result.seen) markSeen(state, species, null);
-      if (result.caught) {
-        // Decomp BattleSystem_TryIncrementTrainerScoreCaughtSpecies: a species new to the Pokédex.
-        scoreCatch(state, registries, result.caught.mon.species);
-        markCaught(state, registries, result.caught.mon);
-        if (result.caught.box !== null) storeInBox(state, registries, result.caught.box, result.caught.mon);
-      }
-      state.money = result.money;
-      // Decomp encounter.c FieldTask_Encounter / FieldTask_WildEncounter: a battle the player did not lose, with a
-      // partner walking along (the has-partner flag), heals the party (Party_HealAllMembers).
-      if (result.outcome !== 'lost' && result.outcome !== 'draw' && state.hasPartner) for (const mon of state.party) heal(dexOf(registries), mon);
-      // Decomp encounter.c UpdateGameRecords: only after a battle the player did not lose (CheckPlayerWonEncounter).
-      if (result.outcome !== 'lost' && result.outcome !== 'draw') scoreBattle(state, registries, b.setup.kind, result.outcome, result.caught?.mon.species ?? null);
-      journalBattle(b.setup, result);
-      // Decomp encounter.c: after a wild, roamer or AI-partner battle (not the Safari Game's or the tutorial's), the
-      // Catch That Pokémon Show (FieldSystem_SaveTVSegment_CatchThatPokemonShow).
-      if (b.setup.kind === 'wild' || b.setup.kind === 'static' || b.setup.kind === 'legendary') {
-        const m = result.caught?.mon;
-        tvCatch(state, result.outcome, result.ballsThrown, m ? { species: m.species, ball: m.ball, nickname: m.nickname } : null);
-      }
+      const run = b.run;
+      applyBattleResult(state, registries, b.setup, result, { countDefeat, foe: () => run.view().battlers.find((x) => x.side === 'enemy') });
       // The field's return (decomp encounter.c FieldTransition_StartMap → FieldMap_Init), for every field battle:
       // unless the player lost or drew (the tutorial whatever its result), the field is rebuilt, which runs the
       // zone's on-load and on-resume scripts before the battle's script goes on. Scripts rely on it with

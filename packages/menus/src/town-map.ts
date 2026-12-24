@@ -94,8 +94,8 @@ export function locationCell(map: TownMap, i: number): [number, number] {
 /**
  * `pick(location)` runs when a fly location is chosen, `cancel()` on B (both after the wipe out): the party menu
  * flies or goes back to itself.
+ * `view`: the Town Map to look at (`open_region_map`, the Town Map item): no prompt, A flies nowhere, B closes.
  */
-/** `view`: the Town Map to look at (`open_region_map`, the Town Map item): no prompt, A flies nowhere, B closes. */
 export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step, cancel: () => Step, view = false): Screen {
   const map = newGameRecord(ctx.registries).townMap;
   if (!map) throw new Error('menus: the Town Map needs NewGame.townMap');

@@ -16,7 +16,7 @@
  * presentation, and the VBlank that moves the beat clock. Steps are graded on the tick their input arrives.
  */
 import { isShiny, monGender, type Id } from '@opensinnoh/core';
-import { baseSequence, CONTEST_COMPETITION, dexOf, type AppMessage, type ContestDanceRoundView, type ContestDanceTables, type ContestDancerView, type ContestDressUp, type ContestRound, type ContestRoundContext, type InputFrame } from '@opensinnoh/contracts';
+import { baseNs, baseSequence, CONTEST_COMPETITION, dexOf, type AppMessage, type ContestDanceRoundView, type ContestDanceTables, type ContestDancerView, type ContestDressUp, type ContestRound, type ContestRoundContext, type InputFrame } from '@opensinnoh/contracts';
 import { contestTables, npcOutfit, roundWeights, visualRaw } from '@opensinnoh/services';
 import { plainPages, plainText } from '../strings.ts';
 import { contestPicture } from './picture.ts';
@@ -210,7 +210,7 @@ class DanceRound implements ContestRound {
     const song = this.tables.songs[pick.song]!;
     this.timing = danceTiming(song, this.tables, pick.variant);
     this.song = song.sequence;
-    this.ns = [...ctx.registries.newGame.values()][0]!.id.split(':')[0]!;
+    this.ns = baseNs(ctx.registries);
     const missing = CONTEST_DANCE_TEXTS.filter((n) => !ctx.registries.texts.has(this.id(n)));
     if (missing.length) throw new Error(`contest dance: the pack has no text ${missing.join(', ')}`);
     const contests = contestTables(ctx.registries);

@@ -3,7 +3,7 @@
  * `game.load` like any other untrusted input.
  */
 import type { SaveEnvelope } from '@opensinnoh/contracts';
-import { NotASaveError } from './save.ts';
+import { NotASaveError } from './save-errors.ts';
 
 const STORE = 'saves';
 

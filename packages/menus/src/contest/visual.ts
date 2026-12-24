@@ -20,6 +20,7 @@
  * seeded from the session's RNG state at the round's start (read, not drawn).
  */
 import {
+  baseNs,
   type ContestDressUp, type ContestDressView, type ContestPicture, type ContestRound, type ContestRoundContext, type ContestRoundOutcome,
   type ContestTables, type ContestVisualRoundView, type InputFrame,
 } from '@opensinnoh/contracts';
@@ -70,7 +71,7 @@ interface Heart {
 export function visualRound(ctx: ContestRoundContext): ContestRound {
   const s = ctx.session;
   const tables: ContestTables = contestTables(ctx.registries);
-  const ns = [...ctx.registries.newGame.values()][0]!.id.split(':')[0]!;
+  const ns = baseNs(ctx.registries);
   const markup = (name: string) => {
     const t = ctx.registries.texts.get(`${ns}:${name}` as Id);
     if (!t) throw new Error(`contest visual: the pack has no text ${ns}:${name}`);

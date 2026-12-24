@@ -15,6 +15,7 @@
 import { isSavedOption, type DeviceOptions, type OptionsView } from '@opensinnoh/contracts';
 import { frameMode, setFrameMode, setThemeMode, themeMode, WINDOW_FRAMES, type IconName, type ThemeMode } from '@opensinnoh/ui';
 import { actionLabel, ACTIONS, bindKey, bindingText, bindPad, keyLabel, PAD_LAYOUTS, padLabel, type Action, type Captured } from '../controls.ts';
+import { DialogRefused } from '../file-dialog.ts';
 import { chooseFlashing, flashingOn } from '../flashing.ts';
 import { setSuspendOn, suspendOn } from '../suspend.ts';
 import { introSkipOn, setIntroSkip } from '../title/intro-skip.ts';
@@ -639,6 +640,7 @@ export const SETTINGS: readonly Setting[] = [
       try {
         return await env.data.importSave((q) => env.ask(q), async (facts) => (await env.choose(S.cartSave.title, S.cartSave.text, [{ label: S.cartSave.use }], { icon: 'file', facts })) !== null);
       } catch (e) {
+        if (e instanceof DialogRefused) throw e;
         // Why a file cannot be used takes more than the help line's room: a sheet with the whole reason.
         await env.choose(S.options.importRefused, (e as Error).message, [{ label: S.options.ok }], { icon: 'file' });
         return '';

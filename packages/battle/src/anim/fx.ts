@@ -6,8 +6,6 @@
  */
 export type Vec = [number, number, number];
 
-export const FX_ONE = 4096;
-
 /** FX_MUL: (a·b + 0x800) >> 12. */
 export function fxMul(a: number, b: number): number {
   return Math.floor((a * b + 2048) / 4096);
@@ -42,7 +40,6 @@ export const degToIdx = (deg: number): number => Math.trunc((deg * 0xffff) / 360
 /** s16 and u16 wraps (C casts). */
 export const s16 = (v: number): number => ((v & 0xffff) << 16) >> 16;
 export const u16 = (v: number): number => v & 0xffff;
-export const s32 = (v: number): number => v | 0;
 
 /** VEC_Normalize: v scaled to length 4096 (a zero vector stays zero). */
 export function normalize(v: Vec): Vec {
@@ -53,13 +50,4 @@ export function normalize(v: Vec): Vec {
 
 export function cross(a: Vec, b: Vec): Vec {
   return [fxMul(a[1], b[2]) - fxMul(a[2], b[1]), fxMul(a[2], b[0]) - fxMul(a[0], b[2]), fxMul(a[0], b[1]) - fxMul(a[1], b[0])];
-}
-
-export function dot(a: Vec, b: Vec): number {
-  return fxMul(a[0], b[0]) + fxMul(a[1], b[1]) + fxMul(a[2], b[2]);
-}
-
-/** VEC_Distance. */
-export function distance(a: Vec, b: Vec): number {
-  return Math.trunc(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
 }

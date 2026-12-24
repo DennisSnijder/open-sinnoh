@@ -4,7 +4,7 @@ import type { Id, PackData } from '@opensinnoh/core';
 import { applyButtonMode, BUTTON_MODE, computePressed, InputState } from './input.ts';
 import { createGame, reloadGame, type GameOptions } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
-import { PackMismatchError } from './save.ts';
+import { PackMismatchError } from './save-errors.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
 import { readPack } from '../test/packs.ts';
 
