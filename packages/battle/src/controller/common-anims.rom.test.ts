@@ -3,12 +3,14 @@
  * poison_damage, leech_seed_effect, bind_effect, held_item_hp_restore, weather_continues …).
  */
 import { describe, expect, it } from 'vitest';
-import type { BattleChoice, BattleDeps } from '@opensinnoh/contracts';
+import type { BattleChoice, BattleDeps, InputFrame } from '@opensinnoh/contracts';
+import type { Pokemon } from '@opensinnoh/core';
 import { ROM } from '../../../../tests/rom.ts';
+import { idle } from './idle.ts';
 import { P, romBattle, type RomMon } from './rom-battle.ts';
 
+const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const move = (slot = 0): BattleChoice => ({ kind: 'move', slot });
-const IDLE = { held: [], pressed: [], touch: null };
 
 /** The turns' common animations (name and battler), messages ("...") and HP bars, in order. */
 function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Partial<BattleDeps>} = {}): string[] {
@@ -24,7 +26,7 @@ function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Part
     let hp = b.view().battlers.map((v) => v.hp);
     let text = '';
     for (let t = 0; t < 60_000; t++) {
-      b.step(IDLE);
+      b.step(idle(b));
       const v = b.view();
       if (v.message?.done && v.message.text !== text) out.push('...');
       text = v.message?.done ? v.message.text : '';
@@ -80,5 +82,40 @@ describe.skipIf(!ROM)('the common animations', () => {
   it('a level-up plays its own before "grew to"', () => {
     const all = shown({ species: 'BIDOOF', level: 7, moves: ['CLOSE_COMBAT'] }, { species: 'CHANSEY', level: 5 }, [move()]).filter((x) => !x.startsWith('hp'));
     expect(all.slice(all.indexOf('level_up 0')).slice(0, 2)).toEqual(['level_up 0', '...']);
+  });
+
+  it('after it a window shows the gains, then the new totals, each until a button; a benched Pokémon is shown too', () => {
+    const b = romBattle([{ species: 'BIDOOF', level: 5, moves: ['CLOSE_COMBAT'] }, { species: 'SHUCKLE', level: 7, item: 'EXP_SHARE' }], [{ species: 'CHANSEY', level: 5 }]);
+    const open = () => {
+      for (let t = 0; t < 60_000 && !b.waitsForButton() && !b.done(); t++) b.step(IDLE);
+      return b.view().levelUp ?? null;
+    };
+    const press = () => b.step({ ...IDLE, pressed: ['a'] });
+    while (!b.prompting()) b.step(IDLE);
+    b.choose(move());
+    const [lead, benched] = b.party as [Pokemon, Pokemon];
+    const first = open()!;
+    expect(first.mon).toBeNull();
+    expect(first.stats.every((s) => /^\+\d+$/.test(s.value))).toBe(true);
+    for (let t = 0; t < 100; t++) b.step(IDLE);
+    expect(b.view().levelUp).toEqual(first);
+    press();
+    const totals = b.view().levelUp!;
+    expect(totals.stats.map((s) => s.name)).toEqual(first.stats.map((s) => s.name));
+    expect(totals.stats.every((s) => /^\d+$/.test(s.value))).toBe(true);
+    press();
+    expect(b.view().levelUp).toBeUndefined();
+    // The lead's levels end; the last one's totals are its stats. Then the holder of the Exp. Share, from the bench.
+    let last = totals;
+    let next = open()!;
+    while (!next.mon) {
+      press();
+      last = b.view().levelUp!;
+      press();
+      next = open()!;
+    }
+    const s = lead.stats;
+    expect(last.stats.map((x) => Number(x.value))).toEqual([s.hp, s.attack, s.defense, s.spAttack, s.spDefense, s.speed]);
+    expect(next.mon.species).toBe(benched.species);
   });
 });

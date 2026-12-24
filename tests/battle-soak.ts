@@ -39,6 +39,8 @@ export const SOAK_FACILITIES = [
 export type SoakFacility = (typeof SOAK_FACILITIES)[number];
 
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
+/** Closes the level-up window. */
+const A: InputFrame = { ...IDLE, pressed: ['a'] };
 /** The player's AI flags are drawn per battle from AI_FLAG_BASIC … AI_FLAG_HARRASSMENT (bits 0–10). */
 const PLAYER_AI_FLAGS = 0x7ff;
 const MAX_TICKS = 400_000;
@@ -585,7 +587,7 @@ export function playSoak(w: SoakWorld, c: SoakCase): SoakResult {
         idle = 0;
         answer();
       } else if (++idle > 20_000) throw new Error('soak: no prompt and no progress for 20000 ticks');
-      b.step(IDLE);
+      b.step(b.waitsForButton() ? A : IDLE);
     }
   } catch (e) {
     throw new SoakFailure(c, e, ticks, turn(), recent, b.sim.log.slice(-40));

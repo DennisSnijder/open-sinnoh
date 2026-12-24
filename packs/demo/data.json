@@ -16899,6 +16899,26 @@
    "text": "Got away safely!{clear}"
   },
   {
+   "id": "demo:BattleStrings_Text_PlusStatIncrease",
+   "text": "+{var 0}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_StatValue",
+   "text": "{var 0}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonMaleLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonFemaleLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonGenderlessLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
    "id": "demo:BattleStrings_Text_CantEscape",
    "text": "No way out!{clear}"
   },
@@ -21251,6 +21271,10 @@
    "text": "evasion"
   },
   {
+   "id": "demo:Text_StatName_8",
+   "text": "Top HP"
+  },
+  {
    "id": "demo:Text_ConditionName_0",
    "text": "doze"
   },
@@ -21989,7 +22013,8 @@
     "demo:Text_StatName_4",
     "demo:Text_StatName_5",
     "demo:Text_StatName_6",
-    "demo:Text_StatName_7"
+    "demo:Text_StatName_7",
+    "demo:Text_StatName_8"
    ]
   },
   {

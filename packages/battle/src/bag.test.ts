@@ -8,18 +8,18 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type AppRequest, type Battle, type BattleDeps, type BattleSetup, type BattleView, type InputFrame, type WildSpec } from '@opensinnoh/contracts';
+import { dexOf, type AppRequest, type Battle, type BattleDeps, type BattleSetup, type BattleView, type WildSpec } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ballModifier, CAUGHT, catchShakes, type BallContext } from './catch.ts';
 import { createBattle } from './index.ts';
 import { gaugeFrame, gaugeTemp, HP_PIXELS } from './formulas.ts';
+import { idle } from './controller/idle.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
 const registries = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
 const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
-const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 
 function mon(species: string, level: number, o: Partial<Pick<Pokemon, 'hp' | 'status'>> & { moves?: string[] } = {}): Pokemon {
   const m = createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), ...(o.moves ? { moves: o.moves.map(f) } : {}) });
@@ -59,7 +59,7 @@ function until(b: Battle, max = 8000): { messages: string[]; view: BattleView } 
   // The message already up (the prompt's) is not new.
   let last = b.view().message?.text ?? '';
   for (let i = 0; i < max; i++) {
-    b.step(IDLE);
+    b.step(idle(b));
     const v = b.view();
     if (v.message?.done && v.message.text !== last) messages.push((last = v.message.text));
     if (v.prompt || b.done()) return { messages, view: v };
@@ -283,7 +283,7 @@ describe('the bag in battle (fixture pack)', () => {
     b.choose({ kind: 'item', item: f('ITEM_TONIC'), target: 0 });
     const shown: number[] = [];
     for (let i = 0; i < 2000 && shown.at(-1) !== 30; i++) {
-      b.step(IDLE);
+      b.step(idle(b));
       const hp = b.view().battlers[0]!.hp;
       if (hp !== 10) shown.push(hp);
     }
@@ -358,7 +358,7 @@ describe('switching (fixture pack)', () => {
     expect(() => b.choose({ kind: 'switch', slot: 1 })).toThrow(/no energy left/);
     expect(() => b.choose({ kind: 'switch', slot: 0 })).toThrow(/already in battle|no energy left/);
     b.choose({ kind: 'party' });
-    b.step(IDLE);
+    b.step(idle(b));
     expect(b.view().prompt).toEqual({ kind: 'party', forced: true });
     const req = b.app();
     expect(req).toMatchObject({ app: 'party-select', forced: true, active: 0 });
@@ -386,7 +386,7 @@ describe('switching (fixture pack)', () => {
     for (let turn = 0; turn < 30 && until(b).view.prompt?.kind === 'command'; turn++) b.choose({ kind: 'move', slot: 0 });
     expect(b.view().prompt).toMatchObject({ kind: 'next' });
     b.choose({ kind: 'party' });
-    b.step(IDLE);
+    b.step(idle(b));
     expect(b.app()).toMatchObject({ app: 'party-select', forced: true });
     // The game hosts the sheet while `app()` asks for it, and steps the battle only once it is closed.
     b.choose({ kind: 'switch', slot: 1 });
@@ -398,18 +398,18 @@ describe('switching (fixture pack)', () => {
     const b = battle([mon('SPECIES_MOSSLET', 30, { hp: 5 }), mon('SPECIES_EMBERKIT', 30)], { species: 'SPECIES_SKYLET', level: 3 }, 3);
     until(b);
     b.choose({ kind: 'bag' });
-    b.step(IDLE);
+    b.step(idle(b));
     expect(b.view().prompt).toEqual({ kind: 'bag' });
     expect(b.app()).toMatchObject({ app: 'bag-select', active: 0, noRoomForBall: false, noEffect: [], party: [{ hp: 5 }, {}] });
     b.appDone({ app: 'bag-select', item: null, target: null });
     expect(until(b).view.prompt).toMatchObject({ kind: 'command' });
     b.choose({ kind: 'party' });
-    b.step(IDLE);
+    b.step(idle(b));
     expect(b.app()).toMatchObject({ app: 'party-select', forced: false });
     b.appDone({ app: 'party-select', slot: null });
     expect(until(b).view.prompt).toMatchObject({ kind: 'command' });
     b.choose({ kind: 'bag' });
-    b.step(IDLE);
+    b.step(idle(b));
     b.appDone({ app: 'bag-select', item: f('ITEM_TONIC'), target: 0 });
     expect(until(b).messages[1]).toBe('Mosslet got back\n20 HP.');
   });

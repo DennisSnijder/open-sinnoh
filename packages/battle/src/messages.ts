@@ -27,6 +27,11 @@ export const BATTLE_STRINGS: Record<string, boolean> = {
   GoPokemon: false,
   WhatWillPokemonDo: false,
   GotAwaySafely: false,
+  PlusStatIncrease: false,
+  StatValue: false,
+  PokemonMaleLevel: false,
+  PokemonFemaleLevel: false,
+  PokemonGenderlessLevel: false,
   // A move the move list refuses (decomp BattleSystem_CanUseMove; disabled, taunted and sealed are protocol strings).
   PokemonCantUseTheSameMoveTwiceInARowDueToTheTorment: false,
   PokemonCantUseMoveBecauseOfGravity: true,
@@ -276,8 +281,8 @@ export function battleStringNames(): string[] {
   ];
 }
 
-/** Stat names bank order: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def, accuracy, evasiveness. */
-const STAT_INDEX: Record<string, number> = { atk: 1, def: 2, spe: 3, spa: 4, spd: 5, accuracy: 6, evasion: 7 };
+/** Stat names bank order: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def, accuracy, evasiveness, max. HP. */
+const STAT_INDEX: Record<string, number> = { atk: 1, def: 2, spe: 3, spa: 4, spd: 5, accuracy: 6, evasion: 7, maxhp: 8 };
 
 /** Condition names bank order (decomp TEXT_BANK_STATUS_CONDITION_NAMES): sleep, poison, burn, paralysis, frozen, confusion, infatuation. */
 const CONDITION_INDEX: Record<string, number> = { slp: 0, psn: 1, tox: 1, brn: 2, par: 3, frz: 4, confusion: 5, attract: 6 };

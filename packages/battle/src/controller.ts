@@ -33,7 +33,7 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
+import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
 import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, friendshipAfter, type FriendshipEvent, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
@@ -114,6 +114,8 @@ const POCKET_BATTLE_ITEMS = 2;
 const BATTLE_USE_ESCAPE = 3;
 /** Battle items' stat stages (ItemPartyParam) → sim boost ids and the stat names' bank keys. */
 const ITEM_STAGES = { attack: 'atk', defense: 'def', spAttack: 'spa', spDefense: 'spd', speed: 'spe', accuracy: 'accuracy' } as const;
+/** The level-up window's stats in order, with their names (`BattleText.stat`). */
+const LEVEL_UP_STATS = [['hp', 'maxhp'], ['attack', 'atk'], ['defense', 'def'], ['spAttack', 'spa'], ['spDefense', 'spd'], ['speed', 'spe']] as const;
 /** decomp MAX_STAT_STAGE above the neutral 6: +6. */
 const MAX_BOOST = 6;
 /** The stat names of the trainer AI's boosts, BATTLE_STAT_ATTACK (1) to BATTLE_STAT_ACCURACY (6). */
@@ -236,6 +238,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private cries: { side: Side; mod: CryMod; left: number }[] = [];
   /** battleCtx->payDayCount: 5 per level of the player's Pay Day users. */
   private payDay = 0;
+  /** The level-up window while it is open. */
+  private levelUp: BattleView['levelUp'] | null = null;
   private input: InputFrame = { held: [], pressed: [], touch: null };
   private answer: BattleChoice | null = null;
   outcome: BattleOutcome | null = null;
@@ -861,11 +865,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
       anim: this.anim ? this.anim.view() : null,
       ...this.sendOuts.view(),
+      ...(this.levelUp ? { levelUp: this.levelUp } : {}),
     };
   }
 
   prompting(): boolean {
     return this.prompt !== null;
+  }
+
+  waitsForButton(): boolean {
+    return this.levelUp !== null;
   }
 
   onScreen(): ReturnType<Battle['onScreen']> {
@@ -2272,6 +2281,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const name = this.nameOf(mon);
       yield* this.say(this.text.get(outsider ? 'PokemonGainedABoostedExpPoints' : 'PokemonGainedExpPoints', [name, String(exp)]));
       const before = { level: mon.level, maxHp: mon.stats.hp };
+      let stats = mon.stats;
       const levels = addExp(this.dex, mon, exp);
       if (levels.length) this.levelled.add(i);
       // The sim ran the whole turn: the HP pulled is the turn's end. The rest of the turn's lines show HP without the
@@ -2287,10 +2297,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         if (!up) break;
         level = up.level;
         this.changeFriendship(mon, 'level-up');
+        const old = stats;
+        stats = calcStats(this.dex.form(mon.species, mon.form).baseStats, level, mon.ivs, mon.evs, this.dex.nature(mon.pid));
         if (onScreen) {
           this.engineSe(SE.levelUp);
           // Decomp: curHP += the new max HP − the old, from the HP shown now (the sim's is the end of the turn's).
-          const stats = calcStats(this.dex.form(mon.species, mon.form).baseStats, level, mon.ivs, mon.evs, this.dex.nature(mon.pid));
           onScreen.view.level = level;
           const hp = onScreen.view.hp ? onScreen.view.hp + stats.hp - onScreen.view.maxHp : 0;
           onScreen.view.maxHp = stats.hp;
@@ -2300,7 +2311,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           onScreen.expTemp = 0;
         }
         if (onScreen) yield* this.animate(commonAnimation(this.deps.registries, 'level_up'), 'level_up', onScreen, onScreen);
-        yield* this.say(this.text.get('PokemonGrewToLevel', [name, String(level)]));
+        yield* this.print(this.text.get('PokemonGrewToLevel', [name, String(level)]));
+        yield* this.levelUpWindow(mon, level, old, stats, onScreen === null);
         for (const learned of up.moves) {
           const move = this.move(learned.move);
           if (learned.result === 'learned') yield* this.say(this.text.get('PokemonLearnedMove', [name, move.name]));
@@ -2309,6 +2321,23 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       }
       this.pushSim(this.own, i, false);
     }
+  }
+
+  /** The window with what a level-up gave, then the new totals, each until a button (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*). */
+  private *levelUpWindow(mon: Pokemon, level: number, old: Stats, now: Stats, benched: boolean): Tick {
+    const gender = { male: 'PokemonMaleLevel', female: 'PokemonFemaleLevel', none: 'PokemonGenderlessLevel' } as const;
+    const shown = benched ? { species: mon.species, form: mon.form, text: this.text.get(gender[monGender(this.dex, mon) ?? 'none'], [this.nameOf(mon), String(level)]) } : null;
+    const values = [
+      (s: keyof Stats) => this.text.get('PlusStatIncrease', [String(now[s] - old[s])]),
+      (s: keyof Stats) => this.text.get('StatValue', [String(now[s])]),
+    ];
+    for (const value of values) {
+      this.levelUp = { stats: LEVEL_UP_STATS.map(([stat, name]) => ({ name: this.text.stat(name), value: value(stat) })), mon: shown };
+      do yield;
+      while (!this.buttonPressed());
+      this.engineSe(SE.confirm);
+    }
+    this.levelUp = null;
   }
 
   private *expGauge(shown: Side, level: number, toExp: number, table: number[]): Tick {
@@ -2933,11 +2962,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * the touch screen ends it, read from its first tick on (the caller has yielded since the message ended).
    */
   private *waitButtonAB(frames: number): Tick {
-    for (let t = 0; t < frames; t++) {
-      const p = this.input.pressed;
-      if (p.includes('a') || p.includes('b') || p.includes('x') || p.includes('y') || this.touchPressed()) break;
-      yield;
-    }
+    for (let t = 0; t < frames && !this.buttonPressed(); t++) yield;
+  }
+
+  private buttonPressed(): boolean {
+    const p = this.input.pressed;
+    return p.includes('a') || p.includes('b') || p.includes('x') || p.includes('y') || this.touchPressed();
   }
 
   /** Prints the message and holds it. */

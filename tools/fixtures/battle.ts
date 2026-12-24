@@ -19,6 +19,11 @@ const PLAIN: Record<string, string> = {
   GoPokemon: 'Your turn, {var 0}!',
   WhatWillPokemonDo: 'What should {var 0} try?',
   GotAwaySafely: 'You slipped away!{clear}',
+  PlusStatIncrease: '+{var 0}',
+  StatValue: '{var 0}',
+  PokemonMaleLevel: '{var 0}\nLv. {var 1}',
+  PokemonFemaleLevel: '{var 0}\nLv. {var 1}',
+  PokemonGenderlessLevel: '{var 0}\nLv. {var 1}',
   CantEscape: 'No way out!{clear}',
   CantEscape2: 'It is stuck here!{clear}',
   PokemonIgnoredOrders: '{var 0} does as it likes!',
@@ -210,7 +215,7 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
       used.push(tid);
     });
   }
-  const stats = ['HP', 'Power', 'Guard', 'Pace', 'Spark', 'Ward', 'aim', 'dodge'].map((name, i) => {
+  const stats = ['HP', 'Power', 'Guard', 'Pace', 'Spark', 'Ward', 'aim', 'dodge', 'Top HP'].map((name, i) => {
     const tid = id(`Text_StatName_${i}`);
     texts.push({ id: tid, text: name });
     return tid;

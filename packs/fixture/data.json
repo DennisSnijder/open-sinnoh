@@ -16431,6 +16431,26 @@
    "text": "You slipped away!{clear}"
   },
   {
+   "id": "fixture:BattleStrings_Text_PlusStatIncrease",
+   "text": "+{var 0}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_StatValue",
+   "text": "{var 0}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonMaleLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonFemaleLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonGenderlessLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
    "id": "fixture:BattleStrings_Text_CantEscape",
    "text": "No way out!{clear}"
   },
@@ -20759,6 +20779,10 @@
    "text": "dodge"
   },
   {
+   "id": "fixture:Text_StatName_8",
+   "text": "Top HP"
+  },
+  {
    "id": "fixture:Text_ConditionName_0",
    "text": "doze"
   },
@@ -20915,7 +20939,8 @@
     "fixture:Text_StatName_4",
     "fixture:Text_StatName_5",
     "fixture:Text_StatName_6",
-    "fixture:Text_StatName_7"
+    "fixture:Text_StatName_7",
+    "fixture:Text_StatName_8"
    ]
   },
   {

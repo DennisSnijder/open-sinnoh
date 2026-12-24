@@ -1,13 +1,13 @@
 /** Test-only: battles of a few chosen Pokémon on the real ROM's records (OPENSINNOH_NDS_ROM), and what they say and play. */
 import type { Battle as SimBattle } from '@pkmn/sim';
 import { createTrainerPokemon, type Id, type PackData, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type Battle, type BattleChoice, type BattleDeps, type BattleSetup, type InputFrame, type Registries, type Trainer } from '@opensinnoh/contracts';
+import { dexOf, type Battle, type BattleChoice, type BattleDeps, type BattleSetup, type Registries, type Trainer } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../../../../tests/rom.ts';
 import { createBattle } from '../controller.ts';
 import { BattleText } from '../messages.ts';
+import { idle } from './idle.ts';
 
-const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 export const P = (s: string) => `platinum:${s}` as Id;
 
 /** A Pokémon: its species, moves (Splash) and level (50), and what else matters. */
@@ -60,7 +60,7 @@ export function tell(b: Battle, choice?: BattleChoice, each?: () => void): strin
   const said: string[] = [];
   if (choice) b.choose(choice);
   for (let t = 0; t < 60_000; t++) {
-    b.step(IDLE);
+    b.step(idle(b));
     each?.();
     const m = b.view().message;
     if (m?.done && said.at(-1) !== m.text) said.push(m.text);

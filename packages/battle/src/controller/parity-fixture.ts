@@ -3,10 +3,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Battle as SimBattle, Dex as SimDex, type Pokemon as SimMon } from '@pkmn/sim';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type Battle, type BattleSetup, type InputFrame, type Registries } from '@opensinnoh/contracts';
+import { dexOf, type Battle, type BattleSetup, type Registries } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { createBattle } from '../controller.ts';
 import { battleTexts } from '../../../../tools/fixtures/battle.ts';
+import { idle } from './idle.ts';
 
 export const f = (n: string) => `fixture:${n}` as Id;
 const root = join(import.meta.dirname, '../../../../packs/fixture');
@@ -38,7 +39,6 @@ types.set(f('TYPE_WATER'), { ...types.get(f('TYPE_WATER'))!, matchups: ([['FIRE'
 const words = battleTexts(f, [...moves.values()]);
 export const registries: Registries = { ...base, species, moves, items, types, texts: new Map([...base.texts, ...words.texts.map((t) => [t.id, t] as const)]), textBanks: new Map([...base.textBanks, ...words.textBanks.map((b) => [b.id, b] as const)]) };
 export const dex = dexOf(registries);
-export const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 export function mon(name: string, level = 50, move = 'SEISMIC_TOSS'): Pokemon {
   const p = createPokemon(dex, { species: f(`SPECIES_${name}`), level, pid: 0, ivs: 0, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), moves: [f(`MOVE_${move}`)] });
   p.stats = { ...stats, hp: 160 };
@@ -70,7 +70,7 @@ export function untilPrompt(b: Battle): string[] {
   const messages: string[] = [];
   for (let i = 0; i < 30000; i++) {
     if (b.done()) return messages;
-    b.step(IDLE);
+    b.step(idle(b));
     const m = b.view().message;
     if (m?.done && messages.at(-1) !== m.text) messages.push(m.text);
     if (b.view().prompt) return messages;
