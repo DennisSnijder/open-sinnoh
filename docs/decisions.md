@@ -575,8 +575,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   of text; the waiting arrow takes no width, so a line never re-wraps when it shows.
 - **Render scale:** Auto caps the field's 3D at 2 device px per CSS px on coarse pointers; 2D keeps the
   full ratio.
-- **One WebGL renderer per canvas;** a disposed field frees its scene. Cinematic scene models load on
-  first use, not at each mount.
+- **One WebGL renderer per canvas;** a disposed field frees everything it uploaded but the compiled programs, which the
+  next field draws with (`gpu-memory.rom.spec.ts`). Cinematic scene models load on first use, not at each mount.
 - **The generic HM cut-in is Fly's cut-in without Fly's states** (one `FlyCutIn`, `fly` false: sCutInTaskFuncs closes
   the window after the slide), drawn through the same `FieldView.fly`; its timing (cry on tick 36, done on tick 59)
   is the one the field moves already waited on.

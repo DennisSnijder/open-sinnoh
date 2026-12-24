@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Id } from '@opensinnoh/core';
 import type { Area, AssetRef, Camera as CameraRecord, DoorView, GameState, Prop, Registries, TextureAnimation } from '@opensinnoh/contracts';
 import { CHUNK_SIZE, TILE, type FieldView, type Vec3 } from '@opensinnoh/world';
-import type { AssetCache } from './assets.ts';
+import { disposeGeometries, type AssetCache } from './assets.ts';
 import { cameraOffset, DEG } from './camera.ts';
 import { cardFoot, restCards } from './cards.ts';
 import { fieldOutputs } from './composite.ts';
@@ -450,7 +450,7 @@ export class Chunks {
     entry.cancelled = true;
     for (const g of entry.groups) {
       this.field.scene.remove(g);
-      g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      disposeGeometries(g);
     }
     this.floors.delete(zone);
   }
@@ -459,9 +459,11 @@ export class Chunks {
     entry.cancelled = true;
     if (!entry.group) return;
     this.field.scene.remove(entry.group);
-    entry.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    disposeGeometries(entry.group);
     for (const d of entry.doors) d.rest();
     for (const l of entry.loops) l.mixer.stopAllAction();
+    // Each prop's own copies, for its scroll.
+    for (const e of entry.elevators) for (const m of e.materials) m.map?.dispose();
   }
 
   /**
@@ -538,7 +540,7 @@ export class Chunks {
         .then(({ group, doors, loops, healBalls, elevators }) => {
           this.field.stats.chunkBuilds++;
           if (entry.cancelled) {
-            group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+            disposeGeometries(group);
             return;
           }
           group.position.copy(origin);
