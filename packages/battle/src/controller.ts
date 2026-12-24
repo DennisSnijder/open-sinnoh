@@ -33,7 +33,7 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
+import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
 import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { canEscape, EXP_PIXELS, gaugeFrame, gaugeTemp, HP_PIXELS, levelUpFriendship, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
@@ -947,7 +947,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       doubles: this.doubles,
       frontier: this.frontier !== null,
       higher: this.enemy.view.level > this.player.view.level,
-      art: [...reg.newGame.keys()].some((id) => reg.ui2d.has(`${id.slice(0, id.indexOf(':'))}:ui2d/cut_in/ball` as Id)),
+      art: reg.ui2d.has(`${nsOf(newGameRecord(reg).id)}:ui2d/cut_in/ball` as Id),
     });
     return { cutIn, tick: 0, ...(this.trainer ? { foe: this.trainerName(this.trainer) } : {}) };
   }

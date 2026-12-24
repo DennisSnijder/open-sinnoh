@@ -138,12 +138,18 @@ export interface BattleSetup {
 
 /**
  * 0.71.0. The encounter cut-ins (decomp enum EncEffectCutIn): by place, against a trainer or not, and whether the foe's
- * first Pokémon has the higher level; the Gym Leaders' and the League's by name.
+ * first Pokémon has the higher level; the Gym Leaders' and the League's by name; doubles, Team Galactic's grunts and its
+ * bosses, the Battle Frontier, and the two for rare Pokémon.
  */
 export type EncounterCutIn =
   | `${'' | 'trainer-'}${'grass' | 'water' | 'cave'}-${'lower' | 'higher'}`
   | `leader-${'roark' | 'gardenia' | 'wake' | 'maylene' | 'fantina' | 'candice' | 'byron' | 'volkner'}`
-  | `league-${'aaron' | 'bertha' | 'flint' | 'lucian' | 'cynthia'}`;
+  | `league-${'aaron' | 'bertha' | 'flint' | 'lucian' | 'cynthia'}`
+  | 'double'
+  | `galactic-${'grunt' | 'boss'}`
+  | 'frontier'
+  | 'mythical'
+  | 'legendary';
 
 /** What a script asks `FieldHost.startBattle` for (0.14.0): the setup without its scene, which the world adds. */
 export type BattleRequest = Omit<BattleSetup, 'background' | 'terrain' | 'time' | 'weather'>;

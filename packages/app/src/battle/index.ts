@@ -82,7 +82,7 @@ export function mountBattle(deps: {
   strings(): CardStrings;
   pressB(): void;
 }): BattleUi {
-  const scene = new BattleScene(deps.canvas, { registries: () => deps.game().registries, assets: deps.assets, font: deps.font, frame: () => deps.game().state.options.frame, gender: () => deps.game().state.trainer.gender });
+  const scene = new BattleScene(deps.canvas, { registries: () => deps.game().registries, assets: deps.assets, font: deps.font, frame: () => deps.game().state.options.frame, gender: () => deps.game().state.gender });
   const card = new BattleCard({ game: deps.game, font: deps.pixelFont, strings: deps.strings, assets: deps.assets, pressB: deps.pressB });
   deps.root.append(card.el);
   let layout: Layout | null = null;

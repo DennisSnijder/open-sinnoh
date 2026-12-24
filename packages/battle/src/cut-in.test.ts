@@ -29,6 +29,25 @@ describe('encounter cut-ins', () => {
     expect(cutInTicks('league-cynthia')).toBeLessThan(cutInTicks('league-flint'));
   });
 
+  it('doubles, Team Galactic, the Frontier and rare Pokémon', () => {
+    const trainer = (more: Partial<CutInInput>) => chooseCutIn({ ...TRAINER, ...more });
+    const wild = (species: string, more: Partial<CutInInput> = {}) => chooseCutIn({ ...WILD, species, ...more });
+    expect(trainer({ doubles: true })).toBe('double');
+    // The DS drops a Leader's own cut-in in a double battle, but not Team Galactic's.
+    expect(trainer({ trainerClass: 'TRAINER_CLASS_LEADER_VOLKNER', doubles: true })).toBe('double');
+    expect(trainer({ trainerClass: 'TRAINER_CLASS_GALACTIC_GRUNT_FEMALE', doubles: true })).toBe('galactic-grunt');
+    expect(trainer({ trainerClass: 'TRAINER_CLASS_COMMANDER_MARS' })).toBe('galactic-boss');
+    expect(trainer({ trainerClass: 'TRAINER_CLASS_GALACTIC_BOSS' })).toBe('galactic-boss');
+    expect(trainer({ frontier: true })).toBe('frontier');
+    expect(trainer({ frontier: true, doubles: true })).toBe('double');
+    expect(trainer({ trainerClass: 'TRAINER_CLASS_TOWER_TYCOON', frontier: true, doubles: true })).toBe('frontier');
+    expect(wild('SPECIES_BIDOOF', { doubles: true })).toBe('double');
+    expect(wild('SPECIES_ROTOM')).toBe('mythical');
+    expect(wild('SPECIES_DIALGA')).toBe('legendary');
+    expect(wild('SPECIES_MESPRIT', { terrain: 'TERRAIN_CAVE' })).toBe('cave-lower');
+    expect(wild('SPECIES_DIALGA', { art: false })).toBe('grass-lower');
+  });
+
   it('a pack without the art keeps the wild ones', () => {
     expect(chooseCutIn({ ...TRAINER, art: false })).toBe('grass-lower');
   });

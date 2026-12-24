@@ -57,6 +57,18 @@ export const CUT_INS = {
   /** The player's and the foe's shadows meet at the VS; in a white flash they get their colours, tremble, and fly apart. */
   league: { art: F1, faces: F1 + 1, burst: 16, vs: 17, colour: 50, tremble: 71, apart: 105, ticks: 116 },
   'league-cynthia': { art: F1, faces: F1 + 1, burst: 16, vs: 17, colour: 50, tremble: 71, apart: 82, ticks: 93 },
+  /** Four balls leave the centre and black opens from the two axes. */
+  double: { art: F2, wedges: F2 + 6, ticks: 38 },
+  /** Six balls fly in, shrinking to one spot; then as `double`. */
+  'galactic-grunt': { art: 26, balls: [26, 30, 35, 38, 42, 46], wedges: 55, ticks: 70 },
+  /** Team Galactic's emblem comes up and breaks into blocks under eight rays of black. */
+  'galactic-boss': { art: F2, rays: 54, ticks: 73 },
+  /** A ball comes up, then shrinks as a circle closes on it. */
+  frontier: { art: F2, close: F2 + 14, ticks: 44 },
+  /** The camera jumps around the field, over-exposed, into white. */
+  mythical: { cuts: F1, fade: 70, ticks: 83 },
+  /** The view widens, then rushes in, over-exposed, into white. */
+  legendary: { widen: F1, rush: 59, fade: 69, ticks: 132 },
 } as const;
 
 type Local = 'grass' | 'water' | 'cave';
@@ -75,12 +87,36 @@ const CLASSES: Record<string, EncounterCutIn> = Object.fromEntries([
   ...(['aaron', 'bertha', 'flint', 'lucian'] as const).map((n) => [`TRAINER_CLASS_ELITE_FOUR_${n.toUpperCase()}`, `league-${n}`]),
   ['TRAINER_CLASS_CHAMPION_CYNTHIA', 'league-cynthia'],
 ]);
+const GALACTIC: Record<string, EncounterCutIn> = {
+  TRAINER_CLASS_GALACTIC_GRUNT_MALE: 'galactic-grunt',
+  TRAINER_CLASS_GALACTIC_GRUNT_FEMALE: 'galactic-grunt',
+  TRAINER_CLASS_COMMANDER_MARS: 'galactic-boss',
+  TRAINER_CLASS_COMMANDER_JUPITER: 'galactic-boss',
+  TRAINER_CLASS_COMMANDER_SATURN: 'galactic-boss',
+  TRAINER_CLASS_GALACTIC_BOSS: 'galactic-boss',
+};
+const FRONTIER_BRAINS = ['TOWER_TYCOON', 'HALL_MATRON', 'FACTORY_HEAD', 'ARCADE_STAR', 'CASTLE_VALET'].map((n) => `TRAINER_CLASS_${n}`);
+
+/**
+ * EncEffects_WildPokemonEffect: the rare Pokémon's; `null` has the place's even in doubles (Mesprit, Cresselia, the
+ * three birds). There is no Pal Park, whose exceptions are left out.
+ */
+const SPECIES: Record<string, EncounterCutIn | null> = Object.fromEntries([
+  ...['SHAYMIN', 'GIRATINA', 'REGIROCK', 'REGICE', 'REGISTEEL', 'REGIGIGAS', 'HEATRAN', 'DARKRAI', 'ROTOM'].map((n) => [`SPECIES_${n}`, 'mythical']),
+  ...['DIALGA', 'PALKIA', 'UXIE', 'AZELF', 'ARCEUS'].map((n) => [`SPECIES_${n}`, 'legendary']),
+  ...['MESPRIT', 'CRESSELIA', 'MOLTRES', 'ARTICUNO', 'ZAPDOS'].map((n) => [`SPECIES_${n}`, null]),
+]);
 
 /** EncEffects_CutInEffect. */
 export function chooseCutIn(c: CutInInput): EncounterCutIn {
-  const own = c.art && c.trainerClass ? CLASSES[c.trainerClass] : undefined;
-  if (own && !c.doubles && !c.frontier) return own;
-  return localCutIn(c);
+  if (!c.art) return localCutIn(c);
+  if (c.trainerClass) {
+    if (c.frontier) return c.doubles && !FRONTIER_BRAINS.includes(c.trainerClass) ? 'double' : 'frontier';
+    return GALACTIC[c.trainerClass] ?? (c.doubles ? 'double' : (CLASSES[c.trainerClass] ?? localCutIn(c)));
+  }
+  const rare = c.species ? SPECIES[c.species] : undefined;
+  if (rare !== undefined) return rare ?? localCutIn(c);
+  return c.doubles ? 'double' : localCutIn(c);
 }
 
 /** A wild cut-in's timing does not depend on the level, a Leader's or an Elite Four member's not on who it is. */

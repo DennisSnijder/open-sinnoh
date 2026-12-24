@@ -14,7 +14,7 @@ import { ParticleCamera, ParticleManager, SplRandom } from '@opensinnoh/battle/p
 import { capFlash, reduceFlashing } from '@opensinnoh/render/flash';
 import { drawText } from '@opensinnoh/text';
 import { tint } from '../map-popup.ts';
-import { ParticleTextures } from './anim/draw.ts';
+import { mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 type Img = CanvasImageSource & { width: number; height: number };
 type Transition = NonNullable<BattleView['transition']>;
@@ -23,8 +23,10 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const SCREEN = { width: 256, height: 192 } as const;
 
-/** Black (rather than white) opening flashes: the foe's level is not the higher one. */
-const flashesBlack = (cutIn: EncounterCutIn) => cutIn.endsWith('-lower');
+/** Black (rather than white) opening flashes: the foe's level is not the higher one, or a grunt. */
+const flashesBlack = (cutIn: EncounterCutIn) => cutIn.endsWith('-lower') || cutIn === 'galactic-grunt';
+/** The cut-ins that flash once and end in white. */
+const endsWhite = (cutIn: EncounterCutIn) => cutIn === 'mythical' || cutIn === 'legendary';
 
 /** The Elite Four's particles (decomp EncounterEffect_EliteFourChampion: members 107 and 108, their first emitters). */
 const BURST = { system: 'cut_in_particles/107', emitters: 3 } as const;
@@ -37,8 +39,9 @@ export function cutInSheets(cutIn: EncounterCutIn): string[] {
   if (cutIn.startsWith('league-')) {
     return [...['vs', `${name}_banner`, `${name}_mugshot`, 'player_male', 'player_female'].map((n) => `ui2d/cut_in/${n}`), `ui2d/battle/${BURST.system}`, `ui2d/battle/${STRIPES.system}`];
   }
-  if (!cutIn.startsWith('trainer-')) return [];
-  return [`ui2d/cut_in/${cutIn === 'trainer-grass-lower' || cutIn === 'trainer-water-lower' ? 'ball_large' : 'ball'}`];
+  if (cutIn === 'galactic-boss') return ['ui2d/cut_in/galactic'];
+  if (cutIn === 'trainer-grass-lower' || cutIn === 'trainer-water-lower' || cutIn === 'frontier') return ['ui2d/cut_in/ball_large'];
+  return cutIn.startsWith('trainer-') || cutIn === 'double' || cutIn === 'galactic-grunt' ? ['ui2d/cut_in/ball'] : [];
 }
 
 /** The camera's way toward its target, world units added to its distance (Camera_SetDistance). */
@@ -74,13 +77,62 @@ function cameraDistance(cutIn: EncounterCutIn, tick: number): number {
 /** The nearest the camera comes, of its own distance (the DS's goes through the ground, behind the black). */
 const NEAREST = 0.15;
 
+/** sLegendaryEncounterCameraParams: pitch, yaw and half the field of view (65536 a turn), and the ticks before it but one. */
+const CUTS: readonly [number, number, number, number][] = [
+  [0xd602, 0, 0x5c1, 4],
+  [0xcf02, 0xff00, 0x601, 4],
+  [0xe602, 0x1000, 0x691, 4],
+  [0xd602, 0x0a00, 0x711, 3],
+  [0xe102, 0xf000, 0x780, 3],
+  [0xc602, 0, 0x751, 3],
+  [0xe002, 0xf000, 0x800, 3],
+  [0xd602, 0, 0x802, 3],
+  [0xd002, 0x1000, 0x800, 3],
+  [0xd902, 0xf500, 0x751, 3],
+  [0xd002, 0x0a00, 0x4c1, 2],
+  [0xe002, 0xf000, 0x3c1, 2],
+  [0xd002, 0xf000, 0x650, 1],
+  [0xe002, 0xa000, 0x241, 1],
+  [0xe1a2, 0x0500, 0x500, 1],
+  [0xd602, 0, 0x241, 1],
+];
+/** Its distance: 0x29AEC1 (fx32). */
+const CUTS_DISTANCE = 0x29aec1 / 4096;
+/** Degrees of a DS angle, -180 to 180. */
+const degrees = (a: number) => (((a + 0x8000) % 0x10000) - 0x8000) * (360 / 0x10000);
+
+/** The cut's camera at a tick, or null before the first. */
+function cutAt(tick: number): (typeof CUTS)[number] | null {
+  let at: number = CUT_INS.mythical.cuts;
+  let cut: (typeof CUTS)[number] | null = null;
+  for (const c of CUTS) {
+    at += c[3] + 1;
+    if (tick < at) break;
+    cut = c;
+  }
+  return cut;
+}
+
 /** The field as the cut-in's camera sees it, for the field's renderer. */
 export function cutInView(view: FieldView, transition: BattleView['transition'] | undefined, registries: Registries): FieldView {
   if (!transition || view.distortion || reducedMotion.matches) return view;
   const zone = registries.zones.get(view.zone);
   const camera = zone && registries.cameras.get(zone.camera);
   if (!camera) throw new Error(`cut-in: no camera for ${view.zone}`);
-  const by = cameraDistance(transition.cutIn, transition.tick);
+  const { cutIn, tick } = transition;
+  if (cutIn === 'mythical') {
+    // Jumps this quick flash too.
+    const cut = reduceFlashing() ? null : cutAt(tick);
+    if (!cut) return view;
+    const [pitch, yaw, half] = cut;
+    return { ...view, viewCamera: { camera: { ...camera, id: 'cut-in:mythical' as Id, distance: CUTS_DISTANCE, angle: [degrees(pitch), degrees(yaw), 0], fovY: 2 * degrees(half) }, target: view.camera.cur } };
+  }
+  if (cutIn === 'legendary') {
+    const wider = 2 * degrees(linear(tick - CUT_INS.legendary.widen - 1, 0, 0x100, 40));
+    const distance = Math.max(NEAREST * camera.distance, camera.distance + quadratic(tick - CUT_INS.legendary.rush - 1, 0, -2350, 0.5, 8));
+    return { ...view, viewCamera: { camera: { ...camera, id: 'cut-in:legendary' as Id, distance, fovY: camera.fovY + wider }, target: view.camera.cur } };
+  }
+  const by = cameraDistance(cutIn, tick);
   return by ? { ...view, cameraDistance: Math.max(by, (NEAREST - 1) * camera.distance) } : view;
 }
 
@@ -93,6 +145,11 @@ interface CutInArt {
   /** The particles of a system `frame` ticks after its emitters were made. */
   particles(of: { system: string; emitters: number }, frame: number): AnimParticle[];
   readonly textures: ParticleTextures;
+  /**
+   * The field with its last pictures still in it (FieldMotionBlur): each tick shows `now`/16 of the field over `old`/16 of
+   * the picture before. Together over 16: brighter each tick.
+   */
+  trail(field: HTMLCanvasElement, tick: number, now: number, old: number): HTMLCanvasElement;
   /** The message font in the names' colours. */
   font(): LoadedFont;
   gender(): 'male' | 'female';
@@ -174,6 +231,26 @@ class Frame {
     ctx.fill('evenodd');
   }
 
+  trail(now: number, old: number): void {
+    this.ctx.drawImage(this.art.trail(this.field, this.t.tick, reduceFlashing() ? 16 - old : now, old), 0, 0, this.W, this.H);
+  }
+
+  /** Black in `n` sectors about the centre, from their middles (the first straight up) out until they meet. */
+  sectors(n: number, share: number): void {
+    if (share <= 0) return;
+    const { ctx, W, H } = this;
+    ctx.fillStyle = '#000';
+    if (share >= 1) return this.fill('#000');
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const middle = ((i / n) * 2 - 0.5) * Math.PI;
+      ctx.moveTo(W / 2, H / 2);
+      ctx.arc(W / 2, H / 2, W + H, middle - (share * Math.PI) / n, middle + (share * Math.PI) / n);
+      ctx.closePath();
+    }
+    ctx.fill();
+  }
+
   /** White over everything while the pictures get their colours. */
   white(alpha: number): void {
     this.fill('#fff', capFlash(alpha));
@@ -198,7 +275,7 @@ class Frame {
   }
 
   /** A sheet's cell with its origin at canvas (x, y). `dark`: a shadow, 14/16 black (EncounterEffect_BlendTrainerSpritePltt). */
-  put(name: string, cell: number, x: number, y: number, o: { scale?: number; turn?: number; alpha?: number; dark?: boolean } = {}): void {
+  put(name: string, cell: number, x: number, y: number, o: { scale?: number; turn?: number; alpha?: number; dark?: boolean; mosaic?: number } = {}): void {
     const s = this.art.sheet(name, o.dark);
     if (!s) return;
     const c = s.sheet.cells[cell]!;
@@ -208,7 +285,15 @@ class Frame {
     ctx.globalAlpha = o.alpha ?? 1;
     ctx.translate(Math.round(x), Math.round(y));
     if (o.turn) ctx.rotate(o.turn * 2 * Math.PI);
-    ctx.drawImage(s.img, c.x, c.y, c.w, c.h, -c.ox * k, -c.oy * k, c.w * k, c.h * k);
+    if (o.mosaic) {
+      const blocks = document.createElement('canvas');
+      blocks.width = c.w;
+      blocks.height = c.h;
+      const g = blocks.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+      mosaicImage(g, c.w, c.h, o.mosaic + 1);
+      ctx.drawImage(blocks, -c.ox * k, -c.oy * k, c.w * k, c.h * k);
+    } else ctx.drawImage(s.img, c.x, c.y, c.w, c.h, -c.ox * k, -c.oy * k, c.w * k, c.h * k);
     ctx.restore();
   }
 }
@@ -219,15 +304,63 @@ function slice(f: number, higher: boolean): number {
   return Math.floor(f <= 7 ? quadratic(f, 0, rest, -12, 7) : quadratic(f - 7, rest, SCREEN.width, 30, 6));
 }
 
-type Local = Exclude<EncounterCutIn, `leader-${string}` | `league-${string}`>;
+/** Unk_ov5_021F9E94: a ball's DS x and its speed at the start (it ends at 128), its y from, to and speed, and its turns. */
+const GRUNT_BALLS = [
+  [260, -30, 0, 100, 20, 2],
+  [-16, 30, 160, 100, -20, 1],
+  [0, 30, -16, 100, 20, -3],
+  [140, -10, 160, 100, -20, -2],
+  [260, -30, 80, 100, 1, -3],
+  [0, 30, 160, 100, -20, 1],
+] as const;
 
-const DRAW: Record<Local, (f: Frame, tick: number) => void> = {
+type Faceless = Exclude<EncounterCutIn, `leader-${string}` | `league-${string}`>;
+
+const DRAW: Record<Faceless, (f: Frame, tick: number) => void> = {
   'grass-lower': (f, t) => wildGrass(f, t, false),
   'grass-higher': (f, t) => wildGrass(f, t, true),
   'water-lower': (f, t) => wildWater(f, t, 2, 12),
   'water-higher': (f, t) => wildWater(f, t, 3, 15),
   'cave-lower': wildCave,
   'cave-higher': wildCave,
+  double: (f, t) => {
+    const at = CUT_INS.double;
+    const k = t - at.art - 1;
+    if (k >= 0 && t <= at.wedges) {
+      const share = quadratic(k, 0, 1, 0, 4);
+      const [dx, dy] = [share * (f.W / 2 + 32 * f.k), share * (f.H / 2 + 32 * f.k)];
+      for (const [x, y] of [[0, -dy], [0, dy], [-dx, 0], [dx, 0]] as const) f.put('ball', 0, f.W / 2 + x, f.H / 2 + y);
+    }
+    f.sectors(4, linear(t - at.wedges - 1, 0, 1, 8));
+  },
+  'galactic-grunt': (f, t) => {
+    const at = CUT_INS['galactic-grunt'];
+    GRUNT_BALLS.forEach(([x, vx, y, y1, vy, turns], i) => {
+      const k = t - at.balls[i]! - 1;
+      if (k >= 0 && k < 8) f.put('ball', 0, f.x(quadratic(k, x, 128, vx, 8)), f.y(quadratic(k, y, y1, vy, 8)), { scale: quadratic(k, 2, 0.01, -0.4, 8), turn: linear(k, 0, turns, 8) });
+    });
+    f.sectors(4, linear(t - at.wedges - 1, 0, 1, 12));
+  },
+  'galactic-boss': (f, t) => {
+    const at = CUT_INS['galactic-boss'];
+    const k = t - at.rays - 1;
+    if (t > at.art) f.put('galactic', 0, f.W / 2, f.H / 2, { alpha: linear(t - at.art - 1, 0, 1, 15), mosaic: Math.floor(linear(k, 0, 14, 16)) });
+    f.sectors(8, linear(k, 0, 1, 16));
+  },
+  frontier: (f, t) => {
+    const at = CUT_INS.frontier;
+    const k = t - at.close - 1;
+    if (t > at.art) f.put('ball_large', 0, f.W / 2, f.H / 2, { alpha: linear(t - at.art - 1, 0, 1, 12), scale: linear(k, 1, 0.1, 6) });
+    if (k >= 0) f.circle(128, 96, linear(k, 1, 0, 6));
+  },
+  mythical: (f, t) => {
+    if (t > CUT_INS.mythical.cuts) f.trail(3, 15);
+    f.out(linear(t - CUT_INS.mythical.fade - 1, 0, 1, 10));
+  },
+  legendary: (f, t) => {
+    if (t > CUT_INS.legendary.widen) f.trail(5, 13);
+    f.out(linear(t - CUT_INS.legendary.fade - 1, 0, 1, 60));
+  },
   'trainer-grass-lower': (f, t) => {
     const at = CUT_INS['trainer-grass-lower'];
     const k = t - at.slice - 1;
@@ -430,6 +563,7 @@ export class CutIns implements CutInArt {
   readonly textures: ParticleTextures;
   private readonly shadows = new WeakMap<Img, HTMLCanvasElement>();
   private readonly fonts = new WeakMap<LoadedFont, LoadedFont>();
+  private past: { canvas: HTMLCanvasElement; tick: number } | null = null;
   private running: { system: string; manager: ParticleManager; frame: number; drawn: AnimParticle[] } | null = null;
 
   constructor(private readonly deps: CutInDeps) {
@@ -479,6 +613,28 @@ export class CutIns implements CutInArt {
     return r.drawn;
   }
 
+  trail(field: HTMLCanvasElement, tick: number, now: number, old: number): HTMLCanvasElement {
+    let past = this.past;
+    if (!past || past.tick > tick || past.canvas.width !== field.width || past.canvas.height !== field.height) {
+      const canvas = document.createElement('canvas');
+      canvas.width = field.width;
+      canvas.height = field.height;
+      canvas.getContext('2d')!.drawImage(field, 0, 0);
+      past = this.past = { canvas, tick };
+    }
+    if (past.tick < tick) {
+      const g = past.canvas.getContext('2d')!;
+      g.globalCompositeOperation = 'copy';
+      g.globalAlpha = old / 16;
+      g.drawImage(past.canvas, 0, 0);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = now / 16;
+      g.drawImage(field, 0, 0);
+      past.tick = tick;
+    }
+    return past.canvas;
+  }
+
   font(): LoadedFont {
     const font = this.deps.font();
     let named = this.fonts.get(font);
@@ -503,10 +659,10 @@ export class CutIns implements CutInArt {
       return;
     }
     const last = CUT_INS[cutInKind(cutIn)].ticks - 1;
-    if (tick >= last) return f.fill('#000');
-    const flash = CUT_IN_FLASH.two;
+    if (tick >= last) return endsWhite(cutIn) ? f.out(1) : f.fill('#000');
+    const flash = endsWhite(cutIn) ? CUT_IN_FLASH.one : CUT_IN_FLASH.two;
     if (reducedMotion.matches) return f.fill('#000', linear(tick - flash.length, 0, 1, last - flash.length));
-    DRAW[cutIn as Local](f, tick);
+    DRAW[cutIn as Faceless](f, tick);
     if (flashesBlack(cutIn)) f.fill('#000', flash[tick] ?? 0);
     else f.white(flash[tick] ?? 0);
   }
