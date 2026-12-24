@@ -47,8 +47,11 @@ export const SECTIONS: readonly { id: SectionId; readonly label: string }[] = ([
 export interface DataActions {
   /** Downloads the last save. */
   exportSave(): Promise<string>;
-  /** Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. */
-  importSave(ask: (question: string) => Promise<boolean>): Promise<string>;
+  /**
+   * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. A
+   * cartridge save is shown first: `review` says whether the player wants it.
+   */
+  importSave(ask: (question: string) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>): Promise<string>;
   /** The demo's way to the ROM page (the player's own game); null when this is not the demo. */
   demo: { leave(): Promise<string> } | null;
   /** The imported game's actions; null when the run has no imported ROM (dev packs, the demo). */
@@ -75,6 +78,13 @@ export interface DataActions {
     folders: boolean;
     remove(id: string): Promise<string>;
   };
+}
+
+/** What a sheet lists under its line: named values (several lines for a list) and a titled list. */
+export interface SheetFacts {
+  rows: [label: string, value: string | string[]][];
+  listTitle: string;
+  list: string[];
 }
 
 /** A mod as its DATA rows show it. */
@@ -134,9 +144,9 @@ export interface SettingsEnv extends AppSettings {
   ask(question: string, danger?: boolean): Promise<boolean>;
   /**
    * A small sheet over the screen: `title`, a line, and up to two actions (the first one the primary, or a danger one);
-   * resolves with the chosen action's index, or null when it is closed.
+   * resolves with the chosen action's index, or null when it is closed. `facts` go under the line.
    */
-  choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[]): Promise<number | null>;
+  choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[], facts?: SheetFacts): Promise<number | null>;
 }
 
 /**
@@ -610,7 +620,7 @@ export const SETTINGS: readonly Setting[] = [
     () => S.options.importSave,
     () => S.options.chooseFile,
     (env) => (env.where === 'title' ? S.options.importSaveTitle : S.options.importSaveGame),
-    (env) => env.data.importSave((q) => env.ask(q)),
+    (env) => env.data.importSave((q) => env.ask(q), async (facts) => (await env.choose(S.cartSave.title, S.cartSave.text, [{ label: S.cartSave.use }], facts)) !== null),
     { group: 'saves' },
   ),
   // The suspend point (suspend.ts): the game is kept when the app is hidden; CONTINUE picks up there once.

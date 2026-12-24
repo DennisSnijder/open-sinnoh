@@ -329,7 +329,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A failed storage write is told as one:** an IndexedDB UnknownError while the import is saved (Chrome's "Failed to
   write blobs (IOError)") comes from the device (a nearly full disk the quota does not see, a Guest or private session):
   the player is told to free space or use a normal window, and it is still reported, as the cause is not certain.
-- **`.sav` import:** one-way, Platinum US first.
+- **A Platinum cartridge save comes over one way** (`packages/cart-save`, docs/research/cartridge-save.md). A pure
+  function turns the file into a normal save of ours, which then goes through the same rules, question and slot as an
+  exported one; Options › Data tells the two apart by their bytes. What has no place, or names something the records
+  lack, goes on a list the player reads before anything is kept; nothing is made up for it. The game's language must
+  match (names and Mail are text), and a save inside a Frontier challenge is refused rather than half read. A player who
+  cannot be left in place goes outside the last Pokémon Center through the game's own special location. No export back.
 
 ## Script VM
 

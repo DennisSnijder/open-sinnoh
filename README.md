@@ -143,6 +143,7 @@ More in [docs/testing.md](docs/testing.md) and [docs/browser-tests.md](docs/brow
 | `packages/render` | The three.js renderer for the field and the DS 3D pipeline's look |
 | `packages/battle` | Battles: the simulator adapter, the controller, trainer AI, move animations |
 | `packages/services` | Game services: marts, the PC, the Day Care, berries, Mystery Gift, the Battle Tower |
+| `packages/cart-save` | Reads a Platinum cartridge save into one of ours |
 | `packages/menus` | Headless models of the game's menus and screens |
 | `packages/audio` | The DS sound archive: a sequencer and synth in an AudioWorklet |
 | `packages/game` | The game: state, the loop, saves, packs and mods, the replay runner |

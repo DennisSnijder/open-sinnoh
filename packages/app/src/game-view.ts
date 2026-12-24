@@ -20,6 +20,7 @@ import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, dpadDirection, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings, type Direction } from './phone.ts';
 import { applyUpdate, canInstall, promptInstall, requestPersistence, storageLine, storageStatus, updateWaiting, type StorageStatus } from './platform.ts';
 import { saveImportMessage } from './save-errors.ts';
+import { isCartFile, readCartSave } from './cart-save.ts';
 import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
@@ -1123,12 +1124,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
       return S.game.exported;
     },
-    async importSave(ask) {
-      const file = await pickFile('.json,application/json');
+    async importSave(ask, review) {
+      const file = await pickFile('.json,.sav,.dsv,application/json,application/octet-stream');
       if (!file) return '';
       if (file.size > MAX_SAVE_FILE) throw new Error(S.game.saveTooLarge);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // A cartridge's save (told by its content) is turned into one of ours, shown, and then goes the same way.
+      const cart = isCartFile(bytes) ? await readCartSave(bytes, session.game, randomSeed()) : null;
+      if (cart && !(await review(cart.facts))) return '';
       if (!(await ask(titleActive ? S.game.replaceSaved : S.game.replaceGame))) return '';
-      const text = await file.text();
+      const text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
       // Loading validates it (strictly: shape, packs, ids) before anything is kept.
       try {
         await session.load(text);

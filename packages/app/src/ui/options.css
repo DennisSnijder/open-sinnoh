@@ -84,3 +84,10 @@
 .os-options .options-sheet { grid-column: auto; }
 .os-options .options-sheet.is-drawn { animation: none; }
 .os-options .options-sheet-text { margin: 0; color: var(--os-muted); }
+/* What a cartridge save holds: names beside values, then what stays behind. */
+.os-options .options-sheet:has(.options-facts) { max-height: calc(100% - 48px); }
+.os-options .options-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.os-options .options-facts dt { color: var(--os-muted); }
+.os-options .options-facts dd { margin: 0; overflow-wrap: anywhere; }
+.os-options .options-facts-title { margin: 4px 0 0; font: 500 20px/24px var(--os-font-px); }
+.os-options .options-facts-list { margin: 0; padding: 0 0 0 20px; display: grid; gap: 4px; color: var(--os-muted); }
