@@ -21,6 +21,29 @@ export const markCell = (markings: number, i: number) => ((markings >> i) & 1 ? 
 /** The marks set, named for a screen reader. */
 export const marksLabel = (markings: number) => S.modern.marks.filter((_, i) => (markings >> i) & 1).join(', ') || S.aria.noMarks;
 
+/** A DS screen's edge colours (`edgeColors`). */
+export interface EdgeColors {
+  top: string;
+  bottom: string;
+  left: (string | null)[];
+  right: (string | null)[];
+}
+/** A CSS background that runs a screen `height` px tall at `y` on to the edges: its top row's colour above, each row's edge colour beside it, its bottom row's below. */
+export function runOn({ top, bottom, left, right }: EdgeColors, y: number, height: number): string {
+  const k = height / left.length;
+  const bands = (side: (string | null)[]) => {
+    const stops = [`${top} 0 ${y}px`];
+    for (let row = 0, start = 0; row < side.length; row++) {
+      if (row + 1 < side.length && side[row + 1] === side[row]) continue;
+      stops.push(`${side[row] ?? (row < side.length / 2 ? top : bottom)} ${y + start * k}px ${y + (row + 1) * k}px`);
+      start = row + 1;
+    }
+    stops.push(`${bottom} ${y + height}px 100%`);
+    return `linear-gradient(${stops.join(', ')})`;
+  };
+  return `${bands(left)} left / 50% 100% no-repeat, ${bands(right)} right / 50% 100% no-repeat`;
+}
+
 /** POKEICON_ANIM_* (pokemon_icon.h): the icon animation by HP (decomp CalcMemberIconAnim). */
 export const ICON_ANIM = { fainted: 0, hpMax: 1, hpGreen: 2, hpYellow: 3, hpRed: 4, statused: 5 } as const;
 /** HP bar width in px (decomp HealthBar_PixelCount with 48) and its colour thresholds (HealthBar_Color). */
@@ -41,7 +64,7 @@ export function hpColor(hp: number, max: number): 'max' | 'green' | 'yellow' | '
 export class Art {
   private readonly urls = new Map<string, Promise<string>>();
   private readonly images = new Map<string, Promise<HTMLImageElement>>();
-  private readonly edges = new Map<string, Promise<{ top: string; bottom: string; left: (string | null)[]; right: (string | null)[] }>>();
+  private readonly edges = new Map<string, Promise<EdgeColors>>();
 
   constructor(
     private readonly assets: () => AssetSource,
@@ -210,7 +233,7 @@ export class Art {
    * screen's keys over its background, `naming/bg naming/keys_0@80`. The first one sets the size. `left`, `right`:
    * each row's colour in the edge column (null where it is not opaque).
    */
-  edgeColors(spec: string): Promise<{ top: string; bottom: string; left: (string | null)[]; right: (string | null)[] }> {
+  edgeColors(spec: string): Promise<EdgeColors> {
     let p = this.edges.get(spec);
     if (p) return p;
     const layers = spec.split(' ').map((layer) => {

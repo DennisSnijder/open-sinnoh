@@ -256,7 +256,7 @@ function startMenu(d: DrawContext, v: StartMenuView): HTMLElement {
   v.entries.forEach((e, i) => {
     const cursor = i === v.cursor;
     const b = stop(d, `entry:${i}`, [rom ? startIcon(d, e.id, cursor) : icon(START_ICONS[e.id]), d.text(e.label)], 'start-entry', cursor);
-    if (rom && cursor) b.prepend(el('span', 'start-cursor', d.art.cells('start_menu/cursor', [0], d.scale)!));
+    if (rom && cursor) b.prepend(startCursor(d));
     b.dataset.entry = e.id;
     list.append(b);
   });
@@ -268,6 +268,14 @@ function startMenu(d: DrawContext, v: StartMenuView): HTMLElement {
   // layer reads it out once when the menu opens (index.ts).
   if (v.objective) root.append(framed(d, 'start-objective', el('h3', 'start-objective-title', d.text(v.objective.title)), el('p', 'start-objective-text', d.flow(v.objective.text, false))));
   return root;
+}
+
+/** `start_menu/cursor` (96 × 32) as wide as the row (a phone's are wider than the DS's 88 px): its ends, and a column between them stretched. */
+function startCursor(d: DrawContext): HTMLElement {
+  const part = (x: number, w: number) => d.art.pieces('start_menu/cursor', w, 32, [{ from: [x, 0, w, 32], to: [0, 0, w, 32] }], d.scale)!;
+  const middle = part(48, 1);
+  middle.style.width = '100%';
+  return el('span', 'start-cursor', part(0, 16), el('span', 'start-cursor-middle', middle), part(80, 16));
 }
 
 function startIcon(d: DrawContext, id: StartMenuView['entries'][number]['id'], cursor: boolean): HTMLElement {

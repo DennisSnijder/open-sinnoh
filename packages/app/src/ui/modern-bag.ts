@@ -12,9 +12,11 @@ import { S } from '../strings/index.ts';
 
 /** By the DS pocket type (`BagView.pocketTypes`). */
 const POCKET_ICONS: IconName[] = ['bag', 'heart', 'ball', 'disc', 'berry', 'mail', 'spark', 'key'];
+/** The battle bag's pockets by place: HP/PP RESTORE and STATUS HEALERS are both the medicine pocket's. */
+const BATTLE_ICONS: IconName[] = ['heart', 'plus', 'ball', 'spark'];
 
 function pockets(d: DrawContext, v: BagView): HTMLElement {
-  const r = rail(v.pockets.map((label, i) => ({ label, icon: POCKET_ICONS[v.pocketTypes[i]!]! })), v.pocket, { label: S.modern.pockets, onPick: (i) => d.tap(`pocket:${i}`) });
+  const r = rail(v.pockets.map((label, i) => ({ label, icon: v.mode === 'battle' ? BATTLE_ICONS[i]! : POCKET_ICONS[v.pocketTypes[i]!]! })), v.pocket, { label: S.modern.pockets, onPick: (i) => d.tap(`pocket:${i}`) });
   r.querySelectorAll<HTMLElement>('[role="tab"]').forEach((t, i) => (t.dataset.tap = `pocket:${i}`));
   return r;
 }

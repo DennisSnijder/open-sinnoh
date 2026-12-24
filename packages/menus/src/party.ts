@@ -147,8 +147,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   /** The swap's two cues, 17 ticks apart (cue timing only: the swap itself is immediate and input stays live). */
   let swapCue: number | null = null;
   let menu: { title: string; entries: Entry[]; cursor: number } | null = null;
-  /** The level-up stats window (two pages: the increases, then the values); A or B goes on. */
-  let stats: { rows: { label: string; right: string }[]; then: () => Step } | null = null;
+  /** The level-up stats window (two pages: the increases, then the values) under the level's message, which stays (PartyMenuCB_LevelUp); A or B goes on. */
+  let stats: { message: string; rows: { label: string; right: string }[]; then: () => Step } | null = null;
   /**
    * Softboiled or Milk Drink picking its target (decomp PartyMenu_StartFieldMoveHPTransfer): the donor's slot and the
    * HP it gives (a fifth of its max HP).
@@ -520,12 +520,13 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     const before = { ...mon.stats };
     useItemOnMon(ctx.state, ctx.registries, slot, item, 0);
     const rows = (right: (s: keyof Stats) => string) => LEVEL_UP_STATS.map(([s, label]) => ({ label: t.t(label), right: right(s) }));
+    const message = t.t('partyLevelUp', name(slot), String(mon.level));
     const values = () => {
-      stats = { rows: rows((s) => t.t('partyStatValue', String(mon.stats[s]))), then: () => learnLevelMoves(slot, movesAtLevel(dexOf(ctx.registries), mon)) };
+      stats = { message, rows: rows((s) => t.t('partyStatValue', String(mon.stats[s]))), then: () => learnLevelMoves(slot, movesAtLevel(dexOf(ctx.registries), mon)) };
       return undefined;
     };
     return dialog.say(cued(t.pages('partyLevelUp', name(slot), String(mon.level)), fanfareCue(ctx)), () => {
-      stats = { rows: rows((s) => t.t('partyStatIncrease', String(mon.stats[s] - before[s]))), then: values };
+      stats = { message, rows: rows((s) => t.t('partyStatIncrease', String(mon.stats[s] - before[s]))), then: values };
       return;
     });
   };
@@ -747,7 +748,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
         moving: transfer ? transfer.from : moving,
         notes: notes(),
         menu: menuView,
-        message: dialog.message(),
+        message: dialog.message() ?? (stats && { text: stats.message, waiting: false }),
         yesNo: dialog.yesNo(),
       };
     },

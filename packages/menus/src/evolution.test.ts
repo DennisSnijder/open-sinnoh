@@ -196,6 +196,10 @@ describe('triggers from the bag (decomp party menu: PARTY_MENU_EXIT_CODE_EVOLVE_
     app.step({ ...idle, tap: 'slot:0' });
     const party = app.view() as PartyView;
     expect(party.message?.text).toMatch(/level 16/);
+    // The stats window opens under the same message (PartyMenuCB_LevelUp prints nothing new).
+    for (let i = 0; i < 400 && !(app.view() as PartyView).menu; i++) app.step({ ...idle, ...(i % 2 ? {} : { held: ['a'], pressed: ['a'] }) });
+    expect((app.view() as PartyView).menu?.cursor).toBe(-1);
+    expect((app.view() as PartyView).message).toEqual({ text: party.message!.text, waiting: false });
     const { views, cancellable } = run(app, { max: 1500 });
     expect(views).toContain('evolution');
     expect(cancellable).toBeGreaterThan(0);
