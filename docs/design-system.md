@@ -142,7 +142,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 | `titleTab` | one per window: its name on the top edge in the tone, an on-tone icon, an optional end (a step count); `bar` across the top (a sheet) | tone on icons, frames or text |
 | `pixelTitle` | a live pixel title: 32 (screens), 40 and 64 (wordmark) | big pixel text by font size elsewhere |
 | `typeText` | message-style text typed at the game's Text speed (3, 2, 1 frames a character), instant with reduced motion; the whole text is there for assistive tech at once | essential text that only exists typed |
-| `footer`, `backButton` | the footer of a full screen: Back, with a line (a result) or nothing | key hints or key caps (not part of the system) |
+| `footer`, `backButton` | the footer of a full screen: Back, with a line (a result) or nothing (on a phone Options puts it in the header) | key hints or key caps (not part of the system) |
 | `toast`, `showToast` | success and neutral results, one at a time | errors; stacking |
 | `banner` | errors, inline at the top of the window body: what happened, what is safe, one action; `tone: 'info'` for a calm notice (why this screen, what is safe), in the ring's teal | toasts for errors; danger for a notice |
 | `dialog`, `sheet` | confirming destructive actions (opens on the safe answer); secondary flows on a phone | more than 2 actions |
@@ -154,7 +154,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   gold with an underline, tabs are gold with a 2-dot bar. No state relies on colour alone.
 - **Density** is global (`:root[data-density]`): a key or gamepad switches to d-pad (36 to 40-px controls, 44-px
   rows, descriptions in the description box), a touch to touch (44-px controls, 64-px rows, descriptions inline;
-  the box shows only a result, `is-status`). A mouse never switches.
+  the box shows only a result, `is-status`). A mouse never switches; the row it points at has its description in the box.
 - **No key hints.** Screens show no key caps or key lists: the cursor and real controls say what to do.
 - **Focus.** One mark per place. A screen's cursor (the ▶ row, the tab fill and underline, an outlined button) is
   the mark; focus that follows the cursor draws no second ring. Any other control gets the 2-px gold ring with a
@@ -162,6 +162,11 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   moves always shows that ring (`:root[data-pad-focus]`, set by the app's `pad-nav.ts`), even after a click, when a
   browser would not count it as focus-visible.
 - **Phone:** the breakpoint is a 480-px container, not the viewport. Dots stay 2 px (no fractional dots).
+- **A settings list on a phone** (Options, upright or on its side: a room up to 480 px wide or under 480 px high) is a
+  list to scan: one line a row (44 px, 48 with a button), the control beside its label and under it only where the two do
+  not fit, the chosen row's description in the box under the list, in Figtree and at once, by touch too. Back stands at
+  the end of the header, not in a footer; on its side the title, the tabs and Back share one row, and from 720 px the
+  rows take two columns. A tap never moves the list under the finger.
 - **Window size:** a window of a few controls stays capped near 600 × 424 (`.os-panel`). A list window sizes by the
   room: Options is 720 × 720 at most up to a 1120-px container; from there 1240 × 760 with two columns of rows and the
   description box beside Back; from 1800 px 1440 × 840 or 60 % of the room, whichever is larger, with 48-px rows.

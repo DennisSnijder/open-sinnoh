@@ -108,7 +108,7 @@ describe('the settings registry', () => {
   it('grouped: each page in page order under its headings; a row without a group stays under the row before it', () => {
     const { env } = fakeEnv();
     const p = pages(env);
-    expect(p.map((x) => grouped(x.settings).map((g) => g.label))).toEqual([['Platinum', 'Additions'], ['Display', 'Sound', 'Play', 'Appearance', 'Touch'], ['Play', 'D-pad', 'Face buttons', 'Other buttons', 'Setup'], ['Saves', 'Game data', 'Mods'], ['']]);
+    expect(p.map((x) => grouped(x.settings).map((g) => g.label))).toEqual([['Platinum', 'Additions'], ['Touch', 'Display', 'Sound', 'Play', 'Appearance'], ['Play', 'D-pad', 'Face buttons', 'Other buttons', 'Setup'], ['Saves', 'Game data', 'Mods'], ['']]);
     for (const x of p) expect(grouped(x.settings).flatMap((g) => g.settings)).toEqual(x.settings);
     const rows = pages(env)[2]!.settings;
     expect(grouped(rows).find((g) => g.label === 'Other buttons')!.settings.map((s) => s.id)).toEqual(['l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`));
@@ -120,11 +120,14 @@ describe('the settings registry', () => {
     expect(p.map((x) => x.section.id)).toEqual(['game', 'device', 'controls', 'data', 'privacy']);
     expect(p.map((x) => x.settings.map((s) => s.id))).toEqual([
       ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip'],
-      ['zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', 'controlSize', 'controlOpacity', 'haptics', 'keepAwake'],
+      ['controlSize', 'controlOpacity', 'haptics', 'keepAwake', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
       ['exportSave', 'importSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
       ['reports'],
     ]);
+    // The touch controls come first on a touch screen only; elsewhere what is left of their group ends the page.
+    const mouse = { ...env, phone: { ...env.phone!, touch: false } };
+    expect(pages(mouse)[1]!.settings.map((s) => s.id).filter((id, i, all) => i === 0 || i >= all.length - 2)).toEqual(['zoom', 'haptics', 'keepAwake']);
     // Without the app's hooks and the imported ROM only what does not need them is left, and the sections stay.
     expect(pages(fakeEnv({ app: false, rom: false }).env).map((x) => [x.section.id, x.settings.map((s) => s.id)])).toEqual([
       ['game', ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip']],

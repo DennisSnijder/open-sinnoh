@@ -55,7 +55,7 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await row.locator('.options-label').click();
   // While it types, the box holds the whole text for screen readers beside the typed part: contained, not equal.
   await expect(data(page).locator('.options-desc')).toContainText('1.2.0 by The OpenSinnoh tests, installed. The helper in the room as a 3D character, and a new table.');
-  await expect(data(page).locator('.options-desc')).toHaveText(/a new table\..*a new table\.$/, { timeout: 20_000 }); // typed at the Text speed
+  if (test.info().project.name !== 'phone') await expect(data(page).locator('.options-desc')).toHaveText(/a new table\..*a new table\.$/, { timeout: 20_000 }); // typed at the Text speed; on a phone there at once
   await page.screenshot({ path: `${SHOTS}/data-installed-${test.info().project.name}.png` });
 
   // The row's A opens its sheet: TURN ON and REMOVE, the cursor on the first. The d-pad moves it; B closes the sheet.

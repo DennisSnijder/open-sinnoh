@@ -64,7 +64,7 @@ async function openOptions(page: Page): Promise<void> {
   await expect(board(page)).toBeVisible();
 }
 
-/** Every row is the system's row size (40 px d-pad, 64 px touch) and spans its group (a column in a wide window). */
+/** Every row is the system's row size (40 px d-pad, 44 px on a phone) and spans its group (a column in a wide window). */
 async function rowsFitTheList(page: Page): Promise<void> {
   // The window's opening animation moves it: measure once it has run.
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
@@ -72,7 +72,7 @@ async function rowsFitTheList(page: Page): Promise<void> {
   // 0 px tall in 3 of 16), which settles on its own.
   const measure = () =>
     board(page).evaluate((root) => {
-      const min = document.documentElement.dataset.density === 'touch' ? 64 : 40;
+      const min = document.documentElement.dataset.density === 'touch' ? 44 : 40;
       return [...root.querySelectorAll('.options-row')].map((e) => {
         const b = e.getBoundingClientRect();
         const g = e.closest('.options-group')!.getBoundingClientRect();
@@ -119,8 +119,10 @@ test('the title and the game open the same Options screen: five sections, the sa
   expect(game.tabs).toEqual(SECTIONS);
   expect(Object.fromEntries(Object.entries(game.rows).map(([k, v]) => [k, v.map(([id]) => id)]))).toEqual(Object.fromEntries(Object.entries(title.rows).map(([k, v]) => [k, v.map(([id]) => id)])));
   expect(muted(game)).toEqual([]);
-  // The phone rows are listed where the device has the feature: haptics and keep-screen-on in Chromium, the touch controls' size and opacity on a touch screen.
-  expect(title.rows.device!.map(([id]) => id)).toEqual(['zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'fullscreen', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', ...(info.project.name === 'phone' ? ['controlSize', 'controlOpacity'] : []), 'haptics', 'keepAwake']);
+  // The phone rows are listed where the device has the feature: haptics and keep-screen-on in Chromium, the touch controls' size and opacity on a touch screen, where the group comes first.
+  const phone = info.project.name === 'phone';
+  const touch = ['controlSize', 'controlOpacity'];
+  expect(title.rows.device!.map(([id]) => id)).toEqual([...(phone ? [...touch, 'haptics', 'keepAwake'] : []), 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'fullscreen', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame', ...(phone ? [] : ['haptics', 'keepAwake'])]);
   // Installing a mod from a folder is offered where the browser picks folders (not on a phone).
   expect(title.rows.data!.map(([id]) => id)).toEqual(['exportSave', 'importSave', 'suspend', 'installMod', ...(info.project.name === 'phone' ? [] : ['installModFolder']), 'mod/demo-mod']);
   // The QoL additions (OpenSinnoh): GAME after the DS's six, CONTROLS before the bindings.

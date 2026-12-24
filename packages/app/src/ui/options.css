@@ -34,12 +34,52 @@
  * wider than the row. */
 .os-options .options-row .ctl { min-width: 0; max-width: 100%; }
 .os-options .options-value.action { white-space: normal; overflow-wrap: anywhere; max-width: 100%; text-align: center; }
-/* Phone: full bleed; the title bar takes the safe area, the box and Back keep off the edges. */
-@container os-screen (max-width: 480px) {
-  .os-options .os-tab { padding-top: calc(8px + var(--sat)); }
-  .os-options .options-desc { margin: 8px 12px 0; }
-  .os-options .os-foot { padding: 8px 12px calc(12px + var(--sab)); }
+/* ---------- A phone, upright or on its side (options-screen.ts phoneRoom) ----------
+ * One face from edge to edge. A row is one line, the control beside its label (under it only where the two do not fit);
+ * the help stands in the box, for the cursor's row, by touch too. Back is up in the header: the list has the height. */
+.ui-scrim:has(+ .ui-os > .os-options[data-layout]) { background: var(--os-face); }
+.os-options[data-layout] .os-panel { left: 0; top: 0; width: 100%; height: 100%; border-width: 0; border-image-source: none; background: var(--os-face); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+/* The safe area, where the room does not keep clear of it already (the title without the touch controls). */
+.os-options[data-layout] .os-panel { padding: max(0px, var(--sat) - var(--room-top, 0px)) max(0px, var(--sar) - var(--room-right, 0px)) max(0px, var(--sab) - var(--room-bottom, 0px)) max(0px, var(--sal) - var(--room-left, 0px)); }
+[data-controls='strip'] .os-options[data-layout] .os-panel { padding-bottom: 0; }
+.os-options[data-layout] .options-rows { padding: 0; scroll-padding-block: 32px; }
+.os-options[data-layout] .options-group { padding-bottom: 4px; }
+.os-options[data-layout] .options-heading { margin: 0; padding: 4px 12px 2px 32px; }
+.os-options[data-layout] .options-rows .options-row { display: flex; flex-wrap: wrap; gap: 0 8px; min-height: 44px; padding: 0 8px 0 4px; }
+.os-options[data-layout] .options-row > .cur { flex: 0 0 20px; }
+.os-options[data-layout] .options-row > :not(.cur, .ctl) { padding-block: 8px; }
+.os-options[data-layout] .options-row > .ctl { margin: 0 0 0 auto; }
+/* Buttons stand 4 px apart; a binding names keys and a button, so its words step down as the tabs' do. */
+.os-options[data-layout] .options-rows .kind-action { min-height: 48px; padding-block: 2px; }
+.os-options[data-layout] [data-setting^='bind/'] .options-value { padding: 0 8px; font-size: 16px; line-height: 20px; }
+.os-options[data-layout] .options-row .desc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ui-screen.os-options[data-layout] .options-desc { display: block; min-height: 52px; margin: 4px 8px 8px; font: 400 14px/20px var(--os-font-body); }
+/* By touch the box comes with the first row picked. */
+[data-density="touch"] .ui-screen.os-options[data-layout] .options-desc.is-idle { display: none; }
+/* The header: the title bar with Back at its end, over the tabs. */
+.os-options[data-layout] .os-tab { grid-row: 1; width: auto; height: auto; min-height: 48px; margin: 0; padding: 0 12px; border: 0; border-image-source: none; background: var(--c); }
+.os-options[data-layout] .os-foot { grid-row: 1; justify-self: end; z-index: 3; padding: 0 4px; }
+.os-options[data-layout] .os-foot > .fill { display: none; }
+.os-options[data-layout] .os-foot > .os-btn { min-height: 44px; }
+.os-options[data-layout] .os-tabs [role="tab"] { padding: 0 6px; font-size: 16px; line-height: 20px; }
+.os-options[data-layout] .os-tabs [role="tab"] .os-ico { display: none; }
+/* On its side, one row: the title, the tabs and Back. */
+@container os-screen (min-width: 500px) {
+  .os-options[data-layout] .os-panel { grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto; }
+  .os-options[data-layout] .os-tab { grid-area: 1 / 1; }
+  .os-options[data-layout] .options-tabs { grid-area: 1 / 2; }
+  .os-options[data-layout] .os-foot { grid-area: 1 / 3; }
+  /* The app's corner buttons (a phone on its side with a gamepad) are over the header's end. */
+  [data-hud='corner'] .os-options[data-layout] .os-foot { padding-right: 108px; }
 }
+@container os-screen (min-width: 500px) and (max-width: 640px) { .os-options[data-layout] .os-tab > .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Without the touch controls it is wide enough for two columns, and for the help on one line. */
+@container os-screen (min-width: 720px) {
+  .os-options[data-layout] .options-flow { columns: 2; column-gap: 16px; }
+  .ui-screen.os-options[data-layout] .options-desc { min-height: 32px; }
+}
+/* Forced colours: the window and its title keep the system's edge (os.css). */
+@media (forced-colors: active) { .os-options[data-layout] :is(.os-panel, .os-tab) { border: 2px solid CanvasText; } }
 /* A row's sheet of actions (an installed mod's): over the window's foot, sliding in once (a redraw stands still). */
 .os-options .options-sheet { grid-column: auto; }
 .os-options .options-sheet.is-drawn { animation: none; }

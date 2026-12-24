@@ -741,8 +741,10 @@ export function allSettings(env: SettingsEnv): Setting[] {
   return [...SETTINGS.slice(0, after), ...modSettings(env), ...SETTINGS.slice(after)];
 }
 
-/** The sections this run has settings for, each with its settings in order. */
-export function pages(env: SettingsEnv, settings: readonly Setting[] = allSettings(env)): { section: (typeof SECTIONS)[number]; settings: Setting[] }[] {
+/** The sections this run has settings for, each with its settings in order; on a touch screen DEVICE starts with the touch controls. */
+export function pages(env: SettingsEnv, all: readonly Setting[] = allSettings(env)): { section: (typeof SECTIONS)[number]; settings: Setting[] }[] {
+  const touch = (s: Setting) => !!env.phone?.touch && s.group === 'touch';
+  const settings = [...all.filter(touch), ...all.filter((s) => !touch(s))];
   return SECTIONS.map((section) => ({ section, settings: settings.filter((s) => s.section === section.id && s.available(env)) })).filter((p) => p.settings.length);
 }
 

@@ -5,6 +5,8 @@ const controls = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(C
 
 /** Brings the cursor row into view: a list region scrolls itself only (scrollIntoView would also scroll the sheet's clipping ancestors). */
 export function scrollToCursor(root: HTMLElement): void {
+  // A list drawn again as a new element says where the last one stood (Options).
+  for (const l of root.querySelectorAll<HTMLElement>('[data-scroll-top]')) l.scrollTop = Number(l.dataset.scrollTop);
   const cursor = root.querySelector<HTMLElement>('.is-cursor');
   let list = cursor?.closest<HTMLElement>('[data-scrolls]');
   if (!list) cursor?.scrollIntoView({ block: 'nearest' });
