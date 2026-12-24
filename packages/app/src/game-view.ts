@@ -17,7 +17,7 @@ import { openFileDialog } from './file-dialog.ts';
 import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
 import { computeLayout, readRenderScale, renderPixelRatio, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
-import { CONTROL_SIZES, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
+import { CONTROL_SIZES, dpadDirection, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings, type Direction } from './phone.ts';
 import { applyUpdate, canInstall, promptInstall, requestPersistence, storageLine, storageStatus, updateWaiting, type StorageStatus } from './platform.ts';
 import { saveImportMessage } from './save-errors.ts';
 import { setPlaying } from './update-toast.ts';
@@ -693,15 +693,18 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const battleUp = () => input.setTouch('battle', null);
   battleCanvas.addEventListener('pointerup', battleUp);
   battleCanvas.addEventListener('pointercancel', battleUp);
-  for (const el of root.querySelectorAll<HTMLButtonElement>('.controls button')) {
+  /** A finger on the controls brings them back for a moment even in a cut-scene. */
+  const touched = () => {
+    controlsWokenAt = performance.now();
+    if (phone.haptics && hapticsSupported()) navigator.vibrate(HAPTIC_MS);
+  };
+  for (const el of root.querySelectorAll<HTMLButtonElement>('.controls:not(#dpad) button')) {
     const button = el.dataset.button as Button;
     if (!BUTTONS.includes(button)) throw new Error(`unknown on-screen button ${button}`);
     const set = (down: boolean) => (e: PointerEvent) => {
       if (down) {
         el.setPointerCapture(e.pointerId);
-        // A touch on the controls brings them back for a moment even in a cut-scene.
-        controlsWokenAt = performance.now();
-        if (phone.haptics && hapticsSupported()) navigator.vibrate(HAPTIC_MS);
+        touched();
       }
       el.classList.toggle('active', down);
       input.set(`screen-${button}`, button, down);
@@ -710,6 +713,39 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     el.addEventListener('pointerup', set(false));
     el.addEventListener('pointercancel', set(false));
   }
+  // The d-pad follows each finger on it: a thumb slides from one direction to the next without lifting, off the pad too.
+  const dpadFingers = new Map<number, Direction | null>();
+  const dpadHold = (id: number, dir: Direction | null) => {
+    if (dir && dir !== dpadFingers.get(id)) touched();
+    dpadFingers.set(id, dir);
+    input.setAll(`dpad-${id}`, dir ? [dir] : []);
+    drawDpad();
+  };
+  const drawDpad = () => {
+    const held = [...dpadFingers.values()];
+    for (const el of dpad.querySelectorAll<HTMLButtonElement>('button')) el.classList.toggle('active', held.includes(el.dataset.button as Direction));
+  };
+  const dpadAt = (e: PointerEvent, held: Direction | null) => {
+    const r = dpad.getBoundingClientRect();
+    return dpadDirection(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2, r.width / 3, held);
+  };
+  dpad.addEventListener('pointerdown', (e) => {
+    dpad.setPointerCapture(e.pointerId);
+    dpadHold(e.pointerId, dpadAt(e, null));
+  });
+  dpad.addEventListener('pointermove', (e) => {
+    const held = dpadFingers.get(e.pointerId);
+    if (held === undefined) return;
+    const dir = dpadAt(e, held);
+    if (dir !== held) dpadHold(e.pointerId, dir);
+  });
+  const dpadUp = (e: PointerEvent) => {
+    dpadFingers.delete(e.pointerId);
+    input.clear(`dpad-${e.pointerId}`);
+    drawDpad();
+  };
+  dpad.addEventListener('pointerup', dpadUp);
+  dpad.addEventListener('pointercancel', dpadUp);
   // Field zoom shortcuts (desktop): Ctrl/⌘ + wheel or trackpad pinch over the field, Ctrl/⌘ + +/−/0
   // (0 = Auto). The browser's page zoom is prevented only for these; a plain wheel is left alone.
   const wheelSteps = new WheelSteps();

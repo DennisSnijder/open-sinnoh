@@ -250,6 +250,32 @@ test.describe('iPhone touch', () => {
     expect(await selection(page)).toBe('');
   });
 
+  test('a thumb slides round the d-pad without lifting, beside a held button', async ({ page }) => {
+    await page.goto('/?packs=fixture&replay');
+    await page.waitForFunction(() => window.openSinnohGame?.ready === true);
+    const pad = (await page.locator('#dpad').boundingBox())!;
+    const b = (await page.locator('#buttons [data-button="b"]').boundingBox())!;
+    const [cx, cy, r] = [pad.x + pad.width / 2, pad.y + pad.height / 2, pad.width / 3];
+    const cdp = await page.context().newCDPSession(page);
+    const held = { x: b.x + b.width / 2, y: b.y + b.height / 2, id: 1 };
+    const active = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.controls button.active')].map((e) => e.dataset.button));
+    const frame = () => page.evaluate(() => (window.openSinnohGame!.advance(1), [...window.openSinnohApp!.lastInput!.held].sort()));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [held] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [held, { x: cx, y: cy - r, id: 2 }] });
+    await expect.poll(active).toEqual(['up', 'b']);
+    // Round the pad, past its corner, and off it.
+    for (const [x, y, dir] of [[cx + r, cy, 'right'], [cx, cy + r, 'down'], [cx - r, cy, 'left'], [cx - r, cy - 3 * r, 'up']] as const) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [held, { x, y, id: 2 }] });
+      await expect.poll(active, dir).toEqual([dir, 'b']);
+      await frame();
+      expect(await frame(), dir).toEqual(['b', dir].sort());
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(active).toEqual([]);
+    await frame();
+    expect(await frame()).toEqual([]);
+  });
+
   test("the title and Rowan's intro: no selection, callout or zoom; fast taps on the message each click once", async ({ page }) => {
     test.setTimeout(120_000);
     await skipSetup(page);

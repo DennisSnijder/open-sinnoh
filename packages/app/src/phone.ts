@@ -126,3 +126,18 @@ export class ScreenAwake {
     void s?.release();
   }
 }
+
+export type Direction = 'up' | 'down' | 'left' | 'right';
+
+/**
+ * The d-pad direction of a finger at (`x`, `y`) from the pad's centre, for keys of `key` px: the axis it is further along,
+ * and `held` near the centre and about the diagonals, so a thumb sliding round the pad turns once and does not flicker.
+ */
+export function dpadDirection(x: number, y: number, key: number, held: Direction | null): Direction | null {
+  const ax = Math.abs(x);
+  const ay = Math.abs(y);
+  if (Math.max(ax, ay) < key * 0.3) return held;
+  const across = held === 'left' || held === 'right' ? ax * 1.25 >= ay : ax > ay * (held ? 1.25 : 1);
+  if (across) return x < 0 ? 'left' : 'right';
+  return y < 0 ? 'up' : 'down';
+}

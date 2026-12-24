@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, uiScales, type Insets, type Rect } from './layout.ts';
-import { DEFAULT_PHONE, parsePhone } from './phone.ts';
+import { DEFAULT_PHONE, dpadDirection, parsePhone, type Direction } from './phone.ts';
 
 describe('phone settings (device data, validated)', () => {
   it('keeps what is valid, field by field, and defaults the rest', () => {
@@ -10,6 +10,27 @@ describe('phone settings (device data, validated)', () => {
     // A bad field is its default; the good ones stay.
     expect(parsePhone(JSON.stringify({ size: 3, opacity: 5, haptics: 'yes', keepAwake: false }))).toEqual({ ...DEFAULT_PHONE, keepAwake: false });
     expect(parsePhone(JSON.stringify({ size: 1.5, opacity: 101 }))).toEqual(DEFAULT_PHONE);
+  });
+});
+
+describe('the d-pad under a sliding thumb', () => {
+  it('is the axis the finger is further along; a touch at the centre holds nothing', () => {
+    expect([dpadDirection(0, -40, 48, null), dpadDirection(5, 40, 48, null), dpadDirection(-40, 10, 48, null), dpadDirection(90, -20, 48, null)]).toEqual(['up', 'down', 'left', 'right']);
+    expect(dpadDirection(5, -8, 48, null)).toBeNull();
+  });
+
+  it('turns once on the way round, and keeps its direction near the centre and about a diagonal', () => {
+    const turns = (points: [number, number][]) => {
+      const seen: (Direction | null)[] = [];
+      let held: Direction | null = null;
+      for (const [x, y] of points) if ((held = dpadDirection(x, y, 48, held)) !== seen.at(-1)) seen.push(held);
+      return seen;
+    };
+    const round = Array.from({ length: 121 }, (_, i): [number, number] => [48 * Math.sin((i * Math.PI) / 60), -48 * Math.cos((i * Math.PI) / 60)]);
+    expect(turns(round)).toEqual(['up', 'right', 'down', 'left', 'up']);
+    // A thumb trembling on the diagonal, and one crossing the centre.
+    expect(turns([[30, -36], [36, -33], [33, -36], [36, -32]])).toEqual(['up']);
+    expect(turns([[-40, 0], [-10, 3], [0, 4], [10, 0], [40, 0]])).toEqual(['left', 'right']);
   });
 });
 

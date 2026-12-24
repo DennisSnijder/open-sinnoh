@@ -801,7 +801,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   app, not the models (the signature pen, the Underground's radar on R), so headless games and replays are unchanged.
 - **Touch controls** are one layout (`computeLayout`) for the title, menus, intro and field: d-pad and
   face buttons mirrored, Select and Start centred, sizes S/M/L, an opacity floor, safe-area insets. They
-  fade (not hide) during cut-scenes.
+  fade (not hide) during cut-scenes. The d-pad follows the finger, as a thumb rolls on the DS's: one direction at a time
+  (the game has no diagonals), kept near the centre and about the diagonals so it does not flicker.
 - **The shell over the game is ours, so it is drawn as ours:** the touch controls, the corner buttons and the toasts
   take the design system's Control and Slim frames, its icons and its theme (light too), see-through over the field and
   solid on the portrait strip. Not the teal Distortion ring (at 48 px it leaves little face and frames ten things at
