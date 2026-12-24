@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.72.0: `ContestResultsView` is the DS's results scene, no longer a table: `scene` (the hall, the score board), `tick`, `fade`, `flash`,
+  each row's Pokémon and `bars`, `band`, `winner` and `confetti`.
 - 0.71.0: the battle scene. `BattlerView.entrance` (`PokemonEntranceView`: a Pokémon's picture moving as it enters), `BattleView.partyGauges`
   (`PartyGaugeView`: the rows of Poké Balls), `BattlerView.tint` (a colour over the picture: its ball's, or a wild one's shade;
   it replaces `flash` and `introShade`), `BattlerView.substitute` and `AnimPicture.substitute` (the doll in a Pokémon's place),

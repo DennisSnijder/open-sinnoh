@@ -35,6 +35,15 @@
  * - `contest/judging_curtain`: the curtain over it (characters 24, map 21, NCLR 37's first palette at slot 12);
  * - `contest/hearts`: the judging's hearts, cell 0 condition, 1 dress-up (characters 67, cells 68, NCLR 8).
  *
+ * The final results, from the same two archives (decomp overlay017 ov17_02250744.c, whose hall is `judging_stage`):
+ * - `contest/results_lights`: the hall's turning lights (characters 73, cells 74, NCLR 7; ov17_0223F560);
+ * - `contest/results_audience`: the audience its touch screen shows, seen from the stage's edge (characters 19, map 20, NCLR 34);
+ * - `contest/results_board`: the four rows of the score board (characters 27, map 25, NCLR 39);
+ * - `contest/results_band`: the winner's band, the rows its window opens on (map 26, y 48–144);
+ * - `contest/results_places`: the place markers, animation = place (characters 84, cells 83, NCLR 10 palette 3);
+ * - `contest/results_bars`: the bars' 16-px pieces, animation 1 + 16 · round + (px − 1) (characters 87, cells 86, NCLR 11);
+ * - `contest/results_confetti`: the winner's confetti, nine kinds (characters 102, cells 101, NCLR 10 palette 2).
+ *
  * `accessoryPictures` reads the accessories' sizes and masks for `ContestTables.accessories`.
  */
 import type { ContestAccessory } from '@opensinnoh/contracts';
@@ -195,4 +204,13 @@ export function importContestArt(fs: NitroFs, sheets: Sheets): void {
   sheets.image('contest/judging_curtain', bg(cbg, 24, readNscr(cbg[21]!), new PaletteRam().load(readNclr(cbg[37]!), 12 * 32, 32), 256, 192));
   const cobj = narcOf(fs, CONTEST_OBJ);
   sheets.obj('contest/hearts', cobj, { ncgr: 67, ncer: 68, nanr: 69, nclr: 8 });
+
+  const results = new PaletteRam().load(readNclr(cbg[39]!));
+  sheets.image('contest/results_board', bg(cbg, 27, readNscr(cbg[25]!), results, 256, 192));
+  sheets.image('contest/results_audience', bg(cbg, 19, readNscr(cbg[20]!), new PaletteRam().load(readNclr(cbg[34]!)), 256, 192));
+  sheets.image('contest/results_band', crop(bg(cbg, 27, readNscr(cbg[26]!), results, 256, 192), 0, 48, 256, 96));
+  sheets.obj('contest/results_lights', cobj, { ncgr: 73, ncer: 74, nanr: 75, nclr: 7, palette: 0 });
+  sheets.obj('contest/results_places', cobj, { ncgr: 84, ncer: 83, nanr: 82, nclr: 10, palette: 3 });
+  sheets.obj('contest/results_bars', cobj, { ncgr: 87, ncer: 86, nanr: 85, nclr: 11, palette: 0 });
+  sheets.obj('contest/results_confetti', cobj, { ncgr: 102, ncer: 101, nanr: 100, nclr: 10, palette: 2 });
 }

@@ -661,6 +661,8 @@ export const EN = {
     egg: 'Egg',
     trade: 'Trade',
     acting: 'Acting competition',
+    contestResults: 'Contest results',
+    contestPlace: (n: number) => `place ${n}`,
     dance: 'Dance Competition',
     mining: 'Mining: dig the wall',
     trap: 'Underground trap',
