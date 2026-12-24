@@ -150,6 +150,17 @@ export function moveMon(state: GameState, registries: Registries, from: MonPlace
   return null;
 }
 
+/** Several Pokémon of a box to as many slots of a box (decomp BoxAppMan_PutDownSelectedMons); false, and nothing moves, when one is taken. */
+export function moveGroup(state: GameState, from: { box: number; slots: number[] }, to: { box: number; slots: number[] }): boolean {
+  const source = state.boxes[from.box]!.slots;
+  const target = state.boxes[to.box]!.slots;
+  if (to.slots.some((slot) => target[slot] && !(from.box === to.box && from.slots.includes(slot)))) return false;
+  const mons = from.slots.map((slot) => source[slot]!);
+  for (const slot of from.slots) source[slot] = null;
+  to.slots.forEach((slot, i) => (target[slot] = mons[i]!));
+  return true;
+}
+
 /**
  * Why RELEASE is refused (decomp BoxAppMan_CheckReleaseMonValid, in its order): an Egg, a Pokémon holding
  * Mail (decomp Item_IsMail: the mail pocket's items), the party's last Pokémon able to battle

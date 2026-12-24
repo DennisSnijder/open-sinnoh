@@ -1,20 +1,15 @@
-/* A berry's tag (berry-tag.ts) and its stand-in without the ROM's screen: a paper label, its title's band, the description's panel and the graph's field. */
-.ui-layer[data-mode] .berry-tag { cursor: pointer; }
-.berry-paper { background: #f8f0d0; pointer-events: none; }
-.berry-band { background: #5ac05a; pointer-events: none; }
-.berry-panel { background: #e8dcb0; pointer-events: none; }
-/* Phones: the paper and the title's band run on to the glass. */
-.ui-layer[data-mode] .ui-screen.berry-tag.tall, .ui-layer[data-controls='side'] .ui-screen.berry-tag:has(> .berry-paper) { clip-path: none; }
+/* A berry's tag (berry-tag.ts); without the ROM's screen a plain one. */
+.ui-layer[data-mode] .berry-tag { cursor: pointer; background: #85dff9; }
+/* Phones: the page's picture runs on to the glass. */
+.ui-layer[data-mode] .ui-screen.berry-tag.tall { clip-path: none; }
 .ui-layer[data-mode] .ui-sheet:has(> .berry-tag.tall) { overflow: visible; }
-:is(.berry-tag.tall, .ui-layer[data-controls='side'] .berry-tag) > .berry-paper { box-shadow: 0 0 0 100vmax #f8f0d0; }
-.berry-tag.tall > .berry-band { box-shadow: 0 -100px 0 100px #5ac05a; clip-path: inset(-200px -100px 0); }
+.ui-layer[data-mode] .berry-tag > .berry-foot { position: absolute; left: 0; bottom: 0; }
 .berry-graph-field { pointer-events: none; }
 .berry-graph { display: block; width: 100%; height: 100%; }
-.berry-graph .field { fill: #e8dcb0; stroke: #c8b880; stroke-width: 1; }
-.berry-graph .flavors { fill: rgb(66 255 123 / 0.6); stroke: #2f9a4c; stroke-width: 1; }
+/* The DS's quads: RGB(8, 31, 15), polygon alpha 18 of 31. */
+.berry-graph .flavors { fill: rgb(66 255 123 / 0.58); }
 .berry-text { display: flex; align-items: center; line-height: 0; white-space: nowrap; }
 .berry-text.center { justify-content: center; }
-.berry-text.end { justify-content: flex-end; }
 .berry-icon { display: grid; place-items: center; }
 .berry-description { line-height: 0; }
 .ui-layer[data-mode] .berry-arrow { padding: 0; border: 0; min-height: 0; background: none; box-shadow: none; cursor: pointer; }

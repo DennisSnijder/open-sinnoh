@@ -376,9 +376,12 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     const iconImg = png(icons.atlas);
     for (const c of icons.cells) expect(opaque(iconImg, c.x, c.y, c.w, c.h)).toBeGreaterThan(20);
     expect(sheet('bag/entry_icons').names).toEqual(['registered', 'hm']);
+    expect(sheet('bag/numbers').names).toEqual([...'0123456789', 'no']);
+    expect(sheet('bag/numbers').cells.map((c) => [c.w, c.h])).toEqual([...Array(10).fill([8, 8]), [16, 8]]);
     expect(sheet('bag/item_highlight').cells[0]).toMatchObject({ w: 152, h: 32, ox: 72, oy: 16 });
     expect(sheet('bag/arrows').animations!.length).toBeGreaterThanOrEqual(2);
     expect(sheet('bag/pocket_highlight').cells).toHaveLength(1);
+    expect(sheet('bag/moving_bar').cells).toHaveLength(1);
   });
 
   it("imports Rowan's intro: the two backdrops, the people cropped with their screen origin, the Poké Ball screen and button", () => {
@@ -403,6 +406,18 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     expect([...out.assets.keys()].filter((path) => path.includes('/options/'))).toEqual([]);
   });
 
+  it("imports the berry's tag, the summary's marks and the badges with their dirt and sparkles", () => {
+    const sheet = (path: string) => out.ui2d.find((x) => x.id === `platinum:ui2d/${path}`)!;
+    const tag = sheet('berry_tag/main');
+    expect(sheet('berry_tag/number').cells.map((c) => [c.w, c.h])).toEqual([[16, 8]]);
+    expect(tag.cells.map((c) => [c.w, c.h])).toEqual([[256, 192]]);
+    expect(opaque(png(tag.atlas), 0, 0, 256, 192)).toBe(256 * 192);
+    expect(sheet('summary/marks').cells.map((c) => [c.w, c.h, c.ox, c.oy])).toEqual([[8, 8, 4, 4], [8, 8, 4, 4]]);
+    expect(sheet('summary/pokerus').cells.map((c) => [c.w, c.h, c.ox, c.oy])).toEqual([[40, 16, 20, 8]]);
+    expect(sheet('trainer_case/badges').cells).toHaveLength(8 * 4);
+    expect(sheet('trainer_case/sparkles').animations!.map((a) => a.frames.map((f) => f.cell))).toEqual([[0, 1, 2, 3], [4, 5, 6, 7]]);
+  });
+
   it('imports the PC screens:the top screen, the party tray, the hand, the buttons and compare mode\'s parts', () => {
     const sheet = (path: string) => out.ui2d.find((x) => x.id === `platinum:ui2d/${path}`)!;
     const screen = sheet('box/screen');
@@ -420,6 +435,14 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     expect(sheet('box/cursor').animations!.length).toBeGreaterThanOrEqual(10);
     expect(sheet('box/buttons').cells.map((c) => [c.w, c.h])).toEqual([[144, 32], [144, 32], [144, 32]]);
     expect(sheet('box/compare_buttons').names).toEqual(['left_0', 'left_1', 'left_2', 'right_0', 'right_1', 'right_2', 'page_0', 'page_1', 'page_2', 'dot_0', 'dot_1']);
+    expect(sheet('box/popup').cells.map((c) => [c.w, c.h])).toEqual([[256, 80]]);
+    expect(sheet('box/item_info').cells.map((c) => [c.w, c.h])).toEqual([[256, 56]]);
+    expect(sheet('box/filter').cells.map((c) => [c.w, c.h, c.ox, c.oy])).toEqual(Array.from({ length: 16 }, () => [32, 32, 16, 16]));
+    const thumbs = sheet('box/thumbs');
+    expect(thumbs.cells.map((c) => [c.w, c.h, c.ox, c.oy])).toEqual(Array.from({ length: 24 }, () => [32, 32, 16, 16]));
+    // The body is filled, and the frame runs around it.
+    expect(opaque(png(thumbs.atlas), 8, 9, 16, 14)).toBe(16 * 14);
+    expect(sheet('box/thumb_dots').cells).toHaveLength(10);
     // The right button is the left one mirrored about the sprite's position (origin at its right edge).
     const right = sheet('box/compare_buttons').cells[3]!;
     expect([right.ox, right.oy]).toEqual([right.w, 56]);

@@ -20,7 +20,9 @@
  *   12, NANR 14) as `naming/sprites`, whose animations 48/49 (the boy, the girl) and 51 (the rival) are the entry
  *   box's icon;
  * - the badge case's badges (trainer_case.narc: sprites 33, cells 44, one NCLR per badge from 16):
- *   `trainer_case/badges`, cell i = badge i (decomp BADGE_ID_* order);
+ *   `trainer_case/badges`, cell 8d + i = badge i (decomp BADGE_ID_* order) with palette d, its dirt (TrainerCase_DrawBadgeDirt:
+ *   0 polished, 1 as it comes, 2 dirty, 3 filthy); the polished ones' sparkles over them (animations 8 and 9 on
+ *   badge_case_sprites.NCLR): `trainer_case/sparkles`, animation 0 two of them, 1 four;
  * - the card portraits (lucas/dawn.NSCR 40/41 over player_tiles 31, trainer_card_normal.NCLR 0), cropped
  *   to the picture: `trainer_case/portrait_male`, `trainer_case/portrait_female`; the cell origin is minus
  *   the crop's top-left, so drawn at the card's (0, 0) it lands where the DS shows it (BG_LAYER_SUB_3 at 0, 0);
@@ -40,9 +42,10 @@
  */
 import { readNarc, type NitroFs } from '@opensinnoh/nds';
 import { crop, renderCell, type CellImage, type Image } from './compose.ts';
+import { readNanr } from './nanr.ts';
 import { readNcer } from './ncer.ts';
 import { blocks, charactersOf, need, PaletteRam, readNclr, readNcgr, readNcgrData, readNscr, renderScreen, rgb555, type Characters } from './nitro2d.ts';
-import type { Sheets } from './sheets.ts';
+import { animations, type Sheets } from './sheets.ts';
 
 const SUMMARY = { path: '/graphic/pl_pst_gra.narc', count: 137, tabs: { ncgr: 129, ncer: 128, nanr: 127, nclr: 69 }, ribbons: { ncer: 71, firstNcgr: 72, lastNcgr: 119, nclr: 136 } };
 /** Decomp RIBBON_MAX; sRibbonDataTable rows are {u32 monDataParam, u16 spriteID, u16 paletteNum, u16 nameID, u16 descriptionID}. */
@@ -78,6 +81,8 @@ const CASE = {
   badgeChars: 33,
   badgeCells: 44,
   badgePalette: 16,
+  badgeDirt: 4,
+  sparkles: { palette: 14, anims: 46, first: 8, count: 2 },
   badges: 8,
   portraitTiles: 31,
   portraits: { male: 40, female: 41 },
@@ -212,12 +217,20 @@ export function importMenuArt(fs: NitroFs, sheets: Sheets, ribbonTable: Uint8Arr
   const tc = readNarc(fs.file(CASE.path));
   const bank = readNcer(tc[CASE.badgeCells]!);
   const chars = readNcgrData(tc[CASE.badgeChars]!).data;
-  const badges: CellImage[] = Array.from({ length: CASE.badges }, (_, i) => {
+  const badges: CellImage[] = Array.from({ length: CASE.badges * CASE.badgeDirt }, (_, n) => {
+    const i = n % CASE.badges;
     const cell = bank.cells[i];
     if (!cell) throw new Error(`trainer case: no badge cell ${i}`);
-    return renderCell(cell, chars, readNclr(tc[CASE.badgePalette + i]!).colors, { mapping: bank.mapping, palette: 0 });
+    return renderCell(cell, chars, readNclr(tc[CASE.badgePalette + i]!).colors, { mapping: bank.mapping, palette: Math.floor(n / CASE.badges) });
   });
   sheets.add('trainer_case/badges', badges);
+  const { palette, anims, first, count } = CASE.sparkles;
+  const sequences = animations(readNanr(tc[anims]!)).slice(first, first + count);
+  const frames = [...new Set(sequences.flatMap((a) => a.frames.map((f) => f.cell)))];
+  const sparkleColors = readNclr(tc[palette]!).colors;
+  sheets.add('trainer_case/sparkles', frames.map((c) => renderCell(bank.cells[c]!, chars, sparkleColors, { mapping: bank.mapping })), {
+    animations: sequences.map((a) => ({ ...a, frames: a.frames.map((f) => ({ ...f, cell: frames.indexOf(f.cell) })) })),
+  });
   for (const [gender, member] of Object.entries(CASE.portraits)) {
     const t = trim(screenImage(tc, member, CASE.portraitTiles, CASE.cardPalette, false));
     sheets.add(`trainer_case/portrait_${gender}`, [{ ...t.image, originX: -t.x, originY: -t.y }]);

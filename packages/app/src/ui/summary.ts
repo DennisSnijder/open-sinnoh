@@ -386,8 +386,8 @@ function ribbons(d: DrawContext, v: SummaryView, c: Colors): Node[] {
 
 /**
  * PokemonSummaryScreen_UpdateMiscMonDataSprites and UpdateStatusIcon: the shiny star, the Pokérus, the six markings (the
- * PC preview's characters). The importer has no sheets of the star, the cured mark (`summary/marks` 0 and 1) and the
- * Pokérus' icon (`summary/pokerus`) yet: the ROM font, and a dot for the cured mark, stand in.
+ * PC preview's characters). A base without the star's and the cured mark's sheet (`summary/marks` 0 and 1) and the
+ * Pokérus' icon (`summary/pokerus`) gets the font's, and a dot for the cured mark.
  */
 function marks(d: DrawContext, m: SummaryView['mon'], c: Colors): HTMLElement[] {
   const named = (e: HTMLElement, name: string) => {

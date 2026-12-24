@@ -855,6 +855,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   rows and columns (`Art.pieces`), the list takes the room, and the parts under and right of it move along at their DS
   distances. The party's column there gives up the second line of the prompt for bigger panels: a two-line message
   lies over the last one, as the DS's do.
+- **The PC and the berry tag are pages of their own on a phone in portrait** (`storage.ts` `places`, `berry-tag.ts` `tall`):
+  the ROM's screens are cut at their parts (the wallpaper, the preview, the party's tray; the title's band, the berry's
+  frame, the graph with its plates) and put under each other at the largest whole unit the width gives. Parts that are a
+  DS screen wide (messages, the box list, the compare board, a description) stay at the DS unit across the foot. The PC's
+  tray is always out there, and a menu's rows are a finger's size.
+- **The PC's touch-screen parts come to the one screen.** The box list opens over the box for JUMP and STORE, left and right
+  (the Modern PC shows all eighteen, six across). Several Pokémon are picked up by a drag over them, or by holding A and
+  moving with the quick cursor (Y) on. The markings filter is a bar at the foot on phones, and elsewhere opens from its
+  button or with X.
+- **Badges tarnish and are polished on the card** (`badge-polish.ts`): `badgePolish` is the DS's 0–199 per badge
+  (absent: 140, as it comes), rubbing raises it and each day that passes takes 10 off. The two bright levels sparkle, and
+  a tap plays the badge's note.
 - **Touch on DS screens:** rows keep their DS size (16 DS px at the unit; 24 in the portrait bag and party menu); a row
   alone on its line taps across its whole window, and the d-pad drives every menu. Outside DS screens targets are 44 px;
   the start menu's rows are at least 40 (on a phone in landscape it is drawn at a bigger dot than the sheets).

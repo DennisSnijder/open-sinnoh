@@ -59,8 +59,9 @@ export const MART_TIER_BADGES = [0, 0, 1, 3, 5, 7, 8];
 
 /**
  * OpenSinnoh's own words for the menus' labels HeartGold has no message for (H4): pocket names it draws as pictures,
- * the bag's close row, the options' descriptions (its options screen has none), the mart's count in the bag (two
- * messages there) and the trainer card's date layout.
+ * the bag's close row, three of the Box's questions,
+ * the options' descriptions (its options screen has none), the mart's count in the bag (two messages there) and the
+ * trainer card's date layout.
  */
 const HEARTGOLD_OWN_TEXTS: Record<string, string> = {
   pl_msg_00000395_00001: 'MEDICINE',
@@ -69,6 +70,9 @@ const HEARTGOLD_OWN_TEXTS: Record<string, string> = {
   Bag_Text_CloseBag: 'CLOSE BAG',
   Bag_Text_CloseBagDescription: 'Close the Bag.',
   Bag_Text_CannotUseNoFishing: 'Nothing seems to be biting here.',
+  BoxText_JumpToBox: 'Go to which Box?',
+  BoxText_PickTheme: 'Pick a theme.',
+  BoxText_GiveToMon: 'Give it to a Pokémon?',
   OptionsMenu_Text_TextSpeedDescription: 'How fast messages are printed.',
   OptionsMenu_Text_BattleSceneDescription: 'Show or skip the move animations\nin battle.',
   OptionsMenu_Text_BattleStyleDescription: 'SHIFT asks whether to switch when\na foe’s next Pokémon comes out.',

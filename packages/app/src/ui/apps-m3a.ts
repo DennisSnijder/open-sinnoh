@@ -62,6 +62,22 @@ function penTap(e: PointerEvent): string | null {
   return `pen:${Math.floor(((e.clientX - r.left) / r.width) * SIGNATURE_WIDTH)},${Math.floor(((e.clientY - r.top) / r.height) * SIGNATURE_HEIGHT)}`;
 }
 
+/** A drag over the badge case, rubbing the badges: the case's place as it started, for the document's listeners. */
+let cloth: { pointer: number; case: DOMRect; tap(id: string): void } | null = null;
+function onRub(e: PointerEvent): void {
+  if (e.pointerId !== cloth?.pointer) return;
+  const r = cloth.case;
+  cloth.tap(`rub:${Math.floor(((e.clientX - r.left) / r.width) * 256)},${Math.floor(((e.clientY - r.top) / r.height) * 192)}`);
+}
+function onRubEnd(e: PointerEvent): void {
+  if (e.pointerId !== cloth?.pointer) return;
+  cloth.tap('rub-end');
+  cloth = null;
+  document.removeEventListener('pointermove', onRub);
+  document.removeEventListener('pointerup', onRubEnd);
+  document.removeEventListener('pointercancel', onRubEnd);
+}
+
 function onPenMove(e: PointerEvent): void {
   if (e.pointerId !== stroke?.pointer) return;
   const t = penTap(e);
@@ -143,6 +159,27 @@ function extraCaseBoard(d: DrawContext, v: TrainerCardView, page: NonNullable<Tr
   return root;
 }
 
+/** The polish level that sparkles, and with it the badge's brightest palette (sprites.c: 3 − level: cell row 0). */
+const BRIGHT = 3;
+/** A badge's touch rectangle (main.c), its sparkles at its corner. */
+const TOUCH = 40;
+const touchAt = (i: number): [number, number] => [BADGES[i]![0], i < 4 ? 40 : 96];
+/** The sparkles over a bright badge: two, or four (`trainer_case/sparkles`' animations), as they turn. */
+function sparkles(d: DrawContext, anim: number, x: number, y: number): HTMLElement[] {
+  const sheet = d.art.sheet('trainer_case/sparkles');
+  if (!sheet) return [];
+  const { frames } = sheet.animations![anim]!;
+  const total = frames.reduce((n, f) => n + f.ticks, 0);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let from = 0;
+  return frames.slice(0, still ? 1 : undefined).map((f) => {
+    const node = sprite(d, 'trainer_case/sparkles', f.cell, x, y, 'badge-sparkles')!;
+    const [a, b] = [from / total, (from += f.ticks) / total];
+    if (!still) node.animate([{ opacity: a ? 0 : 1, offset: 0 }, ...(a ? [{ opacity: 1, offset: a }] : []), ...(b < 1 ? [{ opacity: 0, offset: b }] : []), { opacity: b < 1 ? 0 : 1, offset: 1 }], { duration: (total * 1000) / 30, iterations: Infinity, easing: 'steps(1, end)' });
+    return node;
+  });
+}
+
 /** The badge case: its art, the badges got, its button (closes); while signing, the prompt, DONE and the confirmation. */
 function caseBoard(d: DrawContext, v: TrainerCardView): HTMLElement {
   if (v.extra?.open && !v.signing) return extraCaseBoard(d, v, v.extra);
@@ -154,9 +191,26 @@ function caseBoard(d: DrawContext, v: TrainerCardView): HTMLElement {
   v.badges.forEach((got, i) => {
     if (!got) return;
     const [x, y] = slots[i]!;
-    const badge = v.badges.length === 16 ? null : sprite(d, 'trainer_case/badges', i, x, y, 'badge-slot got rom');
+    const level = v.polish?.[i] ?? BRIGHT - 1;
+    const badge = v.badges.length === 16 ? null : sprite(d, 'trainer_case/badges', 8 * Math.max(0, BRIGHT - level) + i, x, y, 'badge-slot got rom');
     root.append(badge ?? at(el('span', 'badge-slot got css'), x, y, v.badges.length === 16 ? 24 : 32, v.badges.length === 16 ? 24 : 32));
+    if (level >= BRIGHT) root.append(...sparkles(d, level - BRIGHT, ...touchAt(i)));
   });
+  if (v.polish && !v.signing) {
+    root.classList.add('polishing');
+    root.addEventListener('pointerdown', (e) => {
+      if (cloth || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+      const r = root.getBoundingClientRect();
+      const [px, py] = [((e.clientX - r.left) / r.width) * 256, ((e.clientY - r.top) / r.height) * 192];
+      const i = BADGES.findIndex((_, n) => { const [x, y] = touchAt(n); return px >= x && px < x + TOUCH && py >= y && py < y + TOUCH; });
+      if (v.badges[i]) d.tap(`badge:${i}`);
+      cloth = { pointer: e.pointerId, case: r, tap: d.tap };
+      document.addEventListener('pointermove', onRub);
+      document.addEventListener('pointerup', onRubEnd);
+      document.addEventListener('pointercancel', onRubEnd);
+      onRub(e);
+    });
+  }
   const s = v.signing;
   if (!s) {
     if (v.extra) root.append(turnCase(d, false, v.extra.title));

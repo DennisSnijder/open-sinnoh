@@ -575,6 +575,10 @@ export const DE: Strings = {
     emptySlot: (n) => `Freier Platz ${n}`,
     nothingHere: 'Hier ist kein Pokémon.',
     marks: ['Kreis', 'Dreieck', 'Quadrat', 'Herz', 'Stern', 'Raute'],
+    boxFast: 'Schneller Cursor',
+    boxFilter: 'Nach Markierung filtern',
+    boxFilterOff: 'Filter aus',
+    boxFilterItem: 'Trägt ein Item',
     pokegearSoon: 'Der PokéCom ist in dieser Vorschau noch nicht fertig.',
   },
 

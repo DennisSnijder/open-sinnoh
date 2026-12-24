@@ -68,6 +68,8 @@ export interface SpeciesStats {
   /** Ability 1 and 2; with two, PID bit 0 picks. */
   abilities: [Id | null, Id | null];
   safariFleeRate: number;
+  /** 0.71.0. The body's colour (enum PokemonColor: red, blue, yellow, green, black, brown, purple, gray, white, pink, the Egg's own), the PC's box thumbnails'. */
+  bodyColor?: number;
   /** Its pictures are never drawn mirrored (decomp SPECIES_DATA_FLIP_SPRITE); absent, a screen may turn it round. */
   flipSprite?: true;
   /** Level-up moves in learn order. */

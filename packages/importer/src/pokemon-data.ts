@@ -379,6 +379,7 @@ export function importPokemonData(ctx: PokemonDataContext): PokemonData {
     ...(raw.flip ? { flipSprite: true as const } : {}),
     learnset: readLearnset(learnsets[member]!).map((e) => ({ level: e.level, move: moveId(e.move) })),
     tms: raw.tms.map((k) => tmItemIds[k]!),
+    bodyColor: raw.color,
     ...(tutor ? withTutorMoves(tutorMovesOf(tutor.masks, tutorMoveIds, member, member >= speciesCount ? member - speciesCount : null)) : {}),
   });
   const forms = new Map<string, SpeciesForm[]>();

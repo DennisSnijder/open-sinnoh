@@ -16,6 +16,8 @@
  *   cell 1 the switch's second one), `summary/ribbon_cursor` (ribbon_cursor 125/126 over ribbon_cursor.NCGR
  *   120) and `summary/ribbon_arrow` (ribbon_arrow 41–43: cell 0 down, 1 up); 0.31.0 CONDITION's `summary/condition_arrow`,
  *   `summary/condition_flash` and `summary/sheen` (on palette 2);
+ * - `summary/marks` (palette 2; cell 0 the shiny star, 1 the face of a cured Pokérus) and `summary/pokerus` (palette 1), beside
+ *   the picture;
  * - `summary/balls`: the caught ball (PokemonSummaryScreen_SetCaughtBallGfx: master_ball.NCGR 21 + ball − 1 in
  *   the caught-ball template's cell, condition_flash_cell 48, with balls_<n>.NCLR 37 + sBallIDToPaletteNum),
  *   one cell per ball named by its item constant (`ITEM_MASTER_BALL` … `ITEM_CHERISH_BALL`).
@@ -43,6 +45,8 @@ const PST = {
   conditionArrow: { ncgr: 19, ncer: 18, nanr: 17 },
   conditionFlash: { ncgr: 49, ncer: 48, nanr: 47 },
   sheen: { ncgr: 68, ncer: 67, nanr: 66 },
+  marks: { ncgr: 58, ncer: 51, nanr: 50 },
+  pokerus: { ncgr: 135, ncer: 134, nanr: 133 },
   balls: { ncgr: 21, ncer: 48, nclr: 37 },
 };
 /** Ball items 1–16 in item order (decomp items ITEM_MASTER_BALL … ITEM_CHERISH_BALL) and each one's balls_<n>.NCLR (sBallIDToPaletteNum). */
@@ -120,6 +124,9 @@ export function importSummaryArt(fs: NitroFs, sheets: Sheets): void {
   sheets.obj('summary/condition_arrow', narc, { ...PST.conditionArrow, nclr: PST.objPalette });
   sheets.obj('summary/condition_flash', narc, { ...PST.conditionFlash, nclr: PST.objPalette });
   sheets.obj('summary/sheen', narc, { ...PST.sheen, nclr: PST.objPalette, palette: 2 });
+
+  sheets.obj('summary/marks', narc, { ...PST.marks, nclr: PST.objPalette, palette: 2 });
+  sheets.obj('summary/pokerus', narc, { ...PST.pokerus, nclr: PST.objPalette, palette: 1 });
 
   const ballCell = readNcer(narc[PST.balls.ncer]!);
   const balls = BALLS.map(([, palette], i) => {

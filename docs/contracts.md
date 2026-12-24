@@ -48,6 +48,13 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   Pokémon moving outside battle: `entrance?` in `EvolutionSpriteView` and the capsule Test's `sprite` (for `frame`, `dx`, `dy`),
   `HatchView.mon`, `TradeView.sent`/`received` and `SummaryView.mon`, with its `mirrored`;
   `HallOfFameRecordView.member.picture`; `SpeciesStats.flipSprite?`.
+- 0.71.0: the menus. `StorageView`: `boxList` (`BoxListView`), `filter` and `BoxMonView.faint`, `group`, `selecting`, `fast` and
+  `itemInfo`, with taps `jump:`, `jump-to:`, `filter`, `filter:`, `select:`, `select-end` and `party-toggle`; core
+  `SpeciesStats.bodyColor?`. `BagView.rows[].numbered?` and `BagView.move?` (`BagMove`). `TrainerCardView.polish?` with taps
+  `badge:`, `rub:` and `rub-end`, `GameState.badgePolish?` (optional, same schema) and `AudioHost.playSe`'s `on` (a
+  player and a pitch). The sheets `ui2d/box/{popup,item_info,thumbs,thumb_dots,filter,cursor_fast}`,
+  `ui2d/berry_tag/{main,number}`, `ui2d/summary/{marks,pokerus}`, `ui2d/bag/{moving_bar,numbers}` and
+  `ui2d/trainer_case/sparkles`; `ui2d/trainer_case/badges` has the badges' four palettes.
 - 0.71.0, schema v26: poison in the field: `GameState.poisonSteps` (0-3, saved), `NewGame.poisonFainted?` (the script when
   it takes a party Pokémon's last HP; absent: no field poison) and `FieldView.wobble?`, the effect's width in DS pixels.
   `NewGame.playerSaveSprite?` and `FieldHost.savePose(on)` (`scr_cmd_258`/`259`, and the start menu's SAVE), `World.teleport`

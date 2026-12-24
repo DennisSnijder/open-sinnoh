@@ -13783,6 +13783,30 @@
    "text": "READ TAG"
   },
   {
+   "id": "demo:Bag_Text_Type",
+   "text": "KIND"
+  },
+  {
+   "id": "demo:Bag_Text_PP",
+   "text": "PP"
+  },
+  {
+   "id": "demo:Bag_Text_Category",
+   "text": "WAY"
+  },
+  {
+   "id": "demo:Bag_Text_Power",
+   "text": "FORCE"
+  },
+  {
+   "id": "demo:Bag_Text_Accuracy",
+   "text": "AIM"
+  },
+  {
+   "id": "demo:Bag_Text_Not_Applicable",
+   "text": "---"
+  },
+  {
    "id": "demo:Bag_Text_RepelEffectsLinger",
    "text": "The last spray still works."
   },
@@ -14653,6 +14677,34 @@
   {
    "id": "demo:BoxText_PickDepositBox",
    "text": "Into which crate?"
+  },
+  {
+   "id": "demo:BoxText_MonSelected",
+   "text": "{var 0} is picked."
+  },
+  {
+   "id": "demo:BoxText_WhatDo",
+   "text": "What will it be?"
+  },
+  {
+   "id": "demo:BoxText_JumpToBox",
+   "text": "Go to which crate?"
+  },
+  {
+   "id": "demo:BoxText_PickTheme",
+   "text": "Which theme?"
+  },
+  {
+   "id": "demo:BoxText_Wallpaper",
+   "text": "Which backdrop?"
+  },
+  {
+   "id": "demo:BoxText_ItemSelected",
+   "text": "The {var 0} is picked."
+  },
+  {
+   "id": "demo:BoxText_GiveToMon",
+   "text": "Hand it something?"
   },
   {
    "id": "demo:BoxText_NoItem",

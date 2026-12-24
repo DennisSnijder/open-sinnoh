@@ -14,7 +14,7 @@ advance text
 +5 press a
 +1 release a
 advance text
-# DEPOSIT POKéMON: Starly (with its Oran Berry) into BOX 2
+# DEPOSIT POKéMON: Starly (with its Oran Berry) into BOX 2, the box list's second
 +5 press a
 +1 release a
 until app storage
@@ -23,6 +23,7 @@ until app storage
 +1 tap menu:0
 +1 press right
 +1 release right
++0 screenshot box-list
 +1 press a
 +1 release a
 +1 assert state boxes[1].slots[0].species "platinum:SPECIES_STARLY"
@@ -41,12 +42,13 @@ until app storage
 +1 tap no
 until app none
 advance text
-# WITHDRAW POKéMON (the box shown is BOX 2, where the deposit went)
+# WITHDRAW POKéMON from BOX 2
 +5 press down
 +1 release down
 +1 press a
 +1 release a
 until app storage
++1 tap box:1
 +1 tap slot:0
 +1 tap menu:0
 +1 assert state party[1].species "platinum:SPECIES_STARLY"
@@ -55,7 +57,7 @@ until app storage
 +1 tap yes
 until app none
 advance text
-# MOVE POKéMON: Starly from the party to BOX 1 slot 7, then BOX 1's name and wallpaper
+# MOVE POKéMON: Starly from the party to BOX 1 slot 7 (JUMP from BOX 2), the item filter, then BOX 1's name and wallpaper
 +5 press down
 +1 release down
 +1 press down
@@ -63,22 +65,38 @@ advance text
 +1 press a
 +1 release a
 until app storage
-+1 tap box:-1
++1 tap header
++1 tap menu:0
++1 press left
++1 release left
++1 press a
++1 release a
 +1 tap party:1
 +1 tap menu:0
 +1 tap slot:7
 +1 assert state boxes[0].slots[7].species "platinum:SPECIES_STARLY"
 +0 assert state party.length 1
 +0 screenshot box-cursor
++1 press x
++1 release x
++1 press right
++1 release right
++1 press a
++1 release a
++0 screenshot box-filter
++1 press a
++1 release a
++1 press b
++1 release b
 +1 tap header
-+1 tap menu:1
++1 tap menu:2
 +1 assert app naming
 +1 tap del
 +1 tap type:X
 +1 tap ok
 +1 assert state boxes[0].name "BOX X"
 +1 tap header
-+1 tap menu:0
++1 tap menu:1
 +1 tap menu:2
 +1 tap menu:3
 +1 assert state boxes[0].wallpaper 11
@@ -98,6 +116,12 @@ advance text
 +1 release a
 until app storage
 +1 tap slot:7
++1 tap menu:2
++6 screenshot item-info
++1 press b
++1 release b
++1 tap slot:7
++1 tap menu:0
 +1 tap party:0
 +1 assert state party[0].heldItem "platinum:ITEM_ORAN_BERRY"
 +0 assert state boxes[0].slots[7].heldItem null

@@ -613,6 +613,10 @@ export const EN = {
     emptySlot: (n: number) => `Empty slot ${n}`,
     nothingHere: 'No Pokémon here.',
     marks: ['Circle', 'Triangle', 'Square', 'Heart', 'Star', 'Diamond'],
+    boxFast: 'Quick cursor',
+    boxFilter: 'Filter by mark',
+    boxFilterOff: 'Filter off',
+    boxFilterItem: 'Holding an item',
     /** HeartGold's POKéGEAR until it is built (H5). */
     pokegearSoon: 'The Pokégear isn’t ready in this preview yet.',
   },
