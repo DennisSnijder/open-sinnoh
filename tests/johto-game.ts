@@ -1,16 +1,23 @@
 /** What the Johto ROM tests share (tests/integration/johto-*.rom.test.ts): a game with Johto, its replays, a talk sweep. */
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { expect } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
-import type { AudioCommand } from '@opensinnoh/contracts';
-import type { Id, PackData, ReplayLine } from '@opensinnoh/core';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import type { AudioCommand, GameState } from '@opensinnoh/contracts';
+import { parseReplay, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
+import { CountingStubLog, createGame, gameDriver, SAVE_SCHEMA_VERSION, type Game, type ReplayResult } from '@opensinnoh/game';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { spawnPoint } from '../packages/cli/src/sweep.ts';
+import { hgssImport } from './hgss-rom.ts';
+import { anchorDir, engineKey, readAnchor, type Anchor } from './integration/anchor-key.ts';
+import { anchoredDriver, saveHash, writeAnchor } from './integration/checkpoints-anchors.ts';
 import { johtoPack, johtoSlice } from './johto-rom.ts';
-import { romSlice } from './rom.ts';
+import { runReplay } from './replay.ts';
+import { romCacheDir, romSlice } from './rom.ts';
+import { SOAK } from './soak.ts';
 
 const dir = join(import.meta.dirname, 'johto-replays');
 export const readJohtoReplay = (file: string): string => readFileSync(join(dir, file), 'utf8');
@@ -25,7 +32,7 @@ export function johtoGame(seed: number, use: PackData[] = Object.values(johtoPac
 }
 
 /** Plays a replay; the battles' enemy levels and the music started while each is up, by battle. */
-export async function playJohto(file: string, seed: number, repeat: boolean) {
+export async function playJohto(file: string, seed: number) {
   const started: Id[] = [];
   const game = johtoGame(seed, undefined, { send: (c) => void (c.op === 'start' && started.push(c.seq)) });
   const battles: { levels: number[]; species: Id[]; music: Id[] }[] = [];
@@ -40,15 +47,115 @@ export async function playJohto(file: string, seed: number, repeat: boolean) {
       open.species.push(x.species);
     }
   };
-  const result = await runReplay(gameDriver(game), readJohtoReplay(file), { registries: game.registries, seed, name: file, repeat, beforeLine, resolve: resolveJohtoReplay });
+  const result = await playChained(game, file, seed, { beforeLine });
   return { game, result, battles, started };
 }
+
+/**
+ * The stubs a replay met: `own` in the gate, which plays only its part of the chain (`playChained`), and `chain` in the
+ * soak, which plays all of it. Without `own` the gate only refuses a stub the chain does not list.
+ */
+export function expectJohtoStubs(game: Game, chain: readonly string[], own?: readonly string[]): void {
+  const met = game.log.report().map((s) => s.key).sort();
+  if (SOAK || own) expect(met).toEqual(SOAK ? chain : own);
+  else expect(met.filter((key) => !chain.includes(key))).toEqual([]);
+}
+
+/**
+ * Plays `file` in `game`. The gate starts it at the save its `from` replay ended with (`johtoEnd`), as the story's
+ * checkpoints do (integration/checkpoints-anchors.ts), and keeps the save it ends with for the replay after it. The
+ * soak plays the whole chain from a new game.
+ */
+async function playChained(game: Game, file: string, seed: number, options: { beforeLine?: (line: ReplayLine) => void } = {}): Promise<ReplayResult> {
+  const text = readJohtoReplay(file);
+  const run = { ...options, registries: game.registries, seed, name: file, resolve: resolveJohtoReplay };
+  const base = gameDriver(game);
+  // The runner's round trip saves last, at the replay's end.
+  let end: string | undefined;
+  const driver = { ...base, save: () => (end = base.save() as string) };
+  const from = SOAK ? undefined : parseReplay(text).from;
+  if (!from) {
+    const result = await runReplay(driver, text, run);
+    if (result.ok && result.roundTrip === 'identical' && end) keepEnd(file, seed, null, end);
+    return result;
+  }
+  const start = await johtoEnd(from.file, seed);
+  const loaded = anchoredDriver(driver, start);
+  // The loaded map fades in: the replay goes on where the one before it stood idle.
+  const reset = async (s: number) => {
+    await loaded.reset(s);
+    for (let i = 0; i < 300 && !game.canSave(); i++) game.tick();
+  };
+  const lines = text.split('\n');
+  lines[from.line - 1] = `# from ${from.file}: its end is loaded`;
+  const result = await runReplay({ ...loaded, reset }, lines.join('\n'), run);
+  if (result.ok && result.roundTrip === 'identical' && end) keepEnd(file, seed, start, end);
+  return result;
+}
+
+/** The engine and the expansion that played an end: the same ones from the same start must reach the same save. */
+let playedByKey: string | undefined;
+const playedBy = (): string => (playedByKey ??= createHash('sha1').update(engineKey()).update(JSON.stringify(johtoPack())).digest('hex'));
+
+/** A replay's end in the story anchors' folder, by the texts of its chain, the HeartGold import and the seed. */
+function endPath(file: string, seed: number): string {
+  const hash = createHash('sha1').update(hgssImport());
+  for (let at: string | undefined = file; at; at = parseReplay(readJohtoReplay(at)).from?.file) hash.update(at).update(readJohtoReplay(at));
+  return join(anchorDir(romCacheDir()), `johto-${file.replace('.replay', '')}-s${seed}-${hash.digest('hex').slice(0, 16)}.json`);
+}
+
+/** The kept end, if this game takes it as its own (its save schema and pack versions). */
+function keptEnd(file: string, seed: number): Anchor | null {
+  const path = endPath(file, seed);
+  if (!existsSync(path)) return null;
+  const anchor = readAnchor(path);
+  const { state } = JSON.parse(anchor.save) as { state: GameState };
+  const versions = (packs: { id: string; version: string }[]) => packs.map((p) => `${p.id}@${p.version}`).sort().join();
+  const own = state.schemaVersion === SAVE_SCHEMA_VERSION && versions(state.packs) === versions(Object.values(johtoPacks()).map((p) => p.manifest));
+  // The soak's games start only from what this engine played.
+  return own && (!SOAK || anchor.engine === playedBy()) ? anchor : null;
+}
+
+function keepEnd(file: string, seed: number, from: string | null, save: string): void {
+  const start = from === null ? null : saveHash(from);
+  const kept = keptEnd(file, seed);
+  if (kept?.engine === playedBy() && kept.start === start) {
+    if (kept.save !== save) expect((JSON.parse(save) as { state: GameState }).state, `${file} seed ${seed}: the same engine from the same start ended in another state`).toEqual((JSON.parse(kept.save) as { state: GameState }).state);
+    return;
+  }
+  writeAnchor(endPath(file, seed), { engine: playedBy(), start, save });
+}
+
+/** The save a Johto replay ends with: the kept one, or played now. */
+async function johtoEnd(file: string, seed: number): Promise<string> {
+  const kept = keptEnd(file, seed);
+  if (kept) return kept.save;
+  const result = await playChained(johtoGame(seed), file, seed);
+  if (result.error) throw new Error(`${file}: ${result.error}`);
+  return keptEnd(file, seed)!.save;
+}
+
+/** A game at the end of a Johto replay on seed 1. */
+export async function playedEnd(file: string): Promise<Game> {
+  const game = johtoGame(1);
+  game.load(JSON.parse(await johtoEnd(file, 1)) as ReturnType<Game['save']>);
+  return game;
+}
+
+/** The saves `playedTo` reached, by text: several tests go on from the same place. */
+const reached = new Map<string, string>();
 
 /** The game after some lines of a Johto replay (or any replay text). */
 export async function playedTo(text: string): Promise<Game> {
   const game = johtoGame(1);
+  const known = reached.get(text);
+  if (known) {
+    game.load(JSON.parse(known) as ReturnType<Game['save']>);
+    return game;
+  }
   const result = await runReplay(gameDriver(game), text, { registries: game.registries, seed: 1, resolve: resolveJohtoReplay });
   if (result.error) throw new Error(result.error);
+  if (game.canSave()) reached.set(text, JSON.stringify(game.save()));
   return game;
 }
 

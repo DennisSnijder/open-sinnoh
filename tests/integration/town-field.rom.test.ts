@@ -1,18 +1,20 @@
 /**
  * The town extras' field commands on the ROM: Dr. Footstep's reading and ribbon (get_party_mon_footprint_type), the
  * Solaceon Ruins' Unown inscriptions (message_unown), the Vista Lighthouse binoculars and the Vs. Seeker's task, plus
- * their replays (each twice on seeds 1–3 with the save round trip).
+ * their replays (each on the run's seeds (tests/soak.ts) with the save round trip).
  */
 import { describe, expect, it } from 'vitest';
 import type { Font, NewGame, Species } from '@opensinnoh/contracts';
 import type { Button, Id } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const ng = () => (romSlice().pack.registries.newGame as unknown as NewGame[])[0]!;
 const newGame = (seed = 1) => createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
@@ -148,12 +150,12 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('town field commands (OPENSINNO
     expect(game.world.view().actors[0]!.sprite).not.toBe(seeker);
   });
 
-  for (const file of ['sys-vs-seeker']) for (const seed of [1, 2, 3]) {
-    it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+  for (const file of ['sys-vs-seeker']) for (const seed of SEEDS) {
+    it(`${file} on seed ${seed}, save round trip`, async () => {
       const game = newGame(seed);
-      const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed, repeat: true });
+      const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed });
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     }, 120000);
   }
 });

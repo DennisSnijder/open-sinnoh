@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { type BattleAnimation, type Registries } from '@opensinnoh/contracts';
 import { loadPacks, type Id } from '@opensinnoh/core';
 import { HGSS_ROM, hgssSlice } from '../../../../tests/hgss-rom.ts';
+import { SOAK } from '../../../../tests/soak.ts';
 import { animCoverage, animSupport, AnimVm, scriptUse } from './index.ts';
 
 describe.skipIf(!HGSS_ROM)('HeartGold battle animations (OPENSINNOH_HGSS_ROM)', () => {
@@ -57,11 +58,9 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle animations (OPENSINNOH_HGSS_ROM)', 
     let played = 0;
     for (const a of anims) {
       if (animSupport(a, reg).length) continue;
-      for (const side of [0, 1]) for (const chance of [0, 1]) expect(() => run(a, side, side ^ 1, chance, false), `${a.id} from ${side}`).not.toThrow();
-      for (const [atk, def] of [
-        [0, 3],
-        [2, 1],
-      ] as const)
+      // The gate plays each side once, the soak every pair.
+      for (const [side, chance] of SOAK ? [[0, 0], [0, 1], [1, 0], [1, 1]] as const : [[0, 0], [1, 1]] as const) expect(() => run(a, side, side ^ 1, chance, false), `${a.id} from ${side}`).not.toThrow();
+      for (const [atk, def] of SOAK ? [[0, 3], [2, 1]] as const : [[0, 3]] as const)
         expect(() => run(a, atk, def, 0, true), `${a.id} ${atk} → ${def}`).not.toThrow();
       played++;
     }

@@ -8,7 +8,7 @@
  * follower add-on. Screenshots go to test-artifacts/heartgold.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { press, skipSetup, ticks, TitleScreens } from './intro.ts';
+import { fastForward, fastTitle, inRealTime, press, setFastSpeed, skipSetup, ticks, TitleScreens } from './intro.ts';
 import { hasSave, saveGame } from './save.ts';
 import { seedHgssImport, seedPlatinumStandIn } from './seed.ts';
 import { settle } from './settle.ts';
@@ -89,7 +89,7 @@ async function titleComposition(page: Page, shot: string): Promise<number[]> {
 async function toMenu(page: Page, touch: boolean, shot?: string): Promise<void> {
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 120_000 });
   await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });
-  if (shot) console.log(`${shot}: Ho-Oh's body behind the wordmark at frames ${TITLE_FRAMES.join(', ')}: ${(await titleComposition(page, shot)).map((c) => c.toFixed(2)).join(', ')}`);
+  if (shot) console.log(`${shot}: Ho-Oh's body behind the wordmark at frames ${TITLE_FRAMES.join(', ')}: ${(await inRealTime(page, () => titleComposition(page, shot))).map((c) => c.toFixed(2)).join(', ')}`);
   if (touch) await page.locator('#title').tap();
   else await press(page, 'Enter');
   await expect.poll(() => page.evaluate(() => window.openSinnohTitle?.phase)).toBe('menu');
@@ -137,6 +137,8 @@ test('HeartGold: chosen beside Platinum, the title, Oak\'s intro to the bedroom,
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await fastTitle(page);
+  await setFastSpeed(page);
   await seedPlatinumStandIn(page);
   await seedHgssImport(page);
   await slot(page, 'main', PLATINUM_SAVE);
@@ -181,8 +183,10 @@ test('HeartGold: chosen beside Platinum, the title, Oak\'s intro to the bedroom,
   await page.keyboard.down('ArrowLeft');
   await page.waitForFunction(() => window.openSinnohApp!.game.state.player.zone === 'heartgold:MAP_NEW_BARK_PLAYER_HOUSE_1F', undefined, { timeout: 30_000 });
   await page.keyboard.up('ArrowLeft');
-  await throughScene(page, `${SHOTS}/${info.project.name}-mom.png`);
-  await walkInto(page, 'ArrowDown', 'heartgold:MAP_NEW_BARK');
+  await fastForward(page, async () => {
+    await throughScene(page, `${SHOTS}/${info.project.name}-mom.png`);
+    await walkInto(page, 'ArrowDown', 'heartgold:MAP_NEW_BARK');
+  });
   expect(await page.evaluate(() => window.openSinnohApp!.game.state.player)).toMatchObject({ zone: 'heartgold:MAP_NEW_BARK', x: 695, z: 397 });
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-new-bark.png` });

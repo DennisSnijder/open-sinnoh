@@ -11,14 +11,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readPackFolder, type PackData } from '@opensinnoh/core';
 import { load } from './hgss-rom.ts';
+import { shared } from './soak.ts';
 
 /** Both ROMs: Johto's ROM tests skip without either. */
 export const JOHTO_ROMS = !!process.env.OPENSINNOH_NDS_ROM && !!process.env.OPENSINNOH_HGSS_ROM;
 
-/** A fresh copy of the add-on's slice import. */
-export function johtoSlice(): PackData {
-  return load('addon-slice.v8');
-}
+/** The add-on's slice import, shared by the worker's test files. */
+export const johtoSlice = shared((): PackData => load('addon-slice.v8'));
 
 /** The add-on's full import as the app stores it: [path, bytes] for the PackData JSON and every asset. */
 export function johtoFullFiles(): [string, Uint8Array][] {
@@ -26,7 +25,7 @@ export function johtoFullFiles(): [string, Uint8Array][] {
 }
 
 /** The bundled `johto` expansion pack, read from packs/johto. */
-export function johtoPack(): PackData {
+export const johtoPack = shared((): PackData => {
   const dir = join(import.meta.dirname, '../packs/johto');
   return readPackFolder((p) => (existsSync(join(dir, p)) ? readFileSync(join(dir, p), 'utf8') : undefined), 'packs/johto');
-}
+});

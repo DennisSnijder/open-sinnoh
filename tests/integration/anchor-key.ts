@@ -5,8 +5,8 @@
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { parseReplay } from '@opensinnoh/core';
+import { basename, dirname, join } from 'node:path';
+import { parseReplay, type Replay } from '@opensinnoh/core';
 import { sourceKey } from '../source-key.ts';
 
 const REPO = join(import.meta.dirname, '../..');
@@ -33,10 +33,19 @@ export const M6: Chunk = { name: 'M6', prefix: 'cp19.replay', replays: ['cp20.re
 export const CHUNKS: readonly Chunk[] = [M5A, M5B, M5C, M6];
 export const ANCHOR_SEEDS = [1, 2, 3] as const;
 
+/** Parsed replays by their text: a chain's key asks for each of its replays again and again. */
+const parsed = new Map<string, Replay>();
+export function parsedReplay(file: string): Replay {
+  const text = readReplay(file);
+  let replay = parsed.get(text);
+  if (!replay) parsed.set(text, (replay = parseReplay(text)));
+  return replay;
+}
+
 /** The replay files a replay chains through with `from`, itself first. */
 export function chainOf(file: string): string[] {
   const out = [file];
-  for (let from = parseReplay(readReplay(file)).from; from; from = parseReplay(readReplay(from.file)).from) out.push(from.file);
+  for (let from = parsedReplay(file).from; from; from = parsedReplay(from.file).from) out.push(from.file);
   return out;
 }
 
@@ -47,14 +56,39 @@ export function headlessSourceKey(repo = REPO): string {
     'tests/integration/checkpoints-anchors.ts', 'tests/integration/anchor-key.ts', 'tests/source-key.ts',
   ]);
 }
-const engineSources = () => (engineHash ??= headlessSourceKey());
+/** The engine and harness of this checkout, as the anchors record it. */
+export const engineKey = (): string => (engineHash ??= headlessSourceKey());
 
-/** The anchor's file for `prefix` on `seed` in the ROM test cache directory `cacheDir`. */
+/**
+ * The directory the anchors of a ROM test cache directory live in: beside it, by ROM and importer version only. The
+ * cache directory's own name also has a hash of the importer's sources (`core` and `contracts` among them), which
+ * most features change without changing what an import writes (that bumps IMPORTER_VERSION).
+ */
+export function anchorDir(cacheDir: string): string {
+  return join(dirname(dirname(cacheDir)), 'story', basename(cacheDir).replace(/-[^-]*$/, ''));
+}
+
+/**
+ * The anchor's file for `prefix` on `seed` (`cacheDir`: the ROM test cache directory). Its key is what it is the end
+ * of: every replay text of its chain. The engine that made it is in the file (`Anchor.engine`), not in the key: a save
+ * of an older engine is still a start to play from (checkpoints-anchors.ts).
+ */
 export function anchorFile(cacheDir: string, prefix: string, seed: number): string {
   const hash = createHash('sha1');
   for (const file of chainOf(prefix)) hash.update(file).update('\0').update(readReplay(file)).update('\0');
-  hash.update(engineSources());
   // With Johto loaded (tests/rom.ts romPacks) the anchors are their own.
-  if (process.env.OPENSINNOH_WITH_JOHTO) hash.update('\0with-johto');
-  return join(cacheDir, 'anchors', `${prefix.replace(/\.replay$/, '')}-s${seed}-${hash.digest('hex').slice(0, 16)}.json`);
+  const packs = process.env.OPENSINNOH_WITH_JOHTO ? '-johto' : '';
+  return join(anchorDir(cacheDir), `${prefix.replace(/\.replay$/, '')}${packs}-s${seed}-${hash.digest('hex').slice(0, 16)}.json`);
 }
+
+/** An anchor file's content. */
+export interface Anchor {
+  /** `engineKey()` of the engine that played it. */
+  engine: string;
+  /** SHA-1 of the save it was played from; null from a new game. */
+  start: string | null;
+  /** The save at the replay's end (a save file's JSON). */
+  save: string;
+}
+
+export const readAnchor = (path: string): Anchor => JSON.parse(readFileSync(path, 'utf8')) as Anchor;

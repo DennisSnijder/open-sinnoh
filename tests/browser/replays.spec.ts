@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { runReplay as runInPage } from './replay.ts';
 import { appAvailable, mainCanvasStats, openApp, pageDriver, REPO_ROOT, waitForScene } from '../../packages/cli/src/browser.ts';
 import { loadWorkspace, replayFiles } from '../../packages/cli/src/workspace.ts';
 
@@ -115,7 +116,7 @@ for (const pack of ['fixture', 'demo-mod', 'demo']) {
       test.skip(!appAvailable(), 'the app is not there yet: no index.html');
       const errors: string[] = [];
       await openApp(page, baseURL!, [...ws.dirs.keys()], errors);
-      const result = await runReplay(pageDriver(page, info.outputDir, basename(file, '.replay')), readFileSync(file, 'utf8'), { registries });
+      const result = await runInPage(pageDriver(page, info.outputDir, basename(file, '.replay')), readFileSync(file, 'utf8'), { registries });
       // The replay ends with save → load, which fades in: let the fade finish before looking.
       await page.evaluate(() => (window as unknown as { openSinnohGame: { advance(n: number): void } }).openSinnohGame.advance(30));
       await waitForScene(page);

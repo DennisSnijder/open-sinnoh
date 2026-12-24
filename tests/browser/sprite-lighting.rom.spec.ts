@@ -11,10 +11,11 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { Light, Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { billboardLight, lightAt } from '../../packages/render/src/lighting.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;

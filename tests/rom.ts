@@ -18,6 +18,7 @@ import type { PackData } from '@opensinnoh/core';
 import { importPlatinum, romBuildOfHeader, type ImportReport } from '@opensinnoh/importer';
 import { IMPORTER_VERSION } from '../packages/app/src/importer.ts';
 import { PACK_DATA_PATH } from '../packages/app/src/store.ts';
+import { shared } from './soak.ts';
 import { johtoPack, johtoSlice } from './johto-rom.ts';
 
 export const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -91,6 +92,9 @@ export async function prepareRomCache(options: { full?: boolean } = {}): Promise
   writeAtomic(join(dir, 'key.json'), stamp);
   // Older keys are dead weight (tens of MB each).
   for (const other of readdirSync(ROOT)) if (join(ROOT, other) !== dir) rmSync(join(ROOT, other), { recursive: true, force: true });
+  // The story's saves (tests/integration/anchor-key.ts `anchorDir`) outlive a change of the importer's sources, not of its version.
+  const story = join(ROOT, '../story');
+  if (existsSync(story)) for (const other of readdirSync(story)) if (!dir.startsWith(join(ROOT, `${other}-`))) rmSync(join(story, other), { recursive: true, force: true });
   process.env[ENV] = dir;
 }
 
@@ -105,7 +109,7 @@ function cacheDir(): string {
   return dir;
 }
 
-/** The prepared cache directory (chain anchors keep their saves under it: checkpoints-anchors.ts). */
+/** The prepared cache directory (the chain anchors' directory is named after it: anchor-key.ts). */
 export const romCacheDir = (): string => cacheDir();
 
 /** The ROM's SHA-1 (hex), as the cache key has it. */
@@ -117,6 +121,19 @@ function load<T>(file: string): T {
   const path = join(cacheDir(), file);
   if (!existsSync(path)) throw new Error(`ROM test cache has no ${file}: the global setup did not prepare it`);
   return deserialize(readFileSync(path)) as T;
+}
+
+/**
+ * An import a test makes itself, kept beside the shared one: made again only when the importer or the ROM changes. A test
+ * that keeps what it measured on an import passes its file (`import.meta.filename`), and measures again when that changes.
+ */
+export async function keptImport<T>(name: string, make: () => T | Promise<T>, testFile?: string): Promise<T> {
+  const key = testFile ? `-${createHash('sha1').update(readFileSync(testFile)).digest('hex').slice(0, 12)}` : '';
+  const path = join(cacheDir(), `${name}${key}.v8`);
+  if (existsSync(path)) return deserialize(readFileSync(path)) as T;
+  const value = await make();
+  writeAtomic(path, serialize(value));
+  return value;
 }
 
 /** The ROM's build id (`SUPPORTED_ROMS`), from its header. */
@@ -131,10 +148,8 @@ export function romBuildId(): string {
 /** Whether the build has the slot machines: only the US one (docs/research/german-rom.md, docs/research/european-rom.md). */
 export const hasSlotMachines = (): boolean => romBuildId() === 'platinum-us-rev0';
 
-/** A fresh copy of `importPlatinum(rom, …, { slice: true })`'s pack and report. */
-export function romSlice(): { pack: PackData; report: ImportReport } {
-  return load('slice.v8');
-}
+/** `importPlatinum(rom, …, { slice: true })`'s pack and report, shared by the worker's test files: copy what a test changes. */
+export const romSlice = shared((): { pack: PackData; report: ImportReport } => load('slice.v8'));
 
 /**
  * The packs a Platinum ROM test plays: Platinum, and with OPENSINNOH_WITH_JOHTO=1 the `hgss` add-on's Johto and the

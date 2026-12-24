@@ -7,7 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Button, type Id, type PackData } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { runReplay } from '../replay.ts';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';

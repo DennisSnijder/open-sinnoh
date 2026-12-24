@@ -2,17 +2,19 @@
  * The Distortion World's supports, jumps and elevators on the real ROM (OPENSINNOH_NDS_ROM),
  * from constructed starts (warps into the rooms): B1F's west wall (jump on, walk it, jump off), B2F's wall onto
  * its floor supports, B4F's east wall and ceiling, and the 1F elevator down to B1F. Each replay asserts the
- * shared-space position (x, height, z), the support and the surface, and passes twice from seeds 1–3 with a
+ * shared-space position (x, height, z), the support and the surface, and passes on the run's seeds (tests/soak.ts) with a
  * save round trip at its end. The per-room story replays are `dw-*` (dw-replays.ts).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
-import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const R = (room: string) => `platinum:MAP_HEADER_DISTORTION_WORLD_${room}`;
 
@@ -146,12 +148,12 @@ describe.skipIf(!ROM)('Distortion World supports, jumps and elevators (OPENSINNO
   const newGame = (seed: number) => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
 
   for (const [name, text] of Object.entries(REPLAYS)) {
-    for (const seed of [1, 2, 3]) {
-      it(`${name} passes twice from seed ${seed} and round-trips its save`, async () => {
+    for (const seed of SEEDS) {
+      it(`${name} passes from seed ${seed} and round-trips its save`, async () => {
         const game = newGame(seed);
         const result = await runReplay(gameDriver(game), text, { registries: game.registries, seed, name });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       }, 120_000);
     }
   }

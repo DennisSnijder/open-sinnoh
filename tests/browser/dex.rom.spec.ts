@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { expect as baseExpect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { Id, ReplayLine } from '@opensinnoh/core';
 import type { Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { narrowRowHits } from './row-hits.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
@@ -129,6 +130,7 @@ test('svc-dex: the list, entries, area map, height check and search drawn with R
     registries,
     name: 'svc-dex.replay',
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line: ReplayLine) {
       if (line.action.type !== 'screenshot') return;
       const name = line.action.name;

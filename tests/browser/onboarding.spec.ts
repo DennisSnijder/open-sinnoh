@@ -9,7 +9,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
-import { press, TitleScreens } from './intro.ts';
+import { fastTitle, press, TitleScreens } from './intro.ts';
 
 const SHOTS = 'test-artifacts/onboarding';
 
@@ -60,6 +60,7 @@ test('setup once per device, then the intro from NEW GAME to the field', async (
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const screens = new TitleScreens(page, touch);
+  await fastTitle(page);
   const start = async () => {
     await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked);
     await expect(page.locator('.title-fade')).toHaveCSS('opacity', '0', { timeout: 30_000 });

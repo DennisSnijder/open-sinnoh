@@ -1,7 +1,7 @@
 /**
  * Service replays, headless (OPENSINNOH_NDS_ROM): the Pokémon Center heal,
  * the Jubilife Mart at 0, 1 and 3 badges (chained with `from`) and the Veilstone Department Store. Each
- * runs twice from seed 1 (determinism) and ends with a save round trip; seeds 2 and 3 run once more.
+ * runs from seed 1 (determinism) and ends with a save round trip; seeds 2 and 3 run once more.
  * Menu apps are the real models (packages/menus), driven by the replay's buttons and taps.
  */
 import { readFileSync } from 'node:fs';
@@ -9,13 +9,15 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Id, PackData, ReplayLine } from '@opensinnoh/core';
 import { soundFramesToTicks, type NewGame, type ScriptView } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, runReplay, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { romBuildId, romPacks, romSlice } from '../rom.ts';
 import { InputState } from '../../packages/app/src/input.ts';
 import { runTicks } from '../../packages/app/src/loop.ts';
 import { createApp, MenuText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { MORE_SEEDS, SOAK } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 const dir = join(import.meta.dirname, '../rom-replays');
@@ -232,11 +234,11 @@ describe.skipIf(!romPath)('service replays (OPENSINNOH_NDS_ROM)', () => {
   }, 120_000);
 
   for (const name of SERVICE_REPLAYS) {
-    it(`${name}.replay passes twice from seed 1 with a save round trip, and on seeds 2–3`, async () => {
-      const result = await play(name, 1, true);
+    it(`${name}.replay passes from seed 1 with a save round trip`, async () => {
+      const result = await play(name, 1, SOAK);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
-      for (const seed of [2, 3]) {
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
+      for (const seed of MORE_SEEDS) {
         const r = await play(name, seed, false);
         expect(r.error, `seed ${seed}`).toBeUndefined();
         expect(r.roundTrip, `seed ${seed}`).toBe('identical');

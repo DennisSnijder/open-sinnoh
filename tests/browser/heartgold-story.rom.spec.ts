@@ -7,8 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { hgssSlice } from '../hgss-rom.ts';
+import { runReplay } from './replay.ts';
 import { seedHgssImport } from './seed.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 
@@ -51,6 +52,7 @@ test("HeartGold: hg-cp1 in the app, from the bedroom past Mom, the starter choic
     seed: 1,
     name: 'hg-cp1.replay',
     // At the starter choice: the choice window is drawn over the field, and Platinum's briefcase scene is not.
+    beforeLineAt: ['screenshot'],
     async beforeLine(line) {
       if (choiceChecked || line.action.type !== 'screenshot' || line.action.name !== 'starter-choice') return;
       choiceChecked = true;

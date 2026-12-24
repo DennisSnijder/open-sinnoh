@@ -1,7 +1,8 @@
 /** Native activation must follow the active Bag action and item-use dialog, not a covered row. */
 import { expect, test } from '@playwright/test';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 

@@ -15,6 +15,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { gameDriver, runReplay, saveToJson } from '@opensinnoh/game';
 import { storyGame } from '../integration/checkpoints-anchors.ts';
+import { SOAK } from '../soak.ts';
+import { fastTitle } from './intro.ts';
 import { saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
@@ -137,6 +139,7 @@ test.beforeAll(async ({ browser }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await seedRomImport(page);
+  await fastTitle(page);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });
   // This test guards normal-play battle startup. Prepare its pre-battle save headless; the title,
@@ -158,6 +161,7 @@ test.afterAll(async () => {
 
 for (const speed of [1, 3]) {
   test(`the first rival battle starts in normal play at ${speed}x`, async ({ browserName: _ }, info) => {
+    test.skip(speed === 1 && !SOAK, 'over a minute of real time; 3x gives the battle art a third of the time to load');
     test.setTimeout(600_000);
     errors.length = 0;
     await page.evaluate((s) => localStorage.setItem('lantern-nds:speed', String(s)), speed);

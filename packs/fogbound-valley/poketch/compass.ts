@@ -162,16 +162,26 @@ function needle(px: string[], deg: number): void {
   for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (x * x + y * y <= 5) px[(cy + y) * W + cx + x] = x * x + y * y <= 1 ? 'f' : '1';
 }
 
+/** The face with its needle at each bearing drawn so far: the state changes every tick, the picture seldom. */
+const faces = new Map<number, string>();
+function face(deg: number): string {
+  let data = faces.get(deg);
+  if (data === undefined) {
+    const px = DIAL.slice();
+    needle(px, deg);
+    faces.set(deg, (data = px.join('')));
+  }
+  return data;
+}
+
 export function view(s: State): PoketchModView {
   // The mist makes the needle waver by a point now and then; a spin turns it once around.
   const sway = s.target && s.steps !== null && s.steps > 3 && s.t % 90 >= 80 ? 22.5 : 0;
   const deg = s.spin > 0 ? (s.bearing + (24 - s.spin) * 15) % 360 : s.bearing + sway;
-  const px = DIAL.slice();
-  needle(px, deg);
   const here = s.steps !== null && s.steps <= 1;
   return {
     fill: 4,
-    bitmap: { ...FACE_RECT, scale: 1, data: px.join('') },
+    bitmap: { ...FACE_RECT, scale: 1, data: face(deg) },
     text: [
       { text: s.target ?? 'THE MIST IS SILENT', x: 112, y: 22, align: 'center' },
       { text: s.steps === null ? '' : here ? 'IT IS HERE' : `${s.steps} STEPS`, x: 112, y: 150, align: 'center' },

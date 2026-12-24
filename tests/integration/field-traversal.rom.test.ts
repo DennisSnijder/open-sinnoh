@@ -8,13 +8,15 @@ import { describe, expect, it } from 'vitest';
 import type { Matrix } from '@opensinnoh/contracts';
 import type { Button } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { MapGrid } from '../../packages/world/src/tiles.ts';
 import { walkLines } from '../../tools/replays/path.ts';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 /** Decomp TRAINER_DEFEATED_FLAGS_START. */
 const TRAINER_FLAGS_START = 0x550;
@@ -105,11 +107,11 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('field traversal (OPENSINNOH_ND
   }, 300_000);
 
   for (const file of ['sys-load-heights-bridges', 'sys-load-heights-bike-bridge', 'sys-load-heights-hall-of-origin'])
-    for (const seed of [1, 2, 3])
-      it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+    for (const seed of SEEDS)
+      it(`${file} on seed ${seed}, save round trip`, async () => {
         const game = newGame(seed);
-        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
+        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       }, 300_000);
 });

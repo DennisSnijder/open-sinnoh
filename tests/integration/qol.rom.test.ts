@@ -1,6 +1,6 @@
 /**
  * Quality-of-life replays, headless (OPENSINNOH_NDS_ROM): the party field moves (Dig, Chatter, Softboiled and Milk Drink), the
- * repeat-Repel prompt and the item wheel, each replay twice on seeds 1–3 with a save round trip. The QoL options run as a player sets
+ * repeat-Repel prompt and the item wheel, each replay on the run's seeds (tests/soak.ts) with a save round trip. The QoL options run as a player sets
  * them (`memoryDevice`), and with the contract default (the DS) where that shows the difference.
  */
 import { readFileSync } from 'node:fs';
@@ -8,11 +8,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
 import type { DeviceOptions } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, memoryDevice, runReplay, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, memoryDevice, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -30,14 +32,14 @@ const REPLAYS: [string, Partial<DeviceOptions>][] = [
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Q1: party field moves and the repeat-Repel prompt (OPENSINNOH_NDS_ROM)', () => {
   for (const [name, options] of REPLAYS)
-    for (const seed of [1, 2, 3])
-      it(`${name}: twice on seed ${seed}, save round trip`, async () => {
+    for (const seed of SEEDS)
+      it(`${name} on seed ${seed}, save round trip`, async () => {
         const lines: string[] = [];
         const log = new CountingStubLog((l) => lines.push(l));
         const game = newGame(seed, log, options);
-        const result = await runReplay(gameDriver(game), read(`${name}.replay`), { registries: game.registries, seed, name: `${name}.replay`, resolve, repeat: true });
+        const result = await runReplay(gameDriver(game), read(`${name}.replay`), { registries: game.registries, seed, name: `${name}.replay`, resolve });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         expect(lines.filter((k) => k.includes('field-move') || k.includes('sequence-missing'))).toEqual([]);
       }, 300_000);
 

@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
-import { skipSetup } from './intro.ts';
+import { fastOpening, skipSetup } from './intro.ts';
 import { hold, installPads, NINTENDO, NINTENDO_ID, PAD, PLAYSTATION_ID, press, refuseFileDialog, run, stick, XBOX_ID } from './pad.ts';
 
 test.skip(({ isMobile }) => isMobile, 'pad input does not depend on the viewport');
@@ -306,6 +306,7 @@ test('a pad without a standard layout reaches Options on the guess, and binding 
 
 test('the field: a pad found after load drives it, a second pad takes over, an unplugged one lets go', async ({ page }) => {
   await installPads(page, { count: 2 });
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
   await press(page, PAD.a);
@@ -343,6 +344,7 @@ test('the field: a pad found after load drives it, a second pad takes over, an u
 /** The idle field with the Pokétch, a wall-clock game. */
 async function field(page: Page): Promise<void> {
   await installPads(page);
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 60_000 });
   await press(page, PAD.a);

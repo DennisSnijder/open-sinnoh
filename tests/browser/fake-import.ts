@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import type { ImportMessage } from '../../packages/app/src/import-worker.ts';
+import type { ImportMeta } from '../../packages/app/src/store.ts';
 
 interface Fake {
   request: { name: string; addon: boolean } | null;
@@ -37,14 +38,22 @@ export async function fakeImportWorker(page: Page): Promise<void> {
 /** The imports the page has started, in order. */
 export const fakeImports = (page: Page) => page.evaluate(() => (window as unknown as FakeWindow).fakeImports.map((f) => f.request));
 
+/** Waits until the page has started import `i` (the imports it replaces for being outdated are removed by then). */
+export async function importStarted(page: Page, i: number): Promise<void> {
+  await page.waitForFunction((i) => (window as unknown as FakeWindow).fakeImports[i]?.onmessage, i);
+}
+
 /** Import `i` sends a message. */
 export async function sendImport(page: Page, i: number, m: ImportMessage): Promise<void> {
-  await page.waitForFunction((i) => (window as unknown as FakeWindow).fakeImports[i]?.onmessage, i);
+  await importStarted(page, i);
   await page.evaluate(([i, m]) => (window as unknown as FakeWindow).fakeImports[i as number]!.onmessage!({ data: m as ImportMessage }), [i, m] as const);
 }
 
 /** Import `i` is at `done` of `total`. */
 export const importProgress = (page: Page, i: number, stage: string, done: number, total: number) => sendImport(page, i, { type: 'progress', stage, done, total });
+
+/** Import `i` finishes with `meta`, the row of an import the spec has stored. */
+export const importDoneAs = (page: Page, i: number, meta: ImportMeta): Promise<void> => sendImport(page, i, { type: 'done', ms: 14_000, meta });
 
 /** Import `i` finishes (a base game, or the HeartGold add-on). Nothing is stored: the meta names no stored files. */
 export function importDone(page: Page, i: number, addon = false): Promise<void> {

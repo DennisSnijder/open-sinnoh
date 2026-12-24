@@ -5,7 +5,7 @@
  * - `j1-trip`: a post-game trainer talks to the Canalave sailor, sails to New Bark, takes Elm's partner, walks Route 29
  *   by morning and by night (the species follow the period), meets Cherrygrove's guide, heals at the Center, buys at the
  *   mart (Johto's stock for no Johto badge), beats Route 30's three trainers at the band, is turned back at the open
- *   part's edge and sails home; twice on seeds 1–3, with save round trips. The battles' levels and music are probed.
+ *   part's edge and sails home; on the run's seeds (tests/soak.ts), with save round trips. The battles' levels and music are probed.
  * - `j1-blackout`: a blackout on Route 30 returns to Cherrygrove's Pokémon Center.
  * - The stubs met on the way are exactly `STUBS`.
  * - Every J1 zone loads; every person and sign there runs to its end (no throw, no stuck scene).
@@ -14,11 +14,13 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PackError, type Id, type PackData } from '@opensinnoh/core';
-import { gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
+import { gameDriver, loadGamePacks, PackMismatchError } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { levelledTrainer } from '@opensinnoh/contracts';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
-import { johtoGame, johtoPacks, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
+import { expectJohtoStubs, johtoGame, johtoPacks, playedTo, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
+import { SEEDS } from '../soak.ts';
 
 /**
  * The stubs on J1's path (docs/research/johto-expansion.md, J1 as built), each a HeartGold command logged once and
@@ -45,17 +47,17 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
 
   const newGame = johtoGame;
 
-  for (const seed of [1, 2, 3])
-    it(`j1-trip: twice on seed ${seed}, with save round trips`, async () => {
-      const { game, result, battles, started } = await playJohto('j1-trip.replay', seed, true);
+  for (const seed of SEEDS)
+    it(`j1-trip on seed ${seed}, with save round trips`, async () => {
+      const { game, result, battles, started } = await playJohto('j1-trip.replay', seed);
       console.log(`j1-trip seed ${seed}: ${result.ticks} ticks, ${result.assertions} asserts; stubs ${game.log.report().map((s) => `${s.key}×${s.count}`).join(', ')}; battles ${JSON.stringify(battles.map((b) => b.levels))}`);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
-      expect(game.log.report().map((s) => s.key).sort()).toEqual(STUBS);
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
+      expectJohtoStubs(game, STUBS, STUBS);
       // Elm's partner, at the band of no Johto badge (45).
       expect(game.state.party.find((m) => m.species === 'platinum:SPECIES_CYNDAQUIL')?.level).toBe(45);
       // Wild Pokémon 5 below the band and up (Route 29's slots are Lv. 2–4: 40–42); Route 30's trainers' best at 45.
-      // The probe saw each run's five battles (the replay runs twice): Sentret by morning, Hoothoot at night.
+      // The probe saw the run's five battles: Sentret by morning, Hoothoot at night.
       expect(battles.slice(0, 5).map((b) => b.species[0])).toEqual(['platinum:SPECIES_SENTRET', 'platinum:SPECIES_HOOTHOOT', 'platinum:SPECIES_RATTATA', 'platinum:SPECIES_PIDGEY', 'platinum:SPECIES_CATERPIE']);
       const levels = battles.slice(0, 5).map((b) => Math.max(...b.levels));
       expect(levels.slice(0, 2).every((l) => l >= 40 && l <= 42)).toBe(true);
@@ -67,11 +69,11 @@ describe.skipIf(!JOHTO_ROMS)('Johto J1: the trip to New Bark and Cherrygrove (OP
       for (const seq of ['hgss:SEQ_GS_VS_NORAPOKE', 'hgss:SEQ_GS_VS_TRAINER', 'hgss:SEQ_GS_EYE_J_SHOUNEN', 'hgss:SEQ_GS_T_WAKABA', 'hgss:SEQ_GS_R_1_29', 'hgss:SEQ_GS_C_YOSHINO']) expect(started, seq).toContain(seq);
     }, 600_000);
 
-  for (const seed of [1, 2, 3])
+  for (const seed of SEEDS)
     it(`j1-blackout: a blackout on Route 30 returns to Cherrygrove's Pokémon Center, seed ${seed}`, async () => {
-      const { game, result } = await playJohto('j1-blackout.replay', seed, true);
+      const { game, result } = await playJohto('j1-blackout.replay', seed);
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(game.log.report().map((s) => s.key).sort()).toEqual(BLACKOUT_STUBS);
       expect(game.state.party[0]!.hp).toBe(game.state.party[0]!.stats.hp);
     }, 300_000);

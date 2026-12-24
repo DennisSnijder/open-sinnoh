@@ -7,10 +7,11 @@ import { describe, expect, it } from 'vitest';
 import type { GameState } from '@opensinnoh/contracts';
 import { ROM } from '../rom.ts';
 import { chainAnchor, storyGame } from './checkpoints-anchors.ts';
+import { SEEDS } from '../soak.ts';
 
 describe.skipIf(!ROM)('roamers on CONTINUE (OPENSINNOH_NDS_ROM)', () => {
   it('a load gives back the saved roamers; the title’s CONTINUE then moves Mesprit to another route', async () => {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of SEEDS) {
       const save = await chainAnchor('m6-mesprit-roam.replay', seed);
       const saved = (JSON.parse(save) as { state: GameState }).state;
       expect(saved.roamers.slots[0]?.species).toBe('platinum:SPECIES_MESPRIT');

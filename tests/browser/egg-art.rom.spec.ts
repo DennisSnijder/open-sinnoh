@@ -1,8 +1,9 @@
 /** Egg pictures must not reveal the hatchling in the summary or PC preview. ROM bytes stay local. */
 import { expect, test, type Page, type BrowserContext } from '@playwright/test';
 import type { Id } from '@opensinnoh/core';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romFullFiles, romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 

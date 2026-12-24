@@ -2,9 +2,11 @@
  * Runs a frontier `sys-` replay once (seed 1) and samples the frontier scene after every tick: the scene effects'
  * ROM tests (frontier-effects.rom.test.ts, frontier-particles.rom.test.ts) check what the scenes drew.
  */
+import { copyPlain } from '@opensinnoh/core';
 import { expect } from 'vitest';
 import type { FrontierView } from '@opensinnoh/contracts';
-import { createGame, CountingStubLog, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { createGame, CountingStubLog, gameDriver, type Game } from '@opensinnoh/game';
+import { runReplay } from '../replay.ts';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
@@ -31,7 +33,7 @@ export async function sampleFrontier(file: string): Promise<Sampled> {
     tick();
     const v = game.scripts.view().frontier;
     if (!v) return;
-    views.push(structuredClone(v));
+    views.push(copyPlain(v));
     bgm.push(game.sound.currentBgm());
   };
   const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed: 1, repeat: false });

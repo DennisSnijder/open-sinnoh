@@ -1,6 +1,6 @@
 /**
  * On the real ROM (OPENSINNOH_NDS_ROM): static and legendary battles and the roamers.
- * - `sys-static-drifloon`, `sys-static-lake-trio` and `sys-static-azelf-early` (constructed starts): headless twice on seeds 1–3, with a save
+ * - `sys-static-drifloon`, `sys-static-lake-trio` and `sys-static-azelf-early` (constructed starts): headless on the run's seeds (tests/soak.ts), with a save
  *   round trip.
  * - Mesprit roams: from the lake trio's end, Mesprit put on Route 201 (a constructed save; Repel keeps the other
  *   wild Pokémon away) is met in the grass as a roamer battle; it flees after the player's move, keeps its HP and
@@ -16,12 +16,14 @@ import { dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseIR, type Id, type PackData } from '@opensinnoh/core';
 import type { GameState } from '@opensinnoh/contracts';
-import { advanceText, battleAuto, battleCatch, CountingStubLog, createGame, gameDriver, runReplay, runUntil, untilTarget, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { advanceText, battleAuto, battleCatch, CountingStubLog, createGame, gameDriver, runUntil, untilTarget, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const resolve: ReplayResolver = (file, base) => {
@@ -40,12 +42,12 @@ describe.skipIf(!ROM)('static and legendary battles, roamers (OPENSINNOH_NDS_ROM
     createGame({ packs, createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
 
   for (const file of ['sys-static-drifloon.replay', 'sys-static-lake-trio.replay', 'sys-static-azelf-early.replay']) {
-    for (const seed of [1, 2, 3]) {
-      it(`${file} passes twice from seed ${seed} and round-trips its save`, async () => {
+    for (const seed of SEEDS) {
+      it(`${file} passes from seed ${seed} and round-trips its save`, async () => {
         const game = newGame(seed);
         const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, resolve });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       }, 600_000);
     }
   }

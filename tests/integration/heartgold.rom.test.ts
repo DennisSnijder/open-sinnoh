@@ -10,7 +10,7 @@ import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { importHeartGold } from '@opensinnoh/importer';
-import { HGSS_ROM, hgssSlice } from '../hgss-rom.ts';
+import { HGSS_ROM, hgssSlice, keptHgssImport } from '../hgss-rom.ts';
 
 describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
   it('imports every map header with its matrix, chunks, area, camera, sprites and music, and every reference resolves', () => {
@@ -43,10 +43,13 @@ describe.skipIf(!HGSS_ROM)('HeartGold H1 (OPENSINNOH_HGSS_ROM)', () => {
   });
 
   it('the full import: every model, texture set, sprite atlas, font and sound a record names is a file of the import', async () => {
-    const { pack, assets, report } = await importHeartGold(new Uint8Array(readFileSync(HGSS_ROM!)), () => {}, {});
+    const { pack, files, report } = await keptHgssImport('files', async () => {
+      const { pack, assets, report } = await importHeartGold(new Uint8Array(readFileSync(HGSS_ROM!)), () => {}, {});
+      return { pack, files: new Map([...assets].map(([name, bytes]) => [name, bytes.length])), report };
+    });
     const game = loadGamePacks([pack]);
-    expect(checkReferences(game, (ref) => assets.has(ref.slice(ref.indexOf(':') + 1)) || assets.has(`${ref.slice(ref.indexOf(':') + 1)}/index.json`)).filter((d) => d.severity === 'error')).toEqual([]);
-    console.log(`HeartGold full import: ${assets.size} files, ${[...assets.values()].reduce((n, b) => n + b.length, 0)} bytes; ${JSON.stringify(report.counts)}`);
+    expect(checkReferences(game, (ref) => files.has(ref.slice(ref.indexOf(':') + 1)) || files.has(`${ref.slice(ref.indexOf(':') + 1)}/index.json`)).filter((d) => d.severity === 'error')).toEqual([]);
+    console.log(`HeartGold full import: ${files.size} files, ${[...files.values()].reduce((n, b) => n + b, 0)} bytes; ${JSON.stringify(report.counts)}`);
   }, 120_000);
 
   it('the start menu opens: the menus find every message they check in the heartgold namespace', () => {

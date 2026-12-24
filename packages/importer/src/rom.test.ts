@@ -6,6 +6,7 @@ import { importPlatinum, type ImportReport } from './platinum.ts';
 import { decodeImage } from './ui2d/index.ts';
 import { romBuildOfHeader } from './layout.ts';
 import { keyboardPages } from '@opensinnoh/services';
+import { keptImport } from '../../../tests/rom.ts';
 
 it('rejects ROMs it does not support, with the hash it saw', async () => {
   await expect(importPlatinum(new Uint8Array([1, 2, 3]))).rejects.toThrow(/Unsupported ROM: SHA1 7037807198c22a7d2b0807371d763779a84fdfcf.*Platinum \(US, rev 0\)/);
@@ -14,7 +15,7 @@ it('rejects ROMs it does not support, with the hash it saw', async () => {
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
 describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
-  const stages = new Set<string>();
+  let stages: Set<string>;
   let pack: PackData;
   let report: ImportReport;
   let assets: Map<string, Uint8Array>;
@@ -23,7 +24,10 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
   beforeAll(async () => {
     const rom = new Uint8Array(readFileSync(romPath as string));
     language = { en: 2, de: 5 }[romBuildOfHeader(rom).rom.language];
-    ({ pack, report, assets } = await importPlatinum(rom, (s) => stages.add(s), { names: { player: 'Ari', rival: 'Bo' }, gender: 'female' }));
+    ({ pack, report, assets, stages } = await keptImport('named', async () => {
+      const seen = new Set<string>();
+      return { ...(await importPlatinum(rom, (s) => seen.add(s), { names: { player: 'Ari', rival: 'Bo' }, gender: 'female' })), stages: seen };
+    }));
   });
   const reg = <T>(name: string) => new Map(((pack.registries[name] ?? []) as unknown as (T & { id: Id })[]).map((r) => [r.id, r]));
   const zone = (name: string) => {

@@ -1,6 +1,7 @@
 /** The slice used by story replays must retain the same lift metadata as the full import. */
 import { describe, expect, it } from 'vitest';
-import { CountingStubLog, createGame, gameDriver, runReplay } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver } from '@opensinnoh/game';
+import { runReplay } from '../replay.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romPacks, romSlice } from '../rom.ts';

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { DEMO_PACK_DIR } from '../../tools/demo-pack.ts';
-import { press, skipSetup, TitleScreens } from './intro.ts';
+import { fastTitle, press, skipSetup, TitleScreens } from './intro.ts';
 import { hasSave, saveGame } from './save.ts';
 import { settle } from './settle.ts';
 
@@ -55,6 +55,7 @@ test('the ROM page plays the demo: new game, the field, a save, a reload and CON
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/');
   const play = page.getByRole('button', { name: 'Play the demo' });
   await expect(play).toBeVisible();
@@ -103,7 +104,7 @@ test('the ROM page plays the demo: new game, the field, a save, a reload and CON
         if (await page.evaluate(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true)) await press(page, 'KeyZ');
         return false;
       },
-      { timeout: 30_000 },
+      { timeout: 30_000, intervals: [50] },
     )
     .toBe(true);
   await saveGame(page, `main:${DEMO_ID}`);
@@ -126,6 +127,7 @@ test('the ROM page plays the demo: new game, the field, a save, a reload and CON
 test("the demo never offers the imported game's save, nor the imported game the demo's", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'storage only: one project');
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/');
   await seedSave(page, 'main', 'Kai');
   await seedSave(page, `main:${DEMO_ID}`, 'Moa');

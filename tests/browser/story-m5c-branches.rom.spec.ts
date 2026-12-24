@@ -1,8 +1,8 @@
 /** Story-played Cyrus loss and Giratina outcomes, from CP15's prefix anchors on desktop and phone. */
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { runReplay } from '@opensinnoh/game';
 import { anchoredText, branchParent } from '../integration/checkpoints-anchors.ts';
+import { runReplay } from './replay.ts';
 import { openChunk } from './story-seed.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');

@@ -4,7 +4,7 @@
  * 26). Its needle seeks what the quest needs next in each zone: Corwin's lost notebook, then the cave; the nearest
  * carving not yet copied, then the Hollow's north door; the Fogwood's true path turn by turn, then the glade (or back
  * to the Hollow for a missing verse), then the lake; the next shrine stone; the jetty, then the waiting dragon; the
- * way out; the elder. The elder takes it back in the epilogue, its saved state with it. Replays run twice from one
+ * way out; the elder. The elder takes it back in the epilogue, its saved state with it. Replays run from one
  * seed with a save round trip.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -12,7 +12,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readPackFolder, type PackData } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { createGame, gameDriver, runReplay } from '@opensinnoh/game';
+import { createGame, gameDriver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -50,7 +51,7 @@ warp ${zone.includes(':') ? zone : `${MOD}:${zone}`} ${x} ${z} up
 until idle`;
 const verses = ['DUSK', 'NOON', 'DAWN'].map((v) => `set flag ${MOD}:FLAG_VERSE_${v} true`);
 
-// Each walks a whole area twice over (the replay and its round trip): over the usual minute on a busy machine.
+// Each walks a whole area (the replay and its round trip): over the usual minute on a busy machine.
 describe.skipIf(!romPath)('the Mist Compass (OPENSINNOH_NDS_ROM)', { timeout: 180_000 }, () => {
   let base: PackData;
   const modDir = join(import.meta.dirname, `../../packs/${MOD}`);
@@ -78,7 +79,7 @@ describe.skipIf(!romPath)('the Mist Compass (OPENSINNOH_NDS_ROM)', { timeout: 18
     await g.loadModCode();
     const result = await runReplay(gameDriver(g), replay, { registries: g.registries, seed: 1 });
     expect(result.error).toBeUndefined();
-    expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+    expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     return g;
   };
 

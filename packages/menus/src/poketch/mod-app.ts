@@ -8,25 +8,40 @@
  * (`PoketchState.appsOff`, 0.55.0: saved, the same on every run; the host tells the player), and the LCD says so.
  */
 import { RECORD_STEPS, type Id, type JsonValue } from '@opensinnoh/core';
-import { POKETCH_APP_STATE_CHARS, type PoketchAppRecord, type PoketchModCode, type PoketchModHost, type PoketchModInput, type PoketchModView, type PoketchRect } from '@opensinnoh/contracts';
+import { POKETCH_APP_STATE_CHARS, type Flag, type PoketchAppRecord, type PoketchModCode, type PoketchModHost, type PoketchModInput, type PoketchModView, type PoketchRect, type Registries, type Var } from '@opensinnoh/contracts';
 import { layers, type AppCtx, type AppLayers, type AppTick, type PoketchApp } from './common.ts';
 
 const namespaceOf = (id: string) => id.slice(0, id.indexOf(':'));
+
+const ownRecords = new WeakMap<Registries, Map<string, { flags: Flag[]; vars: Var[] }>>();
+
+/** The flags and vars in a mod's namespace, listed once: a base game has thousands of others, and this is read every tick. */
+function own(registries: Registries, ns: string): { flags: Flag[]; vars: Var[] } {
+  let mods = ownRecords.get(registries);
+  if (!mods) ownRecords.set(registries, (mods = new Map()));
+  let records = mods.get(ns);
+  if (!records) {
+    const mine = (r: { id: Id }) => namespaceOf(r.id) === ns;
+    mods.set(ns, (records = { flags: [...registries.flags.values()].filter(mine), vars: [...registries.vars.values()].filter(mine) }));
+  }
+  return records;
+}
 
 /** The mod's own flags, vars and objects in the current zone, and the rest of the snapshot (`PoketchModInput`). */
 export function modInput(ctx: AppCtx, app: PoketchAppRecord, tick: AppTick): PoketchModInput {
   const { state, registries } = ctx.deps;
   const ns = namespaceOf(app.id);
+  const mine = own(registries, ns);
   const flag = (id: Id) => state.flags[id] ?? registries.flags.get(id)?.initial ?? false;
   const flags: Record<string, boolean> = {};
-  for (const f of registries.flags.values()) if (namespaceOf(f.id) === ns) flags[f.id] = flag(f.id);
+  for (const f of mine.flags) flags[f.id] = flag(f.id);
   const vars: Record<string, number> = {};
-  for (const v of registries.vars.values()) if (namespaceOf(v.id) === ns) vars[v.id] = state.vars[v.id] ?? v.initial;
+  for (const v of mine.vars) vars[v.id] = state.vars[v.id] ?? v.initial;
   const zone = registries.zones.get(state.player.zone);
   if (!zone) throw new Error(`Pokétch: the player's zone ${state.player.zone} is not loaded`);
-  const own = namespaceOf(zone.id) === ns;
+  const ownZone = namespaceOf(zone.id) === ns;
   const objects = zone.events.objects
-    .filter((o) => own || (o.label !== undefined && namespaceOf(o.label) === ns))
+    .filter((o) => ownZone || (o.label !== undefined && namespaceOf(o.label) === ns))
     .map((o) => {
       const live = state.objects.find((s) => s.zone === zone.id && s.localId === o.localId && !s.cloneOf);
       return { localId: o.localId, x: live?.x ?? o.x, z: live?.z ?? o.z, shown: !(o.hideFlag && flag(o.hideFlag)) };

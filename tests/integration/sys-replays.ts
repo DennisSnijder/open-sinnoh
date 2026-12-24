@@ -1,6 +1,6 @@
 /**
  * Systems replays, headless (OPENSINNOH_NDS_ROM). Each replay that is not
- * pending runs twice from seed 1 with a save round trip, then on seeds 2 and 3, with its exact wild
+ * pending runs from seed 1 with a save round trip, then on seeds 2 and 3, with its exact wild
  * battle count per seed. A pending replay (tests/rom-replays/sys-replays.ts) is skipped with the
  * features it waits for; this file fails when a pending replay already passes or when a feature it waits
  * for is already implemented, so the list stays honest.
@@ -12,11 +12,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData, ReplayLine } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { romPacks, romSlice } from '../rom.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { NEEDS, SYS_REPLAYS, readReplay, resolveReplay, type ProbeContext } from '../rom-replays/sys-replays.ts';
+import { anchoredDriver, anchoredText, chainAnchor } from './checkpoints-anchors.ts';
+import { MORE_SEEDS, SEEDS, SOAK } from '../soak.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
 
@@ -85,12 +88,15 @@ export function describeSystemReplays(group: number): void {
       return driver;
     };
 
-    const play = (file: string, seed: number, repeat: boolean, extra = '') => {
+    const play = async (file: string, seed: number, repeat: boolean, extra = '') => {
       const game = newGame(seed);
       const beforeLine = (line: ReplayLine) => {
         if (line.action.type === 'screenshot') SCREENSHOT_CHECKS[line.action.name]?.(game);
       };
-      return runReplay(fieldDriver(game), readReplay(file) + extra, { registries: game.registries, seed, name: file, resolve: resolveReplay, repeat, beforeLine });
+      // Rock Smash goes on from CP4's end: the soak plays the way there and counts its battles too.
+      const from = file === 'sys-rock-smash.replay' && !SOAK ? 'cp4.replay' : null;
+      const driver = from ? anchoredDriver(fieldDriver(game), await chainAnchor(from, seed)) : fieldDriver(game);
+      return runReplay(driver, (from ? anchoredText(file, from) : readReplay(file)) + (from ? '' : extra), { registries: game.registries, seed, name: file, resolve: resolveReplay, repeat, beforeLine });
     };
 
     const probes: ProbeContext = {
@@ -101,24 +107,23 @@ export function describeSystemReplays(group: number): void {
       },
     };
 
-    // Rock Smash keeps the full CP4 prefix and its cumulative wild-battle counts.
-    // The other independent scenarios are distributed over four files.
+    // The independent scenarios are distributed over four files.
     for (const r of SYS_REPLAYS.filter((r, i) => (r.file === 'sys-rock-smash.replay' ? 0 : 1 + i % 4) === group)) {
       const waits = (r.pending ?? []).map((k) => `${NEEDS[k].area}: ${NEEDS[k].what}`);
-      it.skipIf(waits.length > 0)(`${r.file}${waits.length ? ` (pending: ${waits.join('; ')})` : ''} passes twice from seed 1 with a round trip, and on seeds 2–3`, async () => {
+      it.skipIf(waits.length > 0)(`${r.file}${waits.length ? ` (pending: ${waits.join('; ')})` : ''} passes from seed 1 with a round trip`, async () => {
         if (r.wild === 'record') {
           const counts: number[] = [];
-          for (const seed of [1, 2, 3]) {
+          for (const seed of SEEDS) {
             const result = await play(r.file, seed, false, '\n+0 assert battles wild 999999\n');
             counts.push(Number(/got (\d+)/.exec(result.error ?? '')?.[1]));
           }
           throw new Error(`${r.file}: record its wild battle counts per seed in sys-replays.ts: wild: [${counts.join(', ')}]`);
         }
         const wild = (seed: number) => (r.wild ? `\n+0 assert battles wild ${r.wild[seed - 1]}\n` : '');
-        const first = await play(r.file, 1, true, wild(1));
+        const first = await play(r.file, 1, SOAK, wild(1));
         expect(first.error).toBeUndefined();
-        expect(first).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
-        for (const seed of [2, 3]) {
+        expect(first).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
+        for (const seed of MORE_SEEDS) {
           const result = await play(r.file, seed, false, wild(seed));
           expect(result.error, `seed ${seed}`).toBeUndefined();
         }

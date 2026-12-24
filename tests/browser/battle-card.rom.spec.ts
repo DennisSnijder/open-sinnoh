@@ -13,8 +13,9 @@ import { expect, test, type BrowserContext, type CDPSession, type Page } from '@
 import type { ReplayLine } from '@opensinnoh/core';
 import type { BattlePrompt, BattleView, Registries } from '@opensinnoh/contracts';
 import { BattleText, pages } from '@opensinnoh/battle';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 
@@ -171,6 +172,7 @@ test('the card fits every viewport: commands, moves, forget-a-move, YES/NO', asy
     name: 'battle-card.replay',
     seed: 1,
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line: ReplayLine) {
       if (line.action.type !== 'screenshot') return;
       await page.evaluate(() => {

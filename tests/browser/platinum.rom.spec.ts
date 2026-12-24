@@ -11,10 +11,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import type { GameSnapshot, GameState, Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay, type ReplayDriver } from '@opensinnoh/game';
+import { loadGamePacks, type ReplayDriver } from '@opensinnoh/game';
 import { romSha1, romSlice } from '../rom.ts';
 import { anchoredDriver, chainAnchor } from '../integration/checkpoints-anchors.ts';
+import { SOAK } from '../soak.ts';
 import { fromChainAnchor } from './replay-anchor.ts';
+import { runReplay } from './replay.ts';
 import { settle } from './settle.ts';
 import { plainText } from '../../packages/app/src/ui/strings.ts';
 import { mainCanvasStats, pageDriver, REPO_ROOT, waitForScene } from '../../packages/cli/src/browser.ts';
@@ -938,6 +940,7 @@ test('sprite depth: rails and counters in front of a character cover it; the map
 test('perf: walking Twinleaf → Route 201 → Sandgem at real-time pace (frame time, memory, chunk pop-in)', async () => {
   const info = test.info();
   test.skip(info.project.name !== 'desktop', 'measured once, at 1280×720');
+  test.skip(!SOAK, 'half a minute of real time to measure frames: the soak, on a machine that does nothing else');
   test.setTimeout(300_000);
   const openingEnd = await loadOpening();
   await loadAt(openingEnd, 'platinum:MAP_HEADER_TWINLEAF_TOWN', 108, 890, 'up');

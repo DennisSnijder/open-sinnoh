@@ -11,12 +11,13 @@
  * Screenshots go to test-artifacts/qol (gitignored: ROM content, never commit).
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import type { Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { mainCanvasStats, pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { runReplay } from './replay.ts';
 import { saveSlot } from './save.ts';
 import { seedHgssAddon, seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';

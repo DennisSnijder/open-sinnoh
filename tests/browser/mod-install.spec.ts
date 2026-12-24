@@ -9,6 +9,7 @@ import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
 import { openOptionsData, saveGame } from './save.ts';
+import { fastOpening } from './intro.ts';
 
 const SHOTS = process.env.OPENSINNOH_MOD_SHOTS ?? 'test-artifacts/mod-install';
 const data = (page: Page) => page.locator('[data-screen="options"]');
@@ -29,6 +30,7 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   await page.keyboard.press('z');
@@ -53,8 +55,7 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await row.locator('.options-label').click();
   // While it types, the box holds the whole text for screen readers beside the typed part: contained, not equal.
   await expect(data(page).locator('.options-desc')).toContainText('1.2.0 by The OpenSinnoh tests, installed. The helper in the room as a 3D character, and a new table.');
-  await page.waitForTimeout(3000); // typed at the Text speed
-  await expect(data(page).locator('.options-desc')).toHaveText(/\.$/);
+  await expect(data(page).locator('.options-desc')).toHaveText(/a new table\..*a new table\.$/, { timeout: 20_000 }); // typed at the Text speed
   await page.screenshot({ path: `${SHOTS}/data-installed-${test.info().project.name}.png` });
 
   // The row's A opens its sheet: TURN ON and REMOVE, the cursor on the first. The d-pad moves it; B closes the sheet.
