@@ -109,6 +109,15 @@ async function transition(name: string, parts: ('player' | 'hole')[]) {
 async function windows(root: string, name: string) {
   await page.waitForSelector(`${root} .window.rom-frame`, { timeout: 20_000 });
   expect(await page.locator(`${root} .window.rom-frame`).count(), name).toBeGreaterThan(0);
+  // Its text is the Underground's white with the mauve shadow, on the dark frame.
+  const colours = await page.evaluate((sel) => {
+    const src = document.querySelector(sel) as HTMLCanvasElement;
+    const px = src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
+    const found = new Set<string>();
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3]) found.add([px[i], px[i + 1], px[i + 2]].join());
+    return [...found].sort();
+  }, `${root} .window :is(.px, .px-flow) canvas`);
+  expect(colours, `${name}: text colours`).toEqual(['173,156,189', '255,255,255']);
 }
 
 const CHECKS: Record<string, (name: string) => Promise<void>> = {

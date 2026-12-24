@@ -502,11 +502,13 @@ export interface NineSliceArt {
  * The ROM's window frames for the field boxes (0.20.0): `message` is the message box frame the FRAME option
  * picks (decomp Window_DrawMessageBoxWithScrollCursor, `windows/message_box_NN`), `window` the standard
  * field frame of menus and the yes/no box (Window_DrawStandardFrame, `windows/standard_field`). Absent
- * when the base pack has no frames (the fixture): original drawn borders.
+ * when the base pack has no frames (the fixture): original drawn borders. `ink` (0.73.0): the cursors' and
+ * the waiting arrow's colour on frames that are not light (the Underground's), else dark.
  */
 export interface OverlayFrames {
   message: NineSliceArt;
   window: NineSliceArt;
+  ink?: string;
 }
 
 /**

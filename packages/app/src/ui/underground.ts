@@ -2,7 +2,8 @@
  * The Underground's screens (contracts `MiningView`, `UndergroundMenuView`, `UndergroundVendorView`; packages/menus owns
  * their state and timing):
  * - the Underground's menu and the vendors' shops: DS windows over the field at their decomp tiles (menus.c, vendors.c
- *   Window_Add), in the Underground's frame (`windows/standard_underground`);
+ *   Window_Add). Every window and message here is in the Underground's own frames and text colours, light on purple
+ *   (`windows/standard_underground`, `windows/message_box_underground`; the FRAME option does not count);
  * - the mining game: the wall bulging prompt over the field, then one 256×192 DS screen on a canvas (mining.c): the
  *   interface with its crack, the side buttons, the buried objects (their shine's palette), the dirt, the tools'
  *   sprites and the crack's end, shaken and faded as the view says; the message box over it. The stylus is the pointer
@@ -13,7 +14,7 @@
  */
 import type { MiningView, Ui2dSheet, UndergroundBaseView, UndergroundMenuView, UndergroundPcView, UndergroundTrapView, UndergroundVendorView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { messageBox, stop, type DrawContext } from './apps.ts';
+import { messageBox, startCursor, startIcon, stop, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.ts';
 import { el } from './core.ts';
@@ -28,14 +29,34 @@ const H = DS_HEIGHT;
 const CELL = 16;
 const TOP = 32;
 const BUTTONS = { hammer: [26, 6], pickaxe: [26, 15] } as const;
-/** The underground text printer's window (2, 19, 27, 4) and YES/NO (sYesNoWindowTemplate: 25, 13). */
-const MESSAGE_TILES = [1, 18, 30, 6] as const;
+/** The Underground's text printer's window (2, 19, 27, 4) and YES/NO (sYesNoWindowTemplate: 25, 13), with their frames. */
+const MESSAGE_TILES = [0, 18, 32, 6] as const;
 const YES_NO_TILES = [24, 12, 8, 6] as const;
+/** The records and CHECK FLAGS (records.c: 4, 2, 24, 19). */
+const RECORDS_TILES = [3, 1, 26, 21] as const;
 
-/** The Underground's own window frame (STANDARD_WINDOW_UNDERGROUND), else the field's. */
+const FRAME = 'windows/standard_underground';
+const MESSAGE_FRAME = 'windows/message_box_underground';
+
+/** The Underground's text and message box: `d` with its colours as the default palette, and `root` with them for the cursors. */
+function ugContext(d: DrawContext, root: HTMLElement): DrawContext {
+  const colors = d.art.sheet(FRAME)?.textColors?.[0];
+  if (!colors) return d;
+  root.classList.add('ug-rom');
+  root.style.setProperty('--cursor', colors.fg);
+  const ink = [colors.fg, colors.shadow] as const;
+  return { ...d, messageFrame: MESSAGE_FRAME, text: (s, palette = ink, className, k) => d.text(s, palette, className, k), flow: (s, lines, palette = ink, k) => d.flow(s, lines, palette, k) };
+}
+
+/** A board over the field and its context. */
+function ugBoard(wide: DrawContext, className: string): { root: HTMLElement; d: DrawContext } {
+  const root = board(`mart mart-board ug-board ${className}`);
+  return { root, d: ugContext(boardContext(wide), root) };
+}
+
 function ugFramed(d: DrawContext, className: string, ...children: Node[]): HTMLElement {
   const w = el('section', `window ${className}`, ...children);
-  if (!d.art.frame(w, 'windows/standard_underground')) d.art.frame(w, 'windows/standard_field');
+  d.art.frame(w, FRAME);
   return w;
 }
 
@@ -45,6 +66,24 @@ function yesNo(d: DrawContext, v: { yes: string; no: string; cursor: 0 | 1 }): H
 
 function message(d: DrawContext, m: { text: string; waiting: boolean }): HTMLElement {
   return atTiles(messageBox(d, m.text, m.waiting), ...MESSAGE_TILES);
+}
+
+/** An item's description: the text printer's box, printed at once (UndergroundTextPrinter_PrintTextInstant). */
+function description(d: DrawContext, text: string): HTMLElement {
+  const box = messageBox(d, text, false);
+  box.classList.add('ug-description');
+  return atTiles(box, ...MESSAGE_TILES);
+}
+
+/** The Underground's menu (UndergroundMenu_InitStartMenu): three tile rows an entry, its icons and cursor sprite as the start menu's. */
+function startMenu(d: DrawContext, entries: { label: string }[], cursor: number): HTMLElement {
+  const rom = !!d.art.sheet('underground/menu_icons');
+  const rows = entries.map((e, i) => {
+    const b = stop(d, `entry:${i}`, rom ? [startIcon(d, 'underground/menu_icons', i, i === cursor), d.text(e.label)] : [d.text(e.label)], rom ? 'start-entry' : 'menu-entry', i === cursor);
+    if (rom && i === cursor) b.prepend(startCursor(d, 'underground/menu_cursor'));
+    return b;
+  });
+  return atTiles(ugFramed(d, 'ug-start', el('div', `start-list${rom ? ' rom' : ''}`, ...rows)), 19, 0, 13, 2 + entries.length * 3);
 }
 
 /** A list window: six rows from `top`, CLOSE last (taps `row:<i>`, `close`). */
@@ -61,26 +100,29 @@ function listWindow(d: DrawContext, l: { rows: { name: string; right: string | n
 
 /** UndergroundMenu_* (menus.c): the start menu (20, 1, 11 × 21), a list (19, 3, 12 × 12), the item menu, the records. */
 export function undergroundMenu(wide: DrawContext, v: UndergroundMenuView): HTMLElement {
-  const d = boardContext(wide);
-  const root = board('mart mart-board ug-board ug-menu');
-  if (v.entries) root.append(atTiles(ugFramed(d, 'mart-menu ug-start', ...v.entries.map((e, i) => stop(d, `entry:${i}`, [d.text(e.label)], 'menu-entry', v.cursor === i))), 20, 1, 11, 2 + v.entries.length * 2));
-  if (v.list) root.append(listWindow(d, v.list, [18, 1, 14, 2 + v.list.visible * 2], 'ug-items'));
-  if (v.menu) root.append(atTiles(ugFramed(d, 'mart-menu ug-item-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', v.menu!.cursor === i))), 21, 9, 11, 2 + v.menu.entries.length * 2));
+  const { root, d } = ugBoard(wide, 'ug-menu');
+  if (v.entries) root.append(startMenu(d, v.entries, v.cursor));
+  if (v.list) root.append(listWindow(d, v.list, [18, 2, 14, 2 + v.list.visible * 2], 'ug-items'));
+  if (v.menu) {
+    // UndergroundMenu_InitItemSelectedMenu: 6 tiles wide, 11 for a treasure's (its PUT IN BAG), from tile row 11 (a good's two entries 13).
+    const { entries, cursor } = v.menu;
+    const width = Math.max(...entries.map((e) => d.measure(e.label))) + 8 > 48 ? 11 : 6;
+    root.append(atTiles(ugFramed(d, 'mart-menu ug-item-menu', ...entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', cursor === i))), 30 - width, 16 - entries.length * 2, width + 2, 2 + entries.length * 2));
+  }
   if (v.records) {
     const rows = v.records.rows.map((r) => el('div', 'ug-record', d.text(r.label), el('span', 'ug-record-value', d.text(r.value))));
     const w = stop(d, 'back', [el('div', 'ug-record-title', d.text(v.records.title)), ...rows], 'ug-records', false);
-    root.append(atTiles(ugFramed(d, 'ug-records-window', w), 2, 1, 28, 17));
+    root.append(atTiles(ugFramed(d, 'ug-records-window', w), ...RECORDS_TILES));
   }
   if (v.message) root.append(message(d, v.message));
-  else if (v.list) root.append(atTiles(el('div', 'ug-description', ugFramed(d, 'ug-description-box', d.flow(v.list.description, true))), ...MESSAGE_TILES));
+  else if (v.list) root.append(description(d, v.list.description));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   return root;
 }
 
 /** UndergroundVendors_ShopMenuTask (vendors.c): the options (19, 3, 12 × n·2), the list, the price (1, 12, 12 × 4), the heading (1, 1, 7 × 4). */
 export function undergroundVendor(wide: DrawContext, v: UndergroundVendorView): HTMLElement {
-  const d = boardContext(wide);
-  const root = board('mart mart-board ug-board ug-vendor');
+  const { root, d } = ugBoard(wide, 'ug-vendor');
   if (v.options) root.append(atTiles(ugFramed(d, 'mart-menu ug-options', ...v.options.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', v.options!.cursor === i))), 18, 2, 14, 2 + v.options.entries.length * 2));
   if (v.list) {
     root.append(listWindow(d, v.list, [18, 2, 14, 2 + v.list.visible * 2], 'ug-shop'));
@@ -88,15 +130,14 @@ export function undergroundVendor(wide: DrawContext, v: UndergroundVendorView): 
   }
   if (v.price) root.append(atTiles(ugFramed(d, 'ug-price', el('div', '', d.text(v.price.label)), el('div', 'ug-price-value', d.text(v.price.value ?? ''))), 0, 11, 14, 6));
   if (v.message) root.append(message(d, v.message));
-  else if (v.list) root.append(atTiles(el('div', 'ug-description', ugFramed(d, 'ug-description-box', d.flow(v.list.description, true))), ...MESSAGE_TILES));
+  else if (v.list) root.append(description(d, v.list.description));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   return root;
 }
 
 /** The prompt over the field (Mining_ProcessMiningSpotInteract): the message and YES/NO. */
 export function miningPrompt(wide: DrawContext, v: MiningView): HTMLElement {
-  const d = boardContext(wide);
-  const root = board('mart mart-board ug-board ug-mining-prompt');
+  const { root, d } = ugBoard(wide, 'ug-mining-prompt');
   if (v.message) root.append(message(d, v.message));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   return root;
@@ -172,7 +213,7 @@ class MiningScene {
 
   draw(ctx: DrawContext, v: MiningView): void {
     this.last = { d: ctx, v };
-    const d = sceneContext(ctx, layoutScene(ctx, this.root, this.stage));
+    const d = ugContext(sceneContext(ctx, layoutScene(ctx, this.root, this.stage)), this.root);
     const g = this.g;
     g.imageSmoothingEnabled = false;
     g.fillStyle = '#000';
@@ -227,14 +268,14 @@ class MiningScene {
   }
 
   private drawBoxes(d: DrawContext, v: MiningView): void {
-    const key = JSON.stringify([v.message, d.frame, d.scale]);
+    const key = JSON.stringify([v.message, d.scale]);
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const parts: HTMLElement[] = [];
     if (v.message) {
       const box = messageBox(d, v.message.text, v.message.waiting);
       box.classList.add('ds-scene-message');
-      place(box, { x: 8, y: 144, w: 240, h: 48 });
+      place(box, { x: 0, y: 144, w: W, h: 48 });
       parts.push(box);
     }
     // The side buttons as buttons too (the stylus' hit boxes for keyboards and screen readers).
@@ -261,13 +302,18 @@ export function mining(d: DrawContext, v: MiningView): HTMLElement {
 
 // ---------------------------------------------------------------- the secret base's prompts and PC
 
+/** A good that stands in the base: in the text's shadow colour (UndergroundMenu_ColorPlacedGoods). */
+function placed(d: DrawContext, name: string): HTMLElement {
+  const shadow = d.art.sheet(FRAME)?.textColors?.[0]!.shadow;
+  return d.text(name, shadow ? [shadow, shadow] : 'muted');
+}
+
 /** SecretBases' sLeaveOpenOrCloseWindowTemplate (16, 13, 15 × 4). */
 const ENTRANCE_MENU_TILES = [15, 12, 16, 6] as const;
 
 /** A secret base prompt (contracts `UndergroundBaseView`): the message, YES/NO and the entrance's two choices. */
 export function undergroundBase(wide: DrawContext, v: UndergroundBaseView): HTMLElement {
-  const d = boardContext(wide);
-  const root = board('mart mart-board ug-board ug-base');
+  const { root, d } = ugBoard(wide, 'ug-base');
   if (v.menu) root.append(atTiles(ugFramed(d, 'mart-menu ug-entrance-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', v.menu!.cursor === i))), ...ENTRANCE_MENU_TILES));
   if (v.message) root.append(message(d, v.message));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
@@ -281,8 +327,7 @@ export function undergroundBase(wide: DrawContext, v: UndergroundBaseView): HTML
  * `tile:<x>,<z>` tap (DrawContext.fieldTile).
  */
 export function undergroundPc(wide: DrawContext, v: UndergroundPcView): HTMLElement {
-  const d = boardContext(wide);
-  const root = board('mart mart-board ug-board ug-pc');
+  const { root, d } = ugBoard(wide, 'ug-pc');
   if (v.placing && d.fieldTile) {
     const floor = el('div', 'ug-floor-touch');
     floor.setAttribute('aria-hidden', 'true');
@@ -297,15 +342,15 @@ export function undergroundPc(wide: DrawContext, v: UndergroundPcView): HTMLElem
     const l = v.list;
     const rows = el('div', 'item-list ug-list');
     const all = [...l.rows.map((r, i) => ({ ...r, i })), { name: l.close, placed: false, i: l.rows.length }];
-    for (const r of all.slice(l.top, l.top + l.visible)) rows.append(stop(d, r.i === l.rows.length ? 'close' : `row:${r.i}`, [el('span', 'item-name', d.text(r.name, r.placed ? 'muted' : 'ink'))], `item-row${r.i === l.rows.length ? ' cancel' : ''}`, l.cursor === r.i));
+    for (const r of all.slice(l.top, l.top + l.visible)) rows.append(stop(d, r.i === l.rows.length ? 'close' : `row:${r.i}`, [el('span', 'item-name', r.placed ? placed(d, r.name) : d.text(r.name))], `item-row${r.i === l.rows.length ? ' cancel' : ''}`, l.cursor === r.i));
     root.append(atTiles(ugFramed(d, 'ug-list-window ug-pc-list', rows), 18, 2, 14, 2 + l.visible * 2));
     root.append(atTiles(ugFramed(d, 'ug-heading', d.flow(l.heading, true)), 0, 0, 10, 6));
-    if (!v.message) root.append(atTiles(el('div', 'ug-description', ugFramed(d, 'ug-description-box', d.flow(l.description, true))), ...MESSAGE_TILES));
+    if (!v.message) root.append(description(d, l.description));
   }
   if (v.flags) {
     const rows = v.flags.rows.map((r) => el('div', 'ug-record', d.text(r.label), el('span', 'ug-record-value', d.text(r.value))));
     const w = stop(d, 'back', [el('div', 'ug-record-title', d.text(v.flags.title)), ...rows], 'ug-records', false);
-    root.append(atTiles(ugFramed(d, 'ug-records-window ug-flags', w), 2, 1, 28, 18));
+    root.append(atTiles(ugFramed(d, 'ug-records-window ug-flags', w), ...RECORDS_TILES));
   }
   if (v.decoration) {
     const m = v.decoration.menu;
@@ -444,8 +489,8 @@ class TrapScene {
     this.root.classList.toggle('is-bright', v.brightness > 0);
     this.root.classList.toggle('is-dim', v.brightness < 0);
     this.root.classList.toggle('is-blowing', v.blowing);
-    const d = boardContext(wide);
-    const key = JSON.stringify([v.message, d.frame, d.unit]);
+    const d = ugContext(boardContext(wide), this.root);
+    const key = JSON.stringify([v.message, d.unit]);
     if (key === this.boxKey) return;
     this.boxKey = key;
     this.boxes.replaceChildren(...(v.message ? [message(d, v.message)] : []));
