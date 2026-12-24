@@ -705,7 +705,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the League's two faces stand one above the other in portrait. The camera moves by wrapping the world view the
   renderer reads, so the renderer knows nothing of battles. The DS's camera goes through the ground at the end of some;
   ours stops short of its target. Reduce flashing caps the whites, ends in black instead of white, and leaves out the
-  over-exposure and Mythical's camera jumps; with "reduce motion" the field only fades to black, and the Leaders and the
+  over-exposure, Mythical's camera jumps, and the League's light stripes and running banners; with "reduce motion" the field only fades to black, and the Leaders and the
   League appear in place. A pack without the art keeps the wild cut-ins. The Distortion World keeps its own camera.
 - **Move animations run the ROM's scripts on our animation VM** (SPL particles, OBJ cells, BG fades), one
   DS frame a tick. A script plays only when everything its static walk reaches is implemented; otherwise

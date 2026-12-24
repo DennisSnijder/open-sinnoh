@@ -518,7 +518,9 @@ function league(f: Frame, t: number, name: string): void {
   if (t <= at.faces) return;
   const still = reducedMotion();
   const coloured = t >= at.colour + 4;
-  if (coloured && !still) {
+  // The light behind the two and the running banners flicker: both rest with reduce flashing.
+  const lively = coloured && !still && !reduceFlashing();
+  if (lively) {
     // Light rushing by behind the two, over the whole view.
     const cover = Math.max(W / SCREEN.width, H / SCREEN.height);
     f.art.textures.draw(f.ctx, f.art.particles(STRIPES, t - at.colour - 5), { x: (W - SCREEN.width * cover) / 2, y: (H - SCREEN.height * cover) / 2 }, cover);
@@ -539,7 +541,7 @@ function league(f: Frame, t: number, name: string): void {
     foe.x -= by;
     foe.y -= by;
   }
-  const run = coloured && !still ? t - at.colour - 4 : 0;
+  const run = lively ? t - at.colour - 4 : 0;
   f.put(`${name}_banner`, run % 12, player.x + 16 * k, player.y + 4 * k);
   f.put(`${name}_banner`, 12 + (run % 11), foe.x - 16 * k, foe.y + 4 * k);
   f.put(`player_${f.art.gender()}`, 0, player.x, player.y, { dark: !coloured });
