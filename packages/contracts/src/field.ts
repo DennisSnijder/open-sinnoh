@@ -312,6 +312,12 @@ export interface FieldHost {
   rideAzaleaGymSpinarak(stop: number): void;
   flipAzaleaGymSwitch(index: number): void;
   azaleaGymDone(): boolean;
+  /**
+   * 0.76.0. HeartGold's Ecruteak Gym (ecruteak.c): the candle of the Medium goes out after her battle, which the script
+   * waits for. Every trainer's script asks for it: outside the Gym it does nothing.
+   */
+  extinguishEcruteakGymCandle(localId: number): void;
+  ecruteakGymCandleDone(): boolean;
   setStoryScene(view: import('./story-scenes.ts').StorySceneView | null): void;
   objectPosition(localId: number): [number, number, number];
   faceObject(localId: number, facing: Facing): void;

@@ -401,13 +401,13 @@ export class Actors {
         const texture = atlas.clone();
         texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
         const { material, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax } = billboardMaterial(texture);
-        const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true }));
+        const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true, actor: true }));
         object.center.set(0.5, 0);
         const shadow = new THREE.Group();
         // Its own texture: the same frame, flipped vertically.
         const mirrored = texture.clone();
         const mirror = reflectionMaterial(mirrored);
-        const reflection = new THREE.Sprite(fieldOutputs(mirror.material, { polygonId: 0, fog: true }));
+        const reflection = new THREE.Sprite(fieldOutputs(mirror.material, { polygonId: 0, fog: true, actor: true }));
         reflection.userData.groundY = mirror.groundY;
         reflection.center.set(0.5, 1);
         // Before the translucent map polygons (water drawn over it).
@@ -656,7 +656,7 @@ export class Actors {
     if (!v.emote || !v.visible || !this.exclamation) return;
     const art = double ? this.doubleExclamation! : this.exclamation;
     if (!e) {
-      const object = new THREE.Sprite(fieldOutputs(new THREE.SpriteMaterial({ map: art.texture, alphaTest: 0.5, depthTest: false }), { polygonId: 0, fog: true }));
+      const object = new THREE.Sprite(fieldOutputs(new THREE.SpriteMaterial({ map: art.texture, alphaTest: 0.5, depthTest: false }), { polygonId: 0, fog: true, actor: true }));
       object.center.set(0.5, 0);
       object.renderOrder = 10;
       this.field.scene.add(object);
@@ -686,7 +686,7 @@ export class Actors {
     const atlas = this.bubbleAtlases.get(want.sprite);
     if (!atlas) return;
     if (!b) {
-      b = new THREE.Sprite(fieldOutputs(new THREE.SpriteMaterial({ map: atlas.clone(), alphaTest: 0.5, depthTest: false }), { polygonId: 0, fog: true }));
+      b = new THREE.Sprite(fieldOutputs(new THREE.SpriteMaterial({ map: atlas.clone(), alphaTest: 0.5, depthTest: false }), { polygonId: 0, fog: true, actor: true }));
       b.center.set(0.5, 0);
       b.renderOrder = 10;
       this.field.scene.add(b);

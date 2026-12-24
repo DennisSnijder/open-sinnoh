@@ -36,6 +36,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.76.0: Johto's Ecruteak. `RoamerState.johto?` (Raikou and Entei on `JOHTO_ROAMING_ROUTES`; optional, the save schema
+  stays 27); `MapFeatures` kind `ecruteak-gym` (optional in the same way), `FeaturesView.clearActors?`,
+  `FieldHost.extinguishEcruteakGymCandle`/`ecruteakGymCandleDone`; `levelledWild` (a scripted wild Pokémon's or a roamer's level).
 - 0.74.0: Johto's Goldenrod. `GameTables.npcTrades?` (HeartGold's own trades and the Pokémon it lends);
   `FieldHost.showDaycareMons()` (the Day Care's two Pokémon in its yard).
 - 0.73.0: `ContestResultsView` is the DS's results scene, no longer a table: `scene` (the hall, the score board), `tick`, `fade`, `flash`,

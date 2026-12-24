@@ -10,7 +10,7 @@ import { Actors, lerp3, type DrawnActor } from './actors.ts';
 import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
-import { Composite } from './composite.ts';
+import { actorsFogged, Composite } from './composite.ts';
 import { cameraAllowed, enhancedVisuals, needsPost, type EnhancedConfig } from './enhanced/config.ts';
 import { placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
@@ -611,7 +611,8 @@ class Field implements FieldRenderer {
     this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses));
     const weather = need(this.reg.weathers, view.weather, 'weather');
     if (weather.pending?.length) this.reportOnce(`weather:${weather.id}`, 'render:weather', `${weather.id}: ${weather.pending.join(', ')} not decoded`);
-    // A map feature's fog (Hearthome Gym's FogManager) replaces the weather's.
+    // A map feature's fog (Hearthome Gym's FogManager) replaces the weather's; Ecruteak Gym's leaves the characters clear.
+    actorsFogged(!view.features?.clearActors);
     // The Distortion World's fog (InitFog) fades the far field into its sky; its edges are dark gray (InitEdgeColors).
     // The weather tasks move their particles with the camera target (ov5_021D7028).
     const rec = this.cameraRecord!;

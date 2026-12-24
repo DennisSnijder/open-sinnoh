@@ -198,6 +198,21 @@ describe('further movement actions (decomp unk_020655F4.c)', () => {
     expect(actor(g, 20).cur[1] - base).toBe(320);
   });
 
+  it('HeartGold’s beasts leap away in one action: Raikou’s five leaps, 63 ticks, two tiles left and seven up', () => {
+    const g = run([{ op: 'move_action_105', count: 1 }]);
+    const { x, z } = obj(g, 20);
+    let ticks = 0;
+    let top = 0;
+    const base = actor(g, 20).cur[1];
+    while (!g.world.movementDone(20)) {
+      g.tick();
+      ticks++;
+      top = Math.max(top, actor(g, 20).cur[1] - base);
+    }
+    expect([ticks, top]).toEqual([15 + 12 + 15 + 9 + 12, 12]);
+    expect(obj(g, 20)).toMatchObject({ x: x - 2, z: z - 7 });
+  });
+
   it('walk_slightly_fast_north takes 6 ticks per tile; 153 is a 30-tick "!"', () => {
     const g = run([{ op: 'walk_slightly_fast_north', count: 2 }, { op: '153', count: 1 }]);
     let ticks = 0;

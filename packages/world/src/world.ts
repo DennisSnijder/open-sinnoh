@@ -85,7 +85,7 @@ import { entrance, specialDestination, type Location } from './special-location.
 import { ElevatorRide, ShakeTask } from './camera.ts';
 import { HealMachine } from './heal-machine.ts';
 import { followerSet, PARTY_FOLLOWER_LOCALID, PartyFollower } from './party-follower.ts';
-import { AzaleaGym, EternaGym, PastoriaGym, SunyshoreGym, createMapFeature, initMapFeatures, type FeatureHost, type MapFeature } from './gyms/index.ts';
+import { AzaleaGym, EcruteakGym, EternaGym, PastoriaGym, SunyshoreGym, createMapFeature, initMapFeatures, type FeatureHost, type MapFeature } from './gyms/index.ts';
 import { DistortionWorld } from './distortion/feature.ts';
 import { SPARKLE_RENDERER, UndergroundField, undergroundArrival, undergroundTables } from './underground.ts';
 import { UndergroundTransit } from './underground-transit.ts';
@@ -1425,7 +1425,7 @@ export class FieldWorld implements OpenSinnohWorld {
     // roll has already drawn its slot, the DS draws the roamer first).
     const roamer = partner ? null : rollRoamerEncounter(this.reg, this.state, this.zone.id);
     if (roamer !== null) {
-      const spec = roamerWildSpec(this.state, roamer);
+      const spec = roamerWildSpec(this.state, this.zone.id, roamer);
       if (this.state.repel > 0 && lead && lead.level > spec.level) return false;
       this.radar?.clear();
       this.startWild({ ...wildBattleSetup(this.zone, behaviour, this.state.playerState === 'surf', spec, this.battleTime()), wild: [spec] });
@@ -2875,6 +2875,14 @@ export class FieldWorld implements OpenSinnohWorld {
     return !this.azaleaGym().busy();
   }
 
+  extinguishEcruteakGymCandle(localId: number): void {
+    if (this.feature instanceof EcruteakGym) this.feature.extinguish(localId);
+  }
+
+  ecruteakGymCandleDone(): boolean {
+    return !(this.feature instanceof EcruteakGym && this.feature.busy());
+  }
+
   private pastoriaGym(): PastoriaGym {
     if (!(this.feature instanceof PastoriaGym)) throw new Error(`world: no Pastoria Gym water in ${this.zone.id}`);
     return this.feature;
@@ -3296,7 +3304,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.state.encounterRng = prng.save();
     const roamer = partner ? null : rollRoamerEncounter(this.reg, this.state, this.zone.id);
     if (roamer !== null) {
-      const spec = roamerWildSpec(this.state, roamer);
+      const spec = roamerWildSpec(this.state, this.zone.id, roamer);
       this.radar?.clear();
       return this.startWild({ ...wildBattleSetup(this.zone, behaviour, this.state.playerState === 'surf', spec, this.battleTime()), wild: [spec] });
     }
@@ -3789,7 +3797,7 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   activateRoamer(slot: number): void {
-    activateRoamer(this.reg, this.state, slot);
+    activateRoamer(this.reg, this.state, this.zone.id, slot);
   }
 
   battleDone(): BattleResult | null {

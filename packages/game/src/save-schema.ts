@@ -331,6 +331,7 @@ const mapFeaturesSchema: Schema = nullable(
     // 0.37.0 (decomp VillaPersistedData, a dummy int); in the v21 schema, older saves hold none.
     villa: obj({ kind: lit('villa') }),
     // 0.73.0 (HeartGold's Azalea Gym); in the v26 schema, older saves hold none.
+    'ecruteak-gym': obj({ kind: lit('ecruteak-gym'), candles: tuple(bool, bool, bool, bool) }),
     'azalea-gym': obj({ kind: lit('azalea-gym'), spinarak: tuple(int(0, 11), int(0, 11), int(0, 11), int(0, 11)), switches: int(0, 3) }),
     // 0.27.18 (decomp DistWorldPersistedData); same schema v15: older saves hold none.
     'distortion-world': obj({
@@ -353,10 +354,13 @@ const stateV14Fields: Record<string, Schema> = { ...stateV13Fields, schemaVersio
 export const GAME_STATE_V14_SCHEMA: Schema = obj(stateV14Fields, stateV7Check);
 
 /** contracts `RoamerState` (v15; decomp SpecialEncounter roamers, roamerRouteIndexes, recentRoutes; RI_MAX = 29 routes). */
+const roamerSlot = nullable(obj({ species: ref('species'), level: int(1, 100), pid: int(0, 0xffffffff), ivs: stats(31), hp: int(0, 0xffff), status: pokemonV5Fields.status! }));
 const roamerSchema: Schema = obj(
   {
-    slots: arr(nullable(obj({ species: ref('species'), level: int(1, 100), pid: int(0, 0xffffffff), ivs: stats(31), hp: int(0, 0xffff), status: pokemonV5Fields.status! }))),
+    slots: arr(roamerSlot),
     routes: arr(int(0, 28)),
+    // 0.76.0, same schema: Johto's two (JOHTO_ROAMING_ROUTES).
+    johto: opt(obj({ slots: tuple(roamerSlot, roamerSlot), routes: tuple(int(0, 15), int(0, 15)) })),
     current: nullable(ref('zones')),
     previous: nullable(ref('zones')),
   },

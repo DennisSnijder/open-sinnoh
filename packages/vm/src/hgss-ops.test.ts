@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
-import type { Registries } from '@opensinnoh/contracts';
+import type { Registries, ScriptStart } from '@opensinnoh/contracts';
 import { Driver, loadFixture, newState, replaceByNumber, testMon } from './test-support.ts';
 
 const LOCAL_BANK = 900;
@@ -19,14 +19,14 @@ function registries(fixture: ReturnType<typeof loadFixture>): Registries {
 }
 
 /** A driver running `body` as the script `<ns>:S` over the fixture (`hgss`: an add-on game's script beside the base). */
-function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = () => {}, ns = 'fixture') {
+function run(body: string[], edit: (s: ReturnType<typeof newState>) => void = () => {}, ns = 'fixture', start: Partial<ScriptStart> = {}) {
   const fixture = loadFixture();
   const ir = parseIR([`${ns}:S::`, ...body.map((l) => `  ${l}`), '  end', ''].join('\n'));
   const labels = new Map([...fixture.labels, ...Object.entries(ir.labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
   const state = newState();
   edit(state);
   const d = new Driver(registries(fixture), labels, state);
-  d.vm.start({ label: `${ns}:S` as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
+  d.vm.start({ label: `${ns}:S` as Id, zone: 'fixture:TOWN' as Id, source: 'test', ...start });
   return d;
 }
 
@@ -174,5 +174,29 @@ describe("HeartGold's own ops", () => {
       expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(9);
       expect(d.field.calls).not.toContain('blackOut');
     }
+  });
+
+  it('wild_battle: its outcome by number; under level rules the Pokémon stands at the wild band', () => {
+    const body = ['wild_battle 1, 20, 0', 'get_static_encounter_outcome var(fixture:VAR_SCENE)', 'static_wild_won_or_caught_check var(fixture:VAR_ROOM_INTRO), 0'];
+    for (const [outcome, number, won] of [['won', 1, 1], ['caught', 4, 1], ['fled', 5, 0]] as const) {
+      const d = run(body);
+      d.field.nextOutcome = outcome;
+      d.until(() => !d.vm.running(), 200);
+      expect(d.field.battles[0]!.wild).toEqual([expect.objectContaining({ level: 20 })]);
+      expect([d.state.vars['fixture:VAR_SCENE' as Id], d.state.vars['fixture:VAR_ROOM_INTRO' as Id] ?? 0]).toEqual([number, won]);
+    }
+  });
+
+  it("create_roamer asks the field for the slot; Ecruteak Gym's candle is the trainer's who walked up, or the one spoken to", () => {
+    const d = run(['create_roamer 1', 'ecruteak_gym_init']);
+    d.until(() => !d.vm.running(), 5);
+    expect(d.field.calls).toEqual(expect.arrayContaining(['activateRoamer 1', 'initMapFeatures ecruteak-gym']));
+    const candle = (which: number) => {
+      const c = run([`extinguish_ecruteak_gym_candle ${which}`], () => {}, 'fixture', { lastTalked: 3, trainer: { localIds: [4], trainers: ['fixture:TRAINER_A' as Id], sightType: 0 } });
+      c.until(() => !c.vm.running(), 5);
+      return c.field.calls;
+    };
+    expect(candle(1)).toEqual(['extinguishEcruteakGymCandle 3']);
+    expect(candle(0)).toEqual(['extinguishEcruteakGymCandle 4']);
   });
 });
