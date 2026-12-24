@@ -194,6 +194,21 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
     expect(v?.scoring?.curtain, name).toBe(false);
     await board(name, false, 'none');
     expect((await canvasPixel(128, 100)).slice(0, 3).some((c) => c > 40), name).toBe(true);
+    // The stage's lights turn (the bottom left corner has nothing else that moves), but not with reduced motion.
+    const corner = async () => {
+      await frame();
+      return page.evaluate(() => document.querySelector<HTMLCanvasElement>('.contest-board .contest-canvas')!.getContext('2d')!.getImageData(0, 160, 80, 32).data.join());
+    };
+    const turns = async () => {
+      const before = await corner();
+      await ticks(3);
+      return (await corner()) !== before;
+    };
+    expect(await turns(), name).toBe(true);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await ticks(1);
+    expect(await turns(), name).toBe(false);
+    await page.emulateMedia({ reducedMotion: null });
   },
   async 'contest-hall'(name) {
     const v = await results(name);

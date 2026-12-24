@@ -25,7 +25,7 @@ const TOP = { x: 24, y: 8, line: 16, width: 216 };
 const BLANK = { width: 96, height: 16, x: { 1: [80], 2: [24, 136] } as Record<number, readonly number[]>, y: 16 };
 /** CONFIRM and CANCEL. */
 const BUTTONS = [16, 144].map((x) => [x, 48, 96, 16] as const);
-/** The lists: where they are open and as they wait, and down to where they are seen (WND0). */
+/** The lists: where they are open and as they wait, and their end as they are open (the message's top, WND0: easy-chat.css). */
 const LISTS = { open: 38, waiting: 62, end: 160 };
 /** A group's middle, a letter's and CANCEL's, from the lists' top. */
 const GROUP = { x: 48, y: 16, dx: 80, dy: 24, columns: 3, height: 24 };
@@ -96,7 +96,7 @@ function lists(d: DrawContext, v: EasyChatView): HTMLElement {
     if (on) box.append(...mark(d, anim, x, y));
   });
   if (!open) box.setAttribute('aria-hidden', 'true');
-  return at(el('div', 'ec-window', box), 0, 0, DS_WIDTH, LISTS.end);
+  return at(el('div', 'ec-window', box), 0, 0, DS_WIDTH, DS_HEIGHT);
 }
 
 /** The words, in the window they scroll through (WND1), with the cursor and the arrows. */
@@ -116,7 +116,7 @@ function words(d: DrawContext, v: EasyChatView): HTMLElement {
   };
   if (v.top > 0) arrow(true);
   if ((v.top + v.rows) * 2 < v.words.length) arrow(false);
-  return el('div', 'ec-words', at(el('div', 'ec-window', rows), 0, WORDS.top, DS_WIDTH, LISTS.end - WORDS.top), ...out);
+  return el('div', 'ec-words', at(el('div', 'ec-window', rows), 0, WORDS.top, DS_WIDTH, DS_HEIGHT - WORDS.top), ...out);
 }
 
 /** The page under the lists with CONFIRM and CANCEL, or without them while the lists are open. */
