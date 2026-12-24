@@ -755,6 +755,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
 - **A battle waits for an entrance to end**, then shows the healthbox; the DS slides the box in after a fixed time, which is
   almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
+- **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
+  colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
+  it would jump. The message window stands from the start; the DS's comes up in black and lights later. HeartGold uses Platinum's
+  tables: its scenes and particle files have the same numbers.
 - **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
   until its attack, the target of Whirlwind too. The healthboxes go while most moves play: MOVE_FLAG_HIDES_HP_GAUGES keeps them.
 - **Pokémon move in the menu scenes where the DS moves them** (menus `FrontAnim`, app `front-picture.ts`): in the evolution,
