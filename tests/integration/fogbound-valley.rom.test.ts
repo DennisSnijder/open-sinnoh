@@ -15,7 +15,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readPackFolder, type Id, type PackData, type ReplayLine } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { checkReferences, createGame, gameDriver, loadGamePacks, PackMismatchError, runReplay } from '@opensinnoh/game';
+import { checkReferences, createGame, gameDriver, loadGamePacks, PackMismatchError } from '@opensinnoh/game';
+import { RUNS, runReplay } from '../replay.ts';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
@@ -389,9 +390,8 @@ until idle
         if ((line.action.type === 'battle' || line.action.type === 'battle-catch') && g.state.vars[QUEST as Id] === 5) battleMusic.push(g.sound.currentBgm());
       },
     );
-    // The Dragonite's battle music is its static encounter's (the legendary theme), the first time and after the run
-    // (in both of the replay's runs).
-    expect(battleMusic).toEqual(Array(4).fill('platinum:SEQ_BA_SECRET2'));
+    // The Dragonite's battle music is its static encounter's (the legendary theme), the first time and after the run.
+    expect(battleMusic).toEqual(Array(2 * RUNS).fill('platinum:SEQ_BA_SECRET2'));
     // The glade's calm music now, day and night (its altMusic, by the flag the battle's end sets).
     g.advance(120);
     expect(g.sound.fieldBgm(GLADE as Id)).toBe('platinum:SEQ_D_LAKE');

@@ -1,6 +1,6 @@
 /**
  * Trainer battles on the real ROM (OPENSINNOH_NDS_ROM): the imported battle tables, and the system
- * replays, each twice from seeds 1–3 with a save round trip:
+ * replays, each on the run's seeds (tests/soak.ts) with a save round trip:
  * - m2-first-battle-lost: the Route 201 rival wins; the script's loss branch (Route201_RivalWonLetsGoHome)
  *   goes home without a blackout;
  * - m2-blackout: a lost trainer battle pays the penalty and BlackOutFromBattle warps to the last Pokémon
@@ -14,7 +14,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
 import { parseTextMarkup, type Registries } from '@opensinnoh/contracts';
 import { BattleText, createBattle, pages } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, loadGamePacks, runReplay, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, loadGamePacks, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, RUNS, runReplay } from '../replay.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romPacks, romSlice } from '../rom.ts';
@@ -42,7 +43,7 @@ export function describeM2a(seeds: readonly (1 | 2 | 3)[]): void {
       ({ pack } = romSlice());
     });
 
-    /** Plays a replay twice from `seed` with a round trip; every finished battle message along the way. */
+    /** Plays a replay from `seed` with a round trip; every finished battle message along the way. */
     const play = async (file: string, seed: number) => {
       const log = new CountingStubLog(() => {});
       const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed, log, now: () => '2026-01-01T00:00:00.000Z' });
@@ -58,9 +59,9 @@ export function describeM2a(seeds: readonly (1 | 2 | 3)[]): void {
         if (b) blackOuts.push({ text: b.text, alpha: b.alpha });
       };
       const resolve: ReplayResolver = (f) => ({ name: f, text: read(f) });
-      const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, resolve, repeat: true });
+      const result = await runReplay(gameDriver(game), read(file), { registries: game.registries, seed, name: file, resolve });
       expect(result.error).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       return { game, messages, blackOuts };
     };
 
@@ -103,12 +104,12 @@ export function describeM2a(seeds: readonly (1 | 2 | 3)[]): void {
 
       it(`m2-trainer-items: Roark's AI uses both Potions (seed ${seed})`, async () => {
         const { game, messages } = await play('m2-trainer-items.replay', seed);
-        // Two Potions in each of the two runs ("{class} {name} used one {item}!" from the ROM's battle strings).
+        // Two Potions in each run ("{class} {name} used one {item}!" from the ROM's battle strings).
         const reg = game.registries;
         const roark = reg.trainers.get(P('TRAINER_LEADER_ROARK'))!;
         const text = new BattleText(reg);
         const line = pages(text.get('TrUsedOneItem', [pages(reg.texts.get(roark.className)!.text, [])[0]!, roark.name, reg.items.get(P('ITEM_POTION'))!.name]), [])[0];
-        expect(messages.filter((m) => m === line)).toHaveLength(4);
+        expect(messages.filter((m) => m === line)).toHaveLength(2 * RUNS);
       }, 120_000);
     }
   });

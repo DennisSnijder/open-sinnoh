@@ -6,11 +6,12 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import type { EasyChatView, MailView } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { screenProblems } from './fit.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');

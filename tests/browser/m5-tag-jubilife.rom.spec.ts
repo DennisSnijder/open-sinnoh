@@ -8,10 +8,11 @@
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { BattleView } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, runReplay } from '@opensinnoh/game';
+import { CountingStubLog, createGame } from '@opensinnoh/game';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { freshRomPage } from './rom-context.ts';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { fromChainAnchor } from './replay-anchor.ts';

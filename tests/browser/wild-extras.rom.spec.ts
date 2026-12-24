@@ -8,9 +8,10 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { FieldView, Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { mainCanvasStats, pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 

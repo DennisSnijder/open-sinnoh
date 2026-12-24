@@ -5,9 +5,10 @@
  */
 import { expect, test } from '@playwright/test';
 import type { Button, Id } from '@opensinnoh/core';
-import { runReplay, loadGamePacks } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');

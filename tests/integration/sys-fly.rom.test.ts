@@ -1,6 +1,6 @@
 /**
  * Fly and Teleport (decomp field_move_tasks.c, applications/town_map, overlay006/hm_cut_in.c and field_warp.c),
- * headless with the real menu apps: `sys-fly` and `sys-teleport`, each twice on seeds 1–3 with a save round trip;
+ * headless with the real menu apps: `sys-fly` and `sys-teleport`, each on the run's seeds (tests/soak.ts) with a save round trip;
  * the refusal message the party prints; the roamers scattered by a flight (FieldSystem_SetFlyFlags).
  */
 import { readFileSync } from 'node:fs';
@@ -9,11 +9,13 @@ import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
 import type { Id } from '@opensinnoh/core';
 import type { PartyView } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, runReplay, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp, plainText } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -23,14 +25,14 @@ const id = (s: string) => `platinum:${s}` as Id;
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Fly and Teleport (OPENSINNOH_NDS_ROM)', () => {
   for (const name of ['sys-fly', 'sys-teleport'])
-    for (const seed of [1, 2, 3])
-      it(`${name}: twice on seed ${seed}, save round trip`, async () => {
+    for (const seed of SEEDS)
+      it(`${name} on seed ${seed}, save round trip`, async () => {
         const lines: string[] = [];
         const log = new CountingStubLog((l) => lines.push(l));
         const game = newGame(seed, log);
-        const result = await runReplay(gameDriver(game), read(`${name}.replay`), { registries: game.registries, seed, name: `${name}.replay`, resolve, repeat: true });
+        const result = await runReplay(gameDriver(game), read(`${name}.replay`), { registries: game.registries, seed, name: `${name}.replay`, resolve });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         expect(lines.filter((k) => k.includes('field-move') || k.includes('sequence-missing'))).toEqual([]);
       }, 300_000);
 
@@ -48,7 +50,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Fly and Teleport (OPENSINNOH_N
   }, 120_000);
 
   it('a flight scatters the roamers (FieldSystem_SetFlyFlags → RoamingPokemon_RandomizeAllLocations)', async () => {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of SEEDS) {
       const game = newGame(seed);
       await runReplay(gameDriver(game), 'give badge platinum:BADGE_ID_COBBLE\nparty 0 platinum:SPECIES_STARAPTOR 40 platinum:MOVE_FLY\nset flag platinum:FLAG_FIRST_ARRIVAL_JUBILIFE_CITY true\nwarp platinum:MAP_HEADER_OREBURGH_CITY 303 757 down\nuntil idle\n', { registries: game.registries, seed, name: 'roamer', resolve, repeat: false });
       // The runner's save round trip ends on a fresh load (its fade-in).

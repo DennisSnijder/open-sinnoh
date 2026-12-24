@@ -21,10 +21,11 @@ import type * as THREE from 'three';
 import type { Light, Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { Quaternion, Vector3 } from 'three';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { dsVertexLight, lightAt, type LightTemplate } from '../../packages/render/src/lighting.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 
 type MaterialColours = Pick<LightTemplate, 'diffuse' | 'ambient' | 'specular' | 'emission'>;

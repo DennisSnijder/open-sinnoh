@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { Id, ReplayLine } from '@opensinnoh/core';
 import { setupPokemon, type Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { narrowRowHits } from './row-hits.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
@@ -223,6 +224,7 @@ test('svc-mart: the mart over the field with ROM frames, item icons and descript
     registries,
     name: 'svc-mart.replay',
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line: ReplayLine) {
       if (line.action.type !== 'screenshot') return;
       await settle(page);
@@ -261,6 +263,7 @@ test('svc-dept-store(-2f, -3f, -b1f): the Veilstone Department Store floors with
       name: `${name}.replay`,
       resolve: (file) => ({ name: file, text: read(file) }),
       repeat: false,
+      beforeLineAt: ['screenshot'],
       async beforeLine(line: ReplayLine) {
         if (line.action.type !== 'screenshot') return;
         if (line.action.name.startsWith('lava-cookie')) {
@@ -307,6 +310,7 @@ test('svc-dept-store-4f: the decoration counters in the goods mode (no item icon
     registries,
     name: 'svc-dept-store-4f.replay',
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line: ReplayLine) {
       if (line.action.type !== 'screenshot') return;
       await settle(page);

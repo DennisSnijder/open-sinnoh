@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe.ts';
 import { fakeImportWorker, fakeRom, importDone, importProgress } from './fake-import.ts';
 import { contrastFailures } from './contrast.ts';
-import { skipSetup } from './intro.ts';
+import { fastTitle, skipSetup } from './intro.ts';
 
 /** Fails with every finding spelled out (a bare count hides what to fix). */
 async function expectClean(page: Page, include: string | undefined, what: string, contrast = true): Promise<void> {
@@ -36,6 +36,7 @@ async function toMenu(page: Page): Promise<void> {
 
 async function optionsFromTitle(page: Page): Promise<void> {
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/?packs=fixture&title');
   await toMenu(page);
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'menu');

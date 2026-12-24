@@ -4,16 +4,18 @@
  * room, or 30 rooms → back at the entrance, then out to Sendoff Spring. Each room's counters and target are checked
  * against the decomp's rule. The walk is built as a replay, segment by segment from where the last one ended (a
  * shortest path round the room's rocks to the nearest door other than the one the player came by); the finished
- * replay must run twice identically with a save round trip on each seed. Constructed starts:
+ * replay must pass with a save round trip on each seed. Constructed starts:
  * tests/rom-replays/sys-turnback-*.replay.
  */
 import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld, gridOffset, MapGrid } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
+import { SEEDS, SOAK } from '../soak.ts';
 
 const ZONE = 'platinum:MAP_HEADER_';
 type Dir = 'up' | 'down' | 'left' | 'right';
@@ -64,8 +66,8 @@ function path(game: Game, to: readonly [number, number]): string {
 }
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Turnback Cave routing (OPENSINNOH_NDS_ROM)', () => {
-  for (const seed of [1, 2, 3])
-    it(`seed ${seed}: the walk ends in the Giratina room or, after 30 rooms, back at the entrance; twice, save round trip`, async () => {
+  for (const seed of SEEDS)
+    it(`seed ${seed}: the walk ends in the Giratina room or, after 30 rooms, back at the entrance, save round trip`, async () => {
       const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
       const counts = () => ({ pillars: game.state.vars['platinum:VAR_TURNBACK_CAVE_PILLARS_SEEN' as Id] ?? 0, rooms: game.state.vars['platinum:VAR_TURNBACK_CAVE_ROOMS_VISITED' as Id] ?? 0 });
       const play = (text: string, repeat: boolean) => runReplay(gameDriver(game), text, { registries: game.registries, seed, name: `turnback-${seed}`, repeat });
@@ -112,9 +114,9 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Turnback Cave routing (OPENSIN
           .sort((a, b) => a.legs.split('\n').length - b.legs.split('\n').length)[0]!;
         await extend(`${door.legs}+0 press ${door.d.dir}\nuntil position ${door.d.arrive.join(' ')} 300\n+0 release ${door.d.dir}\nuntil idle 300\n`);
       }
-      const result = await play(text, true);
+      const result = await play(text, SOAK);
       expect(result.error, rooms.join(', ')).toBeUndefined();
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
       expect(rooms.length).toBeGreaterThan(3);
     }, 600_000);
 });

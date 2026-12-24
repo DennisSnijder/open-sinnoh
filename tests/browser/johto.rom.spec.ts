@@ -11,11 +11,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { mainCanvasStats, pageDriver, waitForScene } from '../../packages/cli/src/browser.ts';
 import { johtoFullFiles, johtoPack, johtoSlice } from '../johto-rom.ts';
 import { PACK_DATA_PATH } from '../../packages/app/src/store.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { openData } from './save.ts';
 import { appStrings } from './words.ts';
 import { seedHgssAddon, seedRomImport } from './seed.ts';
@@ -119,6 +120,7 @@ test("the Canalave sailor, the boat to New Bark, and a battle on Route 29 in Pla
     name: 'johto.replay',
     seed: 1,
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line) {
       if (line.action.type !== 'screenshot') return;
       // The battle is up: Platinum's scene (its backdrop of the same name), the band's level, Johto's battle music.
@@ -145,6 +147,7 @@ async function play(name: string, text: string, at: Record<string, () => Promise
     name,
     seed: 1,
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line) {
       if (line.action.type !== 'screenshot') return;
       await at[line.action.name]?.();

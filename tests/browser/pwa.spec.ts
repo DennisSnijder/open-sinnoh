@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { skipSetup } from './intro.ts';
+import { fastOpening, skipSetup } from './intro.ts';
 
 const OUT = join(process.env.OPENSINNOH_TEST_SHARD ? `test-artifacts/shard-${process.env.OPENSINNOH_TEST_SHARD}` : 'test-artifacts', 'browser-build');
 const SW_FILE = join(OUT, 'sw.js');
@@ -124,6 +124,7 @@ test('a new version waits: it never takes over a running session, and "Restart t
 });
 
 test('in a game there is no update toast; Options › Data offers the restart, which asks first', async ({ page }) => {
+  await fastOpening(page);
   await page.goto('/?packs=fixture&sw');
   await controlled(page);
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
@@ -175,6 +176,7 @@ test.describe('the install prompt', () => {
   });
 
   test('Options › Data lists INSTALL APP while the browser offers it', async ({ page }) => {
+    await fastOpening(page);
     await page.goto('/?packs=fixture');
     await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
     await page.keyboard.press('KeyZ');

@@ -1,18 +1,20 @@
 /**
  * The Villa, the journal and the diplomas on the ROM (docs/research/villa-journal.md): the imported tables against the
  * note's values, the furniture the Villa's map load builds, the daily visitor and its object in the Villa, the journal
- * and diploma screens, and the replays (each twice on seeds 1–3 with the save round trip).
+ * and diploma screens, and the replays (each on the run's seeds (tests/soak.ts) with the save round trip).
  */
 import { describe, expect, it } from 'vitest';
 import { JOURNAL_EVENT, journalDate, type JournalView, type DiplomaView, type NewGame, type GameState, type JournalPage } from '@opensinnoh/contracts';
 import type { Button, Id } from '@opensinnoh/core';
 import { createBattle, createContestMoveAnimation } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const ng = () => (romSlice().pack.registries.newGame as unknown as NewGame[])[0]!;
 const newGame = (seed = 1, log = new CountingStubLog(() => {})) =>
@@ -89,7 +91,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Villa, the journal and the
   });
 
   it('the daily visitor is chosen away from the Resort Area and shows in the Villa (seeds 1–3)', async () => {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of SEEDS) {
       const game = newGame(seed);
       const flags = ng().villa!.furniture.slice(0, 13).map((f) => `set flag ${f.flag} true`).join('\n');
       await play(game, `party 0 platinum:SPECIES_GARCHOMP 60 platinum:MOVE_EARTHQUAKE\nset flag platinum:FLAG_GAME_COMPLETED true\nset var platinum:VAR_RESORT_AREA_STATE 1\nset var platinum:VAR_VILLA_STATE 2\nset var platinum:VAR_RESORT_VILLA_VISITOR 255\n${flags}\ndate 2009-03-22 23:59\nwarp platinum:MAP_HEADER_SURVIVAL_AREA 296 449 down\nuntil idle\n+0 date 2009-03-23 00:01\n+3 press down\n+1 release down\n`);
@@ -179,13 +181,13 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Villa, the journal and the
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Villa and journal replays', () => {
   for (const file of ['sys-villa-free', 'sys-villa-buy', 'sys-journal'])
-    for (const seed of [1, 2, 3])
-      it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+    for (const seed of SEEDS)
+      it(`${file} on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
         const game = newGame(seed, log);
-        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
+        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         const stubs = [...log.counts.keys()];
         for (const op of ['init_persisted_map_features_for_villa', 'check_met_furniture_requirements', 'show_list_menu_set_width', 'give_journal', 'create_journal_event']) expect(stubs.some((k) => k.includes(op)), op).toBe(false);
         // The Villa's TV segments are recorded (FieldSystem_SaveTVSegment_HomeAndManor*), no longer stubs.

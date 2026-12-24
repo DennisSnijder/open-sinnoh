@@ -12,9 +12,10 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { GameSnapshot, GameState, Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay, type ReplayDriver } from '@opensinnoh/game';
+import { loadGamePacks, type ReplayDriver } from '@opensinnoh/game';
 import { mainCanvasStats, pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { fromChainAnchor } from './replay-anchor.ts';
 import { NEEDS, SYS_REPLAYS, VISUAL_CHECKS, readReplay, resolveReplay, type VisualCheck } from '../rom-replays/sys-replays.ts';

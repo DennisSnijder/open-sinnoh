@@ -8,9 +8,9 @@
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { AppView } from '@opensinnoh/contracts';
-import { runReplay } from '@opensinnoh/game';
 import { anchoredText } from '../integration/checkpoints-anchors.ts';
 import { canvasStats } from './canvas.ts';
+import { runReplay } from './replay.ts';
 import { openChunk } from './story-seed.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');
@@ -47,6 +47,7 @@ test('the Canalave Library TV is one whole-pixel screen in the explosion scene',
     seed: 1,
     name: FILE,
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line) {
       if (line.action.type !== 'screenshot') return;
       const name = line.action.name;

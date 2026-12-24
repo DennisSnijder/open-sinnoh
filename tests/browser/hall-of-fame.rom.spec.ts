@@ -8,7 +8,7 @@
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { AppView } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, runReplay } from '@opensinnoh/game';
+import { CountingStubLog, createGame } from '@opensinnoh/game';
 import { OPENSINNOH_CARD } from '@opensinnoh/menus';
 import { gameLanguage } from '@opensinnoh/services';
 import { createScriptRunner } from '@opensinnoh/vm';
@@ -16,6 +16,7 @@ import { createWorld } from '@opensinnoh/world';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
 import { canvasStats } from './canvas.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
 

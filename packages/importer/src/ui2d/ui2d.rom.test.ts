@@ -7,8 +7,35 @@ import { romBuildOfHeader } from '../layout.ts';
 import { Names, type NamesFile } from '../names.ts';
 import { decodeImage } from './png.ts';
 import { importUi2d, type Ui2dImport } from './index.ts';
+import { keptImport } from '../../../../tests/rom.ts';
 
 const romPath = process.env.OPENSINNOH_NDS_ROM;
+
+type Picture = ReturnType<typeof decodeImage>;
+
+/** Every species' atlases and icons decoded: the ones of another size than expected or without a picture, and the female faces. */
+function spriteSizes(out: Ui2dImport, png: (ref: string) => Picture, opaque: (img: Picture, x: number, y: number, w: number, h: number) => number) {
+  const wrong: string[] = [];
+  const size = (ref: string, img: Picture, width: number, height: number) => {
+    if (img.width !== width || img.height !== height) wrong.push(`${ref}: ${img.width}×${img.height}, not ${width}×${height}`);
+  };
+  let female = 0;
+  for (const p of out.pokemonSprites)
+    for (const f of p.forms) {
+      const rows = 2 + (f.frontFemale ? 1 : 0) + (f.backFemale ? 1 : 0);
+      female += f.frontFemale ? 1 : 0;
+      for (const ref of [f.atlas, f.shinyAtlas]) {
+        const img = png(ref);
+        size(ref, img, 160, 80 * rows);
+        // Every face has a picture in its first frame.
+        for (let r = 0; r < rows; r++) if (opaque(img, 0, r * 80, 80, 80) <= 50) wrong.push(`${ref} row ${r}: empty`);
+      }
+      const icon = png(f.icon);
+      size(f.icon, icon, 32, 64);
+      if (opaque(icon, 0, 0, 32, 32) <= 20) wrong.push(`${f.icon}: empty`);
+    }
+  return { wrong, female };
+}
 
 describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
   let out: Ui2dImport;
@@ -26,15 +53,15 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     const names = new Names(namesFile as NamesFile);
     const bytes = new Uint8Array(readFileSync(romPath!));
     const fs = new NitroFs(bytes, { paths: romBuildOfHeader(bytes).paths });
-    out = await importUi2d(
+    out = await keptImport('ui2d', () => importUi2d(
       fs,
       romBuildOfHeader(bytes),
       names.file.species.map((_, i) => names.species(i)),
       names.file.trainerClasses.map((_, i) => names.trainerClass(i)),
-    );
+    ));
   });
 
-  it('decodes every species and form with the expected dimensions', { timeout: 30_000 }, () => {
+  it('decodes every species and form with the expected dimensions', { timeout: 30_000 }, async () => {
     expect(out.pokemonSprites).toHaveLength(494);
     const formCounts = Object.fromEntries(out.pokemonSprites.filter((p) => p.forms.length > 1).map((p) => [p.id, p.forms.length]));
     expect(formCounts).toEqual({
@@ -42,21 +69,8 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
       'platinum:SPECIES_CHERRIM': 2, 'platinum:SPECIES_SHELLOS': 2, 'platinum:SPECIES_GASTRODON': 2, 'platinum:SPECIES_ROTOM': 6, 'platinum:SPECIES_GIRATINA': 2,
       'platinum:SPECIES_SHAYMIN': 2, 'platinum:SPECIES_ARCEUS': 18, 'platinum:SPECIES_EGG': 2,
     });
-    let female = 0;
-    for (const p of out.pokemonSprites)
-      for (const f of p.forms) {
-        const rows = 2 + (f.frontFemale ? 1 : 0) + (f.backFemale ? 1 : 0);
-        female += f.frontFemale ? 1 : 0;
-        for (const ref of [f.atlas, f.shinyAtlas]) {
-          const img = png(ref);
-          expect([img.width, img.height], `${ref}`).toEqual([160, 80 * rows]);
-          // Every face has a picture in its first frame.
-          for (let r = 0; r < rows; r++) expect(opaque(img, 0, r * 80, 80, 80), `${ref} row ${r}`).toBeGreaterThan(50);
-        }
-        const icon = png(f.icon);
-        expect([icon.width, icon.height]).toEqual([32, 64]);
-        expect(opaque(icon, 0, 0, 32, 32)).toBeGreaterThan(20);
-      }
+    const { wrong, female } = await keptImport('ui2d-sprites', () => spriteSizes(out, png, opaque), import.meta.filename);
+    expect(wrong).toEqual([]);
     expect(female).toBeGreaterThan(50);
     const starly = out.pokemonSprites.find((p) => p.id === 'platinum:SPECIES_STARLY')!;
     expect(starly.forms[0]!.frontFemale).toBeDefined();

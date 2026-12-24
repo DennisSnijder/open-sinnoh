@@ -42,7 +42,7 @@ describe('input', () => {
 });
 
 describe('createGame', () => {
-  it('shares the field view between popup and music observers on ticks, resets and loads', () => {
+  it('leaves the field view to the renderer: ticks, resets and loads build none', () => {
     let views = 0;
     const createWorld: CreateWorld = (deps) => {
       const world = createFakeWorld(deps);
@@ -50,17 +50,11 @@ describe('createGame', () => {
     };
     const createScriptRunner: CreateScriptRunner = (deps) => ({ ...createFakeScriptRunner(deps), start() {}, runImmediate() {} });
     const game = createGame(options({ createWorld, createScriptRunner }));
-    expect(views).toBe(1);
-    views = 0;
     game.advance(30);
-    expect(views).toBe(30);
     const save = game.save();
-    views = 0;
     game.reset();
-    expect(views).toBe(1);
-    views = 0;
     game.load(save);
-    expect(views).toBe(1);
+    expect(views).toBe(0);
   });
 
   it('builds new game state from the newGame record and runs its label before the first map load', () => {

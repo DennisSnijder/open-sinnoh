@@ -1,7 +1,7 @@
 /**
  * Hall of Fame on the real ROM (OPENSINNOH_NDS_ROM; docs/research/hall-of-fame-credits.md): `sys-hall-of-fame` (a
  * constructed start before Cynthia: her battle, the Hall of Fame, clear_game's record screen, save, credits and
- * reset, CONTINUE upstairs in Twinleaf) and `sys-hof-pc` (the PC's viewer after it), headless twice on seeds 1–3
+ * reset, CONTINUE upstairs in Twinleaf) and `sys-hof-pc` (the PC's viewer after it), headless on the run's seeds (tests/soak.ts)
  * with a save round trip. Their screenshot lines are checked here by the views they show.
  */
 import { readFileSync } from 'node:fs';
@@ -10,11 +10,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { PackData } from '@opensinnoh/core';
 import type { AppView } from '@opensinnoh/contracts';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game, type ReplayResolver } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { ROM, romPacks, romSlice } from '../rom.ts';
+import { SEEDS } from '../soak.ts';
 
 const dir = join(import.meta.dirname, '../rom-replays');
 const resolve: ReplayResolver = (file, base) => {
@@ -53,8 +55,8 @@ describe.skipIf(!ROM)('Hall of Fame and credits (OPENSINNOH_NDS_ROM)', () => {
   const newGame = (seed: number) => createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed, log: new CountingStubLog(() => {}), now: () => '2026-01-01T00:00:00.000Z' });
 
   for (const file of ['sys-hall-of-fame.replay', 'sys-hof-pc.replay']) {
-    for (const seed of [1, 2, 3]) {
-      it(`${file} passes twice from seed ${seed} and round-trips its save`, async () => {
+    for (const seed of SEEDS) {
+      it(`${file} passes from seed ${seed} and round-trips its save`, async () => {
         const game: Game = newGame(seed);
         const seen = new Set<string>();
         const result = await runReplay(gameDriver(game), read(file), {
@@ -71,7 +73,7 @@ describe.skipIf(!ROM)('Hall of Fame and credits (OPENSINNOH_NDS_ROM)', () => {
           },
         });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         expect(seen.size).toBeGreaterThan(0);
         // No stub on the path but the listed stand-ins.
         expect(game.log.report().map((r) => r.key).filter((k) => !STAND_INS.includes(k))).toEqual([]);

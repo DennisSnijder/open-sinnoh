@@ -16,6 +16,8 @@ export interface UntilTarget {
   mapPopup(): MapPopupView | null;
   /** The running battle's view (null in the field or while its engine loads) and whether one is active. */
   battle(): BattleView | null;
+  /** Whether the running battle's prompt waits: a wait that needs only a prompt asks this before it builds a view. */
+  prompting(): boolean;
   inBattle(): boolean;
   /** The open menu app's name (AppView.app), or null. */
   app(): string | null;
@@ -39,6 +41,9 @@ export interface UntilTarget {
 
 /** `until idle` holds when the game was idle (`Game.canSave`) at the end of this many ticks in a row. */
 export const IDLE_TICKS = 2;
+
+/** The battle's view while its prompt waits, else null. */
+const promptView = (t: UntilTarget): BattleView | null => (t.prompting() ? t.battle() : null);
 
 /** The game waits on the player for something other than a plain message: yes/no, a menu or the panel choice. */
 function choosing(view: ScriptView): boolean {
@@ -64,7 +69,7 @@ function holds(t: UntilTarget, until: UntilCondition): boolean {
       return p.x === until.x && p.z === until.z;
     }
     case 'battle':
-      return t.battle()?.prompt != null;
+      return promptView(t)?.prompt != null;
     case 'battle-end':
       return !t.inBattle();
     case 'state': {
@@ -280,7 +285,7 @@ export function autoChoice(view: BattleView | null, reg: Registries, refused: Re
  * party Pokémon that can go in. An open bag or a voluntary party sheet fails (the policy never opens them).
  */
 function autoAnswer(t: UntilTarget): void {
-  const view = t.battle();
+  const view = promptView(t);
   const p = view?.prompt;
   if (!p) return;
   if (p.kind === 'next' || (p.kind === 'party' && p.forced)) return sendFirst(t);
@@ -301,7 +306,7 @@ function autoAnswer(t: UntilTarget): void {
 
 /** A battle prompt waits for the replay (`wild auto` answers wild ones itself). */
 function battleWaits(t: UntilTarget): boolean {
-  const view = t.battle();
+  const view = promptView(t);
   return !!view?.prompt && !(view.kind === 'wild' && t.wildBattles() === 'auto');
 }
 
@@ -330,14 +335,14 @@ function evolveAuto(t: UntilTarget): boolean {
 /** `wild auto`: a wild battle's prompt is answered by the auto policy wherever the replay waits. */
 function wildAuto(t: UntilTarget): void {
   if (t.wildBattles() !== 'auto') return;
-  if (t.battle()?.kind !== 'wild') return;
+  if (promptView(t)?.kind !== 'wild') return;
   autoAnswer(t);
 }
 
 /** `battle auto`: until the battle ends, answers every prompt with the auto policy. Fails (null) after `max` ticks. */
 export function battleAuto(t: UntilTarget, max: number, move?: number): number | null {
   for (let n = 1; n <= max; n++) {
-    const p = t.battle()?.prompt;
+    const p = promptView(t)?.prompt;
     if (move !== undefined && (p?.kind === 'command' || p?.kind === 'fight')) t.battleChoose({ kind: 'move', slot: move });
     else autoAnswer(t);
     t.tick();
@@ -390,7 +395,7 @@ function walkUntilWild(t: UntilTarget, species: Id, dirs: readonly [Button, Butt
   let held: { button: Button; x: number; z: number } | null = null;
   let idle = 0;
   for (let n = 1; n <= max; n++) {
-    const p = t.battle()?.prompt;
+    const p = promptView(t)?.prompt;
     if (p?.kind === 'command' || p?.kind === 'fight') t.battleChoose({ kind: 'run' });
     else if (p?.kind === 'next' || (p?.kind === 'party' && p.forced)) sendFirst(t);
     else if (p) throw new Error(`until wild: no answer for the ${p.kind} prompt of another wild battle`);
@@ -436,7 +441,7 @@ function walkRadar(t: UntilTarget, count: number, ball: Id | null, max: number):
   /** The tile the charging walk came from (it steps back to it). */
   let previous: { x: number; z: number } | null = null;
   for (let n = 1; n <= max; n++) {
-    const p = t.battle()?.prompt;
+    const p = promptView(t)?.prompt;
     if (pressed) {
       t.release('a');
       pressed = false;
@@ -544,7 +549,7 @@ function sendFirst(t: UntilTarget): void {
  */
 export function battleCatch(t: UntilTarget, ball: Id, max: number): number | null {
   for (let n = 1; n <= max; n++) {
-    const p = t.battle()?.prompt;
+    const p = promptView(t)?.prompt;
     // The Pokédex entry of a new species (a menu app the game hosts): A closes it.
     if (p?.kind === 'pokedex') {
       if (t.app() !== null) t.press('a');

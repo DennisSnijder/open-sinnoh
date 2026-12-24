@@ -1,7 +1,7 @@
 /**
  * The special encounters on the ROM: honey trees, the Poké Radar, swarms, the Trophy
  * Garden, Sweet Scent and Honey, Pokérus on the clock. The imported tables are checked against the decomp's, and each
- * `sys-` replay runs twice on seeds 1–3 with the driver's save round trip; its ops may log no stub. The garden's Pokémon
+ * `sys-` replay runs on the run's seeds (tests/soak.ts) with the driver's save round trip; its ops may log no stub. The garden's Pokémon
  * depends on the seed: the test reads it as the player would (Mr. Backlot names it) and plays the battle in a replay it
  * writes.
  */
@@ -9,12 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { newGameRecord, type NewGame } from '@opensinnoh/contracts';
 import { dailyRandomOf, munchlaxTrees, swarmIndex, type Id } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 /** The ops and logs: none may be a stub any more. */
 const OPS = ['get_honey_tree_status', 'slather_honey_tree', 'start_honey_tree_battle', 'stop_honey_tree_shaking', 'enable_swarms', 'get_swarm_map_and_species', 'add_trophy_garden_mon', 'get_trophy_garden_slot1_species', 'field:item-use', 'poketch:trainer-counter', 'poketch:berries'];
@@ -72,19 +74,19 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('special encounters (OPENSINNOH
   });
 
   for (const file of SPECIAL_ENCOUNTER_REPLAYS)
-    for (const seed of [1, 2, 3])
-      it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+    for (const seed of SEEDS)
+      it(`${file} on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
         const game = newGame(seed, log);
-        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
+        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed });
         if (result.error) throw new Error(result.error);
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         CHECKS[file]?.(game);
         expect([...log.counts.keys()].filter((k) => OPS.some((op) => k.includes(op)))).toEqual([]);
       }, 300_000);
 
-  for (const seed of [1, 2, 3]) {
-    it(`the Trophy Garden's Pokémon of the day in slots 6–7 (seed ${seed}, twice, round trip)`, async () => {
+  for (const seed of SEEDS) {
+    it(`the Trophy Garden's Pokémon of the day in slots 6–7 (seed ${seed}, round trip)`, async () => {
       const probe = newGame(seed);
       const first = await runReplay(gameDriver(probe), readReplay('parts/trophy-garden-office.replay'), { name: 'parts/trophy-garden-office.replay', registries: probe.registries, resolve: resolveReplay, seed });
       if (first.error) throw new Error(first.error);
@@ -92,9 +94,9 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('special encounters (OPENSINNOH
       const species = tables.species[probe.state.encounters!.trophyGarden[0]!]!;
       const game = newGame(seed);
       const text = battleText('parts/trophy-garden-office.replay', tables.zone, { x: 15, z: 12 }, species);
-      const result = await runReplay(gameDriver(game), text, { name: 'sys-trophy-garden-battle.replay', registries: game.registries, resolve: resolveReplay, seed, repeat: true });
+      const result = await runReplay(gameDriver(game), text, { name: 'sys-trophy-garden-battle.replay', registries: game.registries, resolve: resolveReplay, seed });
       if (result.error) throw new Error(result.error);
-      expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+      expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
     }, 600_000);
   }
 

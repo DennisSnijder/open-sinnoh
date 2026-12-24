@@ -6,8 +6,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { animSpriteSheetId, type BattleAnimation, type Registries } from '@opensinnoh/contracts';
 import { loadPacks, type Id } from '@opensinnoh/core';
 import { romSlice } from '../../../../tests/rom.ts';
+import { SOAK } from '../../../../tests/soak.ts';
 import { animCoverage, animSupport, AnimVm, contestAnimCoverage, scriptUse } from './index.ts';
 import { LAST_FUNCS } from './funcs5.ts';
+
+/** Who plays a script (attacker, effect chance; attacker, defender): the gate plays each side once, the soak every pair. */
+const SINGLES = SOAK ? [[0, 0], [0, 1], [1, 0], [1, 1]] as const : [[0, 0], [1, 1]] as const;
+const ACROSS = SOAK ? [[0, 3], [2, 1], [3, 2], [1, 0]] as const : [[0, 3], [3, 2]] as const;
+const ALLIES = SOAK ? [[0, 2], [3, 1]] as const : [[0, 2]] as const;
 
 const LAST = new Set(Object.keys(LAST_FUNCS));
 
@@ -87,10 +93,7 @@ describe.skipIf(!romPath)('battle animations (OPENSINNOH_NDS_ROM)', () => {
     let played = 0;
     for (const a of anims) {
       if (animSupport(a, reg).length) continue;
-      for (const side of [0, 1])
-        for (const chance of [0, 1]) {
-          expect(() => run(a, side, chance), `${a.id} from ${side}`).not.toThrow();
-        }
+      for (const [side, chance] of SINGLES) expect(() => run(a, side, chance), `${a.id} from ${side}`).not.toThrow();
       played++;
     }
     expect(played).toBeGreaterThan(490);
@@ -121,18 +124,10 @@ describe.skipIf(!romPath)('battle animations (OPENSINNOH_NDS_ROM)', () => {
     let allies = 0;
     for (const a of anims) {
       if (!animSupport(a, reg).length)
-        for (const [atk, def] of [
-          [0, 3],
-          [2, 1],
-          [3, 2],
-          [1, 0],
-        ] as const)
+        for (const [atk, def] of ACROSS)
           expect(() => run(a, atk, def), `${a.id} ${atk} → ${def}`).not.toThrow();
       if (a.common === undefined && !animSupport(a, reg, true).length) {
-        for (const [atk, def] of [
-          [0, 2],
-          [3, 1],
-        ] as const)
+        for (const [atk, def] of ALLIES)
           expect(() => run(a, atk, def), `${a.id} ${atk} → ally ${def}`).not.toThrow();
         allies++;
       }

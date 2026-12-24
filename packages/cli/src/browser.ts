@@ -28,10 +28,15 @@ export function appAvailable(): boolean {
   return existsSync(join(REPO_ROOT, 'index.html'));
 }
 
+/** A `pageDriver`: its page and the methods that only call the bridge there, for a runner in the page (tests/browser/replay.ts). */
+export interface PageDriver extends ReplayDriver {
+  inPage: { page: Page; bridge: Partial<ReplayDriver> };
+}
+
 /** Replay driver over the bridge in a Playwright page. */
-export function pageDriver(page: Page, screenshotDir: string, prefix: string): ReplayDriver {
+export function pageDriver(page: Page, screenshotDir: string, prefix: string): PageDriver {
   // Each callback runs in the page, so it names the bridge itself.
-  return {
+  const bridge: ReplayDriver = {
     reset: (seed) => page.evaluate(async (s) => await (window as BridgeWindow).openSinnohGame!.reset(s), seed),
     advance: (n) => page.evaluate((t) => (window as BridgeWindow).openSinnohGame!.advance(t), n),
     press: (button) => page.evaluate((b) => (window as BridgeWindow).openSinnohGame!.press(b), button),
@@ -55,6 +60,10 @@ export function pageDriver(page: Page, screenshotDir: string, prefix: string): R
     battleAuto: (max, move) => page.evaluate(([m, s]) => (window as BridgeWindow).openSinnohGame!.battleAuto(m, s), [max, move] as const),
     grind: (slot, level, dirs, max) => page.evaluate(([s, l, d, m]) => (window as BridgeWindow).openSinnohGame!.grind(s, l, d, m), [slot, level, dirs, max] as const),
     battleCatch: (ball, max) => page.evaluate(([b, m]) => (window as BridgeWindow).openSinnohGame!.battleCatch(b, m), [ball, max] as const),
+  };
+  return {
+    ...bridge,
+    inPage: { page, bridge },
     async screenshot(name) {
       await waitForScene(page);
       mkdirSync(screenshotDir, { recursive: true });

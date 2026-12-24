@@ -1,16 +1,18 @@
 /**
- * The system replays: constructed starts, each run twice on seeds 1–3 with a
+ * The system replays: constructed starts, each run on the run's seeds (tests/soak.ts) with a
  * save round trip. The ops under test may log no stub. Seed-dependent outcomes are checked here, not in the replays.
  */
 import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { BATTLEGROUND_GYM_LEADERS, BATTLEGROUND_STAT_TRAINERS, BATTLEGROUND_TRAINER_NONE, createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const OPS = ['init_turnback_cave', 'get_random_battleground_trainers', 'activate_regi_ruins_dot', 'check_should_show_ghost', 'pokemon_preview'];
 const v = (game: Game, name: string) => game.state.vars[`platinum:${name}` as Id];
@@ -35,13 +37,13 @@ const FILES = ['sys-turnback-routing', 'sys-turnback-timeout', 'sys-turnback-rel
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('system replays', () => {
   for (const file of FILES)
-    for (const seed of [1, 2, 3])
-      it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+    for (const seed of SEEDS)
+      it(`${file} on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
         const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
-        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
+        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed });
         expect(result.error).toBeUndefined();
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         CHECKS[file]?.(game, [...log.counts.keys()]);
         expect([...log.counts.keys()].filter((k) => OPS.some((op) => k.includes(op)))).toEqual([]);
       }, 300_000);

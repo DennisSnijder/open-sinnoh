@@ -21,7 +21,19 @@ export function savedPacks(loaded: LoadedPacks): { id: string; version: string }
   return loaded.order.filter((p) => !p.cosmetic).map(({ id, version }) => ({ id, version }));
 }
 
+/** The last result per base pack. */
+const loadedPacks = new WeakMap<PackData, { packs: readonly PackData[]; game: GamePacks }>();
+
+/** Checks and indexes the packs. They are read-only from here on: the same pack objects again give the same result. */
 export function loadGamePacks(packs: readonly PackData[]): GamePacks {
+  const last = packs[0] && loadedPacks.get(packs[0]);
+  if (last && last.packs.length === packs.length && last.packs.every((p, i) => p === packs[i])) return last.game;
+  const game = checkGamePacks(packs);
+  if (packs[0]) loadedPacks.set(packs[0], { packs: [...packs], game });
+  return game;
+}
+
+function checkGamePacks(packs: readonly PackData[]): GamePacks {
   for (const p of packs) {
     const where = p.manifest.id;
     for (const name of Object.keys(p.registries)) if (!known(name)) throw new PackError(`${where}: unknown registry "${name}"`);

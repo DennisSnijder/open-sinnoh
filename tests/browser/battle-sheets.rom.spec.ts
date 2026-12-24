@@ -14,8 +14,9 @@ import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { ReplayLine } from '@opensinnoh/core';
 import type { BattleView, Registries } from '@opensinnoh/contracts';
-import { loadGamePacks, runReplay } from '@opensinnoh/game';
+import { loadGamePacks } from '@opensinnoh/game';
 import { romSlice } from '../rom.ts';
+import { runReplay } from './replay.ts';
 import { seedRomImport } from './seed.ts';
 import { settle } from './settle.ts';
 import { plainText } from '../../packages/app/src/ui/strings.ts';
@@ -126,6 +127,7 @@ test('m2-bag: keys open the battle bag over the battle; a Potion goes to Piplup 
     name: 'm2-bag.replay',
     seed: 1,
     repeat: false,
+    beforeLineAt: ['screenshot'],
     async beforeLine(line: ReplayLine) {
       if (line.action.type !== 'screenshot') return;
       await settle(page);

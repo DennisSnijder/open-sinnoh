@@ -1,5 +1,5 @@
 /**
- * Battle text coverage on the real ROM (OPENSINNOH_NDS_ROM): every third singles trainer of the ROM fights a
+ * Battle text coverage on the real ROM (OPENSINNOH_NDS_ROM): every twelfth singles trainer of the ROM (every third in the soak) fights a
  * party built from another trainer's (levelled to match), both sides picking random usable moves, and every
  * protocol line the sim writes must print its decomp battle string.
  */
@@ -8,14 +8,17 @@ import { createTrainerPokemon, Prng, type Id, type PackData } from '@opensinnoh/
 import { dexOf, type InputFrame } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
+import { SOAK } from '../../../../tests/soak.ts';
 import { createBattle } from '../controller.ts';
 import { BattleText, pages } from '../messages.ts';
 
+/** One trainer in so many fights. */
+const EVERY = SOAK ? 3 : 12;
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
 
 describe.skipIf(!ROM)('battle text coverage (OPENSINNOH_NDS_ROM)', () => {
-  it('every protocol line of a third of the ROM trainers\' battles prints its battle string', () => {
+  it('every protocol line of the ROM trainers\' battles prints its battle string', () => {
     const { pack } = romSlice() as { pack: PackData };
     const { registries: reg } = loadGamePacks([pack]);
     const dex = dexOf(reg);
@@ -27,7 +30,7 @@ describe.skipIf(!ROM)('battle text coverage (OPENSINNOH_NDS_ROM)', () => {
     /** Battles whose start had switch-in effects (Intimidate, Pressure, weather, Download, Frisk …). */
     let withStart = 0;
     trainers.forEach((t, n) => {
-      if (n % 3) return;
+      if (n % EVERY) return;
       const other = trainers[rng.below(trainers.length)]!;
       const level = Math.max(...t.party.map((x) => x.level));
       const party = other.party.map((m) => createTrainerPokemon(dex, { ...m, level }, 'Lucas', P('ITEM_POKE_BALL')));
@@ -45,8 +48,7 @@ describe.skipIf(!ROM)('battle text coverage (OPENSINNOH_NDS_ROM)', () => {
       const intro: string[] = [];
       let commands = 0;
       for (let i = 0; i < 60000 && !b.done(); i++) {
-        const p = b.view().prompt;
-        const m = b.view().message;
+        const { prompt: p, message: m } = b.view();
         if (!commands && m?.done && m.text !== intro.at(-1)) intro.push(m.text);
         if (p?.kind === 'command' && !commands++ && startEffects.length) {
           withStart++;
@@ -82,8 +84,8 @@ describe.skipIf(!ROM)('battle text coverage (OPENSINNOH_NDS_ROM)', () => {
       battles++;
     });
     const unlisted = log.report().filter((s) => s.key.startsWith('battle:protocol'));
-    expect(battles).toBeGreaterThan(250);
-    expect(withStart).toBeGreaterThan(20);
+    expect(battles).toBeGreaterThan(750 / EVERY);
+    expect(withStart).toBeGreaterThan(SOAK ? 20 : 2);
     expect(unlisted.map((s) => `${s.key} ×${s.count}`)).toEqual([]);
   }, 300_000);
 });

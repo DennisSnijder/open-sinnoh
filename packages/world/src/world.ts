@@ -233,7 +233,7 @@ export class FieldWorld implements OpenSinnohWorld {
   private fadeAnim: Fade | null = null;
   private fadeAlpha = 0;
   private fadeColor: 'black' | 'white' = 'black';
-  private loads = 0;
+  loads = 0;
   /** Zone connections so far, and the objects the latest one deleted (FieldView.departed; null after a map load). */
   private crossings = 0;
   private departed: FieldView['departed'] | null = null;
@@ -765,6 +765,18 @@ export class FieldWorld implements OpenSinnohWorld {
     return bits;
   }
 
+  /**
+   * The height under an actor. One that stands still stays on its plate: the height closest to the one it has is that one.
+   * Only the map's own land is fixed so: a lift or a feature's plate moves under it.
+   */
+  private groundAt(a: Actor, wx: number, wz: number): number {
+    const g = a.ground;
+    if (g && g.grid === this.grid && g.x === wx && g.z === wz && g.y === a.y && !this.platformLift && !this.feature?.plate) return g.y;
+    const y = this.heightAt(wx, wz, a.y);
+    a.ground = { grid: this.grid, x: wx, z: wz, y };
+    return y;
+  }
+
   private updatePosition(a: Actor): void {
     const override = a === this.hero ? this.avatar.positionOverride() : null;
     if (override) {
@@ -774,7 +786,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const [wx, wz] = actorXZ(a);
     // A step that moves the height itself (Distortion World walls and jumps) keeps it: no height is calculated.
     const authored = a.motion?.kind === 'walk' && a.motion.fromY !== undefined;
-    a.y = a === this.camera || (a === this.hero && !this.heightCalc) || a.heightFixed || authored ? a.y : this.heightAt(wx, wz, a.y);
+    a.y = a === this.camera || (a === this.hero && !this.heightCalc) || a.heightFixed || authored ? a.y : this.groundAt(a, wx, wz);
     // A Distortion World jump arcs on its own axis, the other way when inverted.
     const m = a.motion;
     const arc = jumpHeight(a) * (m?.jumpInverted ? -1 : 1);
@@ -1067,24 +1079,34 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** Every actor that moves and is drawn: the player, the objects, the free camera and the party follower. */
   private allActors(): Actor[] {
-    return [this.hero, ...this.actors.values(), ...(this.camera ? [this.camera] : []), ...(this.pet.actor ? [this.pet.actor] : [])];
+    // Several times every tick: pushes, since spreading a map costs several times as much.
+    const out = [this.hero];
+    for (const a of this.actors.values()) out.push(a);
+    if (this.camera) out.push(this.camera);
+    if (this.pet.actor) out.push(this.pet.actor);
+    return out;
   }
 
   private syncState(): void {
     const p = this.hero;
     this.state.player = { zone: this.zone.id, x: p.x, z: p.z, y: p.y, facing: p.facing };
-    this.state.objects = [...this.actors.values()].filter((a) => !this.featureActors.has(a)).map((a) => ({
-      zone: a.zone,
-      ...(a.type ? { wander: { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } } } : {}),
-      localId: a.localId,
-      ...(a.cloneOf ? { cloneOf: a.cloneOf } : {}),
-      x: a.x,
-      z: a.z,
-      y: a.y,
-      facing: a.facing,
-      movementType: a.movementType,
-      ...(a.passThrough ? { passThrough: true } : {}),
-    }));
+    // Every tick, for every object: assignments, since spreads with conditions cost several times as much.
+    const objects: GameState['objects'] = [];
+    for (const a of this.actors.values()) {
+      if (this.featureActors.has(a)) continue;
+      const o = { zone: a.zone } as GameState['objects'][number];
+      if (a.type) o.wander = { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } };
+      o.localId = a.localId;
+      if (a.cloneOf) o.cloneOf = a.cloneOf;
+      o.x = a.x;
+      o.z = a.z;
+      o.y = a.y;
+      o.facing = a.facing;
+      o.movementType = a.movementType;
+      if (a.passThrough) o.passThrough = true;
+      objects.push(o);
+    }
+    this.state.objects = objects;
     const f = this.follower();
     this.state.follower = f ? { zone: f.zone, localId: f.localId, x: f.x, z: f.z, y: f.y, facing: f.facing, movementType: f.movementType, sprite: f.sprite!, ...(f.label ? { label: f.label } : {}) } : null;
     this.state.partyFollower = this.pet.saved();
@@ -1143,12 +1165,10 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.storyScene) return false;
     if (this.containment && !this.containment.done()) return false;
     if (this.fishing || this.watering || this.boat || this.lookout || this.seeker?.done() === null || this.warpState || this.ugTransit || this.ug?.busy() || this.flyTask || this.teleportTask || this.fadeAnim || this.radarTask || this.sweet || !this.avatar.idle() || this.feature?.busy()) return false;
-    for (const a of this.allActors()) {
-      // The party follower is drawn only: its walks and reactions never hold the field (partyFollowerMovement).
-      if (a === this.pet.actor) continue;
-      if (a.script) return false;
-      if (a.motion && a.motion.source !== 'type' && !(a === this.hero && a.motion.source === 'input' && a.motion.kind !== 'walk')) return false;
-    }
+    // The party follower is drawn only: its walks and reactions never hold the field (partyFollowerMovement).
+    const free = (a: Actor) => !a.script && !(a.motion && a.motion.source !== 'type' && !(a === this.hero && a.motion.source === 'input' && a.motion.kind !== 'walk'));
+    if (!free(this.hero) || (this.camera && !free(this.camera))) return false;
+    for (const a of this.actors.values()) if (!free(a)) return false;
     return true;
   }
 

@@ -63,6 +63,7 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
   };
 
   const world: World = {
+    loads: 0,
     hmCutIn() {},
     hmCutInDone: () => true,
     player: () => ({ ...state.player }),

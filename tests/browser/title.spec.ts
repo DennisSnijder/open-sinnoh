@@ -2,14 +2,14 @@
  * Title screen and main menu on the fixture pack (its lantern model under the OpenSinnoh wordmark), at
  * desktop (1280×720) and phone (390×844): the title (no intro) → "press start" → main menu → NEW GAME (the
  * intro: gender, the naming keyboard twice) → field; then a save, a reload, and Continue with the save's info
- * panel. The setup is answered beforehand (onboarding.spec.ts tests it). Real time (no replay bridge: replays skip
- * the title). Screenshots go to test-artifacts/title.
+ * panel. The setup is answered beforehand (onboarding.spec.ts tests it). No replay bridge (replays skip the
+ * title): its own loop, on `fastTitle`'s clock. Screenshots go to test-artifacts/title.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { saveGame } from './save.ts';
 import { settle } from './settle.ts';
 import { canvasStats } from './canvas.ts';
-import { press, skipSetup, TitleScreens } from './intro.ts';
+import { fastTitle, press, skipSetup, TitleScreens } from './intro.ts';
 
 const SHOTS = 'test-artifacts/title';
 
@@ -43,6 +43,7 @@ test('title → main menu → new game → field; save, reload, continue', async
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await skipSetup(page);
+  await fastTitle(page);
   await page.goto('/?packs=fixture&title');
   // The field is not shown under the title (on phones only the touch controls are, over it).
   await expect(page.locator('#main-canvas')).toBeHidden();

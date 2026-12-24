@@ -1,6 +1,6 @@
 /**
  * The Great Marsh and its Safari Game (docs/research/great-marsh.md): constructed starts at the Pastoria gate, each run
- * twice on seeds 1–3 with a save round trip. The ops under test may log no stub. Seed-dependent outcomes (catches,
+ * on the run's seeds (tests/soak.ts) with a save round trip. The ops under test may log no stub. Seed-dependent outcomes (catches,
  * flights, the daily species, the binoculars' spots) are checked here, not in the replays.
  */
 import { describe, expect, it } from 'vitest';
@@ -8,12 +8,14 @@ import type { Id } from '@opensinnoh/core';
 import { marshDailyOf } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
 import { newGameRecord } from '@opensinnoh/contracts';
-import { CountingStubLog, createGame, gameDriver, runReplay, type Game } from '@opensinnoh/game';
+import { CountingStubLog, createGame, gameDriver, type Game } from '@opensinnoh/game';
+import { DETERMINISM, runReplay } from '../replay.ts';
 import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld, dailyMarshSpecies } from '@opensinnoh/world';
 import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
+import { SEEDS } from '../soak.ts';
 
 const OPS = ['start_end_safari_game', 'get_current_safari_game_caught_num', 'init_great_marsh_tram', 'move_great_marsh_tram', 'check_great_marsh_tram_location', 'start_great_marsh_lookout'];
 
@@ -54,13 +56,13 @@ const FILES = ['sys-safari-retire', 'sys-safari-steps', 'sys-safari-battle', 'sy
 
 describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Great Marsh and the Safari Game', () => {
   for (const file of FILES)
-    for (const seed of [1, 2, 3])
-      it(`${file}: twice on seed ${seed}, save round trip`, async () => {
+    for (const seed of SEEDS)
+      it(`${file} on seed ${seed}, save round trip`, async () => {
         const log = new CountingStubLog(() => {});
         const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, createBattle, createApp, seed, log, now: () => '2009-03-22T12:00:00Z' });
-        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed, repeat: true });
+        const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, registries: game.registries, resolve: resolveReplay, seed });
         if (result.error) throw new Error(result.error);
-        expect(result).toMatchObject({ ok: true, determinism: 'identical', roundTrip: 'identical' });
+        expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
         CHECKS[file]?.(game, [...log.counts.keys()], seed);
         expect([...log.counts.keys()].filter((k) => OPS.some((op) => k.includes(op)))).toEqual([]);
       }, 300_000);

@@ -77,6 +77,7 @@ describe('browser runner resources and shards', () => {
   });
   it('caps automatic workers by CPU and RAM, always allowing at least one, and honors an explicit override', () => {
     expect(browserWorkers(6, 24 * 2 ** 30)).toBe(8);
+    expect(browserWorkers(10, 32 * 2 ** 30, undefined, 'darwin')).toBe(8);
     expect(browserWorkers(16, 6 * 2 ** 30)).toBe(2);
     expect(browserWorkers(1, 1 * 2 ** 30)).toBe(1);
     expect(browserWorkers(6, 24 * 2 ** 30, '8')).toBe(8);

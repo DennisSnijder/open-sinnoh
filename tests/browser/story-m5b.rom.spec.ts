@@ -12,7 +12,7 @@
  */
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { runReplay } from '@opensinnoh/game';
+import { runReplay } from './replay.ts';
 import { openChunk } from './story-seed.ts';
 import { anchoredText, chunkParent, M5B } from '../integration/checkpoints-anchors.ts';
 import { mainCanvasStats, waitForScene } from '../../packages/cli/src/browser.ts';
@@ -46,6 +46,7 @@ for (const file of M5B.replays) {
       seed: 1,
       name: file,
       repeat: false,
+      beforeLineAt: ['screenshot'],
       async beforeLine(line) {
         if (line.action.type !== 'screenshot') return;
         await waitForScene(page);

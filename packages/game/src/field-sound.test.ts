@@ -11,7 +11,7 @@ import { CountingStubLog } from './stub-log.ts';
 const f = (s: string) => `fixture:${s}` as Id;
 function gameWithScript(ir: string) {
   const pack = structuredClone(readPack('fixture'));
-  const regs = withFieldSounds(loadGamePacks([pack]).registries);
+  const regs = withFieldSounds(loadGamePacks([structuredClone(pack)]).registries);
   pack.registries.sequences = [...regs.sequences.values()].map((s) => ({ ...s }));
   pack.registries.cries = [...regs.cries.values()].map((c) => ({ ...c }));
   pack.registries.texts!.push({ id: f('Text_SoundPages'), text: 'Good morning, traveller!{scroll}Two{clear}Three' });

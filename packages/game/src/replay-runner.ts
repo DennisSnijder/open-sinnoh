@@ -108,6 +108,7 @@ export function untilTarget(game: Game): UntilTarget {
     mapPopup: () => game.mapPopup(),
     radar: () => game.world.radarPatches(),
     battle: () => game.battle?.view() ?? null,
+    prompting: () => game.battle?.prompting() ?? false,
     inBattle: () => game.inBattle(),
     app: () => game.app()?.app ?? null,
     blackOutWaiting: () => game.blackOutScreen()?.waiting === true,

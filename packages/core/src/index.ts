@@ -1,5 +1,6 @@
 export * from './ids.ts';
 export * from './prng.ts';
+export * from './copy.ts';
 export * from './json-patch.ts';
 export * from './versions.ts';
 export * from './ir.ts';

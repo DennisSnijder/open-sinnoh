@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FrontierRecordsView, NewGame, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { createGame, CountingStubLog, gameDriver, runReplay } from '@opensinnoh/game';
+import { createGame, CountingStubLog, gameDriver } from '@opensinnoh/game';
+import { runReplay } from '../replay.ts';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';

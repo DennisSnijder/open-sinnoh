@@ -32,7 +32,7 @@
  * Not yet (logged when hit or refused): the protocol lines with no message mapped.
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { bySharedSource, bySource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
+import { bySharedSource, bySource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
 import { baseNs, dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type ParticleSystem, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { canEscape, EXP_PIXELS, gaugeFrame, gaugeTemp, HP_PIXELS, levelUpFriendship, moneyPenalty, prizeMoney } from './formulas.ts';
 import { ballModifier, CAUGHT, catchShakes, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
@@ -978,13 +978,21 @@ class BattleController implements Battle {
         ...(v.look ? { look: { ...v.look } } : {}),
       })),
       message: this.message && { ...this.message },
-      prompt: this.prompt && structuredClone(this.prompt),
+      prompt: this.prompt && copyPlain(this.prompt),
       fade: this.fade,
       ball: this.ball && { ...this.ball },
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
       anim: this.anim ? this.anim.view() : null,
       ...(this.sendOuts.size ? { sendOut: [...this.sendOuts.values()].flatMap((fx) => fx.particles) } : {}),
     };
+  }
+
+  prompting(): boolean {
+    return this.prompt !== null;
+  }
+
+  onScreen(): ReturnType<Battle['onScreen']> {
+    return this.battlers.filter(({ view: v }) => v.visible).map(({ view: v }) => v);
   }
 
   done(): BattleResult | null {
@@ -1005,7 +1013,7 @@ class BattleController implements Battle {
     if ((p?.kind !== 'bag' && p?.kind !== 'party') || this.answer || this.cancelled) return null;
     // The sheets show the battle's own party: HP, status and PP as the sim has them now.
     this.own.sims.forEach((sm, i) => sm && this.pullSim(this.own, i));
-    const party = structuredClone(this.party);
+    const party = copyPlain(this.party);
     // An empty battler (`emptySlot`) has no slot: one past the party (the DS's 6).
     const out = this.teams[this.actor]!.active;
     const active = out < 0 ? party.length : out;
@@ -1030,7 +1038,7 @@ class BattleController implements Battle {
       .map((s) => this.item(s.item))
       .filter((rec) => rec.battlePocket & POCKET_BATTLE_ITEMS && !(rec.battlePocket & POCKET_BALLS) && rec.battleUse !== BATTLE_USE_ESCAPE && !this.battleItemWorks(rec))
       .map((rec) => rec.id);
-    return { app: 'bag-select', mode: 'battle', party, active, bag: structuredClone(this.bag), noRoomForBall: this.noRoomForBall(), noEffect, ...(this.twoWild() ? { twoWild: true } : {}) };
+    return { app: 'bag-select', mode: 'battle', party, active, bag: copyPlain(this.bag), noRoomForBall: this.noRoomForBall(), noEffect, ...(this.twoWild() ? { twoWild: true } : {}) };
   }
 
   appDone(result: AppResult): void {

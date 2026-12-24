@@ -2,7 +2,7 @@ import type { Id } from '@opensinnoh/core';
 import type { Facing, MovementStep, Vec3 } from '@opensinnoh/contracts';
 import { DELTA, WARP_LIFT_HEIGHT, WARP_LIFT_STEP, type Action, type Lift } from './movement.ts';
 import type { TypeState } from './movement-types.ts';
-import { TILE, tileCentre } from './tiles.ts';
+import { TILE, tileCentre, type MapGrid } from './tiles.ts';
 import { animCode, createSpriteAnim, drawSpriteAnim, type SpriteAnim } from './sprite-anim.ts';
 
 export interface Motion {
@@ -48,6 +48,8 @@ export interface Actor {
   x: number;
   z: number;
   y: number;
+  /** The last height read from the map's land, and where (World.groundAt). */
+  ground?: { grid: MapGrid; x: number; z: number; y: number };
   facing: Facing;
   movementType: number;
   persistent: boolean;

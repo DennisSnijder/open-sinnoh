@@ -1,9 +1,10 @@
 /** Shared by the battle-soak ROM tests: each facility plays its fixed seeds to the end without an error. */
 import { beforeAll, expect, it } from 'vitest';
 import { romSlice } from '../rom.ts';
+import { SOAK } from '../soak.ts';
 import { playSoak, soakCase, soakWorld, type SoakFacility, type SoakWorld } from '../battle-soak.ts';
 
-const SEEDS = [1, 2, 3, 4, 5, 6];
+const SEEDS = SOAK ? [1, 2, 3, 4, 5, 6] : [1];
 
 export function soakSuite(facilities: SoakFacility[]): void {
   let world: SoakWorld;

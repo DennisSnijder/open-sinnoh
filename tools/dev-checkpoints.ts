@@ -3,7 +3,7 @@
  * cache (tests/integration/anchor-key.ts), served only by Vite's development server. It never builds an
  * anchor; one missing from the cache is a 404 that names the file and how to make it.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import type * as AnchorKey from '../tests/integration/anchor-key.ts';
@@ -21,7 +21,7 @@ export class CheckpointError extends Error {
   }
 }
 
-const HOW = 'run the ROM checkpoint tests (OPENSINNOH_NDS_ROM=… pnpm vitest run tests/integration/checkpoints-m5a-1.rom.test.ts) in this checkout';
+const HOW = 'run the ROM checkpoint tests (OPENSINNOH_NDS_ROM=… pnpm vitest run tests/integration/story) in this checkout';
 
 /** The ROM test cache directory (tests/rom.ts keeps one, pruning older keys), or null when there is none. */
 function cacheDir(root: string): string | null {
@@ -31,7 +31,7 @@ function cacheDir(root: string): string | null {
   return dirs[0] ? join(tests, dirs[0]) : null;
 }
 
-/** Every anchored chunk on every anchor seed, whether its anchor is cached for the current sources. */
+/** Every anchored chunk on every anchor seed, whether its anchor is cached. */
 export function checkpointEntries(root: string, key: typeof AnchorKey): CheckpointEntry[] {
   const dir = cacheDir(root);
   return key.CHUNKS.flatMap((chunk) =>
@@ -51,8 +51,8 @@ export function readCheckpoint(root: string, key: typeof AnchorKey, id: string):
   const dir = cacheDir(root);
   if (!dir) throw new CheckpointError(404, `no ROM test cache in ${join(root, '.opensinnoh-cache/tests')}: ${HOW}`);
   const file = key.anchorFile(dir, chunk.prefix, seed);
-  if (!existsSync(file)) throw new CheckpointError(404, `no cached anchor for ${chunk.prefix} seed ${seed} (${file}; anchors are keyed by the engine sources): ${HOW}`);
-  return readFileSync(file, 'utf8');
+  if (!existsSync(file)) throw new CheckpointError(404, `no cached anchor for ${chunk.prefix} seed ${seed} (${file}; anchors are keyed by the replays of their chain): ${HOW}`);
+  return key.readAnchor(file).save;
 }
 
 export function devCheckpoints(): Plugin {

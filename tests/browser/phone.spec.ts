@@ -10,6 +10,7 @@ import { controlMetrics } from '../../packages/app/src/layout.ts';
 import { PHONE_KEY } from '../../packages/app/src/phone.ts';
 import { saveGame } from './save.ts';
 import { pageScale, rapidTaps, recordTouches, selection, takeTouches } from './touch-guards.ts';
+import { fastOpening } from './intro.ts';
 
 /** Counting stand-ins for the wake lock and vibration APIs, and a settable page visibility. */
 async function stubPlatform(page: Page, opts: { vibrate?: boolean; wakeLock?: boolean } = {}): Promise<void> {
@@ -58,6 +59,7 @@ async function play(page: Page, stored?: object): Promise<string[]> {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   if (stored) await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [PHONE_KEY, JSON.stringify(stored)]);
+  await fastOpening(page);
   await page.goto('/?packs=fixture');
   await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   // A physical key hides the on-screen controls: a touch phone dismisses the message with the on-screen A.
