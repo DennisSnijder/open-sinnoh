@@ -39,6 +39,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 - 0.70.0: the battle scene. `BattlerView.entrance` (`PokemonEntranceView`: a Pokémon's picture moving as it enters), `BattleView.partyGauges`
   (`PartyGaugeView`: the rows of Poké Balls), `AnimView.hideShadows`, `AnimSpriteView.beside`; `BattleAnimData.pokemonAnims`, the entrance
   scripts; `PokemonSpriteAnim.frames` with the table's loops written out; the `ui2d/battle/shadows` sheet (small, medium, large).
+  An objective step's text may name the rival, as `{var 0}`. `ParticleSystem.archive: 'cut-in'` and the
+  sheets `ui2d/cut_in/*` (the encounter cut-ins' art) and `ui2d/battle/substitute` (the doll). `EncounterTable.forms`: the forms wild Unown, Shellos and Gastrodon have in a zone.
 - 0.69.3: `Battle.prompting` and `Battle.onScreen`, what the tick loop and the replay waits read of a battle every tick.
 - 0.69.2: `World.loads`, the map-load count of `FieldView`, so the tick loop builds no view to read it.
 - 0.69.1 (on 0.69.0, views only; same schema v25): facts for menus that show them beside their list (the Modern menus), all of

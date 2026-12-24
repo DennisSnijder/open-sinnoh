@@ -1086,6 +1086,11 @@ export interface EncounterTable {
    * each by the slot of its own table.
    */
   variants: Record<string, { slot: number; species: Id }[]>;
+  /**
+   * 0.70.0. The forms a species is met in here, however it is met; one is drawn when there are more (decomp
+   * AddWildMonToParty: Unown's letters, Shellos and Gastrodon of the East Sea). Absent: form 0.
+   */
+  forms?: { species: Id; forms: number[] }[];
 }
 
 export interface EncounterSlot {
@@ -1348,7 +1353,8 @@ export interface NewGame {
  * ROM's). `steps` are in story order; the current objective is the first step that is not done, and a step is done
  * when any of its `done` checks holds (a step lists the later beats that prove it too, so a skipped or reset marker
  * never brings it back). With every step done, `explore` is shown. `title` heads the window. 0.48.0: a step's `to` is
- * the zone of the Town Map fly location it leads to, which the Town Map marks.
+ * the zone of the Town Map fly location it leads to, which the Town Map marks. 0.70.0: a step's text may name the rival,
+ * as `{var 0}`.
  */
 export interface ObjectiveTables {
   title: Id;
@@ -1786,9 +1792,10 @@ export interface ParticleSystem {
   /**
    * The archive when it is not `waza_particle.narc`: `ball` = `ball_particle.narc`, the battle send-out effect's
    * default ball bursts and seals (docs/research/seals.md §6); 0.43.0 `frontier` = `frontier_particle.narc`, the Battle
-   * Frontier scenes' (decomp FrontierScrCmd_InitParticleSystem's narcIdx).
+   * Frontier scenes' (decomp FrontierScrCmd_InitParticleSystem's narcIdx). 0.70.0 `cut-in` = `field_encounteffect.narc`, the two behind the
+   * Elite Four's cut-in.
    */
-  archive?: 'ball' | 'frontier';
+  archive?: 'ball' | 'frontier' | 'cut-in';
   textures: Id;
   /** Per texture: the SPL texture's repeat and flip bits (param bits 12–15) and whether colour 0 is transparent. */
   textureParams: number[];

@@ -83,14 +83,12 @@ test('Options › Data shows the storage and asks the browser to keep it; a miss
       tx.objectStore('files').delete([key, path]);
       await new Promise((resolve) => (tx.oncomplete = resolve));
       db.close();
-      return { ms, path, files: meta.files, checked: meta.checked };
+      return { ms, path, files: meta.files };
     },
     { sha1, version: IMPORTER_VERSION },
   );
   console.log(`boot check of ${check.files} files: ${check.ms.toFixed(0)} ms`);
   expect(check.ms).toBeLessThan(3000);
-  // The seeded import has no size check mark, as an import stored before it: the first start checked it fully and marked it.
-  expect(check.checked).toBe(true);
 
   await page.goto('/');
   const notice = page.locator('#rom-notice .os-banner.info');
@@ -98,18 +96,10 @@ test('Options › Data shows the storage and asks the browser to keep it; a miss
   await expect(notice).toContainText(`${check.files - 1} of ${check.files} files`);
   await expect(notice).toContainText(appStrings().rom.saveSafe);
 
-  // Choosing the ROM again repairs it; Start playing opens the title, and the new import is marked too.
+  // Choosing the ROM again repairs it; Start playing opens the title.
   await page.locator('#rom-input').setInputFiles(ROM!);
   await reimported(page);
   await toMenu(page);
-  const marks = await page.evaluate(async () => {
-    const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as Store;
-    const db = await store.openDb();
-    const imports = await store.listImports(db);
-    db.close();
-    return imports.map((m) => m.checked);
-  });
-  expect(marks).toEqual([true]);
   expect(errors).toEqual([]);
 });
 

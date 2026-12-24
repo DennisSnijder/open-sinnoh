@@ -18,6 +18,8 @@ export interface RawEncounters {
   land: RawEncounterSlot[];
   /** Replacement species lists by decomp field (swarm, day, night, radar, dual slots). */
   replacements: Record<string, number[]>;
+  /** The form wild Shellos and Gastrodon have here (0 West Sea, 1 East Sea), and the 1-based group of wild Unown's letters (0: the first). */
+  forms: { shellos: number; gastrodon: number; unown: number };
   surf: RawWaterEncounters;
   oldRod: RawWaterEncounters;
   goodRod: RawWaterEncounters;
@@ -35,8 +37,8 @@ const REPLACEMENTS: [string, number][] = [
   ['radar', 4],
 ];
 const DUAL_SLOTS = ['dualSlotRuby', 'dualSlotSapphire', 'dualSlotEmerald', 'dualSlotFireRed', 'dualSlotLeafGreen'];
-/** encounterRatesForms[5] and unownTableID: not imported (Shellos/Gastrodon and Unown forms come later). */
-const FORM_FIELDS_SIZE = 6 * 4;
+/** encounterRatesForms[5]: the game reads the first two. */
+const FORM_RATES = 5;
 
 /**
  * Layout: u32 land rate, 12 × {u8 level, 3 pad, u32 species}; swarm 2, day 2, night 2, radar 4 (u32 species);
@@ -60,7 +62,8 @@ export function readEncounters(bytes: Uint8Array): RawEncounters {
   });
   const replacements: Record<string, number[]> = {};
   for (const [name, n] of REPLACEMENTS) replacements[name] = Array.from({ length: n }, u32);
-  o += FORM_FIELDS_SIZE;
+  const rates = Array.from({ length: FORM_RATES }, u32);
+  const forms = { shellos: rates[0] ? 1 : 0, gastrodon: rates[1] ? 1 : 0, unown: u32() };
   for (const name of DUAL_SLOTS) replacements[name] = [u32(), u32()];
   const water = (): RawWaterEncounters => {
     const rate = u32();
@@ -78,8 +81,13 @@ export function readEncounters(bytes: Uint8Array): RawEncounters {
   const goodRod = water();
   const superRod = water();
   if (o !== ENCOUNTER_DATA_SIZE) throw new Error(`encounter data: read ${o} bytes`);
-  return { landRate, land, replacements, surf, oldRod, goodRod, superRod };
+  return { landRate, land, replacements, forms, surf, oldRod, goodRod, superRod };
 }
+
+/** Wild Unown's letters by `forms.unown` (decomp WildEncounters_UnownTables): the Solaceon Ruins' dead ends, FRIEND's rooms, the Maniac Tunnel's. */
+const UNOWN_GROUPS = ['ABCGHJKLMOPQSTUVWXYZ', 'F', 'R', 'I', 'N', 'E', 'D', '!?'];
+/** The form numbers of an Unown group: A to Z, then ! and ?. */
+export const unownForms = (group: number): number[] => [...UNOWN_GROUPS[Math.max(0, group - 1)]!].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ!?'.indexOf(c));
 
 /** Land slots each replacement list overwrites (decomp wild_encounters.c: swarm 0–1, day/night 2–3, radar 4, 5, 10, 11, dual slot 8–9). */
 export const REPLACEMENT_SLOTS: Record<string, number[]> = {

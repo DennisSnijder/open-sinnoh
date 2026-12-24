@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import { batchedReader, checkImport, connect, deleteImport, ImportIncompleteError, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, StorageAbortedError, storageRefused, storageWriteFailed, type ImportMeta } from './store.ts';
+import { batchedReader, checkImport, connect, deleteImport, done, ImportIncompleteError, importKey, listImports, openDb, PACK_DATA_PATH, putFiles, putMeta, readFile, StorageAbortedError, storageRefused, storageWriteFailed, type ImportMeta } from './store.ts';
 
 const bytes = (n: number) => new Uint8Array(n).fill(7);
 const metaFor = (key: string, files: number, size: number): ImportMeta => ({ key, romSha1: 'abc', romName: 'Test ROM', importerVersion: 'v', files, bytes: size, importedAt: 'now' });
@@ -21,13 +21,12 @@ describe('import integrity', () => {
     db.close();
   });
 
-  it('a missing file, a different size or no pack data is an incomplete import', async () => {
+  it('a missing file or no pack data is an incomplete import', async () => {
     const db = await openDb();
     const key = importKey('b', 'v');
     const meta = await importPack(db, key, [['models/1.gltf', bytes(100)], ['models/2.gltf', bytes(50)]]);
     await expect(checkImport(db, { ...meta, files: meta.files + 1 })).rejects.toThrow(ImportIncompleteError);
     await expect(checkImport(db, { ...meta, files: meta.files + 1 })).rejects.toThrow(/2 of 4 files|3 of 4 files/);
-    await expect(checkImport(db, { ...meta, bytes: meta.bytes + 1 })).rejects.toThrow(/bytes/);
     // The pack data row is gone but the count still matches another file.
     const tx = db.transaction('files', 'readwrite');
     tx.objectStore('files').delete([key, PACK_DATA_PATH]);
@@ -46,61 +45,42 @@ describe('import integrity', () => {
     db.close();
   });
 
-  it('checks every size once, stores the mark, and then only counts the files', async () => {
+  it('reads no file to check an import', async () => {
     const db = await openDb();
-    const key = importKey('d', 'v');
-    // As the import worker (and every import before the mark) leaves it: no `checked`.
-    const meta = await importPack(db, key, [['models/1.gltf', bytes(100)], ['models/2.gltf', bytes(50)]]);
-    expect(meta.checked).toBeUndefined();
-    const getAll = vi.spyOn(IDBObjectStore.prototype, 'getAll');
-    const fileReads = () => getAll.mock.contexts.filter((store) => (store as IDBObjectStore).name === 'files').length;
-    const checked = await checkImport(db, meta);
-    expect(checked).toEqual({ ...meta, checked: true });
-    expect(fileReads()).toBe(1);
-    // The stored row carries the mark: the next start reads no Blob handles.
-    const stored = (await listImports(db)).find((m) => m.key === key)!;
-    expect(stored.checked).toBe(true);
-    expect(await checkImport(db, stored)).toBe(stored);
-    expect(fileReads()).toBe(1);
-    getAll.mockRestore();
-    // A marked import that lost a file, or its pack data, still fails.
-    const tx = db.transaction('files', 'readwrite');
-    tx.objectStore('files').delete([key, 'models/2.gltf']);
-    await new Promise((resolve) => (tx.oncomplete = resolve));
-    await expect(checkImport(db, stored)).rejects.toThrow('2 of 3 files');
-    const swap = db.transaction('files', 'readwrite');
-    swap.objectStore('files').delete([key, PACK_DATA_PATH]);
-    swap.objectStore('files').put(new Blob([bytes(10)]), [key, 'zzz']);
-    swap.objectStore('files').put(new Blob([bytes(10)]), [key, 'zzzz']);
-    await new Promise((resolve) => (swap.oncomplete = resolve));
-    await expect(checkImport(db, stored)).rejects.toThrow('no pack data');
+    const meta = await importPack(db, importKey('d', 'v'), [['models/1.gltf', bytes(100)]]);
+    const reads = (['get', 'getAll'] as const).map((m) => vi.spyOn(IDBObjectStore.prototype, m));
+    await checkImport(db, meta);
+    for (const r of reads) {
+      expect(r).not.toHaveBeenCalled();
+      r.mockRestore();
+    }
     db.close();
   });
 
-  it('an unmarked import whose sizes do not add up fails and stays unmarked', async () => {
+  it('a file is stored as its own bytes, not as a Blob nor with the buffer it is a view of, and read back typed', async () => {
     const db = await openDb();
-    const meta = await importPack(db, importKey('e', 'v'), [['models/1.gltf', bytes(100)]]);
-    await putMeta(db, { ...meta, bytes: meta.bytes + 1 });
-    await expect(checkImport(db, { ...meta, bytes: meta.bytes + 1 })).rejects.toThrow(`${meta.bytes} of ${meta.bytes + 1} bytes`);
-    expect((await listImports(db)).find((m) => m.key === meta.key)!.checked).toBeUndefined();
+    const key = importKey('e', 'v');
+    const big = new Uint8Array(1000).map((_, i) => i);
+    await putFiles(db, key, [['ui2d/a.png', big.subarray(10, 14)]]);
+    const stored: unknown = await done(db.transaction('files').objectStore('files').get([key, 'ui2d/a.png']));
+    expect(stored).toBeInstanceOf(Uint8Array);
+    expect((stored as Uint8Array).buffer.byteLength).toBe(4);
+    const read = (await readFile(db, key, 'ui2d/a.png'))!;
+    expect(read.type).toBe('image/png');
+    expect([...new Uint8Array(await read.arrayBuffer())]).toEqual([10, 11, 12, 13]);
+    expect(await readFile(db, key, 'ui2d/b.png')).toBeUndefined();
     db.close();
   });
 
-  it('a write the browser aborts is a StorageAbortedError; failing to store the mark does not stop the start', async () => {
+  it('a write the browser aborts is a StorageAbortedError', async () => {
     const db = await openDb();
-    const meta = await importPack(db, importKey('f', 'v'), [['models/1.gltf', bytes(100)]]);
     // Safari suspending the page: the transaction aborts with no failed request.
     const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore) {
       this.transaction.abort();
       return {} as IDBRequest<IDBValidKey>;
     });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(putMeta(db, meta)).rejects.toThrow(StorageAbortedError);
-    expect(await checkImport(db, meta)).toEqual({ ...meta, checked: true });
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/could not store the import's check: .*aborted by the browser/));
+    await expect(putFiles(db, importKey('f', 'v'), [['models/1.gltf', bytes(100)]])).rejects.toThrow(StorageAbortedError);
     put.mockRestore();
-    warn.mockRestore();
-    expect((await listImports(db)).find((m) => m.key === meta.key)!.checked).toBeUndefined();
     db.close();
   });
 
@@ -135,7 +115,7 @@ describe('import integrity', () => {
     expect(storageRefused(stopped)).toBe(true);
     del.mockRestore();
     expect(storageRefused(new Error('IndexedDB transaction failed'))).toBe(false);
-    expect(await checkImport(db, meta)).toMatchObject({ key: meta.key });
+    await checkImport(db, meta);
     db.close();
   });
 

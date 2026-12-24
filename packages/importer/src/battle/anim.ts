@@ -27,6 +27,8 @@ const MOVE_ANIMS = '/wazaeffect/we.arc';
 const COMMON_ANIMS = '/wazaeffect/we_sub.narc';
 const PARTICLES = '/wazaeffect/effectdata/waza_particle.narc';
 const BALL_PARTICLES = '/wazaeffect/effectdata/ball_particle.narc';
+/** The Elite Four's cut-in: behind the pictures as they come in, then behind them in the light (field_encounteffect's elite_particle_1 and 2). */
+const CUT_IN_PARTICLES = { path: '/graphic/field_encounteffect.narc', members: [107, 108] };
 const FRONTIER_PARTICLES = '/particledata/pl_frontier/frontier_particle.narc';
 /** The ball_particle.narc members the send-out effect loads: the default bursts (ballOpenParticles) and the seals. */
 export const SEND_OUT_PARTICLES = [...Array.from({ length: 17 }, (_, i) => i + 1), ...Array.from({ length: 81 }, (_, i) => i + 36)];
@@ -156,6 +158,7 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
       if (!bytes) throw new Error(`${BALL_PARTICLES}: no member ${n}`);
       return particleSystem('platinum', BALL_PARTICLES, bytes, n, sheets, 'ball');
     }),
+    ...((narc) => CUT_IN_PARTICLES.members.map((n) => particleSystem('platinum', CUT_IN_PARTICLES.path, narc[n]!, n, sheets, 'cut-in')))(readNarc(fs.file(CUT_IN_PARTICLES.path))),
     ...readNarc(fs.file(FRONTIER_PARTICLES)).map((bytes, n) => particleSystem('platinum', FRONTIER_PARTICLES, bytes, n, sheets, 'frontier')),
   ];
   const table = (key: keyof typeof TABLES) => {
@@ -223,8 +226,8 @@ export function animSpriteSheets(battleAnimations: BattleAnimation[], archives: 
 }
 
 /** One SPA file as a `ns` particle system, its textures one `ui2d` sheet (cell n = texture n). */
-export function particleSystem(ns: string, path: string, bytes: Uint8Array, n: number, sheets: Sheets, archive?: 'ball' | 'frontier'): ParticleSystem {
-  const name = archive === 'ball' ? 'ball_particles' : archive === 'frontier' ? 'frontier_particles' : 'particles';
+export function particleSystem(ns: string, path: string, bytes: Uint8Array, n: number, sheets: Sheets, archive?: NonNullable<ParticleSystem['archive']>): ParticleSystem {
+  const name = archive === 'ball' ? 'ball_particles' : archive === 'frontier' ? 'frontier_particles' : archive === 'cut-in' ? 'cut_in_particles' : 'particles';
   try {
     const spa = readSpa(bytes);
     const textures = sheets.add(

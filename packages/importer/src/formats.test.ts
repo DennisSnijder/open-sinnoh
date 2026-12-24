@@ -218,7 +218,7 @@ describe('encounters', () => {
     const w = new W().u32(20);
     for (let i = 0; i < 12; i++) w.u8(2 + i, 0, 0, 0).u32(10 + i);
     w.u32(30, 31, 32, 0, 0, 34, 40, 41, 42, 43); // swarm, day, night, radar
-    w.u32(0, 0, 0, 0, 0, 0); // form rates, Unown table
+    w.u32(0, 1, 0, 0, 0, 8); // form rates, Unown table
     w.u32(50, 51, 0, 0, 0, 0, 0, 0, 0, 0); // dual slots
     for (const rate of [10, 0, 25, 50, 75]) {
       w.u32(rate);
@@ -228,6 +228,7 @@ describe('encounters', () => {
     expect(e.landRate).toBe(20);
     expect(e.land[11]).toEqual({ species: 21, minLevel: 13, maxLevel: 13 });
     expect(e.replacements).toMatchObject({ swarm: [30, 31], day: [32, 0], night: [0, 34], radar: [40, 41, 42, 43], dualSlotRuby: [50, 51] });
+    expect(e.forms).toEqual({ shellos: 0, gastrodon: 1, unown: 8 });
     expect(e.surf.slots[4]).toEqual({ species: 114, minLevel: 24, maxLevel: 34 });
     expect([e.oldRod.rate, e.goodRod.rate, e.superRod.rate]).toEqual([25, 50, 75]);
     expect(e.superRod.slots[0]!.species).toBe(175);

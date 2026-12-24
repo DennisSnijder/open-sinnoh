@@ -57,6 +57,8 @@ export interface OtherForms {
 const SHADOWS = { char: 251, palette: 252 };
 /** SHADOW_SPRITE_FRAME_WIDTH / _HEIGHT, and the rows of sShadowTextureCoords (shadow size − 1), one over the other. */
 const SHADOW = { width: 64, height: 16, sizes: ['small', 'medium', 'large'] };
+/** The substitute's doll in pl_otherpoke (decomp ov12_02238390): its pictures from behind and in front, their heights and palette. */
+const DOLL = { back: { char: 248, height: 134 }, front: { char: 249, height: 135 }, palette: 250 };
 const pair = (base: number) => (face: number, form: number) => base + face / 2 + form * 2;
 const ARCEUS_TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'mystery', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
 const UNOWN = [...'abcdefghijklmnopqrstuvwxyz', 'exc', 'que'];
@@ -86,8 +88,10 @@ export interface PokemonArtLayout {
   otherForms: Record<number, OtherForms>;
   /** The shadows' picture and palette in the other-forms archive. */
   shadows: { char: number; palette: number };
+  /** The substitute's doll, where this game's is imported. */
+  doll?: Record<'back' | 'front', { char: number; height: number }> & { palette: number };
 }
-export const PLATINUM_POKEMON_ART: PokemonArtLayout = { ns: 'platinum', narcs: NARCS, otherForms: OTHER_FORMS, shadows: SHADOWS };
+export const PLATINUM_POKEMON_ART: PokemonArtLayout = { ns: 'platinum', narcs: NARCS, otherForms: OTHER_FORMS, shadows: SHADOWS, doll: DOLL };
 
 export interface PokemonImport {
   records: PokemonSprites[];
@@ -157,6 +161,8 @@ export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes:
   const dataReader = new Reader(data);
   const assets = new Map<string, Uint8Array>();
   const records: PokemonSprites[] = [];
+
+  if (layout.doll) importDoll(other, heightO, layout.doll, sheets);
 
   const heightOf = (members: Uint8Array[], i: number): number => {
     const m = members[i];
@@ -264,6 +270,23 @@ function importShadows(other: Uint8Array[], m: { char: number; palette: number }
     return { ...img, originX: SHADOW.width / 2, originY: SHADOW.height / 2 };
   });
   sheets.add('battle/shadows', cells, { names: SHADOW.sizes });
+}
+
+/** The doll as `battle/substitute`: cells `front` and `back`, about the point a Pokémon's picture stands at (its height in the origin). */
+function importDoll(other: Uint8Array[], heights: Uint8Array[], m: NonNullable<PokemonArtLayout['doll']>, sheets: Sheets): void {
+  const colors = paletteRgba(readNclr(other[m.palette]!).colors);
+  const sides = ['front', 'back'] as const;
+  const cells = sides.map((side): CellImage => {
+    const picture = readMonPicture(other[m[side].char]!);
+    const img = blankImage(MON_HEIGHT, MON_HEIGHT);
+    for (let y = 0; y < MON_HEIGHT; y++)
+      for (let x = 0; x < MON_HEIGHT; x++) {
+        const c = picture[y * MON_WIDTH + x]!;
+        img.rgba.set(colors.subarray(c * 4, c * 4 + 4), (y * MON_HEIGHT + x) * 4);
+      }
+    return { ...img, originX: MON_HEIGHT / 2, originY: MON_HEIGHT / 2 - heights[m[side].height]![0]! };
+  });
+  sheets.add('battle/substitute', cells, { names: [...sides] });
 }
 
 /**

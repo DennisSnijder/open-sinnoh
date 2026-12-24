@@ -53,7 +53,7 @@ import { PlatformLift, LIFTS, initLift, liftOf } from './platform-lift.ts';
 import { BOAT_TRAVEL_DIR, BoatTrip } from './boat.ts';
 import { FLAG_FORCE_BIKING_IN_GATE, flagId, onEscape, onFlyOrTeleport, onWarp, onZoneConnection, unlockFlyLocation } from './mapchange.ts';
 import { APPROACH_DOUBLES, APPROACH_SINGLES, APPROACH_VS2, lineDistance, sightDirs, stepApproach, type Approach } from './trainers.ts';
-import { ENCOUNTER_BEHAVIOURS, encounterGate, encounterSlots, landSlot, landSlotIndex, replaceLandSlots, tileEncounterRate, type WildRoll } from './encounters.ts';
+import { ENCOUNTER_BEHAVIOURS, encounterGate, encounterSlots, landSlot, landSlotIndex, replaceLandSlots, tileEncounterRate, withForms, type WildRoll } from './encounters.ts';
 import { PokeRadar, type RadarEncounter } from './poke-radar.ts';
 import { SWEET_SCENT_BLOCKED_WEATHERS, SWEET_SCENT_COLOR, SweetScentTask } from './sweet-scent.ts';
 import { HoneyTreeShakes, honeyTreePlacements } from './honey-trees.ts';
@@ -1401,7 +1401,10 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   private startWild(setup: BattleSetup): void {
-    this.battles.start({ ...setup, weather: battleWeather(this.get('weathers', this.state.weather).name) });
+    const prng = Prng.from(this.state.encounterRng);
+    const wild = withForms(this.get('encounters', this.zone.encounters!), setup.wild, prng);
+    this.state.encounterRng = prng.save();
+    this.battles.start({ ...setup, wild, weather: battleWeather(this.get('weathers', this.state.weather).name) });
     this.wildFoe = setup.wild[0]!.species;
     this.wildSafari = setup.kind === 'safari';
   }
