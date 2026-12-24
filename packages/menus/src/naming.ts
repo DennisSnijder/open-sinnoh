@@ -8,7 +8,8 @@
  * SEQ_SE_DP_BOX02 when a character is entered; SEQ_SE_DP_SYU03 on a page change; SEQ_SE_DP_PIRORIRO on OK.
  * SEQ_SE_DP_NAMEIN_01 as the new page's panel has come in. The app draws the slide; the new page's keys work at once.
  * A touch hides the cursor, and the next button only shows it again (the DS also starts without it; here it is shown,
- * as the keys may be all the player has).
+ * as the keys may be all the player has). The key entered is marked for a while (`press`); the DS takes no input
+ * meanwhile, here the next one ends it. A full name refuses more characters silently.
  */
 import { ENGLISH, forLanguage, GERMAN, type Button } from '@opensinnoh/core';
 import type { AppHost, NamingRequest, NamingView } from '@opensinnoh/contracts';
@@ -28,6 +29,8 @@ const SE_PAGE = 1694;
 const SE_PAGE_IN = 1691;
 /** NamingScreen_ChangeChars: two ticks to set up, then the old panel's way down (80 to 196, 10 px a tick), the longer one. */
 const PAGE_TICKS = 14;
+/** The key press's animation (naming_screen_sprites 60). */
+const PRESS_TICKS = 18;
 
 const COLS = 13;
 const ROWS = 5;
@@ -58,6 +61,9 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
   let hidden = false;
   /** Ticks until the new page's panel is in. */
   let sliding = 0;
+  let pressed: NonNullable<NamingView['press']> | null = null;
+  let pressing = 0;
+  let presses = 0;
   const se = (n: number) => menuSe(ctx, n);
   const length = () => [...text].length;
   /** Enters a character; false when the name is full. */
@@ -89,7 +95,11 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
   };
   const press = (): Step => {
     if (row >= 0) {
-      if (enter(keys[page]![row]![col]!)) se(SE_KEY);
+      const at = { row, col };
+      if (enter(keys[page]![row]![col]!)) {
+        se(SE_KEY);
+        [pressed, pressing] = [{ ...at, n: ++presses }, PRESS_TICKS];
+      }
       return;
     }
     const button = HOME_ROW[col]!;
@@ -123,15 +133,18 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
         keys: keys[page]!.map((r) => [...r]),
         cursor: { row, col: row < 0 ? HOME_ROW[col]! : col },
         ...(hidden ? { cursorHidden: true as const } : {}),
+        ...(pressed ? { press: pressed } : {}),
         back: t.t('nameBack'),
         ok: t.t('ok'),
       };
     },
     tick(): Step {
       if (sliding && --sliding === 0) se(SE_PAGE_IN);
+      if (pressing && --pressing === 0) pressed = null;
       return;
     },
     input(i: Input): Step {
+      [pressed, pressing] = [null, 0];
       if ('tap' in i) {
         if (i.tap.startsWith('type:')) {
           let entered = false;
