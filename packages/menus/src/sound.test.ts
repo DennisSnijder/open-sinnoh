@@ -134,4 +134,14 @@ describe('naming keyboard sounds (naming_screen.c)', () => {
     g.step('a'); // OK
     expect(g.trace().map(([tick, , source]) => [tick, source])).toEqual([[0, 1500], [1, 1515], [2, 1500], [4, 1694], [6, 1515], [7, 1500], [8, 1506]]);
   });
+
+  it('a new page lands with NAMEIN_01 14 ticks on, from the last change; its keys work before', () => {
+    const g = open({ app: 'naming', kind: 'box', initial: '', maxLength: 8, gender: 'male', pokemon: null });
+    g.step('select');
+    g.step('a');
+    for (let i = 0; i < 3; i++) g.step();
+    g.step('select');
+    for (let i = 0; i < 20; i++) g.step();
+    expect(g.trace().map(([tick, , source]) => [tick, source])).toEqual([[0, 1694], [1, 1515], [5, 1694], [19, 1691]]);
+  });
 });

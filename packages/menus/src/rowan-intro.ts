@@ -399,7 +399,7 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
     return {
       push: {
         view: () => keyboard.view(),
-        tick: () => void (opened = true),
+        tick: (f) => ((opened = true), keyboard.tick!(f)),
         input: (i) => (opened ? keyboard.input(i) : undefined),
       },
     };

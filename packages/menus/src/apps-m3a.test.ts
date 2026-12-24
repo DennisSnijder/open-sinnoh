@@ -1027,6 +1027,9 @@ describe('naming screen', () => {
     tap(app, 'page:1');
     tap(app, 'key:0:2');
     expect(view(app).text).toBe('ABc');
+    // The first button after a touch only shows the cursor.
+    press(app, 'b');
+    expect(view(app).text).toBe('ABc');
     press(app, 'b');
     tap(app, 'type:ce{}9');
     expect(view(app).text).toBe('ABce9');
@@ -1041,10 +1044,12 @@ describe('naming screen', () => {
     const app = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null });
     const at = (...buttons: Button[]) => (press(app, ...buttons), [view(app).cursor.row, view(app).cursor.col]);
     tap(app, 'key:0:1');
+    press(app, 'up');
     expect(at('up')).toEqual([-1, 0]);
     expect(at('down')).toEqual([0, 1]);
     // Across the gap: up from the top row's G to the bottom row, and back.
     tap(app, 'key:0:6');
+    press(app, 'up');
     expect(at('up')).toEqual([4, 6]);
     expect(at('down')).toEqual([0, 6]);
     // The buttons in turn, each left at the cell it was entered at.
@@ -1056,6 +1061,29 @@ describe('naming screen', () => {
     expect(at('down')).toEqual([0, 5]);
     expect(at('up', 'left', 'left', 'left')).toEqual([-1, 4]);
     expect(at('right')).toEqual([-1, 0]);
+  });
+
+  // NamingScreen_ProcessCharacterInput and NamingScreen_UpdateCursor's draw flag.
+  it('a touch hides the cursor; the next button only shows it, Start on OK; typing leaves it alone', () => {
+    const app = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null });
+    const hidden = () => view(app).cursorHidden ?? false;
+    tap(app, 'del');
+    tap(app, 'page:0');
+    expect(hidden()).toBe(false); // nothing went, no other page
+    tap(app, 'key:0:2');
+    expect([hidden(), view(app).text]).toEqual([true, 'C']);
+    press(app, 'a');
+    expect([hidden(), view(app).text, view(app).cursor]).toEqual([false, 'C', { row: 0, col: 2 }]);
+    tap(app, 'page:1');
+    expect(hidden()).toBe(true);
+    press(app, 'select');
+    expect([hidden(), view(app).page]).toEqual([false, 1]);
+    tap(app, 'del');
+    press(app, 'start');
+    expect([hidden(), view(app).cursor]).toEqual([false, { row: -1, col: 4 }]);
+    tap(app, 'type:ab');
+    tap(app, 'erase');
+    expect([hidden(), view(app).text]).toEqual([false, 'a']);
   });
 
   it('stops at the length limit and jumps to OK', () => {

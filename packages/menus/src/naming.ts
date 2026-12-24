@@ -6,7 +6,9 @@
  * empty or all-space name keeps the old one (result null).
  * Sounds (naming_screen.c): SE_CONFIRM on each d-pad press and Start, and on BACK when a character goes;
  * SEQ_SE_DP_BOX02 when a character is entered; SEQ_SE_DP_SYU03 on a page change; SEQ_SE_DP_PIRORIRO on OK.
- * The DS also plays SEQ_SE_DP_NAMEIN_01 when its page slide ends; the page changes here at once, without it.
+ * SEQ_SE_DP_NAMEIN_01 as the new page's panel has come in. The app draws the slide; the new page's keys work at once.
+ * A touch hides the cursor, and the next button only shows it again (the DS also starts without it; here it is shown,
+ * as the keys may be all the player has).
  */
 import { ENGLISH, forLanguage, GERMAN, type Button } from '@opensinnoh/core';
 import type { AppHost, NamingRequest, NamingView } from '@opensinnoh/contracts';
@@ -18,11 +20,14 @@ import type { MenuKey } from './strings.ts';
 type Input = { button: Button } | { tap: string };
 type NamingContext = Pick<MenuContext, 'text' | 'registries' | 'log'> & { host: Pick<AppHost, 'sound'> };
 
-/** Sequence numbers (SDAT): SE_CONFIRM, SEQ_SE_DP_PIRORIRO, SEQ_SE_DP_BOX02, SEQ_SE_DP_SYU03. */
+/** Sequence numbers (SDAT): SE_CONFIRM, SEQ_SE_DP_PIRORIRO, SEQ_SE_DP_BOX02, SEQ_SE_DP_SYU03, SEQ_SE_DP_NAMEIN_01. */
 const SE_CONFIRM = 1500;
 const SE_OK = 1506;
 const SE_KEY = 1515;
 const SE_PAGE = 1694;
+const SE_PAGE_IN = 1691;
+/** NamingScreen_ChangeChars: two ticks to set up, then the old panel's way down (80 to 196, 10 px a tick), the longer one. */
+const PAGE_TICKS = 14;
 
 const COLS = 13;
 const ROWS = 5;
@@ -50,6 +55,9 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
   /** The cursor's cell: row -1 is the home row, with the same 13 columns as the keys. */
   let row = 0;
   let col = 0;
+  let hidden = false;
+  /** Ticks until the new page's panel is in. */
+  let sliding = 0;
   const se = (n: number) => menuSe(ctx, n);
   const length = () => [...text].length;
   /** Enters a character; false when the name is full. */
@@ -61,15 +69,18 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
     if (length() >= request.maxLength) [row, col] = [-1, OK_COL];
     return true;
   };
-  const del = () => {
-    if (!text) return;
+  const del = (): boolean => {
+    if (!text) return false;
     text = [...text].slice(0, -1).join('');
     se(SE_CONFIRM);
+    return true;
   };
-  const toPage = (p: number) => {
-    if (p === page) return;
+  const toPage = (p: number): boolean => {
+    if (p === page) return false;
     page = p;
+    sliding = PAGE_TICKS;
     se(SE_PAGE);
+    return true;
   };
   const finish = (): Step => {
     se(SE_OK);
@@ -111,9 +122,14 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
         page,
         keys: keys[page]!.map((r) => [...r]),
         cursor: { row, col: row < 0 ? HOME_ROW[col]! : col },
+        ...(hidden ? { cursorHidden: true as const } : {}),
         back: t.t('nameBack'),
         ok: t.t('ok'),
       };
+    },
+    tick(): Step {
+      if (sliding && --sliding === 0) se(SE_PAGE_IN);
+      return;
     },
     input(i: Input): Step {
       if ('tap' in i) {
@@ -123,18 +139,32 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
           if (entered) se(SE_KEY);
           return;
         }
-        if (i.tap === 'del' || i.tap === 'back') return void del();
+        if (i.tap === 'erase') return void del();
+        if (i.tap === 'del' || i.tap === 'back') {
+          if (del()) hidden = true;
+          return;
+        }
         if (i.tap === 'ok') return finish();
         const p = tapIndex(i.tap, 'page');
-        if (p !== null && p >= 0 && p < keys.length) return void toPage(p);
+        if (p !== null && p >= 0 && p < keys.length) {
+          if (toPage(p)) hidden = true;
+          return;
+        }
         const m = /^key:(\d):(\d+)$/.exec(i.tap);
         if (m && Number(m[1]) < ROWS && Number(m[2]) < COLS) {
           [row, col] = [Number(m[1]), Number(m[2])];
+          hidden = true;
           return press();
         }
         return;
       }
       const b = i.button;
+      const shown = !hidden;
+      hidden = false;
+      if (!shown && b !== 'start') {
+        if (b === 'up' || b === 'down' || b === 'left' || b === 'right') se(SE_CONFIRM);
+        return;
+      }
       if (b === 'up' || b === 'down' || b === 'left' || b === 'right') {
         move(b);
         se(SE_CONFIRM);

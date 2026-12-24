@@ -1,0 +1,59 @@
+/**
+ * A screen's moves between two of its views, played over the new one. The model changes at once and the new view takes
+ * input at once, so a transition never holds a press back; the next change ends it. What leaves the screen is drawn
+ * again from the old view as a ghost. With reduced motion there are none.
+ */
+
+/** The DS's vertical blank and main loop, in ms. */
+export const VBLANK = 1000 / 60;
+export const TICK = 1000 / 30;
+
+export interface Move<V, K> {
+  kind: K;
+  from: V;
+  start: number;
+  end: number;
+}
+
+export class Moves<V, K> {
+  private shown: { root: HTMLElement; view: V; move: Move<V, K> | null } | null = null;
+
+  /** `between`: the move from one view to the next and its length in ms, or null when nothing moves. */
+  constructor(private readonly between: (from: V, to: V) => [K, number] | null) {}
+
+  /**
+   * The move `view` is drawn in: a new one after a change, or the running one (the screen is drawn again for the cursor,
+   * and once more to fit the room). `root` is the screen's new element.
+   */
+  next(root: HTMLElement, view: V): Move<V, K> | null {
+    const now = performance.now();
+    const old = this.shown?.root.isConnected ? this.shown : null;
+    let move = old?.move && old.move.end > now ? old.move : null;
+    const change = old && !matchMedia('(prefers-reduced-motion: reduce)').matches ? this.between(old.view, view) : null;
+    if (change) move = { kind: change[0], from: old!.view, start: now, end: now + change[1] };
+    this.shown = { root, view, move };
+    return move;
+  }
+}
+
+/** Plays `frames` on `node` from `delay` ms into the move, for `duration` ms; before that it stands at the first frame. */
+export function play(move: { start: number }, node: HTMLElement, frames: Keyframe[], delay: number, duration: number): Animation {
+  const a = node.animate(frames, { delay, duration, fill: 'backwards' });
+  a.currentTime = performance.now() - move.start;
+  return a;
+}
+
+/** Hides `node` until `ms` into the move. */
+export const appear = (move: { start: number }, node: HTMLElement, ms: number): Animation => play(move, node, [{ visibility: 'hidden' }, { visibility: 'hidden' }], 0, ms);
+
+/** Makes a drawing of the old view a picture only, gone `ms` into the move. */
+export function ghost<E extends HTMLElement>(move: { start: number }, node: E, ms: number): E {
+  for (const e of [node, ...node.querySelectorAll<HTMLElement>('*')]) {
+    e.classList.remove('is-cursor');
+    for (const k of ['tap', 'nav', 'focus']) delete e.dataset[k];
+  }
+  node.inert = true;
+  node.setAttribute('aria-hidden', 'true');
+  setTimeout(() => node.remove(), move.start + ms - performance.now());
+  return node;
+}
