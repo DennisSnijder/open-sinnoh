@@ -62,6 +62,7 @@ const data: BattleAnimData = {
   axes: [],
   backgrounds: [],
   statChange: [],
+  pokemonAnims: [],
 };
 
 /** A VM on `code`: singles (battlers 0 and 1, the attacker's foe defends) or doubles (four, `empty` slots none). */

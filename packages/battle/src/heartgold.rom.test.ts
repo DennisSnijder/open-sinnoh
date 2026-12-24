@@ -88,7 +88,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
     for (const t of reg.battleTerrains.values()) for (const side of [t.player, t.enemy]) for (const time of ['day', 'twilight', 'night'] as const) expect(reg.ui2d.has(side[time]), t.id).toBe(true);
     for (const n of ['enemy', 'player_singles', 'player_doubles', 'safari', 'parts', 'digits']) sheet(`battle/healthbox/${n}`);
     for (const n of ['fight', 'bag', 'pokemon', 'run', 'cancel', 'yes', 'no', 'move_fire', 'move_empty', 'target_0', 'target_link']) sheet(`battle/buttons/${n}`);
-    for (const n of ['type_icons', 'party_gauge', 'ball_throws/poke_ball', 'ball_throws/master_ball', 'ball_throws/sport_ball']) sheet(`battle/${n}`);
+    for (const n of ['type_icons', 'party_gauge', 'shadows', 'ball_throws/poke_ball', 'ball_throws/master_ball', 'ball_throws/sport_ball']) sheet(`battle/${n}`);
     // Every Pokémon (the egg included) has its pictures; Spiky-eared Pichu is HeartGold's own form.
     expect(reg.pokemonSprites.size).toBe(494);
     expect(reg.pokemonSprites.get(H('SPECIES_PICHU'))!.forms.map((f) => f.name)).toEqual(['base', 'spiky_eared']);

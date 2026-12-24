@@ -116,7 +116,7 @@ describe('the send-out effect in a battle (fixture pack)', () => {
   const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
   const base = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
   const newGame = newGameRecord(base);
-  const data: BattleAnimData = { id: 'test:battle_anim_data' as Id, positions, axes: [], backgrounds: [], statChange: [] };
+  const data: BattleAnimData = { id: 'test:battle_anim_data' as Id, positions, axes: [], backgrounds: [], statChange: [], pokemonAnims: [] };
   const registries: Registries = {
     ...base,
     newGame: new Map([[newGame.id, { ...newGame, seals: tables }]]),
@@ -129,7 +129,7 @@ describe('the send-out effect in a battle (fixture pack)', () => {
 
   /** A wild battle to its first command prompt: the ticks, the messages and the frames with send-out particles. */
   function intro(capsule: Pokemon['capsule']) {
-    const lead = createPokemon(dex, { species: f('SPECIES_MOSSLET'), level: 8, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_POKE_BALL') });
+    const lead = createPokemon(dex, { species: f('SPECIES_MOSSLET'), level: 8, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB') });
     if (capsule) lead.capsule = capsule;
     const setup: BattleSetup = { kind: 'wild', trainers: [], wild: [{ species: f('SPECIES_SKYLET'), level: 3 }], background: null, terrain: null, time: 'day' };
     const se: number[] = [];

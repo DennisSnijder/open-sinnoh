@@ -93,7 +93,7 @@ export class BgMon {
   /** The battler's sprite's top-left corner on the screen (its centre less 40, 40: the picture's place). */
   static corner(vm: AnimVm, battler: number): [number, number] {
     const s = vm.sprite(battler);
-    return [s.x - 40, s.y + s.height - 40];
+    return [s.x - 40, s.y + s.height - s.float - 40];
   }
 
   /** The offsets that put the picture over the battler's sprite. */

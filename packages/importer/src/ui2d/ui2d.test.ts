@@ -1,5 +1,5 @@
 /** NCER, NANR, the OBJ compositor, LZ members, picture descrambling and PNG, on bytes written here (the writers are the layout spec). */
-import { compressLz10 } from '@opensinnoh/nds';
+import { compressLz10, Reader } from '@opensinnoh/nds';
 import { describe, expect, it } from 'vitest';
 import { blankImage, pack, renderCell } from './compose.ts';
 import { readNanr } from './nanr.ts';
@@ -7,6 +7,7 @@ import { readNcer } from './ncer.ts';
 import { readNclr, readNcgrData } from './nitro2d.ts';
 import { decodeImage, encodeImage, IndexedPng } from './png.ts';
 import { encryptPt, MON_HEIGHT, MON_WIDTH, readMonPicture } from './pokegra.ts';
+import { readAnim } from './pokemon.ts';
 
 const u16 = (v: number) => [v & 0xff, (v >> 8) & 0xff];
 const u32 = (v: number) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff];
@@ -151,6 +152,17 @@ describe('Platinum pictures', () => {
     expect([...readMonPicture(ncgr([...data], true))]).toEqual([...indexes]);
     expect(() => readMonPicture(ncgr(solid(1), true))).toThrow(/expected 6400/);
     expect(() => readMonPicture(ncgr(solid(1)))).toThrow(/scanned 4bpp/);
+  });
+});
+
+describe("a Pokémon's entrance table", () => {
+  const table = (rows: number[][]) => new Reader(Uint8Array.from([7, 42, 3, ...Array.from({ length: 10 }, (_, i) => rows[i] ?? [-1, 0, 0, 0]).flat()].map((v) => v & 0xff)));
+  it('reads its rows up to the end row', () => {
+    expect(readAnim(table([[0, 4, -2, 1], [1, 9, 0, 0]]), 0)).toEqual({ cryDelay: 7, animation: 42, startDelay: 3, frames: [{ frame: 0, ticks: 4, dx: -2, dy: 1 }, { frame: 1, ticks: 9, dx: 0, dy: 0 }] });
+  });
+  it('writes its loops out: back to row −n − 2, that many plays in all', () => {
+    expect(readAnim(table([[0, 4, 0, 0], [1, 2, 0, 0], [0, 3, 0, 0], [-3, 3, 0, 0], [1, 8, 0, 0]]), 0).frames.map((f) => [f.frame, f.ticks])).toEqual([[0, 4], [1, 2], [0, 3], [1, 2], [0, 3], [1, 2], [0, 3], [1, 8]]);
+    expect(() => readAnim(table([[0, 4, 0, 0], [-4, 3, 0, 0]]), 0)).toThrow('row 1 loops to row 2');
   });
 });
 

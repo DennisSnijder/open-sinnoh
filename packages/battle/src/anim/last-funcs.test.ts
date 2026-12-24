@@ -4,7 +4,7 @@
  * Play), Night Shade's shadow and the waves loaded into BG2.
  */
 import { describe, expect, it } from 'vitest';
-import type { AnimView, BattleAnimData } from '@opensinnoh/contracts';
+import type { AnimView, BattleAnimData, PokemonSprites } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { AnimVm } from './index.ts';
 import { FUNCS, OP } from './script.ts';
@@ -24,13 +24,14 @@ const data: BattleAnimData = {
   axes: [],
   backgrounds: Array.from({ length: 58 }, (_, i) => `test:ui2d/bg${i}` as Id),
   statChange: [],
+  pokemonAnims: [],
 };
 
 /** Singles: battler 0 (height 10) on the player's side, battler 1 (height 4) on the enemy's. */
-function vm(code: number[], opts: { attacker?: number; contest?: boolean } = {}): AnimVm {
+function vm(code: number[], opts: { attacker?: number; contest?: boolean; float?: number; hideShadows?: boolean } = {}): AnimVm {
   const attacker = opts.attacker ?? 0;
   return new AnimVm(code, {
-    registries: { battleAnimations: new Map(), particleSystems: new Map(), battleAnimData: new Map([[data.id, data]]) },
+    registries: { battleAnimations: new Map(), particleSystems: new Map(), battleAnimData: new Map([[data.id, data]]), pokemonSprites: new Map([0, 1].map((b) => [`t:${b}` as Id, { yOffset: opts.float ?? 0 } as PokemonSprites])) },
     attacker,
     defender: attacker ^ 1,
     battlers: [0, 1].map((b) => ({ species: `t:${b}` as Id, form: 0, height: b ? 4 : 10, visible: !opts.contest || b === 0 })),
@@ -40,6 +41,7 @@ function vm(code: number[], opts: { attacker?: number; contest?: boolean } = {})
     seed: 1,
     log: { stub: () => {} } as never,
     ...(opts.contest ? { contest: true } : {}),
+    ...(opts.hideShadows ? { hideShadows: true } : {}),
   });
 }
 
@@ -63,6 +65,23 @@ describe('BG2 pictures', () => {
     expect(v.view().bgMon).toMatchObject({ picture: { battler: 1, species: 't:1', back: false }, x: -152, y: -12, lines: null, alpha: 1, front: false });
     const views = run(v);
     expect(views.at(-1)!.bgMon).toBeUndefined();
+  });
+
+  it('a foe that hovers has its picture that much higher, the player\'s own does not', () => {
+    const at = (battler: number) => {
+      const v = vm([...cmd('LoadPokemonSpriteIntoBg', battler, 0), ...cmd('Delay', 1), ...cmd('End')], { float: 16 });
+      v.tick();
+      return v.view().bgMon!.y;
+    };
+    const flat = vm([...cmd('LoadPokemonSpriteIntoBg', 0, 0), ...cmd('Delay', 1), ...cmd('End')]);
+    flat.tick();
+    expect(at(1)).toBe(-12 + 16);
+    expect(at(0)).toBe(flat.view().bgMon!.y);
+  });
+
+  it('says that the shadows are hidden for a move that hides them', () => {
+    expect(run(vm([...cmd('End')], { hideShadows: true })).at(-1)!.hideShadows).toBe(true);
+    expect(run(vm([...cmd('End')])).at(-1)!.hideShadows).toBeUndefined();
   });
 
   it('Acid Armor melts the hidden attacker line by line, fades it out and back, and shows the attacker again', () => {
@@ -181,7 +200,7 @@ describe('the picture swap', () => {
     const views = run(v);
     const copies = views.map((x) => x.sprites.find((s) => s.picture));
     const first = copies.find((c) => c)!;
-    expect(first).toMatchObject({ battler: 0, x: -32, y: 0, scaleX: 1, scaleY: 1, picture: { battler: 1, back: true } });
+    expect(first).toMatchObject({ battler: 0, beside: true, x: -32, y: 0, scaleX: 1, scaleY: 1, picture: { battler: 1, back: true } });
     const flat = copies.filter((c) => c && c.scaleY < 1).map((c) => [c!.scaleX, c!.scaleY]);
     expect(flat.map(([, y]) => Math.round(y! * 10))).toEqual([8, 6, 4, 2]);
     expect(Math.max(...copies.map((c) => c?.fade?.amount ?? 0))).toBe(15);

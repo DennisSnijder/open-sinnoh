@@ -102,7 +102,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   };
   const sheets = new Sheets();
   onProgress(0, 4);
-  const pokemon = await importPokemon(fs, speciesIds, await table('iconPalettes'));
+  const pokemon = await importPokemon(fs, speciesIds, await table('iconPalettes'), sheets);
   onProgress(1, 4);
   const trainerSprites = importTrainerSprites(fs, classIds, sheets);
   onProgress(2, 4);
