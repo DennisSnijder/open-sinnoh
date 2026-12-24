@@ -97,6 +97,20 @@ for (const { width, height, notch } of SIZES) {
   });
 }
 
+/** A direction let go as soon as the screen answers: under load a timed press lasts into the hold's repeat and passes rows. */
+async function step(page: Page, button: number): Promise<void> {
+  await page.evaluate(async (button) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const html = () => document.querySelector('[data-screen="options"]')!.innerHTML;
+    const pad = navigator.getGamepads()[0]!.buttons[button] as { pressed: boolean; value: number };
+    const before = html();
+    Object.assign(pad, { pressed: true, value: 1 });
+    while (html() === before) await frame();
+    Object.assign(pad, { pressed: false, value: 0 });
+  }, button);
+  await run(page, 100);
+}
+
 test('a gamepad reaches every setting, the row under the cursor in sight, and Back', async ({ page }) => {
   test.setTimeout(240_000);
   await installPads(page);
@@ -109,7 +123,7 @@ test('a gamepad reaches every setting, the row under the cursor in sight, and Ba
       if (i) await press(page, PAD.r);
       await expect(tab(page, section)).toHaveAttribute('aria-selected', 'true');
       for (const [n, id] of (await ids(page)).entries()) {
-        if (n) await press(page, PAD.down);
+        if (n) await step(page, PAD.down);
         await expect(row(page, id)).toHaveClass(/is-cursor/);
         const shown = await row(page, id).evaluate((r) => {
           const [a, l] = [r.getBoundingClientRect(), r.closest('.options-rows')!.getBoundingClientRect()];
@@ -121,9 +135,9 @@ test('a gamepad reaches every setting, the row under the cursor in sight, and Ba
     // Error reports, the last page's one row: right turns it, down is Back, and A closes.
     const reports = () => page.evaluate(() => localStorage.getItem('lantern-nds:error-reports'));
     const before = await reports();
-    await press(page, PAD.right);
+    await step(page, PAD.right);
     await expect.poll(reports).not.toBe(before);
-    await press(page, PAD.down);
+    await step(page, PAD.down);
     await expect(board(page).locator('.options-close')).toHaveClass(/is-cursor/);
     await press(page, PAD.a);
     await expect(board(page)).toHaveCount(0);
