@@ -4,6 +4,7 @@ import { REGISTRIES, type EncounterTable, type Item, type NewGame, type Ui2dShee
 import { loadPacks, type Id, type JsonValue, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importPlatinum, type ImportReport } from './platinum.ts';
 import { decodeImage } from './ui2d/index.ts';
+import { CUT_IN_LEADERS, CUT_IN_LEAGUE } from './ui2d/cut-ins.ts';
 import { romBuildOfHeader } from './layout.ts';
 import { keyboardPages } from '@opensinnoh/services';
 import { hasSlotMachines, keptImport } from '../../../tests/rom.ts';
@@ -41,7 +42,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(pack.manifest).toMatchObject({ id: 'platinum', version: '0.1.0', engine: '^1.0.0' });
     expect(pack.provenance).toBe('rom-derived');
     expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', 'pictures']);
-    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1367, sprites: 465, weathers: 36, fieldEffects: 101, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: 1732, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 590, battleAnimData: 1 });
+    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1367, sprites: 465, weathers: 36, fieldEffects: 101, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: 1768, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 592, battleAnimData: 1 });
     expect(report.unknowns.char).toBeUndefined();
   });
 
@@ -73,6 +74,18 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     }
     expect(wrong).toEqual([]);
     expect(animated).toBeGreaterThan(50);
+  });
+
+  it("imports the encounter cut-ins' art and the substitute's doll", () => {
+    const ui2d = reg<Ui2dSheet>('ui2d');
+    const sheet = (path: string) => ui2d.get(`platinum:ui2d/${path}` as Id)!;
+    for (const name of CUT_IN_LEADERS) expect([sheet(`cut_in/${name}_banner`).cells[0], sheet(`cut_in/${name}_mugshot`).cells[0]]).toMatchObject([{ w: 256, h: 256 }, { w: 96, h: 64 }]);
+    // The Elite Four's strip runs through its colours, one way on each side.
+    for (const name of CUT_IN_LEAGUE) expect(sheet(`cut_in/${name}_banner`).animations!.map((a) => a.frames.length)).toEqual([12, 11]);
+    expect(sheet('cut_in/ball_large').cells.map((c) => c.h)).toEqual([128, 64, 64]);
+    expect(sheet('battle/substitute')).toMatchObject({ names: ['front', 'back'], cells: [{ w: 80, ox: 40, oy: 16 }, { w: 80, ox: 40, oy: 24 }] });
+    const doll = decodeImage(assets.get('ui2d/battle/substitute.png')!);
+    expect(doll.rgba.filter((v, i) => i % 4 === 3 && v).length).toBeGreaterThan(500);
   });
 
   it('lights only the lamps of the slot machine', () => {

@@ -15,6 +15,7 @@ import { Sheets } from './sheets.ts';
 import { importTrainerSprites } from './trainers.ts';
 import { importWindowFrames } from './windows.ts';
 import { importMenuArt, RIBBON_COUNT, RIBBON_ROW_SIZE, type RibbonText } from './menus.ts';
+import { importCutInArt } from './cut-ins.ts';
 import { importMapPopups } from './map-popups.ts';
 import { importPartyArt } from './party.ts';
 import { importSummaryArt } from './summary.ts';
@@ -114,6 +115,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   importPartyArt(fs, sheets);
   importSummaryArt(fs, sheets);
   importMapPopups(fs, sheets);
+  importCutInArt(fs, sheets);
   importIconFrames(fs, sheets);
   importPokedexArt(fs, sheets);
   importEvolutionArt(fs, sheets);
