@@ -344,8 +344,14 @@ describe('bag use (field)', () => {
     tap(app, 'row:0');
     tap(app, 'menu:0');
     tap(app, 'slot:0');
-    expect(party(app).message!.text).toBe('Mosslet got back\n20 HP.');
+    // PartyMenuCB_UpdateHPBar: the bar counts up before the message, and takes no press while it does.
     expect(s.party[0]!.hp).toBe(25);
+    expect(party(app)).toMatchObject({ message: null, slots: [{ hp: 5 }, {}, null, null, null, null] });
+    press(app, 'a', 'b');
+    expect(party(app)).toMatchObject({ message: null, slots: [{ hp: 13 }, {}, null, null, null, null] });
+    for (let i = 0; i < 6; i++) app.step({ held: [], pressed: [], touch: null });
+    expect(party(app).slots[0]!.hp).toBe(25);
+    expect(party(app).message!.text).toBe('Mosslet got back\n20 HP.');
     press(app, 'a');
     expect(app.view().app).toBe('bag');
     expect(s.bag.medicine).toEqual([{ item: id('ITEM_TONIC'), count: 1 }]);
@@ -417,9 +423,9 @@ describe('bag use (field)', () => {
     tap(app, 'menu:2'); // DROP
     expect(bag(app).quantity).toEqual({ count: 'x001' });
     press(app, 'up', 'a');
-    expect(bag(app).message!.text).toBe('Drop 2\nRepel?');
+    expect(bag(app).message!.text).toBe('Drop 2\nRepels?');
     tap(app, 'yes');
-    expect(bag(app).message!.text).toBe('Dropped 2 Repel.');
+    expect(bag(app).message!.text).toBe('Dropped 2 Repels.');
     expect(s.bag.items).toEqual([]);
     press(app, 'a');
     tap(app, 'pocket:7');
@@ -554,14 +560,64 @@ describe('PC boxes (storage)', () => {
     tap(dep, 'menu:0'); // STORE refuses before the box is chosen (STORE_MON_CHECK_CAN_STORE_MON)
     expect(view(dep).message!.text).toBe('That one is your last!');
     dismiss(dep);
-    expect(press(dep, 'b')).toBeNull();
-    expect(tap(dep, 'yes')).toEqual({ app: 'storage' });
+    // B asks to go on, YES first; CLOSE asks to leave, NO first.
+    press(dep, 'b');
+    expect(view(dep)).toMatchObject({ message: { text: 'Keep sorting?' }, yesNo: { cursor: 0 } });
+    expect(press(dep, 'a')).toBeNull();
+    tap(dep, 'close');
+    expect(view(dep)).toMatchObject({ message: { text: 'Close the crates?' }, yesNo: { cursor: 1 } });
+    expect(press(dep, 'a')).toBeNull();
+    press(dep, 'b');
+    expect(press(dep, 'b')).toEqual({ app: 'storage' });
 
+    Object.assign(s.boxes[1]!.slots[0]!, { hp: 1, status: 'poison' });
     const wd = open(s, { app: 'storage', mode: 'withdraw' });
     expect(view(wd).box.name).toBe('CRATE 2');
     tap(wd, 'slot:0');
     tap(wd, 'menu:0'); // FETCH
     expect(s.party.map((m) => m.species)).toEqual([id('SPECIES_MOSSLET'), id('SPECIES_DRIPLING')]);
+    // Pokemon_FromBoxPokemon: out of a box a Pokémon is well again.
+    expect(s.party[1]).toMatchObject({ hp: s.party[1]!.stats.hp, status: 'none' });
+  });
+
+  it('gives an item from the Bag and takes one off: ITEM in the move menu, A on a bare Pokémon with the items', () => {
+    const s = fresh();
+    s.boxes[0]!.slots[0] = setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 5);
+    s.boxes[0]!.slots[1] = { ...setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 5), isEgg: true };
+    const app = open(s, { app: 'storage', mode: 'move' });
+    tap(app, 'slot:1');
+    expect(view(app).menu!.entries.map((e) => e.label)).toEqual(['GRAB', 'DETAILS', 'FETCH', 'MARK', 'LET GO', 'BACK']);
+    press(app, 'b');
+    tap(app, 'party:0');
+    expect(view(app).menu!.entries.map((e) => e.label)).toEqual(['GRAB', 'DETAILS', 'GEAR', 'STORE', 'MARK', 'LET GO', 'BACK']);
+    press(app, 'b');
+    const item = id('ITEM_LAMP_OIL');
+    const name = registries.items.get(item)!.name;
+    const pocket = registries.items.get(item)!.pocket;
+    s.bag[pocket] = [{ item, count: 2 }];
+    const count = () => s.bag[pocket]!.find((r) => r.item === item)?.count ?? 0;
+    const give = (target: AppModel) => {
+      expect(target.view().app).toBe('bag');
+      tap(target, `pocket:${record.pockets.findIndex((p) => p.name === pocket)}`);
+      tap(target, 'row:0');
+      expect(messages(target)).toEqual([`It carries the ${name} now.`]);
+      expect(count()).toBe(1);
+      expect(s.boxes[0]!.slots[0]!.heldItem).toBe(item);
+    };
+    tap(app, 'slot:0');
+    tap(app, 'menu:2'); // GEAR: holding nothing, from the Bag
+    give(app);
+    tap(app, 'slot:0');
+    tap(app, 'menu:2'); // holding one: take it off
+    expect(view(app).message!.text).toBe(`Take the ${name} off?`);
+    tap(app, 'yes');
+    expect(messages(app)).toEqual([`The ${name} is off.`]);
+    expect(s.boxes[0]!.slots[0]!.heldItem).toBeNull();
+    expect(count()).toBe(2);
+
+    const items = open(s, { app: 'storage', mode: 'items' });
+    tap(items, 'slot:0');
+    give(items);
   });
 
   it('moves Pokémon across boxes and the party, moves held items and renames a box', () => {
@@ -685,7 +741,7 @@ describe('PC boxes (storage)', () => {
     const app = open(s, { app: 'storage', mode: 'move' });
     tap(app, 'slot:0');
     expect(view(app).preview!.markings).toBe(0);
-    tap(app, 'menu:2'); // MARK
+    tap(app, 'menu:4'); // MARK
     expect(view(app)).toMatchObject({ menu: null, marking: { markings: 0, cursor: 0, confirm: 'OK', cancel: 'BACK' }, message: { text: 'Tag your companion.' } });
     tap(app, 'mark:0');
     press(app, 'down', 'down', 'down', 'a');
@@ -697,11 +753,11 @@ describe('PC boxes (storage)', () => {
     expect(view(app).preview!.markings).toBe(0b1001);
     // CANCEL and B leave the marks as they were; up from the first row wraps to CANCEL.
     tap(app, 'slot:0');
-    tap(app, 'menu:2');
+    tap(app, 'menu:4');
     tap(app, 'mark:5');
     press(app, 'b');
     tap(app, 'slot:0');
-    tap(app, 'menu:2');
+    tap(app, 'menu:4');
     tap(app, 'mark:1');
     press(app, 'up', 'up', 'a');
     expect(view(app).marking).toBeNull();
@@ -710,6 +766,7 @@ describe('PC boxes (storage)', () => {
 
   it('compares two Pokémon: SET ON LEFT keeps one, the right side follows the cursor, three pages', () => {
     const s = boxed();
+    s.party[1]!.condition = { cool: 1, beauty: 2, cute: 3, smart: 4, tough: 5, sheen: 6 };
     const app = open(s, { app: 'storage', mode: 'compare' });
     expect(view(app)).toMatchObject({ area: 'header', partyOpen: true, compare: { page: 'stats', live: 0, sides: [null, null], set: ['LEFT', 'RIGHT'] } });
     expect(view(app).compare!.labels).toEqual(['TEMPER', 'Lv', 'HP', 'POWER', 'GUARD', 'FOCUS', 'CALM', 'PACE']);
@@ -718,7 +775,7 @@ describe('PC boxes (storage)', () => {
     tap(app, 'menu:0'); // SET ON LEFT
     const dripling = s.party[1]!;
     const left = view(app).compare!.sides[0]!;
-    expect(left).toMatchObject({ name: 'Dripling', mon: { species: id('SPECIES_DRIPLING') }, contest: [0, 0, 0, 0, 0] });
+    expect(left).toMatchObject({ name: 'Dripling', mon: { species: id('SPECIES_DRIPLING') }, contest: [1, 2, 3, 4, 5] });
     expect(left.values.slice(1)).toEqual([dripling.level, dripling.stats.hp, dripling.stats.attack, dripling.stats.defense, dripling.stats.spAttack, dripling.stats.spDefense, dripling.stats.speed].map(String));
     expect(view(app).compare!.live).toBe(1);
     press(app, 'up', 'up');

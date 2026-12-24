@@ -1430,9 +1430,10 @@ export interface GreatMarshTables {
 export interface BerryTables {
   /**
    * 0.31.0: `flavors` (spicy, dry, sweet, bitter, sour) and `smoothness` (decomp BerryData, BERRYATTR_SPICINESS …
-   * BERRYATTR_SMOOTHNESS): what a berry gives a Poffin.
+   * BERRYATTR_SMOOTHNESS): what a berry gives a Poffin. 0.70.0: `size` (mm) and `firmness` (1 very soft … 5 super hard)
+   * for the berry's tag, absent in packs imported before them.
    */
-  berries: { item: Id; stageHours: number; drain: number; baseYield: number; sprites: { growing: Id; blooming: Id; fruit: Id }; flavors: [number, number, number, number, number]; smoothness: number }[];
+  berries: { item: Id; stageHours: number; drain: number; baseYield: number; sprites: { growing: Id; blooming: Id; fruit: Id }; size?: number; firmness?: number; flavors: [number, number, number, number, number]; smoothness: number }[];
   patches: { item: Id; yield: number }[];
   mulches: [Id, Id, Id, Id];
   soil: Id;

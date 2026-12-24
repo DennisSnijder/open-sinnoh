@@ -673,7 +673,7 @@ const dwCommand = tagged('kind', {
 });
 /** 0.29.0: the berry patches' tables and the in-game trades (contracts records.ts BerryTables, NpcTrade). */
 const berryTables = obj({
-  berries: arr(obj({ item: ref('items'), stageHours: int(1, 255), drain: int(0, 255), baseYield: int(0, 255), sprites: obj({ growing: ref('sprites'), blooming: ref('sprites'), fruit: ref('sprites') }), flavors: tuple(int(0, 255), int(0, 255), int(0, 255), int(0, 255), int(0, 255)), smoothness: int(0, 255) })),
+  berries: arr(obj({ item: ref('items'), stageHours: int(1, 255), drain: int(0, 255), baseYield: int(0, 255), sprites: obj({ growing: ref('sprites'), blooming: ref('sprites'), fruit: ref('sprites') }), size: opt(int(0, 0xffff)), firmness: opt(int(1, 5)), flavors: tuple(int(0, 255), int(0, 255), int(0, 255), int(0, 255), int(0, 255)), smoothness: int(0, 255) })),
   patches: arr(obj({ item: ref('items'), yield: int(0, 0xffff) })),
   mulches: tuple(ref('items'), ref('items'), ref('items'), ref('items')),
   soil: ref('sprites'),

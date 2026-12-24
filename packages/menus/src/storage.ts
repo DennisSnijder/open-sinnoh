@@ -2,9 +2,10 @@
  * The PC boxes (decomp applications/pc_boxes), one mode per Storage System entry (enum BoxMode):
  * - `withdraw`: the box grid; a Pokémon's menu WITHDRAW / SUMMARY / CANCEL.
  * - `deposit`: the party column; STORE / SUMMARY / CANCEL, then "Deposit in which Box?" on the header.
- * - `move`: the grid and the party; MOVE picks a Pokémon up, A puts it down (swapping), B puts it back.
- * - `items`: held items; A takes an item into the hand or gives the one in hand (swapping), B offers to
- *   put it in the Bag.
+ * - `move`: the grid and the party; MOVE picks a Pokémon up, A puts it down (swapping), B puts it back; its menu
+ *   also has ITEM (give one from the Bag, or take the held one off), WITHDRAW or STORE.
+ * - `items`: held items; A takes an item into the hand, gives the one in hand (swapping), or with neither gives one
+ *   from the Bag (the first entries of the DS's item menu, its fast cursor's), B offers to put the hand's in the Bag.
  * - `compare`: the grid and the party; the compare panel shows the Pokémon under the cursor on its live
  *   side and the one SET ON the other (decomp CompareModeHelper); its menu SET ON LEFT/RIGHT, WITHDRAW or
  *   STORE, MARK, CANCEL.
@@ -12,17 +13,21 @@
  * BoxAppMan_ReleaseMonAction: the refusals, "Release this Pokémon?" on NO, then released or came back).
  * The header (the box name) switches boxes with left/right (and L/R anywhere); A on it opens the box
  * menu: WALLPAPER (theme, then wallpaper), NAME (the naming screen), CANCEL (compare mode's header menu is
- * JUMP and CANCEL; box jump is not built, so A there does nothing). B asks "Exit from the Box?".
+ * JUMP and CANCEL; box jump is not built, so A there does nothing). B asks "Continue Box operations?", CLOSE BOX
+ * "Exit from the Box?".
  */
 import { isShiny, monGender, PARTY_SIZE, type Button, type Id, type Pokemon } from '@opensinnoh/core';
 import { BOX_SIZE, dexOf, type AppMenu, type BoxMonView, type StorageCompare, type StorageCompareSide, type StorageMode, type StorageView } from '@opensinnoh/contracts';
 import {
   availableWallpapers,
+  boxCanHold,
   BOX_NAME_MAX,
   boxCount,
   deposit,
   depositRefusal,
+  giveFromBag,
   giveItemTo,
+  isMail,
   holdsStationery,
   monAt,
   moveMon,
@@ -39,6 +44,7 @@ import {
   type ReleaseRefusal,
   type StorageRefusal,
 } from '@opensinnoh/services';
+import { bagScreen } from './bag.ts';
 import { menuSe, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
 import { mailText } from './mail.ts';
@@ -90,6 +96,8 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   let live: 0 | 1 = 0;
   const compared: [Pokemon | null, Pokemon | null] = [null, null];
   let comparePage = 0;
+  /** What the item picked in the Bag does, once the Box is back. */
+  let pending: (() => Step) | null = null;
   const partyOpen = mode !== 'withdraw';
   /** Party column stops: the members, plus the empty slot after them while a Pokémon is in hand. */
   const partyStops = () => Math.max(1, Math.min(PARTY_SIZE, s.party.length + (held ? 1 : 0)));
@@ -120,7 +128,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     const slot = place.area === 'party' ? place.slot : list().indexOf(monAt(s, place)!);
     return { push: summaryScreen(ctx, { party: list, slot, mode: { kind: 'view' } }) };
   };
-  const withdrawEntry = (place: MonPlace): Entry => ({ label: t.message(storageText(62)), run: () => ((menu = null), refused(withdraw(s, box(), place.slot))) });
+  const withdrawEntry = (place: MonPlace): Entry => ({ label: t.message(storageText(62)), run: () => ((menu = null), refused(withdraw(s, ctx.registries, box(), place.slot))) });
   const storeEntry = (place: MonPlace): Entry => ({
     label: t.message(storageText(63)),
     run: () => {
@@ -141,7 +149,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
       return;
     },
   });
-  /** Decomp box_menu.c BoxMenu_FillTopLevelMenuItems (move mode lists MOVE, SUMMARY, MARK, RELEASE: ITEM and WITHDRAW/STORE are not built there). */
+  /** Decomp box_menu.c BoxMenu_FillTopLevelMenuItems. */
   const monMenu = (place: MonPlace): Step => {
     const entries: Entry[] = [];
     if (mode === 'compare') {
@@ -152,7 +160,12 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     if (mode === 'withdraw') entries.push(withdrawEntry(place));
     if (mode === 'deposit') entries.push(storeEntry(place));
     if (mode === 'move') entries.push({ label: t.message(storageText(58)), run: () => ((menu = null), void (menuSe(ctx, 1515), held = place)) });
-    entries.push({ label: t.message(storageText(61)), run: () => summary(place) }, markEntry(place), { label: t.message(storageText(66)), run: () => release(place) });
+    entries.push({ label: t.message(storageText(61)), run: () => summary(place) });
+    if (mode === 'move') {
+      if (!monAt(s, place)!.isEgg) entries.push({ label: t.message(storageText(64)), run: () => ((menu = null), monAt(s, place)!.heldItem ? takeOff(place) : { push: giveScreen(place) }) });
+      entries.push(place.area === 'box' ? withdrawEntry(place) : storeEntry(place));
+    }
+    entries.push(markEntry(place), { label: t.message(storageText(66)), run: () => release(place) });
     return openMenu(entries);
   };
 
@@ -207,27 +220,63 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     return refused(result);
   };
 
+  // --- held items ---
+  const itemName = (id: Id) => ctx.registries.items.get(id)!.name;
+  const cantTakeMail = (): Step => void (menuSe(ctx, 1523), dialog.say(mailText(ctx.registries).messagePages('BoxText_CantTakeMail')));
+  /** Whether `item` can go to the Pokémon, saying so when not (Mail is not in the PC's Bag on the DS). */
+  const refusesItem = (mon: Pokemon, item: Id): boolean => {
+    if (boxCanHold(ctx.registries, mon, item) && !isMail(ctx.registries, item)) return false;
+    say('boxCantHoldItem', [itemName(item)]);
+    return true;
+  };
+  /** Decomp BoxAppMan_GiveItemFromBagAction. */
+  const giveScreen = (place: MonPlace): Screen =>
+    bagScreen(ctx, {
+      kind: 'give',
+      pick: (item) => {
+        pending = () => {
+          if (refusesItem(monAt(s, place)!, item)) return;
+          giveFromBag(s, ctx.registries, place, item);
+          return say('boxHoldingItem', [itemName(item)]);
+        };
+        return 'pop';
+      },
+    });
+  /** Decomp BoxAppMan_MonItemHeldAction: "Take this …?", then into the Bag. */
+  const takeOff = (place: MonPlace): Step => {
+    const mon = monAt(s, place)!;
+    if (holdsStationery(ctx.registries, mon)) return cantTakeMail();
+    const item = mon.heldItem!;
+    return dialog.confirm(t.pages('boxConfirmTake', itemName(item)), (yes) => {
+      if (!yes) return;
+      if (!stowItem(s, ctx.registries, item)) return say('boxBagFull');
+      takeItemFrom(s, ctx.registries, place);
+      return say('boxTookItem', [itemName(item)]);
+    });
+  };
+
   // --- items mode ---
   const itemAction = (place: MonPlace): Step => {
     const mon = monAt(s, place);
     if (!mon) return;
     if (mon.isEgg) return say('boxEggNoItem');
-    if (holdsStationery(ctx.registries, mon)) return void (menuSe(ctx, 1523), dialog.say(mailText(ctx.registries).messagePages('BoxText_CantTakeMail')));
+    if (holdsStationery(ctx.registries, mon)) return cantTakeMail();
     if (heldItem) {
+      if (refusesItem(mon, heldItem)) return;
       heldItem = giveItemTo(s, ctx.registries, place, heldItem);
       return;
     }
-    if (!mon.heldItem) return say('boxNoItem');
+    if (!mon.heldItem) return { push: giveScreen(place) };
     heldItem = takeItemFrom(s, ctx.registries, place);
     return;
   };
   const putAway = (): Step =>
-    dialog.confirm(t.pages('boxPutAway', ctx.registries.items.get(heldItem!)!.name), (yes) => {
+    dialog.confirm(t.pages('boxPutAway', itemName(heldItem!)), (yes) => {
       if (!yes) return;
       const item = heldItem!;
       if (!stowItem(s, ctx.registries, item)) return say('boxBagFull');
       heldItem = null;
-      return say('boxPlacedInBag', [ctx.registries.items.get(item)!.name]);
+      return say('boxPlacedInBag', [itemName(item)]);
     });
 
   // --- the box menu ---
@@ -284,7 +333,8 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     if (!mon) return;
     return monMenu(place);
   };
-  const back = (): Step => {
+  /** B, or CLOSE BOX (`closing`): out of a choice or the hand first, then the question (decomp BoxAppMan_ContinueBoxOperationsAction, BoxAppMan_CloseBoxAction). */
+  const back = (closing: boolean): Step => {
     if (depositing !== null) {
       depositing = null;
       area = 'party';
@@ -292,7 +342,9 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     }
     if (held) { menuSe(ctx, 1523); held = null; return; }
     if (heldItem) return putAway();
-    return dialog.confirm(t.pages('boxConfirmExit'), (yes) => (yes ? { close: { app: 'storage' } } : undefined));
+    const leave: Step = { close: { app: 'storage' } };
+    if (closing) return dialog.confirm(t.pages('boxConfirmExit'), (yes) => (yes ? leave : undefined), 1);
+    return dialog.confirm(t.pages('boxConfirmContinue'), (yes) => (yes ? undefined : leave));
   };
 
   // --- cursor movement over the header, the 6 × 5 grid and the party column ---
@@ -363,8 +415,8 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
       const st = m.stats;
       values = m.isEgg ? unknown(COMPARE_STATS.length) : [nature, String(m.level), ...[st.hp, st.attack, st.defense, st.spAttack, st.spDefense, st.speed].map(String)];
     } else if (page === 'moves') values = m.isEgg ? unknown(4) : m.moves.map((id) => ctx.registries.moves.get(id)!.name);
-    // Contest conditions are not in the Pokémon model: nothing raises them yet (no Poffins), so every one is 0, as on a DS Pokémon that never ate one.
-    return { mon: view(m), name: monName(ctx, m), values, contest: m.isEgg ? null : [0, 0, 0, 0, 0] };
+    const { cool, beauty, cute, smart, tough } = m.condition;
+    return { mon: view(m), name: monName(ctx, m), values, contest: m.isEgg ? null : [cool, beauty, cute, smart, tough] };
   };
   const compareView = (): StorageCompare => {
     const page = COMPARE_PAGES[comparePage]!;
@@ -414,6 +466,11 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
         close: t.t('pcSeeYa'),
       };
     },
+    resume(): Step {
+      const next = pending;
+      pending = null;
+      return next?.();
+    },
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       if (marking) {
@@ -446,7 +503,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
         return;
       }
       if ('tap' in i) {
-        if (i.tap === 'back' || i.tap === 'close') return back();
+        if (i.tap === 'back' || i.tap === 'close') return back(i.tap === 'close');
         if (i.tap === 'header') {
           area = 'header';
           cursor = 0;
@@ -477,7 +534,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
       if (b === 'up' || b === 'down' || b === 'left' || b === 'right') move(b);
       else if (b === 'l' || b === 'r') switchBox(b === 'l' ? -1 : 1);
       else if (b === 'a') return activate();
-      else if (b === 'b') return back();
+      else if (b === 'b') return back(false);
       return;
     },
   };

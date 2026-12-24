@@ -8,8 +8,8 @@
  */
 import { maxPp, monGender, type Button, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type MoveReminderView } from '@opensinnoh/contracts';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { fanfareCue, menuSe, SE_POOF, seCue, type MenuContext } from './context.ts';
+import { cued, Dialog } from './dialog.ts';
 import { monName } from './party.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
 import { summaryScreen } from './summary.ts';
@@ -91,6 +91,9 @@ export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: I
   };
 
   return {
+    tick() {
+      dialog.tick();
+    },
     view(): MoveReminderView {
       const m = mon();
       const selected = cursor < o.moves.length ? ctx.registries.moves.get(move())! : null;
@@ -125,7 +128,7 @@ export function moveReminderScreen(ctx: MenuContext, o: { slot: number; moves: I
       return dialog.confirm(askForget(), (yes) => {
         if (!yes) return pickForget();
         const slot = forget!;
-        return dialog.say([...say('12AndPoof'), ...say('LearnedMoveFanfare')], () => (learn(slot), done(true)));
+        return dialog.say([...cued(say('12AndPoof'), seCue(ctx, SE_POOF)), ...cued(say('LearnedMoveFanfare'), fanfareCue(ctx))], () => (learn(slot), done(true)));
       });
     },
     input(i: Input): Step {

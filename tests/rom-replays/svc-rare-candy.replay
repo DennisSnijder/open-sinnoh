@@ -21,7 +21,7 @@ until app start-menu
 +0 assert state party[0].exp 2535
 +0 assert state bag.medicine []
 +0 screenshot rare-candy
-+1 press a
++260 press a
 +1 release a
 +1 press a
 +1 release a

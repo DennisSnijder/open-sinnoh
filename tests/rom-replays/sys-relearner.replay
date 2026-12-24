@@ -23,10 +23,11 @@ until app summary
 +2 tap move:0
 until app move-reminder
 +2 tap yes
-+2 tap next
-+2 tap next
-+2 tap next
-+2 tap next
+# "Poof!" and the learned move's fanfare hold their pages.
++260 tap next
++260 tap next
++260 tap next
++260 tap next
 until app none
 advance text
 until idle

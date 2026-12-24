@@ -881,56 +881,56 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 press b
@@ -1196,56 +1196,56 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 press b
@@ -1813,56 +1813,56 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 press b

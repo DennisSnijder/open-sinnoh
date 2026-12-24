@@ -618,7 +618,7 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 press b
@@ -688,7 +688,7 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 tap row:1
@@ -767,7 +767,7 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 press b
@@ -927,7 +927,7 @@ until app start-menu
 +1 tap pocket:3
 +1 tap row:7
 +1 tap menu:0
-+1 press a
++90 press a
 +1 release a
 +1 press a
 +1 release a
@@ -945,13 +945,13 @@ until app start-menu
 +1 tap move:2
 +1 tap move:2
 +1 assert state party[0].moves ["platinum:MOVE_ROCK_SMASH","platinum:MOVE_GRASS_KNOT","platinum:MOVE_SURF","platinum:MOVE_CUT"]
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
 +1 assert app bag
 +1 press b

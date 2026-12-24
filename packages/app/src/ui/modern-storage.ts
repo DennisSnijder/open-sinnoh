@@ -6,16 +6,13 @@
  */
 import { genderMark, h, icon } from '@opensinnoh/ui';
 import type { BoxMonView, StorageCompare, StorageView } from '@opensinnoh/contracts';
-import { ICON_ANIM } from './art.ts';
+import { ICON_ANIM, MARK_COUNT, markCell } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { actions, fields, footButton, frameOf, heldMark, gameText, item, line, menuLayout, plate, promptLine, prompts, promptSheet, promptWindow, roomOf, screen, scrolls, sheetFacts, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
-import { DOT_SCALE, FRONT_PX } from './modern-party.ts';
+import { DOT_SCALE, FRONT_PX, marks } from './modern-party.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
 
-/** The six box marks, in bit order (circle, triangle, square, heart, star, diamond): `box/markings` cell i on, 6 + i off. */
-const MARKS = 6;
-const markCell = (markings: number, i: number) => ((markings >> i) & 1 ? i : MARKS + i);
 /** CONDITION's words for compare mode's contest page (the DS's page names them in its art). */
 const CONDITIONS = ['ContestCommon_Text_Cool', 'ContestCommon_Text_Beauty', 'ContestCommon_Text_Cute', 'ContestCommon_Text_Smart', 'ContestCommon_Text_Tough'];
 
@@ -53,22 +50,6 @@ function box(d: DrawContext, v: StorageView): HTMLElement {
 
 const speciesName = (d: DrawContext, m: BoxMonView) => d.registries.species.get(m.species)!.name;
 
-/** The six marks as the game draws them (`box/markings`), named for a screen reader; squares without the art. */
-function marks(d: DrawContext, markings: number): HTMLElement {
-  const names = S.modern.marks;
-  const row = h(
-    'span',
-    'mm-marks',
-    ...Array.from({ length: MARKS }, (_, i) => {
-      const art = d.art.cells('box/markings', [markCell(markings, i)], DOT_SCALE);
-      return art ?? h('span', `mm-markcss${(markings >> i) & 1 ? ' on' : ''}`);
-    }),
-  );
-  row.setAttribute('role', 'img');
-  row.setAttribute('aria-label', names.filter((_, i) => (markings >> i) & 1).join(', ') || S.aria.noMarks);
-  return row;
-}
-
 /** The Pokémon under the cursor (or in hand) on the stage, with `window` (the actions, the markings) in the plate's place. */
 function stage(d: DrawContext, v: StorageView, f: Frame, window: HTMLElement | null): Node[] {
   const p = v.preview;
@@ -105,7 +86,7 @@ function facts(d: DrawContext, v: StorageView, f: Frame): Node[] {
 
 /** The markings window: the six marks (A toggles one), then CONFIRM and CANCEL. */
 function markRows(d: DrawContext, m: NonNullable<StorageView['marking']>): HTMLElement[] {
-  const rows = Array.from({ length: MARKS }, (_, i) => {
+  const rows = Array.from({ length: MARK_COUNT }, (_, i) => {
     const art = d.art.cells('box/markings', [markCell(m.markings, i)], DOT_SCALE) ?? h('span', `mm-markcss${(m.markings >> i) & 1 ? ' on' : ''}`);
     const b = item(d, `mark:${i}`, [art, h('span', 'lab', S.modern.marks[i]!)], 'mm-action mm-markrow', m.cursor === i);
     b.setAttribute('aria-pressed', String(((m.markings >> i) & 1) === 1));

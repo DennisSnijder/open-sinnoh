@@ -361,6 +361,8 @@ until app bag
         const hl = document.querySelector('.pocket-highlight')!.getBoundingClientRect();
         return { x: Math.abs((icon.left + icon.right - hl.left - hl.right) / 2), y: Math.abs((icon.top + icon.bottom - hl.top - hl.bottom) / 2) };
       });
+      // The pocket arrows' touch areas (48 px on a phone) lie under the tabs.
+      expect(await page.locator('.pocket-tab.on').evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), `${screen}, pocket ${pocket}: its tab takes the tap`).toBe(true);
       expect(delta.x, `${screen}, pocket ${pocket}: horizontal centre`).toBeLessThanOrEqual(0.5);
       expect(delta.y, `${screen}, pocket ${pocket}: vertical centre`).toBeLessThanOrEqual(0.5);
     }

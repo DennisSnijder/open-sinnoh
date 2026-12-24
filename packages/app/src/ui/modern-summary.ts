@@ -9,7 +9,7 @@ import type { SummaryPageId, SummaryView } from '@opensinnoh/contracts';
 import { ICON_ANIM, hpColor } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { bandScale, fields, footButton, frameOf, gameText, item, line, moveParts, plate, prompts, screen, scrolls, stageScale, statRows, tapButton, typeMark, type Frame } from './modern.ts';
-import { DOT_SCALE, FRONT_PX, statusMark } from './modern-party.ts';
+import { DOT_SCALE, FRONT_PX, marks, statusMark } from './modern-party.ts';
 import { baseText, levelMark } from './strings.ts';
 import { S } from '../strings/index.ts';
 
@@ -37,16 +37,29 @@ function hero(d: DrawContext, v: SummaryView, f: Frame, steps: HTMLElement[]): N
     ball.setAttribute('aria-label', ballName);
   }
   const named = m.gender === 'none' || /[♂♀]/.test(m.name) ? null : genderMark(m.gender);
+  const star = m.shiny && !m.egg ? icon('star', 16, S.aria.shiny) : null;
   const level = m.egg ? null : h('span', 'os-num mm-lv', `${levelMark(d.registries)}${m.level}`);
   return [
     h('span', 'mm-pic', pic ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg)),
     steps.length ? h('div', 'mm-monsteps', ...steps) : null,
     // A phone's title bar has the name.
-    plate([ball, small ? null : line('lab', m.name), named, level].filter((n) => n !== null), [
-      h('div', 'mm-nl mm-wrap', ...v.info.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg)),
+    plate([ball, small ? null : line('lab', m.name), star, named, level].filter((n) => n !== null), [
+      h('div', 'mm-nl mm-wrap', ...v.info.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg), ...pokerusMark(m)),
+      marks(d, m.markings),
       fields([m.item], 'mm-helditem'),
     ]),
   ].filter((n) => n !== null);
+}
+
+/** The Pokérus: infected (the DS shows it while there is no status) or cured, in a chip. */
+function pokerusMark(m: SummaryView['mon']): HTMLElement[] {
+  if (m.pokerus === 'none' || (m.pokerus === 'infected' && m.status !== 'none')) return [];
+  const name = m.pokerus === 'cured' ? S.aria.pokerusCured : S.aria.pokerus;
+  const chip = h('span', `os-chip mm-pokerus ${m.pokerus}`, ...(m.pokerus === 'cured' ? [icon('check')] : []), 'PKRS');
+  chip.setAttribute('role', 'img');
+  chip.setAttribute('aria-label', name);
+  chip.title = name;
+  return [chip];
 }
 
 /** The page's name with the previous and next page beside it (the tabs of the DS); one page: the name alone. */
