@@ -139,8 +139,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Import in a worker.** The worker gets the `File`, hashes it once, then reads ranges (`RomSource`), so
   the ROM buffer is not live for the whole run; the pack JSON is encoded in pieces. It writes IndexedDB
   itself; the meta row is written last, so an interrupted import never counts.
-- **Import integrity:** at boot each import's file count, byte total and pack data are checked against
-  its meta row. A partial base import returns to the ROM page and keeps the saves; a file lost later
+- **Import integrity:** at boot each import's file count and pack data are checked against its meta row. A partial base import returns to the ROM page and keeps the saves; a file lost later
   throws `ImportIncompleteError` and the crash screen offers the re-import. An import needs 250 MB free
   (checked with `estimate()` before the ROM is read); a quota error removes the partial pack.
 - **Re-import notice:** an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
@@ -1453,8 +1452,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   file queued in the browser (160 ms per read on average over a first visit's 130). Texture scans (alpha, sprite feet)
   read pixels through a `willReadFrequently` canvas: a GPU canvas read each texture back.
 - **The import check is cheap at start:** every start counts the import's files (no file is read) and looks for the
-  pack data; the full size check, which reads every Blob handle, runs once per import (in the import worker as it finishes, or on
-  the first start of an import stored before it) and marks the meta row `checked`.
+  pack data. The sizes need no check: a file is one value in the database, there whole or not at all.
+- **The import's files are stored as bytes, not Blobs.** Browsers keep each Blob in a file of its own on the disk, and
+  there are 16,000: writing them took 4.3 s, their bytes take 1.2 s. PNGs are packed at level 4: twice as fast as level 9 and 9 % larger.
 - **An engine update's old import is removed after the ROM page shows;** the next import's space check waits for it.
 - **Pack records are validated in a fast pass** without paths or errors; only a failing record is walked again for the
   message.
