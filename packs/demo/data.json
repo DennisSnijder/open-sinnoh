@@ -12527,6 +12527,10 @@
    "text": "Size Up"
   },
   {
+   "id": "demo:pl_msg_pokedex_weightcheck_topscreen",
+   "text": "Weigh In"
+  },
+  {
    "id": "demo:pl_msg_pokedex_name",
    "text": "LETTER"
   },
@@ -12633,6 +12637,14 @@
   {
    "id": "demo:pl_msg_pokedex_dawnheight",
    "text": "4'05\""
+  },
+  {
+   "id": "demo:pl_msg_pokedex_lucasweight",
+   "text": "84 lb"
+  },
+  {
+   "id": "demo:pl_msg_pokedex_dawnweight",
+   "text": "75 lb"
   },
   {
    "id": "demo:pl_msg_pokedex_noname",

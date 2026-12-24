@@ -254,7 +254,16 @@ describe('Pokédex entry (decomp infomain.c, ov21_021E29DC.c)', () => {
       ['forms', true],
     ]);
     tap(app, 'page:3');
-    expect(entry(app).size).toMatchObject({ title: 'Size Up', pokemon: { name: 'Mossgrove', height: '3 ft 3 in' }, trainer: { name: 'Ari', height: '4\'07"', gender: 'male', scale: 256, y: 9 } });
+    expect(entry(app).size).toMatchObject({ checks: ['Size Up', 'Weigh In'], check: 0, weigh: null, pokemon: { name: 'Mossgrove', height: '3 ft 3 in' }, trainer: { name: 'Ari', height: '4\'07"', gender: 'male', scale: 256, y: 9 } });
+    // A shows the other check: the scale starts at once, and opening the page again starts with the height.
+    press(app, 'a');
+    expect(entry(app).size).toMatchObject({ check: 1, pokemon: { weight: '61.7 lb' }, trainer: { weight: '84 lb' }, weightLabel: 'WT' });
+    expect(entry(app).size!.weigh!.since).toBe(state.tick);
+    tap(app, 'check:0');
+    expect(entry(app).size).toMatchObject({ check: 0, weigh: null });
+    tap(app, 'check:1');
+    press(app, 'l', 'r');
+    expect(entry(app).size!.check).toBe(0);
     press(app, 'r');
     expect(entry(app).page).toBe('forms');
     expect(entry(app).forms!.list.length).toBe(1);

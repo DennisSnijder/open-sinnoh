@@ -39,6 +39,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 - 0.73.0: `TradeView` says what stands where (`mon`, `disc`, `ball` (`TradeBallView`), `ds` (`TradeDsView`), `pass`, `light`, `rise`,
   `white`, `fade`) and has the phase `flyby`; `ticks` is gone.
   `ParticleSystem.archive` has `egg` and `party`; `HatchView.particles` and `PartyView.burst` are their particles.
+  `PokedexEntryView.size` has `checks`, `check`, both weights and `weigh` (`DexScaleFrame`: the scale's motion since a tick) and no `title`;
+  `forms.slide`; the taps `check:<0-1>` and `form:next`.
 - 0.71.1: `BattleView.opening.window`: how black the message window is while a battle opens.
 - 0.71.0: the battle scene. `BattlerView.entrance` (`PokemonEntranceView`: a Pokémon's picture moving as it enters), `BattleView.partyGauges`
   (`PartyGaugeView`: the rows of Poké Balls), `BattlerView.tint` (a colour over the picture: its ball's, or a wild one's shade;

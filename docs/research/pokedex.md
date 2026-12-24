@@ -14,8 +14,8 @@ Our model: `packages/menus/src/pokedex.ts`; view: `packages/app/src/ui/dex.ts`; 
 | Info | `infomain.c` | Name and number, front sprite (first-seen form and gender, never shiny). Caught only: type icons, footprint, category, height, weight, description. Seen-only: species 0's texts ("????? Pokémon", `???’??”`, `????.?`), no description. |
 | Area | `ov21_021DC9BC.c`, `ov21_021DDD2C.c`, `pokedex_field_map.c`, `pokedex_enc_data.c` | Works for seen-only species. Morning / Day / Night (the RTC picks the first; left/right change it). Fields paint a 30×30 grid of 5 px cells at (89, 30); empty cells beside painted ones get one of 46 edge tiles by their neighbours; dungeons are markers (`dungeon_highlight`, Mt. Coronet its own). A second layer shows the special lists (honey trees, Great Marsh, Trophy Garden, Poké Radar after the national dex) minus the first. "Area Unknown" when both are empty. Turnback Cave (dungeon 10) stays hidden until `VAR_HIDDEN_LOCATION_SPRING_PATH` holds 0x312; the four hidden places also have map overlays. |
 | Cry | `ov21_021E3FFC.c`, `crysub.c` | Waveform, play/loop, pitch, chorus, pan. Sound is M4: our page is a stub (logged). |
-| Size | `pokedex_height_check.c`, `ov21_021E737C.c` | Height check: the player's silhouette (`size_check_icons` anim 5 Lucas / 6 Dawn) at (168, 88 + y) and the front sprite faded black at (88, 88 + y), each scaled by 256/scale from per-species, per-player-gender tables; labels "4’8”"/"4’6”". The weight check (a seesaw against 38.0/34.0 kg) is not done. |
-| Forms | `formmain.c`, `formsub.c` | Seen forms (Unown "One form", Shellos/Gastrodon seas, Burmy/Wormadam cloaks, Deoxys, Rotom, Giratina, Shaymin), otherwise the seen genders. Castform and Cherrim are not recorded. |
+| Size | `pokedex_height_check.c`, `ov21_021E737C.c` | Height check: the player's silhouette (`size_check_icons` anim 5 Lucas / 6 Dawn) at (168, 88 + y) and the front sprite faded black at (88, 88 + y), each scaled by 256/scale from per-species, per-player-gender tables; labels "4’8”"/"4’6”". The weight check (the touch screen's button; ours is a second plate in the title's row) puts the Pokémon's icon and the trainer (38.0/34.0 kg, 40.0/41.0 in HeartGold) on a scale: it rocks, then stands still when they weigh the same, tips, or throws the lighter one up and catches it, by the ratio of their weights. |
+| Forms | `formmain.c`, `formsub.c` | Seen forms (Unown "One form", Shellos/Gastrodon seas, Burmy/Wormadam cloaks, Deoxys, Rotom, Giratina, Shaymin), otherwise the seen genders. The front and back pictures stand in two boxes with the form's name; the touch screen's button slides the next form's in over 16 frames, and the arrow comes back at frame 24. Castform and Cherrim are not recorded. |
 | Search | `pokedex_search.c`, `pokedex_sort.c`, `ov21_021D94BC.c` | ORDER (Numerical, A to Z, Heaviest, Lightest, Tallest, Smallest), NAME (ABC … YZ), TYPE ×2 (17 types, never the same twice), FORM (14 body shapes). Seen species only; the weight/height orders and the type filters keep **caught** ones only; A to Z, names and shapes keep seen. No match: "No matching Pokémon were found." and the search stays open. |
 
 **Sinnoh vs National.** `Pokedex.nationalDexObtained` (our `pokedex.national`); the list opens on the
@@ -48,7 +48,7 @@ valid area indexes (120 of 210 live in the wild), and our sorts and filters repr
 
 ## Not done
 
-Weight check, cry playback (M4), the foreign-language pages, seen forms and genders (the state keeps
+The foreign-language pages, seen forms and genders (the state keeps
 none: the forms page and the picture use the owned ones), the time of day from a clock (the game has
 none yet: Day, as battles use), the separate touch-screen composition (the wheel gesture runs over the arc in our single screen).
 

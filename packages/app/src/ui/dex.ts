@@ -13,6 +13,7 @@ import { messageBox, stop, type DrawContext } from './apps.ts';
 import { at, board, boardContext } from './board.ts';
 import { el } from './core.ts';
 import { CryPage } from './dex-cry.ts';
+import { formsStage, scaleStage } from './dex-stage.ts';
 import { bgPicture, sprite } from './sprites.ts';
 import './dex.css';
 import { S } from '../strings/index.ts';
@@ -450,8 +451,35 @@ function areaPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   return out;
 }
 
+/** The size page's two checks in its title's row, and the weight check's text places (ov21_021E737C.c). */
+const CHECKS = [16, 21, 224, 18] as const;
+const WEIGHT_TEXT = [{ x: 26, label: 32 }, { x: 146, label: 152 }] as const;
+
+function checks(d: DrawContext, s: NonNullable<PokedexEntryView['size']>): HTMLElement {
+  const row = at(el('div', 'dex-checks'), ...CHECKS);
+  row.setAttribute('role', 'radiogroup');
+  s.checks.forEach((label, i) => {
+    const b = button(d, `check:${i}`, `dex-time dex-check${i === s.check ? ' on' : ''}`, [d.text(label, i === s.check ? 'chosen' : 'ink')]);
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(i === s.check));
+    b.tabIndex = i === s.check ? 0 : -1;
+    row.append(b);
+  });
+  return row;
+}
+
+function weightPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
+  const s = v.size!;
+  const texts = [s.pokemon, s.trainer].flatMap((w, i) => {
+    const { x, label } = WEIGHT_TEXT[i]!;
+    return [textAt(d, w.name, x, 152, 90, 16, 'left', 'dex-size-who'), textAt(d, s.weightLabel, label, 168, 24, 16), textAt(d, w.weight, label, 168, 78, 16, 'right')];
+  });
+  return [checks(d, s), scaleStage(d, v, s), ...texts];
+}
+
 function sizePage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   const s = v.size!;
+  if (s.check) return weightPage(d, v);
   const { g, node } = screenCanvas(d, SIZE_VIEW);
   const bg = sheetOf(d, 'pokedex/height_check');
   const icons = sheetOf(d, 'pokedex/size_check_icons');
@@ -474,17 +502,19 @@ function sizePage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
     }
   });
   const who = (w: { name: string; height: string }, rect: readonly [number, number, number, number]) => at(el('div', 'dex-size-who', d.text(w.name), d.text(w.height)), ...rect);
-  return [textAt(d, s.title, 0, 22, 256, 16, 'center', 'dex-size-title'), node, who(s.pokemon, SIZE_LEGEND[0]), who(s.trainer, SIZE_LEGEND[1])];
+  return [checks(d, s), node, who(s.pokemon, SIZE_LEGEND[0]), who(s.trainer, SIZE_LEGEND[1])];
 }
 
-/** The forms page: the selected form in the species window, the forms as a list beside it (Unown has 28), the prompt in the entry window. */
+/** The forms page: the selected form's two pictures, and the button to the next one (the DS's touch screen has it alone). */
+const FORM_NEXT = [32, 166, 192, 20] as const;
+
 function formsPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   const f = v.forms!;
-  const list = at(el('div', 'dex-forms'), 104, 24, 144, 96);
-  list.dataset.scrolls = '';
-  f.list.forEach((o, i) => list.append(stop(d, `form:${i}`, [d.text(o.label)], 'dex-form', i === f.cursor)));
-  const sel = f.list[f.cursor];
-  return [pictureAt(d, v, sel?.form ?? v.form, sel?.female ?? v.female), list, textAt(d, f.prompt, ...INFO.entry, 'left', 'dex-prompt')];
+  const label = el('span', 'sr-only', f.list[f.cursor]?.label ?? '');
+  label.setAttribute('aria-live', 'polite');
+  const out = [formsStage(d, v, f), label];
+  if (f.list.length > 1) out.push(at(button(d, 'form:next', 'dex-time dex-form-next', [d.text(f.prompt)]), ...FORM_NEXT));
+  return out;
 }
 
 /** The cry page (ov21_021E3FFC.c): the picture at (48, 64), which a tap makes cry again (as A does), the waveform and level meter (dex-cry.ts) over cry_button. */
@@ -498,10 +528,11 @@ function cryPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
 
 /** Each page's screen: info on info_main with its windows composed in, forms and cry on info_main, area and size on their own (the banner over them). */
 const PAGE_ART: Record<PokedexPageId, string> = { info: 'pokedex/entry_screen', cry: 'pokedex/cry_screen', forms: 'pokedex/info_background', area: 'pokedex/area_map', size: 'pokedex/height_check' };
+const pageArt = (v: PokedexEntryView) => (v.size?.check ? 'pokedex/weight_check' : PAGE_ART[v.page]);
 
 function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
   const d = boardContext(wide);
-  const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, PAGE_ART[v.page]);
+  const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, pageArt(v));
   if (v.page !== 'info') {
     const banner = bgPicture(d, 'pokedex/banner', 0, 0, 'dex-banner');
     if (banner) root.append(banner);
@@ -525,13 +556,13 @@ function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
 }
 
 /**
- * The Modern Pokédex's AREA, CRY and SIZE (modern-dex.ts): the page's DS screen alone (no banner), its ROM art and its
+ * The Modern Pokédex's AREA, CRY, SIZE and FORMS (modern-dex.ts): the page's DS screen alone (no banner), its ROM art and its
  * parts as above, `unit` CSS px per DS px.
  */
 export function dexPageBoard(wide: DrawContext, v: PokedexEntryView, unit: number): HTMLElement {
   const d = boardContext({ ...wide, unit });
-  const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, PAGE_ART[v.page]);
-  root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : cryPage(d, v)));
+  const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, pageArt(v));
+  root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : v.page === 'forms' ? formsPage(d, v) : cryPage(d, v)));
   root.style.setProperty('--unit', `${unit}px`);
   return root;
 }

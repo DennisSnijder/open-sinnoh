@@ -1189,16 +1189,35 @@ export interface PokedexEntryView {
     /** "Area Unknown", or null when something is shown. */
     unknown: string | null;
   } | null;
-  /** The height check (decomp pokedex_height_check.c): both silhouettes scaled (256 = 1.0) and placed (y in DS px). */
+  /**
+   * The size page's two checks, height (decomp pokedex_height_check.c: both silhouettes scaled, 256 = 1.0, and placed, y
+   * in DS px) and, 0.73.0, weight (ov21_021E737C.c). `checks` are the two's names, `check` the one shown: taps
+   * `check:<0|1>`, A the other. `weigh`: the scale from the check's first tick (`GameState.tick` `since`), a frame a
+   * tick, held on its last.
+   */
   size: {
-    title: string;
-    pokemon: { name: string; height: string; scale: number; y: number };
-    trainer: { name: string; height: string; gender: 'male' | 'female'; scale: number; y: number };
+    checks: [string, string];
+    check: 0 | 1;
+    pokemon: { name: string; height: string; weight: string; scale: number; y: number };
+    trainer: { name: string; height: string; weight: string; gender: 'male' | 'female'; scale: number; y: number };
+    weightLabel: string;
+    weigh: { since: number; frames: DexScaleFrame[] } | null;
   } | null;
-  /** The forms page: the forms and genders to show (decomp formmain.c), the selected one. */
-  forms: { prompt: string; list: { form: number; female: boolean; label: string }[]; cursor: number } | null;
+  /**
+   * The forms page: the forms and genders to show (decomp formmain.c), the selected one. 0.73.0: `form:next` steps on
+   * and around (the DS's button), `form:<i>` picks. `slide`: the pictures of `from` leave to `dir`'s side as the
+   * selected one's come in, from `GameState.tick` `since`.
+   */
+  forms: { prompt: string; list: { form: number; female: boolean; label: string }[]; cursor: number; slide: { from: number; dir: 1 | -1; since: number } | null } | null;
   /** The cry page's title. */
   cry: string | null;
+}
+
+/** One tick of the weight check: the beam's angle (radians, clockwise) and what stands at its ends, DS px (`tray`: the end itself, the tray 24 px under it). */
+export interface DexScaleFrame {
+  angle: number;
+  trainer: { x: number; y: number; tray: [number, number] };
+  pokemon: { x: number; y: number; tray: [number, number] };
 }
 
 /**
@@ -1567,7 +1586,8 @@ export interface TownMapView {
  * per tick: the ROM background (`ui2d/egg_hatch/background`), the egg (`ui2d/egg_hatch/egg` cell `frame`,
  * centred at (128, 120) plus its shake offset, scaled while it bulges), the black bars (`ui2d/egg_hatch/bar`,
  * at y `bars.top` (rest −16) and `bars.bottom` (rest 144) as they slide off; null once gone), the scene's fade to white (`white`
- * 0–16, the decomp palette fade), then the Pokémon's front picture. The message box and YES/NO are the
+ * 0–16, the decomp palette fade), then the Pokémon's front picture. 0.73.0 `particles`: the egg's shards and sparkles
+ * (Manaphy's has no egg sprite, only its own), over the white and under the bars. The message box and YES/NO are the
  * DS's. Taps: `next` (a waiting message), `yes`, `no`.
  */
 export interface HatchView {

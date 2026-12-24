@@ -788,6 +788,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   sparkles, Manaphy's light and the party's form changes are the ROM's emitters in the battle's particle system, simulated
   headless, as the next crack and the changed picture wait for them. The party's burst is drawn over the member's own icon,
   wherever the layout has put it.
+- **What moves on a Pokédex page moves by the game's tick, not by the view**: the weight check's scale comes as all its
+  frames at once (menus `dex-scale.ts`) and the forms as a slide with its first tick; the app's canvas (`dex-stage.ts`) plays them.
+  The view changes only when the player does something, so the page's buttons are not made again thirty times a second.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

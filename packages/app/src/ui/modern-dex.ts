@@ -10,7 +10,7 @@ import type { PokedexEntryView, PokedexFacts, PokedexListView, PokedexSearchView
 import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { dexPageBoard } from './dex.ts';
-import { bandScale, fields, footButton, frameOf, gameText, item, line, plate, promptLine, roomOf, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
+import { bandScale, fields, footButton, frameOf, gameText, item, line, plate, roomOf, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX } from './modern-party.ts';
 import { animCell } from './sprites.ts';
 import { S } from '../strings/index.ts';
@@ -126,12 +126,15 @@ function boardUnit(d: DrawContext, f: Frame): number {
 
 function entryPage(d: DrawContext, v: PokedexEntryView, f: Frame): Node[] {
   if (v.page === 'info') return infoFacts(d, v);
-  if (v.page === 'forms') {
-    const forms = v.forms!;
-    const rows = forms.list.map((o, i) => item(d, `form:${i}`, [line('lab', o.label)], 'mm-action', i === forms.cursor));
-    return [promptLine(forms.prompt), h('div', 'os-list mm-forms', ...rows)];
-  }
-  return [h('div', 'mm-dexboard', dexPageBoard(d, v, boardUnit(d, f)))];
+  const page = h('div', 'mm-dexboard', dexPageBoard(d, v, boardUnit(d, f)));
+  // Every form at hand too, where the DS's button steps through them (Unown has 28).
+  if (!v.forms || v.forms.list.length < 3) return [page];
+  const picks = v.forms.list.map((o, i) => {
+    const b = tapButton(d, `form:${i}`, gameText(o.label), 'os-btn');
+    b.setAttribute('aria-pressed', String(i === v.forms!.cursor));
+    return b;
+  });
+  return [page, h('div', 'mm-forms', ...picks)];
 }
 
 function drawEntry(d: DrawContext, v: PokedexEntryView): HTMLElement {
@@ -140,7 +143,7 @@ function drawEntry(d: DrawContext, v: PokedexEntryView): HTMLElement {
   const sel = v.forms?.list[v.forms.cursor];
   const steps = [tapButton(d, 'prev', [icon('up')], 'os-btn icon', S.aria.previous), tapButton(d, 'next', [icon('down')], 'os-btn icon', S.aria.next)];
   const scale = paged ? 1 : f.layout === 'tall' ? bandScale(d) : stageScale(f, FRONT_PX);
-  const body = scrolls(h('div', `mm-page${v.page === 'forms' ? '' : ' is-cursor'}`, ...entryPage(d, v, f)));
+  const body = scrolls(h('div', 'mm-page is-cursor', ...entryPage(d, v, f)));
   body.tabIndex = 0;
   body.dataset.page = v.page;
   body.setAttribute('role', 'region');

@@ -443,7 +443,8 @@ span.mm-sectname { cursor: default; }
 /* On a phone the DS's screen gets the page's whole width. */
 .mm-dex-entry[data-layout='phone'] > .mm-right { padding-block: 4px; }
 .mm-dex-entry:is([data-layout='side'], [data-layout='phone']) .mm-page:has(> .mm-dexboard) { padding: 0; margin-inline: -12px; }
-.mm-forms { gap: 4px; }
+.mm-forms { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px 12px; }
+.mm-forms > [aria-pressed='true'] { color: var(--os-accent); }
 .mm-search { gap: 4px; align-content: start; }
 .mm-dex-search .mm-left { grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
 .mm-searchhelp { padding: 8px; border-top: 2px solid var(--os-line); }

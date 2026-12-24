@@ -1,6 +1,6 @@
 /*
  * The Pokédex on its DS screens (dex.ts): 256×192 boards at the UI unit (--unit per DS px), every part at its DS
- * rect. The list plates move on the model's curve; only the forms use native scrolling. Stand-ins without the zukan art.
+ * rect. The list plates move on the model's curve; Stand-ins without the zukan art.
  */
 .ui-layer[data-mode] .dex-board { --dex-ink: #2f4a3a; --dex-plate: #fbf8e4; --dex-plate-edge: #c9c39a; }
 .dex-css-screen { background: #cfeccc; }
@@ -55,8 +55,9 @@ button.dex-pic { pointer-events: auto; }
 .dex-time { display: flex; align-items: center; gap: calc(var(--unit) * 3); padding: 0 calc(var(--unit) * 3); background: var(--dex-plate); box-shadow: inset 0 0 0 var(--unit) var(--dex-plate-edge); }
 .dex-time.on { background: #fff; }
 .dex-size-who { display: grid; place-items: center; align-content: center; }
-.ui-layer[data-mode] .dex-board .dex-forms { overflow-y: auto; scrollbar-width: none; display: grid; align-content: start; }
-.dex-form { height: calc(var(--unit) * 16); display: flex; align-items: center; padding-left: calc(var(--unit) * 10); }
+.dex-stage-canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.dex-checks { display: grid; grid-template-columns: 1fr 1fr; }
+.dex-check, .dex-form-next { justify-content: center; }
 .dex-cry { pointer-events: none; }
 .dex-cry-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 
