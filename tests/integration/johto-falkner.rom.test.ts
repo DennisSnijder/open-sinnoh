@@ -134,7 +134,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
   it.runIf(SOAK)('a J2 save atop Sprout Tower plays j3-falkner to the end', async () => {
     const save = asJ2(await playedTo(falkner.slice(0, falkner.indexOf('+0 wild flee'))));
     const { game, change } = await playedFrom(save, falkner.slice(falkner.indexOf('# down Sprout Tower')));
-    expect(change.updated).toEqual(['johto@0.2.0→0.6.0']);
+    expect(change.updated).toEqual(['johto@0.2.0→0.7.0']);
     expect(game.state.badges).toContain(ZEPHYR);
   }, 600_000);
 
@@ -169,7 +169,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
       save,
       `${boat.slice(0, boat.lastIndexOf('advance text'))}until message\nadvance message\n${call}${errand.slice(leave)}${falkner.slice(falkner.indexOf('# down Sprout Tower')).replace('state badges[8]', 'state badges[0]')}`,
     );
-    expect(change.updated).toEqual(['johto@0.1.0→0.6.0']);
+    expect(change.updated).toEqual(['johto@0.1.0→0.7.0']);
     expect(end.state.badges).toEqual([ZEPHYR]);
   }, 600_000);
 

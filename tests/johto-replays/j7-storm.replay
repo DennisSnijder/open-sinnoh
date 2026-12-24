@@ -1,0 +1,600 @@
+from j7-lighthouse.replay
+# Johto J7 (docs/research/johto-expansion.md): over Route 40 and Route 41 by Surf to Cianwood City: the
+# SecretPotion, Eusine on the cape, Chuck's Gym with its winch, the Storm Badge, and Fly.
++0 wild flee
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_OLIVINE" 600
++0 release down
+until idle 1800
++0 press down
+until position 272 262 600
++0 release down
+until idle
++0 press left
+until position 255 262 600
++0 release left
+until idle
++0 press down
+until position 255 270 600
++0 release down
+until idle
++0 press left
+until position 254 270 600
++0 release left
+until idle
++0 press down
+until position 254 273 600
++0 release down
+until idle
++0 press left
+until position 250 273 600
++0 release left
+until idle
++0 press down
+until position 250 277 600
++0 release down
+until idle
++0 press left
+until position 246 277 600
++0 release left
+until idle
++0 press down
+until position 246 280 600
++0 release down
+until idle
++0 press left
+until position 245 280 600
++0 release left
+until idle
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+until yesno 600
++1 press a
++1 release a
+advance text 1200
+until idle 1200
++0 press down
+until message 900
++0 release down
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until message 900
++0 release down
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 245 319 600
++0 release down
+until idle
++0 press left
+until position 236 319 600
++0 release left
+until idle
++0 press down
+until position 236 325 600
++0 release down
+until idle
++0 press left
+until position 233 325 600
++0 release left
+until idle
++0 press down
+until position 233 326 600
++0 release down
+until idle
++0 press left
+until position 230 326 600
++0 release left
+until idle
++0 press down
+until position 230 327 600
++0 release down
+until idle
++0 press left
+until position 229 327 600
++0 release left
+until idle
++0 press down
+until position 229 329 600
++0 release down
+until idle
++0 press left
+until position 227 329 600
++0 release left
+until idle
++0 press down
+until position 227 332 600
++0 release down
+until idle
++0 press left
+until position 224 332 600
++0 release left
+until idle
++0 press down
+until position 224 336 600
++0 release down
+until idle
++0 press left
+until position 222 336 600
++0 release left
+until idle
++0 press down
+until message 900
++0 release down
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 222 350 600
++0 release down
+until idle
++0 press left
+until position 221 350 600
++0 release left
+until idle
++0 press down
+until position 221 355 600
++0 release down
+until idle
++0 press left
+until position 208 355 600
++0 release left
+until idle
++0 press down
+until position 208 356 600
++0 release down
+until idle
++0 press left
+until position 205 356 600
++0 release left
+until idle
++0 press down
+until position 205 359 600
++0 release down
+until idle
++0 press left
+until position 202 359 600
++0 release left
+until idle
++0 press down
+until position 202 360 600
++0 release down
+until idle
++0 press left
+until position 196 360 600
++0 release left
+until idle
++0 press down
+until position 196 370 600
++0 release down
+until idle
++0 press left
+until position 188 370 600
++0 release left
+until idle
++0 assert state playerState "walk"
++0 press left
+until position 187 370 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_CIANWOOD_POKECENTER_1F" 600
++0 release up
+until idle 1800
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_CIANWOOD" 600
++0 release down
+until idle 1800
+# the pharmacy's SecretPotion
++0 press down
+until position 187 371 600
++0 release down
+until idle
++0 press left
+until position 179 371 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_CIANWOOD_PHARMACY" 600
++0 release up
+until idle 1800
++0 press up
+until position 5 7 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until idle 3000
++0 press down
+until position 5 8 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_CIANWOOD" 600
++0 release down
+until idle 1800
+# Suicune on the cape, and Eusine
++0 press left
+until position 177 371 600
++0 release left
+until idle
++0 press up
+until position 177 347 600
++0 release up
+until idle
++0 press up
+until position 177 335 600
++0 release up
+until idle
++0 press left
+until position 176 335 600
++0 release left
+until idle
++0 press up
+until message 1800
++0 release up
+advance text 1800
+battle auto 30000
+until message 3000
+advance text 1800
+until idle 3000
+# Chuck's Gym
++0 press down
+until position 178 340 600
++0 release down
+until idle
++0 press left
+until position 177 340 600
++0 release left
+until idle
++0 press down
+until position 177 365 600
++0 release down
+until idle
++0 press right
+until position 182 365 600
++0 release right
+until idle
++0 press down
+until position 182 369 600
++0 release down
+until idle
++0 press right
+until position 183 369 600
++0 release right
+until idle
++0 press down
+until position 183 370 600
++0 release down
+until idle
++0 press right
+until position 187 370 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_CIANWOOD_POKECENTER_1F" 600
++0 release up
+until idle 1800
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_CIANWOOD" 600
++0 release down
+until idle 1800
++0 press left
+until position 184 370 600
++0 release left
+until idle
++0 press up
+until position 184 363 600
++0 release up
+until idle
++0 press left
+until position 179 363 600
++0 release left
+until idle
++0 press up
+until position 179 359 600
++0 release up
+until idle
++0 press left
+until position 174 359 600
++0 release left
+until idle
++0 press up
+until position 174 358 600
++0 release up
+until idle
++0 press left
+until position 172 358 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_CIANWOOD_GYM" 600
++0 release up
+until idle 1800
++0 press up
+until position 13 16 600
++0 release up
+until idle
+# up the left stairs: Nob comes along the walkway, and the way over the middle is free
++0 press up
+until position 13 11 600
++0 release up
+until idle
++0 press left
+until position 7 11 600
++0 release left
+until idle
++0 press up
+until position 7 9 600
++0 release up
+until idle
++0 press right
+until position 10 9 600
++0 release right
+until idle
++0 press up
+until position 10 7 600
++0 release up
+until idle
++0 press left
+until position 4 7 600
++0 release left
+until idle
++0 press up
+until message 900
++0 release up
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 4 7 600
++0 release down
+until idle
++0 press right
+until position 10 7 600
++0 release right
+until idle
++0 press down
+until position 10 9 600
++0 release down
+until idle
++0 press left
+until message 900
++0 release left
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 7 11 600
++0 release down
+until idle
++0 press right
+until position 19 11 600
++0 release right
+until idle
++0 press up
+until position 19 9 600
++0 release up
+until idle
++0 press right
+until position 22 9 600
++0 release right
+until idle
++0 press up
+until message 900
++0 release up
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 22 9 600
++0 release down
+until idle
++0 press left
+until position 17 9 600
++0 release left
+until idle
++0 press up
+until position 17 7 600
++0 release up
+until idle
++0 press right
+until position 19 7 600
++0 release right
+until idle
++0 press up
+until position 19 5 600
++0 release up
+until idle
++0 press left
+until position 6 5 600
++0 release left
+until idle
++0 press up
+until position 6 3 600
++0 release up
+until idle
++0 press right
+until position 10 3 600
++0 release right
+until idle
+# the winch
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until yesno 600
++1 press a
++1 release a
+until message 300
++1 press a
++1 release a
+until idle 3000
+# Chuck
++0 press left
+until position 6 3 600
++0 release left
+until idle
++0 press down
+until position 6 5 600
++0 release down
+until idle
++0 press right
+until position 19 5 600
++0 release right
+until idle
++0 press down
+until position 19 7 600
++0 release down
+until idle
++0 press left
+until position 17 7 600
++0 release left
+until idle
++0 press down
+until position 17 9 600
++0 release down
+until idle
++0 press right
+until position 19 9 600
++0 release right
+until idle
++0 press down
+until position 19 11 600
++0 release down
+until idle
++0 press left
+until position 13 11 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 3000
+battle auto 60000
+until message 3000
+advance text 3000
+until idle 3000
++0 assert state badges[12] "hgss:BADGE_STORM"
+# out of the Gym: Chuck's wife and Fly
++0 press down
+until position 13 18 600
++0 release down
+until idle
++0 press down
+until message 1200
++0 release down
+advance text 1800
+until idle 3000
+# and to the Pokemon Center
++0 press down
+until position 172 362 600
++0 release down
+until idle
++0 press right
+until position 173 362 600
++0 release right
+until idle
++0 press down
+until position 173 365 600
++0 release down
+until idle
++0 press right
+until position 182 365 600
++0 release right
+until idle
++0 press down
+until position 182 369 600
++0 release down
+until idle
++0 press right
+until position 183 369 600
++0 release right
+until idle
++0 press down
+until position 183 370 600
++0 release down
+until idle
++0 press right
+until position 187 370 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_CIANWOOD_POKECENTER_1F" 600
++0 release up
+until idle 1800
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000

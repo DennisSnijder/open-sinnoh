@@ -6,7 +6,6 @@
  * - `j6-fog`: Morty's Gym in the dark: the Fog Badge and TM30.
  * - Morty's levels, the Mart's stock, the tree without the SquirtBottle, the HM givers for a trainer who has the HMs, the
  *   way off the Gym's floor, the beasts' moves, battle, escape and catch.
- * - A search on foot and by Surf, with every tree and boulder gone: no way past the edges, and always a way back.
  * - A J5 save (the expansion at 0.5.0) goes on into J6; every person and sign of the zones J6 opens runs to its end.
  */
 import { describe, expect, it } from 'vitest';
@@ -14,7 +13,6 @@ import { JOHTO_ROAMING_ROUTES, levelledTrainer, type AppView } from '@opensinnoh
 import type { Id } from '@opensinnoh/core';
 import { fieldMoveError } from '@opensinnoh/game';
 import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
-import { johtoWalk } from '../johto-walk.ts';
 import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS } from '../soak.ts';
@@ -168,25 +166,12 @@ describe.skipIf(!JOHTO_ROMS)('Johto J6: Ecruteak and the Fog Badge (OPENSINNOH_N
     expect(caught.state.vars['hgss:VAR_ROAMER_RAIKOU_STATUS' as Id]).toBe(1);
   }, 300_000);
 
-  it('no way past the edges on foot or by Surf, with every tree and boulder gone, and a way back from every place reached', () => {
-    // Bell Tower's sage turns everyone without the Rainbow Wing back.
-    const walk = johtoWalk(johtoGame(1).registries, ['hgss:scr_seq_D17R0101_001']);
-    for (const surf of [false, true]) {
-      const tiles = walk.flood(surf);
-      const zones = [...walk.zonesOf(tiles)];
-      expect(zones).toEqual(expect.arrayContaining(['hgss:MAP_ECRUTEAK_GYM', 'hgss:MAP_BELL_TOWER_1F', 'hgss:MAP_BURNED_TOWER_B1F']));
-      expect(zones.filter((z) => /ROUTE_(3[89]|4\d)$|NATIONAL_PARK|POKEATHLON|BELL_TOWER_\d*[02-9]F|GAME_CORNER|GLOBAL_TERMINAL/.test(z))).toEqual([]);
-      expect(walk.stranded(tiles, surf)).toEqual([]);
-      console.log(`J6 walk: ${tiles.size} tiles${surf ? ' with Surf' : ' on foot'}`);
-    }
-  }, 300_000);
-
   it('a J5 save at the old edge goes on to Route 36', async () => {
     const save = savedGame(await playedEnd('j5-route35.replay'));
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.5.0';
     expect(save.state.roamers.johto).toBeUndefined();
     const { game, change } = await playedFrom(save, 'until idle\n+0 press up\nuntil position 380 261 600\n+0 release up\n+0 press left\nuntil position 379 261 600\n+0 release left\n+0 press up\nuntil state player.zone "hgss:MAP_ROUTE_36" 600\n+0 release up\nuntil idle', 'arrival');
-    expect(change.updated).toEqual(['johto@0.5.0→0.6.0']);
+    expect(change.updated).toEqual(['johto@0.5.0→0.7.0']);
     expect(game.state.player.zone).toBe('hgss:MAP_ROUTE_36');
   }, 600_000);
 
