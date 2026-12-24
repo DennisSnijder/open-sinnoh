@@ -10,6 +10,8 @@
  * - `bag/pocket_icons`: the 10 × 10 pocket icons BagUI_DrawPocketSelectorIcon blits from
  *   pocket_selector_icons.NCGR (palette pocket_selector_icons.NCLR): cell 2t pocket type t, 2t + 1 its
  *   focused icon (x = 32t, 32t + 16);
+ * - `bag/numbers`: the list's small numbers (BagUI_PrintTMHMNumber, BagUI_PrintBerryNumber: font_special_chars in the
+ *   list's text colours), cells `0`–`9` (8 × 8) and `no` ("No.", 16 × 8);
  * - `bag/entry_icons`: item_entry_icons.NCGR on the list window's palette 3: `registered` (the SELECT
  *   mark, BagUI_DrawRegisteredIcon: 40 × 16 at x 0) and `hm` (DrawHMIcon: 24 × 16 at x 40).
  */
@@ -40,6 +42,8 @@ const POCKETS = 8;
 const ICON = 10;
 /** The list window's BG palette (BagUI_CreateWindows: palette 3). */
 const LIST_PALETTE = 3;
+/** pl_font's font_special_chars (font_special_chars.c): the ten digits, "No." two characters wide at 13; font.NCLR, the text palette. */
+export const SPECIAL_CHARS = { path: '/graphic/pl_font.narc', member: 4, palette: 6, no: 13 };
 
 /** A character-format bitmap (`width` px wide, as Window_BlitBitmapRect reads it) cut at a rect with 16 colours. */
 function bitmapRect(chars: Uint8Array, bitDepth: 4 | 8, width: number, colors: Uint16Array, x: number, y: number, w: number, h: number): CellImage {
@@ -55,6 +59,12 @@ function bitmapRect(chars: Uint8Array, bitDepth: 4 | 8, width: number, colors: U
       if (i) img.rgba.set([...rgb555(colors[i]!), 255], (yy * w + xx) * 4);
     }
   return { ...img, originX: 0, originY: 0 };
+}
+
+/** Characters `from` … of font_special_chars side by side, in a text and a shadow colour (FontSpecialChars_Init). */
+export function specialChars(fs: NitroFs, fg: number, shadow: number): (from: number, n: number) => CellImage {
+  const { data, bitDepth } = readNcgrData(readNarc(fs.file(SPECIAL_CHARS.path))[SPECIAL_CHARS.member]!);
+  return (from, n) => bitmapRect(data, bitDepth, (data.length / 32) * 8, Uint16Array.of(0, fg, shadow), from * 8, 0, n * 8, 8);
 }
 
 export function importBagArt(fs: NitroFs, sheets: Sheets): void {
@@ -81,4 +91,8 @@ export function importBagArt(fs: NitroFs, sheets: Sheets): void {
   const entry = readNcgrData(bag[BAG.entryIcons]!);
   const listColors = readNclr(bag[BAG.uiPalette]!).colors.subarray(LIST_PALETTE * 16, LIST_PALETTE * 16 + 16);
   sheets.add('bag/entry_icons', [bitmapRect(entry.data, entry.bitDepth, 64, listColors, 0, 0, 40, 16), bitmapRect(entry.data, entry.bitDepth, 64, listColors, 40, 0, 24, 16)], { names: ['registered', 'hm'] });
+
+  // FontSpecialChars_Init(1, 2, 0).
+  const chars = specialChars(fs, listColors[1]!, listColors[2]!);
+  sheets.add('bag/numbers', [...Array.from({ length: 10 }, (_, i) => chars(i, 1)), chars(SPECIAL_CHARS.no, 2)], { names: [...'0123456789', 'no'] });
 }

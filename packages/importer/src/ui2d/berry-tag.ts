@@ -1,9 +1,11 @@
 /**
  * A berry's tag (ntag_gra.narc, members per res/graphics/berry_tag/berry_tag.order; decomp applications/berry_tag.c):
  * `berry_tag/main`, 256 × 192: tiles.NSCR (BG2, scrolled 8 px down: BerryTag_InitBgs) under dummy.NSCR (BG3, the
- * title's band, in front of it), over colour 0. `textColors`: the title's, TEXT_COLOR(1, 2, 4) on its window's palette 2.
+ * title's band, in front of it), over colour 0. `textColors`: the title's, TEXT_COLOR(1, 2, 4) on its window's palette 2;
+ * `berry_tag/number`: "No." before the berry's number (FontSpecialChars_Init(15, 2, 0) on the text palette).
  */
 import { readNarc, type NitroFs } from '@opensinnoh/nds';
+import { SPECIAL_CHARS, specialChars } from './bag.ts';
 import { blit, crop } from './compose.ts';
 import { screenImage } from './menus.ts';
 import { readNclr, rgb555 } from './nitro2d.ts';
@@ -19,4 +21,6 @@ export function importBerryTagArt(fs: NitroFs, sheets: Sheets): void {
   const colors = readNclr(narc[TAG.palette]!).colors;
   const hex = (i: number) => `#${rgb555(colors[TAG.title.palette * 16 + i]!).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   sheets.image('berry_tag/main', tag, { textColors: [{ fg: hex(TAG.title.fg), shadow: hex(TAG.title.shadow) }] });
+  const text = readNclr(readNarc(fs.file(SPECIAL_CHARS.path))[SPECIAL_CHARS.palette]!).colors;
+  sheets.add('berry_tag/number', [specialChars(fs, text[15]!, text[2]!)(SPECIAL_CHARS.no, 2)]);
 }

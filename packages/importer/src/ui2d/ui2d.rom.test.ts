@@ -376,6 +376,8 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     const iconImg = png(icons.atlas);
     for (const c of icons.cells) expect(opaque(iconImg, c.x, c.y, c.w, c.h)).toBeGreaterThan(20);
     expect(sheet('bag/entry_icons').names).toEqual(['registered', 'hm']);
+    expect(sheet('bag/numbers').names).toEqual([...'0123456789', 'no']);
+    expect(sheet('bag/numbers').cells.map((c) => [c.w, c.h])).toEqual([...Array(10).fill([8, 8]), [16, 8]]);
     expect(sheet('bag/item_highlight').cells[0]).toMatchObject({ w: 152, h: 32, ox: 72, oy: 16 });
     expect(sheet('bag/arrows').animations!.length).toBeGreaterThanOrEqual(2);
     expect(sheet('bag/pocket_highlight').cells).toHaveLength(1);
@@ -407,6 +409,7 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
   it("imports the berry's tag, the summary's marks and the badges with their dirt and sparkles", () => {
     const sheet = (path: string) => out.ui2d.find((x) => x.id === `platinum:ui2d/${path}`)!;
     const tag = sheet('berry_tag/main');
+    expect(sheet('berry_tag/number').cells.map((c) => [c.w, c.h])).toEqual([[16, 8]]);
     expect(tag.cells.map((c) => [c.w, c.h])).toEqual([[256, 192]]);
     expect(opaque(png(tag.atlas), 0, 0, 256, 192)).toBe(256 * 192);
     expect(sheet('summary/marks').cells.map((c) => [c.w, c.h, c.ox, c.oy])).toEqual([[8, 8, 4, 4], [8, 8, 4, 4]]);
