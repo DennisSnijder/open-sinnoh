@@ -167,6 +167,17 @@ export function readNscr(bytes: Uint8Array): Screen {
   return { width, height, entries };
 }
 
+/** An affine BG's NSCR: the same block with one byte an entry, its character (no flips, no palettes). */
+export function readAffineNscr(bytes: Uint8Array): { width: number; height: number; tiles: Uint8Array } {
+  const { r, blocks: b } = blocks(bytes, 'RCSN');
+  const o = need(b, 'NRCS', 'NSCR');
+  const width = r.u16(o + 8);
+  const height = r.u16(o + 10);
+  const size = r.u32(o + 16);
+  if (size !== (width / 8) * (height / 8)) throw new Error(`2D NSCR: ${size} bytes for an affine ${width}×${height}`);
+  return { width, height, tiles: Uint8Array.from({ length: size }, (_, i) => r.u8(o + 20 + i)) };
+}
+
 /**
  * Palette RAM for one BG: 256 colours (16 palettes × 16 for 4bpp, or one 256-colour palette), or, for
  * 8bpp with extended palettes, 16 × 256 (the entry's palette bits pick one).

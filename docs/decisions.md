@@ -791,6 +791,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **What moves on a Pokédex page moves by the game's tick, not by the view**: the weight check's scale comes as all its
   frames at once (menus `dex-scale.ts`) and the forms as a slide with its first tick; the app's canvas (`dex-stage.ts`) plays them.
   The view changes only when the player does something, so the page's buttons are not made again thirty times a second.
+- **The cry page is one board with its machine on it** (menus `dex-cry.ts`, app `dex-cry-panel.ts`): beside the page where the
+  window is wide, under it on a phone, in both drawings. The machine's state is drawn in place, never by making the page
+  again, so a finger keeps the ball it holds. A small Modern window leaves off the picture and the meter over the
+  waveform instead of drawing the machine at half its size. Reverb and filter are over the whole output, as on the DS.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

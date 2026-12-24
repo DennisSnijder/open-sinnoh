@@ -9,7 +9,7 @@ import { h, icon } from '@opensinnoh/ui';
 import type { PokedexEntryView, PokedexFacts, PokedexListView, PokedexSearchView, PokedexView } from '@opensinnoh/contracts';
 import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
-import { dexPageBoard } from './dex.ts';
+import { CRY_SHORT, dexPageBoard, pageSize, type PageSize } from './dex.ts';
 import { bandScale, fields, footButton, frameOf, gameText, item, line, plate, roomOf, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX } from './modern-party.ts';
 import { animCell } from './sprites.ts';
@@ -115,18 +115,24 @@ function pager(d: DrawContext, v: PokedexEntryView): HTMLElement {
 /** What stands around a page's DS screen, by layout (modern.css): beside it, and over and under it. */
 const AROUND = { desk: [44, 240], tall: [44, 220], side: [4, 96], phone: [0, 284] } as const;
 
-/** The largest scale in whole device pixels a page's DS screen (256 × 192) fits at. */
-function boardUnit(d: DrawContext, f: Frame): number {
+/** What a page's DS screen takes (the cry page's with its machine), and the largest scale in whole device pixels it fits at. */
+function boardFit(d: DrawContext, f: Frame, v: PokedexEntryView): { unit: number; size: PageSize } {
   const room = roomOf(d);
   const [x, y] = AROUND[f.layout];
   const dpr = devicePixelRatio || 1;
   const band = f.layout === 'tall' ? FRONT_PX * bandScale(d) : 0;
-  return Math.max(1, Math.floor(Math.min((f.main - x) / 256, (room.height - band - y) / 192) * dpr) / dpr);
+  const space = { width: f.main - x, height: room.height - band - y };
+  const fit = (size: PageSize) => ({ unit: Math.max(1, Math.floor(Math.min(space.width / size.width, space.height / size.height) * dpr) / dpr), size });
+  const whole = fit(pageSize(v, space));
+  // Under twice its size the machine is small to press: the page then leaves off the picture, which the stage has too, and the meter.
+  const short = v.cry && whole.unit < 2 ? fit(CRY_SHORT) : whole;
+  return short.unit > whole.unit ? short : whole;
 }
 
 function entryPage(d: DrawContext, v: PokedexEntryView, f: Frame): Node[] {
   if (v.page === 'info') return infoFacts(d, v);
-  const page = h('div', 'mm-dexboard', dexPageBoard(d, v, boardUnit(d, f)));
+  const { unit, size } = boardFit(d, f, v);
+  const page = h('div', 'mm-dexboard', dexPageBoard(d, v, unit, size));
   // Every form at hand too, where the DS's button steps through them (Unown has 28).
   if (!v.forms || v.forms.list.length < 3) return [page];
   const picks = v.forms.list.map((o, i) => {

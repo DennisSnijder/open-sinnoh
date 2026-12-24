@@ -1149,8 +1149,8 @@ export type PokedexPageId = 'info' | 'area' | 'cry' | 'size' | 'forms';
 /**
  * One entry (decomp ov21_021E29DC.c and the page files). Caught species show everything; seen-only
  * ones show the name, number and picture with "?" placeholders, as on the DS. Taps: `page:<i>` (of `pages`), `prev`,
- * `next` (the previous or next seen species of the list), `time:<0-2>`, `form:<i>`, `cry` (0.72.0: the cry page's cry
- * again), `back`.
+ * `next` (the previous or next seen species of the list), `time:<0-2>`, `form:<i>`, `back`; the cry
+ * page's are `DexCryView`'s.
  */
 export interface PokedexEntryView {
   app: 'pokedex';
@@ -1209,8 +1209,29 @@ export interface PokedexEntryView {
    * selected one's come in, from `GameState.tick` `since`.
    */
   forms: { prompt: string; list: { form: number; female: boolean; label: string }[]; cursor: number; slide: { from: number; dir: 1 | -1; since: number } | null } | null;
-  /** The cry page's title. */
-  cry: string | null;
+  /** The cry page's machine (0.73.0); null on the other pages, and in a game whose Pokédex has none (HeartGold). */
+  cry: DexCryView | null;
+}
+
+/** What the pad's cursor stands on: PLAY, LOOP, the switch, the dial's two sides, the ball's upper half left and right, its lower half. */
+export type DexCryControl = 'play' | 'loop' | 'mode' | 'reverb' | 'filter' | 'left' | 'right' | 'low';
+
+/**
+ * 0.73.0. The cry page's machine (decomp crysub.c). Taps: `cry` and `cry:play` (the cry again; while it loops, off or on),
+ * `cry:loop`, `cry:mode` (the switch), `cry:dial:<-8..8>`, `cry:ball:<x>:<high|low>` as a finger holds and moves on the ball
+ * and `cry:ball:up` as it leaves.
+ */
+export interface DexCryView {
+  playing: boolean;
+  loop: boolean;
+  /** What the ball's upper half does from left to right, and its name on the machine: more echo, or the side it comes from. */
+  mode: 'chorus' | 'pan';
+  label: string;
+  /** −8 (the most reverb) to 8 (the strongest filter). */
+  dial: number;
+  /** Where the ball is held: DS px from its middle (−72..72), and whether on its lower half (two octaves down). */
+  ball: { x: number; low: boolean } | null;
+  cursor: DexCryControl;
 }
 
 /** One tick of the weight check: the beam's angle (radians, clockwise) and what stands at its ends, DS px (`tray`: the end itself, the tray 24 px under it). */

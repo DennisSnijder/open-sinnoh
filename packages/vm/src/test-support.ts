@@ -434,6 +434,12 @@ export class FakeAudio implements AudioHost {
   cryPlaying() {
     return this.left.cry > 0;
   }
+  stopCries() {
+    this.played.push('stop cries');
+    this.left.cry = 0;
+  }
+  bendCry() {}
+  setOutputEffect() {}
 }
 
 /** Runs a VM against a fake field, one game tick at a time. */

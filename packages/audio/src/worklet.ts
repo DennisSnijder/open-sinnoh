@@ -4,6 +4,7 @@
  * command; nothing comes back but errors and, on request, the number of sounding channels.
  */
 import type { AudioCommand, Sequence, SoundBank, SoundPlayer } from '@opensinnoh/contracts';
+import { EffectUnit } from './effect.ts';
 import { SoundEngine } from './engine.ts';
 import { recordsSource } from './records-source.ts';
 import { readWaveArchive, type Wave } from './wave.ts';
@@ -48,6 +49,7 @@ class OpenSinnohSynth extends AudioWorkletProcessor {
   private readonly players = new Map<string, SoundPlayer>();
   private readonly waves = new Map<string, Wave[]>();
   private readonly engine: SoundEngine;
+  private readonly effect = new EffectUnit(sampleRate);
   private mono = false;
   private renderMs = 0;
   private audioMs = 0;
@@ -147,7 +149,11 @@ class OpenSinnohSynth extends AudioWorkletProcessor {
       case 'pan':
         e.setPan(c.handle, c.pan);
         return;
+      case 'effect':
+        this.effect.set(c.effect);
+        return;
       case 'stop-all':
+        this.effect.set(null);
         e.stopAll();
         return;
     }
@@ -161,6 +167,7 @@ class OpenSinnohSynth extends AudioWorkletProcessor {
     const t0 = clock();
     this.guard(() => {
       this.engine.render(left, right);
+      this.effect.process(left, right);
       if (this.mono)
         for (let i = 0; i < left.length; i++) {
           const m = (left[i]! + right[i]!) / 2;

@@ -11767,6 +11767,14 @@
    "text": "84 lb"
   },
   {
+   "id": "fixture:pl_msg_pokedex_chorus",
+   "text": "ECHO"
+  },
+  {
+   "id": "fixture:pl_msg_pokedex_pan",
+   "text": "SIDE"
+  },
+  {
    "id": "fixture:pl_msg_pokedex_dawnweight",
    "text": "75 lb"
   },
