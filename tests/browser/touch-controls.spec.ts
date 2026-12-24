@@ -103,12 +103,12 @@ for (const { width, height } of [
       }
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(overlaps(all[i]!.box, all[j]!.box), `${all[i]!.name} / ${all[j]!.name}`).toBe(false);
 
-      // HUD icons: whole device pixels per icon pixel (12 × 2 CSS px), at a whole-device-pixel position.
-      const icons = await page.evaluate(() => [...document.querySelectorAll('.hud-button .ui-icon')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().toJSON() as Box));
-      expect(icons.length).toBeGreaterThanOrEqual(1);
+      // HUD icons and the d-pad's arrows: whole device pixels per icon pixel (16 × 2 CSS px), at a whole-device-pixel position.
+      const icons = await page.evaluate(() => [...document.querySelectorAll('.hud-button .os-ico, #dpad .os-ico')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().toJSON() as Box));
+      expect(icons.length).toBeGreaterThanOrEqual(5);
       for (const r of icons) {
-        expect(r.width).toBe(24);
-        expect(r.height).toBe(24);
+        expect(r.width).toBe(32);
+        expect(r.height).toBe(32);
         expect(Number.isInteger(r.x * 3) && Number.isInteger(r.y * 3)).toBe(true);
       }
       await page.evaluate(() => window.openSinnohGame!.advance(2));
@@ -121,7 +121,7 @@ for (const { width, height } of [
 /**
  * The composition, measured on the page at sizes S/M/L from small to large phones, landscape and tablets, some with
  * notch insets: the d-pad and the diamond mirror each other about the centre line (centres level), Select and Start
- * are centred (portrait: on the centre line; landscape: under the d-pad and the diamond, mirrored), the drawn margins
+ * are centred (portrait: on the centre line, in the row on a tablet; landscape: under the d-pad and the diamond, mirrored), the drawn margins
  * above and below the controls in the portrait strip are equal, and no two controls overlap. Within 1 px.
  */
 const SIZES: { width: number; height: number; insets?: { top: number; right: number; bottom: number; left: number } }[] = [
@@ -134,6 +134,8 @@ const SIZES: { width: number; height: number; insets?: { top: number; right: num
   { width: 844, height: 390, insets: { top: 0, right: 47, bottom: 21, left: 47 } },
   { width: 1180, height: 820 },
 ];
+/** The d-pad's key at sizes S, M and L: a tablet's are larger, on its side as far as the menus between them allow. */
+const KEYS: Readonly<Record<string, readonly [number, number, number]>> = { '390×844': [38, 48, 60], '844×390': [38, 48, 60], '820×1180': [54, 67, 84], '1180×820': [54, 58, 62] };
 
 test.describe('composition', () => {
   test.use({ deviceScaleFactor: 3, isMobile: true, hasTouch: true });
@@ -161,12 +163,21 @@ test.describe('composition', () => {
             return { box: box.toJSON() as Box, drawn: { x: box.x + side, y: box.y + top, width: box.width - 2 * side, height: box.height - 2 * top } };
           };
           const buttons = [...document.querySelectorAll<HTMLElement>('.controls button')].map((b) => ({ name: b.dataset.button!, box: b.getBoundingClientRect().toJSON() as Box }));
-          return { main: r('#main-canvas'), dpad: r('#dpad'), diamond: r('#buttons'), select: pill('select'), start: pill('start'), buttons };
+          const spill = [...document.querySelectorAll<HTMLElement>('.controls button')].filter((b) => {
+            const [o, i] = [b.getBoundingClientRect(), b.querySelector('span')!.getBoundingClientRect()];
+            const edge = b.classList.contains('pill') ? parseFloat(getComputedStyle(b, '::before').left) + 2 : 2;
+            return i.left < o.left + edge || i.right > o.right - edge;
+          }).map((b) => b.dataset.button!);
+          return { spill, main: r('#main-canvas'), dpad: r('#dpad'), diamond: r('#buttons'), select: pill('select'), start: pill('start'), buttons };
         });
         const at = `${width}×${height} size ${'SML'[size]}`;
         const cx = (b: Box) => b.x + b.width / 2;
         const cy = (b: Box) => b.y + b.height / 2;
         const portrait = height > width;
+        const tablet = Math.min(width, height) >= 700;
+        if (KEYS[`${width}×${height}`]) expect(g.buttons.find((b) => b.name === 'up')!.box.width, `${at}: the d-pad's key`).toBe(KEYS[`${width}×${height}`]![size]);
+        // The words fit their bars, the glyphs their keys.
+        expect(g.spill, `${at}: glyphs inside`).toEqual([]);
         const line = portrait ? ins.left + (width - ins.left - ins.right) / 2 : width / 2;
         expect(Math.abs(cx(g.dpad) + cx(g.diamond) - 2 * line), `${at}: clusters mirrored`).toBeLessThanOrEqual(1);
         expect(Math.abs(cy(g.dpad) - cy(g.diamond)), `${at}: clusters level`).toBeLessThanOrEqual(1);
@@ -176,13 +187,18 @@ test.describe('composition', () => {
         if (portrait) {
           // Equal drawn margins: the field view's bottom to the row's top, the pills' capsules to the bottom inset.
           const above = Math.min(g.dpad.y, g.diamond.y) - (g.main.y + g.main.height);
-          const below = height - ins.bottom - drawnBottom;
+          const below = height - ins.bottom - (tablet ? Math.max(g.dpad.y + g.dpad.height, g.diamond.y + g.diamond.height) : drawnBottom);
           expect(above, `${at}: a margin above`).toBeGreaterThan(0);
           expect(Math.abs(above - below), `${at}: margins ${above} above, ${below} below`).toBeLessThanOrEqual(1);
-          // The pills sit below the row, between the clusters' centres.
-          expect(g.select.box.y, at).toBeGreaterThanOrEqual(g.dpad.y + g.dpad.height - 0.5);
-          expect(g.select.box.x, at).toBeGreaterThan(cx(g.dpad));
-          expect(g.start.box.x + g.start.box.width, at).toBeLessThan(cx(g.diamond));
+          if (tablet) {
+            // The pills stand in the row, between the clusters.
+            expect(Math.abs(cy(g.select.box) - cy(g.dpad)), `${at}: Select in the row`).toBeLessThanOrEqual(1);
+          } else {
+            // The pills sit below the row, between the clusters' centres.
+            expect(g.select.box.y, at).toBeGreaterThanOrEqual(g.dpad.y + g.dpad.height - 0.5);
+            expect(g.select.box.x, at).toBeGreaterThan(cx(g.dpad));
+            expect(g.start.box.x + g.start.box.width, at).toBeLessThan(cx(g.diamond));
+          }
         } else {
           expect(Math.abs(cx(g.select.box) - cx(g.dpad)), `${at}: Select under the d-pad`).toBeLessThanOrEqual(1);
           expect(Math.abs(cx(g.start.box) - cx(g.diamond)), `${at}: Start under the diamond`).toBeLessThanOrEqual(1);

@@ -90,18 +90,15 @@
 @media (hover: hover) { [data-nav]:hover:not(.is-cursor) { background: rgb(217 227 245 / 0.5); } }
 /* Focus that follows the game cursor shows as the cursor; a stop or button Tab reaches off the cursor gets an outline. */
 .ui-layer :is(.is-cursor, .msg-box, [data-screen]):focus-visible { outline: none; }
-.ui-layer :is(button, [tabindex]):focus-visible:not(.is-cursor, .msg-box, [data-screen]) { outline: var(--dot) dashed var(--cursor); outline-offset: var(--dot); }
+.ui-layer :is(button, [tabindex]):focus-visible:not(.is-cursor, .msg-box, .hud-button, [data-screen]) { outline: var(--dot) dashed var(--cursor); outline-offset: var(--dot); }
 @media (forced-colors: active) { .ui-layer :focus-visible { outline: 2px solid Highlight !important; } }
 
 /* --- HUD ---------------------------------------------------------------------------------- */
 .ui-hud { position: absolute; z-index: 1; top: max(8px, var(--sat)); right: max(8px, var(--sar)); display: flex; gap: 8px; }
 /* Landscape touch controls take the side columns (menu screens keep clear of them): the HUD sits above the d-pad. */
 .ui-layer[data-controls='side'] .ui-hud { right: auto; left: max(8px, var(--sal)); }
-/* Busy: dimmed by colour, not opacity. The button itself is styled in style.css. */
-.ui-hud.busy .hud-button:not(.hud-fast, .hud-fullscreen) { --icon-ink: #8a90a0; --icon-accent: #8c7a58; }
-/* Fast-forward stays usable mid-event (cutscenes are where it helps); lit while on. */
-.hud-fullscreen[aria-pressed='true'] { background: rgb(242 169 59 / 0.88); --icon-ink: #1e2432; --icon-accent: #f4f1e6; }
-.hud-fast.on { background: rgb(242 169 59 / 0.88); --icon-ink: #1e2432; --icon-accent: #f4f1e6; }
+/* Busy: dimmed by colour, not opacity (style.css has the buttons). Fast-forward stays usable mid-event: cut-scenes are where it helps. */
+.ui-hud.busy .hud-button:not(.hud-fast, .hud-fullscreen) { color: var(--os-ink-off); }
 
 /* --- Start menu (a window at the right of the field, as on the DS) ---------------------------- */
 .ui-window { top: calc(var(--room-top, 0px) + 60px); right: calc(var(--room-right, 0px) + 12px); max-height: calc(100% - var(--room-top, 0px) - 72px); }

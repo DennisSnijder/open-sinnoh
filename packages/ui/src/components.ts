@@ -619,20 +619,21 @@ export function typeText(el: HTMLElement, text: string, speed: number): void {
   typing.set(el, timer);
 }
 
-/** A toast: success and neutral results only, never errors. */
-export function toast(message: string): HTMLElement {
-  const t = h('div', 'os-win os-toast in', icon('check'), h('span', '', message));
+/** A toast: success (`check`) and neutral results only, never errors. */
+export function toast(message: string, check = true): HTMLElement {
+  const t = h('div', 'os-win os-toast in', check && icon('check'), h('span', '', message));
   t.dataset.frame = 'slim';
   return t;
 }
 
-/** Shows a toast in a slot (role=status) for 80 frames; a new one replaces the old. */
-export function showToast(slot: HTMLElement, message: string): void {
-  const t = toast(message);
+/** Shows a toast in a slot (role=status) for `hold` ms (80 frames) once it is in; a new one replaces the old. */
+export function showToast(slot: HTMLElement, message: string, o: { check?: boolean; hold?: number } = {}): void {
+  const t = toast(message, o.check);
   slot.replaceChildren(t);
   const frame = 1000 / 30;
-  setTimeout(() => t.classList.replace('in', 'out'), (6 + 80) * frame);
-  setTimeout(() => t.remove(), (6 + 80 + 4) * frame);
+  const out = 6 * frame + (o.hold ?? 80 * frame);
+  setTimeout(() => t.classList.replace('in', 'out'), out);
+  setTimeout(() => t.remove(), out + 4 * frame);
 }
 
 export function toastSlot(): HTMLElement {

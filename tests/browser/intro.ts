@@ -101,13 +101,16 @@ export async function setFastSpeed(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('lantern-nds:speed', '8'));
 }
 
+/** The speed while fast-forward runs: on the HUD's button, or without one (a keyboard or gamepad) on the mark in its place. */
+export const speedShown = (page: Page) => page.locator('.hud-speed:visible');
+
 /** Runs `f` with the field fast-forwarded (the app's own latch, at the speed `setFastSpeed` set): for a scene a spec only waits for. */
 export async function fastForward<T>(page: Page, f: () => Promise<T>): Promise<T> {
   await page.keyboard.press('Backquote');
-  await expect(page.locator('.speed-indicator')).toHaveText('>> 8x');
+  await expect(speedShown(page)).toHaveText('8x');
   const result = await f();
   await page.keyboard.press('Backquote');
-  await expect(page.locator('.speed-indicator')).toBeHidden();
+  await expect(speedShown(page)).toHaveCount(0);
   return result;
 }
 

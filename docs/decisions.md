@@ -802,6 +802,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Touch controls** are one layout (`computeLayout`) for the title, menus, intro and field: d-pad and
   face buttons mirrored, Select and Start centred, sizes S/M/L, an opacity floor, safe-area insets. They
   fade (not hide) during cut-scenes.
+- **The shell over the game is ours, so it is drawn as ours:** the touch controls, the corner buttons and the toasts
+  take the design system's Control and Slim frames, its icons and its theme (light too), see-through over the field and
+  solid on the portrait strip. Not the teal Distortion ring (at 48 px it leaves little face and frames ten things at
+  once), and not the DS's round buttons and capsules (a second shape language beside our windows).
+- **Tablets get larger controls,** up to 1.4 times, where that costs the game nothing: upright Select and Start stand
+  between the d-pad and the diamond instead of under them, so the strip grows by 21 px only; on its side the controls
+  grow until the menus between them would be drawn at a smaller scale (1.2 on an 1180 px iPad, hardly at all on an iPad
+  mini). Floating the controls over an upright field gave more field but covered message boxes and the battle's card.
+- **Fast-forward's speed is on its button.** Without touch controls there is no such button (keys and pads have their
+  own), so the same face stands in the corner row as a mark while it runs, not as one more control.
 - **Page zoom:** gameplay and game-drawn screens disable page zoom (the game has its own); OpenSinnoh's
   screens keep pinch zoom. iOS's loupe and double-tap zoom are cancelled on the game surfaces.
 - **Title:** the finished scene from the ROM with our wordmark over it, no intro. CONTINUE, NEW GAME,

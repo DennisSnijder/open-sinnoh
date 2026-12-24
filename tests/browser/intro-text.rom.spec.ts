@@ -31,7 +31,11 @@ test('Rowan intro: every page fits its box at 175 %, ADVENTURE INFO opens', asyn
   const overflowing: string[] = [];
   const checkPages = async (done: () => Promise<boolean>) => screens.advance(intro, async () => {
     for (const box of await intro.locator('.msg-box.waiting').all()) {
-      const fit = await box.evaluate((e) => e.scrollHeight <= e.clientHeight + 0.5);
+      // The waiting arrow bobs a dot below its place every 0.3 s, which counts as scroll height: measure it at rest.
+      const fit = await box.evaluate((e) => {
+        for (const arrow of e.getAnimations({ subtree: true })) arrow.currentTime = 0;
+        return e.scrollHeight <= e.clientHeight + 0.5;
+      });
       if (!fit) overflowing.push((await box.textContent()) ?? '');
     }
     return done();

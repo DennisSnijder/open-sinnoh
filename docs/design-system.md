@@ -18,6 +18,8 @@ time (`site/prerender.ts`) and adds only its layout and the device bezels.
   question) offers a second drawing of a recreated screen in this system: the Modern menus, the party, the bag,
   the summary, the PC and the Pokédex. It reads the same app view, adds no state and keeps the ROM's sprites and icons; replays and saves never read
   it. Original stays exactly as it is. Battle, the field and message boxes outside these screens stay ROM-drawn.
+- **The shell over the game** (the touch controls, the corner buttons, the toasts and notices) is ours, not the DS's: this
+  system draws it, in the player's theme.
 - **OpenSinnoh's own screens** (Options, the setup, the crash and update screens, the ROM page) use this system
   throughout, their dialogs included, even when opened mid-game.
 
@@ -113,7 +115,7 @@ inline SVG.
 
 ## Icons
 
-54 original 16 × 16 icons in `packages/ui/src/icons.ts`, each with its meaning (`m`): solid silhouettes with
+58 original 16 × 16 icons in `packages/ui/src/icons.ts`, each with its meaning (`m`): solid silhouettes with
 1-pixel cut-outs, `currentColor`, ×1 or ×2. Ink or muted only, never a tone; the ▶ `cursor` is the accent.
 The clock has an open face and hands, the coin an edge-on rim and inset stamp, and Normal a hollow diamond, so their silhouettes differ at 16 px.
 Always beside a label; an icon-only button has an accessible name and a tooltip. Use an icon only for its meaning.
@@ -173,6 +175,11 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
   Rows stand under group headings (the muted pixel label over a 2-px divider, in line with the row labels). A group
   stays whole in its column and the columns balance. The cursor reads down the first column, then the second; left
   and right keep changing the value, and move across only where a row has no value to change.
+- **The shell** (`packages/app/src/style.css`): touch controls and corner buttons in the Control frame, the face at 62 %
+  over the field (86 % for the corner buttons) and solid on the portrait strip, the edge in ink so it reads on any
+  field. Pressed is the `sel` fill with a gold edge and glyph and no shade; on (fast-forward, fullscreen) is gold.
+  Glyphs grow by whole steps with the Control size: arrows by 16 px, letters by 8. Toasts are Slim, under the corner row,
+  with the check only for a success.
 - **The stage** (the Modern menus, `modern.ts` and `modern.css`): a full-bleed composition instead of one capped window.
   The field stays behind it under a veil (`field` at 82 %). The list stands in a window with the title tab and the
   footer; what is under the cursor stands on the open stage at the largest whole scale that fits, on a slim plate with

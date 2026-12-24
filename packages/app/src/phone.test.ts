@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, type Insets, type Rect } from './layout.ts';
+import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, uiScales, type Insets, type Rect } from './layout.ts';
 import { DEFAULT_PHONE, parsePhone } from './phone.ts';
 
 describe('phone settings (device data, validated)', () => {
@@ -16,7 +16,7 @@ describe('phone settings (device data, validated)', () => {
 describe('control sizes', () => {
   it('M is the base size; the gaps around a pill keep the drawn spacing at every size', () => {
     const m = controlMetrics(1);
-    expect(m).toMatchObject({ key: 48, face: 46, pillW: 64, pillH: 44, dpad: { width: 144, height: 144 }, buttons: { width: 138, height: 138 } });
+    expect(m).toMatchObject({ key: 48, face: 46, pillW: 72, pillH: 44, dpad: { width: 144, height: 144 }, buttons: { width: 138, height: 138 } });
     for (const scale of [0.8, 1, 1.25]) {
       const c = controlMetrics(scale);
       expect(c.pillGap + c.pillInsetY).toBe(CONTROL_SPACE);
@@ -40,6 +40,36 @@ describe('control sizes', () => {
     const l = computeLayout(320, 568, { controls: true, controlScale: 1.25 });
     expect(l.controls!.metrics.scale).toBe(1);
     expect(computeLayout(430, 932, { controls: true, controlScale: 1.25 }).controls!.metrics.scale).toBe(1.25);
+  });
+});
+
+describe('controls on a tablet', () => {
+  const at = (w: number, h: number, controlScale = 1) => computeLayout(w, h, { controls: true, dpr: 2, controlScale });
+
+  it('are 1.4 times as large upright, for about the same strip', () => {
+    const l = at(820, 1180);
+    expect(l.controls!.metrics).toEqual(controlMetrics(1.4));
+    expect(l.controls!.metrics).toMatchObject({ key: 67, face: 64 });
+    expect(l.main.height).toBe(1180 - 233); // 212 px on a phone
+    expect(at(820, 1180, 1.25).controls!.metrics.scale).toBe(1.75);
+    // Size L on the narrowest iPad: what leaves room for Select and Start in the row.
+    const mini = at(744, 1133, 1.25).controls!;
+    expect(mini.metrics.scale).toBeGreaterThan(1.4);
+    expect(mini.start.x + mini.start.width).toBeLessThan(mini.buttons.x);
+  });
+
+  it('on its side grow only as far as the menus between them keep their size', () => {
+    for (const [w, h, scale] of [[1180, 820, 1.2], [1366, 1024, 1.4], [1080, 810, 1.4], [1133, 744, 1.05]] as const) {
+      const l = at(w, h);
+      expect(l.controls!.metrics.scale, `${w}×${h}`).toBe(scale);
+      const phoneSized = uiScales(w - 2 * 160, h, 2, false);
+      expect(l.ui, `${w}×${h}`).toEqual(phoneSized);
+    }
+  });
+
+  it('phones keep their sizes and their room for the game', () => {
+    for (const [w, h] of [[375, 667], [390, 844], [430, 932]] as const) expect(at(w, h).main.height).toBe(h - 212);
+    for (const [w, h] of [[844, 390], [932, 430]] as const) expect(at(w, h).room).toMatchObject({ left: 160, right: 160 });
   });
 });
 
@@ -86,11 +116,19 @@ describe('the controls composition', () => {
         if (l.mode === 'portrait') {
           // Equal drawn margins above (from the field view's bottom) and below (to the bottom inset).
           const above = Math.min(c.dpad.y, c.buttons.y) - l.main.height;
-          const below = h - insets.bottom - drawnBottom;
+          const tablet = w >= 700;
+          const below = h - insets.bottom - (tablet ? Math.max(c.dpad.y + c.dpad.height, c.buttons.y + c.buttons.height) : drawnBottom);
           expect(above).toBe(CONTROL_SPACE);
           expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
-          // The pills sit centred under the row, the drawn gap the same as the margins.
-          expect(c.select.y + m.pillInsetY - (c.dpad.y + c.dpad.height)).toBe(CONTROL_SPACE);
+          if (tablet) {
+            // The pills stand in the row, level with it, between the d-pad and the diamond.
+            expect(Math.abs(middle(c.select) - middle(c.dpad))).toBeLessThanOrEqual(1);
+            expect(c.select.x).toBeGreaterThan(c.dpad.x + c.dpad.width);
+            expect(c.start.x + c.start.width).toBeLessThan(c.buttons.x);
+          } else {
+            // The pills sit centred under the row, the drawn gap the same as the margins.
+            expect(c.select.y + m.pillInsetY - (c.dpad.y + c.dpad.height)).toBe(CONTROL_SPACE);
+          }
           expect(c.dpad.x - insets.left).toBeGreaterThanOrEqual(8);
           expect(c.buttons.x - (c.dpad.x + c.dpad.width)).toBeGreaterThanOrEqual(16);
         } else {

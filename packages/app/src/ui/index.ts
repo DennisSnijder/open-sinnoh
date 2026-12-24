@@ -15,8 +15,7 @@ import { Art } from './art.ts';
 import { el } from './core.ts';
 import { focusKey, focusTarget, isolatePrompt, menuKey, restoreMenuFocus, scrollToCursor } from './focus.ts';
 import { widenRowHits } from './hits.ts';
-import { snapPixels } from '@opensinnoh/ui';
-import { icon } from './icons.ts';
+import { icon, showToast, snapPixels, type IconName } from '@opensinnoh/ui';
 import { PixelFont } from './pixel-font.ts';
 import { readMenuStyle } from '../menu-style.ts';
 import { partyListInput } from './modern-party.ts';
@@ -53,8 +52,8 @@ export interface UiDeps {
   frame(): number;
   /** The app's own settings (volume, zoom, fast-forward speed, error reports, the data actions), shown in OPTIONS. */
   settings(): AppSettings;
-  /** Fast-forward on and off (the HUD button on touch screens); null in replay mode. */
-  fastForward: { toggle(): void; active(): boolean } | null;
+  /** Fast-forward on and off (the HUD button on touch screens) and the speed it asks for (1 is off); null in replay mode. */
+  fastForward: { toggle(): void; speed(): number } | null;
   /** Page fullscreen (the HUD button), where the browser has it and the app is not installed; null otherwise. */
   fullscreen: { toggle(): void; active(): boolean } | null;
   /** Replay/test mode: the Pokétch clock is frozen so screenshots are stable. */
@@ -164,8 +163,8 @@ export function mountUi(deps: UiDeps): InGameUi {
   const live = liveRegion();
   const announcer = new Announcer(live.say);
 
-  const hudButton = (name: 'watch' | 'menu' | 'fast' | 'fullscreen', label: string, onClick: () => void) => {
-    const b = el('button', `hud-button hud-${name}`, icon(name));
+  const hudButton = (name: IconName, label: string, onClick: () => void) => {
+    const b = el('button', `hud-button hud-${name}`, icon(name, 32));
     b.type = 'button';
     b.setAttribute('aria-label', label);
     b.addEventListener('click', onClick);
@@ -176,16 +175,19 @@ export function mountUi(deps: UiDeps): InGameUi {
   // Fast-forward on touch screens (keyboards and pads hold Tab or the trigger): a toggle, usable mid-event.
   const fastButton = hudButton('fast', S.aria.hud.fast, () => deps.fastForward!.toggle());
   fastButton.hidden = true;
+  // The speed stands on the button; without one (a keyboard or gamepad) the same face is a mark, not a control.
+  const fastMark = el('div', 'hud-button hud-fast is-mark', icon('fast', 32));
+  fastMark.setAttribute('aria-hidden', 'true');
+  for (const e of [fastButton, fastMark]) e.append(el('span', 'hud-speed'));
   const fullscreenButton = hudButton('fullscreen', S.aria.hud.fullscreen, () => deps.fullscreen!.toggle());
   fullscreenButton.hidden = !deps.fullscreen;
   fullscreenButton.setAttribute('aria-pressed', 'false');
   document.addEventListener('fullscreenchange', () => fullscreenButton.setAttribute('aria-pressed', String(!!deps.fullscreen?.active())));
   const notices = el('div', 'ui-notices');
-  const hud = el('div', 'ui-hud', fastButton, fullscreenButton, watchButton, menuButton);
-  const toast = el('p', 'ui-toast');
+  const hud = el('div', 'ui-hud', fastMark, fastButton, fullscreenButton, watchButton, menuButton);
+  const toast = el('div', 'os ui-toast');
   toast.setAttribute('role', 'status');
-  toast.hidden = true;
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  let hudCount = 0;
   layer.append(hud, poketch.el, host, notices, toast, live.el);
   deps.root.append(layer);
   host.addEventListener('focusin', e => {
@@ -450,10 +452,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       setTimeout(() => n.remove(), 8000);
     },
     toast(message, ms = 1200) {
-      toast.textContent = message;
-      toast.hidden = false;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => (toast.hidden = true), ms);
+      showToast(toast, message, { check: false, hold: ms });
     },
     layout(l) {
       layer.style.left = `${l.main.x}px`;
@@ -490,11 +489,18 @@ export function mountUi(deps: UiDeps): InGameUi {
       hud.classList.toggle('busy', busy || !!view);
       menuButton.disabled = busy;
       watchButton.hidden = !game.poketch();
-      if (deps.fastForward) {
-        const on = deps.fastForward.active();
-        fastButton.classList.toggle('on', on);
-        fastButton.setAttribute('aria-pressed', String(on));
+      const speed = deps.fastForward?.speed() ?? 1;
+      const on = speed !== 1;
+      fastButton.setAttribute('aria-pressed', String(on));
+      fastMark.hidden = !on || !fastButton.hidden;
+      for (const e of [fastButton, fastMark]) {
+        e.classList.toggle('on', on);
+        const label = e.querySelector('.hud-speed')!;
+        if (label.textContent !== (on ? `${speed}x` : '')) label.textContent = on ? `${speed}x` : '';
       }
+      // How far the row reaches from its edge (style.css: 44 px each, 8 between and at the edge), for a header beside it.
+      const count = [...hud.children].filter((e) => !(e as HTMLElement).hidden).length;
+      if (count !== hudCount) layer.style.setProperty('--hud-w', `${(hudCount = count) * 52}px`);
       if (poketch.shown && (busy || view)) poketch.show(false);
       poketch.frame();
       if (view?.app === 'trainer-card') pen.frame();
