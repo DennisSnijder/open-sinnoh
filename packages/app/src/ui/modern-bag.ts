@@ -52,6 +52,8 @@ function stage(d: DrawContext, v: BagView, f: Frame): Node[] {
   const out: Node[] = [bagPicture(d, v, f)];
   if (r) out.push(plate([...(r.numbered?.kind === 'berry' ? [h('span', 'os-num mm-no', r.numbered.number)] : []), line('lab', r.label), ...(r.count ? [h('span', 'os-num mm-lv', r.count)] : [])], [desc(d, v), poffins]));
   else if (poffins) out.push(plate([line('lab', v.pockets[v.pocket]!)], [poffins]));
+  // A phone's side shows the actions in the plate's place.
+  if (menu && v.move && f.layout === 'side') menu.prepend(moveData(d, v.move));
   if (menu) out.push(menu);
   return out;
 }

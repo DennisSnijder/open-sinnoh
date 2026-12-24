@@ -145,7 +145,6 @@ export function storage(wide: DrawContext, v: StorageView): HTMLElement {
   }
   if (p.compare) {
     top.classList.add('ds-screen');
-    top.append(compareFoot(p, v.compare));
     return top;
   }
   // Compare: the touch screen's page and the whole top screen (never cropped through its art), side by side or
@@ -225,6 +224,7 @@ function boxBoard(p: Places, v: StorageView): HTMLElement {
   }
 
   if (v.filter && !v.message && (p.page || v.filter.cursor !== null)) root.append(filterBar(p, v.filter));
+  if (p.compare) root.append(compareFoot(p, v.compare!));
   root.append(...overlays(p, v));
   return root;
 }
