@@ -13,10 +13,6 @@ export function dwHandlers(r: Runner): Record<string, Handler> {
   return {
     /** ScrCmd_InitPersistedMapFeaturesForDistortionWorld (each room's onTransition): select and clear the slot. */
     init_persisted_map_features_for_distortion_world: () => (r.field.initMapFeatures('distortion-world'), 'continue'),
-    /**
-     * ScrCmd_GetPlayer3DPos: the map object's tile X and Z, and its Y grid (height / 8) halved: whole tiles of
-     * height in the Distortion World's shared space.
-     */
     /** ScrCmd_AddDistortionWorldMapObject / ScrCmd_DeleteDistortionWorldMapObject. */
     add_distortion_world_map_object: (t, _c, a) => (r.field.distortionObject(r.val(t, a[0]), true), 'continue'),
     delete_distortion_world_map_object: (t, _c, a) => (r.field.distortionObject(r.val(t, a[0]), false), 'continue'),
@@ -45,6 +41,10 @@ export function dwHandlers(r: Runner): Record<string, Handler> {
         return false;
       });
     },
+    /**
+     * ScrCmd_GetPlayer3DPos: the map object's tile X and Z, and its Y grid (height / 8) halved: whole tiles of
+     * height in the Distortion World's shared space.
+     */
     get_player3_d_pos: (t, _c, a) => {
       const p = r.field.player();
       r.setVar(t, r.ref(a[0], 'var'), p.x);

@@ -21,35 +21,6 @@ export * from './tw-arc.ts';
 export * from './tw-attr.ts';
 export * from './tw-etc.ts';
 
-/** Decomp `PropKind`, in order (names, lower-cased). */
-export const PROP_KINDS = [
-  'small-platform',
-  'floating-blue-rock',
-  'medium-elevator-platform-1',
-  'medium-elevator-platform-2',
-  'medium-elevator-platform-sw',
-  'medium-moving-platform-1',
-  'medium-moving-platform-2',
-  'medium-elevator-platform-3',
-  'large-elevator-platform-1',
-  'medium-elevator-platform-4',
-  'horizontal-platform-1',
-  'vertical-platform-1',
-  'vertical-platform-2',
-  'horizontal-platform-2',
-  'rotated-platform-east',
-  'rotated-platform-west',
-  'large-elevator-platform-2',
-  'large-elevator-platform-3',
-  'large-elevator-platform-4',
-  'medium-elevator-platform-5',
-  'giratina-shadow',
-  'waterfall',
-  'land-vine-flower',
-  'land-rock',
-  'portal',
-] as const;
-
 export const ARCHIVES = { main: '/fielddata/tornworld/tw_arc.narc', attr: '/fielddata/tornworld/tw_arc_attr.narc', sky: '/data/tw_arc_etc.narc' };
 
 /** What the import needs from the rest of the importer (names and script resolution). */

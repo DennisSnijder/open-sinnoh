@@ -19,9 +19,8 @@ import type { InputFrame } from './ui.ts';
 export const CONTEST_TYPES = ['cool', 'beauty', 'cute', 'smart', 'tough'] as const;
 /** Decomp CONTEST_RANK_* order. */
 export const CONTEST_RANKS = ['normal', 'great', 'ultra', 'master'] as const;
-/** Decomp CONTEST_NUM_PARTICIPANTS, CONTEST_NUM_JUDGES, the visual themes (sub_02095A74: 12). */
+/** Decomp CONTEST_NUM_PARTICIPANTS, the visual themes (sub_02095A74: 12). */
 export const CONTEST_ENTRANTS = 4;
-export const CONTEST_JUDGES = 3;
 export const CONTEST_THEMES = 12;
 /** Decomp constants/contests.h CONTEST_MODE_*. */
 export const CONTEST_MODE = { official: 0, link: 1, practice: 2 } as const;
@@ -657,7 +656,9 @@ export interface ContestView {
 export interface ContestResultsView {
   /** The round headings (VISUAL, DANCE, ACTING) and the total's. */
   headings: string[];
-  /** Entry order (No. 1 … No. 4). */
-  /** `points` per round (normalised, decomp unk_39A), null until announced; `total` and `place` null until the winner is. */
+  /**
+   * Entry order (No. 1 … No. 4).
+   * `points` per round (normalised, decomp unk_39A), null until announced; `total` and `place` null until the winner is.
+   */
   rows: { entry: number; trainer: string; mon: string; points: (number | null)[]; total: number | null; place: number | null; player: boolean }[];
 }

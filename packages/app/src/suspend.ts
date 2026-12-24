@@ -13,6 +13,7 @@
  */
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { NewerSaveError, PackMismatchError, saveFromJson, type Game } from '@opensinnoh/game';
+import { readStored, store } from './device-store.ts';
 
 export const SUSPEND_SLOT = 'suspend';
 const KEY = 'lantern-nds:suspend'; // pre-rename name, kept: players' stored data uses it
@@ -23,13 +24,7 @@ const MINUTE = 1800;
 /** Set by a crash, cleared once the game has run for a MINUTE. */
 const CRASHED_KEY = 'lantern-nds:suspend-crashed';
 
-function crashedBefore(): boolean {
-  try {
-    return localStorage.getItem(CRASHED_KEY) !== null;
-  } catch {
-    return false; // no storage: there is no point either
-  }
-}
+const crashedBefore = (): boolean => readStored(CRASHED_KEY) !== null;
 
 function setCrashed(crashed: boolean): void {
   try {
@@ -42,21 +37,12 @@ function setCrashed(crashed: boolean): void {
 
 /** Whether the suspend point is on (device data: anything unreadable counts as on, the default). */
 export function suspendOn(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== 'off';
-  } catch {
-    return true;
-  }
+  return readStored(KEY) !== 'off';
 }
 
 /** Turns it on or off; returns the storage error, or null. */
 export function setSuspendOn(on: boolean): string | null {
-  try {
-    localStorage.setItem(KEY, on ? 'on' : 'off');
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(KEY, on ? 'on' : 'off');
 }
 
 export interface SuspendStore {

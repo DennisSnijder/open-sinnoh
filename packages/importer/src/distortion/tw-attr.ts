@@ -9,8 +9,6 @@
  */
 import { DistortionFormatError, type DwSupport } from './tw-arc.ts';
 
-export const ATTR_COLLISION = 0x8000;
-export const ATTR_BEHAVIOR = 0xff;
 /** The bits overlay 9 never reads. */
 export const ATTR_UNREAD = 0x7f00;
 

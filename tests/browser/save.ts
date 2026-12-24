@@ -108,3 +108,7 @@ export async function openOptionsData(page: Page): Promise<void> {
     await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1500 });
   }).toPass();
 }
+
+/** A row's sheet has slid in: a click during the slide can go down on a button and come up beside it. */
+export const sheetIn = (page: Page): Promise<void> =>
+  page.locator('[data-screen="options"] .options-sheet').evaluate(async (e) => void (await Promise.all(e.getAnimations().map((a) => a.finished))));

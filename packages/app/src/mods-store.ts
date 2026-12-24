@@ -3,6 +3,7 @@
  * with a mod loads with it. An app setting of this device (localStorage), not in the save; one list per game
  * (game-scope.ts: the imported game's is `lantern-nds:mods`, the demo's `lantern-nds:mods:demo`).
  */
+import { readStored, store } from './device-store.ts';
 import { scoped, type GameScope } from './game-scope.ts';
 
 export const MODS_KEY = 'lantern-nds:mods'; // a new key with the stored names' pre-rename prefix
@@ -27,11 +28,7 @@ export function parseMods(raw: string | null): { mods: string[]; problem: string
 
 /** The stored list of this game's mods (unparsed), or null. */
 export function storedMods(scope: GameScope): string | null {
-  try {
-    return localStorage.getItem(scoped(MODS_KEY, scope));
-  } catch {
-    return null; // Blocked storage.
-  }
+  return readStored(scoped(MODS_KEY, scope));
 }
 
 /**
@@ -48,10 +45,5 @@ export function rememberedMods(available: readonly string[], raw: string | null)
 
 /** Stores the mods that are on; returns the error message when storage refuses (private mode, quota). */
 export function storeMods(mods: readonly string[], scope: GameScope): string | null {
-  try {
-    localStorage.setItem(scoped(MODS_KEY, scope), JSON.stringify(mods));
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(scoped(MODS_KEY, scope), JSON.stringify(mods));
 }

@@ -68,10 +68,27 @@ export const run = (page: Page, ms: number): Promise<void> =>
     requestAnimationFrame(f);
   }), ms);
 
-/** One press: down long enough for a poll and a 30 Hz tick, then up as long. */
-export async function press(page: Page, button: number, pad = 0): Promise<void> {
-  await hold(page, button, true, pad);
-  await run(page, 100);
-  await hold(page, button, false, pad);
-  await run(page, 100);
-}
+/**
+ * One press: down for a poll and a 30 Hz tick (50 ms of frame time), then up as long. Timed on the page's own frames in one
+ * evaluate: with a round trip between down and up, a busy machine held the button into the page's repeat (267 ms, pad-nav.ts).
+ */
+export const press = (page: Page, button: number, pad = 0): Promise<void> =>
+  page.evaluate(({ b, p }) => new Promise<void>((done) => {
+    const x = (window as unknown as Pads).__pads[p]!.buttons[b]!;
+    const set = (down: boolean) => {
+      x.pressed = down;
+      x.value = down ? 1 : 0;
+    };
+    let since: number | null = null;
+    const f = (now: number) => {
+      since ??= now;
+      if (now - since >= 50) {
+        if (!x.pressed) return done();
+        set(false);
+        since = null;
+      }
+      requestAnimationFrame(f);
+    };
+    set(true);
+    requestAnimationFrame(f);
+  }), { b: button, p: pad });

@@ -5,7 +5,7 @@
  * `layout` on resize and `frame` once per rendered frame.
  */
 import type { Button } from '@opensinnoh/core';
-import type { AppView, AssetSource, InputFrame, LoadedFont } from '@opensinnoh/contracts';
+import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { startMenuScale, type Layout } from '../layout.ts';
 import { controls } from '../input.ts';
@@ -72,7 +72,6 @@ export interface InGameUi {
   /** Opens the start menu (X for one tick) when the field takes it. */
   openStartMenu(): void;
   togglePoketch(): boolean;
-  /** Shows a short player-facing notice (a failed save write). */
   /** A line over the game for 8 s: an error (the default) or, `info`, a calm result (a mod turned on, a save loaded). */
   notice(message: string, tone?: 'error' | 'info'): void;
   /** Shows a brief neutral note (the zoom after a shortcut), for `ms`; a newer one replaces it. */
@@ -89,11 +88,6 @@ export interface InGameUi {
 export function scriptBusy(game: Game): boolean {
   const v = game.scripts.view();
   return game.scripts.running() || v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
-}
-
-/** The field accepts the Pokétch now: no script, no app, the world between steps. */
-export function fieldIdle(game: Game): boolean {
-  return game.canSave() && !scriptBusy(game);
 }
 
 /** The margin around a sheet on wide screens (CSS px). */
@@ -146,7 +140,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   const strings = () => {
     const game = deps.game();
     let s = stringsCache.get(game);
-    if (!s) stringsCache.set(game, (s = new UiStrings(game.registries, [...game.registries.newGame.keys()][0]!.split(':')[0]!)));
+    if (!s) stringsCache.set(game, (s = new UiStrings(game.registries, baseNs(game.registries))));
     return s;
   };
   const font = () => {
@@ -394,7 +388,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     scrollToCursor(root);
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
     if (typing) wireTyping(typing, deps);
-    else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)));
+    else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)), !entering && !followCursor);
     followCursor = false;
   };
 

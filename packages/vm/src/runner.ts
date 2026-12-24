@@ -62,9 +62,9 @@ import { townFieldHandlers } from './town-field-ops.ts';
 import { checkRefOperands, RECORD_REF_KIND, type RecordRegistry } from './ref-operands.ts';
 
 export const CALL_STACK_SLOTS = 20;
-/** Commands per context per tick before we call it an infinite loop. */
 /** Decomp SE_CONFIRM (sequence 1500): the message boxes' and menus' sound. */
 const SE_CONFIRM = 1500;
+/** Commands per context per tick before we call it an infinite loop. */
 const MAX_COMMANDS_PER_RUN = 100_000;
 /** Iterations allowed for a runImmediate script (they must not block). */
 const MAX_IMMEDIATE_ITERATIONS = 10_000;

@@ -89,7 +89,6 @@ const VERSION = { platinum: 12, heartgold: 7 } as const;
 export const PLATINUM_BADGES = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}` as Id);
 /** HeartGold's badges in a namespace (constants/badge.h BADGE_ZEPHYR … BADGE_EARTH: Johto's eight, then Kanto's). */
 export const hgssBadges = (ns: string): Id[] => ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING', 'BOULDER', 'CASCADE', 'THUNDER', 'RAINBOW', 'SOUL', 'MARSH', 'VOLCANO', 'EARTH'].map((b) => `${ns}:BADGE_${b}` as Id);
-export const HEARTGOLD_BADGES = hgssBadges('heartgold');
 
 /**
  * The text banks shared ops read by Platinum's number (vm m1b-ops.ts M1B_BANKS) → HeartGold's bank of the same table

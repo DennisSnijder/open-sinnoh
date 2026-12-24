@@ -7,8 +7,7 @@
 import { CONDITIONS, MAX_CONDITION, MAX_FRIENDSHIP, type Dex, type Id, type NatureData, type Pokemon, type Rng, type StatName } from '@opensinnoh/core';
 import { POFFIN_CASE_SIZE, POFFIN_TYPE, newGameRecord, type GameState, type Poffin, type Registries } from '@opensinnoh/contracts';
 
-/** Decomp enum Flavor (FLAVOR_SPICY … FLAVOR_SOUR); each raises the condition of the same index (cool … tough). */
-export const FLAVORS = ['spicy', 'dry', 'sweet', 'bitter', 'sour'] as const;
+/** By decomp enum Flavor (FLAVOR_SPICY … FLAVOR_SOUR); each raises the condition of the same index (cool … tough). */
 export type Flavors = [number, number, number, number, number];
 
 /**

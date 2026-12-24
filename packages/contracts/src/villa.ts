@@ -7,8 +7,6 @@ import type { Id } from '@opensinnoh/core';
 
 /** Decomp VILLA_FURNITURE_MAX: the 20 pieces, by type (VILLA_FURNITURE_TABLE … VILLA_FURNITURE_CHANDELIER). */
 export const VILLA_FURNITURE_COUNT = 20;
-/** Decomp VILLA_VISITOR_NONE (VAR_RESORT_VILLA_VISITOR). */
-export const VILLA_VISITOR_NONE = 0xff;
 
 /** One furniture type (decomp sVillaFurnitureModelIDs, sVillaFurnitureScriptIDs, FLAG_VILLA_FURNITURE_START + type). */
 export interface VillaFurniture {
@@ -52,9 +50,4 @@ export interface VillaTables {
     insideFlag: Id;
     outsideFlag: Id;
   };
-}
-
-/** Decomp SystemVars_UpdateVillaVisitor's bands: index 0 below 8 owned pieces, 1 below 12, 2 from 12. */
-export function villaVisitorBand(owned: number): 0 | 1 | 2 {
-  return owned < 8 ? 0 : owned < 12 ? 1 : 2;
 }

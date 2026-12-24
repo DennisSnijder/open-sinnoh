@@ -23,7 +23,6 @@ export const MINING_OBJECT_SIZE = 20;
 export const TREASURE_ITEMS = 49;
 export const FOSSILS = 7;
 export const TRAPS = 34;
-export const SPAWN_TRAPS = 26;
 export const MINING_IDS = 60;
 export const GOODS = 139;
 export const GOOD_SIZE = 28;

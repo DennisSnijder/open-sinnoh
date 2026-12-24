@@ -40,13 +40,6 @@ const REVEAL_AT = [
   [42, 74], [117, 74], [189, 74],
   [42, 120], [117, 120], [189, 120],
 ] as const;
-/** sSelectableCardHitBoxes: the four cards' touch boxes while picking (the screen's `card:<n>` targets). */
-export const SCRATCH_CARD_BOXES = [
-  { top: 42, bottom: 154, left: 0, right: 80 },
-  { top: 42, bottom: 154, left: 88, right: 138 },
-  { top: 42, bottom: 154, left: 144, right: 195 },
-  { top: 42, bottom: 154, left: 204, right: 254 },
-] as const;
 
 /** Frames of each timed phase (the slides at the DS's speeds: 32 px a frame for the deal, 16 for the card). */
 export const SCRATCH_FRAMES = { fade: 12, deal: 32, pull: 24, cardIn: 16, start: 30, dittoWait: 30, mosaic: 10, banner: 60, lose: 90, cardOut: 16, fadeOutDelay: 10 } as const;

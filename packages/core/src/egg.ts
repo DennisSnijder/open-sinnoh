@@ -8,6 +8,7 @@
  * egg location ids (the met zone stands in), game records.
  */
 import type { Id } from './ids.ts';
+import { nsOf } from './numbers.ts';
 import {
   abilityFor,
   addExp,
@@ -81,7 +82,7 @@ const INCENSE_BABIES: [string, string, string][] = [
 /** An id's decomp name (`platinum:SPECIES_DITTO` → `SPECIES_DITTO`). */
 const local = (id: Id | null): string => (id ? id.slice(id.indexOf(':') + 1) : '');
 /** The id of a decomp name in the namespace of `like`. */
-const sibling = (like: Id, name: string): Id => `${like.slice(0, like.indexOf(':'))}:${name}` as Id;
+const sibling = (like: Id, name: string): Id => `${nsOf(like)}:${name}` as Id;
 const u16 = (rng: Rng) => rng.next() & 0xffff;
 
 function slots(d: Daycare): [DaycareMon, DaycareMon] {

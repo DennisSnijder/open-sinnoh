@@ -4,6 +4,7 @@
  * pretending: `navigator.vibrate` (Safari has none), the Screen Wake Lock API and the Fullscreen API (iPhone
  * Safari has no page fullscreen: the installed app is the answer there).
  */
+import { readStored, store } from './device-store.ts';
 export const PHONE_KEY = 'lantern-nds:phone'; // pre-rename name, kept: players' stored data uses it
 
 /** The touch controls' sizes (labels shown in Options) and what each scales the base boxes (layout.ts) by. */
@@ -43,21 +44,12 @@ export function parsePhone(raw: string | null): PhoneSettings {
 }
 
 export function readPhone(): PhoneSettings {
-  try {
-    return parsePhone(localStorage.getItem(PHONE_KEY));
-  } catch {
-    return { ...DEFAULT_PHONE }; // Blocked storage.
-  }
+  return parsePhone(readStored(PHONE_KEY));
 }
 
 /** Stores the settings; returns the error message when storage refuses (private mode). */
 export function storePhone(p: PhoneSettings): string | null {
-  try {
-    localStorage.setItem(PHONE_KEY, JSON.stringify(p));
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(PHONE_KEY, JSON.stringify(p));
 }
 
 const hidden = (): boolean => document.visibilityState === 'hidden';
