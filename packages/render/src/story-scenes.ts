@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Registries, SpearPillarAssets, StorySceneView } from '@opensinnoh/contracts';
 import { Ships } from './ships.ts';
-import type { AssetCache } from './assets.ts';
+import { disposeTree, type AssetCache } from './assets.ts';
 import type { LightTemplate } from './lighting.ts';
 
 /** Shares the ROM-model/material posing path with ships; the authoritative scene view owns the clock. */
@@ -137,7 +137,7 @@ export class StoryScenes {
     this.models.dispose();
     this.scene.clear();
     this.previous?.dispose();
-    this.feedbackMaterial.dispose();
+    disposeTree(this.feedbackScene);
     this.backdrop.material.dispose();
     this.backdrop.geometry.dispose();
   }

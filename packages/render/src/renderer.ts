@@ -7,7 +7,7 @@ import type { Id } from '@opensinnoh/core';
 import type { Area, Camera as CameraRecord, FieldRenderer, GameState, MountFieldRenderer, Registries, StubLog, TextureAnimation } from '@opensinnoh/contracts';
 import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { Actors, lerp3, type DrawnActor } from './actors.ts';
-import { AssetCache, disposeTree } from './assets.ts';
+import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
 import { Composite } from './composite.ts';
@@ -267,7 +267,10 @@ class Field implements FieldRenderer {
   private updateLift(view: FieldView): void {
     const want = view.platformLift;
     if (this.lift && (!want || this.lift.prop !== want.prop || this.lift.loads !== view.loads)) {
-      if (this.lift.root) this.scene.remove(this.lift.root);
+      if (this.lift.root) {
+        this.scene.remove(this.lift.root);
+        disposeGeometries(this.lift.root);
+      }
       this.lift = null;
     }
     if (!want) return;
@@ -767,6 +770,8 @@ class Field implements FieldRenderer {
     this.composite.dispose();
     this.enhanced?.dispose();
     this.weather.dispose();
+    this.dwSky?.dispose();
+    this.materials.dispose();
     disposeTree(this.scene);
     disposeTree(this.fadeScene);
     this.assets.dispose();
