@@ -711,9 +711,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that over the whole view: a place on the DS screen is the same share of the view, pictures keep one whole scale, and
   the League's two faces stand one above the other in portrait. The camera moves by wrapping the world view the
   renderer reads, so the renderer knows nothing of battles. The DS's camera goes through the ground at the end of some;
-  ours stops short of its target. Reduce flashing caps the whites, ends in black instead of white, and leaves out the
-  over-exposure, Mythical's camera jumps, and the League's light stripes and running banners; with "reduce motion" the field only fades to black, and the Leaders and the
-  League appear in place. A pack without the art keeps the wild cut-ins. The Distortion World keeps its own camera.
+  ours stops short of its target. Reduce flashing keeps every cut-in to at most three strong flashes a second (but
+  for a spot where a face slides past): it caps the whites, flashes once instead of twice, ends in black instead of
+  white, and leaves out the over-exposure, Mythical's camera jumps, the VS's outlines and the League's burst, light stripes
+  and running banners. With "reduce motion" the field only fades to black, and the Leaders and the League appear in
+  place. A pack without the art keeps the wild cut-ins. The Distortion World keeps its own camera.
 - **Move animations run the ROM's scripts on our animation VM** (SPL particles, OBJ cells, BG fades), one
   DS frame a tick. A script plays only when everything its static walk reaches is implemented; otherwise
   the battle keeps the generic hit and logs it. Choreography is an independent approximation, not a

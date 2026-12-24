@@ -261,11 +261,11 @@ class Frame {
     this.fill(reduceFlashing() ? '#000' : '#fff', alpha);
   }
 
-  /** The VS (ov5_021E51B4) at its frame `k`: three outlines land on it one after the other, then it is filled. */
+  /** The VS (ov5_021E51B4) at its frame `k`: three outlines land on it one after the other (they flicker), then it is filled. */
   vs(k: number, x: number, y: number): void {
     if (k < 0) return;
     const still = reducedMotion();
-    if (!still) for (let i = 0; i < 3 && k >= 3 * i; i++) this.put('vs', 1, x, y, { scale: linear(k - 3 * i, 2, 1, 6) });
+    if (!still && !reduceFlashing()) for (let i = 0; i < 3 && k >= 3 * i; i++) this.put('vs', 1, x, y, { scale: linear(k - 3 * i, 2, 1, 6) });
     if (still || k >= 9) this.put('vs', 0, x, y);
   }
 
@@ -518,9 +518,9 @@ function league(f: Frame, t: number, name: string): void {
   if (t <= at.faces) return;
   const still = reducedMotion();
   const coloured = t >= at.colour + 4;
-  // The light behind the two and the running banners flicker: both rest with reduce flashing.
-  const lively = coloured && !still && !reduceFlashing();
-  if (lively) {
+  // The light behind the two, the running banners and the burst at the VS flicker: they rest with reduce flashing.
+  const lively = !still && !reduceFlashing();
+  if (coloured && lively) {
     // Light rushing by behind the two, over the whole view.
     const cover = Math.max(W / SCREEN.width, H / SCREEN.height);
     f.art.textures.draw(f.ctx, f.art.particles(STRIPES, t - at.colour - 5), { x: (W - SCREEN.width * cover) / 2, y: (H - SCREEN.height * cover) / 2 }, cover);
@@ -541,14 +541,14 @@ function league(f: Frame, t: number, name: string): void {
     foe.x -= by;
     foe.y -= by;
   }
-  const run = lively ? t - at.colour - 4 : 0;
+  const run = coloured && lively ? t - at.colour - 4 : 0;
   f.put(`${name}_banner`, run % 12, player.x + 16 * k, player.y + 4 * k);
   f.put(`${name}_banner`, 12 + (run % 11), foe.x - 16 * k, foe.y + 4 * k);
   f.put(`player_${f.art.gender()}`, 0, player.x, player.y, { dark: !coloured });
   f.put(`${name}_mugshot`, 0, foe.x, foe.y, { dark: !coloured });
   if (t >= at.burst && t <= at.apart) f.name(foe.x - 32 * k, foe.y + 12 * k);
   f.vs(t - at.vs, W / 2, H / 2);
-  if (t > at.burst && t < at.colour && !still) f.art.textures.draw(f.ctx, f.art.particles(BURST, t - at.burst - 1), { x: W / 2 - (SCREEN.width / 2) * k, y: H / 2 - (SCREEN.height / 2) * k }, k);
+  if (t > at.burst && t < at.colour && lively) f.art.textures.draw(f.ctx, f.art.particles(BURST, t - at.burst - 1), { x: W / 2 - (SCREEN.width / 2) * k, y: H / 2 - (SCREEN.height / 2) * k }, k);
   f.white(t <= at.colour + 4 ? linear(t - at.colour - 1, 0, 1, 3) : linear(t - at.colour - 6, 1, 0, 6));
   f.out(linear(t - at.apart - 1, 0, 1, 8));
 }
@@ -666,7 +666,7 @@ export class CutIns implements CutInArt {
     if (reducedMotion()) return f.fill('#000', linear(tick - flash.length, 0, 1, last - flash.length));
     DRAW[cutIn as Faceless](f, tick);
     if (flashesBlack(cutIn)) f.fill('#000', flash[tick] ?? 0);
-    else f.white(flash[tick] ?? 0);
+    else f.white((reduceFlashing() ? CUT_IN_FLASH.one : flash)[tick] ?? 0); // reduced: once
   }
 }
 
