@@ -424,6 +424,8 @@ describe('the field apps', () => {
     d.tick({ x: 60, y: 70 });
     d.tick();
     expect(s.poketch.markers[0]).toEqual({ x: 44, y: 54 });
+    // A finger may take hold of a marker from beside it: its box is where the DS's touch takes it.
+    expect(d.view().grabs![0]).toEqual({ x: 52, y: 62, width: 17, height: 17 });
   });
 
   it('the marking map shows each active roamer on its route (decomp PoketchMap_GetPositionFromMapID, ANIMATION_INDEX_ROAMER)', () => {

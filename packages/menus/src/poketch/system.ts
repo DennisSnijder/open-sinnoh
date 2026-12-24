@@ -203,6 +203,7 @@ class Poketch implements PoketchModel {
       buttons: { ...this.buttons },
       counter,
       targets: l.targets,
+      ...(l.grabs ? { grabs: l.grabs } : {}),
       info: l.info,
     };
   }

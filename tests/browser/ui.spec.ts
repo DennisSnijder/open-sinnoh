@@ -256,6 +256,44 @@ test('Pokétch: P and the button open it, the side button switches apps, field i
   expect(errors).toEqual([]);
 });
 
+test('Pokétch: a tap shorter than a tick counts, each of two at once; a finger beside a small target takes it, a mouse does not', async ({ page }) => {
+  const errors = await open(page);
+  const set = (app: string) =>
+    page.evaluate((a) => {
+      const p = window.openSinnohApp!.game.state.poketch;
+      p.apps = [`fixture:POKETCH_APPID_${a}` as never];
+      p.current = p.apps[0]!;
+    }, app);
+  const info = (k: string) => page.evaluate((k) => window.openSinnohApp!.game.poketch()!.info[k], k);
+  /** Taps at DS points with no time between their events. */
+  const taps = (kind: string, ...at: [number, number][]) =>
+    page.evaluate(
+      ([kind, at]) => {
+        const c = document.querySelector<HTMLCanvasElement>('.poketch-lcd')!;
+        c.setPointerCapture = () => {};
+        const r = c.getBoundingClientRect();
+        for (const [x, y] of at) for (const type of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: kind, clientX: r.left + ((x + 0.5) * r.width) / 256, clientY: r.top + ((y + 0.5) * r.height) / 192, bubbles: true }));
+      },
+      [kind, at] as const,
+    );
+  await set('CALCULATOR');
+  await page.keyboard.press('KeyP');
+  await advance(page, 8);
+  await taps('mouse', [48, 128], [48, 128], [80, 128]);
+  await advance(page, 8);
+  expect(await info('display')).toBe('112');
+  // The alarm clock's hour arrow is 16 px: 3 px over it.
+  await set('ALARMCLOCK');
+  await advance(page, 8);
+  await taps('mouse', [72, 109]);
+  await advance(page, 4);
+  expect(await info('alarm')).toBe('00:00');
+  await taps('touch', [72, 109]);
+  await advance(page, 4);
+  expect(await info('alarm')).toBe('01:00');
+  expect(errors).toEqual([]);
+});
+
 test('unreadable stored options are reset and reported in OPTIONS', async ({ page }, info) => {
   const touch = info.project.name === 'phone';
   await page.addInitScript(() => {

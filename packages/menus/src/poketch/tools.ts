@@ -503,7 +503,8 @@ export function roulette(ctx: AppCtx): PoketchApp {
       l.bitmap = bitmap.view();
       l.sprites.push({ sheet: 'poketch/roulette', anim: { seq: 0, t: 0 }, x: 96, y: 96, angle: (angle * 360) / 65536 });
       [187, 187, 187].forEach((x, i) => l.sprites.push({ sheet: 'poketch/roulette', anim: { seq: anims[i]!, t: 0 }, x, y: [50, 96, 142][i]! }));
-      l.targets = buttons.rects;
+      // Anywhere: the board is drawn on.
+      l.targets = [];
       l.info = { state, angle };
       return l;
     },

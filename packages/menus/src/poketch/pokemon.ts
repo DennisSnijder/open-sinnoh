@@ -88,7 +88,8 @@ export function partyStatus(ctx: AppCtx): PoketchApp {
         if (mon.heldItem !== null) l.sprites.push({ sheet: 'poketch/party_status', anim: { seq: mail ? 1 : 0, t: 0 }, x: at.x + 28, y: at.y + 21 });
       });
       l.bitmap = { x: 16, y: 16, width: 192, height: 160, scale: 1, data: Array.from(bitmap, (v) => v.toString(16)).join('') };
-      l.targets = party.map((_, i) => rect(PARTY_AT[i]!.x - 16, PARTY_AT[i]!.y - 8, PARTY_AT[i]!.x + 16, PARTY_AT[i]!.y + 24));
+      // The icons, and the empty strip under them (a tap beside the icons reads the party again).
+      l.targets = [...party.map((_, i) => rect(PARTY_AT[i]!.x - 16, PARTY_AT[i]!.y - 8, PARTY_AT[i]!.x + 16, PARTY_AT[i]!.y + 24)), rect(88, 156, 136, 172)];
       l.info = { hp: party.map(({ mon }) => `${mon.hp}/${mon.stats.hp}`), items: party.map(({ mon }) => mon.heldItem) };
       return l;
     },

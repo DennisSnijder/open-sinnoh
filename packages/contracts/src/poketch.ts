@@ -226,6 +226,8 @@ export interface PoketchView {
   counter: number | null;
   /** Where a pointer (keyboard or gamepad) can tap, in screen px; empty = anywhere on the LCD (drawing apps). */
   targets: PoketchRect[];
+  /** 0.71.0. Without `targets`: small things a finger beside them takes hold of (the marking map's markers). */
+  grabs?: PoketchRect[];
   /** What the app shows, as data (tests, accessibility). */
   info: Record<string, string | number | boolean | null | (string | number | null)[]>;
 }

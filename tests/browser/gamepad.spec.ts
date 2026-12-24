@@ -363,8 +363,17 @@ test('the Pokétch: its own button opens it, L and R work it, touch mode, B clos
   await press(page, PAD.r);
   await expect.poll(() => page.evaluate(() => window.openSinnohApp!.game.state.poketch.current)).toBe('fixture:POKETCH_APPID_CALCULATOR');
 
-  // Y is touch mode: B leaves the mode, not the card.
+  // Y is touch mode, which nothing on the card says: a hint does, in the pad's names. A touches: the 6 under the pointer.
+  await expect(page.locator('.ui-toast')).toHaveText('Press Top button to touch the screen');
+  await run(page, 500); // The calculator's screen opens.
+  const display = () => page.evaluate(() => window.openSinnohApp!.game.poketch()!.info.display);
   await press(page, PAD.y);
+  await press(page, PAD.a);
+  await expect.poll(display).toBe('6');
+  await press(page, PAD.left);
+  await press(page, PAD.a);
+  await expect.poll(display).toBe('65');
+  // B leaves the mode, not the card.
   await press(page, PAD.b);
   await expect(card).toBeVisible();
 

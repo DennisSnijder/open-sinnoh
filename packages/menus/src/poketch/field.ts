@@ -188,6 +188,7 @@ export function markingMap(ctx: AppCtx): PoketchApp {
       if (at) l.sprites.push({ sheet: 'poketch/map', anim: { seq: 0, t }, ...at });
       if (moving !== null) marker(moving);
       l.targets = [];
+      l.grabs = order.map((i) => rect(p.markers[i]!.x + 8, p.markers[i]!.y + 8, p.markers[i]!.x + 25, p.markers[i]!.y + 25));
       l.info = { player: at ? `${at.x},${at.y}` : null, roamers: spots.map((r) => `${r.x},${r.y}`), markers: p.markers.map((m) => `${m.x},${m.y}`), moved: p.markers.some((m, i) => m.x !== POKETCH_DEFAULT_MARKERS[i]!.x || m.y !== POKETCH_DEFAULT_MARKERS[i]!.y) };
       return l;
     },

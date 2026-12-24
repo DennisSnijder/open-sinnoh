@@ -116,6 +116,7 @@ export interface AppLayers {
   mosaic: number;
   backlight: boolean;
   targets: PoketchRect[];
+  grabs?: PoketchRect[];
   info: PoketchView['info'];
 }
 
