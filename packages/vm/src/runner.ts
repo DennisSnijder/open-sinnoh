@@ -65,6 +65,9 @@ import { checkRefOperands, RECORD_REF_KIND, type RecordRegistry } from './ref-op
 export const CALL_STACK_SLOTS = 20;
 /** Decomp SE_CONFIRM (sequence 1500): the message boxes' and menus' sound. */
 const SE_CONFIRM = 1500;
+/** The message box's waiting arrow: its pictures in turn, each for this many render calls (decomp TextPrinter_DrawScrollArrow). */
+const ARROW_FRAMES = [0, 1, 2, 1] as const;
+const ARROW_CALLS = 9;
 /** Commands per context per tick before we call it an infinite loop. */
 const MAX_COMMANDS_PER_RUN = 100_000;
 /** Iterations allowed for a runImmediate script (they must not block). */
@@ -148,8 +151,8 @@ export class Runner implements ScriptRunner {
   /** This tick's input, for commands that read the keys directly (decomp gSystem.heldKeys: `check_ab_press`). */
   input: InputFrame = { held: [], pressed: [], touch: null };
   ui: {
-    /** `font`: `message_unown`'s FONT_UNOWN. */
-    message: { printer: TextPrinter; font?: 'unown' } | null;
+    /** `font`: `message_unown`'s FONT_UNOWN. `waited`: the ticks its text has waited for a button to go on. */
+    message: { printer: TextPrinter; font?: 'unown'; waited?: number } | null;
     buttonWait: boolean;
     /** wait_ab_press / wait_ab_pad_press: a wait for A or B without the arrow (`ScriptView.waitsForAB`). */
     abWait: boolean;
@@ -379,11 +382,14 @@ export class Runner implements ScriptRunner {
     // Decomp CurrentFloorWindowSystaskCallback, every frame: the window closes once its var is 0xFFFF.
     const fw = this.ui.floorWindow;
     if (fw?.closeVar && this.getVar(fw.thread, fw.closeVar) === 0xffff) this.ui.floorWindow = null;
-    const printer = this.ui.message?.printer;
-    if (printer) {
+    const message = this.ui.message;
+    if (message) {
+      const { printer } = message;
       const ab = { pressed: has(input.pressed, 'a') || has(input.pressed, 'b'), held: has(input.held, 'a') || has(input.held, 'b') };
       // SE_CONFIRM for each press that ends a {clear}/{scroll} wait (decomp TextPrinter_Continue).
       for (let i = 0; i < 2; i++) if (printer.subStep(ab)) this.playFieldSe(SE_CONFIRM);
+      if (printer.waiting) message.waited = (message.waited ?? -1) + 1;
+      else delete message.waited;
     }
     this.lastTouch = input.touch;
   }
@@ -392,7 +398,7 @@ export class Runner implements ScriptRunner {
     const m = this.ui.message;
     const sp = this.ui.signpost;
     return {
-      message: m ? { text: m.printer.text(), waitingForInput: m.printer.waiting || this.ui.buttonWait, ...(sp ? { signpost: { kind: sp.kind, offset: sp.offset, ...(sp.picture !== undefined ? { picture: sp.picture } : {}) } } : {}), ...(m.font ? { font: m.font } : {}) } : null,
+      message: m ? { text: m.printer.text(), waitingForInput: m.printer.waiting || this.ui.buttonWait, ...(m.waited === undefined ? {} : { arrow: ARROW_FRAMES[Math.floor((m.waited * 2) / ARROW_CALLS) % ARROW_FRAMES.length]! }), ...(sp ? { signpost: { kind: sp.kind, offset: sp.offset, ...(sp.picture !== undefined ? { picture: sp.picture } : {}) } } : {}), ...(m.font ? { font: m.font } : {}) } : null,
       yesNo: this.ui.yesNo ? { ...this.yesNoLabels(), cursor: this.ui.yesNo.cursor } : null,
       menu: this.ui.menu?.shown ? this.ui.menu.view() : null,
       ...(this.ui.floorWindow ? { floorWindow: this.ui.floorWindow.view } : {}),

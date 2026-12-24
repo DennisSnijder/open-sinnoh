@@ -131,9 +131,9 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     expect(opaque).toBeGreaterThan(100);
     expect(opaque).toBeLessThan(700);
     const frames = out.ui2d.filter((s) => s.nineSlice);
-    // 24 window frames (the Underground's two too), the 3 signposts, 7 command / CANCEL / YES-NO buttons, 18 type move buttons and the empty slot, the target
+    // 24 window frames (the Underground's two too), the 4 signposts, 7 command / CANCEL / YES-NO buttons, 18 type move buttons and the empty slot, the target
     // screen's 4 battler buttons and their 4 blanks.
-    expect(frames).toHaveLength(61);
+    expect(frames).toHaveLength(62);
     for (const s of out.ui2d) {
       const img = png(s.atlas);
       for (const c of s.cells) expect(c.x + c.w <= img.width && c.y + c.h <= img.height, `${s.id}`).toBe(true);
@@ -336,7 +336,7 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
 
   it("imports the signposts (board, text colours, pictures), the Town Map's route dot and its bar without the arrow", () => {
     const sheet = (path: string) => out.ui2d.find((s) => s.id === `platinum:ui2d/${path}`)!;
-    const boards = { map: ['#decea5', [181, 148, 66]], arrow: ['#a5deb5', [74, 181, 99]], landmark: ['#cecece', [148, 156, 156]] } as const;
+    const boards = { map: ['#decea5', [181, 148, 66]], arrow: ['#a5deb5', [74, 181, 99]], landmark: ['#cecece', [148, 156, 156]], scrolling: ['#b5ceff', [115, 148, 222]] } as const;
     for (const [kind, [shadow, fill]] of Object.entries(boards)) {
       const s = sheet(`signpost/${kind}`);
       expect(s).toMatchObject({ nineSlice: [16, 8, 24, 8], textColors: [{ fg: '#ffffff', shadow }] });
@@ -347,6 +347,12 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
       const s = sheet(`signpost/${path}`);
       expect(s.cells, path).toHaveLength(count);
       expect(s.cells.every((c) => c.w === 48 && c.h === 32)).toBe(true);
+    }
+    // The waiting arrow in each frame's colours, and the boards': one, two and one pixels lower.
+    for (const [path, count] of [['signpost/scroll_cursor', 4], ['windows/scroll_cursor', 20], ['windows/scroll_cursor_underground', 1]] as const) {
+      const s = sheet(path);
+      expect(s.animations!.map((a) => a.frames.map((f) => f.cell)), path).toEqual(Array.from({ length: count }, (_, i) => [0, 1, 2, 1].map((f) => i * 3 + f)));
+      expect(s.cells.every((c) => opaque(png(s.atlas), c.x, c.y, c.w, c.h) > 30), path).toBe(true);
     }
     const dot = sheet('town_map/history_dot');
     const c = dot.cells[0]!;
@@ -494,7 +500,7 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     // A blank's middle, where the one-word picker's stands.
     for (let i = 0; i < 6; i++) expect(opaque(png(sheet(`easy_chat/top_${i}`).atlas), 80, 16, 96, 16), `top_${i}`).toBe(96 * 16);
     expect(sheet('easy_chat/cursors').animations!.length).toBeGreaterThanOrEqual(17);
-    expect(sheet('easy_chat/mode_button').cells.map((c) => [c.w, c.h])).toEqual([[88, 56], [88, 56]]);
+    expect(sheet('easy_chat/mode_button').cells.map((c) => [c.w, c.h])).toEqual([[88, 56], [88, 56], [88, 56], [88, 56]]);
     expect(sheet('easy_chat/ink')).toMatchObject({ names: ['text', 'word', 'closed', 'button'] });
     expect(sheet('easy_chat/ink').textColors).toHaveLength(4);
   });

@@ -191,7 +191,7 @@ test('HeartGold for Johto: picked beside Platinum while it imports, stored in In
     return all.find((m) => m.addon);
   });
   // The pack's JSON and its assets: the followers, the talk and the players, and Johto's (hgss-10).
-  expect(meta).toMatchObject({ addon: 'hgss-followers', files: 10153 });
+  expect(meta).toMatchObject({ addon: 'hgss-followers', files: 10158 });
   console.log(`add-on import: ${Date.now() - started} ms (wall, incl. reload), IndexedDB ${meta!.bytes} bytes in ${meta!.files} files`);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });

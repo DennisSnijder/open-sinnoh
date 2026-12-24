@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.75.0 (importer platinum-121): the waiting arrow from the ROM: `ScriptView.message.arrow?` (its picture, only while the text waits to go on; a script's own wait for a button shows none), `OverlayFrames.arrow?` and `SignArt.arrow?` (`ArrowArt`). `NamingView.press?`: the key just entered, while the DS marks it.
 - 0.74.0: `ScriptView.message.signpost.picture?` and `OverlayFrames.signs?`: a field sign's board and picture from the ROM. `ContestVisualScoringView.tick`: the judging's lights turn. `NamingView.cursorHidden?` after a touch, and the tap `erase` (the keyboard's Backspace).
 - 0.73.1: `CreditsView.crossfade?`: the Twinleaf picture the next one blends in over.
 - 0.73.0: `ContestResultsView` is the DS's results scene, no longer a table: `scene` (the hall, the score board), `tick`, `fade`, `flash`,

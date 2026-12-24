@@ -8,7 +8,7 @@
  * The rest of the app sees `Session`.
  */
 import type { ClockTime, Id, PackData } from '@opensinnoh/core';
-import { baseNs, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
+import { baseNs, type ArrowArt, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
 import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions, type PackChange } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
@@ -64,12 +64,21 @@ export interface Session {
 /** Decomp: the options' FRAME 1–20 pick the message box frame. */
 const MESSAGE_BOX_FRAMES = 20;
 
+/** The field boxes' art (`loadFrames`); the message frames by the FRAME option, as `arrows`' rows. */
+interface FrameArt {
+  message: NineSliceArt[];
+  window: NineSliceArt;
+  arrows: ((row: number) => ArrowArt) | undefined;
+  signs: NonNullable<OverlayFrames['signs']>;
+  underground: { message: NineSliceArt; window: NineSliceArt; arrow: ArrowArt; text: { fg: string; shadow: string } } | null;
+}
+
 /**
  * The field boxes' ROM window frames (the base pack's `ui2d/windows/*` nine-slice sheets): all 20 message
- * box frames and the standard field frame, the signposts' boards, and the Underground's own two with their text colours (Platinum), decoded once.
+ * box frames and the standard field frame, the waiting arrow, the signposts' boards, and the Underground's own two with their text colours (Platinum), decoded once.
  * Null when the base pack has none (the fixture).
  */
-async function loadFrames(game: Game, assets: AssetSource, font: LoadedFont): Promise<{ message: NineSliceArt[]; window: NineSliceArt; signs: NonNullable<OverlayFrames['signs']>; underground: { message: NineSliceArt; window: NineSliceArt; text: { fg: string; shadow: string } } | null } | null> {
+async function loadFrames(game: Game, assets: AssetSource, font: LoadedFont): Promise<FrameArt | null> {
   const ns = baseNs(game.registries);
   const art = async (path: string): Promise<NineSliceArt | null> => {
     const sheet = game.registries.ui2d.get(`${ns}:ui2d/${path}` as Id);
@@ -82,21 +91,29 @@ async function loadFrames(game: Game, assets: AssetSource, font: LoadedFont): Pr
   if (!window) return null;
   const message = await Promise.all(Array.from({ length: MESSAGE_BOX_FRAMES }, (_, f) => art(`windows/message_box_${String(f).padStart(2, '0')}`)));
   if (message.some((m) => !m)) throw new Error('the base pack has the standard window frame but not all 20 message box frames');
+  /** The waiting arrow's pictures by palette row of its sheet; undefined for packs without it (HeartGold's). */
+  const waitingArrow = async (path: string) => {
+    const sheet = game.registries.ui2d.get(`${ns}:ui2d/${path}` as Id);
+    if (!sheet) return undefined;
+    const image = await createImageBitmap(await assets.get(sheet.atlas));
+    return (row: number): ArrowArt => ({ image, cells: sheet.cells.slice(row * 3, row * 3 + 3) });
+  };
+  const [arrows, signArrows, ugArrow] = [await waitingArrow('windows/scroll_cursor'), await waitingArrow('signpost/scroll_cursor'), await waitingArrow('windows/scroll_cursor_underground')];
   const [ugMessage, ugWindow] = [await art('windows/message_box_underground'), await art('windows/standard_underground')];
-  const underground = ugMessage && ugWindow ? { message: ugMessage, window: ugWindow, text: game.registries.ui2d.get(`${ns}:ui2d/windows/message_box_underground` as Id)!.textColors![0]! } : null;
-  // The trainer tips' board (`scrolling`, the palette's fourth row) is not imported: that kind keeps the drawn one.
+  const underground = ugMessage && ugWindow ? { message: ugMessage, window: ugWindow, arrow: ugArrow!(0), text: game.registries.ui2d.get(`${ns}:ui2d/windows/message_box_underground` as Id)!.textColors![0]! } : null;
   const signs: NonNullable<OverlayFrames['signs']> = {};
-  for (const kind of ['map', 'arrow', 'landmark'] as const) {
+  for (const [row, kind] of (['map', 'arrow', 'landmark', 'scrolling'] as const).entries()) {
     const board = await art(`signpost/${kind}`);
     if (!board) continue;
     const pictures = game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}_pictures` as Id);
     signs[kind] = {
       board,
       font: tint(font, game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}` as Id)!.textColors![0]!),
+      arrow: signArrows!(row),
       ...(pictures ? { pictures: { image: await createImageBitmap(await assets.get(pictures.atlas)), cells: pictures.cells } } : {}),
     };
   }
-  return { message: message as NineSliceArt[], window, signs, underground };
+  return { message: message as NineSliceArt[], window, arrows, signs, underground };
 }
 
 function messageFontRecord(game: Game): Font {
@@ -151,8 +168,9 @@ export async function createSession(
   /** The FRAME option (saved with the game) picks the message box frame, but in the Underground, which has its own window style (UndergroundTextPrinter). */
   const frames = (): OverlayFrames | undefined => {
     if (!frameArt) return undefined;
-    if (underground && game.world.undergroundView()) return { message: underground.message, window: underground.window, ink: underground.text.fg };
-    return { message: frameArt.message[game.state.options.frame]!, window: frameArt.window, signs: frameArt.signs };
+    if (underground && game.world.undergroundView()) return { message: underground.message, window: underground.window, ink: underground.text.fg, arrow: underground.arrow };
+    const { frame } = game.state.options;
+    return { message: frameArt.message[frame]!, window: frameArt.window, signs: frameArt.signs, ...(frameArt.arrows ? { arrow: frameArt.arrows(frame) } : {}) };
   };
   const drawPreview = createPreviewDrawer(assets, () => game.registries);
   const drawFrontier = createFrontierDrawer(assets, () => game.registries);
