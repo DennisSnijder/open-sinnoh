@@ -14,20 +14,27 @@
  *   the area and size pages' own screens; `entry_screen` has it composed in;
  * - `pokedex/search_screen`: the search's top screen, search_sinnoh's top 256×192 (pokedex_search.c, BG3 with
  *   scroll_main_background's characters and search.NCLR's first palette).
+ * The size page's weight check (ov21_021E737C.c): `pokedex/weight_check` (its screen, as the height check's) and
+ * `pokedex/weight_scale` (the beam, a 128×16 bitmap in the banner's first palette, which the DS turns as a software
+ * sprite). The forms page (formmain.c): `pokedex/form_box` (animations 0 the front picture's box, 1 the arrow, 2 the
+ * back picture's box).
  * The cry page (ov21_021E3FFC.c): `pokedex/cry_screen` (cry_button over entry_main, BG3), `pokedex/cry_bar` (the
  * level meter's OBJ set: cry_bar cells, animations, characters and palette) and `pokedex/cry_wave` (a 1×1 swatch
- * of the waveform's colour: the window's palette 9, colour 6, of the banner palette).
+ * of the waveform's colour: the window's palette 9, colour 6, of the banner palette). Its machine, on the DS's touch
+ * screen (crysub.c): `pokedex/cry_panel` and `cry_panel_held` (cry_sub over entry_sub from y 40 down; the Poké Ball's
+ * palette 7 is cry_sub.NCLR's second half, its first while the ball is held), `pokedex/cry_wheel` (the affine wheel behind the
+ * panel's holes, turned about the middle of its disc) and `pokedex/cry_dials` (the switch, the dial, PLAY and LOOP).
  */
 import { readNarc, type NitroFs } from '@opensinnoh/nds';
 import { blankImage, blit, renderCell, type Image } from './compose.ts';
 import { readNanr } from './nanr.ts';
 import { readNcer } from './ncer.ts';
-import { PaletteRam, readNclr, readNcgr, readNcgrData, readNscr, renderScreen, rgb555 } from './nitro2d.ts';
+import { indexes, PaletteRam, readAffineNscr, readNclr, readNcgr, readNcgrData, readNscr, renderScreen, rgb555 } from './nitro2d.ts';
 import type { Sheets } from './sheets.ts';
 
 const ZUKAN = { path: '/resource/eng/zukan/zukan.narc', count: 130 };
-const NCLR = { scrollDefault: 0, buttons: 3, search: 5, bannerSinnoh: 6, info: 11, typeIcons: 13, sizeCheckIcons: 14, cryBar: 19 };
-const NCGR = { scrollMain: 28, areaFields: 30, areaFieldsSpecial: 31, entryMain: 33 };
+const NCLR = { scrollDefault: 0, buttons: 3, search: 5, bannerSinnoh: 6, info: 11, typeIcons: 13, sizeCheckIcons: 14, cryDials: 18, cryBar: 19, crySub: 20, formBox: 22 };
+const NCGR = { scrollMain: 28, areaFields: 30, areaFieldsSpecial: 31, entryMain: 33, entrySub: 34, cryWheel: 35, weightScale: 36 };
 const NSCR = {
   scrollMain: 38,
   registerWindow: 39,
@@ -42,11 +49,16 @@ const NSCR = {
   map_seabreak_path: 66,
   map_fullmoon_island: 67,
   map_spring_path: 68,
+  crySub: 71,
+  cryWheel: 72,
+  weightCheck: 73,
   heightCheck: 74,
   cryButton: 70,
 };
 /** ov21_021E4ABC / ov21_021E495C: the waveform window's palette and colour. */
 const CRY_WAVE = { palette: 9, color: 6 };
+/** The cry machine: its panel's first row on the touch screen, the ball's palette, and the wheel's disc in its map (its middle at 67, 67). */
+const CRY_PANEL = { y: 40, ballPalette: 7, wheel: { x: 64, y: 32, size: 136 } };
 /** OBJ sets: [cells, animations, characters, palette]. */
 const OBJS: Record<string, [number, number, number, number]> = {
   body_shapes: [79, 80, 81, NCLR.buttons],
@@ -58,6 +70,8 @@ const OBJS: Record<string, [number, number, number, number]> = {
   unseen_icon: [109, 110, 111, NCLR.buttons],
   search_shapes: [129, 127, 128, NCLR.buttons],
   cry_bar: [117, 115, 116, NCLR.cryBar],
+  cry_dials: [114, 112, 113, NCLR.cryDials],
+  form_box: [123, 121, 122, NCLR.formBox],
 };
 /** The area field windows use BG palette 8 (ov21_021DC9BC.c). */
 const FIELD_PALETTE = 8;
@@ -97,8 +111,34 @@ export function importPokedexArt(fs: NitroFs, sheets: Sheets): void {
   sheets.image('pokedex/search_screen', layer(NSCR.searchSinnoh, scrollChars, new PaletteRam().load(readNclr(z[NCLR.scrollDefault]!)).load(readNclr(z[NCLR.search]!), 0, 32)));
   bg('area_map', NSCR.areaMap);
   bg('height_check', NSCR.heightCheck);
+  bg('weight_check', NSCR.weightCheck);
+  const beam = readNcgrData(z[NCGR.weightScale]!);
+  const beamImage = blankImage(beam.width * 8, beam.height * 8);
+  indexes(beam.data, beam.bitDepth).forEach((index, p) => {
+    if (index) beamImage.rgba.set([...rgb555(banner.colors[index]!), 255], p * 4);
+  });
+  sheets.image('pokedex/weight_scale', beamImage);
   bg('cry_screen', NSCR.cryButton);
   sheets.image('pokedex/cry_wave', { width: 1, height: 1, rgba: new Uint8Array([...rgb555(banner.colors[CRY_WAVE.palette * 16 + CRY_WAVE.color]!), 255]) });
+  const ball = readNclr(z[NCLR.crySub]!);
+  const panelRam = (held: boolean) => new PaletteRam().load(banner).load({ ...ball, colors: ball.colors.subarray(held ? 0 : 16, held ? 16 : 32) }, CRY_PANEL.ballPalette * 32);
+  const entrySub = readNcgr(z[NCGR.entrySub]!);
+  for (const held of [false, true]) {
+    const panel = layer(NSCR.crySub, entrySub, panelRam(held));
+    const from = CRY_PANEL.y * panel.width * 4;
+    sheets.image(held ? 'pokedex/cry_panel_held' : 'pokedex/cry_panel', { width: panel.width, height: panel.height - CRY_PANEL.y, rgba: panel.rgba.slice(from) });
+  }
+  const map = readAffineNscr(z[NSCR.cryWheel]!);
+  const wheelChars = readNcgr(z[NCGR.cryWheel]!).tiles;
+  const { x: wx, y: wy, size: disc } = CRY_PANEL.wheel;
+  const wheel = blankImage(disc, disc);
+  for (let y = 0; y < disc; y++)
+    for (let x = 0; x < disc; x++) {
+      const [mx, my] = [x + wx, y + wy];
+      const index = wheelChars[map.tiles[(my >> 3) * (map.width / 8) + (mx >> 3)]!]![(my & 7) * 8 + (mx & 7)]!;
+      if (index) wheel.rgba.set([...rgb555(banner.colors[index]!), 255], (y * disc + x) * 4);
+    }
+  sheets.image('pokedex/cry_wheel', wheel);
   for (const name of ['map_newmoon_island', 'map_seabreak_path', 'map_fullmoon_island', 'map_spring_path'] as const) bg(name, NSCR[name]);
 
   // The field highlight tiles: one row of 8×8 characters read as a bitmap; tile type t is the 5×5 square at x = 5t.

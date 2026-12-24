@@ -12,7 +12,9 @@ import type { Id } from '@opensinnoh/core';
 import { messageBox, stop, type DrawContext } from './apps.ts';
 import { at, board, boardContext } from './board.ts';
 import { el } from './core.ts';
-import { CryPage } from './dex-cry.ts';
+import { cryPageOf } from './dex-cry.ts';
+import { PANEL } from './dex-cry-panel.ts';
+import { formsStage, scaleStage } from './dex-stage.ts';
 import { bgPicture, sprite } from './sprites.ts';
 import './dex.css';
 import { S } from '../strings/index.ts';
@@ -111,9 +113,12 @@ function button(d: DrawContext, id: string, className: string, content: Node[], 
 }
 
 
+/** The DS screen a page takes. */
+const DEX = { width: 256, height: 192 } as const;
+
 /** A Pokédex board: the screen's art (or our stand-in) and the screen's class for the views and tests. */
-function dexBoard(d: DrawContext, className: string, art: string): HTMLElement {
-  const root = board(`ds-screen dex-board ${className}`);
+function dexBoard(d: DrawContext, className: string, art: string, size: { width: number; height: number } = DEX): HTMLElement {
+  const root = board(`ds-screen dex-board ${className}`, size.width, size.height);
   const bg = bgPicture(d, art, 0, 0, 'dex-screen-art');
   root.append(bg ?? at(el('span', 'dex-css-screen'), 0, 0, 256, 192));
   if (bg) root.dataset.backdrop = art;
@@ -450,8 +455,35 @@ function areaPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   return out;
 }
 
+/** The size page's two checks in its title's row, and the weight check's text places (ov21_021E737C.c). */
+const CHECKS = [16, 21, 224, 18] as const;
+const WEIGHT_TEXT = [{ x: 26, label: 32 }, { x: 146, label: 152 }] as const;
+
+function checks(d: DrawContext, s: NonNullable<PokedexEntryView['size']>): HTMLElement {
+  const row = at(el('div', 'dex-checks'), ...CHECKS);
+  row.setAttribute('role', 'radiogroup');
+  s.checks.forEach((label, i) => {
+    const b = button(d, `check:${i}`, `dex-time dex-check${i === s.check ? ' on' : ''}`, [d.text(label, i === s.check ? 'chosen' : 'ink')]);
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(i === s.check));
+    b.tabIndex = i === s.check ? 0 : -1;
+    row.append(b);
+  });
+  return row;
+}
+
+function weightPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
+  const s = v.size!;
+  const texts = [s.pokemon, s.trainer].flatMap((w, i) => {
+    const { x, label } = WEIGHT_TEXT[i]!;
+    return [textAt(d, w.name, x, 152, 90, 16, 'left', 'dex-size-who'), textAt(d, s.weightLabel, label, 168, 24, 16), textAt(d, w.weight, label, 168, 78, 16, 'right')];
+  });
+  return [checks(d, s), scaleStage(d, v, s), ...texts];
+}
+
 function sizePage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   const s = v.size!;
+  if (s.check) return weightPage(d, v);
   const { g, node } = screenCanvas(d, SIZE_VIEW);
   const bg = sheetOf(d, 'pokedex/height_check');
   const icons = sheetOf(d, 'pokedex/size_check_icons');
@@ -474,39 +506,87 @@ function sizePage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
     }
   });
   const who = (w: { name: string; height: string }, rect: readonly [number, number, number, number]) => at(el('div', 'dex-size-who', d.text(w.name), d.text(w.height)), ...rect);
-  return [textAt(d, s.title, 0, 22, 256, 16, 'center', 'dex-size-title'), node, who(s.pokemon, SIZE_LEGEND[0]), who(s.trainer, SIZE_LEGEND[1])];
+  return [checks(d, s), node, who(s.pokemon, SIZE_LEGEND[0]), who(s.trainer, SIZE_LEGEND[1])];
 }
 
-/** The forms page: the selected form in the species window, the forms as a list beside it (Unown has 28), the prompt in the entry window. */
+/** The forms page: the selected form's two pictures, and the button to the next one (the DS's touch screen has it alone). */
+const FORM_NEXT = [32, 166, 192, 20] as const;
+
 function formsPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   const f = v.forms!;
-  const list = at(el('div', 'dex-forms'), 104, 24, 144, 96);
-  list.dataset.scrolls = '';
-  f.list.forEach((o, i) => list.append(stop(d, `form:${i}`, [d.text(o.label)], 'dex-form', i === f.cursor)));
-  const sel = f.list[f.cursor];
-  return [pictureAt(d, v, sel?.form ?? v.form, sel?.female ?? v.female), list, textAt(d, f.prompt, ...INFO.entry, 'left', 'dex-prompt')];
+  const label = el('span', 'sr-only', f.list[f.cursor]?.label ?? '');
+  label.setAttribute('aria-live', 'polite');
+  const out = [formsStage(d, v, f), label];
+  if (f.list.length > 1) out.push(at(button(d, 'form:next', 'dex-time dex-form-next', [d.text(f.prompt)]), ...FORM_NEXT));
+  return out;
 }
 
 /** The cry page (ov21_021E3FFC.c): the picture at (48, 64), which a tap makes cry again (as A does), the waveform and level meter (dex-cry.ts) over cry_button. */
 const CRY_PICTURE = [48, 64] as const;
 
-function cryPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
+/** Down to here the panel stands under the page's title: a strip of the page's own ground fills it beside the DS screen. */
+const CRY_TOP = DEX.height - PANEL.height;
+
+/** The size of a page's board, and how many of its first rows are left off (`CRY_SHORT`). */
+export interface PageSize {
+  width: number;
+  height: number;
+  cut?: number;
+}
+
+/** The cry page from its waveform down, the machine under it: the picture and the meter over that go where they would halve the rest. */
+export const CRY_SHORT: PageSize = { width: DEX.width, height: DEX.height - 117 + PANEL.height, cut: 117 };
+
+/**
+ * What a page takes: one DS screen, and the cry page with its machine beside it or, where that draws larger, under it. The
+ * page's DS screen and the machine are one board, on one ground.
+ */
+export function pageSize(v: PokedexEntryView, room: { width: number; height: number }): PageSize {
+  if (!v.cry) return DEX;
+  const side = { width: DEX.width + PANEL.width, height: DEX.height };
+  const under = { width: DEX.width, height: DEX.height + PANEL.height };
+  const scale = (s: { width: number; height: number }) => Math.min(room.width / s.width, room.height / s.height);
+  return scale(side) >= scale(under) ? side : under;
+}
+
+/** The ground over the panel beside the DS screen: the page's, and the banner's end run on (not in Modern, which has none). */
+function cryGround(d: DrawContext, banner: boolean): HTMLElement {
+  const { g, node } = screenCanvas(d, [DEX.width, 0, PANEL.width, CRY_TOP]);
+  const [ground, end] = [sheetOf(d, 'pokedex/info_background'), banner ? sheetOf(d, 'pokedex/banner') : undefined];
+  if (ground && (!banner || end)) void Promise.all([d.art.image(ground.atlas), end ? d.art.image(end.atlas) : null]).then(([img, strip]) => {
+    const c = ground.cells[0]!;
+    g.drawImage(img, c.x, c.y, c.w, CRY_TOP, DEX.width, 0, PANEL.width, CRY_TOP);
+    if (strip) g.drawImage(strip, end!.cells[0]!.x + 250, end!.cells[0]!.y, 4, 18, DEX.width, 0, PANEL.width, 18);
+  });
+  return node;
+}
+
+function cryPage(d: DrawContext, v: PokedexEntryView, size: { width: number }, banner: boolean): HTMLElement[] {
   const pic = at(button(d, 'cry', 'dex-pic', [frontCanvas(d, v.species, v.form, v.female, kOf(d))], S.aria.playCry), CRY_PICTURE[0] - 40, CRY_PICTURE[1] - 40, 80, 80);
-  // Outside a game (no sound) or without the ROM's art, the page has the picture only.
-  return d.sound && d.art.sheet('pokedex/cry_screen') ? [pic, new CryPage(d, v.species).el] : [pic];
+  // Outside a game (no sound) the page has the picture only; a game without the machine needs the ROM's screen for the rest.
+  if (!d.sound || (!v.cry && !d.art.sheet('pokedex/cry_screen'))) return [pic];
+  const page = cryPageOf(d, v.species, v.cry);
+  if (!page.panel) return [page.el, pic];
+  const side = size.width > DEX.width;
+  const panel = at(page.panel.el, ...((side ? [DEX.width, CRY_TOP] : [0, DEX.height]) as [number, number]), PANEL.width, PANEL.height);
+  if (!side) panel.dataset.backdropSplit = '';
+  return [page.el, pic, panel, ...(side ? [cryGround(d, banner)] : [])];
 }
 
 /** Each page's screen: info on info_main with its windows composed in, forms and cry on info_main, area and size on their own (the banner over them). */
 const PAGE_ART: Record<PokedexPageId, string> = { info: 'pokedex/entry_screen', cry: 'pokedex/cry_screen', forms: 'pokedex/info_background', area: 'pokedex/area_map', size: 'pokedex/height_check' };
+const pageArt = (v: PokedexEntryView) => (v.size?.check ? 'pokedex/weight_check' : PAGE_ART[v.page]);
 
 function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
   const d = boardContext(wide);
-  const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, PAGE_ART[v.page]);
+  const size = pageSize(v, wide.size ?? DEX);
+  const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, pageArt(v), size);
+  if (size.height > DEX.height && d.art.sheet('pokedex/cry_panel')) root.dataset.backdropBottom = 'pokedex/cry_panel';
   if (v.page !== 'info') {
     const banner = bgPicture(d, 'pokedex/banner', 0, 0, 'dex-banner');
     if (banner) root.append(banner);
   }
-  root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : v.page === 'forms' ? formsPage(d, v) : v.page === 'cry' ? cryPage(d, v) : infoPage(d, v)));
+  root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : v.page === 'forms' ? formsPage(d, v) : v.page === 'cry' ? cryPage(d, v, size, true) : infoPage(d, v)));
   const tabs = at(el('div', 'dex-tabs'), ...BANNER.tabs);
   tabs.setAttribute('role', 'tablist');
   for (const [i, p] of v.pages.entries()) {
@@ -525,13 +605,17 @@ function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
 }
 
 /**
- * The Modern Pokédex's AREA, CRY and SIZE (modern-dex.ts): the page's DS screen alone (no banner), its ROM art and its
+ * The Modern Pokédex's AREA, CRY, SIZE and FORMS (modern-dex.ts): the page's DS screen alone (no banner), its ROM art and its
  * parts as above, `unit` CSS px per DS px.
  */
-export function dexPageBoard(wide: DrawContext, v: PokedexEntryView, unit: number): HTMLElement {
+export function dexPageBoard(wide: DrawContext, v: PokedexEntryView, unit: number, size: PageSize): HTMLElement {
   const d = boardContext({ ...wide, unit });
-  const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, PAGE_ART[v.page]);
-  root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : cryPage(d, v)));
+  const root = dexBoard(d, `dex-entry-sheet page-${v.page}`, pageArt(v), size);
+  root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : v.page === 'forms' ? formsPage(d, v) : cryPage(d, v, size, false)));
+  if (size.cut) {
+    root.querySelector('.dex-pic')!.remove();
+    root.append(at(el('div', '', ...root.childNodes), 0, -size.cut, size.width, size.height + size.cut));
+  }
   root.style.setProperty('--unit', `${unit}px`);
   return root;
 }

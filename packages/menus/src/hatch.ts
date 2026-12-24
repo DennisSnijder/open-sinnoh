@@ -4,14 +4,17 @@
  * 25 ticks, cracks through four shakes (minor twice, big, bigger, explosive) with its six frames and the
  * EGG01 sound, bursts (BOWA3), the scene fades to white while the black bars slide off, the Pokémon
  * appears and the scene fades back in; then its cry and its animation, "… hatched from the Egg!", the fanfare, and
- * "Would you like to nickname …?", with YES/NO once the picture is still. YES opens the naming screen. The egg's shards and sparkles
- * (particle emitters) are not drawn and take no time. The `hatch_egg` op has already hatched the Pokémon.
+ * "Would you like to nickname …?", with YES/NO once the picture is still. YES opens the naming screen. The egg's shards and
+ * sparkles are the DS's own particle emitters, and each crack waits for the last one's to go. Manaphy's Egg does not crack
+ * (EggHatchCutscene_Manaphy, ManaphyEggAnimation): its own glow and sparkles play over 160 ticks, then the same white.
+ * The `hatch_egg` op has already hatched the Pokémon.
  */
 import { isShiny, monGender, type Button, type Id } from '@opensinnoh/core';
 import { dexOf, type HatchView } from '@opensinnoh/contracts';
 import type { MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
 import { namingScreen } from './naming.ts';
+import { SplBurst } from './spl-burst.ts';
 import type { Screen, Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
@@ -26,6 +29,15 @@ const BAR_TOP_GONE = -48;
 const BAR_BOTTOM_REST = 192 - 48;
 /** Decomp palette fades: 16 steps (one per tick). */
 const FADE = 16;
+/** `egg_demo_particle.narc`: an egg's shards, and Manaphy's light (its emitters all start at once). */
+const NORMAL = 0;
+const MANAPHY = 1;
+const MANAPHY_EMITTERS = 4;
+/** The sounds of Manaphy's light by tick, and its length (ManaphyEggAnimation). */
+const MANAPHY_SOUNDS: Record<number, string> = { 25: 'SEQ_SE_DP_W278', 80: 'SEQ_SE_DP_W080C', 142: 'SEQ_SE_DP_W361' };
+const MANAPHY_TICKS = 160;
+/** `sub` of the last phase while it plays. */
+const MANAPHY_LIGHT = -1;
 
 /** Decomp sXOffsets, sYOffsets, sXScales, sYScales (0xFF ends an offset list, 0 a scale list). */
 type Shake = 'minor' | 'big' | 'bigger' | 'explosive';
@@ -55,11 +67,13 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
     if (id && sound) sound.playSe(id);
   };
 
+  const manaphy = mon.species === t.id('SPECIES_MANAPHY');
+  const burst = SplBurst.of(ctx, 'egg', manaphy ? MANAPHY : NORMAL);
   let phase = 0;
   let sub = 0;
   let timer = 0;
   let frame = 0;
-  const egg = { x: EGG_X, y: EGG_Y, sx: 1, sy: 1, shown: true };
+  const egg = { x: EGG_X, y: EGG_Y, sx: 1, sy: 1, shown: !manaphy };
   const shake = { progress: 0 };
   let bars: { top: number; bottom: number } | null = { top: BAR_TOP_REST, bottom: BAR_BOTTOM_REST };
   let white = 0;
@@ -113,6 +127,11 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
         // State 2: Sound_SetSceneAndPlayBGM(SEQ_SHINKA).
         if (sound) sound.playBgm(seq('SEQ_SHINKA'));
         next();
+        if (manaphy) {
+          phase = 5;
+          sub = MANAPHY_LIGHT;
+          for (let i = 0; i < MANAPHY_EMITTERS; i++) burst.emit(i);
+        }
         return;
       case 1: // InitializeEggAnimation
         if (++timer >= 25) {
@@ -135,23 +154,31 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
       case 3: // FirstEggShardsBreakOff
       case 4: {
         // MoreEggShardsBreakAway
-        if (sub === 0) return void (sub = 1);
+        if (sub === 0) return void (sub = burst.active ? 0 : 1);
         if (sub === 2) return void next();
         const r = shakeStep(phase === 3 ? 'big' : 'bigger');
         if (r === 'half') {
           se('SEQ_SE_DP_EGG01');
           frame = phase === 3 ? 3 : 4;
+          burst.emit(phase - 3);
         }
         if (r === 'finished') sub = 2;
         return;
       }
       case 5: // CompleteEggAnimation
-        if (sub === 0) [frame, sub] = [4, 1];
-        else if (sub === 1) {
+        if (sub === MANAPHY_LIGHT) {
+          const cue = MANAPHY_SOUNDS[timer];
+          if (cue) se(cue);
+          if (++timer >= MANAPHY_TICKS) [fade, sub] = [{ from: 0, to: FADE }, 3];
+        } else if (sub === 0) {
+          if (!burst.active) [frame, sub] = [4, 1];
+        } else if (sub === 1) {
           const r = shakeStep('explosive');
           if (r === 'half') {
             frame = 5;
             se('SEQ_SE_DP_BOWA3');
+            burst.emit(2);
+            burst.emit(3);
           }
           if (r === 'finished') [egg.shown, sub, timer] = [false, 2, 0];
         } else if (sub === 2) {
@@ -163,7 +190,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
           if (faded && bars!.top <= BAR_TOP_GONE && bars!.bottom >= 192) [showMon, bars, sub, timer] = [true, null, 4, 0];
         } else if (sub === 4) {
           if (++timer >= 25) [fade, sub] = [{ from: FADE, to: 0 }, 5];
-        } else if (stepFade()) {
+        } else if (stepFade() && (manaphy || !burst.active)) {
           // State 7's end: EggHatch_PlayMonAnim, the Pokémon's cry (at once, not after its delay) and the message.
           anim = new FrontAnim(ctx, mon, { silent: true });
           if (sound) sound.playCry(mon.species, mon.form);
@@ -194,6 +221,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
 
   const tick = (): Step => {
     const result = step();
+    burst.tick();
     anim?.tick();
     return result;
   };
@@ -220,6 +248,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
         mon: { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female, ...(entrance ? { entrance } : {}) },
         egg: egg.shown ? { frame, x: egg.x, y: egg.y, scaleX: egg.sx, scaleY: egg.sy } : null,
         bars: bars ? { ...bars } : null,
+        particles: burst.particles,
         white,
         showMon,
         message: message === null ? null : { text: message, waiting: false },

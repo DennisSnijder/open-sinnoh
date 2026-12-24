@@ -1825,9 +1825,10 @@ export interface ParticleSystem {
    * The archive when it is not `waza_particle.narc`: `ball` = `ball_particle.narc`, the battle send-out effect's
    * default ball bursts and seals (docs/research/seals.md §6); 0.43.0 `frontier` = `frontier_particle.narc`, the Battle
    * Frontier scenes' (decomp FrontierScrCmd_InitParticleSystem's narcIdx). 0.71.0 `cut-in` = `field_encounteffect.narc`, the two behind the
-   * Elite Four's cut-in.
+   * Elite Four's cut-in. 0.73.0 `egg` = `egg_demo_particle.narc`, an egg hatching (0) and Manaphy's (1); `party` =
+   * `pokelist_particle.narc`, the party menu's form changes, Giratina's (0) and Shaymin's (1).
    */
-  archive?: 'ball' | 'frontier' | 'cut-in';
+  archive?: 'ball' | 'frontier' | 'cut-in' | 'egg' | 'party';
   textures: Id;
   /** Per texture: the SPL texture's repeat and flip bits (param bits 12–15) and whether colour 0 is transparent. */
   textureParams: number[];

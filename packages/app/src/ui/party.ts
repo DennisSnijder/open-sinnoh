@@ -17,6 +17,7 @@ import { ICON_ANIM, hpColor, hpPixels } from './art.ts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { el } from './core.ts';
+import { burstCanvas } from './particles.ts';
 import type { Palette } from './pixel-font.ts';
 import './party.css';
 
@@ -148,6 +149,12 @@ function slot(d: DrawContext, v: PartyView, i: number, m: PartySlotView, x: numb
   return b;
 }
 
+/** A form change's particles over the panels, about the icon of the slot at (x, y). */
+function burstAt(d: DrawContext, burst: NonNullable<PartyView['burst']>, x: number, y: number): HTMLElement {
+  const canvas = burstCanvas(d, burst, d.unit);
+  return at(canvas, x + ICON.x - canvas.width / 2, y + ICON.y - canvas.height / 2, canvas.width, canvas.height);
+}
+
 function emptySlot(d: DrawContext, x: number, y: number): HTMLElement {
   const panel = d.art.cells('party/panels', ['none'], d.unit);
   return at(el('div', `party-slot empty${panel ? '' : ' css'}`, ...(panel ? [panel] : [])), x, y, PANEL_W, PANEL_H);
@@ -238,6 +245,7 @@ export function party(wide: DrawContext, v: PartyView): HTMLElement {
     const [tx, ty] = PANELS[i]!;
     root.append(m ? slot(d, v, i, m, tx * 8, ty * 8) : emptySlot(d, tx * 8, ty * 8));
   });
+  if (v.burst) root.append(burstAt(d, v.burst, PANELS[v.burst.slot]![0] * 8, PANELS[v.burst.slot]![1] * 8));
   root.append(...windows(d, v));
   root.setAttribute('aria-label', v.title);
   return root;
@@ -271,6 +279,7 @@ function partyColumn(wide: DrawContext, v: PartyView): HTMLElement {
     const y = top + i * (PANEL_H + COLUMN.gap);
     root.append(m ? slot(d, v, i, m, x, y) : emptySlot(d, x, y));
   });
+  if (v.burst) root.append(burstAt(d, v.burst, x, top + v.burst.slot * (PANEL_H + COLUMN.gap)));
   const foot = el('div', `party-column-foot${v.cancel && !v.message ? ' with-cancel' : ''}`);
   if (v.message) foot.append(messageBox(d, v.message.text, v.message.waiting));
   else {

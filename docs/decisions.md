@@ -779,6 +779,26 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   The Pokédex never moves its pictures, and the battle's own summary has none on the DS, so both stand still. The summary
   redraws its canvas in place: a page rebuilt each frame would drop a press. On a phone the Modern summary scrolls only the
   Pokémon's facts when the room is short, so no scrolling box cuts or counts the picture's room to move.
+- **The trade is simulated headless and one screen follows the ball** (menus `trade-scene.ts`, app `trade.ts`): the DS plays
+  its tube and its two skies over both screens. Ours shows one, and moves from the lower to the upper as the ball does
+  (`rise`), so no picture is cut. The skies' two pictures do not meet, the hinge is between them on the DS: the upper one goes on
+  mirrored under it as it fades. The ball is the ROM's model, drawn with three.js at the DS's 256×192. The tube is no model: it is
+  the DS picture on an affine background, with rings that are added to it and streaks of light.
+- **The menus' scenes run the DS's own particles** (menus `spl-burst.ts`, app `particles.ts`): the Egg's shards and
+  sparkles, Manaphy's light and the party's form changes are the ROM's emitters in the battle's particle system, simulated
+  headless, as the next crack and the changed picture wait for them. The party's burst is drawn over the member's own icon,
+  wherever the layout has put it.
+- **What moves on a Pokédex page moves by the game's tick, not by the view**: the weight check's scale comes as all its
+  frames at once (menus `dex-scale.ts`) and the forms as a slide with its first tick; the app's canvas (`dex-stage.ts`) plays them.
+  The view changes only when the player does something, so the page's buttons are not made again thirty times a second.
+- **The cry page is one board with its machine on it** (menus `dex-cry.ts`, app `dex-cry-panel.ts`): beside the page where the
+  window is wide, under it on a phone, in both drawings. The machine's state is drawn in place, never by making the page
+  again, so a finger keeps the ball it holds. A small Modern window leaves off the picture and the meter over the
+  waveform instead of drawing the machine at half its size. Reverb and filter are over the whole output, as on the DS.
+- **Easy Chat's touch screen is part of its page** (menus `easy-chat.ts`, app `easy-chat.ts`): GROUP MODE and ABC MODE beside
+  the page, or under it on a phone; SELECT switches them too. As on the DS the moves are words only after the Hall of Fame, and a group
+  without words shows as "???". Two differences: a chosen word moves the cursor on to the next blank, and every language's
+  greeting is offered (the DS unlocks the foreign ones by meeting players).
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

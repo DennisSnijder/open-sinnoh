@@ -8,8 +8,10 @@ import { dayPeriod, type Button, type DayPeriod, type Id } from '@opensinnoh/cor
 import { dexNameOrder, gameLanguage, nameInitial } from '@opensinnoh/services';
 import { newGameRecord, type PokedexEntryView, type PokedexFacts, type PokedexListView, type PokedexPageId, type PokedexRow, type PokedexSearchView, type Registries, type Species, type SpeciesDex, type GameState, type SeenForm } from '@opensinnoh/contracts';
 import { menuSe, type MenuContext } from './context.ts';
+import { scaleFrames, trainerWeight } from './dex-scale.ts';
 import { DexScroll } from './pokedex-scroll.ts';
 import { namingScreen } from './naming.ts';
+import { cryMachine } from './dex-cry.ts';
 import { areaLayers } from './pokedex-area.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
 
@@ -22,7 +24,7 @@ const DEX_TEXT = [
   'numerical', 'alphabetical', 'heaviest', 'lightest', 'tallest', 'smallest', 'alphabetical_description', 'type_description', 'body_description', 'listing_description',
   'nonefound', 'lucasheight', 'dawnheight', 'noname', 'none', 'anotherform', 'info', 'area', 'cry', 'size', 'forms', 'quit', 'cancel', 'results',
   'normalforme', 'attackforme', 'defenseforme', 'speedforme', 'landforme', 'skyforme', 'alteredforme', 'originforme', 'rotom', 'rotomheat', 'rotomwash', 'rotomfrost',
-  'rotomfan', 'rotommow', 'nonealphabetical', 'nonetype',
+  'rotomfan', 'rotommow', 'nonealphabetical', 'nonetype', 'weightcheck_topscreen', 'lucasweight', 'dawnweight',
 ] as const;
 type DexKey = (typeof DEX_TEXT)[number];
 
@@ -165,6 +167,11 @@ class DexText {
   }
   record(id: Id): string {
     return this.ctx.text.text(id).trim();
+  }
+  /** The cry machine's two names; null in a game without the machine (HeartGold). */
+  cryLabels(): { chorus: string; pan: string } | null {
+    if (!this.ctx.registries.texts.has(this.ctx.text.id('pl_msg_pokedex_chorus'))) return null;
+    return { chorus: this.ctx.text.message('pl_msg_pokedex_chorus'), pan: this.ctx.text.message('pl_msg_pokedex_pan') };
   }
 }
 
@@ -378,6 +385,11 @@ function entryScreen(
    */
   let time = AREA_TIME[dayPeriod(state.gameTime.now.hour)];
   let formCursor = 0;
+  let slide: NonNullable<PokedexEntryView['forms']>['slide'] = null;
+  /** The size page's check: 0 height, which the page opens on, 1 weight; and the scale's motion. */
+  let check: 0 | 1 = 0;
+  let weigh: NonNullable<PokedexEntryView['size']>['weigh'] = null;
+  const machine = cryMachine(ctx, text.cryLabels(), () => ({ species: entry.species.id, form: picture(ctx.registries, state, entry).form }));
   const isCaught = () => !!caughtEntry || state.pokedex.caught.includes(entry.species.id);
   /** The FORMS page is there only after the Route 218 gate's upgrade (decomp PokedexSort_CanDetectForms: no button before). */
   const formDetection = !!state.pokedex.formDetection;
@@ -405,7 +417,6 @@ function entryScreen(
     for (const g of genders) if (g !== 'none') add(0, g === 'female' && !!sprites?.forms[0]?.frontFemale, text.t(g));
     return out;
   };
-  let cryLogged = false;
   const step = (delta: number) => {
     const list = seenList();
     const i = list.findIndex((e) => e.species.id === entry.species.id);
@@ -414,22 +425,31 @@ function entryScreen(
     menuSe(ctx, SE.step);
     entry = next;
     formCursor = 0;
+    slide = null;
+    if (page === 'cry') machine.stop(false);
     if (!enabled(page)) page = 'info';
+    startWeigh();
+  };
+  const startWeigh = () => {
+    if (page !== 'size' || check !== 1) return void (weigh = null);
+    weigh = { since: state.tick, frames: scaleFrames(dexFor(entry, picture(ctx.registries, state, entry).form).weight, trainerWeight(ctx.text.ns, state.gender)) };
+  };
+  const setCheck = (to: 0 | 1) => {
+    if (to === check) return;
+    menuSe(ctx, SE.button);
+    check = to;
+    startWeigh();
   };
   const setPage = (p: PokedexPageId) => {
     if (p === page) return;
     menuSe(ctx, enabled(p) ? SE.step : SE.button);
     if (!enabled(p)) return;
+    if (page === 'cry') machine.stop(true);
     page = p;
-    if (p === 'cry') playCry();
-  };
-  /** The cry page's: the species' cry (POKECRY_POKEDEX) in the pictured form, as the page opens and again on A (crysub.c). */
-  const playCry = () => {
-    if (ctx.host.sound) ctx.host.sound.playCry(entry.species.id, picture(ctx.registries, state, entry).form, 'pokedex');
-    else if (!cryLogged) {
-      cryLogged = true;
-      ctx.log.stub('menus:pokedex-cry', 'no sound in this host: the cry page plays no cry');
-    }
+    check = 0;
+    slide = null;
+    startWeigh();
+    if (p === 'cry') machine.press();
   };
   const cyclePage = (delta: number) => {
     const open = PAGES.filter(enabled);
@@ -440,12 +460,17 @@ function entryScreen(
     menuSe(ctx, SE.button);
     time = to;
   };
-  const setForm = (to: number) => {
+  /** Shows form `to`, its pictures sliding in as the old ones leave to `dir`'s side (formmain.c: to the right; ours comes back to the left). */
+  const setForm = (to: number, dir: 1 | -1 = to > formCursor ? 1 : -1) => {
     if (to < 0 || to >= formList().length || to === formCursor) return;
     menuSe(ctx, SE.step);
+    slide = { from: formCursor, dir, since: state.tick };
     formCursor = to;
   };
+  /** On or back one, around the ends. */
+  const stepForm = (dir: 1 | -1) => setForm((formCursor + dir + formList().length) % formList().length, dir);
   const leave = (): Step => {
+    if (page === 'cry') machine.stop(true);
     menuSe(ctx, SE.button);
     onLeave(entry.species.id);
     return 'pop';
@@ -490,38 +515,51 @@ function entryScreen(
         ...entryFacts(ctx, text, entry, pic.form, caught),
         area,
         size: size && {
-          title: text.t('heightcheck_topscreen'),
-          pokemon: { name: entry.species.name, height: text.record(dex.heightText), scale: size.pokemonScale, y: size.pokemonY },
-          trainer: { name: state.names.player, height: text.t(gender === 'male' ? 'lucasheight' : 'dawnheight'), gender, scale: size.trainerScale, y: size.trainerY },
+          checks: [text.t('heightcheck_topscreen'), text.t('weightcheck_topscreen')],
+          check,
+          pokemon: { name: entry.species.name, height: text.record(dex.heightText), weight: text.record(dex.weightText), scale: size.pokemonScale, y: size.pokemonY },
+          trainer: { name: state.names.player, height: text.t(gender === 'male' ? 'lucasheight' : 'dawnheight'), weight: text.t(gender === 'male' ? 'lucasweight' : 'dawnweight'), gender, scale: size.trainerScale, y: size.trainerY },
+          weightLabel: text.t('wt'),
+          weigh,
         },
-        forms: page === 'forms' ? { prompt: text.t('anotherform'), list: forms, cursor: formCursor } : null,
-        cry: page === 'cry' ? text.t('cry') : null,
+        forms: page === 'forms' ? { prompt: text.t('anotherform'), list: forms, cursor: formCursor, slide } : null,
+        cry: page === 'cry' ? machine.view() : null,
       };
     },
     input(i: Input): Step {
       if ('tap' in i) {
         if (i.tap === 'back') return leave();
         if (i.tap === 'prev' || i.tap === 'next') return void step(i.tap === 'prev' ? -1 : 1);
-        if (i.tap === 'cry' && page === 'cry') return void playCry();
+        if (page === 'cry' && /^cry(:|$)/.test(i.tap)) return void machine.tap(i.tap);
         const p = tapIndex(i.tap, 'page');
         if (p !== null && PAGES[p]) return void setPage(PAGES[p]);
         const t = tapIndex(i.tap, 'time');
         if (t !== null && page === 'area') setTime(t);
         const f = tapIndex(i.tap, 'form');
         if (f !== null && page === 'forms') setForm(f);
+        if (i.tap === 'form:next' && page === 'forms') stepForm(1);
+        const c = tapIndex(i.tap, 'check');
+        if ((c === 0 || c === 1) && page === 'size') setCheck(c);
         return;
       }
       const b = i.button;
       if (b === 'up' || b === 'down') step(b === 'up' ? -1 : 1);
       else if (b === 'l' || b === 'r') cyclePage(b === 'l' ? -1 : 1);
       else if (b === 'left' || b === 'right') {
-        const d = b === 'left' ? -1 : 1;
-        // The area page's left/right pick the time of day (decomp ov21_021DDD2C.c), the forms page's the form.
+        const d: 1 | -1 = b === 'left' ? -1 : 1;
+        // The area page's left/right pick the time of day (decomp ov21_021DDD2C.c), the forms page's the form, the cry page's a control.
         if (page === 'area') setTime(time + d);
-        else if (page === 'forms') setForm(formCursor + d);
+        else if (page === 'forms') stepForm(d);
+        else if (page === 'cry' && machine.view()) machine.button(b);
         else cyclePage(d);
-      } else if (b === 'a' && page === 'cry') playCry();
+      } else if (b === 'a' && page === 'cry') machine.button('a');
+      else if (b === 'a' && page === 'size') setCheck(check ? 0 : 1);
+      else if (b === 'a' && page === 'forms') stepForm(1);
       else if (b === 'b') return leave();
+      return;
+    },
+    tick(f): Step {
+      if (page === 'cry') machine.tick(f.held);
       return;
     },
   };

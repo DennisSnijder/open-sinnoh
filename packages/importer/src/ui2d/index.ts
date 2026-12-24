@@ -25,7 +25,9 @@ import { importPokedexArt } from './pokedex.ts';
 import { importEvolutionArt } from './evolution.ts';
 import { importEggHatchArt } from './egg-hatch.ts';
 import { importLibraryTvArt } from './library-tv.ts';
+import { importEasyChatArt } from './easy-chat.ts';
 import { importMoveReminderArt, importTradeArt } from './side-screens.ts';
+export { importTradeBall } from './side-screens.ts';
 import { importPoffinArt } from './poffins.ts';
 import { importContestArt } from './contests.ts';
 import { importIntroArt } from './intro.ts';
@@ -125,6 +127,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   importLibraryTvArt(fs, sheets);
   importMoveReminderArt(fs, sheets);
   importTradeArt(fs, sheets);
+  importEasyChatArt(fs, sheets);
   importPoffinArt(fs, sheets);
   importContestArt(fs, sheets);
   importIntroArt(fs, sheets);

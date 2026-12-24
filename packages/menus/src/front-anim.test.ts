@@ -107,7 +107,7 @@ describe('the scenes that move a Pokémon', () => {
     const g = open({ app: 'trade', sent: mon('SPECIES_MOSSLET', 10), received: mon('SPECIES_DRIPLING', 10), otName: 'Pell', background: 'day' });
     const view = () => g.app.view() as TradeView;
     const seen: { phase: string; tick: number; which: string }[] = [];
-    for (let i = 0; i < 1000 && !g.step(); i++)
+    for (let i = 0; i < 2000 && !g.step(); i++)
       for (const which of ['sent', 'received'] as const) {
         const e = view()[which].entrance;
         if (!e) continue;
@@ -115,8 +115,8 @@ describe('the scenes that move a Pokémon', () => {
         seen.push({ phase: view().phase, tick: view().tick, which });
       }
     expect(seen.filter((s) => s.which === 'sent')).toHaveLength(LENGTH - 1);
-    expect(seen.find((s) => s.which === 'sent')).toEqual({ phase: 'send', tick: 73, which: 'sent' });
-    expect(seen.find((s) => s.which === 'received')).toEqual({ phase: 'reveal', tick: 43, which: 'received' });
+    expect(seen.find((s) => s.which === 'sent')).toEqual({ phase: 'send', tick: 89, which: 'sent' });
+    expect(seen.find((s) => s.which === 'received')).toEqual({ phase: 'receive', tick: 86, which: 'received' });
     expect(g.cries.map((c) => c.species)).toEqual([f('SPECIES_MOSSLET'), f('SPECIES_DRIPLING')]);
   });
 

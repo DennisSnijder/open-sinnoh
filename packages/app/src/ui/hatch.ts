@@ -2,7 +2,7 @@
  * The egg hatching scene (`HatchView`): one 256×192 DS screen on a canvas at a whole number of device pixels
  * per DS pixel, laid out as the evolution scene (a window over the dimmed field on big landscape views, else
  * full screen over black): the ROM background, the egg cell (shaken and scaled about its centre), the
- * Pokémon's front picture, the fade to white, the black bars; the DS message box and YES/NO at their DS places
+ * Pokémon's front picture, the fade to white, the shards and sparkles (3D on the DS, so the white leaves them), the black bars; the DS message box and YES/NO at their DS places
  * (decomp EggHatch_CreateMessageWindow (2, 19) 27×4, EggHatch_CreateYesNoMenu (25, 13) 6×4, each in a one-tile
  * frame). Packs without the art (the fixture) get flat placeholder shapes.
  */
@@ -12,6 +12,7 @@ import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { el } from './core.ts';
 import { layoutScene, MESSAGE, place, sceneContext } from './evolution.ts';
 import { drawFront } from './front-picture.ts';
+import { drawParticles } from './particles.ts';
 import { S } from '../strings/index.ts';
 
 const W = 256;
@@ -88,6 +89,7 @@ async function paint(d: DrawContext, v: HatchView, canvas: HTMLCanvasElement): P
     g.fillStyle = `rgb(255 255 255 / ${capFlash(v.white / FADE)})`;
     g.fillRect(0, 0, W, H);
   }
+  drawParticles(d, g, v.particles);
   if (v.bars) {
     const cell = barSheet?.cells[0];
     for (const y of [v.bars.top, v.bars.bottom]) {

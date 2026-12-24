@@ -71,6 +71,11 @@ export class Art {
     private readonly registries: () => Registries,
   ) {}
 
+  /** The pack's files, for what draws them itself (3D models). */
+  get source(): AssetSource {
+    return this.assets();
+  }
+
   /** An asset's bytes (sound data the UI reads: the Pokédex cry page's wave and sequence). */
   async bytes(ref: AssetRef): Promise<Uint8Array> {
     return new Uint8Array(await (await this.assets().get(ref)).arrayBuffer());

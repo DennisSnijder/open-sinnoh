@@ -119,7 +119,8 @@ tree interactions start at 2800, the Poké Radar at 8970, `DayCareCommon` at 950
 - **Egg cycles:** `stepCounter` runs to 255 (230 on 12 special dates, :885-900). Each cycle every party
   egg's friendship (remaining cycles) drops by 1, or 2 with a Flame Body or Magma Armor mon (`:783`). At 0
   the field runs `CommonScript_HatchEgg` (0x7EF, `scripts_common.s:1429`) → `hatch_egg`
-  (`src/egg_hatch.c`, cutscene `src/cutscenes/egg_hatch/`; nickname offered; friendship 120).
+  (`src/egg_hatch.c`, cutscene `src/cutscenes/egg_hatch/`; nickname offered; friendship 120). The scene's particles are
+  `egg_demo_particle.narc`; each crack waits until the last one's shards are gone.
 - **Inheritance** (`Daycare_GiveEggFromDaycare` :751):
   - Species: the mother's (or the non-Ditto's) base form (:619); Nidoran♀ and Illumise pick by PID bit
     0x8000; Manaphy gives Phione; incense babies (`sIncenseBabyTable` :562) need the incense held.
@@ -148,6 +149,8 @@ tree interactions start at 2800, the Poké Radar at 8970, `DayCareCommon` at 950
 - **Deleter** (`scripts_canalave_city_east_house.s:30-61`): `select_party_mon_move`,
   `clear_party_mon_move_slot`; refuses a mon with one move. The HM rule is inside the app.
 - **NPC trades** (4 houses): `init/start/finish_npc_trade`, `get_npc_trade_*` (`src/npc_trade_task.c`).
+  The scene (`src/cutscenes/trade_sequence/`, art `demo_trade.narc`) has seven phases, in 30 Hz ticks: send 263, tube 300,
+  ball flyby 120, wormhole 55, ball arrives 127, reveal 153, receive 276. The menus' `trade-scene.ts` names the decomp file by each.
 
 ### 1.6 Berries, honey trees, Poké Radar
 
@@ -190,7 +193,7 @@ NANR are missing**, and every OBJ below needs them.
 | Naming | `data/namein.narc` (19) | `src/applications/naming_screen.c` (3.4k) | 422, 427 |
 | Options | `graphic/config_gra.narc` (3), `graphic/pl_winframe.narc` | `src/applications/options_menu.c` | 220 |
 | Pokétch | `graphic/poketch.narc` | `src/applications/poketch/` (20.7k) | 456–461, 624 |
-| Mail | `graphic/mail_gra.narc` (37) | `mail.c`, `mail_viewer.c`, easy_chat | 409, 437 |
+| Mail | `graphic/mail_gra.narc` (37), Easy Chat `graphic/pmsi.narc` (26) | `mail.c`, `mail_viewer.c`, easy_chat | 409, 437, 438 |
 | PC boxes | `graphic/box.narc` (prebuilt, numeric members) | `src/applications/pc_boxes/` (14.5k) | 18, 19, 412, 202, 610, 391 |
 | Mart | `graphic/shop_gra.narc` (12) | `src/overlay007/shop_menu.c` | 543, 392, 647 |
 | Town Map | `graphic/tmap_gra.narc` (30) | `src/applications/town_map/` | 615, 433 |

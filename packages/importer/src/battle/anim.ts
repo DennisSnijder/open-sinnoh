@@ -8,6 +8,10 @@
  *   1–17 and 36 the balls' default bursts, 37–116 the seals; records `archive: 'ball'`, sheets `battle/ball_particles/<n>`.
  * - `particledata/pl_frontier/frontier_particle.narc`: the Battle Frontier scenes' SPAs (decomp frontier_particles.order:
  *   the Hall, the Arcade's two, the Factory, the Castle); records `archive: 'frontier'`, sheets `frontier/particles/<n>`.
+ * - `demo/egg/data/particle/egg_demo_particle.narc`: the hatching Egg's shards and sparkles, and Manaphy's light (decomp
+ *   egg_hatch); records `archive: 'egg'`, sheets `egg_hatch/particles/<n>`.
+ * - `particledata/pl_pokelist/pokelist_particle.narc`: the party's form changes, Giratina's and Shaymin's (party_menu);
+ *   records `archive: 'party'`, sheets `party/particles/<n>`.
  * - overlay 12 rodata: BattleAnimUtil_GetBattlerTypeWorldPosInternal's position table and the generic
  *   emitter callback's EmitterAxisConfigs1–8, each checked by SHA-1.
  * Scripts stay words (records); the battle package's VM runs them. Textures become one `ui2d` sheet per
@@ -30,6 +34,11 @@ const BALL_PARTICLES = '/wazaeffect/effectdata/ball_particle.narc';
 /** The Elite Four's cut-in: behind the pictures as they come in, then behind them in the light (field_encounteffect's elite_particle_1 and 2). */
 const CUT_IN_PARTICLES = { path: '/graphic/field_encounteffect.narc', members: [107, 108] };
 const FRONTIER_PARTICLES = '/particledata/pl_frontier/frontier_particle.narc';
+const EGG_PARTICLES = '/demo/egg/data/particle/egg_demo_particle.narc';
+const PARTY_PARTICLES = '/particledata/pl_pokelist/pokelist_particle.narc';
+/** What each archive's records and sheets are called (`undefined`: `waza_particle.narc`). */
+const SHEETS = { ball: 'battle/ball_particles', frontier: 'frontier/particles', 'cut-in': 'battle/cut_in_particles', egg: 'egg_hatch/particles', party: 'party/particles' } as const;
+const RECORDS = { ball: 'ball_particles', frontier: 'frontier_particles', 'cut-in': 'cut_in_particles', egg: 'egg_particles', party: 'party_particles' } as const;
 /** The ball_particle.narc members the send-out effect loads: the default bursts (ballOpenParticles) and the seals. */
 export const SEND_OUT_PARTICLES = [...Array.from({ length: 17 }, (_, i) => i + 1), ...Array.from({ length: 81 }, (_, i) => i + 36)];
 /** we.arc members that are move scripts: `none` and moves 1–467 (decomp NUM_VALID_MOVES). */
@@ -160,6 +169,8 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
     }),
     ...((narc) => CUT_IN_PARTICLES.members.map((n) => particleSystem('platinum', CUT_IN_PARTICLES.path, narc[n]!, n, sheets, 'cut-in')))(readNarc(fs.file(CUT_IN_PARTICLES.path))),
     ...readNarc(fs.file(FRONTIER_PARTICLES)).map((bytes, n) => particleSystem('platinum', FRONTIER_PARTICLES, bytes, n, sheets, 'frontier')),
+    ...readNarc(fs.file(EGG_PARTICLES)).map((bytes, n) => particleSystem('platinum', EGG_PARTICLES, bytes, n, sheets, 'egg')),
+    ...readNarc(fs.file(PARTY_PARTICLES)).map((bytes, n) => particleSystem('platinum', PARTY_PARTICLES, bytes, n, sheets, 'party')),
   ];
   const table = (key: keyof typeof TABLES) => {
     const t = tables[key];
@@ -227,11 +238,11 @@ export function animSpriteSheets(battleAnimations: BattleAnimation[], archives: 
 
 /** One SPA file as a `ns` particle system, its textures one `ui2d` sheet (cell n = texture n). */
 export function particleSystem(ns: string, path: string, bytes: Uint8Array, n: number, sheets: Sheets, archive?: NonNullable<ParticleSystem['archive']>): ParticleSystem {
-  const name = archive === 'ball' ? 'ball_particles' : archive === 'frontier' ? 'frontier_particles' : archive === 'cut-in' ? 'cut_in_particles' : 'particles';
+  const name = archive ? RECORDS[archive] : 'particles';
   try {
     const spa = readSpa(bytes);
     const textures = sheets.add(
-      archive === 'frontier' ? `frontier/particles/${n}` : `battle/${name}/${n}`,
+      `${archive ? SHEETS[archive] : 'battle/particles'}/${n}`,
       spa.textures.map((_, t) => ({
         ...spaTexture(spa, t),
         originX: 0,
