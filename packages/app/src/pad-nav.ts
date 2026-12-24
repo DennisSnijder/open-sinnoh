@@ -1,6 +1,6 @@
 /**
  * The gamepad on the page's plain DOM screens: the ROM page (the picker, the import session and its first-run setup,
- * the update toast), the crash screen and the iOS hint. These run before or after the game, so no game input reaches
+ * the update toast), the crash screen, the save's retry (save-retry.ts) and the iOS hint. These run before or after the game, so no game input reaches
  * them. While one shows it owns the pad (`controls.padTaken`: the game reads nothing): the d-pad and stick move focus
  * by position (left and right first step the values of a control that has them), wrapping up and down, repeating while
  * held; DS A presses; DS B dismisses what can be dismissed (each pad's own, controls.ts). The screens themselves stay
@@ -34,6 +34,8 @@ export interface PadNavDeps {
 function owners(): HTMLElement[] | null {
   const crash = document.querySelector<HTMLElement>('.crash');
   if (crash) return [crash];
+  const retry = document.querySelector<HTMLElement>('.save-retry');
+  if (retry) return [retry];
   const hint = document.getElementById('ios-hint');
   if (hint && !hint.hidden) return [hint];
   const rom = document.getElementById('rom');

@@ -118,6 +118,10 @@ export const DE: Strings = {
 
   storage: {
     saveFull: 'Der Speicher deines Browsers ist voll, deshalb wurde dieser Spielstand nicht geschrieben. Dein vorheriger Spielstand bleibt erhalten. Schaffe etwas Platz auf deinem Gerät und speichere dann noch einmal.',
+    saveFailed: (message) => `Dieser Spielstand konnte nicht geschrieben werden (${message}). Dein vorheriger Spielstand bleibt erhalten. Versuche es gleich noch einmal.`,
+    saveRefused: 'OpenSinnoh hat in diesem Spielstand einen Fehler gefunden und ihn nicht geschrieben: Er ließe sich nicht wieder laden. Dein vorheriger Spielstand bleibt erhalten. Spiele kurz weiter und sichere dann noch einmal.',
+    notSaved: 'Dein Spiel ist noch nicht gesichert',
+    tryAgain: 'Noch einmal versuchen',
     notEnough: (needMb, free) =>
       `Es ist nicht genug Speicher frei, um das Spiel einzurichten. Es braucht etwa ${needMb} MB, dieser Browser hat ${free}. Schaffe etwas Platz auf deinem Gerät (oder schließe andere Tabs und private Fenster) und wähle die Datei dann noch einmal.`,
     usedOf: (usage, quota) => `${usage} von ${quota} belegt.`,
@@ -141,13 +145,16 @@ export const DE: Strings = {
   },
 
   crash: {
-    updatedTitle: 'OpenSinnoh wurde aktualisiert',
+    updatedTitle: 'OpenSinnoh muss neu laden',
     title: 'Etwas ist schiefgelaufen',
-    updatedText: 'Während diese Seite offen war, ist eine neue Version erschienen. Lade neu, um weiterzuspielen; Fortschritt seit dem letzten Sichern geht vielleicht verloren.',
+    updatedText: (kept) =>
+      `Ein Teil des Spiels konnte nicht geladen werden: Während diese Seite offen war, ist eine neue Version erschienen, oder die Verbindung ist abgebrochen. ${kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht dort weiter.' : 'Lade neu, um weiterzuspielen; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
     incompleteTitle: 'Deine importierten Spieldaten sind unvollständig.',
-    incompleteText: 'Importiere dein ROM noch einmal, um sie zu reparieren. Deine Spielstände bleiben erhalten; Fortschritt seit dem letzten Sichern geht vielleicht verloren.',
+    incompleteText: (kept) => `Importiere dein ROM noch einmal, um sie zu reparieren. ${kept ? 'Deine Spielstände und deine Stelle bleiben erhalten.' : 'Deine Spielstände bleiben erhalten; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
     stoppedTitle: 'Das Spiel wurde wegen eines Fehlers angehalten.',
-    stoppedText: 'Fortschritt seit dem letzten Sichern geht vielleicht verloren.',
+    stoppedText: (kept) => (kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht höchstens etwa eine Minute davor weiter.' : 'Fortschritt seit dem letzten Sichern geht vielleicht verloren.'),
+    graphicsText: (kept) =>
+      `Der Browser hat die Grafik des Spiels verloren und nicht wiederhergestellt. ${kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht dort weiter.' : 'Lade neu, um weiterzuspielen; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
     reportSent: 'Ein anonymer Fehlerbericht geht an den Entwickler. Wenn du eigene Worte ergänzen möchtest, kopiere die Details.',
     copyToTell: 'Kopiere die Details, um dem Entwickler zu schreiben, was passiert ist.',
     showDetails: 'Details anzeigen',
@@ -227,6 +234,7 @@ export const DE: Strings = {
     tap: 'Tippe, um zu starten',
     press: 'Drücke Start',
     mysteryGift: 'Geheimgeschehen',
+    unsavedAdventure: (player) => `Dieses neue Spiel ist noch nicht gesichert. Der Spielstand von ${player} bleibt erhalten, bis du ihn überschreibst: Um zu ihm zurückzukehren, geh im Startmenü zum Titel, ohne zu sichern.`,
     giftNotSaved: (message) => `Das Geschenk konnte nicht gesichert werden: ${message}`,
     mainMenu: 'Hauptmenü',
     options: 'Optionen',

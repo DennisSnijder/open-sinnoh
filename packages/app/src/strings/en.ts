@@ -123,6 +123,12 @@ export const EN = {
 
   storage: {
     saveFull: 'Your browser is out of storage space, so this save was not written. Your previous save is kept. Free some space on your device, then save again.',
+    saveFailed: (message: string) => `This save could not be written (${message}). Your previous save is kept. Try again in a moment.`,
+    /** The save failed the game's own check (game `checkSave`), so it could not have been loaded again. */
+    saveRefused: 'OpenSinnoh found a mistake in this save and did not write it: it could not be loaded again. Your previous save is kept. Play on for a moment, then save again.',
+    /** The save the game must keep before it goes back to the title (after the credits, the Battle Tower's REST). */
+    notSaved: 'Your game is not saved yet',
+    tryAgain: 'Try again',
     notEnough: (needMb: number, free: string) =>
       `There is not enough free storage to set up the game. It needs about ${needMb} MB free and this browser has ${free}. Free some space on your device (or close other tabs and private windows), then choose the file again.`,
     usedOf: (usage: string, quota: string) => `${usage} of ${quota} used.`,
@@ -147,13 +153,18 @@ export const EN = {
   },
 
   crash: {
-    updatedTitle: 'OpenSinnoh was updated',
+    updatedTitle: 'OpenSinnoh needs a reload',
     title: 'Something went wrong',
-    updatedText: 'A new version came out while this page was open. Reload to continue; progress since your last save may be lost.',
+    /** `kept`: the suspend point holds the last moment before it, for CONTINUE. */
+    updatedText: (kept: boolean) =>
+      `A part of the game could not be loaded: a new version came out while this page was open, or the connection dropped. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
     incompleteTitle: 'Your imported game data is incomplete.',
-    incompleteText: 'Import your ROM again to repair it. Your saves are kept; progress since your last save may be lost.',
+    incompleteText: (kept: boolean) => `Import your ROM again to repair it. ${kept ? 'Your saves and your place are kept.' : 'Your saves are kept; progress since your last save may be lost.'}`,
     stoppedTitle: 'The game stopped because of an error.',
-    stoppedText: 'Progress since your last save may be lost.',
+    stoppedText: (kept: boolean): string => (kept ? 'Your place is kept: reload, and CONTINUE goes on from about a minute before it, or less.' : 'Progress since your last save may be lost.'),
+    /** The browser took the WebGL context away for good (the graphics driver or process went). */
+    graphicsText: (kept: boolean) =>
+      `The browser lost the game's graphics and did not bring them back. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
     reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details.',
     copyToTell: 'Copy the details to tell the developer what happened.',
     showDetails: 'Show details',
@@ -239,6 +250,8 @@ export const EN = {
     tap: 'Tap to start',
     press: 'Press start',
     mysteryGift: 'Mystery Gift',
+    /** CONTINUE is a new game's suspend point, over the save of `player`'s older adventure. */
+    unsavedAdventure: (player: string) => `This new game is not saved yet. ${player}'s save is kept until you save over it: to go back to it, leave to the title from the start menu without saving.`,
     giftNotSaved: (message: string) => `The gift could not be saved: ${message}`,
     mainMenu: 'Main menu',
     options: 'Options',
