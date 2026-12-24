@@ -262,6 +262,7 @@ const REWORDED_MENU: Record<string, string | [string, number[]]> = {
   PartyMenu_Text_MonEVsCannotGoLower: 'msg_0300_00106',
   // The Box (msg_0025) and the summary (msg_0302).
   BoxText_ConfirmExit: 'msg_0025_00011',
+  BoxText_MonCantHoldItem: 'msg_0025_00055',
   BoxText_PickDepositBox: 'msg_0025_00019',
   BoxText_MarkMon: 'msg_0025_00035',
   BoxText_NoItem: 'msg_0006_00020',

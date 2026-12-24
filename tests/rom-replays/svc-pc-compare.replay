@@ -26,7 +26,7 @@ advance text
 until app storage
 # MARK on Bidoof: the markings window, circle, heart and diamond, CONFIRM
 +1 tap party:2
-+1 tap menu:2
++1 tap menu:4
 +1 tap mark:0
 +1 tap mark:3
 +1 tap mark:5
@@ -35,7 +35,7 @@ until app storage
 +1 assert state party[2].markings 41
 # RELEASE Starly: "Release this Pokémon?" (NO first), YES, "was released", "Bye-bye"
 +1 tap party:1
-+1 tap menu:3
++1 tap menu:5
 +1 tap yes
 +1 press a
 +1 release a

@@ -35,10 +35,10 @@ until app storage
 +1 assert state party.length 1
 +1 press a
 +1 release a
-# B asks "Exit from the Box?": YES
+# B asks "Continue Box operations?": NO
 +1 press b
 +1 release b
-+1 tap yes
++1 tap no
 until app none
 advance text
 # WITHDRAW POKéMON (the box shown is BOX 2, where the deposit went)

@@ -150,6 +150,9 @@ export function boxHeldItemChanged(registries: Registries, mon: Pokemon): void {
   setGiratinaFormByItem(registries, mon);
 }
 
+/** Decomp BOX_MENU_GIVE's check: in the PC only Giratina can hold the Griseous Orb (the party menu lets anyone). */
+export const boxCanHold = (registries: Registries, mon: Pokemon, item: Id): boolean => item !== bySource(registries, 'items', ITEM_GRISEOUS_ORB) || isSpecies(registries, mon, SPECIES.giratina);
+
 /** Decomp ScrCmd_TryRevertPokemonForm's revert (the Day Care): Giratina by its held item, Rotom and Shaymin to their base form. */
 export function revertForm(registries: Registries, mon: Pokemon): void {
   if (mon.form === 0) return;

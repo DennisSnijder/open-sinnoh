@@ -14619,6 +14619,26 @@
    "text": "Close the crates?"
   },
   {
+   "id": "demo:BoxText_ConfirmContinue",
+   "text": "Keep sorting?"
+  },
+  {
+   "id": "demo:BoxText_ConfirmTakeItem",
+   "text": "Take the {var 0} off?"
+  },
+  {
+   "id": "demo:BoxText_TookItem",
+   "text": "The {var 0} is off."
+  },
+  {
+   "id": "demo:BoxText_HoldingItem",
+   "text": "It carries the {var 0} now."
+  },
+  {
+   "id": "demo:BoxText_MonCantHoldItem",
+   "text": "It has no grip for the {var 0}."
+  },
+  {
    "id": "demo:BoxText_PickDepositBox",
    "text": "Into which crate?"
   },

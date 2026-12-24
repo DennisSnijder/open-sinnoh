@@ -13743,6 +13743,26 @@
    "text": "Close the crates?"
   },
   {
+   "id": "fixture:BoxText_ConfirmContinue",
+   "text": "Keep sorting?"
+  },
+  {
+   "id": "fixture:BoxText_ConfirmTakeItem",
+   "text": "Take the {var 0} off?"
+  },
+  {
+   "id": "fixture:BoxText_TookItem",
+   "text": "The {var 0} is off."
+  },
+  {
+   "id": "fixture:BoxText_HoldingItem",
+   "text": "It carries the {var 0} now."
+  },
+  {
+   "id": "fixture:BoxText_MonCantHoldItem",
+   "text": "It has no grip for the {var 0}."
+  },
+  {
    "id": "fixture:BoxText_PickDepositBox",
    "text": "Into which crate?"
   },

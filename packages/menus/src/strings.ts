@@ -331,6 +331,7 @@ export const MENU_TEXT = {
   boxBoxFull: 'BoxText_BoxFull',
   boxBagFull: 'BoxText_BagFull',
   boxConfirmExit: 'BoxText_ConfirmExit',
+  boxConfirmContinue: 'BoxText_ConfirmContinue',
   boxPickDepositBox: 'BoxText_PickDepositBox',
   boxNoItem: 'BoxText_NoItem',
   boxNoItemLabel: 'BoxText_NoItem',
@@ -338,6 +339,10 @@ export const MENU_TEXT = {
   /** {var 0} = item. */
   boxPutAway: 'BoxText_PutAwayItem',
   boxPlacedInBag: 'BoxText_PlaceItemInBag',
+  boxConfirmTake: 'BoxText_ConfirmTakeItem',
+  boxTookItem: 'BoxText_TookItem',
+  boxHoldingItem: 'BoxText_HoldingItem',
+  boxCantHoldItem: 'BoxText_MonCantHoldItem',
   boxNature: 'BoxText_Nature',
   boxLevel: 'BoxText_Level',
   /** RELEASE and MARK; {var 0} = the Pokémon. */
