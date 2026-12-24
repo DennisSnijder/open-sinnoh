@@ -32,8 +32,8 @@
  * Not yet (logged when hit or refused): the protocol lines with no message mapped.
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { bySharedSource, bySource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
-import { baseNs, dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type ParticleSystem, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
+import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
+import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { canEscape, EXP_PIXELS, gaugeFrame, gaugeTemp, HP_PIXELS, levelUpFriendship, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
@@ -46,10 +46,9 @@ import { createAiView } from './controller/ai-view.ts';
 import { BALL_FLIGHT, ballInFlight, BROKE_FREE, Catching, type CatchingHost } from './controller/catching.ts';
 import { bare, STATUS_FROM_SIM, type Side, type SimMon, type Team, type Tick } from './controller/host.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
+import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { AnimVm, animSupport, commonAnimation, type AnimSound } from './anim/index.ts';
-import { SendOutEffect } from './anim/send-out.ts';
-import { SplRandom } from './anim/spl.ts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 
 /** The player's trainer class by base (male, female); other namespaces name Platinum's TRAINER_CLASS_PLAYER_*. */
@@ -100,11 +99,6 @@ const SE_PINPON = 1521;
 const SE_CONFIRM = 1500;
 /** The sound of a wild Pokémon running off (subscript_enemy_escape's PlaySound 1791). */
 const SE_ESCAPE = 1791;
-/**
- * The ball opening at a send-out (decomp SEQ_SE_DP_SLOT01_sseq_1: the second sequence on SEQ_SE_DP_SLOT01.sseq, which
- * in the US ROM's SDAT is 1798 SEQ_SE_DP_BOWA2; 1744 SEQ_SE_DP_SLOT01 is the first).
- */
-const SE_BALL_OPEN = 1798;
 /** The catching tutorial's wait before the ball (decomp GetCatchTutorialLowHPInput: 60 frames). */
 const TUTORIAL_WAIT = 30;
 
@@ -160,7 +154,7 @@ const TARGET_CURSOR_ORDER = [3, 1, 0, 2];
 
 export const createBattle: CreateBattle = (setup, deps) => new BattleController(setup, deps);
 
-class BattleController implements Battle, ProtocolHost, CatchingHost {
+class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHost {
   readonly dex: Dex;
   readonly text: BattleText;
   readonly sim: SimBattle;
@@ -216,6 +210,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
   private readonly participants: Set<number>[];
   private readonly protocol: ProtocolPlayback;
   private readonly catching: Catching;
+  private readonly sendOuts: SendOuts;
   private readonly script: Tick;
   private tick = 0;
   /** START toggles the friendly doubles healthboxes together, including later replacements. */
@@ -268,9 +263,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
   /** The battle animation playing, and how many have played (each seeds its particles). */
   private anim: AnimVm | null = null;
   private animCount = 0;
-  /** The send-out effects by battler (a capsule's seals or the ball's burst), on their own particle stream. */
-  private readonly sendOuts = new Map<number, SendOutEffect>();
-  private sendOutRng: SplRandom | null = null;
   /**
    * A Safari battle (BATTLE_TYPE_SAFARI): the balls left, the catch stage and escape count (decomp
    * safariCatchStage, safariEscapeCount) and the player's Safari healthbox. Null in other battles.
@@ -495,6 +487,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
     this.participants = this.teams.map((_, b) => new Set(b & 1 ? this.playerOut() : []));
     this.protocol = new ProtocolPlayback(this);
     this.catching = new Catching(this);
+    this.sendOuts = new SendOuts(this);
     this.script = this.main();
   }
 
@@ -601,10 +594,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
     // prompt in this tick is not a second answer.
     if (this.prompt && !this.answer) this.navigate(input);
     this.script.next();
-    for (const [battler, fx] of this.sendOuts) {
-      fx.tick();
-      if (!fx.active) this.sendOuts.delete(battler);
-    }
+    this.sendOuts.tick();
     this.touchedBefore = input.touch !== null;
     this.tick++;
   }
@@ -834,7 +824,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
       ball: this.catching.ball && { ...this.catching.ball },
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
       anim: this.anim ? this.anim.view() : null,
-      ...(this.sendOuts.size ? { sendOut: [...this.sendOuts.values()].flatMap((fx) => fx.particles) } : {}),
+      ...this.sendOuts.view(),
     };
   }
 
@@ -1095,14 +1085,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
       side.view.clip = 0;
       side.view.flash = true;
     }
-    this.openBalls(sides);
+    this.sendOuts.open(sides);
     for (let t = 1; t <= 8; t++) {
       for (const side of sides) side.view.scale = t / 8;
       this.printStep();
       yield;
     }
     for (const side of sides) side.view.flash = false;
-    while (this.sealsPlaying(sides)) {
+    while (this.sendOuts.sealsPlaying(sides)) {
       this.printStep();
       yield;
     }
@@ -1120,44 +1110,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
       if (!isShiny(side.mon.otId, side.mon.pid)) continue;
       yield* this.playAnim(commonAnimation(this.deps.registries, 'shiny'), 'shiny', side, side, 0, undefined, () => this.printStep());
     }
-  }
-
-  /**
-   * The frame the ball opens (decomp Task_ShowEncounter, Task_ShowPokemon): the ball-open sound and the send-out
-   * effect (ov12_022363B4): a capsule's seals, else the ball's default burst. Packs without the seal tables have
-   * neither effect (a capsule then cannot have reached the battle: the trainer build and the party need them).
-   */
-  private openBalls(sides: Side[]): void {
-    const reg = this.deps.registries;
-    const tables = newGameRecord(reg).seals;
-    const data = [...reg.battleAnimData.values()][0];
-    for (const side of sides) {
-      this.engineSe(SE_BALL_OPEN);
-      if (!tables || !data) {
-        if (side.mon.capsule) throw new Error('battle: a Pokémon with a ball capsule, but the packs have no seal tables or battle animation data');
-        continue;
-      }
-      const source = side.mon.capsule ? { capsule: side.mon.capsule } : { ball: this.deps.registries.items.get(side.mon.ball)?.sourceIndex ?? 0 };
-      this.sendOutRng ??= new SplRandom((this.deps.seed ^ 0x5eed0b11) >>> 0);
-      // BattleAnimUtil_GetBattlerType: solo player 0 and enemy 1 in singles, battler + 2 in doubles.
-      const type = this.doubles ? side.id + 2 : side.id;
-      this.sendOuts.set(side.id, new SendOutEffect(tables, data.positions, type, source, (member) => this.ballParticles(member), this.sendOutRng));
-    }
-  }
-
-  /** A `ball_particle.narc` system record. */
-  private ballParticles(member: number): ParticleSystem {
-    const p = bySource(this.deps.registries.particleSystems, member, baseNs(this.deps.registries), 'ball');
-    if (p) return p;
-    throw new Error(`battle: no ball_particle system ${member} in the packs`);
-  }
-
-  /** The Pokémon's cry and animation wait while its capsule's seals play (decomp: every seal system finished). */
-  private sealsPlaying(sides: Side[]): boolean {
-    return sides.some((s) => {
-      const fx = this.sendOuts.get(s.id);
-      return fx !== undefined && fx.holds && fx.active;
-    });
   }
 
   /** "Go! X!" (or a send-out line): the throw (when the trainer is on screen), the send-out flash, the healthboxes. */
@@ -1187,7 +1139,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
       side.view.visible = true;
       side.view.flash = true;
     }
-    this.openBalls(sides);
+    this.sendOuts.open(sides);
     for (let t = 1; t <= 8; t++) {
       for (const side of sides) side.view.scale = t / 8;
       slideOff();
@@ -1195,7 +1147,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost {
       yield;
     }
     for (const side of sides) side.view.flash = false;
-    while (throwers.some((t) => t.dx > -160) || this.sealsPlaying(sides)) {
+    while (throwers.some((t) => t.dx > -160) || this.sendOuts.sealsPlaying(sides)) {
       slideOff();
       this.printStep();
       yield;
