@@ -135,9 +135,11 @@ until idle
 until position 6 13 600
 +0 release left
 until idle
+# the Bird Keeper looks about: he sees the player in front of the stairs
 +0 press up
-until message 900
+until position 6 8 600
 +0 release up
+until message 3000
 advance text 3000
 battle auto 20000
 until idle 3000

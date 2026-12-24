@@ -60,15 +60,18 @@ until yesno 600
 +1 release a
 advance text 1200
 until idle 1200
+# a swimmer who looks about, and one who swims to and fro: the player waits in their way
 +0 press down
-until message 900
+until position 245 292 600
 +0 release down
+until message 6000
 advance text 3000
 battle auto 20000
 until idle 3000
 +0 press down
-until message 900
+until position 245 309 600
 +0 release down
+until message 6000
 advance text 3000
 battle auto 20000
 until idle 3000
