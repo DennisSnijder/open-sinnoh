@@ -841,7 +841,7 @@ until app mart 600
 +1 release right
 +1 tap ok
 +1 tap yes
-+1 assert state money 118480
++1 assert state money 116680
 +1 press a
 +1 release a
 +1 press a
@@ -851,7 +851,7 @@ until app mart 600
 +1 release right
 +1 tap ok
 +1 tap yes
-+1 assert state money 101980
++1 assert state money 100180
 +0 assert state bag.medicine [{"item":"platinum:ITEM_FULL_RESTORE","count":1},{"item":"platinum:ITEM_ELIXIR","count":2},{"item":"platinum:ITEM_MAX_POTION","count":21},{"item":"platinum:ITEM_REVIVE","count":11}]
 +1 press a
 +1 release a

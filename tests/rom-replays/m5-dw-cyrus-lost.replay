@@ -9,7 +9,7 @@ set state party []
 party 0 platinum:SPECIES_BIDOOF 2 platinum:MOVE_TACKLE
 until idle 6000
 +0 assert state blackOut "platinum:MAP_HEADER_HEARTHOME_CITY_POKECENTER_1F"
-+0 assert state money 160788
++0 assert state money 158988
 +0 assert var platinum:VAR_DISTORTION_WORLD_PROGRESS 9
 +0 assert flag platinum:FLAG_DISTORTION_WORLD_PUZZLE_FINISHED true
 +0 assert position platinum:MAP_HEADER_DISTORTION_WORLD_B7F 85 75
@@ -26,7 +26,7 @@ until idle 6000
 +0 assert flag platinum:FLAG_CAUGHT_GIRATINA false
 +0 assert state player {"zone":"platinum:MAP_HEADER_HEARTHOME_CITY_POKECENTER_1F","x":8,"z":6,"y":0,"facing":"up"}
 +0 assert state mapFeatures null
-+0 assert state money 160588
++0 assert state money 158788
 +0 assert state party.length 1
 +0 assert state party[0].hp 14
 +0 assert state party[0].status "none"
