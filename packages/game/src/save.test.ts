@@ -5,7 +5,7 @@ import { createUnderground, DEFAULT_CLOCK, Dex, monGender, type ClockTime, type 
 import { newFashionCase, newPoketchState, newSealCase, newTvState, type SealCase, type TvState, newRoamerState, setupPidIvs, setupPokemon, trainerIdFor } from '@opensinnoh/contracts';
 import { createGame } from './game.ts';
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
-import { encounterSeed } from './save.ts';
+import { encounterSeed } from './save-migrations.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
 import { readPack } from '../test/packs.ts';

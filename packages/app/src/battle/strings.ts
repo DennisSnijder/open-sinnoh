@@ -2,6 +2,7 @@
  * The command card's labels from the base pack's texts (docs/decisions.md): the DS bottom screen's words are
  * in the battle strings bank. A pack that lacks one fails when the card is first used.
  */
+import { baseNs } from '@opensinnoh/contracts';
 import type { Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { plainText } from '@opensinnoh/menus';
@@ -31,8 +32,7 @@ export class CardStrings {
   }
 
   private id(name: string): Id {
-    const record = [...this.registries.newGame.keys()][0]!;
-    return `${record.slice(0, record.indexOf(':'))}:${name}` as Id;
+    return `${baseNs(this.registries)}:${name}` as Id;
   }
 
   t(key: CardKey): string {

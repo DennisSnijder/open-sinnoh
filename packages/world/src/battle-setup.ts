@@ -1,5 +1,5 @@
 import { baseNs } from '@opensinnoh/contracts';
-import { bySource } from '@opensinnoh/core';
+import { nsOf, bySource } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
 import type { BattleSetup, Registries, TimeOfDay, Zone } from '@opensinnoh/contracts';
 import { isSurfable } from './behaviours.ts';
@@ -82,7 +82,7 @@ export function battleScene(zone: Zone, behaviour: string, surfing: boolean, tim
   let background: Id | null = null;
   let terrain: Id | null = null;
   if (art) {
-    const ns = art.slice(0, art.indexOf(':'));
+    const ns = nsOf(art);
     const bg = surfing ? 'WATER' : art.slice(art.indexOf(':') + 1).replace(/^BACKGROUND_/, '');
     const t = tileTerrain(behaviour) ?? TERRAIN_FOR_BACKGROUND[bg];
     if (!t) throw new Error(`world: no battle terrain for background ${art}`);
