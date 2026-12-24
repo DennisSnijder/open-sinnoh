@@ -1,0 +1,5 @@
+/* The contest's final results (ui/contest-results.ts): the picture fills the room, cut at its edges; the fade covers the message too. */
+.results-scene.ds-scene { overflow: hidden; }
+.results-scene .ds-scene-stage { flex: none; align-self: end; }
+.results-scene.is-window .ds-scene-stage { align-self: center; }
+.results-fade { position: absolute; inset: 0; pointer-events: none; opacity: 0; }

@@ -1036,8 +1036,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   from the clock); the rounds draw from it in a fixed order, so a contest replays exactly.
 - **Placeholder rounds** stand in until the round lanes land: no gameplay, scored from condition only, labelled on
   screen, logged once (`contest:placeholder:<round>`) and counted in the coverage report (`CONTEST_ROUNDS_STATUS`).
-- **The contest's DS screens** (reception, results) are DS windows in the ROM's frames and font; the results table is
-  one line per entry (the DS's results screen art is the visual lane's).
+- **The contest's results** follow overlay017 tick by tick (docs/research/contests.md §8) as one scene. The DS shows the
+  audience on its touch screen; an upright phone has the room to put it under the stage, a desktop window and a phone on
+  its side do not show it. With reduced motion nothing slides, grows, turns or falls (the waits stay, so replays do not
+  differ); with reduced flashing the cameras are soft and the end fades to black instead of white.
 - **The visual round** follows overlay022/017 frame by frame (docs/research/contests.md §5): accessories are picked
   by their pixels, go "on the Pokémon" by its pixels (each front picture carries its opaque runs,
   `PokemonFace.opaque`), and the photo keeps those and what touches them. The case's scatter uses a local LCRNG seeded

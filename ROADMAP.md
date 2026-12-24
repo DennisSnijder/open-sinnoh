@@ -46,7 +46,7 @@ the trainer card, the Pokédex, the Town Map and Fly, all 25 Pokétch apps, opti
 - Daycare and eggs, move tutors, the relearner and the deleter, NPC trades, berries.
 - Honey trees, the Poké Radar, swarms, the Trophy Garden, Pokérus.
 - Poffins, condition, Feebas into Milotic, the Fashion Case, Amity Square.
-- Super Contests, offline: reception, practice, rivals and judges from the ROM, final scoring, results, ribbons, prizes,
+- Super Contests, offline: reception, practice, rivals and judges from the ROM, final scoring, the results' scene, ribbons, prizes,
   Master flags and winner photos; the visual round (dress-up, judging, the photo frames); the Dance Competition
   (songs, lead and backup steps, grading, the NPC dancers in their outfits, the stage, the music on the beat); the acting
   round (the ROM's effect, voltage and AI tables, the judges, hearts and voltage meters, the move animations in the

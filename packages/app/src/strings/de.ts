@@ -620,6 +620,8 @@ export const DE: Strings = {
     egg: 'Ei',
     trade: 'Tausch',
     acting: 'Schauspiel-Wettbewerb',
+    contestResults: 'Wettbewerbsergebnis',
+    contestPlace: (n) => `Platz ${n}`,
     dance: 'Tanz-Wettbewerb',
     mining: 'Ausgraben: Grabe in der Wand',
     trap: 'Untergrund-Falle',

@@ -24,7 +24,7 @@ practice receptionist did the same without the prize.
 | Rules | services `contest.ts` | eligibility, fame, the contest LCRNG, theme, judges, rivals (and the post-game pool), NPC Pokémon, condition points and hearts, final scoring, placement, practice placement, first-win accessory, rewards (`endContest`) |
 | Script ops | vm `contest-ops.ts` (`REAL_CONTESTS` in coverage.ts) | every op the Hall's scripts use offline (scrcmd_contests.c, the contest party menu, `message_synchronized`, the attire spin, the camera flashes, `contest_photo_has_data`) |
 | Session | `GameState.contest` (contracts `ContestSession`) | from `new_contest` to `end_contest`; never in a save (saves happen between scripts) |
-| App | menus `contest/contest.ts`, app `ui/contest.ts` | the rounds in order through the seam, then the final scoring and the results (ROM frames, font, `TEXT_BANK_CONTEST_RESULTS`, `SEQ_CON_TEST`, `SEQ_CO_KEKKA`, `SEQ_CO_FANFA`) |
+| App | menus `contest/contest.ts`, app `ui/contest.ts` | the rounds in order through the seam, then the final scoring and the results' scene (`contest/results.ts`, `ui/contest-results.ts`; §8) |
 | Rounds | menus `contest/rounds.ts` | the seam's registry: the visual round (`contest/visual.ts`, §5.8), the dance (`contest/dance.ts`, §6.8), the acting round (`contest/acting.ts`, §7.8) |
 | Party | menus `party.ts` mode `contest` (app `contest-select`) | ELIGIBLE/INELIGIBLE notes, ENTER/SUMMARY/CANCEL |
 | Saves | schema v20 `contestPhotos` | the winner photo per type, with the visual round's outfit |
@@ -712,20 +712,32 @@ total[c] = sum of bar[c] over the rounds
 Implemented in services `finalResult` (unit-tested on original numbers). **Placement** is ranked by the **bar total**, not by the normalized points. Ties break by a random u16 drawn per
 contestant from the contest LCRNG. The result is written to `unk_118[c].contestPlacement`.
 
-**Presentation** (BGM `CONTEST_DRESSING_ROOM_sseq`, then `SEQ_CO_KEKKA`, then `SEQ_CO_FANFA`; text
-`TEXT_BANK_CONTEST_RESULTS`):
+**Presentation** (30 Hz ticks; text `TEXT_BANK_CONTEST_RESULTS`; states in `ov17_0224F4D4.c`, commands in
+`ov17_02251D6C.c`, drawing in `ov17_02250744.c`). Only the official full contest has it; a practice ends after its round.
 
-1. Announcer lines: judging is complete, then the individual categories (60-frame wait).
-2. For each round that took place (visual, dance, acting), in that order:
-   1. The round's announcer line.
-   2. Bar animation (`ov17_02252858`):
-      1. SE `CON_033`, then wait 45 frames.
-      2. Loop SE `PL_CON_034` while the bars grow **1 px per frame**, all four together, until each reaches its length.
-      3. SE `CON_032`, then stop the loop.
-   3. Wait 60 frames (90 after dance and acting).
-3. The BGM fades out over 30 frames and the screen fades. `SEQ_CO_KEKKA` starts.
-4. Winner: play `SEQ_CO_FANFA` with SE `CON_007`, show the winner, play the winner's cry, hold 60 frames.
-5. `SEQ_CO_FANFA` fades out over 90 frames.
+1. **The hall** (`SEQ_CON_TEST`, SE `DP_CON_007`, a fade from black over 6): the judging's stage with the four front
+   pictures (entry No. 1 at the left: contestants 3 to 0 at x 44, 100, 156, 212, y 70), six turning lights under the
+   message window, and camera flashes (`ov17_0223F774`: after 20, 35, 8, 30, 21, 25, 30, 15 ticks over and over, 4 of 16
+   toward white over 6 ticks, SE `DP_KATI`). The touch screen shows the audience from behind.
+2. "Judging completed"; then the flashes stop, the BGM fades out over 30 and the screen over 6.
+3. **The board** (a fade in over 6, `SEQ_CO_KEKKA`): a row per entry with its icon, nickname and trainer. The message
+   window stays, empty between the lines. The individual categories' line, then 61 ticks.
+4. Per round, visual, dance, acting (`ov17_02252858`): the line; SE `DP_CON_033` and 46 ticks; the loop SE `PL_CON_034`
+   (if any bar has a length) while the bars grow 1 px a tick, all together, each from the end of the last round's; SE
+   `DP_CON_032`, the loop stops; then 61, 91 and 16 ticks.
+5. The places, the last first (`ov17_02252580`): the marker with SE `DP_DECIDE`, 33 ticks from one to the next.
+6. **The winner** (`ov17_0225266C`): its line; `SEQ_CO_FANFA`, SE `DP_CON_007` and the confetti; a band opens over the
+   board, 4 px a tick to 48 above and below the middle; the winner's picture comes in from the right at 8 px a tick; its
+   cry, then 61 ticks.
+7. The BGM and the screen fade out over 90, to white, held 61 ticks. The script fades the field in from white.
+
+Confetti (`ov17_02251070`, `ov17_02251140`): 8 pieces at once, then one every 5 ticks while fewer than 48 fall; each
+draws its place, drift, turn, sway and kind from the contest LCRNG, which also draws once a tick through the scene. The
+player moves nothing on but the messages.
+
+Built in menus `contest/results.ts` (state and timing, unit-tested) and app `ui/contest-results.ts` (one composition: the
+DS screen in the desktop window; elsewhere the art runs on to the room's edges, and an upright phone shows the audience
+under the stage). Not drawn: the same six lights, which the visual round's judging also has (`ov17_0223CB1C.c`).
 
 Camera-flash timings for the field scene (`src/contest.c:127`) depend on rank.
 

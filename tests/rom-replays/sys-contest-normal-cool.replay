@@ -156,10 +156,12 @@ until state contest.acting {"turn":2,"choosing":true} 9000
 until state contest.acting {"turn":3,"choosing":true} 9000
 +1 tap move:1
 +8 tap judge:1
-# The results (the table before the announcements), then the judging, the three rounds' columns and the winner
+# The results: the MC in the hall, then on the board the categories, the three rounds (each message, then the bars), the
+# places and the winner. A message has up to four pages; a press after its last one does nothing.
 until state contest.placement 0 9000
-+2 screenshot contest-results
-+2 press a
+until state app.message.waiting true 60
++30 screenshot contest-hall
++0 press a
 +1 release a
 +2 press a
 +1 release a
@@ -167,7 +169,8 @@ until state contest.placement 0 9000
 +1 release a
 +2 press a
 +1 release a
-+2 press a
+until state app.message.waiting true 120
++0 press a
 +1 release a
 +2 press a
 +1 release a
@@ -175,7 +178,8 @@ until state contest.placement 0 9000
 +1 release a
 +2 press a
 +1 release a
-+2 press a
+until state app.message.waiting true 120
++0 press a
 +1 release a
 +2 press a
 +1 release a
@@ -183,7 +187,43 @@ until state contest.placement 0 9000
 +1 release a
 +2 press a
 +1 release a
-until app none 600
+until state app.message.waiting true 600
++0 press a
++1 release a
++2 press a
++1 release a
++2 press a
++1 release a
++2 press a
++1 release a
+# The dance bars grow; Staravia is No. 4, on the last row
+until state app.results.rows[3].bars[1].length 12 300
++0 screenshot contest-bars
+until state app.message.waiting true 600
++0 press a
++1 release a
++2 press a
++1 release a
++2 press a
++1 release a
++2 press a
++1 release a
+until state app.results.rows[3].place 0 900
++2 screenshot contest-places
+until state app.message.waiting true 60
++0 press a
++1 release a
++2 press a
++1 release a
++2 press a
++1 release a
++2 press a
++1 release a
+until state app.results.winner.x 128 120
++30 screenshot contest-winner
+until state app.results.fade.color "white" 300
++45 screenshot contest-fade
+until app none 900
 advance text 9000
 until idle 9000
 +0 assert state player.zone "platinum:MAP_HEADER_CONTEST_HALL_LOBBY"

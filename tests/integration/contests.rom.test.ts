@@ -40,6 +40,19 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Super Contests (OPENSINNOH_NDS
     expect((pack.registries.texts as { id: string }[]).some((x) => x.id === 'platinum:Lantern_Contest_Placeholder')).toBe(true);
   });
 
+  it('imports the results\' art, sounds and lines (contest_bg and contest_obj, ov17_02250744.c)', () => {
+    const { registries } = romSlice().pack;
+    const sheets = new Map((registries.ui2d as { id: string; cells: { w: number; h: number }[] }[]).map((x) => [x.id, x.cells]));
+    const cells = (name: string) => sheets.get(`platinum:ui2d/contest/${name}`)!;
+    for (const name of ['judging_stage', 'results_audience', 'results_board']) expect(cells(name).map((c) => [c.w, c.h]), name).toEqual([[256, 192]]);
+    expect(cells('results_band').map((c) => [c.w, c.h])).toEqual([[256, 96]]);
+    // Two lights, a marker per place, a piece of bar per round and px (and one empty), nine kinds of confetti.
+    expect(['lights', 'places', 'bars', 'confetti'].map((n) => cells(`results_${n}`).length)).toEqual([2, 4, 49, 9]);
+    const ids = (kind: 'sequences' | 'texts') => new Set((registries[kind] as { id: string }[]).map((x) => x.id));
+    for (const n of ['CON_TEST', 'CO_KEKKA', 'CO_FANFA', 'SE_DP_CON_007', 'SE_DP_KATI', 'SE_DP_CON_033', 'SE_PL_CON_034', 'SE_DP_CON_032', 'SE_DP_DECIDE']) expect(ids('sequences').has(`platinum:SEQ_${n}`), n).toBe(true);
+    expect(ids('texts').has('platinum:ContestResults_Text_AnnounceIndividualCategories')).toBe(true);
+  });
+
   it('every rank and type has rivals enough, before and after the post-game, and practice ones at Normal', () => {
     const c = (romSlice().pack.registries.newGame as unknown as NewGame[])[0]!.contests!;
     for (let rank = 0; rank < 4; rank++) {
