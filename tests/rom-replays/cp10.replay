@@ -340,6 +340,15 @@ until app mart
 +1 release a
 +1 press a
 +1 release a
+# and a Full Heal: Ace Trainer Ernest's Probopass knows Thunder Wave
++1 tap row:10
++1 tap ok
++1 tap yes
++1 assert state bag.medicine[item="platinum:ITEM_FULL_HEAL"].count 1
++1 press a
++1 release a
++1 press a
++1 release a
 +1 press b
 +1 release b
 +1 press b
@@ -663,7 +672,7 @@ until position 522 535 600
 +0 release down
 until idle
 +8 release select
-# Black Belt Adam looks east over the bridge's foot (row 540)
+# Black Belt Adam looks east over the bridge's foot (row 540): a Hyper Potion and the Full Heal first
 until idle
 +1 press x
 +1 release x
@@ -672,6 +681,13 @@ until app start-menu
 +1 assert app bag
 +1 tap pocket:1
 +1 tap row:0
++1 tap menu:0
++1 assert app party
++1 tap slot:0
++1 press a
++1 release a
++1 assert app bag
++1 tap row:1
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
