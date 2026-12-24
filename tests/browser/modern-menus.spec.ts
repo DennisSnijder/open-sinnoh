@@ -194,6 +194,9 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
     const s = window.openSinnohApp!.game.state;
     while (s.party.length < 6) s.party.push(structuredClone(s.party[s.party.length % 3]!));
     s.party[1]!.nickname = 'WWWWWWWWWW';
+    const orb = [...window.openSinnohApp!.game.registries.items.values()][0]!;
+    s.party[0]!.heldItem = orb.id;
+    orb.name = 'DeepSeaScale';
     s.pokedex.obtained = true;
     s.pokedex.seen.push('fixture:SPECIES_EMBERKIT' as never, 'fixture:SPECIES_SKYLET' as never);
     s.pokedex.caught.push('fixture:SPECIES_SKYLET' as never);
@@ -249,6 +252,14 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
   if (touch) {
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(root.locator('.mm-page.more-down')).toHaveCount(1);
+    // The narrowest phone keeps a long item name whole.
+    await page.setViewportSize({ width: 360, height: 640 });
+    await settle(page);
+    expect(await root.locator('.mm-helditem dd').evaluate((dd) => {
+      const text = document.createRange();
+      text.selectNodeContents(dd);
+      return { name: dd.textContent, lines: new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size };
+    })).toEqual({ name: 'DeepSeaScale', lines: 1 });
   }
   await close(page, touch);
   await open(page, 'bag', touch);
