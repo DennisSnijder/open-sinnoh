@@ -2,7 +2,8 @@
  * The message box and YES/NO window the menu apps share (decomp Window_DrawMessageBox… with a printer that
  * waits for A/B, and Menu_MakeYesNoChoice). Messages appear whole (the DS prints them); a waiting one
  * takes A or B (or a tap on the box, `next`), page by page, then runs its continuation. A question shows
- * its text with YES/NO; B answers no.
+ * its text with YES/NO; B answers no. A page with a cue plays its sound when it shows and takes no press until the
+ * sound is over (the texts' `{wait N}` codes, the DS printers' sound callbacks): its screen calls `tick` every tick.
  */
 import type { Button } from '@opensinnoh/core';
 import type { AppMessage, AppYesNo } from '@opensinnoh/contracts';
@@ -10,8 +11,21 @@ import type { Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
 
+/** A sound a page starts, and whether it still plays (asked once a tick). */
+export interface Cue {
+  start(): void;
+  busy(): boolean;
+}
+export type Page = string | { text: string; cue: Cue };
+const textOf = (p: Page): string => (typeof p === 'string' ? p : p.text);
+
+/** `pages` with the cue on the first one. */
+export const cued = (pages: string[], cue: Cue): Page[] => [{ text: pages[0]!, cue }, ...pages.slice(1)];
+
 export class Dialog {
-  private msg: { pages: string[]; page: number; then: () => Step; quiet: boolean } | null = null;
+  /** The shown page's sound, while it holds the page. */
+  private hold: Cue | null = null;
+  private msg: { pages: Page[]; page: number; then: () => Step; quiet: boolean } | null = null;
   private ask: { text: string; cursor: 0 | 1; then: (yes: boolean) => Step } | null = null;
 
   constructor(
@@ -21,17 +35,28 @@ export class Dialog {
   ) {}
 
   /** Shows pages that wait for A/B, then runs `then`; `quiet`: the presses play no sound (the party's item messages). */
-  say(pages: string[], then: () => Step = () => undefined, quiet = false): Step {
+  say(pages: Page[], then: () => Step = () => undefined, quiet = false): Step {
     if (!pages.length) throw new Error('dialog: a message without pages');
     this.ask = null;
     this.msg = { pages, page: 0, then, quiet };
+    this.show();
     return;
   }
 
+  private show(): void {
+    const page = this.msg!.pages[this.msg!.page]!;
+    this.hold = typeof page === 'string' ? null : page.cue;
+    this.hold?.start();
+  }
+
+  tick(): void {
+    if (this.hold && !this.hold.busy()) this.hold = null;
+  }
+
   /** Shows `pages` (all but the last wait) and then the last one with YES/NO, the cursor on `cursor` (0 YES, 1 NO). */
-  confirm(pages: string[], then: (yes: boolean) => Step, cursor: 0 | 1 = 0): Step {
-    const last = pages.at(-1);
-    if (last === undefined) throw new Error('dialog: a question without text');
+  confirm(pages: Page[], then: (yes: boolean) => Step, cursor: 0 | 1 = 0): Step {
+    if (!pages.length) throw new Error('dialog: a question without text');
+    const last = textOf(pages.at(-1)!);
     const question = (): Step => {
       this.ask = { text: last, cursor, then };
       return;
@@ -45,7 +70,7 @@ export class Dialog {
   }
 
   message(): AppMessage | null {
-    if (this.msg) return { text: this.msg.pages[this.msg.page]!, waiting: true };
+    if (this.msg) return { text: textOf(this.msg.pages[this.msg.page]!), waiting: !this.hold };
     if (this.ask) return { text: this.ask.text, waiting: false };
     return null;
   }
@@ -57,12 +82,14 @@ export class Dialog {
   /** Takes the input while a message or question is up. */
   input(i: Input): Step {
     if (this.msg) {
+      if (this.hold) return;
       const advance = 'tap' in i ? i.tap === 'next' || i.tap === 'back' : i.button === 'a' || i.button === 'b';
       if (!advance) return;
       const m = this.msg;
       if (!m.quiet) this.sound(1500);
       if (m.page + 1 < m.pages.length) {
         m.page++;
+        this.show();
         return;
       }
       this.msg = null;

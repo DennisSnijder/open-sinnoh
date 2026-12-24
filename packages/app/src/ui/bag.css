@@ -21,6 +21,7 @@
 
 /* Pockets: the icon tabs on the selector bar (icons 3 px down, as blitted), the name in its field. */
 .ui-layer[data-mode] .bag-board .pocket-tab { display: grid; justify-items: center; align-content: start; padding: calc(var(--unit) * 3) 0 0; min-height: 0; background: none; box-shadow: none; }
+.ui-layer[data-mode] .bag-board .pocket-tab.on { box-shadow: none; }
 .ui-layer[data-mode] .bag-board .pocket-tab:not(:has(canvas))::before { content: ''; width: calc(var(--unit) * 8); height: calc(var(--unit) * 8); margin-top: var(--unit); background: #737b94; }
 .ui-layer[data-mode] .bag-board .pocket-tab.on:not(:has(canvas))::before { background: #f8f8f8; }
 .ui-layer[data-mode] .bag-board .pocket-arrow.rom::before { display: none; }
@@ -39,6 +40,11 @@
 
 .ui-layer[data-mode] .bag-board .item-panel-text { display: block; }
 .ui-layer[data-mode] .bag-board .bag-item-icon { display: grid; place-items: center; pointer-events: none; }
+.ui-layer[data-mode] .bag-board button.bag-item-icon { pointer-events: auto; padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; }
+/* The bar between two rows where a moved item goes (BAG_SPRITE_MOVING_ITEM_POS_BAR). */
+.ui-layer[data-mode] .bag-board .item-list [data-nav].is-cursor:has(> .move-bar) { background: none; box-shadow: none; }
+.ui-layer[data-mode] .bag-board .item-list [data-nav].is-cursor:has(> .move-bar)::before { display: none; }
+.ui-layer[data-mode] .bag-board .move-bar { height: calc(var(--unit) * 2); translate: 0 calc(var(--unit) * -1); background: #d03830; pointer-events: none; }
 
 /* The DS windows: rows of 16 px, the frame at the tile around them. */
 .ui-layer[data-mode] .bag-board .app-menu { min-width: 0; max-height: none; overflow: visible; }

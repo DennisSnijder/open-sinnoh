@@ -163,6 +163,11 @@
 }
 .is-moving { outline: 2px dashed var(--os-accent); outline-offset: -4px; }
 .mm-bagrow { grid-template-columns: 24px 32px minmax(0, 1fr) auto auto; min-height: 44px; padding-block: 2px; }
+/* Where a moved item would go: a line before the row, or after the last; the moved row alone looks chosen. */
+.mm .mm-bagrow:is(.mm-drop, .mm-drop-end).is-cursor:not(.is-selected) { background: none; }
+.mm .mm-bagrow:is(.mm-drop, .mm-drop-end):not(.is-selected) > .cur { visibility: hidden; }
+.mm .mm-bagrow.mm-drop.is-cursor { box-shadow: inset 0 4px 0 var(--os-accent); }
+.mm .mm-bagrow.mm-drop-end.is-cursor { box-shadow: inset 0 -4px 0 var(--os-accent); }
 .mm-action { grid-template-columns: 24px minmax(0, 1fr) auto; min-height: 36px; padding-block: 0; }
 :is([data-density='touch'], [data-layout='side'], [data-layout='phone']) .mm-action { min-height: 44px; }
 .mm-factmoves { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -208,7 +213,7 @@
 .mm-sum[data-layout='desk'] .mm-monsteps { grid-area: 2 / 1; }
 .mm-ball, .mm-type { display: inline-flex; flex: none; }
 .mm-type canvas { display: block; }
-.mm .mm-type.os-chip { --c: var(--os-face-alt); --t: var(--os-ink); }
+.mm .mm-type.os-chip, .mm-pokerus { --c: var(--os-face-alt); --t: var(--os-ink); }
 .mm-sum .mm-left { grid-template-rows: minmax(0, 1fr); gap: 8px; }
 .mm-sum .mm-left:has(> .mm-prompt-line) { grid-template-rows: auto minmax(0, 1fr); }
 .mm-sum .mm-left:has(> .mm-pager) { grid-template-rows: auto minmax(0, 1fr); padding: 8px 12px 0; }

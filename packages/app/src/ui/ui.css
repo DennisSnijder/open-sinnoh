@@ -133,7 +133,9 @@
 .start-list.rom .start-entry.is-cursor::before { display: none; }
 .start-list.rom .start-icon, .start-list.rom .start-cursor { position: absolute; top: calc(50% - var(--dot) * 16); line-height: 0; pointer-events: none; }
 .start-list.rom .start-icon { left: calc(var(--dot) * -2); }
-.start-list.rom .start-cursor { left: calc(var(--dot) * -4); }
+.start-list.rom .start-cursor { left: calc(var(--dot) * -4); right: calc(var(--dot) * -4); display: flex; }
+.start-cursor-middle { flex: 1; min-width: 0; }
+.start-cursor canvas { image-rendering: pixelated; }
 .start-list.rom .start-entry .px { position: relative; }
 .ui-layer[data-mode='compact'] .ui-window.ui-enter { animation-name: ui-in; }
 

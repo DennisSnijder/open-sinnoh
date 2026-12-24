@@ -298,9 +298,10 @@ describe('hatching (Egg_CreateHatchedMon)', () => {
   it('keeps PID, IVs, moves and OT; friendship 120; met moves to the egg', () => {
     const egg = createEgg(dex, scripted([0xabcdef01, 0x7fff, 0x3c00]), { species: t('SPECIES_PICHU'), trainer: { otId: 3, otName: 'ME', otGender: 'female' }, ball: t('ITEM_POKE_BALL'), met: { zone: t('ZONE_A'), level: 0, date: '2026-01-01' } });
     egg.friendship = 0;
+    egg.markings = 0b101;
     const ivs = { ...egg.ivs };
     hatchEgg(dex, egg, { ball: t('ITEM_POKE_BALL'), zone: t('ZONE_B'), date: '2026-01-02' });
-    expect(egg).toMatchObject({ isEgg: false, species: t('SPECIES_PICHU'), pid: 0xabcdef01, ivs, level: 1, friendship: 120, otId: 3, otName: 'ME', nickname: null });
+    expect(egg).toMatchObject({ isEgg: false, species: t('SPECIES_PICHU'), pid: 0xabcdef01, ivs, level: 1, friendship: 120, otId: 3, otName: 'ME', nickname: null, markings: 0b101 });
     expect(egg.met).toEqual({ zone: t('ZONE_B'), level: 0, date: '2026-01-02', egg: { zone: t('ZONE_A'), date: '2026-01-01' } });
     expect(egg.hp).toBe(egg.stats.hp);
   });

@@ -350,12 +350,12 @@ export interface BattlerView {
    * twice its value in px each way: Forecast's and Flower Gift's form change); absent, none.
    */
   mosaic?: number;
-  /** 0.70.0. The picture moves as it enters (packages/battle `PokemonAnimPlayer`); absent at rest. */
+  /** 0.71.0. The picture moves as it enters (packages/battle `PokemonAnimPlayer`); absent at rest. */
   entrance?: PokemonEntranceView;
 }
 
 /**
- * 0.70.0. A Pokémon's picture while its entrance animation plays (decomp pokemon_anim.c, TickPokemonSpriteAnim): which of
+ * 0.71.0. A Pokémon's picture while its entrance animation plays (decomp pokemon_anim.c, TickPokemonSpriteAnim): which of
  * its two frames, and the whole picture's offset (DS px), scale (1 = 100 %) and turn (turns, clockwise, about `pivotX` px
  * right of the centre; scales are about the centre) and its palette blend toward `color` (BGR555), `amount` 0–16.
  */
@@ -371,7 +371,7 @@ export interface PokemonEntranceView {
 }
 
 /**
- * 0.70.0. One side's row of Poké Balls for its party (decomp party_gauge.c; packages/battle `PartyGauge`): the arrow and
+ * 0.71.0. One side's row of Poké Balls for its party (decomp party_gauge.c; packages/battle `PartyGauge`): the arrow and
  * the balls as cells of the `ui2d/battle/party_gauge` sheet's animations, `tick` ticks into them, at DS (x, y), in draw
  * order, all at weight `alpha` 0–1.
  */
@@ -423,7 +423,7 @@ export interface BattleView {
   partnerTrainer?: { class: Id; dx: number; throwTick: number | null } | null;
   /** 0.25.0: by battler id (two in singles, up to four); a slot nobody stands in is left out. */
   battlers: BattlerView[];
-  /** 0.70.0. The party gauges on screen, over the healthboxes; absent when none are. */
+  /** 0.71.0. The party gauges on screen, over the healthboxes; absent when none are. */
   partyGauges?: PartyGaugeView[];
   /** The textbox: the message so far (lines joined by \n) and whether it is complete. */
   message: { text: string; done: boolean } | null;
@@ -489,7 +489,7 @@ export interface AnimView {
   overlay: { sheet: Id; dx: number; dy: number; alpha: number; mask: number } | null;
   /** 0.45.0. A battler's picture copied into BG2 (LoadPokemonSpriteIntoBg), or absent. */
   bgMon?: AnimBgMonView;
-  /** 0.70.0. The shadows under the foes are not drawn (MOVE_FLAG_HIDES_SHADOWS, `AnimDeps.hideShadows`). */
+  /** 0.71.0. The shadows under the foes are not drawn (MOVE_FLAG_HIDES_SHADOWS, `AnimDeps.hideShadows`). */
   hideShadows?: true;
 }
 
@@ -589,7 +589,7 @@ export interface AnimSpriteView {
   fade: { color: number; amount: number } | null;
   /** 0.45.0. `pokemon`: the picture the copy shows when it is not its battler's own (copied after a StartBattlerSlideIn). */
   picture?: AnimPicture;
-  /** 0.70.0. `pokemon`: it stands beside its battler (Role Play); a view too narrow on that side may show it on the other. */
+  /** 0.71.0. `pokemon`: it stands beside its battler (Role Play); a view too narrow on that side may show it on the other. */
   beside?: true;
   /** 0.45.0. OBJ mosaic (G2_SetOBJMosaicSize): blocks of this many px, sampled at their top-left; absent or 1, none. */
   mosaic?: number;

@@ -625,6 +625,7 @@ export type AppView =
   | ItemWheelView
   | PoffinCookingView
   | PoffinCaseView
+  | BerryTagView
   | PoffinFeedView
   | import('./underground.ts').MiningView
   | import('./underground.ts').UndergroundMenuView
@@ -769,7 +770,7 @@ export interface BagView {
   app: 'bag';
   /**
    * 0.29.0 `pick`: a script's `bag-pick` (one pocket; A on an item picks it). 0.31.0 `poffin`: the cooking's berry
-   * (BAG_MODE_POFFIN_SINGLEPLAYER: A opens CONFIRM / CANCEL; CHECK TAG, the berry tag app, is left out).
+   * (BAG_MODE_POFFIN_SINGLEPLAYER: A opens CONFIRM / CHECK TAG / CANCEL).
    */
   mode: 'field' | 'give' | 'battle' | 'pick' | 'poffin';
   title: string;
@@ -792,6 +793,13 @@ export interface BagView {
   /** TOSS: how many. */
   quantity: { count: string } | null;
   yesNo: AppYesNo | null;
+  /**
+   * 0.70.0. Whether the item under the cursor can be moved within its pocket (SELECT, or the tap `move`: the field bag,
+   * not the sorted pockets nor CLOSE BAG), and the row being moved: `cursor` is then the row it goes before (the row
+   * count: the end) and `message` asks where. A row's tap puts it in that row's place, `move` where the cursor is.
+   */
+  canMove?: boolean;
+  moving?: number;
   /** 0.31.0. The `poffin` mode's window (decomp BagUI_DrawPoffinCountMsgBox): "POFFIN CASE" and the Poffins held. */
   poffins?: AppField;
 }
@@ -828,6 +836,11 @@ export interface SummaryView {
     item: AppField;
     ball: Id;
     status: PartySlotView['status'];
+    /** 0.70.0. Decomp SUMMARY_POKERUS_*: infected shows in the status icon's place while there is no status, cured beside the picture. */
+    pokerus: 'none' | 'infected' | 'cured';
+    /** 0.70.0. The box markings (`Pokemon.markings`), and the original Trainer's gender (the colour of the name). */
+    markings: number;
+    otGender: 'male' | 'female';
   };
   /**
    * INFO: Pokédex no., name, type, OT, ID no., exp, to next level; the exp bar fill (0–1). 0.32.1 `rename`: the
@@ -957,6 +970,26 @@ export interface PoffinCaseView {
   menu: AppMenu | null;
   message: AppMessage | null;
   yesNo: AppYesNo | null;
+}
+
+/**
+ * 0.70.0. A berry's tag (decomp applications/berry_tag.c), over the Bag: `berry` its number (0 Cheri), as printed in
+ * `number` ("01"); `size` and `firmness` null in packs without them; the flavours spicy, dry, sweet, bitter, sour.
+ * Taps: `up`, `down` (the pocket's previous and next berry), `back`.
+ */
+export interface BerryTagView {
+  app: 'berry-tag';
+  title: string;
+  berry: number;
+  item: Id;
+  number: string;
+  name: string;
+  description: string;
+  size: AppField | null;
+  firmness: AppField | null;
+  flavors: { label: string; value: number }[];
+  previous: boolean;
+  next: boolean;
 }
 
 /**

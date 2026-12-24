@@ -105,73 +105,207 @@ const FRIEND_AT: Point[] = [
   { x: 48, y: 44 }, { x: 176, y: 44 }, { x: 48, y: 92 }, { x: 176, y: 92 }, { x: 48, y: 140 }, { x: 176, y: 140 },
 ];
 
+type FriendAction = 'wander' | 'gather' | 'run' | 'like' | 'dislike' | 'jump';
+interface Friend {
+  mon: Pokemon;
+  kind: 'hate' | 'neutral' | 'like';
+  intensity: number;
+  x: number;
+  y: number;
+  /** Pixels per tick. */
+  vx: number;
+  vy: number;
+  action: FriendAction;
+  /** Ticks after a bump in which it only drifts (collisionCooldown). */
+  cooldown: number;
+  /** Pushed away while it stood still (bumpedFromRest). */
+  nudged: boolean;
+  /** The jump's progress in degrees. */
+  jump: number;
+  right: boolean;
+}
+/** Where an icon's centre can go, and how near two centres come (graphics.c LEFT_EDGE …, ICON_RADIUS × 2). */
+const FRIEND_EDGE = { left: -10, right: 217, top: -22, bottom: 183 } as const;
+const FRIEND_APART = 32;
+/** speedFactor by intensity, in px per tick. */
+const FRIEND_SPEED = [1, 1.5, 1.75, 2];
+/** LimitIconSpeed(768, 96): past 3 px per tick it slows by 4% a tick. */
+const FRIEND_MAX_SPEED = 3;
+const FRIEND_COOLDOWN = 20;
+/** The push of a standing icon: 0.1 px per time step, 16 to a tick. */
+const FRIEND_NUDGE = 1.6;
+/** One fx32 of a time step: less of a tick than this is none. */
+const FRIEND_TICK_END = 1 / 0x10000;
+/** Ticks a tap may last, and the gap before the second, for a double tap. */
+const DOUBLE_TAP = 6;
+
+/** A bump between two icons (UpdateIconPositions' TWO_ICON_COLLISION): beside one that shows it likes you, only the other gives way; else they bounce. */
+function bump(a: Friend, b: Friend): void {
+  const giveWay = (still: Friend, other: Friend) => {
+    if ((other.vx === 0 && other.vy === 0) || other.nudged) {
+      const [dx, dy] = [other.x - still.x, other.y - still.y];
+      const d = Math.hypot(dx, dy);
+      other.vx = (dx / d) * FRIEND_NUDGE;
+      other.vy = (dy / d) * FRIEND_NUDGE;
+      other.nudged = true;
+    } else {
+      other.vx = -other.vx;
+      other.vy = -other.vy;
+    }
+    other.cooldown = FRIEND_COOLDOWN;
+  };
+  if (a.action === 'like') return giveWay(a, b);
+  if (b.action === 'like') return giveWay(b, a);
+  const d = Math.hypot(a.x - b.x, a.y - b.y);
+  const [nx, ny] = [(a.x - b.x) / d, (a.y - b.y) / d];
+  const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+  a.vx -= closing * nx;
+  a.vy -= closing * ny;
+  b.vx += closing * nx;
+  b.vy += closing * ny;
+  for (const m of [a, b]) Object.assign(m, { cooldown: FRIEND_COOLDOWN, nudged: false });
+}
+
 /**
- * Decomp friendship checker: the party wanders; a mon near a held touch comes closer (or runs away when it
- * dislikes the player) and shows hearts by its friendship; a double tap on empty space makes all jump. The
- * decomp's collision response between icons is left out (logged).
+ * Decomp UpdateIconPositions: one tick of drifting, stopped at the first hit (an edge, or two icons coming nearer than
+ * 32 px), which turns them, and on with the rest of the tick. Icons that overlap and still close in hold everyone.
+ */
+function drift(mons: Friend[]): void {
+  for (let left = 1; ; ) {
+    let used = left;
+    let hit: (() => void) | null = null;
+    const at = (time: number, then: () => void) => {
+      if (time < used) {
+        used = time;
+        hit = then;
+      }
+    };
+    const plan = mons.map((m) => ({ x: m.x + m.vx * left, y: m.y + m.vy * left }));
+    mons.forEach((m, i) => {
+      const { x, y } = plan[i]!;
+      const turnX = () => Object.assign(m, { vx: -m.vx, nudged: false });
+      const turnY = () => Object.assign(m, { vy: -m.vy, nudged: false });
+      if (x < FRIEND_EDGE.left && m.vx) at(left - (x - FRIEND_EDGE.left) / m.vx, turnX);
+      if (x > FRIEND_EDGE.right && m.vx) at(left - (x - FRIEND_EDGE.right) / m.vx, turnX);
+      if (y < FRIEND_EDGE.top && m.vy) at(left - (y - FRIEND_EDGE.top) / m.vy, turnY);
+      if (y > FRIEND_EDGE.bottom && m.vy) at(left - (y - FRIEND_EDGE.bottom) / m.vy, turnY);
+    });
+    mons.forEach((b, j) => {
+      mons.slice(0, j).forEach((a, i) => {
+        const [dx, dy] = [plan[i]!.x - plan[j]!.x, plan[i]!.y - plan[j]!.y];
+        const d = Math.hypot(dx, dy);
+        const closing = d > 0 ? ((a.vx - b.vx) * dx + (a.vy - b.vy) * dy) / d : 0;
+        if (d < FRIEND_APART && closing < 0) at(left + (FRIEND_APART - d) / closing, () => bump(a, b));
+      });
+    });
+    if (used < FRIEND_TICK_END) return;
+    for (const m of mons) {
+      m.x += m.vx * used;
+      m.y += m.vy * used;
+    }
+    if (!hit) return;
+    (hit as () => void)();
+    left -= used;
+  }
+}
+
+/**
+ * Decomp friendship checker: the party wanders; a held touch calls those near it (or drives them away when they dislike
+ * the player), and one under the touch shows hearts by its friendship; the icons bump into each other and the edges; a
+ * double tap on empty space makes all jump.
  */
 export function friendshipChecker(ctx: AppCtx): PoketchApp {
-  const rng = () => (ctx.deps.rng() >>> 0) / 0x100000000;
+  const roll = () => ((ctx.deps.rng() >>> 0) % 64) - 32;
+  /** SetRandomVelocity: 1 px per tick some way. */
   const randomVelocity = () => {
-    const a = rng() * Math.PI * 2;
-    return { vx: Math.cos(a), vy: Math.sin(a) };
+    const [x, y] = [roll(), roll()];
+    const d = Math.hypot(x, y) || 1;
+    return { vx: x / d, vy: y / d };
   };
-  const mons = ctx.deps.state.party
+  const mons: Friend[] = ctx.deps.state.party
     .filter((m) => !m.isEgg)
-    .map((m, i) => ({ mon: m, ...FRIEND_AT[i]!, ...randomVelocity(), ...friendshipMood(m.friendship), action: 'wander' as 'wander' | 'gather' | 'run' | 'like' | 'dislike', jump: 0 }));
-  ctx.deps.log.stub('poketch:friendship-collisions', 'the friendship checker icons do not collide with each other');
+    .map((mon, i) => {
+      const v = randomVelocity();
+      return { mon, ...friendshipMood(mon.friendship), ...FRIEND_AT[i]!, ...v, action: 'wander', cooldown: 0, nudged: false, jump: 0, right: v.vx > 0 };
+    });
   let t = 0;
   let touched = -1;
-  let tap: { state: 'idle' | 'first' | 'released'; since: number } = { state: 'idle', since: 0 };
+  /** enum TapState, with the ticks in it. */
+  let tap: { state: 'idle' | 'first' | 'long' | 'released' | 'jumping'; ticks: number } = { state: 'idle', ticks: 0 };
+  let tappedMon = false;
+  const setTap = (state: (typeof tap)['state']) => (tap = { state, ticks: 0 });
+  /** The double tap, state by state (sTapStateHandlers). */
+  const stepTap = (held: boolean, tapped: boolean, onMon: boolean) => {
+    if (tap.state === 'idle') {
+      if (!tapped) return;
+      tappedMon = onMon;
+      setTap('first');
+    } else if (tap.state === 'first') {
+      if (!held) setTap(tappedMon ? 'idle' : 'released');
+      else if (++tap.ticks > DOUBLE_TAP) setTap('long');
+    } else if (tap.state === 'long') {
+      if (!held) setTap('idle');
+    } else if (tap.state === 'released') {
+      if (!tapped) {
+        if (++tap.ticks > DOUBLE_TAP) setTap('idle');
+      } else if (onMon) {
+        tappedMon = true;
+        setTap('first');
+      } else {
+        for (const m of mons) Object.assign(m, { action: 'jump', jump: 0, cooldown: 0, vx: 0, vy: 0 });
+        ctx.se(SE.POKETCH_010);
+        setTap('jumping');
+      }
+    } else if (mons.every((m) => m.action !== 'jump')) setTap('idle');
+  };
+  /** The handlers of enum IconActions; `h` = the touch, `on` = the icon under it. */
+  const act = (m: Friend, i: number, h: Point | null, on: number) => {
+    if (m.action === 'jump') {
+      m.jump = Math.min(180, m.jump + 8);
+      if (m.jump === 180) Object.assign(m, randomVelocity(), { action: 'wander' });
+      return;
+    }
+    const d = h ? Math.hypot(h.x - m.x, h.y - m.y) : Infinity;
+    const hate = m.kind === 'hate';
+    if (m.action === 'wander') {
+      const speed = Math.hypot(m.vx, m.vy);
+      if (!h) {
+        if (speed > FRIEND_MAX_SPEED) Object.assign(m, { vx: m.vx * 0.96, vy: m.vy * 0.96 });
+        return;
+      }
+      if (on === i && d < 8) m.action = hate ? 'dislike' : 'like';
+      if (on >= 0 || d >= 48) return;
+      m.action = hate ? 'run' : 'gather';
+    }
+    if (d >= 64) {
+      if (m.action === 'dislike' && !h && !m.vx && !m.vy) Object.assign(m, randomVelocity());
+      m.action = 'wander';
+    } else if (m.action === 'like' || m.action === 'dislike') {
+      if (d < 8) Object.assign(m, { vx: 0, vy: 0 });
+      else m.action = hate ? 'run' : 'gather';
+    } else if (m.action === 'run' || on < 0 || on === i) {
+      if (m.action === 'gather' && d < 8) m.action = 'like';
+      else {
+        const k = ((m.action === 'gather' ? 1 : -1) * FRIEND_SPEED[m.intensity]!) / (d || 1);
+        Object.assign(m, { vx: (h!.x - m.x) * k, vy: (h!.y - m.y) * k });
+      }
+    }
+  };
   return {
     step(tick) {
       t++;
       const h = tick.touch.held && insideLcd(tick.touch.held) ? { x: tick.touch.held.x, y: tick.touch.held.y - 8 } : null;
-      const onIcon = h ? mons.findIndex((m) => (h.x - m.x) ** 2 + (h.y - m.y) ** 2 < 256) : -1;
-      if (onIcon >= 0 && onIcon !== touched) ctx.cry(mons[onIcon]!.mon.species, mons[onIcon]!.mon.form);
-      touched = onIcon;
-      // The double tap on empty space.
-      if (tick.touch.tapped && h) {
-        if (tap.state === 'released' && onIcon < 0 && t - tap.since <= 7) {
-          for (const m of mons) m.jump = 8;
-          ctx.se(SE.POKETCH_010);
-          tap = { state: 'idle', since: t };
-        } else tap = { state: 'first', since: t };
-      } else if (tap.state === 'first' && !tick.touch.held) tap = onIcon < 0 && t - tap.since <= 6 ? { state: 'released', since: t } : { state: 'idle', since: t };
-      else if (tap.state === 'released' && t - tap.since > 7) tap = { state: 'idle', since: t };
+      const on = h ? mons.findIndex((m) => (h.x - m.x) ** 2 + (h.y - m.y) ** 2 < 256) : -1;
+      if (on >= 0 && on !== touched) ctx.cry(mons[on]!.mon.species, mons[on]!.mon.form);
+      touched = on;
+      stepTap(h !== null, h !== null && tick.touch.tapped, on >= 0);
       for (const [i, m] of mons.entries()) {
-        if (m.jump) {
-          m.jump += 8;
-          if (m.jump >= 180) {
-            m.jump = 0;
-            Object.assign(m, randomVelocity(), { action: 'wander' });
-          }
-          continue;
-        }
-        const d = h ? Math.hypot(h.x - m.x, h.y - m.y) : Infinity;
-        const hate = m.kind === 'hate';
-        if (h && d < 8 && (onIcon === i || m.action !== 'wander')) m.action = hate ? 'dislike' : 'like';
-        else if (h && d < (m.action === 'wander' ? 48 : 64) && onIcon < 0) m.action = hate ? 'run' : 'gather';
-        else if (m.action !== 'wander') {
-          if (m.vx === 0 && m.vy === 0) Object.assign(m, randomVelocity());
-          m.action = 'wander';
-        }
-        if ((m.action === 'gather' || m.action === 'run') && h) {
-          const speed = [100, 150, 175, 200][m.intensity]! / 100;
-          const k = (m.action === 'gather' ? speed : -speed) / Math.max(1, d);
-          m.vx = (h.x - m.x) * k;
-          m.vy = (h.y - m.y) * k;
-        } else if (m.action === 'like' || m.action === 'dislike') {
-          m.vx = 0;
-          m.vy = 0;
-        }
-        m.x += m.vx;
-        m.y += m.vy;
-        if (m.x < -10 || m.x > 217) m.vx = -m.vx;
-        if (m.y < -22 || m.y > 183) m.vy = -m.vy;
-        m.x = Math.min(217, Math.max(-10, m.x));
-        m.y = Math.min(183, Math.max(-22, m.y));
+        if (m.cooldown) m.cooldown--;
+        else act(m, i, h, on);
       }
+      if (tap.state === 'jumping') return;
+      drift(mons);
+      for (const m of mons) if (m.action !== 'like' && m.action !== 'dislike') m.right = m.vx > 0;
     },
     view() {
       const l = layers();
@@ -179,9 +313,10 @@ export function friendshipChecker(ctx: AppCtx): PoketchApp {
       for (const m of mons) {
         const x = Math.round(m.x);
         const y = Math.round(m.y);
-        const lift = m.jump ? Math.round(20 * Math.sin((m.jump * Math.PI) / 180)) : 0;
-        if (m.jump && m.jump <= 140) l.sprites.push({ sheet: 'poketch/friendship_checker', anim: { seq: 3, t: 0 }, x, y: y + 8 });
-        l.icons.push(icon(m.mon, x, y - lift, { frame: wiggle(t), hFlip: m.vx > 0 }));
+        const jumping = m.action === 'jump';
+        const lift = jumping ? Math.round(20 * Math.sin((m.jump * Math.PI) / 180)) : 0;
+        if (jumping && m.jump <= 140) l.sprites.push({ sheet: 'poketch/friendship_checker', anim: { seq: 3, t: 0 }, x, y: y + 8 });
+        l.icons.push(icon(m.mon, x, y - lift, { frame: wiggle(t), hFlip: m.right }));
         if (m.action === 'like' && m.kind === 'like') l.sprites.push({ sheet: 'poketch/friendship_checker', anim: { seq: m.intensity - 1, t }, x, y: y + 8 });
       }
       l.info = { moods: mons.map((m) => `${m.kind}${m.intensity}`), actions: mons.map((m) => m.action) };

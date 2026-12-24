@@ -11,7 +11,7 @@ import { startMenuScale, type Layout } from '../layout.ts';
 import { controls } from '../input.ts';
 import { drawApp, type DrawContext } from './apps.ts';
 import { dexInput } from './dex.ts';
-import { Art } from './art.ts';
+import { Art, runOn } from './art.ts';
 import { el } from './core.ts';
 import { focusKey, focusTarget, isolatePrompt, menuKey, restoreMenuFocus, scrollToCursor } from './focus.ts';
 import { widenRowHits } from './hits.ts';
@@ -288,7 +288,8 @@ export function mountUi(deps: UiDeps): InGameUi {
   /**
    * A phone's opaque backdrop in the colours of the screen's edges: above the art's boundary its top row's colour,
    * below it its bottom row's. The boundary is the top of the element marked `data-backdrop-split` (the naming keys,
-   * a stacked pair's touch screen), else the screen's centre. Repainted when a screen patched in place changes its
+   * a stacked pair's touch screen), else the screen's centre. A screen with room beside it (a phone held sideways) runs
+   * each row's edge colour on instead (`runOn`). Repainted when a screen patched in place changes its
    * picture (the Ball Capsule editor's phases).
    */
   const paintBackdrop = (scrim: HTMLElement, root: HTMLElement) => {
@@ -298,7 +299,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (scrim.dataset.painted === spec) return;
     scrim.dataset.painted = spec;
     if (!backdrop) return;
-    void Promise.all([art.edgeColors(backdrop), art.edgeColors(root.dataset.backdropBottom ?? backdrop)]).then(([{ top }, { bottom }]) => {
+    void Promise.all([art.edgeColors(backdrop), art.edgeColors(root.dataset.backdropBottom ?? backdrop)]).then(([upper, { bottom }]) => {
       if (scrim.dataset.painted !== spec) return;
       // Layout positions in the host (offsets ignore the entry animation's transform).
       const y = (node: HTMLElement) => {
@@ -306,9 +307,13 @@ export function mountUi(deps: UiDeps): InGameUi {
         for (let n: HTMLElement | null = node; n && n !== host; n = n.offsetParent as HTMLElement | null) at += n.offsetTop;
         return at;
       };
+      if (!root.dataset.backdropBottom && root.offsetWidth < host.offsetWidth && host.offsetWidth > host.offsetHeight) {
+        scrim.style.background = runOn(upper, y(root), root.offsetHeight);
+        return;
+      }
       const mark = root.querySelector<HTMLElement>('[data-backdrop-split]');
       const split = `${mark ? y(mark) : y(root) + root.offsetHeight / 2}px`;
-      scrim.style.background = `linear-gradient(${top} 0 ${split}, ${bottom} ${split} 100%)`;
+      scrim.style.background = `linear-gradient(${upper.top} 0 ${split}, ${bottom} ${split} 100%)`;
     });
   };
 

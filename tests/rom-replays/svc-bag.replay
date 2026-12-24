@@ -26,7 +26,7 @@ until app start-menu
 +1 tap slot:0
 +1 assert state party[0].hp 30
 +0 assert state bag.medicine [{"item":"platinum:ITEM_POTION","count":1}]
-+0 screenshot potion
++30 screenshot potion
 +1 press a
 +1 release a
 +1 assert app bag
@@ -34,7 +34,7 @@ until app start-menu
 +1 tap pocket:3
 +1 tap row:0
 +1 tap menu:0
-+1 press a
++90 press a
 +1 release a
 +1 press a
 +1 release a
@@ -53,13 +53,13 @@ until app start-menu
 +1 tap move:0
 +1 assert state party[0].moves ["platinum:MOVE_BULLET_SEED","platinum:MOVE_WITHDRAW","platinum:MOVE_ABSORB","platinum:MOVE_RAZOR_LEAF"]
 +0 assert state bag.tmhms []
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
 +1 assert app bag
 # ITEMS: the Repel (100 steps)

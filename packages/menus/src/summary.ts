@@ -24,10 +24,12 @@ type Input = { button: Button } | { tap: string };
  * `teach.move` null: a move pick with no new move (decomp FieldSystem_OpenSummaryScreenSelectMove, the move deleter).
  * 0.31.0 `feed` (SUMMARY_MODE_FEED_POFFIN): A gives the Poffin to the Pokémon shown (`done` its slot; null for B, or
  * when it won't eat any more). `condition-change` (SUMMARY_MODE_SHOW_CONDITION_CHANGE): A feeds `poffin` to it and
- * shows what changed.
+ * shows what changed. `battle`: the battle party's SUMMARY and CHECK MOVES (decomp battle_party.c), opened on `page`:
+ * nothing changes there (no move swaps, no RENAME); `shown` hears which Pokémon it went to.
  */
 export type SummaryMode =
   | { kind: 'view' }
+  | { kind: 'battle'; page: 'info' | 'moves'; shown: (slot: number) => void }
   | { kind: 'teach'; move: Id | null; done: (forget: number | null) => Step }
   | { kind: 'feed'; done: (slot: number | null) => Step }
   | { kind: 'condition-change'; poffin: Poffin; done: () => Step };
@@ -64,6 +66,9 @@ const GRAPH_STEPS = 4;
 /** Favourite flavour by the raised stat (messages 65 spicy, 66 dry, 67 sweet, 68 bitter, 69 sour; 70 eats anything). */
 const FLAVOR: Partial<Record<StatName, number>> = { attack: 65, spAttack: 66, speed: 67, spDefense: 68, defense: 69 };
 
+/** Decomp Pokemon_HasCuredPokerus, Pokemon_InfectedWithPokerus: the days left are the low nibble, the strain the high. */
+const pokerusOf = (m: Pokemon) => (m.pokerus & 0xf ? 'infected' : m.pokerus ? 'cured' : 'none');
+
 const summaryMessage = (n: number) => `pl_msg_00000455_${String(n).padStart(5, '0')}`;
 /**
  * The summary bank's messages this screen reads by number: natures (24–48), the met line (49, 50), the hatched
@@ -78,9 +83,10 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   const teach = o.mode.kind === 'teach' ? o.mode : null;
   const feed = o.mode.kind === 'feed' ? o.mode : null;
   const change = o.mode.kind === 'condition-change' ? o.mode : null;
+  const battle = o.mode.kind === 'battle' ? o.mode : null;
   const conditionOnly = !!(feed || change);
   let slot = o.slot;
-  let page: SummaryPageId = teach ? 'moves' : conditionOnly ? 'condition' : 'info';
+  let page: SummaryPageId = teach ? 'moves' : conditionOnly ? 'condition' : (battle?.page ?? 'info');
   // Decomp PokemonSummaryScreen_ShowContestData: CONDITION shows once the Contest Hall was visited (the feed modes always).
   const contestFlag = newGameRecord(ctx.registries).contestHallFlag;
   const showContest = () => conditionOnly || (!!contestFlag && (ctx.state.flags[contestFlag] ?? ctx.registries.flags.get(contestFlag)?.initial ?? false));
@@ -115,7 +121,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   /** RENAME (OpenSinnoh option `summaryRename`): the player's own Pokémon (not an Egg, not traded), outside teach mode. */
   const canRename = () => {
     const m = mon();
-    return ctx.host.options().summaryRename === 0 && !teach && !m.isEgg && m.otId === ctx.state.trainerId && m.otName === ctx.state.names.player;
+    return ctx.host.options().summaryRename === 0 && !teach && !battle && !m.isEgg && m.otId === ctx.state.trainerId && m.otName === ctx.state.names.player;
   };
   /** The naming screen for the shown Pokémon (as the Name Rater's: the species name clears the nickname). */
   const rename = (): Step => {
@@ -187,6 +193,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
       if (teach.move && isHmMove(ctx.registries, mon().moves[i]!)) return dialog.say(t.pages('sumHmCantForget'));
       return teach.done(i);
     }
+    if (battle) return;
     if (swapping === null) {
       swapping = i;
       return;
@@ -219,6 +226,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
     // The feed mode passes over Eggs (they have no CONDITION page).
     do slot = (slot + d + n) % n;
     while (feed && o.party()[slot]!.isEgg);
+    battle?.shown(slot);
     ribbonRow = 0;
     page = showPage();
     restartGraph();
@@ -350,7 +358,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
       const number = (stat: StatName) => String(values.mode === 'evs' ? m.evs[stat] : values.mode === 'ivs' ? m.ivs[stat] : m.stats[stat]);
       return {
         app: 'summary',
-        mode: o.mode.kind,
+        mode: o.mode.kind === 'battle' ? 'view' : o.mode.kind,
         pages: pages().map((p) => ({ id: p.id, label: t.t(p.label) })),
         page: showPage(),
         mon: {
@@ -364,6 +372,9 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
           item: sheet.item,
           ball: m.ball,
           status: m.hp === 0 ? 'fainted' : m.status,
+          pokerus: pokerusOf(m),
+          markings: m.markings,
+          otGender: m.otGender,
         },
         info: {
           fields: [
@@ -402,7 +413,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
                 description: t.text(detail.description),
               }
             : null,
-          hint: t.t(teach ? 'partyWhichForget' : moveCursor !== null ? 'sumSwitch' : 'sumMoveInfo'),
+          hint: t.t(teach ? 'partyWhichForget' : moveCursor !== null && !battle ? 'sumSwitch' : 'sumMoveInfo'),
           empty: { name: t.t('sumNoMove'), pp: t.t('sumTwoDashes') },
         },
         ribbons: {

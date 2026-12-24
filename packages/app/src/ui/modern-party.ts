@@ -9,7 +9,7 @@
 import { genderMark, h, hpBar, icon } from '@opensinnoh/ui';
 import type { InputFrame, PartySlotView, PartyView } from '@opensinnoh/contracts';
 import type { Button } from '@opensinnoh/core';
-import { ICON_ANIM, hpColor } from './art.ts';
+import { ICON_ANIM, MARK_COUNT, hpColor, markCell, marksLabel } from './art.ts';
 import type { DrawContext } from './apps.ts';
 import { actions, footButton, frameOf, heldMark, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
 import { STATUS_CELLS } from './party.ts';
@@ -44,6 +44,18 @@ export function statusMark(d: DrawContext, status: PartySlotView['status'], egg:
     s.setAttribute('aria-label', baseText(d.registries, word));
   } else s.setAttribute('aria-hidden', 'true');
   return s;
+}
+
+/** The six marks as the game draws them (`box/markings`), named for a screen reader; squares without the art. */
+export function marks(d: DrawContext, markings: number): HTMLElement {
+  const row = h(
+    'span',
+    'mm-marks',
+    ...Array.from({ length: MARK_COUNT }, (_, i) => d.art.cells('box/markings', [markCell(markings, i)], DOT_SCALE) ?? h('span', `mm-markcss${(markings >> i) & 1 ? ' on' : ''}`)),
+  );
+  row.setAttribute('role', 'img');
+  row.setAttribute('aria-label', marksLabel(markings));
+  return row;
 }
 
 const level = (m: PartySlotView) => (m.egg ? null : h('span', 'os-num mm-lv', `${m.levelLabel}${m.level}`));

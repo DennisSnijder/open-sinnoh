@@ -409,7 +409,7 @@ until app bag
 +2 tap menu:0
 until app party
 +2 tap slot:0
-+30 press a
++260 press a
 +1 release a
 +10 press a
 +1 release a

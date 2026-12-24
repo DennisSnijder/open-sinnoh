@@ -1087,7 +1087,7 @@ export interface EncounterTable {
    */
   variants: Record<string, { slot: number; species: Id }[]>;
   /**
-   * 0.70.0. The forms a species is met in here, however it is met; one is drawn when there are more (decomp
+   * 0.71.0. The forms a species is met in here, however it is met; one is drawn when there are more (decomp
    * AddWildMonToParty: Unown's letters, Shellos and Gastrodon of the East Sea). Absent: form 0.
    */
   forms?: { species: Id; forms: number[] }[];
@@ -1353,7 +1353,7 @@ export interface NewGame {
  * ROM's). `steps` are in story order; the current objective is the first step that is not done, and a step is done
  * when any of its `done` checks holds (a step lists the later beats that prove it too, so a skipped or reset marker
  * never brings it back). With every step done, `explore` is shown. `title` heads the window. 0.48.0: a step's `to` is
- * the zone of the Town Map fly location it leads to, which the Town Map marks. 0.70.0: a step's text may name the rival,
+ * the zone of the Town Map fly location it leads to, which the Town Map marks. 0.71.0: a step's text may name the rival,
  * as `{var 0}`.
  */
 export interface ObjectiveTables {
@@ -1436,9 +1436,10 @@ export interface GreatMarshTables {
 export interface BerryTables {
   /**
    * 0.31.0: `flavors` (spicy, dry, sweet, bitter, sour) and `smoothness` (decomp BerryData, BERRYATTR_SPICINESS …
-   * BERRYATTR_SMOOTHNESS): what a berry gives a Poffin.
+   * BERRYATTR_SMOOTHNESS): what a berry gives a Poffin. 0.70.0: `size` (mm) and `firmness` (1 very soft … 5 super hard)
+   * for the berry's tag, absent in packs imported before them.
    */
-  berries: { item: Id; stageHours: number; drain: number; baseYield: number; sprites: { growing: Id; blooming: Id; fruit: Id }; flavors: [number, number, number, number, number]; smoothness: number }[];
+  berries: { item: Id; stageHours: number; drain: number; baseYield: number; sprites: { growing: Id; blooming: Id; fruit: Id }; size?: number; firmness?: number; flavors: [number, number, number, number, number]; smoothness: number }[];
   patches: { item: Id; yield: number }[];
   mulches: [Id, Id, Id, Id];
   soil: Id;
@@ -1676,7 +1677,7 @@ export interface PokemonFace {
 }
 
 /**
- * Decomp SpeciesSpriteAnim: frames (picture 0/1, the ticks it waits before the next, x/y shift; 0.70.0: the table's loops
+ * Decomp SpeciesSpriteAnim: frames (picture 0/1, the ticks it waits before the next, x/y shift; 0.71.0: the table's loops
  * written out), the transform animation id (`BattleAnimData.pokemonAnims`) and delays in ticks.
  */
 export interface PokemonSpriteAnim {
@@ -1792,7 +1793,7 @@ export interface ParticleSystem {
   /**
    * The archive when it is not `waza_particle.narc`: `ball` = `ball_particle.narc`, the battle send-out effect's
    * default ball bursts and seals (docs/research/seals.md §6); 0.43.0 `frontier` = `frontier_particle.narc`, the Battle
-   * Frontier scenes' (decomp FrontierScrCmd_InitParticleSystem's narcIdx). 0.70.0 `cut-in` = `field_encounteffect.narc`, the two behind the
+   * Frontier scenes' (decomp FrontierScrCmd_InitParticleSystem's narcIdx). 0.71.0 `cut-in` = `field_encounteffect.narc`, the two behind the
    * Elite Four's cut-in.
    */
   archive?: 'ball' | 'frontier' | 'cut-in';
@@ -1887,7 +1888,7 @@ export interface BattleAnimData {
   /** The stat change patterns (StatChangeUp, Down, Heal, Metal: sStatChangeNarcMemberTable): `ui2d` sheets. */
   statChange: Id[];
   /**
-   * 0.70.0. What a Pokémon's picture moves by when it enters (decomp pl_poke_anm, pokemon_anim.c), by
+   * 0.71.0. What a Pokémon's picture moves by when it enters (decomp pl_poke_anm, pokemon_anim.c), by
    * `PokemonSpriteAnim.animation`: each a script of 32-bit words, run by packages/battle `anim/pokemon-anim.ts`.
    */
   pokemonAnims: number[][];

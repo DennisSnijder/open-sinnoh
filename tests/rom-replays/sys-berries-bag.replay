@@ -27,7 +27,8 @@ until app start-menu
 +1 assert app bag
 +1 tap pocket:4
 +1 tap row:0
-+1 tap menu:0
+# CHECK TAG is the first entry.
++1 tap menu:1
 until app none
 advance text
 until idle
