@@ -123,6 +123,7 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
   // The judging's state.
   let photo: ContestDressUp | null = null;
   let points: number[] = [];
+  let judgingTicks = 0;
   let judging: { curtain: boolean; picture: ContestPicture | null; hearts: Heart[]; script: (() => boolean)[] } = { curtain: true, picture: null, hearts: [], script: [] };
 
   const say = (p: string[], then: () => void) => {
@@ -350,6 +351,7 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
           break;
         case 'judging': {
           ctx.rng();
+          judgingTicks++;
           moveHearts();
           if (message) {
             advanceMessage(f);
@@ -376,7 +378,7 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
         message: msg,
         intro: intro ? { seconds: 60, limit, theme: themeLine } : null,
         dress: dressing ? dressView() : null,
-        scoring: phase === 'judging' || phase === 'over' ? { curtain: judging.curtain, picture: judging.picture, hearts: judging.hearts.map((h) => ({ x: Math.round(h.x + Math.sin((h.angle * Math.PI) / 180) * 8), y: h.y, kind: h.kind })) } : null,
+        scoring: phase === 'judging' || phase === 'over' ? { tick: judgingTicks, curtain: judging.curtain, picture: judging.picture, hearts: judging.hearts.map((h) => ({ x: Math.round(h.x + Math.sin((h.angle * Math.PI) / 180) * 8), y: h.y, kind: h.kind })) } : null,
       };
     },
   };

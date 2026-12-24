@@ -7,7 +7,7 @@
  *   buttons), the top screen folded into a line over it (the theme or the held accessory's name, the accessories
  *   placed of the limit, the seconds), the PC's hand for the keys. The stylus is the pointer: `dress:<x>,<y>` while it
  *   is down, `dress-up` when it lifts;
- * - judging: the stage, the curtain, the entrant's photo and its hearts, the messages;
+ * - judging: the stage with its turning lights, the curtain, the entrant's photo and its hearts, the messages;
  * - the lobby's photo: its frame and backdrop, the photo, the type's banner and its two lines.
  * Accessories draw only inside the frames' window (ov22_02255390: (10, 18) to (246, 143)).
  */
@@ -17,6 +17,7 @@ import { framed, messageBox, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.ts';
 import { el } from './core.ts';
+import { stageLights } from './contest-lights.ts';
 import './contest.css';
 
 const W = DS_WIDTH;
@@ -107,8 +108,8 @@ class ContestCanvas {
     return null;
   }
 
-  /** Cell `cell` of a sheet with its origin at (x, y), `scale` about that origin. */
-  cell(path: string, cell: number, x: number, y: number, scale = 1): void {
+  /** Cell `cell` of a sheet with its origin at (x, y), `scale` and `angle` about that origin. */
+  cell(path: string, cell: number, x: number, y: number, scale = 1, angle = 0): void {
     const sheet = this.art.sheet(path);
     const c = sheet?.cells[cell];
     const img = sheet && c ? this.image(sheet.atlas) : null;
@@ -116,6 +117,7 @@ class ContestCanvas {
     const g = this.g;
     g.save();
     g.translate(Math.round(x), Math.round(y));
+    g.rotate(angle);
     g.scale(scale, scale);
     g.drawImage(img, c.x, c.y, c.w, c.h, -c.ox, -c.oy, c.w, c.h);
     g.restore();
@@ -235,6 +237,7 @@ function drawVisual(s: ContestCanvas, d: DrawContext, v: ContestVisualRoundView)
   const sv = v.scoring;
   if (sv) {
     s.cell('contest/judging_stage', 0, 0, 0);
+    stageLights(sv.tick, (cell, x, y, angle) => s.cell('contest/results_lights', cell, x, y, 1, angle));
     if (sv.curtain) s.cell('contest/judging_curtain', 0, 0, 0);
     if (sv.picture) s.picture(d, sv.picture, { x: 0, y: 0, w: 256, h: 136 });
     for (const h of sv.hearts) s.cell('contest/hearts', h.kind === 'condition' ? 0 : 1, h.x, h.y);
