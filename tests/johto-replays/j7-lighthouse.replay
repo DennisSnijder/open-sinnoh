@@ -1,0 +1,280 @@
+from j7-olivine.replay
+# Johto J7 (docs/research/johto-expansion.md): Olivine's Lighthouse, over the fall from its 4th floor, up to Jasmine and Amphy.
++0 wild flee
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_OLIVINE" 600
++0 release down
+until idle 1800
++0 press down
+until position 272 264 600
++0 release down
+until idle
++0 press right
+until position 301 264 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_1F" 600
++0 release up
+until idle 1800
++0 press up
+until position 8 6 600
++0 release up
+until idle
++0 press left
+until position 3 6 600
++0 release left
+until idle
++0 press up
+until position 3 5 600
++0 release up
+until idle
++0 press left
+until position 2 5 600
++0 release left
+until idle
++0 press up
+until position 2 4 600
++0 release up
+until idle
++0 press left
+until position 1 4 600
++0 release left
+until idle
++0 press up
+until position 1 3 600
++0 release up
+until idle
++0 press right
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_2F" 600
++0 release right
+until idle 1800
++0 press down
+until message 900
++0 release down
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 5 13 600
++0 release down
+until idle
++0 press right
+until message 900
++0 release right
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 11 14 600
++0 release down
+until idle
++0 press right
+until position 13 14 600
++0 release right
+until idle
++0 press up
+until position 13 7 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_3F" 600
++0 release up
+until idle 1800
++0 press down
+until position 13 8 600
++0 release down
+until idle
++0 press left
+until position 10 8 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_4F" 600
++0 release up
+until idle 1800
++0 press down
+until position 10 9 600
++0 release down
+until idle
++0 press right
+until message 900
++0 release right
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press right
+until position 15 9 600
++0 release right
+until idle
++0 press right
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_EXTERIOR" 900
++0 release right
+until idle 900
++0 press down
+until position 15 13 600
++0 release down
+until idle
++0 press left
+until position 8 13 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_3F" 600
++0 release up
+until idle 1800
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press left
+until position 6 13 600
++0 release left
+until idle
+# the Bird Keeper looks about: he sees the player in front of the stairs
++0 press up
+until position 6 8 600
++0 release up
+until message 3000
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_4F" 600
++0 release up
+until idle 1800
++0 press up
+until position 6 6 600
++0 release up
+until idle
++0 press left
+until position 3 6 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_5F" 600
++0 release up
+until idle 1800
++0 press down
+until message 900
++0 release down
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 4 13 600
++0 release down
+until idle
++0 press right
+until position 10 13 600
++0 release right
+until idle
++0 press up
+until position 10 11 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_LIGHT_ROOM" 600
++0 release up
+until idle 1800
+# Jasmine opens the lift
++0 press up
+until position 9 9 600
++0 release up
+until idle
++0 press left
+until position 7 9 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until idle 3000
++0 assert state vars.hgss:VAR_SCENE_LIGHTHOUSE_JASMINE 1
++0 press down
+until position 8 14 600
++0 release down
+until idle
++0 press left
+until position 5 14 600
++0 release left
+until idle
++0 press up
+until position 5 13 600
++0 release up
+until idle
++0 press left
+until position 4 13 600
++0 release left
+until idle
++0 press up
+until position 4 5 600
++0 release up
+until idle
++0 press right
+until position 8 5 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_ELEVATOR" 600
++0 release up
+until message 900
+advance text 900
+until idle 1800
++0 press down
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_1F" 600
++0 release down
+until idle 1800
++0 press down
+until position 8 16 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_OLIVINE" 600
++0 release down
+until idle 1800
+# the Pokémon Center
++0 press down
+until position 301 264 600
++0 release down
+until idle
++0 press left
+until position 293 264 600
++0 release left
+until idle
++0 press up
+until position 293 258 600
++0 release up
+until idle
++0 press left
+until position 272 258 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_POKECENTER_1F" 600
++0 release up
+until idle 1800
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000

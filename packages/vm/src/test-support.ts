@@ -239,6 +239,8 @@ export class FakeField implements FieldHost {
   azaleaGymDone = () => true;
   extinguishEcruteakGymCandle = this.log('extinguishEcruteakGymCandle');
   ecruteakGymCandleDone = () => true;
+  turnCianwoodGymWinch = () => (this.calls.push('turnCianwoodGymWinch'), true);
+  cianwoodGymDone = () => true;
   shakeApricornTree = this.log('shakeApricornTree');
   apricornTreeDone = () => true;
   smashedRock = () => null;
@@ -437,8 +439,8 @@ export class FakeAudio implements AudioHost {
   setFieldVolume(volume: number): void {
     this.played.push(`field volume ${volume}`);
   }
-  playCry(species: Id) {
-    this.played.push(`cry ${species}`);
+  playCry(species: Id, _form = 0, mod = 'normal') {
+    this.played.push(mod === 'normal' ? `cry ${species}` : `cry ${species} ${mod}`);
     this.left.cry = FakeAudio.TICKS.cry;
   }
   cryPlaying() {

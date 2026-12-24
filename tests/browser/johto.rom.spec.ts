@@ -1,5 +1,5 @@
 /**
- * Johto J1 to J6 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J7 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
@@ -7,8 +7,9 @@
  * elevator, to Route 32 and the Ruins of Alph; Union Cave, the Slowpoke Well, Azalea's Apricorn tree, Kurt's list, a ride
  * in Azalea's Gym and Ilex Forest's tree; Route 34 with the Day Care's yard, Goldenrod with its lift and Gym, and Route 35;
  * the strange tree on Route 36, Ecruteak City, its theater, the Burned Tower with the beasts, and Morty's Gym in the dark;
- * the trainer card's Johto page, in both menu styles. Without the
- * add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
+ * Moomoo Farm, Olivine City with its Lighthouse, the sea routes, Cianwood City, and both Gyms, Chuck's waterfall before and
+ * after the winch; the trainer card's Johto page, in both menu styles. Without the add-on, Options
+ * shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -401,6 +402,47 @@ test("Route 36's tree, Ecruteak City with its theater, the Burned Tower and Mort
   await play('johto-burned.replay', place('hgss:MAP_BURNED_TOWER_1F', 15, 24, 'burned-tower'));
   await play('johto-beasts.replay', BEASTS);
   await play('johto-ecruteak-gym.replay', ECRUTEAK_GYM);
+});
+
+/** On Route 41 beside a whirlpool, on the water. */
+const SEA = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_ROUTE_41 219 332 left
+set state playerState "surf"
++0 wild flee
+until idle
++0 screenshot route-41-whirlpool
+`;
+/** The Lighthouse's top with Jasmine beside Ampharos. */
+const LIGHT_ROOM = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_OLIVINE_LIGHTHOUSE_LIGHT_ROOM 7 9 up
+until idle
++0 screenshot lighthouse-ampharos
+`;
+/** The winch of Chuck's Gym turned: the waterfall stops. */
+const WINCH = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_CIANWOOD_GYM 10 3 up
+until idle
+${A}until yesno 900
+${A}until message 300
+${A}until state mapFeatures.winch true 600
++75 screenshot cianwood-gym-drying
+until idle 3000
++0 screenshot cianwood-gym-winch
+`;
+
+test("Moomoo Farm, Olivine City with its Lighthouse, the sea, Cianwood City, Chuck's waterfall and Jasmine's Gym", async () => {
+  test.setTimeout(900_000);
+  await play('johto-stable.replay', place('hgss:MAP_ROUTE_39_MOOMOO_FARM_STABLE', 7, 7, 'moomoo-stable'));
+  await play('johto-r39.replay', place('hgss:MAP_ROUTE_39', 263, 190, 'route-39'));
+  await play('johto-olivine.replay', place('hgss:MAP_OLIVINE', 278, 259, 'olivine'));
+  await play('johto-olivine-lighthouse.replay', place('hgss:MAP_OLIVINE', 301, 266, 'olivine-lighthouse'));
+  await play('johto-light-room.replay', LIGHT_ROOM);
+  await play('johto-r40.replay', place('hgss:MAP_ROUTE_40', 247, 277, 'route-40'));
+  await play('johto-r41.replay', SEA);
+  await play('johto-cianwood.replay', place('hgss:MAP_CIANWOOD', 176, 368, 'cianwood'));
+  await play('johto-cianwood-gym.replay', place('hgss:MAP_CIANWOOD_GYM', 13, 12, 'cianwood-gym'));
+  await play('johto-winch.replay', WINCH);
+  await play('johto-olivine-gym.replay', place('hgss:MAP_OLIVINE_GYM', 6, 15, 'olivine-gym'));
 });
 
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);

@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 to J5 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J7 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -719,11 +719,67 @@ change):
 - **Left:** the National Park, the Kimono Girls' battles and the rival's scene before them (after the Radio Tower), Suicune's chase,
   Bell Tower above the ground floor (the Rainbow Wing), Morty's photo, Cameron's photos.
 
+### J7. Olivine, Cianwood and two badges (large, ~12 days)
+
+**Scope:**
+- **Route 38 and Route 39** with their trainers, and Moomoo Farm: the sick Miltank and its Berries, the Seal Case, the milk;
+- **Olivine City:** its houses, Center, Mart, café and port, the rival's scene, and the Lighthouse up to Jasmine and Amphy;
+- **Route 40 and Route 41** by Surf, with their swimmers;
+- **Cianwood City:** its houses, Center and pharmacy with the SecretPotion, Eusine's battle, Chuck's Gym with its winch and
+  waterfall: the Storm Badge and TM01, and Fly's giver at the Gym's door;
+- **back in Olivine:** Amphy healed, Jasmine's Gym: the Mineral Badge and TM23.
+
+**Decisions:**
+1. **Levels** (decision 5): four badges, so trainers stand at 53 and wild Pokémon at 48, two more after the Storm Badge. Chuck
+   and Jasmine use their `_2` parties, 5 above. Trainers with rematch parties use a later one, as before.
+2. **HMs and gifts a trainer may have from Sinnoh** (Fly, the Seal Case, the Good Rod): the giver has a line instead of a second one.
+3. **Fly** stays as decision 7 has it: it flies home to Sinnoh, so the lines that promise Johto's towns are ours.
+4. **No phone:** Baoba asks for no number, and does not call about the Safari Zone once Amphy is well.
+5. **The winch** is a map feature, as the other Gyms' machines are.
+6. **Shut:** the Whirl Islands (their whirlpools need HM05), the road to the Battle Frontier and the Cliff Edge Gate to Route 47
+   and the Safari Zone (HeartGold's own man and workmen stand there), the S.S. Aqua (its sailor's own line), Cameron's photos.
+
+**Risks:**
+- Jasmine, Amphy, the lift and the Gym share one story var: every order of visits must hold, also Cianwood before the Lighthouse;
+- the sea joins Olivine and Cianwood in the open: the search by Surf must find its edges;
+- the 4th floor's window is a fall to the balcony outside: nobody may be stranded there.
+
+**Done when:**
+- the J7 replays go from Ecruteak to the Mineral Badge, twice on seeds 1 to 3 with save round trips;
+- both leaders' levels, the Mart, the pharmacy, Miltank, the winch and the givers with and without their gift have a test each;
+- the search on foot and by Surf finds no way past the edges and no place without a way back;
+- a J6 save goes on, and the talk sweep passes before and after each badge;
+- the browser spec shows the new places.
+
+*As built* (the `johto` pack at 0.7.0; one import bump, `hgss-13`; contracts 0.80.0, no save bump; Platinum's import does not
+change):
+
+- **Edges:** none of our own is new, and the one at Ecruteak's west gatehouse is gone. HeartGold's own people hold the ways further: the
+  Cliff Edge Gate's workmen, the man before the Battle Frontier and the S.S. Aqua's sailor in the port. Whirlpools ring all four Whirl
+  Islands; A on one runs HeartGold's own script (the water roars), which the expansion ties to the tile.
+- **The winch:** `gyms/cianwood.ts` (`cianwood-gym {winch}`). HeartGold swaps the waterfall for a drying one, a second model
+  with the same materials; the import gives its animations to the first (`pose-0`), and a new animation kind, `alpha`, fades
+  its materials. Chuck does not battle until the winch is turned.
+- **The Lighthouse:** its lift goes by Jasmine's own var, and `hg_cmd_459` sets the lamp's light. The fourth floor's window
+  drops to the balcony, which has a door back in.
+- **Script commands that work now:** the seal gifts (`give_random_seal`, `buffer_seal_name`), the winch, the lamp, the weak cries
+  (`hg_play_cry` 11 and 12) and Suicune's leaps at Cianwood's cape (`move_action_111` and `112`). `hg_cmd_815` does nothing in HeartGold
+  either.
+- **Gifts a trainer may have:** Fly, the Seal Case and the Good Rod have a line instead of a second one. Chuck's wife says that Fly
+  carries you home to Sinnoh.
+- **Baoba** tells of his Safari Zone and goes, without a phone number and without a call.
+- **Tests.** `tests/integration/johto-storm.rom.test.ts`: `j7-olivine`, `j7-lighthouse`, `j7-storm` and `j7-mineral` (each from
+  the one before), twice with save round trips, on seeds 1 to 3 in the soak; the leaders' levels, the Mart and the pharmacy, the givers, Chuck before the winch,
+  a J6 save going on, and the talk sweep before and after each badge. The walk search covers all of J1 to J7, with the
+  Lighthouse's fall and lift. `johto.rom.spec.ts` shows the new places. The replays give the trainer a Weavile with Surf and
+  Rock Smash and five Oran Berries, which a player teaches in the Bag and picks.
+- **Left:** Cameron's photos, phone numbers, the waterfall's sound, the Lighthouse's beam over the city, the Whirl Islands (HM05), the S.S.
+  Aqua and the port's hall, Suicune's chase after Cianwood (Route 42), the Safari Zone.
+
 ### Later (each about 1–2 weeks, outline only)
 
 - **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
-- **Olivine and Cianwood:** the lighthouse, Chuck's winch, Jasmine, and the S.S. Aqua's port as a second dock to
-  Canalave.
+- **Olivine's rest:** the S.S. Aqua's port as a second dock to Canalave, the Whirl Islands, the Safari Zone.
 - **Mahogany:** the Lake of Rage, the Rocket hideout and the Radio Tower; Whirlpool as the `hgss:` HM05.
 - **Blackthorn, then Johto's League** on the Elite Four's and Lance's `_2` parties, as the expansion's finale.
 - **Kanto is not planned:** its 199 zones and 29 MB of models would make another expansion.

@@ -36,6 +36,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.80.0: Johto's Cianwood Gym. `MapFeatures` has `cianwood-gym {winch}` (optional in the save schema, no bump), `FieldHost`
+  `turnCianwoodGymWinch`/`cianwoodGymDone`, `TextureAnimation` the kind `alpha` (a material's polygon alpha by frame, only
+  while a map feature poses its prop).
 - 0.79.0: the menu messages' waiting arrow. `AppMessage.arrow?` (the text goes on after this page: only then the arrow, as on the
   DS; `waiting` stays "a press goes on"). `HallBoardView.message` is an `AppMessage`: the Hall Matron's prints at the text speed.
 - 0.78.0: Johto's Ecruteak. `RoamerState.johto?` (Raikou and Entei on `JOHTO_ROAMING_ROUTES`; optional, the save schema

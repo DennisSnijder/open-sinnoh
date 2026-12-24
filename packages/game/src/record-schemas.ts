@@ -999,6 +999,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   textureAnimations: tagged('kind', {
     frames: obj({ id, kind: lit('frames'), texture: str(), frames: arr(obj({ texture: str(), ticks: int(1) })) }),
     scroll: obj({ id, kind: lit('scroll'), material: str(), frames: int(1), translateS: perFrame, translateT: perFrame }),
+    alpha: obj({ id, kind: lit('alpha'), material: str(), alpha: arr(int(0, 31)) }),
   }),
   cameras: obj({ id, sourceIndex, distance: num, angle: vec3, projection: lit('perspective', 'orthographic'), fovY: num, near: num, far: num }),
   sprites: sprite,

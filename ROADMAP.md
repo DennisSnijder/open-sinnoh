@@ -127,6 +127,10 @@ Ecruteak City with the Dance Theater and Surf's giver, the Burned Tower with the
 trail; Morty on a stronger party in his dark Gym and the Fog Badge, with Surf in Johto; Raikou and Entei roaming Johto's
 routes. J5 saves go on into it.
 
+**Johto, J7.** Routes 38 and 39 with Moomoo Farm's sick Miltank; Olivine City with the rival and its Lighthouse; Routes 40
+and 41 by Surf; Cianwood City with the SecretPotion, Eusine, Chuck's Gym under its waterfall, the Storm Badge and Fly's
+giver; Ampharos healed, Jasmine's Gym and the Mineral Badge. J6 saves go on into it.
+
 **HeartGold add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
 
@@ -146,9 +150,9 @@ Lantern of Mossbrook*, for development and tests (not in the production build).
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J6 are done: the boat from Canalave, Elm's
-  partner and errand, the rival, Falkner, Bugsy, Whitney and Morty, Kurt's balls, the roaming beasts, New Bark to Ecruteak, with
-  level bands. Next Olivine and Cianwood, then the rest of Johto to its League.
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J7 are done: the boat from Canalave, Elm's
+  partner and errand, the rival, six Gym Leaders from Falkner to Jasmine, Kurt's balls, the roaming beasts, New Bark to
+  Cianwood, with level bands. Next Mahogany and the Lake of Rage, then the rest of Johto to its League.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.

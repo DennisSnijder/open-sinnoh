@@ -318,6 +318,12 @@ export interface FieldHost {
    */
   extinguishEcruteakGymCandle(localId: number): void;
   ecruteakGymCandleDone(): boolean;
+  /**
+   * 0.80.0. HeartGold's Cianwood Gym (cianwood.c CianwoodGymmick_ActivateWinch): the winch turns and the waterfall runs
+   * dry, which the script waits for. False when it had turned already: nothing happens.
+   */
+  turnCianwoodGymWinch(): boolean;
+  cianwoodGymDone(): boolean;
   setStoryScene(view: import('./story-scenes.ts').StorySceneView | null): void;
   objectPosition(localId: number): [number, number, number];
   faceObject(localId: number, facing: Facing): void;

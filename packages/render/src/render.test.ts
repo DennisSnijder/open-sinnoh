@@ -198,6 +198,41 @@ it('splits a texture with per-texel alpha into its opaque texels and a transluce
   expect([shadow.material.transparent, (shadow.material as THREE.MeshBasicMaterial).opacity, output(shadow.material).texels, shadow.children.length]).toEqual([true, 9 / 31, 'blend', 0]);
 });
 
+it('an alpha animation fades its material only while a map feature poses it: opaque at 31, blended below, gone at 0', async () => {
+  const materials = new Materials(new AssetCache({ get: () => Promise.reject(new Error('no assets')) }), [], { stub: () => {} });
+  const src = Object.assign(new THREE.MeshStandardMaterial({ map: new THREE.DataTexture(new Uint8Array(16).fill(255), 2, 2) }), { name: 'fall', userData: { lantern: { alpha: 31 } } });
+  const fade = { id: 'test:FALL_alpha' as const, kind: 'alpha' as const, material: 'fall', alpha: [31, 14, 0] };
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), await materials.convert(src, undefined, false, [fade]));
+  withTranslucentParts(mesh);
+  const part = (mesh.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+  const shown = (tick?: number) => {
+    materials.animate(500, [], new Map(tick === undefined ? [] : [[fade.id, tick]]));
+    return [mesh.material.visible, part.visible];
+  };
+  expect(shown()).toEqual([true, false]);
+  expect(shown(0)).toEqual([true, false]);
+  expect(shown(1)).toEqual([false, true]);
+  expect(part.opacity).toBe(14 / 31);
+  expect(shown(2)).toEqual([false, false]);
+  expect(shown()).toEqual([true, false]);
+  // The foam at the fall's foot has translucent texels, which its part draws at 31 too.
+  const texels = new Uint8Array(16).fill(255);
+  texels[3] = 100;
+  const foam = Object.assign(src.clone(), { name: 'fall', userData: src.userData, map: new THREE.DataTexture(texels, 2, 2), transparent: true });
+  mesh.material = await materials.convert(foam, undefined, false, [fade]);
+  mesh.clear();
+  withTranslucentParts(mesh);
+  const own = (mesh.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+  expect([0, 1, 2].map((t) => (shown(t), own.visible))).toEqual([true, true, false]);
+  // It is drawn before the pool under it, whose polygon ID it shares.
+  expect(mesh.children[0]!.renderOrder).toBe(-1);
+  // The last drops have alpha 0 in the model: not drawn until posed.
+  const drops = Object.assign(src.clone(), { name: 'fall', map: src.map, userData: { lantern: { alpha: 0 } } });
+  mesh.material = await materials.convert(drops, undefined, false, [fade]);
+  expect(shown()[0]).toBe(false);
+  expect(shown(0)[0]).toBe(true);
+});
+
 it('draws one-tick pattern frames blended with the frame before, so a frame-by-frame swap is steady', () => {
   // The bedroom TV (BTP0 tv01): two screen shades swapped every 30 Hz frame. Drawn sharp it flickered.
   const tv = [

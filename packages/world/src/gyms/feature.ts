@@ -71,8 +71,8 @@ export interface FeatureHost {
   /** A camera object at x/z the camera tracks (decomp Camera_TrackTarget on a hidden map object), or null for the player. */
   trackCamera(x: number, z: number): Actor;
   releaseCamera(): void;
-  /** Moves the camera along z off its target (Azalea Gym's arrival shake); 0 puts it back. */
-  shiftCamera(z: number): void;
+  /** Moves the camera (world units) off its target (Azalea Gym's arrival shake, Cianwood Gym's look at the waterfall); 0, 0 puts it back. */
+  shiftCamera(x: number, z: number): void;
   /** Draws the player, and the Pokémon following them, this far (world units) from where they stand: a ride. */
   carryPlayer(dx: number, dz: number): void;
   /** Ends a ride: the player stands on x/z, the following Pokémon on `follower`. */

@@ -225,6 +225,8 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     azaleaGymDone: () => true,
     extinguishEcruteakGymCandle() {},
     ecruteakGymCandleDone: () => true,
+    turnCianwoodGymWinch: () => true,
+    cianwoodGymDone: () => true,
     shakeApricornTree() {},
     apricornTreeDone: () => true,
     smashedRock: () => null,

@@ -332,6 +332,7 @@ const mapFeaturesSchema: Schema = nullable(
     villa: obj({ kind: lit('villa') }),
     // 0.73.0 (HeartGold's Azalea Gym); in the v26 schema, older saves hold none.
     'ecruteak-gym': obj({ kind: lit('ecruteak-gym'), candles: tuple(bool, bool, bool, bool) }),
+    'cianwood-gym': obj({ kind: lit('cianwood-gym'), winch: bool }),
     'azalea-gym': obj({ kind: lit('azalea-gym'), spinarak: tuple(int(0, 11), int(0, 11), int(0, 11), int(0, 11)), switches: int(0, 3) }),
     // 0.27.18 (decomp DistWorldPersistedData); same schema v15: older saves hold none.
     'distortion-world': obj({

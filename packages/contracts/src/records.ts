@@ -616,7 +616,10 @@ export interface Model {
   animations?: Id[];
 }
 
-/** Texture animation keyed by texture name (frame swap / pattern) or material name (SRT scroll). */
+/**
+ * Texture animation keyed by texture name (frame swap / pattern) or material name (SRT scroll). 0.80.0: `alpha`, a
+ * material's polygon alpha (0-31) by frame; it plays only while a map feature poses its prop (`FeaturesView.propPoses`).
+ */
 export type TextureAnimation =
   | { id: Id; kind: 'frames'; texture: string; frames: { texture: string; ticks: number }[] }
   | {
@@ -628,7 +631,8 @@ export type TextureAnimation =
       /** Per-frame values (length = frames) or a constant. */
       translateS: number[] | number;
       translateT: number[] | number;
-    };
+    }
+  | { id: Id; kind: 'alpha'; material: string; alpha: number[] };
 
 /** Camera preset (DS camera table). Angles in degrees, distances in world units. */
 export interface Camera {

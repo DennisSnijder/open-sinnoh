@@ -60,7 +60,9 @@ export type MapFeatures =
    */
   | { kind: 'azalea-gym'; spinarak: [number, number, number, number]; switches: number }
   /** 0.78.0. HeartGold's Ecruteak Gym (ecruteak.c): the Mediums whose candle has gone out, in their objects' order. */
-  | { kind: 'ecruteak-gym'; candles: [boolean, boolean, boolean, boolean] };
+  | { kind: 'ecruteak-gym'; candles: [boolean, boolean, boolean, boolean] }
+  /** 0.80.0. HeartGold's Cianwood Gym (cianwood.c): whether the winch has stopped the waterfall. */
+  | { kind: 'cianwood-gym'; winch: boolean };
 
 /** Eterna Gym's flower clock (gym_features.c, EternaGym_*). States index every table (ETERNA_CLOCK_MAX = 5). */
 export interface EternaGymTables {
