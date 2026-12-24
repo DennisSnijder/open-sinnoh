@@ -219,6 +219,9 @@ export const DE: Strings = {
     saveUnreadable: (message) => `Dein Spielstand kann nicht gelesen werden: ${message}`,
     signHint: (key) => (key ? `Drück ${key}, um zu unterschreiben` : 'Tippe auf das Feld, um zu unterschreiben'),
     radarHint: (key) => (key ? `Drück ${key} für das Radar` : 'Tippe auf den Boden für das Radar'),
+    goOnHint: (key) => `Drück ${key}, um fortzufahren`,
+    walkHint: 'Geh mit den Pfeiltasten',
+    menuHint: (key) => `Drück ${key} für das Menü. In den Optionen stehen alle Tasten.`,
   },
 
   title: {

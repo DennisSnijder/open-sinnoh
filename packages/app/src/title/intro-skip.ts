@@ -25,8 +25,10 @@ const write = (key: string, value: string): string | null => {
   }
 };
 
+/** This game's intro was finished on this device before. */
+export const introSeen = (scope: GameScope): boolean => read(scoped(SEEN, scope)) === '1';
 /** The skip question is asked: the intro was finished here before, and the option is on. */
-export const offerIntroSkip = (scope: GameScope): boolean => read(scoped(SEEN, scope)) === '1' && introSkipOn();
+export const offerIntroSkip = (scope: GameScope): boolean => introSeen(scope) && introSkipOn();
 export const introSkipOn = (): boolean => read(ON) !== 'off';
 /** Returns the storage error, or null. */
 export const setIntroSkip = (on: boolean): string | null => write(ON, on ? 'on' : 'off');
