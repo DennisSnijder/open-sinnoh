@@ -590,6 +590,48 @@ import is unchanged):
   going on; the talk sweep before and after. Unit tests: the Gym (`azalea.test.ts`), the balls (`bag.test.ts`), Johto's HM
   rule (`field-moves.test.ts`).
 
+### J5. Goldenrod and the Plain Badge (large, ~14 days)
+
+**Scope:**
+- **Route 34:** its trainers, the three sisters' hideout, and the Day Care with its couple;
+- **Goldenrod City:** its streets, houses, Center (the blackout spawn), the Department Store with its marts, lift, trade and
+  drawing, the Radio Tower's first two floors, the Tunnel's shops and trainers, the train station's hall;
+- **Whitney's Gym:** the Plain Badge, TM45, and Strength's boulders with it;
+- **Route 35** up to the National Park's gate; its gatehouse's Spearow with the letter for Route 31.
+
+**Decisions:**
+1. **Levels** (decision 5): two badges, so trainers stand at 49. Whitney uses `WHITNEY_2`, 5 above it (54), as Falkner and
+   Bugsy. Todd, Ian, Gina, Irwin, Arnie and Walt use their third parties, as Liz and Ralph.
+2. **The Radio Card** is kept (`GameState.pokegear`), and nothing plays it. The Pokétch stays the device (decision 8), and
+   a radio would need its own screen, its shows and their effect on encounters. The quiz stays, since Whitney leaves the
+   Tower for her Gym with it. The lines that tell the player to open a Pokégear are rewritten to say so plainly.
+   Buena's password needs the radio: she has one line and gives no Blue Card.
+3. **The Bike Shop:** the bag's Bicycle is Platinum's own (one item number), so the player never gets a second one. The
+   owner sees the bike and asks the player to ride it around town. A trainer without one (a mod's start) gets his.
+4. **The Day Care** is the player's one Day Care (decision 8): the couple looks after the same two Pokémon as Solaceon's.
+   The friend's introduction stays; the phone numbers and the calls about Eggs do not.
+5. **The SquirtBottle** comes with the badge. The tree it is for stands on Route 36, past the edge.
+6. **Trades** read HeartGold's own list. Until now a trade in Johto (Violet's Onix) read Platinum's by the same number.
+7. **Left out, each behind a closed door with a line:** the National Park and its Bug-Catching Contest, the Pokéathlon
+   Dome, the Game Corner (Voltorb Flip is a game of its own) and the Global Terminal (it trades over the internet). The Tunnel's
+   studio (dress-up, photos, its Accessory drawing) has a line each. Shut by HeartGold's story itself: the Tunnel's lower
+   floor, the Tower above the second floor, the train.
+
+**Risks:**
+- Two games' numbers meet again: trades, floor names, Strength's state and boulder sprite.
+- Strength opens ways in places that are already open (Union Cave, Dark Cave, the Slowpoke Well).
+- The city's many doors: each leads into an open zone, or is closed on purpose.
+
+**Done when:**
+- `j5-route34`, `j5-plain` and `j5-route35` go from the Ilex gatehouse to the edge of Route 35, twice on seeds 1 to 3 with
+  save round trips;
+- Whitney's levels, the marts' stock, the lift, both trades, the Name Rater, the Day Care, the Bike Shop with and without a
+  bike, and the Spearow's delivery have a test each;
+- a boulder does not move before the Plain Badge and does after it;
+- a search on foot and by Surf, with the boulders gone, finds no way past the edges and no place without a way back;
+- a J4 save goes on, and the talk sweep passes before and after the badge;
+- the browser spec shows the new places.
+
 ### Later (each about 1–2 weeks, outline only)
 
 - **Goldenrod:** Whitney, the Radio Tower card and the Bug-Catching Contest. Decide the Pokégear's radio here.
