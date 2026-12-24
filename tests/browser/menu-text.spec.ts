@@ -96,6 +96,8 @@ for (const style of ['original', 'modern'] as const) {
     const frame = style === 'modern' ? bag.locator('.os-dlg') : box;
     await expect(box).toHaveClass(/printing/);
     await expect(bag.locator('[data-tap="yes"]')).toHaveCount(0);
+    // The letters to come leave no shadow.
+    if (style === 'modern') expect(await box.evaluate((e) => getComputedStyle(e).textShadow)).toBe('none');
     const before = await frame.boundingBox();
     await page.screenshot({ path: `test-artifacts/menu-text/${info.project.name}-${style}-asking.png` });
     await press(box);

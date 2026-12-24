@@ -95,6 +95,8 @@ test('EXIT goes to the title, offering to save first', async ({ browser }, info)
   await exit();
   await leave();
   await page.locator('[data-screen="save"] [data-tap="yes"]').click();
+  // "Saved" prints, then a tap goes on.
+  await page.waitForFunction(() => { const v = window.openSinnohApp!.game.app() as SaveView; return v.phase === 'done' && v.message.page === undefined; });
   await page.locator('[data-screen="save"] [data-tap="ok"]').click();
   await atTitle();
   expect(ticksOf(await slot(page, 'main'))).toBeGreaterThan(saved);

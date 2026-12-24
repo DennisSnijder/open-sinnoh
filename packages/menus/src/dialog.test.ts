@@ -80,6 +80,16 @@ describe('the menus\' dialog', () => {
     expect(answer).toBe(false);
   });
 
+  it('says that a question comes only on its last page', () => {
+    const { d, step } = setup();
+    d.confirm(text('A machine.{clear}Teach it?'), () => undefined);
+    expect(d.message()).toEqual({ text: '', waiting: false, page: 'A machine.' });
+    step({ tap: 'next' });
+    step({ tap: 'next' });
+    step();
+    expect(d.message()).toMatchObject({ page: 'Teach it?', asks: true });
+  });
+
   it('a prompt goes on by itself once printed and stays up', () => {
     const { d, print } = setup();
     let open = false;

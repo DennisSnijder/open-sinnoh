@@ -123,7 +123,7 @@ export class Dialog {
     if (!p.done && !p.waiting) {
       // For a render call after a press the box still shows the old page.
       const page = p.page();
-      return { text, waiting: false, page: page.startsWith(text) ? page : text, ...(this.shown!.kind !== 'say' && !this.rest.length ? { asks: true } : {}) };
+      return { text, waiting: false, page: page.startsWith(text) ? page : text, ...(this.shown!.kind !== 'say' && !this.rest.length && p.lastPage ? { asks: true } : {}) };
     }
     return { text, waiting: p.waiting || (!this.o.anyTap && this.shown!.kind === 'say') || this.rest.length > 0 };
   }

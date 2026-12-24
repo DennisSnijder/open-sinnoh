@@ -138,6 +138,11 @@ export class TextPrinter {
     return this.state === 'pause' || this.callbackWaiting;
   }
 
+  /** No {clear} or {scroll} is left: the text ends on this page. */
+  get lastPage(): boolean {
+    return !this.ops.slice(this.i).some((op) => op.kind === 'clear' || op.kind === 'scroll');
+  }
+
   /** The whole page being printed: `text()` as it will be at the next wait (or the end). */
   page(): string {
     const rows = [...this.rows];

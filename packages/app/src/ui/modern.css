@@ -228,7 +228,10 @@
 .mm .mm-msg.is-cursor { outline: none; }
 .mm-msgtext { display: inline-block; }
 /* While it prints: the letters to come, no arrow yet, and the answers' room (letters.ts). */
-::highlight(unprinted) { color: transparent; text-shadow: none; }
+::highlight(unprinted) { color: transparent; }
+/* A highlight cannot take the text's own shadow away: while a question prints, only the printed letters have one. */
+.mm .os-win.os-dlg h3.printing { text-shadow: none; }
+.mm .os-win.os-dlg h3.printing::highlight(printed) { text-shadow: var(--os-tsd); }
 .mm-msgtext.printing ~ .mm-next { visibility: hidden; }
 .mm .os-dlg .acts:empty { min-height: 40px; }
 [data-density='touch'] .os-dlg .acts:empty { min-height: 44px; }

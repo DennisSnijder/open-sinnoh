@@ -36,8 +36,9 @@ export function settle(view: AppView): { view: AppView; printing: AppMessage | n
   return { view, printing: null };
 }
 
-/** The name of the highlight over a Modern message's unprinted letters (modern.css). */
+/** The names of the highlights over a Modern message's letters (modern.css). */
 const UNPRINTED = 'unprinted';
+const PRINTED = 'printed';
 
 export class Letters {
   private shown = '';
@@ -110,6 +111,14 @@ function highlightAfter(box: HTMLElement, page: string, text: string): void {
     }
     left -= letters;
   }
-  if (text === page) CSS.highlights.delete(UNPRINTED);
-  else CSS.highlights.set(UNPRINTED, new Highlight(range));
+  if (text === page) {
+    CSS.highlights.delete(UNPRINTED);
+    CSS.highlights.delete(PRINTED);
+    return;
+  }
+  const printed = document.createRange();
+  printed.setStart(box, 0);
+  printed.setEnd(range.startContainer, range.startOffset);
+  CSS.highlights.set(UNPRINTED, new Highlight(range));
+  CSS.highlights.set(PRINTED, new Highlight(printed));
 }
