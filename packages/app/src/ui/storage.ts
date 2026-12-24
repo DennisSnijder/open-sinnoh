@@ -503,7 +503,7 @@ function overlays(p: Places, v: StorageView): HTMLElement[] {
   const out: HTMLElement[] = [];
   const message = v.message ? MESSAGE_ROWS[v.message.text.includes('\n') ? 1 : 0] : 0;
   const row = p.page ? Math.ceil(MENU_ROW / d.unit) : MENU.row;
-  const bottom = p.page ? p.height - Math.max(p.compare ? 0 : p.foot, Math.ceil((message * p.base.unit) / d.unit)) : MENU.bottom;
+  const bottom = p.page ? p.height - Math.max(p.foot, Math.ceil((message * p.base.unit) / d.unit)) : MENU.bottom;
   const menu = (node: HTMLElement, n: number) => at(node, p.width - MENU.w, bottom - n * row - 16, MENU.w, n * row + 16);
   if (v.boxList) out.push(boxListBand(p, v.boxList));
   if (v.menu) {

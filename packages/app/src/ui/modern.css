@@ -200,6 +200,7 @@
 .mm-no { color: var(--os-muted); }
 .mm-machine { display: grid; gap: 8px; }
 .mm-prompt > .mm-machine { padding: 8px 16px; }
+.mm-bag[data-layout='side'] .mm-machine { gap: 4px; padding-block: 0 4px; }
 .mm-pocket { color: var(--os-on-tone); }
 .mm-bagpic { min-width: calc(32px * var(--k)); min-height: calc(32px * var(--k)); }
 .mm .mm-bagpic .item-icon { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: calc(32px * var(--k)); height: calc(32px * var(--k)); background-size: 100% 100%; }
