@@ -76,6 +76,7 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
   };
   const frame = (r: Rect) => (frames ? sliced(r, frames.window) : drawn(r));
   const messageFrame = (r: Rect) => (frames ? sliced(r, frames.message) : drawn(r));
+  const ink = frames?.ink;
   const text = (s: string, x: number, y: number) => drawText(ctx, font, s, (ox + x) * scale, (oy + y) * scale, scale);
 
   ctx.save();
@@ -97,7 +98,7 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
     if (!messageFont) throw new Error('drawScriptOverlay: an Unown message without the Unown font');
     view.message.text.split('\n').slice(0, 2).forEach((line, i) => drawText(ctx, messageFont, line, (ox + at.x) * scale, (oy + at.y + i * LINE_HEIGHT) * scale, scale));
     // The DS draws the "more" arrow inside the box, at its bottom-right corner, clear of the frame.
-    if (view.message.waitingForInput) drawArrow(px, at.x + at.width - 8, at.y + at.height - 5, 'down');
+    if (view.message.waitingForInput) drawArrow(px, at.x + at.width - 8, at.y + at.height - 5, 'down', ink);
     ctx.restore();
   }
   if (view.frontier?.infoWindow) {
@@ -142,11 +143,11 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
   }
   // Decomp DrawPokemonPreviewWindow: the standard frame around a 10×10-tile window; the app draws the picture in it.
   if (view.pokemonPreview) frame(view.pokemonPreview);
-  if (view.menu) drawMenu(view.menu, frame, px, text);
+  if (view.menu) drawMenu(view.menu, frame, px, text, ink);
   if (view.yesNo) {
     frame(YES_NO_BOX);
     [view.yesNo.yes, view.yesNo.no].forEach((label, i) => text(label, YES_NO_BOX.x + 12, YES_NO_BOX.y + i * LINE_HEIGHT));
-    drawArrow(px, YES_NO_BOX.x + 2, YES_NO_BOX.y + view.yesNo.cursor * LINE_HEIGHT + 4, 'right');
+    drawArrow(px, YES_NO_BOX.x + 2, YES_NO_BOX.y + view.yesNo.cursor * LINE_HEIGHT + 4, 'right', ink);
   }
   ctx.restore();
 };
@@ -163,16 +164,16 @@ function drawArrow(px: Px, x: number, y: number, dir: 'down' | 'right' | 'up', c
 }
 
 /** A scripted menu: frame around all columns, entries 12 px in, the cursor 2 px in, list scroll marks. */
-function drawMenu(menu: MenuView, frame: (r: Rect) => void, px: Px, text: (s: string, x: number, y: number) => void) {
+function drawMenu(menu: MenuView, frame: (r: Rect) => void, px: Px, text: (s: string, x: number, y: number) => void, ink?: string) {
   frame({ x: menu.x, y: menu.y, width: menu.width * menu.columns, height: menu.rows * 16 });
   menuRects(menu).forEach((r, i) => {
     if (!r) return;
     text(menu.entries[i]!, r.x + 12, r.y);
-    if (i === menu.cursor) drawArrow(px, r.x + 2, r.y + 4, 'right');
+    if (i === menu.cursor) drawArrow(px, r.x + 2, r.y + 4, 'right', ink);
   });
   const right = menu.x + menu.width * menu.columns - 8;
-  if (menu.top > 0) drawArrow(px, right, menu.y - 5, 'up');
-  if (menu.top + menu.rows < menu.entries.length) drawArrow(px, right, menu.y + menu.rows * 16 + 2, 'down');
+  if (menu.top > 0) drawArrow(px, right, menu.y - 5, 'up', ink);
+  if (menu.top + menu.rows < menu.entries.length) drawArrow(px, right, menu.y + menu.rows * 16 + 2, 'down', ink);
 }
 
 /** Signpost frame and, for map and arrow signs, the picture board to the left (original drawings). */

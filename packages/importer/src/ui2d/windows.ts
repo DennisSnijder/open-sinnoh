@@ -2,8 +2,13 @@
  * Window frames (pl_winframe, decomp render_window.c; members per res/graphics/windows/pl_winframe.order; HeartGold's
  * gs_winframe through `WindowFrameLayout`):
  * the 20 message box frames (the options' FRAME 1–20, also the battle textbox) and the two standard
- * frames (system, field), and the field frame in the Underground's palette (`windows/standard_underground`). Each is a nine-slice sheet: the frame's characters in their grid (message
+ * frames (system, field). Each is a nine-slice sheet: the frame's characters in their grid (message
  * boxes 6×3: two columns left, three right; standard 3×3), the centre character being the interior.
+ *
+ * The Underground has its own (decomp underground/manager.c, text_printer.c; Platinum only): `windows/standard_underground`,
+ * the field frame in standard_underground.NCLR, and `windows/message_box_underground`, message box frame 0 (whatever the
+ * FRAME option) in the first row of ug_trap.narc's text_window.NCLR. Their interior is the windows' fill, colour 15 of that
+ * palette's text rows (2 the messages', 3 the menus' and lists'), and `textColors` the text's, colours 1 and 2.
  */
 import { readNarc, type NitroFs } from '@opensinnoh/nds';
 import { blankImage, type Image } from './compose.ts';
@@ -20,16 +25,17 @@ export interface WindowFrameLayout {
   standardPalette: number;
   /** The message box palettes' first member. */
   messageNclr: number;
-  /** standard_underground.NCLR (LoadStandardWindowGraphics, STANDARD_WINDOW_UNDERGROUND): the field frame in its palette. */
-  undergroundPalette?: number;
+  /** The Underground's windows: standard_underground.NCLR (STANDARD_WINDOW_UNDERGROUND) here, and text_window.NCLR in its own NARC. */
+  underground?: { standardPalette: number; text: { path: string; count: number; member: number } };
 }
-export const PLATINUM_WINDOW_FRAMES: WindowFrameLayout = { path: '/graphic/pl_winframe.narc', count: 50, standardPalette: 24, messageNclr: 25, undergroundPalette: 45 };
+export const PLATINUM_WINDOW_FRAMES: WindowFrameLayout = { path: '/graphic/pl_winframe.narc', count: 50, standardPalette: 24, messageNclr: 25, underground: { standardPalette: 45, text: { path: '/data/ug_trap.narc', count: 53, member: 52 } } };
 export const HEARTGOLD_WINDOW_FRAMES: WindowFrameLayout = { path: '/a/0/3/8', count: 51, standardPalette: 25, messageNclr: 26 };
 const STANDARD = { system: 0, field: 1 };
 export const MESSAGE_BOX_FRAMES = 20;
+const hex = (c: number) => `#${rgb555(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 
 /** Draws `cols`×`rows` characters in row-major order with palette 0 of `colors`. */
-function grid(chars: Characters, colors: Uint16Array, cols: number, rows: number): Image {
+export function grid(chars: Characters, colors: Uint16Array, cols: number, rows: number): Image {
   if (chars.tiles.length < cols * rows) throw new Error(`window frame: ${chars.tiles.length} characters for a ${cols}×${rows} grid`);
   const img = blankImage(cols * 8, rows * 8);
   for (let t = 0; t < cols * rows; t++)
@@ -42,13 +48,30 @@ function grid(chars: Characters, colors: Uint16Array, cols: number, rows: number
   return img;
 }
 
+/** A message box frame's nine-slice (6×3 characters: two columns left, three right). */
+export const MESSAGE_BOX_SLICE = [16, 8, 24, 8] as [number, number, number, number];
+/** A frame with its window: the interior in the window's fill (colour 15 of its text palette), and the text's colours (1 and 2). */
+export function filledFrame(sheets: Sheets, path: string, img: Image, slice: [number, number, number, number], printed: Uint16Array): void {
+  const [left, top, right, bottom] = slice;
+  for (let y = top; y < img.height - bottom; y++) for (let x = left; x < img.width - right; x++) img.rgba.set([...rgb555(printed[15]!), 255], (y * img.width + x) * 4);
+  sheets.image(path, img, { nineSlice: slice, textColors: [{ fg: hex(printed[1]!), shadow: hex(printed[2]!) }] });
+}
+
 export function importWindowFrames(fs: NitroFs, sheets: Sheets, layout: WindowFrameLayout = PLATINUM_WINDOW_FRAMES): void {
   const narc = readNarc(fs.file(layout.path));
   if (narc.length !== layout.count) throw new Error(`${layout.path}: ${narc.length} members, expected ${layout.count}`);
   const standardColors = readNclr(narc[layout.standardPalette]!).colors;
   for (const [name, member] of Object.entries(STANDARD)) sheets.image(`windows/standard_${name}`, grid(readNcgr(narc[member]!), standardColors, 3, 3), { nineSlice: [8, 8, 8, 8] });
-  if (layout.undergroundPalette !== undefined) sheets.image('windows/standard_underground', grid(readNcgr(narc[STANDARD.field]!), readNclr(narc[layout.undergroundPalette]!).colors, 3, 3), { nineSlice: [8, 8, 8, 8] });
   for (let f = 0; f < MESSAGE_BOX_FRAMES; f++) {
-    sheets.image(`windows/message_box_${String(f).padStart(2, '0')}`, grid(readNcgr(narc[2 + f]!), readNclr(narc[layout.messageNclr + f]!).colors, 6, 3), { nineSlice: [16, 8, 24, 8] });
+    sheets.image(`windows/message_box_${String(f).padStart(2, '0')}`, grid(readNcgr(narc[2 + f]!), readNclr(narc[layout.messageNclr + f]!).colors, 6, 3), { nineSlice: MESSAGE_BOX_SLICE });
+  }
+  if (layout.underground) {
+    const { standardPalette, text } = layout.underground;
+    const members = readNarc(fs.file(text.path));
+    if (members.length !== text.count) throw new Error(`${text.path}: ${members.length} members, expected ${text.count}`);
+    const { colors } = readNclr(members[text.member]!);
+    const row = (n: number) => colors.subarray(n * 16, n * 16 + 16);
+    filledFrame(sheets, 'windows/standard_underground', grid(readNcgr(narc[STANDARD.field]!), readNclr(narc[standardPalette]!).colors, 3, 3), [8, 8, 8, 8], row(3));
+    filledFrame(sheets, 'windows/message_box_underground', grid(readNcgr(narc[2]!), row(0), 6, 3), MESSAGE_BOX_SLICE, row(2));
   }
 }

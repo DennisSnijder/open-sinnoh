@@ -887,6 +887,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The Pokédex, Pokétch, Town Map and others are headless models** with ROM art. The Pokétch runs next
   to the field and keeps the decomp's saved data (the memo is lost on app change, as on the DS); its
   timers count game ticks so replays are exact.
+- **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
+  panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
+  zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where
+  the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
 - **Keyboard and accessibility:** menus trap Tab, follow the game cursor with focus and restore focus on
   close; Escape is B outside text fields. A question, action menu, waiting message or count (the mart's) makes
   the rest of the screen inert, so focus and Space/Enter go to it, not to the row picked before it. Canvas-drawn
@@ -1133,6 +1137,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   a fixed blow. The escape games' rolls (bubbles, leaves, the smoke's pattern) take the visit's mining
   generator, as the DS's CommSys_Seed does; the smoke's pattern is LCRNG on the DS. The TV's traps record counts the
   day's hidden traps dug up in a visit: their slots give them a setter that is never the player (docs/research/tv.md).
+- **Underground windows:** every window and message there has the DS's own frame, fill and text colours, whatever the
+  FRAME option; a list's cursor is the arrow in the text's colour, with no band.
 - **Underground drawn details:** the '!' and OK over the player are the Underground's own fldeff models (23, 24),
   turned to the camera, not the field's emote; the rock trap's shadow is the floor circle the trap screen grows through
   `AppHost.undergroundTrapShadow`, since the screen is an app over a field that does not step. The slide needs nothing

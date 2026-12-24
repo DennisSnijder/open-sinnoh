@@ -62,6 +62,8 @@ export interface DrawContext {
   registries: Registries;
   /** The message box frame option (0–19). */
   frame: number;
+  /** The message box's frame sheet where the option does not pick it (the Underground's). */
+  messageFrame?: string;
   /** Width of a line in font pixels. */
   measure(s: string): number;
   /** Draws one line in the game font onto a canvas at 1:1 (DS screens that paint their text: the journal). Absent: no text. */
@@ -109,10 +111,10 @@ export function framed(d: DrawContext, className: string, ...children: Node[]): 
   return w;
 }
 
-/** A DS message box (the options' frame type). */
+/** A DS message box (the options' frame type, or the context's own). */
 export function messageBox(d: DrawContext, text: string, waiting: boolean): HTMLElement {
   const box = el('div', `msg-box${waiting ? ' waiting' : ''}`, d.flow(text, true));
-  d.art.frame(box, `windows/message_box_${String(d.frame).padStart(2, '0')}`);
+  d.art.frame(box, d.messageFrame ?? `windows/message_box_${String(d.frame).padStart(2, '0')}`);
   box.setAttribute('aria-live', 'polite');
   if (waiting) {
     // Focusable like a button, but a div: a <button> would lay out (shrink-to-fit) differently.
@@ -256,8 +258,8 @@ function startMenu(d: DrawContext, v: StartMenuView): HTMLElement {
   list.classList.toggle('rom', rom);
   v.entries.forEach((e, i) => {
     const cursor = i === v.cursor;
-    const b = stop(d, `entry:${i}`, [rom ? startIcon(d, e.id, cursor) : icon(START_ICONS[e.id]), d.text(e.label)], 'start-entry', cursor);
-    if (rom && cursor) b.prepend(startCursor(d));
+    const b = stop(d, `entry:${i}`, [rom ? startIcon(d, 'start_menu/icons', e.id === 'bag' && d.gender === 'female' ? 9 : START_OPTION[e.id], cursor) : icon(START_ICONS[e.id]), d.text(e.label)], 'start-entry', cursor);
+    if (rom && cursor) b.prepend(startCursor(d, 'start_menu/cursor'));
     b.dataset.entry = e.id;
     list.append(b);
   });
@@ -271,18 +273,19 @@ function startMenu(d: DrawContext, v: StartMenuView): HTMLElement {
   return root;
 }
 
-/** `start_menu/cursor` (96 × 32) as wide as the row (a phone's are wider than the DS's 88 px): its ends, and a column between them stretched. */
-function startCursor(d: DrawContext): HTMLElement {
-  const part = (x: number, w: number) => d.art.pieces('start_menu/cursor', w, 32, [{ from: [x, 0, w, 32], to: [0, 0, w, 32] }], d.scale)!;
+/** A start menu's cursor sprite (`start_menu/cursor`, 96 × 32) as wide as the row (a phone's are wider than the DS's 88 px): its ends, and a column between them stretched. */
+export function startCursor(d: DrawContext, sheet: string): HTMLElement {
+  const part = (x: number, w: number) => d.art.pieces(sheet, w, 32, [{ from: [x, 0, w, 32], to: [0, 0, w, 32] }], d.scale)!;
   const middle = part(48, 1);
   middle.style.width = '100%';
   return el('span', 'start-cursor', part(0, 16), el('span', 'start-cursor-middle', middle), part(80, 16));
 }
 
-function startIcon(d: DrawContext, id: StartMenuView['entries'][number]['id'], cursor: boolean): HTMLElement {
-  const path = cursor ? 'start_menu/icons' : 'start_menu/icons_gray';
+/** Option `option`'s icon of a start menu's sheet (`<icons>_gray` off the cursor). */
+export function startIcon(d: DrawContext, icons: string, option: number, cursor: boolean): HTMLElement {
+  const path = cursor ? icons : `${icons}_gray`;
   const sheet = d.art.sheet(path)!;
-  const base = (id === 'bag' && d.gender === 'female' ? 9 : START_OPTION[id]) * 3;
+  const base = option * 3;
   const node = el('span', 'start-icon', d.art.cells(path, [sheet.animations![base]!.frames[0]!.cell], d.scale)!);
   node.setAttribute('aria-hidden', 'true');
   const wiggle = sheet.animations![base + ICON_ANIM_WIGGLE]!;

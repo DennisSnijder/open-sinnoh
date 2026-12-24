@@ -12,6 +12,7 @@ import {
   PLAY_HOURS_MAX,
   firstFreeBox,
   newPoketchState,
+  newMapHistory,
   newRoamerState,
   poketchRuns,
   markSeen,
@@ -330,7 +331,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
   const fieldRng = new Prng(fieldSeed(seed));
   const dailyRandom = newDailyRandom(fieldRng.next());
   return {
-    schemaVersion: 26,
+    schemaVersion: 27,
     packs: order.map(({ id, version }) => ({ id, version })),
     names: { ...(options?.names ?? record.names) },
     gender: options?.gender ?? record.gender,
@@ -369,6 +370,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
     wallpapersUnlocked: 0,
     repel: 0,
     poisonSteps: 0,
+    mapHistory: newMapHistory(),
     records: { score: 0, hallOfFame: null, timesLinked: 0, linkBattleWins: 0, linkBattleLosses: 0, linkTrades: 0, counts: {} },
     signature: null,
     options: savedOptions(DEFAULT_DEVICE_OPTIONS),

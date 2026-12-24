@@ -838,6 +838,12 @@ export interface PokedexMap {
   hidden: { var: Id; value: number; overlay: Id; dungeons: number[] }[];
 }
 
+/** 0.73.0. A Town Map description (TEXT_BANK_TOWN_MAP), shown once `flag` is set (absent: always). */
+export interface TownMapDescription {
+  text: Id;
+  flag?: Id;
+}
+
 /**
  * 0.29.0. The Town Map's fly mode (decomp applications/town_map, src/spawn_locations.c). The map is a grid of the
  * main matrix's cells (x 0–29 across, z down): the cursor stands on a cell, drawn at (7x + 25, 7z − 34) DS px.
@@ -855,8 +861,21 @@ export interface TownMap {
   everywhere: Id;
   /** Cells off the main matrix that still show a name (decomp LoadMapName's notOnMainMatrix). */
   names: { x: number; z: number; zone: Id }[];
-  /** The cells that show a name (tmap_block.dat); `hidden` bits (decomp enum HiddenLocation) must all be found. */
-  cells: { x: number; z: number; hidden: number }[];
+  /**
+   * The cells that show a name (tmap_block.dat); `hidden` bits (decomp enum HiddenLocation) must all be found. 0.73.0:
+   * `sign`, its signpost: the kind and, for a town's (`map`) or a route's (`arrow`), the cell of `signs.pictures`;
+   * `area` and `landmark`, its two descriptions, each shown once its `flag` (if any) is set (tmap_flags.dat).
+   */
+  cells: { x: number; z: number; hidden: number; sign: { kind: 'map' | 'arrow'; picture: number } | { kind: 'landmark' }; area?: TownMapDescription; landmark?: TownMapDescription }[];
+  /**
+   * 0.73.0. The signposts' `ui2d` sheets (decomp field_board.narc): the boards as nine-slices with their text colours, by
+   * kind, and the pictures (48 × 32) of the town and route ones.
+   */
+  signs: { map: Id; arrow: Id; landmark: Id; pictures: { map: Id; arrow: Id } };
+  /** 0.73.0. The dot of a cell the player came through (cell 0). */
+  dot: Id;
+  /** 0.73.0. Drawn at (x, y) over `screen` outside the fly mode: its name bar without the arrow after "Fly to where?". */
+  noArrow: { patch: Id; x: number; y: number };
   /** The hidden locations in decomp enum HiddenLocation order: found while `var` holds `value`; `patch` is drawn at (x, y). */
   hidden: { var: Id; value: number; patch: Id; x: number; y: number }[];
   /** "Fly to where?" (TEXT_BANK_TOWN_MAP 0). */

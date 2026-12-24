@@ -46,5 +46,15 @@
 /* The Town Map (town-map.ts): the name window's text, the fly location taps. */
 .ds-scene-boxes > .town-map-text { line-height: 0; white-space: nowrap; pointer-events: none; }
 .ds-scene-boxes > .town-map-town { padding: 0; border: 0; background: none; cursor: pointer; }
+/* What the map says of the place under the cursor: one board with the map, in the dark of the DS's zoomed map. */
+.town-map-board { position: relative; display: grid; }
+.town-map-board.is-beside { grid-auto-flow: column; }
+.town-map-panel { box-sizing: border-box; padding: calc(var(--dot) * 5) calc(var(--dot) * 7); background: #18342f; overflow: hidden; }
+.town-map-panel[hidden] { display: none; }
+.town-map-board.is-beside > .town-map-panel { box-shadow: inset calc(var(--dot) * 1) 0 0 #0c1c1a; }
+.town-map-sign { box-sizing: border-box; min-height: calc(var(--dot) * 48); display: flex; align-items: flex-start; gap: calc(var(--dot) * 8); margin: 0 calc(var(--dot) * -4) calc(var(--dot) * 2); line-height: 0; }
+.town-map-about { margin-top: calc(var(--dot) * 4); }
+.ds-scene.is-window .town-map-board { box-shadow: 0 0 0 var(--k) #10141c, 0 calc(var(--k) * 3) 0 calc(var(--k) * 1) rgb(8 12 20 / 0.45); }
+.ds-scene.is-window .town-map-board > .ds-scene-stage { box-shadow: none; }
 /* The journal and the diplomas (journal.ts): page-turn and close taps over the page, the diploma's close tap. */
 .ds-scene-boxes > .journal-zone, .ds-scene-boxes > .diploma-next { padding: 0; border: 0; background: none; cursor: pointer; }

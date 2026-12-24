@@ -189,6 +189,19 @@ export interface Roamer {
   status: StatusCondition;
 }
 
+/** Decomp OVERWORLD_MAP_HISTORY_LENGTH. */
+export const MAP_HISTORY_LENGTH = 6;
+/**
+ * The cells of the main matrix (32 × 32 tiles) the player came through (schema v27; decomp OverworldMapHistory; world
+ * `map-history.ts`): `cells` the last MAP_HISTORY_LENGTH of them, newest last (the DS's ring buffer read in order), and
+ * `current` the one last walked into ((0, 0) before the first). The DS also keeps the way the player faced, which nothing shows.
+ */
+export interface MapHistory {
+  cells: { x: number; z: number }[];
+  current: { x: number; z: number };
+}
+export const newMapHistory = (): MapHistory => ({ cells: [], current: { x: 0, z: 0 } });
+
 /**
  * The roaming Pokémon (schema v15; decomp SpecialEncounter roamers, roamerRouteIndexes, recentRoutes; world
  * `roamers.ts`). `slots` and `routes` have `ROAMING_SLOTS` entries in ROAMING_SLOT_* order: the roamer or null,
@@ -233,7 +246,7 @@ export interface GameState {
   fieldRng?: PrngState;
   /** FieldOverworldState exit location (not the elevator special location). Absent until an entrance is recorded. */
   escapeLocation?: { zone: Id; x: number; z: number; facing: Facing };
-  schemaVersion: 26;
+  schemaVersion: 27;
   packs: { id: string; version: string }[];
   /**
    * The player's and the base game's rival's names. 0.67.0 `extra`: a name another game's scripts give (`name_rival` in
@@ -360,6 +373,8 @@ export interface GameState {
   repel: number;
   /** The steps since the poison last hurt the party, 0–3 (decomp FieldOverworldState poisonStepCount), v26. */
   poisonSteps: number;
+  /** The player's recent route on the main matrix, for the Town Map's dots (v27, 0.73.0). */
+  mapHistory: MapHistory;
   /** 0.32.1. The Repel used last (`useRepel`), for the repeat-Repel prompt (`DeviceOptions.repelPrompt`). */
   repelItem?: Id;
   /**

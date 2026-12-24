@@ -88,7 +88,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'diploma':
       return new AppStack(diplomaScreen(ctx, request.national), { app: 'diploma' });
     case 'town-map':
-      return new AppStack(townMapScreen(ctx, () => undefined, () => 'pop', true), { app: 'town-map' });
+      return new AppStack(townMapScreen(ctx, () => undefined, () => 'pop', request.wall ? 'wall' : 'item'), { app: 'town-map' });
     case 'hall-of-fame':
       return new AppStack(request.mode === 'record' ? hallOfFameRecordScreen(ctx) : hallOfFamePcScreen(ctx), { app: 'hall-of-fame' });
     case 'credits':
@@ -205,7 +205,7 @@ export { GIFT_CODE_PROMPT } from './naming.ts';
 export { ParticleSystem } from './particles.ts';
 export { createPoketch } from './poketch/system.ts';
 export { calcDigit, calcEval, calcText, calcZero, type CalcValue } from './poketch/tools.ts';
-export { cellPosition, cellZone, flyLocationAt, foundHidden, locationCell, namedCell, startCell, townMapScreen, unlockedLocations } from './town-map.ts';
+export { cellPosition, cellZone, flyLocationAt, foundHidden, locationCell, namedCell, routeDots, startCell, townMapScreen, unlockedLocations } from './town-map.ts';
 export { printJournalPage } from './journal.ts';
 export { currentObjective } from './objective.ts';
 

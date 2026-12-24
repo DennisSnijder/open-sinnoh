@@ -6,7 +6,7 @@
 import type { Bag, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
 import type { AudioHost } from './audio.ts';
 import type { PokemonEntranceView } from './battle.ts';
-import type { AssetRef } from './records.ts';
+import type { AssetRef, TownMap } from './records.ts';
 import type { StubLog } from './runtime.ts';
 import type { Registries } from './runtime.ts';
 import type { GameState } from './state.ts';
@@ -230,8 +230,8 @@ export type AppRequest =
   | { app: 'journal' }
   /** 0.37.0. A diploma (decomp ScrCmd_ShowDiplomaSinnoh / ShowDiplomaNationalDex → applications/diploma.c). */
   | { app: 'diploma'; national: boolean }
-  /** 0.37.0. The Town Map to look at (decomp ScrCmd_OpenRegionMap → TOWN_MAP_MODE_WALL_MAP): no flying; B closes. */
-  | { app: 'town-map' }
+  /** 0.37.0. The Town Map to look at, no flying; B closes. 0.73.0: `wall`, a map on a wall (decomp ScrCmd_OpenRegionMap → TOWN_MAP_MODE_WALL_MAP), else the item. */
+  | { app: 'town-map'; wall?: true }
   /**
    * 0.27.19. The Hall of Fame (docs/research/hall-of-fame-credits.md §3): `record` is the Champion's induction
    * (decomp HallOfFameManager, opened by `clear_game` over the live party), `pc` the PC's viewer of the saved
@@ -1538,11 +1538,11 @@ export interface DiplomaView {
 
 /**
  * 0.29.0. The Town Map in fly mode (decomp applications/town_map, TOWN_MAP_MODE_FLY), stepped once per tick: one
- * 256×192 DS screen. Back to front: `TownMap.screen`, the patches of the found hidden locations (`hidden`, indexes
- * into `TownMap.hidden`), the fly location blocks (`TownMap.blocks[palette - 5]`, cell `shape`, at x, y), the player
+ * 256×192 DS screen (0.73.0: with `details` beside or below it). Back to front: `TownMap.screen`, the patches of the found hidden locations (`hidden`, indexes
+ * into `TownMap.hidden`), the fly location blocks (`TownMap.blocks[palette - 5]`, cell `shape`, at x, y), the `dot`, the player
  * icon and the cursor (its animation at twice the speed, from `tick`), each at (7·cell x + 25, 7·cell z − 34); then
  * the name window's text in the system font: `prompt` ("Fly to where?") at (24, 174) and the hovered cell's `name`
- * at (146, 174). `fade` (0 shown … 16 black) is the circle wipe as the map opens and closes. Taps: `town:<i>` (a
+ * at (146, 174); 0.73.0: outside the fly mode the name alone, centred on x 128 without the arrow (`TownMap.noArrow`). `fade` (0 shown … 16 black) is the circle wipe as the map opens and closes. Taps: `town:<i>` (a
  * block of `TownMap.locations` index i) moves the cursor there and flies if it is unlocked, `back`.
  */
 export interface TownMapView {
@@ -1556,8 +1556,18 @@ export interface TownMapView {
   player: { x: number; y: number; gender: 'male' | 'female' };
   cursor: { x: number; y: number };
   tick: number;
+  /** 0.73.0 (decomp TOWN_MAP_MODE_*): choosing where to fly, the item in the bag, or a map on a wall (no `details`, no `dot`). */
+  mode: 'fly' | 'item' | 'wall';
   prompt: string;
   name: string | null;
+  /**
+   * 0.73.0. The DS's bottom screen: what the place under the cursor is, its signpost with its name (`TownMap.signs`) and the
+   * descriptions that show. It changes once the d-pad is let go and goes while a held one carries the cursor on; null where
+   * the map names nothing.
+   */
+  details: { sign: TownMap['cells'][number]['sign']; name: string; area: string | null; landmark: string | null } | null;
+  /** 0.73.0. One cell of the player's recent route (`GameState.mapHistory`), the oldest first, each for 26 frames in turn. */
+  dot: { x: number; y: number } | null;
   fade: number;
 }
 
