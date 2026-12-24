@@ -553,7 +553,9 @@ describe('PC boxes (storage)', () => {
     tap(dep, 'party:1');
     tap(dep, 'menu:0'); // STORE
     expect(view(dep).message!.text).toBe('Into which crate?');
+    expect(view(dep).boxList).toMatchObject({ cursor: 0 });
     press(dep, 'right', 'a');
+    expect(view(dep)).toMatchObject({ boxList: null, area: 'party', box: { index: 0 } });
     expect(s.boxes[1]!.slots[0]!.species).toBe(id('SPECIES_DRIPLING'));
     expect(s.party).toHaveLength(1);
     tap(dep, 'party:0');
@@ -572,6 +574,7 @@ describe('PC boxes (storage)', () => {
 
     Object.assign(s.boxes[1]!.slots[0]!, { hp: 1, status: 'poison' });
     const wd = open(s, { app: 'storage', mode: 'withdraw' });
+    tap(wd, 'box:1');
     expect(view(wd).box.name).toBe('CRATE 2');
     tap(wd, 'slot:0');
     tap(wd, 'menu:0'); // FETCH
@@ -617,6 +620,8 @@ describe('PC boxes (storage)', () => {
 
     const items = open(s, { app: 'storage', mode: 'items' });
     tap(items, 'slot:0');
+    expect(view(items)).toMatchObject({ menu: { entries: [{ label: 'HAND' }, { label: 'BACK' }] }, message: { text: 'Hand it something?' } });
+    tap(items, 'menu:0');
     give(items);
   });
 
@@ -638,7 +643,8 @@ describe('PC boxes (storage)', () => {
     expect(s.boxes[0]!.slots[29]!.species).toBe(id('SPECIES_DRIPLING'));
     // The box menu: rename through the naming screen.
     tap(app, 'header');
-    tap(app, 'menu:1');
+    expect(view(app)).toMatchObject({ menu: { entries: [{ label: 'JUMP' }, { label: 'BACKDROP' }, { label: 'LABEL' }, { label: 'BACK' }] }, message: { text: 'What will it be?' } });
+    tap(app, 'menu:2');
     expect(app.view()).toMatchObject({ app: 'naming', kind: 'box', text: 'CRATE 1' });
     tap(app, 'del');
     tap(app, 'type:X');
@@ -646,13 +652,14 @@ describe('PC boxes (storage)', () => {
     expect(s.boxes[0]!.name).toBe('CRATE X');
     // The wallpaper: a theme, then one of its wallpapers.
     tap(app, 'header');
-    tap(app, 'menu:0');
+    tap(app, 'menu:1');
     tap(app, 'menu:1');
     tap(app, 'menu:2');
     expect(s.boxes[0]!.wallpaper).toBe(6);
 
     const items = open(s, { app: 'storage', mode: 'items' });
     tap(items, 'slot:29');
+    tap(items, 'menu:0'); // TAKE
     expect(view(items).heldItem).toBe(id('ITEM_LAMP_OIL'));
     tap(items, 'party:0');
     expect(s.party[0]!.heldItem).toBe(id('ITEM_LAMP_OIL'));
@@ -681,7 +688,7 @@ describe('PC boxes (storage)', () => {
     /** The open wallpaper menu after WALLPAPER and the menu entries `path`, and its entries without CANCEL. */
     const wallpaperMenu = (...path: number[]) => {
       const app = open(s, { app: 'storage', mode: 'move' });
-      for (const id of ['header', 'menu:0', ...path.map((n) => `menu:${n}`)]) tap(app, id);
+      for (const id of ['header', 'menu:1', ...path.map((n) => `menu:${n}`)]) tap(app, id);
       return { app, entries: view(app).menu ? view(app).menu!.entries.length - 1 : null };
     };
     const pages = () => Array.from({ length: wallpaperMenu().entries! }, (_, i) => wallpaperMenu(i).entries);
@@ -692,6 +699,141 @@ describe('PC boxes (storage)', () => {
     expect(s.boxes[0]!.wallpaper).toBe(16 + 5);
     s.wallpapersUnlocked = 0b10111111;
     expect(pages()).toEqual([4, 4, 4, 4, 4, 3]);
+  });
+
+  it('jumps to a box of the list, and asks again when STORE picks a full one', () => {
+    const s = boxed();
+    s.boxes[3]!.slots = Array.from({ length: 30 }, () => setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 5));
+    const app = open(s, { app: 'storage', mode: 'move' });
+    press(app, 'up', 'a', 'a');
+    expect(view(app)).toMatchObject({ message: { text: 'Go to which crate?' }, boxList: { cursor: 0 } });
+    expect(view(app).boxList!.boxes[0]).toMatchObject({ name: 'CRATE 1', count: 3 });
+    press(app, 'left');
+    expect(view(app).boxList!.cursor).toBe(3);
+    press(app, 'b');
+    expect(view(app)).toMatchObject({ boxList: null, box: { index: 0 } });
+    press(app, 'a', 'a', 'left', 'a');
+    expect(view(app)).toMatchObject({ boxList: null, box: { index: 3 } });
+    tap(app, 'party:1');
+    tap(app, 'menu:3'); // STORE
+    tap(app, 'jump-to:2');
+    expect(view(app).boxList!.cursor).toBe(2);
+    tap(app, 'jump:3');
+    expect(messages(app)).toEqual(['That crate is full.']);
+    tap(app, 'jump:2');
+    expect(s.boxes[2]!.slots[0]!.species).toBe(id('SPECIES_DRIPLING'));
+    expect(view(app)).toMatchObject({ boxList: null, box: { index: 3 } });
+    // The quick cursor goes straight to the list.
+    press(app, 'y');
+    expect(view(app).fast).toBe(true);
+    tap(app, 'header');
+    expect(view(app)).toMatchObject({ menu: null, boxList: { cursor: 3 } });
+  });
+
+  it('picks up several with the quick cursor and with a drag, and puts them down only on empty slots', () => {
+    const s = boxed();
+    const [a, b, c] = s.boxes[0]!.slots;
+    const app = open(s, { app: 'storage', mode: 'move' });
+    const hold = (...buttons: Button[]) => buttons.forEach((dir) => (app.step({ held: ['a', dir], pressed: [dir], touch: null }), app.step({ held: ['a'], pressed: [], touch: null })));
+    press(app, 'y');
+    app.step({ held: ['a'], pressed: ['a'], touch: null });
+    hold('up', 'right', 'down');
+    expect(view(app).selecting).toEqual([0, 1, 6, 7]);
+    app.step({ held: [], pressed: [], touch: null });
+    expect(view(app)).toMatchObject({ selecting: null, cursor: 7, slots: { 0: null, 1: null, 2: { heldItem: id('ITEM_LEAF_LETTER') } }, group: [{ dx: -1, dy: -1 }, { dx: 0, dy: -1 }] });
+    // On the third one's slot: refused. A row lower they fit; at the box's side the next box comes.
+    press(app, 'right', 'a');
+    expect(view(app).group).toHaveLength(2);
+    press(app, 'down', 'a');
+    expect(view(app).group).toBeNull();
+    expect(s.boxes[0]!.slots.slice(0, 9)).toEqual([null, null, c, null, null, null, null, a, b]);
+    // A drag; a tap puts them down, B would put them back.
+    tap(app, 'select:7:8');
+    tap(app, 'select:7:2');
+    expect(view(app).selecting).toEqual([1, 2, 7, 8]);
+    tap(app, 'select:7:8');
+    tap(app, 'select-end');
+    press(app, 'b');
+    expect(view(app)).toMatchObject({ group: null, slots: { 7: {}, 8: {} } });
+    tap(app, 'select:7:8');
+    tap(app, 'select-end');
+    press(app, 'left', 'left');
+    expect(view(app)).toMatchObject({ cursor: 7, box: { index: 3 } });
+    tap(app, 'slot:0'); // one would be past the side
+    expect(view(app).group).toHaveLength(2);
+    tap(app, 'slot:1');
+    expect(s.boxes[3]!.slots.slice(0, 2)).toEqual([a, b]);
+    // One alone is picked up as MOVE does.
+    app.step({ held: ['a'], pressed: ['a'], touch: null });
+    app.step({ held: [], pressed: [], touch: null });
+    expect(view(app)).toMatchObject({ held: { egg: true }, group: null });
+  });
+
+  it('asks with a Pokémon in hand: DROP or SWAP first, and STORE and FETCH take the one in hand', () => {
+    const s = boxed();
+    const first = s.boxes[0]!.slots[0]!;
+    const dripling = s.party[1]!;
+    const app = open(s, { app: 'storage', mode: 'move' });
+    tap(app, 'slot:0');
+    tap(app, 'menu:0');
+    expect(view(app).slots[0]).toBeNull();
+    press(app, 'right', 'a');
+    expect(view(app)).toMatchObject({ message: { text: 'Mosslet is picked.' }, menu: { entries: [{ label: 'SWAP' }, { label: 'DETAILS' }, { label: 'GEAR' }, { label: 'FETCH' }, { label: 'MARK' }, { label: 'LET GO' }, { label: 'BACK' }] } });
+    tap(app, 'menu:3'); // FETCH
+    expect(s.party).toEqual([s.party[0], dripling, first]);
+    expect(view(app).held).toBeNull();
+    tap(app, 'party:1');
+    tap(app, 'menu:0');
+    press(app, 'left', 'left', 'left', 'left', 'a');
+    expect(view(app).menu!.entries[0]!.label).toBe('DROP');
+    press(app, 'a');
+    expect(s.boxes[0]!.slots[8]).toBe(dripling);
+  });
+
+  it('filters by held items and marks', () => {
+    const s = boxed();
+    s.boxes[0]!.slots[0]!.markings = 0b101;
+    const app = open(s, { app: 'storage', mode: 'withdraw' });
+    const faint = () => view(app).slots.slice(0, 3).map((m) => !!m!.faint);
+    press(app, 'x', 'right', 'a');
+    expect(view(app).filter).toEqual({ on: [false, true, false, false, false, false, false, false], cursor: 1 });
+    expect(faint()).toEqual([true, true, false]);
+    press(app, 'left', 'a', 'b');
+    expect(view(app).filter).toMatchObject({ on: [true, ...Array(7).fill(false)], cursor: null });
+    tap(app, 'filter:2');
+    tap(app, 'filter:4');
+    expect(faint()).toEqual([false, true, true]);
+    tap(app, 'filter:3');
+    expect(faint()).toEqual([true, true, true]);
+    expect(view(open(s, { app: 'storage', mode: 'items' })).filter).toBeNull();
+  });
+
+  it("offers SWAP, PACK and INFO with the items, and a tap hands the one in hand over", () => {
+    const s = boxed();
+    s.boxes[0]!.slots[0]!.heldItem = id('ITEM_LAMP_OIL');
+    s.party[0]!.heldItem = id('ITEM_REPEL');
+    const { name, description, pocket } = registries.items.get(id('ITEM_LAMP_OIL'))!;
+    const app = open(s, { app: 'storage', mode: 'items' });
+    tap(app, 'slot:0');
+    expect(view(app)).toMatchObject({ message: { text: `The ${name} is picked.` }, menu: { entries: [{ label: 'TAKE' }, { label: 'PACK' }, { label: 'INFO' }, { label: 'BACK' }] } });
+    tap(app, 'menu:2');
+    expect(view(app).itemInfo).toEqual({ item: id('ITEM_LAMP_OIL'), name, description });
+    press(app, 'b');
+    expect(view(app)).toMatchObject({ itemInfo: null, menu: null });
+    tap(app, 'slot:0');
+    tap(app, 'menu:0');
+    press(app, 'right', 'right', 'right', 'right', 'right', 'right', 'a');
+    expect(view(app)).toMatchObject({ area: 'party', menu: { entries: [{ label: 'SWAP' }, { label: 'PACK' }, { label: 'INFO' }, { label: 'BACK' }] } });
+    press(app, 'a');
+    expect(view(app).heldItem).toBe(id('ITEM_REPEL'));
+    tap(app, 'slot:0');
+    expect(s.boxes[0]!.slots[0]!.heldItem).toBe(id('ITEM_REPEL'));
+    tap(app, 'party:0');
+    tap(app, 'menu:1'); // PACK: the Pokémon's own
+    tap(app, 'yes');
+    expect(messages(app)).toEqual([`Packed the ${name}.`]);
+    expect(s.party[0]!.heldItem).toBeNull();
+    expect(s.bag[pocket]!.some((r) => r.item === id('ITEM_LAMP_OIL'))).toBe(true);
   });
 
   it('releases from the box and the party after the DS refusals and its NO-first question', () => {

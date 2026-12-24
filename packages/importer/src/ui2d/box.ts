@@ -11,7 +11,7 @@
  * - `box/preview_marks`: the preview's six marks (BG2 characters 152 + i marked, 132 + i not, palette 2;
  *   ov19_021DB24C), cells 0–5 marked and 6–11 unmarked as `box/markings`;
  * - `box/popup`: the box list's panel (member 3 on characters 4, 256 × 80; ov19_021DB8E4), shown from y 40, `textColors` the
- *   box name's on its bubble (TEXT_COLOR(2, 8, 7) of palette 2) and the counts' (FontSpecialChars_Init(2, 13, 4));
+ *   box name's on its bubble (TEXT_COLOR(2, 8, 7) of palette 2);
  * - `box/item_info`: a held item's panel (member 2, 256 × 56), shown from y 136 over the screen's foot, `textColors` its
  *   description's (TEXT_COLOR(2, 1, 4));
  * - `box/thumbs`: a box in small (characters 17, cell 18, 8 bpp on OBJ palettes 13–15: NCLR 27 and 20), cell i = wallpaper i's
@@ -59,8 +59,8 @@ const TRAY_ROWS = [2, 26];
 const SIDE_COLUMNS = [6, 26];
 /** ov19_021DB24C: the mark characters and palette. */
 const MARKS = { marked: 152, unmarked: 132, palette: 2 };
-/** The panels' text colours on palette 2 (ov19_021DBF4C, ov19_021DBFC4, ov19_021DC29C). */
-const PANEL_TEXT = { palette: 2, name: [2, 8], count: [2, 13], info: [2, 1] } as const;
+/** The panels' text colours on palette 2 (ov19_021DBF4C, ov19_021DC29C). */
+const PANEL_TEXT = { palette: 2, name: [2, 8], info: [2, 1] } as const;
 /** ov19_021DBBA8: a thumbnail's body, and the Pokémon's colours (of palette 14) by body colour. */
 const THUMB = { x: 9, y: 10, w: 14, h: 12, wallpapers: 24, body: 13 * 16, dots: [0xe, 0xf, 5, 4, 0xd, 0xc, 3, 0xb, 0xa, 9].map((c) => 14 * 16 + c) };
 
@@ -144,7 +144,7 @@ export function importBoxArt(fs: NitroFs, sheets: Sheets): void {
 
   const hex = (c: number) => `#${rgb555(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   const textColor = ([fg, shadow]: readonly [number, number]) => ({ fg: hex(ram.colors[PANEL_TEXT.palette * 16 + fg]!), shadow: hex(ram.colors[PANEL_TEXT.palette * 16 + shadow]!) });
-  sheets.image('box/popup', screenImage(box, BOX.popup.screen, BOX.popup.tiles, BOX.palette, false, BOX.palettes), { textColors: [textColor(PANEL_TEXT.name), textColor(PANEL_TEXT.count)] });
+  sheets.image('box/popup', screenImage(box, BOX.popup.screen, BOX.popup.tiles, BOX.palette, false, BOX.palettes), { textColors: [textColor(PANEL_TEXT.name)] });
   sheets.image('box/item_info', screenImage(box, BOX.itemInfo.screen, BOX.itemInfo.tiles, BOX.palette, false, BOX.palettes), { textColors: [textColor(PANEL_TEXT.info)] });
   importThumbs(box, sheets);
 

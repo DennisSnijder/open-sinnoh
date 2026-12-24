@@ -1233,6 +1233,14 @@ export interface BoxMonView {
   form: number;
   egg: boolean;
   heldItem: Id | null;
+  /** 0.71.0. The markings filter leaves it out (drawn faint). */
+  faint?: true;
+}
+
+/** 0.71.0. The box list's boxes, each with its Pokémon's body colours by slot (enum PokemonColor; null an empty slot). */
+export interface BoxListView {
+  cursor: number;
+  boxes: { name: string; wallpaper: number; count: number; mons: (number | null)[] }[];
 }
 
 /**
@@ -1240,7 +1248,9 @@ export interface BoxMonView {
  * and the party column; the cursor is in `area` (`box` 0–29, `party` 0–5, `header` 0: the box name).
  * Taps: `slot:<i>`, `party:<i>`, `box:<-1|1>`, `header`, `party-toggle`, `close`, `menu:<i>`, `next`,
  * `yes`, `no`; since 0.20.0 `mark:<i>` (the markings window's rows) and, in compare mode,
- * `compare:<0|1>` (SET ON LEFT / RIGHT) and `compare:page` (the next compare page).
+ * `compare:<0|1>` (SET ON LEFT / RIGHT) and `compare:page` (the next compare page). 0.71.0: `jump:<i>` picks a box of the
+ * list, `jump-to:<i>` moves to it; `filter` opens and closes the markings filter, `filter:<i>` its buttons; a drag over
+ * the box is `select:<from>:<to>` (slots, as often as it moves), then `select-end`.
  */
 export interface StorageView {
   app: 'storage';
@@ -1256,6 +1266,12 @@ export interface StorageView {
   /** The Pokémon (move) or item (items) in hand. */
   held: (BoxMonView & { name: string }) | null;
   heldItem: Id | null;
+  /** 0.71.0. Several Pokémon in hand, each in columns and rows from the cursor's slot. */
+  group: { mon: BoxMonView; dx: number; dy: number }[] | null;
+  /** 0.71.0. The box slots of the rectangle being stretched to pick up several. */
+  selecting: number[] | null;
+  /** 0.71.0. The quick cursor is on (decomp isCursorFastMode). */
+  fast: boolean;
   /**
    * The Pokémon under the cursor (or in hand): name, level, gender; `fields` its nature, item and (0.27.17)
    * ability, none for an Egg; `types` (0.27.17) its type or two (the decomp preview's type1, type2 when
@@ -1272,6 +1288,12 @@ export interface StorageView {
   marking: { markings: number; cursor: number; confirm: string; cancel: string } | null;
   /** 0.20.0. Compare mode's panel (decomp CompareModeHelper); null in the other modes. */
   compare: StorageCompare | null;
+  /** 0.71.0. The box list, while a box is picked. */
+  boxList: BoxListView | null;
+  /** 0.71.0. The markings filter's buttons (0 all off, 1 holding an item, 2–7 the marks), and its cursor while open; null in modes without one. */
+  filter: { on: boolean[]; cursor: number | null } | null;
+  /** 0.71.0. INFO: a held item's description. */
+  itemInfo: { item: Id; name: string; description: string } | null;
   message: AppMessage | null;
   yesNo: AppYesNo | null;
   /** Labels: the PARTY POKéMON button and CLOSE BOX. */

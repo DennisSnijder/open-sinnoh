@@ -41,6 +41,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   scripts; `PokemonSpriteAnim.frames` with the table's loops written out; the `ui2d/battle/shadows` sheet (small, medium, large).
   An objective step's text may name the rival, as `{var 0}`. `ParticleSystem.archive: 'cut-in'` and the
   sheets `ui2d/cut_in/*` (the encounter cut-ins' art) and `ui2d/battle/substitute` (the doll). `EncounterTable.forms`: the forms wild Unown, Shellos and Gastrodon have in a zone.
+- 0.71.0: the menus. `StorageView`: `boxList` (`BoxListView`), `filter` and `BoxMonView.faint`, `group`, `selecting`, `fast` and
+  `itemInfo`, with taps `jump:`, `jump-to:`, `filter:`, `select:` and `select-end`; core `SpeciesStats.bodyColor?`. The sheets
+  `ui2d/box/{popup,item_info,thumbs,thumb_dots,filter,cursor_fast}`, `ui2d/berry_tag/main`, `ui2d/summary/{marks,pokerus}`,
+  `ui2d/bag/moving_bar` and `ui2d/trainer_case/sparkles`; `ui2d/trainer_case/badges` has the badges' four palettes.
 - 0.71.0, schema v26: poison in the field: `GameState.poisonSteps` (0-3, saved), `NewGame.poisonFainted?` (the script when
   it takes a party Pokémon's last HP; absent: no field poison) and `FieldView.wobble?`, the effect's width in DS pixels.
   `NewGame.playerSaveSprite?` and `FieldHost.savePose(on)` (`scr_cmd_258`/`259`, and the start menu's SAVE), `World.teleport`
