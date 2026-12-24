@@ -655,6 +655,47 @@ not change; contracts 0.74.0, no save bump):
   twice with save round trips; Whitney's levels, the counters' stock, both trades, the Day Care's yard, the Bike Shop with a
   bike, the letter, the boulder, the walk, a J4 save going on, the talk sweep before and after. Unit tests: `hgss-ops.test.ts`.
 
+### J6. Ecruteak and the Fog Badge (large, ~12 days)
+
+**Scope:**
+- **Route 36:** the strange tree and the SquirtBottle, Floria's Berries, Rock Smash's giver; its gatehouses to Violet and to
+  the Ruins of Alph open, so Violet, Route 36, Goldenrod and Azalea make a ring;
+- **Route 37** with its trainers, Apricorn trees and Sunny;
+- **Ecruteak City:** its houses, Center with Bill, Mart, the Dance Theater with the Team Rocket Grunt and Surf's giver;
+- **the Burned Tower:** Eusine, Morty, the rival's battle, and the beasts' release in its basement;
+- **Morty's Gym** in the dark with its candles: the Fog Badge, TM30, and Surf in Johto with it;
+- **the Barrier Station** to Bell Tower's trail, which opens with the badge as in HeartGold;
+- **Raikou and Entei** roaming Johto's routes.
+
+**Decisions:**
+1. **Levels** (decision 5): three badges, so trainers stand at 51 and wild Pokémon at 46. Morty uses `MORTY_2`, 5 above (56),
+   as the Leaders before him. The rival uses his later party for the same starter. The tree (level 20 in HeartGold) and the beasts
+   (40) stand at the wild band, as nothing in Johto is below it.
+2. **Roaming without a save bump.** Platinum's roamer code takes a second table: Johto's sixteen routes and two slots. The
+   slots are an optional field in the save's roamers, as the Apricorns were, so an old save needs no migration. Routes that are not
+   open yet stay in the table: a beast may be there, as it may be on a Sinnoh route the player cannot reach. Without the
+   expansion the slots rest. The Pokétch's map and the TV know Sinnoh's roamers only.
+3. **HMs:** the bag's Surf and Rock Smash are Platinum's own (one item number), so a player who has one gets a line instead of a second.
+4. **The Kimono Girls** dance and talk; their five battles belong to the story after the Radio Tower.
+5. **The Gym's darkness** is a map feature as Azalea's threads are. Its candles belong to the visit's state, as the beaten Mediums do.
+6. **Bell Tower:** the trail and the ground floor open with the badge; its sage stops everyone without the Rainbow Wing, which is
+   HeartGold's own lock. Suicune shows itself in the tower and leaves for Cianwood; it is not caught here.
+7. **Shut, each with a line:** the National Park's gate on Route 36, and the gatehouses to Route 38 and Route 42.
+
+**Risks:**
+- the ring removes two edges that kept regions apart: every order of visits must hold;
+- the tower's story moves people between maps (Morty, the old man at the Gym, Eusine), so an interrupted visit must not lock the Gym;
+- the Gym's floor is a fall to the entrance: the way must be walkable in the dark, on a phone too;
+- the Fog Badge opens Surf on every Johto map that is already open.
+
+**Done when:**
+- `j6-route36`, `j6-tower` and `j6-fog` go from the edge of Route 35 to the Fog Badge, twice on seeds 1 to 3 with save round trips;
+- Morty's levels, the Mart's stock, the tree with and without the SquirtBottle, the HM givers with and without the HM, the candles, and the
+  beasts' moves, encounter, escape and catch have a test each;
+- a search on foot and by Surf finds no way past the edges and no place without a way back;
+- a J5 save goes on, and the talk sweep passes before and after the badge;
+- the browser spec shows the new places.
+
 ### Later (each about 1–2 weeks, outline only)
 
 - **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
