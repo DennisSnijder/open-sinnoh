@@ -198,6 +198,37 @@ describe.skipIf(!ROM)('a Platinum cartridge save (OPENSINNOH_NDS_ROM)', () => {
     expect([...new Set(bad)]).toEqual([]);
   }, 240_000);
 
+  it('leaves out nobody a map lists: every object of every map, as the cartridge has it, comes over', () => {
+    const { registries, state } = newGame();
+    const base = newGameState(newGameRecord(registries), registries, state.packs, 7);
+    const number = (id: Id) => registries.zones.get(id)!.sourceIndex!;
+    const w = midGame().player({ language: newGameRecord(registries).language ?? 2 });
+    const missing: string[] = [];
+    let people = 0;
+    let standIns = 0;
+    const zones = [...registries.zones.values()].filter((z) => z.sourceIndex !== undefined);
+    // 63 slots beside the player's: several maps to a save.
+    const all = zones.flatMap((z) => z.events.objects.map((e) => ({ z, e })));
+    for (let i = 0; i < all.length; i += 63) {
+      const some = all.slice(i, i + 63);
+      w.general.bytes.fill(0, PART.objects + 80, PART.objects + 64 * 80);
+      some.forEach(({ z, e }, k) => {
+        // The ROM flags a clone by its script and names its map; a border's stand-in has no script and no flag.
+        const flagged = e.cloneOf && e.cloneLocalId === undefined;
+        w.object(k + 1, { localId: e.localId, map: z.sourceIndex!, sprite: 18, type: e.movementType, x: e.x, z: e.z, script: flagged ? 0xffff : 0, flag: flagged ? number(e.cloneOf!) : 0 });
+        if (e.cloneLocalId !== undefined) standIns++;
+      });
+      const { state: got } = importCartSave(w.file(), registries, base);
+      people += got.objects.length;
+      const key = (o: { zone: Id; localId: number; cloneOf?: Id }) => `${o.zone} ${o.localId} ${o.cloneOf ?? ''}`;
+      const have = got.objects.map(key);
+      for (const { z, e } of some) if (!have.includes(key({ zone: z.id, localId: e.localId, ...(e.cloneOf ? { cloneOf: e.cloneOf } : {}) }))) missing.push(`${z.id} ${e.localId}`);
+    }
+    expect(missing).toEqual([]);
+    expect(people).toBe(all.length);
+    expect(standIns).toBeGreaterThan(0);
+  });
+
   it.each([
     ['the Union Room', { map: 466, x: 7, z: 7, facing: 0 }],
     ['a map that is not there', { map: 9999, x: 7, z: 7, facing: 0 }],

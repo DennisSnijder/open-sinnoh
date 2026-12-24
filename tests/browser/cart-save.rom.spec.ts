@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { SUPPORTED_ROMS } from '@opensinnoh/nds';
-import { dsv, midGame } from '../fixtures/cart-save.ts';
+import { blankFlash, dsv, midGame, otherGame } from '../fixtures/cart-save.ts';
 import { romSha1 } from '../rom.ts';
 import { fastTitle } from './intro.ts';
 import { resetRomDevice, romContext } from './rom-context.ts';
@@ -43,18 +43,34 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
   await page.locator('.tm-options').click();
   await board(page).locator('[role="tab"][data-section="data"]').click();
 
-  // Damaged in both copies: its reason in the description window, nothing kept.
+  // Each file that cannot be used: its reason on a sheet, nothing kept.
   const writer = midGame().player({ language: LANGUAGE() });
   const damaged = writer.file();
   for (const at of [0x100, 0x40100]) damaged[at]! ^= 1;
-  await pick(page, 'platinum.sav', damaged);
-  await expect(board(page).locator('.options-desc')).toContainText(S.cartSave.refused.damaged);
+  const sheet = board(page).locator('.options-sheet');
+  // 0x40bf: VAR_BATTLE_ARCADE_LOBBY_LOAD_ACTION.
+  const refused: [keyof typeof S.cartSave.refused, Uint8Array][] = [
+    ['size', damaged.slice(0, 0x40000)],
+    ['diamond-pearl', otherGame(0xc100)],
+    ['heartgold', otherGame(0xf628)],
+    ['not-platinum', blankFlash().map((_, i) => (i * 31 + (i >> 8)) & 0xff)],
+    ['unused', blankFlash()],
+    ['damaged', damaged],
+    ['language', midGame().player({ language: 3 }).file()],
+    ['challenge', midGame().player({ language: LANGUAGE() }).var(0x40bf, 1).file()],
+  ];
+  for (const [code, bytes] of refused) {
+    await pick(page, 'platinum.sav', bytes);
+    await expect(sheet.locator('.options-sheet-text'), code).toHaveText(S.cartSave.refused[code]);
+    await sheet.locator('.options-sheet-action').click();
+    await expect(sheet).toHaveCount(0);
+  }
+  expect(await hasSave(page)).toBe(false);
 
   // One damaged Pokémon, and saved in the Union Room: the sheet says who, how far, and what stays behind.
   writer.location(0, { map: 466, x: 7, z: 7, facing: 0 });
   writer.storage.u8(4 + 40, writer.storage.bytes[4 + 40]! ^ 1);
   await pick(page, 'platinum.dsv', dsv(writer.file()));
-  const sheet = board(page).locator('.options-sheet');
   await expect(sheet).toContainText(S.cartSave.title);
   await expect(sheet.locator('dd').nth(0)).toHaveText('Ari');
   await expect(sheet.locator('dd').nth(1)).toHaveText('5');

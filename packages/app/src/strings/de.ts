@@ -186,6 +186,7 @@ export const DE: Strings = {
     dropped: {
       place: () => 'Der Ort, an dem du gesichert hast: Du startest vor dem letzten Pokémon-Center',
       copy: () => 'Vielleicht dein neuester Spielstand: Ein Teil der Datei ist beschädigt, dies kann der davor sein',
+      mixedCopies: () => 'Ein Teil der Datei ist beschädigt: Deine PC-Boxen können älter oder neuer sein als dein Team, ein Pokémon kann also fehlen oder doppelt da sein',
       badEggs: (n) => `${n} ${n === 1 ? 'beschädigtes' : 'beschädigte'} Pokémon`,
       unknown: (n) => `${n} ${n === 1 ? 'Eintrag, den' : 'Einträge, die'} dieses Spiel nicht kennt`,
       metPlaces: (n) => `Woher ${n === 1 ? 'ein Pokémon oder Ei' : `${n} Pokémon oder Eier`} ${n === 1 ? 'kommt' : 'kommen'}, da es kein Ort auf der Karte ist (ein Tausch, das Paar der Pension)`,
@@ -440,6 +441,8 @@ export const DE: Strings = {
     exportSaveText: 'Lädt deinen letzten Spielstand als Datei\nherunter. Sichere zuerst im Spiel.',
     importSave: 'Spielstand importieren',
     chooseFile: 'DATEI WÄHLEN',
+    importRefused: 'Nicht importiert',
+    ok: 'OK',
     importSaveTitle: 'Legt einen Spielstand, unseren oder den eines Platin-Moduls, in diesem Browser ab. WEITER lädt ihn dann.',
     importSaveGame: 'Lädt einen Spielstand, unseren oder den eines Platin-Moduls, anstelle dieses Spiels. Sichere, um ihn zu behalten.',
     suspend: 'Unterbrechen',

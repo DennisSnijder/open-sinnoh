@@ -25,9 +25,15 @@ A block's last 20 bytes: u32 save counter, u32 write counter, u32 size, u32 sign
 0x20070903), u8 id, u16 CRC-16-CCITT (start 0xFFFF) of the block without the footer. The Hall of Fame's footer is u32
 signature, u32 counter, u32 size, u16 id, u16 CRC.
 
-**Which copy.** The newest whole general and storage block with the same save counter (the counter wraps). A save cut
-off between its blocks leaves them unequal: then the older pair. A second copy that was never written (one byte
-throughout) is not damage.
+**Which copy** (`SaveData_LoadCheck`). The newest whole general and storage block (the counters wrap) when their save
+counters match; a quick save writes the general block alone and leaves that counter. When they do not match: with both
+general blocks whole, the older one with the newest storage block (a save cut off between its blocks; after damage the two
+can be of different saves); with one whole block of each, those two; with one general and two storage blocks, the pair that
+matches, or nothing. The player is told when a part was damaged, and when the boxes may not fit the party. A block that
+was never written is not damage: one byte throughout, or a footer of 0xff, which the first save puts in all four.
+
+An outside check ran the ROM's own save code on made-up play (full and quick saves, power cuts, a flipped bit) and compared
+its choice with ours.
 
 **Refused**, each with its own words: another size; Diamond/Pearl (general block 0xC100) and HeartGold/SoulSilver (0xF628),
 told by the size and signature in their footers; no footer at all; never saved on; no whole pair; a trainer of another
@@ -73,6 +79,11 @@ Offsets are in the general block. Numbers become ids through the records' `sourc
 Places a Pokémon was met are numbered by map label; ours are zones, so a label becomes its outdoor map (the houses share
 it).
 
+**People.** A saved object is found again by its map, local id and, for a copy of a neighbouring map's object, that
+map (script 0xFFFF, the map in its flag). Three stand-ins on Route 204's border are copies in our maps only; the cartridge
+has them as the map's own. The rest the game adds beside its maps' objects are unseen camera targets, so leaving those out
+shows nowhere and is not on the list below.
+
 **The place.** The player goes on where they stood, except in link rooms, the Underground, the Distortion World and the Battle
 Tower's inside, in the middle of the Veilstone Gym, or on a map or tile we do not have. Then the import sets what
 the game itself uses to move a player it cannot leave in place (`FLAG_COMMUNICATION_CLUB_ACCESSIBLE` and the special
@@ -82,7 +93,7 @@ location) to the tile outside the last Pokémon Center, and the load goes there.
 
 The player reads these in the summary, with how many, when there are any:
 
-- the place, when it was moved; the newest save, when a copy was damaged
+- the place, when it was moved; the newest save, when a copy was damaged; that the PC boxes may not fit the party
 - damaged Pokémon (Bad Eggs, or a species past 493)
 - items, moves, flags or vars the records do not have
 - where a Pokémon or Egg came from when that is no map (trades, Pal Park, events, the Day Care couple)

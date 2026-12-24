@@ -194,6 +194,7 @@ export const EN = {
     dropped: {
       place: () => 'The place you saved in: you start outside the last Pokémon Center',
       copy: () => 'Perhaps your newest save: part of the file is damaged, so this can be the one before it',
+      mixedCopies: () => 'Part of the file is damaged: your PC boxes may be older or newer than your party, so a Pokémon can be missing or there twice',
       badEggs: (n: number) => `${n} damaged Pokémon`,
       unknown: (n: number) => `${n} ${n === 1 ? 'thing' : 'things'} this game does not know`,
       metPlaces: (n: number) => `Where ${n} Pokémon or ${n === 1 ? 'Egg' : 'Eggs'} came from, as it is no place on the map (a trade, the Day Care couple)`,
@@ -457,6 +458,8 @@ export const EN = {
     exportSaveText: 'Downloads your last save as a file.\nSave in the game first.',
     importSave: 'IMPORT SAVE',
     chooseFile: 'CHOOSE FILE',
+    importRefused: 'Save not imported',
+    ok: 'OK',
     importSaveTitle: 'Puts a save file, ours or a Platinum cartridge\'s, in this browser. CONTINUE then loads it.',
     importSaveGame: 'Loads a save file, ours or a Platinum cartridge\'s, in place of this game. Save to keep it.',
     suspend: 'SUSPEND',

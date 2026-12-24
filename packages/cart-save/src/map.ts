@@ -13,7 +13,7 @@ import {
   type BagSlot, type BallSeal, type Gender, type Id, type Mail, type Numbered, type Pokemon, type SecretBase, type Stats, type StatusCondition,
 } from '@opensinnoh/core';
 import { easyChatWordText, newArcadeState, newCastleState, newFactoryState, newFrontierState, newHallState, WORD_NONE } from '@opensinnoh/services';
-import { CartSaveError, openCartSave, type Bytes } from './file.ts';
+import { CartSaveError, openCartSave, type Bytes, type CartSave } from './file.ts';
 import { crypt, isoDate, PARTY_MON, BOX_MON, readBoxMon, readPartyPart, type RawMon, type Six } from './mon.ts';
 import { readName } from './text.ts';
 
@@ -29,7 +29,7 @@ export const PART = {
  * damaged, so this may not be the last save; the rest are things, with how many. `link` is always there: the text speed
  * (a setting of the device here) and what other players' games left.
  */
-export type DroppedCode = 'place' | 'copy' | 'badEggs' | 'unknown' | 'metPlaces' | 'gts' | 'palPark' | 'wonderCards' | 'photos' | 'tv' | 'chatot' | 'hallRecords' | 'link';
+export type DroppedCode = 'place' | 'copy' | 'mixedCopies' | 'badEggs' | 'unknown' | 'metPlaces' | 'gts' | 'palPark' | 'wonderCards' | 'photos' | 'tv' | 'chatot' | 'hallRecords' | 'link';
 export interface Dropped {
   code: DroppedCode;
   count: number;
@@ -94,7 +94,7 @@ export function importCartSave(file: Uint8Array, registries: Registries, base: G
   const ns = baseNs(registries);
   if (ns !== 'platinum') throw new CartSaveError('game', `the loaded game is ${ns}`);
   const save = openCartSave(file);
-  return new CartReader(save.general, save.storage, save.hallOfFame, save.older, registries, base).read();
+  return new CartReader(save.general, save.storage, save.hallOfFame, save.copy, registries, base).read();
 }
 
 class CartReader {
@@ -108,7 +108,7 @@ class CartReader {
     private readonly g: Bytes,
     private readonly boxes: Bytes,
     private readonly fame: Bytes | null,
-    private readonly older: boolean,
+    private readonly copy: CartSave['copy'],
     private readonly reg: Registries,
     private readonly base: GameState,
   ) {
@@ -145,7 +145,7 @@ class CartReader {
     this.hallOfFame(state);
     this.field(state);
     this.leftovers();
-    if (this.older) this.drop('copy');
+    if (this.copy !== 'newest') this.drop(this.copy === 'mixed' ? 'mixedCopies' : 'copy');
     this.drop('link');
     const party = state.party.map(({ species, form, nickname, level, isEgg }) => ({ species, form, nickname, level, isEgg }));
     const boxed = state.boxes.reduce((n, b) => n + b.slots.filter((m) => m).length, 0);
@@ -611,10 +611,10 @@ class CartReader {
     const b = this.g.at(PART.underground, 0x9b4);
     const L = UNDERGROUND_LIMITS;
     const list = (at: number, slots: number, min: number, max: number) => [...b.slice(at, slots)].filter((v) => v >= min && v <= max);
-    // A tile is three bytes: the low bytes of x and z, then their high nibbles.
+    // A tile is three bytes: x's low byte, the high nibbles (z's the upper), z's low byte (decomp CondensedCoordsIndex).
     const tile = (at: number, i: number) => {
-      const high = b.u8(at + i * 3 + 2);
-      return { x: clamp(b.u8(at + i * 3) + (high & 15) * 256, L.max.x), z: clamp(b.u8(at + i * 3 + 1) + (high >> 4) * 256, L.max.z) };
+      const high = b.u8(at + i * 3 + 1);
+      return { x: clamp(b.u8(at + i * 3) + (high & 15) * 256, L.max.x), z: clamp(b.u8(at + i * 3 + 2) + (high >> 4) * 256, L.max.z) };
     };
     const record = (i: number) => clamp(b.u32(80 + i * 4) & 0xfffff, 999999);
     const goodsPc = list(2064, L.goodsPc, 1, 138);
@@ -758,7 +758,10 @@ class CartReader {
     this.drop('place');
   }
 
-  /** The people and things of the map as they stood. One our maps do not list (made by a script) is left out. */
+  /**
+   * The people and things of the map as they stood. What our maps do not list is left out: the game makes only unseen
+   * camera targets beside its maps' objects (the Distortion World's own aside, where nobody goes on).
+   */
   private objects(): { list: ObjectState[]; follower: GameState['follower']; playerY: number } {
     const list: ObjectState[] = [];
     let follower: GameState['follower'] = null;
@@ -777,8 +780,12 @@ class CartReader {
       if (!home) continue;
       const clone = o.u16(24) === 0xffff ? this.zoneOf(o.u16(22))?.id : undefined;
       const events = home.events.objects;
-      const event = events.findIndex((e, k) => e.localId === localId && e.cloneOf === clone && !used.has(`${home.id}#${k}`));
+      const listed = (match: (e: (typeof events)[number]) => boolean) => events.findIndex((e, k) => e.localId === localId && match(e) && !used.has(`${home.id}#${k}`));
+      let event = listed((e) => e.cloneOf === clone);
+      // A border's stand-in (`cloneLocalId`, Route 204) is a clone in our maps only: the cartridge has it as the map's own.
+      if (event < 0 && !clone) event = listed((e) => e.cloneLocalId !== undefined);
       if (event < 0) continue;
+      const cloneOf = events[event]!.cloneOf;
       used.add(`${home.id}#${event}`);
       const object: ObjectState = {
         zone: home.id,
@@ -789,7 +796,7 @@ class CartReader {
         facing: FACING[o.u8(13)] ?? 'down',
         movementType: o.u8(9),
         wander: { originX: o.s16(32), originZ: o.s16(36), rng: { seed: (this.base.seed ^ Math.imul(o.u16(16) * 256 + localId, 0x9e3779b1)) >>> 0 } },
-        ...(clone ? { cloneOf: clone } : {}),
+        ...(cloneOf ? { cloneOf } : {}),
       };
       list.push(object);
       const sprite = bySource(this.reg.sprites, o.u16(18), this.ns)?.id;

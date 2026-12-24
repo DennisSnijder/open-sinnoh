@@ -81,8 +81,11 @@ export interface CartSave {
   storage: Bytes;
   /** The Hall of Fame's block, null when neither copy is whole (none written yet). */
   hallOfFame: Bytes | null;
-  /** A copy is damaged, so this may be the save before the last one. */
-  older: boolean;
+  /**
+   * `newest`; `older`: a part of the file is damaged, so this may be the save before the last one; `mixed`: and the two
+   * blocks are of different saves, so the PC boxes may be older or newer than all the rest.
+   */
+  copy: 'newest' | 'older' | 'mixed';
 }
 
 function readBlock(file: Uint8Array, copy: number, kind: { id: number; at: number; size: number }): Block | null {
@@ -126,6 +129,9 @@ function flash(file: Uint8Array): Uint8Array {
 /** Flash never written: one byte throughout (0xff, or the 0 some emulators fill with). */
 const blank = (bytes: Uint8Array): boolean => bytes.every((b) => b === bytes[0]);
 
+/** A block no save was written to: blank, or with the footer of 0xff that the first save puts in all four (decomp SaveBlockFooter_Erase). */
+const unwritten = (block: Uint8Array): boolean => blank(block) || block.subarray(-FOOTER_SIZE).every((b) => b === 0xff);
+
 /** Names the game or state of a file with no whole Platinum save in it. */
 function refuse(file: Uint8Array): never {
   const all = new Bytes(file);
@@ -141,7 +147,16 @@ function refuse(file: Uint8Array): never {
   throw new CartSaveError('not-platinum', 'no save of this game');
 }
 
-/** Finds the save the game would load (decomp SaveData_LoadCheck). */
+/** The pair of blocks the game loads (decomp SaveData_LoadCheck): of one save, or else the pair it makes do with; null when it gives up. */
+function pair([general, oldGeneral]: Block[], [storage, oldStorage]: Block[]): [Block, Block] | null {
+  if (!general || !storage) return null;
+  if (general.saves === storage.saves) return [general, storage];
+  if (oldGeneral) return [oldGeneral, storage];
+  if (!oldStorage) return [general, storage];
+  return general.saves === oldStorage.saves ? [general, oldStorage] : null;
+}
+
+/** Finds the save the game would load. */
 export function openCartSave(input: Uint8Array): CartSave {
   const file = flash(input);
   let damaged = false;
@@ -149,23 +164,16 @@ export function openCartSave(input: Uint8Array): CartSave {
     byAge(
       [0, COPY].map((copy) => {
         const block = readBlock(file, copy, kind);
-        // A cartridge saved on once has one copy: the other was never written.
-        if (!block && !blank(file.subarray(copy + kind.at, copy + kind.at + kind.size))) damaged = true;
+        if (!block && !unwritten(file.subarray(copy + kind.at, copy + kind.at + kind.size))) damaged = true;
         return block;
       }),
     );
   const generals = read(GENERAL);
   const storages = read(STORAGE);
-  const [general] = generals;
-  const [storage] = storages;
-  if (!general && !storage) refuse(file);
-  if (!general || !storage) throw new CartSaveError('damaged', 'one of the two blocks is whole in neither copy');
-  const pair = (g: Block, s: Block, older: boolean): CartSave => ({ general: g.bytes, storage: s.bytes, hallOfFame: hallOfFame(file), older });
-  if (general.saves === storage.saves) return pair(general, storage, damaged);
-  // The save was cut off between its blocks: the pair of the save before.
-  const oldGeneral = generals.find((g) => g.saves === storage.saves);
-  if (oldGeneral) return pair(oldGeneral, storage, true);
-  const oldStorage = storages.find((s) => s.saves === general.saves);
-  if (oldStorage) return pair(general, oldStorage, true);
-  throw new CartSaveError('damaged', 'the blocks are of different saves');
+  if (!generals.length && !storages.length) refuse(file);
+  const found = pair(generals, storages);
+  if (!found) throw new CartSaveError('damaged', 'no pair of blocks the game would load');
+  const [general, storage] = found;
+  const newest = !damaged && general === generals[0] && storage === storages[0];
+  return { general: general.bytes, storage: storage.bytes, hallOfFame: hallOfFame(file), copy: general.saves !== storage.saves ? 'mixed' : newest ? 'newest' : 'older' };
 }

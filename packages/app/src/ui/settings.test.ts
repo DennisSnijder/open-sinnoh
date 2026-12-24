@@ -60,7 +60,7 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
       calls.push(`ask${danger ? ' (danger)' : ''}: ${question}`);
       return (answers.shift() ?? true) as boolean;
     },
-    choose: async (title, _text, actions, facts) => {
+    choose: async (title, _text, actions, { facts } = {}) => {
       if (facts) calls.push(`facts ${facts.rows.length} ${facts.list.join(', ')}`);
       calls.push(`choose ${title}: ${actions.map((a) => `${a.label}${a.danger ? ' (danger)' : ''}`).join(', ')}`);
       return answers.length ? (answers.shift() as number | null) : 0;
@@ -252,6 +252,15 @@ describe('the data actions', () => {
     expect(await byId('importSave').run!(env)).toBe('');
     expect(await byId('importSave').run!(env)).toBe('Loaded.');
     expect(calls).toEqual(['facts 1 2 photos', 'choose Cartridge save: Use this save', 'facts 1 2 photos', 'choose Cartridge save: Use this save', 'ask: Replace?']);
+  });
+
+  it('Import save shows why a file cannot be used on a sheet, not in the help line', async () => {
+    const { env, calls } = fakeEnv();
+    env.data.importSave = async () => {
+      throw new Error('This save is damaged.');
+    };
+    expect(await byId('importSave').run!(env)).toBe('');
+    expect(calls).toEqual(['choose Save not imported: OK']);
   });
 
   it('each row runs its action; the add-on row adds or removes by what is imported', async () => {

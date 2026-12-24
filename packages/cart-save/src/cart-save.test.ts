@@ -203,10 +203,11 @@ describe('a cartridge save', () => {
     const w = writer();
     const u = 0x3c60;
     w.general.u8(u, 12, 13, 5).u8(u + 45, 3, 4).u32(u + 96, 6, 7, 8).u16(u + 140, 0x123, 0x45).u8(u + 144, 3, 1).u32(u + 148, 0x51f0);
-    // A trap at (0x123, 0x145): low bytes, then the high nibbles.
-    w.general.u8(u + 1292, 9).u8(u + 1308, 0x23, 0x45, 0x11).u8(u + 2064, 5, 6).u8(u + 2264, 3).u8(u + 2304, 7).u8(u + 2344, 12).u8(u + 2384, 2).u8(u + 2424, 30).u8(u + 2464, 1).u8(u + 2479, 44, 0x10);
+    // Tiles: x's low byte, the high nibbles, z's low byte.
+    w.general.u8(u + 1292, 9).u8(u + 1308, 0x23, 0x11, 0x45).u8(u + 335, 0x23, 0x11, 0xa5).u8(u + 271, 4).u8(u + 1672, 0x01, 0x10, 0x02).u8(u + 1372, 2).u8(u + 1572, 5).u8(u + 527, 0x05, 0x01, 0x06).u8(u + 2064, 5, 6).u8(u + 2264, 3).u8(u + 2304, 7).u8(u + 2344, 12).u8(u + 2384, 2).u8(u + 2424, 30).u8(u + 2464, 1).u8(u + 2479, 44, 0x10);
     const g = bring(w.file()).state.underground!;
     expect(g).toMatchObject({ seed: 0x51f0, respawn: false, mined: true, steps: 44, goodsPc: [5, 6], traps: [3], goods: [7], treasures: [12], spheres: [{ type: 2, size: 30 }], placedTraps: [{ trap: 9, x: 0x123, z: 0x145 }], records: { spheresDug: 6, fossilsDug: 7, otherDug: 8 } });
+    expect([g.spawnedTraps[0], g.buried, g.spots]).toEqual([{ trap: 4, x: 0x123, z: 0x1a5 }, [{ type: 2, size: 5, growth: 0, x: 0x01, z: 0x102 }], [{ x: 0x105, z: 0x06 }]]);
     expect(g.base).toMatchObject({ entrance: { x: 0x123, z: 0x45, dir: 'right' } });
     expect([g.base!.goods[0], g.base!.boulders[0]]).toEqual([{ good: 5, x: 12, z: 13, slot: 0 }, { x: 3, z: 4 }]);
   });
@@ -262,7 +263,34 @@ describe('which copy', () => {
     expect(name(file)).toEqual(['Alt', true]);
   });
 
-  it('never mixes blocks of two saves', () => {
+  it('has the footer of 0xff the first save leaves on flash of 0: never written, not damaged', () => {
+    const file = new Uint8Array(SAVE_SIZE);
+    for (const end of [0xcf2c, 0xcf2c + 0x121e4]) file.fill(0xff, 0x40000 + end - 20, 0x40000 + end);
+    expect(name(last.into(file, 0, 1))).toEqual(['Neu', false]);
+  });
+
+  it('is the pair the game makes do with when no two blocks are of one save, and says the boxes may differ', () => {
+    // A box name tells whose boxes they are.
+    for (const [w, box] of [[old, 'ALT'], [last, 'NEU']] as const) w.storage.text(73444, box, 9);
+    const read = (file: Uint8Array) => {
+      const { state, dropped } = bring(file);
+      return [state.names.player, state.boxes[0]!.name, ...dropped.map((d) => d.code)];
+    };
+    const damage = (file: Uint8Array, at: number) => {
+      file[at + 0x100]! ^= 1;
+      return file;
+    };
+    // Save 8, save 9, a quick save over save 8's general block; then save 9's boxes damaged: the older general block, save 8's boxes.
+    expect(read(damage(last.into(old.into(old.into(blankFlash(), 0, 8), 1, 9), 0, 9, { writes: 10, only: 'general' }), 0x40000 + 0xcf2c))).toEqual(['Alt', 'ALT', 'mixedCopies', 'link']);
+    // One whole block of each kind, of different saves.
+    expect(read(damage(damage(last.into(old.into(blankFlash(), 0, 8), 1, 9), 0), 0x40000 + 0xcf2c))).toEqual(['Neu', 'ALT', 'mixedCopies', 'link']);
+    // One general block and two storage blocks of other saves: the game gives up.
+    const lost = last.into(old.into(blankFlash(), 0, 8), 1, 9, { only: 'storage' });
+    last.into(lost, 0, 7, { only: 'general' });
+    expect(codeOf(lost)).toBe('damaged');
+  });
+
+  it('is of one save when the last was cut off between its blocks', () => {
     // Power lost after the general block: the storage of save 9 was never written.
     const file = last.into(old.into(old.into(blankFlash(), 1, 7), 0, 8), 1, 9, { only: 'general' });
     expect(name(file)).toEqual(['Alt', true]);

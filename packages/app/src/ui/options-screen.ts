@@ -46,7 +46,7 @@ const phoneRoom = ({ width, height }: { width: number; height: number }): boolea
 /** The buttons the screen takes while open; the others (B) go to the OPTIONS app. */
 const TAKEN: readonly Button[] = ['up', 'down', 'left', 'right', 'a', 'l', 'r'];
 const DIRS: readonly Button[] = ['up', 'down', 'left', 'right'];
-/** How far up or down scrolls a sheet with facts, in CSS px. */
+/** How far up or down scrolls a sheet with one action, in CSS px. */
 const SHEET_SCROLL = 72;
 
 export class OptionsScreen {
@@ -63,7 +63,7 @@ export class OptionsScreen {
   /** The question last drawn (its dialog opens once). */
   private drawnQuestion: object | null = null;
   /** A row's open sheet of actions: its cursor and the answer's promise (null: closed). */
-  private choosing: { title: string; text: string; actions: readonly { label: string; danger?: boolean }[]; facts?: SheetFacts; cursor: number; answer(i: number | null): void } | null = null;
+  private choosing: { title: string; text: string; actions: readonly { label: string; danger?: boolean }[]; icon?: IconName; facts?: SheetFacts; cursor: number; answer(i: number | null): void } | null = null;
   /** The sheet last drawn (it slides in once). */
   private drawnSheet: object | null = null;
   /** Whether the running action is destructive (its question's YES is a danger button). */
@@ -94,7 +94,7 @@ export class OptionsScreen {
   ) {}
 
   env(view: OptionsView): SettingsEnv {
-    return { ...this.deps.settings(), where: this.deps.where, view, tap: this.deps.tap, ask: (question, danger) => this.ask(question, danger), choose: (title, text, actions, facts) => this.choose(title, text, actions, facts) };
+    return { ...this.deps.settings(), where: this.deps.where, view, tap: this.deps.tap, ask: (question, danger) => this.ask(question, danger), choose: (title, text, actions, o) => this.choose(title, text, actions, o) };
   }
 
   /** The question in a dialog with NO and YES, the cursor on NO; resolves with the answer (B and leaving the screen are NO). */
@@ -114,7 +114,7 @@ export class OptionsScreen {
   }
 
   /** A sheet of a row's actions, the cursor on the first; resolves with the one picked, or null (B, its close button, leaving the screen). */
-  private choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[], facts?: SheetFacts): Promise<number | null> {
+  private choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[], o: { icon?: IconName; facts?: SheetFacts } = {}): Promise<number | null> {
     if (this.asking || this.choosing) throw new Error('ui: options opened a sheet while a question is open');
     if (!actions.length || actions.length > 2) throw new Error(`ui: a sheet has one or two actions, not ${actions.length}`);
     return new Promise((resolve) => {
@@ -122,7 +122,7 @@ export class OptionsScreen {
         title,
         text,
         actions,
-        ...(facts ? { facts } : {}),
+        ...o,
         cursor: 0,
         answer: (i) => {
           this.choosing = null;
@@ -132,13 +132,13 @@ export class OptionsScreen {
     });
   }
 
-  /** The open sheet's input: the d-pad moves between its actions (up and down scroll one with facts), A picks, B closes; or a tap on an action or close. */
+  /** The open sheet's input: the d-pad moves between its actions (up and down scroll one with a single action), A picks, B closes; or a tap on an action or close. */
   private pickAction(b: Button | 'close' | number): void {
     const c = this.choosing!;
     if (typeof b === 'number') c.answer(b);
     else if (b === 'b' || b === 'close') c.answer(null);
     else if (b === 'a') c.answer(c.cursor);
-    else if (c.facts && (b === 'up' || b === 'down')) this.drawn!.querySelector('.options-sheet .sb')!.scrollBy(0, b === 'up' ? -SHEET_SCROLL : SHEET_SCROLL);
+    else if (c.actions.length === 1 && (b === 'up' || b === 'down')) this.drawn!.querySelector('.options-sheet .sb')!.scrollBy(0, b === 'up' ? -SHEET_SCROLL : SHEET_SCROLL);
     else if (DIRS.includes(b)) c.cursor = Math.max(0, Math.min(c.actions.length - 1, c.cursor + (b === 'left' || b === 'up' ? -1 : 1)));
   }
 
@@ -434,7 +434,7 @@ export class OptionsScreen {
         }
         return b;
       });
-      const [scrim, win] = sheet(c.title, [h('p', 'options-sheet-text', oneLine(c.text)), ...(c.facts ? factsBody(c.facts) : [])], actions, { icon: c.facts ? 'file' : 'mods' });
+      const [scrim, win] = sheet(c.title, [h('p', 'options-sheet-text', oneLine(c.text)), ...(c.facts ? factsBody(c.facts) : [])], actions, { icon: c.icon ?? 'mods' });
       win!.classList.add('options-sheet');
       const close = win!.querySelector<HTMLElement>('.os-tab .os-btn')!;
       tapOn(d, close, 'settings:choose:close');
