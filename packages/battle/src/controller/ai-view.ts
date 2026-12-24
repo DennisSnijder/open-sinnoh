@@ -11,7 +11,7 @@
  * (doubles), Roost.
  */
 import { toID, type Battle as SimBattle } from '@pkmn/sim';
-import { sharedNumberIndex, monGender, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
+import { nsOf, sharedNumberIndex, monGender, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type Item, type Move, type Registries } from '@opensinnoh/contracts';
 import { battlerAbility, battlerHeldItem, divide } from '../ai/calc.ts';
 import { PASS_MOVE } from '../sim/dex.ts';
@@ -117,7 +117,7 @@ function tablesOf(reg: Registries): Tables {
     return n;
   };
   const typeNumber = (id: Id) => number('types' as never, id);
-  const ns = [...reg.types.keys()][0]!.split(':')[0];
+  const ns = nsOf([...reg.types.keys()][0]!);
   // A battler that has not moved yet has previous move MOVE_NONE, and the DS reads its table entry like any
   // other: class physical, type Normal, power 0, effect HIT, single target.
   const none: ViewMove = { id: `${ns}:MOVE_NONE` as Id, type: `${ns}:TYPE_NORMAL` as Id, power: 0, effect: `${ns}:BATTLE_EFFECT_HIT` as Id, category: 'physical', target: 'SINGLE_TARGET' };

@@ -1,6 +1,7 @@
 import { CascadeMount, presentSurf, type MountPose } from './surf.ts';
 import type { DistortionRoom, DistortionView, DistortionWorldFeature, DistortionWorldTables, DwCommand, DwCondition, DwJump, DwObject, DwPropKind, DwTile, EffectView, Facing, FeaturesView, FieldView, GameState } from '@opensinnoh/contracts';
 import { newGameRecord } from '@opensinnoh/contracts';
+import { nsOf } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
 import { slotOf, type FeatureHost, type MapFeature } from '../gyms/feature.ts';
 import type { Actor } from '../npc.ts';
@@ -269,7 +270,7 @@ export class DistortionWorld implements MapFeature, AvatarDistortion {
 
   /** A flag or var of the base pack by its decomp name (the rooms' namespace). */
   private decompId(name: string): Id {
-    return `${this.room.id.slice(0, this.room.id.indexOf(':'))}:${name}` as Id;
+    return `${nsOf(this.room.id)}:${name}` as Id;
   }
 
   /** FLAG_DISTORTION_WORLD_PUZZLE_FINISHED (SystemFlag_HandleDistortionWorldPuzzleFinished). */

@@ -1,6 +1,6 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
 import { isBasePoketchApp, type GameState, type Labels, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
-import { copyPlain, type Id } from '@opensinnoh/core';
+import { copyPlain, nsOf, type Id } from '@opensinnoh/core';
 import { collectRefs, validate, ValidationError } from './schema.ts';
 import { NewerSaveError, NotASaveError, PackMismatchError, SaveError } from './save-errors.ts';
 import { migrateState } from './save-migrations.ts';
@@ -22,7 +22,6 @@ export interface PackChange {
 type SavedPack = { id: string; version: string; cosmetic?: true; base?: string; addon?: true };
 
 const major = (version: string) => version.slice(0, version.indexOf('.'));
-const namespaceOf = (id: string) => id.slice(0, id.indexOf(':'));
 /** How many places a refusal names. */
 const USES_SHOWN = 3;
 
@@ -71,11 +70,11 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   const changed = new Set([...removed, ...updated].map((p) => p.id));
   if (changed.size) {
     /** An id of a removed or updated mod that the packs no longer have. */
-    const gone = (id: Id | null): id is Id => id !== null && changed.has(namespaceOf(id));
+    const gone = (id: Id | null): id is Id => id !== null && changed.has(nsOf(id));
     const lacks = (to: RegistryName | 'labels', id: Id) => gone(id) && (to === 'labels' ? !(labels?.has(id) ?? false) : !registries[to].has(id));
     const flags = Object.fromEntries(Object.entries(state.flags).filter(([k]) => !lacks('flags', k as Id)));
     const vars = Object.fromEntries(Object.entries(state.vars).filter(([k]) => !lacks('vars', k as Id)));
-    const names = Object.entries(state.names.extra ?? {}).filter(([k]) => !removed.some((m) => m.id === namespaceOf(k)));
+    const names = Object.entries(state.names.extra ?? {}).filter(([k]) => !removed.some((m) => m.id === nsOf(k as Id)));
     if (names.length) state.names.extra = Object.fromEntries(names);
     else delete state.names.extra;
     change.dropped = Object.keys(state.flags).length - Object.keys(flags).length + Object.keys(state.vars).length - Object.keys(vars).length;
@@ -104,7 +103,7 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     state.tv.interviews = state.tv.interviews.map((r) => (r?.data.kind === 'poketch' && r.data.app !== null && gone(r.data.app) && !registries.poketchApps.has(r.data.app) ? null : r));
     const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => u.to !== 'assets' && lacks(u.to, u.id));
     if (uses.length) {
-      const inUse = [...removed, ...updated].filter((m) => uses.some((u) => namespaceOf(u.id) === m.id));
+      const inUse = [...removed, ...updated].filter((m) => uses.some((u) => nsOf(u.id) === m.id));
       throw new PackMismatchError(`${message()}; the save still uses ${inUse.map((m) => m.id).join(', ')}`, inUse.map(at), [], uses.slice(0, USES_SHOWN).map((u) => `${u.path} (${u.id})`));
     }
     change.removed = removed.map(at);

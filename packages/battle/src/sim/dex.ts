@@ -12,7 +12,7 @@
  * item turn is no move).
  */
 import { type ActiveMove, Battle, Dex, Pokemon as SimPokemon, toID } from '@pkmn/sim';
-import { monGender, type Dex as MonDex, type Id, type Pokemon } from '@opensinnoh/core';
+import { nsOf, monGender, type Dex as MonDex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
 import { damageAbilities, damageItems, damageScripts } from './damage.ts';
@@ -150,7 +150,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
   };
   const stats = (s: Record<keyof typeof STAT_KEYS, number>) => Object.fromEntries(Object.entries(STAT_KEYS).map(([k, v]) => [v, s[k as keyof typeof STAT_KEYS]]));
 
-  const fromRom = (id: Id) => ROM_NAMESPACES.has(id.slice(0, id.indexOf(':')));
+  const fromRom = (id: Id) => ROM_NAMESPACES.has(nsOf(id));
   const Pokedex: Record<string, unknown> = {};
   const speciesIds = new Map<Id, string>();
   /** `species#form` → the sim forme, for forms that are formes in the sim. */

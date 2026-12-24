@@ -4,6 +4,7 @@
  * battle (`animSupport`); otherwise the battle plays the DS's generic hit instead, logged and counted.
  */
 import type { BattleAnimation, Registries } from '@opensinnoh/contracts';
+import { nsOf } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
 import { animSpriteSheetId } from '@opensinnoh/contracts';
 import { ANIM_SPRITE_FUNCS } from './sprite-callbacks.ts';
@@ -33,7 +34,7 @@ export function animSupport(anim: BattleAnimation, registries: AnimRegistries, f
     ...[...use.spriteFuncs].filter((f) => !ANIM_SPRITE_FUNCS.has(f)).map((f) => `SpriteFunc_${f}`),
   ];
   for (const r of use.spriteResources.values()) {
-    const id = animSpriteSheetId(r, anim.id.slice(0, anim.id.indexOf(':')));
+    const id = animSpriteSheetId(r, nsOf(anim.id));
     if (!registries.ui2d?.get(id)?.animations?.length) missing.push(`sprite/${id}`);
   }
   const particles = new Set([...registries.particleSystems.values()].filter((p) => !p.archive).map((p) => p.sourceIndex));

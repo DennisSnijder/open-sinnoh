@@ -2489,14 +2489,14 @@ export class FieldWorld implements OpenSinnohWorld {
       saveTvSegment(this.state, { kind: 'fishing', rod: this.rodItem(rod), species: null });
     };
     this.fishing = new FishingTask(rod, encounter?.roll ?? null, next, (name) => {
-      const ns = this.zone.id.split(':')[0];
+      const ns = nsOf(this.zone.id);
       this.scripts.notice(`${ns}:${name}` as Id, []);
     }, gotAway, () => this.sound.play(1616)); // SEQ_SE_DP_FW104
   }
 
   /** ConvertRodTypeToRodItem. */
   private rodItem(rod: 0 | 1 | 2): Id {
-    const id = `${this.zone.id.split(':')[0]}:${['ITEM_OLD_ROD', 'ITEM_GOOD_ROD', 'ITEM_SUPER_ROD'][rod]}` as Id;
+    const id = `${nsOf(this.zone.id)}:${['ITEM_OLD_ROD', 'ITEM_GOOD_ROD', 'ITEM_SUPER_ROD'][rod]}` as Id;
     if (!this.reg.items.has(id)) throw new Error(`world: the pack has no ${id}`);
     return id;
   }
@@ -2677,7 +2677,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** FLAG_POKETCH_HIDDEN (SystemFlag_SetPoketchHidden / ClearPoketchHidden). */
   private hidePoketch(hidden: boolean): void {
-    const ns = this.zone.id.slice(0, this.zone.id.indexOf(':'));
+    const ns = nsOf(this.zone.id);
     const id = `${ns}:FLAG_POKETCH_HIDDEN` as Id;
     if (!this.reg.flags.has(id)) throw new Error(`world: no ${id}`);
     if (hidden === this.reg.flags.get(id)!.initial) delete this.state.flags[id];
@@ -3237,7 +3237,7 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** A sound effect by its SDAT name (`SEQ_SE_DP_FW019`), from the base pack. */
   private playSeNamed(name: string): void {
-    const ns = this.zone.id.slice(0, this.zone.id.indexOf(':'));
+    const ns = nsOf(this.zone.id);
     const id = `${ns}:${name}` as Id;
     if (!this.reg.sequences.has(id)) {
       this.log.stub('audio:sequence-missing', `no sequence ${id} in the packs: not played`);
@@ -3539,7 +3539,7 @@ export class FieldWorld implements OpenSinnohWorld {
   explorerKitCheck(): 'generic' | null {
     // CanUseExplorerKit (item_use_functions.c).
     const p = this.state.player;
-    const ns = this.zone.id.slice(0, this.zone.id.indexOf(':'));
+    const ns = nsOf(this.zone.id);
     const mystery = this.reg.texts.get(`${ns}:LocationNames_Text_MysteryZone` as Id)?.text;
     if (!undergroundTables(this.reg) || this.zone.name === mystery || !onMainMatrix(this.reg, this.zone.id)) return 'generic';
     if (this.avatar.onCyclingRoad || safariActive(this.reg, this.state) || this.state.playerState === 'surf') return 'generic';
@@ -3747,20 +3747,20 @@ export class FieldWorld implements OpenSinnohWorld {
     const scene = battleScene(this.zone, this.behaviour(p.x, p.z), this.state.playerState === 'surf', this.battleTime());
     // Decomp Encounter_NewVsHoneyTree: BACKGROUND_PLAIN and TERRAIN_PLAIN.
     if (request.honeyTree && scene.background) {
-      const ns = scene.background.slice(0, scene.background.indexOf(':'));
+      const ns = nsOf(scene.background);
       scene.background = this.get('battleBackgrounds', `${ns}:BACKGROUND_PLAIN` as Id).id;
       scene.terrain = this.get('battleTerrains', `${ns}:TERRAIN_PLAIN` as Id).id;
     }
     // Decomp FieldBattleDTO_NewBattleTower, BattleFactory_SetupBattle, BattleHall_SetupBattle: the facility's background
     // and terrain (BACKGROUND_BATTLE_TOWER, _FACTORY, _HALL).
     if (request.frontier && scene.background) {
-      const ns = scene.background.slice(0, scene.background.indexOf(':'));
+      const ns = nsOf(scene.background);
       const facility = request.frontier.facility.toUpperCase();
       scene.background = this.get('battleBackgrounds', `${ns}:BACKGROUND_BATTLE_${facility}` as Id).id;
       scene.terrain = this.get('battleTerrains', `${ns}:TERRAIN_BATTLE_${facility}` as Id).id;
     }
     // Decomp Encounter_NewVsGiratinaOrigin: TERRAIN_GIRATINA (a pack with battle art has it).
-    if (request.giratina && scene.terrain) scene.terrain = this.get('battleTerrains', `${scene.terrain.slice(0, scene.terrain.indexOf(':'))}:TERRAIN_GIRATINA` as Id).id;
+    if (request.giratina && scene.terrain) scene.terrain = this.get('battleTerrains', `${nsOf(scene.terrain)}:TERRAIN_GIRATINA` as Id).id;
     // Decomp FieldBattleDTO_InitFromGameState: the field's weather; the Arcade sets its own (battleDTO->fieldWeather).
     this.battles.start({ ...request, ...scene, weather: request.frontier?.weather ?? battleWeather(this.get('weathers', this.state.weather).name) });
   }

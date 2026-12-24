@@ -1,5 +1,5 @@
 import { baseNs } from '@opensinnoh/contracts';
-import { hasNumber } from '@opensinnoh/core';
+import { nsOf, hasNumber } from '@opensinnoh/core';
 import type { FieldSound } from './sound.ts';
 import type { Id } from '@opensinnoh/core';
 import type { Facing, GameState, InputFrame, Registries, StubLog, Vec3 } from '@opensinnoh/contracts';
@@ -1184,7 +1184,7 @@ export class Avatar {
     if (!isSurfable(b) || this.surfing) return null;
     const here = this.h.behaviour(p.x, p.z);
     if ((isBridge(here) || isBridgeStart(here)) && this.elevated) return null;
-    const ns = fm.move.slice(0, fm.move.indexOf(':'));
+    const ns = nsOf(fm.move);
     if (!this.h.state.badges.includes(`${ns}:BADGE_ID_FEN` as Id)) return null;
     return this.h.state.party.some((m) => m.moves?.includes(fm.move)) ? fm.label : null;
   }
