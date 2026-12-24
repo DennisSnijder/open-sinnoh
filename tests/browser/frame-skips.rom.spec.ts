@@ -264,7 +264,8 @@ test('the windowed battle draws its field once, and again after a resize and whe
   await afterFrames(5);
 
   // The turn: the scene moves on from the ticks alone, frames without one keep it.
-  await page.keyboard.press('KeyZ');
+  // The last press that skipped the opening may have come just as the commands did, and chosen FIGHT.
+  if (!(await page.locator('.bc-move.is-cursor').isVisible())) await page.keyboard.press('KeyZ');
   await expect(page.locator('.bc-move.is-cursor')).toBeVisible();
   await page.keyboard.press('KeyZ');
   await expect.poll(hash, { message: 'the turn is drawn', timeout: 30_000 }).not.toBe(before);
