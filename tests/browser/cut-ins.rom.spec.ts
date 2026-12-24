@@ -50,6 +50,8 @@ test('the encounter cut-ins draw over the whole field', async ({ page }) => {
   await seedRomImport(page);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true);
+  // The replay is quicker than the splash's fade, and the pictures below are the page's.
+  await expect(page.locator('#splash')).toBeHidden();
   const { registries } = loadGamePacks([romSlice().pack]);
   const r = await runReplay(pageDriver(page, 'test-artifacts/cut-ins', 'setup'), `
 party 0 platinum:SPECIES_MONFERNO 50
