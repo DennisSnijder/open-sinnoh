@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 import type { MiningView } from '@opensinnoh/contracts';
 import { createUnderground, Rand32 } from '@opensinnoh/core';
 import { createGame } from '@opensinnoh/game';
-import { createApp } from '@opensinnoh/menus';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
+import { createApp } from '../fixtures/settled.ts';
 import { romPacks, romSlice } from '../rom.ts';
 import { undergroundReplay } from './underground-replays.ts';
 
@@ -22,9 +22,10 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Underground mining and spheres
     const game = createGame({ packs: romPacks(romSlice().pack), createWorld, createScriptRunner, seed: 1 });
     createUnderground(game.state, 1).spots.push({ x: 0, z: 0 });
     const rand = new Rand32(1n);
-    const app = createApp({ app: 'mining', spot: 0 }, { registries: game.registries, state: game.state, log: game.log, host: { undergroundMiningRand: () => rand } as never });
+    const app = createApp({ app: 'mining', spot: 0 }, { registries: game.registries, state: game.state, log: game.log, host: { undergroundMiningRand: () => rand, options: () => ({ textSpeed: 2 }) } as never });
     const view = () => app.view() as MiningView;
     const step = (tap?: string) => void app.step({ held: [], pressed: [], touch: null, ...(tap ? { tap } : {}) });
+    step();
     step('yes');
     let shaken = false;
     // The hammer at one corner until the wall is gone; A for the first messages.
