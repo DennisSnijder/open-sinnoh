@@ -90,6 +90,7 @@ export function withTranslucentParts(root: THREE.Object3D): void {
     const part = new THREE.Mesh(mesh.geometry, parts.get(mesh.material as THREE.Material)!);
     part.name = `${mesh.name}:translucent`;
     part.userData.translucentPart = true;
+    if (part.material.userData.first) part.renderOrder = -1;
     mesh.add(part);
   }
 }
@@ -105,6 +106,10 @@ interface Animated {
 interface Fading {
   opaque: THREE.MeshBasicMaterial;
   part: THREE.MeshBasicMaterial;
+  /** Its texture has translucent texels, which the part draws at 31 too. */
+  partial: boolean;
+  /** Its polygon alpha until it is posed: 31, or 0 (not drawn). */
+  rest: number;
   anim: Extract<TextureAnimation, { kind: 'alpha' }>;
 }
 
@@ -275,12 +280,17 @@ export class Materials {
     let material: THREE.MeshBasicMaterial;
     let part: THREE.MeshBasicMaterial | null = null;
     if (fade) {
-      if (opacity < 1 || texels) throw new Error(`render: material ${src.name} is translucent before ${fade.id} fades it`);
-      material = opaque(false);
+      if (alpha !== 0 && alpha !== 31) throw new Error(`render: material ${src.name} is translucent before ${fade.id} fades it`);
+      const partial = texels?.partial ?? false;
+      material = opaque(partial);
       part = translucent();
-      part.visible = false;
+      material.visible = alpha === 31;
+      part.visible = alpha === 31 && partial;
+      // The DS draws translucent polygons by their lowest edge on the screen: a fall comes before the pool under it, whose
+      // polygon ID it shares (`translucentId` draws only the first of them).
+      part.userData.first = true;
       parts.set(material, part);
-      this.fading.push({ opaque: material, part, anim: fade });
+      this.fading.push({ opaque: material, part, partial, rest: alpha, anim: fade });
     } else if (opacity < 1 || (texels?.partial && !texels.opaque)) material = translucent();
     else if (texels?.partial) {
       material = opaque(true);
@@ -311,11 +321,11 @@ export class Materials {
    * (a map feature's: `FeaturesView.propPoses`) show the frame at their own tick.
    */
   animate(simTick: number, held: readonly string[] = [], posed: ReadonlyMap<Id, number> = new Map()): void {
-    for (const { opaque, part, anim } of this.fading) {
+    for (const { opaque, part, partial, rest, anim } of this.fading) {
       const tick = posed.get(anim.id);
-      const alpha = tick === undefined ? 31 : anim.alpha[tick]!;
+      const alpha = tick === undefined ? rest : anim.alpha[tick]!;
       opaque.visible = alpha === 31;
-      part.visible = alpha > 0 && alpha < 31;
+      part.visible = alpha > 0 && (alpha < 31 || partial);
       part.opacity = alpha / 31;
     }
     for (const { material, anim, frames } of this.animated) {

@@ -215,6 +215,22 @@ it('an alpha animation fades its material only while a map feature poses it: opa
   expect(part.opacity).toBe(14 / 31);
   expect(shown(2)).toEqual([false, false]);
   expect(shown()).toEqual([true, false]);
+  // The foam at the fall's foot has translucent texels, which its part draws at 31 too.
+  const texels = new Uint8Array(16).fill(255);
+  texels[3] = 100;
+  const foam = Object.assign(src.clone(), { name: 'fall', userData: src.userData, map: new THREE.DataTexture(texels, 2, 2), transparent: true });
+  mesh.material = await materials.convert(foam, undefined, false, [fade]);
+  mesh.clear();
+  withTranslucentParts(mesh);
+  const own = (mesh.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+  expect([0, 1, 2].map((t) => (shown(t), own.visible))).toEqual([true, true, false]);
+  // It is drawn before the pool under it, whose polygon ID it shares.
+  expect(mesh.children[0]!.renderOrder).toBe(-1);
+  // The last drops have alpha 0 in the model: not drawn until posed.
+  const drops = Object.assign(src.clone(), { name: 'fall', map: src.map, userData: { lantern: { alpha: 0 } } });
+  mesh.material = await materials.convert(drops, undefined, false, [fade]);
+  expect(shown()[0]).toBe(false);
+  expect(shown(0)[0]).toBe(true);
 });
 
 it('draws one-tick pattern frames blended with the frame before, so a frame-by-frame swap is steady', () => {
