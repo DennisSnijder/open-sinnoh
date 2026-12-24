@@ -587,7 +587,7 @@ export interface AppMenu {
   cursor: number;
 }
 
-/** A message box; `waiting` while it waits for A or B (tap `next`). */
+/** A message box; `waiting` while it waits for A or B (tap `next`), whether or not the DS draws its arrow then (`arrow`). */
 export interface AppMessage {
   text: string;
   waiting: boolean;
@@ -596,6 +596,11 @@ export interface AppMessage {
    * A tap finishes it.
    */
   page?: string;
+  /**
+   * 0.79.0. The text goes on after this page, so the press that waits has the waiting arrow (with `page`: once it is
+   * printed). A message's last page has none, as on the DS.
+   */
+  arrow?: true;
   /** 0.76.0. With `page`: YES/NO or a number to choose comes once it is printed. */
   asks?: true;
 }

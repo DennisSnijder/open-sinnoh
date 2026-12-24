@@ -281,7 +281,7 @@ function overlays(d: DrawContext, v: BagView, g: Grown): HTMLElement[] {
   }
   if (v.message) {
     // The message box over the description (the narrow one beside the toss count).
-    out.push(at(messageBox(d, v.message.text, v.message.waiting), 0, 144 + g.y, (v.quantity ? 184 : DS_WIDTH) + g.x, 48));
+    out.push(at(messageBox(d, v.message), 0, 144 + g.y, (v.quantity ? 184 : DS_WIDTH) + g.x, 48));
   }
   if (v.quantity) {
     // BAG_UI_WINDOW_THROW_AWAY_COUNT (24, 19) 7 × 4 tiles; the count arrows at x 220, y 156 / 180 (sprites.c).

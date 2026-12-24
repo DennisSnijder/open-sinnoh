@@ -641,7 +641,7 @@ function drawSearch(wide: DrawContext, v: PokedexSearchView): HTMLElement {
     row.dataset.row = r.id;
     rows.append(row);
   });
-  root.append(rows, at(stop(d, 'ok', [d.text(v.ok)], 'dex-ok', v.cursor === v.rows.length), ...SEARCH.ok), at(messageBox(d, v.message ?? v.description, false), ...SEARCH.message));
+  root.append(rows, at(stop(d, 'ok', [d.text(v.ok)], 'dex-ok', v.cursor === v.rows.length), ...SEARCH.ok), at(messageBox(d, { text: v.message ?? v.description, waiting: false }), ...SEARCH.message));
   root.setAttribute('aria-label', v.title);
   return root;
 }

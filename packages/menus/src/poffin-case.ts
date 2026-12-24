@@ -237,7 +237,7 @@ export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: 
   const says = () => t.printMessage(pref === 'like' ? 'PoffinCutscene_Text_LikedPoffin' : pref === 'dislike' ? 'PoffinCutscene_Text_DislikedPoffin' : 'PoffinCutscene_Text_NeutralToPoffin', monName(ctx, mon));
   const speak = (): Step => {
     phase = 'message';
-    return dialog.say(says(), done, { quiet: true });
+    return dialog.say(says(), done);
   };
   return {
     tick(f): Step {

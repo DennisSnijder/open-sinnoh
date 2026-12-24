@@ -829,7 +829,7 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
   const view = (): RowanIntroView => {
     const layers: RowanIntroView['layers'] = [];
     for (const l of [bg1, bg2]) if (l.on && l.cell && screen === 'main') layers.push({ cell: l.cell, x: 0 - l.sx, y: 0 - l.sy, alpha: l.alpha });
-    const msg: AppMessage | null = messageShown && printer && bg0.on ? { text: printer.text(), waiting: printer.waiting } : null;
+    const msg: AppMessage | null = messageShown && printer && bg0.on ? { text: printer.text(), waiting: printer.waiting, ...(printer.waiting ? { arrow: true as const } : {}) } : null;
     return {
       app: 'rowan-intro',
       screen,

@@ -13,7 +13,7 @@ import type { Button, Pokemon } from '@opensinnoh/core';
 import { isShiny, monGender } from '@opensinnoh/core';
 import { dexOf, type FactoryMonView, type FactoryRequest, type FactoryView, type HallBoardRequest, type HallBoardView } from '@opensinnoh/contracts';
 import { frontierTables, HALL } from '@opensinnoh/services';
-import { menuSe, type MenuContext } from './context.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import { monName } from './party.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
 import { summaryScreen } from './summary.ts';
@@ -307,9 +307,8 @@ export function hallBoardScreen(ctx: MenuContext, request: HallBoardRequest): Sc
   let delay = 0;
   let yesNo: { yes: string; no: string; cursor: number } | null = null;
   let message: string | null = null;
-  /** The Matron's message pages (A or B turns them). */
-  let pages: string[] | null = null;
-  let page = 0;
+  /** The Matron's message, the one text here that prints at the text speed (decomp SELECT_STATE_PRINT_MATRON_MSG). */
+  const dialog = menuDialog(ctx);
   const comesMatron = () => request.challengeType === 0 && (request.streak === HALL.silver || request.streak === HALL.gold);
   const isSummary = (cell: number) => SUMMARY_CELLS.includes(cell);
   const typeName = (cell: number): string => {
@@ -362,9 +361,11 @@ export function hallBoardScreen(ctx: MenuContext, request: HallBoardRequest): Sc
     if (comesMatron() && !matron) {
       saved = cursor;
       selected = null;
-      pages = t.messagePages('BattleHallScene_Text_HallMatronApproaching');
-      page = 0;
-      return;
+      return dialog.say(t.printMessage('BattleHallScene_Text_HallMatronApproaching'), () => {
+        // Decomp SELECT_STATE_HIGHLIGHT_MATRON_CELL: the board grays, the cursor on `???`.
+        matron = true;
+        cursor = MATRON_CELL;
+      });
     }
     se(SE.chosen);
     return { close: { app: 'hall-board', cell: saved ?? cursor } };
@@ -383,12 +384,13 @@ export function hallBoardScreen(ctx: MenuContext, request: HallBoardRequest): Sc
     }),
     cursor,
     mon: { species: first.species, form: first.form, gender: monGender(dex, first), shiny: isShiny(first.otId, first.pid), name: monName(ctx, first) },
-    message: pages ? pages[page]! : message,
+    message: dialog.message() ?? (message === null ? null : { text: message, waiting: false }),
     yesNo,
   });
 
   return {
     view,
+    dialog,
     tick() {
       if (delay > 0 && --delay === 0) {
         message = confirmText(selected!);
@@ -399,16 +401,7 @@ export function hallBoardScreen(ctx: MenuContext, request: HallBoardRequest): Sc
     input(i): Step {
       if (delay > 0) return;
       const button = 'button' in i ? i.button : null;
-      if (pages) {
-        if (button === 'a' || button === 'b' || ('tap' in i && i.tap === 'next')) {
-          if (++page < pages.length) return;
-          // Decomp SELECT_STATE_HIGHLIGHT_MATRON_CELL: the board grays, the cursor on `???`.
-          pages = null;
-          matron = true;
-          cursor = MATRON_CELL;
-        }
-        return;
-      }
+      if (dialog.active) return dialog.input(i);
       if (yesNo) {
         if ('tap' in i) {
           const e = tapIndex(i.tap, 'entry');

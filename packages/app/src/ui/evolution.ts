@@ -155,7 +155,7 @@ class EvolutionScene {
     this.overlayKey = key;
     const parts: HTMLElement[] = [];
     if (v.message) {
-      const box = messageBox(d, v.message.text, v.message.waiting);
+      const box = messageBox(d, v.message);
       box.classList.add('ds-scene-message');
       place(box, MESSAGE);
       if (v.fade.box && v.fade.level) box.style.filter = `brightness(${v.fade.color === 'white' ? 1 + v.fade.level / 16 : 1 - v.fade.level / 16})`;

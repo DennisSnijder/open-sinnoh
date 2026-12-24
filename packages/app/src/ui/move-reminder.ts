@@ -91,7 +91,7 @@ export function moveReminder(wide: DrawContext, v: MoveReminderView): HTMLElemen
     arrow('up', v.top > 0);
     arrow('down', v.top + v.visible < rows.length);
   }
-  if (v.message) root.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...W.message));
+  if (v.message) root.append(atTiles(messageBox(d, v.message), ...W.message));
   if (v.yesNo) root.append(atTiles(framed(d, 'yes-no', stop(d, 'yes', [d.text(v.yesNo.yes)], 'choice', v.yesNo.cursor === 0), stop(d, 'no', [d.text(v.yesNo.no)], 'choice', v.yesNo.cursor === 1)), ...W.yesNo));
   root.setAttribute('aria-label', v.message?.text ?? v.mon.name);
   return root;

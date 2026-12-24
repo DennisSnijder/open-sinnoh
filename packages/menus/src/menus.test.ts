@@ -98,7 +98,8 @@ describe('mart app (headless model)', () => {
     expect(view(app).yesNo).toMatchObject({ cursor: 0 });
     expect(view(app).message!.text).toBe('Capture Orb, 10 of them.\nThat comes to 2000c. Fine?');
     press(app, 'a');
-    expect(view(app).message).toEqual({ text: 'There you go!', waiting: true });
+    // The clerk goes on to where the item went.
+    expect(view(app).message).toEqual({ text: 'There you go!', waiting: true, arrow: true });
     // Money and item change hands as the text ends.
     expect(s.money).toBe(3000);
     press(app, 'a');

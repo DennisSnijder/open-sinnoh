@@ -38,7 +38,7 @@ import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battl
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
-import { ESCAPE_MOVE, Lcrng, PASS_MOVE, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
+import { ESCAPE_MOVE, Lcrng, PASS_MOVE, pauseEndEffects, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
 import { createTrainerAi, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
@@ -489,6 +489,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         onFaint: (fainted: SimMon) => {
           if (!(fainted.side.n & 1)) return;
           this.foeFell = true;
+          pauseEndEffects(this.sim);
           this.expAlive.set(fainted, new Set(this.own.sims.flatMap((sm, i) => sm && sm.hp > 0 ? [i] : [])));
         },
         ...(frontier ? {} : obedienceRules({ max: obeyLevel(deps.badges), traded: (sim) => this.traded(sim), rand16: () => this.rng.next16() })),
@@ -1937,8 +1938,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /**
    * The sim's turn stops after an action that felled a foe while more is to come, so that the experience is paid, and a
-   * level gained counts, before the next action (decomp MoveEnd, AnyExpPayout); `play` lets it go on. An action that ends
-   * the battle or asks for a Pokémon stops the sim by itself.
+   * level gained counts, before the next action (decomp MoveEnd, AnyExpPayout) or the turn's next end effect
+   * (`pauseEndEffects`); `play` lets it go on. An action that ends the battle or asks for a Pokémon stops the sim by itself.
    */
   private stopForExp(): void {
     const sim = this.sim as unknown as { runAction(a: unknown): unknown; requestState: string; ended: boolean; queue: { list: unknown[] } };

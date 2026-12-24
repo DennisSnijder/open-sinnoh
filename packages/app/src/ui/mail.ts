@@ -52,7 +52,7 @@ export function mail(wide: DrawContext, v: MailView): HTMLElement {
     // The whole letter closes it on a tap.
     root.append(at(tapButton(d, 'back', 'mail-close', [], S.aria.mailClose), 0, 0, 256, 192));
   }
-  if (v.message) root.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...MESSAGE));
+  if (v.message) root.append(atTiles(messageBox(d, v.message), ...MESSAGE));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   root.dataset.paper = String(v.paper);
   root.setAttribute('aria-label', v.message?.text ?? [...v.sentences, v.writer].filter(Boolean).join(' '));
@@ -73,7 +73,7 @@ export function mailbox(wide: DrawContext, v: MailboxView): HTMLElement {
     if (v.top + v.visible < all.length) root.append(at(tapButton(d, 'down', 'mailbox-arrow down', [], S.aria.scroll(false)), 184, 130, 32, 16));
   }
   if (v.menu) root.append(atTiles(framed(d, 'mart-menu mailbox-menu', ...v.menu.entries.map((e, i) => stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', v.menu!.cursor === i))), 0, 0, 16, 10));
-  if (v.message) root.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...MESSAGE));
+  if (v.message) root.append(atTiles(messageBox(d, v.message), ...MESSAGE));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   root.setAttribute('aria-label', v.message?.text ?? v.title);
   return root;

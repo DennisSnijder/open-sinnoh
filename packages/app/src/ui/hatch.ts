@@ -34,7 +34,7 @@ export function hatch(ctx: DrawContext, v: HatchView): HTMLElement {
   const d = sceneContext(ctx, layoutScene(ctx, root, stage));
   void paint(d, v, canvas);
   if (v.message) {
-    const box = messageBox(d, v.message.text, v.message.waiting);
+    const box = messageBox(d, v.message);
     box.classList.add('ds-scene-message');
     place(box, MESSAGE);
     boxes.append(box);

@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.79.0: the menu messages' waiting arrow. `AppMessage.arrow?` (the text goes on after this page: only then the arrow, as on the
+  DS; `waiting` stays "a press goes on"). `HallBoardView.message` is an `AppMessage`: the Hall Matron's prints at the text speed.
 - 0.78.0: Johto's Ecruteak. `RoamerState.johto?` (Raikou and Entei on `JOHTO_ROAMING_ROUTES`; optional, the save schema
   stays 27); `MapFeatures` kind `ecruteak-gym` (optional in the same way), `FeaturesView.clearActors?`,
   `FieldHost.extinguishEcruteakGymCandle`/`ecruteakGymCandleDone`; `levelledWild` (a scripted wild Pokémon's or a roamer's level).

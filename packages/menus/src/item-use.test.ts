@@ -125,6 +125,9 @@ describe('friendship berries (PartyMenuCB_UseItem_SubtractEVs)', () => {
     expect(g.left).toBe(2);
     g.read();
     expect(g.party().message!.text).toBe('That would do nothing.');
+    g.started();
+    g.step('a');
+    expect(g.started()).toEqual([]);
   });
 });
 
@@ -153,8 +156,12 @@ describe('learning a move from the menus: its sounds hold the message', () => {
     g.step('b');
     expect(g.party()).toMatchObject({ app: 'party', message: { waiting: false } });
     g.read();
+    // The last line: no arrow, and its press sounds (PARTY_MENU_STATE_WAIT_AB_PRESS_BEFORE_FADE).
+    expect(g.party().message!.arrow).toBeUndefined();
     expect(g.party().message).toMatchObject({ waiting: true });
+    g.started();
     g.step('a');
+    expect(g.started()).toEqual([1500]);
     expect(g.bag().app).toBe('bag');
   });
 
@@ -188,7 +195,8 @@ describe('learning a move from the menus: its sounds hold the message', () => {
     until('Then...');
     g.started();
     g.step('a');
-    expect(g.hear(1155)).toEqual([1500, 1155]);
+    // LEVELUP_STATE_LEARNED_MOVE: the press itself is silent.
+    expect(g.hear(1155)).toEqual([1155]);
   });
 });
 

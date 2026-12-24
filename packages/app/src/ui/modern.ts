@@ -282,7 +282,7 @@ export function prompts(d: DrawContext, v: { message: AppMessage | null; yesNo: 
     box.setAttribute('aria-live', 'polite');
     return [h('div', 'os-layer mm-msglayer', box)];
   }
-  const box = stop(d, 'next', [text, h('span', 'mm-next', icon('down'))], 'os-win mm-win mm-msg', true);
+  const box = stop(d, 'next', [text, ...(v.message.arrow ? [h('span', 'mm-next', icon('down'))] : [])], 'os-win mm-win mm-msg', true);
   box.dataset.frame = 'slim';
   box.setAttribute('aria-live', 'polite');
   const layer = h('div', 'os-layer mm-msglayer', box);

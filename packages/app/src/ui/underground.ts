@@ -12,7 +12,7 @@
  *   lists, CHECK FLAGS and the decoration's menus; the floor takes touches while a good is placed).
  * Packs without the art (the fixture) get plain shapes in the same places.
  */
-import type { MiningView, Ui2dSheet, UndergroundBaseView, UndergroundMenuView, UndergroundPcView, UndergroundTrapView, UndergroundVendorView } from '@opensinnoh/contracts';
+import type { AppMessage, MiningView, Ui2dSheet, UndergroundBaseView, UndergroundMenuView, UndergroundPcView, UndergroundTrapView, UndergroundVendorView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { messageBox, startCursor, startIcon, stop, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
@@ -64,13 +64,13 @@ function yesNo(d: DrawContext, v: { yes: string; no: string; cursor: 0 | 1 }): H
   return atTiles(ugFramed(d, 'yes-no', stop(d, 'yes', [d.text(v.yes)], 'choice', v.cursor === 0), stop(d, 'no', [d.text(v.no)], 'choice', v.cursor === 1)), ...YES_NO_TILES);
 }
 
-function message(d: DrawContext, m: { text: string; waiting: boolean }): HTMLElement {
-  return atTiles(messageBox(d, m.text, m.waiting), ...MESSAGE_TILES);
+function message(d: DrawContext, m: AppMessage): HTMLElement {
+  return atTiles(messageBox(d, m), ...MESSAGE_TILES);
 }
 
 /** An item's description: the text printer's box, printed at once (UndergroundTextPrinter_PrintTextInstant). */
 function description(d: DrawContext, text: string): HTMLElement {
-  const box = messageBox(d, text, false);
+  const box = messageBox(d, { text, waiting: false });
   box.classList.add('ug-description');
   return atTiles(box, ...MESSAGE_TILES);
 }
@@ -273,7 +273,7 @@ class MiningScene {
     this.overlayKey = key;
     const parts: HTMLElement[] = [];
     if (v.message) {
-      const box = messageBox(d, v.message.text, v.message.waiting);
+      const box = messageBox(d, v.message);
       box.classList.add('ds-scene-message');
       place(box, { x: 0, y: 144, w: W, h: 48 });
       parts.push(box);
