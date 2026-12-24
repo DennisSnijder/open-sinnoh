@@ -6,8 +6,9 @@
 # after it, Party_HealAllMembers). Then Bug Catcher Jack (37, 67, facing right) and Lass Briana (40, 67, facing
 # left) both see the player at 38, 67: APPROACH_TYPE_VS2, and the common script's StartTrainerBattle takes the
 # walking partner (decomp TRAINER_WITH_AI_PARTNER, 75). Runs headless in tests/integration/m5-doubles.rom.test.ts.
-party 0 platinum:SPECIES_STARAVIA 22
-party 1 platinum:SPECIES_MONFERNO 22
+# Monferno leads: Staravia's Intimidate scares off half of the forest's wild Pokémon.
+party 0 platinum:SPECIES_MONFERNO 22
+party 1 platinum:SPECIES_STARAVIA 22
 set flag platinum:FLAG_HIDE_ETERNA_FOREST_CHERYL false
 warp platinum:MAP_HEADER_ETERNA_FOREST 28 84 down
 until idle
@@ -44,6 +45,6 @@ battle auto 30000
 advance text 3000
 until idle 3000
 +0 assert state hasPartner true
-# Healed after the win while Cheryl walks along (Staravia was paralyzed in the battle).
+# Healed after the win while Cheryl walks along (Monferno was paralyzed in the battle).
 +0 assert state party[0].status "none"
-+0 assert state party[0].hp 58
++0 assert state party[0].hp 62
