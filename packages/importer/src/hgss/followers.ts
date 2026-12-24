@@ -33,7 +33,7 @@ export class HgssImportError extends Error {}
  * Bump when the asset pack's output changes (records, assets, layout): cached imports of it are then redone. Before
  * `hgss-6` the pack was `hgss-followers` (versions `hgss-followers-1` to `-5`). `hgss-8`: Johto's content.
  */
-export const HGSS_VERSION = 'hgss-10';
+export const HGSS_VERSION = 'hgss-11';
 /** The asset pack's id, its records' namespace. */
 export const HGSS_PACK = 'hgss';
 /**

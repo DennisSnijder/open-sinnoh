@@ -790,7 +790,9 @@ export class Avatar {
     const [dx, dz] = DELTA[dir];
     const boulder = this.h.occupant(p.x + dx, p.z + dz, p);
     if (!boulder || !boulder.sprite || boulder.motion?.kind === 'walk' || boulder.x !== p.x + dx || boulder.z !== p.z + dz) return false;
-    if (!hasNumber(this.h.reg.sprites.get(boulder.sprite), BOULDER_GFX, baseNs(this.h.reg))) return false;
+    // The boulder is number 84 in HeartGold's sprites too (SPRITE_ROCK).
+    const sprite = this.h.reg.sprites.get(boulder.sprite);
+    if (![baseNs(this.h.reg), nsOf(boulder.zone)].some((ns) => hasNumber(sprite, BOULDER_GFX, ns))) return false;
     // A Distortion World boulder may be pushed into a hole or pit (DistWorld_WillBoulderBeAtFallLocation).
     if ((this.h.objectCollision(boulder, dir) & ~1) !== 0 && !this.h.distortion()?.boulderWillFall(boulder, dir)) return false;
     this.task = { kind: 'strength', dir, boulder, phase: 'wait' };

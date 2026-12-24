@@ -118,6 +118,11 @@ export interface FieldHost {
    * else an item of its table by its odds (`GameTables.rockSmash`), else null.
    */
   smashedRock(): { wild: WildSpec } | { item: Id } | null;
+  /**
+   * 0.74.0. The two Pokémon in the Day Care stand in its yard (HeartGold's ScrCmd_UpdateDaycareMonObjects), drawn from
+   * their `followers` sets; those that stood there go. They are in no save: the zone's onResume script calls this.
+   */
+  showDaycareMons(): void;
   /** Turns the player in place (d-pad during some script waits). */
   turnPlayer(facing: Facing): void;
   /** True while an object is mid-step for any reason (e.g. the follower); lock_all waits on the follower. */

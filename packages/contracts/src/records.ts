@@ -1949,6 +1949,8 @@ export interface GameTables {
   rockSmash?: { odds: Record<Id, { odds: number; type: number }>; items: Id[][] };
   /** 0.73.0. The species HeartGold's tutor in Ilex Forest can teach Headbutt. */
   headbuttTutor?: Id[];
+  /** 0.74.0. The game's in-game trades and the Pokémon lent to the player (init_npc_trade, HeartGold's give_loan_mon), by number. */
+  npcTrades?: NpcTrade[];
 }
 
 /**

@@ -90,6 +90,8 @@ const BUILD = {
 
 /** Land models whose header vertex count differs from their decoded shapes (measured; every shape is drawn, no warning). */
 const STALE_VERTEX_COUNTS = new Set([468, 473, 475, 476]);
+/** Goldenrod's Name Rater's house and Route 34's Day Care have a bicycle's material (bike_02_2) that their map texture sets lack. */
+const UNBOUND_TEXTURES = new Set([280, 372]);
 /** Room build models whose display lists use skinning (SBC 0x09), which the model codec does not read: not converted, their placements dropped (measured: the only two). */
 const UNSUPPORTED_ROOM_MODELS = new Set([146, 147]);
 const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || !UNSUPPORTED_ROOM_MODELS.has(i);
@@ -581,6 +583,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
     chunkIds,
     mapSetIds,
     staleVertexCounts: STALE_VERTEX_COUNTS,
+    unboundTextures: UNBOUND_TEXTURES,
     sliceChunks: ctx.slice ? (setId) => chunkIds.filter((c) => usedAreas.some((a) => areaData[a]!.mapTextureSet === setId && headers.some((h, zi) => h.area === a && keep(zi) && chunksOfZone(zi).includes(c)))) : null,
     assets,
     warn,

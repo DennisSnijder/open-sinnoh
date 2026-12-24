@@ -135,11 +135,11 @@ describe('decodeScriptFile with the HeartGold table (synthetic)', () => {
 describe('the runner on HeartGold-only ops', () => {
   it('logs and counts each, and goes on (a no-op until it has a handler)', () => {
     const fixture = loadFixture();
-    const ir = parseIR(['test:Hg::', '  hg_cmd_596 0', '  follow_mon_face_player', '  hg_cmd_596 0', '  end', ''].join('\n'));
+    const ir = parseIR(['test:Hg::', '  hg_cmd_600', '  follow_mon_face_player', '  hg_cmd_600', '  end', ''].join('\n'));
     const labels = new Map([...fixture.labels, ...Object.entries(ir.labels).map(([id, commands]) => [id as Id, { pack: 'test', commands }] as const)]);
     const d = new Driver(fixture.registries, labels, newState());
     d.vm.start({ label: 'test:Hg' as Id, zone: 'fixture:TOWN' as Id, source: 'test' });
     d.until(() => !d.vm.running(), 10);
-    expect(Object.fromEntries(d.log.keys)).toEqual({ 'cmd:hg_cmd_596': 2, 'cmd:follow_mon_face_player': 1 });
+    expect(Object.fromEntries(d.log.keys)).toEqual({ 'cmd:hg_cmd_600': 2, 'cmd:follow_mon_face_player': 1 });
   });
 });

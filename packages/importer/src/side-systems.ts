@@ -110,16 +110,19 @@ export function tutorMovesOf(masks: Uint8Array, tutorMoves: Id[], species: numbe
   return tutorMoves.filter((_, i) => (mask[i >> 3]! >> (i & 7)) & 1);
 }
 
-/** Decomp fld_trade.narc (NPCTradeMon) and TEXT_BANK_NPC_TRADE_NAMES (nickname n, OT name MAX_NPC_TRADES + n). */
-export function readNpcTrades(ctx: SideContext): NpcTrade[] {
-  const members = readNarc(ctx.fs.file('/fielddata/pokemon_trade/fld_trade.narc'));
+/**
+ * Decomp fld_trade.narc (NPCTradeMon) and TEXT_BANK_NPC_TRADE_NAMES (nickname n, OT name MAX_NPC_TRADES + n). HeartGold's
+ * a/1/1/2 is the same table with one word more to a row (NPCTrade.unk_50).
+ */
+export function readNpcTrades(ctx: Pick<SideContext, 'fs' | 'item' | 'species' | 'tradeName'>, path = '/fielddata/pokemon_trade/fld_trade.narc', size = NPC_TRADE_SIZE): NpcTrade[] {
+  const members = readNarc(ctx.fs.file(path));
   return members.map((m, n) => {
-    if (m.length !== NPC_TRADE_SIZE) throw new Error(`fld_trade ${n}: ${m.length} bytes, expected ${NPC_TRADE_SIZE}`);
+    if (m.length !== size) throw new Error(`${path} ${n}: ${m.length} bytes, expected ${size}`);
     const r = new Reader(m);
     const u = (k: number) => r.u32(k * 4);
     const ivs = Object.fromEntries(STATS.map((s) => [s, u(1 + TRADE_IVS.indexOf(s))])) as Stats;
     const otGender = u(16);
-    if (otGender > 1) throw new Error(`fld_trade ${n}: OT gender ${otGender}`);
+    if (otGender > 1) throw new Error(`${path} ${n}: OT gender ${otGender}`);
     return {
       species: ctx.species(u(0)),
       requested: ctx.species(u(19)),

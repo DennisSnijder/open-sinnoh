@@ -4,8 +4,8 @@
  * follows its decomp handler (src/scrcmd*.c); a handler returns 'yield' where the decomp returns TRUE, and
  * a field task the decomp waits on (FieldTask_InitCall) is polled with `pause`.
  */
-import type { Arg, Id } from '@opensinnoh/core';
-import { BOX_SIZE } from '@opensinnoh/contracts';
+import { bySource, type Arg, type Id } from '@opensinnoh/core';
+import { baseNs, BOX_SIZE } from '@opensinnoh/contracts';
 import { plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { MOVES } from './commands.ts';
 import { bikeMusic } from './audio-ops.ts';
@@ -66,6 +66,16 @@ const CURRENT_FLOOR_LINES = [
   { message: 15, x: 0, y: 0 },
   { message: 16, x: 32, y: 16 },
 ] as const;
+/** The window at `at` (tiles) with its two lines, "Current Floor" and the floor, until the script sets `closeVar` to 0xFFFF. */
+export function showFloorWindow(r: Runner, t: Thread, at: { x: number; y: number }, closeVar: Id, lines: Id[]): void {
+  const text = (id: Id) =>
+    toPrintOps(r.textOf(id), t.slots)
+      .map((op) => (op.kind === 'char' ? op.c : ''))
+      .join('');
+  r.setVar(t, closeVar, 0);
+  const view = { x: at.x * 8, y: at.y * 8, ...CURRENT_FLOOR_WINDOW, lines: lines.map((id, i) => ({ text: text(id), x: CURRENT_FLOOR_LINES[i]!.x, y: CURRENT_FLOOR_LINES[i]!.y })) };
+  r.ui.floorWindow = { view, thread: t, closeVar };
+}
 /** Decomp FieldMenu_GetFloorsAbove: floors above each elevator floor; other maps 1. */
 const FLOORS_ABOVE: Record<string, number> = {
   HEARTHOME_CITY_SOUTHEAST_HOUSE_1F: 1,
@@ -125,7 +135,8 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
   const fieldMoveFunc =
     (flag: number): Handler =>
     (t, _c, a) => {
-      const id = r.source('flags', flag)!;
+      // The base's flag, whatever game's script asks: the world reads it and clears it where the move wears off.
+      const id = bySource(r.registries.flags, flag, baseNs(r.registries))!.id;
       const fn = int(a[0]);
       if (fn === FIELD_MOVE_FUNC.set) r.setFlag(id, true);
       else if (fn === FIELD_MOVE_FUNC.clear) r.setFlag(id, false);
@@ -260,14 +271,7 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
     // template slots (the floor from buffer_floor_number). FieldMenuManager_Init sets the var to 0; the window
     // closes when the script sets it to 0xFFFF (Runner.step).
     show_current_floor: (t, _c, a) => {
-      const closeVar = r.ref(a[2], 'var');
-      const text = (i: number) =>
-        toPrintOps(r.textOf(r.bankText(M1B_BANKS.menuEntries, i)), t.slots)
-          .map((op) => (op.kind === 'char' ? op.c : ''))
-          .join('');
-      r.setVar(t, closeVar, 0);
-      const lines = CURRENT_FLOOR_LINES.map((l) => ({ text: text(l.message), x: l.x, y: l.y }));
-      r.ui.floorWindow = { view: { x: int(a[0]) * 8, y: int(a[1]) * 8, ...CURRENT_FLOOR_WINDOW, lines }, thread: t, closeVar };
+      showFloorWindow(r, t, { x: int(a[0]), y: int(a[1]) }, r.ref(a[2], 'var'), CURRENT_FLOOR_LINES.map((l) => r.bankText(M1B_BANKS.menuEntries, l.message)));
       return 'continue';
     },
     play_elevator_animation: (t, c, a) => {

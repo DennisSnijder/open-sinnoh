@@ -77,7 +77,7 @@ export function sideHandlers(r: Runner): Record<string, Handler> {
   let trade: number | null = null;
   const loadedTrade = (op: string) => {
     if (trade === null) throw new Error(`${op}: no NPC trade loaded (init_npc_trade)`);
-    return npcTrade(r.registries, trade);
+    return npcTrade(r.tables(), trade);
   };
 
   return {
@@ -236,7 +236,7 @@ export function sideHandlers(r: Runner): Record<string, Handler> {
     // ---------------------------------------------------------------- NPC trades
     init_npc_trade: (_t, _c, a) => {
       const id = r.int(a[0]);
-      npcTrade(r.registries, id);
+      npcTrade(r.tables(), id);
       trade = id;
       return 'continue';
     },
