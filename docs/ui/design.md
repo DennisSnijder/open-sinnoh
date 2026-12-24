@@ -41,7 +41,8 @@ font. The layout reflows: it does not scale a 256×192 bitmap.
   (every menu app) targets are the DS's own, at least a 16-px DS row at the unit (24 in the portrait bag), each tapping across its full
   row or button; the d-pad drives every menu. A row alone on its line in a window also
   taps across the window's frame, through an invisible extension (`ui/hits.ts`). HUD buttons and the
-  Pokétch side buttons are 44 px or larger.
+  Pokétch side buttons are 44 px or larger. The HUD buttons, the touch controls and the toasts are the design system's
+  (`docs/design-system.md`, the shell), not DS windows.
 - **Browser focus.** In an open menu, Enter/Space activate the focused control (elsewhere they stay A
   and Start). Focus follows the game cursor, survives redraws, stays in the menu (Tab wraps; the page
   behind is inert) and returns on close to what had it. Tab and radio groups take arrow keys. Escape

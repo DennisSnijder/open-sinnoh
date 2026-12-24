@@ -16,7 +16,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { gameDriver, runReplay, saveToJson } from '@opensinnoh/game';
 import { storyGame } from '../integration/checkpoints-anchors.ts';
 import { SOAK } from '../soak.ts';
-import { fastTitle } from './intro.ts';
+import { fastTitle, speedShown } from './intro.ts';
 import { saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { appStrings } from './words.ts';
@@ -168,7 +168,7 @@ for (const speed of [1, 3]) {
     await launch();
     if (speed > 1) {
       await page.keyboard.press('Backquote');
-      await expect(page.locator('.speed-indicator')).toHaveText(`>> ${speed}x`);
+      await expect(speedShown(page)).toHaveText(`${speed}x`);
     }
     const { s, ms, still, trace } = await playToBattle();
     const report = `${speed}x: battle prompt after ${ms} ms; loop ${JSON.stringify(s.loop)}`;

@@ -5,7 +5,7 @@
  * landscape, nothing the player touches or reads sits under the notch or the home indicator.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { fastOpening } from './intro.ts';
+import { fastOpening, speedShown } from './intro.ts';
 
 /** The game's state a rotation must not change. */
 const snapshotState = () => {
@@ -138,3 +138,25 @@ for (const [name, { size, insets }] of Object.entries(INSETS)) {
     expect(await under('[data-screen="options"] .os-panel'), 'Options').toEqual([]);
   });
 }
+
+test('on its side with a keyboard or gamepad, Options keeps its header clear of every corner button, the speed too', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'a phone on its side');
+  await fastOpening(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/?packs=fixture');
+  await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave() && !window.openSinnohApp!.game.scripts.running());
+  await expect(page.locator('#dpad')).toBeHidden();
+  await page.keyboard.press('Backquote');
+  await expect(speedShown(page)).toHaveText('2x');
+  await page.keyboard.press('Enter');
+  await page.locator('[data-screen="start-menu"] [data-entry="options"]').click();
+  const back = page.locator('[data-screen="options"] .options-close');
+  await expect(back).toBeVisible();
+  const [b, left] = [(await back.boundingBox())!, await page.evaluate(() => Math.min(...[...document.querySelectorAll('.hud-button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().left)))];
+  expect(b.x + b.width).toBeLessThanOrEqual(left);
+  await page.screenshot({ path: 'test-artifacts/phone-layout/options-corner.png' });
+  await back.click();
+  await expect(page.locator('[data-screen="options"]')).toHaveCount(0);
+});

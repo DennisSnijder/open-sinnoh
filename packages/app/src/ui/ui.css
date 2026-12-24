@@ -97,11 +97,8 @@
 .ui-hud { position: absolute; z-index: 1; top: max(8px, var(--sat)); right: max(8px, var(--sar)); display: flex; gap: 8px; }
 /* Landscape touch controls take the side columns (menu screens keep clear of them): the HUD sits above the d-pad. */
 .ui-layer[data-controls='side'] .ui-hud { right: auto; left: max(8px, var(--sal)); }
-/* Busy: dimmed by colour, not opacity. The button itself is styled in style.css. */
-.ui-hud.busy .hud-button:not(.hud-fast, .hud-fullscreen) { --icon-ink: #8a90a0; --icon-accent: #8c7a58; }
-/* Fast-forward stays usable mid-event (cutscenes are where it helps); lit while on. */
-.hud-fullscreen[aria-pressed='true'] { background: rgb(242 169 59 / 0.88); --icon-ink: #1e2432; --icon-accent: #f4f1e6; }
-.hud-fast.on { background: rgb(242 169 59 / 0.88); --icon-ink: #1e2432; --icon-accent: #f4f1e6; }
+/* Busy: dimmed by colour, not opacity (style.css has the buttons). Fast-forward stays usable mid-event: cut-scenes are where it helps. */
+.ui-hud.busy .hud-button:not(.hud-fast, .hud-fullscreen) { color: var(--os-ink-off); }
 
 /* --- Start menu (a window at the right of the field, as on the DS) ---------------------------- */
 .ui-window { top: calc(var(--room-top, 0px) + 60px); right: calc(var(--room-right, 0px) + 12px); max-height: calc(100% - var(--room-top, 0px) - 72px); }

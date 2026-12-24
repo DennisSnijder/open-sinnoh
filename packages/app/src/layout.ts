@@ -24,8 +24,8 @@ export interface Layout {
   panel: Rect & { scale: number };
   /**
    * Portrait: the d-pad and the diamond mirrored about the centre line on one row, Select and Start centred under
-   * them, the whole set centred in its strip (equal drawn margins above and below). Landscape: a column in each
-   * bottom corner, the d-pad over Select and the diamond over Start, mirrored.
+   * them (on a tablet between them), the whole set centred in its strip (equal drawn margins above and below).
+   * Landscape: a column in each bottom corner, the d-pad over Select and the diamond over Start, mirrored.
    */
   controls: ControlRects | null;
   /** The in-game UI's scales (CSS px, whole device pixels): see `uiScales`, computed for `room`. */
@@ -128,6 +128,9 @@ export const CONTROL_SPACE = 16;
 /** Portrait: the narrowest side margin and the smallest gap between the d-pad and the diamond; below them the set shrinks. */
 const CONTROL_MIN_SIDE = 8;
 const CONTROL_MIN_GAP = 16;
+/** A view whose short side is at least this is a tablet's: its controls are drawn larger, up to `TABLET_SCALE`. */
+const TABLET_MIN = 700;
+const TABLET_SCALE = 1.4;
 /** The smallest scale the portrait fit goes down to (a window narrower than any phone). */
 const CONTROL_MIN_SCALE = 0.5;
 const CONTROL_FIT_STEP = 0.05;
@@ -157,14 +160,17 @@ export interface ControlMetrics {
 export function controlMetrics(scale = 1): ControlMetrics {
   const key = Math.round(48 * scale);
   const face = Math.round(46 * scale);
-  const pillInsetY = Math.round(12 * scale);
+  const drawnInset = Math.round(12 * scale);
+  // The hit area reaches at most over the drawn gaps (a tablet's large sizes), never past them.
+  const pillInsetY = Math.min(CONTROL_SPACE, drawnInset);
   const pillInsetX = Math.round(4 * scale);
   return {
     scale,
     key,
     face,
-    pillW: Math.round(64 * scale),
-    pillH: Math.round(44 * scale),
+    // Never under size M's: the words keep their pixel size (style.css).
+    pillW: Math.round(72 * Math.max(1, scale)),
+    pillH: Math.round(44 * scale) - 2 * (drawnInset - pillInsetY),
     pillInsetY,
     pillInsetX,
     pillGap: CONTROL_SPACE - pillInsetY,
@@ -174,26 +180,31 @@ export function controlMetrics(scale = 1): ControlMetrics {
   };
 }
 
-/** The portrait strip under the field view (plus the bottom safe-area inset): margin, d-pad row, gap, drawn pills, margin. */
-export function controlsStrip(m: ControlMetrics): number {
-  return 3 * CONTROL_SPACE + Math.max(m.dpad.height, m.buttons.height) + m.pillH - 2 * m.pillInsetY;
+/**
+ * The portrait strip under the field view (plus the bottom safe-area inset): margin, d-pad row, gap, drawn pills, margin.
+ * On a tablet the pills stand in the row, between the d-pad and the diamond.
+ */
+export function controlsStrip(m: ControlMetrics, pillsInRow = false): number {
+  const row = Math.max(m.dpad.height, m.buttons.height);
+  return pillsInRow ? 2 * CONTROL_SPACE + row : 3 * CONTROL_SPACE + row + m.pillH - 2 * m.pillInsetY;
 }
 /** The portrait strip at size M. */
 export const CONTROLS_STRIP = controlsStrip(controlMetrics(1));
 
 /**
  * Portrait: the side margin of the d-pad (the diamond's mirrors it about the centre line), at most `CONTROL_SPACE`,
- * less on narrow phones to keep `CONTROL_MIN_GAP` between the two.
+ * less on narrow phones to keep `CONTROL_MIN_GAP` between the two (and the pills, where they stand there).
  */
-function portraitSide(safeWidth: number, m: ControlMetrics): number {
+function portraitSide(safeWidth: number, m: ControlMetrics, pillsInRow: boolean): number {
+  const gap = CONTROL_MIN_GAP + (pillsInRow ? 2 * m.pillW + m.pillSpace : 0);
   // With the centres mirrored, the gap between them is the width less both margins, 1.5 d-pads and half a diamond.
-  return Math.min(CONTROL_SPACE, Math.floor((safeWidth - CONTROL_MIN_GAP - 1.5 * m.dpad.width - 0.5 * m.buttons.width) / 2));
+  return Math.min(CONTROL_SPACE, Math.floor((safeWidth - gap - 1.5 * m.dpad.width - 0.5 * m.buttons.width) / 2));
 }
 
-/** Portrait: the chosen size, or the largest smaller one (in 0.05 steps) that fits the width (size L on a 320-px phone is M). */
-function portraitMetrics(safeWidth: number, scale: number): ControlMetrics {
+/** The controls at `scale`, or the largest smaller size (in 0.05 steps, not under `min`) that `fits`. */
+function fittedMetrics(scale: number, min: number, fits: (m: ControlMetrics) => boolean): ControlMetrics {
   let s = scale;
-  while (portraitSide(safeWidth, controlMetrics(s)) < CONTROL_MIN_SIDE && s > CONTROL_MIN_SCALE) s = Math.round((s - CONTROL_FIT_STEP) * 100) / 100;
+  while (s > min && !fits(controlMetrics(s))) s = Math.max(min, Math.round((s - CONTROL_FIT_STEP) * 100) / 100);
   return controlMetrics(s);
 }
 
@@ -226,8 +237,20 @@ export function computeLayout(width: number, height: number, opts: { controls: b
   const insets = opts.insets ?? NO_INSETS;
   const safeWidth = width - insets.left - insets.right;
   const portraitControls = opts.controls && mode === 'portrait';
-  const m = portraitControls ? portraitMetrics(safeWidth, opts.controlScale ?? 1) : controlMetrics(opts.controlScale);
-  const strip = portraitControls ? controlsStrip(m) + insets.bottom : 0;
+  const across = Math.max(insets.left, insets.right);
+  const chosen = opts.controlScale ?? 1;
+  const tablet = Math.min(width, height) >= TABLET_MIN;
+  const wanted = tablet ? chosen * TABLET_SCALE : chosen;
+  // Landscape: a control column and an EDGE gap on both its sides, and the menus' scales between the two columns.
+  const column = (m: ControlMetrics) => across + EDGE + Math.max(m.dpad.width, m.pillW) + EDGE;
+  const between = (m: ControlMetrics) => uiScales(width - 2 * column(m), height - insets.top - insets.bottom, opts.dpr ?? 1, false);
+  const base = between(controlMetrics(chosen));
+  const m = portraitControls
+    ? // Size L on a 320-px phone is M.
+      fittedMetrics(wanted, CONTROL_MIN_SCALE, (c) => portraitSide(safeWidth, c, tablet) >= CONTROL_MIN_SIDE)
+    : // A tablet's larger controls never make the menus between them smaller.
+      fittedMetrics(wanted, chosen, (c) => between(c).unit >= base.unit && between(c).dot >= base.dot);
+  const strip = portraitControls ? controlsStrip(m, tablet) + insets.bottom : 0;
   const main: Rect = { x: 0, y: 0, width, height: height - strip };
 
   const scale = panelScale(Math.min((main.width * PANEL_MAX_WIDTH_SHARE) / PANEL_WIDTH, (main.height * PANEL_MAX_HEIGHT_SHARE) / PANEL_HEIGHT));
@@ -243,27 +266,25 @@ export function computeLayout(width: number, height: number, opts: { controls: b
     let top: number, left: number, centre2: number;
     if (portraitControls) {
       top = main.height + CONTROL_SPACE;
-      left = insets.left + portraitSide(safeWidth, m);
+      left = insets.left + portraitSide(safeWidth, m, tablet);
       centre2 = 2 * insets.left + safeWidth;
     } else {
       // The pills' drawn bottom sits CONTROL_SPACE above the bottom inset; both sides keep the larger side inset.
       top = height - insets.bottom - controlsStrip(m) + CONTROL_SPACE;
-      left = Math.max(insets.left, insets.right) + EDGE;
+      left = across + EDGE;
       centre2 = width;
     }
     const dpad = { x: left, y: top + Math.round((row - m.dpad.height) / 2), ...m.dpad };
     const buttons = { x: Math.round((2 * centre2 - 2 * left - m.dpad.width - m.buttons.width) / 2), y: top + Math.round((row - m.buttons.height) / 2), ...m.buttons };
-    const pill = { y: top + row + m.pillGap, width: m.pillW, height: m.pillH };
+    const pill = { y: portraitControls && tablet ? top + Math.round((row - m.pillH) / 2) : top + row + m.pillGap, width: m.pillW, height: m.pillH };
     // Portrait: the pair centred on the centre line; landscape: Select centred under the d-pad.
     const selectX = portraitControls ? Math.round((centre2 - 2 * m.pillW - m.pillSpace) / 2) : Math.round(left + (m.dpad.width - m.pillW) / 2);
     const startX = portraitControls ? selectX + m.pillW + m.pillSpace : centre2 - selectX - m.pillW;
     controls = { dpad, buttons, select: { x: selectX, ...pill }, start: { x: startX, ...pill }, metrics: m };
   }
-  // The landscape columns and an EDGE gap beyond them.
-  const side = controls && mode === 'landscape' ? controls.dpad.x + Math.max(m.dpad.width, m.pillW) + EDGE : 0;
+  const side = controls && mode === 'landscape' ? column(m) : 0;
   // The room also keeps clear of the notch and the home indicator: the HUD row sits below the top inset, and with
   // no controls strip (which already holds the bottom inset) the bottom inset is kept clear too.
-  const across = Math.max(insets.left, insets.right);
   const room: Insets = {
     top: mode === 'portrait' ? Math.max(EDGE, insets.top) + HUD_BAND - EDGE : insets.top,
     right: Math.max(side, across),

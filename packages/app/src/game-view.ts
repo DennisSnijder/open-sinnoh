@@ -21,6 +21,7 @@ import { CONTROL_SIZES, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPh
 import { applyUpdate, canInstall, promptInstall, requestPersistence, storageLine, storageStatus, updateWaiting, type StorageStatus } from './platform.ts';
 import { saveImportMessage } from './save-errors.ts';
 import { setPlaying } from './update-toast.ts';
+import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import { toggleMod, type PackSource } from './pack-source.ts';
@@ -214,6 +215,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const selectPill = $('select-pill');
   const startPill = $('start-pill');
   const controlBoxes = [dpad, buttons, selectPill, startPill];
+  for (const d of ['up', 'down', 'left', 'right'] as const) dpad.querySelector(`[data-button="${d}"] .arrow`)!.replaceChildren(icon(d, 32));
   const insetProbe = $('safe-area-probe');
   const overlayCtx = overlay.getContext('2d')!;
   const clearOverlay = clearsWhenWritten(overlayCtx);
@@ -391,11 +393,6 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     fastWas = fastForward.active;
     return fastForward.speed();
   };
-  const speedIndicator = document.createElement('div');
-  speedIndicator.className = 'speed-indicator';
-  speedIndicator.setAttribute('aria-hidden', 'true');
-  speedIndicator.hidden = true;
-  root.append(speedIndicator);
 
   // The HUD's button and the OPTIONS row (a pad has no pointer for the HUD).
   const fullscreen =
@@ -467,7 +464,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // The message box frame is saved with the game (GameState v6 options).
     frame: () => session.game.state.options.frame,
     settings: appSettings,
-    fastForward: opts.replay ? null : { toggle: toggleFast, active: () => fastForward.active },
+    fastForward: opts.replay ? null : { toggle: toggleFast, speed: () => fastForward.speed() },
     // Where the browser has page fullscreen (not iPhone Safari: the installed app is its fullscreen) and the app is not installed already.
     fullscreen: fullscreen && { toggle: () => void fullscreen.run().catch((e: Error) => ui!.notice(S.game.fullscreenFailed(e.message))), active: fullscreen.active },
     replay: opts.replay,
@@ -787,8 +784,6 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // The synth's sequencer follows the game: the speed asked for, or what the machine manages when behind.
     const speed = loopStats.speed;
     audio.setSpeed(loopStats.behind ? Math.max(1, Math.round(loopStats.effective * 4) / 4) : speed);
-    if (speedIndicator.hidden !== (speed === 1)) speedIndicator.hidden = speed === 1;
-    if (speed !== 1 && speedIndicator.textContent !== `>> ${speed}x`) speedIndicator.textContent = `>> ${speed}x`;
     battleCovers = battle.covers();
     // A windowed battle's field stands until the battle ends: drawn once (and after a layout, which clears the canvas).
     const frozen = !opts.replay && battle.fieldFrozen();

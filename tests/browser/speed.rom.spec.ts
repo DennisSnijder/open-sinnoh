@@ -7,7 +7,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { SOAK } from '../soak.ts';
 import { saveSlot } from './save.ts';
-import { fastTitle } from './intro.ts';
+import { fastTitle, speedShown } from './intro.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 
 const ROM = process.env.OPENSINNOH_NDS_ROM;
@@ -126,7 +126,7 @@ test('Route 201 BGM at 2x: the sequencer follows, no worklet errors or underruns
   expect(await page.evaluate(() => window.openSinnohApp!.game.sound.currentBgm())).toBe('platinum:SEQ_ROAD_A_D');
   const before = await page.evaluate(() => window.openSinnohApp!.audio.status());
   await page.keyboard.press('Backquote');
-  await expect(page.locator('.speed-indicator')).toHaveText('>> 2x');
+  await expect(speedShown(page)).toHaveText('2x');
   // The BGM is heard once its sequence and bank are in; then three more seconds at 2x.
   await expect.poll(loudness, { timeout: 30_000 }).toBeGreaterThan(0.01);
   await page.waitForTimeout(3000);
@@ -166,7 +166,7 @@ test('frame times at 4x and 8x while walking (perf)', async ({ browserName: _ },
       return ((s.frames - f0) * 1000) / (performance.now() - t0);
     });
     await page.keyboard.press('Backquote');
-    await expect(page.locator('.speed-indicator')).toHaveText(`>> ${fast}x`);
+    await expect(speedShown(page)).toHaveText(`${fast}x`);
     await page.evaluate(() => {
       const s = window.openSinnohApp!.loop;
       s.frameMs.length = 0;
