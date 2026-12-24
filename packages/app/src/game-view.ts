@@ -731,7 +731,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   dpad.addEventListener('pointerdown', (e) => {
     dpad.setPointerCapture(e.pointerId);
-    dpadHold(e.pointerId, dpadAt(e, null));
+    // A press on a key is that key; one between them (a corner), the nearer.
+    const key = (e.target as HTMLElement).closest('button')?.dataset.button as Direction | undefined;
+    dpadHold(e.pointerId, key ?? dpadAt(e, null));
   });
   dpad.addEventListener('pointermove', (e) => {
     const held = dpadFingers.get(e.pointerId);
