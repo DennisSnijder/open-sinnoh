@@ -50,7 +50,6 @@ Hall of Fame and the credits, then on into the post-game:
 - **Johto (optional, early):** after the Hall of Fame, a boat from Canalave to New Bark Town, with your own team and
   save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); so far New Bark to
   Violet City, its Gym and the first Johto badge, and Route 32.
-
 - **Mods (optional):** installed from a .zip in Options › DATA, and made with the tools and guide in
   [docs/modding.md](docs/modding.md).
 
