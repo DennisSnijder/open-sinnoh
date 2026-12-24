@@ -335,9 +335,10 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
         return;
       case 'collapse':
         // MINING_STATE_COLLAPSE_SHAKE: the shake every tick, then the fade down with SEQ_SE_DP_UG_001.
-        shakeTimer = 1;
+        // The last tick's timer (100) is past every duration, so the wall is straight again as it falls.
+        shakeTimer = --phase.t === 0 ? 100 : 1;
         queueShake();
-        if (--phase.t === 0) {
+        if (phase.t === 0) {
           se(SE.collapse);
           phase = { kind: 'collapse-fade', t: 0 };
         }

@@ -265,6 +265,25 @@ describe('Battle Hall rules', () => {
     expect(hallSpeciesWithRecords(s)).toBe(1);
   });
 
+  it('plays Argenta by the rank as any other trainer (the DS looks her up at the wrong index)', () => {
+    const s = fresh();
+    s.party = [setupPokemon(s, registries, 0, BASE[2]!, 50)];
+    const h = BattleHall.init(s, registries, rand16(9), false, 0, 0, 0);
+    h.capRanks();
+    h.setCell(1);
+    h.setBaseLevel();
+    h.round = 4;
+    h.battle = 9;
+    const ai = (rank: number) => {
+      h.ranks = h.ranks.map(() => rank);
+      h.setupNextOpponent();
+      const battle = h.battleSetup();
+      expect(battle.trainers[0]!.id).toBe(hall.argenta[0]);
+      return battle.ai;
+    };
+    expect([ai(2), ai(3), ai(7)]).toEqual([0, 0b1, 0b111]);
+  });
+
   it('sends every type back to rank 9 once all are at 10', () => {
     const s = fresh();
     s.party = [setupPokemon(s, registries, 0, BASE[2]!, 50)];

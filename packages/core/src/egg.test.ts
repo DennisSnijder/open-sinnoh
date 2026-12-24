@@ -24,7 +24,7 @@ import {
   type Daycare,
 } from './egg.ts';
 import type { Id } from './ids.ts';
-import { createPokemon, Dex, natureIndex, uniformStats, type MonRegistries, type Pokemon, type Rng, type SpeciesData, type Stats } from './pokemon.ts';
+import { createPokemon, Dex, isShiny, natureIndex, uniformStats, type MonRegistries, type Pokemon, type Rng, type SpeciesData, type Stats } from './pokemon.ts';
 
 const t = (s: string) => `test:${s}` as Id;
 const stats = (v: number): Stats => uniformStats(v);
@@ -231,6 +231,27 @@ describe('the daycare (Daycare_Update, deposit and withdraw)', () => {
     const egg = eggFromDaycare(dex, d, scripted([0, 0, 0, 1, 2, 0, 0, 0]), { trainer: { otId: 7, otName: 'ME', otGender: 'female' }, ball: t('ITEM_POKE_BALL'), met: { zone: null, level: 5, date: '2026-01-01' } });
     expect(egg).toMatchObject({ species: t('SPECIES_PICHU'), isEgg: true, pid: 0x1234abcd, level: 1, friendship: 20, otId: 7, met: { level: 0 } });
     expect([d.offspring, d.stepCounter]).toEqual([0, 0]);
+  });
+
+  it('parents of different languages step the PID up to four times for a shiny (the Masuda method)', () => {
+    const arng = (x: number) => (Math.imul(x, 1812433253) + 1) >>> 0;
+    const trainer = { otId: 7, otName: 'ME', otGender: 'female' as const };
+    const egg = (offspring: number, foreign: boolean) => {
+      const d = daycare(mon('PIKACHU', { pid: FEMALE }), { ...mon('PIKACHU'), ...(foreign ? { language: 5 } : {}) });
+      d.offspring = offspring;
+      return eggFromDaycare(dex, d, scripted([0, 0, 0, 1, 2, 0, 0, 0]), { trainer, ball: t('ITEM_POKE_BALL'), met: { zone: null, level: 5, date: null } }).pid;
+    };
+    // A start whose third step is shiny.
+    const third = (p: number) => arng(arng(arng(p)));
+    let start = 1;
+    while (!isShiny(7, third(start)) || [start, arng(start), arng(arng(start))].some((p) => isShiny(7, p))) start++;
+    expect(egg(start, false)).toBe(start);
+    expect(egg(start, true)).toBe(third(start));
+    // None in four steps: the fourth is kept. A PID already shiny stays.
+    const plain = 100;
+    expect([plain, arng(plain), arng(arng(plain)), third(plain), arng(third(plain))].some((p) => isShiny(7, p))).toBe(false);
+    expect(egg(plain, true)).toBe(arng(third(plain)));
+    expect(egg(third(start), true)).toBe(third(start));
   });
 
   it('a failed roll leaves no egg', () => {
