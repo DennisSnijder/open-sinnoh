@@ -361,7 +361,7 @@ const EXTRASENSORY = [
  */
 const extrasensory: Func = (vm) => {
   const s = vm.sprite(vm.defender);
-  const centerY = s.y + s.height;
+  const centerY = s.y + s.height - s.float;
   const [cx, cy] = BgMon.corner(vm, vm.defender);
   if (!away(vm, vm.defender)) s.hide = true;
   const buf: LineBuffer = filledLines(-cx, -cy);
@@ -492,6 +492,7 @@ const rolePlay: Func = (vm) => {
   let scaleX = 1;
   let scaleY = 1;
   c0.x = c1.x - 32 * dirX(vm, vm.attacker);
+  c0.beside = true;
   // attackerDefaultPos.y + the defender's height in the attacker's face: the view adds the picture's height.
   c0.y = vm.sprite(vm.attacker).baseY;
   c0.scaleX = 256;

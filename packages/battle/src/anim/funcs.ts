@@ -129,7 +129,7 @@ const FUNC_IMPLS: Record<string, Func> = {
     const s = target! & SPECIFIC ? battler(vm, target!) : battlerSprites(vm, target!)[0];
     if (!s) return;
     const baseY = s.y;
-    const height = s.height + 16;
+    const height = s.float + 16;
     let cycles = holdCycles! & 0xffff;
     let hold = holdCycles! >>> 16;
     let state = 0;

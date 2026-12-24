@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./formulas": "./src/formulas.ts",
-    "./particles": "./src/anim/particles.ts"
+    "./particles": "./src/anim/particles.ts",
+    "./pokemon-anim": "./src/anim/pokemon-anim.ts"
   },
   "dependencies": {
     "@opensinnoh/contracts": "workspace:*",
