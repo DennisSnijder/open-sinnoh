@@ -1081,8 +1081,7 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b

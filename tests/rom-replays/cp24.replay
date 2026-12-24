@@ -1643,57 +1643,49 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b
@@ -1940,57 +1932,49 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b
@@ -2539,57 +2523,49 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:2
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b
@@ -3069,57 +3045,49 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b
@@ -3177,57 +3145,49 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b
@@ -3285,8 +3245,7 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
@@ -3300,43 +3259,37 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b
@@ -3394,57 +3347,49 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:0
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:2
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:3
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 tap row:0
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:3
-+160 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b

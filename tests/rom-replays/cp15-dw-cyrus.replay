@@ -388,8 +388,6 @@ until printed
 +1 tap move:2
 until printed
 +1 assert state party[4].moves ["platinum:MOVE_STRENGTH","platinum:MOVE_ROCK_CLIMB","platinum:MOVE_ROCK_SMASH","platinum:MOVE_HEADBUTT"]
-+260 press a
-+260 press a
 advance message 1200
 +1 assert app bag
 +1 press b
