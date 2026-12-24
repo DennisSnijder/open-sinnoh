@@ -87,22 +87,98 @@ johto:Canalave_Sailor/7::
   release_all
   end
 
+hgss:scr_seq_R36/off_1c6::
+  go_to label(johto:Route36_FloriaThanks)
+
+johto:Route36_FloriaThanks::
+  message text(hgss:msg_0390_R36_00015)
+  set_var_from_value var(hgss:var/32772), 155
+  set_var_from_value var(hgss:var/32773), 3
+  call_common_script label(hgss:scr_seq_0003_008)
+  set_var_from_value var(hgss:var/32772), 151
+  set_var_from_value var(hgss:var/32773), 3
+  call_common_script label(hgss:scr_seq_0003_008)
+  message text(johto:Text_FloriaBerries)
+  wait_button
+  close_message
+  get_player_dir var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 1
+  go_to_if "eq", label(johto:Route36_FloriaThanks/1)
+  go_to label(hgss:scr_seq_R36/off_225)
+
+johto:Route36_FloriaThanks/1::
+  apply_movement 5, movement(hgss:scr_seq_R36/mv_378)
+  wait_movement
+  go_to label(hgss:scr_seq_R36/off_22f)
+
+johto:Theater_ThanksWest::
+  check_item item(platinum:ITEM_HM03), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:Theater_ThanksWest/1)
+  lock_all
+  apply_movement 2, movement(hgss:scr_seq_T27R0501/mv_5b4)
+  wait_movement
+  message text(johto:Text_GentlemanSurf)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_GOT_HM03)
+  set_var_from_value var(hgss:VAR_UNK_410C), 3
+  set_var_from_value var(hgss:VAR_UNK_4090), 1
+  apply_movement 2, movement(hgss:scr_seq_T27R0501/mv_5c4)
+  wait_movement
+  release_all
+  end
+
+johto:Theater_ThanksWest/1::
+  go_to label(hgss:scr_seq_T27R0501_011)
+
+johto:Theater_ThanksEast::
+  check_item item(platinum:ITEM_HM03), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:Theater_ThanksEast/1)
+  lock_all
+  apply_movement 2, movement(hgss:scr_seq_T27R0501/mv_5d8)
+  wait_movement
+  message text(johto:Text_GentlemanSurf)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_GOT_HM03)
+  set_var_from_value var(hgss:VAR_UNK_410C), 3
+  set_var_from_value var(hgss:VAR_UNK_4090), 1
+  apply_movement 2, movement(hgss:scr_seq_T27R0501/mv_5e8)
+  wait_movement
+  release_all
+  end
+
+johto:Theater_ThanksEast/1::
+  go_to label(hgss:scr_seq_T27R0501_012)
+
+johto:Bill_Sister::
+  play_se 1500
+  lock_all
+  face_player
+  message text(hgss:msg_0586_T25R0401_00011)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:Ecruteak_Dowsing::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_Dowsing)
+  wait_button
+  close_message
+  release_all
+  end
+
 johto:Edge_Route46Gate::
   lock_all
   message text(johto:Text_RoadClosed)
   wait_button
   close_message
   apply_movement 255, movement(johto:MV_StepSouth)
-  wait_movement
-  release_all
-  end
-
-johto:Edge_Route36Gate::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepEast)
   wait_movement
   release_all
   end
@@ -123,16 +199,6 @@ johto:Edge_DarkCaveSouth::
   wait_button
   close_message
   apply_movement 255, movement(johto:MV_StepNorth)
-  wait_movement
-  release_all
-  end
-
-johto:Edge_AlphRoads::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepSouth)
   wait_movement
   release_all
   end
@@ -167,12 +233,32 @@ johto:Edge_ParkGate::
   release_all
   end
 
-johto:Edge_Route36South::
+johto:Edge_ParkGateEast::
+  lock_all
+  message text(johto:Text_ParkGateClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepEast)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_Route38Gate::
   lock_all
   message text(johto:Text_RoadClosed)
   wait_button
   close_message
-  apply_movement 255, movement(johto:MV_StepSouth)
+  apply_movement 255, movement(johto:MV_StepEast)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_Route42Gate::
+  lock_all
+  message text(johto:Text_RoadClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepWest)
   wait_movement
   release_all
   end

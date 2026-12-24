@@ -516,7 +516,7 @@ until state player.zone "hgss:MAP_VIOLET" 600
 +0 release down
 until idle 600
 +0 reload
-# the edge of what is open to the west: the gatehouse to Route 36
+# the edge of what was open to the west at J2: the gatehouse to Route 36
 +0 press left
 until position 489 272 600
 +0 release left
@@ -542,12 +542,9 @@ until state player.zone "hgss:MAP_VIOLET_ROUTE_36_GATEHOUSE" 600
 +0 release left
 until idle 600
 +0 press left
-until message 300
+until position 4 7 600
 +0 release left
-+0 assert text johto:Text_RoadClosed 0
-advance message
 until idle
-+0 assert position hgss:MAP_VIOLET_ROUTE_36_GATEHOUSE 4 7
 +0 press right
 until state player.zone "hgss:MAP_VIOLET" 600
 +0 release right

@@ -696,10 +696,23 @@ not change; contracts 0.74.0, no save bump):
 - a J5 save goes on, and the talk sweep passes before and after the badge;
 - the browser spec shows the new places.
 
+*As built* (the `johto` pack at 0.6.0; one import bump, `hgss-12`; contracts 0.76.0, no save bump; Platinum's import does not
+change):
+
+- **Edges:** the National Park's gate on Route 36, and the gatehouses' far doors to Route 38 and Route 42. The edges at Violet's
+  gatehouse, the Ruins of Alph's north road and Route 35's corner are gone.
+- **The beasts:** `roamers.ts` works per region. Both slots are an optional field, so a J5 save loads as it is. A beast's level is
+  the wild band when it is released.
+- **The Gym:** `gyms/ecruteak.ts` draws a candle at each Medium's feet in a black fog that leaves the characters clear
+  (`FeaturesView.clearActors`). A beaten Medium's candle goes out for good.
+- **HMs:** Rock Smash's giver has HeartGold's own line for a trainer who has it; Surf's giver got one. Floria gives her Berries but not
+  the Berry Pots, whose screen is not there. The treasure hunter points at the Pokétch's Dowsing Machine instead of giving one.
+- **Left:** the National Park, the Kimono Girls' battles and the rival's scene before them (after the Radio Tower), Suicune's chase,
+  Bell Tower above the ground floor (the Rainbow Wing), Morty's photo, Cameron's photos.
+
 ### Later (each about 1–2 weeks, outline only)
 
 - **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
-- **Ecruteak:** Morty, the Burned Tower, and the beasts set roaming on Platinum's roamer system, among Johto's routes.
 - **Olivine and Cianwood:** the lighthouse, Chuck's winch, Jasmine, and the S.S. Aqua's port as a second dock to
   Canalave.
 - **Mahogany:** the Lake of Rage, the Rocket hideout and the Radio Tower; Whirlpool as the `hgss:` HM05.

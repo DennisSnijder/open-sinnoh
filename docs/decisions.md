@@ -1458,8 +1458,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (the
   gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
   closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
-  Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35 (the National Park and Route 36 are
-  shut, and Dark Cave's far side against Strength); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35, J6 Routes 36 and 37 and Ecruteak
+  (the National Park, Routes 38 and 42 are shut, and Dark Cave's far side against Strength); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
@@ -1467,6 +1467,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **One Day Care, one Bicycle** (J5): Route 34's couple looks after the same two Pokémon as Solaceon's, and Goldenrod's
   Bike Shop gives no second bike (the item is Platinum's own). The Radio Card is kept and plays nothing: the Pokétch stays
   the device, and a radio would need a screen, shows and their effect on encounters.
+- **Johto's beasts roam on Platinum's roamer code, a region at a time** (J6): Raikou and Entei have two slots of their own over
+  Johto's sixteen routes (`RoamerState.johto`, optional, so the save schema stays). A region's roamers move and are met only
+  while the player is in that region, so a trip to Johto never moves Sinnoh's. The Pokétch and the TV know Sinnoh's only.
+- **A scripted wild Pokémon in Johto stands at the wild band** (J6, `levelledWild`): the strange tree (20) and the beasts (40) are
+  raised as the grass is, never lowered.
+- **Two games' HMs are one item** (J6): Surf's and Rock Smash's givers have a line for a trainer who has the move.
 - **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
   (`swaps`), then raised (a swapped party lowered too) so their best stands at the band (45 with no Johto badge, +2 a

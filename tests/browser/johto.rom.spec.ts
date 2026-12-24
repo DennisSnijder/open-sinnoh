@@ -1,11 +1,12 @@
 /**
- * Johto J1 to J5 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J6 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
  * the naming screen, and the walk goes on through Violet City to Sprout Tower and into Dark Cave's dark, up Violet Gym's
  * elevator, to Route 32 and the Ruins of Alph; Union Cave, the Slowpoke Well, Azalea's Apricorn tree, Kurt's list, a ride
  * in Azalea's Gym and Ilex Forest's tree; Route 34 with the Day Care's yard, Goldenrod with its lift and Gym, and Route 35;
+ * the strange tree on Route 36, Ecruteak City, its theater, the Burned Tower with the beasts, and Morty's Gym in the dark;
  * the trainer card's Johto page, in both menu styles. Without the
  * add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
  */
@@ -358,6 +359,36 @@ test("Route 34, the Day Care's yard, Goldenrod with its lift and Whitney's Gym, 
   const door = registries.zones.get('hgss:MAP_GOLDENROD_GYM')!.events.warps[0]!;
   await play('johto-goldenrod-gym.replay', place('hgss:MAP_GOLDENROD_GYM', door.x, door.z - 1, 'goldenrod-gym'));
   await play('johto-r35.replay', place('hgss:MAP_ROUTE_35', 361, 277, 'route-35'));
+});
+
+/** Morty's Gym once he is back in it: the fog, the Mediums' candles, and the first of them. */
+const ECRUTEAK_GYM = `${START}set var johto:VAR_JOHTO 4
+set var hgss:VAR_UNK_4079 2
+set flag hgss:FLAG_UNK_247 true
+warp hgss:MAP_ECRUTEAK_GYM 16 49 up
+until idle
++0 screenshot ecruteak-gym
+`;
+/** The Burned Tower's basement, a step before the beasts. */
+const BEASTS = `${START}set var johto:VAR_JOHTO 4
+set flag hgss:FLAG_HIDE_BURNED_TOWER_B1F_RAIKOU false
+set flag hgss:FLAG_HIDE_BURNED_TOWER_B1F_ENTEI false
+set flag hgss:FLAG_HIDE_BURNED_TOWER_B1F_SUICUNE false
+warp hgss:MAP_BURNED_TOWER_B1F 21 16 left
+until idle
++0 screenshot burned-tower-beasts
+`;
+
+test("Route 36's tree, Ecruteak City with its theater, the Burned Tower and Morty's Gym in the dark", async () => {
+  test.setTimeout(900_000);
+  await play('johto-r36.replay', place('hgss:MAP_ROUTE_36', 415, 248, 'route-36-tree'));
+  await play('johto-r37.replay', place('hgss:MAP_ROUTE_37', 393, 206, 'route-37'));
+  await play('johto-ecruteak.replay', place('hgss:MAP_ECRUTEAK', 397, 176, 'ecruteak'));
+  await play('johto-ecruteak-tower.replay', place('hgss:MAP_ECRUTEAK', 377, 151, 'ecruteak-burned-tower'));
+  await play('johto-theater.replay', place('hgss:MAP_ECRUTEAK_DANCE_THEATER', 7, 13, 'dance-theater'));
+  await play('johto-burned.replay', place('hgss:MAP_BURNED_TOWER_1F', 15, 24, 'burned-tower'));
+  await play('johto-beasts.replay', BEASTS);
+  await play('johto-ecruteak-gym.replay', ECRUTEAK_GYM);
 });
 
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);

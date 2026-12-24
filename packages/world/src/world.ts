@@ -2230,7 +2230,10 @@ export class FieldWorld implements OpenSinnohWorld {
     // Arriving on a blocked tile (a door): walk one step out of it.
     if (this.tileBlocked(p.x, p.z)) {
       const [dx, dz] = DELTA[p.facing];
-      if (this.tileBlocked(p.x + dx, p.z + dz)) throw new Error(`world: arrival at blocked ${p.x},${p.z} with no way out facing ${p.facing}`);
+      const shut = this.tileBlocked(p.x + dx, p.z + dz);
+      // A script may set the player down behind a door that the place's own scene opens (HeartGold's Ecruteak Gym).
+      if (shut && !w.event) return;
+      if (shut) throw new Error(`world: arrival at blocked ${p.x},${p.z} with no way out facing ${p.facing}`);
       walk(p, p.facing, WALK_NORMAL_TICKS, 'walk', 'auto');
     }
   }

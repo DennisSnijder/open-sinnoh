@@ -176,6 +176,18 @@ describe("HeartGold's own ops", () => {
     }
   });
 
+  it('give_mon puts the Pokémon in the party and says so; a full party says no', () => {
+    const { registries } = loadFixture();
+    const fill = (n: number) => (s: ReturnType<typeof newState>) => void (s.party = Array.from({ length: n }, () => testMon(registries, 'fixture:SPECIES_MOSSLET', 5)));
+    for (const [n, given] of [[1, 1], [6, 0]] as const) {
+      const d = run(['give_mon 1, 5, 0, 0, 0, var(fixture:VAR_SCENE)'], fill(n));
+      d.until(() => !d.vm.running(), 5);
+      expect([d.state.party.length, d.state.vars['fixture:VAR_SCENE' as Id] ?? 0]).toEqual([n + given, given]);
+    }
+    const form = run(['give_mon 1, 5, 0, 1, 0, var(fixture:VAR_SCENE)'], fill(1));
+    expect(() => form.until(() => !form.vm.running(), 5)).toThrow(/not supported/);
+  });
+
   it('wild_battle: its outcome by number; under level rules the Pokémon stands at the wild band', () => {
     const body = ['wild_battle 1, 20, 0', 'get_static_encounter_outcome var(fixture:VAR_SCENE)', 'static_wild_won_or_caught_check var(fixture:VAR_ROOM_INTRO), 0'];
     for (const [outcome, number, won] of [['won', 1, 1], ['caught', 4, 1], ['fled', 5, 0]] as const) {

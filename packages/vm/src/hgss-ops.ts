@@ -441,6 +441,11 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       setMoveSlot(dexOf(r.registries), mon, r.val(t, a[1]), move);
       return 'continue';
     },
+    // scrcmd_party.c ScrCmd_GiveMon (species, level, held item, form, ability, var): Platinum's give_pokemon with the last three new.
+    give_mon: (t, c, a) => {
+      if (r.val(t, a[3]) || r.val(t, a[4])) throw new Error(`give_mon: a form or an ability of its own (${r.val(t, a[3])}, ${r.val(t, a[4])}) is not supported`);
+      return h('give_pokemon')(t, c, [a[0]!, a[1]!, a[2]!, a[5]!]);
+    },
     // --- Goldenrod (docs/research/johto-expansion.md J5) ---
     // scrcmd_c.c ScrCmd_NicknameInput: the naming screen for a party Pokémon. 255 is the Bug-Catching Contest's.
     nickname_input: (t, c, a) => h('open_pokemon_naming_screen')(t, c, a),
