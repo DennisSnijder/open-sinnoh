@@ -1409,22 +1409,26 @@ export interface StorageCompareSide {
 }
 
 /**
- * 0.30.0. The Easy Chat word picker (decomp applications/easy_chat, group mode). `mode` `slots`: the cursor on a blank
- * (`cursor` its index); `groups`: the group list (`cursor` into `groups`, the last is CANCEL); `words`: the open group's
- * words in two columns (`cursor` into `words`, `top` the first row shown of `rows`). Taps: `slot:<i>`, `group:<i>`,
- * `word:<i>`, `up`, `down`, `next`, `yes`, `no`, `back`.
- * 0.69.0: `sentence` (a line of Mail): the blanks sit in a sentence, whose lines are texts and blank indexes; `cursor`
- * past the last blank is CONFIRM. Taps: also `sentence:prev`, `sentence:next`, `confirm`.
+ * 0.30.0. The Easy Chat word picker (decomp applications/easy_chat). `mode` `slots`: the cursor on a blank (`cursor` its
+ * index) or, `buttons.cursor`, on CONFIRM or CANCEL; `groups`: the groups or letters (`cursor` into `groups`, the last is
+ * CANCEL); `words`: the open one's words in two columns (`cursor` into `words`, `top` the first row shown of `rows`).
+ * Taps: `slot:<i>`, `confirm`, `cancel`, `group:<i>`, `word:<i>`, `up`, `down`, `next`, `yes`, `no`, `back`.
+ * 0.69.0: `sentence` (a line of Mail): the blanks sit in a sentence, whose lines are texts and blank indexes. A sentence
+ * without blanks has the cursor itself. Taps: also `sentence:prev`, `sentence:next`.
+ * 0.73.0: `by`, words by group or by first letter (taps `by:group`, `by:letter`, labels `modes`), `buttons`, the groups'
+ * `empty` (no words: closed) and the sentence's `kind` (its place in `EASY_CHAT_SENTENCE_BANKS`: its colour).
  */
 export interface EasyChatView {
   app: 'easy-chat';
   prompt: string;
   slots: string[];
-  sentence?: { lines: (string | number)[][]; confirm: string };
+  sentence?: { lines: (string | number)[][]; kind: number };
+  buttons: { labels: [string, string]; cursor: 0 | 1 | null };
   mode: 'slots' | 'groups' | 'words';
   cursor: number;
-  groups: string[];
-  group: string | null;
+  by: 'group' | 'letter';
+  modes: [string, string];
+  groups: { label: string; empty: boolean }[];
   words: string[];
   top: number;
   rows: number;

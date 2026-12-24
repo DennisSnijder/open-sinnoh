@@ -1,0 +1,36 @@
+/* Easy Chat (easy-chat.ts): the ROM's page, its stops at the DS's places. */
+.easy-chat-screen :is(.ec-blank, .ec-button, .ec-entry, .ec-word, .ec-arrow, .ec-mode) { display: flex; align-items: center; padding: 0; border: 0; background: none; box-shadow: none; }
+.easy-chat-screen :is(.ec-button, .ec-entry) { justify-content: center; }
+.easy-chat-screen .ec-word { padding-left: calc(var(--unit) * 8); }
+/* Palette entry 14 of the panel: a blank. */
+.easy-chat-screen .ec-blank { position: relative; flex: none; width: calc(var(--unit) * 96); height: calc(var(--unit) * 16); background: #ffad31; }
+.easy-chat-screen .ec-sentence { display: block; }
+.easy-chat-screen .ec-line { display: flex; height: calc(var(--unit) * 16); white-space: pre; }
+.easy-chat-screen .ec-line .ec-blank { margin: 0 calc(var(--unit) * 2); }
+/* They end at the message (the DS's window 0). */
+.easy-chat-screen .ec-lists { clip-path: inset(0); }
+/* GX brightness -10 of 16. */
+.easy-chat-screen .ec-lists.waiting { filter: brightness(0.375); pointer-events: none; }
+.easy-chat-screen .ec-mode-label { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
+.easy-chat-screen .ec-mode[aria-pressed='false']:active { filter: brightness(1.08); }
+.ui-layer .easy-chat-screen :is(.ec-blank, .ec-button, .ec-entry, .ec-word)[data-nav] { min-width: 0; min-height: 0; }
+.ui-layer .easy-chat-screen .ec-blank:is(.is-cursor, :hover) { background: #ffad31; box-shadow: none; }
+.ui-layer .easy-chat-screen :is(.ec-button, .ec-entry, .ec-word):is(.is-cursor, :hover) { background: none; box-shadow: none; }
+.ui-layer .easy-chat-screen :is(.ec-blank, .ec-button, .ec-entry, .ec-word).is-cursor::before { display: none; }
+.ui-layer[data-mode] .easy-chat-screen .yes-no .choice { min-width: 0; min-height: 0; height: calc(var(--unit) * 16); }
+/* The cursor's two frames, 16 ticks each. */
+.easy-chat-screen .ec-cursor { animation: ec-cursor 1067ms steps(1) infinite; }
+@keyframes ec-cursor { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .easy-chat-screen .ec-cursor { animation: none; } }
+/* Packs without the art. */
+.easy-chat-screen .ec-plain-page { display: block; background: #fff7d6; }
+.easy-chat-screen .ec-plain-top { display: block; background: #7be35a; box-shadow: inset 0 0 0 calc(var(--unit) * 2) #fff7d6; }
+.easy-chat-screen .ec-plain-touch { display: block; background: #b5ceff; }
+.easy-chat-screen .ec-mode.plain { background: #a5a5de; border-radius: calc(var(--unit) * 6); }
+.easy-chat-screen .ec-mode.plain[aria-pressed='true'] { background: #ff9c9c; }
+.ui-layer .easy-chat-screen.plain :is(.ec-blank, .ec-button, .ec-entry, .ec-word).is-cursor { box-shadow: inset 0 0 0 var(--unit) #d03830; }
+.easy-chat-screen.plain .ec-arrow::before { content: ''; margin: auto; width: calc(var(--unit) * 8); height: calc(var(--unit) * 8); background: #3058c8; }
+.easy-chat-screen.plain .ec-arrow.left::before { clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+.easy-chat-screen.plain .ec-arrow.right::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.easy-chat-screen.plain .ec-arrow.up::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.easy-chat-screen.plain .ec-arrow.down::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }

@@ -447,4 +447,16 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     const right = sheet('box/compare_buttons').cells[3]!;
     expect([right.ox, right.oy]).toEqual([right.w, 56]);
   });
+
+  it("imports Easy Chat: the page, the lists, a panel per kind of sentence, the cursors and the touch screen's buttons", () => {
+    const sheet = (path: string) => out.ui2d.find((s) => s.id === `platinum:ui2d/${path}`)!;
+    for (const name of ['page', 'page_open', 'touch']) expect(opaque(png(sheet(`easy_chat/${name}`).atlas), 0, 0, 256, 192), name).toBe(256 * 192);
+    for (const name of ['groups', 'letters']) expect(sheet(`easy_chat/${name}`).cells.map((c) => [c.w, c.h]), name).toEqual([[256, 128]]);
+    // A blank's middle, where the one-word picker's stands.
+    for (let i = 0; i < 6; i++) expect(opaque(png(sheet(`easy_chat/top_${i}`).atlas), 80, 16, 96, 16), `top_${i}`).toBe(96 * 16);
+    expect(sheet('easy_chat/cursors').animations!.length).toBeGreaterThanOrEqual(17);
+    expect(sheet('easy_chat/mode_button').cells.map((c) => [c.w, c.h])).toEqual([[88, 56], [88, 56]]);
+    expect(sheet('easy_chat/ink')).toMatchObject({ names: ['text', 'word', 'closed', 'button'] });
+    expect(sheet('easy_chat/ink').textColors).toHaveLength(4);
+  });
 });

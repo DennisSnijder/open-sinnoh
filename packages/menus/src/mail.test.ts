@@ -73,9 +73,9 @@ const MAIL_ENTRY = 'PartyMenu_Text_Mail';
 function writeLine(app: AppModel): void {
   tap(app, 'field:0');
   expect(view<EasyChatView>(app)).toMatchObject({ app: 'easy-chat', mode: 'slots', slots: ['', ''], sentence: { lines: [['See ', 0, ','], [1, '!']] } });
-  tap(app, 'slot:0', 'group:4', 'word:0');
+  tap(app, 'slot:0', 'group:6', 'word:0');
   expect(view<EasyChatView>(app)).toMatchObject({ mode: 'slots', cursor: 1 });
-  tap(app, 'slot:1', 'group:3', 'word:0', 'yes');
+  tap(app, 'slot:1', 'group:5', 'word:0', 'yes');
 }
 /** The field party's ITEM → GIVE → the mail pocket's first item for `slot`. */
 function giveLetter(app: AppModel, s: GameState): void {
@@ -202,12 +202,12 @@ describe('mail', () => {
     giveItem(s, registries, LETTER, 1);
     const app = start(s);
     giveLetter(app, s);
-    tap(app, 'field:2', 'slot:0', 'group:4', 'word:0');
+    tap(app, 'field:2', 'slot:0', 'group:6', 'word:0');
     press(app, 'right');
     expect(view<EasyChatView>(app)).toMatchObject({ slots: [], cursor: 0, sentence: { lines: [['Bye.']] } });
     press(app, 'left');
     expect(view<EasyChatView>(app).slots[0]).toContain('PEOPLE');
-    press(app, 'right', 'a', 'a');
+    press(app, 'right', 'a', 'a', 'a');
     expect(view<MailView>(app)).toMatchObject({ app: 'mail', sentences: ['', '', 'Bye.'] });
   });
 });

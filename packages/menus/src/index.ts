@@ -102,7 +102,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'evolution':
       return new AppStack(evolutionScreen(ctx, request, (evolved) => ({ close: { app: 'evolution', evolved } })), { app: 'evolution', evolved: false });
     case 'easy-chat':
-      return new AppStack(easyChatScreen(deps.registries, deps.state, request.words, (words) => ({ close: { app: 'easy-chat', words } })), { app: 'easy-chat', words: null });
+      return new AppStack(easyChatScreen(ctx, request.words, (words) => ({ close: { app: 'easy-chat', words } })), { app: 'easy-chat', words: null });
     case 'mystery-gift':
       return new AppStack(mysteryGiftScreen({ registries: deps.registries, state: deps.state, date: () => deps.host.clock().date, host: deps.host, log: deps.log }, (received) => ({ close: { app: 'mystery-gift', received } })), { app: 'mystery-gift', received: false });
     case 'item-wheel':

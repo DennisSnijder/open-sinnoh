@@ -629,6 +629,7 @@ export const DE: Strings = {
     scroll: (up) => (up ? 'Nach oben blättern' : 'Nach unten blättern'),
     mailLine: (n) => `Zeile ${n}, leer`,
     mailClose: 'Brief schließen',
+    emptyBlank: (n) => `Lücke ${n}`,
     sentence: (next) => (next ? 'Nächster Satz' : 'Vorheriger Satz'),
     ballButton: 'Der Knopf am Pokéball',
     boy: 'Junge',

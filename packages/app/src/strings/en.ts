@@ -670,6 +670,7 @@ export const EN = {
     scroll: (up: boolean): string => (up ? 'Scroll up' : 'Scroll down'),
     mailLine: (n: number): string => `Line ${n}, empty`,
     mailClose: 'Close the letter',
+    emptyBlank: (n: number): string => `Blank ${n}`,
     sentence: (next: boolean): string => (next ? 'Next sentence' : 'Previous sentence'),
     ballButton: 'The button on the Poké Ball',
     boy: 'Boy',

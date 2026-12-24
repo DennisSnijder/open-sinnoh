@@ -42,6 +42,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   `PokedexEntryView.size` has `checks`, `check`, both weights and `weigh` (`DexScaleFrame`: the scale's motion since a tick) and no `title`;
   `forms.slide`; the taps `check:<0-1>` and `form:next`. `PokedexEntryView.cry` is the cry page's machine (`DexCryView`, taps `cry:…`).
   `AudioHost` has `stopCries`, `bendCry` and `setOutputEffect`, and `AudioCommand` `effect` (`OutputEffect`: the DS's capture reverb and filter).
+  `EasyChatView`: `by` and `modes` (words by group or by first letter; taps `by:group`, `by:letter`), `buttons` (CONFIRM and
+  CANCEL; tap `cancel`), `groups` are `{ label, empty }`, `sentence.kind` in place of `sentence.confirm`, and `group` is gone.
 - 0.71.1: `BattleView.opening.window`: how black the message window is while a battle opens.
 - 0.71.0: the battle scene. `BattlerView.entrance` (`PokemonEntranceView`: a Pokémon's picture moving as it enters), `BattleView.partyGauges`
   (`PartyGaugeView`: the rows of Poké Balls), `BattlerView.tint` (a colour over the picture: its ball's, or a wild one's shade;

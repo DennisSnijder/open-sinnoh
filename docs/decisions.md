@@ -795,6 +795,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   window is wide, under it on a phone, in both drawings. The machine's state is drawn in place, never by making the page
   again, so a finger keeps the ball it holds. A small Modern window leaves off the picture and the meter over the
   waveform instead of drawing the machine at half its size. Reverb and filter are over the whole output, as on the DS.
+- **Easy Chat's touch screen is part of its page** (menus `easy-chat.ts`, app `easy-chat.ts`): GROUP MODE and ABC MODE beside
+  the page, or under it on a phone; SELECT switches them too. As on the DS the moves are words only after the Hall of Fame, and a group
+  without words shows as "???". Two differences: a chosen word moves the cursor on to the next blank, and every language's
+  greeting is offered (the DS unlocks the foreign ones by meeting players).
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

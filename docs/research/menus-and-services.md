@@ -193,7 +193,7 @@ NANR are missing**, and every OBJ below needs them.
 | Naming | `data/namein.narc` (19) | `src/applications/naming_screen.c` (3.4k) | 422, 427 |
 | Options | `graphic/config_gra.narc` (3), `graphic/pl_winframe.narc` | `src/applications/options_menu.c` | 220 |
 | Pokétch | `graphic/poketch.narc` | `src/applications/poketch/` (20.7k) | 456–461, 624 |
-| Mail | `graphic/mail_gra.narc` (37) | `mail.c`, `mail_viewer.c`, easy_chat | 409, 437 |
+| Mail | `graphic/mail_gra.narc` (37), Easy Chat `graphic/pmsi.narc` (26) | `mail.c`, `mail_viewer.c`, easy_chat | 409, 437, 438 |
 | PC boxes | `graphic/box.narc` (prebuilt, numeric members) | `src/applications/pc_boxes/` (14.5k) | 18, 19, 412, 202, 610, 391 |
 | Mart | `graphic/shop_gra.narc` (12) | `src/overlay007/shop_menu.c` | 543, 392, 647 |
 | Town Map | `graphic/tmap_gra.narc` (30) | `src/applications/town_map/` | 615, 433 |
