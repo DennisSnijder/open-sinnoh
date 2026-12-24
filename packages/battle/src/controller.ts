@@ -40,7 +40,7 @@ import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './ca
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
-import { createTrainerAi, type AiAction, type TrainerAi } from './ai/choose.ts';
+import { createTrainerAi, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
 import type { AiMemory } from './ai/view.ts';
 import { createAiView } from './controller/ai-view.ts';
@@ -116,6 +116,10 @@ const BATTLE_USE_ESCAPE = 3;
 const ITEM_STAGES = { attack: 'atk', defense: 'def', spAttack: 'spa', spDefense: 'spd', speed: 'spe', accuracy: 'accuracy' } as const;
 /** decomp MAX_STAT_STAGE above the neutral 6: +6. */
 const MAX_BOOST = 6;
+/** The stat names of the trainer AI's boosts, BATTLE_STAT_ATTACK (1) to BATTLE_STAT_ACCURACY (6). */
+const AI_BOOST_STATS = ['atk', 'def', 'spe', 'spa', 'spd', 'accuracy'] as const;
+/** What a trainer's cure says (decomp subscript_use_status_recovery), by the status's bit in the AI's condition. */
+const FOE_CURE_TEXT = ['PokemonsItemCuredItsParalysis', 'PokemonsItemDefrostedIt', 'PokemonsItemCuredItsBurn', 'PokemonsItemCuredItsPoison', 'PokemonsItemWokeItUp'] as const;
 /** BattleParty_Text_* by core `MedicineMessage`. */
 const MEDICINE_TEXT: Record<string, PartyString> = {
   revived: 'ItemRevivedPokemon',
@@ -135,7 +139,7 @@ const MEDICINE_TEXT: Record<string, PartyString> = {
  * What an AI battler does this turn, decided before the turn runs (the DS's command phase); `target` a battler id.
  * `escape`: a roamer flees (decomp AI_FLAG_ROAMING_POKEMON's Escape, BATTLE_CONTROL_RUN).
  */
-type FoeAction = { kind: 'move'; slot: number; target?: number } | { kind: 'switch'; slot: number } | { kind: 'item'; item: number; category: number } | { kind: 'pass' } | { kind: 'escape' };
+type FoeAction = { kind: 'move'; slot: number; target?: number } | { kind: 'switch'; slot: number } | { kind: 'item'; item: number; category: number; condition: number } | { kind: 'pass' } | { kind: 'escape' };
 
 /**
  * The sim sides: singles and multi one per DS battler (multi: p1 player, p2 enemy, p3 partner, p4 second enemy);
@@ -1650,7 +1654,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const ai = { battler, ai: trainer.ai };
     // The first battle skips the command AI (decomp Task_TrainerShowMoveSelectMenu: TrainerAI_Main alone).
     const decision = this.setup.kind === 'first' ? this.ai!.chooseMove(view, ai, this.aiRng) : this.ai!.chooseAction(view, ai, this.aiRng);
-    return this.toFoeAction(decision.action, battler);
+    const { action } = decision;
+    if (action.kind === 'escape' || action.kind === 'safari') throw new Error(`battle: the trainer AI chose ${action.kind} in a trainer battle`);
+    return action;
   }
 
   /** Decomp BattleSystem_RandomOpponent: one draw between the opponents' second and first battler, the other if it is down. */
@@ -1659,27 +1665,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const r = this.rng.next16() & 1;
     const standing = (b: number) => this.activeSim(this.teams[b]!).hp > 0;
     return standing(opponents[r]!) ? opponents[r]! : opponents[r ^ 1]!;
-  }
-
-  private toFoeAction(a: AiAction, battler: number): FoeAction {
-    switch (a.kind) {
-      case 'move': {
-        // The AI scores a move it cannot use at 0 but may still pick it on a tie (decomp TrainerAI_Init); the sim
-        // refuses it, so the first move it takes goes instead (logged: the DS's own handling is not ported).
-        const moves = this.activeSim(this.teams[battler]!).moveSlots;
-        if (!moves[a.slot]?.disabled) return { kind: 'move', slot: a.slot, target: a.target };
-        const usable = moves.findIndex((m) => !m.disabled && m.pp > 0);
-        this.deps.log.stub('battle:ai-unusable-move', 'the trainer AI picked a move the battle refuses; its first usable move goes instead');
-        return { kind: 'move', slot: Math.max(0, usable), target: a.target };
-      }
-      case 'switch':
-        return { kind: 'switch', slot: a.slot };
-      case 'item':
-        return { kind: 'item', item: a.item, category: a.category };
-      case 'escape':
-      case 'safari':
-        throw new Error(`battle: the trainer AI chose ${a.kind} in a trainer battle`);
-    }
   }
 
   /** The AI's draws come from the battle's stream (BattleSystem_RandNext), as 16-bit values. */
@@ -1707,7 +1692,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * sim side (doubles: its two positions' joined).
    */
   private *simTurn(actions: (FoeAction | null)[]): Tick {
-    for (const [b, a] of actions.entries()) if (a?.kind === 'item') yield* this.foeItem(this.battlers[b]!, a.item, a.category);
+    for (const [b, a] of actions.entries()) if (a?.kind === 'item') yield* this.foeItem(this.battlers[b]!, a.item, a.category, a.condition);
     const passed: SimMon[] = [];
     const bySide = new Map<SimSide, string[]>();
     for (const [b, a] of actions.entries()) {
@@ -1880,26 +1865,55 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * A trainer item (decomp subscript_use_potion and friends): "{class} {name} used one X!", then its effect
    * on the active Pokémon. The AI already took the item from its list.
    */
-  private *foeItem(user: Side, itemNumber: number, category: number): Tick {
+  private *foeItem(user: Side, itemNumber: number, category: number, condition: number): Tick {
     const item = bySharedSource(this.deps.registries.items, itemNumber);
     if (!item) throw new Error(`battle: the trainer AI used item ${itemNumber}, which no pack has`);
-    this.engineSe(SE.item, user);
-    yield* this.say(this.text.get('TrUsedOneItem', [...this.trainerVars(this.trainers[user.id]!), item.name]));
     const sim = this.activeSim(this.teams[user.id]!);
-    if (category === ITEM_AI_CATEGORY.FULL_RESTORE) {
+    const cure = () => {
       sim.setStatus('');
       user.view.status = 'none';
+    };
+    if (category === ITEM_AI_CATEGORY.FULL_RESTORE) {
+      cure();
+      sim.removeVolatile('confusion');
     }
-    if (category === ITEM_AI_CATEGORY.FULL_RESTORE || category === ITEM_AI_CATEGORY.RECOVER_HP) {
-      // Decomp BattleSystem_UseBagItem: 255 restores everything; otherwise the item's points, up to the max.
-      const restore = item.partyUse?.hp ?? 0;
-      const amount = category === ITEM_AI_CATEGORY.FULL_RESTORE || restore === 255 ? sim.maxhp : restore;
-      sim.hp = Math.min(sim.maxhp, sim.hp + amount);
-      yield* this.gauge(user, sim.hp);
-    } else if (category === ITEM_AI_CATEGORY.RECOVER_STATUS) {
-      sim.cureStatus(true);
-      user.view.status = 'none';
-    } else this.deps.log.stub(`battle:trainer-item:${category}`, `trainer item ${item.id}: only HP and status items have an effect yet`);
+    this.engineSe(SE.item, user);
+    yield* this.say(this.text.get('TrUsedOneItem', [...this.trainerVars(this.trainers[user.id]!), item.name]));
+    const told = (name: string, ...more: string[]) => this.say(this.text.get(name, [user.view.name, item.name, ...more], this.who(user)));
+    switch (category) {
+      case ITEM_AI_CATEGORY.FULL_RESTORE:
+      case ITEM_AI_CATEGORY.RECOVER_HP: {
+        // Decomp BattleSystem_UseBagItem: 255 restores everything; otherwise the item's points, up to the max.
+        const restore = item.partyUse?.hp ?? 0;
+        const amount = category === ITEM_AI_CATEGORY.FULL_RESTORE || restore === 255 ? sim.maxhp : restore;
+        sim.hp = Math.min(sim.maxhp, sim.hp + amount);
+        yield* this.gauge(user, sim.hp);
+        break;
+      }
+      case ITEM_AI_CATEGORY.RECOVER_STATUS: {
+        // The bits of what it cured: confusion, then the statuses in FOE_CURE_TEXT's order.
+        const confusion = condition & 1;
+        const status = condition >> 1;
+        if (item.partyUse!.flags.includes('healConfusion')) sim.removeVolatile('confusion');
+        if (status) cure();
+        yield* told(confusion ? (status ? 'PokemonNormalizedItsStatusUsingItsItem' : 'PokemonsItemSnappedItOutOfConfusion') : FOE_CURE_TEXT[31 - Math.clz32(status & -status)]!);
+        break;
+      }
+      case ITEM_AI_CATEGORY.STAT_BOOSTER:
+        for (const [k, id] of Object.entries(ITEM_STAGES)) if (item.partyUse!.stages[k as keyof typeof ITEM_STAGES] && sim.boosts[id] < MAX_BOOST) sim.boosts[id]++;
+        // Said at the maximum too.
+        yield* told('TheItemRaisedPokemonsStat', this.text.stat(AI_BOOST_STATS[condition - 1]!));
+        break;
+      case ITEM_AI_CATEGORY.GUARD_SPEC:
+        sim.side.addSideCondition('mist', sim);
+        this.logPos = this.sim.log.length;
+        yield* this.say(this.text.get('TheFoesTeamBecameShroudedInMist'));
+        break;
+      default:
+        // ITEM_AI_CATEGORY_MAX: a healing item was picked and the list went on to one it cannot use (no trainer of the
+        // ROM has such a list; the DS runs whatever script number was left over).
+        this.deps.log.stub(`battle:trainer-item:${category}`, `trainer item ${item.id}: the AI had no use for it`);
+    }
   }
 
   /** Plays the sim log written since the last call, in DS order, then answers the sim's requests for replacements. */
