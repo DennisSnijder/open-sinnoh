@@ -69,8 +69,8 @@ describe.skipIf(!JOHTO_ROMS)('Johto J7: Olivine, Cianwood, and the Storm and Min
 
   it('Chuck and Jasmine stand 5 above their bands with their stronger parties', () => {
     const { registries } = johtoGame(1);
-    const party = (badges: Id[], t: string) => levelledTrainer(registries, badges, registries.trainers.get(`hgss:TRAINER_${t}` as Id)!).party;
-    const best = (badges: Id[], t: string) => Math.max(...party(badges, t).map((m) => m.level));
+    const party = (badges: readonly Id[], t: string) => levelledTrainer(registries, [...badges], registries.trainers.get(`hgss:TRAINER_${t}` as Id)!).party;
+    const best = (badges: readonly Id[], t: string) => Math.max(...party(badges, t).map((m) => m.level));
     for (const [badges, t, level] of [[FOUR, 'LEADER_CHUCK_CHUCK', 58], [[...FOUR, STORM], 'LEADER_JASMINE_JASMINE', 60]] as const) {
       console.log(`${t}: ${JSON.stringify(party(badges, t).map((m) => [m.species, m.level]))}`);
       expect(best(badges, t)).toBe(level);
