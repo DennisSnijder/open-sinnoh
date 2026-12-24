@@ -34,8 +34,8 @@
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
 import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
-import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
-import { canEscape, EXP_PIXELS, gaugeFrame, friendshipAfter, type FriendshipEvent, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
+import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
+import { barColor, canEscape, EXP_PIXELS, gaugeFrame, friendshipAfter, type FriendshipEvent, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
@@ -106,6 +106,10 @@ const SE_PINPON = 1521;
 const SE_CONFIRM = 1500;
 /** The sound of a wild Pokémon running off (subscript_enemy_escape's PlaySound 1791). */
 const SE_ESCAPE = 1791;
+/** SEQ_SE_DP_POKE_DEAD3: a Pokémon falls. */
+const SE_FAINT = 1795;
+/** Decomp BATTLE_SOUND_PAN_RIGHT, the enemy's side; the player's is as far left. */
+const SOUND_PAN = 117;
 /** The catching tutorial's wait before the ball (decomp GetCatchTutorialLowHPInput: 60 frames). */
 const TUTORIAL_WAIT = 30;
 
@@ -233,6 +237,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private money: number;
   /** battleCtx->prizeMoneyMul: 2 once a battler holding an Amulet Coin has been out. */
   private prizeMul = 1;
+  /** The cries to come, by the ticks left. */
+  private cries: { side: Side; mod: CryMod; left: number }[] = [];
   /** battleCtx->payDayCount: 5 per level of the player's Pay Day users. */
   private payDay = 0;
   private input: InputFrame = { held: [], pressed: [], touch: null };
@@ -613,6 +619,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (this.prompt && !this.answer) this.navigate(input);
     this.script.next();
     this.sendOuts.tick();
+    this.cries = this.cries.filter((c) => {
+      if (c.left-- > 0) return true;
+      this.cry(c.side, c.mod);
+      return false;
+    });
     this.touchedBefore = input.touch !== null;
     this.tick++;
   }
@@ -997,8 +1008,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;
     }
-    // Task_SetEncounter / Task_SetGiratinaEncounter: a shiny wild Pokémon sparkles once it is in place.
-    if (!this.trainer) yield* this.shinySparkle(foes);
+    // Task_SetEncounter / Task_SetGiratinaEncounter: a wild Pokémon cries once it is in place, and a shiny one sparkles.
+    if (!this.trainer) {
+      for (const f of foes) this.cryIn(f);
+      yield* this.shinySparkle(foes);
+    }
     if (this.twoTrainers) {
       // Decomp LoadEncounterMessage / LoadLeadMonMessage for two enemy trainers (TAG or 2vs2): "You are challenged
       // by {Tr1} and {Tr2}!", then both leads with one message.
@@ -1115,6 +1129,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.printStep();
       yield;
     }
+    for (const side of sides) this.cryIn(side);
     yield* this.shinySparkle(sides);
   }
 
@@ -1166,7 +1181,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield;
     }
     for (const side of sides) side.view.flash = false;
-    while (throwers.some((t) => t.dx > -160) || this.sendOuts.sealsPlaying(sides)) {
+    while (this.sendOuts.sealsPlaying(sides)) {
+      slideOff();
+      this.printStep();
+      yield;
+    }
+    for (const side of sides) this.cryIn(side);
+    while (throwers.some((t) => t.dx > -160)) {
       slideOff();
       this.printStep();
       yield;
@@ -2037,7 +2058,28 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
+  /** A battler's cry as it is now (decomp PlayCryWithParams), from its own side. */
+  private cry(side: Side, mod: CryMod): void {
+    const { species, form } = side.view.look ?? side.mon;
+    this.deps.sound?.cry?.(species, form, mod, side.id & 1 ? SOUND_PAN : -SOUND_PAN, 127);
+  }
+
+  /**
+   * A Pokémon that came in cries, its picture's `cryDelay` ticks later (decomp Species_PlayDelayedCry), worse for wear
+   * at half its HP or with a condition (Battler_CryModulation).
+   */
+  private cryIn(side: Side): void {
+    const pictures = this.deps.registries.pokemonSprites.get(side.mon.species);
+    const delay = (side.id & 1 ? pictures?.front : pictures?.back)?.cryDelay ?? 0;
+    const { hp, maxHp, status } = side.view;
+    this.cries.push({ side, mod: status !== 'none' || barColor(gaugeCells(maxHp, hp, HP_PIXELS / 8).pixels) !== 'green' ? 'pinch' : 'normal', left: delay });
+  }
+
+  /** decomp Task_PlayFaintingSequence: the cry to its end, the fall's sound, then the picture sinks. */
   *faint(side: Side): Tick {
+    this.cry(side, 'faint');
+    while (this.deps.sound?.cryPlaying?.()) yield;
+    this.engineSe(SE_FAINT);
     for (let k = 8; k <= 80; k += 8) {
       side.view.dy = k;
       side.view.clip = k;
