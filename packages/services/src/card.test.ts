@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { decodeSignature, encodeSignature, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, TRAINER_SCORE_MAX, type GameState } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
-import { addToGameRecord, cardStars, incrementTrainerScore, localDexCompleted, nationalCaughtCount, nationalDexCompleted, nationalDexGoal, penLine, recordBattle, scoreBattle, scoreCatch, SignaturePad } from './index.ts';
+import { addToGameRecord, cardStars, countBattle, incrementTrainerScore, localDexCompleted, nationalCaughtCount, nationalDexCompleted, nationalDexGoal, penLine, recordBattle, scoreBattle, scoreCatch, SignaturePad } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -58,6 +58,12 @@ describe('game records (decomp GameRecords_AddToRecordValue, GetRecordLimit)', (
     recordBattle(s, registries, { defeated: 3, caught: null });
     recordBattle(s, registries, { defeated: 1, caught: { mon: { species: id('SPECIES_MOSSLET') } as Pokemon, box: null } });
     expect(s.records.counts).toEqual({ 41: 4, 9: 1 });
+  });
+
+  it('a battle counts as it starts, wild or trainer; the tutorial does not', () => {
+    const s = fresh();
+    for (const kind of ['wild', 'static', 'safari', 'trainer', 'first', 'tutorial'] as const) countBattle(s, registries, kind);
+    expect(s.records.counts).toEqual({ 7: 3, 8: 2 });
   });
 
   it('adds to a record up to its u32/u16 high or low limit; the score and unknown ids throw', () => {

@@ -268,6 +268,8 @@ test('m2-switch: POKéMON on the card opens the battle party; a tap on Starly sw
       await press(party.locator('[data-tap="slot:0"]'));
       await page.evaluate(() => window.openSinnohGame!.advance(1));
       await expect(party.locator('[data-tap="menu:0"]')).toContainText(text('BattleParty_Text_ShiftButton'));
+      // On the DS board the menu lies over CANCEL: no strip of the button beside it.
+      if (project === 'desktop') await expect(party.locator('[data-tap="cancel"]')).toHaveCount(0);
       await settle(page);
       await page.screenshot({ path: `${SHOTS}/${project}-switch-menu.png` });
       await press(party.locator('[data-tap="menu:1"]'));
