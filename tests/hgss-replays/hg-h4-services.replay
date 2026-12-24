@@ -25,7 +25,7 @@ until app start-menu
 +1 tap slot:0
 +1 assert state party[0].hp 25
 +0 assert state bag.medicine []
-+1 press a
++30 press a
 +1 release a
 +1 assert app bag
 +1 press b

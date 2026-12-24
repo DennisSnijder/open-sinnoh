@@ -557,7 +557,7 @@ until app start-menu
 +1 tap pocket:3
 +1 tap row:8
 +1 tap menu:0
-+1 press a
++90 press a
 +1 release a
 +1 press a
 +1 release a
@@ -575,13 +575,13 @@ until app start-menu
 +1 tap move:0
 +1 tap move:0
 +1 assert state party[1].moves ["platinum:MOVE_STRENGTH","platinum:MOVE_ROLLOUT","platinum:MOVE_WATER_GUN","platinum:MOVE_HEADBUTT"]
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
 +1 assert app bag
 +1 press b

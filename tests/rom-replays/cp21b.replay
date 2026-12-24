@@ -703,7 +703,7 @@ until app start-menu
 +1 tap pocket:3
 +1 tap row:7
 +1 tap menu:0
-+1 press a
++90 press a
 +1 release a
 +1 press a
 +1 release a
@@ -721,15 +721,15 @@ until app start-menu
 +1 tap move:3
 +1 tap move:3
 +1 assert state party[1].moves ["platinum:MOVE_EARTHQUAKE","platinum:MOVE_DRAGON_CLAW","platinum:MOVE_CRUNCH","platinum:MOVE_CUT"]
-+1 press a
-+1 press a
-+10 press a
++260 press a
++260 press a
++260 press a
 +1 release a
-+10 press a
++260 press a
 +1 release a
-+10 press a
++260 press a
 +1 release a
-+10 press a
++260 press a
 +1 release a
 +1 assert app bag
 +1 press b
