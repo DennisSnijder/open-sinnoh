@@ -809,6 +809,7 @@ export function createGame(options: GameOptions): Game {
     undergroundMiningRand: () => world.undergroundMiningRand(),
     undergroundDecoration: (view) => world.undergroundDecoration(view),
     shopCamera: (x) => world.shakeCamera(x),
+    savePose: (on) => world.savePose(on),
     undergroundTrapShadow: (size) => world.undergroundTrapShadow(size),
     undergroundPlace: () => world.undergroundPlace(),
     spiritombVendors: () => device.options().spiritombVendors === 0,
@@ -1285,7 +1286,7 @@ export function createGame(options: GameOptions): Game {
       }
       blackOutStep(frame);
       // Decomp sub_020559DC: the saved clock follows the RTC while no field task (script) runs.
-      if (!scripts.running()) updateGameTime(state.gameTime, clock(), log, onDaily, onMinutes);
+      if (!scripts.running()) updateGameTime(state.gameTime, clock(), onDaily, onMinutes);
       // The world gates its own triggers: frame scripts and trainer sight also run between forced steps.
       if (!scripts.running() && !blackOut) {
         // Decomp HandleFieldInput: A, or an event the field input starts (a script, a warp, a slide, a
@@ -1360,7 +1361,7 @@ export function createGame(options: GameOptions): Game {
       // Decomp GameStartLoadSave_Main: a changed clock starts the penalty and turns Sky Forme Shaymin back to Land.
       if (clockChanged(next.gameTime, clock())) shayminToLand(registries, next.party);
       // The days and minutes the game was closed for.
-      updateGameTime(next.gameTime, clock(), log, (days) => daysPassed(registries, next, days), (minutes) => timedEvents(registries, next, minutes, clock()));
+      updateGameTime(next.gameTime, clock(), (days) => daysPassed(registries, next, days), (minutes) => timedEvents(registries, next, minutes, clock()));
       wire(next);
       world.enter(entry);
       hearZone(watchZone());

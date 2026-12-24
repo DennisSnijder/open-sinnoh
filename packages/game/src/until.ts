@@ -395,19 +395,26 @@ export function grind(t: UntilTarget, slot: number, level: number, dirs: readonl
   return null;
 }
 
+/** The runs from one wild battle before the walk fights instead: a trapped Pokémon (Magnet Pull, Arena Trap) never gets away. */
+const RUN_TRIES = 5;
+
 /**
  * `until wild <species> <dir> <dir>`: steps as `grind` does, running from every other wild battle (Run at each
- * command prompt; after a faint the first able Pokémon goes in), until a wild battle against `species` is up.
- * Its prompts are left to the replay. Returns the ticks advanced, or null after `max`.
+ * command prompt, `RUN_TRIES` times, then `battle auto`; after a faint the first able Pokémon goes in), until a wild
+ * battle against `species` is up. Its prompts are left to the replay. Returns the ticks advanced, or null after `max`.
  */
 function walkUntilWild(t: UntilTarget, species: Id, dirs: readonly [Button, Button], max: number): number | null {
   let way = 0;
   let held: { button: Button; x: number; z: number } | null = null;
   let idle = 0;
+  let runs = 0;
   for (let n = 1; n <= max; n++) {
     const p = promptView(t)?.prompt;
-    if (p?.kind === 'command' || p?.kind === 'fight') t.battleChoose({ kind: 'run' });
-    else if (p?.kind === 'next' || (p?.kind === 'party' && p.forced)) sendFirst(t);
+    if (!t.inBattle()) runs = 0;
+    if ((p?.kind === 'command' || p?.kind === 'fight') && runs < RUN_TRIES) {
+      runs++;
+      t.battleChoose({ kind: 'run' });
+    } else if (p && (runs === RUN_TRIES || p.kind === 'next' || (p.kind === 'party' && p.forced))) autoAnswer(t);
     else if (p) throw new Error(`until wild: no answer for the ${p.kind} prompt of another wild battle`);
     const at = t.state().player;
     if (held && (at.x !== held.x || at.z !== held.z)) {

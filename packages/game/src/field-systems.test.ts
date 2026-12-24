@@ -102,13 +102,12 @@ describe('daily events', () => {
   });
   it('dispatches once at midnight, advances every elapsed day, preserves size and freezes between clock steps, round trips', () => {
     const { game, reg, s } = setup();
-    const log = new CountingStubLog(() => {});
     s.gameTime.now = { date: '2009-03-22', hour: 23, minute: 59, second: 59 };
     write(reg, s, V.size, 33280);
     s.flags[systemFlag(reg, 2739)] = true;
     const next = { date: '2009-03-25', hour: 0, minute: 0, second: 0 };
     let random = s.gameTime.dailyRandom!;
-    updateGameTime(s.gameTime, next, log, (days) => dailyEvents(reg, s, days));
+    updateGameTime(s.gameTime, next, (days) => dailyEvents(reg, s, days));
     expect(s.flags[systemFlag(reg, 2739)] ?? false).toBe(false);
     for (let i = 0; i < 3; i++) random = (Math.imul(random, 1812433253) + 1) >>> 0;
     expect(s.gameTime.dailyRandom).toBe(random);
@@ -116,7 +115,7 @@ describe('daily events', () => {
     expect(read(reg, s, V.level)).toBeLessThanOrEqual(99);
     expect(read(reg, s, V.size)).toBe(33280);
     const rng = { ...s.rng };
-    updateGameTime(s.gameTime, next, log, (days) => dailyEvents(reg, s, days));
+    updateGameTime(s.gameTime, next, (days) => dailyEvents(reg, s, days));
     expect(s.rng).toEqual(rng);
     game.setClock(next.date, '00:00');
     game.load(game.save());
@@ -140,7 +139,7 @@ describe('daily events', () => {
     game.load(save);
     const days = { date: '2009-03-23', hour: 0, minute: 0, second: 0 };
     game.state.gameTime.now = { date: '2009-03-22', hour: 23, minute: 59, second: 59 };
-    updateGameTime(game.state.gameTime, days, new CountingStubLog(() => {}), (n) => dailyEvents(reg, game.state, n));
+    updateGameTime(game.state.gameTime, days, (n) => dailyEvents(reg, game.state, n));
     expect(game.state.gameTime.dailyRandom).toBe((Math.imul(s.gameTime.dailyRandom!, 1812433253) + 1) >>> 0);
   });
 });

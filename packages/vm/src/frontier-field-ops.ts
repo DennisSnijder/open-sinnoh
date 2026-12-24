@@ -421,6 +421,19 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
       });
     },
 
+    /**
+     * Decomp ScrCmd_OpenBattleTowerRecordsApp: only the Wi-Fi results machine reaches it in Platinum (the solo and multi
+     * machines are leftovers of Diamond and Pearl no map uses). Without wireless play nothing was ever recorded: the
+     * field comes back, and the machine goes on as the leaders' one beside it, which says that there is no data yet.
+     */
+    open_battle_tower_records_app: (_t, c) => {
+      r.log.stub('stub:open_battle_tower_records_app', 'the Wi-Fi Battle Tower results need wireless play');
+      r.jump(c, `${c.label.slice(0, c.label.indexOf(':'))}:BattleTower_MachineWiFiLeaders` as Id);
+      c.pc = c.cmds.findIndex((cmd) => cmd.op === 'scr_cmd_1e4');
+      r.field.fade('in', 6, 'black');
+      return r.pause(c, () => r.field.fadeDone());
+    },
+
     call_battle_castle_lobby_function: castleLobby('call_battle_castle_lobby_function', (type) => r.state.frontier?.castle?.active[type] === true, (type) => deleteCastleStreak(r.state, type)),
     get_battle_castle_selected_slots: selectedSlots,
     delete_active_battle_castle_streak: (t, _c, a) => (deleteCastleStreak(r.state, val(t, a[0])), 'continue'),

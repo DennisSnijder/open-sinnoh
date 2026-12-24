@@ -529,6 +529,8 @@ export interface AppHost {
    * hosts without a field.
    */
   shopCamera?(x: number): void;
+  /** 0.71.0. The saving pose for the start menu's SAVE (`FieldHost.savePose`). Absent in hosts without a field. */
+  savePose?(on: boolean): void;
   /**
    * 0.33.0. The tile in front of the player in the Underground (decomp CommPlayer_GetX/ZInFrontOfPlayer) and what is
    * there for a burial (Spheres_TryBurySphere): `secretBase` (outside the main area), `object` (CommPlayer_
@@ -1544,7 +1546,7 @@ export type HallOfFameView = HallOfFameRecordView | HallOfFamePcView;
  * `brightness` 0 (black) to 1. Each member alone (`member`): its picture centred at (`x`, 96), its frame (96×128
  * at `frame`, sliding in from the side, out upwards) and its text column. Then `group`: the player's picture
  * centred at (128, `player.y`) in its frame (`frame` left/right/top, 144 tall), the two lines, the party
- * pictures as they slide in, `confetti` once all are in. `wipe`: the inward black wipe (black above `top`,
+ * pictures as they slide in, `confetti` (0.71.0: the steps it has fallen; null before) once all are in. `wipe`: the inward black wipe (black above `top`,
  * below `bottom`). `waiting`: the final screen waits for A or B (tap `next`). `tick` drives the spotlights.
  */
 export interface HallOfFameRecordView {
@@ -1557,7 +1559,7 @@ export interface HallOfFameRecordView {
     frame: { left: number; right: number; top: number };
     lines: SceneLine[];
     party: { mon: HallOfFameSprite; x: number; y: number }[];
-    confetti: boolean;
+    confetti: number | null;
   } | null;
   wipe: { top: number; bottom: number } | null;
   waiting: boolean;

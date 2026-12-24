@@ -6,7 +6,7 @@
  */
 import { type SpecialEncounterTables } from '@opensinnoh/contracts';
 import {
-  addTrophyGardenMon, honeyTreeLevel, honeyTreeSpecies, honeyTreeStatus, nextFieldRandom, readSpecialEncounters, slatherHoneyTree, specialEncounters, swarmDailyOf, swarmIndex, type Arg, type Id,
+  addTrophyGardenMon, honeyTreeLevel, honeyTreeSpecies, honeyTreeStatus, leadAbility, nextFieldRandom, readSpecialEncounters, slatherHoneyTree, specialEncounters, swarmDailyOf, swarmIndex, type Arg, type Id,
 } from '@opensinnoh/core';
 import { scriptBattle } from './m2a-ops.ts';
 import type { Handler, Runner, Thread } from './runner.ts';
@@ -51,9 +51,7 @@ export function encounterHandlers(r: Runner): Record<string, Handler> {
       const id = treeId('start_honey_tree_battle');
       const tree = specialEncounters(r.state).honeyTrees[id]!;
       const species = honeyTreeSpecies(tables('start_honey_tree_battle').honeyTrees.tables, tree);
-      const lead = r.state.party[0];
-      const ability = lead && !lead.isEgg && lead.ability ? lead.ability.slice(lead.ability.indexOf(':') + 1).replace(/^ABILITY_/, '') : null;
-      const level = honeyTreeLevel(ability, rand);
+      const level = honeyTreeLevel(leadAbility(r.state.party), rand);
       tree.minutes = 0;
       r.field.stopHoneyTreeShaking();
       return scriptBattle(r, t, c, { kind: 'static', trainers: [], wild: [{ species, level }], honeyTree: true });

@@ -4,7 +4,7 @@
  * (Pokemon_CheckItemEffects / Pokemon_ApplyItemEffects), Repel, TM/HM teaching and held items. Headless:
  * the bag and party menu models call these.
  */
-import { evolutionTarget, MAX_FRIENDSHIP, MAX_LEVEL, MAX_MOVES, maxPp, recalc, STATS, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
+import { evolutionTarget, MAX_FRIENDSHIP, MAX_LEVEL, MAX_MOVES, maxPp, recalc, STATS, updateFriendship, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
 import { dexOf, giveItem, itemCount, ITEM_WHEEL_SIZE, newGameRecord, takeItem, type GameState, type Item, type Registries } from '@opensinnoh/contracts';
 import { heldItemChanged } from './forms.ts';
 
@@ -400,16 +400,6 @@ export function tmCompatibility(registries: Registries, mon: Pokemon, id: Id): '
 }
 
 /**
- * FRIENDSHIP_EVENT_LEARN_TMHM (Pokemon_UpdateFriendship): +1 below 200, one more in a Luxury Ball, then half more with a
- * Soothe Bell. Core's shared rule (`updateFriendship(dex, mon, 'learnMachine')`) replaces this when it lands.
- */
-function machineFriendship(registries: Registries, mon: Pokemon): void {
-  if (mon.friendship >= FRIENDSHIP_MED) return;
-  const change = localName(mon.ball) === 'ITEM_LUXURY_BALL' ? 2 : 1;
-  mon.friendship += dexOf(registries).holdEffect(mon.heldItem).holdEffect === 'FRIENDSHIP_UP' ? Math.floor((change * 3) / 2) : change;
-}
-
-/**
  * Teaches a TM/HM's move: into a free slot (`replace` null) or over move slot `replace`, with full PP and
  * no PP Ups (decomp Pokemon_ResetMoveSlot), and the Pokémon likes it. A TM is used up, an HM is not.
  */
@@ -424,7 +414,7 @@ export function teachTm(state: GameState, registries: Registries, slot: number, 
   mon.moves[at] = move;
   mon.pp[at] = dex.move(move).pp;
   mon.ppUps[at] = 0;
-  machineFriendship(registries, mon);
+  updateFriendship(dex, mon, 'learnMachine');
   if (!isHmItem(registries, id) && !takeItem(state, id, 1)) throw new Error(`items: the bag has no ${id}`);
 }
 
