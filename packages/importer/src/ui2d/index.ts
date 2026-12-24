@@ -34,6 +34,7 @@ import { importShopArt } from './shop.ts';
 import { importStartMenuArt } from './start-menu.ts';
 import { importPoketchArt } from './poketch.ts';
 import { importBagArt } from './bag.ts';
+import { importBerryTagArt } from './berry-tag.ts';
 import { importBoxArt } from './box.ts';
 import { DANCE_PRESS_STEPS, DANCE_TIMELINE_TILES, importContestDanceArt } from './contest-dance.ts';
 import { importTownMapArt, type HiddenPatch } from './town-map.ts';
@@ -131,6 +132,7 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   importStartMenuArt(fs, sheets);
   importPoketchArt(fs, sheets);
   importBagArt(fs, sheets);
+  importBerryTagArt(fs, sheets);
   importBoxArt(fs, sheets);
   importSealArt(fs, sheets);
   importContestDanceArt(fs, sheets, await table('danceTimeline'), await table('dancePress'));

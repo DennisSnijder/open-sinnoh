@@ -5,7 +5,8 @@
  *   bag_ui_main_tileset with bag_ui_main.NCLR, over its colour 0 (decomp BagUI_LoadGraphics);
  * - `bag/bag_male`, `bag/bag_female`: the bag picture (bag_sprite_cell, bag_sprite_anim; the female set uses
  *   the same cells and animations, LoadSpriteResources), animation i = pocket type i;
- * - `bag/arrows` (pocket_selector_arrows), `bag/pocket_highlight`, `bag/item_highlight` with ui_elements.NCLR;
+ * - `bag/arrows` (pocket_selector_arrows), `bag/pocket_highlight`, `bag/item_highlight` and `bag/moving_bar` (the bar
+ *   between two rows while an item moves) with ui_elements.NCLR;
  * - `bag/pocket_icons`: the 10 × 10 pocket icons BagUI_DrawPocketSelectorIcon blits from
  *   pocket_selector_icons.NCGR (palette pocket_selector_icons.NCLR): cell 2t pocket type t, 2t + 1 its
  *   focused icon (x = 32t, 32t + 16);
@@ -31,6 +32,7 @@ const BAG = {
   pocketIcons: { ncgr: 21, nclr: 22 },
   pocketHighlight: { ncgr: 25, ncer: 24, nanr: 23 },
   itemHighlight: { ncgr: 28, ncer: 27, nanr: 26 },
+  movingBar: { ncgr: 31, ncer: 30, nanr: 29 },
   entryIcons: 38,
 };
 /** Decomp POCKET_MAX; the icon blit (Window_BlitBitmapRect: 10 × 10 from a 256 × 16 bitmap). */
@@ -68,6 +70,7 @@ export function importBagArt(fs: NitroFs, sheets: Sheets): void {
   sheets.obj('bag/arrows', bag, { ...BAG.arrows, nclr: BAG.uiElements });
   sheets.obj('bag/pocket_highlight', bag, { ...BAG.pocketHighlight, nclr: BAG.uiElements });
   sheets.obj('bag/item_highlight', bag, { ...BAG.itemHighlight, nclr: BAG.uiElements });
+  sheets.obj('bag/moving_bar', bag, { ...BAG.movingBar, nclr: BAG.uiElements });
 
   const icons = readNcgrData(bag[BAG.pocketIcons.ncgr]!);
   const iconColors = readNclr(bag[BAG.pocketIcons.nclr]!).colors;

@@ -10,6 +10,15 @@
  *   and 26–31; ov19_021DEEFC) over colour 0, cell i = slot i live;
  * - `box/preview_marks`: the preview's six marks (BG2 characters 152 + i marked, 132 + i not, palette 2;
  *   ov19_021DB24C), cells 0–5 marked and 6–11 unmarked as `box/markings`;
+ * - `box/popup`: the box list's panel (member 3 on characters 4, 256 × 80; ov19_021DB8E4), shown from y 40, `textColors` the
+ *   box name's on its bubble (TEXT_COLOR(2, 8, 7) of palette 2) and the counts' (FontSpecialChars_Init(2, 13, 4));
+ * - `box/item_info`: a held item's panel (member 2, 256 × 56), shown from y 136 over the screen's foot, `textColors` its
+ *   description's (TEXT_COLOR(2, 1, 4));
+ * - `box/thumbs`: a box in small (characters 17, cell 18, 8 bpp on OBJ palettes 13–15: NCLR 27 and 20), cell i = wallpaper i's
+ *   colour under it; `box/thumb_dots`: its 2 × 2 Pokémon, cell i = body colour i (ov19_021DBBA8);
+ * - `box/filter`: the marking filter's buttons (characters 141, cells 142, NCLR 144), cell 2n button n off, 2n + 1 on: all
+ *   off, holding an item, then the six marks;
+ * - `box/cursor_fast`: `box/cursor` on palette 1, the quick mode's yellow hand;
  * - `box/cursor`: the hand, its shadow and the header arrows (characters 12, cells 13, animations 14,
  *   NCLR 26; ov19_021D8C1C): animations 0 open hand, 2 grabbing, 5 shadow, 6/7 arrows, 8/9 selected;
  * - `box/buttons`: PARTY POKéMON and CLOSE (characters 9, cells 10, animations 11, palette 1 of NCLR 26;
@@ -35,6 +44,10 @@ const BOX = {
   tray: 6,
   compareSides: [7, 8],
   cursor: { ncgr: 12, nclr: 26, ncer: 13, nanr: 14 },
+  popup: { screen: 3, tiles: 4 },
+  itemInfo: { screen: 2, tiles: 4 },
+  thumbs: { chars: 17, cell: 18, palettes: [27, 20], firstPalette: 13 },
+  filter: { ncgr: 141, nclr: 144, ncer: 142, nanr: 143 },
   buttons: { ncgr: 9, nclr: 26, ncer: 10, nanr: 11, palette: 1 },
   compareButtons: { ncgr: 134, ncer: 135, nclr: 137 },
 };
@@ -46,6 +59,10 @@ const TRAY_ROWS = [2, 26];
 const SIDE_COLUMNS = [6, 26];
 /** ov19_021DB24C: the mark characters and palette. */
 const MARKS = { marked: 152, unmarked: 132, palette: 2 };
+/** The panels' text colours on palette 2 (ov19_021DBF4C, ov19_021DBFC4, ov19_021DC29C). */
+const PANEL_TEXT = { palette: 2, name: [2, 8], count: [2, 13], info: [2, 1] } as const;
+/** ov19_021DBBA8: a thumbnail's body, and the Pokémon's colours (of palette 14) by body colour. */
+const THUMB = { x: 9, y: 10, w: 14, h: 12, wallpapers: 24, body: 13 * 16, dots: [0xe, 0xf, 5, 4, 0xd, 0xc, 3, 0xb, 0xa, 9].map((c) => 14 * 16 + c) };
 
 function flipped(c: CellImage): CellImage {
   const out = blankImage(c.width, c.height);
@@ -58,6 +75,34 @@ const opaqueIn = (img: Image, x0: number, y0: number, w: number, h: number) => {
   for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (img.rgba[(y * img.width + x) * 4 + 3]) return true;
   return false;
 };
+
+/** The box list's thumbnails: the frame's pixels are 8 bpp indexes past OBJ palette 13, the body's filled in per wallpaper. */
+function importThumbs(box: Uint8Array[], sheets: Sheets): void {
+  const t = BOX.thumbs;
+  const colors = new Uint16Array(256);
+  let at = t.firstPalette * 16;
+  for (const member of t.palettes) {
+    const own = readNclr(box[member]!).colors;
+    colors.set(own, at);
+    at += own.length;
+  }
+  const chars = readNcgrData(box[t.chars]!).data;
+  const cell = readNcer(box[t.cell]!).cells[0]!;
+  const oam = cell.oams[0]!;
+  if (cell.oams.length !== 1 || oam.width !== 32 || oam.height !== 32 || chars.length !== 32 * 32) throw new Error(`box.narc ${t.cell}: the thumbnail is not one 32 × 32 sprite`);
+  const thumb = (body: number): CellImage => {
+    const img = blankImage(32, 32);
+    const put = (x: number, y: number, index: number) => img.rgba.set([...rgb555(colors[index]!), 255], (y * 32 + x) * 4);
+    chars.forEach((index, p) => {
+      const tile = p >> 6;
+      if (index) put((tile % 4) * 8 + (p & 7), (tile >> 2) * 8 + ((p >> 3) & 7), index);
+    });
+    for (let y = 0; y < THUMB.h; y++) for (let x = 0; x < THUMB.w; x++) put(THUMB.x + x, THUMB.y + y, body);
+    return { ...img, originX: -oam.x, originY: -oam.y };
+  };
+  sheets.add('box/thumbs', Array.from({ length: THUMB.wallpapers }, (_, w) => thumb(THUMB.body + w)));
+  sheets.add('box/thumb_dots', THUMB.dots.map((c) => ({ width: 2, height: 2, rgba: new Uint8Array(Array.from({ length: 4 }, () => [...rgb555(colors[c]!), 255]).flat()), originX: 0, originY: 0 })));
+}
 
 export function importBoxArt(fs: NitroFs, sheets: Sheets): void {
   const box = readNarc(fs.file(BOX.path));
@@ -93,7 +138,15 @@ export function importBoxArt(fs: NitroFs, sheets: Sheets): void {
   sheets.add('box/preview_marks', [...Array.from({ length: 6 }, (_, i) => mark(MARKS.marked + i)), ...Array.from({ length: 6 }, (_, i) => mark(MARKS.unmarked + i))]);
 
   sheets.obj('box/cursor', box, BOX.cursor);
+  sheets.obj('box/cursor_fast', box, { ...BOX.cursor, palette: 1 });
   sheets.obj('box/buttons', box, BOX.buttons);
+  sheets.obj('box/filter', box, BOX.filter);
+
+  const hex = (c: number) => `#${rgb555(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  const textColor = ([fg, shadow]: readonly [number, number]) => ({ fg: hex(ram.colors[PANEL_TEXT.palette * 16 + fg]!), shadow: hex(ram.colors[PANEL_TEXT.palette * 16 + shadow]!) });
+  sheets.image('box/popup', screenImage(box, BOX.popup.screen, BOX.popup.tiles, BOX.palette, false, BOX.palettes), { textColors: [textColor(PANEL_TEXT.name), textColor(PANEL_TEXT.count)] });
+  sheets.image('box/item_info', screenImage(box, BOX.itemInfo.screen, BOX.itemInfo.tiles, BOX.palette, false, BOX.palettes), { textColors: [textColor(PANEL_TEXT.info)] });
+  importThumbs(box, sheets);
 
   const cb = BOX.compareButtons;
   const bank = readNcer(box[cb.ncer]!);
