@@ -6,15 +6,17 @@
  * - `j4-kurt`: out of the Gym, an Apricorn off its tree and Kurt's ball for it the next day.
  * - `j4-ilex`: the Farfetch'd chase, Cut for the tree by the shrine and the way to the Route 34 gatehouse's edge.
  * - `j4-cut`: Sinnoh's badges and its Cut do not open Ilex Forest's tree.
+ * - `j4-surf`: a save from J1 to J3 on land only Surf reaches gets off it by Sinnoh's Surf, and only there.
  * - Each of Kurt's balls catches more than a Poké Ball where its rule holds, on the seeded stream.
  * - A J3 save (the expansion at 0.3.0) goes on into J4.
  * - Every person and sign of the zones J4 opens runs to its end.
  */
 import { describe, expect, it } from 'vitest';
 import { createBattle } from '@opensinnoh/battle';
-import { dexOf, levelledTrainer, type BattleSetup } from '@opensinnoh/contracts';
+import { dexOf, johtoHmBadge, levelledTrainer, type BattleSetup } from '@opensinnoh/contracts';
 import { createPokemon, genderOf, type Id } from '@opensinnoh/core';
 import { fieldMoveError, type Game } from '@opensinnoh/game';
+import { isSurfable, MapGrid } from '@opensinnoh/world';
 import { expectJohtoStubs, johtoGame, playedEnd, playedFrom, playJohto, readJohtoReplay, savedGame, talkSweep } from '../johto-game.ts';
 import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
@@ -87,6 +89,27 @@ describe.skipIf(!JOHTO_ROMS)('Johto J4: Azalea and Ilex Forest (OPENSINNOH_NDS_R
     expect(state.badges).toContain('platinum:BADGE_ID_FOREST');
     expect(fieldMoveError(registries, state, slot, cut)).toBe('badge');
     expect(fieldMoveError(registries, { ...state, badges: [...state.badges, HIVE] }, slot, cut)).toBeNull();
+  }, 300_000);
+
+  it("j4-surf: Sinnoh's Surf leaves the land only Surf reaches, and opens nothing from the other shore", async () => {
+    const { game, result } = await playJohto('j4-surf.replay', 1);
+    expect(result.error).toBeUndefined();
+    const { registries, state } = game;
+    const surf = 'platinum:MOVE_SURF' as Id;
+    expect(state.playerState).not.toBe('surf');
+    expect(fieldMoveError(registries, state, 0, surf)).toBe('badge');
+    // Every such place has a shore to leave by (Cherrygrove's ledge: Rock Climb down).
+    const turns = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
+    for (const zone of [...registries.zones.values()].filter((z) => z.sinnohHms)) {
+      const grid = new MapGrid(registries, registries.matrices.get(zone.matrix)!);
+      for (const r of zone.sinnohHms!) {
+        const ways = Array.from({ length: r.width * r.length }, (_, i) => [r.x + (i % r.width), r.z + Math.floor(i / r.width)] as const)
+          .filter(([x, z]) => !grid.blocked(x, z) && !isSurfable(grid.behaviour(x, z)))
+          .flatMap(([x, z]) => Object.entries(turns).filter(([, [dx, dz]]) => { const b = grid.behaviour(x + dx, z + dz); return isSurfable(b) || b.startsWith('ROCK_CLIMB'); }).map(([facing]) => ({ x, z, facing: facing as keyof typeof turns })));
+        expect(ways.length, `${zone.id} ${r.x},${r.z}`).toBeGreaterThan(0);
+        for (const at of ways) expect(johtoHmBadge(registries, { zone: zone.id, ...at }, surf)).toBeNull();
+      }
+    }
   }, 300_000);
 
   it("Kurt's balls on the seeded stream: each catches more than a Poké Ball where its rule holds", () => {

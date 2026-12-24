@@ -59,7 +59,7 @@ describe('a base with its own start menu unlocks (NewGame.startMenu, HeartGold)'
 
   it("the card turns to an expansion's page once one of its badges is got; the base's badges stay its own", () => {
     const extra = Array.from({ length: 8 }, (_, i) => id(`EXTRA_${i}`));
-    const cased: Registries = { ...gated, badgeCases: new Map([[id('CASE'), { id: id('CASE'), title: 'Elsewhere', badges: extra.map((badge, i) => ({ badge, name: `Name ${i}` })) }]]) };
+    const cased: Registries = { ...gated, badgeCases: new Map([[id('CASE'), { id: id('CASE'), title: 'Elsewhere', art: id('ui2d/case'), badges: extra.map((badge, i) => ({ badge, name: `Name ${i}` })) }]]) };
     const state = newGameState(record, cased, loaded.order, 1);
     state.badges = [BADGES[0]!];
     state.flags[GATES.trainerCard] = true;
@@ -73,7 +73,7 @@ describe('a base with its own start menu unlocks (NewGame.startMenu, HeartGold)'
     expect(without.card().extra).toBeUndefined();
     state.badges.push(extra[2]!);
     const { app, card } = open();
-    expect(card().extra).toMatchObject({ title: 'Elsewhere', open: false });
+    expect(card().extra).toMatchObject({ title: 'Elsewhere', open: false, art: id('ui2d/case') });
     expect(card().extra!.badges.map((b) => b.got)).toEqual([false, false, true, false, false, false, false, false]);
     expect(card().badges.filter(Boolean)).toHaveLength(1);
     expect(card().badges).toHaveLength(16);

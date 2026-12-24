@@ -298,6 +298,7 @@ test("Union Cave, the Slowpoke Well, Azalea's Apricorn tree, Kurt's list, the Gy
 });
 
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);
+const JOHTO = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING'].map((b) => `hgss:BADGE_${b}`);
 const cardAt = (badges: string[], shot: string) => `${START}set state badges ${JSON.stringify(badges)}
 warp hgss:MAP_VIOLET 497 273 down
 until idle
@@ -340,7 +341,9 @@ for (const style of ['original', 'modern'] as const)
     };
     await tap(turn);
     await expect(cased).toHaveAttribute('aria-label', 'Johto: 1 / 8');
-    await expect(cased.locator('.badge-slot.got')).toHaveCount(1);
+    // The badge is HeartGold's own picture; the seven others are empty slots.
+    await expect(cased.locator('.badge-slot.got.rom canvas')).toHaveCount(1);
+    await expect(cased.locator('.badge-slot.empty')).toHaveCount(7);
     await expect(cased.locator('.badge-name')).toHaveText(['Zephyr']);
     await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-card-${style}-johto.png` });
     // Back to Sinnoh's page by the d-pad, and out by the case's button.
@@ -352,6 +355,14 @@ for (const style of ['original', 'modern'] as const)
     await tap(turn);
     await tap(cased.locator('.case-button'));
     await expect(page.locator('[data-screen="trainer-card"]')).toHaveCount(0);
+    await play('johto-card-all.replay', cardAt([...SINNOH, ...JOHTO], `card-${style}-all`), {
+      [`card-${style}-all`]: async () => {
+        await tap(turn);
+        await expect(cased).toHaveAttribute('aria-label', 'Johto: 8 / 8');
+        await expect(cased.locator('.badge-slot.got.rom canvas')).toHaveCount(8);
+        await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-card-${style}-johto-all.png` });
+      },
+    });
     expect(errors).toEqual([]);
   });
 

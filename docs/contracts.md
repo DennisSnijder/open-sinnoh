@@ -39,7 +39,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 - 0.73.0, same schema v26: Johto's Azalea and Ilex Forest. `MapFeatures` `azalea-gym` and `FeaturesView.propPoses[].clip` (its
   ropes); `FieldHost.rideAzaleaGymSpinarak`, `flipAzaleaGymSwitch`, `azaleaGymDone`, `shakeApricornTree`, `apricornTreeDone`,
   `smashedRock`; `shakeCamera(x, y?)`; `GameState.apricorns?` (the box, the trees picked today, Kurt's order); `GameTables.apricorns?`,
-  `rockSmash?`, `headbuttTutor?` (the HeartGold add-on's); `BattleSetup.fishing?` (the Lure Ball); `johtoHmBadge` (the badge an HM asks for in Johto).
+  `rockSmash?`, `headbuttTutor?` (the HeartGold add-on's); `BattleSetup.fishing?` (the Lure Ball); `johtoHmBadge` (the badge an HM asks for in Johto) and
+  `Zone.sinnohHms?` (places it does not hold); `BadgeCase.art?` and `TrainerCardView.extra.art?` (the page's badge pictures).
 - 0.71.1: `BattleView.opening.window`: how black the message window is while a battle opens.
 - 0.71.0: the battle scene. `BattlerView.entrance` (`PokemonEntranceView`: a Pokémon's picture moving as it enters), `BattleView.partyGauges`
   (`PartyGaugeView`: the rows of Poké Balls), `BattlerView.tint` (a colour over the picture: its ball's, or a wild one's shade;

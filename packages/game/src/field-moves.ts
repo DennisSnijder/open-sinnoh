@@ -220,8 +220,8 @@ export function teleportDestination(registries: Registries, state: GameState): {
 }
 
 /** FieldMoves_Check<Move>: null when the move can be used now. */
-export function checkFieldMove(spec: FieldMoveSpec, ns: string, state: GameState, ctx: FieldMoveContext): FieldMoveError | null {
-  if (spec.badge && !state.badges.includes(johtoHmBadge(state.player.zone, `${ns}:${spec.move}` as Id) ?? (`${ns}:${spec.badge}` as Id))) return 'badge';
+export function checkFieldMove(registries: Registries, spec: FieldMoveSpec, ns: string, state: GameState, ctx: FieldMoveContext): FieldMoveError | null {
+  if (spec.badge && !state.badges.includes(johtoHmBadge(registries, state.player, `${ns}:${spec.move}` as Id) ?? (`${ns}:${spec.badge}` as Id))) return 'badge';
   if (spec.surfing && state.playerState === 'surf') return spec.surfing;
   if (!ctx.usable.has(spec.move)) return 'location';
   if (spec.partner && state.hasPartner) return 'partner';
@@ -249,7 +249,7 @@ export function usableFieldMoves(registries: Registries, state: GameState): { sl
         continue;
       }
       const spec = fieldMoveSpec(move, state.player.zone);
-      if (spec && checkFieldMove(spec, ns, state, ctx) === null) out.push({ slot, move });
+      if (spec && checkFieldMove(registries, spec, ns, state, ctx) === null) out.push({ slot, move });
     }
   });
   return out;
@@ -265,7 +265,7 @@ export function fieldMoveStart(registries: Registries, state: GameState, slot: n
   if (!spec) throw new Error(`${move} is not a field move run by a script (Fly, Teleport, Dig and Sweet Scent are field tasks)`);
   const { ns } = split(move);
   const ctx = fieldMoveContext(registries, state);
-  const error = checkFieldMove(spec, ns, state, ctx);
+  const error = checkFieldMove(registries, spec, ns, state, ctx);
   if (error) throw new Error(`${move} cannot be used here (${error})`);
   return {
     label: idIn(ns, spec.label),
@@ -287,5 +287,5 @@ export function fieldMoveError(registries: Registries, state: GameState, slot: n
   if (TASK_MOVES.has(split(move).name)) return taskMoveCheck(registries, state, move);
   const spec = fieldMoveSpec(move, state.player.zone);
   if (!spec) return 'unsupported';
-  return checkFieldMove(spec, split(move).ns, state, fieldMoveContext(registries, state));
+  return checkFieldMove(registries, spec, split(move).ns, state, fieldMoveContext(registries, state));
 }

@@ -191,7 +191,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
         gender: s.gender,
         badges: badgesGot(ctx),
         ...(cloth ? { polish: cloth.levels() } : {}),
-        ...(extra ? { extra: { title: extra.title, open: extraOpen, badges: extra.badges.map((b) => ({ name: b.name, got: s.badges.includes(b.badge) })) } } : {}),
+        ...(extra ? { extra: { title: extra.title, open: extraOpen, badges: extra.badges.map((b) => ({ name: b.name, got: s.badges.includes(b.badge) })), ...(extra.art ? { art: extra.art } : {}) } } : {}),
         stars: cardStars(s, ctx.registries),
         pokedex: s.pokedex.obtained,
         signature: pad ? encodeSignature(pad.pixels) : s.signature,

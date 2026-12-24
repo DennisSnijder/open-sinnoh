@@ -74,7 +74,8 @@
     "registry": "zones",
     "id": "hgss:MAP_CHERRYGROVE",
     "operations": [
-      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } }
+      { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } },
+      { "op": "add", "path": "/sinnohHms", "value": [{ "x": 524, "z": 392, "width": 3, "length": 2 }, { "x": 522, "z": 388, "width": 4, "length": 2 }, { "x": 524, "z": 405, "width": 7, "length": 4 }, { "x": 571, "z": 389, "width": 3, "length": 2 }] }
     ]
   },
   {
@@ -90,7 +91,8 @@
     "id": "hgss:MAP_VIOLET",
     "operations": [
       { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T22_000" },
-      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Call_ElmEgg" }
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Call_ElmEgg" },
+      { "op": "add", "path": "/sinnohHms", "value": [{ "x": 502, "z": 236, "width": 4, "length": 5 }, { "x": 458, "z": 228, "width": 14, "length": 5 }] }
     ]
   },
   {
@@ -114,7 +116,8 @@
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 436, "z": 267, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 436, "z": 310, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 425, "z": 310, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 430, "z": 285, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 430, "z": 285, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
+      { "op": "add", "path": "/sinnohHms", "value": [{ "x": 439, "z": 303, "width": 9, "length": 16 }, { "x": 416, "z": 303, "width": 23, "length": 16 }, { "x": 416, "z": 272, "width": 4, "length": 3 }] }
     ]
   },
   {
@@ -140,7 +143,8 @@
       { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
       { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" },
       { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_DARK_CAVE_ROUTE_45_SIDE" },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_DarkCaveNorth", "x": 26, "z": 5, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_DarkCaveNorth", "x": 26, "z": 5, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
+      { "op": "add", "path": "/sinnohHms", "value": [{ "x": 24, "z": 5, "width": 4, "length": 3 }, { "x": 17, "z": 17, "width": 11, "length": 4 }, { "x": 13, "z": 24, "width": 6, "length": 3 }] }
     ]
   }
 ]

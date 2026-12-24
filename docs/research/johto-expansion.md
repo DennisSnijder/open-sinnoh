@@ -522,7 +522,7 @@ import came with merge 2, below):*
   comes by the scene.
 - **The badge** is `hgss:BADGE_ZEPHYR` in `state.badges`. The card's badge case opens on Platinum's eight; a button (or
   left and right) turns it to a page of the expansion's (`badgeCases`, the pack's record `johto:BADGES`), there only once
-  one of its badges is got. The page is eight named slots of our own drawing: HeartGold's badge art is not in the add-on.
+  one of its badges is got. The page is eight named slots; its badges are HeartGold's (since J4: still, where its card turns them).
   The card has one drawing, used with both menu styles. The save info, the title's CONTINUE and the save window count the
   base's badges only (`baseBadgeCount`).
 - **The mart** needed nothing new: the common stock follows Johto's badges (4 rows with none, 10 with the first).
@@ -542,7 +542,7 @@ import came with merge 2, below):*
   levels; J2 saves from Sprout Tower and six other places, and a J1 save through the errand to the badge; the talk sweep
   of J3's zones before and after the badge. The stubs on the path are J1's and `door:no-clip`. The browser spec adds the
   Gym's elevator, Route 32, the Ruins and the card's Johto page in both menu styles.
-- **Left:** the badge art (it needs an import bump); Elm's call at the hatching. (The Gym door's animation came with J4.)
+- **Left:** Elm's call at the hatching. (The badge art and the Gym door's animation came with J4.)
 
 ### J4. Azalea and Ilex Forest (large, ~14 days)
 
@@ -575,14 +575,18 @@ import is unchanged):
   many. He is done the next day. The seven balls' rules are in `catch.ts`; the Friend Ball sets friendship to 200.
   They follow the numbers the DS game uses, its known slips included.
 - **HMs** follow decision 7 (`johtoHmBadge`): in Johto's zones the obstacle scripts, the party menu and the water ask for
-  Johto's badge. So a Champion no longer surfs in Johto before the Fog Badge (J1 to J3 let Sinnoh's do). Rock Smash comes
-  with the Zephyr Badge, with HeartGold's wild Pokémon and items under the rocks.
+  Johto's badge. So a Champion no longer surfs in Johto before the Fog Badge (J1 to J3 let Sinnoh's do). Land that only
+  water or a Rock Climb reaches, where a J1 to J3 save may stand, keeps Sinnoh's badges (`Zone.sinnohHms`, in the pack's
+  patches: twelve places in Violet, Cherrygrove, Dark Cave and the Ruins of Alph). One,
+  Dark Cave's floor behind the rocks, is also open to Rock Smash: from there Sinnoh's Surf reaches the strip at the
+  shut way to its far side, so look at it again when that way opens. Rock Smash comes with the
+  Zephyr Badge, with HeartGold's wild Pokémon and items under the rocks.
 - **Ilex Forest:** the Farfetch'd chase, HM01, the tree, the shrine and the lost Kimono Girl play as decoded. The tutor
   teaches Headbutt.
 - **Left:** Headbutt on trees in the field; Strength's boulders (they need the Plain Badge, so J5); the shrine's event
-  Pokémon (Celebi, the spiky-eared Pichu); Cameron's photo; Johto's badge art.
+  Pokémon (Celebi, the spiky-eared Pichu); Cameron's photo.
 - **Tests.** `tests/integration/johto-hive.rom.test.ts`: `j4-hive`, `j4-kurt` and `j4-ilex` (each from the one before),
-  twice with save round trips; `j4-cut`; a battle per Apricorn ball on the seeded stream; the parties' levels; a J3 save
+  twice with save round trips; `j4-cut`; `j4-surf`; a battle per Apricorn ball on the seeded stream; the parties' levels; a J3 save
   going on; the talk sweep before and after. Unit tests: the Gym (`azalea.test.ts`), the balls (`bag.test.ts`), Johto's HM
   rule (`field-moves.test.ts`).
 

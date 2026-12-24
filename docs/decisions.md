@@ -1425,7 +1425,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the scene goes on, no blackout.
 - **HMs in Johto ask for Johto's badges** (J4, decision 7): on an `hgss:` zone, the obstacle scripts and the party menu's
   field moves use HeartGold's badges and its own obstacles; Sinnoh's badges open nothing there, and Johto's nothing in
-  Sinnoh. A following Pokémon is drawn only: HeartGold's scenes take the branch they have for a trainer without one.
+  Sinnoh. The land only Surf or Rock Climb reaches in the zones J1 to J3 opened keeps Sinnoh's (`Zone.sinnohHms`): a
+  save from then may stand on it. A following Pokémon is drawn only: HeartGold's scenes take the branch they have for a trainer without one.
 - **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (the
   gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
   closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's

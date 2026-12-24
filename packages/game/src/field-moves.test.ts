@@ -205,5 +205,11 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     state.badges.push('hgss:BADGE_HIVE' as Id);
     expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBeNull();
     expect(fieldMoveStart(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toMatchObject({ label: 'hgss:scr_seq_0146_007', lastTalked: 5 });
+    // The zone's `sinnohHms`: Sinnoh's badges count at those tiles only.
+    state.badges = ['fixture:BADGE_ID_FOREST' as Id];
+    zone.sinnohHms = [{ x: 5, z: 1, width: 1, length: 1 }];
+    expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBeNull();
+    zone.sinnohHms = [{ x: 6, z: 1, width: 2, length: 2 }];
+    expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBe('badge');
   });
 });

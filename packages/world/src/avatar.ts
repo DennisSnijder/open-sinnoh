@@ -1180,7 +1180,7 @@ export class Avatar {
     const fm = this.behaviourRecord(b)?.fieldMove;
     if (!fm) return null;
     const { badges } = this.h.state;
-    const johto = johtoHmBadge(p.zone, fm.move);
+    const johto = johtoHmBadge(this.h.reg, p, fm.move);
     if (johto && !badges.includes(johto)) return null;
     if (isWaterfall(b)) return fm.label;
     if (canRockClimb(b, p.facing)) return fm.label;

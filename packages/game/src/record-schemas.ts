@@ -246,6 +246,7 @@ const zone = obj({
   encounters: opt(ref('encounters')),
   battleBackground: opt(ref('battleBackgrounds')),
   blackOut: opt(obj({ spawn: int(1), x: int(0), z: int(0), label })),
+  sinnohHms: opt(arr(obj({ x: int(0), z: int(0), width: int(1), length: int(1) }))),
   firstArrival: opt(ref('flags')),
   mapScripts: obj({
     onLoad: opt(label),
@@ -1404,7 +1405,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   ),
   // 0.68.0: an expansion's page of the trainer card's badge case (the badge case shows eight).
   badgeCases: obj(
-    { id, title: str(), badges: arr(obj({ badge: str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/), name: str() })) },
+    { id, title: str(), badges: arr(obj({ badge: str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/), name: str() })), art: opt(ref('ui2d')) },
     (v) => ((v.badges as unknown[]).length === 8 ? undefined : 'badges needs the eight of the page'),
   ),
   aiScripts: obj(

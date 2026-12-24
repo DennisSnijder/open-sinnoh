@@ -25,6 +25,8 @@ import { BACKGROUNDS } from '../ui2d/battle.ts';
 import { Names, type NamesFile } from '../names.ts';
 import type { ImportProgress } from '../platinum.ts';
 import { importSound } from '../sound.ts';
+import { Sheets } from '../ui2d/sheets.ts';
+import { importHgssBadges } from './badges.ts';
 import { importHgssTrainerSprites } from './battle-art.ts';
 import { importHgssBattleData } from './battle-data.ts';
 import { eyesMeetByClass, importHgssMarts, PLAYER_SPRITES, SEQ_GS_EYE_J_SHOUNEN, STARTER_BALLS } from './base.ts';
@@ -133,7 +135,9 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
   const eyesByClass = await eyesMeetByClass(rom, names);
   const trainers = trainersRaw.map((t) => ({ ...t, encounterBgm: sound.music(eyesByClass.get(t.class) ?? SEQ_GS_EYE_J_SHOUNEN, `${t.id} eyes-meet music`)! }));
   const art = importHgssTrainerSprites(fs, names.file.trainerClasses.map((_, i) => names.trainerClass(i)), ns);
-  for (const [p, b] of art.assets) assets.set(p, b);
+  const cardSheets = new Sheets(ns);
+  importHgssBadges(fs, cardSheets);
+  for (const [p, b] of [...art.assets, ...cardSheets.assets]) assets.set(p, b);
 
   // --- the blackout spawns (sSpawnMaps): the Pokémon Centers of Johto ---
   const spawnRows = await rom.table('spawns');
@@ -248,7 +252,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
       trainers,
       encounters,
       trainerSprites: art.trainerSprites,
-      ui2d: art.ui2d,
+      ui2d: [...art.ui2d, ...cardSheets.records],
       flags: field.flags,
       vars: field.vars,
       movements: field.movements,

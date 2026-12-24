@@ -183,7 +183,8 @@ export function baseBadgeCount(badges: readonly Id[], registries: Pick<Registrie
 
 /**
  * 0.73.0. The badge each HM asks for in Johto's zones, by move name (docs/research/johto-expansion.md decision 7;
- * pokeheartgold field_move.c): Sinnoh's do not count there. Null in any other game's zone.
+ * pokeheartgold field_move.c): Sinnoh's do not count there. Null where Sinnoh's do: another game's zone, and a zone's
+ * `sinnohHms`.
  */
 const JOHTO_HM_BADGES: Readonly<Record<string, Id>> = {
   MOVE_CUT: 'hgss:BADGE_HIVE' as Id,
@@ -193,4 +194,8 @@ const JOHTO_HM_BADGES: Readonly<Record<string, Id>> = {
   MOVE_WATERFALL: 'hgss:BADGE_RISING' as Id,
   MOVE_ROCK_CLIMB: 'hgss:BADGE_EARTH' as Id,
 };
-export const johtoHmBadge = (zone: Id, move: Id): Id | null => (nsOf(zone) === 'hgss' ? (JOHTO_HM_BADGES[move.slice(move.indexOf(':') + 1)] ?? null) : null);
+export function johtoHmBadge(registries: Pick<Registries, 'zones'>, at: { zone: Id; x: number; z: number }, move: Id): Id | null {
+  if (nsOf(at.zone) !== 'hgss') return null;
+  const free = registries.zones.get(at.zone)!.sinnohHms?.some((r) => at.x >= r.x && at.x < r.x + r.width && at.z >= r.z && at.z < r.z + r.length);
+  return free ? null : (JOHTO_HM_BADGES[move.slice(move.indexOf(':') + 1)] ?? null);
+}

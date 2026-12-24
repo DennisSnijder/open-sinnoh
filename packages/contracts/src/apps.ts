@@ -1068,9 +1068,10 @@ export interface TrainerCardView {
   polish?: number[];
   /**
    * 0.68.0. An expansion's page of the badge case (`badgeCases`), once the player has one of its badges; `open` shows it
-   * in place of `badges`, which stay the base game's. Taps: `case` turns the page (left and right too).
+   * in place of `badges`, which stay the base game's. Taps: `case` turns the page (left and right too). 0.73.0 `art`: the
+   * badges' sheet, a cell per slot.
    */
-  extra?: { title: string; open: boolean; badges: { name: string; got: boolean }[] };
+  extra?: { title: string; open: boolean; badges: { name: string; got: boolean }[]; art?: Id };
   /** Decomp TrainerCase_CalculateTrainerCardLevel (the stars and the card colour): 0–5. */
   stars: number;
   /** 0.20.0. The Pokédex is obtained: without it the DS card has its own colour (trainer_card_normal_no_dex) and no Pokédex row. */
