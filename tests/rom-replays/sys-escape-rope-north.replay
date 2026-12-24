@@ -1,5 +1,6 @@
 # Enter a cave facing north (Ravaged Path from Route 204): the recorded exit is one tile south of the
 # entrance (Field_SetMapConnection), the tile the player stood on. USE a Rope from the bag and arrive there.
+# The player faces down: the warp-in spin ends facing south (field_warp.c sFadeInWarpAnimation).
 party 0 platinum:SPECIES_BIBAREL 40
 give item platinum:ITEM_ESCAPE_ROPE 1
 warp platinum:MAP_HEADER_ROUTE_204_SOUTH 171 706 up
@@ -19,5 +20,5 @@ until app start-menu
 until app none
 until idle
 +0 assert position platinum:MAP_HEADER_ROUTE_204_SOUTH 171 706
-+0 assert state player.facing "up"
++0 assert state player.facing "down"
 +0 assert state bag.items.length 0
