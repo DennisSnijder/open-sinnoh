@@ -51,7 +51,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Packages:** `nds` (NitroFS, LZ10, BLZ), `g3d` (NSBMD/BCA/BTA/BTP to glTF), `importer`, `contracts`,
   `core`, `vm`, `world`, `game`, `battle`, `menus`, `services`, `text`, `audio`, `render`, `ui`, `app`,
-  `cli`, `sandbox`, `script`. Packages depend on `@opensinnoh/contracts` and `@opensinnoh/core`, not on each other's internals.
+  `cli`, `sandbox`, `script`. Packages depend on `@opensinnoh/contracts` and `@opensinnoh/core`; where one needs
+  more it declares the package it uses and imports it by name, never by its files, and never in a circle (`tools/packages.test.ts`).
 - **Simulation tick = 30 Hz.** The decomp's main loop runs once per two vblanks; only the print task runs
   twice. Every timing ported from a SysTask counts one decomp frame per tick. Rendering interpolates at
   display rate. We swept for code that ran two decomp frames a tick (gauges, cut-ins, fades, evolution,
@@ -767,7 +768,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
 - **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
   colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
-  it would jump. The message window stands from the start; the DS's comes up in black and lights later. HeartGold uses Platinum's
+  it would jump. The message window is black until frame 50, as on the DS. On an upright phone the particles are spread over
+  the taller stage by their lowest row, not by the battlers' shift: a wave's cut lower edge stays behind the deck. HeartGold uses Platinum's
   tables: its scenes and particle files have the same numbers.
 - **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
   until its attack, the target of Whirlwind too. The healthboxes go while most moves play: MOVE_FLAG_HIDES_HP_GAUGES keeps them.
@@ -1579,13 +1581,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A windowed battle draws the field around it once** (and after a layout). The world does not tick in a battle, so
   the field is a still picture under the dim; before, it was drawn every frame, the enhanced post chain included. The
   enhanced particles stop behind the window.
-- **The automatic quality step** (`auto-quality.ts`, `lantern-nds:auto-quality`) watches the enhanced field only. Two
+- **The automatic quality step** (`auto-quality.ts`, `lantern-nds:auto-quality`) watches the field. Two
   windows of 120 frames with a median over 26 ms (under about 38 fps) ease the visuals: colour and particles stay, the
   passes that fill the screen go. The step is a trial: if the median does not fall by 15 % it is taken back, silently and
   unstored (a browser capped at 30 fps in low power mode, a busy main thread), and the session stops watching. If it
   helps it is stored and a toast says so. It lives in its own key, so the stored style stays the player's and Options
   keeps showing it, with a line that says it is eased; picking a style by hand stores `off`: the full look, not watched
-  again. One step only: nothing yet shows a second one is needed.
+  again. One step only: nothing yet shows a second one is needed. The DS look's step is the field at half the resolution
+  (whole buffer px per DS px; RENDER SCALE on FULL refuses it) and starts at 36 ms, so a browser capped at 30 fps is left alone.
 - **Measured, `pnpm perf --lab`** (M1 Max at about 100 Hz, medians of three runs, Jubilife with its people and a wild
   battle on Route 201; base → after). Calls per display frame, DS look: standing 105 → 64 GL, the start menu 105 → 26, a
   windowed battle 42 → 0 GL and 69 → 17 2D; Cinematic's windowed battle 65 → 0 GL. The browser's CPU ms per second
@@ -1603,7 +1606,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   or PII. A scrubber replaces names, quoted text, file names and local paths, and keeps only allowed URL
   parameters. A crash screen shows the scrubbed report text to copy.
 - **Performance summary:** once per session, after 2 minutes of play, anonymous, no game state, only when
-  error reports are on.
+  error reports are on. The graphics chip goes as its maker, not its model, and the window's size to 100 px: together with
+  the frame interval they tell a slow GPU from a slow script, and point at nobody.
 - **Anonymous analytics:** PostHog EU in cookieless mode, one `fetch` per event (no SDK), nothing stored
   in the browser, no IP kept, daily-rotating server hash. A fixed property list (site, version, device,
   viewport bucket, event fields); unknown properties are dropped. Do Not Track and GPC are honoured; sent

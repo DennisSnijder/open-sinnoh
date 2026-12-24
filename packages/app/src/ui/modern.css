@@ -327,6 +327,9 @@ span.mm-sectname { cursor: default; }
 .mm-sum[data-layout='phone'] .mm-stage { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 .mm-sum[data-layout='phone'] .mm-plate { grid-area: 1 / 2; gap: 4px; }
 .mm-sum[data-layout='phone'] .mm-monsteps { grid-area: 1 / 3; flex-direction: column; }
+/* A long item name goes under its label, whole. */
+.mm-sum[data-layout='phone'] .mm-helditem { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.mm-sum[data-layout='phone'] .mm-helditem dd { overflow-wrap: break-word; }
 .mm-sum[data-layout='side'] .mm-monsteps { flex-direction: column; justify-self: end; }
 .mm-sum[data-layout='side'] .mm-plate { grid-column: 1 / -1; align-self: stretch; }
 /* The plate alone scrolls when the room is short: the picture's canvas reaches past the picture, and nothing may cut it. */

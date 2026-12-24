@@ -265,6 +265,22 @@ describe('Pokédex entry (decomp infomain.c, ov21_021E29DC.c)', () => {
     expect(entry(app).cry).toBe('CALL');
   });
 
+  it('the cry page: the cry as it opens, and again on A or a tap on the picture', () => {
+    const cries: Id[] = [];
+    const sound = { playSe: () => {}, playCry: (species: Id) => void cries.push(species), sePlaying: () => false } as never;
+    const app = createApp({ app: 'start-menu' }, { registries, state: fresh([MOSSGROVE], [MOSSGROVE]), log: { stub: () => {} } as never, host: { sound, options: () => DEFAULT_DEVICE_OPTIONS, setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK } });
+    tap(app, 'entry:0');
+    press(app, 'down', 'a');
+    tap(app, 'cry');
+    press(app, 'a');
+    expect(cries).toEqual([]);
+    tap(app, 'page:2');
+    expect(cries).toHaveLength(1);
+    press(app, 'a');
+    tap(app, 'cry');
+    expect(cries).toEqual([MOSSGROVE, MOSSGROVE, MOSSGROVE]);
+  });
+
   it('before the Route 218 gate\'s upgrade (formDetection) there is no FORMS page: R goes from SIZE to INFO', () => {
     const state = fresh([], [MOSSGROVE]);
     const app = openDex(state);

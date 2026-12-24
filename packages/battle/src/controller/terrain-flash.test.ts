@@ -23,8 +23,14 @@ describe('the terrain’s flash', () => {
     const { views, sounds } = play(0, 'twilight');
     expect([1, 10, 14, 18, 27].map((f) => rgb(views[f]!.color))).toEqual([[30, 17, 0], [30, 17, 0], [30, 24, 15], [31, 31, 31], [31, 31, 31]]);
     expect(views.slice(0, SCENE_BACK + 1).every((v) => v.amount === 16 && v.white)).toBe(true);
-    expect(views.slice(SCENE_BACK).map((v) => v.amount)).toEqual([16, 14, 12, 10, 8, 6, 4, 2]);
+    expect(views.slice(SCENE_BACK, SCENE_BACK + 9).map((v) => v.amount)).toEqual([16, 14, 12, 10, 8, 6, 4, 2, 0]);
     expect(sounds).toEqual([`1 ${SE.terrainFlash}`, `23 ${SE.terrainFlash2}`]);
+  });
+
+  it('lights the message window last', () => {
+    const { views } = play(0);
+    expect(views.slice(0, 51).every((v) => v.window === 16)).toBe(true);
+    expect(views.slice(50).map((v) => v.window)).toEqual([16, 14, 12, 10, 8, 6, 4, 2]);
   });
 
   it('goes black in a cave; a room is white all along', () => {

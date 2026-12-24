@@ -1,6 +1,7 @@
 /**
  * The flash a battle starts with (decomp SysTask_SetupUI): one colour of the place all over, the terrain's own particles
- * in two waves, each with its sound, and a fade to white (black in a cave) out of which the scene comes.
+ * in two waves, each with its sound, and a fade to white (black in a cave) out of which the scene comes; then the message
+ * window lights.
  */
 import { bySource } from '@opensinnoh/core';
 import { baseNs, type AnimParticle, type BattleDeps, type BattleSetup, type BattleView, type TimeOfDay } from '@opensinnoh/contracts';
@@ -27,6 +28,8 @@ const SECOND = 20;
 const SECOND_SOUND = 23;
 /** The platforms and who stands on them stay away until this frame, too (Task_SetEncounter, Task_SetTrainerEncounter). */
 export const SCENE_BACK = 28;
+/** The message window, black until then, begins to light. */
+const WINDOW = 50;
 /** PaletteData_StartFade without a wait: two sixteenths a frame. */
 const fade = (frame: number, from: number): number => Math.min(16, Math.max(0, 2 * (frame - from)));
 const blend = (a: number, b: number, k: number): number => {
@@ -81,7 +84,7 @@ export class TerrainFlash {
     this.particles = [];
     for (const w of this.waves) w.draw(this.particles);
     for (const w of this.waves) w.update();
-    return frame < SCENE_BACK + 8 || this.waves.some((w) => w.activeEmitters > 0);
+    return frame < WINDOW + 8 || this.waves.some((w) => w.activeEmitters > 0);
   }
 
   view(): NonNullable<BattleView['opening']> {
@@ -92,6 +95,7 @@ export class TerrainFlash {
       white: this.to === WHITE,
       particles: this.particles,
       textures: this.waves.map((w) => w.textures),
+      window: 16 - fade(this.frame, WINDOW),
     };
   }
 }

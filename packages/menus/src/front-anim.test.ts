@@ -120,6 +120,13 @@ describe('the scenes that move a Pokémon', () => {
     expect(g.cries.map((c) => c.species)).toEqual([f('SPECIES_MOSSLET'), f('SPECIES_DRIPLING')]);
   });
 
+  it('trade: the received Pokémon faces the sent one in the wormhole, but for the species never mirrored', () => {
+    const mirrored = (regs: typeof registries) => (open({ app: 'trade', sent: mon('SPECIES_MOSSLET', 10), received: mon('SPECIES_DRIPLING', 10), otName: 'Pell', background: 'day' }, regs).app.view() as TradeView).received.mirrored;
+    expect(mirrored(registries)).toBe(true);
+    const id = f('SPECIES_DRIPLING');
+    expect(mirrored({ ...registries, species: new Map([...registries.species, [id, { ...registries.species.get(id)!, flipSprite: true }]]) } as typeof registries)).toBe(false);
+  });
+
   it('the Hall of Fame: the two pictures alone with the cry at once, and the text goes only after both', () => {
     // A table that outlasts the text's three parts.
     const long = { ...front, frames: [{ frame: 1, ticks: 39, dx: 5, dy: 0 }, { frame: 0, ticks: 9, dx: 0, dy: 0 }, { frame: 1, ticks: 19, dx: 0, dy: 0 }] };

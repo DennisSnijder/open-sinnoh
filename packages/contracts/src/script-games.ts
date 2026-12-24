@@ -182,7 +182,7 @@ export function baseBadgeCount(badges: readonly Id[], registries: Pick<Registrie
 }
 
 /**
- * 0.72.0. The badge each HM asks for in Johto's zones, by move name (docs/research/johto-expansion.md decision 7;
+ * 0.73.0. The badge each HM asks for in Johto's zones, by move name (docs/research/johto-expansion.md decision 7;
  * pokeheartgold field_move.c): Sinnoh's do not count there. Null in any other game's zone.
  */
 const JOHTO_HM_BADGES: Readonly<Record<string, Id>> = {

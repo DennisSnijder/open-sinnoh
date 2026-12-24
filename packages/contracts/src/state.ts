@@ -283,7 +283,7 @@ export interface GameState {
    */
   pokegear?: { cards: number; contacts: number[] };
   /**
-   * 0.72.0. HeartGold's Apricorns (SaveApricornBox, the misc save's trees): `box` the count of each type (0–99,
+   * 0.73.0. HeartGold's Apricorns (SaveApricornBox, the misc save's trees): `box` the count of each type (0–99,
    * `GameTables.apricorns.types` order), `picked` the trees picked since the last midnight (every other tree bears), `kurt`
    * the balls Kurt is making. Absent until the first is picked. Same schema (v26).
    */

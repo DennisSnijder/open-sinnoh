@@ -1,7 +1,8 @@
 /**
- * The automatic quality step of the enhanced visuals. A device that cannot hold their cost eases them by one step
- * (`visualStyleConfig`, enhanced/config.ts); the stored style is never touched, so the Options keep showing the
- * player's choice and say that it is eased. Only the enhanced styles are watched: the DS look has nothing to ease.
+ * The automatic quality step. A device that cannot hold the visuals' cost eases them by one step: the enhanced styles drop
+ * their costly passes (`visualStyleConfig`, enhanced/config.ts), the DS look draws the field at half the sharpness
+ * (`easedPixelRatio`, layout.ts; not with RENDER SCALE on FULL). The stored style is never touched, so the Options keep
+ * showing the player's choice and say that it is eased.
  *
  * A step is a trial: frames that do not get faster mean something else limits them (a browser capped at 30 fps in low
  * power mode, a busy main thread), so the step is taken back, nothing is said or stored, and the session stops
@@ -20,6 +21,8 @@ export const WINDOW_FRAMES = 120;
 const SLOW_WINDOWS = 2;
 /** A window's median interval over this is slow: under about 38 fps. */
 export const SLOW_MS = 26;
+/** The DS look's: under about 28 fps, so a browser capped at 30 fps, the DS's own rate, is not put to the trial. */
+export const DS_SLOW_MS = 36;
 /** Frames left out after the step (programs compile, the buffers resize). */
 export const SETTLE_FRAMES = 30;
 /** The step helped: the median fell to this share of what it was. */
@@ -41,8 +44,8 @@ export class AutoQuality {
     this.watching = stored === null;
   }
 
-  /** One drawn display frame's interval. Returns what to do, if anything. */
-  frame(ms: number): QualityStep | null {
+  /** One drawn display frame's interval, slow over `slowMs`. Returns what to do, if anything. */
+  frame(ms: number, slowMs = SLOW_MS): QualityStep | null {
     if (!this.watching) return null;
     if (ms > GAP_MS) {
       this.samples.length = 0;
@@ -60,7 +63,7 @@ export class AutoQuality {
       this.watching = false;
       return median <= this.before * HELPED ? 'keep' : 'revert';
     }
-    this.slow = median > SLOW_MS ? this.slow + 1 : 0;
+    this.slow = median > slowMs ? this.slow + 1 : 0;
     if (this.slow < SLOW_WINDOWS) return null;
     this.before = median;
     this.settle = SETTLE_FRAMES;

@@ -12,10 +12,10 @@
 .acting-card .acting-button.is-disabled { cursor: default; }
 .acting-card .acting-button > * { position: absolute; }
 .acting-card .acting-button-art { inset: 0; }
-.acting-card .acting-move-name { left: calc(var(--k) * 11); top: calc(var(--k) * 12); }
+.acting-card .acting-move-name { left: calc(var(--k) * 11); top: calc(var(--k) * 16); }
 .acting-card .acting-move-meta { left: calc(var(--k) * 11); top: calc(var(--k) * 32); display: flex; align-items: center; gap: calc(var(--k) * 4); }
 .acting-card .acting-hearts { display: flex; gap: 0; }
-.acting-card .acting-move-lines { left: calc(var(--k) * 11); top: calc(var(--k) * 52); display: grid; gap: calc(var(--k) * 2); }
+.acting-card .acting-move-lines { left: calc(var(--k) * 11); top: calc(var(--k) * 48); display: grid; }
 .acting-card .acting-judge-name { left: 0; right: 0; top: calc(var(--k) * 56); display: flex; justify-content: center; }
 .acting-card .acting-judge:last-child .acting-judge-name { top: calc(var(--k) * 20); }
 .acting-card .acting-judge-pips { left: 0; right: 0; top: calc(var(--k) * 80); display: flex; justify-content: center; gap: calc(var(--k) * 1); }

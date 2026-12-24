@@ -2,6 +2,9 @@ from sys-sphere-growth.replay
 # sys-underground-base (secret_bases.c, base_decoration.c, pc.c): the Underground Man's fourth
 # mission; down under Eterna City, the Digger Drill digs a base into the wall north of the arrival (the wall and the
 # tiles beside it must be walls), the base is made and entered with its entrance closed.
+# The journal, had: the new base is written in it.
+set state journal [{"date":{"year":9,"month":3,"day":22,"weekday":0},"zone":"platinum:MAP_HEADER_UNDERGROUND","events":[],"mon":null,"trainer":null}]
+set flag platinum:FLAG_JOURNAL_ACQUIRED true
 +0 press left
 until position 4 6
 +0 release left
@@ -35,6 +38,7 @@ until app ug-base
 until app none
 until message
 +0 assert flag platinum:FLAG_CREATED_SECRET_BASE true
++0 assert state journal[0].events [{"type":35,"value":0,"trainer":0}]
 +0 assert state underground.traps [1,23,28]
 +0 assert state underground.base.entrance {"x":168,"z":261,"dir":"down"}
 +0 assert position platinum:MAP_HEADER_UNDERGROUND 15 23

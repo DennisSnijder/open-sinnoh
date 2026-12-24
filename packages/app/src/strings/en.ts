@@ -702,6 +702,7 @@ export const EN = {
     previous: 'Previous',
     next: 'Next',
     previousOption: 'Previous option',
+    playCry: 'Play the cry again',
     nextOption: 'Next option',
     bodyShape: (n: number) => `Body shape ${n}`,
     hallOfFame: 'Hall of Fame',

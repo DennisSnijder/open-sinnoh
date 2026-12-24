@@ -123,7 +123,7 @@ describe('installing a mod from a file', () => {
     expect(addonRefErrors(loadGamePacks([fixture, art, pack]), pack.manifest)).toEqual([]);
     const bare = hgss('1.0.0', []);
     expect(refusal(() => checkMod(needing, { ...target, packs: [fixture, bare] }))).toBe(S.mods.brokenRefs('Lantern folk', `followers ${MOD_ID}:FOLLOWER_MOSSLET sprite: unknown sprites hgss:SPRITE_FOLLOWER_MOSSLET`));
-    // Turned on once the add-on was added without that sprite: the same reason (game-view.ts `addonProblem`).
+    // Turned on once the add-on was added without that sprite: the same reason (data-actions.ts `addonProblem`).
     expect(addonRefErrors(loadGamePacks([fixture, bare, pack]), pack.manifest)).toEqual([`followers ${MOD_ID}:FOLLOWER_MOSSLET sprite: unknown sprites hgss:SPRITE_FOLLOWER_MOSSLET`]);
     // An add-on this game cannot add is refused as before, and no mod may take the asset pack's id.
     expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '^0.1.0', art: '*' } })), target))).toBe(S.mods.needsPack('Lantern folk', 'art'));

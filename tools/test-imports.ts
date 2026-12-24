@@ -38,7 +38,10 @@ export function testImports(): Plugin {
           const path = decodeURIComponent(m[2]);
           const bytes = files.get(path);
           if (!bytes) res.statusCode = 204;
-          else res.setHeader('content-type', mimeOf(path));
+          else {
+            res.setHeader('content-type', mimeOf(path));
+            res.setHeader('content-length', bytes.byteLength);
+          }
           res.end(bytes);
         } catch (e) {
           res.statusCode = 500;

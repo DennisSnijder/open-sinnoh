@@ -10,7 +10,7 @@
  * the ROM picture grows in its plain parts (`grownScreen`), the list takes the room, and what is under or right of it
  * moves along.
  */
-import type { BagMove, BagView } from '@opensinnoh/contracts';
+import type { BagMove, BagView, NumberedName } from '@opensinnoh/contracts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import type { Piece } from './art.ts';
 import { DS_HEIGHT, DS_WIDTH, at, board, boardContext } from './board.ts';
@@ -33,7 +33,7 @@ const LIST = { x: 104, y: 8, w: 153, h: 128, textX: 112, row: 16, highlightX: 17
 const COUNT_RIGHT = 17 * 8 - 2;
 const REGISTERED_X = 96;
 /** BagUI_PrintTMHMNumber, BagUI_PrintBerryNumber: "No." and two digits 5 px down their row, the name at textXOffset 35. */
-const NUMBER = { digits: 16, y: 5, name: 35 };
+const NUMBER = { digits: 16, y: 5 };
 /** The description window (0, 18) 32 × 6 tiles, text from x 40. */
 const DESCRIPTION = { x: 40, y: 144, w: 216, h: 48 };
 /** BagUI_PrintTMHMMoveStats (in the description window, which is as wide as the screen) and the two icons (sprites.c). */
@@ -119,7 +119,7 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   const cursorMark = () => (moving === null ? highlight() : movingBar(d, g));
   v.rows.forEach((r, i) => {
     const ink = i === moving ? 'chosen' : undefined;
-    const content: Node[] = r.numbered ? numberedName(d, r.numbered, g, ink) : [el('span', 'item-name', d.text(r.label, ink))];
+    const content: Node[] = r.numbered ? numberedName(d, r.numbered, LIST.textX - LIST.x, (g.row - LIST.row) / 2 + NUMBER.y, ink) : [el('span', 'item-name', d.text(r.label, ink))];
     if (r.registered) content.push(sprite(d, 'bag/entry_icons', 'registered', REGISTERED_X + LIST.textX - LIST.x, 0, 'registered-mark') ?? el('span', 'registered-mark css', 'SELECT'));
     if (r.count) content.push(el('span', 'count', d.text(r.count, ink)));
     const row = stop(d, `row:${i}`, content, 'item-row', v.cursor === i);
@@ -157,17 +157,15 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   return root;
 }
 
-/** A TM, an HM or a berry in the list: its small number (the HM's mark before it), then its name. */
-function numberedName(d: DrawContext, n: NonNullable<BagView['rows'][number]['numbered']>, g: Grown, ink: 'chosen' | undefined): Node[] {
-  const x = LIST.textX - LIST.x;
-  const top = (g.row - LIST.row) / 2;
+/** A TM, an HM or a berry in a list: its small number at (x, y) of its row (the HM's mark before it), then its name. */
+export function numberedName(d: DrawContext, n: NumberedName, x: number, y: number, ink?: 'chosen'): Node[] {
   const name = el('span', 'item-name numbered', d.text(n.name, ink));
   const digits = d.art.cells('bag/numbers', [...n.number], d.unit);
-  const mark = n.kind === 'hm' ? sprite(d, 'bag/entry_icons', 'hm', x, top, 'item-number') : sprite(d, 'bag/numbers', 'no', x, top + NUMBER.y, 'item-number');
+  const mark = n.kind === 'hm' ? sprite(d, 'bag/entry_icons', 'hm', x, y - NUMBER.y, 'item-number') : sprite(d, 'bag/numbers', 'no', x, y, 'item-number');
   if (!digits || !mark) return [el('span', 'item-number css', d.text(`${n.kind === 'hm' ? 'HM' : 'No.'}${n.number}`, ink)), name];
   mark.append(el('span', 'sr-only', `${n.kind === 'berry' ? '' : n.kind.toUpperCase()}${n.number}`));
   // CharCode_FromInt pads an HM's one digit on the left.
-  return [mark, at(el('span', 'ds-sprite', digits), x + NUMBER.digits + (2 - n.number.length) * 8, top + NUMBER.y, n.number.length * 8, 8), name];
+  return [mark, at(el('span', 'ds-sprite', digits), x + NUMBER.digits + (2 - n.number.length) * 8, y, n.number.length * 8, 8), name];
 }
 
 /** The bar an item being moved goes before (BAG_SPRITE_MOVING_ITEM_POS_BAR), as wide as the list. */

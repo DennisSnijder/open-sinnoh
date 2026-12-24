@@ -249,8 +249,7 @@ function sheet(d: DrawContext, v: SummaryView, wide: boolean): HTMLElement {
 export function modernSummary(d: DrawContext, v: SummaryView): HTMLElement {
   const f = frameOf(d, { desk: 0.7, tall: 1, side: 0.66, info: false, max: 1600 });
   const choosing = v.moves.cursor !== null || v.ribbons.cursor !== null;
-  // The DS's hint is the A button's word (INFO, SWITCH, CANCEL) but for the forget-a-move question, which is a sentence.
-  const hint = v.mode === 'teach' ? h('p', 'mm-prompt-line', ...gameText(v.moves.hint)) : null;
+  const hint = v.moves.question ? h('p', 'mm-prompt-line', ...gameText(v.moves.question)) : null;
   const paged = f.layout === 'phone' || f.layout === 'side';
   const main = paged ? [pager(d, v), hint, openPage(v, scrolls(h('div', '', ...page(d, v, v.page))), v.pages.find((p) => p.id === v.page)!.label)] : [hint, sheet(d, v, f.main >= THREE_COLUMNS)];
   const steps = (v.mode === 'view' || v.mode === 'feed') && !choosing ? [tapButton(d, 'prev', [icon('up')], 'os-btn icon', S.aria.previousMon), tapButton(d, 'next', [icon('down')], 'os-btn icon', S.aria.nextMon)] : [];

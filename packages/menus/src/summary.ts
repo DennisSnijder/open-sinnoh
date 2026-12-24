@@ -433,7 +433,8 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
                 description: t.text(detail.description),
               }
             : null,
-          hint: t.t(teach ? 'partyWhichForget' : moveCursor !== null && !battle ? 'sumSwitch' : 'sumMoveInfo'),
+          hint: t.t(teach ? 'ok' : moveCursor !== null && !battle ? 'sumSwitch' : 'sumMoveInfo'),
+          question: teach ? t.t('partyWhichForget') : null,
           empty: { name: t.t('sumNoMove'), pp: t.t('sumTwoDashes') },
         },
         ribbons: {

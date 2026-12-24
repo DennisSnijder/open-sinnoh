@@ -55,7 +55,7 @@ export type MapFeatures =
    */
   | { kind: 'villa' }
   /**
-   * 0.72.0. HeartGold's Azalea Gym (azalea.c): the stop (0–11) each of the four Spinarak hangs at, and the two switches
+   * 0.73.0. HeartGold's Azalea Gym (azalea.c): the stop (0–11) each of the four Spinarak hangs at, and the two switches
    * (bit 0 and 1), which pick where the ones of the second room go.
    */
   | { kind: 'azalea-gym'; spinarak: [number, number, number, number]; switches: number };
@@ -228,7 +228,7 @@ export interface FeaturesView {
   /**
    * 0.27.11: props whose model's texture animations (`Model.animations`) the feature drives (decomp
    * MapPropAnimation paused, reversed or played once: Pastoria Gym's buttons): every placement of `prop` shows
-   * the frame at `tick` (0 … frames − 1) instead of the global clock's. 0.72.0: `clip` poses that joint clip of the
+   * the frame at `tick` (0 … frames − 1) instead of the global clock's. 0.73.0: `clip` poses that joint clip of the
    * prop (`Prop.animations` `pose-<n>`) instead (Azalea Gym's ropes).
    */
   propPoses?: { prop: Id; tick: number; clip?: string }[];

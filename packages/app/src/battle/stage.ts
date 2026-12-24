@@ -30,6 +30,11 @@ export interface Stage {
   deck: { y: number; height: number };
   /** How far (device px) what the DS has at (x, y) is drawn from `frame`'s place for it. */
   shift(x: number, y: number): { x: number; y: number };
+  /**
+   * The same for what is aimed at no battler, a picture whose lowest row is `bottom` on the DS: the higher it ends, the
+   * further up it goes, so a shower fills the stage, and what reaches the textbox there reaches the deck here.
+   */
+  rise(bottom: number): number;
 }
 
 /** The DS screen's width and the row its textbox starts at: the player's Pokémon stands on it. */
@@ -97,5 +102,6 @@ export function portraitStage(W: number, H: number, dpr: number, doubles: boolea
       const s = side(x, y);
       return { x: Math.round(ownX + (foeX - ownX) * s), y: Math.round(-rise * s) };
     },
+    rise: (bottom) => -Math.round((rise * Math.max(0, FLOOR - bottom)) / (FLOOR - FOE_Y)),
   };
 }

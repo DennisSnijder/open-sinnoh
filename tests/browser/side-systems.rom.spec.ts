@@ -102,6 +102,7 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
 const KIND: Record<string, keyof typeof CHECKS> = {
   'trade-send': 'trade',
   'trade-tube': 'trade',
+  'trade-wormhole': 'trade',
   'trade-sky': 'trade',
   'trade-receive': 'trade',
   relearner: 'relearner',

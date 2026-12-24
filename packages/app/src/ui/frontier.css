@@ -6,6 +6,7 @@
  */
 .ds-scene-boxes > .frontier-name, .ds-scene-boxes > .frontier-label { line-height: 0; white-space: nowrap; pointer-events: none; }
 .ds-scene-boxes > .frontier-mon, .ds-scene-boxes > .frontier-icon { line-height: 0; pointer-events: none; }
+.ds-scene-boxes > .frontier-mon.is-mirrored { transform: scaleX(-1); }
 .ds-scene .ds-scene-boxes > :is(.frontier-ball, .frontier-cell, .frontier-tap, .frontier-row, .frontier-stop) { position: absolute; padding: 0; border: 0; background: none; box-shadow: none; cursor: pointer; }
 .ds-scene .ds-scene-boxes > :is(.frontier-ball, .frontier-cell, .frontier-tap, .frontier-row, .frontier-stop).is-cursor::before { display: none; }
 .ds-scene .ds-scene-boxes > :is(.frontier-ball, .frontier-cell, .frontier-tap, .frontier-row, .frontier-stop):hover { background: none; }

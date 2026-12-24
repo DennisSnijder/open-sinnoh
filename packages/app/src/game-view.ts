@@ -1,11 +1,11 @@
 /**
- * The game screen: canvases placed by the layout, input wiring, the 30 Hz loop, the replay
- * bridge and the menu (saves, mods, storage).
+ * The game screen: canvases placed by the layout, the 30 Hz loop, the replay bridge, and the saves and packs. The input
+ * sources are in input-wiring.ts, Options' DATA in data-actions.ts.
  */
-import { BUTTONS, DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
+import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
-import { checkNewGame, readNewGame, storeNewGame } from './new-game.ts';
+import { IndexedDbSaveStore, loadGamePacks, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
+import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
 import { parseEnhanced, setEnhancedVisuals, visualStyleConfig, type EnhancedConfig } from '@opensinnoh/render';
@@ -13,32 +13,30 @@ import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visua
 import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
-import { DialogRefused, openFileDialog } from './file-dialog.ts';
-import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
-import { computeLayout, readRenderScale, renderPixelRatio, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
+import { openFileDialog } from './file-dialog.ts';
+import { controls, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
+import { computeLayout, easedPixelRatio, readRenderScale, renderPixelRatio, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
+import { createDataActions } from './data-actions.ts';
+import { wireInputs } from './input-wiring.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
-import { CONTROL_SIZES, dpadDirection, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings, type Direction } from './phone.ts';
-import { applyUpdate, canInstall, promptInstall, requestPersistence, storageLine, storageStatus, updateWaiting, type StorageStatus } from './platform.ts';
+import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings } from './phone.ts';
+import { applyUpdate, canInstall, promptInstall, updateWaiting } from './platform.ts';
 import { updateRoms } from './update-roms.ts';
 import { isChunkError } from './chunk.ts';
-import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
+import { saveWriteMessage } from './save-errors.ts';
 import { askRetry } from './save-retry.ts';
-import { isCartFile, readCartSave } from './cart-save.ts';
 import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
-import { toggleMod, type PackSource } from './pack-source.ts';
-import { JOHTO, storeJohto } from './johto.ts';
+import type { PackSource } from './pack-source.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
-import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
-import { storageRefused } from './store.ts';
-import { AutoQuality, readStoredQuality, storeQuality } from './auto-quality.ts';
+import { AutoQuality, DS_SLOW_MS, readStoredQuality, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
-import { bottomFrame, drawPanel, toOverlayPoint, toPanelPoint, type DsFrame } from './panel.ts';
+import { bottomFrame, drawPanel, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
 import { mountUi, type InGameUi } from './ui/index.ts';
-import type { AppSettings, DataActions, ModRow } from './ui/settings.ts';
+import type { AppSettings } from './ui/settings.ts';
 import { PixelFont } from './ui/pixel-font.ts';
 import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
@@ -56,7 +54,7 @@ import { mountPerfHud } from './debug/perf.ts';
 import { captureError, reportsEnabled, setReportsEnabled } from './telemetry/index.ts';
 import { reportsAnswered } from './telemetry/settings.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
-import { fieldScale, readZoom, stepZoom, storeZoom, WheelSteps, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
+import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
 import { S } from './strings/index.ts';
 
 declare global {
@@ -90,7 +88,6 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const SAVE_SLOT = 'main';
 /** Its own database: the app's `lantern-nds` database holds the imported packs. */
 const SAVES_DB = 'lantern-nds-saves'; // pre-rename name, kept: players' stored data uses it
-const MAX_SAVE_FILE = 2 * 1024 * 1024;
 /** The longest the loop holds the game for the battle's art before it stops with an error. */
 const HOLD_LIMIT_MS = 5000;
 /** How long the game waits for a lost WebGL context to come back (a browser that restores it does so in a second or two). */
@@ -102,8 +99,6 @@ const GRAPHICS_LIMIT_MS = 5000;
 const REVEAL_LIMIT_MS = 120_000;
 /** A touch on the controls keeps them solid this long, even in a cut-scene that takes no input. */
 const CONTROLS_WAKE_MS = 2000;
-/** Ctrl/⌘ + these keys zoom the field: in (+1), out (−1) or back to Auto (0). */
-const ZOOM_KEYS: Readonly<Record<string, 1 | -1 | 0>> = { Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtract: -1, Digit0: 0, Numpad0: 0 };
 
 function place(el: HTMLElement, r: Rect): void {
   el.style.left = `${r.x}px`;
@@ -129,49 +124,6 @@ function safeAreaInsets(probe: HTMLElement): Insets {
   return { top: parseFloat(cs.paddingTop), right: parseFloat(cs.paddingRight), bottom: parseFloat(cs.paddingBottom), left: parseFloat(cs.paddingLeft) };
 }
 
-function randomSeed(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0]!;
-}
-
-/** The browser's file dialog: the chosen file, or null when it is cancelled. Rejects, with words for the player, when the browser refuses to open it. */
-function pickFile(accept: string): Promise<File | null> {
-  return new Promise((resolve, reject) => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept, hidden: true });
-    const done = (file: File | null) => {
-      input.remove();
-      resolve(file);
-    };
-    input.addEventListener('change', () => done(input.files?.[0] ?? null));
-    input.addEventListener('cancel', () => done(null));
-    document.body.append(input);
-    if (!openFileDialog(input)) {
-      input.remove();
-      reject(new DialogRefused(S.rom.dialogRefused));
-    }
-  });
-}
-
-/** Opens the system's folder dialog (`webkitdirectory`): the folder's files, or null when the player cancels. */
-function pickFolder(): Promise<File[] | null> {
-  return new Promise((resolve, reject) => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', webkitdirectory: true, hidden: true });
-    const done = (files: File[] | null) => {
-      input.remove();
-      resolve(files);
-    };
-    input.addEventListener('change', () => done(input.files?.length ? [...input.files] : null));
-    input.addEventListener('cancel', () => done(null));
-    document.body.append(input);
-    if (!openFileDialog(input)) {
-      input.remove();
-      reject(new DialogRefused(S.rom.dialogRefused));
-    }
-  });
-}
-
-/** Where the browser picks a folder: desktop browsers (phones offer files only, whatever the input asks). */
-const FOLDER_PICKER = 'webkitdirectory' in HTMLInputElement.prototype && !matchMedia('(pointer: coarse)').matches;
-
 /** What the notice says when the remembered mods do not load: those that fail alone, else all of them, together. */
 export async function leftOffMods(source: Pick<PackSource, 'load' | 'mods'>, mods: readonly string[], error: PackError): Promise<string> {
   const names = new Map((await source.mods()).map((m) => [m.id, m.name]));
@@ -186,27 +138,6 @@ export async function leftOffMods(source: Pick<PackSource, 'load' | 'mods'>, mod
   }
   if (!failing.length) return S.mods.leftOffTogether(mods.map((id) => names.get(id) ?? id).join(', '), error.message);
   return S.mods.leftOff(failing.map(([name]) => name).join(', '), failing.map(([, why]) => why).join('; '));
-}
-
-/**
- * Why the mod `id` cannot be turned on beside the `on` ones for want of an add-on, or null: an add-on it needs is missing
- * or at another version, or (added after the mod was installed) lacks what the mod names of it.
- */
-export async function addonProblem(source: Pick<PackSource, 'load' | 'mods'>, on: readonly string[], id: string): Promise<string | null> {
-  const mod = (await source.mods()).find((m) => m.id === id)!;
-  if (mod.needs.length) return S.mods.needsAddon(mod.name, mod.needs[0]!);
-  const packs = await source.load(toggleMod(on, id, true));
-  const manifest = packs.find((p) => p.manifest.id === id)!.manifest;
-  if (!Object.keys(manifest.dependencies).some((d) => d !== manifest.base)) return null;
-  let broken: string[];
-  try {
-    broken = addonRefErrors(loadGamePacks(packs), manifest);
-  } catch (e) {
-    // The packs do not load together: turning it on says why.
-    if (e instanceof PackError) return null;
-    throw e;
-  }
-  return broken.length ? S.mods.brokenRefs(mod.name, broken.slice(0, 3).join('; ')) : null;
 }
 
 export async function mountGame(source: PackSource, opts: GameOptions): Promise<void> {
@@ -357,7 +288,6 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   /** The last tick did not step the field (a menu or app over it): it is drawn at its last tick. */
   let fieldStill = false;
   let lastInput: InputFrame | null = null;
-  let panelTouch: { x: number; y: number } | null = null;
   let panelShown = true;
   /** The briefcase scene, drawn instead of the panel card while the VM offers the starters. */
   let starter: StarterScene | null = null;
@@ -450,6 +380,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           eased = false;
         }
         visuals = v;
+        relayout();
         const err = storeVisuals(v);
         if (err) session.game.log.stub('ui:visuals-storage', `the visual style is kept for this visit only: ${err}`);
         applyVisuals();
@@ -603,7 +534,6 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // Layout. On-screen controls show on touch devices until a keyboard or gamepad is used.
   let physicalInput = false;
   let controlsQuiet = false;
-  let controlsWokenAt = -Infinity;
   // A hidden or not-yet-laid-out window can report 0×0; lay out at 1×1 until the next resize.
   const viewport = () => [Math.max(1, innerWidth), Math.max(1, innerHeight)] as const;
   let layout = computeLayout(...viewport(), { controls: false });
@@ -613,10 +543,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let popupScale = 1;
   /** The pixel ratio of the last layout (see `render`). */
   let layoutDpr = 1;
+  /** The quality step changed the field's resolution: the next frame lays out before it draws (a resized canvas is empty). */
+  let relayoutNext = false;
+  /** The quality step of the visuals now is the field's resolution: the DS look, its RENDER SCALE not set to FULL. */
+  const easesField = () => !opts.replay && visuals.style === 'ds' && renderScale === 'auto';
   /** The next frame draws everything, ticked or not: the canvases were cleared or moved. */
   let redraw = true;
   const relayout = () => {
     redraw = true;
+    relayoutNext = false;
     const dpr = devicePixelRatio || 1;
     layoutDpr = dpr;
     const controlScale = CONTROL_SIZES[phone.size]!.scale;
@@ -626,6 +561,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     place(panel, layout.panel);
     zoomScale = fieldScale(zoom, layout.main.width, layout.main.height);
     fieldDpr = renderPixelRatio(dpr, coarse.matches, renderScale);
+    if (easesField() && eased) fieldDpr = easedPixelRatio(fieldDpr, zoomScale);
     session.renderer.resize(layout.main.width, layout.main.height, fieldDpr, zoomScale);
     overlay.width = Math.round(layout.main.width * dpr);
     overlay.height = Math.round(layout.main.height * dpr);
@@ -684,158 +620,34 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   });
   onPadGesture(() => audio.unlock());
 
-  // Input sources.
-  attachKeyboard(window, input);
-  attachGamepadEvents(window, input, () => ui!.toast(S.game.gamepadGone));
-  panel.addEventListener('pointerdown', (e) => {
-    panel.setPointerCapture(e.pointerId);
-    panelTouch = toPanelPoint(e.clientX, e.clientY, panel.getBoundingClientRect());
-    input.setTouch('panel', panelTouch);
+  const wired = wireInputs({
+    input,
+    root,
+    panel,
+    mainCanvas,
+    overlay,
+    battleCanvas,
+    dpad,
+    session: () => session,
+    overlayFrame,
+    battleScene: () => battle.scene(),
+    atTitle: () => titleActive,
+    haptics: () => phone.haptics,
+    gamepadGone: () => ui!.toast(S.game.gamepadGone),
+    stepZoom: (dir) => setZoom(dir === 0 ? 'auto' : stepZoom(zoom, dir, layout.main.width, layout.main.height), true),
+    fastForward: opts.replay ? null : { speed: fastForward, toggle: toggleFast },
   });
-  panel.addEventListener('pointermove', (e) => {
-    if (!panel.hasPointerCapture(e.pointerId)) return;
-    panelTouch = toPanelPoint(e.clientX, e.clientY, panel.getBoundingClientRect());
-    input.setTouch('panel', panelTouch);
-  });
-  const panelUp = () => {
-    panelTouch = null;
-    input.setTouch('panel', null);
-  };
-  panel.addEventListener('pointerup', panelUp);
-  panel.addEventListener('pointercancel', panelUp);
-  // A touch anywhere: hints name the touch controls (a mouse leaves the keys' names).
-  window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && (controls.device = 'touch'), true);
-  // A scripted menu (ScriptView.menu) is a box over the field: touches on it go to the VM in the overlay's DS frame.
-  mainCanvas.addEventListener('pointerdown', (e) => {
-    // The Underground's field: a touch is the touch radar on the tile under it (UndergroundMan_CheckForTouchInput).
-    if (session.game.world.undergroundView()) {
-      const r = mainCanvas.getBoundingClientRect();
-      const tile = session.renderer.tileAt?.(e.clientX - r.left, e.clientY - r.top);
-      if (tile) input.tap(`tile:${tile.x},${tile.z}`);
-    }
-    if (!session.game.scripts.view().menu) return;
-    input.setTouch('overlay', toOverlayPoint(e.clientX, e.clientY, mainCanvas.getBoundingClientRect(), overlay, overlayFrame()));
-  });
-  const overlayUp = () => input.setTouch('overlay', null);
-  mainCanvas.addEventListener('pointerup', overlayUp);
-  mainCanvas.addEventListener('pointercancel', overlayUp);
-  // The battle scene stands in for the DS touch screen: touching it speeds up or skips battle messages as a
-  // touch does on the DS (the battle reads only whether it is touched; the point is in the scene's DS px).
-  battleCanvas.addEventListener('pointerdown', (e) => {
-    battleCanvas.setPointerCapture(e.pointerId);
-    const { rect, scale } = battle.scene();
-    const k = (devicePixelRatio || 1) / scale;
-    input.setTouch('battle', { x: Math.round((e.clientX - rect.x) * k), y: Math.round((e.clientY - rect.y) * k) });
-  });
-  const battleUp = () => input.setTouch('battle', null);
-  battleCanvas.addEventListener('pointerup', battleUp);
-  battleCanvas.addEventListener('pointercancel', battleUp);
-  /** A finger on the controls brings them back for a moment even in a cut-scene. */
-  const touched = () => {
-    controlsWokenAt = performance.now();
-    if (phone.haptics && hapticsSupported()) navigator.vibrate(HAPTIC_MS);
-  };
-  for (const el of root.querySelectorAll<HTMLButtonElement>('.controls:not(#dpad) button')) {
-    const button = el.dataset.button as Button;
-    if (!BUTTONS.includes(button)) throw new Error(`unknown on-screen button ${button}`);
-    const set = (down: boolean) => (e: PointerEvent) => {
-      if (down) {
-        el.setPointerCapture(e.pointerId);
-        touched();
-      }
-      el.classList.toggle('active', down);
-      input.set(`screen-${button}`, button, down);
-    };
-    el.addEventListener('pointerdown', set(true));
-    el.addEventListener('pointerup', set(false));
-    el.addEventListener('pointercancel', set(false));
-  }
-  // The d-pad follows each finger on it: a thumb slides from one direction to the next without lifting, off the pad too.
-  const dpadFingers = new Map<number, Direction | null>();
-  const dpadHold = (id: number, dir: Direction | null) => {
-    if (dir && dir !== dpadFingers.get(id)) touched();
-    dpadFingers.set(id, dir);
-    input.setAll(`dpad-${id}`, dir ? [dir] : []);
-    drawDpad();
-  };
-  const drawDpad = () => {
-    const held = [...dpadFingers.values()];
-    for (const el of dpad.querySelectorAll<HTMLButtonElement>('button')) el.classList.toggle('active', held.includes(el.dataset.button as Direction));
-  };
-  const dpadAt = (e: PointerEvent, held: Direction | null) => {
-    const r = dpad.getBoundingClientRect();
-    return dpadDirection(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2, r.width / 3, held);
-  };
-  dpad.addEventListener('pointerdown', (e) => {
-    dpad.setPointerCapture(e.pointerId);
-    // A press on a key is that key; one between them (a corner), the nearer.
-    const key = (e.target as HTMLElement).closest('button')?.dataset.button as Direction | undefined;
-    dpadHold(e.pointerId, key ?? dpadAt(e, null));
-  });
-  dpad.addEventListener('pointermove', (e) => {
-    const held = dpadFingers.get(e.pointerId);
-    if (held === undefined) return;
-    const dir = dpadAt(e, held);
-    if (dir !== held) dpadHold(e.pointerId, dir);
-  });
-  const dpadUp = (e: PointerEvent) => {
-    dpadFingers.delete(e.pointerId);
-    input.clear(`dpad-${e.pointerId}`);
-    drawDpad();
-  };
-  dpad.addEventListener('pointerup', dpadUp);
-  dpad.addEventListener('pointercancel', dpadUp);
-  // Field zoom shortcuts (desktop): Ctrl/⌘ + wheel or trackpad pinch over the field, Ctrl/⌘ + +/−/0
-  // (0 = Auto). The browser's page zoom is prevented only for these; a plain wheel is left alone.
-  const wheelSteps = new WheelSteps();
-  root.addEventListener(
-    'wheel',
-    (e) => {
-      if (!(e.ctrlKey || e.metaKey) || (e.target instanceof HTMLElement && e.target.closest('.ui-screen'))) return;
-      e.preventDefault();
-      const dir = wheelSteps.add(e.deltaY, e.deltaMode);
-      if (dir) setZoom(stepZoom(zoom, dir, layout.main.width, layout.main.height), true);
-    },
-    { passive: false },
-  );
-  addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || root.hidden || titleActive) return;
-    if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return;
-    const dir = ZOOM_KEYS[e.code];
-    if (dir === undefined) return;
-    e.preventDefault();
-    setZoom(dir === 0 ? 'auto' : stepZoom(zoom, dir, layout.main.width, layout.main.height), true);
-  });
-  // Fast-forward (desktop): Tab held, backtick toggles. Not while typing; Tab not in a menu app (it moves focus there).
-  if (!opts.replay) {
-    addEventListener('keydown', (e) => {
-      if (root.hidden || titleActive || e.ctrlKey || e.metaKey || e.altKey) return;
-      const fastKey = controls.isFastKey(e.code);
-      if (fastKey && session.game.app()) return;
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return;
-      if (fastKey) {
-        e.preventDefault();
-        fastForward.hold('keyboard', true);
-      } else if (e.code === FAST_FORWARD_TOGGLE && !e.shiftKey && !e.repeat) {
-        e.preventDefault();
-        toggleFast();
-      }
-    });
-    addEventListener('keyup', (e) => controls.isFastKey(e.code) && fastForward.hold('keyboard', false));
-    addEventListener('blur', () => fastForward.hold('keyboard', false));
-  }
-  // No long-press menu (iOS callout, Android/desktop context menu) anywhere on the game screen.
-  root.addEventListener('contextmenu', (e) => e.preventDefault());
 
   /** One display frame's interval, on the automatic quality step's watch (auto-quality.ts). */
   const qualityFrame = (ms: number) => {
-    const step = autoQuality.frame(ms);
+    const step = autoQuality.frame(ms, visuals.style === 'ds' ? DS_SLOW_MS : undefined);
     if (step === 'keep') {
       storeQuality('eased');
       ui!.toast(S.game.visualsEased, 6000);
     } else if (step) {
       eased = step === 'ease';
       applyVisuals();
+      relayoutNext = easesField();
     }
   };
   let frameAt: number | null = null;
@@ -845,7 +657,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const render = (alpha: number) => {
     // A pixel ratio change alone (another monitor, device emulation) fires no resize, and the canvases would keep
     // the old ratio (the battle scene drawn at the wrong scale): lay out again.
-    if ((devicePixelRatio || 1) !== layoutDpr) relayout();
+    if (relayoutNext || (devicePixelRatio || 1) !== layoutDpr) relayout();
     // What a tick did not change is not drawn again. Only the wall clock's frames: replays and tests step the game by
     // hand, read the canvases at any frame, and must see art the moment it arrives.
     const fresh = opts.replay || redraw || ticks !== drawnTicks;
@@ -898,25 +710,22 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (show !== panelShown) {
       panelShown = show;
       panel.style.display = show ? 'block' : 'none';
-      if (!show && panelTouch) {
-        panelTouch = null;
-        input.setTouch('panel', null);
-      }
+      if (!show) wired.releasePanel();
     }
-    if (show) drawPanel(panelCtx, panelView, panelTouch);
+    if (show) drawPanel(panelCtx, panelView, wired.panelTouch());
     // A cut-scene that takes no input (a script moving people about, no message, question, menu or battle): the controls fade.
     const game = session.game;
     const sv = game.scripts.view();
-    const quiet = game.scripts.running() && !sv.message && !sv.yesNo && !sv.menu && sv.panel.kind === 'idle' && !game.app() && !game.inBattle() && performance.now() - controlsWokenAt > CONTROLS_WAKE_MS;
+    const quiet = game.scripts.running() && !sv.message && !sv.yesNo && !sv.menu && sv.panel.kind === 'idle' && !game.app() && !game.inBattle() && performance.now() - wired.touchedAt() > CONTROLS_WAKE_MS;
     if (quiet !== controlsQuiet) {
       controlsQuiet = quiet;
       for (const box of controlBoxes) box.classList.toggle('quiet', quiet);
     }
     ui.frame();
     redraw = false;
-    // Watched: the enhanced field at normal speed, with nothing over it that has a cost of its own.
+    // Watched: the field at normal speed, with nothing over it that has a cost of its own.
     const now = performance.now();
-    if (visuals.style === 'ds' || battleCovers || game.inBattle() || game.app() || loopStats.speed !== 1 || game.world.fadeState()) autoQuality.skip();
+    if ((visuals.style === 'ds' && !easesField()) || battleCovers || game.inBattle() || game.app() || loopStats.speed !== 1 || game.world.fadeState()) autoQuality.skip();
     else if (frameAt !== null) qualityFrame(now - frameAt);
     frameAt = now;
   };
@@ -961,7 +770,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       ...(opts.replay ? {} : { kept: isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed() }),
     });
   if (!opts.replay) {
-    watchPerf(loopStats, () => fieldDpr);
+    watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased }));
     // Analytics: the play heartbeat and milestones (badges, Hall of Fame), checked once a second.
     const play = playWatcher({ playing: () => (titleActive ? null : session.game.state), ticks: () => loopStats.ticks, visible: () => document.visibilityState === 'visible' });
     setInterval(play.second, 1000);
@@ -1072,46 +881,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     bridge.ready = true;
   }
 
-  // OPTIONS > DATA (ui/settings.ts): the save file, the imported game and its HGSS add-on, and the mods.
-  const download = (name: string, text: string, type: string) => {
-    const url = URL.createObjectURL(new Blob([text], { type }));
-    Object.assign(document.createElement('a'), { href: url, download: name }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  /** The mods the packs offer, with whether each is on (read when the game starts and after a change). */
-  let modList: ModRow[] = [];
-  const refreshMods = async () => {
-    modList = (await source.mods()).map((m) => ({ ...m, on: mods.includes(m.id) }));
-  };
-  /**
-   * Rebuilds the game from the new pack set at the last save (a new game without one). When the save cannot take the
-   * new set (it still uses a mod turned off: game save.ts `savePackChange`), nothing changes and the error says why
-   * (`kept`: the player's line, given the reason).
-   */
-  const setMods = async (next: readonly string[], kept: (why: string) => string): Promise<string> => {
-    const save = (await saves.get(saveSlot)) ?? null;
-    let fresh: Session;
-    try {
-      fresh = await open(next, opts.replay ? 1 : randomSeed());
-    } catch (e) {
-      // The packs do not load together (two mods put an object with one localId into a zone): nothing changes.
-      if (e instanceof PackError) throw new Error(kept(e.message), { cause: e });
-      throw e;
-    }
-    let result = S.game.newGameStarted;
-    if (save !== null) {
-      try {
-        const change = await fresh.load(save);
-        result = change.dropped ? S.game.backAtSaveDropped(change.dropped) : S.game.backAtSave;
-      } catch (e) {
-        fresh.dispose();
-        if (e instanceof PackMismatchError) throw new Error(kept(saveImportMessage(e)), { cause: e });
-        throw e;
-      }
-    }
-    await swapIn(fresh, next);
-    return result;
-  };
+  // The packs: OPTIONS > DATA's mods (data-actions.ts) and the dev server's edits rebuild the game.
   /** The rebuilt game (`fresh`, with the `next` mods) takes the old one's place. */
   const swapIn = async (fresh: Session, next: readonly string[]) => {
     recorder?.stop('the packs changed', session.game);
@@ -1168,145 +938,20 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     void reloadPacks();
   };
   if (import.meta.hot && !opts.replay) import.meta.hot.on('opensinnoh:packs-changed', (data: { pack: string }) => packsChanged(data.pack));
-  const imported = opts.imported;
-  /** What the browser says about its storage, for Options > Data (an imported game only). */
-  let storage: StorageStatus | null = null;
-  const refreshStorage = async () => {
-    storage = await storageStatus();
-  };
-  if (imported) void refreshStorage();
-  const dataActions: DataActions = {
-    async exportSave() {
-      const json = await saves.get(saveSlot);
-      if (json === undefined) throw new Error(S.game.saveFirst);
-      download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
-      return S.game.exported;
-    },
-    async importSave(ask, review) {
-      const file = await pickFile('.json,.sav,.dsv,application/json,application/octet-stream');
-      if (!file) return '';
-      if (file.size > MAX_SAVE_FILE) throw new Error(S.game.saveTooLarge);
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      // A cartridge's save (told by its content) is turned into one of ours, shown, and then goes the same way.
-      const cart = isCartFile(bytes) ? await readCartSave(bytes, session.game, randomSeed()) : null;
-      if (cart && !(await review(cart.facts))) return '';
-      if (!(await ask(titleActive ? S.game.replaceSaved : S.game.replaceGame))) return '';
-      const text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
-      // Loading validates it (strictly: shape, packs, ids) before anything is kept.
-      try {
-        await session.load(text);
-      } catch (e) {
-        throw new Error(saveImportMessage(e), { cause: e });
-      }
-      await suspend.loaded();
-      if (!titleActive) {
-        // The load closes the OPTIONS app that asked, so the line goes where it is still read.
-        const text = S.game.loadedSave;
-        ui!.notice(text, 'info');
-        return text;
-      }
-      await saves.put(saveSlot, saveFromJson(text) as SaveEnvelope);
-      // The title read its save when it opened: start again so CONTINUE shows this one.
-      location.reload();
-      return S.game.savedRestarting;
-    },
-    demo: opts.demo
-      ? {
-          async leave() {
-            opts.demo!.leave();
-            return '';
-          },
-        }
-      : null,
-    rom: imported && {
-      addon: imported.addon,
-      storage: {
-        line: () => (storage ? storageLine(storage) : S.game.checkingStorage),
-        async keep() {
-          const kept = await requestPersistence();
-          await refreshStorage();
-          return kept ? S.game.keepDone : S.game.keepRefused;
-        },
-      },
-      async reimport() {
-        const file = await pickFile('.nds,application/octet-stream');
-        if (file) await imported.importRom(file, false);
-        return '';
-      },
-      async addAddon() {
-        const file = await pickFile('.nds,application/octet-stream');
-        if (file) await imported.importRom(file, true);
-        return '';
-      },
-      async removeAddon() {
-        await imported.removeAddon();
-        return '';
-      },
-      async remove() {
-        await imported.remove();
-        return '';
-      },
-    },
-    mods: {
-      list: () => modList,
-      async set(id, on) {
-        const name = modList.find((m) => m.id === id)!.name;
-        const lacks = on ? await addonProblem(source, mods, id) : null;
-        if (lacks) throw new Error(S.game.modKept(true, name, lacks));
-        const result = await setMods(toggleMod(mods, id, on), (why) => S.game.modKept(on, name, why));
-        if (id === JOHTO) storeJohto(on);
-        await refreshMods();
-        const text = S.game.modToggled(on, name, result);
-        // The restart closes the OPTIONS app that asked.
-        ui!.notice(text, 'info');
-        return text;
-      },
-      folders: FOLDER_PICKER,
-      async install(from) {
-        try {
-          let files: ModFiles;
-          if (from === 'zip') {
-            const file = await pickFile('.zip,application/zip');
-            if (!file) return '';
-            if (file.size > MAX_MOD_MB * 1024 * 1024) throw new ModRefused(S.mods.tooLarge(MAX_MOD_MB));
-            files = zipFiles(new Uint8Array(await file.arrayBuffer()));
-          } else {
-            const picked = await pickFolder();
-            if (!picked) return '';
-            files = await folderFiles(picked);
-          }
-          const mod = await source.installs.check(files);
-          const { id, name, version } = mod.pack.manifest;
-          if (mods.includes(id)) throw new ModRefused(S.mods.isOn(name));
-          const was = await source.installs.put(mod);
-          await refreshMods();
-          const row = modList.find((m) => m.id === id)!;
-          const need = row.needs[0];
-          const done = was !== null ? S.mods.updated(name, was, version) : need ? S.mods.installedNeeds(name, version, S.mods.addonName(need.id)) : S.mods.installed(name, version);
-          // A running dev server's mod with this id wins over the installed one (pack-source.ts): said, not hidden.
-          return row.source === 'dev' ? `${done} ${S.mods.devServed(name)}` : done;
-        } catch (e) {
-          if (e instanceof ModRefused) throw new Error(S.mods.refused(e.message), { cause: e });
-          if (storageRefused(e)) throw new Error(S.mods.noRoom, { cause: e });
-          throw e;
-        }
-      },
-      async remove(id) {
-        const mod = modList.find((m) => m.id === id)!;
-        // An enabled mod is turned off first, by the save rules (refused while the save still uses it).
-        const result = mod.on ? await setMods(toggleMod(mods, id, false), (why) => S.mods.removeKept(mod.name, why)) : '';
-        try {
-          await source.installs.remove(id);
-        } finally {
-          await refreshMods();
-        }
-        const text = mod.on ? `${S.mods.removed(mod.name)} ${result}` : S.mods.removed(mod.name);
-        // Turning it off restarted the game, which closed the OPTIONS app that asked.
-        if (mod.on) ui!.notice(text, 'info');
-        return text;
-      },
-    },
-  };
+  const { actions: dataActions, refreshMods } = createDataActions({
+    source,
+    saves,
+    saveSlot,
+    imported: opts.imported,
+    demo: opts.demo,
+    session: () => session,
+    mods: () => mods,
+    atTitle: () => titleActive,
+    notice: (text) => ui!.notice(text, 'info'),
+    loadedSave: () => suspend.loaded(),
+    open: (next) => open(next, opts.replay ? 1 : randomSeed()),
+    swapIn,
+  });
   refreshMods().catch((e: Error) => ui!.notice(S.game.modsUnreadable(e.message)));
   if (newGameProblem) ui.notice(newGameProblem);
   if (modsProblem) ui.notice(modsProblem);

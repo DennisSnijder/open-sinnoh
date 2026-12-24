@@ -1912,17 +1912,17 @@ export interface GameTables {
   starterBalls?: NewGame['starterBalls'];
   playerSprite?: NewGame['playerSprite'];
   /**
-   * 0.72.0. HeartGold's Apricorns, by type (APRICORN_* − 1: red, yellow, blue, green, pink, white, black): the item, the
+   * 0.73.0. HeartGold's Apricorns, by type (APRICORN_* − 1: red, yellow, blue, green, pink, white, black): the item, the
    * ball Kurt makes of it, its tree and fruit sprites; `trees` the type of each Apricorn tree by number (the tree
    * object's `data[0]`), `tree` the sprite its objects have (a picked tree).
    */
   apricorns?: { types: { item: Id; ball: Id; bearing: Id; fruit: Id }[]; trees: number[]; tree: Id };
   /**
-   * 0.72.0. HeartGold's smashed rocks (rock_smash_item.c): each zone's odds of an item in percent and its table, and the
+   * 0.73.0. HeartGold's smashed rocks (rock_smash_item.c): each zone's odds of an item in percent and its table, and the
    * three tables' eight items.
    */
   rockSmash?: { odds: Record<Id, { odds: number; type: number }>; items: Id[][] };
-  /** 0.72.0. The species HeartGold's tutor in Ilex Forest can teach Headbutt. */
+  /** 0.73.0. The species HeartGold's tutor in Ilex Forest can teach Headbutt. */
   headbuttTutor?: Id[];
 }
 

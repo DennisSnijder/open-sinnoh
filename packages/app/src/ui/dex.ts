@@ -487,11 +487,11 @@ function formsPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   return [pictureAt(d, v, sel?.form ?? v.form, sel?.female ?? v.female), list, textAt(d, f.prompt, ...INFO.entry, 'left', 'dex-prompt')];
 }
 
-/** The cry page (ov21_021E3FFC.c): the picture at (48, 64), the waveform and level meter (dex-cry.ts) over cry_button. */
+/** The cry page (ov21_021E3FFC.c): the picture at (48, 64), which a tap makes cry again (as A does), the waveform and level meter (dex-cry.ts) over cry_button. */
 const CRY_PICTURE = [48, 64] as const;
 
 function cryPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
-  const pic = at(el('div', 'dex-pic', frontCanvas(d, v.species, v.form, v.female, kOf(d))), CRY_PICTURE[0] - 40, CRY_PICTURE[1] - 40, 80, 80);
+  const pic = at(button(d, 'cry', 'dex-pic', [frontCanvas(d, v.species, v.form, v.female, kOf(d))], S.aria.playCry), CRY_PICTURE[0] - 40, CRY_PICTURE[1] - 40, 80, 80);
   // Outside a game (no sound) or without the ROM's art, the page has the picture only.
   return d.sound && d.art.sheet('pokedex/cry_screen') ? [pic, new CryPage(d, v.species).el] : [pic];
 }

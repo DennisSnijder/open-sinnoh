@@ -114,7 +114,7 @@ export interface FieldHost {
   destroyObstacle(obstacle: number): void;
   destroyObstacleDone(): boolean;
   /**
-   * 0.72.0. What HeartGold's smashed rock hides (rock_smash_item.c, encounter_check.c): the zone's Rock Smash encounter,
+   * 0.73.0. What HeartGold's smashed rock hides (rock_smash_item.c, encounter_check.c): the zone's Rock Smash encounter,
    * else an item of its table by its odds (`GameTables.rockSmash`), else null.
    */
   smashedRock(): { wild: WildSpec } | { item: Id } | null;
@@ -301,7 +301,7 @@ export interface FieldHost {
    */
   pressPastoriaGymButton(): void;
   /**
-   * 0.72.0. HeartGold's Azalea Gym (azalea.c BeginAzaleaGymSpinarakRide, FlipAzaleaGymSwitch): the Spinarak at `stop`
+   * 0.73.0. HeartGold's Azalea Gym (azalea.c BeginAzaleaGymSpinarakRide, FlipAzaleaGymSwitch): the Spinarak at `stop`
    * carries the player along its rope; switch 0 or 1 turns. The script waits on `azaleaGymDone`.
    */
   rideAzaleaGymSpinarak(stop: number): void;
@@ -365,7 +365,7 @@ export interface FieldHost {
   /** 0.29.0. Decomp BerryPatches_EndWatering (`set_berry_watering_state` END): the avatar of the player's state again. */
   endWatering(): void;
   /**
-   * 0.72.0. HeartGold's FieldSystem_AnimApricornTree: the tree object shakes and its Apricorn (`GameTables.apricorns`,
+   * 0.73.0. HeartGold's FieldSystem_AnimApricornTree: the tree object shakes and its Apricorn (`GameTables.apricorns`,
    * a type) hops out to the player. The script waits on `apricornTreeDone`.
    */
   shakeApricornTree(localId: number, type: number): void;
