@@ -1,6 +1,8 @@
 from j5-route35.replay
 # Johto J6 (docs/research/johto-expansion.md): Route 36 with the strange tree and Rock Smash's giver, Route 37, and Ecruteak's
-# Pokémon Center with Bill.
+# Pokémon Center with Bill. The Togepi Egg gets ten cycles more (j3-hatch hatches it), or the grinding before decides where on
+# the way it hatches.
+set state party[4].friendship 10
 +0 wild flee
 # Route 35 to Route 36: its School Kid
 +0 press up
@@ -62,7 +64,7 @@ until idle
 until yesno 900
 +1 press a
 +1 release a
-advance text 900
+advance text 3000
 battle auto 20000
 until message 3000
 advance text 3000

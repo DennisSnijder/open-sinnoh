@@ -124,17 +124,6 @@ until idle
 until position 13 23 600
 +0 release right
 until idle
-# the Togepi Egg from Elm's aide hatches on the way
-+0 press up
-until message 600
-+0 release up
-+30 press a
-+1 release a
-until app hatch 600
-+520 tap no
-until app none 600
-advance text
-until idle 600
 +0 press up
 until position 13 20 600
 +0 release up

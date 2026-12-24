@@ -361,6 +361,11 @@ test("Route 34, the Day Care's yard, Goldenrod with its lift and Whitney's Gym, 
   await play('johto-r35.replay', place('hgss:MAP_ROUTE_35', 361, 277, 'route-35'));
 });
 
+/** The Dance Theater: Team Rocket's Grunt bothers the Kimono Girl as the player comes in. */
+const THEATER = `${START}warp hgss:MAP_ECRUTEAK_DANCE_THEATER 7 13 up
+until message 600
++30 screenshot dance-theater
+`;
 /** Morty's Gym once he is back in it: the fog, the Mediums' candles, and the first of them. */
 const ECRUTEAK_GYM = `${START}set var johto:VAR_JOHTO 4
 set var hgss:VAR_UNK_4079 2
@@ -385,7 +390,7 @@ test("Route 36's tree, Ecruteak City with its theater, the Burned Tower and Mort
   await play('johto-r37.replay', place('hgss:MAP_ROUTE_37', 393, 206, 'route-37'));
   await play('johto-ecruteak.replay', place('hgss:MAP_ECRUTEAK', 397, 176, 'ecruteak'));
   await play('johto-ecruteak-tower.replay', place('hgss:MAP_ECRUTEAK', 377, 151, 'ecruteak-burned-tower'));
-  await play('johto-theater.replay', place('hgss:MAP_ECRUTEAK_DANCE_THEATER', 7, 13, 'dance-theater'));
+  await play('johto-theater.replay', THEATER);
   await play('johto-burned.replay', place('hgss:MAP_BURNED_TOWER_1F', 15, 24, 'burned-tower'));
   await play('johto-beasts.replay', BEASTS);
   await play('johto-ecruteak-gym.replay', ECRUTEAK_GYM);
