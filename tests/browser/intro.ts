@@ -114,6 +114,14 @@ export async function fastForward<T>(page: Page, f: () => Promise<T>): Promise<T
   return result;
 }
 
+/** Holds a direction for `n` ticks of the field, or until a battle starts: as far on a busy machine as on a quick one. */
+export async function walk(page: Page, code: string, n: number): Promise<void> {
+  const from = await page.evaluate(() => window.openSinnohApp!.ticks);
+  await page.keyboard.down(code);
+  await page.waitForFunction((to) => window.openSinnohApp!.ticks >= to || window.openSinnohApp!.game.inBattle(), from + n);
+  await page.keyboard.up(code);
+}
+
 /**
  * Runs `f` with the title in real time: to look at one moment of its scene, or to tap something it redraws as it moves
  * (a tap waits for an element that stands still for two frames). Nothing changes without `fastTitle`.

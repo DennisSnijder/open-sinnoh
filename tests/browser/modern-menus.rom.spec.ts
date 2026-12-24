@@ -10,7 +10,7 @@ import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
-import { fastForward, fastTitle, setFastSpeed } from './intro.ts';
+import { fastForward, fastTitle, setFastSpeed, walk } from './intro.ts';
 import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { saveSlot } from './save.ts';
@@ -290,19 +290,26 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   await page.waitForFunction(() => window.openSinnohApp!.game.state.player.zone === 'platinum:MAP_HEADER_JUBILIFE_CITY_POKECENTER_1F' && !window.openSinnohApp!.sceneLoading() && !window.openSinnohApp!.game.scripts.running(), undefined, { timeout: 60_000 });
   // The PC's own menus (the field's): SOMEONE'S PC, then MOVE POKéMON.
   const wanted = [romText('MenuEntries_Text_PC_SomeonesPC'), romText('MenuEntries_Text_PC_MovePokemon')];
-  for (let i = 0; i < 120 && !(await page.locator('[data-screen="storage"]').count()); i++) {
-    const step = await page.evaluate((wanted) => {
-      const v = window.openSinnohApp!.game.scripts.view();
-      if (v.menu) {
-        const at = v.menu.entries.findIndex((e) => wanted.includes(e));
-        return at < 0 ? 'none' : at === v.menu.cursor ? 'KeyZ' : 'ArrowDown';
-      }
-      // A at the PC until its script starts (the warp's fade-in takes the first presses).
-      return v.message?.waitingForInput || !window.openSinnohApp!.game.scripts.running() ? 'KeyZ' : 'wait';
+  // Out of the warp's fade-in, which takes no press; then each press waits for what it changed (and a menu's first ticks, which take none).
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  /** What the PC shows, and the key that goes on from there. */
+  const pc = () =>
+    page.evaluate((wanted) => {
+      const { scripts, app } = window.openSinnohApp!.game;
+      const { menu, message } = scripts.view();
+      const at = menu ? menu.entries.findIndex((e) => wanted.includes(e)) : -1;
+      const key = menu ? (at < 0 ? 'none' : at === menu.cursor ? 'KeyZ' : 'ArrowDown') : message?.waitingForInput || !scripts.running() ? 'KeyZ' : 'wait';
+      return { key, shown: JSON.stringify([scripts.running(), app()?.app, menu?.entries, menu?.cursor, message?.text, message?.waitingForInput]) };
     }, wanted);
-    expect(step).not.toBe('none');
-    if (step !== 'wait') await page.keyboard.press(step);
-    await page.waitForTimeout(250);
+  while (!(await page.locator('[data-screen="storage"]').count())) {
+    const { key, shown } = await pc();
+    expect(key).not.toBe('none');
+    if (key !== 'wait') await page.keyboard.press(key);
+    await expect.poll(async () => (await pc()).shown, { intervals: [50] }).not.toBe(shown);
+    await page.evaluate(async () => {
+      const app = window.openSinnohApp!;
+      for (const to = app.ticks + 5; app.ticks < to; ) await new Promise(requestAnimationFrame);
+    });
   }
   const root = page.locator('[data-screen="storage"]');
   await expect(root).toHaveClass(/mm-pc/);
@@ -351,9 +358,7 @@ test('a battle opens the Modern bag and party; the battle itself stays the origi
     expect(async () => {
       for (const code of ['ArrowUp', 'ArrowDown']) {
         if (await page.evaluate(() => window.openSinnohApp!.game.inBattle())) break;
-        await page.keyboard.down(code);
-        await page.waitForTimeout(300);
-        await page.keyboard.up(code);
+        await walk(page, code, 72);
       }
       expect(await page.evaluate(() => window.openSinnohApp!.game.battle?.view().prompt?.kind)).toBe('command');
     }).toPass({ timeout: 180_000, intervals: [100] }),
