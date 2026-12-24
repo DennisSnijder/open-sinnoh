@@ -256,6 +256,38 @@ export function addTrophyGardenMon(enc: SpecialEncounterState, species: readonly
 // ---------------------------------------------------------------- Pokérus
 
 /**
+ * After a battle (Pokemon_ApplyPokerus, Pokemon_ValidatePokerus; `rand` gives the LCRNG's 16 bits): three times in 65536 a
+ * party Pokémon that never had it catches a strain; one time in three an infected one gives it to the Pokémon beside it
+ * that have no strain (one just infected from the left passes nothing on this time).
+ */
+export function battlePokerus(party: readonly Pokemon[], rand: () => number): void {
+  const luck = rand();
+  if (luck === 0x4000 || luck === 0x8000 || luck === 0xc000) {
+    let mon: Pokemon;
+    do mon = party[rand() % party.length]!;
+    while (mon.isEgg);
+    if (mon.pokerus === 0) {
+      let strain: number;
+      do strain = rand() & 0xff;
+      while ((strain & 7) === 0);
+      if (strain & 0xf0) strain &= 7;
+      mon.pokerus = (((strain | (strain << 4)) & 0xf3) + 1) & 0xff;
+    }
+  }
+  if (rand() % 3 !== 0) return;
+  for (let i = 0; i < party.length; i++) {
+    const strain = party[i]!.pokerus;
+    if (!(strain & 0xf)) continue;
+    const [left, right] = [party[i - 1], party[i + 1]];
+    if (left && !(left.pokerus & 0xf0)) left.pokerus = strain;
+    if (right && !(right.pokerus & 0xf0)) {
+      right.pokerus = strain;
+      i++;
+    }
+  }
+}
+
+/**
  * Party_UpdatePokerusStatus: each infected Pokémon's days count down by the days passed; more days than are left, or
  * more than 4, end it (strain kept: cured). A zero byte becomes 0x10.
  */

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Registries, ShipScene, ShipSceneView } from '@opensinnoh/contracts';
-import { AssetCache, pixelTexture } from './assets.ts';
+import { AssetCache, disposeGeometries, pixelTexture } from './assets.ts';
 import { fieldOutputs } from './composite.ts';
 import type { LightTemplate } from './lighting.ts';
 
@@ -203,7 +203,8 @@ export class Ships {
     for (const p of this.passes) {
       p.mixer.stopAllAction();
       for (const m of p.materials) m.dispose();
-      p.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
+      // Not `p.scene`: a posed story model is in StoryScenes' scene.
+      disposeGeometries(p.root);
       for (const texture of new Set(p.textures.values())) texture.dispose();
       p.scene.clear();
     }

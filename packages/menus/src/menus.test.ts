@@ -180,13 +180,18 @@ describe('start menu app', () => {
   it('SAVE asks, saves through the host and closes the menu', () => {
     const s = fresh();
     const saves: GameState[] = [];
-    const app = createApp({ app: 'start-menu' }, { registries, state: s, log: { stub: () => {} }, host: host(saves, s) });
+    const pose: boolean[] = [];
+    const app = createApp({ app: 'start-menu' }, { registries, state: s, log: { stub: () => {} }, host: { ...host(saves, s), savePose: (on) => void pose.push(on) } });
     tap(app, 'entry:2');
     expect(app.view()).toMatchObject({ app: 'save', phase: 'ask' });
+    expect(pose).toEqual([]);
     press(app, 'a');
     expect(app.view()).toMatchObject({ app: 'save', phase: 'done', message: 'Ari wrote the record.' });
     expect(saves).toHaveLength(1);
+    // The notebook while "saved" shows.
+    expect(pose).toEqual([true]);
     expect(press(app, 'a')).toEqual({ app: 'start-menu' });
+    expect(pose).toEqual([true, false]);
   });
 
   it('EXIT in a Safari Game goes to the title with no save question: SAVE is hidden there', () => {

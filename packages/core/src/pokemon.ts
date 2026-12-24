@@ -502,7 +502,7 @@ export interface Trainer {
  * A wild or gift Pokémon (decomp Pokemon_InitWith with random PID and IVs; Pokemon_SetCatchData sets the
  * player as OT, the ball and the met data). Wild held items are rolled by the caller (`rollWildHeldItem`).
  */
-export function createRandomPokemon(dex: Dex, rng: Rng, o: { species: Id; form?: number; level: number; trainer: Trainer; ball: Id; met: MetData; heldItem?: Id | null; pid?: number; ivs?: Stats; moves?: Id[] }): Pokemon {
+export function createRandomPokemon(dex: Dex, rng: Rng, o: { species: Id; form?: number; level: number; trainer: Trainer; ball: Id; met: MetData; heldItem?: Id | null; pid?: number | undefined; ivs?: Stats; moves?: Id[] }): Pokemon {
   const pid = o.pid ?? randomPid(rng);
   const ivs = o.ivs ?? randomIvs(rng);
   return createPokemon(dex, { species: o.species, form: o.form ?? 0, level: o.level, pid, ivs, ...o.trainer, ball: o.ball, met: o.met, heldItem: o.heldItem ?? null, ...(o.moves ? { moves: o.moves } : {}) });
@@ -518,11 +518,11 @@ export function rollWildHeldItem(stats: SpeciesStats, rng: Rng, compoundEyes = f
   return roll < withCommon ? common : rare;
 }
 
-/** A trainer's party member as imported (contracts `TrainerMon`; pid and OT id derived by the importer). */
 /** Decomp CreateNPCTrainerParty's PID low byte by the class gender (before HeartGold's override). */
 export const PID_GENDER_FEMALE = 0x78;
 export const PID_GENDER_MALE = 0x88;
 
+/** A trainer's party member as imported (contracts `TrainerMon`; pid and OT id derived by the importer). */
 export interface TrainerMonData {
   species: Id;
   form?: number;
@@ -744,11 +744,6 @@ export function shedinjaFrom(dex: Dex, mon: Pokemon, species: Id, ball: Id): Pok
   copy.ability = abilityFor(dex.form(species, copy.form), copy.pid);
   recalc(dex, copy);
   return copy;
-}
-
-/** Can `mon` learn TM/HM item `tm` (decomp CanPokemonFormLearnTM)? */
-export function canLearnTm(dex: Dex, mon: Pokemon, tm: Id): boolean {
-  return dex.form(mon.species, mon.form).tms.includes(tm);
 }
 
 /** The decomp LCRNG (LCRNG_MULTIPLIER 1103515245, LCRNG_INCREMENT 24691), for importers deriving DS values. */

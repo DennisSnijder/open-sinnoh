@@ -6,13 +6,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createTrainerPokemon, Prng, type Id, type PackData } from '@opensinnoh/core';
-import { dexOf, type Battle, type BattleSetup, type InputFrame, type Trainer } from '@opensinnoh/contracts';
+import { dexOf, type Battle, type BattleSetup, type Trainer } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import { SOAK } from '../../../../tests/soak.ts';
 import { createBattle } from '../controller.ts';
+import { idle } from './idle.ts';
 
-const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
 
 describe.skipIf(!ROM)('doubles over the ROM (OPENSINNOH_NDS_ROM)', () => {
@@ -71,7 +71,7 @@ describe.skipIf(!ROM)('doubles over the ROM (OPENSINNOH_NDS_ROM)', () => {
           });
           if (slot === undefined) throw new Error('no replacement accepted');
         }
-        b.step(IDLE);
+        b.step(idle(b));
       }
       return b;
     };

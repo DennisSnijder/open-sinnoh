@@ -23,8 +23,10 @@ const bag = (page: Page) => page.locator('[data-screen="bag"]');
 const menu = (page: Page) => page.locator('[data-screen="start-menu"]');
 const app = (page: Page) => page.evaluate(() => window.openSinnohApp!.game.app());
 
-/** The game on its idle field, with a party and items (wall clock: `?replay` keeps the original menus). */
-/** `byTouch`: no key pressed, so the touch controls stay on. */
+/**
+ * The game on its idle field, with a party and items (wall clock: `?replay` keeps the original menus).
+ * `byTouch`: no key pressed, so the touch controls stay on.
+ */
 async function toField(page: Page, query = '', byTouch = false): Promise<void> {
   if (!query.includes('replay')) await fastOpening(page);
   await page.goto(`/?packs=fixture${query}`);

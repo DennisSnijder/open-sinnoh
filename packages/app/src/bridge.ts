@@ -50,6 +50,7 @@ export function createBridge(deps: {
     radar: () => deps.session().game.world.radarPatches(),
     battle: () => deps.session().game.battle?.view() ?? null,
     prompting: () => deps.session().game.battle?.prompting() ?? false,
+    waitsForButton: () => deps.session().game.battle?.waitsForButton() ?? false,
     inBattle: () => deps.session().game.inBattle(),
     app: () => deps.session().game.app()?.app ?? null,
     blackOutWaiting: () => deps.session().game.blackOutScreen()?.waiting === true,

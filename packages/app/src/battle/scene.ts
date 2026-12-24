@@ -20,8 +20,9 @@ import { deskScale } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
 import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type PokemonFace, type PokemonSpriteForm, type Registries, type Ui2dAnimation, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
-import { drawText } from '@opensinnoh/text';
+import { drawText, textWidth } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
+import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
 import { capFlash, reduceFlashing } from '@opensinnoh/render/flash';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
@@ -128,6 +129,8 @@ const NUMBERS = {
 } as const;
 /** The textbox: window (2, 19), 27×4 tiles, in the message frame the FRAME option picks (decomp BattleSystem_GetOptionsFrame). */
 const TEXTBOX = { x: 16, y: 152, width: 216, height: 32 };
+/** The level-up window's interior. */
+const LEVEL_UP = { x: 136, y: 56, width: 112, height: 96 };
 const messageFrame = (frame: number) => `ui2d/windows/message_box_${String(frame).padStart(2, '0')}`;
 
 /** The battle backgrounds' art: this many rows of their map, black under it (the DS's textbox covers it). */
@@ -463,6 +466,10 @@ export class BattleScene {
     if (!view.prompt) {
       if (this.stage) this.within(this.stage.text, () => this.drawTextbox(view));
       else this.drawTextbox(view);
+    }
+    if (view.levelUp) {
+      if (this.stage) this.within(this.stage.text, () => this.drawLevelUp(view.levelUp!));
+      else this.drawLevelUp(view.levelUp);
     }
     if (this.panel) {
       ctx.restore();
@@ -1144,9 +1151,42 @@ export class BattleScene {
   }
 
   /** One line of the message font at DS (x, y), recoloured to fg / shadow. */
-  private text(s: string, x: number, y: number, colors: [string, string]): void {
+  private text(s: string, x: number, y: number, colors: readonly [string, string]): void {
     const font = tinted(this.deps.font(), colors);
     drawText(this.ctx, font, s, this.origin.x + x * this.scale, this.origin.y + y * this.scale, this.scale);
+  }
+
+  /** The level-up window (decomp Window_Add 17, 7, 14 × 12 tiles): names, and the values to their right edge; above it, a benched Pokémon. */
+  private drawLevelUp({ stats, mon }: NonNullable<BattleView['levelUp']>): void {
+    const { ink, male, female } = PALETTES;
+    const { x, y, width, height } = LEVEL_UP;
+    this.window(x, y, width, height);
+    stats.forEach((s, i) => {
+      this.text(s.name, x, y + 16 * i, ink);
+      this.text(s.value, x + width - 4 - textWidth(this.deps.font(), s.value), y + 16 * i, ink);
+    });
+    if (!mon) return;
+    this.window(x, 8, width, 32);
+    const sprites = this.deps.registries().pokemonSprites.get(mon.species);
+    const icon = sprites && this.image((sprites.forms[mon.form] ?? sprites.forms[0]!).icon);
+    if (icon) this.blit(icon, 0, 0, 32, 32, x - 4, 6);
+    mon.text.split('\n').forEach((line, i) => {
+      let at = x + 32;
+      // `{color 1}♂{color 0}`: the split's odd parts are the colours.
+      line.split(/\{color (\d)\}/).forEach((part, n, parts) => {
+        if (n % 2) return;
+        this.text(part, at, 8 + 16 * i, [ink, male, female][Number(parts[n - 1] ?? 0)]!);
+        at += textWidth(this.deps.font(), part);
+      });
+    });
+  }
+
+  /** A window in the field's standard frame around an interior rect. */
+  private window(x: number, y: number, width: number, height: number): void {
+    const frame = this.deps.registries().ui2d.get(this.ns('ui2d/windows/standard_field'));
+    const img = frame?.nineSlice && this.image(frame.atlas);
+    if (img) this.nineSlice(img, frame, x, y, width, height);
+    else this.fill('#f8f8f8', x - 4, y - 4, width + 8, height + 8);
   }
 
   private drawTextbox(view: BattleView): void {
@@ -1247,7 +1287,7 @@ function sliceOffset(f: number, higher: boolean): number {
 const tintCache = new WeakMap<LoadedFont, Map<string, LoadedFont>>();
 
 /** The font atlas recoloured (its dark ink → fg, its light shadow → shadow). */
-function tinted(font: LoadedFont, [fg, shadow]: [string, string]): LoadedFont {
+function tinted(font: LoadedFont, [fg, shadow]: readonly [string, string]): LoadedFont {
   let byFont = tintCache.get(font);
   if (!byFont) tintCache.set(font, (byFont = new Map()));
   const key = `${fg}/${shadow}`;

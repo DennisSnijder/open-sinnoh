@@ -111,3 +111,13 @@ describe('rod field checks', () => {
     expect(elevated.world.fishingCheck()).toBe('generic');
   });
 });
+
+it("the lead's ability on a rod: Static's slot, the top level, and the ones scared off", () => {
+  const lead = (ability: string, level = 10) => ({ ability, level, heldItem: null, isType: (s: string) => s === slots[4]!.species });
+  const cast = (l?: ReturnType<typeof lead>) => Array.from({ length: 400 }, (_, i) => fishingRoll(table, 0, { seed: i + 1 }, undefined, l).roll);
+  const share = (l?: ReturnType<typeof lead>) => cast(l).filter((r) => r!.species === slots[4]!.species).length;
+  expect(share(lead('STATIC'))).toBeGreaterThan(share() + 120);
+  expect(cast(lead('INTIMIDATE', 40)).filter((r) => !r).length).toBeGreaterThan(160);
+  expect(cast(lead('INTIMIDATE', 12)).every((r) => r)).toBe(true);
+  expect(cast(lead('OVERGROW', 40))).toEqual(cast());
+});

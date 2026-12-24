@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, Facing, GameState, ModelSprite, Registries } from '@opensinnoh/contracts';
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
-import { disposeTree, type AssetCache } from './assets.ts';
+import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
 import { billboardMaterial, reflectionMaterial, slopeDepthLift } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
@@ -270,8 +270,9 @@ export class Actors {
   private doubleExclamation: { texture: THREE.Texture; size: number } | null = null;
   private exclamationPending = true;
   /**
-   * Character shadow: a translucent dark ellipse on the ground under the feet, offset like the DS draws
-   * its shadow model (x −0.5, z +1; decomp ov5_021F134C.c). The DS shadow model itself is not imported yet.
+   * The shadow of packs without the DS's shadow model (no FIELD_EFFECT_SHADOW: the fixture and the demo): a
+   * translucent dark ellipse on the ground under the feet, offset like the DS draws its model (x −0.5, z +1;
+   * decomp ov5_021F134C.c). With the model it stands in until that has loaded, behind the black of the map load.
    */
   private readonly shadowGeometry = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2).scale(SHADOW_SIZE[0] / 2, 1, SHADOW_SIZE[1] / 2);
   private readonly shadowMaterial = fieldOutputs(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), { polygonId: 0, fog: true });
@@ -349,8 +350,14 @@ export class Actors {
     } else {
       this.field.scene.remove(a.object);
       a.clips?.mixer.uncacheRoot(a.object);
-      a.object.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      disposeGeometries(a.object);
     }
+  }
+
+  private removeBubble(id: string, b: THREE.Sprite): void {
+    this.field.scene.remove(b);
+    b.material.map!.dispose();
+    this.bubbles.delete(id);
   }
 
   /** Drops every actor (a map load). */
@@ -365,8 +372,7 @@ export class Actors {
     this.fresh = true;
     for (const e of this.emotes.values()) this.field.scene.remove(e.object);
     this.emotes.clear();
-    for (const b of this.bubbles.values()) this.field.scene.remove(b);
-    this.bubbles.clear();
+    for (const [id, b] of this.bubbles) this.removeBubble(id, b);
   }
 
   /** The drawable for an actor, or null while it loads (or when its sprite has nothing to draw). */
@@ -511,10 +517,7 @@ export class Actors {
       }
     }
     for (const [id, b] of this.bubbles) {
-      if (!live.has(id)) {
-        this.field.scene.remove(b);
-        this.bubbles.delete(id);
-      }
+      if (!live.has(id)) this.removeBubble(id, b);
     }
     return drawn;
   }
@@ -671,10 +674,7 @@ export class Actors {
     let b = this.bubbles.get(id);
     const want = v.visible ? v.bubble : undefined;
     if (!want) {
-      if (b) {
-        this.field.scene.remove(b);
-        this.bubbles.delete(id);
-      }
+      if (b) this.removeBubble(id, b);
       return;
     }
     const record = need(this.field.reg.sprites, want.sprite, 'sprite');
@@ -694,6 +694,7 @@ export class Actors {
     }
     const map = b.material.map!;
     if (map.image !== atlas.image) {
+      map.dispose();
       b.material.map = atlas.clone();
       b.material.needsUpdate = true;
     }
@@ -730,6 +731,8 @@ export class Actors {
 
   dispose(): void {
     this.clear();
+    this.exclamation?.texture.dispose();
+    this.doubleExclamation?.texture.dispose();
     if (this.shadowModel) disposeTree(this.shadowModel);
     this.shadowGeometry.dispose();
     this.shadowMaterial.dispose();

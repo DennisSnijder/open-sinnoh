@@ -179,7 +179,7 @@ describe('one double trainer (type 3, fixture pack)', () => {
     expect(tonic.view().battlers[2]!.hp).toBe(10);
     tonic.choose({ kind: 'move', slot: 0, target: 1 });
     const turn = untilPrompt(tonic);
-    expect(turn.slice(0, 2)).toEqual(['What should Emberkit try?', 'Emberkit got back\n20 HP.']);
+    expect(turn.slice(0, 2)).toEqual(['The Tonic is used!', 'Emberkit got back\n20 HP.']);
   });
 
   it('wins: one party behind both enemy battlers, never the same Pokémon twice; exp for both of the player’s per foe; the prize twice; both defeat lines', () => {

@@ -3,7 +3,7 @@
  * their labels from packages/menus (their views carry plain strings). A pack that lacks a name fails at
  * mount.
  */
-import { newGameRecord, POKETCH_APPS, poketchAppIndex, type Registries } from '@opensinnoh/contracts';
+import { baseNs, POKETCH_APPS, poketchAppIndex, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { plainText } from '@opensinnoh/menus';
 
@@ -11,7 +11,7 @@ export { plainText, POKETCH_APPS, poketchAppIndex };
 
 /** A message of the base pack by name. A pack without it fails here. */
 export function baseText(registries: Registries, name: string): string {
-  const id = `${newGameRecord(registries).id.split(':')[0]!}:${name}` as Id;
+  const id = `${baseNs(registries)}:${name}` as Id;
   const text = registries.texts.get(id);
   if (!text) throw new Error(`ui: no text ${id}`);
   return plainText(text.text);

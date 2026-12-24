@@ -10,6 +10,7 @@
  * right pick a value of a choice. The pad drives the same controls (pad-nav.ts).
  */
 import { choices, h, pick, row, snapPixels, typeText } from '@opensinnoh/ui';
+import { readStored } from './device-store.ts';
 import { reportsAnswered } from './telemetry/settings.ts';
 import { setReportsEnabled } from './telemetry/index.ts';
 import { ASK, readAnswered, storeAnswered, type SetupQuestion } from './title/setup-questions.ts';
@@ -24,13 +25,7 @@ export function answered(q: SetupQuestion): void {
   if (err) console.warn(`the setup's answers are kept for this visit only: ${err}`);
 }
 
-function storedTextSpeed(): number {
-  try {
-    return parseOptions(localStorage.getItem(OPTIONS_KEY)).options.textSpeed;
-  } catch {
-    return parseOptions(null).options.textSpeed;
-  }
-}
+const storedTextSpeed = (): number => parseOptions(readStored(OPTIONS_KEY)).options.textSpeed;
 
 interface Choice {
   id: 'textSpeed' | 'visualStyle' | 'menuStyle';

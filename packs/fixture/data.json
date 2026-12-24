@@ -16435,8 +16435,76 @@
    "text": "You slipped away!{clear}"
   },
   {
+   "id": "fixture:BattleStrings_Text_PlusStatIncrease",
+   "text": "+{var 0}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_StatValue",
+   "text": "{var 0}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonMaleLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonFemaleLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonGenderlessLevel",
+   "text": "{var 0}\nLv. {var 1}"
+  },
+  {
    "id": "fixture:BattleStrings_Text_CantEscape",
    "text": "No way out!{clear}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_CantEscape2",
+   "text": "It is stuck here!{clear}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonIgnoredOrders",
+   "text": "{var 0} does as it likes!"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonIgnoredOrdersWhileAsleep",
+   "text": "{var 0} sleeps on\nregardless!"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonBeganToNap",
+   "text": "{var 0} lies down!"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonIsLoafingAround",
+   "text": "{var 0} idles about!"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonWontObey",
+   "text": "{var 0} says no!"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonTurnedAway",
+   "text": "{var 0} looks away!"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonPretendedNotToNotice",
+   "text": "{var 0} hums\nto itself!"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonFledUsingItsAbility",
+   "text": "{var 0} slipped off\nthanks to {var 1}!{clear}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonFledUsingItsItem",
+   "text": "{var 0} slipped off\nwith its {var 1}!{clear}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_TheDistortionWorldsPokemonAppeared",
+   "text": "The {var 0} of this\nstrange place rises!{clear}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney",
+   "text": "A wild {var 0} drops out\nof the sticky tree!{clear}"
   },
   {
    "id": "fixture:BattleStrings_Text_TheWildPokemonFled",
@@ -16613,6 +16681,10 @@
   {
    "id": "fixture:BattleStrings_Text_PlayerGotMoneyForWinning",
    "text": "{var 0} earned\n${var 1}!{clear}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PlayerPickedUpMoney",
+   "text": "{var 0} gathered\n${var 1}!{clear}"
   },
   {
    "id": "fixture:BattleStrings_Text_PlayerIsOutOfUsablePokemon",
@@ -16853,6 +16925,18 @@
   {
    "id": "fixture:BattleStrings_Text_PokemonCantEscape_Foe",
    "text": "Rival {var 0} is held fast!"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonPreventsEscapeWithAbility_Ally",
+   "text": "{var 0} blocks the way\nwith {var 1}!{clear}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonPreventsEscapeWithAbility_Wild",
+   "text": "The wild {var 0} blocks the way\nwith {var 1}!{clear}"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonPreventsEscapeWithAbility_Foe",
+   "text": "Rival {var 0} blocks the way\nwith {var 1}!{clear}"
   },
   {
    "id": "fixture:BattleStrings_Text_ItDoesntAffectPokemon_Ally",
@@ -17393,6 +17477,42 @@
   {
    "id": "fixture:BattleStrings_Text_TheFoesMoveEffectWoreOff",
    "text": "TheFoesMoveEffectWoreOff"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonEvadesGroundMovesWithAbility_Ally",
+   "text": "{var 0}: PokemonEvadesGroundMovesWithAbility"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonEvadesGroundMovesWithAbility_Wild",
+   "text": "wild {var 0}: PokemonEvadesGroundMovesWithAbility"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonEvadesGroundMovesWithAbility_Foe",
+   "text": "rival {var 0}: PokemonEvadesGroundMovesWithAbility"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonAvoidedTheAttack_Ally",
+   "text": "{var 0}: PokemonAvoidedTheAttack"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonAvoidedTheAttack_Wild",
+   "text": "wild {var 0}: PokemonAvoidedTheAttack"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonAvoidedTheAttack_Foe",
+   "text": "rival {var 0}: PokemonAvoidedTheAttack"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_ForPokemonTheItemWasFlavor_Ally",
+   "text": "{var 0}: ForPokemonTheItemWasFlavor"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_ForPokemonTheItemWasFlavor_Wild",
+   "text": "wild {var 0}: ForPokemonTheItemWasFlavor"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_ForPokemonTheItemWasFlavor_Foe",
+   "text": "rival {var 0}: ForPokemonTheItemWasFlavor"
   },
   {
    "id": "fixture:BattleStrings_Text_PokemonIsConfused_Ally",
@@ -18893,6 +19013,18 @@
   {
    "id": "fixture:BattleStrings_Text_PokemonsHPIsFull_Foe",
    "text": "rival {var 0}: PokemonsHPIsFull"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonWentBackToTrainer_Ally",
+   "text": "{var 0}: PokemonWentBackToTrainer"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonWentBackToTrainer_Wild",
+   "text": "wild {var 0}: PokemonWentBackToTrainer"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonWentBackToTrainer_Foe",
+   "text": "rival {var 0}: PokemonWentBackToTrainer"
   },
   {
    "id": "fixture:BattleStrings_Text_PokemonWentToSleep_Ally",
@@ -20651,6 +20783,10 @@
    "text": "dodge"
   },
   {
+   "id": "fixture:Text_StatName_8",
+   "text": "Top HP"
+  },
+  {
    "id": "fixture:Text_ConditionName_0",
    "text": "doze"
   },
@@ -20677,6 +20813,26 @@
   {
    "id": "fixture:Text_ConditionName_6",
    "text": "crush"
+  },
+  {
+   "id": "fixture:Text_FlavorName_0",
+   "text": "far too hot"
+  },
+  {
+   "id": "fixture:Text_FlavorName_1",
+   "text": "far too dusty"
+  },
+  {
+   "id": "fixture:Text_FlavorName_2",
+   "text": "far too sugary"
+  },
+  {
+   "id": "fixture:Text_FlavorName_3",
+   "text": "far too sharp"
+  },
+  {
+   "id": "fixture:Text_FlavorName_4",
+   "text": "far too tart"
   },
   {
    "id": "fixture:Text_BlackOut_0",
@@ -20787,7 +20943,8 @@
     "fixture:Text_StatName_4",
     "fixture:Text_StatName_5",
     "fixture:Text_StatName_6",
-    "fixture:Text_StatName_7"
+    "fixture:Text_StatName_7",
+    "fixture:Text_StatName_8"
    ]
   },
   {
@@ -20801,6 +20958,17 @@
     "fixture:Text_ConditionName_4",
     "fixture:Text_ConditionName_5",
     "fixture:Text_ConditionName_6"
+   ]
+  },
+  {
+   "id": "fixture:TEXT_BANK_FLAVOR_NAMES",
+   "sourceIndex": 606,
+   "messages": [
+    "fixture:Text_FlavorName_0",
+    "fixture:Text_FlavorName_1",
+    "fixture:Text_FlavorName_2",
+    "fixture:Text_FlavorName_3",
+    "fixture:Text_FlavorName_4"
    ]
   }
  ],

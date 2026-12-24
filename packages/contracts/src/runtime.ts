@@ -279,16 +279,16 @@ export interface World extends FieldHost {
    */
   steps(): number;
   fadeState(): { color: 'black' | 'white'; alpha: number } | null;
+  /** CanUseFishingRod: surfable facing tile, and no elevated bridge. */
+  fishingCheck(): 'fish' | 'generic' | null;
+  /** FieldTask_Fishing, rod 0/1/2; blocks input and saving until finished. */
+  fish(rod: 0 | 1 | 2): void;
   /**
    * Decomp CanUseBicycle (0.20.0; the registered Bicycle on Select): null when the player can get on or
    * off here, else ITEM_USE_CANNOT_USE_WITH_PARTNER (`partner`), ITEM_USE_CANNOT_DISMOUNT (`dismount`:
    * the forced-biking gate, Cycling Road, an elevated bike bridge) or ITEM_USE_CANNOT_USE_GENERIC
    * (`generic`: very tall grass or mud, a zone without bikes, surfing).
    */
-  /** CanUseFishingRod: surfable facing tile, and no elevated bridge. */
-  fishingCheck(): 'fish' | 'generic' | null;
-  /** FieldTask_Fishing, rod 0/1/2; blocks input and saving until finished. */
-  fish(rod: 0 | 1 | 2): void;
   bicycleCheck(): 'partner' | 'dismount' | 'generic' | null;
   /**
    * 0.29.1. The gate's binoculars while they run (`FieldHost.greatMarshLookout`): the Pokémon in the screen's centre
@@ -488,11 +488,6 @@ export type MountFieldRenderer = (
 ) => Promise<FieldRenderer>;
 
 /**
- * Draws the VM's message/yes-no boxes onto a 2D canvas over the field (packages/text). `scale` is whole
- * device pixels per DS pixel. The message box is 256 DS px wide, centred horizontally at the bottom
- * of the canvas (as on the top screen); the yes/no box sits above its right end.
- */
-/**
  * A window frame image drawn as a nine-slice (0.20.0; a `Ui2dSheet` with `nineSlice`): the insets in px
  * (left, top, right, bottom); the edges and the centre repeat.
  */
@@ -514,7 +509,12 @@ export interface OverlayFrames {
   window: NineSliceArt;
 }
 
-/** `unown` (0.41.0): the font of a message with `font: 'unown'` (`NewGame.unownFont`). */
+/**
+ * Draws the VM's message/yes-no boxes onto a 2D canvas over the field (packages/text). `scale` is whole
+ * device pixels per DS pixel. The message box is 256 DS px wide, centred horizontally at the bottom
+ * of the canvas (as on the top screen); the yes/no box sits above its right end.
+ * `unown` (0.41.0): the font of a message with `font: 'unown'` (`NewGame.unownFont`).
+ */
 export type DrawScriptOverlay = (ctx: CanvasRenderingContext2D, view: ScriptView, font: LoadedFont, scale: number, frames?: OverlayFrames, unown?: LoadedFont) => void;
 
 export interface LoadedFont {

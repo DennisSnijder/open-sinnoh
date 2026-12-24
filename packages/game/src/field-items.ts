@@ -122,12 +122,6 @@ export function itemUseErrorText(error: ItemUseError, player: string): { name: s
   }
 }
 
-/** Whether the item's use runs on the field once the bag has closed (the rest are bag-side or stubs). */
-export function runsOnField(d: Pick<FieldItemDeps, 'registries'>, item: Id): boolean {
-  const uses: readonly number[] = [USE.townMap, USE.journal, USE.explorerKit, USE.bicycle, USE.pokeRadar, USE.sprayduck, USE.mulch, USE.honey, USE.vsSeeker, USE.oldRod, USE.goodRod, USE.superRod, USE.escapeRope, USE.azureFlute];
-  return uses.includes(fieldUse(d, item));
-}
-
 /**
  * The item's use on the field (after a passed check). Decomp MountOrUnmountBicycle for the Bicycle:
  * getting off changes the avatar, then the zone's BGM fades back in; getting on sets the bike BGM first
@@ -214,11 +208,6 @@ export function useRegisteredItem(d: FieldItemDeps, item = d.state.registeredIte
     return say(text.name, text.slots);
   }
   useFieldItem(d, item);
-}
-
-/** Whether a berry from the bag plants (decomp: the bag's PLANT, BerryPatch_IsEmpty: the soil faced is empty). */
-export function plantsBerry(d: Pick<FieldItemDeps, 'registries' | 'state'>, item: Id): boolean {
-  return fieldUse(d, item) === USE.berry && facingSoil(d.registries, d.state)?.patch.stage === 'none';
 }
 
 /**

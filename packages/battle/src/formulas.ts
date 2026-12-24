@@ -1,7 +1,6 @@
 /**
  * Battle formulas we own (decomp), next to the exp and EV rules in core `pokemon.ts`.
  */
-import { friendshipAfter } from '@opensinnoh/core';
 
 /**
  * Decomp Battler_CanEscape: Smoke Ball (HOLD_EFFECT_FLEE) and Run Away always escape; a battler at least as
@@ -37,11 +36,6 @@ export function moneyPenalty(partyLevels: readonly number[], badges: number, mon
   if (!Number.isInteger(badges) || badges < 0 || badges > MAX_BADGES) throw new Error(`money penalty: ${badges} badges`);
   const mul = [2, 4, 6, 9, 12, 16, 20, 25, 30][Math.min(badges, 8)]!;
   return Math.min(money, Math.max(0, ...partyLevels) * 4 * mul);
-}
-
-/** Decomp FRIENDSHIP_EVENT_LEVEL_UP (core `friendshipAfter`). */
-export function levelUpFriendship(friendship: number, luxuryBall: boolean, sootheBell: boolean): number {
-  return friendshipAfter('levelUp', friendship, luxuryBall, sootheBell);
 }
 
 /** Gauge pixels: the HP bar is 48 px (6 cells), the EXP bar 96 (12). */
