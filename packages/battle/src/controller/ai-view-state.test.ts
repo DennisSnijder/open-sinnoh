@@ -20,8 +20,7 @@ const items = new Map(base.items).set(f('ITEM_LEFTOVERS'), { ...base.items.get(f
 const template = [...base.abilities.values()][0]!;
 const abilities = new Map(base.abilities);
 for (const [i, name] of ['INSOMNIA', 'NO_GUARD', 'WONDER_GUARD', 'LEVITATE'].entries()) abilities.set(f(`ABILITY_${name}`), { ...template, id: f(`ABILITY_${name}`), sourceIndex: 700 + i });
-const row = (type: string, on: string, multiplier: number) => [f(`TYPE_${type}`), { ...base.types.get(f(`TYPE_${type}`))!, matchups: [{ type: f(`TYPE_${on}`), multiplier, foresight: false }] }] as const;
-const types = new Map([...base.types, row('WATER', 'FIRE', 20), row('GROUND', 'FLYING', 0)]);
+const types = new Map(base.types).set(f('TYPE_GROUND'), { ...base.types.get(f('TYPE_GROUND'))!, matchups: [{ type: f('TYPE_FLYING'), multiplier: 0, foresight: false }] });
 const registries: Registries = { ...base, moves, items, abilities, types };
 const data = simData(registries, { stub() {} });
 const num = (name: string) => registries.moves.get(f(`MOVE_${name}`))!.sourceIndex!;
