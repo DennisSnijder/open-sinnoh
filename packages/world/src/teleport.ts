@@ -10,6 +10,9 @@
  * - the warp-in: the fade from black with the camera 150 units in at once, fast spins until it has faded in, the
  *   camera easing back over 60 frames, four more fast spins, sFadeInWarpAnimation, then the end once the camera is back.
  *
+ * Dig (sDigTeleportStates too) and the Escape Rope (sEscapeRopeStates: no cut-in) sound SEQ_SE_DP_KAIDAN2 and fade to and
+ * from white instead; the map change is the caller's (their exit location).
+ *
  * A movement animation's step (a face or a one-frame delay) takes one tick, and its end is seen on the tick after.
  */
 import type { Facing } from '@opensinnoh/contracts';
@@ -44,7 +47,10 @@ class Spin {
 }
 
 export interface TeleportHost {
-  cutIn: HmCutIn;
+  /** Null: the Escape Rope, which has none. */
+  cutIn: HmCutIn | null;
+  /** The warp-out spin's sound. */
+  sound: 'SEQ_SE_DP_TELE' | 'SEQ_SE_DP_KAIDAN2';
   se(name: string): void;
   fade(kind: 'in' | 'out'): void;
   fadeDone(): boolean;
@@ -73,13 +79,15 @@ export class TeleportTask {
     if (this.zoomActive) this.zoom.tick();
     switch (this.phase) {
       case 'cut-in':
-        if (this.h.cutIn.step()) this.phase = 'out-start';
-        return;
+        if (this.h.cutIn && !this.h.cutIn.step()) return;
+        this.phase = 'out-start';
+        if (this.h.cutIn) return;
+        // falls through (the Escape Rope starts at StartWarpOutSpinning)
       case 'out-start': // StartWarpOutSpinning
         this.zoom.set(1, -150 * FX, 15);
         this.zoomActive = true;
         this.spin = new Spin(OUT);
-        this.h.se('SEQ_SE_DP_TELE');
+        this.h.se(this.h.sound);
         this.runSpin();
         this.phase = 'out-spin';
         return;

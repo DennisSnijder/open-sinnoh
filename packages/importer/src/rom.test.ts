@@ -228,6 +228,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         keyboard: expect.any(Array),
         playerSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F' },
         playerHealSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_POKECENTER_HEAL' },
+        playerSaveSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SAVE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SAVE' },
         playerVsSeekerSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_VS_SEEKER', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_VS_SEEKER' },
         playerCycleSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_BIKE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_BIKE' },
         playerSurfSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SURF', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SURF' },

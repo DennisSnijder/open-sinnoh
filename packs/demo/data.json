@@ -16675,6 +16675,10 @@
    "text": "Hm?"
   },
   {
+   "id": "demo:CommonStrings_Text_PokemonSurvivedThePoisoning",
+   "text": "The poison is spent."
+  },
+  {
    "id": "demo:pl_msg_00000395_00000",
    "text": "GEAR"
   },
@@ -21457,6 +21461,10 @@
   {
    "id": "demo:Common_Text_Oh",
    "text": "Oh?"
+  },
+  {
+   "id": "demo:Common_Text_PoisonSpent",
+   "text": "The poison has run its course."
   },
   {
    "id": "demo:Village_Text_Sign",
@@ -26364,6 +26372,7 @@
    },
    "repelWoreOff": "demo:Common_RepelWoreOff",
    "hatchEgg": "demo:Common_HatchEgg",
+   "poisonFainted": "demo:Common_PoisonFainted",
    "ribbons": [
     {
      "name": "demo:Ribbon_Name_0",

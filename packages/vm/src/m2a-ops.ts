@@ -137,5 +137,13 @@ export function m2aHandlers(r: Runner): Record<string, Handler> {
       r.field.blackOut();
       return 'yield';
     },
+    // Decomp ScrCmd_258 / ScrCmd_259: the player's saving pose, and back.
+    scr_cmd_258: () => (r.field.savePose(true), 'yield'),
+    scr_cmd_259: () => (r.field.savePose(false), 'yield'),
+    // Decomp ScrCmd_BlackOutFromBattle2 (the poison's whiteout): the same task.
+    black_out_from_battle2: () => {
+      r.field.blackOut();
+      return 'yield';
+    },
   };
 }

@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, isFeebasTile, isShiny, monGender, onMainMatrix, Prng, readSpecialEncounters, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -44,7 +44,7 @@ import { TELEPORT_FADE_TICKS, TeleportTask } from './teleport.ts';
 import { FieldSound } from './sound.ts';
 import { actorXZ, actorY, jumpHeight, advance, airborne, createActor, fly, startAction, wait, walk, type Actor, type Motion } from './npc.ts';
 import { spriteAnimView } from './sprite-anim.ts';
-import { Avatar } from './avatar.ts';
+import { Avatar, turned } from './avatar.ts';
 import { Effects, grassRenderer } from './effects.ts';
 import { FishingTask, fishingRoll } from './fishing.ts';
 import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, soilObjects, WateringTask, type PatchObject } from './berry-patches.ts';
@@ -93,6 +93,11 @@ const DESTROY_OBSTACLE_TICKS = 45;
 const AMITY_STEPS_MAX = 10000;
 /** Decomp SysTask_DoContestCameraFlash: BrightnessController_StartTransition over 6 frames. */
 const CAMERA_FLASH_TICKS = 6;
+/** Field_DoPoisonEffect (ov5_021EF5A8): the wobble's width by frame, in DS pixels, after its first frame's setup. */
+const POISON_WOBBLE = [0, 1, 2, 3, 2, 1];
+/** The signposts' graphics, OBJ_EVENT_GFX_* 0x5b–0x60 (sub_0203CBE0), and BG_EVENT_TYPE_WALL_SIGN. */
+const SIGNPOST_GFX = [0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60];
+const BG_EVENT_WALL_SIGN = 1;
 /** MAP_HEADER_POKEMON_LEAGUE and MAP_HEADER_VISTA_LIGHTHOUSE (the Vista Lighthouse binoculars' map changes). */
 const MAP_HEADER_POKEMON_LEAGUE = 172;
 const MAP_HEADER_VISTA_LIGHTHOUSE = 164;
@@ -223,6 +228,10 @@ export class FieldWorld implements OpenSinnohWorld {
   private lockedObjects = new Set<number>();
   /** Player completed a step this tick (read by the next checkTriggers). */
   private stepCompleted = false;
+  /** Player completed a turn in place this tick. */
+  private turnCompleted = false;
+  /** The poison effect's ticks left (POISON_WOBBLE): presentation only, not saved. */
+  private poisonTicks = 0;
   /** Steps that moved the actors' previous positions on (`steps()`). */
   private stepCount = 0;
   /** DS "moving" state: a held direction keeps walking without a turn-in-place. */
@@ -380,6 +389,7 @@ export class FieldWorld implements OpenSinnohWorld {
       breakSnowball: (x, z) => this.breakSnowball(x, z),
       distortion: () => this.distortion(),
       countStep: () => this.addGameRecord(RECORD_STEPS),
+      wildEncounter: () => this.checkWildEncounter(),
     });
     const radar = newGameRecord(reg).specialEncounters?.pokeRadar;
     this.radar = radar ? new PokeRadar({
@@ -855,6 +865,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.platformLift = null;
     this.heightCalc = true;
     this.healAvatar = false;
+    this.poisonTicks = 0;
     this.syncState();
 
     // 2. onTransition (may set object graphics vars and edit events); not when loading a save (decomp
@@ -1175,7 +1186,9 @@ export class FieldWorld implements OpenSinnohWorld {
   checkTriggers(input: InputFrame): void {
     if (this.scripts.running() || !this.settled()) return;
     const stepped = this.stepCompleted;
-    this.stepCompleted = false;
+    // PLAYER_MOVE_STATE_END: a step or a turn in place ended (not a bump).
+    const moved = stepped || this.turnCompleted;
+    this.stepCompleted = this.turnCompleted = false;
     const zone = this.zone.id;
     const p = this.hero;
 
@@ -1197,16 +1210,8 @@ export class FieldWorld implements OpenSinnohWorld {
       // The Underground's own A (UndergroundMan_ProcessInteract): traps, mining spots, the base's PC and goods, vendors,
       // buried spheres.
       if (this.ug?.interact()) return;
-      // Over a counter (TILE_BEHAVIOR_TABLE) the object one tile further is talked to (decomp sub_0203C9D4: nurses, clerks).
-      const counter = this.grid.behaviour(fx, fz) === 'TABLE';
-      const ox = counter ? fx + dx : fx;
-      const oz = counter ? fz + dz : fz;
       const dw = this.distortion();
-      // Field_DistortionInteract: in the Distortion World the object one step ahead in 3D (any surface).
-      const ahead = dw?.facingTile();
-      const obj = ahead
-        ? [...this.actors.values()].find((a) => a.x === ahead.x && a.z === ahead.z && Math.trunc(Math.trunc(a.y / 8) / 2) === ahead.y && a.visible)
-        : [...this.actors.values()].find((a) => a.x === ox && a.z === oz && a.visible);
+      const obj = this.facedObject();
       if (obj?.label) return this.scripts.start({ label: obj.label, zone, lastTalked: obj.localId, source: 'object' });
       // Off the land (a support), no background events; the facing tile's behaviour is the support's cell's.
       if (dw && dw.surface() !== 'land') {
@@ -1246,37 +1251,14 @@ export class FieldWorld implements OpenSinnohWorld {
       }
       const w = this.warpAt(p.x, p.z);
       if (w && BEHAVIOUR_PUSH_WARP[this.behaviour(p.x, p.z)] === undefined) return this.warpToEvent(w.toZone, w.toWarp, p.x, p.z);
-      // Decomp Field_ProcessStep → POKETCH_EVENT_PEDOMETER (not on forced movement: returned above).
-      countPoketchStep(this.state, this.reg);
-      // Decomp Field_ProcessStep → Field_UpdateDaycare (before the Repel): daycare steps, the egg roll, egg
-      // cycles; an egg with no cycles left starts CommonScript_HatchEgg. Rolls take the main stream.
-      // Decomp Field_ProcessStep → Field_UpdateSafari (before the daycare): out of balls, or the 500th step.
-      const safari = safariStep(this.reg, this.state);
-      if (safari) return this.scripts.start({ label: safari, zone, source: 'step' });
-      if (this.daycareStep()) {
-        this.addGameRecord(RECORD_EGGS_HATCHED);
-        this.addTrainerScore(SCORE_EGG_HATCHED);
-        const hatch = newGameRecord(this.reg).hatchEgg;
-        if (!hatch) throw new Error('world: an egg hatched but newGame has no hatchEgg label');
-        return this.scripts.start({ label: hatch, zone, source: 'step' });
-      }
-      // Decomp Field_ProcessStep → Repel_UpdateSteps: the last step of a Repel starts CommonScript_RepelsEffectWoreOff.
-      if (this.state.repel > 0 && --this.state.repel === 0) {
-        const label = [...this.reg.newGame.values()][0]?.repelWoreOff;
-        if (!label) throw new Error('world: the Repel wore off but newGame has no repelWoreOff label');
-        return this.scripts.start({ label, zone, source: 'step' });
-      }
-      // Decomp Field_ProcessStep → SystemVars_IncrementAmitySquareStepCount: every step counts, up to 10000.
-      const amity = newGameRecord(this.reg).amitySquare;
-      if (amity) {
-        const steps = this.varValue(amity.stepVar);
-        if (steps < AMITY_STEPS_MAX) this.state.vars[amity.stepVar] = steps + 1;
-      }
-      if (this.checkWildEncounter()) return;
+      // The Underground's field has none of these (FieldInput_Process_Underground).
+      if (!this.ug && this.stepEvents()) return;
     }
+    if (moved && (this.checkWildEncounter() || this.checkSign())) return;
 
     // Pushing into a warp: a blocked warp tile ahead (doors), or a directional warp tile underfoot (mats).
     const held = inputDir(input);
+    if (held && held === p.facing && !(p.motion && turned(p.motion)) && this.checkSign()) return;
     // SecretBases_CheckForEnterExit: pushing into the base's entrance, or onto its exit.
     if (held && held === p.facing && this.ug?.push(fx, fz)) return;
     if (held && held === p.facing) {
@@ -1287,6 +1269,91 @@ export class FieldWorld implements OpenSinnohWorld {
       const here = this.warpAt(p.x, p.z);
       if (here && BEHAVIOUR_PUSH_WARP[this.behaviour(p.x, p.z)] === held) return this.warpToEvent(here.toZone, here.toWarp, p.x, p.z);
     }
+  }
+
+  /**
+   * The object A talks to: one tile ahead, or one further over a counter (TILE_BEHAVIOR_TABLE; decomp sub_0203C9D4:
+   * nurses, clerks); in the Distortion World one step ahead in 3D (any surface; Field_DistortionInteract).
+   */
+  private facedObject(): Actor | undefined {
+    const p = this.hero;
+    const actors = [...this.actors.values()].filter((a) => a.visible);
+    const ahead = this.distortion()?.facingTile();
+    if (ahead) return actors.find((a) => a.x === ahead.x && a.z === ahead.z && Math.trunc(Math.trunc(a.y / 8) / 2) === ahead.y);
+    const [dx, dz] = DELTA[p.facing];
+    const n = this.grid.behaviour(p.x + dx, p.z + dz) === 'TABLE' ? 2 : 1;
+    return actors.find((a) => a.x === p.x + n * dx && a.z === p.z + n * dz);
+  }
+
+  /**
+   * Decomp Field_CheckSign: a sign read by facing it from the south, without A: a signpost object (sub_0203CBE0) or a
+   * wall sign event (FieldEvent_GetInteractedWallSignScript, which ignores the event's own direction).
+   */
+  private checkSign(): boolean {
+    const p = this.hero;
+    if (p.facing !== 'up') return false;
+    const zone = this.zone.id;
+    const object = this.facedObject();
+    const sprite = object?.sprite ? this.reg.sprites.get(object.sprite) : undefined;
+    if (object?.label && SIGNPOST_GFX.some((gfx) => hasNumber(sprite, gfx, baseNs(this.reg)))) {
+      this.scripts.start({ label: object.label, zone, lastTalked: object.localId, source: 'object' });
+      return true;
+    }
+    const sign = this.events.bgs.find((b) => b.sourceType === BG_EVENT_WALL_SIGN && b.x === p.x && b.z === p.z - 1);
+    if (sign) this.scripts.start({ label: sign.label, zone, source: 'bg' });
+    return !!sign;
+  }
+
+  /** Decomp Field_ProcessStep after the coord events and warps: what every step counts. TRUE when a script starts. */
+  private stepEvents(): boolean {
+    const start = (label: Id): true => {
+      this.scripts.start({ label, zone: this.zone.id, source: 'step' });
+      return true;
+    };
+    // Decomp Field_ProcessStep → POKETCH_EVENT_PEDOMETER (not on forced movement: returned above).
+    countPoketchStep(this.state, this.reg);
+    // Decomp Field_ProcessStep → Field_UpdatePoison. A base without the script (`NewGame.poisonFainted`) has no field poison.
+    const fainted = newGameRecord(this.reg).poisonFainted;
+    if (fainted) {
+      this.state.poisonSteps = (this.state.poisonSteps + 1) % POISON_STEPS;
+      const result = this.state.poisonSteps === 0 ? poisonDamage(dexOf(this.reg), this.state.party) : 'none';
+      if (result !== 'none') {
+        this.poisonTicks = POISON_WOBBLE.length;
+        this.sound.play(1552); // SEQ_SE_DP_DOKU2
+      }
+      if (result === 'fainted') return start(fainted);
+    }
+    // Decomp Field_ProcessStep → Field_UpdateDaycare (before the Repel): daycare steps, the egg roll, egg
+    // cycles; an egg with no cycles left starts CommonScript_HatchEgg. Rolls take the main stream.
+    // Decomp Field_ProcessStep → Field_UpdateSafari (before the daycare): out of balls, or the 500th step.
+    const safari = safariStep(this.reg, this.state);
+    if (safari) return start(safari);
+    if (this.daycareStep()) {
+      this.addGameRecord(RECORD_EGGS_HATCHED);
+      this.addTrainerScore(SCORE_EGG_HATCHED);
+      const hatch = newGameRecord(this.reg).hatchEgg;
+      if (!hatch) throw new Error('world: an egg hatched but newGame has no hatchEgg label');
+      return start(hatch);
+    }
+    // Decomp Field_ProcessStep → Repel_UpdateSteps: the last step of a Repel starts CommonScript_RepelsEffectWoreOff.
+    if (this.state.repel > 0 && --this.state.repel === 0) {
+      const label = [...this.reg.newGame.values()][0]?.repelWoreOff;
+      if (!label) throw new Error('world: the Repel wore off but newGame has no repelWoreOff label');
+      return start(label);
+    }
+    // Decomp Field_ProcessStep → Field_UpdateFriendship: every 128th step the party may like the walk.
+    if (hasFieldSystems(this.reg)) {
+      const steps = (readSystemVar(this.reg, this.state, FIELD_VARS.friendshipSteps) + 1) % FRIENDSHIP_STEPS;
+      writeSystemVar(this.reg, this.state, FIELD_VARS.friendshipSteps, steps);
+      if (steps === 0) walkFriendship(dexOf(this.reg), this.state.party, () => nextFieldRandom(this.state));
+    }
+    // Decomp Field_ProcessStep → SystemVars_IncrementAmitySquareStepCount: every step counts, up to 10000.
+    const amity = newGameRecord(this.reg).amitySquare;
+    if (amity) {
+      const steps = this.varValue(amity.stepVar);
+      if (steps < AMITY_STEPS_MAX) this.state.vars[amity.stepVar] = steps + 1;
+    }
+    return false;
   }
 
   /** Decomp Daycare_Update with the cycle length of the clock's date (Daycare_GetEggCycleLength: 255 under the clock penalty). */
@@ -1755,6 +1822,7 @@ export class FieldWorld implements OpenSinnohWorld {
     }
     if (this.sweet) this.stepSweetScent();
     if (this.obstacleTicks > 0) this.obstacleTicks--;
+    if (this.poisonTicks > 0) this.poisonTicks--;
     if (this.elevatorRide?.step()) this.elevatorRide = null;
     if (this.healMachine?.step()) this.healMachine = null;
     if (this.shake?.step()) this.shake = null;
@@ -1807,6 +1875,7 @@ export class FieldWorld implements OpenSinnohWorld {
       }
       if (done?.kind === 'walk') this.sink(a);
       if (a === p && done?.kind === 'walk' && (done.fromX !== a.x || done.fromZ !== a.z)) this.avatar.stepEnded();
+      if (a === p && done?.source === 'input' && turned(done)) this.turnCompleted = true;
       // A Distortion World jump point's jump is a field task, not a movement action: no step events.
       if (a === p && done?.kind === 'walk' && done.source !== 'script' && done.jumpAxis === undefined) {
         this.stepCompleted = true;
@@ -2285,6 +2354,8 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.ug) props.push(...this.ug.props());
     this.scriptProps.forEach((p, i) => props.push({ key: `script-${i}`, prop: p.prop, position: [...p.position], rotation: [0, 0, 0] }));
     if (props.length) view.props = props;
+    const wobble = this.poisonTicks > 0 ? POISON_WOBBLE[POISON_WOBBLE.length - this.poisonTicks]! : 0;
+    if (wobble) view.wobble = wobble;
     const alpha = this.sweet?.alpha() ?? 0;
     if (alpha > 0) view.tint = { color: SWEET_SCENT_COLOR, alpha };
     const shipScene = this.boat?.view();
@@ -2397,7 +2468,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.fishing = new FishingTask(rod, encounter?.roll ?? null, next, (name) => {
       const ns = this.zone.id.split(':')[0];
       this.scripts.notice(`${ns}:${name}` as Id, []);
-    }, gotAway);
+    }, gotAway, () => this.sound.play(1616)); // SEQ_SE_DP_FW104
   }
 
   /** ConvertRodTypeToRodItem. */
@@ -2757,8 +2828,11 @@ export class FieldWorld implements OpenSinnohWorld {
    * (`NewGame.playerCycleSprite`, `playerSurfSprite`): the speed clears and surfing shows the blob.
    */
   setPlayerState(state: GameState['playerState']): void {
-    // MountOrUnmountBicycle: getting on clears the Poké Radar's chain.
-    if (state === 'cycle') this.radar?.clear();
+    // MountOrUnmountBicycle: getting on clears the Poké Radar's chain; PlayerAvatar_RequestStateCycle: its bell.
+    if (state === 'cycle') {
+      this.radar?.clear();
+      this.sound.play(1560); // SEQ_SE_DP_JITENSYA
+    }
     this.state.playerState = state;
     this.healAvatar = false;
     this.hero.sprite = this.playerSprite();
@@ -2852,13 +2926,26 @@ export class FieldWorld implements OpenSinnohWorld {
    * The heal avatar (decomp PlayerAvatar_RequestStateHeal): the sprite with the give/receive poses; the contest attire
    * (ChangeIntoContestAttire's PlayerAvatar_Redraw with PLAYER_AVATAR_CONTEST). Both last until the next map load or state change.
    */
-  setPlayerAvatar(avatar: 'heal' | 'contest'): void {
+  setPlayerAvatar(avatar: 'heal' | 'contest' | 'save'): void {
     const ng = [...this.reg.newGame.values()][0];
-    const sprites = avatar === 'heal' ? ng?.playerHealSprite : ng?.contests?.playerSprite;
+    const sprites = avatar === 'heal' ? ng?.playerHealSprite : avatar === 'save' ? ng?.playerSaveSprite : ng?.contests?.playerSprite;
     if (!sprites) throw new Error(`world: setPlayerAvatar(${avatar}): the pack has no ${avatar} sprite`);
     this.hero.sprite = sprites[this.state.gender];
     this.hero.pose = null;
     this.healAvatar = true;
+  }
+
+  /**
+   * The saving pose (decomp ov5_021E1000, ov5_021E100C): a walking player writes in the notebook while the game saves; on
+   * the bicycle and surfing nothing changes. The Distortion World's and Hearthome Gym's save sprites are the same picture.
+   */
+  savePose(on: boolean): void {
+    if (this.state.playerState !== 'walk') return;
+    if (!on) return this.setPlayerState('walk');
+    if (!newGameRecord(this.reg).playerSaveSprite) return;
+    this.setPlayerAvatar('save');
+    this.hero.pose = 'save';
+    this.hero.poseTick = 0;
   }
 
   /** Starts the approach of a trainer from the last sighting (decomp ScrCmd_StartApproachingTrainerTask). */
@@ -2956,17 +3043,19 @@ export class FieldWorld implements OpenSinnohWorld {
    * Teleport (decomp FieldMoves_TeleportTask; teleport.ts): the HM cut-in with the party Pokémon in `slot`, the warp-out
    * spin, the map change to `dest` facing down (on foot, a warp's game data, FieldSystem_SetTeleportFlags), the warp-in.
    */
-  teleport(slot: number, dest: { zone: Id; x: number; z: number; facing?: Facing }, kind: 'teleport' | 'dig' = 'teleport'): void {
+  teleport(slot: number | null, dest: { zone: Id; x: number; z: number; facing?: Facing }, kind: 'teleport' | 'dig' = 'teleport'): void {
     if (this.flyTask || this.teleportTask || this.warpState) throw new Error('world: teleport while a fly, teleport or warp runs');
-    const mon = this.state.party[slot];
-    if (!mon) throw new Error(`world: no party Pokémon in slot ${slot}`);
+    const mon = slot === null ? null : this.state.party[slot];
+    if (mon === undefined) throw new Error(`world: no party Pokémon in slot ${slot}`);
     this.get('zones', dest.zone);
     this.hero.motion = null;
     this.moving = false;
+    const color = kind === 'dig' ? 'white' : 'black';
     this.teleportTask = new TeleportTask({
-      cutIn: this.newCutIn(mon),
+      cutIn: mon && this.newCutIn(mon),
+      sound: kind === 'dig' ? 'SEQ_SE_DP_KAIDAN2' : 'SEQ_SE_DP_TELE',
       se: (name) => this.playSeNamed(name),
-      fade: (kind) => this.fade(kind, TELEPORT_FADE_TICKS, 'black'),
+      fade: (kind) => this.fade(kind, TELEPORT_FADE_TICKS, color),
       fadeDone: () => this.fadeAnim === null,
       face: (facing) => void (this.hero.facing = facing),
       changeMap: () => {

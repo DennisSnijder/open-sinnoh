@@ -15799,6 +15799,10 @@
    "text": "Hm?"
   },
   {
+   "id": "fixture:CommonStrings_Text_PokemonSurvivedThePoisoning",
+   "text": "The poison is spent."
+  },
+  {
    "id": "fixture:pl_msg_00000395_00000",
    "text": "GEAR"
   },
@@ -25687,6 +25691,7 @@
    },
    "repelWoreOff": "fixture:Common_RepelWoreOff",
    "hatchEgg": "fixture:Common_HatchEgg",
+   "poisonFainted": "fixture:Common_PoisonFainted",
    "ribbons": [
     {
      "name": "fixture:Ribbon_Name_0",

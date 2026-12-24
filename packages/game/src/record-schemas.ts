@@ -1071,6 +1071,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     keyboard: opt(arr(arr(str()))),
     playerSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     playerHealSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
+    playerSaveSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerVsSeekerSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerCycleSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     playerSurfSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
@@ -1101,6 +1102,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     pokedexUnknown: opt(obj({ category: ref('texts'), height: ref('texts'), weight: ref('texts') })),
     repelWoreOff: opt(label),
     hatchEgg: opt(label),
+    poisonFainted: opt(label),
     ribbons: opt(arr(obj({ name: ref('texts'), description: ref('texts') }))),
     credits: opt(arr(obj({ text: ref('texts'), y: int(0, 0xffff), centered: bool }))),
     gameRecords: opt(obj(

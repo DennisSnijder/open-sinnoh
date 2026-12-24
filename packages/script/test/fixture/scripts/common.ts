@@ -1,5 +1,5 @@
 import { label } from '@opensinnoh/script';
-import { f, say, t, talk } from './lib/common.ts';
+import { f, say, t, talk, v } from './lib/common.ts';
 
 const pc = (id: string, boxMode: number) =>
   label(`fixture:${id}`, (s) => {
@@ -22,6 +22,23 @@ export default [
     s.waitAbPress();
     s.closeMessage();
     s.hatchEgg();
+    s.releaseAll();
+    s.end();
+  }),
+  label('fixture:Common_PoisonFainted', (s) => {
+    s.lockAll();
+    s.getPartyCount(v('VAR_0x8004'));
+    s.setVarFromValue(v('VAR_0x8005'), 0);
+    s.goTo(label('fixture:Common_PoisonFainted_Next'));
+  }),
+  label('fixture:Common_PoisonFainted_Next', (s) => {
+    s.survivePoison(v('VAR_RESULT'), v('VAR_0x8005'));
+    s.addVar(v('VAR_0x8005'), 1);
+    s.compareVarToVar(v('VAR_0x8005'), v('VAR_0x8004'));
+    s.goToIf('ne', label('fixture:Common_PoisonFainted_Next'));
+    s.message(t('CommonStrings_Text_PokemonSurvivedThePoisoning'));
+    s.waitButton();
+    s.closeMessage();
     s.releaseAll();
     s.end();
   }),

@@ -583,6 +583,7 @@ const data = {
       pokedexUnknown: mon.dexUnknown,
       repelWoreOff: id('Common_RepelWoreOff'),
       hatchEgg: id('Common_HatchEgg'),
+      poisonFainted: id('Common_PoisonFainted'),
       ribbons: ribbonRecords.map((r) => ({ name: id(r.name), description: id(r.description) })),
       gameRecords: { scoreIncrements: Array.from({ length: GAME_RECORDS.scoreEvents }, (_, e) => e + 1), highLimit: Array.from({ length: GAME_RECORDS.count }, (_, i) => i % 2 === 0) },
       seals: {

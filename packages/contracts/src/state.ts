@@ -233,7 +233,7 @@ export interface GameState {
   fieldRng?: PrngState;
   /** FieldOverworldState exit location (not the elevator special location). Absent until an entrance is recorded. */
   escapeLocation?: { zone: Id; x: number; z: number; facing: Facing };
-  schemaVersion: 25;
+  schemaVersion: 26;
   packs: { id: string; version: string }[];
   /**
    * The player's and the base game's rival's names. 0.67.0 `extra`: a name another game's scripts give (`name_rival` in
@@ -350,6 +350,8 @@ export interface GameState {
   wallpapersUnlocked: number;
   /** Repel steps left (decomp SpecialEncounter repel steps), v7. */
   repel: number;
+  /** The steps since the poison last hurt the party, 0–3 (decomp FieldOverworldState poisonStepCount), v26. */
+  poisonSteps: number;
   /** 0.32.1. The Repel used last (`useRepel`), for the repeat-Repel prompt (`DeviceOptions.repelPrompt`). */
   repelItem?: Id;
   /**
