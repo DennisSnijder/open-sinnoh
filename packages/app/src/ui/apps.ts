@@ -47,7 +47,7 @@ import { modernSummary } from './modern-summary.ts';
 import { footButton, frameOf, screen } from './modern.ts';
 import { summary } from './summary.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
-import { bgPicture } from './sprites.ts';
+import { bgPicture, playing } from './sprites.ts';
 import type { Palette } from './pixel-font.ts';
 import type { OptionsScreen } from './options-screen.ts';
 import { S } from '../strings/index.ts';
@@ -118,6 +118,11 @@ export function messageBox(d: DrawContext, text: string, waiting: boolean): HTML
   const box = says(el('div', `msg-box${waiting ? ' waiting' : ''}`, d.flow(text, true)), text);
   d.art.frame(box, d.messageFrame ?? `windows/message_box_${String(d.frame).padStart(2, '0')}`);
   box.setAttribute('aria-live', 'polite');
+  // The waiting arrow on the frame's right, in its colours (apps.css); packs without it get a drawn one.
+  if (waiting) {
+    const [path, frame] = d.messageFrame ? ['windows/scroll_cursor_underground', 0] as const : ['windows/scroll_cursor', d.frame] as const;
+    box.append(...playing({ ...d, unit: d.scale }, path, frame, 0, 0, 'msg-arrow'));
+  }
   if (waiting) {
     // Focusable like a button, but a div: a <button> would lay out (shrink-to-fit) differently.
     box.setAttribute('role', 'button');

@@ -18,7 +18,8 @@
  *   filled with sCharsBgColor, the 16 × 19 cells checkered with sCharsAltBgColor), `textColors` the keys'
  *   TEXT_COLOR(14, 15, 0); its OBJs (sprites NCGR 10, NCLR 1, NCER
  *   12, NANR 14) as `naming/sprites`, whose animations 48/49 (the boy, the girl) and 51 (the rival) are the entry
- *   box's icon;
+ *   box's icon; `naming/cursors_lit`: the cells the cursor's glow colours (NamingScreen_PaletteGlowEffect, sprite palette 1's
+ *   colour 13) at their brightest, in the same order with the same animations, the others empty;
  * - the badge case's badges (trainer_case.narc: sprites 33, cells 44, one NCLR per badge from 16):
  *   `trainer_case/badges`, cell 8d + i = badge i (decomp BADGE_ID_* order) with palette d, its dirt (TrainerCase_DrawBadgeDirt:
  *   0 polished, 1 as it comes, 2 dirty, 3 filthy); the polished ones' sparkles over them (animations 8 and 9 on
@@ -41,7 +42,7 @@
  *   sRibbonDataTable (ribbon.c), which also gives each ribbon's name and description message.
  */
 import { readNarc, type NitroFs } from '@opensinnoh/nds';
-import { crop, renderCell, type CellImage, type Image } from './compose.ts';
+import { blankImage, crop, renderCell, type CellImage, type Image } from './compose.ts';
 import { readNanr } from './nanr.ts';
 import { readNcer } from './ncer.ts';
 import { blocks, charactersOf, need, PaletteRam, readNclr, readNcgr, readNcgrData, readNscr, renderScreen, rgb555, type Characters } from './nitro2d.ts';
@@ -73,6 +74,8 @@ const NAMING = {
   bg: 4,
   pages: [6, 7, 8],
   sprites: { ncgr: 10, nclr: 1, ncer: 12, nanr: 14 },
+  /** The cursors' colour, and its brightest: GX_RGB(29, 15 + 10, 0). */
+  glow: { color: 16 + 13, lit: 29 | (25 << 5) },
   /** The keyboard window (DS px of the panel's screen), its palette, cell, and per page sCharsBgColor / sCharsAltBgColor. */
   keys: { x: 16, y: 8, width: 26 * 8, height: 12 * 8, palette: 1, cellW: 16, cellH: 19, rows: 5, fill: [4, 7, 13], alt: [3, 6, 12], text: { fg: 14, shadow: 15 } },
 };
@@ -192,6 +195,20 @@ function markCells(box: Uint8Array[]): CellImage[] {
 }
 
 /** `ribbonTable`: the SHA1-checked arm9 sRibbonDataTable bytes. Returns each ribbon's texts, by ribbon id. */
+/** The naming sprites' cells in the cursors' colour alone, at its brightest. */
+function litCells(namein: Uint8Array[]): CellImage[] {
+  const { sprites, glow } = NAMING;
+  const colors = readNclr(namein[sprites.nclr]!).colors.map((c, i) => (i === glow.color ? glow.lit : c));
+  const bank = readNcer(namein[sprites.ncer]!);
+  const chars = readNcgrData(namein[sprites.ncgr]!).data;
+  const lit = rgb555(glow.lit).join();
+  return bank.cells.map((c) => {
+    const cell = renderCell(c, chars, colors, { mapping: bank.mapping });
+    const uses = cell.rgba.some((_, i) => i % 4 === 0 && cell.rgba[i + 3] === 255 && cell.rgba.subarray(i, i + 3).join() === lit);
+    return uses ? cell : { ...blankImage(0, 0), originX: 0, originY: 0 };
+  });
+}
+
 export function importMenuArt(fs: NitroFs, sheets: Sheets, ribbonTable: Uint8Array): RibbonText[] {
   const pst = narcOf(fs, SUMMARY);
   sheets.obj('summary/tabs', pst, SUMMARY.tabs);
@@ -213,6 +230,7 @@ export function importMenuArt(fs: NitroFs, sheets: Sheets, ribbonTable: Uint8Arr
   NAMING.pages.forEach((member, p) => sheets.image(`naming/keys_${p}`, namingKeys(screenImage(namein, member, NAMING.tiles, NAMING.nclr, false), keyColors, p), { textColors: [keyText] }));
   // The screen's OBJs (naming_screen_sprites): among them the entry box's icons (NamingScreen_InitIconSprite).
   sheets.obj('naming/sprites', namein, NAMING.sprites);
+  sheets.add('naming/cursors_lit', litCells(namein), { animations: animations(readNanr(namein[NAMING.sprites.nanr]!)) });
 
   const tc = readNarc(fs.file(CASE.path));
   const bank = readNcer(tc[CASE.badgeCells]!);

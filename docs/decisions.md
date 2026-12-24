@@ -829,6 +829,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The battle's sounds are one table** (`controller/sounds.ts`), played by the controller beside what they belong to,
   through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
   pile them up.
+- **Experience is paid inside the turn.** The sim's turn stops after an action that felled a foe with more to come
+  (`stopForExp`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
+  on the DS (MoveEnd). The turn's end is one action of the sim: a level gained between two of its effects counts after it.
 - **The level-up window waits for a button** (gains, then totals), as on the DS. It is no prompt: replays press A on it
   by themselves (`until.ts` `tickOn`), so a replay never names a level-up.
 - **Obedience is a rule we add to the sim** (`controller/obedience.ts`), checked as the Pokémon acts, after sleep and
@@ -915,12 +918,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   item (SEQ_SE_DP_CUSTOM06), and an item's message closes without a sound.
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
   field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
-  there it is shown from the start.
+  there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input
+  away (the DS waits 18 ticks for it), so the next input ends it. The row shakes as a new page is in; a full name
+  refuses more letters silently, as on the DS.
 - **The Pokédex, Pokétch, Town Map and others are headless models** with ROM art. The Pokétch runs next
   to the field and keeps the decomp's saved data (the memo is lost on app change, as on the DS); its
   timers count game ticks so replays are exact.
 - **Field signs are the ROM's boards** (`OverlayFrames.signs`), a town's or route's picture named by the sign object's own
-  data. The trainer tips' blue board (the palette's fourth row) is not imported, so theirs is still the drawn one.
+  data; the trainer tips' is the blue one, their long text scrolling on it.
+- **The waiting arrow is the ROM's, on the frame's right**, in the FRAME option's (or the sign's) colours, and shows only
+  while a text has more to say, as on the DS: a script's wait for a button after the last line shows none. A menu's cursor
+  is the message font's own arrow.
 - **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
   panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
   zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where

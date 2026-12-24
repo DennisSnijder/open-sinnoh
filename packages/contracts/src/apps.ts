@@ -1486,6 +1486,8 @@ export interface NamingView {
   cursor: { row: number; col: number };
   /** 0.74.0. After a touch the cursor is not shown; the next button only shows it again. */
   cursorHidden?: true;
+  /** 0.77.0. The key just entered from the keyboard, while the DS marks it (18 ticks, or until the next input); `n` counts them. */
+  press?: { row: number; col: number; n: number };
   back: string;
   ok: string;
 }

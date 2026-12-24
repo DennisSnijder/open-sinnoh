@@ -504,19 +504,29 @@ export interface NineSliceArt {
  * field frame of menus and the yes/no box (Window_DrawStandardFrame, `windows/standard_field`). Absent
  * when the base pack has no frames (the fixture): original drawn borders. `ink` (0.73.0): the cursors' and
  * the waiting arrow's colour on frames that are not light (the Underground's), else dark. `signs` (0.74.0): the
- * signposts' boards (`signpost/<kind>`), each with the message font in its text colours.
+ * signposts' boards (`signpost/<kind>`), each with the message font in its text colours. `arrow` (0.77.0): the message box's
+ * waiting arrow in the frame's colours (`windows/scroll_cursor`).
  */
 export interface OverlayFrames {
   message: NineSliceArt;
   window: NineSliceArt;
   ink?: string;
   signs?: Partial<Record<SignpostKind, SignArt>>;
+  arrow?: ArrowArt;
+}
+
+/** 0.77.0. The waiting arrow's three pictures, by `ScriptView.message.arrow`. */
+export interface ArrowArt {
+  image: CanvasImageSource;
+  cells: readonly { x: number; y: number; w: number; h: number; ox: number; oy: number }[];
 }
 
 /** A signpost's board; `pictures`: the ones a map or arrow sign has at its left, by `signpost.picture`. */
 export interface SignArt {
   board: NineSliceArt;
   font: LoadedFont;
+  /** 0.77.0. */
+  arrow?: ArrowArt;
   pictures?: { image: CanvasImageSource; cells: readonly { x: number; y: number; w: number; h: number }[] };
 }
 

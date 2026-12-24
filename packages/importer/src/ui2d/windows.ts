@@ -9,9 +9,13 @@
  * the field frame in standard_underground.NCLR, and `windows/message_box_underground`, message box frame 0 (whatever the
  * FRAME option) in the first row of ug_trap.narc's text_window.NCLR. Their interior is the windows' fill, colour 15 of that
  * palette's text rows (2 the messages', 3 the menus' and lists'), and `textColors` the text's, colours 1 and 2.
+ *
+ * `windows/scroll_cursor` is the arrow a message box shows while it waits for a button to go on (scroll_cursor.NCGR, Platinum
+ * only): three cells for each FRAME option, in its frame's colours, and their animation; `windows/scroll_cursor_underground`
+ * the Underground's.
  */
 import { readNarc, type NitroFs } from '@opensinnoh/nds';
-import { blankImage, type Image } from './compose.ts';
+import { blankImage, crop, type Image } from './compose.ts';
 import { readNclr, readNcgr, rgb555, type Characters } from './nitro2d.ts';
 import type { Sheets } from './sheets.ts';
 
@@ -25,10 +29,12 @@ export interface WindowFrameLayout {
   standardPalette: number;
   /** The message box palettes' first member. */
   messageNclr: number;
+  /** scroll_cursor.NCGR. */
+  scrollCursor?: number;
   /** The Underground's windows: standard_underground.NCLR (STANDARD_WINDOW_UNDERGROUND) here, and text_window.NCLR in its own NARC. */
   underground?: { standardPalette: number; text: { path: string; count: number; member: number } };
 }
-export const PLATINUM_WINDOW_FRAMES: WindowFrameLayout = { path: '/graphic/pl_winframe.narc', count: 50, standardPalette: 24, messageNclr: 25, underground: { standardPalette: 45, text: { path: '/data/ug_trap.narc', count: 53, member: 52 } } };
+export const PLATINUM_WINDOW_FRAMES: WindowFrameLayout = { path: '/graphic/pl_winframe.narc', count: 50, standardPalette: 24, messageNclr: 25, scrollCursor: 22, underground: { standardPalette: 45, text: { path: '/data/ug_trap.narc', count: 53, member: 52 } } };
 export const HEARTGOLD_WINDOW_FRAMES: WindowFrameLayout = { path: '/a/0/3/8', count: 51, standardPalette: 25, messageNclr: 26 };
 const STANDARD = { system: 0, field: 1 };
 export const MESSAGE_BOX_FRAMES = 20;
@@ -57,6 +63,19 @@ export function filledFrame(sheets: Sheets, path: string, img: Image, slice: [nu
   sheets.image(path, img, { nineSlice: slice, textColors: [{ fg: hex(printed[1]!), shadow: hex(printed[2]!) }] });
 }
 
+/** The waiting arrow: its three pictures, 2 × 2 characters each, and the order they show in, 9 vertical blanks (4½ ticks) each (TextPrinter_DrawScrollArrow). */
+const SCROLL_CURSOR = { frames: 3, size: 16, order: [0, 1, 2, 1], ticks: [5, 4, 5, 4] };
+/** Adds the waiting arrow in each palette row: three cells and an animation a row. It is drawn 3 px left of its characters (DrawMessageBoxScrollCursor). */
+export function scrollCursor(sheets: Sheets, path: string, chars: Characters, rows: Uint16Array[]): void {
+  const { frames, size, order, ticks } = SCROLL_CURSOR;
+  const cells = rows.flatMap((row) => {
+    const strip = grid(chars, row, 2, 2 * frames);
+    return Array.from({ length: frames }, (_, f) => ({ ...crop(strip, 0, f * size, size, size), originX: 3, originY: 0 }));
+  });
+  const animations = rows.map((_, r) => ({ mode: 'loop' as const, loopStart: 0, frames: order.map((f, i) => ({ cell: r * frames + f, ticks: ticks[i]! })) }));
+  sheets.add(path, cells, { animations });
+}
+
 export function importWindowFrames(fs: NitroFs, sheets: Sheets, layout: WindowFrameLayout = PLATINUM_WINDOW_FRAMES): void {
   const narc = readNarc(fs.file(layout.path));
   if (narc.length !== layout.count) throw new Error(`${layout.path}: ${narc.length} members, expected ${layout.count}`);
@@ -65,6 +84,8 @@ export function importWindowFrames(fs: NitroFs, sheets: Sheets, layout: WindowFr
   for (let f = 0; f < MESSAGE_BOX_FRAMES; f++) {
     sheets.image(`windows/message_box_${String(f).padStart(2, '0')}`, grid(readNcgr(narc[2 + f]!), readNclr(narc[layout.messageNclr + f]!).colors, 6, 3), { nineSlice: MESSAGE_BOX_SLICE });
   }
+  const arrow = layout.scrollCursor === undefined ? null : readNcgr(narc[layout.scrollCursor]!);
+  if (arrow) scrollCursor(sheets, 'windows/scroll_cursor', arrow, Array.from({ length: MESSAGE_BOX_FRAMES }, (_, f) => readNclr(narc[layout.messageNclr + f]!).colors));
   if (layout.underground) {
     const { standardPalette, text } = layout.underground;
     const members = readNarc(fs.file(text.path));
@@ -73,5 +94,6 @@ export function importWindowFrames(fs: NitroFs, sheets: Sheets, layout: WindowFr
     const row = (n: number) => colors.subarray(n * 16, n * 16 + 16);
     filledFrame(sheets, 'windows/standard_underground', grid(readNcgr(narc[STANDARD.field]!), readNclr(narc[standardPalette]!).colors, 3, 3), [8, 8, 8, 8], row(3));
     filledFrame(sheets, 'windows/message_box_underground', grid(readNcgr(narc[2]!), row(0), 6, 3), MESSAGE_BOX_SLICE, row(2));
+    if (arrow) scrollCursor(sheets, 'windows/scroll_cursor_underground', arrow, [row(0)]);
   }
 }

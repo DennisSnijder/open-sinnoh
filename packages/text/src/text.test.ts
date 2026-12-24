@@ -321,6 +321,27 @@ describe('drawScriptOverlay', () => {
     expect(() => drawScriptOverlay(ctx, sign(2), font('plain'), 2, frames)).toThrow('no picture 2');
   });
 
+  it("draws the waiting arrow on the frame's right while the text waits, in the frame's art, and the font's menu cursor", () => {
+    const image = (name: string) => ({ name, width: 64 }) as unknown as CanvasImageSource;
+    const font = loadFont({ chars: 'Hi‣', widths: [6, 3, 6], cellWidth: 8, cellHeight: 16 }, image('font'));
+    const art: NineSliceArt = { image: image('frame'), width: 24, height: 24, slice: [8, 8, 8, 8] };
+    const arrow = (name: string) => ({ image: image(name), cells: [0, 1, 2].map((i) => ({ x: i * 16, y: 0, w: 16, h: 16, ox: 3, oy: 0 })) });
+    const frames: OverlayFrames = { message: art, window: art, arrow: arrow('arrow'), signs: { scrolling: { board: art, font, arrow: arrow('blue') } } };
+    const draw = (view: Partial<ScriptView>) => {
+      const named: unknown[][] = [];
+      const ctx = fakeCtx([]);
+      ctx.drawImage = ((img: { name: string }, ...rest: number[]) => named.push([img.name, ...rest])) as never;
+      drawScriptOverlay(ctx, { message: null, yesNo: null, menu: null, panel: { kind: 'idle', title: '' }, app: null, ...view }, font, 2, frames);
+      return named.filter((c) => c[0] !== 'frame');
+    };
+    // The box's interior ends at x 232: 8 on, less the cell's origin, and 16 down.
+    expect(draw({ message: { text: '', waitingForInput: true, arrow: 1 } })).toEqual([['arrow', 16, 0, 16, 16, 2 * 237, 2 * 168, 32, 32]]);
+    expect(draw({ message: { text: '', waitingForInput: true, arrow: 2, signpost: { kind: 'scrolling', offset: 0 } } })[0]!.slice(0, 2)).toEqual(['blue', 32]);
+    // A script's own wait for a button shows none (its printer is done).
+    expect(draw({ message: { text: '', waitingForInput: true } })).toEqual([]);
+    expect(draw({ yesNo: { yes: 'H', no: 'i', cursor: 1 } }).at(-1)).toEqual(['font', 16, 0, 8, 16, 400, 240, 16, 32]);
+  });
+
   it('panel choice hit-testing', () => {
     const rects = choiceRects(3);
     expect(rects).toHaveLength(3);

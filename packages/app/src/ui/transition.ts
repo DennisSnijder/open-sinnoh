@@ -8,6 +8,14 @@
 export const VBLANK = 1000 / 60;
 export const TICK = 1000 / 30;
 
+/** Keyframes that show a node only from `from` to `to` (0–1) of its animation. */
+export const during = (from: number, to: number): Keyframe[] => [
+  { opacity: from ? 0 : 1, offset: 0, easing: 'steps(1, end)' },
+  ...(from ? [{ opacity: 1, offset: from, easing: 'steps(1, end)' }] : []),
+  ...(to < 1 ? [{ opacity: 0, offset: to, easing: 'steps(1, end)' }] : []),
+  { opacity: to < 1 ? 0 : 1, offset: 1 },
+];
+
 export interface Move<V, K> {
   kind: K;
   from: V;
@@ -45,6 +53,13 @@ export function play(move: { start: number }, node: HTMLElement, frames: Keyfram
 
 /** Hides `node` until `ms` into the move. */
 export const appear = (move: { start: number }, node: HTMLElement, ms: number): Animation => play(move, node, [{ visibility: 'hidden' }, { visibility: 'hidden' }], 0, ms);
+
+/** Shows `picture` over the new view from `from` to `to` ms into the move only. */
+export function flash<E extends HTMLElement>(move: { start: number }, picture: E, from: number, to: number): E {
+  // The last keyframe is past `to`, where it is gone.
+  play(move, picture, during(from / (to + TICK), to / (to + TICK)), 0, to + TICK);
+  return ghost(move, picture, to);
+}
 
 /** Makes a drawing of the old view a picture only, gone `ms` into the move. */
 export function ghost<E extends HTMLElement>(move: { start: number }, node: E, ms: number): E {

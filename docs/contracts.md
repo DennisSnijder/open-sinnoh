@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.77.0 (importer platinum-121): the waiting arrow from the ROM: `ScriptView.message.arrow?` (its picture, only while the text waits to go on; a script's own wait for a button shows none), `OverlayFrames.arrow?` and `SignArt.arrow?` (`ArrowArt`). `NamingView.press?`: the key just entered, while the DS marks it.
 - 0.76.0: the menu apps' messages print at the player's text speed. `AppMessage.page?` (set while the box prints: the whole
   page, `text` being what is printed of it) and `asks?` (with `page`: YES/NO or a count comes once it is printed);
   `waiting` holds once printed. `SaveView.message` and `MartView.message` are an `AppMessage`; a mart's menu is empty and its

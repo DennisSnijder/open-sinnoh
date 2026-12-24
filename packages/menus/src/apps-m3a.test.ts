@@ -1039,6 +1039,21 @@ describe('naming screen', () => {
     expect(tap(same, 'ok')).toEqual({ app: 'naming', name: null });
   });
 
+  it('marks the key just entered, until its animation ends or the next input; a full name refuses more without a mark', () => {
+    const app = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 2, gender: 'male', pokemon: null });
+    press(app, 'a');
+    expect(view(app).press).toEqual({ row: 0, col: 0, n: 1 });
+    let ticks = 1;
+    for (; view(app).press; ticks++) app.step({ held: [], pressed: [], touch: null });
+    expect(ticks).toBe(18);
+    expect(view(app).press).toBeUndefined();
+    press(app, 'a');
+    expect(view(app)).toMatchObject({ press: { row: 0, col: 0, n: 2 }, cursor: { row: -1, col: 4 } });
+    tap(app, 'key:0:3');
+    expect(view(app)).toMatchObject({ text: 'AA' });
+    expect(view(app).press).toBeUndefined();
+  });
+
   // sHomeRowAll and NamingScreen_MoveCursor: the button row is 13 cells, columns 6 and 7 a gap.
   it('moves over the button row as the DS: past the gap, off a button at the column it was entered', () => {
     const app = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null });

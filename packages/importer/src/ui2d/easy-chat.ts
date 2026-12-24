@@ -6,7 +6,7 @@
  *   lists (ov20_021D3864.c);
  * - `easy_chat/groups` and `letters`: the lists' plates (BG1, categories.c), from `LIST_ROW` down;
  * - `easy_chat/cursors`: the cursors and arrows, by their animations;
- * - `easy_chat/mode_button`: GROUP MODE's and ABC MODE's button on the touch screen, up and in, and `easy_chat/touch`,
+ * - `easy_chat/mode_button`: GROUP MODE's and ABC MODE's button on the touch screen, up, going in (two) and in, and `easy_chat/touch`,
  *   what they are on (ov20_021D4728.c);
  * - `easy_chat/ink`: 1×1 swatches whose `textColors` are the page's `text`, a `word` in its blank, a `closed` group and the
  *   mode `button`'s.
@@ -27,8 +27,8 @@ const LIST_ROW = 64;
 const LISTS = { groups: -4, letters: 252 };
 /** The lists' text is in palette 11. */
 const LIST_TEXT = 11 * 16;
-/** The mode button's maps: up, and in (each button's animation ends on it). */
-const BUTTON = [12, 15];
+/** The mode button's maps, as it goes in (ABC MODE's own, 16–19, look the same). */
+const BUTTON = [12, 13, 14, 15];
 
 const css = (color: number): string => `#${rgb555(color).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 /** A text's two colours of a palette row. */

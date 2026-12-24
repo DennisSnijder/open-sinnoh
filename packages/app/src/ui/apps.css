@@ -30,6 +30,10 @@
   background: var(--cursor); clip-path: polygon(0 0, 100% 0, 50% 100%); animation: msg-arrow 0.6s steps(2) infinite;
 }
 @keyframes msg-arrow { 50% { transform: translateY(var(--dot)); } }
+/* The ROM's arrow: on the frame's right, over the box's last 16 px (TextPrinter_DrawScrollArrow). */
+:where(.msg-box) { position: relative; }
+.ui-layer[data-mode] .msg-box.waiting > .msg-arrow { position: absolute; left: calc(100% + var(--dot) * 5); right: auto; top: auto; bottom: 0; width: calc(var(--dot) * 16); height: calc(var(--dot) * 16); min-height: 0; pointer-events: none; }
+.msg-box:has(> .msg-arrow)::after { display: none; }
 
 .mon-icon-box { display: grid; place-items: center; width: calc(var(--dot) * 32); height: calc(var(--dot) * 32); }
 .mon-icon-sprite {

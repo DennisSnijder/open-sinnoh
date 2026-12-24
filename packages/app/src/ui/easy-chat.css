@@ -12,7 +12,8 @@
 .easy-chat-screen .ec-window > * { pointer-events: auto; }
 /* GX brightness -10 of 16. */
 .easy-chat-screen .ec-lists.waiting { filter: brightness(0.375); pointer-events: none; }
-.easy-chat-screen .ec-mode-label { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
+.easy-chat-screen .ec-mode-face { position: absolute; inset: 0; }
+.easy-chat-screen .ec-mode-label { display: grid; justify-items: center; }
 .easy-chat-screen .ec-mode[aria-pressed='false']:active { filter: brightness(1.08); }
 .ui-layer .easy-chat-screen :is(.ec-blank, .ec-button, .ec-entry, .ec-word)[data-nav] { min-width: 0; min-height: 0; }
 .ui-layer .easy-chat-screen .ec-blank:is(.is-cursor, :hover) { background: #ffad31; box-shadow: none; }
