@@ -164,7 +164,8 @@ export interface ProtocolHost extends BattleHost {
   payExp(): Tick;
   /** A battler's place in the turn's speed order, the fastest 0 (decomp monSpeedOrder). */
   speedRank(battler: number): number;
-  switchIn(ident: string, dragged: boolean): Tick;
+  /** `condition`: the line's HP and condition. */
+  switchIn(ident: string, dragged: boolean, condition: string): Tick;
   /** Coins to pick up after the battle. */
   payDayUsed(user: Side): void;
 }
@@ -380,12 +381,12 @@ export class ProtocolPlayback {
           // Pursuit on a Pokémon switching out (decomp: powerMul 20 for the hit before the switch).
           if (this.lastMove?.move === 'pursuit' && this.lastMove.side !== a.slice(0, 2)) this.host.powerMul = 20;
           if (this.lastMove?.move !== 'batonpass') this.magnetRise.delete(this.host.battlerOf(a));
-          yield* this.host.switchIn(a, false);
+          yield* this.host.switchIn(a, false, c);
           break;
         case 'drag':
           // Roar, Whirlwind (decomp subscript_force_target_to_switch_or_flee): the next one comes out, then the line.
           this.magnetRise.delete(this.host.battlerOf(a));
-          yield* this.host.switchIn(a, true);
+          yield* this.host.switchIn(a, true, c);
           yield* this.say(this.text.get('PokemonWasDraggedOut', [this.sideOf(a).view.name], this.host.who(this.sideOf(a))));
           break;
         case 'win':

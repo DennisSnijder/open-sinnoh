@@ -49,6 +49,7 @@ import { bare, STATUS_FROM_SIM, type Side, type SimMon, type Team, type Tick } f
 import { obedienceRules, obeyLevel } from './controller/obedience.ts';
 import { foundItem } from './controller/found-items.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
+import { PartyGauges } from './controller/party-gauges.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
 import { SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
@@ -225,6 +226,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private readonly protocol: ProtocolPlayback;
   private readonly catching: Catching;
   private readonly sendOuts: SendOuts;
+  private readonly gauges: PartyGauges;
   private readonly script: Tick;
   private tick = 0;
   /** START toggles the friendly doubles healthboxes together, including later replacements. */
@@ -512,6 +514,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.protocol = new ProtocolPlayback(this);
     this.catching = new Catching(this);
     this.sendOuts = new SendOuts(this);
+    // decomp PartyGaugeData_New: two enemy trainers' row, and in the Frontier's battles with a partner both sides'.
+    this.gauges = new PartyGauges(this, (b) => (b & 1 ? this.twoTrainers : this.format === 'multi' && frontier !== undefined));
     this.script = this.main();
   }
 
@@ -624,6 +628,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     this.script.next();
     this.sendOuts.tick();
+    this.gauges.tick();
     this.cries = this.cries.filter((c) => {
       if (c.left-- > 0) return true;
       this.cry(c.side, c.mod);
@@ -866,6 +871,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
       anim: this.anim ? this.anim.view() : null,
       ...this.sendOuts.view(),
+      ...this.gauges.view(),
       ...(this.levelUp ? { levelUp: this.levelUp } : {}),
     };
   }
@@ -1034,12 +1040,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       // Decomp LoadEncounterMessage / LoadLeadMonMessage for two enemy trainers (TAG or 2vs2): "You are challenged
       // by {Tr1} and {Tr2}!", then both leads with one message.
       const [first, second] = [this.trainers[1]!, this.trainers[3]!];
-      yield* this.say(this.text.get('YouAreChallengedByTr1AndTr2', [...this.trainerVars(first), ...this.trainerVars(second)]));
+      yield* this.challenge(this.text.get('YouAreChallengedByTr1AndTr2', [...this.trainerVars(first), ...this.trainerVars(second)]));
       yield* this.foeSendOut(foes, true);
     } else if (this.trainer) {
       // Decomp: "You are challenged by …!", then the trainer leaves to the right as it sends out its lead (a
       // double trainer: both, "{Tr} sent out X and Y!").
-      yield* this.say(this.text.get('YouAreChallengedByTr', this.trainerVars()));
+      yield* this.challenge(this.text.get('YouAreChallengedByTr', this.trainerVars()));
       yield* this.foeSendOut(foes, true);
     } else if (this.safari) {
       // Decomp subscript_start_encounter's Safari branch: "A wild X appeared!", the Safari healthbox slides in (no
@@ -1079,6 +1085,24 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     yield* this.play();
   }
 
+  /** "You are challenged by …!" while both sides' Poké Balls come in; each row leaves with its side's send-out (start_encounter). */
+  private *challenge(message: string): Tick {
+    this.gauges.show(1, 'start');
+    this.gauges.show(0, 'start');
+    yield* this.print(message);
+    yield* this.gauges.rest();
+    yield* this.hold();
+  }
+
+  /** A replacement is announced (subscript_switch_pokemon, _replace_fainted): the side's Poké Balls come in, its line prints, they go. */
+  private *announce(side: Side, message: string): Tick {
+    this.gauges.show(side.id, 'switch');
+    yield* this.gauges.rest();
+    yield* this.print(message);
+    this.gauges.hide(side.id);
+    yield* this.gauges.rest();
+  }
+
   /** Task_SetGiratinaEncounter: hold 28 frames, enter vertically from 136 px above, then clear the half-black palette. */
   private *giratinaEntrance(): Tick {
     const foe = this.enemy.view;
@@ -1110,7 +1134,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (sides.length === 1) message = this.text.get('TrSentOutPokemon', vars(sides[0]!));
     else if (this.trainers[sides[0]!.id] === this.trainers[sides[1]!.id]) message = this.text.get('TrSentOutPokemon1AndPokemon2', [...vars(sides[0]!), sides[1]!.view.name]);
     else message = this.text.get('Tr1SentOutPokemon1Tr2SentOutPokemon2', [...vars(sides[0]!), ...vars(sides[1]!)]);
-    this.startMessage(message);
+    if (first) {
+      this.startMessage(message);
+      this.gauges.hide(1);
+    } else yield* this.announce(sides[0]!, message);
     // Two enemy trainers leave together, each from its own spot.
     const leaving = first ? [this.enemyTrainer, this.enemyTrainer2].filter((t) => t !== null) : [];
     while (leaving.some((t) => t.dx < TRAINER_OFF)) {
@@ -1123,7 +1150,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     for (const s of sides) this.revealFoe(s);
     yield* this.appear(sides);
     yield* this.slideHealthboxes(sides, -1);
-    yield* this.finishMessage();
+    if (first) yield* this.finishMessage();
   }
 
   /** The send-out flash: the battlers grow in, white. */
@@ -1165,7 +1192,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /** "Go! X!" (or a send-out line): the throw (when the trainer is on screen), the send-out flash, the healthboxes. */
   private *sendOut(sides: Side[], throwing: boolean, message: string): Tick {
-    this.startMessage(message);
+    if (throwing) {
+      this.startMessage(message);
+      this.gauges.hide(0);
+    } else yield* this.announce(sides[0]!, message);
     // The trainers on screen throw: the player alone (one throw sends out both of a double), or in a 2vs2 the AI
     // partner beside the player, each its own ball (decomp: the paired release is skipped for 2vs2).
     const throwers = [this.playerTrainer, this.partnerTrainer].filter((t) => t !== null);
@@ -1214,7 +1244,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.partnerTrainer = null;
     for (const side of sides) this.onSwitchIn(side.id);
     yield* this.slideHealthboxes(sides, 1);
-    yield* this.finishMessage();
+    if (throwing) yield* this.finishMessage();
   }
 
   private *slideHealthboxes(sides: Side[], from: -1 | 1): Tick {
@@ -2171,7 +2201,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /** A switch-in; `dragged`: forced out by Roar or Whirlwind (no recall or withdraw line, the new one just appears). */
-  *switchIn(ident: string, dragged: boolean): Tick {
+  *switchIn(ident: string, dragged: boolean, condition: string): Tick {
     const b = this.battlerOf(ident);
     const own = this.isPlayer(b);
     const ours = (b & 1) === 0;
@@ -2180,10 +2210,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const index = team.sims.indexOf(sim);
     if (index < 0) throw new Error('battle: switched in an unknown Pokémon');
     const side = this.battlers[b]!;
+    this.comesInWith(team.party[index]!, sim, condition);
     if (dragged) {
       side.view.visible = false;
       side.view.healthbox.visible = false;
       team.active = index;
+      this.gauges.cameIn(b);
       Object.assign(side, this.side(team.party[index]!, b));
       if (own) this.joinFoes(index);
       else if (!ours) {
@@ -2204,6 +2236,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.intoBall(side);
     }
     team.active = index;
+    this.gauges.cameIn(b);
     Object.assign(side, this.side(team.party[index]!, b));
     if (ours) {
       if (own) this.joinFoes(index);
@@ -2217,6 +2250,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.foeMessageFlags.clear();
       yield* this.foeSendOut([side], false);
     }
+  }
+
+  /** The HP and condition a Pokémon comes in with, off its line: the sim may have played on, and its record may be older. */
+  private comesInWith(mon: Pokemon, sim: SimMon, condition: string): void {
+    const [, hp, status = ''] = /^(\d+)\/\d+(?: (\w+))?$/.exec(condition) ?? [];
+    if (hp === undefined) throw new Error(`battle: cannot read the condition "${condition}"`);
+    mon.hp = Number(hp) + (this.levelHp.get(sim) ?? 0);
+    mon.status = STATUS_FROM_SIM[status]!;
   }
 
   /** A battler came in: the AI forgets what it knew (decomp BattleAI_ClearKnown*), Amulet Coin doubles the prize. */
