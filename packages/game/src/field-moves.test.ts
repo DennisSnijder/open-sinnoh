@@ -111,7 +111,7 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     const sheet = reg.ui2d![0]!.id;
     Object.assign(reg.newGame![0]!, {
       flyDestinations: [{ zone: 'fixture:TERRAIN', x: 3, z: 4 }],
-      townMap: { screen: sheet, cursor: sheet, player: { male: sheet, female: sheet }, blocks: [sheet, sheet, sheet, sheet, sheet], matrix: 'fixture:MATRIX_ROUTE', everywhere: 'fixture:TOWN', names: [], cells: [], hidden: [], flyToWhere: reg.texts![0]!.id, locations: [{ zone: 'fixture:TERRAIN', flag, shape: 0, palette: 0, sprite: [0, 0], spawn: 1 }] },
+      townMap: { screen: sheet, cursor: sheet, player: { male: sheet, female: sheet }, blocks: [sheet, sheet, sheet, sheet, sheet], matrix: 'fixture:MATRIX_ROUTE', everywhere: 'fixture:TOWN', names: [], cells: [], signs: { map: sheet, arrow: sheet, landmark: sheet, pictures: { map: sheet, arrow: sheet } }, dot: sheet, noArrow: { patch: sheet, x: 128, y: 168 }, hidden: [], flyToWhere: reg.texts![0]!.id, locations: [{ zone: 'fixture:TERRAIN', flag, shape: 0, palette: 0, sprite: [0, 0], spawn: 1 }] },
     });
     const terrain = reg.zones!.find((z) => z.id === 'fixture:TERRAIN')! as unknown as { blackOut: unknown };
     terrain.blackOut = { spawn: 1, x: 1, z: 1, label: 'fixture:Town_OnTransition' };
