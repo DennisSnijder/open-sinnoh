@@ -1,6 +1,6 @@
 /** Sprite-pipeline companions and the seven single-command moves. Original task choreography. */
 import { battler, dirX, task, type Func } from './tasks.ts';
-import { PokeCopy, type AnimVm } from './vm.ts';
+import { doll, PokeCopy, type AnimVm } from './vm.ts';
 
 /** Finite task with an explicit final state; End and WaitForAnimTasks wait for it. */
 function timed(vm: AnimVm, frames: number, update: (tick: number) => void, finish: () => void): void {
@@ -117,22 +117,11 @@ export const SPRITE_COMPANION_FUNCS: Record<string, Func> = {
 };
 
 /**
- * StartBattlerSlideIn (decomp BattleAnimScriptCmd_StartBattlerSlideIn, ov12_022380BC): mode 0 pushes the attacker's
- * picture and shows the defender's in its place, in the face the attacker's side shows (the front on the enemy's
- * side): Transform, Role Play. Mode 2 makes the attacker the substitute doll (ov12_02238390), which the packs do not
- * have: the attacker slides in from its side instead.
+ * StartBattlerSlideIn (decomp BattleAnimScriptCmd_StartBattlerSlideIn, ov12_022380BC): pushes the attacker's picture and
+ * shows another in its place. Mode 0: the defender's, in the face the attacker's side shows (the front on the enemy's
+ * side): Transform, Role Play. Mode 2: the substitute's doll (ov12_02238390).
  */
 export function startBattlerSlideIn(vm: AnimVm, mode: number): void {
-  if (mode === 0) {
-    vm.sprite(vm.attacker).picture = { battler: vm.defender, back: (vm.attacker & 1) === 0 };
-    return;
-  }
-  if (mode !== 2) throw new Error(`battle anim: StartBattlerSlideIn mode ${mode}`);
-  const s = vm.sprite(vm.attacker);
-  const x = s.baseX, y = s.baseY;
-  const start = x - dirX(vm, s.battler) * 96;
-  s.hide = false;
-  s.y = y;
-  s.cropBottom = 0;
-  timed(vm, 16, (t) => { s.x = start + (x - start) * (t + 1) / 16; }, () => { s.x = x; });
+  if (mode !== 0 && mode !== 2) throw new Error(`battle anim: StartBattlerSlideIn mode ${mode}`);
+  vm.sprite(vm.attacker).picture = mode === 2 ? doll(vm.attacker) : { battler: vm.defender, back: (vm.attacker & 1) === 0 };
 }
