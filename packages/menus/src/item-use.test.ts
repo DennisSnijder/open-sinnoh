@@ -5,6 +5,7 @@ import { DEFAULT_DEVICE_OPTIONS, type AppHost, type BagView, type BerryTagView, 
 import { teachTm } from '@opensinnoh/services';
 import { audioTrace, fixtureAudio, withFieldSounds } from '../../../tests/fixtures/audio.ts';
 import { f, mon, newState, registries } from '../../world/src/testing.ts';
+import { printing } from '../../../tests/fixtures/settled.ts';
 import { createApp } from './index.ts';
 
 const base = registries.items.get(f('ITEM_TONIC'))!;
@@ -47,16 +48,27 @@ function open(state: GameState, h: Partial<AppHost> = {}) {
     audio.tick();
     state.tick++;
   };
+  /** The message to its end. */
+  const read = () => { for (let i = 0; i < 400 && printing(app); i++) step(); };
   const tap = (...taps: string[]) => taps.forEach((t) => step({ tap: t }));
   const wait = (n: number) => { for (let i = 0; i < n; i++) step(); };
   const started = () => sounds.splice(0).filter((s) => s.op === 'start').map((s) => s.source);
+  /** The sounds until `source` starts. */
+  const hear = (source: number) => {
+    const heard = started();
+    for (let i = 0; i < 200 && !heard.includes(source); i++) {
+      step();
+      heard.push(...started());
+    }
+    return heard;
+  };
   const bag = () => app.view() as BagView;
   const party = () => app.view() as PartyView;
   const v = app.view();
   if (v.app !== 'start-menu') throw new Error('not the start menu');
   tap(`entry:${v.entries.findIndex((e) => e.id === 'bag')}`);
   sounds.length = 0;
-  return { app, state, step, tap, wait, started, bag, party, stubs };
+  return { app, state, step, read, tap, wait, started, hear, bag, party, stubs };
 }
 
 function stateWith(bag: Partial<Record<string, { item: Id; count: number }[]>>): GameState {
@@ -83,14 +95,17 @@ describe('friendship berries (PartyMenuCB_UseItem_SubtractEVs)', () => {
     expect(g.mon).toMatchObject({ evs: { attack: 10 }, friendship: 105 });
     expect(g.left).toBe(1);
     expect(g.started()).not.toContain(1516);
+    g.read();
     expect(g.party().message!.text).toBe('Mosslet likes you more.');
     g.step('a');
+    g.read();
     expect(g.party().message!.text).toBe('But its Power dropped!');
   });
 
   it('friendship is full: only the EVs fall', () => {
     const g = use(20, 255);
     expect(g.mon).toMatchObject({ evs: { attack: 10 }, friendship: 255 });
+    g.read();
     expect(g.party().message!.text).toBe('Mosslet could not like you more!');
   });
 
@@ -98,14 +113,17 @@ describe('friendship berries (PartyMenuCB_UseItem_SubtractEVs)', () => {
     const g = use(0, 100);
     expect(g.mon).toMatchObject({ evs: { attack: 0 }, friendship: 105 });
     expect(g.left).toBe(1);
+    g.read();
     expect(g.party().message!.text).toBe('Mosslet likes you more.');
     g.step('a');
+    g.read();
     expect(g.party().message!.text).toBe('Its Power is as low as it gets.');
   });
 
   it('neither can change: no effect, the berry stays', () => {
     const g = use(0, 255);
     expect(g.left).toBe(2);
+    g.read();
     expect(g.party().message!.text).toBe('That would do nothing.');
   });
 });
@@ -116,22 +134,26 @@ describe('learning a move from the menus: its sounds hold the message', () => {
     g.tap('pocket:3', 'row:0');
     g.started();
     g.tap('menu:0');
-    expect(g.started()).toEqual([1500, 1549]);
-    expect(g.bag().message).toEqual({ text: 'Opened a lesson.', waiting: false });
+    expect(g.hear(1549)).toEqual([1500, 1549]);
+    // The text is there; the message waits for the sound.
+    expect(g.bag().message).toEqual({ text: 'Opened a lesson.', waiting: false, page: 'Opened a lesson.' });
     g.step('a');
     expect(g.bag().message!.text).toBe('Opened a lesson.');
     g.wait(20);
-    expect(g.bag().message!.waiting).toBe(true);
+    expect(g.bag().message).toEqual({ text: 'Opened a lesson.', waiting: true });
     g.step('a');
+    g.read();
     g.step('a');
+    g.read();
     g.tap('yes');
     g.started();
     g.tap('slot:0');
-    expect(g.started()).toContain(1155);
-    expect(g.party().message).toMatchObject({ waiting: false });
+    expect(g.hear(1155)).toContain(1155);
+    // The message waits for the fanfare.
     g.step('b');
-    expect(g.party().app).toBe('party');
-    g.wait(40);
+    expect(g.party()).toMatchObject({ app: 'party', message: { waiting: false } });
+    g.read();
+    expect(g.party().message).toMatchObject({ waiting: true });
     g.step('a');
     expect(g.bag().app).toBe('bag');
   });
@@ -162,11 +184,11 @@ describe('learning a move from the menus: its sounds hold the message', () => {
     g.step('a');
     g.started();
     g.step('a');
-    expect(g.started()).toContain(1510);
+    expect(g.hear(1510)).toContain(1510);
     until('Then...');
     g.started();
     g.step('a');
-    expect(g.started()).toEqual([1500, 1155]);
+    expect(g.hear(1155)).toEqual([1500, 1155]);
   });
 });
 
@@ -179,6 +201,7 @@ describe('items whose USE speaks in the bag (UseItemInBag, BagContext_FormatUsag
     expect(g.bag().menu!.entries[0]!.label).toBe('USE');
     g.started();
     g.tap('menu:0');
+    g.read();
     return g;
   };
 
@@ -187,6 +210,7 @@ describe('items whose USE speaks in the bag (UseItemInBag, BagContext_FormatUsag
     expect(g.bag().message!.text).toBe('Ari played the\nBLACK_FLUTE.');
     expect(g.started()).toEqual([1500]);
     g.step('a');
+    g.read();
     expect(g.bag().message!.text).toBe('Creatures keep away.');
     expect(g.state).toMatchObject({ flute: 'black', bag: { key_items: [{ count: 1 }] } });
     expect(use('WHITE_FLUTE', (s) => (s.flute = 'black')).state.flute).toBe('white');
@@ -311,7 +335,9 @@ it('tossing names more than one by the plural (BufferPocketSlotItemNamePlural)',
   g.tap('row:0', 'menu:1');
   g.step('up');
   g.step('a');
+  g.read();
   expect(g.bag().message!.text).toBe('Drop 2\nLamp Oils?');
   g.tap('yes');
+  g.read();
   expect(g.bag().message!.text).toBe('Dropped 2 Lamp Oils.');
 });

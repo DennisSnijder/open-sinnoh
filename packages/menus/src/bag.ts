@@ -15,8 +15,7 @@ import { battlePoints, facingSoil, FIELD_USE, fieldUseOf, isHmItem, isRegistered
 import { berryTagScreen, hasBerryTag } from './berry-tag.ts';
 import { poffinCaseScreen } from './poffin-case.ts';
 import { checkMailScreen, mailText } from './mail.ts';
-import { menuSe, seCue, type MenuContext } from './context.ts';
-import { cued, Dialog } from './dialog.ts';
+import { menuDialog, menuSe, sePlaying, type MenuContext } from './context.ts';
 import { partyScreen } from './party.ts';
 import { numbered } from './numbered.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
@@ -37,6 +36,11 @@ export type BagMode =
 
 /** SEQ_SE_DP_PC_LOGIN: a TM or HM boots up. */
 const SE_BOOT = 1549;
+/** The bag's `{wait n}` codes (decomp BagUITextPrinterCallback): 3 the boot's sound, 4 its end. */
+const bagCues = (ctx: MenuContext) => (param: number): boolean => {
+  if (param === 3) menuSe(ctx, SE_BOOT);
+  return param === 4 && sePlaying(ctx, SE_BOOT);
+};
 
 interface Entry {
   label: string;
@@ -45,7 +49,7 @@ interface Entry {
 
 export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   const t = ctx.text;
-  const dialog = new Dialog(t.t('bagYes'), t.t('bagNo'), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx, { yes: t.t('bagYes'), no: t.t('bagNo'), cues: bagCues(ctx) });
   // The cooking has cursors of its own (poffin_berry_selection BagCursor_New).
   const cursors: Record<string, number> = mode.kind === 'poffin' ? {} : ctx.memory.pocketCursors;
   const cursor = () => Math.min(cursors[pocketIds[pocket]!] ?? 0, rows().length);
@@ -92,7 +96,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
       accuracy: { label: t.t('bagMoveAccuracy'), value: move.accuracy > 0 ? String(move.accuracy) : t.t('bagMoveNone') },
     };
   };
-  const say = (key: MenuKey, slots: string[], then: () => Step = () => undefined) => dialog.say(t.pages(key, ...slots), then);
+  const say = (key: MenuKey, slots: string[], then: () => Step = () => undefined) => dialog.say(t.print(key, ...slots), then);
   const cancel = (): Step => {
     menuSe(ctx, 1500);
     return mode.kind === 'pick' || mode.kind === 'poffin' ? mode.done(null) : 'pop';
@@ -157,8 +161,8 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
         return { push: partyScreen(ctx, { kind: 'use', item: id }, () => 'pop') };
       case 'tm': {
         const move = ctx.registries.moves.get(item(id).tm!)!.name;
-        const boot = cued(t.pages(isHmItem(ctx.registries, id) ? 'bagBootedHm' : 'bagBootedTm'), seCue(ctx, SE_BOOT));
-        return dialog.confirm([...boot, ...t.pages('bagTmContained', move)], (yes) => (yes ? { push: partyScreen(ctx, { kind: 'teach', item: id }, () => 'pop') } : undefined));
+        const boot = t.print(isHmItem(ctx.registries, id) ? 'bagBootedHm' : 'bagBootedTm');
+        return dialog.confirm([boot, t.print('bagTmContained', move)], (yes) => (yes ? { push: partyScreen(ctx, { kind: 'teach', item: id }, () => 'pop') } : undefined));
       }
       case 'repel':
         if (!useRepel(ctx.state, ctx.registries, id)) return say('bagRepelLingers', []);
@@ -192,7 +196,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     return;
   };
   const askToss = (id: Id, count: number): Step =>
-    dialog.confirm(t.pages('bagTossOk', itemNames(id, count), String(count)), (yes) => {
+    dialog.confirm(t.print('bagTossOk', itemNames(id, count), String(count)), (yes) => {
       if (!yes) return;
       tossItem(ctx.state, id, count);
       return say('bagThrewAway', [itemNames(id, count), String(count)]);
@@ -241,9 +245,6 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   const pocketLabels = (): string[] => (onePocket ? [t.pocket(onePocket)] : pocketIds.map((p) => t.pocket(p)));
 
   return {
-    tick() {
-      dialog.tick();
-    },
     view(): BagView {
       const keyPocket = pocketIds[pocket] === 'key_items';
       const list = rows().map(({ item: id, count }) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0), numbered: numbered(ctx.registries, item(id)) }));
@@ -270,6 +271,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
         ...(mode.kind === 'poffin' ? { poffins: { label: t.t('bagPoffinCount'), value: t.t('bagPoffinCountNum', String(ctx.state.poffins.length)) } } : {}),
       };
     },
+    dialog,
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       if (toss) {

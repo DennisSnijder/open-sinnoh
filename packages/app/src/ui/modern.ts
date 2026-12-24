@@ -12,6 +12,7 @@ import { cursorMark, h, icon, titleTab, type IconName, type Tone } from '@opensi
 import type { AppMenu, AppMessage, AppYesNo, MonSheetView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { stop, type DrawContext } from './apps.ts';
+import { says } from './letters.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
 import './modern.css';
@@ -256,16 +257,25 @@ export function sheetFacts(d: DrawContext, s: MonSheetView, item: Id | null): No
   ];
 }
 
-/** The game's message (bottom box) or question (a dialog, on the model's cursor). `extra`: the bag's toss count. */
+/**
+ * The game's message (bottom box) or question (a dialog, on the model's cursor), its answers' room kept while the question
+ * prints. `extra`: the bag's toss count.
+ */
 export function prompts(d: DrawContext, v: { message: AppMessage | null; yesNo: AppYesNo | null }, extra?: HTMLElement): HTMLElement[] {
-  if (v.yesNo || extra) {
+  if (v.yesNo || extra || v.message?.asks) {
     const acts = v.yesNo ? [stop(d, 'yes', gameText(v.yesNo.yes), 'os-btn', v.yesNo.cursor === 0), stop(d, 'no', gameText(v.yesNo.no), 'os-btn', v.yesNo.cursor === 1)] : [];
-    const dlg = h('div', 'os-win mm-win os-dlg', v.message ? h('h3', '', ...gameText(v.message.text)) : null, extra ?? null, acts.length ? h('div', 'acts', ...acts) : null);
+    const dlg = h('div', 'os-win mm-win os-dlg', v.message ? says(h('h3', '', ...gameText(v.message.text)), v.message.text) : null, extra ?? null, acts.length || v.message?.asks ? h('div', 'acts', ...acts) : null);
     dlg.setAttribute('role', 'alertdialog');
+    if (v.message?.asks) {
+      // The question has the focus until its answers do.
+      dlg.tabIndex = 0;
+      dlg.dataset.tap = 'next';
+      dlg.setAttribute('aria-label', v.message.text.replace(/\n/g, ' '));
+    }
     return [h('div', 'os-layer', dlg)];
   }
   if (!v.message) return [];
-  const text = h('span', 'mm-msgtext', ...gameText(v.message.text));
+  const text = says(h('span', 'mm-msgtext', ...gameText(v.message.text)), v.message.text);
   if (!v.message.waiting) {
     const box = h('div', 'os-win mm-win mm-msg', text);
     box.dataset.frame = 'slim';

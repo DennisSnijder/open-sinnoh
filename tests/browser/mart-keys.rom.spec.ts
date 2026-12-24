@@ -34,7 +34,7 @@ for (const key of ['Enter', 'Space', 'KeyZ'])
     await saveSlot(page);
     await page.goto('/?continue&time=12:00');
     await page.waitForFunction(() => !!window.openSinnohApp && !document.querySelector('.at-title') && window.openSinnohApp.loop.ticks > 60, undefined, { timeout: 60_000 });
-    type Mart = { app: string; mode?: string; quantity?: { count: string } | null; yesNo?: object | null };
+    type Mart = { app: string; mode?: string; quantity?: { count: string } | null; yesNo?: object | null; message?: { waiting: boolean } | null };
     const mart = () => page.evaluate(() => window.openSinnohApp!.game.app() as unknown as Mart | null);
     // Talk to the clerk (the game's A) while the field is idle (a loaded machine can drop a press made as the field
     // settles), and A on any field message before the mart's BUY / SELL menu (one press too many would already pick BUY).
@@ -52,6 +52,9 @@ for (const key of ['Enter', 'Space', 'KeyZ'])
     await expect.poll(async () => (await mart())?.quantity?.count).toContain('02');
     await page.keyboard.press(key);
     await expect.poll(async () => !!(await mart())?.yesNo).toBe(true);
+    await page.keyboard.press(key);
+    // The clerk's thanks, then the money and the Poké Balls change hands.
+    await expect.poll(async () => !!(await mart())?.message?.waiting).toBe(true);
     await page.keyboard.press(key);
     await expect.poll(() => page.evaluate(() => window.openSinnohApp!.game.state.bag.balls?.find((s) => s.item === 'platinum:ITEM_POKE_BALL')?.count ?? 0)).toBe(2);
     await page.close();

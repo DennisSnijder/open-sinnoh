@@ -20,9 +20,12 @@ until app hatch
 +0 assert state party[2].moves ["platinum:MOVE_THUNDER_SHOCK","platinum:MOVE_CHARM","platinum:MOVE_VOLT_TACKLE"]
 +0 assert state pokedex.caught ["platinum:SPECIES_TURTWIG","platinum:SPECIES_PIKACHU","platinum:SPECIES_STARLY","platinum:SPECIES_PICHU"]
 +40 screenshot hatch-shake
-+180 screenshot hatch-mon
-# The question comes after the cry and the fanfare (the scene's own timing; a tap before it is ignored)
-+300 screenshot hatch-question
++180 assert app hatch
+until printed
++0 screenshot hatch-mon
+# The question comes after the cry and the fanfare
+until state app.yesNo.cursor 0
++0 screenshot hatch-question
 +0 tap yes
 until app naming
 +1 tap type:Sparky

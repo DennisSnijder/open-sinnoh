@@ -26,7 +26,9 @@ import {
 } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { accessoryLimit, conditionHearts, conditionPoints, contestTables, dressUpHearts, dressUpPoints, npcOutfit } from '@opensinnoh/services';
-import { plainPages } from '../strings.ts';
+import { contestDialog } from '../context.ts';
+import type { Text } from '../dialog.ts';
+import { plainPages, printed } from '../strings.ts';
 import { dressUpStage, msg385, STAGE_TEXTS } from './dress-up.ts';
 import { contestPicture } from './picture.ts';
 
@@ -79,8 +81,8 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
   };
   const missing = VISUAL_TEXTS.filter((n) => !ctx.registries.texts.has(`${ns}:${n}` as Id));
   if (missing.length) throw new Error(`contest visual: the pack has no text ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}`);
-  const pages = (name: string, ...slots: string[]) => plainPages(markup(name), slots);
-  const line = (name: string, ...slots: string[]) => pages(name, ...slots).join(' ');
+  const print = (name: string, ...slots: string[]) => printed(markup(name), slots);
+  const line = (name: string, ...slots: string[]) => plainPages(markup(name), slots).join(' ');
   const sound = ctx.host.sound;
   const seq = (name: string) => {
     const id = `${ns}:${name}` as Id;
@@ -113,7 +115,7 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
   let timer = 0;
   /** The intro shows the top screen's clock; the touch screen fades in from black for the dress-up. */
   let fade = 0;
-  let message: { pages: string[]; page: number; then: () => void } | null = null;
+  const dialog = contestDialog(ctx);
   let frames = CLOCK_FRAMES;
   let shown = 60;
   let hurry = false;
@@ -126,16 +128,12 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
   let judgingTicks = 0;
   let judging: { curtain: boolean; picture: ContestPicture | null; hearts: Heart[]; script: (() => boolean)[] } = { curtain: true, picture: null, hearts: [], script: [] };
 
-  const say = (p: string[], then: () => void) => {
-    message = { pages: p, page: 0, then };
-  };
-
   if (sound) sound.fadeOutBgm(42, BGM_FADE);
 
   const introMessages = () => {
-    say(pages(practice ? DRESS.introPractice : DRESS.intro), () =>
-      say(pages(DRESS.themeIntro(s.theme)), () =>
-        say(pages(practice ? DRESS.beginPractice : DRESS.begin, String(limit)), () => {
+    dialog.say(print(practice ? DRESS.introPractice : DRESS.intro), () =>
+      dialog.say(print(DRESS.themeIntro(s.theme)), () =>
+        dialog.say(print(practice ? DRESS.beginPractice : DRESS.begin, String(limit)), () => {
           se(SEQ.stageIn);
           phase = 'stage-in';
           timer = 0;
@@ -174,14 +172,14 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
       return () => ++k >= n;
     };
     const run = (f: () => void) => () => (f(), true);
-    const talk = (p: string[]) => {
+    const talk = (text: Text) => {
       let started = false;
       return () => {
         if (!started) {
           started = true;
-          say(p, () => {});
+          dialog.say(text);
         }
-        return message === null;
+        return !dialog.active;
       };
     };
     const script: (() => boolean)[] = [];
@@ -190,12 +188,12 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
       return fade === 0;
     });
     script.push(run(() => se(SEQ.heartsStart)));
-    script.push(talk(pages(practice ? JUDGING.practice : JUDGING.begin)));
+    script.push(talk(print(practice ? JUDGING.practice : JUDGING.begin)));
     for (const id of [3, 2, 1, 0]) {
       const e = s.entrants[id]!;
       const mon = e.mon.nickname ?? ctx.registries.species.get(e.mon.species)!.name;
       script.push(run(() => ((judging.curtain = true), (judging.picture = null))));
-      script.push(talk(pages(JUDGING.entries[3 - id]!, e.trainerName, mon)));
+      script.push(talk(print(JUDGING.entries[3 - id]!, e.trainerName, mon)));
       script.push(
         run(() => {
           judging.curtain = false;
@@ -208,7 +206,7 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
       script.push(hearts(conditionHearts(conditionPoints(ctx.registries, e.mon, s.type), s.rank), dressUpHearts(points[id]!, s.rank)));
     }
     script.push(run(() => se(SEQ.heartsStart)));
-    if (!practice) script.push(talk(pages(JUDGING.next)));
+    if (!practice) script.push(talk(print(JUDGING.next)));
     script.push(() => {
       fade = Math.min(16, fade + 2);
       return fade === 16;
@@ -273,17 +271,8 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
     judging.hearts = judging.hearts.filter((h) => h.age < 60 && h.y > -32);
   };
 
-  const advanceMessage = (f: InputFrame) => {
-    const m = message!;
-    if (!(f.pressed.includes('a') || f.pressed.includes('b') || f.tap === 'next' || f.tap === 'dress-up')) return;
-    se(SEQ.confirm);
-    if (m.page + 1 < m.pages.length) {
-      m.page++;
-      return;
-    }
-    message = null;
-    m.then();
-  };
+  /** The dress-up's button goes on with a message too. */
+  const tapped = (f: InputFrame): InputFrame => (f.tap === 'dress-up' ? { ...f, tap: 'next' } : f);
 
   return {
     kind: 'visual',
@@ -298,7 +287,7 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
           }
           break;
         case 'messages':
-          if (message) advanceMessage(f);
+          dialog.run(tapped(f));
           break;
         case 'stage-in':
           fade = Math.max(0, 16 - Math.round((16 * ++timer) / FADE));
@@ -353,8 +342,8 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
           ctx.rng();
           judgingTicks++;
           moveHearts();
-          if (message) {
-            advanceMessage(f);
+          if (dialog.active) {
+            dialog.run(tapped(f));
             break;
           }
           const next = judging.script[0];
@@ -367,7 +356,6 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
       return outcome;
     },
     view(): ContestVisualRoundView {
-      const msg = message ? { text: (message as { pages: string[]; page: number }).pages[(message as { page: number }).page]!, waiting: true } : null;
       const intro = phase === 'fade-bgm' || phase === 'messages';
       const dressing = phase === 'stage-in' || phase === 'dress' || phase === 'finishing' || phase === 'ending' || phase === 'stage-out';
       return {
@@ -375,7 +363,7 @@ export function visualRound(ctx: ContestRoundContext): ContestRound {
         placeholder: false,
         phase: intro ? 'intro' : dressing ? 'dress' : 'scoring',
         fade,
-        message: msg,
+        message: dialog.message(),
         intro: intro ? { seconds: 60, limit, theme: themeLine } : null,
         dress: dressing ? dressView() : null,
         scoring: phase === 'judging' || phase === 'over' ? { tick: judgingTicks, curtain: judging.curtain, picture: judging.picture, hearts: judging.hearts.map((h) => ({ x: Math.round(h.x + Math.sin((h.angle * Math.PI) / 180) * 8), y: h.y, kind: h.kind })) } : null,

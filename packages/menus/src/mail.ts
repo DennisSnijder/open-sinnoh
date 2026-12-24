@@ -7,8 +7,8 @@
 import { MAIL, type MailView, type Registries } from '@opensinnoh/contracts';
 import type { Button, Id, Mail } from '@opensinnoh/core';
 import { countMailWritten, newMail, stationeryOf } from '@opensinnoh/services';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
+import type { Dialog } from './dialog.ts';
 import { easyChatSentenceScreen, sentenceText } from './easy-chat.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
 import { MenuText } from './strings.ts';
@@ -36,7 +36,7 @@ const SE_CLOSE = 1507;
 
 type Input = { button: Button } | { tap: string };
 
-function mailView(ctx: MenuContext, mail: Mail, write: boolean, cursor: number, dialog: Dialog): MailView {
+function mailView(ctx: MenuContext, mail: Mail, write: boolean, cursor: number, dialog: Dialog | null): MailView {
   const t = mailText(ctx.registries);
   const paper = stationeryOf(ctx.registries, mail.item);
   if (!paper) throw new Error(`mail: no stationery for ${mail.item}`);
@@ -51,15 +51,14 @@ function mailView(ctx: MenuContext, mail: Mail, write: boolean, cursor: number, 
     cursor,
     confirm: t.message(TEXT.confirm),
     cancel: t.message(TEXT.cancel),
-    message: dialog.message(),
-    yesNo: dialog.yesNo(),
+    message: dialog?.message() ?? null,
+    yesNo: dialog?.yesNo() ?? null,
   };
 }
 
 export function readMailScreen(ctx: MenuContext, mail: Mail): Screen {
-  const dialog = new Dialog('', '', () => {});
   return {
-    view: () => mailView(ctx, mail, false, -1, dialog),
+    view: () => mailView(ctx, mail, false, -1, null),
     input(i: Input): Step {
       const close = 'tap' in i ? i.tap === 'back' : i.button === 'a' || i.button === 'b';
       if (!close) return;
@@ -75,18 +74,18 @@ export const checkMailScreen = (ctx: MenuContext, item: Id): Screen => readMailS
 /** Writing on `item` for party member `slot`: `done` gets the Mail, or null when the player stopped. */
 export function writeMailScreen(ctx: MenuContext, item: Id, slot: number, done: (mail: Mail | null) => Step): Screen {
   const t = mailText(ctx.registries);
-  const dialog = new Dialog(ctx.text.t('yes'), ctx.text.t('no'), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx);
   const mail = newMail(ctx.state, item, slot);
   let cursor = 0;
   /** CONFIRM or CANCEL, whichever the row was left on. */
   let lastButton: number = CONFIRM;
-  const stop = (): Step => dialog.confirm(t.messagePages(TEXT.stop), (yes) => (yes ? done(null) : undefined));
+  const stop = (): Step => dialog.confirm(t.printMessage(TEXT.stop), (yes) => (yes ? done(null) : undefined));
   const select = (at: number): Step => {
     cursor = at;
     menuSe(ctx, 1500);
     if (at === CANCEL) return stop();
     if (at === CONFIRM) {
-      if (mail.sentences.every((s) => s === null)) return dialog.say(t.messagePages(TEXT.empty));
+      if (mail.sentences.every((s) => s === null)) return dialog.say(t.printMessage(TEXT.empty));
       countMailWritten(ctx.state, ctx.registries);
       return done(mail);
     }
@@ -105,6 +104,7 @@ export function writeMailScreen(ctx: MenuContext, item: Id, slot: number, done: 
   };
   return {
     view: () => mailView(ctx, mail, true, cursor, dialog),
+    dialog,
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       if ('tap' in i) {

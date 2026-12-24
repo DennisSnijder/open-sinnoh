@@ -591,6 +591,13 @@ export interface AppMenu {
 export interface AppMessage {
   text: string;
   waiting: boolean;
+  /**
+   * 0.76.0. Set while the box prints letter by letter (`text` so far): the whole page, for its layout and screen readers.
+   * A tap finishes it.
+   */
+  page?: string;
+  /** 0.76.0. With `page`: YES/NO or a number to choose comes once it is printed. */
+  asks?: true;
 }
 
 /** The YES/NO window: taps `yes`, `no`. */
@@ -701,7 +708,8 @@ export interface SaveView {
   app: 'save';
   info: AppField[];
   phase: 'ask' | 'done' | 'error';
-  message: string;
+  /** 0.76.0 an `AppMessage` (it prints); YES/NO shows once `ask` is printed. */
+  message: AppMessage;
   yes: string;
   no: string;
   cursor: 0 | 1;
@@ -1277,7 +1285,7 @@ export interface MartView {
   menuCursor: number;
   money: AppField;
   /** The clerk's message box; `waiting` while it waits for A or B. */
-  message: { text: string; waiting: boolean } | null;
+  message: AppMessage | null;
   /**
    * Buy: the stock, price on the right; sell: the pocket's items, count on the right. 0.72.0 `numbered`: as `BagView.rows`
    * (a machine by its move, Shop_MenuPrintCallback).

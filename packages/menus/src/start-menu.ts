@@ -10,7 +10,7 @@ import type { Button } from '@opensinnoh/core';
 import { baseBadgeCount, newGameRecord, type DeviceOptions, type OptionsView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
 import { bagScreen } from './bag.ts';
 import { trainerCardScreen } from './card-dex.ts';
-import { menuSe, playTime, type MenuContext } from './context.ts';
+import { menuDialog, menuSe, playTime, type MenuContext } from './context.ts';
 import { currentObjective } from './objective.ts';
 import { partyScreen } from './party.ts';
 import { pokedexScreen } from './pokedex.ts';
@@ -177,22 +177,13 @@ function objective(ctx: MenuContext): Pick<StartMenuView, 'objective'> {
  */
 function quitScreen(ctx: MenuContext): Screen {
   const save = saveScreen(ctx, true);
-  let cursor: 0 | 1 = 0;
-  const answer = (yes: boolean): Step => {
-    menuSe(ctx, 1500);
-    if (!yes) return 'pop';
-    // A Safari Game cannot be saved (the menu hides SAVE): no question, the save stays as it was.
-    return safariGame(ctx) ? QUIT : { push: save };
-  };
+  const dialog = menuDialog(ctx);
+  // A Safari Game cannot be saved (the menu hides SAVE): no question, the save stays as it was.
+  dialog.confirm(ctx.text.print('startQuitAsk'), (yes) => (!yes ? 'pop' : safariGame(ctx) ? QUIT : { push: save }));
   return {
-    view: () => ({ ...(save.view() as SaveView), message: ctx.text.t('startQuitAsk'), cursor }),
-    input(i: Input): Step {
-      if ('tap' in i) return i.tap === 'yes' ? answer(true) : i.tap === 'no' || i.tap === 'back' ? answer(false) : undefined;
-      if (i.button === 'up' || i.button === 'down') { menuSe(ctx, 1500); cursor = cursor === 0 ? 1 : 0; }
-      else if (i.button === 'a') return answer(cursor === 0);
-      else if (i.button === 'b') return answer(false);
-      return;
-    },
+    view: () => ({ ...(save.view() as SaveView), message: dialog.message()!, cursor: dialog.yesNo()?.cursor ?? 0 }),
+    dialog,
+    input: (i: Input): Step => dialog.input(i),
     // A save that failed came back here: the menu again, the game not left.
     resume: () => 'pop',
   };
@@ -205,23 +196,23 @@ function quitScreen(ctx: MenuContext): Screen {
  */
 export function saveScreen(ctx: MenuContext, quit = false): Screen {
   let phase: SaveView['phase'] = 'ask';
-  let message = ctx.text.t('saveAsk');
-  let cursor: 0 | 1 = 0;
+  const dialog = menuDialog(ctx);
+  let failed = '';
   const answer = (yes: boolean): Step => {
-    menuSe(ctx, 1500);
     if (!yes) return quit ? QUIT : 'pop';
     try {
       ctx.host.save();
       phase = 'done';
-      message = ctx.text.t('saveDone', ctx.state.names.player);
+      dialog.tell(ctx.text.print('saveDone', ctx.state.names.player));
       menuSe(ctx, 1563);
       ctx.host.savePose?.(true);
     } catch (e) {
       phase = 'error';
-      message = (e as Error).message;
+      failed = (e as Error).message;
     }
     return;
   };
+  dialog.confirm(ctx.text.print('saveAsk'), answer);
   const finish = (): Step => {
     if (phase !== 'done') return 'pop';
     ctx.host.savePose?.(false);
@@ -236,18 +227,12 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
         ...(s.pokedex.obtained ? [{ label: ctx.text.t('savePokedex'), value: String(s.pokedex.seen.length) }] : []),
         { label: ctx.text.t('saveTime'), value: playTime(ctx) },
       ];
-      return { app: 'save', info, phase, message, yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor };
+      return { app: 'save', info, phase, message: dialog.message() ?? { text: failed, waiting: false }, yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor: dialog.yesNo()?.cursor ?? 0 };
     },
+    dialog,
     input(i: Input): Step {
-      if (phase !== 'ask') {
-        if (('tap' in i && (i.tap === 'ok' || i.tap === 'back')) || ('button' in i && (i.button === 'a' || i.button === 'b'))) return finish();
-        return;
-      }
-      if ('tap' in i) return i.tap === 'yes' ? answer(true) : i.tap === 'no' || i.tap === 'back' ? answer(false) : undefined;
-      if (i.button === 'up' || i.button === 'down') { menuSe(ctx, 1500); cursor = cursor === 0 ? 1 : 0; }
-      else if (i.button === 'a') return answer(cursor === 0);
-      else if (i.button === 'b') return answer(false);
-      return;
+      if (dialog.active) return dialog.input(i);
+      return ('tap' in i ? i.tap === 'ok' || i.tap === 'next' || i.tap === 'back' : i.button === 'a' || i.button === 'b') ? finish() : undefined;
     },
   };
 }

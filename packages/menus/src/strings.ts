@@ -7,7 +7,8 @@
  */
 import { newGameRecord, parseTextMarkup, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { expandTemplate, plainMarkup } from '@opensinnoh/text';
+import { expandTemplate, plainMarkup, toPrintOps } from '@opensinnoh/text';
+import type { Text } from './dialog.ts';
 
 const POCKET_NAMES = Array.from({ length: 8 }, (_, i) => `pl_msg_00000395_0000${i}`);
 const MONTHS = Array.from({ length: 12 }, (_, i) => `pl_msg_00000414_${String(i).padStart(5, '0')}`);
@@ -600,6 +601,9 @@ export function plainPages(markup: string, slots: readonly string[] = []): strin
   return pages.filter((p, i) => p !== '' || i === 0);
 }
 
+/** Markup → what a dialog prints: template slots expanded, codes kept. */
+export const printed = (markup: string, slots: readonly string[] = []): Text => ({ ops: toPrintOps(markup, slots.map(plainMarkup)) });
+
 /** One label: pages joined by line breaks. */
 export function plainText(markup: string, slots: readonly string[] = []): string {
   return plainPages(markup, slots).join('\n');
@@ -650,9 +654,14 @@ export class MenuText {
     return this.message(MENU_TEXT[key], ...slots);
   }
 
-  /** A message's pages (a message box shows one at a time). */
-  pages(key: MenuKey, ...slots: string[]): string[] {
-    return plainPages(this.texts.get(this.id(MENU_TEXT[key]))!.text, slots);
+  /** A message for a dialog. */
+  print(key: MenuKey, ...slots: string[]): Text {
+    return this.printMessage(MENU_TEXT[key], ...slots);
+  }
+
+  /** A message for a dialog, by name in the base namespace. */
+  printMessage(name: string, ...slots: string[]): Text {
+    return printed(this.markup(this.id(name)), slots);
   }
 
   /** `{var n}`-style templates: slot n set, the others empty. */

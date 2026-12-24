@@ -185,9 +185,11 @@ test('start menu: key and touch, bag, party, trainer card, options, save', async
   await press(page, menu.getByRole('button', { name: 'RECORD' }), touch);
   const save = page.locator('[data-screen="save"]');
   await expect(save).toContainText('Write your journey into the record?');
+  await advance(page, 120);
   await shot(page, project, 'save');
   await press(page, save.getByRole('button', { name: 'YES' }), touch);
   await expect(save).toContainText('Ari wrote the record.');
+  await advance(page, 120);
   await key(page, 'KeyZ');
   expect((await uiState(page)).menu).toBeNull();
 

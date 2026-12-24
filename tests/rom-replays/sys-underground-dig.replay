@@ -8,15 +8,23 @@ until idle
 +0 press a
 +1 release a
 until app mining
+until printed
 +1 screenshot mining-prompt
 +0 tap yes
 # The fade, the ping, "Something pinged in the wall!" (80 ticks), then the first board's tutorial (seven pages).
-+110 tap next
++110 until printed
++0 tap next
+until printed
 +2 tap next
+until printed
 +2 tap next
+until printed
 +2 tap next
+until printed
 +2 tap next
+until printed
 +2 tap next
+until printed
 +2 tap next
 +0 assert flag platinum:FLAG_DIGGING_FOR_FOSSILS true
 +1 screenshot mining-board
@@ -41,7 +49,8 @@ until app mining
 +3 tap hit:184,136
 +3 tap hit:88,168
 +3 tap hit:104,184
-+40 assert app mining
++40 until printed
++0 assert app mining
 +0 screenshot mining-items
 until app none 3000
 +0 assert state underground.mined true
@@ -52,6 +61,7 @@ until app none 3000
 +1 release x
 until app ug-menu
 +1 tap entry:5
+until printed
 +1 tap yes
 until state player.zone "platinum:MAP_HEADER_ETERNA_CITY"
 until idle

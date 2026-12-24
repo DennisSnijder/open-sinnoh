@@ -14,7 +14,8 @@
 import { isMiningFossil, isMiningSphere, MINING, MiningBoard, setPlateMined, tryAddMinedSphere, tryAddTreasure, underground, UNDERGROUND_LIMITS } from '@opensinnoh/core';
 import { newGameRecord, saveTvSegment, type InputFrame, type MiningView, type UndergroundTables, JOURNAL_EVENT, journalEvent } from '@opensinnoh/contracts';
 import { incrementTrainerScore } from '@opensinnoh/services';
-import { menuSe, type MenuContext } from './context.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
+import type { Text } from './dialog.ts';
 import { plainText } from './strings.ts';
 import type { Screen, Step } from './stack.ts';
 
@@ -43,12 +44,12 @@ type Phase =
   | { kind: 'fade-in'; t: number }
   | { kind: 'ping'; t: number }
   | { kind: 'pinged'; t: number }
-  | { kind: 'tutorial'; page: number }
+  | { kind: 'tutorial' }
   | { kind: 'main' }
   | { kind: 'everything'; t: number }
   | { kind: 'collapse'; t: number }
   | { kind: 'collapse-fade'; t: number }
-  | { kind: 'message'; text: string; t: number; then: () => void }
+  | { kind: 'message'; t: number; then: () => void }
   | { kind: 'fade-out'; t: number };
 
 interface Effect {
@@ -65,6 +66,7 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
   const at = u.spots[spot];
   if (!at) throw new Error(`mining: no mining spot ${spot}`);
   const text = (name: string, ...slots: string[]) => ctx.text.message(`Underground${name}`, ...slots);
+  const print = (name: string, ...slots: string[]) => ctx.text.printMessage(`UndergroundCommon_Text_${name}`, ...slots);
   const bank = (b: string, i: number) => {
     const id = ctx.registries.textBanks.get(ctx.text.id(b))?.messages[i];
     if (!id) throw new Error(`mining: ${b} has no message ${i}`);
@@ -75,7 +77,7 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
 
   let tick = 0;
   let phase: Phase = { kind: 'prompt' };
-  let cursor = 0;
+  const dialog = menuDialog(ctx, { yes: ctx.text.t('bagYes'), no: ctx.text.t('bagNo') });
   let board: MiningBoard | null = null;
   let pickaxe = true;
   /** sidebarTouchState: 2 the press, 3 the button settles (then 0). */
@@ -87,18 +89,13 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
   let collapsed = false;
   const shines = new Map<number, number>();
   const effects: Effect[] = [];
-  let pageTexts: string[] = [];
   let boardCursor = { x: 6, y: 5 };
   /** Items uncovered still to name and put away (Mining_PrintNextDugUpItem's order: object order). */
   let pending: number[] = [];
 
   const view = (): MiningView => {
-    const message =
-      phase.kind === 'prompt' ? { text: text('Common_Text_WallIsBulging'), waiting: false }
-      : phase.kind === 'pinged' ? { text: text('Common_Text_SomethingPingedInWall', String(board!.items)), waiting: false }
-      : phase.kind === 'tutorial' ? { text: pageTexts[phase.page]!, waiting: true }
-      : phase.kind === 'message' ? { text: phase.text, waiting: true }
-      : null;
+    // "Something pinged" is drawn at once (Mining_PrintSomethingPinged).
+    const message = phase.kind === 'pinged' ? { text: text('Common_Text_SomethingPingedInWall', String(board!.items)), waiting: false } : dialog.message();
     return {
       app: 'mining',
       tick,
@@ -121,7 +118,7 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
       effects: effects.map((e) => ({ anim: e.anim, x: e.x, y: e.y, tick: e.t })),
       cursor: phase.kind === 'main' ? { ...boardCursor } : null,
       message,
-      yesNo: phase.kind === 'prompt' ? { yes: ctx.text.t('bagYes'), no: ctx.text.t('bagNo'), cursor: cursor as 0 | 1 } : null,
+      yesNo: dialog.yesNo(),
     };
   };
 
@@ -190,8 +187,9 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
     for (const [i, step] of shines) if (step < SHINE.length) shines.set(i, step + 1);
   };
 
-  const say = (message: string, then: () => void) => {
-    phase = { kind: 'message', text: message, t: 0, then };
+  const say = (text: Text, then: () => void) => {
+    phase = { kind: 'message', t: 0, then };
+    dialog.say(text, () => void then(), { quiet: true });
   };
 
   /** Mining_PrintNextDugUpItem then Mining_ProcessNextDugUpItem, item by item, then the fade out. */
@@ -205,7 +203,7 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
     const id = b.objects[i]!.object.id;
     const size = b.sphereSize(id);
     const name = itemName(id);
-    const shown = isMiningSphere(id) ? text('Common_Text_YouObtainedSphere', '', String(size), name) : text('Common_Text_ItemWasObtained', '', '', name.charAt(0).toUpperCase() + name.slice(1));
+    const shown = isMiningSphere(id) ? print('YouObtainedSphere', '', String(size), name) : print('ItemWasObtained', '', '', name.charAt(0).toUpperCase() + name.slice(1));
     say(shown, () => {
       // Mining_ProcessNextDugUpItem: the records first, then the bag (or "Your Bag is full!").
       if (isMiningSphere(id)) u.records.spheresDug++;
@@ -218,7 +216,7 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
         } else u.records.otherDug++;
       }
       const room = isMiningSphere(id) ? u.spheres.length < UNDERGROUND_LIMITS.spheres : u.treasures.length < UNDERGROUND_LIMITS.treasures;
-      if (!room) return say(text('Common_Text_TooBadBagIsFull3'), nextItem);
+      if (!room) return say(print('TooBadBagIsFull3'), nextItem);
       if (isMiningSphere(id)) tryAddMinedSphere(u, id, size);
       else {
         tryAddTreasure(u, id);
@@ -231,7 +229,7 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
   const startItems = (all: boolean) => {
     const b = board!;
     pending = b.objects.slice(0, b.items).flatMap((o, i) => (o.dugUp ? [i] : []));
-    say(all ? text('Common_Text_EverythingDugUp') : text('Common_Text_WallCollapsed'), nextItem);
+    say(print(all ? 'EverythingDugUp' : 'WallCollapsed'), nextItem);
   };
 
   /** Mining_MainGameLoop and the tick's draws. */
@@ -282,24 +280,12 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
     phase = { kind: 'fade-in', t: 0 };
   };
 
+  /** A touch on the board goes on with a message. */
+  const touched = (f: InputFrame): InputFrame => (f.tap?.startsWith('hit:') ? { ...f, tap: 'next' } : f);
   const tickPhase = (f: InputFrame): Step => {
-    const advance = f.pressed.includes('a') || f.tap === 'next' || (f.tap?.startsWith('hit:') ?? false);
     switch (phase.kind) {
-      case 'prompt': {
-        let answer: boolean | null = null;
-        if (f.tap === 'yes') answer = true;
-        else if (f.tap === 'no' || f.tap === 'back') answer = false;
-        else if (f.pressed.includes('up') || f.pressed.includes('down')) {
-          cursor = cursor ? 0 : 1;
-          se(SE.confirm);
-        } else if (f.pressed.includes('a')) answer = cursor === 0;
-        else if (f.pressed.includes('b')) answer = false;
-        if (answer === null) return;
-        se(SE.confirm);
-        if (!answer) return { close: { app: 'mining', dug: false } };
-        start();
-        return;
-      }
+      case 'prompt':
+        return dialog.run(f);
       case 'fade-in':
         fade = Math.max(0, 16 - Math.round(((phase.t + 1) * 16) / FADE));
         if (++phase.t >= FADE) {
@@ -314,15 +300,12 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
         if (++phase.t <= WAIT.pinged) return;
         if (u.mined) phase = { kind: 'main' };
         else {
-          pageTexts = ctx.text.messagePages('UndergroundCommon_Text_MiningTutorial');
-          phase = { kind: 'tutorial', page: 0 };
+          phase = { kind: 'tutorial' };
+          dialog.say(print('MiningTutorial'), () => void (phase = { kind: 'main' }), { quiet: true });
         }
         return;
       case 'tutorial':
-        if (!advance) return;
-        if (phase.page + 1 < pageTexts.length) phase.page++;
-        else phase = { kind: 'main' };
-        return;
+        return dialog.run(touched(f));
       case 'main':
         mainTick(f);
         return;
@@ -352,18 +335,20 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
         }
         return;
       case 'message':
-        // Mining's text printer: once printed, A, a touch or 60 ticks.
-        if (advance || ++phase.t >= WAIT.text) {
-          const then = phase.then;
-          then();
+        // Once printed: a press, a touch or 60 ticks.
+        if (!dialog.printing && ++phase.t >= WAIT.text) {
+          dialog.clear();
+          return void phase.then();
         }
-        return;
+        return dialog.run(touched(f));
       case 'fade-out':
         fade = Math.min(16, Math.round(((phase.t + 1) * 16) / FADE));
         if (++phase.t >= FADE) return { close: { app: 'mining', dug: true } };
         return;
     }
   };
+
+  dialog.confirm(print('WallIsBulging'), (yes) => (yes ? void start() : { close: { app: 'mining', dug: false } }));
 
   return {
     view: () => {

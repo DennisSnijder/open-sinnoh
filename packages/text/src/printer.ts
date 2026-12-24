@@ -91,6 +91,8 @@ export interface PrinterOptions {
   callback?: (param: number) => boolean;
 }
 
+const visibleRows = (rows: readonly string[]): string => (rows[1] ? `${rows[0]}\n${rows[1]}` : (rows[0] ?? ''));
+
 /** Deterministic text printer. Plain data (JSON-serializable through `save`/`restore` is not needed: saves happen between scripts). */
 export class TextPrinter {
   private state: State = 'char';
@@ -131,10 +133,32 @@ export class TextPrinter {
     return this.state === 'clear' || this.state === 'start-scroll';
   }
 
+  /** Held where the text says so, not by the speed or for a press: a {pause}, or a {wait n} whose callback still waits. */
+  get held(): boolean {
+    return this.state === 'pause' || this.callbackWaiting;
+  }
+
+  /** No {clear} or {scroll} is left: the text ends on this page. */
+  get lastPage(): boolean {
+    return !this.ops.slice(this.i).some((op) => op.kind === 'clear' || op.kind === 'scroll');
+  }
+
+  /** The whole page being printed: `text()` as it will be at the next wait (or the end). */
+  page(): string {
+    const rows = [...this.rows];
+    let row = this.row;
+    for (let i = this.i; i < this.ops.length; i++) {
+      const op = this.ops[i]!;
+      if (op.kind === 'clear' || op.kind === 'scroll') break;
+      if (op.kind === 'newline') row++;
+      else if (op.kind === 'char') rows[row] = (rows[row] ?? '') + op.c;
+    }
+    return visibleRows(rows);
+  }
+
   /** The two visible rows, joined with "\n" (trailing empty row dropped). */
   text(): string {
-    const visible = [this.shown[0] ?? '', this.shown[1] ?? ''];
-    return visible[1] ? visible.join('\n') : visible[0]!;
+    return visibleRows(this.shown);
   }
 
   /**

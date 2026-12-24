@@ -13,8 +13,7 @@
 import { bySharedSource, type Button, type Id } from '@opensinnoh/core';
 import { EASY_CHAT_GENERAL, EASY_CHAT_SENTENCE_BANKS, MAIL, type EasyChatBank, type EasyChatView, type GameState, type MailSentence, type Registries } from '@opensinnoh/contracts';
 import { easyChatWord, gameLanguage, isToughWordUnlocked, wordOrder, WORD_NONE } from '@opensinnoh/services';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
 import { tapIndex, type Screen, type Step } from './stack.ts';
 import { MenuText } from './strings.ts';
 
@@ -122,7 +121,7 @@ function picker(ctx: MenuContext, t: MenuText, kind: Kind): Screen {
   const se = (n: number): undefined => {
     menuSe(ctx, n);
   };
-  const dialog = new Dialog(t.message(TEXT.yes), t.message(TEXT.no), se);
+  const dialog = menuDialog(ctx, { yes: t.message(TEXT.yes), no: t.message(TEXT.no), ...INSTANT });
   const banks = 'initial' in kind ? EASY_CHAT_SENTENCE_BANKS.map((b) => registries.textBanks.get(`${t.ns}:${b}` as Id)!.messages) : [];
   const sentences = banks.flat();
   const words: (Word | null)[] = Array.from({ length: 'count' in kind ? kind.count : MAIL.words }, () => null);
@@ -166,12 +165,12 @@ function picker(ctx: MenuContext, t: MenuText, kind: Kind): Screen {
   let top = 0;
 
   const ask = (): Step =>
-    dialog.confirm([t.message(TEXT.confirm)], (yes) => {
+    dialog.confirm(t.printMessage(TEXT.confirm), (yes) => {
       if (!yes) return;
       const picked = words.slice(0, count()).map((w) => w!);
       return 'count' in kind ? kind.done(picked.map((w) => w.word)) : kind.done({ template: sentences[sentence]!, words: picked.map((w) => w.id) });
     });
-  const quit = (): Step => dialog.confirm([t.message(TEXT.quit)], (yes) => (yes ? kind.done(null) : undefined));
+  const quit = (): Step => dialog.confirm(t.printMessage(TEXT.quit), (yes) => (yes ? kind.done(null) : undefined));
   /** The first blank without a word, or -1. */
   const empty = () => words.slice(0, count()).indexOf(null);
   const turn = (by: 1 | -1): undefined => {
@@ -184,7 +183,7 @@ function picker(ctx: MenuContext, t: MenuText, kind: Kind): Screen {
   const confirm = (): Step => {
     se(SE.select);
     button = 0;
-    return empty() < 0 ? ask() : dialog.say([t.message(TEXT.prompt)]);
+    return empty() < 0 ? ask() : dialog.say(t.printMessage(TEXT.prompt));
   };
   const openGroups = (s: number): undefined => {
     se(SE.select);
@@ -308,6 +307,7 @@ function picker(ctx: MenuContext, t: MenuText, kind: Kind): Screen {
         yesNo: dialog.yesNo(),
       };
     },
+    dialog,
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       if ('tap' in i) {

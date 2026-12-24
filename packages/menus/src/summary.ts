@@ -10,8 +10,7 @@
 import { CONDITIONS, eggWatchMessage, isShiny, MAX_CONDITION, MAX_LEVEL, monGender, natureIndex, type Button, type Id, type Pokemon, type StatName } from '@opensinnoh/core';
 import { dexOf, newGameRecord, type Poffin, type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
 import { feedPoffin, flavorPreference, isHmMove, wontEat } from '@opensinnoh/services';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { INSTANT, menuDialog, menuSe, type MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';
 import { monSheet, moveRow, SKILL_STATS } from './mon-sheet.ts';
 import { monName } from './party.ts';
@@ -80,7 +79,7 @@ export const SUMMARY_MESSAGES = [...Array.from({ length: 27 }, (_, i) => 24 + i)
 export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slot: number; mode: SummaryMode }): Screen {
   const t = ctx.text;
   const dex = dexOf(ctx.registries);
-  const dialog = new Dialog(t.t('yes'), t.t('no'), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx, INSTANT);
   const teach = o.mode.kind === 'teach' ? o.mode : null;
   const feed = o.mode.kind === 'feed' ? o.mode : null;
   const change = o.mode.kind === 'condition-change' ? o.mode : null;
@@ -204,7 +203,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
     if (teach) {
       if (i === mon().moves.length) return teach.done(null);
       // Decomp: HM moves are refused only when a new move waits (summary data move != MOVE_NONE).
-      if (teach.move && isHmMove(ctx.registries, mon().moves[i]!)) return dialog.say(t.pages('sumHmCantForget'));
+      if (teach.move && isHmMove(ctx.registries, mon().moves[i]!)) return dialog.say(t.print('sumHmCantForget'));
       return teach.done(i);
     }
     if (battle) return;
@@ -250,21 +249,21 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   /** Decomp TryFeedPoffin: a Pokémon at full sheen refuses ("It won't eat any more..."; the case keeps the Poffin). */
   const tryFeed = (f: NonNullable<typeof feed>): Step => {
     menuSe(ctx, 1501);
-    if (wontEat(mon())) return dialog.say(t.pages('sumWontEatMore'), () => f.done(null));
+    if (wontEat(mon())) return dialog.say(t.print('sumWontEatMore'), () => f.done(null));
     return f.done(slot);
   };
   /** Decomp SetupPoffinFeedConditionPage, PrintContestStatChangeMsgs: the first A feeds, the next print what was raised. */
   const showChange = (c: NonNullable<typeof change>): Step => {
     if (fed) {
       const raised = ENHANCED.filter((_, i) => arrows[i]);
-      return dialog.say(raised.flatMap((k) => t.pages(k)), () => c.done());
+      return dialog.say(raised.map((k) => t.print(k)), () => c.done());
     }
     fed = true;
     const m = mon();
     const before = CONDITIONS.slice(0, 5).map((k) => m.condition[k]);
     feedPoffin(dex, m, c.poffin);
     arrows = CONDITIONS.slice(0, 5).map((k, i) => m.condition[k] !== before[i]);
-    if (!arrows.some(Boolean)) return dialog.say(t.pages('sumNothingChanged'), () => c.done());
+    if (!arrows.some(Boolean)) return dialog.say(t.print('sumNothingChanged'), () => c.done());
     restartGraph(before);
     return;
   };
@@ -450,6 +449,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
         message: dialog.message(),
       };
     },
+    dialog,
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       // The feed modes: A gives the Poffin, or feeds it and shows what changed (taps: `ok`, the A-button prompt; `next`).

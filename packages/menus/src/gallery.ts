@@ -24,7 +24,7 @@
 import type { DressUpPhoto, GalleryDressUpView, GalleryPhotoView } from '@opensinnoh/contracts';
 import { contestTables, easyChatWordText, incrementTrainerScore } from '@opensinnoh/services';
 import type { Id } from '@opensinnoh/core';
-import { menuSe, type MenuContext } from './context.ts';
+import { menuDialog, type MenuContext } from './context.ts';
 import type { Screen, Step } from './stack.ts';
 import { dressUpStage, msg385, STAGE_TEXTS } from './contest/dress-up.ts';
 import { contestPicture, PHOTO_FRAME, PHOTO_SHIFT } from './contest/picture.ts';
@@ -88,7 +88,7 @@ export function galleryDressUpScreen(ctx: MenuContext, slot: number, first: bool
   let phase: Phase = 'fade-in';
   let timer = 0;
   let fade = 16;
-  let message: { pages: string[]; page: number } | null = null;
+  const dialog = menuDialog(ctx);
   let question: { which: 'finished' | 'save'; cursor: 'yes' | 'no'; pressed: 'yes' | 'no' | null; frames: number } | null = null;
   let saved = false;
 
@@ -164,22 +164,13 @@ export function galleryDressUpScreen(ctx: MenuContext, slot: number, first: bool
           if (fade === 0) {
             if (first) {
               phase = 'intro';
-              message = { pages: t.messagePages(GALLERY.help), page: 0 };
+              // Message 48 is empty: the window clears.
+              return dialog.say(t.printMessage(GALLERY.help), () => void (phase = 'dress'));
             } else phase = 'dress';
           }
           return;
-        case 'intro': {
-          const m = message!;
-          if (!(f.pressed.includes('a') || f.pressed.includes('b') || f.tap === 'next' || (f.tap?.startsWith('dress:') ?? false))) return;
-          menuSe(ctx, SE.confirm);
-          if (m.page + 1 < m.pages.length) m.page++;
-          else {
-            // Message 48 is empty: the window clears.
-            message = null;
-            phase = 'dress';
-          }
-          return;
-        }
+        case 'intro':
+          return dialog.run(f.tap?.startsWith('dress:') ? { ...f, tap: 'next' } : f);
         case 'dress':
           // ov22_02255E50 state 6: DONE seen ends the dress-up's input (ov22_02256C48).
           if (stage.done) {
@@ -234,7 +225,7 @@ export function galleryDressUpScreen(ctx: MenuContext, slot: number, first: bool
         phase: phase === 'intro' ? 'intro' : phase === 'to-photo' || phase === 'back' ? 'finish' : phase === 'confirm' ? 'confirm' : 'dress',
         fade,
         shade: look.shade,
-        message: message ? { text: message.pages[message.page]!, waiting: true } : null,
+        message: dialog.message(),
         stage: stage.view(phase === 'dress'),
         shift: { x: look.slide * STEP.x, y: look.slide * STEP.y },
         buttonsDrop: look.buttons * STEP.buttons,

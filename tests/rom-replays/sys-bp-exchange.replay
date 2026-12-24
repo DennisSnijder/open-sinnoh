@@ -12,14 +12,20 @@ until app mart 600
 +4 tap menu:0
 +12 tap row:0
 +0 screenshot bp-exchange
+until printed
 +4 tap qty:+1
 +2 tap qty:+1
 +2 tap ok
+until printed
 +4 tap yes
+until printed
 +4 tap next
+until printed
 +4 tap next
 +4 tap cancel
-+12 tap menu:1
++12 until printed
++0 tap menu:1
+until printed
 +4 tap next
 until app none 300
 until idle 600
