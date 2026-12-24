@@ -77,6 +77,8 @@ const LEAF_GUARD_MESSAGES: Record<string, string> = {
   tox: 'PokemonsAbilityPreventsPoisoning',
   brn: 'PokemonsAbilityPreventsBurns',
 };
+/** The moves that heal by the weather (BATTLE_EFFECT_RECOVER_WEATHER, effect 132). */
+const WEATHER_HEALS = new Set(['moonlight', 'morningsun', 'synthesis']);
 /** What a failed move says by the sim's reason, where it is not "But it failed!". */
 const FAIL_MESSAGES: Record<string, string> = {
   par: 'PokemonIsAlreadyParalyzed',
@@ -97,6 +99,18 @@ const WEATHER: Record<string, [start: string, upkeep: string, end: string, abili
   Sandstorm: ['ASandstormBrewed', 'TheSandstormRages', 'TheSandstormSubsided', 'PokemonsAbilityWhippedUpASandstorm'],
   Hail: ['ItStartedToHail', 'HailContinuesToFall', 'TheHailStopped', 'PokemonsAbilityWhippedUpAHailstorm'],
 };
+/** The weathers' common animations, by the sim's id. */
+const WEATHER_ANIMATIONS: Record<string, string> = { RainDance: 'weather_rain', SunnyDay: 'weather_sun', Sandstorm: 'weather_sandstorm', Hail: 'weather_hail', Fog: 'weather_fog' };
+/** The conditions' common animations, by the sim's status. */
+const STATUS_ANIMATIONS: Record<string, string> = { psn: 'poison', tox: 'poison', brn: 'burn', par: 'paralysis', slp: 'sleep', frz: 'freeze' };
+/** The animations of the HP a move takes at the turn's end, by the sim's name for it (decomp subscript_bind_effect and others). */
+const DAMAGE_ANIMATIONS: Record<string, string> = {
+  Curse: 'damage_curse', Nightmare: 'damage_nightmare', Ingrain: 'damage_ingrain',
+  'move: Bind': 'damage_bind', 'move: Wrap': 'damage_wrap', 'move: Fire Spin': 'damage_fire_spin', 'move: Magma Storm': 'damage_magma_storm',
+  'move: Clamp': 'damage_clamp', 'move: Whirlpool': 'damage_whirlpool', 'move: Sand Tomb': 'damage_sand_tomb',
+};
+/** HP lost by itself that shows as a hit, after its message (decomp subscript_update_hp without SYSCTL_SKIP_SPRITE_BLINK). */
+const TOLD_HITS = new Set(['Sandstorm', 'Hail', 'confusion', 'ability: Dry Skin', 'ability: Solar Power']);
 
 /** Side conditions: the player's side's message and the foe's (decomp TAG_NONE_SIDE_CONSCIOUS), start and end. */
 const SIDE_START: Record<string, [string, string]> = {
@@ -171,6 +185,8 @@ export class ProtocolPlayback {
   private readonly magnetRise = new Set<number>();
   /** A multi-hit move: its animation plays again before each later hit (decomp LoopMultiHit). */
   private hitAnims: { move: Id; user: Side; target: Side; played: boolean } | null = null;
+  /** The battler whose stat arrows played last: several stats a move changes on one battler show them once. */
+  private arrows: string | null = null;
 
   constructor(private readonly host: ProtocolHost) {
     this.text = host.text;
@@ -187,6 +203,8 @@ export class ProtocolPlayback {
     let used: UsedItem | null = null;
     /** The battler Rest just put to sleep, until its heal. */
     let resting = '';
+    /** The battler already hit when its berry weakened the move: the bar falls next. */
+    let struck = '';
     for (let i = 0; i < lines.length; i++) {
       const parts = lines[i]!;
       const [, cmd = '', a = '', b = '', c = ''] = parts;
@@ -195,6 +213,7 @@ export class ProtocolPlayback {
       if (QUIET.has(cmd)) continue;
       // Intimidate cuts each foe in turn, each with its own message (decomp subscript_intimidate): it lasts over the
       // run of -unboost lines that follows it.
+      if (cmd !== '-boost' && cmd !== '-unboost') this.arrows = null;
       if (this.abilityStat?.ability === 'Intimidate' && cmd !== '-unboost' && cmd !== '-fail') this.abilityStat = null;
       if (used && !(cmd === '-message' || (a === used.battler && AFTER_ITEM.has(cmd)))) used = null;
       switch (cmd) {
@@ -228,17 +247,27 @@ export class ProtocolPlayback {
             const h = this.hitAnims;
             if (h && h.target === target && h.played) yield* this.host.animate(moveAnimation(this.host.deps.registries, h.move), h.move, h.user, h.target);
             if (h && h.target === target) h.played = true;
-            yield* this.hit(target, lines, i);
+            if (struck !== a) yield* this.hit(target, lines, i);
+            struck = '';
           }
-          const wish = cmd === '-heal' && from ? WISHES[from] : undefined;
-          if (wish) yield* this.say(this.text.get(wish));
-          yield* this.host.gauge(target, this.lineHp(target, b));
+          const hp = this.lineHp(target, b);
+          if (from && !parts.includes('[silent]')) {
+            // What Leech Seed takes reaches the seeder before its message (decomp subscript_leech_seed_effect).
+            const next = lines[i + 1];
+            const sapped = from === 'Leech Seed' && next?.[1] === '-heal' && next.includes('[silent]') ? next : null;
+            if (sapped) i++;
+            yield* this.sourcedHp(cmd, target, from, parts, hp, sapped);
+            break;
+          }
+          // The moves that heal by the weather play it after their own animation (decomp SYSCTL_RECOVER_HP_VISUAL).
+          if (cmd === '-heal' && !from && WEATHER_HEALS.has(this.lastMove?.move ?? '')) yield* this.statusAnimation('restore_hp', target);
+          yield* this.host.gauge(target, hp);
           if (!from) {
             while (lines[i + 1]?.[2] === a && afterHit(lines[i + 1]!) !== null) yield* this.afterHitLine(lines[++i]!);
             // A healing move (decomp subscript_recover_hp), and Rest's heal, which the sim logs as silent.
             if (cmd === '-heal' && (!parts.includes('[silent]') || resting === a)) yield* this.say(this.text.get('PokemonRegainedHealth', [target.view.name], this.host.who(target)));
             if (cmd === '-damage') yield* this.drainedNothing(lines, i, target);
-          } else if (!parts.includes('[silent]')) yield* this.sourcedHp(cmd, target, from, parts);
+          }
           break;
         }
         case '-crit':
@@ -261,6 +290,7 @@ export class ProtocolPlayback {
             // decomp subscript_intimidate / Speed Boost: one message names the ability and the stat.
             const { user, ability } = this.abilityStat;
             if (ability !== 'Intimidate') this.abilityStat = null;
+            yield* this.statusAnimation(cmd === '-boost' ? 'stat_boost' : 'stat_drop', target);
             if (cmd === '-unboost') yield* this.say(this.text.get('PokemonsAbilityCutsPokemonsStat', [user.view.name, this.abilityName(ability), target.view.name, this.text.stat(b)], this.pair(user, target)));
             else yield* this.say(this.text.get('PokemonsAbilityRaisedItsStat', [target.view.name, this.abilityName(ability), this.text.stat(b)], this.host.who(target)));
             break;
@@ -269,20 +299,25 @@ export class ProtocolPlayback {
           const berry = used?.item ?? (from?.startsWith('item: ') ? from.slice(6) : null);
           if (up && n > 0 && berry) {
             // decomp subscript_held_item_raise_stat, _sharply_raise_stat.
-            yield* this.statusAnimation('stat_boost', target);
+            yield* this.statusAnimation('held_item_use', target);
+            if (n > 1) yield* this.statusAnimation('stat_boost', target);
             yield* this.say(this.text.get(n === 1 ? 'TheItemRaisedPokemonsStat' : 'TheItemSharplyRaisedPokemonsStat', [target.view.name, this.itemName(berry), this.text.stat(b)], this.host.who(target)));
             break;
           }
           const name = n === 0 ? (up ? 'PokemonsStatWontGoHigher' : 'PokemonsStatWontGoLower') : n === 1 ? (up ? 'PokemonsStatRose' : 'PokemonsStatFell') : up ? 'PokemonsStatSharplyRose' : 'PokemonsStatHarshlyFell';
           // The stat change's arrows before its message (decomp subscript_update_stat_stage; none when it cannot change).
-          if (n !== 0) yield* this.statusAnimation(up ? 'stat_boost' : 'stat_drop', target);
+          if (n !== 0 && this.arrows !== a) {
+            yield* this.statusAnimation(up ? 'stat_boost' : 'stat_drop', target);
+            this.arrows = a;
+          }
           yield* this.say(this.text.get(name, [target.view.name, this.text.stat(b)], this.host.who(target)));
           break;
         }
         case '-status': {
           const target = this.sideOf(a);
           // The condition's animation, then its message (decomp subscript_poison, _burn, _paralyze …).
-          const common = ({ psn: 'poison', tox: 'poison', brn: 'burn', par: 'paralysis', slp: 'sleep', frz: 'freeze' } as Record<string, string>)[b];
+          if (from?.startsWith('item: ')) yield* this.statusAnimation('held_item_use', target);
+          const common = STATUS_ANIMATIONS[b];
           if (common) yield* this.statusAnimation(common, target);
           const healthy = target.view.status === 'none';
           target.view.status = STATUS_FROM_SIM[b] ?? 'none';
@@ -317,6 +352,11 @@ export class ProtocolPlayback {
           const target = this.sideOf(a);
           aiRevealHeldItem(this.host.memory, this.host.battlerOf(a), cmd === '-item' ? this.itemNumber(target.mon) : 0);
           if (cmd === '-enditem' && !from) used = { battler: a, item: b, told: false };
+          // The hit shows, then its berry weakens it, then the bar falls (decomp subscript_update_hp).
+          if (parts.includes('[weaken]')) {
+            yield* this.hit(target, lines, i);
+            struck = a;
+          }
           if (cmd === '-enditem' && b === 'Focus Sash' && !from) yield* this.afterHitLine(parts);
           else yield* this.itemLine(parts, from);
           break;
@@ -487,33 +527,76 @@ export class ProtocolPlayback {
     else yield* this.say(this.text.get(last.move === 'dreameater' ? 'PokemonsDreamWasEaten' : 'PokemonHadItsEnergyDrained', [target.view.name], this.host.who(target)));
   }
 
-  /** HP lost or gained from something other than a move's hit (decomp: the effect's subscript message). */
-  private *sourcedHp(cmd: string, target: Side, from: string, parts: string[]): Tick {
+  /**
+   * HP lost or gained from something other than a move's hit: the bar moves to `hp` where the effect's subscript has it
+   * among its animation and its message (the bar, then the message, where nothing is said here).
+   */
+  private *sourcedHp(cmd: string, target: Side, from: string, parts: string[], hp: number, sapped: string[] | null): Tick {
+    const bar = () => this.host.gauge(target, hp);
     const say = (name: string, vars: string[], who: Who | WhoPair = this.host.who(target)) => this.say(this.text.get(name, vars, who));
     const name = target.view.name;
     // Poison and burn: the message, then the condition's animation (decomp subscript_poison_damage, _burn_damage).
     if (from === 'psn' || from === 'tox') {
       yield* say('PokemonIsHurtByPoison', [name]);
       yield* this.statusAnimation('poison', target);
-    } else if (from === 'brn') {
+      yield* bar();
+      return;
+    }
+    if (from === 'brn') {
       yield* say('PokemonIsHurtByItsBurn', [name]);
       yield* this.statusAnimation('burn', target);
+      yield* bar();
+      return;
     }
-    else if (from === 'confusion') yield* this.say(this.text.get('ItHurtItselfInItsConfusion'));
-    else if (from === 'Recoil' || from === 'recoil') yield* say('PokemonIsHitWithRecoil', [name]);
+    if (WISHES[from] || from === 'move: Wish') {
+      if (WISHES[from]) yield* this.say(this.text.get(WISHES[from]));
+      else yield* say('PokemonsWishCameTrue', [parts.find((x) => x.startsWith('[wisher] '))!.slice(9)]);
+      yield* this.statusAnimation('restore_hp', target);
+      yield* bar();
+      yield* say('PokemonRegainedHealth', [name]);
+      return;
+    }
+    if (from === 'Aqua Ring') {
+      yield* say('MoveRestoredPokemonsHP', [name, this.moveName('Aqua Ring')]);
+      yield* this.statusAnimation('restore_hp', target);
+      yield* bar();
+      return;
+    }
+    if (TOLD_HITS.has(from) && cmd === '-damage') {
+      if (from === 'confusion') yield* this.say(this.text.get('ItHurtItselfInItsConfusion'));
+      else if (from.startsWith('ability: ')) yield* say('PokemonIsHurtByItsAbility', [name, this.abilityName(from)]);
+      else yield* say('PokemonIsBuffetedByTheWeather', [this.moveName(from), name]);
+      yield* this.hit(target);
+      yield* bar();
+      return;
+    }
+    if (from === 'ability: Bad Dreams') {
+      const owner = this.ofSide(parts);
+      yield* say('PokemonIsTormentedByPokemonsAbility', [owner.view.name, this.abilityName(from), name], this.pair(target, owner));
+      yield* bar();
+      return;
+    }
+    const animation = DAMAGE_ANIMATIONS[from];
+    if (animation) {
+      yield* this.statusAnimation(animation, target);
+      if (from === 'Nightmare') yield* say('PokemonIsLockedInANightmare', [name]);
+      else if (from === 'Curse') yield* say('PokemonIsAfflictedByTheCurse', [name]);
+      else if (from === 'Ingrain') yield* say('PokemonAbsorbedWithItsRoots', [name]);
+      else yield* say('PokemonIsHurtByMove', [name, this.moveName(from)]);
+      yield* bar();
+      return;
+    }
+    if (from === 'Leech Seed') yield* this.statusAnimation('damage_leech_seed', this.ofSide(parts), target);
+    // The item shows on its holder; Life Orb's cost has no animation either (subscript_lose_hp_from_item).
+    else if (from.startsWith('item: ') && from !== 'item: Life Orb') yield* this.statusAnimation('held_item_use', parts.some((x) => x.startsWith('[of] ')) ? this.ofSide(parts) : target);
+    yield* bar();
+    if (sapped) yield* this.host.gauge(this.sideOf(sapped[2]!), this.lineHp(this.sideOf(sapped[2]!), sapped[3]!));
+    if (from === 'Recoil' || from === 'recoil') yield* say('PokemonIsHitWithRecoil', [name]);
     else if (from === 'drain' && this.lastMove?.move === 'dreameater') yield* say('PokemonsDreamWasEaten', [this.ofSide(parts).view.name], this.host.who(this.ofSide(parts)));
-    else if (from === 'Nightmare') yield* say('PokemonIsLockedInANightmare', [name]);
-    else if (WISHES[from]) yield* say('PokemonRegainedHealth', [name]);
     else if (from === 'drain') yield* say('PokemonHadItsEnergyDrained', [this.ofSide(parts).view.name], this.host.who(this.ofSide(parts)));
     else if (from === 'Leech Seed') yield* say('PokemonsHealthIsSappedByLeechSeed', [name]);
-    else if (from === 'Curse') yield* say('PokemonIsAfflictedByTheCurse', [name]);
-    else if (from === 'Sandstorm' || from === 'Hail') yield* say('PokemonIsBuffetedByTheWeather', [this.moveName(from), name]);
     else if (from === 'Spikes') yield* say('PokemonIsHurtByTheSpikes', [name]);
     else if (from === 'Stealth Rock') yield* say('PointedStonesDugIntoPokemon', [name]);
-    else if (from === 'Aqua Ring') yield* say('MoveRestoredPokemonsHP', [name, this.moveName('Aqua Ring')]);
-    else if (from === 'Ingrain') yield* say('PokemonAbsorbedWithItsRoots', [name]);
-    else if (from === 'move: Wish') yield* say('PokemonsWishCameTrue', [parts.find((x) => x.startsWith('[wisher] '))!.slice(9)]);
-    else if (from.startsWith('move: ') && cmd === '-damage') yield* say('PokemonIsHurtByMove', [name, this.moveName(from)]); // a binding move's turn
     else if (from.startsWith('item: ')) {
       const item = from.slice(6);
       // decomp: Life Orb's cost has no message (subscript_lose_hp_from_item); Leftovers, Black Sludge and Shell Bell "a little HP".
@@ -533,11 +616,7 @@ export class ProtocolPlayback {
       else if (ability === 'Aftermath') {
         const owner = this.ofSide(parts);
         yield* say('PokemonWasHurtByPokemonsAbility', [owner.view.name, this.abilityName(ability), name], this.pair(target, owner));
-      } else if (ability === 'Bad Dreams') {
-        const owner = this.ofSide(parts);
-        yield* say('PokemonIsTormentedByPokemonsAbility', [owner.view.name, this.abilityName(ability), name], this.pair(target, owner));
       } else if (cmd === '-heal') yield* say('PokemonRestoredHPUsingItsAbility', [name, this.abilityName(ability)]);
-      else if (ability === 'Dry Skin' || ability === 'Solar Power') yield* say('PokemonIsHurtByItsAbility', [name, this.abilityName(ability)]);
       else this.stub(parts);
     } else this.stub(parts);
   }
@@ -582,6 +661,7 @@ export class ProtocolPlayback {
       const item = from.slice(6);
       const message = item === 'Lum Berry' ? 'PokemonNormalizedItsStatusUsingItsItem' : ({ par: 'PokemonsItemCuredItsParalysis', psn: 'PokemonsItemCuredItsPoison', tox: 'PokemonsItemCuredItsPoison', brn: 'PokemonsItemCuredItsBurn', frz: 'PokemonsItemDefrostedIt', slp: 'PokemonsItemWokeItUp' } as Record<string, string>)[status];
       if (!message) throw new Error(`battle: ${item} cured an unknown status ${status}`);
+      yield* this.statusAnimation('held_item_use', target);
       yield* this.say(this.text.get(message, [name, this.itemName(item)], this.host.who(target)));
     } else if (parts.includes('[msg]') && this.lastMove?.move === 'refresh') {
       // decomp subscript_recover_psn_prz_brn (Refresh, BATTLE_EFFECT_HEAL_STATUS).
@@ -643,6 +723,7 @@ export class ProtocolPlayback {
       else this.stub(parts, 'held item line not shown yet');
       return;
     }
+    if (!from && (parts.includes('[weaken]') || b === 'White Herb' || b === 'Power Herb' || (b === 'Micle Berry' && parts.includes('[eat]')))) yield* this.statusAnimation('held_item_use', t);
     if (from === 'move: Knock Off') yield* this.say(this.text.get('PokemonKnockedOffPokemonsItem', [this.ofSide(parts).view.name, n, this.itemName(b, t)], this.pair(this.ofSide(parts), t)));
     else if (from === 'stealeat') yield* sided(this.ofSide(parts), 'PokemonStoleAndAteItsFoesItem', [this.ofSide(parts).view.name, this.itemName(b)]);
     else if (from === 'move: Fling') yield* sided(t, 'PokemonFlungItsItem', [n, this.itemName(b)]);
@@ -708,8 +789,11 @@ export class ProtocolPlayback {
       case '-activate': {
         const t = this.sideOf(a);
         const e = effect(b);
-        if (e === 'confusion') yield* sided(t, 'PokemonIsConfused', [t.view.name]);
-        else if (e === 'Protect' || e === 'Detect') yield* sided(t, 'PokemonProtectedItself', [t.view.name]);
+        if (e === 'Leppa Berry' || e === 'Quick Claw') yield* this.statusAnimation('held_item_use', t);
+        if (e === 'confusion') {
+          yield* sided(t, 'PokemonIsConfused', [t.view.name]);
+          yield* this.statusAnimation('confusion', t);
+        } else if (e === 'Protect' || e === 'Detect') yield* sided(t, 'PokemonProtectedItself', [t.view.name]);
         else if (e === 'Substitute' && parts.includes('[damage]')) yield* sided(t, 'TheSubstituteTookDamageForPokemon', [t.view.name]);
         else if (e === 'Bind' || e === 'Wrap') {
           const src = this.ofSide(parts);
@@ -723,6 +807,7 @@ export class ProtocolPlayback {
         else if (e === 'Attract') {
           const of = this.ofSide(parts);
           yield* this.say(this.text.get('PokemonIsInLoveWithPokemon', [t.view.name, of.view.name], this.pair(t, of)));
+          yield* this.statusAnimation('infatuation', t);
         } else if (e === 'Safeguard') yield* sided(t, 'PokemonIsProtectedBySafeguard', [t.view.name]);
         else if (e === 'Mist') yield* sided(t, 'PokemonIsProtectedByMist', [t.view.name]);
         else if (e === 'Bide') yield* sided(t, 'PokemonIsStoringEnergy', [t.view.name]);
@@ -768,6 +853,9 @@ export class ProtocolPlayback {
         if (e === 'Magnet Rise') this.magnetRise.add(t.id);
         // Decomp subscript_held_item_dislike_flavor.
         if (e === 'confusion' && used) yield* sided(t, 'ForPokemonTheItemWasFlavor', [this.itemName(used.item), n, this.text.flavor(used.item)]);
+        if (e === 'confusion') yield* this.statusAnimation('confusion', t);
+        else if (e === 'Focus Energy' && used) yield* this.statusAnimation('held_item_use', t);
+        else if (e === 'Attract' && from?.startsWith('item: ')) yield* this.statusAnimation('held_item_use', this.ofSide(parts));
         if (e === 'confusion') yield* sided(t, parts.includes('[fatigue]') ? 'PokemonBecameConfusedDueToFatigue' : 'PokemonBecameConfused', [n]);
         else if (e === 'Substitute') yield* sided(t, 'PokemonMadeASubstitute', [n]);
         else if (e === 'Focus Energy' && used) yield* sided(t, 'PokemonUsedTheItemToGetPumped', [n, this.itemName(used.item)]);
@@ -820,6 +908,7 @@ export class ProtocolPlayback {
         const e = effect(b);
         const n = t.view.name;
         if (silent) return;
+        if ((e === 'confusion' && used && !used.told) || (e === 'Attract' && from?.startsWith('item: '))) yield* this.statusAnimation('held_item_use', t);
         if (this.abilityCure) {
           yield* sided(t, 'PokemonCuredItsStatusWithItsAbility', [n, this.abilityName(this.abilityCure), this.text.condition(e.toLowerCase())]);
           this.abilityCure = null;
@@ -830,7 +919,12 @@ export class ProtocolPlayback {
         else if (e === 'Attract' && from?.startsWith('item: ')) yield* sided(t, 'PokemonCuredItsStatusUsingItsItem', [n, this.itemName(from), this.text.condition('attract')]);
         else if (from === 'move: Rapid Spin') yield* sided(this.ofSide(parts), 'PokemonBlewAwayHazards', [this.ofSide(parts).view.name, this.moveName(e)]);
         else if (e === 'Substitute') yield* sided(t, 'PokemonsSubstituteFaded', [n]);
-        else if (e === 'Future Sight' || e === 'Doom Desire') yield* sided(t, 'PokemonTookTheMoveAttack', [n, this.moveName(e)]);
+        else if (e === 'Future Sight' || e === 'Doom Desire') {
+          // The second half of its animation, by the one who foresaw it (decomp subscript_future_sight_damage).
+          yield* sided(t, 'PokemonTookTheMoveAttack', [n, this.moveName(e)]);
+          const { id } = this.host.data.packMove(e);
+          yield* this.host.animate(moveAnimation(this.host.deps.registries, id), id, this.opposite(t), t, 1);
+        }
         else if (parts.includes('[partiallytrapped]')) yield* sided(t, 'PokemonWasFreedFromMove', [n, this.moveName(e)]);
         else if (e === 'Disable') yield* sided(t, 'PokemonIsNoLongerDisabled', [n]);
         else if (e === 'Encore') yield* sided(t, 'PokemonsEncoreEnded', [n]);
@@ -863,7 +957,11 @@ export class ProtocolPlayback {
           yield* this.say(this.text.get('PokemonIsReadyToHelpPokemon', [helper.view.name, t.view.name], this.pair(helper, t)));
         }
         else if (e === 'Snatch') yield* sided(t, 'PokemonWaitsForATargetToMakeAMove', [t.view.name]);
-        else if (e === 'Focus Punch') yield* sided(t, 'PokemonIsTighteningItsFocus', [t.view.name]);
+        else if (e === 'Focus Punch') {
+          const { id } = this.host.data.packMove(e);
+          yield* this.host.animate(moveAnimation(this.host.deps.registries, id), id, t, t);
+          yield* sided(t, 'PokemonIsTighteningItsFocus', [t.view.name]);
+        }
         // Roost: the DS says nothing for the landing (the heal line follows).
         else if (e !== 'Roost') this.stub(parts);
         return;
@@ -890,18 +988,22 @@ export class ProtocolPlayback {
           if (w) yield* plain(w[2]);
           return;
         }
-        if (a === 'Fog') {
-          this.weather = a;
-          if (!parts.includes('[upkeep]')) yield* plain('TheFogIsDeep');
-          return;
-        }
         const w = WEATHER[a];
-        if (!w) {
+        if (!w && a !== 'Fog') {
           this.stub(parts);
           return;
         }
         this.weather = a;
-        if (parts.includes('[upkeep]')) yield* plain(w[1]);
+        // Its animation, by the player's battler: after the line of every turn's end, before the one of an ability or of
+        // the place's own weather (decomp subscript_weather_continues, _drizzle, _overworld_rain …); a move has its own.
+        const falls = () => this.host.animate(commonAnimation(this.host.deps.registries, WEATHER_ANIMATIONS[a]!), WEATHER_ANIMATIONS[a]!, this.host.battlers[0]!, this.host.battlers[1]!);
+        if (parts.includes('[upkeep]')) {
+          yield* plain(w ? w[1] : 'TheFogIsDeep');
+          yield* falls();
+          return;
+        }
+        if (from || !this.lastMove) yield* falls();
+        if (!w) yield* plain('TheFogIsDeep');
         else if (from?.startsWith('ability: ')) {
           const of = this.ofSide(parts);
           yield* sided(of, w[3], [of.view.name, this.abilityName(from)]);
@@ -927,6 +1029,7 @@ export class ProtocolPlayback {
           yield* sided(user, 'PokemonBlewAwayTheDeepFogWithMove', [user.view.name, this.moveName(c)]);
         } else if (a === 'Custap Berry activated.' && used) {
           const user = this.sideOf(used.battler);
+          yield* this.statusAnimation('held_item_use', user);
           yield* sided(user, 'PokemonsItemLetItMoveFirst', [user.view.name, this.itemName(used.item)]);
         } else this.stub(parts);
         return;
@@ -946,8 +1049,10 @@ export class ProtocolPlayback {
         return;
       }
       case '-setboost':
-        if (from === 'move: Belly Drum') yield* sided(this.sideOf(a), 'PokemonCutItsOwnHPAndMaximizedItsAttack', [this.sideOf(a).view.name]);
-        else if (from === 'ability: Anger Point') {
+        if (from === 'move: Belly Drum') {
+          yield* this.statusAnimation('stat_boost', this.sideOf(a));
+          yield* sided(this.sideOf(a), 'PokemonCutItsOwnHPAndMaximizedItsAttack', [this.sideOf(a).view.name]);
+        } else if (from === 'ability: Anger Point') {
           yield* this.statusAnimation('stat_boost', this.sideOf(a));
           yield* sided(this.sideOf(a), 'PokemonMaxedItsStatWithAbility', [this.sideOf(a).view.name, this.abilityName(from), this.text.stat(b)]);
         } else this.stub(parts);
@@ -1067,7 +1172,10 @@ export class ProtocolPlayback {
     else if (cmd === '-supereffective') yield* this.say(this.text.get('ItsSuperEffective'));
     else if (cmd === '-resisted') yield* this.say(this.text.get('ItsNotVeryEffective'));
     else if (b === 'move: Endure') yield* this.effectLine(parts, undefined, null);
-    else yield* this.say(this.text.get('PokemonHungOnUsingItsItem', [this.sideOf(a).view.name, this.itemName(b)], this.host.who(this.sideOf(a))));
+    else {
+      yield* this.statusAnimation('held_item_use', this.sideOf(a));
+      yield* this.say(this.text.get('PokemonHungOnUsingItsItem', [this.sideOf(a).view.name, this.itemName(b)], this.host.who(this.sideOf(a))));
+    }
   }
 
   /**
@@ -1106,10 +1214,9 @@ export class ProtocolPlayback {
     return this.host.deps.options?.scene !== false;
   }
 
-  /** A common animation on one battler (decomp PlayBattleAnimation: the battler is the animation's attacker). */
-  private *statusAnimation(name: string, side: Side): Tick {
+  /** A common animation on one battler (decomp PlayBattleAnimation: the battler is the animation's attacker), or by it on `other`. */
+  private *statusAnimation(name: string, side: Side, other = this.opposite(side)): Tick {
     if (!side.view.visible) return;
-    const other = this.opposite(side);
     yield* this.host.animate(commonAnimation(this.host.deps.registries, name), name, side, other);
   }
 

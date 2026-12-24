@@ -265,8 +265,8 @@ describe('the bag in battle (fixture pack)', () => {
     until(b);
     b.choose({ kind: 'item', item: f('ITEM_TONIC'), target: 0 });
     const { messages, view } = until(b);
-    expect(messages[0]).toBe('Mosslet got back\n20 HP.');
-    expect(messages[1]).toMatch(/^The wild Skylet tries\n/);
+    expect(messages.slice(0, 2)).toEqual(['The Tonic is used!', 'Mosslet got back\n20 HP.']);
+    expect(messages[2]).toMatch(/^The wild Skylet tries\n/);
     expect(view.battlers[0]!.hp).toBeGreaterThan(10);
     b.choose({ kind: 'run' });
     until(b);
@@ -311,7 +311,7 @@ describe('the bag in battle (fixture pack)', () => {
     expect(b.view().battlers[0]!.status).toBe('poison');
     b.choose({ kind: 'item', item: f('ITEM_CALM_LEAF'), target: 0 });
     const { messages, view } = until(b);
-    expect(messages[0]).toBe('Mosslet is free\nof poison.');
+    expect(messages.slice(0, 2)).toEqual(['The Calm Leaf is used!', 'Mosslet is free\nof poison.']);
     expect(view.battlers[0]!.status).toBe('none');
   });
 
@@ -411,6 +411,6 @@ describe('switching (fixture pack)', () => {
     b.choose({ kind: 'bag' });
     b.step(IDLE);
     b.appDone({ app: 'bag-select', item: f('ITEM_TONIC'), target: 0 });
-    expect(until(b).messages[0]).toBe('Mosslet got back\n20 HP.');
+    expect(until(b).messages[1]).toBe('Mosslet got back\n20 HP.');
   });
 });

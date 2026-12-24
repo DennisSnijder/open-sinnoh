@@ -2299,6 +2299,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           onScreen.view.exp = { into: 0, span: (table[level + 1] ?? table[level]!) - table[level]! };
           onScreen.expTemp = 0;
         }
+        if (onScreen) yield* this.animate(commonAnimation(this.deps.registries, 'level_up'), 'level_up', onScreen, onScreen);
         yield* this.say(this.text.get('PokemonGrewToLevel', [name, String(level)]));
         for (const learned of up.moves) {
           const move = this.move(learned.move);
@@ -2650,8 +2651,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (by === 'uturn') {
       const trainer = this.isPlayer(side.id) ? this.deps.player.name : this.trainerName(this.trainers[side.id]!);
       yield* this.say(this.text.get('PokemonWentBackToTrainer', [side.view.name, trainer], this.who(side)));
-      const { id } = this.data.packMove('U-turn');
-      yield* this.animate(moveAnimation(this.deps.registries, id), id, side, this.battlers[side.id ^ 1]!, 1);
+      yield* this.moveShow('U-turn', side, this.battlers[side.id ^ 1]!, 1);
     }
     yield* this.gone(side);
   }
@@ -2795,8 +2795,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (effect.pp[i] !== undefined) m.pp = effect.pp[i]!;
     });
     const shown = this.playerBattlers().map((b) => this.battlers[b]!).find((x) => this.teams[x.id]!.active === slot);
-    this.engineSe(SE.item, shown);
-    if (shown) {
+    if (!shown || !(effect.hp !== shown.view.hp || effect.status !== shown.view.status)) this.engineSe(SE.item, shown);
+    else {
+      yield* this.usedItem(rec, shown);
+      yield* this.animate(commonAnimation(this.deps.registries, 'restore_hp'), 'restore_hp', shown, shown);
       shown.view.status = effect.status;
       yield* this.gauge(shown, effect.hp);
     }
@@ -2822,13 +2824,28 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     Object.assign(this.teams[b]!, { active: -1, empty });
   }
 
+  /** "Used the X!" for a Pokémon in battle, then the item's animation, or its sound with the battle scene off (decomp Task_TrainerShowBagMenu). */
+  private *usedItem(rec: Item, on: Side, animated = true): Tick {
+    yield* this.say(this.text.get('UsedTheItem', [rec.name]));
+    if (this.deps.options?.scene === false) this.engineSe(SE.item, on);
+    else if (animated) yield* this.animate(commonAnimation(this.deps.registries, 'bag_item_use'), 'bag_item_use', on, on);
+  }
+
+  /** A move's animation by itself, on its user. */
+  private moveShow(name: string, on: Side, target = on, effectChance = 0): Tick {
+    const { id } = this.data.packMove(name);
+    return this.animate(moveAnimation(this.deps.registries, id), id, on, target, effectChance);
+  }
+
   /** X items, Guard Spec. and Dire Hit on the active Pokémon (decomp BattleSystem_UseBagItem; Gen 4: +1 stage). */
   private *battleItem(rec: Item): Tick {
     const use = rec.partyUse!;
     const sim = this.simMon(this.active);
     const name = this.acting.view.name;
-    yield* this.say(this.text.get('UsedTheItem', [rec.name]));
-    this.engineSe(SE.item, this.acting);
+    yield* this.usedItem(rec, this.acting, !use.flags.includes('guardSpec'));
+    if (use.flags.includes('guardSpec')) yield* this.moveShow('Mist', this.acting);
+    else if (use.stages.crit) yield* this.moveShow('Focus Energy', this.acting);
+    else yield* this.animate(commonAnimation(this.deps.registries, 'stat_boost'), 'stat_boost', this.acting, this.acting);
     for (const [k, v] of Object.entries(use.stages)) {
       if (!v || !(k in ITEM_STAGES)) continue;
       const id = ITEM_STAGES[k as keyof typeof ITEM_STAGES];
