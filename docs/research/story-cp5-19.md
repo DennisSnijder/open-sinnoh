@@ -553,6 +553,8 @@ As for M5a (`STUBS` in tests/integration/checkpoints-m5a.ts):
 - `stub:turn_on_pokedex_form_detection` (cp11), `stub:mystery_gift_give` (cp12): side systems the path's scripts touch;
   they change nothing on it. (`check_party_has_fateful_encounter_regigigas`, met in cp13–14, is real since the post-game work.)
 - `anim:platinum:MOVE_SURF` (cp11–13), `MOVE_NIGHT_SHADE` (cp10 seeds 1, 3): animations the animation VM cannot play yet; the generic hit plays. Ingrain and Faint Attack now animate and are no longer allowlisted.
+- `battle:trainer-item:3` (cp12; also cp16 and cp21b, every seed): the trainer AI uses its X items on a Pokémon's first turn, as
+  the DS does, and the controller only spends the turn on them: the stat does not rise yet. Goes when `foeItem` applies them.
 - Branches: `anim:cry-mod:9` (`m5-lake-verity-lucas`) as above;
   Metal Claw now animates and is no longer allowlisted.
 

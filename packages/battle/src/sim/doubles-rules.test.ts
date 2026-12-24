@@ -1,5 +1,5 @@
 /**
- * The doubles rules the dex mod changes where the DS and the sim differ (sim/dex.ts `doublesScripts`;
+ * The doubles rules the dex mod changes where the DS and the sim differ (sim/dex.ts `battleScripts`;
  * docs/research/double-battles.md §5.2, §7.3), on the fixture pack's original creatures in the sim's `doubles`
  * format:
  * - spread damage after a KO: a spread move whose first target faints hits the second at full damage (decomp

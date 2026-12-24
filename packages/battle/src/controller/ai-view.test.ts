@@ -45,17 +45,17 @@ function simOf(m: Pokemon, over: Partial<Record<string, unknown>> = {}): SimPoke
     moveSlots: m.moves.map((id, i) => ({ id: id.slice(id.indexOf('_') + 1).toLowerCase(), pp: m.pp[i] })),
     baseMoveSlots: [],
     item: '',
+    ability: 'noability',
+    types: [...new Set(dex.form(m.species, m.form).types)].map((t) => { const n = t.slice(t.indexOf('_') + 1).toLowerCase(); return n[0]!.toUpperCase() + n.slice(1); }),
     getWeight: () => 10,
-    lastMove: null,
-    attackedBy: [],
-    activeTurns: 0,
+    activeTurns: 1,
     transformed: false,
     ...over,
   } as unknown as SimPokemon;
 }
 
 function source(a: Pokemon, b: Pokemon, rolls: number[] = [], over: [Record<string, unknown>, Record<string, unknown>] = [{}, {}], weather = '') {
-  const sim = { field: { weather, pseudoWeather: {} }, sides: [{ sideConditions: {} }, { sideConditions: {} }] };
+  const sim = { field: { weather, pseudoWeather: {} }, sides: [{ sideConditions: {}, slotConditions: [{}] }, { sideConditions: {}, slotConditions: [{}] }] };
   const src: AiSource = {
     battleType: 1,
     totalTurns: 0,
@@ -241,7 +241,7 @@ describe('AI view: doubles damage at the DS integer-truncation points', () => {
     const src = source(mons[0]!, mons[1]!);
     src.battleType = o.doubles === false ? BATTLE_TYPE.TRAINER : BATTLE_TYPE.TRAINER | BATTLE_TYPE.DOUBLES;
     src.sides = mons.map((m, i) => ({ party: [m], sims: [simOf(m, { hp: o.hp?.[i] ?? 100, storedStats: { atk: 100, def: 100, spa: 100, spd: 100, spe: 100 } })], active: 0 }));
-    src.sim = { field: { weather: o.weather ?? '', pseudoWeather: {} }, sides: [{ sideConditions: {} }, { sideConditions: o.screen ? { [o.screen]: {} } : {} }] } as never;
+    src.sim = { field: { weather: o.weather ?? '', pseudoWeather: {} }, sides: [{ sideConditions: {}, slotConditions: [{}] }, { sideConditions: o.screen ? { [o.screen]: {} } : {}, slotConditions: [{}] }] } as never;
     const moves = new Map(registries.moves);
     const base = moves.get(f('MOVE_BOP'))!;
     moves.set(base.id, { ...base, power: o.power ?? 150, category: o.category ?? 'physical', target: o.range ?? 'SINGLE_TARGET', effect: f(`BATTLE_EFFECT_${o.effect ?? 'HIT'}`) });
