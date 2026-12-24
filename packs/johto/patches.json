@@ -95,10 +95,12 @@
   },
   {
     "registry": "zones",
-    "id": "hgss:MAP_ROUTE_32",
+    "id": "hgss:MAP_AZALEA_KURT_HOUSE",
     "operations": [
-      { "op": "test", "path": "/events/warps/2/toZone", "value": "hgss:MAP_UNION_CAVE_1F" },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_UnionCave", "x": 462, "z": 431, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+      { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T23R0501_005" },
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Kurt_Thanks" },
+      { "op": "test", "path": "/events/objects/1/label", "value": "hgss:scr_seq_T23R0501_002" },
+      { "op": "replace", "path": "/events/objects/1/label", "value": "johto:Kurt_Granddaughter" }
     ]
   },
   {
@@ -108,11 +110,19 @@
       { "op": "test", "path": "/events/coords/0/label", "value": "hgss:scr_seq_D24R0101_007" },
       { "op": "replace", "path": "/events/coords/0", "value": { "label": "johto:Edge_AlphResearch", "x": 441, "z": 286, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphRoads", "x": 430, "z": 262, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphRoads", "x": 419, "z": 309, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 425, "z": 290, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 436, "z": 267, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 436, "z": 310, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 425, "z": 310, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 430, "z": 285, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_34_ILEX_FOREST_GATEHOUSE",
+    "operations": [
+      { "op": "test", "path": "/events/warps/0/toZone", "value": "hgss:MAP_ROUTE_34" },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route34Gate", "x": 3, "z": 3, "width": 5, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
     ]
   },
   {

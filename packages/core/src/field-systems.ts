@@ -286,7 +286,8 @@ export function dailyEvents(reg: FieldSystemRegistries, s: FieldSystemState, day
   s.gameTime.swarmDaily = random;
   // sub_0206C008: the tower's RNG is the day's random through its reseed LCG; absent, it derives from the day's.
   if (s.frontier) delete s.frontier.towerRng;
-  for (const [n, f] of numbered(reg.flags, baseOf(reg))) if (n >= DAILY_FLAGS[0] && n <= DAILY_FLAGS[1]) clearFlag(reg, s, f.id);
+  // HeartGold's daily flags (an expansion's) have the same numbers.
+  for (const f of reg.flags.values()) if (f.sourceIndex !== undefined && f.sourceIndex >= DAILY_FLAGS[0] && f.sourceIndex <= DAILY_FLAGS[1]) clearFlag(reg, s, f.id);
   writeSystemVar(reg, s, FIELD_VARS.newsPress, Math.max(0, readSystemVar(reg, s, FIELD_VARS.newsPress) - days));
   setLottery(reg, s, (Math.imul(random, 0x41c64e6d) + 12345) >>> 0);
   initDailyLevel(reg, s, () => nextFieldRandom(s));

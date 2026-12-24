@@ -1421,10 +1421,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   30 north opens after the police scene) makes that impossible in play. The naming screen shows no face for him.
 - **A battle HeartGold lets the player lose is lost as there** (J2): after the Cherrygrove rival's the party is healed and
   the scene goes on, no blackout.
+- **HMs in Johto ask for Johto's badges** (J4, decision 7): on an `hgss:` zone, the obstacle scripts and the party menu's
+  field moves use HeartGold's badges and its own obstacles; Sinnoh's badges open nothing there, and Johto's nothing in
+  Sinnoh. A following Pokémon is drawn only: HeartGold's scenes take the branch they have for a trainer without one.
 - **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (the
   gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
   closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
-  Gym and its south; Union Cave and the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  Gym and its south, J4 the way to Ilex Forest's far gatehouse (Route 34 is shut); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts

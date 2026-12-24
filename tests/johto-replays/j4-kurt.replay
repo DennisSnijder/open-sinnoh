@@ -1,0 +1,207 @@
+from j4-hive.replay
+# Johto J4 (docs/research/johto-expansion.md): out of Bugsy's Gym by its switches, a White Apricorn off the tree by Kurt's
+# house, and the Fast Ball he makes of it by the next day.
+# out of the Gym, turning the switches back
++0 press down
++80 release down
+until idle 3000
++0 assert position hgss:MAP_AZALEA_GYM 3 18
++0 press down
+until position 3 19 600
++0 release down
+until idle
++0 press left
+until position 2 19 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until idle
++0 press right
+until position 3 19 600
++0 release right
+until idle
++0 press up
+until position 3 18 600
++0 release up
+until idle
++0 press up
++30 release up
+until idle
++0 assert position hgss:MAP_AZALEA_GYM 3 8
++0 press right
+until position 4 8 600
++0 release right
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until idle
++0 press left
+until position 3 8 600
++0 release left
+until idle
++0 press down
++30 release down
+until idle
++0 assert position hgss:MAP_AZALEA_GYM 9 18
++0 press down
+until position 9 23 600
++0 release down
+until idle
++0 press down
++30 release down
+until idle
++0 assert position hgss:MAP_AZALEA_GYM 3 33
++0 press down
+until position 3 34 600
++0 release down
+until idle
++0 press right
+until position 9 34 600
++0 release right
+until idle
++0 press down
+until position 9 36 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_AZALEA_GYM_ENTRANCE" 600
++0 release down
+until idle
++0 press down
+until position 7 10 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_AZALEA" 600
++0 release down
+until idle
+# the Pokémon Center
++0 press right
+until position 410 472 600
++0 release right
+until idle
++0 press up
+until position 410 461 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_AZALEA_POKECENTER_1F" 600
++0 release up
+until idle
++0 press up
+until position 8 13 600
++0 release up
+until idle
++1 press a
++1 release a
+advance text 600
+until yesno 600
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++0 press down
+until position 8 17 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_AZALEA" 600
++0 release down
+until idle
+# the white Apricorn's tree by Kurt's house, once a day
++0 press left
+until position 399 461 600
++0 release left
+until idle
++0 press up
+until position 399 455 600
++0 release up
+until idle
++0 press left
+until position 396 455 600
++0 release left
+until idle
++0 press up
+until position 396 454 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 1200
+until idle 1200
++0 assert state apricorns.box [0,0,0,0,0,1,0]
++0 assert state apricorns.picked [30]
++1 press a
++1 release a
+until message 300
+advance text 1200
+until idle 1200
++0 assert state apricorns.box [0,0,0,0,0,1,0]
+# Kurt takes it for a day
++0 press down
+until position 396 455 600
++0 release down
+until idle
++0 press right
+until position 399 455 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_AZALEA_KURT_HOUSE" 600
++0 release up
+until idle
++0 press up
+until position 4 5 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 2000
+until menu 600
+# past the fade: the white one, then how many
++10 press a
++1 release a
++4 press a
++1 release a
+until yesno 600
++1 press a
++1 release a
+advance text 2000
+until idle 3000
++0 assert state apricorns.box [0,0,0,0,0,0,0]
++0 assert state apricorns.kurt {"type":5,"count":1}
++1 press a
++1 release a
+until message 300
+advance text 1200
+until idle 1200
++0 assert state apricorns.kurt {"type":5,"count":1}
+# the next day: a Fast Ball, and the trees bear again
++0 date 2009-03-23 10:00
+until state apricorns.picked [] 2000
++0 assert flag hgss:FLAG_DAILY_KURT_MAKING_BALLS false
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 3000
+until idle 3000
++0 assert state apricorns.kurt null
++0 assert state bag.balls[count=2].item "hgss:ITEM_FAST_BALL"

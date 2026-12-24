@@ -1388,6 +1388,8 @@ function daysPassed(registries: Registries, state: GameState, days: number): voi
   elapsePokerus(state.party, days);
   tvDaily(state);
   tarnishBadges(registries, state, days);
+  // HeartGold's trees bear again (sub_0202AE74).
+  if (state.apricorns) state.apricorns.picked = [];
   if (state.underground) undergroundDaily(state.underground, days);
 }
 

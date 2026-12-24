@@ -40,12 +40,20 @@ export class FieldSound {
     if (!id) this.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs (the engine's own sound): not played`);
     return id;
   }
-  /** Sound_PlayEffect of a record's sequence number in its game (`sourceIndex`: a door's sounds, numbered in its prop's game); 0 is silence. */
+  /** Sound_PlayEffect of a record's sequence number in its game (`sourceIndex`: a door's sounds, numbered in its prop's game; a HeartGold Gym's); 0 is silence. */
   playNative(source: number, ns: string): void {
     if (source === 0) return;
     const id = bySource(this.reg.sequences, source, ns)?.id;
     if (id) this.audio.playSe(id);
     else this.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs: not played`);
+  }
+  stopNative(source: number, ns: string): void {
+    const id = bySource(this.reg.sequences, source, ns)?.id;
+    if (id) this.audio.stopSe(id);
+  }
+  playingNative(source: number, ns: string): boolean {
+    const id = bySource(this.reg.sequences, source, ns)?.id;
+    return id !== undefined && this.audio.sePlaying(id);
   }
   play(source: number): void {
     const id = this.sequence(source);

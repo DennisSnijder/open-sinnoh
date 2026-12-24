@@ -233,6 +233,12 @@ export class FakeField implements FieldHost {
     this.buttonLeft = this.buttonTicks;
   }
   pastoriaGymButtonDone = () => this.buttonLeft === 0;
+  rideAzaleaGymSpinarak = this.log('rideAzaleaGymSpinarak');
+  flipAzaleaGymSwitch = this.log('flipAzaleaGymSwitch');
+  azaleaGymDone = () => true;
+  shakeApricornTree = this.log('shakeApricornTree');
+  apricornTreeDone = () => true;
+  smashedRock = () => null;
   shakes: number[] = [];
   shakeCamera(x: number): void {
     this.shakes.push(x);

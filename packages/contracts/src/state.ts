@@ -282,6 +282,12 @@ export interface GameState {
    * in the order they were registered, each once). Absent until a script registers one; Platinum has none. Same schema (v24).
    */
   pokegear?: { cards: number; contacts: number[] };
+  /**
+   * 0.72.0. HeartGold's Apricorns (SaveApricornBox, the misc save's trees): `box` the count of each type (0–99,
+   * `GameTables.apricorns.types` order), `picked` the trees picked since the last midnight (every other tree bears), `kurt`
+   * the balls Kurt is making. Absent until the first is picked. Same schema (v26).
+   */
+  apricorns?: { box: number[]; picked: number[]; kurt: { type: number; count: number } | null };
   rng: PrngState;
   /**
    * The new-game seed (never changes). Seeds per-object streams, e.g. a wanderer's stream from (seed,

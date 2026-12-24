@@ -17,7 +17,7 @@
  */
 import type { EncounterTable, GameTables, Item, Mart, Trainer } from '@opensinnoh/contracts';
 import { asId, type Id, type ScriptIR } from '@opensinnoh/core';
-import type { NitroFs } from '@opensinnoh/nds';
+import { readNarc, type NitroFs } from '@opensinnoh/nds';
 import { hgssCommands } from '@opensinnoh/vm';
 import namesFile from '../../data/hgss-names.json' with { type: 'json' };
 import platinumNamesFile from '../../data/names.json' with { type: 'json' };
@@ -36,15 +36,26 @@ import { importHgssTexts } from './texts.ts';
 export const HGSS_NS = 'hgss';
 /** The first item number HeartGold has and Platinum has not (ITEM_RED_APRICORN). */
 const FIRST_HGSS_ITEM = 468;
+/** ITEM_RED_APRICORN; the types' sprites in the same order (SPRITE_BONGURI_R + type, SPRITE_BONMI_R + type). */
+const FIRST_APRICORN = 485;
+/** Each map's Rock Smash item odds and type (NARC a/2/5/3), and the types' order in `HGSS_TABLES.rockSmashItems`. */
+const ROCK_SMASH_ODDS = '/a/2/5/3';
+const ROCK_SMASH_TYPES = [1, 0, 2];
+const ROCK_SMASH_SLOTS = 8;
+/** The move tutors' learnsets, 8 bytes a species from the first; Headbutt is the last of sTutorMoves (scrcmd_move_tutor.c). */
+const TUTOR_LEARNSETS = '/fielddata/wazaoshie/waza_oshie.bin';
+const TUTOR_HEADBUTT = 51;
+const LAST_SPECIES = 493;
+const APRICORN_SPRITES = ['R', 'Y', 'B', 'G', 'P', 'W', 'BK'];
 /** std_whited_out_to_pokecenter (constants/std_script.h): the blackout's recover script at a Pokémon Center. */
 const STD_WHITED_OUT_TO_POKECENTER = 2013;
 /** GetMomSpawnId: spawn 1, the player's house (not a place a Sinnoh trainer blacks out to). */
 const MOM_SPAWN = 1;
 
-/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 to J3): what a slice converts models for. */
-export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F|ROUTE_32)(_|$)|^MAP_RUINS_OF_ALPH$/;
+/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 to J4): what a slice converts models for. */
+export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F|ROUTE_32|UNION_CAVE|ROUTE_33|AZALEA|SLOWPOKE_WELL|ILEX_FOREST)(_|$)|^MAP_(RUINS_OF_ALPH|ROUTE_34_ILEX_FOREST_GATEHOUSE)$/;
 /** Its outdoor zones: the overworld chunks around them show at their edges. */
-const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET', 'MAP_ROUTE_32', 'MAP_RUINS_OF_ALPH'];
+const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET', 'MAP_ROUTE_32', 'MAP_RUINS_OF_ALPH', 'MAP_ROUTE_33', 'MAP_AZALEA'];
 
 export interface HgssContentOptions {
   /** Convert only the open zones' models (and the overworld around them): what the headless tests need. */
@@ -179,11 +190,41 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
     if (!field.sprites.some((s) => s.id === id && !('model' in s))) throw new Error(`sprite ${name} did not convert`);
     return id;
   };
+  const kurtBalls = await rom.table('kurtBalls');
+  const ownItem = (n: number, what: string) => {
+    const id = itemByNumber(n);
+    if (!ownItemIds.has(id)) throw new Error(`${what}: no item ${n}`);
+    return id;
+  };
+  const smashItems = await rom.table('rockSmashItems');
+  const smashOdds = readNarc(fs.file(ROCK_SMASH_ODDS));
+  const learnsets = fs.file(TUTOR_LEARNSETS);
+  const u16 = (b: Uint8Array, at: number) => b[at]! | (b[at + 1]! << 8);
   const tables: GameTables = {
     id: asId(`${ns}:GAME`),
     trainerApproach: field.globalLabel(commands.scriptIds!.trainerApproach, 'the approaching trainer'),
     starterBalls: { prop: starterBall, positions: STARTER_BALLS.positions.map((p) => [...p]) },
     playerSprite: { male: sprite(PLAYER_SPRITES.walk.male), female: sprite(PLAYER_SPRITES.walk.female) },
+    apricorns: {
+      types: APRICORN_SPRITES.map((s, i) => ({
+        item: ownItem(FIRST_APRICORN + i, `Apricorn ${i}`),
+        ball: ownItem(kurtBalls[i * 2]! | (kurtBalls[i * 2 + 1]! << 8), `Kurt's ball ${i}`),
+        bearing: sprite(`SPRITE_BONGURI_${s}`),
+        fruit: sprite(`SPRITE_BONMI_${s}`),
+      })),
+      trees: [...(await rom.table('apricornTrees'))].map((n) => n - 1),
+      tree: sprite('SPRITE_BONGURI'),
+    },
+    rockSmash: {
+      odds: Object.fromEntries(field.zones.flatMap((z) => {
+        const m = smashOdds[z.sourceIndex!]!;
+        return u16(m, 0) ? [[z.id, { odds: u16(m, 0), type: u16(m, 2) }]] : [];
+      })),
+      items: ROCK_SMASH_TYPES.map((row) => Array.from({ length: ROCK_SMASH_SLOTS }, (_, i) => platinum.item(u16(smashItems, (row * ROCK_SMASH_SLOTS + i) * 2)))),
+    },
+    headbuttTutor: [...speciesNumber.values()]
+      .filter((n) => n >= 1 && n <= LAST_SPECIES && (learnsets[(n - 1) * 8 + (TUTOR_HEADBUTT >> 3)]! >> (TUTOR_HEADBUTT & 7)) & 1)
+      .map((n) => platinum.species(n)),
   };
 
   return {

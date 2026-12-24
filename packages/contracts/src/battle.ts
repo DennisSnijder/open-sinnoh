@@ -125,6 +125,8 @@ export interface BattleSetup {
    * TERRAIN_PLAIN whatever the zone (the world sets them when the pack has battle art).
    */
   honeyTree?: true;
+  /** 0.72.0. The wild Pokémon was fished up (HeartGold's BattleSystem_IsFishing: the Lure Ball). */
+  fishing?: true;
   /** 0.29.1. `safari`: the Safari Balls left (decomp FieldBattleDTO countSafariBalls). */
   safariBalls?: number;
   /**

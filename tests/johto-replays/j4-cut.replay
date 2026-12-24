@@ -1,0 +1,18 @@
+# Johto J4 (docs/research/johto-expansion.md, decision 7): Ilex Forest's tree asks for Johto's Hive Badge. A Champion with
+# Cut and Sinnoh's eight badges gets the line HeartGold says to one who cannot cut, and stays south of it.
+party 0 platinum:SPECIES_INFERNAPE 70 platinum:MOVE_CUT platinum:MOVE_FLAMETHROWER
+set flag platinum:FLAG_GAME_COMPLETED true
+set var johto:VAR_JOHTO 4
+set state badges ["platinum:BADGE_ID_COAL","platinum:BADGE_ID_FOREST","platinum:BADGE_ID_COBBLE","platinum:BADGE_ID_FEN","platinum:BADGE_ID_RELIC","platinum:BADGE_ID_MINE","platinum:BADGE_ID_ICICLE","platinum:BADGE_ID_BEACON","hgss:BADGE_ZEPHYR"]
+warp hgss:MAP_ILEX_FOREST 16 63 up
+until idle 600
++2 press a
++1 release a
+until message 300
++0 assert text "This tree looks like it can be\ncut down!"
+advance text 600
+until idle 600
++2 press up
++20 release up
+until idle
++0 assert position hgss:MAP_ILEX_FOREST 16 63

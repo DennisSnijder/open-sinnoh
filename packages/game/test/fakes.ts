@@ -220,6 +220,12 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
       throw new Error('fake world: no map features');
     },
     pastoriaGymButtonDone: () => true,
+    rideAzaleaGymSpinarak() {},
+    flipAzaleaGymSwitch() {},
+    azaleaGymDone: () => true,
+    shakeApricornTree() {},
+    apricornTreeDone: () => true,
+    smashedRock: () => null,
     playBoatCutscene() {
       throw new Error('fake world: no boat');
     },

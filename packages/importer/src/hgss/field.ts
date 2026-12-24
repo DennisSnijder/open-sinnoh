@@ -52,6 +52,12 @@ export const HGSS_TABLES = {
    * << 8, fly map, x, z, special warp map, x, z}.
    */
   spawns: { where: 'arm9', offset: 0xf9e80, count: 30, size: 18, sha1: 'a72f489acfa581635d706aa57f9f562446b766f2' },
+  /** sTreeApricorns (apricorn_tree_sys.c): each Apricorn tree's type (APRICORN_*, from 1). */
+  apricornTrees: { where: 'arm9', offset: 0xf6784, count: 31, size: 1, sha1: '35e61185c3a85abeac11f419dccc2ec688d87260' },
+  /** ApricornBox_GetKurtBall's items (unk_02031B0C.s _020F68D0), by Apricorn type. */
+  kurtBalls: { where: 'arm9', offset: 0xf68d0, count: 7, size: 2, sha1: '23fa78fcd5830a5e1f2506f295bc7a1a742e97b7' },
+  /** The items of a smashed rock by RockSmashType (rock_smash_item.c, 8 each): the Ruins of Alph's (1), the default (0), Cliff Cave's (2). */
+  rockSmashItems: { where: 1, ram: 0x02209604, count: 24, size: 2, sha1: '257abe336c283c4ccc162a5eb64699237c46d6e2' },
 } as const;
 export type HgssTableKey = keyof typeof HGSS_TABLES;
 
@@ -89,6 +95,8 @@ const UNSUPPORTED_ROOM_MODELS = new Set([146, 147]);
 const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || !UNSUPPORTED_ROOM_MODELS.has(i);
 /** The PCs (ScrCmd_500's ov02_0224BF58 looks for room build models 0x21 and 0x8A around the player): their on and off clips. */
 const PC_MODELS: ReadonlySet<number> = new Set([0x21, 0x8a]);
+/** Azalea Gym's ropes, levers and Spinarak (azalea.c): the gym plays their animations. */
+const AZALEA_GYM_MODELS: ReadonlySet<number> = new Set([115, 116, 117, 118, 122]);
 /**
  * Behaviours the decomp leaves numbered that the shared field reads by Platinum's name: 0x80 is the counter the facing
  * object is talked to across (FieldSystem_GetFacingObject's sub_0205B700), Platinum's TABLE.
@@ -466,7 +474,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
   const archiveOf = (kind: 'outdoor' | 'room'): BuildArchive => {
     const animeList = readNarc(fs.file(BUILD[kind].list));
     const doors = new Set(animeList.flatMap((l, i) => (l.length >= 8 && l[4] !== 0 ? [i] : [])));
-    return { kind, listIdsAt: 8, doors, ...(kind === 'room' ? { pcs: PC_MODELS } : {}), files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
+    return { kind, listIdsAt: 8, doors, ...(kind === 'room' ? { pcs: PC_MODELS, posed: AZALEA_GYM_MODELS } : {}), files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
   };
   const archives = { outdoor: archiveOf('outdoor'), room: archiveOf('room') };
   const propId = (kind: 'outdoor' | 'room', i: number) => asId(`${ns}:prop/${kind}/${i}`);

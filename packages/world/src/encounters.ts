@@ -69,6 +69,30 @@ export function typeSlot(species: Id[], lead: EncounterLead | undefined, water: 
 }
 
 /**
+ * FieldSystem_PerformRockSmashEncounterCheck (HeartGold): a smashed rock's wild Pokémon by the zone's rate, 80 and 20
+ * percent; the lead's ability and Repel (`repel`, the level it keeps away below) as in grass.
+ */
+export function rockSmashRoll(table: EncounterTable, lead: EncounterLead, repel: number | null, prng: Prng, modify: (rate: number) => number): WildRoll | null {
+  const rocks = table.rockSmash;
+  if (!rocks || rocks.rate === 0 || prng.below(100) >= modify(rocks.rate)) return null;
+  const slot = rocks.slots[typeSlot(rocks.slots.map((s) => s.species), lead, false, prng) ?? (prng.below(100) >= 80 ? 1 : 0)]!;
+  const level = waterLevel(slot, lead, prng);
+  return leadScares(lead, level, prng) || (repel !== null && repel > level) ? null : { species: slot.species, level };
+}
+
+/** rock_smash_item.c: the odds of each of a table's eight items, in percent. */
+const SMASHED_ITEMS = [25, 20, 10, 10, 10, 10, 10, 5];
+
+/** CheckRockSmashItemDrop and DrawRockSmashIdx: which of the eight items a smashed rock hid, or null, by the zone's odds. */
+export function smashedItem(odds: number, ability: string | null, prng: Prng): number | null {
+  const more = ability === 'SUCTION_CUPS' || ability === 'MAGNET_PULL' || ability === 'KEEN_EYE' ? 5 : 0;
+  if (prng.below(100) >= odds + more) return null;
+  let r = prng.below(100);
+  const i = SMASHED_ITEMS.findIndex((n) => (r -= n) < 0);
+  return (ability === 'SERENE_GRACE' || ability === 'SUPER_LUCK') && i < 7 ? i + 1 : i;
+}
+
+/**
  * Behaviours with the encounter flag (TileBehavior_HasEncounters, sTileBehaviorFlags); the surfable ones
  * roll the surf table (GetTileEncounterRateAndType).
  */

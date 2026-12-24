@@ -36,6 +36,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.72.0, same schema v26: Johto's Azalea and Ilex Forest. `MapFeatures` `azalea-gym` and `FeaturesView.propPoses[].clip` (its
+  ropes); `FieldHost.rideAzaleaGymSpinarak`, `flipAzaleaGymSwitch`, `azaleaGymDone`, `shakeApricornTree`, `apricornTreeDone`,
+  `smashedRock`; `shakeCamera(x, y?)`; `GameState.apricorns?` (the box, the trees picked today, Kurt's order); `GameTables.apricorns?`,
+  `rockSmash?`, `headbuttTutor?` (the HeartGold add-on's); `BattleSetup.fishing?` (the Lure Ball); `johtoHmBadge` (the badge an HM asks for in Johto).
 - 0.71.0: the battle scene. `BattlerView.entrance` (`PokemonEntranceView`: a Pokémon's picture moving as it enters), `BattleView.partyGauges`
   (`PartyGaugeView`: the rows of Poké Balls), `BattlerView.tint` (a colour over the picture: its ball's, or a wild one's shade;
   it replaces `flash` and `introShade`), `BattlerView.substitute` and `AnimPicture.substitute` (the doll in a Pokémon's place),

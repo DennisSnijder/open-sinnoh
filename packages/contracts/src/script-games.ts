@@ -180,3 +180,17 @@ export function baseBadgeCount(badges: readonly Id[], registries: Pick<Registrie
   const paged = new Set([...registries.badgeCases.values()].flatMap((c) => c.badges.map((b) => b.badge)));
   return badges.filter((b) => !paged.has(b)).length;
 }
+
+/**
+ * 0.72.0. The badge each HM asks for in Johto's zones, by move name (docs/research/johto-expansion.md decision 7;
+ * pokeheartgold field_move.c): Sinnoh's do not count there. Null in any other game's zone.
+ */
+const JOHTO_HM_BADGES: Readonly<Record<string, Id>> = {
+  MOVE_CUT: 'hgss:BADGE_HIVE' as Id,
+  MOVE_ROCK_SMASH: 'hgss:BADGE_ZEPHYR' as Id,
+  MOVE_STRENGTH: 'hgss:BADGE_PLAIN' as Id,
+  MOVE_SURF: 'hgss:BADGE_FOG' as Id,
+  MOVE_WATERFALL: 'hgss:BADGE_RISING' as Id,
+  MOVE_ROCK_CLIMB: 'hgss:BADGE_EARTH' as Id,
+};
+export const johtoHmBadge = (zone: Id, move: Id): Id | null => (nsOf(zone) === 'hgss' ? (JOHTO_HM_BADGES[move.slice(move.indexOf(':') + 1)] ?? null) : null);

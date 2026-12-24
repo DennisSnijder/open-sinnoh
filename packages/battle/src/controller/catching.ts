@@ -3,9 +3,9 @@
  * then the Pokédex entry, the nickname and where the Pokémon goes. Which item may be used, and what the other items
  * do, stay with the controller (`checkItem`, `useItem`).
  */
-import { type Dex, type Id, PARTY_SIZE, type Pokemon } from '@opensinnoh/core';
+import { type Dex, type Id, monGender, PARTY_SIZE, type Pokemon } from '@opensinnoh/core';
 import type { BattleChoice, BattlePrompt, BattleResult, BattleSetup, BattleView, Item } from '@opensinnoh/contracts';
-import { ballModifier, CAUGHT, catchShakes, safariScaled } from '../catch.ts';
+import { apricornCatchRate, ballModifier, CAUGHT, catchShakes, safariScaled } from '../catch.ts';
 import type { BattleText } from '../messages.ts';
 import type { Lcrng } from '../sim/dex.ts';
 import { ballColor } from './entrances.ts';
@@ -28,6 +28,7 @@ export const BROKE_FREE = ['OhNoThePokemonBrokeFree', 'AwwItAppearedToBeCaught',
  * - caught: 12 frames, the ball darkens to 10/16 while three stars fly out (the catch particle emitter,
  *   19-frame particles), "Gotcha!", then it fades out over 16 frames.
  */
+const FRIEND_BALL_FRIENDSHIP = 200;
 const BALL_FROM = { x: 32, y: 112 };
 const BALL_AT = { x: 192, y: 48 };
 const BALL_REST_Y = 80;
@@ -251,7 +252,14 @@ export class Catching {
     });
     // Decomp: a Safari Ball scales the catch rate by the catch stage (sSafariCatchRate).
     const catchRate = this.host.safari && bare(rec.id) === 'ITEM_SAFARI_BALL' ? safariScaled(stats.catchRate, this.host.safari.stage) : stats.catchRate;
-    return catchShakes({ catchRate, ball: bare(rec.id), ballMod, maxHp: team.sims[0]!.maxhp, hp: team.sims[0]!.hp, status: STATUS_FROM_SIM[team.sims[0]!.status] ?? 'none', rand16: () => this.host.rng.next16() });
+    const own = this.host.teams[0]!;
+    const thrower = own.party[own.active]!;
+    const rate = apricornCatchRate(bare(rec.id), catchRate, {
+      target: { species: bare(foe.species), gender: monGender(this.host.dex, foe), level: foe.level, speed: stats.baseStats.speed, weight: Math.round(team.sims[0]!.getWeight() * 10) },
+      own: { species: bare(thrower.species), gender: monGender(this.host.dex, thrower), level: thrower.level },
+      fishing: this.host.setup.fishing === true,
+    });
+    return catchShakes({ catchRate: rate, ball: bare(rec.id), ballMod, maxHp: team.sims[0]!.maxhp, hp: team.sims[0]!.hp, status: STATUS_FROM_SIM[team.sims[0]!.status] ?? 'none', rand16: () => this.host.rng.next16() });
   }
 
   /**
@@ -269,6 +277,8 @@ export class Catching {
     const mon = team.party[0]!;
     this.host.pull(mon, team.sims[0]!);
     mon.ball = rec.id;
+    // HeartGold's Friend Ball (FRIENDSHIP_TIER_HI_MIN).
+    if (bare(rec.id) === 'ITEM_FRIEND_BALL') mon.friendship = FRIEND_BALL_FRIENDSHIP;
     if (!this.host.deps.caught.includes(mon.species)) {
       yield* this.say(this.text.get('PokemonsDataWasAddedToThePokedex', [foe.view.name]));
       // Decomp SEQ_CATCH_MON_SET_POKEDEX_DATA: the entry screen (the game hosts it: `app()`), until it closes.

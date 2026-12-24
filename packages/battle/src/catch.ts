@@ -25,7 +25,7 @@ const BASIC: Record<string, number> = { ITEM_ULTRA_BALL: 20, ITEM_GREAT_BALL: 15
 
 /**
  * The ball modifier ×10 for a ball item (its bare `ITEM_*` name). Every other ball (Luxury, Premier, Heal,
- * Cherish, a mod's) is 10, as in the decomp's switch default. The Master Ball never gets here (`catchShakes`).
+ * Cherish, an Apricorn ball: `apricornCatchRate`, a mod's) is 10, as in the decomp's switch default. The Master Ball never gets here (`catchShakes`).
  */
 export function ballModifier(ball: string, c: BallContext): number {
   const basic = BASIC[ball];
@@ -49,6 +49,53 @@ export function ballModifier(ball: string, c: BallContext): number {
     default:
       return 10;
   }
+}
+
+export interface ApricornBallContext {
+  /** The target: its species (bare `SPECIES_*` name), gender, level, base Speed and weight in 0.1 kg. */
+  target: { species: string; gender: string; level: number; speed: number; weight: number };
+  /** The thrower's Pokémon out. */
+  own: { species: string; gender: string; level: number };
+  /** The battle came of a rod (BattleSystem_IsFishing). */
+  fishing: boolean;
+}
+
+/** HeartGold's sMoonBallPokemon: the Moon Stone's families. */
+// prettier-ignore
+const MOON_BALL = ['NIDORAN_F', 'NIDORINA', 'NIDOQUEEN', 'NIDORAN_M', 'NIDORINO', 'NIDOKING', 'CLEFFA', 'CLEFAIRY', 'CLEFABLE', 'IGGLYBUFF', 'JIGGLYPUFF', 'WIGGLYTUFF', 'SKITTY', 'DELCATTY'];
+/** The Heavy Ball: from this weight (0.1 kg) up, this much on the catch rate; less below them all (the DS tests the rate there, so always). */
+const HEAVY_BALL: [number, number][] = [[4096, 40], [3072, 30], [2048, 20]];
+const HEAVY_BALL_LIGHT = -20;
+const MAX_RATE = 255;
+
+/**
+ * HeartGold's Apricorn balls (pokeheartgold battle_command.c BattleSystem_CalculateBallShakes): Kurt's balls change the
+ * species' catch rate itself, which stays within 255, and not the ball modifier. Every other ball leaves it.
+ */
+export function apricornCatchRate(ball: string, rate: number, { target, own, fishing }: ApricornBallContext): number {
+  const changed = () => {
+    switch (ball) {
+      case 'ITEM_FAST_BALL':
+        return target.speed >= 100 ? rate * 4 : rate;
+      case 'ITEM_LEVEL_BALL':
+        if (own.level <= target.level) return rate;
+        if (own.level >> 1 <= target.level) return rate * 2;
+        return own.level >> 2 <= target.level ? rate * 4 : rate * 8;
+      case 'ITEM_LURE_BALL':
+        return fishing ? rate * 3 : rate;
+      case 'ITEM_HEAVY_BALL':
+        return rate + (HEAVY_BALL.find(([from]) => target.weight >= from)?.[1] ?? HEAVY_BALL_LIGHT);
+      case 'ITEM_LOVE_BALL':
+        // As on the DS: any two genders that differ.
+        return own.species === target.species && own.gender !== target.gender ? rate * 8 : rate;
+      case 'ITEM_MOON_BALL':
+        return MOON_BALL.includes(target.species.replace('SPECIES_', '')) ? rate * 4 : rate;
+      default:
+        return rate;
+    }
+  };
+  const n = changed();
+  return n < 0 ? 1 : Math.min(MAX_RATE, n);
 }
 
 /** CP_Sqrt32: the integer square root. */

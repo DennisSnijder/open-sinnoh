@@ -3,7 +3,7 @@
  *
  * - `j3-falkner`: from Sprout Tower's top, Violet Gym's elevator, its trainers and Falkner, Elm's call, the Togepi Egg
  *   from his aide, the mart's stock for one Johto badge, the Ruins of Alph outside, Route 32 to its Pokémon Center and
- *   Union Cave's closed mouth, with save round trips.
+ *   Union Cave's mouth, with save round trips.
  * - `j3-hatch`: the Egg hatches in the party on Route 32; Elm gives the Everstone for it.
  * - `j3-blackout`: a battle lost on Route 32 returns to its Pokémon Center.
  * - The trainer card shows Sinnoh's eight badges and, on its own page, Johto's.
@@ -19,8 +19,8 @@ import { DETERMINISM } from '../replay.ts';
 import { JOHTO_ROMS } from '../johto-rom.ts';
 import { SEEDS, SOAK } from '../soak.ts';
 
-/** The stubs on J3's path: J1's (see johto-trip.rom.test.ts), and `door:no-clip`, Violet Gym's door (its texture animation is not imported: it opens at once, with its sound). */
-const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490', 'door:no-clip'];
+/** The stubs on J3's path: J1's (see johto-trip.rom.test.ts). */
+const STUBS = ['battle:wild-flee', 'cmd:hg_cmd_599', 'cmd:mom_gift_check', 'cmd:mystery_gift', 'cmd:nop_var490'];
 
 /** The zones J3 opens, and Violet City's again: its Gym and mart have changed. */
 const ZONES = /^hgss:MAP_(VIOLET$|VIOLET_(GYM|POKEMART)|ROUTE_32$|ROUTE_32_(RUINS_OF_ALPH_GATEHOUSE|POKECENTER)|RUINS_OF_ALPH$)/;
@@ -134,7 +134,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
   it.runIf(SOAK)('a J2 save atop Sprout Tower plays j3-falkner to the end', async () => {
     const save = asJ2(await playedTo(falkner.slice(0, falkner.indexOf('+0 wild flee'))));
     const { game, change } = await playedFrom(save, falkner.slice(falkner.indexOf('# down Sprout Tower')));
-    expect(change.updated).toEqual(['johto@0.2.0→0.3.0']);
+    expect(change.updated).toEqual(['johto@0.2.0→0.4.0']);
     expect(game.state.badges).toContain(ZEPHYR);
   }, 600_000);
 
@@ -169,7 +169,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J3: Falkner and the first Johto badge (OPENS
       save,
       `${boat.slice(0, boat.lastIndexOf('advance text'))}until message\nadvance message\n${call}${errand.slice(leave)}${falkner.slice(falkner.indexOf('# down Sprout Tower')).replace('state badges[8]', 'state badges[0]')}`,
     );
-    expect(change.updated).toEqual(['johto@0.1.0→0.3.0']);
+    expect(change.updated).toEqual(['johto@0.1.0→0.4.0']);
     expect(end.state.badges).toEqual([ZEPHYR]);
   }, 600_000);
 

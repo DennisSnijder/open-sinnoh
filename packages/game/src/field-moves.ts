@@ -14,13 +14,13 @@
  * the link rooms.
  */
 import { bySource, nsOf, type Id } from '@opensinnoh/core';
-import { baseNs, blackOutZone, gameOf, loadedMatrix, newGameRecord, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
+import { baseNs, blackOutZone, gameOf, johtoHmBadge, loadedMatrix, newGameRecord, type Facing, type GameState, type Registries } from '@opensinnoh/contracts';
 
 /** Why a move cannot be used now (decomp enum FieldMoveError). */
 export type FieldMoveError = 'location' | 'badge' | 'partner' | 'state';
 
 interface FieldMoveSpec {
-  /** Move name without the namespace (`MOVE_CUT`); the move id is `<ns>:<name>`. */
+  /** Move name without the namespace (`MOVE_CUT`); the move id is `<ns>:<name>`, and so are `badge` and `label` (unless it names its own). */
   move: string;
   /** Required badge (`BADGE_ID_*`), none for Flash. */
   badge?: string;
@@ -47,6 +47,20 @@ const FIELD_MOVES: readonly FieldMoveSpec[] = [
   // FieldMoves_CheckChatter: anywhere but the Distortion World (usable bit below); FieldMoves_ChatterTask's script.
   { move: 'MOVE_CHATTER', label: 'RecordChatotCry_Chatter' },
 ];
+
+/** Johto's own obstacles and menu scripts (scr_seq_0146) for Cut, Rock Smash and Strength; its badges are `johtoHmBadge`'s. */
+const JOHTO_NS = 'hgss';
+const JOHTO_RULES: Readonly<Record<string, Partial<FieldMoveSpec>>> = {
+  MOVE_CUT: { label: 'hgss:scr_seq_0146_007', object: 'SPRITE_TREE' },
+  MOVE_ROCK_SMASH: { label: 'hgss:scr_seq_0146_008', object: 'SPRITE_BREAKROCK' },
+  MOVE_STRENGTH: { label: 'hgss:scr_seq_0146_009', object: 'SPRITE_ROCK' },
+};
+const JOHTO_MOVES = FIELD_MOVES.map((m) => ({ ...m, ...JOHTO_RULES[m.move] }));
+
+/** The field moves' rules in a zone. */
+const fieldMovesIn = (zone: Id): readonly FieldMoveSpec[] => (nsOf(zone) === JOHTO_NS ? JOHTO_MOVES : FIELD_MOVES);
+/** A spec's label: of the move's own game unless it names one. */
+const idIn = (ns: string, name: string): Id => (name.includes(':') ? name : `${ns}:${name}`) as Id;
 
 const DELTA: Record<Facing, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -95,7 +109,7 @@ export function fieldMoveContext(registries: Registries, state: GameState): Fiel
   if (o) {
     object = { localId: o.localId };
     const sprite = objectSprite(registries, state, o.zone, o.localId);
-    const spec = sprite && FIELD_MOVES.find((m) => m.object === split(sprite).name);
+    const spec = sprite && fieldMovesIn(o.zone).find((m) => m.object === split(sprite).name);
     if (spec) usable.add(spec.move);
   }
   const [nx, nz] = [p.x + DELTA[p.facing][0], p.z + DELTA[p.facing][1]];
@@ -207,15 +221,15 @@ export function teleportDestination(registries: Registries, state: GameState): {
 
 /** FieldMoves_Check<Move>: null when the move can be used now. */
 export function checkFieldMove(spec: FieldMoveSpec, ns: string, state: GameState, ctx: FieldMoveContext): FieldMoveError | null {
-  if (spec.badge && !state.badges.includes(`${ns}:${spec.badge}` as Id)) return 'badge';
+  if (spec.badge && !state.badges.includes(johtoHmBadge(state.player.zone, `${ns}:${spec.move}` as Id) ?? (`${ns}:${spec.badge}` as Id))) return 'badge';
   if (spec.surfing && state.playerState === 'surf') return spec.surfing;
   if (!ctx.usable.has(spec.move)) return 'location';
   if (spec.partner && state.hasPartner) return 'partner';
   return null;
 }
 
-export function fieldMoveSpec(move: Id): FieldMoveSpec | undefined {
-  return FIELD_MOVES.find((m) => m.move === split(move).name);
+export function fieldMoveSpec(move: Id, zone: Id): FieldMoveSpec | undefined {
+  return fieldMovesIn(zone).find((m) => m.move === split(move).name);
 }
 
 const TASK_MOVES = new Set(['MOVE_FLY', 'MOVE_TELEPORT', 'MOVE_DIG', 'MOVE_SWEET_SCENT']);
@@ -234,7 +248,7 @@ export function usableFieldMoves(registries: Registries, state: GameState): { sl
         if (taskMoveCheck(registries, state, move) === null) out.push({ slot, move });
         continue;
       }
-      const spec = fieldMoveSpec(move);
+      const spec = fieldMoveSpec(move, state.player.zone);
       if (spec && checkFieldMove(spec, ns, state, ctx) === null) out.push({ slot, move });
     }
   });
@@ -247,14 +261,14 @@ export function fieldMoveStart(registries: Registries, state: GameState, slot: n
   if (!mon) throw new Error(`no Pokémon in party slot ${slot}`);
   if (mon.isEgg) throw new Error(`party slot ${slot} is an egg`);
   if (!mon.moves.includes(move)) throw new Error(`party slot ${slot} (${mon.species}) does not know ${move}`);
-  const spec = fieldMoveSpec(move);
+  const spec = fieldMoveSpec(move, state.player.zone);
   if (!spec) throw new Error(`${move} is not a field move run by a script (Fly, Teleport, Dig and Sweet Scent are field tasks)`);
   const { ns } = split(move);
   const ctx = fieldMoveContext(registries, state);
   const error = checkFieldMove(spec, ns, state, ctx);
   if (error) throw new Error(`${move} cannot be used here (${error})`);
   return {
-    label: `${ns}:${spec.label}` as Id,
+    label: idIn(ns, spec.label),
     zone: state.player.zone,
     source: 'field-move' as const,
     params: [slot],
@@ -271,7 +285,7 @@ export function fieldMoveError(registries: Registries, state: GameState, slot: n
   const mon = state.party[slot];
   if (!mon?.moves.includes(move)) throw new Error(`party slot ${slot} does not know ${move}`);
   if (TASK_MOVES.has(split(move).name)) return taskMoveCheck(registries, state, move);
-  const spec = fieldMoveSpec(move);
+  const spec = fieldMoveSpec(move, state.player.zone);
   if (!spec) return 'unsupported';
   return checkFieldMove(spec, split(move).ns, state, fieldMoveContext(registries, state));
 }

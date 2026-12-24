@@ -69,6 +69,13 @@ interface LoopingProp {
   actions: { action: THREE.AnimationAction; ticks: number }[];
 }
 
+/** A prop whose joint clips a map feature poses (`Prop.animations` `pose-<n>`, `FeaturesView.propPoses`): at rest until then. */
+interface PosedProp {
+  prop: Id;
+  mixer: THREE.AnimationMixer;
+  actions: Record<string, THREE.AnimationAction>;
+}
+
 /**
  * The Pokémon Center machine's balls (decomp FieldTask_PlayHealingAnimation_Pokecenter: the mini ball prop
  * loaded at the machine's position + HEALING_MACHINE_ANIMATION_POKEBALL_OFFSETS), hidden until
@@ -83,6 +90,7 @@ interface ChunkEntry {
   group: THREE.Group | null;
   doors: Door[];
   loops: LoopingProp[];
+  posed: PosedProp[];
   healBalls: HealPart[];
   elevators: ElevatorLights[];
   cancelled: boolean;
@@ -142,7 +150,7 @@ export class Chunks {
   }
 
   /** Chunk model + props, merged per material in chunk-local coordinates; doors stay separate objects. */
-  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null): Promise<{ group: THREE.Group; doors: Door[]; loops: LoopingProp[]; healBalls: HealPart[]; elevators: ElevatorLights[] }> {
+  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null): Promise<{ group: THREE.Group; doors: Door[]; loops: LoopingProp[]; posed: PosedProp[]; healBalls: HealPart[]; elevators: ElevatorLights[] }> {
     const chunk = need(this.field.reg.chunks, chunkId, 'chunk');
     const template = this.field.lightTemplate;
     const lightKey = this.field.lightKey;
@@ -154,6 +162,7 @@ export class Chunks {
     const out = new THREE.Group();
     const doors: Door[] = [];
     const loops: LoopingProp[] = [];
+    const posed: PosedProp[] = [];
     const healBalls: HealPart[] = [];
     const elevators: ElevatorLights[] = [];
     // Enhanced visuals' night glows (enhanced/): the light-source parts, found only with a config on, so the DS path
@@ -228,6 +237,15 @@ export class Chunks {
         });
       loops.push({ mixer, actions });
     };
+    const addPosed = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
+      const { animations, mixer } = await animatedProp(prop, set, placement);
+      const actions = Object.fromEntries(Object.entries(prop.animations!).map(([name, a]) => {
+        const c = animations.find((x) => x.name === a.clip);
+        if (!c) throw new Error(`render: prop ${prop.id} glTF has no clip ${a.clip}`);
+        return [name, mixer.clipAction(c)];
+      }));
+      posed.push({ prop: prop.id, mixer, actions });
+    };
     const addDoor = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4, position: THREE.Vector3) => {
       const { mixer, animations, meshes } = await animatedProp(prop, set, placement);
       const rests: (() => void)[] = [() => mixer.stopAllAction()];
@@ -249,12 +267,40 @@ export class Chunks {
         patternTargets.set(texture, list);
         return list;
       };
+      // Scroll clips (HeartGold's Gym doors) slide this door's own copy of the material's texture.
+      let scrolled: THREE.Texture[] | null = null;
+      const scrollTargets = (name: string): THREE.Texture[] => {
+        scrolled ??= meshes
+          .filter(({ src }) => src.name === name)
+          .map(({ mesh }) => {
+            const shared = mesh.material as THREE.MeshBasicMaterial;
+            const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
+            const map = shared.map!.clone();
+            setMap(material, map);
+            mesh.material = material;
+            rests.push(() => map.offset.set(0, 0));
+            return map;
+          });
+        if (!scrolled.length) throw new Error(`render: door ${prop.id} has no material ${name}`);
+        return scrolled;
+      };
       const clip = async (use: DoorView['anim']): Promise<DoorClip> => {
         const a = prop.animations![use];
         if (!a) throw new Error(`render: door ${prop.id} has no ${use} animation`);
         const anim = this.field.reg.textureAnimations.get(a.clip as Id);
         if (anim) {
-          if (anim.kind !== 'frames') throw new Error(`render: door ${prop.id} clip ${a.clip} is not a frames animation`);
+          if (anim.kind === 'scroll') {
+            const { material, frames, translateS, translateT } = anim;
+            const maps = scrollTargets(material);
+            const at = (v: number[] | number, i: number) => (typeof v === 'number' ? v : v[i]!);
+            return {
+              ticks: a.ticks,
+              pose: (frame) => {
+                const i = Math.min(Math.floor(frame), frames - 1);
+                for (const m of maps) m.offset.set(at(translateS, i), at(translateT, i));
+              },
+            };
+          }
           const targets = await Promise.all(targetsOf(anim.texture).map(async (t) => ({ material: t.material, frames: await this.field.materials.patternTextures(t.src, set, anim) })));
           return { ticks: a.ticks, pose: (frame) => targets.forEach((t) => setMap(t.material, t.frames[patternAt(anim.frames, Math.floor(frame))]!)) };
         }
@@ -363,6 +409,7 @@ export class Chunks {
       else if (prop.animations?.['elevator-up']) await addElevatorLights(prop, area.propTextures, placement);
       else if (machine?.screen === prop.id) await addHealPattern(prop, area.propTextures, placement, false);
       else if (prop.animations && Object.values(prop.animations).some((a) => a.loop)) await addLooping(prop, area.propTextures, placement);
+      else if (prop.animations?.['pose-0']) await addPosed(prop, area.propTextures, placement);
       else await add(prop.model, area.propTextures, placement, false, true);
       // The Pokémon Center's machine, or the Hall of Fame's (the same balls and offsets, decomp hall_of_fame.c).
       if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) {
@@ -404,7 +451,7 @@ export class Chunks {
     withTranslucentParts(out);
     out.userData.lightKey = lightKey;
     if (glowing) out.userData.glows = out.children.filter((m): m is THREE.Mesh => m instanceof THREE.Mesh && !!m.userData.glow);
-    return { group: out, doors, loops, healBalls, elevators };
+    return { group: out, doors, loops, posed, healBalls, elevators };
   }
 
   /** Drops every chunk and floor; builds under way are dropped as they finish. */
@@ -461,7 +508,7 @@ export class Chunks {
     this.field.scene.remove(entry.group);
     disposeGeometries(entry.group);
     for (const d of entry.doors) d.rest();
-    for (const l of entry.loops) l.mixer.stopAllAction();
+    for (const l of [...entry.loops, ...entry.posed]) l.mixer.stopAllAction();
     // Each prop's own copies, for its scroll.
     for (const e of entry.elevators) for (const m of e.materials) m.map?.dispose();
   }
@@ -522,7 +569,7 @@ export class Chunks {
     }
     for (const [cell] of [...wanted].sort((a, b) => a[1] - b[1])) {
       if (!matrix.chunks[cell] || this.byCell.has(cell)) continue;
-      this.byCell.set(cell, { cell, group: null, doors: [], loops: [], healBalls: [], elevators: [], cancelled: false, started: false });
+      this.byCell.set(cell, { cell, group: null, doors: [], loops: [], posed: [], healBalls: [], elevators: [], cancelled: false, started: false });
     }
     const queued = [...this.byCell.values()].filter((c) => !c.started && !c.cancelled).sort((a, b) => (wanted.get(a.cell) ?? 9) - (wanted.get(b.cell) ?? 9));
     for (const entry of queued) {
@@ -537,7 +584,7 @@ export class Chunks {
       const cellZone = matrix.zones?.[cell];
       const own = cellZone ? need(this.field.reg.areas, need(this.field.reg.zones, cellZone, 'zone').area, 'area') : null;
       void this.buildChunk(matrix.chunks[cell]!, area, this.field.viewToWorld(), origin, own)
-        .then(({ group, doors, loops, healBalls, elevators }) => {
+        .then(({ group, doors, loops, posed, healBalls, elevators }) => {
           this.field.stats.chunkBuilds++;
           if (entry.cancelled) {
             disposeGeometries(group);
@@ -549,6 +596,7 @@ export class Chunks {
           entry.group = group;
           entry.doors = doors;
           entry.loops = loops;
+          entry.posed = posed;
           entry.healBalls = healBalls;
           entry.elevators = elevators;
           this.field.scene.add(group);
@@ -602,6 +650,23 @@ export class Chunks {
       for (const l of chunk.loops) {
         for (const { action, ticks } of l.actions) action.time = (t % ticks) / FRAME_RATE;
         l.mixer.update(0);
+      }
+  }
+
+  /** The props a map feature poses by joint clip (`FeaturesView.propPoses`). */
+  updatePosed(poses: NonNullable<FieldView['features']>['propPoses'] = []): void {
+    for (const chunk of this.byCell.values())
+      for (const p of chunk.posed) {
+        const pose = poses.find((x) => x.prop === p.prop);
+        for (const [name, action] of Object.entries(p.actions)) {
+          if (name !== pose?.clip) {
+            action.stop();
+            continue;
+          }
+          action.play();
+          action.time = pose.tick / FRAME_RATE;
+        }
+        p.mixer.update(0);
       }
   }
 
