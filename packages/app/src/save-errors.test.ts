@@ -1,8 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { NewerSaveError, NotASaveError, PackMismatchError, SaveError } from '@opensinnoh/game';
-import { describe, expect, it } from 'vitest';
+import type { SaveEnvelope, StubLog } from '@opensinnoh/contracts';
+import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, SaveStorageFullError } from '@opensinnoh/game';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { saveImportMessage } from './save-errors.ts';
+import { setLanguage, strings } from './strings/index.ts';
+import { createDevice } from './ui/options.ts';
 
 describe('what the player reads when a save file cannot be used', () => {
   it('names each kind of problem', () => {
@@ -23,6 +26,38 @@ describe('what the player reads when a save file cannot be used', () => {
 
   it('errors that are not about the file are not hidden', () => {
     expect(() => saveImportMessage(new TypeError('boom'))).toThrow('boom');
+  });
+});
+
+describe('a save that is not written', () => {
+  const stubs = { stub() {} } as unknown as StubLog;
+  const setup = (fails?: Error) => {
+    const told: string[] = [];
+    const device = createDevice({ log: () => stubs, write: async () => { if (fails) throw fails; }, failed: (m) => void told.push(m), touch: false });
+    return { told, device };
+  };
+  const save = {} as SaveEnvelope;
+  afterEach(() => setLanguage('en'));
+
+  it("says so in the game's language, with the reason, whatever the browser threw", async () => {
+    const f = setup(new Error('Internal error'));
+    f.device.persist(save, 'menu');
+    await vi.waitFor(() => expect(f.told).toEqual(['This save could not be written (Internal error). Your previous save is kept. Try again in a moment.']));
+    setLanguage('de');
+    f.device.persist(save, 'script');
+    await vi.waitFor(() => expect(f.told[1]).toBe('Dieser Spielstand konnte nicht geschrieben werden (Internal error). Dein vorheriger Spielstand bleibt erhalten. Versuche es gleich noch einmal.'));
+    const full = setup(new SaveStorageFullError('full'));
+    full.device.persist(save, 'menu');
+    await vi.waitFor(() => expect(full.told).toEqual([strings('de').storage.saveFull]));
+  });
+
+  it("refused by the game's check: the SAVE screen shows the words itself, a script's and the clear's go to the notice", () => {
+    const f = setup();
+    expect(f.device.saveRefused(new Error('invalid save: state.coins'), 'menu')).toBe(strings('en').storage.saveRefused);
+    expect(f.told).toEqual([]);
+    f.device.saveRefused(new Error('invalid save: state.coins'), 'script');
+    f.device.saveRefused(new Error('invalid save: state.coins'), 'clear');
+    expect(f.told).toEqual([strings('en').storage.saveRefused, strings('en').storage.saveRefused]);
   });
 });
 

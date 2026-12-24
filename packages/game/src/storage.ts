@@ -27,6 +27,11 @@ class TransactionAbortedError extends Error {
   }
 }
 
+/** The device has no room: a QuotaExceededError, or Safari's abort without one (a bare abort, or an AbortError). */
+function deviceRefused(e: unknown): boolean {
+  return e instanceof TransactionAbortedError || (e instanceof DOMException && (e.name === 'QuotaExceededError' || e.name === 'AbortError'));
+}
+
 export class IndexedDbSaveStore {
   private db: Promise<IDBDatabase> | undefined;
   /** The open connection, once the open has resolved. */
@@ -41,7 +46,12 @@ export class IndexedDbSaveStore {
     return (this.db ??= new Promise((resolve, reject) => {
       const req = this.factory.open(this.name, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-      req.onsuccess = () => resolve((this.handle = req.result));
+      req.onsuccess = () => {
+        this.handle = req.result;
+        // The browser ended the connection (its database process died, the site's data was cleared): the next call opens a new one.
+        this.handle.onclose = () => this.close();
+        resolve(this.handle);
+      };
       req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
     }));
   }
@@ -53,12 +63,30 @@ export class IndexedDbSaveStore {
     this.db = undefined;
   }
 
-  /** Runs one request in a transaction and resolves after the transaction commits. */
+  /**
+   * Runs one request in a transaction. A connection the browser lost (iOS after a long time in the background, with no
+   * `close` event) fails every call until a new one is opened: a failure that is not the device's refusal gets one, once.
+   */
   private async run<T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-    const db = await this.open();
+    const opened = this.open();
+    try {
+      return await this.request(await opened, mode, op);
+    } catch (e) {
+      if (deviceRefused(e)) throw e;
+      console.warn(`the save database failed, opening it again: ${(e as Error).message}`);
+      // Another call may have opened a new one meanwhile.
+      if (this.db === opened) this.close();
+      return this.request(await this.open(), mode, op);
+    }
+  }
+
+  /** Resolves after the transaction commits. */
+  private request<T>(db: IDBDatabase, mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
       const req = op(tx.objectStore(STORE));
+      // At once, not when the request's event has been handled: a page that is going away handles no more events.
+      if (mode === 'readwrite') tx.commit();
       tx.oncomplete = () => resolve(req.result);
       tx.onerror = () => reject(tx.error ?? req.error ?? new Error('IndexedDB transaction failed'));
       tx.onabort = () => reject(tx.error ?? new TransactionAbortedError());
@@ -70,9 +98,7 @@ export class IndexedDbSaveStore {
     try {
       await this.run('readwrite', (s) => s.put(saveToJson(save), slot));
     } catch (e) {
-      // Safari aborts a write on a full device with no QuotaExceededError: a bare abort, or an AbortError.
-      const refused = e instanceof TransactionAbortedError || (e instanceof DOMException && (e.name === 'QuotaExceededError' || e.name === 'AbortError'));
-      if (refused) throw new SaveStorageFullError(e);
+      if (deviceRefused(e)) throw new SaveStorageFullError(e);
       throw e;
     }
   }

@@ -126,6 +126,7 @@ export function describeSystemReplays(group: number): void {
         for (const seed of MORE_SEEDS) {
           const result = await play(r.file, seed, false, wild(seed));
           expect(result.error, `seed ${seed}`).toBeUndefined();
+          expect(result.roundTrip, `seed ${seed}`).toBe('identical');
         }
       }, 300_000);
     }
