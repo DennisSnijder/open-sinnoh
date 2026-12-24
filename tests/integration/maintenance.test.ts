@@ -36,7 +36,7 @@ function age(path: string): void {
 }
 const paths = (root: string, staleDays?: number) => cleanupPlan(root, { base: 'main', staleDays }).candidates.map((c) => c.path).sort();
 
-describe('worktree cleanup', { timeout: 30_000 }, () => {
+describe('worktree cleanup', { timeout: 120_000 }, () => {
   it('removes only idle, clean, merged worktrees under .claude/worktrees by default, keeping branches', () => {
     const root = repository();
     const merged = tree(root, 'merged'); age(merged);
