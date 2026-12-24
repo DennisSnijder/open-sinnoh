@@ -744,6 +744,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
   game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
+- **A battle waits for an entrance to end**, then shows the healthbox; the DS slides the box in after a fixed time, which is
+  almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

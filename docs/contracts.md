@@ -37,7 +37,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 
 ## Changelog
 - 0.71.0: the battle scene. `BattlerView.entrance` (`PokemonEntranceView`: a Pokémon's picture moving as it enters), `BattleView.partyGauges`
-  (`PartyGaugeView`: the rows of Poké Balls), `AnimView.hideShadows`, `AnimSpriteView.beside`; `BattleAnimData.pokemonAnims`, the entrance
+  (`PartyGaugeView`: the rows of Poké Balls), `BattlerView.tint` (a colour over the picture: its ball's, or a wild one's shade;
+  it replaces `flash` and `introShade`), `AnimView.hideShadows`, `AnimSpriteView.beside`; `BattleAnimData.pokemonAnims`, the entrance
   scripts; `PokemonSpriteAnim.frames` with the table's loops written out; the `ui2d/battle/shadows` sheet (small, medium, large).
   An objective step's text may name the rival, as `{var 0}`. `ParticleSystem.archive: 'cut-in'` and the
   sheets `ui2d/cut_in/*` (the encounter cut-ins' art) and `ui2d/battle/substitute` (the doll). `EncounterTable.forms`: the forms wild Unown, Shellos and Gastrodon have in a zone.

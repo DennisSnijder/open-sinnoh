@@ -29,7 +29,7 @@ const TOUCH: InputFrame = { held: [], pressed: [], touch: { x: 128, y: 96 } };
 const WILD = 'A wild Skylet leaps out!';
 
 function battle(kind: 'wild' | 'tutorial' = 'wild', se?: (seq: number) => void): Battle {
-  const lead = createPokemon(dex, { species: f('SPECIES_MOSSLET'), level: 8, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_POKE_BALL') });
+  const lead = createPokemon(dex, { species: f('SPECIES_MOSSLET'), level: 8, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB') });
   const setup: BattleSetup = {
     kind,
     trainers: [],

@@ -49,6 +49,7 @@ import { bare, STATUS_FROM_SIM, type Side, type SimMon, type Team, type Tick } f
 import { obedienceRules, obeyLevel } from './controller/obedience.ts';
 import { foundItem } from './controller/found-items.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
+import { ballColor, Entrances, WILD_SHADE } from './controller/entrances.ts';
 import { PartyGauges } from './controller/party-gauges.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
 import { SE, SOUND_PAN } from './controller/sounds.ts';
@@ -80,6 +81,8 @@ const LEADER_CLASS = /^TRAINER_?CLASS_(LEADER|ELITE_FOUR|CHAMPION)(_|$)/;
 const TRANSITION_FLASH = [0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0].map((v) => v / 16);
 const TRANSITION_SLICE = 13;
 const TRANSITION_BLACK = 1;
+/** A picture all in one colour (`BattlerView.tint`). */
+const FULL_TINT = 16;
 const FADE_IN = 8;
 const SLIDE_IN = 24;
 const HEALTHBOX_SLIDE = 160;
@@ -227,6 +230,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private readonly catching: Catching;
   private readonly sendOuts: SendOuts;
   private readonly gauges: PartyGauges;
+  private readonly entrances: Entrances;
   private readonly script: Tick;
   private tick = 0;
   /** START toggles the friendly doubles healthboxes together, including later replacements. */
@@ -514,6 +518,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.protocol = new ProtocolPlayback(this);
     this.catching = new Catching(this);
     this.sendOuts = new SendOuts(this);
+    this.entrances = new Entrances(this);
     // decomp PartyGaugeData_New: two enemy trainers' row, and in the Frontier's battles with a partner both sides'.
     this.gauges = new PartyGauges(this, (b) => (b & 1 ? this.twoTrainers : this.format === 'multi' && frontier !== undefined));
     this.script = this.main();
@@ -629,6 +634,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.script.next();
     this.sendOuts.tick();
     this.gauges.tick();
+    this.entrances.tick();
     this.cries = this.cries.filter((c) => {
       if (c.left-- > 0) return true;
       this.cry(c.side, c.mod);
@@ -863,6 +869,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         healthbox: { ...v.healthbox, ...(this.doubles && v.side === 'player' ? { numbers: this.hpNumbers } : {}) },
         ...(v.exp ? { exp: { ...v.exp } } : {}),
         ...(v.look ? { look: { ...v.look } } : {}),
+        ...(v.tint ? { tint: { ...v.tint } } : {}),
       })),
       message: this.message && { ...this.message },
       prompt: this.prompt && copyPlain(this.prompt),
@@ -1018,7 +1025,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const partner = this.format === 'multi' ? this.trainers[2]! : null;
     if (partner && sprites.get(partner.class)?.back) this.partnerTrainer = { class: partner.class, dx: 0, throwTick: null };
     const foes = this.foes();
-    if (!this.trainer) for (const f of foes) f.view.visible = true;
+    if (!this.trainer) for (const f of foes) Object.assign(f.view, { visible: true, tint: WILD_SHADE });
     if (this.setup.giratina) yield* this.giratinaEntrance();
     else for (let t = 0; t <= SLIDE_IN; t++) {
       const k = 1 - t / SLIDE_IN;
@@ -1031,9 +1038,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;
     }
-    // Task_SetEncounter / Task_SetGiratinaEncounter: a wild Pokémon cries once it is in place, and a shiny one sparkles.
+    // Task_SetEncounter / Task_SetGiratinaEncounter: a wild Pokémon cries and moves once it is in place, and a shiny one
+    // sparkles after that.
     if (!this.trainer) {
-      for (const f of foes) this.cryIn(f);
+      for (const f of foes) this.enter(f, WILD_SHADE);
+      while (this.entrances.playing(foes)) yield;
       yield* this.shinySparkle(foes);
     }
     if (this.twoTrainers) {
@@ -1103,12 +1112,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     yield* this.gauges.rest();
   }
 
-  /** Task_SetGiratinaEncounter: hold 28 frames, enter vertically from 136 px above, then clear the half-black palette. */
+  /** Task_SetGiratinaEncounter: hold 28 frames, then enter vertically from 136 px above. */
   private *giratinaEntrance(): Tick {
     const foe = this.enemy.view;
     foe.dx = 0;
     foe.dy = -136;
-    foe.introShade = 0.5;
     for (let t = 0; t < 62; t++) {
       const travel = Math.max(0, t - 27);
       this.platforms = { enemyDx: Math.min(0, -272 + travel * 8), playerDx: Math.max(0, 272 - t * 8) };
@@ -1117,11 +1125,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;
     }
-    for (let shade = 7; shade >= 0; shade--) {
-      foe.introShade = shade / 16;
-      yield;
-    }
-    delete foe.introShade;
+  }
+
+  /** A Pokémon in its place comes to life under `tint` (as `Entrances.start`), and cries. */
+  private enter(side: Side, tint: NonNullable<BattlerView['tint']>, every?: number): void {
+    this.entrances.start(side, tint, every);
+    this.cryIn(side);
   }
 
   /**
@@ -1148,33 +1157,39 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.enemyTrainer = null;
     this.enemyTrainer2 = null;
     for (const s of sides) this.revealFoe(s);
-    yield* this.appear(sides);
+    yield* this.comeOut(sides);
     yield* this.slideHealthboxes(sides, -1);
     if (first) yield* this.finishMessage();
   }
 
-  /** The send-out flash: the battlers grow in, white. */
-  private *appear(sides: Side[]): Tick {
-    for (const side of sides) {
-      side.view.visible = true;
-      side.view.dx = 0;
-      side.view.dy = 0;
-      side.view.clip = 0;
-      side.view.flash = true;
-    }
-    this.sendOuts.open(sides);
+  /**
+   * Out of the ball (decomp Task_ShowEncounter, Task_ShowPokemon): the Pokémon grow in their ball's colour, cry and
+   * move at full size as it lifts (at half the pace while the ball's burst or the capsule's seals still play), and with
+   * both over a shiny one sparkles. `ball`: a ball thrown at it instead of its own; `each` runs every tick beside it.
+   */
+  *comeOut(sides: Side[], each: () => void = () => {}, ball?: Id): Tick {
+    const tint = (side: Side) => ({ color: this.colorOf(ball ?? side.mon.ball), amount: FULL_TINT });
+    const step = () => {
+      each();
+      this.printStep();
+    };
+    for (const side of sides) Object.assign(side.view, { visible: true, dx: 0, dy: 0, clip: 0, tint: tint(side) });
+    this.sendOuts.open(sides, ball);
     for (let t = 1; t <= 8; t++) {
       for (const side of sides) side.view.scale = t / 8;
-      this.printStep();
+      step();
       yield;
     }
-    for (const side of sides) side.view.flash = false;
-    while (this.sendOuts.sealsPlaying(sides)) {
-      this.printStep();
+    for (const side of sides) this.enter(side, tint(side), this.sendOuts.playing([side]) ? 2 : 1);
+    while (this.entrances.playing(sides) || this.sendOuts.playing(sides)) {
+      step();
       yield;
     }
-    for (const side of sides) this.cryIn(side);
     yield* this.shinySparkle(sides);
+  }
+
+  private colorOf(ball: Id): number {
+    return ballColor(this.item(ball).sourceIndex ?? 0);
   }
 
   /**
@@ -1216,30 +1231,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         trainer.throwTick = (trainer.throwTick ?? 0) + 1;
       }
     };
-    for (const side of sides) {
-      side.view.visible = true;
-      side.view.flash = true;
-    }
-    this.sendOuts.open(sides);
-    for (let t = 1; t <= 8; t++) {
-      for (const side of sides) side.view.scale = t / 8;
-      slideOff();
-      this.printStep();
-      yield;
-    }
-    for (const side of sides) side.view.flash = false;
-    while (this.sendOuts.sealsPlaying(sides)) {
-      slideOff();
-      this.printStep();
-      yield;
-    }
-    for (const side of sides) this.cryIn(side);
+    yield* this.comeOut(sides, slideOff);
     while (throwers.some((t) => t.dx > -160)) {
       slideOff();
       this.printStep();
       yield;
     }
-    yield* this.shinySparkle(sides);
     this.playerTrainer = null;
     this.partnerTrainer = null;
     for (const side of sides) this.onSwitchIn(side.id);
@@ -2145,13 +2142,18 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.cries.push({ side, mod: status !== 'none' || barColor(gaugeCells(maxHp, hp, HP_PIXELS / 8).pixels) !== 'green' ? 'pinch' : 'normal', left: delay });
   }
 
-  /** decomp Task_PlayFaintingSequence: the cry to its end, the fall's sound, then the picture sinks. */
+  /** decomp Task_PlayFaintingSequence: the cry to its end, the fall's sound, a hovering foe comes down, then the picture sinks. */
   *faint(side: Side): Tick {
     this.cry(side, 'faint');
     while (this.deps.sound?.cryPlaying?.()) yield;
     this.engineSe(SE.faint, side);
+    const hover = side.id & 1 ? Math.max(0, this.deps.registries.pokemonSprites.get(side.view.species)?.yOffset ?? 0) : 0;
+    while (side.view.dy < hover) {
+      side.view.dy = Math.min(hover, side.view.dy + 8);
+      yield;
+    }
     for (let k = 8; k <= 80; k += 8) {
-      side.view.dy = k;
+      side.view.dy = hover + k;
       side.view.clip = k;
       yield;
     }
@@ -2224,7 +2226,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         this.foeTimesDamaged = 0;
         this.foeMessageFlags.clear();
       }
-      yield* this.appear([side]);
+      yield* this.comeOut([side]);
       yield* this.slideHealthboxes([side], ours ? 1 : -1);
       if (ours) this.onSwitchIn(b);
       return;
@@ -2703,12 +2705,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *intoBall(side: Side): Tick {
     const { view } = side;
     this.engineSe(SE.ballOpen, side);
-    view.flash = true;
+    const color = this.colorOf(side.mon.ball);
+    for (let amount = 0; amount <= FULL_TINT; amount++) {
+      view.tint = { color, amount };
+      yield;
+    }
     for (let t = 7; t >= 0; t--) {
       view.scale = t / 8;
       yield;
     }
-    view.flash = false;
+    delete view.tint;
     view.scale = 1;
     yield* this.gone(side);
   }
@@ -3195,7 +3201,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       dy: 0,
       scale: 1,
       clip: 0,
-      flash: false,
       healthbox: { visible: false, dx: 0 },
     };
     return { id: battler, mon, view, hpTemp: gaugeTemp(mon.stats.hp, mon.hp, HP_PIXELS), expTemp: view.exp ? gaugeTemp(span, view.exp.into, EXP_PIXELS) : 0 };

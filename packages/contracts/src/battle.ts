@@ -328,12 +328,13 @@ export interface BattlerView {
   scale: number;
   /** Rows hidden from the bottom while fainting (the DS drops the sprite behind a mask). */
   clip: number;
-  /** A white silhouette (send-out flash). */
-  flash: boolean;
   /** The healthbox: shown, and its DS px slide offset. */
   healthbox: { visible: boolean; dx: number; numbers?: boolean };
-  /** 0.27.15. Giratina encounter: black palette blend (0–1); absent outside the entrance. */
-  introShade?: number;
+  /**
+   * 0.71.0. The picture blended toward a colour (BGR555), `amount` 0–16 (16: a silhouette): its ball's as it leaves or
+   * enters it, black as a wild one comes in. It replaces `flash` and `introShade`. Absent, none.
+   */
+  tint?: { color: number; amount: number };
   /**
    * 0.27.25. The ability a battle message has named for this battler (decomp BattleMessage_AbilityTag), until it
    * leaves the field; absent while none has. Not drawn; the replay auto policy reads it.

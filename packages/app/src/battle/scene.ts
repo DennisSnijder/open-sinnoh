@@ -24,7 +24,7 @@ import { drawText, textWidth } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
 import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
-import { capFlash, reduceFlashing } from '@opensinnoh/render/flash';
+import { capFlash } from '@opensinnoh/render/flash';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 export const SCENE = { width: 256, height: 192 } as const;
@@ -867,10 +867,9 @@ export class BattleScene {
     this.shifted(x + (copy?.x ?? anim?.dx ?? 0), y + (copy?.y ?? anim?.dy ?? 0), () => this.drawBattlerAt(b, anim, copy, bob));
   }
 
-  /** How high a foe hovers over its shadow (decomp MON_SPRITE_SHADOW_HEIGHT, of its own species); it comes down as it faints. */
+  /** How high a foe hovers over its shadow (decomp MON_SPRITE_SHADOW_HEIGHT, of its own species). */
   private float(b: BattlerView): number {
-    const height = b.side === 'enemy' ? (this.deps.registries().pokemonSprites.get(b.species)?.yOffset ?? 0) : 0;
-    return height > 0 ? Math.max(0, height - b.clip) : height;
+    return b.side === 'enemy' ? (this.deps.registries().pokemonSprites.get(b.species)?.yOffset ?? 0) : 0;
   }
 
   /** The shadow under a foe (decomp pokemon_sprite.c: battler sprites only have one on the enemy's side). */
@@ -889,7 +888,7 @@ export class BattleScene {
     ctx.save();
     ctx.globalAlpha = t?.alpha ?? 1;
     this.shifted(x + dx, y, () => {
-      const fade = b.introShade !== undefined ? { color: 0, amount: b.introShade * 16 } : (t?.fade ?? null);
+      const fade = t?.fade ?? b.tint;
       if (fade) {
         const g = this.scratchCtx(c.w, c.h);
         g.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
@@ -943,16 +942,16 @@ export class BattleScene {
       ctx.rect(this.origin.x + (cx - 40 + t.partial.x) * k, this.origin.y + (top + t.partial.y) * k, t.partial.w * k, t.partial.h * k);
       ctx.clip();
     }
-    // Fainting: the sprite sinks behind its own baseline (an animation's scaled sprite is not clipped).
-    if (b.introShade === undefined && ((!t && !entrance) || b.clip)) {
+    // Fainting: the sprite sinks into the ground (a hovering foe came down to it first).
+    if (b.clip) {
       ctx.beginPath();
-      ctx.rect(this.origin.x + (cx - 40) * k, this.origin.y + top * k, 80 * k, 80 * k);
+      ctx.rect(this.origin.x + (cx - 40) * k, this.origin.y + (top + Math.max(0, this.float(b))) * k, 80 * k, 80 * k);
       ctx.clip();
     }
     if (!form || !face) {
       // No art: a placeholder disc.
       this.placeholders++;
-      ctx.fillStyle = b.flash ? '#fff' : b.side === 'enemy' ? '#c06040' : '#4060c0';
+      ctx.fillStyle = b.tint?.amount === 16 ? css555(b.tint.color) : b.side === 'enemy' ? '#c06040' : '#4060c0';
       ctx.beginPath();
       ctx.arc(this.origin.x + cx * k, this.origin.y + (top + 52 + b.dy) * k, 24 * k * b.scale, 0, Math.PI * 2);
       ctx.fill();
@@ -960,29 +959,19 @@ export class BattleScene {
       const s = b.scale;
       const x = cx - 40 * s;
       const y = top + 80 - 80 * s + b.dy;
-      const fade = b.introShade !== undefined ? { color: 0, amount: b.introShade * 16 } : (t?.fade ?? entrance?.fade ?? null);
-      if (b.flash || fade || mosaic > 1) {
+      // Reduce flashing: a bright ball's colour never covers it whole.
+      const tint = b.tint && isBright555(b.tint.color) ? { ...b.tint, amount: 16 * capFlash(b.tint.amount / 16) } : b.tint;
+      const fade = t?.fade ?? entrance?.fade ?? tint ?? null;
+      if (fade || mosaic > 1) {
         const c = this.scratch;
         c.width = 80;
         c.height = 80;
         const g = c.getContext('2d')!;
         g.clearRect(0, 0, 80, 80);
         g.drawImage(img, frameX, face.y, 80, 80, 0, 0, 80, 80);
-        if (b.flash) {
-          g.globalCompositeOperation = 'source-in';
-          g.fillStyle = '#fff';
-          g.fillRect(0, 0, 80, 80);
-          g.globalCompositeOperation = 'source-over';
-        } else fadeImage(g, 80, 80, fade);
+        fadeImage(g, 80, 80, fade);
         mosaicImage(g, 80, 80, mosaic);
-        // Reduce flashing: the white flash is laid over the Pokémon at a capped alpha instead of replacing it.
-        const alpha = ctx.globalAlpha;
-        if (b.flash && reduceFlashing()) {
-          this.blit(img, frameX, face.y, 80, 80, x, y, s);
-          ctx.globalAlpha = alpha * capFlash(1);
-        }
         this.blit(c, 0, 0, 80, 80, x, y, s);
-        ctx.globalAlpha = alpha;
       } else this.blit(img, frameX, face.y, 80, 80, x, y, s);
     }
     ctx.restore();

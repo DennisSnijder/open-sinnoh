@@ -1,7 +1,7 @@
 /**
  * The send-out effect on synthetic records (no ROM): the seals' start delays and places (decomp ov12_02237EA0,
- * ov12_02236520, ov12_022365D4), the effect's lifetime, and in a fixture battle the hold (only a capsule holds the
- * send-out; the battle's outcome is unchanged).
+ * ov12_02236520, ov12_022365D4), the effect's lifetime, and in a fixture battle the wait for it (the
+ * battle's messages are unchanged).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -85,7 +85,6 @@ describe('the send-out effect', () => {
     const system = (n: number) => (loaded.push(n), ballSystem(n));
     const fx = new SendOutEffect(tables, positions, 1, { capsule: { seals: [{ seal: 1, x: 190, y: 70 }, { seal: 2, x: 190 + 60, y: 70 }] } }, system, new SplRandom(1));
     expect(loaded).toEqual([37, 38]);
-    expect(fx.holds).toBe(true);
     let frames = 0;
     let drawn = 0;
     while (fx.active) {
@@ -100,11 +99,10 @@ describe('the send-out effect', () => {
     expect(drawn).toBeGreaterThan(0);
   });
 
-  it('no capsule: the ball burst (row ball − 1, emitters 0 … n − 1) at the anchor, which does not hold', () => {
+  it('no capsule: the ball burst (row ball − 1, emitters 0 … n − 1) at the anchor', () => {
     const loaded: number[] = [];
     const fx = new SendOutEffect(tables, positions, 0, { ball: 4 }, (n) => (loaded.push(n), ballSystem(n)), new SplRandom(1));
     expect(loaded).toEqual([4]);
-    expect(fx.holds).toBe(false);
     expect(fx.active).toBe(true);
     new SendOutEffect(tables, positions, 0, { ball: 0 }, (n) => (loaded.push(n), ballSystem(n)), new SplRandom(1));
     expect(loaded).toEqual([4, 4]);
@@ -116,7 +114,7 @@ describe('the send-out effect in a battle (fixture pack)', () => {
   const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
   const base = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
   const newGame = newGameRecord(base);
-  const data: BattleAnimData = { id: 'test:battle_anim_data' as Id, positions, axes: [], backgrounds: [], statChange: [], pokemonAnims: [] };
+  const data: BattleAnimData = { id: 'test:battle_anim_data' as Id, positions, axes: [], backgrounds: [], statChange: [], pokemonAnims: [[0]] };
   const registries: Registries = {
     ...base,
     newGame: new Map([[newGame.id, { ...newGame, seals: tables }]]),
@@ -160,7 +158,7 @@ describe('the send-out effect in a battle (fixture pack)', () => {
     throw new Error('no prompt');
   }
 
-  it('a capsule holds the send-out until its seals end; the ball burst does not; the messages are the same', () => {
+  it('the send-out lasts until its burst or seals end; the messages are the same', () => {
     const plain = intro(undefined);
     const sealed = intro({ id: 1, seals: [{ seal: 1, x: 190, y: 70 }, { seal: 2, x: 250, y: 70 }] });
     expect(plain.se).toEqual([1798, 1806]);
@@ -168,9 +166,9 @@ describe('the send-out effect in a battle (fixture pack)', () => {
     expect(plain.particles).toBeGreaterThan(0);
     expect(sealed.particles).toBeGreaterThan(plain.particles);
     expect(sealed.messages).toEqual(plain.messages);
-    // The seals (90 frames here) outlast the 8-frame flash and the trainer's slide-off.
-    expect(sealed.tick).toBeGreaterThan(plain.tick);
+    // The last seal starts 20 frames after the burst would.
+    expect(sealed.tick - plain.tick).toBe(20);
     const empty = intro({ id: 1, seals: [] });
-    expect(empty.tick).toBe(plain.tick);
+    expect(empty.tick).toBeLessThan(plain.tick);
   });
 });
