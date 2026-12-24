@@ -28,8 +28,9 @@ function show(): void {
     },
   });
   const roms = updateRoms();
-  const message = h('span', '', roms.length ? `${S.update.ready} ${S.update.needsRom(roms)}` : S.update.ready);
-  const slot = h('div', 'update-slot os', h('div', 'os-win os-toast update-toast in', icon('reset'), message, restart));
+  const message = h('span', '', S.update.ready);
+  const why = roms.length > 0 && h('p', 'update-why', S.update.needsRom(roms));
+  const slot = h('div', 'update-slot os', h('div', `os-win os-toast update-toast${why ? ' needs-rom' : ''} in`, icon('reset'), message, why, restart));
   slot.id = 'update-toast';
   slot.setAttribute('role', 'status');
   document.body.append(slot);

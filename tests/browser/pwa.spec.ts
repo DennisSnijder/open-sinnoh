@@ -143,6 +143,9 @@ test('an update whose importer changed says before the restart that the stored g
   const toast = page.locator('#update-toast');
   await expect(toast).toContainText('It needs your Pokémon Platinum ROM again, so have the file ready first.', { timeout: 20_000 });
   await page.screenshot({ path: 'test-artifacts/pwa/update-needs-rom.png' });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(toast).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'test-artifacts/pwa/update-needs-rom-phone.png' });
 });
 
 test('in a game there is no update toast; Options › Data offers the restart, which asks first', async ({ page }) => {
