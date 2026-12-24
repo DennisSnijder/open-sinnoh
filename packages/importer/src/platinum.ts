@@ -37,7 +37,7 @@ import { importPokemonData, platinumNewGameBag, PLATINUM_POKEMON_FILES, PLATINUM
 import { readJournalTables, readVillaTables, VILLA_ROW_SIZE } from './town-extras.ts';
 import { berryTreeGfx, readBerryTables, readNpcTrades, readTutorTables, TUTOR_MASK_SIZE, TUTOR_MOVE_SIZE } from './side-systems.ts';
 import { readTrainerAi } from './trainer-ai.ts';
-import { readEncounters, REPLACEMENT_SLOTS, type RawWaterEncounters } from './formats/encounters.ts';
+import { readEncounters, REPLACEMENT_SLOTS, unownForms, type RawWaterEncounters } from './formats/encounters.ts';
 import { readZoneEvents, type RawZoneEvents } from './formats/events.ts';
 import { readInitScripts } from './formats/init-scripts.ts';
 import { lightRecord } from './formats/area-light.ts';
@@ -1081,6 +1081,7 @@ export async function importPlatinum(
   const encMembers = readNarc(fs.file('/fielddata/encountdata/pl_enc_data.narc'));
   if (encMembers.length !== names.file.encounters.length) throw new ImportError(`pl_enc_data has ${encMembers.length} members, names.json lists ${names.file.encounters.length}`);
   const slotOf = (s: { species: number; minLevel: number; maxLevel: number }): EncounterSlot => ({ species: names.species(s.species), minLevel: s.minLevel, maxLevel: s.maxLevel });
+  const [SPECIES_UNOWN, SPECIES_SHELLOS, SPECIES_GASTRODON] = [201, 422, 423];
   const encounters: EncounterTable[] = encMembers.map((m, i) => {
     const raw = readEncounters(m);
     const where = names.encounters(i);
@@ -1095,6 +1096,14 @@ export async function importPlatinum(
       const replaced = list.flatMap((species, k) => (species ? [{ slot: REPLACEMENT_SLOTS[kind]![k]!, species: names.species(species) }] : []));
       if (replaced.length) variants[kind] = replaced;
     }
+    const met = new Set([...raw.land, ...[raw.surf, raw.oldRod, raw.goodRod, raw.superRod].flatMap((w) => w.slots)].map((s) => s.species).concat(Object.values(raw.replacements).flat()));
+    const forms = (
+      [
+        [SPECIES_UNOWN, unownForms(raw.forms.unown)],
+        [SPECIES_SHELLOS, [raw.forms.shellos]],
+        [SPECIES_GASTRODON, [raw.forms.gastrodon]],
+      ] as [number, number[]][]
+    ).flatMap(([species, list]) => (met.has(species) && list.some((f) => f) ? [{ species: names.species(species), forms: list }] : []));
     return {
       id: where,
       sourceIndex: i,
@@ -1106,6 +1115,7 @@ export async function importPlatinum(
       goodRod: rod(raw.goodRod, 'goodRod'),
       superRod: rod(raw.superRod, 'superRod'),
       variants,
+      ...(forms.length ? { forms } : {}),
     };
   });
   const tileBehaviors: TileBehavior[] = names.file.tileBehaviors.flatMap((name, i) => {

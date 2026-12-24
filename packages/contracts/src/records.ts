@@ -1086,6 +1086,11 @@ export interface EncounterTable {
    * each by the slot of its own table.
    */
   variants: Record<string, { slot: number; species: Id }[]>;
+  /**
+   * 0.70.0. The forms a species is met in here, however it is met; one is drawn when there are more (decomp
+   * AddWildMonToParty: Unown's letters, Shellos and Gastrodon of the East Sea). Absent: form 0.
+   */
+  forms?: { species: Id; forms: number[] }[];
 }
 
 export interface EncounterSlot {

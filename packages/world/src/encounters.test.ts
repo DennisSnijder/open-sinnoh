@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Button, DayPeriod } from '@opensinnoh/core';
-import { DEFAULT_CLOCK } from '@opensinnoh/core';
-import { landSlot, rollWildEncounter } from './encounters.ts';
+import { DEFAULT_CLOCK, Prng } from '@opensinnoh/core';
+import { landSlot, rollWildEncounter, withForms } from './encounters.ts';
 import { f, mon, newState, registries, setup } from './testing.ts';
 
 const table = registries.encounters.get(f('ENC_ROUTE'))!;
@@ -99,6 +99,16 @@ describe('wild encounter step check', () => {
     for (const b of g.battles) expect([f('SPECIES_SKYLET'), f('SPECIES_BURROWBIT')]).toContain(b.wild[0]!.species);
     expect(g.state.rng).toEqual(rng);
     expect(g.state.encounterRng).not.toEqual({ seed: 2 });
+  });
+
+  it("a species with forms in the zone's table is met in them: one drawn of many, the only one, none for the others", () => {
+    const prng = new Prng(1);
+    const wild = [{ species: f('SPECIES_SKYLET'), level: 3 }, { species: f('SPECIES_BURROWBIT'), level: 3 }, { species: f('SPECIES_MOSSLET'), level: 3 }];
+    const forms = { ...table, forms: [{ species: f('SPECIES_SKYLET'), forms: [3, 5] }, { species: f('SPECIES_BURROWBIT'), forms: [1] }] };
+    const drawn = Array.from({ length: 40 }, () => withForms(forms, wild, prng).map((w) => w.form));
+    expect(new Set(drawn.map((d) => d[0]))).toEqual(new Set([3, 5]));
+    expect(new Set(drawn.map((d) => d[1]))).toEqual(new Set([1]));
+    expect(new Set(drawn.map((d) => d[2]))).toEqual(new Set([undefined]));
   });
 
   it('cave floor tiles encounter too; plain tiles and an empty party do not', () => {

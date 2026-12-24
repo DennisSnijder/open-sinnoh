@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { REGISTRIES, type Item, type NewGame, type Ui2dSheet, type Zone } from '@opensinnoh/contracts';
+import { REGISTRIES, type EncounterTable, type Item, type NewGame, type Ui2dSheet, type Zone } from '@opensinnoh/contracts';
 import { loadPacks, type Id, type JsonValue, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importPlatinum, type ImportReport } from './platinum.ts';
 import { decodeImage } from './ui2d/index.ts';
@@ -236,6 +236,14 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       { slot: 1, species: 'platinum:SPECIES_DODUO' },
     ]);
     expect(report.counts.encounters).toBe(183);
+    // Unown's letters by room, and the East Sea's Shellos and Gastrodon.
+    const formsAt = (name: string) => reg<EncounterTable>('encounters').get(zone(name).encounters!)?.forms;
+    const letters = (name: string) => formsAt(name)?.find((x) => x.species === 'platinum:SPECIES_UNOWN')?.forms.map((n) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ!?'[n]).join('');
+    expect([2, 3, 4, 5, 6, 7].map((n) => letters(`MAP_HEADER_SOLACEON_RUINS_ROOM_${n}`)).join('')).toBe('FRIEND');
+    expect(letters('MAP_HEADER_SOLACEON_RUINS_ROOM_1_NORTHWEST_DEAD_END')).toBe('ABCGHJKLMOPQSTUVWXYZ');
+    expect(letters('MAP_HEADER_SOLACEON_RUINS_MANIAC_TUNNEL_ROOM')).toBe('!?');
+    expect(formsAt('MAP_HEADER_ROUTE_213')).toEqual(['SPECIES_SHELLOS', 'SPECIES_GASTRODON'].map((s) => ({ species: `platinum:${s}`, forms: [1] })));
+    expect(formsAt('MAP_HEADER_ROUTE_201')).toBeUndefined();
     const behaviours = reg<{ sourceIndex: number; name: string }>('tileBehaviors');
     expect(behaviours.get('platinum:TILE_BEHAVIOR_TALL_GRASS' as Id)).toMatchObject({ sourceIndex: 0x02, name: 'TALL_GRASS' });
     expect(behaviours.get('platinum:TILE_BEHAVIOR_DOOR' as Id)).toMatchObject({ sourceIndex: 0x69, name: 'DOOR' });

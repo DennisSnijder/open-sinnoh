@@ -463,6 +463,7 @@ const encounterTable = obj(
     superRod: rod,
     rockSmash: opt(rod),
     variants: dict(str(/^[a-z][a-zA-Z0-9]*$/), arr(obj({ slot: int(0), species: ref('species') }))),
+    forms: opt(arr(obj({ species: ref('species'), forms: arr(int(0)) }, (v) => ((v.forms as unknown[]).length ? undefined : 'a species needs at least one form')))),
   },
   (v) => {
     const groups: [string, number, unknown[], number][] = [

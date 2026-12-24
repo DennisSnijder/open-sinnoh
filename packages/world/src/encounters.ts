@@ -1,5 +1,5 @@
 import { Prng, type DayPeriod, type Id, type PrngState } from '@opensinnoh/core';
-import type { EncounterTable } from '@opensinnoh/contracts';
+import type { EncounterTable, WildSpec } from '@opensinnoh/contracts';
 import { isSurfable } from './behaviours.ts';
 
 /**
@@ -89,6 +89,17 @@ export function encounterGate(table: EncounterTable, behaviour: string, prng: Pr
   const gate = behaviour === 'VERY_TALL_GRASS' || cycling ? 70 : 40;
   if (prng.below(100) >= gate) return false;
   return prng.below(100) < rate;
+}
+
+/**
+ * AddWildMonToParty's forms: each wild Pokémon of a species the table gives forms to (Unown, Shellos, Gastrodon) takes
+ * one, drawn when there are more. A roamer keeps its own.
+ */
+export function withForms(table: EncounterTable, wild: WildSpec[], prng: Prng): WildSpec[] {
+  return wild.map((w) => {
+    const forms = w.roamer ? undefined : table.forms?.find((f) => f.species === w.species)?.forms;
+    return forms ? { ...w, form: forms.length > 1 ? forms[prng.below(forms.length)]! : forms[0]! } : w;
+  });
 }
 
 /** GetTileEncounterRateAndType: the table's rate for this tile (water or land), 0 when it has none. */
