@@ -64,6 +64,21 @@ function dismiss(app: AppModel) {
   for (let i = 0; i < 20 && (app.view() as { message?: { waiting: boolean } | null }).message?.waiting; i++) press(app, 'a');
 }
 
+describe('the credits', () => {
+  it('blend each Twinleaf picture into the next over 16 ticks', () => {
+    const text = [...registries.texts.values()].find((t) => !t.text.includes('{'))!.id;
+    const reg = { ...registries, newGame: new Map([[record.id, { ...record, credits: [{ text, y: 0, centered: true }] }]]) };
+    const app = open(fresh(), { app: 'credits', skippable: false }, {}, reg);
+    const blends: { picture: number | null; from: number; level: number }[] = [];
+    for (let i = 0; i < 8400; i++) {
+      app.step({ held: [], pressed: [], touch: null });
+      const v = app.view();
+      if (v.app === 'credits' && v.crossfade) blends.push({ picture: v.memory, ...v.crossfade });
+    }
+    expect(blends).toEqual([0, 1, 2].flatMap((from) => Array.from({ length: 16 }, (_, i) => ({ picture: from + 1, from, level: i / 16 }))));
+  });
+});
+
 describe('a Pokémon\'s facts beside a list (MonSheetView)', () => {
   it('are the summary\'s: types, item, stats with the nature\'s marks, ability, moves with their PP; none for an Egg', () => {
     const s = fresh();
@@ -1019,6 +1034,28 @@ describe('naming screen', () => {
     const same = open(s, { app: 'naming', kind: 'player', initial: 'Ari', maxLength: 7, gender: 'male', pokemon: null });
     tap(same, 'type:   ');
     expect(tap(same, 'ok')).toEqual({ app: 'naming', name: null });
+  });
+
+  // sHomeRowAll and NamingScreen_MoveCursor: the button row is 13 cells, columns 6 and 7 a gap.
+  it('moves over the button row as the DS: past the gap, off a button at the column it was entered', () => {
+    const app = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null });
+    const at = (...buttons: Button[]) => (press(app, ...buttons), [view(app).cursor.row, view(app).cursor.col]);
+    tap(app, 'key:0:1');
+    expect(at('up')).toEqual([-1, 0]);
+    expect(at('down')).toEqual([0, 1]);
+    // Across the gap: up from the top row's G to the bottom row, and back.
+    tap(app, 'key:0:6');
+    expect(at('up')).toEqual([4, 6]);
+    expect(at('down')).toEqual([0, 6]);
+    // The buttons in turn, each left at the cell it was entered at.
+    expect(at('start')).toEqual([-1, 4]);
+    expect(at('down')).toEqual([0, 12]);
+    expect(at('up', 'left')).toEqual([-1, 3]);
+    expect(at('up')).toEqual([4, 10]);
+    expect(at('down', 'left')).toEqual([-1, 2]);
+    expect(at('down')).toEqual([0, 5]);
+    expect(at('up', 'left', 'left', 'left')).toEqual([-1, 4]);
+    expect(at('right')).toEqual([-1, 0]);
   });
 
   it('stops at the length limit and jumps to OK', () => {

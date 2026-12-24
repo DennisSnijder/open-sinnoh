@@ -1718,6 +1718,8 @@ export interface CreditsView {
   sceneFrame: number;
   scene: 'morning' | 'memories' | 'day' | 'night' | 'twinleaf' | 'final' | 'card';
   memory: number | null;
+  /** 0.73.1. The picture before `memory`, which blends in over it (`level`, 0–1). */
+  crossfade?: { from: number; level: number };
   gender: 'male' | 'female';
   lines: SceneLine[];
   brightness: number;

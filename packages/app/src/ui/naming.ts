@@ -9,7 +9,7 @@ import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
 import { at, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.ts';
 import { el } from './core.ts';
-import { animCell, sprite } from './sprites.ts';
+import { playing } from './sprites.ts';
 import { S } from '../strings/index.ts';
 
 /** The entry box of naming/bg (its interior) and what goes in it. */
@@ -18,6 +18,8 @@ const ICON = { x: 20, y: 8, size: 32 };
 const SPRITE = { x: 24, y: 8 };
 const PROMPT = { x: 60, y: 6 };
 const ENTRY = { x: 60, y: 24, cell: 12 };
+/** A Pokémon's gender sign after the entry line (NamingScreen_InitIconSprite: 13 px a character from the line's start, y 27). */
+const GENDER = { perChar: 13, y: 27, anim: { male: 45, female: 46 } } as const;
 /** The page row: ABC, abc, ,.: then BACK and OK (DS px). */
 const PAGE_ROW = { y: 52, height: 20, buttons: [[12, 44], [58, 44], [104, 44], [150, 46], [198, 46]] as const };
 /**
@@ -34,11 +36,13 @@ export function naming(outer: DrawContext, v: NamingView): HTMLElement {
   const screen = board(`naming-board naming-sheet naming-${v.kind}`, DS_WIDTH, DS_HEIGHT);
   if (d.art.picture(screen, 'naming/bg')) screen.dataset.backdrop = 'naming/bg';
 
-  // The player's, the rival's and the tablet's icons are the screen's own OBJ (decomp NamingScreen_InitIconSprite: the
-  // boy 48, the girl 49, Barry 51, the Shaymin tablet 55; its first frame, at (24, 8)); packs without it (the fixture) get stand-ins.
-  const person = v.noIcon ? null : v.kind === 'rival' ? 51 : v.kind === 'player' ? (v.gender === 'female' ? 49 : 48) : v.kind === 'tablet' ? 55 : null;
-  const cell = person === null ? null : animCell(d, 'naming/sprites', person);
-  if (cell !== null) screen.append(sprite(d, 'naming/sprites', cell, SPRITE.x, SPRITE.y, `naming-icon naming-icon-${v.kind}`)!);
+  // The player's, the rival's, the PC box's and the tablet's icons are the screen's own OBJ (decomp
+  // NamingScreen_InitIconSprite: the boy 48, the girl 49, Barry 51, the box 47, the Shaymin tablet 55, at (24, 8)); packs
+  // without it (the fixture) get stand-ins.
+  const icons: Partial<Record<NamingView['kind'], number>> = { player: v.gender === 'female' ? 49 : 48, rival: 51, box: 47, tablet: 55 };
+  const anim = v.noIcon ? undefined : icons[v.kind];
+  const obj = anim === undefined ? [] : playing(d, 'naming/sprites', anim, SPRITE.x, SPRITE.y, `naming-icon naming-icon-${v.kind}`);
+  if (obj.length) screen.append(...obj);
   else if (!v.noIcon) {
     const icon =
       v.pokemon ? d.art.pokemonIcon(v.pokemon.species, v.pokemon.form, ICON_ANIM.hpMax, false)
@@ -52,6 +56,8 @@ export function naming(outer: DrawContext, v: NamingView): HTMLElement {
   const chars = [...v.text];
   const entry = at(el('div', 'naming-entry'), ENTRY.x, ENTRY.y);
   for (let i = 0; i < v.maxLength; i++) entry.append(el('span', `naming-cell${i === chars.length ? ' next' : ''}`, d.text(chars[i] ?? ' ')));
+  const gender = v.pokemon?.gender;
+  if (gender && gender !== 'none') screen.append(...playing(d, 'naming/sprites', GENDER.anim[gender], ENTRY.x + v.maxLength * GENDER.perChar, GENDER.y, 'naming-gender'));
   // A real text field takes physical typing (it is visually hidden; the pixel entry shows its text).
   const input = el('input', 'naming-input sr-only');
   Object.assign(input, { value: v.text, maxLength: v.maxLength, autocomplete: 'off', spellcheck: false });

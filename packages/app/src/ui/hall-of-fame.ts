@@ -308,6 +308,8 @@ export function credits(d0: DrawContext, v: CreditsView): HTMLElement {
       const y = -((oy % pic.height + pic.height) % pic.height);
       for (let dy = y; dy < H; dy += pic.height) for (let dx = x; dx < W; dx += pic.width) g.drawImage(pic, dx, dy);
     }
+    const before = v.crossfade && s.sheet(`credits/${v.gender}/twinleaf_${v.crossfade.from}`);
+    if (before) { g.globalAlpha = 1 - v.crossfade!.level; g.drawImage(before, 0, 0); g.globalAlpha = 1; }
     if (ride) {
       if (v.scene === 'night' && skyFrame < 7) {
         const next = s.sheet(`credits/night_bottom_${skyFrame + 1}`);
