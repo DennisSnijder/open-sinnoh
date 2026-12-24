@@ -331,7 +331,7 @@ test('house shadows darken the grass at night', async ({ page }) => {
 
 // Twinleaf's house shadows are prop polygons (h_kage, lit by light 0, alpha 9). map_prop.c draws props without
 // NNS_G3dMdlUseGlb*, so they keep their own material colours under the template's lights, at noon and at night.
-// (Unlit polygons never take the template's colours on the field: see renderer.ts `Lit`.)
+// (Unlit polygons never take the template's colours on the field: see lit.ts `Lit`.)
 test('house shadows keep their own material colours under the night lights', async ({ page }) => {
   test.setTimeout(300_000);
   const at: Record<string, Omit<Measure, 'image'>> = {};

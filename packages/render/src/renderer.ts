@@ -19,12 +19,15 @@ import type { EnhancedPipeline } from './enhanced/pipeline.ts';
 import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
+import { cameraOffset, DEG, groundReach, viewToWorld } from './camera.ts';
 import { CameraRegions } from './camera-regions.ts';
 import { keepInBounds } from './camera-bounds.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
 import { capFlash, FlashLimiter } from './flash.ts';
-import { billboardLight, dsVertexLight, lightAt, SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP, type LightTemplate } from './lighting.ts';
+import { billboardLight, lightAt, SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP, type LightTemplate } from './lighting.ts';
+import { lightMesh, meshesOf, relight, sharedLightClone, singleMaterial, type Lit } from './lit.ts';
 import { Materials, patternAt, withTranslucentParts } from './materials.ts';
+import { need } from './records.ts';
 
 /** The DS screen is 256×192. Wider screens show more world; narrower ones keep the DS width. */
 const DS_ASPECT = 4 / 3;
@@ -35,7 +38,6 @@ const TILE = 16;
  * ov5_021EDEB4). Its depth is the DS quad's, no further back than the object's own position (billboard.ts).
  */
 const BILLBOARD_ANCHOR_Z = 6;
-const DEG = Math.PI / 180;
 /** The player's local id in `ActorView` (decomp LOCALID_PLAYER). */
 const LOCALID_PLAYER = 255;
 /** Character shadow ellipse (world units, x by z) and opacity. */
@@ -95,12 +97,6 @@ const lerp3 = (a: Vec3, b: Vec3, t: number): THREE.Vector3 => new THREE.Vector3(
 export const altitudeAt = (v: ActorView, t: number): number => (v.altitude ? v.altitude.prev + (v.altitude.cur - v.altitude.prev) * t : 0);
 /** Where an actor's sprite stands this frame: between its ticks, raised by its altitude. */
 const spriteAt = (v: ActorView, t: number): THREE.Vector3 => lerp3(v.prev, v.cur, t).setY(lerp3(v.prev, v.cur, t).y + altitudeAt(v, t));
-
-function need<T>(map: ReadonlyMap<Id, T>, id: Id, what: string): T {
-  const v = map.get(id);
-  if (!v) throw new Error(`render: missing ${what} ${id}`);
-  return v;
-}
 
 /**
  * Frame index for an animation at a tick; `run` falls back to `walk` for sprites without run frames.
@@ -187,155 +183,6 @@ function objectKey(v: ActorView): string {
 /** Height offset of the emote at `elapsed` ticks after it appeared. */
 export function emoteBounce(elapsed: number): number {
   return EMOTE_BOUNCE[elapsed] ?? 0;
-}
-
-/** Camera position relative to its target for a preset (pitch about X, then yaw about Y). */
-/**
- * Where the view's corner rays meet the ground plane through the camera target, relative to the target
- * (world units). A ray above the horizon, or one reaching past the far plane, stops at the far plane.
- */
-function groundReach(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, rec: CameraRecord): { minX: number; maxX: number; minZ: number; maxZ: number } {
-  const probe = camera.clone();
-  cameraOffset(rec, probe.position);
-  probe.lookAt(0, 0, 0);
-  if (rec.angle[2]) probe.rotateZ(rec.angle[2] * DEG);
-  probe.updateMatrixWorld();
-  const r = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
-  for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    const near = new THREE.Vector3(x, y, -1).unproject(probe);
-    const far = new THREE.Vector3(x, y, 1).unproject(probe);
-    const t = near.y > 0 && far.y < 0 ? near.y / (near.y - far.y) : 1;
-    const p = near.lerp(far, t);
-    r.minX = Math.min(r.minX, p.x);
-    r.maxX = Math.max(r.maxX, p.x);
-    r.minZ = Math.min(r.minZ, p.z);
-    r.maxZ = Math.max(r.maxZ, p.z);
-  }
-  return r;
-}
-
-/** The camera's offset from its target; `zoom` is added to its distance (FieldView.cameraDistance: Fly's and Teleport's zoom). */
-function cameraOffset(rec: CameraRecord, out: THREE.Vector3, zoom = 0): THREE.Vector3 {
-  const pitch = rec.angle[0] * DEG;
-  const distance = rec.distance + zoom;
-  return out.set(0, -Math.sin(pitch) * distance, Math.cos(pitch) * distance).applyAxisAngle(new THREE.Vector3(0, 1, 0), rec.angle[1] * DEG);
-}
-
-/**
- * Rotation from view space to world space for a camera preset. The probe is a camera: three's `lookAt` points a
- * camera's -Z at the target (a plain Object3D's +Z), so a camera-facing normal is +Z in view space, as on the DS
- * (GBATEK "DS 3D Polygon Light Parameters": the camera looks down -Z).
- */
-export function viewToWorld(rec: CameraRecord): THREE.Quaternion {
-  const probe = new THREE.PerspectiveCamera();
-  cameraOffset(rec, probe.position);
-  probe.lookAt(0, 0, 0);
-  if (rec.angle[2]) probe.rotateZ(rec.angle[2] * DEG);
-  return probe.quaternion;
-}
-
-/**
- * A lit mesh's world-space normals and light mask (POLYGON_ATTR bits 0–3), kept on `mesh.userData.lit`
- * so the area light's next template can relight it (`relight`). `own`: the material's own colours, which
- * replace the template's (a model drawn without the global material colours: props, indoor land, the field effect
- * models).
- *
- * Unlit polygons never follow the template's colours on the field: their vertex colour is a COLOR command's or the
- * diffuse DIF_AMB sets (bit 15), and the global diffuse would replace that only on outdoor land, whose unlit
- * materials all send COLOR commands.
- */
-interface Lit {
-  mask: number;
-  normals: Float32Array;
-  own?: MaterialColors;
-}
-
-type MaterialColors = Pick<LightTemplate, 'diffuse' | 'ambient' | 'specular' | 'emission'>;
-
-/** The template's lights with the lit mesh's material colours. */
-function litTemplate(template: LightTemplate, lit: Lit): LightTemplate {
-  return lit.own ? { ...template, ...lit.own } : template;
-}
-
-/**
- * DS lighting: vertex colours for a `Lit` mesh under an area light template, whose light vectors are in view space.
- * Replaces any colours (the DS NORMAL command does too).
- */
-function vertexColors(lit: Lit, template: LightTemplate, viewToWorld: THREE.Quaternion, out: Float32Array<ArrayBufferLike> = new Float32Array(lit.normals.length)): Float32Array<ArrayBufferLike> {
-  const colours = litTemplate(template, lit);
-  const worldToView = viewToWorld.clone().invert();
-  const n = new THREE.Vector3();
-  const rgb: [number, number, number] = [0, 0, 0];
-  for (let i = 0; i < lit.normals.length; i += 3) {
-    n.fromArray(lit.normals, i).normalize().applyQuaternion(worldToView);
-    dsVertexLight([n.x, n.y, n.z], lit.mask, colours, rgb);
-    out.set(rgb, i);
-  }
-  return out;
-}
-
-/**
- * Lights a lit material's geometry (vertex colours) and drops its normals, returning them in world space
- * for a relight (null for an unlit material). `world` places normals in world space for geometry that
- * stays in model space (animated or moving objects); null = the geometry is already in world space.
- * `own`: light with the material's own colours instead of the template's.
- */
-function lightMesh(material: THREE.Material, geometry: THREE.BufferGeometry, world: THREE.Matrix4 | null, template: LightTemplate, view: THREE.Quaternion, own = false): Lit | null {
-  const ex = (material.userData.lantern ?? {}) as { lit?: boolean; lights?: number } & Partial<MaterialColors>;
-  let lit: Lit | null = null;
-  if (ex.lit && geometry.attributes.normal) {
-    let normals: Float32Array;
-    if (!world) normals = Float32Array.from(geometry.attributes.normal.array);
-    else {
-      const probe = geometry.clone().applyMatrix4(world);
-      normals = Float32Array.from(probe.attributes.normal!.array);
-      probe.dispose();
-    }
-    lit = { mask: ex.lights ?? 0, normals };
-    if (own) {
-      if (!ex.diffuse || !ex.ambient || !ex.specular || !ex.emission) throw new Error(`render: lit material ${material.name} has no material colours`);
-      lit.own = { diffuse: ex.diffuse, ambient: ex.ambient, specular: ex.specular, emission: ex.emission };
-    }
-  }
-  if (lit) geometry.setAttribute('color', new THREE.BufferAttribute(vertexColors(lit, template, view), 3));
-  geometry.deleteAttribute('normal');
-  return lit;
-}
-
-/**
- * A copy of a lit object that shares its meshes' geometry, and so their vertex colours: relighting `root` recolours
- * every copy. The copies carry no `Lit` of their own (Object3D.clone copies userData through JSON, which would turn
- * the stored normals into plain objects), so a scene relight leaves them to `root`'s.
- */
-export function sharedLightClone(root: THREE.Object3D): THREE.Object3D {
-  const copy = root.clone();
-  copy.traverse((o) => delete o.userData.lit);
-  return copy;
-}
-
-/** Recomputes the vertex colours of every lit mesh under `root` for another template. */
-function relight(root: THREE.Object3D, template: LightTemplate, view: THREE.Quaternion): void {
-  root.traverse((o) => {
-    const lit = o.userData.lit as Lit | undefined;
-    if (!lit) return;
-    const color = (o as THREE.Mesh).geometry.getAttribute('color') as THREE.BufferAttribute;
-    vertexColors(lit, template, view, color.array as Float32Array);
-    color.needsUpdate = true;
-  });
-}
-
-function meshesOf(root: THREE.Object3D): THREE.Mesh[] {
-  const out: THREE.Mesh[] = [];
-  root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh);
-  });
-  return out;
-}
-
-function singleMaterial(mesh: THREE.Mesh, what: string): THREE.Material {
-  const sources = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-  if (sources.length !== 1) throw new Error(`render: ${what} mesh ${mesh.name} uses multi-material groups`);
-  return sources[0]!;
 }
 
 function setMap(material: THREE.MeshBasicMaterial, map: THREE.Texture | null): void {
