@@ -320,11 +320,14 @@
 @keyframes os-busy { from { transform: translateX(-56px); } to { transform: translateX(224px); } }
 
 /* ---------- Choices: the answers to one question, all visible; the cursor row model ---------- */
-.os-choices { display: grid; gap: 4px; }
-.os-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 44px; padding: 4px 12px 4px 4px; text-align: left; position: relative; cursor: pointer; border: 0; background: none; color: var(--os-ink); }
+/* At rest a button's face; the cursor's is the sel fill and line in its place (the 4 px of border stay in the box). */
+.os-choices { display: grid; gap: 8px; }
+.os-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 48px; padding: 2px 8px 2px 0; text-align: left; position: relative; cursor: pointer; border-style: solid; border-color: transparent; border-width: 4px; border-image: var(--os-ctl) 2 fill / 4px / 0 stretch; background: none; color: var(--os-ink); }
 .os-choice .cl { font: 500 20px/24px var(--os-font-px); }
 .os-choice .cd { grid-column: 2; color: var(--os-muted); font-size: 12px; line-height: 16px; }
-.os-choice:is(.is-cursor, :focus-visible) { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
+@media (hover: hover) { .os-choice:hover { border-image-source: var(--os-ctl-hover); } }
+.os-choice:is(.is-cursor, :focus-visible) { padding: 4px 10px 4px 2px; border: 2px solid var(--os-sel-line); background: var(--os-sel); }
+.os-choice:active { transform: translateY(2px); }
 .os-choice:is(.is-cursor, :focus-visible) > .cur { visibility: visible; }
 [data-density="touch"] .os-choice { min-height: 56px; }
 
@@ -373,7 +376,7 @@
 /* Forced colours: 9-slice images vanish, so windows, tabs and controls get plain system borders. Shadows and
    background colours are dropped too, so every state that they drew gets an edge, an outline or an underline. */
 @media (forced-colors: active) {
-  .os-win, .os-btn, .os-tab, .os-file.quiet { border-image-source: none; border: 2px solid CanvasText; background-color: Canvas; }
+  .os-win, .os-btn, .os-tab, .os-file.quiet, .os-choice { border-image-source: none; border: 2px solid CanvasText; background-color: Canvas; }
   /* The cursor and the keyboard focus on a row or a choice: an outline (the ▶ is shown with it). */
   .os-row:is(.is-cursor, :has(:focus-visible)), .os-choice:is(.is-cursor, :focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
   /* Tabs: the open one is underlined, the cursor one outlined. */
