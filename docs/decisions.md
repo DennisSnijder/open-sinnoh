@@ -816,6 +816,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   take the design system's Control and Slim frames, its icons and its theme (light too), see-through over the field and
   solid on the portrait strip. Not the teal Distortion ring (at 48 px it leaves little face and frames ten things at
   once), and not the DS's round buttons and capsules (a second shape language beside our windows).
+- **A new keyboard player is told three keys, one at a time and only while stuck:** A on the intro's first message
+  (Start, which the title takes, does nothing there), the arrow keys when they stand still in the field, then the menu's
+  key. Each is a sentence as a toast, off the DS's art, gone once used, and only in a game's first ten minutes. Touch
+  shows its controls and a pad its buttons, so neither gets one. Not the DS's CONTROL INFO, which names DS buttons.
 - **Tablets get larger controls,** up to 1.4 times, where that costs the game nothing: upright Select and Start stand
   between the d-pad and the diamond instead of under them, so the strip grows by 21 px only; on its side the controls
   grow until the menus between them would be drawn at a smaller scale (1.2 on an 1180 px iPad, hardly at all on an iPad

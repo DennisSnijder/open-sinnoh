@@ -126,7 +126,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 |---|---|---|
 | `button` | one primary (teal) per window; verbs; `danger` (danger text) or `solid-danger` only for destructive actions, which confirm; disabled stays focusable and says why | two primaries; danger without a confirm |
 | `iconButton` | repeated, well-known actions, with a tooltip | unique actions; essential info in the tooltip |
-| `toggle` | on/off that applies at once; the value is written next to it | settings that need a Save |
+| `toggle` | on/off that applies at once; the value is written next to it. Every ON/OFF row in Options is one, the DS's too | settings that need a Save; ON and OFF as two words to pick from |
 | `pick` | a few short values, all inline; the chosen one in gold with a 1-dot underline and the row's one focus stop, left and right choose the one beside it (`keyboard: false` where the screen steps values with its own keys, as Options does) | long lists |
 | `cycle` | ◀ value ▶ for 2 to 5 short values (the value in gold) | long names (use `select`) |
 | `slider` | levels of 10 steps or fewer, as cells, number shown | fine-grained values |
@@ -139,7 +139,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 | `hpBar` | HP as a bar in its band's colour with the numbers | anything but HP |
 | `statusChip` | a status colour with its word, on our own screens; the Modern party shows the ROM's status picture instead | status by colour alone; a game word typed into source |
 | `genderMark` | ♂ or ♀ as an icon beside a name (no web font here has them) | the characters themselves |
-| `choices` | the answers to one question, all visible, each with a line under it (the setup) | more than 4 answers; settings that stay (use a row) |
+| `choices` | the answers to one question, all visible, each with a button's face and a line under its name (the setup) | more than 4 answers; settings that stay (use a row) |
 | `filePicker` | a file from the device: `drop` the big target with a dotted border (`.over` while a file is dragged over the page); with `action` it is the window's primary: the label is a 32-px question (24 on a phone) and the words stand on a teal button face, drawn, the box staying the one control; `quiet` a secondary pick | a hidden input with a fake button |
 | `titleTab` | one per window: its name on the top edge in the tone, an on-tone icon, an optional end (a step count); `bar` across the top (a sheet) | tone on icons, frames or text |
 | `pixelTitle` | a live pixel title: 32 (screens), 40 and 64 (wordmark) | big pixel text by font size elsewhere |
@@ -157,7 +157,9 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 - **Density** is global (`:root[data-density]`): a key or gamepad switches to d-pad (36 to 40-px controls, 44-px
   rows, descriptions in the description box), a touch to touch (44-px controls, 64-px rows, descriptions inline;
   the box shows only a result, `is-status`). A mouse never switches; the row it points at has its description in the box.
-- **No key hints.** Screens show no key caps or key lists: the cursor and real controls say what to do.
+- **No key hints.** Screens show no key caps or key lists: the cursor and real controls say what to do. The one
+  exception is a sentence as a toast, to a player who is stuck without a key: the keyboard's in a new game's first
+  minutes (`key-hint.ts`, gone once the key is used), a sign's and the Underground radar's (`ui/index.ts`).
 - **Focus.** One mark per place. A screen's cursor (the ▶ row, the tab fill and underline, an outlined button) is
   the mark; focus that follows the cursor draws no second ring. Any other control gets the 2-px gold ring with a
   2-px offset, never clipped; on a sheet's title bar, an on-tone backing keeps the ring at 3:1. Focus a gamepad
