@@ -1506,6 +1506,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   files are cache-first from the session's build, so a deploy cannot take a running session's chunks away.
   A new version waits (no `skipWaiting`) until the player restarts from a toast or Options › Data. Chunk
   loads retry once, then offer a reload.
+- **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs
+  (`opensinnoh dev` always serves one). A request that never answered held the splash, and a proxy's error page stopped it.
+- **An update says before the restart when it needs a ROM again:** each build's service worker carries its importer
+  versions, the running page asks the waiting one and compares them with the stored imports (`update-roms.ts`).
 - **The demo is for development and tests, not production** (owner): the dev server and the browser-test build have
   it, `pnpm build` does not (no files, no button, `?demo` opens the app as usual), and the production service worker
   deletes a demo an earlier version cached. A demo player's save stays in the browser, unused.

@@ -1,12 +1,14 @@
 /**
  * "Restart to update": a new version of OpenSinnoh has installed and waits (platform.ts). It is offered at the
  * title and on the ROM page, never in the middle of play (the game keeps running the version it started with);
- * in the game Options › Data has the same action. An OpenSinnoh toast on the design system, with one action.
+ * in the game Options › Data has the same action. An OpenSinnoh toast on the design system, with one action. It says
+ * when the new version needs a ROM again (update-roms.ts).
  */
 import { button, h, icon, snapPixels } from '@opensinnoh/ui';
-import { applyUpdate, onUpdateWaiting } from './platform.ts';
+import { applyUpdate, onUpdateWaiting, waitingVersion } from './platform.ts';
 import { S } from './strings/index.ts';
 import { captureError } from './telemetry/index.ts';
+import { findUpdateRoms, updateRoms } from './update-roms.ts';
 
 let waiting = false;
 let playing = false;
@@ -25,7 +27,8 @@ function show(): void {
       });
     },
   });
-  const message = h('span', '', S.update.ready);
+  const roms = updateRoms();
+  const message = h('span', '', roms.length ? `${S.update.ready} ${S.update.needsRom(roms)}` : S.update.ready);
   const slot = h('div', 'update-slot os', h('div', 'os-win os-toast update-toast in', icon('reset'), message, restart));
   slot.id = 'update-toast';
   slot.setAttribute('role', 'status');
@@ -45,8 +48,14 @@ function sync(): void {
 /** Starts watching for a waiting version. */
 export function watchForUpdate(): void {
   onUpdateWaiting(() => {
-    waiting = true;
-    sync();
+    const show = () => {
+      waiting = true;
+      sync();
+    };
+    // Not knowing about the ROM must not hide the update.
+    findUpdateRoms(waitingVersion()!)
+      .catch((e: Error) => console.warn(`could not tell whether the update needs a ROM: ${e.message}`))
+      .then(show, show);
   });
 }
 

@@ -24,9 +24,10 @@ import { CONTRACTS_VERSION } from '@opensinnoh/contracts';
 import { installUi, setUiWords } from '@opensinnoh/ui';
 import { clockOverride, deviceClock } from './clock.ts';
 import { startFlashing } from './flashing.ts';
-import { ADDON_VERSION, HEARTGOLD_VERSION, IMPORTER_VERSION } from './importer.ts';
+import { IMPORTER_VERSION } from './importer.ts';
 import { gameParam, importedScope, storedGame, storeGame, type ImportedGame } from './game-scope.ts';
 import { heartgoldPreview } from './heartgold-preview.ts';
+import { kindOf, outdated } from './import-kind.ts';
 import type { ImportMessage, ImportRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary } from './platform.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
@@ -229,13 +230,6 @@ async function finishImport(meta: ImportMeta, ms: number): Promise<ImportMeta> {
   }
   return meta;
 }
-
-/** What an import is: the add-on, or a base game's (Platinum's metas carry no `base`). */
-const kindOf = (m: ImportMeta): 'addon' | ImportedGame => (m.addon ? 'addon' : (m.base ?? 'platinum'));
-/** The importer version an import of this kind must have. */
-const VERSIONS: Record<'addon' | ImportedGame, string> = { addon: ADDON_VERSION, platinum: IMPORTER_VERSION, heartgold: HEARTGOLD_VERSION };
-/** An import from an older importer (or add-on version): never played again, only removed. */
-const outdated = (m: ImportMeta) => m.importerVersion !== VERSIONS[kindOf(m)];
 
 /**
  * The imports from an older importer, removed once the page is up (deleting 14,600 files held the ROM page for 1.8 s).
@@ -551,7 +545,7 @@ async function start(): Promise<void> {
   }
   let current: ImportMeta | undefined = games.find((g) => g.game === game)?.meta;
   // The follower add-on is Platinum's (docs/research/heartgold-1.md decision 3): HeartGold imports its own art.
-  let addon: ImportMeta | undefined = game === 'heartgold' ? undefined : imports.find((m) => m.addon && m.importerVersion === ADDON_VERSION);
+  let addon: ImportMeta | undefined = game === 'heartgold' ? undefined : imports.find((m) => m.addon && !outdated(m));
   // The stored game's language (an older import's too: its re-import notice speaks it), else the browser's.
   applyLanguage(chooseLanguage(imports.find((m) => !m.addon)?.romSha1, navigator.languages));
   // A stored game: its chunk (three.js and the engine, its own chunk so the ROM page never loads it) downloads while

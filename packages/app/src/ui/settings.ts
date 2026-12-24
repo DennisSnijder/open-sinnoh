@@ -120,7 +120,7 @@ export interface AppSettings {
   /** The browser's install prompt, when it has offered one (platform.ts). */
   install: { available(): boolean; run(): Promise<string> } | null;
   /** A new version waits for the restart (platform.ts). */
-  update: { waiting(): boolean; apply(): Promise<void> } | null;
+  update: { waiting(): boolean; roms(): readonly string[]; apply(): Promise<void> } | null;
 }
 
 export interface SettingsEnv extends AppSettings {
@@ -635,12 +635,12 @@ export const SETTINGS: readonly Setting[] = [
     'update',
     () => S.options.update,
     () => S.options.restart,
-    () => S.options.updateText,
+    (env) => (env.update?.roms().length ? S.options.updateTextRom : S.options.updateText),
     async (env) => {
       await env.update!.apply();
       return S.options.restarting;
     },
-    { group: 'app', available: (env) => !!env.update?.waiting(), confirm: (env) => (env.where === 'game' ? S.options.updateConfirm : null) },
+    { group: 'app', available: (env) => !!env.update?.waiting(), confirm: (env) => (env.where !== 'game' ? null : env.update!.roms().length ? S.options.updateConfirmRom(env.update!.roms()) : S.options.updateConfirm) },
   ),
   action('ownGame', () => S.options.ownGame, () => S.options.romPage, () => S.options.ownGameText, (env) => env.data.demo!.leave(), { group: 'gameData', available: (env) => !!env.data.demo }),
   action('storage', () => S.options.storage, () => S.options.keepData, (env) => env.data.rom!.storage.line(), (env) => env.data.rom!.storage.keep(), { group: 'gameData', available: hasRom }),

@@ -141,6 +141,8 @@ export const EN = {
   update: {
     restart: 'Restart to update',
     ready: 'A new version of OpenSinnoh is ready.',
+    /** The new version's importer changed: the ROM is imported once more after the restart. */
+    needsRom: (games: readonly string[]) => `It needs your ${games.join(' and ')} ROM${games.length > 1 ? 's' : ''} again, so have the file${games.length > 1 ? 's' : ''} ready first. Your save is kept.`,
     failed: (message: string) => `The update could not start: ${message}`,
   },
 
@@ -429,8 +431,10 @@ export const EN = {
     update: 'UPDATE',
     restart: 'RESTART',
     updateText: 'A new version is ready. Restarting\nloads it.',
+    updateTextRom: 'A new version is ready. It needs your ROM\nagain: have the file ready first.',
     restarting: 'Restarting…',
     updateConfirm: 'Restart to update? Progress since your last save is lost.',
+    updateConfirmRom: (games: readonly string[]) => `Restart to update? The new version needs your ${games.join(' and ')} ROM${games.length > 1 ? 's' : ''} again. Progress since your last save is lost.`,
     storage: 'STORAGE',
     keepData: 'KEEP DATA',
     ownGame: 'YOUR GAME',

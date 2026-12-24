@@ -9,13 +9,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { VERSIONS, type ImporterVersions } from '../../packages/app/src/import-kind.ts';
 import { fastOpening, skipSetup } from './intro.ts';
 
 const OUT = join(process.env.OPENSINNOH_TEST_SHARD ? `test-artifacts/shard-${process.env.OPENSINNOH_TEST_SHARD}` : 'test-artifacts', 'browser-build');
 const SW_FILE = join(OUT, 'sw.js');
 let ORIGINAL_SW = '';
 /** The build's own list and id, as the built `sw.js` carries them. */
-let BUILD: { id: string; urls: string[]; demo: { root: string; urls: string[] } };
+let BUILD: { id: string; urls: string[]; demo: { root: string; urls: string[] }; importers: ImporterVersions };
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(({ browserName: _ }, info) => {
@@ -43,10 +44,10 @@ async function controlled(page: Page): Promise<void> {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 }
 
-/** Deploys "a new version": the served sw.js changes by one byte of its build id. */
-function deployNewVersion(): string {
+/** Deploys "a new version": the served sw.js changes by its build id, and by its Platinum importer's version when that is new. */
+function deployNewVersion(platinum = BUILD.importers.platinum): string {
   const next = `${BUILD.id}-next`;
-  writeFileSync(SW_FILE, ORIGINAL_SW.replace(`"id":"${BUILD.id}"`, `"id":"${next}"`));
+  writeFileSync(SW_FILE, ORIGINAL_SW.replace(`"id":"${BUILD.id}"`, `"id":"${next}"`).replace(`"platinum":"${BUILD.importers.platinum}"`, `"platinum":"${platinum}"`));
   return next;
 }
 
@@ -111,6 +112,8 @@ test('a new version waits: it never takes over a running session, and "Restart t
   // Installed and waiting, and offered at the title.
   await expect(page.locator('#update-toast')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('#update-toast')).toContainText('Restart to update');
+  // No import on this device, and the same importer: nothing about a ROM.
+  await expect(page.locator('#update-toast')).not.toContainText('ROM');
   await expect.poll(() => cacheNames(page)).toEqual([`opensinnoh-build-${BUILD.id}`, `opensinnoh-build-${next}`]);
   // It waits: a second later the old worker still runs (no skipWaiting).
   await page.waitForTimeout(1500);
@@ -121,6 +124,25 @@ test('a new version waits: it never takes over a running session, and "Restart t
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
   await expect.poll(() => cacheNames(page)).toEqual([`opensinnoh-build-${next}`]);
   await expect(page.locator('#update-toast')).toHaveCount(0);
+});
+
+test('an update whose importer changed says before the restart that the stored game needs its ROM again', async ({ page }) => {
+  expect(BUILD.importers).toEqual(VERSIONS);
+  await skipSetup(page);
+  await page.goto('/?packs=fixture&title&sw');
+  await controlled(page);
+  await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title');
+  await page.evaluate(async (importerVersion) => {
+    const store = (await new Function('u', 'return import(u)')('/__test/store.js')) as typeof import('../../packages/app/src/store.ts');
+    const db = await store.openDb();
+    await store.putMeta(db, { key: 'stored', romSha1: 'b'.repeat(40), romName: 'Pokémon Platinum Version (USA)', importerVersion, files: 1, bytes: 1, importedAt: new Date(0).toISOString() });
+    db.close();
+  }, VERSIONS.platinum);
+  deployNewVersion('platinum-next');
+  await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration('/'))!.update());
+  const toast = page.locator('#update-toast');
+  await expect(toast).toContainText('It needs your Pokémon Platinum ROM again, so have the file ready first.', { timeout: 20_000 });
+  await page.screenshot({ path: 'test-artifacts/pwa/update-needs-rom.png' });
 });
 
 test('in a game there is no update toast; Options › Data offers the restart, which asks first', async ({ page }) => {
