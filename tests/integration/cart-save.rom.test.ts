@@ -170,12 +170,20 @@ describe.skipIf(!ROM)('a Platinum cartridge save (OPENSINNOH_NDS_ROM)', () => {
     // Every part but the trainer's language, the place and the script's flags and vars, one at a time and then together.
     const parts = Object.entries(PART).filter(([name]) => !['player', 'field', 'varsFlags'].includes(name));
     const ends = [...Object.values(PART), 0xcf18].sort((a, b) => a - b);
-    for (let round = 0; round < parts.length * 2 + 6; round++) {
+    for (let round = 0; round < parts.length * 2 + 60; round++) {
       const w = midGame().player({ language: newGameRecord(game.registries).language ?? 2 });
       const noisy = round < parts.length * 2 ? [parts[round % parts.length]!] : parts;
       for (const [, at] of noisy) for (let i = at; i < ends.find((e) => e > at)! - 8; i++) w.general.u8(i, rng.next() & 0xff);
       if (round >= parts.length * 2) {
         for (let i = 73444; i < 74183; i++) w.storage.u8(i, rng.next() & 0xff);
+        // Whole Pokémon with any numbers in them (species, moves, forms, places met, status), checksums right.
+        const n = (max: number) => rng.next() % (max + 1);
+        for (let i = 0; i < 40; i++) {
+          w.box(i % 18, i % 30, {
+            species: n(520), pid: n(0xffff) * 0x10000 + n(0xffff), exp: n(0xffff) * 64, item: n(600), friendship: n(255), ability: n(255), markings: n(255), language: n(255), form: n(31), egg: n(1) === 1, pokerus: n(255), ball: n(255), ivs: Array.from({ length: 6 }, () => n(31)), evs: Array.from({ length: 6 }, () => n(255)),
+            condition: Array.from({ length: 6 }, () => n(255)), moves: [[n(600), n(255), n(255)]], ribbons: { sinnoh: n(0xffff) * 0x10000 + n(0xffff), hoenn: n(0xffff) * 0x10000, contest: n(0xffff) }, met: { place: n(3100), level: n(127), date: [n(255), n(255), n(255)] }, eggMet: { place: n(3100), date: [n(255), n(255), n(255)] },
+          });
+        }
         w.fame = new Part(0x2ab0);
         for (let i = 0; i < 10924; i++) w.fame.u8(i, rng.next() & 0xff);
       }

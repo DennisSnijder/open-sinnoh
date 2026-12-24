@@ -83,6 +83,9 @@ function statusOf(word: number): StatusCondition {
   return word & 0x40 ? 'paralysis' : 'none';
 }
 
+/** The languages the games were made in (decomp LANGUAGE_*; 6 was never used). */
+const LANGUAGES = [1, 2, 3, 4, 5, 7, 8] as const;
+
 /**
  * Reads a cartridge save into `base`, a new game's state on the same records (its seed and packs stay). Throws
  * `CartSaveError` for a file that cannot be brought over.
@@ -285,6 +288,8 @@ class CartReader {
       const move = this.known(bySharedSource(this.reg.moves, m.move));
       return move ? [{ ...m, move }] : [];
     });
+    const language = LANGUAGES.find((l) => l === raw.language);
+    if (!language) this.drop('unknown');
     const [cool, beauty, cute, smart, tough, sheen] = raw.condition;
     return {
       species,
@@ -295,7 +300,7 @@ class CartReader {
       otId: raw.otId,
       otName: raw.otName,
       otGender: raw.otFemale ? 'female' : 'male',
-      language: raw.language,
+      ...(language ? { language } : {}),
       level,
       exp: raw.exp,
       ivs,
@@ -555,7 +560,7 @@ class CartReader {
       const title = e.u32(0);
       const zone = this.zoneOf(title >>> 19)?.id;
       const date = { year: clamp(title & 127, 99), month: (title >>> 7) & 15, weekday: clamp((title >>> 11) & 7, 6), day: (title >>> 14) & 31 };
-      if (!date.month || !date.day || !zone) continue;
+      if (date.month < 1 || date.month > 12 || !date.day || !zone) continue;
       const events = range(JOURNAL_LOCATION_EVENTS)
         .map((k) => e.u32(4 + k * 4))
         .map((v) => ({ type: v & 63, value: v >>> 16, trainer: (v >>> 6) & 0x3ff }))
