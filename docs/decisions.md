@@ -706,6 +706,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Presentation from the ROM:** the command card is the touch-screen buttons, the target screen and the
   move-learn flow are the decomp's, healthbox digits are the ROM's, and the scene preloads its art (the
   game holds on the cut-in's black screen until it is in; a 5 s watchdog fails loudly).
+- **The encounter cut-ins are the DS's, chosen in the battle and drawn by the app.** `cut-in.ts` picks one from the
+  setup (enc_effects.c) and holds its timing; the view carries only which one and its tick. `cut-ins.ts` draws it from
+  that over the whole view: a place on the DS screen is the same share of the view, pictures keep one whole scale, and
+  the League's two faces stand one above the other in portrait. The camera moves by wrapping the world view the
+  renderer reads, so the renderer knows nothing of battles. The DS's camera goes through the ground at the end of some;
+  ours stops short of its target. Reduce flashing keeps every cut-in to at most three strong flashes a second (but
+  for a spot where a face slides past): it caps the whites, flashes once instead of twice, ends in black instead of
+  white, and leaves out the over-exposure, Mythical's camera jumps, the VS's outlines and the League's burst, light stripes
+  and running banners. With "reduce motion" the field only fades to black, and the Leaders and the League appear in
+  place. A pack without the art keeps the wild cut-ins. The Distortion World keeps its own camera.
 - **Move animations run the ROM's scripts on our animation VM** (SPL particles, OBJ cells, BG fades), one
   DS frame a tick. A script plays only when everything its static walk reaches is implemented; otherwise
   the battle keeps the generic hit and logs it. Choreography is an independent approximation, not a

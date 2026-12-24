@@ -25,6 +25,7 @@ import { plainText } from '@opensinnoh/menus';
 import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
 import { capFlash } from '@opensinnoh/render/flash';
+import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 export const SCENE = { width: 256, height: 192 } as const;
@@ -169,6 +170,8 @@ export class BattleScene {
   healthboxes: { battler: number; x: number; y: number; width: number; height: number; hpDisplay: 'bar' | 'numbers' | 'both' }[] = [];
   /** Move animations' particle textures, tinted and tiled as drawn. */
   private readonly particles = new ParticleTextures((id) => this.sheet(id));
+  /** The encounter cut-ins over the field. */
+  private readonly cutIns = new CutIns({ registries: () => this.deps.registries(), sheet: (id) => this.sheet(id), ns: (path) => this.ns(path), font: () => this.deps.font(), gender: () => this.deps.gender() });
   /** The battlers of the view being drawn (a swapped picture takes its gender and shininess from its battler). */
   private battlers: BattlerView[] = [];
   /** The system asks for less motion: nothing bobs while the player picks a command. */
@@ -178,7 +181,7 @@ export class BattleScene {
 
   constructor(
     readonly canvas: HTMLCanvasElement,
-    private readonly deps: { registries: () => Registries; assets: AssetSource; font: () => LoadedFont; frame: () => number },
+    private readonly deps: { registries: () => Registries; assets: AssetSource; font: () => LoadedFont; frame: () => number; gender: () => 'male' | 'female' },
   ) {
     this.ctx = canvas.getContext('2d')!;
   }
@@ -314,6 +317,7 @@ export class BattleScene {
       ...(view.opening?.textures ?? []).map(sheet),
       ...['enemy', view.kind === 'safari' ? 'safari' : view.topology === 'single' ? 'player_singles' : 'player_doubles', 'parts', 'digits'].map((n) => sheet(this.ns(`ui2d/battle/healthbox/${n}`))),
       sheet(this.ns(messageFrame(this.deps.frame()))),
+      ...(view.transition ? cutInSheets(view.transition.cutIn) : []).map((n) => sheet(this.ns(n))),
       ...['shadows', 'party_gauge', 'substitute'].map((n) => sheet(this.ns(`ui2d/battle/${n}`))),
       ...trainers.flatMap((c) => [sheet(reg.trainerSprites.get(c)?.front), sheet(reg.trainerSprites.get(c)?.back)]),
       ...mons.map((m) => {
@@ -330,6 +334,12 @@ export class BattleScene {
   ready(): boolean {
     if (this.failed) throw this.failed;
     return this.need.every((r) => this.images.get(r));
+  }
+
+  /** The game waits: the cut-in has come to pictures that are not in yet (its own, or at its end the battle's). */
+  waits(t: NonNullable<BattleView['transition']>): boolean {
+    if (this.failed) throw this.failed;
+    return cutInEnded(t) ? !this.ready() : cutInDrawsArt(t) && !this.cutIns.ready(t);
   }
 
   /** The preloaded art not in yet (for the hold watchdog's error). */
@@ -386,7 +396,7 @@ export class BattleScene {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (view.transition) {
       this.opened = false;
-      this.drawTransition(view, field);
+      this.cutIns.draw(ctx, field, view.transition);
       return;
     }
     if (!this.ready()) {
@@ -521,37 +531,6 @@ export class BattleScene {
     ctx.fillRect(x - 2 * d, y - 2 * d, w + 4 * d, h + 4 * d);
     ctx.fillStyle = '#4a5670';
     ctx.fillRect(x - d, y - d, w + 2 * d, h + 2 * d);
-  }
-
-  /**
-   * The wild encounter's cut-in over the field (decomp EncounterEffect_Grass_LowerLevel / HigherLevel): two
-   * master-brightness flashes (to black, or to white when the foe's level is higher than the lead's), then
-   * the screen slice: bands of rows (5 DS px, 2 when higher) shift sideways in alternate directions, a short
-   * shudder out and back, then apart off the screen, leaving black. The DS also pulls the field camera back
-   * and in meanwhile (not done here, nor the water, cave and trainer cut-ins).
-   */
-  private drawTransition(view: BattleView, field: HTMLCanvasElement): void {
-    const t = view.transition!;
-    const { ctx, canvas } = this;
-    const W = canvas.width;
-    const H = canvas.height;
-    const level = (side: BattlerView['side']) => view.battlers.find((b) => b.side === side)?.level ?? 0;
-    const higher = level('enemy') > level('player');
-    if (t.close > 0) {
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, W, H);
-      const dx = sliceOffset(t.close * SLICE.frames, higher) * (W / SCENE.width);
-      const band = (higher ? SLICE.higherRows : SLICE.lowerRows) * (H / SCENE.height);
-      const ky = field.height / H;
-      for (let i = 0; i * band < H; i++) {
-        const y = Math.round(i * band);
-        const h = Math.round((i + 1) * band) - y;
-        // The field's canvas may have fewer pixels than this one (the render scale's cap on phones).
-        ctx.drawImage(field, 0, y * ky, field.width, h * ky, i % 2 ? dx : -dx, y, W, h);
-      }
-    }
-    // Reduce flashing caps the white one (render/flash.ts).
-    if (t.flash > 0) this.layer('source-over', higher ? '#fff' : '#000', higher ? capFlash(t.flash) : t.flash);
   }
 
   private drawBackdrop(view: BattleView): void {
@@ -1278,20 +1257,6 @@ function starParticles(f: number): { x: number; y: number; angle: number; alpha:
     }
     return { x, y: -y, angle: (i / STARS.count + f * STARS.spin[i]!) * 2 * Math.PI, alpha, color };
   });
-}
-
-/** The screen slice (encounter_effect_core.c GRASS_*): DS frames, rows per band, and its two quadratic moves. */
-const SLICE = { frames: 13, lowerRows: 5, higherRows: 2, first: { frames: 7, speed: -12 }, second: { frames: 6, speed: 30, to: 255 } };
-
-/** The slice's sideways offset in DS px, `f` DS frames in (QuadraticInterpolationTaskFX32: x0 + v0·s + a·s²/2, ending at the target). */
-function sliceOffset(f: number, higher: boolean): number {
-  const quad = (s: number, from: number, to: number, speed: number, steps: number) => {
-    const a = (2 * (to - from - speed * steps)) / (steps * steps);
-    return from + speed * s + (a * s * s) / 2;
-  };
-  const rest = higher ? -3 : -2;
-  const { first, second } = SLICE;
-  return Math.floor(f <= first.frames ? quad(f, 0, rest, first.speed, first.frames) : quad(Math.min(f - first.frames, second.frames), rest, second.to, second.speed, second.frames));
 }
 
 const tintCache = new WeakMap<LoadedFont, Map<string, LoadedFont>>();

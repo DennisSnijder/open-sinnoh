@@ -43,6 +43,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   scripts; `PokemonSpriteAnim.frames` with the table's loops written out; the `ui2d/battle/shadows` sheet (small, medium, large).
   An objective step's text may name the rival, as `{var 0}`. `ParticleSystem.archive: 'cut-in'` and the
   sheets `ui2d/cut_in/*` (the encounter cut-ins' art) and `ui2d/battle/substitute` (the doll). `EncounterTable.forms`: the forms wild Unown, Shellos and Gastrodon have in a zone.
+  `BattleView.transition` names the encounter cut-in (`EncounterCutIn`) and its tick, with the trainer's name (`foe`), instead of `flash` and
+  `close`: `packages/battle/src/cut-in.ts` has the timing. `MountFieldRenderer` takes only the world's `view` and `fadeState`.
   Pokémon moving outside battle: `entrance?` in `EvolutionSpriteView` and the capsule Test's `sprite` (for `frame`, `dx`, `dy`),
   `HatchView.mon`, `TradeView.sent`/`received` and `SummaryView.mon`, with its `mirrored`;
   `HallOfFameRecordView.member.picture`; `SpeciesStats.flipSprite?`.

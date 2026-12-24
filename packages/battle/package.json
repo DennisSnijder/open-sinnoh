@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./cut-in": "./src/cut-in.ts",
     "./formulas": "./src/formulas.ts",
     "./particles": "./src/anim/particles.ts",
     "./pokemon-anim": "./src/anim/pokemon-anim.ts"

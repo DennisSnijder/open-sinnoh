@@ -484,7 +484,7 @@ export interface FieldRenderer {
 export type MountFieldRenderer = (
   canvas: HTMLCanvasElement,
   /** `log` takes the renderer's stubs (things it does not draw yet). */
-  deps: { world: World; registries: Registries; state: GameState; assets: AssetSource; log: StubLog },
+  deps: { world: Pick<World, 'view' | 'fadeState'>; registries: Registries; state: GameState; assets: AssetSource; log: StubLog },
 ) => Promise<FieldRenderer>;
 
 /**

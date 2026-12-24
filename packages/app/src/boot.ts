@@ -13,6 +13,7 @@ import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type 
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
 import { drawScriptOverlay, loadFont } from '@opensinnoh/text';
+import { cutInView } from './battle/cut-ins.ts';
 import { drawBlackOut } from './black-out.ts';
 import { createRadarDrawer } from './underground-radar.ts';
 import { loadChunk } from './chunk.ts';
@@ -137,7 +138,9 @@ export async function createSession(
   const drawFly = createFlyDrawer(assets, () => game.registries);
   const drawUgTransition = createUndergroundTransitionDrawer(assets, () => game.registries);
   const drawRadar = createRadarDrawer(assets, () => game.registries);
-  const mount = () => mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets, log: game.log });
+  /** The world the renderer draws: an encounter cut-in moves its camera. */
+  const drawn = (world: typeof game.world) => ({ view: () => cutInView(world.view(), game.battle?.view().transition, game.registries), fadeState: () => world.fadeState() });
+  const mount = () => mountFieldRenderer(canvas, { world: drawn(game.world), registries: game.registries, state: game.state, assets, log: game.log });
   let renderer = await mount();
   let size: [number, number, number, number | undefined] | null = null;
   /** The renderer holds the world and state it was mounted with; both are replaced on reset and load. */

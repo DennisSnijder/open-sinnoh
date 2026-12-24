@@ -33,7 +33,7 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { battlePokerus, bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
+import { battlePokerus, bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
 import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
@@ -56,6 +56,7 @@ import { SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { SCENE_BACK, TerrainFlash } from './controller/terrain-flash.ts';
 import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
+import { chooseCutIn, cutInTicks } from './cut-in.ts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 
 /** The player's trainer class by base (male, female); other namespaces name Platinum's TRAINER_CLASS_PLAYER_*. */
@@ -72,16 +73,6 @@ const ALERT_HOLD = 40;
 const PAY_DAY_MAX = 0xffff;
 /** Decomp TrainerIsGymLeaderE4OrChampion, by either game's class names. */
 const LEADER_CLASS = /^TRAINER_?CLASS_(LEADER|ELITE_FOUR|CHAMPION)(_|$)/;
-/**
- * The wild encounter cut-in (decomp EncounterEffect_Grass_*), one DS frame per tick (its tasks are main-loop
- * SysTasks): two master-brightness flashes (EncounterEffect_FlashTask: a 4-call LinearInterpolationTaskS32
- * 0 → 16, an init frame, 16 → 0, twice, between an init and a finish frame: 22 frames), then the 13-frame
- * screen slice (`close` 0 → 1), then a tick of black; the app draws them (colour and band size by level).
- * 36 ticks in all, as before (the black was padding).
- */
-const TRANSITION_FLASH = [0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0].map((v) => v / 16);
-const TRANSITION_SLICE = 13;
-const TRANSITION_BLACK = 1;
 /** A picture all in one colour (`BattlerView.tint`). */
 const FULL_TINT = 16;
 /** Decomp sEffectsAlwaysShown, but for the substitute's own. */
@@ -265,7 +256,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   levelHp = new Map<SimMon, number>();
   // View state.
-  private transition: BattleView['transition'] = { field: true, flash: 0, close: 0 };
+  private transition: BattleView['transition'];
   private platforms = { enemyDx: 0, playerDx: 0 };
   /** The flash the scene opens with, until it is over. */
   private terrainFlash: TerrainFlash | null;
@@ -532,6 +523,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.entrances = new Entrances(this);
     // decomp PartyGaugeData_New: two enemy trainers' row, and in the Frontier's battles with a partner both sides'.
     this.gauges = new PartyGauges(this, (b) => (b & 1 ? this.twoTrainers : this.format === 'multi' && frontier !== undefined));
+    this.transition = this.cutIn();
     this.script = this.main();
   }
 
@@ -1017,14 +1009,26 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return this.trainer !== null && (this.topology === 'trainer-pair' || this.topology === 'ai-partner');
   }
 
+  private cutIn(): NonNullable<BattleView['transition']> {
+    const { registries: reg } = this.deps;
+    const local = (id: Id) => id.slice(id.indexOf(':') + 1);
+    const cutIn = chooseCutIn({
+      trainerClass: this.trainer && local(this.trainer.class),
+      species: this.trainer ? null : local(this.setup.wild[0]!.species),
+      terrain: this.setup.terrain && local(this.setup.terrain),
+      doubles: this.doubles,
+      frontier: this.frontier !== null,
+      higher: this.enemy.view.level > this.player.view.level,
+      art: reg.ui2d.has(`${nsOf(newGameRecord(reg).id)}:ui2d/cut_in/ball` as Id),
+    });
+    return { cutIn, tick: 0, ...(this.trainer ? { foe: this.trainerName(this.trainer) } : {}) };
+  }
+
   private *intro(): Tick {
-    // The encounter cut-in over the field (see TRANSITION_FLASH).
-    for (const flash of TRANSITION_FLASH) {
-      this.transition = { field: true, flash, close: 0 };
-      yield;
-    }
-    for (let t = 1; t <= TRANSITION_SLICE + TRANSITION_BLACK; t++) {
-      this.transition = { field: true, flash: 0, close: Math.min(1, t / TRANSITION_SLICE) };
+    // The encounter cut-in over the field, a tick a DS frame (cut-in.ts).
+    const { cutIn } = this.transition!;
+    for (let tick = 0; tick < cutInTicks(cutIn); tick++) {
+      this.transition = { ...this.transition!, tick };
       yield;
     }
     // The scene fades in while both sides slide into place: the wild Pokémon, or the trainer.
