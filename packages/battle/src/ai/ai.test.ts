@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { trainerAiOf } from './choose.ts';
-import { AI_BATTLER, AI_HAVE, AI_NOT_HAVE, AI_UNKNOWN, ITEM_AI_CATEGORY, LOAD_TYPE, TYPE } from './constants.ts';
+import { AI_BATTLER, AI_HAVE, AI_NOT_HAVE, AI_UNKNOWN, BATTLE_TYPE, ITEM_AI_CATEGORY, LOAD_TYPE, TYPE } from './constants.ts';
 import { decodeAiScript, OP, OPCODES } from './opcodes.ts';
 import { Asm } from './testing/asm.ts';
 import { fakeDex, fakeView, mon, partyMon, scriptedRng, type FakeOptions } from './testing/fake.ts';
@@ -165,6 +165,21 @@ describe('move scoring', () => {
     expect(choose(0b1101, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1])).toEqual({ kind: 'move', slot: 1, target: 0 });
     expect(choose(0b1101, [], 2)).toEqual({ kind: 'move', slot: 1, target: 0 });
     expect(choose(0b1111, [])).toEqual({ kind: 'move', slot: 0, target: 0 });
+  });
+
+  it('a refused move that scores highest on every pass does not hold the battle up: a usable one goes', () => {
+    // Slot 0 is invalid, but the script lifts it to 5; slot 1's 100 + 30 wraps to 0. No draw changes that.
+    const script = new Asm().flag(BASIC, 'a').label('a').op('IfMoveEqualTo', 1, 'up').op('AddToMoveScore', 30).op('PopOrEnd').label('up').op('AddToMoveScore', 5).op('PopOrEnd').build();
+    const dex = fakeDex(script, { 1: {}, 2: {} });
+    for (const battleType of [BATTLE_TYPE.TRAINER, BATTLE_TYPE.TRAINER | BATTLE_TYPE.DOUBLES]) {
+      const view = fakeView({ dex, battleType, battlers: [mon(), mon({ moves: [1, 2, 0, 0] }), mon(), mon()] });
+      view.invalidMoves = (battler) => (battler === 1 ? 0b1101 : 0);
+      let draws = 0;
+      const rng = { next: () => { if (++draws > 100_000) throw new Error('asked without end'); return draws; } };
+      const { action } = trainerAiOf(dex).chooseMove(view, { battler: 1, ai: 1 }, rng);
+      expect(action).toMatchObject({ kind: 'move', slot: 1 });
+      expect([0, 2]).toContain((action as { target: number }).target);
+    }
   });
 
   it('FlagMoveDamageScore marks the highest-damage move, with or without the damage rolls', () => {
