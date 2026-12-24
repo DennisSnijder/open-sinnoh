@@ -99,7 +99,7 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
   let vblank: (() => boolean)[] = [];
   let main: (() => boolean)[] = [];
   const member = { x: 0, frame: null as { x: number; y: number } | null, rows: [] as SceneLine[], textOffset: 0, shown: false };
-  const group = { playerY: 232, frame: { left: 88, right: 168, top: -144 }, lines: [] as SceneLine[], party: [] as { x: number; y: number }[], partyShown: 0, confetti: false, shown: false };
+  const group = { playerY: 232, frame: { left: 88, right: 168, top: -144 }, lines: [] as SceneLine[], party: [] as { x: number; y: number }[], partyShown: 0, confetti: null as number | null, shown: false };
   let wipe: { top: number; bottom: number } | null = null;
   const tasksBusy = () => vblank.length > 0 || main.length > 0;
   const run = (list: (() => boolean)[], n: number) => {
@@ -138,6 +138,7 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
 
   const step = (): Step => {
     tick++;
+    if (group.confetti !== null) group.confetti++;
     vblank = run(vblank, 2);
     main = run(main, 1);
     switch (phase) {
@@ -224,7 +225,7 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
         } else if (state === 6) {
           if (!main.length) [delay, state] = [20, 7];
         } else if (state === 7) {
-          group.confetti = true;
+          group.confetti = 0;
           state = 8;
         }
         return;

@@ -13,13 +13,9 @@ import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { SEEDS } from '../soak.ts';
 
-const DAY = ['clock:daily-events'];
-/** The stand-ins each replay meets (on every seed): the clock's other daily events. */
+/** The stand-ins a replay meets (on every seed). */
 const STUBS: Record<string, string[]> = {
-  'sys-sphere-growth': DAY,
-  'sys-underground-vendor': DAY,
-  'sys-underground-treasure': DAY,
-  'sys-underground-base': [...DAY, 'journal:secret-base'],
+  'sys-underground-base': ['journal:secret-base'],
 };
 
 export function undergroundReplay(file: string): void {

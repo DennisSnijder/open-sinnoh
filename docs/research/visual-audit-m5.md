@@ -62,7 +62,8 @@ Ranking combines visibility and scope; “source-confirmed” does not mean meas
    override needs a contract decision, and upper/lower lift views need numeric regressions. Do not
    change the shared camera preset for unrelated maps.
 
-5. **P2 — Distortion World surf mount does not follow the cascade orbit. Open; observed and source-confirmed.**
+5. **P2 — Distortion World surf mount does not follow the cascade orbit. Done (`packages/world/src/distortion/surf.ts`).**
+   What was found then:
    The reference video at **1:42** shows the player and mount travelling sideways together on the
    waterfall. Our cascade controller implements the traversal and avatar rotation, but the mount's
    special displacement/orbit remains unimplemented (see `distortion-world.md` and STATUS).
@@ -74,7 +75,8 @@ Ranking combines visibility and scope; “source-confirmed” does not mean meas
    different protagonist and is not synchronized to these exact ticks; a global sprite-roll sign
    change is not justified from those frames. The upward return ride remains unmeasured.
 
-6. **P2 — Giratina's field arrival lacks its palette brightening. Open; source-confirmed.**
+6. **P2 — Giratina's field arrival lacks its palette brightening. Done (`packages/world/src/distortion/events.ts`).**
+   What was found then:
    `packages/world/src/distortion/events.ts` times the arrival/sky darkening, but explicitly leaves the
    sprite tint undrawn. Reference: overlay 9 Giratina arrival event; see `distortion-world.md`.
    This is the **field** arrival, distinct from the battle's implemented shaded vertical entrance.
@@ -88,7 +90,8 @@ Ranking combines visibility and scope; “source-confirmed” does not mean meas
    Import the native sprite/animation resources before tuning by eye. Check ordinary snow and the
    diamond-dust date separately; do not bake March's weather into all Snowpoint visits.
 
-8. **P2 — Hall of Fame presentation still substitutes effects. Open; observed and source-confirmed.**
+8. **P2 — Hall of Fame presentation still substitutes effects. Spotlights and confetti done (`hof-spotlights.ts`, `hof-confetti.ts`).**
+   What was found then:
    The record screen has the member/group staging and text, but no native spotlights; confetti is a
    deterministic set of coloured rectangles (`packages/app/src/ui/hall-of-fame.ts`). Reference:
    `src/cutscenes/hall_of_fame.c` spotlight/confetti tasks; detailed timing research in
