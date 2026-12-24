@@ -58,8 +58,8 @@ import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERCLASS_PKMN_TRAINER_ETHAN', 'TRAINERCLASS_PKMN_TRAINER_LYRA'] };
 /**
  * Ticks a printed message stays before the next (A, B, X, Y or a tap ends it: `waitButtonAB`). Shortened: the
- * battle scripts wait WaitButtonABTime 30 after most messages, 15 or 60 after some, and not at all after
- * "X used Y!"; per-message waits are not ported.
+ * battle scripts wait WaitButtonABTime 30 after most messages, 15 or 60 after some; per-message waits are not
+ * ported, but for "X used Y!", which its animation follows at once.
  */
 const MESSAGE_HOLD = 20;
 /** Ticks a refused move's message stays before the move list comes back (decomp Task_WaitForAlertMessagePrint: 40 frames, no button ends it). */
@@ -2788,8 +2788,20 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.printStep();
       yield;
     }
-    // The wait after a message: a shortened WaitButtonABTime (see MESSAGE_HOLD).
-    yield* this.waitButtonAB(MESSAGE_HOLD);
+    yield* this.hold();
+  }
+
+  /** The wait after a message: a shortened WaitButtonABTime (see MESSAGE_HOLD). */
+  hold(): Tick {
+    return this.waitButtonAB(MESSAGE_HOLD);
+  }
+
+  *print(message: string): Tick {
+    this.startMessage(message);
+    while (!this.printer!.done) {
+      this.printStep();
+      yield;
+    }
   }
 
   /**

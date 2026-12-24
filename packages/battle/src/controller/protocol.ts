@@ -204,12 +204,17 @@ export class ProtocolPlayback {
           if (b === 'OpenSinnoh Pass') break;
           this.updatePowerMul(a, b);
           const user = this.sideOf(a);
-          yield* this.say(this.text.moveUsed(this.host.data.packMove(b), this.host.who(user), user.view.name));
+          yield* this.host.print(this.text.moveUsed(this.host.data.packMove(b), this.host.who(user), user.view.name));
           const at = i;
           // A spread move's first targets it does nothing to are told before its animation, which plays at the first hit.
           // So is Magnitude's number.
-          while (lines[i + 1] && (isBlocked(lines[i + 1]!) || lines[i + 1]![3] === 'move: Magnitude')) yield* this.blockedLine(lines[++i]!);
-          yield* this.moveAnimation(lines, at, user);
+          while (lines[i + 1] && (isBlocked(lines[i + 1]!) || lines[i + 1]![3] === 'move: Magnitude')) {
+            if (i === at) yield* this.host.hold();
+            yield* this.blockedLine(lines[++i]!);
+          }
+          // The animation follows "X used Y!" at once (decomp subscript_attack_message_and_animation); without one it is held.
+          const animated = yield* this.moveAnimation(lines, at, user);
+          if (!animated && i === at) yield* this.host.hold();
           break;
         }
         case '-damage':
@@ -1070,20 +1075,21 @@ export class ProtocolPlayback {
    * (effect chance 0) and its attack turn (1, decomp subscript_charge_move_cleanup). A multi-hit move plays
    * it again before each later hit (`hitAnims`).
    */
-  private *moveAnimation(lines: string[][], at: number, user: Side): Tick {
+  /** True when it played. */
+  private *moveAnimation(lines: string[][], at: number, user: Side): Generator<void, boolean, void> {
     const line = lines[at]!;
     const move = this.host.data.packMove(line[3] ?? '').id;
     const targetIdent = line[4] ?? '';
     const rest: string[][] = [];
     for (let k = at + 1; k < lines.length && !ENDS.has(lines[k]![1]!); k++) rest.push(lines[k]!);
     const prepares = rest.some((l) => l[1] === '-prepare');
-    if (line.includes('[still]') && !prepares) return;
-    if (line.some((x) => x.startsWith('[miss]') || x === '[notarget]')) return;
+    if (line.includes('[still]') && !prepares) return false;
+    if (line.some((x) => x.startsWith('[miss]') || x === '[notarget]')) return false;
     const nothing = (l: string[]) => isBlocked(l) || l[1] === '-fail' || l[1] === '-notarget';
     const spared = new Set(rest.filter(nothing).map(targetOf));
     // A spread move that reaches one of its targets still plays, at that one.
     const reached = spared.size ? rest.find((l) => (l[1] === '-damage' || l[1]!.endsWith('boost') || l[1] === '-start' || l[1] === '-status') && l[2] !== line[2] && !spared.has(l[2]!)) : null;
-    if (spared.size && (!reached || !line.some((x) => x.startsWith('[spread]')))) return;
+    if (spared.size && (!reached || !line.some((x) => x.startsWith('[spread]')))) return false;
     // The defender: the move's (first) target; a spread move's animation reaches the defender's partner itself
     // (decomp: one animation, BATTLER_ROLE_DEFENDER_PARTNER). A move at the user's ally is friendly fire.
     const target = reached ? this.sideOf(reached[2]!) : targetIdent ? this.sideOf(targetIdent) : this.opposite(user);
@@ -1096,6 +1102,7 @@ export class ProtocolPlayback {
     const magnitude = rest.find((l) => l[1] === '-activate' && l[3] === 'move: Magnitude');
     const power = magnitude ? [10, 30, 50, 70, 90, 110, 150][Number(magnitude[4]) - 4] : undefined;
     yield* this.host.animate(moveAnimation(this.host.deps.registries, move), move, user, target, effectChance, power);
+    return this.host.deps.options?.scene !== false;
   }
 
   /** A common animation on one battler (decomp PlayBattleAnimation: the battler is the animation's attacker). */

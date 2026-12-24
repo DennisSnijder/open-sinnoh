@@ -44,6 +44,10 @@ export interface BattleHost {
   activeSim(team: Team): SimMon;
   /** Prints the message and holds it. */
   say(message: string): Tick;
+  /** Prints the message; the next thing follows it at once. */
+  print(message: string): Tick;
+  /** The wait after a message. */
+  hold(): Tick;
   /** The victory music, once. */
   victory(): void;
 }
