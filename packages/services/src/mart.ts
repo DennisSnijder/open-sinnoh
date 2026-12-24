@@ -33,6 +33,9 @@ export function maxBuy(state: GameState, registries: Registries, id: Id): number
   return Math.min(MAX_TRANSACTION, Math.floor(state.money / price));
 }
 
+/** Decomp RECORD_UNK_050: the Premier Balls given with ten Poké Balls. */
+const RECORD_PREMIER_BALLS = 50;
+
 export type BuyResult = { ok: true; premierBall: boolean } | { ok: false; reason: 'money' | 'room' };
 
 /**
@@ -49,9 +52,12 @@ export function buy(state: GameState, registries: Registries, id: Id, count: num
   state.money = Math.max(0, state.money - total);
   countPurchase(state, registries, countVar);
   const game = newGameRecord(registries);
-  // HeartGold's base has no record tables yet: no records are kept there (menus evolution.ts logs it).
-  if (game.gameRecords) addToGameRecord(state, registries, RECORD_MONEY_SPENT, total);
   const premierBall = !!game.premierBall && id === game.pokeBall && count >= PREMIER_BALL_MIN && giveItem(state, registries, game.premierBall, 1);
+  // HeartGold's base has no record tables yet: no records are kept there (menus evolution.ts logs it).
+  if (game.gameRecords) {
+    addToGameRecord(state, registries, RECORD_MONEY_SPENT, total);
+    if (premierBall) addToGameRecord(state, registries, RECORD_PREMIER_BALLS, 1);
+  }
   return { ok: true, premierBall };
 }
 

@@ -10,8 +10,10 @@ import { scoped, type GameScope } from '../game-scope.ts';
 const SEEN = 'lantern-nds:intro-seen'; // pre-rename name, kept: players' stored data uses it
 const ON = 'lantern-nds:intro-skip'; // pre-rename name, kept: players' stored data uses it
 
+/** This game's intro was finished on this device before. */
+export const introSeen = (scope: GameScope): boolean => readStored(scoped(SEEN, scope)) === '1';
 /** The skip question is asked: the intro was finished here before, and the option is on. */
-export const offerIntroSkip = (scope: GameScope): boolean => readStored(scoped(SEEN, scope)) === '1' && introSkipOn();
+export const offerIntroSkip = (scope: GameScope): boolean => introSeen(scope) && introSkipOn();
 export const introSkipOn = (): boolean => readStored(ON) !== 'off';
 /** Returns the storage error, or null. */
 export const setIntroSkip = (on: boolean): string | null => store(ON, on ? 'on' : 'off');

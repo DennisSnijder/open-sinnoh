@@ -929,6 +929,7 @@ describe('trainer card', () => {
     tap(app, 'yes');
     expect(v().signing).toBeNull();
     expect(s.signature).not.toBeNull();
+    expect(s.records.counts['114']).toBe(1); // RECORD_TIMES_SIGNED_TRAINER_CARD
     expect(s.records.score).toBe(5); // SIGNED_TRAINER_CARD (4) scores 5 in the fixture
     // B while signing cancels without saving.
     tap(app, 'sign');

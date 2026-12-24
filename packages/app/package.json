@@ -6,6 +6,7 @@
   "dependencies": {
     "@opensinnoh/audio": "workspace:*",
     "@opensinnoh/battle": "workspace:*",
+    "@opensinnoh/cart-save": "workspace:*",
     "@opensinnoh/contracts": "workspace:*",
     "@opensinnoh/core": "workspace:*",
     "@opensinnoh/game": "workspace:*",

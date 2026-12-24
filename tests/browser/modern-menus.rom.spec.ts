@@ -146,6 +146,35 @@ test('the bag: ROM item icons, pockets, the description', async () => {
   expect(errors).toEqual([]);
 });
 
+test('CHECK TAG opens a Modern berry tag over the Modern bag', async () => {
+  await page.evaluate(() => window.openSinnohApp!.game.state.bag.berries!.unshift({ item: 'platinum:ITEM_CHERI_BERRY' as Id, count: 1 }));
+  await entry('bag');
+  const bag = page.locator('[data-screen="bag"]');
+  await tap(bag.locator('.os-rail [role="tab"]').nth(4));
+  await tap(bag.locator('.mm-bagrow').first());
+  await tap(bag.locator('.mm-prompt .os-item').filter({ hasText: romText('Bag_Text_CheckTag') }));
+  const tag = page.locator('[data-screen="berry-tag"]');
+  await expect(tag).toHaveClass(/mm-tag/);
+  await expect(tag.locator('.mm-name')).toContainText('01');
+  await expect(tag.locator('.mm-pic canvas')).toBeVisible();
+  await expect(tag.locator('.mm-flavors .lab')).toHaveCount(5);
+  await expect(tag.locator('[data-tap="up"]')).toHaveAttribute('aria-disabled', 'true');
+  await tap(tag.locator('[data-tap="down"]'));
+  await expect(tag.locator('.mm-name')).toContainText('07');
+  // The flavours' names stand around the graph, inside the window.
+  const out = await tag.locator('.mm-tagchart').evaluate((e) => {
+    const box = e.getBoundingClientRect();
+    return [...e.querySelectorAll('.lab')].filter((l) => { const r = l.getBoundingClientRect(); return r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom; }).map((l) => l.textContent);
+  });
+  expect(out).toEqual([]);
+  await shot('berry-tag');
+  await tap(tag.locator('[data-tap="back"]'));
+  await expect(bag).toBeVisible();
+  await closeAll();
+  await page.evaluate(() => window.openSinnohApp!.game.state.bag.berries!.shift());
+  expect(errors).toEqual([]);
+});
+
 test('Mail: a letter marks its holder, its MAIL menu reads and takes it, and the bag has CHECK', async () => {
   // A letter the player wrote (services newMail), held by the first Pokémon; one more in the Mail pocket.
   await page.evaluate(() => {

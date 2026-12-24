@@ -14,6 +14,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
+import { midGame } from '../fixtures/cart-save.ts';
 import { fakeImports, fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
@@ -292,7 +293,7 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
   const stored = await slot(page);
   expect(stored).not.toBeNull();
 
-  // Each file that cannot be used: its reason in the description window, the stored save as it was.
+  // Each file that cannot be used: its reason on a sheet, the stored save as it was.
   const cases: [string, string, string][] = [
     ['notes.json', 'These are just my notes, not a save.', 'not an OpenSinnoh save'],
     ['other.json', JSON.stringify({ hello: 'world' }), 'not an OpenSinnoh save'],
@@ -304,8 +305,17 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
   await toData(page);
   for (const [name, text, message] of cases) {
     await importSave(page, write(name, text));
-    await expect(board(page).locator('.options-desc'), name).toContainText(message);
+    await expect(board(page).locator('.options-sheet-text'), name).toContainText(message);
     expect(await slot(page), name).toBe(stored);
+    await board(page).locator('.options-sheet-action').click();
+  }
+  // A cartridge save (told by its bytes, whatever its name) goes on in Platinum only; this game is the fixture.
+  for (const [name, bytes, message] of [['mine.json', midGame().file(), 'needs Pokémon Platinum'], ['mine.sav', new Uint8Array(100), 'needs Pokémon Platinum']] as const) {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), board(page).locator('[data-setting="importSave"] .options-value').click()]);
+    await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+    await expect(board(page).locator('.options-sheet-text'), name).toContainText(message);
+    expect(await slot(page), name).toBe(stored);
+    await board(page).locator('.options-sheet-action').click();
   }
   await expect(board(page)).toBeVisible();
 });

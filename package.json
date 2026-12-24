@@ -53,6 +53,7 @@
     "@eslint/js": "^10.0.1",
     "@opensinnoh/audio": "workspace:*",
     "@opensinnoh/battle": "workspace:*",
+    "@opensinnoh/cart-save": "workspace:*",
     "@opensinnoh/cli": "workspace:*",
     "@opensinnoh/contracts": "workspace:*",
     "@opensinnoh/core": "workspace:*",
