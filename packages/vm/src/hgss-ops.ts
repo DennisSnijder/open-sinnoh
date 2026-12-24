@@ -3,7 +3,7 @@
  * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
  * file and function are named per op. Shared ops run Platinum's handlers by name.
  */
-import { baseNs, dexOf, giveItem, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
+import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, isMail, npcTrade, scoreCatch } from '@opensinnoh/services';
@@ -44,6 +44,8 @@ const KENYA_LETTER = [
   [[450, 15], [442, 82]], // ADVENTURE was fun, wasn't it?
   [[446, 1], [412, 41]], // ZUBAT was the one thing I wanted to avoid...
 ] as const;
+/** BATTLE_OUTCOME_WIN and BATTLE_OUTCOME_MON_CAUGHT. */
+const STATIC_WON: ReadonlySet<number> = new Set([1, 4]);
 /** MON_DATA_COOL … MON_DATA_TOUGH, in order. */
 const CONTEST_VALUES = ['cool', 'beauty', 'cute', 'smart', 'tough', 'sheen'] as const;
 /** DIR_*. */
@@ -349,9 +351,16 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       party.push(egg);
       return 'continue';
     },
-    // ScrCmd_ExtinguishEcruteakGymCandle: only in Ecruteak's gym (its gymmick); anywhere else it does nothing but wait a frame.
-    extinguish_ecruteak_gym_candle: () => 'yield',
-    // ScrCmd_BindEcruteakGymCandleToTrainerSprite / Unbind…: the approaching trainer's candle, in Ecruteak's gym only.
+    // Ecruteak's Gym (gymmick/ecruteak.c). ScrCmd_ExtinguishEcruteakGymCandle: the candle of the trainer spoken to (1) or of
+    // the one who walked up (0) goes out; anywhere else it does nothing but wait a frame.
+    ecruteak_gym_init: () => (r.field.initMapFeatures('ecruteak-gym'), 'continue'),
+    extinguish_ecruteak_gym_candle: (t, c, a) => {
+      const localId = r.int(a[0]) ? t.lastTalked : t.trainer?.localIds[0];
+      if (localId === undefined) throw new Error('extinguish_ecruteak_gym_candle: no trainer');
+      r.field.extinguishEcruteakGymCandle(localId);
+      return r.pause(c, () => r.field.ecruteakGymCandleDone());
+    },
+    // ScrCmd_BindEcruteakGymCandleToTrainerSprite / Unbind…: the walking trainer's candle goes with her. Ours always does.
     bind_ecruteak_gym_candle_to_trainer_sprite: () => 'continue',
     unbind_ecruteak_gym_candle_from_trainer_sprite: () => 'continue',
     // scrcmd_c.c ScrCmd_729 (FollowMon_IsActive): whether the following Pokémon is a map object the script moves. Ours is
@@ -389,11 +398,23 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         return tick >= times * ticks;
       });
     },
-    // ScrCmd_WildBattle (species, level, shiny).
+    // ScrCmd_WildBattle (species, level, shiny). An expansion's level bands raise it as they do its wild Pokémon.
     wild_battle: (t, c, a) => {
       const shiny = r.int(a[2]) !== 0;
-      return scriptBattle(r, t, c, { kind: 'static', trainers: [], wild: [{ species: r.record(t, a[0], 'species'), level: r.val(t, a[1]), ...(shiny ? { shiny } : {}) }] });
+      const level = levelledWild(r.registries, r.state.badges, r.game.ns, r.val(t, a[1]));
+      return scriptBattle(r, t, c, { kind: 'static', trainers: [], wild: [{ species: r.record(t, a[0], 'species'), level, ...(shiny ? { shiny } : {}) }] });
     },
+    // ScrCmd_GetStaticEncounterOutcome: BATTLE_OUTCOME_*, Platinum's numbers. ScrCmd_StaticWildWonOrCaughtCheck: 1 for either.
+    get_static_encounter_outcome: (t, c, a) => h('get_battle_result')(t, c, a),
+    static_wild_won_or_caught_check: (t, c, a) => {
+      const dest = r.ref(a[0], 'var');
+      h('get_battle_result')(t, c, a);
+      r.setVar(t, dest, STATIC_WON.has(r.getVar(t, dest)) ? 1 : 0);
+      return 'yield';
+    },
+    // ScrCmd_CreateRoamer (ROAMER_RAIKOU 0, ROAMER_ENTEI 1) and ScrCmd_GiveRibbon (slot, ribbon).
+    create_roamer: (t, c, a) => h('activate_roaming_pokemon')(t, c, a),
+    give_ribbon: (t, c, a) => h('set_party_mon_ribbon')(t, c, a),
     // ScrCmd_FollowerPokeIsEventTrigger: a Mystery Gift Pokémon that wakes a legend (the Pikachu-coloured Pichu, Celebi). None were given out here.
     follower_poke_is_event_trigger: (t, _c, a) => (r.setVar(t, r.ref(a[2], 'var'), 0), 'continue'),
     // --- the Headbutt tutor in Ilex Forest (scrcmd_move_tutor.c) ---
@@ -419,6 +440,11 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       if (!move) throw new Error(`reset_party_mon_move_slot_unused: no move ${r.val(t, a[2])}`);
       setMoveSlot(dexOf(r.registries), mon, r.val(t, a[1]), move);
       return 'continue';
+    },
+    // scrcmd_party.c ScrCmd_GiveMon (species, level, held item, form, ability, var): Platinum's give_pokemon with the last three new.
+    give_mon: (t, c, a) => {
+      if (r.val(t, a[3]) || r.val(t, a[4])) throw new Error(`give_mon: a form or an ability of its own (${r.val(t, a[3])}, ${r.val(t, a[4])}) is not supported`);
+      return h('give_pokemon')(t, c, [a[0]!, a[1]!, a[2]!, a[5]!]);
     },
     // --- Goldenrod (docs/research/johto-expansion.md J5) ---
     // scrcmd_c.c ScrCmd_NicknameInput: the naming screen for a party Pokémon. 255 is the Bug-Catching Contest's.
@@ -462,6 +488,8 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // ScrCmd_596: whether the following Pokémon is one the scene moves (as hg_cmd_729); 606 readies it for that.
     hg_cmd_596: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), 0), 'continue'),
     hg_cmd_606: () => 'continue',
+    // ScrCmd_607: the following Pokémon goes back into its ball before a warp. Ours comes along by itself.
+    hg_cmd_607: () => 'continue',
     // --- the Pokémon lent to the player (npc_trade.c), the Spearow with a letter for a man on Route 31 ---
     // ScrCmd_GiveLoanMon (trade, level, map): the trade's Pokémon joins the party at that level; Kenya carries the letter.
     give_loan_mon: (_t, _c, a) => {

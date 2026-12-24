@@ -1,5 +1,5 @@
-import { bySource, calcStats, Prng, randomIvs, randomPid, type Id } from '@opensinnoh/core';
-import { baseNs, dexOf, ROAMING_ROUTES, ROAMING_SLOTS, type BattleOutcome, type BattleResult, type GameState, type Registries, type Roamer, type WildSpec } from '@opensinnoh/contracts';
+import { bySource, calcStats, nsOf, Prng, randomIvs, randomPid, type Id } from '@opensinnoh/core';
+import { baseNs, dexOf, JOHTO_ROAMING_ROUTES, JOHTO_ROAMING_SLOTS, levelledWild, ROAMING_ROUTES, type BattleOutcome, type BattleResult, type GameState, type Registries, type Roamer, type WildSpec } from '@opensinnoh/contracts';
 
 /**
  * The roaming Pokémon (decomp src/roaming_pokemon.c, special_encounter.c, overlay006/roamer_after_battle.c and the
@@ -8,6 +8,10 @@ import { baseNs, dexOf, ROAMING_ROUTES, ROAMING_SLOTS, type BattleOutcome, type 
  * randomness. The Pokétch's Marking Map shows them (menus poketch/field.ts). Not here: the TV mentions them (no TV
  * yet). CONTINUE scatters them (`roamersOnContinue`, RoamingPokemon_RandomizeAllLocations), from the title's CONTINUE
  * only (a plain load, as in replays' round trips, does not), and so do Fly and Teleport (mapchange.ts onFlyOrTeleport).
+ *
+ * Johto (the `hgss` add-on; pokeheartgold src/field_roamer.c, the same code over its own routes) has its own two, in
+ * `GameState.roamers.johto`. A region's roamers move, and are met, only while the player is in that region: the ones of
+ * the other rest, as they do when the add-on is off.
  */
 
 /**
@@ -21,24 +25,49 @@ const NEARBY: readonly number[][] = [
   [17, 18], [5], [5],
 ];
 
-/** Decomp RoamingPokemon_ActivateSlot: each ROAMING_SLOT_*'s species and level. */
-const SLOT_SPECIES: readonly [species: string, level: number][] = [
-  ['SPECIES_MESPRIT', 50],
-  ['SPECIES_CRESSELIA', 50],
-  ['SPECIES_DARKRAI', 40],
-  ['SPECIES_MOLTRES', 60],
-  ['SPECIES_ZAPDOS', 60],
-  ['SPECIES_ARTICUNO', 60],
+/** pokeheartgold sRoamerAdjacencyTable's Johto rows, by JOHTO_ROAMING_ROUTES index. */
+const NEARBY_JOHTO: readonly number[][] = [
+  [1, 15], [0, 2], [1, 3, 7], [2, 4, 7], [3, 5], [4, 6], [5, 7], [2, 3, 8], [7, 9, 11], [8, 10, 11], [9],
+  [8, 9, 12, 13], [11, 13], [11, 12, 15], [13, 15], [0, 14],
 ];
 
-/** Decomp SystemVars_SetRoamingSpeciesState's vars by species (Darkrai has none), and the ROAMER_STATE_* values. */
-const STATE_VARS: Record<string, number> = {
-  SPECIES_CRESSELIA: 0x4058, // VAR_ROAMING_CRESSELIA_STATE
-  SPECIES_MESPRIT: 0x4059, // VAR_ROAMING_MESPRIT_STATE
-  SPECIES_MOLTRES: 0x405e, // VAR_ROAMING_MOLTRES_STATE
-  SPECIES_ZAPDOS: 0x405f, // VAR_ROAMING_ZAPDOS_STATE
-  SPECIES_ARTICUNO: 0x4060, // VAR_ROAMING_ARTICUNO_STATE
+interface Region {
+  /** The game of its flags and vars; null: the base game. */
+  ns: string | null;
+  /** The routes' map names, and per route the ones near it. */
+  routes: readonly string[];
+  nearby: readonly number[][];
+  /** Each slot's species, level and state var (decomp SystemVars_SetRoamingSpeciesState; Darkrai has none). */
+  slots: readonly { species: string; level: number; stateVar?: number }[];
+}
+
+/** Decomp RoamingPokemon_ActivateSlot: the ROAMING_SLOT_*s. */
+const SINNOH: Region = {
+  ns: null,
+  routes: ROAMING_ROUTES,
+  nearby: NEARBY,
+  slots: [
+    { species: 'SPECIES_MESPRIT', level: 50, stateVar: 0x4059 },
+    { species: 'SPECIES_CRESSELIA', level: 50, stateVar: 0x4058 },
+    { species: 'SPECIES_DARKRAI', level: 40 },
+    { species: 'SPECIES_MOLTRES', level: 60, stateVar: 0x405e },
+    { species: 'SPECIES_ZAPDOS', level: 60, stateVar: 0x405f },
+    { species: 'SPECIES_ARTICUNO', level: 60, stateVar: 0x4060 },
+  ],
 };
+/** Save_CreateRoamerByID's Johto slots, VAR_ROAMER_RAIKOU_STATUS and VAR_ROAMER_ENTEI_STATUS. */
+const JOHTO: Region = {
+  ns: 'hgss',
+  routes: JOHTO_ROAMING_ROUTES,
+  nearby: NEARBY_JOHTO,
+  slots: [
+    { species: 'SPECIES_RAIKOU', level: 40, stateVar: 0x4045 },
+    { species: 'SPECIES_ENTEI', level: 40, stateVar: 0x4046 },
+  ],
+};
+const regionOf = (zone: Id): Region => (nsOf(zone) === JOHTO.ns ? JOHTO : SINNOH);
+
+/** Decomp ROAMER_STATE_*, the state vars' values. */
 const ROAMER_STATE_CAPTURED = 1;
 const ROAMER_STATE_DEFEATED = 2;
 /** Decomp FLAG_SAFARI_GAME_ACTIVE: roamers stay put on map changes inside the Great Marsh. */
@@ -47,12 +76,13 @@ const FLAG_SAFARI_GAME_ACTIVE = 2407;
 const local = (id: Id) => id.slice(id.indexOf(':') + 1);
 
 const routeCache = new WeakMap<Registries['zones'], Id[]>();
-/** The route list's zones (by decomp map header name); a pack without one of them has no roamers. */
-function routeZones(reg: Registries): Id[] {
+/** The region's route zones. Sinnoh's by map header name (a pack without one of them has no roamers); Johto's by id, since the add-on leaves out the ones it does not open yet. */
+function routeZones(reg: Registries, region: Region): Id[] {
+  if (region.ns) return region.routes.map((name) => `${region.ns}:${name}` as Id);
   let zones = routeCache.get(reg.zones);
   if (!zones) {
     const byName = new Map([...reg.zones.keys()].map((id) => [local(id), id]));
-    zones = ROAMING_ROUTES.map((name) => {
+    zones = region.routes.map((name) => {
       const id = byName.get(name);
       if (!id) throw new Error(`roamers: no zone ${name} (the roaming route list)`);
       return id;
@@ -60,6 +90,12 @@ function routeZones(reg: Registries): Id[] {
     routeCache.set(reg.zones, zones);
   }
   return zones;
+}
+
+/** The region's saved slots and route indexes; Johto's before the beasts' release are empty. */
+function roamersOf(state: GameState, region: Region): Pick<GameState['roamers'], 'slots' | 'routes'> {
+  if (region === SINNOH) return state.roamers;
+  return state.roamers.johto ?? { slots: Array.from({ length: JOHTO_ROAMING_SLOTS }, () => null), routes: Array.from({ length: JOHTO_ROAMING_SLOTS }, () => 0) };
 }
 
 function byName(reg: Registries, registry: 'species', name: string): Id {
@@ -75,65 +111,69 @@ function withRng<T>(state: GameState, f: (rng: Prng) => T): T {
   return out;
 }
 
-const active = (state: GameState) => state.roamers.slots.flatMap((r, slot) => (r ? [slot] : []));
+const active = (state: GameState, region: Region) => roamersOf(state, region).slots.flatMap((r, slot) => (r ? [slot] : []));
 
-function zoneOf(reg: Registries, state: GameState, slot: number): Id {
-  return routeZones(reg)[state.roamers.routes[slot]!]!;
+function zoneOf(reg: Registries, state: GameState, region: Region, slot: number): Id {
+  return routeZones(reg, region)[roamersOf(state, region).routes[slot]!]!;
 }
 
 /** Decomp MoveRoamerRandom: any route but the player's previous zone and the roamer's own. */
-function moveRandom(reg: Registries, state: GameState, slot: number, rng: Prng): void {
-  const routes = routeZones(reg);
-  const current = zoneOf(reg, state, slot);
+function moveRandom(reg: Registries, state: GameState, region: Region, slot: number, rng: Prng): void {
+  const zones = routeZones(reg, region);
+  const current = zoneOf(reg, state, region, slot);
   for (;;) {
-    const i = rng.below(routes.length);
-    if (routes[i] !== state.roamers.previous && routes[i] !== current) {
-      state.roamers.routes[slot] = i;
+    const i = rng.below(zones.length);
+    if (zones[i] !== state.roamers.previous && zones[i] !== current) {
+      roamersOf(state, region).routes[slot] = i;
       return;
     }
   }
 }
 
 /** Decomp MoveRoamerNearby: a nearby route other than the player's previous zone (none left: a random one). */
-function moveNearby(reg: Registries, state: GameState, slot: number, rng: Prng): void {
-  const routes = routeZones(reg);
-  const nearby = NEARBY[state.roamers.routes[slot]!]!;
+function moveNearby(reg: Registries, state: GameState, region: Region, slot: number, rng: Prng): void {
+  const zones = routeZones(reg, region);
+  const { routes } = roamersOf(state, region);
+  const nearby = region.nearby[routes[slot]!]!;
   if (nearby.length === 1) {
-    if (routes[nearby[0]!] === state.roamers.previous) moveRandom(reg, state, slot, rng);
-    else state.roamers.routes[slot] = nearby[0]!;
+    if (zones[nearby[0]!] === state.roamers.previous) moveRandom(reg, state, region, slot, rng);
+    else routes[slot] = nearby[0]!;
     return;
   }
   for (;;) {
     const i = nearby[rng.below(nearby.length)]!;
-    if (routes[i] !== state.roamers.previous) {
-      state.roamers.routes[slot] = i;
+    if (zones[i] !== state.roamers.previous) {
+      routes[slot] = i;
       return;
     }
   }
 }
 
 /**
- * Decomp RoamingPokemon_ActivateSlot (`activate_roaming_pokemon`): a fresh roamer at the slot's level (random PID
- * and IVs, Pokemon_InitWith; full HP, no status), then a random route. A second activation overwrites the first.
+ * Decomp RoamingPokemon_ActivateSlot (`activate_roaming_pokemon`; HeartGold's `create_roamer`): a fresh roamer of the
+ * zone's region at the slot's level (random PID and IVs, Pokemon_InitWith; full HP, no status), then a random route. A
+ * second activation overwrites the first. An expansion's level bands raise the level as they do its wild Pokémon's.
  */
-export function activateRoamer(reg: Registries, state: GameState, slot: number): void {
-  const def = SLOT_SPECIES[slot];
-  if (!def) throw new Error(`activate_roaming_pokemon: no roaming slot ${slot} (0–${ROAMING_SLOTS - 1})`);
-  const [name, level] = def;
-  const species = byName(reg, 'species', name);
+export function activateRoamer(reg: Registries, state: GameState, zone: Id, slot: number): void {
+  const region = regionOf(zone);
+  const def = region.slots[slot];
+  if (!def) throw new Error(`activate_roaming_pokemon: no roaming slot ${slot} (0–${region.slots.length - 1})`);
+  const species = byName(reg, 'species', def.species);
+  const level = levelledWild(reg, state.badges, nsOf(zone), def.level);
+  if (region === JOHTO) state.roamers.johto ??= roamersOf(state, JOHTO);
   withRng(state, (rng) => {
     const pid = randomPid(rng);
     const ivs = randomIvs(rng);
     const dex = dexOf(reg);
     const hp = calcStats(dex.form(species, 0).baseStats, level, ivs, { hp: 0, attack: 0, defense: 0, speed: 0, spAttack: 0, spDefense: 0 }, dex.nature(pid)).hp;
-    state.roamers.slots[slot] = { species, level, pid, ivs, hp, status: 'none' };
-    moveRandom(reg, state, slot, rng);
+    roamersOf(state, region).slots[slot] = { species, level, pid, ivs, hp, status: 'none' };
+    moveRandom(reg, state, region, slot, rng);
   });
 }
 
 /** Decomp SpecialEncounter_UpdateRecentRoutes, while a roamer is active (RoamingPokemon_UpdatePlayerRecentRoutes). */
 function updateRecent(state: GameState, zone: Id): void {
-  if (!active(state).length || state.roamers.current === zone) return;
+  if (!active(state, regionOf(zone)).length || state.roamers.current === zone) return;
   state.roamers.previous = state.roamers.current;
   state.roamers.current = zone;
 }
@@ -143,12 +183,13 @@ function updateRecent(state: GameState, zone: Id): void {
  * every roamer moves, one time in 16 to a random route, else to a nearby one (RoamingPokemon_MoveAllLocations).
  */
 export function roamersOnZoneConnection(reg: Registries, state: GameState, zone: Id): void {
-  if (!active(state).length || safariGame(reg, state)) return;
+  const region = regionOf(zone);
+  if (!active(state, region).length || safariGame(reg, state)) return;
   updateRecent(state, zone);
   withRng(state, (rng) => {
-    for (const slot of active(state)) {
-      if (rng.below(16) === 0) moveRandom(reg, state, slot, rng);
-      else moveNearby(reg, state, slot, rng);
+    for (const slot of active(state, region)) {
+      if (rng.below(16) === 0) moveRandom(reg, state, region, slot, rng);
+      else moveNearby(reg, state, region, slot, rng);
     }
   });
 }
@@ -158,9 +199,10 @@ export function roamersOnZoneConnection(reg: Registries, state: GameState, zone:
  * moves to a random route other than its own and the player's previous zone. World `continued()`; not a plain load.
  */
 export function roamersOnContinue(reg: Registries, state: GameState): void {
-  if (!active(state).length) return;
+  const region = regionOf(state.player.zone);
+  if (!active(state, region).length) return;
   withRng(state, (rng) => {
-    for (const slot of active(state)) moveRandom(reg, state, slot, rng);
+    for (const slot of active(state, region)) moveRandom(reg, state, region, slot, rng);
   });
 }
 
@@ -174,7 +216,8 @@ export function roamersOnWarp(state: GameState, zone: Id): void {
  * encounter is a roamer (one of several at random). Returns its slot.
  */
 export function rollRoamerEncounter(reg: Registries, state: GameState, zone: Id): number | null {
-  const here = active(state).filter((slot) => zoneOf(reg, state, slot) === zone);
+  const region = regionOf(zone);
+  const here = active(state, region).filter((slot) => zoneOf(reg, state, region, slot) === zone);
   if (!here.length) return null;
   return withRng(state, (rng) => {
     if (rng.below(2) === 0) return null;
@@ -183,15 +226,16 @@ export function rollRoamerEncounter(reg: Registries, state: GameState, zone: Id)
 }
 
 /** The wild side of a roamer's battle (decomp AddRoamerToEnemyParty). */
-export function roamerWildSpec(state: GameState, slot: number): WildSpec {
-  const r = state.roamers.slots[slot];
+export function roamerWildSpec(state: GameState, zone: Id, slot: number): WildSpec {
+  const r = roamersOf(state, regionOf(zone)).slots[slot];
   if (!r) throw new Error(`roamers: slot ${slot} has no roamer`);
   return { species: r.species, level: r.level, roamer: { pid: r.pid, ivs: { ...r.ivs }, hp: r.hp, status: r.status } };
 }
 
 /** Decomp MoveRoamersOffMap: every roamer on this zone goes to a random route. */
 function moveOffZone(reg: Registries, state: GameState, zone: Id, rng: Prng): void {
-  for (const slot of active(state)) if (zoneOf(reg, state, slot) === zone) moveRandom(reg, state, slot, rng);
+  const region = regionOf(zone);
+  for (const slot of active(state, region)) if (zoneOf(reg, state, region, slot) === zone) moveRandom(reg, state, region, slot, rng);
 }
 
 function safariGame(reg: Registries, state: GameState): boolean {
@@ -200,8 +244,8 @@ function safariGame(reg: Registries, state: GameState): boolean {
   return state.flags[f.id] ?? f.initial;
 }
 
-function setVar(reg: Registries, state: GameState, index: number, value: number): void {
-  const v = bySource(reg.vars, index, baseNs(reg));
+function setVar(reg: Registries, state: GameState, ns: string, index: number, value: number): void {
+  const v = bySource(reg.vars, index, ns);
   if (!v) throw new Error(`roamers: no var ${index}`);
   if (value === v.initial) delete state.vars[v.id];
   else state.vars[v.id] = value;
@@ -214,21 +258,23 @@ function setVar(reg: Registries, state: GameState, index: number, value: number)
  * roamer active nothing is drawn (the DS draws the 30% anyway; our stream stays as it was before roamers).
  */
 export function roamersAfterBattle(reg: Registries, state: GameState, zone: Id, foe: Id, result: Pick<BattleResult, 'outcome' | 'roamer'>): void {
-  if (!active(state).length) return;
-  const slot = active(state).find((s) => state.roamers.slots[s]!.species === foe);
+  const region = regionOf(zone);
+  const { slots } = roamersOf(state, region);
+  if (!active(state, region).length) return;
+  const slot = active(state, region).find((s) => slots[s]!.species === foe);
   withRng(state, (rng) => {
     if (slot === undefined) {
       if (rng.below(100) < 30) moveOffZone(reg, state, zone, rng);
       return;
     }
-    const roamer = state.roamers.slots[slot]!;
+    const roamer = slots[slot]!;
     if (!result.roamer) throw new Error(`roamers: a battle against roaming ${foe} without its roamer data`);
     const gone = (outcome: BattleOutcome): number | null => (outcome === 'won' && result.roamer!.hp === 0 ? ROAMER_STATE_DEFEATED : outcome === 'caught' ? ROAMER_STATE_CAPTURED : null);
     const end = gone(result.outcome);
     if (end !== null) {
-      state.roamers.slots[slot] = null;
-      const v = STATE_VARS[local(roamer.species)];
-      if (v !== undefined) setVar(reg, state, v, end);
+      slots[slot] = null;
+      const v = region.slots[slot]!.stateVar;
+      if (v !== undefined) setVar(reg, state, region.ns ?? baseNs(reg), v, end);
     } else {
       roamer.hp = result.roamer.hp;
       roamer.status = result.roamer.status;
@@ -237,7 +283,7 @@ export function roamersAfterBattle(reg: Registries, state: GameState, zone: Id, 
   });
 }
 
-/** Each active roamer and the zone it is on (tests and tools). */
+/** Each active roamer and the zone it is on, both regions' (tests and tools). */
 export function roamerZones(reg: Registries, state: GameState): { slot: number; roamer: Roamer; zone: Id }[] {
-  return active(state).map((slot) => ({ slot, roamer: state.roamers.slots[slot]!, zone: zoneOf(reg, state, slot) }));
+  return [SINNOH, JOHTO].flatMap((region) => active(state, region).map((slot) => ({ slot, roamer: roamersOf(state, region).slots[slot]!, zone: zoneOf(reg, state, region, slot) })));
 }

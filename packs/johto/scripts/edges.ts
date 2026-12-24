@@ -17,19 +17,19 @@ const turnBack = (name: string, back: string, why = 'Text_RoadClosed') =>
 export default [
   // The Route 29 gatehouse's north door, to Route 46.
   turnBack('Edge_Route46Gate', 'MV_StepSouth'),
-  // Violet City's gatehouse to Route 36; Dark Cave's ways to Route 45 (by Surf) and Route 46 (past Strength's boulder).
-  turnBack('Edge_Route36Gate', 'MV_StepEast'),
+  // Dark Cave's ways to Route 45 (by Surf) and Route 46 (past Strength's boulder).
   turnBack('Edge_DarkCaveNorth', 'MV_StepSouth'),
   turnBack('Edge_DarkCaveSouth', 'MV_StepNorth'),
-  // The Ruins of Alph: the gatehouse to Route 36; the chambers and the hall with their puzzles (one of them by Union
-  // Cave's back door);
-  // the Research Center (HeartGold's own event on its doorstep, the Arceus one, waits with them).
-  turnBack('Edge_AlphRoads', 'MV_StepSouth'),
+  // The Ruins of Alph: the chambers and the hall with their puzzles (one of them by Union Cave's back door); the
+  // Research Center (HeartGold's own event on its doorstep, the Arceus one, waits with them).
   turnBack('Edge_AlphChambers', 'MV_StepSouth', 'Text_AlphChambersClosed'),
   turnBack('Edge_AlphResearch', 'MV_StepSouth', 'Text_AlphResearchClosed'),
-  // Route 35: the gate to the National Park and the Pokéathlon Dome; past the tree Cut opens, the way to Route 36.
+  // The gates to the National Park (and the Pokéathlon Dome) on Route 35 and Route 36.
   turnBack('Edge_ParkGate', 'MV_StepSouth', 'Text_ParkGateClosed'),
-  turnBack('Edge_Route36South', 'MV_StepSouth'),
+  turnBack('Edge_ParkGateEast', 'MV_StepEast', 'Text_ParkGateClosed'),
+  // Ecruteak City's gatehouses, to Route 38 and to Route 42.
+  turnBack('Edge_Route38Gate', 'MV_StepEast'),
+  turnBack('Edge_Route42Gate', 'MV_StepWest'),
   // Goldenrod's Global Terminal.
   turnBack('Edge_GlobalTerminal', 'MV_StepSouth', 'Text_GlobalTerminalClosed'),
   // Route 30's north end, shut until the errand is done (HeartGold shuts it with a battle): the thief is met and

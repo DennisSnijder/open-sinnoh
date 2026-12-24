@@ -58,7 +58,9 @@ export type MapFeatures =
    * 0.73.0. HeartGold's Azalea Gym (azalea.c): the stop (0–11) each of the four Spinarak hangs at, and the two switches
    * (bit 0 and 1), which pick where the ones of the second room go.
    */
-  | { kind: 'azalea-gym'; spinarak: [number, number, number, number]; switches: number };
+  | { kind: 'azalea-gym'; spinarak: [number, number, number, number]; switches: number }
+  /** 0.78.0. HeartGold's Ecruteak Gym (ecruteak.c): the Mediums whose candle has gone out, in their objects' order. */
+  | { kind: 'ecruteak-gym'; candles: [boolean, boolean, boolean, boolean] };
 
 /** Eterna Gym's flower clock (gym_features.c, EternaGym_*). States index every table (ETERNA_CLOCK_MAX = 5). */
 export interface EternaGymTables {
@@ -223,6 +225,8 @@ export interface FeatureModelView {
 export interface FeaturesView {
   models: FeatureModelView[];
   fog?: NonNullable<Weather['fog']>;
+  /** 0.78.0. The characters stand clear of `fog` (ecruteak.c ApplyFogToMapObjects turns their models' fog off). */
+  clearActors?: boolean;
   /** 0.71.0. The camera's planes in place of its record's (decomp Camera_SetClipping: Canalave Gym). */
   clip?: { near: number; far: number };
   /**

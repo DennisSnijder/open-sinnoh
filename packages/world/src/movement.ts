@@ -24,7 +24,11 @@ export type Action =
   /** A Distortion World step in the shared space (MOVEMENT_ACTION_105–116, 121–132; distortion/actions.ts). */
   | { kind: 'walk3d'; d: readonly [number, number, number]; face: Facing; ticks: number; anim: 'walk' | 'run' }
   /** A jump of `tiles` in `ticks` frames with an arc rate (MOVEMENT_ACTION_JUMP_DISTORTION_WORLD_*). */
-  | { kind: 'hop'; dir: Facing; tiles: number; ticks: number; rate: number; sound?: number };
+  | { kind: 'hop'; dir: Facing; tiles: number; ticks: number; rate: number; sound?: number }
+  /** Leaps one after the other (HeartGold's MOVEMENT_ACTION 105–110). */
+  | { kind: 'leaps'; leaps: readonly Leap[] };
+
+export type Leap = readonly [dx: number, dz: number, dir: Facing, ticks: number];
 
 /** Sprite lifts of `lift` actions (decomp unk_020655F4.c). */
 export type Lift = 'warp-out' | 'warp-in' | 'reveal';
@@ -69,6 +73,20 @@ const POSES: Record<string, Action> = {
   pokecenter_nurse_bow: { kind: 'pose', pose: 'bow', ticks: 8, hold: false, end: 'down' },
 };
 
+/**
+ * HeartGold's three beasts leaping out of the Burned Tower (pokeheartgold MapObjectMovementCmd105 to 110: sub_020632B0's
+ * offset, facing and frames): Raikou, Entei, and Suicune's way round and off, from either tile the player stands on.
+ */
+const SUICUNE_ROUND: readonly Leap[] = [[3, -1, 'right', 6], [0, 4, 'down', 9], [-4, 0, 'left', 12], [0, -4, 'up', 6], [1, -3, 'up', 9], [3, 0, 'right', 9]];
+const BEAST_LEAPS: Record<string, readonly Leap[]> = {
+  move_action_105: [[0, 5, 'down', 15], [4, 0, 'right', 12], [0, -5, 'up', 15], [-2, -3, 'up', 9], [-4, -4, 'left', 12]],
+  move_action_106: [[2, 0, 'right', 6], [-1, 5, 'down', 12], [-3, 0, 'left', 6], [-3, 0, 'left', 9]],
+  move_action_107: [...SUICUNE_ROUND, [0, 4, 'down', 12]],
+  move_action_108: [[2, 5, 'down', 9], [1, 5, 'down', 12]],
+  move_action_109: [...SUICUNE_ROUND, [0, 5, 'down', 12]],
+  move_action_110: [[2, 4, 'down', 9], [1, 5, 'down', 12]],
+};
+
 /** Parses an op, or returns null for an unknown/unimplemented op (the caller logs it). */
 export function parseAction(op: string): Action | null {
   let m = /^walk_(slower|slow|normal|fast|faster|fastest)_(north|south|west|east)$/.exec(op);
@@ -100,5 +118,7 @@ export function parseAction(op: string): Action | null {
   if (dw) return { kind: 'walk3d', d: dw.d, face: dw.face, ticks: dw.ticks, anim: dw.anim };
   m = /^jump_distortion_world_(north|south|west|east)$/.exec(op);
   if (m) return { kind: 'hop', dir: DIRS[m[1]!]!, ...DW_JUMP, sound: 0 };
+  const leaps = BEAST_LEAPS[op];
+  if (leaps) return { kind: 'leaps', leaps };
   return POSES[op] ?? null;
 }

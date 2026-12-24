@@ -45,6 +45,12 @@ export function levelledTrainers(registries: Pick<Registries, 'levelRules' | 'tr
   return out;
 }
 
+/** A scripted wild Pokémon's level (or a roamer's) as the rules of its game field it: never below the wild band. */
+export function levelledWild(registries: Pick<Registries, 'levelRules'>, badges: readonly Id[], ns: string, level: number): number {
+  const rules = levelRulesOf(registries, ns);
+  return rules ? Math.max(level, levelBand(rules, badges) - rules.wildBelow) : level;
+}
+
 /**
  * A wild encounter table as the rules field it: each kind's slots keep their spread above the kind's lowest level, from
  * `band − wildBelow`; a slot already higher is kept.

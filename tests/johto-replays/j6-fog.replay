@@ -1,0 +1,348 @@
+from j6-tower.replay
+# Johto J6 (docs/research/johto-expansion.md): Morty's Gym in the dark and the Fog Badge, and Bell Tower's trail behind it.
+# Morty's party beats this one on some seeds: a Weavile comes along in Magnezone's place.
+party 3 platinum:SPECIES_WEAVILE 75 platinum:MOVE_NIGHT_SLASH platinum:MOVE_ICE_PUNCH
++0 wild flee
+# up and out of the tower: Morty is back in his Gym
++0 press right
+until position 22 16 600
++0 release right
+until idle
++0 press right
+until state player.zone "hgss:MAP_BURNED_TOWER_1F" 600
++0 release right
+until idle 900
++0 press down
+until position 22 23 600
++0 release down
+until idle
++0 press left
+until position 15 23 600
++0 release left
+until idle
++0 press down
+until position 15 25 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 600
++0 release down
+until idle 900
++0 press down
+until position 376 160 600
++0 release down
+until idle
++0 press left
+until position 372 160 600
++0 release left
+until idle
++0 press down
+until position 372 185 600
++0 release down
+until idle
+# the Pokémon Center before the Gym
++0 press right
+until position 397 185 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_POKECENTER_1F" 600
++0 release up
+until idle
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 900
+until yesno 600
++1 press a
++1 release a
+advance text 1200
+until idle 1200
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 600
++0 release down
+until idle
++0 press down
+until position 397 185 600
++0 release down
+until idle
++0 press left
+until position 376 185 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_GYM" 600
++0 release up
+until idle 900
+# off the path in the dark: back at the entrance
++0 press up
+until position 16 45 600
++0 release up
+until idle
++0 press left
++16 release left
+until position 16 49 900
+until idle 900
+# the four Mediums, whose candles go out
++0 press up
+until message 600
++0 release up
+advance text 1200
+battle auto 20000
+until idle 3000
++0 press up
+until position 16 38 600
++0 release up
+until idle
++0 press right
+until position 19 38 600
++0 release right
+until idle
++0 press up
+until position 19 32 600
++0 release up
+until idle
++0 press up
+until message 600
++0 release up
+advance text 1200
+battle auto 20000
+until idle 3000
++0 press right
+until position 20 31 600
++0 release right
+until idle
++0 press up
+until position 20 29 600
++0 release up
+until idle
++0 press left
+until message 600
++0 release left
+advance text 1200
+battle auto 20000
+until idle 3000
++0 press down
+until position 14 30 600
++0 release down
+until idle
++0 press left
+until position 12 30 600
++0 release left
+until idle
++0 press up
+until position 12 29 600
++0 release up
+until idle
++0 press left
+until position 11 29 600
++0 release left
+until idle
++0 press up
+until message 600
++0 release up
+advance text 1200
+battle auto 20000
+until idle 3000
++0 press down
+until position 11 23 600
++0 release down
+until idle
++0 press right
+until position 13 23 600
++0 release right
+until idle
++0 press up
+until position 13 20 600
++0 release up
+until idle
++0 press left
+until position 10 20 600
++0 release left
+until idle
++0 press up
+until position 10 18 600
++0 release up
+until idle
++0 assert state mapFeatures.candles [true,true,true,true]
+# Morty
++0 press up
+until position 10 9 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 1800
+battle auto 40000
+until message 3000
+advance text 3000
+until idle 3000
++0 assert state badges[11] "hgss:BADGE_FOG"
+# off the path once more, out, and to the Pokémon Center
++0 press down
+until position 10 13 600
++0 release down
+until idle
++0 press right
++16 release right
+until position 16 49 900
+until idle 900
++0 press down
+until position 16 52 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 600
++0 release down
+until idle 900
++0 press down
+until position 376 185 600
++0 release down
+until idle
++0 press right
+until position 397 185 600
++0 release right
+until idle
++0 press up
+until position 397 184 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_POKECENTER_1F" 600
++0 release up
+until idle 900
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 600
+until yesno 600
++1 press a
++1 release a
+until message 600
+advance text 1800
+until idle 1800
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 600
++0 release down
+until idle 900
+# the Barrier Station: with the badge the sage steps aside, and the trail to Bell Tower is open
++0 press left
+until position 393 184 600
++0 release left
+until idle
++0 press up
+until position 393 154 600
++0 release up
+until idle
++0 press left
+until position 392 154 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_BELL_TOWER_BARRIER_STATION" 600
++0 release up
+until idle 900
++0 press up
+until position 9 8 600
++0 release up
+until idle
++0 press right
+until position 15 8 600
++0 release right
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 1800
+until idle 900
++0 press up
+until position 15 3 600
++0 release up
+until idle
++0 press right
+until state player.zone "hgss:MAP_ECRUTEAK_BELL_TOWER_BARRIER_STATION_CORRIDOR" 600
++0 release right
+until idle 900
++0 press up
+until position 3 3 600
++0 release up
+until idle
++0 press right
+until position 6 3 600
++0 release right
+until idle
++0 press right
+until state player.zone "hgss:MAP_BELLCHIME_TOWER" 600
++0 release right
+until idle 900
++0 press right
+until position 27 9 600
++0 release right
+until idle
++0 press down
+until position 27 13 600
++0 release down
+until idle
++0 press right
+until position 34 13 600
++0 release right
+until idle
++0 press down
+until position 34 17 600
++0 release down
+until idle
++0 press right
+until position 37 17 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_BELL_TOWER_1F" 600
++0 release up
+until idle 900
+# its sage lets nobody up without the Rainbow Wing
++0 press up
+until position 15 23 600
++0 release up
+until idle
++0 press left
+until position 8 23 600
++0 release left
+until idle
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
+until message 600
++0 release up
+advance text 1800
+until idle 900

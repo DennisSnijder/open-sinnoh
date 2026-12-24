@@ -290,7 +290,7 @@ until idle 900
 +0 assert map hgss:MAP_VIOLET
 +0 assert var hgss:VAR_SCENE_VIOLET_CITY_OW 4
 +0 reload
-# the Pokémon Center, then south to Route 32 and west to the Ruins of Alph: their edges
+# the Pokémon Center, then south to Route 32 and west to the Ruins of Alph, outside
 +0 press right
 until position 494 259 600
 +0 release right
@@ -432,12 +432,6 @@ until idle
 +0 press up
 until position 431 263 600
 +0 release up
-until idle
-+0 press up
-until message 300
-+0 release up
-+0 assert text johto:Text_RoadClosed 0
-advance text
 until idle
 +0 assert position hgss:MAP_RUINS_OF_ALPH 431 263
 +0 press down

@@ -494,7 +494,7 @@ until message 300
 advance text 600
 until idle 600
 +0 assert position hgss:MAP_ROUTE_35 362 268
-# the tree in the corner: Cut, and past it the edge of J5
+# the tree in the corner: Cut, and past it the way to Route 36
 +0 press right
 until message 900
 +0 release right
@@ -520,8 +520,6 @@ until yesno 900
 advance text 2000
 until idle 3000
 +0 press up
-until message 600
+until position 380 265 600
 +0 release up
-advance text 600
-until idle 600
-+0 assert position hgss:MAP_ROUTE_35 380 265
+until idle

@@ -122,6 +122,11 @@ rules; Ilex Forest with the Farfetch'd chase, Cut and Rock Smash by Johto's badg
 quiz, the Name Rater, the Bike Shop, the SquirtBottle and HeartGold's own trades; Whitney on a stronger party and the Plain
 Badge, with Strength's boulders; Route 35 to the National Park's gate, and the letter for Route 31. J4 saves go on into it.
 
+**Johto, J6.** Route 36 with the strange tree and Rock Smash's giver, its ways to Violet and the Ruins of Alph; Route 37;
+Ecruteak City with the Dance Theater and Surf's giver, the Burned Tower with the rival and the beasts' release, Bell Tower's
+trail; Morty on a stronger party in his dark Gym and the Fog Badge, with Surf in Johto; Raikou and Entei roaming Johto's
+routes. J5 saves go on into it.
+
 **HeartGold add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
 
@@ -141,9 +146,9 @@ Lantern of Mossbrook*, for development and tests (not in the production build).
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J5 are done: the boat from Canalave, Elm's
-  partner and errand, the rival, Falkner, Bugsy and Whitney, Kurt's balls, New Bark to Route 35, with level bands. Next
-  Ecruteak, then the rest of Johto to its League.
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J6 are done: the boat from Canalave, Elm's
+  partner and errand, the rival, Falkner, Bugsy, Whitney and Morty, Kurt's balls, the roaming beasts, New Bark to Ecruteak, with
+  level bands. Next Olivine and Cianwood, then the rest of Johto to its League.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.

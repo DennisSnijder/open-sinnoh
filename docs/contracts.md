@@ -36,6 +36,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.78.0: Johto's Ecruteak. `RoamerState.johto?` (Raikou and Entei on `JOHTO_ROAMING_ROUTES`; optional, the save schema
+  stays 27); `MapFeatures` kind `ecruteak-gym` (optional in the same way), `FeaturesView.clearActors?`,
+  `FieldHost.extinguishEcruteakGymCandle`/`ecruteakGymCandleDone`; `levelledWild` (a scripted wild Pokémon's or a roamer's level).
 - 0.77.0 (importer platinum-121): the waiting arrow from the ROM: `ScriptView.message.arrow?` (its picture, only while the text waits to go on; a script's own wait for a button shows none), `OverlayFrames.arrow?` and `SignArt.arrow?` (`ArrowArt`). `NamingView.press?`: the key just entered, while the DS marks it.
 - 0.76.0: the menu apps' messages print at the player's text speed. `AppMessage.page?` (set while the box prints: the whole
   page, `text` being what is printed of it) and `asks?` (with `page`: YES/NO or a count comes once it is printed);
