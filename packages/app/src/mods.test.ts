@@ -88,6 +88,17 @@ describe('mods', () => {
     await expect(devPacksIfServed(answer(200, '<!doctype html>', 'text/html'))).rejects.toThrow(/not JSON \(text\/html\)/);
     await expect(devPacksIfServed(answer(200, '{}'))).rejects.toThrow(/no "packs" list/);
   });
+
+  it('a production build never asks for dev-served mods: a start does not wait on the network', async () => {
+    vi.stubEnv('DEV', false);
+    try {
+      const get = vi.fn<typeof fetch>();
+      expect(await devPacksIfServed(get)).toEqual([]);
+      expect(get).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('the HGSS asset pack (an add-on)', () => {

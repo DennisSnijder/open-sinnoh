@@ -136,6 +136,7 @@ export const DE: Strings = {
   update: {
     restart: 'Neu starten und aktualisieren',
     ready: 'Eine neue Version von OpenSinnoh ist bereit.',
+    needsRom: (games) => `Sie braucht noch einmal ${games.length > 1 ? 'deine ROMs' : 'dein ROM'} von ${games.join(' und ')}: Halte die Datei${games.length > 1 ? 'en' : ''} vorher bereit. Dein Spielstand bleibt erhalten.`,
     failed: (message) => `Die Aktualisierung konnte nicht starten: ${message}`,
   },
 
@@ -155,6 +156,12 @@ export const DE: Strings = {
     selectToCopy: 'Markiere die Details oben und kopiere sie.',
     reload: 'Neu laden',
     reimportRom: 'ROM neu importieren',
+  },
+
+  otherTab: {
+    title: 'OpenSinnoh ist schon offen',
+    text: 'Das Spiel ist in einem anderen Tab oder Fenster offen. Zwei gleichzeitig würden sich gegenseitig die Spielstände überschreiben. Wenn du hier spielst, hält das andere an: Sichere dort vorher, wenn du kannst.',
+    play: 'Hier spielen',
   },
 
   saveErrors: {
@@ -408,8 +415,10 @@ export const DE: Strings = {
     update: 'Aktualisierung',
     restart: 'NEU STARTEN',
     updateText: 'Eine neue Version ist bereit. Ein\nNeustart lädt sie.',
+    updateTextRom: 'Eine neue Version ist bereit. Sie braucht\ndein ROM noch einmal: Halte es bereit.',
     restarting: 'Neustart …',
     updateConfirm: 'Neu starten und aktualisieren? Fortschritt seit dem letzten Sichern geht verloren.',
+    updateConfirmRom: (games) => `Neu starten und aktualisieren? Die neue Version braucht noch einmal ${games.length > 1 ? 'deine ROMs' : 'dein ROM'} von ${games.join(' und ')}. Fortschritt seit dem letzten Sichern geht verloren.`,
     storage: 'Speicher',
     keepData: 'DATEN BEHALTEN',
     ownGame: 'Dein Spiel',
