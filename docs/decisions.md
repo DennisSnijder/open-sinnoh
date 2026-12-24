@@ -755,8 +755,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
 - **A battle waits for an entrance to end**, then shows the healthbox; the DS slides the box in after a fixed time, which is
   almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
+- **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
+  colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
+  it would jump. The message window stands from the start; the DS's comes up in black and lights later. HeartGold uses Platinum's
+  tables: its scenes and particle files have the same numbers.
 - **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
   until its attack, the target of Whirlwind too. The healthboxes go while most moves play: MOVE_FLAG_HIDES_HP_GAUGES keeps them.
+- **Pokémon move in the menu scenes where the DS moves them** (menus `FrontAnim`, app `front-picture.ts`): in the evolution,
+  the hatching and the capsule editor's Test by script and frame table, in the trade by the table alone, in the Hall of Fame by its
+  two pictures alone (not the table's offsets), on the summary as it opens and at each other Pokémon (mirrored there, as the DS turns it to face the pages, unless the species has `flipSprite`).
+  The Pokédex never moves its pictures, and the battle's own summary has none on the DS, so both stand still. The summary
+  redraws its canvas in place: a page rebuilt each frame would drop a press. On a phone the Modern summary scrolls only the
+  Pokémon's facts when the room is short, so no scrolling box cuts or counts the picture's room to move.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

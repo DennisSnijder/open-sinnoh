@@ -93,7 +93,7 @@ describe('accepted menu sound transitions', () => {
     expect(second).toEqual([first![0]! + 17, 1696]);
   });
 
-  it('summary page changes sound only when a different page is allowed', () => {
+  it('summary: the Pokémon cries (the fixture\'s cry is 1500), and page changes sound only when a different page is allowed', () => {
     const g = open();
     g.step(undefined, 'entry:0');
     g.step(undefined, 'slot:0');
@@ -104,7 +104,7 @@ describe('accepted menu sound transitions', () => {
     if (v.app !== 'summary') throw new Error('expected summary');
     g.step(undefined, `page:${v.page}`);
     g.step('b');
-    expect(g.sounds.map((s) => s.source)).toEqual([1505, 1501]);
+    expect(g.sounds.map((s) => s.source)).toEqual([1500, 1505, 1501]);
   });
 });
 

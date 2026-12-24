@@ -376,6 +376,7 @@ export function importPokemonData(ctx: PokemonDataContext): PokemonData {
     eggGroups: [names.eggGroup(raw.eggGroups[0]), names.eggGroup(raw.eggGroups[1])],
     abilities: [abilityId(raw.abilities[0]), abilityId(raw.abilities[1])],
     safariFleeRate: raw.safariFleeRate,
+    ...(raw.flip ? { flipSprite: true as const } : {}),
     learnset: readLearnset(learnsets[member]!).map((e) => ({ level: e.level, move: moveId(e.move) })),
     tms: raw.tms.map((k) => tmItemIds[k]!),
     ...(raw.flip ? { noFlip: true as const } : {}),
