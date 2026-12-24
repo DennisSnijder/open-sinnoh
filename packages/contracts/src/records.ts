@@ -1669,7 +1669,10 @@ export interface PokemonFace {
   opaque?: string;
 }
 
-/** Decomp SpeciesSpriteAnim: frames (picture 0/1, ticks, x/y shift), the transform animation id (pl_poke_anm) and delays in ticks. */
+/**
+ * Decomp SpeciesSpriteAnim: frames (picture 0/1, the ticks it waits before the next, x/y shift; 0.70.0: the table's loops
+ * written out), the transform animation id (`BattleAnimData.pokemonAnims`) and delays in ticks.
+ */
 export interface PokemonSpriteAnim {
   frames: { frame: number; ticks: number; dx: number; dy: number }[];
   animation: number;
@@ -1876,6 +1879,11 @@ export interface BattleAnimData {
   backgrounds: Id[];
   /** The stat change patterns (StatChangeUp, Down, Heal, Metal: sStatChangeNarcMemberTable): `ui2d` sheets. */
   statChange: Id[];
+  /**
+   * 0.70.0. What a Pokémon's picture moves by when it enters (decomp pl_poke_anm, pokemon_anim.c), by
+   * `PokemonSpriteAnim.animation`: each a script of 32-bit words, run by packages/battle `anim/pokemon-anim.ts`.
+   */
+  pokemonAnims: number[][];
 }
 
 /**

@@ -18,13 +18,13 @@
 import type { Id } from '@opensinnoh/core';
 import { deskScale } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
-import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PokemonFace, type PokemonSpriteForm, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
+import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type PokemonFace, type PokemonSpriteForm, type Registries, type Ui2dAnimation, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
 import { drawText } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
 import { levelMark } from '../ui/strings.ts';
 import { capFlash, reduceFlashing } from '@opensinnoh/render/flash';
-import { applyBattlerTransform, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
+import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 export const SCENE = { width: 256, height: 192 } as const;
 
@@ -33,7 +33,7 @@ const isBright555 = (c: number): boolean => ((c & 31) + ((c >> 5) & 31) + ((c >>
 /**
  * Landscape (a window or a scene filling the view): the command card's band in DS px, under the player's
  * healthboxes so they stay in view (the DS keeps them on the main screen while the touch screen shows the
- * commands): singles under the player's box (y 100–140), doubles under both boxes and their 1 px bob. The
+ * commands): singles under the player's box (its art ends at y 136), doubles under both boxes, and their 1 px bob. The
  * scene and the band are one composition, `top + height` DS px tall.
  */
 export const LANDSCAPE_CARD = { single: { top: 140, height: 84 }, double: { top: 150, height: 84 } } as const;
@@ -82,14 +82,26 @@ function trainerSpots(topology: BattleView['topology']): Record<'enemy' | 'enemy
   return { enemy: pair ? DOUBLES_POS[1] : POS.enemy, enemy2: DOUBLES_POS[3], player: topology === 'ai-partner' ? DOUBLES_POS[0] : POS.player, partner: DOUBLES_POS[2] };
 }
 /**
- * The acting battler's healthbox bobs while the player picks its command, move or target (decomp Healthbox_Activate:
- * Healthbox_Task_Bob, 20° a frame, y = sin × 1.5 truncated), so a double shows whose turn it is. Doubles only here:
- * the singles scene stays as it was.
+ * While the player picks a command, move or target, the acting battler's healthbox bobs by this much and its Pokémon by
+ * as much the other way (decomp Healthbox_Task_Bob, 20° a frame, y = sin × 1.5 truncated; the sprite's starts half a
+ * turn on).
  */
 function actorBob(view: BattleView, battler: number): number {
   const p = view.prompt;
   if (!p || (p.kind !== 'command' && p.kind !== 'fight' && p.kind !== 'target') || p.actor !== battler) return 0;
   return Math.trunc(Math.sin((((view.tick * 20) % 360) * Math.PI) / 180) * 1.5);
+}
+/** A foe's shadow lies this far under its place (decomp MON_SPRITE_SHADOW_Y), however high it hovers or moves. */
+const SHADOW_DY = 36;
+/** A sheet animation's cell after `tick` ticks: a looping one goes round, a forward one stays on its last. */
+function cellAt(anim: Ui2dAnimation, tick: number): number {
+  const total = anim.frames.reduce((n, f) => n + f.ticks, 0);
+  let left = anim.mode === 'loop' ? tick % total : tick;
+  for (const f of anim.frames) {
+    if (left < f.ticks) return f.cell;
+    left -= f.ticks;
+  }
+  return anim.frames[anim.frames.length - 1]!.cell;
 }
 /** Draw order on a side: the back slot first (the enemy's second, the player's first). */
 const drawOrder = (side: BattlerView['side'], battlers: readonly BattlerView[]) => battlers.filter((b) => b.side === side).sort((a, b) => (side === 'enemy' ? b.position - a.position : a.position - b.position));
@@ -154,6 +166,8 @@ export class BattleScene {
   private readonly particles = new ParticleTextures((id) => this.sheet(id));
   /** The battlers of the view being drawn (a swapped picture takes its gender and shininess from its battler). */
   private battlers: BattlerView[] = [];
+  /** The system asks for less motion: nothing bobs while the player picks a command. */
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** A second scratch canvas: BG2's picture. */
   private readonly bgMonCanvas = document.createElement('canvas');
 
@@ -294,6 +308,7 @@ export class BattleScene {
       sheet(terrain?.player[view.time]),
       ...['enemy', view.kind === 'safari' ? 'safari' : view.topology === 'single' ? 'player_singles' : 'player_doubles', 'parts', 'digits'].map((n) => sheet(this.ns(`ui2d/battle/healthbox/${n}`))),
       sheet(this.ns(messageFrame(this.deps.frame()))),
+      ...['shadows', 'party_gauge'].map((n) => sheet(this.ns(`ui2d/battle/${n}`))),
       ...trainers.flatMap((c) => [sheet(reg.trainerSprites.get(c)?.front), sheet(reg.trainerSprites.get(c)?.back)]),
       ...mons.map((m) => {
         const sprites = reg.pokemonSprites.get(m.species);
@@ -391,10 +406,13 @@ export class BattleScene {
     const spots = trainerSpots(view.topology);
     if (view.enemyTrainer2) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2));
     if (view.enemyTrainer) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy));
+    const bob = (b: BattlerView) => (this.calm.matches ? 0 : actorBob(view, b.battler));
+    // Giratina in the Distortion World has no shadow (decomp BATTLE_STATUS_GIRATINA).
+    if (!view.anim?.hideShadows && !view.terrain?.endsWith(':TERRAIN_GIRATINA')) for (const b of view.battlers) if (b.side === 'enemy') this.drawShadow(b, battlerTransform(view.anim, b.battler));
     for (const b of drawOrder('enemy', view.battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler));
     if (view.trainer) this.shifted(spots.player.x, spots.player.y, () => this.drawTrainer(view.trainer!, spots.player));
     if (view.partnerTrainer) this.shifted(spots.partner.x, spots.partner.y, () => this.drawTrainer(view.partnerTrainer!, spots.partner));
-    for (const b of drawOrder('player', view.battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler));
+    for (const b of drawOrder('player', view.battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler), undefined, -bob(b));
     if (view.anim?.bgMon?.front) this.drawBgMon(view.anim.bgMon);
     // The send-out effect's particles (a capsule's seals or the ball's burst), like an animation's.
     // Kept to the scene: seals at the capsule's rim reach past its bottom edge, where the phone layout has no frame.
@@ -432,8 +450,9 @@ export class BattleScene {
       this.particles.draw(ctx, view.anim.particles, this.origin, this.scale, (x, y) => this.shift(x, y));
     }
     const box = (side: BattlerView['side'], draw: () => void) => (this.stage ? this.within(this.stage.boxes[side], draw) : draw());
-    for (const b of view.battlers) if (b.healthbox.visible) box(b.side, () => this.drawHealthbox(b, this.doubles ? actorBob(view, b.battler) : 0));
+    for (const b of view.battlers) if (b.healthbox.visible) box(b.side, () => this.drawHealthbox(b, bob(b)));
     if (view.safari?.healthbox.visible) box('player', () => this.drawSafariHealthbox(view.safari!));
+    for (const g of view.partyGauges ?? []) box(g.side, () => this.drawPartyGauge(g));
     // The ball is an OBJ above the healthboxes (its arc passes the enemy's box).
     if (view.ball) this.shifted(view.ball.x, view.ball.y, () => this.drawBall(view.ball!));
     if (this.stage) {
@@ -609,7 +628,7 @@ export class BattleScene {
     const pos = this.place(b);
     const { x: sx, y: sy } = this.shift(pos.x, pos.y);
     const left = pos.x + b.dx - 40;
-    const top = pos.y + face.yOffset - 40;
+    const top = pos.y + face.yOffset - this.float(b) - 40;
     // The pattern is a BG layer: screen position (x, y) shows its pixel (x + dx, y + dy), wrapping.
     for (let y = -((((top + o.dy) % cell.h) + cell.h) % cell.h); y < 80; y += cell.h)
       for (let x = -((((left + o.dx) % cell.w) + cell.w) % cell.w); x < 80; x += cell.w) g.drawImage(s.img, cell.x, cell.y, cell.w, cell.h, x, y, cell.w, cell.h);
@@ -747,18 +766,7 @@ export class BattleScene {
     ctx.globalAlpha = ball.alpha;
     const anim = s?.sheet.animations?.[ball.anim];
     if (s && anim) {
-      // The frame at `tick` (looping animations wrap; forward ones hold the last frame).
-      const total = anim.frames.reduce((n, f) => n + f.ticks, 0);
-      let left = anim.mode === 'loop' ? ball.tick % total : ball.tick;
-      let frame = anim.frames[anim.frames.length - 1]!;
-      for (const f of anim.frames) {
-        if (left < f.ticks) {
-          frame = f;
-          break;
-        }
-        left -= f.ticks;
-      }
-      const c = s.sheet.cells[frame.cell]!;
+      const c = s.sheet.cells[cellAt(anim, ball.tick)]!;
       // Darkened (the DS fades the ball's palette toward black) on a copy of the cell.
       const g = this.scratchCtx(c.w, c.h);
       g.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
@@ -838,16 +846,66 @@ export class BattleScene {
   /**
    * A battler's sprite: its place, the battle's offsets (slides, faint drop, hit shake) and the move
    * animation's changes (`anim`: offset, scale and rotation about the sprite's centre, palette fade,
-   * translucency, hiding). `copy` draws one of the animation's copies of the sprite instead, offset by it.
+   * translucency, hiding). `copy` draws one of the animation's copies of the sprite instead, offset by it. `bob`: see actorBob.
    */
-  private drawBattler(b: BattlerView, anim: AnimBattlerView | null, copy?: AnimSpriteView): void {
+  private drawBattler(b: BattlerView, anim: AnimBattlerView | null, copy?: AnimSpriteView, bob = 0): void {
     if (!b.visible) return;
     const { x, y } = this.place(b);
+    // The portrait stage is narrower than the DS's screen: a copy beside its battler that would be cut stands on its other side.
+    if (copy?.beside && this.stage) {
+      const left = this.origin.x + this.shift(x + copy.x, y + copy.y).x + (x + copy.x - 40) * this.scale;
+      if (left < 0 || left + 80 * this.scale > this.canvas.width) copy = { ...copy, x: -copy.x };
+    }
     // An animation that takes it across the field (a tackle) moves it over the stage; the battle's own slides stay on its side.
-    this.shifted(x + (copy?.x ?? anim?.dx ?? 0), y + (copy?.y ?? anim?.dy ?? 0), () => this.drawBattlerAt(b, anim, copy));
+    this.shifted(x + (copy?.x ?? anim?.dx ?? 0), y + (copy?.y ?? anim?.dy ?? 0), () => this.drawBattlerAt(b, anim, copy, bob));
   }
 
-  private drawBattlerAt(b: BattlerView, anim: AnimBattlerView | null, copy?: AnimSpriteView): void {
+  /** How high a foe hovers over its shadow (decomp MON_SPRITE_SHADOW_HEIGHT, of its own species); it comes down as it faints. */
+  private float(b: BattlerView): number {
+    const height = b.side === 'enemy' ? (this.deps.registries().pokemonSprites.get(b.species)?.yOffset ?? 0) : 0;
+    return height > 0 ? Math.max(0, height - b.clip) : height;
+  }
+
+  /** The shadow under a foe (decomp pokemon_sprite.c: battler sprites only have one on the enemy's side). */
+  private drawShadow(b: BattlerView, t: AnimBattlerView | null): void {
+    const shadow = this.deps.registries().pokemonSprites.get(b.species)?.shadow;
+    const id = this.ns('ui2d/battle/shadows');
+    if (!shadow?.size || !b.visible || b.clip || t?.hidden || t?.partial || t?.cropBottom || !this.deps.registries().ui2d.has(id)) return;
+    const s = this.sheet(id);
+    if (!s) return;
+    const c = s.sheet.cells[shadow.size - 1]!;
+    const { x, y } = this.place(b);
+    const dx = b.dx + (t?.dx ?? 0) + (b.entrance?.dx ?? 0);
+    const w = c.w * b.scale;
+    const h = c.h * b.scale;
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalAlpha = t?.alpha ?? 1;
+    this.shifted(x + dx, y, () => {
+      const fade = b.introShade !== undefined ? { color: 0, amount: b.introShade * 16 } : (t?.fade ?? null);
+      if (fade) {
+        const g = this.scratchCtx(c.w, c.h);
+        g.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+        fadeImage(g, c.w, c.h, fade);
+        this.blit(this.scratch, 0, 0, c.w, c.h, x + dx + shadow.x - w / 2, y + SHADOW_DY - h / 2, b.scale);
+      } else this.blit(s.img, c.x, c.y, c.w, c.h, x + dx + shadow.x - w / 2, y + SHADOW_DY - h / 2, b.scale);
+    });
+    ctx.restore();
+  }
+
+  /** A side's row of Poké Balls (decomp party_gauge.c): the arrow under its six balls. */
+  private drawPartyGauge(gauge: PartyGaugeView): void {
+    const id = this.ns('ui2d/battle/party_gauge');
+    if (!this.deps.registries().ui2d.has(id)) return;
+    const s = this.sheet(id);
+    if (!s) return;
+    this.ctx.save();
+    this.ctx.globalAlpha = gauge.alpha;
+    for (const p of gauge.sprites) this.cell(s, cellAt(s.sheet.animations![p.anim]!, p.tick), p.x, p.y);
+    this.ctx.restore();
+  }
+
+  private drawBattlerAt(b: BattlerView, anim: AnimBattlerView | null, copy: AnimSpriteView | undefined, bob: number): void {
     const t: AnimBattlerView | null = copy ? { battler: b.battler, dx: copy.x, dy: copy.y, scaleX: copy.scaleX, scaleY: copy.scaleY, rotation: copy.rotation, pivotX: 0, pivotY: 0, hidden: false, fade: copy.fade, alpha: copy.alpha } : anim;
     const pos = this.place(b);
     // Another battler's picture in its place (Transform, Role Play), at that picture's height.
@@ -856,14 +914,18 @@ export class BattleScene {
     const { form, face, img } = this.picture(picture);
     const mosaic = copy?.mosaic ?? b.mosaic ?? 0;
     const k = this.scale;
-    const cx = pos.x + b.dx + (t?.dx ?? 0);
-    const top = pos.y + (face?.yOffset ?? 0) - 40 + (t?.dy ?? 0);
+    // Its entrance: which of its two pictures, and how that one moves.
+    const entrance = copy ? undefined : b.entrance;
+    const frameX = (entrance?.frame ?? 0) * 80;
+    const cx = pos.x + b.dx + (t?.dx ?? 0) + (entrance?.dx ?? 0);
+    const top = pos.y + (face?.yOffset ?? 0) - this.float(b) - 40 + (t?.dy ?? 0) + (entrance?.dy ?? 0) + bob;
     const { ctx } = this;
     ctx.save();
     if (!applyBattlerTransform(ctx, t, { x: this.origin.x + cx * k, y: this.origin.y + (top + 40) * k, k })) {
       ctx.restore();
       return;
     }
+    if (entrance) applyEntrance(ctx, entrance, { x: this.origin.x + cx * k, y: this.origin.y + (top + 40) * k, k });
     if (t?.cropBottom) {
       ctx.beginPath();
       ctx.rect(this.origin.x + (cx - 40) * k, this.origin.y + top * k, 80 * k, (80 - t.cropBottom) * k);
@@ -875,7 +937,7 @@ export class BattleScene {
       ctx.clip();
     }
     // Fainting: the sprite sinks behind its own baseline (an animation's scaled sprite is not clipped).
-    if (b.introShade === undefined && (!t || b.clip)) {
+    if (b.introShade === undefined && ((!t && !entrance) || b.clip)) {
       ctx.beginPath();
       ctx.rect(this.origin.x + (cx - 40) * k, this.origin.y + top * k, 80 * k, 80 * k);
       ctx.clip();
@@ -891,29 +953,30 @@ export class BattleScene {
       const s = b.scale;
       const x = cx - 40 * s;
       const y = top + 80 - 80 * s + b.dy;
-      if (b.flash || t?.fade || b.introShade !== undefined || mosaic > 1) {
+      const fade = b.introShade !== undefined ? { color: 0, amount: b.introShade * 16 } : (t?.fade ?? entrance?.fade ?? null);
+      if (b.flash || fade || mosaic > 1) {
         const c = this.scratch;
         c.width = 80;
         c.height = 80;
         const g = c.getContext('2d')!;
         g.clearRect(0, 0, 80, 80);
-        g.drawImage(img, 0, face.y, 80, 80, 0, 0, 80, 80);
+        g.drawImage(img, frameX, face.y, 80, 80, 0, 0, 80, 80);
         if (b.flash) {
           g.globalCompositeOperation = 'source-in';
           g.fillStyle = '#fff';
           g.fillRect(0, 0, 80, 80);
           g.globalCompositeOperation = 'source-over';
-        } else fadeImage(g, 80, 80, b.introShade !== undefined ? { color: 0, amount: b.introShade * 16 } : (t?.fade ?? null));
+        } else fadeImage(g, 80, 80, fade);
         mosaicImage(g, 80, 80, mosaic);
         // Reduce flashing: the white flash is laid over the Pokémon at a capped alpha instead of replacing it.
         const alpha = ctx.globalAlpha;
         if (b.flash && reduceFlashing()) {
-          this.blit(img, 0, face.y, 80, 80, x, y, s);
+          this.blit(img, frameX, face.y, 80, 80, x, y, s);
           ctx.globalAlpha = alpha * capFlash(1);
         }
         this.blit(c, 0, 0, 80, 80, x, y, s);
         ctx.globalAlpha = alpha;
-      } else this.blit(img, 0, face.y, 80, 80, x, y, s);
+      } else this.blit(img, frameX, face.y, 80, 80, x, y, s);
     }
     ctx.restore();
   }
@@ -964,7 +1027,8 @@ export class BattleScene {
       x: (this.origin.x + (ax - c.ox) * this.scale) / this.size.dpr,
       y: (this.origin.y + (anchor.y - 16) * this.scale) / this.size.dpr,
       width: (c.w * this.scale) / this.size.dpr,
-      height: ((doublesBox || b.side === 'enemy' ? 32 : 40) * this.scale) / this.size.dpr,
+      // The art's own rows: the singles box's last four are empty.
+      height: ((doublesBox || b.side === 'enemy' ? 32 : 36) * this.scale) / this.size.dpr,
       hpDisplay: doublesBox ? b.healthbox.numbers ? 'numbers' : 'bar' : b.side === 'player' ? 'both' : 'bar',
     });
     // The sheet's own pixel (px, py) lands at DS (ax − ox + px, ay − oy + py).

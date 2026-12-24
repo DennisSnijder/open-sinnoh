@@ -116,7 +116,7 @@ describe('the send-out effect in a battle (fixture pack)', () => {
   const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
   const base = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
   const newGame = newGameRecord(base);
-  const data: BattleAnimData = { id: 'test:battle_anim_data' as Id, positions, axes: [], backgrounds: [], statChange: [] };
+  const data: BattleAnimData = { id: 'test:battle_anim_data' as Id, positions, axes: [], backgrounds: [], statChange: [], pokemonAnims: [] };
   const registries: Registries = {
     ...base,
     newGame: new Map([[newGame.id, { ...newGame, seals: tables }]]),

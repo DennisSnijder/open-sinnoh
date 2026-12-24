@@ -13,7 +13,7 @@ const sheet: Ui2dSheet = {
   cells: [0, 1].map((i) => ({ x: i * 8, y: 0, w: 8, h: 8, ox: 3, oy: 5 })),
   animations: [{ mode: 'forward', loopStart: 0, frames: [{ cell: 0, ticks: 8 }, { cell: 1, ticks: 12, dx: 2, dy: -3, rotation: 0.25, scaleX: 2, scaleY: 0.5 }] }, { mode: 'loop', loopStart: 0, frames: [{ cell: 1, ticks: 2 }] }],
 };
-const data: BattleAnimData = { id: asId('test:anim'), positions: [], axes: [], backgrounds: [], statChange: [] };
+const data: BattleAnimData = { id: asId('test:anim'), positions: [], axes: [], backgrounds: [], statChange: [], pokemonAnims: [] };
 const reg = { battleAnimations: new Map(), particleSystems: new Map(), battleAnimData: new Map([[data.id, data]]), ui2d: new Map([[sheet.id, sheet]]) };
 const setup = [
   ...command('InitSpriteManager', 0, 16, 1, 1, 1, 1, 0, 0),

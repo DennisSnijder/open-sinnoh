@@ -103,7 +103,7 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
 
   it('imports the battle UI and window frames', () => {
     const ids = new Set(out.ui2d.map((s) => s.id));
-    for (const id of ['healthbox/enemy', 'healthbox/player_singles', 'healthbox/parts', 'party_gauge', 'type_icons', 'ball_throws/poke_ball']) expect(ids.has(`platinum:ui2d/battle/${id}`), id).toBe(true);
+    for (const id of ['healthbox/enemy', 'healthbox/player_singles', 'healthbox/parts', 'party_gauge', 'shadows', 'type_icons', 'ball_throws/poke_ball']) expect(ids.has(`platinum:ui2d/battle/${id}`), id).toBe(true);
     const parts = out.ui2d.find((s) => s.id === 'platinum:ui2d/battle/healthbox/parts')!;
     expect(parts.names![2]).toBe('hp_green_fill_0');
     expect(parts.cells).toHaveLength(78);

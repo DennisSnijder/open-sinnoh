@@ -1373,7 +1373,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     },
     (v) => (/\.js$/.test(v.code as string) ? undefined : `code ${String(v.code)} is not a .js file`),
   ),
-  battleAnimData: obj({ id, positions: arr(arr(arr(ivec3))), axes: arr(arr(arr(ivec3))), backgrounds: arr(ref('ui2d')), statChange: arr(ref('ui2d')) }),
+  battleAnimData: obj({ id, positions: arr(arr(arr(ivec3))), axes: arr(arr(arr(ivec3))), backgrounds: arr(ref('ui2d')), statChange: arr(ref('ui2d')), pokemonAnims: arr(arr(int())) }),
   // 0.64.0: an add-on game's tables for its script profile (contracts ScriptGame.tables).
   gameTables: obj({
     id,

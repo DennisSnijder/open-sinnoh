@@ -128,7 +128,7 @@ export async function importHgssBattleArt(fs: NitroFs, speciesIds: Id[], classId
   };
 
   const sheets = new Sheets(NS);
-  const pokemon = await importPokemon(fs, speciesIds, await table('iconPalettes'), {
+  const pokemon = await importPokemon(fs, speciesIds, await table('iconPalettes'), sheets, {
     ns: NS,
     narcs: {
       pokegra: { path: '/a/0/0/4', count: 2964 },
@@ -139,6 +139,7 @@ export async function importHgssBattleArt(fs: NitroFs, speciesIds: Id[], classId
       icons: { path: '/a/0/2/0', count: 551 },
     },
     otherForms: OTHER,
+    shadows: { char: 259, palette: 260 },
   });
   const trainerSprites = importTrainerSprites(fs, classIds, sheets, { ns: NS, front: '/a/0/5/8', back: '/a/0/0/6', backClasses: BACK_CLASSES, classPrefix: 'TRAINERCLASS_' });
   const battle = importBattleArt(fs, sheets, pokemon.assets, await table('healthboxParts'), layout);

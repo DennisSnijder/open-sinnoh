@@ -704,6 +704,19 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the player's Pokémon, a smooth blend between. An impact keeps its shape on its battler; a projectile leaves one and
   arrives at the other, its path bent a little. The timing, the animation VM and landscape are untouched. The other way
   (a larger DS frame centred under a sky, no battler moved) left the foe small and the height unused.
+- **A copy beside its battler that portrait would cut stands on the other side.** Role Play's copy is 32 px behind the
+  player's Pokémon, where a portrait phone's view ends. The animation marks it (`AnimSpriteView.beside`) and the scene
+  mirrors it only when its picture would cross the edge; the stage keeps its scale.
+- **A foe stands on its shadow at its own height** (`PokemonSprites.yOffset` and `shadow`): the scene lifts the picture,
+  the shadow stays 36 px under the battler's place. The VM knows the height too, as BG2's copies and
+  `ScaleBattlerSprite` measure from it.
+- **The acting Pokémon and its healthbox bob in singles too, and stand still under `prefers-reduced-motion`:** the bob
+  only decorates a prompt that is already on screen.
+- **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
+  game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
+  that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
+- **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
+  the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
 - **A turn outside the sim is no move:** a bag item, a trainer's item or a failed run gives the battler the hidden pass
   move, whose before-turn callback takes it out of the sim's queue, so no move-time effect sees it (Taunt, a Choice

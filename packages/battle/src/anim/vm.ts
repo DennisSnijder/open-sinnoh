@@ -35,14 +35,14 @@ export type Side = 'player' | 'enemy';
 export interface AnimBattler {
   species: Id;
   form: number;
-  /** The sprite's `yOffset` (decomp pokemonSpriteData yOffset, MON_SPRITE_SHADOW_HEIGHT). */
+  /** Its picture's `yOffset` (decomp BattleAnimSystem_GetBattlerSpriteOffset). */
   height: number;
   /** On screen (not fainted, not yet sent out). */
   visible: boolean;
 }
 
 export interface AnimDeps {
-  registries: Pick<Registries, 'battleAnimations' | 'particleSystems' | 'battleAnimData'> & Partial<Pick<Registries, 'ui2d'>>;
+  registries: Pick<Registries, 'battleAnimations' | 'particleSystems' | 'battleAnimData'> & Partial<Pick<Registries, 'ui2d' | 'pokemonSprites'>>;
   /** The attacker's and the defender's battler ids. */
   attacker: number;
   defender: number;
@@ -65,6 +65,11 @@ export interface AnimDeps {
    * rows, pans and X directions turn round, switched backgrounds use their contest screen.
    */
   contest?: boolean;
+  /**
+   * The shadows under the foes go while it plays (decomp BattleDisplay_GetAnimHideFlags: a move with MOVE_FLAG_HIDES_SHADOWS;
+   * of the common animations, the damage of Magma Storm and Whirlpool).
+   */
+  hideShadows?: boolean;
 }
 
 /** The game's sound for the animation (decomp Sound_* calls); absent: silent, and sounds never hold the animation. */
@@ -111,6 +116,8 @@ export class MonSprite {
     readonly baseY: number,
     readonly height: number,
     visible: boolean,
+    /** How high a foe hovers over its shadow (MON_SPRITE_SHADOW_HEIGHT); the player's side and a contest have no shadows. */
+    readonly float = 0,
   ) {
     this.x = baseX;
     this.y = baseY;
@@ -168,6 +175,8 @@ export class PokeCopy {
   fadeColor = 0;
   /** ManagedSprite_SetMosaicFlag: drawn through the OBJ mosaic (`AnimVm.objMosaic`). */
   mosaic = false;
+  /** It stands beside its battler (contracts AnimSpriteView.beside). */
+  beside = false;
 
   constructor(
     readonly battler: number,
@@ -299,7 +308,8 @@ export class AnimVm {
     for (const b of [deps.attacker, deps.defender]) if (!deps.battlers[b]) throw new Error(`battle anim: battler ${b} is not in the battle`);
     this.sprites = deps.battlers.map((m, b) => {
       const at = (deps.contest ? CONTEST_POS : BATTLER_POS)[this.typeOf(b)]!;
-      return new MonSprite(b, at.x, at.y, m?.height ?? 0, m?.visible ?? false);
+      const float = m && sideOf(b) === 'enemy' && !deps.contest ? (deps.registries.pokemonSprites?.get(m.species)?.yOffset ?? 0) : 0;
+      return new MonSprite(b, at.x, at.y, m?.height ?? 0, m?.visible ?? false, float);
     });
   }
 
@@ -920,6 +930,7 @@ export class AnimVm {
             alpha: c.xlu ? Math.min(16, this.objBlend.a) / 16 : 1,
             fade: c.fade ? { color: c.fadeColor, amount: c.fade } : null,
             ...(c.picture ? { picture: this.picture(c.battler, c.picture) } : {}),
+            ...(c.beside ? { beside: true as const } : {}),
             ...(c.mosaic && this.objMosaic ? { mosaic: this.objMosaic + 1 } : {}),
           },
         ];
@@ -928,6 +939,7 @@ export class AnimVm {
       overlay: this.overlay && { ...this.overlay },
       bg: this.bg.view(this.data.backgrounds),
       ...(this.bgMon ? { bgMon: this.bgMon.view() } : {}),
+      ...(this.deps.hideShadows ? { hideShadows: true as const } : {}),
     };
   }
 }
