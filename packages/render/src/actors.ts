@@ -270,8 +270,9 @@ export class Actors {
   private doubleExclamation: { texture: THREE.Texture; size: number } | null = null;
   private exclamationPending = true;
   /**
-   * Character shadow: a translucent dark ellipse on the ground under the feet, offset like the DS draws
-   * its shadow model (x −0.5, z +1; decomp ov5_021F134C.c). The DS shadow model itself is not imported yet.
+   * The shadow of packs without the DS's shadow model (no FIELD_EFFECT_SHADOW: the fixture and the demo): a
+   * translucent dark ellipse on the ground under the feet, offset like the DS draws its model (x −0.5, z +1;
+   * decomp ov5_021F134C.c). With the model it stands in until that has loaded, behind the black of the map load.
    */
   private readonly shadowGeometry = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2).scale(SHADOW_SIZE[0] / 2, 1, SHADOW_SIZE[1] / 2);
   private readonly shadowMaterial = fieldOutputs(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), { polygonId: 0, fog: true });
