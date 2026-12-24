@@ -17,7 +17,7 @@ const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 
-const mon = (species: string, level: number, otName: string): Pokemon => createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName, otGender: 'male', ball: f('ITEM_POKE_BALL'), moves: [f('MOVE_BOP')] });
+const mon = (species: string, level: number, otName: string): Pokemon => createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName, otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), moves: [f('MOVE_BOP')] });
 
 function battle(): Battle {
   return createBattle(

@@ -19,8 +19,8 @@ export interface Wave {
   /** First sample of the loop, and the total sample count (the loop runs to the end). */
   loopStart: number;
   length: number;
-  /** Decoded 16-bit samples. */
-  samples: Int16Array;
+  /** The 16-bit samples, decoded when first read (`readWave`). */
+  readonly samples: Int16Array;
 }
 
 const IMA_INDEX = [-1, -1, -1, -1, 2, 4, 6, 8];
@@ -55,7 +55,38 @@ export function decodeAdpcm(data: Uint8Array, count: number): Int16Array {
   return out;
 }
 
-/** One SWAV body (the 12-byte header and its samples). */
+/** A wave read from its SWAV: a class, so that every wave has one shape in the mixer's loop. */
+class SwavWave implements Wave {
+  private decoded: Int16Array | null = null;
+
+  constructor(
+    readonly format: number,
+    readonly loop: boolean,
+    readonly rate: number,
+    readonly timer: number,
+    readonly loopStart: number,
+    readonly length: number,
+    private readonly body: Uint8Array,
+  ) {}
+
+  get samples(): Int16Array {
+    return (this.decoded ??= this.decode());
+  }
+
+  private decode(): Int16Array {
+    if (this.format === WAVE_ADPCM) return decodeAdpcm(this.body, this.length);
+    const bv = new DataView(this.body.buffer, this.body.byteOffset, this.body.byteLength);
+    const out = new Int16Array(this.length);
+    if (this.format === WAVE_PCM8) for (let i = 0; i < out.length; i++) out[i] = bv.getInt8(i) << 8;
+    else for (let i = 0; i < out.length; i++) out[i] = bv.getInt16(i * 2, true);
+    return out;
+  }
+}
+
+/**
+ * One SWAV body (the 12-byte header and its samples). The samples are decoded at the wave's first note: this runs on
+ * the audio thread, and a music archive of 163 waves decoded at once held it for several blocks (docs/performance.md).
+ */
 export function readWave(bytes: Uint8Array): Wave {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const format = dv.getUint8(0);
@@ -66,24 +97,22 @@ export function readWave(bytes: Uint8Array): Wave {
   const loopLenWords = dv.getUint32(8, true);
   const body = bytes.subarray(12, 12 + (loopWords + loopLenWords) * 4);
   if (body.length !== (loopWords + loopLenWords) * 4) throw new Error(`SWAV: ${(loopWords + loopLenWords) * 4} sample bytes, have ${body.length}`);
-  let samples: Int16Array;
+  let length: number;
   let loopStart: number;
   if (format === WAVE_PCM8) {
-    samples = Int16Array.from(body, (b) => ((b << 24) >> 24) << 8);
+    length = body.length;
     loopStart = loopWords * 4;
   } else if (format === WAVE_PCM16) {
-    samples = new Int16Array(body.length >> 1);
-    const bv = new DataView(body.buffer, body.byteOffset, body.byteLength);
-    for (let i = 0; i < samples.length; i++) samples[i] = bv.getInt16(i * 2, true);
+    length = body.length >> 1;
     loopStart = loopWords * 2;
   } else if (format === WAVE_ADPCM) {
     // The first word is the ADPCM header; the loop offset counts it.
-    samples = decodeAdpcm(body, Math.max(0, (body.length - 4) * 2));
+    length = Math.max(0, (body.length - 4) * 2);
     loopStart = Math.max(0, (loopWords - 1) * 8);
   } else {
     throw new Error(`SWAV: unknown wave format ${format}`);
   }
-  return { format, loop, rate, timer, loopStart, length: samples.length, samples };
+  return new SwavWave(format, loop, rate, timer, loopStart, length, body);
 }
 
 /** The wave played backwards once at `rate` samples a second (Sound_PlayWaveOutReversed). */

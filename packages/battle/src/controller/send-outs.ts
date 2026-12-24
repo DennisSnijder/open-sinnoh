@@ -39,9 +39,10 @@ export class SendOuts {
   /**
    * The frame the ball opens (decomp Task_ShowEncounter, Task_ShowPokemon): the ball-open sound and the send-out
    * effect (ov12_022363B4): a capsule's seals, else the ball's default burst. Packs without the seal tables have
-   * neither effect (a capsule then cannot have reached the battle: the trainer build and the party need them).
+   * neither effect (a capsule then cannot have reached the battle: the trainer build and the party need them). `ball`:
+   * the ball it breaks out of, instead of its own.
    */
-  open(sides: Side[]): void {
+  open(sides: Side[], ball?: Id): void {
     const reg = this.host.deps.registries;
     const tables = newGameRecord(reg).seals;
     const data = [...reg.battleAnimData.values()][0];
@@ -51,7 +52,7 @@ export class SendOuts {
         if (side.mon.capsule) throw new Error('battle: a Pokémon with a ball capsule, but the packs have no seal tables or battle animation data');
         continue;
       }
-      const source = side.mon.capsule ? { capsule: side.mon.capsule } : { ball: this.host.item(side.mon.ball).sourceIndex ?? 0 };
+      const source = side.mon.capsule ? { capsule: side.mon.capsule } : { ball: this.host.item(ball ?? side.mon.ball).sourceIndex ?? 0 };
       this.rng ??= new SplRandom((this.host.deps.seed ^ 0x5eed0b11) >>> 0);
       // BattleAnimUtil_GetBattlerType: solo player 0 and enemy 1 in singles, battler + 2 in doubles.
       const type = this.host.doubles ? side.id + 2 : side.id;
@@ -66,11 +67,8 @@ export class SendOuts {
     throw new Error(`battle: no ball_particle system ${member} in the packs`);
   }
 
-  /** The Pokémon's cry and animation wait while its capsule's seals play (decomp: every seal system finished). */
-  sealsPlaying(sides: Side[]): boolean {
-    return sides.some((s) => {
-      const fx = this.effects.get(s.id);
-      return fx !== undefined && fx.holds && fx.active;
-    });
+  /** An effect still runs: the send-out is not over before it is (decomp ov12_022363C4). */
+  playing(sides: Side[]): boolean {
+    return sides.some((s) => this.effects.has(s.id));
   }
 }

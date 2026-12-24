@@ -6,7 +6,7 @@
  */
 import { plainMarkup } from '@opensinnoh/text';
 import { monGender, type Arg, type Id } from '@opensinnoh/core';
-import { dexOf, saveTvSegment, type TvAmityFind } from '@opensinnoh/contracts';
+import { baseNs, dexOf, saveTvSegment, type TvAmityFind } from '@opensinnoh/contracts';
 import {
   easyChatWordText, incrementTrainerScore, localDexCompleted, tvCommercial, tvFinish, tvFraming, tvInterviewEligible, tvInterviewMessage,
   tvLoadSegment, tvNextSegment, tvSaveInterview, tvStatus, zoneLabel, type TvContext, type TvMessage, type TvSlot,
@@ -22,7 +22,7 @@ const REPORTER_AT = { x: 47, z: 21, dir: 0, movement: 14 } as const;
 const GENDERS = { male: 0, female: 1, none: 2 } as const;
 
 export function tvHandlers(r: Runner): Record<string, Handler> {
-  const ns = () => [...r.registries.newGame.values()][0]!.id.split(':')[0]!;
+  const ns = () => baseNs(r.registries);
   const dest = (t: Thread, a: Arg | undefined, v: number) => r.setVar(t, r.ref(a, 'var'), v);
   const ctx = (): TvContext => ({ registries: r.registries, state: r.state, rng: () => r.rng() >>> 0 });
   const bankNumber = (bank: string) => {

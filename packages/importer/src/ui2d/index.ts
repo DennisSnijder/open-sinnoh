@@ -48,7 +48,7 @@ export * from './nitro2d.ts';
 export * from './png.ts';
 export * from './pokegra.ts';
 export { Sheets, sheetId } from './sheets.ts';
-export { importTrapArt, importUndergroundArt, miningObjectCell } from './underground.ts';
+export { importTrapArt, importUndergroundArt } from './underground.ts';
 export { accessoryPictures } from './contests.ts';
 export { importSlotArt } from './slots.ts';
 export { importScratchOffArt } from './scratch-off.ts';

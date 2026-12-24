@@ -74,7 +74,7 @@ import {
   levelledTrainers,
   blackOutZone,
 } from '@opensinnoh/contracts';
-import { elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
+import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, teleportDestination, usableFieldMoves } from './field-moves.ts';
@@ -441,6 +441,7 @@ export function createGame(options: GameOptions): Game {
   const records = [...registries.newGame.values()];
   if (records.length !== 1) throw new Error(`expected exactly one newGame record, found ${records.length}`);
   const record = records[0]!;
+  const ns = nsOf(record.id);
   const log = options.log ?? new CountingStubLog();
   const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)));
   const now = options.now ?? (() => new Date().toISOString());
@@ -466,17 +467,16 @@ export function createGame(options: GameOptions): Game {
   let wildBattles: WildBattleMode = 'battle';
   let evolutions: EvolutionMode = 'manual';
   /**
-   * A blackout (decomp FieldTask_BlackOutFromBattle): `pending` until no script runs, then `warping` to the
-   * blackout spawn; the recover script starts once the warp is done. Not saved (saves need an idle field).
+   * The blackout after a lost battle: the warp, the black screen (`screen`: its ticks, fading out once A/B), the recover script.
+   * Not saved (saves need an idle field).
    */
-  /** The blackout after a lost battle: the warp, the black screen (`screen`: its ticks, fading out once A/B), the recover script. */
   let blackOut: { phase: 'pending' | 'screen' | 'warping'; label: Id; text: string; t: number; out: boolean } | null = null;
   const device = options.device ?? memoryDevice();
   /**
    * The open menu app; `script` when a script op waits on it, `evolution` for the evolution scene after a
    * battle. Not saved (saves happen without one).
+   * `journalRoll`: the journal the load opened (Journal_CheckOpenOnContinue); today's page opens when it closes.
    */
-  /** `journalRoll`: the journal the load opened (Journal_CheckOpenOnContinue); today's page opens when it closes. */
   let app: { model: AppModel; name: string; script: boolean; evolution?: true; underground?: true; journalRoll?: JournalDate } | null = null;
   /** The game clear (clear-game.ts): its phase and whether its credits may be skipped. Not saved (it ends in a reset). */
   let clear: (ClearPhase & { skippable: boolean }) | null = null;
@@ -607,6 +607,8 @@ export function createGame(options: GameOptions): Game {
     const start = (setup: BattleSetup) => {
       if (battle) throw new Error('startBattle: a battle is already running');
       lastResult = null;
+      // HeartGold's base has no record tables yet.
+      if (record.gameRecords && !setup.frontier) countBattle(state, registries, setup.kind);
       if (setup.kind === 'wild' && wildBattles === 'flee') {
         log.stub('battle:wild-flee', 'replay "wild flee": the wild Pokémon is met and the player flees without a battle');
         battleLog({ kind: 'wild', trainers: [], species: setup.wild.map((w) => w.species), result: 'fled' });
@@ -641,7 +643,6 @@ export function createGame(options: GameOptions): Game {
   };
   /** decomp sub_02052AA4: the blackout scene's message 3 (a Pokémon Center), or 4 at the default spawn (home). */
   const blackOutText = (home: boolean): string => {
-    const ns = record.id.slice(0, record.id.indexOf(':'));
     const bank = registries.textBanks.get(`${ns}:TEXT_BANK_BLACK_OUT_SCENE` as Id);
     const id = bank?.messages[home ? 4 : 3];
     const text = id && registries.texts.get(id);
@@ -747,10 +748,10 @@ export function createGame(options: GameOptions): Game {
   let pendingFieldItem: Id | null = null;
   const onDaily = (days: number) => daysPassed(registries, state, days);
   const onMinutes = (minutes: number) => timedEvents(registries, state, minutes, clock());
-  const fieldItems = () => ({ registries, state, world, scripts, sound, log, ns: record.id.slice(0, record.id.indexOf(':')), openApp: (request: Parameters<FieldItemDeps['openApp']>[0]) => openApp(request, false) });
+  const fieldItems = () => ({ registries, state, world, scripts, sound, log, ns, openApp: (request: Parameters<FieldItemDeps['openApp']>[0]) => openApp(request, false) });
   // Follower talk (OpenSinnoh, with the HGSS add-on's data): the field's own task while it runs.
-  const talk = followerTalk({ registries, state: () => state, world: () => world, scripts: () => scripts, sound, rng, ns: record.id.slice(0, record.id.indexOf(':')), on: () => device.options().followerTalk === 0 });
-  const repel = repelPrompt({ registries, state: () => state, scripts: () => scripts, ns: record.id.slice(0, record.id.indexOf(':')), on: () => device.options().repelPrompt === 0 });
+  const talk = followerTalk({ registries, state: () => state, world: () => world, scripts: () => scripts, sound, rng, ns, on: () => device.options().followerTalk === 0 });
+  const repel = repelPrompt({ registries, state: () => state, scripts: () => scripts, ns, on: () => device.options().repelPrompt === 0 });
   /**
    * Decomp encounter.c's journal entries at a field battle's end: a won wild battle (wild, roamer, AI partner, Safari)
    * from the fifth since the last map change (wildMonDefeated, reset by FieldMapChange_UpdateGameData: any map load
@@ -898,7 +899,6 @@ export function createGame(options: GameOptions): Game {
   /** Decomp FieldMap_Init on the field's return after a battle: the zone's on-load, then its on-resume script. */
   const fieldReturn = () => scripts.fieldReturn();
 
-  /** Battle mode: one tick of the battle; its result goes into the state and the log. */
   /**
    * SysTask_UpdateRedHPSound: while a player Pokémon's gauge is red the beep repeats (4 frames after it
    * ends: 2 ticks); it stops when no gauge is red, and for good after the victory music.
@@ -920,13 +920,13 @@ export function createGame(options: GameOptions): Game {
       r.delay = 2;
     }
   };
+  /** Battle mode: one tick of the battle; its result goes into the state and the log. */
   const battleStep = (frame: InputFrame) => {
     const b = battle!;
     if (!b.run) {
       const create = engine.get();
       if (!create) return false;
       const free = firstFreeBox(state);
-      const ns = record.id.slice(0, record.id.indexOf(':'));
       const bebe = `${ns}:FLAG_MET_BEBE` as Id;
       b.run = create(b.setup, {
         // An expansion's level bands (contracts levelRules): its trainers as the bands field them; unchanged without rules.
@@ -1074,7 +1074,7 @@ export function createGame(options: GameOptions): Game {
         log.stub('clear-game:save-failed', `the clear's save failed: ${(e as Error).message}`);
       }
     } else if (act === 'se') {
-      const se = `${record.id.slice(0, record.id.indexOf(':'))}:SEQ_SE_DP_SAVE` as Id;
+      const se = `${ns}:SEQ_SE_DP_SAVE` as Id;
       if (registries.sequences.has(se)) sound.playSe(se);
       else log.stub('clear-game:save-se', `the pack has no ${se}: the clear's save plays no sound`);
     } else if (act === 'done') {

@@ -359,7 +359,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
   for a moment too, and would lose the game to the waiting one. Replays, dev packs and the demo do not take part, and a
   browser without Web Locks plays as before.
-- **`.sav` import:** one-way, Platinum US first.
+- **A Platinum cartridge save comes over one way** (`packages/cart-save`, docs/research/cartridge-save.md). A pure
+  function turns the file into a normal save of ours, which then goes through the same rules, question and slot as an
+  exported one; Options › Data tells the two apart by their bytes. What has no place, or names something the records
+  lack, goes on a list the player reads before anything is kept; nothing is made up for it. Any save file that cannot
+  be used says why on a sheet with one button, not in the help line, which types itself out and has room for less. The
+  game's language must match (names and Mail are text), and a save inside a Frontier challenge is refused rather than
+  half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
+  location. No export back.
 
 ## Script VM
 
@@ -717,8 +724,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   StartBattlerSlideIn mode 0 is the decomp's picture swap (`picture` on battlers and copies), not a slide. Blends draw
   as BG2's or the OBJ's EVA alone, as the other translucent effects do. Spite's darkening of BG palette 8 never shows on
   the DS: LoadPokemonSpriteIntoBg, the next command in the same script frame, loads the picture's palette over both
-  buffers before the VBlank transfer, so the picture keeps its own colours. Substitute's doll (mode 2) is not in the
-  packs; it keeps its slide.
+  buffers before the VBlank transfer, so the picture keeps its own colours. Mode 2 swaps in Substitute's doll.
 - **Transform's look stays** (`BattlerView.look`): from the `-transform` line the battler's sprite shows the target's
   species, form, shininess and gender (BtlCmd_Transform's copy, `transformedGender`) until it leaves the field, in the
   scene, the animations' pictures and BG2. Its name, level and healthbox stay its own.
@@ -755,6 +761,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
   game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
+- **A battle waits for an entrance to end**, then shows the healthbox; the DS slides the box in after a fixed time, which is
+  almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
+- **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
+  until its attack, the target of Whirlwind too. The healthboxes go while most moves play: MOVE_FLAG_HIDES_HP_GAUGES keeps them.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
@@ -881,6 +891,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   take the design system's Control and Slim frames, its icons and its theme (light too), see-through over the field and
   solid on the portrait strip. Not the teal Distortion ring (at 48 px it leaves little face and frames ten things at
   once), and not the DS's round buttons and capsules (a second shape language beside our windows).
+- **A new keyboard player is told three keys, one at a time and only while stuck:** A on the intro's first message
+  (Start, which the title takes, does nothing there), the arrow keys when they stand still in the field, then the menu's
+  key. Each is a sentence as a toast, off the DS's art, gone once used, and only in a game's first ten minutes. Touch
+  shows its controls and a pad its buttons, so neither gets one. Not the DS's CONTROL INFO, which names DS buttons.
 - **Tablets get larger controls,** up to 1.4 times, where that costs the game nothing: upright Select and Start stand
   between the d-pad and the diamond instead of under them, so the strip grows by 21 px only; on its side the controls
   grow until the menus between them would be drawn at a smaller scale (1.2 on an 1180 px iPad, hardly at all on an iPad

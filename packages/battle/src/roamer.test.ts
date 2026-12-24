@@ -19,7 +19,7 @@ const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
 const IVS = { hp: 10, attack: 11, defense: 12, speed: 31, spAttack: 14, spDefense: 15 };
 
-const lead = (level: number): Pokemon => createPokemon(dex, { species: f('SPECIES_MOSSLET'), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_POKE_BALL'), moves: [f('MOVE_BOP')] });
+const lead = (level: number): Pokemon => createPokemon(dex, { species: f('SPECIES_MOSSLET'), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), moves: [f('MOVE_BOP')] });
 
 function battle(party: Pokemon[], wild: WildSpec, seed = 3): Battle {
   const setup: BattleSetup = { kind: 'wild', trainers: [], wild: [wild], background: null, terrain: null, time: 'day' };

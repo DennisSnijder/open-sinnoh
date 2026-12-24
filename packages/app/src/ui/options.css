@@ -72,7 +72,7 @@
   /* The app's corner buttons (a phone on its side with a gamepad) are over the header's end: their row, and 4 px. */
   [data-hud='corner'] .os-options[data-layout] .os-foot { padding-right: calc(var(--hud-w, 104px) + 4px); }
 }
-@container os-screen (min-width: 500px) and (max-width: 640px) { .os-options[data-layout] .os-tab > .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@container os-screen (min-width: 500px) and (max-width: 640px) { .os-options[data-layout] .os-panel > .os-tab > .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 /* Without the touch controls it is wide enough for two columns, and for the help on one line. */
 @container os-screen (min-width: 720px) {
   .os-options[data-layout] .options-flow { columns: 2; column-gap: 16px; }
@@ -81,6 +81,12 @@
 /* Forced colours: the window and its title keep the system's edge (os.css). */
 @media (forced-colors: active) { .os-options[data-layout] :is(.os-panel, .os-tab) { border: 2px solid CanvasText; } }
 /* A row's sheet of actions (an installed mod's): over the window's foot, sliding in once (a redraw stands still). */
-.os-options .options-sheet { grid-column: auto; }
+.os-options .options-sheet { grid-column: auto; max-height: calc(100% - 48px); }
 .os-options .options-sheet.is-drawn { animation: none; }
 .os-options .options-sheet-text { margin: 0; color: var(--os-muted); }
+/* What a cartridge save holds: names beside values, then what stays behind. */
+.os-options .options-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.os-options .options-facts dt { color: var(--os-muted); }
+.os-options .options-facts dd { margin: 0; overflow-wrap: anywhere; }
+.os-options .options-facts-title { margin: 4px 0 0; font: 500 20px/24px var(--os-font-px); }
+.os-options .options-facts-list { margin: 0; padding: 0 0 0 20px; display: grid; gap: 4px; color: var(--os-muted); }

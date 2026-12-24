@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, type Id } from '@opensinnoh/core';
 import { SCRIPT_GAMES, type Registries, type RegistryTypes } from '@opensinnoh/contracts';
-import { Driver, loadFixture, newState, replaceByNumber, testMon } from './test-support.ts';
-import { FIELD_MOVE_FLAGS, HM_CUT_IN_TICKS, M1B_BANKS, formatNumber, moveNumber } from './m1b-ops.ts';
+import { CUT_IN_TICKS, Driver, loadFixture, newState, replaceByNumber, testMon } from './test-support.ts';
+import { FIELD_MOVE_FLAGS, M1B_BANKS, formatNumber, moveNumber } from './m1b-ops.ts';
 
 const fixture = loadFixture();
 type Recs = { [K in keyof RegistryTypes]?: RegistryTypes[K][] };
@@ -130,7 +130,7 @@ fixture:Funcs::
   it('play_hm_cut_in waits the cut-in length and logs that it is not drawn', () => {
     const d = drive('fixture:CutIn::\n  play_hm_cut_in 0\n  end\n');
     const ticks = run(d, 'fixture:CutIn');
-    expect(ticks).toBe(HM_CUT_IN_TICKS + 2); // the command tick, the wait, the resume tick, then end
+    expect(ticks).toBe(CUT_IN_TICKS + 2); // the command tick, the wait, the resume tick, then end
     expect(d.field.hmCutInDone()).toBe(true);
   });
 });

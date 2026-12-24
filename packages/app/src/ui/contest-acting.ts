@@ -308,9 +308,12 @@ class ActingScene {
     const sprites = d.registries.pokemonSprites.get(species);
     const form = sprites?.forms[picture?.form ?? p?.form ?? 0] ?? sprites?.forms[0];
     const back = picture ? picture.back : true;
+    const doll = picture?.substitute ? this.sheet('battle/substitute') : null;
+    if (picture?.substitute && !doll) return null;
+    const cell = doll?.sheet.cells[doll.sheet.names!.indexOf(back ? 'back' : 'front')];
     const female = own && p?.female === true;
     const face = form && ((female && (back ? form.backFemale : form.frontFemale)) || (back ? form.back : form.front));
-    const img = form ? this.image(own && p?.shiny ? form.shinyAtlas : form.atlas) : null;
+    const img = doll?.img ?? (form ? this.image(own && p?.shiny ? form.shinyAtlas : form.atlas) : null);
     if (!face || !img) return null;
     const c = this.scratch;
     c.width = 80;
@@ -318,15 +321,15 @@ class ActingScene {
     const s = c.getContext('2d')!;
     s.clearRect(0, 0, 80, 80);
     s.save();
-    if (own && p?.flip) {
+    if (own && p?.flip && !cell) {
       s.translate(80, 0);
       s.scale(-1, 1);
     }
-    s.drawImage(img, 0, face.y, 80, 80, 0, 0, 80, 80);
+    s.drawImage(img, cell?.x ?? 0, cell?.y ?? face.y, 80, 80, 0, 0, 80, 80);
     s.restore();
     fadeImage(s, 80, 80, fade);
     mosaicImage(s, 80, 80, mosaic);
-    return { canvas: c, yOffset: face.yOffset };
+    return { canvas: c, yOffset: cell ? 40 - cell.oy : face.yOffset };
   }
 
   /** A picture at the performer's place, at its own height, with an animation's transform, partial draw and OBJ mosaic. */

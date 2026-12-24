@@ -13,7 +13,6 @@ import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
 
 /** pl_msg banks the commands read by number (decomp TEXT_BANK_*; `textBanks` sourceIndex). */
 export const BANKS = { chooseStarter: 360, menuEntries: 361, pokedexRatings: 383, speciesNameWithArticles: 413, poketchAppNames: 457, counterpartNames: 553 } as const;
-/** Decomp TRAINER_DEFEATED_FLAGS_START: the defeated flag of trainer N is flag START + N. */
 /** Decomp sBadgeIDs order = BADGE_ID_* values. */
 export const BADGES = PLATINUM_BADGES;
 /** Decomp enum TrainerMessageType (generated/trainer_message_types.txt), as the importer's message kinds. */

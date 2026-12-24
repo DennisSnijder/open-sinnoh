@@ -172,15 +172,15 @@ test('Giratina entrance precedes its healthbox and the first command', async ({ 
   await page.evaluate(() => window.openSinnohApp!.game.world.startBattle({ kind: 'legendary', trainers: [], wild: [{ species: 'platinum:SPECIES_GIRATINA', form: 1, level: 47 }], giratina: true }));
   await page.evaluate(() => {
     const g = window.openSinnohGame!;
-    for (let t = 0; t < 200 && g.battleView()?.battlers[1]?.introShade === undefined; t++) g.advance(1);
+    for (let t = 0; t < 200 && g.battleView()?.battlers[1]?.tint === undefined; t++) g.advance(1);
   });
   await waitForScene(page);
   const entry = await page.evaluate(() => window.openSinnohGame!.battleView()!);
-  expect(entry.battlers[1]).toMatchObject({ species: 'platinum:SPECIES_GIRATINA', form: 1, dx: 0, dy: -136, introShade: 0.5, healthbox: { visible: false } });
+  expect(entry.battlers[1]).toMatchObject({ species: 'platinum:SPECIES_GIRATINA', form: 1, dx: 0, dy: -136, tint: { color: 0, amount: 8 }, healthbox: { visible: false } });
   await expect(page.locator('.battle-card')).toBeHidden();
   await page.evaluate(() => window.openSinnohGame!.advance(44));
   await waitForScene(page);
-  expect(await page.evaluate(() => window.openSinnohGame!.battleView()!.battlers[1])).toMatchObject({ dx: 0, dy: -68, introShade: 0.5, healthbox: { visible: false } });
+  expect(await page.evaluate(() => window.openSinnohGame!.battleView()!.battlers[1])).toMatchObject({ dx: 0, dy: -68, tint: { color: 0, amount: 8 }, healthbox: { visible: false } });
   const drawing = await page.evaluate(() => {
     const probe = (window as unknown as { battleDraw: { shade: number; sprites: number[][]; clips: number[][] } }).battleDraw;
     return { ...probe, scale: window.openSinnohApp!.battleScene().scale };
@@ -192,7 +192,7 @@ test('Giratina entrance precedes its healthbox and the first command', async ({ 
   await command(page);
   await waitForScene(page);
   expect(await page.evaluate(() => window.openSinnohGame!.battleView()!.battlers[1])).toMatchObject({ dx: 0, dy: 0, healthbox: { visible: true } });
-  expect(await page.evaluate(() => window.openSinnohGame!.battleView()!.battlers[1]!.introShade)).toBeUndefined();
+  expect(await page.evaluate(() => window.openSinnohGame!.battleView()!.battlers[1]!.tint)).toBeUndefined();
   await expect(page.locator('.bc-fight')).toBeVisible();
   expect(errors).toEqual([]);
 });

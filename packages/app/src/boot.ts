@@ -8,7 +8,7 @@
  * The rest of the app sees `Session`.
  */
 import type { ClockTime, Id, PackData } from '@opensinnoh/core';
-import type { AssetRef, AssetSource, PoketchAppRecord, FieldRenderer, Font, InputFrame, LoadedFont, MapEntry, NineSliceArt, OverlayFrames } from '@opensinnoh/contracts';
+import { baseNs, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
 import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions, type PackChange } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
@@ -68,7 +68,7 @@ const MESSAGE_BOX_FRAMES = 20;
  * box frames and the standard field frame, decoded once. Null when the base pack has none (the fixture).
  */
 async function loadFrames(game: Game, assets: AssetSource): Promise<{ message: NineSliceArt[]; window: NineSliceArt } | null> {
-  const ns = [...game.registries.newGame.keys()][0]!.split(':')[0]!;
+  const ns = baseNs(game.registries);
   const art = async (path: string): Promise<NineSliceArt | null> => {
     const sheet = game.registries.ui2d.get(`${ns}:ui2d/${path}` as Id);
     if (!sheet) return null;

@@ -41,8 +41,6 @@ export function fallbackNamesOf(table: CommandTable) {
   };
 }
 
-export const fallbackNames = fallbackNamesOf(PLATINUM_COMMANDS);
-
 export class ScriptDecodeError extends Error {}
 
 export interface DecodedFile {

@@ -38,6 +38,7 @@ experience, EVs and money.
 - Move animations from the ROM's particle data and animation scripts (every move, in battles and contests); the shiny
   sparkle; the common animations (weather, statuses, healing, held items, level-ups).
 - The turn told in the DS's order, the battle's own sounds and cries, obedience, items found after a battle.
+- The parties' Poké Ball rows, each Pokémon's own entrance movement in its ball's colour, the Substitute's doll.
 - Safari battles in the Great Marsh.
 
 **Menus and services.** Start menu, party, summary, bag, PC boxes, marts, the Pokémon Center, the naming keyboard,
@@ -140,7 +141,9 @@ Lantern of Mossbrook*, for development and tests (not in the production build).
   and sounds. Its readers feed the Johto expansion.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
-- **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the
+- **Cartridge saves:** a Platinum `.sav`/`.dsv` imports (docs/research/cartridge-save.md); it still has to be tried with
+  saves from real cartridges.
+- **Later:** Diamond and Pearl, other ROM languages (the German port is the
   pattern: `pnpm relocate`, a layout, a paths table, a strings table).
 
 ## Out of scope

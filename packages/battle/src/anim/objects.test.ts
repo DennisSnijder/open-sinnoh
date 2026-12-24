@@ -160,6 +160,15 @@ describe('sprite callbacks with a contest branch', () => {
     }
   });
 
+  it('EscapeItem: from the bottom left over an arc to the middle, then faded', () => {
+    const seen = frames(vm(script('EscapeItem'))).filter((s) => s.length).map((s) => s[0]!);
+    expect(seen[0]).toMatchObject({ x: -30, y: 160, alpha: 1 });
+    expect(Math.min(...seen.map((s) => s.y))).toBeLessThan(90);
+    // 111, as the DS rounds, and the fixture's last frame is 2 px off.
+    expect(seen.at(-1)!.x).toBe(113);
+    expect(seen.at(-1)!.alpha).toBeLessThan(0.1);
+  });
+
   it('StringShot: three threads over the defender’s spot (the contestant’s in a contest), squeezed and faded', () => {
     for (const [v, x, y] of [[vm(script('StringShot', 3)), 192, 48], [contestVm(script('StringShot', 3)), 80, 42]] as const) {
       const seen = frames(v);

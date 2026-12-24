@@ -57,12 +57,6 @@ const PADDING = { none: 0, spaces: 1, zeroes: 2 } as const;
 export const PADDING_SPACES = PADDING.spaces;
 const DIRS = ['up', 'down', 'left', 'right'] as const;
 /**
- * HM cut-in length in ticks: SysTask_CutIn is a main-loop SysTask, one sCutInTaskFuncs state step per tick
- * (init 1, sprites 1, window X 4, window Y 6, speed-up 15, slide in 3, to centre 6, pause 8, slide out 7,
- * shrink 5, cleanup 3 = 59; the world's `HM_CUT_IN_TICKS` counts the same).
- */
-export const HM_CUT_IN_TICKS = 59;
-/**
  * Decomp FieldMenu_ShowCurrentFloorWindow: 8 × FONT_SYSTEM max letter width (11 px) = 11 tiles wide,
  * CURRENT_FLOOR_WINDOW_HEIGHT 4 tiles; menu entries 15 ("Current Floor") at 0,0 and 16 (the floor, string
  * template slot 0) at 4 tiles, GLYPH_ROW_HEIGHT.

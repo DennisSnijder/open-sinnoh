@@ -60,10 +60,12 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
       calls.push(`ask${danger ? ' (danger)' : ''}: ${question}`);
       return (answers.shift() ?? true) as boolean;
     },
-    choose: async (title, _text, actions) => {
+    choose: async (title, _text, actions, { facts } = {}) => {
+      if (facts) calls.push(`facts ${facts.rows.length} ${facts.list.join(', ')}`);
       calls.push(`choose ${title}: ${actions.map((a) => `${a.label}${a.danger ? ' (danger)' : ''}`).join(', ')}`);
       return answers.length ? (answers.shift() as number | null) : 0;
     },
+    say: (text) => void calls.push(`say: ${text}`),
     audio: withApp ? { get: () => ({ volume: app.audio.volume, muted: app.audio.muted }), set: (s) => (app.audio = s) } : null,
     zoom: withApp ? { get: () => app.zoom, choices: () => ['auto', 3, 4, 5], set: (z) => (app.zoom = z) } : null,
     renderScale: withApp ? { get: () => app.renderScale, set: (s) => (app.renderScale = s) } : null,
@@ -150,7 +152,7 @@ describe('the settings registry', () => {
   it('Auto lowercase is a device row in DEVICE, taps a DS-model value, and defaults on for players only', () => {
     const { env, taps } = fakeEnv();
     const row = byId('autoLowercase');
-    expect([row.section, row.storage, row.kind]).toEqual(['device', 'device', 'choice']);
+    expect([row.section, row.storage, row.kind]).toEqual(['device', 'device', 'toggle']);
     expect(row.label(env)).toBe('AUTOLOWERCASE');
     expect(row.values(env)).toHaveLength(2);
     stepSetting(env, row, 1);
@@ -173,6 +175,25 @@ describe('the settings registry', () => {
     expect(on(playerDefaults(true))).toEqual(['autoLowercase', 'autoRun', 'repelPrompt', 'itemWheel', 'followerTalk', 'dexNameSearch', 'objective']);
     expect([DEFAULT_OPTIONS.character, DEFAULT_OPTIONS.statView, DEFAULT_OPTIONS.summaryRename]).toEqual([0, 1, 1]);
     for (const key of OPENSINNOH_OPTIONS) expect(DEFAULT_DEVICE_OPTIONS[key], key).toBe(key === 'character' ? 0 : 1);
+  });
+
+  it('ON and OFF are always a switch, never two words to pick from', () => {
+    // The DS-model options with two values that are not ON and OFF (STEREO and MONO, SHIFT and SET…).
+    const two = Object.entries(DEVICE_OPTION_COUNTS).filter(([, n]) => n === 2).map(([k]) => k);
+    expect(two.filter((id) => byId(id).kind !== 'toggle').sort()).toEqual(['battleStyle', 'character', 'followerStyle', 'sound']);
+    expect(['introSkip', 'angledCamera', 'reduceFlashing', 'fullscreen', 'mute', 'haptics', 'keepAwake', 'suspend', 'reports'].map((id) => SETTINGS.find((s) => s.id === id)!.kind)).toEqual(Array(9).fill('toggle'));
+  });
+
+  it('fullscreen is a switch; a refusal is said', async () => {
+    const { env, calls } = fakeEnv();
+    let active = false;
+    const refused = { ...env, fullscreen: { active: () => active, run: async () => Promise.reject(new Error('not allowed')) } };
+    const allowed = { ...env, fullscreen: { active: () => active, run: async () => void (active = !active) } };
+    const row = SETTINGS.find((s) => s.id === 'fullscreen')!;
+    row.set(allowed, 0);
+    expect(row.get(allowed)).toBe(0);
+    row.set(refused, 1);
+    await expect.poll(() => calls).toEqual(['say: not allowed']);
   });
 
   it('app settings apply at once: slider stops at its ends, choices and toggles wrap', () => {
@@ -241,6 +262,25 @@ describe('the data actions', () => {
     expect([byId('ownGame').label(env), byId('ownGame').values(env)]).toEqual(['YOUR GAME', ['ROM PAGE']]);
     await byId('ownGame').run!(env);
     expect(calls).toEqual(['leave']);
+  });
+
+  it('Import save shows what a cartridge save holds and takes the answer', async () => {
+    const { env, calls, answers } = fakeEnv();
+    const facts = { rows: [['Name', 'Ari']] as [string, string][], listTitle: 'Not brought over', list: ['2 photos'] };
+    env.data.importSave = async (ask, review) => ((await review(facts)) && (await ask('Replace?')) ? 'Loaded.' : '');
+    answers.push(null);
+    expect(await byId('importSave').run!(env)).toBe('');
+    expect(await byId('importSave').run!(env)).toBe('Loaded.');
+    expect(calls).toEqual(['facts 1 2 photos', 'choose Cartridge save: Use this save', 'facts 1 2 photos', 'choose Cartridge save: Use this save', 'ask: Replace?']);
+  });
+
+  it('Import save shows why a file cannot be used on a sheet, not in the help line', async () => {
+    const { env, calls } = fakeEnv();
+    env.data.importSave = async () => {
+      throw new Error('This save is damaged.');
+    };
+    expect(await byId('importSave').run!(env)).toBe('');
+    expect(calls).toEqual(['choose Save not imported: OK']);
   });
 
   it('each row runs its action; the add-on row adds or removes by what is imported', async () => {

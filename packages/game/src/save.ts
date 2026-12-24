@@ -878,7 +878,6 @@ type V7Fields = 'startDate' | 'playTime' | 'coins' | 'registeredItem' | 'wallpap
 type PokemonV10 = Omit<Pokemon, 'markings' | 'ribbons'>;
 /** A Pokémon of schemas v11–v18 (no condition). */
 type PokemonV18 = Omit<Pokemon, 'condition'>;
-/** v18 (berries, Mystery Gift): no condition, no Poffin Case, no Fashion Case. */
 /** v20 (the contest photos): the Underground without laid traps, a base or their records. */
 type UndergroundV20 = Omit<UndergroundState, 'placedTraps' | 'base' | 'records'> & { records: Omit<UndergroundState['records'], 'trapsTriggered' | 'baseMoves'> };
 /** v25 (mail): no poison steps. */
