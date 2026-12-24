@@ -1171,6 +1171,8 @@ export interface NewGame {
   boat?: { ship: Id; bridges: [Id, Id]; cinematicFrames: number[]; snowpointShip?: Id; scenes?: import('./boat.ts').ShipScene[] };
   /** The player handing over or taking back Pokémon (decomp PLAYER_AVATAR_HEAL gfx; `pose-give`, `pose-receive`). */
   playerHealSprite?: { male: Id; female: Id };
+  /** 0.71.0. The player writing while the game saves (decomp PLAYER_AVATAR_SAVE gfx; `pose-save`). */
+  playerSaveSprite?: { male: Id; female: Id };
   /** 0.41.0. The player raising the Vs. Seeker (decomp PLAYER_AVATAR_VS_SEEKER gfx; `pose-vs-seeker`). */
   playerVsSeekerSprite?: { male: Id; female: Id };
   messageFont: Id;
@@ -1264,6 +1266,11 @@ export interface NewGame {
    * Field_UpdateDaycare). 0.58.0: optional, as `repelWoreOff`.
    */
   hatchEgg?: Id;
+  /**
+   * 0.71.0. Started when poison leaves a party Pokémon with its last HP on a step (decomp common script 3,
+   * CommonScript_FieldEffectPoisonFainted, from Field_UpdatePoison). Absent: poison does not hurt in the field.
+   */
+  poisonFainted?: Id;
   /**
    * 0.20.0: each ribbon's name and description texts, indexed by ribbon id (decomp enum Ribbon,
    * `Pokemon.ribbons`); ribbon i is cell i of the `ui2d/summary/ribbons` sheet. Absent = no ribbons.

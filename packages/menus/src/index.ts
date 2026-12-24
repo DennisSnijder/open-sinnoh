@@ -41,6 +41,7 @@ import { contestPhotoScreen } from './contest/photo.ts';
 import { galleryDressUpScreen, galleryPhotoScreen } from './gallery.ts';
 import { capsuleEditorScreen } from './capsule-editor.ts';
 import { mailboxScreen } from './mailbox.ts';
+import { withShopCamera } from './shop-camera.ts';
 import { sealMartScreen } from './seal-mart.ts';
 import { decorMartScreen } from './decor-mart.ts';
 import { factoryScreen, hallBoardScreen } from './frontier.ts';
@@ -59,13 +60,13 @@ export const createApp: CreateApp = (request, deps) => {
     case 'start-menu':
       return new AppStack(startMenu(ctx), { app: 'start-menu' });
     case 'mart':
-      return new AppStack('seals' in request ? sealMartScreen(ctx, request) : 'goods' in request ? decorMartScreen(ctx, request) : martScreen(ctx, request), { app: 'mart' });
+      return new AppStack(withShopCamera(ctx, 'seals' in request ? sealMartScreen(ctx, request) : 'goods' in request ? decorMartScreen(ctx, request) : martScreen(ctx, request)), { app: 'mart' });
     case 'bag-select':
       return new AppStack(battleBagScreen(ctx, request), { app: 'bag-select', item: null, target: null });
     case 'party-select':
       return new AppStack(battlePartyScreen(ctx, request), { app: 'party-select', slot: null });
     case 'party':
-      return new AppStack(partyScreen(ctx, { kind: request.mode }), { app: 'party', slot: null });
+      return new AppStack(partyScreen(ctx, request.mode === 'use' ? { kind: 'use', item: request.item } : { kind: request.mode }), { app: 'party', slot: null });
     case 'party-order':
       return new AppStack(partyScreen(ctx, { kind: 'order', count: request.count, ...(request.hall ? { hall: true as const } : {}), ...(request.castle ? { castle: true as const } : {}) }), { app: 'party-order', order: null });
     case 'storage':

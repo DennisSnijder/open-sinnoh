@@ -218,6 +218,8 @@ export interface FeatureModelView {
 export interface FeaturesView {
   models: FeatureModelView[];
   fog?: NonNullable<Weather['fog']>;
+  /** 0.71.0. The camera's planes in place of its record's (decomp Camera_SetClipping: Canalave Gym). */
+  clip?: { near: number; far: number };
   /**
    * 0.27.11: props whose model's texture animations (`Model.animations`) the feature drives (decomp
    * MapPropAnimation paused, reversed or played once: Pastoria Gym's buttons): every placement of `prop` shows

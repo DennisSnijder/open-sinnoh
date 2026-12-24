@@ -184,6 +184,8 @@ export type AppRequest =
    * A on a panel returns it at once (an Egg too), CANCEL or B returns null.
    */
   | { app: 'party'; mode: 'select' }
+  /** 0.71.0. An item used on a party Pokémon straight from the field (decomp UseGracideaInField: the Gracidea on Y). */
+  | { app: 'party'; mode: 'use'; item: Id }
   /**
    * Decomp ScrCmd_OpenPartyMenuForTrade (PARTY_MENU_MODE_NPC_TRADE): picks like `select`, but a Pokémon with a Ball
    * Capsule asks "The Ball Capsule will be detached. Will that be OK?" first (YES detaches it and picks, NO goes back).
@@ -522,6 +524,11 @@ export interface AppHost {
    * and on-resume scripts). Absent in hosts without a field (menu tests).
    */
   fieldReturn?(): void;
+  /**
+   * 0.71.0. The shop's camera: the field's, this many units right of its own (decomp Shop_MoveCamera; 0 ends it). Absent in
+   * hosts without a field.
+   */
+  shopCamera?(x: number): void;
   /**
    * 0.33.0. The tile in front of the player in the Underground (decomp CommPlayer_GetX/ZInFrontOfPlayer) and what is
    * there for a burial (Spheres_TryBurySphere): `secretBase` (outside the main area), `object` (CommPlayer_
@@ -1184,7 +1191,7 @@ export interface PokedexSearchView {
  */
 export interface MartView {
   app: 'mart';
-  /** `menu`: the BUY/SELL/SEE YA! window; `buy`: the stock; `sell`: the bag; `exit`: the goodbye message. */
+  /** `menu`: the BUY/SELL/SEE YA! window; `buy`: the stock; `sell`: the bag; `exit`: the goodbye message (none: the shop's camera moves). */
   mode: 'menu' | 'buy' | 'sell' | 'exit';
   menu: string[];
   menuCursor: number;

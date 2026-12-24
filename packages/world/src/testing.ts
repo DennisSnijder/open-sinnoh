@@ -64,7 +64,7 @@ export class FakeRunner implements ScriptRunner {
 
 export function newState(zone = 'ROOM', x = 14, z = 16, facing: Facing = 'up'): GameState {
   return {
-    schemaVersion: 25,
+    schemaVersion: 26,
     packs: [],
     names: { player: 'Ari', rival: 'Bo' },
     gender: 'male',
@@ -101,6 +101,7 @@ export function newState(zone = 'ROOM', x = 14, z = 16, facing: Facing = 'up'): 
     registeredItem: null,
     wallpapersUnlocked: 0,
     repel: 0,
+    poisonSteps: 0,
     records: { score: 0, hallOfFame: null, timesLinked: 0, linkBattleWins: 0, linkBattleLosses: 0, linkTrades: 0, counts: {} },
     berryPatches: [],
     poffins: [],

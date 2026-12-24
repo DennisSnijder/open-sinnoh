@@ -606,7 +606,7 @@ until position 26 17 240
 +0 release right
 until idle
 +0 press up
-until state objects[localId=6].z 15 240
+until state objects[localId=6].z 15 6000
 +0 release up
 until idle
 +0 press up

@@ -105,16 +105,16 @@ until message
 +0 release left
 advance text
 until idle
-# north to Team Galactic (the map signpost stands at 176, 744)
+# north to Team Galactic, turning left before the map signpost at 176, 744 (it is read from the south, Field_CheckSign)
 +0 press b
 +0 press left
 until position 176 758
 +0 release left
 +0 press up
-until position 176 745
+until position 176 746
 +0 release up
 +0 press left
-until position 175 745
+until position 175 746
 +0 release left
 +0 press up
 until message
@@ -322,7 +322,7 @@ until position 177 684
 until position 172 684
 +0 release left
 +0 press up
-until position 172 669
+until position 172 669 9000
 +0 release up
 +0 release b
 until idle

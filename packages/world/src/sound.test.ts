@@ -129,7 +129,7 @@ it('rejects overlapping Waterfall before starting another HM presenter', () => {
   g.world.waterfall(0);
   expect(() => g.world.waterfall(0)).toThrow(/waterfall during waterfall/);
   g.hold([], 59);
-  expect(g.trace()).toEqual([[35, 'start', 'cry']]);
+  expect(g.trace()).toEqual([[35, 'start', 'cry'], [58, 'start', 1613]]);
 });
 
 it('named sounds resolve by the bare SDAT name (SEQ_SE_DP_TELE2, the warp panel); a missing one is logged, not played', () => {

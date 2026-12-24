@@ -1,6 +1,7 @@
 /**
  * Battle formulas we own (decomp), next to the exp and EV rules in core `pokemon.ts`.
  */
+import { friendshipAfter } from '@opensinnoh/core';
 
 /**
  * Decomp Battler_CanEscape: Smoke Ball (HOLD_EFFECT_FLEE) and Run Away always escape; a battler at least as
@@ -38,16 +39,9 @@ export function moneyPenalty(partyLevels: readonly number[], badges: number, mon
   return Math.min(money, Math.max(0, ...partyLevels) * 4 * mul);
 }
 
-/**
- * Decomp Pokemon_UpdateFriendship for FRIENDSHIP_EVENT_LEVEL_UP: +5/+3/+2 below 100/200/above, +1 in a
- * Luxury Ball, ×1.5 with Soothe Bell (HOLD_EFFECT_FRIENDSHIP_UP), capped at 255. The met-location bonus
- * needs the egg location, which the model does not keep.
- */
+/** Decomp FRIENDSHIP_EVENT_LEVEL_UP (core `friendshipAfter`). */
 export function levelUpFriendship(friendship: number, luxuryBall: boolean, sootheBell: boolean): number {
-  let change = friendship >= 200 ? 2 : friendship >= 100 ? 3 : 5;
-  if (luxuryBall) change++;
-  if (sootheBell) change = Math.floor((change * 150) / 100);
-  return Math.min(255, friendship + change);
+  return friendshipAfter('levelUp', friendship, luxuryBall, sootheBell);
 }
 
 /** Gauge pixels: the HP bar is 48 px (6 cells), the EXP bar 96 (12). */

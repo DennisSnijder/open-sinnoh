@@ -25,7 +25,7 @@ until idle
 +1 release a
 until app mart 600
 +1 tap menu:0
-+1 tap row:7
++12 tap row:7
 +1 press right
 +1 release right
 +1 press right
@@ -50,7 +50,7 @@ until app mart 600
 +1 release a
 +1 press b
 +1 release b
-+1 press b
++12 press b
 +1 release b
 +1 press a
 +1 release a

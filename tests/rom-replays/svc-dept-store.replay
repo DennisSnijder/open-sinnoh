@@ -14,7 +14,7 @@ until idle
 until app mart
 # the stock is medicine: Potion, Super Potion, Hyper Potion, …; Hyper Potion (row 2, 1200) ×2
 +1 tap menu:0
-+1 tap row:2
++12 tap row:2
 +1 tap qty:+1
 +1 tap ok
 +1 tap yes
@@ -28,7 +28,7 @@ until app mart
 +1 release a
 +1 press b
 +1 release b
-+1 press b
++12 press b
 +1 release b
 +1 press a
 +1 release a
@@ -65,7 +65,7 @@ until idle
 until app mart
 # Poké Ball (row 0, 200) ×3 spends the rest; the second purchase in the store
 +1 tap menu:0
-+1 tap row:0
++12 tap row:0
 +1 tap qty:+1
 +1 tap qty:+1
 +1 tap ok
@@ -79,7 +79,7 @@ until app mart
 +1 release a
 +1 press b
 +1 release b
-+1 press b
++12 press b
 +1 release b
 +1 press a
 +1 release a

@@ -13,11 +13,11 @@
  */
 import { baseNs, DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, newGameRecord, takeItem, type AppHost, type GameState, type Registries, type ScriptRunner, type StubLog, type World } from '@opensinnoh/contracts';
 import { bySource, hasNumber, onMainMatrix, type Id } from '@opensinnoh/core';
-import { facingSoil, totalAccessories, totalBackdrops } from '@opensinnoh/services';
+import { battlePoints, facingSoil, totalAccessories, totalBackdrops, totalSeals } from '@opensinnoh/services';
 import type { SoundSystem } from './sound.ts';
 
 /** Decomp ITEM_USE_FUNC_* (constants/items.h) the field checks or runs. */
-const USE = { none: 0, townMap: 2, explorerKit: 3, journal: 5, bicycle: 4, berry: 8, poffinCase: 9, pokeRadar: 11, sprayduck: 12, mulch: 13, honey: 14, vsSeeker: 15, oldRod: 16, goodRod: 17, superRod: 18, bagMessage: 19, escapeRope: 21, azureFlute: 22 } as const;
+const USE = { none: 0, townMap: 2, explorerKit: 3, journal: 5, bicycle: 4, berry: 8, poffinCase: 9, palPad: 10, pokeRadar: 11, sprayduck: 12, mulch: 13, honey: 14, vsSeeker: 15, oldRod: 16, goodRod: 17, superRod: 18, bagMessage: 19, escapeRope: 21, azureFlute: 22, vsRecorder: 23, gracidea: 24 } as const;
 /** Decomp MapHeader_IsAzureFluteAllowed: MAP_HEADER_SPEAR_PILLAR, _DIALGA, _PALKIA (`zones` sourceIndex). */
 const AZURE_FLUTE_ZONES = [220, 584, 585];
 /** Decomp FLAG_GAME_COMPLETED, DISTRIBUTION_EVENT_ARCEUS; the Azure Flute's script (UseAzureFluteInField: common script 39). */
@@ -42,8 +42,8 @@ export interface FieldItemDeps {
   log: StubLog;
   /** The base pack's namespace (the messages are its `Bag_Text_*` and `CommonStrings_Text_*` texts). */
   ns: string;
-  /** Opens a menu app over the field (the Poffin Case on Y, the journal, the Town Map). */
-  openApp(request: { app: 'poffin-case' } | { app: 'journal' } | { app: 'town-map' }): void;
+  /** Opens a menu app over the field (the Poffin Case on Y, the journal, the Town Map, the party for the Gracidea). */
+  openApp(request: { app: 'poffin-case' } | { app: 'journal' } | { app: 'town-map' } | { app: 'party'; mode: 'use'; item: Id }): void;
 }
 
 const local = (id: Id) => id.slice(id.indexOf(':') + 1);
@@ -161,7 +161,10 @@ export function useFieldItem(d: FieldItemDeps, item: Id): void {
     const exit = d.state.escapeLocation;
     if (!exit) throw new Error('Escape Rope: no exit location recorded');
     if (!takeItem(d.state, item, 1)) throw new Error(`Escape Rope: missing ${item} in bag`);
-    d.world.warp(exit.zone, exit.x, exit.z, exit.facing);
+    // UseEscapeRopeFromMenu: FieldWarp_EscapeRopeFadeOut.
+    // The map changes on foot: the bike's BGM ends.
+    if (d.state.playerState === 'cycle') d.sound.setSpecialBgm(null);
+    d.world.teleport(null, exit, 'dig');
     return;
   }
   if (use === USE.azureFlute) {
@@ -191,13 +194,18 @@ export function useRegisteredItem(d: FieldItemDeps, item = d.state.registeredIte
   if (!item) return say('Bag_Text_KeyItemInfo');
   const use = fieldUse(d, item);
   if (use === USE.none || use === USE.bagMessage) {
-    // BagContext_FormatUsageMessage: the Coin Case shows the coins; the Point Card, Seal Case and Fashion
-    // Case count systems of later milestones.
+    // BagContext_FormatUsageMessage: what each case holds.
     if (local(item) === 'ITEM_COIN_CASE') return say('Bag_Text_CoinCaseMessage', [String(d.state.coins)]);
     if (local(item) === 'ITEM_FASHION_CASE') return say('Bag_Text_FashionCaseMessage', [String(totalAccessories(d.state.fashionCase)), String(totalBackdrops(d.state.fashionCase))]);
-    d.log.stub(`field:registered-item:${item}`, `the usage message of ${item} on Y is not shown yet (its count is a later system)`);
+    if (local(item) === 'ITEM_SEAL_CASE') return say('Bag_Text_SealCaseMessage', [String(totalSeals(d.state.sealCase))]);
+    if (local(item) === 'ITEM_POINT_CARD') return say('Bag_Text_PointCardMessage', [String(battlePoints(d.state))]);
+    d.log.stub(`field:registered-item:${item}`, `${item} on Y has no usage message`);
     return;
   }
+  // UseGracideaInField: the party, to pick the Shaymin.
+  if (use === USE.gracidea) return d.openApp({ app: 'party', mode: 'use', item });
+  // OpenSinnoh has no wireless play: the Pal Pad and the Vs. Recorder are refused as any item that can't be used now.
+  if (use === USE.palPad || use === USE.vsRecorder) return say('CommonStrings_Text_CantDoThatRightNow', [d.state.names.player]);
   // UsePoffinCaseInField: the Poffin Case app over the field.
   if (use === USE.poffinCase) return d.openApp({ app: 'poffin-case' });
   const error = fieldItemCheck(d, item);

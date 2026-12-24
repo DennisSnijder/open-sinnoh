@@ -527,6 +527,8 @@ const SCRIPT_ID_TRAINER_APPROACH = 3928;
 const SCRIPT_ID_REPEL_WORE_OFF = 2032;
 /** Decomp SCRIPT_ID(COMMON_SCRIPTS, 31): CommonScript_HatchEgg (Field_UpdateDaycare). */
 const SCRIPT_ID_HATCH_EGG = 2031;
+/** SCRIPT_ID(COMMON_SCRIPTS, 3), CommonScript_FieldEffectPoisonFainted (Field_UpdatePoison). */
+const SCRIPT_ID_POISON_FAINTED = 2003;
 /** A press facing a tile behaviour (decomp Field_TileBehaviorToScript): script id and the facing it needs. */
 const TILE_BEHAVIOR_SCRIPTS: Record<string, { script: number; facing: Facing | 'any' }> = {
   PC: { script: 2018, facing: 'up' },
@@ -1241,6 +1243,7 @@ export async function importPlatinum(
     keyboard: await readKeyboard(),
     playerSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F') },
     playerHealSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_POKECENTER_HEAL') },
+    playerSaveSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SAVE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SAVE') },
     playerVsSeekerSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_VS_SEEKER'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_VS_SEEKER') },
     playerCycleSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_BIKE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_BIKE') },
     playerSurfSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SURF'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SURF') },
@@ -1249,6 +1252,7 @@ export async function importPlatinum(
     trainerApproach: names.scriptLabel(SCRIPT_ID_TRAINER_APPROACH, 0)!,
     repelWoreOff: repelWoreOff(),
     hatchEgg: commonScript(SCRIPT_ID_HATCH_EGG, 'hatch egg'),
+    poisonFainted: commonScript(SCRIPT_ID_POISON_FAINTED, 'poison fainted'),
     exclamationSprite: asId('platinum:SPRITE_EXCLAMATION'),
     doubleExclamationSprite: asId('platinum:SPRITE_DOUBLE_EXCLAMATION'),
     ...platinumNewGameBag(names, bankIndex, bankText),

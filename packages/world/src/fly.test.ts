@@ -53,13 +53,14 @@ describe('Fly (hm_cut_in.c sCutInTaskFuncsFly, the landing; FieldTask_MapChangeF
 });
 
 describe('Teleport (field_warp.c sDigTeleportStates, sFieldWarpFadeInStates)', () => {
-  it('the cut-in, the spin out, the fade to black, the map change, the spin in, then done', () => {
+  it.each([['Teleport', true, 'SEQ_SE_DP_TELE'], ['the Escape Rope (no cut-in)', false, 'SEQ_SE_DP_KAIDAN2']] as const)('%s: the cut-in, the spin out, the fade, the map change, the spin in, then done', (_, mon, sound) => {
     const log: string[] = [];
     let fading = 0;
     let tick = 0;
     const facings: string[] = [];
     const task = new TeleportTask({
-      cutIn: new HmCutIn({ species: 'x:S', form: 0 } as never, { playCry: () => log.push(`${tick} cry`) } as never),
+      cutIn: mon ? new HmCutIn({ species: 'x:S', form: 0 } as never, { playCry: () => log.push(`${tick} cry`) } as never) : null,
+      sound,
       se: (name) => log.push(`${tick} se ${name}`),
       fade: (kind) => (log.push(`${tick} fade ${kind}`), (fading = 6)),
       fadeDone: () => fading === 0,
@@ -71,7 +72,9 @@ describe('Teleport (field_warp.c sDigTeleportStates, sFieldWarpFadeInStates)', (
       if (fading) fading--;
     }
     expect(task.done).toBe(true);
-    expect(log.map((l) => l.replace(/^\d+ /, ''))).toEqual(['cry', 'se SEQ_SE_DP_TELE', 'fade out', 'map', 'fade in']);
+    expect(log.map((l) => l.replace(/^\d+ /, ''))).toEqual([...(mon ? ['cry'] : []), `se ${sound}`, 'fade out', 'map', 'fade in']);
+    // The rope's spin starts on the first tick.
+    if (!mon) expect(log[0]).toBe(`0 se ${sound}`);
     expect(facings.at(-1)).toBe('down');
     expect(task.cameraDistance()).toBe(0);
   });

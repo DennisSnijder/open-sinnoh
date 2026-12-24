@@ -278,6 +278,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         keyboard: expect.any(Array),
         playerSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F' },
         playerHealSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_POKECENTER_HEAL' },
+        playerSaveSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SAVE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SAVE' },
         playerVsSeekerSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_VS_SEEKER', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_VS_SEEKER' },
         playerCycleSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_BIKE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_BIKE' },
         playerSurfSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SURF', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SURF' },
@@ -302,6 +303,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         healMachine: { machine: 'platinum:prop/123', ball: 'platinum:prop/517', hallOfFame: 'platinum:prop/507', screen: 'platinum:prop/124' },
         repelWoreOff: 'platinum:CommonScript_RepelsEffectWoreOff',
         hatchEgg: 'platinum:CommonScript_HatchEgg',
+        poisonFainted: 'platinum:CommonScript_FieldEffectPoisonFainted',
         platformLiftProps: { ironIsland: 'platinum:prop/258', pokemonLeague: 'platinum:prop/502' },
         // The boat trips (boat_cutscene.c): regular_ship, the two Canalave bridges, a cinematic length per direction.
         boat: expect.objectContaining({ ship: 'platinum:prop/34', snowpointShip: 'platinum:prop/538', bridges: ['platinum:prop/31', 'platinum:prop/32'], cinematicFrames: [90, 90, 90, 90], scenes: expect.arrayContaining([expect.objectContaining({ model: 'platinum:MODEL_SHIP_2' })]) }),
