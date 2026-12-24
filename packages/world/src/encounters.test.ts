@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Button, DayPeriod } from '@opensinnoh/core';
-import { DEFAULT_CLOCK } from '@opensinnoh/core';
-import { landSlot, rollWildEncounter } from './encounters.ts';
+import { DEFAULT_CLOCK, Prng } from '@opensinnoh/core';
+import { encounterSlots, landSlot, leadScares, modifiedRate, rollWildEncounter, typeSlot, waterLevel, withForms, type EncounterLead } from './encounters.ts';
 import { f, mon, newState, registries, setup } from './testing.ts';
 
 const table = registries.encounters.get(f('ENC_ROUTE'))!;
@@ -101,6 +101,16 @@ describe('wild encounter step check', () => {
     expect(g.state.encounterRng).not.toEqual({ seed: 2 });
   });
 
+  it("a species with forms in the zone's table is met in them: one drawn of many, the only one, none for the others", () => {
+    const prng = new Prng(1);
+    const wild = [{ species: f('SPECIES_SKYLET'), level: 3 }, { species: f('SPECIES_BURROWBIT'), level: 3 }, { species: f('SPECIES_MOSSLET'), level: 3 }];
+    const forms = { ...table, forms: [{ species: f('SPECIES_SKYLET'), forms: [3, 5] }, { species: f('SPECIES_BURROWBIT'), forms: [1] }] };
+    const drawn = Array.from({ length: 40 }, () => withForms(forms, wild, prng).map((w) => w.form));
+    expect(new Set(drawn.map((d) => d[0]))).toEqual(new Set([3, 5]));
+    expect(new Set(drawn.map((d) => d[1]))).toEqual(new Set([1]));
+    expect(new Set(drawn.map((d) => d[2]))).toEqual(new Set([undefined]));
+  });
+
   it('cave floor tiles encounter too; plain tiles and an empty party do not', () => {
     expect(walkGrass(1, 22).g.battles.length).toBeGreaterThan(5);
     expect(walkGrass(1, 12).g.battles).toEqual([]);
@@ -161,5 +171,86 @@ describe('wild encounter step check', () => {
     expect(g.battles.length).toBeGreaterThan(3);
     for (const b of g.battles) expect(b).toMatchObject({ kind: 'wild', trainers: [], topology: 'ai-partner', partner: f('TRAINER_PARTNER') });
     for (const b of g.battles) expect(b.wild).toHaveLength(2);
+  });
+});
+
+describe("the lead's side of an encounter (decomp wild_encounters.c)", () => {
+  const lead = (ability: string | null, over: Partial<EncounterLead> = {}): EncounterLead => ({ ability, level: 30, heldItem: null, isType: (s, type) => s === f(`SPECIES_${type}`), ...over });
+  const many = <T,>(roll: (prng: Prng) => T, n = 400) => Array.from({ length: n }, (_, i) => roll(new Prng(i + 1)));
+
+  it('the rate: the ability, then the flute, then the held item', () => {
+    const rate = (ability: string | null, weather = 'CLEAR', flute?: 'black' | 'white', heldItem: string | null = null) => modifiedRate(30, lead(ability, { heldItem }), weather, flute);
+    expect(['ARENA_TRAP', 'NO_GUARD', 'ILLUMINATE'].map((a) => rate(a))).toEqual([60, 60, 60]);
+    expect(['WHITE_SMOKE', 'QUICK_FEET', 'STENCH'].map((a) => rate(a))).toEqual([15, 15, 15]);
+    expect([rate('SAND_VEIL'), rate('SAND_VEIL', 'SANDSTORM'), rate('SNOW_CLOAK', 'SANDSTORM'), rate('SNOW_CLOAK', 'BLIZZARD')]).toEqual([30, 15, 30, 15]);
+    expect([rate(null, 'CLEAR', 'black'), rate(null, 'CLEAR', 'white')]).toEqual([15, 45]);
+    expect([rate(null, 'CLEAR', undefined, 'ITEM_CLEANSE_TAG'), rate(null, 'CLEAR', undefined, 'ITEM_PURE_INCENSE'), rate(null, 'CLEAR', undefined, 'ITEM_LEFTOVERS')]).toEqual([20, 20, 30]);
+    // 30 → 15 → 22 → 14, each rounded down; doubling stops at 100, before the White Flute.
+    expect(rate('STENCH', 'CLEAR', 'white', 'ITEM_CLEANSE_TAG')).toBe(14);
+    expect(modifiedRate(70, lead('ILLUMINATE'), 'CLEAR', 'white')).toBe(150);
+  });
+
+  it('Keen Eye and Intimidate scare off half of those five levels below', () => {
+    const scared = (ability: string, level: number, own = 30) => many((p) => leadScares(lead(ability, { level: own }), level, p)).filter(Boolean).length;
+    expect(scared('INTIMIDATE', 25)).toBeGreaterThan(160);
+    expect(scared('KEEN_EYE', 25)).toBeLessThan(240);
+    expect([scared('INTIMIDATE', 26), scared('STATIC', 2), scared('INTIMIDATE', 1, 5)]).toEqual([0, 0, 0]);
+  });
+
+  it('Magnet Pull and Static pick a slot of their type half of the time; Magnet Pull does nothing on water', () => {
+    const species = ['STEEL', 'OTHER', 'ELECTRIC', 'STEEL'].map((s) => f(`SPECIES_${s}`));
+    const steel = many((p) => typeSlot(species, lead('MAGNET_PULL'), false, p));
+    expect(new Set(steel)).toEqual(new Set([null, 0, 3]));
+    expect(steel.filter((s) => s === null).length).toBeGreaterThan(160);
+    expect(new Set(many((p) => typeSlot(species, lead('STATIC'), true, p)))).toEqual(new Set([null, 2]));
+    // All or none of the type, water, or another ability: the usual roll.
+    for (const roll of [
+      (p: Prng) => typeSlot(species.slice(0, 1), lead('MAGNET_PULL'), false, p),
+      (p: Prng) => typeSlot(species.slice(1, 2), lead('STATIC'), false, p),
+      (p: Prng) => typeSlot(species, lead('MAGNET_PULL'), true, p),
+      (p: Prng) => typeSlot(species, lead('HUSTLE'), false, p),
+    ]) expect(new Set(many(roll))).toEqual(new Set([null]));
+  });
+
+  it("Hustle, Vital Spirit and Pressure: half of the time the species' highest slot on land and the top level on water", () => {
+    // ENC_ROUTE: Skylet 3 and 4 in slots 0 and 1.
+    const share = (ability: string | null) => {
+      const met = many((p) => encounterSlots(table, 'TALL_GRASS', p, { count: 0 }, 'day', false, lead(ability)).roll, 2000).filter((r) => r.species === f('SPECIES_SKYLET'));
+      return met.filter((r) => r.level === 4).length / met.length;
+    };
+    expect(share(null)).toBeCloseTo(0.5, 1);
+    expect(share('PRESSURE')).toBeCloseTo(0.75, 1);
+    const slot = { minLevel: 20, maxLevel: 29 };
+    expect(many((p) => waterLevel(slot, lead(null), p)).filter((l) => l === 29).length).toBeLessThan(80);
+    expect(many((p) => waterLevel(slot, lead('HUSTLE'), p)).filter((l) => l === 29).length).toBeGreaterThan(180);
+  });
+
+  it('a lead without such an ability leaves the stream as it was', () => {
+    for (let seed = 1; seed < 50; seed++) {
+      const [a, b] = [new Prng(seed), new Prng(seed)];
+      expect(encounterSlots(table, 'TALL_GRASS', a, { count: 0 }, 'day', true, lead('OVERGROW'))).toEqual(encounterSlots(table, 'TALL_GRASS', b, { count: 0 }, 'day', true));
+      expect(a.save()).toEqual(b.save());
+    }
+  });
+
+  it('on the field: the flute, a Cleanse Tag and a strong Intimidate lead change how many battles a walk has', () => {
+    const battles = (change: (s: ReturnType<typeof newState>) => void) => {
+      const state = newState('ROUTE_W', 4, 6, 'right');
+      state.party.push(mon('SPECIES_MOSSLET', 5));
+      change(state);
+      const g = setup(state);
+      let dir: Button = 'right';
+      for (let i = 0; i < 12000; i++) {
+        if (g.state.player.x === 9) dir = 'left';
+        if (g.state.player.x === 4) dir = 'right';
+        g.tick([dir]);
+      }
+      return g.battles.length;
+    };
+    const plain = battles(() => {});
+    expect(battles((s) => (s.flute = 'white'))).toBeGreaterThan(plain * 1.1);
+    expect(battles((s) => (s.flute = 'black'))).toBeLessThan(plain * 0.8);
+    expect(battles((s) => (s.party[0]!.heldItem = f('ITEM_CLEANSE_TAG')))).toBeLessThan(plain * 0.9);
+    expect(battles((s) => Object.assign(s.party[0]!, { ability: f('ABILITY_INTIMIDATE'), level: 30 }))).toBeLessThan(plain * 0.75);
   });
 });

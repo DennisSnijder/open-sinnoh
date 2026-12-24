@@ -17,12 +17,12 @@ import { panelScale, SCENE } from '../battle/scene.ts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { el } from './core.ts';
+import { drawFront, WHITE } from './front-picture.ts';
 import './evolution.css';
 import { S } from '../strings/index.ts';
 
 /** decomp Evolution_CreateSprites: both pictures centred here. */
 const CENTRE = { x: 128, y: 80 };
-const PICTURE = 80;
 /**
  * The message window (2,19) 27×4 with its frame (2 tiles left, 3 right: the whole screen, as the field's) and YES/NO with
  * its frame (tiles 22–30 × 12–17), in DS px.
@@ -40,7 +40,6 @@ class EvolutionScene {
   private readonly g: CanvasRenderingContext2D;
   private readonly images = new Map<string, Img | null>();
   private readonly tinted = new Map<string, HTMLCanvasElement>();
-  private readonly scratch = document.createElement('canvas');
   private overlayKey = '';
   /** The last drawn view: redrawn when a picture finishes loading (a paused scene does not change its view). */
   private last: { d: DrawContext; v: EvolutionView } | null = null;
@@ -51,8 +50,6 @@ class EvolutionScene {
     this.canvas.className = 'ds-scene-canvas';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.g = this.canvas.getContext('2d')!;
-    this.scratch.width = PICTURE;
-    this.scratch.height = PICTURE;
     this.stage.append(this.canvas, this.boxes);
     this.root.append(this.stage);
     this.root.setAttribute('aria-label', S.aria.evolution);
@@ -118,23 +115,9 @@ class EvolutionScene {
     const img = this.image(s.shiny ? form.shinyAtlas : form.atlas);
     if (!img) return;
     const face = (s.female && form.frontFemale) || form.front;
-    // The picture with its fade toward the colour (decomp BlendPalette: level/16 of the way).
-    const c = this.scratch.getContext('2d')!;
-    c.globalCompositeOperation = 'source-over';
-    c.globalAlpha = 1;
-    c.clearRect(0, 0, PICTURE, PICTURE);
-    c.drawImage(img, s.frame * PICTURE, face.y, PICTURE, PICTURE, 0, 0, PICTURE, PICTURE);
-    if (s.fade.level) {
-      c.globalCompositeOperation = 'source-atop';
-      c.globalAlpha = s.fade.color === 'white' ? capFlash(s.fade.level / 16) : s.fade.level / 16;
-      c.fillStyle = s.fade.color === 'white' ? '#fff' : '#000';
-      c.fillRect(0, 0, PICTURE, PICTURE);
-    }
-    const k = s.scale / 256;
-    const size = PICTURE * k;
-    const x = CENTRE.x + s.dx - size / 2;
-    const y = CENTRE.y + s.dy - size / 2;
-    this.g.drawImage(this.scratch, 0, 0, PICTURE, PICTURE, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
+    const { level, color } = s.fade;
+    const fade = color === 'white' ? { color: WHITE, amount: capFlash(level / 16) * 16 } : { color: 0, amount: level };
+    drawFront(this.g, img, face.y, { ...CENTRE, k: s.scale / 256 }, { entrance: s.entrance, fade });
   }
 
   /** A particle: its texture modulated by its colour (DS GX_POLYGONMODE_MODULATE), at its alpha. */

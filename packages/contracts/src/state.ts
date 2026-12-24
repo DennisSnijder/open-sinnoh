@@ -233,7 +233,7 @@ export interface GameState {
   fieldRng?: PrngState;
   /** FieldOverworldState exit location (not the elevator special location). Absent until an entrance is recorded. */
   escapeLocation?: { zone: Id; x: number; z: number; facing: Facing };
-  schemaVersion: 25;
+  schemaVersion: 26;
   packs: { id: string; version: string }[];
   /**
    * The player's and the base game's rival's names. 0.67.0 `extra`: a name another game's scripts give (`name_rival` in
@@ -291,6 +291,8 @@ export interface GameState {
   /** Separate stream for wild encounter rolls. */
   encounterRng: PrngState;
   badges: Id[];
+  /** 0.71.0. The badges' polish in the trainer card's case, 0–199 (decomp TrainerCaseBadge polish); a badge without one has 140. Same schema (v26). */
+  badgePolish?: Record<Id, number>;
   /**
    * Seen and caught species (decomp Pokedex), in the order first seen/caught; caught ⊆ seen. `forms`
    * (v11): per seen species, the forms and genders seen, in order (absent when seen without a Pokémon,
@@ -350,6 +352,8 @@ export interface GameState {
   wallpapersUnlocked: number;
   /** Repel steps left (decomp SpecialEncounter repel steps), v7. */
   repel: number;
+  /** The steps since the poison last hurt the party, 0–3 (decomp FieldOverworldState poisonStepCount), v26. */
+  poisonSteps: number;
   /** 0.32.1. The Repel used last (`useRepel`), for the repeat-Repel prompt (`DeviceOptions.repelPrompt`). */
   repelItem?: Id;
   /**

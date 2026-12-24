@@ -46,6 +46,7 @@
 .mm-facts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .mm .os-foot { align-items: stretch; }
 .mm .os-foot > :first-child:not(.os-btn) { align-self: center; }
+.mm:is([data-layout='desk'], [data-layout='tall']) .os-foot > .mm-prompt-line { padding-left: 8px; }
 .mm-fact { display: grid; gap: 4px; align-content: center; padding: 12px 8px; min-width: 0; }
 .mm-fact + .mm-fact { border-top: 2px solid var(--os-line); }
 
@@ -196,6 +197,10 @@
 .mm.mm-bag[data-layout='side'] .mm-stage { grid-template-columns: minmax(0, 1fr); }
 .mm-bag[data-layout='side'] .mm-pic { justify-self: center; }
 .mm-bag[data-layout='side'] .mm-bagrow { gap: 4px; }
+.mm-no { color: var(--os-muted); }
+.mm-machine { display: grid; gap: 8px; }
+.mm-prompt > .mm-machine { padding: 8px 16px; }
+.mm-bag[data-layout='side'] .mm-machine { gap: 4px; padding-block: 0 4px; }
 .mm-pocket { color: var(--os-on-tone); }
 .mm-bagpic { min-width: calc(32px * var(--k)); min-height: calc(32px * var(--k)); }
 .mm .mm-bagpic .item-icon { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: calc(32px * var(--k)); height: calc(32px * var(--k)); background-size: 100% 100%; }
@@ -323,7 +328,10 @@ span.mm-sectname { cursor: default; }
 .mm-sum[data-layout='phone'] .mm-plate { grid-area: 1 / 2; gap: 4px; }
 .mm-sum[data-layout='phone'] .mm-monsteps { grid-area: 1 / 3; flex-direction: column; }
 .mm-sum[data-layout='side'] .mm-monsteps { flex-direction: column; justify-self: end; }
-.mm-sum[data-layout='side'] .mm-plate { grid-column: 1 / -1; }
+.mm-sum[data-layout='side'] .mm-plate { grid-column: 1 / -1; align-self: stretch; }
+/* The plate alone scrolls when the room is short: the picture's canvas reaches past the picture, and nothing may cut it. */
+.mm-sum[data-layout='side'] > .mm-right { overflow: visible; align-content: stretch; }
+.mm-sum[data-layout='side'] .mm-stage { grid-template-rows: auto minmax(0, 1fr); }
 
 /* ---------- The PC ---------- */
 .mm-pc .mm-left { grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 4px 12px 0; }
@@ -364,6 +372,21 @@ span.mm-sectname { cursor: default; }
 }
 /* A phone's preview prints the game's words from two banks (NATURE, Item): in one case. */
 .mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-kv dt { text-transform: uppercase; }
+.mm-cell .faint, .mm-cell .faint + .mm-held { opacity: 0.375; }
+.mm .mm-cell.selecting:not(.is-cursor) { background: var(--os-sel); }
+/* The box list, in the box's place: six across, each a finger's size. */
+.mm-boxlist { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; }
+.mm-boxpick { display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 96px; padding: 8px 2px; border: 0; background: var(--os-face-alt); color: var(--os-ink); font: 500 16px/20px var(--os-font-px); cursor: pointer; }
+.mm .mm-boxpick.is-cursor { background: var(--os-sel); box-shadow: inset 0 0 0 2px var(--os-sel-line); }
+.mm-boxpick .lab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-boxpick .os-num { color: var(--os-muted); }
+.mm-boxthumb canvas { display: block; image-rendering: pixelated; }
+/* Phones: a narrow cell breaks the name at its number. */
+.mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-boxpick { align-content: start; padding: 4px 0; gap: 0; }
+.mm-pc:is([data-layout='side'], [data-layout='phone']) .mm-boxpick .lab { white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.mm-pc[data-layout='side'] .mm-boxpick { min-height: 88px; }
+.mm-iteminfo { gap: 8px; }
+.mm-iteminfo > .lab { color: var(--os-accent); }
 .mm-cell .mm-held { position: absolute; right: 2px; bottom: 2px; z-index: 1; }
 .mm-hand { position: absolute; left: 50%; top: -12px; translate: -50% 0; z-index: 2; pointer-events: none; filter: drop-shadow(0 4px 0 var(--os-shadow)); }
 .mm-species { color: var(--os-muted); font: 500 20px/24px var(--os-font-px); }
@@ -371,7 +394,7 @@ span.mm-sectname { cursor: default; }
 .mm-marks canvas, .mm-markrow canvas { display: block; image-rendering: pixelated; }
 .mm-markcss { width: 16px; height: 16px; box-shadow: inset 0 0 0 2px var(--os-edge); }
 .mm-markcss.on { background: var(--os-accent); box-shadow: none; }
-.mm-markrow { grid-template-columns: 24px auto minmax(0, 1fr); }
+.mm-markrow { grid-template-columns: 24px auto minmax(0, 1fr) auto; }
 .mm-compare { border-collapse: collapse; width: 100%; font: 500 20px/24px var(--os-font-px); }
 .mm-compare :is(th, td) { padding: 4px; text-align: center; }
 .mm-compare tr > th:nth-child(2) { color: var(--os-muted); font-weight: 500; }

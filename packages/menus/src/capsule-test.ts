@@ -6,6 +6,7 @@
  * and its front animation, the hold, the recall and the undim. `done` once the editor may go on.
  */
 import { SendOutEffect, ParticleCamera, ParticleManager, type SplRandom } from '@opensinnoh/battle/particles';
+import { PokemonAnimPlayer } from '@opensinnoh/battle/pokemon-anim';
 import { baseNs, type AnimParticle, type BattleAnimData, type CapsuleEditorView, type ParticleSystem, type PokemonSpriteAnim, type Registries, type SealTables } from '@opensinnoh/contracts';
 import { bySource, type Pokemon } from '@opensinnoh/core';
 
@@ -177,11 +178,11 @@ export class CapsuleTest {
   private dimLevel = 0;
   private ball: Ball | null = null;
   private effect: SendOutEffect | null = null;
-  /** The sprite's scale (of 0x100), or null while hidden; its front animation's ticks once loaded. */
+  /** The sprite's scale (of 0x100), or null while hidden; its front animation once loaded. */
   private scale: number | null = null;
-  private animTick: number | null = null;
+  private player: PokemonAnimPlayer | null = null;
   private readonly anim: PokemonSpriteAnim;
-  private readonly positions: BattleAnimData['positions'];
+  private readonly data: BattleAnimData;
   private drawn: AnimParticle[] = [];
 
   /** `mon` is a copy (CapsuleManager_LoadLeadingPokemon) holding the capsule on screen. */
@@ -194,8 +195,8 @@ export class CapsuleTest {
     if (!sprites) throw new Error(`capsule test: no sprites for ${mon.species}`);
     this.anim = sprites.front;
     const data = [...reg.battleAnimData.values()][0];
-    if (!data) throw new Error('capsule test: the packs have no battle animation data (the send-out effect\'s positions)');
-    this.positions = data.positions;
+    if (!data) throw new Error('capsule test: the packs have no battle animation data (the send-out effect\'s positions, the Pokémon\'s animation)');
+    this.data = data;
   }
 
   get done(): boolean {
@@ -222,7 +223,7 @@ export class CapsuleTest {
       this.drawn.push(...this.effect.particles);
     }
     this.ball?.particles(this.drawn);
-    if (this.animTick !== null) this.animTick++;
+    this.player?.tick();
   }
 
   private state(): void {
@@ -238,7 +239,7 @@ export class CapsuleTest {
       case 'open': // THROW_WAIT_FOR_END
         if (!this.ball!.opened) return;
         if (!this.mon.capsule) throw new Error('capsule test: the copy holds no capsule');
-        this.effect = new SendOutEffect(this.deps.tables, this.positions, BATTLER_TYPE, { capsule: this.mon.capsule }, (n) => this.system(n), this.deps.rng);
+        this.effect = new SendOutEffect(this.deps.tables, this.data.positions, BATTLER_TYPE, { capsule: this.mon.capsule }, (n) => this.system(n), this.deps.rng);
         this.scale = 0;
         this.deps.se(SE_OUT);
         this.step = 'grow';
@@ -249,14 +250,14 @@ export class CapsuleTest {
         if (growing) this.scale = Math.min(0x100, this.scale! + GROW);
         if (!this.ball!.done || growing) return;
         this.ball = null;
-        this.animTick = 0;
+        this.player = new PokemonAnimPlayer(this.anim, this.data.pokemonAnims);
         this.step = 'anims';
         return;
       }
       case 'anims': // THROW_WAIT_FOR_ANIMS_END: the seals' systems and the front animation end
-        if (this.effect!.active || this.animTick! < this.anim.frames.reduce((n, f) => n + f.ticks, 0)) return;
+        if (this.effect!.active || !this.player!.done) return;
         this.effect = null;
-        this.animTick = null;
+        this.player = null;
         this.step = 'hold';
         return;
       case 'hold': // THROW_WAIT_AFTER_ANIMS_END
@@ -302,20 +303,7 @@ export class CapsuleTest {
   view(test: { species: Pokemon['species']; form: number; female: boolean; shiny: boolean }): NonNullable<CapsuleEditorView['test']> {
     let sprite: NonNullable<CapsuleEditorView['test']>['sprite'] = null;
     if (this.scale !== null) {
-      let frame = 0;
-      let dx = 0;
-      let dy = 0;
-      if (this.animTick !== null) {
-        let t = this.animTick;
-        for (const f of this.anim.frames) {
-          if (t < f.ticks) {
-            ({ frame, dx, dy } = f);
-            break;
-          }
-          t -= f.ticks;
-        }
-      }
-      sprite = { scale: this.scale / 0x100, frame, dx, dy };
+      sprite = { scale: this.scale / 0x100, ...(this.player && !this.player.done ? { entrance: this.player.view } : {}) };
     }
     const b = this.ball;
     return {

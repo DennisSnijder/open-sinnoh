@@ -8,6 +8,7 @@ import { cursorMark, genderMark, h, hpBar, icon } from '@opensinnoh/ui';
 import type { SummaryPageId, SummaryView } from '@opensinnoh/contracts';
 import { ICON_ANIM, hpColor } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
+import { summaryPicture } from './front-picture.ts';
 import { bandScale, fields, footButton, frameOf, gameText, item, line, moveParts, plate, prompts, screen, scrolls, stageScale, statRows, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX, marks, statusMark } from './modern-party.ts';
 import { baseText, levelMark } from './strings.ts';
@@ -28,7 +29,7 @@ const THREE_COLUMNS = 860;
 function hero(d: DrawContext, v: SummaryView, f: Frame, steps: HTMLElement[]): Node[] {
   const m = v.mon;
   const small = f.layout === 'phone' || f.layout === 'side';
-  const pic = d.art.pokemonFront(m.species, m.form, m.shiny, m.gender === 'female', small ? 1 : f.layout === 'tall' ? bandScale(d) : stageScale(f, FRONT_PX), m.egg);
+  const pic = summaryPicture(d.art, m, small ? 1 : f.layout === 'tall' ? bandScale(d) : stageScale(f, FRONT_PX));
   const ballName = d.registries.items.get(m.ball)?.name;
   const ballArt = d.art.sheet('summary/balls') ? d.art.cells('summary/balls', [m.ball.slice(m.ball.indexOf(':') + 1)], DOT_SCALE) : null;
   const ball = ballArt ? h('span', 'mm-ball', ballArt) : null;
@@ -39,15 +40,17 @@ function hero(d: DrawContext, v: SummaryView, f: Frame, steps: HTMLElement[]): N
   const named = m.gender === 'none' || /[♂♀]/.test(m.name) ? null : genderMark(m.gender);
   const star = m.shiny && !m.egg ? icon('star', 16, S.aria.shiny) : null;
   const level = m.egg ? null : h('span', 'os-num mm-lv', `${levelMark(d.registries)}${m.level}`);
+  // A phone's title bar has the name.
+  const facts = plate([ball, small ? null : line('lab', m.name), star, named, level].filter((n) => n !== null), [
+    h('div', 'mm-nl mm-wrap', ...v.info.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg), ...pokerusMark(m)),
+    marks(d, m.markings),
+    fields([m.item], 'mm-helditem'),
+  ]);
   return [
     h('span', 'mm-pic', pic ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg)),
     steps.length ? h('div', 'mm-monsteps', ...steps) : null,
-    // A phone's title bar has the name.
-    plate([ball, small ? null : line('lab', m.name), star, named, level].filter((n) => n !== null), [
-      h('div', 'mm-nl mm-wrap', ...v.info.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg), ...pokerusMark(m)),
-      marks(d, m.markings),
-      fields([m.item], 'mm-helditem'),
-    ]),
+    // On a phone they alone scroll, when they must: the picture moves over what is around it.
+    small ? scrolls(facts) : facts,
   ].filter((n) => n !== null);
 }
 
@@ -260,6 +263,7 @@ export function modernSummary(d: DrawContext, v: SummaryView): HTMLElement {
     main: main.filter((n) => n !== null),
     foot: [footButton(d, 'back', S.ui.back, false)],
     stage: hero(d, v, f, steps),
+    stageScrolls: true,
     extras: prompts(d, { message: v.message, yesNo: null }),
   });
 }

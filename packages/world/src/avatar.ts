@@ -1,5 +1,5 @@
 import { baseNs } from '@opensinnoh/contracts';
-import { hasNumber } from '@opensinnoh/core';
+import { nsOf, hasNumber } from '@opensinnoh/core';
 import type { FieldSound } from './sound.ts';
 import type { Id } from '@opensinnoh/core';
 import type { Facing, GameState, InputFrame, Registries, StubLog, Vec3 } from '@opensinnoh/contracts';
@@ -95,7 +95,7 @@ type Task =
   | { kind: 'waterfall'; dir: 'up' | 'down'; phase: 'cut-in' | 'move'; t: number; from: Vec3; to: Vec3; tx: number; tz: number }
   | { kind: 'rockClimb'; dir: Facing; phase: 'cut-in' | 'hop-on' | 'move' | 'hop-off' }
   | { kind: 'strength'; dir: Facing; boulder: Actor; phase: 'wait' | 'push'; fall?: Generator<void, void, void> }
-  | { kind: 'mud'; count: number; phase: 'ready' | 'input' }
+  | { kind: 'mud'; count: number; phase: 'start' | 'ready' | 'input' }
   | { kind: 'slide'; dir: Facing; phase: 'walk' | 'spin'; t: number }
   /** JumpOnFloatingPlatform (overlay 9): a Distortion World jump point's jump to a support or the land. */
   | { kind: 'dwJump'; jump: DwJump; phase: 'dir' | 'move' };
@@ -133,12 +133,17 @@ export interface AvatarHost {
   breakSnowball(x: number, z: number): void;
   /** PlayerAvatar_IncrementStepsRecord: RECORD_STEPS grows by one. */
   countStep(): void;
+  /** Rolls a wild encounter on the player's tile; TRUE when its battle starts. */
+  wildEncounter(): boolean;
 }
 
 function inputDir(input: InputFrame): Facing | null {
   const dirs: Facing[] = ['up', 'down', 'left', 'right'];
   return dirs.find((d) => input.pressed.includes(d)) ?? dirs.find((d) => input.held.includes(d)) ?? null;
 }
+
+/** A turn in place (WALK_ON_SPOT_FASTER), not a bump (WALK_ON_SPOT_SLOW). */
+export const turned = (m: { kind: string; ticks: number }): boolean => m.kind === 'onspot' && m.ticks === TURN_TICKS;
 
 const vertical = (d: Facing) => d === 'up' || d === 'down';
 
@@ -386,8 +391,24 @@ export class Avatar {
       }
     } else if (this.events(dir)) return;
     if (this.tileMove(dir)) return;
+    const here = this.h.behaviour(p.x, p.z);
+    const [x, z] = [p.x, p.z];
     if (this.cycling) this.bike(dir);
     else this.normal(dir, input);
+    // The avatar's state is MOVING: a step, a jump or a bump, not a turn in place.
+    if (p.motion && !turned(p.motion)) this.walkSound(here, x, z);
+  }
+
+  /** PlayerAvatar_PlayWalkSE: the sounds of the tile (`here`) a movement starts on, and of very tall grass ahead of it. */
+  private walkSound(here: string, x: number, z: number): void {
+    const play = (source: number) => this.h.sound.play(source);
+    if (onSnow(here, this.elevated) || isSnowWithShadows(here)) play(1353); // SEQ_SE_PL_YUKI
+    if (isPuddle(here)) play(1601); // SEQ_SE_DP_FOOT3_0
+    if (isShallowWater(here)) play(1602); // SEQ_SE_DP_FOOT3_1
+    if (isMud(here) && !isDeepMud(here)) play(1621); // SEQ_SE_DP_MARSH_WALK
+    const [dx, dz] = DELTA[this.movingDir];
+    const bump = this.p.motion!.kind === 'onspot';
+    if (!bump && (isVeryTallGrass(here) || isVeryTallGrass(this.h.behaviour(x + dx, z + dz)))) play(1619); // SEQ_SE_DP_KUSA
   }
 
   /** ov5_021DFE68 / ov5_021DFEF4: Strength, the waterfall descent, the surf dismount, deep mud. */
@@ -517,6 +538,7 @@ export class Avatar {
   /** PlayerAvatar_TileMove_BikeSlope: up only on the bike at speed ≥ 3 holding up; otherwise slide back down. */
   private slope(dir: Facing | null): boolean {
     const moveDir = this.movingDir;
+    this.h.sound.play(1620); // SEQ_SE_DP_SUNA
     if (moveDir === 'up') {
       if (this.cycling && this.speed >= 3 && dir === 'up') {
         this.step('up', WALK_FASTER);
@@ -781,7 +803,7 @@ export class Avatar {
     if (this.escapedMud) return false;
     const here = this.h.behaviour(this.p.x, this.p.z);
     if (!isDeepMud(here) && !isDeepMudWithGrass(here)) return false;
-    this.task = { kind: 'mud', count: 0, phase: 'ready' };
+    this.task = { kind: 'mud', count: 0, phase: 'start' };
     return true;
   }
 
@@ -906,6 +928,7 @@ export class Avatar {
       case 'waterfall': {
         if (t.phase === 'cut-in') {
           if (!this.h.cutInDone()) return;
+          this.h.sound.play(1613); // SEQ_SE_DP_FW463: the ride after a cut-in; surfing down into a waterfall has none.
           t.phase = 'move';
           t.t = 0;
           this.waterfallStart();
@@ -955,9 +978,14 @@ export class Avatar {
         if (!t.fall) this.task = null;
         return;
       case 'mud': {
+        if (t.phase === 'start') {
+          this.h.sound.play(1617); // SEQ_SE_DP_ZUPO
+          t.phase = 'ready';
+        }
         if (t.phase === 'ready') {
           if (p.motion && !(p.motion.kind === 'onspot' && p.motion.ticks === BUMP_TICKS)) return;
           if (t.count >= MUD_WIGGLES) {
+            this.h.sound.play(1618); // SEQ_SE_DP_ZUPO2
             this.escapedMud = true;
             this.task = null;
             return;
@@ -969,7 +997,12 @@ export class Avatar {
         p.motion = null;
         t.phase = 'ready';
         t.count++;
-        if (isDeepMudWithGrass(this.h.behaviour(p.x, p.z))) this.h.log.stub('encounter:mud', 'deep-mud-with-grass encounters (WildEncounters_TryMudEncounter) are not rolled');
+        // WildEncounters_TryMudEncounter: the battle frees the player, who has not turned yet.
+        if (isDeepMudWithGrass(this.h.behaviour(p.x, p.z)) && this.h.wildEncounter()) {
+          this.escapedMud = true;
+          this.task = null;
+          return;
+        }
         if (t.count < MUD_WIGGLES) onSpot(p, dir, TURN_TICKS, 'auto');
         else {
           this.hop(dir, HOP_ON_SPOT, 'auto');
@@ -1043,6 +1076,7 @@ export class Avatar {
         if (!this.h.cutInDone()) return;
         const [dx, dz] = DELTA[t.dir];
         this.mount = this.h.effects.add(FLDEFF.ROCK_CLIMB_MOUNT, 'mount', [tileCentre(p.x + dx), p.y, tileCentre(p.z + dz)], { ticks: null });
+        this.h.sound.play(1575); // SEQ_SE_DP_UG_023
         this.hop(t.dir, HOP, 'auto');
         t.phase = 'hop-on';
         return;
@@ -1150,7 +1184,7 @@ export class Avatar {
     if (!isSurfable(b) || this.surfing) return null;
     const here = this.h.behaviour(p.x, p.z);
     if ((isBridge(here) || isBridgeStart(here)) && this.elevated) return null;
-    const ns = fm.move.slice(0, fm.move.indexOf(':'));
+    const ns = nsOf(fm.move);
     if (!this.h.state.badges.includes(`${ns}:BADGE_ID_FEN` as Id)) return null;
     return this.h.state.party.some((m) => m.moves?.includes(fm.move)) ? fm.label : null;
   }

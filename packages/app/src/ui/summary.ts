@@ -17,6 +17,7 @@ import { ICON_ANIM, MARK_COUNT, hpColor, hpPixels, markCell, marksLabel } from '
 import { messageBox, stop, type DrawContext } from './apps.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { el } from './core.ts';
+import { summaryPicture } from './front-picture.ts';
 import { STATUS_CELLS, sprite, textColor } from './party.ts';
 import type { Palette } from './pixel-font.ts';
 import { baseText, levelMark } from './strings.ts';
@@ -385,8 +386,8 @@ function ribbons(d: DrawContext, v: SummaryView, c: Colors): Node[] {
 
 /**
  * PokemonSummaryScreen_UpdateMiscMonDataSprites and UpdateStatusIcon: the shiny star, the Pokérus, the six markings (the
- * PC preview's characters). The importer has no sheets of the star, the cured mark (`summary/marks` 0 and 1) and the
- * Pokérus' icon (`summary/pokerus`) yet: the ROM font, and a dot for the cured mark, stand in.
+ * PC preview's characters). A base without the star's and the cured mark's sheet (`summary/marks` 0 and 1) and the
+ * Pokérus' icon (`summary/pokerus`) gets the font's, and a dot for the cured mark.
  */
 function marks(d: DrawContext, m: SummaryView['mon'], c: Colors): HTMLElement[] {
   const named = (e: HTMLElement, name: string) => {
@@ -443,7 +444,7 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
     if (s) root.append(s);
   }
   root.append(...marks(d, m, c));
-  const front = d.art.pokemonFront(m.species, m.form, m.shiny, m.gender === 'female', d.unit, m.egg) ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg);
+  const front = summaryPicture(d.art, m, d.unit) ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg);
   root.append(at(el('span', 'sum-picture', front), FRONT.x - 40, FRONT.y - 40, 80, 80));
   // The feed modes print FAVORITE FOOD where the held item shows (window.c DrawConditionPageWindows).
   if (!v.condition.flavor) root.append(label(d, m.item.label, c.white, W.itemLabel), label(d, m.item.value, c.black, W.itemName));

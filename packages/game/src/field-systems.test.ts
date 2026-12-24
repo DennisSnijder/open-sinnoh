@@ -12,7 +12,7 @@ function setup() {
   const notices: [Id, string[]][] = [];
   const starts: unknown[] = [];
   const warps: unknown[][] = [];
-  const game = createGame({ packs: [fieldPack()], seed: 1, createWorld: (d) => ({ ...createFakeWorld(d), warp: (...a) => void warps.push(a), switchMovementType: (id, type) => { d.state.objects.find((o) => o.localId === id)!.movementType = type; }, view: () => ({ ...createFakeWorld(d).view(), actors: d.state.objects.map((o) => ({ localId: o.localId, visible: true })) } as never) }), createScriptRunner: (d) => ({ ...createFakeScriptRunner(d), start: (x) => void starts.push(x), notice: (text, slots) => void notices.push([text as Id, slots]) }), now: () => 'fixed', log: new CountingStubLog(() => {}) });
+  const game = createGame({ packs: [fieldPack()], seed: 1, createWorld: (d) => ({ ...createFakeWorld(d), teleport: (...a) => void warps.push(a), switchMovementType: (id, type) => { d.state.objects.find((o) => o.localId === id)!.movementType = type; }, view: () => ({ ...createFakeWorld(d).view(), actors: d.state.objects.map((o) => ({ localId: o.localId, visible: true })) } as never) }), createScriptRunner: (d) => ({ ...createFakeScriptRunner(d), start: (x) => void starts.push(x), notice: (text, slots) => void notices.push([text as Id, slots]) }), now: () => 'fixed', log: new CountingStubLog(() => {}) });
   const d = { registries: game.registries, state: game.state, world: game.world, scripts: game.scripts, ns: 'fixture', sound: {} as never, log: game.log, openApp: () => {} };
   return { game, d, notices, starts: starts as { label: Id; source: string }[], warps, reg: game.registries, s: game.state };
 }
@@ -70,7 +70,7 @@ describe('Escape Rope', () => {
     expect(() => useFieldItem(d, f('ROPE'))).toThrow(/no exit location/);
     s.escapeLocation = { zone: f('TOWN'), x: 12, z: 17, facing: 'up' };
     useFieldItem(d, f('ROPE'));
-    expect(warps).toEqual([[f('TOWN'), 12, 17, 'up']]);
+    expect(warps).toEqual([[null, { zone: f('TOWN'), x: 12, z: 17, facing: 'up' }, 'dig']]);
     expect(s.bag.items!.find((i) => i.item === f('ROPE'))!.count).toBe(1);
   });
 });
@@ -102,13 +102,12 @@ describe('daily events', () => {
   });
   it('dispatches once at midnight, advances every elapsed day, preserves size and freezes between clock steps, round trips', () => {
     const { game, reg, s } = setup();
-    const log = new CountingStubLog(() => {});
     s.gameTime.now = { date: '2009-03-22', hour: 23, minute: 59, second: 59 };
     write(reg, s, V.size, 33280);
     s.flags[systemFlag(reg, 2739)] = true;
     const next = { date: '2009-03-25', hour: 0, minute: 0, second: 0 };
     let random = s.gameTime.dailyRandom!;
-    updateGameTime(s.gameTime, next, log, (days) => dailyEvents(reg, s, days));
+    updateGameTime(s.gameTime, next, (days) => dailyEvents(reg, s, days));
     expect(s.flags[systemFlag(reg, 2739)] ?? false).toBe(false);
     for (let i = 0; i < 3; i++) random = (Math.imul(random, 1812433253) + 1) >>> 0;
     expect(s.gameTime.dailyRandom).toBe(random);
@@ -116,7 +115,7 @@ describe('daily events', () => {
     expect(read(reg, s, V.level)).toBeLessThanOrEqual(99);
     expect(read(reg, s, V.size)).toBe(33280);
     const rng = { ...s.rng };
-    updateGameTime(s.gameTime, next, log, (days) => dailyEvents(reg, s, days));
+    updateGameTime(s.gameTime, next, (days) => dailyEvents(reg, s, days));
     expect(s.rng).toEqual(rng);
     game.setClock(next.date, '00:00');
     game.load(game.save());
@@ -140,7 +139,7 @@ describe('daily events', () => {
     game.load(save);
     const days = { date: '2009-03-23', hour: 0, minute: 0, second: 0 };
     game.state.gameTime.now = { date: '2009-03-22', hour: 23, minute: 59, second: 59 };
-    updateGameTime(game.state.gameTime, days, new CountingStubLog(() => {}), (n) => dailyEvents(reg, game.state, n));
+    updateGameTime(game.state.gameTime, days, (n) => dailyEvents(reg, game.state, n));
     expect(game.state.gameTime.dailyRandom).toBe((Math.imul(s.gameTime.dailyRandom!, 1812433253) + 1) >>> 0);
   });
 });

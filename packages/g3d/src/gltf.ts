@@ -256,13 +256,15 @@ export function modelToGltf(model: Model, opts: ConvertOptions = {}): ConvertRes
     }
   }
 
+  // Only nodes are named. three's GLTFLoader renames a second use of a name to `name_1`, and an animation finds its node by
+  // name: a scene or mesh named as a node took the names of real nodes (Snowpoint's ship turned with its propellers).
   const meshes: object[] = [];
   const nodes: Record<string, unknown>[] = model.nodes.map((n, i) => {
     const node: Record<string, unknown> = { name: n.name };
     if (opts.animations?.length) Object.assign(node, trsOf(n.matrix));
     else if (!n.identity) node.matrix = n.matrix;
     const prims = primitivesByNode.get(i);
-    if (prims) node.mesh = meshes.push({ name: n.name, primitives: prims }) - 1;
+    if (prims) node.mesh = meshes.push({ primitives: prims }) - 1;
     node.extras = { lantern: { visibilityNode: i, ...(n.billboard !== 'none' ? { billboard: n.billboard } : {}) } };
     return node;
   });
@@ -296,7 +298,7 @@ export function modelToGltf(model: Model, opts: ConvertOptions = {}): ConvertRes
     skins = [{ joints: model.nodes.map((_, i) => i), inverseBindMatrices }];
     for (const [node, primitives] of skinned) {
       const name = skinned.size === 1 ? `${model.name}-skinned` : `${model.name}-skinned-${node}`;
-      roots.push(nodes.push({ name, extras: { lantern: { visibilityNode: node } }, mesh: meshes.push({ name, primitives }) - 1, skin: 0 }) - 1);
+      roots.push(nodes.push({ name, extras: { lantern: { visibilityNode: node } }, mesh: meshes.push({ primitives }) - 1, skin: 0 }) - 1);
     }
   }
 
@@ -341,7 +343,7 @@ export function modelToGltf(model: Model, opts: ConvertOptions = {}): ConvertRes
   const gltf: Record<string, unknown> = {
     asset: { version: '2.0', generator: 'lantern-nds g3d' },
     scene: 0,
-    scenes: [{ name: model.name, nodes: roots }],
+    scenes: [{ nodes: roots }],
     nodes,
     meshes,
     materials: gltfMaterials,

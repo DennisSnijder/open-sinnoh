@@ -10,7 +10,7 @@
  * the ROM picture grows in its plain parts (`grownScreen`), the list takes the room, and what is under or right of it
  * moves along.
  */
-import type { BagView } from '@opensinnoh/contracts';
+import type { BagMove, BagView } from '@opensinnoh/contracts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import type { Piece } from './art.ts';
 import { DS_HEIGHT, DS_WIDTH, at, board, boardContext } from './board.ts';
@@ -32,8 +32,12 @@ const LIST = { x: 104, y: 8, w: 153, h: 128, textX: 112, row: 16, highlightX: 17
 /** windows.c: the count's right edge (ITEM_COUNT_NUMBER_START_POS) and the SELECT mark's x in the list window. */
 const COUNT_RIGHT = 17 * 8 - 2;
 const REGISTERED_X = 96;
+/** BagUI_PrintTMHMNumber, BagUI_PrintBerryNumber: "No." and two digits 5 px down their row, the name at textXOffset 35. */
+const NUMBER = { digits: 16, y: 5, name: 35 };
 /** The description window (0, 18) 32 × 6 tiles, text from x 40. */
 const DESCRIPTION = { x: 40, y: 144, w: 216, h: 48 };
+/** BagUI_PrintTMHMMoveStats (in the description window, which is as wide as the screen) and the two icons (sprites.c). */
+const MOVE = { labels: 0, right: 96, pp: 48, values: 160, type: [64, 8], category: [168, 8] } as const;
 /** Decomp enum ItemPocket. */
 const POCKET_BERRIES = 4;
 /** Phones: rows as tall as the party menu's there (more than the DS's 16 px, for a finger). */
@@ -112,10 +116,10 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   const highlight = () => itemHighlight(d, g);
   // The item being moved is written in another colour, and the cursor is the bar it would go before (SwitchSpritesForSorting).
   const moving = v.moving ?? null;
-  const cursorMark = () => (moving === null ? highlight() : at(el('span', 'move-bar'), LIST.textX - LIST.x, 0, LIST.w + g.x - (LIST.textX - LIST.x) - 8, 0));
+  const cursorMark = () => (moving === null ? highlight() : movingBar(d, g));
   v.rows.forEach((r, i) => {
     const ink = i === moving ? 'chosen' : undefined;
-    const content: Node[] = [el('span', 'item-name', d.text(r.label, ink))];
+    const content: Node[] = r.numbered ? numberedName(d, r.numbered, g, ink) : [el('span', 'item-name', d.text(r.label, ink))];
     if (r.registered) content.push(sprite(d, 'bag/entry_icons', 'registered', REGISTERED_X + LIST.textX - LIST.x, 0, 'registered-mark') ?? el('span', 'registered-mark css', 'SELECT'));
     if (r.count) content.push(el('span', 'count', d.text(r.count, ink)));
     const row = stop(d, `row:${i}`, content, 'item-row', v.cursor === i);
@@ -134,17 +138,71 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
 
   // The selected item's icon and description (BAG_SPRITE_ITEM; the description window).
   const selected = v.rows[moving ?? v.cursor];
-  if (selected) {
+  if (selected && !v.move) {
     // SELECT for a finger or a mouse: a tap on the picture picks the item up.
     const icon = d.art.itemIcon(selected.item, true);
     const picture = v.canMove && moving === null ? tapButton(d, 'move', 'bag-item-icon', icon ? [icon] : [], S.modern.move) : el('span', 'bag-item-icon', icon);
     root.append(at(picture, SPRITES.item[0] - 16, SPRITES.item[1] + g.y - 16, 32, 32));
   }
-  root.append(at(el('div', 'item-panel-text', d.flow(v.description, true, 'light')), DESCRIPTION.x, DESCRIPTION.y + g.y, DESCRIPTION.w + g.x, DESCRIPTION.h));
+  // sHiddenItemSpriteBoxTiles: a machine's move leaves out the item's box (the pane is plain from its x 40 on).
+  if (v.move) {
+    const [w, h] = [DESCRIPTION.x, 40];
+    const plain = d.art.pieces('bag/screen', w, h, [{ from: [DESCRIPTION.x, DESCRIPTION.y, w, h], to: [0, 0, w, h] }], d.unit);
+    if (plain) root.append(at(el('span', 'ds-picture', plain), 0, DESCRIPTION.y + g.y, w, h));
+  }
+  root.append(v.move ? moveData(d, v.move, g) : at(el('div', 'item-panel-text', d.flow(v.description, true, 'light')), DESCRIPTION.x, DESCRIPTION.y + g.y, DESCRIPTION.w + g.x, DESCRIPTION.h));
 
   if (moving === null && (v.menu || v.message || v.quantity || v.yesNo)) for (const e of [...root.children]) (e as HTMLElement).inert = true;
   root.append(...overlays(d, v, g));
   return root;
+}
+
+/** A TM, an HM or a berry in the list: its small number (the HM's mark before it), then its name. */
+function numberedName(d: DrawContext, n: NonNullable<BagView['rows'][number]['numbered']>, g: Grown, ink: 'chosen' | undefined): Node[] {
+  const x = LIST.textX - LIST.x;
+  const top = (g.row - LIST.row) / 2;
+  const name = el('span', 'item-name numbered', d.text(n.name, ink));
+  const digits = d.art.cells('bag/numbers', [...n.number], d.unit);
+  const mark = n.kind === 'hm' ? sprite(d, 'bag/entry_icons', 'hm', x, top, 'item-number') : sprite(d, 'bag/numbers', 'no', x, top + NUMBER.y, 'item-number');
+  if (!digits || !mark) return [el('span', 'item-number css', d.text(`${n.kind === 'hm' ? 'HM' : 'No.'}${n.number}`, ink)), name];
+  mark.append(el('span', 'sr-only', `${n.kind === 'berry' ? '' : n.kind.toUpperCase()}${n.number}`));
+  // CharCode_FromInt pads an HM's one digit on the left.
+  return [mark, at(el('span', 'ds-sprite', digits), x + NUMBER.digits + (2 - n.number.length) * 8, top + NUMBER.y, n.number.length * 8, 8), name];
+}
+
+/** The bar an item being moved goes before (BAG_SPRITE_MOVING_ITEM_POS_BAR), as wide as the list. */
+function movingBar(d: DrawContext, g: Grown): HTMLElement {
+  const cell = d.art.sheet('bag/moving_bar')?.cells[0];
+  if (!cell) return at(el('span', 'move-bar'), LIST.textX - LIST.x, 0, LIST.w + g.x - (LIST.textX - LIST.x) - 8, 0);
+  const half = cell.w / 2;
+  const canvas = d.art.pieces('bag/moving_bar', cell.w + g.x, cell.h, [
+    { from: [0, 0, half, cell.h], to: [0, 0, half, cell.h] },
+    { from: [half, 0, 1, cell.h], to: [half, 0, g.x, cell.h] },
+    { from: [half, 0, half, cell.h], to: [half + g.x, 0, half, cell.h] },
+  ], d.unit)!;
+  return at(el('span', 'move-bar rom', canvas), LIST.highlightX - LIST.x - cell.ox, -cell.oy, cell.w + g.x, cell.h);
+}
+
+/** BagUI_PrintTMHMMoveStats: a machine's move over the description's window. */
+function moveData(d: DrawContext, m: BagMove, g: Grown): HTMLElement {
+  const text = (s: string, x: number, row: number) => at(el('span', '', d.text(s, 'light')), x, row * 16, MOVE.right, 16);
+  const icon = (id: Parameters<DrawContext['art']['typeIcon']>[0], name: string, [x, y]: readonly [number, number]) => {
+    const art = d.art.typeIcon(id, d.unit);
+    const node = at(art ? el('span', 'ds-sprite', art) : el('span', '', d.text(name, 'light')), x - 16, y - 8, art ? 32 : MOVE.right - MOVE.pp, 16);
+    node.title = name;
+    if (art) node.append(el('span', 'sr-only', name));
+    return node;
+  };
+  return at(
+    el('div', 'move-data',
+      text(m.type.label, MOVE.labels, 0), icon(m.type.id, m.type.name, MOVE.type),
+      text(m.pp.label, MOVE.labels, 1), text(m.pp.value, MOVE.pp, 1),
+      text(m.category.label, MOVE.right, 0), icon(m.category.id, m.category.name, MOVE.category),
+      text(m.power.label, MOVE.right, 1), text(m.power.value, MOVE.values, 1),
+      text(m.accuracy.label, MOVE.right, 2), text(m.accuracy.value, MOVE.values, 2),
+    ),
+    0, DESCRIPTION.y + g.y, DS_WIDTH + g.x, DESCRIPTION.h,
+  );
 }
 
 /** The cursor row's highlight (`bag/item_highlight`), centred in its row; its middle column makes it as wide as the list. */

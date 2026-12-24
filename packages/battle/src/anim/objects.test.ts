@@ -13,7 +13,7 @@ const sheet: Ui2dSheet = {
   cells: [0, 1].map((i) => ({ x: i * 8, y: 0, w: 8, h: 8, ox: 3, oy: 5 })),
   animations: [{ mode: 'forward', loopStart: 0, frames: [{ cell: 0, ticks: 8 }, { cell: 1, ticks: 12, dx: 2, dy: -3, rotation: 0.25, scaleX: 2, scaleY: 0.5 }] }, { mode: 'loop', loopStart: 0, frames: [{ cell: 1, ticks: 2 }] }],
 };
-const data: BattleAnimData = { id: asId('test:anim'), positions: [], axes: [], backgrounds: [], statChange: [] };
+const data: BattleAnimData = { id: asId('test:anim'), positions: [], axes: [], backgrounds: [], statChange: [], pokemonAnims: [] };
 const reg = { battleAnimations: new Map(), particleSystems: new Map(), battleAnimData: new Map([[data.id, data]]), ui2d: new Map([[sheet.id, sheet]]) };
 const setup = [
   ...command('InitSpriteManager', 0, 16, 1, 1, 1, 1, 0, 0),
@@ -158,6 +158,15 @@ describe('sprite callbacks with a contest branch', () => {
       expect(shown.at(-1)!.map((s) => s.x)).toEqual([xs[1] + 2, xs[0] + 2]);
       expect(v.objects.size).toBe(0);
     }
+  });
+
+  it('EscapeItem: from the bottom left over an arc to the middle, then faded', () => {
+    const seen = frames(vm(script('EscapeItem'))).filter((s) => s.length).map((s) => s[0]!);
+    expect(seen[0]).toMatchObject({ x: -30, y: 160, alpha: 1 });
+    expect(Math.min(...seen.map((s) => s.y))).toBeLessThan(90);
+    // 111, as the DS rounds, and the fixture's last frame is 2 px off.
+    expect(seen.at(-1)!.x).toBe(113);
+    expect(seen.at(-1)!.alpha).toBeLessThan(0.1);
   });
 
   it('StringShot: three threads over the defender’s spot (the contestant’s in a contest), squeezed and faded', () => {

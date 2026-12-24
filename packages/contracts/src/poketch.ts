@@ -177,6 +177,8 @@ export interface PoketchSprite {
   scale?: number;
   /** Drawn with the theme palette's colours 1↔4 and 8↔15 swapped (the app counter, OBJ palette 15). */
   invert?: boolean;
+  /** 0.71.0. Drawn under the Pokémon icons instead of over them (the friendship checker's jump shadow). */
+  behind?: boolean;
 }
 
 /** A rect copied from a one-cell `ui2d` sheet (a BG screen) to the screen: the decomp's tilemap edits. */
@@ -191,7 +193,7 @@ export interface PoketchBlit {
 
 /**
  * What the Pokétch shows. Layers, bottom first: `bg` (one-cell sheets drawn at 0, 0), `blits`, `bitmap`,
- * `icons`, `sprites` (later on top), `text`. All art is imported in the green palette; the app recolours it
+ * `icons` (the `behind` sprites under them), `sprites` (later on top), `text`. All art is imported in the green palette; the app recolours it
  * to `color` (the theme's second palette with `backlight`).
  */
 export interface PoketchView {
@@ -224,6 +226,8 @@ export interface PoketchView {
   counter: number | null;
   /** Where a pointer (keyboard or gamepad) can tap, in screen px; empty = anywhere on the LCD (drawing apps). */
   targets: PoketchRect[];
+  /** 0.71.0. Without `targets`: small things a finger beside them takes hold of (the marking map's markers). */
+  grabs?: PoketchRect[];
   /** What the app shows, as data (tests, accessibility). */
   info: Record<string, string | number | boolean | null | (string | number | null)[]>;
 }
@@ -240,6 +244,11 @@ export interface PoketchTick {
 
 export interface PoketchModel {
   step(tick: PoketchTick): void;
+  /**
+   * 0.71.0. The field map was left and is back (a battle, a full-screen app, a warp): the DS shuts the Pokétch down
+   * with the map and starts the current app again, which keeps only its short-term memory (PoketchMemory).
+   */
+  reload(): void;
   view(): PoketchView;
 }
 

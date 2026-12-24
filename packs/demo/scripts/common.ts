@@ -1,9 +1,11 @@
 // The scripts the engine starts itself (newGame's labels, tile behaviours) and the trainer battles' flow: our own
 // scripts on the decomp's trainer commands (as the fixture's).
-import { eq, label, test } from '@opensinnoh/script';
+import { eq, label, ne, test } from '@opensinnoh/script';
 import { RESULT, say, t, v } from './lib/common.ts';
 
 const TRAINER_0 = v('VAR_0x8004');
+const COUNT = v('VAR_0x8004');
+const SLOT = v('VAR_0x8005');
 const PRE = v('VAR_MSG_PRE');
 const POST = v('VAR_MSG_POST');
 const FEW = v('VAR_MSG_FEW');
@@ -25,6 +27,21 @@ export default [
     s.waitAbPress();
     s.closeMessage();
     s.hatchEgg();
+    s.releaseAll();
+    s.end();
+  }),
+  // Every party member poison left with its last HP is cured, with one line for all.
+  label('demo:Common_PoisonFainted', (s) => {
+    s.lockAll();
+    s.getPartyCount(COUNT);
+    s.setVarFromValue(SLOT, 0);
+    s.goTo(label('demo:Common_PoisonFaintedNext'));
+  }),
+  label('demo:Common_PoisonFaintedNext', (s) => {
+    s.survivePoison(RESULT, SLOT);
+    s.addVar(SLOT, 1);
+    s.if(ne(SLOT, COUNT), (s) => s.goTo(label('demo:Common_PoisonFaintedNext')));
+    say(s, t('Common_Text_PoisonSpent'));
     s.releaseAll();
     s.end();
   }),

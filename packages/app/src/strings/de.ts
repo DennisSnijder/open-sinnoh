@@ -268,6 +268,7 @@ export const DE: Strings = {
     modsUnreadable: (message) => `Die Liste der Mods konnte nicht gelesen werden: ${message}`,
     saveUnreadable: (message) => `Dein Spielstand kann nicht gelesen werden: ${message}`,
     signHint: (key) => (key ? `Drück ${key}, um zu unterschreiben` : 'Tippe auf das Feld, um zu unterschreiben'),
+    watchHint: (key) => `Drück ${key}, um den Bildschirm zu berühren`,
     radarHint: (key) => (key ? `Drück ${key} für das Radar` : 'Tippe auf den Boden für das Radar'),
     goOnHint: (key) => `Drück ${key}, um fortzufahren`,
     walkHint: 'Geh mit den Pfeiltasten',
@@ -574,6 +575,10 @@ export const DE: Strings = {
     emptySlot: (n) => `Freier Platz ${n}`,
     nothingHere: 'Hier ist kein Pokémon.',
     marks: ['Kreis', 'Dreieck', 'Quadrat', 'Herz', 'Stern', 'Raute'],
+    boxFast: 'Schneller Cursor',
+    boxFilter: 'Nach Markierung filtern',
+    boxFilterOff: 'Filter aus',
+    boxFilterItem: 'Trägt ein Item',
     pokegearSoon: 'Der PokéCom ist in dieser Vorschau noch nicht fertig.',
   },
 

@@ -11,8 +11,9 @@ import { bySource, nsOf, numbered } from './numbers.ts';
 /**
  * The native system vars these systems read and write, by the base game's number (`sourceIndex`).
  * `newsPress`: VAR_NEWS_PRESS_DEADLINE (system_vars.c SystemVars_GetNewsPressDeadline), counted down each day.
+ * `friendshipSteps`: VAR_FRIENDSHIP_INCREMENT_STEP_COUNTER (friendship.ts `FRIENDSHIP_STEPS`).
  */
-export const FIELD_VARS = { battery: 16435, activeSteps: 16436, size: 16437, newsPress: 16443, lotteryLow: 16444, lotteryHigh: 16445, level: 16449 } as const;
+export const FIELD_VARS = { battery: 16435, activeSteps: 16436, size: 16437, newsPress: 16443, lotteryLow: 16444, lotteryHigh: 16445, level: 16449, friendshipSteps: 16458 } as const;
 /** FLAG_VS_SEEKER_USED. */
 export const SEEKER_USED = 2413;
 /** MOVEMENT_TYPE_VS_SEEKER_SPIN. */

@@ -223,6 +223,13 @@ export const MENU_TEXT = {
   /** {var 0} = item: moving an item within its pocket. */
   bagMoveWhere: 'Bag_Text_MoveItemWhere',
   bagCheckTag: 'Bag_Text_CheckTag',
+  /** BagUI_PrintTMHMMoveStats. */
+  bagMoveType: 'Bag_Text_Type',
+  bagMovePp: 'Bag_Text_PP',
+  bagMoveCategory: 'Bag_Text_Category',
+  bagMovePower: 'Bag_Text_Power',
+  bagMoveAccuracy: 'Bag_Text_Accuracy',
+  bagMoveNone: 'Bag_Text_Not_Applicable',
   /** BagContext_FormatErrorMessage: ITEM_USE_CANNOT_DISMOUNT, _WITH_PARTNER, _FISH_HERE, _USE_GENERIC ({var 0} = player). */
   bagCannotDismount: 'Bag_Text_CannotDismount',
   bagCannotUseWithPartner: 'Bag_Text_CannotUseWithPartner',
@@ -336,6 +343,13 @@ export const MENU_TEXT = {
   boxConfirmExit: 'BoxText_ConfirmExit',
   boxConfirmContinue: 'BoxText_ConfirmContinue',
   boxPickDepositBox: 'BoxText_PickDepositBox',
+  boxMonSelected: 'BoxText_MonSelected',
+  boxWhatDo: 'BoxText_WhatDo',
+  boxJumpToBox: 'BoxText_JumpToBox',
+  boxPickTheme: 'BoxText_PickTheme',
+  boxPickWallpaper: 'BoxText_Wallpaper',
+  boxItemSelected: 'BoxText_ItemSelected',
+  boxGiveToMon: 'BoxText_GiveToMon',
   boxNoItem: 'BoxText_NoItem',
   boxNoItemLabel: 'BoxText_NoItem',
   boxEggNoItem: 'BoxText_EggsCantHoldItems',

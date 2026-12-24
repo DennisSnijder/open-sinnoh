@@ -2,7 +2,7 @@
  * Game composition: packs → registries/labels, GameState, VM + world, the fixed 30 Hz tick, saves.
  * Headless: no DOM. The app (packages/app) renders `world` and `scripts.view()` and drives input.
  */
-import { DAY_PERIODS, dayPeriod, nsOf, monGender, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, heal, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type PackData } from '@opensinnoh/core';
+import { nsOf, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type PackData } from '@opensinnoh/core';
 import {
   BOX_SIZE,
   DEFAULT_DEVICE_OPTIONS,
@@ -11,7 +11,6 @@ import {
   DEFAULT_WALLPAPERS,
   PLAY_HOURS_MAX,
   firstFreeBox,
-  markCaught,
   newPoketchState,
   newRoamerState,
   poketchRuns,
@@ -20,11 +19,9 @@ import {
   newFashionCase,
   newSealCase,
   newTvState,
-  tvCatch,
   tvDaily,
   tvTimeSlot,
   DRESS_UP_PHOTOS,
-  storeInBox,
   trainerIdFor,
   type AppHost,
   type AppModel,
@@ -62,28 +59,27 @@ import {
   type World,
   type AudioOutput,
   JOURNAL_EVENT,
-  isWildKind,
   journalDate,
   journalOpensOnContinue,
   journalOwned,
   openJournalPage,
   type JournalDate,
   journalEvent,
-  journalMon,
-  journalTrainer,
   levelledTrainers,
   blackOutZone,
 } from '@opensinnoh/contracts';
-import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
+import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
-import { fieldItemCheck, useFieldItem, useRegisteredItem } from './field-items.ts';
+import { fieldItemCheck, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
-import { canonicalState, checkSave, cloneState, encounterSeed, type PackChange } from './save.ts';
+import { canonicalState, checkSave, cloneState, type PackChange } from './save.ts';
+import { encounterSeed } from './save-migrations.ts';
 import { SoundSystem } from './sound.ts';
+import { applyBattleResult } from './battle-result.ts';
 import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm, type BattleMusic } from './battle-music.ts';
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
 import { CountingStubLog } from './stub-log.ts';
@@ -334,7 +330,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
   const fieldRng = new Prng(fieldSeed(seed));
   const dailyRandom = newDailyRandom(fieldRng.next());
   return {
-    schemaVersion: 25,
+    schemaVersion: 26,
     packs: order.map(({ id, version }) => ({ id, version })),
     names: { ...(options?.names ?? record.names) },
     gender: options?.gender ?? record.gender,
@@ -372,6 +368,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
     registeredItem: null,
     wallpapersUnlocked: 0,
     repel: 0,
+    poisonSteps: 0,
     records: { score: 0, hallOfFame: null, timesLinked: 0, linkBattleWins: 0, linkBattleLosses: 0, linkTrades: 0, counts: {} },
     signature: null,
     options: savedOptions(DEFAULT_DEVICE_OPTIONS),
@@ -502,6 +499,9 @@ export function createGame(options: GameOptions): Game {
   let pendingMenu = false;
   /** The Pokétch device (not saved: a load or new game starts it afresh, as the DS's power-on does). */
   let poketch: PoketchModel | null = null;
+  /** The field map's loads the Pokétch has seen, and whether a battle or a full-screen app replaced the map since. */
+  let poketchLoads = 0;
+  let fieldReplaced = false;
   const popup = new MapPopupState();
   /** The zone and map-load count after the last tick: a new load is a warp, a new zone alone a crossing. */
   let seen: { zone: Id; loads: number } | null = null;
@@ -611,7 +611,8 @@ export function createGame(options: GameOptions): Game {
       if (setup.kind === 'wild' && wildBattles === 'flee') {
         log.stub('battle:wild-flee', 'replay "wild flee": the wild Pokémon is met and the player flees without a battle');
         battleLog({ kind: 'wild', trainers: [], species: setup.wild.map((w) => w.species), result: 'fled' });
-        lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, defeated: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [] };
+        const roamer = setup.wild[0]!.roamer;
+        lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, defeated: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [], ...(roamer && { roamer: { hp: roamer.hp, status: roamer.status } }) };
         return;
       }
       // Decomp: a wild Pokémon is seen when the battle starts.
@@ -746,35 +747,16 @@ export function createGame(options: GameOptions): Game {
   let pendingFieldItem: Id | null = null;
   const onDaily = (days: number) => daysPassed(registries, state, days);
   const onMinutes = (minutes: number) => timedEvents(registries, state, minutes, clock());
-  const fieldItems = () => ({ registries, state, world, scripts, sound, log, ns, openApp: (request: { app: 'poffin-case' } | { app: 'journal' } | { app: 'town-map' }) => openApp(request, false) });
+  const fieldItems = () => ({ registries, state, world, scripts, sound, log, ns, openApp: (request: Parameters<FieldItemDeps['openApp']>[0]) => openApp(request, false) });
   // Follower talk (OpenSinnoh, with the HGSS add-on's data): the field's own task while it runs.
   const talk = followerTalk({ registries, state: () => state, world: () => world, scripts: () => scripts, sound, rng, ns, on: () => device.options().followerTalk === 0 });
   const repel = repelPrompt({ registries, state: () => state, scripts: () => scripts, ns, on: () => device.options().repelPrompt === 0 });
-  /**
-   * Decomp encounter.c's journal entries at a field battle's end: a won wild battle (wild, roamer, AI partner, Safari)
-   * from the fifth since the last map change (wildMonDefeated, reset by FieldMapChange_UpdateGameData: any map load
-   * here) writes the defeated line, a capture the caught line (the battle's time of day: the clock's period at the
-   * end, inferred); a won trainer or tag battle the trainer entry. The count is not saved: a load (a new world) starts
-   * it again, as the DS's field system does.
-   */
+  /** The wild Pokémon defeated since the last map change (battle-result.ts `BattleField`). */
   const wildDefeats: { world: unknown; loads: number; count: number } = { world: null, loads: -1, count: 0 };
-  const journalBattle = (setup: BattleSetup, result: BattleResult) => {
-    if (isWildKind(setup.kind)) {
-      const period = DAY_PERIODS.indexOf(dayPeriod(state.gameTime.now.hour));
-      const genderOf = (g: string | undefined) => (g === 'male' ? 0 : g === 'female' ? 1 : 2);
-      if (result.outcome === 'won') {
-        const loads = world.loads;
-        if (loads !== wildDefeats.loads || world !== wildDefeats.world) Object.assign(wildDefeats, { world, loads, count: 0 });
-        if (++wildDefeats.count >= 5) {
-          const foe = battle?.run?.view().battlers.find((x) => x.side === 'enemy');
-          if (foe) journalMon(registries, state, 'defeated', foe.species, genderOf(foe.gender), period);
-        }
-      } else if (result.outcome === 'caught' && result.caught) {
-        journalMon(registries, state, 'caught', result.caught.mon.species, genderOf(monGender(dexOf(registries), result.caught.mon)), period);
-      }
-    } else if ((setup.kind === 'trainer' || setup.kind === 'first') && result.outcome === 'won' && setup.trainers[0]) {
-      journalTrainer(registries, state, setup.trainers[0], state.player.zone);
-    }
+  const countDefeat = () => {
+    const loads = world.loads;
+    if (loads !== wildDefeats.loads || world !== wildDefeats.world) Object.assign(wildDefeats, { world, loads, count: 0 });
+    return ++wildDefeats.count;
   };
   const host: AppHost = {
     // The DS options in SAVED_OPTIONS are saved with the game (GameState v6); text speed and the modern options are the device's.
@@ -807,6 +789,8 @@ export function createGame(options: GameOptions): Game {
     undergroundAhead: () => world.undergroundAhead(),
     undergroundMiningRand: () => world.undergroundMiningRand(),
     undergroundDecoration: (view) => world.undergroundDecoration(view),
+    shopCamera: (x) => world.shakeCamera(x),
+    savePose: (on) => world.savePose(on),
     undergroundTrapShadow: (size) => world.undergroundTrapShadow(size),
     undergroundPlace: () => world.undergroundPlace(),
     spiritombVendors: () => device.options().spiritombVendors === 0,
@@ -819,6 +803,7 @@ export function createGame(options: GameOptions): Game {
     // The contest waits for its animations' chunk (`step`); a load that failed before is tried again.
     if (request.app === 'contest') contestAnimation?.load().catch(() => {});
     app = { model: options.createApp(request, { registries, state, log, host }), name: request.app, script };
+    fieldReplaced ||= !FIELD_APPS.has(request.app);
   };
   /**
    * Decomp BATTLE_STATE_CHECK_EVOLUTION (Battle_FindEvolvingPartyMember): the next party member that
@@ -989,28 +974,8 @@ export function createGame(options: GameOptions): Game {
       if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
       battle = null;
     } else if (result) {
-      state.party = result.party;
-      state.bag = result.bag;
-      for (const species of result.seen) markSeen(state, species, null);
-      if (result.caught) {
-        // Decomp BattleSystem_TryIncrementTrainerScoreCaughtSpecies: a species new to the Pokédex.
-        scoreCatch(state, registries, result.caught.mon.species);
-        markCaught(state, registries, result.caught.mon);
-        if (result.caught.box !== null) storeInBox(state, registries, result.caught.box, result.caught.mon);
-      }
-      state.money = result.money;
-      // Decomp encounter.c FieldTask_Encounter / FieldTask_WildEncounter: a battle the player did not lose, with a
-      // partner walking along (the has-partner flag), heals the party (Party_HealAllMembers).
-      if (result.outcome !== 'lost' && result.outcome !== 'draw' && state.hasPartner) for (const mon of state.party) heal(dexOf(registries), mon);
-      // Decomp encounter.c UpdateGameRecords: only after a battle the player did not lose (CheckPlayerWonEncounter).
-      if (result.outcome !== 'lost' && result.outcome !== 'draw') scoreBattle(state, registries, b.setup.kind, result.outcome, result.caught?.mon.species ?? null);
-      journalBattle(b.setup, result);
-      // Decomp encounter.c: after a wild, roamer or AI-partner battle (not the Safari Game's or the tutorial's), the
-      // Catch That Pokémon Show (FieldSystem_SaveTVSegment_CatchThatPokemonShow).
-      if (b.setup.kind === 'wild' || b.setup.kind === 'static' || b.setup.kind === 'legendary') {
-        const m = result.caught?.mon;
-        tvCatch(state, result.outcome, result.ballsThrown, m ? { species: m.species, ball: m.ball, nickname: m.nickname } : null);
-      }
+      const run = b.run;
+      applyBattleResult(state, registries, b.setup, result, { countDefeat, foe: () => run.view().battlers.find((x) => x.side === 'enemy') });
       // The field's return (decomp encounter.c FieldTransition_StartMap → FieldMap_Init), for every field battle:
       // unless the player lost or drew (the tutorial whatever its result), the field is rebuilt, which runs the
       // zone's on-load and on-resume scripts before the battle's script goes on. Scripts rely on it with
@@ -1026,6 +991,7 @@ export function createGame(options: GameOptions): Game {
       lastResult = result;
       if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
       battle = null;
+      fieldReplaced = true;
       // Decomp: after a win, a catch or a flight, the Pokémon that levelled may evolve before the field returns.
       evolving = result.outcome === 'won' || result.outcome === 'caught' || result.outcome === 'fled' ? [...result.levelled] : [];
       // Back on the field (FieldBGM_PlayEffectiveForMapHeader): the paused field BGM fades back in.
@@ -1037,15 +1003,21 @@ export function createGame(options: GameOptions): Game {
   /** The running Pokétch, created when it starts running and dropped when it stops (decomp PoketchSystem_Create / shutdown). */
   const poketchModel = (): PoketchModel | null => {
     if (!options.createPoketch || !poketchRuns(state, registries)) return (poketch = null);
-    return (poketch ??= options.createPoketch({ registries, state, log, rng, clock, sound, radarChain: () => world.radarChain(), ...(registries.poketchApps.size ? { modApps } : {}) }));
+    if (poketch) return poketch;
+    poketchLoads = world.loads;
+    fieldReplaced = false;
+    return (poketch = options.createPoketch({ registries, state, log, rng, clock, sound, radarChain: () => world.radarChain(), ...(registries.poketchApps.size ? { modApps } : {}) }));
   };
   /**
-   * One Pokétch tick (field ticks only: menus and battles pause it). Its input is the panel touch, as the DS
-   * bottom screen's, while no script runs and no panel choice is up.
+   * One Pokétch tick (field ticks only: menus and battles pause it, and it starts again after them). Its input is the
+   * panel touch, as the DS bottom screen's, while no script runs and no panel choice is up.
    */
   const stepPoketch = (frame: InputFrame) => {
     const model = poketchModel();
     if (!model) return;
+    if (fieldReplaced || poketchLoads !== world.loads) model.reload();
+    fieldReplaced = false;
+    poketchLoads = world.loads;
     const busy = scriptBusy();
     const t = frame.touch;
     const touch = t && (t.screen ?? 'panel') === 'panel' && !busy ? { x: t.x, y: t.y } : null;
@@ -1219,6 +1191,8 @@ export function createGame(options: GameOptions): Game {
         // The contest app waits for the move animations' chunk (like a battle for its engine): nothing moves meanwhile.
         if (app.name === 'contest' && contestAnimation && !contestAnimation.get()) return;
         const result = app.model.step(frame);
+        // The start menu's own screens (the bag, the party …) replace the map as well; a press or a tap opens them.
+        if (!result && !fieldReplaced && (frame.pressed.length || frame.tap !== undefined)) fieldReplaced = !FIELD_APPS.has(app.model.view().app);
         if (result) {
           const { script, evolution, underground, journalRoll } = app;
           app = null;
@@ -1282,7 +1256,7 @@ export function createGame(options: GameOptions): Game {
       }
       blackOutStep(frame);
       // Decomp sub_020559DC: the saved clock follows the RTC while no field task (script) runs.
-      if (!scripts.running()) updateGameTime(state.gameTime, clock(), log, onDaily, onMinutes);
+      if (!scripts.running()) updateGameTime(state.gameTime, clock(), onDaily, onMinutes);
       // The world gates its own triggers: frame scripts and trainer sight also run between forced steps.
       if (!scripts.running() && !blackOut) {
         // Decomp HandleFieldInput: A, or an event the field input starts (a script, a warp, a slide, a
@@ -1357,7 +1331,7 @@ export function createGame(options: GameOptions): Game {
       // Decomp GameStartLoadSave_Main: a changed clock starts the penalty and turns Sky Forme Shaymin back to Land.
       if (clockChanged(next.gameTime, clock())) shayminToLand(registries, next.party);
       // The days and minutes the game was closed for.
-      updateGameTime(next.gameTime, clock(), log, (days) => daysPassed(registries, next, days), (minutes) => timedEvents(registries, next, minutes, clock()));
+      updateGameTime(next.gameTime, clock(), (days) => daysPassed(registries, next, days), (minutes) => timedEvents(registries, next, minutes, clock()));
       wire(next);
       world.enter(entry);
       hearZone(watchZone());
@@ -1406,13 +1380,14 @@ export function reloadGame(game: Game, options: GameOptions): Game {
 
 /**
  * FieldSystem_HandleDailyEvents, the days that passed (at midnight, or while the game was closed): the daily values and
- * flags (core `dailyEvents`), Party_UpdatePokerusStatus, the TV's day, and Underground_HandleDailyEvents (buried spheres
+ * flags (core `dailyEvents`), Party_UpdatePokerusStatus, the TV's day, the badges' polish, and Underground_HandleDailyEvents (buried spheres
  * grow, the seed moves on, new spots are due).
  */
 function daysPassed(registries: Registries, state: GameState, days: number): void {
   if (hasFieldSystems(registries)) dailyEvents(registries, state, days, villaDaily(registries, state));
   elapsePokerus(state.party, days);
   tvDaily(state);
+  tarnishBadges(registries, state, days);
   if (state.underground) undergroundDaily(state.underground, days);
 }
 

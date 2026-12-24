@@ -149,7 +149,7 @@ function art() {
       types: [...host.querySelectorAll<HTMLCanvasElement>('.type-icon canvas')].filter(painted).length,
       badges: [...host.querySelectorAll<HTMLCanvasElement>('.badge-slot.rom canvas')].filter(painted).length,
       marks: [...host.querySelectorAll<HTMLCanvasElement>('.box-marks canvas, .mark-entry canvas')].filter(painted).length,
-      compare: [...host.querySelectorAll<HTMLElement>('.compare-board.rom-picture')].filter((e) => e.style.backgroundImage.startsWith('url(')).length,
+      compare: [...host.querySelectorAll<HTMLElement>('.compare-board.rom-picture')].filter((e) => e.style.backgroundImage.startsWith('url(')).length + [...host.querySelectorAll<HTMLCanvasElement>('.compare-board > canvas')].filter(painted).length,
       compareNames: host.querySelectorAll('.cmp-name').length,
       compareCells: host.querySelectorAll('.cmp-cell').length,
       compareDots: host.querySelectorAll('.cmp-dot').length,
@@ -193,9 +193,16 @@ function art() {
       itemHighlight: [...host.querySelectorAll<HTMLCanvasElement>('.item-highlight canvas')].filter(painted).length,
       registered: [...host.querySelectorAll<HTMLCanvasElement>('.item-row .registered-mark canvas')].filter(painted).length,
       // The PC's top screen: its BG, the wallpaper, the party tray, the hand; compare's corner buttons.
-      boxScreen: loaded('.box-board > .ds-picture.rom-picture:first-child') + [...host.querySelectorAll<HTMLCanvasElement>('.box-board > .ds-sprite:first-child canvas')].filter(painted).length,
-      wallpaper: loaded('.box-wallpaper.rom-picture'),
-      tray: loaded('.box-tray.rom-picture'),
+      // A phone's page composes them at its own size, on canvases, and always has the tray out.
+      boxPage: host.querySelectorAll('.box-board.page').length,
+      boxScreen: loaded('.box-board > .ds-picture.rom-picture:first-child') + [...host.querySelectorAll<HTMLCanvasElement>('.box-board > :is(.ds-sprite, .ds-picture):first-child canvas')].filter(painted).length,
+      wallpaper: loaded('.box-wallpaper.rom-picture') + [...host.querySelectorAll<HTMLCanvasElement>('.box-wallpaper > canvas')].filter(painted).length,
+      tray: loaded('.box-tray.rom-picture') + [...host.querySelectorAll<HTMLCanvasElement>('.box-tray > canvas')].filter(painted).length,
+      boxIcons: [...host.querySelectorAll<HTMLElement>('.box-slot:not(.party) .mon-icon-sprite')].filter((e) => e.style.backgroundImage.startsWith('url(')).length,
+      // The box list's thumbs with their counts; the filter's buttons; INFO's panel.
+      boxThumbs: [...host.querySelectorAll<HTMLCanvasElement>('.box-list-entry canvas')].filter(painted).length,
+      boxFilters: [...host.querySelectorAll<HTMLCanvasElement>('.box-filter-button.rom canvas')].filter(painted).length,
+      boxInfo: [...host.querySelectorAll<HTMLElement>('.box-info-icon *')].filter((e) => e.style.backgroundImage.startsWith('url(')).length,
       hand: [...host.querySelectorAll<HTMLCanvasElement>('.box-hand canvas')].filter(painted).length,
       // The hand's shadow over the box: drawn behind the box's Pokémon (before every slot), as on the DS.
       shadow: (() => {
@@ -215,9 +222,13 @@ const BEATS: Record<string, { screen: string; art: (a: Awaited<ReturnType<typeof
   // The PC on its DS screen: the BG, the wallpaper and the hand; depositing, the party tray.
   deposit: { screen: 'storage', art: (a) => a.boxScreen === 1 && a.wallpaper === 1 && a.tray === 1 && a.hand === 1 && a.icons >= 1 },
   // The renamed box with its new wallpaper, the hand on the header (the party tray is down: Starly is the box's only icon).
-  box: { screen: 'storage', art: (a) => a.boxScreen === 1 && a.wallpaper === 1 && a.hand === 1 && a.tray === 0 && a.icons === 1 },
+  box: { screen: 'storage', art: (a) => a.boxScreen === 1 && a.wallpaper === 1 && a.hand === 1 && a.tray === a.boxPage && a.boxIcons === 1 },
   // The hand over Starly in the box: its shadow under the icon, not over it.
-  'box-cursor': { screen: 'storage', art: (a) => a.boxScreen === 1 && a.hand === 1 && a.icons === 1 && a.shadow === 'behind' },
+  'box-cursor': { screen: 'storage', art: (a) => a.boxScreen === 1 && a.hand === 1 && a.boxIcons === 1 && a.shadow === 'behind' },
+  // STORE's box list over the board, seven boxes about the cursor's; the filter's eight buttons; an item's INFO.
+  'box-list': { screen: 'storage', art: (a) => a.boxScreen === 1 && a.boxThumbs === 7 },
+  'box-filter': { screen: 'storage', art: (a) => a.boxScreen === 1 && a.boxFilters === 8 && a.boxIcons === 1 },
+  'item-info': { screen: 'storage', art: (a) => a.boxScreen === 1 && a.boxInfo === 1 },
   // The preview's row of marks and the markings window's six rows, its info strip cycling (held, mid-scroll, then the types page); then compare's three pages (two sides each).
   mark: { screen: 'storage', art: (a) => a.boxScreen === 1 && a.wallpaper === 1 && a.marks === 7 && a.strip?.pages === 5 && a.strip.types >= 1 && JSON.stringify(a.strip.rows) === '[0,0,0.75,1]' },
   compare: { screen: 'storage', art: (a) => a.compare === 1 && a.boxScreen === 1 && a.compareButtons >= 3 && a.compareNames === 2 && a.compareCells === 24 && a.icons >= 4 },
@@ -400,7 +411,7 @@ until app berry-tag
         const x = n.matches('.berry-arrow, .ds-sprite canvas') ? ((right - left) * 3) / 16 : 0;
         return { left: left + x, top: top + x, right: right - x, bottom: bottom - x };
       };
-      const parts = [...e.querySelectorAll('.berry-text canvas, .berry-description canvas, .ds-sprite canvas, .berry-arrow, .berry-graph .field')].map((n) => ({ n: (n.closest('[data-tap]:not([data-screen])') as HTMLElement | null)?.dataset.tap ?? n.parentElement!.className, r: drawn(n) }));
+      const parts = [...e.querySelectorAll('.berry-text canvas, .berry-description canvas, .ds-sprite canvas, .berry-arrow, .berry-graph-field')].map((n) => ({ n: (n.closest('[data-tap]:not([data-screen])') as HTMLElement | null)?.dataset.tap ?? n.parentElement!.className, r: drawn(n) }));
       const out: string[] = [];
       parts.forEach((a, i) => {
         if (a.r.left < -0.5 || a.r.top < -0.5 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) out.push(`${a.n} is outside`);
@@ -409,7 +420,7 @@ until app berry-tag
       return out;
     });
     expect(clash, screen).toEqual([]);
-    // Portrait: one sheet of paper as tall as the room, no DS screen in a void.
+    // Portrait: one page as tall as the room, no DS screen in a void.
     if (await root.evaluate((e) => e.classList.contains('tall'))) {
       const [r, room] = [(await root.boundingBox())!, (await page.locator('.ui-sheet').boundingBox())!];
       expect(room.width - r.width, screen).toBeLessThan(4);

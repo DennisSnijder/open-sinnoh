@@ -24,6 +24,7 @@ import type { Art } from './art.ts';
 import { ICON_ANIM } from './art.ts';
 import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.ts';
 import { el } from './core.ts';
+import { drawFront } from './front-picture.ts';
 import './capsule.css';
 import { S } from '../strings/index.ts';
 
@@ -157,7 +158,7 @@ class CapsuleCanvas {
     if (f) this.cell(path, f.cell, x, y);
   }
 
-  /** The Test's Pokémon: its front picture on its animation frame, centred at the sprite place plus its offset, scaled about its feet. */
+  /** The Test's Pokémon: its front picture as its animation has it, scaled about its feet at the sprite place. */
   mon(d: DrawContext, m: NonNullable<CapsuleEditorView['test']>): void {
     const sprite = m.sprite;
     const f = d.registries.pokemonSprites.get(m.species)?.forms[m.form] ?? d.registries.pokemonSprites.get(m.species)?.forms[0];
@@ -165,12 +166,7 @@ class CapsuleCanvas {
     const face = (m.female && f.frontFemale) || f.front;
     const img = this.image(m.shiny ? f.shinyAtlas : f.atlas);
     if (!img) return;
-    const g = this.g;
-    g.save();
-    g.translate(TEST_MON.x + sprite.dx, MON_FEET + sprite.dy);
-    g.scale(sprite.scale, sprite.scale);
-    g.drawImage(img, sprite.frame * 80, face.y, 80, 80, -40, TEST_MON.y - 40 + face.yOffset - MON_FEET, 80, 80);
-    g.restore();
+    drawFront(this.g, img, face.y, { x: TEST_MON.x, y: MON_FEET + (TEST_MON.y + face.yOffset - MON_FEET) * sprite.scale, k: sprite.scale }, { entrance: sprite.entrance });
   }
 
   /** The send-out effect's particles (DS px). */

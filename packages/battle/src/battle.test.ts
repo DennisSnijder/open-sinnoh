@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type Battle, type BattleDeps, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
-import { barColor, canEscape, ppColor, createBattle, gaugeCells, gaugeFrame, friendshipAfter, pages } from './index.ts';
+import { barColor, canEscape, ppColor, createBattle, gaugeCells, gaugeFrame, pages } from './index.ts';
 import { idle } from './controller/idle.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
@@ -19,7 +19,7 @@ const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
 
 function mon(species: string, level: number, o: { moves?: string[]; exp?: number } = {}): Pokemon {
-  const m = createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_POKE_BALL'), ...(o.moves ? { moves: o.moves.map(f) } : {}) });
+  const m = createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), ...(o.moves ? { moves: o.moves.map(f) } : {}) });
   if (o.exp !== undefined) m.exp = o.exp;
   return m;
 }
@@ -309,19 +309,6 @@ describe('battle formulas (decomp)', () => {
     expect(canEscape({ speed: 99, foeSpeed: 100, attempts: 5, smokeBall: false, runAway: false, rand16: r(0x100 + 20) })).toBe(false);
     expect(canEscape({ speed: 99, foeSpeed: 100, attempts: 5, smokeBall: false, runAway: false, rand16: r(19) })).toBe(true);
     expect(canEscape({ speed: 1, foeSpeed: 255, attempts: 0, smokeBall: true, runAway: false, rand16: r(255) })).toBe(true);
-  });
-
-  it('level-up friendship: +5/+3/+2 by tier, Luxury Ball +1, Soothe Bell ×1.5, capped', () => {
-    expect(friendshipAfter(70, 'level-up', false, false)).toBe(75);
-    expect(friendshipAfter(150, 'level-up', false, false)).toBe(153);
-    expect(friendshipAfter(220, 'level-up', true, false)).toBe(223);
-    expect(friendshipAfter(70, 'level-up', true, true)).toBe(79);
-    expect(friendshipAfter(254, 'level-up', false, false)).toBe(255);
-    expect(friendshipAfter(150, 'leader', true, true)).toBe(154);
-    // A loss takes no bonus.
-    expect(friendshipAfter(150, 'faint', true, true)).toBe(149);
-    expect(friendshipAfter(230, 'faint-outclassed', true, true)).toBe(220);
-    expect(friendshipAfter(3, 'faint-outclassed', false, false)).toBe(0);
   });
 
   it('gauges: pixel fill with at least one pixel, bar colours, and the DS drain speed', () => {

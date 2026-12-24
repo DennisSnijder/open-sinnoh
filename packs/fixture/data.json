@@ -12907,6 +12907,30 @@
    "text": "READ TAG"
   },
   {
+   "id": "fixture:Bag_Text_Type",
+   "text": "KIND"
+  },
+  {
+   "id": "fixture:Bag_Text_PP",
+   "text": "PP"
+  },
+  {
+   "id": "fixture:Bag_Text_Category",
+   "text": "WAY"
+  },
+  {
+   "id": "fixture:Bag_Text_Power",
+   "text": "FORCE"
+  },
+  {
+   "id": "fixture:Bag_Text_Accuracy",
+   "text": "AIM"
+  },
+  {
+   "id": "fixture:Bag_Text_Not_Applicable",
+   "text": "---"
+  },
+  {
    "id": "fixture:Bag_Text_RepelEffectsLinger",
    "text": "The last spray still works."
   },
@@ -13777,6 +13801,34 @@
   {
    "id": "fixture:BoxText_PickDepositBox",
    "text": "Into which crate?"
+  },
+  {
+   "id": "fixture:BoxText_MonSelected",
+   "text": "{var 0} is picked."
+  },
+  {
+   "id": "fixture:BoxText_WhatDo",
+   "text": "What will it be?"
+  },
+  {
+   "id": "fixture:BoxText_JumpToBox",
+   "text": "Go to which crate?"
+  },
+  {
+   "id": "fixture:BoxText_PickTheme",
+   "text": "Which theme?"
+  },
+  {
+   "id": "fixture:BoxText_Wallpaper",
+   "text": "Which backdrop?"
+  },
+  {
+   "id": "fixture:BoxText_ItemSelected",
+   "text": "The {var 0} is picked."
+  },
+  {
+   "id": "fixture:BoxText_GiveToMon",
+   "text": "Hand it something?"
   },
   {
    "id": "fixture:BoxText_NoItem",
@@ -15861,6 +15913,10 @@
   {
    "id": "fixture:CommonStrings_Text_Oh",
    "text": "Hm?"
+  },
+  {
+   "id": "fixture:CommonStrings_Text_PokemonSurvivedThePoisoning",
+   "text": "The poison is spent."
   },
   {
    "id": "fixture:pl_msg_00000395_00000",
@@ -25919,6 +25975,7 @@
    },
    "repelWoreOff": "fixture:Common_RepelWoreOff",
    "hatchEgg": "fixture:Common_HatchEgg",
+   "poisonFainted": "fixture:Common_PoisonFainted",
    "ribbons": [
     {
      "name": "fixture:Ribbon_Name_0",

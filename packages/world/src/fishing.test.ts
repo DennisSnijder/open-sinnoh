@@ -24,8 +24,14 @@ for (const rod of [0, 1, 2] as const) describe(`fishing rod ${rod}`, () => {
   it('casts for 34 ticks, waits 30–120, allows the last hook tick, then reels, prints by text id and closes', () => {
     const notices: string[] = [];
     const fish = { species: f('ORIGINAL_FISH'), level: 12 };
-    const task = new FishingTask(rod, fish, () => 0, (n) => notices.push(n), () => { throw new Error('not away'); });
-    for (let i = 0; i < 34; i++) task.step(input(), false);
+    let cast = false;
+    const task = new FishingTask(rod, fish, () => 0, (n) => notices.push(n), () => { throw new Error('not away'); }, () => (cast = true));
+    for (let i = 0; i < 10; i++) task.step(input(), false);
+    expect(cast).toBe(false);
+    task.step(input(), false);
+    // The line's sound on the cast's 10th frame.
+    expect(cast).toBe(true);
+    for (let i = 0; i < 23; i++) task.step(input(), false);
     expect(task.phase).toBe('cast');
     task.step(input(), false);
     expect(task.phase).toBe('wait');
@@ -46,7 +52,7 @@ for (const rod of [0, 1, 2] as const) describe(`fishing rod ${rod}`, () => {
     for (const kind of ['early', 'late', 'empty'] as const) {
       const notices: string[] = [];
       let away = 0;
-      const task = new FishingTask(rod, kind === 'empty' ? null : { species: f('ORIGINAL_FISH'), level: 5 }, () => 0, (n) => notices.push(n), () => away++);
+      const task = new FishingTask(rod, kind === 'empty' ? null : { species: f('ORIGINAL_FISH'), level: 5 }, () => 0, (n) => notices.push(n), () => away++, () => {});
       for (let i = 0; i < 35; i++) task.step(input(), false);
       if (kind === 'early') task.step(input(true), false);
       else for (let i = 0; i < 140 && !notices.length; i++) task.step(input(), false);
@@ -104,4 +110,14 @@ describe('rod field checks', () => {
     const elevated = setup(newState('ROOM', 14, 16, 'up'), { regs: bridgeReg });
     expect(elevated.world.fishingCheck()).toBe('generic');
   });
+});
+
+it("the lead's ability on a rod: Static's slot, the top level, and the ones scared off", () => {
+  const lead = (ability: string, level = 10) => ({ ability, level, heldItem: null, isType: (s: string) => s === slots[4]!.species });
+  const cast = (l?: ReturnType<typeof lead>) => Array.from({ length: 400 }, (_, i) => fishingRoll(table, 0, { seed: i + 1 }, undefined, l).roll);
+  const share = (l?: ReturnType<typeof lead>) => cast(l).filter((r) => r!.species === slots[4]!.species).length;
+  expect(share(lead('STATIC'))).toBeGreaterThan(share() + 120);
+  expect(cast(lead('INTIMIDATE', 40)).filter((r) => !r).length).toBeGreaterThan(160);
+  expect(cast(lead('INTIMIDATE', 12)).every((r) => r)).toBe(true);
+  expect(cast(lead('OVERGROW', 40))).toEqual(cast());
 });

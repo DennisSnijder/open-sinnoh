@@ -68,6 +68,10 @@ export interface SpeciesStats {
   /** Ability 1 and 2; with two, PID bit 0 picks. */
   abilities: [Id | null, Id | null];
   safariFleeRate: number;
+  /** 0.71.0. The body's colour (enum PokemonColor: red, blue, yellow, green, black, brown, purple, gray, white, pink, the Egg's own), the PC's box thumbnails'. */
+  bodyColor?: number;
+  /** Its pictures are never drawn mirrored (decomp SPECIES_DATA_FLIP_SPRITE); absent, a screen may turn it round. */
+  flipSprite?: true;
   /** Level-up moves in learn order. */
   learnset: LearnsetEntry[];
   /** TM/HM items this species can learn from. */
@@ -500,7 +504,7 @@ export interface Trainer {
  * A wild or gift Pokémon (decomp Pokemon_InitWith with random PID and IVs; Pokemon_SetCatchData sets the
  * player as OT, the ball and the met data). Wild held items are rolled by the caller (`rollWildHeldItem`).
  */
-export function createRandomPokemon(dex: Dex, rng: Rng, o: { species: Id; form?: number; level: number; trainer: Trainer; ball: Id; met: MetData; heldItem?: Id | null; pid?: number; ivs?: Stats; moves?: Id[] }): Pokemon {
+export function createRandomPokemon(dex: Dex, rng: Rng, o: { species: Id; form?: number; level: number; trainer: Trainer; ball: Id; met: MetData; heldItem?: Id | null; pid?: number | undefined; ivs?: Stats; moves?: Id[] }): Pokemon {
   const pid = o.pid ?? randomPid(rng);
   const ivs = o.ivs ?? randomIvs(rng);
   return createPokemon(dex, { species: o.species, form: o.form ?? 0, level: o.level, pid, ivs, ...o.trainer, ball: o.ball, met: o.met, heldItem: o.heldItem ?? null, ...(o.moves ? { moves: o.moves } : {}) });

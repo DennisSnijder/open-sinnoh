@@ -2,8 +2,9 @@
  * IndexedDB storage (main thread and the import worker).
  * - `imports`: one meta row per imported pack (the base, and the optional HGSS asset pack with
  *   `addon` set), keyed `romSha1:importerVersion`. Written last, so an interrupted import never looks complete.
- * - `files`: the base pack as Blobs keyed [key, path]: its PackData JSON at PACK_DATA_PATH and its
- *   assets (models, textures, fonts) at their pack paths.
+ * - `files`: the pack's files as bytes keyed [key, path]: its PackData JSON at PACK_DATA_PATH and its
+ *   assets (models, textures, fonts) at their pack paths. Bytes, not Blobs: browsers keep each Blob in a file of its
+ *   own on the disk, and most of the 16,000 are smaller than a disk block.
  * Saves are not here: they live in packages/game's IndexedDbSaveStore, database `lantern-nds-saves`. (Version 1 of this
  * database had an unused `saves` store; version 2 drops it.)
  */
@@ -66,11 +67,6 @@ export interface ImportMeta {
    * whose stored metas predate the field.
    */
   base?: 'heartgold';
-  /**
-   * Every file's size was checked against `bytes` once (`checkImport`): by the import worker as it finishes, or on the
-   * first start of an import stored before this field. Later starts count the files only.
-   */
-  checked?: true;
 }
 
 /** Where the imported PackData JSON is stored (not a valid asset path). */
@@ -162,6 +158,9 @@ export async function listImports(db: IDBDatabase): Promise<ImportMeta[]> {
 const MIME: Record<string, string> = { json: 'application/json', gltf: 'model/gltf+json', png: 'image/png', ir: 'text/plain' };
 export const mimeOf = (path: string) => MIME[path.slice(path.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
 
+/** `data` with a buffer of its own: storing a view of a larger buffer would store all of that buffer. */
+const whole = (data: Uint8Array): Uint8Array => (data.byteLength === data.buffer.byteLength ? data : data.slice());
+
 /** Writes files in batches (one transaction each) so a large pack does not sit in one huge transaction. */
 export async function putFiles(db: IDBDatabase, key: string, files: Iterable<[string, Uint8Array]>, batchBytes = 16 * 1024 * 1024): Promise<{ files: number; bytes: number }> {
   let count = 0;
@@ -172,7 +171,7 @@ export async function putFiles(db: IDBDatabase, key: string, files: Iterable<[st
     if (!batch.length) return;
     const tx = db.transaction('files', 'readwrite');
     const store = tx.objectStore('files');
-    for (const [path, data] of batch) store.put(new Blob([data as Uint8Array<ArrayBuffer>], { type: mimeOf(path) }), [key, path]);
+    for (const [path, data] of batch) store.put(whole(data), [key, path]);
     await committed(tx);
     batch = [];
     batchSize = 0;
@@ -194,8 +193,14 @@ export async function putMeta(db: IDBDatabase, meta: ImportMeta): Promise<void> 
   await committed(tx);
 }
 
+/** One stored file, as the app's assets are handed out (contracts `AssetSource`). */
+async function fileIn(files: IDBObjectStore, key: string, path: string): Promise<Blob | undefined> {
+  const bytes = await done(files.get([key, path]) as IDBRequest<Uint8Array<ArrayBuffer> | undefined>);
+  return bytes && new Blob([bytes], { type: mimeOf(path) });
+}
+
 export async function readFile(db: IDBDatabase, key: string, path: string): Promise<Blob | undefined> {
-  return done(db.transaction('files').objectStore('files').get([key, path]) as IDBRequest<Blob | undefined>);
+  return fileIn(db.transaction('files').objectStore('files'), key, path);
 }
 
 /**
@@ -213,7 +218,7 @@ export function batchedReader(db: Connection): (key: string, path: string) => Pr
     // Repeated on a new connection, a read that already has its answer keeps it (a promise settles once).
     db.use((d) => {
       const store = d.transaction('files').objectStore('files');
-      return Promise.all(batch.map((r) => done(store.get([r.key, r.path]) as IDBRequest<Blob | undefined>).then(r.resolve)));
+      return Promise.all(batch.map((r) => fileIn(store, r.key, r.path).then(r.resolve)));
     }).catch((e: unknown) => {
       for (const r of batch) r.reject(e);
     });
@@ -234,25 +239,13 @@ export async function deleteImport(db: IDBDatabase, key: string): Promise<void> 
 }
 
 /**
- * Checks one import against its meta row and returns the row as it is now. Every start: every file is there (a count of
- * the import's keys, which reads no file) and so is the pack data. Once per import (`checked` absent: in the import
- * worker as it finishes, or on the first start of an import stored before the field): the sizes add up to `bytes` too, which reads every
- * file's Blob handle (650 ms at 4x CPU throttling for 14,600 files); passing it stores `checked` on the row.
- * Throws ImportIncompleteError for a partial or missing import.
+ * Checks one import against its meta row, on every start: every file is there (a count of the import's keys, which reads
+ * no file) and so is the pack data. Throws ImportIncompleteError for a partial or missing import. The sizes need no
+ * check: a file's bytes are one value in the database, there whole or not at all.
  */
-export async function checkImport(db: IDBDatabase, meta: ImportMeta): Promise<ImportMeta> {
-  const range = IDBKeyRange.bound([meta.key, ''], [meta.key, '\uffff']);
+export async function checkImport(db: IDBDatabase, meta: ImportMeta): Promise<void> {
   const store = db.transaction('files').objectStore('files');
-  const [files, packData] = await Promise.all([done(store.count(range)), done(store.count([meta.key, PACK_DATA_PATH]))]);
+  const [files, packData] = await Promise.all([done(store.count(IDBKeyRange.bound([meta.key, ''], [meta.key, '\uffff']))), done(store.count([meta.key, PACK_DATA_PATH]))]);
   if (files !== meta.files) throw new ImportIncompleteError(`${files} of ${meta.files} files`);
   if (!packData) throw new ImportIncompleteError('no pack data');
-  if (meta.checked) return meta;
-  const blobs = await done(db.transaction('files').objectStore('files').getAll(range) as IDBRequest<Blob[]>);
-  let bytes = 0;
-  for (const b of blobs) bytes += b.size;
-  if (bytes !== meta.bytes) throw new ImportIncompleteError(`${bytes} of ${meta.bytes} bytes`);
-  const checked: ImportMeta = { ...meta, checked: true };
-  // Only a shortcut for later starts: a device too full to store the mark still plays (the next start checks again).
-  await putMeta(db, checked).catch((e: Error) => console.warn(`could not store the import's check: ${e.message}`));
-  return checked;
 }

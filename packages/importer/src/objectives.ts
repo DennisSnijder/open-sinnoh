@@ -17,13 +17,13 @@ type Check = `FLAG_${string}` | `VAR_${string} ${number}` | `BADGE_${string}`;
  */
 const STEPS: [string, string, Check[], string?][] = [
   // The opening (Twinleaf, Route 201, Lake Verity, Sandgem).
-  ['VisitBarry', 'Visit Barry in the house next door.', ['FLAG_RIVAL_LEFT_HOME', 'VAR_PLAYER_STARTER 1'], 'TWINLEAF_TOWN'],
-  ['Route201', 'Catch up with Barry on Route 201.', ['VAR_PLAYER_STARTER 1']],
+  ['VisitBarry', 'Visit {var 0} in the house next door.', ['FLAG_RIVAL_LEFT_HOME', 'VAR_PLAYER_STARTER 1'], 'TWINLEAF_TOWN'],
+  ['Route201', 'Catch up with {var 0} on Route 201.', ['VAR_PLAYER_STARTER 1']],
   ['HomeToMom', 'Head home and tell Mom what happened.', ['VAR_PLAYER_HOUSE_STATE 4', 'FLAG_HAS_POKEDEX'], 'TWINLEAF_TOWN'],
-  ['LakeVerity', 'Go with Barry to Lake Verity.', ['VAR_VISITED_LAKE_VERITY_WITH_RIVAL 1', 'FLAG_HAS_POKEDEX']],
+  ['LakeVerity', 'Go with {var 0} to Lake Verity.', ['VAR_VISITED_LAKE_VERITY_WITH_RIVAL 1', 'FLAG_HAS_POKEDEX']],
   ['RowanLab', "Visit Professor Rowan's lab in Sandgem Town.", ['FLAG_HAS_POKEDEX'], 'SANDGEM_TOWN'],
   ['MomParcel', 'Go home to Twinleaf Town and see Mom.', ['FLAG_RECEIVED_PARCEL', 'BADGE_ID_COAL'], 'TWINLEAF_TOWN'],
-  ['Parcel', 'Deliver the Parcel to Barry in Jubilife City.', ['FLAG_TALKED_TO_TRAINERS_SCHOOL_RIVAL', 'BADGE_ID_COAL'], 'JUBILIFE_CITY'],
+  ['Parcel', 'Deliver the Parcel to {var 0} in Jubilife City.', ['FLAG_TALKED_TO_TRAINERS_SCHOOL_RIVAL', 'BADGE_ID_COAL'], 'JUBILIFE_CITY'],
   ['Poketch', 'Get a Pokétch in Jubilife City.', ['FLAG_RECEIVED_POKETCH', 'BADGE_ID_COAL'], 'JUBILIFE_CITY'],
   // Coal Badge.
   ['Oreburgh', 'Head east to Oreburgh City.', ['FLAG_FIRST_ARRIVAL_OREBURGH_CITY', 'BADGE_ID_COAL'], 'OREBURGH_CITY'],
@@ -78,7 +78,7 @@ const STEPS: [string, string, Check[], string?][] = [
   ['Cynthia', 'Beat Cynthia, the Champion.', ['FLAG_GAME_COMPLETED'], 'POKEMON_LEAGUE'],
   // The post-game: the Battle Zone, the National Pokédex (Route 225's blockade goes once both are done), Stark Mountain.
   ['BattleZone', 'Take the ship from Snowpoint City to the Battle Zone.', ['FLAG_SAILED_TO_BATTLE_ZONE'], 'SNOWPOINT_CITY'],
-  ['FightArea', 'Meet Barry in the Fight Area.', ['VAR_FIGHT_AREA_STATE 2'], 'FIGHT_AREA'],
+  ['FightArea', 'Meet {var 0} in the Fight Area.', ['VAR_FIGHT_AREA_STATE 2'], 'FIGHT_AREA'],
   ['NationalDex', 'See every Pokémon in the Sinnoh Pokédex, then visit Professor Rowan.', ['FLAG_HIDE_FIGHT_AREA_BLOCKADE'], 'SANDGEM_TOWN'],
   ['StarkMountain', 'Head north from the Fight Area to Stark Mountain.', ['FLAG_ARRESTED_CHARON_STARK_MOUNTAIN']],
   ['Buck', 'Find Buck at the Battleground in the Survival Area.', ['FLAG_TALKED_TO_BATTLEGROUND_BUCK'], 'SURVIVAL_AREA'],
@@ -89,13 +89,13 @@ const textId = (name: string) => `OpenSinnoh_Objective_${name}`;
 
 /** The steps' words in German (our words; the names of places, people and items as the German game has them). */
 const GERMAN_STEPS: Record<string, string> = {
-  VisitBarry: 'Besuche Barry im Haus nebenan.',
-  Route201: 'Folge Barry zur Route 201.',
+  VisitBarry: 'Besuche {var 0} im Haus nebenan.',
+  Route201: 'Folge {var 0} zur Route 201.',
   HomeToMom: 'Geh nach Hause und erzähl deiner Mutter, was passiert ist.',
-  LakeVerity: 'Geh mit Barry zum See der Wahrheit.',
+  LakeVerity: 'Geh mit {var 0} zum See der Wahrheit.',
   RowanLab: 'Besuche Professor Eibes Labor in Sandgemme.',
   MomParcel: 'Geh zurück nach Zweiblattdorf zu deiner Mutter.',
-  Parcel: 'Bring Barry das Paket nach Jubelstadt.',
+  Parcel: 'Bring {var 0} das Paket nach Jubelstadt.',
   Poketch: 'Hol dir in Jubelstadt einen Pokétch.',
   Oreburgh: 'Reise nach Osten bis Erzelingen.',
   RoarkMine: 'Suche Veit in der Erzelingen-Mine.',
@@ -140,7 +140,7 @@ const GERMAN_STEPS: Record<string, string> = {
   Lucian: 'Besiege Lucian von den Top Vier.',
   Cynthia: 'Besiege den Champ, Cynthia.',
   BattleZone: 'Nimm in Blizzach das Schiff zur Kampfzone.',
-  FightArea: 'Triff Barry im Kampfareal.',
+  FightArea: 'Triff {var 0} im Kampfareal.',
   NationalDex: 'Sieh alle Pokémon des Sinnoh-Pokédex und besuche dann Professor Eibe.',
   StarkMountain: 'Reise vom Kampfareal nach Norden zum Kahlberg.',
   Buck: 'Finde Buck im Duellareal im Überlebensareal.',

@@ -3,9 +3,9 @@
  * (decomp applications/signature.c: the Pokémon Center 2F attendant's `start_signature_app`, drawn on the
  * card's back here; from the card itself, `sign` on the back opens it too). The Pokédex is pokedex.ts.
  */
-import type { Button } from '@opensinnoh/core';
-import { encodeSignature, newGameRecord, type TrainerCardView } from '@opensinnoh/contracts';
-import { addToGameRecord, cardStars, dexCounts, dexList, incrementTrainerScore, SignaturePad, type PenPoint } from '@opensinnoh/services';
+import type { Button, Id } from '@opensinnoh/core';
+import { encodeSignature, engineSequence, newGameRecord, type TrainerCardView } from '@opensinnoh/contracts';
+import { addToGameRecord, cardStars, dexCounts, dexList, incrementTrainerScore, polishBadge, polishLevel, polishOf, SignaturePad, type PenPoint } from '@opensinnoh/services';
 import { menuSe, playTime, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
 import type { Screen, Step } from './stack.ts';
@@ -21,10 +21,78 @@ function badgesGot(ctx: MenuContext): boolean[] {
   return own ? own.map((b) => got.includes(b)) : BADGES.map((b) => got.some((id) => id.endsWith(`:BADGE_ID_${b}`)));
 }
 
+/** Polishing and chiming the case's badges with the stylus (decomp trainer_case main.c, badge_chimes.c). */
+class BadgeCloth {
+  /** Strokes towards each badge's next point of polish. */
+  private readonly strokes = BADGES.map(() => 0);
+  /** The effect players and the badge each chimed last, the latest first. */
+  private readonly chimes = Array.from({ length: CHIME.players }, (_, player) => ({ player, badge: -1 }));
+  private last: PenPoint | null = null;
+  private direction = { x: 0, y: 0 };
+  private sound = 0;
+
+  constructor(private readonly ctx: MenuContext) {}
+
+  private got(i: number): Id | undefined {
+    return this.ctx.state.badges.find((id) => id.endsWith(`:BADGE_ID_${BADGES[i]}`));
+  }
+
+  levels(): number[] {
+    return BADGES.map((_, i) => {
+      const badge = this.got(i);
+      return badge ? polishLevel(polishOf(this.ctx.state, badge)) : 0;
+    });
+  }
+
+  chime(i: number): void {
+    const badge = this.got(i);
+    const seq = engineSequence(this.ctx.registries, CHIME.seq);
+    if (!badge) return;
+    if (!seq) return menuSe(this.ctx, CHIME.seq);
+    // A badge keeps its player, so four can ring together; a fifth takes the one that rang longest ago.
+    const at = this.chimes.findIndex((c) => c.badge === i);
+    const [c] = this.chimes.splice(at < 0 ? this.chimes.length - 1 : at, 1);
+    this.chimes.unshift({ player: c!.player, badge: i });
+    this.ctx.host.sound?.playSe(seq, 0, { player: c!.player, pitch: CHIME.pitches[i]! - CHIME.perLevel * (4 - polishLevel(polishOf(this.ctx.state, badge))) });
+  }
+
+  rub(p: PenPoint): void {
+    const from = this.last;
+    this.last = p;
+    const col = BADGE_AT.x.findIndex((x) => p.x >= x && p.x < x + BADGE_AT.size);
+    const row = BADGE_AT.y.findIndex((y) => p.y >= y && p.y < y + BADGE_AT.size);
+    const i = row * BADGE_AT.x.length + col;
+    const badge = col < 0 || row < 0 ? undefined : this.got(i);
+    if (!from || !badge) return;
+    const [dx, dy] = [p.x - from.x, p.y - from.y];
+    const far = Math.max(Math.abs(dx), Math.abs(dy));
+    if (far < STROKE.min || far > STROKE.max) return;
+    const turned = this.direction.x * dx < 0 || this.direction.y * dy < 0;
+    if (turned) this.sound = 1 - this.sound;
+    if (turned || (!this.direction.x && !this.direction.y)) menuSe(this.ctx, RUB_SE[this.sound]!);
+    this.direction = { x: dx, y: dy };
+    this.strokes[i] = polishBadge(this.ctx.state, badge, this.strokes[i]! + 1);
+  }
+
+  lift(): void {
+    this.last = null;
+    this.direction = { x: 0, y: 0 };
+    this.sound = 0;
+  }
+}
+
 /** Decomp RECORD_TIMES_SIGNED_TRAINER_CARD. */
 const RECORD_TIMES_SIGNED = 114;
 
-/** `pen:<x>,<y>[;<x>,<y>…]` → the samples (signature-window pixels); throws on anything else. */
+/** The case's badges (decomp main.c's touch rectangles), four in a row: their corners and sizes in its DS px. */
+const BADGE_AT = { x: [24, 80, 136, 192], y: [40, 96], size: 40 };
+/** SEQ_SE_DP_MIGAKU01, 02 (rubbing) and SEQ_SE_DP_BADGE_C, the chime: each badge's own pitch, lower by 152 a level under the brightest. */
+const RUB_SE = [1682, 1683];
+const CHIME = { seq: 1684, players: 4, pitches: [0, 128, 256, 320, 448, 576, 704, 768], perLevel: 152 };
+/** A stroke is 3 to 40 px along one axis between two samples, and at most 40 along the other. */
+const STROKE = { min: 3, max: 40 };
+
+/** `pen:<x>,<y>[;<x>,<y>…]` (or `rub:`) → the samples (window pixels); throws on anything else. */
 function penPoints(tap: string): PenPoint[] {
   return tap
     .slice(4)
@@ -49,6 +117,8 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
   // An expansion's page of the case, once one of its badges is got; the case opens on the base game's.
   const extra = mode === 'card' && [...ctx.registries.badgeCases.values()].find((c) => c.badges.some((b) => ctx.state.badges.includes(b.badge)));
   let extraOpen = false;
+  // HeartGold's sixteen have no polish.
+  const cloth = mode === 'card' && !newGameRecord(ctx.registries).badges ? new BadgeCloth(ctx) : null;
   const dialog = new Dialog(t.t('yes'), t.t('no'), (n) => menuSe(ctx, n));
   const dateText = (date: string | null): string => {
     if (!date) return t.t('cardBlankDate');
@@ -120,6 +190,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
         ],
         gender: s.gender,
         badges: badgesGot(ctx),
+        ...(cloth ? { polish: cloth.levels() } : {}),
         ...(extra ? { extra: { title: extra.title, open: extraOpen, badges: extra.badges.map((b) => ({ name: b.name, got: s.badges.includes(b.badge) })) } } : {}),
         stars: cardStars(s, ctx.registries),
         pokedex: s.pokedex.obtained,
@@ -134,6 +205,9 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
         if (i.tap === 'flip') flip();
         else if (i.tap === 'case') turnCase();
         else if (i.tap === 'sign' && side === 'back') pad = new SignaturePad();
+        else if (cloth && !extraOpen && i.tap.startsWith('badge:')) cloth.chime(Number(i.tap.slice(6)));
+        else if (cloth && !extraOpen && i.tap.startsWith('rub:')) penPoints(i.tap).forEach((p) => cloth.rub(p));
+        else if (i.tap === 'rub-end') cloth?.lift();
         else if (i.tap === 'done' || i.tap === 'back') return close();
         return;
       }

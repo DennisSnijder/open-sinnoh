@@ -20,7 +20,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 | TS scripts | script `script.ts` | A builder that compiles to IR (`packages/script`, `opensinnoh build`); the VM runs only IR. |
 | UI | contracts `ui.ts` | Single screen: the field fills the screen. The `panel` (256×192 logical) is an overlay card shown only with content. `InputFrame` (held, pressed, touch, optional `screen: 'main'`), `PanelView`, `choiceRects`/`hitChoice`, `menuRects`/`hitMenu`. The start menu and Pokétch are app UI (`packages/app/src/ui`) over `GameState`, not contract surfaces. |
 | Menu apps | contracts `apps.ts` | Headless models (packages/menus `createApp`) the game hosts next to the VM: `AppRequest` (start menu; `mart {mart, countVar, greeting}`), `AppResult`, `AppModel` (`step(InputFrame) → result \| null`, `view()`), `AppHost` (device options, save), `AppView` (one view per app; strings are plain text; tap ids per view). `InputFrame.tap` is a tap on the open app. The app's DOM draws only `AppView`. |
-| Saves | contracts `state.ts` | `GameState` (schema v25: Mail (`mailbox`, `Pokemon.mail`); v24: the tough words (`unlockedToughWords`); v23: the TV (`tv`) and the gallery photos (`dressUpPhotos`); v22: the Seal Case (`sealCase`) and the journal (`journal`); v21: the Underground's laid traps and secret base (`underground.placedTraps`, `underground.base`); v20: the contest photos (`contestPhotos`); schema v15: the roamers (`roamers`: slots, route indexes, the player's recent zones); v14: the map features slot (`mapFeatures`, contracts `gyms.ts`); v13: game record counts (`records.counts`, by RECORD id); v12: the Pokétch's `PoketchState`; v11: Pokédex `forms` (seen forms and genders), Pokémon `markings` and `ribbons`; v10: `daycare`; v9 unused; v8: `gameTime`; v7: start date, play time, coins, registered item, unlocked wallpapers, Repel steps, game records, signature, saved options; v6: `previousZone`, `platformLift`; v5: real `party`, `boxes`/`currentBox`, `bag`, `trainerId`, Pokédex `seen`/`caught`; v1–v12 migrate) and `SaveEnvelope`. A save is allowed only when no script runs and the world is idle; otherwise it throws. |
+| Saves | contracts `state.ts` | `GameState` (schema v26: the poison's step count (`poisonSteps`); v25: Mail (`mailbox`, `Pokemon.mail`); v24: the tough words (`unlockedToughWords`); v23: the TV (`tv`) and the gallery photos (`dressUpPhotos`); v22: the Seal Case (`sealCase`) and the journal (`journal`); v21: the Underground's laid traps and secret base (`underground.placedTraps`, `underground.base`); v20: the contest photos (`contestPhotos`); schema v15: the roamers (`roamers`: slots, route indexes, the player's recent zones); v14: the map features slot (`mapFeatures`, contracts `gyms.ts`); v13: game record counts (`records.counts`, by RECORD id); v12: the Pokétch's `PoketchState`; v11: Pokédex `forms` (seen forms and genders), Pokémon `markings` and `ribbons`; v10: `daycare`; v9 unused; v8: `gameTime`; v7: start date, play time, coins, registered item, unlocked wallpapers, Repel steps, game records, signature, saved options; v6: `previousZone`, `platformLift`; v5: real `party`, `boxes`/`currentBox`, `bag`, `trainerId`, Pokédex `seen`/`caught`; v1–v12 migrate) and `SaveEnvelope`. A save is allowed only when no script runs and the world is idle; otherwise it throws. |
 | Battles | contracts `battle.ts` | `CreateBattle(setup, deps) → Battle` (`step(input)`, `choose(choice)`, `view(): BattleView`, `done(): BattleResult \| null`). `BattleSetup` {kind, trainers, wild (species, level), background, terrain, time}; `BattleResult` {outcome = decomp BATTLE_RESULT_*, turns, party}. The game runs battle mode: the field and VM do not tick, nothing is saved, the result's party replaces the state's. `FieldHost.startBattle`/`battleDone`; `CreateWorld` deps gain `battles`. |
 | Audio | contracts `audio.ts` | `AudioHost` (the game's deterministic sound system: BGM, fades, SEs, fanfares with `waitFanfare`, cries with `CryMod`) for the VM, game and apps; `AudioOutput`/`AudioCommand` (output only, per NNS handle). Records `sequences`, `soundBanks`, `waveArchives`, `soundPlayers`, `cries`; `soundFramesToTicks`. |
 | Runtime wiring | contracts `runtime.ts` | `CreateWorld`, `CreateScriptRunner`, `MountFieldRenderer`, `DrawScriptOverlay`, `AssetSource`, `StubLog`, typed `Registries`. |
@@ -36,6 +36,34 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.71.0: the battle scene. `BattlerView.entrance` (`PokemonEntranceView`: a Pokémon's picture moving as it enters), `BattleView.partyGauges`
+  (`PartyGaugeView`: the rows of Poké Balls), `BattlerView.tint` (a colour over the picture: its ball's, or a wild one's shade;
+  it replaces `flash` and `introShade`), `BattlerView.substitute` and `AnimPicture.substitute` (the doll in a Pokémon's place),
+  `AnimView.hideShadows` and `hideHealthboxes`, `BattlerView.healthbox.flash` (a level-up), `BattleView.opening` (the terrain's flash a battle starts with), `AnimSpriteView.beside`; `BattleAnimData.pokemonAnims`, the entrance
+  scripts; `PokemonSpriteAnim.frames` with the table's loops written out; the `ui2d/battle/shadows` sheet (small, medium, large).
+  An objective step's text may name the rival, as `{var 0}`. `ParticleSystem.archive: 'cut-in'` and the
+  sheets `ui2d/cut_in/*` (the encounter cut-ins' art) and `ui2d/battle/substitute` (the doll). `EncounterTable.forms`: the forms wild Unown, Shellos and Gastrodon have in a zone.
+  `BattleView.transition` names the encounter cut-in (`EncounterCutIn`) and its tick, with the trainer's name (`foe`), instead of `flash` and
+  `close`: `packages/battle/src/cut-in.ts` has the timing. `MountFieldRenderer` takes only the world's `view` and `fadeState`.
+  Pokémon moving outside battle: `entrance?` in `EvolutionSpriteView` and the capsule Test's `sprite` (for `frame`, `dx`, `dy`),
+  `HatchView.mon`, `TradeView.sent`/`received` and `SummaryView.mon`, with its `mirrored`;
+  `HallOfFameRecordView.member.picture`; `SpeciesStats.flipSprite?`.
+- 0.71.0: the menus. `StorageView`: `boxList` (`BoxListView`), `filter` and `BoxMonView.faint`, `group`, `selecting`, `fast` and
+  `itemInfo`, with taps `jump:`, `jump-to:`, `filter`, `filter:`, `select:`, `select-end` and `party-toggle`; core
+  `SpeciesStats.bodyColor?`. `BagView.rows[].numbered?` and `BagView.move?` (`BagMove`). `TrainerCardView.polish?` with taps
+  `badge:`, `rub:` and `rub-end`, `GameState.badgePolish?` (optional, same schema) and `AudioHost.playSe`'s `on` (a
+  player and a pitch). The sheets `ui2d/box/{popup,item_info,thumbs,thumb_dots,filter,cursor_fast}`,
+  `ui2d/berry_tag/{main,number}`, `ui2d/summary/{marks,pokerus}`, `ui2d/bag/{moving_bar,numbers}` and
+  `ui2d/trainer_case/sparkles`; `ui2d/trainer_case/badges` has the badges' four palettes.
+- 0.71.0, schema v26: poison in the field: `GameState.poisonSteps` (0-3, saved), `NewGame.poisonFainted?` (the script when
+  it takes a party Pokémon's last HP; absent: no field poison) and `FieldView.wobble?`, the effect's width in DS pixels.
+  `NewGame.playerSaveSprite?` and `FieldHost.savePose(on)` (`scr_cmd_258`/`259`, and the start menu's SAVE), `World.teleport`
+  with a null `slot` (the Escape Rope), `FeaturesView.clip?` (Canalave Gym's camera planes), `AppRequest` `party` `use`,
+  `AppHost.shopCamera?` (a shop's camera slide) and `AppHost.savePose?`. `HallOfFameRecordView.group.confetti`: the steps it
+  has fallen, or null (was a boolean).
+- 0.71.0: the Pokétch. `PoketchModel.reload()` (the field map came back after a battle, a full-screen app or a warp: the current
+  app starts again and keeps only its short-term memory), `PoketchSprite.behind?` (under the icons), and
+  `PoketchView.grabs?` (what a finger beside it takes hold of).
 - 0.70.1: exports nothing used are gone (`AppName`, `BattleTowerMode`, `TvSavedType`, `CONTEST_JUDGES`, `HEARTGOLD_BADGES`, `VILLA_VISITOR_NONE`,
   `villaVisitorBand`; core `canLearnTm`).
 - 0.70.0: `BagView.canMove` and `moving` (SELECT moves an item within its pocket); `BerryTagView` (the Bag's CHECK TAG) with

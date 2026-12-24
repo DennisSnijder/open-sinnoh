@@ -77,7 +77,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the wallpaper passwords (OPENS
     // The PC offers it on FRIENDS and draws it.
     expect(pack.registries.ui2d!.some((u) => u.id === 'platinum:ui2d/box/wallpaper_21')).toBe(true);
     const app = createApp({ app: 'storage', mode: 'move' }, { registries, state, log, host: { options: () => ({}) } as never });
-    for (const tap of ['header', 'menu:0', 'menu:4', 'menu:0']) app.step({ held: [], pressed: [], touch: null, tap });
+    for (const tap of ['header', 'menu:1', 'menu:4', 'menu:0']) app.step({ held: [], pressed: [], touch: null, tap });
     expect((app.view() as StorageView).box.wallpaper).toBe(21);
     expect([...log.counts.keys()].filter((k) => k.includes('wallpaper'))).toEqual([]);
   });

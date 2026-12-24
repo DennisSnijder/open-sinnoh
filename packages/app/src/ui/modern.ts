@@ -143,6 +143,8 @@ export interface ScreenParts {
   foot: HTMLElement[];
   stage?: Node[];
   info?: Node[];
+  /** On a phone a part of the stage scrolls by itself (the summary's plate), not the whole detail. */
+  stageScrolls?: true;
   /** Sheets, messages and dialogs over the screen. */
   extras?: Node[];
 }
@@ -155,7 +157,7 @@ export function screen(p: ScreenParts): HTMLElement {
   const main = h('section', 'os-win mm-win mm-main', tab, h('div', 'mm-left', ...p.main), h('footer', 'os-foot', p.line ?? h('span', 'fill'), ...p.foot));
   const right = p.stage || p.info ? h('div', 'mm-right', p.stage ? h('div', 'mm-stage', ...p.stage) : null, p.info ? h('section', 'os-win mm-win mm-info', layout === 'side' || layout === 'phone' ? h('div', 'mm-facts', ...p.info) : scrolls(h('div', 'mm-facts', ...p.info))) : null) : null;
   // A phone has the detail in one column over the footer.
-  if (right && (layout === 'side' || layout === 'phone')) scrolls(right);
+  if (right && !p.stageScrolls && (layout === 'side' || layout === 'phone')) scrolls(right);
   const root = h('div', `os mm ${p.className}`, main, right, ...(p.extras ?? []));
   root.dataset.layout = layout;
   root.style.setProperty('--main', `${p.frame.main}px`);

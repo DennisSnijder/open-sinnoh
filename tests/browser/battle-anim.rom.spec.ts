@@ -177,7 +177,8 @@ type Kind = 'particles' | 'sprites' | 'copies' | 'battlers' | 'bg';
  * `centre` is a fixed screen spot (BattleAnimSpriteFunc_Taunt puts its hand at TAUNT_SPRITE_HAND_0_POS_X/Y, 128, 80,
  * whichever side the defender is on), `screen` the screen's middle (a wave over the whole layer), `wave` Surf's wave
  * sprite (SURF_PLAYER_SIDE_X/Y, 76, 120, before its ground anchoring lifts it) and `beside` Role Play's copy
- * (ROLE_PLAY_ATTACKER_X_OFFSET: 32 px toward the attacker's side of the player's Pokémon).
+ * (ROLE_PLAY_ATTACKER_X_OFFSET: 32 px toward the attacker's side of the player's Pokémon; a portrait phone's view ends
+ * there, so on it the copy stands on the other side).
  */
 const AT = {
   player: { x: 64, y: 112 },
@@ -217,6 +218,7 @@ for (const proof of PROOF) {
   test(`${proof.move}: the ROM animation plays, its ${proof.kind ?? 'particles'} drawn at the ${NEAR[proof.near]}`, async () => {
     test.setTimeout(300_000);
     const project = test.info().project.name;
+    const at = proof.near === 'beside' && project === 'phone' ? { x: 96, y: 112 } : AT[proof.near];
     let best = { changed: 0, x: 0, y: 0 };
     let ticks = 0;
     const strip = { frames: 0 };
@@ -255,7 +257,7 @@ for (const proof of PROOF) {
           if (visible && ticks % (proof.kind ? 8 : 3) === 0) {
             // The effect's atlas loads when first drawn: wait for it, or a slow load leaves every sample bare.
             await waitForScene(page);
-            const d = await animationDiff(proof.kind ?? 'particles', AT[proof.near]);
+            const d = await animationDiff(proof.kind ?? 'particles', at);
             if (d.changed > best.changed) best = d;
           }
           await page.evaluate(() => window.openSinnohGame!.advance(1));
@@ -267,11 +269,7 @@ for (const proof of PROOF) {
     expect(result.ok).toBe(true);
     expect(ticks, 'the animation ran').toBeGreaterThan(10);
     expect(best.changed, `${proof.kind ?? 'particles'} are drawn`).toBeGreaterThan(proof.min);
-    const at = AT[proof.near];
-    // Portrait shows fewer columns than the DS: Role Play's copy, 32 px left of the player's Pokémon, is cut by the
-    // view's edge there, and the copy fading at the target weighs more.
-    const reach = proof.near === 'beside' && project === 'phone' ? 80 : 56;
-    expect(Math.hypot(best.x - at.x, best.y - at.y), `the effect is around the ${proof.near} (centre ${best.x.toFixed(0)}, ${best.y.toFixed(0)})`).toBeLessThan(reach);
+    expect(Math.hypot(best.x - at.x, best.y - at.y), `the effect is around the ${proof.near} (centre ${best.x.toFixed(0)}, ${best.y.toFixed(0)})`).toBeLessThan(56);
     expect(await page.evaluate((move) => window.openSinnohApp!.game.log.report().filter((s) => s.key === `anim:platinum:${move}`), proof.move)).toEqual([]);
     expect(errors).toEqual([]);
   });

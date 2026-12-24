@@ -205,7 +205,7 @@ export class CanalaveGym implements MapFeature {
       const d = this.drawn[i]!;
       models.push({ key: `canalave-platform-${i}`, prop: p.prop, position: [...d.cur], prev: [...d.prev], rotation: [0, 0, 0] });
     });
-    return { effects: [], features: { models, fog: FOG } };
+    return { effects: [], features: { models, fog: FOG, clip: CLIP } };
   }
 
   /** Test probe: the platforms' logical tile positions and floors. */
@@ -214,6 +214,8 @@ export class CanalaveGym implements MapFeature {
   }
 }
 
+/** CanalaveGym_DynamicMapFeaturesInit's Camera_SetClipping: the zone's far plane would cut the lower floors off. */
+const CLIP = { near: 100, far: 1700 };
 /**
  * CanalaveGym_DynamicMapFeaturesInit's fog: GX_FOGSLOPE_0x0200 (slope 6), offset 0x76A0, black, alpha 0, the
  * density table 2 × index.

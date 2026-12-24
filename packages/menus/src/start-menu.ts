@@ -168,7 +168,7 @@ const FIELD_MAP_APPS = new Set(['pokedex', 'pokemon', 'bag', 'pokegear', 'traine
 function objective(ctx: MenuContext): Pick<StartMenuView, 'objective'> {
   if (ctx.host.options().objective !== 0) return {};
   const o = currentObjective(ctx.state, ctx.registries);
-  return o ? { objective: { title: ctx.text.text(o.title), text: ctx.text.text(o.text) } } : {};
+  return o ? { objective: { title: ctx.text.text(o.title), text: ctx.text.text(o.text, ctx.state.names.rival) } } : {};
 }
 
 /**
@@ -200,7 +200,8 @@ function quitScreen(ctx: MenuContext): Screen {
 
 /**
  * SAVE: the save-info window and the DS question, YES/NO, then "saved" (closes the menu on A/B). `quit` (EXIT): both
- * answers go to the title, YES after the save; a save that fails goes back.
+ * answers go to the title, YES after the save; a save that fails goes back. The player writes in the notebook while
+ * "saved" shows: on the DS while it saves, which takes us no time.
  */
 export function saveScreen(ctx: MenuContext, quit = false): Screen {
   let phase: SaveView['phase'] = 'ask';
@@ -214,13 +215,18 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
       phase = 'done';
       message = ctx.text.t('saveDone', ctx.state.names.player);
       menuSe(ctx, 1563);
+      ctx.host.savePose?.(true);
     } catch (e) {
       phase = 'error';
       message = (e as Error).message;
     }
     return;
   };
-  const finish = (): Step => (phase === 'done' ? (quit ? QUIT : CLOSE) : 'pop');
+  const finish = (): Step => {
+    if (phase !== 'done') return 'pop';
+    ctx.host.savePose?.(false);
+    return quit ? QUIT : CLOSE;
+  };
   return {
     view(): SaveView {
       const s = ctx.state;

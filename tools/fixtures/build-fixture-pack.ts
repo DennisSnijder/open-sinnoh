@@ -1061,6 +1061,7 @@ const data = {
       pokedexUnknown: mon.dexUnknown,
       repelWoreOff: id('Common_RepelWoreOff'),
       hatchEgg: id('Common_HatchEgg'),
+      poisonFainted: id('Common_PoisonFainted'),
       ribbons: ribbonRecords.map((r) => ({ name: id(r.name), description: id(r.description) })),
       // Original game record tables: event e scores e + 1; even record ids cap at the high limit.
       gameRecords: { scoreIncrements: Array.from({ length: GAME_RECORDS.scoreEvents }, (_, e) => e + 1), highLimit: Array.from({ length: GAME_RECORDS.count }, (_, i) => i % 2 === 0) },
@@ -1296,6 +1297,24 @@ fixture:Common_HatchEgg::
   wait_ab_press
   close_message
   hatch_egg
+  release_all
+  end
+
+# Every party Pokémon poison left with its last HP is cured, with one line for all.
+fixture:Common_PoisonFainted::
+  lock_all
+  get_party_count var(fixture:VAR_0x8004)
+  set_var_from_value var(fixture:VAR_0x8005), 0
+  go_to label(fixture:Common_PoisonFainted_Next)
+
+fixture:Common_PoisonFainted_Next::
+  survive_poison var(fixture:VAR_RESULT), var(fixture:VAR_0x8005)
+  add_var var(fixture:VAR_0x8005), 1
+  compare_var_to_var var(fixture:VAR_0x8005), var(fixture:VAR_0x8004)
+  go_to_if "ne", label(fixture:Common_PoisonFainted_Next)
+  message text(fixture:CommonStrings_Text_PokemonSurvivedThePoisoning)
+  wait_button
+  close_message
   release_all
   end
 

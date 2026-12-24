@@ -7,8 +7,6 @@
 import { marshDailyOf, type Id } from '@opensinnoh/core';
 import { tvSafariCatch, firstFreeBox, newGameRecord, type BattleResult, type EncounterTable, type GameState, type GreatMarshTables, type Registries } from '@opensinnoh/contracts';
 
-/** Decomp ScrCmd_StartEndSafariGame: the balls a game starts with. */
-export const SAFARI_BALLS = 30;
 /** Decomp Field_UpdateSafari: the game ends at this many steps. */
 export const SAFARI_STEPS = 500;
 /** Decomp ReplaceGreatMarshDailyEncounters: the land slots the daily species take. */

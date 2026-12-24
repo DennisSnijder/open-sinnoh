@@ -206,7 +206,7 @@ until idle 3000
 until position 52 78 6000
 +0 release down
 +0 press right
-until position 63 78 6000
+until position 63 78 20000
 +0 release right
 +0 press up
 until position 63 66 6000

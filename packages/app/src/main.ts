@@ -558,7 +558,7 @@ async function start(): Promise<void> {
   if (current) {
     try {
       const meta = current;
-      current = await db.use((d) => checkImport(d, meta));
+      await db.use((d) => checkImport(d, meta));
     } catch (e) {
       if (!(e instanceof ImportIncompleteError)) throw e;
       breadcrumb('import', `incomplete: ${e.message}`);
@@ -569,7 +569,7 @@ async function start(): Promise<void> {
   if (addon) {
     const given = addon;
     try {
-      addon = await db.use((d) => checkImport(d, given));
+      await db.use((d) => checkImport(d, given));
     } catch (e) {
       if (!(e instanceof ImportIncompleteError)) throw e;
       // The add-on is optional: drop the broken one (Options › Data then offers it again).

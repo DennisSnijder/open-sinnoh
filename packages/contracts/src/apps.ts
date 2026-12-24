@@ -5,6 +5,7 @@
  */
 import type { Bag, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
 import type { AudioHost } from './audio.ts';
+import type { PokemonEntranceView } from './battle.ts';
 import type { AssetRef } from './records.ts';
 import type { StubLog } from './runtime.ts';
 import type { Registries } from './runtime.ts';
@@ -184,6 +185,8 @@ export type AppRequest =
    * A on a panel returns it at once (an Egg too), CANCEL or B returns null.
    */
   | { app: 'party'; mode: 'select' }
+  /** 0.71.0. An item used on a party Pokémon straight from the field (decomp UseGracideaInField: the Gracidea on Y). */
+  | { app: 'party'; mode: 'use'; item: Id }
   /**
    * Decomp ScrCmd_OpenPartyMenuForTrade (PARTY_MENU_MODE_NPC_TRADE): picks like `select`, but a Pokémon with a Ball
    * Capsule asks "The Ball Capsule will be detached. Will that be OK?" first (YES detaches it and picks, NO goes back).
@@ -523,6 +526,13 @@ export interface AppHost {
    */
   fieldReturn?(): void;
   /**
+   * 0.71.0. The shop's camera: the field's, this many units right of its own (decomp Shop_MoveCamera; 0 ends it). Absent in
+   * hosts without a field.
+   */
+  shopCamera?(x: number): void;
+  /** 0.71.0. The saving pose for the start menu's SAVE (`FieldHost.savePose`). Absent in hosts without a field. */
+  savePose?(on: boolean): void;
+  /**
    * 0.33.0. The tile in front of the player in the Underground (decomp CommPlayer_GetX/ZInFrontOfPlayer) and what is
    * there for a burial (Spheres_TryBurySphere): `secretBase` (outside the main area), `object` (CommPlayer_
    * CheckNPCCollision), `wall` (TerrainCollisionManager_CheckCollision). Null off the Underground.
@@ -783,7 +793,13 @@ export interface BagView {
    */
   pocketTypes: number[];
   pocket: number;
-  rows: { item: Id; label: string; count: string | null; registered: boolean }[];
+  /**
+   * 0.71.0 `numbered`: how the list writes a TM, an HM (its move) or a berry (its name) beside a small number, which
+   * `label` has in full or, for a berry, leaves out (BagUI_PrintTMHMNumber, BagUI_PrintBerryNumber).
+   */
+  rows: { item: Id; label: string; count: string | null; registered: boolean; numbered?: { kind: 'tm' | 'hm' | 'berry'; number: string; name: string } }[];
+  /** 0.71.0. While a TM's or HM's action window is open: its move, in the description's place (BagUI_PrintTMHMMoveStats). */
+  move?: BagMove;
   cancel: string;
   cursor: number;
   /** The selected item's description (empty on cancel). */
@@ -803,6 +819,14 @@ export interface BagView {
   moving?: number;
   /** 0.31.0. The `poffin` mode's window (decomp BagUI_DrawPoffinCountMsgBox): "POFFIN CASE" and the Poffins held. */
   poffins?: AppField;
+}
+
+export interface BagMove {
+  type: { label: string; id: Id; name: string };
+  category: { label: string; id: 'physical' | 'special' | 'status'; name: string };
+  pp: AppField;
+  power: AppField;
+  accuracy: AppField;
 }
 
 /** Decomp SummaryPage order (pokemon_summary_screen/main.h); 0.31.0 `condition`; the contest moves page is later. */
@@ -842,6 +866,9 @@ export interface SummaryView {
     /** 0.70.0. The box markings (`Pokemon.markings`), and the original Trainer's gender (the colour of the name). */
     markings: number;
     otGender: 'male' | 'female';
+    /** 0.71.0. The front picture is drawn mirrored, facing the pages (decomp MON_SPRITE_FLIP_H); `entrance`: it moves (as it is shown), absent at rest. */
+    mirrored: boolean;
+    entrance?: PokemonEntranceView;
   };
   /**
    * INFO: Pokédex no., name, type, OT, ID no., exp, to next level; the exp bar fill (0–1). 0.32.1 `rename`: the
@@ -1025,6 +1052,12 @@ export interface TrainerCardView {
   /** Badge i of the eight (decomp badge order) obtained. */
   badges: boolean[];
   /**
+   * 0.71.0. How bright each badge is (decomp enum BadgePolishLevel): 0 filthy, 1 dirty, 2 as it comes, 3 with two sparkles,
+   * 4 with four; absent where the case has no polishing (HeartGold's). Taps: `badge:<i>` chimes, `rub:<x>,<y>[;…]` the
+   * stylus's way over the case (its DS px), `rub-end`.
+   */
+  polish?: number[];
+  /**
    * 0.68.0. An expansion's page of the badge case (`badgeCases`), once the player has one of its badges; `open` shows it
    * in place of `badges`, which stay the base game's. Taps: `case` turns the page (left and right too).
    */
@@ -1185,7 +1218,7 @@ export interface PokedexSearchView {
  */
 export interface MartView {
   app: 'mart';
-  /** `menu`: the BUY/SELL/SEE YA! window; `buy`: the stock; `sell`: the bag; `exit`: the goodbye message. */
+  /** `menu`: the BUY/SELL/SEE YA! window; `buy`: the stock; `sell`: the bag; `exit`: the goodbye message (none: the shop's camera moves). */
   mode: 'menu' | 'buy' | 'sell' | 'exit';
   menu: string[];
   menuCursor: number;
@@ -1227,6 +1260,14 @@ export interface BoxMonView {
   form: number;
   egg: boolean;
   heldItem: Id | null;
+  /** 0.71.0. The markings filter leaves it out (drawn faint). */
+  faint?: true;
+}
+
+/** 0.71.0. The box list's boxes, each with its Pokémon's body colours by slot (enum PokemonColor; null an empty slot). */
+export interface BoxListView {
+  cursor: number;
+  boxes: { name: string; wallpaper: number; count: number; mons: (number | null)[] }[];
 }
 
 /**
@@ -1234,7 +1275,9 @@ export interface BoxMonView {
  * and the party column; the cursor is in `area` (`box` 0–29, `party` 0–5, `header` 0: the box name).
  * Taps: `slot:<i>`, `party:<i>`, `box:<-1|1>`, `header`, `party-toggle`, `close`, `menu:<i>`, `next`,
  * `yes`, `no`; since 0.20.0 `mark:<i>` (the markings window's rows) and, in compare mode,
- * `compare:<0|1>` (SET ON LEFT / RIGHT) and `compare:page` (the next compare page).
+ * `compare:<0|1>` (SET ON LEFT / RIGHT) and `compare:page` (the next compare page). 0.71.0: `jump:<i>` picks a box of the
+ * list, `jump-to:<i>` moves to it; `filter` opens and closes the markings filter, `filter:<i>` its buttons; a drag over
+ * the box is `select:<from>:<to>` (slots, as often as it moves), then `select-end`.
  */
 export interface StorageView {
   app: 'storage';
@@ -1250,6 +1293,12 @@ export interface StorageView {
   /** The Pokémon (move) or item (items) in hand. */
   held: (BoxMonView & { name: string }) | null;
   heldItem: Id | null;
+  /** 0.71.0. Several Pokémon in hand, each in columns and rows from the cursor's slot. */
+  group: { mon: BoxMonView; dx: number; dy: number }[] | null;
+  /** 0.71.0. The box slots of the rectangle being stretched to pick up several. */
+  selecting: number[] | null;
+  /** 0.71.0. The quick cursor is on (decomp isCursorFastMode). */
+  fast: boolean;
   /**
    * The Pokémon under the cursor (or in hand): name, level, gender; `fields` its nature, item and (0.27.17)
    * ability, none for an Egg; `types` (0.27.17) its type or two (the decomp preview's type1, type2 when
@@ -1266,6 +1315,12 @@ export interface StorageView {
   marking: { markings: number; cursor: number; confirm: string; cancel: string } | null;
   /** 0.20.0. Compare mode's panel (decomp CompareModeHelper); null in the other modes. */
   compare: StorageCompare | null;
+  /** 0.71.0. The box list, while a box is picked. */
+  boxList: BoxListView | null;
+  /** 0.71.0. The markings filter's buttons (0 all off, 1 holding an item, 2–7 the marks), and its cursor while open; null in modes without one. */
+  filter: { on: boolean[]; cursor: number | null } | null;
+  /** 0.71.0. INFO: a held item's description. */
+  itemInfo: { item: Id; name: string; description: string } | null;
   message: AppMessage | null;
   yesNo: AppYesNo | null;
   /** Labels: the PARTY POKéMON button and CLOSE BOX. */
@@ -1392,10 +1447,8 @@ export interface EvolutionSpriteView {
   form: number;
   shiny: boolean;
   female: boolean;
-  /** The picture (0 or 1) and its shift in px (the front animation's frame). */
-  frame: number;
-  dx: number;
-  dy: number;
+  /** 0.71.0. The picture moves (its cry's animation); absent at rest. */
+  entrance?: PokemonEntranceView;
   /** 256 = full size, about the picture's centre. */
   scale: number;
   fade: { level: number; color: 'black' | 'white' };
@@ -1504,7 +1557,8 @@ export interface TownMapView {
  */
 export interface HatchView {
   app: 'hatch';
-  mon: { species: Id; form: number; shiny: boolean; female: boolean };
+  /** 0.71.0 `entrance`: its picture moves (with its cry); absent at rest. */
+  mon: { species: Id; form: number; shiny: boolean; female: boolean; entrance?: PokemonEntranceView };
   /** The egg sprite, or null once it burst. */
   egg: { frame: number; x: number; y: number; scaleX: number; scaleY: number } | null;
   bars: { top: number; bottom: number } | null;
@@ -1535,23 +1589,23 @@ export type HallOfFameView = HallOfFameRecordView | HallOfFamePcView;
 
 /**
  * 0.27.19. The Champion's induction (decomp cutscenes/hall_of_fame.c), one 256×192 main screen in DS px:
- * `brightness` 0 (black) to 1. Each member alone (`member`): its picture centred at (`x`, 96), its frame (96×128
- * at `frame`, sliding in from the side, out upwards) and its text column. Then `group`: the player's picture
+ * `brightness` 0 (black) to 1. Each member alone (`member`): its picture (0.71.0: `picture`, which of its two) centred
+ * at (`x`, 96), its frame (96×128 at `frame`, sliding in from the side, out upwards) and its text column. Then `group`: the player's picture
  * centred at (128, `player.y`) in its frame (`frame` left/right/top, 144 tall), the two lines, the party
- * pictures as they slide in, `confetti` once all are in. `wipe`: the inward black wipe (black above `top`,
+ * pictures as they slide in, `confetti` (0.71.0: the steps it has fallen; null before) once all are in. `wipe`: the inward black wipe (black above `top`,
  * below `bottom`). `waiting`: the final screen waits for A or B (tap `next`). `tick` drives the spotlights.
  */
 export interface HallOfFameRecordView {
   app: 'hall-of-fame';
   mode: 'record';
   brightness: number;
-  member: { mon: HallOfFameSprite; x: number; frame: { x: number; y: number } | null; lines: SceneLine[] } | null;
+  member: { mon: HallOfFameSprite; picture: 0 | 1; x: number; frame: { x: number; y: number } | null; lines: SceneLine[] } | null;
   group: {
     player: { gender: 'male' | 'female'; y: number };
     frame: { left: number; right: number; top: number };
     lines: SceneLine[];
     party: { mon: HallOfFameSprite; x: number; y: number }[];
-    confetti: boolean;
+    confetti: number | null;
   } | null;
   wipe: { top: number; bottom: number } | null;
   waiting: boolean;
@@ -1694,7 +1748,8 @@ export interface TradeView {
   phase: 'send' | 'tube' | 'wormhole' | 'arrive' | 'reveal' | 'receive';
   tick: number;
   ticks: number;
-  sent: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id };
-  received: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id };
+  /** 0.71.0 `entrance`: the picture moves (with its cry); absent at rest. */
+  sent: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id; entrance?: PokemonEntranceView };
+  received: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id; entrance?: PokemonEntranceView };
   message: AppMessage | null;
 }

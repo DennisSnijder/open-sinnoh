@@ -12,6 +12,7 @@ import type { Layout, Rect } from '../layout.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import type { CardStrings } from './strings.ts';
 import { BattleCard } from './card.ts';
+import { cutInEnded } from './cut-ins.ts';
 import { BattleScene, SCENE } from './scene.ts';
 import './battle.css';
 
@@ -81,11 +82,19 @@ export function mountBattle(deps: {
   strings(): CardStrings;
   pressB(): void;
 }): BattleUi {
-  const scene = new BattleScene(deps.canvas, { registries: () => deps.game().registries, assets: deps.assets, font: deps.font, frame: () => deps.game().state.options.frame });
+  const scene = new BattleScene(deps.canvas, { registries: () => deps.game().registries, assets: deps.assets, font: deps.font, frame: () => deps.game().state.options.frame, gender: () => deps.game().state.gender });
   const card = new BattleCard({ game: deps.game, font: deps.pixelFont, strings: deps.strings, assets: deps.assets, pressB: deps.pressB });
   deps.root.append(card.el);
   let layout: Layout | null = null;
   let shown = false;
+
+  /** An encounter cut-in covers the whole field, the battle after it only the part clear of the notch. */
+  let overField = false;
+  const placeCanvas = (l: Layout) => {
+    const m = overField ? l.main : area(l);
+    Object.assign(deps.canvas.style, { left: `${m.x}px`, top: `${m.y}px`, width: `${m.width}px`, height: `${m.height}px` });
+    scene.resize(m.width, m.height, devicePixelRatio || 1, l.mode === 'portrait' ? { top: l.safe.y - m.y, bottom: m.y + m.height - l.safe.y - l.safe.height } : null);
+  };
 
   const placeCard = () => {
     if (!layout) return;
@@ -101,6 +110,22 @@ export function mountBattle(deps: {
     s.width = `${scene.windowed ? r.width : main.width - 2 * inset}px`;
     s.top = `${main.y + top}px`;
     s.height = `${height}px`;
+  };
+
+  /** The DS screens a battle opens (bag, party, Pokédex, naming) lie on its window, frame on frame (ui.css `.ui-sheet`). */
+  let sheets = '';
+  const placeSheets = (battle: boolean) => {
+    let next = '';
+    if (layout && battle && scene.windowed) {
+      const { main } = layout;
+      const top = area(layout).y - main.y + scene.rect.y;
+      next = `${top}px ${main.height - top - scene.rect.height}px`;
+    }
+    if (next === sheets) return;
+    sheets = next;
+    const [top = '', bottom = ''] = next.split(' ');
+    deps.root.style.setProperty('--window-top', top);
+    deps.root.style.setProperty('--window-bottom', bottom);
   };
 
   /** After a battle that filled the view: the tick it ended (the field fades in from black). */
@@ -147,8 +172,13 @@ export function mountBattle(deps: {
       // canvas, which holds a picture only in a frame that drew it.
       if (!fresh && v && shown && (v.transition || (!scene.loading() && !card.loading()))) return;
       if (v) scene.setDoubles(v.topology !== 'single');
+      if (overField !== !!v?.transition && layout) {
+        overField = !overField;
+        placeCanvas(layout);
+      }
       // The card is placed first: it fits its text to its box.
       placeCard();
+      placeSheets(v !== null);
       card.update(v, scene.windowed ? (scene.rect.width / SCENE.width >= 4 ? 3 : 2) : Math.min(window.innerWidth, window.innerHeight) >= 900 ? 3 : 2, layout?.mode === 'portrait');
       if (!v) {
         if (shown && !scene.windowed && ended === null) ended = game.state.tick;
@@ -167,9 +197,7 @@ export function mountBattle(deps: {
     },
     layout(next) {
       layout = next;
-      const m = area(next);
-      Object.assign(deps.canvas.style, { left: `${m.x}px`, top: `${m.y}px`, width: `${m.width}px`, height: `${m.height}px` });
-      scene.resize(m.width, m.height, devicePixelRatio || 1, next.mode === 'portrait' ? { top: next.safe.y - m.y, bottom: m.y + m.height - next.safe.y - next.safe.height } : null);
+      placeCanvas(next);
       placeCard();
     },
     loading() {
@@ -179,7 +207,7 @@ export function mountBattle(deps: {
     },
     holding() {
       const v = view();
-      return !!v?.transition && v.transition.close >= 1 && preloaded === deps.game().battleSetup() && (!scene.ready() || card.loading());
+      return !!v?.transition && preloaded === deps.game().battleSetup() && (scene.waits(v.transition) || (cutInEnded(v.transition) && card.loading()));
     },
     holdReason: () => [...scene.missing(), ...card.loadingArt()].join(', ') || 'nothing',
     scene: () => {

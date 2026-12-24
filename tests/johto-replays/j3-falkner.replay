@@ -325,8 +325,17 @@ until idle 600
 until position 488 272 600
 +0 release left
 until idle
+# (up one column east of Violet's sign at 488, 263, which is read from the south)
 +0 press up
-until position 488 264 600
+until position 488 265 600
++0 release up
+until idle
++0 press right
+until position 489 265 600
++0 release right
+until idle
++0 press up
+until position 489 264 600
 +0 release up
 until idle
 +0 press left

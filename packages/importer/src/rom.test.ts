@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { REGISTRIES, type Item, type NewGame, type Ui2dSheet, type Zone } from '@opensinnoh/contracts';
+import { REGISTRIES, type EncounterTable, type Item, type NewGame, type Ui2dSheet, type Zone } from '@opensinnoh/contracts';
 import { loadPacks, type Id, type JsonValue, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importPlatinum, type ImportReport } from './platinum.ts';
 import { decodeImage } from './ui2d/index.ts';
+import { CUT_IN_LEADERS, CUT_IN_LEAGUE } from './ui2d/cut-ins.ts';
 import { romBuildOfHeader } from './layout.ts';
 import { keyboardPages } from '@opensinnoh/services';
-import { keptImport } from '../../../tests/rom.ts';
+import { hasSlotMachines, keptImport } from '../../../tests/rom.ts';
 
 it('rejects ROMs it does not support, with the hash it saw', async () => {
   await expect(importPlatinum(new Uint8Array([1, 2, 3]))).rejects.toThrow(/Unsupported ROM: SHA1 7037807198c22a7d2b0807371d763779a84fdfcf.*Platinum \(US, rev 0\)/);
@@ -40,8 +41,8 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
   it('builds the platinum base pack with every registry', () => {
     expect(pack.manifest).toMatchObject({ id: 'platinum', version: '0.1.0', engine: '^1.0.0' });
     expect(pack.provenance).toBe('rom-derived');
-    expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', '2d art']);
-    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1367, sprites: 465, weathers: 36, fieldEffects: 101, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: 1731, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 590, battleAnimData: 1 });
+    expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', 'pictures']);
+    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1367, sprites: 465, weathers: 36, fieldEffects: 101, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: 1781, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 592, battleAnimData: 1 });
     expect(report.unknowns.char).toBeUndefined();
   });
 
@@ -55,6 +56,47 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       expect(png, sheet.id).toBeDefined();
       const image = decodeImage(png!);
       expect(image.rgba.some((value, i) => i % 4 === 3 && value > 0), sheet.id).toBe(true);
+    }
+  });
+
+  it('gives every node of an animated model a name three keeps, so its animations find it', () => {
+    // GLTFLoader cleans the names and adds a number to each one it has seen; an unnamed mesh is `mesh_N`.
+    const loaded = (name: string) => name.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
+    const wrong: string[] = [];
+    let animated = 0;
+    for (const [path, bytes] of assets) {
+      if (!path.endsWith('.gltf')) continue;
+      const g = JSON.parse(new TextDecoder().decode(bytes)) as Record<'nodes' | 'meshes' | 'scenes', { name?: string }[]> & { animations?: unknown[] };
+      if (!g.animations?.length) continue;
+      animated++;
+      const names = g.nodes.map((n) => loaded(n.name!));
+      if (new Set(names).size !== names.length || names.some((n) => !n || /^mesh_\d+$/.test(n)) || [...g.meshes, ...g.scenes].some((m) => m.name)) wrong.push(path);
+    }
+    expect(wrong).toEqual([]);
+    expect(animated).toBeGreaterThan(50);
+  });
+
+  it("imports the encounter cut-ins' art and the substitute's doll", () => {
+    const ui2d = reg<Ui2dSheet>('ui2d');
+    const sheet = (path: string) => ui2d.get(`platinum:ui2d/${path}` as Id)!;
+    for (const name of CUT_IN_LEADERS) expect([sheet(`cut_in/${name}_banner`).cells[0], sheet(`cut_in/${name}_mugshot`).cells[0]]).toMatchObject([{ w: 256, h: 256 }, { w: 96, h: 64 }]);
+    // The Elite Four's strip runs through its colours, one way on each side.
+    for (const name of CUT_IN_LEAGUE) expect(sheet(`cut_in/${name}_banner`).animations!.map((a) => a.frames.length)).toEqual([12, 11]);
+    expect(sheet('cut_in/ball_large').cells.map((c) => c.h)).toEqual([128, 64, 64]);
+    expect(sheet('battle/substitute')).toMatchObject({ names: ['front', 'back'], cells: [{ w: 80, ox: 40, oy: 16 }, { w: 80, ox: 40, oy: 24 }] });
+    const doll = decodeImage(assets.get('ui2d/battle/substitute.png')!);
+    expect(doll.rgba.filter((v, i) => i % 4 === 3 && v).length).toBeGreaterThan(500);
+  });
+
+  it('lights only the lamps of the slot machine', () => {
+    const lamps = reg<Ui2dSheet>('ui2d').get('platinum:ui2d/slots/lamps' as Id);
+    if (!lamps) return expect(hasSlotMachines()).toBe(false);
+    const img = decodeImage(assets.get(lamps.atlas.slice('platinum:'.length))!);
+    for (const c of lamps.cells) {
+      let lit = 0;
+      for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (img.rgba[((c.y + y) * img.width + c.x + x) * 4 + 3]) lit++;
+      expect(lit).toBeGreaterThan(0);
+      expect(lit / (256 * 192)).toBeLessThan(0.2);
     }
   });
 
@@ -207,6 +249,14 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       { slot: 1, species: 'platinum:SPECIES_DODUO' },
     ]);
     expect(report.counts.encounters).toBe(183);
+    // Unown's letters by room, and the East Sea's Shellos and Gastrodon.
+    const formsAt = (name: string) => reg<EncounterTable>('encounters').get(zone(name).encounters!)?.forms;
+    const letters = (name: string) => formsAt(name)?.find((x) => x.species === 'platinum:SPECIES_UNOWN')?.forms.map((n) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ!?'[n]).join('');
+    expect([2, 3, 4, 5, 6, 7].map((n) => letters(`MAP_HEADER_SOLACEON_RUINS_ROOM_${n}`)).join('')).toBe('FRIEND');
+    expect(letters('MAP_HEADER_SOLACEON_RUINS_ROOM_1_NORTHWEST_DEAD_END')).toBe('ABCGHJKLMOPQSTUVWXYZ');
+    expect(letters('MAP_HEADER_SOLACEON_RUINS_MANIAC_TUNNEL_ROOM')).toBe('!?');
+    expect(formsAt('MAP_HEADER_ROUTE_213')).toEqual(['SPECIES_SHELLOS', 'SPECIES_GASTRODON'].map((s) => ({ species: `platinum:${s}`, forms: [1] })));
+    expect(formsAt('MAP_HEADER_ROUTE_201')).toBeUndefined();
     const behaviours = reg<{ sourceIndex: number; name: string }>('tileBehaviors');
     expect(behaviours.get('platinum:TILE_BEHAVIOR_TALL_GRASS' as Id)).toMatchObject({ sourceIndex: 0x02, name: 'TALL_GRASS' });
     expect(behaviours.get('platinum:TILE_BEHAVIOR_DOOR' as Id)).toMatchObject({ sourceIndex: 0x69, name: 'DOOR' });
@@ -228,6 +278,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         keyboard: expect.any(Array),
         playerSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F' },
         playerHealSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_POKECENTER_HEAL' },
+        playerSaveSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SAVE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SAVE' },
         playerVsSeekerSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_VS_SEEKER', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_VS_SEEKER' },
         playerCycleSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_BIKE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_BIKE' },
         playerSurfSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SURF', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SURF' },
@@ -252,6 +303,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         healMachine: { machine: 'platinum:prop/123', ball: 'platinum:prop/517', hallOfFame: 'platinum:prop/507', screen: 'platinum:prop/124' },
         repelWoreOff: 'platinum:CommonScript_RepelsEffectWoreOff',
         hatchEgg: 'platinum:CommonScript_HatchEgg',
+        poisonFainted: 'platinum:CommonScript_FieldEffectPoisonFainted',
         platformLiftProps: { ironIsland: 'platinum:prop/258', pokemonLeague: 'platinum:prop/502' },
         // The boat trips (boat_cutscene.c): regular_ship, the two Canalave bridges, a cinematic length per direction.
         boat: expect.objectContaining({ ship: 'platinum:prop/34', snowpointShip: 'platinum:prop/538', bridges: ['platinum:prop/31', 'platinum:prop/32'], cinematicFrames: [90, 90, 90, 90], scenes: expect.arrayContaining([expect.objectContaining({ model: 'platinum:MODEL_SHIP_2' })]) }),

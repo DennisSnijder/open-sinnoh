@@ -119,16 +119,18 @@ export class InputState {
   /**
    * A tap on the open menu app (DOM click/tap or the bridge): taps are delivered one per frame, in order.
    * Typed text (`type:<text>`, the naming screen) arriving within one tick is joined into one tap, as are
-   * pen samples (`pen:<x>,<y>`, the card's signature: `pen:<x>,<y>;<x>,<y>…`).
+   * pen samples (`pen:<x>,<y>`, the card's signature: `pen:<x>,<y>;<x>,<y>…`; `rub:`, its badges).
    */
   tap(id: string): void {
     const last = this.taps.at(-1);
     if (id.startsWith('type:') && last?.startsWith('type:')) this.taps[this.taps.length - 1] = last + id.slice(5);
-    else if (id.startsWith('pen:') && last?.startsWith('pen:')) this.taps[this.taps.length - 1] = `${last};${id.slice(4)}`;
+    else if ((id.startsWith('pen:') && last?.startsWith('pen:')) || (id.startsWith('rub:') && last?.startsWith('rub:'))) this.taps[this.taps.length - 1] = `${last};${id.slice(4)}`;
     // The Poffin pot's stylus: only the latest point of a tick counts (the DS reads the touch once a frame).
     else if (id.startsWith('spoon:') && last?.startsWith('spoon:')) this.taps[this.taps.length - 1] = id;
     // The dress-up's stylus likewise (contest-visual.ts).
     else if (id.startsWith('dress:') && last?.startsWith('dress:')) this.taps[this.taps.length - 1] = id;
+    // The PC's rectangle likewise (box-drag.ts).
+    else if (id.startsWith('select:') && last?.startsWith('select:')) this.taps[this.taps.length - 1] = id;
     else this.taps.push(id);
   }
 

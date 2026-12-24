@@ -1,8 +1,8 @@
 /**
  * The time apps (decomp src/applications/poketch/{digital_watch,analog_watch,alarm_clock,stopwatch,
- * kitchen_timer,calendar}): they read the game clock (the DS RTC). The stopwatch and kitchen timer count
- * game ticks (the DS reads a hardware timer): headless runs stay deterministic, and they pause while the
- * Pokétch does not run (menus, battles).
+ * kitchen_timer,calendar}): they read the game clock (the DS RTC). The stopwatch and kitchen timer read the
+ * game's tick count (the DS reads a hardware timer): headless runs stay deterministic, and they go on in
+ * battles and menus.
  */
 import type { PoketchSprite } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -93,8 +93,10 @@ export function alarmClock(ctx: AppCtx): PoketchApp {
       } else {
         if (!ctx.deps.sound?.cryPlaying()) ctx.cry(SPECIES_LOUDRED, 0);
         const c = now();
-        if (press === 1) mode = 'edit';
-        else if (c.hour !== hour || c.minute !== minute) {
+        if (press === 1) {
+          ctx.se(SE.POKETCH_003);
+          mode = 'edit';
+        } else if (c.hour !== hour || c.minute !== minute) {
           ctx.se(SE.POKETCH_003);
           mode = 'set';
         }
@@ -127,8 +129,16 @@ export function stopwatch(ctx: AppCtx): PoketchApp {
   const button = new Buttons([rect(73, 73, 152, 152)], { timers: { 0: [15, 75] }, circles: { 0: { x: 112, y: 112, r: 39 } } });
   let state: 'inactive' | 'active' | 'held' | 'reset' = 'inactive';
   let heldFrom: 'inactive' | 'active' = 'inactive';
-  let running = false;
-  let elapsed = 0;
+  /** The tick it was started (less what it had counted), or null while it stands at `counted` ticks. */
+  let since: number | null = null;
+  let counted = 0;
+  const now = () => ctx.deps.state.tick;
+  const elapsed = () => (since === null ? counted : now() - since);
+  const start = () => (since = now() - counted);
+  const pause = () => {
+    counted = elapsed();
+    since = null;
+  };
   let seq = 0;
   let seqSince = 0;
   let t = 0;
@@ -136,7 +146,8 @@ export function stopwatch(ctx: AppCtx): PoketchApp {
   const setSeq = (n: number) => {
     seq = n;
     seqSince = t;
-    if (n === 1) ctx.se(SE.POKETCH_010);
+    // Pressed, and the first change of each blink.
+    if (n === 1 || n === 3 || n === 4) ctx.se(SE.POKETCH_010);
     if (n === 5) ctx.se(SE.POKETCH_006);
   };
   /** The button's tile group (decomp UpdateButtonTiles groups: 0 up, 1 pressed, 2–4 blink, 5–6 exploding). */
@@ -151,7 +162,6 @@ export function stopwatch(ctx: AppCtx): PoketchApp {
   return {
     step(tick) {
       t++;
-      if (running) elapsed++;
       // The blink cycles click on every change.
       if ((seq === 3 || seq === 4) && (t - seqSince) % (seq === 3 ? 7 : 4) === 0) ctx.se(SE.POKETCH_010);
       // The button keeps tracking the finger; its events are ignored during the reset.
@@ -161,8 +171,7 @@ export function stopwatch(ctx: AppCtx): PoketchApp {
         if (k === 90) setSeq(5);
         else if (k === 150) {
           setSeq(6);
-          running = false;
-          elapsed = 0;
+          counted = 0;
         } else if (k === 150 + 81) {
           setSeq(0);
           state = 'inactive';
@@ -173,11 +182,11 @@ export function stopwatch(ctx: AppCtx): PoketchApp {
       if (state === 'inactive' || state === 'active') {
         if (e.event === 'touch') {
           heldFrom = state;
-          if (state === 'active') running = false;
+          if (state === 'active') pause();
           setSeq(1);
         } else if (e.event === 'tap') {
           if (heldFrom === 'inactive') {
-            running = true;
+            start();
             state = 'active';
             setSeq(2);
           } else {
@@ -193,7 +202,7 @@ export function stopwatch(ctx: AppCtx): PoketchApp {
         }
       } else if (state === 'held') {
         if (e.event === 'tap' && heldFrom === 'inactive') {
-          running = true;
+          start();
           state = 'active';
           setSeq(2);
         } else if (e.event === 'tap' || e.event === 'drag') {
@@ -206,6 +215,11 @@ export function stopwatch(ctx: AppCtx): PoketchApp {
         }
       }
     },
+    restart() {
+      button.release();
+      state = since === null ? 'inactive' : 'active';
+      setSeq(since === null ? 0 : 2);
+    },
     view() {
       const l = layers(['poketch/stopwatch_bg']);
       const g = group();
@@ -217,12 +231,12 @@ export function stopwatch(ctx: AppCtx): PoketchApp {
             l.blits.push(tile('poketch/stopwatch_tiles', 37, n, 9 + x, 9 + y), tile('poketch/stopwatch_tiles', 37, n, 18 - x, 9 + y, { h: true }));
           }
       if (seq !== 0) l.sprites.push({ sheet: 'poketch/stopwatch', anim: { seq: [10, 11, 12, 13, 14, 15, 16][seq]!, t: t - seqSince }, x: 112, y: 96 });
-      const ms = Math.floor((elapsed * 1000) / TICKS_PER_SECOND);
+      const ms = Math.floor((elapsed() * 1000) / TICKS_PER_SECOND);
       const s = Math.floor(ms / 1000);
       const fields = [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60, Math.floor((ms % 1000) / 10)];
       fields.flatMap((v) => digitsOf(v, 2)).forEach((d, i) => l.sprites.push(digit(d, [32, 48, 80, 96, 128, 144, 176, 192][i]!, 40)));
       l.targets = button.rects;
-      l.info = { time: fields.map((v) => String(v).padStart(2, '0')).join(':'), running, state };
+      l.info = { time: fields.map((v) => String(v).padStart(2, '0')).join(':'), running: since !== null, state };
       return l;
     },
   };
@@ -241,36 +255,60 @@ export function kitchenTimer(ctx: AppCtx): PoketchApp {
   const live = [true, false, true];
   const down = [false, false, false];
   let setSeconds = 0;
-  let elapsedTicks = 0;
+  /** The tick it was started (less what it had counted) while it runs; `counted` ticks while paused. */
+  let since = 0;
+  let counted = 0;
+  const now = () => ctx.deps.state.tick;
   let t = 0;
   let beatSince = 0;
+  /** The hands while it rings: which is up (0 right, 1 left), and both raised until the first beat. */
   let beat = 0;
+  let raised = false;
   const MAX = [9, 9, 5, 9];
   const show = (seconds: number) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     digits.splice(0, 4, Math.floor(m / 10), m % 10, Math.floor(s / 10), s % 10);
   };
-  const toEdit = () => {
-    mode = 'edit';
-    live.splice(0, 3, true, false, true);
-    show(0);
+  const left = () => Math.max(0, setSeconds - Math.floor((now() - since) / TICKS_PER_SECOND));
+  /** Task_BeatSnorlaxHands. */
+  const ring = () => {
+    mode = 'sounding';
+    // Its first tick counts.
+    beatSince = t - 1;
+    raised = true;
+  };
+  /** State_*: START, STOP or RESET touched. */
+  const press = (b: number) => {
+    if (b === 2) {
+      mode = 'edit';
+      live.splice(0, 3, true, false, true);
+      show(0);
+    } else if (b === 1) {
+      live.splice(0, 3, true, false, true);
+      if (mode === 'running') counted = now() - since;
+      mode = mode === 'running' ? 'paused' : 'sounding-paused';
+    } else {
+      if (mode === 'edit') {
+        setSeconds = (digits[0]! * 10 + digits[1]!) * 60 + digits[2]! * 10 + digits[3]!;
+        if (setSeconds === 0) return;
+        counted = 0;
+      }
+      live.splice(0, 3, false, true, true);
+      if (mode === 'sounding-paused') return ring();
+      since = now() - counted;
+      mode = 'running';
+    }
   };
   return {
     step(tick) {
       t++;
       if (mode === 'running') {
-        elapsedTicks++;
-        const left = setSeconds - Math.floor(elapsedTicks / TICKS_PER_SECOND);
-        show(Math.max(0, left));
-        if (left <= 0) {
-          live[0] = false;
-          mode = 'sounding';
-          beatSince = t;
-          beat = 0;
-        }
+        show(left());
+        if (left() === 0) ring();
       }
-      if (mode === 'sounding' && (t - beatSince) % 8 === 0 && t > beatSince) {
+      if (mode === 'sounding' && (t - beatSince) % 8 === 0) {
+        raised = false;
         beat ^= 1;
         ctx.se(SE.DENSI11);
       }
@@ -284,45 +322,25 @@ export function kitchenTimer(ctx: AppCtx): PoketchApp {
         return;
       }
       const b = e.id;
-      if (!live[b]) {
-        if (e.event === 'touch') ctx.se(SE.BEEP);
-        return;
-      }
-      if (e.event === 'touch') {
-        down[b] = true;
-        return;
-      }
-      down[b] = false;
-      if (e.event !== 'tap') return;
-      ctx.se(SE.POKETCH_003);
-      if (b === 2) return toEdit();
-      if (mode === 'edit' && b === 0) {
-        setSeconds = (digits[0]! * 10 + digits[1]!) * 60 + digits[2]! * 10 + digits[3]!;
-        if (setSeconds === 0) return;
-        live.splice(0, 3, false, true, true);
-        elapsedTicks = 0;
-        mode = 'running';
-      } else if (mode === 'running' && b === 1) {
-        live.splice(0, 3, true, false, true);
-        mode = 'paused';
-      } else if (mode === 'paused' && b === 0) {
-        live.splice(0, 3, false, true, true);
-        mode = 'running';
-      } else if (mode === 'sounding' && b === 1) {
-        live.splice(0, 3, true, false, true);
-        mode = 'sounding-paused';
-      } else if (mode === 'sounding-paused' && b === 0) {
-        live.splice(0, 3, false, true, true);
-        mode = 'sounding';
-        beatSince = t;
-      }
+      down[b] = e.event === 'touch';
+      if (e.event !== 'touch') return;
+      ctx.se(live[b] ? SE.POKETCH_003 : SE.BEEP);
+      if (live[b]) press(b);
+    },
+    restart() {
+      buttons.release();
+      down.fill(false);
+      beat = 0;
+      raised = false;
+      if (mode === 'sounding') ring();
+      if (mode === 'running') show(left());
     },
     view() {
       const l = layers(['poketch/kitchen_timer_bg']);
       const s = (seq: number, x: number, y: number, extra: Partial<PoketchSprite> = {}): PoketchSprite => ({ sheet: 'poketch/kitchen_timer', anim: { seq, t }, x, y, ...extra });
-      // Hands: up while editing, down while counting, beating while it rings (left up + right down, then the other way).
+      // Hands: up while editing and as it starts to ring, down while counting, then one up at a time.
       const ringing = mode === 'sounding' || mode === 'sounding-paused';
-      const [left, right] = mode === 'edit' ? [2, 0] : ringing ? (beat ? [3, 0] : [2, 1]) : [3, 1];
+      const [left, right] = mode === 'edit' || (ringing && raised) ? [2, 0] : ringing ? (beat ? [2, 1] : [3, 0]) : [3, 1];
       l.sprites.push(s(left, 48, 56), s(right, 176, 56));
       [0, 1, 2].forEach((b) => l.sprites.push(s(5 + 2 * b + (down[b] || !live[b] ? 1 : 0), [48, 112, 176][b]!, 160)));
       if (mode === 'edit') for (const x of [80, 96, 128, 144]) l.sprites.push(s(4, x, 88), s(4, x, 136, { vFlip: true }));

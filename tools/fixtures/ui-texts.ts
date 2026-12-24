@@ -268,6 +268,7 @@ export const UI_TEXTS: Record<string, string> = {
   ...ribbonTexts,
   CommonStrings_Text_RepelsEffectWoreOff: 'The spray has faded.',
   CommonStrings_Text_Oh: 'Hm?',
+  CommonStrings_Text_PokemonSurvivedThePoisoning: 'The poison is spent.',
   ...Object.fromEntries(['GEAR', 'TONICS', 'ORBS', 'LESSONS', 'SEEDS', 'LETTERS', 'BATTLE', 'KEEPSAKES'].map((t, i) => [`pl_msg_00000395_0000${i}`, t])),
   ...Object.fromEntries(
     ['CLOCK', 'SUMS', 'NOTES', 'STEPS', 'TEAM', 'BOND', 'SEEKER', 'SEED MAP', 'NURSERY', 'HISTORY', 'TALLY', 'DIAL CLOCK', 'MAP PINS', 'NEARBY', 'COIN', 'MOVE CHART', 'CALENDAR', 'DOTS', 'WHEEL', 'RECORDS', 'TIMER', 'TINT', 'PAIRING', 'STOPWATCH', 'ALARM'].map((t, i) => [

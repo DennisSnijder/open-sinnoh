@@ -38,6 +38,7 @@ experience, EVs and money.
 - Move animations from the ROM's particle data and animation scripts (every move, in battles and contests); the shiny
   sparkle; the common animations (weather, statuses, healing, held items, level-ups).
 - The turn told in the DS's order, the battle's own sounds and cries, obedience, items found after a battle.
+- The parties' Poké Ball rows, each Pokémon's own entrance movement in its ball's colour, the Substitute's doll.
 - Safari battles in the Great Marsh.
 
 **Menus and services.** Start menu, party, summary, bag, PC boxes, marts, the Pokémon Center, the naming keyboard,

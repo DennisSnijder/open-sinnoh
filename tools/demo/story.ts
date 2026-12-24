@@ -69,6 +69,7 @@ export const STORY_TEXTS: Record<string, string> = {
   Common_Text_Pc: 'A computer for keeping\ncompanions.',
   Common_Text_SprayWoreOff: 'The Calm Spray wore off.',
   Common_Text_Oh: 'Oh?',
+  Common_Text_PoisonSpent: 'The poison has run its course.',
 
   // the village
   Village_Text_Sign: 'MOSSBROOK VILLAGE{clear}Where the old lantern\nkeeps watch.',

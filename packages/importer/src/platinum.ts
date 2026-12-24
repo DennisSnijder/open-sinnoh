@@ -37,7 +37,7 @@ import { importPokemonData, platinumNewGameBag, PLATINUM_POKEMON_FILES, PLATINUM
 import { readJournalTables, readVillaTables, VILLA_ROW_SIZE } from './town-extras.ts';
 import { berryTreeGfx, readBerryTables, readNpcTrades, readTutorTables, TUTOR_MASK_SIZE, TUTOR_MOVE_SIZE } from './side-systems.ts';
 import { readTrainerAi } from './trainer-ai.ts';
-import { readEncounters, REPLACEMENT_SLOTS, type RawWaterEncounters } from './formats/encounters.ts';
+import { readEncounters, REPLACEMENT_SLOTS, unownForms, type RawWaterEncounters } from './formats/encounters.ts';
 import { readZoneEvents, type RawZoneEvents } from './formats/events.ts';
 import { readInitScripts } from './formats/init-scripts.ts';
 import { lightRecord } from './formats/area-light.ts';
@@ -527,6 +527,8 @@ const SCRIPT_ID_TRAINER_APPROACH = 3928;
 const SCRIPT_ID_REPEL_WORE_OFF = 2032;
 /** Decomp SCRIPT_ID(COMMON_SCRIPTS, 31): CommonScript_HatchEgg (Field_UpdateDaycare). */
 const SCRIPT_ID_HATCH_EGG = 2031;
+/** SCRIPT_ID(COMMON_SCRIPTS, 3), CommonScript_FieldEffectPoisonFainted (Field_UpdatePoison). */
+const SCRIPT_ID_POISON_FAINTED = 2003;
 /** A press facing a tile behaviour (decomp Field_TileBehaviorToScript): script id and the facing it needs. */
 const TILE_BEHAVIOR_SCRIPTS: Record<string, { script: number; facing: Facing | 'any' }> = {
   PC: { script: 2018, facing: 'up' },
@@ -1081,6 +1083,7 @@ export async function importPlatinum(
   const encMembers = readNarc(fs.file('/fielddata/encountdata/pl_enc_data.narc'));
   if (encMembers.length !== names.file.encounters.length) throw new ImportError(`pl_enc_data has ${encMembers.length} members, names.json lists ${names.file.encounters.length}`);
   const slotOf = (s: { species: number; minLevel: number; maxLevel: number }): EncounterSlot => ({ species: names.species(s.species), minLevel: s.minLevel, maxLevel: s.maxLevel });
+  const [SPECIES_UNOWN, SPECIES_SHELLOS, SPECIES_GASTRODON] = [201, 422, 423];
   const encounters: EncounterTable[] = encMembers.map((m, i) => {
     const raw = readEncounters(m);
     const where = names.encounters(i);
@@ -1095,6 +1098,14 @@ export async function importPlatinum(
       const replaced = list.flatMap((species, k) => (species ? [{ slot: REPLACEMENT_SLOTS[kind]![k]!, species: names.species(species) }] : []));
       if (replaced.length) variants[kind] = replaced;
     }
+    const met = new Set([...raw.land, ...[raw.surf, raw.oldRod, raw.goodRod, raw.superRod].flatMap((w) => w.slots)].map((s) => s.species).concat(Object.values(raw.replacements).flat()));
+    const forms = (
+      [
+        [SPECIES_UNOWN, unownForms(raw.forms.unown)],
+        [SPECIES_SHELLOS, [raw.forms.shellos]],
+        [SPECIES_GASTRODON, [raw.forms.gastrodon]],
+      ] as [number, number[]][]
+    ).flatMap(([species, list]) => (met.has(species) && list.some((f) => f) ? [{ species: names.species(species), forms: list }] : []));
     return {
       id: where,
       sourceIndex: i,
@@ -1106,6 +1117,7 @@ export async function importPlatinum(
       goodRod: rod(raw.goodRod, 'goodRod'),
       superRod: rod(raw.superRod, 'superRod'),
       variants,
+      ...(forms.length ? { forms } : {}),
     };
   });
   const tileBehaviors: TileBehavior[] = names.file.tileBehaviors.flatMap((name, i) => {
@@ -1231,6 +1243,7 @@ export async function importPlatinum(
     keyboard: await readKeyboard(),
     playerSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F') },
     playerHealSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_POKECENTER_HEAL') },
+    playerSaveSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SAVE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SAVE') },
     playerVsSeekerSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_VS_SEEKER'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_VS_SEEKER') },
     playerCycleSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_BIKE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_BIKE') },
     playerSurfSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SURF'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SURF') },
@@ -1239,6 +1252,7 @@ export async function importPlatinum(
     trainerApproach: names.scriptLabel(SCRIPT_ID_TRAINER_APPROACH, 0)!,
     repelWoreOff: repelWoreOff(),
     hatchEgg: commonScript(SCRIPT_ID_HATCH_EGG, 'hatch egg'),
+    poisonFainted: commonScript(SCRIPT_ID_POISON_FAINTED, 'poison fainted'),
     exclamationSprite: asId('platinum:SPRITE_EXCLAMATION'),
     doubleExclamationSprite: asId('platinum:SPRITE_DOUBLE_EXCLAMATION'),
     ...platinumNewGameBag(names, bankIndex, bankText),
@@ -1357,7 +1371,7 @@ export async function importPlatinum(
     build,
     names.file.species.map((_, i) => names.species(i)),
     names.file.trainerClasses.map((_, i) => names.trainerClass(i)),
-    (done, total) => onProgress('2d art', done, total),
+    (done, total) => onProgress('pictures', done, total),
   );
   for (const [path, bytes] of art.assets) assets.set(path, bytes);
   const ui2dIds = new Set(art.ui2d.map((u) => u.id));

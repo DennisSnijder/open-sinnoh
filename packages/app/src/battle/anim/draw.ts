@@ -7,7 +7,7 @@
  * - battler changes (offset, scale, rotation, hiding, palette fade, translucency) through `battlerTransform`;
  * - the backdrop's fade and scroll through `bgEffect`.
  */
-import type { AnimBattlerView, AnimBgMonView, AnimParticle, AnimView, Ui2dSheet } from '@opensinnoh/contracts';
+import type { AnimBattlerView, AnimBgMonView, AnimParticle, AnimView, PokemonEntranceView, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 
 type Img = CanvasImageSource & { width: number; height: number };
@@ -124,6 +124,16 @@ export function applyBattlerTransform(ctx: CanvasRenderingContext2D, t: AnimBatt
   ctx.translate(-center.x, -center.y);
   ctx.globalAlpha *= t.alpha;
   return true;
+}
+
+/** A Pokémon's entrance on its picture (DS: turned about its pivot after it is scaled); its offset is in `center`, as in applyBattlerTransform. */
+export function applyEntrance(ctx: CanvasRenderingContext2D, e: PokemonEntranceView, center: { x: number; y: number; k: number }): void {
+  const pivot = e.pivotX * center.k;
+  ctx.translate(center.x + pivot, center.y);
+  ctx.rotate(e.rotation * 2 * Math.PI);
+  ctx.translate(-pivot, 0);
+  ctx.scale(e.scaleX, e.scaleY);
+  ctx.translate(-center.x, -center.y);
 }
 
 /** A palette fade on a drawn image (the DS blends every palette colour toward `color` by amount/16). */

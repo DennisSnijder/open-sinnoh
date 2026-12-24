@@ -22,10 +22,13 @@ test.beforeAll(async ({ browser }, info) => {
 });
 test.afterAll(async () => { await context?.close(); });
 
-/** Compare the rendered picture to the imported egg, at native pixels, without storing either in git. */
-async function expectEgg(page: Page, selector: string, png: Uint8Array, y: number): Promise<void> {
+/**
+ * Compare the rendered picture to the imported egg, at native pixels, without storing either in git. The canvas holds
+ * the picture in its middle, `reach` DS px of room around it, and `mirrored` or not.
+ */
+async function expectEgg(page: Page, selector: string, png: Uint8Array, y: number, reach = 0, mirrored = false): Promise<void> {
   await page.route('**/__egg-reference', route => route.fulfill({ body: Buffer.from(png), contentType: 'image/png' }));
-  await expect.poll(() => page.evaluate(async ({ selector, y }) => {
+  await expect.poll(() => page.evaluate(async ({ selector, y, reach, mirrored }) => {
     const actual = document.querySelector<HTMLCanvasElement>(selector);
     if (!actual) return false;
     const image = new Image();
@@ -35,13 +38,16 @@ async function expectEgg(page: Page, selector: string, png: Uint8Array, y: numbe
     canvas.width = canvas.height = 80;
     const g = canvas.getContext('2d')!;
     g.imageSmoothingEnabled = false;
+    if (mirrored) g.setTransform(-1, 0, 0, 1, 80, 0);
     g.drawImage(image, 0, y, 80, 80, 0, 0, 80, 80);
+    g.resetTransform();
     const expected = g.getImageData(0, 0, 80, 80).data;
     g.clearRect(0, 0, 80, 80);
-    g.drawImage(actual, 0, 0, 80, 80);
+    const k = actual.width / (80 + 2 * reach);
+    g.drawImage(actual, reach * k, reach * k, 80 * k, 80 * k, 0, 0, 80, 80);
     const drawn = g.getImageData(0, 0, 80, 80).data;
     return expected.every((value, i) => value === drawn[i]);
-  }, { selector, y }), { timeout: 10_000 }).toBe(true);
+  }, { selector, y, reach, mirrored }), { timeout: 10_000 }).toBe(true);
   await page.unroute('**/__egg-reference');
 }
 
@@ -71,7 +77,10 @@ until app party
 +1 tap menu:0
 until app summary
 `);
-    await expectEgg(page, '.sum-picture canvas', png, egg.front.y);
+    // It hops as it is shown; then it stands turned round, as every picture there.
+    await page.evaluate(() => window.openSinnohGame!.advance(60));
+    expect(registries.species.get(`platinum:SPECIES_${species}` as Id)!.flipSprite).toBeUndefined();
+    await expectEgg(page, '.sum-picture canvas', png, egg.front.y, 32, true);
     await play(`${setup}+1 press a
 +1 release a
 advance text

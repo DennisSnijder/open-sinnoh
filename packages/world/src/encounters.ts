@@ -1,13 +1,72 @@
 import { Prng, type DayPeriod, type Id, type PrngState } from '@opensinnoh/core';
-import type { EncounterTable } from '@opensinnoh/contracts';
+import type { EncounterTable, WildSpec } from '@opensinnoh/contracts';
 import { isSurfable } from './behaviours.ts';
 
 /**
  * Wild encounter step check (decomp src/overlay006/wild_encounters.c, WildEncounters_TryWildEncounter).
  * Rolls come from `GameState.encounterRng` only (the DS uses its global LCRNG), so encounters never shift
- * other randomness. Not modelled: abilities, flutes, held items, special dates (Repel, roamers, swarms, the Trophy
- * Garden and the Poké Radar are the world's).
+ * other randomness. The lead's ability draws only when it is one that matters here, so without one the stream is the
+ * same. Its nature, gender and held-item effects are the battle's (core wild-lead.ts). Not modelled: special dates
+ * (Repel, roamers, swarms, the Trophy Garden and the Poké Radar are the world's).
  */
+
+/** The first party Pokémon as an encounter reads it (WildEncounters_FieldParams). */
+export interface EncounterLead {
+  /** Core `leadAbility`: null for an egg. */
+  ability: string | null;
+  level: number;
+  /** Its item's local name. */
+  heldItem: string | null;
+  /** Whether a species is of a type (`STEEL`), for Magnet Pull and Static. */
+  isType: (species: Id, type: string) => boolean;
+}
+
+const SNOW = new Set(['SNOWING', 'HEAVY_SNOW', 'BLIZZARD']);
+
+/**
+ * ModifyEncounterRateWithFieldParams, _WithFlute and _WithHeldItem: a tile's rate with the lead's ability (Sand Veil and
+ * Snow Cloak in their weather, by name), the flute played last and a Cleanse Tag or Pure Incense on the lead.
+ */
+export function modifiedRate(rate: number, lead: EncounterLead, weather: string, flute: 'black' | 'white' | undefined): number {
+  const a = lead.ability;
+  if (a === 'ARENA_TRAP' || a === 'NO_GUARD' || a === 'ILLUMINATE') rate *= 2;
+  else if (a === 'WHITE_SMOKE' || a === 'QUICK_FEET' || a === 'STENCH' || (a === 'SAND_VEIL' && weather === 'SANDSTORM') || (a === 'SNOW_CLOAK' && SNOW.has(weather))) rate = Math.floor(rate / 2);
+  if (rate > 100) rate = 100;
+  if (flute === 'black') rate = Math.floor(rate / 2);
+  else if (flute === 'white') rate += Math.floor(rate / 2);
+  return lead.heldItem === 'ITEM_CLEANSE_TAG' || lead.heldItem === 'ITEM_PURE_INCENSE' ? Math.floor((rate * 2) / 3) : rate;
+}
+
+/**
+ * FirstMonAbilityPreventsEncounter: Keen Eye or Intimidate in a lead above level 5 scares off half of the wild Pokémon
+ * at least five levels below it.
+ */
+export function leadScares(lead: EncounterLead, level: number, prng: Prng): boolean {
+  if (lead.ability !== 'KEEN_EYE' && lead.ability !== 'INTIMIDATE') return false;
+  return lead.level > 5 && level <= lead.level - 5 && prng.below(2) === 0;
+}
+
+/** Hustle, Vital Spirit and Pressure: half of the time the highest level there is. */
+const raisesLevel = (lead: EncounterLead | undefined, prng: Prng): boolean => (lead?.ability === 'HUSTLE' || lead?.ability === 'VITAL_SPIRIT' || lead?.ability === 'PRESSURE') && prng.below(2) !== 0;
+
+/** GetWildMonLevel: a water slot's level, between its two (which may be swapped). */
+export function waterLevel(slot: { minLevel: number; maxLevel: number }, lead: EncounterLead | undefined, prng: Prng): number {
+  const min = Math.min(slot.minLevel, slot.maxLevel);
+  const max = Math.max(slot.minLevel, slot.maxLevel);
+  const level = min + prng.below(max - min + 1);
+  return raisesLevel(lead, prng) ? max : level;
+}
+
+/**
+ * TryGetSlotForTypeMatchAbility: half of the time Static picks among the Electric slots and Magnet Pull, on land only
+ * (on water the DS overwrites its slot), among the Steel ones, unless none or all of them are. Null: the usual roll.
+ */
+export function typeSlot(species: Id[], lead: EncounterLead | undefined, water: boolean, prng: Prng): number | null {
+  const type = lead?.ability === 'STATIC' ? 'ELECTRIC' : lead?.ability === 'MAGNET_PULL' && !water ? 'STEEL' : null;
+  if (!type || prng.below(2) !== 0) return null;
+  const slots = species.flatMap((s, i) => (lead!.isType(s, type) ? [i] : []));
+  return slots.length === 0 || slots.length === species.length ? null : slots[prng.below(slots.length)]!;
+}
 
 /**
  * Behaviours with the encounter flag (TileBehavior_HasEncounters, sTileBehaviorFlags); the surfable ones
@@ -77,11 +136,12 @@ export function rollWildEncounter(
 /**
  * GetTileEncounterRateAndType and ShouldGetRandomEncounter: null when the tile's table has no rate (no encounter, no
  * Poké Radar patch either), else whether the step passes the grace period, the flat gate (40, +30 in very tall grass
- * or cycling) and the rate.
+ * or cycling) and the rate, which `modify` changes first (`modifiedRate`).
  */
-export function encounterGate(table: EncounterTable, behaviour: string, prng: Prng, attempts: { count: number }, cycling: boolean): boolean | null {
-  const rate = tileEncounterRate(table, behaviour);
-  if (rate === 0) return null;
+export function encounterGate(table: EncounterTable, behaviour: string, prng: Prng, attempts: { count: number }, cycling: boolean, modify = (rate: number) => rate): boolean | null {
+  const base = tileEncounterRate(table, behaviour);
+  if (base === 0) return null;
+  const rate = modify(base);
   if (attempts.count < 8 - Math.min(8, Math.floor(rate / 10))) {
     attempts.count++;
     if (prng.below(100) >= 5) return false;
@@ -91,6 +151,17 @@ export function encounterGate(table: EncounterTable, behaviour: string, prng: Pr
   return prng.below(100) < rate;
 }
 
+/**
+ * AddWildMonToParty's forms: each wild Pokémon of a species the table gives forms to (Unown, Shellos, Gastrodon) takes
+ * one, drawn when there are more. A roamer keeps its own.
+ */
+export function withForms(table: EncounterTable, wild: WildSpec[], prng: Prng): WildSpec[] {
+  return wild.map((w) => {
+    const forms = w.roamer ? undefined : table.forms?.find((f) => f.species === w.species)?.forms;
+    return forms ? { ...w, form: forms.length > 1 ? forms[prng.below(forms.length)]! : forms[0]! } : w;
+  });
+}
+
 /** GetTileEncounterRateAndType: the table's rate for this tile (water or land), 0 when it has none. */
 export function tileEncounterRate(table: EncounterTable, behaviour: string): number {
   const water = isSurfable(behaviour);
@@ -98,31 +169,42 @@ export function tileEncounterRate(table: EncounterTable, behaviour: string): num
   return water ? table.surfRate : table.landRate;
 }
 
-/** GetGroundEncounterSlot: the land slot of a roll in [0, 100). */
-export const landSlotIndex = (roll: number): number => LAND_SLOT_LIMITS.findIndex((limit) => roll < limit);
+/** The land slot: the lead's `typeSlot`, else GetGroundEncounterSlot's roll. */
+export function rollLandSlot(table: EncounterTable, period: DayPeriod, lead: EncounterLead | undefined, prng: Prng): number {
+  const forced = typeSlot(table.land.map((_, i) => landSlot(table, i, period)), lead, false, prng);
+  if (forced !== null) return forced;
+  const roll = prng.below(100);
+  return LAND_SLOT_LIMITS.findIndex((limit) => roll < limit);
+}
+
+/** TryFindHigherLevelSlot: with `raisesLevel`, the species' slot of the highest level. */
+function strongestSlot(table: EncounterTable, period: DayPeriod, slot: number): number {
+  const species = landSlot(table, slot, period);
+  return table.land.reduce((best, s, i) => (landSlot(table, i, period) === species && s.maxLevel > table.land[best]!.maxLevel ? i : best), slot);
+}
 
 /**
  * The encounter's slot (TryGenerateWildMon): on water the surf slot, then a level between its minimum and maximum
  * (GetWildMonLevel); on land the slot at the clock's period, with a second for the walking partner's double. The
  * attempts count restarts.
  */
-export function encounterSlots(table: EncounterTable, behaviour: string, prng: Prng, attempts: { count: number }, period: DayPeriod, partner: boolean): { roll: WildRoll; second: WildRoll | null } {
-  const r = prng.below(100);
+export function encounterSlots(table: EncounterTable, behaviour: string, prng: Prng, attempts: { count: number }, period: DayPeriod, partner: boolean, lead?: EncounterLead): { roll: WildRoll; second: WildRoll | null } {
   if (isSurfable(behaviour)) {
-    const w = table.surf[WATER_SLOT_LIMITS.findIndex((limit) => r < limit)]!;
-    const lo = Math.min(w.minLevel, w.maxLevel);
-    const hi = Math.max(w.minLevel, w.maxLevel);
-    const level = lo + prng.below(hi - lo + 1);
+    const forced = typeSlot(table.surf.map((s) => s.species), lead, true, prng);
+    const r = forced === null ? prng.below(100) : 0;
+    const w = table.surf[forced ?? WATER_SLOT_LIMITS.findIndex((limit) => r < limit)]!;
+    const level = waterLevel(w, lead, prng);
     attempts.count = 0;
     return { roll: { species: w.species, level }, second: null };
   }
-  const land = (roll: number): WildRoll => {
-    const slot = landSlotIndex(roll);
-    return { species: landSlot(table, slot, period), level: table.land[slot]!.minLevel };
+  const land = (): WildRoll => {
+    const drawn = rollLandSlot(table, period, lead, prng);
+    const slot = raisesLevel(lead, prng) ? strongestSlot(table, period, drawn) : drawn;
+    return { species: landSlot(table, slot, period), level: table.land[slot]!.maxLevel };
   };
-  const first = land(r);
+  const first = land();
   attempts.count = 0;
-  return { roll: first, second: partner ? land(prng.below(100)) : null };
+  return { roll: first, second: partner ? land() : null };
 }
 
 /**

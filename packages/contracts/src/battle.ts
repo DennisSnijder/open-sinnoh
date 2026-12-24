@@ -136,6 +136,21 @@ export interface BattleSetup {
   music?: Id;
 }
 
+/**
+ * 0.71.0. The encounter cut-ins (decomp enum EncEffectCutIn): by place, against a trainer or not, and whether the foe's
+ * first Pokémon has the higher level; the Gym Leaders' and the League's by name; doubles, Team Galactic's grunts and its
+ * bosses, the Battle Frontier, and the two for rare Pokémon.
+ */
+export type EncounterCutIn =
+  | `${'' | 'trainer-'}${'grass' | 'water' | 'cave'}-${'lower' | 'higher'}`
+  | `leader-${'roark' | 'gardenia' | 'wake' | 'maylene' | 'fantina' | 'candice' | 'byron' | 'volkner'}`
+  | `league-${'aaron' | 'bertha' | 'flint' | 'lucian' | 'cynthia'}`
+  | 'double'
+  | `galactic-${'grunt' | 'boss'}`
+  | 'frontier'
+  | 'mythical'
+  | 'legendary';
+
 /** What a script asks `FieldHost.startBattle` for (0.14.0): the setup without its scene, which the world adds. */
 export type BattleRequest = Omit<BattleSetup, 'background' | 'terrain' | 'time' | 'weather'>;
 
@@ -328,12 +343,15 @@ export interface BattlerView {
   scale: number;
   /** Rows hidden from the bottom while fainting (the DS drops the sprite behind a mask). */
   clip: number;
-  /** A white silhouette (send-out flash). */
-  flash: boolean;
-  /** The healthbox: shown, and its DS px slide offset. */
-  healthbox: { visible: boolean; dx: number; numbers?: boolean };
-  /** 0.27.15. Giratina encounter: black palette blend (0–1); absent outside the entrance. */
-  introShade?: number;
+  /** The healthbox: shown, and its DS px slide offset. 0.71.0: `flash`, 0–16 toward the colour of a level-up (0x73A5). */
+  healthbox: { visible: boolean; dx: number; numbers?: boolean; flash?: number };
+  /**
+   * 0.71.0. The picture blended toward a colour (BGR555), `amount` 0–16 (16: a silhouette): its ball's as it leaves or
+   * enters it, black as a wild one comes in. It replaces `flash` and `introShade`. Absent, none.
+   */
+  tint?: { color: number; amount: number };
+  /** 0.71.0. The substitute's doll stands in its place (`ui2d/battle/substitute`: `front`, `back`), with the small shadow and on the ground. */
+  substitute?: true;
   /**
    * 0.27.25. The ability a battle message has named for this battler (decomp BattleMessage_AbilityTag), until it
    * leaves the field; absent while none has. Not drawn; the replay auto policy reads it.
@@ -350,6 +368,35 @@ export interface BattlerView {
    * twice its value in px each way: Forecast's and Flower Gift's form change); absent, none.
    */
   mosaic?: number;
+  /** 0.71.0. The picture moves as it enters (packages/battle `PokemonAnimPlayer`); absent at rest. */
+  entrance?: PokemonEntranceView;
+}
+
+/**
+ * 0.71.0. A Pokémon's picture while its entrance animation plays (decomp pokemon_anim.c, TickPokemonSpriteAnim): which of
+ * its two frames, and the whole picture's offset (DS px), scale (1 = 100 %) and turn (turns, clockwise, about `pivotX` px
+ * right of the centre; scales are about the centre) and its palette blend toward `color` (BGR555), `amount` 0–16.
+ */
+export interface PokemonEntranceView {
+  frame: 0 | 1;
+  dx: number;
+  dy: number;
+  scaleX: number;
+  scaleY: number;
+  rotation: number;
+  pivotX: number;
+  fade: { color: number; amount: number } | null;
+}
+
+/**
+ * 0.71.0. One side's row of Poké Balls for its party (decomp party_gauge.c; packages/battle `PartyGauge`): the arrow and
+ * the balls as cells of the `ui2d/battle/party_gauge` sheet's animations, `tick` ticks into them, at DS (x, y), in draw
+ * order, all at weight `alpha` 0–1.
+ */
+export interface PartyGaugeView {
+  side: 'player' | 'enemy';
+  sprites: { anim: number; tick: number; x: number; y: number }[];
+  alpha: number;
 }
 
 /** 0.48.0. What a battler's sprite shows (`BattlerView.look`). */
@@ -370,10 +417,10 @@ export interface BattleView {
   /** Ticks since the battle started. */
   tick: number;
   /**
-   * The field-to-battle transition: the field shows under it while `field` is true (white flashes, then
-   * black closing in, `amount` 0–1). Null once the scene is up.
+   * The encounter cut-in over the field (0.71.0: which one, and its tick from 0; packages/battle cut-in.ts has their
+   * timing). `foe`: the enemy trainer's name. Null once the scene is up.
    */
-  transition: { field: boolean; flash: number; close: number } | null;
+  transition: { cutIn: EncounterCutIn; tick: number; foe?: string } | null;
   /** Platform slide offsets (enemy from the left, player from the right), DS px; 0 at rest. */
   platforms: { enemyDx: number; playerDx: number };
   /** The player's trainer back sprite (wild intro): its offset and the frame of its throw (null = still). */
@@ -394,6 +441,8 @@ export interface BattleView {
   partnerTrainer?: { class: Id; dx: number; throwTick: number | null } | null;
   /** 0.25.0: by battler id (two in singles, up to four); a slot nobody stands in is left out. */
   battlers: BattlerView[];
+  /** 0.71.0. The party gauges on screen, over the healthboxes; absent when none are. */
+  partyGauges?: PartyGaugeView[];
   /** The textbox: the message so far (lines joined by \n) and whether it is complete. */
   message: { text: string; done: boolean } | null;
   prompt: BattlePrompt | null;
@@ -433,6 +482,13 @@ export interface BattleView {
    */
   sendOut?: AnimParticle[];
   /**
+   * 0.71.0. The flash of the terrain as the scene opens (decomp SysTask_SetupUI), from the battle's start until it is over:
+   * `color` (BGR555) over the backdrop, the platforms and the opposing trainers at `amount` (0–16), the Pokémon over it, and
+   * the terrain's `particles`, drawn like `sendOut`. `white`: it goes through white ("Reduce flashing" caps it), not a
+   * cave's black. `textures`: the sheets of the particles to come. Absent without the ROM's scenes.
+   */
+  opening?: { color: number; amount: number; white: boolean; particles: AnimParticle[]; textures: Id[] };
+  /**
    * 0.70.0. The window after "X grew to Lv. N!" (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*), open until a button closes it:
    * the six stats' names with what each gained, then, after a first button, with its new total. `mon`: a Pokémon that
    * is not in battle shows its icon, and its name and level (two lines, `{color n}` for the gender's sign), too. Absent otherwise.
@@ -464,6 +520,10 @@ export interface AnimView {
   overlay: { sheet: Id; dx: number; dy: number; alpha: number; mask: number } | null;
   /** 0.45.0. A battler's picture copied into BG2 (LoadPokemonSpriteIntoBg), or absent. */
   bgMon?: AnimBgMonView;
+  /** 0.71.0. The shadows under the foes are not drawn (MOVE_FLAG_HIDES_SHADOWS, `AnimDeps.hideShadows`). */
+  hideShadows?: true;
+  /** 0.71.0. The healthboxes are not drawn (a move without MOVE_FLAG_HIDES_HP_GAUGES, which despite its name keeps them). */
+  hideHealthboxes?: true;
 }
 
 /**
@@ -476,6 +536,8 @@ export interface AnimPicture {
   form: number;
   /** The back picture (else the front). */
   back: boolean;
+  /** 0.71.0. The substitute's doll instead, in that face. */
+  substitute?: true;
 }
 
 /**
@@ -562,6 +624,8 @@ export interface AnimSpriteView {
   fade: { color: number; amount: number } | null;
   /** 0.45.0. `pokemon`: the picture the copy shows when it is not its battler's own (copied after a StartBattlerSlideIn). */
   picture?: AnimPicture;
+  /** 0.71.0. `pokemon`: it stands beside its battler (Role Play); a view too narrow on that side may show it on the other. */
+  beside?: true;
   /** 0.45.0. OBJ mosaic (G2_SetOBJMosaicSize): blocks of this many px, sampled at their top-left; absent or 1, none. */
   mosaic?: number;
 }

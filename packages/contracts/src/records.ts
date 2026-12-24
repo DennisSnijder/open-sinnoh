@@ -1086,6 +1086,11 @@ export interface EncounterTable {
    * each by the slot of its own table.
    */
   variants: Record<string, { slot: number; species: Id }[]>;
+  /**
+   * 0.71.0. The forms a species is met in here, however it is met; one is drawn when there are more (decomp
+   * AddWildMonToParty: Unown's letters, Shellos and Gastrodon of the East Sea). Absent: form 0.
+   */
+  forms?: { species: Id; forms: number[] }[];
 }
 
 export interface EncounterSlot {
@@ -1166,6 +1171,8 @@ export interface NewGame {
   boat?: { ship: Id; bridges: [Id, Id]; cinematicFrames: number[]; snowpointShip?: Id; scenes?: import('./boat.ts').ShipScene[] };
   /** The player handing over or taking back Pokémon (decomp PLAYER_AVATAR_HEAL gfx; `pose-give`, `pose-receive`). */
   playerHealSprite?: { male: Id; female: Id };
+  /** 0.71.0. The player writing while the game saves (decomp PLAYER_AVATAR_SAVE gfx; `pose-save`). */
+  playerSaveSprite?: { male: Id; female: Id };
   /** 0.41.0. The player raising the Vs. Seeker (decomp PLAYER_AVATAR_VS_SEEKER gfx; `pose-vs-seeker`). */
   playerVsSeekerSprite?: { male: Id; female: Id };
   messageFont: Id;
@@ -1260,6 +1267,11 @@ export interface NewGame {
    */
   hatchEgg?: Id;
   /**
+   * 0.71.0. Started when poison leaves a party Pokémon with its last HP on a step (decomp common script 3,
+   * CommonScript_FieldEffectPoisonFainted, from Field_UpdatePoison). Absent: poison does not hurt in the field.
+   */
+  poisonFainted?: Id;
+  /**
    * 0.20.0: each ribbon's name and description texts, indexed by ribbon id (decomp enum Ribbon,
    * `Pokemon.ribbons`); ribbon i is cell i of the `ui2d/summary/ribbons` sheet. Absent = no ribbons.
    */
@@ -1348,7 +1360,8 @@ export interface NewGame {
  * ROM's). `steps` are in story order; the current objective is the first step that is not done, and a step is done
  * when any of its `done` checks holds (a step lists the later beats that prove it too, so a skipped or reset marker
  * never brings it back). With every step done, `explore` is shown. `title` heads the window. 0.48.0: a step's `to` is
- * the zone of the Town Map fly location it leads to, which the Town Map marks.
+ * the zone of the Town Map fly location it leads to, which the Town Map marks. 0.71.0: a step's text may name the rival,
+ * as `{var 0}`.
  */
 export interface ObjectiveTables {
   title: Id;
@@ -1670,7 +1683,10 @@ export interface PokemonFace {
   opaque?: string;
 }
 
-/** Decomp SpeciesSpriteAnim: frames (picture 0/1, ticks, x/y shift), the transform animation id (pl_poke_anm) and delays in ticks. */
+/**
+ * Decomp SpeciesSpriteAnim: frames (picture 0/1, the ticks it waits before the next, x/y shift; 0.71.0: the table's loops
+ * written out), the transform animation id (`BattleAnimData.pokemonAnims`) and delays in ticks.
+ */
 export interface PokemonSpriteAnim {
   frames: { frame: number; ticks: number; dx: number; dy: number }[];
   animation: number;
@@ -1784,9 +1800,10 @@ export interface ParticleSystem {
   /**
    * The archive when it is not `waza_particle.narc`: `ball` = `ball_particle.narc`, the battle send-out effect's
    * default ball bursts and seals (docs/research/seals.md §6); 0.43.0 `frontier` = `frontier_particle.narc`, the Battle
-   * Frontier scenes' (decomp FrontierScrCmd_InitParticleSystem's narcIdx).
+   * Frontier scenes' (decomp FrontierScrCmd_InitParticleSystem's narcIdx). 0.71.0 `cut-in` = `field_encounteffect.narc`, the two behind the
+   * Elite Four's cut-in.
    */
-  archive?: 'ball' | 'frontier';
+  archive?: 'ball' | 'frontier' | 'cut-in';
   textures: Id;
   /** Per texture: the SPL texture's repeat and flip bits (param bits 12–15) and whether colour 0 is transparent. */
   textureParams: number[];
@@ -1877,6 +1894,11 @@ export interface BattleAnimData {
   backgrounds: Id[];
   /** The stat change patterns (StatChangeUp, Down, Heal, Metal: sStatChangeNarcMemberTable): `ui2d` sheets. */
   statChange: Id[];
+  /**
+   * 0.71.0. What a Pokémon's picture moves by when it enters (decomp pl_poke_anm, pokemon_anim.c), by
+   * `PokemonSpriteAnim.animation`: each a script of 32-bit words, run by packages/battle `anim/pokemon-anim.ts`.
+   */
+  pokemonAnims: number[][];
 }
 
 /**

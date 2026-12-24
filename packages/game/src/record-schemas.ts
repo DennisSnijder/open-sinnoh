@@ -463,6 +463,7 @@ const encounterTable = obj(
     superRod: rod,
     rockSmash: opt(rod),
     variants: dict(str(/^[a-z][a-zA-Z0-9]*$/), arr(obj({ slot: int(0), species: ref('species') }))),
+    forms: opt(arr(obj({ species: ref('species'), forms: arr(int(0)) }, (v) => ((v.forms as unknown[]).length ? undefined : 'a species needs at least one form')))),
   },
   (v) => {
     const groups: [string, number, unknown[], number][] = [
@@ -499,6 +500,8 @@ const speciesStatsFields = {
   eggGroups: tuple(id, id),
   abilities: tuple(nullable(ref('abilities')), nullable(ref('abilities'))),
   safariFleeRate: int(0, 255),
+  bodyColor: opt(int(0, 10)),
+  flipSprite: opt(lit(true)),
   learnset: arr(obj({ level: int(0, 100), move: ref('moves') })),
   tms: arr(ref('items')),
   tutorMoves: opt(arr(ref('moves'))),
@@ -1071,6 +1074,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     keyboard: opt(arr(arr(str()))),
     playerSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     playerHealSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
+    playerSaveSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerVsSeekerSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerCycleSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     playerSurfSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
@@ -1101,6 +1105,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     pokedexUnknown: opt(obj({ category: ref('texts'), height: ref('texts'), weight: ref('texts') })),
     repelWoreOff: opt(label),
     hatchEgg: opt(label),
+    poisonFainted: opt(label),
     ribbons: opt(arr(obj({ name: ref('texts'), description: ref('texts') }))),
     credits: opt(arr(obj({ text: ref('texts'), y: int(0, 0xffff), centered: bool }))),
     gameRecords: opt(obj(
@@ -1333,7 +1338,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   }),
   battleAnimations: obj({ id, move: opt(ref('moves')), common: opt(str(/^[a-z0-9_]+$/)), sourceIndex: int(0), code: arr(int(-0x80000000, 0x7fffffff)) }),
   particleSystems: obj(
-    { id, sourceIndex: int(0), archive: opt(lit('ball', 'frontier')), textures: ref('ui2d'), textureParams: arr(int(0)), emitters: arr(particleEmitter) },
+    { id, sourceIndex: int(0), archive: opt(lit('ball', 'frontier', 'cut-in')), textures: ref('ui2d'), textureParams: arr(int(0)), emitters: arr(particleEmitter) },
     (v) => {
       const n = (v.textureParams as unknown[]).length;
       const bad = (v.emitters as { texture: number; texAnim?: { textures: number[] }; child?: { texture: number } }[]).find((e) => e.texture >= n || e.child?.texture !== undefined && e.child.texture >= n || e.texAnim?.textures.some((t) => t >= n));
@@ -1373,7 +1378,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     },
     (v) => (/\.js$/.test(v.code as string) ? undefined : `code ${String(v.code)} is not a .js file`),
   ),
-  battleAnimData: obj({ id, positions: arr(arr(arr(ivec3))), axes: arr(arr(arr(ivec3))), backgrounds: arr(ref('ui2d')), statChange: arr(ref('ui2d')) }),
+  battleAnimData: obj({ id, positions: arr(arr(arr(ivec3))), axes: arr(arr(arr(ivec3))), backgrounds: arr(ref('ui2d')), statChange: arr(ref('ui2d')), pokemonAnims: arr(arr(int())) }),
   // 0.64.0: an add-on game's tables for its script profile (contracts ScriptGame.tables).
   gameTables: obj({
     id,

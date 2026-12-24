@@ -144,8 +144,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Import in a worker.** The worker gets the `File`, hashes it once, then reads ranges (`RomSource`), so
   the ROM buffer is not live for the whole run; the pack JSON is encoded in pieces. It writes IndexedDB
   itself; the meta row is written last, so an interrupted import never counts.
-- **Import integrity:** at boot each import's file count, byte total and pack data are checked against
-  its meta row. A partial base import returns to the ROM page and keeps the saves; a file lost later
+- **Import integrity:** at boot each import's file count and pack data are checked against its meta row. A partial base import returns to the ROM page and keeps the saves; a file lost later
   throws `ImportIncompleteError` and the crash screen offers the re-import. An import needs 250 MB free
   (checked with `estimate()` before the ROM is read); a quota error removes the partial pack.
 - **Re-import notice:** an import from an older `IMPORTER_VERSION` asks for a re-import with a calm
@@ -471,7 +470,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   grid units of height.
 - **Wild encounters** roll on `encounterRng`: grace period, flat gate, rate, slot; time of day replaces
   slots 2–3. Roamers, swarms, the Poké Radar and honey trees follow their decomp files; their rolls
-  happen only when those systems run, so earlier replays do not move.
+  happen only when those systems run, so earlier replays do not move. The same goes for the lead's ability:
+  the world does its rate, slot, level and scaring off, the battle its nature, gender and held item, each
+  with draws only for an ability that has them. As on the DS, Magnet Pull does nothing on water, and
+  Sticky Hold and Suction Cups nothing with a rod.
 - **Zone connections** delete the old zone's non-persistent objects at once, as the DS does. Clone objects
   (script 0xFFFF) carry over with their tile and facing. Saves record a clone's source zone.
 - **Departed and preview objects** are a renderer concern: on screens wider than the DS's 16×12 tiles
@@ -513,6 +515,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
   re-talk and heal again.
 - **Galactic HQ haze** is drawn at 40 % of its density for readability, a named non-DS constant.
+- **A step's events** run in `Field_ProcessStep`'s order (`world.ts` `stepEvents`; none in the Underground). A turn in place
+  rolls for a wild Pokémon and reads a sign as a finished step does, but counts none of them. The walking friendship draws
+  from the field stream, so the main stream does not move with it. Poison hurts in the field only where the base names the
+  script that ends it (`NewGame.poisonFainted`). It never takes a Pokémon's last HP: that script cures it, so the whiteout
+  in it is not reached.
+- **One friendship rule** (`core/src/friendship.ts`) serves every event. The DS's bonus on the map where a Pokémon's egg
+  came from is left out: Platinum's eggs come from people, never from a map, so it never applies.
 
 ## Rendering
 
@@ -697,6 +706,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Presentation from the ROM:** the command card is the touch-screen buttons, the target screen and the
   move-learn flow are the decomp's, healthbox digits are the ROM's, and the scene preloads its art (the
   game holds on the cut-in's black screen until it is in; a 5 s watchdog fails loudly).
+- **The encounter cut-ins are the DS's, chosen in the battle and drawn by the app.** `cut-in.ts` picks one from the
+  setup (enc_effects.c) and holds its timing; the view carries only which one and its tick. `cut-ins.ts` draws it from
+  that over the whole view: a place on the DS screen is the same share of the view, pictures keep one whole scale, and
+  the League's two faces stand one above the other in portrait. The camera moves by wrapping the world view the
+  renderer reads, so the renderer knows nothing of battles. The DS's camera goes through the ground at the end of some;
+  ours stops short of its target. Reduce flashing keeps every cut-in to at most three strong flashes a second (but
+  for a spot where a face slides past): it caps the whites, flashes once instead of twice, ends in black instead of
+  white, and leaves out the over-exposure, Mythical's camera jumps, the VS's outlines and the League's burst, light stripes
+  and running banners. With "reduce motion" the field only fades to black, and the Leaders and the League appear in
+  place. A pack without the art keeps the wild cut-ins. The Distortion World keeps its own camera.
 - **Move animations run the ROM's scripts on our animation VM** (SPL particles, OBJ cells, BG fades), one
   DS frame a tick. A script plays only when everything its static walk reaches is implemented; otherwise
   the battle keeps the generic hit and logs it. Choreography is an independent approximation, not a
@@ -707,8 +726,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   StartBattlerSlideIn mode 0 is the decomp's picture swap (`picture` on battlers and copies), not a slide. Blends draw
   as BG2's or the OBJ's EVA alone, as the other translucent effects do. Spite's darkening of BG palette 8 never shows on
   the DS: LoadPokemonSpriteIntoBg, the next command in the same script frame, loads the picture's palette over both
-  buffers before the VBlank transfer, so the picture keeps its own colours. Substitute's doll (mode 2) is not in the
-  packs; it keeps its slide.
+  buffers before the VBlank transfer, so the picture keeps its own colours. Mode 2 swaps in Substitute's doll.
 - **Transform's look stays** (`BattlerView.look`): from the `-transform` line the battler's sprite shows the target's
   species, form, shininess and gender (BtlCmd_Transform's copy, `transformedGender`) until it leaves the field, in the
   scene, the animations' pictures and BG2. Its name, level and healthbox stay its own.
@@ -734,6 +752,33 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the player's Pokémon, a smooth blend between. An impact keeps its shape on its battler; a projectile leaves one and
   arrives at the other, its path bent a little. The timing, the animation VM and landscape are untouched. The other way
   (a larger DS frame centred under a sky, no battler moved) left the foe small and the height unused.
+- **A copy beside its battler that portrait would cut stands on the other side.** Role Play's copy is 32 px behind the
+  player's Pokémon, where a portrait phone's view ends. The animation marks it (`AnimSpriteView.beside`) and the scene
+  mirrors it only when its picture would cross the edge; the stage keeps its scale.
+- **A foe stands on its shadow at its own height** (`PokemonSprites.yOffset` and `shadow`): the scene lifts the picture,
+  the shadow stays 36 px under the battler's place. The VM knows the height too, as BG2's copies and
+  `ScaleBattlerSprite` measure from it.
+- **The acting Pokémon and its healthbox bob in singles too, and stand still under `prefers-reduced-motion`:** the bob
+  only decorates a prompt that is already on screen.
+- **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
+  game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
+  that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
+- **A battle waits for an entrance to end**, then shows the healthbox; the DS slides the box in after a fixed time, which is
+  almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
+- **A battle opens in the terrain's flash** (`controller/terrain-flash.ts`, decomp SysTask_SetupUI): 28 frames of the place's one
+  colour, with the terrain's particles, before either side slides in. "Reduce flashing" caps the whole of it, the plain colour too, or
+  it would jump. The message window stands from the start; the DS's comes up in black and lights later. HeartGold uses Platinum's
+  tables: its scenes and particle files have the same numbers.
+- **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
+  until its attack, the target of Whirlwind too. The healthboxes go while most moves play: MOVE_FLAG_HIDES_HP_GAUGES keeps them.
+- **Pokémon move in the menu scenes where the DS moves them** (menus `FrontAnim`, app `front-picture.ts`): in the evolution,
+  the hatching and the capsule editor's Test by script and frame table, in the trade by the table alone, in the Hall of Fame by its
+  two pictures alone (not the table's offsets), on the summary as it opens and at each other Pokémon (mirrored there, as the DS turns it to face the pages, unless the species has `flipSprite`).
+  The Pokédex never moves its pictures, and the battle's own summary has none on the DS, so both stand still. The summary
+  redraws its canvas in place: a page rebuilt each frame would drop a press. On a phone the Modern summary scrolls only the
+  Pokémon's facts when the room is short, so no scrolling box cuts or counts the picture's room to move.
+- **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
+  the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
 - **A turn outside the sim is no move:** a bag item, a trainer's item or a failed run gives the battler the hidden pass
   move, whose before-turn callback takes it out of the sim's queue, so no move-time effect sees it (Taunt, a Choice
@@ -810,6 +855,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   rows and columns (`Art.pieces`), the list takes the room, and the parts under and right of it move along at their DS
   distances. The party's column there gives up the second line of the prompt for bigger panels: a two-line message
   lies over the last one, as the DS's do.
+- **The PC and the berry tag are pages of their own on a phone in portrait** (`storage.ts` `places`, `berry-tag.ts` `tall`):
+  the ROM's screens are cut at their parts (the wallpaper, the preview, the party's tray; the title's band, the berry's
+  frame, the graph with its plates) and put under each other at the largest whole unit the width gives. Parts that are a
+  DS screen wide (messages, the box list, the compare board, a description) stay at the DS unit across the foot. The PC's
+  tray is always out there, and a menu's rows are a finger's size.
+- **The PC's touch-screen parts come to the one screen.** The box list opens over the box for JUMP and STORE, left and right
+  (the Modern PC shows all eighteen, six across). Several Pokémon are picked up by a drag over them, or by holding A and
+  moving with the quick cursor (Y) on. The markings filter is a bar at the foot on phones, and elsewhere opens from its
+  button or with X.
+- **Badges tarnish and are polished on the card** (`badge-polish.ts`): `badgePolish` is the DS's 0–199 per badge
+  (absent: 140, as it comes), rubbing raises it and each day that passes takes 10 off. The two bright levels sparkle, and
+  a tap plays the badge's note.
 - **Touch on DS screens:** rows keep their DS size (16 DS px at the unit; 24 in the portrait bag and party menu); a row
   alone on its line taps across its whole window, and the d-pad drives every menu. Outside DS screens targets are 44 px;
   the start menu's rows are at least 40 (on a phone in landscape it is drawn at a bigger dot than the sheets).
@@ -1491,8 +1548,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   file queued in the browser (160 ms per read on average over a first visit's 130). Texture scans (alpha, sprite feet)
   read pixels through a `willReadFrequently` canvas: a GPU canvas read each texture back.
 - **The import check is cheap at start:** every start counts the import's files (no file is read) and looks for the
-  pack data; the full size check, which reads every Blob handle, runs once per import (in the import worker as it finishes, or on
-  the first start of an import stored before it) and marks the meta row `checked`.
+  pack data. The sizes need no check: a file is one value in the database, there whole or not at all.
+- **The import's files are stored as bytes, not Blobs.** Browsers keep each Blob in a file of its own on the disk, and
+  there are 16,000: writing them took 4.3 s, their bytes take 1.2 s. PNGs are packed at level 4: twice as fast as level 9 and 9 % larger.
 - **An engine update's old import is removed after the ROM page shows;** the next import's space check waits for it.
 - **Pack records are validated in a fast pass** without paths or errors; only a failing record is walked again for the
   message.

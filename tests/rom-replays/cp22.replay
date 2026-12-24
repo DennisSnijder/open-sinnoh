@@ -155,10 +155,11 @@ until position 325 525 6000
 until position 325 533 6000
 +0 release down
 +0 press right
-until position 379 533 6000
+until position 380 533 6000
 +0 release right
+# (one tile past the sign at 379, 531, which is read from the south)
 +0 press up
-until position 379 532 600
+until position 380 532 600
 +0 release up
 +0 press right
 until state player.zone "platinum:MAP_HEADER_MT_CORONET_1F_NORTH_ROOM_1" 3000

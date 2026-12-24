@@ -33,6 +33,8 @@
 .ui-layer[data-mode] .bag-board .item-row { display: flex; align-items: center; height: calc(var(--unit) * var(--row-h)); padding: 0 0 0 calc(var(--unit) * 8); gap: 0; width: 100%; }
 .ui-layer[data-mode] .bag-board .item-row + .item-row { border-top: 0; }
 .ui-layer[data-mode] .bag-board .item-row .count { margin-left: auto; padding-right: calc(var(--unit) * var(--count-right)); }
+/* The numbers of TMs, HMs and berries, before the name (bag.ts NUMBER). */
+.ui-layer[data-mode] .bag-board .item-name.numbered { position: absolute; left: calc(var(--unit) * 43); }
 .ui-layer[data-mode] .bag-board .item-list.rom [data-nav].is-cursor { background: none; box-shadow: none; }
 .ui-layer[data-mode] .bag-board .item-list.rom [data-nav].is-cursor::before { display: none; }
 @media (hover: hover) { .ui-layer[data-mode] .bag-board .item-list.rom [data-nav]:hover:not(.is-cursor) { background: rgb(255 255 255 / 0.5); } }
@@ -45,6 +47,7 @@
 .ui-layer[data-mode] .bag-board .item-list [data-nav].is-cursor:has(> .move-bar) { background: none; box-shadow: none; }
 .ui-layer[data-mode] .bag-board .item-list [data-nav].is-cursor:has(> .move-bar)::before { display: none; }
 .ui-layer[data-mode] .bag-board .move-bar { height: calc(var(--unit) * 2); translate: 0 calc(var(--unit) * -1); background: #d03830; pointer-events: none; }
+.ui-layer[data-mode] .bag-board .move-bar.rom { translate: none; background: none; }
 
 /* The DS windows: rows of 16 px, the frame at the tile around them. */
 .ui-layer[data-mode] .bag-board .app-menu { min-width: 0; max-height: none; overflow: visible; }

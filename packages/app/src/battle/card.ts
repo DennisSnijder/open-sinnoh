@@ -15,6 +15,7 @@
  * (up to the caller's) at which nothing in the card overflows.
  */
 import type { Id } from '@opensinnoh/core';
+import { baseNs } from '@opensinnoh/contracts';
 import type { AssetRef, AssetSource, BattleChoice, BattleMoveView, BattlePrompt, BattleView, Registries, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { ppColor } from '@opensinnoh/battle/formulas';
@@ -169,7 +170,7 @@ export class BattleCard {
 
   private sheet(path: string): Ui2dSheet {
     const reg: Registries = this.deps.game().registries;
-    const ns = [...reg.newGame.keys()][0]!.split(':')[0]!;
+    const ns = baseNs(reg);
     const sheet = reg.ui2d.get(`${ns}:ui2d/${path}` as Id);
     if (!sheet) throw new Error(`battle card: the packs have no ui2d sheet ${path}`);
     return sheet;
@@ -375,7 +376,7 @@ export class BattleCard {
   private loadArt(): void {
     if (this.art.size) return;
     const reg: Registries = this.deps.game().registries;
-    const ns = [...reg.newGame.keys()][0]!.split(':')[0]!;
+    const ns = baseNs(reg);
     /** Counts `ref` as loading until `done` settles; a failure is kept for `loading` to throw. */
     const track = (ref: AssetRef, done: Promise<void>) => {
       this.art.set(ref, null);

@@ -524,7 +524,13 @@ class Field implements FieldRenderer {
       // The Vista Lighthouse binoculars' own camera replaces the zone's while it is up; otherwise the zone's camera
       // regions pick the camera for the player's tile (one record id while one blends: its numbers change each frame).
       this.fieldCamera = view.viewCamera?.camera ?? need(this.reg.cameras, zone.camera, 'camera');
-      const rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads);
+      let rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads);
+      const clip = view.features?.clip;
+      if (clip) {
+        const now = this.cameraRecord;
+        const same = now?.id === rec.id && now.near === clip.near && now.far === clip.far;
+        rec = same ? now : { ...rec, ...clip };
+      }
       if (this.cameraRecord?.id === rec.id && this.cameraRecord !== rec) {
         this.cameraRecord = rec;
         this.camera.near = rec.near;
@@ -640,6 +646,7 @@ class Field implements FieldRenderer {
     this.renderer.clear();
     if (dw) this.dwSky!.draw(this.renderer, dw.sky, this.viewHeight * this.aspect, this.viewHeight);
     else if (this.weather.under()) this.weather.drawUnder(this.renderer);
+    this.composite.wobble((view.wobble ?? 0) / (192 * this.aspect));
     this.composite.draw(this.renderer);
     if (view.storyScene?.kind === 'spear-field') {
       const pass = this.stories.pose(view.storyScene, this.aspect, this.lightTemplate);

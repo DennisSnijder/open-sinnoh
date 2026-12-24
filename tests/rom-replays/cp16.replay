@@ -765,7 +765,8 @@ until state player.zone "platinum:MAP_HEADER_VISTA_LIGHTHOUSE_ELEVATOR" 6000
 until state player.zone "platinum:MAP_HEADER_SUNYSHORE_CITY" 6000
 until idle 6000
 +8 release select
-# north over the walkways to the gym; Flint at its door (SunyshoreCity_Flint) steps aside
+# north over the walkways to the gym, past its sign at 847, 748 (read from the south); Flint at its door
+# (SunyshoreCity_Flint) steps aside
 +0 press left
 until position 872 791 6000
 +0 release left
@@ -779,10 +780,10 @@ until position 875 771 6000
 until position 875 750 6000
 +0 release up
 +0 press left
-until position 847 750 6000
+until position 846 750 6000
 +0 release left
 +0 press up
-until position 847 749 6000
+until position 846 749 6000
 +0 release up
 +0 press left
 until position 845 749 6000
@@ -834,7 +835,7 @@ until idle
 +1 release a
 until app mart 600
 +1 tap menu:0
-+1 tap row:6
++12 tap row:6
 +1 press right
 +1 release right
 +1 press right
@@ -859,7 +860,7 @@ until app mart 600
 +1 release a
 +1 press b
 +1 release b
-+1 press b
++12 press b
 +1 release b
 +1 press a
 +1 release a
@@ -884,10 +885,10 @@ until position 869 763 6000
 until position 869 750 6000
 +0 release up
 +0 press left
-until position 847 750 6000
+until position 846 750 6000
 +0 release left
 +0 press up
-until position 847 749 6000
+until position 846 749 6000
 +0 release up
 +0 press left
 until position 845 749 6000

@@ -90,7 +90,7 @@ function idat(img: Indexed, depth: number): Uint8Array {
       const bit = x * depth;
       raw[y * (stride + 1) + 1 + (bit >> 3)]! |= v << (8 - depth - (bit & 7));
     }
-  return zlibSync(raw, { level: 9 });
+  return zlibSync(raw, { level: 4 });
 }
 
 const depthFor = (entries: number) => (entries <= 2 ? 1 : entries <= 4 ? 2 : entries <= 16 ? 4 : 8);
@@ -171,5 +171,5 @@ export function encodeImage(img: Image): Uint8Array {
   if (indexed) return new IndexedPng(indexed).encode();
   const raw = new Uint8Array((img.width * 4 + 1) * img.height);
   for (let y = 0; y < img.height; y++) raw.set(img.rgba.subarray(y * img.width * 4, (y + 1) * img.width * 4), y * (img.width * 4 + 1) + 1);
-  return file([chunk('IHDR', ihdr(img.width, img.height, 8, 6)), chunk('IDAT', zlibSync(raw, { level: 9 })), chunk('IEND', new Uint8Array())]);
+  return file([chunk('IHDR', ihdr(img.width, img.height, 8, 6)), chunk('IDAT', zlibSync(raw, { level: 4 })), chunk('IEND', new Uint8Array())]);
 }

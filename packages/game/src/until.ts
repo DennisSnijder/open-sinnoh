@@ -445,7 +445,7 @@ const BUMP_TICKS = 24;
 /**
  * `until radar <count>`: on an idle field the player walks, one held step at a time, into the outermost live patch
  * that keeps the chain (the first patch of a new chain: the outermost), by the shortest way within six tiles that steps
- * on no other live patch and on no tile it bumped into; each battle gets the `battle auto` policy, or `ball` at every
+ * on no other live patch and on no tile it bumped into (after a bump, the patch with the shortest way left); each battle gets the `battle auto` policy, or `ball` at every
  * command prompt (a catch keeps the chain more often). When no live patch keeps the chain, it steps to and fro until the
  * battery is full and presses Y (the Radar must be the registered item), which keeps the chain. Done once idle with
  * the chain at `count`; throws when no live patch keeps the chain or none can be reached; null after `max` ticks.
@@ -486,8 +486,13 @@ function walkRadar(t: UntilTarget, count: number, ball: Id | null, max: number):
       const radar = t.radar();
       if ((radar?.count ?? 0) >= count) return n;
       if (!radar) throw new Error('until radar: no Poké Radar chain');
-      const target = radar.patches.find((p) => p.continues) ?? (radar.count === 0 ? radar.patches[0] : undefined);
-      const avoid = new Set([...bumped, ...radar.patches.filter((p) => p !== target).map((p) => `${p.x},${p.z}`)]);
+      const around = (target?: { x: number; z: number }) => new Set([...bumped, ...radar.patches.filter((p) => p !== target).map((p) => `${p.x},${p.z}`)]);
+      let target = radar.patches.find((p) => p.continues) ?? (radar.count === 0 ? radar.patches[0] : undefined);
+      if (target && bumped.size) {
+        const way = (p: { x: number; z: number }) => firstStep(at, p, around(p))?.length ?? Infinity;
+        target = radar.patches.filter((p) => p.continues || p === target).sort((a, b) => way(a) - way(b))[0]!;
+      }
+      const avoid = around(target);
       if (!target) {
         // No patch keeps the chain: step to and fro until the battery is full, then Y (the registered Radar) draws
         // the patches again, the chain kept (RefreshRadarChain).
@@ -505,7 +510,7 @@ function walkRadar(t: UntilTarget, count: number, ball: Id | null, max: number):
         held = { button: step[0] as Button, x: at.x, z: at.z, since: n };
       } else {
         previous = null;
-        const button = firstStep(at, target, avoid);
+        const button = firstStep(at, target, avoid)?.button;
         if (!button) throw new Error(`until radar: no way to the patch at ${target.x},${target.z} from ${at.x},${at.z}`);
         held = { button, x: at.x, z: at.z, since: n };
       }
@@ -522,10 +527,10 @@ function walkRadar(t: UntilTarget, count: number, ball: Id | null, max: number):
 
 const STEP: Partial<Record<Button, [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
-/** The first step of a shortest way from `from` to `to` within six tiles of `to`, around the `avoid` tiles (breadth first). */
-function firstStep(from: { x: number; z: number }, to: { x: number; z: number }, avoid: ReadonlySet<string>): Button | null {
+/** The first step and the length of a shortest way from `from` to `to` within six tiles of `to`, around the `avoid` tiles (breadth first). */
+function firstStep(from: { x: number; z: number }, to: { x: number; z: number }, avoid: ReadonlySet<string>): { button: Button; length: number } | null {
   const key = (x: number, z: number) => `${x},${z}`;
-  const first = new Map<string, Button>([[key(from.x, from.z), 'a']]);
+  const first = new Map<string, { button: Button; length: number } | null>([[key(from.x, from.z), null]]);
   const queue: [number, number][] = [[from.x, from.z]];
   while (queue.length) {
     const [x, z] = queue.shift()!;
@@ -534,8 +539,8 @@ function firstStep(from: { x: number; z: number }, to: { x: number; z: number },
       const nz = z + dz;
       const k = key(nx, nz);
       if (first.has(k) || avoid.has(k) || Math.abs(nx - to.x) > 6 || Math.abs(nz - to.z) > 6) continue;
-      const via = first.get(key(x, z))!;
-      const step = via === 'a' ? button : via;
+      const via = first.get(key(x, z));
+      const step = { button: via?.button ?? button, length: (via?.length ?? 0) + 1 };
       if (nx === to.x && nz === to.z) return step;
       first.set(k, step);
       queue.push([nx, nz]);

@@ -3,18 +3,20 @@
  * Ability encounter-rate doubling is a native no-op bug (ModifyEncounterRateWithFieldParams). */
 import type { EncounterTable, InputFrame } from '@opensinnoh/contracts';
 import { FEEBAS_LEVELS, Prng, type Id, type PrngState } from '@opensinnoh/core';
-import type { WildRoll } from './encounters.ts';
+import { leadScares, typeSlot, waterLevel, type EncounterLead, type WildRoll } from './encounters.ts';
 
 /**
  * WildEncounters_TryFishingEncounter: the rate test, then on a Feebas zone a 50% gate and the facing tile
  * among the day's four (every slot becomes Feebas at 10–20), then the rod slot and GetWildMonLevel, which
- * swaps an inverted level range.
+ * swaps an inverted level range. The lead's ability picks the slot and the level and may scare the Pokémon off, as on
+ * land (Repel does not count here).
  */
 export function fishingRoll(
   table: EncounterTable,
   rod: 0 | 1 | 2,
   random: PrngState,
   feebas?: { species: Id; facing: () => boolean },
+  lead?: EncounterLead,
 ): { roll: WildRoll | null; random: PrngState } {
   const rng = Prng.from(random);
   const water = [table.oldRod, table.goodRod, table.superRod][rod]!;
@@ -23,17 +25,20 @@ export function fishingRoll(
   if (water.slots.length !== 5) throw new Error(`fishing ${table.id}: expected five rod slots`);
   if (rng.below(100) >= water.rate) return done(null);
   const isFeebas = !!feebas && rng.below(2) !== 0 && feebas.facing();
-  const r = rng.below(100);
+  const forced = isFeebas ? null : typeSlot(water.slots.map((s) => s.species), lead, true, rng);
+  const r = forced === null ? rng.below(100) : 0;
   const limits = rod === 0 ? [60, 90, 95, 99, 100] : [40, 80, 95, 99, 100];
-  const slot = isFeebas ? { species: feebas.species, minLevel: FEEBAS_LEVELS.min, maxLevel: FEEBAS_LEVELS.max } : water.slots[limits.findIndex((n) => r < n)]!;
-  const min = Math.min(slot.minLevel, slot.maxLevel);
-  const max = Math.max(slot.minLevel, slot.maxLevel);
-  return done({ species: slot.species, level: min + rng.below(max - min + 1) });
+  const slot = isFeebas ? { species: feebas.species, minLevel: FEEBAS_LEVELS.min, maxLevel: FEEBAS_LEVELS.max } : water.slots[forced ?? limits.findIndex((n) => r < n)]!;
+  const level = waterLevel(slot, lead, rng);
+  return done(lead && leadScares(lead, level, rng) ? null : { species: slot.species, level });
 }
+
+/** FishingTask_CastRod's frames. */
+const CAST_TICKS = 34;
 
 export class FishingTask {
   phase: 'prepare' | 'cast' | 'wait' | 'bite' | 'missed' | 'reel' | 'message' | 'put-away' | 'done' = 'prepare';
-  private ticks = 34;
+  private ticks = CAST_TICKS;
   private caught = false;
   constructor(
     readonly rod: 0 | 1 | 2,
@@ -42,6 +47,8 @@ export class FishingTask {
     private notice: (name: string) => void,
     /** FishingTask_FishGotAway: its game record and TV segment. */
     private gotAway: () => void,
+    /** The line leaves the rod (FishingTask_CastRod's 10th frame): its sound. */
+    private cast: () => void,
   ) {}
   /** TRUE while task owns input. Messages are driven by the shared script notice, with fresh presses. */
   step(input: InputFrame, messageRunning: boolean): boolean {
@@ -53,7 +60,8 @@ export class FishingTask {
         this.phase = 'cast';
         break;
       case 'cast':
-        if (--this.ticks > 0) break;
+        if (--this.ticks === CAST_TICKS - 10) this.cast();
+        if (this.ticks > 0) break;
         this.phase = 'wait';
         this.ticks = this.roll ? (this.next() % 4 + 1) * 30 : 120;
         // GoFish chains actions returning TRUE in the same tick (SetFishWait -> WaitForFish).

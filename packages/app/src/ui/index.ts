@@ -20,6 +20,7 @@ import { icon, showToast, snapPixels, type IconName } from '@opensinnoh/ui';
 import { PixelFont } from './pixel-font.ts';
 import { readMenuStyle } from '../menu-style.ts';
 import { partyListInput } from './modern-party.ts';
+import { moveSummaryPicture } from './front-picture.ts';
 import { summaryDrawn } from './modern-summary.ts';
 import { dexDrawn } from './modern-dex.ts';
 import { OptionsScreen } from './options-screen.ts';
@@ -320,8 +321,9 @@ export function mountUi(deps: UiDeps): InGameUi {
   };
 
   const draw = (view: AppView | null) => {
-    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(!modern() ? view : view.app === 'summary' ? summaryDrawn(view) : view.app === 'pokedex' ? dexDrawn(view) : view)}` : '';
-    if (key === drawn) return;
+    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : !modern() ? view : view.app === 'pokedex' ? dexDrawn(view) : view)}` : '';
+    // The summary's picture moves in place: rebuilt for it, the page's buttons would be replaced under a finger.
+    if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
     const entering = view !== null && view.app !== drawnApp;
     const oldRoot = host.querySelector<HTMLElement>('[data-screen]');
     const oldFocus = oldRoot?.contains(document.activeElement) ? focusKey(document.activeElement) : null;
@@ -400,10 +402,12 @@ export function mountUi(deps: UiDeps): InGameUi {
     followCursor = false;
   };
 
-  // The hints for what only the app's buttons do (the card's signature on Y, the Underground's radar on R), named in
-  // the controls the player uses: once each time the card's back shows, once a visit to the Underground.
+  // The hints for what only the app's buttons do (the card's signature on Y, the Underground's radar on R, the Pokétch's
+  // touch mode on Y), named in the controls the player uses: once each time the card's back shows, once a visit to the
+  // Underground, once a session.
   let signHinted = false;
   let radarHinted = false;
+  let watchHinted = false;
   const hints = (game: Game, view: AppView | null) => {
     const back = view?.app === 'trainer-card' && view.side === 'back';
     if (back && !view.signing && !signHinted) {
@@ -417,6 +421,12 @@ export function mountUi(deps: UiDeps): InGameUi {
       api.toast(S.game.radarHint(controls.buttonName('r')), HINT_MS);
     }
     if (!underground) radarHinted = false;
+    // A finger needs no telling that its screen is touched.
+    const y = controls.device === 'touch' ? null : controls.buttonName('y');
+    if (poketch.shown && !watchHinted && y) {
+      watchHinted = true;
+      api.toast(S.game.watchHint(y), HINT_MS);
+    }
   };
 
   // A new player on the keyboard: the arrow keys, if the player stands still without them, then once the menu's key.

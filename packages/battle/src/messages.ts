@@ -5,6 +5,7 @@
  * TEXT_BANK_POKEMON_STAT_NAMES. The fixture pack carries original strings under the same names.
  */
 import { parseTextMarkup, printTextMarkup, type Move, type Registries } from '@opensinnoh/contracts';
+import { nsOf } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
 
 /** Which side's wording a message takes: the player's (`Ally`), a wild foe's, a trainer's foe's. */
@@ -293,7 +294,7 @@ export class BattleText {
   constructor(private readonly reg: Registries) {
     const record = [...reg.newGame.keys()][0];
     if (!record) throw new Error('battle: no newGame record (its namespace names the battle texts)');
-    this.ns = record.slice(0, record.indexOf(':'));
+    this.ns = nsOf(record);
     const missing = battleStringNames().filter((n) => !reg.texts.has(`${this.ns}:BattleStrings_Text_${n}` as Id));
     if (missing.length) throw new Error(`battle: the packs lack battle texts ${missing.map((n) => `${this.ns}:BattleStrings_Text_${n}`).join(', ')}`);
     const party = PARTY_STRINGS.filter((n) => !reg.texts.has(`${this.ns}:BattleParty_Text_${n}` as Id));

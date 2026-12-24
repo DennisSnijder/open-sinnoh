@@ -193,7 +193,7 @@ describe('the Ball Capsule editor', () => {
     // the battler type positions, all at the origin.
     const emitter: ParticleEmitter = { flags: 1 << 14, basePos: [0, 0, 0], count: 4096, radius: 0, length: 0, axis: [0, 4096, 0], color: 0x7fff, velPos: 0, velAxis: 0, scale: 4096, aspect: 4096, startDelay: 0, minRotation: 0, maxRotation: 0, initAngle: 0, emitterLife: 4, particleLife: 6, attenuation: [0, 0, 0], interval: 1, alpha: 31, air: 255, texture: 0, loopFrames: 0, dbbScale: 0, tileS: 0, tileT: 0, scaleDir: 0, faceEmitter: false, flipS: false, flipT: false, polygonX: 0, polygonY: 0 };
     const system = (n: number): ParticleSystem => ({ id: id(`ball_particles/${n}`), sourceIndex: n, archive: 'ball', textures: id('ui2d/p'), textureParams: [0], emitters: [emitter, emitter] });
-    const data: BattleAnimData = { id: id('battle_anim'), positions: Array.from({ length: 8 }, () => [[[0, 0, 0], [0, 0, 0]]]), axes: [], backgrounds: [], statChange: [] };
+    const data: BattleAnimData = { id: id('battle_anim'), positions: Array.from({ length: 8 }, () => [[[0, 0, 0], [0, 0, 0]]]), axes: [], backgrounds: [], statChange: [], pokemonAnims: [[0]] };
     const reg: Registries = { ...registries, particleSystems: new Map([36, 37, 38].map((n) => [id(`ball_particles/${n}`), system(n)])), battleAnimData: new Map([[data.id, data]]) };
     const s = fresh();
     s.sealCase.counts[0] = 1;
@@ -232,14 +232,14 @@ describe('the Ball Capsule editor', () => {
     expect(back).toBeGreaterThan(out + 30);
     expect(top[top.length - 1]!.test!.sprite).toMatchObject({ scale: 0 });
     expect(frames.slice(-7, -1).map((f) => f.dim * 16)).toEqual([10, 8, 6, 4, 2, 0]);
-    expect(frames).toHaveLength(125);
+    expect(frames).toHaveLength(128);
     // Nothing saved: the capsule, the counts and the party as they were; the editor goes on with the seals on screen.
     expect(s.sealCase.capsules[0]).toEqual([]);
     expect(s.sealCase.counts).toEqual(counts);
     expect(s.party[0]!.capsule).toBeUndefined();
     expect(editor(app)).toMatchObject({ screen: 'edit', dim: 0, seals: [{ x: 190, y: 70 }, { x: 240, y: 70 }] });
     // THROW_WAIT_AFTER_ANIMS_END's counter is never reset while the app runs: a second Test does not hold.
-    expect(run()).toHaveLength(125 - 29);
+    expect(run()).toHaveLength(128 - 29);
   });
 
   it('SET puts the capsule on a party Pokémon (one each), REMOVE takes it off, SHIFT swaps and the holder follows', () => {

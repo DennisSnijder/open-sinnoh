@@ -16,6 +16,26 @@ demo:Common_HatchEgg::
   release_all
   end
 
+demo:Common_PoisonFainted::
+  lock_all
+  get_party_count var(demo:VAR_0x8004)
+  set_var_from_value var(demo:VAR_0x8005), 0
+  go_to label(demo:Common_PoisonFaintedNext)
+
+demo:Common_PoisonFaintedNext::
+  survive_poison var(demo:VAR_RESULT), var(demo:VAR_0x8005)
+  add_var var(demo:VAR_0x8005), 1
+  compare_var_to_var var(demo:VAR_0x8005), var(demo:VAR_0x8004)
+  go_to_if "ne", label(demo:Common_PoisonFaintedNext/1)
+  message text(demo:Common_Text_PoisonSpent)
+  wait_button
+  close_message
+  release_all
+  end
+
+demo:Common_PoisonFaintedNext/1::
+  go_to label(demo:Common_PoisonFaintedNext)
+
 demo:Common_Bookshelf::
   lock_all
   message text(demo:Common_Text_Bookshelf)

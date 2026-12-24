@@ -10,6 +10,9 @@ export const SE = {
   hit: 1790,
   hitStrong: 1788,
   hitWeak: 1789,
+  /** A battle starts: the two waves of its terrain's particles (PASA2, PASA3). */
+  terrainFlash: 2127,
+  terrainFlash2: 2128,
   /** A Pokémon falls (POKE_DEAD3). */
   faint: 1795,
   /** The Exp. bar fills (EXP; stopped when it is full), and the level-up (EXPMAX). */

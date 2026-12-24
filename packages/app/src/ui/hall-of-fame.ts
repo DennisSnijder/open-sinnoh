@@ -20,6 +20,7 @@ import { framed, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { el } from './core.ts';
 import { sceneContext } from './evolution.ts';
+import { drawConfetti } from './hof-confetti.ts';
 import { drawSpotlights } from './hof-spotlights.ts';
 import { bikePose } from './credits-bike.ts';
 import { S } from '../strings/index.ts';
@@ -136,14 +137,14 @@ class Scene {
     this.g.restore();
   }
 
-  /** A Pokémon's front picture (80×80) centred at (x, y). */
-  mon(d: DrawContext, m: HallOfFameSprite, x: number, y: number, alpha = 1): void {
+  /** A Pokémon's front picture (80×80), the first or second of its two, centred at (x, y). */
+  mon(d: DrawContext, m: HallOfFameSprite, x: number, y: number, alpha = 1, picture: 0 | 1 = 0): void {
     const form = d.registries.pokemonSprites.get(m.species)?.forms[m.form] ?? d.registries.pokemonSprites.get(m.species)?.forms[0];
     const face = form && ((m.female && form.frontFemale) || form.front);
     const img = form ? this.image(m.shiny ? form.shinyAtlas : form.atlas) : null;
     if (!img || !face) return;
     this.g.globalAlpha = alpha;
-    this.g.drawImage(img, 0, face.y, 80, 80, Math.round(x - 40), Math.round(y - 40 + face.yOffset), 80, 80);
+    this.g.drawImage(img, picture * 80, face.y, 80, 80, Math.round(x - 40), Math.round(y - 40 + face.yOffset), 80, 80);
     this.g.globalAlpha = 1;
   }
 
@@ -201,7 +202,7 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
       g.drawImage(img, l, t, r - l, b - t, l, t, r - l, b - t);
     };
     if (v.member?.frame) clip(v.member.frame.x, v.member.frame.y, v.member.frame.x + 96, v.member.frame.y + 128, 'hall_of_fame/background');
-    if (v.member) s.mon(d, v.member.mon, v.member.x, 96);
+    if (v.member) s.mon(d, v.member.mon, v.member.x, 96, 1, v.member.picture);
     if (v.group) {
       const f = v.group.frame;
       clip(f.left, f.top, f.right + 1, f.top + 144, 'hall_of_fame/group');
@@ -212,14 +213,6 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
       const c = sheet?.cells[0];
       if (img && c) g.drawImage(img, c.x, c.y, c.w, c.h, 128 - c.ox, v.group.player.y - c.oy, c.w, c.h);
       for (const p of v.group.party) s.mon(d, p.mon, p.x, p.y);
-      if (v.group.confetti) {
-        // The confetti (decomp HallOfFame confetti task): falling flecks, from the tick.
-        const colors = ['#f8e050', '#f87878', '#78b0f8', '#78e078', '#f8f8f8'];
-        for (let i = 0; i < 48; i++) {
-          g.fillStyle = colors[i % colors.length]!;
-          g.fillRect((i * 53 + 7) % W, (((i * 37 + v.tick * (1 + (i % 3))) % (H + 8)) + H + 8) % (H + 8) - 4, 2, 2);
-        }
-      }
     }
     // BG0 is in front of the pictures (OBJ priority 3), but behind the black window mask and text.
     const window = v.member?.frame ? { x: v.member.frame.x, y: v.member.frame.y, w: 96, h: 128 }
@@ -230,6 +223,7 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
       g.rect(window.x, window.y, window.w, window.h);
       g.clip();
       drawSpotlights(g, v.tick);
+      if (v.group?.confetti != null) drawConfetti(g, v.group.confetti);
       g.restore();
     }
     if (v.wipe) {

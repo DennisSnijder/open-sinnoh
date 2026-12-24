@@ -119,16 +119,12 @@ const HIDDEN = [
   { overlay: 'map_seabreak_path', x: 194, y: 58 },
 ];
 
-/** The player's chunk on the main matrix (decomp: the exit location while inside); remembered across zones. */
-class MapCursor {
-  private last: Point | null = null;
-  constructor(private readonly ctx: AppCtx) {}
-  get(): Point | null {
-    const { state, registries } = this.ctx.deps;
-    const zone = registries.zones.get(state.player.zone)!;
-    if (hasNumber(registries.matrices.get(zone.matrix), 0, baseNs(registries))) this.last = mapPosition(Math.floor(state.player.x / 32), Math.floor(state.player.z / 32));
-    return this.last;
-  }
+/** Decomp PoketchMap_GetPlayerLocation: the player's chunk on the main matrix; inside, where they went in (nowhere yet: null). */
+function playerSpot(ctx: AppCtx): Point | null {
+  const { state, registries } = ctx.deps;
+  const zone = registries.zones.get(state.player.zone)!;
+  const at = hasNumber(registries.matrices.get(zone.matrix), 0, baseNs(registries)) ? state.player : state.escapeLocation;
+  return at ? mapPosition(Math.floor(at.x / 32), Math.floor(at.z / 32)) : null;
 }
 
 function hiddenLocations(ctx: AppCtx): Point[] {
@@ -158,7 +154,6 @@ const ROAMER_ANIM = 18;
 /** Decomp marking map: the player's spot blinks; six markers to drag around (saved); each active roamer on its route. */
 export function markingMap(ctx: AppCtx): PoketchApp {
   const p = ctx.deps.state.poketch;
-  const cursor = new MapCursor(ctx);
   /** Front to back. */
   const order = [0, 1, 2, 3, 4, 5];
   let moving: number | null = null;
@@ -184,13 +179,16 @@ export function markingMap(ctx: AppCtx): PoketchApp {
     view() {
       const l = layers(['poketch/marking_map_bg']);
       for (const h of hiddenLocations(ctx)) l.sprites.push({ sheet: 'poketch/map', anim: { seq: 14 + HIDDEN.findIndex((x) => x.x === h.x && x.y === h.y), t: 0 }, ...h });
-      // Decomp priority: hidden locations 9, roamers 8, the player and the markers in front.
+      // Decomp priority: hidden locations 9, roamers 8, the markers 2 and up, the player 1, a marker being moved 0.
       const spots = roamers();
       for (const r of spots) l.sprites.push({ sheet: 'poketch/map', anim: { seq: ROAMER_ANIM, t }, ...r });
-      const at = cursor.get();
+      const marker = (i: number) => l.sprites.push({ sheet: 'poketch/map', anim: { seq: (moving === i ? 8 : 1) + i, t: 0 }, x: p.markers[i]!.x + 16, y: p.markers[i]!.y + 16 });
+      for (const i of [...order].reverse()) if (i !== moving) marker(i);
+      const at = playerSpot(ctx);
       if (at) l.sprites.push({ sheet: 'poketch/map', anim: { seq: 0, t }, ...at });
-      for (const i of [...order].reverse()) l.sprites.push({ sheet: 'poketch/map', anim: { seq: (moving === i ? 8 : 1) + i, t: 0 }, x: p.markers[i]!.x + 16, y: p.markers[i]!.y + 16 });
+      if (moving !== null) marker(moving);
       l.targets = [];
+      l.grabs = order.map((i) => rect(p.markers[i]!.x + 8, p.markers[i]!.y + 8, p.markers[i]!.x + 25, p.markers[i]!.y + 25));
       l.info = { player: at ? `${at.x},${at.y}` : null, roamers: spots.map((r) => `${r.x},${r.y}`), markers: p.markers.map((m) => `${m.x},${m.y}`), moved: p.markers.some((m, i) => m.x !== POKETCH_DEFAULT_MARKERS[i]!.x || m.y !== POKETCH_DEFAULT_MARKERS[i]!.y) };
       return l;
     },
@@ -224,7 +222,6 @@ export function readyBerrySpots(ctx: AppCtx): Point[] {
 
 /** Decomp berry searcher: the ripe berry patches on the map, the player and the legend; a tap refreshes (mosaic, re-read). */
 export function berrySearcher(ctx: AppCtx): PoketchApp {
-  const cursor = new MapCursor(ctx);
   let refresh: number | null = null;
   let t = 0;
   let berries = readyBerrySpots(ctx);
@@ -242,7 +239,7 @@ export function berrySearcher(ctx: AppCtx): PoketchApp {
       const l = layers(['poketch/berry_searcher_bg']);
       for (const h of hiddenLocations(ctx)) l.sprites.push({ sheet: 'poketch/map', anim: { seq: 14 + HIDDEN.findIndex((x) => x.x === h.x && x.y === h.y), t: 0 }, ...h });
       for (const b of berries) l.sprites.push({ sheet: 'poketch/map', anim: { seq: BERRY_ANIM, t: 0 }, ...b });
-      const at = cursor.get();
+      const at = playerSpot(ctx);
       if (at) l.sprites.push({ sheet: 'poketch/map', anim: { seq: 0, t }, ...at });
       l.text.push({ text: ctx.text('PoketchBerrySearcher_Text_Berries'), x: 144, y: 160 });
       l.mosaic = refresh === null ? 0 : Math.max(0, 6 - Math.floor((t - refresh - 1) / 3));
@@ -254,13 +251,20 @@ export function berrySearcher(ctx: AppCtx): PoketchApp {
 
 /**
  * Decomp link searcher, without wireless: a tap searches for 60 ticks, then shows every link count as 00
- * (moving stops it); Pokémon Center 2F floors say the search is unusable.
+ * (moving stops the search with an error, and leaves the results); Pokémon Center 2F floors say the search is
+ * unusable.
  */
 export function linkSearcher(ctx: AppCtx): PoketchApp {
   let screen: 'intro' | 'searching' | 'results' | 'unusable' | 'dont-move' = 'intro';
   let since = 0;
   let t = 0;
   const lines = (name: string) => ctx.text(`LinkSearcher_Text_${name}`).split('\n');
+  /** Decomp MapHeader_IsPokemonCenter2. */
+  const pc2f = () => ctx.deps.state.player.zone.endsWith('POKECENTER_2F');
+  const intro = () => {
+    ctx.se(SE.POKETCH_003);
+    screen = 'intro';
+  };
   return {
     step(tick) {
       t++;
@@ -270,20 +274,15 @@ export function linkSearcher(ctx: AppCtx): PoketchApp {
         ctx.se(SE.POKETCH_003);
         screen = 'searching';
         since = t;
-      } else if (screen === 'searching' || screen === 'results') {
-        if (tick.moved || tick.busy) {
+      } else if (screen === 'searching') {
+        if ((tick.moved || tick.busy) && !pc2f()) {
           ctx.se(SE.BEEP);
           screen = 'dont-move';
-        } else if (screen === 'results' && tapped) {
-          ctx.se(SE.POKETCH_003);
-          screen = 'intro';
-        } else if (screen === 'searching' && t - since >= 60) {
-          const pc2f = ctx.deps.state.player.zone.endsWith('POKECENTER_2F');
-          if (pc2f) ctx.se(SE.BEEP);
-          else ctx.se(SE.POKETCH_003);
-          screen = pc2f ? 'unusable' : 'results';
+        } else if (t - since >= 60) {
+          ctx.se(pc2f() ? SE.BEEP : SE.POKETCH_003);
+          screen = pc2f() ? 'unusable' : 'results';
         }
-      } else if (tapped) screen = 'intro';
+      } else if (tapped || (screen === 'results' && (tick.moved || tick.busy))) intro();
     },
     view() {
       const l = layers();

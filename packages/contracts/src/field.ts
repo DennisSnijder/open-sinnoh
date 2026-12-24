@@ -93,6 +93,11 @@ export interface FieldHost {
    */
   setPlayerAvatar(avatar: 'heal' | 'contest'): void;
   /**
+   * 0.71.0. The pose of a walking player while the game saves (decomp ScrCmd_258, ScrCmd_259: `NewGame.playerSaveSprite`),
+   * and back. Nothing on the bicycle or while surfing.
+   */
+  savePose(on: boolean): void;
+  /**
    * 0.35.0. A camera flash on the stage (decomp SysTask_DoContestCameraFlash: BrightnessController_StartTransition 6
    * steps from +4 to 0 on the main screen), drawn through `FieldView.lightning`. Presentation only.
    */

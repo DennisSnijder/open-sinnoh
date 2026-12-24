@@ -52,6 +52,8 @@ export function readBerryTables(ctx: SideContext, initTable: Uint8Array, searche
     if (!stageHours) throw new Error(`nuts_data ${i}: stage duration 0`);
     return {
       item: ctx.item(FIRST_BERRY + i),
+      size: r.u16(0),
+      firmness: r.u8(2),
       stageHours,
       drain: r.u8(5),
       baseYield: r.u8(3),

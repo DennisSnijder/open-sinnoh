@@ -161,8 +161,8 @@
 .ui-error { color: #b42318; font-weight: 600; }
 
 /* --- Sheets ------------------------------------------------------------------------------- */
-/* Every menu app is a DS screen (boards, board.ts) centred in the room; the scrim around it closes. */
-.ui-sheet { inset: var(--room-top, 0px) var(--room-right, 0px) var(--room-bottom, 0px) var(--room-left, 0px); display: grid; place-items: center; pointer-events: none; }
+/* Every menu app is a DS screen (boards, board.ts) centred in the room, or on the battle's window (battle/index.ts `placeSheets`); the scrim around it closes. */
+.ui-sheet { inset: var(--window-top, var(--room-top, 0px)) var(--room-right, 0px) var(--window-bottom, var(--room-bottom, 0px)) var(--room-left, 0px); display: grid; place-items: center; pointer-events: none; }
 .ui-sheet > .board, .ui-sheet > .ds-screen { pointer-events: auto; }
 .ui-layer[data-mode='compact'] .ui-sheet { display: block; overflow: hidden; }
 .pill { height: var(--row); padding: 0 calc(var(--dot) * 8) 0 calc(var(--dot) * 9); display: inline-flex; align-items: center; background: var(--paper-2); box-shadow: inset 0 0 0 var(--dot) var(--frame-hi); }
