@@ -11,13 +11,13 @@ import { createPokemon, expGain, expShares, readPackFolder, type Id, type Pokemo
 import { dexOf, type Battle, type BattleChoice, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { createBattle, prizeMoney } from '../index.ts';
+import { idle } from './idle.ts';
 
 const root = join(import.meta.dirname, '../../../../packs/fixture');
 const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
 const registries = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
 const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
-const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const TAG: Partial<BattleSetup> = { trainers: [f('TRAINER_PAIR_A'), f('TRAINER_PAIR_B')], topology: 'ai-partner', partner: f('TRAINER_PARTNER') };
 
 function mon(species: string, level: number, moves?: string[]): Pokemon {
@@ -46,7 +46,7 @@ function play(b: Battle, pick: (v: BattleView) => BattleChoice = () => ({ kind: 
       const slot = v.prompt.forced ? [0, 1, 2, 3, 4, 5].find((s) => { try { b.choose({ kind: 'switch', slot: s }); return true; } catch { return false; } }) : undefined;
       if (slot === undefined) throw new Error('no replacement');
     }
-    b.step(IDLE);
+    b.step(idle(b));
     const after = b.view();
     views.push(after);
     if (after.message?.done && after.message.text !== last) messages.push((last = after.message.text));
@@ -69,7 +69,7 @@ describe('ai-partner trainer battles (type 75, fixture pack)', () => {
     const b = battle([mon('SPECIES_MOSSGROVE', 20)], 1);
     const intro: string[] = [];
     while (!b.view().prompt) {
-      b.step(IDLE);
+      b.step(idle(b));
       const m = b.view().message;
       if (m?.done && intro[intro.length - 1] !== m.text) intro.push(m.text);
     }
@@ -95,7 +95,7 @@ describe('ai-partner trainer battles (type 75, fixture pack)', () => {
 
   it('Fight opens the DS target screen (cursor on enemy 2), B cancels to the move, A sends the move at the cursor', () => {
     const b = battle([mon('SPECIES_DRIPLING', 30, ['MOVE_BOP', 'MOVE_SURF'])], 2);
-    while (!b.view().prompt) b.step(IDLE);
+    while (!b.view().prompt) b.step(idle(b));
     b.choose({ kind: 'fight' });
     b.choose({ kind: 'move', slot: 0 });
     expect(b.view().prompt).toMatchObject({ kind: 'target', cursor: 3, slot: 0 });
@@ -108,7 +108,7 @@ describe('ai-partner trainer battles (type 75, fixture pack)', () => {
     press('a');
     const turn: string[] = [];
     for (let i = 0; i < 10000 && !b.view().prompt; i++) {
-      b.step(IDLE);
+      b.step(idle(b));
       const m = b.view().message;
       if (m?.done && turn.at(-1) !== m.text) turn.push(m.text);
     }
@@ -118,7 +118,7 @@ describe('ai-partner trainer battles (type 75, fixture pack)', () => {
 
   it('a spread move opens the target screen as a group, confirmed as one', () => {
     const b = battle([mon('SPECIES_DRIPLING', 30, ['MOVE_BOP', 'MOVE_SURF'])], 2);
-    while (!b.view().prompt) b.step(IDLE);
+    while (!b.view().prompt) b.step(idle(b));
     b.choose({ kind: 'fight' });
     b.choose({ kind: 'move', slot: 1 });
     // Surf hits both foes and the ally: all three lit, the cursor on the group's first.
@@ -129,14 +129,14 @@ describe('ai-partner trainer battles (type 75, fixture pack)', () => {
 
   it('targets: a single-target move aims at a chosen battler; self, an empty slot and singles are refused', () => {
     const b = battle([mon('SPECIES_DRIPLING', 30, ['MOVE_BOP', 'MOVE_SURF'])], 2);
-    while (!b.view().prompt) b.step(IDLE);
+    while (!b.view().prompt) b.step(idle(b));
     expect(() => b.choose({ kind: 'move', slot: 0, target: 0 })).toThrow(/can't aim at battler 0 \(it may aim at 3, 1, 2\)/);
     expect(() => b.choose({ kind: 'move', slot: 0, target: 4 })).toThrow(/can't aim/);
     b.choose({ kind: 'move', slot: 0, target: 3 });
-    b.step(IDLE);
+    b.step(idle(b));
     const turn: string[] = [];
     while (!b.view().prompt) {
-      b.step(IDLE);
+      b.step(idle(b));
       const m = b.view().message;
       if (m?.done && turn[turn.length - 1] !== m.text) turn.push(m.text);
     }
@@ -147,17 +147,17 @@ describe('ai-partner trainer battles (type 75, fixture pack)', () => {
     expect(v.battlers[3]!.name).toBe('Skylet');
     expect(v.battlers[1]!.hp).toBe(v.battlers[1]!.maxHp);
     const single = createBattle({ kind: 'trainer', trainers: [f('TRAINER_CAMPER')], wild: [], background: null, terrain: null, time: 'day' }, { registries, party: [mon('SPECIES_DRIPLING', 30)], bag: {}, pc: { current: { box: 0, name: 'C' }, free: null, metBebe: false }, met: { zone: null, date: null }, player: { name: 'Ash', gender: 'male', trainerId: 77, rival: 'Bo' }, money: 0, badges: 0, caught: [], seed: 1, textSpeed: 4, log: new CountingStubLog(() => {}) });
-    while (!single.view().prompt) single.step(IDLE);
+    while (!single.view().prompt) single.step(idle(single));
     expect(() => single.choose({ kind: 'move', slot: 0, target: 1 })).toThrow(/single battle takes no move target/);
   });
 
   it('a spread move takes no chosen target (one given is ignored) and hits every adjacent battler, the partner too', () => {
     const b = battle([mon('SPECIES_DRIPLING', 12, ['MOVE_SURF'])], 5);
-    while (!b.view().prompt) b.step(IDLE);
+    while (!b.view().prompt) b.step(idle(b));
     b.choose({ kind: 'move', slot: 0, target: 1 });
-    b.step(IDLE);
+    b.step(idle(b));
     const hp0 = [1, 2, 3].map((id) => b.view().battlers[id]!.maxHp);
-    while (!b.view().prompt && !b.done()) b.step(IDLE);
+    while (!b.view().prompt && !b.done()) b.step(idle(b));
     const v = b.view();
     expect([1, 2, 3].map((id) => v.battlers[id]!.hp < hp0[id - 1]! || !v.battlers[id]!.visible || v.battlers[id]!.maxHp !== hp0[id - 1])).toEqual([true, true, true]);
   });

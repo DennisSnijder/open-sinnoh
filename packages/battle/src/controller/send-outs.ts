@@ -7,17 +7,12 @@ import { baseNs, newGameRecord, type BattleDeps, type BattleView, type Item, typ
 import { SendOutEffect } from '../anim/send-out.ts';
 import { SplRandom } from '../anim/spl.ts';
 import type { Side } from './host.ts';
-
-/**
- * The ball opening at a send-out (decomp SEQ_SE_DP_SLOT01_sseq_1: the second sequence on SEQ_SE_DP_SLOT01.sseq, which
- * in the US ROM's SDAT is 1798 SEQ_SE_DP_BOWA2; 1744 SEQ_SE_DP_SLOT01 is the first).
- */
-const SE_BALL_OPEN = 1798;
+import { SE } from './sounds.ts';
 
 export interface SendOutHost {
   readonly deps: BattleDeps;
   readonly doubles: boolean;
-  engineSe(n: number): void;
+  engineSe(n: number, side: Side): void;
   item(id: Id): Item;
 }
 
@@ -51,7 +46,7 @@ export class SendOuts {
     const tables = newGameRecord(reg).seals;
     const data = [...reg.battleAnimData.values()][0];
     for (const side of sides) {
-      this.host.engineSe(SE_BALL_OPEN);
+      this.host.engineSe(SE.ballOpen, side);
       if (!tables || !data) {
         if (side.mon.capsule) throw new Error('battle: a Pokémon with a ball capsule, but the packs have no seal tables or battle animation data');
         continue;

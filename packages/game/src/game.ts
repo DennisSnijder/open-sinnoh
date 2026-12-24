@@ -957,7 +957,8 @@ export function createGame(options: GameOptions): Game {
           stopSe: (n) => sound.stopSeNative(n),
           sePlaying: (n) => (n === undefined ? sound.anySePlaying() : sound.sePlayingNative(n)),
           // The battle's own sounds (the controller's chime, confirm, escape and ball), by Platinum's numbers.
-          engineSe: (n) => sound.playSeBySource(n),
+          engineSe: (n, pan) => sound.playSeBySource(n, undefined, pan),
+          stopEngineSe: (n) => sound.stopSeBySource(n),
           cry: (species, form, mod, pan, volume) => sound.playCry(species, form, mod, pan, volume),
           cryPlaying: () => sound.cryPlaying(),
           stopCries: () => sound.stopCries(),

@@ -163,8 +163,8 @@ describe('the send-out effect in a battle (fixture pack)', () => {
   it('a capsule holds the send-out until its seals end; the ball burst does not; the messages are the same', () => {
     const plain = intro(undefined);
     const sealed = intro({ id: 1, seals: [{ seal: 1, x: 190, y: 70 }, { seal: 2, x: 250, y: 70 }] });
-    expect(plain.se).toEqual([1798]);
-    expect(sealed.se).toEqual([1798]);
+    expect(plain.se).toEqual([1798, 1806]);
+    expect(sealed.se).toEqual([1798, 1806]);
     expect(plain.particles).toBeGreaterThan(0);
     expect(sealed.particles).toBeGreaterThan(plain.particles);
     expect(sealed.messages).toEqual(plain.messages);

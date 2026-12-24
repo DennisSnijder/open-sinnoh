@@ -76,7 +76,6 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
   'cp11.replay': {
   },
   'cp12.replay': {
-    'battle:trainer-item:3': ALL,
   },
   'cp13.replay': {
   },
@@ -111,7 +110,6 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
   'm5-giratina-caught.replay': {},
   'm5-giratina-fled.replay': {},
   'cp16.replay': {
-    'battle:trainer-item:3': ALL,
     'battle:wild-flee': ALL,
   },
   'cp17.replay': {
@@ -128,7 +126,6 @@ const STUBS: Record<string, Record<string, readonly number[]>> = {
   'cp21a.replay': {
   },
   'cp21b.replay': {
-    'battle:trainer-item:3': ALL,
   },
   'cp21c.replay': {
   },
