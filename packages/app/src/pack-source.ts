@@ -7,7 +7,7 @@
  *     GET /demo/<hash>/files.json → { files: string[] }, GET /demo/<hash>/<path> → a file of the pack (pack.json, …)
  *   (the hash is of the files: a new demo is a new folder, never a stale one; sw.js caches it once played).
  * Mods (packs with a `base`) for the base: the original mods bundled into the build (bundled-mods.ts, those whose base
- * is the imported or demo base), those the player installed on this device (mods-db.ts, both), plus those the dev server serves when one runs
+ * is the imported or demo base), those the player installed on this device (mods-db.ts, both), plus, in dev builds, those the dev server serves
  * (later wins on the same id: an installed mod over a bundled one, a served one over both, so it can be edited live).
  * Assets: each pack's files from where that pack came from (an AssetRef names its pack: `<pack>:<path>`).
  */
@@ -86,10 +86,12 @@ async function devPacks(ids?: readonly string[]): Promise<PackData[]> {
 }
 
 /**
- * All packs the dev server serves, or [] when there is none: the request fails at the network level or
- * answers 404 (a production build). Any other failure (5xx, a body that is not the pack list) throws.
+ * All packs the dev server serves, or [] when there is none: a production build, which never asks (`opensinnoh dev`
+ * always serves a dev build, and a start must not wait on the network), or a dev build whose request fails at the
+ * network level or answers 404. Any other failure (5xx, a body that is not the pack list) throws.
  */
 export async function devPacksIfServed(get: typeof fetch = fetch): Promise<PackData[]> {
+  if (!import.meta.env.DEV) return [];
   const url = `${DEV}/packs.json`;
   let res: Response;
   try {
