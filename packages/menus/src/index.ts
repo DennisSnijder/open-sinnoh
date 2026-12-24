@@ -65,7 +65,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'party-select':
       return new AppStack(battlePartyScreen(ctx, request), { app: 'party-select', slot: null });
     case 'party':
-      return new AppStack(partyScreen(ctx, { kind: request.mode }), { app: 'party', slot: null });
+      return new AppStack(partyScreen(ctx, request.mode === 'use' ? { kind: 'use', item: request.item } : { kind: request.mode }), { app: 'party', slot: null });
     case 'party-order':
       return new AppStack(partyScreen(ctx, { kind: 'order', count: request.count, ...(request.hall ? { hall: true as const } : {}), ...(request.castle ? { castle: true as const } : {}) }), { app: 'party-order', order: null });
     case 'storage':

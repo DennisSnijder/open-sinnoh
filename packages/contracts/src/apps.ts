@@ -184,6 +184,8 @@ export type AppRequest =
    * A on a panel returns it at once (an Egg too), CANCEL or B returns null.
    */
   | { app: 'party'; mode: 'select' }
+  /** 0.70.0. An item used on a party Pokémon straight from the field (decomp UseGracideaInField: the Gracidea on Y). */
+  | { app: 'party'; mode: 'use'; item: Id }
   /**
    * Decomp ScrCmd_OpenPartyMenuForTrade (PARTY_MENU_MODE_NPC_TRADE): picks like `select`, but a Pokémon with a Ball
    * Capsule asks "The Ball Capsule will be detached. Will that be OK?" first (YES detaches it and picks, NO goes back).
