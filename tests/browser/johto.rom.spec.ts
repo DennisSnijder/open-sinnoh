@@ -317,14 +317,15 @@ ${A}until message 300
 advance text 600
 until menu 600
 +12 screenshot goldenrod-lift
-+1 press b
-+1 release b
-advance text 600
-until idle 900
++4 press a
++1 release a
+advance text 1200
+until idle 1800
 `;
 
 /** Bibarel left with the couple: it stands in the house's yard. */
-const DAY_CARE = `${START}set var johto:VAR_JOHTO 4
+const DAY_CARE = `${START}party 2 platinum:SPECIES_LUXRAY 66
+set var johto:VAR_JOHTO 4
 set var hgss:VAR_UNK_408E 5
 warp hgss:MAP_ROUTE_34_DAYCARE 3 7 up
 until idle
