@@ -53,8 +53,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   `AppHost.shopCamera?` (a shop's camera slide) and `AppHost.savePose?`. `HallOfFameRecordView.group.confetti`: the steps it
   has fallen, or null (was a boolean).
 - 0.71.0: the Pokétch. `PoketchModel.reload()` (the field map came back after a battle, a full-screen app or a warp: the current
-  app starts again and keeps only its short-term memory), `PoketchSprite.behind?` (under the icons), `PoketchView.grabs?`
-  (what a finger beside it takes hold of) and `SpeciesStats.noFlip?` (a species whose pictures are never mirrored).
+  app starts again and keeps only its short-term memory), `PoketchSprite.behind?` (under the icons), and
+  `PoketchView.grabs?` (what a finger beside it takes hold of).
 - 0.70.1: exports nothing used are gone (`AppName`, `BattleTowerMode`, `TvSavedType`, `CONTEST_JUDGES`, `HEARTGOLD_BADGES`, `VILLA_VISITOR_NONE`,
   `villaVisitorBand`; core `canLearnTm`).
 - 0.70.0: `BagView.canMove` and `moving` (SELECT moves an item within its pocket); `BerryTagView` (the Bag's CHECK TAG) with

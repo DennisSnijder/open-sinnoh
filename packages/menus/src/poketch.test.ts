@@ -624,9 +624,9 @@ describe('as on the DS (decomp applications/poketch)', () => {
   });
 
   it('icons turn to the right mirrored, but not those of species that are never mirrored (SPECIES_DATA_FLIP_SPRITE)', () => {
-    const flips = (noFlip?: true) => {
+    const flips = (flipSprite?: true) => {
       const species = new Map(registries.species);
-      species.set(id('SPECIES_MOSSLET'), { ...species.get(id('SPECIES_MOSSLET'))!, ...(noFlip ? { noFlip } : {}) });
+      species.set(id('SPECIES_MOSSLET'), { ...species.get(id('SPECIES_MOSSLET'))!, ...(flipSprite ? { flipSprite } : {}) });
       const s = fresh(['DAYCARECHECKER', 'MATCHUPCHECKER', 'FRIENDSHIPCHECKER']);
       s.party.push(setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 10), setupPokemon(s, registries, 1, id('SPECIES_MOSSLET'), 10));
       s.daycare.mons[0] = { mon: s.party[0]!, steps: 0 };

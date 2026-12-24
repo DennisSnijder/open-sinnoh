@@ -10,7 +10,7 @@ import { Buttons, inRect, insideLcd, layers, rect, SE, tile, type AppCtx, type P
 type Icon = PoketchView['icons'][number];
 const icon = (mon: Pick<Pokemon, 'species' | 'form' | 'isEgg'>, x: number, y: number, extra: Partial<Icon> = {}): Icon => ({ species: mon.species, form: mon.form, egg: mon.isEgg, x, y, frame: 0, scale: 2, ...extra });
 /** SPECIES_DATA_FLIP_SPRITE: some species' icons are never mirrored. */
-const mirrors = (ctx: AppCtx, mon: Pick<Pokemon, 'species' | 'form'>) => !dexOf(ctx.deps.registries).form(mon.species, mon.form).noFlip;
+const mirrors = (ctx: AppCtx, mon: Pick<Pokemon, 'species' | 'form'>) => !dexOf(ctx.deps.registries).form(mon.species, mon.form).flipSprite;
 /** poke_icon anim 6: frames A and B, 20 frames (60 Hz) each. */
 const wiggle = (t: number) => Math.floor(t / 10) % 2;
 

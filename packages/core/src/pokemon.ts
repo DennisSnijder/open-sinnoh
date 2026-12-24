@@ -76,8 +76,6 @@ export interface SpeciesStats {
   tms: Id[];
   /** Moves the shard tutors teach it (decomp sSpeciesLearnsetsByTutor), in tutor table order; absent = none. */
   tutorMoves?: Id[];
-  /** Its pictures are never mirrored (decomp SPECIES_DATA_FLIP_SPRITE: Spinda, Absol, Zangoose …). */
-  noFlip?: true;
 }
 
 /** A form with its own personal data (Platinum: Deoxys, Wormadam, Giratina, Shaymin, Rotom). */

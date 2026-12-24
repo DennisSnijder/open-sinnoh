@@ -90,8 +90,8 @@ describe.skipIf(!romPath)('Pokémon data (OPENSINNOH_NDS_ROM)', () => {
     expect(species('GIRATINA').forms?.[0]).toMatchObject({ form: 1, name: 'ORIGIN', abilities: [P('ABILITY_LEVITATE'), null] });
     expect(species('BULBASAUR').regionalDex).toBeUndefined();
     // SPECIES_DATA_FLIP_SPRITE: 27 species' pictures are never mirrored.
-    expect([...reg.species.values()].filter((s) => s.noFlip)).toHaveLength(27);
-    expect([species('SPINDA').noFlip, species('PIPLUP').noFlip]).toEqual([true, undefined]);
+    expect([...reg.species.values()].filter((s) => s.flipSprite)).toHaveLength(27);
+    expect([species('SPINDA').flipSprite, species('PIPLUP').flipSprite]).toEqual([true, undefined]);
   });
 
   it('moves, items, natures, growth rates and marts', () => {
