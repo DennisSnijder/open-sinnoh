@@ -46,7 +46,7 @@ dropped. The battle chunk loads lazily the first time a battle starts.
 
 | Area | Decomp | Showdown gen4 | Gap |
 |---|---|---|---|
-| Damage stages | `BattleSystem_CalcMoveDamage` (battle_lib.c:6601): base, burn, screens, spread ×3/4, weather, Flash Fire, +2, then crit, Life Orb and Metronome item; random `100 - rand%16`; then STAB, then type chart per type with truncation | `modifyDamage` in `mods/gen4/scripts`: the same DPP stage order (Phase1, spread, weather, +2, crit, Phase2 floor, random, STAB, type ×2 / ÷2 per step) | Formula and rounding match by reading. To prove: golden damage ranges against the decomp formula in tests |
+| Damage stages | `BattleSystem_CalcMoveDamage` (battle_lib.c:6601): base, burn, screens, spread ×3/4, weather, Flash Fire, +2, then crit, Life Orb and Metronome item; random `100 - rand%16`; then STAB, then type chart per type with truncation | `modifyDamage` in `mods/gen4/scripts`: the same DPP stage order (Phase1, spread, weather, +2, crit, Phase2 floor, random, STAB, type ×2 / ÷2 per step) | The order matched but not every rounding: our dex mod now has its own `modifyDamage` in the DS's integer steps (`packages/battle/src/sim/damage.ts`) |
 | Crit stages | `{16, 8, 4, 3, 2}`; ×2, or ×3 with Sniper; no crits in the first battle or the catch tutorial | `[0, 16, 8, 4, 3, 2]`, ×2 | Same. The first-battle no-crit rule is ours |
 | Speed and turn order | Run first, then items and switches, then moves; ties broken by `rand & 1`; Quick Claw rolls are drawn the turn before | Priority, then speed, then a random shuffle | Distribution matches. Run and item order is ours anyway (they are outside the sim) |
 | Accuracy | `rand%100+1 > hit` misses | `randomChance(acc, 100)` | Same distribution |

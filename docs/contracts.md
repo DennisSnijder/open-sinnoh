@@ -36,7 +36,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
-- 0.69.4: `BattleDeps.sound`: `engineSe` takes a pan, and `stopEngineSe` (the battle's hits, falls and Exp. bar).
+- 0.70.1: `BattleDeps.sound`: `engineSe` takes a pan, and `stopEngineSe` (the battle's hits, falls and Exp. bar).
+- 0.70.0: `BagView.canMove` and `moving` (SELECT moves an item within its pocket); `BerryTagView` (the Bag's CHECK TAG) with
+  `BerryTables.berries[].size` and `firmness`; `GameState.flute` (optional, same schema: the Black or White Flute played last).
+  `SummaryView.mon.pokerus`, `markings` and `otGender`.
 - 0.69.3: `Battle.prompting` and `Battle.onScreen`, what the tick loop and the replay waits read of a battle every tick.
 - 0.69.2: `World.loads`, the map-load count of `FieldView`, so the tick loop builds no view to read it.
 - 0.69.1 (on 0.69.0, views only; same schema v25): facts for menus that show them beside their list (the Modern menus), all of

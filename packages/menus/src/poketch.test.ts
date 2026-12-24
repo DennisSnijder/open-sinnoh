@@ -326,6 +326,33 @@ describe('the Pokémon apps', () => {
     expect([0, 1, 34, 35, 70, 149, 150, 200, 254, 255].map((f) => { const m = friendshipMood(f); return `${m.kind}${m.intensity}`; })).toEqual(['hate3', 'hate2', 'hate2', 'hate1', 'neutral0', 'neutral0', 'like1', 'like2', 'like2', 'like3']);
   });
 
+  it('the friendship checker: a touch calls friends and drives off the others, who bump and never overlap; a double tap makes all jump', () => {
+    const s = fresh(['FRIENDSHIPCHECKER']);
+    for (const [i, friendship] of [255, 255, 0].entries()) s.party.push({ ...setupPokemon(s, registries, i, id('SPECIES_MOSSLET'), 10), friendship });
+    let seed = 1;
+    const d = device(s, { rng: () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 8 }).ready();
+    const at = () => d.view().icons.map((i) => ({ x: i.x, y: i.y }));
+    const apart = () => {
+      const p = at();
+      return Math.min(...p.flatMap((a, i) => p.slice(0, i).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+    };
+    // Held midway between the first two: both come and meet there, one icon's width apart; the one that dislikes the player keeps away.
+    for (let i = 0; i < 400; i++) {
+      const p = at();
+      d.tick(i < 200 ? { x: 112, y: 52 } : null);
+      if (i > 0) expect(Math.max(...p.map((q, k) => Math.hypot(q.x - at()[k]!.x, q.y - at()[k]!.y)))).toBeLessThan(8);
+      expect(apart()).toBeGreaterThan(30);
+      for (const q of at()) expect(q.x >= -10 && q.x <= 217 && q.y >= -22 && q.y <= 183).toBe(true);
+    }
+    const empty = { x: 112, y: 100 };
+    while (at().some((p) => Math.hypot(p.x - empty.x, p.y - empty.y + 8) < 70)) d.tick();
+    d.tap(empty.x, empty.y);
+    d.tap(empty.x, empty.y);
+    expect(d.view().info!.actions).toEqual(['jump', 'jump', 'jump']);
+    d.ticks(30);
+    expect(d.view().info!.actions).toEqual(['wander', 'wander', 'wander']);
+  });
+
   it('the day-care checker shows the daycare: levels after the steps, and the egg', () => {
     const s = fresh(['DAYCARECHECKER']);
     expect(device(s).ready().view().info).toEqual({ mons: [], levels: [], egg: false });

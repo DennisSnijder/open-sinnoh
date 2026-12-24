@@ -33,6 +33,8 @@ const types = new Map(base.types);
 for (const [sourceIndex, name] of ['NORMAL', 'FIGHTING', 'FLYING', 'POISON', 'GROUND', 'ROCK', 'BUG', 'GHOST', 'STEEL', 'MYSTERY', 'FIRE', 'WATER', 'GRASS', 'ELECTRIC', 'PSYCHIC', 'ICE', 'DRAGON', 'DARK'].entries()) {
   types.set(f(`TYPE_${name}`), { ...base.types.get(f('TYPE_NORMAL'))!, id: f(`TYPE_${name}`), name, sourceIndex });
 }
+// Water's rows in the DS's order: what it is good against, bad against and good against again.
+types.set(f('TYPE_WATER'), { ...types.get(f('TYPE_WATER'))!, matchups: ([['FIRE', 20], ['WATER', 5], ['GRASS', 5], ['GROUND', 20]] as const).map(([type, multiplier]) => ({ type: f(`TYPE_${type}`), multiplier, foresight: false })) });
 const words = battleTexts(f, [...moves.values()]);
 export const registries: Registries = { ...base, species, moves, items, types, texts: new Map([...base.texts, ...words.texts.map((t) => [t.id, t] as const)]), textBanks: new Map([...base.textBanks, ...words.textBanks.map((b) => [b.id, b] as const)]) };
 export const dex = dexOf(registries);

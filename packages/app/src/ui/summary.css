@@ -48,3 +48,4 @@
 /* CONDITION (summary.ts condition): the spider graph over the page art. */
 .sum-graph-box { pointer-events: none; }
 .sum-graph-box > svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
+.summary-screen .sum-cured { background: #f82820; border-radius: 50%; }

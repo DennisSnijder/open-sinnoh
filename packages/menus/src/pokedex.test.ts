@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppModel, type GameState, type PokedexEntryView, type PokedexListView, type PokedexMap, type PokedexSearchView, type SpeciesDex } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
+import { withFieldSounds } from '../../../tests/fixtures/audio.ts';
 import { areaLayers, createApp, PAINTED } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
@@ -41,6 +42,36 @@ function openDex(state: GameState, options: Partial<typeof DEFAULT_DEVICE_OPTION
 }
 const list = (app: AppModel) => app.view() as PokedexListView;
 const entry = (app: AppModel) => app.view() as PokedexEntryView;
+
+describe('Pokédex sounds (decomp Sound_PlayEffect in applications/pokedex)', () => {
+  it('a button, a step to another row or page, the list opening and a search each have theirs; a step that goes nowhere has none', () => {
+    const regs = withFieldSounds(registries);
+    const played: number[] = [];
+    const heard = () => played.splice(0);
+    const sound = { playSe: (id: Id) => void played.push(regs.sequences.get(id)!.sourceIndex!), playCry: () => {}, sePlaying: () => false } as never;
+    const app = createApp({ app: 'start-menu' }, { registries: regs, state: fresh([DRIPLING], [MOSSLET]), log: { stub: () => {} } as never, host: { sound, options: () => DEFAULT_DEVICE_OPTIONS, setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK } });
+    tap(app, 'entry:0');
+    expect(heard().at(-1)).toBe(1669);
+    press(app, 'up');
+    expect(heard()).toEqual([]);
+    press(app, 'down');
+    expect(heard()).toEqual([1675]);
+    press(app, 'up');
+    heard();
+    press(app, 'a');
+    press(app, 'r');
+    press(app, 'down');
+    press(app, 'down');
+    expect(heard()).toEqual([1501, 1675, 1675]);
+    press(app, 'b');
+    expect(heard()).toEqual([1501, 1669]);
+    press(app, 'x');
+    press(app, 'right');
+    press(app, 'up');
+    tap(app, 'ok');
+    expect(heard()).toEqual([1501, 1501, 1535, 1669]);
+  });
+});
 
 describe('Pokédex list (decomp ov21_021D5AEC.c, pokedex_sort.c)', () => {
   it('lists the regional order up to the highest seen species, gaps as blank rows, caught marked', () => {

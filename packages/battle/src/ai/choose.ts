@@ -14,6 +14,8 @@ import type { AiBattleView, AiRng } from './view.ts';
 /** decomp AI_FLAG_TAG_STRATEGY and AI_FLAG_ROAMING_POKEMON bits. */
 const AI_FLAG_TAG_STRATEGY = 1 << 7;
 const AI_FLAG_ROAMING_POKEMON = 1 << 29;
+/** Passes over the moves before a refused pick is given up on: a tie of all four slots lasts this long once in 10^12. */
+const MAX_ASKED = 100;
 
 /** The battler the AI decides for and its trainer's `Trainer.ai` mask (0 for none). */
 export interface AiTrainer {
@@ -139,12 +141,34 @@ export function createTrainerAi(registries: Registries): TrainerAi {
 
 /** The AI over an already built dex (tests build one by hand). */
 export function trainerAiOf(dex: AiDex): TrainerAi {
-  function chooseMove(view: AiBattleView, trainer: AiTrainer, rng: AiRng): AiDecision {
-    const c: Calc = { dex, view, rng };
-    const mask = thinkingMask(view, trainer);
+  /** TrainerAI_Main. */
+  function main(c: Calc, trainer: AiTrainer): AiDecision {
+    const mask = thinkingMask(c.view, trainer);
     const defender = randomOpponent(c, trainer.battler);
     const run = new ScoreRun(c, trainer.battler, defender, 0xf, mask);
-    return view.battleType & BATTLE_TYPE.DOUBLES ? mainDoubles(c, trainer.battler, mask) : mainSingles(c, run);
+    return c.view.battleType & BATTLE_TYPE.DOUBLES ? mainDoubles(c, trainer.battler, mask) : mainSingles(c, run);
+  }
+
+  /**
+   * The move selection around TrainerAI_Main (decomp BattleControllerPlayer_CommandSelectionInput): a battler with no
+   * usable move struggles and an encored one repeats its move, both unasked. A move that cannot be used starts at
+   * score 0 but a script may raise it or tie with it; the DS then refuses it and asks the AI again, from the start, with
+   * new draws. A tie ends that way. A refused move alone at the top need not: a usable move raised past 127 wraps to 0,
+   * and any point given to the refused one then beats it on every pass. The DS has no limit and would hang there; here
+   * the first usable move goes, at a random opponent.
+   */
+  function chooseMove(view: AiBattleView, trainer: AiTrainer, rng: AiRng): AiDecision {
+    const c: Calc = { dex, view, rng };
+    const { battler } = trainer;
+    const invalid = view.invalidMoves(battler);
+    if (invalid === 0xf) return { action: { kind: 'move', slot: 0, target: battler ^ 1 }, scores: [] };
+    const { encoredMove, moves } = view.battler(battler);
+    if (encoredMove) return { action: { kind: 'move', slot: moves.indexOf(encoredMove), target: randomOpponent(c, battler) }, scores: [] };
+    for (let pass = 0; pass < MAX_ASKED; pass++) {
+      const decision = main(c, trainer);
+      if (decision.action.kind !== 'move' || !(invalid & (1 << decision.action.slot))) return decision;
+    }
+    return { action: { kind: 'move', slot: [0, 1, 2, 3].findIndex((i) => !(invalid & (1 << i))), target: randomOpponent(c, battler) }, scores: [] };
   }
 
   return {

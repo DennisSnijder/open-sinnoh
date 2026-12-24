@@ -340,7 +340,7 @@ until app storage
 +0 assert state party.length 1
 +1 press b
 +1 release b
-+1 tap yes
++1 tap no
 until app none
 # back at the storage menu: B; then SWITCH OFF (the fourth entry) on "Which PC should be accessed?"
 +40 press b

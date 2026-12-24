@@ -20,6 +20,7 @@ import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, dpadDirection, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings, type Direction } from './phone.ts';
 import { applyUpdate, canInstall, promptInstall, requestPersistence, storageLine, storageStatus, updateWaiting, type StorageStatus } from './platform.ts';
 import { saveImportMessage } from './save-errors.ts';
+import { updateRoms } from './update-roms.ts';
 import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
@@ -442,7 +443,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     },
     phone: { get: () => phone, set: setPhone, touch: coarse.matches, haptics: hapticsSupported(), wakeLock: wakeLockSupported() },
     install: { available: canInstall, run: promptInstall },
-    update: { waiting: updateWaiting, apply: applyUpdate },
+    update: { waiting: updateWaiting, roms: updateRoms, apply: applyUpdate },
   });
 
   // In-game UI: draws the open menu app (run by the game) and the Pokétch; taps go into the same input frame.

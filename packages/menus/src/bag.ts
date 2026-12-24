@@ -4,16 +4,19 @@
  *   MakeItemActionsMenu does; USE runs the item's check (the host's canUseItemFunc, its refusal printed
  *   here), then its use: party items and TMs/HMs open the party, Repel starts its steps, the Coin Case
  *   shows the coins, the Bicycle closes the bag and mounts or dismounts on the field; the rest are logged stubs.
+ *   SELECT picks the item under the cursor up to move it within its pocket (not in the sorted ones).
  * - `give`: the party's ITEM → GIVE picks an item.
+ * Every pocket keeps its cursor while the game runs (decomp BagCursor), whichever of these bags it was left in.
  * The battle bag (`bag-select`) is battle.ts.
  */
 import type { Button, Id } from '@opensinnoh/core';
-import { itemCount, type BagView, type Item } from '@opensinnoh/contracts';
-import { facingSoil, FIELD_USE, fieldUseOf, isHmItem, isRegistered, itemRecord, toggleRegistered, tossItem, totalAccessories, totalBackdrops, totalSeals, useRepel } from '@opensinnoh/services';
+import { itemCount, newGameRecord, type BagView, type Item } from '@opensinnoh/contracts';
+import { battlePoints, facingSoil, FIELD_USE, fieldUseOf, isHmItem, isRegistered, itemRecord, moveInPocket, playFlute, toggleRegistered, tossItem, totalAccessories, totalBackdrops, totalSeals, useRepel } from '@opensinnoh/services';
+import { berryTagScreen, hasBerryTag } from './berry-tag.ts';
 import { poffinCaseScreen } from './poffin-case.ts';
 import { checkMailScreen, mailText } from './mail.ts';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { menuSe, seCue, type MenuContext } from './context.ts';
+import { cued, Dialog } from './dialog.ts';
 import { partyScreen } from './party.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
 import type { MenuKey } from './strings.ts';
@@ -31,6 +34,9 @@ export type BagMode =
   /** 0.31.0: the cooking's berry (decomp BAG_MODE_POFFIN_SINGLEPLAYER): A opens CONFIRM / CANCEL, CONFIRM picks the berry. */
   | { kind: 'poffin'; done: (item: Id | null) => Step };
 
+/** SEQ_SE_DP_PC_LOGIN: a TM or HM boots up. */
+const SE_BOOT = 1549;
+
 interface Entry {
   label: string;
   run: () => Step;
@@ -39,12 +45,17 @@ interface Entry {
 export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   const t = ctx.text;
   const dialog = new Dialog(t.t('bagYes'), t.t('bagNo'), (n) => menuSe(ctx, n));
-  let cursor = 0;
+  // The cooking has cursors of its own (poffin_berry_selection BagCursor_New).
+  const cursors: Record<string, number> = mode.kind === 'poffin' ? {} : ctx.memory.pocketCursors;
+  const cursor = () => Math.min(cursors[pocketIds[pocket]!] ?? 0, rows().length);
+  const setCursor = (row: number) => void (cursors[pocketIds[pocket]!] = row);
   let rustle = 0;
   const rowCursor = (next: number) => {
-    if (next !== cursor) { menuSe(ctx, 1740 + rustle); rustle = (rustle + 1) % 3; }
-    cursor = next;
+    if (next !== cursor()) { menuSe(ctx, 1740 + rustle); rustle = (rustle + 1) % 3; }
+    setCursor(next);
   };
+  /** The row being moved (SELECT); the cursor is then the row it goes before. */
+  let moving: number | null = null;
   let menu: { entries: Entry[]; cursor: number } | null = null;
   let toss: { item: Id; count: number; max: number } | null = null;
   const pocketIds = t.pocketIds;
@@ -52,24 +63,22 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   const onePocket = mode.kind === 'pick' ? mode.pocket : mode.kind === 'poffin' ? 'berries' : null;
   const only = onePocket ? pocketIds.indexOf(onePocket) : -1;
   if (onePocket && only < 0) throw new Error(`bag: no pocket ${onePocket}`);
-  let pocket = mode.kind === 'field' ? ctx.memory.bagPocket : Math.max(0, only);
+  let pocket = onePocket ? only : ctx.memory.bagPocket;
   const setPocket = (p: number) => {
     if (onePocket) return;
     const next = (p + pocketCount) % pocketCount;
     if (next === pocket) return;
     menuSe(ctx, 1738);
     pocket = next;
-    if (mode.kind === 'field') ctx.memory.bagPocket = pocket;
-    cursor = 0;
+    ctx.memory.bagPocket = pocket;
     menu = null;
   };
   const item = (id: Id): Item => itemRecord(ctx.registries, id);
   const rows = (): { item: Id; count: number }[] => {
     return ctx.state.bag[pocketIds[pocket]!] ?? [];
   };
-  const clampCursor = () => {
-    if (cursor > rows().length) cursor = rows().length;
-  };
+  /** A TM or HM's row has its move beside its number (decomp LoadTMHMMoveName). */
+  const rowLabel = (rec: Item) => (rec.tm ? `${rec.name} ${ctx.registries.moves.get(rec.tm)!.name}` : rec.name);
   const say = (key: MenuKey, slots: string[], then: () => Step = () => undefined) => dialog.say(t.pages(key, ...slots), then);
   const cancel = (): Step => {
     menuSe(ctx, 1500);
@@ -83,6 +92,8 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     // MakeItemActionsMenu: the Bicycle reads WALK while cycling (ITEM_ACTION_WALK runs the same USE).
     const walk = rec.fieldUse === FIELD_USE.bicycle && ctx.state.playerState === 'cycle';
     // MakeItemActionsMenu: a berry while facing empty soil reads PLANT (BerryPatch_IsEmpty) and plants it on the field.
+    // MakeItemActionsMenu: a berry's CHECK TAG comes first.
+    if (rec.pocket === 'berries' && hasBerryTag(ctx, id)) out.push({ label: t.t('bagCheckTag'), run: checkTag });
     const plant = rec.pocket === 'berries' && facingSoil(ctx.registries, ctx.state)?.patch.stage === 'none';
     if (plant) out.push({ label: t.t('bagPlant'), run: () => ((menu = null), ctx.host.useFieldItem(id), { close: { app: 'start-menu' } }) });
     // MakeItemActionsMenu: the Poffin Case reads OPEN (ITEM_ACTION_OPEN).
@@ -91,13 +102,17 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     else if (fieldUseOf(ctx.registries, id) === 'mail') out.push({ label: mailText(ctx.registries).message('Bag_Text_Check'), run: () => use(id) });
     else if (fieldUseOf(ctx.registries, id) !== null) out.push({ label: t.t(walk ? 'bagWalk' : 'bagUse'), run: () => use(id) });
     if (!rec.preventToss) {
-      out.push({ label: t.t('bagGive'), run: () => ((menu = null), { push: partyScreen(ctx, { kind: 'give', item: id }, () => (clampCursor(), 'pop')) }) });
+      out.push({ label: t.t('bagGive'), run: () => ((menu = null), { push: partyScreen(ctx, { kind: 'give', item: id }, () => 'pop') }) });
       if (rec.pocket !== 'tmhms') out.push({ label: t.t('bagToss'), run: () => startToss(id) });
     }
     // With the item wheel (OpenSinnoh option) REGISTER adds to the wheel; otherwise the DS's one registered item.
     const wheel = ctx.host.options().itemWheel === 0;
     if (rec.canRegister) out.push({ label: t.t(isRegistered(ctx.state, id, wheel) ? 'bagDeselect' : 'bagRegister'), run: () => void ((menu = null), toggleRegistered(ctx.state, ctx.registries, id, wheel)) });
     return out;
+  };
+  const checkTag = (): Step => {
+    menu = null;
+    return { push: berryTagScreen(ctx, rows().map((r) => r.item), cursor(), setCursor) };
   };
   /** BagContext_FormatErrorMessage: why a field item cannot be used here. */
   const ERROR_TEXT = { dismount: 'bagCannotDismount', partner: 'bagCannotUseWithPartner', fish: 'bagCannotFish', generic: 'bagCantDoThat' } as const;
@@ -122,27 +137,40 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
         return say('bagSealCase', [String(totalSeals(ctx.state.sealCase))]);
       case 'poffin-case':
         // UsePoffinCaseFromMenu: the Poffin Case app over the bag.
-        return { push: poffinCaseScreen(ctx, () => (clampCursor(), 'pop')) };
+        return { push: poffinCaseScreen(ctx, () => 'pop') };
       case 'mail':
         return { push: checkMailScreen(ctx, id) };
       case 'party':
-        return { push: partyScreen(ctx, { kind: 'use', item: id }, () => (clampCursor(), 'pop')) };
+        return { push: partyScreen(ctx, { kind: 'use', item: id }, () => 'pop') };
       case 'tm': {
         const move = ctx.registries.moves.get(item(id).tm!)!.name;
-        const boot = t.pages(isHmItem(ctx.registries, id) ? 'bagBootedHm' : 'bagBootedTm');
-        return dialog.confirm([...boot, ...t.pages('bagTmContained', move)], (yes) => (yes ? { push: partyScreen(ctx, { kind: 'teach', item: id }, () => (clampCursor(), 'pop')) } : undefined));
+        const boot = cued(t.pages(isHmItem(ctx.registries, id) ? 'bagBootedHm' : 'bagBootedTm'), seCue(ctx, SE_BOOT));
+        return dialog.confirm([...boot, ...t.pages('bagTmContained', move)], (yes) => (yes ? { push: partyScreen(ctx, { kind: 'teach', item: id }, () => 'pop') } : undefined));
       }
       case 'repel':
         if (!useRepel(ctx.state, ctx.registries, id)) return say('bagRepelLingers', []);
         menuSe(ctx, 1536);
-        clampCursor();
         return say('bagUsedRepel', [ctx.state.names.player, item(id).name]);
+      case 'flute': {
+        // UseItemInBag: it plays nothing, and the effect lasts until the next zone (GameState.flute).
+        const flute = playFlute(ctx.state, id);
+        return say(flute === 'black' ? 'bagUsedBlackFlute' : 'bagUsedWhiteFlute', [ctx.state.names.player, item(id).name]);
+      }
+      case 'points':
+        // BagContext_FormatUsageMessage (the Point Card).
+        return say('bagPointCard', [String(battlePoints(ctx.state))]);
+      case 'wireless':
+        // Their screens show friends and battles of the wireless play: refused, not silent.
+        ctx.log.stub(`menus:item-use:${id}`, `${id} needs wireless play`);
+        return say('bagCantDoThat', [ctx.state.names.player]);
       case 'stub':
       case null:
         ctx.log.stub(`menus:item-use:${id}`, `using ${id} from the bag is not implemented yet (field use ${item(id).fieldUse})`);
         return;
     }
   };
+  /** BufferPocketSlotItemNamePlural: more than one by its plural. */
+  const itemNames = (id: Id, count: number) => (count > 1 ? t.text(item(id).plural) : item(id).name);
   const startToss = (id: Id): Step => {
     menu = null;
     const have = itemCount(ctx.state, id);
@@ -151,15 +179,30 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     return;
   };
   const askToss = (id: Id, count: number): Step =>
-    dialog.confirm(t.pages('bagTossOk', item(id).name, String(count)), (yes) => {
+    dialog.confirm(t.pages('bagTossOk', itemNames(id, count), String(count)), (yes) => {
       if (!yes) return;
       tossItem(ctx.state, id, count);
-      clampCursor();
-      return say('bagThrewAway', [item(id).name, String(count)]);
+      return say('bagThrewAway', [itemNames(id, count), String(count)]);
     });
 
+  // --- moving an item within its pocket (StartMovingItem … StopMovingItem) ---
+  const canMove = (): boolean => mode.kind === 'field' && !newGameRecord(ctx.registries).pockets[pocket]!.sorted && cursor() < rows().length;
+  const startMove = () => {
+    if (!canMove()) return;
+    menuSe(ctx, 1500);
+    moving = cursor();
+  };
+  /** Puts the moved item before row `before`; null leaves it where it was. The cursor stays on the row it pointed at. */
+  const endMove = (before: number | null) => {
+    menuSe(ctx, 1500);
+    const from = moving!;
+    if (before !== null) setCursor(moveInPocket(ctx.state, pocketIds[pocket]!, from, before));
+    else if (cursor() > from) setCursor(cursor() - 1);
+    moving = null;
+  };
+
   const select = (row: number): Step => {
-    cursor = row;
+    setCursor(row);
     const r = rows()[row];
     if (!r) return cancel();
     menuSe(ctx, 1500);
@@ -174,9 +217,9 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
       case 'pick':
         return mode.done(r.item);
       case 'poffin': {
-        // MakeItemActionsMenu (BAG_MODE_POFFIN_SINGLEPLAYER): CONFIRM, CHECK TAG (the berry tag app: not built), CANCEL.
+        // MakeItemActionsMenu (BAG_MODE_POFFIN_SINGLEPLAYER): CONFIRM, CHECK TAG, CANCEL.
         const pick = mode.done;
-        menu = { entries: [{ label: t.t('bagConfirm'), run: () => ((menu = null), pick(r.item)) }, { label: t.t('bagCancel'), run: () => void (menu = null) }], cursor: 0 };
+        menu = { entries: [{ label: t.t('bagConfirm'), run: () => ((menu = null), pick(r.item)) }, { label: t.t('bagCheckTag'), run: checkTag }, { label: t.t('bagCancel'), run: () => void (menu = null) }], cursor: 0 };
         return;
       }
     }
@@ -185,10 +228,13 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   const pocketLabels = (): string[] => (onePocket ? [t.pocket(onePocket)] : pocketIds.map((p) => t.pocket(p)));
 
   return {
+    tick() {
+      dialog.tick();
+    },
     view(): BagView {
       const keyPocket = pocketIds[pocket] === 'key_items';
-      const list = rows().map(({ item: id, count }) => ({ item: id, label: item(id).name, count: keyPocket ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0) }));
-      const selected = list[cursor];
+      const list = rows().map(({ item: id, count }) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0) }));
+      const selected = list[moving ?? cursor()];
       return {
         app: 'bag',
         mode: mode.kind,
@@ -198,12 +244,14 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
         pocket: onePocket ? 0 : pocket,
         rows: list,
         cancel: t.t(mode.kind === 'field' || mode.kind === 'pick' || mode.kind === 'poffin' ? 'bagCloseBag' : 'bagCancel'),
-        cursor,
+        cursor: cursor(),
         description: selected ? t.text(item(selected.item).description) : t.t('bagCloseDescription'),
         menu: menu ? { entries: menu.entries.map((e) => ({ label: e.label })), cursor: menu.cursor } : null,
-        message: dialog.message() ?? (toss ? { text: t.t('bagTossHowMany', item(toss.item).name), waiting: false } : null),
+        message: dialog.message() ?? (toss ? { text: t.t('bagTossHowMany', item(toss.item).name), waiting: false } : moving !== null ? { text: t.t('bagMoveWhere', item(rows()[moving]!.item).name), waiting: false } : null),
         quantity: toss ? { count: t.t('bagTossCount', String(toss.count).padStart(3, '0')) } : null,
         yesNo: dialog.yesNo(),
+        canMove: canMove(),
+        ...(moving !== null ? { moving } : {}),
         ...(mode.kind === 'poffin' ? { poffins: { label: t.t('bagPoffinCount'), value: t.t('bagPoffinCountNum', String(ctx.state.poffins.length)) } } : {}),
       };
     },
@@ -215,14 +263,29 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
         if ('tap' in i) {
           const m = /^qty:([+-])(1|10)$/.exec(i.tap);
           if (m) quantity(stepCount(q.count, q.max, m[2] === '1' ? (m[1] === '+' ? 'up' : 'down') : m[1] === '+' ? 'right' : 'left'));
-          else if (i.tap === 'ok') return ((toss = null), askToss(q.item, q.count));
-          else if (i.tap === 'back') toss = null;
+          else if (i.tap === 'ok') return (menuSe(ctx, 1500), (toss = null), askToss(q.item, q.count));
+          else if (i.tap === 'back') { menuSe(ctx, 1500); toss = null; }
           return;
         }
         const b = i.button;
         if (b === 'up' || b === 'down' || b === 'left' || b === 'right') quantity(stepCount(q.count, q.max, b));
-        else if (b === 'a') return ((toss = null), askToss(q.item, q.count));
-        else if (b === 'b') toss = null;
+        else if (b === 'a') return (menuSe(ctx, 1500), (toss = null), askToss(q.item, q.count));
+        else if (b === 'b') { menuSe(ctx, 1500); toss = null; }
+        return;
+      }
+      if (moving !== null) {
+        if ('tap' in i) {
+          // The tapped row's place: past the item's own, that is after the row.
+          const n = tapIndex(i.tap, 'row');
+          if (n !== null && n >= 0 && n < rows().length) endMove(n > moving ? n + 1 : n);
+          else if (i.tap === 'move') endMove(cursor());
+          else if (i.tap === 'cancel' || i.tap === 'back') endMove(null);
+          return;
+        }
+        const b = i.button;
+        if (b === 'up' || b === 'down') rowCursor(moveCursor(cursor(), rows().length + 1, 1, b));
+        else if (b === 'a' || b === 'select') endMove(cursor());
+        else if (b === 'b') endMove(null);
         return;
       }
       if (menu) {
@@ -246,6 +309,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
       if ('tap' in i) {
         if (i.tap === 'cancel' || i.tap === 'back') return cancel();
         if (i.tap === 'prev' || i.tap === 'next') return void setPocket(pocket + (i.tap === 'prev' ? -1 : 1));
+        if (i.tap === 'move') return void startMove();
         const p = tapIndex(i.tap, 'pocket');
         if (p !== null && p >= 0 && p < pocketCount && !onePocket) return void setPocket(p);
         const n = tapIndex(i.tap, 'row');
@@ -255,8 +319,9 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
       // D-pad left/right and the shoulders switch pockets (decomp DoDPadPocketSwitch).
       if (b === 'left' || b === 'l') setPocket(pocket - 1);
       else if (b === 'right' || b === 'r') setPocket(pocket + 1);
-      else if (b === 'up' || b === 'down') rowCursor(moveCursor(cursor, rows().length + 1, 1, b));
-      else if (b === 'a') return select(cursor);
+      else if (b === 'up' || b === 'down') rowCursor(moveCursor(cursor(), rows().length + 1, 1, b));
+      else if (b === 'select') startMove();
+      else if (b === 'a') return select(cursor());
       else if (b === 'b') return cancel();
       return;
     },

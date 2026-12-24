@@ -41,13 +41,25 @@ function trimBattleSim(): Plugin {
   };
 }
 
+/** The importers' versions by kind of import (packages/app/src/import-kind.ts), read from the sources: Node cannot load the engine's packages here. */
+function importerVersions(): Record<string, string> {
+  const read = (file: string, name: string) => {
+    const m = new RegExp(`export const ${name} = '([^']+)'`).exec(readFileSync(join(import.meta.dirname, file), 'utf8'));
+    if (!m) throw new Error(`${file} has no ${name}`);
+    return m[1]!;
+  };
+  const app = 'packages/app/src/importer.ts';
+  return { platinum: read(app, 'IMPORTER_VERSION'), heartgold: read(app, 'HEARTGOLD_VERSION'), addon: read('packages/importer/src/hgss/followers.ts', 'HGSS_VERSION') };
+}
+
 /**
  * Writes the build's file list into the built `sw.js` (public/sw.js has a placeholder): the service worker caches
  * all of it at install, so the game starts offline after one visit. The id is a hash of the names and contents,
  * so a changed build is a changed service worker, which the browser then installs as an update. Source maps, the
  * store screenshots and the link card (og-image.png, for link previews) stay out. The demo's files, in the builds that
  * have it (tools/demo-pack.ts; production's `demo` is null), are listed apart, as `demo`: the worker caches them the
- * first time the demo is played, not for every visitor.
+ * first time the demo is played, not for every visitor. The importers' versions go in too, so a waiting build can tell
+ * the running one that it will ask for the ROM again (packages/app/src/update-roms.ts).
  */
 function precache(): Plugin {
   let outDir = '';
@@ -78,7 +90,7 @@ function precache(): Plugin {
         for (const f of [...shell, ...demoFiles]) hash.update(f).update(readFileSync(join(outDir, f)));
         const urls = shell.map((f) => (f === 'index.html' ? '/' : `/${f}`));
         const demo = demoRoots.size ? { root: `/${[...demoRoots][0]}/`, urls: demoFiles.map((f) => `/${f}`) } : null;
-        const build = JSON.stringify({ id: hash.digest('hex').slice(0, 16), urls, demo });
+        const build = JSON.stringify({ id: hash.digest('hex').slice(0, 16), urls, demo, importers: importerVersions() });
         const sw = readFileSync(swPath, 'utf8');
         if (!sw.includes('/*__BUILD__*/ null')) throw new Error('sw.js has no /*__BUILD__*/ placeholder to fill');
         writeFileSync(swPath, sw.replace('/*__BUILD__*/ null', () => build));

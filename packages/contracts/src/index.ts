@@ -30,5 +30,5 @@ export * from './level-rules.ts';
 export * from './anim-script.ts';
 export * from './easy-chat.ts';
 
-export const CONTRACTS_VERSION = '0.69.4';
+export const CONTRACTS_VERSION = '0.70.1';
 

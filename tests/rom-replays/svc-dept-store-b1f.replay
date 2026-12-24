@@ -1,6 +1,6 @@
 # svc-dept-store-b1f: Veilstone Department Store B1F (decomp scripts_veilstone_store_b1f.s). The berry
 # vendor (specialty 19, VEILSTONE_B1F) in her booth, across its counter from the east; one berry. Then the
-# Lava Cookie vendor: the money window (ShowMoney 20, 2), one cookie for 200 (RECORD_MONEY_SPENT counts it;
+# Lava Cookie vendor: the money window (ShowMoney 20, 2), one cookie for 200 (RECORD_MONEY_SPENT counts it, on the berry's 20;
 # UpdateMoneyDisplay), and the window closes (HideMoney). tests/integration/services.rom.test.ts checks the
 # stock list and the money window at the screenshot beats.
 set money 20000
@@ -111,7 +111,7 @@ advance text
 +1 release a
 until message
 +0 screenshot lava-cookie-paid
-+0 assert state records.counts["35"] 200
++0 assert state records.counts["35"] 220
 +0 assert state bag.medicine [{"item":"platinum:ITEM_LAVA_COOKIE","count":1}]
 +0 assert state money 19780
 +0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 2

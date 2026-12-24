@@ -151,7 +151,7 @@ export function billboardMaterial(map: THREE.Texture): { material: THREE.SpriteM
 /**
  * A reflection's sprite material: its fragments take the depth of the plane at world y = `groundY.value` (where the
  * ray through the fragment meets that plane), just under the ground the character stands on. The opaque ground and
- * whatever stands on it hide the reflection; a water bed under that plane never does (renderer.ts REFLECTS).
+ * whatever stands on it hide the reflection; a water bed under that plane never does (actors.ts REFLECTS).
  */
 export function reflectionMaterial(map: THREE.Texture): { material: THREE.SpriteMaterial; groundY: { value: number } } {
   const groundY = { value: 0 };

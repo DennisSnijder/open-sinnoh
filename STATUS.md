@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.69.4, importer `platinum-118`, HeartGold importer `heartgold-9`, HeartGold asset pack `hgss-8` (1.1.0).
+Versions: contracts 0.70.1, importer `platinum-118`, HeartGold importer `heartgold-10`, HeartGold asset pack `hgss-8` (1.1.0).
 
 ## Works
 

@@ -11,7 +11,7 @@ import type { SoundSystem } from '@opensinnoh/game';
 import { createOakIntro, createRowanIntro } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
 import { drawApp, type DrawContext } from '../ui/apps.ts';
-import { Art } from '../ui/art.ts';
+import { Art, runOn } from '../ui/art.ts';
 import { wireTyping } from '../ui/index.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import { SetupFlow, SetupScreen, type SetupDeps } from './setup.ts';
@@ -119,21 +119,8 @@ export class TitleFlow {
     this.root.replaceChildren(root);
     const backdrop = root.dataset.backdrop;
     if (backdrop)
-      void this.art.edgeColors(backdrop).then(({ top, bottom, left, right }) => {
-        if (!root.isConnected) return;
-        const y0 = root.offsetTop;
-        const k = root.offsetHeight / left.length;
-        const bands = (side: (string | null)[]) => {
-          const stops = [`${top} 0 ${y0}px`];
-          for (let y = 0, start = 0; y < side.length; y++) {
-            if (y + 1 < side.length && side[y + 1] === side[y]) continue;
-            stops.push(`${side[y] ?? (y < side.length / 2 ? top : bottom)} ${y0 + start * k}px ${y0 + (y + 1) * k}px`);
-            start = y + 1;
-          }
-          stops.push(`${bottom} ${y0 + root.offsetHeight}px 100%`);
-          return `linear-gradient(${stops.join(', ')})`;
-        };
-        this.root.style.background = `${bands(left)} left / 50% 100% no-repeat, ${bands(right)} right / 50% 100% no-repeat`;
+      void this.art.edgeColors(backdrop).then((colors) => {
+        if (root.isConnected) this.root.style.background = runOn(colors, root.offsetTop, root.offsetHeight);
       });
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
     if (typing) wireTyping(typing, { tap: (id) => this.deps.tap(id), pulse: (b) => this.deps.pulse(b) });

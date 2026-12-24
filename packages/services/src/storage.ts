@@ -3,14 +3,23 @@
  * and the party, held items, box names and wallpapers. Headless: the storage menu model calls these. The
  * party never has gaps (a Pokémon leaving it closes the gap, as Party_RemovePokemonBySlotIndex does).
  */
-import { PARTY_SIZE, type Id, type Pokemon } from '@opensinnoh/core';
-import { BOX_SIZE, DEFAULT_WALLPAPERS, EXTRA_WALLPAPERS, giveItem, type GameState, type Registries } from '@opensinnoh/contracts';
+import { PARTY_SIZE, recalc, type Id, type Pokemon } from '@opensinnoh/core';
+import { BOX_SIZE, DEFAULT_WALLPAPERS, EXTRA_WALLPAPERS, dexOf, giveItem, takeItem, type GameState, type Registries } from '@opensinnoh/contracts';
 import { boxHeldItemChanged, setShayminForm, SHAYMIN_SKY, isSpecies, SPECIES } from './forms.ts';
 import { isMail } from './mail.ts';
 
 /** Decomp BoxPokemon_SetShayminForm(…, SHAYMIN_FORM_LAND) on every store into a box. */
 function storedInBox(registries: Registries, mon: Pokemon): void {
   if (mon.form === SHAYMIN_SKY && isSpecies(registries, mon, SPECIES.shaymin)) setShayminForm(registries, mon, 0);
+}
+
+/** Decomp Pokemon_FromBoxPokemon: a boxed Pokémon has no HP or status, so it joins the party with full HP, none, and stats of its level and EVs. */
+function outOfBox(registries: Registries, mon: Pokemon): Pokemon {
+  mon.status = 'none';
+  mon.hp = 0;
+  mon.stats.hp = 0;
+  recalc(dexOf(registries), mon);
+  return mon;
 }
 
 export type MonPlace = { area: 'box'; box: number; slot: number } | { area: 'party'; slot: number };
@@ -25,7 +34,7 @@ export function monAt(state: GameState, at: MonPlace): Pokemon | null {
   return box.slots[at.slot] ?? null;
 }
 
-/** Puts `mon` at `at`; into a box, a Sky Forme Shaymin turns back to Land (decomp PCBoxes_TryStoreBoxMonAt). */
+/** Puts `mon` at `at`; into a box, a Sky Forme Shaymin turns back to Land (decomp PCBoxes_TryStoreBoxMonAt); into the party it always comes from a box. */
 function setAt(state: GameState, registries: Registries, at: MonPlace, mon: Pokemon | null): void {
   if (at.area === 'box') {
     if (mon) storedInBox(registries, mon);
@@ -33,6 +42,7 @@ function setAt(state: GameState, registries: Registries, at: MonPlace, mon: Poke
     return;
   }
   if (mon) {
+    outOfBox(registries, mon);
     if (at.slot < state.party.length) state.party[at.slot] = mon;
     else if (state.party.length < PARTY_SIZE) state.party.push(mon);
     else throw new Error('storage: the party is full');
@@ -70,12 +80,12 @@ function boxRefusal(registries: Registries, mon: Pokemon): 'mail' | 'capsule' | 
 }
 
 /** WITHDRAW: the box Pokémon joins the end of the party. */
-export function withdraw(state: GameState, box: number, slot: number): StorageRefusal | null {
+export function withdraw(state: GameState, registries: Registries, box: number, slot: number): StorageRefusal | null {
   const mon = monAt(state, { area: 'box', box, slot });
   if (!mon) throw new Error(`storage: box ${box} slot ${slot} is empty`);
   if (state.party.length >= PARTY_SIZE) return 'party-full';
   state.boxes[box]!.slots[slot] = null;
-  state.party.push(mon);
+  state.party.push(outOfBox(registries, mon));
   return null;
 }
 
@@ -115,7 +125,7 @@ export function moveMon(state: GameState, registries: Registries, from: MonPlace
     if (kept) return kept;
     // The party loses `mon` and gains `other` (if any).
     const stays = state.party.filter((m, i) => i !== from.slot);
-    if (!(other && canBattle(other)) && !stays.some(canBattle)) return 'last-mon';
+    if (!(other && !other.isEgg) && !stays.some(canBattle)) return 'last-mon';
   }
   if (from.area === 'box' && to.area === 'party' && !other && state.party.length >= PARTY_SIZE) return 'party-full';
   if (from.area === 'box' && to.area === 'party' && other) {
@@ -208,6 +218,12 @@ export function giveItemTo(state: GameState, registries: Registries, at: MonPlac
   mon.heldItem = item;
   boxHeldItemChanged(registries, mon);
   return held;
+}
+
+/** Decomp BoxAppMan_GiveItemFromBagAction: one of the bag's items to a Pokémon that holds none. */
+export function giveFromBag(state: GameState, registries: Registries, at: MonPlace, item: Id): void {
+  if (!takeItem(state, item, 1)) throw new Error(`storage: the bag has no ${item}`);
+  if (giveItemTo(state, registries, at, item) !== null) throw new Error(`storage: ${JSON.stringify(at)} already holds an item`);
 }
 
 /** MOVE ITEMS: puts the item in hand into the bag; false when the bag has no room. */

@@ -380,7 +380,7 @@ until app storage
 +0 assert state party.length 1
 +1 press b
 +1 release b
-+1 tap yes
++1 tap no
 until app none
 # back at the storage menu: B; then SWITCH OFF (the fourth entry) on "Which PC should be accessed?"
 +40 press b
@@ -471,7 +471,7 @@ until app start-menu
 +1 tap pocket:3
 +1 tap row:4
 +1 tap menu:0
-+1 press a
++90 press a
 +1 release a
 +1 press a
 +1 release a
@@ -489,13 +489,13 @@ until app start-menu
 +1 tap move:1
 +1 tap move:1
 +1 assert state party[0].moves ["platinum:MOVE_ROCK_SMASH","platinum:MOVE_GRASS_KNOT","platinum:MOVE_BRINE","platinum:MOVE_CUT"]
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
 +1 assert app bag
 +1 press b
