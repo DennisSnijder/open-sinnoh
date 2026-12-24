@@ -214,6 +214,34 @@ test('the automatic quality step eases a slow Cinematic, says so, keeps the choi
   expect(errors).toEqual([]);
 });
 
+test('the quality step on the DS look draws the field at half the sharpness, and 30 fps is fast enough for it', async () => {
+  test.setTimeout(240_000);
+  const ratio = () => page.evaluate(() => window.openSinnohApp!.renderScale().pixelRatio);
+  const frames = (ms: number, n: number) =>
+    page.evaluate(
+      ([ms, n]) => {
+        for (let i = 0; i < n!; i++) window.openSinnohApp!.qualityFrame(ms!);
+      },
+      [ms, n],
+    );
+  await page.evaluate(() => {
+    localStorage.setItem('lantern-nds:visual-style', 'ds');
+    localStorage.removeItem('lantern-nds:auto-quality');
+  });
+  await launch(() => moveTo('platinum:MAP_HEADER_ROUTE_201', 118, 853));
+  const sharp = await ratio();
+  await frames(33, 360);
+  await page.waitForTimeout(200);
+  expect(await ratio(), 'a browser capped at 30 fps is left alone').toBe(sharp);
+  await frames(45, 240);
+  await expect.poll(ratio, { message: 'the step is tried', timeout: 10_000 }).toBeLessThan(sharp);
+  await frames(30, 150);
+  await expect(page.locator('.ui-toast')).toContainText(appStrings().game.visualsEased);
+  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:auto-quality'))).toBe('eased');
+  await page.evaluate(() => localStorage.setItem('lantern-nds:auto-quality', 'off'));
+  expect(errors).toEqual([]);
+});
+
 test('the windowed battle draws its field once, and again after a resize and when it ends', async () => {
   test.setTimeout(300_000);
   await launch(async () => {
