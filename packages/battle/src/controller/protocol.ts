@@ -188,6 +188,8 @@ export class ProtocolPlayback {
   private readonly charged = new WeakMap<Pokemon, Id>();
   /** The battler whose charged move ends with the lines being told: it comes back from where Fly or Dig took it. */
   private landing: Side | null = null;
+  /** The battler that used Healing Wish or Lunar Dance, until the wish comes true for the one after it. */
+  private wish: Side | null = null;
   /** The battlers Magnet Rise holds up: a Ground move that does nothing to one says so. */
   private readonly magnetRise = new Set<number>();
   /** A multi-hit move: its animation plays again before each later hit (decomp LoopMultiHit). */
@@ -218,7 +220,7 @@ export class ProtocolPlayback {
       const from = parts.find((x) => x.startsWith('[from]'))?.slice(7).trim();
       if (cmd === '-ability' || from?.startsWith('ability: ')) this.showAbility(parts, cmd === '-ability' ? b : from!.slice(9));
       if (ENDS.has(cmd) && this.landing) yield* this.land(this.landing);
-      if (cmd === 'turn') this.lastMove = null;
+      if (cmd === 'turn') this.lastMove = this.wish = null;
       if (QUIET.has(cmd)) continue;
       // Intimidate cuts each foe in turn, each with its own message (decomp subscript_intimidate): it lasts over the
       // run of -unboost lines that follows it.
@@ -232,6 +234,7 @@ export class ProtocolPlayback {
           if (b === 'OpenSinnoh Pass') break;
           this.updatePowerMul(a, b);
           const user = this.sideOf(a);
+          if (['healingwish', 'lunardance'].includes(this.lastMove!.move)) this.wish = user;
           if (this.charged.has(user.mon)) this.landing = user;
           yield* this.host.print(this.text.moveUsed(this.host.data.packMove(b), this.host.who(user), user.view.name));
           const at = i;
@@ -584,6 +587,7 @@ export class ProtocolPlayback {
       return;
     }
     if (WISHES[from] || from === 'move: Wish') {
+      if (WISHES[from]) this.wish = null;
       if (WISHES[from]) yield* this.say(this.text.get(WISHES[from]));
       else yield* say('PokemonsWishCameTrue', [parts.find((x) => x.startsWith('[wisher] '))!.slice(9)]);
       yield* this.host.animateCommon('restore_hp', target);
@@ -682,6 +686,11 @@ export class ProtocolPlayback {
     delete target.view.mosaic;
     yield* this.say(this.text.get('PokemonTransformed', [target.view.name], this.host.who(target)));
     if (target.substitute) yield* this.host.swapDoll(target, true);
+  }
+
+  /** A replacement for `side` comes in by its Healing Wish or Lunar Dance, whose own script sends it out. */
+  wished(side: Side): boolean {
+    return this.wish === side;
   }
 
   /** Back from where nothing could hit it, once its move is over or was lost (decomp subscript_vanish_off), behind its substitute again. */

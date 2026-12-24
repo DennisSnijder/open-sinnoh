@@ -137,14 +137,14 @@ class Scene {
     this.g.restore();
   }
 
-  /** A Pokémon's front picture (80×80) centred at (x, y). */
-  mon(d: DrawContext, m: HallOfFameSprite, x: number, y: number, alpha = 1): void {
+  /** A Pokémon's front picture (80×80), the first or second of its two, centred at (x, y). */
+  mon(d: DrawContext, m: HallOfFameSprite, x: number, y: number, alpha = 1, picture: 0 | 1 = 0): void {
     const form = d.registries.pokemonSprites.get(m.species)?.forms[m.form] ?? d.registries.pokemonSprites.get(m.species)?.forms[0];
     const face = form && ((m.female && form.frontFemale) || form.front);
     const img = form ? this.image(m.shiny ? form.shinyAtlas : form.atlas) : null;
     if (!img || !face) return;
     this.g.globalAlpha = alpha;
-    this.g.drawImage(img, 0, face.y, 80, 80, Math.round(x - 40), Math.round(y - 40 + face.yOffset), 80, 80);
+    this.g.drawImage(img, picture * 80, face.y, 80, 80, Math.round(x - 40), Math.round(y - 40 + face.yOffset), 80, 80);
     this.g.globalAlpha = 1;
   }
 
@@ -202,7 +202,7 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
       g.drawImage(img, l, t, r - l, b - t, l, t, r - l, b - t);
     };
     if (v.member?.frame) clip(v.member.frame.x, v.member.frame.y, v.member.frame.x + 96, v.member.frame.y + 128, 'hall_of_fame/background');
-    if (v.member) s.mon(d, v.member.mon, v.member.x, 96);
+    if (v.member) s.mon(d, v.member.mon, v.member.x, 96, 1, v.member.picture);
     if (v.group) {
       const f = v.group.frame;
       clip(f.left, f.top, f.right + 1, f.top + 144, 'hall_of_fame/group');

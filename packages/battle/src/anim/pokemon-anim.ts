@@ -1,8 +1,9 @@
 /**
  * What a Pokémon's picture does when it enters (decomp pokemon_anim.c and pokemon_sprite.c TickPokemonSpriteAnim): it
  * steps through its two frames by the species' own table while a script (`BattleAnimData.pokemonAnims`) moves, stretches,
- * turns and tints the whole of it. Headless, a tick a game frame (30 Hz); the battle, the evolution scene, the summary and
- * the Pokédex all play the same thing on the DS, so any of them can hold a player and draw its `view`.
+ * turns and tints the whole of it. Headless, a tick a game frame (30 Hz); the battle, the evolution, the hatching, the
+ * capsule editor's Test and the summary all play the same thing on the DS, so any of them can hold a player and draw its
+ * `view`.
  */
 import type { PokemonEntranceView, PokemonSpriteAnim } from '@opensinnoh/contracts';
 import { cosIdx, idiv, sinIdx, u16 } from './fx.ts';
@@ -354,7 +355,7 @@ export class PokemonAnimPlayer {
 
   /**
    * `anim`: the species' front or back animation. `scripts`: `BattleAnimData.pokemonAnims`. `flip`: the picture is drawn
-   * mirrored (as the Pokédex and a summary may), so it moves the other way. The view is the first frame's from the start.
+   * mirrored (as the summary does), so it moves the other way. The view is the first frame's from the start.
    */
   constructor(
     private readonly anim: PokemonSpriteAnim,

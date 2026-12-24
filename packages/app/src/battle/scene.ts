@@ -314,6 +314,7 @@ export class BattleScene {
       bg?.[view.time] ?? null,
       sheet(terrain?.enemy[view.time]),
       sheet(terrain?.player[view.time]),
+      ...(view.opening?.textures ?? []).map(sheet),
       ...['enemy', view.kind === 'safari' ? 'safari' : view.topology === 'single' ? 'player_singles' : 'player_doubles', 'parts', 'digits'].map((n) => sheet(this.ns(`ui2d/battle/healthbox/${n}`))),
       sheet(this.ns(messageFrame(this.deps.frame()))),
       ...(view.transition ? cutInSheets(view.transition.cutIn) : []).map((n) => sheet(this.ns(n))),
@@ -413,31 +414,37 @@ export class BattleScene {
     }
     this.battlers = view.battlers;
     this.drawBackdrop(view);
-    this.drawPlatforms(view);
+    // Until the flash lifts both sides wait outside the DS's screen: a wider or taller view does not show them there.
+    const waiting = view.opening?.amount === 16;
+    if (!waiting) this.drawPlatforms(view);
     // BG2's picture under the 3D layer (its priority equal: the 3D layer wins), over the backdrop.
     if (view.anim?.bgMon && !view.anim.bgMon.front) this.drawBgMon(view.anim.bgMon);
     // Trainers: a lone one at its side's solo spot; two enemy trainers and every trainer of a 2vs2 at their battlers'
     // spots (decomp BattleDisplay_InitTaskSetTrainerEncounter), the back slot drawn first.
     const spots = trainerSpots(view.topology);
-    if (view.enemyTrainer2) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2));
-    if (view.enemyTrainer) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy));
+    if (view.enemyTrainer2 && !waiting) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2));
+    if (view.enemyTrainer && !waiting) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy));
+    // The terrain's flash, under the Pokémon.
+    if (view.opening) this.layer('source-over', css555(view.opening.color), view.opening.white ? capFlash(view.opening.amount / 16) : view.opening.amount / 16);
+    const battlers = waiting ? [] : view.battlers;
     const bob = (b: BattlerView) => (this.calm.matches ? 0 : actorBob(view, b.battler));
     // Giratina in the Distortion World has no shadow (decomp BATTLE_STATUS_GIRATINA).
-    if (!view.anim?.hideShadows && !view.terrain?.endsWith(':TERRAIN_GIRATINA')) for (const b of view.battlers) if (b.side === 'enemy') this.drawShadow(b, battlerTransform(view.anim, b.battler));
-    for (const b of drawOrder('enemy', view.battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler));
-    if (view.trainer) this.shifted(spots.player.x, spots.player.y, () => this.drawTrainer(view.trainer!, spots.player));
-    if (view.partnerTrainer) this.shifted(spots.partner.x, spots.partner.y, () => this.drawTrainer(view.partnerTrainer!, spots.partner));
-    for (const b of drawOrder('player', view.battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler), undefined, -bob(b));
+    if (!view.anim?.hideShadows && !view.terrain?.endsWith(':TERRAIN_GIRATINA')) for (const b of battlers) if (b.side === 'enemy') this.drawShadow(b, battlerTransform(view.anim, b.battler));
+    for (const b of drawOrder('enemy', battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler));
+    if (view.trainer && !waiting) this.shifted(spots.player.x, spots.player.y, () => this.drawTrainer(view.trainer!, spots.player));
+    if (view.partnerTrainer && !waiting) this.shifted(spots.partner.x, spots.partner.y, () => this.drawTrainer(view.partnerTrainer!, spots.partner));
+    for (const b of drawOrder('player', battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler), undefined, -bob(b));
     if (view.anim?.bgMon?.front) this.drawBgMon(view.anim.bgMon);
-    // The send-out effect's particles (a capsule's seals or the ball's burst), like an animation's.
+    // The terrain's particles as the scene opens; the send-out effect's (a capsule's seals or the ball's burst), like an animation's.
     // Kept to the scene: seals at the capsule's rim reach past its bottom edge, where the phone layout has no frame.
-    if (view.sendOut) {
+    const loose = [...(view.opening?.particles ?? []), ...(view.sendOut ?? [])];
+    if (loose.length) {
       ctx.save();
       ctx.beginPath();
       if (!this.stage) ctx.rect(this.origin.x, this.origin.y, SCENE.width * this.scale, SCENE.height * this.scale);
       else ctx.rect(0, 0, canvas.width, this.stage.deck.y);
       ctx.clip();
-      this.particles.draw(ctx, view.sendOut, this.origin, this.scale, (x, y) => this.shift(x, y));
+      this.particles.draw(ctx, loose, this.origin, this.scale, (x, y) => this.shift(x, y));
       ctx.restore();
     }
     if (view.anim) {

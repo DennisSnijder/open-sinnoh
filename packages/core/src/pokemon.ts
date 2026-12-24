@@ -68,6 +68,8 @@ export interface SpeciesStats {
   /** Ability 1 and 2; with two, PID bit 0 picks. */
   abilities: [Id | null, Id | null];
   safariFleeRate: number;
+  /** Its pictures are never drawn mirrored (decomp SPECIES_DATA_FLIP_SPRITE); absent, a screen may turn it round. */
+  flipSprite?: true;
   /** Level-up moves in learn order. */
   learnset: LearnsetEntry[];
   /** TM/HM items this species can learn from. */

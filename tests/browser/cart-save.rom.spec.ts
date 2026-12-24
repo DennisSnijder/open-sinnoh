@@ -8,7 +8,7 @@ import { blankFlash, dsv, midGame, otherGame } from '../fixtures/cart-save.ts';
 import { romSha1 } from '../rom.ts';
 import { fastTitle } from './intro.ts';
 import { resetRomDevice, romContext } from './rom-context.ts';
-import { hasSave } from './save.ts';
+import { hasSave, sheetIn } from './save.ts';
 import { appStrings } from './words.ts';
 
 test.skip(!process.env.OPENSINNOH_NDS_ROM, 'OPENSINNOH_NDS_ROM is not set');
@@ -62,6 +62,7 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
   for (const [code, bytes] of refused) {
     await pick(page, 'platinum.sav', bytes);
     await expect(sheet.locator('.options-sheet-text'), code).toHaveText(S.cartSave.refused[code]);
+    await sheetIn(page);
     await sheet.locator('.options-sheet-action').click();
     await expect(sheet).toHaveCount(0);
   }
@@ -87,6 +88,7 @@ test('a cartridge save is shown, asked about and continued; a file that cannot b
 
   // Taken, then the question every import asks, which opens on NO.
   await pick(page, 'platinum.dsv', dsv(writer.file()));
+  await sheetIn(page);
   await sheet.locator('.options-sheet-action').click();
   await expect(board(page).locator('.options-question [role="alertdialog"]')).toContainText(S.game.replaceSaved);
   await board(page).locator('[data-tap="settings:answer:yes"]').click();

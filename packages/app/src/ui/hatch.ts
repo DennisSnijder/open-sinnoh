@@ -11,6 +11,7 @@ import { capFlash } from '@opensinnoh/render/flash';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { el } from './core.ts';
 import { layoutScene, MESSAGE, place, sceneContext } from './evolution.ts';
+import { drawFront } from './front-picture.ts';
 import { S } from '../strings/index.ts';
 
 const W = 256;
@@ -77,7 +78,7 @@ async function paint(d: DrawContext, v: HatchView, canvas: HTMLCanvasElement): P
   }
   if (v.showMon) {
     const face = form && ((v.mon.female && form.frontFemale) || form.front);
-    if (monImg && face) g.drawImage(monImg, 0, face.y, 80, 80, W / 2 - 40, H / 2 - 40 + face.yOffset, 80, 80);
+    if (monImg && face) drawFront(g, monImg, face.y, { x: W / 2, y: H / 2 + face.yOffset, k: 1 }, { entrance: v.mon.entrance });
     else {
       g.fillStyle = '#d06048';
       g.fillRect(W / 2 - 24, H / 2 - 24, 48, 48);

@@ -54,6 +54,7 @@ import { PartyGauges } from './controller/party-gauges.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
 import { SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
+import { SCENE_BACK, TerrainFlash } from './controller/terrain-flash.ts';
 import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
 import { chooseCutIn, cutInTicks } from './cut-in.ts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
@@ -80,7 +81,8 @@ const SHOWN_BEHIND_DOLL = /^(weather_|escape_item$)/;
 const HIDES_SHADOWS = new Set(['damage_magma_storm', 'damage_whirlpool']);
 const HIDES_HEALTHBOXES = /^(weather_|damage_(nightmare|leech_seed|wrap|fire_spin|clamp|sand_tomb|magma_storm|whirlpool)$)/;
 const FADE_IN = 8;
-const SLIDE_IN = 24;
+/** Both sides slide in, 8 px a frame, once the terrain's flash has gone white. */
+const SLIDE_IN = 34;
 const HEALTHBOX_SLIDE = 160;
 const HEALTHBOX_STEP = 48;
 const FADE_OUT = 12;
@@ -256,6 +258,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   // View state.
   private transition: BattleView['transition'];
   private platforms = { enemyDx: 0, playerDx: 0 };
+  /** The flash the scene opens with, until it is over. */
+  private terrainFlash: TerrainFlash | null;
   private playerTrainer: BattleView['trainer'];
   private enemyTrainer: BattleView['enemyTrainer'] = null;
   /** The second enemy trainer's front sprite (two enemy trainers) and the AI partner's back sprite (a 2vs2). */
@@ -503,6 +507,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.initialFieldLog = log.slice(0, last + 1).filter((l) => l.startsWith('|-weather|') || l.startsWith('|-fieldstart|'));
     this.logPos = last + 1;
 
+    this.terrainFlash = TerrainFlash.of(deps, setup, (n) => this.engineSe(n));
     this.ai = this.trainers.some((t) => t) ? createTrainerAi(reg) : null;
     this.memory = createAiMemory(this.battleType, this.trainers.map((t) => (t ? t.items.map((i) => this.item(i).sourceIndex ?? 0) : [])));
 
@@ -631,6 +636,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     this.script.next();
     this.sendOuts.tick();
+    if (this.terrainFlash && !this.transition && !this.terrainFlash.tick()) this.terrainFlash = null;
     this.gauges.tick();
     this.entrances.tick();
     this.cries = this.cries.filter((c) => {
@@ -876,6 +882,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
       anim: this.anim ? this.anim.view() : null,
       ...this.sendOuts.view(),
+      ...(this.terrainFlash ? { opening: this.terrainFlash.view() } : {}),
       ...this.gauges.view(),
       ...(this.levelUp ? { levelUp: this.levelUp } : {}),
     };
@@ -1038,13 +1045,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const foes = this.foes();
     if (!this.trainer) for (const f of foes) Object.assign(f.view, { visible: true, tint: WILD_SHADE });
     if (this.setup.giratina) yield* this.giratinaEntrance();
-    else for (let t = 0; t <= SLIDE_IN; t++) {
-      const k = 1 - t / SLIDE_IN;
-      this.platforms = { enemyDx: Math.round(-272 * k), playerDx: Math.round(272 * k) };
+    else for (let t = 0; t < SCENE_BACK + SLIDE_IN; t++) {
+      this.slide(t);
       if (this.trainer) this.enemyTrainer = trainerClass ? { class: trainerClass, dx: this.platforms.enemyDx } : null;
       else for (const f of foes) f.view.dx = this.platforms.enemyDx;
       if (secondClass) this.enemyTrainer2 = { class: secondClass, dx: this.platforms.enemyDx };
-      if (this.playerTrainer) this.playerTrainer.dx = this.platforms.playerDx;
       if (this.partnerTrainer) this.partnerTrainer.dx = this.platforms.playerDx;
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;
@@ -1114,8 +1119,15 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     yield* this.hold();
   }
 
-  /** A replacement is announced (subscript_switch_pokemon, _replace_fainted): the side's Poké Balls come in, its line prints, they go. */
+  /**
+   * A replacement is announced (subscript_switch_pokemon, _replace_fainted): the side's Poké Balls come in, its line prints,
+   * they go. After Healing Wish and Lunar Dance only the line (subscript_healing_wish, _lunar_dance).
+   */
   private *announce(side: Side, message: string): Tick {
+    if (this.protocol.wished(side)) {
+      yield* this.print(message);
+      return;
+    }
     this.gauges.show(side.id, 'switch');
     yield* this.gauges.rest();
     yield* this.print(message);
@@ -1123,16 +1135,21 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     yield* this.gauges.rest();
   }
 
-  /** Task_SetGiratinaEncounter: hold 28 frames, then enter vertically from 136 px above. */
+  /** The platforms and the player's trainer `t` ticks into the slide (Task_SetTrainerEncounter: hold 28 frames, then 8 px each). */
+  private slide(t: number): void {
+    const left = 272 - 8 * Math.max(0, t + 1 - SCENE_BACK);
+    this.platforms = { enemyDx: 0 - left, playerDx: left };
+    if (this.playerTrainer) this.playerTrainer.dx = left;
+  }
+
+  /** Task_SetGiratinaEncounter: as the slide, but from 136 px above. */
   private *giratinaEntrance(): Tick {
     const foe = this.enemy.view;
     foe.dx = 0;
     foe.dy = -136;
-    for (let t = 0; t < 62; t++) {
-      const travel = Math.max(0, t - 27);
-      this.platforms = { enemyDx: Math.min(0, -272 + travel * 8), playerDx: Math.max(0, 272 - t * 8) };
-      if (this.playerTrainer) this.playerTrainer.dx = this.platforms.playerDx;
-      foe.dy = Math.min(0, -136 + travel * 4);
+    for (let t = 0; t < SCENE_BACK + SLIDE_IN; t++) {
+      this.slide(t);
+      foe.dy = this.platforms.enemyDx / 2;
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;
     }
@@ -1992,7 +2009,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const picks: string[] = [];
       if (this.isPlayer(bs[0]!) && this.format !== 'doubles') {
         // The player picks the replacement for a fainted Pokémon ("Use next Pokémon?", the party).
-        const slot = yield* this.replacement(!this.activeSim(this.teams[0]!).hp);
+        const slot = yield* this.replacement(!this.activeSim(this.teams[0]!).hp && !this.protocol.wished(this.player));
         if (slot === null) return;
         picks.push(`switch ${this.simIndex(0, slot)}`);
       } else if (this.isPlayer(bs[0]!)) {
@@ -2034,7 +2051,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           const slot = this.ai!.chooseSwitchIn(this.aiView(), b, this.aiRng);
           const next = team.sims[slot];
           if (!next || next.hp <= 0 || next.isActive || picked.includes(next)) throw new Error(`battle: the trainer AI sent out battler ${b}'s party slot ${slot}, which cannot come in`);
-          if (b === 1 && !this.activeSim(team).hp && this.sim.p1.requestState !== 'switch') yield* this.shiftOffer(team.party[slot]!);
+          if (b === 1 && !this.activeSim(team).hp && !this.protocol.wished(this.enemy) && this.sim.p1.requestState !== 'switch') yield* this.shiftOffer(team.party[slot]!);
           this.memory.switchedSlot[b] = slot;
           picked.push(next);
           picks.push(`switch ${this.simIndex(b, slot)}`);

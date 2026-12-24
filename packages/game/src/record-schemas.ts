@@ -500,6 +500,7 @@ const speciesStatsFields = {
   eggGroups: tuple(id, id),
   abilities: tuple(nullable(ref('abilities')), nullable(ref('abilities'))),
   safariFleeRate: int(0, 255),
+  flipSprite: opt(lit(true)),
   learnset: arr(obj({ level: int(0, 100), move: ref('moves') })),
   tms: arr(ref('items')),
   tutorMoves: opt(arr(ref('moves'))),

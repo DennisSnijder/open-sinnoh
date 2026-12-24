@@ -18,6 +18,7 @@ import { evolve, isShiny, monGender, movesAtLevel, PARTY_SIZE, setMoveSlot, shed
 import { addToGameRecord, incrementTrainerScore } from '@opensinnoh/services';
 import { TEXT_SPEED, TextPrinter, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import type { MenuContext } from './context.ts';
+import { FrontAnim } from './front-anim.ts';
 import { monName } from './party.ts';
 import { ParticleSystem } from './particles.ts';
 import type { Screen, Step } from './stack.ts';
@@ -50,7 +51,7 @@ const PARTICLE_ORIGIN: [number, number, number] = [0, (8 * 172) / 4096, 0];
 const FULL = 256;
 
 type Fade = { cur: number; end: number; wait: number; waitStep: number; color: 'black' | 'white'; box: boolean; active: boolean };
-type SpriteState = { species: Id; scale: number; level: number; step: number; target: number; delay: number; counter: number; color: 'black' | 'white'; fading: boolean; anim: number | null };
+type SpriteState = { species: Id; scale: number; level: number; step: number; target: number; delay: number; counter: number; color: 'black' | 'white'; fading: boolean; anim: FrontAnim | null };
 
 /** Decomp enum EvolutionState, the states this port uses. */
 type State =
@@ -152,8 +153,6 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
   let printer: TextPrinter | null = null;
   let yesNo: (AppYesNo & { question: 'forget' | 'give-up'; then: (yes: boolean) => void }) | null = null;
   let summaryResult: number | null | undefined;
-  /** The cry waiting for its delay (Sound_PlayDelayedPokemonCry), in ticks. */
-  let cry: { species: Id; frames: number } | null = null;
   let pendingMoves: Id[] = [];
   let move: Id | null = null;
   let moveSlot = 0;
@@ -191,19 +190,12 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
     else s.step += s.step > s.target ? -1 : 1;
   };
 
-  // --- the Pokémon's front animation (PokemonSprite_InitAnim: the record's frames, in ticks) ---
-  const frontAnim = (species: Id) => reg.pokemonSprites.get(species)?.front ?? null;
-  const animFrames = (species: Id) => {
-    const a = frontAnim(species);
-    return a ? a.frames.reduce((n, f) => n + f.ticks, 0) : 0;
-  };
+  // --- the Pokémon's front animation and its cry (PokemonSprite_LoadAnim, PokemonSprite_InitAnim) ---
   const startAnim = (i: 0 | 1) => {
-    sprites[i].anim = 0;
-    const a = frontAnim(sprites[i].species);
-    cry = { species: sprites[i].species, frames: a?.cryDelay ?? 0 };
+    sprites[i].anim = new FrontAnim(ctx, { species: sprites[i].species, form: mon.form });
   };
-  const animDone = (i: 0 | 1) => sprites[i].anim === null || sprites[i].anim! >= animFrames(sprites[i].species);
-  const cryBusy = () => cry !== null || (sound?.cryPlaying() ?? false);
+  /** The cry is over, HasAnimCompleted and not IsAnimActive. */
+  const animOver = (i: 0 | 1) => !sprites[i].anim!.crying && sprites[i].anim!.done;
 
   // --- text (Evolution_PrintString, Evolution_TextPrinterCallback) ---
   const callback = (param: number): boolean => {
@@ -311,7 +303,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
         }
         break;
       case 'wait-evolving':
-        if (!printing() && !cryBusy() && animDone(0)) {
+        if (!printing() && animOver(0)) {
           const id = sound && seq(SEQ.shinka);
           if (id) sound.playBgm(id);
           delay = 20;
@@ -374,7 +366,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
         }
         break;
       case 'set-values':
-        if (!cryBusy() && animDone(1)) {
+        if (animOver(1)) {
           evolve(dex, mon, req.target);
           // Pokemon_BuildSpriteTemplate keeps a form only where the species has one (Burmy's cloak, Shellos' sea).
           const pictures = reg.pokemonSprites.get(req.target);
@@ -563,7 +555,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
         }
         break;
       case 'stopped':
-        if (!cryBusy() && animDone(0)) {
+        if (animOver(0)) {
           print('HuhPokemonStoppedEvolving', oldName);
           delay = 20;
           state = 'fade-stopped';
@@ -595,12 +587,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
   const after = () => {
     for (const i of [0, 1] as const) {
       spriteFadeFrame(sprites[i]);
-      const s = sprites[i];
-      if (s.anim !== null) s.anim++;
-    }
-    if (cry && --cry.frames <= 0) {
-      sound?.playCry(cry.species, mon.form);
-      cry = null;
+      sprites[i].anim?.tick();
     }
     particles.update();
     fadeFrame();
@@ -613,25 +600,12 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
 
   const spriteView = (i: 0 | 1): EvolutionSpriteView => {
     const s = sprites[i];
-    const a = frontAnim(s.species);
-    let frame = 0;
-    let dx = 0;
-    let dy = 0;
-    if (a && s.anim !== null) {
-      let t = s.anim;
-      for (const f of a.frames) {
-        if (t < f.ticks) {
-          ({ frame, dx, dy } = f);
-          break;
-        }
-        t -= f.ticks;
-      }
-    }
+    const entrance = s.anim?.view;
     const gender = (species: Id) => {
       const probe: Pokemon = { ...mon, species };
       return monGender(dex, probe) === 'female';
     };
-    return { species: s.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female: gender(s.species), frame, dx, dy, scale: i === 1 && hidden1 ? 0 : s.scale, fade: { level: s.level, color: s.color } };
+    return { species: s.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female: gender(s.species), ...(entrance ? { entrance } : {}), scale: i === 1 && hidden1 ? 0 : s.scale, fade: { level: s.level, color: s.color } };
   };
 
   /** One DS loop: Evolution_Main, then the print task twice (main.c runs printTaskMgr before and after its first vblank), then the rest. */

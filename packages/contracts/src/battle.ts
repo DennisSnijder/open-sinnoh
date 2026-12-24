@@ -482,6 +482,13 @@ export interface BattleView {
    */
   sendOut?: AnimParticle[];
   /**
+   * 0.71.0. The flash of the terrain as the scene opens (decomp SysTask_SetupUI), from the battle's start until it is over:
+   * `color` (BGR555) over the backdrop, the platforms and the opposing trainers at `amount` (0–16), the Pokémon over it, and
+   * the terrain's `particles`, drawn like `sendOut`. `white`: it goes through white ("Reduce flashing" caps it), not a
+   * cave's black. `textures`: the sheets of the particles to come. Absent without the ROM's scenes.
+   */
+  opening?: { color: number; amount: number; white: boolean; particles: AnimParticle[]; textures: Id[] };
+  /**
    * 0.70.0. The window after "X grew to Lv. N!" (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*), open until a button closes it:
    * the six stats' names with what each gained, then, after a first button, with its new total. `mon`: a Pokémon that
    * is not in battle shows its icon, and its name and level (two lines, `{color n}` for the gender's sign), too. Absent otherwise.
