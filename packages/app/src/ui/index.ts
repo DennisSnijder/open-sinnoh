@@ -119,7 +119,7 @@ export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | '
   input.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const dir = TYPING_KEYS[e.key];
-    if (e.key === 'Backspace') deps.tap('del');
+    if (e.key === 'Backspace') deps.tap('erase');
     else if (e.key === 'Enter') deps.tap('ok');
     else if (dir) deps.pulse(dir);
     else return;

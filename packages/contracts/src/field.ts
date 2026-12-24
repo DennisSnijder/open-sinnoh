@@ -399,10 +399,11 @@ export type SignpostKind = 'map' | 'arrow' | 'landmark' | 'scrolling';
 export interface ScriptView {
   /**
    * The message box. `signpost` marks a signpost box: its kind and how far (DS px, 0–48) it is still
-   * scrolled below its resting place (it slides in and out 16 px per tick). `font: 'unown'` (0.41.0) prints it with
+   * scrolled below its resting place (it slides in and out 16 px per tick), and (0.74.0) the `picture` a map or arrow sign has:
+   * its cell in `ui2d/signpost/<kind>_pictures`. `font: 'unown'` (0.41.0) prints it with
    * `NewGame.unownFont`.
    */
-  message: { text: string; waitingForInput: boolean; signpost?: { kind: SignpostKind; offset: number }; font?: 'unown' } | null;
+  message: { text: string; waitingForInput: boolean; signpost?: { kind: SignpostKind; offset: number; picture?: number }; font?: 'unown' } | null;
   /** The YES/NO box: its labels (the base pack's `MenuEntries_Text_Yes`/`_No`, decomp Menu_MakeYesNoChoice) and the cursor. */
   yesNo: { yes: string; no: string; cursor: 0 | 1 } | null;
   /** Scripted multichoice / list menu (VM-owned box over the field). */

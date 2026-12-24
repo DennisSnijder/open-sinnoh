@@ -59,7 +59,10 @@ until app naming 600
 +1 tap page:1
 +1 tap key:0:4
 +0 screenshot keyboard
-# B deletes the "e"; then typed text
+# The touch hid the cursor: the first B shows it, the next deletes the "e"; then typed text
++1 press b
++1 release b
++0 assert state app.text "ACe"
 +1 press b
 +1 release b
 +1 tap type:ey

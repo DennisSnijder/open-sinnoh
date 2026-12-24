@@ -384,7 +384,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`obj_partner_poke`); ours is drawn only, so on a HeartGold game's profile (`ScriptGame.partnerObject`) those do
   nothing, as on the DS without a follower; `hg_cmd_729` (is the follower out) answers no.
 - **The trainer path's HeartGold ops** (J1): `trainer_battle`, `encounter_music` and `party_check_for_double` run
-  Platinum's handlers; `direction_signpost`, `wait_signpost` and `trainer_tips` draw Platinum's signpost; the Ecruteak
+  Platinum's handlers; `direction_signpost`, `wait_signpost` and `trainer_tips` draw Platinum's signpost, its board without a picture (the operand names one of HeartGold's own); the Ecruteak
   gym's candle ops do nothing outside its gym; `load_phone_dat` answers that no trainer is a phone contact (the
   Pokégear's phone is not part of Johto in Platinum), so no trainer asks for the player's number and there are no phone
   rematches.
@@ -799,6 +799,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the page, or under it on a phone; SELECT switches them too. As on the DS the moves are words only after the Hall of Fame, and a group
   without words shows as "???". Two differences: a chosen word moves the cursor on to the next blank, and every language's
   greeting is offered (the DS unlocks the foreign ones by meeting players).
+- **Easy Chat's and the naming keyboard's moves play over the new view** (app `transition.ts`): the slides and fades have the
+  DS's lengths, but the model has already changed and takes input, where Easy Chat on the DS waits for each to end. So
+  "Is this your answer?" and the chosen word show at once, not after the fades. With reduced motion there are none.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
@@ -903,10 +906,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the error window). A refusal to send a Pokémon in stays on the party. In the field an Egg cannot be picked for an
   item (SEQ_SE_DP_CUSTOM06), and an item's message closes without a sound.
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
-  field on fine-pointer devices.
+  field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
+  there it is shown from the start.
 - **The Pokédex, Pokétch, Town Map and others are headless models** with ROM art. The Pokétch runs next
   to the field and keeps the decomp's saved data (the memo is lost on app change, as on the DS); its
   timers count game ticks so replays are exact.
+- **Field signs are the ROM's boards** (`OverlayFrames.signs`), a town's or route's picture named by the sign object's own
+  data. The trainer tips' blue board (the palette's fourth row) is not imported, so theirs is still the drawn one.
 - **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
   panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
   zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where

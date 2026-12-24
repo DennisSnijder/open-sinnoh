@@ -10,6 +10,7 @@ import { stop, type DrawContext } from './apps.ts';
 import { at, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.ts';
 import { el } from './core.ts';
 import { playing } from './sprites.ts';
+import { ghost, type Move, Moves, play, TICK } from './transition.ts';
 import { S } from '../strings/index.ts';
 
 /** The entry box of naming/bg (its interior) and what goes in it. */
@@ -65,23 +66,34 @@ export function naming(outer: DrawContext, v: NamingView): HTMLElement {
   input.dataset.typing = '';
   screen.append(entry, input);
 
+  const on = (i: number) => !v.cursorHidden && v.cursor.row === -1 && v.cursor.col === i;
   const home = (i: number, node: HTMLElement) => {
     const [bx, bw] = PAGE_ROW.buttons[i]!;
     return at(node, bx, PAGE_ROW.y, bw, PAGE_ROW.height);
   };
-  v.pages.forEach((p, i) => screen.append(home(i, stop(d, `page:${i}`, [d.text(p, i === v.page ? 'light' : 'ink')], `naming-page${i === v.page ? ' on' : ''}`, v.cursor.row === -1 && v.cursor.col === i))));
+  v.pages.forEach((p, i) => screen.append(home(i, stop(d, `page:${i}`, [d.text(p, i === v.page ? 'light' : 'ink')], `naming-page${i === v.page ? ' on' : ''}`, on(i)))));
   screen.append(
-    home(3, stop(d, 'del', [d.text(v.back)], 'naming-back', v.cursor.row === -1 && v.cursor.col === 3)),
-    home(4, stop(d, 'ok', [d.text(v.ok, 'light')], 'naming-ok', v.cursor.row === -1 && v.cursor.col === 4)),
+    home(3, stop(d, 'del', [d.text(v.back)], 'naming-back', on(3))),
+    home(4, stop(d, 'ok', [d.text(v.ok, 'light')], 'naming-ok', on(4))),
   );
 
-  const keys = at(el('div', `naming-keys page-${v.page}`), PANEL.x, PANEL.y, DS_WIDTH - PANEL.x, PANEL.height);
+  const panel = keyPanel(d, v);
   // The backdrop's colours are the screen's as seen, the keys over the stripes (the panel's last row is clear, so
   // the stripes are the bottom edge); its split is the panel's top.
-  if (d.art.picture(keys, `naming/keys_${v.page}`) && screen.dataset.backdrop) {
+  if (panel.classList.contains('rom-picture') && screen.dataset.backdrop) {
     screen.dataset.backdrop = `naming/bg naming/keys_${v.page}@${PANEL.y}`;
-    keys.dataset.backdropSplit = '';
+    panel.dataset.backdropSplit = '';
   }
+  screen.append(panel);
+  const move = moves.next(screen, v);
+  if (move) slidePanels(d, screen, panel, move, v);
+  return screen;
+}
+
+/** The current page's panel at its place, its keys on it. */
+function keyPanel(d: DrawContext, v: NamingView): HTMLElement {
+  const panel = at(el('div', `naming-keys page-${v.page}`), PANEL.x, PANEL.y, DS_WIDTH - PANEL.x, PANEL.height);
+  d.art.picture(panel, `naming/keys_${v.page}`);
   const ink = d.art.sheet(`naming/keys_${v.page}`)?.textColors?.[0];
   const glyph = (c: string) => {
     const g = d.text(c, ink ? [ink.fg, ink.shadow] : 'ink', 'px naming-glyph');
@@ -91,11 +103,30 @@ export function naming(outer: DrawContext, v: NamingView): HTMLElement {
   };
   v.keys.forEach((row, r) =>
     row.forEach((c, k) => {
-      const key = at(stop(d, `key:${r}:${k}`, c === ' ' ? [] : [glyph(c)], `naming-key${c === ' ' ? ' space' : ''}`, v.cursor.row === r && v.cursor.col === k), PANEL.keysX + k * PANEL.keyW, PANEL.keysY + r * PANEL.keyH, PANEL.keyW, PANEL.keyH);
+      const key = at(stop(d, `key:${r}:${k}`, c === ' ' ? [] : [glyph(c)], `naming-key${c === ' ' ? ' space' : ''}`, !v.cursorHidden && v.cursor.row === r && v.cursor.col === k), PANEL.keysX + k * PANEL.keyW, PANEL.keysY + r * PANEL.keyH, PANEL.keyW, PANEL.keyH);
       key.setAttribute('aria-label', c === ' ' ? S.aria.space : c);
-      keys.append(key);
+      panel.append(key);
     }),
   );
-  screen.append(keys);
-  return screen;
+  return panel;
+}
+
+/**
+ * The page change (NamingScreen_ChangeChars): two ticks to set up, then the new panel comes in from the left at 24 px a
+ * tick while the old one drops behind it at 10. Both are pictures: the new page's keys and the cursor are at their
+ * places from the start.
+ */
+const SLIDE = { wait: 2, in: { from: -249, ticks: 249 / 24 }, out: { to: 116, ticks: 12 } };
+const SLIDE_MS = (SLIDE.wait + SLIDE.out.ticks) * TICK;
+const moves = new Moves<NamingView, 'page'>((from, to) => (from.page !== to.page ? ['page', SLIDE_MS] : null));
+
+function slidePanels(d: DrawContext, screen: HTMLElement, panel: HTMLElement, move: Move<NamingView, 'page'>, v: NamingView): void {
+  const px = (n: number) => `${n * d.unit}px`;
+  const [old, next] = [move.from, v].map((view) => at(ghost(move, keyPanel(d, view), SLIDE_MS), PANEL.x, 0)) as [HTMLElement, HTMLElement];
+  play(move, old, [{ transform: 'none' }, { transform: `translateY(${px(SLIDE.out.to)})` }], SLIDE.wait * TICK, SLIDE.out.ticks * TICK);
+  play(move, next, [{ transform: `translateX(${px(SLIDE.in.from)})` }, { transform: 'none' }], SLIDE.wait * TICK, SLIDE.in.ticks * TICK);
+  const slide = at(el('div', 'naming-slide', old, next), 0, PANEL.y, DS_WIDTH, PANEL.height);
+  panel.before(slide);
+  panel.classList.add('arriving');
+  setTimeout(() => (slide.remove(), panel.classList.remove('arriving')), move.end - performance.now());
 }

@@ -126,11 +126,12 @@ export interface Thread {
 export type Result = 'continue' | 'yield';
 export type Handler = (t: Thread, c: Context, args: Arg[]) => Result;
 
-/** Signpost window (decomp overlay005/signpost.c): its kind, Y offset below rest (0–48) and pending command. */
+/** Signpost window (decomp overlay005/signpost.c): its kind, Y offset below rest (0–48), pending command and picture. */
 interface Signpost {
   kind: SignpostKind;
   offset: number;
   command: number;
+  picture?: number;
 }
 /** Decomp SIGNPOST_CMD_*. */
 export const SIGNPOST_CMD = { none: 0, draw: 1, scrollOut: 2, scrollIn: 3, remove: 4 } as const;
@@ -391,7 +392,7 @@ export class Runner implements ScriptRunner {
     const m = this.ui.message;
     const sp = this.ui.signpost;
     return {
-      message: m ? { text: m.printer.text(), waitingForInput: m.printer.waiting || this.ui.buttonWait, ...(sp ? { signpost: { kind: sp.kind, offset: sp.offset } } : {}), ...(m.font ? { font: m.font } : {}) } : null,
+      message: m ? { text: m.printer.text(), waitingForInput: m.printer.waiting || this.ui.buttonWait, ...(sp ? { signpost: { kind: sp.kind, offset: sp.offset, ...(sp.picture !== undefined ? { picture: sp.picture } : {}) } } : {}), ...(m.font ? { font: m.font } : {}) } : null,
       yesNo: this.ui.yesNo ? { ...this.yesNoLabels(), cursor: this.ui.yesNo.cursor } : null,
       menu: this.ui.menu?.shown ? this.ui.menu.view() : null,
       ...(this.ui.floorWindow ? { floorWindow: this.ui.floorWindow.view } : {}),
@@ -427,10 +428,10 @@ export class Runner implements ScriptRunner {
   }
 
   /** Opens a signpost window (decomp Signpost_SetTypeAndNARCMemberIdx + SIGNPOST_CMD_DRAW: drawn 48 px low). */
-  openSignpost(type: number): void {
+  openSignpost(type: number, picture?: number): void {
     const kind = SIGNPOST_KINDS[type];
     if (!kind) throw new Error(`bad signpost type ${type}`);
-    this.ui.signpost = { kind, offset: SIGNPOST_HIDDEN, command: SIGNPOST_CMD.none };
+    this.ui.signpost = { kind, offset: SIGNPOST_HIDDEN, command: SIGNPOST_CMD.none, ...(picture !== undefined && (kind === 'map' || kind === 'arrow') ? { picture } : {}) };
   }
 
   /**
@@ -968,7 +969,9 @@ export class Runner implements ScriptRunner {
       },
       wait_for_signpost_done: (_t, c) => (!this.ui.signpost || this.ui.signpost.command === SIGNPOST_CMD.none ? 'continue' : this.pause(c, () => !this.ui.signpost || this.ui.signpost.command === SIGNPOST_CMD.none)),
       draw_signpost_instant_message: (t, _c, a) => {
-        this.openSignpost(this.int(a[1]));
+        // The picture is the operand's or, at 0, the talked-to sign's own data. HeartGold's signs name pictures of its own (no operand here).
+        const picture = a[2] === undefined ? undefined : this.int(a[2]) || this.registries.zones.get(t.zone)?.events.objects.find((o) => o.localId === t.lastTalked)?.data[0];
+        this.openSignpost(this.int(a[1]), picture);
         this.showMessage(t, this.ref(a[0], 'text'), TEXT_SPEED.instant);
         return 'yield';
       },
