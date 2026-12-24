@@ -577,6 +577,15 @@ describe('bag USE of field items (decomp ItemActionFunc_Use)', () => {
 
 describe('PC boxes (storage)', () => {
   const view = (app: AppModel) => app.view() as StorageView;
+  it('the PARTY POKéMON button goes to the party and back, where the party shows', () => {
+    const area = (mode: 'move' | 'withdraw') => {
+      const app = open(fresh(), { app: 'storage', mode });
+      return [0, 1].map(() => (tap(app, 'party-toggle'), view(app).area));
+    };
+    expect(area('move')).toEqual(['party', 'box']);
+    expect(area('withdraw')).toEqual(['box', 'box']);
+  });
+
   it('deposits into a chosen box, refuses the last able member and withdraws again', () => {
     const s = fresh();
     const dep = open(s, { app: 'storage', mode: 'deposit' });
@@ -848,7 +857,7 @@ describe('PC boxes (storage)', () => {
     tap(app, 'slot:0');
     expect(view(app)).toMatchObject({ message: { text: `The ${name} is picked.` }, menu: { entries: [{ label: 'TAKE' }, { label: 'PACK' }, { label: 'INFO' }, { label: 'BACK' }] } });
     tap(app, 'menu:2');
-    expect(view(app).itemInfo).toEqual({ item: id('ITEM_LAMP_OIL'), name, description });
+    expect(view(app).itemInfo).toEqual({ item: id('ITEM_LAMP_OIL'), name, description: registries.texts.get(description)!.text });
     press(app, 'b');
     expect(view(app)).toMatchObject({ itemInfo: null, menu: null });
     tap(app, 'slot:0');

@@ -693,7 +693,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
         compare: mode === 'compare' ? compareView() : null,
         boxList: boxList ? listView(boxList) : null,
         filter: canFilter ? { on: Array.from({ length: FILTERS }, (_, n) => (n === 0 ? filter === 0 : ((filter >> n) & 1) === 1)), cursor: filterCursor } : null,
-        itemInfo: info ? { item: info, name: itemName(info), description: ctx.registries.items.get(info)!.description } : null,
+        itemInfo: info ? { item: info, name: itemName(info), description: t.text(ctx.registries.items.get(info)!.description) } : null,
         message,
         yesNo: dialog.yesNo(),
         partyButton: t.t('startPokemon'),
@@ -772,6 +772,11 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
         }
         const d = tapIndex(i.tap, 'box');
         if (d === -1 || d === 1) return void switchBox(d);
+        if (i.tap === 'party-toggle' && partyOpen) {
+          area = area === 'party' ? 'box' : 'party';
+          cursor = 0;
+          return;
+        }
         if (mode === 'compare') {
           // Decomp BoxAppMan_RegisterBoxTouchActionOrTryTouchCompareButton: only the live side's button sets, over a Pokémon.
           if (i.tap === 'compare:page') return void (comparePage = (comparePage + 1) % COMPARE_PAGES.length);

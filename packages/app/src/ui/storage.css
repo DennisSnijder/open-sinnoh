@@ -25,7 +25,7 @@
 .ui-layer[data-mode] .box-board .box-slot .held-item { right: calc(var(--unit) * 4); bottom: calc(var(--unit) * 4); }
 .ui-layer[data-mode] .box-board.rom-cursor [data-nav].box-slot.is-cursor, .ui-layer[data-mode] .box-board.rom-cursor .box-name.is-cursor { background: none; box-shadow: none; }
 .ui-layer[data-mode] .box-board.rom-cursor [data-nav].box-slot.is-cursor::before, .ui-layer[data-mode] .box-board.rom-cursor .box-name.is-cursor::before { display: none; }
-.ui-layer[data-mode] .box-board .box-slot:not(.is-cursor):hover { background: rgb(255 255 255 / 0.3); }
+@media (hover: hover) { .ui-layer[data-mode] .box-board .box-slot:not(.is-cursor, .selecting):hover { background: rgb(255 255 255 / 0.3); } }
 .ui-layer[data-mode] .box-board .in-hand { display: grid; place-items: center; pointer-events: none; transform: none; }
 .ui-layer[data-mode] .box-board .box-close.rom { background: none; box-shadow: none; padding: 0; }
 .ui-layer[data-mode] .box-board .box-close.pill { justify-content: center; padding: 0; }
@@ -36,7 +36,7 @@
 
 /* The DS windows: rows of 16 px, the frame at the tile around them. */
 .ui-layer[data-mode] .box-board .app-menu { min-width: 0; max-height: none; overflow: visible; }
-.ui-layer[data-mode] .box-board .app-menu .menu-entry, .ui-layer[data-mode] .box-board .yes-no .choice { min-height: 0; height: calc(var(--unit) * 16); padding: 0 0 0 calc(var(--unit) * 10); }
+.ui-layer[data-mode] .box-board .app-menu .menu-entry, .ui-layer[data-mode] .box-board .yes-no .choice { min-height: 0; height: calc(var(--unit) * var(--menu-row, 16)); padding: 0 0 0 calc(var(--unit) * 10); }
 .ui-layer[data-mode] .box-board .yes-no .choice { min-width: 0; }
 .ui-layer[data-mode] .box-board .mark-entry canvas, .ui-layer[data-mode] .box-board .mark-css { margin-left: calc(var(--unit) * 34); }
 .mark-css { width: calc(var(--unit) * 8); height: calc(var(--unit) * 8); background: #b8c0d0; }
@@ -52,3 +52,28 @@
 .ui-layer[data-mode] .box-board .box-preview-strip { overflow: hidden; pointer-events: none; }
 .box-preview-page { position: relative; display: flex; align-items: center; height: calc(var(--unit) * 16); }
 .ui-layer[data-mode] .box-board .box-preview-page .type-icon { display: block; }
+
+/* The board stands in its band on a phone's compare page (its art at the glass's edges). */
+.ui-layer[data-mode] .box-board > .box-compare, .ui-layer[data-mode] .box-compare > .compare-touch { overflow: visible; clip-path: none; }
+/* A phone's page: the box and the tray run on to the glass (storage.ts places). */
+.ui-layer[data-mode] .ui-screen.box-board.page { clip-path: none; }
+.ui-layer[data-mode] .ui-sheet:has(> .box-board.page) { overflow: visible; }
+.ui-layer[data-mode] .box-board.page .box-close { overflow: visible; }
+
+/* Parts a DS screen wide, at the DS unit whatever the page's: the messages, the filter, the box list, INFO. */
+.ui-layer[data-mode] .box-board > .box-band { position: absolute; left: 0; }
+.box-band-css { background: #e8a55a; box-shadow: inset 0 var(--unit) 0 #ffd5a5; }
+.ui-layer[data-mode] .box-band :is(.box-filter-button, .box-list-entry) { display: block; padding: 0; min-height: 0; background: none; box-shadow: none; }
+.ui-layer[data-mode] .box-band .box-filter-button.rom::before, .ui-layer[data-mode] .box-band .box-list-entry::before { display: none; }
+.box-filter-button > canvas { display: block; }
+.ui-layer[data-mode] .box-band .box-list-name, .ui-layer[data-mode] .box-band .box-list-count { display: grid; place-items: center; pointer-events: none; }
+.ui-layer[data-mode] .box-band .box-info-icon { display: grid; place-items: center; }
+.ui-layer[data-mode] .box-board > .box-item-info { cursor: pointer; }
+.ui-layer[data-mode] .box-board .box-filter-toggle { display: grid; place-items: center; padding: 0; min-height: 0; border: 0; background: #638c9c; box-shadow: inset 0 0 0 var(--unit) #5a5a6b; }
+.ui-layer[data-mode] .box-board .box-filter-toggle canvas { display: block; }
+
+/* The markings filter leaves a Pokémon out: the DS blends its icon 6 to 10 (ov19_021D61B0 G2_SetBlendAlpha, ov19_021DA270). */
+.ui-layer[data-mode] .box-board .faint { opacity: 0.375; }
+/* The rectangle being stretched over the box, in the colour the DS shades its Pokémon with (ov19_021DA270). */
+.ui-layer[data-mode] .box-board .box-slot.selecting, .ui-layer[data-mode] .box-board.rom-cursor [data-nav].box-slot.selecting.is-cursor { background: rgb(255 90 8 / 0.5); }
+.box-slot.can-drag { touch-action: none; }
