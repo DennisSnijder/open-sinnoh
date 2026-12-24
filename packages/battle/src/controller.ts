@@ -33,7 +33,7 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
+import { battlePokerus, bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
 import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
@@ -342,7 +342,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const wildMon = (spec: BattleSetup['wild'][number]): Pokemon => {
       const mon = spec.roamer ? this.roamerMon(spec, ball) : createRandomPokemon(this.dex, rng, {
         // A Poké Radar shiny patch (CreateWildMonShinyWithGenderOrNature): a PID shiny with the player's OT id.
-        ...(spec.shiny ? { pid: shinyPid(deps.player.trainerId, rng) } : {}),
+        // Synchronize and Cute Charm in the lead pick one too.
+        pid: leadPid(this.dex, deps.party, spec, rng, spec.shiny ? deps.player.trainerId : undefined),
         species: spec.species,
         form: spec.form ?? 0,
         level: spec.level,
@@ -352,7 +353,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         // A pack's static encounter (contracts StaticEncounter): its set IVs, moves and held item, no roll for them.
         ...(spec.ivs ? { ivs: spec.ivs } : {}),
         ...(spec.moves ? { moves: spec.moves } : {}),
-        heldItem: spec.heldItem ?? rollWildHeldItem(this.dex.form(spec.species, spec.form ?? 0), rng),
+        heldItem: spec.heldItem ?? rollWildHeldItem(this.dex.form(spec.species, spec.form ?? 0), rng, leadAbility(deps.party) === 'COMPOUND_EYES'),
       });
       if (spec.fateful) mon.fatefulEncounter = true;
       return mon;
@@ -2540,6 +2541,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
     // The tutorial's party is the counterpart's: the player's comes back untouched.
     const party = this.setup.kind === 'tutorial' ? this.deps.party : this.own.party;
+    // BattleControllerPlayer_EndFight, on the player's own party.
+    if (this.setup.kind !== 'tutorial' && !this.frontier) battlePokerus(party, () => this.rng.next16());
     const levelled = this.setup.kind === 'tutorial' ? [] : [...this.levelled].sort((a, b) => a - b);
     // A roamer's HP and status go back to the field (decomp RoamerAfterBattle_UpdateRoamers reads the enemy party).
     const roamer = this.battleType === BATTLE_TYPE_ROAMER ? this.roamerAfter() : {};

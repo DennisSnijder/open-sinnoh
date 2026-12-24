@@ -44,8 +44,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 - 0.71.0, schema v26: poison in the field: `GameState.poisonSteps` (0-3, saved), `NewGame.poisonFainted?` (the script when
   it takes a party Pokémon's last HP; absent: no field poison) and `FieldView.wobble?`, the effect's width in DS pixels.
   `NewGame.playerSaveSprite?` and `FieldHost.savePose(on)` (`scr_cmd_258`/`259`, and the start menu's SAVE), `World.teleport`
-  with a null `slot` (the Escape Rope), `FeaturesView.clip?` (Canalave Gym's camera planes), `AppRequest` `party` `use` and
-  `AppHost.shopCamera?` (a shop's camera slide).
+  with a null `slot` (the Escape Rope), `FeaturesView.clip?` (Canalave Gym's camera planes), `AppRequest` `party` `use`,
+  `AppHost.shopCamera?` (a shop's camera slide) and `AppHost.savePose?`. `HallOfFameRecordView.group.confetti`: the steps it
+  has fallen, or null (was a boolean).
 - 0.70.0: `BagView.canMove` and `moving` (SELECT moves an item within its pocket); `BerryTagView` (the Bag's CHECK TAG) with
   `BerryTables.berries[].size` and `firmness`; `GameState.flute` (optional, same schema: the Black or White Flute played last).
   `SummaryView.mon.pokerus`, `markings` and `otGender`.

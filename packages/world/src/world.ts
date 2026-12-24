@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -53,7 +53,7 @@ import { PlatformLift, LIFTS, initLift, liftOf } from './platform-lift.ts';
 import { BOAT_TRAVEL_DIR, BoatTrip } from './boat.ts';
 import { FLAG_FORCE_BIKING_IN_GATE, flagId, onEscape, onFlyOrTeleport, onWarp, onZoneConnection, unlockFlyLocation } from './mapchange.ts';
 import { APPROACH_DOUBLES, APPROACH_SINGLES, APPROACH_VS2, lineDistance, sightDirs, stepApproach, type Approach } from './trainers.ts';
-import { ENCOUNTER_BEHAVIOURS, encounterGate, encounterSlots, landSlot, landSlotIndex, replaceLandSlots, tileEncounterRate, withForms, type WildRoll } from './encounters.ts';
+import { ENCOUNTER_BEHAVIOURS, encounterGate, encounterSlots, landSlot, leadScares, modifiedRate, replaceLandSlots, rollLandSlot, tileEncounterRate, withForms, type EncounterLead, type WildRoll } from './encounters.ts';
 import { PokeRadar, type RadarEncounter } from './poke-radar.ts';
 import { SWEET_SCENT_BLOCKED_WEATHERS, SWEET_SCENT_COLOR, SweetScentTask } from './sweet-scent.ts';
 import { HoneyTreeShakes, honeyTreePlacements } from './honey-trees.ts';
@@ -1381,8 +1381,9 @@ export class FieldWorld implements OpenSinnohWorld {
     const period = dayPeriod(this.clock().hour);
     const partner = this.state.hasPartner;
     const table = this.encounterTable();
+    const first = this.encounterLead();
     const prng = Prng.from(this.state.encounterRng);
-    const gate = encounterGate(table, behaviour, prng, this.encounterAttempts, this.state.playerState === 'cycle');
+    const gate = encounterGate(table, behaviour, prng, this.encounterAttempts, this.state.playerState === 'cycle', (rate) => modifiedRate(rate, first, this.get('weathers', this.state.weather).name, this.state.flute));
     // PokeRadar_ShouldDoRadarEncounter after ShouldGetRandomEncounter: a live patch forces the encounter.
     const radar = gate === null ? null : (this.radar?.enter(p.x, p.z) ?? null);
     if (!gate && !radar) {
@@ -1390,7 +1391,7 @@ export class FieldWorld implements OpenSinnohWorld {
       return false;
     }
     if (radar) return this.radarEncounter(table, behaviour, prng, period, radar);
-    const { roll, second } = encounterSlots(table, behaviour, prng, this.encounterAttempts, period, partner);
+    const { roll, second } = encounterSlots(table, behaviour, prng, this.encounterAttempts, period, partner, first);
     this.state.encounterRng = prng.save();
     // Decomp RepelPreventsEncounter: while Repel steps remain, a wild Pokémon below the first able battler's level
     // does not appear (with a partner: either of the two, and then neither does).
@@ -1405,7 +1406,7 @@ export class FieldWorld implements OpenSinnohWorld {
       this.startWild({ ...wildBattleSetup(this.zone, behaviour, this.state.playerState === 'surf', spec, this.battleTime()), wild: [spec] });
       return true;
     }
-    if (this.state.repel > 0 && lead && [roll, second].some((r) => r && lead.level > r.level)) return false;
+    if ([roll, second].some((r) => r && (this.leadScares(first, r.level) || (this.state.repel > 0 && lead && lead.level > r.level)))) return false;
     if (second) {
       const v = bySource(this.reg.vars, VAR_PARTNER_TRAINER_ID, baseNs(this.reg));
       if (!v) throw new Error('world: no VAR_PARTNER_TRAINER_ID var (0x403F) for the walking partner');
@@ -1418,6 +1419,26 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!isSurfable(behaviour)) this.radar?.clear();
     this.startWildSingle(behaviour, roll);
     return true;
+  }
+
+  /** InitEncounterFieldParams: the first party Pokémon, fainted or not. */
+  private encounterLead(): EncounterLead {
+    const mon = this.state.party[0];
+    const dex = dexOf(this.reg);
+    return {
+      ability: leadAbility(this.state.party),
+      level: mon?.level ?? 0,
+      heldItem: mon?.heldItem ? mon.heldItem.slice(mon.heldItem.indexOf(':') + 1) : null,
+      isType: (species, type) => dex.form(species, 0).types.some((t) => t.endsWith(`:TYPE_${type}`)),
+    };
+  }
+
+  /** encounters.ts `leadScares` on the encounter stream. */
+  private leadScares(lead: EncounterLead, level: number): boolean {
+    const prng = Prng.from(this.state.encounterRng);
+    const scared = leadScares(lead, level, prng);
+    this.state.encounterRng = prng.save();
+    return scared;
   }
 
   /**
@@ -1451,7 +1472,7 @@ export class FieldWorld implements OpenSinnohWorld {
       if (!m.species) throw new Error('world: a kept Poké Radar chain has no species');
       wild = { species: m.species, level: m.level, ...(radar.shiny ? { shiny: true as const } : {}) };
     } else {
-      const slot = landSlotIndex(prng.below(100));
+      const slot = rollLandSlot(table, period, this.encounterLead(), prng);
       wild = this.radar!.drew(landSlot(table, slot, period), table.land[slot]!.maxLevel);
     }
     this.encounterAttempts.count = 0;
@@ -2455,7 +2476,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const [dx, dz] = DELTA[this.hero.facing];
     // PlayerAvatar_IsFacingFeebasTile: the facing tile as matrixWidth*32*z + x.
     const facingFeebas = feebas && (() => isFeebasTile(feebas.tiles, dailyRandomOf(this.state), this.matrix.width * CHUNK_TILES * (this.hero.z + dz) + this.hero.x + dx));
-    const encounter = this.zone.encounters ? fishingRoll(levelledTable(this.reg, this.state.badges, this.get('encounters', this.zone.encounters)), rod, this.state.encounterRng, feebas && { species: feebas.species, facing: facingFeebas! }) : null;
+    const encounter = this.zone.encounters ? fishingRoll(levelledTable(this.reg, this.state.badges, this.get('encounters', this.zone.encounters)), rod, this.state.encounterRng, (feebas && { species: feebas.species, facing: facingFeebas! }) || undefined, this.encounterLead()) : null;
     if (encounter) this.state.encounterRng = encounter.random;
     this.lockAll();
     const next = () => {
@@ -3161,7 +3182,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const behaviour = this.behaviour(p.x, p.z);
     const partner = this.state.hasPartner;
     const prng = Prng.from(this.state.encounterRng);
-    const { roll, second } = encounterSlots(this.encounterTable(), behaviour, prng, this.encounterAttempts, dayPeriod(this.clock().hour), partner);
+    const { roll, second } = encounterSlots(this.encounterTable(), behaviour, prng, this.encounterAttempts, dayPeriod(this.clock().hour), partner, this.encounterLead());
     this.state.encounterRng = prng.save();
     const roamer = partner ? null : rollRoamerEncounter(this.reg, this.state, this.zone.id);
     if (roamer !== null) {

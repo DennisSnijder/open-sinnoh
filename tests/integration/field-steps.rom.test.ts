@@ -4,7 +4,7 @@
  * Escape Rope, Canalave Gym's planes, and the registered items' messages.
  */
 import { describe, expect, it } from 'vitest';
-import { setupPokemon, type Matrix } from '@opensinnoh/contracts';
+import { setupPokemon, type Matrix, type StartMenuView } from '@opensinnoh/contracts';
 import type { Button, Id } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
@@ -185,10 +185,35 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     expect(game.scripts.running()).toBe(false);
     expect([...seen]).toContain('platinum:OBJ_EVENT_GFX_PLAYER_M_SAVE save');
     expect(sprite(game).sprite).toBe(start);
+    // The start menu's SAVE too, while it says that the game was saved.
+    press(game, 'x', 30);
+    const save = (game.app() as StartMenuView).entries.findIndex((e) => e.id === 'save');
+    game.tap(`entry:${save}`);
+    wait(game, 5);
+    press(game, 'a', 5);
+    expect(sprite(game).pose).toBe('save');
+    press(game, 'a', 30);
+    expect(game.app()).toBeNull();
+    expect(sprite(game).sprite).toBe(start);
     game.world.setPlayerState('cycle');
     const bike = sprite(game).sprite;
     game.world.savePose(true);
     expect(sprite(game).sprite).toBe(bike);
+  });
+
+  it("the Battle Tower's two Wi-Fi machines say that there is no data yet", async () => {
+    const said: string[] = [];
+    for (const x of [17, 21]) {
+      const { game } = await at('BATTLE_TOWER', x, 6, 'up');
+      press(game, 'a');
+      until(game, () => !!game.scripts.view().message, 600);
+      wait(game, 200);
+      said.push(game.scripts.view().message!.text);
+      expect(game.world.fadeState()?.alpha ?? 0).toBe(0);
+      until(game, () => (press(game, 'a', 5), !game.scripts.running()), 100);
+    }
+    expect(said[0]!.length).toBeGreaterThan(10);
+    expect(said[0]).toBe(said[1]);
   });
 
   it('the Escape Rope spins the player out to white with SEQ_SE_DP_KAIDAN2 and lands on foot at the entrance', async () => {
