@@ -140,7 +140,9 @@ export interface SysReplay {
 }
 
 export const SYS_REPLAYS: SysReplay[] = [
-  { file: 'sys-rock-smash.replay', wild: [65, 66, 69] },
+  // Every battle from a new game on. One fewer per seed since a turn in place in grass rolls too (field_control.c
+  // FieldInput_Process, endMovement): the same Pokémon in the same order, met sooner.
+  { file: 'sys-rock-smash.replay', wild: [64, 65, 68] },
   { file: 'sys-cut.replay' },
   { file: 'sys-strength.replay' },
   { file: 'sys-surf.replay', wild: [0, 1, 1], visual: true },
