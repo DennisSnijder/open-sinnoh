@@ -73,6 +73,15 @@ describe("HeartGold's own ops", () => {
     expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(9);
   });
 
+  it('B picks its last entry, the way out', () => {
+    const d = run([`menu_init 1, 1, 0, 1, var(fixture:VAR_SCENE), ${LOCAL_BANK}`, 'menu_item_add 0, 255, 7', 'menu_item_add 1, 255, 9', 'menu_exec']);
+    d.until(() => d.vm.view().menu !== null, 5);
+    for (let i = 0; i < 3; i++) d.tick();
+    d.press('b');
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(9);
+  });
+
   it("registers the Pokégear's cards and phone numbers once each", () => {
     const d = run([
       'register_gear_number 1',

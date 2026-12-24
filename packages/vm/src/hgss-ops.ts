@@ -8,7 +8,7 @@ import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, isMail, npcTrade, scoreCatch } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
-import { showFloorWindow } from './m1b-ops.ts';
+import { floorEntry, showFloorWindow } from './m1b-ops.ts';
 import { scriptBattle } from './m2a-ops.ts';
 import type { Handler, Runner } from './runner.ts';
 
@@ -35,8 +35,8 @@ const STD_MSG_BANKS = [752, 211, 30, 435];
 /** LoadPhoneBookEntryI: no phone book entry. */
 const NO_PHONE_CONTACT = 0xff;
 const SIGNPOST_DIRS = ['up', 'down', 'left', 'right'] as const;
-/** The menu entries' bank (msg_0191): "Current Floor", the floor's line, B1F and 1F (2F to 6F follow). */
-const MENU_ENTRIES = { bank: 191, currentFloor: 16, floor: 17, b1f: 122, f1: 116 };
+/** The menu entries' bank (msg_0191): "Current Floor" and the floor's line. */
+const MENU_ENTRIES = { bank: 191, currentFloor: 16, floor: 17 };
 /** NPC_TRADE_KENYA_SPEAROW, and the letter it carries (mail.c CreateKenyaMail): [sentence, word] by Platinum's banks and messages. */
 const KENYA = 7;
 const KENYA_LETTER = [
@@ -229,7 +229,11 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // scrcmd_c.c ScrCmd_MenuInitStdGmm: MenuInit over the field's menu entries (msg_0191), Platinum's global text menu.
     menu_init_std_gmm: (t, c, a) => h('init_global_text_menu')(t, c, a),
     menu_item_add: (t, c, a) => h('add_menu_entry')(t, c, [a[0]!, a[2]!]),
-    menu_exec: (t, c, a) => h('show_menu')(t, c, a),
+    menu_exec: (t, c, a) => {
+      if (!r.ui.menu) throw new Error('menu_exec without menu_init');
+      r.ui.menu.cancelPicksLast = true;
+      return h('show_menu')(t, c, a);
+    },
     // scrcmd_c.c ScrCmd_GetFriendSprite: the other gender's player sprite (SPRITE_HEROINE for a boy, SPRITE_HERO for a
     // girl), the sprite of the friend (Lyra or Ethan) in an object's sprite var.
     get_friend_sprite: (t, _c, a) => {
@@ -429,10 +433,8 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     },
     // ScrCmd_ElevatorCurFloorBox (x, y, var, floor): the floor's window beside the lift's menu (BufferDeptStoreFloorNo).
     elevator_cur_floor_box: (t, _c, a) => {
-      const floor = r.val(t, a[3]);
-      if (floor > 6) throw new Error(`elevator_cur_floor_box: floor ${floor}`);
       const entry = (i: number) => r.bankText(MENU_ENTRIES.bank, i);
-      t.slots[0] = r.textOf(entry(floor === 0 ? MENU_ENTRIES.b1f : MENU_ENTRIES.f1 + floor - 1));
+      t.slots[0] = r.textOf(floorEntry(r, r.val(t, a[3])));
       showFloorWindow(r, t, { x: r.int(a[0]), y: r.int(a[1]) }, r.ref(a[2], 'var'), [entry(MENU_ENTRIES.currentFloor), entry(MENU_ENTRIES.floor)]);
       return 'continue';
     },

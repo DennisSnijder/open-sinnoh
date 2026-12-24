@@ -325,6 +325,8 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
     return label;
   };
   const weatherValues = new Set<number>();
+  /** Warp `n` of zone `zi` among those kept: a dropped one before it (Goldenrod's Game Corner, Kanto by its header) moves it up. */
+  const keptWarp = (zi: number, n: number) => n - events[zi]!.warps.slice(0, n).filter((w) => w.destZone !== MAP_DYNAMIC && !keep(w.destZone)).length;
   const zones: Zone[] = headers.flatMap((h, zi) => {
     if (!keep(zi)) return [];
     const zid = names.zone(zi);
@@ -382,7 +384,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
         unknown('warp-left-out', `${zid} warp ${i} → ${names.zone(w.destZone)} (a zone the import leaves out)`);
         return [];
       }
-      return [{ x: w.x, z: w.z, toZone: names.zone(w.destZone), toWarp: w.destWarp }];
+      return [{ x: w.x, z: w.z, toZone: names.zone(w.destZone), toWarp: keptWarp(w.destZone, w.destWarp) }];
     });
     const mapType = MAP_TYPES[h.mapType] ?? 'other';
     if (!MAP_TYPES[h.mapType]) unknown('map-type', `${zid}: ${h.mapType} imported as other`);

@@ -66,6 +66,21 @@ const CURRENT_FLOOR_LINES = [
   { message: 15, x: 0, y: 0 },
   { message: 16, x: 32, y: 16 },
 ] as const;
+/** HeartGold's floors in its menu entries (msg_0191): B1F, and 1F with 2F to 6F after it. */
+const HEARTGOLD_FLOORS = { b1f: 122, f1: 116, top: 6 };
+/** A floor's menu entry, 0 the basement (decomp BufferFloorNumber; HeartGold's BufferDeptStoreFloorNo). */
+export function floorEntry(r: Runner, floor: number): Id {
+  const bank = r.baseBank(M1B_BANKS.menuEntries);
+  if (r.game.banks) {
+    if (floor > HEARTGOLD_FLOORS.top) throw new Error(`bad floor ${floor}`);
+    return r.bankText(bank, floor === 0 ? HEARTGOLD_FLOORS.b1f : HEARTGOLD_FLOORS.f1 + floor - 1);
+  }
+  if (floor > 5) throw new Error(`bad floor ${floor}`);
+  const name = floor === 0 ? 'B1F' : `${floor}F`;
+  const id = r.registries.textBanks.get(r.source('textBanks', bank)!)!.messages.find((m) => m.endsWith(`:MenuEntries_Text_${name}`));
+  if (!id) throw new Error(`menu entries bank has no MenuEntries_Text_${name}`);
+  return id;
+}
 /** The window at `at` (tiles) with its two lines, "Current Floor" and the floor, until the script sets `closeVar` to 0xFFFF. */
 export function showFloorWindow(r: Runner, t: Thread, at: { x: number; y: number }, closeVar: Id, lines: Id[]): void {
   const text = (id: Id) =>
@@ -259,12 +274,7 @@ export function m1bHandlers(r: Runner): Record<string, Handler> {
     },
     // Decomp StringTemplate_SetFloorNumber: 0 = B1F, n = nF (menu entries bank).
     buffer_floor_number: (t, _c, a) => {
-      const floor = int(a[1]);
-      if (floor > 5) throw new Error(`bad floor ${floor}`);
-      const name = floor === 0 ? 'B1F' : `${floor}F`;
-      const id = r.registries.textBanks.get(r.source('textBanks', M1B_BANKS.menuEntries)!)!.messages.find((m) => m.endsWith(`:MenuEntries_Text_${name}`));
-      if (!id) throw new Error(`menu entries bank has no MenuEntries_Text_${name}`);
-      slot(t, a[0], r.textOf(id));
+      slot(t, a[0], r.textOf(floorEntry(r, int(a[1]))));
       return 'continue';
     },
     // Decomp FieldMenu_ShowCurrentFloorWindow: the window beside the elevator menu, printed once with the
