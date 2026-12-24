@@ -13316,11 +13316,11 @@
   },
   {
    "id": "demo:PartyMenu_Text_LevelUp",
-   "text": "{var 0} climbed to\nlevel {var 1}."
+   "text": "{var 0} climbed to\nlevel {var 1}.{wait 4}{wait 2}"
   },
   {
    "id": "demo:PartyMenu_Text_MonLearnedMove2",
-   "text": "{var 0} picked up\n{var 1}!"
+   "text": "{var 0} picked up\n{var 1}!{wait 4}{wait 2}"
   },
   {
    "id": "demo:PartyMenu_Text_LevelUpMaxHP",
@@ -13372,11 +13372,11 @@
   },
   {
    "id": "demo:PartyMenu_Text_MonForgotMove",
-   "text": "One, two... done!{clear}{var 0} let go of\n{var 1}.{clear}Then..."
+   "text": "One, two... done!{wait 3}{wait 5}{clear}{var 0} let go of\n{var 1}.{clear}Then..."
   },
   {
    "id": "demo:PartyMenu_Text_MonLearnedMove",
-   "text": "{var 0} picked up\n{var 1}!"
+   "text": "{var 0} picked up\n{var 1}!{wait 4}{wait 2}"
   },
   {
    "id": "demo:PartyMenu_Text_MonAndMoveAreNotCompatible",
@@ -13572,11 +13572,11 @@
   },
   {
    "id": "demo:MoveReminder_Text_Reminder_12AndPoof",
-   "text": "Three, two, one... gone!{clear}{var 0} let go of\n{var 1}.{clear}Then...{clear}"
+   "text": "Three, two, one... gone!{wait 3}{wait 5}{clear}{var 0} let go of\n{var 1}.{clear}Then...{clear}"
   },
   {
    "id": "demo:MoveReminder_Text_Reminder_LearnedMoveFanfare",
-   "text": "{var 0} now knows\n{var 1}.{clear}"
+   "text": "{var 0} now knows\n{var 1}.{wait 4}{wait 2}{clear}"
   },
   {
    "id": "demo:MoveReminder_Text_Reminder_AskStopTryingToTeachMove",
@@ -13612,11 +13612,11 @@
   },
   {
    "id": "demo:MoveReminder_Text_Tutor_12AndPoof",
-   "text": "Three, two, one... gone!{clear}{var 0} let go of\n{var 1}.{clear}Then...{clear}"
+   "text": "Three, two, one... gone!{wait 3}{wait 5}{clear}{var 0} let go of\n{var 1}.{clear}Then...{clear}"
   },
   {
    "id": "demo:MoveReminder_Text_Tutor_LearnedMoveFanfare",
-   "text": "{var 0} now knows\n{var 1}.{clear}"
+   "text": "{var 0} now knows\n{var 1}.{wait 4}{wait 2}{clear}"
   },
   {
    "id": "demo:MoveReminder_Text_Tutor_AskStopTryingToTeachMove",
@@ -13768,11 +13768,11 @@
   },
   {
    "id": "demo:Bag_Text_BootedUpTM",
-   "text": "Opened a lesson."
+   "text": "Opened a lesson.{wait 3}{wait 4}"
   },
   {
    "id": "demo:Bag_Text_BootedUpHM",
-   "text": "Opened a field lesson."
+   "text": "Opened a field lesson.{wait 3}{wait 4}"
   },
   {
    "id": "demo:Bag_Text_TMHMContainedMove",

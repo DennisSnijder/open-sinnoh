@@ -10,8 +10,7 @@
  */
 import { readUnderground, TRAP } from '@opensinnoh/core';
 import type { UndergroundBasePrompt, UndergroundBaseView } from '@opensinnoh/contracts';
-import { Dialog } from './dialog.ts';
-import { menuSe, type MenuContext } from './context.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import { plainText } from './strings.ts';
 import type { Screen, Step } from './stack.ts';
 
@@ -22,8 +21,9 @@ const DRILL_WAIT = 30;
 
 export function undergroundBaseScreen(ctx: MenuContext, prompt: UndergroundBasePrompt): Screen {
   const se = (n: number) => menuSe(ctx, n);
-  const dialog = new Dialog(ctx.text.t('bagYes'), ctx.text.t('bagNo'), se);
+  const dialog = menuDialog(ctx, { yes: ctx.text.t('bagYes'), no: ctx.text.t('bagNo') });
   const text = (name: string, ...slots: string[]) => ctx.text.message(`UndergroundCommon_Text_${name}`, ...slots);
+  const line = (name: string) => ctx.text.printMessage(`UndergroundCommon_Text_${name}`);
   let menu: { cursor: number } | null = null;
   let timed: { text: string; t: number } | null = null;
   const answer = (a: 'yes' | 'no' | 'open' | 'close'): Step => ({ close: { app: 'ug-base', prompt, answer: a } });
@@ -36,29 +36,29 @@ export function undergroundBaseScreen(ctx: MenuContext, prompt: UndergroundBaseP
       break;
     }
     case 'enter':
-      dialog.confirm([text('EnterOwnBasePrompt')], (yes) => {
+      dialog.confirm(line('EnterOwnBasePrompt'), (yes) => {
         if (!yes) return answer('no');
-        return dialog.say([text('LeaveEntranceOpenOrClose')], () => {
+        return dialog.tell(line('LeaveEntranceOpenOrClose'), () => {
           menu = { cursor: 0 };
           return;
         });
       });
       break;
     case 'exit':
-      if (ctx.host.undergroundPlace?.() === 'closed') dialog.confirm([text('OpenDoorAndExitBasePrompt')], (yes) => (yes ? dialog.confirm([text('CommsWillBeLaunched')], (go) => answer(go ? 'yes' : 'no')) : answer('no')));
-      else dialog.confirm([text('ExitBasePrompt')], (yes) => answer(yes ? 'yes' : 'no'));
+      if (ctx.host.undergroundPlace?.() === 'closed') dialog.confirm(line('OpenDoorAndExitBasePrompt'), (yes) => (yes ? dialog.confirm(line('CommsWillBeLaunched'), (go) => answer(go ? 'yes' : 'no')) : answer('no')));
+      else dialog.confirm(line('ExitBasePrompt'), (yes) => answer(yes ? 'yes' : 'no'));
       break;
   }
 
   const drillPrompt = (): Step => {
     const moving = readUnderground(ctx.state).base !== null;
-    return dialog.confirm([text(moving ? 'MoveBasePrompt' : 'MakeBasePrompt')], (yes) => answer(yes ? 'yes' : 'no'));
+    return dialog.confirm(line(moving ? 'MoveBasePrompt' : 'MakeBasePrompt'), (yes) => answer(yes ? 'yes' : 'no'));
   };
 
   const view = (): UndergroundBaseView => ({
     app: 'ug-base',
-    menu: menu && !dialog.active ? { entries: [{ label: text('LeaveDoorOpen') }, { label: text('CloseAndDecorate') }], cursor: menu.cursor } : null,
-    message: timed ? { text: timed.text, waiting: false } : (dialog.message() ?? (menu ? { text: text('LeaveEntranceOpenOrClose'), waiting: false } : null)),
+    menu: menu ? { entries: [{ label: text('LeaveDoorOpen') }, { label: text('CloseAndDecorate') }], cursor: menu.cursor } : null,
+    message: timed ? { text: timed.text, waiting: false } : dialog.message(),
     yesNo: dialog.yesNo(),
   });
 
@@ -67,7 +67,7 @@ export function undergroundBaseScreen(ctx: MenuContext, prompt: UndergroundBaseP
     timed.t++;
     if (timed.t <= DRILL_WAIT) return;
     timed = null;
-    return dialog.say([text('DiscoveredCavern')], drillPrompt);
+    return dialog.say(line('DiscoveredCavern'), drillPrompt);
   };
 
   const input = (i: { button: string } | { tap: string }): Step => {
@@ -92,5 +92,5 @@ export function undergroundBaseScreen(ctx: MenuContext, prompt: UndergroundBaseP
     return answer(pick === 0 ? 'open' : 'close');
   };
 
-  return { view, input: (i) => input(i as never), tick };
+  return { view, dialog, input: (i) => input(i as never), tick };
 }

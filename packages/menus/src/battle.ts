@@ -16,7 +16,7 @@
  */
 import { maxPp, medicineEffect, type Bag, type Button, type Id } from '@opensinnoh/core';
 import { dexOf, type AppRequest, type BagView, type Item, type PartyView } from '@opensinnoh/contracts';
-import type { MenuContext } from './context.ts';
+import { menuDialog, type MenuContext } from './context.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import { monName, slotView } from './party.ts';
 import { summaryScreen } from './summary.ts';
@@ -60,7 +60,7 @@ function pocketItems(ctx: MenuContext, bag: Bag, bits: number): { item: Id; coun
 
 export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
   let cursor = 0;
-  let message: string | null = null;
+  const dialog = menuDialog(ctx);
   const rows = () => pocketItems(ctx, req.bag, POCKETS[ctx.memory.battlePocket]!.bits);
   const switchPocket = (p: number) => {
     ctx.memory.battlePocket = (p + POCKETS.length) % POCKETS.length;
@@ -74,17 +74,12 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
     const done: Step = { close: { app: 'bag-select', item: rec.id, target: null } };
     if (rec.battlePocket & BALLS) {
       // Two wild Pokémon stand (a wild double with the partner): no ball (decomp BattleBag_Text_CantUseBallTwoPokemon).
-      if (req.twoWild) message = ctx.text.t('battleBagTwoWild');
-      else if (req.noRoomForBall) message = ctx.text.t('battleBagNoRoom');
-      return req.twoWild || req.noRoomForBall ? undefined : done;
+      if (req.twoWild) return dialog.say(ctx.text.print('battleBagTwoWild'));
+      return req.noRoomForBall ? dialog.say(ctx.text.print('battleBagNoRoom')) : done;
     }
     if (rec.battleUse === ESCAPE) return done;
     if (rec.battlePocket & BATTLE_ITEMS) {
-      if (req.noEffect.includes(rec.id)) {
-        message = ctx.text.t('battleBagNoUse');
-        return;
-      }
-      return done;
+      return req.noEffect.includes(rec.id) ? dialog.say(ctx.text.print('battleBagNoUse')) : done;
     }
     return { push: battlePartyScreen(ctx, { app: 'party-select', mode: 'battle', party: req.party, active: req.active, forced: false }, rec) };
   };
@@ -103,14 +98,15 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
         cursor,
         description: selected ? ctx.text.text(item(ctx, selected.item).description) : '',
         mode: 'battle',
-        message: message === null ? null : { text: message, waiting: false },
+        message: dialog.message(),
         menu: null,
         quantity: null,
         yesNo: null,
       };
     },
+    dialog,
     input(i: Input): Step {
-      message = null;
+      if (dialog.active) return dialog.input('tap' in i ? { tap: 'next' } : i);
       if ('tap' in i) {
         if (i.tap === 'cancel' || i.tap === 'back') return select(rows().length);
         if (i.tap === 'prev' || i.tap === 'next') return void switchPocket(ctx.memory.battlePocket + (i.tap === 'prev' ? -1 : 1));
@@ -136,9 +132,7 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
  */
 export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?: Item): Screen {
   let cursor = Math.min(req.active, req.party.length - 1);
-  let message: string | null = null;
-  /** The message is a medicine's refusal: its dismissal goes back to the bag. */
-  let toBag = false;
+  const dialog = menuDialog(ctx);
   /** The menu of the Pokémon picked (TASK_STATE_SELECT_POKEMON_SCREEN), its cursor. */
   let picked: { slot: number; cursor: number } | null = null;
   /** A one-move PP item's move list for the picked Pokémon (decomp battle_party.c "Restore which move?"). */
@@ -146,10 +140,8 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
   const cancelable = !req.forced;
   const stops = () => req.party.length + (cancelable ? 1 : 0);
   const cancel = (): Step => (!cancelable ? undefined : medicine ? 'pop' : { close: { app: 'party-select', slot: null } });
-  const refuse = (): undefined => {
-    message = ctx.text.t('battlePartyNoEffect');
-    toBag = true;
-  };
+  /** A medicine's refusal goes back to the bag. */
+  const refuse = (): Step => dialog.say(ctx.text.print('battlePartyNoEffect'), () => 'pop');
   const select = (slot: number): Step => {
     cursor = slot;
     const mon = req.party[slot];
@@ -174,13 +166,12 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
   const shift = (slot: number): Step => {
     const mon = req.party[slot]!;
     const name = monName(ctx, mon);
-    if (mon.hp === 0) message = ctx.text.t('battlePartyFainted', name);
-    else if (slot === req.active || slot === req.inBattle) message = ctx.text.t('battlePartyInBattle', name);
-    else if (mon.isEgg) message = ctx.text.t('battlePartyEgg');
-    else if (slot === req.selected) message = ctx.text.t('battlePartySelected', name);
-    else if (req.trapped) message = ctx.text.t('battlePartyTrapped', monName(ctx, req.party[req.active]!));
-    else return { close: { app: 'party-select', slot } };
-    return;
+    if (mon.hp === 0) return dialog.say(ctx.text.print('battlePartyFainted', name));
+    if (slot === req.active || slot === req.inBattle) return dialog.say(ctx.text.print('battlePartyInBattle', name));
+    if (mon.isEgg) return dialog.say(ctx.text.print('battlePartyEgg'));
+    if (slot === req.selected) return dialog.say(ctx.text.print('battlePartySelected', name));
+    if (req.trapped) return dialog.say(ctx.text.print('battlePartyTrapped', monName(ctx, req.party[req.active]!)));
+    return { close: { app: 'party-select', slot } };
   };
   const summary = (page: 'info' | 'moves'): Step => {
     const p = picked!;
@@ -231,20 +222,17 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
         cursor: cursor === req.party.length ? 6 : cursor,
         moving: null,
         notes: [null, null, null, null, null, null],
-        menu: message === null ? menuView() : null,
+        menu: dialog.active ? null : menuView(),
         // The DS prints a refusal in its error window (BATTLE_PARTY_MESSAGE_BOX_ERROR, 27 × 4 tiles: two lines), not the
         // one-line prompt, and waits for A, B or a tap (BattlePartyTask_AwaitingInput): a send-in refusal goes back to the
         // pick, a medicine's to the bag.
-        message: message === null ? null : { text: message, waiting: false },
+        message: dialog.message(),
         yesNo: null,
       };
     },
+    dialog,
     input(i: Input): Step {
-      if (message !== null) {
-        if (!('tap' in i) && i.button !== 'a' && i.button !== 'b') return;
-        message = null;
-        return toBag ? 'pop' : undefined;
-      }
+      if (dialog.active) return dialog.input('tap' in i ? { tap: 'next' } : i);
       const menu = picked ?? moves;
       if (menu) {
         const count = picked ? ACTIONS.length : req.party[menu.slot]!.moves.length + 1;

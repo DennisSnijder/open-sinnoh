@@ -27,6 +27,9 @@ export function withShopCamera(ctx: MenuContext, shop: Screen): Screen {
       if (x !== undefined) move(x);
       return undefined;
     },
+    get dialog() {
+      return slide.length ? undefined : shop.dialog;
+    },
     input(i) {
       if (slide.length) return;
       const before = mode();

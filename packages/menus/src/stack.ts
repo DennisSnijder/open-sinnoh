@@ -2,9 +2,11 @@
  * The app stack: one `AppModel` holding a stack of screens (the start menu pushes the bag, party, …).
  * Input is the field's `InputFrame`: pressed buttons, the d-pad held with auto-repeat, and taps by id.
  * Each tick at most the frame's own presses (plus one repeat) reach the top screen, in BUTTONS order.
+ * While the top screen's dialog prints, the tick's input is the printer's (dialog.ts).
  */
 import type { Button } from '@opensinnoh/core';
 import type { AppModel, AppResult, AppView, InputFrame } from '@opensinnoh/contracts';
+import type { Dialog } from './dialog.ts';
 
 /** Held d-pad auto-repeat, in 30 Hz ticks: the first repeat, then every (decomp SetAutorepeat(4, 8), counted by ReadKeypadAndTouchpad once a tick). */
 export const REPEAT_DELAY = 8;
@@ -23,6 +25,8 @@ export interface Screen {
    * evolution scenes). The evolution scene reads its presses and taps here and ignores `input`.
    */
   tick?(f: InputFrame): Step;
+  /** The screen's messages: the stack prints them. `input` gets what a printed one takes (`dialog.active`). */
+  readonly dialog?: Dialog | undefined;
   /** Called when the screen above it has popped: what to do now (the party closes after an evolution). */
   resume?(): Step;
 }
@@ -46,6 +50,11 @@ export class AppStack implements AppModel {
   step(frame: InputFrame): AppResult | null {
     const ticked = this.apply(this.screens.at(-1)!.tick?.(frame));
     if (ticked) return ticked.result;
+    const dialog = this.screens.at(-1)!.dialog;
+    if (dialog?.printing) {
+      const printed = this.apply(dialog.print(frame));
+      return printed ? printed.result : null;
+    }
     const inputs: ({ button: Button } | { tap: string })[] = frame.pressed.map((button) => ({ button }));
     const dir = DIRS.find((d) => frame.held.includes(d)) ?? null;
     if (dir !== this.held) {

@@ -9,8 +9,7 @@
 import type { MailboxView } from '@opensinnoh/contracts';
 import type { Button } from '@opensinnoh/core';
 import { eraseMail } from '@opensinnoh/services';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import { readMailScreen } from './mail.ts';
 import { partyScreen } from './party.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
@@ -25,7 +24,7 @@ const VISIBLE = 7;
 
 export function mailboxScreen(ctx: MenuContext): Screen {
   const t = new MenuText(ctx.registries, Object.values(TEXT));
-  const dialog = new Dialog(ctx.text.t('yes'), ctx.text.t('no'), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx);
   const mails = () => ctx.state.mailbox;
   let cursor = 0;
   let top = 0;
@@ -35,7 +34,7 @@ export function mailboxScreen(ctx: MenuContext): Screen {
     cursor = Math.max(0, Math.min(mails().length, row));
     top = Math.max(0, Math.min(Math.max(0, mails().length + 1 - VISIBLE), cursor < top ? cursor : cursor >= top + VISIBLE ? cursor - VISIBLE + 1 : top));
   };
-  const say = (name: string, then?: () => Step): Step => dialog.say(t.messagePages(name), then);
+  const say = (name: string, then?: () => Step): Step => dialog.say(t.printMessage(name), then);
   /** Back to the names after a Mail left (or closed: none is left). */
   const list = (): Step => {
     if (!mails().length) return 'pop';
@@ -46,9 +45,9 @@ export function mailboxScreen(ctx: MenuContext): Screen {
 
   const read = (index: number): Step => ({ push: readMailScreen(ctx, mails()[index]!) });
   const erase = (index: number): Step =>
-    dialog.confirm(t.messagePages(TEXT.lost), (sure) => {
+    dialog.confirm(t.printMessage(TEXT.lost), (sure) => {
       if (!sure) return;
-      return dialog.confirm(t.messagePages(TEXT.erased), (hold) => {
+      return dialog.confirm(t.printMessage(TEXT.erased), (hold) => {
         if (!hold) return toBag(index);
         const given = (ok: boolean): Step => (then = () => (ok ? list() : toBag(index)), 'pop');
         return { push: partyScreen(ctx, { kind: 'paper', item: mails()[index]!.item, mailbox: index, done: given }) };
@@ -69,14 +68,14 @@ export function mailboxScreen(ctx: MenuContext): Screen {
   const act = (n: number): Step => {
     menuSe(ctx, 1500);
     menu = null;
+    dialog.clear();
     return ACTIONS[n]!.run(cursor);
   };
   const select = (row: number): Step => {
     menuSe(ctx, 1500);
     show(row);
     if (row === mails().length) return 'pop';
-    menu = { cursor: 0 };
-    return;
+    return dialog.tell(t.printMessage(TEXT.what, mails()[row]!.writer.name), () => void (menu = { cursor: 0 }));
   };
 
   return {
@@ -89,7 +88,7 @@ export function mailboxScreen(ctx: MenuContext): Screen {
       top,
       visible: VISIBLE,
       menu: menu ? { entries: ACTIONS.map((a) => ({ label: a.label })), cursor: menu.cursor } : null,
-      message: dialog.message() ?? (menu ? { text: t.message(TEXT.what, mails()[cursor]!.writer.name), waiting: false } : null),
+      message: dialog.message(),
       yesNo: dialog.yesNo(),
     }),
     resume(): Step {
@@ -97,6 +96,7 @@ export function mailboxScreen(ctx: MenuContext): Screen {
       then = null;
       return next?.();
     },
+    dialog,
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
       if (menu) {

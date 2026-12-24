@@ -3,6 +3,7 @@ import { DEFAULT_CLOCK, type Button } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, type AppRequest, type AppHost, type PartyView } from '@opensinnoh/contracts';
 import { audioTrace, fixtureAudio, withFieldSounds } from '../../../tests/fixtures/audio.ts';
 import { f, mon, newState, registries } from '../../world/src/testing.ts';
+import { printing } from '../../../tests/fixtures/settled.ts';
 import { createApp } from './index.ts';
 
 function open(request: AppRequest = { app: 'start-menu' }) {
@@ -21,8 +22,10 @@ function open(request: AppRequest = { app: 'start-menu' }) {
     state.tick++;
     return result;
   };
+  /** The message to its end. */
+  const read = () => { for (let i = 0; i < 400 && printing(app); i++) step(); };
   const trace = () => sounds.map(({ tick, source, op }) => [tick, op, source]);
-  return { app, state, step, trace, sounds };
+  return { app, state, step, read, trace, sounds };
 }
 
 describe('accepted menu sound transitions', () => {
@@ -63,6 +66,7 @@ describe('accepted menu sound transitions', () => {
     g.sounds.length = 0;
     // Both are at full HP (decomp ApplyItemEffectOnPokemon: "It won't have any effect.", PartyMenuCB_PrintThenWaitABPress).
     g.step(undefined, 'slot:1');
+    g.read();
     expect((g.app.view() as PartyView).message?.text).toBe('That would do nothing.');
     g.step('a');
     expect(g.app.view().app).toBe('bag');
@@ -112,8 +116,8 @@ it('a mart purchase confirms before the register cue, in the same tick, once', (
   const g = open({ app: 'mart', mart: f('MART_COMMON'), countVar: null, greeting: null });
   g.state.money = 3000;
   g.step('a'); g.step(); // BUY
-  g.step('a'); g.step(); // item
-  g.step('a'); g.step(); // quantity
+  g.step('a'); g.read(); // item
+  g.step('a'); g.read(); // quantity
   g.sounds.length = 0;
   const at = g.state.tick;
   g.step('a'); // YES

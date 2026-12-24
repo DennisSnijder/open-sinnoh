@@ -99,8 +99,10 @@ describe('the scenes that move a Pokémon', () => {
     const from = g.tick();
     for (; view().mon.entrance; g.step()) expect(view().yesNo).toBeNull();
     expect(g.tick() - from).toBe(LENGTH - 1);
-    g.step();
-    expect(view().yesNo).not.toBeNull();
+    // The question is said first.
+    for (let i = 0; i < 400 && !view().yesNo; i++) g.step();
+    expect(view()).toMatchObject({ yesNo: { cursor: 0 }, message: { waiting: false } });
+    expect(view().message!.page).toBeUndefined();
   });
 
   it('trade: both change their two pictures with their cry, and no script moves them', () => {

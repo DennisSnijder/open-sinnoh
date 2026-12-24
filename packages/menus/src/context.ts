@@ -1,5 +1,6 @@
 import { engineSequence, type AppHost, type GameState, type Registries, type StubLog } from '@opensinnoh/contracts';
-import type { Cue } from './dialog.ts';
+import { TEXT_SPEED } from '@opensinnoh/text';
+import { Dialog, type DialogOptions } from './dialog.ts';
 import { EVOLUTION_STRINGS } from './evolution.ts';
 import { STORAGE_MESSAGES } from './storage.ts';
 import { MenuText } from './strings.ts';
@@ -56,25 +57,45 @@ export function menuSe(ctx: Pick<MenuContext, 'registries' | 'log'> & { host: Pi
   else ctx.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs (the engine's own sound): not played`);
 }
 
-/** A dialog page's sound effect (the printers' `{wait 3}` and its wait). */
-export const seCue = (ctx: MenuContext, source: number): Cue => ({
-  start: () => menuSe(ctx, source),
-  busy: () => {
-    const seq = engineSequence(ctx.registries, source);
-    return seq !== undefined && (ctx.host.sound?.sePlaying(seq) ?? false);
-  },
-});
+/** SEQ_SE_DP_KON: the forgotten move's "Poof!"; SEQ_FANFA1: a new level or a learned move. */
+const SE_POOF = 1510;
+const FANFARE_LEARNED = 1155;
 
-/** SEQ_FANFA1, the fanfare of a new level or a learned move (the printers' `{wait 4}{wait 2}`). */
-export const fanfareCue = (ctx: MenuContext): Cue => ({
-  start: () => {
-    const seq = engineSequence(ctx.registries, 1155);
+/** Render calls per character at the player's text speed (decomp Options_TextFrameDelay). */
+export const textSpeed = (ctx: { host: Pick<AppHost, 'options'> }): number => {
+  const { textSpeed: option } = ctx.host.options();
+  const speed = [TEXT_SPEED.slow, TEXT_SPEED.normal, TEXT_SPEED.fast][option];
+  if (speed === undefined) throw new Error(`menus: unknown text speed ${option}`);
+  return speed;
+};
+
+/** The sound effect with SDAT index `source` plays. */
+export const sePlaying = (ctx: MenuContext, source: number): boolean => {
+  const seq = engineSequence(ctx.registries, source);
+  return seq !== undefined && (ctx.host.sound?.sePlaying(seq) ?? false);
+};
+
+/** The `{wait n}` codes of the party's and the move tutors' messages (decomp TextPrinter_HandleSound, MoveReminder_TextPrinterCallback). */
+const messageCues = (ctx: MenuContext) => (param: number): boolean => {
+  if (param === 2) return ctx.host.sound?.waitFanfare() ?? false;
+  if (param === 3) menuSe(ctx, SE_POOF);
+  else if (param === 4) {
+    const seq = engineSequence(ctx.registries, FANFARE_LEARNED);
     if (seq) ctx.host.sound?.playFanfare(seq);
-  },
-  busy: () => ctx.host.sound?.waitFanfare() ?? false,
-});
-/** SEQ_SE_DP_KON: the forgotten move's "Poof!". */
-export const SE_POOF = 1510;
+  } else if (param === 5) return sePlaying(ctx, SE_POOF);
+  return false;
+};
+
+/** A screen's dialog: the DS's text speed, YES/NO and the party's sound codes, unless the screen has its own. */
+export const menuDialog = (ctx: MenuContext, o: Partial<DialogOptions> = {}): Dialog =>
+  new Dialog({ yes: ctx.text.t('yes'), no: ctx.text.t('no'), sound: (n) => menuSe(ctx, n), speed: () => textSpeed(ctx), cues: messageCues(ctx), ...o });
+
+/** A contest round's dialog: messages only. */
+export const contestDialog = (ctx: Pick<MenuContext, 'registries' | 'log' | 'host'>): Dialog =>
+  new Dialog({ yes: '', no: '', sound: (n) => menuSe(ctx, n), speed: () => textSpeed(ctx) });
+
+/** For the screens whose DS app draws its messages at once. */
+export const INSTANT: Pick<DialogOptions, 'speed'> = { speed: () => TEXT_SPEED.instant };
 
 /** Play time (GameState.playTime) in the trainer card's H:MM format. */
 export function playTime(ctx: MenuContext): string {

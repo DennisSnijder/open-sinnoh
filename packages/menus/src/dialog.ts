@@ -1,115 +1,189 @@
 /**
- * The message box and YES/NO window the menu apps share (decomp Window_DrawMessageBox… with a printer that
- * waits for A/B, and Menu_MakeYesNoChoice). Messages appear whole (the DS prints them); a waiting one
- * takes A or B (or a tap on the box, `next`), page by page, then runs its continuation. A question shows
- * its text with YES/NO; B answers no. A page with a cue plays its sound when it shows and takes no press until the
- * sound is over (the texts' `{wait N}` codes, the DS printers' sound callbacks): its screen calls `tick` every tick.
+ * The message box and YES/NO window the menu apps share (decomp Window_DrawMessageBox… with a text printer, and
+ * Menu_MakeYesNoChoice). A message prints at the player's text speed as the DS's printer does (packages/text
+ * `TextPrinter`: a fresh A or B speeds it up, `{wait n}` codes run the screen's sounds); a screen whose DS app draws its
+ * messages at once (TEXT_SPEED_INSTANT, NO_TRANSFER) makes its dialog `instant`. A printed message takes A or B (or a tap on
+ * the box, `next`) and runs its continuation; a question opens YES/NO once printed, B answering no; a prompt (`tell`) goes
+ * on by itself and stays up. A tap while it still prints finishes it (our addition: the DS has no touch here);
+ * `{pause}` and sounds keep their time.
+ * The app stack drives the dialog of its top screen (`Screen.dialog`); a scene that reads its own input calls `run`.
  */
 import type { Button } from '@opensinnoh/core';
-import type { AppMessage, AppYesNo } from '@opensinnoh/contracts';
+import type { AppMessage, AppYesNo, InputFrame } from '@opensinnoh/contracts';
+import { TextPrinter, type PrintOp } from '@opensinnoh/text';
 import type { Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
 
-/** A sound a page starts, and whether it still plays (asked once a tick). */
-export interface Cue {
-  start(): void;
-  busy(): boolean;
+/** A message to print: its characters and codes (`MenuText.print`). */
+export interface Text {
+  readonly ops: readonly PrintOp[];
 }
-export type Page = string | { text: string; cue: Cue };
-const textOf = (p: Page): string => (typeof p === 'string' ? p : p.text);
 
-/** `pages` with the cue on the first one. */
-export const cued = (pages: string[], cue: Cue): Page[] => [{ text: pages[0]!, cue }, ...pages.slice(1)];
+export interface DialogOptions {
+  yes: string;
+  no: string;
+  /** Plays a sound effect by its SDAT index. */
+  sound(source: number): void;
+  /** Render calls per character (`TEXT_SPEED`), asked at each message. */
+  speed(): number;
+  /** The printer's `{wait n}` callback (decomp TextPrinterCallback): plays its sound, or true while it waits for one. */
+  cues?: (param: number) => boolean;
+}
+
+type Shown =
+  | { kind: 'say'; then: () => Step; quiet: boolean; printed: () => void }
+  | { kind: 'ask'; then: (yes: boolean) => Step; cursor: 0 | 1 }
+  | { kind: 'tell'; then: () => Step };
+
+/** Render calls in a 30 Hz tick. */
+const CALLS = 2;
 
 export class Dialog {
-  /** The shown page's sound, while it holds the page. */
-  private hold: Cue | null = null;
-  private msg: { pages: Page[]; page: number; then: () => Step; quiet: boolean } | null = null;
-  private ask: { text: string; cursor: 0 | 1; then: (yes: boolean) => Step } | null = null;
+  private printer: TextPrinter | null = null;
+  private shown: Shown | null = null;
+  /** The texts after the one in the box. */
+  private rest: Text[] = [];
+  private endsInClear = false;
+  /** A tap finishes the page. */
+  private rush = false;
 
-  constructor(
-    private readonly yes: string,
-    private readonly no: string,
-    private readonly sound: (source: number) => void,
-  ) {}
+  constructor(private readonly o: DialogOptions) {}
 
-  /** Shows pages that wait for A/B, then runs `then`; `quiet`: the presses play no sound (the party's item messages). */
-  say(pages: Page[], then: () => Step = () => undefined, quiet = false): Step {
-    if (!pages.length) throw new Error('dialog: a message without pages');
-    this.ask = null;
-    this.msg = { pages, page: 0, then, quiet };
-    this.show();
-    return;
+  /**
+   * Prints `texts`, each waiting for A/B, then runs `then`. `quiet`: the presses play no sound (the party's item
+   * messages); `printed`: what the DS does as the last one's text ends, before the press.
+   */
+  say(texts: Text | readonly Text[], then: () => Step = () => undefined, o: { quiet?: boolean; printed?: () => void } = {}): Step {
+    return this.open(texts, { kind: 'say', then, quiet: o.quiet ?? false, printed: o.printed ?? (() => undefined) });
   }
 
-  private show(): void {
-    const page = this.msg!.pages[this.msg!.page]!;
-    this.hold = typeof page === 'string' ? null : page.cue;
-    this.hold?.start();
+  /** Prints `texts` (all but the last wait), then YES/NO with the cursor on `cursor` (0 YES, 1 NO). */
+  confirm(texts: Text | readonly Text[], then: (yes: boolean) => Step, cursor: 0 | 1 = 0): Step {
+    return this.open(texts, { kind: 'ask', then, cursor });
   }
 
-  tick(): void {
-    if (this.hold && !this.hold.busy()) this.hold = null;
+  /** Prints a prompt, then runs `then` without a press; the text stays until the next message or `clear`. */
+  tell(text: Text, then: () => Step = () => undefined): Step {
+    return this.open(text, { kind: 'tell', then });
   }
 
-  /** Shows `pages` (all but the last wait) and then the last one with YES/NO, the cursor on `cursor` (0 YES, 1 NO). */
-  confirm(pages: Page[], then: (yes: boolean) => Step, cursor: 0 | 1 = 0): Step {
-    if (!pages.length) throw new Error('dialog: a question without text');
-    const last = textOf(pages.at(-1)!);
-    const question = (): Step => {
-      this.ask = { text: last, cursor, then };
-      return;
-    };
-    if (pages.length > 1) return this.say(pages.slice(0, -1), question);
-    return question();
+  clear(): void {
+    this.printer = null;
+    this.shown = null;
   }
 
+  private open(texts: Text | readonly Text[], shown: Shown): Step {
+    const all = 'ops' in texts ? [texts] : [...texts];
+    if (!all.length) throw new Error('dialog: a message without text');
+    this.shown = shown;
+    this.rest = all;
+    return this.next();
+  }
+
+  private next(): Step {
+    const { ops } = this.rest.shift()!;
+    this.endsInClear = ops.at(-1)?.kind === 'clear';
+    this.rush = false;
+    this.printer = new TextPrinter(ops, { speed: this.o.speed(), canSpeedUp: true, ...(this.o.cues ? { callback: this.o.cues } : {}) });
+    return this.printer.done ? this.ended() : undefined;
+  }
+
+  /** The text's end. A text that ends in a `{clear}` has had its press. */
+  private ended(): Step {
+    const s = this.shown!;
+    if (this.rest.length) return this.endsInClear ? this.next() : undefined;
+    if (s.kind === 'tell') return s.then();
+    if (s.kind !== 'say') return;
+    s.printed();
+    return this.endsInClear ? this.dismiss(s) : undefined;
+  }
+
+  private dismiss(s: Extract<Shown, { kind: 'say' }>): Step {
+    this.clear();
+    return s.then();
+  }
+
+  /** The text still prints, or waits inside it. */
+  get printing(): boolean {
+    return this.printer !== null && !this.printer.done;
+  }
+
+  /** The dialog takes the input: all but a prompt that has been printed. */
   get active(): boolean {
-    return this.msg !== null || this.ask !== null;
+    return this.printing || (this.shown !== null && this.shown.kind !== 'tell');
   }
 
   message(): AppMessage | null {
-    if (this.msg) return { text: textOf(this.msg.pages[this.msg.page]!), waiting: !this.hold };
-    if (this.ask) return { text: this.ask.text, waiting: false };
-    return null;
+    const p = this.printer;
+    if (!p) return null;
+    const text = p.text();
+    if (!p.done && !p.waiting) {
+      // For a render call after a press the box still shows the old page.
+      const page = p.page();
+      return { text, waiting: false, page: page.startsWith(text) ? page : text, ...(this.shown!.kind !== 'say' && !this.rest.length ? { asks: true } : {}) };
+    }
+    return { text, waiting: p.waiting || this.shown!.kind === 'say' || this.rest.length > 0 };
   }
 
   yesNo(): AppYesNo | null {
-    return this.ask ? { yes: this.yes, no: this.no, cursor: this.ask.cursor } : null;
+    const s = this.shown;
+    return s?.kind === 'ask' && this.printer!.done && !this.rest.length ? { yes: this.o.yes, no: this.o.no, cursor: s.cursor } : null;
   }
 
-  /** Takes the input while a message or question is up. */
+  /** One tick of printing (`printing`); the tick's input is the printer's. */
+  print(f: InputFrame): Step {
+    const p = this.printer!;
+    const tapped = f.tap !== undefined;
+    if (tapped && !p.waiting) this.rush = true;
+    const pressed = f.pressed.includes('a') || f.pressed.includes('b') || (tapped && !this.rush);
+    const held = f.held.includes('a') || f.held.includes('b');
+    for (let i = 0; !p.done && (i < CALLS || (this.rush && !p.held)); i++) {
+      if (p.waiting && this.rush) {
+        this.rush = false;
+        break;
+      }
+      if (p.subStep({ pressed, held })) this.o.sound(1500);
+    }
+    return p.done ? this.ended() : undefined;
+  }
+
+  /** Takes the input of a printed message or question. */
   input(i: Input): Step {
-    if (this.msg) {
-      if (this.hold) return;
+    const s = this.shown;
+    if (!s || !this.printer?.done) throw new Error('dialog: input without a printed message');
+    if (s.kind === 'say' || this.rest.length) {
       const advance = 'tap' in i ? i.tap === 'next' || i.tap === 'back' : i.button === 'a' || i.button === 'b';
       if (!advance) return;
-      const m = this.msg;
-      if (!m.quiet) this.sound(1500);
-      if (m.page + 1 < m.pages.length) {
-        m.page++;
-        this.show();
-        return;
-      }
-      this.msg = null;
-      return m.then();
+      if (s.kind !== 'say' || !s.quiet) this.o.sound(1500);
+      if (this.rest.length) return this.next();
+      return s.kind === 'say' ? this.dismiss(s) : undefined;
     }
-    const q = this.ask;
-    if (!q) throw new Error('dialog: input without a message');
+    if (s.kind !== 'ask') throw new Error('dialog: a prompt takes no input');
     let answer: boolean | null = null;
     if ('tap' in i) {
       if (i.tap === 'yes') answer = true;
       else if (i.tap === 'no' || i.tap === 'back') answer = false;
     } else if (i.button === 'up' || i.button === 'down') {
-      q.cursor = q.cursor === 0 ? 1 : 0;
-      this.sound(1500);
-    }
-    else if (i.button === 'a') answer = q.cursor === 0;
+      s.cursor = s.cursor === 0 ? 1 : 0;
+      this.o.sound(1500);
+    } else if (i.button === 'a') answer = s.cursor === 0;
     else if (i.button === 'b') answer = false;
     if (answer === null) return;
-    this.sound('tap' in i && (i.tap === 'yes' || i.tap === 'no') ? 1508 : 1500);
-    this.ask = null;
-    return q.then(answer);
+    this.o.sound('tap' in i && (i.tap === 'yes' || i.tap === 'no') ? 1508 : 1500);
+    this.clear();
+    return s.then(answer);
+  }
+
+  /** A tick's printing or input, for a scene that reads its own. */
+  run(f: InputFrame): Step {
+    if (this.printing) return this.print(f);
+    const inputs: Input[] = [...f.pressed.map((button) => ({ button })), ...(f.tap === undefined ? [] : [{ tap: f.tap }])];
+    for (const i of inputs) {
+      if (!this.active || this.printing) return;
+      const step = this.input(i);
+      if (step) return step;
+    }
+    return;
   }
 }
