@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { Battle, BattleChoice, BattleDeps } from '@opensinnoh/contracts';
 import { ROM } from '../../../../tests/rom.ts';
 import { P, type RomMon, romBattle, romRecords, tell } from './rom-battle.ts';
+import { SE } from './sounds.ts';
+
+/** `SE`'s names by number. */
+const NAMES = new Map<number, string>(Object.entries(SE).flatMap(([k, v]) => (typeof v === 'number' ? [[v, k] as [number, string]] : v.map((n, i): [number, string] => [n, `${k} ${i + 1}`]))));
 
 type Heard = { tick: number; what: string; pan: number };
 
@@ -19,6 +23,8 @@ function listen(own: RomMon[], foe: RomMon[], o: Parameters<typeof romBattle>[2]
       until = now() + cry;
     },
     cryPlaying: () => now() < until,
+    engineSe: (n, pan) => put(NAMES.get(n) ?? String(n), pan),
+    stopEngineSe: (n) => put(`${NAMES.get(n)} stops`),
   };
   const b = romBattle(own, foe, { ...o, deps: { ...o.deps, sound } });
   /** The sounds until the next prompt, after `choice`. */
@@ -27,20 +33,21 @@ function listen(own: RomMon[], foe: RomMon[], o: Parameters<typeof romBattle>[2]
     tell(b, choice, each);
     return [...heard];
   };
-  return { b, next };
+  return { b, heard, next };
 }
 const what = (h: Heard[]) => h.map((x) => x.what);
+const cries = (h: Heard[]) => h.filter((x) => / (normal|pinch|faint)$/.test(x.what));
 
 describe.skipIf(!ROM)('cries in battle (OPENSINNOH_NDS_ROM)', () => {
   it('a wild Pokémon cries in place, then the one sent out, each from its side', () => {
     const { next } = listen([{ species: 'BIDOOF' }], [{ species: 'STARLY' }], { wild: true });
-    expect(next().map((h) => [h.what, h.pan])).toEqual([['STARLY normal', 117], ['BIDOOF normal', -117]]);
+    expect(cries(next()).map((h) => [h.what, h.pan])).toEqual([['STARLY normal', 117], ['BIDOOF normal', -117]]);
   });
 
   it('one that is hurt or has a condition cries in pain', () => {
     for (const mon of [{ species: 'BIDOOF', hp: 20 }, { species: 'BIDOOF', status: 'burn' as const }]) {
       const { next } = listen([mon], [{ species: 'STARLY' }], { wild: true });
-      expect(what(next()), JSON.stringify(mon)).toEqual(['STARLY normal', 'BIDOOF pinch']);
+      expect(what(cries(next())), JSON.stringify(mon)).toEqual(['STARLY normal', 'BIDOOF pinch']);
     }
   });
 
@@ -48,7 +55,7 @@ describe.skipIf(!ROM)('cries in battle (OPENSINNOH_NDS_ROM)', () => {
     const { reg } = romRecords();
     const at = (species: string) => {
       const { next } = listen([{ species: 'BIDOOF' }], [{ species }], { wild: true });
-      return next()[0]!.tick;
+      return cries(next())[0]!.tick;
     };
     const late = [...reg.pokemonSprites].find(([id, s]) => (s.front.cryDelay ?? 0) > 5 && reg.species.get(id)?.name)![0].split('SPECIES_')[1]!;
     const delay = (s: string) => reg.pokemonSprites.get(P(`SPECIES_${s}`))!.front.cryDelay ?? 0;
@@ -66,5 +73,46 @@ describe.skipIf(!ROM)('cries in battle (OPENSINNOH_NDS_ROM)', () => {
     const cry = heard.find((h) => h.what === 'STARLY faint')!;
     expect(cry.pan).toBe(117);
     expect(sinks - cry.tick).toBeGreaterThanOrEqual(40);
+  });
+});
+
+describe.skipIf(!ROM)('battle sounds (OPENSINNOH_NDS_ROM)', () => {
+  it.each([
+    ['BIDOOF', 'hit'],
+    ['GYARADOS', 'hitStrong'],
+    ['BUDEW', 'hitWeak'],
+  ])('a Thunderbolt on %s: %s, from its side', (species, sound) => {
+    const { next } = listen([{ species: 'BIDOOF', moves: ['THUNDERBOLT'], level: 5 }], [{ species, level: 80 }], { wild: true });
+    next();
+    const heard = next({ kind: 'move', slot: 0 });
+    expect(heard.filter((h) => h.what.startsWith('hit')).map((h) => [h.what, h.pan])).toEqual([[sound, 117]]);
+  });
+
+  it('every hit of a multi-hit move sounds as effective as the move', () => {
+    const { next } = listen([{ species: 'BIDOOF', moves: ['DOUBLE_KICK'], level: 5 }], [{ species: 'SNORLAX', level: 80 }], { wild: true });
+    next();
+    expect(what(next({ kind: 'move', slot: 0 })).filter((x) => x.startsWith('hit'))).toEqual(['hitStrong', 'hitStrong']);
+  });
+
+  it('a win: the fall, the music, the Exp. bar until it is full, the level-up', () => {
+    const { next } = listen([{ species: 'BIDOOF', moves: ['CLOSE_COMBAT'], level: 7 }], [{ species: 'CHANSEY', level: 5 }], { wild: true });
+    next();
+    const heard = what(next({ kind: 'move', slot: 0 }));
+    expect(heard.slice(heard.indexOf('CHANSEY faint'), heard.indexOf('levelUp') + 1)).toEqual(['CHANSEY faint', 'faint', 'victory', 'exp', 'exp stops', 'levelUp']);
+  });
+
+  it('a ball: thrown, on the Pokémon, down in four bounces, each rock, shut', () => {
+    const { next } = listen([{ species: 'BIDOOF' }], [{ species: 'STARLY', level: 5 }], { wild: true, deps: { bag: { balls: [{ item: P('ITEM_MASTER_BALL'), count: 1 }] } } });
+    next();
+    const heard = what(next({ kind: 'item', item: P('ITEM_MASTER_BALL') }));
+    expect(heard).toEqual(['decide', 'throw', 'ballHit', 'bounce 1', 'bounce 1', 'bounce 2', 'bounce 3', 'bounce 4', 'ballRock', 'ballRock', 'ballRock', 'caught', 'victory']);
+  });
+
+  it('the card: it slides in, the cursor moves, a button is pressed; running away', () => {
+    const { b, heard, next } = listen([{ species: 'RAYQUAZA' }], [{ species: 'STARLY', level: 5 }], { wild: true });
+    expect(what(next()).at(-1)).toBe('cardIn');
+    heard.length = 0;
+    for (const button of ['down', 'a'] as const) b.step({ held: [], pressed: [button], touch: null });
+    expect(what(heard)).toEqual(['confirm', 'decide', 'escape']);
   });
 });

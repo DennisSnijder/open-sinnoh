@@ -50,6 +50,7 @@ import { obedienceRules, obeyLevel } from './controller/obedience.ts';
 import { foundItem } from './controller/found-items.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
+import { SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { AnimVm, animSupport, commonAnimation, type AnimSound } from './anim/index.ts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
@@ -100,16 +101,6 @@ const BATTLE_TYPE_CATCH_TUTORIAL = 1 << 10;
 const FRONTIER_AI = 0b111;
 /** Decomp BATTLE_TYPE_ROAMER: a roaming Pokémon (contracts `WildSpec.roamer`). */
 const BATTLE_TYPE_ROAMER = 1 << 8;
-/** Decomp SEQ_SE_DP_PINPON: the announcer's chime ("You're out of Safari Balls!"). */
-const SE_PINPON = 1521;
-/** Decomp SE_CONFIRM: a press that ends a message's {clear}/{scroll} wait (TextPrinter_Continue). */
-const SE_CONFIRM = 1500;
-/** The sound of a wild Pokémon running off (subscript_enemy_escape's PlaySound 1791). */
-const SE_ESCAPE = 1791;
-/** SEQ_SE_DP_POKE_DEAD3: a Pokémon falls. */
-const SE_FAINT = 1795;
-/** Decomp BATTLE_SOUND_PAN_RIGHT, the enemy's side; the player's is as far left. */
-const SOUND_PAN = 117;
 /** The catching tutorial's wait before the ball (decomp GetCatchTutorialLowHPInput: 60 frames). */
 const TUTORIAL_WAIT = 30;
 
@@ -616,7 +607,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.input = input;
     // An answer already given (the card answers between ticks) waits for the script: a key press for the same
     // prompt in this tick is not a second answer.
-    if (this.prompt && !this.answer) this.navigate(input);
+    if (this.prompt && !this.answer) {
+      const { prompt } = this;
+      const at = 'cursor' in prompt ? prompt.cursor : 0;
+      this.navigate(input);
+      if (this.prompt === prompt && 'cursor' in prompt && prompt.cursor !== at) this.engineSe(SE.confirm);
+    }
     this.script.next();
     this.sendOuts.tick();
     this.cries = this.cries.filter((c) => {
@@ -629,6 +625,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   choose(choice: BattleChoice): void {
+    // The bag and the party, screens of their own, press their own buttons.
+    const card = this.prompt && !['bag', 'party', 'pokedex', 'naming'].includes(this.prompt.kind);
+    this.take(choice);
+    if (card) this.engineSe(SE.decide);
+  }
+
+  private take(choice: BattleChoice): void {
     const p = this.prompt;
     if (!p || this.answer) throw new Error(`battle: no prompt waits for ${JSON.stringify(choice)}`);
     const actor = this.actor;
@@ -655,7 +658,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       // Decomp PLAYER_INPUT_FIGHT under Encore: no move list, the encored move goes at once.
       const encored = this.encoreSlot(this.actor);
       if (encored !== null) {
-        this.choose({ kind: 'move', slot: encored });
+        this.take({ kind: 'move', slot: encored });
         return;
       }
       this.prompt = { kind: 'fight', cursor: this.moveCursor.get(this.acting.mon) ?? 0, moves: this.moveViews(this.acting.mon, this.acting), actor: p.actor };
@@ -1222,6 +1225,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     } else yield* this.say(message);
     this.answer = null;
     this.prompt = prompt;
+    if (prompt.kind === 'command') this.engineSe(SE.cardIn);
     while (!this.answer) yield;
     const answer = this.answer;
     this.answer = null;
@@ -1378,12 +1382,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return escaped;
   }
 
-  /** How the player got away (decomp subscript_escape). */
-  private escapeLine(): string {
+  /** The player gets away (decomp subscript_escape). */
+  private *runAway(): Tick {
     const { mon, view } = this.player;
-    if (mon.ability && bare(mon.ability) === 'ABILITY_RUN_AWAY') return this.text.get('PokemonFledUsingItsAbility', [view.name, this.protocol.abilityName('Run Away')]);
-    if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') return this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]);
-    return this.text.get('GotAwaySafely');
+    this.engineSe(SE.escape, this.player);
+    if (mon.ability && bare(mon.ability) === 'ABILITY_RUN_AWAY') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, this.protocol.abilityName('Run Away')]));
+    else if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]));
+    else yield* this.say(this.text.get('GotAwaySafely'));
+    this.outcome = 'fled';
   }
 
   /** The player's one command (singles, and battler 0 beside an AI partner) and the turn it starts. */
@@ -1398,8 +1404,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     if (choice.kind === 'run') {
       if (this.escapes()) {
-        yield* this.say(this.escapeLine());
-        this.outcome = 'fled';
+        yield* this.runAway();
         return;
       }
       yield* this.say(this.text.get('CantEscape'));
@@ -1540,7 +1545,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (this.outcome) return;
     if (flees) {
       // subscript_enemy_escape.
-      this.engineSe(SE_ESCAPE);
+      this.engineSe(SE.escape, foe);
       yield* this.say(this.text.get('TheWildPokemonFled', [foe.view.name]));
       this.outcome = 'enemy-fled';
     } else yield* this.say(this.text.get('PokemonIsWatchingCarefully', [foe.view.name]));
@@ -1575,7 +1580,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     yield* this.say(this.text.get(BROKE_FREE[shakes]!));
     if (s.balls > 0) return;
-    this.engineSe(SE_PINPON);
+    this.engineSe(SE.chime);
     yield* this.say(this.text.get('YoureOutOfSafariBallsGameOver'));
     this.outcome = 'fled';
   }
@@ -1600,6 +1605,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const player = this.deps.player.name;
     yield* this.say(this.text.get(what === 'bait' ? 'PlayerThrewSomeBaitAtThePokemon' : 'PlayerThrewMudAtThePokemon', [player, foe.view.name]));
     // ThrowPokeball BTLSCR_THROW_SAFARI_BAIT / _ROCK: the trainer throws, the bait or mud flies to the Pokémon.
+    this.engineSe(SE.throw);
     const item = this.safariBallItem().id;
     for (let t = 1; t <= BALL_FLIGHT; t++) {
       if (this.playerTrainer) this.playerTrainer.throwTick = t - 1;
@@ -1877,6 +1883,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *foeItem(user: Side, itemNumber: number, category: number): Tick {
     const item = bySharedSource(this.deps.registries.items, itemNumber);
     if (!item) throw new Error(`battle: the trainer AI used item ${itemNumber}, which no pack has`);
+    this.engineSe(SE.item, user);
     yield* this.say(this.text.get('TrUsedOneItem', [...this.trainerVars(this.trainers[user.id]!), item.name]));
     const sim = this.activeSim(this.teams[user.id]!);
     if (category === ITEM_AI_CATEGORY.FULL_RESTORE) {
@@ -2033,10 +2040,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.anim = null;
   }
 
-  /** One of the battle's own sounds, by Platinum's sequence number (BattleDeps.sound `engineSe`, else `se`). */
-  engineSe(n: number): void {
+  /** One of the battle's own sounds, by Platinum's sequence number (BattleDeps.sound `engineSe`, else `se`), from a battler's side. */
+  engineSe(n: number, side?: Side): void {
     const s = this.deps.sound;
-    if (s?.engineSe) s.engineSe(n);
+    if (s?.engineSe) s.engineSe(n, side ? this.pan(side) : 0);
     else s?.se?.(n);
   }
 
@@ -2058,17 +2065,21 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
+  private pan(side: Side): number {
+    return side.id & 1 ? SOUND_PAN : -SOUND_PAN;
+  }
+
   /** A battler's cry as it is now (decomp PlayCryWithParams), from its own side. */
   private cry(side: Side, mod: CryMod): void {
     const { species, form } = side.view.look ?? side.mon;
-    this.deps.sound?.cry?.(species, form, mod, side.id & 1 ? SOUND_PAN : -SOUND_PAN, 127);
+    this.deps.sound?.cry?.(species, form, mod, this.pan(side), 127);
   }
 
   /**
    * A Pokémon that came in cries, its picture's `cryDelay` ticks later (decomp Species_PlayDelayedCry), worse for wear
    * at half its HP or with a condition (Battler_CryModulation).
    */
-  private cryIn(side: Side): void {
+  cryIn(side: Side): void {
     const pictures = this.deps.registries.pokemonSprites.get(side.mon.species);
     const delay = (side.id & 1 ? pictures?.front : pictures?.back)?.cryDelay ?? 0;
     const { hp, maxHp, status } = side.view;
@@ -2079,7 +2090,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   *faint(side: Side): Tick {
     this.cry(side, 'faint');
     while (this.deps.sound?.cryPlaying?.()) yield;
-    this.engineSe(SE_FAINT);
+    this.engineSe(SE.faint, side);
     for (let k = 8; k <= 80; k += 8) {
       side.view.dy = k;
       side.view.clip = k;
@@ -2259,6 +2270,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         level = up.level;
         this.changeFriendship(mon, 'level-up');
         if (onScreen) {
+          this.engineSe(SE.levelUp);
           // Decomp: curHP += the new max HP − the old, from the HP shown now (the sim's is the end of the turn's).
           const stats = calcStats(this.dex.form(mon.species, mon.form).baseStats, level, mon.ivs, mon.evs, this.dex.nature(mon.pid));
           onScreen.view.level = level;
@@ -2287,12 +2299,17 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const view = shown.view;
     const to = Math.min(span, toExp - base);
     const from = view.exp!.into;
-    while (view.exp!.into !== to) {
+    // Its sound plays while it fills, 8 ticks at least (decomp Task_UpdateExpGauge).
+    this.engineSe(SE.exp);
+    let ticks = 0;
+    for (; view.exp!.into !== to; ticks++) {
       const r = gaugeFrame(span, from, to, EXP_PIXELS, shown.expTemp);
       shown.expTemp = r.temp;
       view.exp = { into: r.shown, span };
       yield;
     }
+    for (; ticks < 8; ticks++) yield;
+    this.deps.sound?.stopEngineSe?.(SE.exp);
   }
 
   /**
@@ -2507,8 +2524,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (answer.kind === 'switch') return answer.slot;
       if (answer.kind === 'run') {
         if (this.escapes()) {
-          yield* this.say(this.escapeLine());
-          this.outcome = 'fled';
+          yield* this.runAway();
           return null;
         }
         yield* this.say(this.text.get('CantEscape'));
@@ -2690,6 +2706,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     } else if (rec.battleUse === BATTLE_USE_ESCAPE) {
       // Decomp subscript_escape_item.
       yield* this.say(this.text.get('UsedTheItem', [rec.name]));
+      this.engineSe(SE.escape, this.player);
       yield* this.say(this.text.get('GotAwaySafely'));
       this.outcome = 'fled';
     } else if (rec.battlePocket & POCKET_BATTLE_ITEMS) yield* this.battleItem(rec);
@@ -2732,6 +2749,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (effect.pp[i] !== undefined) m.pp = effect.pp[i]!;
     });
     const shown = this.playerBattlers().map((b) => this.battlers[b]!).find((x) => this.teams[x.id]!.active === slot);
+    this.engineSe(SE.item, shown);
     if (shown) {
       shown.view.status = effect.status;
       yield* this.gauge(shown, effect.hp);
@@ -2764,6 +2782,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const sim = this.simMon(this.active);
     const name = this.acting.view.name;
     yield* this.say(this.text.get('UsedTheItem', [rec.name]));
+    this.engineSe(SE.item, this.acting);
     for (const [k, v] of Object.entries(use.stages)) {
       if (!v || !(k in ITEM_STAGES)) continue;
       const id = ITEM_STAGES[k as keyof typeof ITEM_STAGES];
@@ -2814,8 +2833,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       touchPressed: this.touchPressed(),
       touchHeld: this.input.touch !== null,
     };
-    // SE_CONFIRM for each press that ends a {clear}/{scroll} wait early; the auto-scroll's own end is silent.
-    for (let i = 0; i < 2; i++) if (p.subStep(input)) this.engineSe(SE_CONFIRM);
+    // A sound for each press that ends a {clear}/{scroll} wait early; the auto-scroll's own end is silent.
+    for (let i = 0; i < 2; i++) if (p.subStep(input)) this.engineSe(SE.confirm);
     // The view's `done`: the text so far is all printed (the printer finished, or waits at a {clear}/{scroll}).
     this.message = { text: p.text(), done: p.done || p.waiting };
   }
@@ -2948,6 +2967,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (p.kind === 'fight') {
       const n = p.moves.length;
       if (press('b')) {
+        this.engineSe(SE.decide);
         this.prompt = this.commandPrompt();
         return;
       }

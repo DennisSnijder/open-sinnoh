@@ -13,6 +13,7 @@ import type { BattleText, Who, WhoPair } from '../messages.ts';
 import type { SimData } from '../sim/dex.ts';
 import { afterHit, dsOrder, ENDS, EXP_DUE, isBlocked, targetOf } from './ds-order.ts';
 import { DISOBEY, type DISOBEY_STRINGS } from './obedience.ts';
+import { SE } from './sounds.ts';
 import { bare, STATUS_FROM_SIM, type BattleHost, type Side, type SimMon, type Tick } from './host.ts';
 
 /** subscript_form_change's sounds (PlaySound 1980 and 1984). */
@@ -142,7 +143,6 @@ export interface ProtocolHost extends BattleHost {
   battlerOf(ident: string): number;
   item(id: Id): Item;
   who(side: Side): Who;
-  engineSe(n: number): void;
   animate(record: BattleAnimation | null, label: string, user: Side, target: Side, effectChance?: number, power?: number): Tick;
   gauge(side: Side, to: number): Tick;
   faint(side: Side): Tick;
@@ -228,7 +228,7 @@ export class ProtocolPlayback {
             const h = this.hitAnims;
             if (h && h.target === target && h.played) yield* this.host.animate(moveAnimation(this.host.deps.registries, h.move), h.move, h.user, h.target);
             if (h && h.target === target) h.played = true;
-            yield* this.hit(target);
+            yield* this.hit(target, lines, i);
           }
           const wish = cmd === '-heal' && from ? WISHES[from] : undefined;
           if (wish) yield* this.say(this.text.get(wish));
@@ -364,6 +364,7 @@ export class ProtocolPlayback {
           const roamer = this.sideOf(a);
           // Decomp subscript_enemy_escape / subscript_enemy_escape_failed (its "can't escape" is the _Ally line).
           if (b === 'fled') {
+            this.host.engineSe(SE.escape, roamer);
             yield* this.say(this.text.get('TheWildPokemonFled', [roamer.view.name]));
             this.host.outcome = 'fled';
             return;
@@ -558,10 +559,10 @@ export class ProtocolPlayback {
         view.mosaic = intensity * 2;
       }
     };
-    this.host.engineSe(SEQ_SE_DP_W100);
+    this.host.engineSe(SEQ_SE_DP_W100, target);
     yield* mosaic(target.view, 8);
     target.view.form = form;
-    this.host.engineSe(SEQ_SE_DP_W107);
+    this.host.engineSe(SEQ_SE_DP_W107, target);
     yield* mosaic(target.view, 0);
     delete target.view.mosaic;
     yield* this.say(this.text.get('PokemonTransformed', [target.view.name], this.host.who(target)));
@@ -1112,8 +1113,17 @@ export class ProtocolPlayback {
     yield* this.host.animate(commonAnimation(this.host.deps.registries, name), name, side, other);
   }
 
-  /** The DS's generic hit: the target blinks and shakes (the move animations play separately). */
-  private *hit(target: Side): Tick {
+  /**
+   * The DS's generic hit: its sound by how effective the move was (told after the hits: `at` is the hit's line), and
+   * the target blinks and shakes (the move animations play separately).
+   */
+  private *hit(target: Side, lines: string[][] = [], at = 0): Tick {
+    let sound: number = SE.hit;
+    for (let k = at + 1; k < lines.length && !ENDS.has(lines[k]![1]!); k++) {
+      const [, cmd = '', who = ''] = lines[k]!;
+      if ((cmd === '-supereffective' || cmd === '-resisted') && this.sideOf(who) === target) sound = cmd === '-resisted' ? SE.hitWeak : SE.hitStrong;
+    }
+    this.host.engineSe(sound, target);
     for (let t = 0; t < 12; t++) {
       target.view.visible = t % 4 >= 2;
       target.view.dx = t % 4 < 2 ? (t % 2 ? 2 : -2) : 0;

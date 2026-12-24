@@ -48,6 +48,8 @@ export interface BattleHost {
   print(message: string): Tick;
   /** The wait after a message. */
   hold(): Tick;
+  /** One of the battle's own sounds (`SE`), from a battler's side. */
+  engineSe(n: number, side?: Side): void;
   /** The victory music, once. */
   victory(): void;
 }
