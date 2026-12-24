@@ -72,7 +72,6 @@ export interface InGameUi {
   /** Opens the start menu (X for one tick) when the field takes it. */
   openStartMenu(): void;
   togglePoketch(): boolean;
-  /** Shows a short player-facing notice (a failed save write). */
   /** A line over the game for 8 s: an error (the default) or, `info`, a calm result (a mod turned on, a save loaded). */
   notice(message: string, tone?: 'error' | 'info'): void;
   /** Shows a brief neutral note (the zoom after a shortcut), for `ms`; a newer one replaces it. */
@@ -389,7 +388,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     scrollToCursor(root);
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
     if (typing) wireTyping(typing, deps);
-    else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)));
+    else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)), !entering && !followCursor);
     followCursor = false;
   };
 
