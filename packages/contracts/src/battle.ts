@@ -136,6 +136,21 @@ export interface BattleSetup {
   music?: Id;
 }
 
+/**
+ * 0.71.0. The encounter cut-ins (decomp enum EncEffectCutIn): by place, against a trainer or not, and whether the foe's
+ * first Pokémon has the higher level; the Gym Leaders' and the League's by name; doubles, Team Galactic's grunts and its
+ * bosses, the Battle Frontier, and the two for rare Pokémon.
+ */
+export type EncounterCutIn =
+  | `${'' | 'trainer-'}${'grass' | 'water' | 'cave'}-${'lower' | 'higher'}`
+  | `leader-${'roark' | 'gardenia' | 'wake' | 'maylene' | 'fantina' | 'candice' | 'byron' | 'volkner'}`
+  | `league-${'aaron' | 'bertha' | 'flint' | 'lucian' | 'cynthia'}`
+  | 'double'
+  | `galactic-${'grunt' | 'boss'}`
+  | 'frontier'
+  | 'mythical'
+  | 'legendary';
+
 /** What a script asks `FieldHost.startBattle` for (0.14.0): the setup without its scene, which the world adds. */
 export type BattleRequest = Omit<BattleSetup, 'background' | 'terrain' | 'time' | 'weather'>;
 
@@ -402,10 +417,10 @@ export interface BattleView {
   /** Ticks since the battle started. */
   tick: number;
   /**
-   * The field-to-battle transition: the field shows under it while `field` is true (white flashes, then
-   * black closing in, `amount` 0–1). Null once the scene is up.
+   * The encounter cut-in over the field (0.71.0: which one, and its tick from 0; packages/battle cut-in.ts has their
+   * timing). `foe`: the enemy trainer's name. Null once the scene is up.
    */
-  transition: { field: boolean; flash: number; close: number } | null;
+  transition: { cutIn: EncounterCutIn; tick: number; foe?: string } | null;
   /** Platform slide offsets (enemy from the left, player from the right), DS px; 0 at rest. */
   platforms: { enemyDx: number; playerDx: number };
   /** The player's trainer back sprite (wild intro): its offset and the frame of its throw (null = still). */

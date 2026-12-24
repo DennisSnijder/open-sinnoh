@@ -43,6 +43,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   scripts; `PokemonSpriteAnim.frames` with the table's loops written out; the `ui2d/battle/shadows` sheet (small, medium, large).
   An objective step's text may name the rival, as `{var 0}`. `ParticleSystem.archive: 'cut-in'` and the
   sheets `ui2d/cut_in/*` (the encounter cut-ins' art) and `ui2d/battle/substitute` (the doll). `EncounterTable.forms`: the forms wild Unown, Shellos and Gastrodon have in a zone.
+  `BattleView.transition` names the encounter cut-in (`EncounterCutIn`) and its tick, with the trainer's name (`foe`), instead of `flash` and
+  `close`: `packages/battle/src/cut-in.ts` has the timing. `MountFieldRenderer` takes only the world's `view` and `fadeState`.
   Pokémon moving outside battle: `entrance?` in `EvolutionSpriteView` and the capsule Test's `sprite` (for `frame`, `dx`, `dy`),
   `HatchView.mon`, `TradeView.sent`/`received` and `SummaryView.mon`, with its `mirrored`;
   `HallOfFameRecordView.member.picture`; `SpeciesStats.flipSprite?`.
@@ -59,6 +61,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   with a null `slot` (the Escape Rope), `FeaturesView.clip?` (Canalave Gym's camera planes), `AppRequest` `party` `use`,
   `AppHost.shopCamera?` (a shop's camera slide) and `AppHost.savePose?`. `HallOfFameRecordView.group.confetti`: the steps it
   has fallen, or null (was a boolean).
+- 0.71.0: the Pokétch. `PoketchModel.reload()` (the field map came back after a battle, a full-screen app or a warp: the current
+  app starts again and keeps only its short-term memory), `PoketchSprite.behind?` (under the icons), and
+  `PoketchView.grabs?` (what a finger beside it takes hold of).
 - 0.70.1: exports nothing used are gone (`AppName`, `BattleTowerMode`, `TvSavedType`, `CONTEST_JUDGES`, `HEARTGOLD_BADGES`, `VILLA_VISITOR_NONE`,
   `villaVisitorBand`; core `canLearnTm`).
 - 0.70.0: `BagView.canMove` and `moving` (SELECT moves an item within its pocket); `BerryTagView` (the Bag's CHECK TAG) with

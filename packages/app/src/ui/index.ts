@@ -402,10 +402,12 @@ export function mountUi(deps: UiDeps): InGameUi {
     followCursor = false;
   };
 
-  // The hints for what only the app's buttons do (the card's signature on Y, the Underground's radar on R), named in
-  // the controls the player uses: once each time the card's back shows, once a visit to the Underground.
+  // The hints for what only the app's buttons do (the card's signature on Y, the Underground's radar on R, the Pokétch's
+  // touch mode on Y), named in the controls the player uses: once each time the card's back shows, once a visit to the
+  // Underground, once a session.
   let signHinted = false;
   let radarHinted = false;
+  let watchHinted = false;
   const hints = (game: Game, view: AppView | null) => {
     const back = view?.app === 'trainer-card' && view.side === 'back';
     if (back && !view.signing && !signHinted) {
@@ -419,6 +421,12 @@ export function mountUi(deps: UiDeps): InGameUi {
       api.toast(S.game.radarHint(controls.buttonName('r')), HINT_MS);
     }
     if (!underground) radarHinted = false;
+    // A finger needs no telling that its screen is touched.
+    const y = controls.device === 'touch' ? null : controls.buttonName('y');
+    if (poketch.shown && !watchHinted && y) {
+      watchHinted = true;
+      api.toast(S.game.watchHint(y), HINT_MS);
+    }
   };
 
   // A new player on the keyboard: the arrow keys, if the player stands still without them, then once the menu's key.

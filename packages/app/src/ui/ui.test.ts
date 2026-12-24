@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import { hpColor, hpPixels } from './art.ts';
 import { DEFAULT_OPTIONS, parseOptions } from './options.ts';
+import { fingerTouch } from './poketch.ts';
 import { poketchAppIndex, UiStrings } from './strings.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../../../packs/fixture/data.json', import.meta.url), 'utf8')) as {
@@ -53,5 +54,18 @@ describe('stored options', () => {
     delete old.followerStyle;
     delete old.autoLowercase;
     expect(parseOptions(JSON.stringify(old))).toEqual({ options: { ...DEFAULT_OPTIONS, textSpeed: 2, followers: 1, sound: 1 }, problem: null });
+  });
+});
+
+describe('a finger on the Pokétch', () => {
+  const arrows = [{ x: 64, y: 112, width: 16, height: 16 }, { x: 112, y: 112, width: 16, height: 16 }];
+  it('lands in the target it is in, else in the nearest one within 44 CSS px, else where it is', () => {
+    expect(fingerTouch({ x: 70, y: 120 }, arrows, 1)).toEqual({ x: 70, y: 120 });
+    expect(fingerTouch({ x: 60, y: 100 }, arrows, 1)).toEqual({ x: 64, y: 112 });
+    expect(fingerTouch({ x: 100, y: 130 }, arrows, 1)).toEqual({ x: 112, y: 127 });
+    expect(fingerTouch({ x: 96, y: 60 }, arrows, 1)).toEqual({ x: 96, y: 60 });
+    // On a card twice the size a 16 px arrow is 32 CSS px: 3 more each side.
+    expect(fingerTouch({ x: 60, y: 120 }, arrows, 2)).toEqual({ x: 60, y: 120 });
+    expect(fingerTouch({ x: 61, y: 120 }, arrows, 2)).toEqual({ x: 64, y: 120 });
   });
 });
