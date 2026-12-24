@@ -4,7 +4,8 @@ import { DEFAULT_CLOCK, eggCycleLength, RECORD_EGGS_HATCHED, RECORD_STEPS, type 
 import type { BillboardSprite, Prop, Registries } from '@opensinnoh/contracts';
 import { FakeRunner, f, mon, newState, pos, registries, setup } from './testing.ts';
 import { HGSS_PLAYER_SPRITES, LOCALID_FOLLOWER, LOCALID_PLAYER } from '@opensinnoh/contracts';
-import { bgFacingMatches, createWorld, MOVEMENT_TYPE_FOLLOW_PLAYER, WARP_FADE_TICKS } from './world.ts';
+import { bgFacingMatches, createWorld, MOVEMENT_TYPE_FOLLOW_PLAYER } from './world.ts';
+import { WARP_FADE_TICKS } from './mapchange.ts';
 import { terrainHeight } from './terrain.ts';
 
 describe('movement', () => {

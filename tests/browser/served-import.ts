@@ -47,7 +47,11 @@ export async function serveImport(context: BrowserContext, served: ServedImport)
       return orElse(get.call(this, key), async () => {
         const res = await fetch(`${from.url}/${encodeURIComponent((key as string[])[1]!)}`);
         if (!res.ok) throw new Error(`${res.url}: ${res.status} ${await res.text()}`);
-        return res.status === 204 ? undefined : new Uint8Array(await res.arrayBuffer());
+        if (res.status === 204) return undefined;
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const length = res.headers.get('content-length');
+        if (bytes.length !== Number(length)) throw new Error(`${res.url}: ${bytes.length} bytes of ${length} arrived`);
+        return bytes;
       });
     };
     IDBObjectStore.prototype.count = function (key) {

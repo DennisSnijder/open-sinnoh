@@ -41,7 +41,7 @@ export const SECTIONS: readonly { id: SectionId; readonly label: string }[] = ([
 }));
 
 /**
- * The DATA section's actions (game-view.ts). Each resolves to a one-line result for the player (shown in the
+ * The DATA section's actions (data-actions.ts). Each resolves to a one-line result for the player (shown in the
  * description window; '' for none) or throws an Error whose message is. One that needs a file opens the browser's
  * file dialog.
  */

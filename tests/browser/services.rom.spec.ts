@@ -281,6 +281,17 @@ test('svc-dept-store(-2f, -3f, -b1f): the Veilstone Department Store floors with
         await expect.poll(async () => JSON.stringify(await art()), { timeout: 10_000 }).toMatch(/"frames":[1-9]\d*,"panel":1/);
         await martScreenChecks(project === 'phone');
         await layoutChecks(min);
+        if (line.action.name.startsWith('dept-3f')) {
+          // The TM counters: each machine by its move, beside its number (Shop_MenuPrintCallback), clear of its price.
+          const rows = await page.locator('.mart-list .item-row[data-item]').evaluateAll((all) =>
+            all.map((e) => ({ number: e.querySelectorAll('.item-number').length, css: e.querySelector('.item-number.css') !== null, gap: e.querySelector('.price')!.getBoundingClientRect().left - e.querySelector('.item-name')!.getBoundingClientRect().right })),
+          );
+          expect(rows.length).toBeGreaterThan(0);
+          for (const r of rows) {
+            expect(r).toMatchObject({ number: 1, css: false });
+            expect(r.gap).toBeGreaterThan(0);
+          }
+        }
         checks.push(line.action.name);
       },
     });

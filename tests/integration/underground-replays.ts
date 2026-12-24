@@ -1,6 +1,6 @@
 /**
  * The Underground `sys-` replays, spread over files: each runs on the run's seeds (tests/soak.ts) with the driver's
- * save round trip, and the stand-ins it meets exactly its allowlist's.
+ * save round trip, and meets no stand-in.
  */
 import { expect, it } from 'vitest';
 import { createGame, CountingStubLog, gameDriver } from '@opensinnoh/game';
@@ -13,11 +13,6 @@ import { romPacks, romSlice } from '../rom.ts';
 import { readReplay, resolveReplay } from '../rom-replays/sys-replays.ts';
 import { SEEDS } from '../soak.ts';
 
-/** The stand-ins a replay meets (on every seed). */
-const STUBS: Record<string, string[]> = {
-  'sys-underground-base': ['journal:secret-base'],
-};
-
 export function undergroundReplay(file: string): void {
   for (const seed of SEEDS) {
     it(`${file} on seed ${seed}, save round trip`, async () => {
@@ -27,7 +22,7 @@ export function undergroundReplay(file: string): void {
       const result = await runReplay(gameDriver(game), readReplay(`${file}.replay`), { name: `${file}.replay`, resolve: resolveReplay, registries: game.registries, seed });
       expect(result.error).toBeUndefined();
       expect(result).toMatchObject({ ok: true, determinism: DETERMINISM, roundTrip: 'identical' });
-      expect(log.report().map((s) => s.key).sort()).toEqual([...(STUBS[file] ?? [])].sort());
+      expect(log.report()).toEqual([]);
     }, 600000);
   }
 }

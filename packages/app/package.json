@@ -15,6 +15,7 @@
     "@opensinnoh/nds": "workspace:*",
     "@opensinnoh/render": "workspace:*",
     "@opensinnoh/sandbox": "workspace:*",
+    "@opensinnoh/services": "workspace:*",
     "@opensinnoh/text": "workspace:*",
     "@opensinnoh/ui": "workspace:*",
     "@opensinnoh/vm": "workspace:*",

@@ -6,7 +6,7 @@
  */
 import type { AppView, MartView, PokegearView, Registries, SaveView, StartMenuView } from '@opensinnoh/contracts';
 import { trainerCard } from './apps-m3a.ts';
-import { bag } from './bag.ts';
+import { bag, numberedName } from './bag.ts';
 import { naming } from './naming.ts';
 import { storage } from './storage.ts';
 import type { Art } from './art.ts';
@@ -350,6 +350,8 @@ const MART_TILES = {
 } as const;
 /** The item icon sprite's centre (sShop_SpriteTemplates SHOP_SPRITE_ITEM_ICON), its 32×32 cell around it. */
 const MART_ICON = { x: 22, y: 172 };
+/** Where a machine's number is in its row (Shop_MenuPrintCallback); selling is the bag's list on the DS, a px lower. */
+const MART_NUMBER = { x: 8, buy: 4, sell: 5 };
 
 /**
  * The mart as one DS screen at the UI unit (decomp shop_menu.c): the BUY/SELL/SEE YA! window and the clerk's
@@ -377,7 +379,7 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   const list = el('div', 'item-list mart-list');
   list.dataset.scrolls = '';
   v.rows.forEach((r, i) => {
-    const row = stop(d, `row:${i}`, [el('span', 'item-name', d.text(r.label)), el('span', 'price', d.text(r.right))], 'item-row', v.cursor === i);
+    const row = stop(d, `row:${i}`, [...(r.numbered ? numberedName(d, r.numbered, MART_NUMBER.x, v.mode === 'sell' ? MART_NUMBER.sell : MART_NUMBER.buy) : [el('span', 'item-name', d.text(r.label))]), el('span', 'price', d.text(r.right))], 'item-row', v.cursor === i);
     row.dataset.item = r.item;
     list.append(row);
   });

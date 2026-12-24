@@ -661,6 +661,7 @@ export const DE: Strings = {
     previous: 'Zurück',
     next: 'Weiter',
     previousOption: 'Vorherige Option',
+    playCry: 'Ruf noch einmal abspielen',
     nextOption: 'Nächste Option',
     bodyShape: (n) => `Körperform ${n}`,
     hallOfFame: 'Ruhmeshalle',

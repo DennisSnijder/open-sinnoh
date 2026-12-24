@@ -390,7 +390,7 @@ export const MENU_TEXT = {
   /** Route 224's tablet (decomp NAMING_SCREEN_TYPE_SHAYMIN_TABLET). */
   nameTablet: 'NamingScreen_Text_ThanksPrompt',
   nameBack: 'pl_msg_pokedex_back',
-  nameOk: 'PokemonSummary_Text_SelectBattleMoveOk',
+  ok: 'PokemonSummary_Text_SelectBattleMoveOk',
 
   cardIdNo: 'TrainerCard_Text_IDNo',
   cardName: 'TrainerCard_Text_Name',

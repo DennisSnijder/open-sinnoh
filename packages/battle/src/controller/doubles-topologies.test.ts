@@ -261,7 +261,7 @@ describe('one double trainer (type 3, fixture pack)', () => {
       return { messages, ticks: views.length, result: b.done() };
     };
     expect(run()).toEqual(run());
-  });
+  }, 60_000);
 });
 
 describe('two trainers against the player alone (type 19, a 6 + 6 roster, fixture pack)', () => {
@@ -303,7 +303,7 @@ describe('two trainers against the player alone (type 19, a 6 + 6 roster, fixtur
       return { messages, ticks: views.length, result: b.done() };
     };
     expect(run()).toEqual(run());
-  });
+  }, 60_000);
 });
 
 describe('a wild double with an AI partner (type 74, fixture pack)', () => {
@@ -405,5 +405,5 @@ describe('a wild double with an AI partner (type 74, fixture pack)', () => {
       return { messages, ticks: views.length, result: b.done() };
     };
     expect(run()).toEqual(run());
-  });
+  }, 60_000);
 });

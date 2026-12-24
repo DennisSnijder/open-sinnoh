@@ -113,7 +113,7 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
         keys: keys[page]!.map((r) => [...r]),
         cursor: { row, col },
         back: t.t('nameBack'),
-        ok: t.t('nameOk'),
+        ok: t.t('ok'),
       };
     },
     input(i: Input): Step {

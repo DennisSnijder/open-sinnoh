@@ -8,7 +8,6 @@ import { MOVE_REMINDER_MESSAGES } from './move-reminder.ts';
 import { TRADE_MESSAGES } from './trade.ts';
 import { POFFIN_TEXTS } from './poffin-cooking.ts';
 import { CONTEST_APP_TEXTS } from './contest/contest.ts';
-import { CONTEST_ROUND_TEXTS } from './contest/rounds.ts';
 import { FRONTIER_APP_TEXTS } from './frontier.ts';
 import { CASTLE_APP_TEXTS } from './frontier-castle.ts';
 
@@ -36,7 +35,7 @@ export interface MenuMemory {
 
 const memories = new WeakMap<GameState, MenuMemory>();
 /** The messages the menu apps' shared strings check when they are made, beyond MenuText's own. */
-export const CONTEXT_TEXTS = [...SUMMARY_MESSAGES, ...STORAGE_MESSAGES, ...EVOLUTION_STRINGS, ...MOVE_REMINDER_MESSAGES, ...TRADE_MESSAGES, ...POFFIN_TEXTS, ...CONTEST_APP_TEXTS, ...CONTEST_ROUND_TEXTS, ...FRONTIER_APP_TEXTS, ...CASTLE_APP_TEXTS];
+export const CONTEXT_TEXTS = [...SUMMARY_MESSAGES, ...STORAGE_MESSAGES, ...EVOLUTION_STRINGS, ...MOVE_REMINDER_MESSAGES, ...TRADE_MESSAGES, ...POFFIN_TEXTS, ...CONTEST_APP_TEXTS, ...FRONTIER_APP_TEXTS, ...CASTLE_APP_TEXTS];
 const texts = new WeakMap<Registries, MenuText>();
 
 export function menuContext(deps: { registries: Registries; state: GameState; log: StubLog; host: AppHost }): MenuContext {

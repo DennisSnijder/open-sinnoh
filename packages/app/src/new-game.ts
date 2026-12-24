@@ -11,6 +11,11 @@ import { S } from './strings/index.ts';
 export const NAME_MAX = 7;
 const KEY = 'lantern-nds:new-game'; // pre-rename name, kept: players' stored data uses it
 
+/** A new game's PRNG seed. */
+export function randomSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0]!;
+}
+
 /** Player-facing error for unusable new-game settings. */
 export class NewGameSettingsError extends Error {}
 

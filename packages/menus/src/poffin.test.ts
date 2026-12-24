@@ -3,9 +3,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type AppRequest, type GameState, type PoffinCaseView, type SummaryView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, dexOf, setupPokemon, type AppHost, type AppModel, type AppRequest, type GameState, type Poffin, type PoffinCaseView, type PoffinFeedView, type SummaryView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
+import { poffinPreference } from '@opensinnoh/services';
+import type { MenuContext } from './context.ts';
 import { createApp } from './index.ts';
+import { feedScene } from './poffin-case.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -29,6 +32,37 @@ function until(app: AppModel, name: string): void {
   for (let i = 0; i < 2000 && app.view().app !== name; i++) app.step(idle);
   expect(app.view().app).toBe(name);
 }
+
+describe('the eating scene (poffin_case/cutscene.c)', () => {
+  /** The picture's places from its return on to the message, for a Poffin of one flavour. */
+  const eats = (flavor: number) => {
+    const s = fresh();
+    const flavors: Poffin['flavors'] = [0, 0, 0, 0, 0];
+    flavors[flavor] = 32;
+    const poffin = { type: flavor, flavors, smoothness: 20 };
+    const app = feedScene({ registries, state: s, text: { message: (id: string) => id }, host: {} } as unknown as MenuContext, 0, poffin, () => 'pop');
+    const seen: PoffinFeedView[] = [];
+    for (let v = app.view() as PoffinFeedView; !v.message; v = app.view() as PoffinFeedView) {
+      seen.push(v);
+      app.tick!(idle);
+    }
+    return { pref: poffinPreference(poffin, dexOf(registries).nature(s.party[0]!.pid)), seen };
+  };
+
+  it('the Pokémon faces right and hops three times when it likes the Poffin, or shakes itself when it does not', () => {
+    const all = [0, 1, 2, 3, 4].map(eats);
+    const liked = all.find((e) => e.pref === 'like')!;
+    const disliked = all.find((e) => e.pref === 'dislike')!;
+    const neutral = all.find((e) => e.pref === 'neutral')!;
+    expect(liked.seen.length - neutral.seen.length).toBe(28);
+    expect(disliked.seen.length - neutral.seen.length).toBe(33);
+    expect(neutral.seen.at(-1)!.mon).toMatchObject({ mirrored: true, x: 128, y: 96, scale: 4096 });
+    const hops = liked.seen.slice(-27).map((v) => v.mon.y);
+    expect(hops.slice(0, 9)).toEqual([96, 86, 79, 75, 74, 75, 79, 86, 96]);
+    expect([hops.slice(9, 18), hops.slice(18)]).toEqual([hops.slice(0, 9), hops.slice(0, 9)]);
+    expect(disliked.seen.slice(-32, -26).map((v) => v.mon.x - 128)).toEqual([0, 2, 0, -2, 0, 0]);
+  });
+});
 
 describe('the Poffin Case (poffin_case/main.c)', () => {
   it('GIVE: the party, the summary CONDITION and OK, the eating, then A feeds and the raised conditions show', () => {

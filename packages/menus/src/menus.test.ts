@@ -110,6 +110,24 @@ describe('mart app (headless model)', () => {
     expect(press(app, 'a')).toEqual({ app: 'mart', bought: 2, sold: 0 });
   });
 
+  it('lists a TM by its move beside its number, for sale and in the bag (Shop_MenuPrintCallback)', () => {
+    const s = fresh();
+    const tm = { ...registries.items.get(id('ITEM_LESSON_DIG'))!, id: id('ITEM_TM07') };
+    const mart = { ...registries.marts.get(id('MART_COMMON'))!, id: id('MART_LESSONS'), items: [{ item: tm.id, minBadges: 0 }, { item: id('ITEM_TONIC'), minBadges: 0 }] };
+    const more = { ...registries, items: new Map([...registries.items, [tm.id, tm]]), marts: new Map([[mart.id, mart]]) } as unknown as typeof registries;
+    s.bag.tmhms = [{ item: tm.id, count: 2 }];
+    const at = (start: 'buy' | 'sell') => {
+      const app = createApp({ app: 'mart', mart: mart.id, countVar: null, greeting: null, start }, { registries: more, state: s, log: { stub: () => {} }, host: host() });
+      for (let i = 0; i < 20; i++) app.step({ held: [], pressed: [], touch: null });
+      return app;
+    };
+    const numbered = { kind: 'tm', number: '07', name: 'Dig Paw' };
+    expect(view(at('buy')).rows.map((r) => r.numbered)).toEqual([numbered, undefined]);
+    const selling = at('sell');
+    tap(selling, 'pocket:3');
+    expect(view(selling).rows).toMatchObject([{ numbered, right: 'x2' }]);
+  });
+
   it('slides the field camera right before the BUY list and back after it (shop_menu.c Shop_MoveCamera)', () => {
     const camera = (facing: 'up' | 'left') => {
       const s = fresh();

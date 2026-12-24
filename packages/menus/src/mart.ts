@@ -10,6 +10,7 @@ import type { Button, Id } from '@opensinnoh/core';
 import { badgeCount, canGiveItem, gameOf, itemCount, saveTvSegment, type Item, type Mart, type MartView } from '@opensinnoh/contracts';
 import { battlePoints, bpPrice, buy, buyWithBp, canSell, martStock, maxBuy, maxBuyBp, maxSell, sell, sellPrice } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
+import { numbered } from './numbered.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
 
 type Input = { button: Button } | { tap: string };
@@ -227,6 +228,7 @@ export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id |
       const list = rows().map((r) => ({
         item: r.item,
         label: item(r.item).name,
+        numbered: numbered(ctx.registries, item(r.item)),
         right: mode === 'sell' ? (pockets[pocket] === 'key_items' ? '' : `${t.t('bagCountX')}${r.count}`) : t.t(bp ? 'bpPrice' : 'martPrice', String(price(r.item))),
       }));
       const focused = p.kind === 'qty' || p.kind === 'confirm' ? p.item : (list[cursor]?.item ?? null);
