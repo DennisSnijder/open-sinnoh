@@ -89,7 +89,7 @@ function measure(page: Page, mode: Mode): Promise<Measure> {
     const canvas = document.createElement('canvas');
     const field = await mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets: source.assets, log: game.log });
     field.resize(1280, 720, 1);
-    const internals = field as unknown as { scene: THREE.Scene; actors: Map<string, { reflection?: THREE.Sprite }>; debug: { edges: boolean }; viewToWorld: () => THREE.Quaternion };
+    const internals = field as unknown as { scene: THREE.Scene; actors: { byKey: Map<string, { reflection?: THREE.Sprite }> }; debug: { edges: boolean }; viewToWorld: () => THREE.Quaternion };
     const copy = document.createElement('canvas');
     copy.width = canvas.width;
     copy.height = canvas.height;
@@ -206,7 +206,7 @@ function measure(page: Page, mode: Mode): Promise<Measure> {
       if (mode === 'floor') {
         const floor = meshes(/\/yuka_/);
         if (!floor.length) throw new Error('no floor meshes');
-        const reflections = [...internals.actors.values()].flatMap((a) => (a.reflection?.visible ? [a.reflection] : []));
+        const reflections = [...internals.actors.byKey.values()].flatMap((a) => (a.reflection?.visible ? [a.reflection] : []));
         if (!reflections.length) throw new Error('no reflection');
         /** Per pixel: the reflection's change (sum of channel differences), 0 where it changes nothing. */
         const delta = () => {

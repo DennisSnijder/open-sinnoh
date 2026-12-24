@@ -3,8 +3,8 @@ import { expect, it } from 'vitest';
 import type { AssetSource, ModelSprite } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { characterGltf, WALK_BODY_Y } from '../../../tests/fixtures/mod.ts';
+import { FACING_YAW, modelClipAt, modelClips } from './actors.ts';
 import { AssetCache } from './assets.ts';
-import { FACING_YAW, modelClipAt, modelClips } from './renderer.ts';
 
 // three's FileLoader (the glTF's buffer, read as a blob URL) reports progress with the browser's ProgressEvent.
 globalThis.ProgressEvent ??= class extends Event {
