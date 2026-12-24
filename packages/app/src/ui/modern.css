@@ -201,8 +201,8 @@
 .mm .mm-bagpic .item-icon { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: calc(32px * var(--k)); height: calc(32px * var(--k)); background-size: 100% 100%; }
 
 /* A berry's tag: the graph as large as its window lets it be, the flavours around it. */
-.mm-tag.mm .mm-left { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 8px; padding: 8px; }
-.mm-tag.mm[data-layout='phone'] .mm-left { grid-template-rows: auto minmax(0, 1fr) auto; }
+.mm.mm-tag[data-layout] .mm-left { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 8px; padding: 8px; }
+.mm.mm-tag[data-layout='phone'] .mm-left { grid-template-rows: auto minmax(0, 1fr) auto; }
 .mm-taghead { display: grid; justify-items: center; gap: 8px; }
 .mm-tagchart { container: tag-chart / size; display: grid; place-items: center; min-height: 0; }
 .mm-flavors { position: relative; width: max(80px, round(down, min(100cqw - 152px, 100cqh - 64px, 400px), 2px)); aspect-ratio: 59 / 57; }

@@ -393,9 +393,14 @@ until app berry-tag
   await onEveryScreen(page, test.info(), async (screen) => {
     const root = page.locator('[data-screen="berry-tag"]');
     await expect(root).toBeVisible({ timeout: 30_000 });
-    // Texts, picture, arrows and graph: none over another, all in the room.
+    // Texts, picture, arrows and graph: none over another, all in the room (the picture and the arrows less their boxes' empty edges).
     const clash = await root.evaluate((e) => {
-      const parts = [...e.querySelectorAll('.berry-text canvas, .berry-description canvas, .ds-sprite canvas, .berry-arrow, .berry-graph .field')].map((n) => ({ n: (n.closest('[data-tap]:not([data-screen])') as HTMLElement | null)?.dataset.tap ?? n.parentElement!.className, r: n.getBoundingClientRect() }));
+      const drawn = (n: Element) => {
+        const { left, top, right, bottom } = n.getBoundingClientRect();
+        const x = n.matches('.berry-arrow, .ds-sprite canvas') ? ((right - left) * 3) / 16 : 0;
+        return { left: left + x, top: top + x, right: right - x, bottom: bottom - x };
+      };
+      const parts = [...e.querySelectorAll('.berry-text canvas, .berry-description canvas, .ds-sprite canvas, .berry-arrow, .berry-graph .field')].map((n) => ({ n: (n.closest('[data-tap]:not([data-screen])') as HTMLElement | null)?.dataset.tap ?? n.parentElement!.className, r: drawn(n) }));
       const out: string[] = [];
       parts.forEach((a, i) => {
         if (a.r.left < -0.5 || a.r.top < -0.5 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) out.push(`${a.n} is outside`);
@@ -406,10 +411,10 @@ until app berry-tag
     expect(clash, screen).toEqual([]);
     // Portrait: one sheet of paper as tall as the room, no DS screen in a void.
     if (await root.evaluate((e) => e.classList.contains('tall'))) {
-      const r = (await root.boundingBox())!;
-      const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-      expect(r.width, screen).toBeGreaterThan(size.width - 4);
-      expect(r.y + r.height, screen).toBeGreaterThan(size.height - 4);
+      const [r, room] = [(await root.boundingBox())!, (await page.locator('.ui-sheet').boundingBox())!];
+      expect(room.width - r.width, screen).toBeLessThan(4);
+      expect(room.height - r.height, screen).toBeLessThan(4);
     }
+    await page.screenshot({ path: `${SHOTS}/${screen.replace(/\W+/g, '-')}-berry-tag.png` });
   });
 });

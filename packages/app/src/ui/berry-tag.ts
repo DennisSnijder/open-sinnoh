@@ -146,8 +146,12 @@ function tall(d: DrawContext, v: BerryTagView): HTMLElement {
   const x = Math.floor((width - w) / 2);
   root.append(at(el('span', 'berry-graph-field', flavorGraph(v, true, true)), x, y + 18, w, h));
   // Around it as on the DS: spicy over it, dry and sour at its sides, sweet and bitter under it.
-  const places: [x: number, y: number][] = [[Math.floor((width - 56) / 2), y], [x + w + 2, y + 18 + Math.floor(h * 0.33)], [Math.floor(width / 2) + 12, y + 20 + h], [Math.floor(width / 2) - 60, y + 20 + h], [x - 50, y + 18 + Math.floor(h * 0.33)]];
-  v.flavors.forEach((f, i) => root.append(at(label(d, f.label, ['center', '', '', 'end', 'end'][i]), ...places[i]!, i === 0 ? 56 : 48, 16)));
+  const side = y + 18 + Math.floor(h * 0.33);
+  const middle = Math.floor(width / 2);
+  // Under their corners, a sixth in from the graph's sides, but never into each other.
+  const inset = Math.max(28, Math.floor(w / 3));
+  const places: [x: number, y: number][] = [[middle - 28, y], [x + w + 2, side], [middle + inset - 24, y + 20 + h], [middle - inset - 24, y + 20 + h], [x - 50, side]];
+  v.flavors.forEach((f, i) => root.append(at(label(d, f.label, ['center', '', 'center', 'center', 'end'][i]), ...places[i]!, i === 0 ? 56 : 48, 16)));
   root.append(at(el('span', 'berry-panel'), 8, height - 60, width - 16, 52), at(el('div', 'berry-description', d.flow(v.description, true)), 16, height - 58, width - 32, 48));
   return root;
 }
