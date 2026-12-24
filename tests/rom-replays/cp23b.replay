@@ -2,8 +2,8 @@ from cp23a.replay
 +0 reload
 # CP23b (docs/research/story-cp20-24.md §CP23): Heatran (from cp23a's end), back down
 # Stark Mountain; Routes 228 and 229 to the Resort Area, Route 230 to the Fight Area, the ship to Snowpoint,
-# Snowpoint Temple to B5F and back, Snowpoint's Pokémon Center. Wild Pokémon are fought by the auto policy until
-# the second heal at the Survival Area, then fled.
+# Snowpoint Temple to B5F and back, Snowpoint's Pokémon Center. Wild Pokémon are fled after Heatran, which can leave one
+# Pokémon standing (Buck, who heals the party, is gone by then).
 +0 wild auto
 +0 evolve auto
 until idle 3000
@@ -21,7 +21,8 @@ until idle 3000
 +0 assert var platinum:VAR_STARK_MOUNTAIN_ROOM_3_STATE 2
 +0 assert flag platinum:FLAG_UNLOCKED_VS_SEEKER_LVL_5 true
 +8 release select
-# back down through room 2
+# back down through room 2; from here wild Pokémon are fled, to keep the team's HP and PP for the trainers ahead
++0 wild flee
 +0 press down
 until position 7 17 6000
 +0 release down
@@ -586,8 +587,6 @@ advance text
 until state player.zone "platinum:MAP_HEADER_SURVIVAL_AREA" 3000
 +0 release down
 until idle 3000
-# from here wild Pokémon are fled, to keep the team's PP for the trainers ahead
-+0 wild flee
 +8 release select
 # back east over Route 226 to the gate's shore (the walls, Surf)
 +0 press right

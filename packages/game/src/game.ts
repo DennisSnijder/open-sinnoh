@@ -598,7 +598,8 @@ export function createGame(options: GameOptions): Game {
       if (setup.kind === 'wild' && wildBattles === 'flee') {
         log.stub('battle:wild-flee', 'replay "wild flee": the wild Pokémon is met and the player flees without a battle');
         battleLog({ kind: 'wild', trainers: [], species: setup.wild.map((w) => w.species), result: 'fled' });
-        lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, defeated: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [] };
+        const roamer = setup.wild[0]!.roamer;
+        lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, defeated: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [], ...(roamer && { roamer: { hp: roamer.hp, status: roamer.status } }) };
         return;
       }
       // Decomp: a wild Pokémon is seen when the battle starts.
