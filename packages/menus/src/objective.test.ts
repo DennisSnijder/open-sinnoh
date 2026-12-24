@@ -74,6 +74,15 @@ describe('the objective (OpenSinnoh option `objective`, NewGame.objectives)', ()
     expect(DEFAULT_DEVICE_OPTIONS.objective).toBe(1);
   });
 
+  it("a step's {var 0} is the rival's name", () => {
+    const r = loadGamePacks([structuredClone(pack)]).registries;
+    r.texts.get(id('OpenSinnoh_Objective_WakeUp'))!.text = 'Visit {var 0} next door.';
+    const s = fresh();
+    s.names.rival = 'Bo';
+    const view = createApp({ app: 'start-menu' }, { registries: r, state: s, log: { stub: () => {} }, host: host(true) }).view() as StartMenuView;
+    expect(view.objective!.text).toBe('Visit Bo next door.');
+  });
+
   it('OPTIONS lists the toggle', () => {
     const app = createOptions(registries, host(true), { stub: () => {} });
     const rows = (app.view() as { rows: { key: string; label: string; value: number }[] }).rows;

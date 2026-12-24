@@ -1357,7 +1357,7 @@ export async function importPlatinum(
     build,
     names.file.species.map((_, i) => names.species(i)),
     names.file.trainerClasses.map((_, i) => names.trainerClass(i)),
-    (done, total) => onProgress('2d art', done, total),
+    (done, total) => onProgress('pictures', done, total),
   );
   for (const [path, bytes] of art.assets) assets.set(path, bytes);
   const ui2dIds = new Set(art.ui2d.map((u) => u.id));

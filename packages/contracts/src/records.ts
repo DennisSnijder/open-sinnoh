@@ -1348,7 +1348,8 @@ export interface NewGame {
  * ROM's). `steps` are in story order; the current objective is the first step that is not done, and a step is done
  * when any of its `done` checks holds (a step lists the later beats that prove it too, so a skipped or reset marker
  * never brings it back). With every step done, `explore` is shown. `title` heads the window. 0.48.0: a step's `to` is
- * the zone of the Town Map fly location it leads to, which the Town Map marks.
+ * the zone of the Town Map fly location it leads to, which the Town Map marks. 0.70.0: a step's text may name the rival,
+ * as `{var 0}`.
  */
 export interface ObjectiveTables {
   title: Id;

@@ -168,7 +168,7 @@ const FIELD_MAP_APPS = new Set(['pokedex', 'pokemon', 'bag', 'pokegear', 'traine
 function objective(ctx: MenuContext): Pick<StartMenuView, 'objective'> {
   if (ctx.host.options().objective !== 0) return {};
   const o = currentObjective(ctx.state, ctx.registries);
-  return o ? { objective: { title: ctx.text.text(o.title), text: ctx.text.text(o.text) } } : {};
+  return o ? { objective: { title: ctx.text.text(o.title), text: ctx.text.text(o.text, ctx.state.names.rival) } } : {};
 }
 
 /**

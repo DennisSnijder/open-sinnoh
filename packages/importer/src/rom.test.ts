@@ -6,7 +6,7 @@ import { importPlatinum, type ImportReport } from './platinum.ts';
 import { decodeImage } from './ui2d/index.ts';
 import { romBuildOfHeader } from './layout.ts';
 import { keyboardPages } from '@opensinnoh/services';
-import { keptImport } from '../../../tests/rom.ts';
+import { hasSlotMachines, keptImport } from '../../../tests/rom.ts';
 
 it('rejects ROMs it does not support, with the hash it saw', async () => {
   await expect(importPlatinum(new Uint8Array([1, 2, 3]))).rejects.toThrow(/Unsupported ROM: SHA1 7037807198c22a7d2b0807371d763779a84fdfcf.*Platinum \(US, rev 0\)/);
@@ -40,7 +40,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
   it('builds the platinum base pack with every registry', () => {
     expect(pack.manifest).toMatchObject({ id: 'platinum', version: '0.1.0', engine: '^1.0.0' });
     expect(pack.provenance).toBe('rom-derived');
-    expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', '2d art']);
+    expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', 'pictures']);
     expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1367, sprites: 465, weathers: 36, fieldEffects: 101, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: 1732, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 590, battleAnimData: 1 });
     expect(report.unknowns.char).toBeUndefined();
   });
@@ -55,6 +55,35 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       expect(png, sheet.id).toBeDefined();
       const image = decodeImage(png!);
       expect(image.rgba.some((value, i) => i % 4 === 3 && value > 0), sheet.id).toBe(true);
+    }
+  });
+
+  it('gives every node of an animated model a name three keeps, so its animations find it', () => {
+    // GLTFLoader cleans the names and adds a number to each one it has seen; an unnamed mesh is `mesh_N`.
+    const loaded = (name: string) => name.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
+    const wrong: string[] = [];
+    let animated = 0;
+    for (const [path, bytes] of assets) {
+      if (!path.endsWith('.gltf')) continue;
+      const g = JSON.parse(new TextDecoder().decode(bytes)) as Record<'nodes' | 'meshes' | 'scenes', { name?: string }[]> & { animations?: unknown[] };
+      if (!g.animations?.length) continue;
+      animated++;
+      const names = g.nodes.map((n) => loaded(n.name!));
+      if (new Set(names).size !== names.length || names.some((n) => !n || /^mesh_\d+$/.test(n)) || [...g.meshes, ...g.scenes].some((m) => m.name)) wrong.push(path);
+    }
+    expect(wrong).toEqual([]);
+    expect(animated).toBeGreaterThan(50);
+  });
+
+  it('lights only the lamps of the slot machine', () => {
+    const lamps = reg<Ui2dSheet>('ui2d').get('platinum:ui2d/slots/lamps' as Id);
+    if (!lamps) return expect(hasSlotMachines()).toBe(false);
+    const img = decodeImage(assets.get(lamps.atlas.slice('platinum:'.length))!);
+    for (const c of lamps.cells) {
+      let lit = 0;
+      for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (img.rgba[((c.y + y) * img.width + c.x + x) * 4 + 3]) lit++;
+      expect(lit).toBeGreaterThan(0);
+      expect(lit / (256 * 192)).toBeLessThan(0.2);
     }
   });
 
