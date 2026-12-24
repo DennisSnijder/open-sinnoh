@@ -217,7 +217,7 @@ test('the keyboard changes a value on every page; the device settings survive a 
   await expect(chosen('speed')).toHaveText('3x');
   await expect(chosen('volume')).toHaveAttribute('aria-valuenow', '90');
   await expect(setting('mute').getByRole('switch')).toHaveAttribute('aria-checked', 'true');
-  await expect(setting('tradeEvolution').locator('.options-value').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(setting('tradeEvolution').getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   await key('KeyE');
   await key('KeyE');
   await key('KeyE');

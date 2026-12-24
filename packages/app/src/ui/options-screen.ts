@@ -92,7 +92,7 @@ export class OptionsScreen {
   ) {}
 
   env(view: OptionsView): SettingsEnv {
-    return { ...this.deps.settings(), where: this.deps.where, view, tap: this.deps.tap, ask: (question, danger) => this.ask(question, danger), choose: (title, text, actions) => this.choose(title, text, actions) };
+    return { ...this.deps.settings(), where: this.deps.where, view, tap: this.deps.tap, ask: (question, danger) => this.ask(question, danger), say: (text) => this.say(text), choose: (title, text, actions) => this.choose(title, text, actions) };
   }
 
   /** The question in a dialog with NO and YES, the cursor on NO; resolves with the answer (B and leaving the screen are NO). */
