@@ -198,6 +198,25 @@ it('splits a texture with per-texel alpha into its opaque texels and a transluce
   expect([shadow.material.transparent, (shadow.material as THREE.MeshBasicMaterial).opacity, output(shadow.material).texels, shadow.children.length]).toEqual([true, 9 / 31, 'blend', 0]);
 });
 
+it('an alpha animation fades its material only while a map feature poses it: opaque at 31, blended below, gone at 0', async () => {
+  const materials = new Materials(new AssetCache({ get: () => Promise.reject(new Error('no assets')) }), [], { stub: () => {} });
+  const src = Object.assign(new THREE.MeshStandardMaterial({ map: new THREE.DataTexture(new Uint8Array(16).fill(255), 2, 2) }), { name: 'fall', userData: { lantern: { alpha: 31 } } });
+  const fade = { id: 'test:FALL_alpha' as const, kind: 'alpha' as const, material: 'fall', alpha: [31, 14, 0] };
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), await materials.convert(src, undefined, false, [fade]));
+  withTranslucentParts(mesh);
+  const part = (mesh.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+  const shown = (tick?: number) => {
+    materials.animate(500, [], new Map(tick === undefined ? [] : [[fade.id, tick]]));
+    return [mesh.material.visible, part.visible];
+  };
+  expect(shown()).toEqual([true, false]);
+  expect(shown(0)).toEqual([true, false]);
+  expect(shown(1)).toEqual([false, true]);
+  expect(part.opacity).toBe(14 / 31);
+  expect(shown(2)).toEqual([false, false]);
+  expect(shown()).toEqual([true, false]);
+});
+
 it('draws one-tick pattern frames blended with the frame before, so a frame-by-frame swap is steady', () => {
   // The bedroom TV (BTP0 tv01): two screen shades swapped every 30 Hz frame. Drawn sharp it flickered.
   const tv = [

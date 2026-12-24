@@ -239,6 +239,8 @@ export class FakeField implements FieldHost {
   azaleaGymDone = () => true;
   extinguishEcruteakGymCandle = this.log('extinguishEcruteakGymCandle');
   ecruteakGymCandleDone = () => true;
+  turnCianwoodGymWinch = () => (this.calls.push('turnCianwoodGymWinch'), true);
+  cianwoodGymDone = () => true;
   shakeApricornTree = this.log('shakeApricornTree');
   apricornTreeDone = () => true;
   smashedRock = () => null;

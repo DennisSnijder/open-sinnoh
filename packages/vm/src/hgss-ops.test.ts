@@ -138,7 +138,7 @@ describe("HeartGold's own ops", () => {
     };
     expect(from('hgss:MAP_GOLDENROD_DEPARTMENT_STORE_4F')).toBe(4);
     expect(from('hgss:MAP_GOLDENROD_DEPARTMENT_STORE_BASEMENT')).toBe(0);
-    expect(() => from('fixture:TOWN')).toThrow(/no floor of a store/);
+    expect(() => from('fixture:TOWN')).toThrow(/no floor of a lift/);
   });
 
   it('mon_add_contest_value adds up to 255, and nothing once the sheen is full', () => {
@@ -210,5 +210,23 @@ describe("HeartGold's own ops", () => {
     };
     expect(candle(1)).toEqual(['extinguishEcruteakGymCandle 3']);
     expect(candle(0)).toEqual(['extinguishEcruteakGymCandle 4']);
+  });
+
+  it('give_random_seal gives three seals the player lacks, and says which', () => {
+    const d = run(['give_random_seal var(fixture:VAR_SCENE), var(fixture:VAR_ROOM_INTRO), var(fixture:VAR_PLAYER_STARTER)'], (s) => {
+      // Every seal but the 5th is at 99: only that one is left to draw.
+      s.sealCase.counts.fill(99);
+      s.sealCase.counts[4] = 0;
+    });
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.sealCase.counts[4]).toBe(3);
+    expect(['VAR_SCENE', 'VAR_ROOM_INTRO', 'VAR_PLAYER_STARTER'].map((v) => d.state.vars[`fixture:${v}` as Id])).toEqual([5, 5, 5]);
+  });
+
+  it("Cianwood Gym's winch answers whether it turned, and the script waits for the water", () => {
+    const d = run(['cianwood_gym_init', 'cianwood_gym_turn_winch var(fixture:VAR_SCENE)']);
+    d.until(() => !d.vm.running(), 5);
+    expect(d.field.calls).toContain('turnCianwoodGymWinch');
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(1);
   });
 });

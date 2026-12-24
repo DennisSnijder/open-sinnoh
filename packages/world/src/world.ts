@@ -85,7 +85,7 @@ import { entrance, specialDestination, type Location } from './special-location.
 import { ElevatorRide, ShakeTask } from './camera.ts';
 import { HealMachine } from './heal-machine.ts';
 import { followerSet, PARTY_FOLLOWER_LOCALID, PartyFollower } from './party-follower.ts';
-import { AzaleaGym, EcruteakGym, EternaGym, PastoriaGym, SunyshoreGym, createMapFeature, initMapFeatures, type FeatureHost, type MapFeature } from './gyms/index.ts';
+import { AzaleaGym, CianwoodGym, EcruteakGym, EternaGym, PastoriaGym, SunyshoreGym, createMapFeature, initMapFeatures, type FeatureHost, type MapFeature } from './gyms/index.ts';
 import { DistortionWorld } from './distortion/feature.ts';
 import { SPARKLE_RENDERER, UndergroundField, undergroundArrival, undergroundTables } from './underground.ts';
 import { UndergroundTransit } from './underground-transit.ts';
@@ -1702,8 +1702,8 @@ export class FieldWorld implements OpenSinnohWorld {
         return this.camera!;
       },
       releaseCamera: () => this.restoreCamera(),
-      shiftCamera: (z) => {
-        this.cameraOffset = [0, 0, z];
+      shiftCamera: (x, z) => {
+        this.cameraOffset = [x, 0, z];
       },
       carryPlayer: (dx, dz) => {
         for (const a of [this.hero, this.pet.actor]) if (a) a.offset = [dx, 0, dz];
@@ -2884,6 +2884,19 @@ export class FieldWorld implements OpenSinnohWorld {
 
   ecruteakGymCandleDone(): boolean {
     return !(this.feature instanceof EcruteakGym && this.feature.busy());
+  }
+
+  private cianwoodGym(): CianwoodGym {
+    if (!(this.feature instanceof CianwoodGym)) throw new Error(`world: no Cianwood Gym in ${this.zone.id}`);
+    return this.feature;
+  }
+
+  turnCianwoodGymWinch(): boolean {
+    return this.cianwoodGym().turn();
+  }
+
+  cianwoodGymDone(): boolean {
+    return !this.cianwoodGym().busy();
   }
 
   private pastoriaGym(): PastoriaGym {

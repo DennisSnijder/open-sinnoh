@@ -301,6 +301,7 @@ export class Chunks {
               },
             };
           }
+          if (anim.kind === 'alpha') throw new Error(`render: door ${prop.id} has an alpha animation`);
           const targets = await Promise.all(targetsOf(anim.texture).map(async (t) => ({ material: t.material, frames: await this.field.materials.patternTextures(t.src, set, anim) })));
           return { ticks: a.ticks, pose: (frame) => targets.forEach((t) => setMap(t.material, t.frames[patternAt(anim.frames, Math.floor(frame))]!)) };
         }
