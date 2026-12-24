@@ -1899,45 +1899,24 @@ class Field implements FieldRenderer {
     if (view.storyScene?.kind === 'dw-warp') {
       const pass = this.dwWarp.pose(view.storyScene.tick, this.aspect);
       if (!pass) return;
-      this.composite.configure(null, true);
-      this.composite.clear(this.renderer);
-      this.renderer.render(pass.scene, pass.camera);
-      this.renderer.setRenderTarget(null);
-      this.renderer.clear();
-      this.composite.draw(this.renderer);
-      this.fadeMaterial.color.set(0x000000);
-      this.fadeMaterial.opacity = warpFade(view.storyScene.tick);
-      this.renderer.render(this.fadeScene, this.fadeCamera);
+      this.fullScene(pass);
+      this.drawFade(0x000000, warpFade(view.storyScene.tick));
       return;
     }
     if (view.storyScene?.kind === 'spear-app') {
       const pass = this.stories.pose(view.storyScene, this.aspect, this.lightTemplate);
       if (!pass) return;
-      this.composite.configure(null, true);
-      this.composite.clear(this.renderer);
-      this.renderer.render(pass.scene, pass.camera);
-      this.renderer.setRenderTarget(null);
-      this.renderer.clear();
-      this.composite.draw(this.renderer);
+      this.fullScene(pass);
       this.stories.feedback(this.renderer, view.storyScene);
       const white = view.storyScene.brightness >= 0;
-      this.fadeMaterial.color.set(white ? 0xffffff : 0x000000);
-      this.fadeMaterial.opacity = this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16);
-      this.renderer.render(this.fadeScene, this.fadeCamera);
+      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
       return;
     }
     if (view.shipScene) {
       const pass = this.ships.pose(view.shipScene, this.aspect, this.lightTemplate);
       if (!pass) return;
-      this.composite.configure(null, true);
-      this.composite.clear(this.renderer);
-      this.renderer.render(pass.scene, pass.camera);
-      this.renderer.setRenderTarget(null);
-      this.renderer.clear();
-      this.composite.draw(this.renderer);
-      this.fadeMaterial.color.set(0x000000);
-      this.fadeMaterial.opacity = shipFade(view.shipScene.tick, view.shipScene.frames);
-      this.renderer.render(this.fadeScene, this.fadeCamera);
+      this.fullScene(pass);
+      this.drawFade(0x000000, shipFade(view.shipScene.tick, view.shipScene.frames));
       return;
     }
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
@@ -2052,9 +2031,7 @@ class Field implements FieldRenderer {
     if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer);
     if (view.storyScene?.kind === 'spear-field' && view.storyScene.brightness !== 0) {
       const white = view.storyScene.brightness > 0;
-      this.fadeMaterial.color.set(white ? 0xffffff : 0x000000);
-      this.fadeMaterial.opacity = this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16);
-      this.renderer.render(this.fadeScene, this.fadeCamera);
+      this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
     } else this.storyFlash.apply(0);
     // Sweet Scent's pink over the field (FieldView.tint).
     if (view.tint) {
@@ -2064,9 +2041,7 @@ class Field implements FieldRenderer {
     }
     const fade = this.world.fadeState();
     if (fade) {
-      this.fadeMaterial.color.set(fade.color === 'black' ? 0x000000 : 0xffffff);
-      this.fadeMaterial.opacity = this.fadeFlash.fade(fade.color === 'black' ? 'black' : 'white', fade.alpha);
-      this.renderer.render(this.fadeScene, this.fadeCamera);
+      this.drawFade(fade.color === 'black' ? 0x000000 : 0xffffff, this.fadeFlash.fade(fade.color === 'black' ? 'black' : 'white', fade.alpha));
     } else this.fadeFlash.apply(0);
     if (query) {
       const q = this.gpuQueries!;
@@ -2090,6 +2065,23 @@ class Field implements FieldRenderer {
     s.cachedModels = this.assets.sizes().models;
     s.enhanced = this.enhanced ? this.enhancedConfig : null;
     s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.glowList().length : 0, quality: enhanced.quality } : null;
+  }
+
+  /** Draws a scene in place of the whole field (the ships, Spear Pillar's, the Distortion World's warp), without fog. */
+  private fullScene(pass: { scene: THREE.Scene; camera: THREE.Camera }): void {
+    this.composite.configure(null, true);
+    this.composite.clear(this.renderer);
+    this.renderer.render(pass.scene, pass.camera);
+    this.renderer.setRenderTarget(null);
+    this.renderer.clear();
+    this.composite.draw(this.renderer);
+  }
+
+  /** A colour over the whole screen. */
+  private drawFade(color: number, opacity: number): void {
+    this.fadeMaterial.color.set(color);
+    this.fadeMaterial.opacity = opacity;
+    this.renderer.render(this.fadeScene, this.fadeCamera);
   }
 
   /**
