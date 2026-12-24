@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { AssetRef, Camera as CameraRecord, DistortionView, DistortionWorldTables, Weather } from '@opensinnoh/contracts';
+import { disposeGeometries, disposeTree } from '../assets.ts';
 import { fieldOutputs, type FieldOutput } from '../composite.ts';
 
 /**
@@ -155,6 +156,12 @@ export class DistortionSky {
     });
     renderer.render(this.scene, this.camera);
   }
+
+  dispose(): void {
+    // A set no cloud showed yet too.
+    for (const s of this.sets) if (s) this.scene.add(new THREE.Mesh(s.geometry, s.material));
+    disposeTree(this.scene);
+  }
 }
 
 /**
@@ -176,9 +183,7 @@ export class DistortionProps {
     if (loads !== this.loads) this.clear(loads);
     const want = new Map(props.map((p) => [p.key, p]));
     for (const [key, e] of this.live) {
-      if (want.has(key)) continue;
-      if (e.root) this.scene.remove(e.root);
-      this.live.delete(key);
+      if (!want.has(key)) this.remove(key, e.root);
     }
     for (const p of want.values()) {
       let e = this.live.get(p.key);
@@ -217,9 +222,15 @@ export class DistortionProps {
   }
 
   private clear(loads: number): void {
-    for (const e of this.live.values()) if (e.root) this.scene.remove(e.root);
-    this.live.clear();
+    for (const [key, e] of this.live) this.remove(key, e.root);
     this.loads = loads;
+  }
+
+  private remove(key: string, root: THREE.Object3D | null): void {
+    this.live.delete(key);
+    if (!root) return;
+    this.scene.remove(root);
+    disposeGeometries(root);
   }
 }
 

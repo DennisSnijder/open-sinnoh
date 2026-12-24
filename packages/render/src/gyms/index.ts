@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { FeatureModelView, FeaturesView } from '@opensinnoh/contracts';
+import { disposeGeometries } from '../assets.ts';
 import { fieldOutputs, fogClearing, type FieldOutput } from '../composite.ts';
 
 const DEG = Math.PI / 180;
@@ -29,9 +30,7 @@ export class FeatureModels {
     if (loads !== this.loads) this.clear(loads);
     const want = new Map((features?.models ?? []).map((m) => [m.key, m]));
     for (const [key, entry] of this.live) {
-      if (want.has(key)) continue;
-      if (entry.root) this.scene.remove(entry.root);
-      this.live.delete(key);
+      if (!want.has(key)) this.remove(key, entry.root);
     }
     for (const m of want.values()) {
       let entry = this.live.get(m.key);
@@ -62,9 +61,15 @@ export class FeatureModels {
   }
 
   private clear(loads: number): void {
-    for (const e of this.live.values()) if (e.root) this.scene.remove(e.root);
-    this.live.clear();
+    for (const [key, e] of this.live) this.remove(key, e.root);
     this.loads = loads;
+  }
+
+  private remove(key: string, root: THREE.Object3D | null): void {
+    this.live.delete(key);
+    if (!root) return;
+    this.scene.remove(root);
+    disposeGeometries(root);
   }
 }
 

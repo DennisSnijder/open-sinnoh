@@ -581,8 +581,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   of text; the waiting arrow takes no width, so a line never re-wraps when it shows.
 - **Render scale:** Auto caps the field's 3D at 2 device px per CSS px on coarse pointers; 2D keeps the
   full ratio.
-- **One WebGL renderer per canvas;** a disposed field frees its scene. Cinematic scene models load on
-  first use, not at each mount.
+- **One WebGL renderer per canvas;** a disposed field frees everything it uploaded but the compiled programs, which the
+  next field draws with (`gpu-memory.rom.spec.ts`). Cinematic scene models load on first use, not at each mount.
 - **The generic HM cut-in is Fly's cut-in without Fly's states** (one `FlyCutIn`, `fly` false: sCutInTaskFuncs closes
   the window after the slide), drawn through the same `FieldView.fly`; its timing (cry on tick 36, done on tick 59)
   is the one the field moves already waited on.
@@ -764,6 +764,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   they act now: a non-Ghost's Curse aims at its user (decomp RANGE_USER), whatever the slot says.
 - **A trapped Pokémon can't be switched out from the command card** (decomp Battler_IsTrapped, read from the sim's trap
   state); the party sheet refuses the pick with the ROM's message. A replacement after a faint is never trapped.
+  RUN is refused the same way, with the reason and no turn lost.
+- **The turn is told in the DS's order, not the sim's** (`controller/ds-order.ts` reorders the log before it plays):
+  a spread move target by target, faints after the move's own lines, one effectiveness line for a multi-hit move, EXP
+  last. It moves lines only, never what they did.
+- **The battle's sounds are one table** (`controller/sounds.ts`), played by the controller beside what they belong to,
+  through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
+  pile them up.
+- **The level-up window waits for a button** (gains, then totals), as on the DS. It is no prompt: replays press A on it
+  by themselves (`until.ts` `tickOn`), so a replay never names a level-up.
+- **Obedience is a rule we add to the sim** (`controller/obedience.ts`), checked as the Pokémon acts, after sleep and
+  paralysis and before the PP is spent. It draws numbers only for a traded Pokémon above the badges' level, so other
+  battles keep theirs.
 
 - **Johto's battles in Platinum's scene** (J1): the music is the HeartGold game's when the enemy class or wild species
   is a HeartGold game's, or (Platinum's species) the zone is (`hgss:SEQ_GS_*`); the eyes-meet music is imported per
