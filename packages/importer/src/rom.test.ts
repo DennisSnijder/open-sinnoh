@@ -253,6 +253,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         healMachine: { machine: 'platinum:prop/123', ball: 'platinum:prop/517', hallOfFame: 'platinum:prop/507', screen: 'platinum:prop/124' },
         repelWoreOff: 'platinum:CommonScript_RepelsEffectWoreOff',
         hatchEgg: 'platinum:CommonScript_HatchEgg',
+        poisonFainted: 'platinum:CommonScript_FieldEffectPoisonFainted',
         platformLiftProps: { ironIsland: 'platinum:prop/258', pokemonLeague: 'platinum:prop/502' },
         // The boat trips (boat_cutscene.c): regular_ship, the two Canalave bridges, a cinematic length per direction.
         boat: expect.objectContaining({ ship: 'platinum:prop/34', snowpointShip: 'platinum:prop/538', bridges: ['platinum:prop/31', 'platinum:prop/32'], cinematicFrames: [90, 90, 90, 90], scenes: expect.arrayContaining([expect.objectContaining({ model: 'platinum:MODEL_SHIP_2' })]) }),
