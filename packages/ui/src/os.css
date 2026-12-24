@@ -275,8 +275,6 @@
 .os-foot > .os-btn.is-cursor, .os-dlg .acts > .os-btn.is-cursor, .os-sheet .sa > .os-btn.is-cursor { outline: 2px solid var(--os-accent); outline-offset: 2px; }
 
 /* ---------- Toast, banner, dialog, sheet, tooltip ---------- */
-.os-toast-slot { position: absolute; left: 16px; bottom: 16px; z-index: 6; max-width: calc(100% - 32px); }
-@container os-screen (max-width: 480px) { .os-toast-slot { right: 16px; bottom: calc(16px + var(--sab)); display: flex; justify-content: center; } }
 .os-toast { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; font: 500 20px/24px var(--os-font-px); }
 .os-toast .os-ico { color: var(--os-ok); }
 .os-toast.in { animation: os-toast-in calc(var(--os-f) * 6) steps(6) both; }
@@ -355,7 +353,7 @@
 
 /* ---------- The mark and the wordmark (components.ts: logo, wordmark; brand.ts) ---------- */
 .os-brand { display: block; flex: none; overflow: visible; }
-/* The intro (48 frames, brand.ts MARK_MOTION): each group of pixels waits for its frame, hidden until then; the caret
+/* The intro (48 frames): each group of pixels waits for its frame, hidden until then; the caret
    is on for frames 34–39, then the idle blinks it three times every 180 frames. Plain CSS steps: nothing runs per
    frame, and a hidden page or screen runs nothing. The wordmark's intro (32 frames, brand.ts WORDMARK_LETTERS) is
    the same rule on its letters. */

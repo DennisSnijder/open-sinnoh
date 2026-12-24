@@ -211,31 +211,3 @@ export function readSseq(bytes: Uint8Array): Uint8Array {
   const start = r.u32(block + 8);
   return r.slice(start, end);
 }
-
-export interface SsarMember {
-  /** Offset of the member's first event in the archive's event bytes. */
-  offset: number;
-  bank: number;
-  volume: number;
-  channelPriority: number;
-  playerPriority: number;
-  player: number;
-}
-
-/** SSAR: the archive's shared event bytes and its member sequences (null where a slot is empty). */
-export function readSsar(bytes: Uint8Array): { data: Uint8Array; members: (SsarMember | null)[] } {
-  const r = checkNitroHeader(bytes, 'SSAR');
-  const block = r.u16(12);
-  if (r.ascii(block, 4) !== 'DATA') throw new Error('SSAR: no DATA block');
-  const end = block + r.u32(block + 4);
-  const start = r.u32(block + 8);
-  const n = r.u32(block + 12);
-  const members = Array.from({ length: n }, (_, i): SsarMember | null => {
-    const o = block + 16 + i * 12;
-    const offset = r.u32(o);
-    // Empty slots carry offset 0xFFFFFFFF in practice; treat anything past the data as empty.
-    if (offset >= end - start) return null;
-    return { offset, bank: r.u16(o + 4), volume: r.u8(o + 6), channelPriority: r.u8(o + 7), playerPriority: r.u8(o + 8), player: r.u8(o + 9) };
-  });
-  return { data: r.slice(start, end), members };
-}

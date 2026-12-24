@@ -647,7 +647,6 @@ export type AppView =
   | import('./frontier.ts').CastleView
   | import('./frontier.ts').ArcadeView
   | import('./frontier.ts').FrontierRecordsView;
-export type AppName = AppView['app'];
 
 /**
  * 0.32.1. The registered-item wheel (OpenSinnoh): up to ITEM_WHEEL_SIZE items, item i placed toward d-pad direction

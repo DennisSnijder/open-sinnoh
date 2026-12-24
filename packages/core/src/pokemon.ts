@@ -744,11 +744,6 @@ export function shedinjaFrom(dex: Dex, mon: Pokemon, species: Id, ball: Id): Pok
   return copy;
 }
 
-/** Can `mon` learn TM/HM item `tm` (decomp CanPokemonFormLearnTM)? */
-export function canLearnTm(dex: Dex, mon: Pokemon, tm: Id): boolean {
-  return dex.form(mon.species, mon.form).tms.includes(tm);
-}
-
 /** The decomp LCRNG (LCRNG_MULTIPLIER 1103515245, LCRNG_INCREMENT 24691), for importers deriving DS values. */
 export class Lcrng {
   constructor(public state: number) {

@@ -10,7 +10,6 @@ import type { Arg } from '@opensinnoh/core';
 /** The IR ref kind that names a record of each registry. */
 export const RECORD_REF_KIND = { zones: 'map', species: 'species', items: 'item', trainers: 'trainer' } as const;
 export type RecordRegistry = keyof typeof RECORD_REF_KIND;
-export type RecordRefKind = (typeof RECORD_REF_KIND)[RecordRegistry];
 
 /** Op → operand index → the registry its ref names. */
 export const REF_OPERANDS: Readonly<Record<string, Readonly<Record<number, RecordRegistry>>>> = {

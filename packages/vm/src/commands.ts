@@ -42,7 +42,6 @@ export const MOVES = table.moves;
 export const LOCAL_BANK_OPS = new Set(['message_var', 'message_no_skip', 'message_auto_scroll', 'message_unown', 'message_from_trainer_type', 'message_seen_banlist_species', 'init_local_text_menu', 'init_local_text_list_menu']);
 
 export const CONDITIONS = ['lt', 'eq', 'gt', 'le', 'ge', 'ne'] as const;
-export type Condition = (typeof CONDITIONS)[number];
 
 /**
  * One base game's script commands (docs/research/heartgold-1.md, decision 5): one IR vocabulary, one decode table per
@@ -161,5 +160,3 @@ export function hgssCommands(ns: string): CommandTable {
 
 /** The hidden `heartgold` base's table. */
 export const HEARTGOLD_COMMANDS: CommandTable = hgssCommands('heartgold');
-
-export const COMMAND_TABLES = { platinum: PLATINUM_COMMANDS, heartgold: HEARTGOLD_COMMANDS } as const;

@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.70.1: exports nothing used are gone (`AppName`, `BattleTowerMode`, `TvSavedType`, `CONTEST_JUDGES`, `HEARTGOLD_BADGES`, `VILLA_VISITOR_NONE`,
+  `villaVisitorBand`; core `canLearnTm`).
 - 0.70.0: `BagView.canMove` and `moving` (SELECT moves an item within its pocket); `BerryTagView` (the Bag's CHECK TAG) with
   `BerryTables.berries[].size` and `firmness`; `GameState.flute` (optional, same schema: the Black or White Flute played last).
   `SummaryView.mon.pokerus`, `markings` and `otGender`.

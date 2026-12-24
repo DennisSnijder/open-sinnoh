@@ -30,8 +30,6 @@ export const BP_MAX = 9999;
 const STREAK_MAX = 9999;
 /** Decomp WifiBattleTowerRecord flag bits: the trophies and their "no room in the PC" notes, a streak in progress per mode. */
 export const TOWER_FLAGS = { bronze: 13, silver: 0, gold: 1, bronzeFull: 14, silverFull: 2, goldFull: 3, active: 8 } as const;
-/** Decomp BATTLE_TOWER_PARTNER_* order (BattleTower_GetPartnerParam's partnerGraphics): the AI partners. */
-export const TOWER_PARTNERS = 5;
 /** MAX_IVS_SINGLE_STAT / 8 per trainer tier (decomp BattleTower_GetIVsFromTrainerID). */
 const IV_TIERS: [number, number][] = [[100, 3], [120, 6], [140, 9], [160, 12], [180, 15], [200, 18], [220, 21]];
 const MAX_IV = 31;
@@ -105,13 +103,6 @@ const flagBit = (f: FrontierState, bit: number) => ((f.towerFlags >> bit) & 1) =
 const setFlagBit = (f: FrontierState, bit: number, on: boolean) => void (f.towerFlags = on ? f.towerFlags | (1 << bit) : f.towerFlags & ~(1 << bit) & 0xffff);
 /** Decomp WifiBattleTowerRecord_UpdateRoomNum's mode index: wfc-multi is 5, wifi-earlier has none. */
 const roomIndex = (mode: number) => (mode === TOWER_MODE.wfcMulti ? 5 : mode);
-
-/** Decomp sub_02049FF8 (BT_FUNC_UNK_08): the latest streak of a mode (0 for wifi-earlier). */
-export function latestStreak(state: GameState, mode: number): number {
-  if (mode === TOWER_MODE.wifiEarlier) return 0;
-  if (mode > TOWER_MODE.wifi) throw new Error(`battle tower: no streak stats for mode ${mode}`);
-  return state.frontier?.towerStreaks[mode]!.latest ?? 0;
-}
 
 /** The best streak of a mode (decomp STAT_TOWER_RECORD_STREAK_*). */
 export function recordStreak(state: GameState, mode: number): number {

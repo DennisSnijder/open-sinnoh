@@ -140,11 +140,3 @@ export function readAreaData(bytes: Uint8Array): AreaData {
   const r = new Reader(bytes);
   return { propSet: r.u16(0), mapTextureSet: r.u16(2), light: r.u16(6) };
 }
-
-/** area_build member: u16 count, u16 build model ids. */
-export function readAreaBuild(bytes: Uint8Array): number[] {
-  const r = new Reader(bytes);
-  const n = r.u16(0);
-  if (2 + n * 2 > bytes.length) throw new Error(`area build: ${n} ids overflow ${bytes.length} bytes`);
-  return Array.from({ length: n }, (_, i) => r.u16(2 + i * 2));
-}
