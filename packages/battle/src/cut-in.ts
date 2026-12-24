@@ -29,7 +29,7 @@ const F1 = CUT_IN_FLASH.one.length;
 const F2 = CUT_IN_FLASH.two.length;
 
 /**
- * Each cut-in's parts by the tick they begin at, and its length (`ticks`): its last tick is all black. An interpolation
+ * Each cut-in's parts by the tick they begin at, and its length (`ticks`): its last tick is one colour, black or white. An interpolation
  * over `n` steps set up at tick `t` shows its step 0 at `t + 1` and its last at `t + 1 + n`. `art`: the first tick that
  * draws pictures (`ui2d/cut_in/*`).
  */
