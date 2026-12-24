@@ -3,17 +3,15 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { Ships, shipFade } from './ships.ts';
 import { DistortionWarp, warpFade } from './distortion/warp.ts';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Id } from '@opensinnoh/core';
-import type { Area, AssetRef, Camera as CameraRecord, DoorView, FieldRenderer, GameState, MountFieldRenderer, Prop, Registries, StubLog, TextureAnimation } from '@opensinnoh/contracts';
-import { CHUNK_SIZE, MapGrid, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
+import type { Area, Camera as CameraRecord, FieldRenderer, GameState, MountFieldRenderer, Registries, StubLog, TextureAnimation } from '@opensinnoh/contracts';
+import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { Actors, lerp3, type DrawnActor } from './actors.ts';
 import { AssetCache, disposeTree } from './assets.ts';
-import { cardFoot, restCards } from './cards.ts';
+import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
-import { Composite, fieldOutputs } from './composite.ts';
+import { Composite } from './composite.ts';
 import { cameraAllowed, enhancedVisuals, needsPost, type EnhancedConfig } from './enhanced/config.ts';
-import { glowKind, type GlowKind } from './enhanced/light-sources.ts';
 import { placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
 import { FieldEffects } from './effects.ts';
@@ -23,90 +21,14 @@ import { cameraOffset, DEG, groundReach, viewToWorld } from './camera.ts';
 import { CameraRegions } from './camera-regions.ts';
 import { keepInBounds } from './camera-bounds.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
-import { capFlash, FlashLimiter } from './flash.ts';
+import { FlashLimiter } from './flash.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
-import { lightMesh, meshesOf, relight, singleMaterial, type Lit } from './lit.ts';
-import { Materials, patternAt, withTranslucentParts } from './materials.ts';
+import { lightMesh, meshesOf, relight, singleMaterial } from './lit.ts';
+import { Materials, withTranslucentParts } from './materials.ts';
 import { need } from './records.ts';
 
 /** The DS screen is 256×192. Wider screens show more world; narrower ones keep the DS width. */
 const DS_ASPECT = 4 / 3;
-/** One tile is 16 world units; door placements are matched to tiles. */
-const TILE = 16;
-/** DS animation frames per second (joint animations play one frame per tick). */
-const FRAME_RATE = 30;
-/**
- * Chunks are built for the camera target's cell and its neighbours, and for the cell the target will
- * reach in this many ticks at its current speed (so a running or cycling player never sees a chunk
- * appear). Cells further than DROP_DISTANCE from both are disposed.
- */
-const LOOKAHEAD_TICKS = 45;
-const DROP_DISTANCE = 3;
-/** Chunk builds in flight at once, nearest first (each build is a burst of main-thread work); the ones in view are not held back. */
-const MAX_BUILDS = 2;
-/**
- * A cell is in view when it comes within this far of the view's ground footprint (world units): a tall model just
- * past the footprint's edge still reaches into the view.
- */
-const VIEW_MARGIN = 4 * TILE;
-
-function setMap(material: THREE.MeshBasicMaterial, map: THREE.Texture | null): void {
-  if (material.map === map) return;
-  material.map = map;
-  material.needsUpdate = true;
-}
-
-/** A door clip: poses the door at a frame (0..ticks-1, fractional between ticks). */
-interface DoorClip {
-  ticks: number;
-  pose(frame: number): void;
-}
-
-/** A door prop (or a PC: `pc-on`/`pc-off`): kept out of the merged chunk geometry so its joints (or its pattern texture) can change. */
-interface Door {
-  tileX: number;
-  tileZ: number;
-  clips: Partial<Record<DoorView['anim'], DoorClip>>;
-  playing: DoorClip | null;
-  /** Back to the closed rest pose. */
-  rest(): void;
-}
-
-/**
- * The elevator lights prop (`Prop.animations['elevator-up' | 'elevator-down']`): its own copies of the
- * materials the scroll names, offset while `FieldView.elevatorLights` plays and at rest otherwise.
- */
-interface ElevatorLights {
-  clips: Record<'up' | 'down', Extract<TextureAnimation, { kind: 'scroll' }>>;
-  materials: THREE.MeshBasicMaterial[];
-}
-
-/** A prop playing its loop clips (DS BCA0 prop loops) from map load, on the simulation clock. */
-interface LoopingProp {
-  mixer: THREE.AnimationMixer;
-  actions: { action: THREE.AnimationAction; ticks: number }[];
-}
-
-/**
- * The Pokémon Center machine's balls (decomp FieldTask_PlayHealingAnimation_Pokecenter: the mini ball prop
- * loaded at the machine's position + HEALING_MACHINE_ANIMATION_POKEBALL_OFFSETS), hidden until
- * `FieldView.healMachine` places them, and the machine's screen. Both play their `flash` one-shot at
- * `FieldView.healMachine.frame`.
- */
-const HEAL_BALL_OFFSETS: Vec3[] = [-1, 0, 1].flatMap((z) => [-1, 1].map((x): Vec3 => [x * 4.5, 12, z * 4.5]));
-interface HealPart { root: THREE.Object3D; ball: boolean; pose(frame: number | undefined): void }
-
-interface ChunkEntry {
-  cell: number;
-  group: THREE.Group | null;
-  doors: Door[];
-  loops: LoopingProp[];
-  healBalls: HealPart[];
-  elevators: ElevatorLights[];
-  cancelled: boolean;
-  started: boolean;
-}
-
 /**
  * Test switches (`window.openSinnohRenderDebug`). `spritesOnly` leaves the map chunks (models, props,
  * doors) and the shadows and reflections out of the frame, so a browser test can tell what the map
@@ -192,9 +114,8 @@ function rendererFor(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
 class Field implements FieldRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly chunks = new Map<number, ChunkEntry>();
-  /** The cells the view shows (`wantedCells` priority 0): `loading()` waits for these chunks, not the ones around them. */
-  private viewCells = new Set<number>();
+  /** The map's geometry around the camera target (chunks.ts). */
+  readonly chunks: Chunks;
   /** Sprites already reported as not drawn (model objects without a model, missing poses). */
   private readonly undrawn = new Set<string>();
   /** The characters: sprites, shadows, reflections, emotes (actors.ts). */
@@ -205,9 +126,9 @@ class Field implements FieldRenderer {
   /** Reduce flashing (flash.ts): the story scenes' white brightness and the field's white fades are eased and capped. */
   private readonly storyFlash = new FlashLimiter();
   private readonly fadeFlash = new FlashLimiter();
-  private readonly materials: Materials;
+  readonly materials: Materials;
   /** Texture animations by model (`Model.animations`). */
-  private readonly modelAnimations = new Map<Id, TextureAnimation[]>();
+  readonly modelAnimations = new Map<Id, TextureAnimation[]>();
   private readonly composite = new Composite();
   private readonly weather: WeatherOverlay;
   private readonly effects: FieldEffects;
@@ -217,15 +138,11 @@ class Field implements FieldRenderer {
   private readonly worldProps: FeatureModels;
   private readonly ships: Ships;
   private readonly dwWarp: DistortionWarp;
-  /**
-   * The Distortion World (distortion/): its sky and props, made on the first frame in a room, and the floor below
-   * the current one, drawn whole at its offset (decomp inactive floor).
-   */
+  /** The Distortion World (distortion/): its sky and props, made on the first frame in a room. */
   private dwSky: DistortionSky | null = null;
   private dwProps: DistortionProps | null = null;
   /** The player sprite's roll this frame (degrees; the map object rotator), 0 outside the Distortion World. */
   playerRoll = 0;
-  private readonly floors = new Map<Id, { groups: THREE.Group[]; pending: number; cancelled: boolean }>();
   private readonly stories: StoryScenes;
   grid: MapGrid | null = null;
   /** Device pixels per DS pixel. */
@@ -237,13 +154,13 @@ class Field implements FieldRenderer {
    * zone's, the binoculars' or the Distortion World's. A camera region (`cameraRegions`) changes only `cameraRecord`,
    * so chunks built during its blend match the others.
    */
-  private fieldCamera: CameraRecord | null = null;
+  fieldCamera: CameraRecord | null = null;
   private readonly cameraRegions = new CameraRegions();
   private aspect = DS_ASPECT;
   /** The view's height in DS px (192 when the DS view just fits; more when zoomed out or on a narrow screen). */
   private viewHeight = 192;
   /** How far the view reaches on the ground from the camera target (world units, x and z), for chunk loading. */
-  private reach = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+  reach = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
   /** The DS camera's own reach and FOV (`applyProjection`); the enhanced camera reaches farther. */
   private baseReach = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
   private dsFov = 0;
@@ -258,7 +175,6 @@ class Field implements FieldRenderer {
   private enhancedLoading = false;
   /** The enhanced camera replaced the DS camera's projection last frame. */
   enhancedCamera = false;
-  private glows: { key: string; list: THREE.Mesh[] } = { key: '', list: [] };
   /** `RenderDebug.syncTiming`'s GPU timer queries in flight (null: the browser has no timer query). */
   private gpuQueries: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; pending: WebGLQuery[] } | null = null;
   private matrix: Id | null = null;
@@ -271,14 +187,13 @@ class Field implements FieldRenderer {
    * The area light template in use (decomp AreaLightManager's active template, by the clock): every lit
    * mesh is lit with it; `lightKey` (light id and schedule index) changes when the clock passes its end.
    */
-  private lightTemplate: LightTemplate = { lights: [], diffuse: [0, 0, 0], ambient: [0, 0, 0], specular: [0, 0, 0], emission: [0, 0, 0] };
-  private lightKey = '';
+  lightTemplate: LightTemplate = { lights: [], diffuse: [0, 0, 0], ambient: [0, 0, 0], specular: [0, 0, 0], emission: [0, 0, 0] };
+  lightKey = '';
   /** The colour billboards take under `lightTemplate` (lighting.ts billboardLight). */
   readonly billboardColor = new THREE.Color(1, 1, 1);
   private loads = -1;
   /** The zone's platform lift prop, drawn at `FieldView.platformLift` (null while loading or absent). */
   private lift: { prop: Id; loads: number; root: THREE.Object3D | null } | null = null;
-  private builds = 0;
   /** A chunk build that threw: `loading()` rethrows it, so a broken scene fails instead of loading forever. */
   private failure: Error | null = null;
   private disposed = false;
@@ -321,6 +236,7 @@ class Field implements FieldRenderer {
     this.stories = new StoryScenes(reg, assets, this.failed('story scenes'));
     this.weather = new WeatherOverlay((ref) => assets.texture(ref), (what) => this.failed(what));
     this.fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fadeMaterial));
+    this.chunks = new Chunks(this);
     this.actors = new Actors(this);
   }
 
@@ -342,421 +258,7 @@ class Field implements FieldRenderer {
     };
   }
 
-  // ---------- map geometry ----------
-
-  /** Chunk model + props, merged per material in chunk-local coordinates; doors stay separate objects. */
-  private async buildChunk(chunkId: Id, area: Area, view: THREE.Quaternion, origin: THREE.Vector3, own: Area | null): Promise<{ group: THREE.Group; doors: Door[]; loops: LoopingProp[]; healBalls: HealPart[]; elevators: ElevatorLights[] }> {
-    const chunk = need(this.reg.chunks, chunkId, 'chunk');
-    const template = this.lightTemplate;
-    const lightKey = this.lightKey;
-    const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; lit: Lit | null; glow: GlowKind | null }[] = [];
-    // Texture cards (cards.ts) slide over the ground only under a perspective camera.
-    const cards: { geometry: THREE.BufferGeometry; foot: THREE.Vector3 }[] = [];
-    const camera = this.fieldCamera!;
-    const viewDirection = cameraOffset(camera, new THREE.Vector3()).negate().normalize();
-    const out = new THREE.Group();
-    const doors: Door[] = [];
-    const loops: LoopingProp[] = [];
-    const healBalls: HealPart[] = [];
-    const elevators: ElevatorLights[] = [];
-    // Enhanced visuals' night glows (enhanced/): the light-source parts, found only with a config on, so the DS path
-    // does no work. By the source material: one converted material can serve a light and a roof that share a texture
-    // (Materials.convert keys by texture), and only the light glows.
-    const glowing = !!enhancedVisuals();
-    const machine = [...this.reg.newGame.values()][0]?.healMachine;
-    const lifts = [...this.reg.newGame.values()][0]?.platformLiftProps;
-    const boat = [...this.reg.newGame.values()][0]?.boat;
-    // Platform lifts and the boat's props are drawn by the world's view (they move).
-    const containment = [...this.reg.newGame.values()][0]?.containment;
-    // The honey trees too: they shake (FieldView.props).
-    const honeyTree = [...this.reg.newGame.values()][0]?.specialEncounters?.honeyTrees.prop;
-    const liftProps = new Set<Id>([...(honeyTree ? [honeyTree] : []), ...(containment ? [containment.prop] : []),...(lifts ? [lifts.ironIsland, lifts.pokemonLeague] : []), ...(boat ? [boat.ship, ...boat.bridges, ...(boat.snowpointShip ? [boat.snowpointShip] : [])] : [])]);
-    // The land takes the template's material colours outdoors (AreaLight_UseGlobalModelAttributes), its own indoors;
-    // props always keep their own (map_prop.c draws them without NNS_G3dMdlUseGlb*).
-    const indoor = need(this.reg.lights, area.light, 'light').indoor === true;
-    const lit = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry, world: THREE.Matrix4 | null, ownColours: boolean) => lightMesh(singleMaterial(mesh, 'model'), geometry, world, template, view, ownColours);
-    /** Lit prop meshes keep their normals for a relight (`Lit`). */
-    const litMesh = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry) => {
-      const l = lit(mesh, geometry, mesh.matrixWorld, true);
-      if (l) mesh.userData.lit = l;
-    };
-    const add = async (modelId: Id, set: AssetRef | undefined, placement: THREE.Matrix4, once: boolean, ownColours: boolean, ownSet?: AssetRef) => {
-      const ref = need(this.reg.models, modelId, 'model').gltf;
-      const { scene: root } = await this.assets.model(ref);
-      root.updateMatrixWorld(true);
-      const meshes = meshesOf(root);
-      for (const mesh of meshes) {
-        const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-        const material = await this.materials.convert(singleMaterial(mesh, modelId), set, 'color' in geometry.attributes, this.modelAnimations.get(modelId), ownSet);
-        geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld));
-        const src = singleMaterial(mesh, modelId);
-        const glow = glowing ? glowKind(src.name, Materials.textureName(src)) : null;
-        // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
-        const foot = camera.projection === 'perspective' && meshes.length === 1 ? cardFoot(geometry, material) : null;
-        if (foot) cards.push({ geometry, foot });
-        const l = lit(mesh, geometry, null, ownColours);
-        parts.push({ geometry, material, lit: l, glow });
-      }
-      if (once) this.assets.copied(ref);
-    };
-    /** A prop drawn as its own object (doors, looping props): joints can move. */
-    const animatedProp = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
-      const { scene, animations } = await this.assets.model(need(this.reg.models, prop.model, 'model').gltf);
-      const root = scene.clone(true);
-      placement.decompose(root.position, root.quaternion, root.scale);
-      root.updateMatrixWorld(true);
-      const meshes: { mesh: THREE.Mesh; src: THREE.Material }[] = [];
-      for (const mesh of meshesOf(root)) {
-        const src = singleMaterial(mesh, prop.model);
-        const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-        litMesh(mesh, geometry);
-        mesh.geometry = geometry;
-        mesh.material = await this.materials.convert(src, set, 'color' in geometry.attributes, this.modelAnimations.get(prop.model));
-        meshes.push({ mesh, src });
-      }
-      withTranslucentParts(root);
-      out.add(root);
-      return { root, animations, meshes, mixer: new THREE.AnimationMixer(root) };
-    };
-    const addLooping = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
-      const { animations, mixer } = await animatedProp(prop, set, placement);
-      const actions = Object.values(prop.animations!)
-        .filter((a) => a.loop)
-        .map((a) => {
-          const c = animations.find((x) => x.name === a.clip);
-          if (!c) throw new Error(`render: prop ${prop.id} glTF has no clip ${a.clip}`);
-          const action = mixer.clipAction(c);
-          action.play();
-          return { action, ticks: a.ticks };
-        });
-      loops.push({ mixer, actions });
-    };
-    const addDoor = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4, position: THREE.Vector3) => {
-      const { mixer, animations, meshes } = await animatedProp(prop, set, placement);
-      const rests: (() => void)[] = [() => mixer.stopAllAction()];
-      // Pattern clips swap the texture on this door's own copies of the materials that bind it.
-      const patternTargets = new Map<string, { material: THREE.MeshBasicMaterial; src: THREE.Material }[]>();
-      const targetsOf = (texture: string) => {
-        let list = patternTargets.get(texture);
-        if (list) return list;
-        list = meshes
-          .filter(({ src }) => Materials.textureName(src) === texture)
-          .map(({ mesh, src }) => {
-            const shared = mesh.material as THREE.MeshBasicMaterial;
-            const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
-            mesh.material = material;
-            rests.push(() => setMap(material, shared.map));
-            return { material, src };
-          });
-        if (!list.length) throw new Error(`render: door ${prop.id} has no material binding its pattern texture ${texture}`);
-        patternTargets.set(texture, list);
-        return list;
-      };
-      const clip = async (use: DoorView['anim']): Promise<DoorClip> => {
-        const a = prop.animations![use];
-        if (!a) throw new Error(`render: door ${prop.id} has no ${use} animation`);
-        const anim = this.reg.textureAnimations.get(a.clip as Id);
-        if (anim) {
-          if (anim.kind !== 'frames') throw new Error(`render: door ${prop.id} clip ${a.clip} is not a frames animation`);
-          const targets = await Promise.all(targetsOf(anim.texture).map(async (t) => ({ material: t.material, frames: await this.materials.patternTextures(t.src, set, anim) })));
-          return { ticks: a.ticks, pose: (frame) => targets.forEach((t) => setMap(t.material, t.frames[patternAt(anim.frames, Math.floor(frame))]!)) };
-        }
-        const c = animations.find((x) => x.name === a.clip);
-        if (!c) throw new Error(`render: door ${prop.id} glTF has no clip ${a.clip}`);
-        const action = mixer.clipAction(c);
-        action.setLoop(THREE.LoopOnce, 1);
-        action.clampWhenFinished = true;
-        return {
-          ticks: a.ticks,
-          pose: (frame) => {
-            action.play();
-            action.time = frame / FRAME_RATE;
-            mixer.update(0);
-          },
-        };
-      };
-      doors.push({
-        tileX: Math.floor((origin.x + position.x) / TILE),
-        tileZ: Math.floor((origin.z + position.z) / TILE),
-        clips: prop.animations!['pc-on'] ? { 'pc-on': await clip('pc-on'), 'pc-off': await clip('pc-off') } : { open: await clip('open'), close: await clip('close') },
-        playing: null,
-        rest: () => rests.forEach((r) => r()),
-      });
-    };
-    const addElevatorLights = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4) => {
-      const { meshes } = await animatedProp(prop, set, placement);
-      const clip = (use: 'elevator-up' | 'elevator-down') => {
-        const id = prop.animations![use]?.clip;
-        const anim = id === undefined ? undefined : this.reg.textureAnimations.get(id as Id);
-        if (anim?.kind !== 'scroll') throw new Error(`render: elevator lights ${prop.id} ${use} is not a scroll animation`);
-        return anim;
-      };
-      const clips = { up: clip('elevator-up'), down: clip('elevator-down') };
-      const materials = meshes
-        .filter(({ src }) => src.name === clips.up.material || src.name === clips.down.material)
-        .map(({ mesh }) => {
-          const shared = mesh.material as THREE.MeshBasicMaterial;
-          const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
-          material.map = shared.map?.clone() ?? null;
-          mesh.material = material;
-          return material;
-        });
-      if (!materials.length) throw new Error(`render: elevator lights ${prop.id} have no material ${clips.up.material}`);
-      elevators.push({ clips, materials });
-    };
-    /** A healing machine part with its `flash` one-shot pattern, blended against the resting texture (capFlash). */
-    const addHealPattern = async (prop: Prop, set: AssetRef | undefined, placement: THREE.Matrix4, ball: boolean): Promise<HealPart> => {
-      const { root, meshes } = await animatedProp(prop, set, placement);
-      const clip = prop.animations?.flash;
-      const anim = clip && this.reg.textureAnimations.get(clip.clip as Id);
-      if (!clip || !anim || anim.kind !== 'frames') throw new Error(`render: healing machine part ${prop.id} has no flash pattern`);
-      const targets = await Promise.all(meshes.filter(({ src }) => Materials.textureName(src) === anim.texture).map(async ({ mesh, src }) => {
-        const shared = mesh.material as THREE.MeshBasicMaterial;
-        const material = fieldOutputs(shared.clone(), shared.userData.fieldOutput);
-        const amount = { value: 1 };
-        const before = material.onBeforeCompile.bind(material);
-        material.onBeforeCompile = (shader, renderer) => {
-          before(shader, renderer);
-          shader.uniforms.healRest = { value: shared.map };
-          shader.uniforms.healAmount = amount;
-          shader.fragmentShader = 'uniform sampler2D healRest;\nuniform float healAmount;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
-            #ifdef USE_MAP
-            vec4 resting = texture2D(healRest, vMapUv);
-            vec4 flashing = texture2D(map, vMapUv);
-            diffuseColor *= mix(resting, flashing, healAmount);
-            #endif
-          `);
-        };
-        material.customProgramCacheKey = () => 'field-healing-pattern';
-        mesh.material = material;
-        return { material, rest: shared.map, amount, frames: await this.materials.patternTextures(src, set, anim) };
-      }));
-      if (!targets.length) throw new Error(`render: healing machine part ${prop.id} does not bind ${anim.texture}`);
-      const part: HealPart = { root, ball, pose: (frame) => {
-        for (const t of targets) {
-          t.amount.value = capFlash(1);
-          setMap(t.material, frame === undefined ? t.rest : t.frames[patternAt(anim.frames, Math.min(frame, clip.ticks - 1))]!);
-        }
-      } };
-      healBalls.push(part);
-      return part;
-    };
-    // Load the prop models and their materials together first (cached by ref and key): one after another,
-    // each pays several frames of fetch and decode. The build below then runs in placement order.
-    const warm = async (modelId: Id) => {
-      const { scene } = await this.assets.model(need(this.reg.models, modelId, 'model').gltf);
-      await Promise.all(meshesOf(scene).map((mesh) => this.materials.convert(singleMaterial(mesh, modelId), area.propTextures, 'color' in mesh.geometry.attributes, this.modelAnimations.get(modelId))));
-    };
-    const propModels = new Set<Id>();
-    for (const p of chunk.props) {
-      const prop = need(this.reg.props, p.prop, 'prop');
-      if (liftProps.has(prop.id)) continue;
-      propModels.add(prop.model);
-      if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) propModels.add(need(this.reg.props, machine.ball, 'prop').model);
-    }
-    // The land binds the loaded area's map textures, then its own zone's area's (Materials.setTexture).
-    await Promise.all([add(chunk.model, area.mapTextures, new THREE.Matrix4(), true, indoor, own?.mapTextures), ...[...propModels].map(warm)]);
-    for (const p of chunk.props) {
-      const position = new THREE.Vector3(...p.position);
-      const placement = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rotation[0] * DEG, p.rotation[1] * DEG, p.rotation[2] * DEG)), new THREE.Vector3(...p.scale));
-      const prop = need(this.reg.props, p.prop, 'prop');
-      // Platform lifts move: drawn on their own at FieldView.platformLift (updateLift).
-      if (liftProps.has(prop.id)) continue;
-      if (prop.animations?.open || prop.animations?.['pc-on']) await addDoor(prop, area.propTextures, placement, position);
-      else if (prop.animations?.['elevator-up']) await addElevatorLights(prop, area.propTextures, placement);
-      else if (machine?.screen === prop.id) await addHealPattern(prop, area.propTextures, placement, false);
-      else if (prop.animations && Object.values(prop.animations).some((a) => a.loop)) await addLooping(prop, area.propTextures, placement);
-      else await add(prop.model, area.propTextures, placement, false, true);
-      // The Pokémon Center's machine, or the Hall of Fame's (the same balls and offsets, decomp hall_of_fame.c).
-      if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) {
-        const ball = need(this.reg.props, machine.ball, 'prop');
-        for (const offset of HEAL_BALL_OFFSETS) {
-          const at = new THREE.Matrix4().compose(position.clone().add(new THREE.Vector3(...offset)), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
-          (await addHealPattern(ball, area.propTextures, at, true)).root.visible = false;
-        }
-      }
-    }
-    // Texture cards rest their art on the map (cards.ts), on any other static geometry of the chunk.
-    const cardGeometries = new Set(cards.map((c) => c.geometry));
-    const { rested, unrested } = restCards(cards, parts.map((p) => p.geometry).filter((g) => !cardGeometries.has(g)), viewDirection);
-    for (const foot of unrested) this.reportOnce(`card:${chunkId}`, 'render:card', `chunk ${chunkId}: a texture card at ${foot.toArray().map(Math.round).join(',')} has no map surface beyond it (drawn as placed)`);
-    out.userData.cardFeet = rested;
-    // One mesh per material, attribute set, light mask and glow; a lit mesh keeps its parts' normals in order.
-    const groups = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[]; lits: Lit[]; glow: GlowKind | null }>();
-    for (const { geometry, material, lit: l, glow } of parts) {
-      const key = `${material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}|${l ? `${l.mask}|${JSON.stringify(l.own ?? null)}` : '-'}|${glow ?? '-'}`;
-      let g = groups.get(key);
-      if (!g) groups.set(key, (g = { material, geometries: [], lits: [], glow }));
-      g.geometries.push(geometry);
-      if (l) g.lits.push(l);
-    }
-    for (const { material, geometries, lits, glow } of groups.values()) {
-      const merged = geometries.length === 1 ? geometries[0]! : mergeGeometries(geometries);
-      if (!merged) throw new Error(`render: could not merge chunk ${chunkId} geometry for ${material.name}`);
-      for (const g of geometries) if (g !== merged) g.dispose();
-      const mesh = new THREE.Mesh(merged, material);
-      if (glow) mesh.userData.glow = glow;
-      if (lits.length) {
-        const normals = new Float32Array(lits.reduce((n, l) => n + l.normals.length, 0));
-        lits.reduce((at, l) => (normals.set(l.normals, at), at + l.normals.length), 0);
-        const { mask, own } = lits[0]!;
-        mesh.userData.lit = { mask, normals, ...(own ? { own } : {}) } satisfies Lit;
-      }
-      out.add(mesh);
-    }
-    withTranslucentParts(out);
-    out.userData.lightKey = lightKey;
-    if (glowing) out.userData.glows = out.children.filter((m): m is THREE.Mesh => m instanceof THREE.Mesh && !!m.userData.glow);
-    return { group: out, doors, loops, healBalls, elevators };
-  }
-
-  private clearChunks(): void {
-    for (const c of this.chunks.values()) this.dropChunk(c);
-    this.chunks.clear();
-    for (const zone of [...this.floors.keys()]) this.dropFloor(zone);
-  }
-
-  /**
-   * The Distortion World's other floors (`DistortionView.floors` past the first): every chunk of each, built once
-   * at its floor's offset with the current area's textures and light (the DS loads the inactive floor whole).
-   */
-  private updateFloors(floors: NonNullable<FieldView['distortion']>['floors']): void {
-    const want = new Set(floors.slice(1).map((f) => f.zone));
-    for (const zone of [...this.floors.keys()]) if (!want.has(zone)) this.dropFloor(zone);
-    for (const f of floors.slice(1)) {
-      if (this.floors.has(f.zone)) continue;
-      const matrix = need(this.reg.matrices, f.matrix, 'matrix');
-      const entry: { groups: THREE.Group[]; pending: number; cancelled: boolean } = { groups: [], pending: 0, cancelled: false };
-      this.floors.set(f.zone, entry);
-      matrix.chunks.forEach((chunk, cell) => {
-        if (!chunk) return;
-        const mx = cell % matrix.width;
-        const mz = Math.floor(cell / matrix.width);
-        const origin = new THREE.Vector3(mx * CHUNK_SIZE + CHUNK_SIZE / 2 + f.offset[0], (matrix.altitudes?.[cell] ?? 0) * 8 + f.offset[1], mz * CHUNK_SIZE + CHUNK_SIZE / 2 + f.offset[2]);
-        entry.pending++;
-        void this.buildChunk(chunk, this.area!, this.viewToWorld(), origin, null)
-          .then(({ group }) => {
-            if (entry.cancelled || this.disposed) return;
-            group.position.copy(origin);
-            entry.groups.push(group);
-            this.scene.add(group);
-          })
-          .catch(this.failed(`floor chunk ${chunk}`))
-          .finally(() => entry.pending--);
-      });
-    }
-  }
-
-  private dropFloor(zone: Id): void {
-    const entry = this.floors.get(zone)!;
-    entry.cancelled = true;
-    for (const g of entry.groups) {
-      this.scene.remove(g);
-      g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-    }
-    this.floors.delete(zone);
-  }
-
-  private dropChunk(entry: ChunkEntry): void {
-    entry.cancelled = true;
-    if (!entry.group) return;
-    this.scene.remove(entry.group);
-    entry.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-    for (const d of entry.doors) d.rest();
-    for (const l of entry.loops) l.mixer.stopAllAction();
-  }
-
-  /**
-   * Cells to keep: around the camera target and where it will be in LOOKAHEAD_TICKS, each the 3×3 or the
-   * cells the view reaches on the ground (`reach`), whichever is larger. Priority 0 for the cells in view now (within
-   * VIEW_MARGIN of the footprint around the target), else the distance from the target's cell.
-   */
-  private wantedCells(view: FieldView, target: THREE.Vector3, width: number, height: number): Map<number, number> {
-    const velocity = new THREE.Vector3(...view.camera.cur).sub(new THREE.Vector3(...view.camera.prev));
-    const ahead = target.clone().addScaledVector(velocity, LOOKAHEAD_TICKS);
-    const cx = Math.floor(target.x / CHUNK_SIZE);
-    const cz = Math.floor(target.z / CHUNK_SIZE);
-    const r = this.reach;
-    const inView = (mx: number, mz: number) =>
-      (mx + 1) * CHUNK_SIZE > target.x + r.minX - VIEW_MARGIN && mx * CHUNK_SIZE < target.x + r.maxX + VIEW_MARGIN && (mz + 1) * CHUNK_SIZE > target.z + r.minZ - VIEW_MARGIN && mz * CHUNK_SIZE < target.z + r.maxZ + VIEW_MARGIN;
-    const wanted = new Map<number, number>();
-    for (const at of [target, ahead]) {
-      const px = Math.floor(at.x / CHUNK_SIZE);
-      const pz = Math.floor(at.z / CHUNK_SIZE);
-      const x0 = Math.min(px - 1, Math.floor((at.x + r.minX) / CHUNK_SIZE));
-      const x1 = Math.max(px + 1, Math.floor((at.x + r.maxX) / CHUNK_SIZE));
-      const z0 = Math.min(pz - 1, Math.floor((at.z + r.minZ) / CHUNK_SIZE));
-      const z1 = Math.max(pz + 1, Math.floor((at.z + r.maxZ) / CHUNK_SIZE));
-      for (let mz = z0; mz <= z1; mz++) {
-        for (let mx = x0; mx <= x1; mx++) {
-          if (mx < 0 || mz < 0 || mx >= width || mz >= height) continue;
-          const cell = mx + mz * width;
-          // The visible ones build first.
-          const d = inView(mx, mz) ? 0 : Math.max(Math.abs(mx - cx), Math.abs(mz - cz));
-          wanted.set(cell, Math.min(wanted.get(cell) ?? Infinity, d));
-        }
-      }
-    }
-    return wanted;
-  }
-
-  /** Builds the wanted chunks (nearest first, MAX_BUILDS at a time) and drops far ones. */
-  private updateChunks(view: FieldView, world: THREE.Vector3): void {
-    const matrix = need(this.reg.matrices, view.matrix, 'matrix');
-    // A Distortion World room's land stands at its offset in the shared space (FieldView.distortion).
-    const offset = new THREE.Vector3(...(view.distortion?.floors[0]?.offset ?? [0, 0, 0]));
-    const target = world.clone().sub(offset);
-    // The area of the last map load, not the zone under the camera (FieldView.area).
-    const area = need(this.reg.areas, view.area, 'area');
-    const wanted = this.wantedCells(view, target, matrix.width, matrix.height);
-    this.viewCells = new Set([...wanted].filter(([, d]) => d === 0).map(([cell]) => cell));
-    const cx = Math.floor(target.x / CHUNK_SIZE);
-    const cz = Math.floor(target.z / CHUNK_SIZE);
-    for (const [cell, entry] of this.chunks) {
-      const mx = cell % matrix.width;
-      const mz = Math.floor(cell / matrix.width);
-      if (!wanted.has(cell) && Math.max(Math.abs(mx - cx), Math.abs(mz - cz)) >= DROP_DISTANCE) {
-        this.dropChunk(entry);
-        this.chunks.delete(cell);
-      }
-    }
-    for (const [cell] of [...wanted].sort((a, b) => a[1] - b[1])) {
-      if (!matrix.chunks[cell] || this.chunks.has(cell)) continue;
-      this.chunks.set(cell, { cell, group: null, doors: [], loops: [], healBalls: [], elevators: [], cancelled: false, started: false });
-    }
-    const queued = [...this.chunks.values()].filter((c) => !c.started && !c.cancelled).sort((a, b) => (wanted.get(a.cell) ?? 9) - (wanted.get(b.cell) ?? 9));
-    for (const entry of queued) {
-      // The chunks in view build at once (they are missing from the view now); the others MAX_BUILDS at a time.
-      if (this.builds >= MAX_BUILDS && !this.viewCells.has(entry.cell)) break;
-      const cell = entry.cell;
-      const mx = cell % matrix.width;
-      const mz = Math.floor(cell / matrix.width);
-      const origin = new THREE.Vector3(mx * CHUNK_SIZE + CHUNK_SIZE / 2, (matrix.altitudes?.[cell] ?? 0) * 8, mz * CHUNK_SIZE + CHUNK_SIZE / 2).add(offset);
-      entry.started = true;
-      this.builds++;
-      const cellZone = matrix.zones?.[cell];
-      const own = cellZone ? need(this.reg.areas, need(this.reg.zones, cellZone, 'zone').area, 'area') : null;
-      void this.buildChunk(matrix.chunks[cell]!, area, this.viewToWorld(), origin, own)
-        .then(({ group, doors, loops, healBalls, elevators }) => {
-          this.stats.chunkBuilds++;
-          if (entry.cancelled || this.disposed) {
-            group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-            return;
-          }
-          group.position.copy(origin);
-          // Built under a template the clock has since passed: light it with the current one.
-          if (group.userData.lightKey !== this.lightKey) relight(group, this.lightTemplate, this.viewToWorld());
-          entry.group = group;
-          entry.doors = doors;
-          entry.loops = loops;
-          entry.healBalls = healBalls;
-          entry.elevators = elevators;
-          this.scene.add(group);
-        })
-        .catch(this.failed(`chunk ${matrix.chunks[cell]}`))
-        .finally(() => this.builds--);
-    }
-  }
+  // ---------- model objects ----------
 
   /**
    * The platform lift (decomp platform_lift.c moves the map prop): one object per map load, lit with the
@@ -804,60 +306,11 @@ class Field implements FieldRenderer {
     return root;
   }
 
-  /** Poses door props from the world's door list (closed at rest when not listed). */
-  private updateDoors(doors: readonly DoorView[], alpha: number): void {
-    this.stats.doors = 0;
-    this.stats.doorsPosed = 0;
-    for (const chunk of this.chunks.values()) {
-      for (const door of chunk.doors) {
-        this.stats.doors++;
-        const want = doors.find((d) => d.z === door.tileZ && Math.abs(d.x - door.tileX) <= 1 && door.clips[d.anim]);
-        if (!want) {
-          if (door.playing) {
-            door.rest();
-            door.playing = null;
-          }
-          continue;
-        }
-        this.stats.doorsPosed++;
-        const clip = door.clips[want.anim]!;
-        if (door.playing !== clip) {
-          door.rest();
-          door.playing = clip;
-        }
-        clip.pose(Math.max(0, Math.min(want.tick - 1 + alpha, clip.ticks - 1)));
-      }
-    }
-  }
-
-  /** The elevator lights play the view's direction at its frame (frames loop), or rest at no offset. */
-  private updateElevators(lights: FieldView['elevatorLights']): void {
-    for (const chunk of this.chunks.values())
-      for (const e of chunk.elevators) {
-        const anim = lights ? e.clips[lights.direction] : null;
-        const i = lights && anim ? lights.tick % anim.frames : 0;
-        const at = (v: number[] | number) => (typeof v === 'number' ? v : v[i]!);
-        for (const m of e.materials) m.map?.offset.set(anim ? at(anim.translateS) : 0, anim ? at(anim.translateT) : 0);
-      }
-  }
-
-  /** Looping props follow the simulation clock (one DS frame per tick), interpolated. */
-  private updateLoops(alpha: number): void {
-    const t = this.state.tick + alpha;
-    for (const chunk of this.chunks.values())
-      for (const l of chunk.loops) {
-        for (const { action, ticks } of l.actions) action.time = (t % ticks) / FRAME_RATE;
-        l.mixer.update(0);
-      }
-  }
-
   reportOnce(key: string, stub: string, detail: string): void {
     if (this.undrawn.has(key)) return;
     this.undrawn.add(key);
     this.log.stub(stub, detail);
   }
-
-  // ---------- model objects ----------
 
   /** A model object with its glTF's clips (`userData.animations`), for joint-animated Distortion World props. */
   private async animatedModel(modelId: Id): Promise<THREE.Object3D> {
@@ -939,7 +392,7 @@ class Field implements FieldRenderer {
     }
     this.reach = this.baseReach;
     // Night glows read the chunks' light sources, found only while a config is on: build the chunks again.
-    if (config?.lamps && !before?.lamps) this.clearChunks();
+    if (config?.lamps && !before?.lamps) this.chunks.clear();
     if (!config) {
       this.enhanced?.dispose();
       this.enhanced = null;
@@ -960,14 +413,6 @@ class Field implements FieldRenderer {
         this.enhanced.setSize(buffer.x, buffer.y);
       })
       .catch(this.failed('enhanced visuals'));
-  }
-
-  /** The light-source meshes of the built chunks, for the enhanced night glows (the same list while the chunks stay). */
-  private glowList(): THREE.Mesh[] {
-    const groups = [...this.chunks.values()].flatMap((c) => (c.group?.userData.glows ? [c.group] : []));
-    const key = groups.map((g) => g.uuid).join();
-    if (key !== this.glows.key) this.glows = { key, list: groups.flatMap((g) => g.userData.glows as THREE.Mesh[]) };
-    return this.glows.list;
   }
 
   /**
@@ -993,7 +438,7 @@ class Field implements FieldRenderer {
   }
 
   /** Rotation from view space to world space for the current camera preset (it only translates in the field). */
-  private viewToWorld(): THREE.Quaternion {
+  viewToWorld(): THREE.Quaternion {
     return viewToWorld(this.fieldCamera!);
   }
 
@@ -1043,7 +488,7 @@ class Field implements FieldRenderer {
     this.lastView = view;
     if (repeat && this.repeatsPicture(view, alpha)) return;
     if (view.matrix !== this.matrix) {
-      this.clearChunks();
+      this.chunks.clear();
       this.matrix = view.matrix;
     }
     const zone = need(this.reg.zones, view.zone, 'zone');
@@ -1051,7 +496,7 @@ class Field implements FieldRenderer {
       this.actors.clear();
       this.loads = view.loads;
       const area = need(this.reg.areas, view.area, 'area');
-      if (this.area && this.area.id !== area.id) this.clearChunks();
+      if (this.area && this.area.id !== area.id) this.chunks.clear();
       this.area = area;
       this.effects.clear();
       this.enhanced?.reset();
@@ -1119,23 +564,16 @@ class Field implements FieldRenderer {
       }
     }
     const target = view.viewCamera ? new THREE.Vector3(...view.viewCamera.target) : lerp3(view.camera.prev, view.camera.cur, alpha);
-    this.updateChunks(view, target);
-    this.updateFloors(dw?.floors ?? []);
+    this.chunks.update(view, target);
+    this.chunks.updateFloors(dw?.floors ?? [], this.area!);
     this.dwProps?.update(dw?.props ?? [], view.loads, alpha);
-    this.updateDoors(view.doors ?? [], alpha);
-    this.updateLoops(alpha);
-    this.updateElevators(view.elevatorLights);
+    this.chunks.updateDoors(view.doors ?? [], alpha);
+    this.chunks.updateLoops(alpha);
+    this.chunks.updateElevators(view.elevatorLights);
     this.updateLift(view);
     this.featureModels.update(view.features, view.loads, alpha);
     this.worldProps.update(view.props ? { models: view.props } : undefined, view.loads, alpha);
-    const balls = view.healMachine?.balls ?? 0;
-    for (const chunk of this.chunks.values()) {
-      let i = 0;
-      for (const part of chunk.healBalls) {
-        if (part.ball) part.root.visible = i++ < balls;
-        part.pose(view.healMachine?.frame);
-      }
-    }
+    this.chunks.updateHealMachine(view.healMachine);
     const aim = target.clone().add(new THREE.Vector3(...view.cameraOffset));
     this.placeCamera(aim, view.cameraDistance ?? 0);
     // A zone's bounds keep the view on its tiles (Zone.cameraBounds): the target moves so the view stays inside them.
@@ -1185,7 +623,7 @@ class Field implements FieldRenderer {
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
     // then the 2D layers (weather, darkness) and the fade.
-    for (const c of this.chunks.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
+    for (const c of this.chunks.byCell.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
     this.composite.clear(this.renderer);
     // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
     const player = this.enhancedCamera && this.actors.player?.visible ? this.actors.player : null;
@@ -1215,7 +653,7 @@ class Field implements FieldRenderer {
         fog: !!(view.features?.fog ?? this.weather.fog()),
         player: player ? lerp3(player.prev, player.cur, alpha) : null,
         target: aim,
-        glows: this.enhancedConfig!.lamps ? this.glowList() : [],
+        glows: this.enhancedConfig!.lamps ? this.chunks.glowList() : [],
       });
     }
     if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer);
@@ -1249,12 +687,12 @@ class Field implements FieldRenderer {
     s.frames++;
     s.renderMs.push(performance.now() - t0);
     if (s.renderMs.length > 2048) s.renderMs.shift();
-    s.chunks = [...this.chunks.values()].filter((c) => c.group).length;
+    s.chunks = [...this.chunks.byCell.values()].filter((c) => c.group).length;
     s.geometries = this.renderer.info.memory.geometries;
     s.textures = this.renderer.info.memory.textures;
     s.cachedModels = this.assets.sizes().models;
     s.enhanced = this.enhanced ? this.enhancedConfig : null;
-    s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.glowList().length : 0, quality: enhanced.quality } : null;
+    s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.chunks.glowList().length : 0, quality: enhanced.quality } : null;
   }
 
   /** Draws a scene in place of the whole field (the ships, Spear Pillar's, the Distortion World's warp), without fog. */
@@ -1282,8 +720,7 @@ class Field implements FieldRenderer {
   private repeatsPicture(view: FieldView, alpha: number): boolean {
     if (this.enhancedConfig || view.storyScene || view.shipScene || view.tint || this.world.fadeState() || this.cameraRegions.blending) return false;
     if (alpha === 1) return true;
-    for (const c of this.chunks.values()) if (c.loops.length) return false;
-    return stillBetweenTicks(view);
+    return !this.chunks.looping() && stillBetweenTicks(view);
   }
 
   loading(): boolean {
@@ -1298,10 +735,7 @@ class Field implements FieldRenderer {
     if (this.lift && !this.lift.root) return true;
     if (this.featureModels.loading() || this.worldProps.loading()) return true;
     if (this.dwSky?.loading() || this.dwProps?.loading()) return true;
-    for (const f of this.floors.values()) if (f.pending > 0) return true;
-    // The chunks in view; the ones around them may still build (they come into view only as the camera moves).
-    for (const c of this.chunks.values()) if (!c.group && !c.cancelled && this.viewCells.has(c.cell)) return true;
-    return false;
+    return this.chunks.loading();
   }
 
   /**
@@ -1324,7 +758,7 @@ class Field implements FieldRenderer {
 
   dispose(): void {
     this.disposed = true;
-    this.clearChunks();
+    this.chunks.clear();
     this.actors.dispose();
     this.effects.clear();
     this.ships.dispose();

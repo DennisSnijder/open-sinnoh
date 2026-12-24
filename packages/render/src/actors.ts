@@ -216,7 +216,7 @@ export interface ActorField {
   readonly state: GameState;
   readonly assets: AssetCache;
   readonly debug: { readonly spritesOnly: boolean };
-  readonly chunks: ReadonlyMap<number, { group: THREE.Group | null }>;
+  readonly chunks: { readonly byCell: ReadonlyMap<number, { group: THREE.Group | null }> };
   readonly grid: MapGrid | null;
   readonly camera: THREE.Camera;
   /** The enhanced visuals' angled camera is drawing. */
@@ -565,7 +565,7 @@ export class Actors {
         heights.length = 0;
         if (this.field.grid!.blocked(Math.floor(x / TILE), Math.floor(z / TILE))) return heights;
         heights.push(this.field.grid!.heightAt(x, z, y));
-        for (const chunk of this.field.chunks.values()) if (chunk.group) ceilingsFor(chunk.group).heightsAt(x, z, heights);
+        for (const chunk of this.field.chunks.byCell.values()) if (chunk.group) ceilingsFor(chunk.group).heightsAt(x, z, heights);
         return heights;
       };
       a.depthLift.value.copy(slopeDepthLift(anchor, toCamera, p.y, heightsAt));
@@ -584,7 +584,7 @@ export class Actors {
       // otherwise the stair's own steps, a few units above its feet, cap it like a deck and hide it.
       const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE);
       const walkable = (tx === Math.floor(p.x / TILE) && tz === Math.floor(p.z / TILE)) || !this.field.grid!.blocked(tx, tz);
-      for (const chunk of this.field.chunks.values()) {
+      for (const chunk of this.field.chunks.byCell.values()) {
         if (!chunk.group) continue;
         const candidate = ceilingsFor(chunk.group).above(x, ground, z, walkable);
         if (candidate && (!ceiling || candidate.height < ceiling.height)) ceiling = candidate;
