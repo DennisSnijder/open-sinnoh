@@ -198,6 +198,18 @@ test('svc-dex: the list, entries, area map, height check and search drawn with R
         expect(seen.wave, 'the waveform moves').toBeGreaterThan(4);
         expect(seen.meter, 'the meter lights').toBeGreaterThan(0);
         expect(seen.after, 'flat and dark after the cry').toEqual({ wave: 1, meter: 0 });
+        // A tap on the picture plays it again (as A does).
+        await page.click('.page-cry button.dex-pic');
+        const again = await page.evaluate(async () => {
+          let wave = 0;
+          for (let i = 0; i < 40; i++) {
+            window.openSinnohGame!.advance(1);
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            wave = Math.max(wave, Number(document.querySelector<HTMLElement>('.dex-cry')!.dataset.wave));
+          }
+          return wave;
+        });
+        expect(again, 'the waveform moves again').toBeGreaterThan(4);
       }
       if (name === 'dex-forms') await expect.poll(async () => (await canvasPixels('.dex-pic canvas.dex-mon'))?.opaque ?? 0, { timeout: 10_000 }).toBeGreaterThan(300);
       if (name === 'dex-size') await expect.poll(async () => (await canvasPixels('.dex-map'))?.black ?? 0, { timeout: 10_000 }).toBeGreaterThan(800);

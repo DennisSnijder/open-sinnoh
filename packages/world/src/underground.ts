@@ -54,6 +54,8 @@ import {
   type TrapEffect,
 } from '@opensinnoh/core';
 import {
+  JOURNAL_EVENT,
+  journalEvent,
   newGameRecord,
   saveTvSegment,
   UNDERGROUND_MARKER,
@@ -673,7 +675,7 @@ export class UndergroundField {
         digBase(u, { x: d.x, z: d.z, dir: d.dir }, this.mining!);
         this.h.state.flags[this.h.tables.base.flags.created] = true;
         this.h.trainerScore(SCORE_NEW_SECRET_BASE);
-        this.h.stub('journal:secret-base', 'the journal\'s "built a Secret Base" entry is not recorded yet');
+        journalEvent(this.h.reg, this.h.state, JOURNAL_EVENT.secretBase);
         return this.enterBase(true);
       }
       case 'enter':

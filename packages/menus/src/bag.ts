@@ -18,6 +18,7 @@ import { checkMailScreen, mailText } from './mail.ts';
 import { menuSe, seCue, type MenuContext } from './context.ts';
 import { cued, Dialog } from './dialog.ts';
 import { partyScreen } from './party.ts';
+import { numbered } from './numbered.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
 import type { MenuKey } from './strings.ts';
 
@@ -79,17 +80,6 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   };
   /** A TM or HM's row has its move beside its number (decomp LoadTMHMMoveName). */
   const rowLabel = (rec: Item) => (rec.tm ? `${rec.name} ${ctx.registries.moves.get(rec.tm)!.name}` : rec.name);
-  /** A TM's or HM's number is its item's, a berry's its place in the berry table. */
-  const berries = newGameRecord(ctx.registries).berries?.berries ?? [];
-  const numbered = (rec: Item): BagView['rows'][number]['numbered'] => {
-    const machine = /:ITEM_(TM|HM)(\d+)$/.exec(rec.id);
-    if (rec.tm && machine) {
-      const hm = machine[1] === 'HM';
-      return { kind: hm ? 'hm' : 'tm', number: hm ? String(Number(machine[2])) : machine[2]!, name: ctx.registries.moves.get(rec.tm)!.name };
-    }
-    const berry = rec.pocket === 'berries' ? berries.findIndex((b) => b.item === rec.id) : -1;
-    return berry < 0 ? undefined : { kind: 'berry', number: String(berry + 1).padStart(2, '0'), name: rec.name };
-  };
   /** BagUI_PrintTMHMMoveStats. */
   const moveOf = (id: Id): BagMove => {
     const move = ctx.registries.moves.get(id)!;
@@ -256,7 +246,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     },
     view(): BagView {
       const keyPocket = pocketIds[pocket] === 'key_items';
-      const list = rows().map(({ item: id, count }) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0), numbered: numbered(item(id)) }));
+      const list = rows().map(({ item: id, count }) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0), numbered: numbered(ctx.registries, item(id)) }));
       const selected = list[moving ?? cursor()];
       const machine = menu && selected ? item(selected.item).tm : undefined;
       return {

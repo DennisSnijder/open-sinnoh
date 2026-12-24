@@ -49,6 +49,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   Pokémon moving outside battle: `entrance?` in `EvolutionSpriteView` and the capsule Test's `sprite` (for `frame`, `dx`, `dy`),
   `HatchView.mon`, `TradeView.sent`/`received` and `SummaryView.mon`, with its `mirrored`;
   `HallOfFameRecordView.member.picture`; `SpeciesStats.flipSprite?`.
+- 0.72.0: `MartView.rows[].numbered?` (`NumberedName`, which `BagView.rows` has too), `SummaryView.moves.question` (the forget-a-move
+  question; `hint` is OK there), `mirrored` in `TradeView.received`, `PoffinFeedView.mon` and `FactoryView.mons`, and the
+  Pokédex entry's tap `cry`.
 - 0.71.0: the menus. `StorageView`: `boxList` (`BoxListView`), `filter` and `BoxMonView.faint`, `group`, `selecting`, `fast` and
   `itemInfo`, with taps `jump:`, `jump-to:`, `filter`, `filter:`, `select:`, `select-end` and `party-toggle`; core
   `SpeciesStats.bodyColor?`. `BagView.rows[].numbered?` and `BagView.move?` (`BagMove`). `TrainerCardView.polish?` with taps

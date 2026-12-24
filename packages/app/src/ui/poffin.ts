@@ -16,6 +16,7 @@ import type { Art } from './art.ts';
 import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH, dsPair } from './board.ts';
 import { el } from './core.ts';
 import { layoutScene, MESSAGE, place, sceneContext } from './evolution.ts';
+import { drawFront } from './front-picture.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
 import './evolution.css';
 import './poffin.css';
@@ -361,8 +362,7 @@ class FeedScene {
     const img = form ? this.image(v.mon.shiny ? form.shinyAtlas : form.atlas) : null;
     if (form && img) {
       const face = (v.mon.female && form.frontFemale) || form.front;
-      const size = (80 * v.mon.scale) / 4096;
-      g.drawImage(img, 0, face.y, 80, 80, Math.round(v.mon.x - size / 2), Math.round(v.mon.y - size / 2), Math.round(size), Math.round(size));
+      drawFront(g, img, face.y, { x: v.mon.x, y: v.mon.y, k: v.mon.scale / 4096 }, { mirrored: v.mon.mirrored });
     }
     if (v.poffin) {
       const sheet = this.art.sheet('poffin/poffins');

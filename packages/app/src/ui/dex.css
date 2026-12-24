@@ -42,6 +42,7 @@
 .dex-step::before { content: ''; width: calc(var(--unit) * 7); height: calc(var(--unit) * 4); background: var(--cursor); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .dex-step.next::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .dex-pic { display: grid; place-items: center; pointer-events: none; }
+button.dex-pic { pointer-events: auto; }
 .dex-plate-text { display: flex; justify-content: center; gap: calc(var(--unit) * 6); }
 .dex-types { display: flex; gap: calc(var(--unit) * 18); }
 .dex-type-chip { padding: 0 calc(var(--unit) * 3); background: var(--paper-2); }

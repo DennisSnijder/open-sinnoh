@@ -777,6 +777,13 @@ export interface MonSheetView {
  * quantity), `yes`, `no`, `next` (a waiting message; the same id as the pocket arrow, which is unused
  * while a message waits).
  */
+/** A TM's, an HM's or a berry's name in a list, beside its small number (`BagView`, `MartView`). */
+export interface NumberedName {
+  kind: 'tm' | 'hm' | 'berry';
+  number: string;
+  name: string;
+}
+
 export interface BagView {
   app: 'bag';
   /**
@@ -797,7 +804,7 @@ export interface BagView {
    * 0.71.0 `numbered`: how the list writes a TM, an HM (its move) or a berry (its name) beside a small number, which
    * `label` has in full or, for a berry, leaves out (BagUI_PrintTMHMNumber, BagUI_PrintBerryNumber).
    */
-  rows: { item: Id; label: string; count: string | null; registered: boolean; numbered?: { kind: 'tm' | 'hm' | 'berry'; number: string; name: string } }[];
+  rows: { item: Id; label: string; count: string | null; registered: boolean; numbered?: NumberedName }[];
   /** 0.71.0. While a TM's or HM's action window is open: its move, in the description's place (BagUI_PrintTMHMMoveStats). */
   move?: BagMove;
   cancel: string;
@@ -890,8 +897,10 @@ export interface SummaryView {
     /** SWITCH (view mode): the first move picked. */
     swapping: number | null;
     detail: { category: 'physical' | 'special' | 'status'; categoryName: string; power: AppField; accuracy: AppField; description: string } | null;
-    /** The DS hint line (e.g. "Pick a move to forget"). */
+    /** What A does, in the DS's hint line (INFO, SWITCH; teach mode: OK). */
     hint: string;
+    /** 0.72.0. Teach mode: "Which move should be forgotten?", which the DS asks before the page opens; else null. */
+    question: string | null;
     /**
      * 0.27.10. What an empty move slot shows (decomp PrintMoveNameAndPP with MOVE_NONE): move name 0 (the name)
      * and "--" (centred where the PP goes); no PP label, no type icon.
@@ -1022,13 +1031,13 @@ export interface BerryTagView {
 
 /**
  * 0.31.0. Feeding a Poffin (decomp poffin_case/cutscene.c): the Pokémon's front picture centred at (x, y) and scaled
- * (4096 = 1), the Poffin (`poffin` its type, centre and scale; null once eaten), the message ("… happily ate the
- * Poffin!"). Taps: `next`.
+ * (4096 = 1), 0.72.0 `mirrored` for most species, the Poffin (`poffin` its type, centre and scale; null once eaten), the
+ * message ("… happily ate the Poffin!"). Taps: `next`.
  */
 export interface PoffinFeedView {
   app: 'poffin-feed';
   tick: number;
-  mon: { species: Id; form: number; shiny: boolean; female: boolean; x: number; y: number; scale: number };
+  mon: { species: Id; form: number; shiny: boolean; female: boolean; mirrored: boolean; x: number; y: number; scale: number };
   poffin: { type: number; x: number; y: number; scale: number } | null;
   message: AppMessage | null;
 }
@@ -1138,7 +1147,8 @@ export type PokedexPageId = 'info' | 'area' | 'cry' | 'size' | 'forms';
 /**
  * One entry (decomp ov21_021E29DC.c and the page files). Caught species show everything; seen-only
  * ones show the name, number and picture with "?" placeholders, as on the DS. Taps: `page:<i>` (of `pages`), `prev`,
- * `next` (the previous or next seen species of the list), `time:<0-2>`, `form:<i>`, `back`.
+ * `next` (the previous or next seen species of the list), `time:<0-2>`, `form:<i>`, `cry` (0.72.0: the cry page's cry
+ * again), `back`.
  */
 export interface PokedexEntryView {
   app: 'pokedex';
@@ -1185,7 +1195,7 @@ export interface PokedexEntryView {
   } | null;
   /** The forms page: the forms and genders to show (decomp formmain.c), the selected one. */
   forms: { prompt: string; list: { form: number; female: boolean; label: string }[]; cursor: number } | null;
-  /** The cry page: a stub. */
+  /** The cry page's title. */
   cry: string | null;
 }
 
@@ -1225,8 +1235,11 @@ export interface MartView {
   money: AppField;
   /** The clerk's message box; `waiting` while it waits for A or B. */
   message: { text: string; waiting: boolean } | null;
-  /** Buy: the stock, price on the right; sell: the pocket's items, count on the right. */
-  rows: { item: Id; label: string; right: string }[];
+  /**
+   * Buy: the stock, price on the right; sell: the pocket's items, count on the right. 0.72.0 `numbered`: as `BagView.rows`
+   * (a machine by its move, Shop_MenuPrintCallback).
+   */
+  rows: { item: Id; label: string; right: string; numbered?: NumberedName }[];
   cancel: string;
   cursor: number;
   /** Sell: the bag's pocket names and the current one (empty when buying). */
@@ -1738,8 +1751,8 @@ export interface MoveReminderView {
 /**
  * 0.29.0. The trade scene (decomp cutscenes/trade_sequence): one deterministic timeline of `phase`s, `tick` 30 Hz
  * ticks into the current one (`ticks` long): `send` (the sent Pokémon on the time-of-day field, the message, into
- * its ball), `tube` (the ball rises), `wormhole`, `arrive` (the other ball comes down), `reveal` (it opens on the
- * received Pokémon) and `receive` (the messages). `message` is the box's text while one shows; it waits on A
+ * its ball), `tube` (the ball rises), `wormhole` (the two Pokémon pass each other; 0.72.0 `received.mirrored`: this one's
+ * picture is mirrored there), `arrive` (the other ball comes down), `reveal` (it opens on the received Pokémon) and `receive` (the messages). `message` is the box's text while one shows; it waits on A
  * (`waiting`). Taps: `next`.
  */
 export interface TradeView {
@@ -1750,6 +1763,6 @@ export interface TradeView {
   ticks: number;
   /** 0.71.0 `entrance`: the picture moves (with its cry); absent at rest. */
   sent: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id; entrance?: PokemonEntranceView };
-  received: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id; entrance?: PokemonEntranceView };
+  received: { species: Id; form: number; shiny: boolean; female: boolean; mirrored: boolean; ball: Id; entrance?: PokemonEntranceView };
   message: AppMessage | null;
 }
