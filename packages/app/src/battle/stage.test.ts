@@ -86,4 +86,11 @@ describe('portraitStage', () => {
     }
     expect(last).toBeGreaterThan(0.95);
   });
+
+  it('what is aimed at no battler: down to the textbox on the DS is down to the deck, the foe’s row goes with the foe', () => {
+    const s = portraitStage(1170, 2532, 3, false, { top: 0, bottom: 0 });
+    expect([s.rise(144), s.rise(190)].map(Math.abs)).toEqual([0, 0]);
+    expect(s.rise(50)).toBe(s.shift(192, 50).y);
+    expect(s.rise(0)).toBeLessThan(s.rise(50));
+  });
 });

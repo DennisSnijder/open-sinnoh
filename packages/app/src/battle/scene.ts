@@ -437,14 +437,16 @@ export class BattleScene {
     if (view.anim?.bgMon?.front) this.drawBgMon(view.anim.bgMon);
     // The terrain's particles as the scene opens; the send-out effect's (a capsule's seals or the ball's burst), like an animation's.
     // Kept to the scene: seals at the capsule's rim reach past its bottom edge, where the phone layout has no frame.
-    const loose = [...(view.opening?.particles ?? []), ...(view.sendOut ?? [])];
-    if (loose.length) {
+    const opening = view.opening?.particles ?? [];
+    const sendOut = view.sendOut ?? [];
+    if (opening.length || sendOut.length) {
       ctx.save();
       ctx.beginPath();
       if (!this.stage) ctx.rect(this.origin.x, this.origin.y, SCENE.width * this.scale, SCENE.height * this.scale);
       else ctx.rect(0, 0, canvas.width, this.stage.deck.y);
       ctx.clip();
-      this.particles.draw(ctx, loose, this.origin, this.scale, (x, y) => this.shift(x, y));
+      this.particles.draw(ctx, opening, this.origin, this.scale, (_x, _y, { m: [, b, , d, , f] }) => ({ x: 0, y: this.stage?.rise(f + Math.max(0, b, d, b + d)) ?? 0 }));
+      this.particles.draw(ctx, sendOut, this.origin, this.scale, (x, y) => this.shift(x, y));
       ctx.restore();
     }
     if (view.anim) {
@@ -1185,9 +1187,17 @@ export class BattleScene {
     const r = { ...TEXTBOX, height: TEXTBOX.height + more };
     if (frame?.nineSlice) {
       const img = this.image(frame.atlas);
+      const cell = frame.cells[0]!;
+      const shade = view.opening?.window ?? 0;
       // A view narrower than the DS's cuts the frame's sides off: there it runs past both edges.
       const past = this.origin.x < 0 ? frame.nineSlice[2] : 0;
-      if (img) this.nineSlice(img, frame, r.x - past, r.y, r.width + 2 * past, r.height);
+      const draw = (from: CanvasImageSource, s: Ui2dSheet) => this.nineSlice(from, s, r.x - past, r.y, r.width + 2 * past, r.height);
+      if (img && shade) {
+        const g = this.scratchCtx(cell.w, cell.h);
+        g.drawImage(img, cell.x, cell.y, cell.w, cell.h, 0, 0, cell.w, cell.h);
+        fadeImage(g, cell.w, cell.h, { color: 0, amount: shade });
+        draw(this.scratch, { ...frame, cells: [{ ...cell, x: 0, y: 0 }] });
+      } else if (img) draw(img, frame);
     } else {
       this.fill('#484850', r.x - 6, r.y - 6, r.width + 12, r.height + 12);
       this.fill('#f8f8f8', r.x - 3, r.y - 3, r.width + 6, r.height + 6);
@@ -1198,7 +1208,7 @@ export class BattleScene {
   }
 
   /** The window frame around an interior rect: corners, repeated edges, and the centre as the fill. */
-  private nineSlice(img: Img, s: Ui2dSheet, x: number, y: number, w: number, h: number): void {
+  private nineSlice(img: CanvasImageSource, s: Ui2dSheet, x: number, y: number, w: number, h: number): void {
     const [l, t, r, b] = s.nineSlice!;
     const c = s.cells[0]!;
     const cw = c.w - l - r;
