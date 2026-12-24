@@ -260,12 +260,12 @@ battle auto 20000
 advance text
 until idle
 +0 assert battle trainer platinum:TRAINER_HIKER_LOUIS won single
-# (he walks up to the player: round him on row 533)
+# (he walks up to the player: round him on row 533, past the sign at 379, 531, which is read from the south)
 +0 press right
-until position 379 533 600
+until position 380 533 600
 +0 release right
 +0 press up
-until position 379 532 600
+until position 380 532 600
 +0 release up
 +0 press right
 until state player.zone "platinum:MAP_HEADER_MT_CORONET_1F_NORTH_ROOM_1" 3000

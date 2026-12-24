@@ -13,6 +13,7 @@ until battle 600
 +0 battle run
 until battle end
 until idle
++0 wild flee
 +0 press right
 until position 752 778
 +0 release right

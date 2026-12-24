@@ -153,10 +153,14 @@ battle auto 20000
 advance text
 until idle
 +8 release select
-# back down to 1F, Rock Climb down the wall at x 27, Surf west over the pool to Route 207
+# back down to 1F, Rock Climb down the wall at x 27, Surf west over the pool to Route 207 (down to the wall first: a
+# turn in place can meet her too, so the player stands on 27, 48 or a tile north of it)
 +0 press down
-until position 27 48 6000
+until position 27 49 6000
 +0 release down
++0 press up
+until position 27 48 6000
++0 release up
 +0 press left
 until state player.zone "platinum:MAP_HEADER_MT_CORONET_1F_SOUTH" 3000
 +0 release left

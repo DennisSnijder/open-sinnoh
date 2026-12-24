@@ -3469,7 +3469,7 @@ until state player.zone "platinum:MAP_HEADER_POKEMON_LEAGUE_CHAMPION_ROOM" 6000
 # Cynthia's rematch: her room's script walks the player up and starts the battle (the browser spec's beat at the
 # first command)
 advance text 6000
-+12 screenshot cynthia-rematch
++13 screenshot cynthia-rematch
 battle auto 90000
 +0 assert battle trainer platinum:TRAINER_CHAMPION_CYNTHIA_REMATCH won single
 advance text 20000

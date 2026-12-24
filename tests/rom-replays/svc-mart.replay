@@ -15,7 +15,7 @@ until app mart
 +0 assert app mart
 # BUY, Poké Ball (row 0); quantity: up to what 2100 pays (10): right +10 stops at 10; A; YES
 +1 tap menu:0
-+12 screenshot buy-list
++13 screenshot buy-list
 +1 tap row:0
 +1 press right
 +1 release right

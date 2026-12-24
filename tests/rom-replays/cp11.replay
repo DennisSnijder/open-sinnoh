@@ -985,10 +985,11 @@ until position 37 733 6000
 until position 35 733 6000
 +0 release left
 +0 press up
-until position 35 723 6000
+# (turning right before the library's sign at 35, 722, which is read from the south)
+until position 35 724 6000
 +0 release up
 +0 press right
-until position 37 723 6000
+until position 37 724 6000
 +0 release right
 +0 press up
 until position 37 720 6000

@@ -10,7 +10,7 @@ until idle
 +1 release a
 until app mart
 +1 tap menu:0
-+12 screenshot dept-2f-up
++13 screenshot dept-2f-up
 +1 tap row:0
 +1 tap ok
 +1 tap yes
@@ -46,7 +46,7 @@ until idle
 +1 release a
 until app mart
 +1 tap menu:0
-+12 screenshot dept-2f-mid
++13 screenshot dept-2f-mid
 +1 tap row:0
 +1 tap ok
 +1 tap yes
