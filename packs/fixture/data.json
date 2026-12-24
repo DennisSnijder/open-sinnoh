@@ -16551,6 +16551,10 @@
    "text": "{var 0} earned\n${var 1}!{clear}"
   },
   {
+   "id": "fixture:BattleStrings_Text_PlayerPickedUpMoney",
+   "text": "{var 0} gathered\n${var 1}!{clear}"
+  },
+  {
    "id": "fixture:BattleStrings_Text_PlayerIsOutOfUsablePokemon",
    "text": "{var 0} has no one\nleft to battle!{clear}"
   },

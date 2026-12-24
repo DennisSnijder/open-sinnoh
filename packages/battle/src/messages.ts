@@ -72,6 +72,7 @@ export const BATTLE_STRINGS: Record<string, boolean> = {
   NoTheresNoRunningFromATrainerBattle: false,
   PlayerDefeatedTr: false,
   PlayerGotMoneyForWinning: false,
+  PlayerPickedUpMoney: false,
   PlayerIsOutOfUsablePokemon: false,
   PlayerPaidOutMoneyToTheWinner: false,
   PlayerDroppedMoneyInPanic: false,

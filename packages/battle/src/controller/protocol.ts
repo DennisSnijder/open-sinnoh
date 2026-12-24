@@ -148,6 +148,8 @@ export interface ProtocolHost extends BattleHost {
   /** A battler's place in the turn's speed order, the fastest 0 (decomp monSpeedOrder). */
   speedRank(battler: number): number;
   switchIn(ident: string, dragged: boolean): Tick;
+  /** Coins to pick up after the battle. */
+  payDayUsed(user: Side): void;
 }
 
 export class ProtocolPlayback {
@@ -906,7 +908,10 @@ export class ProtocolPlayback {
         return;
       case '-fieldactivate':
         if (effect(a) === 'Perish Song') yield* plain('AllPokemonHearingTheSongWillFaintInThreeTurns');
-        else if (effect(a) === 'Pay Day') yield* plain('CoinsScatteredEverywhere');
+        else if (effect(a) === 'Pay Day') {
+          this.host.payDayUsed(this.sideOf(this.lastMove!.user));
+          yield* plain('CoinsScatteredEverywhere');
+        }
         else this.stub(parts);
         return;
       case '-copyboost': {

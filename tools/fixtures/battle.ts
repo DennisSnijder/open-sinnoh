@@ -67,6 +67,7 @@ const PLAIN: Record<string, string> = {
   GoPokemon1AndPokemon2: 'Your turn, {var 0}\nand {var 1}!',
   AWildPokemonAndPokemonAppeared: 'A wild {var 0} and\n{var 1} leap out!{clear}',
   PlayerGotMoneyForWinning: '{var 0} earned\n${var 1}!{clear}',
+  PlayerPickedUpMoney: '{var 0} gathered\n${var 1}!{clear}',
   PlayerIsOutOfUsablePokemon: '{var 0} has no one\nleft to battle!{clear}',
   PlayerPaidOutMoneyToTheWinner: '{var 0} handed over\n${var 1}.{clear}',
   PlayerDroppedMoneyInPanic: '{var 0} lost ${var 1}\nin the scramble!{clear}',

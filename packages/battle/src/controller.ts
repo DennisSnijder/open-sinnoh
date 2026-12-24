@@ -46,6 +46,7 @@ import type { AiMemory } from './ai/view.ts';
 import { createAiView } from './controller/ai-view.ts';
 import { BALL_FLIGHT, ballInFlight, BROKE_FREE, Catching, type CatchingHost } from './controller/catching.ts';
 import { bare, STATUS_FROM_SIM, type Side, type SimMon, type Team, type Tick } from './controller/host.ts';
+import { foundItem } from './controller/found-items.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
@@ -62,6 +63,8 @@ const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERC
 const MESSAGE_HOLD = 20;
 /** Ticks a refused move's message stays before the move list comes back (decomp Task_WaitForAlertMessagePrint: 40 frames, no button ends it). */
 const ALERT_HOLD = 40;
+/** Decomp PAYDAY_MAX. */
+const PAY_DAY_MAX = 0xffff;
 /** Decomp TrainerIsGymLeaderE4OrChampion, by either game's class names. */
 const LEADER_CLASS = /^TRAINER_?CLASS_(LEADER|ELITE_FOUR|CHAMPION)(_|$)/;
 /**
@@ -229,6 +232,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private money: number;
   /** battleCtx->prizeMoneyMul: 2 once a battler holding an Amulet Coin has been out. */
   private prizeMul = 1;
+  /** battleCtx->payDayCount: 5 per level of the player's Pay Day users. */
+  private payDay = 0;
   private input: InputFrame = { held: [], pressed: [], touch: null };
   private answer: BattleChoice | null = null;
   outcome: BattleOutcome | null = null;
@@ -1511,8 +1516,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /** The pack's Safari Ball (decomp ITEM_SAFARI_BALL: the ball the Safari command throws). */
   private safariBallItem(): Item {
-    const ns = newGameRecord(this.deps.registries).id.split(':')[0]!;
-    return this.item(`${ns}:ITEM_SAFARI_BALL` as Id);
+    return this.packItem('ITEM_SAFARI_BALL');
+  }
+
+  /** The game pack's own item of that name. */
+  private packItem(name: string): Item {
+    return this.item(`${newGameRecord(this.deps.registries).id.split(':')[0]!}:${name}` as Id);
   }
 
   /**
@@ -2032,6 +2041,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
+  /** Decomp subscript_pay_day: the player's side only (an AI partner's too). */
+  payDayUsed(user: Side): void {
+    if (!(user.id & 1)) this.payDay += 5 * user.view.level;
+  }
+
   private changeFriendship(mon: Pokemon, event: FriendshipEvent): void {
     mon.friendship = friendshipAfter(mon.friendship, event, bare(mon.ball) === 'ITEM_LUXURY_BALL', this.dex.holdEffect(mon.heldItem).holdEffect === 'FRIENDSHIP_UP');
   }
@@ -2264,6 +2278,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   private *end(): Tick {
     const player = this.deps.player.name;
+    if (this.outcome === 'won' || this.outcome === 'caught' || this.outcome === 'fled') this.naturalCure();
     if (this.frontier) {
       yield* this.frontierEnd();
       return;
@@ -2306,7 +2321,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       }
       this.money = Math.min(MONEY_MAX, this.money + prize);
       yield* this.say(this.text.get('PlayerGotMoneyForWinning', [player, String(prize)]));
-    } else if (this.outcome === 'lost') {
+    }
+    if (this.outcome === 'won') yield* this.spoils();
+    else if (this.outcome === 'lost') {
       yield* this.say(this.text.get('PlayerIsOutOfUsablePokemon', [player]));
       const penalty = moneyPenalty(this.own.party.map((m) => m.level), this.deps.badges, this.money);
       this.money -= penalty;
@@ -2314,6 +2331,28 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.say(this.text.get('BlackedOutDotDotDot'));
       yield* this.say(this.text.get('PlayerBlackedOut', [player]));
     }
+  }
+
+  /** Decomp TryRestoreStatusOnSwitch: a Pokémon with Natural Cure still out when the battle is over leaves it healthy. */
+  private naturalCure(): void {
+    for (const sim of this.own.sims) if (sim?.isActive && sim.hp > 0 && sim.ability === 'naturalcure') sim.status = '' as never;
+  }
+
+  /** Decomp GenerateEndOfBattleItem and AddPayDayMoney, after a win (not in the Frontier): what Pickup and Honey Gather found, silently, then Pay Day's coins. */
+  private *spoils(): Tick {
+    this.own.party.forEach((mon, i) => {
+      const sim = this.own.sims[i];
+      if (sim) this.pullSim(this.own, i);
+      if (mon.isEgg || mon.heldItem) return;
+      const found = foundItem(mon.ability && bare(mon.ability), mon.level, () => this.rng.next16());
+      if (!found) return;
+      mon.heldItem = this.packItem(found).id;
+      if (sim) sim.item = toID(this.data.item(mon.heldItem));
+    });
+    const coins = Math.min(PAY_DAY_MAX, this.payDay * this.prizeMul);
+    if (!coins) return;
+    this.money = Math.min(MONEY_MAX, this.money + coins);
+    yield* this.say(this.text.get('PlayerPickedUpMoney', [this.deps.player.name, String(coins)]));
   }
 
   /** Decomp PrintForfeitMessage: "{player} forfeited the match." and the battle ends lost. */
