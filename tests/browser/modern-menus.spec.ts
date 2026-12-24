@@ -229,7 +229,22 @@ test('the Modern menus fit every size: a full party, long names, the corner butt
     if (!(await root.locator('.more-down:has(.mm-prompt), .mm-prompt .more-down').count())) await expect(last).toBeInViewport({ ratio: 1 });
   });
   await press(page, root.locator('.mm-prompt .os-item').first(), touch);
-  await sizes('summary', async (layout) => { await expect(root.locator('.mm-sect')).toHaveCount(['desk', 'tall'].includes(layout) ? 5 : 0); });
+  await sizes('summary', async (layout) => {
+    await expect(root.locator('.mm-sect')).toHaveCount(['desk', 'tall'].includes(layout) ? 5 : 0);
+    if (['desk', 'tall'].includes(layout)) return;
+    // The Pokémon's facts neither scroll nor fade when they fit, and nothing around its picture cuts it as it moves.
+    const r = await root.locator('.mm-stage').evaluate((stage, layout) => {
+      const plate = stage.querySelector('.mm-plate')!;
+      const box = stage.parentElement!.getBoundingClientRect();
+      const above = Math.max(...[...stage.querySelectorAll('.mm-pic, .mm-monsteps')].map((e) => e.getBoundingClientRect().bottom));
+      const own = plate.getBoundingClientRect();
+      const last = plate.lastElementChild!.getBoundingClientRect();
+      const cuts = [];
+      for (let e = stage.querySelector('canvas')!.parentElement!; !e.matches('.mm'); e = e.parentElement!) if (getComputedStyle(e).overflow !== 'visible') cuts.push(e.className);
+      return { faded: stage.parentElement!.matches('.more-up, .more-down') || !!stage.querySelector('.more-up, .more-down'), fits: last.bottom <= own.bottom + 0.5 && own.bottom <= box.bottom + 0.5, clear: layout === 'phone' || own.top >= above, cuts };
+    }, layout);
+    expect(r).toEqual({ faded: false, fits: true, clear: true, cuts: [] });
+  });
   // A page that goes on under a short phone's controls fades there.
   if (touch) {
     await page.setViewportSize({ width: 375, height: 667 });

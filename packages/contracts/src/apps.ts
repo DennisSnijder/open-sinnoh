@@ -5,6 +5,7 @@
  */
 import type { Bag, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
 import type { AudioHost } from './audio.ts';
+import type { PokemonEntranceView } from './battle.ts';
 import type { AssetRef } from './records.ts';
 import type { StubLog } from './runtime.ts';
 import type { Registries } from './runtime.ts';
@@ -865,6 +866,9 @@ export interface SummaryView {
     /** 0.70.0. The box markings (`Pokemon.markings`), and the original Trainer's gender (the colour of the name). */
     markings: number;
     otGender: 'male' | 'female';
+    /** 0.71.0. The front picture is drawn mirrored, facing the pages (decomp MON_SPRITE_FLIP_H); `entrance`: it moves (as it is shown), absent at rest. */
+    mirrored: boolean;
+    entrance?: PokemonEntranceView;
   };
   /**
    * INFO: Pokédex no., name, type, OT, ID no., exp, to next level; the exp bar fill (0–1). 0.32.1 `rename`: the
@@ -1443,10 +1447,8 @@ export interface EvolutionSpriteView {
   form: number;
   shiny: boolean;
   female: boolean;
-  /** The picture (0 or 1) and its shift in px (the front animation's frame). */
-  frame: number;
-  dx: number;
-  dy: number;
+  /** 0.71.0. The picture moves (its cry's animation); absent at rest. */
+  entrance?: PokemonEntranceView;
   /** 256 = full size, about the picture's centre. */
   scale: number;
   fade: { level: number; color: 'black' | 'white' };
@@ -1555,7 +1557,8 @@ export interface TownMapView {
  */
 export interface HatchView {
   app: 'hatch';
-  mon: { species: Id; form: number; shiny: boolean; female: boolean };
+  /** 0.71.0 `entrance`: its picture moves (with its cry); absent at rest. */
+  mon: { species: Id; form: number; shiny: boolean; female: boolean; entrance?: PokemonEntranceView };
   /** The egg sprite, or null once it burst. */
   egg: { frame: number; x: number; y: number; scaleX: number; scaleY: number } | null;
   bars: { top: number; bottom: number } | null;
@@ -1586,8 +1589,8 @@ export type HallOfFameView = HallOfFameRecordView | HallOfFamePcView;
 
 /**
  * 0.27.19. The Champion's induction (decomp cutscenes/hall_of_fame.c), one 256×192 main screen in DS px:
- * `brightness` 0 (black) to 1. Each member alone (`member`): its picture centred at (`x`, 96), its frame (96×128
- * at `frame`, sliding in from the side, out upwards) and its text column. Then `group`: the player's picture
+ * `brightness` 0 (black) to 1. Each member alone (`member`): its picture (0.71.0: `picture`, which of its two) centred
+ * at (`x`, 96), its frame (96×128 at `frame`, sliding in from the side, out upwards) and its text column. Then `group`: the player's picture
  * centred at (128, `player.y`) in its frame (`frame` left/right/top, 144 tall), the two lines, the party
  * pictures as they slide in, `confetti` (0.71.0: the steps it has fallen; null before) once all are in. `wipe`: the inward black wipe (black above `top`,
  * below `bottom`). `waiting`: the final screen waits for A or B (tap `next`). `tick` drives the spotlights.
@@ -1596,7 +1599,7 @@ export interface HallOfFameRecordView {
   app: 'hall-of-fame';
   mode: 'record';
   brightness: number;
-  member: { mon: HallOfFameSprite; x: number; frame: { x: number; y: number } | null; lines: SceneLine[] } | null;
+  member: { mon: HallOfFameSprite; picture: 0 | 1; x: number; frame: { x: number; y: number } | null; lines: SceneLine[] } | null;
   group: {
     player: { gender: 'male' | 'female'; y: number };
     frame: { left: number; right: number; top: number };
@@ -1745,7 +1748,8 @@ export interface TradeView {
   phase: 'send' | 'tube' | 'wormhole' | 'arrive' | 'reveal' | 'receive';
   tick: number;
   ticks: number;
-  sent: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id };
-  received: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id };
+  /** 0.71.0 `entrance`: the picture moves (with its cry); absent at rest. */
+  sent: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id; entrance?: PokemonEntranceView };
+  received: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id; entrance?: PokemonEntranceView };
   message: AppMessage | null;
 }

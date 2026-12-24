@@ -17,7 +17,7 @@ import { IMPORTER_VERSION } from '../../packages/app/src/importer.ts';
 import { midGame } from '../fixtures/cart-save.ts';
 import { fakeImports, fakeImportWorker, fakeRom, importDone } from './fake-import.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
-import { saveGame } from './save.ts';
+import { saveGame, sheetIn } from './save.ts';
 
 const board = (page: Page) => page.locator('[data-screen="options"]');
 const RELEASE_SAVE = join(import.meta.dirname, '../../packages/game/test/saves/release-v0.8.json');
@@ -307,6 +307,7 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
     await importSave(page, write(name, text));
     await expect(board(page).locator('.options-sheet-text'), name).toContainText(message);
     expect(await slot(page), name).toBe(stored);
+    await sheetIn(page);
     await board(page).locator('.options-sheet-action').click();
   }
   // A cartridge save (told by its bytes, whatever its name) goes on in Platinum only; this game is the fixture.
@@ -315,6 +316,7 @@ test('the previous release\'s save imports and CONTINUE loads it; files that are
     await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
     await expect(board(page).locator('.options-sheet-text'), name).toContainText(message);
     expect(await slot(page), name).toBe(stored);
+    await sheetIn(page);
     await board(page).locator('.options-sheet-action').click();
   }
   await expect(board(page)).toBeVisible();

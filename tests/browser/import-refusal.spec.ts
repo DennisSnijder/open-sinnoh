@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { strings, type Language } from '../../packages/app/src/strings/index.ts';
 import { fastTitle, skipSetup } from './intro.ts';
+import { sheetIn } from './save.ts';
 
 test.skip(({ isMobile }) => isMobile, 'each test sets its own size');
 
@@ -62,6 +63,7 @@ for (const { width, height, touch } of SIZES) {
       }, reasons);
       expect(bad).toEqual([]);
 
+      await sheetIn(page);
       await sheet.locator('.options-sheet-action').click();
       await expect(sheet).toHaveCount(0);
       await context.close();

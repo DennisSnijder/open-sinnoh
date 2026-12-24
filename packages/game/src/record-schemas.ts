@@ -501,6 +501,7 @@ const speciesStatsFields = {
   abilities: tuple(nullable(ref('abilities')), nullable(ref('abilities'))),
   safariFleeRate: int(0, 255),
   bodyColor: opt(int(0, 10)),
+  flipSprite: opt(lit(true)),
   learnset: arr(obj({ level: int(0, 100), move: ref('moves') })),
   tms: arr(ref('items')),
   tutorMoves: opt(arr(ref('moves'))),
