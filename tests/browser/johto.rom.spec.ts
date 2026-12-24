@@ -231,7 +231,7 @@ until idle
 +0 screenshot azalea
 ${A}until message 300
 advance message 300
-+24 screenshot apricorn-tree
++48 screenshot apricorn-tree
 advance text 600
 until idle 600
 +0 assert state apricorns.box[5] 1
@@ -269,10 +269,14 @@ const ILEX = `party 0 platinum:SPECIES_INFERNAPE 70 platinum:MOVE_CUT
 set flag platinum:FLAG_GAME_COMPLETED true
 set var johto:VAR_JOHTO 4
 set state badges ["hgss:BADGE_ZEPHYR","hgss:BADGE_HIVE"]
-warp hgss:MAP_ILEX_FOREST 16 63 up
+warp hgss:MAP_ILEX_FOREST 16 65 up
 +0 wild flee
 until idle
 +0 screenshot ilex-tree
++0 press up
+until position 16 63 600
++0 release up
+until idle
 ${A}until yesno 900
 ${A}advance text 2000
 until idle 3000

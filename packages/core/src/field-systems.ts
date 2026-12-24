@@ -6,7 +6,7 @@
 import type { Id } from './ids.ts';
 import { Prng, type PrngState } from './prng.ts';
 import type { Pokemon } from './pokemon.ts';
-import { bySource, nsOf, numbered } from './numbers.ts';
+import { bySource, nsOf } from './numbers.ts';
 
 /**
  * The native system vars these systems read and write, by the base game's number (`sourceIndex`).
