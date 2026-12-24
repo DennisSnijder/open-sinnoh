@@ -17,7 +17,7 @@ const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
 const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 
-const mon = (over: Partial<Pokemon> = {}): Pokemon => ({ ...createPokemon(dex, { species: f('SPECIES_MOSSLET'), level: 30, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_POKE_BALL'), moves: [f('MOVE_BOP')] }), ...over });
+const mon = (over: Partial<Pokemon> = {}): Pokemon => ({ ...createPokemon(dex, { species: f('SPECIES_MOSSLET'), level: 30, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), moves: [f('MOVE_BOP')] }), ...over });
 const battle = (party: Pokemon[], seed: number) =>
   createBattle({ kind: 'wild', trainers: [], wild: [{ species: f('SPECIES_SKYLET'), level: 5 }], background: null, terrain: null, time: 'day' }, {
     registries, party, bag: {}, pc: { current: { box: 0, name: 'CRATE 1' }, free: { box: 0, name: 'CRATE 1' }, metBebe: false }, met: { zone: null, date: null },
