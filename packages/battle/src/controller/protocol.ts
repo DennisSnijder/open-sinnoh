@@ -1,6 +1,7 @@
 /**
  * The sim's protocol lines as the DS battle plays them: the message (decomp battle strings), animation, gauge and
  * status of each line, in the DS's order. Requests for a replacement after a faint stay with the controller (`play`).
+ * Lines with no message mapped yet are logged (`stub`).
  */
 import { type Battle as SimBattle, toID } from '@pkmn/sim';
 import type { Id, Pokemon } from '@opensinnoh/core';

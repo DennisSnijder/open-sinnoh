@@ -25,11 +25,12 @@
  * first battler, then the second, CANCEL going back unless the first used an item (the decomp's item id > 16
  * gate); items act when chosen (decomp BattleSystem_UseBagItem at menu time), balls when the turn runs.
  *
- * The bag (balls, medicine, battle items), catching, switching by choice and the
- * replacement after a faint ("Use next Pokémon?"); their parts are the "bag, party and catching" section
- * below. The bag and party sheets are menu apps the game hosts (`app()` / `appDone`).
+ * The bag (medicine, battle items), switching by choice and the replacement after a faint ("Use next Pokémon?") are
+ * the "bag and party" section below. The bag and party sheets are menu apps the game hosts (`app()` / `appDone`).
  *
- * Not yet (logged when hit or refused): the protocol lines with no message mapped.
+ * Parts in their own files: the sim's protocol lines as messages and animations (controller/protocol.ts), the ball and
+ * the catch (controller/catching.ts), the send-outs' ball effects (controller/send-outs.ts), the trainer AI's view
+ * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
 import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
@@ -2315,7 +2316,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     for (;;) yield;
   }
 
-  // ---------- bag, party and catching ----------
+  // ---------- bag and party ----------
 
   /** Waits on the bag or party sheet (the game hosts it): the pick, or null when it was cancelled. */
   private *sheet(prompt: Extract<BattlePrompt, { kind: 'bag' | 'party' }>): Generator<void, BattleChoice | null, void> {

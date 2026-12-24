@@ -1,5 +1,5 @@
 /**
- * What the battle controller shares with the parts split from it (protocol.ts, catching.ts). A part reads and
+ * What the battle controller shares with its parts (protocol.ts, catching.ts). A part reads and
  * writes the battle through a host interface that lists all it needs; the controller itself is the host.
  */
 import type { Battle as SimBattle } from '@pkmn/sim';
