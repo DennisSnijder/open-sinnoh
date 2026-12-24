@@ -6,7 +6,7 @@ import type { ClockTime, DayPeriod, Id } from '@opensinnoh/core';
 import type { AudioHost } from './audio.ts';
 import type { BattleResult, BattleSetup } from './battle.ts';
 import type { BattleLogEntry } from './bridge.ts';
-import type { FieldHost, ScriptRunner, ScriptView } from './field.ts';
+import type { FieldHost, ScriptRunner, ScriptView, SignpostKind } from './field.ts';
 import type { RegistryTypes, AssetRef, Facing } from './records.ts';
 import type { GameState } from './state.ts';
 import type { FeaturesView } from './gyms.ts';
@@ -503,12 +503,21 @@ export interface NineSliceArt {
  * picks (decomp Window_DrawMessageBoxWithScrollCursor, `windows/message_box_NN`), `window` the standard
  * field frame of menus and the yes/no box (Window_DrawStandardFrame, `windows/standard_field`). Absent
  * when the base pack has no frames (the fixture): original drawn borders. `ink` (0.73.0): the cursors' and
- * the waiting arrow's colour on frames that are not light (the Underground's), else dark.
+ * the waiting arrow's colour on frames that are not light (the Underground's), else dark. `signs` (0.74.0): the
+ * signposts' boards (`signpost/<kind>`), each with the message font in its text colours.
  */
 export interface OverlayFrames {
   message: NineSliceArt;
   window: NineSliceArt;
   ink?: string;
+  signs?: Partial<Record<SignpostKind, SignArt>>;
+}
+
+/** A signpost's board; `pictures`: the ones a map or arrow sign has at its left, by `signpost.picture`. */
+export interface SignArt {
+  board: NineSliceArt;
+  font: LoadedFont;
+  pictures?: { image: CanvasImageSource; cells: readonly { x: number; y: number; w: number; h: number }[] };
 }
 
 /**

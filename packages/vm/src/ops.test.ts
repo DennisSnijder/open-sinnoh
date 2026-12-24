@@ -475,6 +475,37 @@ fixture:Sign::
   });
 });
 
+describe("a sign's picture", () => {
+  // ScrCmd_DrawSignpostInstantMessage: the third operand, or at 0 the talked-to object's data 0.
+  it("is the operand's, else the talked-to sign's own; a landmark has none", () => {
+    const d = drive(`
+fixture:Own::
+  draw_signpost_instant_message text(fixture:Text_RoomIntro), 1, 0, 0x800c
+  end
+fixture:Named::
+  draw_signpost_instant_message text(fixture:Text_RoomIntro), 0, 7, 0x800c
+  end
+fixture:Landmark::
+  draw_signpost_instant_message text(fixture:Text_RoomIntro), 2, 0, 0x800c
+  end
+`);
+    const zones = registries.zones as Map<Id, typeof town>;
+    zones.set(town.id, { ...town, events: { ...town.events, objects: [{ ...town.events.objects[0]!, localId: 70, data: [4, 0, 0] }] } });
+    const picture = (label: string) => {
+      d.vm.start({ label: `fixture:${label}` as Id, zone: town.id, source: 'object', lastTalked: 70 });
+      d.tick();
+      const sign = d.vm.view().message!.signpost!;
+      d.until(() => !d.vm.running());
+      return [sign.kind, sign.picture];
+    };
+    try {
+      expect([picture('Own'), picture('Named'), picture('Landmark')]).toEqual([['arrow', 4], ['map', 7], ['landmark', undefined]]);
+    } finally {
+      zones.set(town.id, town);
+    }
+  });
+});
+
 describe('stubs with a return value', () => {
   it('an interview with room is eligible, a journal event without an owned journal does nothing; the game records are real (pack limits: even ids high)', () => {
     const d = drive(`

@@ -3,7 +3,7 @@
  * integer scale. Geometry is in DS pixels of the 256×192 main screen, anchored bottom-centre in the canvas.
  * Frames are the ROM's window frames when given (`OverlayFrames`: the message box by the FRAME option, the
  * standard field frame for menus and the yes/no box), else original drawn borders (packs without them).
- * Signposts keep original looks.
+ * Signposts are the ROM's boards with their pictures (`OverlayFrames.signs`); without one, original drawn ones.
  */
 import { menuRects, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind } from '@opensinnoh/contracts';
 import { LINE_HEIGHT } from './printer.ts';
@@ -91,10 +91,20 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
     ctx.beginPath();
     ctx.rect(ox * scale, oy * scale, SCREEN.width * scale, SCREEN.height * scale);
     ctx.clip();
-    if (sign) drawSignpost(px, drawn, sign.kind, at, dy);
+    const art = sign && frames?.signs?.[sign.kind];
+    if (sign && art) {
+      // One board, a message box's size, whatever its text window (decomp DrawSignpostTiles).
+      sliced({ ...MESSAGE_BOX, y: MESSAGE_BOX.y + dy }, art.board);
+      if (sign.picture !== undefined && art.pictures) {
+        const c = art.pictures.cells[sign.picture];
+        if (!c) throw new Error(`signpost ${sign.kind}: no picture ${sign.picture}`);
+        const p = SIGNPOST_BOX.picture;
+        ctx.drawImage(art.pictures.image, c.x, c.y, c.w, c.h, (ox + p.x) * scale, (oy + p.y + dy) * scale, c.w * scale, c.h * scale);
+      }
+    } else if (sign) drawSignpost(px, drawn, sign.kind, at, dy);
     else messageFrame(at);
     // Decomp ScrCmd_MessageUnown prints with FONT_UNOWN.
-    const messageFont = view.message.font === 'unown' ? unown : font;
+    const messageFont = view.message.font === 'unown' ? unown : (art?.font ?? font);
     if (!messageFont) throw new Error('drawScriptOverlay: an Unown message without the Unown font');
     view.message.text.split('\n').slice(0, 2).forEach((line, i) => drawText(ctx, messageFont, line, (ox + at.x) * scale, (oy + at.y + i * LINE_HEIGHT) * scale, scale));
     // The DS draws the "more" arrow inside the box, at its bottom-right corner, clear of the frame.

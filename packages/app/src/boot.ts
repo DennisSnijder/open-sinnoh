@@ -66,10 +66,10 @@ const MESSAGE_BOX_FRAMES = 20;
 
 /**
  * The field boxes' ROM window frames (the base pack's `ui2d/windows/*` nine-slice sheets): all 20 message
- * box frames and the standard field frame, and the Underground's own two with their text colours (Platinum), decoded once.
+ * box frames and the standard field frame, the signposts' boards, and the Underground's own two with their text colours (Platinum), decoded once.
  * Null when the base pack has none (the fixture).
  */
-async function loadFrames(game: Game, assets: AssetSource): Promise<{ message: NineSliceArt[]; window: NineSliceArt; underground: { message: NineSliceArt; window: NineSliceArt; text: { fg: string; shadow: string } } | null } | null> {
+async function loadFrames(game: Game, assets: AssetSource, font: LoadedFont): Promise<{ message: NineSliceArt[]; window: NineSliceArt; signs: NonNullable<OverlayFrames['signs']>; underground: { message: NineSliceArt; window: NineSliceArt; text: { fg: string; shadow: string } } | null } | null> {
   const ns = baseNs(game.registries);
   const art = async (path: string): Promise<NineSliceArt | null> => {
     const sheet = game.registries.ui2d.get(`${ns}:ui2d/${path}` as Id);
@@ -84,7 +84,19 @@ async function loadFrames(game: Game, assets: AssetSource): Promise<{ message: N
   if (message.some((m) => !m)) throw new Error('the base pack has the standard window frame but not all 20 message box frames');
   const [ugMessage, ugWindow] = [await art('windows/message_box_underground'), await art('windows/standard_underground')];
   const underground = ugMessage && ugWindow ? { message: ugMessage, window: ugWindow, text: game.registries.ui2d.get(`${ns}:ui2d/windows/message_box_underground` as Id)!.textColors![0]! } : null;
-  return { message: message as NineSliceArt[], window, underground };
+  // The trainer tips' board (`scrolling`, the palette's fourth row) is not imported: that kind keeps the drawn one.
+  const signs: NonNullable<OverlayFrames['signs']> = {};
+  for (const kind of ['map', 'arrow', 'landmark'] as const) {
+    const board = await art(`signpost/${kind}`);
+    if (!board) continue;
+    const pictures = game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}_pictures` as Id);
+    signs[kind] = {
+      board,
+      font: tint(font, game.registries.ui2d.get(`${ns}:ui2d/signpost/${kind}` as Id)!.textColors![0]!),
+      ...(pictures ? { pictures: { image: await createImageBitmap(await assets.get(pictures.atlas)), cells: pictures.cells } } : {}),
+    };
+  }
+  return { message: message as NineSliceArt[], window, signs, underground };
 }
 
 function messageFontRecord(game: Game): Font {
@@ -131,8 +143,8 @@ export async function createSession(
   const unownRecord = unownFontRecord(game);
   // Asked for together: the stored reads share one transaction (store.ts batchedReader).
   const bitmap = async (atlas: AssetRef) => createImageBitmap(await assets.get(atlas));
-  const [fontImage, unownImage, frameArt] = await Promise.all([bitmap(fontRecord.atlas), unownRecord ? bitmap(unownRecord.atlas) : undefined, loadFrames(game, assets)]);
-  const font = loadFont(fontRecord, fontImage);
+  const fontLoading = bitmap(fontRecord.atlas).then((image) => loadFont(fontRecord, image));
+  const [font, unownImage, frameArt] = await Promise.all([fontLoading, unownRecord ? bitmap(unownRecord.atlas) : undefined, fontLoading.then((f) => loadFrames(game, assets, f))]);
   const unownFont = unownRecord ? loadFont(unownRecord, unownImage!) : undefined;
   const underground = frameArt?.underground;
   const undergroundFont = underground ? tint(font, underground.text) : font;
@@ -140,7 +152,7 @@ export async function createSession(
   const frames = (): OverlayFrames | undefined => {
     if (!frameArt) return undefined;
     if (underground && game.world.undergroundView()) return { message: underground.message, window: underground.window, ink: underground.text.fg };
-    return { message: frameArt.message[game.state.options.frame]!, window: frameArt.window };
+    return { message: frameArt.message[game.state.options.frame]!, window: frameArt.window, signs: frameArt.signs };
   };
   const drawPreview = createPreviewDrawer(assets, () => game.registries);
   const drawFrontier = createFrontierDrawer(assets, () => game.registries);

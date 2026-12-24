@@ -577,9 +577,11 @@ export interface ContestDressView {
 
 /**
  * 0.35.1. The judging (ov17_0223CB1C): the stage, the curtain while no photo is up, the entrant's `picture`, and the
- * hearts rising (`kind` condition or dress-up; centre in DS px).
+ * hearts rising (`kind` condition or dress-up; centre in DS px). `tick` (0.74.0): counted from its start, for the
+ * stage's turning lights.
  */
 export interface ContestVisualScoringView {
+  tick: number;
   curtain: boolean;
   picture: ContestPicture | null;
   hearts: { x: number; y: number; kind: 'condition' | 'dressUp' }[];

@@ -1457,7 +1457,8 @@ export interface MysteryGiftView {
  * The naming screen (decomp naming_screen.c): the prompt, the entity icon, the entered text and the
  * keyboard: pages UPPER, lower and Others (5 rows × 13), the home row's page buttons, BACK and OK.
  * Physical typing fills the same buffer. Taps: `key:<row>:<col>`, `page:<i>`, `del`, `ok`,
- * `type:<text>` (characters typed on a keyboard, entered in order; ones not on the pages are ignored).
+ * `type:<text>` (characters typed on a keyboard, entered in order; ones not on the pages are ignored) and `erase` (its
+ * Backspace).
  */
 export interface NamingView {
   app: 'naming';
@@ -1475,6 +1476,8 @@ export interface NamingView {
   keys: string[][];
   /** Row -1 is the home row: columns 0–2 the page buttons, 3 BACK, 4 OK. */
   cursor: { row: number; col: number };
+  /** 0.74.0. After a touch the cursor is not shown; the next button only shows it again. */
+  cursorHidden?: true;
   back: string;
   ok: string;
 }
