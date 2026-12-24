@@ -918,6 +918,22 @@ describe('PC boxes (storage)', () => {
     expect(s.party).toHaveLength(1);
   });
 
+  it('releasing the one in hand, from the party, leaves the cursor on its box slot', () => {
+    const s = boxed();
+    s.party.push(setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 5));
+    const app = open(s, { app: 'storage', mode: 'move' });
+    tap(app, 'party:2');
+    tap(app, 'menu:0'); // MOVE
+    press(app, 'left');
+    expect(view(app)).toMatchObject({ area: 'box', cursor: 17 });
+    press(app, 'a');
+    tap(app, `menu:${view(app).menu!.entries.findIndex((e) => e.label === 'LET GO')}`);
+    tap(app, 'yes');
+    messages(app);
+    expect(s.party).toHaveLength(2);
+    expect(view(app)).toMatchObject({ area: 'box', cursor: 17 });
+  });
+
   it('edits the markings in the markings window: toggles, CONFIRM sets, CANCEL and B drop', () => {
     const s = boxed();
     const app = open(s, { app: 'storage', mode: 'move' });
