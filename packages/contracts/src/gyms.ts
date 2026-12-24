@@ -218,7 +218,7 @@ export interface FeatureModelView {
 export interface FeaturesView {
   models: FeatureModelView[];
   fog?: NonNullable<Weather['fog']>;
-  /** 0.70.0. The camera's planes in place of its record's (decomp Camera_SetClipping: Canalave Gym). */
+  /** 0.70.1. The camera's planes in place of its record's (decomp Camera_SetClipping: Canalave Gym). */
   clip?: { near: number; far: number };
   /**
    * 0.27.11: props whose model's texture animations (`Model.animations`) the feature drives (decomp

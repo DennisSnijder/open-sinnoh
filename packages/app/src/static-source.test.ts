@@ -4,6 +4,7 @@ import type { PackData } from '@opensinnoh/core';
 import { isChunkError, StaleBuildError } from './chunk.ts';
 import { scoped } from './game-scope.ts';
 import { openModsDb } from './mods-db.ts';
+import { connect } from './store.ts';
 import { staticSource } from './pack-source.ts';
 
 const ROOT = '/demo/0123456789ab/';
@@ -33,7 +34,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('the demo (a static pack source)', () => {
   it('loads the base pack from its folder and its files by ref, with its own scope and no mods', async () => {
     const { get, asked } = server(folder({ 'pack.json': manifest, 'data.json': demo.registries, 'models/a b.gltf': '{"asset":{}}' }));
-    const source = await staticSource(ROOT, get, await openModsDb());
+    const source = await staticSource(ROOT, get, await connect(openModsDb));
     expect([source.label, source.scope, source.initialMods]).toEqual(['demo pack demo', 'demo', []]);
     expect(await source.load([])).toEqual([demo]);
     // The bundled mods are the platinum base's: none fits the demo.
@@ -45,12 +46,12 @@ describe('the demo (a static pack source)', () => {
   });
 
   it('a missing file list is a build that was replaced (the crash screen offers the reload); a mod or a bad manifest is refused', async () => {
-    const gone = await staticSource(ROOT, server({}).get, await openModsDb()).catch((e: unknown) => e);
+    const gone = await staticSource(ROOT, server({}).get, await connect(openModsDb)).catch((e: unknown) => e);
     expect(gone).toBeInstanceOf(StaleBuildError);
     expect(isChunkError(gone)).toBe(true);
     const mod = { ...manifest, id: 'demo-mod', base: 'fixture', dependencies: { fixture: '^0.1.0' }, loadAfter: ['fixture'] };
-    await expect(staticSource(ROOT, server(folder({ 'pack.json': mod })).get, await openModsDb())).rejects.toThrow('demo-mod is a mod (its base is fixture), not a base pack');
-    await expect(staticSource(ROOT, server(folder({ 'pack.json': { id: 'demo' } })).get, await openModsDb())).rejects.toThrow(/pack\.json/);
+    await expect(staticSource(ROOT, server(folder({ 'pack.json': mod })).get, await connect(openModsDb))).rejects.toThrow('demo-mod is a mod (its base is fixture), not a base pack');
+    await expect(staticSource(ROOT, server(folder({ 'pack.json': { id: 'demo' } })).get, await connect(openModsDb))).rejects.toThrow(/pack\.json/);
   });
 
   it('a dropped connection asks for the file once more; a second failure is the error', async () => {
@@ -61,7 +62,7 @@ describe('the demo (a static pack source)', () => {
       if (drops > 0 && drops--) throw new TypeError('Failed to fetch');
       return get(...args);
     }) as typeof fetch;
-    const source = await staticSource(ROOT, flaky, await openModsDb());
+    const source = await staticSource(ROOT, flaky, await connect(openModsDb));
     vi.useFakeTimers();
     try {
       drops = 1;
@@ -81,7 +82,7 @@ describe('the demo (a static pack source)', () => {
   it("keeps its mods under its own name, never the imported game's", async () => {
     const stored = new Map<string, string>([['lantern-nds:mods', '["platinum-demo"]']]);
     vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) });
-    const source = await staticSource(ROOT, server(folder({ 'pack.json': manifest })).get, await openModsDb());
+    const source = await staticSource(ROOT, server(folder({ 'pack.json': manifest })).get, await connect(openModsDb));
     expect(source.initialMods).toEqual([]);
     expect(source.remember!([])).toBeNull();
     expect(Object.fromEntries(stored)).toEqual({ 'lantern-nds:mods': '["platinum-demo"]', 'lantern-nds:mods:demo': '[]' });

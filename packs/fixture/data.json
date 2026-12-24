@@ -12531,6 +12531,18 @@
    "text": "{var 0} grew in\n{var 1}!"
   },
   {
+   "id": "fixture:PartyMenu_Text_MonBecameMoreFriendly",
+   "text": "{var 0} likes you more.{clear}But its {var 1} dropped!"
+  },
+  {
+   "id": "fixture:PartyMenu_Text_MonHasMaxFriendship",
+   "text": "{var 0} could not like you more!{clear}Its {var 1} dropped!"
+  },
+  {
+   "id": "fixture:PartyMenu_Text_MonEVsCannotGoLower",
+   "text": "{var 0} likes you more.{clear}Its {var 1} is as low as it gets."
+  },
+  {
    "id": "fixture:PartyMenu_Text_ItWontHaveAnyEffect",
    "text": "That would do nothing."
   },
@@ -12779,6 +12791,18 @@
    "text": "Look after {var 1}!"
   },
   {
+   "id": "fixture:BattleParty_Text_ShiftButton",
+   "text": "GO IN"
+  },
+  {
+   "id": "fixture:BattleParty_Text_SummaryButton",
+   "text": "DETAILS"
+  },
+  {
+   "id": "fixture:BattleParty_Text_CheckMovesButton",
+   "text": "SKILLS"
+  },
+  {
    "id": "fixture:BattleParty_Text_MoveCategoryPhysical",
    "text": "BODY"
   },
@@ -12861,6 +12885,26 @@
   {
    "id": "fixture:Bag_Text_UsedRepel",
    "text": "{var 0} sprayed the\n{var 1}."
+  },
+  {
+   "id": "fixture:Bag_Text_UsedWhiteFlute",
+   "text": "{var 0} played the\n{var 1}.{clear}Creatures come closer."
+  },
+  {
+   "id": "fixture:Bag_Text_UsedBlackFlute",
+   "text": "{var 0} played the\n{var 1}.{clear}Creatures keep away."
+  },
+  {
+   "id": "fixture:Bag_Text_PointCardMessage",
+   "text": "Marks saved: {var 0}"
+  },
+  {
+   "id": "fixture:Bag_Text_MoveItemWhere",
+   "text": "Put the {var 0} where?"
+  },
+  {
+   "id": "fixture:Bag_Text_CheckTag",
+   "text": "READ TAG"
   },
   {
    "id": "fixture:Bag_Text_RepelEffectsLinger",
@@ -13709,6 +13753,26 @@
   {
    "id": "fixture:BoxText_ConfirmExit",
    "text": "Close the crates?"
+  },
+  {
+   "id": "fixture:BoxText_ConfirmContinue",
+   "text": "Keep sorting?"
+  },
+  {
+   "id": "fixture:BoxText_ConfirmTakeItem",
+   "text": "Take the {var 0} off?"
+  },
+  {
+   "id": "fixture:BoxText_TookItem",
+   "text": "The {var 0} is off."
+  },
+  {
+   "id": "fixture:BoxText_HoldingItem",
+   "text": "It carries the {var 0} now."
+  },
+  {
+   "id": "fixture:BoxText_MonCantHoldItem",
+   "text": "It has no grip for the {var 0}."
   },
   {
    "id": "fixture:BoxText_PickDepositBox",

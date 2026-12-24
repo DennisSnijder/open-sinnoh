@@ -13,7 +13,7 @@
  */
 import type { Id } from '@opensinnoh/core';
 import { type SummaryPageId, type SummaryView } from '@opensinnoh/contracts';
-import { ICON_ANIM, hpColor, hpPixels } from './art.ts';
+import { ICON_ANIM, MARK_COUNT, hpColor, hpPixels, markCell, marksLabel } from './art.ts';
 import { messageBox, stop, type DrawContext } from './apps.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { el } from './core.ts';
@@ -88,6 +88,13 @@ const GRAPH = {
 const CONDITION_ARROWS = [[208, 48], [224, 88], [216, 120], [144, 120], [136, 88]] as const;
 const SHEEN = { x: 152, dx: 8, y: 168, sprites: 12 };
 const FLASH_BOUNDS = [[180, 57, 180, 90], [213, 85, 184, 93], [200, 125, 182, 97], [159, 125, 178, 97], [146, 85, 176, 93]] as const;
+/** `SummaryView.info.fields`' OT. */
+const OT_FIELD = 3;
+/** sprites.c: the six markings (8 × 8 about their centres, from x 48), the shiny star, the cured Pokérus' mark and the Pokérus' icon. */
+const MARKINGS = { x: 44, y: 146, dx: 8 };
+const SHINY = { x: 98, y: 72 };
+const POKERUS_CURED = { x: 98, y: 132 };
+const POKERUS = { x: 76, y: 48 };
 type Rect = readonly [number, number, number, number];
 
 type Colors = Record<'black' | 'white' | 'blue' | 'red', Palette>;
@@ -168,7 +175,9 @@ function page(d: DrawContext, v: SummaryView, c: Colors): Node[] {
         const [x, y, w] = W.info.labels[i]!;
         out.push(label(d, field.label, c.white, [x, y, w, 2]));
         const at = W.info.values[i];
-        if (at) out.push(label(d, field.value, i === 0 ? c.red : c.black, [at[0], at[1], at[2], 2], i === 0 ? 'center' : i >= 5 ? 'right' : 'left'));
+        // DrawInfoPageWindows: a shiny one's number is red, the OT's name blue or red by gender.
+        const color = i === 0 && v.mon.shiny ? c.red : i === OT_FIELD ? (v.mon.otGender === 'male' ? c.blue : c.red) : c.black;
+        if (at) out.push(label(d, field.value, color, [at[0], at[1], at[2], 2], i >= 5 ? 'right' : 'center'));
       });
       const types = v.info.types;
       types.forEach((t, k) => out.push(typeIcon(d, t.id, t.name, types.length === 1 ? INFO_TYPES.solo : INFO_TYPES.pair[k]!, INFO_TYPES.y)));
@@ -374,6 +383,28 @@ function ribbons(d: DrawContext, v: SummaryView, c: Colors): Node[] {
   return out;
 }
 
+/**
+ * PokemonSummaryScreen_UpdateMiscMonDataSprites and UpdateStatusIcon: the shiny star, the Pokérus, the six markings (the
+ * PC preview's characters). The importer has no sheets of the star, the cured mark (`summary/marks` 0 and 1) and the
+ * Pokérus' icon (`summary/pokerus`) yet: the ROM font, and a dot for the cured mark, stand in.
+ */
+function marks(d: DrawContext, m: SummaryView['mon'], c: Colors): HTMLElement[] {
+  const named = (e: HTMLElement, name: string) => {
+    e.setAttribute('role', 'img');
+    e.setAttribute('aria-label', name);
+    return e;
+  };
+  const mark = (path: string, cell: number, at_: { x: number; y: number }, text: string, w: number, name: string) =>
+    named(sprite(d, path, cell, at_.x, at_.y, 'sum-mark') ?? at(el('span', 'sum-text center sum-mark', d.text(text, c.red)), at_.x - w / 2, at_.y - 8, w, 16), name);
+  const out: HTMLElement[] = [];
+  if (m.shiny && !m.egg) out.push(mark('summary/marks', 0, SHINY, '★', 16, S.aria.shiny));
+  if (m.pokerus === 'cured') out.push(named(sprite(d, 'summary/marks', 1, POKERUS_CURED.x, POKERUS_CURED.y, 'sum-mark') ?? at(el('span', 'sum-mark sum-cured'), POKERUS_CURED.x - 2, POKERUS_CURED.y - 2, 4, 4), S.aria.pokerusCured));
+  if (m.pokerus === 'infected' && m.status === 'none') out.push(mark('summary/pokerus', 0, POKERUS, 'PKRS', 32, S.aria.pokerus));
+  const row = d.art.cells('box/preview_marks', Array.from({ length: MARK_COUNT }, (_, i) => markCell(m.markings, i)), d.unit);
+  if (row) out.push(named(at(el('span', 'sprite sum-mark', row), MARKINGS.x, MARKINGS.y, MARK_COUNT * MARKINGS.dx, 8), marksLabel(m.markings)));
+  return out;
+}
+
 export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
   const d = boardContext(wide);
   const c = colors(d);
@@ -411,6 +442,7 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
     const s = sprite(d, 'summary/status', STATUS_CELLS[m.status], STATUS.x, STATUS.y, 'status-icon');
     if (s) root.append(s);
   }
+  root.append(...marks(d, m, c));
   const front = d.art.pokemonFront(m.species, m.form, m.shiny, m.gender === 'female', d.unit, m.egg) ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg);
   root.append(at(el('span', 'sum-picture', front), FRONT.x - 40, FRONT.y - 40, 80, 80));
   // The feed modes print FAVORITE FOOD where the held item shows (window.c DrawConditionPageWindows).
@@ -418,7 +450,7 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
 
   root.append(...page(d, v, c));
   // Previous/next beside the picture, while no detail panel covers it.
-  if (!v.moves.detail && !v.ribbons.detail) root.append(at(button(d, 'prev', 'mon-step prev', [], S.aria.previousMon), 84, 64, 20, 24), at(button(d, 'next', 'mon-step next', [], S.aria.nextMon), 84, 112, 20, 24));
+  if (!v.moves.detail && !v.ribbons.detail) root.append(at(button(d, 'prev', 'mon-step prev', [], S.aria.previousMon), 84, 72, 20, 24), at(button(d, 'next', 'mon-step next', [], S.aria.nextMon), 84, 100, 20, 24));
   if (v.message) root.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...W.message));
   root.setAttribute('aria-label', m.name);
   return root;

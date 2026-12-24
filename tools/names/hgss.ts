@@ -254,8 +254,15 @@ const REWORDED_MENU: Record<string, string | [string, number[]]> = {
   pl_msg_00000543_00007: 'msg_0435_00016',
   pl_msg_00000543_00027: ['msg_0435_00014', [1, 2]],
   Bag_Text_SellHowMany: 'msg_0010_00077',
+  // The bag's and the party's lines whose line ends or endings differ.
+  Bag_Text_MoveItemWhere: 'msg_0010_00046',
+  Bag_Text_PointCardMessage: 'msg_0010_00100',
+  PartyMenu_Text_MonBecameMoreFriendly: 'msg_0300_00104',
+  PartyMenu_Text_MonHasMaxFriendship: 'msg_0300_00105',
+  PartyMenu_Text_MonEVsCannotGoLower: 'msg_0300_00106',
   // The Box (msg_0025) and the summary (msg_0302).
   BoxText_ConfirmExit: 'msg_0025_00011',
+  BoxText_MonCantHoldItem: 'msg_0025_00055',
   BoxText_PickDepositBox: 'msg_0025_00019',
   BoxText_MarkMon: 'msg_0025_00035',
   BoxText_NoItem: 'msg_0006_00020',

@@ -803,6 +803,8 @@ const stateV24Fields: Record<string, Schema> = {
   ...stateV23Fields,
   unlockedToughWords: int(0, 0xffffffff),
   // 0.60.0, same schema v24: HeartGold's Pokégear (NUM_PHONE_CONTACTS 75).
+  // 0.70.0, same schema: the flute played last.
+  flute: opt(lit('black', 'white')),
   pokegear: opt(obj({ cards: int(0, 3), contacts: arr(int(0, 74)) }, (v) => (new Set(v.contacts as number[]).size !== (v.contacts as number[]).length ? 'a phone contact is registered twice' : undefined))),
 };
 /** Saves of the tough words (v24; decomp unlockedToughWordBits, a u32) before mail. Only read to migrate. */

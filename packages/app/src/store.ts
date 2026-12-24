@@ -113,6 +113,48 @@ export function openDb(): Promise<IDBDatabase> {
   });
 }
 
+/** A database for a whole session: `use` runs an operation on its connection, on a new one when the browser dropped it. */
+export interface Connection {
+  /** Runs `op`; when the connection was lost it is opened again and `op` runs once more, so `op` must be safe to repeat. */
+  use<T>(op: (db: IDBDatabase) => Promise<T>): Promise<T>;
+  /** Closes it for good. */
+  close(): void;
+}
+
+/**
+ * What an operation on a connection the browser closed fails with: `transaction()` throws InvalidStateError, a request
+ * under way ends with AbortError, and Safari answers UnknownError ("Connection to Indexed Database server lost").
+ */
+const connectionLost = (e: unknown): boolean => e instanceof Error && ['InvalidStateError', 'AbortError', 'UnknownError'].includes(e.name);
+
+/** Opens a database with `open` (openDb, openModsDb) and keeps it usable: a phone can drop the connection of a page long in the background. */
+export async function connect(open: () => Promise<IDBDatabase>): Promise<Connection> {
+  let current = open();
+  await current;
+  let closed = false;
+  return {
+    async use(op) {
+      const mine = current;
+      try {
+        return await op(await mine);
+      } catch (e) {
+        if (closed || !connectionLost(e)) throw e;
+        // The first operation to find it lost opens it again; the others that fail with it use the same new one.
+        if (current === mine) {
+          console.warn(`storage connection lost, opening it again: ${(e as Error).message}`);
+          mine.then((db) => db.close(), () => {});
+          current = open();
+        }
+        return op(await current);
+      }
+    },
+    close() {
+      closed = true;
+      current.then((db) => db.close(), () => {});
+    },
+  };
+}
+
 export async function listImports(db: IDBDatabase): Promise<ImportMeta[]> {
   return done(db.transaction('imports').objectStore('imports').getAll() as IDBRequest<ImportMeta[]>);
 }
@@ -161,21 +203,20 @@ export async function readFile(db: IDBDatabase, key: string, path: string): Prom
  * share one transaction, and each resolves as its own request does, so decoding starts while the rest are read. A
  * transaction per file queued in the browser: a first visit's 130 reads took 160 ms each on average (up to 700 ms).
  */
-export function batchedReader(db: IDBDatabase): (key: string, path: string) => Promise<Blob | undefined> {
+export function batchedReader(db: Connection): (key: string, path: string) => Promise<Blob | undefined> {
   let queue: { key: string; path: string; resolve: (b: Blob | undefined) => void; reject: (e: unknown) => void }[] = [];
   // A message, not a timer: a timer in a background tab waits up to a second.
   const channel = new MessageChannel();
   channel.port1.onmessage = () => {
     const batch = queue;
     queue = [];
-    let store: IDBObjectStore;
-    try {
-      store = db.transaction('files').objectStore('files');
-    } catch (e) {
+    // Repeated on a new connection, a read that already has its answer keeps it (a promise settles once).
+    db.use((d) => {
+      const store = d.transaction('files').objectStore('files');
+      return Promise.all(batch.map((r) => done(store.get([r.key, r.path]) as IDBRequest<Blob | undefined>).then(r.resolve)));
+    }).catch((e: unknown) => {
       for (const r of batch) r.reject(e);
-      return;
-    }
-    for (const r of batch) done(store.get([r.key, r.path]) as IDBRequest<Blob | undefined>).then(r.resolve, r.reject);
+    });
   };
   return (key, path) =>
     new Promise((resolve, reject) => {

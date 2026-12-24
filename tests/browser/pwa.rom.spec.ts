@@ -79,8 +79,8 @@ test('after one visit and an import, a relaunch with no network reaches CONTINUE
   await page.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 30 && !window.openSinnohApp!.sceneLoading(), undefined, { timeout: 120_000 });
   // The battle engine's chunk (fetched in the background) and every other file came from the cache.
   await page.waitForTimeout(2000);
-  // The one request that leaves the browser is the app's probe for a dev server's packs (pack-source.ts
-  // `devPacksIfServed`: a network error means "none", by design). Nothing else is asked of the network.
+  // The one request that leaves the browser is a dev build's (this one's) probe for a dev server's packs (pack-source.ts
+  // `devPacksIfServed`: a network error means "none"; production never asks). Nothing else is asked of the network.
   const probes = failed.filter((u) => u.includes('/__opensinnoh/packs.json'));
   expect(failed.filter((u) => !probes.includes(u)), 'requests that left the browser offline').toEqual([]);
   expect(errors.filter((e) => !e.startsWith('Failed to load resource')), 'errors').toEqual([]);

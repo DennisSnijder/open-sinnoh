@@ -30,6 +30,8 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'skip-waiting') void self.skipWaiting();
+  // What this build needs of the player: the page says before the restart when the ROM is imported again (update-roms.ts).
+  if (event.data === 'importers') event.ports[0].postMessage(BUILD.importers);
 });
 
 self.addEventListener('activate', (event) => {

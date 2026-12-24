@@ -96,6 +96,9 @@ export function updateWaiting(): boolean {
   return !!registration?.waiting && !!registration.active;
 }
 
+/** The version that waits, for what it needs (update-roms.ts). */
+export const waitingVersion = (): ServiceWorker | null => (updateWaiting() ? registration!.waiting : null);
+
 /** Calls `cb` when a new version has finished installing and now waits (also once now if one already does). */
 export function onUpdateWaiting(cb: () => void): void {
   updateListeners.add(cb);

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Bag, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type BagView, type PartyView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type BagView, type PartyView, type SummaryView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { createApp } from './index.ts';
 
@@ -144,47 +144,99 @@ describe('battle bag (bag-select)', () => {
 
 describe('battle party (party-select)', () => {
   const open = (forced: boolean) => createApp({ app: 'party-select', mode: 'battle', party: party(), active: 0, forced }, { registries, state, log: { stub: () => {} }, host });
+  /** Picks a Pokémon, then SHIFT. */
+  const shift = (app: AppModel, slot: number) => {
+    expect(tap(app, `slot:${slot}`)).toBeNull();
+    return tap(app, 'menu:0');
+  };
 
   it('refuses the active and the fainted Pokémon with the DS messages, sends in another', () => {
     const app = open(false);
     expect(app.view()).toMatchObject({ app: 'party', mode: 'battle', prompt: 'Who goes in?', cancel: 'BACK', cursor: 0 });
+    // A Pokémon's own menu first; its SHIFT is refused in the two-line message window.
     expect(tap(app, 'slot:0')).toBeNull();
+    expect((app.view() as PartyView).menu!.entries.map((e) => e.label)).toEqual(['GO IN', 'DETAILS', 'SKILLS', 'BACK']);
+    expect(press(app, 'a')).toBeNull();
     // The refusal is in the two-line message window over the prompt, which stays the pick's prompt.
     expect(app.view()).toMatchObject({ prompt: 'Who goes in?', message: { text: 'Mosslet is out\nalready!', waiting: false } });
     // A, B or a tap clears it and does nothing else; directions wait.
     expect(press(app, 'right', 'b')).toBeNull();
-    expect((app.view() as PartyView)).toMatchObject({ message: null, cursor: 0 });
-    expect(tap(app, 'slot:2')).toBeNull();
+    expect((app.view() as PartyView)).toMatchObject({ message: null, cursor: 0, menu: { cursor: 0 } });
+    expect(press(app, 'b')).toBeNull();
+    expect((app.view() as PartyView).menu).toBeNull();
+    shift(app, 2);
     expect((app.view() as PartyView).message?.text).toBe('Dripling is too\nworn out to go!');
-    expect(tap(app, 'slot:1')).toBeNull();
-    expect(press(app, 'up', 'right', 'a')).toEqual({ app: 'party-select', slot: 1 });
+    press(app, 'a', 'b');
+    expect(press(app, 'up', 'right', 'a', 'a')).toEqual({ app: 'party-select', slot: 1 });
     expect(press(open(false), 'b')).toEqual({ app: 'party-select', slot: null });
+  });
+
+  it('SUMMARY and CHECK MOVES read any Pokémon, changing nothing; an Egg has neither', () => {
+    const p = party();
+    p.push({ ...setupPokemon(state, registries, 3, id('SPECIES_MOSSLET'), 5), isEgg: true });
+    const before = JSON.stringify(p);
+    const app = createApp({ app: 'party-select', mode: 'battle', party: p, active: 0, forced: true }, { registries, state, log: { stub: () => {} }, host });
+    tap(app, 'slot:1');
+    tap(app, 'menu:1');
+    expect(app.view()).toMatchObject({ app: 'summary', page: 'info', mon: { name: 'Emberkit' }, info: {} });
+    expect((app.view() as SummaryView).info.rename).toBeUndefined();
+    // Another Pokémon there: its menu is up after B.
+    press(app, 'up', 'b');
+    expect(app.view()).toMatchObject({ app: 'party', cursor: 0, menu: { cursor: 1 } });
+    tap(app, 'menu:2');
+    expect(app.view()).toMatchObject({ app: 'summary', page: 'moves', mon: { name: 'Mosslet' } });
+    press(app, 'a', 'a', 'down', 'a');
+    expect((app.view() as SummaryView).moves).toMatchObject({ cursor: 1 % p[0]!.moves.length, swapping: null });
+    press(app, 'b', 'b', 'b');
+    shift(app, 3);
+    expect((app.view() as PartyView).message).not.toBeNull();
+    press(app, 'a');
+    tap(app, 'menu:1');
+    tap(app, 'menu:2');
+    expect(app.view()).toMatchObject({ app: 'party' });
+    expect(JSON.stringify(p)).toBe(before);
+  });
+
+  it('the summary tells the Pokérus, the markings and the OT\'s gender', () => {
+    const p = party();
+    Object.assign(p[1]!, { pokerus: 0x12, markings: 0b101, otGender: 'female' });
+    Object.assign(p[2]!, { pokerus: 0x10 });
+    const app = createApp({ app: 'party-select', mode: 'battle', party: p, active: 0, forced: false }, { registries, state, log: { stub: () => {} }, host });
+    tap(app, 'slot:1');
+    tap(app, 'menu:1');
+    expect((app.view() as SummaryView).mon).toMatchObject({ pokerus: 'infected', markings: 0b101, otGender: 'female' });
+    press(app, 'down');
+    expect((app.view() as SummaryView).mon).toMatchObject({ pokerus: 'cured', markings: 0 });
+    press(app, 'down');
+    expect((app.view() as SummaryView).mon.pokerus).toBe('none');
   });
 
   it('in a double, refuses the other battler\'s Pokémon (in battle) and the first command\'s pick (already selected)', () => {
     const p = [...party(), setupPokemon(state, registries, 3, id('SPECIES_MOSSLET'), 12)];
     const app = createApp({ app: 'party-select', mode: 'battle', party: p, active: 0, forced: false, inBattle: 1, selected: 3 }, { registries, state, log: { stub: () => {} }, host });
-    expect(tap(app, 'slot:1')).toBeNull();
+    expect(shift(app, 1)).toBeNull();
     expect((app.view() as PartyView).message?.text).toBe('Emberkit is out\nalready!');
     press(app, 'a');
-    expect(tap(app, 'slot:3')).toBeNull();
+    press(app, 'b');
+    expect(shift(app, 3)).toBeNull();
     expect((app.view() as PartyView).message?.text).toBe('Mosslet is picked\nalready!');
     // A forced replacement for battler 2 (its slot `active` fainted): the standing battler 0's Pokémon is in battle.
     const forced = createApp({ app: 'party-select', mode: 'battle', party: p, active: 2, forced: true, inBattle: 0 }, { registries, state, log: { stub: () => {} }, host });
     expect((forced.view() as PartyView).cursor).toBe(2);
-    expect(tap(forced, 'slot:0')).toBeNull();
-    press(forced, 'b');
-    expect(tap(forced, 'slot:3')).toEqual({ app: 'party-select', slot: 3 });
+    expect(shift(forced, 0)).toBeNull();
+    press(forced, 'b', 'b');
+    expect(shift(forced, 3)).toEqual({ app: 'party-select', slot: 3 });
   });
 
   it('a trapped Pokémon can\'t be switched out: any healthy pick is refused naming it, the others keep their own message', () => {
     const app = createApp({ app: 'party-select', mode: 'battle', party: party(), active: 0, forced: false, trapped: true }, { registries, state, log: { stub: () => {} }, host });
-    expect(tap(app, 'slot:1')).toBeNull();
+    expect(shift(app, 1)).toBeNull();
     expect((app.view() as PartyView).message?.text).toBe('Mosslet is stuck\nwhere it is!');
     press(app, 'a');
-    expect(tap(app, 'slot:2')).toBeNull();
+    press(app, 'b');
+    expect(shift(app, 2)).toBeNull();
     expect((app.view() as PartyView).message?.text).toBe('Dripling is too\nworn out to go!');
-    press(app, 'a');
+    press(app, 'a', 'b');
     expect(tap(app, 'cancel')).toEqual({ app: 'party-select', slot: null });
   });
 
@@ -193,7 +245,7 @@ describe('battle party (party-select)', () => {
     expect((app.view() as PartyView).cancel).toBe('');
     expect(press(app, 'b')).toBeNull();
     expect(tap(app, 'cancel')).toBeNull();
-    expect(tap(app, 'slot:1')).toEqual({ app: 'party-select', slot: 1 });
+    expect(shift(app, 1)).toEqual({ app: 'party-select', slot: 1 });
   });
 });
 

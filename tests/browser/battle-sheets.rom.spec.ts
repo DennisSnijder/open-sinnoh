@@ -264,8 +264,21 @@ test('m2-switch: POKéMON on the card opens the battle party; a tap on Starly sw
       await layoutChecks();
       await settle(page);
       await page.screenshot({ path: `${SHOTS}/${project}-switch-sheet.png` });
-      // The Pokémon in battle is refused with the DS message; Starly goes in.
+      // A Pokémon's own menu: SUMMARY opens over the battle and comes back to it.
       await press(party.locator('[data-tap="slot:0"]'));
+      await page.evaluate(() => window.openSinnohGame!.advance(1));
+      await expect(party.locator('[data-tap="menu:0"]')).toContainText(text('BattleParty_Text_ShiftButton'));
+      await settle(page);
+      await page.screenshot({ path: `${SHOTS}/${project}-switch-menu.png` });
+      await press(party.locator('[data-tap="menu:1"]'));
+      await page.evaluate(() => window.openSinnohGame!.advance(1));
+      await expect(page.locator('[data-screen="summary"]')).toBeVisible();
+      await settle(page);
+      await page.screenshot({ path: `${SHOTS}/${project}-switch-summary.png` });
+      await page.keyboard.press('KeyX');
+      await page.evaluate(() => window.openSinnohGame!.advance(1));
+      // SHIFT on the Pokémon in battle is refused with the DS message; Starly goes in.
+      await press(party.locator('[data-tap="menu:0"]'));
       await page.evaluate(() => window.openSinnohGame!.advance(1));
       const inBattle = fixedPart((...slots) => plainText(registries.texts.get('platinum:BattleParty_Text_CantSwitchWithPokemonAlreadyInBattle' as never)!.text, slots));
       await expect(party).toContainText(inBattle);
@@ -279,7 +292,11 @@ test('m2-switch: POKéMON on the card opens the battle party; a tap on Starly sw
       await press(party.locator('[data-tap="slot:1"]'));
       await page.evaluate(() => window.openSinnohGame!.advance(1));
       await expect(party).not.toContainText(inBattle);
+      await press(party.locator('[data-tap="menu:3"]'));
+      await page.evaluate(() => window.openSinnohGame!.advance(1));
       await press(party.locator('[data-tap="slot:1"]'));
+      await page.evaluate(() => window.openSinnohGame!.advance(1));
+      await press(party.locator('[data-tap="menu:0"]'));
       await page.evaluate(() => window.openSinnohGame!.advance(1));
       await expect(party).toBeHidden();
       switched = true;

@@ -329,6 +329,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A failed storage write is told as one:** an IndexedDB UnknownError while the import is saved (Chrome's "Failed to
   write blobs (IOError)") comes from the device (a nearly full disk the quota does not see, a Guest or private session):
   the player is told to free space or use a normal window, and it is still reported, as the cause is not certain.
+- **A dropped database connection is opened again once** (`store.ts` `connect`): a phone can close the connection of a
+  page that was long in the background, and the next map load then crashed. The operation runs again on a new connection,
+  so only repeatable ones go through it; a second failure is the error. The imports and the installed mods use it.
+- **One tab plays at a time** (`one-tab.ts`): two on one save overwrite each other's, and an import in one takes the other's
+  files away. The page holds a Web Lock while it lives, which the browser frees when it closes, reloads or crashes.
+  Another tab or window shows a plain screen with Play here, which takes the lock whatever the first is doing; the first
+  reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
+  for a moment too, and would lose the game to the waiting one. Replays, dev packs and the demo do not take part, and a
+  browser without Web Locks plays as before.
 - **`.sav` import:** one-way, Platinum US first.
 
 ## Script VM
@@ -656,7 +665,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Trainer AI is the ROM's bytecode** on our interpreter (all 109 commands, kept quirks such as s8
   scores), fed by a view of the sim's state that ports the battle_lib routines it calls.
 - **Local dex patches** fix parity gaps against the decomp (accuracy stages, multi-hit, Substitute,
-  Pursuit, fog, field weather, EXP rules). Remaining gaps are listed in `docs/research/battle-parity.md`.
+  Pursuit, fog, field weather, EXP rules). The damage steps after the base formula are our own, in the DS's order
+  with its integer cuts (`sim/damage.ts`): the sim's event chain rounds differently, which changes knock-outs. Remaining gaps are listed in `docs/research/battle-parity.md`.
 - **Messages are the ROM's battle strings** with their markup, printed by the shared `TextPrinter` with
   the battle's flags (A/B and touch speed-up, auto-scroll). Every protocol line maps to a string or the
   test fails. Where the sim tells it otherwise than the DS, the DS's telling wins: a berry's line names the berry
@@ -851,6 +861,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the party's MAIL menu and the PC's MAILBOX take it off. The PC's boxes refuse its holder, no other item goes over it,
   and in battle only Knock Off reaches it. Taken into the Bag it is blank paper again. Stationery held in an older save
   has no message and is taken as a plain item. Without `NewGame.mail` (HeartGold, a build whose art was not found) all mail is one.
+- **Moving an item in the Bag** is SELECT, as on the DS: the item is carried until A puts it above the row the cursor is
+  on. Touch has the same model: the Modern bag's footer has a Move button, then a tap on a row. The sorted pockets (TMs, Berries) have
+  neither. The items that only wireless uses (Pal Pad, Vs. Recorder) are refused in the Bag instead of opening nothing.
+- **The battle party's SUMMARY and CHECK MOVES** open the ordinary summary, read-only, where the DS has a lower-screen
+  version of its own: one summary to keep, and it says more. The DS's order of checks decides what SHIFT refuses.
 
 ## OpenSinnoh UI and brand
 
@@ -1504,6 +1519,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   files are cache-first from the session's build, so a deploy cannot take a running session's chunks away.
   A new version waits (no `skipWaiting`) until the player restarts from a toast or Options › Data. Chunk
   loads retry once, then offer a reload.
+- **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs
+  (`opensinnoh dev` always serves one). A request that never answered held the splash, and a proxy's error page stopped it.
+- **An update says before the restart when it needs a ROM again:** each build's service worker carries its importer
+  versions, the running page asks the waiting one and compares them with the stored imports (`update-roms.ts`).
 - **The demo is for development and tests, not production** (owner): the dev server and the browser-test build have
   it, `pnpm build` does not (no files, no button, `?demo` opens the app as usual), and the production service worker
   deletes a demo an earlier version cached. A demo player's save stays in the browser, unused.

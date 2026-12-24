@@ -7,7 +7,7 @@
  *     GET /demo/<hash>/files.json → { files: string[] }, GET /demo/<hash>/<path> → a file of the pack (pack.json, …)
  *   (the hash is of the files: a new demo is a new folder, never a stale one; sw.js caches it once played).
  * Mods (packs with a `base`) for the base: the original mods bundled into the build (bundled-mods.ts, those whose base
- * is the imported or demo base), those the player installed on this device (mods-db.ts, both), plus those the dev server serves when one runs
+ * is the imported or demo base), those the player installed on this device (mods-db.ts, both), plus, in dev builds, those the dev server serves
  * (later wins on the same id: an installed mod over a bundled one, a served one over both, so it can be edited live).
  * Assets: each pack's files from where that pack came from (an AssetRef names its pack: `<pack>:<path>`).
  */
@@ -20,7 +20,7 @@ import type { GameScope } from './game-scope.ts';
 import { checkMod, type CheckedMod, type ModFiles } from './mod-install.ts';
 import { deleteInstalled, listInstalled, openModsDb, putInstalled, readInstalledFile } from './mods-db.ts';
 import { rememberedMods, storedMods, storeMods } from './mods-store.ts';
-import { batchedReader, ImportIncompleteError, readFile, PACK_DATA_PATH } from './store.ts';
+import { batchedReader, connect, ImportIncompleteError, readFile, PACK_DATA_PATH, type Connection } from './store.ts';
 
 /** Where a mod comes from: the build, this device, or a running dev server. */
 export type ModOrigin = 'bundled' | 'installed' | 'dev';
@@ -86,10 +86,12 @@ async function devPacks(ids?: readonly string[]): Promise<PackData[]> {
 }
 
 /**
- * All packs the dev server serves, or [] when there is none: the request fails at the network level or
- * answers 404 (a production build). Any other failure (5xx, a body that is not the pack list) throws.
+ * All packs the dev server serves, or [] when there is none: a production build, which never asks (`opensinnoh dev`
+ * always serves a dev build, and a start must not wait on the network), or a dev build whose request fails at the
+ * network level or answers 404. Any other failure (5xx, a body that is not the pack list) throws.
  */
 export async function devPacksIfServed(get: typeof fetch = fetch): Promise<PackData[]> {
+  if (!import.meta.env.DEV) return [];
   const url = `${DEV}/packs.json`;
   let res: Response;
   try {
@@ -171,19 +173,19 @@ export function modSource(
  * The installed mods (mods-db.ts) for one source, kept in memory (read once at the start, then changed with each
  * install and removal) and checked against `packs()` (the base game and its add-ons) and the `bundled` mods' ids.
  */
-export async function installedMods(packs: () => Promise<readonly PackData[]>, bundled: readonly string[], db?: IDBDatabase) {
-  const store = db ?? (await openModsDb());
-  const mods = new Map((await listInstalled(store)).map((m) => [m.id, m.pack]));
+export async function installedMods(packs: () => Promise<readonly PackData[]>, bundled: readonly string[], db?: Connection) {
+  const store = db ?? (await connect(openModsDb));
+  const mods = new Map((await store.use(listInstalled)).map((m) => [m.id, m.pack]));
   const installs: ModInstalls = {
     check: async (files) => checkMod(files, { packs: await packs(), engine: ENGINE_VERSION, bundled }),
     async put({ pack, assets }) {
-      await putInstalled(store, pack, assets);
+      await store.use((d) => putInstalled(d, pack, assets));
       const was = mods.get(pack.manifest.id)?.manifest.version ?? null;
       mods.set(pack.manifest.id, pack);
       return was;
     },
     async remove(id) {
-      await deleteInstalled(store, id);
+      await store.use((d) => deleteInstalled(d, id));
       mods.delete(id);
     },
   };
@@ -193,7 +195,7 @@ export async function installedMods(packs: () => Promise<readonly PackData[]>, b
     /** One of an installed mod's files, or undefined when `pack` is not an installed mod (a missing file throws). */
     async file(pack: string, path: string): Promise<Blob | undefined> {
       if (!mods.has(pack)) return undefined;
-      const b = await readInstalledFile(store, pack, path);
+      const b = await store.use((d) => readInstalledFile(d, pack, path));
       if (!b) throw new Error(`installed mod ${pack} has no file ${path}`);
       return b;
     },
@@ -267,9 +269,9 @@ export async function devSource(ids: readonly string[]): Promise<PackSource> {
  * The imported base pack in IndexedDB, the imported add-on (the HGSS asset pack, `addonKey`) when there
  * is one, plus the bundled mods for that base, the installed ones and those of a running dev server.
  */
-export async function importedSource(db: IDBDatabase, key: string, addonKey: string | null = null, scope: GameScope = null): Promise<PackSource> {
+export async function importedSource(db: Connection, key: string, addonKey: string | null = null, scope: GameScope = null): Promise<PackSource> {
   const read = async (k: string) => {
-    const blob = await readFile(db, k, PACK_DATA_PATH);
+    const blob = await db.use((d) => readFile(d, k, PACK_DATA_PATH));
     if (!blob) throw new ImportIncompleteError('no pack data');
     return JSON.parse(await blob.text()) as PackData;
   };
@@ -329,7 +331,7 @@ const PACK_FILES = ['pack.json', 'data.json', 'patches.json', 'remove.json', 'sc
  * game settings are its own (`scope`: its pack id). A file list the server does not have means a newer build replaced
  * this one (a tab or service worker of the old build): the crash screen offers the reload.
  */
-export async function staticSource(root: string, request: typeof fetch = fetch, db?: IDBDatabase): Promise<PackSource> {
+export async function staticSource(root: string, request: typeof fetch = fetch, db?: Connection): Promise<PackSource> {
   const get = retried(request);
   const file = async (path: string) => {
     const r = await get(`${root}${path.split('/').map(encodeURIComponent).join('/')}`);

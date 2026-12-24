@@ -1166,7 +1166,7 @@ export interface NewGame {
   boat?: { ship: Id; bridges: [Id, Id]; cinematicFrames: number[]; snowpointShip?: Id; scenes?: import('./boat.ts').ShipScene[] };
   /** The player handing over or taking back Pokémon (decomp PLAYER_AVATAR_HEAL gfx; `pose-give`, `pose-receive`). */
   playerHealSprite?: { male: Id; female: Id };
-  /** 0.70.0. The player writing while the game saves (decomp PLAYER_AVATAR_SAVE gfx; `pose-save`). */
+  /** 0.70.1. The player writing while the game saves (decomp PLAYER_AVATAR_SAVE gfx; `pose-save`). */
   playerSaveSprite?: { male: Id; female: Id };
   /** 0.41.0. The player raising the Vs. Seeker (decomp PLAYER_AVATAR_VS_SEEKER gfx; `pose-vs-seeker`). */
   playerVsSeekerSprite?: { male: Id; female: Id };
@@ -1262,7 +1262,7 @@ export interface NewGame {
    */
   hatchEgg?: Id;
   /**
-   * 0.70.0. Started when poison leaves a party Pokémon with its last HP on a step (decomp common script 3,
+   * 0.70.1. Started when poison leaves a party Pokémon with its last HP on a step (decomp common script 3,
    * CommonScript_FieldEffectPoisonFainted, from Field_UpdatePoison). Absent: poison does not hurt in the field.
    */
   poisonFainted?: Id;
@@ -1437,9 +1437,10 @@ export interface GreatMarshTables {
 export interface BerryTables {
   /**
    * 0.31.0: `flavors` (spicy, dry, sweet, bitter, sour) and `smoothness` (decomp BerryData, BERRYATTR_SPICINESS …
-   * BERRYATTR_SMOOTHNESS): what a berry gives a Poffin.
+   * BERRYATTR_SMOOTHNESS): what a berry gives a Poffin. 0.70.0: `size` (mm) and `firmness` (1 very soft … 5 super hard)
+   * for the berry's tag, absent in packs imported before them.
    */
-  berries: { item: Id; stageHours: number; drain: number; baseYield: number; sprites: { growing: Id; blooming: Id; fruit: Id }; flavors: [number, number, number, number, number]; smoothness: number }[];
+  berries: { item: Id; stageHours: number; drain: number; baseYield: number; sprites: { growing: Id; blooming: Id; fruit: Id }; size?: number; firmness?: number; flavors: [number, number, number, number, number]; smoothness: number }[];
   patches: { item: Id; yield: number }[];
   mulches: [Id, Id, Id, Id];
   soil: Id;

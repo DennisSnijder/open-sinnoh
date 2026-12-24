@@ -54,8 +54,8 @@ test('berry soil keeps its look while the player walks down and up past the plot
     const store = (await new Function('return import("/__test/store.js")')()) as typeof import('../../packages/app/src/store.ts');
     const { importedSource } = (await new Function('return import("/__test/pack-source.js")')()) as typeof import('../../packages/app/src/pack-source.ts');
     const { mountFieldRenderer } = (await new Function('return import("/__test/renderer.js")')()) as typeof import('../../packages/render/src/renderer.ts');
-    const db = await store.openDb();
-    const source = await importedSource(db, (await store.listImports(db))[0]!.key);
+    const db = await store.connect(store.openDb);
+    const source = await importedSource(db, (await db.use(store.listImports))[0]!.key);
     const bridge = window.openSinnohGame!;
     const game = window.openSinnohApp!.game;
     const canvas = document.createElement('canvas');
@@ -180,14 +180,14 @@ for (const scene of SCENES) {
         const store = (await new Function('return import("/__test/store.js")')()) as typeof import('../../packages/app/src/store.ts');
         const { importedSource } = (await new Function('return import("/__test/pack-source.js")')()) as typeof import('../../packages/app/src/pack-source.ts');
         const { mountFieldRenderer } = (await new Function('return import("/__test/renderer.js")')()) as typeof import('../../packages/render/src/renderer.ts');
-        const db = await store.openDb();
-        const source = await importedSource(db, (await store.listImports(db))[0]!.key);
+        const db = await store.connect(store.openDb);
+        const source = await importedSource(db, (await db.use(store.listImports))[0]!.key);
         const game = window.openSinnohApp!.game;
         const canvas = document.createElement('canvas');
         const field = await mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets: source.assets, log: game.log });
         field.resize(1280, 720, 1);
         const internals = field as unknown as {
-          actors: Map<string, { kind: string; reflection?: THREE.Sprite }>;
+          actors: { byKey: Map<string, { kind: string; reflection?: THREE.Sprite }> };
           grid: { behaviour(x: number, z: number): string };
           camera: THREE.Camera;
         };
@@ -209,7 +209,7 @@ for (const scene of SCENES) {
             if (performance.now() > deadline) throw new Error('the scene did not finish loading');
             await new Promise(requestAnimationFrame);
           }
-          const reflections = [...internals.actors.values()].flatMap((a) => (a.reflection?.visible ? [a.reflection] : []));
+          const reflections = [...internals.actors.byKey.values()].flatMap((a) => (a.reflection?.visible ? [a.reflection] : []));
           const shown = frame();
           const image = copy.toDataURL();
           for (const r of reflections) r.material.visible = false;
@@ -231,7 +231,7 @@ for (const scene of SCENES) {
           };
           // Each reflection's height on screen: the rows it shows against the rows it covers drawn over everything.
           // The characters' sprites are left out: only the map may hide a reflection.
-          const sprites = [...internals.actors.values()].flatMap((a) => (a.kind === 'billboard' ? [(a as unknown as { object: THREE.Sprite }).object] : []));
+          const sprites = [...internals.actors.byKey.values()].flatMap((a) => (a.kind === 'billboard' ? [(a as unknown as { object: THREE.Sprite }).object] : []));
           for (const o of sprites) o.material.visible = false;
           const bare = frame();
           const heights = reflections.map((r) => {

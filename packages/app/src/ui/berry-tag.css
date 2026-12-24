@@ -1,0 +1,21 @@
+/* A berry's tag (berry-tag.ts) and its stand-in without the ROM's screen: a paper label, its title and the graph's field. */
+.ui-layer[data-mode] .berry-tag { cursor: pointer; }
+.berry-css-screen {
+  background:
+    linear-gradient(#5ac05a, #5ac05a) 0 0 / calc(var(--unit) * 104) calc(var(--unit) * 17) no-repeat,
+    linear-gradient(#e8dcb0, #e8dcb0) calc(var(--unit) * 8) calc(var(--unit) * 134) / calc(100% - var(--unit) * 16) calc(var(--unit) * 52) no-repeat,
+    #f8f0d0;
+}
+.berry-graph-field { pointer-events: none; }
+.berry-graph { display: block; width: 100%; height: 100%; }
+.berry-graph .field { fill: #e8dcb0; stroke: #c8b880; stroke-width: 1; }
+.berry-graph .flavors { fill: rgb(66 255 123 / 0.6); stroke: #2f9a4c; stroke-width: 1; }
+.berry-tag .ds-picture, .berry-tag .ds-sprite { pointer-events: none; }
+.berry-text { display: flex; align-items: center; line-height: 0; white-space: nowrap; }
+.berry-icon { display: grid; place-items: center; }
+.berry-description { line-height: 0; }
+.ui-layer[data-mode] .berry-arrow { padding: 0; border: 0; min-height: 0; background: none; box-shadow: none; cursor: pointer; }
+.berry-arrow::before { content: ''; display: block; width: 100%; height: 100%; background: #d03830; clip-path: polygon(50% 25%, 81.25% 75%, 18.75% 75%); }
+.berry-arrow.down::before { rotate: 180deg; }
+/* A finger's size around the drawn arrow. */
+.berry-arrow::after { content: ''; position: absolute; inset: calc(var(--unit) * -4); }

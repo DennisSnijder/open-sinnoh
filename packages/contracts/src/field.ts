@@ -93,7 +93,7 @@ export interface FieldHost {
    */
   setPlayerAvatar(avatar: 'heal' | 'contest'): void;
   /**
-   * 0.70.0. The pose of a walking player while the game saves (decomp ScrCmd_258, ScrCmd_259: `NewGame.playerSaveSprite`),
+   * 0.70.1. The pose of a walking player while the game saves (decomp ScrCmd_258, ScrCmd_259: `NewGame.playerSaveSprite`),
    * and back. Nothing on the bicycle or while surfing.
    */
   savePose(on: boolean): void;

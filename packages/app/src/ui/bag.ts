@@ -34,6 +34,8 @@ const COUNT_RIGHT = 17 * 8 - 2;
 const REGISTERED_X = 96;
 /** The description window (0, 18) 32 × 6 tiles, text from x 40. */
 const DESCRIPTION = { x: 40, y: 144, w: 216, h: 48 };
+/** Decomp enum ItemPocket. */
+const POCKET_BERRIES = 4;
 /** Phones: rows as tall as the party menu's there (more than the DS's 16 px, for a finger). */
 const TALL_ROW = 24;
 /** Phones: how far the picture runs on past the board on every side (DS px): under the HUD and the notch, and over a part of a pixel at the sides. */
@@ -108,18 +110,22 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   list.dataset.scrolls = '';
   list.setAttribute('role', 'tabpanel');
   const highlight = () => itemHighlight(d, g);
+  // The item being moved is written in another colour, and the cursor is the bar it would go before (SwitchSpritesForSorting).
+  const moving = v.moving ?? null;
+  const cursorMark = () => (moving === null ? highlight() : at(el('span', 'move-bar'), LIST.textX - LIST.x, 0, LIST.w + g.x - (LIST.textX - LIST.x) - 8, 0));
   v.rows.forEach((r, i) => {
-    const content: Node[] = [el('span', 'item-name', d.text(r.label))];
+    const ink = i === moving ? 'chosen' : undefined;
+    const content: Node[] = [el('span', 'item-name', d.text(r.label, ink))];
     if (r.registered) content.push(sprite(d, 'bag/entry_icons', 'registered', REGISTERED_X + LIST.textX - LIST.x, 0, 'registered-mark') ?? el('span', 'registered-mark css', 'SELECT'));
-    if (r.count) content.push(el('span', 'count', d.text(r.count)));
+    if (r.count) content.push(el('span', 'count', d.text(r.count, ink)));
     const row = stop(d, `row:${i}`, content, 'item-row', v.cursor === i);
     row.dataset.item = r.item;
     row.tabIndex = v.cursor === i ? 0 : -1;
-    if (v.cursor === i) row.prepend(...[highlight()].filter((x) => x !== null));
+    if (v.cursor === i) row.prepend(...[cursorMark()].filter((x) => x !== null));
     list.append(row);
   });
   const cancel = stop(d, 'cancel', [el('span', 'item-name', d.text(v.cancel))], 'item-row cancel', v.cursor === v.rows.length);
-  if (v.cursor === v.rows.length) cancel.prepend(...[highlight()].filter((x) => x !== null));
+  if (v.cursor === v.rows.length) cancel.prepend(...[cursorMark()].filter((x) => x !== null));
   cancel.tabIndex = v.cursor === v.rows.length ? 0 : -1;
   list.append(cancel);
   list.classList.toggle('rom', !!d.art.sheet('bag/item_highlight'));
@@ -127,11 +133,16 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   root.append(list);
 
   // The selected item's icon and description (BAG_SPRITE_ITEM; the description window).
-  const selected = v.rows[v.cursor];
-  if (selected) root.append(at(el('span', 'bag-item-icon', d.art.itemIcon(selected.item, true)), SPRITES.item[0] - 16, SPRITES.item[1] + g.y - 16, 32, 32));
+  const selected = v.rows[moving ?? v.cursor];
+  if (selected) {
+    // SELECT for a finger or a mouse: a tap on the picture picks the item up.
+    const icon = d.art.itemIcon(selected.item, true);
+    const picture = v.canMove && moving === null ? tapButton(d, 'move', 'bag-item-icon', icon ? [icon] : [], S.modern.move) : el('span', 'bag-item-icon', icon);
+    root.append(at(picture, SPRITES.item[0] - 16, SPRITES.item[1] + g.y - 16, 32, 32));
+  }
   root.append(at(el('div', 'item-panel-text', d.flow(v.description, true, 'light')), DESCRIPTION.x, DESCRIPTION.y + g.y, DESCRIPTION.w + g.x, DESCRIPTION.h));
 
-  if (v.menu || v.message || v.quantity || v.yesNo) for (const e of [...root.children]) (e as HTMLElement).inert = true;
+  if (moving === null && (v.menu || v.message || v.quantity || v.yesNo)) for (const e of [...root.children]) (e as HTMLElement).inert = true;
   root.append(...overlays(d, v, g));
   return root;
 }
@@ -172,9 +183,8 @@ function pockets(d: DrawContext, v: BagView, types: number[], dy: number): HTMLE
     tab.title = p;
     tabs.append(at(tab, iconsX + spacing * i - (spacing - ICON) / 2, ICON_Y + dy - 3, spacing, 16));
   });
-  const out: HTMLElement[] = [tabs];
+  const out: HTMLElement[] = [];
   const hl = v.mode === 'poffin' ? null : sprite(d, 'bag/pocket_highlight', 0, iconsX + spacing * v.pocket + ICON / 2, ICON_Y + dy + ICON / 2, 'pocket-highlight');
-  if (hl) out.push(hl);
   const arrow = (dir: 'prev' | 'next') => {
     const [x, top] = dir === 'prev' ? SPRITES.prevArrow : SPRITES.nextArrow;
     const y = top + dy;
@@ -184,10 +194,15 @@ function pockets(d: DrawContext, v: BagView, types: number[], dy: number): HTMLE
     if (art) out.push(art);
     out.push(at(tapButton(d, dir, `pocket-arrow ${dir}${art ? ' rom' : ''}`, [], S.aria.pocket(dir === 'prev')), Math.max(0, x - 8), y - 8, dir === 'prev' ? 12 : 14, 16));
   };
-  if (n > 1) {
+  // Moving an item stays in its pocket.
+  if (v.moving !== undefined) tabs.inert = true;
+  else if (n > 1) {
     arrow('prev');
     arrow('next');
   }
+  // Over the arrows' touch areas, which reach past their art: the first and last pockets stay their own.
+  out.push(tabs);
+  if (hl) out.push(hl);
   // windows.c PrintPocketNameCentered: centred at x 50, 2 px into the window at tile row 13.
   out.push(at(el('div', 'pocket-name', d.text(v.pockets[v.pocket]!)), 0, 106 + dy, 100, 16));
   return out;
@@ -199,11 +214,12 @@ function overlays(d: DrawContext, v: BagView, g: Grown): HTMLElement[] {
   const tiles = (node: HTMLElement, x: number, y: number, w: number, h: number) => at(node, x * 8 + g.x, y * 8 + g.y, w * 8, h * 8);
   const out: HTMLElement[] = [];
   if (v.menu) {
-    // windows.c BagUI_ShowItemActionsMenu: 7 tiles wide at tile x 24, its bottom at row 23 (frame included here).
+    // windows.c BagUI_ShowItemActionsMenu: 7 tiles wide at tile x 24 (the berries' 8 at 23, for CHECK TAG), its bottom at row 23 (frame included here).
     const n = v.menu.entries.length;
     const list = el('div', 'app-menu-list');
     v.menu.entries.forEach((e, i) => list.append(stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', i === v.menu!.cursor)));
-    const w = tiles(framed(d, 'app-menu', list), 23, 22 - 2 * n, 9, 2 * n + 2);
+    const x = v.pocketTypes[v.pocket] === POCKET_BERRIES ? 22 : 23;
+    const w = tiles(framed(d, 'app-menu', list), x, 22 - 2 * n, DS_WIDTH / 8 - x, 2 * n + 2);
     w.setAttribute('role', 'menu');
     out.push(w);
   }

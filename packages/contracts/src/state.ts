@@ -355,6 +355,11 @@ export interface GameState {
   /** 0.32.1. The Repel used last (`useRepel`), for the repeat-Repel prompt (`DeviceOptions.repelPrompt`). */
   repelItem?: Id;
   /**
+   * 0.70.0. The flute played last (decomp SpecialEncounter flute factor): `black` halves the rate of wild encounters,
+   * `white` makes it half as high again. Until the next zone or map load, as on the DS.
+   */
+  flute?: 'black' | 'white';
+  /**
    * 0.32.1. The registered-item wheel (`DeviceOptions.itemWheel`): up to ITEM_WHEEL_SIZE items, in the order registered.
    * The Bag's REGISTER adds to it while the option is on (DESELECT removes); `registeredItem` stays the one item Y uses.
    */

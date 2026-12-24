@@ -160,7 +160,7 @@ export interface FieldView {
    */
   tint?: { color: [number, number, number]; alpha: number };
   /**
-   * 0.70.0. The poison's effect on the 3D field (decomp Field_DoPoisonEffect, ov5_021EF5A8): bands of 10 DS lines shift
+   * 0.70.1. The poison's effect on the 3D field (decomp Field_DoPoisonEffect, ov5_021EF5A8): bands of 10 DS lines shift
    * sideways by this many DS pixels, every other one the other way. Absent: none.
    */
   wobble?: number;
@@ -311,7 +311,7 @@ export interface World extends FieldHost {
    * the warp-in. Blocks input and saving until `teleportDone()`.
    * 0.32.1: `dig` is Dig (FieldMoves_DigTask, FieldWarp_DigFadeOut: the same states) to the exit location with its
    * facing, and FieldSystem_SetEscapeFlags (only the Safari Game ends) instead of the teleport flags.
-   * 0.70.0: `slot` null is the Escape Rope (FieldWarp_EscapeRopeFadeOut: Dig without the cut-in; `kind` is `dig`).
+   * 0.70.1: `slot` null is the Escape Rope (FieldWarp_EscapeRopeFadeOut: Dig without the cut-in; `kind` is `dig`).
    */
   teleport(slot: number | null, dest: { zone: Id; x: number; z: number; facing?: Facing }, kind?: 'teleport' | 'dig'): void;
   teleportDone(): boolean;

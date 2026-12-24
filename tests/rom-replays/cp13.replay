@@ -591,7 +591,7 @@ until app start-menu
 +1 tap pocket:3
 +1 tap row:11
 +1 tap menu:0
-+1 press a
++90 press a
 +1 release a
 +1 press a
 +1 release a
@@ -609,13 +609,13 @@ until app start-menu
 +1 tap move:1
 +1 tap move:1
 +1 assert state party[1].moves ["platinum:MOVE_STRENGTH","platinum:MOVE_ROCK_CLIMB","platinum:MOVE_WATER_GUN","platinum:MOVE_HEADBUTT"]
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
 +1 assert app bag
 +1 press b
@@ -682,7 +682,7 @@ until app start-menu
 +1 assert app party
 +1 tap slot:0
 +1 assert state bag.medicine[item="platinum:ITEM_HYPER_POTION"].count 1
-+1 press a
++160 press a
 +1 release a
 +1 assert app bag
 +1 press b
@@ -792,7 +792,7 @@ until app start-menu
 +1 tap pocket:3
 +1 tap row:5
 +1 tap menu:0
-+1 press a
++90 press a
 +1 release a
 +1 press a
 +1 release a
@@ -810,13 +810,13 @@ until app start-menu
 +1 tap move:1
 +1 tap move:1
 +1 assert state party[0].moves ["platinum:MOVE_ROCK_SMASH","platinum:MOVE_FLASH_CANNON","platinum:MOVE_SURF","platinum:MOVE_CUT"]
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
-+1 press a
++260 press a
 +1 release a
 +1 assert app bag
 +1 press b
