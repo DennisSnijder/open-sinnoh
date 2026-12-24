@@ -109,6 +109,38 @@ describe('mart app (headless model)', () => {
     expect(press(app, 'a')).toEqual({ app: 'mart', bought: 2, sold: 0 });
   });
 
+  it('slides the field camera right before the BUY list and back after it (shop_menu.c Shop_MoveCamera)', () => {
+    const camera = (facing: 'up' | 'left') => {
+      const s = fresh();
+      s.player.facing = facing;
+      const xs: number[] = [];
+      const app = createApp({ app: 'mart', mart: id('MART_COMMON'), countVar: null, greeting: 'Hi!' }, { registries, state: s, log: { stub: () => {} }, host: { ...host(), shopCamera: (x) => void xs.push(x) } });
+      const idle = (n: number) => {
+        for (let i = 0; i < n; i++) app.step({ held: [], pressed: [], touch: null });
+      };
+      tap(app, 'menu:0');
+      expect(view(app)).toMatchObject({ rows: [], message: null });
+      tap(app, 'row:0');
+      idle(facing === 'left' ? 8 : 10);
+      expect(view(app).rows).toEqual([]);
+      idle(1);
+      expect(view(app)).toMatchObject({ mode: 'buy', quantity: null });
+      expect(view(app).rows).toHaveLength(2);
+      const out = xs.splice(0);
+      press(app, 'b');
+      expect(view(app).message).toBeNull();
+      idle(20);
+      expect(view(app)).toMatchObject({ mode: 'menu', message: { text: 'Anything else\nfor you today?' } });
+      const back = xs.splice(0);
+      // SELL is the bag: nothing moves.
+      press(app, 'down', 'a', 'b');
+      expect(xs).toEqual([]);
+      return { out, back };
+    };
+    expect(camera('up')).toEqual({ out: [0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 80], back: [72, 64, 56, 48, 40, 32, 24, 16, 8, 0, 0] });
+    expect(camera('left').out.at(-1)).toBe(64);
+  });
+
   it('shows the stock for the badge count when it opens', () => {
     const s = fresh();
     // A badge of the mart's game (contracts badgeCount): the fixture plays on Platinum's eight.

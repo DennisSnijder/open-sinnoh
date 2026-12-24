@@ -149,6 +149,8 @@ function blendTextures(a: THREE.Texture, b: THREE.Texture): THREE.Texture {
 export class Materials {
   private cache = new Map<string, Promise<THREE.Material>>();
   private animated: Animated[] = [];
+  /** Textures made here (an animated material's own copy, blended pattern frames); the others are the AssetCache's. */
+  private readonly made: THREE.Texture[] = [];
 
   /**
    * `textureAnimations`: those that apply to every model by texture name (Platinum map frame swaps).
@@ -225,7 +227,7 @@ export class Materials {
     own: AssetRef | undefined,
   ): Promise<THREE.Material> {
     let map = glMap ? pixelTexture(glMap) : ex.texture ? await this.setTexture(set, ex.texture, ex.palette, src.name, own) : null;
-    if (map && anim) map = map.clone();
+    if (map && anim) this.made.push((map = map.clone()));
     const alpha = ex.alpha ?? 31;
     const opacity = alpha === 0 ? 1 : alpha / 31; // DS alpha 0 = wireframe; drawn opaque for now
     // A frame the set lacks is unbound like the base texture: that frame draws untextured.
@@ -277,7 +279,9 @@ export class Materials {
               const texture = frameTextures[k]!;
               const blend = patternBlend(anim.frames, k);
               const before = blend === null ? null : frameTextures[blend]!;
-              return { shown: texture && before ? blendTextures(before, texture) : texture, ticks: f.ticks };
+              const blended = texture && before ? blendTextures(before, texture) : null;
+              if (blended) this.made.push(blended);
+              return { shown: blended ?? texture, ticks: f.ticks };
             })
           : undefined;
       for (const m of part ? [material, part] : [material]) this.animated.push(frames ? { material: m, anim, frames } : { material: m, anim });
@@ -304,5 +308,13 @@ export class Materials {
         }
       }
     }
+  }
+
+  /**
+   * Frees the textures made here. The materials are left to the garbage collector: disposing them would drop their
+   * compiled programs, which the next Field on the canvas draws with (renderer.ts `rendererFor`).
+   */
+  dispose(): void {
+    for (const t of this.made) t.dispose();
   }
 }

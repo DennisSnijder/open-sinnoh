@@ -71,7 +71,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Sound never gates state or timing.** Waits use lengths measured at import, never the audio clock.
 - **Presentation is drawn only.** Bobbing platforms, weather fades, ghost props and similar effects run
   on render state, so replays and saves do not change with them.
-- **The battle engine is a lazy chunk**; the game does not tick while it loads, replays preload it.
+- **The battle engine is a lazy chunk**; the game does not tick while it loads, replays preload it. A failed load is
+  tried again at the next battle. That works in Chromium only: WebKit remembers a failed import until the page goes, so
+  there (and after a deploy, whose old files are gone) the screen asks for a reload, with the last idle moment written
+  to the suspend slot whatever the suspend option says.
+- **A lost WebGL context holds the game** until the browser gives it back (the field comes back whole); after five
+  seconds on screen without it the reload screen asks, with the place kept the same way.
 
 ## Contracts and versioning
 
@@ -310,6 +315,23 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   envelope has a format id and version; export and import are plain JSON files. Errors are typed
   (`NotASaveError`, `NewerSaveError`, `PackMismatchError`, `SaveStorageFullError`); a failed write keeps
   the previous save (one transaction).
+- **A save is checked before it replaces the last one:** the game runs its own load check (`checkSave`) on what it is
+  about to write, the suspend point too. One that would not load again is refused: the last save stays, the player reads
+  why, and it goes to the error reports.
+- **Two adventures, one save slot.** A save's `seed` and trainer ID say which adventure it is. A new game not saved yet
+  lives in the suspend slot beside the older adventure's save; CONTINUE takes the one written last, and the menu says
+  the other is kept (EXIT without saving goes back to it). Only the player's word (the SAVE question) replaces it: the
+  DS refuses to save over another adventure; we ask. The credits' save of a game never saved goes to the suspend slot
+  too, where the DS does not write it at all.
+- **The suspend point is written when the page hides or goes away, about once a minute, and at a crash.** A visible tab
+  that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
+  its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
+  stand between the player and the save: it never replaces the last minute's point with the moment just before the
+  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save.
+- **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
+  call repeated; every call is one whole put, get or delete, so twice is the same as once.
+- **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
+  "Try again" when the browser does not write it: a reload would lose it.
 - **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, device settings in
   localStorage under `lantern-nds:*`, each validated per entry on read.
 - **Saves and game settings are per base pack** (`game-scope.ts`): the imported game (and the dev packs) keep
@@ -483,6 +505,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
   re-talk and heal again.
 - **Galactic HQ haze** is drawn at 40 % of its density for readability, a named non-DS constant.
+- **A step's events** run in `Field_ProcessStep`'s order (`world.ts` `stepEvents`; none in the Underground). A turn in place
+  rolls for a wild Pokémon and reads a sign as a finished step does, but counts none of them. The walking friendship draws
+  from the field stream, so the main stream does not move with it. Poison hurts in the field only where the base names the
+  script that ends it (`NewGame.poisonFainted`). It never takes a Pokémon's last HP: that script cures it, so the whiteout
+  in it is not reached.
+- **One friendship rule** (`core/src/friendship.ts`) serves every event. The DS's bonus on the map where a Pokémon's egg
+  came from is left out: Platinum's eggs come from people, never from a map, so it never applies.
 
 ## Rendering
 
@@ -552,8 +581,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   of text; the waiting arrow takes no width, so a line never re-wraps when it shows.
 - **Render scale:** Auto caps the field's 3D at 2 device px per CSS px on coarse pointers; 2D keeps the
   full ratio.
-- **One WebGL renderer per canvas;** a disposed field frees its scene. Cinematic scene models load on
-  first use, not at each mount.
+- **One WebGL renderer per canvas;** a disposed field frees everything it uploaded but the compiled programs, which the
+  next field draws with (`gpu-memory.rom.spec.ts`). Cinematic scene models load on first use, not at each mount.
 - **The generic HM cut-in is Fly's cut-in without Fly's states** (one `FlyCutIn`, `fly` false: sCutInTaskFuncs closes
   the window after the slide), drawn through the same `FieldView.fly`; its timing (cry on tick 36, done on tick 59)
   is the one the field moves already waited on.
@@ -743,6 +772,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   they act now: a non-Ghost's Curse aims at its user (decomp RANGE_USER), whatever the slot says.
 - **A trapped Pokémon can't be switched out from the command card** (decomp Battler_IsTrapped, read from the sim's trap
   state); the party sheet refuses the pick with the ROM's message. A replacement after a faint is never trapped.
+  RUN is refused the same way, with the reason and no turn lost.
+- **The turn is told in the DS's order, not the sim's** (`controller/ds-order.ts` reorders the log before it plays):
+  a spread move target by target, faints after the move's own lines, one effectiveness line for a multi-hit move, EXP
+  last. It moves lines only, never what they did.
+- **The battle's sounds are one table** (`controller/sounds.ts`), played by the controller beside what they belong to,
+  through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
+  pile them up.
+- **The level-up window waits for a button** (gains, then totals), as on the DS. It is no prompt: replays press A on it
+  by themselves (`until.ts` `tickOn`), so a replay never names a level-up.
+- **Obedience is a rule we add to the sim** (`controller/obedience.ts`), checked as the Pokémon acts, after sleep and
+  paralysis and before the PP is spent. It draws numbers only for a traded Pokémon above the badges' level, so other
+  battles keep theirs.
 
 - **Johto's battles in Platinum's scene** (J1): the music is the HeartGold game's when the enemy class or wild species
   is a HeartGold game's, or (Platinum's species) the zone is (`hgss:SEQ_GS_*`); the eyes-meet music is imported per

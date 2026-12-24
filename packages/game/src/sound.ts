@@ -111,9 +111,9 @@ export class SoundSystem implements AudioHost {
   }
 
   /** Sound_PlayEffect of the engine's own sound (UI and field sounds the game plays itself), by Platinum's number. */
-  playSeBySource(n: number, role?: string): void {
+  playSeBySource(n: number, role?: string, pan = 0): void {
     const seq = this.sequenceBySource(n, role);
-    if (seq) this.playSe(seq);
+    if (seq) this.playSe(seq, pan);
   }
 
   stopSeBySource(n: number): void {
@@ -460,9 +460,12 @@ export class SoundSystem implements AudioHost {
 
   // ------------------------------------------------------------------ sound effects and fanfares
 
-  playSe(seq: Id): void {
+  /** `pan`: Sound_PlayPannedEffect (-128 left to 127 right). */
+  playSe(seq: Id, pan = 0): void {
     const s = this.sequence(seq);
-    this.start(this.handleFor(this.playerOf(seq)), seq, s.frames);
+    const handle = this.handleFor(this.playerOf(seq));
+    this.start(handle, seq, s.frames);
+    if (pan) this.send({ op: 'pan', handle, pan });
   }
 
   stopSe(seq: Id): void {

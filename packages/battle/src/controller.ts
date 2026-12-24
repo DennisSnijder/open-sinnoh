@@ -33,23 +33,26 @@
  * (controller/ai-view.ts) and the target cursor (controller/target-screen.ts).
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
-import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
-import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
-import { canEscape, EXP_PIXELS, gaugeFrame, gaugeTemp, HP_PIXELS, levelUpFriendship, moneyPenalty, prizeMoney } from './formulas.ts';
+import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
+import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
+import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
-import { createTrainerAi, type AiAction, type TrainerAi } from './ai/choose.ts';
+import { createTrainerAi, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
 import type { AiMemory } from './ai/view.ts';
 import { createAiView } from './controller/ai-view.ts';
 import { BALL_FLIGHT, ballInFlight, BROKE_FREE, Catching, type CatchingHost } from './controller/catching.ts';
 import { bare, STATUS_FROM_SIM, type Side, type SimMon, type Team, type Tick } from './controller/host.ts';
+import { obedienceRules, obeyLevel } from './controller/obedience.ts';
+import { foundItem } from './controller/found-items.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
+import { SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
-import { AnimVm, animSupport, commonAnimation, type AnimSound } from './anim/index.ts';
+import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
 import { chooseCutIn, cutInTicks } from './cut-in.ts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 
@@ -57,12 +60,16 @@ import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERCLASS_PKMN_TRAINER_ETHAN', 'TRAINERCLASS_PKMN_TRAINER_LYRA'] };
 /**
  * Ticks a printed message stays before the next (A, B, X, Y or a tap ends it: `waitButtonAB`). Shortened: the
- * battle scripts wait WaitButtonABTime 30 after most messages, 15 or 60 after some, and not at all after
- * "X used Y!"; per-message waits are not ported.
+ * battle scripts wait WaitButtonABTime 30 after most messages, 15 or 60 after some; per-message waits are not
+ * ported, but for "X used Y!", which its animation follows at once.
  */
 const MESSAGE_HOLD = 20;
 /** Ticks a refused move's message stays before the move list comes back (decomp Task_WaitForAlertMessagePrint: 40 frames, no button ends it). */
 const ALERT_HOLD = 40;
+/** Decomp PAYDAY_MAX. */
+const PAY_DAY_MAX = 0xffff;
+/** Decomp TrainerIsGymLeaderE4OrChampion, by either game's class names. */
+const LEADER_CLASS = /^TRAINER_?CLASS_(LEADER|ELITE_FOUR|CHAMPION)(_|$)/;
 const FADE_IN = 8;
 const SLIDE_IN = 24;
 const HEALTHBOX_SLIDE = 160;
@@ -85,12 +92,6 @@ const BATTLE_TYPE_CATCH_TUTORIAL = 1 << 10;
 const FRONTIER_AI = 0b111;
 /** Decomp BATTLE_TYPE_ROAMER: a roaming Pokémon (contracts `WildSpec.roamer`). */
 const BATTLE_TYPE_ROAMER = 1 << 8;
-/** Decomp SEQ_SE_DP_PINPON: the announcer's chime ("You're out of Safari Balls!"). */
-const SE_PINPON = 1521;
-/** Decomp SE_CONFIRM: a press that ends a message's {clear}/{scroll} wait (TextPrinter_Continue). */
-const SE_CONFIRM = 1500;
-/** The sound of a wild Pokémon running off (subscript_enemy_escape's PlaySound 1791). */
-const SE_ESCAPE = 1791;
 /** The catching tutorial's wait before the ball (decomp GetCatchTutorialLowHPInput: 60 frames). */
 const TUTORIAL_WAIT = 30;
 
@@ -104,8 +105,14 @@ const POCKET_BATTLE_ITEMS = 2;
 const BATTLE_USE_ESCAPE = 3;
 /** Battle items' stat stages (ItemPartyParam) → sim boost ids and the stat names' bank keys. */
 const ITEM_STAGES = { attack: 'atk', defense: 'def', spAttack: 'spa', spDefense: 'spd', speed: 'spe', accuracy: 'accuracy' } as const;
+/** The level-up window's stats in order, with their names (`BattleText.stat`). */
+const LEVEL_UP_STATS = [['hp', 'maxhp'], ['attack', 'atk'], ['defense', 'def'], ['spAttack', 'spa'], ['spDefense', 'spd'], ['speed', 'spe']] as const;
 /** decomp MAX_STAT_STAGE above the neutral 6: +6. */
 const MAX_BOOST = 6;
+/** The stat names of the trainer AI's boosts, BATTLE_STAT_ATTACK (1) to BATTLE_STAT_ACCURACY (6). */
+const AI_BOOST_STATS = ['atk', 'def', 'spe', 'spa', 'spd', 'accuracy'] as const;
+/** What a trainer's cure says (decomp subscript_use_status_recovery), by the status's bit in the AI's condition. */
+const FOE_CURE_TEXT = ['PokemonsItemCuredItsParalysis', 'PokemonsItemDefrostedIt', 'PokemonsItemCuredItsBurn', 'PokemonsItemCuredItsPoison', 'PokemonsItemWokeItUp'] as const;
 /** BattleParty_Text_* by core `MedicineMessage`. */
 const MEDICINE_TEXT: Record<string, PartyString> = {
   revived: 'ItemRevivedPokemon',
@@ -125,7 +132,7 @@ const MEDICINE_TEXT: Record<string, PartyString> = {
  * What an AI battler does this turn, decided before the turn runs (the DS's command phase); `target` a battler id.
  * `escape`: a roamer flees (decomp AI_FLAG_ROAMING_POKEMON's Escape, BATTLE_CONTROL_RUN).
  */
-type FoeAction = { kind: 'move'; slot: number; target?: number } | { kind: 'switch'; slot: number } | { kind: 'item'; item: number; category: number } | { kind: 'pass' } | { kind: 'escape' };
+type FoeAction = { kind: 'move'; slot: number; target?: number } | { kind: 'switch'; slot: number } | { kind: 'item'; item: number; category: number; condition: number } | { kind: 'pass' } | { kind: 'escape' };
 
 /**
  * The sim sides: singles and multi one per DS battler (multi: p1 player, p2 enemy, p3 partner, p4 second enemy);
@@ -169,6 +176,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private firstDamageShown = false;
   private initialFieldLog: string[] = [];
   private readonly expAlive = new WeakMap<SimMon, Set<number>>();
+  /** The foes that fainted in the move being told: their experience is due at its end (`payExp`). */
+  private readonly expDue: Side[] = [];
+  /** The player's Pokémon seen to faint in the lines being told. */
+  private readonly fallen = new Set<SimMon>();
+  /** The battlers by speed at the turn's start, the fastest first (decomp monSpeedOrder). */
+  private speedOrder: number[] = [0, 1, 2, 3];
   /** The player's side: the player's party, or the counterpart's starter in the catching tutorial. */
   private readonly own: Team;
   private readonly foe: Team;
@@ -212,6 +225,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private money: number;
   /** battleCtx->prizeMoneyMul: 2 once a battler holding an Amulet Coin has been out. */
   private prizeMul = 1;
+  /** The cries to come, by the ticks left. */
+  private cries: { side: Side; mod: CryMod; left: number }[] = [];
+  /** battleCtx->payDayCount: 5 per level of the player's Pay Day users. */
+  private payDay = 0;
+  /** The level-up window while it is open. */
+  private levelUp: BattleView['levelUp'] | null = null;
+  private buttonWait = false;
   private input: InputFrame = { held: [], pressed: [], touch: null };
   private answer: BattleChoice | null = null;
   outcome: BattleOutcome | null = null;
@@ -417,6 +437,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (isShiny(mon.otId, mon.pid)) mon.pid ^= 0x10000000;
       this.own = { party: [mon], sims: [], active: 0 };
     } else this.own = { party: frontier ? frontier.party : deps.party, sims: [], active: 0 };
+    // Decomp BattleSys_New: facing a Gym Leader, an Elite Four member or a Champion does it, won or lost.
+    if ([this.trainers[1], this.trainers[3]].some((t) => t && LEADER_CLASS.test(bare(t.class)))) for (const mon of this.own.party) updateFriendship(this.dex, mon, 'beatLeader');
     if (frontier) this.battleType |= BATTLE_TYPE.FRONTIER;
     // Battler 2: the AI partner, or in the doubles format the player's second Pokémon out.
     if (this.format === 'doubles') partner = second(this.own);
@@ -447,6 +469,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         onFaint: (fainted: SimMon) => {
           if (fainted.side.n & 1) this.expAlive.set(fainted, new Set(this.own.sims.flatMap((sm, i) => sm && sm.hp > 0 ? [i] : [])));
         },
+        ...(frontier ? {} : obedienceRules({ max: obeyLevel(deps.badges), traded: (sim) => this.traded(sim), rand16: () => this.rng.next16() })),
       },
     });
     if (this.format === 'doubles') {
@@ -585,14 +608,31 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.input = input;
     // An answer already given (the card answers between ticks) waits for the script: a key press for the same
     // prompt in this tick is not a second answer.
-    if (this.prompt && !this.answer) this.navigate(input);
+    if (this.prompt && !this.answer) {
+      const { prompt } = this;
+      const at = 'cursor' in prompt ? prompt.cursor : 0;
+      this.navigate(input);
+      if (this.prompt === prompt && 'cursor' in prompt && prompt.cursor !== at) this.engineSe(SE.confirm);
+    }
     this.script.next();
     this.sendOuts.tick();
+    this.cries = this.cries.filter((c) => {
+      if (c.left-- > 0) return true;
+      this.cry(c.side, c.mod);
+      return false;
+    });
     this.touchedBefore = input.touch !== null;
     this.tick++;
   }
 
   choose(choice: BattleChoice): void {
+    // The bag and the party, screens of their own, press their own buttons.
+    const card = this.prompt && !['bag', 'party', 'pokedex', 'naming'].includes(this.prompt.kind);
+    this.take(choice);
+    if (card) this.engineSe(SE.decide);
+  }
+
+  private take(choice: BattleChoice): void {
     const p = this.prompt;
     if (!p || this.answer) throw new Error(`battle: no prompt waits for ${JSON.stringify(choice)}`);
     const actor = this.actor;
@@ -619,7 +659,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       // Decomp PLAYER_INPUT_FIGHT under Encore: no move list, the encored move goes at once.
       const encored = this.encoreSlot(this.actor);
       if (encored !== null) {
-        this.choose({ kind: 'move', slot: encored });
+        this.take({ kind: 'move', slot: encored });
         return;
       }
       this.prompt = { kind: 'fight', cursor: this.moveCursor.get(this.acting.mon) ?? 0, moves: this.moveViews(this.acting.mon, this.acting), actor: p.actor };
@@ -818,11 +858,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
       anim: this.anim ? this.anim.view() : null,
       ...this.sendOuts.view(),
+      ...(this.levelUp ? { levelUp: this.levelUp } : {}),
     };
   }
 
   prompting(): boolean {
     return this.prompt !== null;
+  }
+
+  waitsForButton(): boolean {
+    return this.buttonWait;
   }
 
   onScreen(): ReturnType<Battle['onScreen']> {
@@ -984,8 +1029,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;
     }
-    // Task_SetEncounter / Task_SetGiratinaEncounter: a shiny wild Pokémon sparkles once it is in place.
-    if (!this.trainer) yield* this.shinySparkle(foes);
+    // Task_SetEncounter / Task_SetGiratinaEncounter: a wild Pokémon cries once it is in place, and a shiny one sparkles.
+    if (!this.trainer) {
+      for (const f of foes) this.cryIn(f);
+      yield* this.shinySparkle(foes);
+    }
     if (this.twoTrainers) {
       // Decomp LoadEncounterMessage / LoadLeadMonMessage for two enemy trainers (TAG or 2vs2): "You are challenged
       // by {Tr1} and {Tr2}!", then both leads with one message.
@@ -1019,7 +1067,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     } else {
       yield* this.slideHealthboxes(foes, -1);
       // Two wild Pokémon (74): "A wild X and Y appeared!".
-      yield* this.say(foes.length === 2 ? this.text.get('AWildPokemonAndPokemonAppeared', [foes[0]!.view.name, foes[1]!.view.name]) : this.text.get('AWildPokemonAppeared', [this.enemy.view.name]));
+      const appeared = this.setup.giratina ? 'TheDistortionWorldsPokemonAppeared' : this.setup.honeyTree ? 'AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney' : foes.length === 2 ? 'AWildPokemonAndPokemonAppeared' : 'AWildPokemonAppeared';
+      yield* this.say(this.text.get(appeared, foes.map((f) => f.view.name)));
     }
     this.foeHpAtSwitch = this.enemy.mon.hp;
     if (this.format === 'multi') {
@@ -1101,6 +1150,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.printStep();
       yield;
     }
+    for (const side of sides) this.cryIn(side);
     yield* this.shinySparkle(sides);
   }
 
@@ -1152,7 +1202,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield;
     }
     for (const side of sides) side.view.flash = false;
-    while (throwers.some((t) => t.dx > -160) || this.sendOuts.sealsPlaying(sides)) {
+    while (this.sendOuts.sealsPlaying(sides)) {
+      slideOff();
+      this.printStep();
+      yield;
+    }
+    for (const side of sides) this.cryIn(side);
+    while (throwers.some((t) => t.dx > -160)) {
       slideOff();
       this.printStep();
       yield;
@@ -1187,6 +1243,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     } else yield* this.say(message);
     this.answer = null;
     this.prompt = prompt;
+    if (prompt.kind === 'command') this.engineSe(SE.cardIn);
     while (!this.answer) yield;
     const answer = this.answer;
     this.answer = null;
@@ -1207,6 +1264,30 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   private trapped(): boolean {
     return !!this.activeSim(this.teams[this.actor]!).trapped;
+  }
+
+  /**
+   * Decomp Battler_IsTrappedMsg: why the acting battler can't run from a wild battle, or null. Unlike a switch, Shed
+   * Shell does not help; a Smoke Ball and Run Away do.
+   */
+  private runRefusal(): string | null {
+    const side = this.acting;
+    const sim = this.activeSim(this.teams[side.id]!);
+    if (this.dex.holdEffect(side.mon.heldItem).holdEffect === 'FLEE' || sim.hasAbility('runaway')) return null;
+    const holds = (b: Side, ability: string) => {
+      const other = this.activeSim(this.teams[b.id]!);
+      return b !== side && other.hp > 0 && other.hasAbility(ability);
+    };
+    const trapper =
+      // Shadow Tag of any other battler, the ally's too; the others only from across the field.
+      (!sim.hasAbility('shadowtag') && this.battlers.find((b) => holds(b, 'shadowtag'))) ||
+      (sim.isGrounded() && this.foes().find((b) => holds(b, 'arenatrap'))) ||
+      (sim.hasType('Steel') && this.foes().find((b) => holds(b, 'magnetpull')));
+    if (trapper) {
+      const ability = this.protocol.abilityName(this.activeSim(this.teams[trapper.id]!).getAbility().name);
+      return this.text.get('PokemonPreventsEscapeWithAbility', [trapper.view.name, ability], this.who(trapper));
+    }
+    return sim.volatiles['trapped'] || sim.volatiles['partiallytrapped'] || sim.volatiles['ingrain'] ? this.text.get('CantEscape2') : null;
   }
 
   /** A move the move list refused (`choose`): its slot and message, until `command` shows it. */
@@ -1240,8 +1321,18 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return null;
   }
 
+  /** The message of a refused command: 40 ticks once printed, no button skips them (decomp Task_WaitForAlertMessagePrint). */
+  private *alert(message: string): Tick {
+    this.startMessage(message);
+    while (!this.printer!.done) {
+      this.printStep();
+      yield;
+    }
+    for (let t = 0; t < ALERT_HOLD; t++) yield;
+  }
+
   /**
-   * After the move list refused a move (`refused`): its message (40 ticks once printed), then the move list again
+   * After the move list refused a move (`refused`): its message (`alert`), then the move list again
    * on that move (decomp COMMAND_SELECTION_ALERT_MESSAGE_WAIT, back to MOVE_SELECT_INIT). The next answer, or null
    * when B went back to the commands.
    */
@@ -1249,12 +1340,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     while (this.refused) {
       const { slot, message } = this.refused;
       this.refused = null;
-      this.startMessage(message);
-      while (!this.printer!.done) {
-        this.printStep();
-        yield;
-      }
-      for (let t = 0; t < ALERT_HOLD; t++) yield;
+      yield* this.alert(message);
       this.answer = null;
       this.prompt = { kind: 'fight', cursor: slot, moves: this.moveViews(this.acting.mon, this.acting), actor: this.actor };
       // B (the keys, the card's back button) opens the command prompt instead.
@@ -1270,8 +1356,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /**
    * The command card for the acting battler; BAG and POKéMON open their sheet, whose pick is the turn's choice
-   * (cancel: back to the card). Run in a trainer battle is refused at once and the card comes back (decomp: no turn
-   * passes). In a double the player commands alone, CANCEL may go back to the first battler (`cancel`).
+   * (cancel: back to the card). Run in a trainer battle, or of a trapped Pokémon, is refused at once and the card
+   * comes back (decomp: no turn passes). In a double the player commands alone, CANCEL may go back to the first battler (`cancel`).
    */
   private *command(canRewind = false): Generator<void, BattleChoice, void> {
     this.canRewind = canRewind;
@@ -1285,8 +1371,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         if (answer.kind === 'answer' && answer.yes) return choice;
         continue;
       }
-      if (choice.kind === 'run' && this.trainer) {
-        yield* this.say(this.text.get('NoTheresNoRunningFromATrainerBattle'));
+      if (choice.kind === 'run') {
+        const refusal = this.trainer ? this.text.get('NoTheresNoRunningFromATrainerBattle') : this.runRefusal();
+        if (refusal === null) return choice;
+        yield* this.alert(refusal);
         continue;
       }
       if (choice.kind !== 'bag' && choice.kind !== 'party') return choice;
@@ -1312,6 +1400,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return escaped;
   }
 
+  /** The player gets away (decomp subscript_escape). */
+  private *runAway(): Tick {
+    const { mon, view } = this.player;
+    this.engineSe(SE.escape, this.player);
+    if (mon.ability && bare(mon.ability) === 'ABILITY_RUN_AWAY') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, this.protocol.abilityName('Run Away')]));
+    else if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]));
+    else yield* this.say(this.text.get('GotAwaySafely'));
+    this.outcome = 'fled';
+  }
+
   /** The player's one command (singles, and battler 0 beside an AI partner) and the turn it starts. */
   private *turn(choice: BattleChoice): Tick {
     const own = (a: FoeAction, foes = this.aiActions()) => {
@@ -1324,8 +1422,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     if (choice.kind === 'run') {
       if (this.escapes()) {
-        yield* this.say(this.text.get('GotAwaySafely'));
-        this.outcome = 'fled';
+        yield* this.runAway();
         return;
       }
       yield* this.say(this.text.get('CantEscape'));
@@ -1466,7 +1563,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (this.outcome) return;
     if (flees) {
       // subscript_enemy_escape.
-      this.engineSe(SE_ESCAPE);
+      this.engineSe(SE.escape, foe);
       yield* this.say(this.text.get('TheWildPokemonFled', [foe.view.name]));
       this.outcome = 'enemy-fled';
     } else yield* this.say(this.text.get('PokemonIsWatchingCarefully', [foe.view.name]));
@@ -1474,8 +1571,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /** The pack's Safari Ball (decomp ITEM_SAFARI_BALL: the ball the Safari command throws). */
   private safariBallItem(): Item {
-    const ns = newGameRecord(this.deps.registries).id.split(':')[0]!;
-    return this.item(`${ns}:ITEM_SAFARI_BALL` as Id);
+    return this.packItem('ITEM_SAFARI_BALL');
+  }
+
+  /** The game pack's own item of that name. */
+  private packItem(name: string): Item {
+    return this.item(`${newGameRecord(this.deps.registries).id.split(':')[0]!}:${name}` as Id);
   }
 
   /**
@@ -1497,7 +1598,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     yield* this.say(this.text.get(BROKE_FREE[shakes]!));
     if (s.balls > 0) return;
-    this.engineSe(SE_PINPON);
+    this.engineSe(SE.chime);
     yield* this.say(this.text.get('YoureOutOfSafariBallsGameOver'));
     this.outcome = 'fled';
   }
@@ -1522,6 +1623,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const player = this.deps.player.name;
     yield* this.say(this.text.get(what === 'bait' ? 'PlayerThrewSomeBaitAtThePokemon' : 'PlayerThrewMudAtThePokemon', [player, foe.view.name]));
     // ThrowPokeball BTLSCR_THROW_SAFARI_BAIT / _ROCK: the trainer throws, the bait or mud flies to the Pokémon.
+    this.engineSe(SE.throw);
     const item = this.safariBallItem().id;
     for (let t = 1; t <= BALL_FLIGHT; t++) {
       if (this.playerTrainer) this.playerTrainer.throwTick = t - 1;
@@ -1566,7 +1668,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const ai = { battler, ai: trainer.ai };
     // The first battle skips the command AI (decomp Task_TrainerShowMoveSelectMenu: TrainerAI_Main alone).
     const decision = this.setup.kind === 'first' ? this.ai!.chooseMove(view, ai, this.aiRng) : this.ai!.chooseAction(view, ai, this.aiRng);
-    return this.toFoeAction(decision.action, battler);
+    const { action } = decision;
+    if (action.kind === 'escape' || action.kind === 'safari') throw new Error(`battle: the trainer AI chose ${action.kind} in a trainer battle`);
+    return action;
   }
 
   /** Decomp BattleSystem_RandomOpponent: one draw between the opponents' second and first battler, the other if it is down. */
@@ -1575,27 +1679,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const r = this.rng.next16() & 1;
     const standing = (b: number) => this.activeSim(this.teams[b]!).hp > 0;
     return standing(opponents[r]!) ? opponents[r]! : opponents[r ^ 1]!;
-  }
-
-  private toFoeAction(a: AiAction, battler: number): FoeAction {
-    switch (a.kind) {
-      case 'move': {
-        // The AI scores a move it cannot use at 0 but may still pick it on a tie (decomp TrainerAI_Init); the sim
-        // refuses it, so the first move it takes goes instead (logged: the DS's own handling is not ported).
-        const moves = this.activeSim(this.teams[battler]!).moveSlots;
-        if (!moves[a.slot]?.disabled) return { kind: 'move', slot: a.slot, target: a.target };
-        const usable = moves.findIndex((m) => !m.disabled && m.pp > 0);
-        this.deps.log.stub('battle:ai-unusable-move', 'the trainer AI picked a move the battle refuses; its first usable move goes instead');
-        return { kind: 'move', slot: Math.max(0, usable), target: a.target };
-      }
-      case 'switch':
-        return { kind: 'switch', slot: a.slot };
-      case 'item':
-        return { kind: 'item', item: a.item, category: a.category };
-      case 'escape':
-      case 'safari':
-        throw new Error(`battle: the trainer AI chose ${a.kind} in a trainer battle`);
-    }
   }
 
   /** The AI's draws come from the battle's stream (BattleSystem_RandNext), as 16-bit values. */
@@ -1623,7 +1706,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * sim side (doubles: its two positions' joined).
    */
   private *simTurn(actions: (FoeAction | null)[]): Tick {
-    for (const [b, a] of actions.entries()) if (a?.kind === 'item') yield* this.foeItem(this.battlers[b]!, a.item, a.category);
+    for (const [b, a] of actions.entries()) if (a?.kind === 'item') yield* this.foeItem(this.battlers[b]!, a.item, a.category, a.condition);
     const passed: SimMon[] = [];
     const bySide = new Map<SimSide, string[]>();
     for (const [b, a] of actions.entries()) {
@@ -1640,6 +1723,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const side = this.simSideOf(b);
       bySide.set(side, [...(bySide.get(side) ?? []), choice]);
     }
+    const speed = (b: number) => this.activeSim(this.teams[b]!).getActionSpeed();
+    this.speedOrder = this.battlers.map((b) => b.id).sort((a, b) => speed(b) - speed(a));
     for (const [side, choices] of bySide) this.sim.choose(side, choices.join(', '));
     for (const p of passed) this.removePass(p);
     // decomp PRE_MOVE_ACTION_STATE_SPEED_RNG.
@@ -1728,6 +1813,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.speedRand = [0, 1, 2, 3].map(() => this.speedRng.next16());
   }
 
+  /** One of the player's own Pokémon with another original trainer (decomp BattleSystem_TrainerIsOT). */
+  private traded(sim: SimMon): boolean {
+    const mon = this.own.party[this.own.sims.indexOf(sim)];
+    const me = this.deps.player;
+    return !!mon && (mon.otId !== me.trainerId || mon.otName !== me.name || mon.otGender !== me.gender);
+  }
+
   /** The pass move (no action), or a roamer's escape (`roamerEscape`), as one more move slot for this turn. */
   private addPass(sim: SimMon, escape = false): void {
     const pass = { move: escape ? 'OpenSinnoh Escape' : 'OpenSinnoh Pass', id: escape ? ESCAPE_MOVE : PASS_MOVE, pp: 1, maxpp: 1, target: 'self', disabled: false, disabledSource: '', used: false };
@@ -1787,25 +1879,55 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * A trainer item (decomp subscript_use_potion and friends): "{class} {name} used one X!", then its effect
    * on the active Pokémon. The AI already took the item from its list.
    */
-  private *foeItem(user: Side, itemNumber: number, category: number): Tick {
+  private *foeItem(user: Side, itemNumber: number, category: number, condition: number): Tick {
     const item = bySharedSource(this.deps.registries.items, itemNumber);
     if (!item) throw new Error(`battle: the trainer AI used item ${itemNumber}, which no pack has`);
-    yield* this.say(this.text.get('TrUsedOneItem', [...this.trainerVars(this.trainers[user.id]!), item.name]));
     const sim = this.activeSim(this.teams[user.id]!);
-    if (category === ITEM_AI_CATEGORY.FULL_RESTORE) {
+    const cure = () => {
       sim.setStatus('');
       user.view.status = 'none';
+    };
+    if (category === ITEM_AI_CATEGORY.FULL_RESTORE) {
+      cure();
+      sim.removeVolatile('confusion');
     }
-    if (category === ITEM_AI_CATEGORY.FULL_RESTORE || category === ITEM_AI_CATEGORY.RECOVER_HP) {
-      // Decomp BattleSystem_UseBagItem: 255 restores everything; otherwise the item's points, up to the max.
-      const restore = item.partyUse?.hp ?? 0;
-      const amount = category === ITEM_AI_CATEGORY.FULL_RESTORE || restore === 255 ? sim.maxhp : restore;
-      sim.hp = Math.min(sim.maxhp, sim.hp + amount);
-      yield* this.gauge(user, sim.hp);
-    } else if (category === ITEM_AI_CATEGORY.RECOVER_STATUS) {
-      sim.cureStatus(true);
-      user.view.status = 'none';
-    } else this.deps.log.stub(`battle:trainer-item:${category}`, `trainer item ${item.id}: only HP and status items have an effect yet`);
+    this.engineSe(SE.item, user);
+    yield* this.say(this.text.get('TrUsedOneItem', [...this.trainerVars(this.trainers[user.id]!), item.name]));
+    const told = (name: string, ...more: string[]) => this.say(this.text.get(name, [user.view.name, item.name, ...more], this.who(user)));
+    switch (category) {
+      case ITEM_AI_CATEGORY.FULL_RESTORE:
+      case ITEM_AI_CATEGORY.RECOVER_HP: {
+        // Decomp BattleSystem_UseBagItem: 255 restores everything; otherwise the item's points, up to the max.
+        const restore = item.partyUse?.hp ?? 0;
+        const amount = category === ITEM_AI_CATEGORY.FULL_RESTORE || restore === 255 ? sim.maxhp : restore;
+        sim.hp = Math.min(sim.maxhp, sim.hp + amount);
+        yield* this.gauge(user, sim.hp);
+        break;
+      }
+      case ITEM_AI_CATEGORY.RECOVER_STATUS: {
+        // The bits of what it cured: confusion, then the statuses in FOE_CURE_TEXT's order.
+        const confusion = condition & 1;
+        const status = condition >> 1;
+        if (item.partyUse!.flags.includes('healConfusion')) sim.removeVolatile('confusion');
+        if (status) cure();
+        yield* told(confusion ? (status ? 'PokemonNormalizedItsStatusUsingItsItem' : 'PokemonsItemSnappedItOutOfConfusion') : FOE_CURE_TEXT[31 - Math.clz32(status & -status)]!);
+        break;
+      }
+      case ITEM_AI_CATEGORY.STAT_BOOSTER:
+        for (const [k, id] of Object.entries(ITEM_STAGES)) if (item.partyUse!.stages[k as keyof typeof ITEM_STAGES] && sim.boosts[id] < MAX_BOOST) sim.boosts[id]++;
+        // Said at the maximum too.
+        yield* told('TheItemRaisedPokemonsStat', this.text.stat(AI_BOOST_STATS[condition - 1]!));
+        break;
+      case ITEM_AI_CATEGORY.GUARD_SPEC:
+        sim.side.addSideCondition('mist', sim);
+        this.logPos = this.sim.log.length;
+        yield* this.say(this.text.get('TheFoesTeamBecameShroudedInMist'));
+        break;
+      default:
+        // ITEM_AI_CATEGORY_MAX: a healing item was picked and the list went on to one it cannot use (no trainer of the
+        // ROM has such a list; the DS runs whatever script number was left over).
+        this.deps.log.stub(`battle:trainer-item:${category}`, `trainer item ${item.id}: the AI had no use for it`);
+    }
   }
 
   /** Plays the sim log written since the last call, in DS order, then answers the sim's requests for replacements. */
@@ -1813,6 +1935,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const lines = [...this.initialFieldLog.splice(0), ...this.sim.log.slice(this.logPos)].map((l) => l.split('|'));
     this.logPos = this.sim.log.length;
     this.levelHp.clear();
+    this.fallen.clear();
     yield* this.protocol.play(lines);
     if (this.outcome) return;
     // The sim asks for replacements once a battler fainted, each from its own owner's party (multi: one sim side
@@ -1824,11 +1947,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         : [1, 3, 2, 0].filter((b) => b < this.battlers.length).map((b) => [SIM_SIDES[b]!, [b]]);
     for (const [side, bs] of groups) {
       if (this.sim[side]!.requestState !== 'switch') continue;
-      const flagged = (b: number) => !!(this.sim[side]!.active[this.simPos(b)] as SimMon | undefined)?.switchFlag;
+      const flag = (b: number) => (this.sim[side]!.active[this.simPos(b)] as SimMon | undefined)?.switchFlag;
+      const flagged = (b: number) => !!flag(b);
+      for (const b of bs) {
+        const by = flag(b);
+        if (typeof by === 'string' && this.battlers[b]!.view.visible) yield* this.leave(this.battlers[b]!, by);
+      }
       const picks: string[] = [];
       if (this.isPlayer(bs[0]!) && this.format !== 'doubles') {
         // The player picks the replacement for a fainted Pokémon ("Use next Pokémon?", the party).
-        const slot = yield* this.replacement();
+        const slot = yield* this.replacement(!this.activeSim(this.teams[0]!).hp);
         if (slot === null) return;
         picks.push(`switch ${this.simIndex(0, slot)}`);
       } else if (this.isPlayer(bs[0]!)) {
@@ -1870,7 +1998,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           const slot = this.ai!.chooseSwitchIn(this.aiView(), b, this.aiRng);
           const next = team.sims[slot];
           if (!next || next.hp <= 0 || next.isActive || picked.includes(next)) throw new Error(`battle: the trainer AI sent out battler ${b}'s party slot ${slot}, which cannot come in`);
-          if (b === 1 && this.sim.p1.requestState !== 'switch') yield* this.shiftOffer(team.party[slot]!);
+          if (b === 1 && !this.activeSim(team).hp && this.sim.p1.requestState !== 'switch') yield* this.shiftOffer(team.party[slot]!);
           this.memory.switchedSlot[b] = slot;
           picked.push(next);
           picks.push(`switch ${this.simIndex(b, slot)}`);
@@ -1945,10 +2073,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.anim = null;
   }
 
-  /** One of the battle's own sounds, by Platinum's sequence number (BattleDeps.sound `engineSe`, else `se`). */
-  engineSe(n: number): void {
+  /** One of the battle's own sounds, by Platinum's sequence number (BattleDeps.sound `engineSe`, else `se`), from a battler's side. */
+  engineSe(n: number, side?: Side): void {
     const s = this.deps.sound;
-    if (s?.engineSe) s.engineSe(n);
+    if (s?.engineSe) s.engineSe(n, side ? this.pan(side) : 0);
     else s?.se?.(n);
   }
 
@@ -1970,7 +2098,32 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
+  private pan(side: Side): number {
+    return side.id & 1 ? SOUND_PAN : -SOUND_PAN;
+  }
+
+  /** A battler's cry as it is now (decomp PlayCryWithParams), from its own side. */
+  private cry(side: Side, mod: CryMod): void {
+    const { species, form } = side.view.look ?? side.mon;
+    this.deps.sound?.cry?.(species, form, mod, this.pan(side), 127);
+  }
+
+  /**
+   * A Pokémon that came in cries, its picture's `cryDelay` ticks later (decomp Species_PlayDelayedCry), worse for wear
+   * at half its HP or with a condition (Battler_CryModulation).
+   */
+  cryIn(side: Side): void {
+    const pictures = this.deps.registries.pokemonSprites.get(side.mon.species);
+    const delay = (side.id & 1 ? pictures?.front : pictures?.back)?.cryDelay ?? 0;
+    const { hp, maxHp, status } = side.view;
+    this.cries.push({ side, mod: status !== 'none' || barColor(gaugeCells(maxHp, hp, HP_PIXELS / 8).pixels) !== 'green' ? 'pinch' : 'normal', left: delay });
+  }
+
+  /** decomp Task_PlayFaintingSequence: the cry to its end, the fall's sound, then the picture sinks. */
   *faint(side: Side): Tick {
+    this.cry(side, 'faint');
+    while (this.deps.sound?.cryPlaying?.()) yield;
+    this.engineSe(SE.faint, side);
     for (let k = 8; k <= 80; k += 8) {
       side.view.dy = k;
       side.view.clip = k;
@@ -1979,11 +2132,34 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     side.view.visible = false;
     side.view.healthbox.visible = false;
     yield* this.say(this.text.get('PokemonFainted', [side.view.name], this.who(side)));
-    // Decomp: exp per defeated foe, from that foe's participants (the player's party only, never the partner's).
     if (side.id & 1) {
       this.defeated++;
-      yield* this.grantExp(side);
+      this.expDue.push(side);
+    } else {
+      this.fallen.add(this.activeSim(this.teams[side.id]!));
+      if (this.isPlayer(side.id)) {
+        // Decomp BattleScript_UpdateFriendship: worse against a foe 30 levels above (a double's higher one).
+        const above = Math.max(...this.foes().map((f) => f.view.level)) - side.view.level;
+        updateFriendship(this.dex, side.mon, above >= 30 ? 'faintFarBelow' : 'faint');
+      }
     }
+  }
+
+  /** Decomp subscript_pay_day: the player's side only (an AI partner's too). */
+  payDayUsed(user: Side): void {
+    if (!(user.id & 1)) this.payDay += 5 * user.view.level;
+  }
+
+  /**
+   * The experience of the foes that fainted, once the move is over (decomp MoveEnd, AnyExpPayout: by battler): from each
+   * foe's participants (the player's party only, never the partner's). Whoever fell to recoil meanwhile gets none.
+   */
+  *payExp(): Tick {
+    for (const side of this.expDue.splice(0).sort((a, b) => a.id - b.id)) yield* this.grantExp(side);
+  }
+
+  speedRank(battler: number): number {
+    return this.speedOrder.indexOf(battler);
   }
 
   /** The player's Pokémon `index` came in: it takes part against every foe out now (decomp the exp masks). */
@@ -2028,9 +2204,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (ours && side.view.visible) yield* this.recall(side);
     if (!ours && side.view.visible) {
       // The AI switched by choice: "{class} {name} withdrew X!" before the next one comes.
-      yield* this.say(this.text.get('TrWithdrewPokemon', [...this.trainerVars(this.trainers[b]!), side.view.name]));
-      side.view.visible = false;
-      side.view.healthbox.visible = false;
+      yield* this.print(this.text.get('TrWithdrewPokemon', [...this.trainerVars(this.trainers[b]!), side.view.name]));
+      yield* this.intoBall(side);
     }
     team.active = index;
     Object.assign(side, this.side(team.party[index]!, b));
@@ -2087,8 +2262,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
     // A frontier battle's enemy party comes back too (the Arcade's SWAP_MONS keeps its Pokémon's held items from it).
     if (this.frontier) this.foe.sims.forEach((s, i) => s && this.pullSim(this.foe, i));
-    const fought = [...this.participants[defeated.id]!].filter((i) => alive.has(i));
-    const holders = party.map((_, i) => i).filter((i) => alive.has(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
+    const standing = (i: number) => alive.has(i) && !this.fallen.has(this.own.sims[i]!);
+    const fought = [...this.participants[defeated.id]!].filter(standing);
+    const holders = party.map((_, i) => i).filter((i) => standing(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
     if (!fought.length) return;
     // Decomp SEQ_GET_EXP_START: the wild victory music once the foe has fainted (exp follows a faint); with two
     // wild Pokémon, once both have.
@@ -2106,6 +2282,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const name = this.nameOf(mon);
       yield* this.say(this.text.get(outsider ? 'PokemonGainedABoostedExpPoints' : 'PokemonGainedExpPoints', [name, String(exp)]));
       const before = { level: mon.level, maxHp: mon.stats.hp };
+      let stats = mon.stats;
       const levels = addExp(this.dex, mon, exp);
       if (levels.length) this.levelled.add(i);
       // The sim ran the whole turn: the HP pulled is the turn's end. The rest of the turn's lines show HP without the
@@ -2120,10 +2297,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         if (onScreen) yield* this.expGauge(onScreen, level, up ? table[up.level]! : mon.exp, table);
         if (!up) break;
         level = up.level;
-        mon.friendship = levelUpFriendship(mon.friendship, bare(mon.ball) === 'ITEM_LUXURY_BALL', this.dex.holdEffect(mon.heldItem).holdEffect === 'FRIENDSHIP_UP');
+        updateFriendship(this.dex, mon, 'levelUp');
+        const old = stats;
+        stats = calcStats(this.dex.form(mon.species, mon.form).baseStats, level, mon.ivs, mon.evs, this.dex.nature(mon.pid));
         if (onScreen) {
+          this.engineSe(SE.levelUp);
           // Decomp: curHP += the new max HP − the old, from the HP shown now (the sim's is the end of the turn's).
-          const stats = calcStats(this.dex.form(mon.species, mon.form).baseStats, level, mon.ivs, mon.evs, this.dex.nature(mon.pid));
           onScreen.view.level = level;
           const hp = onScreen.view.hp ? onScreen.view.hp + stats.hp - onScreen.view.maxHp : 0;
           onScreen.view.maxHp = stats.hp;
@@ -2132,7 +2311,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           onScreen.view.exp = { into: 0, span: (table[level + 1] ?? table[level]!) - table[level]! };
           onScreen.expTemp = 0;
         }
-        yield* this.say(this.text.get('PokemonGrewToLevel', [name, String(level)]));
+        if (onScreen) yield* this.animate(commonAnimation(this.deps.registries, 'level_up'), 'level_up', onScreen, onScreen);
+        yield* this.print(this.text.get('PokemonGrewToLevel', [name, String(level)]));
+        yield* this.levelUpWindow(mon, level, old, stats, onScreen === null);
         for (const learned of up.moves) {
           const move = this.move(learned.move);
           if (learned.result === 'learned') yield* this.say(this.text.get('PokemonLearnedMove', [name, move.name]));
@@ -2143,6 +2324,26 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
+  /** The window with what a level-up gave, then the new totals, each until a button (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*). */
+  private *levelUpWindow(mon: Pokemon, level: number, old: Stats, now: Stats, benched: boolean): Tick {
+    const gender = { male: 'PokemonMaleLevel', female: 'PokemonFemaleLevel', none: 'PokemonGenderlessLevel' } as const;
+    const shown = benched ? { species: mon.species, form: mon.form, text: this.text.get(gender[monGender(this.dex, mon) ?? 'none'], [this.nameOf(mon), String(level)]) } : null;
+    const values = [
+      (s: keyof Stats) => this.text.get('PlusStatIncrease', [String(now[s] - old[s])]),
+      (s: keyof Stats) => this.text.get('StatValue', [String(now[s])]),
+    ];
+    for (const value of values) {
+      this.levelUp = { stats: LEVEL_UP_STATS.map(([stat, name]) => ({ name: this.text.stat(name), value: value(stat) })), mon: shown };
+      // The tick it opens on is no wait yet: a replay's A is up for a tick between its two presses.
+      yield;
+      this.buttonWait = true;
+      while (!this.buttonPressed()) yield;
+      this.buttonWait = false;
+      this.engineSe(SE.confirm);
+    }
+    this.levelUp = null;
+  }
+
   private *expGauge(shown: Side, level: number, toExp: number, table: number[]): Tick {
     const base = table[level]!;
     const span = (table[level + 1] ?? base) - base;
@@ -2150,12 +2351,17 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const view = shown.view;
     const to = Math.min(span, toExp - base);
     const from = view.exp!.into;
-    while (view.exp!.into !== to) {
+    // Its sound plays while it fills, 8 ticks at least (decomp Task_UpdateExpGauge).
+    this.engineSe(SE.exp);
+    let ticks = 0;
+    for (; view.exp!.into !== to; ticks++) {
       const r = gaugeFrame(span, from, to, EXP_PIXELS, shown.expTemp);
       shown.expTemp = r.temp;
       view.exp = { into: r.shown, span };
       yield;
     }
+    for (; ticks < 8; ticks++) yield;
+    this.deps.sound?.stopEngineSe?.(SE.exp);
   }
 
   /**
@@ -2201,6 +2407,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   private *end(): Tick {
     const player = this.deps.player.name;
+    if (this.outcome === 'won' || this.outcome === 'caught' || this.outcome === 'fled') this.naturalCure();
     if (this.frontier) {
       yield* this.frontierEnd();
       return;
@@ -2243,7 +2450,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       }
       this.money = Math.min(MONEY_MAX, this.money + prize);
       yield* this.say(this.text.get('PlayerGotMoneyForWinning', [player, String(prize)]));
-    } else if (this.outcome === 'lost') {
+    }
+    if (this.outcome === 'won') yield* this.spoils();
+    else if (this.outcome === 'lost') {
       yield* this.say(this.text.get('PlayerIsOutOfUsablePokemon', [player]));
       const penalty = moneyPenalty(this.own.party.map((m) => m.level), this.deps.badges, this.money);
       this.money -= penalty;
@@ -2251,6 +2460,28 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.say(this.text.get('BlackedOutDotDotDot'));
       yield* this.say(this.text.get('PlayerBlackedOut', [player]));
     }
+  }
+
+  /** Decomp TryRestoreStatusOnSwitch: a Pokémon with Natural Cure still out when the battle is over leaves it healthy. */
+  private naturalCure(): void {
+    for (const sim of this.own.sims) if (sim?.isActive && sim.hp > 0 && sim.ability === 'naturalcure') sim.status = '' as never;
+  }
+
+  /** Decomp GenerateEndOfBattleItem and AddPayDayMoney, after a win (not in the Frontier): what Pickup and Honey Gather found, silently, then Pay Day's coins. */
+  private *spoils(): Tick {
+    this.own.party.forEach((mon, i) => {
+      const sim = this.own.sims[i];
+      if (sim) this.pullSim(this.own, i);
+      if (mon.isEgg || mon.heldItem) return;
+      const found = foundItem(mon.ability && bare(mon.ability), mon.level, () => this.rng.next16());
+      if (!found) return;
+      mon.heldItem = this.packItem(found).id;
+      if (sim) sim.item = toID(this.data.item(mon.heldItem));
+    });
+    const coins = Math.min(PAY_DAY_MAX, this.payDay * this.prizeMul);
+    if (!coins) return;
+    this.money = Math.min(MONEY_MAX, this.money + coins);
+    yield* this.say(this.text.get('PlayerPickedUpMoney', [this.deps.player.name, String(coins)]));
   }
 
   /** Decomp PrintForfeitMessage: "{player} forfeited the match." and the battle ends lost. */
@@ -2339,14 +2570,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * Decomp subscript_replace_fainted: in a wild battle "Use next Pokémon?" (NO tries to run: away, or "Can't
    * escape!" and the party), then the party, which cannot be cancelled. Null when the player got away.
    */
-  private *replacement(): Generator<void, number | null, void> {
-    if (isWildKind(this.setup.kind)) {
+  private *replacement(fainted: boolean): Generator<void, number | null, void> {
+    if (fainted && isWildKind(this.setup.kind)) {
       const answer = yield* this.ask({ kind: 'next', cursor: 0 }, this.text.get('UseNextPokemonYesNo'));
       if (answer.kind === 'switch') return answer.slot;
       if (answer.kind === 'run') {
         if (this.escapes()) {
-          yield* this.say(this.text.get('GotAwaySafely'));
-          this.outcome = 'fled';
+          yield* this.runAway();
           return null;
         }
         yield* this.say(this.text.get('CantEscape'));
@@ -2428,19 +2658,46 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const hpTemp = this.foeHpAtSwitch;
     const percent = hpTemp ? Math.floor(((hpTemp - this.enemy.view.hp) * 100) / hpTemp) : 0;
     const name = this.doubles ? 'PokemonComeBack' : percent === 0 ? 'PokemonSwitchOutComeBack' : percent < 25 ? 'PokemonComeBack' : percent < 50 ? 'PokemonGoodComeBack' : percent < 75 ? 'PokemonOKComeBack' : 'PokemonEnoughGetBack';
-    this.startMessage(this.text.get(name, [side.view.name]));
-    const view = side.view;
+    yield* this.print(this.text.get(name, [side.view.name]));
+    yield* this.intoBall(side);
+  }
+
+  /** A Pokémon goes back into its ball (decomp Task_ReturnPokemon), then its healthbox slides out. */
+  private *intoBall(side: Side): Tick {
+    const { view } = side;
+    this.engineSe(SE.ballOpen, side);
     view.flash = true;
     for (let t = 7; t >= 0; t--) {
       view.scale = t / 8;
-      this.printStep();
       yield;
     }
-    view.visible = false;
     view.flash = false;
     view.scale = 1;
+    yield* this.gone(side);
+  }
+
+  /**
+   * A Pokémon leaves by its own move, before the next one is chosen: U-turn tells it and plays the animation's way
+   * back (decomp subscript_attack_then_switch_out), Baton Pass has played its own (subscript_baton_pass).
+   */
+  private *leave(side: Side, by: string): Tick {
+    if (by === 'uturn') {
+      const trainer = this.isPlayer(side.id) ? this.deps.player.name : this.trainerName(this.trainers[side.id]!);
+      yield* this.say(this.text.get('PokemonWentBackToTrainer', [side.view.name, trainer], this.who(side)));
+      yield* this.moveShow('U-turn', side, this.battlers[side.id ^ 1]!, 1);
+    }
+    yield* this.gone(side);
+  }
+
+  /** The place is empty: the healthbox slides out. */
+  private *gone({ id, view }: Side): Tick {
+    view.visible = false;
+    const out = id & 1 ? -1 : 1;
+    while (Math.abs(view.healthbox.dx) < HEALTHBOX_SLIDE) {
+      view.healthbox.dx += out * HEALTHBOX_STEP;
+      yield;
+    }
     view.healthbox.visible = false;
-    yield* this.finishMessage();
   }
 
   /** Decomp LoadSendOutMessage: in singles by the foe's HP ×1000 (a fainted foe counts as full), in doubles always "Go!". */
@@ -2522,10 +2779,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       return;
     }
     if (!removeItem(this.bag, id, 1)) throw new Error(`battle: no ${rec.name} in the bag`);
-    if (rec.battlePocket & POCKET_BALLS) yield* this.catching.throwBall(rec);
-    else if (rec.battleUse === BATTLE_USE_ESCAPE) {
+    if (rec.battlePocket & POCKET_BALLS) {
+      this.ballsThrown++;
+      yield* this.catching.throwBall(rec);
+    } else if (rec.battleUse === BATTLE_USE_ESCAPE) {
       // Decomp subscript_escape_item.
       yield* this.say(this.text.get('UsedTheItem', [rec.name]));
+      this.engineSe(SE.escape, this.player);
       yield* this.say(this.text.get('GotAwaySafely'));
       this.outcome = 'fled';
     } else if (rec.battlePocket & POCKET_BATTLE_ITEMS) yield* this.battleItem(rec);
@@ -2568,7 +2828,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (effect.pp[i] !== undefined) m.pp = effect.pp[i]!;
     });
     const shown = this.playerBattlers().map((b) => this.battlers[b]!).find((x) => this.teams[x.id]!.active === slot);
-    if (shown) {
+    if (!shown || !(effect.hp !== shown.view.hp || effect.status !== shown.view.status)) this.engineSe(SE.item, shown);
+    else {
+      yield* this.usedItem(rec, shown);
+      yield* this.animate(commonAnimation(this.deps.registries, 'restore_hp'), 'restore_hp', shown, shown);
       shown.view.status = effect.status;
       yield* this.gauge(shown, effect.hp);
     }
@@ -2594,12 +2857,28 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     Object.assign(this.teams[b]!, { active: -1, empty });
   }
 
+  /** "Used the X!" for a Pokémon in battle, then the item's animation, or its sound with the battle scene off (decomp Task_TrainerShowBagMenu). */
+  private *usedItem(rec: Item, on: Side, animated = true): Tick {
+    yield* this.say(this.text.get('UsedTheItem', [rec.name]));
+    if (this.deps.options?.scene === false) this.engineSe(SE.item, on);
+    else if (animated) yield* this.animate(commonAnimation(this.deps.registries, 'bag_item_use'), 'bag_item_use', on, on);
+  }
+
+  /** A move's animation by itself, on its user. */
+  private moveShow(name: string, on: Side, target = on, effectChance = 0): Tick {
+    const { id } = this.data.packMove(name);
+    return this.animate(moveAnimation(this.deps.registries, id), id, on, target, effectChance);
+  }
+
   /** X items, Guard Spec. and Dire Hit on the active Pokémon (decomp BattleSystem_UseBagItem; Gen 4: +1 stage). */
   private *battleItem(rec: Item): Tick {
     const use = rec.partyUse!;
     const sim = this.simMon(this.active);
     const name = this.acting.view.name;
-    yield* this.say(this.text.get('UsedTheItem', [rec.name]));
+    yield* this.usedItem(rec, this.acting, !use.flags.includes('guardSpec'));
+    if (use.flags.includes('guardSpec')) yield* this.moveShow('Mist', this.acting);
+    else if (use.stages.crit) yield* this.moveShow('Focus Energy', this.acting);
+    else yield* this.animate(commonAnimation(this.deps.registries, 'stat_boost'), 'stat_boost', this.acting, this.acting);
     for (const [k, v] of Object.entries(use.stages)) {
       if (!v || !(k in ITEM_STAGES)) continue;
       const id = ITEM_STAGES[k as keyof typeof ITEM_STAGES];
@@ -2650,8 +2929,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       touchPressed: this.touchPressed(),
       touchHeld: this.input.touch !== null,
     };
-    // SE_CONFIRM for each press that ends a {clear}/{scroll} wait early; the auto-scroll's own end is silent.
-    for (let i = 0; i < 2; i++) if (p.subStep(input)) this.engineSe(SE_CONFIRM);
+    // A sound for each press that ends a {clear}/{scroll} wait early; the auto-scroll's own end is silent.
+    for (let i = 0; i < 2; i++) if (p.subStep(input)) this.engineSe(SE.confirm);
     // The view's `done`: the text so far is all printed (the printer finished, or waits at a {clear}/{scroll}).
     this.message = { text: p.text(), done: p.done || p.waiting };
   }
@@ -2666,8 +2945,20 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.printStep();
       yield;
     }
-    // The wait after a message: a shortened WaitButtonABTime (see MESSAGE_HOLD).
-    yield* this.waitButtonAB(MESSAGE_HOLD);
+    yield* this.hold();
+  }
+
+  /** The wait after a message: a shortened WaitButtonABTime (see MESSAGE_HOLD). */
+  hold(): Tick {
+    return this.waitButtonAB(MESSAGE_HOLD);
+  }
+
+  *print(message: string): Tick {
+    this.startMessage(message);
+    while (!this.printer!.done) {
+      this.printStep();
+      yield;
+    }
   }
 
   /**
@@ -2675,11 +2966,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * the touch screen ends it, read from its first tick on (the caller has yielded since the message ended).
    */
   private *waitButtonAB(frames: number): Tick {
-    for (let t = 0; t < frames; t++) {
-      const p = this.input.pressed;
-      if (p.includes('a') || p.includes('b') || p.includes('x') || p.includes('y') || this.touchPressed()) break;
-      yield;
-    }
+    for (let t = 0; t < frames && !this.buttonPressed(); t++) yield;
+  }
+
+  private buttonPressed(): boolean {
+    const p = this.input.pressed;
+    return p.includes('a') || p.includes('b') || p.includes('x') || p.includes('y') || this.touchPressed();
   }
 
   /** Prints the message and holds it. */
@@ -2772,6 +3064,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (p.kind === 'fight') {
       const n = p.moves.length;
       if (press('b')) {
+        this.engineSe(SE.decide);
         this.prompt = this.commandPrompt();
         return;
       }

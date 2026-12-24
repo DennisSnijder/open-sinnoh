@@ -10,13 +10,13 @@ import { dexOf, type Battle, type BattleChoice, type BattleDeps, type BattleKind
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { PRNG } from '@pkmn/sim';
 import { createBattle, moneyPenalty, prizeMoney, simData } from '../index.ts';
+import { idle } from './idle.ts';
 
 const root = join(import.meta.dirname, '../../../../packs/fixture');
 const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
 const registries = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
 const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
-const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 
 function mon(species: string, level: number, o: { moves?: string[]; item?: string; otId?: number } = {}): Pokemon {
   return createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: o.otId ?? 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), heldItem: o.item ? f(o.item) : null, ...(o.moves ? { moves: o.moves.map(f) } : {}) });
@@ -37,7 +37,7 @@ function play(b: Battle, slot = 0, max = 30000): { messages: string[]; views: Ba
     if (v.prompt?.kind === 'command') b.choose({ kind: 'move', slot });
     else if (v.prompt?.kind === 'learn') b.choose({ kind: 'keep' });
     else if (v.prompt?.kind === 'learn-ask') b.choose({ kind: 'answer', yes: v.prompt.ask === 'give-up' });
-    b.step(IDLE);
+    b.step(idle(b));
     const after = b.view();
     views.push(after);
     if (after.message?.done && after.message.text !== last) messages.push((last = after.message.text));
@@ -68,12 +68,12 @@ describe('trainer battles (fixture pack)', () => {
 
   it('a trainer battle refuses Run and gives the prompt back', () => {
     const b = battle('trainer', [mon('SPECIES_MOSSLET', 12)], 3, { trainers: [f('TRAINER_CAMPER')] });
-    while (!b.view().prompt) b.step(IDLE);
+    while (!b.view().prompt) b.step(idle(b));
     b.choose({ kind: 'run' });
-    b.step(IDLE);
+    b.step(idle(b));
     const texts = new Set<string>();
     while (!b.view().prompt) {
-      b.step(IDLE);
+      b.step(idle(b));
       if (b.view().message?.done) texts.add(b.view().message!.text);
     }
     expect([...texts]).toEqual(['You cannot slip away\nfrom a match!', 'What should Mosslet try?']);
@@ -83,12 +83,12 @@ describe('trainer battles (fixture pack)', () => {
   it('a ball in a trainer battle is blocked ("Don’t be a thief!"), stays in the bag, and the turn passes', () => {
     const balls = { balls: [{ item: f('ITEM_CAPTURE_ORB'), count: 3 }] };
     const b = battle('trainer', [mon('SPECIES_MOSSLET', 12)], 3, { trainers: [f('TRAINER_CAMPER')] }, 3000, balls);
-    while (!b.view().prompt) b.step(IDLE);
+    while (!b.view().prompt) b.step(idle(b));
     b.choose({ kind: 'item', item: f('ITEM_CAPTURE_ORB') });
-    b.step(IDLE);
+    b.step(idle(b));
     const texts: string[] = [];
     while (!b.view().prompt) {
-      b.step(IDLE);
+      b.step(idle(b));
       const m = b.view().message;
       if (m?.done && texts[texts.length - 1] !== m.text) texts.push(m.text);
     }
@@ -102,7 +102,7 @@ describe('trainer battles (fixture pack)', () => {
     const b = battle('first', [mon('SPECIES_DRIPLING', 5)], 2, { trainers: [f('TRAINER_RIVAL_FIRST')] });
     const intro = new Set<string>();
     while (!b.view().prompt) {
-      b.step(IDLE);
+      b.step(idle(b));
       if (b.view().message?.done) intro.add(b.view().message!.text);
     }
     expect([...intro].slice(0, 2)).toEqual(['Rival Bo\nwants a match!', 'Rival Bo\ncalls on Emberkit!']);
@@ -218,7 +218,7 @@ describe('in-battle trainer lines and the shift question (fixture pack)', () => 
       else if (p?.kind === 'learn') b.choose({ kind: 'keep' });
       else if (p?.kind === 'learn-ask') b.choose({ kind: 'answer', yes: p.ask === 'give-up' });
       else if (p?.kind === 'shift') b.choose(shift);
-      b.step(IDLE);
+      b.step(idle(b));
       const m = b.view().message;
       if (m?.done && m.text !== last) messages.push((last = m.text));
     }
@@ -253,7 +253,7 @@ describe('in-battle trainer lines and the shift question (fixture pack)', () => 
     const b = ace(team());
     for (let i = 0; i < 40000 && b.view().prompt?.kind !== 'shift'; i++) {
       if (b.view().prompt?.kind === 'command') b.choose({ kind: 'move', slot: 0 });
-      b.step(IDLE);
+      b.step(idle(b));
     }
     expect(b.view().prompt).toMatchObject({ kind: 'shift', cursor: 0 });
     const press = (button: InputFrame['pressed'][number]) => b.step({ held: [button], pressed: [button], touch: null });

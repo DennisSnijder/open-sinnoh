@@ -79,7 +79,7 @@ import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
-import { fieldItemCheck, useFieldItem, useRegisteredItem } from './field-items.ts';
+import { fieldItemCheck, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
 import { canonicalState, checkSave, cloneState, encounterSeed, type PackChange } from './save.ts';
@@ -166,9 +166,17 @@ export interface GameOptions {
 export interface GameDevice {
   options(): DeviceOptions;
   setOption(key: keyof DeviceOptions, value: number): void;
-  /** Writes a save made from the start menu; throws a player-facing Error when it cannot. */
-  persist(save: SaveEnvelope): void;
+  /** Writes a save the game made and checked (`checkSave`); throws a player-facing Error when it cannot. */
+  persist(save: SaveEnvelope, from: SaveFrom): void;
+  /**
+   * A save failed its check and is not written, so the last one stays: reports `error` and returns the player's words.
+   * The SAVE screen (`menu`) shows them; for the others the device does.
+   */
+  saveRefused(error: Error, from: SaveFrom): string;
 }
+
+/** What made a save: the start menu's SAVE, a script (`try_save_game`, after its question), or the game clear (unasked). */
+export type SaveFrom = 'menu' | 'script' | 'clear';
 
 /** Device options in memory (the contract defaults, or these), saves validated only (headless runs). */
 export function memoryDevice(set: Partial<DeviceOptions> = {}): GameDevice {
@@ -177,6 +185,7 @@ export function memoryDevice(set: Partial<DeviceOptions> = {}): GameDevice {
     options: () => options,
     setOption: (key, value) => void (options[key] = value),
     persist: () => {},
+    saveRefused: (error) => error.message,
   };
 }
 
@@ -325,7 +334,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
   const fieldRng = new Prng(fieldSeed(seed));
   const dailyRandom = newDailyRandom(fieldRng.next());
   return {
-    schemaVersion: 25,
+    schemaVersion: 26,
     packs: order.map(({ id, version }) => ({ id, version })),
     names: { ...(options?.names ?? record.names) },
     gender: options?.gender ?? record.gender,
@@ -363,6 +372,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
     registeredItem: null,
     wallpapersUnlocked: 0,
     repel: 0,
+    poisonSteps: 0,
     records: { score: 0, hallOfFame: null, timesLinked: 0, linkBattleWins: 0, linkBattleLosses: 0, linkTrades: 0, counts: {} },
     signature: null,
     options: savedOptions(DEFAULT_DEVICE_OPTIONS),
@@ -397,6 +407,35 @@ export function addPlaySecond(p: GameState['playTime']): void {
   p.hours++;
 }
 
+/**
+ * A part of the game that may come in a chunk of its own (`from`), loaded once however often it is asked for. A failed
+ * load is forgotten when the next one starts, so a dropped connection costs nothing once it is back.
+ */
+function lazyPart<T>(name: string, given: T | undefined, from: (() => Promise<T>) | undefined) {
+  let part: T | null = given === undefined ? null : given;
+  let loading: Promise<void> | null = null;
+  let error: Error | null = null;
+  return {
+    load(): Promise<void> {
+      if (part || !from) return Promise.resolve();
+      error = null;
+      return (loading ??= from().then(
+        (p) => void (part = p),
+        (e: unknown) => {
+          error = e instanceof Error ? e : new Error(String(e));
+          loading = null;
+          throw error;
+        },
+      ));
+    },
+    /** The part, or null while it loads. Throws when the load failed (a stale build after a deploy): never a frozen game. */
+    get(): T | null {
+      if (error) throw new Error(`${name} failed to load: ${error.message}`, { cause: error });
+      return part;
+    },
+  };
+}
+
 export function createGame(options: GameOptions): Game {
   const { registries, labels, loaded } = loadGamePacks(options.packs);
   const records = [...registries.newGame.values()];
@@ -418,26 +457,9 @@ export function createGame(options: GameOptions): Game {
   let scripts!: ScriptRunner;
   let battles: BattleLogEntry[] = [];
   let textSpeed: TextSpeedOption = options.textSpeed ?? 1;
-  let engine: CreateBattle | null = options.createBattle ?? null;
-  let loading: Promise<void> | null = null;
-  let contestAnimation: CreateContestMoveAnimation | null = options.createContestAnimation ?? null;
-  let contestLoading: Promise<void> | null = null;
-  let contestLoadError: Error | null = null;
-  /** The contests' move animations, loaded with the battle engine's chunk when the game loads it lazily. */
-  const loadContestAnimation = (): Promise<void> => {
-    if (contestAnimation || !options.loadContestAnimation) return Promise.resolve();
-    contestLoading ??= options.loadContestAnimation().then(
-      (create) => {
-        contestAnimation = create;
-      },
-      (e: unknown) => {
-        contestLoadError = e instanceof Error ? e : new Error(String(e));
-        contestLoading = null;
-        throw contestLoadError;
-      },
-    );
-    return contestLoading;
-  };
+  const engine = lazyPart('battle engine', options.createBattle, options.loadBattle ?? (() => Promise.reject(new Error('this game has none (GameOptions.createBattle or loadBattle)'))));
+  /** The contests' move animations (null without either option: acts have none), in the battle engine's chunk when the game loads it lazily. */
+  const contestAnimation = options.createContestAnimation || options.loadContestAnimation ? lazyPart('contest animations', options.createContestAnimation, options.loadContestAnimation) : null;
   /** The battle started by `FieldHost.startBattle`: its setup and seed, and the engine's battle once created. */
   let battle: { setup: BattleSetup; seed: number; run: Battle | null; redHp: { flag: number; delay: number } } | null = null;
   let lastResult: BattleResult | null = null;
@@ -449,23 +471,6 @@ export function createGame(options: GameOptions): Game {
    */
   /** The blackout after a lost battle: the warp, the black screen (`screen`: its ticks, fading out once A/B), the recover script. */
   let blackOut: { phase: 'pending' | 'screen' | 'warping'; label: Id; text: string; t: number; out: boolean } | null = null;
-  let loadError: Error | null = null;
-  const loadEngine = (): Promise<void> => {
-    if (engine) return Promise.resolve();
-    if (!options.loadBattle) return Promise.reject(new Error('this game has no battle engine (GameOptions.createBattle or loadBattle)'));
-    loading ??= options.loadBattle().then(
-      (create) => {
-        engine = create;
-      },
-      (e: unknown) => {
-        // Fail loudly at the next battle tick (a stale build after a deploy cannot fetch its chunk), not a frozen battle.
-        loadError = e instanceof Error ? e : new Error(String(e));
-        loading = null;
-        throw loadError;
-      },
-    );
-    return loading;
-  };
   const device = options.device ?? memoryDevice();
   /**
    * The open menu app; `script` when a script op waits on it, `evolution` for the evolution scene after a
@@ -475,14 +480,20 @@ export function createGame(options: GameOptions): Game {
   let app: { model: AppModel; name: string; script: boolean; evolution?: true; underground?: true; journalRoll?: JournalDate } | null = null;
   /** The game clear (clear-game.ts): its phase and whether its credits may be skipped. Not saved (it ends in a reset). */
   let clear: (ClearPhase & { skippable: boolean }) | null = null;
-  /** The save the clear wrote (kept across the reset for CONTINUE); also the Battle Tower's save before its reset. */
+  /** The save the clear wrote (kept across the reset for CONTINUE; null when it failed its check); also the Battle Tower's save before its reset. */
   let clearSave: SaveEnvelope | null = null;
   /** A save exists for this game (loaded from one, or written since): `check_save_type`'s answer. */
   let hasSave = false;
   /** The last save written (the one CONTINUE loads after a script's reset, BT_FUNC_RESET_SYSTEM). */
   let lastSave: SaveEnvelope | null = null;
-  const persist = (env: SaveEnvelope) => {
-    device.persist(env);
+  /** Writes the game's save. One that would not load again is refused (it throws the player's words), and the save in the slot stays. */
+  const persist = (env: SaveEnvelope, from: SaveFrom) => {
+    try {
+      checkSave(env, registries, loaded.order, labels);
+    } catch (e) {
+      throw new Error(device.saveRefused(e as Error, from), { cause: e });
+    }
+    device.persist(env, from);
     hasSave = true;
     lastSave = env;
   };
@@ -579,7 +590,7 @@ export function createGame(options: GameOptions): Game {
       exists: () => hasSave,
       write: () => {
         try {
-          persist(envelope());
+          persist(envelope(), 'script');
           return true;
         } catch (e) {
           log.stub('save:script-save-failed', `the in-script save failed: ${(e as Error).message}`);
@@ -599,7 +610,8 @@ export function createGame(options: GameOptions): Game {
       if (setup.kind === 'wild' && wildBattles === 'flee') {
         log.stub('battle:wild-flee', 'replay "wild flee": the wild Pokémon is met and the player flees without a battle');
         battleLog({ kind: 'wild', trainers: [], species: setup.wild.map((w) => w.species), result: 'fled' });
-        lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, defeated: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [] };
+        const roamer = setup.wild[0]!.roamer;
+        lastResult = { outcome: 'fled', turns: 0, ballsThrown: 0, defeated: 0, party: state.party, money: state.money, bag: state.bag, caught: null, seen: [], levelled: [], ...(roamer && { roamer: { hp: roamer.hp, status: roamer.status } }) };
         return;
       }
       // Decomp: a wild Pokémon is seen when the battle starts.
@@ -607,7 +619,8 @@ export function createGame(options: GameOptions): Game {
       battle = { setup, seed: rng(), run: null, redHp: { flag: 0, delay: 0 } };
       // EncEffects_BGM: the battle BGM starts with the encounter effect; the field BGM pauses. A static encounter's own music wins.
       sound.playBattleBgm(setup.music ?? musicSequence(battleBgm(setup, registries, state.player.zone)));
-      if (!engine) loadEngine().catch(() => {});
+      // A load that fails shows at the next battle tick.
+      engine.load().catch(() => {});
     };
     const worldDeps = { audio: sound, mapLoaded: (zone: Id, loads: number) => { sound.playForZone(zone); heard = { zone, loads }; }, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1 };
     world = options.createWorld(worldDeps);
@@ -676,8 +689,17 @@ export function createGame(options: GameOptions): Game {
   };
 
   const fieldIdle = () => !scripts.running() && world.idle() && !blackOut;
-  /** No save during a battle or with an app open (both live outside the state), nor while Y is held for the item wheel. */
-  const canSave = () => fieldIdle() && !app && !battle && yHeld === null && !talk.active();
+  /** Why the game cannot be saved now, or null: a battle, an app, a talk and the held Y (the item wheel) live outside the state. */
+  const saveBlock = (): string | null => {
+    if (battle) return 'during a battle';
+    if (scripts.running()) return 'while a script is running';
+    if (!fieldIdle()) return 'while the world is busy (step, warp, fade, movement or a blackout)';
+    if (app) return 'while a menu is open';
+    if (talk.active()) return 'while a Pokémon is talked to';
+    if (yHeld !== null) return 'while Y is held';
+    return null;
+  };
+  const canSave = () => saveBlock() === null;
   const envelope = (): SaveEnvelope => ({ format: 'lantern-nds-save', version: 1, savedAt: now(), state: canonicalState(state) });
   /** A script or one of its boxes owns the screen: the start menu is unavailable (not just mid-step). */
   const scriptBusy = () => {
@@ -723,16 +745,9 @@ export function createGame(options: GameOptions): Game {
   };
   /** A field item used from the bag: its use runs once the app has closed (decomp FieldSystem_StartFieldMap, then the use). */
   let pendingFieldItem: Id | null = null;
-  /** FieldSystem_HandleDailyEvents: the daily values and flags (core `dailyEvents`), then Party_UpdatePokerusStatus. */
-  const onDaily = (days: number) => {
-    if (hasFieldSystems(registries)) dailyEvents(registries, state, days, villaDaily(registries, state));
-    elapsePokerus(state.party, days);
-    tvDaily(state);
-    // Underground_HandleDailyEvents: buried spheres grow, the seed moves on, new spots are due.
-    if (state.underground) undergroundDaily(state.underground, days);
-  };
+  const onDaily = (days: number) => daysPassed(registries, state, days);
   const onMinutes = (minutes: number) => timedEvents(registries, state, minutes, clock());
-  const fieldItems = () => ({ registries, state, world, scripts, sound, log, ns: record.id.slice(0, record.id.indexOf(':')), openApp: (request: { app: 'poffin-case' } | { app: 'journal' } | { app: 'town-map' }) => openApp(request, false) });
+  const fieldItems = () => ({ registries, state, world, scripts, sound, log, ns: record.id.slice(0, record.id.indexOf(':')), openApp: (request: Parameters<FieldItemDeps['openApp']>[0]) => openApp(request, false) });
   // Follower talk (OpenSinnoh, with the HGSS add-on's data): the field's own task while it runs.
   const talk = followerTalk({ registries, state: () => state, world: () => world, scripts: () => scripts, sound, rng, ns: record.id.slice(0, record.id.indexOf(':')), on: () => device.options().followerTalk === 0 });
   const repel = repelPrompt({ registries, state: () => state, scripts: () => scripts, ns: record.id.slice(0, record.id.indexOf(':')), on: () => device.options().repelPrompt === 0 });
@@ -772,7 +787,7 @@ export function createGame(options: GameOptions): Game {
       else if (isSavedOption(key)) state.options[key] = value;
     },
     // The start menu opens only on an idle field, so its SAVE needs no further check (the app is not saved).
-    save: () => persist(envelope()),
+    save: () => persist(envelope(), 'menu'),
     get sound() {
       return sound;
     },
@@ -793,15 +808,18 @@ export function createGame(options: GameOptions): Game {
     undergroundAhead: () => world.undergroundAhead(),
     undergroundMiningRand: () => world.undergroundMiningRand(),
     undergroundDecoration: (view) => world.undergroundDecoration(view),
+    shopCamera: (x) => world.shakeCamera(x),
     undergroundTrapShadow: (size) => world.undergroundTrapShadow(size),
     undergroundPlace: () => world.undergroundPlace(),
     spiritombVendors: () => device.options().spiritombVendors === 0,
     get contestAnimation() {
-      return contestAnimation ?? undefined;
+      return contestAnimation?.get() ?? undefined;
     },
   };
   const openApp = (request: Parameters<CreateApp>[0], script: boolean) => {
     if (!options.createApp) throw new Error(`no menu apps in this game (createApp): cannot open ${request.app}`);
+    // The contest waits for its animations' chunk (`step`); a load that failed before is tried again.
+    if (request.app === 'contest') contestAnimation?.load().catch(() => {});
     app = { model: options.createApp(request, { registries, state, log, host }), name: request.app, script };
   };
   /**
@@ -904,12 +922,12 @@ export function createGame(options: GameOptions): Game {
   const battleStep = (frame: InputFrame) => {
     const b = battle!;
     if (!b.run) {
-      if (loadError) throw new Error(`battle engine failed to load: ${loadError.message}`);
-      if (!engine) return false;
+      const create = engine.get();
+      if (!create) return false;
       const free = firstFreeBox(state);
       const ns = record.id.slice(0, record.id.indexOf(':'));
       const bebe = `${ns}:FLAG_MET_BEBE` as Id;
-      b.run = engine(b.setup, {
+      b.run = create(b.setup, {
         // An expansion's level bands (contracts levelRules): its trainers as the bands field them; unchanged without rules.
         registries: registries.levelRules.size ? { ...registries, trainers: levelledTrainers(registries, state.badges) } : registries,
         party: structuredClone(state.party),
@@ -942,7 +960,8 @@ export function createGame(options: GameOptions): Game {
           stopSe: (n) => sound.stopSeNative(n),
           sePlaying: (n) => (n === undefined ? sound.anySePlaying() : sound.sePlayingNative(n)),
           // The battle's own sounds (the controller's chime, confirm, escape and ball), by Platinum's numbers.
-          engineSe: (n) => sound.playSeBySource(n),
+          engineSe: (n, pan) => sound.playSeBySource(n, undefined, pan),
+          stopEngineSe: (n) => sound.stopSeBySource(n),
           cry: (species, form, mod, pan, volume) => sound.playCry(species, form, mod, pan, volume),
           cryPlaying: () => sound.cryPlaying(),
           stopCries: () => sound.stopCries(),
@@ -1044,8 +1063,15 @@ export function createGame(options: GameOptions): Game {
     const act = saveScreenStep(++c.t);
     if (act === 'save') {
       clearGameSave(registries, state, clock());
-      clearSave = envelope();
-      persist(clearSave);
+      const env = envelope();
+      try {
+        persist(env, 'clear');
+        clearSave = env;
+      } catch (e) {
+        // The credits still play; the reset then has no save of the clear (`resetSave` null).
+        clearSave = null;
+        log.stub('clear-game:save-failed', `the clear's save failed: ${(e as Error).message}`);
+      }
     } else if (act === 'se') {
       const se = `${record.id.slice(0, record.id.indexOf(':'))}:SEQ_SE_DP_SAVE` as Id;
       if (registries.sequences.has(se)) sound.playSe(se);
@@ -1122,7 +1148,7 @@ export function createGame(options: GameOptions): Game {
       evolutions = v;
     },
     loadModCode: () => modApps.load(),
-    loadBattleEngine: () => Promise.all([loadEngine(), loadContestAnimation()]).then(() => {}),
+    loadBattleEngine: () => Promise.all([engine.load(), contestAnimation?.load()]).then(() => {}),
     get textSpeed() {
       return textSpeed;
     },
@@ -1194,11 +1220,7 @@ export function createGame(options: GameOptions): Game {
       // An open app takes the frame; the field and the VM wait (the DS runs the app as a field task).
       if (app) {
         // The contest app waits for the move animations' chunk (like a battle for its engine): nothing moves meanwhile.
-        if (app.name === 'contest' && !contestAnimation && options.loadContestAnimation) {
-          if (contestLoadError) throw new Error(`contest animations failed to load: ${contestLoadError.message}`);
-          loadContestAnimation().catch(() => {});
-          return;
-        }
+        if (app.name === 'contest' && contestAnimation && !contestAnimation.get()) return;
         const result = app.model.step(frame);
         if (result) {
           const { script, evolution, underground, journalRoll } = app;
@@ -1323,10 +1345,8 @@ export function createGame(options: GameOptions): Game {
     }),
     canSave,
     save() {
-      if (battle) throw new Error('cannot save during a battle');
-      if (scripts.running()) throw new Error('cannot save while a script is running');
-      if (!world.idle() || blackOut) throw new Error('cannot save while the world is busy (step, warp, fade, movement or a blackout)');
-      if (app) throw new Error('cannot save while a menu is open');
+      const block = saveBlock();
+      if (block) throw new Error(`cannot save ${block}`);
       return envelope();
     },
     load(envelope, entry = 'load') {
@@ -1339,17 +1359,8 @@ export function createGame(options: GameOptions): Game {
       formDetectionOfOldSave(registries, next);
       // Decomp GameStartLoadSave_Main: a changed clock starts the penalty and turns Sky Forme Shaymin back to Land.
       if (clockChanged(next.gameTime, clock())) shayminToLand(registries, next.party);
-      updateGameTime(
-        next.gameTime,
-        clock(),
-        log,
-        (days) => {
-          if (hasFieldSystems(registries)) dailyEvents(registries, next, days, villaDaily(registries, next));
-          if (next.underground) undergroundDaily(next.underground, days);
-          tvDaily(next);
-        },
-        (minutes) => timedEvents(registries, next, minutes, clock()),
-      );
+      // The days and minutes the game was closed for.
+      updateGameTime(next.gameTime, clock(), log, (days) => daysPassed(registries, next, days), (minutes) => timedEvents(registries, next, minutes, clock()));
       wire(next);
       world.enter(entry);
       hearZone(watchZone());
@@ -1394,6 +1405,18 @@ export function reloadGame(game: Game, options: GameOptions): Game {
   const next = createGame(options);
   next.load(save);
   return next;
+}
+
+/**
+ * FieldSystem_HandleDailyEvents, the days that passed (at midnight, or while the game was closed): the daily values and
+ * flags (core `dailyEvents`), Party_UpdatePokerusStatus, the TV's day, and Underground_HandleDailyEvents (buried spheres
+ * grow, the seed moves on, new spots are due).
+ */
+function daysPassed(registries: Registries, state: GameState, days: number): void {
+  if (hasFieldSystems(registries)) dailyEvents(registries, state, days, villaDaily(registries, state));
+  elapsePokerus(state.party, days);
+  tvDaily(state);
+  if (state.underground) undergroundDaily(state.underground, days);
 }
 
 /**

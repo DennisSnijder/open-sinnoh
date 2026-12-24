@@ -746,7 +746,7 @@ Camera-flash timings for the field scene (`src/contest.c:127`) depend on rank.
 - Acting presentation: the hearts' gathering spiral (ov17_0224331C) and the panels' two-step blend (ov17_022426E8) are
   approximated in their timing; the heart sound's rising pitch is not played.
 - The camera flash brightness curve is approximated (+4/16 white fading over 6 frames through `FieldView.lightning`).
-- Friendship on a win skips the met-location bonus (the Pokémon model keeps no egg location), as the battle code does.
+- Friendship on a win is core `updateFriendship`. Its egg-location bonus never applies: Platinum's eggs come from people, not maps.
 
 ## 10. What each round lane must do
 

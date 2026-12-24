@@ -27,6 +27,11 @@ export const BATTLE_STRINGS: Record<string, boolean> = {
   GoPokemon: false,
   WhatWillPokemonDo: false,
   GotAwaySafely: false,
+  PlusStatIncrease: false,
+  StatValue: false,
+  PokemonMaleLevel: false,
+  PokemonFemaleLevel: false,
+  PokemonGenderlessLevel: false,
   // A move the move list refuses (decomp BattleSystem_CanUseMove; disabled, taunted and sealed are protocol strings).
   PokemonCantUseTheSameMoveTwiceInARowDueToTheTorment: false,
   PokemonCantUseMoveBecauseOfGravity: true,
@@ -37,6 +42,20 @@ export const BATTLE_STRINGS: Record<string, boolean> = {
   WouldYouLikeToForfeitTheMatchAndQuitNowYesNo: false,
   PlayerForfeitedTheMatch: false,
   CantEscape: false,
+  // RUN of a trapped Pokémon (decomp Battler_IsTrappedMsg).
+  CantEscape2: false,
+  PokemonIgnoredOrders: false,
+  PokemonIgnoredOrdersWhileAsleep: false,
+  PokemonBeganToNap: false,
+  PokemonIsLoafingAround: false,
+  PokemonWontObey: false,
+  PokemonTurnedAway: false,
+  PokemonPretendedNotToNotice: false,
+  PokemonFledUsingItsAbility: false,
+  PokemonFledUsingItsItem: false,
+  TheDistortionWorldsPokemonAppeared: false,
+  AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney: false,
+  PokemonPreventsEscapeWithAbility: true,
   // A roamer's escape.
   TheWildPokemonFled: false,
   PokemonCantEscape: true,
@@ -69,6 +88,7 @@ export const BATTLE_STRINGS: Record<string, boolean> = {
   NoTheresNoRunningFromATrainerBattle: false,
   PlayerDefeatedTr: false,
   PlayerGotMoneyForWinning: false,
+  PlayerPickedUpMoney: false,
   PlayerIsOutOfUsablePokemon: false,
   PlayerPaidOutMoneyToTheWinner: false,
   PlayerDroppedMoneyInPanic: false,
@@ -160,6 +180,7 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'TheFoesMoveRaisedItsTeamsSpecialDefense', 'YourTeamsMoveEffectWoreOff', 'TheFoesMoveEffectWoreOff',
   ],
   sided: [
+    'PokemonEvadesGroundMovesWithAbility', 'PokemonAvoidedTheAttack', 'ForPokemonTheItemWasFlavor',
     'PokemonIsConfused', 'PokemonBecameConfused', 'PokemonBecameConfusedDueToFatigue', 'PokemonSnappedOutOfConfusion', 'PokemonFlinched', 'PokemonIsHitWithRecoil',
     'PokemonHadItsEnergyDrained', 'PokemonsHealthIsSappedByLeechSeed', 'PokemonWasSeeded', 'MoveRestoredPokemonsHP', 'PokemonAbsorbedWithItsRoots', 'PokemonPlantedItsRoots',
     'PokemonSurroundedItselfWithAVeilOfWater', 'PokemonIsBuffetedByTheWeather', 'PokemonIsAfflictedByTheCurse', 'PokemonIsHurtByMove', 'PokemonWasFreedFromMove',
@@ -187,7 +208,7 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'PokemonCantGetItGoingBecauseOfItsAbility', 'PokemonFinallyGotItsActTogether', 'PokemonsAbilityMadeMoveIneffective',
     'PokemonsAbilityBlocksMove', 'PokemonSealedTheOpponentsMoves', 'PokemonCantUseItemsAnymore', 'PokemonCanUseItemsAgain', 'PokemonsMoveWoreOff', 'PokemonWantsTheFoeToBearAGrudge',
     // Healing moves and Rest (decomp subscript_recover_hp, _rest, _dream_eater).
-    'PokemonRegainedHealth', 'PokemonsHPIsFull', 'PokemonWentToSleep', 'PokemonSleptAndBecameHealthy', 'PokemonsDreamWasEaten', 'PokemonWasPreventedFromHealingDueToMove',
+    'PokemonRegainedHealth', 'PokemonsHPIsFull', 'PokemonWentBackToTrainer', 'PokemonWentToSleep', 'PokemonSleptAndBecameHealthy', 'PokemonsDreamWasEaten', 'PokemonWasPreventedFromHealingDueToMove',
     // A status that cannot be given again, or that an ability or an uproar keeps off.
     'PokemonIsAlreadyAsleep', 'PokemonIsAlreadyPoisoned', 'PokemonAlreadyHasABurn', 'PokemonIsAlreadyParalyzed', 'ButTheUproarKeptPokemonAwake', 'ButPokemonCantSleepInAnUproar',
     'PokemonsAbilityPreventsParalysis', 'PokemonsAbilityPreventsPoisoning', 'PokemonsAbilityPreventsBurns', 'PokemonsAbilityPreventsConfusion', 'PokemonsAbilityPreventsRomance',
@@ -260,8 +281,8 @@ export function battleStringNames(): string[] {
   ];
 }
 
-/** Stat names bank order: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def, accuracy, evasiveness. */
-const STAT_INDEX: Record<string, number> = { atk: 1, def: 2, spe: 3, spa: 4, spd: 5, accuracy: 6, evasion: 7 };
+/** Stat names bank order: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def, accuracy, evasiveness, max. HP. */
+const STAT_INDEX: Record<string, number> = { atk: 1, def: 2, spe: 3, spa: 4, spd: 5, accuracy: 6, evasion: 7, maxhp: 8 };
 
 /** Condition names bank order (decomp TEXT_BANK_STATUS_CONDITION_NAMES): sleep, poison, burn, paralysis, frozen, confusion, infatuation. */
 const CONDITION_INDEX: Record<string, number> = { slp: 0, psn: 1, tox: 1, brn: 2, par: 3, frz: 4, confusion: 5, attract: 6 };
@@ -280,6 +301,7 @@ export class BattleText {
     this.bank('TEXT_BANK_MOVES_USED_IN_BATTLE');
     this.bank('TEXT_BANK_POKEMON_STAT_NAMES');
     this.bank('TEXT_BANK_STATUS_CONDITION_NAMES');
+    this.bank('TEXT_BANK_FLAVOR_NAMES');
   }
 
   /** One of the `UNEVEN` messages in the side's wording. */
@@ -333,6 +355,13 @@ export class BattleText {
     const i = CONDITION_INDEX[status];
     const id = i === undefined ? undefined : this.bank('TEXT_BANK_STATUS_CONDITION_NAMES')[i];
     if (!id) throw new Error(`battle: no condition name for ${status}`);
+    return plainText(this.text(id));
+  }
+
+  /** What a disliked berry was ("too spicy"), by its sim name (decomp HOLD_EFFECT_HP_PCT_RESTORE_SPICY … _SOUR). */
+  flavor(berry: string): string {
+    const id = this.bank('TEXT_BANK_FLAVOR_NAMES')[['Figy Berry', 'Wiki Berry', 'Mago Berry', 'Aguav Berry', 'Iapapa Berry'].indexOf(berry)];
+    if (!id) throw new Error(`battle: ${berry} confuses nobody`);
     return plainText(this.text(id));
   }
 }

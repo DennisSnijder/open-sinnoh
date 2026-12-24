@@ -1,5 +1,5 @@
-/** What the player reads when a save file cannot be used (Options › Data › Import save). */
-import { NewerSaveError, NotASaveError, PackMismatchError, SaveError } from '@opensinnoh/game';
+/** What the player reads when a save file cannot be used (Options › Data › Import save) or a save cannot be written. */
+import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, SaveStorageFullError } from '@opensinnoh/game';
 import { S } from './strings/index.ts';
 
 const idOf = (pack: string) => pack.slice(0, pack.lastIndexOf('@'));
@@ -14,6 +14,11 @@ export function whereUsed(uses: readonly string[]): string {
     : u,
   );
   return [...new Set(words)].join(', ');
+}
+
+/** The message for a save the browser did not write (`IndexedDbSaveStore.put` leaves the one before it in its slot). */
+export function saveWriteMessage(e: Error): string {
+  return e instanceof SaveStorageFullError ? S.storage.saveFull : S.storage.saveFailed(e.message);
 }
 
 /** The message for an error `game.load` or `saveFromJson` threw for a save file. Errors that are not about the file are rethrown. */

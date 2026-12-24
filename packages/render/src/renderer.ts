@@ -7,7 +7,7 @@ import type { Id } from '@opensinnoh/core';
 import type { Area, Camera as CameraRecord, FieldRenderer, GameState, MountFieldRenderer, Registries, StubLog, TextureAnimation } from '@opensinnoh/contracts';
 import { MapGrid, TILE, gridOffset, type FieldView, type OpenSinnohWorld, type Vec3 } from '@opensinnoh/world';
 import { Actors, lerp3, type DrawnActor } from './actors.ts';
-import { AssetCache, disposeTree } from './assets.ts';
+import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
 import { Composite } from './composite.ts';
@@ -267,7 +267,10 @@ class Field implements FieldRenderer {
   private updateLift(view: FieldView): void {
     const want = view.platformLift;
     if (this.lift && (!want || this.lift.prop !== want.prop || this.lift.loads !== view.loads)) {
-      if (this.lift.root) this.scene.remove(this.lift.root);
+      if (this.lift.root) {
+        this.scene.remove(this.lift.root);
+        disposeGeometries(this.lift.root);
+      }
       this.lift = null;
     }
     if (!want) return;
@@ -521,7 +524,13 @@ class Field implements FieldRenderer {
       // The Vista Lighthouse binoculars' own camera replaces the zone's while it is up; otherwise the zone's camera
       // regions pick the camera for the player's tile (one record id while one blends: its numbers change each frame).
       this.fieldCamera = view.viewCamera?.camera ?? need(this.reg.cameras, zone.camera, 'camera');
-      const rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads);
+      let rec = view.viewCamera ? this.fieldCamera : this.cameraRegions.camera(zone, this.reg.cameras, this.state.player, this.state.tick + alpha, view.loads);
+      const clip = view.features?.clip;
+      if (clip) {
+        const now = this.cameraRecord;
+        const same = now?.id === rec.id && now.near === clip.near && now.far === clip.far;
+        rec = same ? now : { ...rec, ...clip };
+      }
       if (this.cameraRecord?.id === rec.id && this.cameraRecord !== rec) {
         this.cameraRecord = rec;
         this.camera.near = rec.near;
@@ -637,6 +646,7 @@ class Field implements FieldRenderer {
     this.renderer.clear();
     if (dw) this.dwSky!.draw(this.renderer, dw.sky, this.viewHeight * this.aspect, this.viewHeight);
     else if (this.weather.under()) this.weather.drawUnder(this.renderer);
+    this.composite.wobble((view.wobble ?? 0) / (192 * this.aspect));
     this.composite.draw(this.renderer);
     if (view.storyScene?.kind === 'spear-field') {
       const pass = this.stories.pose(view.storyScene, this.aspect, this.lightTemplate);
@@ -767,6 +777,8 @@ class Field implements FieldRenderer {
     this.composite.dispose();
     this.enhanced?.dispose();
     this.weather.dispose();
+    this.dwSky?.dispose();
+    this.materials.dispose();
     disposeTree(this.scene);
     disposeTree(this.fadeScene);
     this.assets.dispose();

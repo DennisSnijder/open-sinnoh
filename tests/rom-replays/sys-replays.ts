@@ -140,7 +140,11 @@ export interface SysReplay {
 }
 
 export const SYS_REPLAYS: SysReplay[] = [
-  { file: 'sys-rock-smash.replay', wild: [65, 66, 69] },
+  // Every wild battle from a new game on. 65, 66 and 69 before a turn in place rolled for one too (field_control.c
+  // FieldInput_Update sets endMovement after a turn, FieldInput_Process then checks). The extra rolls shift the later
+  // ones: seed 1 meets one other Pokémon on Route 202 and misses the last Geodude in Oreburgh Mine; seeds 2 and 3 have
+  // a few battles added, gone or changed on Routes 202 and 203 (seed 3: in the mine too).
+  { file: 'sys-rock-smash.replay', wild: [64, 65, 68] },
   { file: 'sys-cut.replay' },
   { file: 'sys-strength.replay' },
   { file: 'sys-surf.replay', wild: [0, 1, 1], visual: true },

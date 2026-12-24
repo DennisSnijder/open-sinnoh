@@ -478,6 +478,12 @@ export interface BattleView {
    * an animation's own). Absent when none play.
    */
   sendOut?: AnimParticle[];
+  /**
+   * 0.70.0. The window after "X grew to Lv. N!" (decomp SEQ_GET_EXP_LEVEL_UP_SUMMARY_*), open until a button closes it:
+   * the six stats' names with what each gained, then, after a first button, with its new total. `mon`: a Pokémon that
+   * is not in battle shows its icon, and its name and level (two lines, `{color n}` for the gender's sign), too. Absent otherwise.
+   */
+  levelUp?: { stats: { name: string; value: string }[]; mon: { species: Id; form: number; text: string } | null };
 }
 
 /**
@@ -649,6 +655,8 @@ export interface Battle {
   view(): BattleView;
   /** 0.69.3. What the loop and the replay waits read every tick, without building a view: whether a prompt waits (`BattleView.prompt`)… */
   prompting(): boolean;
+  /** 0.70.0. …whether it waits for A, B, X, Y or a tap (`BattleView.levelUp`: a replay's waits press A)… */
+  waitsForButton(): boolean;
   /** …and the battlers on screen (`BattleView.battlers`, the visible ones): the low-HP beep, the foes the Pokédex has seen. */
   onScreen(): readonly Pick<BattlerView, 'side' | 'species' | 'form' | 'gender' | 'hp' | 'maxHp'>[];
   /** The result once the battle is over and its exit has played; null until then. */
@@ -706,8 +714,11 @@ export interface BattleDeps {
     /**
      * 0.61.0. The battle's own sounds (the controller's confirm, chime, escape and ball opening), by Platinum's sequence
      * numbers (`engineSequence`); `se` takes the base's own numbers, the animations'. Absent: `se` plays them too.
+     * `pan` (0.70.0; decomp Sound_PlayPannedEffect): -117 on the player's side, 117 on the enemy's.
      */
-    engineSe?(seq: number): void;
+    engineSe?(seq: number, pan?: number): void;
+    /** 0.70.0. Stops one of them (the Exp. bar's, which plays while it fills). */
+    stopEngineSe?(seq: number): void;
     stopSe?(seq: number): void;
     /** A sound effect plays: `seq`, or any when undefined. */
     sePlaying?(seq?: number): boolean;

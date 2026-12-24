@@ -288,6 +288,15 @@ describe('createGame', () => {
     expect((refusal as PackMismatchError).uses?.join(' ')).toContain('content:ITEM_APRICORN');
   });
 
+  it('wild flee: a roamer goes back to the field with the HP and status it came with', () => {
+    let battles!: Parameters<CreateWorld>[0]['battles'];
+    const game = createGame(options({ createWorld: (deps) => ((battles = deps.battles), createFakeWorld(deps)) }));
+    game.wildBattles = 'flee';
+    const roamer = { pid: 1, ivs: { hp: 0, attack: 0, defense: 0, speed: 0, spAttack: 0, spDefense: 0 }, hp: 33, status: 'paralysis' as const };
+    battles.start({ kind: 'wild', trainers: [], wild: [{ species: 'fixture:SPECIES_SKYLET' as Id, level: 3, roamer }], background: null, terrain: null, time: 'day' });
+    expect(battles.done()).toMatchObject({ outcome: 'fled', roamer: { hp: 33, status: 'paralysis' } });
+  });
+
   it('hot-reloads edited packs between scripts, keeping the state', () => {
     const game = createGame(options());
     game.state.money = 1234;

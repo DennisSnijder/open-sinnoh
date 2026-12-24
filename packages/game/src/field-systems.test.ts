@@ -12,7 +12,7 @@ function setup() {
   const notices: [Id, string[]][] = [];
   const starts: unknown[] = [];
   const warps: unknown[][] = [];
-  const game = createGame({ packs: [fieldPack()], seed: 1, createWorld: (d) => ({ ...createFakeWorld(d), warp: (...a) => void warps.push(a), switchMovementType: (id, type) => { d.state.objects.find((o) => o.localId === id)!.movementType = type; }, view: () => ({ ...createFakeWorld(d).view(), actors: d.state.objects.map((o) => ({ localId: o.localId, visible: true })) } as never) }), createScriptRunner: (d) => ({ ...createFakeScriptRunner(d), start: (x) => void starts.push(x), notice: (text, slots) => void notices.push([text as Id, slots]) }), now: () => 'fixed', log: new CountingStubLog(() => {}) });
+  const game = createGame({ packs: [fieldPack()], seed: 1, createWorld: (d) => ({ ...createFakeWorld(d), teleport: (...a) => void warps.push(a), switchMovementType: (id, type) => { d.state.objects.find((o) => o.localId === id)!.movementType = type; }, view: () => ({ ...createFakeWorld(d).view(), actors: d.state.objects.map((o) => ({ localId: o.localId, visible: true })) } as never) }), createScriptRunner: (d) => ({ ...createFakeScriptRunner(d), start: (x) => void starts.push(x), notice: (text, slots) => void notices.push([text as Id, slots]) }), now: () => 'fixed', log: new CountingStubLog(() => {}) });
   const d = { registries: game.registries, state: game.state, world: game.world, scripts: game.scripts, ns: 'fixture', sound: {} as never, log: game.log, openApp: () => {} };
   return { game, d, notices, starts: starts as { label: Id; source: string }[], warps, reg: game.registries, s: game.state };
 }
@@ -70,7 +70,7 @@ describe('Escape Rope', () => {
     expect(() => useFieldItem(d, f('ROPE'))).toThrow(/no exit location/);
     s.escapeLocation = { zone: f('TOWN'), x: 12, z: 17, facing: 'up' };
     useFieldItem(d, f('ROPE'));
-    expect(warps).toEqual([[f('TOWN'), 12, 17, 'up']]);
+    expect(warps).toEqual([[null, { zone: f('TOWN'), x: 12, z: 17, facing: 'up' }, 'dig']]);
     expect(s.bag.items!.find((i) => i.item === f('ROPE'))!.count).toBe(1);
   });
 });

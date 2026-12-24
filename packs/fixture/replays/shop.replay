@@ -17,7 +17,7 @@ until app mart
 # BUY: the first item (Capture Orb, 200) costs more than 150
 +1 press a
 +1 release a
-+1 press a
++12 press a
 +1 release a
 +0 assert state money 150
 # the refusal message waits for A; then B goes back to the menu
@@ -26,7 +26,7 @@ until app mart
 +1 press b
 +1 release b
 # SELL (down, A): Lamp Oil ×3 → how many? up to 2, A, YES → +100
-+1 press down
++12 press down
 +1 release down
 +1 press a
 +1 release a
@@ -78,7 +78,7 @@ until app mart
 +1 press up
 +1 release up
 +1 tap menu:0
-+1 tap row:1
++12 tap row:1
 +1 tap qty:+1
 +1 tap ok
 +1 tap yes
@@ -91,7 +91,7 @@ until app mart
 +1 release a
 +1 press b
 +1 release b
-+1 press b
++12 press b
 +1 release b
 +1 press a
 +1 release a

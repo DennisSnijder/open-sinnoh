@@ -8,7 +8,7 @@ until idle
 +1 release a
 until app mart
 +1 tap menu:0
-+1 tap row:1
++12 tap row:1
 +1 tap ok
 +1 tap yes
 +1 assert state money 400
@@ -19,7 +19,7 @@ until app mart
 +1 release a
 +1 press b
 +1 release b
-+1 press b
++12 press b
 +1 release b
 +1 press a
 +1 release a

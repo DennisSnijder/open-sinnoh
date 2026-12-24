@@ -71,6 +71,7 @@ describe('battle auto against a move the battle refuses', () => {
     let inBattle = true;
     const t = {
       prompting: () => true,
+      waitsForButton: () => false,
       battle: () => view('t:QUAGSIRE', undefined, moves),
       registries: () => reg,
       battleChoose(c: BattleChoice) {
@@ -89,6 +90,7 @@ describe('battle auto against a move the battle refuses', () => {
   it('any other refusal still fails loudly', () => {
     const t = {
       prompting: () => true,
+      waitsForButton: () => false,
       battle: () => view('t:QUAGSIRE', undefined, moves),
       registries: () => reg,
       battleChoose: () => {

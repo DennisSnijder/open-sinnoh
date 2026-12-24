@@ -31,9 +31,12 @@ export function fishingRoll(
   return done({ species: slot.species, level: min + rng.below(max - min + 1) });
 }
 
+/** FishingTask_CastRod's frames. */
+const CAST_TICKS = 34;
+
 export class FishingTask {
   phase: 'prepare' | 'cast' | 'wait' | 'bite' | 'missed' | 'reel' | 'message' | 'put-away' | 'done' = 'prepare';
-  private ticks = 34;
+  private ticks = CAST_TICKS;
   private caught = false;
   constructor(
     readonly rod: 0 | 1 | 2,
@@ -42,6 +45,8 @@ export class FishingTask {
     private notice: (name: string) => void,
     /** FishingTask_FishGotAway: its game record and TV segment. */
     private gotAway: () => void,
+    /** The line leaves the rod (FishingTask_CastRod's 10th frame): its sound. */
+    private cast: () => void,
   ) {}
   /** TRUE while task owns input. Messages are driven by the shared script notice, with fresh presses. */
   step(input: InputFrame, messageRunning: boolean): boolean {
@@ -53,7 +58,8 @@ export class FishingTask {
         this.phase = 'cast';
         break;
       case 'cast':
-        if (--this.ticks > 0) break;
+        if (--this.ticks === CAST_TICKS - 10) this.cast();
+        if (this.ticks > 0) break;
         this.phase = 'wait';
         this.ticks = this.roll ? (this.next() % 4 + 1) * 30 : 120;
         // GoFish chains actions returning TRUE in the same tick (SetFishWait -> WaitForFish).

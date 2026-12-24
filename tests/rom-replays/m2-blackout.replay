@@ -7,7 +7,7 @@ from cp2.replay
 # out, and the player is back at the center's counter, where the nurse heals the party (CommonScript_
 # PokecenterBlackOutRecover). Wild battles on the way are fought (wild auto, from the opening).
 +0 press right
-until position 184 827
+until position 184 827 9000
 +0 release right
 +0 press down
 until position 184 843

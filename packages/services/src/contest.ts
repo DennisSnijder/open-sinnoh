@@ -5,7 +5,7 @@
  * `GameState` and `ContestTables`; the VM and the contest app call them. Independent implementation.
  */
 import { baseNs, CONTEST_COMPETITION, CONTEST_ENTRANTS, CONTEST_TYPES, dexOf, markSeen, seenFormOf, tvRibbon, type ContestEntrant, type ContestOpponent, type ContestRawScores, type ContestResult, type ContestSession, type ContestTables, type FashionCase, type GameState, type Registries, pokeBallOf } from '@opensinnoh/contracts';
-import { bySource as coreBySource, createPokemon, MAX_FRIENDSHIP, type ConditionName, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource as coreBySource, createPokemon, updateFriendship, type ConditionName, type Id, type Pokemon } from '@opensinnoh/core';
 import { canFitAccessory } from './fashion.ts';
 import { bySource } from './forms.ts';
 import { addToGameRecord, incrementTrainerScore } from './score.ts';
@@ -22,11 +22,6 @@ const RECORD = { participations: 90, wins: 92, ribbons: 94 } as const;
 const SCORE_WIN_OFFICIAL_CONTEST = 13;
 /** Decomp ITEM_RED_SCARF (260), then BLUE, PINK, GREEN, YELLOW: one per contest type in CONTEST_TYPE order. */
 const FIRST_SCARF = 260;
-/** Decomp sFriendshipChangeTable[FRIENDSHIP_EVENT_CONTEST_WIN] by tier (below 100, below 200, else). */
-const CONTEST_WIN_FRIENDSHIP = [3, 2, 1] as const;
-/** Decomp ITEM_LUXURY_BALL and HOLD_EFFECT_FRIENDSHIP_UP's item (ITEM_SOOTHE_BELL). */
-const ITEM_LUXURY_BALL = 11;
-const ITEM_SOOTHE_BELL = 218;
 
 /**
  * Decomp Contest_CalcFirstTimeVictoryAccessoryReward: the prize per type and rank (ACCESSORY_RED_BARRETTE …
@@ -343,16 +338,6 @@ export function victoryAccessory(session: ContestSession, fc: FashionCase): numb
   return canFitAccessory(fc, accessory, 1) ? accessory : NO_ACCESSORY;
 }
 
-/** Decomp Pokemon_UpdateFriendship(FRIENDSHIP_EVENT_CONTEST_WIN) without the met-location bonus (the model keeps no egg location). */
-function contestWinFriendship(registries: Registries, mon: Pokemon): void {
-  if (mon.isEgg) return;
-  const tier = mon.friendship >= 200 ? 2 : mon.friendship >= 100 ? 1 : 0;
-  let change: number = CONTEST_WIN_FRIENDSHIP[tier]!;
-  if (mon.ball === bySource(registries, 'items', ITEM_LUXURY_BALL)) change++;
-  if (mon.heldItem !== null && mon.heldItem === bySource(registries, 'items', ITEM_SOOTHE_BELL)) change = Math.floor((change * 150) / 100);
-  mon.friendship = Math.min(MAX_FRIENDSHIP, mon.friendship + change);
-}
-
 /**
  * Decomp Contest_EndContest for an official contest (practice ends with nothing): the Master flag on a first Master win,
  * the ribbon (RECORD_RIBBONS_WON when new), the participation and win records and the trainer score, the rivals seen in
@@ -390,7 +375,7 @@ export function endContest(state: GameState, registries: Registries, session: Co
       rank: session.rank,
       dressUp: session.dressUp ?? { accessories: [], monPriority: 0, backdrop: 0 },
     };
-    contestWinFriendship(registries, mon);
+    updateFriendship(dexOf(registries), mon, 'contestWin');
   }
 }
 

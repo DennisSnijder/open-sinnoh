@@ -47,7 +47,7 @@ export function testMon(registries: Registries, species: string, level: number, 
 
 export function newState(): GameState {
   return {
-    schemaVersion: 25,
+    schemaVersion: 26,
     packs: [],
     names: { player: 'Ari', rival: 'Bo' },
     gender: 'male',
@@ -84,6 +84,7 @@ export function newState(): GameState {
     registeredItem: null,
     wallpapersUnlocked: 0,
     repel: 0,
+    poisonSteps: 0,
     records: { score: 0, hallOfFame: null, timesLinked: 0, linkBattleWins: 0, linkBattleLosses: 0, linkTrades: 0, counts: {} },
     berryPatches: [],
     poffins: [],
@@ -254,6 +255,9 @@ export class FakeField implements FieldHost {
   }
   setPlayerAvatar(avatar: 'heal' | 'contest'): void {
     this.calls.push(`setPlayerAvatar ${avatar}`);
+  }
+  savePose(on: boolean): void {
+    this.calls.push(`savePose ${on}`);
   }
   setPlayerState(s: GameState['playerState']): void {
     this.calls.push(`setPlayerState ${s}`);

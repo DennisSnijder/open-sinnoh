@@ -199,6 +199,7 @@ uniform float uFogAlpha;
 uniform bool uLinearFog;
 uniform vec4 uFogPlanes;
 uniform float uFogShift;
+uniform float uWobble;
 
 int fieldId(vec4 field) { return int(field.r * 63.0 + 0.5); }
 
@@ -232,8 +233,10 @@ vec3 fogged(vec3 color, vec4 field, float depth) {
 }
 
 void main() {
-  vec4 field = texture(tField, vUv);
-  float depth = texture(tDepth, vUv).r;
+  // The poison's wobble (FieldView.wobble): every other band of 10 DS lines goes the other way.
+  vec2 at = vec2(vUv.x + (mod(floor((1.0 - vUv.y) * 19.2), 2.0) < 0.5 ? uWobble : -uWobble), vUv.y);
+  vec4 field = texture(tField, at);
+  float depth = texture(tDepth, at).r;
   int id = fieldId(field);
   if (uShowIds) {
     outColor = vec4(field.r, 0.0, 0.0, 1.0);
@@ -242,11 +245,11 @@ void main() {
   // A layer under the 3D one (the Distortion World's sky) shows through the rear plane, and through the far
   // field where the fog blends alpha too (GX_FOGBLEND_COLOR_ALPHA).
   if (uRearTransparent && depth >= 1.0) discard;
-  outColor = vec4(fogged(texture(tColor, vUv).rgb, field, depth), mix(1.0, uFogAlpha / 31.0, fogAmount(field, depth)));
+  outColor = vec4(fogged(texture(tColor, at).rgb, field, depth), mix(1.0, uFogAlpha / 31.0, fogAmount(field, depth)));
   if (!uEdges) return;
   vec2 offsets[4] = vec2[4](vec2(uStep.x, 0.0), vec2(-uStep.x, 0.0), vec2(0.0, uStep.y), vec2(0.0, -uStep.y));
   for (int i = 0; i < 4; i++) {
-    vec2 n = vUv + offsets[i];
+    vec2 n = at + offsets[i];
     vec4 nField = texture(tField, n);
     float nDepth = texture(tDepth, n).r;
     if (fieldId(nField) == id || nDepth <= depth) continue;
@@ -300,6 +303,7 @@ export class Composite {
         uLinearFog: { value: false },
         uFogPlanes: { value: new THREE.Vector4(1, 2, 1, 2) },
         uFogShift: { value: 0 },
+        uWobble: { value: 0 },
       },
     });
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
@@ -353,6 +357,11 @@ export class Composite {
     renderer.clear();
     const gl = renderer.getContext() as WebGL2RenderingContext;
     gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 0]);
+  }
+
+  /** The poison's wobble, as a fraction of the view's width (0: none). */
+  wobble(width: number): void {
+    this.material.uniforms.uWobble!.value = width;
   }
 
   /** Draws the composited field to the current render target (the screen). */
