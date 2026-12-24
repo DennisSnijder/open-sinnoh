@@ -11,7 +11,7 @@ import type { AiMemory } from '../ai/view.ts';
 import { commonAnimation, moveAnimation } from '../anim/index.ts';
 import type { BattleText, Who, WhoPair } from '../messages.ts';
 import type { SimData } from '../sim/dex.ts';
-import { afterHit, dsOrder, EXP_DUE } from './ds-order.ts';
+import { afterHit, dsOrder, ENDS, EXP_DUE, isBlocked, targetOf } from './ds-order.ts';
 import { bare, STATUS_FROM_SIM, type BattleHost, type Side, type SimMon, type Tick } from './host.ts';
 
 /** subscript_form_change's sounds (PlaySound 1980 and 1984). */
@@ -160,8 +160,8 @@ export class ProtocolPlayback {
   private weather: string | null = null;
   /** The last move used, its user (`p1a: X`) and its side. */
   private lastMove: { move: string; user: string; side: string; name: string } | null = null;
-  /** Battlers whose two-turn move charged (decomp: the attack turn's animation runs with effect chance 1). */
-  private readonly charged = new Set<Side>();
+  /** The two-turn move each Pokémon charged (decomp: the attack turn's animation runs with effect chance 1). */
+  private readonly charged = new WeakMap<Pokemon, Id>();
   /** A multi-hit move: its animation plays again before each later hit (decomp LoopMultiHit). */
   private hitAnims: { move: Id; user: Side; target: Side; played: boolean } | null = null;
 
@@ -198,7 +198,11 @@ export class ProtocolPlayback {
           this.updatePowerMul(a, b);
           const user = this.sideOf(a);
           yield* this.say(this.text.moveUsed(this.host.data.packMove(b), this.host.who(user), user.view.name));
-          yield* this.moveAnimation(lines, i, user);
+          const at = i;
+          // A spread move's first targets it does nothing to are told before its animation, which plays at the first hit.
+          // So is Magnitude's number.
+          while (lines[i + 1] && (isBlocked(lines[i + 1]!) || lines[i + 1]![3] === 'move: Magnitude')) yield* this.blockedLine(lines[++i]!);
+          yield* this.moveAnimation(lines, at, user);
           break;
         }
         case '-damage':
@@ -230,25 +234,10 @@ export class ProtocolPlayback {
         case '-resisted':
           yield* this.afterHitLine(parts);
           break;
-        case '-immune': {
-          const target = this.sideOf(a);
-          const ability = from?.startsWith('ability: ') ? from.slice(9) : null;
-          if (ability) {
-            // Leaf Guard keeps off what the move gives, worded as the status' own ability would.
-            const message = IMMUNE_MESSAGES[ability] ?? (ability === 'Leaf Guard' ? LEAF_GUARD_MESSAGES[this.host.sim.dex.moves.get(this.lastMove!.move).status ?? ''] : undefined);
-            if (message) yield* this.say(this.text.get(message, [target.view.name, this.abilityName(ability), this.lastMove!.name], this.host.who(target)));
-            else this.host.deps.log.stub(`battle:protocol:-immune:${ability}`, 'no message yet');
-          }
-          // A one-hit KO move on a higher level.
-          else if (parts.includes('[ohko]')) yield* this.say(this.text.get('PokemonIsUnaffected', [target.view.name], this.host.who(target)));
-          else yield* this.say(this.text.get('ItDoesntAffectPokemon', [target.view.name], this.host.who(target)));
+        case '-immune':
+        case '-miss':
+          yield* this.blockedLine(parts);
           break;
-        }
-        case '-miss': {
-          const user = this.sideOf(a);
-          yield* this.say(this.text.uneven('missed', [user.view.name], this.host.who(user)));
-          break;
-        }
         case '-fail':
           yield* this.failLine(parts, from);
           break;
@@ -974,7 +963,7 @@ export class ProtocolPlayback {
         if (from === 'move: Aromatherapy') yield* plain('ASoothingAromaWaftedThroughTheArea');
         else if (from === 'move: Heal Bell') yield* plain('ABellChimed');
         else this.stub(parts);
-        this.sideOf(a).view.status = 'none';
+        for (const x of this.host.battlers) if ((x.id & 1) === (this.sideOf(a).id & 1)) x.view.status = 'none';
         return;
       case '-sethp': {
         yield* this.host.gauge(this.sideOf(a), this.lineHp(this.sideOf(a), b));
@@ -1012,6 +1001,26 @@ export class ProtocolPlayback {
     return !sim.volatiles['ingrain'] && (sim.hasType('Flying') || sim.hasAbility('levitate'));
   }
 
+  /** Why a move does nothing to a target (`isBlocked`), or what is told before its animation. */
+  private *blockedLine(parts: string[]): Tick {
+    const [, cmd = '', a = ''] = parts;
+    const from = parts.find((x) => x.startsWith('[from]'))?.slice(7).trim();
+    const target = this.sideOf(a);
+    if (cmd === '-activate') yield* this.effectLine(parts, from, null);
+    else if (cmd === '-miss') yield* this.say(this.text.uneven('missed', [target.view.name], this.host.who(target)));
+    else if (from?.startsWith('ability: ')) {
+      const ability = from.slice(9);
+      this.showAbility(parts, ability);
+      // Leaf Guard keeps off what the move gives, worded as the status' own ability would.
+      const message = IMMUNE_MESSAGES[ability] ?? (ability === 'Leaf Guard' ? LEAF_GUARD_MESSAGES[this.host.sim.dex.moves.get(this.lastMove!.move).status ?? ''] : undefined);
+      if (message) yield* this.say(this.text.get(message, [target.view.name, this.abilityName(ability), this.lastMove!.name], this.host.who(target)));
+      else this.host.deps.log.stub(`battle:protocol:-immune:${ability}`, 'no message yet');
+    }
+    // A one-hit KO move on a higher level.
+    else if (parts.includes('[ohko]')) yield* this.say(this.text.get('PokemonIsUnaffected', [target.view.name], this.host.who(target)));
+    else yield* this.say(this.text.get('ItDoesntAffectPokemon', [target.view.name], this.host.who(target)));
+  }
+
   /** What is told right after the hit it belongs to (`afterHit`). */
   private *afterHitLine(parts: string[]): Tick {
     const [, cmd = '', a = '', b = ''] = parts;
@@ -1024,7 +1033,7 @@ export class ProtocolPlayback {
 
   /**
    * A move's animation after its "X used Y!" (decomp subscript_attack_message_and_animation): not when it
-   * missed, failed or was blocked, nor on a hidden charge line. A two-turn move animates its charge turn
+   * missed, failed or was blocked (for every target of a spread move), nor on a hidden charge line. A two-turn move animates its charge turn
    * (effect chance 0) and its attack turn (1, decomp subscript_charge_move_cleanup). A multi-hit move plays
    * it again before each later hit (`hitAnims`).
    */
@@ -1033,17 +1042,21 @@ export class ProtocolPlayback {
     const move = this.host.data.packMove(line[3] ?? '').id;
     const targetIdent = line[4] ?? '';
     const rest: string[][] = [];
-    for (let k = at + 1; k < lines.length && lines[k]![1] !== 'move'; k++) rest.push(lines[k]!);
+    for (let k = at + 1; k < lines.length && !ENDS.has(lines[k]![1]!); k++) rest.push(lines[k]!);
     const prepares = rest.some((l) => l[1] === '-prepare');
     if (line.includes('[still]') && !prepares) return;
     if (line.some((x) => x.startsWith('[miss]') || x === '[notarget]')) return;
-    const blocked = (l: string[]) => l[1] === '-miss' || l[1] === '-fail' || l[1] === '-immune' || l[1] === '-notarget' || (l[1] === '-activate' && /Protect|Detect/.test(l[3] ?? ''));
-    if (rest.some(blocked)) return;
+    const nothing = (l: string[]) => isBlocked(l) || l[1] === '-fail' || l[1] === '-notarget';
+    const spared = new Set(rest.filter(nothing).map(targetOf));
+    // A spread move that reaches one of its targets still plays, at that one.
+    const reached = spared.size ? rest.find((l) => (l[1] === '-damage' || l[1]!.endsWith('boost') || l[1] === '-start' || l[1] === '-status') && l[2] !== line[2] && !spared.has(l[2]!)) : null;
+    if (spared.size && (!reached || !line.some((x) => x.startsWith('[spread]')))) return;
     // The defender: the move's (first) target; a spread move's animation reaches the defender's partner itself
     // (decomp: one animation, BATTLER_ROLE_DEFENDER_PARTNER). A move at the user's ally is friendly fire.
-    const target = targetIdent ? this.sideOf(targetIdent) : this.opposite(user);
-    const effectChance = !prepares && this.charged.delete(user) ? 1 : 0;
-    if (prepares) this.charged.add(user);
+    const target = reached ? this.sideOf(reached[2]!) : targetIdent ? this.sideOf(targetIdent) : this.opposite(user);
+    const effectChance = !prepares && this.charged.get(user.mon) === move ? 1 : 0;
+    if (prepares) this.charged.set(user.mon, move);
+    else this.charged.delete(user.mon);
     const hits = rest.filter((l) => l[1] === '-damage' && !l.some((x) => x.startsWith('[from]'))).length;
     this.hitAnims = hits > 1 ? { move, user, target, played: false } : null;
     // Magnitude's power is rolled per use (the sim reports the magnitude: 4–10).

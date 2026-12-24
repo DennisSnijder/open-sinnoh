@@ -13,7 +13,7 @@
 export const EXP_DUE = '-opensinnohexp';
 
 /** Lines that end a move's own: another action, a Pokémon coming out, the blank line before the turn's end, the result. */
-const ENDS = new Set(['move', '', 'cant', 'switch', 'drag', 'win', 'tie', '-opensinnohescape', 'upkeep', 'turn']);
+export const ENDS = new Set(['move', '', 'cant', 'switch', 'drag', 'win', 'tie', '-opensinnohescape', 'upkeep', 'turn']);
 const EFFECTIVENESS = new Set(['-supereffective', '-resisted']);
 
 const source = (l: string[]) => l.find((x) => x.startsWith('[from] '))?.slice(7);
@@ -28,6 +28,12 @@ export function afterHit(l: string[]): number | null {
 
 /** A move's hit on a Pokémon, or on its substitute. */
 const isHit = (l: string[]) => (l[1] === '-damage' && !source(l)) || (l[1] === '-activate' && /Substitute$/.test(l[3] ?? '') && l.includes('[damage]')) || (l[1] === '-end' && l[3] === 'Substitute');
+
+/** A line that says a move does nothing to a target: missed, immune, protected. */
+export const isBlocked = (l: string[]) => l[1] === '-immune' || l[1] === '-miss' || (l[1] === '-activate' && /Protect|Detect/.test(l[3] ?? ''));
+
+/** The target a move's line is about. */
+export const targetOf = (l: string[]) => (l[1] === '-miss' ? l[3]! : l[2]!);
 
 /** Each hit's own lines right after it. */
 function hitsFirst(lines: string[][]): string[][] {
@@ -62,8 +68,7 @@ function moveOrder(lines: string[][], rank: (ident: string) => number): string[]
   const [move, ...rest] = lines as [string[], ...string[][]];
   const user = move[2]!;
   const hits = rest.filter((l) => isHit(l) && l[2] !== user);
-  const targetOf = (l: string[]) => (l[1] === '-miss' ? l[3]! : l[2]!);
-  const targets = [...new Set([...hits, ...rest.filter((l) => l[1] === '-immune' || l[1] === '-miss' || (l[1] === '-activate' && /Protect|Detect/.test(l[3] ?? '')))].map(targetOf))].filter((t) => t && t !== user);
+  const targets = [...new Set([...hits, ...rest.filter(isBlocked)].map(targetOf))].filter((t) => t && t !== user);
   const faints = new Map(rest.filter((l) => l[1] === 'faint').map((l) => [l[2]!, l]));
   if (targets.length < 2 && !faints.size && hits.length < 2) return lines;
 
