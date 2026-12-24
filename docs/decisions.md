@@ -779,6 +779,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   The Pokédex never moves its pictures, and the battle's own summary has none on the DS, so both stand still. The summary
   redraws its canvas in place: a page rebuilt each frame would drop a press. On a phone the Modern summary scrolls only the
   Pokémon's facts when the room is short, so no scrolling box cuts or counts the picture's room to move.
+- **The trade is simulated headless and one screen follows the ball** (menus `trade-scene.ts`, app `trade.ts`): the DS plays
+  its tube and its two skies over both screens. Ours shows one, and moves from the lower to the upper as the ball does
+  (`rise`), so no picture is cut. The skies' two pictures do not meet, the hinge is between them on the DS: the upper one goes on
+  mirrored under it as it fades. The ball is the ROM's model, drawn with three.js at the DS's 256×192. The tube is no model: it is
+  the DS picture on an affine background, with rings that are added to it and streaks of light.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

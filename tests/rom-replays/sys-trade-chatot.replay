@@ -29,7 +29,7 @@ until app party
 +1 tap slot:1
 until app trade
 +0 assert app trade
-until app none 1200
+until app none 2000
 advance text
 until idle
 +0 assert flag platinum:FLAG_TRADED_FOR_CHARAP_CHATOT true

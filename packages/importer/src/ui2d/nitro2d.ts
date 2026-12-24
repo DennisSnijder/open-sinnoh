@@ -66,8 +66,10 @@ export function readNclr(bytes: Uint8Array, options: { compressed?: boolean } = 
   const { r, blocks: b } = blocks(bytes, 'RLCN');
   const o = need(b, 'TTLP', 'NCLR');
   const at = o + 8 + r.u32(o + 20);
-  // Many files state the 512-byte palette RAM size (less the header) but carry fewer colours: the block ends first.
-  let size = Math.min(r.u32(o + 16), o + r.u32(o + 4) - at);
+  // Many files state the 512-byte palette RAM size (less the header) but carry fewer colours: the block ends first. A
+  // stated size of 0 (demo_trade's 256-colour palettes) is the whole block.
+  const block = o + r.u32(o + 4) - at;
+  let size = Math.min(r.u32(o + 16) || block, block);
   if (options.compressed) {
     const comp = need(b, 'PMCP', 'NCLR');
     const count = r.u16(comp + 8);

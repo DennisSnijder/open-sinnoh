@@ -26,6 +26,7 @@ import { importEvolutionArt } from './evolution.ts';
 import { importEggHatchArt } from './egg-hatch.ts';
 import { importLibraryTvArt } from './library-tv.ts';
 import { importMoveReminderArt, importTradeArt } from './side-screens.ts';
+export { importTradeBall } from './side-screens.ts';
 import { importPoffinArt } from './poffins.ts';
 import { importContestArt } from './contests.ts';
 import { importIntroArt } from './intro.ts';

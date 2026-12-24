@@ -1749,20 +1749,67 @@ export interface MoveReminderView {
 }
 
 /**
- * 0.29.0. The trade scene (decomp cutscenes/trade_sequence): one deterministic timeline of `phase`s, `tick` 30 Hz
- * ticks into the current one (`ticks` long): `send` (the sent Pokémon on the time-of-day field, the message, into
- * its ball), `tube` (the ball rises), `wormhole` (the two Pokémon pass each other; 0.72.0 `received.mirrored`: this one's
- * picture is mirrored there), `arrive` (the other ball comes down), `reveal` (it opens on the received Pokémon) and `receive` (the messages). `message` is the box's text while one shows; it waits on A
- * (`waiting`). Taps: `next`.
+ * 0.29.0. The trade scene (decomp cutscenes/trade_sequence), on one 256×192 DS screen: which of its `phase`s runs, for
+ * `tick` 30 Hz ticks so far, and what stands where. `send` (the sent Pokémon goes into its ball), `tube` (the ball goes
+ * into the light over the DS), `flyby` (it crosses the sky), `wormhole` (the two Pokémon pass each other; 0.72.0
+ * `received.mirrored`: this one's picture is mirrored there), `arrive` (the other ball comes out of the sky), `reveal`
+ * (it rides the light into the DS) and `receive` (it opens). 0.73.0: the rest of the picture, from `mon` on; `ticks` is gone.
  */
 export interface TradeView {
   app: 'trade';
   background: 'day' | 'evening' | 'night';
-  phase: 'send' | 'tube' | 'wormhole' | 'arrive' | 'reveal' | 'receive';
+  phase: 'send' | 'tube' | 'flyby' | 'wormhole' | 'arrive' | 'reveal' | 'receive';
   tick: number;
-  ticks: number;
   /** 0.71.0 `entrance`: the picture moves (with its cry); absent at rest. */
   sent: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id; entrance?: PokemonEntranceView };
   received: { species: Id; form: number; shiny: boolean; female: boolean; mirrored: boolean; ball: Id; entrance?: PokemonEntranceView };
+  /** The Pokémon standing on the disc, and whether the disc shows. */
+  mon: 'sent' | 'received' | null;
+  disc: boolean;
+  /** The two Pokémon's heights in the wormhole. */
+  pass: { sent: number; received: number } | null;
+  ball: TradeBallView | null;
+  /** The Pokémon and the ball this far toward white, 0–16. */
+  white: number;
+  /** A cell of the `trade/ball` sheet at a place: the ball's light, or a sparkle. */
+  light: { cell: number; x: number; y: number } | null;
+  ds: TradeDsView | null;
+  /**
+   * How far the view has gone up from the DS's lower screen (0) to its upper one (1), in the phases that play over both
+   * (`tube`, `flyby`, `arrive`).
+   */
+  rise: number;
+  /** A fade over everything but the message box, 0–16. */
+  fade: { color: 'white' | 'black'; level: number } | null;
   message: AppMessage | null;
+}
+
+/** 0.73.0. The trade scene's 3D ball (model `MODEL_TRADE_BALL`), in the model's units, and the camera that sees it. */
+export interface TradeBallView {
+  position: [number, number, number];
+  /** Radians, about z, then y, then x. */
+  rotation: [number, number, number];
+  scale: number;
+  /** 0–1. */
+  alpha: number;
+  camera: { position: [number, number, number]; target: [number, number, number]; /** Half the vertical field of view, degrees. */ halfFov: number; ortho: boolean };
+  /** Its centre and radius on the 256×192 screen (a pack without the model draws a disc there). */
+  screen: { x: number; y: number; r: number };
+  /** It is on the DS's upper screen (`TradeView.rise`). */
+  upper: boolean;
+}
+
+/** 0.73.0. The DS picture and the beam of light over it (`trade/tube_<time>`: cell 0 `send`, 1 `receive`, 1024 px tall). */
+export interface TradeDsView {
+  map: 'send' | 'receive';
+  /** Picture px a screen px, about x 128 and `centre`. */
+  scale: number;
+  centre: number;
+  /** The picture's row at the screen's top; in `tube`, on the upper screen, 256 less. Rows wrap. */
+  y: number;
+  /** The rings of light that show (`trade/rings` cells), under the picture, `ringsY` rows down. */
+  lit: number[];
+  ringsY: number;
+  /** The light's streaks (`trade/beams`, cell 0 and, 56 px under it, cell 1), on the upper screen in `tube`. */
+  beams: { x: number; y: number }[];
 }

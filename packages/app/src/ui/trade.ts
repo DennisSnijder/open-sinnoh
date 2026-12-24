@@ -1,175 +1,243 @@
 /**
- * The trade scene (`TradeView`; packages/menus trade.ts owns the timeline): one 256×192 DS screen on a canvas laid out
- * as the other DS scenes (evolution.ts `layoutScene`), with the DS message box. The ROM's 2D art per phase
- * (ui2d side-screens.ts): the send and receive phases' black field with the Pokémon's front picture; the ball's
- * light rings (`trade/ball` animation 0) as it goes into the ball and the Poké Ball cell bouncing; the ball rising in
- * the light column (cells 4–6) for the tube; the wormhole where the two Pokémon pass each other; the time of day's sky
- * (`trade/sky_<time>`) the other ball falls through; the rings opening on the received Pokémon (animation 2). The DS
- * draws the tube and the balls in 3D (BMD0 27): here they are these 2D layers. Packs without
- * the art (the fixture) get flat stand-ins.
+ * The trade scene (`TradeView`; packages/menus trade-scene.ts owns what stands where): one 256×192 DS screen on a canvas
+ * laid out as the other DS scenes (evolution.ts `layoutScene`), with the DS message box. The tube and the two skies play
+ * over both DS screens: this one shows the part of the two, one above the other, that `rise` says. Packs without the
+ * art or the ball's model (the fixture) get flat stand-ins.
  */
-import type { TradeView } from '@opensinnoh/contracts';
+import { baseNs, type TradeView } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
 import { capFlash } from '@opensinnoh/render/flash';
 import { messageBox, type DrawContext } from './apps.ts';
+import type { Art } from './art.ts';
 import { el } from './core.ts';
 import { layoutScene, MESSAGE, place, sceneContext } from './evolution.ts';
 import { drawFront, WHITE } from './front-picture.ts';
+import { TradeBall } from './trade-ball.ts';
 import { S } from '../strings/index.ts';
 
 const W = 256;
 const H = 192;
-/** Where the Pokémon stands (its 80×80 picture's centre) and the ball rests. */
-const MON = { x: 128, y: 88 };
-const BALL_CELL = 8;
-/** `trade/ball` animations: the rings closing (0) and opening (2), one cell a frame every two ticks. */
-const RINGS_IN = [0, 1, 2, 3, 4, 5, 6];
-const RINGS_OUT = [6, 5, 4, 3, 2, 1, 0];
-/** Send phase: the white flash into the ball (12 ticks), the ball's bounce, the fade out (menus trade.ts SEND). */
-const SEND = { flash: 154, ball: 166, fade: 192 };
-/** The tube's end in white (tube_phase.c) and the other ball's start from it (ball_flyby_phase.c), ticks. */
-const TUBE_WHITE = 4;
-const ARRIVE_WHITE = 3;
-/**
- * The wormhole (wormhole_phase.c): white 8 ticks, 60 in which the sent Pokémon rises from below on the right, over the
- * received one coming down on the left (their centres' x, and y from and to), then 16 to white. First pictures, unmoved.
- */
-const PASS = { from: 8, ticks: 60, fade: 16, sent: { x: 200, y: [424, 88] }, received: { x: 56, y: [-40, 88] } } as const;
+/** Where the Pokémon stands (its 80×80 picture's centre) and the disc under it (send_phase.c). */
+const MON = { x: 128, y: 80 };
+const DISC = { cell: 7, x: 128, y: 100 };
+/** The two Pokémon's centres' x in the wormhole. */
+const PASS = { sent: 200, received: 56 };
+/** The DS picture's rows, and how far above the lower screen's its upper screen starts (tube_phase.c). */
+const TUBE_ROWS = 1024;
+const TUBE_UPPER = 256;
+/** The rings are added at half their light (tube_phase.c G2_SetBlendAlpha), and the DS's grey without the ROM's picture. */
+const RING_LIGHT = 0.5;
+const TUBE_GREY = '#424242';
+/** The second half of a streak of light is this far under the first. */
+const BEAM_HALF = 56;
+/** The skies' two pictures do not meet (the DS has its hinge between them): the upper one goes on, mirrored, over this many of the lower one's rows as it fades. */
+const SKY_JOIN = 48;
 
-export function trade(ctx: DrawContext, v: TradeView): HTMLElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  canvas.className = 'ds-scene-canvas trade-canvas';
-  canvas.setAttribute('aria-hidden', 'true');
-  const boxes = el('div', 'ds-scene-boxes');
-  const stage = el('div', 'ds-scene-stage', canvas, boxes);
-  const root = el('section', 'ds-scene trade-scene', stage);
-  root.dataset.phase = v.phase;
-  root.setAttribute('aria-label', v.message?.text ?? S.aria.trade);
-  const d = sceneContext(ctx, layoutScene(ctx, root, stage));
-  void paint(d, v, canvas);
-  if (v.message) {
+type Img = HTMLImageElement;
+
+class TradeCanvas {
+  readonly root = el('section', 'ds-scene trade-scene');
+  private readonly canvas = document.createElement('canvas');
+  private readonly boxes = el('div', 'ds-scene-boxes');
+  private readonly stage = el('div', 'ds-scene-stage', this.canvas, this.boxes);
+  private readonly g: CanvasRenderingContext2D;
+  private readonly images = new Map<string, Img | null>();
+  private readonly ball: TradeBall | null;
+  /** The last drawn view: redrawn when a picture finishes loading. */
+  private last: { d: DrawContext; v: TradeView } | null = null;
+
+  constructor(
+    private readonly art: Art,
+    registries: DrawContext['registries'],
+  ) {
+    this.canvas.width = W;
+    this.canvas.height = H;
+    this.canvas.className = 'ds-scene-canvas trade-canvas';
+    this.canvas.setAttribute('aria-hidden', 'true');
+    this.g = this.canvas.getContext('2d')!;
+    this.root.append(this.stage);
+    const model = registries.models.get(`${baseNs(registries)}:MODEL_TRADE_BALL` as Id);
+    this.ball = model ? new TradeBall(art.source, model.gltf, this.again) : null;
+  }
+
+  private readonly again = () => {
+    if (this.last && this.root.isConnected) this.draw(this.last.d, this.last.v);
+  };
+
+  private image(ref: string): Img | null {
+    if (!this.images.has(ref)) {
+      this.images.set(ref, null);
+      void this.art.image(ref as Id).then((img) => {
+        this.images.set(ref, img);
+        this.again();
+      });
+    }
+    return this.images.get(ref)!;
+  }
+
+  /** A cell of a sheet with its origin at (x, y); false when the pack has no such sheet. */
+  private cell(path: string, n: number, x: number, y: number): boolean {
+    const sheet = this.art.sheet(path);
+    if (!sheet) return false;
+    const c = sheet.cells[n]!;
+    const img = this.image(sheet.atlas);
+    if (img && c.w) this.g.drawImage(img, c.x, c.y, c.w, c.h, x - c.ox, y - c.oy, c.w, c.h);
+    return true;
+  }
+
+  private joinSkies(path: string, lower: number): void {
+    const sheet = this.art.sheet(path);
+    const img = sheet && this.image(sheet.atlas);
+    if (!img) return;
+    const c = sheet.cells[0]!;
+    for (let r = 0; r < SKY_JOIN; r++) {
+      this.g.globalAlpha = 1 - r / SKY_JOIN;
+      this.g.drawImage(img, c.x, c.y + c.h - 1 - r, c.w, 1, 0, lower + r, c.w, 1);
+    }
+    this.g.globalAlpha = 1;
+  }
+
+  private fill(color: string, alpha = 1, y = 0): void {
+    this.g.globalAlpha = alpha;
+    this.g.fillStyle = color;
+    this.g.fillRect(0, y, W, H);
+    this.g.globalAlpha = 1;
+  }
+
+  draw(ctx: DrawContext, v: TradeView): HTMLElement {
+    this.last = { d: ctx, v };
+    const d = sceneContext(ctx, layoutScene(ctx, this.root, this.stage));
+    this.root.dataset.phase = v.phase;
+    this.root.setAttribute('aria-label', v.message?.text ?? S.aria.trade);
+    const g = this.g;
+    g.imageSmoothingEnabled = false;
+    // The upper screen's row 0 and the lower one's on this one.
+    const upper = Math.round((v.rise - 1) * H);
+    const lower = upper + H;
+    this.fill('#000');
+    if (v.phase === 'flyby' || v.phase === 'arrive') {
+      for (const [n, y] of [upper, lower].entries()) if (!this.cell(`trade/sky_${v.background}`, n, 0, y)) this.fill('#5868c8', 1, y);
+      if (v.rise > 0 && v.rise < 1) this.joinSkies(`trade/sky_${v.background}`, lower);
+    } else if (v.phase === 'wormhole' && !this.cell('trade/wormhole', 0, 0, 0)) this.fill('#404048');
+    if (v.ds) this.drawDs(v, v.ds, upper, lower);
+    if (v.disc && !this.cell('trade/ball', DISC.cell, DISC.x, DISC.y)) {
+      g.fillStyle = '#808080';
+      g.beginPath();
+      g.ellipse(DISC.x, DISC.y + 16, 40, 16, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    const white = { color: WHITE, amount: capFlash(v.white / 16) * 16 };
+    if (v.mon) this.drawMon(d, v[v.mon], MON.x, MON.y, { white, stand: true });
+    if (v.pass) {
+      this.drawMon(d, v.received, PASS.received, v.pass.received, { mirrored: v.received.mirrored });
+      this.drawMon(d, v.sent, PASS.sent, v.pass.sent, {});
+    }
+    if (v.ball) this.drawBall(v.ball, v.phase !== 'send' && v.phase !== 'receive', white.amount / 16, v.ball.upper ? upper : lower);
+    if (v.light && !this.cell('trade/ball', v.light.cell, v.light.x, v.light.y)) {
+      g.fillStyle = 'rgb(255 240 160 / 0.6)';
+      g.beginPath();
+      g.arc(v.light.x, v.light.y, 16, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (v.fade) this.fill(v.fade.color === 'white' ? '#fff' : '#000', v.fade.color === 'white' ? capFlash(v.fade.level / 16) : v.fade.level / 16);
+    this.drawMessage(d, v);
+    return this.root;
+  }
+
+  /** The rows a screen shows of the DS and its beam of light, the rings under them on the lower screen. */
+  private drawDs(v: TradeView, ds: NonNullable<TradeView['ds']>, upper: number, lower: number): void {
+    const g = this.g;
+    const sheet = this.art.sheet(`trade/tube_${v.background}`);
+    const cell = sheet?.cells[ds.map === 'send' ? 0 : 1];
+    const img = sheet && this.image(sheet.atlas);
+    this.fill(TUBE_GREY);
+    const rows = (top: number, at: number) => {
+      if (!img || !cell) return;
+      const { scale, centre } = ds;
+      g.save();
+      g.beginPath();
+      g.rect(0, at, W, H);
+      g.clip();
+      // Row r of the picture is drawn at `centre` + (r − top − centre) / scale.
+      const start = Math.floor((top + centre - centre * scale) / TUBE_ROWS) * TUBE_ROWS;
+      for (let r = start; r < top + centre + (H - centre) * scale; r += TUBE_ROWS)
+        g.drawImage(img, cell.x, cell.y, cell.w, cell.h, (W / 2) * (1 - 1 / scale), at + centre + (r - top - centre) / scale, W / scale, TUBE_ROWS / scale);
+      g.restore();
+    };
+    rows(ds.y, lower);
+    if (v.rise) rows(ds.y - TUBE_UPPER, upper);
+    if (ds.lit.length) {
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = capFlash(RING_LIGHT);
+      for (const n of ds.lit)
+        if (!this.cell('trade/rings', n, 0, lower - ds.ringsY)) {
+          g.strokeStyle = '#fff';
+          g.lineWidth = 6;
+          g.beginPath();
+          g.arc(W / 2, lower - ds.ringsY + 128, n * 8, 0, Math.PI * 2);
+          g.stroke();
+        }
+      g.restore();
+    }
+    for (const b of ds.beams) for (const half of [0, 1]) this.cell('trade/beams', half, b.x, upper + b.y + half * BEAM_HALF);
+  }
+
+  private drawMon(d: DrawContext, m: TradeView['sent'], x: number, y: number, look: { white?: { color: number; amount: number }; stand?: boolean; mirrored?: boolean }): void {
+    const sprites = d.registries.pokemonSprites.get(m.species);
+    const form = sprites?.forms[m.form] ?? sprites?.forms[0];
+    if (!form) {
+      this.g.fillStyle = '#d06048';
+      this.g.fillRect(x - 24, y - 24, 48, 48);
+      return;
+    }
+    const img = this.image(m.shiny ? form.shinyAtlas : form.atlas);
+    if (!img) return;
+    const face = (m.female && form.frontFemale) || form.front;
+    drawFront(this.g, img, face.y, { x, y: y + (look.stand ? face.yOffset : 0), k: 1 }, { entrance: m.entrance, mirrored: !!look.mirrored, ...(look.white ? { fade: look.white } : {}) });
+  }
+
+  private drawBall(b: NonNullable<TradeView['ball']>, edged: boolean, white: number, top: number): void {
+    const g = this.g;
+    g.save();
+    g.beginPath();
+    g.rect(0, top, W, H);
+    g.clip();
+    g.globalAlpha = b.alpha;
+    // The DS marks a solid shape's edge (G3X_SetEdgeColorTable); a see-through one has none.
+    if (this.ball) {
+      const picture = this.ball.picture(b, edged && b.alpha === 1, white);
+      if (picture) g.drawImage(picture, 0, top);
+    } else {
+      g.fillStyle = white ? '#fff' : '#e04040';
+      g.beginPath();
+      g.arc(b.screen.x, top + b.screen.y, b.screen.r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  private message: string | null = null;
+  private messageScale = 0;
+
+  private drawMessage(d: DrawContext, v: TradeView): void {
+    const text = v.message?.text ?? null;
+    if (text === this.message && d.scale === this.messageScale) return;
+    this.message = text;
+    this.messageScale = d.scale;
+    this.boxes.replaceChildren();
+    if (!v.message) return;
     const box = messageBox(d, v.message.text, v.message.waiting);
     box.classList.add('ds-scene-message');
     place(box, MESSAGE);
-    boxes.append(box);
+    this.boxes.append(box);
   }
-  return root;
 }
 
-async function paint(d: DrawContext, v: TradeView, canvas: HTMLCanvasElement): Promise<void> {
-  const g = canvas.getContext('2d')!;
-  g.imageSmoothingEnabled = false;
-  const sheet = (p: string) => d.art.sheet(p);
-  const image = async (p: string) => {
-    const s = sheet(p);
-    return s ? { sheet: s, img: await d.art.image(s.atlas) } : null;
-  };
-  const mon = async (m: TradeView['sent']) => {
-    const sprites = d.registries.pokemonSprites.get(m.species);
-    const form = sprites?.forms[m.form] ?? sprites?.forms[0];
-    const face = form && ((m.female && form.frontFemale) || form.front);
-    return form && face ? { img: await d.art.image(m.shiny ? form.shinyAtlas : form.atlas), face, entrance: m.entrance } : null;
-  };
-  const backdrop = v.phase === 'wormhole' ? 'trade/wormhole' : v.phase === 'arrive' || v.phase === 'reveal' ? `trade/sky_${v.background}` : null;
-  const [bg, ball, sent, received] = await Promise.all([backdrop ? image(backdrop) : null, image('trade/ball'), mon(v.sent), mon(v.received)]);
+const scenes = new WeakMap<Art, TradeCanvas>();
 
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, W, H);
-  if (backdrop) {
-    if (bg) g.drawImage(bg.img, bg.sheet.cells[0]!.x, bg.sheet.cells[0]!.y, W, H, 0, 0, W, H);
-    else {
-      g.fillStyle = v.phase === 'wormhole' ? '#404048' : '#5868c8';
-      g.fillRect(0, 0, W, H);
-    }
-  }
-  const cell = (n: number, x: number, y: number, scale = 1) => {
-    if (!ball) {
-      g.fillStyle = n === BALL_CELL ? '#e04040' : 'rgb(255 240 160 / 0.6)';
-      g.beginPath();
-      g.arc(x, y, (n === BALL_CELL ? 7 : 24 - n * 3) * scale, 0, Math.PI * 2);
-      g.fill();
-      return;
-    }
-    const c = ball.sheet.cells[n]!;
-    if (!c.w) return;
-    const w = c.w * scale;
-    const h = c.h * scale;
-    g.drawImage(ball.img, c.x, c.y, c.w, c.h, Math.round(x - c.ox * scale), Math.round(y - c.oy * scale), Math.round(w), Math.round(h));
-  };
-  const drawMon = (m: Awaited<ReturnType<typeof mon>>, white = 0) => {
-    if (!m) {
-      g.fillStyle = '#d06048';
-      g.fillRect(MON.x - 24, MON.y - 24, 48, 48);
-      return;
-    }
-    // The brightness fade on the Pokémon's own pixels (decomp BrightnessAnimState toward white).
-    drawFront(g, m.img, m.face.y, { x: MON.x, y: MON.y + m.face.yOffset, k: 1 }, { entrance: m.entrance, fade: { color: WHITE, amount: capFlash(white) * 16 } });
-  };
-  const white = (amount: number) => {
-    if (amount <= 0) return;
-    g.fillStyle = `rgb(255 255 255 / ${capFlash(Math.min(1, amount))})`;
-    g.fillRect(0, 0, W, H);
-  };
-  const t = v.tick;
-  switch (v.phase) {
-    case 'send': {
-      if (t < SEND.ball) drawMon(sent, t < SEND.flash ? 0 : Math.min(1, (t - SEND.flash) / 12));
-      if (t >= SEND.flash && t < SEND.ball) cell(RINGS_IN[Math.min(RINGS_IN.length - 1, (t - SEND.flash) >> 1)]!, MON.x, MON.y);
-      if (t >= SEND.ball) {
-        const k = t - SEND.ball;
-        const bounce = Math.abs(Math.sin((k / 12) * Math.PI)) * Math.max(0, 16 - k / 2);
-        cell(7, MON.x, MON.y + 24);
-        cell(BALL_CELL, MON.x, MON.y + 16 - bounce);
-      }
-      if (t >= SEND.fade) {
-        g.fillStyle = `rgb(0 0 0 / ${Math.min(1, (t - SEND.fade) / 24)})`;
-        g.fillRect(0, 0, W, H);
-      }
-      break;
-    }
-    case 'tube': {
-      // The ball rises in a column of light, smaller as it goes (the DS's 3D tube).
-      const k = t / v.ticks;
-      cell(4 + ((t >> 2) % 3), W / 2, H / 2);
-      cell(BALL_CELL, W / 2, H - 40 - k * (H / 2 - 40), 1 - 0.75 * k);
-      white((t - (v.ticks - TUBE_WHITE)) / TUBE_WHITE);
-      break;
-    }
-    case 'wormhole': {
-      const k = Math.min(1, Math.max(0, (t - PASS.from) / PASS.ticks));
-      const pass = (m: typeof sent, { x, y }: { x: number; y: readonly [number, number] }, mirrored: boolean) => {
-        const at = Math.floor(y[0] + (y[1] - y[0]) * k);
-        if (m) drawFront(g, m.img, m.face.y, { x, y: at, k: 1 }, { mirrored });
-        else {
-          g.fillStyle = '#d06048';
-          g.fillRect(x - 24, at - 24, 48, 48);
-        }
-      };
-      pass(received, PASS.received, v.received.mirrored);
-      pass(sent, PASS.sent, false);
-      white(t < PASS.from ? 1 - t / PASS.from : (t - PASS.from - PASS.ticks) / PASS.fade);
-      break;
-    }
-    case 'arrive': {
-      const k = Math.min(1, t / (v.ticks - 10));
-      cell(BALL_CELL, MON.x, -16 + k * (MON.y + 32));
-      white(1 - t / ARRIVE_WHITE);
-      break;
-    }
-    case 'reveal': {
-      if (t < 30) {
-        cell(BALL_CELL, MON.x, MON.y + 16);
-        cell(RINGS_OUT[Math.min(RINGS_OUT.length - 1, t >> 2)]!, MON.x, MON.y);
-      } else drawMon(received, Math.max(0, 1 - (t - 30) / 12));
-      break;
-    }
-    case 'receive':
-      drawMon(received);
-      if (t >= v.ticks - 16) {
-        g.fillStyle = `rgb(0 0 0 / ${(t - (v.ticks - 16)) / 16})`;
-        g.fillRect(0, 0, W, H);
-      }
-      break;
-  }
+export function trade(ctx: DrawContext, v: TradeView): HTMLElement {
+  let scene = scenes.get(ctx.art);
+  if (!scene) scenes.set(ctx.art, (scene = new TradeCanvas(ctx.art, ctx.registries)));
+  return scene.draw(ctx, v);
 }

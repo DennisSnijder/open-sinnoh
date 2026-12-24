@@ -148,6 +148,8 @@ tree interactions start at 2800, the Poké Radar at 8970, `DayCareCommon` at 950
 - **Deleter** (`scripts_canalave_city_east_house.s:30-61`): `select_party_mon_move`,
   `clear_party_mon_move_slot`; refuses a mon with one move. The HM rule is inside the app.
 - **NPC trades** (4 houses): `init/start/finish_npc_trade`, `get_npc_trade_*` (`src/npc_trade_task.c`).
+  The scene (`src/cutscenes/trade_sequence/`, art `demo_trade.narc`) has seven phases, in 30 Hz ticks: send 263, tube 300,
+  ball flyby 120, wormhole 55, ball arrives 127, reveal 153, receive 276. The menus' `trade-scene.ts` names the decomp file by each.
 
 ### 1.6 Berries, honey trees, Poké Radar
 

@@ -15,10 +15,14 @@ until app party
 until app trade
 +0 assert app trade
 +60 screenshot trade-send
-+230 screenshot trade-tube
-+60 screenshot trade-wormhole
-+110 screenshot trade-sky
-+150 screenshot trade-receive
++270 screenshot trade-tube
++190 screenshot trade-beam
++63 screenshot trade-flyby
++14 screenshot trade-sky
++110 screenshot trade-wormhole
++130 screenshot trade-arrive
++90 screenshot trade-reveal
++230 screenshot trade-receive
 until app none 1200
 advance text
 until idle
