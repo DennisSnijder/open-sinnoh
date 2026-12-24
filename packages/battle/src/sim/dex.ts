@@ -68,10 +68,7 @@ export interface SimData {
    * critical hits (decomp BtlCmd_CalcCrit returns 1 for both); the tutorial's moves also never miss
    * (BattleControllerPlayer_CheckMoveHitAccuracy). `gameType` 'multi' (0.25.0): four sides, one battler each
    * (p1 the player, p2 and p4 the enemies, p3 the AI partner). 'doubles' (0.27.1): two sides with two out each
-   * (trainer doubles, type 3; two enemy trainers in one sim side, type 19).
-   */
-  /**
-   * A battle on this pack's dex. `weather` is the field condition at entry; `rules` are extra format
+   * (trainer doubles, type 3; two enemy trainers in one sim side, type 19). `weather` is the field condition at entry; `rules` are extra format
    * callbacks (the controller's faint snapshot).
    */
   createBattle(kind: BattleKind, gameType: SimGameType, options: Omit<ConstructorParameters<typeof Battle>[0], 'format' | 'formatid'>, extra?: { weather?: BattleWeather; rules?: object }): Battle;

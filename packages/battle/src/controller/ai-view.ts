@@ -79,7 +79,6 @@ const bare = (id: Id | null, prefix: string) => {
   return name.startsWith(prefix) ? name.slice(prefix.length) : name;
 };
 
-/** The registries indexed by decomp number, once per set of registries. */
 /** The move fields the view's battle_lib.c routines read. */
 type ViewMove = Pick<Move, 'id' | 'type' | 'power' | 'effect' | 'category' | 'target'>;
 
@@ -103,6 +102,7 @@ interface Tables {
   number(kind: 'species' | 'moves' | 'items' | 'abilities', id: Id | null): number;
 }
 
+/** The registries indexed by decomp number, once per set of registries. */
 const tablesCache = new WeakMap<Registries, Tables>();
 
 function tablesOf(reg: Registries): Tables {

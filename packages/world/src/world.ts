@@ -339,7 +339,6 @@ export class FieldWorld implements OpenSinnohWorld {
   private ug: UndergroundField | null = null;
   /** The Underground kept across a move to or from the secret base (a map load within the visit). */
   private ugKeep: UndergroundField | null = null;
-  /** The map change into or out of the Underground (`enterUnderground`, `exitUnderground`) while it runs. */
   /**
    * A map change to or from the Underground (field_map_change.c's tasks) or a move to or from the secret base. The
    * Underground's: `top` (the top screen's 30-frame fade before going up), `start` (the BGM fades, the jump or the
@@ -2567,7 +2566,6 @@ export class FieldWorld implements OpenSinnohWorld {
     return this.platformLift?.done() ?? true;
   }
 
-  /** Decomp PersistedMapFeatures_InitFor*Gym (gyms/index.ts). */
   /**
    * FieldMap_Init's DynamicMapFeatures_Init on the field's return after a battle. Only the Distortion World is built
    * again here (its objects follow the story state the battle's script left); the gym features keep their runtime,
@@ -2613,6 +2611,7 @@ export class FieldWorld implements OpenSinnohWorld {
     else dw.startShadowEvent(index);
   }
 
+  /** Decomp PersistedMapFeatures_InitFor*Gym (gyms/index.ts). */
   initMapFeatures(kind: NonNullable<GameState['mapFeatures']>['kind']): void {
     initMapFeatures(this.state, this.reg, kind);
   }
@@ -2934,12 +2933,12 @@ export class FieldWorld implements OpenSinnohWorld {
     return true;
   }
 
-  /** Decomp BerryPatches_EndWatering: the avatar of the player's state again. */
   /** Decomp SysTask_DoContestCameraFlash: brightness +4 back to 0 over 6 frames (BrightnessController_StartTransition). */
   cameraFlash(): void {
     this.flashTicks = CAMERA_FLASH_TICKS;
   }
 
+  /** Decomp BerryPatches_EndWatering: the avatar of the player's state again. */
   endWatering(): void {
     this.healAvatar = false;
     this.hero.sprite = this.playerSprite();
@@ -3833,7 +3832,6 @@ export class FieldWorld implements OpenSinnohWorld {
     return null;
   }
 
-  /** TerrainCollisionHitbox_CollidesWithMapProp on the door hitbox: the placement within tiles [x-1, x+2]×[z, z+1], edges included. */
   /** Decomp ScriptManager_SetHiddenItem: the script's parameters 0–2 are the item, its quantity and its flag. */
   private hiddenItemParams(h: NonNullable<BgEvent['hiddenItem']>): number[] {
     const item = this.get('items', h.item).sourceIndex;
@@ -3842,6 +3840,7 @@ export class FieldWorld implements OpenSinnohWorld {
     return [item, h.quantity, flag];
   }
 
+  /** TerrainCollisionHitbox_CollidesWithMapProp on the door hitbox: the placement within tiles [x-1, x+2]×[z, z+1], edges included. */
   private findDoor(x: number, z: number): { x: number; z: number; animations: Prop['animations']; sounds: Prop['doorSounds']; ns: string } | null {
     for (const { prop, wx, wz } of this.loadedProps()) {
       if (!prop.animations?.open && !prop.doorSounds) continue;
