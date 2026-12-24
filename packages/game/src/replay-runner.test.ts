@@ -64,6 +64,13 @@ describe('runReplay (headless, fake world and VM)', () => {
     expect(r).toMatchObject({ ok: true, roundTrip: { skipped: 'cannot save while a script is running' }, skipped: ['line 2: screenshot intro'] });
   });
 
+  it('fails when the save at its end could not be loaded again', async () => {
+    const g = game('fixture');
+    const driver = gameDriver(g);
+    const r = await runReplay({ ...driver, save: () => ((g.state.coins = -1), driver.save()) }, '0 assert map fixture:ROOM\n', { registries: g.registries });
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/invalid save: .*coins/) });
+  });
+
   it('fails when save → reset → load → save changes the state', async () => {
     const g = game('fixture');
     const driver = gameDriver(g);

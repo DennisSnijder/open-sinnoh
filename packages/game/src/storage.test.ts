@@ -23,6 +23,40 @@ describe('save storage', () => {
     await expect(store.list()).rejects.toThrow('save slot "bad" is malformed');
   });
 
+  it('opens a lost connection again, once, and the call goes through', async () => {
+    const store = new IndexedDbSaveStore('opensinnoh-test-lost');
+    await store.put('main', save);
+    // The connection dies under the store (iOS, after a long time in the background): every transaction on it throws.
+    const lose = () => (store as unknown as { handle: IDBDatabase }).handle.close();
+    lose();
+    expect(saveFromJson((await store.get('main'))!)).toEqual(save);
+    lose();
+    const newer = { ...save, savedAt: '2026-10-15T08:00:00.000Z' };
+    await Promise.all([store.put('main', newer), store.get('main'), store.put('other', save)]);
+    expect(saveFromJson((await store.get('main'))!)).toEqual(newer);
+    // Still failing on a new connection: the error is told.
+    const transaction = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => {
+      throw new DOMException('Connection to Indexed Database server lost', 'UnknownError');
+    });
+    await expect(store.put('main', save)).rejects.toThrow('server lost');
+    expect(transaction).toHaveBeenCalledTimes(2);
+    transaction.mockRestore();
+  });
+
+  it('a failed open is not kept: the next call opens again', async () => {
+    const open = vi.fn(indexedDB.open.bind(indexedDB));
+    const store = new IndexedDbSaveStore('opensinnoh-test-open', { open } as unknown as IDBFactory);
+    for (let i = 0; i < 2; i++)
+      open.mockImplementationOnce(() => {
+        const req = { error: new DOMException('no', 'UnknownError') } as unknown as IDBOpenDBRequest;
+        queueMicrotask(() => req.onerror?.(new Event('error')));
+        return req;
+      });
+    await expect(store.get('main')).rejects.toThrow('no');
+    await store.put('main', save);
+    expect(saveFromJson((await store.get('main'))!)).toEqual(save);
+  });
+
   it('exports and imports JSON files', () => {
     expect(saveFromJson(saveToJson(save))).toEqual(save);
     expect(saveFileName(save)).toBe('opensinnoh-Ari-20261014T080000.json');
@@ -48,14 +82,11 @@ describe('save storage', () => {
   it("Safari's bare abort on a full device (no error on the transaction) is the same full-disk message, and the old slot stays", async () => {
     const store = new IndexedDbSaveStore('opensinnoh-test-bare-abort');
     await store.put('main', save);
-    const original = IDBObjectStore.prototype.put;
-    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
-      const req = original.apply(this, args);
-      req.addEventListener('success', () => this.transaction.abort());
-      return req;
+    const commit = vi.spyOn(IDBTransaction.prototype, 'commit').mockImplementation(function (this: IDBTransaction) {
+      this.abort();
     });
     await expect(store.put('main', { ...save, savedAt: '2026-10-15T08:00:00.000Z' })).rejects.toThrow(SaveStorageFullError);
-    put.mockRestore();
+    commit.mockRestore();
     expect(saveFromJson((await store.get('main'))!)).toEqual(save);
   });
 

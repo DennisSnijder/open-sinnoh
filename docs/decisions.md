@@ -71,7 +71,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Sound never gates state or timing.** Waits use lengths measured at import, never the audio clock.
 - **Presentation is drawn only.** Bobbing platforms, weather fades, ghost props and similar effects run
   on render state, so replays and saves do not change with them.
-- **The battle engine is a lazy chunk**; the game does not tick while it loads, replays preload it.
+- **The battle engine is a lazy chunk**; the game does not tick while it loads, replays preload it. A failed load is
+  tried again at the next battle. That works in Chromium only: WebKit remembers a failed import until the page goes, so
+  there (and after a deploy, whose old files are gone) the screen asks for a reload, with the last idle moment written
+  to the suspend slot whatever the suspend option says.
+- **A lost WebGL context holds the game** until the browser gives it back (the field comes back whole); after five
+  seconds on screen without it the reload screen asks, with the place kept the same way.
 
 ## Contracts and versioning
 
@@ -311,6 +316,23 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   envelope has a format id and version; export and import are plain JSON files. Errors are typed
   (`NotASaveError`, `NewerSaveError`, `PackMismatchError`, `SaveStorageFullError`); a failed write keeps
   the previous save (one transaction).
+- **A save is checked before it replaces the last one:** the game runs its own load check (`checkSave`) on what it is
+  about to write, the suspend point too. One that would not load again is refused: the last save stays, the player reads
+  why, and it goes to the error reports.
+- **Two adventures, one save slot.** A save's `seed` and trainer ID say which adventure it is. A new game not saved yet
+  lives in the suspend slot beside the older adventure's save; CONTINUE takes the one written last, and the menu says
+  the other is kept (EXIT without saving goes back to it). Only the player's word (the SAVE question) replaces it: the
+  DS refuses to save over another adventure; we ask. The credits' save of a game never saved goes to the suspend slot
+  too, where the DS does not write it at all.
+- **The suspend point is written when the page hides or goes away, about once a minute, and at a crash.** A visible tab
+  that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
+  its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
+  stand between the player and the save: it never replaces the last minute's point with the moment just before the
+  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save.
+- **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
+  call repeated; every call is one whole put, get or delete, so twice is the same as once.
+- **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
+  "Try again" when the browser does not write it: a reload would lose it.
 - **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, device settings in
   localStorage under `lantern-nds:*`, each validated per entry on read.
 - **Saves and game settings are per base pack** (`game-scope.ts`): the imported game (and the dev packs) keep
