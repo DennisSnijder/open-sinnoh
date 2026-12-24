@@ -91,10 +91,13 @@ describe('Battle Factory rental app', () => {
     let app = createApp({ app: 'factory', mode: 'swap', rentals, offers }, deps);
     wait(app, 20);
     expect((app.view() as FactoryView).balls.map((b) => b.x)).toEqual([64, 120, 176]);
+    // The player's own faces right; the offers stand as drawn.
+    expect((app.view() as FactoryView).mons).toMatchObject([{ species: SPECIES[0], mirrored: true }]);
     tap(app, 'ball:1');
     tap(app, 'entry:1');
     const v = app.view() as FactoryView;
     expect(v.stage).toBe('receive');
+    expect(v.mons[0]!.mirrored).toBe(false);
     expect(v.mons[0]!.species).toBe(SPECIES[3]);
     tap(app, 'ball:2');
     tap(app, 'entry:1');

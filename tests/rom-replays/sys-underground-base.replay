@@ -22,6 +22,9 @@ until idle
 +1 release up
 until idle
 +0 assert facing player up
+# The journal, had: the new base is written in it.
+set state journal [{"date":{"year":9,"month":3,"day":22,"weekday":0},"zone":"platinum:MAP_HEADER_UNDERGROUND","events":[],"mon":null,"trainer":null}]
+set flag platinum:FLAG_JOURNAL_ACQUIRED true
 +0 press x
 +1 release x
 until app ug-menu
@@ -35,6 +38,7 @@ until app ug-base
 until app none
 until message
 +0 assert flag platinum:FLAG_CREATED_SECRET_BASE true
++0 assert state journal[0].events [{"type":35,"value":0,"trainer":0}]
 +0 assert state underground.traps [1,23,28]
 +0 assert state underground.base.entrance {"x":168,"z":261,"dir":"down"}
 +0 assert position platinum:MAP_HEADER_UNDERGROUND 15 23

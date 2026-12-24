@@ -421,8 +421,10 @@ function entryScreen(
     menuSe(ctx, enabled(p) ? SE.step : SE.button);
     if (!enabled(p)) return;
     page = p;
-    if (p !== 'cry') return;
-    // The cry page plays the species' cry (POKECRY_POKEDEX) in the pictured form.
+    if (p === 'cry') playCry();
+  };
+  /** The cry page's: the species' cry (POKECRY_POKEDEX) in the pictured form, as the page opens and again on A (crysub.c). */
+  const playCry = () => {
     if (ctx.host.sound) ctx.host.sound.playCry(entry.species.id, picture(ctx.registries, state, entry).form, 'pokedex');
     else if (!cryLogged) {
       cryLogged = true;
@@ -500,6 +502,7 @@ function entryScreen(
       if ('tap' in i) {
         if (i.tap === 'back') return leave();
         if (i.tap === 'prev' || i.tap === 'next') return void step(i.tap === 'prev' ? -1 : 1);
+        if (i.tap === 'cry' && page === 'cry') return void playCry();
         const p = tapIndex(i.tap, 'page');
         if (p !== null && PAGES[p]) return void setPage(PAGES[p]);
         const t = tapIndex(i.tap, 'time');
@@ -517,7 +520,8 @@ function entryScreen(
         if (page === 'area') setTime(time + d);
         else if (page === 'forms') setForm(formCursor + d);
         else cyclePage(d);
-      } else if (b === 'b') return leave();
+      } else if (b === 'a' && page === 'cry') playCry();
+      else if (b === 'b') return leave();
       return;
     },
   };

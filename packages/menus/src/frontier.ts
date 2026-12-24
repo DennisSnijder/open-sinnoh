@@ -221,8 +221,12 @@ export function factoryScreen(ctx: MenuContext, request: FactoryRequest): Screen
     const onBall = cursor < n;
     const menuOpen = stage === 'menu' || stage === 'confirm';
     const shown: FactoryView['mons'] = [];
-    if (request.mode === 'rent' && question === 'confirm') picks.forEach((p, i) => shown.push({ ...mon(rentals[p]!), x: CONFIRM_X[i]!, y: MON_AT.y }));
-    else if (onBall) shown.push({ ...mon(party()[cursor]!), ...MON_AT });
+    if (request.mode === 'rent' && question === 'confirm') picks.forEach((p, i) => shown.push({ ...mon(rentals[p]!), mirrored: false, x: CONFIRM_X[i]!, y: MON_AT.y }));
+    else if (onBall) {
+        const m = party()[cursor]!;
+        // The player's own faces its offers (decomp CreateMonSprite's flip).
+        shown.push({ ...mon(m), mirrored: request.mode === 'swap' && !receive && !dex.form(m.species, m.form).flipSprite, ...MON_AT });
+      };
     const names = request.mode === 'rent' ? [...picks.map((p) => monName(ctx, rentals[p]!)), ...(picks.length < count && onBall && !picks.includes(cursor) ? [monName(ctx, rentals[cursor]!)] : [])] : onBall ? [monName(ctx, party()[cursor]!)] : [];
     return {
       app: 'factory',

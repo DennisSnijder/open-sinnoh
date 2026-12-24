@@ -1,7 +1,8 @@
 /**
  * The trade scene (decomp cutscenes/trade_sequence, TRADE_TYPE_NORMAL), one timeline of 30 Hz ticks with no input:
  * the send phase (10 ticks, "… will be sent to …" 60, "Bye-bye, …!" with the cry 60, 20 more, the Pokémon flashes
- * white into its ball and the ball bounces as the screen fades), the tube (the ball rises), the wormhole, the
+ * white into its ball and the ball bounces as the screen fades), the tube (the ball rises), the wormhole (white 8, the two
+ * Pokémon pass 60, white again 16), the
  * other ball comes down, opens on the received Pokémon (its cry), and the receive phase ("… sent over …" with the
  * trade fanfare at least 60, "Take good care of …!" 60, then the fade). The trade BGM plays throughout. The 3D tube
  * and ball models and the palette shimmer are drawn by the app from the timeline (`TradeView`), not timed here.
@@ -27,6 +28,8 @@ export const TRADE_PHASES: { phase: TradeView['phase']; ticks: number }[] = [
 ];
 /** Send phase: the messages' windows (decomp TradeSendPhase_ShowPokemonInfo) and the white flash into the ball. */
 const SEND = { firstMessage: 11, secondMessage: 72, erase: 133, flash: 154 };
+/** Wormhole phase (TradeWormholePhase_Animate): the Pokémon have passed and it fades to white with a sound. */
+const WORMHOLE_FADE = 68;
 /** Receive phase (TradeReceivePhase_ShowMessage): the messages; the fanfare holds the first one at least 60 ticks. */
 const RECEIVE = { firstMessage: 11, secondMessage: 72, erase: 133 };
 
@@ -75,7 +78,7 @@ export function tradeScreen(ctx: MenuContext, request: Trade, done: () => Step):
         tick,
         ticks: TRADE_PHASES[phase]!.ticks,
         sent: look('sent'),
-        received: look('received'),
+        received: { ...look('received'), mirrored: !dex.form(request.received.species, request.received.form).flipSprite },
         message: m === null ? null : { text: m, waiting: false },
       };
     },
@@ -88,6 +91,10 @@ export function tradeScreen(ctx: MenuContext, request: Trade, done: () => Step):
       if (p === 'send' && tick === SEND.secondMessage) startAnim('sent');
       if (p === 'send' && tick === SEND.flash) {
         const se = seq('SEQ_SE_DP_KOUKAN01');
+        if (se) sound?.playSe(se);
+      }
+      if (p === 'wormhole' && tick === WORMHOLE_FADE) {
+        const se = seq('SEQ_SE_DP_KOUKAN03');
         if (se) sound?.playSe(se);
       }
       // Once it stands in its own colours (BrightnessAnimState_Start: 12 ticks from white).

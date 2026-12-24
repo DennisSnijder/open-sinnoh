@@ -661,7 +661,8 @@ export interface FactoryView {
   panel: 'selection' | 'summary';
   balls: { x: number; y: number; picked: boolean }[];
   cursor: { x: number; y: number; menu: boolean };
-  mons: (FactoryMonView & { x: number; y: number })[];
+  /** 0.72.0 `mirrored`: the player's own Pokémon in an exchange. */
+  mons: (FactoryMonView & { x: number; y: number; mirrored: boolean })[];
   names: string[];
   playerName: string;
   message: string;

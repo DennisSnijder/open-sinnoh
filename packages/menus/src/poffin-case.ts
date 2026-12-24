@@ -210,13 +210,18 @@ export function poffinCaseScreen(ctx: MenuContext, done: () => Step): Screen {
 const THROW = 24;
 const SETTLE = 5;
 const RETURN = 8;
+/** Then what it thinks of it: a frame to turn, three hops of 9 when it likes the Poffin, 32 of shaking when it does not. */
+const HOP = 9;
+const REACT = { like: 1 + 3 * HOP, dislike: 1 + 32, neutral: 0 };
+/** The shake's x offset by frame (2 px each way). */
+const SHAKE = [0, 2, 0, -2, 0];
 /** The message closes by itself after 90 frames (WaitForMessageClose). */
 const MESSAGE_FRAMES = 90;
 
 /**
  * The eating scene (decomp poffin_case/cutscene.c): the Poffin flies in an arc from below to the middle and shrinks
  * (1 to 0.5) as the Pokémon comes closer (to (128, 112) at 1.5, hopping); its cry (pinched when it dislikes the
- * Poffin); it goes back; the message.
+ * Poffin); it goes back and hops for joy, shakes itself or does neither; the message.
  */
 export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: () => Step): Screen {
   const t = ctx.text;
@@ -224,8 +229,10 @@ export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: 
   const mon = ctx.state.party[slot]!;
   const pref = poffinPreference(poffin, dex.nature(mon.pid));
   let frame = 0;
-  let phase: 'throw' | 'cry' | 'return' | 'message' = 'throw';
+  let phase: 'throw' | 'cry' | 'return' | 'react' | 'message' = 'throw';
   let messageFrame = 0;
+  /** How high a hop is at `f` (DS px). */
+  const hop = (f: number) => (16 - ((f % HOP) - 4) ** 2) * 1.4;
   const text = () => t.message(pref === 'like' ? 'PoffinCutscene_Text_LikedPoffin' : pref === 'dislike' ? 'PoffinCutscene_Text_DislikedPoffin' : 'PoffinCutscene_Text_NeutralToPoffin', monName(ctx, mon));
   return {
     tick(f): Step {
@@ -238,6 +245,9 @@ export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: 
         phase = 'return';
         frame = 0;
       } else if (phase === 'return' && frame >= RETURN + SETTLE) {
+        phase = REACT[pref] ? 'react' : 'message';
+        frame = 0;
+      } else if (phase === 'react' && frame >= REACT[pref]) {
         phase = 'message';
         frame = 0;
       } else if (phase === 'message') {
@@ -249,14 +259,14 @@ export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: 
     view(): PoffinFeedView {
       const female = monGender(dex, mon) === 'female';
       const at = (t2: number, n: number) => Math.min(t2, n) / n;
+      let monX = 128;
       let monY = 96;
       let scale = 4096;
       let poffinView: PoffinFeedView['poffin'] = null;
       if (phase === 'throw') {
         const k = at(frame, THROW);
         poffinView = frame < THROW ? { type: poffin.type, x: 128, y: Math.round(224 - 128 * k + Math.sin(k * Math.PI) * -64), scale: Math.round(4096 - 2048 * k) } : null;
-        const hop = frame < THROW ? -(((frame % 9) - 4) ** 2) + 16 : 0;
-        monY = 96 + 16 * k - hop * 1.4;
+        monY = 96 + 16 * k - (frame < THROW ? hop(frame) : 0);
         scale = Math.round(4096 + 2048 * k);
       } else if (phase === 'cry') {
         monY = 112;
@@ -265,11 +275,14 @@ export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: 
         const k = at(frame, RETURN);
         monY = 112 - 16 * k + Math.sin(k * Math.PI) * -6;
         scale = Math.round(6144 - 2048 * k);
+      } else if (phase === 'react' && frame > 0) {
+        if (pref === 'like') monY -= hop(frame - 1);
+        else monX += SHAKE[(frame - 1) % SHAKE.length]!;
       }
       return {
         app: 'poffin-feed',
         tick: frame,
-        mon: { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female, x: 128, y: Math.round(monY), scale },
+        mon: { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female, mirrored: !dex.form(mon.species, mon.form).flipSprite, x: monX, y: Math.round(monY), scale },
         poffin: poffinView,
         message: phase === 'message' ? { text: text(), waiting: true } : null,
       };

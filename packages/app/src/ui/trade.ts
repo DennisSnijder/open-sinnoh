@@ -3,7 +3,7 @@
  * as the other DS scenes (evolution.ts `layoutScene`), with the DS message box. The ROM's 2D art per phase
  * (ui2d side-screens.ts): the send and receive phases' black field with the Pokémon's front picture; the ball's
  * light rings (`trade/ball` animation 0) as it goes into the ball and the Poké Ball cell bouncing; the ball rising in
- * the light column (cells 4–6) for the tube; the wormhole the ball rises through; the time of day's sky
+ * the light column (cells 4–6) for the tube; the wormhole where the two Pokémon pass each other; the time of day's sky
  * (`trade/sky_<time>`) the other ball falls through; the rings opening on the received Pokémon (animation 2). The DS
  * draws the tube and the balls in 3D (BMD0 27): here they are these 2D layers. Packs without
  * the art (the fixture) get flat stand-ins.
@@ -26,6 +26,14 @@ const RINGS_IN = [0, 1, 2, 3, 4, 5, 6];
 const RINGS_OUT = [6, 5, 4, 3, 2, 1, 0];
 /** Send phase: the white flash into the ball (12 ticks), the ball's bounce, the fade out (menus trade.ts SEND). */
 const SEND = { flash: 154, ball: 166, fade: 192 };
+/** The tube's end in white (tube_phase.c) and the other ball's start from it (ball_flyby_phase.c), ticks. */
+const TUBE_WHITE = 4;
+const ARRIVE_WHITE = 3;
+/**
+ * The wormhole (wormhole_phase.c): white 8 ticks, 60 in which the sent Pokémon rises from below on the right, over the
+ * received one coming down on the left (their centres' x, and y from and to), then 16 to white. First pictures, unmoved.
+ */
+const PASS = { from: 8, ticks: 60, fade: 16, sent: { x: 200, y: [424, 88] }, received: { x: 56, y: [-40, 88] } } as const;
 
 export function trade(ctx: DrawContext, v: TradeView): HTMLElement {
   const canvas = document.createElement('canvas');
@@ -98,6 +106,11 @@ async function paint(d: DrawContext, v: TradeView, canvas: HTMLCanvasElement): P
     // The brightness fade on the Pokémon's own pixels (decomp BrightnessAnimState toward white).
     drawFront(g, m.img, m.face.y, { x: MON.x, y: MON.y + m.face.yOffset, k: 1 }, { entrance: m.entrance, fade: { color: WHITE, amount: capFlash(white) * 16 } });
   };
+  const white = (amount: number) => {
+    if (amount <= 0) return;
+    g.fillStyle = `rgb(255 255 255 / ${capFlash(Math.min(1, amount))})`;
+    g.fillRect(0, 0, W, H);
+  };
   const t = v.tick;
   switch (v.phase) {
     case 'send': {
@@ -120,17 +133,28 @@ async function paint(d: DrawContext, v: TradeView, canvas: HTMLCanvasElement): P
       const k = t / v.ticks;
       cell(4 + ((t >> 2) % 3), W / 2, H / 2);
       cell(BALL_CELL, W / 2, H - 40 - k * (H / 2 - 40), 1 - 0.75 * k);
+      white((t - (v.ticks - TUBE_WHITE)) / TUBE_WHITE);
       break;
     }
     case 'wormhole': {
-      const k = t / v.ticks;
-      cell(4 + ((t >> 2) % 3), W / 2, H / 2);
-      cell(BALL_CELL, W / 2, H + 16 - k * (H + 32));
+      const k = Math.min(1, Math.max(0, (t - PASS.from) / PASS.ticks));
+      const pass = (m: typeof sent, { x, y }: { x: number; y: readonly [number, number] }, mirrored: boolean) => {
+        const at = Math.floor(y[0] + (y[1] - y[0]) * k);
+        if (m) drawFront(g, m.img, m.face.y, { x, y: at, k: 1 }, { mirrored });
+        else {
+          g.fillStyle = '#d06048';
+          g.fillRect(x - 24, at - 24, 48, 48);
+        }
+      };
+      pass(received, PASS.received, v.received.mirrored);
+      pass(sent, PASS.sent, false);
+      white(t < PASS.from ? 1 - t / PASS.from : (t - PASS.from - PASS.ticks) / PASS.fade);
       break;
     }
     case 'arrive': {
       const k = Math.min(1, t / (v.ticks - 10));
       cell(BALL_CELL, MON.x, -16 + k * (MON.y + 32));
+      white(1 - t / ARRIVE_WHITE);
       break;
     }
     case 'reveal': {

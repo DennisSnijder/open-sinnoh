@@ -250,7 +250,7 @@ class FactoryScene extends FrontierScene<FactoryView> {
     for (const m of v.mons) {
       const pic = d.art.pokemonFront(m.species, m.form, m.shiny, m.gender === 'female', d.scale, false);
       if (!pic) continue;
-      const box = el('div', 'frontier-mon', pic);
+      const box = el('div', `frontier-mon${m.mirrored ? ' is-mirrored' : ''}`, pic);
       place(box, { x: m.x - 40, y: m.y - 40, w: 80, h: 80 });
       parts.push(box);
     }
