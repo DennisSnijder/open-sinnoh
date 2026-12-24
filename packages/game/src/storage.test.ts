@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
-import { NotASaveError } from './save.ts';
+import { NotASaveError } from './save-errors.ts';
 import { IndexedDbSaveStore, SaveStorageFullError, saveFileName, saveFromJson, saveToJson } from './storage.ts';
 
 const save = { format: 'lantern-nds-save', version: 1, savedAt: '2026-10-14T08:00:00.000Z', state: { names: { player: 'Ari', rival: 'Bo' } } } as unknown as SaveEnvelope;
