@@ -1030,7 +1030,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     } else {
       yield* this.slideHealthboxes(foes, -1);
       // Two wild Pokémon (74): "A wild X and Y appeared!".
-      yield* this.say(foes.length === 2 ? this.text.get('AWildPokemonAndPokemonAppeared', [foes[0]!.view.name, foes[1]!.view.name]) : this.text.get('AWildPokemonAppeared', [this.enemy.view.name]));
+      const appeared = this.setup.giratina ? 'TheDistortionWorldsPokemonAppeared' : this.setup.honeyTree ? 'AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney' : foes.length === 2 ? 'AWildPokemonAndPokemonAppeared' : 'AWildPokemonAppeared';
+      yield* this.say(this.text.get(appeared, foes.map((f) => f.view.name)));
     }
     this.foeHpAtSwitch = this.enemy.mon.hp;
     if (this.format === 'multi') {
@@ -1354,6 +1355,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return escaped;
   }
 
+  /** How the player got away (decomp subscript_escape). */
+  private escapeLine(): string {
+    const { mon, view } = this.player;
+    if (mon.ability && bare(mon.ability) === 'ABILITY_RUN_AWAY') return this.text.get('PokemonFledUsingItsAbility', [view.name, this.protocol.abilityName('Run Away')]);
+    if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') return this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]);
+    return this.text.get('GotAwaySafely');
+  }
+
   /** The player's one command (singles, and battler 0 beside an AI partner) and the turn it starts. */
   private *turn(choice: BattleChoice): Tick {
     const own = (a: FoeAction, foes = this.aiActions()) => {
@@ -1366,7 +1375,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     if (choice.kind === 'run') {
       if (this.escapes()) {
-        yield* this.say(this.text.get('GotAwaySafely'));
+        yield* this.say(this.escapeLine());
         this.outcome = 'fled';
         return;
       }
@@ -2447,7 +2456,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (answer.kind === 'switch') return answer.slot;
       if (answer.kind === 'run') {
         if (this.escapes()) {
-          yield* this.say(this.text.get('GotAwaySafely'));
+          yield* this.say(this.escapeLine());
           this.outcome = 'fled';
           return null;
         }

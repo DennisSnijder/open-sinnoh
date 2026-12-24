@@ -21,6 +21,10 @@ const PLAIN: Record<string, string> = {
   GotAwaySafely: 'You slipped away!{clear}',
   CantEscape: 'No way out!{clear}',
   CantEscape2: 'It is stuck here!{clear}',
+  PokemonFledUsingItsAbility: '{var 0} slipped off\nthanks to {var 1}!{clear}',
+  PokemonFledUsingItsItem: '{var 0} slipped off\nwith its {var 1}!{clear}',
+  TheDistortionWorldsPokemonAppeared: 'The {var 0} of this\nstrange place rises!{clear}',
+  AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney: 'A wild {var 0} drops out\nof the sticky tree!{clear}',
   TheWildPokemonFled: 'The wild {var 0} slipped away!{clear}',
   ACriticalHit: 'A lucky strike!',
   ItsSuperEffective: 'That one landed hard!',
@@ -209,6 +213,11 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
     texts.push({ id: tid, text: name });
     return tid;
   });
+  const flavors = ['far too hot', 'far too dusty', 'far too sugary', 'far too sharp', 'far too tart'].map((name, i) => {
+    const tid = id(`Text_FlavorName_${i}`);
+    texts.push({ id: tid, text: name });
+    return tid;
+  });
   // The blackout screen (TEXT_BANK_BLACK_OUT_SCENE: messages 3, a centre, and 4, home; 0–2 unused).
   const blackOut = ['', '', '', '{var 0} hurried back to\nthe rest stop to let\nthe team recover.', '{var 0} hurried back\nhome to let the\nteam recover.'].map((text, i) => {
     const tid = id(`Text_BlackOut_${i}`);
@@ -222,6 +231,7 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
       { id: id('TEXT_BANK_MOVES_USED_IN_BATTLE'), sourceIndex: 0, messages: used },
       { id: id('TEXT_BANK_POKEMON_STAT_NAMES'), sourceIndex: 551, messages: stats },
       { id: id('TEXT_BANK_STATUS_CONDITION_NAMES'), sourceIndex: 219, messages: conditions },
+      { id: id('TEXT_BANK_FLAVOR_NAMES'), sourceIndex: 606, messages: flavors },
     ],
   };
 }

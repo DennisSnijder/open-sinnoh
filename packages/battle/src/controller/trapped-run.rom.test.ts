@@ -55,9 +55,13 @@ describe.skipIf(!ROM)('RUN of a trapped Pokémon (OPENSINNOH_NDS_ROM)', () => {
     const turn = b.sim.turn;
     b.choose({ kind: 'run' });
     untilPrompt();
-    if (!line) return expect(b.done()?.outcome).toBe('fled');
     const text = new BattleText(reg);
     const name = (id: Id) => reg.species.get(id)!.name;
+    if (!line) {
+      expect(b.done()?.outcome).toBe('fled');
+      const how = own.item ? text.get('PokemonFledUsingItsItem', [name(lead.species), reg.items.get(lead.heldItem!)!.name]) : own.ability === 'RUN_AWAY' ? text.get('PokemonFledUsingItsAbility', [name(lead.species), reg.abilities.get(lead.ability!)!.name]) : text.get('GotAwaySafely');
+      return expect(said.at(-1)).toBe(pages(how, [])[0]);
+    }
     const expected =
       line === 'ability' ? text.get('PokemonPreventsEscapeWithAbility', [name(P(`SPECIES_${wild.species}`)), reg.abilities.get(P(`ABILITY_${wild.ability}`))!.name], 'Wild') : text.get('CantEscape2');
     expect(said).toEqual(expect.arrayContaining(pages(expected, [])));

@@ -16843,6 +16843,22 @@
    "text": "It is stuck here!{clear}"
   },
   {
+   "id": "demo:BattleStrings_Text_PokemonFledUsingItsAbility",
+   "text": "{var 0} slipped off\nthanks to {var 1}!{clear}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonFledUsingItsItem",
+   "text": "{var 0} slipped off\nwith its {var 1}!{clear}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_TheDistortionWorldsPokemonAppeared",
+   "text": "The {var 0} of this\nstrange place rises!{clear}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney",
+   "text": "A wild {var 0} drops out\nof the sticky tree!{clear}"
+  },
+  {
    "id": "demo:BattleStrings_Text_TheWildPokemonFled",
    "text": "The wild {var 0} slipped away!{clear}"
   },
@@ -17813,6 +17829,42 @@
   {
    "id": "demo:BattleStrings_Text_TheFoesMoveEffectWoreOff",
    "text": "TheFoesMoveEffectWoreOff"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonEvadesGroundMovesWithAbility_Ally",
+   "text": "{var 0}: PokemonEvadesGroundMovesWithAbility"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonEvadesGroundMovesWithAbility_Wild",
+   "text": "wild {var 0}: PokemonEvadesGroundMovesWithAbility"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonEvadesGroundMovesWithAbility_Foe",
+   "text": "the foe's {var 0}: PokemonEvadesGroundMovesWithAbility"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonAvoidedTheAttack_Ally",
+   "text": "{var 0}: PokemonAvoidedTheAttack"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonAvoidedTheAttack_Wild",
+   "text": "wild {var 0}: PokemonAvoidedTheAttack"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonAvoidedTheAttack_Foe",
+   "text": "the foe's {var 0}: PokemonAvoidedTheAttack"
+  },
+  {
+   "id": "demo:BattleStrings_Text_ForPokemonTheItemWasFlavor_Ally",
+   "text": "{var 0}: ForPokemonTheItemWasFlavor"
+  },
+  {
+   "id": "demo:BattleStrings_Text_ForPokemonTheItemWasFlavor_Wild",
+   "text": "wild {var 0}: ForPokemonTheItemWasFlavor"
+  },
+  {
+   "id": "demo:BattleStrings_Text_ForPokemonTheItemWasFlavor_Foe",
+   "text": "the foe's {var 0}: ForPokemonTheItemWasFlavor"
   },
   {
    "id": "demo:BattleStrings_Text_PokemonIsConfused_Ally",
@@ -21123,6 +21175,26 @@
    "text": "crush"
   },
   {
+   "id": "demo:Text_FlavorName_0",
+   "text": "far too hot"
+  },
+  {
+   "id": "demo:Text_FlavorName_1",
+   "text": "far too dusty"
+  },
+  {
+   "id": "demo:Text_FlavorName_2",
+   "text": "far too sugary"
+  },
+  {
+   "id": "demo:Text_FlavorName_3",
+   "text": "far too sharp"
+  },
+  {
+   "id": "demo:Text_FlavorName_4",
+   "text": "far too tart"
+  },
+  {
    "id": "demo:Text_BlackOut_0",
    "text": ""
   },
@@ -21827,6 +21899,17 @@
     "demo:Text_ConditionName_4",
     "demo:Text_ConditionName_5",
     "demo:Text_ConditionName_6"
+   ]
+  },
+  {
+   "id": "demo:TEXT_BANK_FLAVOR_NAMES",
+   "sourceIndex": 606,
+   "messages": [
+    "demo:Text_FlavorName_0",
+    "demo:Text_FlavorName_1",
+    "demo:Text_FlavorName_2",
+    "demo:Text_FlavorName_3",
+    "demo:Text_FlavorName_4"
    ]
   }
  ],

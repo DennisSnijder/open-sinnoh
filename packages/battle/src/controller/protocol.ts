@@ -44,6 +44,8 @@ const QUIET_ITEMS = new Set(['Mental Herb', 'Micle Berry', 'Berry Juice']);
 const WISHES: Record<string, string> = { 'move: Healing Wish': 'TheHealingWishCameTrue', 'move: Lunar Dance': 'ItBecameCloakedInAMysticalMoonlight' };
 /** The abilities that cure their holder of a status they keep off, or of any (Shed Skin, Hydration). */
 const STATUS_ABILITIES = new Set(['Shed Skin', 'Hydration', 'Immunity', 'Insomnia', 'Limber', 'Magma Armor', 'Vital Spirit', 'Water Veil', 'Own Tempo', 'Oblivious']);
+/** The two-turn moves whose user cannot be hit meanwhile (decomp MOVE_EFFECT_SEMI_INVULNERABLE). */
+const OUT_OF_REACH = new Set(['MOVE_FLY', 'MOVE_DIG', 'MOVE_DIVE', 'MOVE_BOUNCE', 'MOVE_SHADOW_FORCE']);
 /** What an ability that stops a move says, by its sim name; slots: the holder, the ability, the move. */
 const IMMUNE_MESSAGES: Record<string, string> = {
   Levitate: 'PokemonMakesGroundMovesMissByUsingAbility',
@@ -164,6 +166,8 @@ export class ProtocolPlayback {
   private lastMove: { move: string; user: string; side: string; name: string } | null = null;
   /** The two-turn move each Pokémon charged (decomp: the attack turn's animation runs with effect chance 1). */
   private readonly charged = new WeakMap<Pokemon, Id>();
+  /** The battlers Magnet Rise holds up: a Ground move that does nothing to one says so. */
+  private readonly magnetRise = new Set<number>();
   /** A multi-hit move: its animation plays again before each later hit (decomp LoopMultiHit). */
   private hitAnims: { move: Id; user: Side; target: Side; played: boolean } | null = null;
 
@@ -313,6 +317,7 @@ export class ProtocolPlayback {
         }
         case 'cant': {
           const target = this.sideOf(a);
+          this.charged.delete(target.mon);
           yield* this.cantLine(target, b, c, parts);
           // Then the condition's animation (decomp subscript_fully_paralyzed, _sleeping, _frozen).
           const common = ({ par: 'paralysis', slp: 'sleep', frz: 'freeze' } as Record<string, string>)[b];
@@ -328,10 +333,12 @@ export class ProtocolPlayback {
         case 'switch':
           // Pursuit on a Pokémon switching out (decomp: powerMul 20 for the hit before the switch).
           if (this.lastMove?.move === 'pursuit' && this.lastMove.side !== a.slice(0, 2)) this.host.powerMul = 20;
+          if (this.lastMove?.move !== 'batonpass') this.magnetRise.delete(this.host.battlerOf(a));
           yield* this.host.switchIn(a, false);
           break;
         case 'drag':
           // Roar, Whirlwind (decomp subscript_force_target_to_switch_or_flee): the next one comes out, then the line.
+          this.magnetRise.delete(this.host.battlerOf(a));
           yield* this.host.switchIn(a, true);
           yield* this.say(this.text.get('PokemonWasDraggedOut', [this.sideOf(a).view.name], this.host.who(this.sideOf(a))));
           break;
@@ -748,6 +755,9 @@ export class ProtocolPlayback {
         const e = effect(b);
         const n = t.view.name;
         if (silent) return;
+        if (e === 'Magnet Rise') this.magnetRise.add(t.id);
+        // Decomp subscript_held_item_dislike_flavor.
+        if (e === 'confusion' && used) yield* sided(t, 'ForPokemonTheItemWasFlavor', [this.itemName(used.item), n, this.text.flavor(used.item)]);
         if (e === 'confusion') yield* sided(t, parts.includes('[fatigue]') ? 'PokemonBecameConfusedDueToFatigue' : 'PokemonBecameConfused', [n]);
         else if (e === 'Substitute') yield* sided(t, 'PokemonMadeASubstitute', [n]);
         else if (e === 'Focus Energy' && used) yield* sided(t, 'PokemonUsedTheItemToGetPumped', [n, this.itemName(used.item)]);
@@ -821,7 +831,10 @@ export class ProtocolPlayback {
         else if (e === 'Power Trick') yield* sided(t, 'PokemonSwitchedItsAttackAndDefense', [n]);
         else if (e === 'Embargo') yield* sided(t, 'PokemonCanUseItemsAgain', [n]);
         else if (e === 'Heal Block') yield* sided(t, 'PokemonsMoveWoreOff', [n, this.moveName('Heal Block')]);
-        else if (e === 'Magnet Rise') yield* this.say(this.text.uneven('electromagnetism', [n], this.host.who(t)));
+        else if (e === 'Magnet Rise') {
+          this.magnetRise.delete(t.id);
+          yield* this.say(this.text.uneven('electromagnetism', [n], this.host.who(t)));
+        }
         // Decomp subscript_slow_start_end: the fifth turn's end.
         else if (e === 'Slow Start') yield* sided(t, 'PokemonFinallyGotItsActTogether', [n]);
         else this.stub(parts);
@@ -889,6 +902,7 @@ export class ProtocolPlayback {
       case '-fieldend':
         if (effect(a) === 'Trick Room') yield* plain(cmd === '-fieldstart' ? 'TheDimensionsBecameDistorted' : 'TheTwistedDimensionsReturnedToNormal');
         else if (effect(a) === 'Gravity') {
+          this.magnetRise.clear();
           yield* plain(cmd === '-fieldstart' ? 'GravityIntensified' : 'GravityReturnedToNormal');
           // Decomp subscript_gravity_start: everyone in the air comes down, the fastest first.
           const flying = cmd === '-fieldstart' ? this.host.battlers.filter((x) => x.view.visible && this.flies(x)) : [];
@@ -1012,7 +1026,13 @@ export class ProtocolPlayback {
     const from = parts.find((x) => x.startsWith('[from]'))?.slice(7).trim();
     const target = this.sideOf(a);
     if (cmd === '-activate') yield* this.effectLine(parts, from, null);
-    else if (cmd === '-miss') yield* this.say(this.text.uneven('missed', [target.view.name], this.host.who(target)));
+    else if (cmd === '-miss') {
+      // Decomp subscript_missed: a move at several Pokémon, or one out of reach (Fly, Dig …), was avoided by its target.
+      const missed = this.sideOf(parts[3]!);
+      const reach = this.host.sim.dex.moves.get(this.lastMove!.move).target;
+      if (reach === 'allAdjacentFoes' || reach === 'allAdjacent' || OUT_OF_REACH.has(this.charged.get(missed.mon)?.split(':')[1] ?? '')) yield* this.say(this.text.get('PokemonAvoidedTheAttack', [missed.view.name], this.host.who(missed)));
+      else yield* this.say(this.text.uneven('missed', [target.view.name], this.host.who(target)));
+    }
     else if (from?.startsWith('ability: ')) {
       const ability = from.slice(9);
       this.showAbility(parts, ability);
@@ -1020,6 +1040,10 @@ export class ProtocolPlayback {
       const message = IMMUNE_MESSAGES[ability] ?? (ability === 'Leaf Guard' ? LEAF_GUARD_MESSAGES[this.host.sim.dex.moves.get(this.lastMove!.move).status ?? ''] : undefined);
       if (message) yield* this.say(this.text.get(message, [target.view.name, this.abilityName(ability), this.lastMove!.name], this.host.who(target)));
       else this.host.deps.log.stub(`battle:protocol:-immune:${ability}`, 'no message yet');
+    }
+    else if (this.magnetRise.has(target.id) && this.host.sim.dex.moves.get(this.lastMove!.move).type === 'Ground') {
+      const magnetRise = this.moveName('Magnet Rise');
+      yield* this.say(this.text.get('PokemonEvadesGroundMovesWithAbility', [target.view.name, magnetRise], this.host.who(target)));
     }
     // A one-hit KO move on a higher level.
     else if (parts.includes('[ohko]')) yield* this.say(this.text.get('PokemonIsUnaffected', [target.view.name], this.host.who(target)));

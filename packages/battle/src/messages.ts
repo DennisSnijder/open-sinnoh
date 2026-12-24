@@ -39,6 +39,10 @@ export const BATTLE_STRINGS: Record<string, boolean> = {
   CantEscape: false,
   // RUN of a trapped Pokémon (decomp Battler_IsTrappedMsg).
   CantEscape2: false,
+  PokemonFledUsingItsAbility: false,
+  PokemonFledUsingItsItem: false,
+  TheDistortionWorldsPokemonAppeared: false,
+  AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney: false,
   PokemonPreventsEscapeWithAbility: true,
   // A roamer's escape.
   TheWildPokemonFled: false,
@@ -164,6 +168,7 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'TheFoesMoveRaisedItsTeamsSpecialDefense', 'YourTeamsMoveEffectWoreOff', 'TheFoesMoveEffectWoreOff',
   ],
   sided: [
+    'PokemonEvadesGroundMovesWithAbility', 'PokemonAvoidedTheAttack', 'ForPokemonTheItemWasFlavor',
     'PokemonIsConfused', 'PokemonBecameConfused', 'PokemonBecameConfusedDueToFatigue', 'PokemonSnappedOutOfConfusion', 'PokemonFlinched', 'PokemonIsHitWithRecoil',
     'PokemonHadItsEnergyDrained', 'PokemonsHealthIsSappedByLeechSeed', 'PokemonWasSeeded', 'MoveRestoredPokemonsHP', 'PokemonAbsorbedWithItsRoots', 'PokemonPlantedItsRoots',
     'PokemonSurroundedItselfWithAVeilOfWater', 'PokemonIsBuffetedByTheWeather', 'PokemonIsAfflictedByTheCurse', 'PokemonIsHurtByMove', 'PokemonWasFreedFromMove',
@@ -284,6 +289,7 @@ export class BattleText {
     this.bank('TEXT_BANK_MOVES_USED_IN_BATTLE');
     this.bank('TEXT_BANK_POKEMON_STAT_NAMES');
     this.bank('TEXT_BANK_STATUS_CONDITION_NAMES');
+    this.bank('TEXT_BANK_FLAVOR_NAMES');
   }
 
   /** One of the `UNEVEN` messages in the side's wording. */
@@ -337,6 +343,13 @@ export class BattleText {
     const i = CONDITION_INDEX[status];
     const id = i === undefined ? undefined : this.bank('TEXT_BANK_STATUS_CONDITION_NAMES')[i];
     if (!id) throw new Error(`battle: no condition name for ${status}`);
+    return plainText(this.text(id));
+  }
+
+  /** What a disliked berry was ("too spicy"), by its sim name (decomp HOLD_EFFECT_HP_PCT_RESTORE_SPICY … _SOUR). */
+  flavor(berry: string): string {
+    const id = this.bank('TEXT_BANK_FLAVOR_NAMES')[['Figy Berry', 'Wiki Berry', 'Mago Berry', 'Aguav Berry', 'Iapapa Berry'].indexOf(berry)];
+    if (!id) throw new Error(`battle: ${berry} confuses nobody`);
     return plainText(this.text(id));
   }
 }
