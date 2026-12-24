@@ -155,7 +155,6 @@ describe.skipIf(!HGSS_ROM)('HeartGold H4: menus and services (OPENSINNOH_HGSS_RO
     expect(result.ok).toBe(true);
     expect(result.determinism).toBe(DETERMINISM);
     expect(result.roundTrip).toBe('identical');
-    // The yard's Pokémon (the stored ones as objects) are not drawn yet.
-    expect(log.report().map((s) => s.key).sort()).toEqual(['cmd:update_daycare_mon_objects']);
+    expect(log.report()).toEqual([]);
   }, 300_000);
 });

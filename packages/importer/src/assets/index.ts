@@ -334,6 +334,8 @@ export function importLandAssets(o: {
   sliceChunks: ((setId: number) => number[]) | null;
   /** Chunks whose model header's vertex count is measured not to match its shapes (HeartGold has four). */
   staleVertexCounts?: ReadonlySet<number>;
+  /** Chunks with a material whose texture their own set lacks, on the DS too (two of HeartGold's houses): drawn untextured. */
+  unboundTextures?: ReadonlySet<number>;
   assets: Map<string, Uint8Array>;
   warn: (w: string) => void;
 }): { models: Model[]; textureAnimations: TextureAnimation[] } {
@@ -366,7 +368,7 @@ export function importLandAssets(o: {
     const sliceChunks = o.sliceChunks ? o.sliceChunks(setId) : null;
     for (const [i, model] of landModels) {
       const fits = model.materials.every((m) => !m.texture || (has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
-      if (sliceChunks?.includes(i) && !fits) {
+      if (sliceChunks?.includes(i) && !fits && !o.unboundTextures?.has(i)) {
         const missing = model.materials.filter((m) => m.texture && !(has(set, 'textures', m.texture) && has(set, 'palettes', m.palette)));
         throw new Error(`land_data ${i}: ${missing.map((m) => `${m.texture}/${m.palette}`).join(', ')} missing from map_tex_set ${setId}`);
       }

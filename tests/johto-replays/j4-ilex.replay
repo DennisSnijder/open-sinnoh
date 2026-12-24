@@ -1,7 +1,7 @@
 from j4-kurt.replay
 # Johto J4 (docs/research/johto-expansion.md): Ilex Forest. The Apprentice's two Farfetch'd, chased and caught from behind,
-# and Cut for it; the tree cut down by Johto's Hive Badge, the shrine, and through to the gatehouse of Route 34, which
-# is the edge of what is open. Infernape knows Cut from here on.
+# and Cut for it; the tree cut down by Johto's Hive Badge, the shrine, and through to the gatehouse of Route 34.
+# Infernape knows Cut from here on.
 party 0 platinum:SPECIES_INFERNAPE 74 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT platinum:MOVE_CUT
 +0 wild flee
 # Ilex Forest: through the gatehouse
@@ -327,7 +327,7 @@ until yesno 600
 +1 release a
 advance text 3000
 until idle 3000
-# the way out: the Route 34 gatehouse, whose far door is the edge of J4
+# the way out: the Route 34 gatehouse
 +0 press left
 until position 40 20 600
 +0 release left
@@ -368,9 +368,4 @@ until idle
 until position 5 4 600
 +0 release up
 until idle
-+0 press up
-until message 300
-+0 release up
-advance text 600
-until idle 600
 +0 assert position hgss:MAP_ROUTE_34_ILEX_FOREST_GATEHOUSE 5 4

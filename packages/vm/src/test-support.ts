@@ -240,6 +240,7 @@ export class FakeField implements FieldHost {
   shakeApricornTree = this.log('shakeApricornTree');
   apricornTreeDone = () => true;
   smashedRock = () => null;
+  showDaycareMons = () => void this.calls.push('showDaycareMons');
   shakes: number[] = [];
   shakeCamera(x: number): void {
     this.shakes.push(x);

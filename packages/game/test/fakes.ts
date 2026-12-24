@@ -226,6 +226,7 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     shakeApricornTree() {},
     apricornTreeDone: () => true,
     smashedRock: () => null,
+    showDaycareMons: () => {},
     playBoatCutscene() {
       throw new Error('fake world: no boat');
     },

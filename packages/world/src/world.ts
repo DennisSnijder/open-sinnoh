@@ -84,11 +84,19 @@ import { WeatherTasks } from './weather-tasks.ts';
 import { entrance, specialDestination, type Location } from './special-location.ts';
 import { ElevatorRide, ShakeTask } from './camera.ts';
 import { HealMachine } from './heal-machine.ts';
-import { PartyFollower } from './party-follower.ts';
+import { followerSet, PARTY_FOLLOWER_LOCALID, PartyFollower } from './party-follower.ts';
 import { AzaleaGym, EternaGym, PastoriaGym, SunyshoreGym, createMapFeature, initMapFeatures, type FeatureHost, type MapFeature } from './gyms/index.ts';
 import { DistortionWorld } from './distortion/feature.ts';
 import { SPARKLE_RENDERER, UndergroundField, undergroundArrival, undergroundTables } from './underground.ts';
 import { UndergroundTransit } from './underground-transit.ts';
+
+/**
+ * HeartGold's Day Care (scrcmd_daycare.c ScrCmd_UpdateDaycareMonObjects): where its two Pokémon stand and how they look
+ * about (MOVEMENT_TYPE 11). Their local ids are above the zone's objects and the party follower's.
+ */
+const DAYCARE_LOCALID = PARTY_FOLLOWER_LOCALID + 1;
+const DAYCARE_SPOTS = [[8, 5], [10, 9]] as const;
+const DAYCARE_MOVEMENT = 11;
 
 /** The destroy-obstacle effect's animations are 45 frames (graphic/hiden_effect, ov6_02248050). */
 const DESTROY_OBSTACLE_TICKS = 45;
@@ -1121,7 +1129,7 @@ export class FieldWorld implements OpenSinnohWorld {
     // Every tick, for every object: assignments, since spreads with conditions cost several times as much.
     const objects: GameState['objects'] = [];
     for (const a of this.actors.values()) {
-      if (this.featureActors.has(a)) continue;
+      if (this.featureActors.has(a) || a.localId >= DAYCARE_LOCALID) continue;
       const o = { zone: a.zone } as GameState['objects'][number];
       if (a.type) o.wander = { originX: a.type.originX, originZ: a.type.originZ, rng: { ...a.type.rng } };
       o.localId = a.localId;
@@ -3072,6 +3080,22 @@ export class FieldWorld implements OpenSinnohWorld {
     this.effects.addNamed(obstacle === 0 ? 'CUT' : 'ROCK_SMASH', obstacle === 0 ? 'cut' : 'smash', at);
     this.sound.play(obstacle === 0 ? 1611 : 1610);
     this.obstacleTicks = DESTROY_OBSTACLE_TICKS;
+  }
+
+  showDaycareMons(): void {
+    for (const [i, [x, z]] of DAYCARE_SPOTS.entries()) {
+      const localId = DAYCARE_LOCALID + i;
+      this.actors.delete(localId);
+      const mon = this.state.daycare.mons[i]?.mon;
+      const set = mon && followerSet(this.reg, mon);
+      if (!set) continue;
+      const a = createActor(localId, isShiny(mon.otId, mon.pid) ? (set.shiny ?? set.sprite) : set.sprite, x, z, this.hero.y, 'down', DAYCARE_MOVEMENT, this.zone.id);
+      a.y = this.heightAt(a.cur[0], a.cur[2], a.y);
+      this.applyMovementType(a);
+      this.updatePosition(a);
+      a.prev = [...a.cur];
+      this.actors.set(localId, a);
+    }
   }
 
   smashedRock(): { wild: WildSpec } | { item: Id } | null {

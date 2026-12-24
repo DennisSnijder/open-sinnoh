@@ -16,6 +16,8 @@
     "registry": "zones",
     "id": "hgss:MAP_NEW_BARK",
     "operations": [
+      { "op": "test", "path": "/events/objects/6/label", "value": "hgss:scr_seq_T20_017" },
+      { "op": "replace", "path": "/events/objects/6/label", "value": "johto:Cameron" },
       { "op": "test", "path": "/events/objects/8/label", "value": "hgss:scr_seq_T20_004" },
       { "op": "replace", "path": "/events/objects/8/label", "value": "johto:NewBark_Friend" },
       {
@@ -74,6 +76,8 @@
     "registry": "zones",
     "id": "hgss:MAP_CHERRYGROVE",
     "operations": [
+      { "op": "test", "path": "/events/objects/5/label", "value": "hgss:scr_seq_T21_009" },
+      { "op": "replace", "path": "/events/objects/5/label", "value": "johto:Cameron" },
       { "op": "add", "path": "/mapScripts/onFrame/-", "value": { "var": "johto:VAR_JOHTO", "value": 2, "label": "johto:Call_ErrandReady" } },
       { "op": "add", "path": "/sinnohHms", "value": [{ "x": 524, "z": 392, "width": 3, "length": 2 }, { "x": 522, "z": 388, "width": 4, "length": 2 }, { "x": 524, "z": 405, "width": 7, "length": 4 }, { "x": 571, "z": 389, "width": 3, "length": 2 }] }
     ]
@@ -109,6 +113,8 @@
     "registry": "zones",
     "id": "hgss:MAP_RUINS_OF_ALPH",
     "operations": [
+      { "op": "test", "path": "/events/objects/8/label", "value": "hgss:scr_seq_D24R0101_004" },
+      { "op": "replace", "path": "/events/objects/8/label", "value": "johto:Cameron" },
       { "op": "test", "path": "/events/coords/0/label", "value": "hgss:scr_seq_D24R0101_007" },
       { "op": "replace", "path": "/events/coords/0", "value": { "label": "johto:Edge_AlphResearch", "x": 441, "z": 286, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphRoads", "x": 430, "z": 262, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
@@ -118,14 +124,6 @@
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 425, "z": 310, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_AlphChambers", "x": 430, "z": 285, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/sinnohHms", "value": [{ "x": 439, "z": 303, "width": 9, "length": 16 }, { "x": 416, "z": 303, "width": 23, "length": 16 }, { "x": 416, "z": 272, "width": 4, "length": 3 }] }
-    ]
-  },
-  {
-    "registry": "zones",
-    "id": "hgss:MAP_ROUTE_34_ILEX_FOREST_GATEHOUSE",
-    "operations": [
-      { "op": "test", "path": "/events/warps/0/toZone", "value": "hgss:MAP_ROUTE_34" },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route34Gate", "x": 3, "z": 3, "width": 5, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
     ]
   },
   {
@@ -142,9 +140,107 @@
     "operations": [
       { "op": "test", "path": "/weather", "value": "hgss:WEATHER_FLASH" },
       { "op": "replace", "path": "/weather", "value": "platinum:OVERWORLD_WEATHER_DARK_FLASH" },
+      { "op": "test", "path": "/events/warps/2/toZone", "value": "hgss:MAP_ROUTE_46" },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_DarkCaveSouth", "x": 53, "z": 55, "width": 4, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_DARK_CAVE_ROUTE_45_SIDE" },
       { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_DarkCaveNorth", "x": 26, "z": 5, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
       { "op": "add", "path": "/sinnohHms", "value": [{ "x": 24, "z": 5, "width": 4, "length": 3 }, { "x": 17, "z": 17, "width": 11, "length": 4 }, { "x": 13, "z": 24, "width": 6, "length": 3 }] }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_SLOWPOKE_WELL_ENTRANCE",
+    "operations": [
+      { "op": "test", "path": "/events/objects/1/label", "value": "hgss:scr_seq_D26R0101_001" },
+      { "op": "replace", "path": "/events/objects/1/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ILEX_FOREST",
+    "operations": [
+      { "op": "test", "path": "/events/objects/13/label", "value": "hgss:scr_seq_D36R0101_018" },
+      { "op": "replace", "path": "/events/objects/13/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_32",
+    "operations": [
+      { "op": "test", "path": "/events/objects/18/label", "value": "hgss:scr_seq_R32_009" },
+      { "op": "replace", "path": "/events/objects/18/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_34",
+    "operations": [
+      { "op": "test", "path": "/events/objects/15/label", "value": "hgss:scr_seq_R34_012" },
+      { "op": "replace", "path": "/events/objects/15/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_35",
+    "operations": [
+      { "op": "test", "path": "/events/objects/12/label", "value": "hgss:scr_seq_R35_003" },
+      { "op": "replace", "path": "/events/objects/12/label", "value": "johto:Cameron" },
+      { "op": "test", "path": "/events/warps/2/toZone", "value": "hgss:MAP_ROUTE_35_NATIONAL_PARK_POKEATHALON_GATEHOUSE" },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_ParkGate", "x": 362, "z": 267, "width": 2, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route36South", "x": 380, "z": 264, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_34_DAYCARE",
+    "operations": [
+      { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_R34R0101_001" },
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:DayCare_Friend" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_GOLDENROD",
+    "operations": [
+      { "op": "test", "path": "/events/warps/15/toZone", "value": "hgss:MAP_GOLDENROD_GLOBAL_TERMINAL_1F" },
+      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_GlobalTerminal", "x": 316, "z": 349, "width": 1, "length": 1, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } },
+      { "op": "add", "path": "/events/bgs/-", "value": { "label": "johto:GameCorner_Door", "kind": "interact", "sourceType": 0, "x": 351, "z": 360, "y": 0, "facing": "any" } }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_GOLDENROD_BIKE_SHOP",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_T25R0201_000" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:BikeShop_Owner" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_GOLDENROD_RADIO_TOWER_2F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/9/label", "value": "hgss:scr_seq_D23R0102_009" },
+      { "op": "replace", "path": "/events/objects/9/label", "value": "johto:RadioTower_Buena" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_GOLDENROD_TUNNEL_1F",
+    "operations": [
+      { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_D37R0101_002" },
+      { "op": "remove", "path": "/mapScripts/onFrame/0" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_GOLDENROD_TUNNEL_B1F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/9/label", "value": "hgss:scr_seq_D37R0102_005" },
+      { "op": "replace", "path": "/events/objects/9/label", "value": "johto:Tunnel_DressUp" },
+      { "op": "test", "path": "/events/objects/10/label", "value": "hgss:scr_seq_D37R0102_006" },
+      { "op": "replace", "path": "/events/objects/10/label", "value": "johto:Tunnel_PhotoStudio" },
+      { "op": "test", "path": "/events/objects/13/label", "value": "hgss:scr_seq_D37R0102_023" },
+      { "op": "replace", "path": "/events/objects/13/label", "value": "johto:Tunnel_Drawing" }
     ]
   }
 ]

@@ -25,6 +25,7 @@ import { BACKGROUNDS } from '../ui2d/battle.ts';
 import { Names, type NamesFile } from '../names.ts';
 import type { ImportProgress } from '../platinum.ts';
 import { importSound } from '../sound.ts';
+import { readNpcTrades } from '../side-systems.ts';
 import { Sheets } from '../ui2d/sheets.ts';
 import { importHgssBadges } from './badges.ts';
 import { importHgssTrainerSprites } from './battle-art.ts';
@@ -48,16 +49,18 @@ const ROCK_SMASH_SLOTS = 8;
 const TUTOR_LEARNSETS = '/fielddata/wazaoshie/waza_oshie.bin';
 const TUTOR_HEADBUTT = 51;
 const LAST_SPECIES = 493;
+/** The in-game trades and the lent Pokémon (npc_trade.c NPCTrade, 13 of them) and their names' bank (_GetNpcTradeName). */
+const NPC_TRADES = { path: '/a/1/1/2', size: 0x54, names: 200 };
 const APRICORN_SPRITES = ['R', 'Y', 'B', 'G', 'P', 'W', 'BK'];
 /** std_whited_out_to_pokecenter (constants/std_script.h): the blackout's recover script at a Pokémon Center. */
 const STD_WHITED_OUT_TO_POKECENTER = 2013;
 /** GetMomSpawnId: spawn 1, the player's house (not a place a Sinnoh trainer blacks out to). */
 const MOM_SPAWN = 1;
 
-/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 to J4): what a slice converts models for. */
-export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F|ROUTE_32|UNION_CAVE|ROUTE_33|AZALEA|SLOWPOKE_WELL|ILEX_FOREST)(_|$)|^MAP_(RUINS_OF_ALPH|ROUTE_34_ILEX_FOREST_GATEHOUSE)$/;
+/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 to J5): what a slice converts models for. */
+export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F|ROUTE_32|UNION_CAVE|ROUTE_33|AZALEA|SLOWPOKE_WELL|ILEX_FOREST|ROUTE_34)(_|$)|^MAP_(RUINS_OF_ALPH|ROUTE_35|ROUTE_35_GOLDENROD_GATEHOUSE)$|^MAP_GOLDENROD(_(GYM|BIKE_SHOP|FLOWER_SHOP|POKECENTER_B?1F|RADIO_TOWER_[12]F|DEPARTMENT_STORE_([1-6]F|BASEMENT|ELEVATOR)|TUNNEL_B?1F|MAGNET_TRAIN_STATION_1F|BILLS_HOUSE|FRIENDSHIP_CHECKER_HOUSE|NORTHEAST_HOUSE|NAME_RATER_HOUSE))?$/;
 /** Its outdoor zones: the overworld chunks around them show at their edges. */
-const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET', 'MAP_ROUTE_32', 'MAP_RUINS_OF_ALPH', 'MAP_ROUTE_33', 'MAP_AZALEA'];
+const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET', 'MAP_ROUTE_32', 'MAP_RUINS_OF_ALPH', 'MAP_ROUTE_33', 'MAP_AZALEA', 'MAP_ROUTE_34', 'MAP_GOLDENROD', 'MAP_ROUTE_35'];
 
 export interface HgssContentOptions {
   /** Convert only the open zones' models (and the overworld around them): what the headless tests need. */
@@ -229,6 +232,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
     headbuttTutor: [...speciesNumber.values()]
       .filter((n) => n >= 1 && n <= LAST_SPECIES && (learnsets[(n - 1) * 8 + (TUTOR_HEADBUTT >> 3)]! >> (TUTOR_HEADBUTT & 7)) & 1)
       .map((n) => platinum.species(n)),
+    npcTrades: readNpcTrades({ fs, item: itemByNumber, species: (n) => platinum.species(n), tradeName: (n) => bankText(NPC_TRADES.names, n) }, NPC_TRADES.path, NPC_TRADES.size),
   };
 
   return {

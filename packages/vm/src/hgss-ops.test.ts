@@ -73,6 +73,15 @@ describe("HeartGold's own ops", () => {
     expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(9);
   });
 
+  it('B picks its last entry, the way out', () => {
+    const d = run([`menu_init 1, 1, 0, 1, var(fixture:VAR_SCENE), ${LOCAL_BANK}`, 'menu_item_add 0, 255, 7', 'menu_item_add 1, 255, 9', 'menu_exec']);
+    d.until(() => d.vm.view().menu !== null, 5);
+    for (let i = 0; i < 3; i++) d.tick();
+    d.press('b');
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(9);
+  });
+
   it("registers the Pokégear's cards and phone numbers once each", () => {
     const d = run([
       'register_gear_number 1',
@@ -119,6 +128,36 @@ describe("HeartGold's own ops", () => {
     expect(named.state.names).toEqual({ ...base, extra: { 'hgss:rival': 'SOREN' } });
     // Read before it is given: a loud failure, never the base's rival.
     expect(() => run(['buffer_rival_name 1'], () => {}, 'hgss').tick()).toThrow(/hgss's rival has no name/);
+  });
+
+  it('the lift: the floor it was entered from, 0 the basement; any other place is an error', () => {
+    const from = (zone: string) => {
+      const d = run(['get_dynamic_warp_floor_no var(fixture:VAR_SCENE)'], (s) => (s.specialLocation = { zone: zone as Id, warp: 0, x: 0, z: 0, facing: 'up' }));
+      d.until(() => !d.vm.running(), 5);
+      return d.state.vars['fixture:VAR_SCENE' as Id] ?? 0;
+    };
+    expect(from('hgss:MAP_GOLDENROD_DEPARTMENT_STORE_4F')).toBe(4);
+    expect(from('hgss:MAP_GOLDENROD_DEPARTMENT_STORE_BASEMENT')).toBe(0);
+    expect(() => from('fixture:TOWN')).toThrow(/no floor of a store/);
+  });
+
+  it('mon_add_contest_value adds up to 255, and nothing once the sheen is full', () => {
+    const { registries } = loadFixture();
+    const d = run(['mon_add_contest_value 0, 1, 40', 'mon_add_contest_value 0, 2, 250', 'mon_add_contest_value 0, 2, 250', 'mon_add_contest_value 1, 1, 40'], (s) => {
+      s.party = [testMon(registries, 'fixture:SPECIES_MOSSLET', 5), testMon(registries, 'fixture:SPECIES_DRIPLING', 5)];
+      s.party[1]!.condition.sheen = 255;
+    });
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.party[0]!.condition).toMatchObject({ beauty: 40, cute: 255 });
+    expect(d.state.party[1]!.condition.beauty).toBe(0);
+  });
+
+  it('nobody has dress-up photos, and no Pokémon in the slot is an error', () => {
+    const d = run(['set_var var(fixture:VAR_SCENE), 9', 'hg_cmd_255 0, var(fixture:VAR_SCENE)']);
+    d.until(() => !d.vm.running(), 5);
+    expect(d.state.vars['fixture:VAR_SCENE' as Id] ?? 0).toBe(0);
+    const e = run(['return_loan_mon 0']);
+    expect(() => e.until(() => !e.vm.running(), 5)).toThrow(/no Pokémon in party slot 0/);
   });
 
   it('trainer_battle that may be lost heals the party on a loss and goes on', () => {

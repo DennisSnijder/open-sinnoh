@@ -117,6 +117,16 @@ johto:Edge_DarkCaveNorth::
   release_all
   end
 
+johto:Edge_DarkCaveSouth::
+  lock_all
+  message text(johto:Text_RoadClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepNorth)
+  wait_movement
+  release_all
+  end
+
 johto:Edge_AlphRoads::
   lock_all
   message text(johto:Text_RoadClosed)
@@ -147,9 +157,29 @@ johto:Edge_AlphResearch::
   release_all
   end
 
-johto:Edge_Route34Gate::
+johto:Edge_ParkGate::
+  lock_all
+  message text(johto:Text_ParkGateClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_Route36South::
   lock_all
   message text(johto:Text_RoadClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_GlobalTerminal::
+  lock_all
+  message text(johto:Text_GlobalTerminalClosed)
   wait_button
   close_message
   apply_movement 255, movement(johto:MV_StepSouth)
@@ -278,6 +308,166 @@ johto:Gatehouse_Friend::
 
 johto:Gatehouse_Friend/1::
   go_to label(hgss:scr_seq_R31R0101_000)
+
+johto:Cameron::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_Cameron)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:RadioTower_Buena::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_Buena)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:Tunnel_DressUp::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_DressUpClosed)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:Tunnel_PhotoStudio::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_PhotoStudioClosed)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:Tunnel_Drawing::
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_DrawingClosed)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:GameCorner_Door::
+  play_se 1500
+  lock_all
+  message text(johto:Text_GameCornerClosed)
+  wait_button
+  close_message
+  release_all
+  end
+
+johto:DayCare_Friend::
+  lock_all
+  buffer_player_name 0
+  get_player_gender var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:DayCare_Friend/1)
+  message text(hgss:msg_0385_R34R0101_00010)
+  wait_button
+  go_to label(johto:DayCare_Friend/2)
+
+johto:DayCare_Friend/1::
+  message text(hgss:msg_0385_R34R0101_00000)
+  wait_button
+  go_to label(johto:DayCare_Friend/2)
+
+johto:DayCare_Friend/2::
+  get_player_gender var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:DayCare_Friend/3)
+  message text(hgss:msg_0385_R34R0101_00011)
+  wait_button
+  go_to label(johto:DayCare_Friend/4)
+
+johto:DayCare_Friend/3::
+  message text(hgss:msg_0385_R34R0101_00001)
+  wait_button
+  go_to label(johto:DayCare_Friend/4)
+
+johto:DayCare_Friend/4::
+  get_player_gender var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:DayCare_Friend/5)
+  message text(hgss:msg_0385_R34R0101_00012)
+  wait_button
+  go_to label(johto:DayCare_Friend/6)
+
+johto:DayCare_Friend/5::
+  message text(hgss:msg_0385_R34R0101_00002)
+  wait_button
+  go_to label(johto:DayCare_Friend/6)
+
+johto:DayCare_Friend/6::
+  get_player_gender var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:DayCare_Friend/7)
+  message text(hgss:msg_0385_R34R0101_00013)
+  wait_button
+  go_to label(johto:DayCare_Friend/8)
+
+johto:DayCare_Friend/7::
+  message text(hgss:msg_0385_R34R0101_00003)
+  wait_button
+  go_to label(johto:DayCare_Friend/8)
+
+johto:DayCare_Friend/8::
+  get_player_gender var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:DayCare_Friend/9)
+  message text(hgss:msg_0385_R34R0101_00014)
+  wait_button
+  close_message
+  go_to label(johto:DayCare_Friend/10)
+
+johto:DayCare_Friend/9::
+  message text(hgss:msg_0385_R34R0101_00004)
+  wait_button
+  close_message
+  go_to label(johto:DayCare_Friend/10)
+
+johto:DayCare_Friend/10::
+  play_se 1538
+  remove_object 1
+  remove_object 2
+  wait_se 1538
+  set_var_from_value var(hgss:VAR_UNK_408E), 5
+  set_flag flag(hgss:FLAG_UNK_22D)
+  release_all
+  end
+
+johto:BikeShop_Owner::
+  check_flag flag(hgss:FLAG_UNK_089)
+  go_to_if "eq", label(johto:BikeShop_Owner/1)
+  check_item item(platinum:ITEM_BICYCLE), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:BikeShop_Owner/2)
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_BikeShopOwner)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_UNK_089)
+  release_all
+  end
+
+johto:BikeShop_Owner/1::
+  go_to label(hgss:scr_seq_T25R0201_000)
+
+johto:BikeShop_Owner/2::
+  go_to label(hgss:scr_seq_T25R0201_000)
 
 johto:Kurt_Thanks::
   lock_all

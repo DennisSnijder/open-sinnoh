@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 to J4 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J5 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -590,9 +590,74 @@ import is unchanged):
   going on; the talk sweep before and after. Unit tests: the Gym (`azalea.test.ts`), the balls (`bag.test.ts`), Johto's HM
   rule (`field-moves.test.ts`).
 
+### J5. Goldenrod and the Plain Badge (large, ~14 days)
+
+**Scope:**
+- **Route 34:** its trainers, the three sisters' hideout, and the Day Care with its couple;
+- **Goldenrod City:** its streets, houses, Center (the blackout spawn), the Department Store with its marts, lift, trade and
+  drawing, the Radio Tower's first two floors, the Tunnel's shops and trainers, the train station's hall;
+- **Whitney's Gym:** the Plain Badge, TM45, and Strength's boulders with it;
+- **Route 35** up to the National Park's gate; its gatehouse's Spearow with the letter for Route 31.
+
+**Decisions:**
+1. **Levels** (decision 5): two badges, so trainers stand at 49. Whitney uses `WHITNEY_2`, 5 above it (54), as Falkner and
+   Bugsy. Todd, Ian, Gina, Irwin, Arnie and Walt use their third parties, as Liz and Ralph.
+2. **The Radio Card** is kept (`GameState.pokegear`), and nothing plays it. The Pokétch stays the device (decision 8), and
+   a radio would need its own screen, its shows and their effect on encounters. The quiz stays, since Whitney leaves the
+   Tower for her Gym with it. The lines that tell the player to open a Pokégear are rewritten to say so plainly.
+   Buena's password needs the radio: she has one line and gives no Blue Card.
+3. **The Bike Shop:** the bag's Bicycle is Platinum's own (one item number), so the player never gets a second one. The
+   owner sees the bike and asks the player to ride it around town. A trainer without one (a mod's start) gets his.
+4. **The Day Care** is the player's one Day Care (decision 8): the couple looks after the same two Pokémon as Solaceon's.
+   The friend's introduction stays; the phone numbers and the calls about Eggs do not.
+5. **The SquirtBottle** comes with the badge. The tree it is for stands on Route 36, past the edge.
+6. **Trades** read HeartGold's own list. Until now a trade in Johto (Violet's Onix) read Platinum's by the same number.
+7. **Left out, each behind a closed door with a line:** the National Park and its Bug-Catching Contest, the Pokéathlon
+   Dome, the Game Corner (Voltorb Flip is a game of its own) and the Global Terminal (it trades over the internet). The Tunnel's
+   studio (dress-up, photos, its Accessory drawing) has a line each. Shut by HeartGold's story itself: the Tunnel's lower
+   floor, the Tower above the second floor, the train.
+
+**Risks:**
+- Two games' numbers meet again: trades, floor names, Strength's state and boulder sprite.
+- Strength opens ways in places that are already open (Union Cave, Dark Cave, the Slowpoke Well).
+- The city's many doors: each leads into an open zone, or is closed on purpose.
+
+**Done when:**
+- `j5-route34`, `j5-plain` and `j5-route35` go from the Ilex gatehouse to the edge of Route 35, twice on seeds 1 to 3 with
+  save round trips;
+- Whitney's levels, the marts' stock, the lift, both trades, the Name Rater, the Day Care, the Bike Shop with and without a
+  bike, and the Spearow's delivery have a test each;
+- a boulder does not move before the Plain Badge and does after it;
+- a search on foot and by Surf, with the boulders gone, finds no way past the edges and no place without a way back;
+- a J4 save goes on, and the talk sweep passes before and after the badge;
+- the browser spec shows the new places.
+
+*As built* (the `johto` pack at 0.5.0; one import bump, `hgss-11`: Johto players import HeartGold again, Platinum's import does
+not change; contracts 0.74.0, no save bump):
+
+- **Edges:** the National Park's gate on Route 35 (which also led to the Pokéathlon), Route 36 past the tree Cut opens, the
+  Global Terminal's street, the Game Corner's door, and Dark Cave's far side: its boulder moves with the Plain Badge, and
+  behind it lies Route 46. The edge at Ilex Forest's north gatehouse is gone.
+- **Importer bug found by the walk:** the Game Corner is Kanto by its header, so the add-on drops its zone and the city's
+  warp to it. Every later door of the city then led one house too far on the way out. A warp's number now skips the dropped
+  ones (`keptWarp`).
+- **Numbers of two games:** `init_npc_trade` reads the script's own game's trades (`GameTables.npcTrades`), floor names come
+  from HeartGold's menu words (`floorEntry`), Strength's state is one flag and the boulder is known by its sprite number in
+  either game. B in a HeartGold menu picks its last entry, as its touch menu does (without it a store clerk asked forever).
+- **Day Care:** the two Pokémon stand in the house's yard (`FieldHost.showDaycareMons`). After the friend's scene the
+  expansion sets the story var past the phone number's part.
+- **Cameron** has one line on the eight maps where he stands; no photo is taken.
+- **The walk:** with every tree, rock and boulder gone, no way on foot or by Surf passes an edge, and every place reached on
+  foot has a way back.
+- **Left:** the National Park and the contest, the Pokéathlon, the Game Corner, the Global Terminal, the Tunnel's studio, the
+  radio with Buena's password, Cameron's photos, Sudowoodo (the SquirtBottle waits for Route 36), Headbutt.
+- **Tests.** `tests/integration/johto-plain.rom.test.ts`: `j5-route34`, `j5-plain` and `j5-route35` (each from the one before),
+  twice with save round trips; Whitney's levels, the counters' stock, both trades, the Day Care's yard, the Bike Shop with a
+  bike, the letter, the boulder, the walk, a J4 save going on, the talk sweep before and after. Unit tests: `hgss-ops.test.ts`.
+
 ### Later (each about 1–2 weeks, outline only)
 
-- **Goldenrod:** Whitney, the Radio Tower card and the Bug-Catching Contest. Decide the Pokégear's radio here.
+- **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
 - **Ecruteak:** Morty, the Burned Tower, and the beasts set roaming on Platinum's roamer system, among Johto's routes.
 - **Olivine and Cianwood:** the lighthouse, Chuck's winch, Jasmine, and the S.S. Aqua's port as a second dock to
   Canalave.
