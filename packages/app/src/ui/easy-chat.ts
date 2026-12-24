@@ -12,7 +12,7 @@ import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH } from './board.t
 import { el } from './core.ts';
 import type { Palette } from './pixel-font.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
-import { appear, ghost, type Move, Moves, play, VBLANK } from './transition.ts';
+import { appear, flash, ghost, type Move, Moves, play, VBLANK } from './transition.ts';
 import './easy-chat.css';
 
 const CURSORS = 'easy_chat/cursors';
@@ -36,6 +36,8 @@ const WORDS = { top: 46, x: 32, y: 48, dx: 112, dy: 24, pad: 8, width: [104, 88]
 const SCROLL = { x: 240, up: 64, down: 144 };
 /** The touch screen's part: beside or under the page, with its two buttons. */
 const TOUCH = { side: 112, under: 72, button: { width: 88, height: 56 }, beside: [[12, 28], [12, 108]], below: [[28, 8], [140, 8]] } as const;
+/** A mode button's pictures (up, going in twice, in): its label's first line in each, and how long the middle two show, in vertical blanks. */
+const PRESS = { label: [14, 13, 12, 13], up: 0, going: [[1, 2], [2, 4]], in: 3 } as const;
 
 const ink = (d: DrawContext, name: 'text' | 'word' | 'closed' | 'button'): Palette => {
   const sheet = d.art.sheet('easy_chat/ink');
@@ -134,8 +136,8 @@ function ground(d: DrawContext, v: EasyChatView): HTMLElement[] {
   ];
 }
 
-/** GROUP MODE and ABC MODE on the DS's touch screen. */
-function modes(d: DrawContext, v: EasyChatView, side: boolean): HTMLElement[] {
+/** GROUP MODE and ABC MODE on the DS's touch screen; the one pressed in `move` goes in, the other is up at once. */
+function modes(d: DrawContext, v: EasyChatView, side: boolean, move: Move<EasyChatView, Kind> | null): HTMLElement[] {
   const [x0, y0] = side ? [DS_WIDTH, 0] : [0, DS_HEIGHT];
   const ground = bgPicture(d, 'easy_chat/touch', x0, y0) ?? at(el('span', 'ec-plain-touch'), x0, y0, DS_WIDTH, DS_HEIGHT);
   if (!side) ground.dataset.backdropSplit = '';
@@ -144,9 +146,16 @@ function modes(d: DrawContext, v: EasyChatView, side: boolean): HTMLElement[] {
     ground,
     ...(['group', 'letter'] as const).map((by, i) => {
       const on = v.by === by;
-      const lines = v.modes[i]!.trim().split('\n').map((l) => d.text(l.trim(), ink(d, 'button')));
-      const art = sprite(d, 'easy_chat/mode_button', on ? 1 : 0, 0, 0);
-      const b = tapButton(d, `by:${by}`, `ec-mode${art ? '' : ' plain'}`, [...(art ? [art] : []), el('span', 'ec-mode-label', ...lines)]);
+      const lines = v.modes[i]!.trim().split('\n');
+      const face = (picture: 0 | 1 | 2 | 3) => {
+        const art = sprite(d, 'easy_chat/mode_button', picture, 0, 0);
+        return el('span', 'ec-mode-face', ...(art ? [art] : []), at(el('span', 'ec-mode-label', ...lines.map((l) => d.text(l.trim(), ink(d, 'button')))), 0, PRESS.label[picture] + (2 - lines.length) * 8, width, lines.length * 16));
+      };
+      const b = tapButton(d, `by:${by}`, `ec-mode${d.art.sheet('easy_chat/mode_button') ? '' : ' plain'}`, [face(on ? PRESS.in : PRESS.up)]);
+      if (on && move && move.from.by !== by) {
+        let start = 0;
+        for (const [picture, length] of PRESS.going) b.append(flash(move, face(picture), start * VBLANK, (start += length) * VBLANK));
+      }
       b.setAttribute('aria-pressed', String(on));
       const [x, y] = (side ? TOUCH.beside : TOUCH.below)[i]!;
       return at(b, x0 + x, y0 + y, width, height);
@@ -167,7 +176,7 @@ export function easyChat(wide: DrawContext, v: EasyChatView): HTMLElement {
   const content = v.mode === 'words' ? words(d, v) : lists(d, v);
   root.append(...ground(d, v), content);
   const move = moves.next(root, v);
-  root.append(...topPanel(d, v), ...modes(d, v, side));
+  root.append(...topPanel(d, v), ...modes(d, v, side, move));
   const said = v.message ?? { text: v.prompt, waiting: false };
   root.append(atTiles(messageBox(d, said.text, said.waiting), ...MESSAGE));
   if (v.yesNo) root.append(atTiles(framed(d, 'yes-no', stop(d, 'yes', [d.text(v.yesNo.yes)], 'choice', v.yesNo.cursor === 0), stop(d, 'no', [d.text(v.yesNo.no)], 'choice', v.yesNo.cursor === 1)), ...YES_NO));

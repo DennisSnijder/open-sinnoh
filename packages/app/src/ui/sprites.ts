@@ -7,6 +7,7 @@ import type { DrawContext } from './apps.ts';
 import { at } from './board.ts';
 import './ds-screen.css';
 import { el } from './core.ts';
+import { during } from './transition.ts';
 
 /** The cell of an animation's first frame (NANR sequence order), or null without the sheet. */
 export function animCell(d: DrawContext, path: string, anim: number): number | null {
@@ -42,9 +43,9 @@ export function playing(d: DrawContext, path: string, anim: number, x: number, y
   const still = frames.length === 1 || matchMedia('(prefers-reduced-motion: reduce)').matches;
   let from = 0;
   return frames.slice(0, still ? 1 : undefined).map((f) => {
-    const node = sprite(d, path, f.cell, x, y, className)!;
+    const node = sprite(d, path, f.cell, x + (f.dx ?? 0), y + (f.dy ?? 0), className)!;
     const [a, b] = [from / total, (from += f.ticks) / total];
-    if (!still) node.animate([{ opacity: a ? 0 : 1, offset: 0 }, ...(a ? [{ opacity: 1, offset: a }] : []), ...(b < 1 ? [{ opacity: 0, offset: b }] : []), { opacity: b < 1 ? 0 : 1, offset: 1 }], { duration: (total * 1000) / 30, iterations: Infinity, easing: 'steps(1, end)' }).startTime = 0;
+    if (!still) node.animate(during(a, b), { duration: (total * 1000) / 30, iterations: Infinity }).startTime = 0;
     return node;
   });
 }
