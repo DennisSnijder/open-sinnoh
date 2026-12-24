@@ -478,6 +478,20 @@ type SpreadMove = ActiveMove & { openSinnohGone?: Set<SimPokemon> };
 /** Endure and Focus Sash leave it 1 HP (Focus Band's roll comes later, so that one still counts as knocked out). */
 const survives = (p: SimPokemon) => Boolean(p.volatiles['endure']) || (p.hp === p.maxhp && p.hasItem('focussash'));
 
+/** The turn's end effects still to run, by battle, and those a pause put off. */
+const endEffects = new WeakMap<Battle, { running: unknown[]; left?: unknown[] }>();
+/**
+ * Called as a Pokémon faints: the turn's end effects stop after the one that runs, and the rest come as an action of
+ * their own, so experience can be paid between them (decomp CheckFieldConditions and CheckMonConditions ask AnyExpPayout
+ * before each effect). Nothing happens outside the turn's end or after its last effect.
+ */
+export function pauseEndEffects(sim: Battle): void {
+  const effects = endEffects.get(sim);
+  if (!effects?.running.length) return;
+  effects.left = effects.running.splice(0);
+  sim.queue.unshift({ choice: 'residual' } as never);
+}
+
 /**
  * The sim's methods the DS does another way. Damage and move memory have their own files; here the order in which
  * battlers are dealt with, and doubles (docs/research/double-battles.md §5.2, §7.3):
@@ -500,13 +514,23 @@ function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: s
       return target;
     },
     fieldEvent(this: Battle, event: string, targets?: SimPokemon[]) {
-      if (event === 'Residual') {
+      if (event !== 'Residual') return Battle.prototype.fieldEvent.call(this, event, targets);
+      const left = endEffects.get(this)?.left;
+      if (!left) {
         const order = this.getAllActive();
         this.speedSort(order, (a, b) => b.speed - a.speed);
         // Speeds are whole numbers: this parts equal ones and keeps the rest in order.
         order.forEach((p, i) => (p.speed -= i / order.length));
       }
+      // The event's first sort is of its effects: kept at hand to be paused, or those left by a pause in the order they had.
+      this.speedSort = (list) => {
+        delete (this as Partial<Battle>).speedSort;
+        if (left) list.splice(0, list.length, ...left as typeof list);
+        else this.speedSort(list);
+        endEffects.set(this, { running: list });
+      };
       Battle.prototype.fieldEvent.call(this, event, targets);
+      if (!endEffects.get(this)!.left) endEffects.delete(this);
     },
     pokemon: {
       inherit: true,

@@ -211,4 +211,38 @@ describe('Platinum EXP adapter parity (battle-parity E1–E5)', () => {
     expect(b.teams[2]!.sims[1]!.hp).toBe(gain);
     expect(b.battlers[2]!.view.hp).toBe(gain);
   });
+
+  it("E3: a level gained between two of the turn's end effects counts for the next: its HP saves the Pokémon from its own poison", () => {
+    const lead = mon('PIDGEY', 30, 'SPLASH');
+    lead.stats = calcStats(dex.form(lead.species, lead.form).baseStats, 30, lead.ivs, lead.evs, dex.nature(lead.pid));
+    lead.hp = Math.floor(lead.stats.hp / 8) - 1;
+    lead.stats.speed = 1;
+    lead.status = 'poison';
+    lead.exp = dex.expTable(dex.form(lead.species, lead.form).growthRate)[31]! - 1;
+    const [oldMax, oldHp] = [lead.stats.hp, lead.hp];
+    const camper = registries.trainers.get(f('TRAINER_CAMPER'))!;
+    const member = { ...camper.party[0]!, species: f('SPECIES_SQUIRTLE'), level: 10, moves: [f('MOVE_SPLASH')], heldItem: null };
+    const trainer = { ...camper, party: [member, member] };
+    const b = battle([lead], { kind: 'trainer', trainers: [trainer.id], wild: [] }, { ...registries, trainers: new Map([[trainer.id, trainer]]) });
+    // The foe is faster: its poison fells it first, then the lead's own poison comes.
+    const foe = mon('SQUIRTLE', 10, 'SPLASH');
+    foe.hp = 1;
+    configure(b, 1, foe);
+    b.sim.p2.active[0]!.setStatus('psn');
+    untilPrompt(b);
+    b.choose({ kind: 'move', slot: 0 });
+    const messages = untilPrompt(b);
+    expect(lead.level).toBe(31);
+    const gain = lead.stats.hp - oldMax;
+    expect(gain).toBeGreaterThan(0);
+    // An eighth of the new HP, from the HP with the gain: without it the poison would have felled the Pokémon.
+    expect(oldHp).toBeLessThan(Math.floor(oldMax / 8));
+    expect(b.teams[0]!.sims[0]!.hp).toBeGreaterThan(0);
+    expect(b.teams[0]!.sims[0]!.hp).toBe(oldHp + gain - Math.floor(lead.stats.hp / 8));
+    const at = (text: string) => messages.findIndex((m) => m.includes(text));
+    expect(at('earned')).toBeGreaterThanOrEqual(0);
+    expect(messages.map((m) => m.includes('oison')).lastIndexOf(true)).toBeGreaterThan(at('earned'));
+    // The turn ended once.
+    expect(b.sim.turn).toBe(2);
+  });
 });
