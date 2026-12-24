@@ -21,6 +21,7 @@
 
 /* Pockets: the icon tabs on the selector bar (icons 3 px down, as blitted), the name in its field. */
 .ui-layer[data-mode] .bag-board .pocket-tab { display: grid; justify-items: center; align-content: start; padding: calc(var(--unit) * 3) 0 0; min-height: 0; background: none; box-shadow: none; }
+.ui-layer[data-mode] .bag-board .pocket-tab.on { box-shadow: none; }
 .ui-layer[data-mode] .bag-board .pocket-tab:not(:has(canvas))::before { content: ''; width: calc(var(--unit) * 8); height: calc(var(--unit) * 8); margin-top: var(--unit); background: #737b94; }
 .ui-layer[data-mode] .bag-board .pocket-tab.on:not(:has(canvas))::before { background: #f8f8f8; }
 .ui-layer[data-mode] .bag-board .pocket-arrow.rom::before { display: none; }
