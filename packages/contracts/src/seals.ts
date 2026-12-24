@@ -100,7 +100,7 @@ export interface CapsuleEditorView {
   yesNo: { yes: string; no: string; cursor: 0 | 1 } | null;
   /**
    * The Test's Pokémon. `sprite`: its front picture while out of the ball, scaled (0–1) about its feet at (192, 88),
-   * on its front animation's `frame` moved by (`dx`, `dy`). `ball`: the `battle/ball_throws/<ball>` sprite centred at
+   * moved by `entrance` (0.71.0; absent at rest). `ball`: the `battle/ball_throws/<ball>` sprite centred at
    * (x, y), animation `anim` `tick` frames in (or held on `frame` when set), its palette blended `white` (0–1) toward
    * white. `particles`: the seals' send-out effect and the recall's burst, in DS px (drawn like the battle's).
    */
@@ -109,7 +109,7 @@ export interface CapsuleEditorView {
     form: number;
     female: boolean;
     shiny: boolean;
-    sprite: { scale: number; frame: number; dx: number; dy: number } | null;
+    sprite: { scale: number; entrance?: import('./battle.ts').PokemonEntranceView } | null;
     ball: { item: import('@opensinnoh/core').Id; x: number; y: number; anim: 0 | 1; tick: number; frame: number | null; white: number } | null;
     particles: import('./battle.ts').AnimParticle[];
   } | null;

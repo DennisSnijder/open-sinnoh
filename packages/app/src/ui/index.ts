@@ -19,6 +19,7 @@ import { icon, showToast, snapPixels, type IconName } from '@opensinnoh/ui';
 import { PixelFont } from './pixel-font.ts';
 import { readMenuStyle } from '../menu-style.ts';
 import { partyListInput } from './modern-party.ts';
+import { moveSummaryPicture } from './front-picture.ts';
 import { summaryDrawn } from './modern-summary.ts';
 import { dexDrawn } from './modern-dex.ts';
 import { OptionsScreen } from './options-screen.ts';
@@ -318,8 +319,9 @@ export function mountUi(deps: UiDeps): InGameUi {
   };
 
   const draw = (view: AppView | null) => {
-    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(!modern() ? view : view.app === 'summary' ? summaryDrawn(view) : view.app === 'pokedex' ? dexDrawn(view) : view)}` : '';
-    if (key === drawn) return;
+    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : !modern() ? view : view.app === 'pokedex' ? dexDrawn(view) : view)}` : '';
+    // The summary's picture moves in place: rebuilt for it, the page's buttons would be replaced under a finger.
+    if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
     const entering = view !== null && view.app !== drawnApp;
     const oldRoot = host.querySelector<HTMLElement>('[data-screen]');
     const oldFocus = oldRoot?.contains(document.activeElement) ? focusKey(document.activeElement) : null;

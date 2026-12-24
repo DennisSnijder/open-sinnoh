@@ -9,6 +9,7 @@
 import { isShiny, monGender, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type AppRequest, type TradeView } from '@opensinnoh/contracts';
 import type { MenuContext } from './context.ts';
+import { FrontAnim } from './front-anim.ts';
 import { monName } from './party.ts';
 import type { Screen, Step } from './stack.ts';
 
@@ -21,7 +22,7 @@ export const TRADE_PHASES: { phase: TradeView['phase']; ticks: number }[] = [
   { phase: 'tube', ticks: 96 },
   { phase: 'wormhole', ticks: 90 },
   { phase: 'arrive', ticks: 70 },
-  { phase: 'reveal', ticks: 60 },
+  { phase: 'reveal', ticks: 72 },
   { phase: 'receive', ticks: 160 },
 ];
 /** Send phase: the messages' windows (decomp TradeSendPhase_ShowPokemonInfo) and the white flash into the ball. */
@@ -37,7 +38,16 @@ export function tradeScreen(ctx: MenuContext, request: Trade, done: () => Step):
   const sound = ctx.host.sound;
   const slots = [monName(ctx, request.sent), monName(ctx, request.received), request.otName];
   const msg = (n: number) => t.message(TRADE_MESSAGES[n]!, ...slots);
-  const look = (m: Pokemon) => ({ species: m.species, form: m.form, shiny: isShiny(m.otId, m.pid), female: monGender(dex, m) === 'female', ball: m.ball });
+  /** Both Pokémon change between their two pictures with their cry (PokemonSprite_InitAnim: no script moves them here). */
+  const anims: Partial<Record<'sent' | 'received', FrontAnim>> = {};
+  const look = (which: 'sent' | 'received') => {
+    const m = request[which];
+    const entrance = anims[which]?.view;
+    return { species: m.species, form: m.form, shiny: isShiny(m.otId, m.pid), female: monGender(dex, m) === 'female', ball: m.ball, ...(entrance ? { entrance } : {}) };
+  };
+  const startAnim = (which: 'sent' | 'received') => {
+    anims[which] = new FrontAnim(ctx, request[which], { framesOnly: true });
+  };
   const seq = (name: string): Id | null => {
     const id = t.id(name);
     if (ctx.registries.sequences.has(id)) return id;
@@ -64,8 +74,8 @@ export function tradeScreen(ctx: MenuContext, request: Trade, done: () => Step):
         phase: TRADE_PHASES[phase]!.phase,
         tick,
         ticks: TRADE_PHASES[phase]!.ticks,
-        sent: look(request.sent),
-        received: look(request.received),
+        sent: look('sent'),
+        received: look('received'),
         message: m === null ? null : { text: m, waiting: false },
       };
     },
@@ -75,12 +85,15 @@ export function tradeScreen(ctx: MenuContext, request: Trade, done: () => Step):
         const bgm = seq('SEQ_KOUKAN');
         if (bgm) sound?.playBgm(bgm);
       }
-      if (p === 'send' && tick === SEND.secondMessage) sound?.playCry(request.sent.species, request.sent.form);
+      if (p === 'send' && tick === SEND.secondMessage) startAnim('sent');
       if (p === 'send' && tick === SEND.flash) {
         const se = seq('SEQ_SE_DP_KOUKAN01');
         if (se) sound?.playSe(se);
       }
-      if (p === 'reveal' && tick === 30) sound?.playCry(request.received.species, request.received.form);
+      // Once it stands in its own colours (BrightnessAnimState_Start: 12 ticks from white).
+      if (p === 'reveal' && tick === 42) startAnim('received');
+      anims.sent?.tick();
+      anims.received?.tick();
       if (p === 'receive' && tick === RECEIVE.firstMessage) {
         const fanfare = seq('SEQ_FANFA5');
         if (fanfare && sound) {

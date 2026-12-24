@@ -12,6 +12,7 @@ import { dexOf, newGameRecord, type Poffin, type SummaryPageId, type SummaryView
 import { feedPoffin, flavorPreference, isHmMove, wontEat } from '@opensinnoh/services';
 import { menuSe, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
+import { FrontAnim } from './front-anim.ts';
 import { monSheet, moveRow, SKILL_STATS } from './mon-sheet.ts';
 import { monName } from './party.ts';
 import { namingScreen } from './naming.ts';
@@ -115,6 +116,19 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   let ribbonRow = 0;
   let ribbonCol: number | null = null;
   const mon = () => o.party()[slot]!;
+  /** Facing the pages, unless the species' pictures are never turned round (PokemonSummaryScreen_LoadMonSprite). */
+  const mirrored = () => !dex.form(mon().species, mon().form).flipSprite;
+  /**
+   * The Pokémon moves and cries as it is shown (PokemonSummaryScreen_LoadMonAnimation, PlayMonCry); an Egg only hops, by
+   * species 0's script. The battle's own summary (battle_party.c) has no picture to move.
+   */
+  const show = () => {
+    if (battle) return null;
+    const m = mon();
+    const egg = { species: `${m.species.split(':')[0]}:SPECIES_EGG` as Id, form: 0 };
+    return new FrontAnim(ctx, m.isEgg ? egg : m, { flip: mirrored(), silent: m.isEgg });
+  };
+  let anim = show();
   /** The EV/IV view (OpenSinnoh option `statView`): which numbers SKILLS shows; it stays as the Pokémon change. */
   let valueMode = 0;
   const statView = () => ctx.host.options().statView === 0 && !teach;
@@ -223,10 +237,12 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   const changeMon = (d: number) => {
     if (teach || change || moveCursor !== null || ribbonCol !== null) return;
     const n = o.party().length;
+    const from = slot;
     // The feed mode passes over Eggs (they have no CONDITION page).
     do slot = (slot + d + n) % n;
     while (feed && o.party()[slot]!.isEgg);
     battle?.shown(slot);
+    if (slot !== from) anim = show();
     ribbonRow = 0;
     page = showPage();
     restartGraph();
@@ -332,8 +348,9 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
   };
 
   return {
-    /** The CONDITION page's frames: the graph's growth and the sheen's sparkles run on their own. */
+    /** The Pokémon's animation, and the CONDITION page's frames: the graph's growth and the sheen's sparkles run on their own. */
     tick(): Step {
+      anim?.tick();
       if (showPage() !== 'condition') return;
       graphFrame++;
       sheenFrame++;
@@ -341,6 +358,7 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
     },
     view(): SummaryView {
       const m = mon();
+      const entrance = anim?.view;
       const sp = ctx.registries.species.get(m.species)!;
       const data = dex.form(m.species, m.form);
       const table = dex.expTable(data.growthRate);
@@ -375,6 +393,8 @@ export function summaryScreen(ctx: MenuContext, o: { party: () => Pokemon[]; slo
           pokerus: pokerusOf(m),
           markings: m.markings,
           otGender: m.otGender,
+          mirrored: mirrored(),
+          ...(entrance ? { entrance } : {}),
         },
         info: {
           fields: [

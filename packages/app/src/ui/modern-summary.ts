@@ -8,6 +8,7 @@ import { cursorMark, genderMark, h, hpBar, icon } from '@opensinnoh/ui';
 import type { SummaryPageId, SummaryView } from '@opensinnoh/contracts';
 import { ICON_ANIM, hpColor } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
+import { summaryPicture } from './front-picture.ts';
 import { bandScale, fields, footButton, frameOf, gameText, item, line, moveParts, plate, prompts, screen, scrolls, stageScale, statRows, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX, marks, statusMark } from './modern-party.ts';
 import { baseText, levelMark } from './strings.ts';
@@ -28,7 +29,7 @@ const THREE_COLUMNS = 860;
 function hero(d: DrawContext, v: SummaryView, f: Frame, steps: HTMLElement[]): Node[] {
   const m = v.mon;
   const small = f.layout === 'phone' || f.layout === 'side';
-  const pic = d.art.pokemonFront(m.species, m.form, m.shiny, m.gender === 'female', small ? 1 : f.layout === 'tall' ? bandScale(d) : stageScale(f, FRONT_PX), m.egg);
+  const pic = summaryPicture(d.art, m, small ? 1 : f.layout === 'tall' ? bandScale(d) : stageScale(f, FRONT_PX));
   const ballName = d.registries.items.get(m.ball)?.name;
   const ballArt = d.art.sheet('summary/balls') ? d.art.cells('summary/balls', [m.ball.slice(m.ball.indexOf(':') + 1)], DOT_SCALE) : null;
   const ball = ballArt ? h('span', 'mm-ball', ballArt) : null;

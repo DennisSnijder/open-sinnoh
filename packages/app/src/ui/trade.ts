@@ -13,6 +13,7 @@ import { capFlash } from '@opensinnoh/render/flash';
 import { messageBox, type DrawContext } from './apps.ts';
 import { el } from './core.ts';
 import { layoutScene, MESSAGE, place, sceneContext } from './evolution.ts';
+import { drawFront, WHITE } from './front-picture.ts';
 import { S } from '../strings/index.ts';
 
 const W = 256;
@@ -60,7 +61,7 @@ async function paint(d: DrawContext, v: TradeView, canvas: HTMLCanvasElement): P
     const sprites = d.registries.pokemonSprites.get(m.species);
     const form = sprites?.forms[m.form] ?? sprites?.forms[0];
     const face = form && ((m.female && form.frontFemale) || form.front);
-    return form && face ? { img: await d.art.image(m.shiny ? form.shinyAtlas : form.atlas), face } : null;
+    return form && face ? { img: await d.art.image(m.shiny ? form.shinyAtlas : form.atlas), face, entrance: m.entrance } : null;
   };
   const backdrop = v.phase === 'wormhole' ? 'trade/wormhole' : v.phase === 'arrive' || v.phase === 'reveal' ? `trade/sky_${v.background}` : null;
   const [bg, ball, sent, received] = await Promise.all([backdrop ? image(backdrop) : null, image('trade/ball'), mon(v.sent), mon(v.received)]);
@@ -94,15 +95,8 @@ async function paint(d: DrawContext, v: TradeView, canvas: HTMLCanvasElement): P
       g.fillRect(MON.x - 24, MON.y - 24, 48, 48);
       return;
     }
-    g.drawImage(m.img, 0, m.face.y, 80, 80, MON.x - 40, MON.y - 40 + m.face.yOffset, 80, 80);
-    if (white) {
-      // The brightness fade on the Pokémon's own pixels (decomp BrightnessAnimState toward white).
-      g.save();
-      g.globalCompositeOperation = 'source-atop';
-      g.fillStyle = `rgb(255 255 255 / ${capFlash(white)})`;
-      g.fillRect(MON.x - 40, MON.y - 40 + m.face.yOffset, 80, 80);
-      g.restore();
-    }
+    // The brightness fade on the Pokémon's own pixels (decomp BrightnessAnimState toward white).
+    drawFront(g, m.img, m.face.y, { x: MON.x, y: MON.y + m.face.yOffset, k: 1 }, { entrance: m.entrance, fade: { color: WHITE, amount: capFlash(white) * 16 } });
   };
   const t = v.tick;
   switch (v.phase) {
@@ -143,7 +137,7 @@ async function paint(d: DrawContext, v: TradeView, canvas: HTMLCanvasElement): P
       if (t < 30) {
         cell(BALL_CELL, MON.x, MON.y + 16);
         cell(RINGS_OUT[Math.min(RINGS_OUT.length - 1, t >> 2)]!, MON.x, MON.y);
-      } else drawMon(received, Math.max(0, 1 - (t - 30) / 16));
+      } else drawMon(received, Math.max(0, 1 - (t - 30) / 12));
       break;
     }
     case 'receive':
