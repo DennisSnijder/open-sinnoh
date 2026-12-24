@@ -4,7 +4,7 @@
  */
 import { BUTTONS, DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, saveFromJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
+import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
@@ -19,7 +19,9 @@ import { computeLayout, readRenderScale, renderPixelRatio, storeRenderScale, typ
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, dpadDirection, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings, type Direction } from './phone.ts';
 import { applyUpdate, canInstall, promptInstall, requestPersistence, storageLine, storageStatus, updateWaiting, type StorageStatus } from './platform.ts';
-import { saveImportMessage } from './save-errors.ts';
+import { isChunkError } from './chunk.ts';
+import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
+import { askRetry } from './save-retry.ts';
 import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
@@ -40,7 +42,7 @@ import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
-import { createSuspend, SUSPEND_SLOT, suspendOn } from './suspend.ts';
+import { createSuspend, otherAdventure, SUSPEND_SLOT, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { isStarterChoice, StarterScene } from './starter/index.ts';
 import { createWebAudio, type WebAudio } from './audio.ts';
@@ -49,7 +51,7 @@ import { watchGame } from './telemetry/game.ts';
 import { watchPerf } from './telemetry/perf.ts';
 import { playWatcher, track } from './telemetry/analytics.ts';
 import { mountPerfHud } from './debug/perf.ts';
-import { reportsEnabled, setReportsEnabled } from './telemetry/index.ts';
+import { captureError, reportsEnabled, setReportsEnabled } from './telemetry/index.ts';
 import { reportsAnswered } from './telemetry/settings.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
 import { fieldScale, readZoom, stepZoom, storeZoom, WheelSteps, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
@@ -239,12 +241,26 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   const saves = new IndexedDbSaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && suspendOn(), slot: scoped(SUSPEND_SLOT, source.scope) });
+  const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
+  /** The save as CONTINUE would load it (`checkSave`, migrated); throws when it would not load. */
+  const loadable = (save: unknown) => validateSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point) });
+  /**
+   * Writes the game's save. Only the player's word (`asked`: SAVE, a script's save question) replaces another adventure's
+   * save: the credits' save of a game that was never saved goes to the suspend slot beside it, where CONTINUE finds it.
+   */
+  const writeSave = async (save: SaveEnvelope, asked: boolean): Promise<void> => {
+    const before = asked ? undefined : await saves.get(saveSlot);
+    await saves.put(before !== undefined && otherAdventure(before, saveToJson(save)) ? suspendSlot : saveSlot, save);
+    if (session.game.resetSave() === save) resetKept = true;
+  };
+  /** The save a reset goes back to the title with is written: the suspend point, an older moment now, is not. */
+  let resetKept = false;
   // The device: stored options and the save slot the start menu's SAVE writes (a failed write is shown).
   let ui: InGameUi | null = null;
   const device = createDevice({
     log: () => session.game.log,
-    write: (save) => saves.put(saveSlot, save),
+    write: (save, from) => writeSave(save, from !== 'clear'),
     failed: (message) => (ui ? ui.notice(message) : console.error(message)),
     touch: matchMedia('(pointer: coarse)').matches,
   });
@@ -542,10 +558,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     ticks++;
     // After the clear's credits the DS resets to the title (decomp OS_ResetSystem): once the clear's save is
     // stored, the page reloads; CONTINUE loads it. Replays read the reset from the snapshot instead.
-    const cleared = session.game.hasReset() ? session.game.resetSave() : null;
-    if (cleared && !opts.replay && !resetting) {
+    if (session.game.hasReset() && !opts.replay && !resetting) {
       resetting = true;
-      void saves.put(saveSlot, cleared).then(() => location.reload());
+      void leaveWith(session.game.resetSave());
     }
     // The start menu's EXIT (after its save question): back to the title by a reload, as above, without `?continue`
     // (the installed app's shortcut would skip the title again). The suspend point goes first and none is written as the
@@ -559,6 +574,19 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         .catch((e: Error) => console.error(`suspend: not cleared (${e.message})`))
         .then(() => location.replace(url));
     }
+  };
+  /** The reset: back to the title once `save` is written (null: it was refused, and the player told), however often that is tried. */
+  const leaveWith = async (save: SaveEnvelope | null) => {
+    while (save) {
+      try {
+        await writeSave(save, false);
+        break;
+      } catch (e) {
+        console.error(`the save before the reset was not written: ${(e as Error).message}`);
+        await askRetry(saveWriteMessage(e as Error));
+      }
+    }
+    location.reload();
   };
   let resetting = false;
   let quitting = false;
@@ -919,7 +947,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   // Anything that throws in a tick or frame stops the game: reported, and the crash screen shows it (telemetry/crash.ts).
   // A watchdog that stops the game calls `fatal` too.
-  const fatal = (e: Error) => crash(e, 'loop', opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {});
+  const fatal = (e: Error) =>
+    crash(e, 'loop', {
+      ...(opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {}),
+      ...(isChunkError(e) && !opts.replay ? { kept: suspend.keep() } : {}),
+    });
   if (!opts.replay) {
     watchPerf(loopStats, () => fieldDpr);
     // Analytics: the play heartbeat and milestones (badges, Hall of Fame), checked once a second.
@@ -942,7 +974,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     if (document.visibilityState === 'hidden') {
       audio.suspend();
       awake.hide();
-      if (!titleActive && !quitting) void suspend.hide().catch((e: Error) => console.error(`suspend: not kept (${e.message})`));
+      if (!titleActive && !quitting && !resetKept)
+        void suspend.hide().catch((e: Error) => {
+          console.error(`suspend: not kept (${e.message})`);
+          if (e instanceof SaveError) captureError(e, 'suspend');
+        });
     } else {
       audio.resume();
       awake.show();
@@ -1307,6 +1343,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const saved = await suspend.pick(real);
     let save: ContinueInfo | null = null;
     let saveProblem = '';
+    let titleNote = '';
     if (saved !== undefined) {
       try {
         // Only the info panel is read here; Continue loads (and fully validates) the save.
@@ -1319,6 +1356,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       } catch (e) {
         saveProblem = S.game.saveUnreadable((e as Error).message);
       }
+      // A new game's suspend point over an older adventure's save: the card shows the new one, the line says where the other is.
+      if (save && real !== undefined && otherAdventure(saved, real)) {
+        const name = (JSON.parse(real) as { state: { names?: { player?: unknown } } }).state.names?.player;
+        if (typeof name === 'string') titleNote = S.title.unsavedAdventure(name);
+      }
     }
     await showTitle({
       record: titleRecord,
@@ -1330,7 +1372,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       input,
       poll: () => pollGamepads(input),
       save,
-      saveProblem,
+      saveProblem: saveProblem || titleNote,
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
@@ -1342,9 +1384,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         track('game_continue');
       },
       mysteryGiftSave: async () => {
-        const g = session.game;
-        const env = validateSave(saveFromJson((await saves.get(saveSlot))!), g.registries, g.loadOrder, g.labels);
-        return { state: env.state, write: () => saves.put(saveSlot, { ...env, savedAt: new Date().toISOString() }) };
+        const env = loadable(saveFromJson((await saves.get(saveSlot))!));
+        // The screen edits `env.state`: checked again before it replaces the save.
+        return { state: env.state, write: async () => saves.put(saveSlot, loadable({ ...env, savedAt: new Date().toISOString() })) };
       },
       today: () => session.game.clock().date,
       newGame: async (form) => {

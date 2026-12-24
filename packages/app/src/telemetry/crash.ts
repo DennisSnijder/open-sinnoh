@@ -1,7 +1,7 @@
 /**
  * The crash screen: when an error stops the game (the loop threw, a watchdog fired) the player sees what
- * happened, can copy a scrubbed report for the developer and reload. A tab left open across a deploy gets the
- * "OpenSinnoh was updated" screen instead (not an error: no danger, just Reload). OpenSinnoh's own screens, on
+ * happened, can copy a scrubbed report for the developer and reload. A chunk that did not load (a tab left open across
+ * a deploy, a dropped connection) gets the "needs a reload" screen instead (not an error: no danger, just Reload). OpenSinnoh's own screens, on
  * the design system (@opensinnoh/ui): one window over a scrim, full bleed on a phone. Works without a DSN: it
  * only reads the report text (index.ts `reportText`). The first crash wins; later ones only report.
  */
@@ -16,6 +16,8 @@ import './crash.css';
 export interface CrashOptions {
   /** Shown as a quieter third action (the imported game's re-import), or omitted. */
   secondary?: { label: string; run(): void };
+  /** A chunk that did not load: resolves true once the player's place is kept for CONTINUE, which the screen then says. */
+  kept?: Promise<boolean>;
 }
 
 let shown: HTMLElement | null = null;
@@ -28,17 +30,23 @@ export function crash(err: unknown, where: string, opts: CrashOptions = {}): voi
   if (shown) return;
   const text = reportText(error, report);
 
-  // A tab left open across a deploy asks the server for files of the old build, which are gone.
+  // A tab left open across a deploy asks the server for files of the old build, which are gone; a dropped connection
+  // fails the same way, and WebKit never fetches a module again in the page once it failed (chunk.ts).
   const updated = isChunkError(error);
   const head = titleTab(updated ? S.crash.updatedTitle : S.crash.title, { icon: updated ? 'reset' : 'warn', tone: updated ? 'system' : 'danger', id: 'crash-title' });
   // A file of the imported game is missing from the browser's storage: importing the ROM again repairs it.
   const damaged = error instanceof ImportIncompleteError;
   const body = updated
-    ? h('p', 'crash-text', S.crash.updatedText)
+    ? h('p', 'crash-text', S.crash.updatedText(false))
     : damaged
       ? banner(S.crash.incompleteTitle, S.crash.incompleteText)
       : banner(S.crash.stoppedTitle, S.crash.stoppedText);
   body.id = 'crash-text';
+  if (updated)
+    void opts.kept?.then(
+      (kept) => kept && (body.textContent = S.crash.updatedText(true)),
+      (e: Error) => console.error(`suspend: not kept (${e.message})`),
+    );
   // The window is the alert; its error line is not announced a second time.
   body.removeAttribute('role');
   const sentNote = h('p', 'crash-note', reportsSending() ? S.crash.reportSent : S.crash.copyToTell);

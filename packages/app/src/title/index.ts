@@ -45,7 +45,7 @@ export interface TitleDeps {
   /** Polls gamepads into `input` (once per tick). */
   poll(): void;
   save: ContinueInfo | null;
-  /** Why an existing save cannot be continued ('' when fine), shown in the menu. */
+  /** Why an existing save cannot be continued, or that CONTINUE is a new game beside another save ('' for neither): shown in the menu. */
   saveProblem: string;
   newGameDefaults: NewGameOptions;
   /** Load the save / start a new game; a rejection's message is shown in the menu. */
