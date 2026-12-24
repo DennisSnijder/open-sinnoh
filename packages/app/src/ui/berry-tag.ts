@@ -34,15 +34,23 @@ const CORNERS = [
   { x: 1307, y: 1465, dx: -20, dy: 8 },
 ];
 
-function graph(v: BerryTagView): SVGSVGElement {
+/** A flavour's highest value: the graph's field, drawn in the stand-in (the ROM's screen has its own). */
+const FLAVOR_MAX = 40;
+
+function graph(v: BerryTagView, field: boolean): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', `0 0 ${DS_WIDTH} ${DS_HEIGHT}`);
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', v.flavors.map((f) => `${f.label} ${f.value}`).join(', '));
   svg.classList.add('berry-graph');
-  const shape = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-  shape.setAttribute('points', CORNERS.map((c, i) => `${(1 + (c.x + c.dx * v.flavors[i]!.value) / 4096) * 128},${(1 - (c.y + c.dy * v.flavors[i]!.value) / 4096) * 96}`).join(' '));
-  svg.append(shape);
+  const pentagon = (value: (i: number) => number, className: string) => {
+    const shape = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    shape.setAttribute('points', CORNERS.map((c, i) => `${(1 + (c.x + c.dx * value(i)) / 4096) * 128},${(1 - (c.y + c.dy * value(i)) / 4096) * 96}`).join(' '));
+    shape.classList.add(className);
+    svg.append(shape);
+  };
+  if (field) pentagon(() => FLAVOR_MAX, 'field');
+  pentagon((i) => v.flavors[i]!.value, 'flavors');
   return svg;
 }
 
@@ -52,7 +60,7 @@ export function berryTag(wide: DrawContext, v: BerryTagView): HTMLElement {
   const bg = bgPicture(d, 'berry_tag/main', 0, 0);
   root.append(bg ?? at(el('span', 'berry-css-screen'), 0, 0, DS_WIDTH, DS_HEIGHT));
   const label = (s: string, rect: readonly [number, number, number, number], className = '') => atTiles(el('span', `berry-text ${className}`, d.text(s)), ...rect);
-  root.append(at(el('span', 'berry-graph-field', graph(v)), 0, 0, DS_WIDTH, DS_HEIGHT));
+  root.append(at(el('span', 'berry-graph-field', graph(v, !bg)), 0, 0, DS_WIDTH, DS_HEIGHT));
   root.append(label(v.title, WINDOWS.title));
   // The number's sign at the window's edge, the number at x 16, the name at 40.
   const name = atTiles(el('div', 'berry-name'), ...WINDOWS.name);

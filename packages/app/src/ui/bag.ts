@@ -34,6 +34,8 @@ const COUNT_RIGHT = 17 * 8 - 2;
 const REGISTERED_X = 96;
 /** The description window (0, 18) 32 × 6 tiles, text from x 40. */
 const DESCRIPTION = { x: 40, y: 144, w: 216, h: 48 };
+/** Decomp enum ItemPocket. */
+const POCKET_BERRIES = 4;
 /** Phones: rows as tall as the party menu's there (more than the DS's 16 px, for a finger). */
 const TALL_ROW = 24;
 /** Phones: how far the picture runs on past the board on every side (DS px): under the HUD and the notch, and over a part of a pixel at the sides. */
@@ -110,7 +112,7 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   const highlight = () => itemHighlight(d, g);
   // The item being moved is written in another colour, and the cursor is the bar it would go before (SwitchSpritesForSorting).
   const moving = v.moving ?? null;
-  const cursorMark = () => (moving === null ? highlight() : at(el('span', 'move-bar'), LIST.textX - LIST.x, 0, LIST.w + g.x - (LIST.textX - LIST.x) - 4, 0));
+  const cursorMark = () => (moving === null ? highlight() : at(el('span', 'move-bar'), LIST.textX - LIST.x, 0, LIST.w + g.x - (LIST.textX - LIST.x) - 8, 0));
   v.rows.forEach((r, i) => {
     const ink = i === moving ? 'chosen' : undefined;
     const content: Node[] = [el('span', 'item-name', d.text(r.label, ink))];
@@ -210,11 +212,12 @@ function overlays(d: DrawContext, v: BagView, g: Grown): HTMLElement[] {
   const tiles = (node: HTMLElement, x: number, y: number, w: number, h: number) => at(node, x * 8 + g.x, y * 8 + g.y, w * 8, h * 8);
   const out: HTMLElement[] = [];
   if (v.menu) {
-    // windows.c BagUI_ShowItemActionsMenu: 7 tiles wide at tile x 24, its bottom at row 23 (frame included here).
+    // windows.c BagUI_ShowItemActionsMenu: 7 tiles wide at tile x 24 (the berries' 8 at 23, for CHECK TAG), its bottom at row 23 (frame included here).
     const n = v.menu.entries.length;
     const list = el('div', 'app-menu-list');
     v.menu.entries.forEach((e, i) => list.append(stop(d, `menu:${i}`, [d.text(e.label)], 'menu-entry', i === v.menu!.cursor)));
-    const w = tiles(framed(d, 'app-menu', list), 23, 22 - 2 * n, 9, 2 * n + 2);
+    const x = v.pocketTypes[v.pocket] === POCKET_BERRIES ? 22 : 23;
+    const w = tiles(framed(d, 'app-menu', list), x, 22 - 2 * n, DS_WIDTH / 8 - x, 2 * n + 2);
     w.setAttribute('role', 'menu');
     out.push(w);
   }

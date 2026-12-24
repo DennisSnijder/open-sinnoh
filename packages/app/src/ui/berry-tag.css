@@ -2,13 +2,14 @@
 .ui-layer[data-mode] .berry-tag { cursor: pointer; }
 .berry-css-screen {
   background:
-    linear-gradient(#5ac05a, #5ac05a) 0 0 / 100% calc(var(--unit) * 17) no-repeat,
+    linear-gradient(#5ac05a, #5ac05a) 0 0 / calc(var(--unit) * 104) calc(var(--unit) * 17) no-repeat,
     linear-gradient(#e8dcb0, #e8dcb0) calc(var(--unit) * 8) calc(var(--unit) * 134) / calc(100% - var(--unit) * 16) calc(var(--unit) * 52) no-repeat,
     #f8f0d0;
 }
 .berry-graph-field { pointer-events: none; }
 .berry-graph { display: block; width: 100%; height: 100%; }
-.berry-graph polygon { fill: rgb(66 255 123 / 0.6); stroke: #2f9a4c; stroke-width: 1; }
+.berry-graph .field { fill: #e8dcb0; stroke: #c8b880; stroke-width: 1; }
+.berry-graph .flavors { fill: rgb(66 255 123 / 0.6); stroke: #2f9a4c; stroke-width: 1; }
 .berry-tag .ds-picture, .berry-tag .ds-sprite { pointer-events: none; }
 .berry-text { display: flex; align-items: center; line-height: 0; white-space: nowrap; }
 .berry-icon { display: grid; place-items: center; }
