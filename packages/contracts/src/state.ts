@@ -291,6 +291,8 @@ export interface GameState {
   /** Separate stream for wild encounter rolls. */
   encounterRng: PrngState;
   badges: Id[];
+  /** 0.71.0. The badges' polish in the trainer card's case, 0–199 (decomp TrainerCaseBadge polish); a badge without one has 140. Same schema (v26). */
+  badgePolish?: Record<Id, number>;
   /**
    * Seen and caught species (decomp Pokedex), in the order first seen/caught; caught ⊆ seen. `forms`
    * (v11): per seen species, the forms and genders seen, in order (absent when seen without a Pokémon,

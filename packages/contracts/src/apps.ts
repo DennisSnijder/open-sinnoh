@@ -1031,6 +1031,12 @@ export interface TrainerCardView {
   /** Badge i of the eight (decomp badge order) obtained. */
   badges: boolean[];
   /**
+   * 0.71.0. How bright each badge is (decomp enum BadgePolishLevel): 0 filthy, 1 dirty, 2 as it comes, 3 with two sparkles,
+   * 4 with four; absent where the case has no polishing (HeartGold's). Taps: `badge:<i>` chimes, `rub:<x>,<y>[;…]` the
+   * stylus's way over the case (its DS px), `rub-end`.
+   */
+  polish?: number[];
+  /**
    * 0.68.0. An expansion's page of the badge case (`badgeCases`), once the player has one of its badges; `open` shows it
    * in place of `badges`, which stay the base game's. Taps: `case` turns the page (left and right too).
    */

@@ -28,3 +28,4 @@ export * from './seals.ts';
 export * from './slots.ts';
 export * from './scratch-off.ts';
 export * from './tv.ts';
+export * from './badge-polish.ts';

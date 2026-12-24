@@ -161,6 +161,13 @@ describe('SoundSystem', () => {
     expect(log.counts.get('audio:cry-missing')).toBe(1);
   });
 
+  it('a sound effect may name its player and pitch (the badges polished on the trainer card)', () => {
+    const { sound, sent } = system();
+    sound.playSe(F('SEQ_SE_BLIP'), { player: 2, pitch: 192 });
+    const start = sent.find((c) => c.op === 'start')!;
+    expect(sent).toContainEqual({ op: 'pitch', handle: start.handle, pitch: 192 });
+  });
+
   it('cries: the species bank on the cry sequence, its length scaled by the pitch; the echo and short cries', () => {
     const cries = new Map([[F('SPECIES_MOSSLET'), { id: F('SPECIES_MOSSLET'), sequence: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE'), frames: 192 }]]);
     const { sound, sent } = system({ cries } as Partial<Registries>);

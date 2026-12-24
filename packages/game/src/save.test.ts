@@ -631,6 +631,9 @@ describe('mail (v25)', () => {
     delete v25.state.poisonSteps;
     game.load(v25);
     expect(game.state).toMatchObject({ schemaVersion: 26, poisonSteps: 0 });
+    game.state.badgePolish = { ['fixture:BADGE_ID_COAL' as Id]: 199 };
+    game.load(JSON.parse(JSON.stringify(game.save())));
+    expect(game.state.badgePolish).toEqual({ 'fixture:BADGE_ID_COAL': 199 });
     const bad = JSON.parse(JSON.stringify(game.save())) as { state: Record<string, unknown> };
     bad.state.poisonSteps = 4;
     expect(() => game.load(bad)).toThrow(/invalid save/);

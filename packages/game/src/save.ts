@@ -1,7 +1,7 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
 import { pokeBallOf, ACCESSORIES, MAIL, DRESS_UP_PHOTOS, newTvState, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, newFashionCase, newSealCase, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, DEFAULT_DEVICE_OPTIONS, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, markSeen, MONEY_MAX, newPoketchState, newRoamerState, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type Labels, type MysteryGiftState, WONDER_CARD_SLOTS, type ObjectState, type PoketchState, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
 import { addItem, CONDITIONS, copyPlain, createPokemon, MAX_CONDITION, zeroCondition, DAYCARE_SLOTS, DEFAULT_CLOCK, Dex, emptyBag, emptyDaycare, HONEY_SLATHER_MINUTES, HONEY_TREES, isDate, PARTY_SIZE, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS, type Id, type Pokemon, type UndergroundState } from '@opensinnoh/core';
-import { newBerryPatches } from '@opensinnoh/services';
+import { BADGE_POLISH, newBerryPatches } from '@opensinnoh/services';
 import { arr, bool, collectRefs, dict, id, int, json, lit, nullable, num, obj, ref, str, opt, tagged, tuple, union, validate, ValidationError, type Schema } from './schema.ts';
 
 const facing = lit('up', 'down', 'left', 'right');
@@ -816,7 +816,7 @@ const stateV25Check = (v: Record<string, unknown>) => stateV23Check(v) ?? ((v.ma
 export const GAME_STATE_V25_SCHEMA: Schema = obj({ ...stateV25Fields, schemaVersion: lit(25) }, stateV25Check);
 
 /** v26: the poison's step count. */
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV25Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), poisonSteps: int(0, POISON_STEPS - 1) }, stateV25Check);
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV25Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), poisonSteps: int(0, POISON_STEPS - 1), badgePolish: opt(dict(id, int(0, BADGE_POLISH.max))) }, stateV25Check);
 
 const envelope = (state: Schema): Schema =>
   obj({

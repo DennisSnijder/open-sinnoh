@@ -54,6 +54,7 @@ describe('a base with its own start menu unlocks (NewGame.startMenu, HeartGold)'
     expect(card.app).toBe('trainer-card');
     expect(card.badges.map((b, i) => (b ? i : -1)).filter((i) => i >= 0)).toEqual([0, 9]);
     expect(card.badges).toHaveLength(16);
+    expect(card.polish).toBeUndefined();
   });
 
   it("the card turns to an expansion's page once one of its badges is got; the base's badges stay its own", () => {
@@ -107,5 +108,47 @@ describe('the engine’s own sounds (contracts engineSequence)', () => {
     expect(engineSequence(table, 'SEQ_PLATINUM_ONLY')).toBe(other.id);
     // A number the table lacks plays nothing, even when a sequence has that sourceIndex.
     expect(engineSequence(table, other.sourceIndex ?? 99999)).toBeUndefined();
+  });
+});
+
+describe("the badges' polish (trainer_case main.c, badge_chimes.c)", () => {
+  const COAL = id('BADGE_ID_COAL');
+  function card(state: ReturnType<typeof newGameState>) {
+    const played: string[] = [];
+    const sound = { playSe: (seq: string, on?: { player: number; pitch: number }) => void played.push(`${seq.split(':')[1]}${on ? ` ${on.player} ${on.pitch}` : ''}`) } as unknown as NonNullable<AppHost['sound']>;
+    const seqs = new Map([1682, 1683, 1684, 1685].map((sourceIndex) => [id(`SEQ_${sourceIndex}`), { ...[...registries.sequences.values()][0]!, id: id(`SEQ_${sourceIndex}`), sourceIndex }]));
+    const app = createApp({ app: 'start-menu' }, { registries: { ...registries, sequences: seqs }, state, host: { ...host(), sound }, log: { stub: () => {} } });
+    const tap = (t: string) => app.step({ held: [], pressed: [], touch: null, tap: t });
+    tap(`entry:${(app.view() as StartMenuView).entries.findIndex((e) => e.id === 'trainer')}`);
+    played.length = 0;
+    return { tap, played, levels: () => (app.view() as TrainerCardView).polish! };
+  }
+
+  it('rubbing a badge raises its polish a point per so many strokes; only a badge that is got, only with a stroke of 3 to 40 px', () => {
+    const state = newGameState(record, registries, loaded.order, 1);
+    state.badges = [COAL];
+    state.badgePolish = { [COAL]: 99 };
+    const { tap, played, levels } = card(state);
+    expect(levels()).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    tap('rub:30,50');
+    tap('rub:40,50');
+    expect(state.badgePolish[COAL]).toBe(100);
+    expect(levels()[0]).toBe(1);
+    tap('rub:42,50;30,50;40,50;30,50'); // too short, then the three a dirty badge's point takes
+    expect(state.badgePolish[COAL]).toBe(101);
+    expect(played).toEqual(['SEQ_1682', 'SEQ_1683', 'SEQ_1682', 'SEQ_1683']);
+    tap('rub-end');
+    tap('rub:90,50;100,50;90,50;100,50'); // FOREST is not got
+    expect(state.badgePolish).toEqual({ [COAL]: 101 });
+    expect(() => tap('rub:x')).toThrow(/bad pen sample/);
+  });
+
+  it('a badge chimes at its own pitch, lower the duller; four ring at once', () => {
+    const state = newGameState(record, registries, loaded.order, 1);
+    state.badges = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC'].map((b) => id(`BADGE_ID_${b}`));
+    state.badgePolish = { [COAL]: 199 };
+    const { tap, played } = card(state);
+    for (const i of [0, 1, 2, 3, 0, 4, 7]) tap(`badge:${i}`);
+    expect(played).toEqual(['SEQ_1684 3 0', 'SEQ_1684 2 -176', 'SEQ_1684 1 -48', 'SEQ_1684 0 16', 'SEQ_1684 3 0', 'SEQ_1684 2 144']);
   });
 });

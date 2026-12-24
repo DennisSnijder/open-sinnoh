@@ -14,6 +14,7 @@ const HANDLES = ['cry', 'field-bgm', 'fanfare', 'se-1', 'se-2', 'se-3', 'se-4', 
 const PLAYER_PV = 0;
 const PLAYER_FIELD = 1;
 const PLAYER_ME = 2;
+const PLAYER_SE_1 = 3;
 const PLAYER_BGM = 7;
 /** decomp SEQ_NAMINORI (surfing) and SEQ_KUSAGASA (the Poké Radar): sequence numbers (`sourceIndex`). */
 const SEQ_NAMINORI = 1151;
@@ -460,9 +461,14 @@ export class SoundSystem implements AudioHost {
 
   // ------------------------------------------------------------------ sound effects and fanfares
 
-  playSe(seq: Id): void {
+  playSe(seq: Id, on?: { player: number; pitch: number }): void {
     const s = this.sequence(seq);
-    this.start(this.handleFor(this.playerOf(seq)), seq, s.frames);
+    const player = on ? PLAYER_SE_1 + on.player : this.playerOf(seq);
+    const handle = this.handleFor(player);
+    this.start(handle, seq, s.frames);
+    if (!on) return;
+    this.handles.get(handle)!.player = player;
+    this.send({ op: 'pitch', handle, pitch: on.pitch });
   }
 
   stopSe(seq: Id): void {

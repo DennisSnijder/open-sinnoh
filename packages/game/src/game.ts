@@ -74,7 +74,7 @@ import {
   levelledTrainers,
   blackOutZone,
 } from '@opensinnoh/contracts';
-import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
+import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, teleportDestination, usableFieldMoves } from './field-moves.ts';
@@ -1410,13 +1410,14 @@ export function reloadGame(game: Game, options: GameOptions): Game {
 
 /**
  * FieldSystem_HandleDailyEvents, the days that passed (at midnight, or while the game was closed): the daily values and
- * flags (core `dailyEvents`), Party_UpdatePokerusStatus, the TV's day, and Underground_HandleDailyEvents (buried spheres
+ * flags (core `dailyEvents`), Party_UpdatePokerusStatus, the TV's day, the badges' polish, and Underground_HandleDailyEvents (buried spheres
  * grow, the seed moves on, new spots are due).
  */
 function daysPassed(registries: Registries, state: GameState, days: number): void {
   if (hasFieldSystems(registries)) dailyEvents(registries, state, days, villaDaily(registries, state));
   elapsePokerus(state.party, days);
   tvDaily(state);
+  tarnishBadges(registries, state, days);
   if (state.underground) undergroundDaily(state.underground, days);
 }
 
