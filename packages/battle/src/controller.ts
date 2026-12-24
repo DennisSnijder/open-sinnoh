@@ -46,6 +46,7 @@ import type { AiMemory } from './ai/view.ts';
 import { createAiView } from './controller/ai-view.ts';
 import { BALL_FLIGHT, ballInFlight, BROKE_FREE, Catching, type CatchingHost } from './controller/catching.ts';
 import { bare, STATUS_FROM_SIM, type Side, type SimMon, type Team, type Tick } from './controller/host.ts';
+import { obedienceRules, obeyLevel } from './controller/obedience.ts';
 import { foundItem } from './controller/found-items.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
@@ -471,6 +472,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         onFaint: (fainted: SimMon) => {
           if (fainted.side.n & 1) this.expAlive.set(fainted, new Set(this.own.sims.flatMap((sm, i) => sm && sm.hp > 0 ? [i] : [])));
         },
+        ...(frontier ? {} : obedienceRules({ max: obeyLevel(deps.badges), traded: (sim) => this.traded(sim), rand16: () => this.rng.next16() })),
       },
     });
     if (this.format === 'doubles') {
@@ -1783,6 +1785,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   private drawSpeedRand(): void {
     this.speedRand = [0, 1, 2, 3].map(() => this.speedRng.next16());
+  }
+
+  /** One of the player's own Pokémon with another original trainer (decomp BattleSystem_TrainerIsOT). */
+  private traded(sim: SimMon): boolean {
+    const mon = this.own.party[this.own.sims.indexOf(sim)];
+    const me = this.deps.player;
+    return !!mon && (mon.otId !== me.trainerId || mon.otName !== me.name || mon.otGender !== me.gender);
   }
 
   /** The pass move (no action), or a roamer's escape (`roamerEscape`), as one more move slot for this turn. */

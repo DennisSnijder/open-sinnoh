@@ -13,7 +13,7 @@
 export const EXP_DUE = '-opensinnohexp';
 
 /** Lines that end a move's own: another action, a Pokémon coming out, the blank line before the turn's end, the result. */
-export const ENDS = new Set(['move', '', 'cant', 'switch', 'drag', 'win', 'tie', '-opensinnohescape', 'upkeep', 'turn']);
+export const ENDS = new Set(['move', '', 'cant', 'switch', 'drag', 'win', 'tie', '-opensinnohescape', '-opensinnohdisobey', 'upkeep', 'turn']);
 const EFFECTIVENESS = new Set(['-supereffective', '-resisted']);
 
 const source = (l: string[]) => l.find((x) => x.startsWith('[from] '))?.slice(7);

@@ -12,6 +12,7 @@ import { commonAnimation, moveAnimation } from '../anim/index.ts';
 import type { BattleText, Who, WhoPair } from '../messages.ts';
 import type { SimData } from '../sim/dex.ts';
 import { afterHit, dsOrder, ENDS, EXP_DUE, isBlocked, targetOf } from './ds-order.ts';
+import { DISOBEY, type DISOBEY_STRINGS } from './obedience.ts';
 import { bare, STATUS_FROM_SIM, type BattleHost, type Side, type SimMon, type Tick } from './host.ts';
 
 /** subscript_form_change's sounds (PlaySound 1980 and 1984). */
@@ -350,6 +351,9 @@ export class ProtocolPlayback {
           break;
         case 'tie':
           this.host.outcome = 'draw';
+          break;
+        case DISOBEY:
+          yield* this.say(this.text.get(b as (typeof DISOBEY_STRINGS)[number], [this.sideOf(a).view.name]));
           break;
         case '-opensinnohescape': {
           const roamer = this.sideOf(a);

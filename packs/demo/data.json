@@ -16843,6 +16843,34 @@
    "text": "It is stuck here!{clear}"
   },
   {
+   "id": "demo:BattleStrings_Text_PokemonIgnoredOrders",
+   "text": "{var 0} does as it likes!"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonIgnoredOrdersWhileAsleep",
+   "text": "{var 0} sleeps on\nregardless!"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonBeganToNap",
+   "text": "{var 0} lies down!"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonIsLoafingAround",
+   "text": "{var 0} idles about!"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWontObey",
+   "text": "{var 0} says no!"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonTurnedAway",
+   "text": "{var 0} looks away!"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonPretendedNotToNotice",
+   "text": "{var 0} hums\nto itself!"
+  },
+  {
    "id": "demo:BattleStrings_Text_PokemonFledUsingItsAbility",
    "text": "{var 0} slipped off\nthanks to {var 1}!{clear}"
   },

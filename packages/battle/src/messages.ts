@@ -39,6 +39,13 @@ export const BATTLE_STRINGS: Record<string, boolean> = {
   CantEscape: false,
   // RUN of a trapped Pokémon (decomp Battler_IsTrappedMsg).
   CantEscape2: false,
+  PokemonIgnoredOrders: false,
+  PokemonIgnoredOrdersWhileAsleep: false,
+  PokemonBeganToNap: false,
+  PokemonIsLoafingAround: false,
+  PokemonWontObey: false,
+  PokemonTurnedAway: false,
+  PokemonPretendedNotToNotice: false,
   PokemonFledUsingItsAbility: false,
   PokemonFledUsingItsItem: false,
   TheDistortionWorldsPokemonAppeared: false,
