@@ -11,6 +11,7 @@ import type { AiMemory } from '../ai/view.ts';
 import { commonAnimation, moveAnimation } from '../anim/index.ts';
 import type { BattleText, Who, WhoPair } from '../messages.ts';
 import type { SimData } from '../sim/dex.ts';
+import { afterHit, dsOrder, EXP_DUE } from './ds-order.ts';
 import { bare, STATUS_FROM_SIM, type BattleHost, type Side, type SimMon, type Tick } from './host.ts';
 
 /** subscript_form_change's sounds (PlaySound 1980 and 1984). */
@@ -142,6 +143,10 @@ export interface ProtocolHost extends BattleHost {
   animate(record: BattleAnimation | null, label: string, user: Side, target: Side, effectChance?: number, power?: number): Tick;
   gauge(side: Side, to: number): Tick;
   faint(side: Side): Tick;
+  /** The experience for the foes that fainted since it was last paid. */
+  payExp(): Tick;
+  /** A battler's place in the turn's speed order, the fastest 0 (decomp monSpeedOrder). */
+  speedRank(battler: number): number;
   switchIn(ident: string, dragged: boolean): Tick;
 }
 
@@ -169,23 +174,16 @@ export class ProtocolPlayback {
   }
 
   /** Plays the sim's log lines, in DS order; stops where a roamer fled. */
-  *play(lines: string[][]): Tick {
-    /** -crit / effectiveness lines come before the damage in the log; the DS prints them after the hit. */
-    let afterHit: string[][] = [];
+  *play(log: string[][]): Tick {
+    const lines = dsOrder(log, (ident) => this.host.speedRank(this.host.battlerOf(ident)));
     /** The item a battler just used up, while the lines of what it did follow (a berry's cure, boost or heal names no source). */
     let used: UsedItem | null = null;
     /** The battler Rest just put to sleep, until its heal. */
     let resting = '';
-    /** Who fell to a Destiny Bond holder: its line comes before the attacker faints. */
-    let bond: Side | null = null;
     for (let i = 0; i < lines.length; i++) {
       const parts = lines[i]!;
       const [, cmd = '', a = '', b = '', c = ''] = parts;
       const from = parts.find((x) => x.startsWith('[from]'))?.slice(7).trim();
-      if (cmd === 'split') {
-        i++; // the next line is the side's exact copy (debug format: both copies are exact); skip the public one
-        continue;
-      }
       if (cmd === '-ability' || from?.startsWith('ability: ')) this.showAbility(parts, cmd === '-ability' ? b : from!.slice(9));
       if (QUIET.has(cmd)) continue;
       // Intimidate cuts each foe in turn, each with its own message (decomp subscript_intimidate): it lasts over the
@@ -194,8 +192,6 @@ export class ProtocolPlayback {
       if (used && !(cmd === '-message' || (a === used.battler && AFTER_ITEM.has(cmd)))) used = null;
       switch (cmd) {
         case 'move': {
-          yield* this.flush(afterHit);
-          afterHit = [];
           this.abilityStat = null;
           resting = '';
           if (b === 'OpenSinnoh Pass') break;
@@ -222,8 +218,7 @@ export class ProtocolPlayback {
           if (wish) yield* this.say(this.text.get(wish));
           yield* this.host.gauge(target, this.lineHp(target, b));
           if (!from) {
-            yield* this.flush(afterHit);
-            afterHit = [];
+            while (lines[i + 1]?.[2] === a && afterHit(lines[i + 1]!) !== null) yield* this.afterHitLine(lines[++i]!);
             // A healing move (decomp subscript_recover_hp), and Rest's heal, which the sim logs as silent.
             if (cmd === '-heal' && (!parts.includes('[silent]') || resting === a)) yield* this.say(this.text.get('PokemonRegainedHealth', [target.view.name], this.host.who(target)));
             if (cmd === '-damage') yield* this.drainedNothing(lines, i, target);
@@ -233,7 +228,7 @@ export class ProtocolPlayback {
         case '-crit':
         case '-supereffective':
         case '-resisted':
-          afterHit.push([cmd, a]);
+          yield* this.afterHitLine(parts);
           break;
         case '-immune': {
           const target = this.sideOf(a);
@@ -321,8 +316,7 @@ export class ProtocolPlayback {
           const target = this.sideOf(a);
           aiRevealHeldItem(this.host.memory, this.host.battlerOf(a), cmd === '-item' ? this.itemNumber(target.mon) : 0);
           if (cmd === '-enditem' && !from) used = { battler: a, item: b, told: false };
-          // Hanging on is told after the hit it survived.
-          if (cmd === '-enditem' && b === 'Focus Sash') afterHit.push(['-hungon', a, b]);
+          if (cmd === '-enditem' && b === 'Focus Sash' && !from) yield* this.afterHitLine(parts);
           else yield* this.itemLine(parts, from);
           break;
         }
@@ -335,11 +329,10 @@ export class ProtocolPlayback {
           break;
         }
         case 'faint':
-          yield* this.flush(afterHit);
-          afterHit = [];
-          if (bond) yield* this.say(this.text.get('PokemonTookPokemonDownWithIt', [bond.view.name, this.sideOf(a).view.name], this.pair(bond, this.sideOf(a))));
-          bond = null;
           yield* this.host.faint(this.sideOf(a));
+          break;
+        case EXP_DUE:
+          yield* this.host.payExp();
           break;
         case 'switch':
           // Pursuit on a Pokémon switching out (decomp: powerMul 20 for the hit before the switch).
@@ -383,13 +376,15 @@ export class ProtocolPlayback {
           }
           // What Defog blows away the sim ends twice: the condition's own end, then the line that names Defog.
           if (cmd === '-sideend' && !from && lines[i + 1]?.includes('[from] move: Defog')) break;
-          if (cmd === '-activate' && b === 'move: Destiny Bond') bond = this.sideOf(a);
-          else if (cmd === '-activate' && b === 'item: Focus Band') afterHit.push(['-hungon', a, 'Focus Band']);
+          if (cmd === '-activate' && b === 'move: Destiny Bond') {
+            const user = this.sideOf(this.lastMove!.user);
+            yield* this.say(this.text.get('PokemonTookPokemonDownWithIt', [this.sideOf(a).view.name, user.view.name], this.pair(this.sideOf(a), user)));
+            yield* this.host.gauge(user, 0);
+          } else if (cmd === '-activate' && b === 'item: Focus Band') yield* this.afterHitLine(parts);
           else yield* this.effectLine(parts, from, used);
         }
       }
     }
-    yield* this.flush(afterHit);
   }
 
   /**
@@ -1017,13 +1012,14 @@ export class ProtocolPlayback {
     return !sim.volatiles['ingrain'] && (sim.hasType('Flying') || sim.hasAbility('levitate'));
   }
 
-  private *flush(lines: string[][]): Tick {
-    for (const [cmd, a = '', item = ''] of lines) {
-      if (cmd === '-hungon') yield* this.say(this.text.get('PokemonHungOnUsingItsItem', [this.sideOf(a).view.name, this.itemName(item)], this.host.who(this.sideOf(a))));
-      else if (cmd === '-crit') yield* this.say(this.text.get('ACriticalHit'));
-      else if (cmd === '-supereffective') yield* this.say(this.text.get('ItsSuperEffective'));
-      else yield* this.say(this.text.get('ItsNotVeryEffective'));
-    }
+  /** What is told right after the hit it belongs to (`afterHit`). */
+  private *afterHitLine(parts: string[]): Tick {
+    const [, cmd = '', a = '', b = ''] = parts;
+    if (cmd === '-crit') yield* this.say(this.text.get('ACriticalHit'));
+    else if (cmd === '-supereffective') yield* this.say(this.text.get('ItsSuperEffective'));
+    else if (cmd === '-resisted') yield* this.say(this.text.get('ItsNotVeryEffective'));
+    else if (b === 'move: Endure') yield* this.effectLine(parts, undefined, null);
+    else yield* this.say(this.text.get('PokemonHungOnUsingItsItem', [this.sideOf(a).view.name, this.itemName(b)], this.host.who(this.sideOf(a))));
   }
 
   /**

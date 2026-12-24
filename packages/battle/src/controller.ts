@@ -178,6 +178,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private firstDamageShown = false;
   private initialFieldLog: string[] = [];
   private readonly expAlive = new WeakMap<SimMon, Set<number>>();
+  /** The foes that fainted in the move being told: their experience is due at its end (`payExp`). */
+  private readonly expDue: Side[] = [];
+  /** The player's Pokémon seen to faint in the lines being told. */
+  private readonly fallen = new Set<SimMon>();
+  /** The battlers by speed at the turn's start, the fastest first (decomp monSpeedOrder). */
+  private speedOrder: number[] = [0, 1, 2, 3];
   /** The player's side: the player's party, or the counterpart's starter in the catching tutorial. */
   private readonly own: Team;
   private readonly foe: Team;
@@ -1667,6 +1673,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const side = this.simSideOf(b);
       bySide.set(side, [...(bySide.get(side) ?? []), choice]);
     }
+    const speed = (b: number) => this.activeSim(this.teams[b]!).getActionSpeed();
+    this.speedOrder = this.battlers.map((b) => b.id).sort((a, b) => speed(b) - speed(a));
     for (const [side, choices] of bySide) this.sim.choose(side, choices.join(', '));
     for (const p of passed) this.removePass(p);
     // decomp PRE_MOVE_ACTION_STATE_SPEED_RNG.
@@ -1840,6 +1848,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const lines = [...this.initialFieldLog.splice(0), ...this.sim.log.slice(this.logPos)].map((l) => l.split('|'));
     this.logPos = this.sim.log.length;
     this.levelHp.clear();
+    this.fallen.clear();
     yield* this.protocol.play(lines);
     if (this.outcome) return;
     // The sim asks for replacements once a battler fainted, each from its own owner's party (multi: one sim side
@@ -2006,11 +2015,22 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     side.view.visible = false;
     side.view.healthbox.visible = false;
     yield* this.say(this.text.get('PokemonFainted', [side.view.name], this.who(side)));
-    // Decomp: exp per defeated foe, from that foe's participants (the player's party only, never the partner's).
     if (side.id & 1) {
       this.defeated++;
-      yield* this.grantExp(side);
-    }
+      this.expDue.push(side);
+    } else this.fallen.add(this.activeSim(this.teams[side.id]!));
+  }
+
+  /**
+   * The experience of the foes that fainted, once the move is over (decomp MoveEnd, AnyExpPayout: by battler): from each
+   * foe's participants (the player's party only, never the partner's). Whoever fell to recoil meanwhile gets none.
+   */
+  *payExp(): Tick {
+    for (const side of this.expDue.splice(0).sort((a, b) => a.id - b.id)) yield* this.grantExp(side);
+  }
+
+  speedRank(battler: number): number {
+    return this.speedOrder.indexOf(battler);
   }
 
   /** The player's Pokémon `index` came in: it takes part against every foe out now (decomp the exp masks). */
@@ -2114,8 +2134,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
     // A frontier battle's enemy party comes back too (the Arcade's SWAP_MONS keeps its Pokémon's held items from it).
     if (this.frontier) this.foe.sims.forEach((s, i) => s && this.pullSim(this.foe, i));
-    const fought = [...this.participants[defeated.id]!].filter((i) => alive.has(i));
-    const holders = party.map((_, i) => i).filter((i) => alive.has(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
+    const standing = (i: number) => alive.has(i) && !this.fallen.has(this.own.sims[i]!);
+    const fought = [...this.participants[defeated.id]!].filter(standing);
+    const holders = party.map((_, i) => i).filter((i) => standing(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
     if (!fought.length) return;
     // Decomp SEQ_GET_EXP_START: the wild victory music once the foe has fainted (exp follows a faint); with two
     // wild Pokémon, once both have.
