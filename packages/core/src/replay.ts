@@ -65,7 +65,8 @@ import { isId, type Id } from './ids.ts';
  *                                     up (its first prompt not answered yet: `battle catch` next). With two
  *                                     directions the wait walks like `grind` (one tile the first way, then back
  *                                     the second; stand in tall grass) and runs from every other wild battle
- *                                     (Run at each command prompt, the first able Pokémon after a faint);
+ *                                     (Run at each command prompt, the first able Pokémon after a faint; one
+ *                                     that five runs did not get away from is fought as `battle auto` does);
  *                                     without, other wild battles are the replay's `wild` mode's (`auto` fights
  *                                     them, as every wait does)
  *   advance text [max]                press A (one tick down, one up) on every message waiting for input,

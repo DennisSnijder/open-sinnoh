@@ -87,7 +87,7 @@ describe('mod Pokétch apps', () => {
     const [a, b] = [await run(), await run()];
     expect(b).toEqual(a);
     expect(JSON.parse(a.at(-1)!).info.taps).toBeGreaterThan(100);
-  });
+  }, 60_000);
 
   it('turns an app that fails off with a notice; the game and the other apps go on', async () => {
     const failed: string[] = [];

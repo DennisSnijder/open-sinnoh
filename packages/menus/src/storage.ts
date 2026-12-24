@@ -381,7 +381,7 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
         if (releaseReturns(s, place)) return say('boxMonReturned', [name], () => say('boxMonWorried'));
         releaseMon(s, place);
         held = null;
-        if (place.area === 'party') cursor = Math.max(0, Math.min(cursor, s.party.length - 1));
+        if (area === 'party') cursor = Math.min(cursor, partyStops() - 1);
         return say('boxMonReleased', [name], () => say('boxGoodbye', [name]));
       },
       1,

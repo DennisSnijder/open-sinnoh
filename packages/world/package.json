@@ -6,6 +6,7 @@
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@opensinnoh/contracts": "workspace:*",
-    "@opensinnoh/core": "workspace:*"
+    "@opensinnoh/core": "workspace:*",
+    "@opensinnoh/services": "workspace:*"
   }
 }

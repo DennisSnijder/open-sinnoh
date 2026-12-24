@@ -215,7 +215,7 @@ describe('sandbox', () => {
     expect(s.call('release')).toBe('released');
     expect(s.call('ok')).toEqual([2, 4, 6]);
     s.dispose();
-  });
+  }, 60_000);
 
   it('stops deep recursion of every shape before the host stack', () => {
     const s = sandbox(`

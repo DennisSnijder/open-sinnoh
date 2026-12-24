@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AutoQuality, SETTLE_FRAMES, WINDOW_FRAMES } from './auto-quality.ts';
+import { AutoQuality, DS_SLOW_MS, SETTLE_FRAMES, WINDOW_FRAMES } from './auto-quality.ts';
 
-const run = (q: AutoQuality, ms: number, frames: number) => {
+const run = (q: AutoQuality, ms: number, frames: number, slowMs?: number) => {
   const out: string[] = [];
   for (let i = 0; i < frames; i++) {
-    const step = q.frame(ms);
+    const step = q.frame(ms, slowMs);
     if (step) out.push(step);
   }
   return out;
@@ -21,6 +21,11 @@ describe('AutoQuality', () => {
     expect(run(q, 16.7, WINDOW_FRAMES)).toEqual([]);
     expect(run(q, 40, WINDOW_FRAMES)).toEqual([]);
     expect(run(q, 40, WINDOW_FRAMES)).toEqual(['ease']);
+  });
+
+  it('the DS look is slow only under the DS’s own 30 fps', () => {
+    expect(run(new AutoQuality(null), 33.4, WINDOW_FRAMES * 4, DS_SLOW_MS)).toEqual([]);
+    expect(run(new AutoQuality(null), 45, WINDOW_FRAMES * 2, DS_SLOW_MS)).toEqual(['ease']);
   });
 
   it('keeps a step that helped and stops watching', () => {

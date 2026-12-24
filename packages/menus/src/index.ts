@@ -190,7 +190,7 @@ export function createOakIntro(options: OakIntroOptions): AppModel {
 export { OAK_INTRO_TEXT, timeOfDayMessage, type OakIntroOptions } from './oak-intro.ts';
 export { competitionRounds } from './contest/contest.ts';
 export { CAPSULE_BUTTONS, listSlotAt } from './capsule-editor.ts';
-export { createContestRound, placeholderRound } from './contest/rounds.ts';
+export { createContestRound } from './contest/rounds.ts';
 export { actingRound } from './contest/acting.ts';
 export * as actingRules from './contest/acting-rules.ts';
 export { contestPicture } from './contest/picture.ts';

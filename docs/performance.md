@@ -61,11 +61,12 @@ runners (software GL, two cores).
 
 **On a device.** Add `?perf` to any build for a small HUD with p50/p95 frame ms, dropped ticks and the heap where the
 browser reports it. Players who allow error reports also send an anonymous performance summary per session: device
-class, DPR, p95 frame, dropped ticks and import seconds. It carries no game state and is off when reports are off.
+class, the graphics chip's maker, the window's size (to 100 px), DPR and render ratio, the visual style and whether it is
+eased, frame work and frame interval, dropped ticks and import seconds. It carries no game state and is off when reports are off.
 
 ## Automatic quality
 
-A device that holds the enhanced field under about 38 fps eases it by one step, on its own and once (`docs/decisions.md`
+A device that holds the enhanced field under about 38 fps, or the DS look under about 28, eases it by one step, on its own and once (`docs/decisions.md`
 has the rules). `lantern-nds:auto-quality` keeps the answer: `eased`, or `off` once the player has picked a style by hand.
 The browser specs and `pnpm perf` store `off`: software GL would set it off, and a measured look must stay the same look.
 

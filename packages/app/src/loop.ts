@@ -61,6 +61,8 @@ export interface LoopStats {
   frameMs: number[];
   /** Milliseconds per tick, most recent last (at most 2048). */
   tickMs: number[];
+  /** Milliseconds from one display frame to the next, most recent last (at most 2048). */
+  intervalMs: number[];
   /** The page is hidden: the loop is stopped. */
   paused: boolean;
 }
@@ -77,7 +79,7 @@ export interface LoopHooks {
 }
 
 export function newLoopStats(): LoopStats {
-  return { speed: 1, effective: 1, behind: false, frames: 0, ticks: 0, dropped: 0, frameMs: [], tickMs: [], paused: false };
+  return { speed: 1, effective: 1, behind: false, frames: 0, ticks: 0, dropped: 0, frameMs: [], tickMs: [], intervalMs: [], paused: false };
 }
 
 /**
@@ -112,6 +114,8 @@ export function startLoop(hooks: LoopHooks, wallClock: boolean, stats: LoopStats
           windowTicks = windowDropped = 0;
         }
         const step = stepClock(acc, last === null ? 0 : now - last, speed);
+        if (last !== null) stats.intervalMs.push(now - last);
+        if (stats.intervalMs.length > FRAME_SAMPLES) stats.intervalMs.shift();
         last = now;
         acc = step.accumulator;
         const ran = runTicks(step.ticks, speed, timedTick, () => performance.now());

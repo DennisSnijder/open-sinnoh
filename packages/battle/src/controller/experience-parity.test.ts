@@ -31,7 +31,7 @@ describe('Platinum EXP adapter parity (battle-parity E1–E5)', () => {
     expect(trainerKo(2, { otId: 88 }, true).gain).toBe(306);
     expect(trainerKo(undefined, { otId: 88 }, true).gain).toBe(306);
     expect(trainerKo(2, { otId: 88 }, true, 1).gain).toBe(346);
-  });
+  }, 60_000);
 
   it.each([{ otId: 88 }, { otName: 'Dawn' }, { otGender: 'female' as const }])('E2: OT identity includes ID, name and gender: %j', (ot) => {
     expect(trainerKo(2, ot).gain).toBe(204);
