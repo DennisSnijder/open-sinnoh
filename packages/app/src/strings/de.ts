@@ -498,6 +498,8 @@ export const DE: Strings = {
     pockets: 'Taschen',
     registered: 'Registriert',
     emptyPocket: 'Nichts in dieser Tasche.',
+    move: 'Verschieben',
+    cancelMove: 'Abbrechen',
     heldItem: 'Trägt ein Item',
     capsule: 'Kapsel',
     page: 'Seite',

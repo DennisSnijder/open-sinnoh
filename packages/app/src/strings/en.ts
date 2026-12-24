@@ -524,6 +524,8 @@ export const EN = {
     pockets: 'Pockets',
     registered: 'Registered',
     emptyPocket: 'Nothing in this pocket.',
+    move: 'Move',
+    cancelMove: 'Cancel',
     heldItem: 'Holds an item',
     capsule: 'Capsule',
     page: 'page',

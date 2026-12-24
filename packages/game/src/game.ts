@@ -504,6 +504,8 @@ export function createGame(options: GameOptions): Game {
     const now = { zone: state.player.zone, loads: world.loads };
     const before = seen;
     seen = now;
+    // FieldSystem_InitFlagsOnMapChange, FieldSystem_InitFlagsWarp: a flute's effect ends with the zone.
+    if (before && (before.loads !== now.loads || before.zone !== now.zone)) delete state.flute;
     // The binoculars' temporary map changes request no location name (Task_GreatMarshLookout uses FieldTransition_StartMap).
     if (world.lookoutView()) return now.loads;
     if (before?.loads !== now.loads) popup.arrived(zoneOf(now.zone));

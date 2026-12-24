@@ -423,9 +423,9 @@ describe('bag use (field)', () => {
     tap(app, 'menu:2'); // DROP
     expect(bag(app).quantity).toEqual({ count: 'x001' });
     press(app, 'up', 'a');
-    expect(bag(app).message!.text).toBe('Drop 2\nRepel?');
+    expect(bag(app).message!.text).toBe('Drop 2\nRepels?');
     tap(app, 'yes');
-    expect(bag(app).message!.text).toBe('Dropped 2 Repel.');
+    expect(bag(app).message!.text).toBe('Dropped 2 Repels.');
     expect(s.bag.items).toEqual([]);
     press(app, 'a');
     tap(app, 'pocket:7');

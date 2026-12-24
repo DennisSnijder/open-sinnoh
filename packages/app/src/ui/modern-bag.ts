@@ -6,7 +6,7 @@
 import { h, icon, rail, type IconName } from '@opensinnoh/ui';
 import type { BagView } from '@opensinnoh/contracts';
 import { stop, type DrawContext } from './apps.ts';
-import { actions, footButton, frameOf, gameText, item, line, plate, prompts, screen, scrolls, stageScale, type Frame } from './modern.ts';
+import { actions, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, scrolls, stageScale, tapButton, type Frame } from './modern.ts';
 import { animCell } from './sprites.ts';
 import { S } from '../strings/index.ts';
 
@@ -21,13 +21,16 @@ function pockets(d: DrawContext, v: BagView): HTMLElement {
 
 function row(d: DrawContext, v: BagView, i: number): HTMLElement {
   const r = v.rows[i]!;
+  const moving = v.moving ?? null;
+  // While an item moves, the cursor is the line before the row it would go before (after the last: the list's end).
+  const drop = moving === null ? '' : v.cursor === i ? ' mm-drop' : v.cursor === v.rows.length && i === v.rows.length - 1 ? ' mm-drop-end' : '';
   const b = item(
     d,
     `row:${i}`,
     [d.art.itemIcon(r.item), line('lab', r.label), r.registered ? h('span', 'mm-reg', icon('star', 16, S.modern.registered)) : h('span'), r.count ? h('span', 'os-num', r.count) : h('span')],
-    'mm-bagrow',
-    v.cursor === i && !v.menu,
-    v.cursor === i,
+    `mm-bagrow${drop}`,
+    drop ? true : v.cursor === i && !v.menu,
+    moving === null ? v.cursor === i : moving === i,
   );
   b.dataset.item = r.item;
   return b;
@@ -36,7 +39,7 @@ function row(d: DrawContext, v: BagView, i: number): HTMLElement {
 const desc = (v: BagView) => h('p', 'mm-desc', ...gameText(v.description));
 
 function stage(d: DrawContext, v: BagView, f: Frame): Node[] {
-  const r = v.rows[v.cursor];
+  const r = v.rows[v.moving ?? v.cursor];
   const menu = v.menu ? actions(d, v.menu, null).onStage() : null;
   const poffins = v.poffins ? h('p', 'mm-prompt-line', ...gameText(`${v.poffins.label} ${v.poffins.value}`)) : null;
   const out: Node[] = [bagPicture(d, v, f)];
@@ -50,7 +53,7 @@ function stage(d: DrawContext, v: BagView, f: Frame): Node[] {
 function bagPicture(d: DrawContext, v: BagView, f: Frame): HTMLElement {
   const sheet = `bag/bag_${d.gender ?? 'male'}`;
   const cell = animCell(d, sheet, v.pocketTypes[v.pocket]!);
-  const r = v.rows[v.cursor];
+  const r = v.rows[v.moving ?? v.cursor];
   const scale = f.layout === 'side' ? 1 : stageScale(f, BAG_PX, 4);
   const icon = r ? d.art.itemIcon(r.item, true) : null;
   const pic = h('span', 'mm-pic mm-bagpic', cell === null ? null : d.art.cells(sheet, [cell], scale), icon);
@@ -74,6 +77,7 @@ export function modernBag(d: DrawContext, v: BagView): HTMLElement {
   const f = frameOf(d, { desk: 0.42, tall: 0.62, side: 0.6, info: false, max: 800 });
   const phone = f.layout === 'phone';
   const rows = v.rows.map((_, i) => row(d, v, i));
+  const moving = v.moving !== undefined;
   const list = scrolls(h('div', 'os-list mm-list', ...rows));
   if (!rows.length) list.append(h('p', 'mm-empty', S.modern.emptyPocket));
   return screen({
@@ -85,8 +89,13 @@ export function modernBag(d: DrawContext, v: BagView): HTMLElement {
     end: phone || f.layout === 'side' ? [line('mm-pocket', v.pockets[v.pocket]!)] : [],
     frame: f,
     main: [pockets(d, v), list],
-    foot: [footButton(d, 'cancel', v.cancel, v.cursor === v.rows.length && !v.menu)],
+    line: moving && v.message ? promptLine(v.message.text) : null,
+    foot: [
+      // SELECT for a finger or a mouse; moving, a tapped row is the place and the button lets go.
+      ...(v.canMove && !moving ? [tapButton(d, 'move', [icon('sort'), ...gameText(S.modern.move)], 'os-btn big')] : []),
+      footButton(d, 'cancel', moving ? S.modern.cancelMove : v.cancel, v.cursor === v.rows.length && !v.menu && !moving),
+    ],
     stage: phone ? [desc(v)] : stage(d, v, f),
-    extras: [...(v.menu && phone ? actions(d, v.menu, null).asSheet() : []), ...prompts(d, v, v.quantity ? quantity(d, v.quantity.count) : undefined)],
+    extras: [...(v.menu && phone ? actions(d, v.menu, null).asSheet() : []), ...prompts(d, moving ? { ...v, message: null } : v, v.quantity ? quantity(d, v.quantity.count) : undefined)],
   });
 }

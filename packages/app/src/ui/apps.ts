@@ -23,6 +23,7 @@ import { trade } from './trade.ts';
 import { mail, mailbox } from './mail.ts';
 import { easyChat, mysteryGift } from './mystery-gift.ts';
 import { itemWheel } from './item-wheel.ts';
+import { berryTag } from './berry-tag.ts';
 import { poffinCase, poffinCooking, poffinFeed } from './poffin.ts';
 import { mining, miningPrompt, undergroundBase, undergroundMenu, undergroundPc, undergroundTrap, undergroundVendor } from './underground.ts';
 import { contestApp } from './contest.ts';
@@ -191,6 +192,8 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
       return { kind: 'scene', root: poffinCooking(d, v) };
     case 'poffin-case':
       return { kind: 'sheet', root: poffinCase(d, v) };
+    case 'berry-tag':
+      return { kind: 'sheet', root: berryTag(d, v) };
     case 'poffin-feed':
       return { kind: 'scene', root: poffinFeed(d, v) };
     case 'mining':

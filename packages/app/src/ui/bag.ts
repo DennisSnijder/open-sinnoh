@@ -108,18 +108,22 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   list.dataset.scrolls = '';
   list.setAttribute('role', 'tabpanel');
   const highlight = () => itemHighlight(d, g);
+  // The item being moved is written in another colour, and the cursor is the bar it would go before (SwitchSpritesForSorting).
+  const moving = v.moving ?? null;
+  const cursorMark = () => (moving === null ? highlight() : at(el('span', 'move-bar'), LIST.textX - LIST.x, 0, LIST.w + g.x - (LIST.textX - LIST.x) - 4, 0));
   v.rows.forEach((r, i) => {
-    const content: Node[] = [el('span', 'item-name', d.text(r.label))];
+    const ink = i === moving ? 'chosen' : undefined;
+    const content: Node[] = [el('span', 'item-name', d.text(r.label, ink))];
     if (r.registered) content.push(sprite(d, 'bag/entry_icons', 'registered', REGISTERED_X + LIST.textX - LIST.x, 0, 'registered-mark') ?? el('span', 'registered-mark css', 'SELECT'));
-    if (r.count) content.push(el('span', 'count', d.text(r.count)));
+    if (r.count) content.push(el('span', 'count', d.text(r.count, ink)));
     const row = stop(d, `row:${i}`, content, 'item-row', v.cursor === i);
     row.dataset.item = r.item;
     row.tabIndex = v.cursor === i ? 0 : -1;
-    if (v.cursor === i) row.prepend(...[highlight()].filter((x) => x !== null));
+    if (v.cursor === i) row.prepend(...[cursorMark()].filter((x) => x !== null));
     list.append(row);
   });
   const cancel = stop(d, 'cancel', [el('span', 'item-name', d.text(v.cancel))], 'item-row cancel', v.cursor === v.rows.length);
-  if (v.cursor === v.rows.length) cancel.prepend(...[highlight()].filter((x) => x !== null));
+  if (v.cursor === v.rows.length) cancel.prepend(...[cursorMark()].filter((x) => x !== null));
   cancel.tabIndex = v.cursor === v.rows.length ? 0 : -1;
   list.append(cancel);
   list.classList.toggle('rom', !!d.art.sheet('bag/item_highlight'));
@@ -127,11 +131,16 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   root.append(list);
 
   // The selected item's icon and description (BAG_SPRITE_ITEM; the description window).
-  const selected = v.rows[v.cursor];
-  if (selected) root.append(at(el('span', 'bag-item-icon', d.art.itemIcon(selected.item, true)), SPRITES.item[0] - 16, SPRITES.item[1] + g.y - 16, 32, 32));
+  const selected = v.rows[moving ?? v.cursor];
+  if (selected) {
+    // SELECT for a finger or a mouse: a tap on the picture picks the item up.
+    const icon = d.art.itemIcon(selected.item, true);
+    const picture = v.canMove && moving === null ? tapButton(d, 'move', 'bag-item-icon', icon ? [icon] : [], S.modern.move) : el('span', 'bag-item-icon', icon);
+    root.append(at(picture, SPRITES.item[0] - 16, SPRITES.item[1] + g.y - 16, 32, 32));
+  }
   root.append(at(el('div', 'item-panel-text', d.flow(v.description, true, 'light')), DESCRIPTION.x, DESCRIPTION.y + g.y, DESCRIPTION.w + g.x, DESCRIPTION.h));
 
-  if (v.menu || v.message || v.quantity || v.yesNo) for (const e of [...root.children]) (e as HTMLElement).inert = true;
+  if (moving === null && (v.menu || v.message || v.quantity || v.yesNo)) for (const e of [...root.children]) (e as HTMLElement).inert = true;
   root.append(...overlays(d, v, g));
   return root;
 }
@@ -184,7 +193,9 @@ function pockets(d: DrawContext, v: BagView, types: number[], dy: number): HTMLE
     if (art) out.push(art);
     out.push(at(tapButton(d, dir, `pocket-arrow ${dir}${art ? ' rom' : ''}`, [], S.aria.pocket(dir === 'prev')), Math.max(0, x - 8), y - 8, dir === 'prev' ? 12 : 14, 16));
   };
-  if (n > 1) {
+  // Moving an item stays in its pocket.
+  if (v.moving !== undefined) tabs.inert = true;
+  else if (n > 1) {
     arrow('prev');
     arrow('next');
   }

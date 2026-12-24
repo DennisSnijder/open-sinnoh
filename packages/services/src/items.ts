@@ -9,7 +9,7 @@ import { dexOf, giveItem, itemCount, ITEM_WHEEL_SIZE, newGameRecord, takeItem, t
 import { heldItemChanged } from './forms.ts';
 
 /** Decomp ITEM_USE_FUNC_* (item.h) values the field uses. */
-export const FIELD_USE = { none: 0, healing: 1, townMap: 2, explorerKit: 3, journal: 5, bicycle: 4, mail: 7, poffinCase: 9, pokeRadar: 11, sprayduck: 12, mulch: 13, honey: 14, vsSeeker: 15, oldRod: 16, goodRod: 17, superRod: 18, escapeRope: 21, tmHm: 6, berry: 8, bagMessage: 19, evoStone: 20, azureFlute: 22, gracidea: 24 } as const;
+export const FIELD_USE = { none: 0, healing: 1, townMap: 2, explorerKit: 3, journal: 5, bicycle: 4, mail: 7, poffinCase: 9, pokeRadar: 11, sprayduck: 12, mulch: 13, honey: 14, palPad: 10, vsSeeker: 15, oldRod: 16, goodRod: 17, superRod: 18, escapeRope: 21, tmHm: 6, berry: 8, bagMessage: 19, evoStone: 20, azureFlute: 22, vsRecorder: 23, gracidea: 24 } as const;
 /** Decomp HEAL_FULL_HP / HEAL_HALF_HP / HEAL_QUARTER_HP and HEAL_FULL_PP. */
 const HEAL_FULL = 255;
 const HEAL_HALF = 254;
@@ -39,14 +39,15 @@ export function itemRecord(registries: Registries, id: Id): Item {
  * - `party`: pick a party member (healing items, berries with a party use, the Rare Candy, evolution
  *   stones; PP items also pick a move);
  * - `tm`: teach its move (TM/HM);
- * - `repel`: start Repel steps;
+ * - `repel`: start Repel steps; `flute`: the Black and White Flutes' encounter rate;
+ * - `points`: the Point Card's Battle Points; `wireless`: the Pal Pad and Vs. Recorder (no wireless play: refused);
  * - `mail`: look at the stationery;
  * - `coins`: the Coin Case's usage message in the bag (BagContext_FormatUsageMessage);
  * - `field`: the bag closes and the field runs the use (the Bicycle: UseBicycleFromMenu);
  * - `stub`: a use that is not implemented yet (logged by the caller);
  * - null: no USE entry (decomp ITEM_USE_FUNC_NONE).
  */
-export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 'repel' | 'coins' | 'fashion' | 'seals' | 'poffin-case' | 'mail' | 'field' | 'stub' | null {
+export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 'repel' | 'flute' | 'coins' | 'fashion' | 'seals' | 'points' | 'wireless' | 'poffin-case' | 'mail' | 'field' | 'stub' | null {
   const rec = itemRecord(registries, id);
   switch (rec.fieldUse) {
     case FIELD_USE.none:
@@ -86,7 +87,12 @@ export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 're
       if (localName(id) === 'ITEM_COIN_CASE') return 'coins';
       if (localName(id) === 'ITEM_FASHION_CASE') return 'fashion';
       if (localName(id) === 'ITEM_SEAL_CASE') return 'seals';
+      if (localName(id) === 'ITEM_POINT_CARD') return 'points';
+      if (localName(id) === 'ITEM_BLACK_FLUTE' || localName(id) === 'ITEM_WHITE_FLUTE') return 'flute';
       return REPELS.has(localName(id)) ? 'repel' : 'stub';
+    case FIELD_USE.palPad: // UsePalPadFromMenu and UseVsRecorderFromMenu: friends' and battle records of the wireless play we do not have
+    case FIELD_USE.vsRecorder:
+      return 'wireless';
     default:
       return 'stub';
   }
@@ -350,6 +356,22 @@ export function useRepel(state: GameState, registries: Registries, id: Id): bool
   // OpenSinnoh: the repeat-Repel prompt offers this kind again when it wears off.
   state.repelItem = id;
   return true;
+}
+
+/** Decomp bag/main.c UseItemInBag: a flute sets the encounters' flute (replacing the other's) and is not used up. */
+export function playFlute(state: GameState, id: Id): 'black' | 'white' {
+  return (state.flute = localName(id) === 'ITEM_BLACK_FLUTE' ? 'black' : 'white');
+}
+
+/**
+ * Decomp Item_MoveInPocket: the item in slot `from` goes before slot `before` (the pocket's length: to its end).
+ * Returns its new slot.
+ */
+export function moveInPocket(state: GameState, pocket: string, from: number, before: number): number {
+  const slots = state.bag[pocket]!;
+  const to = before > from ? before - 1 : before;
+  slots.splice(to, 0, ...slots.splice(from, 1));
+  return to;
 }
 
 /**
