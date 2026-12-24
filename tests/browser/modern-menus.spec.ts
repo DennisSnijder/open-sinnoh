@@ -732,10 +732,10 @@ for (const style of ['original', 'modern'] as const) {
     await press(page, page.locator('[data-tap="compare:page"]'), touch);
     await expect.poll(async () => (await view()).compare.page).toBe('stats');
 
-    // B asks whether to leave; Yes closes the PC and the script ends.
+    // B asks "Continue Box operations?"; No closes the PC and the script ends.
     await page.keyboard.press('KeyX');
-    await expect(page.locator('[data-tap="yes"]')).toBeVisible();
-    await press(page, page.locator('[data-tap="yes"]'), touch);
+    await expect(page.locator('[data-tap="no"]')).toBeVisible();
+    await press(page, page.locator('[data-tap="no"]'), touch);
     await expect(page.locator('[data-screen]')).toHaveCount(0);
     expect(await page.evaluate(() => window.openSinnohApp!.game.app())).toBeNull();
     expect(errors).toEqual([]);

@@ -27,7 +27,7 @@ until app start-menu
 +1 tap row:0
 `, { registries, repeat: false });
   expect(result.error).toBeUndefined();
-  const advance = () => page.evaluate(() => window.openSinnohGame!.advance(2));
+  const advance = (ticks = 2) => page.evaluate((n) => window.openSinnohGame!.advance(n), ticks);
   await advance();
   const action = page.locator('[data-screen="bag"] .menu-entry.is-cursor');
   await expect(action).toBeFocused();
@@ -36,7 +36,8 @@ until app start-menu
   const party = page.locator('[data-screen="party"]');
   await expect(party).toBeVisible();
   await party.locator('[data-tap="slot:0"]').click();
-  await advance();
+  // The HP bar counts up before the message.
+  await advance(30);
   const message = party.locator('.msg-box.waiting');
   await expect(message).toBeFocused();
   await page.keyboard.press('Space');
