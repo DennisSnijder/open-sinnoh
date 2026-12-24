@@ -4,6 +4,7 @@
  * it is presentation only.
  */
 import { reduceFlashing, setReduceFlashing } from '@opensinnoh/render/flash';
+import { store } from './device-store.ts';
 
 export const FLASHING_KEY = 'lantern-nds:reduce-flashing'; // pre-rename name, kept: players' stored data uses it
 
@@ -36,10 +37,5 @@ export const flashingOn = (): boolean => reduceFlashing();
 export function chooseFlashing(on: boolean): string | null {
   chosen = on;
   setReduceFlashing(on);
-  try {
-    localStorage.setItem(FLASHING_KEY, String(on));
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(FLASHING_KEY, String(on));
 }
