@@ -35,7 +35,7 @@ import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
 import { bySharedSource, bySource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
 import { baseNs, dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type ParticleSystem, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { canEscape, EXP_PIXELS, gaugeFrame, gaugeTemp, HP_PIXELS, levelUpFriendship, moneyPenalty, prizeMoney } from './formulas.ts';
-import { ballModifier, CAUGHT, catchShakes, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
+import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
@@ -43,6 +43,7 @@ import { createTrainerAi, type AiAction, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
 import type { AiMemory } from './ai/view.ts';
 import { createAiView } from './controller/ai-view.ts';
+import { BALL_FLIGHT, ballInFlight, BROKE_FREE, Catching, type CatchingHost } from './controller/catching.ts';
 import { bare, STATUS_FROM_SIM, type Side, type SimMon, type Team, type Tick } from './controller/host.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
@@ -133,50 +134,11 @@ const MEDICINE_TEXT: Record<string, PartyString> = {
   attract: 'ItemCuredInfatuation',
   multiple: 'ItemCuredMultipleStatuses',
 };
-/** The broken-free messages by the shakes before it (decomp BattleStrings 863–866). */
-const BROKE_FREE = ['OhNoThePokemonBrokeFree', 'AwwItAppearedToBeCaught', 'AarghAlmostHadIt', 'ShootItWasSoCloseToo'];
-/**
- * The ball (DS px, ticks): its flight from the player's side to the foe, where it opens, and the spot it
- * drops to (decomp ov12_02235E94.c BallRotation: 32 px down over 10 frames). The rest follows that
- * file's sequences one step per frame; its tasks are SysTasks of the main loop, which runs at 30 Hz, so a
- * frame is a tick:
- * - the bounce (20 frames, Unk_ov12_0223ACF0): the ball's y step each frame and whether it shows its
- *   squashed cell (open animation frame 1);
- * - each shake: 14 frames still, then the rock (Unk_ov12_0223AC38, 6 frames; the third has 5 more still
- *   frames): the ball moves
- *   sideways and turns 2° per px, clockwise to the right, so it rocks on the ground; the second and third
- *   at half the swing; then 12 frames before the next (BattleScript_CatchMonTask);
- * - caught: 12 frames, the ball darkens to 10/16 while three stars fly out (the catch particle emitter,
- *   19-frame particles), "Gotcha!", then it fades out over 16 frames.
- */
-const BALL_FROM = { x: 32, y: 112 };
-const BALL_AT = { x: 192, y: 48 };
-const BALL_REST_Y = 80;
-const BALL_FLIGHT = 20;
-const BALL_ABSORB = 10;
-const BALL_DROP = 10;
-/** The bounce: [y step, squashed] per frame (the steps of each bounce sum to 0). */
-// prettier-ignore
-const BALL_BOUNCE: [number, boolean][] = [
-  [-7, true], [-5, false], [-3, false], [-2, false], [2, false], [3, false], [5, false], [7, true],
-  [-5, true], [-3, false], [-2, false], [2, false], [3, false], [5, true],
-  [-2, false], [-1, false], [1, false], [2, false],
-  [-2, true], [2, true],
-];
-const BALL_SHAKE_WAIT = 14;
-/** Each rock: the x step per frame. */
-const BALL_SHAKES = [[-2, 0, 2, 2, 0, -2], [-1, 0, 1, 1, 0, -1], [-1, 0, 1, 1, 0, -1, 0, 0, 0, 0, 0]];
-const BALL_SHAKE_PAUSE = 12;
-const BALL_CAUGHT_WAIT = 12;
-const BALL_SHADE = 10 / 16;
-/** The stars' 19-frame particles, and a few frames more. */
-const BALL_STARS = 22;
-const BALL_FADE_OUT = 16;
-/** The open animation's frame 1 (the squashed ball at a bounce's touch): its tick. */
-const BALL_SQUASH_TICK = 10;
 
-/** What an AI battler does this turn, decided before the turn runs (the DS's command phase); `target` a battler id. */
-/** `escape`: a roamer flees (decomp AI_FLAG_ROAMING_POKEMON's Escape, BATTLE_CONTROL_RUN). */
+/**
+ * What an AI battler does this turn, decided before the turn runs (the DS's command phase); `target` a battler id.
+ * `escape`: a roamer flees (decomp AI_FLAG_ROAMING_POKEMON's Escape, BATTLE_CONTROL_RUN).
+ */
 type FoeAction = { kind: 'move'; slot: number; target?: number } | { kind: 'switch'; slot: number } | { kind: 'item'; item: number; category: number } | { kind: 'pass' } | { kind: 'escape' };
 
 /**
@@ -198,12 +160,12 @@ const TARGET_CURSOR_ORDER = [3, 1, 0, 2];
 
 export const createBattle: CreateBattle = (setup, deps) => new BattleController(setup, deps);
 
-class BattleController implements Battle, ProtocolHost {
-  private readonly dex: Dex;
+class BattleController implements Battle, ProtocolHost, CatchingHost {
+  readonly dex: Dex;
   readonly text: BattleText;
   readonly sim: SimBattle;
   readonly data: SimData;
-  private readonly rng: Lcrng;
+  readonly rng: Lcrng;
   /**
    * decomp battleCtx->speedRand: one draw per battler at the start and before each turn's moves (Quick Claw's
    * roll as the AI reads it). Its own stream, so the battle's other draws stay where they were.
@@ -239,8 +201,6 @@ class BattleController implements Battle, ProtocolHost {
   private actor = 0;
   /** Party slots picked to come in by the player's earlier command this turn (decomp: the second menu skips them). */
   private readonly reserved = new Set<number>();
-  /** The wild Pokémon a ball is thrown at (decomp: the first enemy, else the second). */
-  private catchSide: Side | null = null;
   /** decomp BATTLE_TYPE_* mask (what the AI sees). */
   private readonly battleType: number;
   /**
@@ -255,21 +215,18 @@ class BattleController implements Battle, ProtocolHost {
   /** Per enemy battler, the player's party slots that faced it since it came in (decomp the exp mask). */
   private readonly participants: Set<number>[];
   private readonly protocol: ProtocolPlayback;
+  private readonly catching: Catching;
   private readonly script: Tick;
   private tick = 0;
   /** START toggles the friendly doubles healthboxes together, including later replacements. */
   private hpNumbers = false;
-  private turns = 0;
+  turns = 0;
   private runAttempts = 0;
   private money: number;
   /** battleCtx->prizeMoneyMul: 2 once a battler holding an Amulet Coin has been out. */
   private prizeMul = 1;
   private input: InputFrame = { held: [], pressed: [], touch: null };
   private answer: BattleChoice | null = null;
-  /** The Pokédex entry after a new catch is open (`app()`), until `appDone`. */
-  private dexEntryOpen = false;
-  /** The caught Pokémon being named (the naming screen's answer: undefined while it is open). */
-  private naming: { mon: Pokemon; name: string | null | undefined } | null = null;
   outcome: BattleOutcome | null = null;
   private result: BattleResult | null = null;
   private logPos = 0;
@@ -289,14 +246,13 @@ class BattleController implements Battle, ProtocolHost {
   /** The battlers by DS id (singles: the player's and the foe's). */
   readonly battlers: Side[];
   private message: BattleView['message'] = null;
-  private prompt: BattlePrompt | null = null;
+  prompt: BattlePrompt | null = null;
   /** Move selection belongs to the Pokémon, so switching and doubles keep independent cursors. */
   private readonly moveCursor = new Map<Pokemon, number>();
   private fade = 0;
   /** The open bag or party sheet was cancelled (back to the commands). */
   private cancelled = false;
   private readonly bag: Bag;
-  private caught: BattleResult['caught'] = null;
   /** Decomp BattleSystem ballsThrown (the TV's Catch That Pokémon Show). */
   private ballsThrown = 0;
   /** The victory music has started (decomp expJinglePlayed). */
@@ -309,7 +265,6 @@ class BattleController implements Battle, ProtocolHost {
   private readonly levelled = new Set<number>();
   /** decomp battleCtx->hpTemp: the foe's HP when the player's Pokémon came in (the recall message). */
   private foeHpAtSwitch = 0;
-  private ball: BattleView['ball'] = null;
   /** The battle animation playing, and how many have played (each seeds its particles). */
   private anim: AnimVm | null = null;
   private animCount = 0;
@@ -320,10 +275,10 @@ class BattleController implements Battle, ProtocolHost {
    * A Safari battle (BATTLE_TYPE_SAFARI): the balls left, the catch stage and escape count (decomp
    * safariCatchStage, safariEscapeCount) and the player's Safari healthbox. Null in other battles.
    */
-  private readonly safari: { balls: number; stage: number; escape: number; healthbox: { visible: boolean; dx: number } } | null;
+  readonly safari: { balls: number; stage: number; escape: number; healthbox: { visible: boolean; dx: number } } | null;
 
   constructor(
-    private readonly setup: BattleSetup,
+    readonly setup: BattleSetup,
     readonly deps: BattleDeps,
   ) {
     const reg = deps.registries;
@@ -539,6 +494,7 @@ class BattleController implements Battle, ProtocolHost {
     this.battlers = this.teams.map((team, b) => this.side(team.party[team.active]!, b));
     this.participants = this.teams.map((_, b) => new Set(b & 1 ? this.playerOut() : []));
     this.protocol = new ProtocolPlayback(this);
+    this.catching = new Catching(this);
     this.script = this.main();
   }
 
@@ -614,7 +570,7 @@ class BattleController implements Battle, ProtocolHost {
   }
 
   /** Two battlers a side (every topology but `single`). */
-  private get doubles(): boolean {
+  get doubles(): boolean {
     return this.topology !== 'single';
   }
 
@@ -875,7 +831,7 @@ class BattleController implements Battle, ProtocolHost {
       message: this.message && { ...this.message },
       prompt: this.prompt && copyPlain(this.prompt),
       fade: this.fade,
-      ball: this.ball && { ...this.ball },
+      ball: this.catching.ball && { ...this.catching.ball },
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
       anim: this.anim ? this.anim.view() : null,
       ...(this.sendOuts.size ? { sendOut: [...this.sendOuts.values()].flatMap((fx) => fx.particles) } : {}),
@@ -896,12 +852,12 @@ class BattleController implements Battle, ProtocolHost {
 
   app(): AppRequest | null {
     const p = this.prompt;
-    if (p?.kind === 'naming' && this.naming) {
-      const m = this.naming.mon;
+    if (p?.kind === 'naming' && this.catching.naming) {
+      const m = this.catching.naming.mon;
       return { app: 'naming', kind: 'pokemon', initial: this.deps.registries.species.get(m.species)!.name, maxLength: 10, gender: this.deps.player.gender, pokemon: { species: m.species, form: m.form, gender: monGender(this.dex, m) } };
     }
     if (p?.kind === 'pokedex') {
-      const m = this.teams[this.catchSide!.id]!.party[0]!;
+      const m = this.teams[this.catching.side!.id]!.party[0]!;
       return { app: 'pokedex-entry', species: m.species, form: m.form };
     }
     // A sheet answered directly (`choose`: replays, the card) is closed: its answer waits for the next step.
@@ -939,11 +895,11 @@ class BattleController implements Battle, ProtocolHost {
   appDone(result: AppResult): void {
     const p = this.prompt;
     if (result.app === 'pokedex-entry' && p?.kind === 'pokedex') {
-      this.dexEntryOpen = false;
+      this.catching.dexEntryOpen = false;
       return;
     }
-    if (result.app === 'naming' && p?.kind === 'naming' && this.naming) {
-      this.naming.name = result.name;
+    if (result.app === 'naming' && p?.kind === 'naming' && this.catching.naming) {
+      this.catching.naming.name = result.name;
       return;
     }
     if (result.app === 'bag-select' && p?.kind === 'bag') {
@@ -989,7 +945,7 @@ class BattleController implements Battle, ProtocolHost {
   }
 
   /** The enemy battlers (1, and 3 in doubles). */
-  private foes(): Side[] {
+  foes(): Side[] {
     return this.battlers.filter((b) => b.id & 1);
   }
 
@@ -1264,7 +1220,7 @@ class BattleController implements Battle, ProtocolHost {
   }
 
   /** Shows the prompt with its message and waits for `choose` (or the cursor's A). */
-  private *ask(prompt: BattlePrompt, message: string): Generator<void, BattleChoice, void> {
+  *ask(prompt: BattlePrompt, message: string): Generator<void, BattleChoice, void> {
     if (prompt.kind === 'command') {
       this.startMessage(message);
       while (!this.printer!.done) {
@@ -1520,13 +1476,13 @@ class BattleController implements Battle, ProtocolHost {
     const ball = this.deps.registries.items.get(pokeBallOf(this.deps.registries))!;
     yield* this.say(this.text.get('PlayerUsedOneItem', [this.setup.counterpart!.name, ball.name]));
     // The capture sequence of any ball (decomp BattleScript_CatchMonTask): ALWAYS_CATCH, so three shakes and caught.
-    this.catchSide = this.enemy;
-    yield* this.ballThrow(ball, () => CAUGHT);
+    this.catching.side = this.enemy;
+    yield* this.catching.ballThrow(ball, () => CAUGHT);
     this.enemy.view.healthbox.visible = false;
     this.victory();
     yield* this.say(this.text.get('GotchaPokemonWasCaught', [this.enemy.view.name]));
-    yield* this.ballFadeOut();
-    this.ball = null;
+    yield* this.catching.ballFadeOut();
+    this.catching.ball = null;
     this.outcome = 'caught';
   }
 
@@ -1574,12 +1530,12 @@ class BattleController implements Battle, ProtocolHost {
     const s = this.safari!;
     const rec = this.safariBallItem();
     s.balls--;
-    this.catchSide = this.enemy;
+    this.catching.side = this.enemy;
     yield* this.say(this.text.get('PlayerUsedOneItem', [this.deps.player.name, rec.name]));
     this.ballsThrown++;
-    const shakes = yield* this.ballThrow(rec, () => this.catchShakes(rec));
+    const shakes = yield* this.catching.ballThrow(rec, () => this.catching.catchShakes(rec));
     if (shakes === CAUGHT) {
-      yield* this.caughtMon(rec);
+      yield* this.catching.caughtMon(rec);
       return;
     }
     yield* this.say(this.text.get(BROKE_FREE[shakes]!));
@@ -1611,12 +1567,11 @@ class BattleController implements Battle, ProtocolHost {
     // ThrowPokeball BTLSCR_THROW_SAFARI_BAIT / _ROCK: the trainer throws, the bait or mud flies to the Pokémon.
     const item = this.safariBallItem().id;
     for (let t = 1; t <= BALL_FLIGHT; t++) {
-      const k = t / BALL_FLIGHT;
       if (this.playerTrainer) this.playerTrainer.throwTick = t - 1;
-      this.ball = { item, x: Math.round(BALL_FROM.x + (BALL_AT.x - BALL_FROM.x) * k), y: Math.round(BALL_FROM.y + (BALL_AT.y - BALL_FROM.y) * k - Math.sin(Math.PI * k) * 40), anim: 0, tick: t, tilt: 0, shade: 0, alpha: 1, stars: null, throw: what };
+      this.catching.ball = { ...ballInFlight(item, t), throw: what };
       yield;
     }
-    this.ball = null;
+    this.catching.ball = null;
     if (this.playerTrainer) this.playerTrainer.throwTick = null;
     for (const anim of what === 'bait' ? ['happy', 'eating'] : ['angry']) yield* this.animate(commonAnimation(this.deps.registries, anim), anim, foe, foe);
     const message = what === 'bait' ? (temp === 0 ? 'PokemonIsBusyEating' : 'PokemonIsEating') : temp === 0 ? 'PokemonIsBesideItselfWithAnger' : 'PokemonIsAngry';
@@ -2401,7 +2356,7 @@ class BattleController implements Battle, ProtocolHost {
     const levelled = this.setup.kind === 'tutorial' ? [] : [...this.levelled].sort((a, b) => a - b);
     // A roamer's HP and status go back to the field (decomp RoamerAfterBattle_UpdateRoamers reads the enemy party).
     const roamer = this.battleType === BATTLE_TYPE_ROAMER ? this.roamerAfter() : {};
-    this.result = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, defeated: this.defeated, party, money: this.money, bag: this.bag, caught: this.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
+    this.result = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, defeated: this.defeated, party, money: this.money, bag: this.bag, caught: this.catching.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
     for (;;) yield;
   }
 
@@ -2603,11 +2558,11 @@ class BattleController implements Battle, ProtocolHost {
   private *useItem(id: Id, target: number | null, move: number | undefined): Tick {
     const rec = this.item(id);
     if (rec.battlePocket & POCKET_BALLS && this.trainer) {
-      yield* this.blockedBall(rec);
+      yield* this.catching.blockedBall(rec);
       return;
     }
     if (!removeItem(this.bag, id, 1)) throw new Error(`battle: no ${rec.name} in the bag`);
-    if (rec.battlePocket & POCKET_BALLS) yield* this.throwBall(rec);
+    if (rec.battlePocket & POCKET_BALLS) yield* this.catching.throwBall(rec);
     else if (rec.battleUse === BATTLE_USE_ESCAPE) {
       // Decomp subscript_escape_item.
       yield* this.say(this.text.get('UsedTheItem', [rec.name]));
@@ -2704,191 +2659,6 @@ class BattleController implements Battle, ProtocolHost {
     // The sim's own lines for these (side start, volatile start) are not shown again.
     this.logPos = this.sim.log.length;
     this.itemFriendship(this.party[this.active]!, rec);
-  }
-
-  /**
-   * Decomp subscript_throw_pokeball and BattleScript_CatchMonTask: "X used one Y!", the throw, the ball
-   * opens and takes the Pokémon in, it drops, shakes (CalcCatchShakes, drawn as it opens), then caught or
-   * broke free.
-   */
-  private *throwBall(rec: Item): Tick {
-    // The wild Pokémon left standing: the first enemy, else the second (decomp BattleScript_CatchMonTask).
-    this.catchSide = this.foes().find((f) => this.activeSim(this.teams[f.id]!).hp > 0) ?? null;
-    if (!this.catchSide) throw new Error('battle: a ball thrown with no wild Pokémon standing');
-    yield* this.say(this.text.get('PlayerUsedOneItem', [this.deps.player.name, rec.name]));
-    const shakes = yield* this.ballThrow(rec, () => this.catchShakes(rec));
-    if (shakes === CAUGHT) yield* this.caughtMon(rec);
-    else yield* this.say(this.text.get(BROKE_FREE[shakes]!));
-  }
-
-  /**
-   * The ball's flight, the Pokémon taken in, the drop and bounce, the shakes (`shakes` is drawn as the ball
-   * opens), then the caught stars, or the ball opening again with the Pokémon back out. Returns the shakes
-   * (CAUGHT when caught; the ball stays on screen for the caller).
-   */
-  private *ballThrow(rec: Item, rollShakes: () => number): Generator<void, number, void> {
-    // Where the ball opens: the target's spot (doubles: the enemy slot's, docs/research/double-battles.md §4).
-    const target = this.catchSide!;
-    const at = this.doubles ? (target.id === 1 ? { x: 216, y: 48 } : { x: 176, y: 40 }) : BALL_AT;
-    const restY = at.y + BALL_REST_Y - BALL_AT.y;
-    const ball = (x: number, y: number, anim: 0 | 1, tick: number, tilt = 0) => {
-      this.ball = { item: rec.id, x: Math.round(x), y: Math.round(y), anim, tick, tilt, shade: 0, alpha: 1, stars: null };
-    };
-    for (let t = 1; t <= BALL_FLIGHT; t++) {
-      const k = t / BALL_FLIGHT;
-      ball(BALL_FROM.x + (at.x - BALL_FROM.x) * k, BALL_FROM.y + (at.y - BALL_FROM.y) * k - Math.sin(Math.PI * k) * 40, 0, t);
-      yield;
-    }
-    const foe = target.view;
-    foe.flash = true;
-    for (let t = 1; t <= BALL_ABSORB; t++) {
-      ball(at.x, at.y, 1, t);
-      foe.scale = 1 - t / BALL_ABSORB;
-      yield;
-    }
-    foe.visible = false;
-    foe.flash = false;
-    foe.scale = 1;
-    const shakes = rollShakes();
-    for (let t = 1; t <= BALL_DROP; t++) {
-      ball(at.x, at.y + ((restY - at.y) * t) / BALL_DROP, 0, 0);
-      yield;
-    }
-    let y = restY;
-    for (const [dy, squash] of BALL_BOUNCE) {
-      y += dy;
-      ball(at.x, y, squash ? 1 : 0, squash ? BALL_SQUASH_TICK : 0);
-      yield;
-    }
-    for (let s = 0; s < Math.min(shakes, 3); s++) {
-      for (let t = 0; t < BALL_SHAKE_WAIT; t++) {
-        ball(at.x, restY, 0, 0);
-        yield;
-      }
-      let dx = 0;
-      for (const step of BALL_SHAKES[s]!) {
-        dx += step;
-        ball(at.x + dx, restY, 0, 0, (dx * 2) / 360);
-        yield;
-      }
-      for (let t = 0; t < BALL_SHAKE_PAUSE; t++) {
-        ball(at.x, restY, 0, 0);
-        yield;
-      }
-    }
-    if (shakes === CAUGHT) {
-      for (let t = 0; t < BALL_CAUGHT_WAIT; t++) yield;
-      for (let t = 0; t < BALL_STARS; t++) {
-        this.ball = { ...this.ball!, shade: BALL_SHADE, stars: t };
-        yield;
-      }
-      this.ball = { ...this.ball!, stars: null };
-      return CAUGHT;
-    }
-    // Broke free: the ball opens and the Pokémon comes back out.
-    foe.visible = true;
-    foe.flash = true;
-    for (let t = 1; t <= 8; t++) {
-      ball(at.x, restY, 1, t);
-      foe.scale = t / 8;
-      yield;
-    }
-    foe.flash = false;
-    this.ball = null;
-    return shakes;
-  }
-
-  /** The caught ball brightens again and fades out. */
-  private *ballFadeOut(): Tick {
-    for (let t = 1; t <= BALL_FADE_OUT; t++) {
-      this.ball = { ...this.ball!, shade: 0, alpha: 1 - t / BALL_FADE_OUT };
-      yield;
-    }
-  }
-
-  /**
-   * A ball thrown in a trainer battle (decomp BattleScript_CatchMonTask with BATTLE_TYPE_TRAINER): the trainer
-   * knocks it away, "The Trainer blocked the Ball!", "Don't be a thief!". The ball stays in the bag
-   * (BattleController_UseBagItem removes balls only outside trainer battles); the turn is spent.
-   */
-  private *blockedBall(rec: Item): Tick {
-    yield* this.say(this.text.get('PlayerUsedOneItem', [this.deps.player.name, rec.name]));
-    for (let t = 1; t <= BALL_FLIGHT; t++) {
-      const k = t / BALL_FLIGHT;
-      this.ball = { item: rec.id, x: Math.round(BALL_FROM.x + (BALL_AT.x - BALL_FROM.x) * k), y: Math.round(BALL_FROM.y + (BALL_AT.y - BALL_FROM.y) * k - Math.sin(Math.PI * k) * 40), anim: 0, tick: t, tilt: 0, shade: 0, alpha: 1, stars: null };
-      yield;
-    }
-    this.ball = null;
-    yield* this.say(this.text.get('TheTrainerBlockedTheBall'));
-    yield* this.say(this.text.get('DontBeAThief'));
-  }
-
-  /** The catch inputs at the moment the ball opens (decomp BattleScript_CalcCatchShakes; rolls are the battle's u16 draws). */
-  private catchShakes(rec: Item): number {
-    const team = this.teams[this.catchSide!.id]!;
-    const foe = this.catchSide!.mon;
-    const stats = this.dex.form(foe.species, foe.form);
-    const ballMod = ballModifier(bare(rec.id), {
-      types: stats.types.map(bare),
-      level: foe.level,
-      terrain: this.setup.terrain && bare(this.setup.terrain),
-      time: this.setup.time,
-      caughtBefore: this.deps.caught.includes(foe.species),
-      turns: this.turns - 1,
-    });
-    // Decomp: a Safari Ball scales the catch rate by the catch stage (sSafariCatchRate).
-    const catchRate = this.safari && bare(rec.id) === 'ITEM_SAFARI_BALL' ? safariScaled(stats.catchRate, this.safari.stage) : stats.catchRate;
-    return catchShakes({ catchRate, ball: bare(rec.id), ballMod, maxHp: team.sims[0]!.maxhp, hp: team.sims[0]!.hp, status: STATUS_FROM_SIM[team.sims[0]!.status] ?? 'none', rand16: () => this.rng.next16() });
-  }
-
-  /**
-   * Caught (decomp SEQ_CATCH_MON_*): "Gotcha!", the Pokédex line and entry for a new species, the nickname,
-   * then the party or the PC.
-   */
-  private *caughtMon(rec: Item): Tick {
-    const foe = this.catchSide!;
-    const team = this.teams[foe.id]!;
-    foe.view.healthbox.visible = false;
-    // Decomp SEQ_CATCH_MON_PRINT_POKEMON_WAS_CAUGHT plays the wild victory music with "Gotcha!".
-    this.victory();
-    yield* this.say(this.text.get('GotchaPokemonWasCaught', [foe.view.name]));
-    yield* this.ballFadeOut();
-    const mon = team.party[0]!;
-    this.pull(mon, team.sims[0]!);
-    mon.ball = rec.id;
-    if (!this.deps.caught.includes(mon.species)) {
-      yield* this.say(this.text.get('PokemonsDataWasAddedToThePokedex', [foe.view.name]));
-      // Decomp SEQ_CATCH_MON_SET_POKEDEX_DATA: the entry screen (the game hosts it: `app()`), until it closes.
-      if (this.deps.registries.species.get(mon.species)?.dex) {
-        this.dexEntryOpen = true;
-        this.prompt = { kind: 'pokedex' };
-        while (this.dexEntryOpen) yield;
-        this.prompt = null;
-      } else this.deps.log.stub(`battle:pokedex-entry:${mon.species}`, 'the species has no Pokédex record: no entry to show');
-    }
-    // Decomp SEQ_CATCH_MON nickname: "Give a nickname to the caught X?"; YES opens the naming screen (the game hosts it).
-    const nick = yield* this.ask({ kind: 'nickname', cursor: 0 }, this.text.get('GiveANicknameToTheCaughtPokemonYesNo', [foe.view.name]));
-    if (nick.kind === 'nickname' && nick.give) {
-      this.naming = { mon, name: undefined };
-      this.prompt = { kind: 'naming' };
-      while (this.naming.name === undefined) yield;
-      if (this.naming.name !== null) mon.nickname = this.naming.name;
-      this.naming = null;
-      this.prompt = null;
-    }
-    this.ball = null;
-    if (this.party.length < PARTY_SIZE) {
-      this.party.push(mon);
-      this.caught = { mon, box: null };
-    } else {
-      const { current, free, metBebe } = this.deps.pc;
-      if (!free) throw new Error('battle: a ball was thrown with the party and the PC full');
-      const pc = metBebe ? 'Bebes' : 'Someones';
-      if (free.box === current.box) yield* this.say(this.text.get(`PokemonWasTransferredToBoxIn${pc}PC`, [foe.view.name, free.name]));
-      else yield* this.say(this.text.get(`BoxIn${pc}PCIsFullPokemonWasTransferredToOtherBoxInstead`, [foe.view.name, current.name, free.name]));
-      this.caught = { mon, box: free.box };
-    }
-    this.outcome = 'caught';
   }
 
   // ---------- messages ----------
@@ -3238,7 +3008,7 @@ class BattleController implements Battle, ProtocolHost {
   }
 
   /** The player's side as the bag code reads it. */
-  private get party(): Pokemon[] {
+  get party(): Pokemon[] {
     return this.own.party;
   }
 
@@ -3290,7 +3060,7 @@ class BattleController implements Battle, ProtocolHost {
    * gone, a stolen or tricked one stays. A knocked-off item is not written back (knockedOffItemsMask), so
    * the Pokémon has it again after the battle. An item the sim lacks (inert there, `simData.item`) stays.
    */
-  private pull(mon: Pokemon, sim: SimMon): void {
+  pull(mon: Pokemon, sim: SimMon): void {
     if (sim.item !== toID(this.data.item(mon.heldItem)) && !sim.itemKnockedOff) mon.heldItem = sim.item ? this.data.packItem(sim.item) : null;
     mon.hp = sim.hp;
     mon.status = STATUS_FROM_SIM[sim.status] ?? 'none';
