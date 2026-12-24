@@ -344,8 +344,14 @@ describe('bag use (field)', () => {
     tap(app, 'row:0');
     tap(app, 'menu:0');
     tap(app, 'slot:0');
-    expect(party(app).message!.text).toBe('Mosslet got back\n20 HP.');
+    // PartyMenuCB_UpdateHPBar: the bar counts up before the message, and takes no press while it does.
     expect(s.party[0]!.hp).toBe(25);
+    expect(party(app)).toMatchObject({ message: null, slots: [{ hp: 5 }, {}, null, null, null, null] });
+    press(app, 'a', 'b');
+    expect(party(app)).toMatchObject({ message: null, slots: [{ hp: 13 }, {}, null, null, null, null] });
+    for (let i = 0; i < 6; i++) app.step({ held: [], pressed: [], touch: null });
+    expect(party(app).slots[0]!.hp).toBe(25);
+    expect(party(app).message!.text).toBe('Mosslet got back\n20 HP.');
     press(app, 'a');
     expect(app.view().app).toBe('bag');
     expect(s.bag.medicine).toEqual([{ item: id('ITEM_TONIC'), count: 1 }]);

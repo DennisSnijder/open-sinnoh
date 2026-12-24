@@ -12,8 +12,8 @@ import { itemCount, type BagView, type Item } from '@opensinnoh/contracts';
 import { facingSoil, FIELD_USE, fieldUseOf, isHmItem, isRegistered, itemRecord, toggleRegistered, tossItem, totalAccessories, totalBackdrops, totalSeals, useRepel } from '@opensinnoh/services';
 import { poffinCaseScreen } from './poffin-case.ts';
 import { checkMailScreen, mailText } from './mail.ts';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { menuSe, seCue, type MenuContext } from './context.ts';
+import { cued, Dialog } from './dialog.ts';
 import { partyScreen } from './party.ts';
 import { moveCursor, stepCount, tapIndex, type Screen, type Step } from './stack.ts';
 import type { MenuKey } from './strings.ts';
@@ -30,6 +30,9 @@ export type BagMode =
   | { kind: 'pick'; pocket: string; done: (item: Id | null) => Step }
   /** 0.31.0: the cooking's berry (decomp BAG_MODE_POFFIN_SINGLEPLAYER): A opens CONFIRM / CANCEL, CONFIRM picks the berry. */
   | { kind: 'poffin'; done: (item: Id | null) => Step };
+
+/** SEQ_SE_DP_PC_LOGIN: a TM or HM boots up. */
+const SE_BOOT = 1549;
 
 interface Entry {
   label: string;
@@ -129,7 +132,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
         return { push: partyScreen(ctx, { kind: 'use', item: id }, () => (clampCursor(), 'pop')) };
       case 'tm': {
         const move = ctx.registries.moves.get(item(id).tm!)!.name;
-        const boot = t.pages(isHmItem(ctx.registries, id) ? 'bagBootedHm' : 'bagBootedTm');
+        const boot = cued(t.pages(isHmItem(ctx.registries, id) ? 'bagBootedHm' : 'bagBootedTm'), seCue(ctx, SE_BOOT));
         return dialog.confirm([...boot, ...t.pages('bagTmContained', move)], (yes) => (yes ? { push: partyScreen(ctx, { kind: 'teach', item: id }, () => (clampCursor(), 'pop')) } : undefined));
       }
       case 'repel':
@@ -185,6 +188,9 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   const pocketLabels = (): string[] => (onePocket ? [t.pocket(onePocket)] : pocketIds.map((p) => t.pocket(p)));
 
   return {
+    tick() {
+      dialog.tick();
+    },
     view(): BagView {
       const keyPocket = pocketIds[pocket] === 'key_items';
       const list = rows().map(({ item: id, count }) => ({ item: id, label: item(id).name, count: keyPocket ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0) }));

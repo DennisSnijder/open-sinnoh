@@ -11,7 +11,7 @@ export function withFieldSounds(registries: Registries): Registries {
   const blip = [...registries.sequences.values()].find((s) => s.sourceIndex === 1500)!;
   const jingle = [...registries.sequences.values()].find((s) => s.sourceIndex === 1100)!;
   const loops = new Set([1355, 1356, 1553, 1554, 1556, 1557, 1593, 1624, 1626]);
-  const sources = [1355, 1356, 1357, 1367, 1492, 1500, 1506, 1507, 1572, 1694, 1685, 1686, 1689, 1501, 1504, 1505, 1508, 1514, 1515, 1516, 1521, 1522, 1523, 1533, 1536, 1537, 1539, 1541, 1543, 1544, 1547, 1553, 1554, 1556, 1557, 1561, 1562, 1563, 1564, 1575, 1578, 1592, 1593, 1604, 1607, 1610, 1611, 1622, 1624, 1626, 1627, 1692, 1696, 1738, 1740, 1741, 1742];
+  const sources = [1355, 1356, 1357, 1367, 1492, 1500, 1506, 1507, 1510, 1549, 1572, 1694, 1685, 1686, 1689, 1501, 1504, 1505, 1508, 1514, 1515, 1516, 1521, 1522, 1523, 1533, 1536, 1537, 1539, 1541, 1543, 1544, 1547, 1553, 1554, 1556, 1557, 1561, 1562, 1563, 1564, 1575, 1578, 1592, 1593, 1604, 1607, 1610, 1611, 1622, 1624, 1626, 1627, 1692, 1696, 1738, 1740, 1741, 1742];
   const sequences = new Map(registries.sequences);
   for (const sourceIndex of sources) {
     const id = `fixture:FIELD_SE_${sourceIndex}` as const;
@@ -19,7 +19,7 @@ export function withFieldSounds(registries: Registries): Registries {
     for (const [key, s] of sequences) if (s.sourceIndex === sourceIndex) sequences.delete(key);
     sequences.set(id, { ...blip, id, sourceIndex, frames: loops.has(sourceIndex) ? null : 12 });
   }
-  for (const sourceIndex of [1157, 1158, 1160, 1163]) {
+  for (const sourceIndex of [1155, 1157, 1158, 1160, 1163]) {
     const id = `fixture:FIELD_ME_${sourceIndex}` as const;
     sequences.set(id, { ...jingle, id, sourceIndex, frames: 12 });
   }

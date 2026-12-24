@@ -23,8 +23,8 @@
 import { evolutionTarget, isShiny, maxPp, monGender, movesAtLevel, setMoveSlot, type Button, type Id, type Mail, type Pokemon, type Stats } from '@opensinnoh/core';
 import { canGiveItem, dexOf, itemCount, levelEvolutionTrigger, markCaught, newGameRecord, saveTvSegment, takeItem as takeBagItem, type AppMenu, type AppResult, type PartyView } from '@opensinnoh/contracts';
 import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, frontierBanned, HALL, canUseItemOn, giveHeldItem, giveMailFromPc, giveWrittenMail, isMail, sendMailToPc, stationeryOf, ITEM_GRACIDEA, itemPicksMove, itemRecord, setShayminForm, SHAYMIN_SKY, takeHeldItem, teachTm, tmCompatibility, useItemOnMon, type ItemUsedMessage } from '@opensinnoh/services';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { fanfareCue, menuSe, SE_POOF, seCue, type MenuContext } from './context.ts';
+import { cued, Dialog, type Page } from './dialog.ts';
 import { monSheet } from './mon-sheet.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import type { MenuKey } from './strings.ts';
@@ -46,6 +46,7 @@ const localName = (id: Id) => id.slice(id.indexOf(':') + 1);
 const HP_TRANSFER = new Set(['MOVE_SOFTBOILED', 'MOVE_MILK_DRINK']);
 /** SEQ_SE_DP_KAIFUKU (the healing sound), by SDAT index. */
 const SE_HEAL = 1516;
+const FRIENDSHIP_BERRY = new Set<ItemUsedMessage['key']>(['becameFriendly', 'maxFriendship', 'evsAtLowest']);
 /** Decomp SEQ_SE_DP_CUSTOM06: the party's refusal buzz. */
 const SE_CUSTOM06 = 1522;
 
@@ -121,6 +122,9 @@ const ITEM_MESSAGES: Record<ItemUsedMessage['key'], MenuKey> = {
   ppRestored: 'partyPpRestored',
   ppIncreased: 'partyPpIncreased',
   statRose: 'partyStatRose',
+  becameFriendly: 'partyBecameFriendly',
+  maxFriendship: 'partyMaxFriendship',
+  evsAtLowest: 'partyEvsAtLowest',
   noEffect: 'partyNoEffect',
 };
 const STAT_INDEX = { hp: 0, attack: 1, defense: 2, speed: 3, spAttack: 4, spDefense: 5 } as const;
@@ -155,6 +159,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
    * DS frame (two per 30 Hz tick); `done` points so far in the phase.
    */
   let flow: { from: number; to: number; amount: number; phase: 'donate' | 'receive'; done: number } | null = null;
+  /** An HP item's bar counting up from what the member had (PartyMenuCB_UpdateHPBar, a point per DS frame), then its message. */
+  let healing: { slot: number; hp: number; then: () => Step } | null = null;
   /** An evolution scene was pushed from here: when it pops, the party closes too (decomp: back to the bag). */
   let closeOnResume = false;
   /** What a screen that popped (the bag, the writing) leaves to do here. */
@@ -176,6 +182,11 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     return;
   };
   const say = (key: MenuKey, slots: string[], then: () => Step = () => undefined) => dialog.say(t.pages(key, ...slots), then);
+  /** "1, 2, and... Poof!", the move forgotten, "And...", then the move learned with its fanfare. */
+  const forgotAndLearned = (slot: number, old: Id, move: Id): Page[] => [
+    ...cued(t.pages('partyForgot', name(slot), moveName(old)), seCue(ctx, SE_POOF)),
+    ...cued(t.pages('partyLearned', name(slot), moveName(move)), fanfareCue(ctx)),
+  ];
   /** An item's message on a member (decomp PartyMenuCB_PrintThenWaitABPress): A or B goes on without a sound. */
   const sayUsed = (pages: string[], then: () => Step) => dialog.say(pages, then, true);
 
@@ -450,7 +461,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   const itemMessage = (slot: number, m: ItemUsedMessage): string[] => {
     const slots = [name(slot)];
     if (m.key === 'hpRestored') slots.push(String(m.amount));
-    if (m.key === 'statRose') slots.push(t.statName(STAT_INDEX[m.stat]));
+    if ('stat' in m) slots.push(t.statName(STAT_INDEX[m.stat]));
     if (m.key === 'ppIncreased') return t.pages(ITEM_MESSAGES[m.key], moveName(m.move));
     return t.pages(ITEM_MESSAGES[m.key], ...slots);
   };
@@ -460,11 +471,16 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
    */
   const useOn = (slot: number, item: Id, moveSlot: number, picked = false): Step => {
     menu = null;
+    const { hp } = party()[slot]!;
     const r = useItemOnMon(ctx.state, ctx.registries, slot, item, moveSlot);
     const tell = (pages: string[]) => (picked ? dialog.say(pages, done) : sayUsed(pages, done));
     if (!r.ok) return tell(t.pages('partyNoEffect'));
-    menuSe(ctx, 1516);
-    return tell(itemMessage(slot, r.message));
+    // PartyMenuCB_UseItem_SubtractEVs plays nothing.
+    if (!FRIENDSHIP_BERRY.has(r.message.key)) menuSe(ctx, SE_HEAL);
+    const pages = itemMessage(slot, r.message);
+    if (r.message.key !== 'hpRestored' && r.message.key !== 'regainedHealth') return tell(pages);
+    healing = { slot, hp, then: () => tell(pages) };
+    return;
   };
   const moveMenu = (slot: number, kind: 'restore' | 'boost', pick: (move: number) => Step): Step => {
     const mon = party()[slot]!;
@@ -508,7 +524,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       stats = { rows: rows((s) => t.t('partyStatValue', String(mon.stats[s]))), then: () => learnLevelMoves(slot, movesAtLevel(dexOf(ctx.registries), mon)) };
       return undefined;
     };
-    return say('partyLevelUp', [name(slot), String(mon.level)], () => {
+    return dialog.say(cued(t.pages('partyLevelUp', name(slot), String(mon.level)), fanfareCue(ctx)), () => {
       stats = { rows: rows((s) => t.t('partyStatIncrease', String(mon.stats[s] - before[s]))), then: values };
       return;
     });
@@ -521,7 +537,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     if (mon.moves.includes(next)) return learnLevelMoves(slot, moves);
     if (mon.moves.length < 4) {
       setMoveSlot(dexOf(ctx.registries), mon, mon.moves.length, next);
-      return say('partyLearnedMove2', [name(slot), moveName(next)], () => learnLevelMoves(slot, moves));
+      return dialog.say(cued(t.pages('partyLearnedMove2', name(slot), moveName(next)), fanfareCue(ctx)), () => learnLevelMoves(slot, moves));
     }
     return askLearn(slot, next, () => learnLevelMoves(slot, moves));
   };
@@ -540,9 +556,9 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
                 askStopLearning(slot, move, then);
                 return 'pop';
               }
-              const old = moveName(party()[slot]!.moves[forget]!);
+              const old = party()[slot]!.moves[forget]!;
               setMoveSlot(dexOf(ctx.registries), party()[slot]!, forget, move);
-              dialog.say([...t.pages('partyForgot', name(slot), old), ...t.pages('partyLearned', name(slot), moveName(move))], then);
+              dialog.say(forgotAndLearned(slot, old, move), then);
               return 'pop';
             },
           },
@@ -567,7 +583,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     if (compat === 'learned') return say('partyAlreadyKnows', [name(slot), moveName(move)]);
     if (mon.moves.length < 4) {
       teachTm(ctx.state, ctx.registries, slot, item, null);
-      return say('partyLearned', [name(slot), moveName(move)], done);
+      return dialog.say(cued(t.pages('partyLearned', name(slot), moveName(move)), fanfareCue(ctx)), done);
     }
     return askReplace(slot, item, move);
   };
@@ -586,9 +602,9 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
                 askStop(slot, item, move);
                 return 'pop';
               }
-              const old = moveName(party()[slot]!.moves[forget]!);
+              const old = party()[slot]!.moves[forget]!;
               teachTm(ctx.state, ctx.registries, slot, item, forget);
-              dialog.say([...t.pages('partyForgot', name(slot), old), ...t.pages('partyLearned', name(slot), moveName(move))], done);
+              dialog.say(forgotAndLearned(slot, old, move), done);
               return 'pop';
             },
           },
@@ -693,7 +709,17 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
 
   return {
     tick() {
+      dialog.tick();
       if (flow) stepTransfer();
+      if (healing) {
+        const to = party()[healing.slot]!.hp;
+        healing.hp = Math.min(to, healing.hp + 2);
+        if (healing.hp === to) {
+          const { then } = healing;
+          healing = null;
+          return then();
+        }
+      }
       if (swapCue === null) return;
       if (++swapCue === 17) {
         menuSe(ctx, 1696);
@@ -712,7 +738,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
         // The MAILBOX's two picks look as the bag's GIVE.
         mode: mode.kind === 'paper' || mode.kind === 'mailbox' ? 'give' : mode.kind,
         title: t.t('startPokemon'),
-        slots: Array.from({ length: 6 }, (_, i) => (party()[i] ? slotView(ctx, party()[i]!) : null)),
+        slots: Array.from({ length: 6 }, (_, i) => (party()[i] ? { ...slotView(ctx, party()[i]!), ...(healing?.slot === i ? { hp: healing.hp } : {}) } : null)),
         prompt: menu ? menu.title : prompt(),
         cancel: t.t('partyCancel'),
         cursor: cursor === cancelStop() ? (ordering ? 7 : 6) : ordering && cursor === confirmStop() ? 6 : cursor,
@@ -736,12 +762,13 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       return done();
     },
     input(i: Input): Step {
-      if (flow) return;
+      if (flow || healing) return;
       if (dialog.active) return dialog.input(i);
       if (stats) {
         const go = 'tap' in i ? i.tap === 'next' || i.tap === 'back' || i.tap.startsWith('menu:') : i.button === 'a' || i.button === 'b';
         if (!go) return;
         const then = stats.then;
+        menuSe(ctx, 1500);
         stats = null;
         return then();
       }

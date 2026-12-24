@@ -175,6 +175,9 @@ export const menuTexts: Record<string, string> = {
   PartyMenu_Text_MonBecameHealthy: '{var 0}\nfeels fine now.',
   PartyMenu_Text_MovesPPIncreased: '{var 0} can be used\nmore often.',
   PartyMenu_Text_MonBaseStatRose: '{var 0} grew in\n{var 1}!',
+  PartyMenu_Text_MonBecameMoreFriendly: '{var 0} likes you more.{clear}But its {var 1} dropped!',
+  PartyMenu_Text_MonHasMaxFriendship: '{var 0} could not like you more!{clear}Its {var 1} dropped!',
+  PartyMenu_Text_MonEVsCannotGoLower: '{var 0} likes you more.{clear}Its {var 1} is as low as it gets.',
   PartyMenu_Text_ItWontHaveAnyEffect: 'That would do nothing.',
   PartyMenu_Text_CantBeUsedUntilBadgeIsObtained: 'A new mark is needed first.',
   PartyMenu_Text_CantUseThatHere: 'Not here.',
@@ -257,6 +260,11 @@ export const menuTexts: Record<string, string> = {
   Bag_Text_BootedUpHM: 'Opened a field lesson.',
   Bag_Text_TMHMContainedMove: 'It teaches\n{var 0}.{clear}Teach {var 0}\nnow?',
   Bag_Text_UsedRepel: '{var 0} sprayed the\n{var 1}.',
+  Bag_Text_UsedWhiteFlute: '{var 0} played the\n{var 1}.{clear}Creatures come closer.',
+  Bag_Text_UsedBlackFlute: '{var 0} played the\n{var 1}.{clear}Creatures keep away.',
+  Bag_Text_PointCardMessage: 'Marks saved: {var 0}',
+  Bag_Text_MoveItemWhere: 'Put the {var 0} where?',
+  Bag_Text_CheckTag: 'READ TAG',
   Bag_Text_RepelEffectsLinger: 'The last spray still works.',
 
   // Poffins and condition (0.31.0): our own wording.

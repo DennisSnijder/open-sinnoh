@@ -189,10 +189,10 @@ function evUpdate(current: number, others: number, change: number): number | nul
  * Decomp Pokemon_ApplyItemEffects for the field: status cures, HP and revives, a level (the Rare Candy:
  * the next level's exp, stats recalculated; a fainted Pokémon gets the max HP it gained), PP (one move or
  * all), PP Ups, EVs (stats recalculated), then friendship by bracket (Soothe Bell ×1.5 rounded down, +1 in
- * a Luxury Ball, +1 at its met location). Returns whether anything changed. An evolution item changes
- * nothing here (the party menu starts the evolution scene).
+ * a Luxury Ball; the DS's +1 on the egg location's map never applies, no egg comes from a map). Returns whether
+ * anything but the friendship changed. An evolution item changes nothing here (the party menu starts the evolution scene).
  */
-export function applyItemTo(registries: Registries, mon: Pokemon, id: Id, moveSlot: number, zone: Id): boolean {
+export function applyItemTo(registries: Registries, mon: Pokemon, id: Id, moveSlot: number): boolean {
   const rec = itemRecord(registries, id);
   if (!rec.partyUse) throw new Error(`items: ${id} has no party use`);
   const use = rec.partyUse;
@@ -261,7 +261,6 @@ export function applyItemTo(registries: Registries, mon: Pokemon, id: Id, moveSl
       if (change > 0) {
         if (dexOf(registries).holdEffect(mon.heldItem).holdEffect === 'FRIENDSHIP_UP') change = Math.floor((change * 3) / 2);
         if (localName(mon.ball) === 'ITEM_LUXURY_BALL') change++;
-        if (mon.met.zone === zone) change++;
       }
       mon.friendship = Math.max(0, Math.min(MAX_FRIENDSHIP, f + change));
     }
@@ -299,10 +298,13 @@ export type ItemUsedMessage =
   | { key: 'regainedHealth' | 'becameHealthy' | 'curedPoison' | 'wokeUp' | 'burnHealed' | 'thawedOut' | 'curedParalysis' | 'ppRestored' }
   | { key: 'ppIncreased'; move: Id }
   | { key: 'statRose'; stat: StatName }
+  /** The friendship berries (PartyMenuCB_UseItem_SubtractEVs): the EVs fell and friendship changed; it was full; the EVs were 0. */
+  | { key: 'becameFriendly' | 'maxFriendship' | 'evsAtLowest'; stat: StatName }
   | { key: 'noEffect' };
 
-/** Decomp NormalizeItemEffect + the HP callback: which message follows using `id` (HP was `before`). */
-export function itemUsedMessage(registries: Registries, mon: Pokemon, id: Id, moveSlot: number, before: number): ItemUsedMessage {
+/** Decomp NormalizeItemEffect + the HP callback: which message follows using `id` (what the item changes was `was`). */
+export function itemUsedMessage(registries: Registries, mon: Pokemon, id: Id, moveSlot: number, was: Pick<Pokemon, 'hp' | 'evs' | 'friendship'>): ItemUsedMessage {
+  const before = was.hp;
   const rec = itemRecord(registries, id);
   const statusFlags = STATUS_FLAGS.filter(([flag]) => has(rec, flag)).map(([flag]) => flag);
   const allStatus = statusFlags.length === STATUS_FLAGS.length;
@@ -316,7 +318,11 @@ export function itemUsedMessage(registries: Registries, mon: Pokemon, id: Id, mo
     const by: Record<string, ItemUsedMessage['key']> = { healSleep: 'wokeUp', healPoison: 'curedPoison', healBurn: 'burnHealed', healFreeze: 'thawedOut', healParalysis: 'curedParalysis' };
     return { key: by[statusFlags[0]!] } as ItemUsedMessage;
   }
-  for (const [stat, flag] of EV_FLAGS) if (has(rec, flag) && (rec.partyUse!.evs[stat] ?? 0) > 0) return { key: 'statRose', stat };
+  for (const [stat, flag] of EV_FLAGS) {
+    const change = has(rec, flag) ? (rec.partyUse!.evs[stat] ?? 0) : 0;
+    if (change > 0) return { key: 'statRose', stat };
+    if (change < 0) return { key: mon.evs[stat] === was.evs[stat] ? 'evsAtLowest' : mon.friendship === was.friendship ? 'maxFriendship' : 'becameFriendly', stat };
+  }
   if (has(rec, 'ppUp') || has(rec, 'ppMax')) return { key: 'ppIncreased', move: mon.moves[moveSlot]! };
   if (has(rec, 'ppRestore') || has(rec, 'ppRestoreAll')) return { key: 'ppRestored' };
   return { key: 'noEffect' };
@@ -328,10 +334,11 @@ export function useItemOnMon(state: GameState, registries: Registries, slot: num
   if (!mon) throw new Error(`items: no Pokémon in party slot ${slot}`);
   if (itemCount(state, id) < 1) throw new Error(`items: the bag has no ${id}`);
   if (!canUseItemOn(registries, mon, id, moveSlot)) return { ok: false };
-  const before = mon.hp;
-  if (!applyItemTo(registries, mon, id, moveSlot, state.player.zone)) return { ok: false };
+  const was = { hp: mon.hp, evs: { ...mon.evs }, friendship: mon.friendship };
+  // PartyMenuCB_UseItem_SubtractEVs: a friendship berry is used up for the friendship alone (the EVs were 0).
+  if (!applyItemTo(registries, mon, id, moveSlot) && mon.friendship === was.friendship) return { ok: false };
   takeItem(state, id, 1);
-  return { ok: true, message: itemUsedMessage(registries, mon, id, moveSlot, before) };
+  return { ok: true, message: itemUsedMessage(registries, mon, id, moveSlot, was) };
 }
 
 /** Decomp TryUseRepel: refused while steps remain; else the item's effect param in steps and one item taken. */
@@ -371,8 +378,18 @@ export function tmCompatibility(registries: Registries, mon: Pokemon, id: Id): '
 }
 
 /**
+ * FRIENDSHIP_EVENT_LEARN_TMHM (Pokemon_UpdateFriendship): +1 below 200, one more in a Luxury Ball, then half more with a
+ * Soothe Bell. Core's shared rule (`updateFriendship(dex, mon, 'learnMachine')`) replaces this when it lands.
+ */
+function machineFriendship(registries: Registries, mon: Pokemon): void {
+  if (mon.friendship >= FRIENDSHIP_MED) return;
+  const change = localName(mon.ball) === 'ITEM_LUXURY_BALL' ? 2 : 1;
+  mon.friendship += dexOf(registries).holdEffect(mon.heldItem).holdEffect === 'FRIENDSHIP_UP' ? Math.floor((change * 3) / 2) : change;
+}
+
+/**
  * Teaches a TM/HM's move: into a free slot (`replace` null) or over move slot `replace`, with full PP and
- * no PP Ups (decomp Pokemon_ResetMoveSlot). A TM is used up, an HM is not.
+ * no PP Ups (decomp Pokemon_ResetMoveSlot), and the Pokémon likes it. A TM is used up, an HM is not.
  */
 export function teachTm(state: GameState, registries: Registries, slot: number, id: Id, replace: number | null): void {
   const mon = state.party[slot];
@@ -385,6 +402,7 @@ export function teachTm(state: GameState, registries: Registries, slot: number, 
   mon.moves[at] = move;
   mon.pp[at] = dex.move(move).pp;
   mon.ppUps[at] = 0;
+  machineFriendship(registries, mon);
   if (!isHmItem(registries, id) && !takeItem(state, id, 1)) throw new Error(`items: the bag has no ${id}`);
 }
 

@@ -1,4 +1,5 @@
 import { engineSequence, type AppHost, type GameState, type Registries, type StubLog } from '@opensinnoh/contracts';
+import type { Cue } from './dialog.ts';
 import { EVOLUTION_STRINGS } from './evolution.ts';
 import { STORAGE_MESSAGES } from './storage.ts';
 import { MenuText } from './strings.ts';
@@ -53,6 +54,26 @@ export function menuSe(ctx: Pick<MenuContext, 'registries' | 'log'> & { host: Pi
   if (seq) ctx.host.sound?.playSe(seq);
   else ctx.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${source} in the packs (the engine's own sound): not played`);
 }
+
+/** A dialog page's sound effect (the printers' `{wait 3}` and its wait). */
+export const seCue = (ctx: MenuContext, source: number): Cue => ({
+  start: () => menuSe(ctx, source),
+  busy: () => {
+    const seq = engineSequence(ctx.registries, source);
+    return seq !== undefined && (ctx.host.sound?.sePlaying(seq) ?? false);
+  },
+});
+
+/** SEQ_FANFA1, the fanfare of a new level or a learned move (the printers' `{wait 4}{wait 2}`). */
+export const fanfareCue = (ctx: MenuContext): Cue => ({
+  start: () => {
+    const seq = engineSequence(ctx.registries, 1155);
+    if (seq) ctx.host.sound?.playFanfare(seq);
+  },
+  busy: () => ctx.host.sound?.waitFanfare() ?? false,
+});
+/** SEQ_SE_DP_KON: the forgotten move's "Poof!". */
+export const SE_POOF = 1510;
 
 /** Play time (GameState.playTime) in the trainer card's H:MM format. */
 export function playTime(ctx: MenuContext): string {
