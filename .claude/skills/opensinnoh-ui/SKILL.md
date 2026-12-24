@@ -24,7 +24,7 @@ Spec: `docs/design-system.md`. Code: `packages/ui` (`@opensinnoh/ui`).
 - Components: `packages/ui/src/components.ts` (button, iconButton, toggle, pick, cycle, slider, textInput,
   select, tabs, rail, row, hpBar, statusChip, genderMark, choices, filePicker, titleTab, pixelTitle, typeText, footer, backButton, toast, banner,
   dialog, sheet, progress).
-- Users: the shell over the game (touch controls, corner buttons, toasts: `packages/app/src/style.css`, `ui/index.ts`), the Modern menus (`packages/app/src/ui/modern.ts`, `modern-party.ts`, `modern-bag.ts`, `modern-summary.ts`, `modern-storage.ts`, `modern-dex.ts`, `modern.css`), Options (`packages/app/src/ui/options-screen.ts`, `options.css`; its in-layer frame `.ui-os` is in
+- Users: the shell over the game (touch controls, corner buttons, toasts: `packages/app/src/style.css`, `ui/index.ts`), the Modern menus (`packages/app/src/ui/modern.ts`, `modern-party.ts`, `modern-bag.ts`, `modern-berry-tag.ts`, `modern-summary.ts`, `modern-storage.ts`, `modern-dex.ts`, `modern.css`), Options (`packages/app/src/ui/options-screen.ts`, `options.css`; its in-layer frame `.ui-os` is in
   `ui/ui.css`), the setup (`title/setup.ts`), the crash and update screens (`telemetry/crash.ts`) and the ROM page
   (`rom-screen.ts`; no ROM art there, it shows before any import). Gallery: `?ui-gallery`
   (`packages/app/src/ui-gallery.ts`, spec `tests/browser/ui-gallery.spec.ts`). Add a new component to the

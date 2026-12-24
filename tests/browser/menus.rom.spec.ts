@@ -368,3 +368,48 @@ until app bag
     }
   });
 });
+
+test('a berry tag fills the glass and keeps its parts apart', async () => {
+  test.setTimeout(120_000);
+  const driver = pageDriver(page, SHOTS, 'berry-tag');
+  const result = await runReplay(driver, `party 0 platinum:SPECIES_TURTWIG 20
+give item platinum:ITEM_CHERI_BERRY 1
+give item platinum:ITEM_ORAN_BERRY 1
+give item platinum:ITEM_TAMATO_BERRY 1
+warp platinum:MAP_HEADER_ROUTE_201 115 853 right
+until idle
++1 press x
++1 release x
+until app start-menu
++1 tap entry:1
+until app bag
++1 tap pocket:4
++1 tap row:1
++1 tap menu:0
+until app berry-tag
+`, { registries, repeat: false });
+  expect(result.error).toBeUndefined();
+  await page.waitForFunction(() => window.openSinnohApp?.sceneLoading() === false, undefined, { timeout: 120_000 });
+  await onEveryScreen(page, test.info(), async (screen) => {
+    const root = page.locator('[data-screen="berry-tag"]');
+    await expect(root).toBeVisible({ timeout: 30_000 });
+    // Texts, picture, arrows and graph: none over another, all in the room.
+    const clash = await root.evaluate((e) => {
+      const parts = [...e.querySelectorAll('.berry-text canvas, .berry-description canvas, .ds-sprite canvas, .berry-arrow, .berry-graph .field')].map((n) => ({ n: (n.closest('[data-tap]:not([data-screen])') as HTMLElement | null)?.dataset.tap ?? n.parentElement!.className, r: n.getBoundingClientRect() }));
+      const out: string[] = [];
+      parts.forEach((a, i) => {
+        if (a.r.left < -0.5 || a.r.top < -0.5 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) out.push(`${a.n} is outside`);
+        for (const b of parts.slice(i + 1)) if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5) out.push(`${a.n} over ${b.n}`);
+      });
+      return out;
+    });
+    expect(clash, screen).toEqual([]);
+    // Portrait: one sheet of paper as tall as the room, no DS screen in a void.
+    if (await root.evaluate((e) => e.classList.contains('tall'))) {
+      const r = (await root.boundingBox())!;
+      const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+      expect(r.width, screen).toBeGreaterThan(size.width - 4);
+      expect(r.y + r.height, screen).toBeGreaterThan(size.height - 4);
+    }
+  });
+});
