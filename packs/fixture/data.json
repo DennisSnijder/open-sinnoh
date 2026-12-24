@@ -18927,6 +18927,18 @@
    "text": "rival {var 0}: PokemonsHPIsFull"
   },
   {
+   "id": "fixture:BattleStrings_Text_PokemonWentBackToTrainer_Ally",
+   "text": "{var 0}: PokemonWentBackToTrainer"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonWentBackToTrainer_Wild",
+   "text": "wild {var 0}: PokemonWentBackToTrainer"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonWentBackToTrainer_Foe",
+   "text": "rival {var 0}: PokemonWentBackToTrainer"
+  },
+  {
    "id": "fixture:BattleStrings_Text_PokemonWentToSleep_Ally",
    "text": "{var 0}: PokemonWentToSleep"
   },

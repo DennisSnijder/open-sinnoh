@@ -19395,6 +19395,18 @@
    "text": "the foe's {var 0}: PokemonsHPIsFull"
   },
   {
+   "id": "demo:BattleStrings_Text_PokemonWentBackToTrainer_Ally",
+   "text": "{var 0}: PokemonWentBackToTrainer"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWentBackToTrainer_Wild",
+   "text": "wild {var 0}: PokemonWentBackToTrainer"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonWentBackToTrainer_Foe",
+   "text": "the foe's {var 0}: PokemonWentBackToTrainer"
+  },
+  {
    "id": "demo:BattleStrings_Text_PokemonWentToSleep_Ally",
    "text": "{var 0}: PokemonWentToSleep"
   },

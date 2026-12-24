@@ -52,7 +52,7 @@ import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
 import { SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
-import { AnimVm, animSupport, commonAnimation, type AnimSound } from './anim/index.ts';
+import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 
 /** The player's trainer class by base (male, female); other namespaces name Platinum's TRAINER_CLASS_PLAYER_*. */
@@ -1919,11 +1919,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         : [1, 3, 2, 0].filter((b) => b < this.battlers.length).map((b) => [SIM_SIDES[b]!, [b]]);
     for (const [side, bs] of groups) {
       if (this.sim[side]!.requestState !== 'switch') continue;
-      const flagged = (b: number) => !!(this.sim[side]!.active[this.simPos(b)] as SimMon | undefined)?.switchFlag;
+      const flag = (b: number) => (this.sim[side]!.active[this.simPos(b)] as SimMon | undefined)?.switchFlag;
+      const flagged = (b: number) => !!flag(b);
+      for (const b of bs) {
+        const by = flag(b);
+        if (typeof by === 'string' && this.battlers[b]!.view.visible) yield* this.leave(this.battlers[b]!, by);
+      }
       const picks: string[] = [];
       if (this.isPlayer(bs[0]!) && this.format !== 'doubles') {
         // The player picks the replacement for a fainted Pokémon ("Use next Pokémon?", the party).
-        const slot = yield* this.replacement();
+        const slot = yield* this.replacement(!this.activeSim(this.teams[0]!).hp);
         if (slot === null) return;
         picks.push(`switch ${this.simIndex(0, slot)}`);
       } else if (this.isPlayer(bs[0]!)) {
@@ -1965,7 +1970,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           const slot = this.ai!.chooseSwitchIn(this.aiView(), b, this.aiRng);
           const next = team.sims[slot];
           if (!next || next.hp <= 0 || next.isActive || picked.includes(next)) throw new Error(`battle: the trainer AI sent out battler ${b}'s party slot ${slot}, which cannot come in`);
-          if (b === 1 && this.sim.p1.requestState !== 'switch') yield* this.shiftOffer(team.party[slot]!);
+          if (b === 1 && !this.activeSim(team).hp && this.sim.p1.requestState !== 'switch') yield* this.shiftOffer(team.party[slot]!);
           this.memory.switchedSlot[b] = slot;
           picked.push(next);
           picks.push(`switch ${this.simIndex(b, slot)}`);
@@ -2175,9 +2180,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (ours && side.view.visible) yield* this.recall(side);
     if (!ours && side.view.visible) {
       // The AI switched by choice: "{class} {name} withdrew X!" before the next one comes.
-      yield* this.say(this.text.get('TrWithdrewPokemon', [...this.trainerVars(this.trainers[b]!), side.view.name]));
-      side.view.visible = false;
-      side.view.healthbox.visible = false;
+      yield* this.print(this.text.get('TrWithdrewPokemon', [...this.trainerVars(this.trainers[b]!), side.view.name]));
+      yield* this.intoBall(side);
     }
     team.active = index;
     Object.assign(side, this.side(team.party[index]!, b));
@@ -2518,8 +2522,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * Decomp subscript_replace_fainted: in a wild battle "Use next Pokémon?" (NO tries to run: away, or "Can't
    * escape!" and the party), then the party, which cannot be cancelled. Null when the player got away.
    */
-  private *replacement(): Generator<void, number | null, void> {
-    if (isWildKind(this.setup.kind)) {
+  private *replacement(fainted: boolean): Generator<void, number | null, void> {
+    if (fainted && isWildKind(this.setup.kind)) {
       const answer = yield* this.ask({ kind: 'next', cursor: 0 }, this.text.get('UseNextPokemonYesNo'));
       if (answer.kind === 'switch') return answer.slot;
       if (answer.kind === 'run') {
@@ -2606,19 +2610,47 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const hpTemp = this.foeHpAtSwitch;
     const percent = hpTemp ? Math.floor(((hpTemp - this.enemy.view.hp) * 100) / hpTemp) : 0;
     const name = this.doubles ? 'PokemonComeBack' : percent === 0 ? 'PokemonSwitchOutComeBack' : percent < 25 ? 'PokemonComeBack' : percent < 50 ? 'PokemonGoodComeBack' : percent < 75 ? 'PokemonOKComeBack' : 'PokemonEnoughGetBack';
-    this.startMessage(this.text.get(name, [side.view.name]));
-    const view = side.view;
+    yield* this.print(this.text.get(name, [side.view.name]));
+    yield* this.intoBall(side);
+  }
+
+  /** A Pokémon goes back into its ball (decomp Task_ReturnPokemon), then its healthbox slides out. */
+  private *intoBall(side: Side): Tick {
+    const { view } = side;
+    this.engineSe(SE.ballOpen, side);
     view.flash = true;
     for (let t = 7; t >= 0; t--) {
       view.scale = t / 8;
-      this.printStep();
       yield;
     }
-    view.visible = false;
     view.flash = false;
     view.scale = 1;
+    yield* this.gone(side);
+  }
+
+  /**
+   * A Pokémon leaves by its own move, before the next one is chosen: U-turn tells it and plays the animation's way
+   * back (decomp subscript_attack_then_switch_out), Baton Pass has played its own (subscript_baton_pass).
+   */
+  private *leave(side: Side, by: string): Tick {
+    if (by === 'uturn') {
+      const trainer = this.isPlayer(side.id) ? this.deps.player.name : this.trainerName(this.trainers[side.id]!);
+      yield* this.say(this.text.get('PokemonWentBackToTrainer', [side.view.name, trainer], this.who(side)));
+      const { id } = this.data.packMove('U-turn');
+      yield* this.animate(moveAnimation(this.deps.registries, id), id, side, this.battlers[side.id ^ 1]!, 1);
+    }
+    yield* this.gone(side);
+  }
+
+  /** The place is empty: the healthbox slides out. */
+  private *gone({ id, view }: Side): Tick {
+    view.visible = false;
+    const out = id & 1 ? -1 : 1;
+    while (Math.abs(view.healthbox.dx) < HEALTHBOX_SLIDE) {
+      view.healthbox.dx += out * HEALTHBOX_STEP;
+      yield;
+    }
     view.healthbox.visible = false;
-    yield* this.finishMessage();
   }
 
   /** Decomp LoadSendOutMessage: in singles by the foe's HP ×1000 (a fainted foe counts as full), in doubles always "Go!". */

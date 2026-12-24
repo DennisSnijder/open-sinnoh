@@ -203,7 +203,7 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'PokemonCantGetItGoingBecauseOfItsAbility', 'PokemonFinallyGotItsActTogether', 'PokemonsAbilityMadeMoveIneffective',
     'PokemonsAbilityBlocksMove', 'PokemonSealedTheOpponentsMoves', 'PokemonCantUseItemsAnymore', 'PokemonCanUseItemsAgain', 'PokemonsMoveWoreOff', 'PokemonWantsTheFoeToBearAGrudge',
     // Healing moves and Rest (decomp subscript_recover_hp, _rest, _dream_eater).
-    'PokemonRegainedHealth', 'PokemonsHPIsFull', 'PokemonWentToSleep', 'PokemonSleptAndBecameHealthy', 'PokemonsDreamWasEaten', 'PokemonWasPreventedFromHealingDueToMove',
+    'PokemonRegainedHealth', 'PokemonsHPIsFull', 'PokemonWentBackToTrainer', 'PokemonWentToSleep', 'PokemonSleptAndBecameHealthy', 'PokemonsDreamWasEaten', 'PokemonWasPreventedFromHealingDueToMove',
     // A status that cannot be given again, or that an ability or an uproar keeps off.
     'PokemonIsAlreadyAsleep', 'PokemonIsAlreadyPoisoned', 'PokemonAlreadyHasABurn', 'PokemonIsAlreadyParalyzed', 'ButTheUproarKeptPokemonAwake', 'ButPokemonCantSleepInAnUproar',
     'PokemonsAbilityPreventsParalysis', 'PokemonsAbilityPreventsPoisoning', 'PokemonsAbilityPreventsBurns', 'PokemonsAbilityPreventsConfusion', 'PokemonsAbilityPreventsRomance',

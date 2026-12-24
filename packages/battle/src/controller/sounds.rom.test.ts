@@ -120,6 +120,39 @@ describe.skipIf(!ROM)('battle sounds (OPENSINNOH_NDS_ROM)', () => {
     expect([Math.max(...xs), xs.at(-1)]).toEqual([192, 60]);
   });
 
+  it('a Pokémon called back shrinks into its ball, on either side, and its healthbox slides out', () => {
+    // The AI calls its Pokémon back before Perish Song's count runs out.
+    const { b, next } = listen([{ species: 'BIDOOF', moves: ['PERISH_SONG', 'SPLASH'] }, { species: 'SHUCKLE' }], [{ species: 'STARLY' }, { species: 'SHINX' }]);
+    next();
+    const seen = new Set<string>();
+    const each = () => {
+      for (const v of b.view().battlers) {
+        const boxes = v.healthbox.dx && !v.visible;
+        if (v.scale < 1 && v.scale > 0) seen.add(`${v.name} small`);
+        if (boxes && seen.has(`${v.name} small`)) seen.add(`${v.name} out`);
+      }
+    };
+    next({ kind: 'move', slot: 0 }, each);
+    for (let turn = 0; turn < 3 && b.view().battlers[1]!.species === P('SPECIES_STARLY'); turn++) next({ kind: 'move', slot: 1 }, each);
+    expect([...seen].filter((x) => !x.startsWith('SHINX'))).toEqual(['STARLY small', 'STARLY out']);
+    next({ kind: 'switch', slot: 1 }, each);
+    expect(seen.has('BIDOOF out')).toBe(true);
+  });
+
+  it('U-turn and Baton Pass leave without the ball, and nobody is asked to switch', () => {
+    const { b } = listen([{ species: 'BIDOOF', moves: ['SPLASH'] }], [{ species: 'STARLY', moves: ['U_TURN'] }, { species: 'SHINX', moves: ['BATON_PASS'] }]);
+    tell(b);
+    const { reg, text } = romRecords();
+    const name = (species: string) => reg.species.get(P(`SPECIES_${species}`))!.name;
+    // The line but for the trainer's name.
+    const back = (species: string) => text.get('PokemonWentBackToTrainer', [name(species), '\0'], 'Foe').split('\0')[0]!;
+    // Each move is told, then the Pokémon is gone before the next is sent out: the command card is the next prompt.
+    expect(tell(b, { kind: 'move', slot: 0 }).some((m) => m.startsWith(back('STARLY')))).toBe(true);
+    expect([b.view().prompt?.kind, b.view().battlers[1]!.species]).toEqual(['command', P('SPECIES_SHINX')]);
+    expect(tell(b, { kind: 'move', slot: 0 }).some((m) => m.startsWith(back('SHINX')))).toBe(false);
+    expect([b.view().prompt?.kind, b.view().battlers[1]!.species]).toEqual(['command', P('SPECIES_STARLY')]);
+  });
+
   it('the card: it slides in, the cursor moves, a button is pressed; running away', () => {
     const { b, heard, next } = listen([{ species: 'RAYQUAZA' }], [{ species: 'STARLY', level: 5 }], { wild: true });
     expect(what(next()).at(-1)).toBe('cardIn');
