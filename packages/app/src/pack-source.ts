@@ -20,7 +20,7 @@ import type { GameScope } from './game-scope.ts';
 import { checkMod, type CheckedMod, type ModFiles } from './mod-install.ts';
 import { deleteInstalled, listInstalled, openModsDb, putInstalled, readInstalledFile } from './mods-db.ts';
 import { rememberedMods, storedMods, storeMods } from './mods-store.ts';
-import { batchedReader, ImportIncompleteError, readFile, PACK_DATA_PATH } from './store.ts';
+import { batchedReader, connect, ImportIncompleteError, readFile, PACK_DATA_PATH, type Connection } from './store.ts';
 
 /** Where a mod comes from: the build, this device, or a running dev server. */
 export type ModOrigin = 'bundled' | 'installed' | 'dev';
@@ -173,19 +173,19 @@ export function modSource(
  * The installed mods (mods-db.ts) for one source, kept in memory (read once at the start, then changed with each
  * install and removal) and checked against `packs()` (the base game and its add-ons) and the `bundled` mods' ids.
  */
-export async function installedMods(packs: () => Promise<readonly PackData[]>, bundled: readonly string[], db?: IDBDatabase) {
-  const store = db ?? (await openModsDb());
-  const mods = new Map((await listInstalled(store)).map((m) => [m.id, m.pack]));
+export async function installedMods(packs: () => Promise<readonly PackData[]>, bundled: readonly string[], db?: Connection) {
+  const store = db ?? (await connect(openModsDb));
+  const mods = new Map((await store.use(listInstalled)).map((m) => [m.id, m.pack]));
   const installs: ModInstalls = {
     check: async (files) => checkMod(files, { packs: await packs(), engine: ENGINE_VERSION, bundled }),
     async put({ pack, assets }) {
-      await putInstalled(store, pack, assets);
+      await store.use((d) => putInstalled(d, pack, assets));
       const was = mods.get(pack.manifest.id)?.manifest.version ?? null;
       mods.set(pack.manifest.id, pack);
       return was;
     },
     async remove(id) {
-      await deleteInstalled(store, id);
+      await store.use((d) => deleteInstalled(d, id));
       mods.delete(id);
     },
   };
@@ -195,7 +195,7 @@ export async function installedMods(packs: () => Promise<readonly PackData[]>, b
     /** One of an installed mod's files, or undefined when `pack` is not an installed mod (a missing file throws). */
     async file(pack: string, path: string): Promise<Blob | undefined> {
       if (!mods.has(pack)) return undefined;
-      const b = await readInstalledFile(store, pack, path);
+      const b = await store.use((d) => readInstalledFile(d, pack, path));
       if (!b) throw new Error(`installed mod ${pack} has no file ${path}`);
       return b;
     },
@@ -269,9 +269,9 @@ export async function devSource(ids: readonly string[]): Promise<PackSource> {
  * The imported base pack in IndexedDB, the imported add-on (the HGSS asset pack, `addonKey`) when there
  * is one, plus the bundled mods for that base, the installed ones and those of a running dev server.
  */
-export async function importedSource(db: IDBDatabase, key: string, addonKey: string | null = null, scope: GameScope = null): Promise<PackSource> {
+export async function importedSource(db: Connection, key: string, addonKey: string | null = null, scope: GameScope = null): Promise<PackSource> {
   const read = async (k: string) => {
-    const blob = await readFile(db, k, PACK_DATA_PATH);
+    const blob = await db.use((d) => readFile(d, k, PACK_DATA_PATH));
     if (!blob) throw new ImportIncompleteError('no pack data');
     return JSON.parse(await blob.text()) as PackData;
   };
@@ -331,7 +331,7 @@ const PACK_FILES = ['pack.json', 'data.json', 'patches.json', 'remove.json', 'sc
  * game settings are its own (`scope`: its pack id). A file list the server does not have means a newer build replaced
  * this one (a tab or service worker of the old build): the crash screen offers the reload.
  */
-export async function staticSource(root: string, request: typeof fetch = fetch, db?: IDBDatabase): Promise<PackSource> {
+export async function staticSource(root: string, request: typeof fetch = fetch, db?: Connection): Promise<PackSource> {
   const get = retried(request);
   const file = async (path: string) => {
     const r = await get(`${root}${path.split('/').map(encodeURIComponent).join('/')}`);

@@ -31,8 +31,8 @@ test('the Galactic HQ hall draws its grunt groups as camera-facing models', asyn
     const store = (await new Function('return import("/__test/store.js")')()) as typeof import('../../packages/app/src/store.ts');
     const { importedSource } = (await new Function('return import("/__test/pack-source.js")')()) as typeof import('../../packages/app/src/pack-source.ts');
     const { mountFieldRenderer } = (await new Function('return import("/__test/renderer.js")')()) as typeof import('../../packages/render/src/renderer.ts');
-    const db = await store.openDb();
-    const source = await importedSource(db, (await store.listImports(db))[0]!.key);
+    const db = await store.connect(store.openDb);
+    const source = await importedSource(db, (await db.use(store.listImports))[0]!.key);
     const game = window.openSinnohApp!.game;
     const world = game.world;
     const view = world.view.bind(world);

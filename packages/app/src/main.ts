@@ -31,7 +31,7 @@ import type { ImportMessage, ImportRequest } from './import-worker.ts';
 import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary } from './platform.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { checkRomSize, romGame } from './rom-check.ts';
-import { checkImport, deleteImport, ImportIncompleteError, listImports, openDb, storageRefused, type ImportMeta } from './store.ts';
+import { checkImport, connect, deleteImport, ImportIncompleteError, listImports, openDb, storageRefused, type Connection, type ImportMeta } from './store.ts';
 import { crash } from './telemetry/crash.ts';
 import { IMPORT_SECONDS_KEY } from './telemetry/perf.ts';
 import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
@@ -242,10 +242,10 @@ const outdated = (m: ImportMeta) => m.importerVersion !== VERSIONS[kindOf(m)];
  * not a bug, and the next import removes what is left before it starts (`removeOutdated`). Any other failure is reported.
  */
 let staleRemoved: Promise<void> = Promise.resolve();
-function removeStale(db: IDBDatabase, stale: readonly ImportMeta[]): void {
+function removeStale(db: Connection, stale: readonly ImportMeta[]): void {
   if (!stale.length) return;
   staleRemoved = (async () => {
-    for (const m of stale) await deleteImport(db, m.key);
+    for (const m of stale) await db.use((d) => deleteImport(d, m.key));
   })().catch((e: Error) => {
     if (storageRefused(e)) {
       console.warn(`the browser did not remove the old imported game: ${e.message}`);
@@ -516,10 +516,10 @@ async function start(): Promise<void> {
     return mountGame(await devSource(packs.split(',').filter(Boolean)), { replay, title, imported: null, ...(clock ? { clock } : {}), ...(at !== null ? { at } : {}) });
   }
   splashPhase('data');
-  const db = await openDb();
+  const db = await connect(openDb);
   // The page is going away for good (not into the back/forward cache): close the connection so a new version can upgrade the database.
   addEventListener('pagehide', (e) => !e.persisted && db.close());
-  const imports = await listImports(db);
+  const imports = await db.use(listImports);
   const stale = imports.filter(outdated);
   // Before the game can open without the HeartGold import and drop Johto from its mods.
   if (imports.some((m) => m.addon)) keepJohto();
@@ -555,7 +555,8 @@ async function start(): Promise<void> {
   let broken: { title: string; text: string } | undefined;
   if (current) {
     try {
-      current = await checkImport(db, current);
+      const meta = current;
+      current = await db.use((d) => checkImport(d, meta));
     } catch (e) {
       if (!(e instanceof ImportIncompleteError)) throw e;
       breadcrumb('import', `incomplete: ${e.message}`);
@@ -564,14 +565,15 @@ async function start(): Promise<void> {
     }
   }
   if (addon) {
+    const given = addon;
     try {
-      addon = await checkImport(db, addon);
+      addon = await db.use((d) => checkImport(d, given));
     } catch (e) {
       if (!(e instanceof ImportIncompleteError)) throw e;
       // The add-on is optional: drop the broken one (Options › Data then offers it again).
       console.warn(`dropped the incomplete follower add-on: ${e.message}`);
       breadcrumb('import', 'add-on incomplete, dropped');
-      await deleteImport(db, addon.key);
+      await db.use((d) => deleteImport(d, given.key));
       addon = undefined;
     }
   }
@@ -598,7 +600,7 @@ async function start(): Promise<void> {
     imported: {
       addon: addon?.romName ?? null,
       removeAddon: async () => {
-        if (addon) await deleteImport(db, addon.key);
+        if (addon) await db.use((d) => deleteImport(d, addon.key));
         goHome();
       },
       // OPTIONS > DATA and the title setup's ADD HEARTGOLD: the ROM screen's session (the game or the title gives way to
@@ -607,8 +609,8 @@ async function start(): Promise<void> {
       addAddon: (file) => void importFromGame(file, true),
       reimport: () => location.replace(`${location.pathname}?reimport`),
       remove: async () => {
-        await deleteImport(db, current.key);
-        if (addon) await deleteImport(db, addon.key);
+        await db.use((d) => deleteImport(d, current.key));
+        if (addon) await db.use((d) => deleteImport(d, addon.key));
         goHome();
       },
     },
