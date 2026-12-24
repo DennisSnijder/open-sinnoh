@@ -16,6 +16,7 @@ import { monGender, type Dex as MonDex, type Id, type Pokemon } from '@opensinno
 import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
 import { substitute } from './substitute.ts';
+import { endAction, moveMemoryScripts, torment } from './move-memory.ts';
 import { skilllink } from './multihit.ts';
 import { pursuit } from './pursuit.ts';
 
@@ -205,6 +206,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
       flags: { noassist: 1 },
       beforeTurnCallback(this: Battle, pokemon: SimPokemon) {
         if (!this.queue.cancelMove(pokemon)) throw new Error('battle: the pass move is not in the queue');
+        endAction(pokemon);
         // Truant loafs by the turn number on the DS (Battler_CheckTruant), item turns included; the sim's loafing turn
         // follows the moves used, so a passed turn flips it.
         if (pokemon.hasAbility('truant') && !pokemon.removeVolatile('truant')) pokemon.addVolatile('truant');
@@ -383,7 +385,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
   }
 
   const pursuitPatch = pursuit(gen4.moves.get('pursuit').condition!.onBeforeSwitchOut!);
-  for (const [id, patch] of Object.entries({ ...accuracyMoves, substitute, pursuit: pursuitPatch })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+  for (const [id, patch] of Object.entries({ ...accuracyMoves, substitute, pursuit: pursuitPatch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
 
   const modid = `gen4os${mods++}`;
   const dex = new PackDex(modid);
@@ -500,6 +502,7 @@ function doublesScripts(gen4: unknown) {
     actions: {
       inherit: true,
       ...accuracyScripts(parent as never),
+      ...moveMemoryScripts(parent),
       getSpreadDamage(this: Actions, damage: unknown[], targets: (SimMon | false | null)[], source: unknown, move: SimMove, ...rest: unknown[]) {
         if (this.battle.gameType === 'singles' || targets.filter(Boolean).length < 2) return (Object.getPrototypeOf(this) as Record<string, Fn>).getSpreadDamage!.call(this, damage, targets, source, move, ...rest);
         move.openSinnohGone = new Set();
