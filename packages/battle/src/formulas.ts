@@ -38,16 +38,20 @@ export function moneyPenalty(partyLevels: readonly number[], badges: number, mon
   return Math.min(money, Math.max(0, ...partyLevels) * 4 * mul);
 }
 
+/** Decomp sFriendshipChangeTable, the battle's events: the change below 100, below 200, and above. */
+const FRIENDSHIP_CHANGE = { 'level-up': [5, 3, 2], leader: [3, 2, 1], faint: [-1, -1, -1], 'faint-outclassed': [-5, -5, -10] } as const;
+export type FriendshipEvent = keyof typeof FRIENDSHIP_CHANGE;
+
 /**
- * Decomp Pokemon_UpdateFriendship for FRIENDSHIP_EVENT_LEVEL_UP: +5/+3/+2 below 100/200/above, +1 in a
- * Luxury Ball, ×1.5 with Soothe Bell (HOLD_EFFECT_FRIENDSHIP_UP), capped at 255. The met-location bonus
- * needs the egg location, which the model does not keep.
+ * Decomp Pokemon_UpdateFriendship: a gain is 1 more in a Luxury Ball, then ×1.5 with Soothe Bell
+ * (HOLD_EFFECT_FRIENDSHIP_UP); kept within 0–255. The met-location bonus needs the egg location, which the model does
+ * not keep.
  */
-export function levelUpFriendship(friendship: number, luxuryBall: boolean, sootheBell: boolean): number {
-  let change = friendship >= 200 ? 2 : friendship >= 100 ? 3 : 5;
-  if (luxuryBall) change++;
-  if (sootheBell) change = Math.floor((change * 150) / 100);
-  return Math.min(255, friendship + change);
+export function friendshipAfter(friendship: number, event: FriendshipEvent, luxuryBall: boolean, sootheBell: boolean): number {
+  let change: number = FRIENDSHIP_CHANGE[event][friendship >= 200 ? 2 : friendship >= 100 ? 1 : 0];
+  if (change > 0 && luxuryBall) change++;
+  if (change > 0 && sootheBell) change = Math.floor((change * 150) / 100);
+  return Math.max(0, Math.min(255, friendship + change));
 }
 
 /** Gauge pixels: the HP bar is 48 px (6 cells), the EXP bar 96 (12). */

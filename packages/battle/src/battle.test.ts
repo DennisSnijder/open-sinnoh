@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type Battle, type BattleDeps, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
-import { barColor, canEscape, ppColor, createBattle, gaugeCells, gaugeFrame, levelUpFriendship, pages } from './index.ts';
+import { barColor, canEscape, ppColor, createBattle, gaugeCells, gaugeFrame, friendshipAfter, pages } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
@@ -312,11 +312,16 @@ describe('battle formulas (decomp)', () => {
   });
 
   it('level-up friendship: +5/+3/+2 by tier, Luxury Ball +1, Soothe Bell ×1.5, capped', () => {
-    expect(levelUpFriendship(70, false, false)).toBe(75);
-    expect(levelUpFriendship(150, false, false)).toBe(153);
-    expect(levelUpFriendship(220, true, false)).toBe(223);
-    expect(levelUpFriendship(70, true, true)).toBe(79);
-    expect(levelUpFriendship(254, false, false)).toBe(255);
+    expect(friendshipAfter(70, 'level-up', false, false)).toBe(75);
+    expect(friendshipAfter(150, 'level-up', false, false)).toBe(153);
+    expect(friendshipAfter(220, 'level-up', true, false)).toBe(223);
+    expect(friendshipAfter(70, 'level-up', true, true)).toBe(79);
+    expect(friendshipAfter(254, 'level-up', false, false)).toBe(255);
+    expect(friendshipAfter(150, 'leader', true, true)).toBe(154);
+    // A loss takes no bonus.
+    expect(friendshipAfter(150, 'faint', true, true)).toBe(149);
+    expect(friendshipAfter(230, 'faint-outclassed', true, true)).toBe(220);
+    expect(friendshipAfter(3, 'faint-outclassed', false, false)).toBe(0);
   });
 
   it('gauges: pixel fill with at least one pixel, bar colours, and the DS drain speed', () => {

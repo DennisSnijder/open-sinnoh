@@ -35,7 +35,7 @@
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
 import { bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, shinyPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, Prng, randomIvs, rollWildHeldItem, setMoveSlot, type Dex, type Id, type Pokemon, type StatusCondition } from '@opensinnoh/core';
 import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
-import { canEscape, EXP_PIXELS, gaugeFrame, gaugeTemp, HP_PIXELS, levelUpFriendship, moneyPenalty, prizeMoney } from './formulas.ts';
+import { canEscape, EXP_PIXELS, gaugeFrame, friendshipAfter, type FriendshipEvent, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
@@ -62,6 +62,8 @@ const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERC
 const MESSAGE_HOLD = 20;
 /** Ticks a refused move's message stays before the move list comes back (decomp Task_WaitForAlertMessagePrint: 40 frames, no button ends it). */
 const ALERT_HOLD = 40;
+/** Decomp TrainerIsGymLeaderE4OrChampion, by either game's class names. */
+const LEADER_CLASS = /^TRAINER_?CLASS_(LEADER|ELITE_FOUR|CHAMPION)(_|$)/;
 /**
  * The wild encounter cut-in (decomp EncounterEffect_Grass_*), one DS frame per tick (its tasks are main-loop
  * SysTasks): two master-brightness flashes (EncounterEffect_FlashTask: a 4-call LinearInterpolationTaskS32
@@ -432,6 +434,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (isShiny(mon.otId, mon.pid)) mon.pid ^= 0x10000000;
       this.own = { party: [mon], sims: [], active: 0 };
     } else this.own = { party: frontier ? frontier.party : deps.party, sims: [], active: 0 };
+    // Decomp BattleSys_New: facing a Gym Leader, an Elite Four member or a Champion does it, won or lost.
+    if ([this.trainers[1], this.trainers[3]].some((t) => t && LEADER_CLASS.test(bare(t.class)))) for (const mon of this.own.party) if (!mon.isEgg) this.changeFriendship(mon, 'leader');
     if (frontier) this.battleType |= BATTLE_TYPE.FRONTIER;
     // Battler 2: the AI partner, or in the doubles format the player's second Pokémon out.
     if (this.format === 'doubles') partner = second(this.own);
@@ -2018,7 +2022,18 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (side.id & 1) {
       this.defeated++;
       this.expDue.push(side);
-    } else this.fallen.add(this.activeSim(this.teams[side.id]!));
+    } else {
+      this.fallen.add(this.activeSim(this.teams[side.id]!));
+      if (this.isPlayer(side.id)) {
+        // Decomp BattleScript_UpdateFriendship: worse against a foe 30 levels above (a double's higher one).
+        const above = Math.max(...this.foes().map((f) => f.view.level)) - side.view.level;
+        this.changeFriendship(side.mon, above >= 30 ? 'faint-outclassed' : 'faint');
+      }
+    }
+  }
+
+  private changeFriendship(mon: Pokemon, event: FriendshipEvent): void {
+    mon.friendship = friendshipAfter(mon.friendship, event, bare(mon.ball) === 'ITEM_LUXURY_BALL', this.dex.holdEffect(mon.heldItem).holdEffect === 'FRIENDSHIP_UP');
   }
 
   /**
@@ -2168,7 +2183,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         if (onScreen) yield* this.expGauge(onScreen, level, up ? table[up.level]! : mon.exp, table);
         if (!up) break;
         level = up.level;
-        mon.friendship = levelUpFriendship(mon.friendship, bare(mon.ball) === 'ITEM_LUXURY_BALL', this.dex.holdEffect(mon.heldItem).holdEffect === 'FRIENDSHIP_UP');
+        this.changeFriendship(mon, 'level-up');
         if (onScreen) {
           // Decomp: curHP += the new max HP − the old, from the HP shown now (the sim's is the end of the turn's).
           const stats = calcStats(this.dex.form(mon.species, mon.form).baseStats, level, mon.ivs, mon.evs, this.dex.nature(mon.pid));
@@ -2570,8 +2585,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       return;
     }
     if (!removeItem(this.bag, id, 1)) throw new Error(`battle: no ${rec.name} in the bag`);
-    if (rec.battlePocket & POCKET_BALLS) yield* this.catching.throwBall(rec);
-    else if (rec.battleUse === BATTLE_USE_ESCAPE) {
+    if (rec.battlePocket & POCKET_BALLS) {
+      this.ballsThrown++;
+      yield* this.catching.throwBall(rec);
+    } else if (rec.battleUse === BATTLE_USE_ESCAPE) {
       // Decomp subscript_escape_item.
       yield* this.say(this.text.get('UsedTheItem', [rec.name]));
       yield* this.say(this.text.get('GotAwaySafely'));

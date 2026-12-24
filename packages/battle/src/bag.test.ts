@@ -159,7 +159,7 @@ describe('catching (fixture pack)', () => {
     const log = new CountingStubLog(() => {});
     const b = battle([mon('SPECIES_MOSSLET', 30)], { species: 'SPECIES_SKYLET', level: 3 }, 1, {}, log);
     const { messages, throws, result, entries } = throwUntilDone(b);
-    expect(result).toMatchObject({ outcome: 'caught', caught: { box: null } });
+    expect(result).toMatchObject({ outcome: 'caught', ballsThrown: throws, caught: { box: null } });
     // After "data was added": the Pokédex entry of the new species (decomp SEQ_CATCH_MON_SET_POKEDEX_DATA).
     expect(entries).toEqual([{ app: 'pokedex-entry', species: f('SPECIES_SKYLET'), form: 0 }]);
     expect(messages).toContain('Ash tossed\na Capture Orb!');
