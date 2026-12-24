@@ -441,7 +441,7 @@ export class ProtocolPlayback {
     return rec.name;
   }
 
-  private abilityName(simName: string): string {
+  abilityName(simName: string): string {
     return this.recordName('abilities', 'ABILITY_', simName.replace(/^ability: /, ''));
   }
 

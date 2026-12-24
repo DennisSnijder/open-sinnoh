@@ -16839,6 +16839,10 @@
    "text": "No way out!{clear}"
   },
   {
+   "id": "demo:BattleStrings_Text_CantEscape2",
+   "text": "It is stuck here!{clear}"
+  },
+  {
    "id": "demo:BattleStrings_Text_TheWildPokemonFled",
    "text": "The wild {var 0} slipped away!{clear}"
   },
@@ -17253,6 +17257,18 @@
   {
    "id": "demo:BattleStrings_Text_PokemonCantEscape_Foe",
    "text": "The foe's {var 0} is held fast!"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonPreventsEscapeWithAbility_Ally",
+   "text": "{var 0} blocks the way\nwith {var 1}!{clear}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonPreventsEscapeWithAbility_Wild",
+   "text": "The wild {var 0} blocks the way\nwith {var 1}!{clear}"
+  },
+  {
+   "id": "demo:BattleStrings_Text_PokemonPreventsEscapeWithAbility_Foe",
+   "text": "The foe's {var 0} blocks the way\nwith {var 1}!{clear}"
   },
   {
    "id": "demo:BattleStrings_Text_ItDoesntAffectPokemon_Ally",

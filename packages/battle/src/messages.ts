@@ -37,6 +37,9 @@ export const BATTLE_STRINGS: Record<string, boolean> = {
   WouldYouLikeToForfeitTheMatchAndQuitNowYesNo: false,
   PlayerForfeitedTheMatch: false,
   CantEscape: false,
+  // RUN of a trapped Pokémon (decomp Battler_IsTrappedMsg).
+  CantEscape2: false,
+  PokemonPreventsEscapeWithAbility: true,
   // A roamer's escape.
   TheWildPokemonFled: false,
   PokemonCantEscape: true,

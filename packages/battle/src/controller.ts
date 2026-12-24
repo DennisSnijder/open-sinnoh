@@ -1205,6 +1205,30 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return !!this.activeSim(this.teams[this.actor]!).trapped;
   }
 
+  /**
+   * Decomp Battler_IsTrappedMsg: why the acting battler can't run from a wild battle, or null. Unlike a switch, Shed
+   * Shell does not help; a Smoke Ball and Run Away do.
+   */
+  private runRefusal(): string | null {
+    const side = this.acting;
+    const sim = this.activeSim(this.teams[side.id]!);
+    if (this.dex.holdEffect(side.mon.heldItem).holdEffect === 'FLEE' || sim.hasAbility('runaway')) return null;
+    const holds = (b: Side, ability: string) => {
+      const other = this.activeSim(this.teams[b.id]!);
+      return b !== side && other.hp > 0 && other.hasAbility(ability);
+    };
+    const trapper =
+      // Shadow Tag of any other battler, the ally's too; the others only from across the field.
+      (!sim.hasAbility('shadowtag') && this.battlers.find((b) => holds(b, 'shadowtag'))) ||
+      (sim.isGrounded() && this.foes().find((b) => holds(b, 'arenatrap'))) ||
+      (sim.hasType('Steel') && this.foes().find((b) => holds(b, 'magnetpull')));
+    if (trapper) {
+      const ability = this.protocol.abilityName(this.activeSim(this.teams[trapper.id]!).getAbility().name);
+      return this.text.get('PokemonPreventsEscapeWithAbility', [trapper.view.name, ability], this.who(trapper));
+    }
+    return sim.volatiles['trapped'] || sim.volatiles['partiallytrapped'] || sim.volatiles['ingrain'] ? this.text.get('CantEscape2') : null;
+  }
+
   /** A move the move list refused (`choose`): its slot and message, until `command` shows it. */
   private refused: { slot: number; message: string } | null = null;
 
@@ -1236,8 +1260,18 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return null;
   }
 
+  /** The message of a refused command: 40 ticks once printed, no button skips them (decomp Task_WaitForAlertMessagePrint). */
+  private *alert(message: string): Tick {
+    this.startMessage(message);
+    while (!this.printer!.done) {
+      this.printStep();
+      yield;
+    }
+    for (let t = 0; t < ALERT_HOLD; t++) yield;
+  }
+
   /**
-   * After the move list refused a move (`refused`): its message (40 ticks once printed), then the move list again
+   * After the move list refused a move (`refused`): its message (`alert`), then the move list again
    * on that move (decomp COMMAND_SELECTION_ALERT_MESSAGE_WAIT, back to MOVE_SELECT_INIT). The next answer, or null
    * when B went back to the commands.
    */
@@ -1245,12 +1279,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     while (this.refused) {
       const { slot, message } = this.refused;
       this.refused = null;
-      this.startMessage(message);
-      while (!this.printer!.done) {
-        this.printStep();
-        yield;
-      }
-      for (let t = 0; t < ALERT_HOLD; t++) yield;
+      yield* this.alert(message);
       this.answer = null;
       this.prompt = { kind: 'fight', cursor: slot, moves: this.moveViews(this.acting.mon, this.acting), actor: this.actor };
       // B (the keys, the card's back button) opens the command prompt instead.
@@ -1266,8 +1295,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /**
    * The command card for the acting battler; BAG and POKéMON open their sheet, whose pick is the turn's choice
-   * (cancel: back to the card). Run in a trainer battle is refused at once and the card comes back (decomp: no turn
-   * passes). In a double the player commands alone, CANCEL may go back to the first battler (`cancel`).
+   * (cancel: back to the card). Run in a trainer battle, or of a trapped Pokémon, is refused at once and the card
+   * comes back (decomp: no turn passes). In a double the player commands alone, CANCEL may go back to the first battler (`cancel`).
    */
   private *command(canRewind = false): Generator<void, BattleChoice, void> {
     this.canRewind = canRewind;
@@ -1281,8 +1310,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         if (answer.kind === 'answer' && answer.yes) return choice;
         continue;
       }
-      if (choice.kind === 'run' && this.trainer) {
-        yield* this.say(this.text.get('NoTheresNoRunningFromATrainerBattle'));
+      if (choice.kind === 'run') {
+        const refusal = this.trainer ? this.text.get('NoTheresNoRunningFromATrainerBattle') : this.runRefusal();
+        if (refusal === null) return choice;
+        yield* this.alert(refusal);
         continue;
       }
       if (choice.kind !== 'bag' && choice.kind !== 'party') return choice;
