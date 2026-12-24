@@ -205,7 +205,7 @@ function yesNo(d: DrawContext, v: NonNullable<PartyView['yesNo']>): HTMLElement 
 function windows(d: DrawContext, v: PartyView): HTMLElement[] {
   const out: HTMLElement[] = [];
   if (v.confirm) out.push(...orderButtons(d, v, true));
-  else if (v.cancel) out.push(cancelButton(d, v, true));
+  else if (v.cancel && !v.menu) out.push(cancelButton(d, v, true)); // The menu lies over it; its last column would show beside the frame.
   if (v.message) out.push(atTiles(messageBox(d, v.message.text, v.message.waiting), ...LONG_MESSAGE));
   else {
     const [x, y, w, h] = v.menu ? MEDIUM_MESSAGE : SHORT_MESSAGE;
