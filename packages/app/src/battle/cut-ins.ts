@@ -19,7 +19,7 @@ import { mosaicImage, ParticleTextures } from './anim/draw.ts';
 type Img = CanvasImageSource & { width: number; height: number };
 type Transition = NonNullable<BattleView['transition']>;
 
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const SCREEN = { width: 256, height: 192 } as const;
 
@@ -115,7 +115,7 @@ function cutAt(tick: number): (typeof CUTS)[number] | null {
 
 /** The field as the cut-in's camera sees it, for the field's renderer. */
 export function cutInView(view: FieldView, transition: BattleView['transition'] | undefined, registries: Registries): FieldView {
-  if (!transition || view.distortion || reducedMotion.matches) return view;
+  if (!transition || view.distortion || reducedMotion()) return view;
   const zone = registries.zones.get(view.zone);
   const camera = zone && registries.cameras.get(zone.camera);
   if (!camera) throw new Error(`cut-in: no camera for ${view.zone}`);
@@ -264,7 +264,7 @@ class Frame {
   /** The VS (ov5_021E51B4) at its frame `k`: three outlines land on it one after the other, then it is filled. */
   vs(k: number, x: number, y: number): void {
     if (k < 0) return;
-    const still = reducedMotion.matches;
+    const still = reducedMotion();
     if (!still) for (let i = 0; i < 3 && k >= 3 * i; i++) this.put('vs', 1, x, y, { scale: linear(k - 3 * i, 2, 1, 6) });
     if (still || k >= 9) this.put('vs', 0, x, y);
   }
@@ -481,7 +481,7 @@ function leader(f: Frame, t: number, name: string): void {
   const at = CUT_INS.leader;
   const { ctx, W, H, k } = f;
   if (t <= at.banner) return;
-  const still = reducedMotion.matches;
+  const still = reducedMotion();
   const coloured = t >= at.colour + 4;
   if (coloured) f.fill('#000', 14 / 16);
   // The banner as high up as on the DS; its rows by the DS's.
@@ -516,7 +516,7 @@ function league(f: Frame, t: number, name: string): void {
   const at = name === 'cynthia' ? CUT_INS['league-cynthia'] : CUT_INS.league;
   const { W, H, k } = f;
   if (t <= at.faces) return;
-  const still = reducedMotion.matches;
+  const still = reducedMotion();
   const coloured = t >= at.colour + 4;
   if (coloured && !still) {
     // Light rushing by behind the two, over the whole view.
@@ -661,7 +661,7 @@ export class CutIns implements CutInArt {
     const last = CUT_INS[cutInKind(cutIn)].ticks - 1;
     if (tick >= last) return endsWhite(cutIn) ? f.out(1) : f.fill('#000');
     const flash = endsWhite(cutIn) ? CUT_IN_FLASH.one : CUT_IN_FLASH.two;
-    if (reducedMotion.matches) return f.fill('#000', linear(tick - flash.length, 0, 1, last - flash.length));
+    if (reducedMotion()) return f.fill('#000', linear(tick - flash.length, 0, 1, last - flash.length));
     DRAW[cutIn as Faceless](f, tick);
     if (flashesBlack(cutIn)) f.fill('#000', flash[tick] ?? 0);
     else f.white(flash[tick] ?? 0);
