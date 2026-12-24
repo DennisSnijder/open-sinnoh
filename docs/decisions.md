@@ -649,7 +649,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Trainer AI is the ROM's bytecode** on our interpreter (all 109 commands, kept quirks such as s8
   scores), fed by a view of the sim's state that ports the battle_lib routines it calls.
 - **Local dex patches** fix parity gaps against the decomp (accuracy stages, multi-hit, Substitute,
-  Pursuit, fog, field weather, EXP rules). Remaining gaps are listed in `docs/research/battle-parity.md`.
+  Pursuit, fog, field weather, EXP rules). The damage steps after the base formula are our own, in the DS's order
+  with its integer cuts (`sim/damage.ts`): the sim's event chain rounds differently, which changes knock-outs. Remaining gaps are listed in `docs/research/battle-parity.md`.
 - **Messages are the ROM's battle strings** with their markup, printed by the shared `TextPrinter` with
   the battle's flags (A/B and touch speed-up, auto-scroll). Every protocol line maps to a string or the
   test fails. Where the sim tells it otherwise than the DS, the DS's telling wins: a berry's line names the berry
