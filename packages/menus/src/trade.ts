@@ -6,7 +6,7 @@
  * trade fanfare at least 60, "Take good care of …!" 60, then the fade). The trade BGM plays throughout. The 3D tube
  * and ball models and the palette shimmer are drawn by the app from the timeline (`TradeView`), not timed here.
  */
-import { isShiny, monGender, type Id, type Pokemon } from '@opensinnoh/core';
+import { isShiny, monGender, type Id } from '@opensinnoh/core';
 import { dexOf, type AppRequest, type TradeView } from '@opensinnoh/contracts';
 import type { MenuContext } from './context.ts';
 import { FrontAnim } from './front-anim.ts';

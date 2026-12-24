@@ -9,9 +9,8 @@ import type { Art } from './art.ts';
 const SIZE = 80;
 /** White as a BGR555 colour. */
 export const WHITE = 0x7fff;
-const scratch = document.createElement('canvas');
-scratch.width = SIZE;
-scratch.height = SIZE;
+/** The frame with its tint, before it is moved. */
+let scratch: HTMLCanvasElement | null = null;
 
 export interface FrontLook {
   entrance?: PokemonEntranceView | undefined;
@@ -23,6 +22,10 @@ export interface FrontLook {
 /** Draws the face at `y` of the atlas `img` with its centre at (x, y) of `g`, `k` of its pixels to a DS px. */
 export function drawFront(g: CanvasRenderingContext2D, img: CanvasImageSource, y: number, at: { x: number; y: number; k: number }, look: FrontLook): void {
   const e = look.entrance;
+  if (!scratch) {
+    scratch = document.createElement('canvas');
+    scratch.width = scratch.height = SIZE;
+  }
   const p = scratch.getContext('2d')!;
   p.clearRect(0, 0, SIZE, SIZE);
   p.drawImage(img, (e?.frame ?? 0) * SIZE, y, SIZE, SIZE, 0, 0, SIZE, SIZE);
@@ -41,7 +44,7 @@ export function drawFront(g: CanvasRenderingContext2D, img: CanvasImageSource, y
 }
 
 /** The DS px the summary's canvas reaches past the picture on each side: no species' animation goes further. */
-const REACH = 40;
+const REACH = 32;
 /** The summary's canvas on the page; `img` null while it loads. */
 let shown: { canvas: HTMLCanvasElement; img: HTMLImageElement | null; y: number; k: number; mirrored: boolean; entrance: PokemonEntranceView | undefined } | null = null;
 
