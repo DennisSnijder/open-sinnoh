@@ -162,6 +162,13 @@ export const EN = {
     reimportRom: 'Re-import the ROM',
   },
 
+  /** Another tab or window has the game open (one-tab.ts). */
+  otherTab: {
+    title: 'OpenSinnoh is already open',
+    text: 'Another tab or window has the game open. Two at once would overwrite each other\'s saves. If you play here, the other one stops: save there first if you can.',
+    play: 'Play here',
+  },
+
   saveErrors: {
     otherPacks: 'This save was made with a different set of packs.',
     needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not loaded: turn that mod on, or import the ROM it was made with.`,

@@ -329,6 +329,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A failed storage write is told as one:** an IndexedDB UnknownError while the import is saved (Chrome's "Failed to
   write blobs (IOError)") comes from the device (a nearly full disk the quota does not see, a Guest or private session):
   the player is told to free space or use a normal window, and it is still reported, as the cause is not certain.
+- **A dropped database connection is opened again once** (`store.ts` `connect`): a phone can close the connection of a
+  page that was long in the background, and the next map load then crashed. The operation runs again on a new connection,
+  so only repeatable ones go through it; a second failure is the error. The imports and the installed mods use it.
+- **One tab plays at a time** (`one-tab.ts`): two on one save overwrite each other's, and an import in one takes the other's
+  files away. The page holds a Web Lock while it lives, which the browser frees when it closes, reloads or crashes.
+  Another tab or window shows a plain screen with Play here, which takes the lock whatever the first is doing; the first
+  reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
+  for a moment too, and would lose the game to the waiting one. Replays, dev packs and the demo do not take part, and a
+  browser without Web Locks plays as before.
 - **`.sav` import:** one-way, Platinum US first.
 
 ## Script VM

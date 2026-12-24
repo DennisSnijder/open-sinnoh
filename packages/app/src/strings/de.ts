@@ -157,6 +157,12 @@ export const DE: Strings = {
     reimportRom: 'ROM neu importieren',
   },
 
+  otherTab: {
+    title: 'OpenSinnoh ist schon offen',
+    text: 'Das Spiel ist in einem anderen Tab oder Fenster offen. Zwei gleichzeitig würden sich gegenseitig die Spielstände überschreiben. Wenn du hier spielst, hält das andere an: Sichere dort vorher, wenn du kannst.',
+    play: 'Hier spielen',
+  },
+
   saveErrors: {
     otherPacks: 'Dieser Spielstand wurde mit anderen Paketen erstellt.',
     needs: (list, many) => `Er braucht ${list}, ${many ? 'die' : 'das'} nicht geladen ${many ? 'sind' : 'ist'}: Schalte diese Mod ein oder importiere das ROM, mit dem er erstellt wurde.`,

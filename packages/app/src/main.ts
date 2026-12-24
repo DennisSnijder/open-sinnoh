@@ -38,6 +38,7 @@ import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
 import { buildRomScreen, clearRomError, focusLost, johtoOpen, mountWizard, openRomDialog, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomPlace } from './rom-screen.ts';
 import { answered, FirstRun, pendingQuestions } from './first-run.ts';
 import { johtoAdded, johtoOn, keepJohto, turnOnJohto } from './johto.ts';
+import { holdGame, showOtherTab } from './one-tab.ts';
 import { startPadNav } from './pad-nav.ts';
 import type { SetupQuestion } from './title/setup-questions.ts';
 import { splashDone, splashPhase } from './splash.ts';
@@ -519,6 +520,13 @@ async function start(): Promise<void> {
   const db = await connect(openDb);
   // The page is going away for good (not into the back/forward cache): close the connection so a new version can upgrade the database.
   addEventListener('pagehide', (e) => !e.persisted && db.close());
+  // One tab at a time (one-tab.ts); replays keep no save. Its screen speaks the stored game's language.
+  if (!replay && !(await holdGame())) {
+    const stored = await db.use(listImports);
+    applyLanguage(chooseLanguage(stored.find((m) => !m.addon)?.romSha1, navigator.languages));
+    await showOtherTab();
+    splashPhase('data');
+  }
   const imports = await db.use(listImports);
   const stale = imports.filter(outdated);
   // Before the game can open without the HeartGold import and drop Johto from its mods.
