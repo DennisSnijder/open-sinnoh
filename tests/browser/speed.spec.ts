@@ -73,6 +73,12 @@ test('Tab runs fast while held, backtick latches it, the speed setting persists'
   // OPTIONS: the fast speed (2x default) on the PLAY page; picking 4x stores it.
   await page.waitForFunction(() => window.openSinnohApp!.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
   await page.keyboard.press('KeyZ');
+  // The corner buttons are ours, not the DS's: the system's solid focus ring.
+  const menu = page.locator('.ui-hud').getByRole('button', { name: 'Start menu' });
+  await expect(menu).toBeEnabled();
+  await menu.focus();
+  await expect(menu).toHaveCSS('outline-style', 'solid');
+  await menu.blur();
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave() && !window.openSinnohApp!.game.scripts.running());
   await page.keyboard.press('Enter');
   await page.locator('[data-screen="start-menu"]').getByRole('button', { name: 'SETTINGS' }).click();
