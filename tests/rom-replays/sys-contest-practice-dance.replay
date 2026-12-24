@@ -29,7 +29,7 @@ advance text 6000
 until app contest 6000
 +0 assert state contest.mode "practice"
 +0 assert state contest.competition 5
-until printed 600
+until state app.round.message.waiting true 600
 +2 screenshot dance-intro
 # The MC's pages, then the song (120 BPM: a beat is 15 ticks, a measure 240), timed from the step buttons first coming up
 advance message 3000

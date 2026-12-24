@@ -36,6 +36,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.74.0: the menu apps' messages print at the player's text speed. `AppMessage.page?` (set while the box prints: the whole
+  page, `text` being what is printed of it) and `asks?` (with `page`: YES/NO or a count comes once it is printed);
+  `waiting` holds once printed. `SaveView.message` and `MartView.message` are an `AppMessage`; a mart's menu is empty and its
+  quantity null until the clerk has spoken. Core replays: `until printed [max]`.
 - 0.73.0: `ContestResultsView` is the DS's results scene, no longer a table: `scene` (the hall, the score board), `tick`, `fade`, `flash`,
   each row's Pokémon and `bars`, `band`, `winner` and `confetti`.
 - 0.73.0: Johto's Azalea and Ilex Forest. `MapFeatures` `azalea-gym` and `FeaturesView.propPoses[].clip` (its

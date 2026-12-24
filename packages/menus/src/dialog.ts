@@ -29,6 +29,8 @@ export interface DialogOptions {
   speed(): number;
   /** The printer's `{wait n}` callback (decomp TextPrinterCallback): plays its sound, or true while it waits for one. */
   cues?: (param: number) => boolean;
+  /** A printed message has no arrow and any tap goes on (the battle's party and bag, BattlePartyTask_AwaitingInput). */
+  anyTap?: true;
 }
 
 type Shown =
@@ -123,7 +125,7 @@ export class Dialog {
       const page = p.page();
       return { text, waiting: false, page: page.startsWith(text) ? page : text, ...(this.shown!.kind !== 'say' && !this.rest.length ? { asks: true } : {}) };
     }
-    return { text, waiting: p.waiting || this.shown!.kind === 'say' || this.rest.length > 0 };
+    return { text, waiting: p.waiting || (!this.o.anyTap && this.shown!.kind === 'say') || this.rest.length > 0 };
   }
 
   yesNo(): AppYesNo | null {
@@ -153,7 +155,7 @@ export class Dialog {
     const s = this.shown;
     if (!s || !this.printer?.done) throw new Error('dialog: input without a printed message');
     if (s.kind === 'say' || this.rest.length) {
-      const advance = 'tap' in i ? i.tap === 'next' || i.tap === 'back' : i.button === 'a' || i.button === 'b';
+      const advance = 'tap' in i ? this.o.anyTap || i.tap === 'next' || i.tap === 'back' : i.button === 'a' || i.button === 'b';
       if (!advance) return;
       if (s.kind !== 'say' || !s.quiet) this.o.sound(1500);
       if (this.rest.length) return this.next();

@@ -43,7 +43,7 @@ until app contest 6000
 +0 assert state contest.rank 0
 +0 assert state contest.type 0
 # The visual round: the host's six pages, then the stage fades in
-until printed 600
+until state app.round.message.waiting true 600
 +2 screenshot contest-round
 advance message 6000
 until state app.round.dress.seconds 59 60
@@ -132,7 +132,7 @@ until state contest.acting {"turn":3,"choosing":true} 9000
 # The results: the MC in the hall, then on the board the categories, the three rounds (each message, then the bars), the
 # places and the winner.
 until state contest.placement 0 9000
-until printed 600
+until state app.message.waiting true 600
 +30 screenshot contest-hall
 advance message 3000
 advance message 3000

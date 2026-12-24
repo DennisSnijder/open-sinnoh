@@ -60,7 +60,7 @@ function pocketItems(ctx: MenuContext, bag: Bag, bits: number): { item: Id; coun
 
 export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
   let cursor = 0;
-  const dialog = menuDialog(ctx);
+  const dialog = menuDialog(ctx, { anyTap: true });
   const rows = () => pocketItems(ctx, req.bag, POCKETS[ctx.memory.battlePocket]!.bits);
   const switchPocket = (p: number) => {
     ctx.memory.battlePocket = (p + POCKETS.length) % POCKETS.length;
@@ -106,7 +106,7 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
     },
     dialog,
     input(i: Input): Step {
-      if (dialog.active) return dialog.input('tap' in i ? { tap: 'next' } : i);
+      if (dialog.active) return dialog.input(i);
       if ('tap' in i) {
         if (i.tap === 'cancel' || i.tap === 'back') return select(rows().length);
         if (i.tap === 'prev' || i.tap === 'next') return void switchPocket(ctx.memory.battlePocket + (i.tap === 'prev' ? -1 : 1));
@@ -132,7 +132,7 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
  */
 export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?: Item): Screen {
   let cursor = Math.min(req.active, req.party.length - 1);
-  const dialog = menuDialog(ctx);
+  const dialog = menuDialog(ctx, { anyTap: true });
   /** The menu of the Pokémon picked (TASK_STATE_SELECT_POKEMON_SCREEN), its cursor. */
   let picked: { slot: number; cursor: number } | null = null;
   /** A one-move PP item's move list for the picked Pokémon (decomp battle_party.c "Restore which move?"). */
@@ -232,7 +232,7 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
     },
     dialog,
     input(i: Input): Step {
-      if (dialog.active) return dialog.input('tap' in i ? { tap: 'next' } : i);
+      if (dialog.active) return dialog.input(i);
       const menu = picked ?? moves;
       if (menu) {
         const count = picked ? ACTIONS.length : req.party[menu.slot]!.moves.length + 1;

@@ -843,6 +843,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Who owns the screen picks its style.** Whatever the game draws (message boxes, YES/NO, the start menu,
   battle, bag, party, summary, PC, Pokédex, naming, the intro) stays DS-faithful with the ROM's art, font
   and frames. OpenSinnoh's own screens use the OpenSinnoh UI design system, even when opened mid-game.
+- **The menus' messages print as the field's do** (menus `dialog.ts`, `Dialog`, on the shared `TextPrinter`): at the text
+  speed, a fresh A or B hurries them, `{wait n}` codes time their sounds, and the arrow, YES/NO, lists and counts come once
+  the text is out. Screens whose DS app draws its messages at once (TEXT_SPEED_INSTANT or no text printer: the summary, the
+  PC boxes, Easy Chat, Poffin cooking) make theirs `INSTANT`. The app stack drives the top screen's dialog, so no
+  screen counts letters itself. A tap finishes the page (ours: the DS has no touch there), so touch never needs more taps
+  than holding A. The app draws the finished page once and uncovers it in place (`ui/letters.ts`): nothing wraps anew,
+  focus and a finger's target stay, and a screen reader hears the message once. A purchase changes hands as the clerk's
+  thanks end, as on the DS, so a replay reads the money after that press.
 - **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
   by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,
   bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original

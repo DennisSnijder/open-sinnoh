@@ -75,7 +75,7 @@ function holds(t: UntilTarget, until: UntilCondition): boolean {
     case 'choice':
       return t.view().panel.kind === 'choice';
     case 'printed':
-      return t.app() !== null && !appPrints(t);
+      return appPrinted(t);
     case 'position': {
       const p = t.state().player;
       return p.x === until.x && p.z === until.z;
@@ -189,11 +189,12 @@ export function advanceMessage(t: UntilTarget, max: number): number | null {
   return null;
 }
 
-/** The open menu app prints a message (`AppMessage.page`): its own, or the card's or a contest round's inside it. */
-function appPrints(t: UntilTarget): boolean {
+/** The open menu app's message has printed (`AppMessage.page` is gone): its own, or the card's or a contest round's inside it. */
+function appPrinted(t: UntilTarget): boolean {
   type Says = { message?: { page?: string } | null } | null | undefined;
   const v = t.appView() as (Says & { signing?: Says; round?: Says }) | null;
-  return [v, v?.signing, v?.round].some((x) => x?.message?.page !== undefined);
+  const messages = [v, v?.signing, v?.round].flatMap((x) => x?.message ?? []);
+  return messages.length > 0 && messages.every((m) => m.page === undefined);
 }
 
 /** The open menu app's message box (the views' `message`, or a contest round's), or null. */

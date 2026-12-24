@@ -159,7 +159,7 @@ describe('battle party (party-select)', () => {
     expect((app.view() as PartyView).menu!.entries.map((e) => e.label)).toEqual(['GO IN', 'DETAILS', 'SKILLS', 'BACK']);
     expect(press(app, 'a')).toBeNull();
     // The refusal is in the two-line message window over the prompt, which stays the pick's prompt.
-    expect(app.view()).toMatchObject({ prompt: 'Who goes in?', message: { text: 'Mosslet is out\nalready!', waiting: true } });
+    expect(app.view()).toMatchObject({ prompt: 'Who goes in?', message: { text: 'Mosslet is out\nalready!', waiting: false } });
     // A, B or a tap clears it and does nothing else; directions wait.
     expect(press(app, 'right', 'b')).toBeNull();
     expect((app.view() as PartyView)).toMatchObject({ message: null, cursor: 0, menu: { cursor: 0 } });
