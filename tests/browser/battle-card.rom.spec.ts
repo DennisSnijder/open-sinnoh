@@ -295,3 +295,57 @@ test('a move with no PP is refused with the ROM message and the list comes back;
   expect((await battleView())?.prompt?.kind).toBe('command');
   expect(errors).toEqual([]);
 });
+
+test('the acting healthbox bobs while a command is picked, and stands still for reduced motion', async () => {
+  test.setTimeout(300_000);
+  const result = await runReplay(pageDriver(page, 'test-artifacts/battle-card', 'bob'), REPLAY, {
+    registries, seed: 1, repeat: false,
+    beforeLine: (line) => line.action.type !== 'screenshot',
+  });
+  expect(result.error).toBeUndefined();
+  await page.evaluate(() => {
+    const bridge = window.openSinnohGame!;
+    for (let tick = 0; tick < 5000 && bridge.battleView()?.prompt?.kind !== 'command'; tick++) bridge.advance(1);
+  });
+  /** How far each healthbox moves over one turn of the bob (18 ticks), in DS px. */
+  const travel = () =>
+    page.evaluate(async () => {
+      const seen = new Map<number, number[]>();
+      for (let i = 0; i < 18; i++) {
+        window.openSinnohGame!.advance(1);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const { healthboxes, scale } = window.openSinnohApp!.battleScene();
+        for (const h of healthboxes) seen.set(h.battler, [...(seen.get(h.battler) ?? []), h.rect.y / scale]);
+      }
+      return Object.fromEntries([...seen].map(([b, ys]) => [b, Math.round(Math.max(...ys) - Math.min(...ys))]));
+    });
+  expect(await travel()).toEqual({ 0: 2, 1: 0 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await travel()).toEqual({ 0: 0, 1: 0 });
+  await page.emulateMedia({ reducedMotion: null });
+  expect(errors).toEqual([]);
+});
+
+test("the bag opened from the battle's window lies on it, frame on frame", async () => {
+  test.setTimeout(300_000);
+  const result = await runReplay(pageDriver(page, 'test-artifacts/battle-card', 'sheet'), REPLAY, {
+    registries, seed: 1, repeat: false,
+    beforeLine: (line) => line.action.type !== 'screenshot',
+  });
+  expect(result.error).toBeUndefined();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => {
+    const bridge = window.openSinnohGame!;
+    for (let tick = 0; tick < 5000 && bridge.battleView()?.prompt?.kind !== 'command'; tick++) bridge.advance(1);
+  });
+  await waitForScene(page);
+  await page.locator('.bc-bag').click();
+  await page.evaluate(() => window.openSinnohGame!.advance(30));
+  const sheet = page.locator('.ui-sheet > :is(.board, .ds-screen)');
+  await expect(sheet).toBeVisible();
+  const { rect, windowed } = await page.evaluate(() => window.openSinnohApp!.battleScene());
+  expect(windowed).toBe(true);
+  expect(await sheet.boundingBox()).toEqual(rect);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect(errors).toEqual([]);
+});
