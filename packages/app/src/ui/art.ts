@@ -7,6 +7,13 @@ import type { AssetRef, AssetSource, Registries, Ui2dSheet } from '@opensinnoh/c
 import type { Id } from '@opensinnoh/core';
 import { speciesPlaceholder } from './icons.ts';
 
+type PxRect = [x: number, y: number, width: number, height: number];
+/** `Art.pieces`: a rect of the cell and where it goes (DS px). */
+export interface Piece {
+  from: PxRect;
+  to: PxRect;
+}
+
 /** POKEICON_ANIM_* (pokemon_icon.h): the icon animation by HP (decomp CalcMemberIconAnim). */
 export const ICON_ANIM = { fainted: 0, hpMax: 1, hpGreen: 2, hpYellow: 3, hpRed: 4, statused: 5 } as const;
 /** HP bar width in px (decomp HealthBar_PixelCount with 48) and its colour thresholds (HealthBar_Color). */
@@ -146,6 +153,30 @@ export class Art {
         g.drawImage(img, c.x, c.y, c.w, c.h, x * k, 0, c.w * k, c.h * k);
         x += c.w;
       }
+    });
+    return canvas;
+  }
+
+  /**
+   * A sheet's cell recomposed at another size (`width` × `height` DS px) from pieces of it, each stretched to its
+   * place: a DS screen or bar made longer in its plain parts. Null without the sheet.
+   */
+  pieces(path: string, width: number, height: number, parts: Piece[], scale: number, cell = 0): HTMLCanvasElement | null {
+    const sheet = this.sheet(path);
+    if (!sheet) return null;
+    const c = sheet.cells[cell]!;
+    const dpr = devicePixelRatio || 1;
+    const k = Math.max(1, Math.round(scale * dpr));
+    const canvas = document.createElement('canvas');
+    canvas.width = width * k;
+    canvas.height = height * k;
+    canvas.style.width = `${(width * k) / dpr}px`;
+    canvas.style.height = `${(height * k) / dpr}px`;
+    canvas.setAttribute('aria-hidden', 'true');
+    void this.image(sheet.atlas).then((img) => {
+      const g = canvas.getContext('2d')!;
+      g.imageSmoothingEnabled = false;
+      for (const { from: [sx, sy, sw, sh], to: [x, y, w, h] } of parts) g.drawImage(img, c.x + sx, c.y + sy, sw, sh, x * k, y * k, w * k, h * k);
     });
     return canvas;
   }

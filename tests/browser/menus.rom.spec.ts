@@ -187,7 +187,8 @@ function art() {
       pad: host.querySelectorAll('.signature-pad').length,
       open: host.querySelectorAll('[data-screen]').length,
       // The bag's DS screen: its BG, the bag picture, the item highlight and the registered item's SELECT mark.
-      bagScreen: loaded('.bag-board > .ds-picture.rom-picture'),
+      // A phone in portrait has the screen's picture composed at its own size, on a canvas.
+      bagScreen: loaded('.bag-board > .ds-picture.rom-picture') + [...host.querySelectorAll<HTMLCanvasElement>('.bag-board > .ds-picture > canvas')].filter(painted).length,
       bagSprite: [...host.querySelectorAll<HTMLCanvasElement>('.bag-picture canvas')].filter(painted).length,
       itemHighlight: [...host.querySelectorAll<HTMLCanvasElement>('.item-highlight canvas')].filter(painted).length,
       registered: [...host.querySelectorAll<HTMLCanvasElement>('.item-row .registered-mark canvas')].filter(painted).length,

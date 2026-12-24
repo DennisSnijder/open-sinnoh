@@ -8,11 +8,10 @@
  *
  * The move list is the DS move-select screen: four equal buttons in a 2×2 grid (empty slots drawn
  * blank), each in its type's colours with the name on top and the type and PP (coloured as the DS does)
- * under it, and CANCEL beside them (under them when the card is `tall`).
+ * under it, and CANCEL beside them (under them when the card is `tall`: portrait, stage.ts).
  *
- * Over the scene (wide screens) the card covers the textbox and carries its prompt as a header, but for
- * the move lists (the DS move-select screen has none). Under the scene (`tall`, phones in portrait) the scene
- * keeps its textbox and the card has no header. The card's text and art scale is the largest crisp scale
+ * The card covers the textbox and carries its prompt as a header, but for the move lists (the DS move-select screen
+ * has none). The card's text and art scale is the largest crisp scale
  * (up to the caller's) at which nothing in the card overflows.
  */
 import type { Id } from '@opensinnoh/core';
@@ -73,7 +72,7 @@ export class BattleCard {
 
   /**
    * Per frame, after the card was placed: shows the prompt (rebuilt only when it or the card's box changes).
-   * `maxDot` is the largest scale; `tall`: the card is under the scene (phones in portrait).
+   * `maxDot` is the largest scale; `tall`: the card is the deck under the stage (portrait).
    */
   update(view: BattleView | null, maxDot: number, tall: boolean): void {
     // The battle's menu apps (bag, party, naming, the Pokédex entry) draw themselves: no card meanwhile.
@@ -96,7 +95,7 @@ export class BattleCard {
     const mode = prompt.kind;
     const message = view?.message?.text ?? '';
     // The moves, the target screen and the move to forget fill the band: no header (the DS screens have none).
-    const head = !tall && mode !== 'fight' && mode !== 'learn' && mode !== 'target';
+    const head = mode !== 'fight' && mode !== 'learn' && mode !== 'target';
     this.show(mode, head ? message : '', prompt, maxDot, () => (head ? [el('div', 'bc-head', this.label(message)), this.build(prompt, view!)] : [this.build(prompt, view!)]));
   }
 

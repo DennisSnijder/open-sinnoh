@@ -20,7 +20,7 @@ import { runReplay } from './replay.ts';
 import { settle } from './settle.ts';
 import { plainText } from '../../packages/app/src/ui/strings.ts';
 import { mainCanvasStats, pageDriver, REPO_ROOT, waitForScene } from '../../packages/cli/src/browser.ts';
-import { aroundBattleWindow, battleRegionLight, battleSceneStats, canvasStats } from './canvas.ts';
+import { aroundBattleWindow, battleRegionLight, healthboxRegion, battleSceneStats, canvasStats } from './canvas.ts';
 import { openData, pressData, saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { freshRomPage } from './rom-context.ts';
@@ -633,8 +633,13 @@ test('a real wild battle on Route 201 (m2-wild-201), drawn from the ROM, the com
       // The healthbox numbers are the ROM's white glyphs with the dark outline (decomp healthbox.c positions):
       // the player's level after its "Lv", its current and max HP, and the foe's level; nothing light there
       // without the healthboxes.
-      const regions = { playerLevel: { x: 232, y: 104, w: 24, h: 8 }, playerHp: { x: 192, y: 124, w: 24, h: 8 }, playerMaxHp: { x: 224, y: 124, w: 24, h: 8 }, enemyLevel: { x: 82, y: 28, w: 24, h: 8 } };
       await frameWith(null);
+      const regions = {
+        playerLevel: await healthboxRegion(page, 0, { x: 104, y: 4, w: 24, h: 8 }),
+        playerHp: await healthboxRegion(page, 0, { x: 64, y: 24, w: 24, h: 8 }),
+        playerMaxHp: await healthboxRegion(page, 0, { x: 96, y: 24, w: 24, h: 8 }),
+        enemyLevel: await healthboxRegion(page, 1, { x: 88, y: 8, w: 24, h: 8 }),
+      };
       for (const [name, r] of Object.entries(regions)) expect(await battleRegionLight(page, r), `light ${name} digits`).toBeGreaterThanOrEqual(8);
       await frameWith('healthboxes');
       for (const [name, r] of Object.entries(regions)) expect(await battleRegionLight(page, r), `no light ${name} without healthboxes`).toBeLessThan(4);
@@ -644,8 +649,8 @@ test('a real wild battle on Route 201 (m2-wild-201), drawn from the ROM, the com
         expect(scene.windowed).toBe(false);
         expect(scene.rect.width).toBeGreaterThan(scene.width * 0.85);
       } else {
-        // Desktop: a framed ×3 window over the dimmed field, also at 1920×1080 (capped, centred).
-        for (const [w, h, k] of [[1280, 720, 3], [1920, 1080, 3], [2560, 1440, 4]] as const) {
+        // Desktop: a framed window over the dimmed field, ×3 on a laptop, ×4 at 1920×1080 (layout.ts deskScale).
+        for (const [w, h, k] of [[1280, 720, 3], [1920, 1080, 4], [2560, 1440, 5]] as const) {
           await page.setViewportSize({ width: w, height: h });
           await frameWith(null);
           const at = await page.evaluate(() => window.openSinnohApp!.battleScene());

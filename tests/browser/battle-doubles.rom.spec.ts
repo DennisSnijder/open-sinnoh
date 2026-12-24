@@ -94,7 +94,7 @@ async function settle(width: number): Promise<void> {
           // The scene's reported scale agrees with the canvas's device pixels (the page's pixel ratio has caught up).
           const s = window.openSinnohApp!.battleScene();
           const dpr = c.width / c.getBoundingClientRect().width;
-          if (`${c.width}x${c.height}` !== size || c.width !== w || Math.abs(s.rect.width * dpr - s.scale * 256) > 1 || Math.abs(devicePixelRatio - dpr) > 1e-6) return resolve(false);
+          if (`${c.width}x${c.height}` !== size || c.width !== w || Math.abs(s.rect.width * dpr - (innerHeight > innerWidth ? c.width : s.scale * 256)) > 1 || Math.abs(devicePixelRatio - dpr) > 1e-6) return resolve(false);
           if (++n >= 3) return resolve(true);
           requestAnimationFrame(step);
         };
@@ -155,8 +155,8 @@ function grab(): Promise<{ scene: { rect: Box; scale: number; windowed: boolean 
 }
 
 /** Keeps the battle canvas's pixels in the page (`window.__grab`), or compares them with the kept ones. */
-function canvasDiff(keep: boolean, region: Box | null = null): Promise<{ count: number; inside: number; box: [number, number, number, number]; w: number; canvas: Box; scene: { rect: Box; scale: number } }> {
-  return page.evaluate(([keep, region]) => {
+function canvasDiff(keep: boolean, region: Box | null = null, spot: readonly [number, number] = [0, 0]): Promise<{ count: number; inside: number; box: [number, number, number, number]; w: number; canvas: Box; scene: { rect: Box; scale: number } }> {
+  return page.evaluate(([keep, region, spot]) => {
     const c = document.getElementById('battle-canvas') as HTMLCanvasElement;
     const r = c.getBoundingClientRect();
     const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
@@ -167,10 +167,11 @@ function canvasDiff(keep: boolean, region: Box | null = null): Promise<{ count: 
       w.__grab = data;
       return out;
     }
-    // The region in device px (DS px from the scene's origin).
+    // The region in device px (DS px about its battler's spot, wherever the scene has it: battle/stage.ts).
     const dpr = c.width / r.width;
     const k = scene.scale;
-    const [ox, oy] = [(scene.rect.x - r.x) * dpr, (scene.rect.y - r.y) * dpr];
+    const at = scene.drawnAt(spot[0], spot[1]);
+    const [ox, oy] = [(at.x - r.x) * dpr - spot[0] * k, (at.y - r.y) * dpr - spot[1] * k];
     const a = w.__grab!;
     if (a.length !== data.length) throw new Error("the battle canvas changed size between the two grabs");
     for (let i = 0; i < a.length; i += 4) {
@@ -187,27 +188,27 @@ function canvasDiff(keep: boolean, region: Box | null = null): Promise<{ count: 
       out.box = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x + 1), Math.max(b[3], y + 1)];
     }
     return out;
-  }, [keep, region] as const);
+  }, [keep, region, spot] as const);
 }
 
 /**
  * What `patch` takes away from the drawn scene: the changed pixels (DS px², and the share inside `region`, DS px) and
  * their bounds in DS px and in page px.
  */
-async function drawnBy(patch: Patch, region: Box | null = null): Promise<{ count: number; share: number; ds: Box; page: Box }> {
+async function drawnBy(patch: Patch, region: Box | null = null, spot: readonly [number, number] = [0, 0]): Promise<{ count: number; share: number; ds: Box; page: Box }> {
   // On a loaded machine a frame can land between the two grabs: a region that misses is measured again.
   for (let attempt = 0; ; attempt++) {
-    const d = await drawnOnce(patch, region);
+    const d = await drawnOnce(patch, region, spot);
     if (!region || d.share > 0.9 || attempt === 2) return d;
     await frames();
   }
 }
 
-async function drawnOnce(patch: Patch, region: Box | null): Promise<{ count: number; share: number; ds: Box; page: Box }> {
+async function drawnOnce(patch: Patch, region: Box | null, spot: readonly [number, number]): Promise<{ count: number; share: number; ds: Box; page: Box }> {
   await patchView(null);
   await canvasDiff(true);
   await patchView(patch);
-  const d = await canvasDiff(false, region);
+  const d = await canvasDiff(false, region, spot);
   await patchView(null);
   const dpr = d.w / d.canvas.width;
   const ox = (d.scene.rect.x - d.canvas.x) * dpr;
@@ -328,7 +329,7 @@ test('the twins (type 3): four battlers and boxes at every size, the target scre
       for (const b of [0, 1, 2, 3]) {
         // The sprite's 80 × 80 cell around its spot (the face's y offset moves it up to 16 px).
         const [x, y] = BATTLER_AT[b]!;
-        const d = await drawnBy({ battler: b }, { x: x - 40, y: y - 56, width: 80, height: 96 });
+        const d = await drawnBy({ battler: b }, { x: x - 40, y: y - 56, width: 80, height: 96 }, [x, y]);
         expect.soft(d.count, `${label}: battler ${b} drawn`).toBeGreaterThan(150);
         expect.soft(d.share, `${label}: battler ${b} drawn at its spot (changes in ${JSON.stringify(d.ds)}, page ${JSON.stringify(d.page)}, scene ${JSON.stringify((await grab()).scene)})`).toBeGreaterThan(0.9);
       }
@@ -439,7 +440,7 @@ test('two enemy trainers (type 19) stand at their battlers\' spots in the intro'
           ['enemyTrainer', 216, 50],
           ['enemyTrainer2', 176, 42],
         ] as const) {
-          const d = await drawnBy({ trainer }, { x: x - 48, y: y - 80, width: 96, height: 128 });
+          const d = await drawnBy({ trainer }, { x: x - 48, y: y - 80, width: 96, height: 128 }, [x, y]);
           expect.soft(d.count, `${trainer} drawn`).toBeGreaterThan(300);
           expect.soft(d.share, `${trainer} at its spot (changes in ${JSON.stringify(d.ds)})`).toBeGreaterThan(0.9);
         }
@@ -463,7 +464,7 @@ test('the walking partner (74, then 75): its back picture beside the player\'s, 
           ['trainer', 40, 112],
           ['partnerTrainer', 80, 120],
         ] as const) {
-          const d = await drawnBy({ trainer }, { x: x - 48, y: y - 80, width: 96, height: 128 });
+          const d = await drawnBy({ trainer }, { x: x - 48, y: y - 80, width: 96, height: 128 }, [x, y]);
           expect.soft(d.count, `${trainer} drawn`).toBeGreaterThan(300);
           expect.soft(d.share, `${trainer} at its spot (changes in ${JSON.stringify(d.ds)})`).toBeGreaterThan(0.9);
         }

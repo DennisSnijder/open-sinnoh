@@ -4,11 +4,11 @@
  * - Wide screens: the scene and the command card's band under the player's healthboxes (LANDSCAPE_CARD) fill
  *   the view's height at the largest whole-pixel scale that fits, resting on the view's bottom, the sky
  *   extending upward; sideways the backdrop's 512 px map wraps, as the DS BG layer does.
- * - Phones in portrait: the largest whole-pixel scale that fits the width; the scene and the command card's
- *   place under it (PORTRAIT_CARD) rest on the view's bottom as one composition, the sky extending upward,
- *   and the scene keeps its textbox (the card shows only the choice).
- * Positions are the decomp's (docs/decisions.md: 2D art import): platforms, battlers, healthboxes and the textbox
- * keep their DS relations at any size. While the card shows a prompt it replaces the textbox.
+ * - Portrait: a stage over a command deck (stage.ts), the foe higher than on the DS and both sides drawn bigger;
+ *   the deck holds the textbox.
+ * Positions are the decomp's (docs/decisions.md: 2D art import): in landscape platforms, battlers, healthboxes and the
+ * textbox keep their DS relations at any size; in portrait each side keeps them. While the card shows a prompt it
+ * replaces the textbox.
  *
  * Packs without battle art (the fixture) get a plain backdrop, plain platforms and a placeholder battler:
  * the scene still shows the battle's state. A pack that has the art never gets them: `preload` loads the
@@ -16,6 +16,8 @@
  * as the DS loads during the encounter flash), and until it is in the scene stays black.
  */
 import type { Id } from '@opensinnoh/core';
+import { deskScale } from '../layout.ts';
+import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
 import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PokemonFace, type PokemonSpriteForm, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
 import { drawText } from '@opensinnoh/text';
@@ -28,8 +30,6 @@ export const SCENE = { width: 256, height: 192 } as const;
 
 /** A BGR555 colour closer to white than to a colour (its mean channel above 70 %): fading toward it is a flash. */
 const isBright555 = (c: number): boolean => ((c & 31) + ((c >> 5) & 31) + ((c >> 10) & 31)) / 93 > 0.7;
-/** Phones in portrait: the command card's place under the scene, in DS px (a gap, then the card). */
-export const PORTRAIT_CARD = { gap: 4, height: 160 } as const;
 /**
  * Landscape (a window or a scene filling the view): the command card's band in DS px, under the player's
  * healthboxes so they stay in view (the DS keeps them on the main screen while the touch screen shows the
@@ -41,21 +41,19 @@ export const LANDSCAPE_CARD = { single: { top: 140, height: 84 }, double: { top:
 const WINDOW_MARGIN = 32;
 /** Window mode: the smallest scale (CSS px per DS px) worth a window; below it the scene fills the view. */
 const WINDOW_MIN_SCALE = 3;
-/** Window mode: the scene takes at most about this share of the view's height (×3 at 1080p, ×4 at 1440p). */
-const WINDOW_HEIGHT_SHARE = 0.55;
 /** The field around the window: darkened by this much. */
 const WINDOW_DIM = 0.55;
 
 /**
  * Window mode's scale (CSS px per DS px), or 0 when the scene should fill the view (portrait, phones in
- * landscape, small laptops): landscape views where a ×3 scene fits with the margin get a window, capped
- * at the larger of ×3 and the scale that keeps the scene near WINDOW_HEIGHT_SHARE of the height.
+ * landscape, small laptops): landscape views where a ×3 scene fits with the margin get a window, at the DS
+ * screens' desktop scale (layout.ts `deskScale`) or what fits.
  */
 export function panelScale(width: number, height: number, portrait: boolean): number {
   if (portrait) return 0;
   const fit = Math.min(Math.floor((width - 2 * WINDOW_MARGIN) / SCENE.width), Math.floor((height - 2 * WINDOW_MARGIN) / SCENE.height));
   if (fit < WINDOW_MIN_SCALE) return 0;
-  return Math.min(fit, Math.max(WINDOW_MIN_SCALE, Math.floor((height * WINDOW_HEIGHT_SHARE) / SCENE.height)));
+  return Math.min(fit, deskScale(height));
 }
 
 /** Battler centres and healthbox anchors in DS px (decomp battle_display.c, healthbox.c). */
@@ -120,6 +118,11 @@ const NUMBERS = {
 const TEXTBOX = { x: 16, y: 152, width: 216, height: 32 };
 const messageFrame = (frame: number) => `ui2d/windows/message_box_${String(frame).padStart(2, '0')}`;
 
+/** The battle backgrounds' art: this many rows of their map, black under it (the DS's textbox covers it). */
+const BACKDROP_ROWS = 160;
+/** Portrait: the deck under the stage, the command card's slate (battle.css). */
+const DECK_FILL = '#283040';
+
 type Img = ImageBitmap;
 
 export class BattleScene {
@@ -131,7 +134,8 @@ export class BattleScene {
   /** The scene's rect in CSS px within the canvas (for the command card's placement). */
   rect = { x: 0, y: 0, width: 0, height: 0 };
   private readonly scratch = document.createElement('canvas');
-  private portrait = false;
+  /** Portrait: the stage and the deck under it (stage.ts); null in landscape, which keeps the DS's one frame. */
+  private stage: Stage | null = null;
   /** Window mode: the scene's CSS px per DS px (0: the scene fills the view). */
   private panel = 0;
   /** The scene has been fully shown (its intro fade ended): a later fade is the exit. */
@@ -144,7 +148,7 @@ export class BattleScene {
   private failed: Error | null = null;
   /** Placeholder draws (packs without art), for tests: a pack with the art must never draw one. */
   placeholders = 0;
-  /** Last drawn healthbox bounds in DS pixels, for structural browser checks. */
+  /** Last drawn healthbox bounds in CSS px within the canvas, for structural browser checks. */
   healthboxes: { battler: number; x: number; y: number; width: number; height: number; hpDisplay: 'bar' | 'numbers' | 'both' }[] = [];
   /** Move animations' particle textures, tinted and tiled as drawn. */
   private readonly particles = new ParticleTextures((id) => this.sheet(id));
@@ -166,7 +170,7 @@ export class BattleScene {
   }
 
   /** Sizes the canvas (CSS px of the main view) and places the scene (see the header). */
-  resize(width: number, height: number, dpr: number, portrait: boolean): void {
+  resize(width: number, height: number, dpr: number, portrait: StageInsets | null): void {
     this.canvas.width = Math.max(1, Math.round(width * dpr));
     this.canvas.height = Math.max(1, Math.round(height * dpr));
     this.size = { width, height, dpr, portrait };
@@ -186,7 +190,7 @@ export class BattleScene {
   }
 
   /** The view `resize` gave, kept to place the scene again when the battle's topology changes the allowed crop. */
-  private size = { width: 1, height: 1, dpr: 1, portrait: false };
+  private size: { width: number; height: number; dpr: number; portrait: StageInsets | null } = { width: 1, height: 1, dpr: 1, portrait: null };
 
   private layoutScene(): void {
     const { width, height, dpr, portrait } = this.size;
@@ -194,18 +198,64 @@ export class BattleScene {
     const H = this.canvas.height;
     const fitW = Math.max(1, Math.floor(W / SCENE.width));
     const band = this.cardBand;
-    const composedHeight = portrait ? SCENE.height : band.top + band.height;
-    this.panel = panelScale(width, height, portrait);
-    if (portrait) this.scale = fitW;
-    // Landscape: the window's scale or, filling the view, the width's, at most the one at which the scene and
-    // the card's band fit the height.
-    else this.scale = Math.max(1, Math.min(this.panel ? Math.floor(this.panel * dpr) : fitW, Math.floor(H / composedHeight)));
+    this.panel = panelScale(width, height, !!portrait);
+    this.stage = portrait ? portraitStage(W, H, dpr, this.doubles, portrait) : null;
+    if (this.stage) {
+      const { frame, deck } = this.stage;
+      this.scale = frame.k;
+      this.origin = { x: frame.x, y: frame.y };
+      this.rect = { x: 0, y: 0, width: W / dpr, height: deck.y / dpr };
+      return;
+    }
+    const composedHeight = band.top + band.height;
+    // The window's scale or, filling the view, the width's, at most the one at which the scene and the card's band
+    // fit the height.
+    this.scale = Math.max(1, Math.min(this.panel ? Math.floor(this.panel * dpr) : fitW, Math.floor(H / composedHeight)));
     const w = SCENE.width * this.scale;
     const h = SCENE.height * this.scale;
-    const stack = h + (PORTRAIT_CARD.gap + PORTRAIT_CARD.height) * this.scale;
-    this.origin = { x: Math.floor((W - w) / 2), y: this.panel ? Math.floor((H - composedHeight * this.scale) / 2) : portrait ? Math.max(0, H - stack) : H - composedHeight * this.scale };
+    this.origin = { x: Math.floor((W - w) / 2), y: this.panel ? Math.floor((H - composedHeight * this.scale) / 2) : H - composedHeight * this.scale };
     this.rect = { x: this.origin.x / dpr, y: this.origin.y / dpr, width: w / dpr, height: h / dpr };
-    this.portrait = portrait;
+  }
+
+  /** The command card's place: CSS px within the canvas, and CSS px per DS px. Landscape: the band; portrait: the deck. */
+  get cardPlace(): { top: number; height: number; k: number } {
+    const { dpr } = this.size;
+    const k = this.scale / dpr;
+    if (this.stage) return { top: this.stage.deck.y / dpr, height: this.stage.deck.height / dpr, k };
+    return { top: this.rect.y + this.cardBand.top * k, height: this.cardBand.height * k, k };
+  }
+
+  /** Where what the DS has at (x, y) is drawn: CSS px within the canvas (for tests). */
+  drawnAt(x: number, y: number): { x: number; y: number } {
+    const { dpr } = this.size;
+    const s = this.shift(x, y);
+    return { x: (this.origin.x + s.x + x * this.scale) / dpr, y: (this.origin.y + s.y + y * this.scale) / dpr };
+  }
+
+  /** How far from the scene's frame what the DS has at (x, y) is drawn (device px; stage.ts): nowhere in landscape. */
+  private shift(x: number, y: number): { x: number; y: number } {
+    return this.stage ? this.stage.shift(x, y) : { x: 0, y: 0 };
+  }
+
+  /** Draws in another frame: its scale, and where DS (0, 0) lands. */
+  private within(f: Frame, draw: () => void): void {
+    const { origin, scale } = this;
+    this.origin = { x: f.x, y: f.y };
+    this.scale = f.k;
+    draw();
+    this.origin = origin;
+    this.scale = scale;
+  }
+
+  /** Draws a thing at DS (x, y) where the stage has that point. */
+  private shifted(x: number, y: number, draw: () => void): void {
+    const s = this.shift(x, y);
+    this.within({ x: this.origin.x + s.x, y: this.origin.y + s.y, k: this.scale }, draw);
+  }
+
+  /** The backgrounds' frame: the scene's, or the portrait stage's taller rows. */
+  private get back(): { x: number; y: number; kx: number; ky: number } {
+    return this.stage?.back ?? { x: this.origin.x, y: this.origin.y, kx: this.scale, ky: this.scale };
   }
 
   /** The battle is a framed window over the (dimmed) field: the field shows around it. */
@@ -307,7 +357,7 @@ export class BattleScene {
   }
 
   /** Draws the battle; `field` is the field view's canvas, just rendered this frame (the transition cuts it up). */
-  draw(view: BattleView, field: CanvasImageSource): void {
+  draw(view: BattleView, field: HTMLCanvasElement): void {
     const { ctx, canvas } = this;
     this.healthboxes = [];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -339,11 +389,11 @@ export class BattleScene {
     // Trainers: a lone one at its side's solo spot; two enemy trainers and every trainer of a 2vs2 at their battlers'
     // spots (decomp BattleDisplay_InitTaskSetTrainerEncounter), the back slot drawn first.
     const spots = trainerSpots(view.topology);
-    if (view.enemyTrainer2) this.drawEnemyTrainer(view.enemyTrainer2, spots.enemy2);
-    if (view.enemyTrainer) this.drawEnemyTrainer(view.enemyTrainer, spots.enemy);
+    if (view.enemyTrainer2) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2));
+    if (view.enemyTrainer) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy));
     for (const b of drawOrder('enemy', view.battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler));
-    if (view.trainer) this.drawTrainer(view.trainer, spots.player);
-    if (view.partnerTrainer) this.drawTrainer(view.partnerTrainer, spots.partner);
+    if (view.trainer) this.shifted(spots.player.x, spots.player.y, () => this.drawTrainer(view.trainer!, spots.player));
+    if (view.partnerTrainer) this.shifted(spots.partner.x, spots.partner.y, () => this.drawTrainer(view.partnerTrainer!, spots.partner));
     for (const b of drawOrder('player', view.battlers)) this.drawBattler(b, battlerTransform(view.anim, b.battler));
     if (view.anim?.bgMon?.front) this.drawBgMon(view.anim.bgMon);
     // The send-out effect's particles (a capsule's seals or the ball's burst), like an animation's.
@@ -351,32 +401,50 @@ export class BattleScene {
     if (view.sendOut) {
       ctx.save();
       ctx.beginPath();
-      ctx.rect(this.origin.x, this.origin.y, SCENE.width * this.scale, SCENE.height * this.scale);
+      if (!this.stage) ctx.rect(this.origin.x, this.origin.y, SCENE.width * this.scale, SCENE.height * this.scale);
+      else ctx.rect(0, 0, canvas.width, this.stage.deck.y);
       ctx.clip();
-      this.particles.draw(ctx, view.sendOut, this.origin, this.scale);
+      this.particles.draw(ctx, view.sendOut, this.origin, this.scale, (x, y) => this.shift(x, y));
       ctx.restore();
     }
     if (view.anim) {
       // The move animation's sprite copies, then its particles, over the battlers and under the healthboxes.
       if (view.anim.curtain) {
+        const { top, bottom } = view.anim.curtain;
+        const k = this.scale;
         ctx.fillStyle = '#000';
-        ctx.fillRect(this.origin.x, this.origin.y, 256 * this.scale, view.anim.curtain.top * this.scale);
-        ctx.fillRect(this.origin.x, this.origin.y + (192 - view.anim.curtain.bottom) * this.scale, 256 * this.scale, view.anim.curtain.bottom * this.scale);
+        if (this.stage) {
+          const { back } = this.stage;
+          if (top > 0) ctx.fillRect(0, 0, canvas.width, back.y + top * back.ky);
+          // From the stage's floor, as far as it shows over the DS's textbox.
+          ctx.fillRect(0, this.origin.y + (SCENE.height - bottom) * k, canvas.width, bottom * k);
+        } else {
+          ctx.fillRect(this.origin.x, this.origin.y, SCENE.width * k, top * k);
+          ctx.fillRect(this.origin.x, this.origin.y + (SCENE.height - bottom) * k, SCENE.width * k, bottom * k);
+        }
       }
       for (const c of view.anim.sprites) {
         const b = view.battlers.find((v) => v.battler === c.battler);
         if (c.kind === 'pokemon' && b) this.drawBattler(b, null, c);
-        else if (c.kind === 'cell') this.drawAnimCell(c);
+        else if (c.kind === 'cell') this.shifted(c.x, c.y, () => this.drawAnimCell(c));
       }
       if (view.anim.overlay) this.drawOverlay(view, view.anim.overlay);
-      this.particles.draw(ctx, view.anim.particles, this.origin, this.scale);
+      this.particles.draw(ctx, view.anim.particles, this.origin, this.scale, (x, y) => this.shift(x, y));
     }
-    for (const b of view.battlers) if (b.healthbox.visible) this.drawHealthbox(b, this.doubles ? actorBob(view, b.battler) : 0);
-    if (view.safari?.healthbox.visible) this.drawSafariHealthbox(view.safari);
+    const box = (side: BattlerView['side'], draw: () => void) => (this.stage ? this.within(this.stage.boxes[side], draw) : draw());
+    for (const b of view.battlers) if (b.healthbox.visible) box(b.side, () => this.drawHealthbox(b, this.doubles ? actorBob(view, b.battler) : 0));
+    if (view.safari?.healthbox.visible) box('player', () => this.drawSafariHealthbox(view.safari!));
     // The ball is an OBJ above the healthboxes (its arc passes the enemy's box).
-    if (view.ball) this.drawBall(view.ball);
-    // The card covers the textbox while it shows a choice, but in portrait, where it sits under the scene.
-    if (!view.prompt || this.portrait) this.drawTextbox(view);
+    if (view.ball) this.shifted(view.ball.x, view.ball.y, () => this.drawBall(view.ball!));
+    if (this.stage) {
+      ctx.fillStyle = DECK_FILL;
+      ctx.fillRect(0, this.stage.deck.y, canvas.width, canvas.height - this.stage.deck.y);
+    }
+    // The card covers the textbox while it shows a choice.
+    if (!view.prompt) {
+      if (this.stage) this.within(this.stage.text, () => this.drawTextbox(view));
+      else this.drawTextbox(view);
+    }
     if (this.panel) {
       ctx.restore();
       // The exit fades the window out over the field, then the dim lifts; the intro comes out of black.
@@ -427,7 +495,7 @@ export class BattleScene {
    * shudder out and back, then apart off the screen, leaving black. The DS also pulls the field camera back
    * and in meanwhile (not done here, nor the water, cave and trainer cut-ins).
    */
-  private drawTransition(view: BattleView, field: CanvasImageSource): void {
+  private drawTransition(view: BattleView, field: HTMLCanvasElement): void {
     const t = view.transition!;
     const { ctx, canvas } = this;
     const W = canvas.width;
@@ -439,10 +507,12 @@ export class BattleScene {
       ctx.fillRect(0, 0, W, H);
       const dx = sliceOffset(t.close * SLICE.frames, higher) * (W / SCENE.width);
       const band = (higher ? SLICE.higherRows : SLICE.lowerRows) * (H / SCENE.height);
+      const ky = field.height / H;
       for (let i = 0; i * band < H; i++) {
         const y = Math.round(i * band);
         const h = Math.round((i + 1) * band) - y;
-        ctx.drawImage(field, 0, y, W, h, i % 2 ? dx : -dx, y, W, h);
+        // The field's canvas may have fewer pixels than this one (the render scale's cap on phones).
+        ctx.drawImage(field, 0, y * ky, field.width, h * ky, i % 2 ? dx : -dx, y, W, h);
       }
     }
     // Reduce flashing caps the white one (render/flash.ts).
@@ -455,7 +525,7 @@ export class BattleScene {
     const bgFx = view.anim?.bg;
     ctx.save();
     if (bgFx?.grayscale) ctx.filter = 'grayscale(1)';
-    if (bgFx && (bgFx.dx || bgFx.dy)) ctx.translate(-bgFx.dx * this.scale, -bgFx.dy * this.scale);
+    if (bgFx && (bgFx.dx || bgFx.dy)) ctx.translate(-bgFx.dx * this.back.kx, -bgFx.dy * this.back.ky);
     this.drawBackdropLayer(view);
     ctx.restore();
     // A move animation's flash of the backdrop toward a bright colour is capped by Reduce flashing.
@@ -470,18 +540,18 @@ export class BattleScene {
     const cell = s?.sheet.cells[c.cell];
     if (!s || !cell || c.alpha <= 0) return;
     const { ctx, canvas } = this;
-    const k = this.scale;
+    const { x: ox, y: oy, kx, ky } = this.back;
     const mod = (v: number, m: number) => ((v % m) + m) % m;
     ctx.save();
     ctx.globalAlpha = c.alpha;
     ctx.beginPath();
-    ctx.rect(0, this.origin.y, canvas.width, SCENE.height * k);
+    ctx.rect(0, oy, canvas.width, SCENE.height * ky);
     ctx.clip();
     const top = mod(-c.dy, 512);
     const left = mod(-c.dx, 512);
     for (const y of [top, top - 512])
-      for (let x = left - Math.ceil((left + this.origin.x / k) / 512) * 512; this.origin.x + x * k < canvas.width; x += 512)
-        ctx.drawImage(s.img, cell.x, cell.y, cell.w, cell.h, this.origin.x + x * k, this.origin.y + y * k, cell.w * k, cell.h * k);
+      for (let x = left - Math.ceil((left + ox / kx) / 512) * 512; ox + x * kx < canvas.width; x += 512)
+        ctx.drawImage(s.img, cell.x, cell.y, cell.w, cell.h, ox + x * kx, oy + y * ky, cell.w * kx, cell.h * ky);
     ctx.restore();
   }
 
@@ -496,7 +566,10 @@ export class BattleScene {
     g.imageSmoothingEnabled = false;
     g.drawImage(look.img, 0, look.face.y, 80, 80, 0, 0, 80, 80);
     fadeImage(g, 80, 80, m.fade);
-    drawBgMon(this.ctx, c, m, this.origin, this.scale);
+    // Where its middle shows on the screen (the layer wraps at 512; a line of its own scroll sways around it).
+    const [mx, my] = m.lines ? m.lines[Math.floor(SCENE.height / 2)]! : [m.x, m.y];
+    const on = (v: number) => ((((-v + 256) % 512) + 512) % 512) - 256 + 40;
+    this.shifted(on(mx), on(my), () => drawBgMon(this.ctx, c, m, this.origin, this.scale));
   }
 
   /**
@@ -534,6 +607,7 @@ export class BattleScene {
     g.drawImage(img, 0, face.y, 80, 80, 0, 0, 80, 80);
     g.globalCompositeOperation = 'source-in';
     const pos = this.place(b);
+    const { x: sx, y: sy } = this.shift(pos.x, pos.y);
     const left = pos.x + b.dx - 40;
     const top = pos.y + face.yOffset - 40;
     // The pattern is a BG layer: screen position (x, y) shows its pixel (x + dx, y + dy), wrapping.
@@ -541,6 +615,7 @@ export class BattleScene {
       for (let x = -((((left + o.dx) % cell.w) + cell.w) % cell.w); x < 80; x += cell.w) g.drawImage(s.img, cell.x, cell.y, cell.w, cell.h, x, y, cell.w, cell.h);
     this.ctx.save();
     this.ctx.globalAlpha = o.alpha;
+    this.ctx.translate(sx, sy);
     this.blit(this.scratch, 0, 0, 80, 80, left, top + b.dy);
     this.ctx.restore();
   }
@@ -555,7 +630,7 @@ export class BattleScene {
     const cell = s?.sheet.cells[e.cell];
     if (!s || !cell || e.alpha <= 0) return;
     const { ctx, canvas } = this;
-    const k = this.scale;
+    const { x: ox, y: oy, kx, ky } = this.back;
     const g = this.scratchCtx(cell.w, cell.h);
     g.drawImage(s.img, cell.x, cell.y, cell.w, cell.h, 0, 0, cell.w, cell.h);
     fadeImage(g, cell.w, cell.h, e.fade);
@@ -564,12 +639,14 @@ export class BattleScene {
     ctx.save();
     ctx.globalAlpha = e.alpha;
     const rows = e.rows ?? [];
-    const bands: [number, number, number][] = rows.length ? rows.map((dx, y) => [y, 1, dx]) : [[0, h, 0]];
+    // One offset for every row: the map from its scroll down, and its top again under its last row.
+    const cut = cell.h - (((e.dy % cell.h) + cell.h) % cell.h);
+    const bands: [number, number, number][] = rows.length ? rows.map((dx, y) => [y, 1, dx]) : cut < h ? [[0, cut, 0], [cut, h - cut, 0]] : [[0, h, 0]];
     for (const [y, rh, rx] of bands) {
       const sy = (((y + e.dy) % cell.h) + cell.h) % cell.h;
       const shift = (((e.dx + rx) % cell.w) + cell.w) % cell.w;
-      const x0 = this.origin.x - shift * k;
-      for (let x = x0 - Math.ceil(x0 / (cell.w * k)) * cell.w * k; x < canvas.width; x += cell.w * k) ctx.drawImage(img, 0, sy, cell.w, Math.min(rh, cell.h - sy), x, this.origin.y + y * k, cell.w * k, Math.min(rh, cell.h - sy) * k);
+      const x0 = ox - shift * kx;
+      for (let x = x0 - Math.ceil(x0 / (cell.w * kx)) * cell.w * kx; x < canvas.width; x += cell.w * kx) ctx.drawImage(img, 0, sy, cell.w, rh, x, oy + y * ky, cell.w * kx, rh * ky);
     }
     ctx.restore();
   }
@@ -589,35 +666,41 @@ export class BattleScene {
     }
     const img = this.image(bg[view.time]);
     if (!img) return;
-    const k = this.scale;
-    const { x: ox, y: oy } = this.origin;
-    const h = SCENE.height * k;
+    const { x: ox, y: oy, kx, ky } = this.back;
     // Wider screens see more of the 512 px BG map, which wraps horizontally as the DS BG layer does.
     const mapW = img.width;
-    for (let x = ox - Math.ceil(ox / (mapW * k)) * mapW * k; x < canvas.width; x += mapW * k) ctx.drawImage(img, 0, 0, mapW, SCENE.height, x, oy, mapW * k, h);
-    // Above the scene its top row repeats (sky), below it its bottom row.
-    if (oy > 0) ctx.drawImage(canvas, 0, oy, canvas.width, 1, 0, 0, canvas.width, oy);
-    if (oy + h < canvas.height) ctx.drawImage(canvas, 0, oy + h - 1, canvas.width, 1, 0, oy + h, canvas.width, canvas.height - oy - h);
+    for (let x = ox - Math.ceil(ox / (mapW * kx)) * mapW * kx; x < canvas.width; x += mapW * kx) {
+      ctx.drawImage(img, 0, 0, mapW, SCENE.height, x, oy, mapW * kx, SCENE.height * ky);
+      // Above the scene the sky goes on: the art's rows again, the other way up, so it meets itself without an edge.
+      if (oy > 0) {
+        ctx.save();
+        ctx.scale(1, -1);
+        ctx.drawImage(img, 0, 0, mapW, BACKDROP_ROWS, x, -oy, mapW * kx, BACKDROP_ROWS * ky);
+        ctx.restore();
+      }
+    }
+    // Below the scene its bottom row repeats.
+    const bottom = oy + SCENE.height * ky;
+    if (bottom < canvas.height) ctx.drawImage(canvas, 0, bottom - 1, canvas.width, 1, 0, bottom, canvas.width, canvas.height - bottom);
   }
 
   private drawPlatforms(view: BattleView): void {
     const terrain = view.terrain ? this.deps.registries().battleTerrains.get(view.terrain) : undefined;
     if (view.terrain && !terrain) throw new Error(`battle scene: no battle terrain ${view.terrain}`);
     const sides = [
-      { p: terrain?.enemy, dx: view.platforms.enemyDx, x: 192, y: 88 },
-      { p: terrain?.player, dx: view.platforms.playerDx, x: 64, y: 136 },
+      { p: terrain?.enemy, dx: view.platforms.enemyDx, x: 192, y: 88, at: POS.enemy },
+      { p: terrain?.player, dx: view.platforms.playerDx, x: 64, y: 136, at: POS.player },
     ];
-    for (const { p, dx, x, y } of sides) {
-      if (p) this.cell(this.sheet(p[view.time]), 0, p.x + dx, p.y);
-      else {
+    for (const { p, dx, x, y, at } of sides)
+      this.shifted(at.x, at.y, () => {
+        if (p) return this.cell(this.sheet(p[view.time]), 0, p.x + dx, p.y);
         this.placeholders++;
         this.ctx.fillStyle = '#6aa056';
         const k = this.scale;
         this.ctx.beginPath();
         this.ctx.ellipse(this.origin.x + (x + dx) * k, this.origin.y + y * k, 56 * k, 12 * k, 0, 0, Math.PI * 2);
         this.ctx.fill();
-      }
-    }
+      });
   }
 
   /** An opposing trainer's front sprite (its first cell) on its spot, slid by `dx`. */
@@ -759,6 +842,12 @@ export class BattleScene {
    */
   private drawBattler(b: BattlerView, anim: AnimBattlerView | null, copy?: AnimSpriteView): void {
     if (!b.visible) return;
+    const { x, y } = this.place(b);
+    // An animation that takes it across the field (a tackle) moves it over the stage; the battle's own slides stay on its side.
+    this.shifted(x + (copy?.x ?? anim?.dx ?? 0), y + (copy?.y ?? anim?.dy ?? 0), () => this.drawBattlerAt(b, anim, copy));
+  }
+
+  private drawBattlerAt(b: BattlerView, anim: AnimBattlerView | null, copy?: AnimSpriteView): void {
     const t: AnimBattlerView | null = copy ? { battler: b.battler, dx: copy.x, dy: copy.y, scaleX: copy.scaleX, scaleY: copy.scaleY, rotation: copy.rotation, pivotX: 0, pivotY: 0, hidden: false, fade: copy.fade, alpha: copy.alpha } : anim;
     const pos = this.place(b);
     // Another battler's picture in its place (Transform, Role Play), at that picture's height.
@@ -871,8 +960,11 @@ export class BattleScene {
     if (!s) return;
     const c = s.sheet.cells[0]!;
     this.healthboxes.push({
-      battler: b.battler, x: ax - c.ox, y: anchor.y - 16, width: c.w,
-      height: doublesBox || b.side === 'enemy' ? 32 : 40,
+      battler: b.battler,
+      x: (this.origin.x + (ax - c.ox) * this.scale) / this.size.dpr,
+      y: (this.origin.y + (anchor.y - 16) * this.scale) / this.size.dpr,
+      width: (c.w * this.scale) / this.size.dpr,
+      height: ((doublesBox || b.side === 'enemy' ? 32 : 40) * this.scale) / this.size.dpr,
       hpDisplay: doublesBox ? b.healthbox.numbers ? 'numbers' : 'bar' : b.side === 'player' ? 'both' : 'bar',
     });
     // The sheet's own pixel (px, py) lands at DS (ax − ox + px, ay − oy + py).
@@ -995,17 +1087,21 @@ export class BattleScene {
 
   private drawTextbox(view: BattleView): void {
     const frame = this.deps.registries().ui2d.get(this.ns(messageFrame(this.deps.frame())));
-    const r = TEXTBOX;
+    // Portrait: the box fills the deck, its two lines in the middle.
+    const more = this.stage ? Math.max(0, Math.floor(this.stage.deck.height / this.scale) - (SCENE.height - TEXTBOX.y + 8)) : 0;
+    const r = { ...TEXTBOX, height: TEXTBOX.height + more };
     if (frame?.nineSlice) {
       const img = this.image(frame.atlas);
-      if (img) this.nineSlice(img, frame, r.x, r.y, r.width, r.height);
+      // A view narrower than the DS's cuts the frame's sides off: there it runs past both edges.
+      const past = this.origin.x < 0 ? frame.nineSlice[2] : 0;
+      if (img) this.nineSlice(img, frame, r.x - past, r.y, r.width + 2 * past, r.height);
     } else {
       this.fill('#484850', r.x - 6, r.y - 6, r.width + 12, r.height + 12);
       this.fill('#f8f8f8', r.x - 3, r.y - 3, r.width + 6, r.height + 6);
     }
     const m = view.message;
     if (!m) return;
-    m.text.split('\n').slice(0, 2).forEach((line, i) => this.text(line, r.x, r.y + i * 16, ['#484848', '#d0d0c8']));
+    m.text.split('\n').slice(0, 2).forEach((line, i) => this.text(line, r.x, r.y + Math.floor(more / 2) + i * 16, ['#484848', '#d0d0c8']));
   }
 
   /** The window frame around an interior rect: corners, repeated edges, and the centre as the fill. */
