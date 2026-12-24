@@ -132,6 +132,8 @@ export interface SettingsEnv extends AppSettings {
   tap(id: string): void;
   /** A YES/NO question in a dialog that opens on NO: true for YES. `danger`: YES is a destructive action's (the row's by default). */
   ask(question: string, danger?: boolean): Promise<boolean>;
+  /** A line in the description box until the cursor moves. */
+  say(text: string): void;
   /**
    * A small sheet over the screen: `title`, a line, and up to two actions (the first one the primary, or a danger one);
    * resolves with the chosen action's index, or null when it is closed.
@@ -141,7 +143,7 @@ export interface SettingsEnv extends AppSettings {
 
 /**
  * - `choice`: every value on the row, the chosen one marked (the DS's rows); left/right step and wrap.
- * - `toggle`: a choice of ON and OFF (the pack's words), stored as a boolean.
+ * - `toggle`: ON or OFF (the pack's words; index 0 is ON), always drawn as a switch.
  * - `stepper`: one value between arrows (the DS's FRAME row); left/right step and wrap.
  * - `slider`: a number from `range.min` to `range.max` in `range.step`s, drawn as a bar; it does not wrap.
  * - `action`: one button (the first of `values`); A runs `run`, after `confirm`'s question when it has one.
@@ -154,7 +156,7 @@ export interface Setting {
   /** Its heading on the page (`grouped`); a row without one stays under the row before it. */
   group?: GroupId;
   kind: SettingKind;
-  /** `save`: in the game's save (GameState options); `device`: this device's localStorage; `none`: an action. */
+  /** `save`: in the game's save (GameState options); `device`: this device's localStorage; `none`: nothing is kept (an action, fullscreen). */
   storage: 'save' | 'device' | 'none';
   /** Whether this run has the setting (the app's hooks can be absent). */
   available(env: SettingsEnv): boolean;
@@ -197,7 +199,7 @@ function dsRow(env: SettingsEnv, key: keyof DeviceOptions): { row: OptionsView['
 }
 
 /** A DS option (the app's row): the DS's saved ones go in the save (game.ts), text speed and the modern options stay on the device. */
-function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' | 'stepper', group?: GroupId): Setting {
+function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' | 'toggle' | 'stepper', group?: GroupId): Setting {
   const storage = isSavedOption(key) ? 'save' : 'device';
   return {
     id: key,
@@ -297,18 +299,18 @@ export const SETTINGS: readonly Setting[] = [
   // GAME: the DS's own six, in the DS's order.
   dsOption('textSpeed', 'game', 'choice', 'platinum'),
   dsOption('sound', 'game', 'choice', 'platinum'),
-  dsOption('battleScene', 'game', 'choice', 'platinum'),
+  dsOption('battleScene', 'game', 'toggle', 'platinum'),
   dsOption('battleStyle', 'game', 'choice', 'platinum'),
   dsOption('buttonMode', 'game', 'choice', 'platinum'),
   dsOption('frame', 'game', 'stepper', 'platinum'),
   // The QoL additions that change what the game offers (OpenSinnoh, not Platinum; docs/decisions.md).
-  dsOption('repelPrompt', 'game', 'choice', 'additions'),
-  dsOption('followerTalk', 'game', 'choice', 'additions'),
-  dsOption('statView', 'game', 'choice', 'additions'),
-  dsOption('summaryRename', 'game', 'choice', 'additions'),
-  dsOption('dexNameSearch', 'game', 'choice', 'additions'),
-  dsOption('spiritombVendors', 'game', 'choice', 'additions'),
-  dsOption('objective', 'game', 'choice', 'additions'),
+  dsOption('repelPrompt', 'game', 'toggle', 'additions'),
+  dsOption('followerTalk', 'game', 'toggle', 'additions'),
+  dsOption('statView', 'game', 'toggle', 'additions'),
+  dsOption('summaryRename', 'game', 'toggle', 'additions'),
+  dsOption('dexNameSearch', 'game', 'toggle', 'additions'),
+  dsOption('spiritombVendors', 'game', 'toggle', 'additions'),
+  dsOption('objective', 'game', 'toggle', 'additions'),
   // Repeat play: NEW GAME offers to skip Rowan's intro once this device has finished it (OpenSinnoh, title/intro-skip.ts).
   {
     id: 'introSkip',
@@ -421,7 +423,20 @@ export const SETTINGS: readonly Setting[] = [
       if (err) console.warn(`flashing: the setting is kept for this visit only: ${err}`);
     },
   },
-  action('fullscreen', () => S.options.fullscreen, (env) => (env.fullscreen!.active() ? S.options.on : S.options.off), () => S.options.fullscreenText, async (env) => (await env.fullscreen!.run(), ''), { section: 'device', group: 'display', available: (env) => !!env.fullscreen }),
+  // Page fullscreen: the browser's, so nothing is stored; a refusal is said in the description box.
+  {
+    id: 'fullscreen',
+    group: 'display',
+    section: 'device',
+    kind: 'toggle',
+    storage: 'none',
+    available: (env) => !!env.fullscreen,
+    label: () => S.options.fullscreen,
+    description: () => S.options.fullscreenText,
+    values: onOff,
+    get: (env) => (env.fullscreen!.active() ? 0 : 1),
+    set: (env) => void env.fullscreen!.run().catch((e: Error) => env.say(e.message)),
+  },
   // This device's volume and mute (WebAudio settings, `lantern-nds:audio`).
   {
     id: 'volume',
@@ -465,14 +480,14 @@ export const SETTINGS: readonly Setting[] = [
     set: (env, v) => env.speed!.set(env.speed!.choices()[v]!),
   },
   // Following Pokémon (a DS-model row) and how a stopped follower stands.
-  dsOption('followers', 'device', 'choice', 'play'),
+  dsOption('followers', 'device', 'toggle', 'play'),
   dsOption('followerStyle', 'device', 'choice', 'play'),
   // The player's look in the field: Platinum's, or the HGSS add-on's Ethan or Lyra.
   dsOption('character', 'device', 'choice', 'play'),
   // Naming keyboard: lowercase after the first capital (OpenSinnoh, not Platinum).
-  dsOption('autoLowercase', 'device', 'choice', 'play'),
+  dsOption('autoLowercase', 'device', 'toggle', 'play'),
   // The modern trade-evolution rule (a DS-model row).
-  dsOption('tradeEvolution', 'device', 'choice', 'play'),
+  dsOption('tradeEvolution', 'device', 'toggle', 'play'),
   // OpenSinnoh's own screens: light or dark by the system, or always one (`lantern-nds:theme`, @opensinnoh/ui).
   {
     id: 'theme',
@@ -556,8 +571,8 @@ export const SETTINGS: readonly Setting[] = [
     set: (env, v) => env.phone!.set({ ...env.phone!.get(), keepAwake: v === 0 }),
   },
   // CONTROLS: running without B and the item wheel on a held Y (OpenSinnoh), then this device's keyboard and gamepad bindings (`lantern-nds:controls`, controls.ts).
-  dsOption('autoRun', 'controls', 'choice', 'play'),
-  dsOption('itemWheel', 'controls', 'choice', 'play'),
+  dsOption('autoRun', 'controls', 'toggle', 'play'),
+  dsOption('itemWheel', 'controls', 'toggle', 'play'),
   ...ACTIONS.map(bindRow),
   {
     id: 'padLayout',

@@ -143,6 +143,7 @@ test('setup once per device, then the intro from NEW GAME to the field', async (
 
   // The Poké Ball on the touch screen: its button is the tap target.
   await screens.advance(intro, async () => (await intro.locator('.intro-ball').isVisible()) && ((await box.textContent()) ?? '').includes('button'));
+  await expectFullBleed(page, intro.locator('.intro-scene'));
   await page.screenshot({ path: `${SHOTS}/${project}-ball.png` });
   await screens.openBall(intro);
 
