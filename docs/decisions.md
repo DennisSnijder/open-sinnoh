@@ -757,6 +757,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
 - **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
   until its attack, the target of Whirlwind too. The healthboxes go while most moves play: MOVE_FLAG_HIDES_HP_GAUGES keeps them.
+- **Pokémon move in the menu scenes where the DS moves them** (menus `FrontAnim`, app `front-picture.ts`): in the evolution,
+  the hatching and the capsule editor's Test by script and frame table, in the trade by the table alone, in the Hall of Fame by its
+  two pictures alone (not the table's offsets), on the summary as it opens and at each other Pokémon (mirrored there, as the DS turns it to face the pages, unless the species has `flipSprite`).
+  The Pokédex never moves its pictures, and the battle's own summary has none on the DS, so both stand still. The summary
+  redraws its canvas in place: a page rebuilt each frame would drop a press. On a phone the Modern summary scrolls only the
+  Pokémon's facts when the room is short, so no scrolling box cuts or counts the picture's room to move.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

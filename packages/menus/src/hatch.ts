@@ -3,13 +3,14 @@
  * EggHatch_ShakeEgg; FieldTask_HatchEgg for the naming screen), one decomp frame per tick: the egg waits
  * 25 ticks, cracks through four shakes (minor twice, big, bigger, explosive) with its six frames and the
  * EGG01 sound, bursts (BOWA3), the scene fades to white while the black bars slide off, the Pokémon
- * appears and the scene fades back in; then its cry, "… hatched from the Egg!", the fanfare, and "Would
- * you like to nickname …?" with YES/NO. YES opens the naming screen. The egg's shards and sparkles
+ * appears and the scene fades back in; then its cry and its animation, "… hatched from the Egg!", the fanfare, and
+ * "Would you like to nickname …?", with YES/NO once the picture is still. YES opens the naming screen. The egg's shards and sparkles
  * (particle emitters) are not drawn and take no time. The `hatch_egg` op has already hatched the Pokémon.
  */
 import { isShiny, monGender, type Button, type Id } from '@opensinnoh/core';
 import { dexOf, type HatchView } from '@opensinnoh/contracts';
 import type { MenuContext } from './context.ts';
+import { FrontAnim } from './front-anim.ts';
 import { namingScreen } from './naming.ts';
 import type { Screen, Step } from './stack.ts';
 
@@ -64,6 +65,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
   let white = 0;
   let fade: { from: number; to: number } | null = null;
   let showMon = false;
+  let anim: FrontAnim | null = null;
   let message: string | null = null;
   let yesNo: { cursor: 0 | 1 } | null = null;
   let answer: boolean | null = null;
@@ -105,7 +107,7 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
   };
 
   /** One decomp frame of EggHatchCutscene_Normal from state 3 (the fade-in is the field's). */
-  const tick = (): Step => {
+  const step = (): Step => {
     switch (phase) {
       case 0:
         // State 2: Sound_SetSceneAndPlayBGM(SEQ_SHINKA).
@@ -162,7 +164,8 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
         } else if (sub === 4) {
           if (++timer >= 25) [fade, sub] = [{ from: FADE, to: 0 }, 5];
         } else if (stepFade()) {
-          // State 7's end: the Pokémon's cry and the message (EggHatch_PlayMonAnim's animation is not modelled).
+          // State 7's end: EggHatch_PlayMonAnim, the Pokémon's cry (at once, not after its delay) and the message.
+          anim = new FrontAnim(ctx, mon, { silent: true });
           if (sound) sound.playCry(mon.species, mon.form);
           message = t.t('hatchHatched', name);
           next();
@@ -177,12 +180,22 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
         }
         if (sound?.waitFanfare()) return;
         message = t.t('hatchNickname', name);
+        next();
+        return;
+      case 7: // state 11: the YES/NO menu once the animation is over
+        if (!anim!.done) return;
         yesNo = { cursor: 0 };
         next();
         return;
       default:
         return;
     }
+  };
+
+  const tick = (): Step => {
+    const result = step();
+    anim?.tick();
+    return result;
   };
 
   const finish = (yes: boolean): Step => {
@@ -201,9 +214,10 @@ export function hatchScreen(ctx: MenuContext, slot: number): Screen {
     tick,
     view(): HatchView {
       const female = monGender(dexOf(ctx.registries), mon) === 'female';
+      const entrance = anim?.view;
       return {
         app: 'hatch',
-        mon: { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female },
+        mon: { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female, ...(entrance ? { entrance } : {}) },
         egg: egg.shown ? { frame, x: egg.x, y: egg.y, scaleX: egg.sx, scaleY: egg.sy } : null,
         bars: bars ? { ...bars } : null,
         white,

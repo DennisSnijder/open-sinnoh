@@ -4,10 +4,11 @@
  * `record`: the Champion's induction (decomp cutscenes/hall_of_fame.c HallOfFameManager_Main), one decomp
  * frame per tick. Its slides are VBlank tasks (two steps a tick: the main loop waits two vblanks); its text
  * printer and the party's entry are main-loop tasks (one step a tick). Fade in (16), then each non-Egg member
- * alone: picture and frame slide in, 20 frames, the cry and the text rows 20 frames apart, 30 frames, the text
- * and frame slide away, 30 frames. Then the player rises with the frame, 20 frames, the frame widens, the
+ * alone: picture and frame slide in, 20 frames, the cry, the picture's two frames by the species' table (no script
+ * and not the table's own offsets: PokemonSpriteTaskAnim_Tick) and the text rows 20 frames apart, 30 frames after both
+ * have ended the text and frame slide away, 30 frames. Then the player rises with the frame, 20 frames, the frame widens, the
  * lines, 20 frames, the party slides in one by one, 20 frames, confetti, and A or B; the inward wipe and the
- * 2-frame fade with the 30-frame music fade. The Pokémon's own animation is not played (no wait for it).
+ * 2-frame fade with the 30-frame music fade.
  *
  * `pc`: the PC viewer (decomp applications/pc_hall_of_fame): the newest entry first; Left an older entry, Right
  * a newer one (wrapping), Up/Down the member (crossing into the next entry), A the moves, B closes. Read only.
@@ -15,6 +16,7 @@
 import { dexOf, HALL_OF_FAME_ENTRIES, type HallOfFameMon, type HallOfFamePcView, type HallOfFameRecordView, type HallOfFameSprite, type SceneLine } from '@opensinnoh/contracts';
 import { genderOf, isShiny, type Button, type Gender, type Id, type Pokemon } from '@opensinnoh/core';
 import type { MenuContext } from './context.ts';
+import { FrontAnim } from './front-anim.ts';
 import type { Screen, Step } from './stack.ts';
 import { plainText } from './strings.ts';
 
@@ -98,6 +100,7 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
   /** VBlank tasks (two steps a tick) and main-loop tasks (one); each returns true while it runs. */
   let vblank: (() => boolean)[] = [];
   let main: (() => boolean)[] = [];
+  let anim: FrontAnim | null = null;
   const member = { x: 0, frame: null as { x: number; y: number } | null, rows: [] as SceneLine[], textOffset: 0, shown: false };
   const group = { playerY: 232, frame: { left: 88, right: 168, top: -144 }, lines: [] as SceneLine[], party: [] as { x: number; y: number }[], partyShown: 0, confetti: null as number | null, shown: false };
   let wipe: { top: number; bottom: number } | null = null;
@@ -112,6 +115,7 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
     const mon = new Movement(MON_SLIDE[side]!.start, MON_SLIDE[side]!.end, 28);
     const frame = new Movement(FRAME_SLIDE[side]!.start, FRAME_SLIDE[side]!.end, 28);
     member.shown = true;
+    anim = null;
     member.x = MON_SLIDE[side]!.start;
     member.frame = { x: FRAME_SLIDE[side]!.start, y: FRAME_Y };
     member.rows = [];
@@ -161,7 +165,10 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
           if (!vblank.length) [delay, state] = [20, 3];
         } else if (state === 3) {
           const m = party[index]!;
+          // The cry is at once, not after the species' delay.
           if (sound) sound.playCry(m.species, m.form);
+          const moving = (anim = new FrontAnim(ctx, m, { framesOnly: true, silent: true }));
+          main.push(() => !moving.done && (moving.tick(), true));
           showText();
           state = 4;
         } else if (state === 4) {
@@ -265,7 +272,7 @@ export function hallOfFameRecordScreen(ctx: MenuContext): Screen {
         app: 'hall-of-fame',
         mode: 'record',
         brightness: brightness(),
-        member: member.shown && phase === 'members' ? { mon: sprites[index]!, x: Math.round(member.x), frame: member.frame && { x: Math.round(member.frame.x), y: Math.round(member.frame.y) }, lines: member.rows.map((r) => ({ ...r, y: r.y - Math.round(member.textOffset) })).filter((r) => r.y > -ROW) } : null,
+        member: member.shown && phase === 'members' ? { mon: sprites[index]!, picture: anim?.view?.frame ?? 0, x: Math.round(member.x), frame: member.frame && { x: Math.round(member.frame.x), y: Math.round(member.frame.y) }, lines: member.rows.map((r) => ({ ...r, y: r.y - Math.round(member.textOffset) })).filter((r) => r.y > -ROW) } : null,
         group: group.shown
           ? {
               player: { gender: ctx.state.gender, y: Math.round(group.playerY) },

@@ -281,11 +281,8 @@ export class Art {
     return p;
   }
 
-  /**
-   * A Pokémon's front picture (pokemonSprites: frame 0 of the front face, 80×80 DS px, the female face
-   * where it differs, the shiny atlas), or null when the pack has none.
-   */
-  pokemonFront(species: Id, form: number, shiny: boolean, female: boolean, scale: number, egg: boolean): HTMLCanvasElement | null {
+  /** Where a front picture is: its atlas and its row's y there (80×80, the two frames side by side); null without one. */
+  front(species: Id, form: number, shiny: boolean, female: boolean, egg: boolean): { atlas: AssetRef; y: number } | null {
     // BoxPokemon_BuildSpriteTemplate hides the hatchling; only Manaphy has distinct egg art.
     if (egg) {
       form = species.endsWith(':SPECIES_MANAPHY') ? 1 : 0;
@@ -294,7 +291,16 @@ export class Art {
     const sprites = this.registries().pokemonSprites.get(species);
     const f = sprites?.forms[form] ?? sprites?.forms[0];
     if (!f) return null;
-    const face = (female && f.frontFemale) || f.front;
+    return { atlas: shiny ? f.shinyAtlas : f.atlas, y: ((female && f.frontFemale) || f.front).y };
+  }
+
+  /**
+   * A Pokémon's front picture (pokemonSprites: frame 0 of the front face, 80×80 DS px, the female face
+   * where it differs, the shiny atlas), or null when the pack has none.
+   */
+  pokemonFront(species: Id, form: number, shiny: boolean, female: boolean, scale: number, egg: boolean): HTMLCanvasElement | null {
+    const front = this.front(species, form, shiny, female, egg);
+    if (!front) return null;
     const dpr = devicePixelRatio || 1;
     const k = Math.max(1, Math.round(scale * dpr));
     const canvas = document.createElement('canvas');
@@ -304,10 +310,10 @@ export class Art {
     canvas.style.height = `${(80 * k) / dpr}px`;
     canvas.setAttribute('aria-hidden', 'true');
     canvas.className = 'mon-front';
-    void this.image(shiny ? f.shinyAtlas : f.atlas).then((img) => {
+    void this.image(front.atlas).then((img) => {
       const g = canvas.getContext('2d')!;
       g.imageSmoothingEnabled = false;
-      g.drawImage(img, 0, face.y, 80, 80, 0, 0, 80 * k, 80 * k);
+      g.drawImage(img, 0, front.y, 80, 80, 0, 0, 80 * k, 80 * k);
     });
     return canvas;
   }
