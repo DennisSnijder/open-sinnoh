@@ -3,7 +3,7 @@ import type { Id } from './ids.ts';
 import { isShiny, type Pokemon } from './pokemon.ts';
 import { Prng } from './prng.ts';
 import {
-  addTrophyGardenMon, elapseHoneyTrees, elapsePokerus, HONEY_TREES, honeyTreeLevel, honeyTreeShake, honeyTreeSpecies, honeyTreeStatus, munchlaxTrees, newSpecialEncounters,
+  addTrophyGardenMon, battlePokerus, elapseHoneyTrees, elapsePokerus, HONEY_TREES, honeyTreeLevel, honeyTreeShake, honeyTreeSpecies, honeyTreeStatus, munchlaxTrees, newSpecialEncounters,
   radarPatchContinues, radarPatchShiny, radarRecordChain, radarRecordSlot, radarShinyRate, shinyPid, slatherHoneyTree, swarmDailyOf, swarmIndex, TREE_STATUS,
 } from './special-encounters.ts';
 
@@ -140,5 +140,38 @@ describe('swarms, the Trophy Garden, Pokérus', () => {
   it('makes a PID shiny with the OT id', () => {
     const rng = new Prng(5);
     for (const otId of [0, 0x12345678, 0xffffffff, 0xabcd0001]) expect(isShiny(otId, shinyPid(otId, rng))).toBe(true);
+  });
+});
+
+describe('Pokérus after a battle (pokemon.c Pokemon_ApplyPokerus, Pokemon_ValidatePokerus)', () => {
+  const party = (...bytes: number[]) => bytes.map((pokerus) => ({ pokerus, isEgg: false }) as Pokemon);
+  const after = (mons: Pokemon[], ...values: number[]) => {
+    const rand = () => {
+      if (!values.length) throw new Error('out of rolls');
+      return values.shift()!;
+    };
+    battlePokerus(mons, rand);
+    expect(values).toEqual([]);
+    return mons.map((m) => m.pokerus);
+  };
+
+  it('three rolls in 65536 give it to one that is not an egg and never had it', () => {
+    expect(after(party(0, 0), 0x4001, 1)).toEqual([0, 0]);
+    // Member 1; 0x18 has no days, 0x35 keeps 5: strain 5, 0x55 & 0xf3 and one day more.
+    expect(after(party(0, 0), 0x4000, 1, 0x18, 0x35, 1)).toEqual([0, 0x52]);
+    expect(after(party(0, 0), 0x8000, 0, 0x03, 1)).toEqual([0x34, 0]);
+    const egg = party(0, 0);
+    egg[0]!.isEgg = true;
+    expect(after(egg, 0xc000, 0, 1, 0x01, 1)).toEqual([0, 0x12]);
+    // One that had it keeps its cure.
+    expect(after(party(0x10), 0x4000, 0, 1)).toEqual([0x10]);
+  });
+
+  it('one time in three it goes to both neighbours with no strain, one step a battle', () => {
+    expect(after(party(0, 0x13, 0, 0), 1, 3)).toEqual([0x13, 0x13, 0x13, 0]);
+    expect(after(party(0, 0x13, 0, 0), 1, 4)).toEqual([0, 0x13, 0, 0]);
+    expect(after(party(0x20, 0x13, 0x20), 1, 0)).toEqual([0x20, 0x13, 0x20]);
+    // A cured one passes nothing on.
+    expect(after(party(0, 0x10, 0), 1, 0)).toEqual([0, 0x10, 0]);
   });
 });

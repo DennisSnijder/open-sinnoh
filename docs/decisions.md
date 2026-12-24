@@ -463,7 +463,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   grid units of height.
 - **Wild encounters** roll on `encounterRng`: grace period, flat gate, rate, slot; time of day replaces
   slots 2–3. Roamers, swarms, the Poké Radar and honey trees follow their decomp files; their rolls
-  happen only when those systems run, so earlier replays do not move.
+  happen only when those systems run, so earlier replays do not move. The same goes for the lead's ability:
+  the world does its rate, slot, level and scaring off, the battle its nature, gender and held item, each
+  with draws only for an ability that has them. As on the DS, Magnet Pull does nothing on water, and
+  Sticky Hold and Suction Cups nothing with a rod.
 - **Zone connections** delete the old zone's non-persistent objects at once, as the DS does. Clone objects
   (script 0xFFFF) carry over with their tile and facing. Saves record a clone's source zone.
 - **Departed and preview objects** are a renderer concern: on screens wider than the DS's 16×12 tiles
