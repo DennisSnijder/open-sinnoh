@@ -533,6 +533,7 @@ const pokedexMap = obj({
   dungeons: arr(obj({ x: int(0), y: int(0), coronet: bool })),
   hidden: arr(obj({ var: ref('vars'), value: int(), overlay: ref('ui2d'), dungeons: arr(int(0)) })),
 });
+const townMapDescription = obj({ text: ref('texts'), flag: opt(ref('flags')) });
 const townMap = obj({
   screen: ref('ui2d'),
   cursor: ref('ui2d'),
@@ -541,7 +542,17 @@ const townMap = obj({
   matrix: ref('matrices'),
   everywhere: ref('zones'),
   names: arr(obj({ x: int(0, 29), z: int(0, 29), zone: ref('zones') })),
-  cells: arr(obj({ x: int(0, 29), z: int(0, 29), hidden: int(0, 15) })),
+  cells: arr(obj({
+    x: int(0, 29),
+    z: int(0, 29),
+    hidden: int(0, 15),
+    sign: union(obj({ kind: lit('map', 'arrow'), picture: int(0) }), obj({ kind: lit('landmark') })),
+    area: opt(townMapDescription),
+    landmark: opt(townMapDescription),
+  })),
+  signs: obj({ map: ref('ui2d'), arrow: ref('ui2d'), landmark: ref('ui2d'), pictures: obj({ map: ref('ui2d'), arrow: ref('ui2d') }) }),
+  dot: ref('ui2d'),
+  noArrow: obj({ patch: ref('ui2d'), x: int(0, 255), y: int(0, 191) }),
   hidden: arr(obj({ var: ref('vars'), value: int(), patch: ref('ui2d'), x: int(0, 255), y: int(0, 191) })),
   flyToWhere: ref('texts'),
   locations: arr(obj({ zone: ref('zones'), flag: ref('flags'), shape: int(0, 6), palette: int(0, 1), sprite: tuple(int(0), int(0)), cell: opt(tuple(int(0, 29), int(0, 29))), spawn: int(1) })),

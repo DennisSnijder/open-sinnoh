@@ -1,5 +1,5 @@
 /**
- * The Town Map in fly mode (decomp applications/town_map: main.c TownMap_Main, graphics.c, fly_locations.c; the
+ * The Town Map (decomp applications/town_map: main.c TownMap_Main, graphics.c, fly_locations.c; the
  * data is `NewGame.townMap`), one DS frame per tick. Three frames of setup and two of graphics on black, the circle
  * wipe in (6 steps, SEQ_SE_DP_MEKURU), then the main loop; A or B starts the wipe out (SEQ_SE_DP_MEKURU2) and the
  * app ends two frames after it.
@@ -13,6 +13,11 @@
  * and its own every 16 frames, once the d-pad is let go (UpdateBottomScreenText). A on an unlocked one picks it
  * (CanFlyToHoveredLocation, SEQ_SE_DP_DECIDE); B leaves (SEQ_SE_DP_DECIDE).
  *
+ * The DS's bottom screen says more of the place under the cursor: the name on its signpost and up to two descriptions
+ * (TownMap_SetHoveredLocation), but for a map on a wall. They change with UpdateBottomScreenText, and go once a held d-pad
+ * carries the cursor on (zoomedInMapMvtFrame). The dots of the cells the player came through last show one at a time
+ * (LoadLocationHistory), not on a wall either.
+ *
  * The DS's touch screen only toggles the bottom screen's zoomed map, which this single screen does not show. Our
  * touch: a tap on an unlocked fly location's block moves the cursor to its cell and picks it, as A there would.
  *
@@ -20,7 +25,7 @@
  * the first fly location of that zone) blinks in the hovered palette every 32 frames, drawn even while locked.
  */
 import type { Button } from '@opensinnoh/core';
-import { newGameRecord, type GameState, type InputFrame, type Registries, type TownMap, type TownMapView } from '@opensinnoh/contracts';
+import { newGameRecord, type GameState, type InputFrame, type Registries, type TownMap, type TownMapDescription, type TownMapView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import type { MenuContext } from './context.ts';
 import { currentObjective } from './objective.ts';
@@ -42,6 +47,8 @@ const BLACK = 16;
 const BLINK = 16;
 /** The objective's destination blinks at half the hovered block's speed. */
 const OBJECTIVE_BLINK = 32;
+/** Task_UpdateShownLocationHistoryIdx: how long each dot shows. */
+const DOT_FRAMES = 26;
 const DIRS: readonly Button[] = ['up', 'down', 'left', 'right'];
 
 /** The cursor's first cell (TownMapContext_Init, TownMap_Init's InitDefaultAppResources). */
@@ -60,9 +67,22 @@ export function cellZone(registries: Pick<Registries, 'matrices'>, map: TownMap,
 }
 
 /** TownMap_GetMapBlockAtPosition: the cell's tmap_block entry, if its hidden location (if any) is found. */
-export function namedCell(map: TownMap, found: number, x: number, z: number): boolean {
+export function namedCell(map: TownMap, found: number, x: number, z: number): TownMap['cells'][number] | null {
   const c = map.cells.find((b) => b.x === x && b.z === z);
-  return !!c && (c.hidden === 0 || (c.hidden & found) !== 0);
+  return c && (c.hidden === 0 || (c.hidden & found) !== 0) ? c : null;
+}
+
+/**
+ * LoadLocationHistory's dots for the player on cell (x, z), the oldest first: the recent route without its newest cell and
+ * without the player's, each cell once.
+ */
+export function routeDots(state: GameState, x: number, z: number): { x: number; z: number }[] {
+  const dots: { x: number; z: number }[] = [];
+  for (const c of state.mapHistory.cells.slice(0, -1).reverse()) {
+    if ((c.x === x && c.z === z) || dots.some((d) => d.x === c.x && d.z === c.z)) continue;
+    dots.push(c);
+  }
+  return dots.reverse();
 }
 
 /** TownMap_GetFlyLocationAtPos: the fly location for the cell's zone (special ones on their own cell). */
@@ -94,9 +114,9 @@ export function locationCell(map: TownMap, i: number): [number, number] {
 /**
  * `pick(location)` runs when a fly location is chosen, `cancel()` on B (both after the wipe out): the party menu
  * flies or goes back to itself.
- * `view`: the Town Map to look at (`open_region_map`, the Town Map item): no prompt, A flies nowhere, B closes.
+ * `mode`: outside `fly` the Town Map is only looked at: no prompt, A flies nowhere, B closes.
  */
-export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step, cancel: () => Step, view = false): Screen {
+export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step, cancel: () => Step, mode: TownMapView['mode'] = 'fly'): Screen {
   const map = newGameRecord(ctx.registries).townMap;
   if (!map) throw new Error('menus: the Town Map needs NewGame.townMap');
   const reg = ctx.registries;
@@ -116,6 +136,8 @@ export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step
   let prevZone: Id | null | -1 = -1;
   let named = namedCell(map, found, cursorX, cursorZ);
   let name: string | null = null;
+  let details: TownMapView['details'] = null;
+  const dots = mode === 'wall' ? [] : routeDots(ctx.state, startX, startZ);
   /** DoZoomedMapMvt's countdown (3 at a move) and the move's bits, HandleInput's held-release step (unk_15_0). */
   let stage = 0;
   let queued = false;
@@ -150,8 +172,15 @@ export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step
     if (hovered === null) [blinkTimer, blinkOn] = [0, false];
     hovered = at;
   };
+  /** TownMap_SetHoveredLocation: a description shows without a flag, or once its flag is set. */
+  const detailsOf = (): TownMapView['details'] => {
+    if (mode === 'wall' || !named) return null;
+    const shown = (d: TownMapDescription | undefined) => (d && (!d.flag || (ctx.state.flags[d.flag] ?? reg.flags.get(d.flag)!.initial)) ? ctx.text.text(d.text) : null);
+    return { sign: named.sign, name: nameOf()!, area: shown(named.area), landmark: shown(named.landmark) };
+  };
   const updateText = () => {
     name = nameOf();
+    details = detailsOf();
     updateHoveredFly(zone);
   };
   updateHoveredLocation();
@@ -171,7 +200,7 @@ export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step
     frames = 0;
   };
   const choose = () => {
-    if (view) return false;
+    if (mode !== 'fly') return false;
     const at = canFly();
     if (at === null) return false;
     leave(() => pick(at));
@@ -191,6 +220,8 @@ export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step
     if (dirs.includes('left') && cursorX > BOUNDS.minX) cursorX--;
     stage = 3;
     queued = true;
+    // The move before is done and the d-pad was not let go since.
+    if (moveDone) details = null;
     moveDone = false;
     released = 1;
   };
@@ -225,24 +256,30 @@ export function townMapScreen(ctx: MenuContext, pick: (location: number) => Step
   };
 
   return {
-    view: (): TownMapView => ({
-      app: 'town-map',
-      hidden: map.hidden.flatMap((_, i) => (found & (1 << i) ? [i] : [])),
-      blocks: map.locations.flatMap((l, i) => {
-        // TownMap_LoadFlyLocations: Pal Park's and Victory Road's blocks are not drawn until unlocked.
-        if (i !== objective && !unlocked[i] && l.cell && !(l.cell[0] === 26 && l.cell[1] === 17)) return [];
-        const marked = i === objective && Math.trunc(tick / OBJECTIVE_BLINK) % 2 === 0;
-        const blinking = (hovered === i && !blinkOn) || marked;
-        const palette = blinking ? 8 + l.palette : 5 + l.palette + (unlocked[i] ? 1 : 0);
-        return [{ location: i, palette, shape: l.shape, x: l.sprite[0] + GRID_X, y: l.sprite[1] + GRID_Y, unlocked: unlocked[i]!, ...(i === objective ? { objective: true as const } : {}) }];
-      }),
-      player: { ...cellPosition(startX, startZ), gender: ctx.state.gender },
-      cursor: cellPosition(cursorX, cursorZ),
-      tick,
-      prompt: view ? '' : ctx.text.text(map.flyToWhere),
-      name,
-      fade,
-    }),
+    view: (): TownMapView => {
+      const dot = dots.length ? dots[Math.trunc(tick / DOT_FRAMES) % dots.length]! : null;
+      return {
+        app: 'town-map',
+        hidden: map.hidden.flatMap((_, i) => (found & (1 << i) ? [i] : [])),
+        blocks: map.locations.flatMap((l, i) => {
+          // TownMap_LoadFlyLocations: Pal Park's and Victory Road's blocks are not drawn until unlocked.
+          if (i !== objective && !unlocked[i] && l.cell && !(l.cell[0] === 26 && l.cell[1] === 17)) return [];
+          const marked = i === objective && Math.trunc(tick / OBJECTIVE_BLINK) % 2 === 0;
+          const blinking = (hovered === i && !blinkOn) || marked;
+          const palette = blinking ? 8 + l.palette : 5 + l.palette + (unlocked[i] ? 1 : 0);
+          return [{ location: i, palette, shape: l.shape, x: l.sprite[0] + GRID_X, y: l.sprite[1] + GRID_Y, unlocked: unlocked[i]!, ...(i === objective ? { objective: true as const } : {}) }];
+        }),
+        player: { ...cellPosition(startX, startZ), gender: ctx.state.gender },
+        cursor: cellPosition(cursorX, cursorZ),
+        tick,
+        mode,
+        prompt: mode === 'fly' ? ctx.text.text(map.flyToWhere) : '',
+        name,
+        details,
+        dot: dot && cellPosition(dot.x, dot.z),
+        fade,
+      };
+    },
     input: () => undefined,
     tick(f: InputFrame): Step {
       tick++;

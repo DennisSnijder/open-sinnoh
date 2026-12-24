@@ -1,18 +1,21 @@
 /**
- * The Town Map in fly mode (contracts `TownMapView`; packages/menus town-map.ts owns the cursor and the timing): one
- * 256×192 DS screen on a canvas at a whole number of device pixels per DS pixel, laid out as the other DS screen
- * scenes (evolution.ts `layoutScene`). Back to front: the top screen (`town_map/screen`), the found hidden places'
- * patches, the fly location blocks, the player icon, the cursor (its NANR at twice the speed, as
+ * The Town Map (contracts `TownMapView`; packages/menus town-map.ts owns the cursor and the timing): the DS's top screen,
+ * 256×192, on a canvas at a whole number of device pixels per DS pixel, and what the DS's bottom screen says of the place
+ * under the cursor as a panel of the same board, beside the map or below it (`mapLayout`): its signpost (the ROM's board
+ * and picture) with its name, and its descriptions. A map on a wall has no panel and is laid out as the other DS screen
+ * scenes (evolution.ts `layoutScene`). The map, back to front: the top screen (`town_map/screen`), the found hidden places'
+ * patches, the fly location blocks, the dot of the recent route, the player icon, the cursor (its NANR at twice the speed, as
  * Sprite_SetAnimSpeed(…, 2)), the circle wipe; then the name window's text in the game font at its DS places
- * ("Fly to where?" at (24, 174), the hovered name at (146, 174)). Each unlocked block is a tap target (`town:<i>`),
+ * ("Fly to where?" at (24, 174), the hovered name at (146, 174); outside the fly mode the name alone, centred). Each unlocked block is a tap target (`town:<i>`),
  * 16 DS px square around it.
  */
-import { newGameRecord, type TownMapView, type Ui2dSheet } from '@opensinnoh/contracts';
+import { newGameRecord, type TownMap, type TownMapView, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import type { DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { el } from './core.ts';
 import { layoutScene, place, sceneContext } from './evolution.ts';
+import { panelScale } from '../battle/scene.ts';
 import './evolution.css';
 import { S } from '../strings/index.ts';
 
@@ -21,6 +24,39 @@ const H = 192;
 /** The name window's text (graphics.c PrintLocationName: window at tile (3, 21), y 6; the name at x 15 tiles + 2). */
 const PROMPT = { x: 24, y: 174, w: 120, h: 16 };
 const NAME = { x: 146, y: 174, w: 110, h: 16 };
+/** Outside the fly mode the name is centred in the window (26 tiles from tile 3). */
+const CENTRED = { x: 24, w: 208 };
+/** The panel, DS px: the DS's description window (28×16 tiles, eight lines) under a signpost, and their margins. */
+const PANEL = { w: 238, h: 196 };
+/** The panel's text is at least this much of the map's scale, so it stays legible next to it. */
+const PANEL_SHARE = 0.6;
+/** The window's room around it, and its smallest map scale (CSS px per DS px); below that the board fills the view. */
+const WINDOW = { margin: 16, scale: 3 };
+
+export interface MapLayout {
+  /** CSS px per DS px of the map and of the panel. */
+  k: number;
+  c: number;
+  /** The panel is beside the map, not below it. */
+  beside: boolean;
+}
+
+/** The largest map (at most `max`) with its panel in width × height, both at whole device pixels: beside or below, whichever leaves the map larger. */
+export function mapLayout(width: number, height: number, dpr: number, max = Infinity): MapLayout {
+  const whole = (scale: number) => Math.floor(scale * dpr + 1e-6);
+  for (let n = whole(Math.min(max, width / W, height / H)); n > 0; n--) {
+    const k = n / dpr;
+    const fits = [
+      { beside: true, c: whole(Math.min(k, (width - W * k) / PANEL.w, height / PANEL.h)) },
+      { beside: false, c: whole(Math.min(k, width / PANEL.w, (height - H * k) / PANEL.h)) },
+    ].filter((f) => f.c >= n * PANEL_SHARE);
+    const best = fits.sort((a, b) => b.c - a.c)[0];
+    if (best) return { k, c: best.c / dpr, beside: best.beside };
+  }
+  // Smaller than any supported view: one device pixel each.
+  return { k: 1 / dpr, c: 1 / dpr, beside: width > height };
+}
+
 /** A block's tap area: 16 DS px square around its position. */
 const HIT = 16;
 
@@ -31,9 +67,12 @@ class TownMapScene {
   private readonly stage = el('div', 'ds-scene-stage');
   private readonly canvas = document.createElement('canvas');
   private readonly boxes = el('div', 'ds-scene-boxes');
+  private readonly board = el('div', 'town-map-board');
+  private readonly panel = el('div', 'town-map-panel');
   private readonly g: CanvasRenderingContext2D;
   private readonly images = new Map<string, Img | null>();
   private boxesKey = '';
+  private panelKey = '';
   private last: { d: DrawContext; v: TownMapView } | null = null;
 
   constructor(private readonly art: Art) {
@@ -43,8 +82,35 @@ class TownMapScene {
     this.canvas.setAttribute('aria-hidden', 'true');
     this.g = this.canvas.getContext('2d')!;
     this.stage.append(this.canvas, this.boxes);
-    this.root.append(this.stage);
+    this.board.append(this.stage, this.panel);
+    this.root.append(this.board);
     this.root.setAttribute('aria-label', S.aria.townMap);
+  }
+
+  /** Sizes the board; returns the map's and the panel's CSS px per DS px. */
+  private layout(ctx: DrawContext, v: TownMapView): { k: number; c: number } {
+    this.panel.hidden = v.mode === 'wall';
+    if (v.mode === 'wall') {
+      const k = layoutScene(ctx, this.root, this.stage);
+      this.board.style.setProperty('--k', `${k}px`);
+      return { k, c: k };
+    }
+    const size = ctx.size ?? { width: innerWidth, height: innerHeight };
+    const dpr = devicePixelRatio || 1;
+    const max = panelScale(size.width, size.height, ctx.compact);
+    const framed = max ? mapLayout(size.width - 2 * WINDOW.margin, size.height - 2 * WINDOW.margin, dpr, max) : null;
+    const isWindow = framed !== null && framed.k >= WINDOW.scale;
+    const { k, c, beside } = isWindow ? framed : mapLayout(size.width, size.height, dpr);
+    this.root.classList.toggle('is-window', isWindow);
+    this.board.classList.toggle('is-beside', beside);
+    this.stage.style.width = `${W * k}px`;
+    this.stage.style.height = `${H * k}px`;
+    this.board.style.setProperty('--k', `${k}px`);
+    this.stage.style.setProperty('--dot', `${k}px`);
+    this.panel.style.setProperty('--dot', `${c}px`);
+    this.panel.style.width = `${beside ? PANEL.w * c : W * k}px`;
+    this.panel.style.height = `${beside ? H * k : PANEL.h * c}px`;
+    return { k, c };
   }
 
   private image(ref: Id): Img | null {
@@ -67,7 +133,8 @@ class TownMapScene {
 
   draw(ctx: DrawContext, v: TownMapView): void {
     this.last = { d: ctx, v };
-    const d = sceneContext(ctx, layoutScene(ctx, this.root, this.stage));
+    const { k, c } = this.layout(ctx, v);
+    const d = sceneContext(ctx, k);
     const g = this.g;
     g.imageSmoothingEnabled = false;
     g.globalAlpha = 1;
@@ -77,21 +144,41 @@ class TownMapScene {
     const path = (id: Id) => id.slice(id.indexOf(':') + 'ui2d/'.length + 1);
     if (!map) throw new Error('ui: the Town Map without NewGame.townMap');
     this.cell(this.art.sheet(path(map.screen)), 0, 0, 0);
+    if (v.mode !== 'fly') this.cell(this.art.sheet(path(map.noArrow.patch)), 0, map.noArrow.x, map.noArrow.y);
     for (const i of v.hidden) {
       const h = map.hidden[i]!;
       this.cell(this.art.sheet(path(h.patch)), 0, h.x, h.y);
     }
     for (const b of v.blocks) this.cell(this.art.sheet(path(map.blocks[b.palette - 5]!)), b.shape, b.x, b.y);
+    if (v.dot) this.cell(this.art.sheet(path(map.dot)), 0, v.dot.x, v.dot.y);
     const player = this.art.sheet(path(map.player[v.player.gender]));
     this.cell(player, v.player.gender === 'male' ? 0 : 1, v.player.x, v.player.y);
     const cursor = this.art.sheet(path(map.cursor));
     this.cell(cursor, cursorCell(cursor, v.tick), v.cursor.x, v.cursor.y);
     if (v.fade) wipe(g, v.fade);
     this.drawBoxes(d, v);
+    this.panel.style.opacity = String(1 - v.fade / 16);
+    if (v.mode !== 'wall') this.drawPanel(sceneContext(ctx, c), v.details, map.signs);
+  }
+
+  private drawPanel(d: DrawContext, details: TownMapView['details'], signs: TownMap['signs']): void {
+    const key = JSON.stringify([details, d.scale]);
+    if (key === this.panelKey) return;
+    this.panelKey = key;
+    if (!details) return this.panel.replaceChildren();
+    const path = (id: Id) => id.slice(id.indexOf(':') + 'ui2d/'.length + 1);
+    const { sign } = details;
+    const board = path(signs[sign.kind]);
+    const { fg, shadow } = this.art.sheet(board)!.textColors![0]!;
+    const post = el('div', 'town-map-sign');
+    this.art.frame(post, board);
+    if (sign.kind !== 'landmark') post.append(this.art.cells(path(signs.pictures[sign.kind]), [sign.picture], d.scale)!);
+    post.append(d.text(details.name, [fg, shadow]));
+    this.panel.replaceChildren(post, ...[details.area, details.landmark].flatMap((t) => (t === null ? [] : [el('div', 'town-map-about', d.flow(t, true, [fg, shadow]))])));
   }
 
   private drawBoxes(d: DrawContext, v: TownMapView): void {
-    const key = JSON.stringify([v.prompt, v.name, v.blocks.filter((b) => b.unlocked).map((b) => [b.location, b.x, b.y]), d.scale]);
+    const key = JSON.stringify([v.mode, v.name, v.blocks.filter((b) => b.unlocked).map((b) => [b.location, b.x, b.y]), d.scale]);
     if (key === this.boxesKey) return;
     this.boxesKey = key;
     const parts: HTMLElement[] = [];
@@ -100,8 +187,8 @@ class TownMapScene {
       place(e, r);
       parts.push(e);
     };
-    label(v.prompt, PROMPT, 'town-map-prompt');
-    if (v.name) label(v.name, NAME, 'town-map-name');
+    if (v.mode === 'fly') label(v.prompt, PROMPT, 'town-map-prompt');
+    if (v.name) label(v.name, v.mode === 'fly' ? NAME : { ...NAME, x: CENTRED.x + Math.trunc((CENTRED.w - d.measure(v.name)) / 2) }, 'town-map-name');
     for (const b of v.blocks) {
       if (!b.unlocked) continue;
       const button = el('button', 'town-map-town');

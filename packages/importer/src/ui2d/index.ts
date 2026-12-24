@@ -37,7 +37,8 @@ import { importBagArt } from './bag.ts';
 import { importBerryTagArt } from './berry-tag.ts';
 import { importBoxArt } from './box.ts';
 import { DANCE_PRESS_STEPS, DANCE_TIMELINE_TILES, importContestDanceArt } from './contest-dance.ts';
-import { importTownMapArt, type HiddenPatch } from './town-map.ts';
+import { importSignpostArt } from './signposts.ts';
+import { importTownMapArt, type TownMapArt } from './town-map.ts';
 import { importContestActingArt } from './contest-acting.ts';
 import { importSealArt } from './seals.ts';
 import { importDiplomaArt, importJournalArt } from './journal-diploma.ts';
@@ -85,8 +86,8 @@ export interface Ui2dImport {
   ribbons: RibbonText[];
   /** Item index (sourceIndex) → its icon PNG's pack path. */
   itemIcons: Map<number, string>;
-  /** Where the Town Map's hidden-location patches go (enum HiddenLocation order). */
-  townMapPatches: HiddenPatch[];
+  /** Where the Town Map's patches go. */
+  townMap: TownMapArt;
   /** Pack path → bytes. */
   assets: Map<string, Uint8Array>;
 }
@@ -136,7 +137,8 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   importBoxArt(fs, sheets);
   importSealArt(fs, sheets);
   importContestDanceArt(fs, sheets, await table('danceTimeline'), await table('dancePress'));
-  const townMapPatches = importTownMapArt(fs, sheets);
+  const townMap = importTownMapArt(fs, sheets);
+  importSignpostArt(fs, sheets);
   importJournalArt(fs, sheets);
   importDiplomaArt(fs, sheets);
   {
@@ -146,5 +148,5 @@ export async function importUi2d(fs: NitroFs, build: RomBuild, speciesIds: Id[],
   const items = importItemIcons(fs, await table('itemArchive'));
   onProgress(4, 4);
   const assets = new Map([...pokemon.assets, ...sheets.assets, ...items.assets]);
-  return { ui2d: sheets.records, pokemonSprites: pokemon.records, trainerSprites, battleBackgrounds: battle.backgrounds, battleTerrains: battle.terrains, ribbons, itemIcons: items.icons, townMapPatches, assets };
+  return { ui2d: sheets.records, pokemonSprites: pokemon.records, trainerSprites, battleBackgrounds: battle.backgrounds, battleTerrains: battle.terrains, ribbons, itemIcons: items.icons, townMap, assets };
 }

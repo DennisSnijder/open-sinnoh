@@ -1,13 +1,15 @@
 /**
  * The Town Map's fly mode data (decomp applications/town_map, src/spawn_locations.c) and the fly destinations, read
  * from the ROM: sFlyLocations (overlay 80), sTownMapFlyLocationUnlockFlags and sSpawnLocations (arm9), and
- * /data/tmap_block.dat (u32 count, then per block 11 u16: x, z, signpost type, signpost member, area and landmark
- * description texts and their positions, hidden-location bits). The art is ui2d/town-map.ts.
+ * /data/tmap_block.dat (u32 count, then per block 12 u16: x, z, signpost type, signpost member, area and landmark
+ * description texts and their positions, hidden-location bits, its row of tmap_flags.dat). /data/tmap_flags.dat (u32
+ * count, then per row 4 u8): the area description's check and flag, the landmark's. The art is ui2d/town-map.ts and
+ * ui2d/signposts.ts.
  */
 import type { NewGame, TownMap } from '@opensinnoh/contracts';
 import { asId, type Id } from '@opensinnoh/core';
 import { Reader, type NitroFs } from '@opensinnoh/nds';
-import type { HiddenPatch } from './ui2d/town-map.ts';
+import type { TownMapArt } from './ui2d/town-map.ts';
 
 /** Decomp enum TownMapSpecialFlyLocation: REGULAR, PAL_PARK, VICTORY_ROAD, POKEMON_LEAGUE; the cell each special one is picked on (TownMap_GetFlyLocationAtPos). */
 const SPECIAL_CELLS: Record<number, [number, number] | undefined> = { 1: [9, 28], 2: [26, 18], 3: [26, 17] };
@@ -22,6 +24,10 @@ const NOT_ON_MAIN_MATRIX: [number, number, string][] = [
 /** sSpawnLocations rows: blackout map, x, z, fly map, x, z, isWarpPos, unlockOnMapEntry, firstArrival (16 bytes). */
 const SPAWN_SIZE = 16;
 const BLOCK_SIZE = 24;
+const FLAGS_SIZE = 4;
+const NO_TEXT = 0xffff;
+/** Decomp enum SignpostType, those the map's cells use. */
+const SIGNS = ['map', 'arrow', 'landmark'] as const;
 
 export interface TownMapDeps {
   zone(index: number): Id;
@@ -29,7 +35,8 @@ export interface TownMapDeps {
   /** The FIRST_ARRIVAL_* flag of number n. */
   firstArrival(n: number): Id;
   matrix: Id;
-  flyToWhere: Id;
+  /** TEXT_BANK_TOWN_MAP's message n: 0 "Fly to where?", the descriptions. */
+  text(n: number): Id;
   /** Pokédex HIDDEN_LOCATIONS by var name. */
   hiddenVar(name: string): { var: Id; value: number };
 }
@@ -52,13 +59,34 @@ function spawnFor(spawns: Uint8Array, mapHeader: number, cx: number, cz: number)
   return found;
 }
 
-export function readTownMap(fs: NitroFs, tables: { flyLocations: Uint8Array; flyUnlockFlags: Uint8Array; spawns: Uint8Array }, patches: HiddenPatch[], d: TownMapDeps): TownMap {
+export function readTownMap(fs: NitroFs, tables: { flyLocations: Uint8Array; flyUnlockFlags: Uint8Array; spawns: Uint8Array }, art: TownMapArt, d: TownMapDeps): TownMap {
   const blocks = new Reader(fs.file('/data/tmap_block.dat'));
   const count = blocks.u32(0);
   if (4 + count * BLOCK_SIZE !== blocks.bytes.length) throw new Error(`tmap_block.dat: ${count} blocks in ${blocks.bytes.length} bytes`);
-  const cells = Array.from({ length: count }, (_, i) => {
+  const flags = new Reader(fs.file('/data/tmap_flags.dat'));
+  if (4 + flags.u32(0) * FLAGS_SIZE !== flags.bytes.length) throw new Error(`tmap_flags.dat: ${flags.u32(0)} rows in ${flags.bytes.length} bytes`);
+  const cells = Array.from({ length: count }, (_, i): TownMap['cells'][number] => {
     const o = 4 + i * BLOCK_SIZE;
-    return { x: blocks.u16(o), z: blocks.u16(o + 2), hidden: blocks.u16(o + 20) };
+    const kind = SIGNS[blocks.u16(o + 4)];
+    if (!kind) throw new Error(`tmap_block.dat ${i}: signpost type ${blocks.u16(o + 4)}`);
+    const checks = 4 + blocks.u16(o + 22) * FLAGS_SIZE;
+    const description = (text: number, check: number) => {
+      if (text === NO_TEXT) return undefined;
+      const type = flags.u8(check);
+      // The DS also knows a check of any flag (2), which the ROM never uses.
+      if (type > 1) throw new Error(`tmap_flags.dat: check type ${type}`);
+      return { text: d.text(text), ...(type ? { flag: d.firstArrival(flags.u8(check + 1)) } : {}) };
+    };
+    const area = description(blocks.u16(o + 8), checks);
+    const landmark = description(blocks.u16(o + 10), checks + 2);
+    return {
+      x: blocks.u16(o),
+      z: blocks.u16(o + 2),
+      hidden: blocks.u16(o + 20),
+      sign: kind === 'landmark' ? { kind } : { kind, picture: blocks.u16(o + 6) },
+      ...(area ? { area } : {}),
+      ...(landmark ? { landmark } : {}),
+    };
   });
   const loc = new Reader(tables.flyLocations);
   const locations = Array.from({ length: tables.flyUnlockFlags.length }, (_, i): TownMap['locations'][number] => {
@@ -76,6 +104,7 @@ export function readTownMap(fs: NitroFs, tables: { flyLocations: Uint8Array; fly
     if (!spawn) throw new Error(`sFlyLocations ${i}: no spawn location flies to map header ${header}`);
     return { zone: d.zone(header), flag: d.firstArrival(tables.flyUnlockFlags[i]!), shape, palette: palette as 0 | 1, sprite, ...(cell ? { cell } : {}), spawn };
   });
+  const sign = (name: string) => asId(`platinum:ui2d/signpost/${name}`);
   const hiddenVars = ['VAR_HIDDEN_LOCATION_FULL_MOON_ISLAND', 'VAR_HIDDEN_LOCATION_NEW_MOON_ISLAND', 'VAR_HIDDEN_LOCATION_SPRING_PATH', 'VAR_HIDDEN_LOCATION_SEABREAK_PATH'];
   return {
     screen: asId('platinum:ui2d/town_map/screen'),
@@ -86,8 +115,11 @@ export function readTownMap(fs: NitroFs, tables: { flyLocations: Uint8Array; fly
     everywhere: d.zoneByName('MAP_HEADER_EVERYWHERE'),
     names: NOT_ON_MAIN_MATRIX.map(([x, z, name]) => ({ x, z, zone: d.zoneByName(name) })),
     cells,
-    hidden: hiddenVars.map((name, i) => ({ ...d.hiddenVar(name), patch: asId(`platinum:ui2d/town_map/hidden_${i}`), ...patches[i]! })),
-    flyToWhere: d.flyToWhere,
+    hidden: hiddenVars.map((name, i) => ({ ...d.hiddenVar(name), patch: asId(`platinum:ui2d/town_map/hidden_${i}`), ...art.hidden[i]! })),
+    signs: { map: sign('map'), arrow: sign('arrow'), landmark: sign('landmark'), pictures: { map: sign('map_pictures'), arrow: sign('arrow_pictures') } },
+    dot: asId('platinum:ui2d/town_map/history_dot'),
+    noArrow: { patch: asId('platinum:ui2d/town_map/no_arrow'), ...art.noArrow },
+    flyToWhere: d.text(0),
     locations,
   };
 }

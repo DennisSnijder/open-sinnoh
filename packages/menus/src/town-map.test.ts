@@ -11,7 +11,7 @@ import { DEFAULT_DEVICE_OPTIONS, type AppHost, type GameState, type InputFrame, 
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { menuContext } from './context.ts';
 import { AppStack, type Step } from './stack.ts';
-import { cellPosition, flyLocationAt, foundHidden, locationCell, namedCell, startCell, townMapScreen, unlockedLocations } from './town-map.ts';
+import { cellPosition, flyLocationAt, foundHidden, locationCell, namedCell, routeDots, startCell, townMapScreen, unlockedLocations } from './town-map.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -21,6 +21,8 @@ const TOWN = id('TOWN');
 const ROUTE = id('ROUTE_W');
 const TERRAIN = id('TERRAIN');
 const [FLAG_TOWN, FLAG_TERRAIN, FLAG_LEAGUE] = [...loaded.registries.flags.keys()];
+
+const [PROMPT, AREA, LANDMARK] = [...loaded.registries.texts.values()].filter((t) => !t.text.includes('{'));
 
 const matrix: Matrix = { id: id('MATRIX_MAIN'), width: 30, height: 30, chunks: Array<null>(900).fill(null), zones: Array<Id | null>(900).fill(null) };
 for (const [x, z, zone] of [[4, 23, TOWN], [5, 23, TOWN], [4, 24, TOWN], [5, 24, TOWN], [6, 23, ROUTE], [6, 22, ROUTE], [9, 23, TERRAIN]] as const) matrix.zones![x + z * 30] = zone;
@@ -33,9 +35,20 @@ const map: TownMap = {
   matrix: matrix.id,
   everywhere: id('ROOM'),
   names: [{ x: 7, z: 23, zone: id('GROTTO') }],
-  cells: [{ x: 4, z: 23, hidden: 0 }, { x: 5, z: 24, hidden: 0 }, { x: 6, z: 23, hidden: 0 }, { x: 6, z: 22, hidden: 0 }, { x: 7, z: 23, hidden: 0 }, { x: 8, z: 23, hidden: 2 }, { x: 9, z: 23, hidden: 0 }],
+  cells: [
+    { x: 4, z: 23, hidden: 0, sign: { kind: 'map', picture: 1 }, area: { text: AREA!.id } },
+    { x: 5, z: 24, hidden: 0, sign: { kind: 'map', picture: 1 }, area: { text: AREA!.id }, landmark: { text: LANDMARK!.id, flag: FLAG_LEAGUE! } },
+    { x: 6, z: 23, hidden: 0, sign: { kind: 'arrow', picture: 3 } },
+    { x: 6, z: 22, hidden: 0, sign: { kind: 'arrow', picture: 3 } },
+    { x: 7, z: 23, hidden: 0, sign: { kind: 'landmark' }, landmark: { text: LANDMARK!.id } },
+    { x: 8, z: 23, hidden: 2, sign: { kind: 'landmark' } },
+    { x: 9, z: 23, hidden: 0, sign: { kind: 'arrow', picture: 0 } },
+  ],
+  signs: { map: sheet, arrow: sheet, landmark: sheet, pictures: { map: sheet, arrow: sheet } },
+  dot: sheet,
+  noArrow: { patch: sheet, x: 128, y: 168 },
   hidden: [{ var: id('VAR_SCENE'), value: 7, patch: sheet, x: 0, y: 0 }, { var: id('VAR_ROOM_INTRO'), value: 3, patch: sheet, x: 8, y: 8 }],
-  flyToWhere: [...loaded.registries.texts.values()].find((t) => !t.text.includes('{'))!.id,
+  flyToWhere: PROMPT!.id,
   locations: [
     { zone: TOWN, flag: FLAG_TOWN!, shape: 2, palette: 1, sprite: [4 * 7 + 3, 23 * 7 + 3], spawn: 1 },
     { zone: TERRAIN, flag: FLAG_TERRAIN!, shape: 0, palette: 0, sprite: [9 * 7, 23 * 7], spawn: 2 },
@@ -73,11 +86,11 @@ describe('the fly targets (sFlyLocations, sTownMapFlyLocationUnlockFlags)', () =
   it('names show on tmap_block cells, a hidden one only once its place is found', () => {
     const s = fresh();
     expect(foundHidden(registries, s, map)).toBe(0);
-    expect(namedCell(map, 0, 8, 23)).toBe(false);
+    expect(namedCell(map, 0, 8, 23)).toBeNull();
     s.vars[id('VAR_ROOM_INTRO')] = 3;
     expect(foundHidden(registries, s, map)).toBe(2);
-    expect(namedCell(map, 2, 8, 23)).toBe(true);
-    expect(namedCell(map, 0, 3, 3)).toBe(false);
+    expect(namedCell(map, 2, 8, 23)).toMatchObject({ x: 8, z: 23 });
+    expect(namedCell(map, 0, 3, 3)).toBeNull();
   });
 
   it("the cursor starts on the player's cell on the main matrix, else the exit location, else (3, 27)", () => {
@@ -94,11 +107,11 @@ describe('the Town Map screen (TOWN_MAP_MODE_FLY)', () => {
     const options = { ...DEFAULT_DEVICE_OPTIONS, objective };
     return { options: () => options, setOption: () => {}, save: () => {}, fieldMoveCheck: () => null, useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK };
   };
-  const open = (s: GameState, reg = registries, objective = DEFAULT_DEVICE_OPTIONS.objective) => {
+  const open = (s: GameState, reg = registries, objective = DEFAULT_DEVICE_OPTIONS.objective, mode: TownMapView['mode'] = 'fly') => {
     const picked: (number | 'cancel')[] = [];
     const ctx = menuContext({ registries: reg, state: s, log: { stub: () => {} }, host: host(objective) });
     const pick = (i: number): Step => (picked.push(i), { close: { app: 'start-menu' } });
-    const app = new AppStack(townMapScreen(ctx, pick, () => (picked.push('cancel'), 'pop')), { app: 'start-menu' });
+    const app = new AppStack(townMapScreen(ctx, pick, () => (picked.push('cancel'), 'pop'), mode), { app: 'start-menu' });
     return { app, picked, view: () => app.view() as TownMapView };
   };
   const frame = (f: Partial<InputFrame> = {}): InputFrame => ({ held: [], pressed: [], touch: null, ...f });
@@ -139,6 +152,51 @@ describe('the Town Map screen (TOWN_MAP_MODE_FLY)', () => {
     expect(view().name).toBe(registries.zones.get(ROUTE)!.name);
     run(app, 60, { held: ['up', 'left'] });
     expect(view().cursor).toEqual(cellPosition(1, 6));
+  });
+
+  it("tells of the place under the cursor: its signpost and descriptions, the landmark's once its flag is set", () => {
+    const s = atTerrain();
+    const { app, view } = open(s);
+    const route = registries.zones.get(ROUTE)!.name;
+    const town = registries.zones.get(TOWN)!.name;
+    expect(view().details).toEqual({ sign: { kind: 'arrow', picture: 0 }, name: registries.zones.get(TERRAIN)!.name, area: null, landmark: null });
+    run(app, 11);
+    // They change once the d-pad is let go: on a tap the old place's stay until then, a held one clears them as it moves on.
+    run(app, 1, { held: ['left'], pressed: ['left'] });
+    run(app, 2, { held: ['left'] });
+    expect(view().details).toMatchObject({ sign: { picture: 0 } });
+    run(app, 6, { held: ['left'] });
+    expect(view()).toMatchObject({ name: route, details: null });
+    run(app, 3);
+    expect(view().details).toEqual({ sign: { kind: 'arrow', picture: 3 }, name: route, area: null, landmark: null });
+    run(app, 3, { held: ['left', 'down'] });
+    run(app, 3);
+    expect(view()).toMatchObject({ cursor: cellPosition(5, 24), details: { sign: { kind: 'map', picture: 1 }, name: town, area: AREA!.text, landmark: null } });
+    s.flags[FLAG_LEAGUE!] = true;
+    run(app, 3, { held: ['down'] });
+    run(app, 3);
+    // No cell of the map's data: nothing to tell.
+    expect(view().details).toBeNull();
+    run(app, 3, { held: ['up'] });
+    run(app, 3);
+    expect(view().details).toMatchObject({ area: AREA!.text, landmark: LANDMARK!.text });
+  });
+
+  it('shows the recent route a dot at a time, the oldest first, without its newest cell and the player’s; none on a wall', () => {
+    const s = atTerrain();
+    const at = (x: number, z: number) => ({ x, z });
+    s.mapHistory = { cells: [at(4, 24), at(4, 23), at(9, 23), at(6, 23), at(4, 23), at(8, 23)], current: at(8, 23) };
+    expect(routeDots(s, 9, 23)).toEqual([at(4, 24), at(6, 23), at(4, 23)]);
+    const { app, view } = open(s, registries, undefined, 'item');
+    expect(view()).toMatchObject({ mode: 'item', prompt: '', dot: cellPosition(4, 24) });
+    run(app, 26);
+    expect(view().dot).toEqual(cellPosition(6, 23));
+    run(app, 26);
+    expect(view().dot).toEqual(cellPosition(4, 23));
+    run(app, 26);
+    expect(view().dot).toEqual(cellPosition(4, 24));
+    expect(open(s, registries, undefined, 'wall').view()).toMatchObject({ mode: 'wall', details: null, dot: null, name: registries.zones.get(TERRAIN)!.name });
+    expect(open(atTerrain()).view().dot).toBeNull();
   });
 
   it('A on a locked location does nothing; on an unlocked one it wipes out and picks it; B cancels', () => {
