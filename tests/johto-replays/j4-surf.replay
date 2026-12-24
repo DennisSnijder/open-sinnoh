@@ -1,0 +1,30 @@
+# Johto J4 (docs/research/johto-expansion.md, "HMs"): J1 to J3 let Sinnoh's Surf work in Johto, so a save may stand on
+# land only Surf reaches. A Champion west of Violet's lake still gets off it; at the lake's other shore Surf asks for
+# Johto's badge.
+party 0 platinum:SPECIES_EMPOLEON 70 platinum:MOVE_SURF
+set flag platinum:FLAG_GAME_COMPLETED true
+set var johto:VAR_JOHTO 4
+set state badges ["platinum:BADGE_ID_COAL","platinum:BADGE_ID_FOREST","platinum:BADGE_ID_COBBLE","platinum:BADGE_ID_FEN","platinum:BADGE_ID_RELIC","platinum:BADGE_ID_MINE","platinum:BADGE_ID_ICICLE","platinum:BADGE_ID_BEACON","hgss:BADGE_ZEPHYR"]
+warp hgss:MAP_VIOLET 471 232 right
+until idle 600
++2 press a
++1 release a
+until yesno 300
++2 press a
++1 release a
+advance text 600
+until idle 900
++2 press down
+until position 472 239 300
++0 release down
++1 press right
+until position 479 239 300
++0 release right
+until idle 300
++0 assert position hgss:MAP_VIOLET 479 239
++2 press left
++2 release left
+until idle
++2 press a
++1 release a
++60 assert position hgss:MAP_VIOLET 479 239

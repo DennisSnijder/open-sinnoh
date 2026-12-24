@@ -20,13 +20,14 @@ export default [
   // Violet City's gatehouse to Route 36; Dark Cave's way (by Surf) to Route 45.
   turnBack('Edge_Route36Gate', 'MV_StepEast'),
   turnBack('Edge_DarkCaveNorth', 'MV_StepSouth'),
-  // Route 32's one way south, the cave to Azalea.
-  turnBack('Edge_UnionCave', 'MV_StepSouth'),
-  // The Ruins of Alph: the gatehouse to Route 36 and the cave's back door; the chambers and the hall with their puzzles;
+  // The Ruins of Alph: the gatehouse to Route 36; the chambers and the hall with their puzzles (one of them by Union
+  // Cave's back door);
   // the Research Center (HeartGold's own event on its doorstep, the Arceus one, waits with them).
   turnBack('Edge_AlphRoads', 'MV_StepSouth'),
   turnBack('Edge_AlphChambers', 'MV_StepSouth', 'Text_AlphChambersClosed'),
   turnBack('Edge_AlphResearch', 'MV_StepSouth', 'Text_AlphResearchClosed'),
+  // The gatehouse between Ilex Forest and Route 34.
+  turnBack('Edge_Route34Gate', 'MV_StepSouth'),
   // Route 30's north end, shut until the errand is done (HeartGold shuts it with a battle): the thief is met and
   // named before Violet City. A trainer without a partner is sent to Elm.
   label('johto:Edge_Route30North', (s) => {

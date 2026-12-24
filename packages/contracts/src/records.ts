@@ -131,6 +131,11 @@ export interface Zone {
    */
   blackOut?: { spawn: number; x: number; z: number; label: Id };
   /**
+   * 0.73.0. Places in a Johto zone where Sinnoh's badges still open the HMs (tiles): land only Surf reaches, which a save
+   * from before Johto had its own rule may stand on (`johtoHmBadge`).
+   */
+  sinnohHms?: { x: number; z: number; width: number; length: number }[];
+  /**
    * 0.28.3. The fly location this zone unlocks on entry (decomp sSpawnLocations rows with `unlockOnMapEntry`,
    * TryUnlockFlyLocationByMap): entering it by a warp or a zone connection sets this `FLAG_FIRST_ARRIVAL_*`
    * flag. The same flags are Fly's town list.
@@ -833,6 +838,12 @@ export interface PokedexMap {
   hidden: { var: Id; value: number; overlay: Id; dungeons: number[] }[];
 }
 
+/** 0.73.0. A Town Map description (TEXT_BANK_TOWN_MAP), shown once `flag` is set (absent: always). */
+export interface TownMapDescription {
+  text: Id;
+  flag?: Id;
+}
+
 /**
  * 0.29.0. The Town Map's fly mode (decomp applications/town_map, src/spawn_locations.c). The map is a grid of the
  * main matrix's cells (x 0–29 across, z down): the cursor stands on a cell, drawn at (7x + 25, 7z − 34) DS px.
@@ -850,8 +861,21 @@ export interface TownMap {
   everywhere: Id;
   /** Cells off the main matrix that still show a name (decomp LoadMapName's notOnMainMatrix). */
   names: { x: number; z: number; zone: Id }[];
-  /** The cells that show a name (tmap_block.dat); `hidden` bits (decomp enum HiddenLocation) must all be found. */
-  cells: { x: number; z: number; hidden: number }[];
+  /**
+   * The cells that show a name (tmap_block.dat); `hidden` bits (decomp enum HiddenLocation) must all be found. 0.73.0:
+   * `sign`, its signpost: the kind and, for a town's (`map`) or a route's (`arrow`), the cell of `signs.pictures`;
+   * `area` and `landmark`, its two descriptions, each shown once its `flag` (if any) is set (tmap_flags.dat).
+   */
+  cells: { x: number; z: number; hidden: number; sign: { kind: 'map' | 'arrow'; picture: number } | { kind: 'landmark' }; area?: TownMapDescription; landmark?: TownMapDescription }[];
+  /**
+   * 0.73.0. The signposts' `ui2d` sheets (decomp field_board.narc): the boards as nine-slices with their text colours, by
+   * kind, and the pictures (48 × 32) of the town and route ones.
+   */
+  signs: { map: Id; arrow: Id; landmark: Id; pictures: { map: Id; arrow: Id } };
+  /** 0.73.0. The dot of a cell the player came through (cell 0). */
+  dot: Id;
+  /** 0.73.0. Drawn at (x, y) over `screen` outside the fly mode: its name bar without the arrow after "Fly to where?". */
+  noArrow: { patch: Id; x: number; y: number };
   /** The hidden locations in decomp enum HiddenLocation order: found while `var` holds `value`; `patch` is drawn at (x, y). */
   hidden: { var: Id; value: number; patch: Id; x: number; y: number }[];
   /** "Fly to where?" (TEXT_BANK_TOWN_MAP 0). */
@@ -1801,9 +1825,10 @@ export interface ParticleSystem {
    * The archive when it is not `waza_particle.narc`: `ball` = `ball_particle.narc`, the battle send-out effect's
    * default ball bursts and seals (docs/research/seals.md §6); 0.43.0 `frontier` = `frontier_particle.narc`, the Battle
    * Frontier scenes' (decomp FrontierScrCmd_InitParticleSystem's narcIdx). 0.71.0 `cut-in` = `field_encounteffect.narc`, the two behind the
-   * Elite Four's cut-in.
+   * Elite Four's cut-in. 0.73.0 `egg` = `egg_demo_particle.narc`, an egg hatching (0) and Manaphy's (1); `party` =
+   * `pokelist_particle.narc`, the party menu's form changes, Giratina's (0) and Shaymin's (1).
    */
-  archive?: 'ball' | 'frontier' | 'cut-in';
+  archive?: 'ball' | 'frontier' | 'cut-in' | 'egg' | 'party';
   textures: Id;
   /** Per texture: the SPL texture's repeat and flip bits (param bits 12–15) and whether colour 0 is transparent. */
   textureParams: number[];
@@ -1911,6 +1936,19 @@ export interface GameTables {
   trainerApproach?: Id;
   starterBalls?: NewGame['starterBalls'];
   playerSprite?: NewGame['playerSprite'];
+  /**
+   * 0.73.0. HeartGold's Apricorns, by type (APRICORN_* − 1: red, yellow, blue, green, pink, white, black): the item, the
+   * ball Kurt makes of it, its tree and fruit sprites; `trees` the type of each Apricorn tree by number (the tree
+   * object's `data[0]`), `tree` the sprite its objects have (a picked tree).
+   */
+  apricorns?: { types: { item: Id; ball: Id; bearing: Id; fruit: Id }[]; trees: number[]; tree: Id };
+  /**
+   * 0.73.0. HeartGold's smashed rocks (rock_smash_item.c): each zone's odds of an item in percent and its table, and the
+   * three tables' eight items.
+   */
+  rockSmash?: { odds: Record<Id, { odds: number; type: number }>; items: Id[][] };
+  /** 0.73.0. The species HeartGold's tutor in Ilex Forest can teach Headbutt. */
+  headbuttTutor?: Id[];
 }
 
 /**
@@ -1948,6 +1986,8 @@ export interface BadgeCase {
   title: string;
   /** The page's badges in slot order, each with the name under it. */
   badges: { badge: Id; name: string }[];
+  /** 0.73.0. The badges' picture sheet (`ui2d`), a cell per slot; without it they are drawn plain. */
+  art?: Id;
 }
 
 export interface RegistryTypes {

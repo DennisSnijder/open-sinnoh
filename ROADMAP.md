@@ -46,7 +46,7 @@ the trainer card, the Pokédex, the Town Map and Fly, all 25 Pokétch apps, opti
 - Daycare and eggs, move tutors, the relearner and the deleter, NPC trades, berries.
 - Honey trees, the Poké Radar, swarms, the Trophy Garden, Pokérus.
 - Poffins, condition, Feebas into Milotic, the Fashion Case, Amity Square.
-- Super Contests, offline: reception, practice, rivals and judges from the ROM, final scoring, results, ribbons, prizes,
+- Super Contests, offline: reception, practice, rivals and judges from the ROM, final scoring, the results' scene, ribbons, prizes,
   Master flags and winner photos; the visual round (dress-up, judging, the photo frames); the Dance Competition
   (songs, lead and backup steps, grading, the NPC dancers in their outfits, the stage, the music on the beat); the acting
   round (the ROM's effect, voltage and AI tables, the judges, hearts and voltage meters, the move animations in the
@@ -114,6 +114,10 @@ Sprout Tower to its top. A J1 save goes on into it.
 trainer card's case beside Platinum's eight; marts and levels that follow Johto's badges; the Togepi Egg, which hatches in
 the party; Route 32 to its Pokémon Center and the Ruins of Alph outside. J1 and J2 saves go on into it.
 
+**Johto, J4.** Union Cave, Route 33, Azalea and the Slowpoke Well with Team Rocket; the rival; Bugsy's Gym with its
+Spinarak and switches, and the Hive Badge; the Apricorn trees, picked once a day, and Kurt's seven balls with their catch
+rules; Ilex Forest with the Farfetch'd chase, Cut and Rock Smash by Johto's badges, and the shrine. J3 saves go on into it.
+
 **HeartGold add-on.** An optional second import adds the HGSS follower set for Platinum's following
 Pokémon, follower talk and the HGSS look.
 
@@ -133,9 +137,9 @@ Lantern of Mossbrook*, for development and tests (not in the production build).
 - **Platinum first.** The full Platinum experience is the product; HeartGold/SoulSilver content, mods and expansion
   packs are optional extras for players who want more after it.
 - **The Johto expansion** (plan: docs/research/johto-expansion.md): postgame Johto on top of a Platinum save, from
-  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J3 are done: the boat from Canalave, Elm's
-  partner and errand, the rival, Falkner and the first Johto badge, New Bark to Route 32, with level bands. Next J4
-  (Azalea and Ilex Forest), then the rest of Johto to its League.
+  the player's HeartGold ROM through the `hgss` add-on, opt-in. J1 to J4 are done: the boat from Canalave, Elm's
+  partner and errand, the rival, Falkner and Bugsy, Kurt's balls, New Bark to Ilex Forest, with level bands. Next J5
+  (Route 34 and Goldenrod), then the rest of Johto to its League.
 - **HeartGold as its own game is paused** (plan: docs/research/heartgold-1.md). H1–H4 are built and stay behind
   `?heartgold`, unextended: New Bark, the scripts and Oak's intro, the story to the starter, battles, menus on Modern
   and sounds. Its readers feed the Johto expansion.

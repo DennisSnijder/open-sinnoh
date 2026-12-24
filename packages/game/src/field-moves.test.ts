@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Id, PackData } from '@opensinnoh/core';
 import { setupPokemon, type CreateScriptRunner, type ScriptStart } from '@opensinnoh/contracts';
+import { fieldMoveError, fieldMoveStart } from './field-moves.ts';
 import { createGame } from './game.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
@@ -111,7 +112,7 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     const sheet = reg.ui2d![0]!.id;
     Object.assign(reg.newGame![0]!, {
       flyDestinations: [{ zone: 'fixture:TERRAIN', x: 3, z: 4 }],
-      townMap: { screen: sheet, cursor: sheet, player: { male: sheet, female: sheet }, blocks: [sheet, sheet, sheet, sheet, sheet], matrix: 'fixture:MATRIX_ROUTE', everywhere: 'fixture:TOWN', names: [], cells: [], hidden: [], flyToWhere: reg.texts![0]!.id, locations: [{ zone: 'fixture:TERRAIN', flag, shape: 0, palette: 0, sprite: [0, 0], spawn: 1 }] },
+      townMap: { screen: sheet, cursor: sheet, player: { male: sheet, female: sheet }, blocks: [sheet, sheet, sheet, sheet, sheet], matrix: 'fixture:MATRIX_ROUTE', everywhere: 'fixture:TOWN', names: [], cells: [], signs: { map: sheet, arrow: sheet, landmark: sheet, pictures: { map: sheet, arrow: sheet } }, dot: sheet, noArrow: { patch: sheet, x: 128, y: 168 }, hidden: [], flyToWhere: reg.texts![0]!.id, locations: [{ zone: 'fixture:TERRAIN', flag, shape: 0, palette: 0, sprite: [0, 0], spawn: 1 }] },
     });
     const terrain = reg.zones!.find((z) => z.id === 'fixture:TERRAIN')! as unknown as { blackOut: unknown };
     terrain.blackOut = { spawn: 1, x: 1, z: 1, label: 'fixture:Town_OnTransition' };
@@ -187,5 +188,28 @@ describe('Fly and Teleport (FieldMoves_CheckFly, FieldMoves_CheckTeleport)', () 
     expect(game.usableFieldMoves()).toEqual([{ slot: 0, move: 'fixture:MOVE_CHATTER' }]);
     game.useFieldMove(0, 'fixture:MOVE_CHATTER');
     expect(game.scripts.running()).toBe(true);
+  });
+
+  it("Johto's zones ask for Johto's badge and have their own tree: Sinnoh's Cut opens nothing there", () => {
+    const { game, place, mon } = setup();
+    place(5, 1, 'up');
+    const state = structuredClone(game.state);
+    const zone = { ...structuredClone(game.registries.zones.get('fixture:TOWN' as Id)!), id: 'hgss:MAP_ILEX_FOREST' as Id };
+    zone.events.objects = [{ ...structuredClone(zone.events.objects.at(-1)!), localId: 5, sprite: 'hgss:SPRITE_TREE' as Id, x: 5, z: 0 }];
+    const registries = { ...game.registries, zones: new Map([...game.registries.zones, [zone.id, zone]]) } as typeof game.registries;
+    state.player.zone = zone.id;
+    state.objects = [{ ...structuredClone(game.state.objects[0]!), zone: zone.id, localId: 5, x: 5, z: 0 }];
+    state.party = [mon(0, ['fixture:MOVE_CUT'])];
+    state.badges = ['fixture:BADGE_ID_FOREST' as Id];
+    expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBe('badge');
+    state.badges.push('hgss:BADGE_HIVE' as Id);
+    expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBeNull();
+    expect(fieldMoveStart(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toMatchObject({ label: 'hgss:scr_seq_0146_007', lastTalked: 5 });
+    // The zone's `sinnohHms`: Sinnoh's badges count at those tiles only.
+    state.badges = ['fixture:BADGE_ID_FOREST' as Id];
+    zone.sinnohHms = [{ x: 5, z: 1, width: 1, length: 1 }];
+    expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBeNull();
+    zone.sinnohHms = [{ x: 6, z: 1, width: 2, length: 2 }];
+    expect(fieldMoveError(registries, state, 0, 'fixture:MOVE_CUT' as Id)).toBe('badge');
   });
 });

@@ -48,7 +48,7 @@ describe('Pokédex sounds (decomp Sound_PlayEffect in applications/pokedex)', ()
     const regs = withFieldSounds(registries);
     const played: number[] = [];
     const heard = () => played.splice(0);
-    const sound = { playSe: (id: Id) => void played.push(regs.sequences.get(id)!.sourceIndex!), playCry: () => {}, sePlaying: () => false } as never;
+    const sound = { playSe: (id: Id) => void played.push(regs.sequences.get(id)!.sourceIndex!), playCry: () => {}, bendCry: () => {}, cryPlaying: () => true, stopCries: () => {}, setOutputEffect: () => {}, sePlaying: () => false } as never;
     const app = createApp({ app: 'start-menu' }, { registries: regs, state: fresh([DRIPLING], [MOSSLET]), log: { stub: () => {} } as never, host: { sound, options: () => DEFAULT_DEVICE_OPTIONS, setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK } });
     tap(app, 'entry:0');
     expect(heard().at(-1)).toBe(1669);
@@ -254,7 +254,16 @@ describe('Pokédex entry (decomp infomain.c, ov21_021E29DC.c)', () => {
       ['forms', true],
     ]);
     tap(app, 'page:3');
-    expect(entry(app).size).toMatchObject({ title: 'Size Up', pokemon: { name: 'Mossgrove', height: '3 ft 3 in' }, trainer: { name: 'Ari', height: '4\'07"', gender: 'male', scale: 256, y: 9 } });
+    expect(entry(app).size).toMatchObject({ checks: ['Size Up', 'Weigh In'], check: 0, weigh: null, pokemon: { name: 'Mossgrove', height: '3 ft 3 in' }, trainer: { name: 'Ari', height: '4\'07"', gender: 'male', scale: 256, y: 9 } });
+    // A shows the other check: the scale starts at once, and opening the page again starts with the height.
+    press(app, 'a');
+    expect(entry(app).size).toMatchObject({ check: 1, pokemon: { weight: '61.7 lb' }, trainer: { weight: '84 lb' }, weightLabel: 'WT' });
+    expect(entry(app).size!.weigh!.since).toBe(state.tick);
+    tap(app, 'check:0');
+    expect(entry(app).size).toMatchObject({ check: 0, weigh: null });
+    tap(app, 'check:1');
+    press(app, 'l', 'r');
+    expect(entry(app).size!.check).toBe(0);
     press(app, 'r');
     expect(entry(app).page).toBe('forms');
     expect(entry(app).forms!.list.length).toBe(1);
@@ -262,23 +271,123 @@ describe('Pokédex entry (decomp infomain.c, ov21_021E29DC.c)', () => {
     expect(entry(app).page).toBe('info');
     press(app, 'l', 'l', 'l');
     expect(entry(app).page).toBe('cry');
-    expect(entry(app).cry).toBe('CALL');
+    expect(entry(app).cry).toMatchObject({ playing: false, loop: false, mode: 'chorus', label: 'ECHO', dial: 0, ball: null, cursor: 'play' });
   });
 
-  it('the cry page: the cry as it opens, and again on A or a tap on the picture', () => {
-    const cries: Id[] = [];
-    const sound = { playSe: () => {}, playCry: (species: Id) => void cries.push(species), sePlaying: () => false } as never;
-    const app = createApp({ app: 'start-menu' }, { registries, state: fresh([MOSSGROVE], [MOSSGROVE]), log: { stub: () => {} } as never, host: { sound, options: () => DEFAULT_DEVICE_OPTIONS, setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK } });
+  /** An app on the cry page with a sound system that keeps what it was told; its cry plays until `end`. */
+  function cryPage() {
+    const told: unknown[] = [];
+    let playing = false;
+    const sound = {
+      playSe: () => {},
+      sePlaying: () => false,
+      playCry: (species: Id, form: number, mod: string) => { told.push([species, form, mod]); playing = true; },
+      cryPlaying: () => playing,
+      stopCries: () => { told.push('stop'); playing = false; },
+      bendCry: (bend: object) => void told.push(bend),
+      setOutputEffect: (effect: object | null) => void told.push(effect),
+    } as never;
+    const app = createApp({ app: 'start-menu' }, { registries, state: fresh([MOSSLET], [MOSSGROVE]), log: { stub: () => {} } as never, host: { sound, options: () => DEFAULT_DEVICE_OPTIONS, setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK } });
     tap(app, 'entry:0');
     press(app, 'down', 'a');
+    const since = () => told.splice(0);
+    const hold = (n: number, ...held: Button[]) => { for (let i = 0; i < n; i++) app.step({ held, pressed: i ? [] : held, touch: null }); };
+    return { app, since, hold, end: () => { playing = false; } };
+  }
+  const PLAIN = { pitch: 0, pan: 0, echo: 0 };
+  const CRY = [MOSSGROVE, 0, 'pokedex-chorus'];
+
+  it('the cry page: the cry as it opens, and again on A, PLAY or a tap on the picture', () => {
+    const { app, since } = cryPage();
     tap(app, 'cry');
     press(app, 'a');
-    expect(cries).toEqual([]);
+    expect(since()).toEqual([]);
     tap(app, 'page:2');
-    expect(cries).toHaveLength(1);
+    expect(since()).toEqual([CRY, PLAIN]);
     press(app, 'a');
     tap(app, 'cry');
-    expect(cries).toEqual([MOSSGROVE, MOSSGROVE, MOSSGROVE]);
+    tap(app, 'cry:play');
+    expect(since()).toEqual([CRY, PLAIN, CRY, PLAIN, CRY, PLAIN]);
+  });
+
+  it('LOOP plays the cry again ten ticks after it ends, and PLAY then stops and starts it (crysub.c)', () => {
+    const { app, since, hold, end } = cryPage();
+    tap(app, 'page:2');
+    tap(app, 'cry:loop');
+    expect(entry(app).cry).toMatchObject({ loop: true, playing: true });
+    since();
+    end();
+    hold(9);
+    expect(since()).toEqual([]);
+    hold(1);
+    expect(since()).toEqual([CRY, PLAIN]);
+    tap(app, 'cry:play');
+    expect(since()).toEqual(['stop']);
+    expect(entry(app).cry!.playing).toBe(false);
+    hold(20);
+    expect(since()).toEqual([]);
+    tap(app, 'cry:play');
+    tap(app, 'cry:loop');
+    end();
+    hold(20);
+    expect(since()).toEqual([CRY, PLAIN]);
+    expect(entry(app).cry!.playing).toBe(false);
+  });
+
+  it('the ball bends the cry while it is held: the echo or the side by the switch, two octaves down on its lower half', () => {
+    const { app, since } = cryPage();
+    tap(app, 'page:2');
+    since();
+    tap(app, 'cry:ball:-72:high');
+    tap(app, 'cry:ball:0:high');
+    tap(app, 'cry:ball:90:high');
+    tap(app, 'cry:ball:30:low');
+    expect(entry(app).cry!.ball).toEqual({ x: 30, low: true });
+    tap(app, 'cry:ball:up');
+    expect(since()).toEqual([PLAIN, { ...PLAIN, echo: 63 }, { ...PLAIN, echo: 127 }, { ...PLAIN, pitch: -1536 }, PLAIN]);
+    // The switch stops the cry; the ball then pans the next one.
+    tap(app, 'cry:mode');
+    expect(entry(app).cry).toMatchObject({ mode: 'pan', label: 'SIDE', playing: false });
+    tap(app, 'cry:ball:-36:high');
+    press(app, 'a');
+    expect(since()).toEqual(['stop', { ...PLAIN, pan: -63 }, CRY, { ...PLAIN, pan: -63 }]);
+  });
+
+  it('the dial: reverb one way, the filter the other, eight notches each; leaving the page puts all back', () => {
+    const { app, since } = cryPage();
+    tap(app, 'page:2');
+    since();
+    tap(app, 'cry:dial:3');
+    tap(app, 'cry:dial:-8');
+    tap(app, 'cry:dial:-9');
+    expect(since()).toEqual(['stop', { kind: 'filter', size: 3 }, { kind: 'reverb', volume: 63 }]);
+    // Another species keeps the machine as it is.
+    press(app, 'up');
+    expect(entry(app)).toMatchObject({ species: MOSSLET, cry: { dial: -8 } });
+    press(app, 'r', 'l');
+    expect(since()[0]).toBe(null);
+    expect(entry(app).cry).toMatchObject({ dial: 0, loop: false, mode: 'chorus' });
+    tap(app, 'cry:dial:1');
+    since();
+    press(app, 'b');
+    expect(since()).toEqual([null]);
+  });
+
+  it('with the pad left and right go over the machine and A works what is under the cursor', () => {
+    const { app, since, hold } = cryPage();
+    tap(app, 'page:2');
+    press(app, 'left');
+    expect(entry(app).cry!.cursor).toBe('low');
+    since();
+    hold(3, 'a');
+    expect(entry(app).cry!.ball).toEqual({ x: 0, low: true });
+    hold(1);
+    expect(entry(app).cry!.ball).toBeNull();
+    expect(since()).toEqual([{ ...PLAIN, pitch: -1536 }, PLAIN]);
+    press(app, 'right', 'right', 'a', 'right', 'a', 'right', 'a', 'a');
+    expect(entry(app).cry).toMatchObject({ loop: true, mode: 'pan', dial: -2, cursor: 'reverb' });
+    press(app, 'right', 'a');
+    expect(entry(app).cry!.dial).toBe(-1);
   });
 
   it('before the Route 218 gate\'s upgrade (formDetection) there is no FORMS page: R goes from SIZE to INFO', () => {

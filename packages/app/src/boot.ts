@@ -15,6 +15,7 @@ import { mountFieldRenderer } from '@opensinnoh/render';
 import { drawScriptOverlay, loadFont } from '@opensinnoh/text';
 import { cutInView } from './battle/cut-ins.ts';
 import { drawBlackOut } from './black-out.ts';
+import { tint } from './map-popup.ts';
 import { createRadarDrawer } from './underground-radar.ts';
 import { loadChunk } from './chunk.ts';
 import { createFrontierDrawer } from './frontier-scene.ts';
@@ -65,9 +66,10 @@ const MESSAGE_BOX_FRAMES = 20;
 
 /**
  * The field boxes' ROM window frames (the base pack's `ui2d/windows/*` nine-slice sheets): all 20 message
- * box frames and the standard field frame, decoded once. Null when the base pack has none (the fixture).
+ * box frames and the standard field frame, and the Underground's own two with their text colours (Platinum), decoded once.
+ * Null when the base pack has none (the fixture).
  */
-async function loadFrames(game: Game, assets: AssetSource): Promise<{ message: NineSliceArt[]; window: NineSliceArt } | null> {
+async function loadFrames(game: Game, assets: AssetSource): Promise<{ message: NineSliceArt[]; window: NineSliceArt; underground: { message: NineSliceArt; window: NineSliceArt; text: { fg: string; shadow: string } } | null } | null> {
   const ns = baseNs(game.registries);
   const art = async (path: string): Promise<NineSliceArt | null> => {
     const sheet = game.registries.ui2d.get(`${ns}:ui2d/${path}` as Id);
@@ -80,7 +82,9 @@ async function loadFrames(game: Game, assets: AssetSource): Promise<{ message: N
   if (!window) return null;
   const message = await Promise.all(Array.from({ length: MESSAGE_BOX_FRAMES }, (_, f) => art(`windows/message_box_${String(f).padStart(2, '0')}`)));
   if (message.some((m) => !m)) throw new Error('the base pack has the standard window frame but not all 20 message box frames');
-  return { message: message as NineSliceArt[], window };
+  const [ugMessage, ugWindow] = [await art('windows/message_box_underground'), await art('windows/standard_underground')];
+  const underground = ugMessage && ugWindow ? { message: ugMessage, window: ugWindow, text: game.registries.ui2d.get(`${ns}:ui2d/windows/message_box_underground` as Id)!.textColors![0]! } : null;
+  return { message: message as NineSliceArt[], window, underground };
 }
 
 function messageFontRecord(game: Game): Font {
@@ -130,8 +134,14 @@ export async function createSession(
   const [fontImage, unownImage, frameArt] = await Promise.all([bitmap(fontRecord.atlas), unownRecord ? bitmap(unownRecord.atlas) : undefined, loadFrames(game, assets)]);
   const font = loadFont(fontRecord, fontImage);
   const unownFont = unownRecord ? loadFont(unownRecord, unownImage!) : undefined;
-  /** The FRAME option (saved with the game) picks the message box frame. */
-  const frames = (): OverlayFrames | undefined => (frameArt ? { message: frameArt.message[game.state.options.frame]!, window: frameArt.window } : undefined);
+  const underground = frameArt?.underground;
+  const undergroundFont = underground ? tint(font, underground.text) : font;
+  /** The FRAME option (saved with the game) picks the message box frame, but in the Underground, which has its own window style (UndergroundTextPrinter). */
+  const frames = (): OverlayFrames | undefined => {
+    if (!frameArt) return undefined;
+    if (underground && game.world.undergroundView()) return { message: underground.message, window: underground.window, ink: underground.text.fg };
+    return { message: frameArt.message[game.state.options.frame]!, window: frameArt.window };
+  };
   const drawPreview = createPreviewDrawer(assets, () => game.registries);
   const drawFrontier = createFrontierDrawer(assets, () => game.registries);
   const drawLookout = createLookoutDrawer(assets, () => game.registries);
@@ -181,7 +191,7 @@ export async function createSession(
       const bottom = bottomFrame(ctx.canvas, scale);
       ctx.save();
       ctx.translate(frame.x - bottom.x, frame.y - bottom.y);
-      drawScriptOverlay(ctx, view, font, scale, frames(), unownFont);
+      drawScriptOverlay(ctx, view, game.world.undergroundView() ? undergroundFont : font, scale, frames(), unownFont);
       ctx.restore();
       drawPreview(ctx, view.pokemonPreview, scale);
       drawLookout(ctx, game.world.lookoutView(), scale);

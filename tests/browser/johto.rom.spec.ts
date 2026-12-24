@@ -1,10 +1,11 @@
 /**
- * Johto J1 to J3 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J4 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
  * the naming screen, and the walk goes on through Violet City to Sprout Tower and into Dark Cave's dark, up Violet Gym's
- * elevator, to Route 32 and the Ruins of Alph; the trainer card's Johto page, in both menu styles. Without the
+ * elevator, to Route 32 and the Ruins of Alph; Union Cave, the Slowpoke Well, Azalea's Apricorn tree, Kurt's list, a ride
+ * in Azalea's Gym and Ilex Forest's tree; the trainer card's Johto page, in both menu styles. Without the
  * add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
@@ -221,7 +222,83 @@ test("Violet Gym's elevator, Route 32 and the Ruins of Alph outside", async () =
   await play('johto-alph.replay', place('hgss:MAP_RUINS_OF_ALPH', 441, 290, 'ruins-of-alph'));
 });
 
+/** A press of A, and what it opens. */
+const A = '+1 press a\n+1 release a\n';
+const AZALEA = `${START}set var johto:VAR_JOHTO 4
+give item hgss:ITEM_APRICORN_BOX
+warp hgss:MAP_AZALEA 396 454 up
+until idle
++0 screenshot azalea
+${A}until message 300
+advance message 300
++48 screenshot apricorn-tree
+advance text 600
+until idle 600
++0 assert state apricorns.box[5] 1
+`;
+const KURT = `${START}set var johto:VAR_JOHTO 4
+set flag hgss:FLAG_BEAT_AZALEA_ROCKETS true
+set flag hgss:FLAG_UNK_077 true
+set flag hgss:FLAG_UNK_07C true
+set var hgss:VAR_UNK_4080 4
+set state apricorns {"box":[2,0,1,0,0,12,0],"picked":[],"kurt":null}
+warp hgss:MAP_AZALEA_KURT_HOUSE 4 5 up
+until idle
+${A}until message 300
+advance text 2000
+until menu 600
++12 screenshot kurt-apricorns
++1 press b
++1 release b
+advance text 600
+until idle 600
+`;
+/** Azalea Gym from its door: the first Spinarak's rope, halfway and at its end. */
+const AZALEA_GYM = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_AZALEA_GYM 3 33 up
+until idle
++0 screenshot azalea-gym
++0 press up
++30 release up
++30 screenshot azalea-gym-ride
+until idle
++0 assert position hgss:MAP_AZALEA_GYM 9 23
++0 screenshot azalea-gym-platform
+`;
+const ILEX = `party 0 platinum:SPECIES_INFERNAPE 70 platinum:MOVE_CUT
+set flag platinum:FLAG_GAME_COMPLETED true
+set var johto:VAR_JOHTO 4
+set state badges ["hgss:BADGE_ZEPHYR","hgss:BADGE_HIVE"]
+warp hgss:MAP_ILEX_FOREST 16 65 up
++0 wild flee
+until idle
++0 screenshot ilex-tree
++0 press up
+until position 16 63 600
++0 release up
+until idle
+${A}until yesno 900
+${A}advance text 2000
+until idle 3000
++0 press up
+until position 16 57 600
++0 release up
+until idle
++0 screenshot ilex-shrine
+`;
+
+test("Union Cave, the Slowpoke Well, Azalea's Apricorn tree, Kurt's list, the Gym's Spinarak and Ilex Forest's tree", async () => {
+  test.setTimeout(900_000);
+  await play('johto-union.replay', place('hgss:MAP_UNION_CAVE_1F', 27, 42, 'union-cave'));
+  await play('johto-well.replay', place('hgss:MAP_SLOWPOKE_WELL_B1F', 27, 19, 'slowpoke-well'));
+  await play('johto-azalea.replay', AZALEA);
+  await play('johto-kurt.replay', KURT);
+  await play('johto-azalea-gym.replay', AZALEA_GYM);
+  await play('johto-ilex.replay', ILEX);
+});
+
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);
+const JOHTO = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING'].map((b) => `hgss:BADGE_${b}`);
 const cardAt = (badges: string[], shot: string) => `${START}set state badges ${JSON.stringify(badges)}
 warp hgss:MAP_VIOLET 497 273 down
 until idle
@@ -264,7 +341,9 @@ for (const style of ['original', 'modern'] as const)
     };
     await tap(turn);
     await expect(cased).toHaveAttribute('aria-label', 'Johto: 1 / 8');
-    await expect(cased.locator('.badge-slot.got')).toHaveCount(1);
+    // The badge is HeartGold's own picture; the seven others are empty slots.
+    await expect(cased.locator('.badge-slot.got.rom canvas')).toHaveCount(1);
+    await expect(cased.locator('.badge-slot.empty')).toHaveCount(7);
     await expect(cased.locator('.badge-name')).toHaveText(['Zephyr']);
     await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-card-${style}-johto.png` });
     // Back to Sinnoh's page by the d-pad, and out by the case's button.
@@ -276,6 +355,14 @@ for (const style of ['original', 'modern'] as const)
     await tap(turn);
     await tap(cased.locator('.case-button'));
     await expect(page.locator('[data-screen="trainer-card"]')).toHaveCount(0);
+    await play('johto-card-all.replay', cardAt([...SINNOH, ...JOHTO], `card-${style}-all`), {
+      [`card-${style}-all`]: async () => {
+        await tap(turn);
+        await expect(cased).toHaveAttribute('aria-label', 'Johto: 8 / 8');
+        await expect(cased.locator('.badge-slot.got.rom canvas')).toHaveCount(8);
+        await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-card-${style}-johto-all.png` });
+      },
+    });
     expect(errors).toEqual([]);
   });
 

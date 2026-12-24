@@ -26,7 +26,7 @@
  * A numeric var that names a record holds that record's `sourceIndex` (sprites, species, items).
  */
 import type { Id } from '@opensinnoh/core';
-import type { BattleRequest, BattleResult } from './battle.ts';
+import type { BattleRequest, BattleResult, WildSpec } from './battle.ts';
 import type { Facing } from './records.ts';
 import type { AppRequest, AppResult } from './apps.ts';
 import type { InputFrame, MenuView, PanelView } from './ui.ts';
@@ -113,6 +113,11 @@ export interface FieldHost {
    */
   destroyObstacle(obstacle: number): void;
   destroyObstacleDone(): boolean;
+  /**
+   * 0.73.0. What HeartGold's smashed rock hides (rock_smash_item.c, encounter_check.c): the zone's Rock Smash encounter,
+   * else an item of its table by its odds (`GameTables.rockSmash`), else null.
+   */
+  smashedRock(): { wild: WildSpec } | { item: Id } | null;
   /** Turns the player in place (d-pad during some script waits). */
   turnPlayer(facing: Facing): void;
   /** True while an object is mid-step for any reason (e.g. the follower); lock_all waits on the follower. */
@@ -176,7 +181,7 @@ export interface FieldHost {
    * The camera target's x shift of a shake (0.27.11; decomp ov6_0223FE1C: Camera_TrackTarget on a copy of the
    * camera): the camera only, not the player or `moveCamera`'s offset; not saved. 0 ends it.
    */
-  shakeCamera(x: number): void;
+  shakeCamera(x: number, y?: number): void;
   /**
    * Shakes an object `times` times at `speed`, by up to x/z DS px (decomp ScrCmd_ShakeObject,
    * MapObject_Shake). The script waits: poll shakeObjectDone.
@@ -295,6 +300,13 @@ export interface FieldHost {
    * script waits on `pastoriaGymButtonDone`. Throws outside Pastoria Gym.
    */
   pressPastoriaGymButton(): void;
+  /**
+   * 0.73.0. HeartGold's Azalea Gym (azalea.c BeginAzaleaGymSpinarakRide, FlipAzaleaGymSwitch): the Spinarak at `stop`
+   * carries the player along its rope; switch 0 or 1 turns. The script waits on `azaleaGymDone`.
+   */
+  rideAzaleaGymSpinarak(stop: number): void;
+  flipAzaleaGymSwitch(index: number): void;
+  azaleaGymDone(): boolean;
   setStoryScene(view: import('./story-scenes.ts').StorySceneView | null): void;
   objectPosition(localId: number): [number, number, number];
   faceObject(localId: number, facing: Facing): void;
@@ -352,6 +364,12 @@ export interface FieldHost {
   wateringDone(): boolean;
   /** 0.29.0. Decomp BerryPatches_EndWatering (`set_berry_watering_state` END): the avatar of the player's state again. */
   endWatering(): void;
+  /**
+   * 0.73.0. HeartGold's FieldSystem_AnimApricornTree: the tree object shakes and its Apricorn (`GameTables.apricorns`,
+   * a type) hops out to the player. The script waits on `apricornTreeDone`.
+   */
+  shakeApricornTree(localId: number, type: number): void;
+  apricornTreeDone(): boolean;
 }
 
 export interface ScriptStart {

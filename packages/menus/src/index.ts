@@ -88,7 +88,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'diploma':
       return new AppStack(diplomaScreen(ctx, request.national), { app: 'diploma' });
     case 'town-map':
-      return new AppStack(townMapScreen(ctx, () => undefined, () => 'pop', true), { app: 'town-map' });
+      return new AppStack(townMapScreen(ctx, () => undefined, () => 'pop', request.wall ? 'wall' : 'item'), { app: 'town-map' });
     case 'hall-of-fame':
       return new AppStack(request.mode === 'record' ? hallOfFameRecordScreen(ctx) : hallOfFamePcScreen(ctx), { app: 'hall-of-fame' });
     case 'credits':
@@ -102,7 +102,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'evolution':
       return new AppStack(evolutionScreen(ctx, request, (evolved) => ({ close: { app: 'evolution', evolved } })), { app: 'evolution', evolved: false });
     case 'easy-chat':
-      return new AppStack(easyChatScreen(deps.registries, deps.state, request.words, (words) => ({ close: { app: 'easy-chat', words } })), { app: 'easy-chat', words: null });
+      return new AppStack(easyChatScreen(ctx, request.words, (words) => ({ close: { app: 'easy-chat', words } })), { app: 'easy-chat', words: null });
     case 'mystery-gift':
       return new AppStack(mysteryGiftScreen({ registries: deps.registries, state: deps.state, date: () => deps.host.clock().date, host: deps.host, log: deps.log }, (received) => ({ close: { app: 'mystery-gift', received } })), { app: 'mystery-gift', received: false });
     case 'item-wheel':
@@ -205,7 +205,7 @@ export { GIFT_CODE_PROMPT } from './naming.ts';
 export { ParticleSystem } from './particles.ts';
 export { createPoketch } from './poketch/system.ts';
 export { calcDigit, calcEval, calcText, calcZero, type CalcValue } from './poketch/tools.ts';
-export { cellPosition, cellZone, flyLocationAt, foundHidden, locationCell, namedCell, startCell, townMapScreen, unlockedLocations } from './town-map.ts';
+export { cellPosition, cellZone, flyLocationAt, foundHidden, locationCell, namedCell, routeDots, startCell, townMapScreen, unlockedLocations } from './town-map.ts';
 export { printJournalPage } from './journal.ts';
 export { currentObjective } from './objective.ts';
 

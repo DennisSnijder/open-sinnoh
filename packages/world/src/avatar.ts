@@ -1,4 +1,4 @@
-import { baseNs } from '@opensinnoh/contracts';
+import { baseNs, johtoHmBadge } from '@opensinnoh/contracts';
 import { nsOf, hasNumber } from '@opensinnoh/core';
 import type { FieldSound } from './sound.ts';
 import type { Id } from '@opensinnoh/core';
@@ -1172,20 +1172,22 @@ export class Avatar {
   /**
    * The `FIELD_MOVES` script for the facing tile, if its behaviour carries one and the DS would start it:
    * a waterfall always, Rock Climb along its axis, Surf when not surfing, not from an elevated bridge,
-   * with the Fen Badge and a party Pokémon that knows the move.
+   * with the Fen Badge and a party Pokémon that knows the move. In Johto only with Johto's badge for the move.
    */
   fieldMoveScript(fx: number, fz: number, behaviour?: string): Id | null {
     const p = this.p;
     const b = behaviour ?? this.h.behaviour(fx, fz);
     const fm = this.behaviourRecord(b)?.fieldMove;
     if (!fm) return null;
+    const { badges } = this.h.state;
+    const johto = johtoHmBadge(this.h.reg, p, fm.move);
+    if (johto && !badges.includes(johto)) return null;
     if (isWaterfall(b)) return fm.label;
     if (canRockClimb(b, p.facing)) return fm.label;
     if (!isSurfable(b) || this.surfing) return null;
     const here = this.h.behaviour(p.x, p.z);
     if ((isBridge(here) || isBridgeStart(here)) && this.elevated) return null;
-    const ns = nsOf(fm.move);
-    if (!this.h.state.badges.includes(`${ns}:BADGE_ID_FEN` as Id)) return null;
+    if (!johto && !badges.includes(`${nsOf(fm.move)}:BADGE_ID_FEN` as Id)) return null;
     return this.h.state.party.some((m) => m.moves?.includes(fm.move)) ? fm.label : null;
   }
 }

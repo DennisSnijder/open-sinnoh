@@ -41,12 +41,27 @@ until app start-menu
 # the cry page (its waveform and level meter run while the cry plays)
 +1 tap page:2
 +1 screenshot dex-cry
+# its machine: the switch, the dial, LOOP, and the ball held on its right
++1 tap cry:mode
++1 tap cry:dial:-4
++1 tap cry:loop
++1 tap cry:ball:40:high
++1 screenshot dex-cry-machine
 +1 tap page:1
 +1 screenshot dex-area-unknown
 +1 tap page:3
 +1 screenshot dex-size
+# the weight check, until the scale rests
++1 press a
++1 release a
++90 screenshot dex-weight
 +1 tap page:4
 +1 screenshot dex-forms
+# the next form (its boxes slide in over 16 ticks), and around to the first again
++1 tap form:next
++20 screenshot dex-forms-next
++1 press right
++1 release right
 +1 tap page:0
 # down: the next seen species of the list (Starly, seen only); its area page
 +1 press down

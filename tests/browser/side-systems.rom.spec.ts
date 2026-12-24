@@ -75,11 +75,11 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
     expect(await page.locator('.trade-scene').count(), name).toBe(1);
     await dsRect('.trade-scene .ds-scene-stage', name);
     const phase = (v as { phase: string }).phase;
-    // The black send and receive fields show the Pokémon's picture; the tube is the ball in its light column; the sky and the wormhole are ROM art filling the canvas.
+    // The black send and receive fields show the Pokémon's picture; the others' ROM art fills the canvas.
     await expect.poll(async () => (await canvasStats(page, '.trade-canvas')).colours, { timeout: 20_000 }).toBeGreaterThan(4);
     const lit = (await canvasStats(page, '.trade-canvas')).lit;
-    if (phase === 'arrive' || phase === 'reveal' || phase === 'wormhole') expect(lit, name).toBeGreaterThan(0.3);
-    else expect(lit, name).toBeLessThan(0.5);
+    if (phase === 'send' || phase === 'receive') expect(lit, name).toBeLessThan(0.5);
+    else expect(lit, name).toBeGreaterThan(0.3);
     const message = (v as { message: unknown }).message;
     expect(await page.locator('.trade-scene .msg-box').count(), name).toBe(message ? 1 : 0);
   },
@@ -102,8 +102,12 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
 const KIND: Record<string, keyof typeof CHECKS> = {
   'trade-send': 'trade',
   'trade-tube': 'trade',
-  'trade-wormhole': 'trade',
+  'trade-beam': 'trade',
+  'trade-flyby': 'trade',
   'trade-sky': 'trade',
+  'trade-wormhole': 'trade',
+  'trade-arrive': 'trade',
+  'trade-reveal': 'trade',
   'trade-receive': 'trade',
   relearner: 'relearner',
   'tutor-board': 'field',

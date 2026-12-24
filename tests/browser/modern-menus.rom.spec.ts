@@ -5,7 +5,7 @@
  * Screenshots go to test-artifacts/modern-menus-rom (gitignored: ROM content, never commit), or OPENSINNOH_MODERN_SHOTS.
  */
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { setupPokemon, type GameState, type Registries } from '@opensinnoh/contracts';
+import { setupPokemon, type GameState, type PokedexEntryView, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
@@ -288,6 +288,18 @@ test('the Pokédex: the list with the ROM caught mark, an entry, its AREA, CRY a
     }).toPass();
     await expect(root.locator('.mm-dexboard .dex-board')).toHaveCount(1);
     if (id !== 'cry') await expect(root.locator('.mm-dexboard canvas.dex-map')).toHaveCount(1);
+    if (id === 'cry') {
+      // The machine: LOOP under a finger, and the ball held on its lower half bends the cry until it is let go.
+      const cry = () => page.evaluate(() => (window.openSinnohApp!.game.app() as unknown as PokedexEntryView).cry!);
+      await tap(root.locator('[data-tap="cry:loop"]'));
+      await expect.poll(async () => (await cry()).loop).toBe(true);
+      const ball = (await root.locator('.dex-cry-ball').boundingBox())!;
+      await page.mouse.move(ball.x + ball.width * 0.4, ball.y + ball.height * 0.85);
+      await page.mouse.down();
+      await expect.poll(async () => (await cry()).ball?.low).toBe(true);
+      await page.mouse.up();
+      await expect.poll(async () => (await cry()).ball).toBeNull();
+    }
     await shot(`dex-${id}`);
   }
   // Up and down step to the next species the list has seen, as on the DS.

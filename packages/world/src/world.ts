@@ -6,6 +6,7 @@ import {
   LOCALID_PLAYER,
   type BattleResult,
   type BattleRequest,
+  type WildSpec,
   type BattleSetup,
   baseNs,
   dexOf,
@@ -47,13 +48,15 @@ import { spriteAnimView } from './sprite-anim.ts';
 import { Avatar, turned } from './avatar.ts';
 import { Effects, grassRenderer } from './effects.ts';
 import { FishingTask, fishingRoll } from './fishing.ts';
+import { ApricornPick, apricornOn } from './apricorn-trees.ts';
 import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, soilObjects, WateringTask, type PatchObject } from './berry-patches.ts';
 import { blocksMovement, isSurfable, isBridge, isBridgeStart, isMud, isMudWithGrass, isVeryTallGrass, onBikeBridgeEW, onBikeBridgeNS, sinkDepth } from './behaviours.ts';
 import { PlatformLift, LIFTS, initLift, liftOf } from './platform-lift.ts';
 import { BOAT_TRAVEL_DIR, BoatTrip } from './boat.ts';
+import { recordMap } from './map-history.ts';
 import { FLAG_FORCE_BIKING_IN_GATE, flagId, onEscape, onFlyOrTeleport, onWarp, onZoneConnection, unlockFlyLocation, WARP_FADE_TICKS } from './mapchange.ts';
 import { APPROACH_DOUBLES, APPROACH_SINGLES, APPROACH_VS2, lineDistance, sightDirs, stepApproach, type Approach } from './trainers.ts';
-import { ENCOUNTER_BEHAVIOURS, encounterGate, encounterSlots, landSlot, leadScares, modifiedRate, replaceLandSlots, rollLandSlot, tileEncounterRate, withForms, type EncounterLead, type WildRoll } from './encounters.ts';
+import { ENCOUNTER_BEHAVIOURS, encounterGate, encounterSlots, landSlot, leadScares, modifiedRate, replaceLandSlots, rockSmashRoll, rollLandSlot, smashedItem, tileEncounterRate, withForms, type EncounterLead, type WildRoll } from './encounters.ts';
 import { PokeRadar, type RadarEncounter } from './poke-radar.ts';
 import { SWEET_SCENT_BLOCKED_WEATHERS, SWEET_SCENT_COLOR, SweetScentTask } from './sweet-scent.ts';
 import { HoneyTreeShakes, honeyTreePlacements } from './honey-trees.ts';
@@ -82,7 +85,7 @@ import { entrance, specialDestination, type Location } from './special-location.
 import { ElevatorRide, ShakeTask } from './camera.ts';
 import { HealMachine } from './heal-machine.ts';
 import { PartyFollower } from './party-follower.ts';
-import { EternaGym, PastoriaGym, SunyshoreGym, createMapFeature, initMapFeatures, type FeatureHost, type MapFeature } from './gyms/index.ts';
+import { AzaleaGym, EternaGym, PastoriaGym, SunyshoreGym, createMapFeature, initMapFeatures, type FeatureHost, type MapFeature } from './gyms/index.ts';
 import { DistortionWorld } from './distortion/feature.ts';
 import { SPARKLE_RENDERER, UndergroundField, undergroundArrival, undergroundTables } from './underground.ts';
 import { UndergroundTransit } from './underground-transit.ts';
@@ -280,7 +283,7 @@ export class FieldWorld implements OpenSinnohWorld {
   private lookoutInput: InputFrame | null = null;
   private boatShip: Vec3 | null = null;
   /** The camera shake's x shift (scr_cmd_29f), drawn only; a map load clears it. */
-  private cameraShake = 0;
+  private cameraShake: readonly [x: number, y: number] = [0, 0];
   /** The boat props' placements in the loaded matrix (found once per matrix). */
   private boatSpots: { matrix: Id; spots: ReturnType<FieldWorld['boatPlacements']> } | null = null;
   /** The zone's platform lift (platform-lift.ts), set up by the map load from `GameState.platformLift`. */
@@ -297,6 +300,8 @@ export class FieldWorld implements OpenSinnohWorld {
   }
   /** The Sprayduck task (berry-patches.ts) while it runs. */
   private watering: WateringTask | null = null;
+  /** An Apricorn tree being picked (apricorn-trees.ts). */
+  private apricorn: ApricornPick | null = null;
   /** The zone's berry soil objects: local id → patch id (berry-patches.ts), per zone. */
   private soil: { zone: Id; objects: Map<number, number> } | null = null;
   /** The map's dynamic feature (gyms/): built from `GameState.mapFeatures` by every map load. */
@@ -348,7 +353,7 @@ export class FieldWorld implements OpenSinnohWorld {
       const zone = this.get('zones', id);
       // FieldTask_MapChangeFromUnderground: the Underground's traps go (TrapsEnv_Free).
       if (!down) this.ug?.leave();
-      onWarp(this.reg, this.state, this.zone, zone);
+      onWarp(this.reg, this.state, this.zone, zone, { x, z });
       this.state.previousZone = this.zone.id;
       this.loadMap(id, x, z, 0, 'down');
       // CommManUnderground_EnterUnderground: TRAINER_SCORE_EVENT_UNDERGROUND_ENTERED.
@@ -909,7 +914,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.cameraPrev = [...this.cameraCur];
     this.loads++;
     this.cameraOffset = [0, 0, 0];
-    this.cameraShake = 0;
+    this.cameraShake = [0, 0];
     for (const a of this.allActors()) {
       this.grass(a, 'place');
       this.sink(a);
@@ -1689,6 +1694,18 @@ export class FieldWorld implements OpenSinnohWorld {
         return this.camera!;
       },
       releaseCamera: () => this.restoreCamera(),
+      shiftCamera: (z) => {
+        this.cameraOffset = [0, 0, z];
+      },
+      carryPlayer: (dx, dz) => {
+        for (const a of [this.hero, this.pet.actor]) if (a) a.offset = [dx, 0, dz];
+      },
+      placePlayer: (x, z, follower) => {
+        this.hero.x = x;
+        this.hero.z = z;
+        this.hero.offset = [0, 0, 0];
+        this.pet.place(follower.x, follower.z);
+      },
       heightAt: (wx, wz, cur) => this.heightAt(wx, wz, cur),
       blocked: (x, z) => this.tileBlocked(x, z),
       behaviour: (x, z) => this.behaviour(x, z),
@@ -1815,7 +1832,7 @@ export class FieldWorld implements OpenSinnohWorld {
           this.addGameRecord(RECORD_CAUGHT_FISH);
           // FieldSystem_SaveTVSegment_WhatsFishing: the rod and the hooked Pokémon.
           saveTvSegment(this.state, { kind: 'fishing', rod: this.rodItem(task.rod), species: roll.species });
-          this.startWild(wildBattleSetup(this.zone, 'WATER_RIVER', this.state.playerState === 'surf', roll, battleTime(dayPeriod(this.state.gameTime.now.hour))));
+          this.startWild({ ...wildBattleSetup(this.zone, 'WATER_RIVER', this.state.playerState === 'surf', roll, battleTime(dayPeriod(this.state.gameTime.now.hour))), fishing: true });
         }
       }
       return;
@@ -1882,6 +1899,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (moveInput && !task && !this.warpState && !this.ugTransit.busy() && !this.flyTask && !this.teleportTask && !this.scripts.running() && !p.script && !this.feature?.busy()) this.avatar.input(moveInput);
     // The Sprayduck task reads the held d-pad itself while its script waits (decomp BerryPatches_TaskMain).
     if (this.watering && !this.watering.done) this.watering.step(input.held);
+    this.apricorn?.step();
     this.activatePatches();
     for (const a of this.allActors()) this.nextScripted(a);
     this.avatar.observeStepStart();
@@ -2001,6 +2019,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const key = `${p.x},${p.z}`;
     if (key === this.lastTile) return;
     this.lastTile = key;
+    recordMap(this.reg, this.state, this.zone.id, p, 'walk');
     const cell = this.grid.cell(p.x, p.z);
     const next = cell === null ? null : this.matrix.zones?.[cell];
     if (!next || next === this.zone.id) return;
@@ -2139,7 +2158,7 @@ export class FieldWorld implements OpenSinnohWorld {
         this.fade('out', WARP_FADE_TICKS, this.fadeColor);
         return;
       case 'out': {
-        onWarp(this.reg, this.state, this.zone, this.get('zones', w.zone));
+        onWarp(this.reg, this.state, this.zone, this.get('zones', w.zone), w);
         // FieldMapChange_SetNewLocation: the location left becomes the previous one.
         this.state.previousZone = this.zone.id;
         this.loadMap(w.zone, w.x, w.z, 0, w.facing);
@@ -2319,7 +2338,7 @@ export class FieldWorld implements OpenSinnohWorld {
       if (this.featureActors.has(a)) continue;
       const patch = a.zone === this.zone.id ? soil?.get(a.localId) : undefined;
       if (patch === undefined) {
-        actors.push(this.actorView(a, true));
+        actors.push(...this.objectViews(a));
         continue;
       }
       const p = this.state.berryPatches[patch];
@@ -2347,7 +2366,7 @@ export class FieldWorld implements OpenSinnohWorld {
       darkness: weather.darkness ? { radius: weather.darkness.radius } : null,
       ...(Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) > 0 ? { lightning: Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) } : {}),
       effects: [...this.effects.view(), ...(feature?.effects ?? []), ...soilEffects, ...this.radarEffects(), ...(this.ug?.effects() ?? [])],
-      cameraOffset: [this.cameraOffset[0] + this.cameraShake, this.cameraOffset[1], this.cameraOffset[2]],
+      cameraOffset: [this.cameraOffset[0] + this.cameraShake[0], this.cameraOffset[1] + this.cameraShake[1], this.cameraOffset[2]],
       clock: { seconds: secondsSinceMidnight(clock), period: dayPeriod(clock.hour) },
       previews: this.previews(),
     };
@@ -2831,6 +2850,23 @@ export class FieldWorld implements OpenSinnohWorld {
     this.eternaGym().continueTask();
   }
 
+  private azaleaGym(): AzaleaGym {
+    if (!(this.feature instanceof AzaleaGym)) throw new Error(`world: no Azalea Gym in ${this.zone.id}`);
+    return this.feature;
+  }
+
+  rideAzaleaGymSpinarak(stop: number): void {
+    this.azaleaGym().start(stop);
+  }
+
+  flipAzaleaGymSwitch(index: number): void {
+    this.azaleaGym().flip(index);
+  }
+
+  azaleaGymDone(): boolean {
+    return !this.azaleaGym().busy();
+  }
+
   private pastoriaGym(): PastoriaGym {
     if (!(this.feature instanceof PastoriaGym)) throw new Error(`world: no Pastoria Gym water in ${this.zone.id}`);
     return this.feature;
@@ -2901,6 +2937,30 @@ export class FieldWorld implements OpenSinnohWorld {
     const soil = this.soilObjects();
     for (const a of this.actors.values()) if (a.x === x && a.z === z && a.zone === this.zone.id && soil.has(a.localId)) return soil.get(a.localId)!;
     return null;
+  }
+
+  /** An object's view: an Apricorn tree with its Apricorn, or as it is picked. */
+  private objectViews(a: Actor): ActorView[] {
+    const view = this.actorView(a, true);
+    const apricorns = this.reg.gameTables.get(gameOf(this.reg, a.zone).tables)?.apricorns;
+    if (!apricorns || a.sprite !== apricorns.tree) return [view];
+    if (this.apricorn && !this.apricorn.done && this.apricorn.localId === a.localId) return this.apricorn.views(apricorns, view);
+    const ev = this.get('zones', a.zone).events.objects.find((o) => o.localId === a.localId)!;
+    const type = apricornOn(apricorns, this.state.apricorns?.picked ?? [], ev);
+    return [type === null ? view : { ...view, sprite: apricorns.types[type]!.bearing }];
+  }
+
+  shakeApricornTree(localId: number, type: number): void {
+    const tree = this.resolve(localId);
+    const ns = nsOf(this.zone.id);
+    this.apricorn = new ApricornPick(localId, type, [Math.sign(this.hero.x - tree.x), Math.sign(this.hero.z - tree.z)], (se) => this.sound.playNative(se, ns));
+  }
+
+  apricornTreeDone(): boolean {
+    if (!this.apricorn) throw new Error('world: apricornTreeDone without a tree being picked');
+    if (!this.apricorn.done) return false;
+    this.apricorn = null;
+    return true;
   }
 
   startWatering(): void {
@@ -3014,6 +3074,20 @@ export class FieldWorld implements OpenSinnohWorld {
     this.obstacleTicks = DESTROY_OBSTACLE_TICKS;
   }
 
+  smashedRock(): { wild: WildSpec } | { item: Id } | null {
+    const lead = this.encounterLead();
+    const prng = Prng.from(this.state.encounterRng);
+    const first = this.state.repel > 0 ? this.state.party.find((m) => !m.isEgg && m.hp > 0) : undefined;
+    const table = this.zone.encounters && levelledTable(this.reg, this.state.badges, this.get('encounters', this.zone.encounters));
+    const wild = table ? rockSmashRoll(table, lead, first?.level ?? null, prng, (rate) => modifiedRate(rate, lead, this.get('weathers', this.state.weather).name, this.state.flute)) : null;
+    const rocks = this.reg.gameTables.get(gameOf(this.reg, this.zone.id).tables)?.rockSmash;
+    const odds = rocks?.odds[this.zone.id];
+    const item = wild || !odds ? null : smashedItem(odds.odds, lead.ability, prng);
+    this.state.encounterRng = prng.save();
+    if (wild) return { wild };
+    return item === null ? null : { item: rocks!.items[odds!.type]![item]! };
+  }
+
   hmCutIn(slot: number): void {
     if (this.cutIn) throw new Error('world: HM cut-in already running');
     const mon = this.state.party[slot];
@@ -3050,7 +3124,7 @@ export class FieldWorld implements OpenSinnohWorld {
       hidePlayer: (hidden: boolean) => void (this.hero.visible = !hidden),
       changeMap: () => {
         this.state.playerState = 'walk';
-        onWarp(this.reg, this.state, this.zone, this.get('zones', dest.zone));
+        onWarp(this.reg, this.state, this.zone, this.get('zones', dest.zone), dest);
         this.state.previousZone = this.zone.id;
         this.loadMap(dest.zone, dest.x, dest.z, 0, 'down');
         onFlyOrTeleport(this.reg, this.state);
@@ -3096,7 +3170,7 @@ export class FieldWorld implements OpenSinnohWorld {
       face: (facing) => void (this.hero.facing = facing),
       changeMap: () => {
         this.state.playerState = 'walk';
-        onWarp(this.reg, this.state, this.zone, this.get('zones', dest.zone));
+        onWarp(this.reg, this.state, this.zone, this.get('zones', dest.zone), dest);
         this.state.previousZone = this.zone.id;
         this.loadMap(dest.zone, dest.x, dest.z, 0, kind === 'dig' ? (dest.facing ?? 'down') : 'down');
         if (kind === 'dig') onEscape(this.reg, this.state);
@@ -3279,8 +3353,8 @@ export class FieldWorld implements OpenSinnohWorld {
     this.updatePosition(this.hero);
   }
 
-  shakeCamera(x: number): void {
-    this.cameraShake = x;
+  shakeCamera(x: number, y = 0): void {
+    this.cameraShake = [x, y];
   }
 
   /** Decomp ScrCmd_ShakeObject (camera.ts ShakeTask): the script waits for shakeObjectDone. */

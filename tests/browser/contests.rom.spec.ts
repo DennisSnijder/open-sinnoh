@@ -2,15 +2,15 @@
  * Super Contests in the app on the real ROM (OPENSINNOH_NDS_ROM; desktop and phone), through `window.openSinnohGame`:
  * - sys-contest-normal-cool: the reception's party in contest mode, the visual round (the intro's clock and messages,
  *   the dress-up by keys, then, at the dress-up's screenshot, a second accessory dragged from the Fashion Case to the
- *   stage with the mouse on desktop and the finger on the phone, the judging's photo and hearts), the placeholders and
- *   the results;
+ *   stage with the mouse on desktop and the finger on the phone, the judging's photo and hearts), then
+ *   the results: the hall, the bars (also with reduced motion), the places and the winner;
  * - sys-contest-photo: the lobby's photo frame.
  * At each screenshot line the screen is checked: the contest's screens are one whole-pixel DS board in the viewport with
  * the ROM's frames and font, and the visual round's canvas shows the ROM's art. Screenshots go to test-artifacts (ROM
  * content, never commit).
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import type { AppView, ContestPhotoView, ContestView, ContestVisualRoundView, NewGame, PartyView, Registries } from '@opensinnoh/contracts';
+import type { AppView, ContestPhotoView, ContestResultsView, ContestView, ContestVisualRoundView, NewGame, PartyView, Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { accessoryHit, accessoryOpaque } from '@opensinnoh/services';
@@ -122,6 +122,29 @@ async function dragOnBoard([x0, y0]: [number, number], [x1, y1]: [number, number
   }
 }
 
+const results = async (name: string): Promise<ContestResultsView> => {
+  const v = ((await app()) as ContestView | null)?.results;
+  expect(v, name).toBeTruthy();
+  await page.waitForSelector('.results-scene .ds-scene-canvas');
+  // A whole number of device px per DS px; the picture fills the room's width, or is the DS screen in the window.
+  const s = await page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>('.results-scene .ds-scene-canvas')!;
+    const r = c.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = getComputedStyle(c.closest('.results-scene')!);
+    const room = { left: parseFloat(paddingLeft), right: innerWidth - parseFloat(paddingRight) };
+    return { k: (r.width / c.width) * devicePixelRatio, x: r.x, right: r.right, w: c.width, room, window: !!document.querySelector('.results-scene.is-window') };
+  });
+  expect(Math.abs(s.k - Math.round(s.k)), name).toBeLessThan(0.01);
+  if (s.window) expect(s.w, name).toBe(256);
+  else {
+    expect(s.x, name).toBeLessThanOrEqual(s.room.left + 0.5);
+    expect(s.right, name).toBeGreaterThanOrEqual(s.room.right - 0.5);
+  }
+  return v!;
+};
+/** The results' canvas as drawn. */
+const picture = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('.results-scene .ds-scene-canvas')!.toDataURL());
+
 const CHECKS: Record<string, (name: string) => Promise<void>> = {
   async 'contest-entry'(name) {
     const v = (await app()) as PartyView | null;
@@ -172,13 +195,65 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
     await board(name, false, 'none');
     expect((await canvasPixel(128, 100)).slice(0, 3).some((c) => c > 40), name).toBe(true);
   },
-  async 'contest-results'(name) {
-    const v = (await app()) as ContestView | null;
-    expect(v?.results?.rows.map((r) => r.entry), name).toEqual([1, 2, 3, 4]);
-    await page.waitForSelector('.contest-results', { timeout: 20_000 });
-    expect(await page.locator('.contest-results .contest-row:not(.contest-head)').count(), name).toBe(4);
-    expect(await page.locator('.contest-results .is-player').count(), name).toBe(1);
-    await board(name);
+  async 'contest-hall'(name) {
+    const v = await results(name);
+    expect(v.scene, name).toBe('hall');
+    expect(v.rows.map((r) => [r.entry, r.player]), name).toEqual([[1, false], [2, false], [3, false], [4, true]]);
+    await expect(page.locator('.results-scene .msg-box.waiting'), name).toBeVisible();
+    // The camera flashes come and go; the MC waits for the player.
+    expect(v.fade, name).toBeNull();
+  },
+  async 'contest-bars'(name) {
+    const v = await results(name);
+    expect(v.scene, name).toBe('board');
+    const [visual, dance] = v.rows[3]!.bars;
+    expect(visual!.length, name).toBe(visual!.full);
+    expect(dance!.length, name).toBeLessThan(dance!.full);
+    await expect(page.locator('.results-scene .contest-results .contest-row'), name).toHaveCount(4);
+    // The window stays, empty, while the bars grow. With reduced motion they are at their length at once.
+    await expect(page.locator('.results-scene .msg-box:not(.waiting)'), name).toBeVisible();
+    const growing = await picture();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await ticks(1);
+    await frame();
+    const grown = await picture();
+    expect(grown, name).not.toBe(growing);
+    await ticks(1);
+    await frame();
+    expect(await picture(), name).toBe(grown);
+    await page.emulateMedia({ reducedMotion: null });
+    await ticks(1);
+    await frame();
+  },
+  async 'contest-places'(name) {
+    const v = await results(name);
+    expect(v.rows.map((r) => r.place).sort(), name).toEqual([0, 1, 2, 3]);
+    expect(v.rows[3]!.place, name).toBe(0);
+    await expect(page.locator('.results-scene .contest-row').last(), name).toContainText('Lucas');
+  },
+  async 'contest-winner'(name) {
+    const v = await results(name);
+    expect(v.winner, name).toEqual({ row: 3, x: 128 });
+    expect(v.band, name).toBe(48);
+    expect(v.confetti.length, name).toBeGreaterThan(8);
+    const waiting = await picture();
+    await ticks(1);
+    await frame();
+    expect(await picture(), name).not.toBe(waiting);
+  },
+  async 'contest-fade'(name) {
+    expect((await results(name)).fade?.color, name).toBe('white');
+    const fade = () => page.evaluate(() => getComputedStyle(document.querySelector('.results-fade')!).backgroundColor);
+    expect(await fade(), name).toBe('rgb(255, 255, 255)');
+    // "Reduce flashing" follows the system's reduced motion until it is chosen: the end fades to black.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await frame();
+    await ticks(1);
+    await frame();
+    expect(await fade(), name).toBe('rgb(0, 0, 0)');
+    await page.emulateMedia({ reducedMotion: null });
+    await ticks(1);
+    await frame();
   },
   async 'contest-photo'(name) {
     const v = (await app()) as ContestPhotoView | null;
@@ -218,7 +293,7 @@ async function run(file: string, expected: string[]) {
 
 test('sys-contest-normal-cool in the app, with its screens at each screenshot line', async () => {
   test.setTimeout(900_000);
-  await run('sys-contest-normal-cool.replay', ['contest-entry', 'contest-round', 'contest-dress', 'contest-judging', 'contest-hearts', 'contest-results']);
+  await run('sys-contest-normal-cool.replay', ['contest-entry', 'contest-round', 'contest-dress', 'contest-judging', 'contest-hearts', 'contest-hall', 'contest-bars', 'contest-places', 'contest-winner', 'contest-fade']);
 });
 
 test('sys-contest-photo in the app: the lobby\'s photo frame', async () => {

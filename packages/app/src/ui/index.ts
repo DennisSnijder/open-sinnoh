@@ -22,6 +22,7 @@ import { readMenuStyle } from '../menu-style.ts';
 import { partyListInput } from './modern-party.ts';
 import { moveSummaryPicture } from './front-picture.ts';
 import { summaryDrawn } from './modern-summary.ts';
+import { cryDrawn, moveCry } from './dex-cry.ts';
 import { dexDrawn } from './modern-dex.ts';
 import { OptionsScreen } from './options-screen.ts';
 import { PoketchCard } from './poketch.ts';
@@ -321,8 +322,9 @@ export function mountUi(deps: UiDeps): InGameUi {
   };
 
   const draw = (view: AppView | null) => {
-    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : !modern() ? view : view.app === 'pokedex' ? dexDrawn(view) : view)}` : '';
-    // The summary's picture moves in place: rebuilt for it, the page's buttons would be replaced under a finger.
+    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? cryDrawn(modern() ? dexDrawn(view) : view) : view)}` : '';
+    // The summary's picture and the Pokédex's cry machine move in place: rebuilt for it, the page's buttons would be replaced under a finger.
+    if (view?.app === 'pokedex') moveCry(view);
     if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
     const entering = view !== null && view.app !== drawnApp;
     const oldRoot = host.querySelector<HTMLElement>('[data-screen]');

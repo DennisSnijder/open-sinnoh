@@ -66,8 +66,10 @@ export function readNclr(bytes: Uint8Array, options: { compressed?: boolean } = 
   const { r, blocks: b } = blocks(bytes, 'RLCN');
   const o = need(b, 'TTLP', 'NCLR');
   const at = o + 8 + r.u32(o + 20);
-  // Many files state the 512-byte palette RAM size (less the header) but carry fewer colours: the block ends first.
-  let size = Math.min(r.u32(o + 16), o + r.u32(o + 4) - at);
+  // Many files state the 512-byte palette RAM size (less the header) but carry fewer colours: the block ends first. A
+  // stated size of 0 (demo_trade's 256-colour palettes) is the whole block.
+  const block = o + r.u32(o + 4) - at;
+  let size = Math.min(r.u32(o + 16) || block, block);
   if (options.compressed) {
     const comp = need(b, 'PMCP', 'NCLR');
     const count = r.u16(comp + 8);
@@ -163,6 +165,17 @@ export function readNscr(bytes: Uint8Array): Screen {
   const entries = new Uint16Array(size / 2);
   for (let i = 0; i < entries.length; i++) entries[i] = r.u16(o + 20 + i * 2);
   return { width, height, entries };
+}
+
+/** An affine BG's NSCR: the same block with one byte an entry, its character (no flips, no palettes). */
+export function readAffineNscr(bytes: Uint8Array): { width: number; height: number; tiles: Uint8Array } {
+  const { r, blocks: b } = blocks(bytes, 'RCSN');
+  const o = need(b, 'NRCS', 'NSCR');
+  const width = r.u16(o + 8);
+  const height = r.u16(o + 10);
+  const size = r.u32(o + 16);
+  if (size !== (width / 8) * (height / 8)) throw new Error(`2D NSCR: ${size} bytes for an affine ${width}×${height}`);
+  return { width, height, tiles: Uint8Array.from({ length: size }, (_, i) => r.u8(o + 20 + i)) };
 }
 
 /**

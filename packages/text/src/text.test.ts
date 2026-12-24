@@ -1,6 +1,6 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import type { LoadedFont, ScriptView } from '@opensinnoh/contracts';
+import type { LoadedFont, NineSliceArt, OverlayFrames, ScriptView } from '@opensinnoh/contracts';
 import { TextPrinter, toPrintOps, TEXT_SPEED, type PrinterInput } from './printer.ts';
 import { layoutMessage, overflow, measureWith } from './layout.ts';
 import { readNfgr, importFont } from './nfgr.ts';
@@ -235,6 +235,18 @@ describe('drawScriptOverlay', () => {
     expect(glyphs[0]).toEqual(['drawImage', 24, 0, 8, 16, 424, 16, 16, 32]);
     // The up scroll mark is drawn above the window (a 7 px row at y 8 - 5 + 3 = 6 → canvas 12).
     expect(calls).toContainEqual(['fillRect', 2 * (200 + 40 - 8), 12, 14, 2]);
+    // On the Underground's dark frames the marks take the text's colour.
+    const inks = (frames?: OverlayFrames) => {
+      const used = new Set<unknown>();
+      const c = fakeCtx([]);
+      const fillRect = c.fillRect.bind(c);
+      c.fillRect = (...r) => (used.add(c.fillStyle), fillRect(...r));
+      drawScriptOverlay(c, view, font, 2, frames);
+      return used;
+    };
+    const art: NineSliceArt = { image: {} as CanvasImageSource, width: 24, height: 24, slice: [8, 8, 8, 8] };
+    expect(inks().has('#ffffff')).toBe(false);
+    expect([...inks({ message: art, window: art, ink: '#ffffff' })]).toEqual(['#ffffff']);
   });
 
   it('draws the current-floor window: framed, each line at its offset in the interior', () => {

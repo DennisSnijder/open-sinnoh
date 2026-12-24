@@ -1,6 +1,7 @@
 import { bySource, hasFieldSystems, resetSeeker, type Id } from '@opensinnoh/core';
 import { baseNs, journalWarp, journalZoneConnection, type GameState, type Registries, type Zone } from '@opensinnoh/contracts';
 import { FLAG_STRENGTH_ACTIVE } from './avatar.ts';
+import { recordMap } from './map-history.ts';
 import { roamersOnContinue, roamersOnWarp, roamersOnZoneConnection } from './roamers.ts';
 
 /** Fade length for warps, in ticks (not yet measured against the DS). */
@@ -55,11 +56,12 @@ export function onZoneConnection(reg: Registries, state: GameState, zone: Id): v
 }
 
 /**
- * FieldSystem_InitFlagsWarp (decomp src/field_map_change_flags.c), run for the destination of every warp from `from`:
+ * FieldSystem_InitFlagsWarp (decomp src/field_map_change_flags.c), run for the destination of every warp from `from` to tile `at`:
  * the journal's arrival or map-transition entry; the gate's forced bike and the Cycling Road flag clear; Strength wears off; the fly location unlocks; Flash and Defog wear off unless the new map is a cave; surfing becomes walking, and
- * cycling becomes walking where the new map does not allow the bike; the roamers note the new zone.
+ * cycling becomes walking where the new map does not allow the bike; the roamers note the new zone, and the Town Map's
+ * recent route its cell.
  */
-export function onWarp(reg: Registries, state: GameState, from: Zone, dest: Zone): void {
+export function onWarp(reg: Registries, state: GameState, from: Zone, dest: Zone, at: { x: number; z: number }): void {
   journalWarp(reg, state, from, dest, firstArrival(reg, state, dest));
   if (hasFieldSystems(reg)) resetSeeker(reg, state);
   // SystemFlag_HandleForceBikingInGate(CLEAR), SystemFlag_ClearOnCyclingRoad: a gate's forced bike ends with it.
@@ -73,6 +75,7 @@ export function onWarp(reg: Registries, state: GameState, from: Zone, dest: Zone
     clearFlag(reg, state, FLAG_DEFOG_ACTIVE);
   }
   if ((state.playerState === 'cycle' && !dest.flags.bike) || state.playerState === 'surf') state.playerState = 'walk';
+  recordMap(reg, state, dest.id, at, 'warp');
 }
 
 /**

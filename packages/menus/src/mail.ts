@@ -91,7 +91,7 @@ export function writeMailScreen(ctx: MenuContext, item: Id, slot: number, done: 
       return done(mail);
     }
     return {
-      push: easyChatSentenceScreen(ctx.registries, ctx.state, mail.sentences[at]!, (sentence) => {
+      push: easyChatSentenceScreen(ctx, mail.sentences[at]!, (sentence) => {
         if (sentence) mail.sentences[at] = sentence;
         return 'pop';
       }),

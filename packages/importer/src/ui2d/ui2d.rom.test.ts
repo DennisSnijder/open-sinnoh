@@ -131,9 +131,9 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     expect(opaque).toBeGreaterThan(100);
     expect(opaque).toBeLessThan(700);
     const frames = out.ui2d.filter((s) => s.nineSlice);
-    // 23 window frames (the Underground's too), 7 command / CANCEL / YES-NO buttons, 18 type move buttons and the empty slot, the target
+    // 24 window frames (the Underground's two too), the 3 signposts, 7 command / CANCEL / YES-NO buttons, 18 type move buttons and the empty slot, the target
     // screen's 4 battler buttons and their 4 blanks.
-    expect(frames).toHaveLength(57);
+    expect(frames).toHaveLength(61);
     for (const s of out.ui2d) {
       const img = png(s.atlas);
       for (const c of s.cells) expect(c.x + c.w <= img.width && c.y + c.h <= img.height, `${s.id}`).toBe(true);
@@ -315,7 +315,46 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     }
     const cursor = sheet('start_menu/cursor');
     expect(cursor.cells[0]!.w).toBeGreaterThanOrEqual(64);
+  });
 
+  it("imports the Underground's windows (their own fill and text colours) and its menu's icons", () => {
+    const sheet = (path: string) => out.ui2d.find((s) => s.id === `platinum:ui2d/${path}`)!;
+    for (const [path, nineSlice] of [['standard_underground', [8, 8, 8, 8]], ['message_box_underground', [16, 8, 24, 8]]] as const) {
+      const s = sheet(`windows/${path}`);
+      expect(s).toMatchObject({ nineSlice, textColors: [{ fg: '#ffffff', shadow: '#ad9cbd' }] });
+      const img = png(s.atlas);
+      expect([...img.rgba.subarray((8 * img.width + nineSlice[0]) * 4, (8 * img.width + nineSlice[0]) * 4 + 4)], path).toEqual([58, 41, 90, 255]);
+    }
+    for (const path of ['underground/menu_icons', 'underground/menu_icons_gray']) {
+      const icons = sheet(path);
+      expect(icons.animations!.length % 3, path).toBe(0);
+      const c = icons.cells[icons.animations![0]!.frames[0]!.cell]!;
+      expect(opaque(png(icons.atlas), c.x, c.y, c.w, c.h), path).toBeGreaterThan(40);
+    }
+    expect(sheet('underground/menu_cursor').cells[0]!.w).toBeGreaterThanOrEqual(64);
+  });
+
+  it("imports the signposts (board, text colours, pictures), the Town Map's route dot and its bar without the arrow", () => {
+    const sheet = (path: string) => out.ui2d.find((s) => s.id === `platinum:ui2d/${path}`)!;
+    const boards = { map: ['#decea5', [181, 148, 66]], arrow: ['#a5deb5', [74, 181, 99]], landmark: ['#cecece', [148, 156, 156]] } as const;
+    for (const [kind, [shadow, fill]] of Object.entries(boards)) {
+      const s = sheet(`signpost/${kind}`);
+      expect(s).toMatchObject({ nineSlice: [16, 8, 24, 8], textColors: [{ fg: '#ffffff', shadow }] });
+      const img = png(s.atlas);
+      expect([...img.rgba.subarray((8 * img.width + 16) * 4, (8 * img.width + 16) * 4 + 3)], kind).toEqual([...fill]);
+    }
+    for (const [path, count] of [['map_pictures', 19], ['arrow_pictures', 31]] as const) {
+      const s = sheet(`signpost/${path}`);
+      expect(s.cells, path).toHaveLength(count);
+      expect(s.cells.every((c) => c.w === 48 && c.h === 32)).toBe(true);
+    }
+    const dot = sheet('town_map/history_dot');
+    const c = dot.cells[0]!;
+    expect(opaque(png(dot.atlas), c.x, c.y, c.w, c.h)).toBeGreaterThan(4);
+    // The bar's rows without the arrow: one colour across each.
+    const bar = png(sheet('town_map/no_arrow').atlas);
+    expect([bar.width, bar.height]).toEqual([16, 24]);
+    for (let y = 0; y < 24; y++) expect(new Set(Array.from({ length: 16 }, (_, x) => [...bar.rgba.subarray((y * 16 + x) * 4, (y * 16 + x) * 4 + 3)].join())).size, `row ${y}`).toBe(1);
   });
 
   it('imports the curved list plates in the four depth palettes, with the caught mark', () => {
@@ -446,5 +485,17 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
     // The right button is the left one mirrored about the sprite's position (origin at its right edge).
     const right = sheet('box/compare_buttons').cells[3]!;
     expect([right.ox, right.oy]).toEqual([right.w, 56]);
+  });
+
+  it("imports Easy Chat: the page, the lists, a panel per kind of sentence, the cursors and the touch screen's buttons", () => {
+    const sheet = (path: string) => out.ui2d.find((s) => s.id === `platinum:ui2d/${path}`)!;
+    for (const name of ['page', 'page_open', 'touch']) expect(opaque(png(sheet(`easy_chat/${name}`).atlas), 0, 0, 256, 192), name).toBe(256 * 192);
+    for (const name of ['groups', 'letters']) expect(sheet(`easy_chat/${name}`).cells.map((c) => [c.w, c.h]), name).toEqual([[256, 128]]);
+    // A blank's middle, where the one-word picker's stands.
+    for (let i = 0; i < 6; i++) expect(opaque(png(sheet(`easy_chat/top_${i}`).atlas), 80, 16, 96, 16), `top_${i}`).toBe(96 * 16);
+    expect(sheet('easy_chat/cursors').animations!.length).toBeGreaterThanOrEqual(17);
+    expect(sheet('easy_chat/mode_button').cells.map((c) => [c.w, c.h])).toEqual([[88, 56], [88, 56]]);
+    expect(sheet('easy_chat/ink')).toMatchObject({ names: ['text', 'word', 'closed', 'button'] });
+    expect(sheet('easy_chat/ink').textColors).toHaveLength(4);
   });
 });

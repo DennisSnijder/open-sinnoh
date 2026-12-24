@@ -25,7 +25,7 @@ until app start-menu
 +1 tap slot:5
 +1 assert state party[5].form 1
 +0 assert state party[5].ability "platinum:ABILITY_SERENE_GRACE"
-+30 press a
++300 press a
 +1 release a
 +30 press b
 +1 release b

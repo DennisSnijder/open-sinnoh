@@ -189,6 +189,29 @@ describe('SoundSystem', () => {
     expect(sent.filter((c) => c.op === 'start').map((c) => (c as { handle: string }).handle)).toEqual(['cry', 'echo']);
   });
 
+  it('the Pokédex bends a cry as it plays: both handles, the rest of it longer the lower it is', () => {
+    const cries = new Map([[F('SPECIES_MOSSLET'), { id: F('SPECIES_MOSSLET'), sequence: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE'), frames: 192 }]]);
+    const { sound, sent } = system({ cries } as Partial<Registries>);
+    sound.playCry(F('SPECIES_MOSSLET'), 0, 'pokedex-chorus');
+    const whole = soundFramesToTicks(192);
+    ticks(sound, 10);
+    sent.length = 0;
+    sound.bendCry({ pitch: -1536, pan: 63, echo: 100 });
+    expect(sent).toEqual([
+      { op: 'pitch', handle: 'cry', pitch: -1536 },
+      { op: 'pan', handle: 'cry', pan: 63 },
+      { op: 'pitch', handle: 'echo', pitch: -1516 },
+      { op: 'volume', handle: 'echo', volume: 100, ticks: 0 },
+    ]);
+    // Two octaves down, a quarter of the speed: what was left takes four times as long.
+    ticks(sound, (whole - 10) * 4 - 1);
+    expect(sound.cryPlaying()).toBe(true);
+    sound.tick();
+    expect(sound.cryPlaying()).toBe(false);
+    sound.setOutputEffect({ kind: 'filter', size: 3 });
+    expect(sent.at(-1)).toEqual({ op: 'effect', effect: { kind: 'filter', size: 3 } });
+  });
+
   it('Hyper Voice and Growl play the cry backwards, cut at their length without a fade', () => {
     const cries = new Map([[F('SPECIES_MOSSLET'), { id: F('SPECIES_MOSSLET'), sequence: F('SEQ_SE_BLIP'), bank: F('BANK_CHIPTUNE'), frames: 192 }]]);
     const { sound, sent } = system({ cries } as Partial<Registries>);

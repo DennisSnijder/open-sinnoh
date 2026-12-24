@@ -1,4 +1,4 @@
-import { baseNs, engineSequence, soundFramesToTicks, type AudioHost, type AudioOutput, type CryMod, type Registries, type Sequence, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, soundFramesToTicks, type AudioHost, type AudioOutput, type CryMod, type OutputEffect, type Registries, type Sequence, type StubLog } from '@opensinnoh/contracts';
 import { bySource, dayPeriod, isNight, type Id } from '@opensinnoh/core';
 
 /**
@@ -56,6 +56,8 @@ interface Playing {
   paused: boolean;
   /** Game ticks it has played (not paused). */
   played: number;
+  /** A cry's pitch (1/64 semitones): its length goes by it. */
+  pitch: number;
 }
 
 export interface SoundOptions {
@@ -161,7 +163,7 @@ export class SoundSystem implements AudioHost {
   }
 
   private start(handle: string, seq: Id, frames: number | null, bank?: Id, reversed?: number): void {
-    this.handles.set(handle, { seq, player: this.playerOf(seq), left: frames === null ? null : soundFramesToTicks(frames), paused: false, played: 0 });
+    this.handles.set(handle, { seq, player: this.playerOf(seq), left: frames === null ? null : soundFramesToTicks(frames), paused: false, played: 0, pitch: 0 });
     this.send({ op: 'start', handle, seq, ...(bank ? { bank } : {}), ...(reversed ? { reversed } : {}) });
   }
 
@@ -555,6 +557,7 @@ export class SoundSystem implements AudioHost {
     }
     for (const handle of handles) {
       const pitch = handle === primary ? m.pitch : m.echo!;
+      this.handles.get(handle)!.pitch = pitch;
       if (pitch) this.send({ op: 'pitch', handle, pitch });
       if (pan && mod !== 'pokedex-chorus') this.send({ op: 'pan', handle, pan });
     }
@@ -577,6 +580,23 @@ export class SoundSystem implements AudioHost {
   /** The game ticks the cry handle has played, or null when no cry plays on it (the Pokédex cry page's waveform). */
   cryTicks(): number | null {
     return this.handles.get('cry')?.played ?? null;
+  }
+
+  bendCry(bend: { pitch: number; pan: number; echo: number }): void {
+    for (const [handle, detune] of [['cry', 0], ['echo', CRY_MODS['pokedex-chorus'].echo!]] as const) {
+      const h = this.handles.get(handle);
+      if (!h) continue;
+      const pitch = bend.pitch + detune;
+      // The rest of it takes as much longer as it plays slower.
+      h.left = Math.ceil(h.left! * Math.pow(2, (h.pitch - pitch) / 768));
+      h.pitch = pitch;
+      this.send({ op: 'pitch', handle, pitch });
+      this.send(handle === 'cry' ? { op: 'pan', handle, pan: bend.pan } : { op: 'volume', handle, volume: bend.echo, ticks: 0 });
+    }
+  }
+
+  setOutputEffect(effect: OutputEffect | null): void {
+    this.send({ op: 'effect', effect });
   }
 
   /** Sound_StopPokemonCries. */

@@ -110,9 +110,12 @@ const SHEETS: Record<string, string> = {
   'dex-scrolled': '.dex-list-sheet',
   'dex-entry-caught': '.dex-entry-sheet.page-info',
   'dex-cry': '.dex-entry-sheet.page-cry',
+  'dex-cry-machine': '.dex-entry-sheet.page-cry',
   'dex-area-unknown': '.dex-entry-sheet.page-area',
   'dex-size': '.dex-entry-sheet.page-size',
+  'dex-weight': '.dex-entry-sheet.page-size',
   'dex-forms': '.dex-entry-sheet.page-forms',
+  'dex-forms-next': '.dex-entry-sheet.page-forms',
   'dex-entry-seen': '.dex-entry-sheet.page-info',
   'dex-area': '.dex-entry-sheet.page-area',
   'dex-search': '.dex-search-sheet',
@@ -211,7 +214,22 @@ test('svc-dex: the list, entries, area map, height check and search drawn with R
         });
         expect(again, 'the waveform moves again').toBeGreaterThan(4);
       }
-      if (name === 'dex-forms') await expect.poll(async () => (await canvasPixels('.dex-pic canvas.dex-mon'))?.opaque ?? 0, { timeout: 10_000 }).toBeGreaterThan(300);
+      if (name === 'dex-cry-machine') {
+        const panel = page.locator('.dex-cry-panel');
+        await expect(panel).toHaveAttribute('data-ball', 'high');
+        await expect(panel).toHaveAttribute('data-dial', '-4');
+        await expect.poll(async () => (await canvasPixels('.dex-cry-panel canvas'))?.opaque ?? 0, { timeout: 10_000 }).toBeGreaterThan(30_000);
+        await expect(page.locator('[data-tap="cry:loop"]')).toHaveAttribute('aria-pressed', 'true');
+      }
+      // The two boxes with the form's front and back pictures, and the button to the next.
+      if (name === 'dex-forms' || name === 'dex-forms-next') {
+        await expect.poll(async () => (await canvasPixels('.dex-form-boxes canvas'))?.opaque ?? 0, { timeout: 10_000 }).toBeGreaterThan(20_000);
+        await expect(page.locator('.dex-form-next')).toBeVisible();
+      }
+      if (name === 'dex-weight') {
+        await expect.poll(async () => (await canvasPixels('.dex-scale canvas'))?.opaque ?? 0, { timeout: 10_000 }).toBeGreaterThan(1500);
+        await expect(page.locator('.dex-check.on')).toHaveAttribute('data-tap', 'check:1');
+      }
       if (name === 'dex-size') await expect.poll(async () => (await canvasPixels('.dex-map'))?.black ?? 0, { timeout: 10_000 }).toBeGreaterThan(800);
       await layoutChecks(min);
       await settle(page);
@@ -220,7 +238,7 @@ test('svc-dex: the list, entries, area map, height check and search drawn with R
   });
   expect(result.error).toBeUndefined();
   expect(result.ok).toBe(true);
-  expect(checks).toEqual(['dex-list', 'dex-scrolled', 'dex-entry-caught', 'dex-cry', 'dex-area-unknown', 'dex-size', 'dex-forms', 'dex-entry-seen', 'dex-area', 'dex-search', 'dex-results']);
+  expect(checks).toEqual(['dex-list', 'dex-scrolled', 'dex-entry-caught', 'dex-cry', 'dex-cry-machine', 'dex-area-unknown', 'dex-size', 'dex-weight', 'dex-forms', 'dex-forms-next', 'dex-entry-seen', 'dex-area', 'dex-search', 'dex-results']);
   expect(errors).toEqual([]);
 });
 

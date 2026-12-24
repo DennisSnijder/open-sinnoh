@@ -1,0 +1,376 @@
+from j4-kurt.replay
+# Johto J4 (docs/research/johto-expansion.md): Ilex Forest. The Apprentice's two Farfetch'd, chased and caught from behind,
+# and Cut for it; the tree cut down by Johto's Hive Badge, the shrine, and through to the gatehouse of Route 34, which
+# is the edge of what is open. Infernape knows Cut from here on.
+party 0 platinum:SPECIES_INFERNAPE 74 platinum:MOVE_FLAMETHROWER platinum:MOVE_CLOSE_COMBAT platinum:MOVE_CUT
++0 wild flee
+# Ilex Forest: through the gatehouse
++0 press down
+until position 4 9 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_AZALEA" 600
++0 release down
+until idle
++0 press down
+until position 399 462 600
++0 release down
+until idle
++0 press left
+until position 393 462 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_AZALEA_ILEX_FOREST_GATEHOUSE" 600
++0 release left
+until idle
++0 press left
+until position 2 7 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_ILEX_FOREST" 600
++0 release left
+until idle
+# the Apprentice, who lost his master's Farfetch'd
++0 press left
+until position 11 80 600
++0 release left
+until idle
++0 press up
+until position 11 66 600
++0 release up
+until idle
++0 press right
+until position 15 66 600
++0 release right
+until message 900
+advance text 1200
+battle auto 9000
+until idle 3000
+# the first Farfetch'd: a branch turns it round, then the loop of paths to come at it from behind
++0 press right
+until position 18 66 600
++0 release right
+until idle
++0 press down
+until position 18 68 600
++0 release down
+until idle
++0 press right
+until position 26 68 600
++0 release right
+until idle
++0 press up
+until position 26 67 600
++0 release up
+until message 900
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press up
+until position 26 65 600
++0 release up
+until idle
++0 press right
+until position 27 65 600
++0 release right
+until idle
++0 press up
+until position 27 64 600
++0 release up
+until idle
++0 press up
+until position 27 62 600
++0 release up
+until idle
++0 press right
+until position 32 62 600
++0 release right
+until idle
++0 press up
+until position 32 53 600
++0 release up
+until idle
++0 press up
+until position 32 52 600
++0 release up
+until idle
++0 press left
+until position 25 52 600
++0 release left
+until idle
++0 press down
+until position 25 53 600
++0 release down
+until idle
++0 press down
+until position 25 61 600
++0 release down
+until idle
++1 press a
++1 release a
+until message 300
+advance text 3000
+until idle 3000
++0 assert flag hgss:FLAG_FOUND_FIRST_FARFETCHD true
++0 assert position hgss:MAP_ILEX_FOREST 15 65
+# the second: chased along the clearing, turned by the far branch, taken from behind
++0 press right
+until position 18 65 600
++0 release right
+until idle
++0 press down
+until position 18 68 600
++0 release down
+until idle
++0 press right
+until position 26 68 600
++0 release right
+until idle
++0 press up
+until position 26 66 600
++0 release up
+until idle
++0 press right
+until position 36 66 600
++0 release right
+until idle
++0 press down
+until position 36 68 600
++0 release down
+until idle
++0 press right
+until position 45 68 600
++0 release right
+until idle
++0 press up
+until position 45 64 600
++0 release up
+until idle
++0 press left
+until position 41 64 600
++0 release left
+until idle
++0 press up
+until position 41 55 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 600
+until idle 3000
++0 press down
+until position 41 64 600
++0 release down
+until idle
++0 press right
+until position 49 64 600
++0 release right
+until idle
++0 press up
+until position 49 56 600
++0 release up
+until idle
++0 press right
+until position 52 56 600
++0 release right
+until idle
++0 press up
+until position 52 55 600
++0 release up
+until idle
++0 press up
+until position 52 54 600
++0 release up
+until idle 600
++0 press up
+until position 52 48 600
++0 release up
+until idle
++0 press right
+until position 53 48 600
++0 release right
+until idle
++0 press left
+until position 48 48 600
++0 release left
+until idle
++0 press down
+until position 48 50 600
++0 release down
+until idle
++0 press left
+until position 47 50 600
++0 release left
+until idle
++0 press down
+until position 47 54 600
++0 release down
+until idle
++0 press right
+until position 48 54 600
++0 release right
+until idle
++1 press a
++1 release a
+until message 300
+advance text 3000
+until idle 3000
++0 assert flag hgss:FLAG_FOUND_SECOND_FARFETCHD true
++0 assert flag hgss:FLAG_GOT_HM01 true
++0 assert position hgss:MAP_ILEX_FOREST 15 65
+# Cut, with Johto's Hive Badge: the tree is cut down
++0 press right
+until position 16 65 600
++0 release right
+until idle
++0 press up
+until position 16 63 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until yesno 900
++1 press a
++1 release a
+advance text 2000
+until idle 3000
+# past where it stood, to the shrine
++0 press up
+until position 16 60 600
++0 release up
+until idle
++0 press up
+until position 16 56 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 2000
+until idle 3000
+# through the forest: the tutor's tree, and the Kimono Girl who is lost
++0 press down
+until position 16 58 600
++0 release down
+until idle
++0 press left
+until position 11 58 600
++0 release left
+until idle
++0 press up
+until position 11 50 600
++0 release up
+until idle
++0 press up
+until position 11 44 600
++0 release up
+until idle
++0 press right
+until position 15 44 600
++0 release right
+until idle
++0 press up
+until position 15 41 600
++0 release up
+until idle
++0 press up
+until position 15 36 600
++0 release up
+until idle
++0 press right
+until position 24 36 600
++0 release right
+until idle
++0 press up
+until position 24 34 600
++0 release up
+until idle
++0 press up
+until position 24 31 600
++0 release up
+until idle
++0 press right
+until position 31 31 600
++0 release right
+until idle
++0 press right
+until position 39 31 600
++0 release right
+until idle
++0 press up
+until position 39 21 600
++0 release up
+until idle
++0 press right
+until position 40 21 600
++0 release right
+until idle
++0 press up
+until message 900
++0 release up
+advance text 3000
+until yesno 600
++1 press a
++1 release a
+advance text 3000
+until idle 3000
+# the way out: the Route 34 gatehouse, whose far door is the edge of J4
++0 press left
+until position 40 20 600
++0 release left
+until idle
++0 press up
+until position 40 18 600
++0 release up
+until idle
++0 press left
+until position 29 18 600
++0 release left
+until idle
++0 press left
+until position 28 18 600
++0 release left
+until idle
++0 press down
+until position 28 22 600
++0 release down
+until idle
++0 press left
+until position 26 22 600
++0 release left
+until idle
++0 press left
+until position 13 22 600
++0 release left
+until idle
++0 press up
+until position 13 19 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_ROUTE_34_ILEX_FOREST_GATEHOUSE" 600
++0 release up
+until idle
++0 press up
+until position 5 4 600
++0 release up
+until idle
++0 press up
+until message 300
++0 release up
+advance text 600
+until idle 600
++0 assert position hgss:MAP_ROUTE_34_ILEX_FOREST_GATEHOUSE 5 4

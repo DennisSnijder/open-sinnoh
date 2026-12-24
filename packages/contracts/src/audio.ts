@@ -221,7 +221,19 @@ export interface AudioHost {
   playCry(species: Id, form?: number, mod?: CryMod, pan?: number, volume?: number): void;
   /** Sound_IsPokemonCryPlaying. */
   cryPlaying(): boolean;
+  /** 0.73.0. Sound_StopPokemonCries. */
+  stopCries(): void;
+  /** 0.73.0. The playing cry bent (crysub.c): its pitch in 1/64 semitones (the echo's with it), its pan (−128..127) and its echo's volume (0–127). */
+  bendCry(bend: { pitch: number; pan: number; echo: number }): void;
+  /** 0.73.0. An effect over everything that sounds, until set again (null: none). */
+  setOutputEffect(effect: OutputEffect | null): void;
 }
+
+/**
+ * 0.73.0. The DS's sound capture effects: `reverb` (Sound_StartReverb: what sounded 64 ms ago again at `volume`, 0–127) and
+ * `filter` (Sound_StartFilter: the average of the last `size` samples at 22 kHz, 1–8).
+ */
+export type OutputEffect = { kind: 'reverb'; volume: number } | { kind: 'filter'; size: number };
 
 /**
  * One instruction to the synth. `handle` names an NNS sound handle (decomp SoundHandleType: 'field-bgm',
@@ -247,7 +259,9 @@ export type AudioCommand =
   | { op: 'pitch'; handle: string; pitch: number }
   /** NNS_SndPlayerSetTrackPan on every track: −128..127. */
   | { op: 'pan'; handle: string; pan: number }
-  /** Stop every handle now. */
+  /** 0.73.0. The effect over the whole output (null: none). */
+  | { op: 'effect'; effect: OutputEffect | null }
+  /** Stop every handle now, and the effect. */
   | { op: 'stop-all' };
 
 export interface AudioOutput {

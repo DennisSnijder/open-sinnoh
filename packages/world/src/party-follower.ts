@@ -129,6 +129,18 @@ export class PartyFollower {
     this.age = 0;
   }
 
+  /** A ride put the player and it down (Azalea Gym): it stands on x/z, its trail starts from the player's tile. */
+  place(x: number, z: number): void {
+    const hero = this.h.hero();
+    this.heroTile = [hero.x, hero.z];
+    this.trail = [];
+    if (!this.actor) return;
+    this.actor.x = x;
+    this.actor.z = z;
+    this.actor.motion = null;
+    this.actor.offset = [0, 0, 0];
+  }
+
   /** Once a tick, after the player's movement started and before motions advance. */
   update(): void {
     const hero = this.h.hero();

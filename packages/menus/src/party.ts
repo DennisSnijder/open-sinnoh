@@ -26,6 +26,7 @@ import { bySource, canShayminSky, contestEligible, detachCapsule, setCapsule, fr
 import { fanfareCue, menuSe, SE_POOF, seCue, type MenuContext } from './context.ts';
 import { cued, Dialog, type Page } from './dialog.ts';
 import { monSheet } from './mon-sheet.ts';
+import { SplBurst } from './spl-burst.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import type { MenuKey } from './strings.ts';
 import { bagScreen } from './bag.ts';
@@ -49,6 +50,24 @@ const SE_HEAL = 1516;
 const FRIENDSHIP_BERRY = new Set<ItemUsedMessage['key']>(['becameFriendly', 'maxFriendship', 'evsAtLowest']);
 /** Decomp SEQ_SE_DP_CUSTOM06: the party's refusal buzz. */
 const SE_CUSTOM06 = 1522;
+/**
+ * The two form changes the menu shows (decomp party_menu/form_change.c): the member of `pokelist_particle.narc` with its
+ * emitters, the sound (SEQ_SE_PL_W467109, SEQ_SE_PL_W363) and the frame the icon takes the new form at.
+ */
+const FORM_CHANGES: Record<string, { particles: number; emitters: number; sound: number; iconAt: number }> = {
+  SPECIES_GIRATINA: { particles: 0, emitters: 3, sound: 1363, iconAt: 65 },
+  SPECIES_SHAYMIN: { particles: 1, emitters: 2, sound: 1364, iconAt: 35 },
+};
+/** Where each slot's burst is, in the particles' units (sPartySlotParticlePositions), and a unit's px (docs/research/move-animations.md). */
+const FORM_CHANGE_AT: readonly (readonly [x: number, y: number])[] = [
+  [-4.0283203125, 2.9296875],
+  [1.220703125, 2.8076171875],
+  [-4.0283203125, 1.220703125],
+  [1.220703125, 0.8544921875],
+  [-4.0283203125, -0.732421875],
+  [1.220703125, -1.0986328125],
+];
+const PX_PER_UNIT = 24;
 
 export type PartyMode =
   | { kind: 'field' }
@@ -161,6 +180,8 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   let flow: { from: number; to: number; amount: number; phase: 'donate' | 'receive'; done: number } | null = null;
   /** An HP item's bar counting up from what the member had (PartyMenuCB_UpdateHPBar, a point per DS frame), then its message. */
   let healing: { slot: number; hp: number; then: () => Step } | null = null;
+  /** A form change's burst running: the icon shows the form `from` for `ticks` more; then its cry, then its message. */
+  let changing: { slot: number; from: number; burst: SplBurst; ticks: number; then: () => Step; cried?: true } | null = null;
   /** An evolution scene was pushed from here: when it pops, the party closes too (decomp: back to the bag). */
   let closeOnResume = false;
   /** What a screen that popped (the bag, the writing) leaves to do here. */
@@ -382,13 +403,35 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     });
   /**
    * A form change in the party menu (decomp PartyMenuFormChange_ChangeForm: the Griseous Orb after the give or take message, the Gracidea):
-   * its cry, "… changed form!", and the Pokédex records the form (Pokedex_Capture). The particle burst is not drawn.
+   * its particles over the icon, which shows the new form partway, then its cry, "… changed form!", and the Pokédex records
+   * the form (Pokedex_Capture).
    */
   const formChange = (slot: number, then: () => Step): Step => {
     const mon = party()[slot]!;
     markCaught(ctx.state, ctx.registries, mon);
-    ctx.host.sound?.playCry(mon.species, mon.form);
-    return say('partyChangedForm', [name(slot)], then);
+    const change = FORM_CHANGES[localName(mon.species)]!;
+    const burst = SplBurst.of(ctx, 'party', change.particles);
+    const at = FORM_CHANGE_AT[slot]!;
+    for (let i = 0; i < change.emitters; i++) burst.emit(i, ...at);
+    menuSe(ctx, change.sound);
+    // Both change between two forms.
+    changing = { slot, from: mon.form ^ 1, burst, ticks: change.iconAt, then };
+    return;
+  };
+  const stepFormChange = (): Step => {
+    const c = changing!;
+    if (c.cried) {
+      if (ctx.host.sound?.cryPlaying()) return;
+      changing = null;
+      return say('partyChangedForm', [name(c.slot)], c.then);
+    }
+    c.burst.tick();
+    if (c.ticks) c.ticks--;
+    else if (!c.burst.active) {
+      const mon = party()[c.slot]!;
+      ctx.host.sound?.playCry(mon.species, mon.form);
+      c.cried = true;
+    }
   };
   const give = (slot: number, item: Id, after: () => Step = () => undefined): Step => {
     const mon = party()[slot]!;
@@ -712,6 +755,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     tick() {
       dialog.tick();
       if (flow) stepTransfer();
+      if (changing) return stepFormChange();
       if (healing) {
         const to = party()[healing.slot]!.hp;
         healing.hp = Math.min(to, healing.hp + 2);
@@ -739,7 +783,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
         // The MAILBOX's two picks look as the bag's GIVE.
         mode: mode.kind === 'paper' || mode.kind === 'mailbox' ? 'give' : mode.kind,
         title: t.t('startPokemon'),
-        slots: Array.from({ length: 6 }, (_, i) => (party()[i] ? { ...slotView(ctx, party()[i]!), ...(healing?.slot === i ? { hp: healing.hp } : {}) } : null)),
+        slots: Array.from({ length: 6 }, (_, i) => (party()[i] ? { ...slotView(ctx, party()[i]!), ...(healing?.slot === i ? { hp: healing.hp } : {}), ...(changing?.slot === i && changing.ticks ? { form: changing.from } : {}) } : null)),
         prompt: menu ? menu.title : prompt(),
         cancel: t.t('partyCancel'),
         cursor: cursor === cancelStop() ? (ordering ? 7 : 6) : ordering && cursor === confirmStop() ? 6 : cursor,
@@ -747,6 +791,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
         // The DS marks the donor with the switch cursor while the target is picked.
         moving: transfer ? transfer.from : moving,
         notes: notes(),
+        ...(changing && !changing.cried ? { burst: { slot: changing.slot, x: 128 + FORM_CHANGE_AT[changing.slot]![0] * PX_PER_UNIT, y: 96 - FORM_CHANGE_AT[changing.slot]![1] * PX_PER_UNIT, particles: changing.burst.particles } } : {}),
         menu: menuView,
         message: dialog.message() ?? (stats && { text: stats.message, waiting: false }),
         yesNo: dialog.yesNo(),
@@ -763,7 +808,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       return done();
     },
     input(i: Input): Step {
-      if (flow || healing) return;
+      if (flow || healing || changing) return;
       if (dialog.active) return dialog.input(i);
       if (stats) {
         const go = 'tap' in i ? i.tap === 'next' || i.tap === 'back' || i.tap.startsWith('menu:') : i.button === 'a' || i.button === 'b';

@@ -246,6 +246,7 @@ const zone = obj({
   encounters: opt(ref('encounters')),
   battleBackground: opt(ref('battleBackgrounds')),
   blackOut: opt(obj({ spawn: int(1), x: int(0), z: int(0), label })),
+  sinnohHms: opt(arr(obj({ x: int(0), z: int(0), width: int(1), length: int(1) }))),
   firstArrival: opt(ref('flags')),
   mapScripts: obj({
     onLoad: opt(label),
@@ -533,6 +534,7 @@ const pokedexMap = obj({
   dungeons: arr(obj({ x: int(0), y: int(0), coronet: bool })),
   hidden: arr(obj({ var: ref('vars'), value: int(), overlay: ref('ui2d'), dungeons: arr(int(0)) })),
 });
+const townMapDescription = obj({ text: ref('texts'), flag: opt(ref('flags')) });
 const townMap = obj({
   screen: ref('ui2d'),
   cursor: ref('ui2d'),
@@ -541,7 +543,17 @@ const townMap = obj({
   matrix: ref('matrices'),
   everywhere: ref('zones'),
   names: arr(obj({ x: int(0, 29), z: int(0, 29), zone: ref('zones') })),
-  cells: arr(obj({ x: int(0, 29), z: int(0, 29), hidden: int(0, 15) })),
+  cells: arr(obj({
+    x: int(0, 29),
+    z: int(0, 29),
+    hidden: int(0, 15),
+    sign: union(obj({ kind: lit('map', 'arrow'), picture: int(0) }), obj({ kind: lit('landmark') })),
+    area: opt(townMapDescription),
+    landmark: opt(townMapDescription),
+  })),
+  signs: obj({ map: ref('ui2d'), arrow: ref('ui2d'), landmark: ref('ui2d'), pictures: obj({ map: ref('ui2d'), arrow: ref('ui2d') }) }),
+  dot: ref('ui2d'),
+  noArrow: obj({ patch: ref('ui2d'), x: int(0, 255), y: int(0, 191) }),
   hidden: arr(obj({ var: ref('vars'), value: int(), patch: ref('ui2d'), x: int(0, 255), y: int(0, 191) })),
   flyToWhere: ref('texts'),
   locations: arr(obj({ zone: ref('zones'), flag: ref('flags'), shape: int(0, 6), palette: int(0, 1), sprite: tuple(int(0), int(0)), cell: opt(tuple(int(0, 29), int(0, 29))), spawn: int(1) })),
@@ -1338,7 +1350,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   }),
   battleAnimations: obj({ id, move: opt(ref('moves')), common: opt(str(/^[a-z0-9_]+$/)), sourceIndex: int(0), code: arr(int(-0x80000000, 0x7fffffff)) }),
   particleSystems: obj(
-    { id, sourceIndex: int(0), archive: opt(lit('ball', 'frontier', 'cut-in')), textures: ref('ui2d'), textureParams: arr(int(0)), emitters: arr(particleEmitter) },
+    { id, sourceIndex: int(0), archive: opt(lit('ball', 'frontier', 'cut-in', 'egg', 'party')), textures: ref('ui2d'), textureParams: arr(int(0)), emitters: arr(particleEmitter) },
     (v) => {
       const n = (v.textureParams as unknown[]).length;
       const bad = (v.emitters as { texture: number; texAnim?: { textures: number[] }; child?: { texture: number } }[]).find((e) => e.texture >= n || e.child?.texture !== undefined && e.child.texture >= n || e.texAnim?.textures.some((t) => t >= n));
@@ -1385,6 +1397,9 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     trainerApproach: opt(label),
     starterBalls: opt(obj({ prop: ref('props'), positions: arr(vec3) })),
     playerSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
+    apricorns: opt(obj({ types: arr(obj({ item: ref('items'), ball: ref('items'), bearing: ref('sprites'), fruit: ref('sprites') })), trees: arr(int(0, 6)), tree: ref('sprites') })),
+    rockSmash: opt(obj({ odds: dict(ref('zones'), obj({ odds: int(1, 100), type: int(0, 2) })), items: arr(arr(ref('items'))) })),
+    headbuttTutor: opt(arr(ref('species'))),
   }),
   // 0.64.0: an expansion's level bands (johto-expansion.md decision 5).
   levelRules: obj(
@@ -1401,7 +1416,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   ),
   // 0.68.0: an expansion's page of the trainer card's badge case (the badge case shows eight).
   badgeCases: obj(
-    { id, title: str(), badges: arr(obj({ badge: str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/), name: str() })) },
+    { id, title: str(), badges: arr(obj({ badge: str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/), name: str() })), art: opt(ref('ui2d')) },
     (v) => ((v.badges as unknown[]).length === 8 ? undefined : 'badges needs the eight of the page'),
   ),
   aiScripts: obj(

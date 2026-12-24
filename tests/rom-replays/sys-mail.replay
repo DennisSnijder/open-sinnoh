@@ -31,7 +31,7 @@ until app easy-chat 60
 +0 screenshot mail-sentence
 +1 tap slot:0
 +1 assert state app.mode "groups"
-+1 tap group:4
++1 tap group:6
 +1 screenshot mail-words
 +1 tap word:0
 +1 assert text platinum:pl_msg_00000437_00006 0

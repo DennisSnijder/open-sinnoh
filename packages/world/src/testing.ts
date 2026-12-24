@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'vitest';
 import { DEFAULT_CLOCK, emptyDaycare, loadPacks, readPackFolder, type Button, type ClockTime, type Id } from '@opensinnoh/core';
-import { newPoketchState, newRoamerState, REGISTRIES, setupPokemon, type BattleSetup, type Facing, type GameState, type InputFrame, type MapEntry, type Registries, type ScriptRunner, type ScriptStart, type ScriptView, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
+import { newMapHistory, newPoketchState, newRoamerState, REGISTRIES, setupPokemon, type BattleSetup, type Facing, type GameState, type InputFrame, type MapEntry, type Registries, type ScriptRunner, type ScriptStart, type ScriptView, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
 import type { Pokemon } from '@opensinnoh/core';
 import { createWorld, type OpenSinnohWorld, type WorldDeps } from './world.ts';
 
@@ -64,7 +64,7 @@ export class FakeRunner implements ScriptRunner {
 
 export function newState(zone = 'ROOM', x = 14, z = 16, facing: Facing = 'up'): GameState {
   return {
-    schemaVersion: 26,
+    schemaVersion: 27,
     packs: [],
     names: { player: 'Ari', rival: 'Bo' },
     gender: 'male',
@@ -102,6 +102,7 @@ export function newState(zone = 'ROOM', x = 14, z = 16, facing: Facing = 'up'): 
     wallpapersUnlocked: 0,
     repel: 0,
     poisonSteps: 0,
+    mapHistory: newMapHistory(),
     records: { score: 0, hallOfFame: null, timesLinked: 0, linkBattleWins: 0, linkBattleLosses: 0, linkTrades: 0, counts: {} },
     berryPatches: [],
     poffins: [],

@@ -5,8 +5,8 @@
  */
 import type { Bag, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
 import type { AudioHost } from './audio.ts';
-import type { PokemonEntranceView } from './battle.ts';
-import type { AssetRef } from './records.ts';
+import type { AnimParticle, PokemonEntranceView } from './battle.ts';
+import type { AssetRef, TownMap } from './records.ts';
 import type { StubLog } from './runtime.ts';
 import type { Registries } from './runtime.ts';
 import type { GameState } from './state.ts';
@@ -230,8 +230,8 @@ export type AppRequest =
   | { app: 'journal' }
   /** 0.37.0. A diploma (decomp ScrCmd_ShowDiplomaSinnoh / ShowDiplomaNationalDex → applications/diploma.c). */
   | { app: 'diploma'; national: boolean }
-  /** 0.37.0. The Town Map to look at (decomp ScrCmd_OpenRegionMap → TOWN_MAP_MODE_WALL_MAP): no flying; B closes. */
-  | { app: 'town-map' }
+  /** 0.37.0. The Town Map to look at, no flying; B closes. 0.73.0: `wall`, a map on a wall (decomp ScrCmd_OpenRegionMap → TOWN_MAP_MODE_WALL_MAP), else the item. */
+  | { app: 'town-map'; wall?: true }
   /**
    * 0.27.19. The Hall of Fame (docs/research/hall-of-fame-credits.md §3): `record` is the Champion's induction
    * (decomp HallOfFameManager, opened by `clear_game` over the live party), `pc` the PC's viewer of the saved
@@ -729,6 +729,8 @@ export interface PartyView {
   moving: number | null;
   /** Per slot, a line in place of the HP (teach mode: ABLE / UNABLE / LEARNED). */
   notes: (string | null)[];
+  /** 0.73.0. A form change's particles over member `slot`'s icon, whose centre is (`x`, `y`) among them. */
+  burst?: { slot: number; x: number; y: number; particles: AnimParticle[] };
   /** The context window, the item submenu or the move list of a PP item. */
   menu: AppMenu | null;
   message: AppMessage | null;
@@ -1068,9 +1070,10 @@ export interface TrainerCardView {
   polish?: number[];
   /**
    * 0.68.0. An expansion's page of the badge case (`badgeCases`), once the player has one of its badges; `open` shows it
-   * in place of `badges`, which stay the base game's. Taps: `case` turns the page (left and right too).
+   * in place of `badges`, which stay the base game's. Taps: `case` turns the page (left and right too). 0.73.0 `art`: the
+   * badges' sheet, a cell per slot.
    */
-  extra?: { title: string; open: boolean; badges: { name: string; got: boolean }[] };
+  extra?: { title: string; open: boolean; badges: { name: string; got: boolean }[]; art?: Id };
   /** Decomp TrainerCase_CalculateTrainerCardLevel (the stars and the card colour): 0–5. */
   stars: number;
   /** 0.20.0. The Pokédex is obtained: without it the DS card has its own colour (trainer_card_normal_no_dex) and no Pokédex row. */
@@ -1147,8 +1150,8 @@ export type PokedexPageId = 'info' | 'area' | 'cry' | 'size' | 'forms';
 /**
  * One entry (decomp ov21_021E29DC.c and the page files). Caught species show everything; seen-only
  * ones show the name, number and picture with "?" placeholders, as on the DS. Taps: `page:<i>` (of `pages`), `prev`,
- * `next` (the previous or next seen species of the list), `time:<0-2>`, `form:<i>`, `cry` (0.72.0: the cry page's cry
- * again), `back`.
+ * `next` (the previous or next seen species of the list), `time:<0-2>`, `form:<i>`, `back`; the cry
+ * page's are `DexCryView`'s.
  */
 export interface PokedexEntryView {
   app: 'pokedex';
@@ -1187,16 +1190,56 @@ export interface PokedexEntryView {
     /** "Area Unknown", or null when something is shown. */
     unknown: string | null;
   } | null;
-  /** The height check (decomp pokedex_height_check.c): both silhouettes scaled (256 = 1.0) and placed (y in DS px). */
+  /**
+   * The size page's two checks, height (decomp pokedex_height_check.c: both silhouettes scaled, 256 = 1.0, and placed, y
+   * in DS px) and, 0.73.0, weight (ov21_021E737C.c). `checks` are the two's names, `check` the one shown: taps
+   * `check:<0|1>`, A the other. `weigh`: the scale from the check's first tick (`GameState.tick` `since`), a frame a
+   * tick, held on its last.
+   */
   size: {
-    title: string;
-    pokemon: { name: string; height: string; scale: number; y: number };
-    trainer: { name: string; height: string; gender: 'male' | 'female'; scale: number; y: number };
+    checks: [string, string];
+    check: 0 | 1;
+    pokemon: { name: string; height: string; weight: string; scale: number; y: number };
+    trainer: { name: string; height: string; weight: string; gender: 'male' | 'female'; scale: number; y: number };
+    weightLabel: string;
+    weigh: { since: number; frames: DexScaleFrame[] } | null;
   } | null;
-  /** The forms page: the forms and genders to show (decomp formmain.c), the selected one. */
-  forms: { prompt: string; list: { form: number; female: boolean; label: string }[]; cursor: number } | null;
-  /** The cry page's title. */
-  cry: string | null;
+  /**
+   * The forms page: the forms and genders to show (decomp formmain.c), the selected one. 0.73.0: `form:next` steps on
+   * and around (the DS's button), `form:<i>` picks. `slide`: the pictures of `from` leave to `dir`'s side as the
+   * selected one's come in, from `GameState.tick` `since`.
+   */
+  forms: { prompt: string; list: { form: number; female: boolean; label: string }[]; cursor: number; slide: { from: number; dir: 1 | -1; since: number } | null } | null;
+  /** The cry page's machine (0.73.0); null on the other pages, and in a game whose Pokédex has none (HeartGold). */
+  cry: DexCryView | null;
+}
+
+/** What the pad's cursor stands on: PLAY, LOOP, the switch, the dial's two sides, the ball's upper half left and right, its lower half. */
+export type DexCryControl = 'play' | 'loop' | 'mode' | 'reverb' | 'filter' | 'left' | 'right' | 'low';
+
+/**
+ * 0.73.0. The cry page's machine (decomp crysub.c). Taps: `cry` and `cry:play` (the cry again; while it loops, off or on),
+ * `cry:loop`, `cry:mode` (the switch), `cry:dial:<-8..8>`, `cry:ball:<x>:<high|low>` as a finger holds and moves on the ball
+ * and `cry:ball:up` as it leaves.
+ */
+export interface DexCryView {
+  playing: boolean;
+  loop: boolean;
+  /** What the ball's upper half does from left to right, and its name on the machine: more echo, or the side it comes from. */
+  mode: 'chorus' | 'pan';
+  label: string;
+  /** −8 (the most reverb) to 8 (the strongest filter). */
+  dial: number;
+  /** Where the ball is held: DS px from its middle (−72..72), and whether on its lower half (two octaves down). */
+  ball: { x: number; low: boolean } | null;
+  cursor: DexCryControl;
+}
+
+/** One tick of the weight check: the beam's angle (radians, clockwise) and what stands at its ends, DS px (`tray`: the end itself, the tray 24 px under it). */
+export interface DexScaleFrame {
+  angle: number;
+  trainer: { x: number; y: number; tray: [number, number] };
+  pokemon: { x: number; y: number; tray: [number, number] };
 }
 
 /**
@@ -1367,22 +1410,26 @@ export interface StorageCompareSide {
 }
 
 /**
- * 0.30.0. The Easy Chat word picker (decomp applications/easy_chat, group mode). `mode` `slots`: the cursor on a blank
- * (`cursor` its index); `groups`: the group list (`cursor` into `groups`, the last is CANCEL); `words`: the open group's
- * words in two columns (`cursor` into `words`, `top` the first row shown of `rows`). Taps: `slot:<i>`, `group:<i>`,
- * `word:<i>`, `up`, `down`, `next`, `yes`, `no`, `back`.
- * 0.69.0: `sentence` (a line of Mail): the blanks sit in a sentence, whose lines are texts and blank indexes; `cursor`
- * past the last blank is CONFIRM. Taps: also `sentence:prev`, `sentence:next`, `confirm`.
+ * 0.30.0. The Easy Chat word picker (decomp applications/easy_chat). `mode` `slots`: the cursor on a blank (`cursor` its
+ * index) or, `buttons.cursor`, on CONFIRM or CANCEL; `groups`: the groups or letters (`cursor` into `groups`, the last is
+ * CANCEL); `words`: the open one's words in two columns (`cursor` into `words`, `top` the first row shown of `rows`).
+ * Taps: `slot:<i>`, `confirm`, `cancel`, `group:<i>`, `word:<i>`, `up`, `down`, `next`, `yes`, `no`, `back`.
+ * 0.69.0: `sentence` (a line of Mail): the blanks sit in a sentence, whose lines are texts and blank indexes. A sentence
+ * without blanks has the cursor itself. Taps: also `sentence:prev`, `sentence:next`.
+ * 0.73.0: `by`, words by group or by first letter (taps `by:group`, `by:letter`, labels `modes`), `buttons`, the groups'
+ * `empty` (no words: closed) and the sentence's `kind` (its place in `EASY_CHAT_SENTENCE_BANKS`: its colour).
  */
 export interface EasyChatView {
   app: 'easy-chat';
   prompt: string;
   slots: string[];
-  sentence?: { lines: (string | number)[][]; confirm: string };
+  sentence?: { lines: (string | number)[][]; kind: number };
+  buttons: { labels: [string, string]; cursor: 0 | 1 | null };
   mode: 'slots' | 'groups' | 'words';
   cursor: number;
-  groups: string[];
-  group: string | null;
+  by: 'group' | 'letter';
+  modes: [string, string];
+  groups: { label: string; empty: boolean }[];
   words: string[];
   top: number;
   rows: number;
@@ -1537,11 +1584,11 @@ export interface DiplomaView {
 
 /**
  * 0.29.0. The Town Map in fly mode (decomp applications/town_map, TOWN_MAP_MODE_FLY), stepped once per tick: one
- * 256×192 DS screen. Back to front: `TownMap.screen`, the patches of the found hidden locations (`hidden`, indexes
- * into `TownMap.hidden`), the fly location blocks (`TownMap.blocks[palette - 5]`, cell `shape`, at x, y), the player
+ * 256×192 DS screen (0.73.0: with `details` beside or below it). Back to front: `TownMap.screen`, the patches of the found hidden locations (`hidden`, indexes
+ * into `TownMap.hidden`), the fly location blocks (`TownMap.blocks[palette - 5]`, cell `shape`, at x, y), the `dot`, the player
  * icon and the cursor (its animation at twice the speed, from `tick`), each at (7·cell x + 25, 7·cell z − 34); then
  * the name window's text in the system font: `prompt` ("Fly to where?") at (24, 174) and the hovered cell's `name`
- * at (146, 174). `fade` (0 shown … 16 black) is the circle wipe as the map opens and closes. Taps: `town:<i>` (a
+ * at (146, 174); 0.73.0: outside the fly mode the name alone, centred on x 128 without the arrow (`TownMap.noArrow`). `fade` (0 shown … 16 black) is the circle wipe as the map opens and closes. Taps: `town:<i>` (a
  * block of `TownMap.locations` index i) moves the cursor there and flies if it is unlocked, `back`.
  */
 export interface TownMapView {
@@ -1555,8 +1602,18 @@ export interface TownMapView {
   player: { x: number; y: number; gender: 'male' | 'female' };
   cursor: { x: number; y: number };
   tick: number;
+  /** 0.73.0 (decomp TOWN_MAP_MODE_*): choosing where to fly, the item in the bag, or a map on a wall (no `details`, no `dot`). */
+  mode: 'fly' | 'item' | 'wall';
   prompt: string;
   name: string | null;
+  /**
+   * 0.73.0. The DS's bottom screen: what the place under the cursor is, its signpost with its name (`TownMap.signs`) and the
+   * descriptions that show. It changes once the d-pad is let go and goes while a held one carries the cursor on; null where
+   * the map names nothing.
+   */
+  details: { sign: TownMap['cells'][number]['sign']; name: string; area: string | null; landmark: string | null } | null;
+  /** 0.73.0. One cell of the player's recent route (`GameState.mapHistory`), the oldest first, each for 26 frames in turn. */
+  dot: { x: number; y: number } | null;
   fade: number;
 }
 
@@ -1565,7 +1622,8 @@ export interface TownMapView {
  * per tick: the ROM background (`ui2d/egg_hatch/background`), the egg (`ui2d/egg_hatch/egg` cell `frame`,
  * centred at (128, 120) plus its shake offset, scaled while it bulges), the black bars (`ui2d/egg_hatch/bar`,
  * at y `bars.top` (rest −16) and `bars.bottom` (rest 144) as they slide off; null once gone), the scene's fade to white (`white`
- * 0–16, the decomp palette fade), then the Pokémon's front picture. The message box and YES/NO are the
+ * 0–16, the decomp palette fade), then the Pokémon's front picture. 0.73.0 `particles`: the egg's shards and sparkles
+ * (Manaphy's has no egg sprite, only its own), over the white and under the bars. The message box and YES/NO are the
  * DS's. Taps: `next` (a waiting message), `yes`, `no`.
  */
 export interface HatchView {
@@ -1575,6 +1633,7 @@ export interface HatchView {
   /** The egg sprite, or null once it burst. */
   egg: { frame: number; x: number; y: number; scaleX: number; scaleY: number } | null;
   bars: { top: number; bottom: number } | null;
+  particles: AnimParticle[];
   white: number;
   /** The Pokémon's picture is shown (from the burst on, under `white`). */
   showMon: boolean;
@@ -1749,20 +1808,67 @@ export interface MoveReminderView {
 }
 
 /**
- * 0.29.0. The trade scene (decomp cutscenes/trade_sequence): one deterministic timeline of `phase`s, `tick` 30 Hz
- * ticks into the current one (`ticks` long): `send` (the sent Pokémon on the time-of-day field, the message, into
- * its ball), `tube` (the ball rises), `wormhole` (the two Pokémon pass each other; 0.72.0 `received.mirrored`: this one's
- * picture is mirrored there), `arrive` (the other ball comes down), `reveal` (it opens on the received Pokémon) and `receive` (the messages). `message` is the box's text while one shows; it waits on A
- * (`waiting`). Taps: `next`.
+ * 0.29.0. The trade scene (decomp cutscenes/trade_sequence), on one 256×192 DS screen: which of its `phase`s runs, for
+ * `tick` 30 Hz ticks so far, and what stands where. `send` (the sent Pokémon goes into its ball), `tube` (the ball goes
+ * into the light over the DS), `flyby` (it crosses the sky), `wormhole` (the two Pokémon pass each other; 0.72.0
+ * `received.mirrored`: this one's picture is mirrored there), `arrive` (the other ball comes out of the sky), `reveal`
+ * (it rides the light into the DS) and `receive` (it opens). 0.73.0: the rest of the picture, from `mon` on; `ticks` is gone.
  */
 export interface TradeView {
   app: 'trade';
   background: 'day' | 'evening' | 'night';
-  phase: 'send' | 'tube' | 'wormhole' | 'arrive' | 'reveal' | 'receive';
+  phase: 'send' | 'tube' | 'flyby' | 'wormhole' | 'arrive' | 'reveal' | 'receive';
   tick: number;
-  ticks: number;
   /** 0.71.0 `entrance`: the picture moves (with its cry); absent at rest. */
   sent: { species: Id; form: number; shiny: boolean; female: boolean; ball: Id; entrance?: PokemonEntranceView };
   received: { species: Id; form: number; shiny: boolean; female: boolean; mirrored: boolean; ball: Id; entrance?: PokemonEntranceView };
+  /** The Pokémon standing on the disc, and whether the disc shows. */
+  mon: 'sent' | 'received' | null;
+  disc: boolean;
+  /** The two Pokémon's heights in the wormhole. */
+  pass: { sent: number; received: number } | null;
+  ball: TradeBallView | null;
+  /** The Pokémon and the ball this far toward white, 0–16. */
+  white: number;
+  /** A cell of the `trade/ball` sheet at a place: the ball's light, or a sparkle. */
+  light: { cell: number; x: number; y: number } | null;
+  ds: TradeDsView | null;
+  /**
+   * How far the view has gone up from the DS's lower screen (0) to its upper one (1), in the phases that play over both
+   * (`tube`, `flyby`, `arrive`).
+   */
+  rise: number;
+  /** A fade over everything but the message box, 0–16. */
+  fade: { color: 'white' | 'black'; level: number } | null;
   message: AppMessage | null;
+}
+
+/** 0.73.0. The trade scene's 3D ball (model `MODEL_TRADE_BALL`), in the model's units, and the camera that sees it. */
+export interface TradeBallView {
+  position: [number, number, number];
+  /** Radians, about z, then y, then x. */
+  rotation: [number, number, number];
+  scale: number;
+  /** 0–1. */
+  alpha: number;
+  camera: { position: [number, number, number]; target: [number, number, number]; /** Half the vertical field of view, degrees. */ halfFov: number; ortho: boolean };
+  /** Its centre and radius on the 256×192 screen (a pack without the model draws a disc there). */
+  screen: { x: number; y: number; r: number };
+  /** It is on the DS's upper screen (`TradeView.rise`). */
+  upper: boolean;
+}
+
+/** 0.73.0. The DS picture and the beam of light over it (`trade/tube_<time>`: cell 0 `send`, 1 `receive`, 1024 px tall). */
+export interface TradeDsView {
+  map: 'send' | 'receive';
+  /** Picture px a screen px, about x 128 and `centre`. */
+  scale: number;
+  centre: number;
+  /** The picture's row at the screen's top; in `tube`, on the upper screen, 256 less. Rows wrap. */
+  y: number;
+  /** The rings of light that show (`trade/rings` cells), under the picture, `ringsY` rows down. */
+  lit: number[];
+  ringsY: number;
+  /** The light's streaks (`trade/beams`, cell 0 and, 56 px under it, cell 1), on the upper screen in `tube`. */
+  beams: { x: number; y: number }[];
 }

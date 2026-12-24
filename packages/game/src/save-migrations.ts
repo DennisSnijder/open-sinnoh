@@ -1,5 +1,5 @@
 /** Saves of older versions: what each held, and the step from each to the next. */
-import { pokeBallOf, DRESS_UP_PHOTOS, newTvState, CONTEST_TYPES, newFashionCase, newSealCase, BOX_SIZE, DEFAULT_DEVICE_OPTIONS, DEFAULT_WALLPAPERS, markSeen, newPoketchState, newRoamerState, PLAY_HOURS_MAX, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type ObjectState, type PoketchState, type Registries } from '@opensinnoh/contracts';
+import { pokeBallOf, DRESS_UP_PHOTOS, newTvState, CONTEST_TYPES, newFashionCase, newMapHistory, newSealCase, BOX_SIZE, DEFAULT_DEVICE_OPTIONS, DEFAULT_WALLPAPERS, markSeen, newPoketchState, newRoamerState, PLAY_HOURS_MAX, seenFormOf, setupPidIvs, trainerIdFor, type GameState, type ObjectState, type PoketchState, type Registries } from '@opensinnoh/contracts';
 import { addItem, createPokemon, zeroCondition, DEFAULT_CLOCK, Dex, emptyBag, emptyDaycare, type Id, type Pokemon, type UndergroundState } from '@opensinnoh/core';
 import { newBerryPatches } from '@opensinnoh/services';
 import { SaveError } from './save-errors.ts';
@@ -30,8 +30,10 @@ type PokemonV10 = Omit<Pokemon, 'markings' | 'ribbons'>;
 type PokemonV18 = Omit<Pokemon, 'condition'>;
 /** v20 (the contest photos): the Underground without laid traps, a base or their records. */
 type UndergroundV20 = Omit<UndergroundState, 'placedTraps' | 'base' | 'records'> & { records: Omit<UndergroundState['records'], 'trapsTriggered' | 'baseMoves'> };
+/** v26 (field poison): no recent route. */
+type StateV26 = Omit<GameState, 'schemaVersion' | 'mapHistory'> & { schemaVersion: 26 };
 /** v25 (mail): no poison steps. */
-type StateV25 = Omit<GameState, 'schemaVersion' | 'poisonSteps'> & { schemaVersion: 25 };
+type StateV25 = Omit<StateV26, 'schemaVersion' | 'poisonSteps'> & { schemaVersion: 25 };
 /** v24 (the tough words): no mailbox. */
 type StateV24 = Omit<StateV25, 'schemaVersion' | 'mailbox'> & { schemaVersion: 24 };
 /** v23 (the TV, the gallery): no unlocked tough words. */
@@ -341,8 +343,13 @@ export function migrateStateV24(v24: StateV24): StateV25 {
 }
 
 /** v25 → v26 (field poison): the steps count from 0, as at a new game. */
-export function migrateStateV25(v25: StateV25): GameState {
+export function migrateStateV25(v25: StateV25): StateV26 {
   return { ...v25, schemaVersion: 26, poisonSteps: 0 };
+}
+
+/** v26 → v27 (the Town Map's recent route): it starts empty, as at a new game. */
+export function migrateStateV26(v26: StateV26): GameState {
+  return { ...v26, schemaVersion: 27, mapHistory: newMapHistory() };
 }
 
 /** A validated state of an older version, taken up to this build's one step at a time. */
@@ -373,6 +380,7 @@ export function migrateState(version: number, state: unknown, registries: Regist
   const v23 = v22 ? migrateStateV22(v22) : version === 23 ? (state as StateV23) : null;
   const v24 = v23 ? migrateStateV23(v23) : version === 24 ? (state as StateV24) : null;
   const v25 = v24 ? migrateStateV24(v24) : version === 25 ? (state as StateV25) : null;
-  if (!v25) throw new Error(`no migration from save version ${version}`);
-  return migrateStateV25(v25);
+  const v26 = v25 ? migrateStateV25(v25) : version === 26 ? (state as StateV26) : null;
+  if (!v26) throw new Error(`no migration from save version ${version}`);
+  return migrateStateV26(v26);
 }

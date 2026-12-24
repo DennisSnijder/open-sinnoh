@@ -75,6 +75,9 @@ test('sys-fly: the Town Map, a tap on a town, the cut-in and the landing', async
             stage: { x: stage.x, y: stage.y, w: stage.width, h: stage.height },
             towns: [...document.querySelectorAll<HTMLElement>('.town-map-town')].map((e) => e.dataset.tap),
             text: document.querySelector('.town-map-prompt')?.textContent ?? '',
+            panel: (({ x, y, right, bottom, width }) => ({ x, y, right, bottom, width }))(document.querySelector('.town-map-panel')!.getBoundingClientRect()),
+            sign: document.querySelector('.town-map-sign .sr-only')?.textContent ?? '',
+            about: document.querySelectorAll('.town-map-about').length,
             view: { w: innerWidth, h: innerHeight },
             dpr: devicePixelRatio,
           };
@@ -85,6 +88,14 @@ test('sys-fly: the Town Map, a tap on a town, the cut-in and the landing', async
         expect(s.stage.h).toBeCloseTo(192 * k, 1);
         expect(s.stage.x + s.stage.w).toBeLessThanOrEqual(s.view.w + 0.5);
         if (project === 'phone') expect(s.stage.w / s.view.w).toBeGreaterThan(0.85);
+        // The place's signpost and descriptions: beside the map on a desktop, below it on a phone, inside the view.
+        expect(s.sign).toBe('Oreburgh City');
+        expect(s.about).toBe(2);
+        expect(s.panel.width).toBeGreaterThan(200);
+        if (project === 'phone') expect(s.panel.y).toBeCloseTo(s.stage.y + s.stage.h, 1);
+        else expect(s.panel.x).toBeCloseTo(s.stage.x + s.stage.w, 1);
+        expect(s.panel.right).toBeLessThanOrEqual(s.view.w + 0.5);
+        expect(s.panel.bottom).toBeLessThanOrEqual(s.view.h + 0.5);
         // Twinleaf, Sandgem, Jubilife and Oreburgh were visited.
         expect(s.towns.sort()).toEqual(['town:0', 'town:1', 'town:7', 'town:9']);
         expect(s.text.length).toBeGreaterThan(0);

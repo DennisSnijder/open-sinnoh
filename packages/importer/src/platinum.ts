@@ -22,7 +22,7 @@ import { resolveUnscriptedClones } from './object-clones.ts';
 import { importShips } from './ships.ts';
 import { importTitle } from './title/index.ts';
 import { importCreditsRide } from './credits.ts';
-import { accessoryPictures, BACKGROUNDS, importMailArt, importScratchOffArt, importSlotArt, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAIL_PATH, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
+import { accessoryPictures, BACKGROUNDS, importMailArt, importScratchOffArt, importSlotArt, importTradeBall, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAIL_PATH, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
 import { HIDDEN_LOCATIONS, importPokedex } from './pokedex.ts';
 import { matrixVariants } from './matrix-variants.ts';
 import { flyDestinations, readTownMap } from './town-map.ts';
@@ -1385,7 +1385,8 @@ export async function importPlatinum(
   const undergroundModels: Model[] = [];
   const slotSheets = new Sheets();
   const starter = importChooseStarter(fs, starterSheets);
-  for (const [path, bytes] of [...starter.assets, ...starterSheets.assets]) assets.set(path, bytes);
+  const tradeBall = importTradeBall(fs);
+  for (const [path, bytes] of [...starter.assets, ...starterSheets.assets, ...tradeBall.assets]) assets.set(path, bytes);
   // The Battle Frontier (frontier.ts): its scenes' scripts join the IR; the tables, art and exchange marts.
   const frontierSheets = new Sheets();
   const frontier = importFrontier(fs, names, frontierRom, { bankId: (b) => textBanks[b]!.id, bankIndex, sequences: sound.sequences, sheets: frontierSheets });
@@ -1453,12 +1454,12 @@ export async function importPlatinum(
       if (i < 0) throw new ImportError(`names: no zone ${name}`);
       return names.zone(i);
     };
-    newGame.townMap = readTownMap(fs, { flyLocations: await table('flyLocations'), flyUnlockFlags: await table('flyUnlockFlags'), spawns }, art.townMapPatches, {
+    newGame.townMap = readTownMap(fs, { flyLocations: await table('flyLocations'), flyUnlockFlags: await table('flyUnlockFlags'), spawns }, art.townMap, {
       zone: (h) => names.zone(h),
       zoneByName,
       firstArrival: (n) => names.flag(firstArrivalBase + n),
       matrix: names.matrix(0),
-      flyToWhere: names.text(bankIndex('TEXT_BANK_TOWN_MAP'), 0),
+      text: (n) => names.text(bankIndex('TEXT_BANK_TOWN_MAP'), n),
       hiddenVar: (name) => {
         const h = HIDDEN_LOCATIONS.find((x) => x.var === name);
         if (!h) throw new ImportError(`no hidden location ${name}`);
@@ -1974,7 +1975,7 @@ export async function importPlatinum(
     tileBehaviors,
     props,
     cameras: cameraRecords,
-    models: [...converted.records.models, ...title.models, ...creditsRide.models, ...ships.models, ...spear.models, ...starter.models, ...gymEffects.records.models, ...dwArt.models, ...undergroundModels],
+    models: [...converted.records.models, ...title.models, ...creditsRide.models, ...ships.models, ...spear.models, ...starter.models, tradeBall.model, ...gymEffects.records.models, ...dwArt.models, ...undergroundModels],
     textureAnimations: [...converted.records.textureAnimations, ...gymEffects.records.textureAnimations, ...dwArt.textureAnimations],
     sprites,
     followers,

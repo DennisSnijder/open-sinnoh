@@ -27,7 +27,7 @@ until app start-menu
 +30 press a
 +1 release a
 +0 assert state pokedex.forms.platinum:SPECIES_GIRATINA[1].form 1
-+90 press a
++400 press a
 +1 release a
 +30 press b
 +1 release b
@@ -51,7 +51,7 @@ until app start-menu
 +0 assert state bag.items[item="platinum:ITEM_GRISEOUS_ORB"].count 1
 +30 press a
 +1 release a
-+30 press b
++400 press b
 +1 release b
 +30 press b
 +1 release b

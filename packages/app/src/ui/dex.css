@@ -1,6 +1,6 @@
 /*
  * The Pokédex on its DS screens (dex.ts): 256×192 boards at the UI unit (--unit per DS px), every part at its DS
- * rect. The list plates move on the model's curve; only the forms use native scrolling. Stand-ins without the zukan art.
+ * rect. The list plates move on the model's curve; Stand-ins without the zukan art.
  */
 .ui-layer[data-mode] .dex-board { --dex-ink: #2f4a3a; --dex-plate: #fbf8e4; --dex-plate-edge: #c9c39a; }
 .dex-css-screen { background: #cfeccc; }
@@ -55,9 +55,16 @@ button.dex-pic { pointer-events: auto; }
 .dex-time { display: flex; align-items: center; gap: calc(var(--unit) * 3); padding: 0 calc(var(--unit) * 3); background: var(--dex-plate); box-shadow: inset 0 0 0 var(--unit) var(--dex-plate-edge); }
 .dex-time.on { background: #fff; }
 .dex-size-who { display: grid; place-items: center; align-content: center; }
-.ui-layer[data-mode] .dex-board .dex-forms { overflow-y: auto; scrollbar-width: none; display: grid; align-content: start; }
-.dex-form { height: calc(var(--unit) * 16); display: flex; align-items: center; padding-left: calc(var(--unit) * 10); }
+.dex-stage-canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.dex-checks { display: grid; grid-template-columns: 1fr 1fr; }
+.dex-check, .dex-form-next { justify-content: center; }
 .dex-cry { pointer-events: none; }
+.dex-cry-panel > canvas { position: absolute; inset: 0; }
+.ui-layer[data-mode] .dex-cry-panel > .dex-cry-button { padding: 0; border: 0; background: none; box-shadow: none; }
+.dex-cry-button.round, .dex-cry-ball, .dex-cry-dial { border-radius: 50%; }
+.dex-cry-ball, .dex-cry-dial { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.dex-cry-button:focus-visible { outline: calc(var(--unit) * 1) solid #263d35; }
+.dex-cry-cursor { pointer-events: none; outline: calc(var(--unit) * 1) dashed var(--cursor); outline-offset: calc(var(--unit) * -1); }
 .dex-cry-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 
 /* --- Search ---------------------------------------------------------------------------------- */

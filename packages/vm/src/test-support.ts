@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUTTONS, DEFAULT_CLOCK, emptyDaycare, loadPacks, nsOf, readPackFolder, type Button, type ClockTime, type Id, type Numbered, type Pokemon } from '@opensinnoh/core';
-import { newPoketchState, newRoamerState, REGISTRIES, SHARED_NUMBERS, setupPokemon, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
+import { newMapHistory, newPoketchState, newRoamerState, REGISTRIES, SHARED_NUMBERS, setupPokemon, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
 import type { AudioHost, BattleLogEntry, BattleRequest, BattleResult, Facing, FieldHost, GameState, InputFrame, Labels, PlayerPosition, Registries, ScriptRunner, StubLog } from '@opensinnoh/contracts';
 import { createScriptRunner } from './runner.ts';
 import { TEXT_SPEED } from '@opensinnoh/text';
@@ -47,7 +47,7 @@ export function testMon(registries: Registries, species: string, level: number, 
 
 export function newState(): GameState {
   return {
-    schemaVersion: 26,
+    schemaVersion: 27,
     packs: [],
     names: { player: 'Ari', rival: 'Bo' },
     gender: 'male',
@@ -85,6 +85,7 @@ export function newState(): GameState {
     wallpapersUnlocked: 0,
     repel: 0,
     poisonSteps: 0,
+    mapHistory: newMapHistory(),
     records: { score: 0, hallOfFame: null, timesLinked: 0, linkBattleWins: 0, linkBattleLosses: 0, linkTrades: 0, counts: {} },
     berryPatches: [],
     poffins: [],
@@ -233,6 +234,12 @@ export class FakeField implements FieldHost {
     this.buttonLeft = this.buttonTicks;
   }
   pastoriaGymButtonDone = () => this.buttonLeft === 0;
+  rideAzaleaGymSpinarak = this.log('rideAzaleaGymSpinarak');
+  flipAzaleaGymSwitch = this.log('flipAzaleaGymSwitch');
+  azaleaGymDone = () => true;
+  shakeApricornTree = this.log('shakeApricornTree');
+  apricornTreeDone = () => true;
+  smashedRock = () => null;
   shakes: number[] = [];
   shakeCamera(x: number): void {
     this.shakes.push(x);
@@ -434,6 +441,12 @@ export class FakeAudio implements AudioHost {
   cryPlaying() {
     return this.left.cry > 0;
   }
+  stopCries() {
+    this.played.push('stop cries');
+    this.left.cry = 0;
+  }
+  bendCry() {}
+  setOutputEffect() {}
 }
 
 /** Runs a VM against a fake field, one game tick at a time. */

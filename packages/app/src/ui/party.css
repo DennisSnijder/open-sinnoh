@@ -18,6 +18,7 @@
 .party-screen .party-slot.is-cursor::before, .party-screen .party-cancel.is-cursor::before { display: none; }
 .party-name, .party-level > *, .party-note, .party-hp > * { display: flex; align-items: flex-start; }
 .party-hp-now { justify-content: flex-end; }
+.party-burst { image-rendering: pixelated; pointer-events: none; }
 .party-icon { display: grid; place-items: center; pointer-events: none; }
 .party-icon .mon-icon-box { width: calc(var(--unit) * 32); height: calc(var(--unit) * 32); }
 .party-icon .mon-icon-sprite { width: calc(var(--unit) * 32); height: calc(var(--unit) * 32); background-size: calc(var(--unit) * 32) calc(var(--unit) * 64); }

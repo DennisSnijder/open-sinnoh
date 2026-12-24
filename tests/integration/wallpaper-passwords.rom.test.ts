@@ -25,6 +25,8 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the wallpaper passwords (OPENS
     const replay = await runReplay(gameDriver(game), 'warp platinum:MAP_HEADER_JUBILIFE_TV_3F 10 14 down\nuntil idle 600\n', { registries, seed: 1, name: 'passwords', repeat: false });
     expect(replay.error).toBeUndefined();
     const { state } = game;
+    // The passwords' moves are words once the game was completed.
+    state.records.hallOfFame = '2026-01-01';
     const step = (b?: Button, tap?: string) => {
       game.step({ held: b ? [b] : [], pressed: b ? [b] : [], touch: null, ...(tap ? { tap } : {}) });
       game.step({ held: [], pressed: [], touch: null });

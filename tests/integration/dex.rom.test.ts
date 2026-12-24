@@ -50,14 +50,22 @@ const beats = (registries: Registries): Record<string, (v: PokedexListView | Pok
   },
   // The cry page (the app draws its waveform and meter from the cry; headless there is no sound).
   'dex-cry': (v) => expect(v).toMatchObject({ screen: 'entry', page: 'cry', species: P('PIPLUP') }),
+  'dex-cry-machine': (v) => expect((v as PokedexEntryView).cry).toMatchObject({ mode: 'pan', label: dex('pan'), dial: -4, loop: true, ball: { x: 40, low: false } }),
   'dex-area-unknown': (v) => expect((v as PokedexEntryView).area).toMatchObject({ unknown: dex('areaunknown'), cells: [], dungeons: [] }),
   'dex-size': (v) => expect((v as PokedexEntryView).size).toMatchObject({ pokemon: { height: record(piplup.heightText) }, trainer: { gender: 'male', height: dex('lucasheight') } }),
+  // Piplup, 5.2 kg, against Lucas, 38 kg: the beam tips the whole way to his side, and nothing is thrown.
+  'dex-weight': (v) => {
+    const s = (v as PokedexEntryView).size!;
+    expect(s).toMatchObject({ check: 1, checks: [dex('heightcheck_topscreen'), dex('weightcheck_topscreen')], pokemon: { weight: record(piplup.weightText) }, trainer: { weight: dex('lucasweight') } });
+    expect(s.weigh!.frames.at(-1)!.angle).toBeCloseTo((0xaaa / 65536) * 2 * Math.PI);
+  },
   // GameState v9 seen forms: Piplup seen as a female, then a male; the forms page lists both, first seen first.
   'dex-forms': (v) =>
     expect((v as PokedexEntryView).forms!.list).toEqual([
       { form: 0, female: true, label: dex('female') },
       { form: 0, female: false, label: dex('male') },
     ]),
+  'dex-forms-next': (v) => expect((v as PokedexEntryView).forms).toMatchObject({ cursor: 1, slide: { from: 0, dir: 1 } }),
   'dex-entry-seen': (v) => {
     expect(v).toMatchObject({ screen: 'entry', species: P('STARLY'), caught: false, category: record(unknown.category), types: [], description: '', footprint: null });
     expect((v as PokedexEntryView).pages.find((p) => p.id === 'size')!.enabled).toBe(false);

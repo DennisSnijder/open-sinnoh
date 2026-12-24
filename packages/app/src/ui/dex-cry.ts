@@ -11,20 +11,27 @@
  * The played count is Sound_GetNumberOfPlayedCrySamples: the cry player's sequence ticks (NNS_SndPlayerGetTick)
  * × 32 at the plain cry's pitch, 0 from the wave's loop length on. The ticks come from a silent copy of the
  * synth playing the cry for as many game ticks as the game's cry has played.
+ *
+ * Under or beside it stands the machine that bends the cry (dex-cry-panel.ts). Its state is drawn in place (`moveCry`): the
+ * page is not made again as the cry starts, stops and bends.
  */
 import { GAME_TICK_CYCLES, readWaveArchive, recordsSource, SOUND_FRAME_CYCLES, SoundEngine, WAVE_PCM8, type Wave } from '@opensinnoh/audio';
-import type { Ui2dSheet } from '@opensinnoh/contracts';
+import type { DexCryView, PokedexView, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import type { DrawContext } from './apps.ts';
 import { at } from './board.ts';
 import { el } from './core.ts';
+import { CryPanel } from './dex-cry-panel.ts';
 
 const W = 256;
 const H = 192;
 /** The waveform: centre row, half height, columns drawn (and scrolled) a frame. */
 const WAVE = { y: 151, half: 32, step: 4 };
-/** Played samples per sequence tick at pitch 0 (the Pokédex plays the plain cry). */
+/** Played samples per sequence tick at pitch 0, and two octaves down (the machine's lower half of the ball), with its pitch in 1/64 semitones. */
 const SAMPLES_PER_TICK = 32;
+const LOW = { samples: 8, pitch: -1536 };
+/** The wheel's turn a played sample (65536 a turn). */
+const WHEEL_STEP = 16 / 65536;
 /** The meter: column x, segment y (bottom) and step, columns, segments, the peak's hold (frames). */
 const BARS = { x: 112, dx: 16, y: 96, dy: -8, columns: 9, segments: 9, hold: 16 };
 /** sound.c WAVEFORM_SAMPLE_WINDOW and sCrossingsToAmplitudeMapping. */
@@ -45,8 +52,22 @@ interface CryWave {
   loopLength: number;
 }
 
-export class CryPage {
+/** The page on screen, whose machine moves in place. */
+let shown: CryPage | null = null;
+
+/** The view without the machine's state, for the layer's "has it changed": `moveCry` shows that. */
+export const cryDrawn = (v: PokedexView): PokedexView => (v.screen === 'entry' && v.cry ? { ...v, cry: null } : v);
+
+export const cryPageOf = (d: DrawContext, species: Id, cry: DexCryView | null): CryPage => (shown = new CryPage(d, species, cry));
+
+export function moveCry(v: PokedexView): void {
+  if (v.screen === 'entry' && v.cry) shown?.set(v.cry);
+}
+
+class CryPage {
   readonly el: HTMLElement;
+  /** The machine; null in a game without one. */
+  readonly panel: CryPanel | null;
   private readonly canvas = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D;
   /** The BG window's columns (x in the window): null clear, else the drawn run [top, height]. */
@@ -57,8 +78,9 @@ export class CryPage {
   private lastPlayed = 0;
   private readonly columns: Column[] = Array.from({ length: BARS.columns }, () => ({ segments: Array.from({ length: BARS.segments }, () => ({ visible: false, life: 0 })), peak: { visible: false, level: 0, hold: 0 } }));
   private wave: CryWave | null = null;
-  private synth: { engine: SoundEngine; frames: number; ticks: number } | null = null;
+  private synth: { engine: SoundEngine; frames: number; ticks: number; sequence: number; samples: number } | null = null;
   private lastTick: number | null = null;
+  private wheel = 0;
   private colour = '#000';
   private bars: { img: HTMLImageElement; seg: Ui2dSheet['cells'][number]; peak: Ui2dSheet['cells'][number] } | null = null;
   private failed: Error | null = null;
@@ -66,7 +88,9 @@ export class CryPage {
   constructor(
     private readonly d: DrawContext,
     private readonly species: Id,
+    private cry: DexCryView | null,
   ) {
+    this.panel = cry && new CryPanel(d, cry);
     const k = Math.max(1, Math.round(d.unit * (devicePixelRatio || 1)));
     this.canvas.width = W * k;
     this.canvas.height = H * k;
@@ -74,10 +98,12 @@ export class CryPage {
     this.canvas.setAttribute('aria-hidden', 'true');
     this.g = this.canvas.getContext('2d')!;
     this.g.scale(k, k);
-    this.el = at(el('div', 'dex-cry', this.canvas), 0, 0, W, H);
+    // The waveform and the meter stand on the ROM's screen; without its art there is the machine alone.
+    const art = !!d.art.sheet('pokedex/cry_screen');
+    this.el = at(el('div', 'dex-cry', ...(art ? [this.canvas] : [])), 0, 0, W, H);
     // ov21_021E4ABC: the flat line across the window.
     this.flat(0, W);
-    void this.load().catch((e: unknown) => {
+    if (art) void this.load().catch((e: unknown) => {
       this.failed = e instanceof Error ? e : new Error(String(e));
     });
     const loop = () => {
@@ -119,7 +145,7 @@ export class CryPage {
     );
     // The raw bytes as the DS reads them (signed samples seen as u8).
     this.wave = { bytes: Uint8Array.from(wave.samples, (s) => (s >> 8) & 0xff), loopLength: wave.length / 4 };
-    this.synth = { engine, frames: 0, ticks: -1 };
+    this.synth = { engine, frames: 0, ticks: -1, sequence: 0, samples: 0 };
     this.colour = (await this.d.art.edgeColors('pokedex/cry_wave')).top;
     const sheet = this.d.art.sheet('pokedex/cry_bar');
     if (sheet) {
@@ -128,13 +154,21 @@ export class CryPage {
     }
   }
 
+  set(cry: DexCryView): void {
+    this.cry = cry;
+    this.panel?.set(cry);
+  }
+
   /** Runs the DS frames the game ticked since the last call, then draws. */
   private update(): void {
     const { tick, cryTicks } = this.d.sound!();
     const steps = this.lastTick === null ? 1 : Math.min(MAX_STEPS, tick - this.lastTick);
     this.lastTick = tick;
     if (steps <= 0) return;
+    const before = this.lastPlayed;
     const played = this.played(cryTicks);
+    if (played > before) this.wheel = (this.wheel + (played - before) * WHEEL_STEP) % 1;
+    this.panel?.draw(tick, this.wheel, cryTicks);
     for (let i = 0; i < steps; i++) this.frame(i === steps - 1 ? played : this.lastPlayed, cryTicks !== null);
     this.draw();
   }
@@ -147,12 +181,16 @@ export class CryPage {
       // A new cry: the synth starts it again.
       const cry = this.d.registries.cries.get(this.species)!;
       s.engine.start('cry', cry.sequence, cry.bank);
-      s.frames = 0;
+      s.frames = s.sequence = s.samples = 0;
     }
     s.ticks = cryTicks;
+    const low = !!this.cry?.ball?.low;
+    s.engine.setPitch('cry', low ? LOW.pitch : 0);
     for (const target = Math.floor(cryTicks * FRAMES_PER_TICK); s.frames < target; s.frames++) s.engine.frame();
-    const samples = s.engine.ticks('cry') * SAMPLES_PER_TICK;
-    return samples >= this.wave.loopLength ? 0 : samples;
+    const sequence = s.engine.ticks('cry');
+    s.samples += Math.max(0, sequence - s.sequence) * (low ? LOW.samples : SAMPLES_PER_TICK);
+    s.sequence = sequence;
+    return s.samples >= this.wave.loopLength ? 0 : s.samples;
   }
 
   /** One DS frame: the waveform's scroll and new columns, the meter. */

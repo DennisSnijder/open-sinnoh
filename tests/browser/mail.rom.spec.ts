@@ -53,6 +53,12 @@ test('sys-mail in the app', async ({ page }, info) => {
       expect((await app<EasyChatView>(page)).sentence).not.toEqual(first);
       await touch(page, '.easy-chat-screen [data-tap="sentence:prev"]', mobile);
       expect((await app<EasyChatView>(page)).sentence).toEqual(first);
+      // The touch screen's buttons: ABC MODE and back.
+      await expect(page.locator('.easy-chat-screen')).not.toHaveClass(/plain/);
+      await touch(page, '.easy-chat-screen [data-tap="by:letter"]', mobile);
+      expect(await app<EasyChatView>(page)).toMatchObject({ by: 'letter', mode: 'slots' });
+      await touch(page, '.easy-chat-screen [data-tap="by:group"]', mobile);
+      expect(await app<EasyChatView>(page)).toMatchObject({ by: 'group', mode: 'slots' });
     },
     async 'mail-words'() {},
     async 'mail-written'() {},

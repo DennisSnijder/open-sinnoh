@@ -42,6 +42,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mail (OPENSINNOH_NDS_ROM)', ()
     old.state.schemaVersion = 24;
     delete old.state.mailbox;
     delete old.state.poisonSteps;
+    delete old.state.mapHistory;
     game.load(old);
     expect(game.state).toMatchObject({ schemaVersion: SAVE_SCHEMA_VERSION, mailbox: [], party: [{ heldItem: letter }] });
     expect(game.state.party[0]!.mail).toBeUndefined();

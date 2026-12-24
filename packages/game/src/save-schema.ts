@@ -1,5 +1,5 @@
 /** What a save is, field by field: this build's schema and those of every older version, each built on the one before. */
-import { ACCESSORIES, MAIL, DRESS_UP_PHOTOS, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, MONEY_MAX, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, type GameState, type MysteryGiftState, WONDER_CARD_SLOTS } from '@opensinnoh/contracts';
+import { ACCESSORIES, MAIL, DRESS_UP_PHOTOS, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, MAP_HISTORY_LENGTH, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, MONEY_MAX, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, type GameState, type MysteryGiftState, WONDER_CARD_SLOTS } from '@opensinnoh/contracts';
 import { CONDITIONS, MAX_CONDITION, DAYCARE_SLOTS, HONEY_SLATHER_MINUTES, HONEY_TREES, isDate, PARTY_SIZE, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS, type Id, type UndergroundState } from '@opensinnoh/core';
 import { BADGE_POLISH } from '@opensinnoh/services';
 import { arr, bool, dict, id, int, json, lit, nullable, num, obj, ref, str, opt, tagged, tuple, union, type Schema } from './schema.ts';
@@ -330,6 +330,8 @@ const mapFeaturesSchema: Schema = nullable(
     'great-marsh': obj({ kind: lit('great-marsh'), tram: int(0, 2) }),
     // 0.37.0 (decomp VillaPersistedData, a dummy int); in the v21 schema, older saves hold none.
     villa: obj({ kind: lit('villa') }),
+    // 0.73.0 (HeartGold's Azalea Gym); in the v26 schema, older saves hold none.
+    'azalea-gym': obj({ kind: lit('azalea-gym'), spinarak: tuple(int(0, 11), int(0, 11), int(0, 11), int(0, 11)), switches: int(0, 3) }),
     // 0.27.18 (decomp DistWorldPersistedData); same schema v15: older saves hold none.
     'distortion-world': obj({
       kind: lit('distortion-world'),
@@ -394,7 +396,7 @@ const stateV17Fields: Record<string, Schema> = {
 export const GAME_STATE_V17_SCHEMA: Schema = obj(stateV17Fields, stateV7Check);
 
 /** The state version this build writes (older ones are migrated on load). */
-export const SAVE_SCHEMA_VERSION = 26;
+export const SAVE_SCHEMA_VERSION = 27;
 
 /** Decomp BerryPatch (0.29.0): an empty patch has no berry, stage none and no yield. */
 const berryPatchSchema: Schema = obj(
@@ -805,6 +807,8 @@ const stateV24Fields: Record<string, Schema> = {
   // 0.60.0, same schema v24: HeartGold's Pokégear (NUM_PHONE_CONTACTS 75).
   // 0.70.0, same schema: the flute played last.
   flute: opt(lit('black', 'white')),
+  // 0.73.0, same schema v26: HeartGold's Apricorns (the box's 99 of each type; 128 trees at most).
+  apricorns: opt(obj({ box: tuple(...Array.from({ length: 7 }, () => int(0, 99))), picked: arr(int(0, 127)), kurt: nullable(obj({ type: int(0, 6), count: int(1, 99) })) })),
   pokegear: opt(obj({ cards: int(0, 3), contacts: arr(int(0, 74)) }, (v) => (new Set(v.contacts as number[]).size !== (v.contacts as number[]).length ? 'a phone contact is registered twice' : undefined))),
 };
 /** Saves of the tough words (v24; decomp unlockedToughWordBits, a u32) before mail. Only read to migrate. */
@@ -815,8 +819,14 @@ const stateV25Check = (v: Record<string, unknown>) => stateV23Check(v) ?? ((v.ma
 /** Saves of the PC's mailbox (v25; and the mail Pokémon hold) before the poison's steps. Only read to migrate. */
 export const GAME_STATE_V25_SCHEMA: Schema = obj({ ...stateV25Fields, schemaVersion: lit(25) }, stateV25Check);
 
-/** v26: the poison's step count. */
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV25Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), poisonSteps: int(0, POISON_STEPS - 1), badgePolish: opt(dict(id, int(0, BADGE_POLISH.max))) }, stateV25Check);
+const stateV26Fields: Record<string, Schema> = { ...stateV25Fields, poisonSteps: int(0, POISON_STEPS - 1), badgePolish: opt(dict(id, int(0, BADGE_POLISH.max))) };
+/** Saves of the poison's step count (v26) before the Town Map's recent route. Only read to migrate. */
+export const GAME_STATE_V26_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(26) }, stateV25Check);
+
+/** v27: the recent route. A cell is a u8 pair on the DS. */
+const mapCell = obj({ x: int(0, 255), z: int(0, 255) });
+const mapHistory: Schema = obj({ cells: arr(mapCell), current: mapCell }, (v) => ((v.cells as unknown[]).length > MAP_HISTORY_LENGTH ? `mapHistory.cells holds at most ${MAP_HISTORY_LENGTH} cells` : undefined));
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory }, stateV25Check);
 
 const envelope = (state: Schema): Schema =>
   obj({
@@ -853,4 +863,5 @@ export const OLD_SAVE_SCHEMAS: Record<number, Schema> = {
   23: envelope(GAME_STATE_V23_SCHEMA),
   24: envelope(GAME_STATE_V24_SCHEMA),
   25: envelope(GAME_STATE_V25_SCHEMA),
+  26: envelope(GAME_STATE_V26_SCHEMA),
 };

@@ -641,8 +641,7 @@ export interface GalleryPhotoView {
 
 /**
  * 0.35.0. The contest app (`run_contest_application`): the rounds of the competition one after the other, then the
- * results (official contests). `results`: the four entrants in entry order with their points per round and in total,
- * and the placements once announced. Taps: `next` (the message box).
+ * results (official contests; a practice ends after its round). Taps: `next` (the message box).
  */
 export interface ContestView {
   app: 'contest';
@@ -653,12 +652,42 @@ export interface ContestView {
   message: AppMessage | null;
   yesNo: AppYesNo | null;
 }
+
+/**
+ * 0.73.0. The final results (decomp overlay017 ContestFinalScoring_*: ov17_0224F4D4.c, ov17_02250744.c, ov17_02251D6C.c;
+ * packages/menus contest/results.ts), in DS px of its main screen.
+ * - `scene`: the `hall` with the four Pokémon while the MC opens, then the `board` with a row per entry;
+ * - `tick`: ticks since the results began (the hall's turning lights, the board's Pokémon icons);
+ * - `fade`: over everything, 0-16; `flash`: a camera in the hall, 0-4 of 16 toward white;
+ * - `headings`: the rounds' names (VISUAL, DANCE, ACTING) and the total's, for screen readers;
+ * - `rows` in entry order (No. 1 … No. 4): `bars` holds one piece per round announced so far, `length` px grown of its
+ *   `full`; `points` per round once its bars have grown (normalised, decomp unk_39A), `total` with the `place` (0 first)
+ *   its marker shows; both null before;
+ * - `band`: px the winner's band has opened above and below the screen's middle (0-48);
+ * - `winner`: its row and the x of its picture's centre as it comes in; `confetti`: each piece's kind and centre.
+ */
 export interface ContestResultsView {
-  /** The round headings (VISUAL, DANCE, ACTING) and the total's. */
+  scene: 'hall' | 'board';
+  tick: number;
+  fade: { color: 'black' | 'white'; level: number } | null;
+  flash: number;
   headings: string[];
-  /**
-   * Entry order (No. 1 … No. 4).
-   * `points` per round (normalised, decomp unk_39A), null until announced; `total` and `place` null until the winner is.
-   */
-  rows: { entry: number; trainer: string; mon: string; points: (number | null)[]; total: number | null; place: number | null; player: boolean }[];
+  rows: ContestResultsRow[];
+  band: number;
+  winner: { row: number; x: number } | null;
+  confetti: { kind: number; x: number; y: number }[];
+}
+export interface ContestResultsRow {
+  entry: number;
+  trainer: string;
+  mon: string;
+  species: Id;
+  form: number;
+  shiny: boolean;
+  female: boolean;
+  player: boolean;
+  bars: { length: number; full: number }[];
+  points: (number | null)[];
+  total: number | null;
+  place: number | null;
 }

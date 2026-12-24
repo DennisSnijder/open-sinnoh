@@ -779,6 +779,26 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   The Pokédex never moves its pictures, and the battle's own summary has none on the DS, so both stand still. The summary
   redraws its canvas in place: a page rebuilt each frame would drop a press. On a phone the Modern summary scrolls only the
   Pokémon's facts when the room is short, so no scrolling box cuts or counts the picture's room to move.
+- **The trade is simulated headless and one screen follows the ball** (menus `trade-scene.ts`, app `trade.ts`): the DS plays
+  its tube and its two skies over both screens. Ours shows one, and moves from the lower to the upper as the ball does
+  (`rise`), so no picture is cut. The skies' two pictures do not meet, the hinge is between them on the DS: the upper one goes on
+  mirrored under it as it fades. The ball is the ROM's model, drawn with three.js at the DS's 256×192. The tube is no model: it is
+  the DS picture on an affine background, with rings that are added to it and streaks of light.
+- **The menus' scenes run the DS's own particles** (menus `spl-burst.ts`, app `particles.ts`): the Egg's shards and
+  sparkles, Manaphy's light and the party's form changes are the ROM's emitters in the battle's particle system, simulated
+  headless, as the next crack and the changed picture wait for them. The party's burst is drawn over the member's own icon,
+  wherever the layout has put it.
+- **What moves on a Pokédex page moves by the game's tick, not by the view**: the weight check's scale comes as all its
+  frames at once (menus `dex-scale.ts`) and the forms as a slide with its first tick; the app's canvas (`dex-stage.ts`) plays them.
+  The view changes only when the player does something, so the page's buttons are not made again thirty times a second.
+- **The cry page is one board with its machine on it** (menus `dex-cry.ts`, app `dex-cry-panel.ts`): beside the page where the
+  window is wide, under it on a phone, in both drawings. The machine's state is drawn in place, never by making the page
+  again, so a finger keeps the ball it holds. A small Modern window leaves off the picture and the meter over the
+  waveform instead of drawing the machine at half its size. Reverb and filter are over the whole output, as on the DS.
+- **Easy Chat's touch screen is part of its page** (menus `easy-chat.ts`, app `easy-chat.ts`): GROUP MODE and ABC MODE beside
+  the page, or under it on a phone; SELECT switches them too. As on the DS the moves are words only after the Hall of Fame, and a group
+  without words shows as "???". Two differences: a chosen word moves the cursor on to the next blank, and every language's
+  greeting is offered (the DS unlocks the foreign ones by meeting players).
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
@@ -887,6 +907,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The Pokédex, Pokétch, Town Map and others are headless models** with ROM art. The Pokétch runs next
   to the field and keeps the decomp's saved data (the memo is lost on app change, as on the DS); its
   timers count game ticks so replays are exact.
+- **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
+  panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
+  zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where
+  the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
 - **Keyboard and accessibility:** menus trap Tab, follow the game cursor with focus and restore focus on
   close; Escape is B outside text fields. A question, action menu, waiting message or count (the mart's) makes
   the rest of the screen inert, so focus and Space/Enter go to it, not to the row picked before it. Canvas-drawn
@@ -1036,8 +1060,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   from the clock); the rounds draw from it in a fixed order, so a contest replays exactly.
 - **Placeholder rounds** stand in until the round lanes land: no gameplay, scored from condition only, labelled on
   screen, logged once (`contest:placeholder:<round>`) and counted in the coverage report (`CONTEST_ROUNDS_STATUS`).
-- **The contest's DS screens** (reception, results) are DS windows in the ROM's frames and font; the results table is
-  one line per entry (the DS's results screen art is the visual lane's).
+- **The contest's results** follow overlay017 tick by tick (docs/research/contests.md §8) as one scene. The DS shows the
+  audience on its touch screen; an upright phone has the room to put it under the stage, a desktop window and a phone on
+  its side do not show it. With reduced motion nothing slides, grows, turns or falls (the waits stay, so replays do not
+  differ); with reduced flashing the cameras are soft and the end fades to black instead of white.
 - **The visual round** follows overlay022/017 frame by frame (docs/research/contests.md §5): accessories are picked
   by their pixels, go "on the Pokémon" by its pixels (each front picture carries its opaque runs,
   `PokemonFace.opaque`), and the photo keeps those and what touches them. The case's scatter uses a local LCRNG seeded
@@ -1131,6 +1157,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   a fixed blow. The escape games' rolls (bubbles, leaves, the smoke's pattern) take the visit's mining
   generator, as the DS's CommSys_Seed does; the smoke's pattern is LCRNG on the DS. The TV's traps record counts the
   day's hidden traps dug up in a visit: their slots give them a setter that is never the player (docs/research/tv.md).
+- **Underground windows:** every window and message there has the DS's own frame, fill and text colours, whatever the
+  FRAME option; a list's cursor is the arrow in the text's colour, with no band.
 - **Underground drawn details:** the '!' and OK over the player are the Underground's own fldeff models (23, 24),
   turned to the camera, not the field's emote; the rock trap's shadow is the floor circle the trap screen grows through
   `AppHost.undergroundTrapShadow`, since the screen is an app over a field that does not step. The slide needs nothing
@@ -1423,10 +1451,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   30 north opens after the police scene) makes that impossible in play. The naming screen shows no face for him.
 - **A battle HeartGold lets the player lose is lost as there** (J2): after the Cherrygrove rival's the party is healed and
   the scene goes on, no blackout.
+- **HMs in Johto ask for Johto's badges** (J4, decision 7): on an `hgss:` zone, the obstacle scripts and the party menu's
+  field moves use HeartGold's badges and its own obstacles; Sinnoh's badges open nothing there, and Johto's nothing in
+  Sinnoh. The land only Surf or Rock Climb reaches in the zones J1 to J3 opened keeps Sinnoh's (`Zone.sinnohHms`): a
+  save from then may stand on it. A following Pokémon is drawn only: HeartGold's scenes take the branch they have for a trainer without one.
 - **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (the
   gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
   closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
-  Gym and its south; Union Cave and the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  Gym and its south, J4 the way to Ilex Forest's far gatehouse (Route 34 is shut); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
