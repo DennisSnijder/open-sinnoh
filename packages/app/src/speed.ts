@@ -4,6 +4,7 @@
  * app setting of this device (localStorage), not a DS option and not in the save. Presentation only: the
  * loop runs more of the same ticks (loop.ts), the synth's sequencer follows (packages/audio engine `speed`).
  */
+import { readStored, store } from './device-store.ts';
 export const SPEED_KEY = 'lantern-nds:speed'; // pre-rename name, kept: players' stored data uses it
 export const FAST_SPEEDS = [2, 3, 4, 8] as const;
 export type FastSpeed = (typeof FAST_SPEEDS)[number];
@@ -21,21 +22,12 @@ export function parseFastSpeed(raw: string | null): FastSpeed {
 }
 
 export function readFastSpeed(): FastSpeed {
-  try {
-    return parseFastSpeed(localStorage.getItem(SPEED_KEY));
-  } catch {
-    return DEFAULT_FAST_SPEED; // Blocked storage.
-  }
+  return parseFastSpeed(readStored(SPEED_KEY));
 }
 
 /** Stores the fast speed; returns the error message when storage refuses (private mode). */
 export function storeFastSpeed(speed: FastSpeed): string | null {
-  try {
-    localStorage.setItem(SPEED_KEY, JSON.stringify(speed));
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(SPEED_KEY, JSON.stringify(speed));
 }
 
 /** Who asks for fast-forward now: held sources (keys, pads) and the latch. */

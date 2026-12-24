@@ -53,14 +53,14 @@ async function untilIdle(page: Page, fixture: boolean): Promise<void> {
   expect(ok).toBe(true);
 }
 
-/** From the open start menu: Options › Game › OBJECTIVE (value 0 on, 1 off), then back to the menu. */
+/** From the open start menu: Options › Game › OBJECTIVE (value 0 on, 1 off; its switch, pressed once), then back to the menu. */
 async function setObjective(page: Page, value: 0 | 1, touch: boolean): Promise<void> {
   const menu = page.locator('[data-screen="start-menu"]');
   await press(page, menu.locator('[data-entry="options"]'), touch);
   const row = page.locator('[data-screen="options"] [data-setting="objective"]');
-  await press(page, row.locator('button.options-value').nth(value), touch);
+  await press(page, row.getByRole('switch'), touch);
   await advance(page, 2);
-  await expect(row.locator('button.options-value').nth(value)).toHaveAttribute('aria-pressed', 'true');
+  await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', String(value === 0));
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lantern-nds:options')!).objective)).toBe(value);
   await key(page, 'KeyX');
   await expect(menu).toBeVisible();

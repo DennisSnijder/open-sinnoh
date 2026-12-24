@@ -19,7 +19,7 @@ const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
 
 function mon(species: string, level: number, o: { moves?: string[]; exp?: number } = {}): Pokemon {
-  const m = createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_POKE_BALL'), ...(o.moves ? { moves: o.moves.map(f) } : {}) });
+  const m = createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_CAPTURE_ORB'), ...(o.moves ? { moves: o.moves.map(f) } : {}) });
   if (o.exp !== undefined) m.exp = o.exp;
   return m;
 }

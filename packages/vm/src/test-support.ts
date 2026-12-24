@@ -104,6 +104,9 @@ export function newState(): GameState {
   };
 }
 
+/** How long the fake field's HM cut-in takes (the world's own: hm-cut-in.ts). */
+export const CUT_IN_TICKS = 59;
+
 /** Fake world: movements take `movementTicks` field steps; fades and warps finish after `fadeTicks`. */
 export class FakeField implements FieldHost {
   calls: string[] = [];
@@ -311,7 +314,7 @@ export class FakeField implements FieldHost {
   elevator = this.log('elevator') as (direction: 'up' | 'down', loops: number) => void;
   elevatorDone = () => true;
   private cutInLeft = 0;
-  hmCutIn = () => { this.cutInLeft = 59; };
+  hmCutIn = () => { this.cutInLeft = CUT_IN_TICKS; };
   hmCutInDone = () => this.cutInLeft === 0;
   surf = this.log('surf');
   surfDone = () => true;

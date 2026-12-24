@@ -85,9 +85,9 @@ test('the pad across two columns: reading order up and down, the row beside on a
   const left = (id: string) => board(page).locator(`[data-setting="${id}"]`).evaluate((r) => r.getBoundingClientRect().left);
   const top = (id: string) => board(page).locator(`[data-setting="${id}"]`).evaluate((r) => r.getBoundingClientRect().top);
 
-  // A choice row: right changes the value and stays.
+  // A switch: right changes the value and stays.
   expect(await at(page)).toBe(rows[0]);
-  const value = () => board(page).locator(`[data-setting="${rows[0]}"] .options-value.on`).innerText();
+  const value = () => board(page).locator(`[data-setting="${rows[0]}"]`).getByRole('switch').getAttribute('aria-checked');
   const before = await value();
   await key(page, 'ArrowRight');
   await expect.poll(value).not.toBe(before);

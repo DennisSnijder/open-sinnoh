@@ -456,5 +456,9 @@ test('fullscreen is an Options row, so a pad reaches it', async ({ page }) => {
   await press(page, PAD.r);
   const row = board(page).locator('[data-setting="fullscreen"]');
   await expect(row).toBeAttached();
-  await expect(row.locator('.options-value')).toHaveText('OFF');
+  const on = row.getByRole('switch');
+  await expect(on).toHaveAttribute('aria-checked', 'false');
+  await on.click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await expect(on).toHaveAttribute('aria-checked', 'true');
 });

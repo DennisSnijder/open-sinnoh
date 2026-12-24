@@ -15,7 +15,7 @@
  * load on first use; until they have, their layer is not drawn.
  */
 import { newGameRecord, type AssetRef, type AssetSource, type FrontierView, type LoadedFont, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { nsOf, type Id } from '@opensinnoh/core';
 import { drawText } from '@opensinnoh/text';
 import { ParticleTextures } from './battle/anim/draw.ts';
 import type { Insets } from './layout.ts';
@@ -115,7 +115,7 @@ export function createFrontierDrawer(assets: AssetSource, registries: () => Regi
    * at item.x, item.y; screen px.
    */
   const icons = (ctx: CanvasRenderingContext2D, list: NonNullable<FrontierView['icons']>, shadow: Id, scale: number) => {
-    const held = sheetOf(`${shadow.split(':')[0]}:ui2d/party/held` as Id);
+    const held = sheetOf(`${nsOf(shadow)}:ui2d/party/held` as Id);
     for (const i of list) {
       if (i.visible) {
         const sprites = registries().pokemonSprites.get(i.species);

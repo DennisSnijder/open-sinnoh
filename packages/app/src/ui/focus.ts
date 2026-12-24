@@ -1,7 +1,10 @@
 /** Browser focus follows menu redraws without changing the headless game's input model. */
 const CONTROLS = 'button:not(:disabled):not([tabindex="-1"]), input, select, textarea, [tabindex="0"]';
 
-const controls = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(CONTROLS)].filter(e => e.getClientRects().length && !e.closest('[inert]'));
+/** A set of tabs or radios has one Tab stop, the chosen one; the arrows reach the others (`menuKey`). */
+const ROVING = '[role="tab"]:not(:disabled), [role="radio"]:not(:disabled)';
+
+const controls = (root: HTMLElement, which = CONTROLS) => [...root.querySelectorAll<HTMLElement>(which)].filter(e => e.getClientRects().length && !e.closest('[inert]'));
 
 /** Brings the cursor row into view: a list region scrolls itself only (scrollIntoView would also scroll the sheet's clipping ancestors). */
 export function scrollToCursor(root: HTMLElement): void {
@@ -45,8 +48,9 @@ export function focusTarget(root: HTMLElement): HTMLElement {
   return stops.find(e => e === cursor || cursor?.contains(e)) ?? stops[0] ?? root;
 }
 
-export function restoreMenuFocus(root: HTMLElement, key: string | null, followCursor = false): void {
-  const same = key === null ? undefined : controls(root).find(e => focusKey(e) === key);
+/** `roving`: a tab the arrows have just reached keeps focus through a draw that does not show it chosen yet (two arrows within a frame). */
+export function restoreMenuFocus(root: HTMLElement, key: string | null, followCursor = false, roving = false): void {
+  const same = key === null ? undefined : controls(root, roving ? `${CONTROLS}, ${ROVING}` : CONTROLS).find(e => focusKey(e) === key);
   (same && (!followCursor || same.closest('.is-cursor')) ? same : focusTarget(root)).focus({ preventScroll: true });
 }
 

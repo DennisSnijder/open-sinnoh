@@ -5,8 +5,8 @@
  * rules (`egg.ts`). The daycare's party menu and the hatch scene are menu apps the script waits on.
  */
 import { compatibilityLevel, createEgg, daycareFee, daycareLevel, daycareLevelsGained, daycareState, depositMon, eggFromDaycare, firstHatchingEgg, hatchEgg, monGender, nsOf, PARTY_SIZE, withdrawMon, type Arg, type Id, type Pokemon } from '@opensinnoh/core';
-import { addPoketchHistory, baseNs, dexOf, giveItem, markCaught, saveTvSegment, pokeBallOf } from '@opensinnoh/contracts';
-import { revertForm, scoreCatch, shayminToLand, zoneLabel } from '@opensinnoh/services';
+import { addPoketchHistory, baseNs, dexOf, giveItem, markCaught, newGameRecord, saveTvSegment, pokeBallOf } from '@opensinnoh/contracts';
+import { addToGameRecord, revertForm, scoreCatch, shayminToLand, zoneLabel } from '@opensinnoh/services';
 import { plainMarkup } from '@opensinnoh/text';
 import type { Handler, Runner, Thread } from './runner.ts';
 
@@ -14,6 +14,9 @@ import type { Handler, Runner, Thread } from './runner.ts';
 const PARTY_SLOT_NONE = 0xff;
 /** Decomp ScrCmd_TryRevertPokemonForm: the Griseous Orb could not go back to the bag. */
 const ORB_NOT_REMOVED = 0xff;
+/** Decomp RECORD_DEPOSITED_IN_DAYCARE and RECORD_POKEMON_NICKNAMED (egg_hatch.c alone counts it). */
+const RECORD_DEPOSITED = 40;
+const RECORD_NICKNAMED = 49;
 const local = (id: Id | null) => (id ? id.slice(id.indexOf(':') + 1) : '');
 
 export function daycareHandlers(r: Runner): Record<string, Handler> {
@@ -29,9 +32,11 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
     if (n === undefined) throw new Error(`species ${species} has no sourceIndex`);
     return n;
   };
+  // HeartGold's base has no record tables yet.
+  const count = (record: number) => newGameRecord(r.registries).gameRecords && addToGameRecord(r.state, r.registries, record, 1);
   /** Decomp StringTemplate_SetNickname: the nickname, an egg's name, or the species name. */
   const nickname = (m: Pokemon) => {
-    if (m.isEgg) return plainMarkup(r.registries.species.get(`${m.species.slice(0, m.species.indexOf(':'))}:SPECIES_EGG` as Id)!.name);
+    if (m.isEgg) return plainMarkup(r.registries.species.get(`${nsOf(m.species)}:SPECIES_EGG` as Id)!.name);
     return plainMarkup(m.nickname ?? r.registries.species.get(m.species)!.name);
   };
   const daycareMon = (slot: number): Pokemon => {
@@ -139,6 +144,7 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
       shayminToLand(r.registries, [m]);
       state().party.splice(slot, 1);
       depositMon(dex(), daycare(), m);
+      count(RECORD_DEPOSITED);
       return 'continue';
     },
     // Decomp Daycare_BufferGainedLevelsInSlot: 0 for an empty slot.
@@ -198,7 +204,9 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
       addPoketchHistory(state(), m);
       return r.openApp(c, { app: 'hatch', slot }, (result) => {
         if (result.app !== 'hatch') throw new Error(`hatch_egg: got a ${result.app} result`);
-        if (result.nickname !== null) m.nickname = result.nickname;
+        if (result.nickname === null) return;
+        m.nickname = result.nickname;
+        count(RECORD_NICKNAMED);
       });
     },
   };

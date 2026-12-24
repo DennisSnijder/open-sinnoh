@@ -14,7 +14,6 @@ import type { GameState } from './state.ts';
 export const TV_PROGRAM_TYPE = { interviews: 1, sightings: 2, records: 3, sinnohNow: 4, varietyHour: 5 } as const;
 /** The program types whose segments are saved (decomp sub_0202E4DC), in their `TvState` list. */
 export const TV_SAVED_TYPES = { 1: 'interviews', 2: 'sightings', 3: 'records' } as const;
-export type TvSavedType = (typeof TV_SAVED_TYPES)[keyof typeof TV_SAVED_TYPES];
 /** Decomp: four instances per saved type, TV_BROADCAST_MAX_PLAYED_SEGMENTS, a segment's play cap (TVBroadcast_SaveSegmentData). */
 export const TV = { slots: 4, played: 4, plays: 3, slotMinutes: 15 } as const;
 

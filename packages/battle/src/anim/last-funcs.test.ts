@@ -28,13 +28,13 @@ const data: BattleAnimData = {
 };
 
 /** Singles: battler 0 (height 10) on the player's side, battler 1 (height 4) on the enemy's. */
-function vm(code: number[], opts: { attacker?: number; contest?: boolean; float?: number; hideShadows?: boolean } = {}): AnimVm {
+function vm(code: number[], opts: { attacker?: number; contest?: boolean; float?: number; hideShadows?: boolean; hideHealthboxes?: boolean; substitute?: number } = {}): AnimVm {
   const attacker = opts.attacker ?? 0;
   return new AnimVm(code, {
     registries: { battleAnimations: new Map(), particleSystems: new Map(), battleAnimData: new Map([[data.id, data]]), pokemonSprites: new Map([0, 1].map((b) => [`t:${b}` as Id, { yOffset: opts.float ?? 0 } as PokemonSprites])) },
     attacker,
     defender: attacker ^ 1,
-    battlers: [0, 1].map((b) => ({ species: `t:${b}` as Id, form: 0, height: b ? 4 : 10, visible: !opts.contest || b === 0 })),
+    battlers: [0, 1].map((b) => ({ species: `t:${b}` as Id, form: 0, height: b ? 4 : 10, visible: !opts.contest || b === 0, substitute: opts.substitute === b })),
     doubles: false,
     effectChance: 0,
     weather: null,
@@ -42,6 +42,7 @@ function vm(code: number[], opts: { attacker?: number; contest?: boolean; float?
     log: { stub: () => {} } as never,
     ...(opts.contest ? { contest: true } : {}),
     ...(opts.hideShadows ? { hideShadows: true } : {}),
+    ...(opts.hideHealthboxes ? { hideHealthboxes: true } : {}),
   });
 }
 
@@ -82,6 +83,7 @@ describe('BG2 pictures', () => {
   it('says that the shadows are hidden for a move that hides them', () => {
     expect(run(vm([...cmd('End')], { hideShadows: true })).at(-1)!.hideShadows).toBe(true);
     expect(run(vm([...cmd('End')])).at(-1)!.hideShadows).toBeUndefined();
+    expect(run(vm([...cmd('End')], { hideHealthboxes: true })).at(-1)!.hideHealthboxes).toBe(true);
   });
 
   it('Acid Armor melts the hidden attacker line by line, fades it out and back, and shows the attacker again', () => {
@@ -179,6 +181,16 @@ describe('the picture swap', () => {
     expect(battler(v.view(), 1).picture).toEqual({ battler: 0, species: 't:0', form: 0, back: false });
     const views = run(v);
     expect(battler(views.at(-1)!, 1).picture).toBeUndefined();
+  });
+
+  it('Substitute: StartBattlerSlideIn mode 2 puts the doll in the attacker\'s place, which a battler may also start with', () => {
+    const v = vm([...cmd('StartBattlerSlideIn', 2), ...cmd('End')], { attacker: 1 });
+    expect(battler(run(v).at(-1)!, 1).picture).toEqual({ battler: 1, species: 't:1', form: 0, back: false, substitute: true });
+    const behind = vm([...cmd('InitPokemonSpriteManager'), ...cmd('AddPokemonSprite', 0, 0, 0, 0), ...cmd('Delay', 1), ...cmd('End')], { substitute: 0, float: 8 });
+    behind.tick();
+    const doll = { battler: 0, back: true, substitute: true };
+    expect(battler(behind.view(), 0).picture).toMatchObject(doll);
+    expect(behind.view().sprites[0]).toMatchObject({ kind: 'pokemon', picture: doll });
   });
 
   it('Role Play: the swapped copy stands 32 px toward the attacker side, flashes white and flattens out', () => {

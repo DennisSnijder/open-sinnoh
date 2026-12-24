@@ -24,7 +24,7 @@ Spec: `docs/design-system.md`. Code: `packages/ui` (`@opensinnoh/ui`).
 - Components: `packages/ui/src/components.ts` (button, iconButton, toggle, pick, cycle, slider, textInput,
   select, tabs, rail, row, hpBar, statusChip, genderMark, choices, filePicker, titleTab, pixelTitle, typeText, footer, backButton, toast, banner,
   dialog, sheet, progress).
-- Users: the shell over the game (touch controls, corner buttons, toasts: `packages/app/src/style.css`, `ui/index.ts`), the Modern menus (`packages/app/src/ui/modern.ts`, `modern-party.ts`, `modern-bag.ts`, `modern-summary.ts`, `modern-storage.ts`, `modern-dex.ts`, `modern.css`), Options (`packages/app/src/ui/options-screen.ts`, `options.css`; its in-layer frame `.ui-os` is in
+- Users: the shell over the game (touch controls, corner buttons, toasts: `packages/app/src/style.css`, `ui/index.ts`), the Modern menus (`packages/app/src/ui/modern.ts`, `modern-party.ts`, `modern-bag.ts`, `modern-berry-tag.ts`, `modern-summary.ts`, `modern-storage.ts`, `modern-dex.ts`, `modern.css`), Options (`packages/app/src/ui/options-screen.ts`, `options.css`; its in-layer frame `.ui-os` is in
   `ui/ui.css`), the setup (`title/setup.ts`), the crash and update screens (`telemetry/crash.ts`) and the ROM page
   (`rom-screen.ts`; no ROM art there, it shows before any import). Gallery: `?ui-gallery`
   (`packages/app/src/ui-gallery.ts`, spec `tests/browser/ui-gallery.spec.ts`). Add a new component to the
@@ -52,7 +52,7 @@ Spec: `docs/design-system.md`. Code: `packages/ui` (`@opensinnoh/ui`).
 - **Real controls.** Buttons, switches, tabs and sliders with accessible names; the cursor is focus or
   `is-cursor`; disabled stays focusable (`aria-disabled`) and says why. Errors are banners, never toasts.
   Destructive actions confirm in a dialog that opens on the safe answer.
-- **No key hints.** No key caps or key lists anywhere; the footer is Back with a line (or nothing).
+- **No key hints.** No key caps or key lists anywhere; the footer is Back with a line (or nothing). The one exception is a sentence as a toast to a player stuck without a key (`packages/app/src/key-hint.ts`).
 - **One focus mark.** Focus that follows the cursor draws no ring on top of the cursor's mark; tabs show focus with the
   gold label, the cursor fill and a 2-dot underline, never a box ring; other rings have an offset and never clip.
 - Screens that redraw their DOM on every change (the app's idiom) add `.os-enter` only on the first draw.

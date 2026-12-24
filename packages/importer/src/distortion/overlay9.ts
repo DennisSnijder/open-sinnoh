@@ -62,7 +62,6 @@ export const EVENT_COMMANDS = [
   'hide-giratina-room-platforms',
   'clear-puzzle-flag',
 ] as const;
-export type EventCommandKind = (typeof EVENT_COMMANDS)[number];
 const EVENT_CMD_END = EVENT_COMMANDS.length;
 
 export const CONNECTION_COUNT = 10;

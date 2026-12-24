@@ -8,7 +8,7 @@
 import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
-import { openOptionsData, saveGame } from './save.ts';
+import { openOptionsData, saveGame, sheetIn } from './save.ts';
 import { fastOpening } from './intro.ts';
 
 const SHOTS = process.env.OPENSINNOH_MOD_SHOTS ?? 'test-artifacts/mod-install';
@@ -66,18 +66,20 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await expect(sheetCursor(page)).toHaveText('TURN ON');
   await page.keyboard.press('ArrowRight');
   await expect(sheetCursor(page)).toHaveText('REMOVE');
-  await page.waitForTimeout(400); // the sheet slides in
+  await sheetIn(page);
   await page.screenshot({ path: `${SHOTS}/data-mod-sheet-${test.info().project.name}.png` });
   await page.keyboard.press('x');
   await expect(sheet(page)).toHaveCount(0);
   await expect(data(page)).toBeVisible();
   // Its close button closes it too.
   await row.locator('.options-value').click();
+  await sheetIn(page);
   await sheet(page).locator('[data-tap="settings:choose:close"].os-btn').click();
   await expect(sheet(page)).toHaveCount(0);
 
   // On: the game restarts at the save with it; the helper is the mod's 3D character, read from the browser's storage.
   await row.locator('.options-value').click();
+  await sheetIn(page);
   await sheet(page).locator('[data-tap="settings:choose:0"]').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await expect(page.locator('.ui-notice.is-info')).toContainText('Enabled Lantern folk. Back at your last save.', { timeout: 60_000 });
@@ -95,6 +97,7 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await openOptionsData(page);
   await data(page).locator('[data-setting="mod/lantern-folk"] .options-value').click();
   await expect(sheet(page).locator('.options-sheet-action')).toHaveText(['TURN OFF', 'REMOVE']);
+  await sheetIn(page);
   await sheet(page).locator('[data-tap="settings:choose:1"]').click();
   await expect(page.locator('.options-question')).toContainText('Remove Lantern folk from this browser? It is turned off first');
   await page.locator('[data-tap="settings:answer:yes"]').click();

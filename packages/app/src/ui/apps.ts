@@ -37,6 +37,7 @@ import { credits, hallOfFame } from './hall-of-fame.ts';
 import { icon, type IconName } from './icons.ts';
 import { party } from './party.ts';
 import { modernBag } from './modern-bag.ts';
+import { modernBerryTag } from './modern-berry-tag.ts';
 import { modernParty } from './modern-party.ts';
 import { modernDex } from './modern-dex.ts';
 import { modernStorage } from './modern-storage.ts';
@@ -193,7 +194,7 @@ export function drawApp(d: DrawContext, v: AppView): Drawn {
     case 'poffin-case':
       return { kind: 'sheet', root: poffinCase(d, v) };
     case 'berry-tag':
-      return { kind: 'sheet', root: berryTag(d, v) };
+      return d.modern ? { kind: 'os', root: modernBerryTag(d, v) } : { kind: 'sheet', root: berryTag(d, v) };
     case 'poffin-feed':
       return { kind: 'scene', root: poffinFeed(d, v) };
     case 'mining':

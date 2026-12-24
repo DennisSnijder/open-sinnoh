@@ -4,6 +4,7 @@
  * page loads this before the game chunk. `lantern-nds:setup` lists the answered questions; each answer itself is a
  * device option (`lantern-nds:error-reports`, `lantern-nds:options`, `lantern-nds:visual-style`, `lantern-nds:menu-style`, the add-on import).
  */
+import { readStored, store } from '../device-store.ts';
 import { S } from '../strings/index.ts';
 
 /** `introSkip` is NEW GAME's question on a device that has finished Rowan's intro (intro-skip.ts), not the setup's. */
@@ -14,7 +15,7 @@ const QUESTIONS: readonly SetupQuestion[] = ['reports', 'addon', 'textSpeed', 'v
 /** The questions answered on this device (device data: anything unreadable counts as none). */
 export function readAnswered(): SetupQuestion[] {
   try {
-    const v = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '[]') as unknown;
+    const v = JSON.parse(readStored(SETUP_KEY) ?? '[]') as unknown;
     return Array.isArray(v) ? QUESTIONS.filter((q) => v.includes(q)) : [];
   } catch {
     return [];
@@ -23,12 +24,7 @@ export function readAnswered(): SetupQuestion[] {
 
 /** Marks a question answered; returns the storage error, or null. */
 export function storeAnswered(q: SetupQuestion): string | null {
-  try {
-    localStorage.setItem(SETUP_KEY, JSON.stringify([...new Set([...readAnswered(), q])]));
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(SETUP_KEY, JSON.stringify([...new Set([...readAnswered(), q])]));
 }
 
 export interface Ask {

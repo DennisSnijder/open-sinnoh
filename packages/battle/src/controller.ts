@@ -49,6 +49,8 @@ import { bare, STATUS_FROM_SIM, type Side, type SimMon, type Team, type Tick } f
 import { obedienceRules, obeyLevel } from './controller/obedience.ts';
 import { foundItem } from './controller/found-items.ts';
 import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
+import { ballColor, Entrances, WILD_SHADE } from './controller/entrances.ts';
+import { PartyGauges } from './controller/party-gauges.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
 import { SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
@@ -79,6 +81,13 @@ const LEADER_CLASS = /^TRAINER_?CLASS_(LEADER|ELITE_FOUR|CHAMPION)(_|$)/;
 const TRANSITION_FLASH = [0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0].map((v) => v / 16);
 const TRANSITION_SLICE = 13;
 const TRANSITION_BLACK = 1;
+/** A picture all in one colour (`BattlerView.tint`). */
+const FULL_TINT = 16;
+/** Decomp sEffectsAlwaysShown, but for the substitute's own. */
+const SHOWN_BEHIND_DOLL = /^(weather_|escape_item$)/;
+/** Decomp BattleDisplay_GetAnimHideFlags: the common animations without the foes' shadows, and without the healthboxes. */
+const HIDES_SHADOWS = new Set(['damage_magma_storm', 'damage_whirlpool']);
+const HIDES_HEALTHBOXES = /^(weather_|damage_(nightmare|leech_seed|wrap|fire_spin|clamp|sand_tomb|magma_storm|whirlpool)$)/;
 const FADE_IN = 8;
 const SLIDE_IN = 24;
 const HEALTHBOX_SLIDE = 160;
@@ -225,6 +234,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private readonly protocol: ProtocolPlayback;
   private readonly catching: Catching;
   private readonly sendOuts: SendOuts;
+  private readonly gauges: PartyGauges;
+  private readonly entrances: Entrances;
   private readonly script: Tick;
   private tick = 0;
   /** START toggles the friendly doubles healthboxes together, including later replacements. */
@@ -513,6 +524,9 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.protocol = new ProtocolPlayback(this);
     this.catching = new Catching(this);
     this.sendOuts = new SendOuts(this);
+    this.entrances = new Entrances(this);
+    // decomp PartyGaugeData_New: two enemy trainers' row, and in the Frontier's battles with a partner both sides'.
+    this.gauges = new PartyGauges(this, (b) => (b & 1 ? this.twoTrainers : this.format === 'multi' && frontier !== undefined));
     this.script = this.main();
   }
 
@@ -625,6 +639,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     this.script.next();
     this.sendOuts.tick();
+    this.gauges.tick();
+    this.entrances.tick();
     this.cries = this.cries.filter((c) => {
       if (c.left-- > 0) return true;
       this.cry(c.side, c.mod);
@@ -859,6 +875,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         healthbox: { ...v.healthbox, ...(this.doubles && v.side === 'player' ? { numbers: this.hpNumbers } : {}) },
         ...(v.exp ? { exp: { ...v.exp } } : {}),
         ...(v.look ? { look: { ...v.look } } : {}),
+        ...(v.tint ? { tint: { ...v.tint } } : {}),
       })),
       message: this.message && { ...this.message },
       prompt: this.prompt && copyPlain(this.prompt),
@@ -867,6 +884,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
       anim: this.anim ? this.anim.view() : null,
       ...this.sendOuts.view(),
+      ...this.gauges.view(),
       ...(this.levelUp ? { levelUp: this.levelUp } : {}),
     };
   }
@@ -880,7 +898,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   onScreen(): ReturnType<Battle['onScreen']> {
-    return this.battlers.filter(({ view: v }) => v.visible).map(({ view: v }) => v);
+    // One up in the air or underground is still there.
+    return this.battlers.filter(({ view: v }) => v.visible || v.healthbox.visible).map(({ view: v }) => v);
   }
 
   done(): BattleResult | null {
@@ -1013,7 +1032,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const partner = this.format === 'multi' ? this.trainers[2]! : null;
     if (partner && sprites.get(partner.class)?.back) this.partnerTrainer = { class: partner.class, dx: 0, throwTick: null };
     const foes = this.foes();
-    if (!this.trainer) for (const f of foes) f.view.visible = true;
+    if (!this.trainer) for (const f of foes) Object.assign(f.view, { visible: true, tint: WILD_SHADE });
     if (this.setup.giratina) yield* this.giratinaEntrance();
     else for (let t = 0; t <= SLIDE_IN; t++) {
       const k = 1 - t / SLIDE_IN;
@@ -1026,21 +1045,23 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;
     }
-    // Task_SetEncounter / Task_SetGiratinaEncounter: a wild Pokémon cries once it is in place, and a shiny one sparkles.
+    // Task_SetEncounter / Task_SetGiratinaEncounter: a wild Pokémon cries and moves once it is in place, and a shiny one
+    // sparkles after that.
     if (!this.trainer) {
-      for (const f of foes) this.cryIn(f);
+      for (const f of foes) this.enter(f, WILD_SHADE);
+      while (this.entrances.playing(foes)) yield;
       yield* this.shinySparkle(foes);
     }
     if (this.twoTrainers) {
       // Decomp LoadEncounterMessage / LoadLeadMonMessage for two enemy trainers (TAG or 2vs2): "You are challenged
       // by {Tr1} and {Tr2}!", then both leads with one message.
       const [first, second] = [this.trainers[1]!, this.trainers[3]!];
-      yield* this.say(this.text.get('YouAreChallengedByTr1AndTr2', [...this.trainerVars(first), ...this.trainerVars(second)]));
+      yield* this.challenge(this.text.get('YouAreChallengedByTr1AndTr2', [...this.trainerVars(first), ...this.trainerVars(second)]));
       yield* this.foeSendOut(foes, true);
     } else if (this.trainer) {
       // Decomp: "You are challenged by …!", then the trainer leaves to the right as it sends out its lead (a
       // double trainer: both, "{Tr} sent out X and Y!").
-      yield* this.say(this.text.get('YouAreChallengedByTr', this.trainerVars()));
+      yield* this.challenge(this.text.get('YouAreChallengedByTr', this.trainerVars()));
       yield* this.foeSendOut(foes, true);
     } else if (this.safari) {
       // Decomp subscript_start_encounter's Safari branch: "A wild X appeared!", the Safari healthbox slides in (no
@@ -1080,12 +1101,29 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     yield* this.play();
   }
 
-  /** Task_SetGiratinaEncounter: hold 28 frames, enter vertically from 136 px above, then clear the half-black palette. */
+  /** "You are challenged by …!" while both sides' Poké Balls come in; each row leaves with its side's send-out (start_encounter). */
+  private *challenge(message: string): Tick {
+    this.gauges.show(1, 'start');
+    this.gauges.show(0, 'start');
+    yield* this.print(message);
+    yield* this.gauges.rest();
+    yield* this.hold();
+  }
+
+  /** A replacement is announced (subscript_switch_pokemon, _replace_fainted): the side's Poké Balls come in, its line prints, they go. */
+  private *announce(side: Side, message: string): Tick {
+    this.gauges.show(side.id, 'switch');
+    yield* this.gauges.rest();
+    yield* this.print(message);
+    this.gauges.hide(side.id);
+    yield* this.gauges.rest();
+  }
+
+  /** Task_SetGiratinaEncounter: hold 28 frames, then enter vertically from 136 px above. */
   private *giratinaEntrance(): Tick {
     const foe = this.enemy.view;
     foe.dx = 0;
     foe.dy = -136;
-    foe.introShade = 0.5;
     for (let t = 0; t < 62; t++) {
       const travel = Math.max(0, t - 27);
       this.platforms = { enemyDx: Math.min(0, -272 + travel * 8), playerDx: Math.max(0, 272 - t * 8) };
@@ -1094,11 +1132,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.fade = Math.max(0, 1 - t / FADE_IN);
       yield;
     }
-    for (let shade = 7; shade >= 0; shade--) {
-      foe.introShade = shade / 16;
-      yield;
-    }
-    delete foe.introShade;
+  }
+
+  /** A Pokémon in its place comes to life under `tint` (as `Entrances.start`), and cries. */
+  private enter(side: Side, tint: NonNullable<BattlerView['tint']>, every?: number): void {
+    this.entrances.start(side, tint, every);
+    this.cryIn(side);
   }
 
   /**
@@ -1111,7 +1150,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (sides.length === 1) message = this.text.get('TrSentOutPokemon', vars(sides[0]!));
     else if (this.trainers[sides[0]!.id] === this.trainers[sides[1]!.id]) message = this.text.get('TrSentOutPokemon1AndPokemon2', [...vars(sides[0]!), sides[1]!.view.name]);
     else message = this.text.get('Tr1SentOutPokemon1Tr2SentOutPokemon2', [...vars(sides[0]!), ...vars(sides[1]!)]);
-    this.startMessage(message);
+    if (first) {
+      this.startMessage(message);
+      this.gauges.hide(1);
+    } else yield* this.announce(sides[0]!, message);
     // Two enemy trainers leave together, each from its own spot.
     const leaving = first ? [this.enemyTrainer, this.enemyTrainer2].filter((t) => t !== null) : [];
     while (leaving.some((t) => t.dx < TRAINER_OFF)) {
@@ -1122,33 +1164,41 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.enemyTrainer = null;
     this.enemyTrainer2 = null;
     for (const s of sides) this.revealFoe(s);
-    yield* this.appear(sides);
+    yield* this.comeOut(sides);
     yield* this.slideHealthboxes(sides, -1);
-    yield* this.finishMessage();
+    if (first) yield* this.finishMessage();
   }
 
-  /** The send-out flash: the battlers grow in, white. */
-  private *appear(sides: Side[]): Tick {
-    for (const side of sides) {
-      side.view.visible = true;
-      side.view.dx = 0;
-      side.view.dy = 0;
-      side.view.clip = 0;
-      side.view.flash = true;
-    }
-    this.sendOuts.open(sides);
+  /**
+   * Out of the ball (decomp Task_ShowEncounter, Task_ShowPokemon): the Pokémon grow in their ball's colour, cry and
+   * move at full size as it lifts (at half the pace while the ball's burst or the capsule's seals still play), and with
+   * both over a shiny one sparkles. `ball`: a ball thrown at it instead of its own; `each` runs every tick beside it.
+   */
+  *comeOut(sides: Side[], each: () => void = () => {}, ball?: Id): Tick {
+    const tint = (side: Side) => ({ color: this.colorOf(ball ?? side.mon.ball), amount: FULL_TINT });
+    const step = () => {
+      each();
+      this.printStep();
+    };
+    for (const side of sides) Object.assign(side.view, { visible: true, dx: 0, dy: 0, clip: 0, tint: tint(side) });
+    this.sendOuts.open(sides, ball);
     for (let t = 1; t <= 8; t++) {
       for (const side of sides) side.view.scale = t / 8;
-      this.printStep();
+      step();
       yield;
     }
-    for (const side of sides) side.view.flash = false;
-    while (this.sendOuts.sealsPlaying(sides)) {
-      this.printStep();
+    for (const side of sides) this.enter(side, tint(side), this.sendOuts.playing([side]) ? 2 : 1);
+    while (this.entrances.playing(sides) || this.sendOuts.playing(sides)) {
+      step();
       yield;
     }
-    for (const side of sides) this.cryIn(side);
     yield* this.shinySparkle(sides);
+    // One Baton Pass handed over (`leaves` in protocol.ts).
+    for (const side of sides) if (side.substitute) yield* this.swapDoll(side, true);
+  }
+
+  private colorOf(ball: Id): number {
+    return ballColor(this.item(ball).sourceIndex ?? 0);
   }
 
   /**
@@ -1160,13 +1210,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *shinySparkle(sides: Side[]): Tick {
     for (const side of sides) {
       if (!isShiny(side.mon.otId, side.mon.pid)) continue;
-      yield* this.playAnim(commonAnimation(this.deps.registries, 'shiny'), 'shiny', side, side, 0, undefined, () => this.printStep());
+      yield* this.common('shiny', side, side, () => this.printStep());
     }
   }
 
   /** "Go! X!" (or a send-out line): the throw (when the trainer is on screen), the send-out flash, the healthboxes. */
   private *sendOut(sides: Side[], throwing: boolean, message: string): Tick {
-    this.startMessage(message);
+    if (throwing) {
+      this.startMessage(message);
+      this.gauges.hide(0);
+    } else yield* this.announce(sides[0]!, message);
     // The trainers on screen throw: the player alone (one throw sends out both of a double), or in a 2vs2 the AI
     // partner beside the player, each its own ball (decomp: the paired release is skipped for 2vs2).
     const throwers = [this.playerTrainer, this.partnerTrainer].filter((t) => t !== null);
@@ -1187,35 +1240,17 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         trainer.throwTick = (trainer.throwTick ?? 0) + 1;
       }
     };
-    for (const side of sides) {
-      side.view.visible = true;
-      side.view.flash = true;
-    }
-    this.sendOuts.open(sides);
-    for (let t = 1; t <= 8; t++) {
-      for (const side of sides) side.view.scale = t / 8;
-      slideOff();
-      this.printStep();
-      yield;
-    }
-    for (const side of sides) side.view.flash = false;
-    while (this.sendOuts.sealsPlaying(sides)) {
-      slideOff();
-      this.printStep();
-      yield;
-    }
-    for (const side of sides) this.cryIn(side);
+    yield* this.comeOut(sides, slideOff);
     while (throwers.some((t) => t.dx > -160)) {
       slideOff();
       this.printStep();
       yield;
     }
-    yield* this.shinySparkle(sides);
     this.playerTrainer = null;
     this.partnerTrainer = null;
     for (const side of sides) this.onSwitchIn(side.id);
     yield* this.slideHealthboxes(sides, 1);
-    yield* this.finishMessage();
+    if (throwing) yield* this.finishMessage();
   }
 
   private *slideHealthboxes(sides: Side[], from: -1 | 1): Tick {
@@ -1629,7 +1664,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
     this.catching.ball = null;
     if (this.playerTrainer) this.playerTrainer.throwTick = null;
-    for (const anim of what === 'bait' ? ['happy', 'eating'] : ['angry']) yield* this.animate(commonAnimation(this.deps.registries, anim), anim, foe, foe);
+    for (const anim of what === 'bait' ? ['happy', 'eating'] : ['angry']) yield* this.animateCommon(anim, foe);
     const message = what === 'bait' ? (temp === 0 ? 'PokemonIsBusyEating' : 'PokemonIsEating') : temp === 0 ? 'PokemonIsBesideItselfWithAnger' : 'PokemonIsAngry';
     yield* this.say(this.text.get(message, [foe.view.name]));
   }
@@ -2015,17 +2050,73 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /**
-   * Plays a battle animation on the animation VM, one tick per DS frame, and waits for its end: the battle
-   * takes the animation's real time. The Options "battle scene" off skips them (decomp
-   * BattleSystem_AreAnimationsOn). A script the VM cannot fully run plays the generic hit instead (logged).
+   * A move's animation, if the battle scene is on (decomp BattleSystem_AreAnimationsOn). A user behind its substitute
+   * comes out for it, and the doll takes its place again when it is still in sight (decomp Task_SetMoveAnimation).
    */
-  *animate(record: BattleAnimation | null, label: string, user: Side, target: Side, effectChance = 0, power?: number): Tick {
+  *animateMove(move: Id, user: Side, target: Side, effectChance = 0, power?: number): Tick {
     if (this.deps.options?.scene === false) return;
-    yield* this.playAnim(record, label, user, target, effectChance, power);
+    if (user.view.substitute && user.view.visible) yield* this.swapDoll(user, false);
+    const { flags } = this.deps.registries.moves.get(move)!;
+    yield* this.playAnim(moveAnimation(this.deps.registries, move), move, user, target, {
+      effectChance,
+      ...(power !== undefined ? { power } : {}),
+      hideShadows: flags.includes('HIDES_SHADOWS'),
+      hideHealthboxes: !flags.includes('HIDES_HP_GAUGES'),
+    });
+    if (user.substitute && user.view.visible) yield* this.swapDoll(user, true);
   }
 
-  /** Runs a battle animation whatever the battle scene option (`animate` asks it); `each` runs every tick beside it. */
-  private *playAnim(record: BattleAnimation | null, label: string, user: Side, target: Side, effectChance = 0, power?: number, each?: () => void): Tick {
+  /**
+   * A common animation on one battler, or by it on `other`, if the battle scene is on (decomp BtlCmd_PlayBattleAnimation).
+   * Behind a substitute or out of sight only a few show (decomp BattleSystem_ShouldShowStatusEffect).
+   */
+  *animateCommon(name: string, side: Side, other = side): Tick {
+    if (this.deps.options?.scene === false) return;
+    if (!SHOWN_BEHIND_DOLL.test(name) && [side, other].some((s) => s.substitute || !s.view.visible)) return;
+    yield* this.common(name, side, other);
+  }
+
+  /** A common animation whatever the options. */
+  private common(name: string, side: Side, other = side, each?: () => void): Tick {
+    return this.playAnim(commonAnimation(this.deps.registries, name), name, side, other, {
+      hideShadows: HIDES_SHADOWS.has(name),
+      hideHealthboxes: HIDES_HEALTHBOXES.test(name),
+      ...(each ? { each } : {}),
+    });
+  }
+
+  /** A substitute goes up in its Pokémon's place (decomp subscript_try_substitute), or breaks (subscript_hit_substitute). */
+  *substitute(side: Side, up: boolean): Tick {
+    side.substitute = up;
+    yield* this.common(up ? 'substitute_in' : 'substitute_out', side);
+    this.showDoll(side, up);
+    if (!up) yield* this.common('sub_in', side);
+  }
+
+  /** The doll and its Pokémon change places, off to their side. */
+  *swapDoll(side: Side, doll: boolean): Tick {
+    yield* this.common('sub_out', side);
+    this.showDoll(side, doll);
+    yield* this.common('sub_in', side);
+  }
+
+  private showDoll({ view }: Side, doll: boolean): void {
+    if (doll) view.substitute = true;
+    else delete view.substitute;
+  }
+
+  /**
+   * Plays a battle animation on the animation VM, one tick per DS frame, and waits for its end: the battle
+   * takes the animation's real time. A script the VM cannot fully run plays the generic hit instead (logged).
+   * Whoever it leaves hidden stays so (Fly, U-turn, Whirlwind's target). `each` runs every tick beside it.
+   */
+  private *playAnim(
+    record: BattleAnimation | null,
+    label: string,
+    user: Side,
+    target: Side,
+    { each, effectChance = 0, ...how }: { effectChance?: number; power?: number; hideShadows?: boolean; hideHealthboxes?: boolean; each?: () => void },
+  ): Tick {
     if (!record) {
       this.deps.log.stub(`anim:${label}`, 'no animation script in the packs: the generic hit plays');
       return;
@@ -2045,7 +2136,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const sprites = this.deps.registries.pokemonSprites.get(look.species);
       const form = sprites?.forms[look.form] ?? sprites?.forms[0];
       const face = s.id & 1 ? form?.front : form?.back;
-      return { species: look.species, form: look.form, height: face?.yOffset ?? 0, visible: s.view.visible };
+      return { species: look.species, form: look.form, height: face?.yOffset ?? 0, visible: s.view.visible, substitute: s.view.substitute === true };
     };
     const weather = ({ raindance: 'rain', sandstorm: 'sandstorm', sunnyday: 'sun', hail: 'hail' } as const)[this.sim.field.weather as 'raindance'] ?? null;
     const vm = new AnimVm(record.code, {
@@ -2055,7 +2146,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       battlers: this.battlers.map(battler),
       doubles: this.doubles,
       effectChance,
-      ...(power !== undefined ? { power } : {}),
+      ...how,
       weather,
       seed: (this.deps.seed + Math.imul(++this.animCount, 0x9e3779b1)) >>> 0,
       log: this.deps.log,
@@ -2068,6 +2159,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield;
     }
     this.anim = null;
+    for (const { id, view } of this.battlers) if (view.visible || view.healthbox.visible) view.visible = !vm.sprite(id).hide;
   }
 
   /** One of the battle's own sounds, by Platinum's sequence number (BattleDeps.sound `engineSe`, else `se`), from a battler's side. */
@@ -2116,13 +2208,19 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.cries.push({ side, mod: status !== 'none' || barColor(gaugeCells(maxHp, hp, HP_PIXELS / 8).pixels) !== 'green' ? 'pinch' : 'normal', left: delay });
   }
 
-  /** decomp Task_PlayFaintingSequence: the cry to its end, the fall's sound, then the picture sinks. */
+  /** decomp Task_PlayFaintingSequence: the cry to its end, the fall's sound, a hovering foe comes down, then the picture sinks. */
   *faint(side: Side): Tick {
+    if (side.view.substitute) yield* this.swapDoll(side, false);
     this.cry(side, 'faint');
     while (this.deps.sound?.cryPlaying?.()) yield;
     this.engineSe(SE.faint, side);
+    const hover = side.id & 1 ? Math.max(0, this.deps.registries.pokemonSprites.get(side.view.species)?.yOffset ?? 0) : 0;
+    while (side.view.dy < hover) {
+      side.view.dy = Math.min(hover, side.view.dy + 8);
+      yield;
+    }
     for (let k = 8; k <= 80; k += 8) {
-      side.view.dy = k;
+      side.view.dy = hover + k;
       side.view.clip = k;
       yield;
     }
@@ -2172,7 +2270,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /** A switch-in; `dragged`: forced out by Roar or Whirlwind (no recall or withdraw line, the new one just appears). */
-  *switchIn(ident: string, dragged: boolean): Tick {
+  *switchIn(ident: string, dragged: boolean, condition: string): Tick {
     const b = this.battlerOf(ident);
     const own = this.isPlayer(b);
     const ours = (b & 1) === 0;
@@ -2181,10 +2279,12 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const index = team.sims.indexOf(sim);
     if (index < 0) throw new Error('battle: switched in an unknown Pokémon');
     const side = this.battlers[b]!;
+    this.comesInWith(team.party[index]!, sim, condition);
     if (dragged) {
       side.view.visible = false;
       side.view.healthbox.visible = false;
       team.active = index;
+      this.gauges.cameIn(b);
       Object.assign(side, this.side(team.party[index]!, b));
       if (own) this.joinFoes(index);
       else if (!ours) {
@@ -2193,7 +2293,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         this.foeTimesDamaged = 0;
         this.foeMessageFlags.clear();
       }
-      yield* this.appear([side]);
+      yield* this.comeOut([side]);
       yield* this.slideHealthboxes([side], ours ? 1 : -1);
       if (ours) this.onSwitchIn(b);
       return;
@@ -2205,6 +2305,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.intoBall(side);
     }
     team.active = index;
+    this.gauges.cameIn(b);
     Object.assign(side, this.side(team.party[index]!, b));
     if (ours) {
       if (own) this.joinFoes(index);
@@ -2218,6 +2319,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       this.foeMessageFlags.clear();
       yield* this.foeSendOut([side], false);
     }
+  }
+
+  /** The HP and condition a Pokémon comes in with, off its line: the sim may have played on, and its record may be older. */
+  private comesInWith(mon: Pokemon, sim: SimMon, condition: string): void {
+    const [, hp, status = ''] = /^(\d+)\/\d+(?: (\w+))?$/.exec(condition) ?? [];
+    if (hp === undefined) throw new Error(`battle: cannot read the condition "${condition}"`);
+    mon.hp = Number(hp) + (this.levelHp.get(sim) ?? 0);
+    mon.status = STATUS_FROM_SIM[status]!;
   }
 
   /** A battler came in: the AI forgets what it knew (decomp BattleAI_ClearKnown*), Amulet Coin doubles the prize. */
@@ -2308,7 +2417,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
           onScreen.view.exp = { into: 0, span: (table[level + 1] ?? table[level]!) - table[level]! };
           onScreen.expTemp = 0;
         }
-        if (onScreen) yield* this.animate(commonAnimation(this.deps.registries, 'level_up'), 'level_up', onScreen, onScreen);
+        if (onScreen) {
+          const { healthbox } = onScreen.view;
+          let t = 0;
+          // The healthbox flashes: 5 ticks up, 5 down (decomp Healthbox_StartLevelUpFlash).
+          yield* this.common('level_up', onScreen, onScreen, () => (healthbox.flash = 2 * Math.max(0, 5 - Math.abs(++t - 5))));
+          delete healthbox.flash;
+        }
         yield* this.print(this.text.get('PokemonGrewToLevel', [name, String(level)]));
         yield* this.levelUpWindow(mon, level, old, stats, onScreen === null);
         for (const learned of up.moves) {
@@ -2664,13 +2779,18 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /** A Pokémon goes back into its ball (decomp Task_ReturnPokemon), then its healthbox slides out. */
   private *intoBall(side: Side): Tick {
     const { view } = side;
+    if (view.substitute) yield* this.swapDoll(side, false);
     this.engineSe(SE.ballOpen, side);
-    view.flash = true;
+    const color = this.colorOf(side.mon.ball);
+    for (let amount = 0; amount <= FULL_TINT; amount++) {
+      view.tint = { color, amount };
+      yield;
+    }
     for (let t = 7; t >= 0; t--) {
       view.scale = t / 8;
       yield;
     }
-    view.flash = false;
+    delete view.tint;
     view.scale = 1;
     yield* this.gone(side);
   }
@@ -2784,6 +2904,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     } else if (rec.battleUse === BATTLE_USE_ESCAPE) {
       // Decomp subscript_escape_item.
       yield* this.say(this.text.get('UsedTheItem', [rec.name]));
+      yield* this.animateCommon('escape_item', this.player);
       this.engineSe(SE.escape, this.player);
       yield* this.say(this.text.get('GotAwaySafely'));
       this.outcome = 'fled';
@@ -2830,7 +2951,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (!shown || !(effect.hp !== shown.view.hp || effect.status !== shown.view.status)) this.engineSe(SE.item, shown);
     else {
       yield* this.usedItem(rec, shown);
-      yield* this.animate(commonAnimation(this.deps.registries, 'restore_hp'), 'restore_hp', shown, shown);
+      yield* this.animateCommon('restore_hp', shown);
       shown.view.status = effect.status;
       yield* this.gauge(shown, effect.hp);
     }
@@ -2860,13 +2981,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private *usedItem(rec: Item, on: Side, animated = true): Tick {
     yield* this.say(this.text.get('UsedTheItem', [rec.name]));
     if (this.deps.options?.scene === false) this.engineSe(SE.item, on);
-    else if (animated) yield* this.animate(commonAnimation(this.deps.registries, 'bag_item_use'), 'bag_item_use', on, on);
+    else if (animated) yield* this.animateCommon('bag_item_use', on);
   }
 
   /** A move's animation by itself, on its user. */
   private moveShow(name: string, on: Side, target = on, effectChance = 0): Tick {
     const { id } = this.data.packMove(name);
-    return this.animate(moveAnimation(this.deps.registries, id), id, on, target, effectChance);
+    return this.animateMove(id, on, target, effectChance);
   }
 
   /** X items, Guard Spec. and Dire Hit on the active Pokémon (decomp BattleSystem_UseBagItem; Gen 4: +1 stage). */
@@ -2877,7 +2998,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     yield* this.usedItem(rec, this.acting, !use.flags.includes('guardSpec'));
     if (use.flags.includes('guardSpec')) yield* this.moveShow('Mist', this.acting);
     else if (use.stages.crit) yield* this.moveShow('Focus Energy', this.acting);
-    else yield* this.animate(commonAnimation(this.deps.registries, 'stat_boost'), 'stat_boost', this.acting, this.acting);
+    else yield* this.animateCommon('stat_boost', this.acting);
     for (const [k, v] of Object.entries(use.stages)) {
       if (!v || !(k in ITEM_STAGES)) continue;
       const id = ITEM_STAGES[k as keyof typeof ITEM_STAGES];
@@ -3157,7 +3278,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       dy: 0,
       scale: 1,
       clip: 0,
-      flash: false,
       healthbox: { visible: false, dx: 0 },
     };
     return { id: battler, mon, view, hpTemp: gaugeTemp(mon.stats.hp, mon.hp, HP_PIXELS), expTemp: view.exp ? gaugeTemp(span, view.exp.into, EXP_PIXELS) : 0 };

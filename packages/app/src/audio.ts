@@ -8,6 +8,7 @@
  */
 import workletUrl from '@opensinnoh/audio/worklet?worker&url';
 import type { WorkletMessage, WorkletReply } from '@opensinnoh/audio/worklet';
+import { readStored, store } from './device-store.ts';
 import { captureError } from './telemetry/index.ts';
 import type { AssetSource, AudioCommand, AudioOutput, Registries, StubLog } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
@@ -25,10 +26,10 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = { volume: 80, muted: false 
 /** Stored settings, validated (device data): anything unreadable gives the defaults. */
 export function readAudioSettings(): AudioSettings {
   try {
-    const v = JSON.parse(localStorage.getItem(AUDIO_SETTINGS_KEY) ?? 'null') as Partial<AudioSettings> | null;
+    const v = JSON.parse(readStored(AUDIO_SETTINGS_KEY) ?? 'null') as Partial<AudioSettings> | null;
     if (v && Number.isInteger(v.volume) && v.volume! >= 0 && v.volume! <= 100 && typeof v.muted === 'boolean') return { volume: v.volume!, muted: v.muted };
   } catch {
-    // Unreadable or blocked storage: the defaults.
+    // Not JSON: the defaults.
   }
   return { ...DEFAULT_AUDIO_SETTINGS };
 }
@@ -177,11 +178,8 @@ export function createWebAudio(assets: AssetSource): WebAudio {
     settings: () => ({ ...settings }),
     setSettings(s) {
       settings = { ...s };
-      try {
-        localStorage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify(settings));
-      } catch (e) {
-        log?.stub('ui:audio-settings-storage', `audio settings are kept for this visit only: ${(e as Error).message}`);
-      }
+      const err = store(AUDIO_SETTINGS_KEY, JSON.stringify(settings));
+      if (err) log?.stub('ui:audio-settings-storage', `audio settings are kept for this visit only: ${err}`);
       apply();
     },
     suspend() {

@@ -10,7 +10,7 @@
  * unless a direction is held (the field keeps running under it, and B is the running shoes).
  */
 import { POKETCH_SCREEN, type PoketchRect, type PoketchSprite, type PoketchView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
-import type { Button, Id } from '@opensinnoh/core';
+import { nsOf, type Button, type Id } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import type { Art } from './art.ts';
@@ -451,7 +451,7 @@ export class PoketchCard {
 
   /** A Pokémon icon in the LCD palette (by luma), or a silhouette in colour 15. */
   private icon(i: PoketchView['icons'][number], registries: Registries, base: Rgb[]): void {
-    const sprites = registries.pokemonSprites.get(i.egg ? (`${i.species.split(':')[0]}:SPECIES_EGG` as Id) : i.species);
+    const sprites = registries.pokemonSprites.get(i.egg ? (`${nsOf(i.species)}:SPECIES_EGG` as Id) : i.species);
     const ref = (sprites?.forms[i.form] ?? sprites?.forms[0])?.icon;
     if (!ref) return;
     const img = this.image(ref);

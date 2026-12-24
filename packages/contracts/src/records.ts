@@ -431,6 +431,8 @@ export interface Prop {
   id: Id;
   sourceIndex?: number;
   model: Id;
+  /** Door clip cues by SDAT sourceIndex; 0 means intentionally silent. Absent in packs without door audio. */
+  doorSounds?: { open: number; close: number };
   /**
    * Animations inside the prop's glTF, by use (`open` and `close` for doors): the clip name and its
    * length in 30 Hz ticks (one DS frame per tick). The world times `doorDone` from `ticks`. A door clip
@@ -445,8 +447,6 @@ export interface Prop {
    * FieldTask_PlayElevatorAnimation): they play on this prop's materials only, while
    * `FieldView.elevatorLights` names their direction.
    */
-  /** Door clip cues by SDAT sourceIndex; 0 means intentionally silent. Absent in packs without door audio. */
-  doorSounds?: { open: number; close: number };
   animations?: Record<string, PropAnimation>;
 }
 
@@ -1387,10 +1387,6 @@ export interface AmitySquareTables {
 }
 
 /**
- * 0.29.1. The Great Marsh's tables (decomp great_marsh_daily_encounters.c, great_marsh_binoculars.c,
- * great_marsh_tram.c, scripts_safari_game.s), read from the player's ROM.
- */
-/**
  * 0.31.0. The special encounters' tables (decomp overlay005/honey_tree.c, overlay006/swarm.c,
  * trophy_garden_daily_encounters.c, pokeradar.c, ov5_021F007C.c):
  * - `honeyTrees`: the 21 trees' zones in tree-id order (sHoneyTreeMapHeaderIDs), the honey tree prop (honey_tree.nsbmd;
@@ -1413,6 +1409,10 @@ export interface SpecialEncounterTables {
   sweetScent: { labels: { faded: Id; nothing: Id }; sound: Id };
 }
 
+/**
+ * 0.29.1. The Great Marsh's tables (decomp great_marsh_daily_encounters.c, great_marsh_binoculars.c,
+ * great_marsh_tram.c, scripts_safari_game.s), read from the player's ROM.
+ */
 export interface GreatMarshTables {
   /** MAP_HEADER_GREAT_MARSH_1..6: the area numbers 0–5 (GreatMarsh_GetAreaNumFromMapId). */
   zones: Id[];

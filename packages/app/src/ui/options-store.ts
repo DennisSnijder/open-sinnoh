@@ -3,6 +3,7 @@
  * setup writes the text speed before the game chunk loads (options.ts builds the game's device on these).
  */
 import { DEFAULT_DEVICE_OPTIONS, DEVICE_OPTION_COUNTS, type DeviceOptions } from '@opensinnoh/contracts';
+import { store } from '../device-store.ts';
 
 export type Options = DeviceOptions;
 export const OPTIONS_KEY = 'lantern-nds:options'; // pre-rename name, kept: players' stored data uses it
@@ -49,12 +50,7 @@ export function parseOptions(raw: string | null, touch = false): { options: Opti
 
 /** Writes the options; returns the error message when storage refuses (private mode, quota). */
 export function storeOptions(o: Options): string | null {
-  try {
-    localStorage.setItem(OPTIONS_KEY, JSON.stringify(o));
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(OPTIONS_KEY, JSON.stringify(o));
 }
 
 /** Sets one stored option, keeping the others (unreadable or missing ones start from this device's defaults, as the game's device reads them). */

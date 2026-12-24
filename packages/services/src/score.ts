@@ -54,8 +54,13 @@ export function scoreCatch(state: GameState, registries: Registries, species: Id
   if (!state.pokedex.caught.includes(species)) incrementTrainerScore(state, registries, 'CAUGHT_SPECIES');
 }
 
-/** Decomp RECORD_CAUGHT_POKEMON and RECORD_FAINTED_IN_BATTLE (generated/game_records.txt). */
-const RECORD = { caught: 9, defeated: 41 } as const;
+/** Decomp RECORD_WILD_BATTLES_FOUGHT, RECORD_TRAINER_BATTLES_FOUGHT, RECORD_CAUGHT_POKEMON and RECORD_FAINTED_IN_BATTLE (generated/game_records.txt). */
+const RECORD = { wildBattles: 7, trainerBattles: 8, caught: 9, defeated: 41 } as const;
+
+/** Decomp encounter.c: a battle is counted as it starts, but for the catching tutorial's (the frontier's battles have no encounter task). */
+export function countBattle(state: GameState, registries: Registries, kind: BattleKind): void {
+  if (kind !== 'tutorial') addToGameRecord(state, registries, isWildKind(kind) ? RECORD.wildBattles : RECORD.trainerBattles, 1);
+}
 
 /** The records a battle grows as it goes, whatever its outcome (decomp BtlCmd_IncrementGameRecord, the catch): the foes that fainted, a caught Pokémon. */
 export function recordBattle(state: GameState, registries: Registries, result: Pick<BattleResult, 'defeated' | 'caught'>): void {

@@ -27,7 +27,7 @@ export function afterHit(l: string[]): number | null {
 }
 
 /** A move's hit on a Pokémon, or on its substitute. */
-const isHit = (l: string[]) => (l[1] === '-damage' && !source(l)) || (l[1] === '-activate' && /Substitute$/.test(l[3] ?? '') && l.includes('[damage]')) || (l[1] === '-end' && l[3] === 'Substitute');
+export const isHit = (l: string[]) => (l[1] === '-damage' && !source(l)) || (l[1] === '-activate' && /Substitute$/.test(l[3] ?? '') && l.includes('[damage]')) || (l[1] === '-end' && l[3] === 'Substitute');
 
 /** A line that says a move does nothing to a target: missed, immune, protected. */
 export const isBlocked = (l: string[]) => l[1] === '-immune' || l[1] === '-miss' || (l[1] === '-activate' && /Protect|Detect/.test(l[3] ?? ''));

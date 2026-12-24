@@ -49,6 +49,7 @@ test:Out::
     d.state.party.push(testMon(registries, 'fixture:SPECIES_MOSSLET', 5), female, male);
     run(d, 'In');
     expect(d.state.party.length).toBe(1);
+    expect(d.state.records.counts['40']).toBe(2); // RECORD_DEPOSITED_IN_DAYCARE
     expect([value(d, 'A'), value(d, 'B')]).toEqual([3, 1]); // two Pokémon; same species and OT: "get along"
     d.state.daycare.mons[0]!.steps = 216 - 100; // Skylet grows quickly: 0.8 n³ → level 6 at 172
     run(d, 'Price');
@@ -83,6 +84,7 @@ test:Hatch::
     d.vm.appDone({ app: 'hatch', nickname: 'Sprout' });
     d.until(() => !d.vm.running());
     expect(egg.nickname).toBe('Sprout');
+    expect(d.state.records.counts['49']).toBe(1); // RECORD_POKEMON_NICKNAMED
   });
 
   it('hatch_egg without a ready egg fails loudly', () => {

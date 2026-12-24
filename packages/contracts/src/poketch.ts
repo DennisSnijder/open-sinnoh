@@ -8,6 +8,7 @@
 import type { ClockTime, Id, JsonValue, Pokemon } from '@opensinnoh/core';
 import type { Facing, PoketchAppRecord } from './records.ts';
 import type { AudioHost } from './audio.ts';
+import { baseNs } from './script-games.ts';
 import type { Registries, StubLog } from './runtime.ts';
 import type { GameState, PoketchState } from './state.ts';
 
@@ -139,8 +140,7 @@ export const POKETCH_HIDDEN_FLAG = 'FLAG_POKETCH_HIDDEN';
 
 /** FLAG_POKETCH_HIDDEN of the base pack (a pack without the flag never hides the Pokétch). */
 export function poketchHidden(state: GameState, registries: Registries): boolean {
-  const ns = [...registries.newGame.keys()][0]!.split(':')[0]!;
-  const id = `${ns}:${POKETCH_HIDDEN_FLAG}` as Id;
+  const id = `${baseNs(registries)}:${POKETCH_HIDDEN_FLAG}` as Id;
   return state.flags[id] ?? registries.flags.get(id)?.initial ?? false;
 }
 

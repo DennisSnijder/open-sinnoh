@@ -18,6 +18,8 @@ export interface Side {
   view: BattlerView;
   hpTemp: number;
   expTemp: number;
+  /** It has a substitute (decomp VOLATILE_CONDITION_SUBSTITUTE), whether or not the doll stands in its place now (`view.substitute`). */
+  substitute?: boolean;
 }
 
 /**
