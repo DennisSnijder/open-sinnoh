@@ -477,7 +477,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.logPos = last + 1;
 
     this.ai = this.trainers.some((t) => t) ? createTrainerAi(reg) : null;
-    this.memory = createAiMemory(this.battleType, this.trainers.map((t) => (t ? t.items.map((i) => reg.items.get(i)?.sourceIndex ?? 0) : [])));
+    this.memory = createAiMemory(this.battleType, this.trainers.map((t) => (t ? t.items.map((i) => this.item(i).sourceIndex ?? 0) : [])));
 
     const ns = newGameRecord(reg).id.slice(0, newGameRecord(reg).id.indexOf(':'));
     const gender = setup.kind === 'tutorial' ? setup.counterpart!.gender : deps.player.gender;
@@ -2227,8 +2227,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         const lines = this.topology === 'double' ? ['doubleBattleDefeat1', 'doubleBattleDefeat2'] : ['defeat'];
         for (const key of lines) {
           const defeat = trainer.messages[key];
-          if (defeat) yield* this.say(this.text.markup(this.deps.registries.texts.get(defeat)?.text ?? '', [player]));
-          else this.deps.log.stub(`battle:trainer-defeat-text:${trainer.id}`, `the trainer has no ${key} message`);
+          if (defeat) {
+            const text = this.deps.registries.texts.get(defeat);
+            if (!text) throw new Error(`battle: missing text ${defeat}`);
+            yield* this.say(this.text.markup(text.text, [player]));
+          } else this.deps.log.stub(`battle:trainer-defeat-text:${trainer.id}`, `the trainer has no ${key} message`);
         }
         // Decomp BattleScript_CalcPrizeMoney: a double trainer pays twice; two trainers each their own.
         prize += prizeMoney(trainer.party.map((m) => m.level), trainer.classPrize, this.prizeMul) * (this.topology === 'double' ? 2 : 1);
@@ -2454,7 +2457,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (this.simMon(slot).hp === 0) throw new Error(`battle: ${this.nameOf(mon)} has no energy left to battle`);
   }
 
-  private item(id: Id): Item {
+  item(id: Id): Item {
     const rec = this.deps.registries.items.get(id);
     if (!rec) throw new Error(`battle: unknown item ${id}`);
     return rec;
@@ -2992,7 +2995,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return { roamer: { hp: sim.hp, status: STATUS_FROM_SIM[sim.status] ?? 'none' } };
   }
 
-  /** Sim → party: HP, status, PP, the held item. */
   /**
    * A sleeping Pokémon's turns at the start: a frontier battle's own (contracts `FrontierBattle.sleep`: the Arcade's
    * sleep effect, 2–5), else 3.
@@ -3003,6 +3005,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return turns || 3;
   }
 
+  /** Sim → party: HP, status, PP, the held item. */
   private pullSim(team: Team, index: number): void {
     this.pull(team.party[index]!, team.sims[index]!);
   }

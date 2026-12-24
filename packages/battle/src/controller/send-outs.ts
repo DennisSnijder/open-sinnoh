@@ -2,8 +2,8 @@
  * The balls opening at a send-out: the sound and each battler's effect (anim/send-out.ts), which plays on beside
  * the battle's script until its particles are gone.
  */
-import { bySource } from '@opensinnoh/core';
-import { baseNs, newGameRecord, type BattleDeps, type BattleView, type ParticleSystem } from '@opensinnoh/contracts';
+import { bySource, type Id } from '@opensinnoh/core';
+import { baseNs, newGameRecord, type BattleDeps, type BattleView, type Item, type ParticleSystem } from '@opensinnoh/contracts';
 import { SendOutEffect } from '../anim/send-out.ts';
 import { SplRandom } from '../anim/spl.ts';
 import type { Side } from './host.ts';
@@ -18,6 +18,7 @@ export interface SendOutHost {
   readonly deps: BattleDeps;
   readonly doubles: boolean;
   engineSe(n: number): void;
+  item(id: Id): Item;
 }
 
 export class SendOuts {
@@ -55,7 +56,7 @@ export class SendOuts {
         if (side.mon.capsule) throw new Error('battle: a Pokémon with a ball capsule, but the packs have no seal tables or battle animation data');
         continue;
       }
-      const source = side.mon.capsule ? { capsule: side.mon.capsule } : { ball: this.host.deps.registries.items.get(side.mon.ball)?.sourceIndex ?? 0 };
+      const source = side.mon.capsule ? { capsule: side.mon.capsule } : { ball: this.host.item(side.mon.ball).sourceIndex ?? 0 };
       this.rng ??= new SplRandom((this.host.deps.seed ^ 0x5eed0b11) >>> 0);
       // BattleAnimUtil_GetBattlerType: solo player 0 and enemy 1 in singles, battler + 2 in doubles.
       const type = this.host.doubles ? side.id + 2 : side.id;

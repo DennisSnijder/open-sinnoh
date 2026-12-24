@@ -4,7 +4,7 @@
  */
 import { type Battle as SimBattle, toID } from '@pkmn/sim';
 import type { Id, Pokemon } from '@opensinnoh/core';
-import type { BattleAnimation, Trainer } from '@opensinnoh/contracts';
+import type { BattleAnimation, Item, Trainer } from '@opensinnoh/contracts';
 import { aiRevealAbility, aiRevealHeldItem } from '../ai/memory.ts';
 import type { AiMemory } from '../ai/view.ts';
 import { commonAnimation, moveAnimation } from '../anim/index.ts';
@@ -135,6 +135,7 @@ export interface ProtocolHost extends BattleHost {
   readonly hitThisTurn: Set<number>;
   readonly levelHp: ReadonlyMap<SimMon, number>;
   battlerOf(ident: string): number;
+  item(id: Id): Item;
   who(side: Side): Who;
   engineSe(n: number): void;
   animate(record: BattleAnimation | null, label: string, user: Side, target: Side, effectChance?: number, power?: number): Tick;
@@ -1085,12 +1086,17 @@ export class ProtocolPlayback {
     return others.find((b) => b.view.visible) ?? others[0]!;
   }
 
+  /** The decomp number of a Pokémon's ability, as the AI's memory keeps it (0: none, or a pack's own without one). */
   private abilityNumber(mon: Pokemon): number {
-    return mon.ability ? (this.host.deps.registries.abilities.get(mon.ability)?.sourceIndex ?? 0) : 0;
+    if (!mon.ability) return 0;
+    const rec = this.host.deps.registries.abilities.get(mon.ability);
+    if (!rec) throw new Error(`battle: unknown ability ${mon.ability}`);
+    return rec.sourceIndex ?? 0;
   }
 
+  /** The decomp number of a Pokémon's held item, likewise. */
   private itemNumber(mon: Pokemon): number {
-    return mon.heldItem ? (this.host.deps.registries.items.get(mon.heldItem)?.sourceIndex ?? 0) : 0;
+    return mon.heldItem ? (this.host.item(mon.heldItem).sourceIndex ?? 0) : 0;
   }
 
   private parseHp(s: string): number {

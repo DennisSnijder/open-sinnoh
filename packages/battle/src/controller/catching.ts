@@ -250,7 +250,7 @@ export class Catching {
     if (!this.host.deps.caught.includes(mon.species)) {
       yield* this.say(this.text.get('PokemonsDataWasAddedToThePokedex', [foe.view.name]));
       // Decomp SEQ_CATCH_MON_SET_POKEDEX_DATA: the entry screen (the game hosts it: `app()`), until it closes.
-      if (this.host.deps.registries.species.get(mon.species)?.dex) {
+      if (this.host.deps.registries.species.get(mon.species)!.dex) {
         this.dexEntryOpen = true;
         this.host.prompt = { kind: 'pokedex' };
         while (this.dexEntryOpen) yield;
