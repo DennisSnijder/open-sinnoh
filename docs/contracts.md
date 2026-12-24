@@ -41,6 +41,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   scripts; `PokemonSpriteAnim.frames` with the table's loops written out; the `ui2d/battle/shadows` sheet (small, medium, large).
   An objective step's text may name the rival, as `{var 0}`. `ParticleSystem.archive: 'cut-in'` and the
   sheets `ui2d/cut_in/*` (the encounter cut-ins' art) and `ui2d/battle/substitute` (the doll). `EncounterTable.forms`: the forms wild Unown, Shellos and Gastrodon have in a zone.
+  `BattleView.transition` names the encounter cut-in (`EncounterCutIn`) and its tick, with the trainer's name (`foe`), instead of `flash` and
+  `close`: `packages/battle/src/cut-in.ts` has the timing. `MountFieldRenderer` takes only the world's `view` and `fadeState`.
 - 0.70.0: `BagView.canMove` and `moving` (SELECT moves an item within its pocket); `BerryTagView` (the Bag's CHECK TAG) with
   `BerryTables.berries[].size` and `firmness`; `GameState.flute` (optional, same schema: the Black or White Flute played last).
   `SummaryView.mon.pokerus`, `markings` and `otGender`.

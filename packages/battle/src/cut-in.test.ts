@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { chooseCutIn, CUT_IN_FLASH, CUT_INS, cutInTicks, linear, quadratic, type CutInInput } from './cut-in.ts';
+
+const WILD: CutInInput = { trainerClass: null, species: 'SPECIES_BIDOOF', terrain: 'TERRAIN_GRASS', doubles: false, frontier: false, higher: false, art: true };
+const TRAINER: CutInInput = { ...WILD, trainerClass: 'TRAINER_CLASS_YOUNGSTER', species: null };
+
+describe('encounter cut-ins', () => {
+  it('goes by the terrain and the higher level, for the wild and for ordinary trainers', () => {
+    expect(chooseCutIn(WILD)).toBe('grass-lower');
+    expect(chooseCutIn({ ...WILD, higher: true })).toBe('grass-higher');
+    expect(chooseCutIn({ ...WILD, terrain: 'TERRAIN_WATER' })).toBe('water-lower');
+    expect(chooseCutIn({ ...WILD, terrain: 'TERRAIN_CAVE', higher: true })).toBe('cave-higher');
+    expect(chooseCutIn({ ...WILD, terrain: null })).toBe('grass-lower');
+    expect(chooseCutIn(TRAINER)).toBe('trainer-grass-lower');
+    expect(chooseCutIn({ ...TRAINER, terrain: 'TERRAIN_WATER', higher: true })).toBe('trainer-water-higher');
+    expect(chooseCutIn({ ...TRAINER, terrain: 'TERRAIN_CAVE' })).toBe('trainer-cave-lower');
+    // Any other place is the grass one's.
+    expect(chooseCutIn({ ...TRAINER, terrain: 'TERRAIN_SNOW' })).toBe('trainer-grass-lower');
+  });
+
+  it('a pack without the art keeps the wild ones', () => {
+    expect(chooseCutIn({ ...TRAINER, art: false })).toBe('grass-lower');
+  });
+
+  it('every part begins before the last, black tick', () => {
+    for (const [name, at] of Object.entries(CUT_INS)) {
+      for (const v of Object.values(at).flat()) expect(v, name).toBeLessThanOrEqual(at.ticks);
+    }
+    expect(cutInTicks('grass-higher')).toBe(36);
+    expect(cutInTicks('trainer-cave-higher')).toBe(83);
+    // The DS's two flashes: 22 frames, each full for three.
+    expect(CUT_IN_FLASH.two.map((v) => v * 16)).toEqual([0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0]);
+    expect(CUT_IN_FLASH.one).toHaveLength(12);
+  });
+
+  it('moves from one value to the other and holds there', () => {
+    expect([-1, 0, 2, 4, 9].map((k) => linear(k, 0, 8, 4))).toEqual([0, 0, 4, 8, 8]);
+    expect([0, 6, 7].map((k) => quadratic(k, 0, -500, -10, 6))).toEqual([0, -500, -500]);
+    // The rate is the first step's speed: a rate past the target overshoots it.
+    expect(quadratic(4, 0, 50, 30, 6)).toBeGreaterThan(50);
+  });
+});

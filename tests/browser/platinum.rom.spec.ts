@@ -601,7 +601,7 @@ test('a real wild battle on Route 201 (m2-wild-201), drawn from the ROM, the com
   const base = pageDriver(page, SHOTS, project);
   const sceneStats = () => battleSceneStats(page);
   /** The battle canvas with the running battle's view patched (no tick passes), as a PNG. */
-  const frameWith = async (patch: 'battlers' | 'healthboxes' | { flash: number; close: number } | null) => {
+  const frameWith = async (patch: 'battlers' | 'healthboxes' | { cutIn: string; tick: number } | null) => {
     await page.evaluate((p) => {
       const battle = window.openSinnohApp!.game.battle as unknown as { view(): Record<string, unknown>; __view?: () => Record<string, unknown> };
       battle.__view ??= battle.view.bind(battle);
@@ -610,7 +610,7 @@ test('a real wild battle on Route 201 (m2-wild-201), drawn from the ROM, the com
         const v = view() as { battlers: { visible: boolean; healthbox: { visible: boolean } }[]; transition: unknown };
         if (p === 'battlers') v.battlers = v.battlers.map((b) => ({ ...b, visible: false }));
         if (p === 'healthboxes') v.battlers = v.battlers.map((b) => ({ ...b, healthbox: { ...b.healthbox, visible: false } }));
-        if (typeof p === 'object' && p) v.transition = { field: true, ...p };
+        if (typeof p === 'object' && p) v.transition = p;
         return v as never;
       };
     }, patch);
@@ -666,12 +666,12 @@ test('a real wild battle on Route 201 (m2-wild-201), drawn from the ROM, the com
         await page.setViewportSize({ width: 1280, height: 720 });
       }
       // The encounter cut-in draws the field cut into sliding bands (a patched view: mid-slice, and a flash).
-      for (const [label, t] of [['slice', { flash: 0, close: 3 / 13 }], ['flash', { flash: 0.7, close: 0 }]] as const) {
+      for (const [label, t] of [['slice', { cutIn: 'grass-lower', tick: 24 }], ['flash', { cutIn: 'grass-higher', tick: 4 }]] as const) {
         await frameWith(t);
         await page.screenshot({ path: `${SHOTS}/${project}-m2-transition-${label}.png` });
       }
       const slice = await (async () => {
-        await frameWith({ flash: 0, close: 3 / 13 });
+        await frameWith({ cutIn: 'grass-lower', tick: 24 });
         return sceneStats();
       })();
       expect(slice.colours, 'the cut field is drawn in the slice').toBeGreaterThan(32);

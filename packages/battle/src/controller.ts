@@ -50,6 +50,7 @@ import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { AnimVm, animSupport, commonAnimation, type AnimSound } from './anim/index.ts';
+import { chooseCutIn, cutInTicks } from './cut-in.ts';
 import { TextPrinter, toPrintOps } from '@opensinnoh/text';
 
 /** The player's trainer class by base (male, female); other namespaces name Platinum's TRAINER_CLASS_PLAYER_*. */
@@ -62,16 +63,6 @@ const PLAYER_CLASSES: Record<string, [string, string]> = { heartgold: ['TRAINERC
 const MESSAGE_HOLD = 20;
 /** Ticks a refused move's message stays before the move list comes back (decomp Task_WaitForAlertMessagePrint: 40 frames, no button ends it). */
 const ALERT_HOLD = 40;
-/**
- * The wild encounter cut-in (decomp EncounterEffect_Grass_*), one DS frame per tick (its tasks are main-loop
- * SysTasks): two master-brightness flashes (EncounterEffect_FlashTask: a 4-call LinearInterpolationTaskS32
- * 0 → 16, an init frame, 16 → 0, twice, between an init and a finish frame: 22 frames), then the 13-frame
- * screen slice (`close` 0 → 1), then a tick of black; the app draws them (colour and band size by level).
- * 36 ticks in all, as before (the black was padding).
- */
-const TRANSITION_FLASH = [0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0, 0, 5, 10, 16, 16, 16, 11, 6, 0, 0].map((v) => v / 16);
-const TRANSITION_SLICE = 13;
-const TRANSITION_BLACK = 1;
 const FADE_IN = 8;
 const SLIDE_IN = 24;
 const HEALTHBOX_SLIDE = 160;
@@ -232,7 +223,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   levelHp = new Map<SimMon, number>();
   // View state.
-  private transition: BattleView['transition'] = { field: true, flash: 0, close: 0 };
+  private transition: BattleView['transition'];
   private platforms = { enemyDx: 0, playerDx: 0 };
   private playerTrainer: BattleView['trainer'];
   private enemyTrainer: BattleView['enemyTrainer'] = null;
@@ -489,6 +480,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.protocol = new ProtocolPlayback(this);
     this.catching = new Catching(this);
     this.sendOuts = new SendOuts(this);
+    this.transition = this.cutIn();
     this.script = this.main();
   }
 
@@ -945,14 +937,26 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return this.trainer !== null && (this.topology === 'trainer-pair' || this.topology === 'ai-partner');
   }
 
+  private cutIn(): NonNullable<BattleView['transition']> {
+    const { registries: reg } = this.deps;
+    const local = (id: Id) => id.slice(id.indexOf(':') + 1);
+    const cutIn = chooseCutIn({
+      trainerClass: this.trainer && local(this.trainer.class),
+      species: this.trainer ? null : local(this.setup.wild[0]!.species),
+      terrain: this.setup.terrain && local(this.setup.terrain),
+      doubles: this.doubles,
+      frontier: this.frontier !== null,
+      higher: this.enemy.view.level > this.player.view.level,
+      art: [...reg.newGame.keys()].some((id) => reg.ui2d.has(`${id.slice(0, id.indexOf(':'))}:ui2d/cut_in/ball` as Id)),
+    });
+    return { cutIn, tick: 0, ...(this.trainer ? { foe: this.trainerName(this.trainer) } : {}) };
+  }
+
   private *intro(): Tick {
-    // The encounter cut-in over the field (see TRANSITION_FLASH).
-    for (const flash of TRANSITION_FLASH) {
-      this.transition = { field: true, flash, close: 0 };
-      yield;
-    }
-    for (let t = 1; t <= TRANSITION_SLICE + TRANSITION_BLACK; t++) {
-      this.transition = { field: true, flash: 0, close: Math.min(1, t / TRANSITION_SLICE) };
+    // The encounter cut-in over the field, a tick a DS frame (cut-in.ts).
+    const { cutIn } = this.transition!;
+    for (let tick = 0; tick < cutInTicks(cutIn); tick++) {
+      this.transition = { ...this.transition!, tick };
       yield;
     }
     // The scene fades in while both sides slide into place: the wild Pokémon, or the trainer.
