@@ -10,7 +10,7 @@
  * The battle bag (`bag-select`) is battle.ts.
  */
 import type { Button, Id } from '@opensinnoh/core';
-import { itemCount, newGameRecord, type BagView, type Item } from '@opensinnoh/contracts';
+import { itemCount, newGameRecord, type BagMove, type BagView, type Item } from '@opensinnoh/contracts';
 import { battlePoints, facingSoil, FIELD_USE, fieldUseOf, isHmItem, isRegistered, itemRecord, moveInPocket, playFlute, toggleRegistered, tossItem, totalAccessories, totalBackdrops, totalSeals, useRepel } from '@opensinnoh/services';
 import { berryTagScreen, hasBerryTag } from './berry-tag.ts';
 import { poffinCaseScreen } from './poffin-case.ts';
@@ -79,6 +79,29 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   };
   /** A TM or HM's row has its move beside its number (decomp LoadTMHMMoveName). */
   const rowLabel = (rec: Item) => (rec.tm ? `${rec.name} ${ctx.registries.moves.get(rec.tm)!.name}` : rec.name);
+  /** A TM's or HM's number is its item's, a berry's its place in the berry table. */
+  const berries = newGameRecord(ctx.registries).berries?.berries ?? [];
+  const numbered = (rec: Item): BagView['rows'][number]['numbered'] => {
+    const machine = /:ITEM_(TM|HM)(\d+)$/.exec(rec.id);
+    if (rec.tm && machine) {
+      const hm = machine[1] === 'HM';
+      return { kind: hm ? 'hm' : 'tm', number: hm ? String(Number(machine[2])) : machine[2]!, name: ctx.registries.moves.get(rec.tm)!.name };
+    }
+    const berry = rec.pocket === 'berries' ? berries.findIndex((b) => b.item === rec.id) : -1;
+    return berry < 0 ? undefined : { kind: 'berry', number: String(berry + 1).padStart(2, '0'), name: rec.name };
+  };
+  /** BagUI_PrintTMHMMoveStats. */
+  const moveOf = (id: Id): BagMove => {
+    const move = ctx.registries.moves.get(id)!;
+    const c = move.category;
+    return {
+      type: { label: t.t('bagMoveType'), id: move.type, name: ctx.registries.types.get(move.type)!.name },
+      category: { label: t.t('bagMoveCategory'), id: c, name: t.t(c === 'physical' ? 'sumPhysical' : c === 'special' ? 'sumSpecial' : 'sumStatus') },
+      pp: { label: t.t('bagMovePp'), value: String(move.pp) },
+      power: { label: t.t('bagMovePower'), value: move.power > 1 ? String(move.power) : t.t('bagMoveNone') },
+      accuracy: { label: t.t('bagMoveAccuracy'), value: move.accuracy > 0 ? String(move.accuracy) : t.t('bagMoveNone') },
+    };
+  };
   const say = (key: MenuKey, slots: string[], then: () => Step = () => undefined) => dialog.say(t.pages(key, ...slots), then);
   const cancel = (): Step => {
     menuSe(ctx, 1500);
@@ -233,8 +256,9 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     },
     view(): BagView {
       const keyPocket = pocketIds[pocket] === 'key_items';
-      const list = rows().map(({ item: id, count }) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0) }));
+      const list = rows().map(({ item: id, count }) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0), numbered: numbered(item(id)) }));
       const selected = list[moving ?? cursor()];
+      const machine = menu && selected ? item(selected.item).tm : undefined;
       return {
         app: 'bag',
         mode: mode.kind,
@@ -248,6 +272,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
         description: selected ? t.text(item(selected.item).description) : t.t('bagCloseDescription'),
         menu: menu ? { entries: menu.entries.map((e) => ({ label: e.label })), cursor: menu.cursor } : null,
         message: dialog.message() ?? (toss ? { text: t.t('bagTossHowMany', item(toss.item).name), waiting: false } : moving !== null ? { text: t.t('bagMoveWhere', item(rows()[moving]!.item).name), waiting: false } : null),
+        ...(machine ? { move: moveOf(machine) } : {}),
         quantity: toss ? { count: t.t('bagTossCount', String(toss.count).padStart(3, '0')) } : null,
         yesNo: dialog.yesNo(),
         canMove: canMove(),

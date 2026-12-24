@@ -37,10 +37,10 @@ function fresh(): GameState {
   return s;
 }
 
-function open(s: GameState, request: AppRequest, h: Partial<AppHost> = {}): AppModel {
+function open(s: GameState, request: AppRequest, h: Partial<AppHost> = {}, reg = registries): AppModel {
   const options = { ...DEFAULT_DEVICE_OPTIONS };
   const host: AppHost = { options: () => options, setOption: () => {}, save: () => {}, fieldMoveCheck: () => 'location', useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK, ...h };
-  return createApp(request, { registries, state: s, log: { stub: () => {} }, host });
+  return createApp(request, { registries: reg, state: s, log: { stub: () => {} }, host });
 }
 function press(app: AppModel, ...buttons: Button[]) {
   let result = null;
@@ -438,6 +438,37 @@ describe('bag use (field)', () => {
 });
 
 describe('bag pockets', () => {
+  it('numbers the TMs, HMs and berries, and shows a machine\'s move while its actions are open', () => {
+    const s = fresh();
+    const tm = { ...registries.items.get(id('ITEM_LESSON_DIG'))!, id: id('ITEM_TM07') };
+    const hm = { ...tm, id: id('ITEM_HM03'), tm: id('MOVE_STARE') };
+    const berry = { ...registries.items.get(id('ITEM_TONIC'))!, id: id('ITEM_SOFT_BERRY'), pocket: 'berries' };
+    const table = { ...record, berries: { ...record.berries, berries: [{ item: id('ITEM_REPEL') }, { item: berry.id }] } };
+    const more = { ...registries, items: new Map([...registries.items, [tm.id, tm], [hm.id, hm], [berry.id, berry]]), newGame: new Map([[record.id, table]]) } as unknown as typeof registries;
+    s.bag.tmhms = [{ item: tm.id, count: 2 }, { item: hm.id, count: 1 }, { item: id('ITEM_LESSON_DIG'), count: 1 }];
+    s.bag.berries = [{ item: berry.id, count: 3 }];
+    const app = open(s, { app: 'start-menu' }, {}, more);
+    openEntry(app, 'bag');
+    tap(app, 'pocket:4');
+    expect(bag(app).rows[0]).toMatchObject({ count: 'x3', numbered: { kind: 'berry', number: '02', name: berry.name } });
+    tap(app, 'pocket:3');
+    expect(bag(app).rows.map((r) => r.numbered)).toEqual([{ kind: 'tm', number: '07', name: 'Dig Paw' }, { kind: 'hm', number: '3', name: 'Stare' }, undefined]);
+    expect(bag(app).move).toBeUndefined();
+    tap(app, 'row:0');
+    const dig = registries.moves.get(tm.tm!)!;
+    expect(bag(app).move).toEqual({
+      type: { label: 'KIND', id: dig.type, name: registries.types.get(dig.type)!.name },
+      category: { label: 'WAY', id: dig.category, name: expect.any(String) as string },
+      pp: { label: 'PP', value: String(dig.pp) },
+      power: { label: 'FORCE', value: String(dig.power) },
+      accuracy: { label: 'AIM', value: String(dig.accuracy) },
+    });
+    press(app, 'b');
+    // A move of no power reads as dashes.
+    tap(app, 'row:1');
+    expect(bag(app).move!.power.value).toBe('---');
+  });
+
   // The DS pocket type each listed pocket is drawn as (decomp POCKET_*); the one-pocket bags list just theirs.
   it('the field bag lists the eight in order, the one-pocket bags their own, the battle bag its four', () => {
     const s = fresh();

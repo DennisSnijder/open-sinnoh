@@ -196,6 +196,9 @@
 .mm.mm-bag[data-layout='side'] .mm-stage { grid-template-columns: minmax(0, 1fr); }
 .mm-bag[data-layout='side'] .mm-pic { justify-self: center; }
 .mm-bag[data-layout='side'] .mm-bagrow { gap: 4px; }
+.mm-no { color: var(--os-muted); }
+.mm-machine { display: grid; gap: 8px; }
+.mm-sheet > .mm-machine { padding: 8px 16px; }
 .mm-pocket { color: var(--os-on-tone); }
 .mm-bagpic { min-width: calc(32px * var(--k)); min-height: calc(32px * var(--k)); }
 .mm .mm-bagpic .item-icon { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: calc(32px * var(--k)); height: calc(32px * var(--k)); background-size: 100% 100%; }

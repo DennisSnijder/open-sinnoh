@@ -4,9 +4,9 @@
  * phones, where the dock is the description). The same `BagView`, modes and taps as bag.ts.
  */
 import { h, icon, rail, type IconName } from '@opensinnoh/ui';
-import type { BagView } from '@opensinnoh/contracts';
+import type { AppMenu, BagMove, BagView } from '@opensinnoh/contracts';
 import { stop, type DrawContext } from './apps.ts';
-import { actions, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, scrolls, stageScale, tapButton, type Frame } from './modern.ts';
+import { actions, fields, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { animCell } from './sprites.ts';
 import { S } from '../strings/index.ts';
 
@@ -21,15 +21,17 @@ function pockets(d: DrawContext, v: BagView): HTMLElement {
   return r;
 }
 
-function row(d: DrawContext, v: BagView, i: number): HTMLElement {
+function row(d: DrawContext, v: BagView, i: number, phone: boolean): HTMLElement {
   const r = v.rows[i]!;
   const moving = v.moving ?? null;
   // While an item moves, the cursor is the line before the row it would go before (after the last: the list's end).
   const drop = moving === null ? '' : v.cursor === i ? ' mm-drop' : v.cursor === v.rows.length && i === v.rows.length - 1 ? ' mm-drop-end' : '';
+  // A machine's label has its number; a berry's stands before its name (on the plate where there is one).
+  const name = phone && r.numbered?.kind === 'berry' ? h('span', 'mm-nl', h('span', 'os-num mm-no', r.numbered.number), line('lab', r.label)) : line('lab', r.label);
   const b = item(
     d,
     `row:${i}`,
-    [d.art.itemIcon(r.item), line('lab', r.label), r.registered ? h('span', 'mm-reg', icon('star', 16, S.modern.registered)) : h('span'), r.count ? h('span', 'os-num', r.count) : h('span')],
+    [d.art.itemIcon(r.item), name, r.registered ? h('span', 'mm-reg', icon('star', 16, S.modern.registered)) : h('span'), r.count ? h('span', 'os-num', r.count) : h('span')],
     `mm-bagrow${drop}`,
     drop ? true : v.cursor === i && !v.menu,
     moving === null ? v.cursor === i : moving === i,
@@ -38,17 +40,27 @@ function row(d: DrawContext, v: BagView, i: number): HTMLElement {
   return b;
 }
 
-const desc = (v: BagView) => h('p', 'mm-desc', ...gameText(v.description));
+const desc = (d: DrawContext, v: BagView) => (v.move ? moveData(d, v.move) : h('p', 'mm-desc', ...gameText(v.description)));
+
+/** The machine's move while its actions are open, in the description's place. */
+const moveData = (d: DrawContext, m: BagMove) => h('div', 'mm-machine', h('div', 'mm-nl', typeMark(d, m.type.id, m.type.name), typeMark(d, m.category.id, m.category.name)), fields([m.pp, m.power, m.accuracy]));
 
 function stage(d: DrawContext, v: BagView, f: Frame): Node[] {
   const r = v.rows[v.moving ?? v.cursor];
   const menu = v.menu ? actions(d, v.menu, null).onStage() : null;
   const poffins = v.poffins ? h('p', 'mm-prompt-line', ...gameText(`${v.poffins.label} ${v.poffins.value}`)) : null;
   const out: Node[] = [bagPicture(d, v, f)];
-  if (r) out.push(plate([line('lab', r.label), ...(r.count ? [h('span', 'os-num mm-lv', r.count)] : [])], [desc(v), poffins]));
+  if (r) out.push(plate([...(r.numbered?.kind === 'berry' ? [h('span', 'os-num mm-no', r.numbered.number)] : []), line('lab', r.label), ...(r.count ? [h('span', 'os-num mm-lv', r.count)] : [])], [desc(d, v), poffins]));
   else if (poffins) out.push(plate([line('lab', v.pockets[v.pocket]!)], [poffins]));
   if (menu) out.push(menu);
   return out;
+}
+
+/** A phone's actions, a machine's move over them (its dock is under the sheet). */
+function actionSheet(d: DrawContext, v: BagView, menu: AppMenu): HTMLElement[] {
+  const [scrim, sheet] = actions(d, menu, null).asSheet() as [HTMLElement, HTMLElement];
+  if (v.move) sheet.prepend(moveData(d, v.move));
+  return [scrim, sheet];
 }
 
 /** The player's bag, open at the pocket (`bag/bag_<gender>`, as the DS shows it), with the item in front of it. */
@@ -78,7 +90,7 @@ function quantity(d: DrawContext, count: string): HTMLElement {
 export function modernBag(d: DrawContext, v: BagView): HTMLElement {
   const f = frameOf(d, { desk: 0.42, tall: 0.62, side: 0.6, info: false, max: 800 });
   const phone = f.layout === 'phone';
-  const rows = v.rows.map((_, i) => row(d, v, i));
+  const rows = v.rows.map((_, i) => row(d, v, i, phone));
   const moving = v.moving !== undefined;
   const list = scrolls(h('div', 'os-list mm-list', ...rows));
   if (!rows.length) list.append(h('p', 'mm-empty', S.modern.emptyPocket));
@@ -97,7 +109,7 @@ export function modernBag(d: DrawContext, v: BagView): HTMLElement {
       ...(v.canMove && !moving ? [tapButton(d, 'move', [icon('sort'), ...gameText(S.modern.move)], 'os-btn big')] : []),
       footButton(d, 'cancel', moving ? S.modern.cancelMove : v.cancel, v.cursor === v.rows.length && !v.menu && !moving),
     ],
-    stage: phone ? [desc(v)] : stage(d, v, f),
-    extras: [...(v.menu && phone ? actions(d, v.menu, null).asSheet() : []), ...prompts(d, moving ? { ...v, message: null } : v, v.quantity ? quantity(d, v.quantity.count) : undefined)],
+    stage: phone ? [h('p', 'mm-desc', ...gameText(v.description))] : stage(d, v, f),
+    extras: [...(v.menu && phone ? actionSheet(d, v, v.menu) : []), ...prompts(d, moving ? { ...v, message: null } : v, v.quantity ? quantity(d, v.quantity.count) : undefined)],
   });
 }

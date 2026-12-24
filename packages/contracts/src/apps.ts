@@ -789,7 +789,13 @@ export interface BagView {
    */
   pocketTypes: number[];
   pocket: number;
-  rows: { item: Id; label: string; count: string | null; registered: boolean }[];
+  /**
+   * 0.71.0 `numbered`: how the list writes a TM, an HM (its move) or a berry (its name) beside a small number, which
+   * `label` has in full or, for a berry, leaves out (BagUI_PrintTMHMNumber, BagUI_PrintBerryNumber).
+   */
+  rows: { item: Id; label: string; count: string | null; registered: boolean; numbered?: { kind: 'tm' | 'hm' | 'berry'; number: string; name: string } }[];
+  /** 0.71.0. While a TM's or HM's action window is open: its move, in the description's place (BagUI_PrintTMHMMoveStats). */
+  move?: BagMove;
   cancel: string;
   cursor: number;
   /** The selected item's description (empty on cancel). */
@@ -809,6 +815,14 @@ export interface BagView {
   moving?: number;
   /** 0.31.0. The `poffin` mode's window (decomp BagUI_DrawPoffinCountMsgBox): "POFFIN CASE" and the Poffins held. */
   poffins?: AppField;
+}
+
+export interface BagMove {
+  type: { label: string; id: Id; name: string };
+  category: { label: string; id: 'physical' | 'special' | 'status'; name: string };
+  pp: AppField;
+  power: AppField;
+  accuracy: AppField;
 }
 
 /** Decomp SummaryPage order (pokemon_summary_screen/main.h); 0.31.0 `condition`; the contest moves page is later. */
