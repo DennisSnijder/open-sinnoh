@@ -4,8 +4,7 @@
  * the egg (species, IVs, moves), egg cycles and hatching. Species, items, abilities and egg groups are
  * named by their decomp constants (`SPECIES_DITTO`, `ITEM_EVERSTONE`, …) in the pack's namespace, the
  * rule vocabulary as `HOLD_EFFECT_*` is elsewhere. Random rolls take the caller's `Rng` (the DS's LCRNG
- * rolls take the low 16 bits). Not modelled: mail, the Masuda method (parent languages are not stored),
- * egg location ids (the met zone stands in), game records.
+ * rolls take the low 16 bits). Not modelled: mail, egg location ids (the met zone stands in), game records.
  */
 import type { Id } from './ids.ts';
 import { nsOf } from './numbers.ts';
@@ -14,7 +13,9 @@ import {
   addExp,
   addMove,
   createPokemon,
+  ENGLISH,
   genderOf,
+  isShiny,
   levelFromExp,
   MAX_LEVEL,
   natureIndex,
@@ -322,6 +323,17 @@ export function buildEggMoves(dex: Dex, egg: Pokemon, father: Pokemon, mother: P
 }
 
 /**
+ * Decomp Egg_SetInitialData (the Masuda method): parents of different languages step the offspring PID (ARNG_Next) up to
+ * four times until it is shiny. The nature and the gender roll before it do not follow.
+ */
+function foreignPid(otId: number, d: Daycare): number {
+  const [a, b] = slots(d).map((m) => m.mon.language ?? ENGLISH);
+  let pid = d.offspring;
+  if (a !== b) for (let i = 0; i < 4 && !isShiny(otId, pid); i++) pid = (Math.imul(pid, 1812433253) + 1) >>> 0;
+  return pid;
+}
+
+/**
  * Decomp Daycare_GiveEggFromDaycare: the egg (level 1, the offspring PID, random IVs then three inherited,
  * the mother's form, cycles = the species' hatch cycles in its friendship, a Poké Ball, met level 0, the
  * player as OT), its moves, Volt Tackle for Pichu when a parent holds a Light Ball. The daycare's offspring
@@ -332,7 +344,8 @@ export function eggFromDaycare(dex: Dex, d: Daycare, rng: Rng, o: { trainer: Tra
   const parents = slots(d).map((m) => m.mon);
   const { species, mother, father } = eggSpeciesAndParents(dex, d);
   const form = parents[mother]!.form;
-  const egg = createPokemon(dex, { species, form, level: 1, pid: d.offspring, ivs: randomIvs(rng), ...o.trainer, ball: o.ball, met: { ...o.met, level: 0 }, isEgg: true });
+  const pid = foreignPid(o.trainer.otId, d);
+  const egg = createPokemon(dex, { species, form, level: 1, pid, ivs: randomIvs(rng), ...o.trainer, ball: o.ball, met: { ...o.met, level: 0 }, isEgg: true });
   egg.friendship = dex.species(species).hatchCycles;
   inheritIvs(egg, parents, rng);
   buildEggMoves(dex, egg, parents[father]!, parents[mother]!);
@@ -367,6 +380,7 @@ export function hatchEgg(dex: Dex, egg: Pokemon, o: { ball: Id; zone: Id | null;
     otId: egg.otId,
     otName: egg.otName,
     otGender: egg.otGender,
+    language: egg.language,
     ball: o.ball,
     moves: egg.moves,
     met: { zone: o.zone, level: 0, date: o.date, egg: { zone: egg.met.zone, date: egg.met.date } },

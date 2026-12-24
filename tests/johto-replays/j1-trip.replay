@@ -288,11 +288,13 @@ until menu 60
 +1 release a
 until app mart 300
 +1 tap row:1
+until printed
 +1 tap ok
+until printed
 +1 tap yes
+advance message 300
 +1 assert state money 2700
 +0 assert state bag.medicine [{"item":"platinum:ITEM_POTION","count":1}]
-advance message 300
 +1 press b
 +1 release b
 until app none 120

@@ -737,7 +737,8 @@ player moves nothing on but the messages.
 
 Built in menus `contest/results.ts` (state and timing, unit-tested) and app `ui/contest-results.ts` (one composition: the
 DS screen in the desktop window; elsewhere the art runs on to the room's edges, and an upright phone shows the audience
-under the stage). Not drawn: the same six lights, which the visual round's judging also has (`ov17_0223CB1C.c`).
+under the stage). The visual round's judging has the same six lights over its stage (`ov17_0223CB1C.c`), under the
+curtain, the photo and the hearts.
 
 Camera-flash timings for the field scene (`src/contest.c:127`) depend on rank.
 

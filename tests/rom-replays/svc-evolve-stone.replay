@@ -19,6 +19,7 @@ until app start-menu
 +1 assert app party
 +0 screenshot stone-party
 +1 tap slot:1
+until printed
 +1 press a
 +1 release a
 +1 assert app bag

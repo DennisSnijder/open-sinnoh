@@ -26,7 +26,8 @@ until app start-menu
 +1 tap slot:0
 +1 assert state party[0].hp 30
 +0 assert state bag.medicine [{"item":"platinum:ITEM_POTION","count":1}]
-+30 screenshot potion
++30 until printed
++0 screenshot potion
 +1 press a
 +1 release a
 +1 assert app bag
@@ -36,36 +37,38 @@ until app start-menu
 +1 tap menu:0
 +90 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
 +1 assert app party
 +1 tap slot:0
+until printed
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
+until printed
 +1 press a
 +1 release a
 +1 assert app summary
 +1 tap move:0
+until printed
 +1 tap move:0
+until printed
 +1 assert state party[0].moves ["platinum:MOVE_BULLET_SEED","platinum:MOVE_WITHDRAW","platinum:MOVE_ABSORB","platinum:MOVE_RAZOR_LEAF"]
 +0 assert state bag.tmhms []
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 # ITEMS: the Repel (100 steps)
 +1 tap pocket:0
 +1 tap row:0
 +1 tap menu:0
+until printed
 +1 assert state repel 100
 +0 assert state bag.items []
 +1 press a
@@ -76,7 +79,9 @@ until app start-menu
 +1 tap menu:1
 +1 tap qty:+1
 +1 tap ok
+until printed
 +1 tap yes
+until printed
 +1 assert state bag.balls [{"item":"platinum:ITEM_POKE_BALL","count":3}]
 +1 press a
 +1 release a

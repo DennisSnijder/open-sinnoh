@@ -45,6 +45,8 @@ export class ScriptMenu {
   private geometry: { x: number; y: number; width: number; rows: number } | null = null;
   /** FieldMenuManager_ShowListMenuWithCursorPosition: the list starts at a remembered offset and cursor row. */
   private remembered = false;
+  /** HeartGold's touch screen menu (ov27_0225CA98): B picks the last entry ("SEE YA!", "EXIT") instead. */
+  cancelPicksLast = false;
 
   constructor(
     private readonly anchor: { x: number; y: number },
@@ -132,7 +134,10 @@ export class ScriptMenu {
       }
     }
     if (pressed('a')) return this.current.index;
-    if (pressed('b')) return this.canCancel ? MENU_RESULT.cancel : null;
+    if (pressed('b')) {
+      if (!this.canCancel) return null;
+      return this.cancelPicksLast ? this.entries.at(-1)!.index : MENU_RESULT.cancel;
+    }
     if (this.kind === 'list') {
       if (pressed('up')) this.moveList(-1);
       else if (pressed('down')) this.moveList(1);

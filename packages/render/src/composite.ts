@@ -86,8 +86,16 @@ export interface FieldOutput {
    * `opaque` its alpha-31 texels, `blend` the others. Absent: the material's own alpha test.
    */
   texels?: 'opaque' | 'blend';
+  /** A character: its fog flag is `actorsFogged`'s, shared by all of them. */
+  actor?: boolean;
   /** Map and prop parts: the angled camera's cutaway can leave the pixels out (cutaway.ts). */
   cutaway?: boolean;
+}
+
+/** Every character's outputs: polygon ID 0, the fog flag on unless a map feature keeps them clear of its fog. */
+const ACTOR_FIELD_ID = new THREE.Vector4(0, 0, 0, 1);
+export function actorsFogged(on: boolean): void {
+  ACTOR_FIELD_ID.w = on ? 1 : 0;
 }
 
 /**
@@ -122,7 +130,7 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
   const before = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    shader.uniforms.uFieldId = { value: new THREE.Vector4(out.polygonId / 63, 0, 0, material.transparent || !out.fog ? 0 : 1) };
+    shader.uniforms.uFieldId = { value: out.actor ? ACTOR_FIELD_ID : new THREE.Vector4(out.polygonId / 63, 0, 0, material.transparent || !out.fog ? 0 : 1) };
     if (out.texels) {
       if (!shader.fragmentShader.includes('#include <alphatest_fragment>')) throw new Error(`render: material ${material.name} has no alpha test to draw texel alpha in`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA[out.texels]}`);

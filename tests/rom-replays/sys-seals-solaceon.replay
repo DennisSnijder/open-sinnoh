@@ -41,6 +41,7 @@ until app start-menu
 +1 tap pocket:7
 +1 tap row:0
 +1 tap menu:0
+until printed
 +1 assert text platinum:Bag_Text_SealCaseMessage 0 0=15
 +1 press b
 +1 release b

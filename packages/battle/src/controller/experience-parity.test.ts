@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calcStats } from '@opensinnoh/core';
+import { calcStats, type Pokemon } from '@opensinnoh/core';
 import { battle, configure, damageRolls, dex, f, mon, registries, untilPrompt } from './parity-fixture.ts';
 import { idle } from './idle.ts';
 
@@ -118,7 +118,6 @@ describe('Platinum EXP adapter parity (battle-parity E1–E5)', () => {
   });
 
   it('E6: a double, the second Pokémon levels up before later damage in the turn: the healthbox adds the gain to the HP shown, then takes the damage', () => {
-    // The sim runs the whole turn first: the HP it holds at the level-up is the turn's end (after the poison).
     const lead = mon('DUSKULL', 50, 'SPLASH');
     const second = mon('PIDGEY', 30, 'SEISMIC_TOSS');
     second.stats = calcStats(dex.form(second.species, second.form).baseStats, 30, second.ivs, second.evs, dex.nature(second.pid));
@@ -151,7 +150,65 @@ describe('Platinum EXP adapter parity (battle-parity E1–E5)', () => {
     expect(shown[1]).toBe(hp + gain);
     expect(Math.min(...shown)).toBe(hp + gain - poison);
     expect(b.battlers[2]!.view).toMatchObject({ hp: hp + gain - poison, maxHp: second.stats.hp });
-    expect(second.hp).toBe(hp + gain - poison);
-    expect(b.teams[2]!.sims[1]!.hp).toBe(second.hp);
+    expect(b.teams[2]!.sims[1]!.hp).toBe(hp + gain - poison);
+  });
+
+  /** A double: the lead's Splash, then the second Pokémon fells the first foe and levels up; the other foe is `foe`. */
+  function levelUpInADouble(foe: Pokemon, hp?: number) {
+    const lead = mon('DUSKULL', 50, 'SPLASH');
+    const second = mon('PIDGEY', 30, 'SEISMIC_TOSS');
+    second.stats = calcStats(dex.form(second.species, second.form).baseStats, 30, second.ivs, second.evs, dex.nature(second.pid));
+    second.hp = hp ?? second.stats.hp;
+    second.exp = dex.expTable(dex.form(second.species, second.form).growthRate)[31]! - 1;
+    const old = { ...second.stats };
+    const camper = registries.trainers.get(f('TRAINER_CAMPER'))!;
+    const member = (p: Pokemon) => ({ ...camper.party[0]!, species: p.species, level: p.level, moves: p.moves, heldItem: null });
+    const fish = mon('MAGIKARP', 50, 'SPLASH'); fish.hp = 1;
+    const trainer = { ...camper, double: true, party: [member(fish), member(foe)] };
+    const b = battle([lead, second], { kind: 'trainer', trainers: [trainer.id], wild: [], topology: 'double' }, { ...registries, trainers: new Map([[trainer.id, trainer]]) });
+    configure(b, 1, fish);
+    configure(b, 3, foe);
+    untilPrompt(b);
+    b.choose({ kind: 'move', slot: 0, target: 1 });
+    untilPrompt(b);
+    return { b, second, old };
+  }
+
+  /** Runs `before` as the second foe's move comes up, aimed at the second Pokémon. */
+  function atTheFoesMove(b: ReturnType<typeof battle>, before: () => void) {
+    const sim = b.sim as unknown as { runAction(a: { choice: string; pokemon?: unknown; targetLoc?: number }): unknown };
+    const run = sim.runAction.bind(b.sim);
+    sim.runAction = (a) => {
+      if (a.choice !== 'move' || a.pokemon !== b.teams[3]!.sims[1]) return run(a);
+      before();
+      return run({ ...a, targetLoc: 2 });
+    };
+  }
+
+  it('E3: a level gained mid-turn counts at once: the other foe, slower, meets the new stats and level', () => {
+    const ghost = mon('DUSKULL', 50, 'SPLASH');
+    ghost.stats.speed = 1;
+    const { b, second, old } = levelUpInADouble(ghost);
+    const seen: { level: number; def: number; maxhp: number }[] = [];
+    const mine = b.teams[2]!.sims[1]!;
+    atTheFoesMove(b, () => seen.push({ level: mine.level, def: mine.storedStats.def, maxhp: mine.maxhp }));
+    b.choose({ kind: 'move', slot: 0, target: 1 });
+    untilPrompt(b);
+    expect(second.level).toBe(31);
+    expect(second.stats.hp).toBeGreaterThan(old.hp);
+    expect(seen).toEqual([{ level: 31, def: second.stats.defense, maxhp: second.stats.hp }]);
+  });
+
+  it('E3: the HP a level-up adds saves the Pokémon from a hit that would have felled it', () => {
+    const foe = mon('SNORLAX', 20, 'SEISMIC_TOSS');
+    foe.stats.speed = 1;
+    const { b, second, old } = levelUpInADouble(foe, 20);
+    atTheFoesMove(b, () => {});
+    b.choose({ kind: 'move', slot: 0, target: 1 });
+    untilPrompt(b);
+    const gain = second.stats.hp - old.hp;
+    expect(gain).toBeGreaterThan(0);
+    expect(b.teams[2]!.sims[1]!.hp).toBe(gain);
+    expect(b.battlers[2]!.view.hp).toBe(gain);
   });
 });

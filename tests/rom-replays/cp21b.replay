@@ -525,6 +525,7 @@ until app start-menu
 +1 tap pocket:0
 +1 tap row:2
 +1 tap menu:0
+until printed
 +1 assert state repel 250
 +1 press a
 +1 release a
@@ -705,32 +706,30 @@ until app start-menu
 +1 tap menu:0
 +90 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
 +1 assert app party
 +1 tap slot:1
+until printed
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
+until printed
 +1 press a
 +1 release a
 +1 assert app summary
 +1 tap move:3
 +1 tap move:3
+until printed
 +1 assert state party[1].moves ["platinum:MOVE_EARTHQUAKE","platinum:MOVE_DRAGON_CLAW","platinum:MOVE_CRUNCH","platinum:MOVE_CUT"]
-+260 press a
-+260 press a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b

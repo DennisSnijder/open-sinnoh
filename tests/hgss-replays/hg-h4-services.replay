@@ -25,7 +25,8 @@ until app start-menu
 +1 tap slot:0
 +1 assert state party[0].hp 25
 +0 assert state bag.medicine []
-+30 press a
++30 until printed
++0 press a
 +1 release a
 +1 assert app bag
 +1 press b
@@ -117,11 +118,13 @@ until menu 60
 until app mart 300
 # One Potion for $300; the clerk's thanks, then out of the list and SEE YA!
 +1 tap row:1
+until printed
 +1 tap ok
+until printed
 +1 tap yes
+advance message 300
 +1 assert state money 2700
 +0 assert state bag.medicine [{"item":"heartgold:ITEM_POTION","count":1}]
-advance message 300
 +1 press b
 +1 release b
 until app none 120

@@ -21,6 +21,7 @@ until app start-menu
 +1 assert app bag
 +1 tap pocket:0
 +1 tap row:0
+until printed
 +1 assert state party[0].heldItem "platinum:ITEM_GRISEOUS_ORB"
 +0 assert state party[0].form 1
 +0 assert state party[0].ability "platinum:ABILITY_LEVITATE"
@@ -45,6 +46,7 @@ until app start-menu
 +1 tap slot:0
 +1 tap menu:2
 +1 tap menu:1
+until printed
 +1 assert state party[0].heldItem null
 +0 assert state party[0].form 0
 +0 assert state party[0].ability "platinum:ABILITY_PRESSURE"

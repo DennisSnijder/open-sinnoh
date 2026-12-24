@@ -5,7 +5,7 @@
  * ROM's rows and texts); the second screen's copy of the rows, 208 frames later, is left out. Under them the
  * scenes run on the decomp's timeline (code constants: the global frames 1830, 4815, 6000, 6960, 7980, 8280,
  * 10080 and the fade lengths): morning ride, seven memories, day ride, three memories, night ride, four
- * Twinleaf pictures (crossfades shown as cuts), the final screen (A, Start or frame 10080). Then the OpenSinnoh
+ * Twinleaf pictures (crossfading), the final screen (A, Start or frame 10080). Then the OpenSinnoh
  * card (engine text). On a repeat clear Start skips to the final screen.
  */
 import { ENGLISH, forLanguage, GERMAN } from '@opensinnoh/core';
@@ -45,6 +45,7 @@ const SCENES: Scene[] = ['morning', 'memories-1', 'day', 'memories-2', 'night', 
 const MEMORIES_1 = 7;
 const MEMORIES = 10;
 const TWINLEAF = 4;
+const CROSSFADE = 16;
 
 /** A brightness transition (decomp BrightnessController, one step a main loop): `from` to `to` in `steps`. */
 class Fade {
@@ -134,8 +135,8 @@ export function creditsScreen(ctx: MenuContext, skippable: boolean): Screen {
           if (memory! >= TWINLEAF - 1) [art, state] = [new Fade(1, 0, 32), 4];
           else [memory, cooldown, state] = [memory! + 1, 0, 3];
         } else if (state === 3) {
-          // The 16-step crossfade of the next picture (shown as a cut).
-          if (++cooldown >= 17) state = 1;
+          // EndCreditsTwinleafScene_TransitionBGs: the next picture blends in over 16 steps.
+          if (++cooldown >= CROSSFADE) state = 1;
         } else if (art.done) return true;
         return false;
       }
@@ -206,6 +207,7 @@ export function creditsScreen(ctx: MenuContext, skippable: boolean): Screen {
         sceneFrame: frame - sceneStart,
         scene: card ? 'card' : name === 'memories-1' || name === 'memories-2' ? 'memories' : name,
         memory,
+        ...(name === 'twinleaf' && state === 3 ? { crossfade: { from: memory! - 1, level: cooldown / CROSSFADE } } : {}),
         gender: ctx.state.gender,
         lines: card ? [] : lines(),
         brightness: art.value,

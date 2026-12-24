@@ -36,6 +36,7 @@ import { scratchOff } from './scratch-off.ts';
 import { arcadeApp, frontierRecords, castleApp, factoryApp, hallBoard } from './frontier.ts';
 import { credits, hallOfFame } from './hall-of-fame.ts';
 import { icon, type IconName } from './icons.ts';
+import { says } from './letters.ts';
 import { party } from './party.ts';
 import { modernBag } from './modern-bag.ts';
 import { modernBerryTag } from './modern-berry-tag.ts';
@@ -46,7 +47,7 @@ import { modernSummary } from './modern-summary.ts';
 import { footButton, frameOf, screen } from './modern.ts';
 import { summary } from './summary.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
-import { bgPicture } from './sprites.ts';
+import { bgPicture, playing } from './sprites.ts';
 import type { Palette } from './pixel-font.ts';
 import type { OptionsScreen } from './options-screen.ts';
 import { S } from '../strings/index.ts';
@@ -114,9 +115,14 @@ export function framed(d: DrawContext, className: string, ...children: Node[]): 
 
 /** A DS message box (the options' frame type, or the context's own). */
 export function messageBox(d: DrawContext, text: string, waiting: boolean): HTMLElement {
-  const box = el('div', `msg-box${waiting ? ' waiting' : ''}`, d.flow(text, true));
+  const box = says(el('div', `msg-box${waiting ? ' waiting' : ''}`, d.flow(text, true)), text);
   d.art.frame(box, d.messageFrame ?? `windows/message_box_${String(d.frame).padStart(2, '0')}`);
   box.setAttribute('aria-live', 'polite');
+  // The waiting arrow on the frame's right, in its colours (apps.css); packs without it get a drawn one.
+  if (waiting) {
+    const [path, frame] = d.messageFrame ? ['windows/scroll_cursor_underground', 0] as const : ['windows/scroll_cursor', d.frame] as const;
+    box.append(...playing({ ...d, unit: d.scale }, path, frame, 0, 0, 'msg-arrow'));
+  }
   if (waiting) {
     // Focusable like a button, but a div: a <button> would lay out (shrink-to-fit) differently.
     box.setAttribute('role', 'button');
@@ -322,9 +328,12 @@ function save(d: DrawContext, v: SaveView): HTMLElement {
   const box = el('div', 'save-box');
   if (v.phase === 'ask') {
     // One line where the window can be that wide; a phone's wraps it into the two lines the box always has.
-    box.append(el('p', 'message', d.flow(v.message, true)), el('div', 'choices', stop(d, 'yes', [d.text(v.yes)], 'choice', v.cursor === 0), stop(d, 'no', [d.text(v.no)], 'choice', v.cursor === 1)));
+    const choices = el('div', 'choices', stop(d, 'yes', [d.text(v.yes)], 'choice', v.cursor === 0), stop(d, 'no', [d.text(v.no)], 'choice', v.cursor === 1));
+    // YES and NO have their room while the question prints.
+    if (v.message.asks) choices.classList.add('to-come');
+    box.append(el('p', 'message', says(d.flow(v.message.text, true), v.message.text)), choices);
   } else {
-    const msg = v.phase === 'done' ? d.flow(v.message, true) : el('span', 'ui-error', v.message);
+    const msg = v.phase === 'done' ? says(d.flow(v.message.text, true), v.message.text) : el('span', 'ui-error', v.message.text);
     box.append(stop(d, 'ok', [msg], 'message message-button', true));
   }
   box.setAttribute('aria-live', 'polite');

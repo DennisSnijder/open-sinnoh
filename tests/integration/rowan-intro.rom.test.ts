@@ -26,7 +26,7 @@ describe.skipIf(!romPath)("Rowan's intro (OPENSINNOH_NDS_ROM)", () => {
     const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, seed: 1, log, now: () => '2026-01-01T00:00:00.000Z' });
     const sent: AudioCommand[] = [];
     game.audioOutput = { send: (c) => void sent.push(c) };
-    const app = createRowanIntro({ registries: game.registries, log, sound: game.sound, textDelay: 1, defaults: { player: 'A', rival: 'B' } });
+    const app = createRowanIntro({ registries: game.registries, log, sound: game.sound, textDelay: 1, defaults: { player: 'A', rival: 'B' }, random: () => 0 });
     const seen: string[] = [];
     let result: AppResult | null = null;
     const step = (pressed: Button[] = [], tap?: string) => {
@@ -87,5 +87,13 @@ describe.skipIf(!romPath)("Rowan's intro (OPENSINNOH_NDS_ROM)", () => {
     expect(starts).toContain('platinum:SEQ_OPENING');
     expect(starts.some((s) => /PV/.test(s) || s.includes('cry'))).toBe(true);
     expect(sent.some((c) => c.op === 'volume' && c.volume === 0)).toBe(true);
+  });
+
+  it('has a name for every empty entry (TEXT_BANK_GENERIC_NAMES: the boys\', the girls\', the rival\'s)', () => {
+    const { registries } = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, seed: 1 });
+    const { messages } = registries.textBanks.get('platinum:TEXT_BANK_GENERIC_NAMES' as Id)!;
+    const names = [...messages.slice(0, 36), ...messages.slice(88, 90)].map((id) => plainText(registries.texts.get(id)!.text));
+    expect(names).toHaveLength(38);
+    for (const n of names) expect(n).toMatch(/^\S{1,7}$/u);
   });
 });

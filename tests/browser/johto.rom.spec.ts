@@ -1,11 +1,13 @@
 /**
- * Johto J1 to J4 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J6 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
  * the naming screen, and the walk goes on through Violet City to Sprout Tower and into Dark Cave's dark, up Violet Gym's
  * elevator, to Route 32 and the Ruins of Alph; Union Cave, the Slowpoke Well, Azalea's Apricorn tree, Kurt's list, a ride
- * in Azalea's Gym and Ilex Forest's tree; the trainer card's Johto page, in both menu styles. Without the
+ * in Azalea's Gym and Ilex Forest's tree; Route 34 with the Day Care's yard, Goldenrod with its lift and Gym, and Route 35;
+ * the strange tree on Route 36, Ecruteak City, its theater, the Burned Tower with the beasts, and Morty's Gym in the dark;
+ * the trainer card's Johto page, in both menu styles. Without the
  * add-on, Options shows no Johto row at all. Screenshots go to test-artifacts/johto (gitignored: ROM content, never commit).
  */
 import { readFileSync } from 'node:fs';
@@ -154,7 +156,9 @@ async function play(name: string, text: string, at: Record<string, () => Promise
       await at[line.action.name]?.();
       await waitForScene(page);
       // The field is drawn, read from the canvas: under load a phone screenshot can miss the WebGL frame and come out black.
-      if (line.action.name !== 'thief-name') expect((await mainCanvasStats(page)).litShare, line.action.name).toBeGreaterThan(0.02);
+      // Morty's Gym is nearly all black.
+      const lit = line.action.name === 'ecruteak-gym' ? 0.004 : 0.02;
+      if (line.action.name !== 'thief-name') expect((await mainCanvasStats(page)).litShare, line.action.name).toBeGreaterThan(lit);
     },
   });
   expect(result.error).toBeUndefined();
@@ -295,6 +299,108 @@ test("Union Cave, the Slowpoke Well, Azalea's Apricorn tree, Kurt's list, the Gy
   await play('johto-kurt.replay', KURT);
   await play('johto-azalea-gym.replay', AZALEA_GYM);
   await play('johto-ilex.replay', ILEX);
+});
+
+/** The Department Store's lift: its panel's floors, and up to the fifth. */
+const LIFT = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_GOLDENROD_DEPARTMENT_STORE_1F 19 3 up
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_ELEVATOR" 600
++0 release up
+until idle
++0 press left
+until position 2 6 300
++0 release left
+until idle
++0 press left
++2 release left
+until idle
+${A}until message 300
+advance text 600
+until menu 600
++12 screenshot goldenrod-lift
++4 press a
++1 release a
+advance text 1200
+until idle 1800
+`;
+
+/** Bibarel left with the couple: it stands in the house's yard. */
+const DAY_CARE = `${START}party 2 platinum:SPECIES_LUXRAY 66
+set var johto:VAR_JOHTO 4
+set var hgss:VAR_UNK_408E 5
+warp hgss:MAP_ROUTE_34_DAYCARE 3 7 up
+until idle
+${A}until message 300
+advance text 900
+until yesno 900
+${A}until message 300
+advance text 600
+until app party 1200
++1 tap slot:1
++1 tap menu:0
+until app none 600
+advance text 1200
+until yesno 600
++1 press b
++1 release b
+until message 300
+advance text 1200
+until idle 900
++0 screenshot day-care
+`;
+
+test("Route 34, the Day Care's yard, Goldenrod with its lift and Whitney's Gym, and Route 35", async () => {
+  test.setTimeout(900_000);
+  await play('johto-r34.replay', place('hgss:MAP_ROUTE_34', 368, 419, 'route-34'));
+  await play('johto-daycare.replay', DAY_CARE);
+  await play('johto-goldenrod.replay', place('hgss:MAP_GOLDENROD', 352, 372, 'goldenrod'));
+  await play('johto-goldenrod-north.replay', place('hgss:MAP_GOLDENROD', 346, 352, 'goldenrod-radio-tower'));
+  await play('johto-lift.replay', LIFT);
+  const door = registries.zones.get('hgss:MAP_GOLDENROD_GYM')!.events.warps[0]!;
+  await play('johto-goldenrod-gym.replay', place('hgss:MAP_GOLDENROD_GYM', door.x, door.z - 1, 'goldenrod-gym'));
+  await play('johto-r35.replay', place('hgss:MAP_ROUTE_35', 361, 277, 'route-35'));
+});
+
+/** The Dance Theater: Team Rocket's Grunt bothers the Kimono Girl as the player comes in. */
+const THEATER = `${START}warp hgss:MAP_ECRUTEAK_DANCE_THEATER 7 13 up
+until message 600
++30 screenshot dance-theater
+`;
+/** Morty's Gym once he is back in it: the fog, and the first Medium's candle, which lights the floor at her feet. */
+const ECRUTEAK_GYM = `${START}set var johto:VAR_JOHTO 4
+set var hgss:VAR_UNK_4079 2
+set flag hgss:FLAG_UNK_247 true
+warp hgss:MAP_ECRUTEAK_GYM 16 49 up
++0 wild flee
+until idle
++0 press up
+until position 16 42 600
++0 release up
+until idle
++0 screenshot ecruteak-gym
+`;
+/** The Burned Tower's basement, a step before the beasts. */
+const BEASTS = `${START}set var johto:VAR_JOHTO 4
+set flag hgss:FLAG_HIDE_BURNED_TOWER_B1F_RAIKOU false
+set flag hgss:FLAG_HIDE_BURNED_TOWER_B1F_ENTEI false
+set flag hgss:FLAG_HIDE_BURNED_TOWER_B1F_SUICUNE false
+warp hgss:MAP_BURNED_TOWER_B1F 21 16 left
+until idle
++0 screenshot burned-tower-beasts
+`;
+
+test("Route 36's tree, Ecruteak City with its theater, the Burned Tower and Morty's Gym in the dark", async () => {
+  test.setTimeout(900_000);
+  await play('johto-r36.replay', place('hgss:MAP_ROUTE_36', 415, 248, 'route-36-tree'));
+  await play('johto-r37.replay', place('hgss:MAP_ROUTE_37', 393, 206, 'route-37'));
+  await play('johto-ecruteak.replay', place('hgss:MAP_ECRUTEAK', 397, 176, 'ecruteak'));
+  await play('johto-ecruteak-tower.replay', place('hgss:MAP_ECRUTEAK', 377, 151, 'ecruteak-burned-tower'));
+  await play('johto-theater.replay', THEATER);
+  await play('johto-burned.replay', place('hgss:MAP_BURNED_TOWER_1F', 15, 24, 'burned-tower'));
+  await play('johto-beasts.replay', BEASTS);
+  await play('johto-ecruteak-gym.replay', ECRUTEAK_GYM);
 });
 
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);

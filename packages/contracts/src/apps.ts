@@ -591,6 +591,13 @@ export interface AppMenu {
 export interface AppMessage {
   text: string;
   waiting: boolean;
+  /**
+   * 0.76.0. Set while the box prints letter by letter (`text` so far): the whole page, for its layout and screen readers.
+   * A tap finishes it.
+   */
+  page?: string;
+  /** 0.76.0. With `page`: YES/NO or a number to choose comes once it is printed. */
+  asks?: true;
 }
 
 /** The YES/NO window: taps `yes`, `no`. */
@@ -701,7 +708,8 @@ export interface SaveView {
   app: 'save';
   info: AppField[];
   phase: 'ask' | 'done' | 'error';
-  message: string;
+  /** 0.76.0 an `AppMessage` (it prints); YES/NO shows once `ask` is printed. */
+  message: AppMessage;
   yes: string;
   no: string;
   cursor: 0 | 1;
@@ -1277,7 +1285,7 @@ export interface MartView {
   menuCursor: number;
   money: AppField;
   /** The clerk's message box; `waiting` while it waits for A or B. */
-  message: { text: string; waiting: boolean } | null;
+  message: AppMessage | null;
   /**
    * Buy: the stock, price on the right; sell: the pocket's items, count on the right. 0.72.0 `numbered`: as `BagView.rows`
    * (a machine by its move, Shop_MenuPrintCallback).
@@ -1457,7 +1465,8 @@ export interface MysteryGiftView {
  * The naming screen (decomp naming_screen.c): the prompt, the entity icon, the entered text and the
  * keyboard: pages UPPER, lower and Others (5 rows × 13), the home row's page buttons, BACK and OK.
  * Physical typing fills the same buffer. Taps: `key:<row>:<col>`, `page:<i>`, `del`, `ok`,
- * `type:<text>` (characters typed on a keyboard, entered in order; ones not on the pages are ignored).
+ * `type:<text>` (characters typed on a keyboard, entered in order; ones not on the pages are ignored) and `erase` (its
+ * Backspace).
  */
 export interface NamingView {
   app: 'naming';
@@ -1475,6 +1484,10 @@ export interface NamingView {
   keys: string[][];
   /** Row -1 is the home row: columns 0–2 the page buttons, 3 BACK, 4 OK. */
   cursor: { row: number; col: number };
+  /** 0.74.0. After a touch the cursor is not shown; the next button only shows it again. */
+  cursorHidden?: true;
+  /** 0.77.0. The key just entered from the keyboard, while the DS marks it (18 ticks, or until the next input); `n` counts them. */
+  press?: { row: number; col: number; n: number };
   back: string;
   ok: string;
 }
@@ -1718,6 +1731,8 @@ export interface CreditsView {
   sceneFrame: number;
   scene: 'morning' | 'memories' | 'day' | 'night' | 'twinleaf' | 'final' | 'card';
   memory: number | null;
+  /** 0.73.1. The picture before `memory`, which blends in over it (`level`, 0–1). */
+  crossfade?: { from: number; level: number };
   gender: 'male' | 'female';
   lines: SceneLine[];
   brightness: number;

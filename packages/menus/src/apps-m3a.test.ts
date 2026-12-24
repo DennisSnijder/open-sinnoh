@@ -23,7 +23,7 @@ import {
   type TrainerCardView,
 } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
-import { createApp } from './index.ts';
+import { createApp } from '../../../tests/fixtures/settled.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -63,6 +63,21 @@ const bag = (app: AppModel) => app.view() as BagView;
 function dismiss(app: AppModel) {
   for (let i = 0; i < 20 && (app.view() as { message?: { waiting: boolean } | null }).message?.waiting; i++) press(app, 'a');
 }
+
+describe('the credits', () => {
+  it('blend each Twinleaf picture into the next over 16 ticks', () => {
+    const text = [...registries.texts.values()].find((t) => !t.text.includes('{'))!.id;
+    const reg = { ...registries, newGame: new Map([[record.id, { ...record, credits: [{ text, y: 0, centered: true }] }]]) };
+    const app = open(fresh(), { app: 'credits', skippable: false }, {}, reg);
+    const blends: { picture: number | null; from: number; level: number }[] = [];
+    for (let i = 0; i < 8400; i++) {
+      app.step({ held: [], pressed: [], touch: null });
+      const v = app.view();
+      if (v.app === 'credits' && v.crossfade) blends.push({ picture: v.memory, ...v.crossfade });
+    }
+    expect(blends).toEqual([0, 1, 2].flatMap((from) => Array.from({ length: 16 }, (_, i) => ({ picture: from + 1, from, level: i / 16 }))));
+  });
+});
 
 describe('a Pokémon\'s facts beside a list (MonSheetView)', () => {
   it('are the summary\'s: types, item, stats with the nature\'s marks, ability, moves with their PP; none for an Egg', () => {
@@ -1012,6 +1027,9 @@ describe('naming screen', () => {
     tap(app, 'page:1');
     tap(app, 'key:0:2');
     expect(view(app).text).toBe('ABc');
+    // The first button after a touch only shows the cursor.
+    press(app, 'b');
+    expect(view(app).text).toBe('ABc');
     press(app, 'b');
     tap(app, 'type:ce{}9');
     expect(view(app).text).toBe('ABce9');
@@ -1019,6 +1037,68 @@ describe('naming screen', () => {
     const same = open(s, { app: 'naming', kind: 'player', initial: 'Ari', maxLength: 7, gender: 'male', pokemon: null });
     tap(same, 'type:   ');
     expect(tap(same, 'ok')).toEqual({ app: 'naming', name: null });
+  });
+
+  it('marks the key just entered, until its animation ends or the next input; a full name refuses more without a mark', () => {
+    const app = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 2, gender: 'male', pokemon: null });
+    press(app, 'a');
+    expect(view(app).press).toEqual({ row: 0, col: 0, n: 1 });
+    let ticks = 1;
+    for (; view(app).press; ticks++) app.step({ held: [], pressed: [], touch: null });
+    expect(ticks).toBe(18);
+    expect(view(app).press).toBeUndefined();
+    press(app, 'a');
+    expect(view(app)).toMatchObject({ press: { row: 0, col: 0, n: 2 }, cursor: { row: -1, col: 4 } });
+    tap(app, 'key:0:3');
+    expect(view(app)).toMatchObject({ text: 'AA' });
+    expect(view(app).press).toBeUndefined();
+  });
+
+  // sHomeRowAll and NamingScreen_MoveCursor: the button row is 13 cells, columns 6 and 7 a gap.
+  it('moves over the button row as the DS: past the gap, off a button at the column it was entered', () => {
+    const app = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null });
+    const at = (...buttons: Button[]) => (press(app, ...buttons), [view(app).cursor.row, view(app).cursor.col]);
+    tap(app, 'key:0:1');
+    press(app, 'up');
+    expect(at('up')).toEqual([-1, 0]);
+    expect(at('down')).toEqual([0, 1]);
+    // Across the gap: up from the top row's G to the bottom row, and back.
+    tap(app, 'key:0:6');
+    press(app, 'up');
+    expect(at('up')).toEqual([4, 6]);
+    expect(at('down')).toEqual([0, 6]);
+    // The buttons in turn, each left at the cell it was entered at.
+    expect(at('start')).toEqual([-1, 4]);
+    expect(at('down')).toEqual([0, 12]);
+    expect(at('up', 'left')).toEqual([-1, 3]);
+    expect(at('up')).toEqual([4, 10]);
+    expect(at('down', 'left')).toEqual([-1, 2]);
+    expect(at('down')).toEqual([0, 5]);
+    expect(at('up', 'left', 'left', 'left')).toEqual([-1, 4]);
+    expect(at('right')).toEqual([-1, 0]);
+  });
+
+  // NamingScreen_ProcessCharacterInput and NamingScreen_UpdateCursor's draw flag.
+  it('a touch hides the cursor; the next button only shows it, Start on OK; typing leaves it alone', () => {
+    const app = open(fresh(), { app: 'naming', kind: 'player', initial: '', maxLength: 7, gender: 'male', pokemon: null });
+    const hidden = () => view(app).cursorHidden ?? false;
+    tap(app, 'del');
+    tap(app, 'page:0');
+    expect(hidden()).toBe(false); // nothing went, no other page
+    tap(app, 'key:0:2');
+    expect([hidden(), view(app).text]).toEqual([true, 'C']);
+    press(app, 'a');
+    expect([hidden(), view(app).text, view(app).cursor]).toEqual([false, 'C', { row: 0, col: 2 }]);
+    tap(app, 'page:1');
+    expect(hidden()).toBe(true);
+    press(app, 'select');
+    expect([hidden(), view(app).page]).toEqual([false, 1]);
+    tap(app, 'del');
+    press(app, 'start');
+    expect([hidden(), view(app).cursor]).toEqual([false, { row: -1, col: 4 }]);
+    tap(app, 'type:ab');
+    tap(app, 'erase');
+    expect([hidden(), view(app).text]).toEqual([false, 'a']);
   });
 
   it('stops at the length limit and jumps to OK', () => {

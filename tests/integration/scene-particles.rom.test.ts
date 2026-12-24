@@ -77,16 +77,21 @@ describe.skipIf(!ROM)('the scenes’ particles (OPENSINNOH_NDS_ROM)', () => {
     g.state.bag[g.registries.items.get(P(item))!.pocket!] = [{ item: P(item), count: 1 }] as never;
     g.state.gameTime.now = { ...g.state.gameTime.now, hour: 12 };
     const screen = partyScreen({ ...g, text: new MenuText(g.registries) } as never, { kind: species === 'SHAYMIN' ? 'use' : 'give', item: P(item) });
+    // As the app stack does: the screen's tick, then its message's.
+    const step = () => {
+      screen.tick!(idle);
+      if (screen.dialog!.printing) screen.dialog!.print(idle);
+    };
     screen.input({ button: 'a' });
-    for (let i = 0; i < 300 && !(screen.view() as PartyView).burst; i++) {
-      screen.tick?.(idle);
-      if ((screen.view() as PartyView).message?.waiting) screen.input({ button: 'a' });
+    for (let i = 0; i < 1000 && !(screen.view() as PartyView).burst; i++) {
+      step();
+      if ((screen.view() as PartyView).message?.waiting) screen.dialog!.input({ button: 'a' });
     }
     const views: PartyView[] = [];
     for (let v = screen.view() as PartyView; v.burst; v = screen.view() as PartyView) {
       views.push(v);
       if (views.length > 400) throw new Error('the burst does not end');
-      screen.tick!(idle);
+      step();
     }
     expect(views[0]!.burst).toMatchObject({ slot: 0 });
     const changed = views.findIndex((v) => v.slots[0]!.form === 1);
@@ -94,7 +99,7 @@ describe.skipIf(!ROM)('the scenes’ particles (OPENSINNOH_NDS_ROM)', () => {
     expect(views.filter((v) => v.burst!.particles.length).length).toBeGreaterThan(at);
     expect(g.heard).toContain(P(se));
     expect(g.heard.at(-1)).toBe('cry');
-    screen.tick!(idle);
+    step();
     expect((screen.view() as PartyView).message).not.toBeNull();
   });
 });

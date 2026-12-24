@@ -1,0 +1,191 @@
+from j6-route36.replay
+# Johto J6 (docs/research/johto-expansion.md): Ecruteak's Dance Theater with the Grunt and Surf's giver, and the Burned Tower
+# with Eusine, the rival and the beasts' release.
++0 wild flee
+# the Dance Theater: a Team Rocket Grunt, and Surf
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 600
++0 release down
+until idle 900
++0 press left
+until position 394 184 600
++0 release left
+until idle
++0 press up
+until position 394 175 600
++0 release up
+until idle
++0 press right
+until position 397 175 600
++0 release right
+until idle
++0 press up
+until position 397 174 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_ECRUTEAK_DANCE_THEATER" 600
++0 release up
+until message 900
+advance text 1800
+until idle 1800
++0 press up
+until position 7 11 600
++0 release up
+until idle
++0 press left
+until position 3 11 600
++0 release left
+until idle
++0 press up
+until position 3 7 600
++0 release up
+until idle
++0 press right
+until position 7 7 600
++0 release right
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 900
+battle auto 20000
+until message 3000
+advance text 1800
+until idle 1800
++0 press left
+until position 3 7 600
++0 release left
+until idle
++0 press down
+until message 600
++0 release down
+advance text 2400
+until idle 1800
++0 press down
+until position 3 16 600
++0 release down
+until idle
++0 press right
+until position 7 16 600
++0 release right
+until idle
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 600
++0 release down
+until idle 900
++0 assert state flags["hgss:FLAG_GOT_HM03"] true
+# the Burned Tower: Eusine, the rival
++0 press down
+until position 397 175 600
++0 release down
+until idle
++0 press left
+until position 380 175 600
++0 release left
+until idle
++0 press up
+until position 380 163 600
++0 release up
+until idle
++0 press right
+until position 381 163 600
++0 release right
+until idle
++0 press up
+until position 381 156 600
++0 release up
+until idle
++0 press left
+until position 376 156 600
++0 release left
+until idle
++0 press up
+until position 376 150 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_BURNED_TOWER_1F" 600
++0 release up
+until idle 900
++0 press up
+until position 15 23 600
++0 release up
+until idle
++0 press right
+until position 18 23 600
++0 release right
+until idle
++0 press right
+until message 600
++0 release right
+advance text 1800
+until idle 1800
++0 press up
+until position 19 22 600
++0 release up
+until idle
++0 press right
+until position 22 22 600
++0 release right
+until idle
++0 press up
+until position 22 20 600
++0 release up
+until idle
++0 press up
+until message 600
++0 release up
+advance text 1800
+battle auto 20000
+until message 3000
+advance text 1800
+until idle 1800
+# down to the beasts, who leap away: Raikou and Entei roam Johto from now on
++0 press up
+until position 23 20 600
++0 release up
+until idle
++0 press left
+until position 22 20 600
++0 release left
+until idle
++0 press up
+until position 22 17 600
++0 release up
+until idle
++0 press left
+until position 21 17 600
++0 release left
+until idle
++0 press up
+until position 21 15 600
++0 release up
+until idle
++0 press right
+until position 22 15 600
++0 release right
+until idle
++0 press down
+until state player.zone "hgss:MAP_BURNED_TOWER_B1F" 600
++0 release down
+until idle 900
++0 press left
+until position 21 16 600
++0 release left
+until idle
++0 press left
+until message 3000
++0 release left
+advance text 1800
+until idle 1800
++0 assert state roamers.johto.slots[0].species "platinum:SPECIES_RAIKOU"
++0 assert state roamers.johto.slots[1].species "platinum:SPECIES_ENTEI"
++0 assert state vars["hgss:VAR_UNK_4079"] 2

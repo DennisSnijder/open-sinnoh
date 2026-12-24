@@ -11,7 +11,7 @@ import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { at, atTiles, board, boardContext, dsPair } from './board.ts';
 import { el } from './core.ts';
 import type { Palette } from './pixel-font.ts';
-import { bgPicture, sprite, tapButton } from './sprites.ts';
+import { bgPicture, playing, sprite, tapButton } from './sprites.ts';
 import { S } from '../strings/index.ts';
 
 /** Front: ID, name, money, Pokédex, score (17 tiles wide), time, adventure started (28 tiles) at card_text.c's windows; `started` is the last. */
@@ -167,18 +167,7 @@ const TOUCH = 40;
 const touchAt = (i: number): [number, number] => [BADGES[i]![0], i < 4 ? 40 : 96];
 /** The sparkles over a bright badge: two, or four (`trainer_case/sparkles`' animations), as they turn. */
 function sparkles(d: DrawContext, anim: number, x: number, y: number): HTMLElement[] {
-  const sheet = d.art.sheet('trainer_case/sparkles');
-  if (!sheet) return [];
-  const { frames } = sheet.animations![anim]!;
-  const total = frames.reduce((n, f) => n + f.ticks, 0);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let from = 0;
-  return frames.slice(0, still ? 1 : undefined).map((f) => {
-    const node = sprite(d, 'trainer_case/sparkles', f.cell, x, y, 'badge-sparkles')!;
-    const [a, b] = [from / total, (from += f.ticks) / total];
-    if (!still) node.animate([{ opacity: a ? 0 : 1, offset: 0 }, ...(a ? [{ opacity: 1, offset: a }] : []), ...(b < 1 ? [{ opacity: 0, offset: b }] : []), { opacity: b < 1 ? 0 : 1, offset: 1 }], { duration: (total * 1000) / 30, iterations: Infinity, easing: 'steps(1, end)' });
-    return node;
-  });
+  return playing(d, 'trainer_case/sparkles', anim, x, y, 'badge-sparkles');
 }
 
 /** The badge case: its art, the badges got, its button (closes); while signing, the prompt, DONE and the confirmation. */

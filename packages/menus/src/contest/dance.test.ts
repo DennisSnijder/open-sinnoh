@@ -9,6 +9,7 @@ import { readPackFolder, type Button, type Id } from '@opensinnoh/core';
 import { setupPokemon, type ContestDanceRoundView, type ContestDanceTables, type ContestSession, type InputFrame, type Registries } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { contestRandom } from '@opensinnoh/services';
+import { DEFAULT_DEVICE_OPTIONS } from '@opensinnoh/contracts';
 import { CONTEST_DANCE_TEXTS, createDanceRound } from './dance.ts';
 import { backupStep, classify, DanceClock, DanceLog, danceTiming, gradeStep, leadStep, newDanceAi, planLead, roundStart, sequencerTicks, snap, songTicks, stepPoints, type DanceStep } from './dance-rules.ts';
 
@@ -258,7 +259,7 @@ describe('the round on the fixture pack', () => {
 
   /** Runs a round with a player who leads on the beats and copies the logged steps (keys or taps), A on messages. */
   function dance(s: ContestSession, by: 'keys' | 'taps') {
-    const round = createDanceRound({ session: s, registries: reg, state, host: {} as never, log: { stub: () => {} }, rng: () => contestRandom(s) });
+    const round = createDanceRound({ session: s, registries: reg, state, host: { options: () => ({ ...DEFAULT_DEVICE_OPTIONS }) } as never, log: { stub: () => {} }, rng: () => contestRandom(s) });
     const r = round as unknown as { measure: { round: number; state: number; start: number } | null; clock: { frame: number } | null; log: DanceLog };
     const dirs: Button[] = ['up', 'down', 'left', 'right'];
     const views: ContestDanceRoundView[] = [];

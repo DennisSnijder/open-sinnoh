@@ -15,6 +15,7 @@
 import { bySharedSource, forLanguage, type Button, type Id } from '@opensinnoh/core';
 import { MYSTERY_GIFT_TEXT, MYSTERY_GIFTS, type AppHost, type GameState, type MysteryGiftId, type MysteryGiftView, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { cardGiftPending, gameLanguage, giftForCode, giftReceivable, GIFT_CODE_LENGTH, mysteryGiftOf, receiveGift, trashCard } from '@opensinnoh/services';
+import { TEXT_SPEED } from '@opensinnoh/text';
 import { menuSe } from './context.ts';
 import { Dialog } from './dialog.ts';
 import { namingScreen } from './naming.ts';
@@ -79,7 +80,8 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
   const t = new MenuText(o.registries, MYSTERY_GIFT_MESSAGES);
   const ctx = { registries: o.registries, text: t, host: o.host, log: o.log };
   const se = (n: number) => menuSe(ctx, n);
-  const dialog = new Dialog(t.message(TEXT.yes), t.message(TEXT.no), se);
+  // Decomp MysteryGiftApp: the messages print fast whatever the option; the cards' question is drawn at once.
+  const dialog = new Dialog({ yes: t.message(TEXT.yes), no: t.message(TEXT.no), sound: se, speed: () => (mode.kind === 'cards' ? TEXT_SPEED.instant : TEXT_SPEED.fast) });
   const mg = () => mysteryGiftOf(o.state);
   const cards = () => mg().cards.flatMap((c, slot) => (c ? [slot] : []));
   const speciesId = (n: number): Id => {
@@ -111,17 +113,17 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
       const gift = giftForCode(code);
       if (!gift) {
         se(SE_CONFIRM);
-        return dialog.say(t.messagePages(TEXT.none), toMenu);
+        return dialog.say(t.printMessage(TEXT.none), toMenu);
       }
       const can = giftReceivable(o.state, gift);
-      if (can !== 'ok') return dialog.say(t.messagePages(can === 'already' ? TEXT.already : can === 'cards' ? TEXT.noCardRoom : TEXT.overloaded), toMenu);
+      if (can !== 'ok') return dialog.say(t.printMessage(can === 'already' ? TEXT.already : can === 'cards' ? TEXT.noCardRoom : TEXT.overloaded), toMenu);
       mode = { kind: 'offer', gift };
-      return dialog.confirm(t.messagePages(TEXT.receiveThis), (yes) => {
+      return dialog.confirm(t.printMessage(TEXT.receiveThis), (yes) => {
         if (!yes) return toMenu();
         return wait(t.message(TEXT.receiving), RECEIVE_TICKS, () => {
           receiveGift(o.state, gift, o.date());
           se(SE_RECEIVED);
-          return dialog.say(t.messagePages(TEXT.received), () => done(true));
+          return dialog.say(t.printMessage(TEXT.received), () => done(true));
         });
       });
     });
@@ -171,7 +173,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
     }
     const slot = cards()[m.index]!;
     return dialog.confirm(
-      t.messagePages(cardGiftPending(o.state, slot) ? TEXT.notPickedUp : TEXT.throwAway),
+      t.printMessage(cardGiftPending(o.state, slot) ? TEXT.notPickedUp : TEXT.throwAway),
       (yes) => {
         if (!yes) return;
         return wait(t.message(TEXT.discarding), DISCARD_TICKS, () => {
@@ -223,6 +225,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
       pendingCode = null;
       return code === null ? toMenu() : search(code);
     },
+    dialog,
     input(i: Input): Step {
       if (mode.kind === 'wait') return;
       if (dialog.active) return dialog.input(i);

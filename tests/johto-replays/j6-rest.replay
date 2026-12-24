@@ -1,0 +1,16 @@
+from j5-route35.replay
+# Johto J6 (docs/research/johto-expansion.md): back to Goldenrod's Pokémon Center first, as Route 35's battles leave the party
+# spent (on some seeds with one Pokémon standing). The walk there and back is j5-route35's own.
+warp hgss:MAP_GOLDENROD_POKECENTER_1F 8 13 up
++0 wild flee
+until idle
++1 press a
++1 release a
+until message 300
+advance text 900
+until yesno 600
++1 press a
++1 release a
+advance text 1200
+until idle 1200
++0 assert state blackOut "hgss:MAP_GOLDENROD_POKECENTER_1F"

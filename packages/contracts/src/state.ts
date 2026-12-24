@@ -177,7 +177,9 @@ export const ROAMING_ROUTES = [
   'ROUTE_212_SOUTH', 'ROUTE_213', 'ROUTE_214', 'ROUTE_215', 'ROUTE_216', 'ROUTE_217', 'ROUTE_218', 'ROUTE_219', 'ROUTE_220', 'ROUTE_221',
   'ROUTE_222', 'VALLEY_WINDWORKS_OUTSIDE', 'FUEGO_IRONWORKS_OUTSIDE',
 ].map((n) => `MAP_HEADER_${n}`);
-
+/** pokeheartgold ROAMER_LOC_JOHTO_*: the routes Johto's two roamers can be on, in its order. */
+export const JOHTO_ROAMING_ROUTES = [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 42, 43, 44, 45, 46].map((n) => `MAP_ROUTE_${n}`);
+export const JOHTO_ROAMING_SLOTS = 2;
 
 /** An active roamer (decomp Roamer): what its battles start from and leave behind. */
 export interface Roamer {
@@ -214,6 +216,8 @@ export interface RoamerState {
   routes: number[];
   current: Id | null;
   previous: Id | null;
+  /** 0.78.0, same schema. HeartGold's Raikou and Entei (ROAMER_RAIKOU, ROAMER_ENTEI) on Johto's routes; absent before their release. */
+  johto?: { slots: (Roamer | null)[]; routes: number[] };
 }
 
 /** Decomp HALL_OF_FAME_MAX_ENTRIES and the total's cap (HallOfFame_AddEntry stops adding at 9999). */

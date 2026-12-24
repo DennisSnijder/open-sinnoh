@@ -10,7 +10,7 @@ import { DEFAULT_DEVICE_OPTIONS, EASY_CHAT_BANKS, EASY_CHAT_SENTENCE_BANKS, give
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { newMail } from '@opensinnoh/services';
 import { EASY_CHAT_MESSAGES } from './easy-chat.ts';
-import { createApp } from './index.ts';
+import { createApp } from '../../../tests/fixtures/settled.ts';
 import { MAIL_MESSAGES } from './mail.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');

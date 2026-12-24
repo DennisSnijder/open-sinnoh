@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readPackFolder, type Button } from '@opensinnoh/core';
+import { readPackFolder, type Button, type Id } from '@opensinnoh/core';
 import type { AppModel, AppResult, AppView, InputFrame, NamingView, RowanIntroView, StubLog } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { createRowanIntro } from './index.ts';
@@ -20,8 +20,8 @@ class Driver {
   result: AppResult | null = null;
   ticks = 0;
   readonly seen: string[] = [];
-  constructor(skip = false) {
-    this.app = createRowanIntro({ registries, log, textDelay: 1, defaults: { player: 'Ari', rival: 'Bo' }, skip });
+  constructor(skip = false, regs = registries, random = () => 0) {
+    this.app = createRowanIntro({ registries: regs, log, textDelay: 1, defaults: { player: 'Ari', rival: 'Bo' }, random, skip });
   }
   get view(): AppView {
     return this.app.view();
@@ -136,7 +136,41 @@ describe("Rowan's intro (fixture pack)", () => {
     expect(d.seen).not.toContain('Off you go, Kai.');
   });
 
-  it('ADVENTURE INFO shows its six blocks; NO on the name goes back to the gender; a preset rival name; empty names keep the defaults', () => {
+  it('an empty name becomes one of the ROM\'s, by gender (NamingScreen_UseDefaultName)', () => {
+    const bank = 'fixture:TEXT_BANK_GENERIC_NAMES' as Id;
+    const messages = Array.from({ length: 90 }, (_, i) => `fixture:Generic_${i}` as Id);
+    const regs = {
+      ...registries,
+      textBanks: new Map([...registries.textBanks, [bank, { id: bank, messages }]]),
+      texts: new Map([...registries.texts, ...messages.map((id, i) => [id, { id, text: `N${i}` }] as const)]),
+    };
+    const names = (random: () => number, girl: boolean) => {
+      const d = new Driver(true, regs, random);
+      d.until((v) => v.app === 'rowan-intro' && v.gender !== null);
+      d.step(girl ? ['right'] : []);
+      d.step(['a']);
+      d.menu();
+      d.step([], 'menu:0');
+      d.until((v) => v.app === 'naming');
+      d.step([], 'ok');
+      d.menu();
+      d.step([], 'menu:0');
+      d.menu();
+      d.step([], 'menu:0');
+      d.until((v) => v.app === 'naming');
+      d.step([], 'ok');
+      d.menu();
+      d.step([], 'menu:0');
+      d.until(() => d.result !== null);
+      return (d.result as { names: unknown }).names;
+    };
+    expect(names(() => 0, false)).toEqual({ player: 'N0', rival: 'N88' });
+    expect(names(() => 0.999, false)).toEqual({ player: 'N17', rival: 'N89' });
+    expect(names(() => 0, true)).toEqual({ player: 'N18', rival: 'N88' });
+    expect(names(() => 0.999, true)).toEqual({ player: 'N35', rival: 'N89' });
+  });
+
+  it('ADVENTURE INFO shows its six blocks; NO on the name goes back to the gender; a preset rival name; empty names keep the defaults in a pack without them', () => {
     const d = new Driver();
     d.menu();
     d.step([], 'menu:0');

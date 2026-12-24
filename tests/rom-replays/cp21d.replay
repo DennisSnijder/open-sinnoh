@@ -271,6 +271,7 @@ until app start-menu
 +1 tap pocket:0
 +1 tap row:2
 +1 tap menu:0
+until printed
 +1 assert state repel 250
 +0 assert state bag.items[item="platinum:ITEM_MAX_REPEL"].count 1
 +1 press a

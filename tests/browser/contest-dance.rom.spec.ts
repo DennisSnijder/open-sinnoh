@@ -168,7 +168,7 @@ test('sys-contest-normal-cool to the dance: the dancers wear their outfits', asy
   const project = test.info().project.name;
   const base = pageDriver(page, SHOTS, `${project}-dance-outfits`);
   const lines = readReplay('sys-contest-normal-cool.replay').split('\n');
-  const cut = lines.findIndex((l) => l.startsWith('+1964 press down'));
+  const cut = lines.findIndex((l) => l.startsWith('until state app.round.buttons.dim false'));
   expect(cut).toBeGreaterThan(0);
   const text = [...lines.slice(0, cut), '+2 screenshot dance-outfits'].join('\n');
   let checked = false;

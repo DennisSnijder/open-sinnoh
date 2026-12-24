@@ -1,0 +1,525 @@
+from j5-plain.replay
+# Johto J5 (docs/research/johto-expansion.md): the city's SquirtBottle, Bicycle, lift, TMs and Name Rater, and Route 35 to
+# both ends of what is open: the National Park's gate and, past the tree Cut opens, the way to Route 36.
++0 wild flee
+# the Flower Shop: the SquirtBottle, now that Whitney is beaten
++0 press down
+until position 352 370 600
++0 release down
+until idle
++0 press right
+until position 361 370 600
++0 release right
+until idle
++0 press up
+until position 361 335 600
++0 release up
+until idle
++0 press right
+until position 371 335 600
++0 release right
+until idle
++0 press up
+until position 371 333 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_FLOWER_SHOP" 600
++0 release up
+until idle
++0 press up
+until position 5 6 600
++0 release up
+until idle
++0 press left
+until position 3 6 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 1200
+until idle 900
++0 assert state bag.key_items[3].item "hgss:ITEM_SQUIRTBOTTLE"
++0 press right
+until position 5 6 600
++0 release right
+until idle
++0 press down
+until position 5 8 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 600
++0 release down
+until idle
+# the Bike Shop: this trainer has no Bicycle, so its owner lends one
++0 press down
+until position 371 342 600
++0 release down
+until idle
++0 press left
+until position 361 342 600
++0 release left
+until idle
++0 press down
+until position 361 355 600
++0 release down
+until idle
++0 press right
+until position 369 355 600
++0 release right
+until idle
++0 press down
+until position 369 363 600
++0 release down
+until idle
++0 press right
+until position 373 363 600
++0 release right
+until idle
++0 press down
+until position 373 375 600
++0 release down
+until idle
++0 press left
+until position 370 375 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_BIKE_SHOP" 600
++0 release up
+until idle
++0 press up
+until position 6 7 600
++0 release up
+until idle
++0 press right
+until position 8 7 600
++0 release right
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 900
+until yesno 600
++1 press a
++1 release a
+until message 300
+advance text 900
+until yesno 600
++1 press a
++1 release a
+until message 600
+advance text 1200
+until idle 900
++0 assert state bag.key_items[4].item "platinum:ITEM_BICYCLE"
++0 press down
+until position 8 10 600
++0 release down
+until idle
++0 press left
+until position 6 10 600
++0 release left
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 600
++0 release down
+until idle
+# the Department Store: the lift to the fifth floor, a TM, and down again
++0 press right
+until position 373 375 600
++0 release right
+until idle
++0 press up
+until position 373 363 600
++0 release up
+until idle
++0 press left
+until position 368 363 600
++0 release left
+until idle
++0 press up
+until position 368 355 600
++0 release up
+until idle
++0 press left
+until position 361 355 600
++0 release left
+until idle
++0 press down
+until position 361 370 600
++0 release down
+until idle
++0 press right
+until position 365 370 600
++0 release right
+until idle
++0 press up
+until position 365 369 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_1F" 600
++0 release up
+until idle
++0 press up
+until position 12 3 600
++0 release up
+until idle
++0 press right
+until position 19 3 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_ELEVATOR" 600
++0 release up
+until idle
++0 press left
+until position 2 6 600
++0 release left
+until idle
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+until message 300
+advance text 600
+until menu 600
++4 press down
++2 release down
++4 press a
++1 release a
+advance text 1200
+until idle 1800
++0 press up
+until position 2 5 600
++0 release up
+until idle
++0 press right
+until position 3 5 600
++0 release right
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_5F" 600
++0 release down
+until idle
++0 press down
+until position 19 7 600
++0 release down
+until idle
++0 press right
+until position 21 7 600
++0 release right
+until idle
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+until menu 600
++4 press a
++1 release a
+until app mart 900
++30 tap row:1
+until printed
++1 tap ok
+until printed
++1 tap yes
+advance message 300
++1 press b
++1 release b
+until menu 900
++4 press b
++1 release b
+advance text 900
+until idle 900
++0 assert state bag.tmhms[0].item "platinum:ITEM_TM17"
++0 press up
+until position 21 3 600
++0 release up
+until idle
++0 press left
+until position 19 3 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_ELEVATOR" 600
++0 release up
+until idle
++0 press left
+until position 2 6 600
++0 release left
+until idle
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+until message 300
+advance text 600
+until menu 600
++4 press down
++2 release down
++4 press down
++2 release down
++4 press down
++2 release down
++4 press down
++2 release down
++4 press down
++2 release down
++4 press a
++1 release a
+advance text 1200
+until idle 1800
++0 press up
+until position 2 5 600
++0 release up
+until idle
++0 press right
+until position 3 5 600
++0 release right
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD_DEPARTMENT_STORE_1F" 600
++0 release down
+until idle
++0 press down
+until position 19 10 600
++0 release down
+until idle
++0 press left
+until position 12 10 600
++0 release left
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 600
++0 release down
+until idle
+# the Name Rater
++0 press down
+until position 365 370 600
++0 release down
+until idle
++0 press left
+until position 357 370 600
++0 release left
+until idle
++0 press up
+until position 357 335 600
++0 release up
+until idle
++0 press left
+until position 352 335 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_NAME_RATER_HOUSE" 600
++0 release up
+until idle
++0 press up
+until position 5 5 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 600
+until yesno 600
++1 press a
++1 release a
+until message 600
+advance text 600
+until app party 900
++1 tap slot:0
++1 tap menu:0
+until app none 600
+advance text 900
+until yesno 900
++1 press a
++1 release a
+until message 600
+advance text 900
+until app naming 900
++1 tap type:Kong
++1 tap ok
+until app none 600
+until message 900
+advance text 1200
+until idle 900
++0 assert state party[0].nickname "Kong"
++0 press down
+until position 5 7 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 600
++0 release down
+until idle
+# Route 35: the gatehouse, where a man would lend a Spearow with a letter: the party is full
++0 press down
+until position 352 335 600
++0 release down
+until idle
++0 press right
+until position 358 335 600
++0 release right
+until idle
++0 press up
+until position 358 326 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_ROUTE_35_GOLDENROD_GATEHOUSE" 600
++0 release up
+until idle
++0 press up
+until position 5 8 600
++0 release up
+until idle
++0 press left
+until position 3 8 600
++0 release left
+until idle
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+until message 300
+advance text 600
+until yesno 600
++1 press a
++1 release a
+until message 600
+advance text 1200
+until idle 900
++0 press up
+until position 3 3 600
++0 release up
+until idle
++0 press right
+until position 5 3 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_ROUTE_35" 600
++0 release up
+until idle
+# Route 35: Firebreather Walt, and the gate to the National Park, which is shut
++0 press up
+until position 358 308 600
++0 release up
+until idle
++0 press right
+until position 361 308 600
++0 release right
+until idle
++0 press up
+until position 361 303 600
++0 release up
+until idle
++0 press right
+until position 371 303 600
++0 release right
+until idle
++0 press up
+until position 371 288 600
++0 release up
+until idle
++0 press left
+until message 900
++0 release left
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press left
+until message 900
++0 release left
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press left
+until position 362 288 600
++0 release left
+until idle
++0 press up
+until message 900
++0 release up
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press up
+until message 900
++0 release up
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press up
+until position 362 277 600
++0 release up
+until idle
++0 press left
+until position 361 277 600
++0 release left
+until idle
++0 press right
+until position 362 277 600
++0 release right
+until idle
++0 press up
+until message 900
++0 release up
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press up
+until position 362 268 600
++0 release up
+until idle
++0 press up
+until message 300
++0 release up
+advance text 600
+until idle 600
++0 assert position hgss:MAP_ROUTE_35 362 268
+# the tree in the corner: Cut, and past it the way to Route 36
++0 press right
+until message 900
++0 release right
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press right
+until position 380 268 600
++0 release right
+until idle
++0 press up
+until position 380 266 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until yesno 900
++1 press a
++1 release a
+advance text 2000
+until idle 3000
++0 press up
+until position 380 265 600
++0 release up
+until idle

@@ -11,7 +11,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp, RECEIVE_TICKS, SEARCH_TICKS } from '@opensinnoh/menus';
 import { allowTestGiftCodes, TEST_GIFT_CODES } from '@opensinnoh/services';
-import { DEFAULT_DEVICE_OPTIONS, type AppHost } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, type AppHost, type MysteryGiftView } from '@opensinnoh/contracts';
 import { DEFAULT_CLOCK, type Button } from '@opensinnoh/core';
 import { audioTrace, fixtureAudio } from '../fixtures/audio.ts';
 import { romPacks, romSlice } from '../rom.ts';
@@ -55,7 +55,12 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
       state.tick++;
     };
     const heard = (from = 0) => sounds.filter((s) => s.op === 'start').map((s) => [s.tick - from, s.source]);
-    return { state, step, sounds, heard };
+    /** Until its message has printed. */
+    const read = () => {
+      do step();
+      while ((app.view() as MysteryGiftView).message?.page !== undefined);
+    };
+    return { state, step, read, sounds, heard };
   }
 
   it('sounds: list moves, choices and cancel confirm; "no gift" confirms as it shows', () => {
@@ -71,6 +76,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
     const at = g.state.tick;
     for (let i = 0; i < SEARCH_TICKS + 2; i++) g.step();
     expect(g.heard(at)).toEqual([[SEARCH_TICKS - 1, 1500]]);
+    g.read();
     g.sounds.length = 0;
     g.step('a'); // the message goes
     g.step('b'); // EXIT by cancel
@@ -85,6 +91,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
       g.step(undefined, `type:${TEST_GIFT_CODES.darkrai}`);
       g.step(undefined, 'ok');
       for (let i = 0; i < SEARCH_TICKS + 2; i++) g.step();
+      g.read();
       g.sounds.length = 0;
       const at = g.state.tick;
       g.step('a'); // YES

@@ -118,6 +118,11 @@ export interface FieldHost {
    * else an item of its table by its odds (`GameTables.rockSmash`), else null.
    */
   smashedRock(): { wild: WildSpec } | { item: Id } | null;
+  /**
+   * 0.75.0. The two Pokémon in the Day Care stand in its yard (HeartGold's ScrCmd_UpdateDaycareMonObjects), drawn from
+   * their `followers` sets; those that stood there go. They are in no save: the zone's onResume script calls this.
+   */
+  showDaycareMons(): void;
   /** Turns the player in place (d-pad during some script waits). */
   turnPlayer(facing: Facing): void;
   /** True while an object is mid-step for any reason (e.g. the follower); lock_all waits on the follower. */
@@ -307,6 +312,12 @@ export interface FieldHost {
   rideAzaleaGymSpinarak(stop: number): void;
   flipAzaleaGymSwitch(index: number): void;
   azaleaGymDone(): boolean;
+  /**
+   * 0.78.0. HeartGold's Ecruteak Gym (ecruteak.c): the candle of the Medium goes out after her battle, which the script
+   * waits for. Every trainer's script asks for it: outside the Gym it does nothing.
+   */
+  extinguishEcruteakGymCandle(localId: number): void;
+  ecruteakGymCandleDone(): boolean;
   setStoryScene(view: import('./story-scenes.ts').StorySceneView | null): void;
   objectPosition(localId: number): [number, number, number];
   faceObject(localId: number, facing: Facing): void;
@@ -399,10 +410,12 @@ export type SignpostKind = 'map' | 'arrow' | 'landmark' | 'scrolling';
 export interface ScriptView {
   /**
    * The message box. `signpost` marks a signpost box: its kind and how far (DS px, 0–48) it is still
-   * scrolled below its resting place (it slides in and out 16 px per tick). `font: 'unown'` (0.41.0) prints it with
-   * `NewGame.unownFont`.
+   * scrolled below its resting place (it slides in and out 16 px per tick), and (0.74.0) the `picture` a map or arrow sign has:
+   * its cell in `ui2d/signpost/<kind>_pictures`. `font: 'unown'` (0.41.0) prints it with
+   * `NewGame.unownFont`. `arrow` (0.77.0): the box's waiting arrow shows, this picture of it (the text waits for a button to go
+   * on: a {clear} or {scroll}); `waitingForInput` also covers a script that waits for one, which the DS does not show.
    */
-  message: { text: string; waitingForInput: boolean; signpost?: { kind: SignpostKind; offset: number }; font?: 'unown' } | null;
+  message: { text: string; waitingForInput: boolean; arrow?: 0 | 1 | 2; signpost?: { kind: SignpostKind; offset: number; picture?: number }; font?: 'unown' } | null;
   /** The YES/NO box: its labels (the base pack's `MenuEntries_Text_Yes`/`_No`, decomp Menu_MakeYesNoChoice) and the cursor. */
   yesNo: { yes: string; no: string; cursor: 0 | 1 } | null;
   /** Scripted multichoice / list menu (VM-owned box over the field). */

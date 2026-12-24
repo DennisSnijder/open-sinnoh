@@ -29,6 +29,7 @@ import { PoketchCard } from './poketch.ts';
 import { SignaturePen } from './signature-pen.ts';
 import type { AppSettings } from './settings.ts';
 import { UiStrings } from './strings.ts';
+import { Letters, settle } from './letters.ts';
 import { Announcer, announceFrame, liveRegion } from './announce.ts';
 import './ui.css';
 import './apps.css';
@@ -119,7 +120,7 @@ export function wireTyping(input: HTMLInputElement, deps: Pick<UiDeps, 'tap' | '
   input.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const dir = TYPING_KEYS[e.key];
-    if (e.key === 'Backspace') deps.tap('del');
+    if (e.key === 'Backspace') deps.tap('erase');
     else if (e.key === 'Enter') deps.tap('ok');
     else if (dir) deps.pulse(dir);
     else return;
@@ -164,6 +165,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   const poketch = new PoketchCard({ game: deps.game, strings, font, art, close: () => poketch.show(false) });
   const pen = new SignaturePen(deps.tap);
   /** Screen readers: the canvas-drawn message pages and cursor rows, as text (announce.ts). */
+  const letters = new Letters((s) => font().measure(s));
   const live = liveRegion();
   const announcer = new Announcer(live.say);
 
@@ -194,6 +196,13 @@ export function mountUi(deps: UiDeps): InGameUi {
   let hudCount = 0;
   layer.append(hud, poketch.el, host, notices, toast, live.el);
   deps.root.append(layer);
+  // A tap anywhere on a screen whose message still prints finishes it.
+  host.addEventListener('click', (e) => {
+    if (!letters.printing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    deps.tap('next');
+  }, true);
   host.addEventListener('focusin', e => {
     const row = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('.options-row[data-setting]') : null;
     focusedSetting = row && !row.classList.contains('is-cursor') ? row.dataset.tap! : null;
@@ -519,7 +528,9 @@ export function mountUi(deps: UiDeps): InGameUi {
     frame() {
       const game = deps.game();
       const view = game.app();
-      draw(view);
+      const still = view ? settle(view) : null;
+      draw(still?.view ?? null);
+      letters.show(host, still?.printing ?? null);
       announceFrame(announcer, game, deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')?.textContent?.trim() || null, performance.now());
       // Only a script makes the menus unavailable; walking does not (presses are queued), so the HUD doesn't flicker per step.
       const busy = scriptBusy(game);

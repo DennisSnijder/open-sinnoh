@@ -26,6 +26,7 @@ until app ug-menu
 +1 tap entry:1
 +1 tap row:1
 +1 tap menu:0
+until printed
 +1 assert state underground.buried [{"x":168,"z":265,"type":4,"size":20,"growth":0}]
 +0 assert flag platinum:FLAG_SPHERE_ACQUIRED true
 +1 tap next
@@ -49,6 +50,7 @@ until idle
 +1 release x
 until app ug-menu
 +1 tap entry:5
+until printed
 +1 tap yes
 until state player.zone "platinum:MAP_HEADER_ETERNA_CITY"
 until idle

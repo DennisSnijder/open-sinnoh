@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Bag, type Button, type Id } from '@opensinnoh/core';
 import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type BagView, type PartyView, type SummaryView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
-import { createApp } from './index.ts';
+import { createApp } from '../../../tests/fixtures/settled.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -128,7 +128,7 @@ describe('battle bag (bag-select)', () => {
     tap(app, 'pocket:3');
     expect(tap(app, 'row:0')).toBeNull();
     expect((app.view() as BagView).message?.text).toBe('That will not help now!');
-    expect(press(app, 'b')).toEqual({ app: 'bag-select', item: null, target: null });
+    expect(press(app, 'b', 'b')).toEqual({ app: 'bag-select', item: null, target: null });
   });
 
   it('refuses a ball while two wild Pokémon stand (bag-select twoWild), medicine still works', () => {
@@ -136,6 +136,7 @@ describe('battle bag (bag-select)', () => {
     tap(app, 'pocket:2');
     expect(tap(app, 'row:0')).toBeNull();
     expect((app.view() as BagView).message?.text).toBe('Two stand there: no clear\nthrow!');
+    tap(app, 'next');
     tap(app, 'pocket:0');
     tap(app, 'row:0');
     expect(tap(app, 'slot:0')).toEqual({ app: 'bag-select', item: id('ITEM_TONIC'), target: 0 });

@@ -227,6 +227,14 @@
 .mm-msg { width: min(100%, 520px); min-height: 64px; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 4px 8px; font: 500 20px/24px var(--os-font-px); }
 .mm .mm-msg.is-cursor { outline: none; }
 .mm-msgtext { display: inline-block; }
+/* While it prints: the letters to come, no arrow yet, and the answers' room (letters.ts). */
+::highlight(unprinted) { color: transparent; }
+/* A highlight cannot take the text's own shadow away: while a question prints, only the printed letters have one. */
+.mm .os-win.os-dlg h3.printing { text-shadow: none; }
+.mm .os-win.os-dlg h3.printing::highlight(printed) { text-shadow: var(--os-tsd); }
+.mm-msgtext.printing ~ .mm-next { visibility: hidden; }
+.mm .os-dlg .acts:empty { min-height: 40px; }
+[data-density='touch'] .os-dlg .acts:empty { min-height: 44px; }
 .mm-next { color: var(--os-accent); flex: none; }
 .mm-sheet { display: grid; grid-template-rows: none; padding: 8px 8px calc(12px + var(--sab)); overflow: auto; }
 .mm-qty { display: flex; justify-content: center; gap: 4px; padding: 4px 8px 8px; }

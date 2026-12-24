@@ -6,8 +6,7 @@
 import { isShiny, monGender, type Button } from '@opensinnoh/core';
 import { dexOf, type Poffin, type PoffinCaseView, type PoffinFeedView } from '@opensinnoh/contracts';
 import { poffinLevel, poffinPreference, removePoffin } from '@opensinnoh/services';
-import { menuSe, type MenuContext } from './context.ts';
-import { Dialog } from './dialog.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import { monName, partyScreen } from './party.ts';
 import { poffinTypeName } from './poffin-cooking.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
@@ -29,7 +28,7 @@ const SE_BUTTON = 1508;
  */
 export function poffinCaseScreen(ctx: MenuContext, done: () => Step): Screen {
   const t = ctx.text;
-  const dialog = new Dialog(t.t('yes'), t.t('no'), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx);
   let filter = ALL;
   let cursor = 0;
   let top = 0;
@@ -93,11 +92,11 @@ export function poffinCaseScreen(ctx: MenuContext, done: () => Step): Screen {
   const trash = (index: number): Step => {
     menu = null;
     const p = ctx.state.poffins[index]!;
-    return dialog.confirm(t.pages('poffinDiscard', name(p)), (yes) => {
+    return dialog.confirm(t.print('poffinDiscard', name(p)), (yes) => {
       if (!yes) return void (menu = { cursor: 0 });
       removePoffin(ctx.state, index);
       clamp();
-      return dialog.say(t.pages('poffinThrownOut', name(p)));
+      return dialog.say(t.print('poffinThrownOut', name(p)));
     });
   };
   const close = (): Step => {
@@ -169,6 +168,7 @@ export function poffinCaseScreen(ctx: MenuContext, done: () => Step): Screen {
         yesNo: dialog.yesNo(),
       };
     },
+    dialog,
     input(i): Step {
       if (dialog.active) return dialog.input(i);
       if (menu) {
@@ -230,10 +230,15 @@ export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: 
   const pref = poffinPreference(poffin, dex.nature(mon.pid));
   let frame = 0;
   let phase: 'throw' | 'cry' | 'return' | 'react' | 'message' = 'throw';
+  const dialog = menuDialog(ctx);
   let messageFrame = 0;
   /** How high a hop is at `f` (DS px). */
   const hop = (f: number) => (16 - ((f % HOP) - 4) ** 2) * 1.4;
-  const text = () => t.message(pref === 'like' ? 'PoffinCutscene_Text_LikedPoffin' : pref === 'dislike' ? 'PoffinCutscene_Text_DislikedPoffin' : 'PoffinCutscene_Text_NeutralToPoffin', monName(ctx, mon));
+  const says = () => t.printMessage(pref === 'like' ? 'PoffinCutscene_Text_LikedPoffin' : pref === 'dislike' ? 'PoffinCutscene_Text_DislikedPoffin' : 'PoffinCutscene_Text_NeutralToPoffin', monName(ctx, mon));
+  const speak = (): Step => {
+    phase = 'message';
+    return dialog.say(says(), done, { quiet: true });
+  };
   return {
     tick(f): Step {
       frame++;
@@ -245,14 +250,15 @@ export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: 
         phase = 'return';
         frame = 0;
       } else if (phase === 'return' && frame >= RETURN + SETTLE) {
-        phase = REACT[pref] ? 'react' : 'message';
         frame = 0;
+        if (REACT[pref]) phase = 'react';
+        else return speak();
       } else if (phase === 'react' && frame >= REACT[pref]) {
-        phase = 'message';
         frame = 0;
+        return speak();
       } else if (phase === 'message') {
-        const press = f.pressed.includes('a') || f.pressed.includes('b') || f.tap === 'next';
-        if (press || ++messageFrame > MESSAGE_FRAMES) return done();
+        if (!dialog.printing && ++messageFrame > MESSAGE_FRAMES) return done();
+        return dialog.run(f);
       }
       return;
     },
@@ -284,7 +290,7 @@ export function feedScene(ctx: MenuContext, slot: number, poffin: Poffin, done: 
         tick: frame,
         mon: { species: mon.species, form: mon.form, shiny: isShiny(mon.otId, mon.pid), female, mirrored: !dex.form(mon.species, mon.form).flipSprite, x: monX, y: Math.round(monY), scale },
         poffin: poffinView,
-        message: phase === 'message' ? { text: text(), waiting: true } : null,
+        message: dialog.message(),
       };
     },
     input(): Step {

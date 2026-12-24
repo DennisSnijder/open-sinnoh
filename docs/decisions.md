@@ -384,7 +384,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`obj_partner_poke`); ours is drawn only, so on a HeartGold game's profile (`ScriptGame.partnerObject`) those do
   nothing, as on the DS without a follower; `hg_cmd_729` (is the follower out) answers no.
 - **The trainer path's HeartGold ops** (J1): `trainer_battle`, `encounter_music` and `party_check_for_double` run
-  Platinum's handlers; `direction_signpost`, `wait_signpost` and `trainer_tips` draw Platinum's signpost; the Ecruteak
+  Platinum's handlers; `direction_signpost`, `wait_signpost` and `trainer_tips` draw Platinum's signpost, its board without a picture (the operand names one of HeartGold's own); the Ecruteak
   gym's candle ops do nothing outside its gym; `load_phone_dat` answers that no trainer is a phone contact (the
   Pokégear's phone is not part of Johto in Platinum), so no trainer asks for the player's number and there are no phone
   rematches.
@@ -799,6 +799,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the page, or under it on a phone; SELECT switches them too. As on the DS the moves are words only after the Hall of Fame, and a group
   without words shows as "???". Two differences: a chosen word moves the cursor on to the next blank, and every language's
   greeting is offered (the DS unlocks the foreign ones by meeting players).
+- **Easy Chat's and the naming keyboard's moves play over the new view** (app `transition.ts`): the slides and fades have the
+  DS's lengths, but the model has already changed and takes input, where Easy Chat on the DS waits for each to end. So
+  "Is this your answer?" and the chosen word show at once, not after the fades. With reduced motion there are none.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.
@@ -826,6 +829,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The battle's sounds are one table** (`controller/sounds.ts`), played by the controller beside what they belong to,
   through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
   pile them up.
+- **Experience is paid inside the turn.** The sim's turn stops after an action that felled a foe with more to come
+  (`stopForExp`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
+  on the DS (MoveEnd). The turn's end is one action of the sim: a level gained between two of its effects counts after it.
 - **The level-up window waits for a button** (gains, then totals), as on the DS. It is no prompt: replays press A on it
   by themselves (`until.ts` `tickOn`), so a replay never names a level-up.
 - **Obedience is a rule we add to the sim** (`controller/obedience.ts`), checked as the Pokémon acts, after sleep and
@@ -843,6 +849,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Who owns the screen picks its style.** Whatever the game draws (message boxes, YES/NO, the start menu,
   battle, bag, party, summary, PC, Pokédex, naming, the intro) stays DS-faithful with the ROM's art, font
   and frames. OpenSinnoh's own screens use the OpenSinnoh UI design system, even when opened mid-game.
+- **The menus' messages print as the field's do** (menus `dialog.ts`, `Dialog`, on the shared `TextPrinter`): at the text
+  speed, a fresh A or B hurries them, `{wait n}` codes time their sounds, and the arrow, YES/NO, lists and counts come once
+  the text is out. Screens whose DS app draws its messages at once (TEXT_SPEED_INSTANT or no text printer: the summary, the
+  PC boxes, Easy Chat, Poffin cooking) make theirs `INSTANT`. The app stack drives the top screen's dialog, so no
+  screen counts letters itself. A tap finishes the page (ours: the DS has no touch there), so touch never needs more taps
+  than holding A. The app draws the finished page once and uncovers it in place (`ui/letters.ts`): nothing wraps anew,
+  focus and a finger's target stay, and a screen reader hears the message once. A purchase changes hands as the clerk's
+  thanks end, as on the DS, so a replay reads the money after that press.
 - **The player may pick.** MENUS (Options › Device, a setup question on a new device, `lantern-nds:menu-style`, Original
   by default) swaps a recreated screen for a second drawing of the same app view in the design system, for the party,
   bag, summary, PC and Pokédex. Same model, taps and sounds, no new state; not in the save, and replays keep the original
@@ -903,10 +917,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the error window). A refusal to send a Pokémon in stays on the party. In the field an Egg cannot be picked for an
   item (SEQ_SE_DP_CUSTOM06), and an item's message closes without a sound.
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
-  field on fine-pointer devices.
+  field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
+  there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input
+  away (the DS waits 18 ticks for it), so the next input ends it. The row shakes as a new page is in; a full name
+  refuses more letters silently, as on the DS.
 - **The Pokédex, Pokétch, Town Map and others are headless models** with ROM art. The Pokétch runs next
   to the field and keeps the decomp's saved data (the memo is lost on app change, as on the DS); its
   timers count game ticks so replays are exact.
+- **Field signs are the ROM's boards** (`OverlayFrames.signs`), a town's or route's picture named by the sign object's own
+  data; the trainer tips' is the blue one, their long text scrolling on it.
+- **The waiting arrow is the ROM's, on the frame's right**, in the FRAME option's (or the sign's) colours, and shows only
+  while a text has more to say, as on the DS: a script's wait for a button after the last line shows none. A menu's cursor
+  is the message font's own arrow.
 - **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
   panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
   zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where
@@ -1176,6 +1198,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   move tutors, NPC trades, the daycare and eggs, Fly and Teleport, Vs. Seeker, fishing, Escape Rope, the
   lottery and daily events. Rules live in core where several packages need them.
 - **Not built:** Pal Park (no GBA slot, no substitute), link and Wi-Fi features, battle videos.
+- **The DS's own slips are kept where they change play**: Argenta's AI in the Battle Hall follows the type's rank like
+  anyone's, because the DS looks her up at a doubled index.
+- **An empty name in Rowan's intro** is one of the ROM's own at random (`TEXT_BANK_GENERIC_NAMES`: 18 boys', 18 girls', 2
+  for the rival), on the browser's random: no game or seed exists yet.
 - **Hall of Fame and credits** follow the decomp's timings in one screen; the clear writes the save and
   reloads.
 - **Seals and Ball Capsules** (docs/research/seals.md): Platinum has no Solaceon seal shop or daily seal clerk; the
@@ -1458,11 +1484,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The open part of Johto is data** (J1, decision 9): a coordinate event of the expansion at each way further (the
   gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
   closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
-  Gym and its south, J4 the way to Ilex Forest's far gatehouse (Route 34 is shut); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35, J6 Routes 36 and 37 and Ecruteak
+  (the National Park, Routes 38 and 42 are shut, and Dark Cave's far side against Strength); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
   "badges" for the base (the save info, the title) leaves a page's badges out (`baseBadgeCount`).
+- **One Day Care, one Bicycle** (J5): Route 34's couple looks after the same two Pokémon as Solaceon's, and Goldenrod's
+  Bike Shop gives no second bike (the item is Platinum's own). The Radio Card is kept and plays nothing: the Pokétch stays
+  the device, and a radio would need a screen, shows and their effect on encounters.
+- **Johto's beasts roam on Platinum's roamer code, a region at a time** (J6): Raikou and Entei have two slots of their own over
+  Johto's sixteen routes (`RoamerState.johto`, optional, so the save schema stays). A region's roamers move and are met only
+  while the player is in that region, so a trip to Johto never moves Sinnoh's. The Pokétch and the TV know Sinnoh's only.
+- **A scripted wild Pokémon in Johto stands at the wild band** (J6, `levelledWild`): the strange tree (20) and the beasts (40) are
+  raised as the grass is, never lowered.
+- **Two games' HMs are one item** (J6): Surf's and Rock Smash's givers have a line for a trainer who has the move.
 - **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
   (`swaps`), then raised (a swapped party lowered too) so their best stands at the band (45 with no Johto badge, +2 a

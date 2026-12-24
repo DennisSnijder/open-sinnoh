@@ -59,6 +59,28 @@ test('sys-mail in the app', async ({ page }, info) => {
       expect(await app<EasyChatView>(page)).toMatchObject({ by: 'letter', mode: 'slots' });
       await touch(page, '.easy-chat-screen [data-tap="by:group"]', mobile);
       expect(await app<EasyChatView>(page)).toMatchObject({ by: 'group', mode: 'slots' });
+      // The lists slide sideways, the old ones a picture that goes; with reduced motion they change at once.
+      const slides = (...taps: string[]) =>
+        page.evaluate(async (ids) => {
+          for (const id of ids) {
+            window.openSinnohGame!.tap(id);
+            window.openSinnohGame!.advance(1);
+          }
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          return document.querySelectorAll('.easy-chat-screen .ec-lists').length;
+        }, taps);
+      expect(await slides('by:letter')).toBe(2);
+      await expect(page.locator('.easy-chat-screen .ec-lists')).toHaveCount(1);
+      // Two steps within one drawn frame: the blanks to the words, and back.
+      await slides('slot:0', 'group:0');
+      await expect(page.locator('.easy-chat-screen .ec-words')).toHaveCount(1);
+      await slides('by:group', 'group:12');
+      await expect(page.locator('.easy-chat-screen .ec-lists.waiting')).toHaveCount(1);
+      await slides('by:letter');
+      await expect(page.locator('.easy-chat-screen .ec-lists')).toHaveCount(1);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      expect(await slides('by:group')).toBe(1);
+      await page.emulateMedia({ reducedMotion: null });
     },
     async 'mail-words'() {},
     async 'mail-written'() {},

@@ -3,11 +3,12 @@
  * Platinum op of the same meaning (tools/hgss-aliases.ts maps those). Each was read from its pokeheartgold handler; the
  * file and function are named per op. Shared ops run Platinum's handlers by name.
  */
-import { baseNs, dexOf, giveItem, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
+import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
-import { createEgg, createRandomPokemon, PARTY_SIZE, setMoveSlot, type Id } from '@opensinnoh/core';
-import { bySource, cardStars, scoreCatch } from '@opensinnoh/services';
+import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
+import { bySource, cardStars, createTradeMon, isMail, npcTrade, scoreCatch } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
+import { floorEntry, showFloorWindow } from './m1b-ops.ts';
 import { scriptBattle } from './m2a-ops.ts';
 import type { Handler, Runner } from './runner.ts';
 
@@ -34,6 +35,21 @@ const STD_MSG_BANKS = [752, 211, 30, 435];
 /** LoadPhoneBookEntryI: no phone book entry. */
 const NO_PHONE_CONTACT = 0xff;
 const SIGNPOST_DIRS = ['up', 'down', 'left', 'right'] as const;
+/** The menu entries' bank (msg_0191): "Current Floor" and the floor's line. */
+const MENU_ENTRIES = { bank: 191, currentFloor: 16, floor: 17 };
+/** NPC_TRADE_KENYA_SPEAROW, and the letter it carries (mail.c CreateKenyaMail): [sentence, word] by Platinum's banks and messages. */
+const KENYA = 7;
+const KENYA_LETTER = [
+  [[450, 7], [442, 60]], // LETTER! Thank you!
+  [[450, 15], [442, 82]], // ADVENTURE was fun, wasn't it?
+  [[446, 1], [412, 41]], // ZUBAT was the one thing I wanted to avoid...
+] as const;
+/** BATTLE_OUTCOME_WIN and BATTLE_OUTCOME_MON_CAUGHT. */
+const STATIC_WON: ReadonlySet<number> = new Set([1, 4]);
+/** MON_DATA_COOL … MON_DATA_TOUGH, in order. */
+const CONTEST_VALUES = ['cool', 'beauty', 'cute', 'smart', 'tough', 'sheen'] as const;
+/** DIR_*. */
+const DIRS = ['up', 'down', 'left', 'right'] as const;
 
 export function hgssHandlers(r: Runner): Record<string, Handler> {
   const martOf = (id: string): Id => {
@@ -43,6 +59,17 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
   /** A shared handler, looked up when the command runs (the table is built after this one). */
   const h = (op: string): Handler => r.handlers[op]!;
   const pokegear = () => (r.state.pokegear ??= { cards: 0, contacts: [] });
+  const partyMon = (op: string, slot: number) => {
+    const m = r.state.party[slot];
+    if (!m) throw new Error(`${op}: no Pokémon in party slot ${slot}`);
+    return m;
+  };
+  const kenyaMail = (): Mail => {
+    const { heldItem, otName, otId, otGender, species } = npcTrade(r.tables(), KENYA);
+    const sentences = KENYA_LETTER.map(([s, w]) => ({ template: r.baseBankText(s[0], s[1]), words: [r.baseBankText(w[0], w[1])] }));
+    return { item: heldItem!, writer: { name: otName, id: otId, gender: otGender }, icons: [{ species, form: 0 }], sentences: sentences as Mail['sentences'] };
+  };
+  const isKenyaMail = (mail: Mail | undefined): boolean => mail !== undefined && jsonEqual(mail, kenyaMail());
   return {
     // scrcmd_c.c ScrCmd_GetTrcardStars (sub_020691E8): the trainer card's stars (services cardStars, NewGame.cardStarFlags);
     // the nurse greets a four-star trainer otherwise.
@@ -204,7 +231,11 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // scrcmd_c.c ScrCmd_MenuInitStdGmm: MenuInit over the field's menu entries (msg_0191), Platinum's global text menu.
     menu_init_std_gmm: (t, c, a) => h('init_global_text_menu')(t, c, a),
     menu_item_add: (t, c, a) => h('add_menu_entry')(t, c, [a[0]!, a[2]!]),
-    menu_exec: (t, c, a) => h('show_menu')(t, c, a),
+    menu_exec: (t, c, a) => {
+      if (!r.ui.menu) throw new Error('menu_exec without menu_init');
+      r.ui.menu.cancelPicksLast = true;
+      return h('show_menu')(t, c, a);
+    },
     // scrcmd_c.c ScrCmd_GetFriendSprite: the other gender's player sprite (SPRITE_HEROINE for a boy, SPRITE_HERO for a
     // girl), the sprite of the friend (Lyra or Ethan) in an object's sprite var.
     get_friend_sprite: (t, _c, a) => {
@@ -320,9 +351,16 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       party.push(egg);
       return 'continue';
     },
-    // ScrCmd_ExtinguishEcruteakGymCandle: only in Ecruteak's gym (its gymmick); anywhere else it does nothing but wait a frame.
-    extinguish_ecruteak_gym_candle: () => 'yield',
-    // ScrCmd_BindEcruteakGymCandleToTrainerSprite / Unbind…: the approaching trainer's candle, in Ecruteak's gym only.
+    // Ecruteak's Gym (gymmick/ecruteak.c). ScrCmd_ExtinguishEcruteakGymCandle: the candle of the trainer spoken to (1) or of
+    // the one who walked up (0) goes out; anywhere else it does nothing but wait a frame.
+    ecruteak_gym_init: () => (r.field.initMapFeatures('ecruteak-gym'), 'continue'),
+    extinguish_ecruteak_gym_candle: (t, c, a) => {
+      const localId = r.int(a[0]) ? t.lastTalked : t.trainer?.localIds[0];
+      if (localId === undefined) throw new Error('extinguish_ecruteak_gym_candle: no trainer');
+      r.field.extinguishEcruteakGymCandle(localId);
+      return r.pause(c, () => r.field.ecruteakGymCandleDone());
+    },
+    // ScrCmd_BindEcruteakGymCandleToTrainerSprite / Unbind…: the walking trainer's candle goes with her. Ours always does.
     bind_ecruteak_gym_candle_to_trainer_sprite: () => 'continue',
     unbind_ecruteak_gym_candle_from_trainer_sprite: () => 'continue',
     // scrcmd_c.c ScrCmd_729 (FollowMon_IsActive): whether the following Pokémon is a map object the script moves. Ours is
@@ -360,11 +398,23 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         return tick >= times * ticks;
       });
     },
-    // ScrCmd_WildBattle (species, level, shiny).
+    // ScrCmd_WildBattle (species, level, shiny). An expansion's level bands raise it as they do its wild Pokémon.
     wild_battle: (t, c, a) => {
       const shiny = r.int(a[2]) !== 0;
-      return scriptBattle(r, t, c, { kind: 'static', trainers: [], wild: [{ species: r.record(t, a[0], 'species'), level: r.val(t, a[1]), ...(shiny ? { shiny } : {}) }] });
+      const level = levelledWild(r.registries, r.state.badges, r.game.ns, r.val(t, a[1]));
+      return scriptBattle(r, t, c, { kind: 'static', trainers: [], wild: [{ species: r.record(t, a[0], 'species'), level, ...(shiny ? { shiny } : {}) }] });
     },
+    // ScrCmd_GetStaticEncounterOutcome: BATTLE_OUTCOME_*, Platinum's numbers. ScrCmd_StaticWildWonOrCaughtCheck: 1 for either.
+    get_static_encounter_outcome: (t, c, a) => h('get_battle_result')(t, c, a),
+    static_wild_won_or_caught_check: (t, c, a) => {
+      const dest = r.ref(a[0], 'var');
+      h('get_battle_result')(t, c, a);
+      r.setVar(t, dest, STATIC_WON.has(r.getVar(t, dest)) ? 1 : 0);
+      return 'yield';
+    },
+    // ScrCmd_CreateRoamer (ROAMER_RAIKOU 0, ROAMER_ENTEI 1) and ScrCmd_GiveRibbon (slot, ribbon).
+    create_roamer: (t, c, a) => h('activate_roaming_pokemon')(t, c, a),
+    give_ribbon: (t, c, a) => h('set_party_mon_ribbon')(t, c, a),
     // ScrCmd_FollowerPokeIsEventTrigger: a Mystery Gift Pokémon that wakes a legend (the Pikachu-coloured Pichu, Celebi). None were given out here.
     follower_poke_is_event_trigger: (t, _c, a) => (r.setVar(t, r.ref(a[2], 'var'), 0), 'continue'),
     // --- the Headbutt tutor in Ilex Forest (scrcmd_move_tutor.c) ---
@@ -389,6 +439,103 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       const move = bySource(r.registries, 'moves', r.val(t, a[2]));
       if (!move) throw new Error(`reset_party_mon_move_slot_unused: no move ${r.val(t, a[2])}`);
       setMoveSlot(dexOf(r.registries), mon, r.val(t, a[1]), move);
+      return 'continue';
+    },
+    // scrcmd_party.c ScrCmd_GiveMon (species, level, held item, form, ability, var): Platinum's give_pokemon with the last three new.
+    give_mon: (t, c, a) => {
+      if (r.val(t, a[3]) || r.val(t, a[4])) throw new Error(`give_mon: a form or an ability of its own (${r.val(t, a[3])}, ${r.val(t, a[4])}) is not supported`);
+      return h('give_pokemon')(t, c, [a[0]!, a[1]!, a[2]!, a[5]!]);
+    },
+    // --- Goldenrod (docs/research/johto-expansion.md J5) ---
+    // scrcmd_c.c ScrCmd_NicknameInput: the naming screen for a party Pokémon. 255 is the Bug-Catching Contest's.
+    nickname_input: (t, c, a) => h('open_pokemon_naming_screen')(t, c, a),
+    // ScrCmd_GetDynamicWarpFloorNo: the floor the lift was entered from (MapNumToFloorNo), 0 the basement.
+    get_dynamic_warp_floor_no: (t, _c, a) => {
+      const zone = r.state.specialLocation?.zone ?? '';
+      const floor = zone.endsWith('_DEPARTMENT_STORE_BASEMENT') ? 0 : Number(/_DEPARTMENT_STORE_(\d)F$/.exec(zone)?.[1] ?? NaN);
+      if (Number.isNaN(floor)) throw new Error(`get_dynamic_warp_floor_no: ${zone || 'no special location'} is no floor of a store`);
+      r.setVar(t, r.ref(a[0], 'var'), floor);
+      return 'continue';
+    },
+    // ScrCmd_ElevatorCurFloorBox (x, y, var, floor): the floor's window beside the lift's menu (BufferDeptStoreFloorNo).
+    elevator_cur_floor_box: (t, _c, a) => {
+      const entry = (i: number) => r.bankText(MENU_ENTRIES.bank, i);
+      t.slots[0] = r.textOf(floorEntry(r, r.val(t, a[3])));
+      showFloorWindow(r, t, { x: r.int(a[0]), y: r.int(a[1]) }, r.ref(a[2], 'var'), [entry(MENU_ENTRIES.currentFloor), entry(MENU_ENTRIES.floor)]);
+      return 'continue';
+    },
+    // scrcmd_party.c ScrCmd_MonAddFriendship (amount, slot).
+    mon_add_friendship: (t, c, a) => h('increase_party_mon_friendship')(t, c, a),
+    // ScrCmd_MonAddContestValue (slot, value 0-5, amount): up to 255, nothing once its sheen is full.
+    mon_add_contest_value: (t, _c, a) => {
+      const { condition } = partyMon('mon_add_contest_value', r.val(t, a[0]));
+      const value = CONTEST_VALUES[r.int(a[1])];
+      if (value && condition.sheen < 255) condition[value] = Math.min(255, condition[value] + r.val(t, a[2]));
+      return 'continue';
+    },
+    // scrcmd_daycare.c ScrCmd_UpdateDaycareMonObjects: the Day Care's Pokémon in its yard.
+    update_daycare_mon_objects: () => (r.field.showDaycareMons(), 'continue'),
+    // ScrCmd_UnsetPhoneCallTrigger: a call that waits (the Day Care's Egg) is dropped. No calls wait here.
+    unset_phone_call_trigger: () => 'continue',
+    // ScrCmd_622: the way an object faces, up without it.
+    hg_cmd_622: (t, _c, a) => {
+      const o = r.state.objects.find((x) => x.localId === r.int(a[0]));
+      r.setVar(t, r.ref(a[1], 'var'), o ? DIRS.indexOf(o.facing) : 0);
+      return 'continue';
+    },
+    // ScrCmd_255: whether the album has that dress-up photo. There is no album.
+    hg_cmd_255: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), 0), 'continue'),
+    // ScrCmd_596: whether the following Pokémon is one the scene moves (as hg_cmd_729); 606 readies it for that.
+    hg_cmd_596: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), 0), 'continue'),
+    hg_cmd_606: () => 'continue',
+    // ScrCmd_607: the following Pokémon goes back into its ball before a warp. Ours comes along by itself.
+    hg_cmd_607: () => 'continue',
+    // --- the Pokémon lent to the player (npc_trade.c), the Spearow with a letter for a man on Route 31 ---
+    // ScrCmd_GiveLoanMon (trade, level, map): the trade's Pokémon joins the party at that level; Kenya carries the letter.
+    give_loan_mon: (_t, _c, a) => {
+      const { party } = r.state;
+      if (party.length >= PARTY_SIZE) throw new Error('give_loan_mon: the party is full');
+      const n = r.int(a[0]);
+      const mon = createTradeMon(r.registries, npcTrade(r.tables(), n), r.int(a[1]), r.clock().date);
+      mon.met.zone = r.source('zones', r.int(a[2]))!;
+      if (n === KENYA) mon.mail = kenyaMail();
+      party.push(mon);
+      markCaught(r.state, r.registries, mon);
+      return 'continue';
+    },
+    // ScrCmd_CheckReturnLoanMon (trade, slot): 0 it may go; 1 another Pokémon; 3 it has a Ball Capsule; 4 the last able one; 2 it holds an item.
+    check_return_loan_mon: (t, _c, a) => {
+      const { pid, otId } = npcTrade(r.tables(), r.int(a[0]));
+      const mon = partyMon('check_return_loan_mon', r.val(t, a[1]));
+      const able = r.state.party.filter((m) => !m.isEgg && m.hp > 0).length;
+      const answer = mon.pid !== pid || mon.otId !== otId ? 1 : mon.capsule ? 3 : able < 2 ? 4 : mon.heldItem ? 2 : 0;
+      r.setVar(t, r.ref(a[2], 'var'), answer);
+      return 'continue';
+    },
+    return_loan_mon: (t, _c, a) => {
+      const slot = r.val(t, a[0]);
+      partyMon('return_loan_mon', slot);
+      r.state.party.splice(slot, 1);
+      return 'continue';
+    },
+    // ScrCmd_KenyaCheck: whether the Pokémon carries Mail (0), or that letter (1).
+    kenya_check: (t, _c, a) => {
+      const mon = partyMon('kenya_check', r.val(t, a[1]));
+      r.setVar(t, r.ref(a[0], 'var'), (r.int(a[2]) === 0 ? isMail(r.registries, mon.heldItem) : isKenyaMail(mon.mail)) ? 1 : 0);
+      return 'continue';
+    },
+    // ScrCmd_KenyaCheckPartyOrMailbox: whether the player still has the letter.
+    kenya_check_party_or_mailbox: (t, _c, a) => {
+      const mails = [...r.state.party.map((m) => m.mail), ...r.state.mailbox];
+      r.setVar(t, r.ref(a[0], 'var'), mails.some(isKenyaMail) ? 1 : 0);
+      return 'continue';
+    },
+    // ScrCmd_MonGiveMail: the Pokémon hands its Mail over.
+    mon_give_mail: (t, _c, a) => {
+      const mon = partyMon('mon_give_mail', r.val(t, a[0]));
+      if (!isMail(r.registries, mon.heldItem)) return 'continue';
+      mon.heldItem = null;
+      delete mon.mail;
       return 'continue';
     },
     toggle_following_pokemon_movement: () => 'continue',

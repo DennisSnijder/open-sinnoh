@@ -7,8 +7,7 @@
 import { baseNs, baseSequence, CONTEST_COMPETITION, CONTEST_ROUNDS, type ContestRawScores, type ContestRound, type ContestRoundKind, type ContestSession, type ContestView } from '@opensinnoh/contracts';
 import { conditionPoints, contestRandom, finalResult, practicePlacement } from '@opensinnoh/services';
 import type { Id } from '@opensinnoh/core';
-import { menuSe, type MenuContext } from '../context.ts';
-import { Dialog } from '../dialog.ts';
+import { menuDialog, type MenuContext } from '../context.ts';
 import type { Screen, Step } from '../stack.ts';
 import { contestResults, RESULTS_TEXTS, type ContestResults } from './results.ts';
 import { createContestRound } from './rounds.ts';
@@ -52,7 +51,7 @@ export function contestScreen(ctx: MenuContext): Screen {
     if (id) sound?.playBgm(id);
     else ctx.log.stub('audio:sequence-missing', `no sequence with sourceIndex ${n} in the packs: not played`);
   };
-  const dialog = new Dialog(t.t('yes'), t.t('no'), (n) => menuSe(ctx, n));
+  const dialog = menuDialog(ctx);
   const kinds = competitionRounds(session.competition);
   // Decomp ov17_0223F374: the condition points, from the entrants' Pokémon as they entered.
   const scores: ContestRawScores = { condition: session.entrants.map((e) => conditionPoints(ctx.registries, e.mon, session.type)), dressUp: null, dance: null, acting: null };
@@ -89,7 +88,7 @@ export function contestScreen(ctx: MenuContext): Screen {
       result: sess.result,
       headings: HEADINGS.map((h) => t.message(h)),
       rng: () => contestRandom(sess),
-      say: (text, ...slots) => void dialog.say(t.messagePages(text, ...slots)),
+      say: (text, ...slots) => void dialog.say(t.printMessage(text, ...slots)),
       talking: () => dialog.active,
       bgm: (n) => named(n, (id) => sound?.playBgm(id)),
       fadeOutBgm: (ticks) => sound?.fadeOutBgm(0, ticks),
@@ -127,6 +126,7 @@ export function contestScreen(ctx: MenuContext): Screen {
       const out = (round as ContestRound).step(f);
       return out ? finishRound(out) : undefined;
     },
+    dialog,
     input(i): Step {
       if (round) return;
       if (dialog.active) return dialog.input(i);

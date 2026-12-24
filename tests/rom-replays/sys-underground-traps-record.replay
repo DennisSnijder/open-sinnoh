@@ -131,6 +131,7 @@ until idle 300
 +1 release x
 until app ug-menu
 +1 tap entry:5
+until printed
 +1 tap yes
 until state player.zone "platinum:MAP_HEADER_ETERNA_CITY"
 until idle

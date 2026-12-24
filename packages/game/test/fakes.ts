@@ -223,9 +223,12 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     rideAzaleaGymSpinarak() {},
     flipAzaleaGymSwitch() {},
     azaleaGymDone: () => true,
+    extinguishEcruteakGymCandle() {},
+    ecruteakGymCandleDone: () => true,
     shakeApricornTree() {},
     apricornTreeDone: () => true,
     smashedRock: () => null,
+    showDaycareMons: () => {},
     playBoatCutscene() {
       throw new Error('fake world: no boat');
     },

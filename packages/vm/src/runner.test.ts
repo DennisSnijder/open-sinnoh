@@ -92,6 +92,19 @@ describe('VM on the fixture scripts', () => {
     d.readMessage('It is very calm.');
   });
 
+  it('the waiting arrow bobs while the text waits to go on, and only then', () => {
+    const d = driver();
+    d.vm.start({ label: 'fixture:Room_TV', zone: 'fixture:ROOM', source: 'bg' });
+    const arrow = () => d.vm.view().message?.arrow;
+    d.until(() => d.vm.view().message?.waitingForInput === true);
+    // Nine render calls a picture, two calls a tick: 0, 1, 2, 1.
+    const seen = Array.from({ length: 19 }, () => [arrow(), d.tick()][0]);
+    expect(seen.join('')).toBe('0000011112222211110');
+    d.readMessage('A show about lanterns is on.');
+    d.tick();
+    expect(arrow()).toBeUndefined();
+  });
+
   it('prints at the DS normal speed and resumes one tick after a wait ends', () => {
     const d = driver();
     d.vm.start({ label: 'fixture:Room_OnFrame_Intro', zone: 'fixture:ROOM', source: 'frame' });

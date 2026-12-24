@@ -35,8 +35,7 @@ import {
   type Rect,
 } from '@opensinnoh/core';
 import { newGameRecord, type AppMenu, type UndergroundDecorationView, type UndergroundPcView, type UndergroundTables } from '@opensinnoh/contracts';
-import { Dialog } from './dialog.ts';
-import { menuSe, type MenuContext } from './context.ts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import { plainText } from './strings.ts';
 import type { Screen, Step } from './stack.ts';
 
@@ -90,8 +89,9 @@ export function undergroundPcScreen(ctx: MenuContext): Screen {
   if (!tables) throw new Error('underground PC: the packs have no Underground (NewGame.underground)');
   const goods = tables.goods;
   const se = (n: number) => menuSe(ctx, n);
-  const dialog = new Dialog(ctx.text.t('bagYes'), ctx.text.t('bagNo'), se);
+  const dialog = menuDialog(ctx, { yes: ctx.text.t('bagYes'), no: ctx.text.t('bagNo') });
   const msg = (name: string, ...slots: string[]) => ctx.text.message(`Underground${name}`, ...slots);
+  const print = (name: string, ...slots: string[]) => ctx.text.printMessage(`Underground${name}`, ...slots);
   const bankIndex = (bank: string, name: string) => {
     const i = ctx.registries.textBanks.get(ctx.text.id(bank))?.messages.indexOf(ctx.text.id(name)) ?? -1;
     if (i < 0) throw new Error(`underground PC: ${bank} has no ${name}`);
@@ -205,8 +205,8 @@ export function undergroundPcScreen(ctx: MenuContext): Screen {
         return { close: { app: 'ug-pc', decorated } };
       case 'Decorate':
         // UndergroundPC_HandleMenu: goods first, then the entrance closed.
-        if (u().goodsPc.length === 0) return dialog.say([msg('PC_Text_StoreGoodsBeforeDecorating')], toMenu);
-        if (ctx.host.undergroundPlace?.() !== 'closed') return dialog.say([msg('PC_Text_CantDecorateWithEntranceOpen')], toMenu);
+        if (u().goodsPc.length === 0) return dialog.say(print('PC_Text_StoreGoodsBeforeDecorating'), toMenu);
+        if (ctx.host.undergroundPlace?.() !== 'closed') return dialog.say(print('PC_Text_CantDecorateWithEntranceOpen'), toMenu);
         return startDecorating();
       case 'StoreGoods':
         se(SE.confirm);
@@ -226,7 +226,7 @@ export function undergroundPcScreen(ctx: MenuContext): Screen {
   const store = (m: { list: List }, row: number): Step => {
     const good = u().goods[row]!;
     const stored = storeGood(underground(ctx.state), row);
-    return dialog.say([stored ? msg('PC_Text_GoodWasStored', '', '', goodName(good)) : msg('PC_Text_PCIsFull')], () => {
+    return dialog.say(stored ? print('PC_Text_GoodWasStored', '', '', goodName(good)) : print('PC_Text_PCIsFull'), () => {
       m.list.clamp();
       return;
     });
@@ -234,8 +234,8 @@ export function undergroundPcScreen(ctx: MenuContext): Screen {
   const withdraw = (m: { list: List }, row: number): Step => {
     const good = u().goodsPc[row]!;
     const result = withdrawGood(underground(ctx.state), row);
-    const text = result === 'withdrawn' ? msg('PC_Text_GoodWasWithdrawn', '', '', goodName(good)) : result === 'placed' ? msg('PC_Text_CantWithdrawDisplayedGood') : msg('PC_Text_BagIsFull');
-    return dialog.say([text], () => {
+    const text = result === 'withdrawn' ? print('PC_Text_GoodWasWithdrawn', '', '', goodName(good)) : print(result === 'placed' ? 'PC_Text_CantWithdrawDisplayedGood' : 'PC_Text_BagIsFull');
+    return dialog.say(text, () => {
       m.list.clamp();
       return;
     });
@@ -573,5 +573,5 @@ export function undergroundPcScreen(ctx: MenuContext): Screen {
     }
   };
 
-  return { view, input: (i) => input(i as never), tick };
+  return { view, dialog, input: (i) => input(i as never), tick };
 }

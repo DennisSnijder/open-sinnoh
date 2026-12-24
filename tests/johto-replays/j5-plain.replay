@@ -1,0 +1,372 @@
+from j5-route34.replay
+# Johto J5 (docs/research/johto-expansion.md): the Radio Tower's quiz with Whitney, her Gym and the Plain Badge.
++0 wild flee
+# out of the Center to the Radio Tower: Whitney is at its quiz
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 600
++0 release down
+until idle
++0 press down
+until position 352 370 600
++0 release down
+until idle
++0 press right
+until position 356 370 600
++0 release right
+until idle
++0 press up
+until position 356 355 600
++0 release up
+until idle
++0 press left
+until position 342 355 600
++0 release left
+until idle
++0 press up
+until position 342 350 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_RADIO_TOWER_1F" 600
++0 release up
+until idle
++0 press up
+until position 2 10 600
++0 release up
+until idle
++0 press right
+until position 13 10 600
++0 release right
+until idle
++0 press down
++2 release down
+until idle
+# five answers: yes, yes, no, yes, no
++1 press a
++1 release a
+advance text 900
+until yesno 900
++1 press a
++1 release a
+advance text 900
+until yesno 900
++1 press a
++1 release a
+advance text 900
+until yesno 900
++1 press a
++1 release a
+advance text 900
+until yesno 900
++1 press b
++1 release b
+advance text 900
+until yesno 900
++1 press a
++1 release a
+advance text 900
+until yesno 900
++1 press b
++1 release b
+advance text 3000
+until idle 3000
++0 assert flag hgss:FLAG_GOT_RADIO_CARD true
++0 assert state pokegear.cards 3
+# Whitney is back in her Gym, and the way in is free: her Trainers, then the leader
++0 press left
+until position 2 9 600
++0 release left
+until idle
++0 press down
+until position 2 13 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 600
++0 release down
+until idle
++0 press down
+until position 342 352 600
++0 release down
+until idle
++0 press right
+until position 361 352 600
++0 release right
+until idle
++0 press up
+until position 361 335 600
++0 release up
+until idle
++0 press right
+until position 366 335 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_GYM" 600
++0 release up
+until idle
++0 press up
+until position 6 21 600
++0 release up
+until idle
++0 press left
+until position 3 21 600
++0 release left
+until idle
++0 press up
+until position 3 18 600
++0 release up
+until idle
++0 press right
+until position 7 18 600
++0 release right
+until idle
++0 press down
+until position 7 21 600
++0 release down
+until idle
++0 press right
+until position 8 21 600
++0 release right
+until idle
++0 press down
+until position 8 22 600
++0 release down
+until idle
++0 press right
+until position 9 22 600
++0 release right
+until idle
++0 press down
+until position 9 25 600
++0 release down
+until idle
++0 press right
+until position 25 25 600
++0 release right
+until idle
++0 press up
+until position 25 23 600
++0 release up
+until idle
++0 press right
+until position 26 23 600
++0 release right
+until idle
++0 press up
+until position 26 7 600
++0 release up
+until idle
++0 press left
+until position 19 7 600
++0 release left
+until idle
++0 press down
+until position 19 18 600
++0 release down
+until idle
++0 press left
+until position 10 18 600
++0 release left
+until message 900
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_LASS_CARRIE won
++0 press up
+until position 10 15 600
++0 release up
+until message 900
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press down
+until position 10 18 600
++0 release down
+until idle
++0 press right
+until position 15 18 600
++0 release right
+until idle
++0 press up
+until position 15 15 600
++0 release up
+until idle
++0 press left
+until position 13 15 600
++0 release left
+until idle
++0 press up
+until position 13 5 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 2400
+battle auto 20000
+advance text 3000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_LEADER_WHITNEY won
+# she cries; one of her Trainers knows what to do
++0 press down
+until position 13 10 600
++0 release down
++0 press down
+until message 900
++0 release down
+advance text 2400
+until idle 3000
++0 press up
+until position 13 5 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 3000
+until idle 3000
++0 assert flag hgss:FLAG_GOT_TM45_FROM_WHITNEY true
+# out of the Gym with the Plain Badge, and a rest at the Center
++0 press down
+until position 13 14 600
++0 release down
+until idle
++0 press left
+until position 11 14 600
++0 release left
+until idle
++0 press down
+until position 11 15 600
++0 release down
+until idle
++0 press left
+until position 10 15 600
++0 release left
+until idle
++0 press down
+until position 10 18 600
++0 release down
+until idle
++0 press right
+until position 19 18 600
++0 release right
+until idle
++0 press up
+until position 19 7 600
++0 release up
+until idle
++0 press right
+until position 26 7 600
++0 release right
+until idle
++0 press down
+until position 26 23 600
++0 release down
+until idle
++0 press left
+until position 24 23 600
++0 release left
+until idle
++0 press down
+until position 24 25 600
++0 release down
+until idle
++0 press left
+until position 9 25 600
++0 release left
+until idle
++0 press up
+until position 9 22 600
++0 release up
+until idle
++0 press left
+until position 8 22 600
++0 release left
+until idle
++0 press up
+until position 8 21 600
++0 release up
+until idle
++0 press left
+until position 7 21 600
++0 release left
+until idle
++0 press up
+until position 7 18 600
++0 release up
+until idle
++0 press left
+until position 3 18 600
++0 release left
+until idle
++0 press down
+until position 3 24 600
++0 release down
+until idle
++0 press right
+until position 6 24 600
++0 release right
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 600
++0 release down
+until idle
++0 press down
+until position 366 342 600
++0 release down
+until idle
++0 press left
+until position 357 342 600
++0 release left
+until idle
++0 press down
+until position 357 370 600
++0 release down
+until idle
++0 press left
+until position 352 370 600
++0 release left
+until idle
++0 press up
+until position 352 369 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_GOLDENROD_POKECENTER_1F" 600
++0 release up
+until idle
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 900
+until yesno 600
++1 press a
++1 release a
+advance text 1200
+until idle 1200
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_GOLDENROD" 600
++0 release down
+until idle

@@ -1400,6 +1400,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     apricorns: opt(obj({ types: arr(obj({ item: ref('items'), ball: ref('items'), bearing: ref('sprites'), fruit: ref('sprites') })), trees: arr(int(0, 6)), tree: ref('sprites') })),
     rockSmash: opt(obj({ odds: dict(ref('zones'), obj({ odds: int(1, 100), type: int(0, 2) })), items: arr(arr(ref('items'))) })),
     headbuttTutor: opt(arr(ref('species'))),
+    npcTrades: opt(arr(npcTrade)),
   }),
   // 0.64.0: an expansion's level bands (johto-expansion.md decision 5).
   levelRules: obj(

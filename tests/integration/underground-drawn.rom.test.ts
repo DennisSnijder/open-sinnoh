@@ -72,7 +72,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the Underground drawn (OPENSIN
     game.release('x');
     ticks(game, () => app(game) === 'ug-menu', () => null);
     game.tap('entry:5');
-    game.advance(1);
+    ticks(game, () => (game.snapshot().app as { yesNo?: unknown } | null)?.yesNo != null, () => null);
     game.tap('yes');
     const up = ticks(game, () => game.state.player.zone === surface && game.world.idle() && !game.world.undergroundTransition(), look);
     const spin = sprites(up, (z) => z === UG, 'player');

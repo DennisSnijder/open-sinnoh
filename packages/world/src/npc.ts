@@ -1,6 +1,6 @@
 import type { Id } from '@opensinnoh/core';
 import type { Facing, MovementStep, Vec3 } from '@opensinnoh/contracts';
-import { DELTA, WARP_LIFT_HEIGHT, WARP_LIFT_STEP, type Action, type Lift } from './movement.ts';
+import { DELTA, WARP_LIFT_HEIGHT, WARP_LIFT_STEP, type Action, type Leap, type Lift } from './movement.ts';
 import type { TypeState } from './movement-types.ts';
 import { TILE, tileCentre, type MapGrid } from './tiles.ts';
 import { animCode, createSpriteAnim, drawSpriteAnim, type SpriteAnim } from './sprite-anim.ts';
@@ -32,6 +32,8 @@ export interface Motion {
   endPose?: Facing;
   /** A sprite lift action (warp out/in, reveal): `Actor.lift` follows it each tick. */
   lift?: Lift;
+  /** A leap's next ones (`Action` leaps). */
+  leaps?: readonly Leap[];
 }
 
 export interface Actor {
@@ -263,7 +265,21 @@ export function startAction(a: Actor, action: Action): void {
       hop(a, action.dir, action.tiles, action.ticks, action.rate, 'script');
       a.motion!.takeoff = action.sound ?? 1547;
       return;
+    case 'leaps':
+      return leap(a, action.leaps);
   }
+}
+
+/** SEQ_SE_DP_DANSA. */
+const SE_LEAP = 1546;
+/** The first of `leaps`; the rest follow as each lands (`advance`). */
+function leap(a: Actor, leaps: readonly Leap[]): void {
+  const [dx, dz, dir, ticks] = leaps[0]!;
+  hop(a, dir, 0, ticks, 0x1000 / ticks, 'script');
+  a.x += dx;
+  a.z += dz;
+  a.motion!.takeoff = SE_LEAP;
+  a.motion!.leaps = leaps.slice(1);
 }
 
 /** A jump of `tiles` tiles in `ticks` frames, the arc read at `rate` (decomp MovementAction_InitJump's distance and arc rate). */
@@ -290,6 +306,10 @@ export function advance(a: Actor): Motion | null {
   if (m.lift) a.lift = liftAt(m.lift, m.elapsed, m.ticks);
   if (m.elapsed < m.ticks) return null;
   a.motion = null;
+  if (m.leaps?.length) {
+    leap(a, m.leaps);
+    return null;
+  }
   // A move ends with a second draw at anim code 0 in the same frame (MovementAction_Walk_Step1 and the
   // jump step draw, then set code 0; the object task draws again). An on-spot walk ends on code 0 alone.
   if (m.kind === 'walk') drawSpriteAnim(a.frames, a.facing, 0, a.animPaused);

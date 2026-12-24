@@ -15,10 +15,13 @@ until app naming
 +1 tap type:TESTREGI
 +1 tap ok
 until app mystery-gift
-+65 assert text platinum:MysteryGiftMenu_Text_ReceiveThisGift 0
++65 until printed
++0 assert text platinum:MysteryGiftMenu_Text_ReceiveThisGift 0
 +1 tap yes
-+95 assert text platinum:MysteryGiftMenu_Text_GiftReceivedPickUpInPokeMart 0
++95 until printed
++0 assert text platinum:MysteryGiftMenu_Text_GiftReceivedPickUpInPokeMart 0
 +1 tap next
+until printed
 +1 tap next
 until app none
 +1 open mystery-gift
@@ -28,9 +31,12 @@ until app naming
 +1 tap type:TESTSHAY
 +1 tap ok
 until app mystery-gift
-+65 tap yes
-+95 assert text platinum:MysteryGiftMenu_Text_GiftReceivedPickUpInPokeMart 0
++65 until printed
++0 tap yes
++95 until printed
++0 assert text platinum:MysteryGiftMenu_Text_GiftReceivedPickUpInPokeMart 0
 +1 tap next
+until printed
 +1 tap next
 until app none
 +0 assert state mysteryGift.received ["regigigas","shaymin"]

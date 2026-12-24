@@ -9,33 +9,46 @@ until idle
 +0 press a
 +1 release a
 until app ug-vendor
+until printed
 +1 tap next
 +1 screenshot ug-vendor
 +0 tap menu:0
 +1 screenshot ug-vendor-buy
 +0 tap row:2
+until printed
 +1 tap next
 +1 tap row:0
+until printed
 +1 tap next
+until printed
 +1 tap next
 +1 tap menu:0
 +1 tap row:2
+until printed
 +1 tap next
 +1 tap row:1
+until printed
 +1 assert state underground.traps [1,23,28,33,2]
 +0 assert state underground.spheres[1] {"type":1,"size":1}
 +1 tap next
+until printed
 +1 tap next
+until printed
 +1 tap next
 +1 tap menu:1
 +1 tap row:1
+until printed
 +1 tap yes
+until printed
 +1 tap next
+until printed
 +1 assert state underground.traps [1,28,33,2]
 +0 assert state underground.spheres[5] {"type":4,"size":7}
 +1 tap next
+until printed
 +1 tap next
 +1 tap menu:2
+until printed
 +1 tap next
 until app none
 until idle
