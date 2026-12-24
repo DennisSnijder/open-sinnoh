@@ -75,7 +75,7 @@ export class EcruteakGym implements MapFeature {
       if (gone) return [];
       const { cur, prev } = this.medium(i);
       const size = this.out?.candle === i ? 1 / this.out.size : 1;
-      return [{ key: `ecruteak-candle-${i}`, prop: `${this.ns}:prop/room/${CANDLE}` as Id, position: [...cur], prev: [...prev], rotation: [0, 0, 0], scale: [size, size, size] }];
+      return [{ key: `ecruteak-candle-${i}`, prop: `${this.ns}:prop/room/${CANDLE}` as Id, position: [...cur], prev: [...prev], rotation: [0, 0, 0], scale: [size, size, size], light: true }];
     });
     return { effects: [], features: { models, fog: FOG, clearActors: true } };
   }

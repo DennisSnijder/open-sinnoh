@@ -156,7 +156,9 @@ async function play(name: string, text: string, at: Record<string, () => Promise
       await at[line.action.name]?.();
       await waitForScene(page);
       // The field is drawn, read from the canvas: under load a phone screenshot can miss the WebGL frame and come out black.
-      if (line.action.name !== 'thief-name') expect((await mainCanvasStats(page)).litShare, line.action.name).toBeGreaterThan(0.02);
+      // Morty's Gym is nearly all black.
+      const lit = line.action.name === 'ecruteak-gym' ? 0.004 : 0.02;
+      if (line.action.name !== 'thief-name') expect((await mainCanvasStats(page)).litShare, line.action.name).toBeGreaterThan(lit);
     },
   });
   expect(result.error).toBeUndefined();
@@ -366,11 +368,16 @@ const THEATER = `${START}warp hgss:MAP_ECRUTEAK_DANCE_THEATER 7 13 up
 until message 600
 +30 screenshot dance-theater
 `;
-/** Morty's Gym once he is back in it: the fog, the Mediums' candles, and the first of them. */
+/** Morty's Gym once he is back in it: the fog, and the first Medium's candle, which lights the floor at her feet. */
 const ECRUTEAK_GYM = `${START}set var johto:VAR_JOHTO 4
 set var hgss:VAR_UNK_4079 2
 set flag hgss:FLAG_UNK_247 true
 warp hgss:MAP_ECRUTEAK_GYM 16 49 up
++0 wild flee
+until idle
++0 press up
+until position 16 42 600
++0 release up
 until idle
 +0 screenshot ecruteak-gym
 `;

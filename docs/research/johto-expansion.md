@@ -704,14 +704,15 @@ change):
 - **The beasts:** `roamers.ts` works per region. Both slots are an optional field, so a J5 save loads as it is. A beast's level is
   the wild band when it is released.
 - **The Gym:** `gyms/ecruteak.ts` draws a candle at each Medium's feet in a black fog that leaves the characters clear
-  (`FeaturesView.clearActors`). A beaten Medium's candle goes out for good.
+  (`FeaturesView.clearActors`). The candle is a light as Hearthome's beams are: it shows the floor around her, nothing else does. A beaten Medium's candle goes out for good.
 - **HMs:** Rock Smash's giver has HeartGold's own line for a trainer who has it; Surf's giver got one. Floria gives her Berries but not
   the Berry Pots, whose screen is not there. The treasure hunter points at the Pokétch's Dowsing Machine instead of giving one.
 - **The old man at the Gym** pushes the player out by a warp to the tile behind the shut door; the city's own scene opens it. So
   a script's warp may arrive on a walled-in tile (a door's or a stair's may still not).
 - **Bill** is home in Goldenrod after Ecruteak and gives his Eevee (`give_mon`, by HeartGold's own command). His sister offers no
   phone number.
-- **Tests.** `tests/integration/johto-fog.rom.test.ts`: `j6-route36`, `j6-tower` and `j6-fog` (each from the one before), twice with
+- **Tests.** `tests/integration/johto-fog.rom.test.ts`: `j6-rest` (a stop at Goldenrod's Center), `j6-route36`,
+  `j6-tower` and `j6-fog` (each from the one before), twice with
   save round trips, on seeds 1 to 3 in the soak; Morty's levels, the Mart, the tree, the HM givers, Surf with the badge, the old
   man, Raikou met, fled and caught, Bill's Eevee, a J5 save going on, and the talk sweep before and after the badge. The walk search
   (`tests/johto-walk.ts`) covers all of J1 to J6. `johto.rom.spec.ts` shows the new places.
