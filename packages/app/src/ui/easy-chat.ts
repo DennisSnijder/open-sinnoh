@@ -235,7 +235,7 @@ function playMove(d: DrawContext, root: HTMLElement, content: HTMLElement, move:
   } else if (kind === 'sideways') {
     // The letters come from the right, the groups from the left.
     const side = v.by === 'letter' ? DS_WIDTH : -DS_WIDTH;
-    const old = past(lists(d, from), SIDEWAYS).firstElementChild as HTMLElement;
+    const old = past(lists(d, from).firstElementChild as HTMLElement, SIDEWAYS);
     content.append(old);
     run(old, [{ transform: 'none' }, { transform: `translateX(${px(-side)})` }], 0, SIDEWAYS);
     run(box!, [{ transform: `translateX(${px(side)})` }, { transform: 'none' }], 0, SIDEWAYS);

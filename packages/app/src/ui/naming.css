@@ -24,7 +24,7 @@
 .naming-keys.page-2:not(.rom-picture) { background-color: #c0d8f0; box-shadow: inset 0 0 0 var(--unit) #5878a0; }
 .naming-key { display: block; padding: 0; }
 /* While a page slides in, its picture and glyphs do (.naming-slide, cut at the board), its keys wait at their places. */
-.naming-slide { clip-path: inset(0); pointer-events: none; }
+.naming-slide { overflow: clip; pointer-events: none; }
 .naming-keys.arriving, .naming-keys.arriving .naming-key:not(.is-cursor) { background: none !important; box-shadow: none; }
 .naming-keys.arriving .naming-glyph { visibility: hidden; }
 .naming-key:active { background: rgb(255 255 255 / 0.35); }

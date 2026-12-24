@@ -8,7 +8,7 @@
 .easy-chat-screen .ec-line { display: flex; height: calc(var(--unit) * 16); white-space: pre; }
 .easy-chat-screen .ec-line .ec-blank { margin: 0 calc(var(--unit) * 2); }
 /* The lists end at the message (the DS's window 0), the words between the panel and it (window 1). */
-.easy-chat-screen .ec-window { clip-path: inset(0); pointer-events: none; }
+.easy-chat-screen .ec-window { overflow: clip; pointer-events: none; }
 .easy-chat-screen .ec-window > * { pointer-events: auto; }
 /* GX brightness -10 of 16. */
 .easy-chat-screen .ec-lists.waiting { filter: brightness(0.375); pointer-events: none; }

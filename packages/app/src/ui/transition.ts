@@ -36,9 +36,9 @@ export class Moves<V, K> {
   }
 }
 
-/** Plays `frames` on `node` from `delay` ms into the move, for `duration` ms; before that it stands at the first frame. */
+/** Plays `frames` on `node` from `delay` ms into the move, for `duration` ms; before that it stands at the first frame, a ghost after it at the last. */
 export function play(move: { start: number }, node: HTMLElement, frames: Keyframe[], delay: number, duration: number): Animation {
-  const a = node.animate(frames, { delay, duration, fill: 'backwards' });
+  const a = node.animate(frames, { delay, duration, fill: node.inert ? 'both' : 'backwards' });
   a.currentTime = performance.now() - move.start;
   return a;
 }

@@ -123,7 +123,7 @@ const moves = new Moves<NamingView, 'page'>((from, to) => (from.page !== to.page
 function slidePanels(d: DrawContext, screen: HTMLElement, panel: HTMLElement, move: Move<NamingView, 'page'>, v: NamingView): void {
   const px = (n: number) => `${n * d.unit}px`;
   const [old, next] = [move.from, v].map((view) => at(ghost(move, keyPanel(d, view), SLIDE_MS), PANEL.x, 0)) as [HTMLElement, HTMLElement];
-  play(move, old, [{ transform: 'none' }, { transform: `translateY(${px(SLIDE.out.to)})` }], SLIDE.wait * TICK, SLIDE.out.ticks * TICK).effect!.updateTiming({ fill: 'both' });
+  play(move, old, [{ transform: 'none' }, { transform: `translateY(${px(SLIDE.out.to)})` }], SLIDE.wait * TICK, SLIDE.out.ticks * TICK);
   play(move, next, [{ transform: `translateX(${px(SLIDE.in.from)})` }, { transform: 'none' }], SLIDE.wait * TICK, SLIDE.in.ticks * TICK);
   const slide = at(el('div', 'naming-slide', old, next), 0, PANEL.y, DS_WIDTH, PANEL.height);
   panel.before(slide);
