@@ -32,8 +32,9 @@ can be of different saves); with one whole block of each, those two; with one ge
 matches, or nothing. The player is told when a part was damaged, and when the boxes may not fit the party. A block that
 was never written is not damage: one byte throughout, or a footer of 0xff, which the first save puts in all four.
 
-An outside check ran the ROM's own save code on made-up play (full and quick saves, power cuts, a flipped bit) and compared
-its choice with ours.
+Checked against the ROM's own save code, run in an interpreter outside this repository: over 2,121 files left by made-up play
+(full and quick saves, power cuts, a flipped bit) and 1,500 with random counters and damage, it loads the same blocks as ours
+or, like ours, none. Its setters and its save routine also wrote files whose fields the import read back.
 
 **Refused**, each with its own words: another size; Diamond/Pearl (general block 0xC100) and HeartGold/SoulSilver (0xF628),
 told by the size and signature in their footers; no footer at all; never saved on; no whole pair; a trainer of another
