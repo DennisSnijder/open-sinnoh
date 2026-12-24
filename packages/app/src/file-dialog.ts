@@ -19,3 +19,6 @@ export function openFileDialog(input: HTMLInputElement): boolean {
     throw e;
   }
 }
+
+/** The browser would not open the dialog; the message says what to press. No file was looked at. */
+export class DialogRefused extends Error {}

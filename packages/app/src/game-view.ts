@@ -13,7 +13,7 @@ import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visua
 import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
-import { openFileDialog } from './file-dialog.ts';
+import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
 import { computeLayout, readRenderScale, renderPixelRatio, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
@@ -146,7 +146,7 @@ function pickFile(accept: string): Promise<File | null> {
     document.body.append(input);
     if (!openFileDialog(input)) {
       input.remove();
-      reject(new Error(S.rom.dialogRefused));
+      reject(new DialogRefused(S.rom.dialogRefused));
     }
   });
 }
@@ -164,7 +164,7 @@ function pickFolder(): Promise<File[] | null> {
     document.body.append(input);
     if (!openFileDialog(input)) {
       input.remove();
-      reject(new Error(S.rom.dialogRefused));
+      reject(new DialogRefused(S.rom.dialogRefused));
     }
   });
 }
