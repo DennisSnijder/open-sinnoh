@@ -664,10 +664,10 @@ export interface BattleDeps {
     /**
      * 0.61.0. The battle's own sounds (the controller's confirm, chime, escape and ball opening), by Platinum's sequence
      * numbers (`engineSequence`); `se` takes the base's own numbers, the animations'. Absent: `se` plays them too.
-     * `pan` (0.69.4; decomp Sound_PlayPannedEffect): -117 on the player's side, 117 on the enemy's.
+     * `pan` (0.70.0; decomp Sound_PlayPannedEffect): -117 on the player's side, 117 on the enemy's.
      */
     engineSe?(seq: number, pan?: number): void;
-    /** 0.69.4. Stops one of them (the Exp. bar's, which plays while it fills). */
+    /** 0.70.0. Stops one of them (the Exp. bar's, which plays while it fills). */
     stopEngineSe?(seq: number): void;
     stopSe?(seq: number): void;
     /** A sound effect plays: `seq`, or any when undefined. */

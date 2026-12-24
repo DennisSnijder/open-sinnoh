@@ -1182,9 +1182,8 @@ export class ProtocolPlayback {
    * A move's animation after its "X used Y!" (decomp subscript_attack_message_and_animation): not when it
    * missed, failed or was blocked (for every target of a spread move), nor on a hidden charge line. A two-turn move animates its charge turn
    * (effect chance 0) and its attack turn (1, decomp subscript_charge_move_cleanup). A multi-hit move plays
-   * it again before each later hit (`hitAnims`).
+   * it again before each later hit (`hitAnims`). True when it played.
    */
-  /** True when it played. */
   private *moveAnimation(lines: string[][], at: number, user: Side): Generator<void, boolean, void> {
     const line = lines[at]!;
     const move = this.host.data.packMove(line[3] ?? '').id;
