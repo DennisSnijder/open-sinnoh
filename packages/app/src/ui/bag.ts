@@ -183,9 +183,8 @@ function pockets(d: DrawContext, v: BagView, types: number[], dy: number): HTMLE
     tab.title = p;
     tabs.append(at(tab, iconsX + spacing * i - (spacing - ICON) / 2, ICON_Y + dy - 3, spacing, 16));
   });
-  const out: HTMLElement[] = [tabs];
+  const out: HTMLElement[] = [];
   const hl = v.mode === 'poffin' ? null : sprite(d, 'bag/pocket_highlight', 0, iconsX + spacing * v.pocket + ICON / 2, ICON_Y + dy + ICON / 2, 'pocket-highlight');
-  if (hl) out.push(hl);
   const arrow = (dir: 'prev' | 'next') => {
     const [x, top] = dir === 'prev' ? SPRITES.prevArrow : SPRITES.nextArrow;
     const y = top + dy;
@@ -201,6 +200,9 @@ function pockets(d: DrawContext, v: BagView, types: number[], dy: number): HTMLE
     arrow('prev');
     arrow('next');
   }
+  // Over the arrows' touch areas, which reach past their art: the first and last pockets stay their own.
+  out.push(tabs);
+  if (hl) out.push(hl);
   // windows.c PrintPocketNameCentered: centred at x 50, 2 px into the window at tile row 13.
   out.push(at(el('div', 'pocket-name', d.text(v.pockets[v.pocket]!)), 0, 106 + dy, 100, 16));
   return out;

@@ -7,7 +7,7 @@
 import { dayPeriod, type Button, type DayPeriod, type Id } from '@opensinnoh/core';
 import { dexNameOrder, gameLanguage, nameInitial } from '@opensinnoh/services';
 import { newGameRecord, type PokedexEntryView, type PokedexFacts, type PokedexListView, type PokedexPageId, type PokedexRow, type PokedexSearchView, type Registries, type Species, type SpeciesDex, type GameState, type SeenForm } from '@opensinnoh/contracts';
-import type { MenuContext } from './context.ts';
+import { menuSe, type MenuContext } from './context.ts';
 import { DexScroll } from './pokedex-scroll.ts';
 import { namingScreen } from './naming.ts';
 import { areaLayers } from './pokedex-area.ts';
@@ -25,6 +25,9 @@ const DEX_TEXT = [
   'rotomfan', 'rotommow', 'nonealphabetical', 'nonetype',
 ] as const;
 type DexKey = (typeof DEX_TEXT)[number];
+
+/** Its sounds (decomp applications/pokedex): a button (SEQ_SE_DP_DECIDE), a step to another row, page or form (DENSI06), the list opening (BUTTON01) and a search running (Z_SEARCH). */
+const SE = { button: 1501, step: 1675, list: 1669, search: 1535 } as const;
 
 /** Name groups of the search (decomp pokedex_search.c): the first letter of the name. */
 const NAME_GROUPS: [DexKey, string][] = [['abc', 'ABC'], ['def', 'DEF'], ['ghi', 'GHI'], ['jkl', 'JKL'], ['mno', 'MNO'], ['pqr', 'PQR'], ['stu', 'STU'], ['vwx', 'VWX'], ['yz', 'YZ']];
@@ -185,6 +188,7 @@ export function pokedexScreen(ctx: MenuContext): Screen {
   const indexOf = (species: Id | null) => Math.max(0, rows().findIndex((e) => e?.species.id === species));
   const scroll = new DexScroll(() => rows().length);
   scroll.reset(indexOf(memory.species));
+  menuSe(ctx, SE.list);
   const remember = () => {
     memory.national = national;
     memory.species = rows()[scroll.cursor]?.species.id ?? memory.species;
@@ -197,6 +201,7 @@ export function pokedexScreen(ctx: MenuContext): Screen {
   const open = (i: number): Step => {
     const e = rows()[i];
     if (!e) return;
+    menuSe(ctx, SE.button);
     scroll.reset(i);
     remember();
     return { push: entryScreen(ctx, text, () => rows().filter((r): r is DexEntry => r !== null), e, number, (species) => move(indexOf(species))) };
@@ -204,12 +209,14 @@ export function pokedexScreen(ctx: MenuContext): Screen {
   const canSwitch = () => state.pokedex.national && !results;
   const switchMode = () => {
     if (!canSwitch()) return;
+    menuSe(ctx, SE.button);
     national = !national;
     scroll.reset(0);
     remember();
   };
   const search = (): Step => {
     if (results) return;
+    menuSe(ctx, SE.button);
     query = { ...NO_QUERY };
     return {
       push: searchScreen(ctx, text, lists.types, query, (q) => {
@@ -223,6 +230,7 @@ export function pokedexScreen(ctx: MenuContext): Screen {
     };
   };
   const quit = (): Step => {
+    menuSe(ctx, SE.button);
     if (!results) return 'pop';
     const species = rows()[scroll.cursor]?.species.id ?? null;
     results = null;
@@ -231,9 +239,12 @@ export function pokedexScreen(ctx: MenuContext): Screen {
   };
   return {
     tick(frame) {
+      const row = scroll.cursor;
       scroll.tick(frame);
+      if (scroll.cursor !== row) menuSe(ctx, SE.step);
       remember();
     },
+    resume: () => void menuSe(ctx, SE.list),
     view(): PokedexListView {
       const list = rows();
       const seen = new Set(state.pokedex.seen);
@@ -281,8 +292,11 @@ export function pokedexScreen(ctx: MenuContext): Screen {
       }
       const b = i.button;
       // Directional keys are read once per simulation tick, independent of AppStack's repeat.
-      if (b === 'l' || b === 'r') move(scroll.cursor + (b === 'l' ? -PAGE : PAGE));
-      else if (b === 'a') return open(scroll.cursor);
+      if (b === 'l' || b === 'r') {
+        const row = scroll.cursor;
+        move(row + (b === 'l' ? -PAGE : PAGE));
+        if (scroll.cursor !== row) menuSe(ctx, SE.step);
+      } else if (b === 'a') return open(scroll.cursor);
       else if (b === 'b') return quit();
       else if (b === 'x') return search();
       else if (b === 'select') switchMode();
@@ -397,11 +411,14 @@ function entryScreen(
     const i = list.findIndex((e) => e.species.id === entry.species.id);
     const next = list[Math.max(0, Math.min(list.length - 1, i + delta))]!;
     if (next === entry) return;
+    menuSe(ctx, SE.step);
     entry = next;
     formCursor = 0;
     if (!enabled(page)) page = 'info';
   };
   const setPage = (p: PokedexPageId) => {
+    if (p === page) return;
+    menuSe(ctx, enabled(p) ? SE.step : SE.button);
     if (!enabled(p)) return;
     page = p;
     if (p !== 'cry') return;
@@ -416,7 +433,18 @@ function entryScreen(
     const open = PAGES.filter(enabled);
     setPage(open[(open.indexOf(page) + delta + open.length) % open.length]!);
   };
+  const setTime = (to: number) => {
+    if (to < 0 || to > 2 || to === time) return;
+    menuSe(ctx, SE.button);
+    time = to;
+  };
+  const setForm = (to: number) => {
+    if (to < 0 || to >= formList().length || to === formCursor) return;
+    menuSe(ctx, SE.step);
+    formCursor = to;
+  };
   const leave = (): Step => {
+    menuSe(ctx, SE.button);
     onLeave(entry.species.id);
     return 'pop';
   };
@@ -475,9 +503,9 @@ function entryScreen(
         const p = tapIndex(i.tap, 'page');
         if (p !== null && PAGES[p]) return void setPage(PAGES[p]);
         const t = tapIndex(i.tap, 'time');
-        if (t !== null && t >= 0 && t <= 2 && page === 'area') time = t;
+        if (t !== null && page === 'area') setTime(t);
         const f = tapIndex(i.tap, 'form');
-        if (f !== null && f >= 0 && page === 'forms' && f < formList().length) formCursor = f;
+        if (f !== null && page === 'forms') setForm(f);
         return;
       }
       const b = i.button;
@@ -486,8 +514,8 @@ function entryScreen(
       else if (b === 'left' || b === 'right') {
         const d = b === 'left' ? -1 : 1;
         // The area page's left/right pick the time of day (decomp ov21_021DDD2C.c), the forms page's the form.
-        if (page === 'area') time = Math.max(0, Math.min(2, time + d));
-        else if (page === 'forms') formCursor = Math.max(0, Math.min(formList().length - 1, formCursor + d));
+        if (page === 'area') setTime(time + d);
+        else if (page === 'forms') setForm(formCursor + d);
         else cyclePage(d);
       } else if (b === 'b') return leave();
       return;
@@ -518,16 +546,25 @@ function searchScreen(ctx: MenuContext, text: DexText, types: Id[], query: DexQu
   /** A type cannot be picked for both slots (decomp ov21_021DC67C). */
   const allowed = (row: (typeof SEARCH_ROWS)[number], v: number) => !((row === 'type1' && v && v === query.type2) || (row === 'type2' && v && v === query.type1));
   const set = (row: (typeof SEARCH_ROWS)[number], v: number) => {
-    if (v < 0 || v >= counts[row] || !allowed(row, v)) return;
+    if (v < 0 || v >= counts[row] || v === query[row] || !allowed(row, v)) return;
+    menuSe(ctx, SE.button);
     query[row] = v;
   };
   const cycle = (row: (typeof SEARCH_ROWS)[number], d: number) => {
     let v = query[row];
     do v = (v + d + counts[row]) % counts[row];
     while (!allowed(row, v));
+    menuSe(ctx, SE.button);
     query[row] = v;
   };
+  const moveTo = (to: number) => {
+    if (to < 0 || to > SEARCH_ROWS.length || to === cursor) return;
+    menuSe(ctx, SE.button);
+    cursor = to;
+  };
+  const back = (): Step => { menuSe(ctx, SE.button); return 'pop'; };
   const ok = (): Step => {
+    menuSe(ctx, SE.search);
     if (query.name === TYPED_NAME && !query.text) query.name = 0;
     if (run(query)) return 'pop';
     message = text.t('nonefound');
@@ -559,7 +596,7 @@ function searchScreen(ctx: MenuContext, text: DexText, types: Id[], query: DexQu
     input(i: Input): Step {
       message = null;
       if ('tap' in i) {
-        if (i.tap === 'back') return 'pop';
+        if (i.tap === 'back') return back();
         if (i.tap === 'ok') return ok();
         const m = /^(order|name|type1|type2|shape):(\d+)$/.exec(i.tap);
         if (m) {
@@ -571,12 +608,12 @@ function searchScreen(ctx: MenuContext, text: DexText, types: Id[], query: DexQu
         return;
       }
       const b = i.button;
-      if (b === 'up' || b === 'down') cursor = Math.max(0, Math.min(SEARCH_ROWS.length, cursor + (b === 'up' ? -1 : 1)));
+      if (b === 'up' || b === 'down') moveTo(cursor + (b === 'up' ? -1 : 1));
       else if ((b === 'left' || b === 'right') && cursor < SEARCH_ROWS.length) cycle(SEARCH_ROWS[cursor]!, b === 'left' ? -1 : 1);
       else if (b === 'a' && cursor === SEARCH_ROWS.length) return ok();
       else if (b === 'a' && SEARCH_ROWS[cursor] === 'name' && query.name === TYPED_NAME) return typeName();
-      else if (b === 'a') cursor++;
-      else if (b === 'b') return 'pop';
+      else if (b === 'a') moveTo(cursor + 1);
+      else if (b === 'b') return back();
       return;
     },
   };

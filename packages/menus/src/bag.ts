@@ -77,6 +77,8 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
   const rows = (): { item: Id; count: number }[] => {
     return ctx.state.bag[pocketIds[pocket]!] ?? [];
   };
+  /** A TM or HM's row has its move beside its number (decomp LoadTMHMMoveName). */
+  const rowLabel = (rec: Item) => (rec.tm ? `${rec.name} ${ctx.registries.moves.get(rec.tm)!.name}` : rec.name);
   const say = (key: MenuKey, slots: string[], then: () => Step = () => undefined) => dialog.say(t.pages(key, ...slots), then);
   const cancel = (): Step => {
     menuSe(ctx, 1500);
@@ -231,7 +233,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     },
     view(): BagView {
       const keyPocket = pocketIds[pocket] === 'key_items';
-      const list = rows().map(({ item: id, count }) => ({ item: id, label: item(id).name, count: keyPocket ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0) }));
+      const list = rows().map(({ item: id, count }) => ({ item: id, label: rowLabel(item(id)), count: keyPocket || isHmItem(ctx.registries, id) ? null : `${t.t('bagCountX')}${count}`, registered: isRegistered(ctx.state, id, ctx.host.options().itemWheel === 0) }));
       const selected = list[moving ?? cursor()];
       return {
         app: 'bag',

@@ -386,7 +386,7 @@ function ribbons(d: DrawContext, v: SummaryView, c: Colors): Node[] {
 /**
  * PokemonSummaryScreen_UpdateMiscMonDataSprites and UpdateStatusIcon: the shiny star, the Pokérus, the six markings (the
  * PC preview's characters). The importer has no sheets of the star, the cured mark (`summary/marks` 0 and 1) and the
- * Pokérus' icon (`summary/pokerus`) yet: the ROM font stands in.
+ * Pokérus' icon (`summary/pokerus`) yet: the ROM font, and a dot for the cured mark, stand in.
  */
 function marks(d: DrawContext, m: SummaryView['mon'], c: Colors): HTMLElement[] {
   const named = (e: HTMLElement, name: string) => {
@@ -398,7 +398,7 @@ function marks(d: DrawContext, m: SummaryView['mon'], c: Colors): HTMLElement[] 
     named(sprite(d, path, cell, at_.x, at_.y, 'sum-mark') ?? at(el('span', 'sum-text center sum-mark', d.text(text, c.red)), at_.x - w / 2, at_.y - 8, w, 16), name);
   const out: HTMLElement[] = [];
   if (m.shiny && !m.egg) out.push(mark('summary/marks', 0, SHINY, '★', 16, S.aria.shiny));
-  if (m.pokerus === 'cured') out.push(mark('summary/marks', 1, POKERUS_CURED, '●', 16, S.aria.pokerusCured));
+  if (m.pokerus === 'cured') out.push(named(sprite(d, 'summary/marks', 1, POKERUS_CURED.x, POKERUS_CURED.y, 'sum-mark') ?? at(el('span', 'sum-mark sum-cured'), POKERUS_CURED.x - 2, POKERUS_CURED.y - 2, 4, 4), S.aria.pokerusCured));
   if (m.pokerus === 'infected' && m.status === 'none') out.push(mark('summary/pokerus', 0, POKERUS, 'PKRS', 32, S.aria.pokerus));
   const row = d.art.cells('box/preview_marks', Array.from({ length: MARK_COUNT }, (_, i) => markCell(m.markings, i)), d.unit);
   if (row) out.push(named(at(el('span', 'sprite sum-mark', row), MARKINGS.x, MARKINGS.y, MARK_COUNT * MARKINGS.dx, 8), marksLabel(m.markings)));
@@ -450,7 +450,7 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
 
   root.append(...page(d, v, c));
   // Previous/next beside the picture, while no detail panel covers it.
-  if (!v.moves.detail && !v.ribbons.detail) root.append(at(button(d, 'prev', 'mon-step prev', [], S.aria.previousMon), 84, 64, 20, 24), at(button(d, 'next', 'mon-step next', [], S.aria.nextMon), 84, 112, 20, 24));
+  if (!v.moves.detail && !v.ribbons.detail) root.append(at(button(d, 'prev', 'mon-step prev', [], S.aria.previousMon), 84, 72, 20, 24), at(button(d, 'next', 'mon-step next', [], S.aria.nextMon), 84, 100, 20, 24));
   if (v.message) root.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...W.message));
   root.setAttribute('aria-label', m.name);
   return root;

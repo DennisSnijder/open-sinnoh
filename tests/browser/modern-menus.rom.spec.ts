@@ -363,6 +363,8 @@ test('a battle opens the Modern bag and party; the battle itself stays the origi
   const bag = page.locator('[data-screen="bag"]');
   await expect(bag).toHaveClass(/mm-battle/);
   await expect(bag.locator('.os-rail [role="tab"]')).toHaveCount(4);
+  // Each pocket has its own icon (HP/PP RESTORE and STATUS HEALERS are both medicine).
+  expect(new Set(await bag.locator('.os-rail [role="tab"] svg').evaluateAll((icons) => icons.map((e) => e.innerHTML))).size).toBe(4);
   await expect(bag.locator('.mm-bagrow').first()).toContainText(itemName('ITEM_POTION'));
   await shot('battle-bag');
   await tap(bag.locator('.mm-bagrow').first());

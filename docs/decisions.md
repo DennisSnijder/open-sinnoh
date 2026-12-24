@@ -844,6 +844,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the party's MAIL menu and the PC's MAILBOX take it off. The PC's boxes refuse its holder, no other item goes over it,
   and in battle only Knock Off reaches it. Taken into the Bag it is blank paper again. Stationery held in an older save
   has no message and is taken as a plain item. Without `NewGame.mail` (HeartGold, a build whose art was not found) all mail is one.
+- **Moving an item in the Bag** is SELECT, as on the DS: the item is carried until A puts it above the row the cursor is
+  on. Touch has the same model: the Modern bag's footer has a Move button, then a tap on a row. The sorted pockets (TMs, Berries) have
+  neither. The items that only wireless uses (Pal Pad, Vs. Recorder) are refused in the Bag instead of opening nothing.
+- **The battle party's SUMMARY and CHECK MOVES** open the ordinary summary, read-only, where the DS has a lower-screen
+  version of its own: one summary to keep, and it says more. The DS's order of checks decides what SHIFT refuses.
 
 ## OpenSinnoh UI and brand
 

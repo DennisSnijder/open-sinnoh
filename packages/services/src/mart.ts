@@ -47,6 +47,7 @@ export function buy(state: GameState, registries: Registries, id: Id, count: num
   if (!canGiveItem(state, registries, id, count)) return { ok: false, reason: 'room' };
   giveItem(state, registries, id, count);
   state.money = Math.max(0, state.money - total);
+  addToGameRecord(state, registries, RECORD_MONEY_SPENT, total);
   countPurchase(state, registries, countVar);
   const game = newGameRecord(registries);
   const premierBall = !!game.premierBall && id === game.pokeBall && count >= PREMIER_BALL_MIN && giveItem(state, registries, game.premierBall, 1);
