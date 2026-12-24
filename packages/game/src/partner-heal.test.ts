@@ -30,6 +30,7 @@ function run(outcome: 'won' | 'fled' | 'draw', hasPartner: boolean) {
       choose: () => {},
       view: () => ({ battlers: [] }) as unknown as BattleView,
       prompting: () => false,
+      waitsForButton: () => false,
       onScreen: () => [],
       done: () => (ticks >= 2 ? { outcome, turns: 1, ballsThrown: 0, defeated: 0, party, money: deps.money, bag: deps.bag, caught: null, seen: [], levelled: [] } : null),
       app: () => null,
