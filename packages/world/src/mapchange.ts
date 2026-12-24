@@ -3,6 +3,9 @@ import { baseNs, journalWarp, journalZoneConnection, type GameState, type Regist
 import { FLAG_STRENGTH_ACTIVE } from './avatar.ts';
 import { roamersOnContinue, roamersOnWarp, roamersOnZoneConnection } from './roamers.ts';
 
+/** Fade length for warps, in ticks (not yet measured against the DS). */
+export const WARP_FADE_TICKS = 8;
+
 /** Fixed system flags by number (decomp generated/vars_flags.txt). */
 export const FLAG_FLASH_ACTIVE = 2426;
 export const FLAG_DEFOG_ACTIVE = 2427;
