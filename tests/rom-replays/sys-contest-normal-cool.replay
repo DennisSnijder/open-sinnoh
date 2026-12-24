@@ -43,25 +43,9 @@ until app contest 6000
 +0 assert state contest.rank 0
 +0 assert state contest.type 0
 # The visual round: the host's six pages, then the stage fades in
-until state app.round.message.waiting true 120
+until printed 600
 +2 screenshot contest-round
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
+advance message 6000
 until state app.round.dress.seconds 59 60
 +1 press y
 +1 release y
@@ -76,51 +60,46 @@ until state app.round.dress.seconds 59 60
 +1 press x
 +1 release x
 # The judging: its ten pages (the start, two per entrant, the dance's announcement) between the photos and hearts
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +2 screenshot contest-judging
 +0 press a
 +1 release a
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
 until state app.round.scoring.curtain false 120
 +20 screenshot contest-hearts
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
-until state app.round.message.waiting true 300
+until state app.round.message.waiting true 900
 +0 press a
 +1 release a
 # The Dance Competition (song 0, 120 BPM: a beat is 15 ticks, a measure 240): the MC's three pages, then the song.
 # Staravia leads the last round and dances three steps a measure on the beats; it copies no one, so its points are
 # exactly the lead's 2 × 3 × 2 on every seed.
 until state app.round.round "dance" 60
-until state app.round.message.waiting true 60
-+2 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+1964 press down
+advance message 3000
+until state app.round.buttons.dim false 600
++1710 press down
 +1 release down
 +29 press left
 +1 release left
@@ -133,14 +112,8 @@ until state app.round.message.waiting true 60
 +29 press right
 +1 release right
 # The song ends; the MC names the leader (three pages)
-until state app.round.message.waiting true 900
-+2 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-until state app.round.round "acting" 60
+advance message 3000
+until state app.round.round "acting" 600
 +0 assert state contest.scores.dance[0] 12
 # The acting round: four turns, each a move (Wing Attack and Take Down in turn: last turn's move is off the menu)
 # and the main judge, by touch
@@ -157,68 +130,21 @@ until state contest.acting {"turn":3,"choosing":true} 9000
 +1 tap move:1
 +8 tap judge:1
 # The results: the MC in the hall, then on the board the categories, the three rounds (each message, then the bars), the
-# places and the winner. A message has up to four pages; a press after its last one does nothing.
+# places and the winner.
 until state contest.placement 0 9000
-until state app.message.waiting true 60
+until printed 600
 +30 screenshot contest-hall
-+0 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-until state app.message.waiting true 120
-+0 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-until state app.message.waiting true 120
-+0 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-until state app.message.waiting true 600
-+0 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
+advance message 3000
+advance message 3000
+advance message 3000
+advance message 3000
 # The dance bars grow; Staravia is No. 4, on the last row
 until state app.results.rows[3].bars[1].length 12 300
 +0 screenshot contest-bars
-until state app.message.waiting true 600
-+0 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
+advance message 3000
 until state app.results.rows[3].place 0 900
 +2 screenshot contest-places
-until state app.message.waiting true 60
-+0 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
-+2 press a
-+1 release a
+advance message 3000
 until state app.results.winner.x 128 120
 +30 screenshot contest-winner
 until state app.results.fade.color "white" 300

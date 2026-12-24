@@ -17,24 +17,30 @@ until app mart
 +1 tap menu:0
 +13 screenshot buy-list
 +1 tap row:0
+until printed
 +1 press right
 +1 release right
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
-+0 assert state money 100
-+0 assert state bag.balls [{"item":"platinum:ITEM_POKE_BALL","count":10},{"item":"platinum:ITEM_PREMIER_BALL","count":1}]
-# "Here you are!", the pocket page, then the Premier Ball bonus
+until printed
+# "Here you are!" (the money and the item change hands as it ends), the pocket page, then the Premier Ball bonus
 +0 screenshot buy-done
 +1 press a
 +1 release a
+until printed
++0 assert state money 100
++0 assert state bag.balls [{"item":"platinum:ITEM_POKE_BALL","count":10},{"item":"platinum:ITEM_PREMIER_BALL","count":1}]
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
 # Potion (row 1, 300) is refused with 100: the message waits for A
 +1 tap row:1
+until printed
 +1 assert state money 100
 +0 screenshot no-money
 +1 press a
@@ -43,19 +49,23 @@ until app mart
 # B to the menu; SELL (down, A): the bag opens on ITEMS; right to MEDICINE; Potion ×2 at 150 each
 +1 press b
 +1 release b
-+12 press down
++12 until printed
++0 press down
 +1 release down
 +1 press a
 +1 release a
 +1 press right
 +1 release right
 +1 tap row:0
+until printed
 +1 press up
 +1 release up
 +0 screenshot sell-quantity
 +1 press a
 +1 release a
+until printed
 +1 tap yes
+until printed
 +1 assert state money 400
 +0 assert state bag.medicine [{"item":"platinum:ITEM_POTION","count":1}]
 +1 press a
@@ -66,6 +76,7 @@ until app mart
 +1 press left
 +1 release left
 +1 tap row:0
+until printed
 +1 press a
 +1 release a
 +0 assert state bag.key_items [{"item":"platinum:ITEM_TOWN_MAP","count":1}]
@@ -73,8 +84,10 @@ until app mart
 # back to the menu, SEE YA!, the goodbye message
 +1 press b
 +1 release b
+until printed
 +1 tap menu:2
 +0 assert app mart
+until printed
 +1 press a
 +1 release a
 until app none 5
@@ -95,18 +108,24 @@ until idle
 until app mart
 +1 tap menu:0
 +12 tap row:1
+until printed
 +1 tap ok
+until printed
 +1 tap yes
+until printed
++1 press a
++1 release a
+until printed
 +1 assert state money 100
 +0 assert state bag.balls [{"item":"platinum:ITEM_POKE_BALL","count":10},{"item":"platinum:ITEM_PREMIER_BALL","count":1},{"item":"platinum:ITEM_HEAL_BALL","count":1}]
 +1 press a
 +1 release a
-+1 press a
-+1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 5

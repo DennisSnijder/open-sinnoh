@@ -26,6 +26,7 @@ until idle
 until app mart 600
 +1 tap menu:0
 +12 tap row:7
+until printed
 +1 press right
 +1 release right
 +1 press right
@@ -33,25 +34,34 @@ until app mart 600
 +1 press right
 +1 release right
 +1 tap ok
+until printed
 +1 tap yes
+until printed
++1 press a
++1 release a
+until printed
 +1 assert state bag.medicine[item="platinum:ITEM_FULL_RESTORE"].count 32
 +1 press a
 +1 release a
-+1 press a
-+1 release a
 +1 tap row:8
+until printed
 +1 press right
 +1 release right
 +1 tap ok
+until printed
 +1 tap yes
+until printed
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 300

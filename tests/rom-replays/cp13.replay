@@ -404,6 +404,7 @@ until app start-menu
 +1 tap pocket:0
 +1 tap row:2
 +1 tap menu:0
+until printed
 +1 assert state repel 250
 +0 assert state bag.items[item="platinum:ITEM_MAX_REPEL"].count 3
 +1 press a
@@ -593,30 +594,30 @@ until app start-menu
 +1 tap menu:0
 +90 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
 +1 assert app party
 +1 tap slot:1
+until printed
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
+until printed
 +1 press a
 +1 release a
 +1 assert app summary
 +1 tap move:1
 +1 tap move:1
+until printed
 +1 assert state party[1].moves ["platinum:MOVE_STRENGTH","platinum:MOVE_ROCK_CLIMB","platinum:MOVE_WATER_GUN","platinum:MOVE_HEADBUTT"]
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b
@@ -794,30 +795,30 @@ until app start-menu
 +1 tap menu:0
 +90 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
 +1 assert app party
 +1 tap slot:0
+until printed
 +1 press a
 +1 release a
+until printed
 +1 press a
 +1 release a
+until printed
 +1 tap yes
+until printed
 +1 press a
 +1 release a
 +1 assert app summary
 +1 tap move:1
 +1 tap move:1
+until printed
 +1 assert state party[0].moves ["platinum:MOVE_ROCK_SMASH","platinum:MOVE_FLASH_CANNON","platinum:MOVE_SURF","platinum:MOVE_CUT"]
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
-+260 press a
-+1 release a
+advance message 1200
 +1 assert app bag
 +1 press b
 +1 release b

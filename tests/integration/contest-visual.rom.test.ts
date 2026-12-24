@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ContestRound, ContestSession, ContestVisualRoundView, InputFrame, NewGame } from '@opensinnoh/contracts';
-import { setupPokemon } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, setupPokemon } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame } from '@opensinnoh/game';
 import { createWorld } from '@opensinnoh/world';
 import { createScriptRunner } from '@opensinnoh/vm';
@@ -29,7 +29,7 @@ function setup(rank: number, accessories: Record<number, number>, backdrops: num
   g.state.fashionCase.backdrops = backdrops;
   const session: ContestSession = newContest(g.state, g.registries, { mode: 'official', rank, type: 0, competition: 2, partySlot: 0, seed });
   let draws = 0;
-  const round = createContestRound('visual', { session, registries: g.registries, state: g.state, host: {} as never, log: g.log, rng: () => (draws++, contestRandom(session)) });
+  const round = createContestRound('visual', { session, registries: g.registries, state: g.state, host: { options: () => DEFAULT_DEVICE_OPTIONS } as never, log: g.log, rng: () => (draws++, contestRandom(session)) });
   const tables = (g.registries.newGame.get('platinum:NEW_GAME' as Id) as NewGame).contests!;
   const view = () => round.view() as ContestVisualRoundView;
   const step = (f: InputFrame = frame()) => round.step(f);
@@ -47,7 +47,7 @@ function until(r: { step: (f?: InputFrame) => unknown }, done: () => boolean, ma
 
 /** Through the intro's pages to the dress-up's first frame. */
 function toDress(t: ReturnType<typeof setup>) {
-  while (t.view().phase === 'intro') t.step(t.view().message ? frame({ pressed: ['a'] }) : frame());
+  while (t.view().phase === 'intro') t.step(t.view().message?.waiting ? frame({ pressed: ['a'] }) : frame());
   until(t, () => t.view().dress?.seconds === 59, 30);
 }
 
@@ -93,8 +93,8 @@ describe.skipIf(!ROM)('the visual round (OPENSINNOH_NDS_ROM)', () => {
     const pages: string[] = [];
     while (t.view().phase === 'intro') {
       const m = t.view().message;
-      if (m) pages.push(m.text);
-      t.step(m ? frame({ pressed: ['a'] }) : frame());
+      if (m?.waiting) pages.push(m.text);
+      t.step(m?.waiting ? frame({ pressed: ['a'] }) : frame());
     }
     expect(pages).toHaveLength(6);
     expect(pages[4]).toContain('5');
@@ -173,7 +173,7 @@ describe.skipIf(!ROM)('the visual round (OPENSINNOH_NDS_ROM)', () => {
     expect(t.draws()).toBe(drawsBefore);
     let outcome: ReturnType<ContestRound['step']> = null;
     let ticks = 0;
-    for (; ticks < 3000 && !outcome; ticks++) outcome = t.step(t.view().message ? frame({ pressed: ['a'] }) : frame());
+    for (; ticks < 3000 && !outcome; ticks++) outcome = t.step(t.view().message?.waiting ? frame({ pressed: ['a'] }) : frame());
     if (outcome?.kind !== 'visual') throw new Error('no visual outcome');
     // One draw a frame of the judging, and four or five a heart.
     expect(t.draws() - drawsBefore).toBeGreaterThanOrEqual(ticks);

@@ -325,7 +325,8 @@ until app start-menu
 +1 tap menu:0
 +1 assert app party
 +1 tap slot:1
-+160 press a
++160 until printed
++0 press a
 +1 release a
 +1 assert app bag
 +1 tap row:3
@@ -1076,6 +1077,7 @@ until app start-menu
 +1 tap pocket:0
 +1 tap row:2
 +1 tap menu:0
+until printed
 +1 assert state repel 250
 +1 press a
 +1 release a

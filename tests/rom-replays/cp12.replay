@@ -53,22 +53,28 @@ until idle
 until app mart
 +1 tap menu:0
 +12 tap row:16
+until printed
 +1 tap qty:+1
 +1 tap qty:+1
 +1 tap qty:+1
 +1 tap qty:+1
 +1 tap qty:+1
 +1 tap ok
+until printed
 +1 tap yes
-+1 assert state bag.items[item="platinum:ITEM_MAX_REPEL"].count 6
+until printed
 +1 press a
 +1 release a
+until printed
++1 assert state bag.items[item="platinum:ITEM_MAX_REPEL"].count 6
 +1 press a
 +1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 5
@@ -468,6 +474,7 @@ until app start-menu
 +1 tap pocket:0
 +1 tap row:2
 +1 tap menu:0
+until printed
 +1 assert state repel 250
 +0 assert state bag.items[item="platinum:ITEM_MAX_REPEL"].count 5
 +1 press a
@@ -985,6 +992,7 @@ until app start-menu
 +1 tap pocket:0
 +1 tap row:2
 +1 tap menu:0
+until printed
 +1 assert state repel 250
 +0 assert state bag.items[item="platinum:ITEM_MAX_REPEL"].count 4
 +1 press a

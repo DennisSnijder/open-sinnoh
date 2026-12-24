@@ -9,6 +9,7 @@ until idle
 +0 press a
 +1 release a
 until app mining
+until printed
 +1 tap yes
 # The fade, the ping and "Something pinged in the wall!" (no tutorial on a second board).
 +110 tap hit:200,88
@@ -28,6 +29,7 @@ until app ug-menu
 +1 tap entry:3
 +1 tap row:0
 +1 tap menu:0
+until printed
 +1 assert state underground.treasures []
 +0 assert state bag.items [{"item":"platinum:ITEM_HEART_SCALE","count":1}]
 +1 tap next

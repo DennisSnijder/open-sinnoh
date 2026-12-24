@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readSdat, sdatSource, SoundEngine } from '@opensinnoh/audio';
-import { setupPokemon, SOUND_FRAME_CYCLES, type ContestDanceRoundView, type InputFrame, type NewGame } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, setupPokemon, SOUND_FRAME_CYCLES, type ContestDanceRoundView, type InputFrame, type NewGame } from '@opensinnoh/contracts';
 import type { Button, Id } from '@opensinnoh/core';
 import { CountingStubLog, createGame } from '@opensinnoh/game';
 import { createWorld } from '@opensinnoh/world';
@@ -65,7 +65,7 @@ describe.skipIf(!ROM)('the Dance Competition (OPENSINNOH_NDS_ROM)', () => {
       session.scores = { condition: [10, 10, 10, 10], dressUp: [0, 0, 0, 0], dance: null, acting: null };
       // The visual round's outfits: the player's photo (a White Fluff on the head), the NPCs' records for the theme.
       session.dressUp = { accessories: [{ accessory: 0, x: 120, y: 90, priority: 1 }], monPriority: 0, backdrop: 4 };
-      const round = createContestRound('dance', { session, registries: g.registries, state: g.state, host: {} as never, log: g.log, rng: () => contestRandom(session) });
+      const round = createContestRound('dance', { session, registries: g.registries, state: g.state, host: { options: () => DEFAULT_DEVICE_OPTIONS } as never, log: g.log, rng: () => contestRandom(session) });
       const dancers = (round.view() as ContestDanceRoundView).dancers;
       expect(dancers.find((d) => d.player)!.accessories.map((a) => a.accessory)).toEqual([0]);
       for (const d of dancers.filter((x) => !x.player)) expect(d.accessories.length).toBe(npcOutfit(contestTables(g.registries), session.entrants[d.id]!.opponent!, session.theme).accessories.length);
@@ -81,7 +81,7 @@ describe.skipIf(!ROM)('the Dance Competition (OPENSINNOH_NDS_ROM)', () => {
       let prev = 0;
       for (let tick = 0; tick < 6000 && !out; tick++) {
         const v = round.view() as ContestDanceRoundView;
-        let pressed: Button[] = v.message && tick % 4 === 0 ? ['a'] : [];
+        let pressed: Button[] = v.message?.waiting ? ['a'] : [];
         const m = r.measure;
         if (m && m.state === 2 && r.clock && !v.message) {
           const at = (r.clock.frame - m.start) >>> 0;

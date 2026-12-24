@@ -15,21 +15,27 @@ until app mart
 # the stock is medicine: Potion, Super Potion, Hyper Potion, …; Hyper Potion (row 2, 1200) ×2
 +1 tap menu:0
 +12 tap row:2
+until printed
 +1 tap qty:+1
 +1 tap ok
+until printed
 +1 tap yes
-+1 assert state money 600
-+0 assert state bag.medicine [{"item":"platinum:ITEM_HYPER_POTION","count":2}]
-+0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 1
+until printed
 +0 screenshot dept-medicine
 +1 press a
 +1 release a
+until printed
++1 assert state money 600
++0 assert state bag.medicine [{"item":"platinum:ITEM_HYPER_POTION","count":2}]
++0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 1
 +1 press a
 +1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 5
@@ -66,21 +72,27 @@ until app mart
 # Poké Ball (row 0, 200) ×3 spends the rest; the second purchase in the store
 +1 tap menu:0
 +12 tap row:0
+until printed
 +1 tap qty:+1
 +1 tap qty:+1
 +1 tap ok
+until printed
 +1 tap yes
+until printed
++1 press a
++1 release a
+until printed
 +1 assert state money 0
 +0 assert state bag.balls [{"item":"platinum:ITEM_POKE_BALL","count":3}]
 +0 assert var platinum:VAR_DEPARTMENT_STORE_REGULAR_COUNTER 2
 +1 press a
 +1 release a
-+1 press a
-+1 release a
 +1 press b
 +1 release b
-+12 press b
++12 until printed
++0 press b
 +1 release b
+until printed
 +1 press a
 +1 release a
 until app none 5

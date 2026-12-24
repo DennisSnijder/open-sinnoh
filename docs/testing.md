@@ -77,7 +77,7 @@ Browser specs draw with the GPU (ANGLE's Metal backend) on macOS and with SwiftS
 A replay is a text file of timed inputs, waits and asserts, played by the headless game and by the app in a browser.
 The grammar is documented at the top of `packages/core/src/replay.ts`. Ticks are 30 Hz.
 
-- Replays wait on the game (`until idle|message|yesno|menu|battle|app|state …`, `advance text`) instead of counting
+- Replays wait on the game (`until idle|message|yesno|menu|printed|battle|app|state …`, `advance text`) instead of counting
   ticks, so they survive timing changes. `tools/replays/retime.ts` re-times a recording.
 - Setup lines (`set flag`, `give item`, `party`, `warp`, `date`, …) run only before the first timed line and are
   echoed in the output.

@@ -14,6 +14,7 @@ until app start-menu
 +1 tap pocket:0
 +1 tap row:0
 +1 tap menu:0
+until printed
 +1 assert state repel 100
 +1 press a
 +1 release a

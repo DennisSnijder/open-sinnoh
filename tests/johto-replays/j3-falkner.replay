@@ -260,7 +260,9 @@ until menu 60
 until app mart 300
 # one Johto badge: the third row is the Super Potion
 +1 tap row:2
+until printed
 +1 tap ok
+until printed
 +1 tap yes
 advance message 300
 +1 press b

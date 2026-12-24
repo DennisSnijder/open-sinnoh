@@ -17,10 +17,13 @@ until app mart 300
 +13 assert state app.rows[0].item "seal:1"
 +1 assert state app.rows.length 7
 +1 tap row:0
+until printed
 +1 tap qty:+1
 +1 tap qty:+1
 +1 tap ok
+until printed
 +1 tap yes
+until printed
 +1 assert state sealCase.counts[0] 3
 +0 assert text platinum:pl_msg_00000543_00013 0
 +1 tap next
@@ -28,6 +31,7 @@ until app mart 300
 +0 assert state records.counts["35"] 150
 # 96 more Heart Seal A fill the case; one more is refused before the question (pl_msg_00000543_00014).
 +1 tap row:0
+until printed
 +1 tap qty:+10
 +1 tap qty:+10
 +1 tap qty:+10
@@ -44,16 +48,22 @@ until app mart 300
 +1 tap qty:+1
 +1 assert state sealCase.counts[0] 3
 +1 tap ok
+until printed
 +1 tap yes
+until printed
 +1 tap next
 +1 assert state sealCase.counts[0] 99
 +1 tap row:0
+until printed
 +1 tap ok
+until printed
 +1 assert text platinum:pl_msg_00000543_00014 0
 +1 tap next
 +1 assert state sealCase.counts[0] 99
 +1 tap cancel
-+12 tap menu:1
++12 until printed
++0 tap menu:1
+until printed
 +1 tap next
 until app none 60
 advance text

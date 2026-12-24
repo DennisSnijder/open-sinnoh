@@ -60,24 +60,7 @@ advance text 6000
 until app contest 6000
 +0 assert state contest.mode "practice"
 +0 assert state contest.competition 3
-until state app.round.message.waiting true 120
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
-until state app.round.message.waiting true 60
-+0 press a
-+1 release a
+advance message 6000
 until state app.round.dress.seconds 59 60
 +1 press r
 +1 release r
@@ -93,54 +76,12 @@ until state app.round.dress.seconds 59 60
 +1 assert state app.round.dress.page 8
 +1 press x
 +1 release x
-# The judging's MC: four messages, the first two back to back, then three more about 70 ticks apart (the app closes
-# about as long after the last). A on every page, however many pages the build's language has: from the first page,
-# A every five ticks, more presses than the message has pages (a spare lands in the pause after it, where A does
-# nothing).
-until state app.round.message.waiting true 300
-+0 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-until state app.round.message.waiting true 300
-+0 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-until state app.round.message.waiting true 300
-+0 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-until state app.round.message.waiting true 300
-+0 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
-+4 press a
-+1 release a
+# The judging's MC: five messages, the first two back to back, the rest about 70 ticks apart
+advance message 3000
+advance message 3000
+advance message 3000
+advance message 3000
+advance message 3000
 until app none 600
 advance text 6000
 until yesno 6000

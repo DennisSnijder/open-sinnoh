@@ -4,7 +4,7 @@
  * Escape Rope, Canalave Gym's planes, and the registered items' messages.
  */
 import { describe, expect, it } from 'vitest';
-import { setupPokemon, type Matrix, type StartMenuView } from '@opensinnoh/contracts';
+import { setupPokemon, type Matrix, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
 import type { Button, Id } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp } from '@opensinnoh/menus';
@@ -189,9 +189,10 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     press(game, 'x', 30);
     const save = (game.app() as StartMenuView).entries.findIndex((e) => e.id === 'save');
     game.tap(`entry:${save}`);
-    wait(game, 5);
+    until(game, () => (game.app() as SaveView).app === 'save' && (game.app() as SaveView).message.page === undefined);
     press(game, 'a', 5);
     expect(sprite(game).pose).toBe('save');
+    until(game, () => (game.app() as SaveView).message.page === undefined);
     press(game, 'a', 30);
     expect(game.app()).toBeNull();
     expect(sprite(game).sprite).toBe(start);
