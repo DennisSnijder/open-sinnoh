@@ -24,9 +24,9 @@ const DIGITS = { ncgr: 2, ncer: 3, nanr: 4 };
 const DIGITS_TILES = 80;
 const DIGITAL_WATCH_DIGITS = { nscr: 25, tiles: 23 };
 const BORDER = { nclr: 13, ncgr: 14, nscr: 15 };
-/** Decomp POKETCH_BORDER_PINK / _BLUE: the border file's palettes, loaded into BG palette 15. */
 /** The border's character base (decomp Graphics_LoadTilesToBgLayer at 64). */
 const BORDER_CHAR_BASE = 64;
+/** Decomp POKETCH_BORDER_PINK / _BLUE: the border file's palettes, loaded into BG palette 15. */
 const BORDER_COLORS = { pink: 0, blue: 1 } as const;
 
 /** BG screens: [NSCR, tiles NCGR]. */

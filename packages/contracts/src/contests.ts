@@ -656,7 +656,9 @@ export interface ContestView {
 export interface ContestResultsView {
   /** The round headings (VISUAL, DANCE, ACTING) and the total's. */
   headings: string[];
-  /** Entry order (No. 1 … No. 4). */
-  /** `points` per round (normalised, decomp unk_39A), null until announced; `total` and `place` null until the winner is. */
+  /**
+   * Entry order (No. 1 … No. 4).
+   * `points` per round (normalised, decomp unk_39A), null until announced; `total` and `place` null until the winner is.
+   */
   rows: { entry: number; trainer: string; mon: string; points: (number | null)[]; total: number | null; place: number | null; player: boolean }[];
 }

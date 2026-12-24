@@ -516,11 +516,11 @@ export function rollWildHeldItem(stats: SpeciesStats, rng: Rng, compoundEyes = f
   return roll < withCommon ? common : rare;
 }
 
-/** A trainer's party member as imported (contracts `TrainerMon`; pid and OT id derived by the importer). */
 /** Decomp CreateNPCTrainerParty's PID low byte by the class gender (before HeartGold's override). */
 export const PID_GENDER_FEMALE = 0x78;
 export const PID_GENDER_MALE = 0x88;
 
+/** A trainer's party member as imported (contracts `TrainerMon`; pid and OT id derived by the importer). */
 export interface TrainerMonData {
   species: Id;
   form?: number;

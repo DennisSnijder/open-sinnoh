@@ -466,17 +466,16 @@ export function createGame(options: GameOptions): Game {
   let wildBattles: WildBattleMode = 'battle';
   let evolutions: EvolutionMode = 'manual';
   /**
-   * A blackout (decomp FieldTask_BlackOutFromBattle): `pending` until no script runs, then `warping` to the
-   * blackout spawn; the recover script starts once the warp is done. Not saved (saves need an idle field).
+   * The blackout after a lost battle: the warp, the black screen (`screen`: its ticks, fading out once A/B), the recover script.
+   * Not saved (saves need an idle field).
    */
-  /** The blackout after a lost battle: the warp, the black screen (`screen`: its ticks, fading out once A/B), the recover script. */
   let blackOut: { phase: 'pending' | 'screen' | 'warping'; label: Id; text: string; t: number; out: boolean } | null = null;
   const device = options.device ?? memoryDevice();
   /**
    * The open menu app; `script` when a script op waits on it, `evolution` for the evolution scene after a
    * battle. Not saved (saves happen without one).
+   * `journalRoll`: the journal the load opened (Journal_CheckOpenOnContinue); today's page opens when it closes.
    */
-  /** `journalRoll`: the journal the load opened (Journal_CheckOpenOnContinue); today's page opens when it closes. */
   let app: { model: AppModel; name: string; script: boolean; evolution?: true; underground?: true; journalRoll?: JournalDate } | null = null;
   /** The game clear (clear-game.ts): its phase and whether its credits may be skipped. Not saved (it ends in a reset). */
   let clear: (ClearPhase & { skippable: boolean }) | null = null;
@@ -894,7 +893,6 @@ export function createGame(options: GameOptions): Game {
   /** Decomp FieldMap_Init on the field's return after a battle: the zone's on-load, then its on-resume script. */
   const fieldReturn = () => scripts.fieldReturn();
 
-  /** Battle mode: one tick of the battle; its result goes into the state and the log. */
   /**
    * SysTask_UpdateRedHPSound: while a player Pokémon's gauge is red the beep repeats (4 frames after it
    * ends: 2 ticks); it stops when no gauge is red, and for good after the victory music.
@@ -916,6 +914,7 @@ export function createGame(options: GameOptions): Game {
       r.delay = 2;
     }
   };
+  /** Battle mode: one tick of the battle; its result goes into the state and the log. */
   const battleStep = (frame: InputFrame) => {
     const b = battle!;
     if (!b.run) {

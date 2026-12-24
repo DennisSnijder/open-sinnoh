@@ -23,10 +23,6 @@ export function gymHandlers(r: Runner): Record<string, Handler> {
     init_persisted_map_features_for_canalave_gym: () => (r.field.initMapFeatures('canalave-gym'), 'continue'),
 
     /**
-     * ScrCmd_PressPastoriaGymButton → PastoriaGym_PressButton: the water task runs as a call on the script's
-     * field task (FieldTask_InitCall), so the script waits for it; the command returns TRUE.
-     */
-    /**
      * ScrCmd_PlayBoatCutscene (literal travel direction, exit direction, map, x, z) → FieldSystem_PlayBoatCutscene:
      * a nested field task, so the script waits for the whole trip.
      */
@@ -36,6 +32,10 @@ export function gymHandlers(r: Runner): Record<string, Handler> {
       r.field.playBoatCutscene(r.int(a[0]), exit, r.record(t, a[2], 'zones'), r.val(t, a[3]), r.val(t, a[4]));
       return r.pause(c, () => r.field.boatCutsceneDone());
     },
+    /**
+     * ScrCmd_PressPastoriaGymButton → PastoriaGym_PressButton: the water task runs as a call on the script's
+     * field task (FieldTask_InitCall), so the script waits for it; the command returns TRUE.
+     */
     press_pastoria_gym_button: (_t, c) => {
       r.field.pressPastoriaGymButton();
       return r.pause(c, () => r.field.pastoriaGymButtonDone());
