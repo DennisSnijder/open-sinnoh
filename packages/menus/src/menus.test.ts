@@ -52,9 +52,13 @@ describe('mart rules (services; decomp shop_menu.c, bag sell mode)', () => {
       { item: id('ITEM_BONUS_ORB'), count: 1 },
     ]);
     expect(s.vars[id('VAR_SCENE')]).toBe(1);
+    expect(s.records.counts['50']).toBe(1); // RECORD_UNK_050: the bonus ball
     s.money = 30000;
     expect(maxBuy(s, registries, id('ITEM_CAPTURE_ORB'))).toBe(99);
+    const spent = () => s.records.counts?.['35'] ?? 0; // RECORD_MONEY_SPENT (Shop_ConfirmItemPurchase)
+    const [money, before] = [s.money, spent()];
     expect(buy(s, registries, id('ITEM_TONIC'), 9, null)).toEqual({ ok: true, premierBall: false });
+    expect(spent() - before).toBe(money - s.money);
   });
 
   it('sells for half, at most 99 at once; key items are refused', () => {

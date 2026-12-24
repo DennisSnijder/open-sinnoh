@@ -11,12 +11,14 @@ import type { SoundSystem } from '@opensinnoh/game';
 import { createOakIntro, createRowanIntro } from '@opensinnoh/menus';
 import type { Button } from '@opensinnoh/core';
 import { drawApp, type DrawContext } from '../ui/apps.ts';
-import { Art } from '../ui/art.ts';
+import { Art, runOn } from '../ui/art.ts';
 import { wireTyping } from '../ui/index.ts';
 import type { PixelFont } from '../ui/pixel-font.ts';
 import { SetupFlow, SetupScreen, type SetupDeps } from './setup.ts';
 import type { GameScope } from '../game-scope.ts';
-import { markIntroSeen } from './intro-skip.ts';
+import { introSeen, markIntroSeen } from './intro-skip.ts';
+import { controls } from '../input.ts';
+import { KeyHint } from '../key-hint.ts';
 import '../ui/ui.css';
 import '../ui/apps.css';
 import '../ui/apps-m3a.css';
@@ -51,6 +53,8 @@ export interface Sheet {
 /** A DS screen the title runs for a while: ticks its model and draws its view. */
 export class TitleFlow {
   readonly root: HTMLElement;
+  /** The place of a key hint, over the screen. */
+  readonly toasts = document.createElement('div');
   private drawn = '';
   private readonly art: Art;
 
@@ -63,6 +67,8 @@ export class TitleFlow {
     this.root.className = 'ui-layer tm-flow';
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-label', label);
+    this.toasts.className = 'os ui-toast';
+    this.toasts.setAttribute('role', 'status');
     this.art = new Art(() => deps.assets, () => deps.registries);
   }
 
@@ -102,7 +108,7 @@ export class TitleFlow {
       if (!intro && key === this.drawn) return;
       const root = drawApp(d, view).root;
       root.classList.add('ui-screen');
-      if (root.parentElement !== this.root) this.root.replaceChildren(root);
+      if (root.parentElement !== this.root) this.root.replaceChildren(root, this.toasts);
       this.drawn = intro ? '' : key;
       this.root.style.background = '';
       return;
@@ -119,26 +125,16 @@ export class TitleFlow {
     this.root.replaceChildren(root);
     const backdrop = root.dataset.backdrop;
     if (backdrop)
-      void this.art.edgeColors(backdrop).then(({ top, bottom, left, right }) => {
-        if (!root.isConnected) return;
-        const y0 = root.offsetTop;
-        const k = root.offsetHeight / left.length;
-        const bands = (side: (string | null)[]) => {
-          const stops = [`${top} 0 ${y0}px`];
-          for (let y = 0, start = 0; y < side.length; y++) {
-            if (y + 1 < side.length && side[y + 1] === side[y]) continue;
-            stops.push(`${side[y] ?? (y < side.length / 2 ? top : bottom)} ${y0 + start * k}px ${y0 + (y + 1) * k}px`);
-            start = y + 1;
-          }
-          stops.push(`${bottom} ${y0 + root.offsetHeight}px 100%`);
-          return `linear-gradient(${stops.join(', ')})`;
-        };
-        this.root.style.background = `${bands(left)} left / 50% 100% no-repeat, ${bands(right)} right / 50% 100% no-repeat`;
+      void this.art.edgeColors(backdrop).then((colors) => {
+        if (root.isConnected) this.root.style.background = runOn(colors, root.offsetTop, root.offsetHeight);
       });
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
     if (typing) wireTyping(typing, { tap: (id) => this.deps.tap(id), pulse: (b) => this.deps.pulse(b) });
   }
 }
+
+/** How long the intro's first message waits before it names the key (ticks: two seconds). */
+const GO_ON_AFTER = 60;
 
 export interface IntroDeps extends FlowDeps {
   log: StubLog;
@@ -201,7 +197,10 @@ function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): Tit
     ? createOakIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, autoLowercase: deps.autoLowercase, time: { hour: now.getHours(), minute: now.getMinutes() } })
     : createRowanIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, autoLowercase: deps.autoLowercase, skip });
   let finished = false;
-  return new TitleFlow(deps, S.title.newGameHeading.tab, {
+  // A new player's first message says which key goes on, until it does (the DS's CONTROL INFO is not offered).
+  let hinting = !introSeen(deps.scope);
+  let waited = false;
+  const flow = new TitleFlow(deps, S.title.newGameHeading.tab, {
     view: () => app.view(),
     tick: (f) => {
       if (finished) return;
@@ -215,8 +214,16 @@ function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): Tit
         finished = true;
         done({ names: r.names, gender: r.gender });
       }
+      const view = app.view();
+      const waits = (view.app === 'rowan-intro' || view.app === 'oak-intro') && !!view.message?.waiting;
+      if (waited && !waits) hinting = false;
+      waited = waits;
+      const key = controls.buttonName('a');
+      hint.tick(hinting && waits && key ? S.game.goOnHint(key) : null);
     },
   });
+  const hint = new KeyHint(flow.toasts, GO_ON_AFTER);
+  return flow;
 }
 
 /** The setup before the first main menu; `done` once it has faded out. */

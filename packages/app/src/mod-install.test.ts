@@ -9,6 +9,7 @@ import { assetsFromUrls } from './bundled-mods.ts';
 import { HGSS_PACK } from '@opensinnoh/importer';
 import { addonRefErrors, checkMod, IMPORTABLE_ADDONS, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
 import { openModsDb } from './mods-db.ts';
+import { connect } from './store.ts';
 import { bundledAsset, installedMods, modSource } from './pack-source.ts';
 import { strings } from './strings/index.ts';
 
@@ -194,7 +195,7 @@ describe('installing a mod from a file', () => {
 
 describe('installed mods (lantern-nds-mods)', () => {
   it('are listed, loadable and serve their files; a new version replaces the old one; removing one deletes its files', async () => {
-    const db = await openModsDb();
+    const db = await connect(openModsDb);
     const installed = await installedMods(async () => [fixture], [], db);
     const mod = checkMod(zipFiles(modZip()), target);
     expect(await installed.installs.put(mod)).toBeNull();

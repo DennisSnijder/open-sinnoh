@@ -10,11 +10,12 @@
  * Avalanche that was hit first, or Pursuit on a switching foe, else 10). Not modelled: Helping Hand
  * (doubles), Roost.
  */
-import type { Battle as SimBattle } from '@pkmn/sim';
+import { toID, type Battle as SimBattle } from '@pkmn/sim';
 import { sharedNumberIndex, monGender, type Dex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type Item, type Move, type Registries } from '@opensinnoh/contracts';
 import { battlerAbility, battlerHeldItem, divide } from '../ai/calc.ts';
 import { PASS_MOVE } from '../sim/dex.ts';
+import { moveMemory } from '../sim/move-memory.ts';
 import { BATTLE_TYPE, FIELD_CONDITION, MON_CONDITION, MOVE_EFFECT, MOVE_STATUS, SIDE_CONDITION, VOLATILE_CONDITION } from '../ai/constants.ts';
 import { EMPTY_BATTLER, type AiBattler, type AiBattleView, type AiMemory, type AiPartyMon, type AiRng } from '../ai/view.ts';
 
@@ -52,8 +53,8 @@ export type SimPokemon = SimBattle['p1']['pokemon'][number];
 
 /** Decomp values not in the AI's constants (condition.h, moves.h). */
 const VOLATILE = { FLINCH: 1 << 3, MOVE_LOCKED: 1 << 12, ATTRACT: 1 << 16, FOCUS_ENERGY: 1 << 20, TRANSFORM: 1 << 21, RECHARGING: 1 << 22, SUBSTITUTE: 1 << 24, DESTINY_BOND: 1 << 25, NIGHTMARE: 1 << 27, CURSE: 1 << 28, FORESIGHT: 1 << 29, DEFENSE_CURL: 1 << 30, TORMENT: (1 << 31) >>> 0 };
-const EFFECT = { LEECH_SEED: 1 << 2, CHARGE: 1 << 9, MUD_SPORT: 1 << 16, WATER_SPORT: 1 << 17, MIRACLE_EYE: 1 << 22, AQUA_RING: 1 << 24, HEAL_BLOCK: 1 << 25, MAGNET_RISE: 1 << 27 };
-const SIDE = { REFLECT: 1 << 0, LIGHT_SCREEN: 1 << 1, SAFEGUARD: 1 << 3, STEALTH_ROCK: 1 << 7, TAILWIND: (1 << 8) | (1 << 9), LUCKY_CHANT: 1 << 12 };
+const EFFECT = { LEECH_SEED: 1 << 2, LOCK_ON: 1 << 3, CHARGE: 1 << 9, YAWN: 1 << 11, MUD_SPORT: 1 << 16, WATER_SPORT: 1 << 17, MIRACLE_EYE: 1 << 22, AQUA_RING: 1 << 24, HEAL_BLOCK: 1 << 25, MAGNET_RISE: 1 << 27 };
+const SIDE = { REFLECT: 1 << 0, LIGHT_SCREEN: 1 << 1, SAFEGUARD: 1 << 3, FUTURE_SIGHT: 1 << 4, STEALTH_ROCK: 1 << 7, TAILWIND: (1 << 8) | (1 << 9), LUCKY_CHANT: 1 << 12 };
 const TRICK_ROOM = 0b111 << 16;
 const MOVE_STATUS_BASIC_EFFECTIVENESS = MOVE_STATUS.SUPER_EFFECTIVE | MOVE_STATUS.NOT_VERY_EFFECTIVE;
 
@@ -88,9 +89,12 @@ interface Tables {
   moves: Map<number, ViewMove>;
   items: ReadonlyMap<number, Item>;
   abilityNames: Map<number, string>;
+  /** By sim ability id (`waterabsorb`); 0 for the sim's No Ability. */
   abilityNumbers: Map<string, number>;
   typeNumber: (id: Id) => number;
   typeName: Map<number, string>;
+  /** By sim type name (`Water`). */
+  simTypes: Map<string, number>;
   /** TYPE_NORMAL's number (the DS's 0: "the move's own type" where a routine takes a type). */
   normal: number;
   speciesNames: Map<number, string>;
@@ -122,14 +126,16 @@ function tablesOf(reg: Registries): Tables {
   // Table order: non-Foresight rows first, by attacking type in record order, then the Foresight rows.
   const chart = [...rows.filter((r) => !r[3]), ...rows.filter((r) => r[3])];
   const abilityNames = new Map([...bySource(reg.abilities)].map(([n, a]) => [n, bare(a.id, 'ABILITY_')] as const));
+  const typeName = new Map([...bySource(reg.types)].map(([n, x]) => [n, bare(x.id, 'TYPE_')] as const));
   const t: Tables = {
     dex: dexOf(reg),
     moves: new Map<number, ViewMove>([[0, none], ...bySource(reg.moves)]),
     items: bySource(reg.items),
     abilityNames,
-    abilityNumbers: new Map([...abilityNames].map(([n, name]) => [name, n])),
+    abilityNumbers: new Map([['noability', 0], ...[...abilityNames].map(([n, name]) => [toID(name), n] as const)]),
     typeNumber,
-    typeName: new Map([...bySource(reg.types)].map(([n, x]) => [n, bare(x.id, 'TYPE_')] as const)),
+    typeName,
+    simTypes: new Map([...typeName].map(([n, name]) => [name === 'MYSTERY' ? '???' : name[0] + name.slice(1).toLowerCase(), n])),
     chart,
     number,
     normal: typeNumber(none.type),
@@ -163,6 +169,15 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
   const abilityName = (n: number) => T.abilityNames.get(n) ?? '';
   const typeName = (n: number) => T.typeName.get(n) ?? '';
 
+  /** The number of a sim ability or type the pack must know. */
+  const known = (map: Map<string, number>, key: string): number => {
+    const n = map.get(key);
+    if (n === undefined) throw new Error(`battle AI view: the sim's ${key} has no decomp number`);
+    return n;
+  };
+  /** What a Pokémon in the battle holds now (Trick, Thief and Knock Off change it; ours is written back at the end). */
+  const heldBy = (sim: SimPokemon) => (sim.item ? T.number('items', src.packItem(sim.item)) : 0);
+
   const cache = new Map<number, AiBattler>();
   const speedValues = [0, 0, 0, 0];
 
@@ -173,8 +188,8 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
     if (!sim) return EMPTY_BATTLER;
     const side = sideOf(battler);
     const mon = side.party[side.active]!;
-    const form = T.dex.form(mon.species, mon.form);
-    const v = sim.volatiles as Record<string, { duration?: number; time?: number; layers?: number } | undefined>;
+    const types = sim.types.map((t) => known(T.simTypes, t));
+    const v = sim.volatiles as Record<string, { duration?: number; time?: number; layers?: number; counter?: number } | undefined>;
     const st = sim.status as string;
     let status = 0;
     if (st === 'slp') status = Math.max(1, Math.min(7, (sim.statusState as { time?: number }).time ?? 1));
@@ -213,15 +228,19 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
     if (v.healblock) effects |= EFFECT.HEAL_BLOCK;
     if (v.embargo) effects |= MOVE_EFFECT.EMBARGO;
     if (v.magnetrise) effects |= EFFECT.MAGNET_RISE;
+    if (v.yawn) effects |= EFFECT.YAWN;
+    // The DS marks the aimed-at battler; the sim the one taking aim.
+    if (all.some((o) => (activeSim(o)?.volatiles['lockon'] as { source?: SimPokemon } | undefined)?.source === sim)) effects |= EFFECT.LOCK_ON;
     const slots = sim.moveSlots;
     const boosts = sim.boosts as Record<string, number>;
     const gender = monGender(T.dex, mon);
     b = {
-      species: T.number('species', mon.species),
+      // Transformed: the sim's national number, which is the decomp's.
+      species: sim.transformed ? sim.species.num : T.number('species', mon.species),
       level: sim.level,
       gender: gender === 'male' ? 0 : gender === 'female' ? 1 : 2,
-      ability: T.number('abilities', mon.ability),
-      types: [T.typeNumber(form.types[0]), T.typeNumber(form.types[1])],
+      ability: known(T.abilityNumbers, sim.ability),
+      types: [types[0]!, types[1] ?? types[0]!],
       hp: sim.hp,
       maxHp: sim.maxhp,
       attack: sim.storedStats.atk,
@@ -232,7 +251,7 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
       statStages: [6, 6 + boosts.atk!, 6 + boosts.def!, 6 + boosts.spe!, 6 + boosts.spa!, 6 + boosts.spd!, 6 + boosts.accuracy!, 6 + boosts.evasion!],
       moves: [0, 1, 2, 3].map((i) => (slots[i] ? moveNumber(slots[i]!.id) : 0)),
       pp: [0, 1, 2, 3].map((i) => slots[i]?.pp ?? 0),
-      heldItem: sim.item ? T.number('items', mon.heldItem) : 0,
+      heldItem: heldBy(sim),
       friendship: mon.friendship,
       weight: Math.round(sim.getWeight() * 10),
       ivs: [mon.ivs.hp, mon.ivs.attack, mon.ivs.defense, mon.ivs.speed, mon.ivs.spAttack, mon.ivs.spDefense],
@@ -246,13 +265,16 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
       tauntedTurns: v.taunt?.duration ?? 0,
       embargoTurns: v.embargo?.duration ?? 0,
       magnetRiseTurns: v.magnetrise?.duration ?? 0,
-      perishSongTurns: v.perishsong?.duration ?? 0,
+      // The DS counts 3, 2, 1, 0 and faints at the end of the turn that starts at 0; the sim's duration runs 4 to 1.
+      perishSongTurns: v.perishsong ? v.perishsong.duration! - 1 : 0,
       stockpileCount: v.stockpile?.layers ?? 0,
       // The sim clears `used` on entry. Last Resort itself and the controller's pass are not history.
       lastResortCount: new Set(slots.filter((s) => s.used && s.id !== PASS_MOVE && bare(src.packMove(s.id).id, 'MOVE_') !== 'LAST_RESORT').map((s) => s.id)).size,
-      protectSuccessTurns: v.stall ? 1 : 0,
-      // fakeOutTurnNumber: totalTurns when it came in.
-      switchInTurn: src.totalTurns - sim.activeTurns,
+      // The sim's counter is the odds against the next one: 2, 4, 8 after one, two, three or more in a row.
+      protectSuccessTurns: v.stall ? Math.log2(v.stall.counter!) : 0,
+      // fakeOutTurnNumber: totalTurns at its first command (a lead's is 0, a switch-in's the turn after), when the sim's
+      // activeTurns is 1.
+      switchInTurn: src.totalTurns - sim.activeTurns + 1,
       flashFire: !!v.flashfire,
     };
     cache.set(battler, b);
@@ -266,7 +288,7 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
   const heldEffect = (battler: number) => holdEffect(battlerHeldItem(view, battler));
   const heldParam = (battler: number) => holdParam(battlerHeldItem(view, battler));
   const noCloudNine = () => all.every((b) => battlerOf(b).hp === 0 || (abilityOf(b) !== 'CLOUD_NINE' && abilityOf(b) !== 'AIR_LOCK'));
-  const countOurSide = (battler: number, ability: string) => [battler].filter((b) => battlerOf(b).hp && abilityOf(b) === ability).length;
+  const countOurSide = (battler: number, ability: string) => all.filter((b) => (b & 1) === (battler & 1) && battlerOf(b).hp && abilityOf(b) === ability).length;
 
   function fieldConditions(): number {
     const f = src.sim.field;
@@ -294,15 +316,20 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
     if (sc.tailwind) mask |= SIDE.TAILWIND;
     if (sc.toxicspikes) mask |= SIDE_CONDITION.TOXIC_SPIKES;
     if (sc.luckychant) mask |= SIDE.LUCKY_CHANT;
+    if (src.sim.sides[side]!.slotConditions.some((slot) => slot['futuremove'])) mask |= SIDE.FUTURE_SIGHT;
     return mask;
   }
 
   const layers = (side: number, id: string) => ((src.sim.sides[side]!.sideConditions as Record<string, { layers?: number }>)[id]?.layers ?? 0);
 
-  /** ApplyTypeMultiplier: the damage scaled by one chart row and the MOVE_STATUS flags it raises. */
-  function typeMultiplier(mul: number, damage: number, flags: { v: number }, ignore: boolean): number {
+  /**
+   * ApplyTypeMultiplier: the damage scaled by one chart row and the MOVE_STATUS flags it raises. `update` false (a
+   * move of power 0) leaves super effective and not very effective alone.
+   */
+  function typeMultiplier(mul: number, damage: number, flags: { v: number }, ignore: boolean, update = true): number {
     if (!ignore && damage) damage = divide(damage * mul, 10);
     if (mul === 0) flags.v = (flags.v | MOVE_STATUS.INEFFECTIVE) & ~MOVE_STATUS.NOT_VERY_EFFECTIVE & ~MOVE_STATUS.SUPER_EFFECTIVE;
+    else if (!update) return damage;
     else if (mul === 5) flags.v = flags.v & MOVE_STATUS.SUPER_EFFECTIVE ? flags.v & ~MOVE_STATUS.SUPER_EFFECTIVE : flags.v | MOVE_STATUS.NOT_VERY_EFFECTIVE;
     else if (mul === 20) flags.v = flags.v & MOVE_STATUS.NOT_VERY_EFFECTIVE ? flags.v & ~MOVE_STATUS.NOT_VERY_EFFECTIVE : flags.v | MOVE_STATUS.SUPER_EFFECTIVE;
     return damage;
@@ -339,7 +366,7 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
           moves: [0, 1, 2, 3].map((k) => (mon.moves[k] ? T.number('moves', mon.moves[k]!) : 0)),
           pp: [0, 1, 2, 3].map((k) => slots?.[k]?.pp ?? mon.pp[k] ?? 0),
           maxPp: [0, 1, 2, 3].map((k) => slots?.[k]?.maxpp ?? 0),
-          heldItem: T.number('items', mon.heldItem),
+          heldItem: sim ? heldBy(sim) : T.number('items', mon.heldItem),
           ability: T.number('abilities', mon.ability),
           types: [T.typeNumber(form.types[0]), T.typeNumber(form.types[1])],
           ivs: [mon.ivs.hp, mon.ivs.attack, mon.ivs.defense, mon.ivs.speed, mon.ivs.spAttack, mon.ivs.spDefense],
@@ -349,18 +376,18 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
     selectedPartySlot: (battler) => (exists(battler) ? sideOf(battler).active : 0),
     previousMove(battler) {
       const sim = activeSim(battler);
-      return sim?.lastMove ? moveNumber(sim.lastMove.id) : 0;
+      const previous = sim && moveMemory(sim).previous;
+      return previous ? moveNumber(previous) : 0;
     },
     lastHitBy(battler) {
       const sim = activeSim(battler);
-      const last = sim?.attackedBy[sim.attackedBy.length - 1];
-      if (!last?.move) return { move: 0, battler: 0xff };
-      return { move: moveNumber(last.move), battler: src.battlerOf ? src.battlerOf(last.source) : last.source.side.n };
+      const hit = sim && moveMemory(sim).hit;
+      if (!hit) return { move: 0, battler: 0xff };
+      return { move: moveNumber(hit.move), battler: src.battlerOf ? src.battlerOf(hit.source) : hit.source.side.n };
     },
     protectMove(battler) {
-      const sim = activeSim(battler);
-      const last = sim?.lastMove?.id;
-      return last === 'protect' || last === 'detect' || last === 'endure' ? moveNumber(last) : 0;
+      const n = view.previousMove(battler);
+      return ['PROTECT', 'DETECT', 'ENDURE'].includes(bare(move(n).id, 'MOVE_')) ? n : 0;
     },
     recycleItem(battler) {
       const item = activeSim(battler)?.lastItem;
@@ -475,8 +502,8 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
         for (const [atk, def, mul, foresight] of T.chart) {
           if (foresight && (d.volatile & VOLATILE.FORESIGHT || abilityOf(attacker) === 'SCRAPPY')) break;
           if (atk !== moveType) continue;
-          if (def === d.types[0] && applies(def, mul)) damage = typeMultiplier(mul, damage, flags, ignoreTypeChecks);
-          if (def === d.types[1] && d.types[0] !== d.types[1] && applies(def, mul)) damage = typeMultiplier(mul, damage, flags, ignoreTypeChecks);
+          if (def === d.types[0] && applies(def, mul)) damage = typeMultiplier(mul, damage, flags, ignoreTypeChecks, power > 0);
+          if (def === d.types[1] && d.types[0] !== d.types[1] && applies(def, mul)) damage = typeMultiplier(mul, damage, flags, ignoreTypeChecks, power > 0);
         }
       }
       if (ignorable(attacker, defender, 'WONDER_GUARD') && damagingTurn(n) && (!(flags.v & MOVE_STATUS.SUPER_EFFECTIVE) || (flags.v & MOVE_STATUS_BASIC_EFFECTIVENESS) === MOVE_STATUS_BASIC_EFFECTIVENESS) && power) {
@@ -543,6 +570,7 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
       if (aAbility === 'TECHNICIAN' && !isStruggle(n) && power <= 60) power = Math.trunc((power * 15) / 10);
       const cls = m.category;
       if (aAbility === 'HUGE_POWER' || aAbility === 'PURE_POWER') attack *= 2;
+      if (aAbility === 'SLOW_START' && activeSim(attacker)!.volatiles['slowstart']) attack = Math.trunc(attack / 2);
       if (STRENGTHEN[aItem] && typeIs(STRENGTHEN[aItem]!)) power = Math.trunc((power * (100 + aParam)) / 100);
       if (aItem === 'CHOICE_ATK') attack = Math.trunc((attack * 150) / 100);
       if (aItem === 'CHOICE_SPATK') spAttack = Math.trunc((spAttack * 150) / 100);
@@ -562,8 +590,8 @@ export function createAiView(reg: Registries, src: AiSource): AiBattleView {
       if (aAbility === 'HUSTLE') attack = Math.trunc((attack * 150) / 100);
       if (aAbility === 'GUTS' && a.status) attack = Math.trunc((attack * 150) / 100);
       if (ignorable(attacker, defender, 'MARVEL_SCALE') && d.status) defense = Math.trunc((defense * 150) / 100);
-      if (aAbility === 'PLUS' && countOurSide(attacker ^ 2, 'MINUS')) spAttack = Math.trunc((spAttack * 150) / 100);
-      if (aAbility === 'MINUS' && countOurSide(attacker ^ 2, 'PLUS')) spAttack = Math.trunc((spAttack * 150) / 100);
+      if (aAbility === 'PLUS' && countOurSide(attacker, 'MINUS')) spAttack = Math.trunc((spAttack * 150) / 100);
+      if (aAbility === 'MINUS' && countOurSide(attacker, 'PLUS')) spAttack = Math.trunc((spAttack * 150) / 100);
       const anyEffect = (bit: number) => all.some((b) => battlerOf(b).moveEffects & bit);
       if (typeIs('ELECTRIC') && anyEffect(EFFECT.MUD_SPORT)) power = Math.trunc(power / 2);
       if (typeIs('FIRE') && anyEffect(EFFECT.WATER_SPORT)) power = Math.trunc(power / 2);

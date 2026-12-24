@@ -803,6 +803,8 @@ const stateV24Fields: Record<string, Schema> = {
   ...stateV23Fields,
   unlockedToughWords: int(0, 0xffffffff),
   // 0.60.0, same schema v24: HeartGold's Pokégear (NUM_PHONE_CONTACTS 75).
+  // 0.70.0, same schema: the flute played last.
+  flute: opt(lit('black', 'white')),
   pokegear: opt(obj({ cards: int(0, 3), contacts: arr(int(0, 74)) }, (v) => (new Set(v.contacts as number[]).size !== (v.contacts as number[]).length ? 'a phone contact is registered twice' : undefined))),
 };
 /** Saves of the tough words (v24; decomp unlockedToughWordBits, a u32) before mail. Only read to migrate. */
@@ -872,7 +874,6 @@ type V7Fields = 'startDate' | 'playTime' | 'coins' | 'registeredItem' | 'wallpap
 type PokemonV10 = Omit<Pokemon, 'markings' | 'ribbons'>;
 /** A Pokémon of schemas v11–v18 (no condition). */
 type PokemonV18 = Omit<Pokemon, 'condition'>;
-/** v18 (berries, Mystery Gift): no condition, no Poffin Case, no Fashion Case. */
 /** v20 (the contest photos): the Underground without laid traps, a base or their records. */
 type UndergroundV20 = Omit<UndergroundState, 'placedTraps' | 'base' | 'records'> & { records: Omit<UndergroundState['records'], 'trapsTriggered' | 'baseMoves'> };
 /** v24 (the tough words): no mailbox. */

@@ -11,11 +11,13 @@
  * Encore would replace it, and it would become the battler's last move for Mimic, Sketch and Copycat; on the DS an
  * item turn is no move).
  */
-import { Battle, Dex, toID, type Pokemon as SimPokemon } from '@pkmn/sim';
+import { type ActiveMove, Battle, Dex, Pokemon as SimPokemon, toID } from '@pkmn/sim';
 import { monGender, type Dex as MonDex, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries, type StubLog } from '@opensinnoh/contracts';
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
+import { damageAbilities, damageItems, damageScripts } from './damage.ts';
 import { substitute } from './substitute.ts';
+import { endAction, moveMemoryScripts, torment } from './move-memory.ts';
 import { skilllink } from './multihit.ts';
 import { pursuit } from './pursuit.ts';
 
@@ -205,6 +207,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
       flags: { noassist: 1 },
       beforeTurnCallback(this: Battle, pokemon: SimPokemon) {
         if (!this.queue.cancelMove(pokemon)) throw new Error('battle: the pass move is not in the queue');
+        endAction(pokemon);
         // Truant loafs by the turn number on the DS (Battler_CheckTruant), item turns included; the sim's loafing turn
         // follows the moves used, so a passed turn flips it.
         if (pokemon.hasAbility('truant') && !pokemon.removeVolatile('truant')) pokemon.addVolatile('truant');
@@ -383,12 +386,16 @@ export function simData(reg: Registries, log: StubLog): SimData {
   }
 
   const pursuitPatch = pursuit(gen4.moves.get('pursuit').condition!.onBeforeSwitchOut!);
-  for (const [id, patch] of Object.entries({ ...accuracyMoves, substitute, pursuit: pursuitPatch })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+  for (const [id, patch] of Object.entries({ ...accuracyMoves, substitute, pursuit: pursuitPatch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+
+  // The rows of one attacking type, in table order.
+  const rows = new Map([...reg.types.values()].map((t) => [toID(bare(t.id, 'TYPE_')), t.matchups.map((m) => toID(bare(m.type, 'TYPE_')))]));
+  const chartRow = (attacking: string, defending: string) => rows.get(toID(attacking))?.indexOf(toID(defending)) ?? -1;
 
   const modid = `gen4os${mods++}`;
   const dex = new PackDex(modid);
   // loadData consumes inheritance markers, including nested conditions. Every pack needs its own patch data.
-  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...doublesScripts(gen4) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, skilllink }, Items: { ...accuracyItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
+  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, skilllink }, Items: { ...accuracyItems, ...damageItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
   const formats = new Map<string, unknown>();
   const formatFor = (kind: BattleKind, gameType: SimGameType = 'singles', weather?: BattleWeather) => {
     const key = kind === 'first' || kind === 'tutorial' ? kind : 'normal';
@@ -468,65 +475,65 @@ export function simData(reg: Registries, log: StubLog): SimData {
   return data;
 }
 
-/** Sim Pokémon and move as the doubles rules below read them. */
-type SimMon = { hp: number; fainted: boolean; isAlly(p: SimMon): boolean };
-type SimMove = { target: string; spreadHit?: boolean; openSinnohGone?: Set<SimMon> };
-type Actions = { battle: { gameType: string; getAllActive(): SimMon[] } };
 type Fn = (this: unknown, ...a: unknown[]) => unknown;
+type SpreadMove = ActiveMove & { openSinnohGone?: Set<SimPokemon> };
+
+/** Endure and Focus Sash leave it 1 HP (Focus Band's roll comes later, so that one still counts as knocked out). */
+const survives = (p: SimPokemon) => Boolean(p.volatiles['endure']) || (p.hp === p.maxhp && p.hasItem('focussash'));
 
 /**
- * Double-battle rules where the DS and the sim differ (docs/research/double-battles.md §5.2, §7.3):
+ * The sim's methods the DS does another way. Damage and move memory have their own files; here the order in which
+ * battlers are dealt with, and doubles (docs/research/double-battles.md §5.2, §7.3):
  *
- * - Spread damage after a KO. The DS hits a spread move's targets one at a time and takes 3/4 when, at that hit,
- *   two battlers stand on the defender's side (RANGE_ADJACENT_OPPONENTS) or two besides the defender anywhere
- *   (RANGE_ALL_ADJACENT; decomp BattleSystem_CalcMoveDamage, BattleSystem_CountAliveBattlers). The sim computes
- *   every target's damage first and takes 3/4 whenever the move has two targets. Here each target's damage counts
- *   the battlers the earlier targets' damage will knock out (in the sim's target order; the DS's is speed order).
+ * - The DS hits a spread move's targets one at a time, the fastest first (decomp LoopSpreadMoves by monSpeedOrder),
+ *   and a target it has knocked out no longer counts for the next one's 3/4 (sim/damage.ts). The sim computes every
+ *   target's damage first, so here each target's damage counts the battlers the earlier targets' damage will knock out.
  * - A normal move aimed at an ally that fainted before it moves goes at a random foe (decomp BattleSystem_Defender
  *   then BattleSystem_RandomOpponent); the sim keeps the fainted ally and the move has no target.
- *
- * Singles never reach either (one target, no ally).
+ * - At the end of a turn the DS finishes one battler's effects before the next one's, also when their speeds are
+ *   equal (decomp CheckMonConditions); the sim would mix the effects of equally fast battlers.
  */
-function doublesScripts(gen4: unknown) {
-  const scripts = (gen4 as { data: { Scripts: { actions: Record<string, Fn> } } }).data.Scripts;
-  const parent = scripts.actions;
+function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: string) => number) {
+  const parent = (gen4 as { data: { Scripts: { actions: Record<string, Fn> } } }).data.Scripts.actions;
   return {
-    getTarget(this: { gameType: string; getRandomTarget(p: SimMon, m: unknown): SimMon | null; dex: { moves: { get(m: unknown): { target: string } } } }, pokemon: SimMon, move: unknown, targetLoc: number, originalTarget: unknown) {
-      const target = (Battle.prototype as unknown as { getTarget: Fn }).getTarget.call(this, pokemon, move, targetLoc, originalTarget) as SimMon | null;
+    getTarget(this: Battle, pokemon: SimPokemon, move: string | ActiveMove, targetLoc: number, originalTarget?: SimPokemon) {
+      const target = Battle.prototype.getTarget.call(this, pokemon, move, targetLoc, originalTarget);
       const range = this.dex.moves.get(move).target;
       if (target && target !== pokemon && target.fainted && target.isAlly(pokemon) && (range === 'normal' || range === 'any')) return this.getRandomTarget(pokemon, move);
       return target;
     },
+    fieldEvent(this: Battle, event: string, targets?: SimPokemon[]) {
+      if (event === 'Residual') {
+        const order = this.getAllActive();
+        this.speedSort(order, (a, b) => b.speed - a.speed);
+        // Speeds are whole numbers: this parts equal ones and keeps the rest in order.
+        order.forEach((p, i) => (p.speed -= i / order.length));
+      }
+      Battle.prototype.fieldEvent.call(this, event, targets);
+    },
+    pokemon: {
+      inherit: true,
+      getMoveTargets(this: SimPokemon, move: ActiveMove, target: SimPokemon) {
+        const all = SimPokemon.prototype.getMoveTargets.call(this, move, target);
+        if (move.target === 'allAdjacent' || move.target === 'allAdjacentFoes') all.targets.sort((a, b) => b.speed - a.speed);
+        return all;
+      },
+    },
     actions: {
       inherit: true,
       ...accuracyScripts(parent as never),
-      getSpreadDamage(this: Actions, damage: unknown[], targets: (SimMon | false | null)[], source: unknown, move: SimMove, ...rest: unknown[]) {
-        if (this.battle.gameType === 'singles' || targets.filter(Boolean).length < 2) return (Object.getPrototypeOf(this) as Record<string, Fn>).getSpreadDamage!.call(this, damage, targets, source, move, ...rest);
+      ...moveMemoryScripts(parent),
+      ...damageScripts(chartRow),
+      getSpreadDamage(this: unknown, damage: unknown[], targets: (SimPokemon | false | null)[], source: SimPokemon, move: SpreadMove, ...rest: unknown[]) {
+        const { getSpreadDamage } = Object.getPrototypeOf(this) as { getSpreadDamage: Fn };
         move.openSinnohGone = new Set();
-        try {
-          for (const [i, t] of targets.entries()) {
-            if (!t) continue;
-            const one = (Object.getPrototypeOf(this) as Record<string, Fn>).getSpreadDamage!.call(this, [damage[i]], [t], source, move, ...rest) as unknown[];
-            damage[i] = one[0];
-            if (typeof one[0] === 'number' && one[0] >= t.hp) move.openSinnohGone.add(t);
-          }
-        } finally {
-          delete move.openSinnohGone;
+        for (const [i, t] of targets.entries()) {
+          if (!t) continue;
+          [damage[i]] = getSpreadDamage.call(this, [damage[i]], [t], source, move, ...rest) as unknown[];
+          if (typeof damage[i] === 'number' && damage[i] as number >= t.hp && !survives(t)) move.openSinnohGone.add(t);
         }
+        delete move.openSinnohGone;
         return damage;
-      },
-      modifyDamage(this: Actions, baseDamage: number, pokemon: SimMon, target: SimMon, move: SimMove, ...rest: unknown[]) {
-        const range = move.target;
-        if (this.battle.gameType === 'singles' || (range !== 'allAdjacentFoes' && range !== 'allAdjacent')) return parent.modifyDamage!.call(this, baseDamage, pokemon, target, move, ...rest);
-        const standing = this.battle.getAllActive().filter((p) => p.hp > 0 && !move.openSinnohGone?.has(p));
-        const spread = range === 'allAdjacentFoes' ? standing.filter((p) => p === target || p.isAlly(target)).length === 2 : standing.filter((p) => p !== target).length >= 2;
-        const saved = move.spreadHit;
-        move.spreadHit = spread;
-        try {
-          return parent.modifyDamage!.call(this, baseDamage, pokemon, target, move, ...rest);
-        } finally {
-          move.spreadHit = saved;
-        }
       },
     },
   };

@@ -60,6 +60,9 @@ export const MENU_TEXT = {
   /** The battle party's prompts and refusals; {var 0} = the Pokémon. */
   battlePartyChoose: 'BattleParty_Text_ChooseAPokemon',
   battlePartyUseOn: 'BattleParty_Text_UseOnWhichPokemon',
+  battlePartyShift: 'BattleParty_Text_ShiftButton',
+  battlePartySummary: 'BattleParty_Text_SummaryButton',
+  battlePartyMoves: 'BattleParty_Text_CheckMovesButton',
   battlePartyInBattle: 'BattleParty_Text_CantSwitchWithPokemonAlreadyInBattle',
   battlePartyFainted: 'BattleParty_Text_CantSwitchWithFaintedPokemon',
   battlePartySelected: 'BattleParty_Text_CantSwitchWithAlreadySelectedPokemon',
@@ -164,6 +167,9 @@ export const MENU_TEXT = {
   partyPpIncreased: 'PartyMenu_Text_MovesPPIncreased',
   /** {var 0} = Pokémon, {var 1} = stat. */
   partyStatRose: 'PartyMenu_Text_MonBaseStatRose',
+  partyBecameFriendly: 'PartyMenu_Text_MonBecameMoreFriendly',
+  partyMaxFriendship: 'PartyMenu_Text_MonHasMaxFriendship',
+  partyEvsAtLowest: 'PartyMenu_Text_MonEVsCannotGoLower',
   partyNoEffect: 'PartyMenu_Text_ItWontHaveAnyEffect',
   partyNeedBadge: 'PartyMenu_Text_CantBeUsedUntilBadgeIsObtained',
   partyCantUseHere: 'PartyMenu_Text_CantUseThatHere',
@@ -205,11 +211,18 @@ export const MENU_TEXT = {
   bagTmContained: 'Bag_Text_TMHMContainedMove',
   /** {var 0} = player, {var 1} = item. */
   bagUsedRepel: 'Bag_Text_UsedRepel',
+  bagUsedWhiteFlute: 'Bag_Text_UsedWhiteFlute',
+  bagUsedBlackFlute: 'Bag_Text_UsedBlackFlute',
   bagRepelLingers: 'Bag_Text_RepelEffectsLinger',
   /** The Bicycle's action while cycling (decomp ITEM_ACTION_WALK). */
   bagWalk: 'Bag_Text_Walk',
   /** {var 0} = coins. */
   bagCoinCase: 'Bag_Text_CoinCaseMessage',
+  /** {var 0} = Battle Points. */
+  bagPointCard: 'Bag_Text_PointCardMessage',
+  /** {var 0} = item: moving an item within its pocket. */
+  bagMoveWhere: 'Bag_Text_MoveItemWhere',
+  bagCheckTag: 'Bag_Text_CheckTag',
   /** BagContext_FormatErrorMessage: ITEM_USE_CANNOT_DISMOUNT, _WITH_PARTNER, _FISH_HERE, _USE_GENERIC ({var 0} = player). */
   bagCannotDismount: 'Bag_Text_CannotDismount',
   bagCannotUseWithPartner: 'Bag_Text_CannotUseWithPartner',
@@ -321,6 +334,7 @@ export const MENU_TEXT = {
   boxBoxFull: 'BoxText_BoxFull',
   boxBagFull: 'BoxText_BagFull',
   boxConfirmExit: 'BoxText_ConfirmExit',
+  boxConfirmContinue: 'BoxText_ConfirmContinue',
   boxPickDepositBox: 'BoxText_PickDepositBox',
   boxNoItem: 'BoxText_NoItem',
   boxNoItemLabel: 'BoxText_NoItem',
@@ -328,6 +342,10 @@ export const MENU_TEXT = {
   /** {var 0} = item. */
   boxPutAway: 'BoxText_PutAwayItem',
   boxPlacedInBag: 'BoxText_PlaceItemInBag',
+  boxConfirmTake: 'BoxText_ConfirmTakeItem',
+  boxTookItem: 'BoxText_TookItem',
+  boxHoldingItem: 'BoxText_HoldingItem',
+  boxCantHoldItem: 'BoxText_MonCantHoldItem',
   boxNature: 'BoxText_Nature',
   boxLevel: 'BoxText_Level',
   /** RELEASE and MARK; {var 0} = the Pokémon. */

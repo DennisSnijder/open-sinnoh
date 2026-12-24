@@ -9,6 +9,7 @@
  * The panel scale is an integer when that keeps at least 80% of the size that fits, else the fit.
  */
 import { PANEL_HEIGHT, PANEL_WIDTH } from '@opensinnoh/contracts';
+import { readStored, store } from './device-store.ts';
 
 export interface Rect {
   x: number;
@@ -313,19 +314,10 @@ export function renderPixelRatio(dpr: number, coarse: boolean, scale: RenderScal
 
 /** The stored render scale (device data): missing or unreadable is Auto. */
 export function readRenderScale(): RenderScale {
-  try {
-    return localStorage.getItem(RENDER_SCALE_KEY) === 'full' ? 'full' : 'auto';
-  } catch {
-    return 'auto'; // Blocked storage.
-  }
+  return readStored(RENDER_SCALE_KEY) === 'full' ? 'full' : 'auto';
 }
 
 /** Stores the render scale; returns the error message when storage refuses (private mode). */
 export function storeRenderScale(scale: RenderScale): string | null {
-  try {
-    localStorage.setItem(RENDER_SCALE_KEY, scale);
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(RENDER_SCALE_KEY, scale);
 }

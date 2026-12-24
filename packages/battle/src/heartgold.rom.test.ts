@@ -22,6 +22,7 @@ import { battleScene } from '../../world/src/battle-setup.ts';
 import { battleBgm, victoryBgm } from '../../game/src/battle-music.ts';
 import { playSoak, type SoakFacility, type SoakWorld } from '../../../tests/battle-soak.ts';
 import { HGSS_ROM, hgssSlice } from '../../../tests/hgss-rom.ts';
+import { idle } from './controller/idle.ts';
 
 const H = (s: string) => `heartgold:${s}` as Id;
 const NOT_POKEMON = [H('SPECIES_NONE'), H('SPECIES_EGG'), H('SPECIES_BAD_EGG')];
@@ -210,7 +211,7 @@ describe.skipIf(!HGSS_ROM)('HeartGold battle data (OPENSINNOH_HGSS_ROM)', () => 
     let shown: string | undefined;
     for (let i = 0; i < 5000 && !shown; i++) {
       shown = b.view().battlers.find((x) => x.side === 'enemy' && x.visible)?.gender;
-      b.step({ held: [], pressed: [], touch: null });
+      b.step(idle(b));
     }
     expect(shown).toBe(forced);
 

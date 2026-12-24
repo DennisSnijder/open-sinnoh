@@ -8,6 +8,7 @@
  * egg location ids (the met zone stands in), game records.
  */
 import type { Id } from './ids.ts';
+import { nsOf } from './numbers.ts';
 import {
   abilityFor,
   addExp,
@@ -81,7 +82,7 @@ const INCENSE_BABIES: [string, string, string][] = [
 /** An id's decomp name (`platinum:SPECIES_DITTO` → `SPECIES_DITTO`). */
 const local = (id: Id | null): string => (id ? id.slice(id.indexOf(':') + 1) : '');
 /** The id of a decomp name in the namespace of `like`. */
-const sibling = (like: Id, name: string): Id => `${like.slice(0, like.indexOf(':'))}:${name}` as Id;
+const sibling = (like: Id, name: string): Id => `${nsOf(like)}:${name}` as Id;
 const u16 = (rng: Rng) => rng.next() & 0xffff;
 
 function slots(d: Daycare): [DaycareMon, DaycareMon] {
@@ -352,7 +353,7 @@ export function createEgg(dex: Dex, rng: Rng, o: { species: Id; trainer: Trainer
 
 /**
  * Decomp Egg_CreateHatchedMon and FieldTask_HatchEgg: the egg becomes a level-1 Pokémon with its PID, IVs,
- * moves and PP, OT, form and Pokérus; friendship 120, no nickname, a Poké Ball, met level 0. The egg's
+ * moves and PP, OT, form, Pokérus and markings; friendship 120, no nickname, a Poké Ball, met level 0. The egg's
  * receipt (its met zone and date) moves to `met.egg`; met becomes where and when it hatched.
  */
 export function hatchEgg(dex: Dex, egg: Pokemon, o: { ball: Id; zone: Id | null; date: string | null }): void {
@@ -374,6 +375,7 @@ export function hatchEgg(dex: Dex, egg: Pokemon, o: { ball: Id; zone: Id | null;
   mon.ppUps = [...egg.ppUps];
   mon.friendship = HATCHED_FRIENDSHIP;
   mon.pokerus = egg.pokerus;
+  mon.markings = egg.markings;
   Object.assign(egg, mon);
 }
 

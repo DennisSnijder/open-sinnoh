@@ -9,14 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type Battle, type BattleDeps, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
-import { barColor, canEscape, ppColor, createBattle, gaugeCells, gaugeFrame, levelUpFriendship, pages } from './index.ts';
+import { barColor, canEscape, ppColor, createBattle, gaugeCells, gaugeFrame, friendshipAfter, pages } from './index.ts';
+import { idle } from './controller/idle.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const read = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);
 const registries = loadGamePacks([readPackFolder(read, 'packs/fixture')]).registries;
 const dex = dexOf(registries);
 const f = (n: string) => `fixture:${n}` as Id;
-const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 
 function mon(species: string, level: number, o: { moves?: string[]; exp?: number } = {}): Pokemon {
   const m = createPokemon(dex, { species: f(species), level, pid: 0x1234, ivs: 15, otId: 77, otName: 'Ash', otGender: 'male', ball: f('ITEM_POKE_BALL'), ...(o.moves ? { moves: o.moves.map(f) } : {}) });
@@ -48,7 +48,7 @@ function until(b: Battle, max = 5000): { messages: string[]; view: BattleView } 
   const messages: string[] = [];
   let last = '';
   for (let i = 0; i < max; i++) {
-    b.step(IDLE);
+    b.step(idle(b));
     const v = b.view();
     if (v.message?.done && v.message.text !== last) messages.push((last = v.message.text));
     if (v.prompt || b.done()) return { messages, view: v };
@@ -94,7 +94,7 @@ describe('wild battle (fixture pack)', () => {
     const events: string[] = [];
     const b = battle([mon('SPECIES_MOSSLET', 8)], { species: 'SPECIES_SKYLET', level: 3 }, 7, undefined, { sound: { victory: () => void events.push('victory') } });
     for (let i = 0; i < 5000 && !b.done(); i++) {
-      b.step(IDLE);
+      b.step(idle(b));
       const v = b.view();
       if (v.message?.done && /experience/.test(v.message.text) && !events.includes('exp')) events.push('exp');
       if (v.prompt?.kind === 'command') b.choose({ kind: 'move', slot: 0 });
@@ -312,11 +312,16 @@ describe('battle formulas (decomp)', () => {
   });
 
   it('level-up friendship: +5/+3/+2 by tier, Luxury Ball +1, Soothe Bell ×1.5, capped', () => {
-    expect(levelUpFriendship(70, false, false)).toBe(75);
-    expect(levelUpFriendship(150, false, false)).toBe(153);
-    expect(levelUpFriendship(220, true, false)).toBe(223);
-    expect(levelUpFriendship(70, true, true)).toBe(79);
-    expect(levelUpFriendship(254, false, false)).toBe(255);
+    expect(friendshipAfter(70, 'level-up', false, false)).toBe(75);
+    expect(friendshipAfter(150, 'level-up', false, false)).toBe(153);
+    expect(friendshipAfter(220, 'level-up', true, false)).toBe(223);
+    expect(friendshipAfter(70, 'level-up', true, true)).toBe(79);
+    expect(friendshipAfter(254, 'level-up', false, false)).toBe(255);
+    expect(friendshipAfter(150, 'leader', true, true)).toBe(154);
+    // A loss takes no bonus.
+    expect(friendshipAfter(150, 'faint', true, true)).toBe(149);
+    expect(friendshipAfter(230, 'faint-outclassed', true, true)).toBe(220);
+    expect(friendshipAfter(3, 'faint-outclassed', false, false)).toBe(0);
   });
 
   it('gauges: pixel fill with at least one pixel, bar colours, and the DS drain speed', () => {

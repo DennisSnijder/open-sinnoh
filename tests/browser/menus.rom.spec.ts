@@ -81,7 +81,6 @@ async function layoutChecks(min: number): Promise<void> {
   expect(await narrowRowHits(page), 'rows alone on their line tap across their window').toEqual([]);
 }
 
-/** ROM pictures drawn on the open screen: element backgrounds loaded and pixel canvases painted. */
 /**
  * The naming screen's prompt and entry sit inside the entry box of its ROM background: the background
  * pixels under each are the box's one fill colour (no frame line or other window runs through the text).
@@ -121,6 +120,7 @@ async function namingTextOnFill(): Promise<Record<string, number>> {
   });
 }
 
+/** ROM pictures drawn on the open screen: element backgrounds loaded and pixel canvases painted. */
 function art() {
   return page.evaluate(() => {
     const host = document.querySelector('.ui-host')!;
@@ -361,8 +361,60 @@ until app bag
         const hl = document.querySelector('.pocket-highlight')!.getBoundingClientRect();
         return { x: Math.abs((icon.left + icon.right - hl.left - hl.right) / 2), y: Math.abs((icon.top + icon.bottom - hl.top - hl.bottom) / 2) };
       });
+      // The pocket arrows' touch areas (48 px on a phone) lie under the tabs.
+      expect(await page.locator('.pocket-tab.on').evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), `${screen}, pocket ${pocket}: its tab takes the tap`).toBe(true);
       expect(delta.x, `${screen}, pocket ${pocket}: horizontal centre`).toBeLessThanOrEqual(0.5);
       expect(delta.y, `${screen}, pocket ${pocket}: vertical centre`).toBeLessThanOrEqual(0.5);
     }
+  });
+});
+
+test('a berry tag fills the glass and keeps its parts apart', async () => {
+  test.setTimeout(120_000);
+  const driver = pageDriver(page, SHOTS, 'berry-tag');
+  const result = await runReplay(driver, `party 0 platinum:SPECIES_TURTWIG 20
+give item platinum:ITEM_CHERI_BERRY 1
+give item platinum:ITEM_ORAN_BERRY 1
+give item platinum:ITEM_TAMATO_BERRY 1
+warp platinum:MAP_HEADER_ROUTE_201 115 853 right
+until idle
++1 press x
++1 release x
+until app start-menu
++1 tap entry:1
+until app bag
++1 tap pocket:4
++1 tap row:1
++1 tap menu:0
+until app berry-tag
+`, { registries, repeat: false });
+  expect(result.error).toBeUndefined();
+  await page.waitForFunction(() => window.openSinnohApp?.sceneLoading() === false, undefined, { timeout: 120_000 });
+  await onEveryScreen(page, test.info(), async (screen) => {
+    const root = page.locator('[data-screen="berry-tag"]');
+    await expect(root).toBeVisible({ timeout: 30_000 });
+    // Texts, picture, arrows and graph: none over another, all in the room (the picture and the arrows less their boxes' empty edges).
+    const clash = await root.evaluate((e) => {
+      const drawn = (n: Element) => {
+        const { left, top, right, bottom } = n.getBoundingClientRect();
+        const x = n.matches('.berry-arrow, .ds-sprite canvas') ? ((right - left) * 3) / 16 : 0;
+        return { left: left + x, top: top + x, right: right - x, bottom: bottom - x };
+      };
+      const parts = [...e.querySelectorAll('.berry-text canvas, .berry-description canvas, .ds-sprite canvas, .berry-arrow, .berry-graph .field')].map((n) => ({ n: (n.closest('[data-tap]:not([data-screen])') as HTMLElement | null)?.dataset.tap ?? n.parentElement!.className, r: drawn(n) }));
+      const out: string[] = [];
+      parts.forEach((a, i) => {
+        if (a.r.left < -0.5 || a.r.top < -0.5 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) out.push(`${a.n} is outside`);
+        for (const b of parts.slice(i + 1)) if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5) out.push(`${a.n} over ${b.n}`);
+      });
+      return out;
+    });
+    expect(clash, screen).toEqual([]);
+    // Portrait: one sheet of paper as tall as the room, no DS screen in a void.
+    if (await root.evaluate((e) => e.classList.contains('tall'))) {
+      const [r, room] = [(await root.boundingBox())!, (await page.locator('.ui-sheet').boundingBox())!];
+      expect(room.width - r.width, screen).toBeLessThan(4);
+      expect(room.height - r.height, screen).toBeLessThan(4);
+    }
+    await page.screenshot({ path: `${SHOTS}/${screen.replace(/\W+/g, '-')}-berry-tag.png` });
   });
 });

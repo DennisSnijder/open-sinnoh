@@ -636,13 +636,6 @@ export function showToast(slot: HTMLElement, message: string, o: { check?: boole
   setTimeout(() => t.remove(), out + 4 * frame);
 }
 
-export function toastSlot(): HTMLElement {
-  const s = h('div', 'os-toast-slot');
-  s.setAttribute('role', 'status');
-  s.setAttribute('aria-live', 'polite');
-  return s;
-}
-
 /**
  * An inline error at the top of a window body: what happened, what is safe, one action. `text` may carry
  * nodes (a file's hash in code). It can be dismissed only when `onDismiss` is given. `tone: 'info'` is the calm

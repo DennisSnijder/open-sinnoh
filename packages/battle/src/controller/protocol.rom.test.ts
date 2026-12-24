@@ -5,16 +5,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createTrainerPokemon, Prng, type Id, type PackData } from '@opensinnoh/core';
-import { dexOf, type InputFrame } from '@opensinnoh/contracts';
+import { dexOf } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import { SOAK } from '../../../../tests/soak.ts';
 import { createBattle } from '../controller.ts';
 import { BattleText, pages } from '../messages.ts';
+import { idle } from './idle.ts';
 
 /** One trainer in so many fights. */
 const EVERY = SOAK ? 3 : 12;
-const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const P = (s: string) => `platinum:${s}` as Id;
 
 describe.skipIf(!ROM)('battle text coverage (OPENSINNOH_NDS_ROM)', () => {
@@ -78,7 +78,7 @@ describe.skipIf(!ROM)('battle text coverage (OPENSINNOH_NDS_ROM)', () => {
           const req = b.app() as { party: { hp: number; isEgg: boolean }[]; active: number };
           b.choose({ kind: 'switch', slot: req.party.findIndex((m, k) => k !== req.active && m.hp > 0 && !m.isEgg) });
         }
-        b.step(IDLE);
+        b.step(idle(b));
       }
       expect(b.done(), t.id).not.toBeNull();
       battles++;

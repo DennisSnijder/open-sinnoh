@@ -104,13 +104,13 @@ const BADGE_IDS = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE',
 
 /** ROM tables located inside arm9/overlays, each verified by SHA1 before use. */
 const TABLES = {
-  /** gHiddenItems (data/field/hidden_items.h): {u16 item, u8 quantity, u8 dowsing range 0–2, u16 pad, u16 script} per hidden item. */
   /** gVsSeekerRematchData (240 rows, six u16 tiers). */
   rematches: { where: 5, offset: 0x280c8, count: 240, size: 12, sha1: 'bf31de2274a87203cdd168d0a8588af29406a5f6' },
   /** footprint_type.c sFootprintTypes: {u16 type, u16 hasPrint} per national dex number (0–493). */
   footprintTypes: { where: 5, offset: 0x2ecd4, count: 494, size: 4, sha1: 'b0d175fdc5eaea9fd7811013f89abbadf1a4db56' },
   /** SizeContest sUniformToNormalIntervals: base, divisor, intervalStart, padding. */
   sizeIntervals: { where: 5, offset: 0x2e788, count: 16, size: 8, sha1: 'b87c1a51519db6c2cd7e73b51ccb7b11d4ff574b' },
+  /** gHiddenItems (data/field/hidden_items.h): {u16 item, u8 quantity, u8 dowsing range 0–2, u16 pad, u16 script} per hidden item. */
   hiddenItems: { where: 'arm9', offset: 0xea378, count: 257, size: 8, sha1: 'afc122cf537e4b07fffc361ce7ae07eae08bdd53' },
   /** honey_tree.c sHoneyTreeMapHeaderIDs: the 21 trees' map headers (s32), in tree-id order. */
   honeyTreeZones: { where: 5, offset: 0x2e834, count: 21, size: 4, sha1: '19a38e9b987eda54797eb99eece44a822190fbea' },
@@ -164,9 +164,9 @@ const TABLES = {
   eggMoves: { where: 5, offset: 0x29222, count: 1910, size: 2, sha1: 'b7f45f49efb20a25aa8e30f764cf6a9ed6a13c10' },
   /** trainer_data.c sTrainerClassGender: GENDER_* per trainer class. */
   trainerClassGenders: { where: 'arm9', offset: 0xf0714, count: 105, size: 1, sha1: '1a8cc4a4e5d810db1bae481a946f87964a71b0fa' },
-  /** ov16 (battle) sTrainerClassPrizeMul: u8 per trainer class. */
   /** field_bgm.c sTrainerEncounterBGMs: {u16 trainer class, u16 eyes-meet sequence} (79 rows). */
   trainerEncounterBgms: { where: 'arm9', offset: 0xec3e0, count: 79, size: 4, sha1: 'd02810335656d029902fc3424c94cf1d25e89d6c' },
+  /** ov16 (battle) sTrainerClassPrizeMul: u8 per trainer class. */
   trainerClassPrizes: { where: 16, offset: 0x359e0, count: 105, size: 1, sha1: 'f36fb97ec9e01aedcdaa95f602e45037208e8c2b' },
   /** ov16 sTypeMatchupMultipliers: 112 rows of [attacking, defending, ×10], the Foresight separator and the end row. */
   typeChart: { where: 16, offset: 0x33b94, count: 112, size: 3, sha1: '189d7165bf28d957a0ae4ffab5c05d43b25727fe' },
@@ -213,9 +213,9 @@ const TABLES = {
   hearthomeLight: { where: 5, offset: LIGHT_REGION.offset, count: LIGHT_REGION.end - LIGHT_REGION.offset, size: 1, sha1: '085a84e58ff8d0800dd14fb9a665f6ea72e31f07' },
   /** game_records.c sTrainerScoreIncrements: a u16 per TRAINER_SCORE_EVENT_*. */
   trainerScoreIncrements: { where: 'arm9', offset: 0xe5c68, count: GAME_RECORDS.scoreEvents, size: 2, sha1: 'fc3d43a3ff9ce1fa169245c87edd80c1a869d2ad' },
-  /** game_records.c sUsesHighLimit: a u8 per RECORD_* (the ROM's table; the decomp's initializer lists only some of it). */
   /** persisted_map_features_init.c sCanalaveGymPlatformsStartInPositionB: a u8 per platform. */
   canalaveStarts: { where: 'arm9', offset: 0xf04cc, count: 24, size: 1, sha1: 'cc7843d77c3d8f2b3af2e892afd69e3934e3e029' },
+  /** game_records.c sUsesHighLimit: a u8 per RECORD_* (the ROM's table; the decomp's initializer lists only some of it). */
   recordHighLimits: { where: 'arm9', offset: 0x100984, count: GAME_RECORDS.count, size: 1, sha1: 'bfa467896781e12f389479b35ba67c441f194f77' },
   /** scrcmd_move_tutor.c sTeachableMoves (tutorable_moves.h): {u16 move, u8 red, blue, yellow, green, u32 location}. */
   tutorMoves: { where: 5, offset: 0x2ff64, count: 38, size: TUTOR_MOVE_SIZE, sha1: 'e90e4e7565eb91a2999efc52e441cde50ceb41ab' },
@@ -325,9 +325,9 @@ const TABLES = {
   contestActingMessages: { where: 17, offset: 0x187b0, count: ACTING_MESSAGES, size: 4, sha1: 'efe260c58c8c545077b2b11c51bd1a44a95f1d0d' },
   contestAiRules: { where: 17, offset: 0x18af0, count: AI_RULES, size: AI_RULE_SIZE, sha1: 'fc154d44a628d2943337163a6fcccce44373db8a' },
   contestButtonPalettes: { where: 17, offset: 0x18378, count: BUTTON_PALETTES * 16, size: 2, sha1: '88229a78266a8e8de6b1f9f93f3fdee09ac60f55' },
-  /** The Game Corner (slots.ts, docs/research/game-corner.md §3): arm9's machine modes and prizes, then overlay 101's tables (RAM base 0x021D0D80). */
   /** scratch_off_cards/main.c sAvailableItems (overlay 111): the berries a scratch card draws its prizes from. */
   scratchOffBerries: { where: 111, offset: 0x2a64, count: 23, size: 2, sha1: 'c9fbb48d981da7a01f5d55fe0880f63c1472f89e' },
+  /** The Game Corner (slots.ts, docs/research/game-corner.md §3): arm9's machine modes and prizes, then overlay 101's tables (RAM base 0x021D0D80). */
   slotModes: { where: 'arm9', offset: 0xea17c, count: 12, size: 1, sha1: 'c24ba7efc829cc45b324f5a4b181897495e182f9' },
   slotPrizes: { where: 'arm9', offset: 0xec018, count: SLOT_PRIZES, size: 4, sha1: '5dbdef6918073da6526d07dcc8014e4c65a00576' },
   slotReels: { where: 101, offset: 0x8908, count: 3, size: 84, sha1: '3121f7360c16df1344591a6e68e2ba33221ede8d' },
@@ -489,7 +489,6 @@ function shiftLayout<L extends { [K in keyof L]: number }>(offsets: L, by: numbe
   return Object.fromEntries((Object.entries(offsets) as [string, number][]).map(([k, o]) => [k, o + by])) as L;
 }
 
-/** Map header map types (decomp MAP_TYPE_*), measured on the ROM: 1 town/city, 2 outdoors, 3 cave, 4 indoors. */
 /** The zone header's battle backdrop (decomp MapHeader_GetBattleBG → BACKGROUND_*). */
 function battleBackground(bg: number, zone: Id): Id {
   const name = BACKGROUNDS[bg];
@@ -497,6 +496,7 @@ function battleBackground(bg: number, zone: Id): Id {
   return asId(`platinum:BACKGROUND_${name}`);
 }
 
+/** Map header map types (decomp MAP_TYPE_*), measured on the ROM: 1 town/city, 2 outdoors, 3 cave, 4 indoors. */
 const MAP_TYPES: Record<number, Zone['mapType']> = { 1: 'town', 2: 'outdoors', 3: 'cave', 4: 'indoors' };
 /** decomp MAP_TYPE_INDOORS, MAP_TYPE_POKECENTER (MapHeader_IsBuilding). */
 const BUILDING_MAP_TYPES = new Set([4, 5]);

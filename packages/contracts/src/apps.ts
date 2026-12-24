@@ -625,6 +625,7 @@ export type AppView =
   | ItemWheelView
   | PoffinCookingView
   | PoffinCaseView
+  | BerryTagView
   | PoffinFeedView
   | import('./underground.ts').MiningView
   | import('./underground.ts').UndergroundMenuView
@@ -646,7 +647,6 @@ export type AppView =
   | import('./frontier.ts').CastleView
   | import('./frontier.ts').ArcadeView
   | import('./frontier.ts').FrontierRecordsView;
-export type AppName = AppView['app'];
 
 /**
  * 0.32.1. The registered-item wheel (OpenSinnoh): up to ITEM_WHEEL_SIZE items, item i placed toward d-pad direction
@@ -661,18 +661,20 @@ export interface ItemWheelView {
 /** 0.32.1. The wheel's slot directions, in `registeredWheel` order. */
 export const WHEEL_DIRECTIONS = ['up', 'right', 'down', 'left'] as const;
 
-/** Taps: `entry:<i>`. */
 /** 0.61.0. The start menu's POKéGEAR until the device is built (HeartGold H5): its name, nothing else; B or A closes it. */
 export interface PokegearView {
   app: 'pokegear';
   title: string;
 }
 
+/** Taps: `entry:<i>`. */
 export interface StartMenuView {
   app: 'start-menu';
   title: string;
-  /** 0.29.1: `retire`, first in a Safari Game (decomp START_MENU_OPTION_RETIRE), where SAVE is hidden. */
-  /** 0.61.0: `pokegear`, after BAG on a base with `NewGame.startMenu.pokegear` once its flag is set. */
+  /**
+   * 0.29.1: `retire`, first in a Safari Game (decomp START_MENU_OPTION_RETIRE), where SAVE is hidden.
+   * 0.61.0: `pokegear`, after BAG on a base with `NewGame.startMenu.pokegear` once its flag is set.
+   */
   entries: { id: 'retire' | 'pokedex' | 'pokemon' | 'bag' | 'pokegear' | 'trainer' | 'save' | 'options' | 'exit'; label: string }[];
   cursor: number;
   /**
@@ -769,7 +771,7 @@ export interface BagView {
   app: 'bag';
   /**
    * 0.29.0 `pick`: a script's `bag-pick` (one pocket; A on an item picks it). 0.31.0 `poffin`: the cooking's berry
-   * (BAG_MODE_POFFIN_SINGLEPLAYER: A opens CONFIRM / CANCEL; CHECK TAG, the berry tag app, is left out).
+   * (BAG_MODE_POFFIN_SINGLEPLAYER: A opens CONFIRM / CHECK TAG / CANCEL).
    */
   mode: 'field' | 'give' | 'battle' | 'pick' | 'poffin';
   title: string;
@@ -792,6 +794,13 @@ export interface BagView {
   /** TOSS: how many. */
   quantity: { count: string } | null;
   yesNo: AppYesNo | null;
+  /**
+   * 0.70.0. Whether the item under the cursor can be moved within its pocket (SELECT, or the tap `move`: the field bag,
+   * not the sorted pockets nor CLOSE BAG), and the row being moved: `cursor` is then the row it goes before (the row
+   * count: the end) and `message` asks where. A row's tap puts it in that row's place, `move` where the cursor is.
+   */
+  canMove?: boolean;
+  moving?: number;
   /** 0.31.0. The `poffin` mode's window (decomp BagUI_DrawPoffinCountMsgBox): "POFFIN CASE" and the Poffins held. */
   poffins?: AppField;
 }
@@ -828,6 +837,11 @@ export interface SummaryView {
     item: AppField;
     ball: Id;
     status: PartySlotView['status'];
+    /** 0.70.0. Decomp SUMMARY_POKERUS_*: infected shows in the status icon's place while there is no status, cured beside the picture. */
+    pokerus: 'none' | 'infected' | 'cured';
+    /** 0.70.0. The box markings (`Pokemon.markings`), and the original Trainer's gender (the colour of the name). */
+    markings: number;
+    otGender: 'male' | 'female';
   };
   /**
    * INFO: Pokédex no., name, type, OT, ID no., exp, to next level; the exp bar fill (0–1). 0.32.1 `rename`: the
@@ -957,6 +971,26 @@ export interface PoffinCaseView {
   menu: AppMenu | null;
   message: AppMessage | null;
   yesNo: AppYesNo | null;
+}
+
+/**
+ * 0.70.0. A berry's tag (decomp applications/berry_tag.c), over the Bag: `berry` its number (0 Cheri), as printed in
+ * `number` ("01"); `size` and `firmness` null in packs without them; the flavours spicy, dry, sweet, bitter, sour.
+ * Taps: `up`, `down` (the pocket's previous and next berry), `back`.
+ */
+export interface BerryTagView {
+  app: 'berry-tag';
+  title: string;
+  berry: number;
+  item: Id;
+  number: string;
+  name: string;
+  description: string;
+  size: AppField | null;
+  firmness: AppField | null;
+  flavors: { label: string; value: number }[];
+  previous: boolean;
+  next: boolean;
 }
 
 /**
@@ -1265,12 +1299,6 @@ export interface StorageCompareSide {
 }
 
 /**
- * The naming screen (decomp naming_screen.c): the prompt, the entity icon, the entered text and the
- * keyboard: pages UPPER, lower and Others (5 rows × 13), the home row's page buttons, BACK and OK.
- * Physical typing fills the same buffer. Taps: `key:<row>:<col>`, `page:<i>`, `del`, `ok`,
- * `type:<text>` (characters typed on a keyboard, entered in order; ones not on the pages are ignored).
- */
-/**
  * 0.30.0. The Easy Chat word picker (decomp applications/easy_chat, group mode). `mode` `slots`: the cursor on a blank
  * (`cursor` its index); `groups`: the group list (`cursor` into `groups`, the last is CANCEL); `words`: the open group's
  * words in two columns (`cursor` into `words`, `top` the first row shown of `rows`). Taps: `slot:<i>`, `group:<i>`,
@@ -1310,6 +1338,12 @@ export interface MysteryGiftView {
   busy: boolean;
 }
 
+/**
+ * The naming screen (decomp naming_screen.c): the prompt, the entity icon, the entered text and the
+ * keyboard: pages UPPER, lower and Others (5 rows × 13), the home row's page buttons, BACK and OK.
+ * Physical typing fills the same buffer. Taps: `key:<row>:<col>`, `page:<i>`, `del`, `ok`,
+ * `type:<text>` (characters typed on a keyboard, entered in order; ones not on the pages are ignored).
+ */
 export interface NamingView {
   app: 'naming';
   kind: NamingRequest['kind'];
@@ -1382,14 +1416,6 @@ export interface EvolutionParticleView {
   alpha: number;
 }
 
-/**
- * The egg hatching scene (0.19.0; decomp cutscenes/egg_hatch/main.c, EggHatchCutscene_Normal), stepped once
- * per tick: the ROM background (`ui2d/egg_hatch/background`), the egg (`ui2d/egg_hatch/egg` cell `frame`,
- * centred at (128, 120) plus its shake offset, scaled while it bulges), the black bars (`ui2d/egg_hatch/bar`,
- * at y `bars.top` (rest −16) and `bars.bottom` (rest 144) as they slide off; null once gone), the scene's fade to white (`white`
- * 0–16, the decomp palette fade), then the Pokémon's front picture. The message box and YES/NO are the
- * DS's. Taps: `next` (a waiting message), `yes`, `no`.
- */
 /**
  * 0.27.25. The Canalave Library TV (decomp library_tv.c, LibraryTV_Main), stepped once per tick (one DS frame): one
  * 256×192 DS screen of three BG layers on black: the picture (`ui2d/library_tv/picture`, BG3), the scan lines
@@ -1468,6 +1494,14 @@ export interface TownMapView {
   fade: number;
 }
 
+/**
+ * The egg hatching scene (0.19.0; decomp cutscenes/egg_hatch/main.c, EggHatchCutscene_Normal), stepped once
+ * per tick: the ROM background (`ui2d/egg_hatch/background`), the egg (`ui2d/egg_hatch/egg` cell `frame`,
+ * centred at (128, 120) plus its shake offset, scaled while it bulges), the black bars (`ui2d/egg_hatch/bar`,
+ * at y `bars.top` (rest −16) and `bars.bottom` (rest 144) as they slide off; null once gone), the scene's fade to white (`white`
+ * 0–16, the decomp palette fade), then the Pokémon's front picture. The message box and YES/NO are the
+ * DS's. Taps: `next` (a waiting message), `yes`, `no`.
+ */
 export interface HatchView {
   app: 'hatch';
   mon: { species: Id; form: number; shiny: boolean; female: boolean };

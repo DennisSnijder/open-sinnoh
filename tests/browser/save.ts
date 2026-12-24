@@ -32,11 +32,17 @@ export async function saveGame(page: Page, slot = 'main'): Promise<void> {
   await page.locator('[data-screen="start-menu"] [data-entry="save"]').click();
   await page.locator('[data-screen="save"] [data-tap="yes"]').click();
   await expect.poll(() => hasSave(page, slot)).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('[data-screen]')).toHaveCount(0);
+  // Over an older save the slot is never empty: the first Escape can come before the confirmation takes it.
+  await expect(async () => {
+    if (await page.locator('[data-screen]').count()) await page.keyboard.press('Escape');
+    await expect(page.locator('[data-screen]')).toHaveCount(0, { timeout: 500 });
+  }).toPass();
 }
 
-/** A replay-bridge page: writes the game's save (`openSinnohGame.save()`) into the app's save slot. */
+/**
+ * A replay-bridge page: writes the game's save (`openSinnohGame.save()`) into the app's save slot, as the only one: a page
+ * that played before left its suspend point, which CONTINUE would take.
+ */
 export async function saveSlot(page: Page): Promise<void> {
   await page.evaluate(
     (json) =>
@@ -48,6 +54,7 @@ export async function saveSlot(page: Page): Promise<void> {
           const db = open.result;
           const tx = db.transaction('saves', 'readwrite');
           tx.objectStore('saves').put(json, 'main');
+          tx.objectStore('saves').delete('suspend');
           tx.oncomplete = () => {
             db.close();
             resolve();
@@ -101,3 +108,7 @@ export async function openOptionsData(page: Page): Promise<void> {
     await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1500 });
   }).toPass();
 }
+
+/** A row's sheet has slid in: a click during the slide can go down on a button and come up beside it. */
+export const sheetIn = (page: Page): Promise<void> =>
+  page.locator('[data-screen="options"] .options-sheet').evaluate(async (e) => void (await Promise.all(e.getAnimations().map((a) => a.finished))));

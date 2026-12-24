@@ -181,14 +181,14 @@ export interface FieldHost {
   /** The elevator ride (decomp ScrCmd_PlayElevatorAnimation): shake the room `loops` times going up or down. */
   elevator(direction: 'up' | 'down', loops: number): void;
   elevatorDone(): boolean;
+  /** Shared 59-callback HM presenter; the selected Pokémon cries at callback 36 (resources ready after init). */
+  hmCutIn(slot: number): void;
+  hmCutInDone(): boolean;
   /**
    * HM traversal tasks started by `use_surf`, `use_waterfall`, `use_rock_climb` (decomp
    * FieldTask_StartUse*): the party slot's Pokémon is shown, then the player mounts / climbs in the
    * facing direction (Surf: the moving direction). Each script waits on its `…Done`.
    */
-  /** Shared 59-callback HM presenter; the selected Pokémon cries at callback 36 (resources ready after init). */
-  hmCutIn(slot: number): void;
-  hmCutInDone(): boolean;
   surf(slot: number): void;
   surfDone(): boolean;
   waterfall(slot: number): void;
@@ -278,17 +278,17 @@ export interface FieldHost {
   eternaGymClock(): 'running' | 'message' | 'done';
   eternaGymClockContinue(): void;
   /**
-   * Decomp PastoriaGym_PressButton (`press_pastoria_gym_button`, 0.27.11): the button prop under the player
-   * picks the colour (none: nothing happens), the saved slot changes at once and the water task runs; the
-   * script waits on `pastoriaGymButtonDone`. Throws outside Pastoria Gym.
-   */
-  /**
    * Decomp FieldSystem_PlayBoatCutscene (`play_boat_cutscene`, 0.27.11): from Canalave (travel direction 3) the
    * ship sails off and the bridges open, then the screen fades, the trip's cinematic runs and the map changes to
    * `zone` x/z facing `exit`; the return (0) starts at the fade. The script waits on `boatCutsceneDone`.
    */
   playBoatCutscene(travelDir: number, exit: Facing, zone: Id, x: number, z: number): void;
   boatCutsceneDone(): boolean;
+  /**
+   * Decomp PastoriaGym_PressButton (`press_pastoria_gym_button`, 0.27.11): the button prop under the player
+   * picks the colour (none: nothing happens), the saved slot changes at once and the water task runs; the
+   * script waits on `pastoriaGymButtonDone`. Throws outside Pastoria Gym.
+   */
   pressPastoriaGymButton(): void;
   setStoryScene(view: import('./story-scenes.ts').StorySceneView | null): void;
   objectPosition(localId: number): [number, number, number];

@@ -18,6 +18,8 @@ export interface UntilTarget {
   battle(): BattleView | null;
   /** Whether the running battle's prompt waits: a wait that needs only a prompt asks this before it builds a view. */
   prompting(): boolean;
+  /** Whether it waits for a button (its level-up window). */
+  waitsForButton(): boolean;
   inBattle(): boolean;
   /** The open menu app's name (AppView.app), or null. */
   app(): string | null;
@@ -41,6 +43,14 @@ export interface UntilTarget {
 
 /** `until idle` holds when the game was idle (`Game.canSave`) at the end of this many ticks in a row. */
 export const IDLE_TICKS = 2;
+
+/** One tick; with A on a battle's level-up window, which no wait stops at. */
+function tickOn(t: UntilTarget): void {
+  const press = t.waitsForButton();
+  if (press) t.press('a');
+  t.tick();
+  if (press) t.release('a');
+}
 
 /** The battle's view while its prompt waits, else null. */
 const promptView = (t: UntilTarget): BattleView | null => (t.prompting() ? t.battle() : null);
@@ -106,7 +116,7 @@ export function runUntil(t: UntilTarget, until: UntilCondition, max: number): nu
   for (let n = 1; n <= max; n++) {
     if (fight) wildAuto(t);
     if (until.kind !== 'app' || until.app !== 'evolution') evolveAuto(t);
-    t.tick();
+    tickOn(t);
     if (until.kind === 'idle') {
       idle = t.canSave() ? idle + 1 : 0;
       if (idle === IDLE_TICKS) return n;
@@ -139,7 +149,7 @@ export function advanceText(t: UntilTarget, max: number): number | null {
         down = true;
       }
     }
-    t.tick();
+    tickOn(t);
     idle = t.canSave() ? idle + 1 : 0;
     if (!down && !evolving && (idle >= IDLE_TICKS || choosing(t.view()) || (t.app() !== null && !playsEvolution(t)) || battleWaits(t))) return n;
   }
@@ -164,14 +174,14 @@ export function advanceMessage(t: UntilTarget, max: number): number | null {
     if (pressed && view.message === null) return n;
     if ((view.message?.waitingForInput || view.waitsForAB) && !choosing(view)) {
       t.press('a');
-      t.tick();
+      tickOn(t);
       n++;
       t.release('a');
       pressed = true;
       if (t.view().message === null) return n;
     }
     wildAuto(t);
-    t.tick();
+    tickOn(t);
     n++;
   }
   return null;
@@ -190,13 +200,13 @@ function advanceAppMessage(t: UntilTarget, max: number): number | null {
     if (t.app() === null || (pressed && appMessage(t) === null)) return n;
     if (appMessage(t)?.waiting) {
       t.press('a');
-      t.tick();
+      tickOn(t);
       n++;
       t.release('a');
       pressed = true;
       if (t.app() === null || appMessage(t) === null) return n;
     }
-    t.tick();
+    tickOn(t);
     n++;
   }
   return null;
@@ -345,7 +355,7 @@ export function battleAuto(t: UntilTarget, max: number, move?: number): number |
     const p = promptView(t)?.prompt;
     if (move !== undefined && (p?.kind === 'command' || p?.kind === 'fight')) t.battleChoose({ kind: 'move', slot: move });
     else autoAnswer(t);
-    t.tick();
+    tickOn(t);
     if (!t.inBattle()) return n;
   }
   return null;
@@ -378,26 +388,33 @@ export function grind(t: UntilTarget, slot: number, level: number, dirs: readonl
       t.press(held.button);
       idle = 0;
     }
-    t.tick();
+    tickOn(t);
     idle = t.canSave() ? idle + 1 : 0;
   }
   if (held) t.release(held.button);
   return null;
 }
 
+/** The runs from one wild battle before the walk fights instead: a trapped Pokémon (Magnet Pull, Arena Trap) never gets away. */
+const RUN_TRIES = 5;
+
 /**
  * `until wild <species> <dir> <dir>`: steps as `grind` does, running from every other wild battle (Run at each
- * command prompt; after a faint the first able Pokémon goes in), until a wild battle against `species` is up.
- * Its prompts are left to the replay. Returns the ticks advanced, or null after `max`.
+ * command prompt, `RUN_TRIES` times, then `battle auto`; after a faint the first able Pokémon goes in), until a wild
+ * battle against `species` is up. Its prompts are left to the replay. Returns the ticks advanced, or null after `max`.
  */
 function walkUntilWild(t: UntilTarget, species: Id, dirs: readonly [Button, Button], max: number): number | null {
   let way = 0;
   let held: { button: Button; x: number; z: number } | null = null;
   let idle = 0;
+  let runs = 0;
   for (let n = 1; n <= max; n++) {
     const p = promptView(t)?.prompt;
-    if (p?.kind === 'command' || p?.kind === 'fight') t.battleChoose({ kind: 'run' });
-    else if (p?.kind === 'next' || (p?.kind === 'party' && p.forced)) sendFirst(t);
+    if (!t.inBattle()) runs = 0;
+    if ((p?.kind === 'command' || p?.kind === 'fight') && runs < RUN_TRIES) {
+      runs++;
+      t.battleChoose({ kind: 'run' });
+    } else if (p && (runs === RUN_TRIES || p.kind === 'next' || (p.kind === 'party' && p.forced))) autoAnswer(t);
     else if (p) throw new Error(`until wild: no answer for the ${p.kind} prompt of another wild battle`);
     const at = t.state().player;
     if (held && (at.x !== held.x || at.z !== held.z)) {
@@ -410,7 +427,7 @@ function walkUntilWild(t: UntilTarget, species: Id, dirs: readonly [Button, Butt
       t.press(held.button);
       idle = 0;
     }
-    t.tick();
+    tickOn(t);
     if (wildAgainst(t, species)) {
       if (held) t.release(held.button);
       return n;
@@ -476,7 +493,7 @@ function walkRadar(t: UntilTarget, count: number, ball: Id | null, max: number):
         // the patches again, the chain kept (RefreshRadarChain).
         if ((t.state().encounters?.radarCharge ?? 0) >= RADAR_BATTERY_STEPS) {
           t.press('y');
-          t.tick();
+          tickOn(t);
           t.release('y');
           idle = 0;
           continue;
@@ -495,7 +512,7 @@ function walkRadar(t: UntilTarget, count: number, ball: Id | null, max: number):
       t.press(held.button);
       idle = 0;
     }
-    t.tick();
+    tickOn(t);
     idle = t.canSave() ? idle + 1 : 0;
     if (t.inBattle()) bumped.clear();
   }
@@ -553,7 +570,7 @@ export function battleCatch(t: UntilTarget, ball: Id, max: number): number | nul
     // The Pokédex entry of a new species (a menu app the game hosts): A closes it.
     if (p?.kind === 'pokedex') {
       if (t.app() !== null) t.press('a');
-      t.tick();
+      tickOn(t);
       t.release('a');
       continue;
     }
@@ -565,7 +582,7 @@ export function battleCatch(t: UntilTarget, ball: Id, max: number): number | nul
       if (!ball.endsWith(':ITEM_SAFARI_BALL')) throw new Error(`battle catch: a Safari battle throws only Safari Balls, not ${ball}`);
       t.battleChoose({ kind: 'safari', action: 'ball' });
     } else if (p) t.battleChoose({ kind: 'item', item: ball });
-    t.tick();
+    tickOn(t);
     if (!t.inBattle()) return n;
   }
   return null;

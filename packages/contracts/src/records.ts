@@ -431,6 +431,8 @@ export interface Prop {
   id: Id;
   sourceIndex?: number;
   model: Id;
+  /** Door clip cues by SDAT sourceIndex; 0 means intentionally silent. Absent in packs without door audio. */
+  doorSounds?: { open: number; close: number };
   /**
    * Animations inside the prop's glTF, by use (`open` and `close` for doors): the clip name and its
    * length in 30 Hz ticks (one DS frame per tick). The world times `doorDone` from `ticks`. A door clip
@@ -445,8 +447,6 @@ export interface Prop {
    * FieldTask_PlayElevatorAnimation): they play on this prop's materials only, while
    * `FieldView.elevatorLights` names their direction.
    */
-  /** Door clip cues by SDAT sourceIndex; 0 means intentionally silent. Absent in packs without door audio. */
-  doorSounds?: { open: number; close: number };
   animations?: Record<string, PropAnimation>;
 }
 
@@ -1374,10 +1374,6 @@ export interface AmitySquareTables {
 }
 
 /**
- * 0.29.1. The Great Marsh's tables (decomp great_marsh_daily_encounters.c, great_marsh_binoculars.c,
- * great_marsh_tram.c, scripts_safari_game.s), read from the player's ROM.
- */
-/**
  * 0.31.0. The special encounters' tables (decomp overlay005/honey_tree.c, overlay006/swarm.c,
  * trophy_garden_daily_encounters.c, pokeradar.c, ov5_021F007C.c):
  * - `honeyTrees`: the 21 trees' zones in tree-id order (sHoneyTreeMapHeaderIDs), the honey tree prop (honey_tree.nsbmd;
@@ -1400,6 +1396,10 @@ export interface SpecialEncounterTables {
   sweetScent: { labels: { faded: Id; nothing: Id }; sound: Id };
 }
 
+/**
+ * 0.29.1. The Great Marsh's tables (decomp great_marsh_daily_encounters.c, great_marsh_binoculars.c,
+ * great_marsh_tram.c, scripts_safari_game.s), read from the player's ROM.
+ */
 export interface GreatMarshTables {
   /** MAP_HEADER_GREAT_MARSH_1..6: the area numbers 0–5 (GreatMarsh_GetAreaNumFromMapId). */
   zones: Id[];
@@ -1430,9 +1430,10 @@ export interface GreatMarshTables {
 export interface BerryTables {
   /**
    * 0.31.0: `flavors` (spicy, dry, sweet, bitter, sour) and `smoothness` (decomp BerryData, BERRYATTR_SPICINESS …
-   * BERRYATTR_SMOOTHNESS): what a berry gives a Poffin.
+   * BERRYATTR_SMOOTHNESS): what a berry gives a Poffin. 0.70.0: `size` (mm) and `firmness` (1 very soft … 5 super hard)
+   * for the berry's tag, absent in packs imported before them.
    */
-  berries: { item: Id; stageHours: number; drain: number; baseYield: number; sprites: { growing: Id; blooming: Id; fruit: Id }; flavors: [number, number, number, number, number]; smoothness: number }[];
+  berries: { item: Id; stageHours: number; drain: number; baseYield: number; sprites: { growing: Id; blooming: Id; fruit: Id }; size?: number; firmness?: number; flavors: [number, number, number, number, number]; smoothness: number }[];
   patches: { item: Id; yield: number }[];
   mulches: [Id, Id, Id, Id];
   soil: Id;

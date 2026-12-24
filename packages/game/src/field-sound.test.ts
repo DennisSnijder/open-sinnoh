@@ -81,6 +81,19 @@ it('map music changes before the arrival door starts, so the music reset cannot 
   expect(commands.filter((c) => c.tick === at && (c.op === 'stop-all' || c.op === 'start')).map((c) => [c.op, c.source])).toEqual([['stop-all', undefined], ['start', 1002], ['start', 1541]]);
 });
 
+it('a flute\'s effect lasts until the next map (FieldSystem_InitFlagsWarp), and is saved', () => {
+  const { game } = gameWithScript('fixture:SOUND_TEST::\n  end\n');
+  game.tick();
+  game.state.flute = 'black';
+  for (let i = 0; i < 5; i++) game.tick();
+  game.load(game.save());
+  game.tick();
+  expect(game.state.flute).toBe('black');
+  game.world.warp(f('ROOM'), 15, 19, 'down');
+  for (let i = 0; i < 30; i++) game.tick();
+  expect(game.state).not.toHaveProperty('flute');
+});
+
 describe('message box sound (decomp TextPrinter_Continue)', () => {
   const A = { held: ['a' as const], pressed: ['a' as const], touch: null };
   const IDLE = { held: [], pressed: [], touch: null };

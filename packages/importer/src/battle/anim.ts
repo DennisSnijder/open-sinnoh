@@ -102,7 +102,6 @@ const TABLES = {
     size: 8 * 36 * 12,
     sha1: '9b4f6412313b30a035c418bdc5152130e5457394',
   },
-  /** sBgNarcIndices (battle_anim_system.c): per switched background (58) its pl_batt_bg members NCGR, NCLR, NSCR (player's side), NSCR (mirrored), NSCR (contest). */
   /** sStatChangeNarcMemberTable (script_funcs_stat_change.c): up, down, heal, metal: pl_batt_bg NCGR, NCLR, NSCR, NSCR. */
   statChange: {
     overlay: 12,
@@ -110,6 +109,7 @@ const TABLES = {
     size: 4 * 4 * 4,
     sha1: 'bac09b93b56e88ebdff63a1011cc85acbf917fcd',
   },
+  /** sBgNarcIndices (battle_anim_system.c): per switched background (58) its pl_batt_bg members NCGR, NCLR, NSCR (player's side), NSCR (mirrored), NSCR (contest). */
   backgrounds: {
     overlay: 12,
     offset: 0x18d08,

@@ -10,6 +10,7 @@
  * the whole 256×192 DS view). A stored scale
  * outside that range for the current window is clamped when applied, and kept.
  */
+import { readStored, store } from './device-store.ts';
 export type Zoom = 'auto' | number;
 
 export const ZOOM_KEY = 'lantern-nds:zoom'; // pre-rename name, kept: players' stored data uses it
@@ -68,21 +69,12 @@ export function parseZoom(raw: string | null): Zoom {
 }
 
 export function readZoom(): Zoom {
-  try {
-    return parseZoom(localStorage.getItem(ZOOM_KEY));
-  } catch {
-    return 'auto'; // Blocked storage.
-  }
+  return parseZoom(readStored(ZOOM_KEY));
 }
 
 /** Stores the zoom; returns the error message when storage refuses (private mode). */
 export function storeZoom(zoom: Zoom): string | null {
-  try {
-    localStorage.setItem(ZOOM_KEY, JSON.stringify(zoom));
-    return null;
-  } catch (e) {
-    return (e as Error).message;
-  }
+  return store(ZOOM_KEY, JSON.stringify(zoom));
 }
 
 /**

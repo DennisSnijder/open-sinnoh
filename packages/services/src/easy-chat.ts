@@ -3,15 +3,14 @@
  * species, move, type and ability names, then the trainer, people, greeting, lifestyle, feelings, tough and union
  * words), as EasyChatWord_FromBankAndEntry counts them. The script vars hold these ids.
  */
-import { EASY_CHAT_BANKS, newGameRecord, type EasyChatBank, type Registries } from '@opensinnoh/contracts';
+import { baseNs, EASY_CHAT_BANKS, type EasyChatBank, type Registries } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 
 /** Decomp WORD_NONE: an empty blank. */
 export const WORD_NONE = 0xffff;
 
 function bankMessages(registries: Registries, bank: EasyChatBank): readonly Id[] {
-  const ns = newGameRecord(registries).id.split(':')[0]!;
-  const b = registries.textBanks.get(`${ns}:${bank}` as Id);
+  const b = registries.textBanks.get(`${baseNs(registries)}:${bank}` as Id);
   if (!b) throw new Error(`easy chat: the pack has no ${bank}`);
   return b.messages;
 }

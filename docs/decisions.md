@@ -71,7 +71,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Sound never gates state or timing.** Waits use lengths measured at import, never the audio clock.
 - **Presentation is drawn only.** Bobbing platforms, weather fades, ghost props and similar effects run
   on render state, so replays and saves do not change with them.
-- **The battle engine is a lazy chunk**; the game does not tick while it loads, replays preload it.
+- **The battle engine is a lazy chunk**; the game does not tick while it loads, replays preload it. A failed load is
+  tried again at the next battle. That works in Chromium only: WebKit remembers a failed import until the page goes, so
+  there (and after a deploy, whose old files are gone) the screen asks for a reload, with the last idle moment written
+  to the suspend slot whatever the suspend option says.
+- **A lost WebGL context holds the game** until the browser gives it back (the field comes back whole); after five
+  seconds on screen without it the reload screen asks, with the place kept the same way.
 
 ## Contracts and versioning
 
@@ -311,6 +316,23 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   envelope has a format id and version; export and import are plain JSON files. Errors are typed
   (`NotASaveError`, `NewerSaveError`, `PackMismatchError`, `SaveStorageFullError`); a failed write keeps
   the previous save (one transaction).
+- **A save is checked before it replaces the last one:** the game runs its own load check (`checkSave`) on what it is
+  about to write, the suspend point too. One that would not load again is refused: the last save stays, the player reads
+  why, and it goes to the error reports.
+- **Two adventures, one save slot.** A save's `seed` and trainer ID say which adventure it is. A new game not saved yet
+  lives in the suspend slot beside the older adventure's save; CONTINUE takes the one written last, and the menu says
+  the other is kept (EXIT without saving goes back to it). Only the player's word (the SAVE question) replaces it: the
+  DS refuses to save over another adventure; we ask. The credits' save of a game never saved goes to the suspend slot
+  too, where the DS does not write it at all.
+- **The suspend point is written when the page hides or goes away, about once a minute, and at a crash.** A visible tab
+  that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
+  its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
+  stand between the player and the save: it never replaces the last minute's point with the moment just before the
+  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save.
+- **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
+  call repeated; every call is one whole put, get or delete, so twice is the same as once.
+- **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
+  "Try again" when the browser does not write it: a reload would lose it.
 - **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, device settings in
   localStorage under `lantern-nds:*`, each validated per entry on read.
 - **Saves and game settings are per base pack** (`game-scope.ts`): the imported game (and the dev packs) keep
@@ -329,7 +351,23 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A failed storage write is told as one:** an IndexedDB UnknownError while the import is saved (Chrome's "Failed to
   write blobs (IOError)") comes from the device (a nearly full disk the quota does not see, a Guest or private session):
   the player is told to free space or use a normal window, and it is still reported, as the cause is not certain.
-- **`.sav` import:** one-way, Platinum US first.
+- **A dropped database connection is opened again once** (`store.ts` `connect`): a phone can close the connection of a
+  page that was long in the background, and the next map load then crashed. The operation runs again on a new connection,
+  so only repeatable ones go through it; a second failure is the error. The imports and the installed mods use it.
+- **One tab plays at a time** (`one-tab.ts`): two on one save overwrite each other's, and an import in one takes the other's
+  files away. The page holds a Web Lock while it lives, which the browser frees when it closes, reloads or crashes.
+  Another tab or window shows a plain screen with Play here, which takes the lock whatever the first is doing; the first
+  reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
+  for a moment too, and would lose the game to the waiting one. Replays, dev packs and the demo do not take part, and a
+  browser without Web Locks plays as before.
+- **A Platinum cartridge save comes over one way** (`packages/cart-save`, docs/research/cartridge-save.md). A pure
+  function turns the file into a normal save of ours, which then goes through the same rules, question and slot as an
+  exported one; Options › Data tells the two apart by their bytes. What has no place, or names something the records
+  lack, goes on a list the player reads before anything is kept; nothing is made up for it. Any save file that cannot
+  be used says why on a sheet with one button, not in the help line, which types itself out and has room for less. The
+  game's language must match (names and Mail are text), and a save inside a Frontier challenge is refused rather than
+  half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
+  location. No export back.
 
 ## Script VM
 
@@ -544,8 +582,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   of text; the waiting arrow takes no width, so a line never re-wraps when it shows.
 - **Render scale:** Auto caps the field's 3D at 2 device px per CSS px on coarse pointers; 2D keeps the
   full ratio.
-- **One WebGL renderer per canvas;** a disposed field frees its scene. Cinematic scene models load on
-  first use, not at each mount.
+- **One WebGL renderer per canvas;** a disposed field frees everything it uploaded but the compiled programs, which the
+  next field draws with (`gpu-memory.rom.spec.ts`). Cinematic scene models load on first use, not at each mount.
 - **The generic HM cut-in is Fly's cut-in without Fly's states** (one `FlyCutIn`, `fly` false: sCutInTaskFuncs closes
   the window after the slide), drawn through the same `FieldView.fly`; its timing (cry on tick 36, done on tick 59)
   is the one the field moves already waited on.
@@ -649,7 +687,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Trainer AI is the ROM's bytecode** on our interpreter (all 109 commands, kept quirks such as s8
   scores), fed by a view of the sim's state that ports the battle_lib routines it calls.
 - **Local dex patches** fix parity gaps against the decomp (accuracy stages, multi-hit, Substitute,
-  Pursuit, fog, field weather, EXP rules). Remaining gaps are listed in `docs/research/battle-parity.md`.
+  Pursuit, fog, field weather, EXP rules). The damage steps after the base formula are our own, in the DS's order
+  with its integer cuts (`sim/damage.ts`): the sim's event chain rounds differently, which changes knock-outs. Remaining gaps are listed in `docs/research/battle-parity.md`.
 - **Messages are the ROM's battle strings** with their markup, printed by the shared `TextPrinter` with
   the battle's flags (A/B and touch speed-up, auto-scroll). Every protocol line maps to a string or the
   test fails. Where the sim tells it otherwise than the DS, the DS's telling wins: a berry's line names the berry
@@ -713,6 +752,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   they act now: a non-Ghost's Curse aims at its user (decomp RANGE_USER), whatever the slot says.
 - **A trapped Pokémon can't be switched out from the command card** (decomp Battler_IsTrapped, read from the sim's trap
   state); the party sheet refuses the pick with the ROM's message. A replacement after a faint is never trapped.
+  RUN is refused the same way, with the reason and no turn lost.
+- **The turn is told in the DS's order, not the sim's** (`controller/ds-order.ts` reorders the log before it plays):
+  a spread move target by target, faints after the move's own lines, one effectiveness line for a multi-hit move, EXP
+  last. It moves lines only, never what they did.
+- **The battle's sounds are one table** (`controller/sounds.ts`), played by the controller beside what they belong to,
+  through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
+  pile them up.
+- **The level-up window waits for a button** (gains, then totals), as on the DS. It is no prompt: replays press A on it
+  by themselves (`until.ts` `tickOn`), so a replay never names a level-up.
+- **Obedience is a rule we add to the sim** (`controller/obedience.ts`), checked as the Pokémon acts, after sleep and
+  paralysis and before the PP is spent. It draws numbers only for a traded Pokémon above the badges' level, so other
+  battles keep theirs.
 
 - **Johto's battles in Platinum's scene** (J1): the music is the HeartGold game's when the enemy class or wild species
   is a HeartGold game's, or (Platinum's species) the zone is (`hgss:SEQ_GS_*`); the eyes-meet music is imported per
@@ -807,6 +858,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   take the design system's Control and Slim frames, its icons and its theme (light too), see-through over the field and
   solid on the portrait strip. Not the teal Distortion ring (at 48 px it leaves little face and frames ten things at
   once), and not the DS's round buttons and capsules (a second shape language beside our windows).
+- **A new keyboard player is told three keys, one at a time and only while stuck:** A on the intro's first message
+  (Start, which the title takes, does nothing there), the arrow keys when they stand still in the field, then the menu's
+  key. Each is a sentence as a toast, off the DS's art, gone once used, and only in a game's first ten minutes. Touch
+  shows its controls and a pad its buttons, so neither gets one. Not the DS's CONTROL INFO, which names DS buttons.
 - **Tablets get larger controls,** up to 1.4 times, where that costs the game nothing: upright Select and Start stand
   between the d-pad and the diamond instead of under them, so the strip grows by 21 px only; on its side the controls
   grow until the menus between them would be drawn at a smaller scale (1.2 on an 1180 px iPad, hardly at all on an iPad
@@ -844,6 +899,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the party's MAIL menu and the PC's MAILBOX take it off. The PC's boxes refuse its holder, no other item goes over it,
   and in battle only Knock Off reaches it. Taken into the Bag it is blank paper again. Stationery held in an older save
   has no message and is taken as a plain item. Without `NewGame.mail` (HeartGold, a build whose art was not found) all mail is one.
+- **Moving an item in the Bag** is SELECT, as on the DS: the item is carried until A puts it above the row the cursor is
+  on. Touch has the same model: the Modern bag's footer has a Move button, then a tap on a row. The sorted pockets (TMs, Berries) have
+  neither. The items that only wireless uses (Pal Pad, Vs. Recorder) are refused in the Bag instead of opening nothing.
+- **The battle party's SUMMARY and CHECK MOVES** open the ordinary summary, read-only, where the DS has a lower-screen
+  version of its own: one summary to keep, and it says more. The DS's order of checks decides what SHIFT refuses.
 
 ## OpenSinnoh UI and brand
 
@@ -1497,6 +1557,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   files are cache-first from the session's build, so a deploy cannot take a running session's chunks away.
   A new version waits (no `skipWaiting`) until the player restarts from a toast or Options › Data. Chunk
   loads retry once, then offer a reload.
+- **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs
+  (`opensinnoh dev` always serves one). A request that never answered held the splash, and a proxy's error page stopped it.
+- **An update says before the restart when it needs a ROM again:** each build's service worker carries its importer
+  versions, the running page asks the waiting one and compares them with the stored imports (`update-roms.ts`).
 - **The demo is for development and tests, not production** (owner): the dev server and the browser-test build have
   it, `pnpm build` does not (no files, no button, `?demo` opens the app as usual), and the production service worker
   deletes a demo an earlier version cached. A demo player's save stays in the browser, unused.

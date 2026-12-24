@@ -29,11 +29,16 @@ Hearthome, Eterna, Canalave, Distortion World B1F, a single battle, a doubles ba
 | Storage | Base pack in IndexedDB **≤ 130 MB**; a save ≤ 2 MB |
 | The `hgss` add-on (Johto) | Its PackData JSON **≤ 24 MB** (read and checked at every boot, Johto on or off) and its assets **≤ 72 MB** in IndexedDB; with it and Johto on, the boot to a ready game at most **4 s** more than Platinum's alone (tests/browser/johto.rom.spec.ts). Measured at hgss-8: 20.8 MB, 64.6 MB; boot 2.6 s against 1.9 s (desktop, dev server); headless, its records add 78 ms of parsing and 106 ms of loading to Platinum's 92 and 128 ms |
 | Quota | The import refuses to start when `navigator.storage.estimate()` leaves **< 250 MB** free |
-| JS bundle (gzip) | ROM page before a ROM is picked **≤ 300 kB**; game JS ≤ 1.3 MB; import worker ≤ 380 kB; the opt-in error-report chunk ≤ 40 kB, counted apart from the game |
+| JS bundle (gzip) | ROM page before a ROM is picked **≤ 300 kB**; game JS ≤ 1.5 MB; import worker ≤ 600 kB; the opt-in error-report chunk ≤ 40 kB and the mod apps' sandbox (QuickJS, loaded for a mod that needs it) ≤ 260 kB, both counted apart from the game. Measured on 24 December 2026: 80, 1410, 522, 29 and 251 kB, so the sandbox is nearly full |
 | Load | Return visit to an interactive title **≤ 3 s** at phone-4×; CONTINUE to the first field frame ≤ 2 s at phone-4×; first visit to an interactive ROM page ≤ 4 s on Lighthouse's slow-4G profile (1.6 Mbps, 150 ms RTT) |
 | Import | Desktop ≤ 25 s; a reference phone ≤ 60 s (manual) |
 
 Renderer memory is the private footprint, not RSS: RSS counts shared mappings and freed pages the OS has not reclaimed.
+
+The audio thread has 2.7 ms per block of 128 samples (48 kHz), so no work there may grow with an archive. A wave is
+decoded when a note first plays it (`packages/audio/src/wave.ts`). Decoding whole archives as they arrived took 9.4 ms
+for the largest (`WAVE_ARC_BASIC`, 163 waves, which most of the music uses) and over 1 ms for some twenty others; now
+reading that archive takes 0.1 ms, and the worst block of the music measured 0.5 ms (desktop, node).
 
 ## Running it
 

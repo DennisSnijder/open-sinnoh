@@ -4,6 +4,8 @@
  * without the opening step, which would push it past the screen).
  */
 .crash.os-screen { position: fixed; inset: 0; z-index: 100; display: grid; place-items: safe center; overflow: auto; background: var(--os-scrim); }
+/* Before the game has started (one-tab.ts): nothing behind it to show, and it stands over the splash, which goes on when it closes. */
+.crash.os-screen.other-tab { z-index: 1001; background: var(--os-bg); }
 .crash-card { width: round(down, min(480px, calc(100% - 32px)), 2px); margin: 32px 0 16px; display: grid; align-content: start; }
 .crash-body { display: grid; gap: 12px; padding: 8px 8px 12px; min-width: 0; }
 .crash-note, .crash-status { color: var(--os-muted); font-size: 12px; line-height: 16px; }

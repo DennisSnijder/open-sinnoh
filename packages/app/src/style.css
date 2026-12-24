@@ -119,5 +119,11 @@ dialog h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); text-trans
 .banner { position: fixed; left: 12px; right: 12px; bottom: max(12px, var(--sab)); display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: #2e3850; font-size: 14px; z-index: 10; }
 
 /* "Restart to update" (update-toast.ts): a toast at the bottom of the title and the ROM page, above both and inside the safe area. */
+/* A save that must be written before the title (save-retry.ts): the dialog over the stopped game. */
+.save-retry.os-screen { position: fixed; inset: 0; z-index: 90; }
 .update-slot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; justify-content: center; padding: 16px max(16px, var(--sar)) max(16px, var(--sab)) max(16px, var(--sal)); pointer-events: none; }
 .update-toast { pointer-events: auto; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+/* It needs the ROM again: that in the reading face under the message, the action below. */
+.update-toast.needs-rom { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; max-width: min(100%, 480px); }
+.update-why { grid-column: 2; margin: 0; font: 400 14px/20px var(--os-font-body); }
+.update-toast.needs-rom .os-btn { grid-column: 2; }

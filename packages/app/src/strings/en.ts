@@ -123,6 +123,12 @@ export const EN = {
 
   storage: {
     saveFull: 'Your browser is out of storage space, so this save was not written. Your previous save is kept. Free some space on your device, then save again.',
+    saveFailed: (message: string) => `This save could not be written (${message}). Your previous save is kept. Try again in a moment.`,
+    /** The save failed the game's own check (game `checkSave`), so it could not have been loaded again. */
+    saveRefused: 'OpenSinnoh found a mistake in this save and did not write it: it could not be loaded again. Your previous save is kept. Play on for a moment, then save again.',
+    /** The save the game must keep before it goes back to the title (after the credits, the Battle Tower's REST). */
+    notSaved: 'Your game is not saved yet',
+    tryAgain: 'Try again',
     notEnough: (needMb: number, free: string) =>
       `There is not enough free storage to set up the game. It needs about ${needMb} MB free and this browser has ${free}. Free some space on your device (or close other tabs and private windows), then choose the file again.`,
     usedOf: (usage: string, quota: string) => `${usage} of ${quota} used.`,
@@ -141,17 +147,24 @@ export const EN = {
   update: {
     restart: 'Restart to update',
     ready: 'A new version of OpenSinnoh is ready.',
+    /** The new version's importer changed: the ROM is imported once more after the restart. */
+    needsRom: (games: readonly string[]) => `It needs your ${games.join(' and ')} ROM${games.length > 1 ? 's' : ''} again, so have the file${games.length > 1 ? 's' : ''} ready first. Your save is kept.`,
     failed: (message: string) => `The update could not start: ${message}`,
   },
 
   crash: {
-    updatedTitle: 'OpenSinnoh was updated',
+    updatedTitle: 'OpenSinnoh needs a reload',
     title: 'Something went wrong',
-    updatedText: 'A new version came out while this page was open. Reload to continue; progress since your last save may be lost.',
+    /** `kept`: the suspend point holds the last moment before it, for CONTINUE. */
+    updatedText: (kept: boolean) =>
+      `A part of the game could not be loaded: a new version came out while this page was open, or the connection dropped. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
     incompleteTitle: 'Your imported game data is incomplete.',
-    incompleteText: 'Import your ROM again to repair it. Your saves are kept; progress since your last save may be lost.',
+    incompleteText: (kept: boolean) => `Import your ROM again to repair it. ${kept ? 'Your saves and your place are kept.' : 'Your saves are kept; progress since your last save may be lost.'}`,
     stoppedTitle: 'The game stopped because of an error.',
-    stoppedText: 'Progress since your last save may be lost.',
+    stoppedText: (kept: boolean): string => (kept ? 'Your place is kept: reload, and CONTINUE goes on from about a minute before it, or less.' : 'Progress since your last save may be lost.'),
+    /** The browser took the WebGL context away for good (the graphics driver or process went). */
+    graphicsText: (kept: boolean) =>
+      `The browser lost the game's graphics and did not bring them back. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
     reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details.',
     copyToTell: 'Copy the details to tell the developer what happened.',
     showDetails: 'Show details',
@@ -160,6 +173,13 @@ export const EN = {
     selectToCopy: 'Select the details above and copy them.',
     reload: 'Reload',
     reimportRom: 'Re-import the ROM',
+  },
+
+  /** Another tab or window has the game open (one-tab.ts). */
+  otherTab: {
+    title: 'OpenSinnoh is already open',
+    text: 'Another tab or window has the game open. Two at once would overwrite each other\'s saves. If you play here, the other one stops: save there first if you can.',
+    play: 'Play here',
   },
 
   saveErrors: {
@@ -173,6 +193,52 @@ export const EN = {
     usePokemon: 'a Pokémon from it',
     useItem: 'one of its items',
     damaged: (detail: string) => `This save file is damaged or incomplete (${detail}). Your current save was not changed.`,
+  },
+
+  /** A Platinum cartridge save at Options › Data › Import save (cart-save.ts). */
+  cartSave: {
+    title: 'Cartridge save',
+    text: 'A Pokémon Platinum save. Check that it is yours; your file is not changed.',
+    use: 'Use this save',
+    name: 'Name',
+    badges: 'Badges',
+    playTime: 'Play time',
+    party: 'Party',
+    none: 'None',
+    egg: 'Egg',
+    mon: (name: string, level: number) => `${name}, Lv. ${level}`,
+    boxes: 'PC boxes',
+    boxed: (n: number) => `${n} Pokémon`,
+    notBrought: 'Not brought over',
+    /** What stays behind (`DroppedCode`), with how many. */
+    dropped: {
+      place: () => 'The place you saved in: you start outside the last Pokémon Center',
+      copy: () => 'Perhaps your newest save: part of the file is damaged, so this can be the one before it',
+      mixedCopies: () => 'Part of the file is damaged: your PC boxes may be older or newer than your party, so a Pokémon can be missing or there twice',
+      badEggs: (n: number) => `${n} damaged Pokémon`,
+      unknown: (n: number) => `${n} ${n === 1 ? 'thing' : 'things'} this game does not know`,
+      metPlaces: (n: number) => `Where ${n} Pokémon or ${n === 1 ? 'Egg' : 'Eggs'} came from, as it is no place on the map (a trade, the Day Care couple)`,
+      gts: () => 'Your Pokémon on the GTS',
+      palPark: (n: number) => `${n} Pokémon waiting in Pal Park`,
+      wonderCards: (n: number) => `${n} Wonder ${n === 1 ? 'Card' : 'Cards'}`,
+      photos: (n: number) => `${n} contest and dress-up ${n === 1 ? 'photo' : 'photos'}`,
+      tv: () => 'TV reports about you',
+      chatot: () => 'The cry you recorded for Chatot',
+      hallRecords: () => 'The Battle Hall record of each Pokémon',
+      link: () => 'Your text speed (it is set on this device), your Pal Pad and what other players sent you',
+    },
+    /** Why a file cannot be used (`CartSaveErrorCode`). */
+    refused: {
+      size: 'This is not a whole cartridge save: a Pokémon Platinum save file is 512 KB. Nothing was changed.',
+      'diamond-pearl': 'This save is from Pokémon Diamond or Pearl. Only a Platinum save can be brought over.',
+      heartgold: 'This save is from Pokémon HeartGold or SoulSilver. Only a Platinum save can be brought over.',
+      'not-platinum': 'There is no Pokémon Platinum save in this file. Nothing was changed.',
+      unused: 'There is no save in this file yet. Save in the game, then copy the file again.',
+      damaged: 'This save is damaged: neither of its two copies is whole. Copy it from the cartridge again.',
+      language: 'This save is from a Platinum in another language than your game. Import the ROM in its language first.',
+      challenge: 'This save was made during a Battle Frontier challenge. Finish the challenge or give it up, save, and copy the file again.',
+      game: 'A cartridge save needs Pokémon Platinum. Import your ROM first.',
+    },
   },
 
   newGame: {
@@ -222,6 +288,10 @@ export const EN = {
     signHint: (key: string | null) => (key ? `Press ${key} to sign` : 'Tap the box to sign'),
     /** The Underground: `key` (R) pings the touch radar; null: a tap on the ground does. */
     radarHint: (key: string | null) => (key ? `Press ${key} for the radar` : 'Tap the ground for the radar'),
+    /** A new player on the keyboard (key-hint.ts): `key` (A) turns the intro's first message, the arrow keys walk, `key` (Start) opens the menu. */
+    goOnHint: (key: string) => `Press ${key} to go on`,
+    walkHint: 'Walk with the arrow keys',
+    menuHint: (key: string) => `Press ${key} for the menu. Its Options list every key.`,
   },
 
   title: {
@@ -230,6 +300,8 @@ export const EN = {
     tap: 'Tap to start',
     press: 'Press start',
     mysteryGift: 'Mystery Gift',
+    /** CONTINUE is a new game's suspend point, over the save of `player`'s older adventure. */
+    unsavedAdventure: (player: string) => `This new game is not saved yet. ${player}'s save is kept until you save over it: to go back to it, leave to the title from the start menu without saving.`,
     giftNotSaved: (message: string) => `The gift could not be saved: ${message}`,
     mainMenu: 'Main menu',
     options: 'Options',
@@ -412,8 +484,10 @@ export const EN = {
     exportSaveText: 'Downloads your last save as a file.\nSave in the game first.',
     importSave: 'IMPORT SAVE',
     chooseFile: 'CHOOSE FILE',
-    importSaveTitle: 'Puts a save file in this browser.\nCONTINUE then loads it.',
-    importSaveGame: 'Loads a save file in place of this\ngame. Save to keep it.',
+    importRefused: 'Save not imported',
+    ok: 'OK',
+    importSaveTitle: 'Puts a save file, ours or a Platinum cartridge\'s, in this browser. CONTINUE then loads it.',
+    importSaveGame: 'Loads a save file, ours or a Platinum cartridge\'s, in place of this game. Save to keep it.',
     suspend: 'SUSPEND',
     suspendText: 'Keeps your place when the app is hidden;\nCONTINUE picks up there. SAVE still saves.',
     install: 'INSTALL APP',
@@ -422,8 +496,10 @@ export const EN = {
     update: 'UPDATE',
     restart: 'RESTART',
     updateText: 'A new version is ready. Restarting\nloads it.',
+    updateTextRom: 'A new version is ready. It needs your ROM\nagain: have the file ready first.',
     restarting: 'Restarting…',
     updateConfirm: 'Restart to update? Progress since your last save is lost.',
+    updateConfirmRom: (games: readonly string[]) => `Restart to update? The new version needs your ${games.join(' and ')} ROM${games.length > 1 ? 's' : ''} again. Progress since your last save is lost.`,
     storage: 'STORAGE',
     keepData: 'KEEP DATA',
     ownGame: 'YOUR GAME',
@@ -524,6 +600,8 @@ export const EN = {
     pockets: 'Pockets',
     registered: 'Registered',
     emptyPocket: 'Nothing in this pocket.',
+    move: 'Move',
+    cancelMove: 'Cancel',
     heldItem: 'Holds an item',
     capsule: 'Capsule',
     page: 'page',
@@ -592,6 +670,9 @@ export const EN = {
     girl: 'Girl',
     space: 'space',
     noMarks: 'no marks',
+    shiny: 'Shiny',
+    pokerus: 'Pokérus',
+    pokerusCured: 'Had the Pokérus',
     mysteryGift: 'Mystery Gift',
     factory: 'Battle Factory: rental Pokémon',
     hall: 'Battle Hall: choose a type',

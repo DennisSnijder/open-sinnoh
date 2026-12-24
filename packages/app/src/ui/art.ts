@@ -3,8 +3,9 @@
  * healthbox parts, drawn whole-pixel on the dot grid (`image-rendering: pixelated`). A pack without a
  * picture (the fixture has no Pokémon icons or healthbox parts) gets our own placeholder, drawn the same size.
  */
-import type { AssetRef, AssetSource, Registries, Ui2dSheet } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { baseNs, type AssetRef, type AssetSource, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
+import { nsOf, type Id } from '@opensinnoh/core';
+import { S } from '../strings/index.ts';
 import { speciesPlaceholder } from './icons.ts';
 
 type PxRect = [x: number, y: number, width: number, height: number];
@@ -12,6 +13,35 @@ type PxRect = [x: number, y: number, width: number, height: number];
 export interface Piece {
   from: PxRect;
   to: PxRect;
+}
+
+/** The six box marks, in bit order (circle, triangle, square, heart, star, diamond: `S.modern.marks`): cell i of `box/markings` and `box/preview_marks` on, 6 + i off. */
+export const MARK_COUNT = 6;
+export const markCell = (markings: number, i: number) => ((markings >> i) & 1 ? i : MARK_COUNT + i);
+/** The marks set, named for a screen reader. */
+export const marksLabel = (markings: number) => S.modern.marks.filter((_, i) => (markings >> i) & 1).join(', ') || S.aria.noMarks;
+
+/** A DS screen's edge colours (`edgeColors`). */
+export interface EdgeColors {
+  top: string;
+  bottom: string;
+  left: (string | null)[];
+  right: (string | null)[];
+}
+/** A CSS background that runs a screen `height` px tall at `y` on to the edges: its top row's colour above, each row's edge colour beside it, its bottom row's below. */
+export function runOn({ top, bottom, left, right }: EdgeColors, y: number, height: number): string {
+  const k = height / left.length;
+  const bands = (side: (string | null)[]) => {
+    const stops = [`${top} 0 ${y}px`];
+    for (let row = 0, start = 0; row < side.length; row++) {
+      if (row + 1 < side.length && side[row + 1] === side[row]) continue;
+      stops.push(`${side[row] ?? (row < side.length / 2 ? top : bottom)} ${y + start * k}px ${y + (row + 1) * k}px`);
+      start = row + 1;
+    }
+    stops.push(`${bottom} ${y + height}px 100%`);
+    return `linear-gradient(${stops.join(', ')})`;
+  };
+  return `${bands(left)} left / 50% 100% no-repeat, ${bands(right)} right / 50% 100% no-repeat`;
 }
 
 /** POKEICON_ANIM_* (pokemon_icon.h): the icon animation by HP (decomp CalcMemberIconAnim). */
@@ -34,7 +64,7 @@ export function hpColor(hp: number, max: number): 'max' | 'green' | 'yellow' | '
 export class Art {
   private readonly urls = new Map<string, Promise<string>>();
   private readonly images = new Map<string, Promise<HTMLImageElement>>();
-  private readonly edges = new Map<string, Promise<{ top: string; bottom: string; left: (string | null)[]; right: (string | null)[] }>>();
+  private readonly edges = new Map<string, Promise<EdgeColors>>();
 
   constructor(
     private readonly assets: () => AssetSource,
@@ -79,8 +109,7 @@ export class Art {
   /** A base pack sheet by path (`poketch/digits`), or any pack's by full id (a mod Pokétch app's own sheets). */
   sheet(path: string): Ui2dSheet | undefined {
     if (path.includes(':')) return this.registries().ui2d.get(path as Id);
-    const ns = [...this.registries().newGame.keys()][0]!.split(':')[0]!;
-    return this.registries().ui2d.get(`${ns}:ui2d/${path}` as Id);
+    return this.registries().ui2d.get(`${baseNs(this.registries())}:ui2d/${path}` as Id);
   }
 
   /**
@@ -91,7 +120,7 @@ export class Art {
     const reg = this.registries();
     if (egg) form = species.endsWith(':SPECIES_MANAPHY') ? 1 : 0;
     // Eggs use the egg record's icon (decomp PokeIconSpriteIndex: ICON_EGG).
-    const sprites = reg.pokemonSprites.get(egg ? (`${species.split(':')[0]}:SPECIES_EGG` as Id) : species);
+    const sprites = reg.pokemonSprites.get(egg ? (`${nsOf(species)}:SPECIES_EGG` as Id) : species);
     const box = document.createElement('span');
     box.className = 'mon-icon-box';
     box.setAttribute('aria-hidden', 'true');
@@ -203,7 +232,7 @@ export class Art {
    * screen's keys over its background, `naming/bg naming/keys_0@80`. The first one sets the size. `left`, `right`:
    * each row's colour in the edge column (null where it is not opaque).
    */
-  edgeColors(spec: string): Promise<{ top: string; bottom: string; left: (string | null)[]; right: (string | null)[] }> {
+  edgeColors(spec: string): Promise<EdgeColors> {
     let p = this.edges.get(spec);
     if (p) return p;
     const layers = spec.split(' ').map((layer) => {
@@ -260,7 +289,7 @@ export class Art {
     // BoxPokemon_BuildSpriteTemplate hides the hatchling; only Manaphy has distinct egg art.
     if (egg) {
       form = species.endsWith(':SPECIES_MANAPHY') ? 1 : 0;
-      species = `${species.split(':')[0]}:SPECIES_EGG` as Id;
+      species = `${nsOf(species)}:SPECIES_EGG` as Id;
     }
     const sprites = this.registries().pokemonSprites.get(species);
     const f = sprites?.forms[form] ?? sprites?.forms[0];

@@ -55,6 +55,13 @@ const CASES: Case[] = [
   ['a one-hit KO on a higher level', ['SNORLAX', 'SPLASH', { level: 60 }], ['RHYDON', 'HORN_DRILL', { level: 20 }], [['PokemonIsUnaffected', ['own'], 'Ally']]],
   ['a one-hit KO on Sturdy', ['SHIELDON', 'SPLASH', { ability: 'STURDY', seed: 1 }], ['KINGLER', 'GUILLOTINE'], [['PokemonWasProtectedByAbility', ['own', 'ABILITY_STURDY'], 'Ally']]],
   ['Gravity on a flying Pokémon', ['SNORLAX', 'GRAVITY'], ['PIDGEY', 'SPLASH'], [['PokemonCouldntStayAirborneBecauseOfGravity', ['foe'], 'Foe']]],
+  ['Magnet Rise against a Ground move', ['MAGNEZONE', 'MAGNET_RISE'], ['SHUCKLE', 'EARTHQUAKE'], [['PokemonLevitatedOnElectromagnetism', ['own'], 'Ally'], ['PokemonEvadesGroundMovesWithAbility', ['own', 'MOVE_MAGNET_RISE'], 'Ally']], [['ItDoesntAffectPokemon', ['own'], 'Ally']]],
+  ['a Ground move at a flying Pokémon', ['PIDGEOT', 'SPLASH'], ['SHUCKLE', 'EARTHQUAKE'], [['ItDoesntAffectPokemon', ['own'], 'Ally']]],
+  ['Fly out of reach', ['JOLTEON', 'TACKLE'], ['NINJASK', 'FLY'], [['PokemonFlewUpHigh', ['foe'], 'Foe'], ['PokemonAvoidedTheAttack', ['foe'], 'Foe']]],
+  ['a spread move that misses', ['JOLTEON', 'BLIZZARD', { seed: 2 }], ['SHUCKLE', 'SPLASH'], [['PokemonAvoidedTheAttack', ['foe'], 'Foe']]],
+  ['a single move that misses', ['JOLTEON', 'ZAP_CANNON', { seed: 2 }], ['SHUCKLE', 'SPLASH'], [[UNEVEN.missed.Ally, ['own']]]],
+  ['a disliked berry', ['SNORLAX', 'SPLASH', { hp: 60, item: 'IAPAPA_BERRY' }], ['MAGIKARP', 'SPLASH'], [['PokemonRestoredItsHealthUsingItsItem', ['own', 'ITEM_IAPAPA_BERRY'], 'Ally'], ['ForPokemonTheItemWasFlavor', ['ITEM_IAPAPA_BERRY', 'own', 'flavor:Iapapa Berry'], 'Ally'], ['PokemonBecameConfused', ['own'], 'Ally']]],
+  ['a berry of another flavour', ['SNORLAX', 'SPLASH', { hp: 60, item: 'FIGY_BERRY' }], ['MAGIKARP', 'SPLASH'], [['PokemonRestoredItsHealthUsingItsItem', ['own', 'ITEM_FIGY_BERRY'], 'Ally']], [['PokemonBecameConfused', ['own'], 'Ally']]],
   ['Download', ['PORYGON2', 'SPLASH', { ability: 'DOWNLOAD' }], ['MAGIKARP', 'SPLASH'], [['PokemonsAbilityRaisedItsStat', ['own', 'ABILITY_DOWNLOAD', 'stat:spa'], 'Ally']]],
 ];
 
@@ -101,6 +108,7 @@ describe.skipIf(!ROM)('battle lines beyond plain attacks (OPENSINNOH_NDS_ROM)', 
       v === 'own' ? reg.species.get(P(`SPECIES_${species}`))!.name
       : v === 'foe' ? reg.species.get(P(`SPECIES_${foe[0]}`))!.name
       : v.startsWith('stat:') ? text.stat(v.slice(5))
+      : v.startsWith('flavor:') ? text.flavor(v.slice(7))
       : (reg.items.get(P(v)) ?? reg.moves.get(P(v)) ?? reg.abilities.get(P(v)))!.name;
     const expected = ([name, vars, who]: Line) => pages(text.get(name, vars.map(slot), who), []);
     // In order, each after the one before it.

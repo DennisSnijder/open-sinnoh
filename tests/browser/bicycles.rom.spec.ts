@@ -22,8 +22,8 @@ test('texture cards (Eterna’s parked bicycles) rest on the path and stay put a
     const { importedSource } = await new Function('return import("/__test/pack-source.js")')() as typeof import('../../packages/app/src/pack-source.ts');
     const { mountFieldRenderer } = await new Function('return import("/__test/renderer.js")')() as typeof import('../../packages/render/src/renderer.ts');
     const { MapGrid } = await new Function('return import("/__test/world.js")')() as typeof import('../../packages/world/src/index.ts');
-    const db = await store.openDb();
-    const source = await importedSource(db, (await store.listImports(db))[0]!.key);
+    const db = await store.connect(store.openDb);
+    const source = await importedSource(db, (await db.use(store.listImports))[0]!.key);
     const game = window.openSinnohApp!.game;
     const canvas = document.createElement('canvas');
     const field = await mountFieldRenderer(canvas, { world: game.world, registries: game.registries, state: game.state, assets: source.assets, log: game.log });

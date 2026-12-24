@@ -129,8 +129,8 @@ class IntroScene {
   }
 
   /** The viewport-wide gradient of a backdrop cell at the stage's place, once its art has loaded (null: the pack has none). */
-  private gradient(name: string, k: number): string | null {
-    const got = this.cell('intro/backdrops', name);
+  private gradient(path: string, name: string, k: number): string | null {
+    const got = this.cell(path, name);
     if (!got) return null;
     if (!this.bands.has(name)) this.bands.set(name, bandRows(got.img, got.c));
     return bandGradient(this.bands.get(name)!, this.stage.offsetTop, k);
@@ -159,12 +159,14 @@ class IntroScene {
     g.imageSmoothingEnabled = false;
     g.globalAlpha = 1;
     g.clearRect(0, 0, W, H);
-    // Packs without the art get a plain stand-in colour, also viewport-wide.
+    // The Poké Ball's screen (the DS's touch screen) runs on as the backdrops do. Packs without the art get a plain
+    // stand-in colour, also viewport-wide.
     const touch = v.app === 'rowan-intro' && v.screen === 'touch';
-    const standIn = !touch && v.backdrop && !this.art.sheet('intro/backdrops') ? (v.backdrop === 'adventure' ? '#9cc8f0' : '#e8e0a8') : null;
-    const bands = standIn ?? (!touch && v.backdrop ? this.gradient(v.backdrop, k) : null);
+    const [path, name] = touch ? ['intro/ball', 'screen'] : ['intro/backdrops', v.backdrop];
+    const standIn = name && !this.art.sheet(path) ? (name === 'adventure' ? '#9cc8f0' : '#e8e0a8') : null;
+    const bands = standIn ?? (name ? this.gradient(path, name, k) : null);
     this.root.style.background = bands ?? '';
-    if (v.app === 'rowan-intro' && v.screen === 'touch') {
+    if (touch) {
       if (!this.drawCell('intro/ball', 'screen', 0, 0)) this.standInBall();
       if (v.ball && this.art.sheet('intro/ball')) this.drawCell('intro/ball', v.ball, 0, 0);
     } else {

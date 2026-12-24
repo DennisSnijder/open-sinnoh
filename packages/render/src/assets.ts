@@ -35,14 +35,25 @@ export function pixelTexture(t: THREE.Texture): THREE.Texture {
 }
 
 /**
+ * Frees what a model's own copy holds on the GPU: its geometries, and a skinned one's bone texture. Its materials and
+ * their textures are shared with other copies (Materials, AssetCache) and stay.
+ */
+export function disposeGeometries(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    (o as THREE.Mesh).geometry?.dispose();
+    (o as THREE.SkinnedMesh).skeleton?.dispose();
+  });
+}
+
+/**
  * Frees the GPU side of everything under `root`: geometries, materials and the textures they use. For a Field
  * that is going away (a remount keeps the canvas's WebGLRenderer, so nothing else frees them); shared objects
  * disposed twice are harmless.
  */
 export function disposeTree(root: THREE.Object3D): void {
+  disposeGeometries(root);
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (mesh.geometry) mesh.geometry.dispose();
     if (!mesh.material) return;
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       for (const v of Object.values(m)) if ((v as THREE.Texture | null)?.isTexture) (v as THREE.Texture).dispose();

@@ -13,8 +13,9 @@
  * the heading it sits under, and rows of one group stand together in `SETTINGS`.
  */
 import { isSavedOption, type DeviceOptions, type OptionsView } from '@opensinnoh/contracts';
-import { frameMode, setFrameMode, setThemeMode, themeMode, WINDOW_FRAMES, type ThemeMode } from '@opensinnoh/ui';
+import { frameMode, setFrameMode, setThemeMode, themeMode, WINDOW_FRAMES, type IconName, type ThemeMode } from '@opensinnoh/ui';
 import { actionLabel, ACTIONS, bindKey, bindingText, bindPad, keyLabel, PAD_LAYOUTS, padLabel, type Action, type Captured } from '../controls.ts';
+import { DialogRefused } from '../file-dialog.ts';
 import { chooseFlashing, flashingOn } from '../flashing.ts';
 import { setSuspendOn, suspendOn } from '../suspend.ts';
 import { introSkipOn, setIntroSkip } from '../title/intro-skip.ts';
@@ -47,8 +48,11 @@ export const SECTIONS: readonly { id: SectionId; readonly label: string }[] = ([
 export interface DataActions {
   /** Downloads the last save. */
   exportSave(): Promise<string>;
-  /** Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. */
-  importSave(ask: (question: string) => Promise<boolean>): Promise<string>;
+  /**
+   * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. A
+   * cartridge save is shown first: `review` says whether the player wants it.
+   */
+  importSave(ask: (question: string) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>): Promise<string>;
   /** The demo's way to the ROM page (the player's own game); null when this is not the demo. */
   demo: { leave(): Promise<string> } | null;
   /** The imported game's actions; null when the run has no imported ROM (dev packs, the demo). */
@@ -75,6 +79,13 @@ export interface DataActions {
     folders: boolean;
     remove(id: string): Promise<string>;
   };
+}
+
+/** What a sheet lists under its line: named values (several lines for a list) and a titled list. */
+export interface SheetFacts {
+  rows: [label: string, value: string | string[]][];
+  listTitle: string;
+  list: string[];
 }
 
 /** A mod as its DATA rows show it. */
@@ -120,7 +131,7 @@ export interface AppSettings {
   /** The browser's install prompt, when it has offered one (platform.ts). */
   install: { available(): boolean; run(): Promise<string> } | null;
   /** A new version waits for the restart (platform.ts). */
-  update: { waiting(): boolean; apply(): Promise<void> } | null;
+  update: { waiting(): boolean; roms(): readonly string[]; apply(): Promise<void> } | null;
 }
 
 export interface SettingsEnv extends AppSettings {
@@ -132,16 +143,18 @@ export interface SettingsEnv extends AppSettings {
   tap(id: string): void;
   /** A YES/NO question in a dialog that opens on NO: true for YES. `danger`: YES is a destructive action's (the row's by default). */
   ask(question: string, danger?: boolean): Promise<boolean>;
+  /** A line in the description box until the cursor moves. */
+  say(text: string): void;
   /**
    * A small sheet over the screen: `title`, a line, and up to two actions (the first one the primary, or a danger one);
-   * resolves with the chosen action's index, or null when it is closed.
+   * resolves with the chosen action's index, or null when it is closed. `icon`: its title's (a mod's); `facts` go under the line.
    */
-  choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[]): Promise<number | null>;
+  choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[], o?: { icon?: IconName; facts?: SheetFacts }): Promise<number | null>;
 }
 
 /**
  * - `choice`: every value on the row, the chosen one marked (the DS's rows); left/right step and wrap.
- * - `toggle`: a choice of ON and OFF (the pack's words), stored as a boolean.
+ * - `toggle`: ON or OFF (the pack's words; index 0 is ON), always drawn as a switch.
  * - `stepper`: one value between arrows (the DS's FRAME row); left/right step and wrap.
  * - `slider`: a number from `range.min` to `range.max` in `range.step`s, drawn as a bar; it does not wrap.
  * - `action`: one button (the first of `values`); A runs `run`, after `confirm`'s question when it has one.
@@ -154,7 +167,7 @@ export interface Setting {
   /** Its heading on the page (`grouped`); a row without one stays under the row before it. */
   group?: GroupId;
   kind: SettingKind;
-  /** `save`: in the game's save (GameState options); `device`: this device's localStorage; `none`: an action. */
+  /** `save`: in the game's save (GameState options); `device`: this device's localStorage; `none`: nothing is kept (an action, fullscreen). */
   storage: 'save' | 'device' | 'none';
   /** Whether this run has the setting (the app's hooks can be absent). */
   available(env: SettingsEnv): boolean;
@@ -197,7 +210,7 @@ function dsRow(env: SettingsEnv, key: keyof DeviceOptions): { row: OptionsView['
 }
 
 /** A DS option (the app's row): the DS's saved ones go in the save (game.ts), text speed and the modern options stay on the device. */
-function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' | 'stepper', group?: GroupId): Setting {
+function dsOption(key: keyof DeviceOptions, section: SectionId, kind: 'choice' | 'toggle' | 'stepper', group?: GroupId): Setting {
   const storage = isSavedOption(key) ? 'save' : 'device';
   return {
     id: key,
@@ -297,18 +310,18 @@ export const SETTINGS: readonly Setting[] = [
   // GAME: the DS's own six, in the DS's order.
   dsOption('textSpeed', 'game', 'choice', 'platinum'),
   dsOption('sound', 'game', 'choice', 'platinum'),
-  dsOption('battleScene', 'game', 'choice', 'platinum'),
+  dsOption('battleScene', 'game', 'toggle', 'platinum'),
   dsOption('battleStyle', 'game', 'choice', 'platinum'),
   dsOption('buttonMode', 'game', 'choice', 'platinum'),
   dsOption('frame', 'game', 'stepper', 'platinum'),
   // The QoL additions that change what the game offers (OpenSinnoh, not Platinum; docs/decisions.md).
-  dsOption('repelPrompt', 'game', 'choice', 'additions'),
-  dsOption('followerTalk', 'game', 'choice', 'additions'),
-  dsOption('statView', 'game', 'choice', 'additions'),
-  dsOption('summaryRename', 'game', 'choice', 'additions'),
-  dsOption('dexNameSearch', 'game', 'choice', 'additions'),
-  dsOption('spiritombVendors', 'game', 'choice', 'additions'),
-  dsOption('objective', 'game', 'choice', 'additions'),
+  dsOption('repelPrompt', 'game', 'toggle', 'additions'),
+  dsOption('followerTalk', 'game', 'toggle', 'additions'),
+  dsOption('statView', 'game', 'toggle', 'additions'),
+  dsOption('summaryRename', 'game', 'toggle', 'additions'),
+  dsOption('dexNameSearch', 'game', 'toggle', 'additions'),
+  dsOption('spiritombVendors', 'game', 'toggle', 'additions'),
+  dsOption('objective', 'game', 'toggle', 'additions'),
   // Repeat play: NEW GAME offers to skip Rowan's intro once this device has finished it (OpenSinnoh, title/intro-skip.ts).
   {
     id: 'introSkip',
@@ -421,7 +434,20 @@ export const SETTINGS: readonly Setting[] = [
       if (err) console.warn(`flashing: the setting is kept for this visit only: ${err}`);
     },
   },
-  action('fullscreen', () => S.options.fullscreen, (env) => (env.fullscreen!.active() ? S.options.on : S.options.off), () => S.options.fullscreenText, async (env) => (await env.fullscreen!.run(), ''), { section: 'device', group: 'display', available: (env) => !!env.fullscreen }),
+  // Page fullscreen: the browser's, so nothing is stored; a refusal is said in the description box.
+  {
+    id: 'fullscreen',
+    group: 'display',
+    section: 'device',
+    kind: 'toggle',
+    storage: 'none',
+    available: (env) => !!env.fullscreen,
+    label: () => S.options.fullscreen,
+    description: () => S.options.fullscreenText,
+    values: onOff,
+    get: (env) => (env.fullscreen!.active() ? 0 : 1),
+    set: (env) => void env.fullscreen!.run().catch((e: Error) => env.say(e.message)),
+  },
   // This device's volume and mute (WebAudio settings, `lantern-nds:audio`).
   {
     id: 'volume',
@@ -465,14 +491,14 @@ export const SETTINGS: readonly Setting[] = [
     set: (env, v) => env.speed!.set(env.speed!.choices()[v]!),
   },
   // Following Pokémon (a DS-model row) and how a stopped follower stands.
-  dsOption('followers', 'device', 'choice', 'play'),
+  dsOption('followers', 'device', 'toggle', 'play'),
   dsOption('followerStyle', 'device', 'choice', 'play'),
   // The player's look in the field: Platinum's, or the HGSS add-on's Ethan or Lyra.
   dsOption('character', 'device', 'choice', 'play'),
   // Naming keyboard: lowercase after the first capital (OpenSinnoh, not Platinum).
-  dsOption('autoLowercase', 'device', 'choice', 'play'),
+  dsOption('autoLowercase', 'device', 'toggle', 'play'),
   // The modern trade-evolution rule (a DS-model row).
-  dsOption('tradeEvolution', 'device', 'choice', 'play'),
+  dsOption('tradeEvolution', 'device', 'toggle', 'play'),
   // OpenSinnoh's own screens: light or dark by the system, or always one (`lantern-nds:theme`, @opensinnoh/ui).
   {
     id: 'theme',
@@ -556,8 +582,8 @@ export const SETTINGS: readonly Setting[] = [
     set: (env, v) => env.phone!.set({ ...env.phone!.get(), keepAwake: v === 0 }),
   },
   // CONTROLS: running without B and the item wheel on a held Y (OpenSinnoh), then this device's keyboard and gamepad bindings (`lantern-nds:controls`, controls.ts).
-  dsOption('autoRun', 'controls', 'choice', 'play'),
-  dsOption('itemWheel', 'controls', 'choice', 'play'),
+  dsOption('autoRun', 'controls', 'toggle', 'play'),
+  dsOption('itemWheel', 'controls', 'toggle', 'play'),
   ...ACTIONS.map(bindRow),
   {
     id: 'padLayout',
@@ -610,7 +636,16 @@ export const SETTINGS: readonly Setting[] = [
     () => S.options.importSave,
     () => S.options.chooseFile,
     (env) => (env.where === 'title' ? S.options.importSaveTitle : S.options.importSaveGame),
-    (env) => env.data.importSave((q) => env.ask(q)),
+    async (env) => {
+      try {
+        return await env.data.importSave((q) => env.ask(q), async (facts) => (await env.choose(S.cartSave.title, S.cartSave.text, [{ label: S.cartSave.use }], { icon: 'file', facts })) !== null);
+      } catch (e) {
+        if (e instanceof DialogRefused) throw e;
+        // Why a file cannot be used takes more than the help line's room: a sheet with the whole reason.
+        await env.choose(S.options.importRefused, (e as Error).message, [{ label: S.options.ok }], { icon: 'file' });
+        return '';
+      }
+    },
     { group: 'saves' },
   ),
   // The suspend point (suspend.ts): the game is kept when the app is hidden; CONTINUE picks up there once.
@@ -635,12 +670,12 @@ export const SETTINGS: readonly Setting[] = [
     'update',
     () => S.options.update,
     () => S.options.restart,
-    () => S.options.updateText,
+    (env) => (env.update?.roms().length ? S.options.updateTextRom : S.options.updateText),
     async (env) => {
       await env.update!.apply();
       return S.options.restarting;
     },
-    { group: 'app', available: (env) => !!env.update?.waiting(), confirm: (env) => (env.where === 'game' ? S.options.updateConfirm : null) },
+    { group: 'app', available: (env) => !!env.update?.waiting(), confirm: (env) => (env.where !== 'game' ? null : env.update!.roms().length ? S.options.updateConfirmRom(env.update!.roms()) : S.options.updateConfirm) },
   ),
   action('ownGame', () => S.options.ownGame, () => S.options.romPage, () => S.options.ownGameText, (env) => env.data.demo!.leave(), { group: 'gameData', available: (env) => !!env.data.demo }),
   action('storage', () => S.options.storage, () => S.options.keepData, (env) => env.data.rom!.storage.line(), (env) => env.data.rom!.storage.keep(), { group: 'gameData', available: hasRom }),

@@ -1,4 +1,5 @@
 /** Browser platform bits: storage persistence and estimate, service worker and updates, install prompt, iOS install hint. */
+import { readStored, store } from './device-store.ts';
 import { standalone } from './phone.ts';
 import { S } from './strings/index.ts';
 
@@ -96,6 +97,9 @@ export function updateWaiting(): boolean {
   return !!registration?.waiting && !!registration.active;
 }
 
+/** The version that waits, for what it needs (update-roms.ts). */
+export const waitingVersion = (): ServiceWorker | null => (updateWaiting() ? registration!.waiting : null);
+
 /** Calls `cb` when a new version has finished installing and now waits (also once now if one already does). */
 export function onUpdateWaiting(cb: () => void): void {
   updateListeners.add(cb);
@@ -178,20 +182,12 @@ const HINT_KEY = 'lantern-nds:ios-hint-dismissed'; // pre-rename name, kept: pla
 
 export function showIosHint(): void {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
-  if (!ios || standalone()) return;
-  try {
-    if (localStorage.getItem(HINT_KEY)) return;
-  } catch {
-    // Storage blocked: show the hint every time.
-  }
+  // With storage blocked it shows every time.
+  if (!ios || standalone() || readStored(HINT_KEY)) return;
   const hint = document.getElementById('ios-hint')!;
   hint.hidden = false;
   document.getElementById('ios-hint-close')!.addEventListener('click', () => {
     hint.hidden = true;
-    try {
-      localStorage.setItem(HINT_KEY, '1');
-    } catch {
-      // Not remembered; harmless.
-    }
+    store(HINT_KEY, '1');
   });
 }

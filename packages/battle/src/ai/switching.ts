@@ -44,7 +44,7 @@ function pick(c: Calc, battler: number, slot: number): true {
   return true;
 }
 
-/** AI_PerishSongKO (never true on the DS: the count is checked before it drops to 0). */
+/** AI_PerishSongKO: it faints at the end of this turn. */
 function perishSongKO(c: Calc, battler: number): boolean {
   const b = c.view.battler(battler);
   return b.moveEffects & MOVE_EFFECT.PERISH_SONG && b.perishSongTurns === 0 ? pick(c, battler, NO_SLOT) : false;

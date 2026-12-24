@@ -6,7 +6,7 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { saveSlot } from './save.ts';
-import { fastForward, fastTitle, setFastSpeed } from './intro.ts';
+import { fastForward, fastTitle, setFastSpeed, walk } from './intro.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { appStrings } from './words.ts';
 
@@ -25,7 +25,8 @@ test.beforeAll(async ({ browser }, info) => {
   context = await romContext(browser, info.project.use);
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // The debug panel's own requests fail on the static test server, at any time.
+  page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('debug panel:') && errors.push(m.text()));
   await resetRomDevice(page);
   await fastTitle(page);
   await setFastSpeed(page);
@@ -42,12 +43,10 @@ async function launch(save: () => Promise<void>): Promise<void> {
   await page.evaluate(() => window.openSinnohGame!.reset(1));
   await save();
   await saveSlot(page);
-  errors.length = 0; // The debug panel's own requests fail on the static test server.
   await page.goto('/');
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked, undefined, { timeout: 60_000 });
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.openSinnohTitle?.focused === 'continue', undefined, { timeout: 60_000 });
-  await page.waitForTimeout(600);
   await page.keyboard.press('Enter');
   await expect(page.locator('#title')).toHaveCount(0, { timeout: 30_000 });
   await page.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 30 && !window.openSinnohApp!.sceneLoading(), undefined, { timeout: 60_000 });
@@ -129,12 +128,25 @@ async function coloursAroundWindow(): Promise<number> {
   }, png);
 }
 
-test('the overlay shows the signboard from the ticks that bring it and is empty again after them', async () => {
-  test.setTimeout(240_000);
+/** Twinleaf Town, on the road up to Route 201, with no popup left. */
+async function launchOnRoad(): Promise<void> {
   await launch(() =>
     moveTo('platinum:MAP_HEADER_TWINLEAF_TOWN', 110, 870, { 'platinum:VAR_TWINLEAF_TOWN_RIVAL_TRIGGER_STATE': 1, 'platinum:VAR_TWINLEAF_TOWN_GUITARIST_TRIGGER_STATE': 2 }),
   );
   await page.waitForFunction(() => window.openSinnohApp!.game.mapPopup() === null, undefined, { timeout: 60_000 });
+}
+
+/** Holds a direction from now on; resolves once the player is on another tile. */
+async function setOff(code: string): Promise<void> {
+  const at = () => page.evaluate(() => { const { x, z } = window.openSinnohApp!.game.state.player; return `${x},${z}`; });
+  const from = await at();
+  await page.keyboard.down(code);
+  await expect.poll(at, { timeout: 20_000 }).not.toBe(from);
+}
+
+test('the overlay shows the signboard from the ticks that bring it and is empty again after them', async () => {
+  test.setTimeout(240_000);
+  await launchOnRoad();
   expect(await cornerOpaque(), 'empty before the crossing').toBe(0);
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(() => window.openSinnohApp!.game.mapPopup()?.phase === 'hold', undefined, { timeout: 60_000 });
@@ -146,18 +158,18 @@ test('the overlay shows the signboard from the ticks that bring it and is empty 
 });
 
 test('a still field is drawn once a tick, a walking one every display frame', async () => {
-  test.setTimeout(120_000);
-  // Stood still since the last test's popup. Software GL may draw under 30 fps: then every frame has its tick. On a fast
+  test.setTimeout(240_000);
+  await launchOnRoad();
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  // Software GL may draw under 30 fps: then every frame has its tick. On a fast
   // display (120 Hz: four frames a tick) a field drawn every frame would draw 60; a villager's step in Twinleaf draws its
   // few frames between ticks, which the margin allows.
-  await page.waitForTimeout(500);
   const [a, b] = await afterFrames(60);
   expect(b.field - a.field, 'no more drawn than ticks ran').toBeLessThanOrEqual(b.ticks - a.ticks + 8);
-  // Back down the road just walked (left of here is a wall: a blocked walk draws only its ticks).
-  await page.keyboard.down('ArrowDown');
-  await page.waitForTimeout(300);
+  // Up the road (left of here is a wall: a blocked walk draws only its ticks).
+  await setOff('ArrowUp');
   const [c, d] = await afterFrames(20);
-  await page.keyboard.up('ArrowDown');
+  await page.keyboard.up('ArrowUp');
   expect(d.field - c.field, 'every frame of the walk').toBeGreaterThanOrEqual(d.shown - c.shown - 2);
   expect(errors).toEqual([]);
 });
@@ -192,7 +204,6 @@ test('the automatic quality step eases a slow Cinematic, says so, keeps the choi
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked, undefined, { timeout: 60_000 });
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.openSinnohTitle?.focused === 'continue', undefined, { timeout: 60_000 });
-  await page.waitForTimeout(600);
   await page.keyboard.press('Enter');
   await expect(page.locator('#title')).toHaveCount(0, { timeout: 30_000 });
   await expect.poll(enhanced, { message: 'a new session starts eased', timeout: 30_000 }).toMatchObject({ ao: false, grade: true });
@@ -216,10 +227,7 @@ test('the windowed battle draws its field once, and again after a resize and whe
   const battling = () => page.evaluate(() => window.openSinnohApp!.game.inBattle());
   await fastForward(page, async () => {
     for (let k = 0; !(await battling()); k++) {
-      const key = k % 2 ? 'ArrowLeft' : 'ArrowRight';
-      await page.keyboard.down(key);
-      await page.waitForTimeout(300);
-      await page.keyboard.up(key);
+      await walk(page, k % 2 ? 'ArrowLeft' : 'ArrowRight', 72);
       expect(k, 'a wild battle within 200 walks').toBeLessThan(200);
     }
     await expect
@@ -257,7 +265,7 @@ test('the windowed battle draws its field once, and again after a resize and whe
 
   // The turn: the scene moves on from the ticks alone, frames without one keep it.
   await page.keyboard.press('KeyZ');
-  await page.waitForTimeout(300);
+  await expect(page.locator('.bc-move.is-cursor')).toBeVisible();
   await page.keyboard.press('KeyZ');
   await expect.poll(hash, { message: 'the turn is drawn', timeout: 30_000 }).not.toBe(before);
 
@@ -277,8 +285,7 @@ test('the windowed battle draws its field once, and again after a resize and whe
       )
       .toBe(false),
   );
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(300);
+  await setOff('ArrowRight');
   const [c, d] = await afterFrames(20);
   await page.keyboard.up('ArrowRight');
   expect(d.field - c.field, 'the field is drawn again').toBeGreaterThan(5);

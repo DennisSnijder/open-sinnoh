@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, EffectView, Facing, FieldEffect, Registries, StubLog, TextureAnimation, Vec3 } from '@opensinnoh/contracts';
 import type { AssetCache } from './assets.ts';
-import { splitRef } from './assets.ts';
+import { disposeGeometries, splitRef } from './assets.ts';
 import { billboardMaterial } from './billboard.ts';
 import { fieldOutputs, type FieldOutput } from './composite.ts';
 import { Materials } from './materials.ts';
@@ -116,6 +116,8 @@ export class FieldEffects {
   private remove(i: Instance): void {
     this.scene.remove(i.object);
     i.sprite?.texture.dispose();
+    // A billboard's quad is every sprite's (three.js).
+    if (!i.sprite) disposeGeometries(i.object);
     for (const m of i.materials) m.dispose();
   }
 

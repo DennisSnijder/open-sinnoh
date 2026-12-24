@@ -109,6 +109,7 @@ export function untilTarget(game: Game): UntilTarget {
     radar: () => game.world.radarPatches(),
     battle: () => game.battle?.view() ?? null,
     prompting: () => game.battle?.prompting() ?? false,
+    waitsForButton: () => game.battle?.waitsForButton() ?? false,
     inBattle: () => game.inBattle(),
     app: () => game.app()?.app ?? null,
     blackOutWaiting: () => game.blackOutScreen()?.waiting === true,
@@ -468,7 +469,8 @@ export function applySetupLine(state: GameState, s: Exclude<ReplaySetup, { type:
 }
 
 /**
- * save → reset → load, then the loaded state must equal the saved one byte for byte. The loaded state is
+ * save → reset → load (which checks the save as CONTINUE does, `checkSave`: a replay whose end could not be loaded again
+ * fails here), then the loaded state must equal the saved one byte for byte. The loaded state is
  * read from a snapshot, not a second save: loading re-enters the map, whose fade-in keeps the world busy.
  */
 async function roundTrip(driver: ReplayDriver, seed: number): Promise<ReplayResult['roundTrip']> {

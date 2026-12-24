@@ -3,8 +3,8 @@
  * bridge and the menu (saves, mods, storage).
  */
 import { BUTTONS, DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, saveFromJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
+import { baseBadgeCount, baseNs, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
@@ -13,13 +13,17 @@ import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visua
 import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
-import { openFileDialog } from './file-dialog.ts';
+import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
 import { computeLayout, readRenderScale, renderPixelRatio, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, dpadDirection, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings, type Direction } from './phone.ts';
 import { applyUpdate, canInstall, promptInstall, requestPersistence, storageLine, storageStatus, updateWaiting, type StorageStatus } from './platform.ts';
-import { saveImportMessage } from './save-errors.ts';
+import { updateRoms } from './update-roms.ts';
+import { isChunkError } from './chunk.ts';
+import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
+import { askRetry } from './save-retry.ts';
+import { isCartFile, readCartSave } from './cart-save.ts';
 import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
@@ -40,16 +44,16 @@ import { MapPopupLayer, mapPopupScale } from './map-popup.ts';
 import { CardStrings } from './battle/strings.ts';
 import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
-import { createSuspend, SUSPEND_SLOT, suspendOn } from './suspend.ts';
+import { createSuspend, otherAdventure, SUSPEND_SLOT, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { isStarterChoice, StarterScene } from './starter/index.ts';
 import { createWebAudio, type WebAudio } from './audio.ts';
-import { crash } from './telemetry/crash.ts';
+import { crash, GraphicsLostError } from './telemetry/crash.ts';
 import { watchGame } from './telemetry/game.ts';
 import { watchPerf } from './telemetry/perf.ts';
 import { playWatcher, track } from './telemetry/analytics.ts';
 import { mountPerfHud } from './debug/perf.ts';
-import { reportsEnabled, setReportsEnabled } from './telemetry/index.ts';
+import { captureError, reportsEnabled, setReportsEnabled } from './telemetry/index.ts';
 import { reportsAnswered } from './telemetry/settings.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
 import { fieldScale, readZoom, stepZoom, storeZoom, WheelSteps, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
@@ -89,6 +93,8 @@ const SAVES_DB = 'lantern-nds-saves'; // pre-rename name, kept: players' stored 
 const MAX_SAVE_FILE = 2 * 1024 * 1024;
 /** The longest the loop holds the game for the battle's art before it stops with an error. */
 const HOLD_LIMIT_MS = 5000;
+/** How long the game waits for a lost WebGL context to come back (a browser that restores it does so in a second or two). */
+const GRAPHICS_LIMIT_MS = 5000;
 /**
  * The longest the loop holds the game on a map load's black for the scene in view before it stops with an error (well
  * past a slow phone's cold start, or a machine busy with parallel browser tests).
@@ -140,7 +146,7 @@ function pickFile(accept: string): Promise<File | null> {
     document.body.append(input);
     if (!openFileDialog(input)) {
       input.remove();
-      reject(new Error(S.rom.dialogRefused));
+      reject(new DialogRefused(S.rom.dialogRefused));
     }
   });
 }
@@ -158,7 +164,7 @@ function pickFolder(): Promise<File[] | null> {
     document.body.append(input);
     if (!openFileDialog(input)) {
       input.remove();
-      reject(new Error(S.rom.dialogRefused));
+      reject(new DialogRefused(S.rom.dialogRefused));
     }
   });
 }
@@ -239,12 +245,31 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   const saves = new IndexedDbSaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && suspendOn(), slot: scoped(SUSPEND_SLOT, source.scope) });
+  const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
+  /** The save as CONTINUE would load it (`checkSave`, migrated); throws when it would not load. */
+  const loadable = (save: unknown) => validateSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point) });
+  /** A point that was not written: a full device is the browser's; one that would not load is ours. */
+  const notKept = (e: Error) => {
+    console.error(`suspend: not kept (${e.message})`);
+    if (e instanceof SaveError) captureError(e, 'suspend');
+  };
+  /**
+   * Writes the game's save. Only the player's word (`asked`: SAVE, a script's save question) replaces another adventure's
+   * save: the credits' save of a game that was never saved goes to the suspend slot beside it, where CONTINUE finds it.
+   */
+  const writeSave = async (save: SaveEnvelope, asked: boolean): Promise<void> => {
+    const before = asked ? undefined : await saves.get(saveSlot);
+    await saves.put(before !== undefined && otherAdventure(before, saveToJson(save)) ? suspendSlot : saveSlot, save);
+    if (session.game.resetSave() === save) resetKept = true;
+  };
+  /** The save a reset goes back to the title with is written: the suspend point, an older moment now, is not. */
+  let resetKept = false;
   // The device: stored options and the save slot the start menu's SAVE writes (a failed write is shown).
   let ui: InGameUi | null = null;
   const device = createDevice({
     log: () => session.game.log,
-    write: (save) => saves.put(saveSlot, save),
+    write: (save, from) => writeSave(save, from !== 'clear'),
     failed: (message) => (ui ? ui.notice(message) : console.error(message)),
     touch: matchMedia('(pointer: coarse)').matches,
   });
@@ -442,7 +467,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     },
     phone: { get: () => phone, set: setPhone, touch: coarse.matches, haptics: hapticsSupported(), wakeLock: wakeLockSupported() },
     install: { available: canInstall, run: promptInstall },
-    update: { waiting: updateWaiting, apply: applyUpdate },
+    update: { waiting: updateWaiting, roms: updateRoms, apply: applyUpdate },
   });
 
   // In-game UI: draws the open menu app (run by the game) and the Pokétch; taps go into the same input frame.
@@ -537,15 +562,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const steps = world.steps();
     session.tick(lastInput);
     fieldStill = session.game.world === world && world.steps() === steps;
-    if (!opts.replay) suspend.tick();
+    if (!opts.replay) suspend.tick()?.catch(notKept);
     if (import.meta.env.DEV && recorder) recorder.observe(session.game);
     ticks++;
     // After the clear's credits the DS resets to the title (decomp OS_ResetSystem): once the clear's save is
     // stored, the page reloads; CONTINUE loads it. Replays read the reset from the snapshot instead.
-    const cleared = session.game.hasReset() ? session.game.resetSave() : null;
-    if (cleared && !opts.replay && !resetting) {
+    if (session.game.hasReset() && !opts.replay && !resetting) {
       resetting = true;
-      void saves.put(saveSlot, cleared).then(() => location.reload());
+      void leaveWith(session.game.resetSave());
     }
     // The start menu's EXIT (after its save question): back to the title by a reload, as above, without `?continue`
     // (the installed app's shortcut would skip the title again). The suspend point goes first and none is written as the
@@ -559,6 +583,19 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         .catch((e: Error) => console.error(`suspend: not cleared (${e.message})`))
         .then(() => location.replace(url));
     }
+  };
+  /** The reset: back to the title once `save` is written (null: it was refused, and the player told), however often that is tried. */
+  const leaveWith = async (save: SaveEnvelope | null) => {
+    while (save) {
+      try {
+        await writeSave(save, false);
+        break;
+      } catch (e) {
+        console.error(`the save before the reset was not written: ${(e as Error).message}`);
+        await askRetry(saveWriteMessage(e as Error));
+      }
+    }
+    location.reload();
   };
   let resetting = false;
   let quitting = false;
@@ -849,8 +886,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const starterChoice = isStarterChoice(panelView, session.game.registries);
     if (starterChoice) {
       if (!starter) {
-        const ns = [...session.game.registries.newGame.keys()][0]!.split(':')[0]!;
-        starter = new StarterScene({ parent: root, registries: session.game.registries, ns, assets: source.assets, font: session.font, input }, panelView);
+        starter = new StarterScene({ parent: root, registries: session.game.registries, ns: baseNs(session.game.registries), assets: source.assets, font: session.font, input }, panelView);
         starter.resize(layout.safe);
       }
       starter.frame(panelView);
@@ -904,7 +940,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     zoom: () => ({ setting: zoom, scale: zoomScale }),
     renderScale: () => ({ setting: renderScale, pixelRatio: fieldDpr }),
     loop: loopStats,
-    hold: () => (battle.holding() ? { holding: true, ms: held, reason: battle.holdReason() } : { holding: revealing(), ms: held, reason: revealing() ? 'the field scene' : '' }),
+    hold: () => (graphicsLost ? { holding: true, ms: held, reason: 'the lost graphics' } : battle.holding() ? { holding: true, ms: held, reason: battle.holdReason() } : { holding: revealing(), ms: held, reason: revealing() ? 'the field scene' : '' }),
     speed: () => ({ fast: fastForward.fast, latched: fastForward.latched, active: fastForward.active, speed: fastForward.speed() }),
     tileAt: (x, y) => session.renderer.tileAt?.(x, y) ?? null,
     qualityFrame,
@@ -919,7 +955,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   // Anything that throws in a tick or frame stops the game: reported, and the crash screen shows it (telemetry/crash.ts).
   // A watchdog that stops the game calls `fatal` too.
-  const fatal = (e: Error) => crash(e, 'loop', opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {});
+  const fatal = (e: Error) =>
+    crash(e, 'loop', {
+      ...(opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {}),
+      ...(opts.replay ? {} : { kept: isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed() }),
+    });
   if (!opts.replay) {
     watchPerf(loopStats, () => fieldDpr);
     // Analytics: the play heartbeat and milestones (badges, Hall of Fame), checked once a second.
@@ -936,13 +976,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // tab's pause (no frames at all) is left out: counting resumes from the first tick after it.
   let held = 0;
   let heldAt: number | null = null;
+  let heldFor: 'graphics' | 'battle' | 'field' | null = null;
   document.addEventListener('visibilitychange', () => {
     heldAt = null;
     // A hidden page makes no sound and holds no wake lock (the loop stops itself: loop.ts); showing it again resumes both.
     if (document.visibilityState === 'hidden') {
       audio.suspend();
       awake.hide();
-      if (!titleActive && !quitting) void suspend.hide().catch((e: Error) => console.error(`suspend: not kept (${e.message})`));
+      if (!titleActive && !leaving) suspend.hide().catch(notKept);
     } else {
       audio.resume();
       awake.show();
@@ -950,24 +991,42 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       redraw = true;
     }
   });
-  // Leaving for good (not into the back/forward cache): close the save database's connection.
-  addEventListener('pagehide', (e) => !e.persisted && saves.close());
+  // A tab closed or reloaded while it shows: `pagehide` comes before `visibilitychange`, and the page may be gone after it,
+  // so the point is written here. Leaving for good (not into the back/forward cache), the save database is closed after it.
+  let leaving = false;
+  addEventListener('pagehide', (e) => {
+    leaving = true;
+    void (titleActive ? Promise.resolve() : suspend.hide()).catch(notKept).then(() => !e.persisted && saves.close());
+  });
+  addEventListener('pageshow', () => (leaving = false));
+  // The browser may take the field's WebGL context away (the graphics process died, a phone short of memory) and mostly gives
+  // it back, complete. Until then the game holds; past GRAPHICS_LIMIT_MS it stops with a reload.
+  let graphicsLost = false;
+  mainCanvas.addEventListener('webglcontextlost', () => (graphicsLost = true));
+  mainCanvas.addEventListener('webglcontextrestored', () => {
+    graphicsLost = false;
+    redraw = true;
+  });
   const loopTick = () => {
     // The dev packs' reload moves the state to the rebuilt game: nothing may change in between.
     if (holdForReload) return;
     watch.tick();
-    const battleHold = battle.holding();
-    if (!battleHold && !revealing()) {
+    const holding = graphicsLost ? 'graphics' : battle.holding() ? 'battle' : revealing() ? 'field' : null;
+    if (holding !== heldFor) {
+      heldFor = holding;
       held = 0;
       heldAt = null;
+    }
+    if (!holding) {
       tick();
       return;
     }
     const now = performance.now();
     held += heldAt === null ? 0 : now - heldAt;
     heldAt = now;
-    if (battleHold && held > HOLD_LIMIT_MS) throw new Error(`the battle's art did not load within ${HOLD_LIMIT_MS / 1000} s (still loading: ${battle.holdReason()})`);
-    if (!battleHold && held > REVEAL_LIMIT_MS) throw new Error(`the field's scene did not load within ${REVEAL_LIMIT_MS / 1000} s`);
+    if (holding === 'graphics' && held > GRAPHICS_LIMIT_MS) throw new GraphicsLostError(`the WebGL context was lost and not restored within ${GRAPHICS_LIMIT_MS / 1000} s`);
+    if (holding === 'battle' && held > HOLD_LIMIT_MS) throw new Error(`the battle's art did not load within ${HOLD_LIMIT_MS / 1000} s (still loading: ${battle.holdReason()})`);
+    if (holding === 'field' && held > REVEAL_LIMIT_MS) throw new Error(`the field's scene did not load within ${REVEAL_LIMIT_MS / 1000} s`);
   };
   const playHooks = { tick: loopTick, render, onError: fatal, speed: loopSpeed };
   if (!titleActive) {
@@ -1123,12 +1182,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
       return S.game.exported;
     },
-    async importSave(ask) {
-      const file = await pickFile('.json,application/json');
+    async importSave(ask, review) {
+      const file = await pickFile('.json,.sav,.dsv,application/json,application/octet-stream');
       if (!file) return '';
       if (file.size > MAX_SAVE_FILE) throw new Error(S.game.saveTooLarge);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // A cartridge's save (told by its content) is turned into one of ours, shown, and then goes the same way.
+      const cart = isCartFile(bytes) ? await readCartSave(bytes, session.game, randomSeed()) : null;
+      if (cart && !(await review(cart.facts))) return '';
       if (!(await ask(titleActive ? S.game.replaceSaved : S.game.replaceGame))) return '';
-      const text = await file.text();
+      const text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
       // Loading validates it (strictly: shape, packs, ids) before anything is kept.
       try {
         await session.load(text);
@@ -1307,6 +1370,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const saved = await suspend.pick(real);
     let save: ContinueInfo | null = null;
     let saveProblem = '';
+    let titleNote = '';
     if (saved !== undefined) {
       try {
         // Only the info panel is read here; Continue loads (and fully validates) the save.
@@ -1319,32 +1383,41 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       } catch (e) {
         saveProblem = S.game.saveUnreadable((e as Error).message);
       }
+      // A new game's suspend point over an older adventure's save: the card shows the new one, the line says where the other is.
+      if (save && real !== undefined && otherAdventure(saved, real)) {
+        const name = (JSON.parse(real) as { state: { names?: { player?: unknown } } }).state.names?.player;
+        if (typeof name === 'string') titleNote = S.title.unsavedAdventure(name);
+      }
     }
     await showTitle({
       record: titleRecord,
       scope: source.scope,
       registries: session.game.registries,
-      ns: [...session.game.registries.newGame.keys()][0]!.split(':')[0]!,
+      ns: baseNs(session.game.registries),
       assets: source.assets,
       font: session.font,
       input,
       poll: () => pollGamepads(input),
       save,
-      saveProblem,
+      saveProblem: saveProblem || titleNote,
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
-        await session.load((await suspend.pick(await saves.get(saveSlot)))!);
+        const json = (await suspend.pick(await saves.get(saveSlot)))!;
+        // One that will not load (a mod that is off) throws here and the point stays; past it the point goes first, so a
+        // load that crashes cannot come back for more.
+        loadable(saveFromJson(json));
         await suspend.loaded();
+        await session.load(json);
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
         ticks = 0;
         track('game_continue');
       },
       mysteryGiftSave: async () => {
-        const g = session.game;
-        const env = validateSave(saveFromJson((await saves.get(saveSlot))!), g.registries, g.loadOrder, g.labels);
-        return { state: env.state, write: () => saves.put(saveSlot, { ...env, savedAt: new Date().toISOString() }) };
+        const env = loadable(saveFromJson((await saves.get(saveSlot))!));
+        // The screen edits `env.state`: checked again before it replaces the save.
+        return { state: env.state, write: async () => saves.put(saveSlot, loadable({ ...env, savedAt: new Date().toISOString() })) };
       },
       today: () => session.game.clock().date,
       newGame: async (form) => {

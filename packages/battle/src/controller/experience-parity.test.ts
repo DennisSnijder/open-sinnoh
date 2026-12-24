@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calcStats } from '@opensinnoh/core';
-import { battle, configure, damageRolls, dex, f, IDLE, mon, registries, untilPrompt } from './parity-fixture.ts';
+import { battle, configure, damageRolls, dex, f, mon, registries, untilPrompt } from './parity-fixture.ts';
+import { idle } from './idle.ts';
 
 function trainerKo(language: number | undefined, ot: { otId?: number; otName?: string; otGender?: 'male' | 'female' } = {}, luckyEgg = false, gameLanguage = 2) {
   const lead = mon('PIKACHU');
@@ -138,7 +139,7 @@ describe('Platinum EXP adapter parity (battle-parity E1–E5)', () => {
     b.choose({ kind: 'move', slot: 0, target: 1 });
     const shown: number[] = [];
     for (let i = 0; i < 30000 && !(b.view().prompt && i > 50); i++) {
-      b.step(IDLE);
+      b.step(idle(b));
       const view = b.battlers[2]!.view;
       if (shown.at(-1) !== view.hp) shown.push(view.hp);
     }

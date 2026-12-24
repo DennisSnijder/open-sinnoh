@@ -34,7 +34,8 @@ function runUntil(game: ReturnType<typeof createGame>, cond: () => boolean, max 
     const p = game.battle?.view().prompt;
     if (p?.kind === 'command') game.battleChoose({ kind: 'move', slot: 0 });
     else if (p?.kind === 'learn') game.battleChoose({ kind: 'keep' });
-    game.step({ held: [], pressed: [], touch: null });
+    // A closes its level-up window.
+    game.step({ held: [], pressed: game.battle?.waitsForButton() ? ['a'] : [], touch: null });
   }
   throw new Error(`not reached in ${max} ticks; view=${JSON.stringify(game.scripts.view())}`);
 }

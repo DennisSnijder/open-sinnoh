@@ -10,7 +10,7 @@ import type { Id } from '@opensinnoh/core';
 import { loadGamePacks } from '@opensinnoh/game';
 import { pageDriver } from '../../packages/cli/src/browser.ts';
 import { romSlice } from '../rom.ts';
-import { fastForward, fastTitle, setFastSpeed } from './intro.ts';
+import { fastForward, fastTitle, setFastSpeed, walk } from './intro.ts';
 import { runReplay } from './replay.ts';
 import { romContext, resetRomDevice } from './rom-context.ts';
 import { saveSlot } from './save.ts';
@@ -143,6 +143,35 @@ test('the bag: ROM item icons, pockets, the description', async () => {
   await expect(root.locator('.mm-desc')).toContainText(/HP|KP/);
   await shot('bag');
   await closeAll();
+  expect(errors).toEqual([]);
+});
+
+test('CHECK TAG opens a Modern berry tag over the Modern bag', async () => {
+  await page.evaluate(() => window.openSinnohApp!.game.state.bag.berries!.unshift({ item: 'platinum:ITEM_CHERI_BERRY' as Id, count: 1 }));
+  await entry('bag');
+  const bag = page.locator('[data-screen="bag"]');
+  await tap(bag.locator('.os-rail [role="tab"]').nth(4));
+  await tap(bag.locator('.mm-bagrow').first());
+  await tap(bag.locator('.mm-prompt .os-item').filter({ hasText: romText('Bag_Text_CheckTag') }));
+  const tag = page.locator('[data-screen="berry-tag"]');
+  await expect(tag).toHaveClass(/mm-tag/);
+  await expect(tag.locator('.mm-name')).toContainText('01');
+  await expect(tag.locator('.mm-pic canvas')).toBeVisible();
+  await expect(tag.locator('.mm-flavors .lab')).toHaveCount(5);
+  await expect(tag.locator('[data-tap="up"]')).toHaveAttribute('aria-disabled', 'true');
+  await tap(tag.locator('[data-tap="down"]'));
+  await expect(tag.locator('.mm-name')).toContainText('07');
+  // The flavours' names stand around the graph, inside the window.
+  const out = await tag.locator('.mm-tagchart').evaluate((e) => {
+    const box = e.getBoundingClientRect();
+    return [...e.querySelectorAll('.lab')].filter((l) => { const r = l.getBoundingClientRect(); return r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom; }).map((l) => l.textContent);
+  });
+  expect(out).toEqual([]);
+  await shot('berry-tag');
+  await tap(tag.locator('[data-tap="back"]'));
+  await expect(bag).toBeVisible();
+  await closeAll();
+  await page.evaluate(() => window.openSinnohApp!.game.state.bag.berries!.shift());
   expect(errors).toEqual([]);
 });
 
@@ -290,19 +319,35 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   await page.waitForFunction(() => window.openSinnohApp!.game.state.player.zone === 'platinum:MAP_HEADER_JUBILIFE_CITY_POKECENTER_1F' && !window.openSinnohApp!.sceneLoading() && !window.openSinnohApp!.game.scripts.running(), undefined, { timeout: 60_000 });
   // The PC's own menus (the field's): SOMEONE'S PC, then MOVE POKéMON.
   const wanted = [romText('MenuEntries_Text_PC_SomeonesPC'), romText('MenuEntries_Text_PC_MovePokemon')];
-  for (let i = 0; i < 120 && !(await page.locator('[data-screen="storage"]').count()); i++) {
-    const step = await page.evaluate((wanted) => {
-      const v = window.openSinnohApp!.game.scripts.view();
-      if (v.menu) {
-        const at = v.menu.entries.findIndex((e) => wanted.includes(e));
-        return at < 0 ? 'none' : at === v.menu.cursor ? 'KeyZ' : 'ArrowDown';
-      }
-      // A at the PC until its script starts (the warp's fade-in takes the first presses).
-      return v.message?.waitingForInput || !window.openSinnohApp!.game.scripts.running() ? 'KeyZ' : 'wait';
-    }, wanted);
-    expect(step).not.toBe('none');
-    if (step !== 'wait') await page.keyboard.press(step);
-    await page.waitForTimeout(250);
+  // Out of the warp's fade-in, which takes no press; then each press waits for what the last one changed.
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  let shown = '';
+  for (;;) {
+    // What the PC shows once it has stood for 5 ticks (a menu takes no input in its first ones), and the key from there.
+    const next = await page.evaluate(
+      async ({ wanted, before }) => {
+        const app = window.openSinnohApp!;
+        const now = () => {
+          const { menu, message } = app.game.scripts.view();
+          return JSON.stringify([app.game.scripts.running(), app.game.app()?.app, menu?.entries, menu?.cursor, message?.text, message?.waitingForInput]);
+        };
+        for (let shown = now(), since = app.ticks; shown === before || app.ticks < since + 5; ) {
+          await new Promise(requestAnimationFrame);
+          if (now() === shown) continue;
+          shown = now();
+          since = app.ticks;
+        }
+        const { menu, message } = app.game.scripts.view();
+        const at = menu ? menu.entries.findIndex((e) => wanted.includes(e)) : -1;
+        const key = menu ? (at < 0 ? 'none' : at === menu.cursor ? 'KeyZ' : 'ArrowDown') : message?.waitingForInput || !app.game.scripts.running() ? 'KeyZ' : 'wait';
+        return { shown: now(), key: app.game.app()?.app === 'storage' ? 'open' : key };
+      },
+      { wanted, before: shown },
+    );
+    shown = next.shown;
+    if (next.key === 'open') break;
+    expect(next.key).not.toBe('none');
+    if (next.key !== 'wait') await page.keyboard.press(next.key);
   }
   const root = page.locator('[data-screen="storage"]');
   await expect(root).toHaveClass(/mm-pc/);
@@ -351,9 +396,7 @@ test('a battle opens the Modern bag and party; the battle itself stays the origi
     expect(async () => {
       for (const code of ['ArrowUp', 'ArrowDown']) {
         if (await page.evaluate(() => window.openSinnohApp!.game.inBattle())) break;
-        await page.keyboard.down(code);
-        await page.waitForTimeout(300);
-        await page.keyboard.up(code);
+        await walk(page, code, 72);
       }
       expect(await page.evaluate(() => window.openSinnohApp!.game.battle?.view().prompt?.kind)).toBe('command');
     }).toPass({ timeout: 180_000, intervals: [100] }),
@@ -363,6 +406,8 @@ test('a battle opens the Modern bag and party; the battle itself stays the origi
   const bag = page.locator('[data-screen="bag"]');
   await expect(bag).toHaveClass(/mm-battle/);
   await expect(bag.locator('.os-rail [role="tab"]')).toHaveCount(4);
+  // Each pocket has its own icon (HP/PP RESTORE and STATUS HEALERS are both medicine).
+  expect(new Set(await bag.locator('.os-rail [role="tab"] svg').evaluateAll((icons) => icons.map((e) => e.innerHTML))).size).toBe(4);
   await expect(bag.locator('.mm-bagrow').first()).toContainText(itemName('ITEM_POTION'));
   await shot('battle-bag');
   await tap(bag.locator('.mm-bagrow').first());

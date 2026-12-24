@@ -19,7 +19,24 @@ const PLAIN: Record<string, string> = {
   GoPokemon: 'Your turn, {var 0}!',
   WhatWillPokemonDo: 'What should {var 0} try?',
   GotAwaySafely: 'You slipped away!{clear}',
+  PlusStatIncrease: '+{var 0}',
+  StatValue: '{var 0}',
+  PokemonMaleLevel: '{var 0}\nLv. {var 1}',
+  PokemonFemaleLevel: '{var 0}\nLv. {var 1}',
+  PokemonGenderlessLevel: '{var 0}\nLv. {var 1}',
   CantEscape: 'No way out!{clear}',
+  CantEscape2: 'It is stuck here!{clear}',
+  PokemonIgnoredOrders: '{var 0} does as it likes!',
+  PokemonIgnoredOrdersWhileAsleep: '{var 0} sleeps on\nregardless!',
+  PokemonBeganToNap: '{var 0} lies down!',
+  PokemonIsLoafingAround: '{var 0} idles about!',
+  PokemonWontObey: '{var 0} says no!',
+  PokemonTurnedAway: '{var 0} looks away!',
+  PokemonPretendedNotToNotice: '{var 0} hums\nto itself!',
+  PokemonFledUsingItsAbility: '{var 0} slipped off\nthanks to {var 1}!{clear}',
+  PokemonFledUsingItsItem: '{var 0} slipped off\nwith its {var 1}!{clear}',
+  TheDistortionWorldsPokemonAppeared: 'The {var 0} of this\nstrange place rises!{clear}',
+  AWildPokemonAppearedFromTheTreeYouSlatheredWithHoney: 'A wild {var 0} drops out\nof the sticky tree!{clear}',
   TheWildPokemonFled: 'The wild {var 0} slipped away!{clear}',
   ACriticalHit: 'A lucky strike!',
   ItsSuperEffective: 'That one landed hard!',
@@ -66,6 +83,7 @@ const PLAIN: Record<string, string> = {
   GoPokemon1AndPokemon2: 'Your turn, {var 0}\nand {var 1}!',
   AWildPokemonAndPokemonAppeared: 'A wild {var 0} and\n{var 1} leap out!{clear}',
   PlayerGotMoneyForWinning: '{var 0} earned\n${var 1}!{clear}',
+  PlayerPickedUpMoney: '{var 0} gathered\n${var 1}!{clear}',
   PlayerIsOutOfUsablePokemon: '{var 0} has no one\nleft to battle!{clear}',
   PlayerPaidOutMoneyToTheWinner: '{var 0} handed over\n${var 1}.{clear}',
   PlayerDroppedMoneyInPanic: '{var 0} lost ${var 1}\nin the scramble!{clear}',
@@ -147,6 +165,7 @@ const SIDED: Record<string, string> = {
   PokemonBlewAwayTheDeepFogWithMove: '{var 0} clears the mist\nwith {var 1}!',
   PokemonFainted: '{who} is out!{clear}',
   PokemonCantEscape: '{who} is held fast!',
+  PokemonPreventsEscapeWithAbility: '{who} blocks the way\nwith {var 1}!{clear}',
   ItDoesntAffectPokemon: '{who} shrugs it off...',
   PokemonIsHurtByPoison: 'Poison stings {who}!',
   PokemonIsHurtByItsBurn: 'The burn hurts {who}!',
@@ -196,13 +215,18 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
       used.push(tid);
     });
   }
-  const stats = ['HP', 'Power', 'Guard', 'Pace', 'Spark', 'Ward', 'aim', 'dodge'].map((name, i) => {
+  const stats = ['HP', 'Power', 'Guard', 'Pace', 'Spark', 'Ward', 'aim', 'dodge', 'Top HP'].map((name, i) => {
     const tid = id(`Text_StatName_${i}`);
     texts.push({ id: tid, text: name });
     return tid;
   });
   const conditions = ['doze', 'venom', 'scorch', 'stiffness', 'frost', 'daze', 'crush'].map((name, i) => {
     const tid = id(`Text_ConditionName_${i}`);
+    texts.push({ id: tid, text: name });
+    return tid;
+  });
+  const flavors = ['far too hot', 'far too dusty', 'far too sugary', 'far too sharp', 'far too tart'].map((name, i) => {
+    const tid = id(`Text_FlavorName_${i}`);
     texts.push({ id: tid, text: name });
     return tid;
   });
@@ -219,6 +243,7 @@ export function battleTexts(id: (name: string) => Id, moves: { sourceIndex?: num
       { id: id('TEXT_BANK_MOVES_USED_IN_BATTLE'), sourceIndex: 0, messages: used },
       { id: id('TEXT_BANK_POKEMON_STAT_NAMES'), sourceIndex: 551, messages: stats },
       { id: id('TEXT_BANK_STATUS_CONDITION_NAMES'), sourceIndex: 219, messages: conditions },
+      { id: id('TEXT_BANK_FLAVOR_NAMES'), sourceIndex: 606, messages: flavors },
     ],
   };
 }
