@@ -1027,7 +1027,8 @@ export class BattleScene {
       x: (this.origin.x + (ax - c.ox) * this.scale) / this.size.dpr,
       y: (this.origin.y + (anchor.y - 16) * this.scale) / this.size.dpr,
       width: (c.w * this.scale) / this.size.dpr,
-      height: ((doublesBox || b.side === 'enemy' ? 32 : 40) * this.scale) / this.size.dpr,
+      // The art's own rows: the singles box's last four are empty.
+      height: ((doublesBox || b.side === 'enemy' ? 32 : 36) * this.scale) / this.size.dpr,
       hpDisplay: doublesBox ? b.healthbox.numbers ? 'numbers' : 'bar' : b.side === 'player' ? 'both' : 'bar',
     });
     // The sheet's own pixel (px, py) lands at DS (ax − ox + px, ay − oy + py).

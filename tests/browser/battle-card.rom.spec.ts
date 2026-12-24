@@ -345,7 +345,8 @@ test("the bag opened from the battle's window lies on it, frame on frame", async
   await expect(sheet).toBeVisible();
   const { rect, windowed } = await page.evaluate(() => window.openSinnohApp!.battleScene());
   expect(windowed).toBe(true);
-  expect(await sheet.boundingBox()).toEqual(rect);
+  // It rises into its place.
+  await expect.poll(() => sheet.boundingBox()).toEqual(rect);
   await page.setViewportSize({ width: 1280, height: 720 });
   expect(errors).toEqual([]);
 });
