@@ -12,7 +12,7 @@
  *
  * Each scene is one root kept across ticks (redrawn in place); pictures draw once loaded.
  */
-import type { AssetRef, CreditsView, HallOfFamePcView, HallOfFameRecordView, HallOfFameSprite, HallOfFameView, SceneLine } from '@opensinnoh/contracts';
+import { baseNs, type AssetRef, type CreditsView, type HallOfFamePcView, type HallOfFameRecordView, type HallOfFameSprite, type HallOfFameView, type SceneLine } from '@opensinnoh/contracts';
 import { CreditsScenery } from '@opensinnoh/render';
 import type { Id } from '@opensinnoh/core';
 import { wordmark } from '@opensinnoh/ui';
@@ -205,7 +205,7 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
     if (v.group) {
       const f = v.group.frame;
       clip(f.left, f.top, f.right + 1, f.top + 144, 'hall_of_fame/group');
-      const ns = [...d.registries.newGame.keys()][0]!.split(':')[0]!;
+      const ns = baseNs(d.registries);
       const trainer = d.registries.trainerSprites.get(`${ns}:TRAINER_CLASS_PLAYER_${v.group.player.gender === 'female' ? 'FEMALE' : 'MALE'}` as Id);
       const sheet = trainer && d.registries.ui2d.get(trainer.front);
       const img = sheet ? s.image(sheet.atlas) : null;

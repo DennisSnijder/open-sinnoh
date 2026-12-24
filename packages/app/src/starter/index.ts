@@ -85,8 +85,7 @@ const BRIEFCASE_SHEET = 'cursor';
  */
 export function isStarterChoice(view: PanelView, registries: Registries): view is ChoicePanel {
   if (view.kind !== 'choice' || !view.options.length || !view.options.every((o) => registries.species.get(o.id as Id)?.starterSlot !== undefined)) return false;
-  const ns = [...registries.newGame.keys()][0]!.split(':')[0]!;
-  return registries.ui2d.has(`${ns}:ui2d/choose_starter/${BRIEFCASE_SHEET}` as Id);
+  return registries.ui2d.has(`${baseNs(registries)}:ui2d/choose_starter/${BRIEFCASE_SHEET}` as Id);
 }
 
 export interface StarterDeps {

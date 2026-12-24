@@ -7,7 +7,7 @@
 import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
-import { openOptionsData, saveGame } from './save.ts';
+import { openOptionsData, saveGame, sheetIn } from './save.ts';
 import { fastOpening } from './intro.ts';
 
 const SHOTS = process.env.OPENSINNOH_ADDON_SHOTS ?? 'test-artifacts/mod-addon';
@@ -46,6 +46,7 @@ test('a mod that needs the HGSS asset pack installs, is muted with how to add it
   // Its sheet only removes it.
   await row.locator('.options-value').click();
   await expect(sheet(page).locator('.options-sheet-action')).toHaveText(['REMOVE']);
+  await sheetIn(page);
   await sheet(page).locator('[data-tap="settings:choose:0"]').click();
   await page.locator('[data-tap="settings:answer:yes"]').click();
   await expect(data(page).locator('.options-desc.is-status')).toContainText('Removed Lantern folk.');

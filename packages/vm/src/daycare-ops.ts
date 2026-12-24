@@ -31,7 +31,7 @@ export function daycareHandlers(r: Runner): Record<string, Handler> {
   };
   /** Decomp StringTemplate_SetNickname: the nickname, an egg's name, or the species name. */
   const nickname = (m: Pokemon) => {
-    if (m.isEgg) return plainMarkup(r.registries.species.get(`${m.species.slice(0, m.species.indexOf(':'))}:SPECIES_EGG` as Id)!.name);
+    if (m.isEgg) return plainMarkup(r.registries.species.get(`${nsOf(m.species)}:SPECIES_EGG` as Id)!.name);
     return plainMarkup(m.nickname ?? r.registries.species.get(m.species)!.name);
   };
   const daycareMon = (slot: number): Pokemon => {

@@ -55,8 +55,6 @@ const STACK_SLOTS = 20;
 const MANAGER_VARS = 8;
 /** Commands per context per frame before we call it a loop. */
 const MAX_COMMANDS = 100_000;
-/** Decomp NO_NEW_ENTRY_POINT (ChangeSceneWithinScript). */
-export const NO_NEW_ENTRY_POINT = 0xffff;
 /** Decomp FRONTIER_SCENE_FACTORY_CORRIDOR, _FACTORY_BATTLE_ROOM, _HALL_BATTLE_ROOM: the scenes whose setup runs here. */
 const SCENE = { factoryCorridor: 3, factoryBattleRoom: 4, hallBattleRoom: 10, castleBattleRoom: 12, arcadeCorridor: 15, arcadeBattleRoom: 16 } as const;
 

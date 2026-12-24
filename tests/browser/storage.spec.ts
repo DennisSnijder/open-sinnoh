@@ -51,7 +51,10 @@ test('the import refuses to start with too little free space, and says how much 
 test('with enough free space the same file is checked as a ROM', async ({ page }) => {
   await stubEstimate(page, 100 * MB, 4000 * MB);
   await page.goto('/');
+  // The import's own worker reads the file and is ended with its answer: on a busy machine that took longer than an `expect` waits.
+  const answered = page.waitForEvent('worker').then((w) => w.waitForEvent('close'));
   await page.locator('#rom-input').setInputFiles(notAROM);
+  await answered;
   await expect(page.locator('#picker-error')).toContainText('not supported');
   await expect(page.locator('#picker-error')).not.toContainText('Not enough storage');
 });

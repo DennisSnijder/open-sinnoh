@@ -6,7 +6,7 @@
  * Twinleaf upstairs room (`continueAtStart`). Our Hall of Fame is part of the one save, so the main save and
  * the history are written together (the DS writes them as two blocks).
  */
-import { addHallOfFameEntry, dexOf, newGameRecord, type GameState, type Registries } from '@opensinnoh/contracts';
+import { addHallOfFameEntry, baseNs, dexOf, newGameRecord, type GameState, type Registries } from '@opensinnoh/contracts';
 import { heal, type ClockTime, type Id } from '@opensinnoh/core';
 import { addToGameRecord } from '@opensinnoh/services';
 
@@ -25,9 +25,8 @@ export const SAVE_TICKS = 36;
 const SAVE_AT = 9;
 const SAVE_SE_AT = 10;
 
-const nsOf = (registries: Registries) => newGameRecord(registries).id.slice(0, newGameRecord(registries).id.indexOf(':'));
 const flagId = (registries: Registries, name: string) => {
-  const id = `${nsOf(registries)}:${name}` as Id;
+  const id = `${baseNs(registries)}:${name}` as Id;
   if (!registries.flags.has(id)) throw new Error(`clear_game: the pack has no ${id}`);
   return id;
 };
@@ -53,7 +52,7 @@ export function startClearGame(registries: Registries, state: GameState, clock: 
   for (const mon of state.party) if (!mon.isEgg && !mon.ribbons.includes(RIBBON_SINNOH_CHAMP)) mon.ribbons = [...mon.ribbons, RIBBON_SINNOH_CHAMP].sort((a, b) => a - b);
   const start = newGameRecord(registries);
   state.specialLocation = { zone: start.zone, warp: -1, x: start.x, z: start.z, facing: start.facing };
-  const town = `${nsOf(registries)}:${FIRST_RESPAWN.zone}` as Id;
+  const town = `${baseNs(registries)}:${FIRST_RESPAWN.zone}` as Id;
   if (!registries.zones.has(town)) throw new Error(`clear_game: the pack has no ${town}`);
   state.escapeLocation = { zone: town, x: FIRST_RESPAWN.x, z: FIRST_RESPAWN.z, facing: FIRST_RESPAWN.facing };
   setFlag(registries, state, 'FLAG_COMMUNICATION_CLUB_ACCESSIBLE', true);
@@ -74,7 +73,7 @@ export function clearGameSave(registries: Registries, state: GameState, clock: C
  * `turn_on_pokedex_form_detection`. A pack without the var (the fixture) has no gate.
  */
 export function formDetectionOfOldSave(registries: Registries, state: GameState): void {
-  const id = `${nsOf(registries)}:VAR_ROUTE_218_GATE_TO_CANALAVE_CITY_STATE` as Id;
+  const id = `${baseNs(registries)}:VAR_ROUTE_218_GATE_TO_CANALAVE_CITY_STATE` as Id;
   const def = registries.vars.get(id);
   if (!def || state.pokedex.formDetection) return;
   if ((state.vars[id] ?? def.initial) >= 1) state.pokedex.formDetection = true;
@@ -86,7 +85,7 @@ export function formDetectionOfOldSave(registries: Registries, state: GameState)
  */
 export function continueAtStart(registries: Registries, state: GameState): boolean {
   // A pack without the flag (the fixture) has no clear, so no save carries it.
-  if (!registries.flags.has(`${nsOf(registries)}:FLAG_COMMUNICATION_CLUB_ACCESSIBLE` as Id)) return false;
+  if (!registries.flags.has(`${baseNs(registries)}:FLAG_COMMUNICATION_CLUB_ACCESSIBLE` as Id)) return false;
   if (!flag(registries, state, 'FLAG_COMMUNICATION_CLUB_ACCESSIBLE')) return false;
   const loc = state.specialLocation;
   if (!loc || loc.warp !== -1) throw new Error(`continue: the Communication Club flag is set without a special x/z location (${JSON.stringify(loc)})`);
