@@ -149,9 +149,11 @@ export const DE: Strings = {
     updatedText: (kept) =>
       `Ein Teil des Spiels konnte nicht geladen werden: Während diese Seite offen war, ist eine neue Version erschienen, oder die Verbindung ist abgebrochen. ${kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht dort weiter.' : 'Lade neu, um weiterzuspielen; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
     incompleteTitle: 'Deine importierten Spieldaten sind unvollständig.',
-    incompleteText: 'Importiere dein ROM noch einmal, um sie zu reparieren. Deine Spielstände bleiben erhalten; Fortschritt seit dem letzten Sichern geht vielleicht verloren.',
+    incompleteText: (kept) => `Importiere dein ROM noch einmal, um sie zu reparieren. ${kept ? 'Deine Spielstände und deine Stelle bleiben erhalten.' : 'Deine Spielstände bleiben erhalten; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
     stoppedTitle: 'Das Spiel wurde wegen eines Fehlers angehalten.',
-    stoppedText: 'Fortschritt seit dem letzten Sichern geht vielleicht verloren.',
+    stoppedText: (kept) => (kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht höchstens etwa eine Minute davor weiter.' : 'Fortschritt seit dem letzten Sichern geht vielleicht verloren.'),
+    graphicsText: (kept) =>
+      `Der Browser hat die Grafik des Spiels verloren und nicht wiederhergestellt. ${kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht dort weiter.' : 'Lade neu, um weiterzuspielen; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
     reportSent: 'Ein anonymer Fehlerbericht geht an den Entwickler. Wenn du eigene Worte ergänzen möchtest, kopiere die Details.',
     copyToTell: 'Kopiere die Details, um dem Entwickler zu schreiben, was passiert ist.',
     showDetails: 'Details anzeigen',

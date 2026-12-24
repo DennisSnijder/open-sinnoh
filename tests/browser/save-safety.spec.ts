@@ -6,7 +6,11 @@
  * - a reset (the credits', the Battle Tower's REST) whose save the browser refuses waits in a dialog and tries again;
  *   over another adventure's save it goes to the suspend slot;
  * - the battle engine's chunk that did not load at the start loads at the battle; still gone there, the reload screen
- *   keeps the player's place.
+ *   keeps the player's place;
+ * - a visible tab closed, reloaded or sent elsewhere keeps the suspend point;
+ * - a crash keeps the place, and a place that crashes again goes: CONTINUE is the save;
+ * - a file missing from the import, however the renderer wraps it, leads to the import again;
+ * - a lost WebGL context holds the game until it is back, and past five seconds asks for a reload.
  */
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +19,7 @@ import { createPokemon, type Id } from '@opensinnoh/core';
 import { dexOf, pokeBallOf } from '@opensinnoh/contracts';
 import { loadGamePacks } from '@opensinnoh/game';
 import { readPack } from '../../packages/game/test/packs.ts';
+import { mainCanvasStats } from '../../packages/cli/src/browser.ts';
 import { fastOpening, fastTitle, skipSetup } from './intro.ts';
 import { saveGame } from './save.ts';
 
@@ -275,4 +280,106 @@ test("the battle engine still missing at the battle: the reload screen keeps the
   await expect(screen).toContainText('Your place is kept: reload, and CONTINUE goes on from there.');
   await page.screenshot({ path: `test-artifacts/save-safety/reload-${info.project.name}.png` });
   expect(seedOf(await slot(page, 'suspend'))).toBe(seed);
+});
+
+/** The game's own SAVE, then some ticks more: what the suspend point must hold and the save does not. */
+async function playPastSave(page: Page): Promise<number> {
+  await saveGame(page);
+  await expect(page.locator('[data-screen]')).toHaveCount(0);
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  const saved = ticksOf(await slot(page, 'main'))!;
+  await page.waitForFunction((t) => window.openSinnohApp!.game.state.tick > t + 60 && window.openSinnohApp!.game.canSave(), saved);
+  return saved;
+}
+
+for (const [how, leave] of [
+  ['closed', (page: Page) => page.close({ runBeforeUnload: true })],
+  ['reloaded', (page: Page) => page.evaluate(() => location.reload())],
+  ['sent to another page', (page: Page) => page.evaluate(() => location.assign('/robots.txt'))],
+] as const)
+  test(`a visible tab ${how} keeps the player's place`, async ({ page, context }, info) => {
+    test.skip(info.project.name === 'phone', 'leaving a page does not depend on the viewport');
+    test.setTimeout(120_000);
+    // A second tab of the site, without the game, to read the slots from.
+    const other = await context.newPage();
+    await other.goto('/robots.txt');
+    await page.bringToFront();
+    await toField(page);
+    const saved = await playPastSave(page);
+    expect(await slot(other, 'suspend')).toBeNull();
+    await leave(page);
+    await expect.poll(() => slot(other, 'suspend').then(ticksOf), { timeout: 10_000 }).toBeGreaterThan(saved + 30);
+  });
+
+const throwInTick = (page: Page) =>
+  page.evaluate(() => {
+    window.openSinnohApp!.game.step = () => {
+      throw new Error('test crash');
+    };
+  });
+
+test('a crash keeps the place once; a place that crashes again goes, and CONTINUE is the save', async ({ page }) => {
+  test.setTimeout(180_000);
+  const crash = page.getByRole('alertdialog', { name: 'Something went wrong' });
+  await toField(page);
+  const saved = await playPastSave(page);
+  // The last idle moment is kept every three seconds.
+  await page.waitForFunction((t) => window.openSinnohApp!.game.state.tick > t + 180, saved);
+  await throwInTick(page);
+  await expect(crash).toContainText('Your place is kept');
+  const kept = ticksOf(await slot(page, 'suspend'))!;
+  expect(kept).toBeGreaterThan(saved);
+  // Leaving the crash screen is a page going away too: the crashed game does not write again.
+  const cont = async () => {
+    await page.goto('/?packs=fixture&title&continue');
+    await page.waitForFunction(() => (window.openSinnohApp?.ticks ?? 0) > 5 && !document.querySelector('.at-title'), undefined, { timeout: 30_000 });
+    return page.evaluate(() => window.openSinnohApp!.game.state.tick);
+  };
+  expect(await cont()).toBeGreaterThanOrEqual(kept);
+  await throwInTick(page);
+  await expect(crash).toContainText('Progress since your last save may be lost');
+  await expect.poll(() => slot(page, 'suspend')).toBeNull();
+  const again = await cont();
+  expect(again).toBeGreaterThanOrEqual(saved);
+  expect(again).toBeLessThan(kept);
+});
+
+test('a file missing from the import, wrapped by the renderer, says the import is incomplete', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the crash screen itself is in telemetry.spec.ts');
+  await toField(page);
+  await page.evaluate(async () => {
+    const { ImportIncompleteError } = (await new Function('u', 'return import(u)')('/__test/store.js')) as typeof import('../../packages/app/src/store.ts');
+    window.openSinnohApp!.game.step = () => {
+      throw new Error('render: chunk 1,2 failed to load: gone', { cause: new ImportIncompleteError('missing a.gltf') });
+    };
+  });
+  await expect(page.locator('.crash')).toContainText('Your imported game data is incomplete.');
+});
+
+test('a lost WebGL context holds the game; restored it goes on, not restored it asks for a reload', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await toField(page);
+  const context = (what: 'loseContext' | 'restoreContext') =>
+    page.evaluate((what) => {
+      const w = window as { lost?: WEBGL_lose_context };
+      w.lost ??= (document.getElementById('main-canvas') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+      w.lost[what]();
+    }, what);
+  const tick = () => page.evaluate(() => window.openSinnohApp!.game.state.tick);
+  const { colours } = await mainCanvasStats(page);
+  await context('loseContext');
+  await page.waitForFunction(() => window.openSinnohApp!.hold().reason === 'the lost graphics');
+  const at = await tick();
+  await page.waitForTimeout(500);
+  expect(await tick()).toBe(at);
+  await context('restoreContext');
+  await page.waitForFunction((t) => window.openSinnohApp!.game.state.tick > t + 10, at);
+  // The picture is whole again.
+  await expect.poll(async () => (await mainCanvasStats(page)).colours).toBeGreaterThan(colours / 2);
+
+  await context('loseContext');
+  const screen = page.getByRole('alertdialog', { name: 'OpenSinnoh needs a reload' });
+  await expect(screen).toContainText("The browser lost the game's graphics and did not bring them back. Your place is kept", { timeout: 20_000 });
+  await page.screenshot({ path: `test-artifacts/save-safety/graphics-${info.project.name}.png` });
+  expect(await slot(page, 'suspend')).not.toBeNull();
 });

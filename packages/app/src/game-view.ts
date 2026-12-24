@@ -46,7 +46,7 @@ import { createSuspend, otherAdventure, SUSPEND_SLOT, suspendOn } from './suspen
 import { showTitle, type ContinueInfo } from './title/index.ts';
 import { isStarterChoice, StarterScene } from './starter/index.ts';
 import { createWebAudio, type WebAudio } from './audio.ts';
-import { crash } from './telemetry/crash.ts';
+import { crash, GraphicsLostError } from './telemetry/crash.ts';
 import { watchGame } from './telemetry/game.ts';
 import { watchPerf } from './telemetry/perf.ts';
 import { playWatcher, track } from './telemetry/analytics.ts';
@@ -91,6 +91,8 @@ const SAVES_DB = 'lantern-nds-saves'; // pre-rename name, kept: players' stored 
 const MAX_SAVE_FILE = 2 * 1024 * 1024;
 /** The longest the loop holds the game for the battle's art before it stops with an error. */
 const HOLD_LIMIT_MS = 5000;
+/** How long the game waits for a lost WebGL context to come back (a browser that restores it does so in a second or two). */
+const GRAPHICS_LIMIT_MS = 5000;
 /**
  * The longest the loop holds the game on a map load's black for the scene in view before it stops with an error (well
  * past a slow phone's cold start, or a machine busy with parallel browser tests).
@@ -244,7 +246,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
   /** The save as CONTINUE would load it (`checkSave`, migrated); throws when it would not load. */
   const loadable = (save: unknown) => validateSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
-  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point) });
+  const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point) });
+  /** A point that was not written: a full device is the browser's; one that would not load is ours. */
+  const notKept = (e: Error) => {
+    console.error(`suspend: not kept (${e.message})`);
+    if (e instanceof SaveError) captureError(e, 'suspend');
+  };
   /**
    * Writes the game's save. Only the player's word (`asked`: SAVE, a script's save question) replaces another adventure's
    * save: the credits' save of a game that was never saved goes to the suspend slot beside it, where CONTINUE finds it.
@@ -553,7 +560,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const steps = world.steps();
     session.tick(lastInput);
     fieldStill = session.game.world === world && world.steps() === steps;
-    if (!opts.replay) suspend.tick();
+    if (!opts.replay) suspend.tick()?.catch(notKept);
     if (import.meta.env.DEV && recorder) recorder.observe(session.game);
     ticks++;
     // After the clear's credits the DS resets to the title (decomp OS_ResetSystem): once the clear's save is
@@ -932,7 +939,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     zoom: () => ({ setting: zoom, scale: zoomScale }),
     renderScale: () => ({ setting: renderScale, pixelRatio: fieldDpr }),
     loop: loopStats,
-    hold: () => (battle.holding() ? { holding: true, ms: held, reason: battle.holdReason() } : { holding: revealing(), ms: held, reason: revealing() ? 'the field scene' : '' }),
+    hold: () => (graphicsLost ? { holding: true, ms: held, reason: 'the lost graphics' } : battle.holding() ? { holding: true, ms: held, reason: battle.holdReason() } : { holding: revealing(), ms: held, reason: revealing() ? 'the field scene' : '' }),
     speed: () => ({ fast: fastForward.fast, latched: fastForward.latched, active: fastForward.active, speed: fastForward.speed() }),
     tileAt: (x, y) => session.renderer.tileAt?.(x, y) ?? null,
     qualityFrame,
@@ -950,7 +957,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const fatal = (e: Error) =>
     crash(e, 'loop', {
       ...(opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {}),
-      ...(isChunkError(e) && !opts.replay ? { kept: suspend.keep() } : {}),
+      ...(opts.replay ? {} : { kept: isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed() }),
     });
   if (!opts.replay) {
     watchPerf(loopStats, () => fieldDpr);
@@ -968,17 +975,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // tab's pause (no frames at all) is left out: counting resumes from the first tick after it.
   let held = 0;
   let heldAt: number | null = null;
+  let heldFor: 'graphics' | 'battle' | 'field' | null = null;
   document.addEventListener('visibilitychange', () => {
     heldAt = null;
     // A hidden page makes no sound and holds no wake lock (the loop stops itself: loop.ts); showing it again resumes both.
     if (document.visibilityState === 'hidden') {
       audio.suspend();
       awake.hide();
-      if (!titleActive && !quitting && !resetKept)
-        void suspend.hide().catch((e: Error) => {
-          console.error(`suspend: not kept (${e.message})`);
-          if (e instanceof SaveError) captureError(e, 'suspend');
-        });
+      if (!titleActive && !leaving) suspend.hide().catch(notKept);
     } else {
       audio.resume();
       awake.show();
@@ -986,24 +990,42 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       redraw = true;
     }
   });
-  // Leaving for good (not into the back/forward cache): close the save database's connection.
-  addEventListener('pagehide', (e) => !e.persisted && saves.close());
+  // A tab closed or reloaded while it shows: `pagehide` comes before `visibilitychange`, and the page may be gone after it,
+  // so the point is written here. Leaving for good (not into the back/forward cache), the save database is closed after it.
+  let leaving = false;
+  addEventListener('pagehide', (e) => {
+    leaving = true;
+    void (titleActive ? Promise.resolve() : suspend.hide()).catch(notKept).then(() => !e.persisted && saves.close());
+  });
+  addEventListener('pageshow', () => (leaving = false));
+  // The browser may take the field's WebGL context away (the graphics process died, a phone short of memory) and mostly gives
+  // it back, complete. Until then the game holds; past GRAPHICS_LIMIT_MS it stops with a reload.
+  let graphicsLost = false;
+  mainCanvas.addEventListener('webglcontextlost', () => (graphicsLost = true));
+  mainCanvas.addEventListener('webglcontextrestored', () => {
+    graphicsLost = false;
+    redraw = true;
+  });
   const loopTick = () => {
     // The dev packs' reload moves the state to the rebuilt game: nothing may change in between.
     if (holdForReload) return;
     watch.tick();
-    const battleHold = battle.holding();
-    if (!battleHold && !revealing()) {
+    const holding = graphicsLost ? 'graphics' : battle.holding() ? 'battle' : revealing() ? 'field' : null;
+    if (holding !== heldFor) {
+      heldFor = holding;
       held = 0;
       heldAt = null;
+    }
+    if (!holding) {
       tick();
       return;
     }
     const now = performance.now();
     held += heldAt === null ? 0 : now - heldAt;
     heldAt = now;
-    if (battleHold && held > HOLD_LIMIT_MS) throw new Error(`the battle's art did not load within ${HOLD_LIMIT_MS / 1000} s (still loading: ${battle.holdReason()})`);
-    if (!battleHold && held > REVEAL_LIMIT_MS) throw new Error(`the field's scene did not load within ${REVEAL_LIMIT_MS / 1000} s`);
+    if (holding === 'graphics' && held > GRAPHICS_LIMIT_MS) throw new GraphicsLostError(`the WebGL context was lost and not restored within ${GRAPHICS_LIMIT_MS / 1000} s`);
+    if (holding === 'battle' && held > HOLD_LIMIT_MS) throw new Error(`the battle's art did not load within ${HOLD_LIMIT_MS / 1000} s (still loading: ${battle.holdReason()})`);
+    if (holding === 'field' && held > REVEAL_LIMIT_MS) throw new Error(`the field's scene did not load within ${REVEAL_LIMIT_MS / 1000} s`);
   };
   const playHooks = { tick: loopTick, render, onError: fatal, speed: loopSpeed };
   if (!titleActive) {
@@ -1376,8 +1398,12 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
-        await session.load((await suspend.pick(await saves.get(saveSlot)))!);
+        const json = (await suspend.pick(await saves.get(saveSlot)))!;
+        // One that will not load (a mod that is off) throws here and the point stays; past it the point goes first, so a
+        // load that crashes cannot come back for more.
+        loadable(saveFromJson(json));
         await suspend.loaded();
+        await session.load(json);
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
         ticks = 0;

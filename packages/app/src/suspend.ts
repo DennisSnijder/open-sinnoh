@@ -1,18 +1,44 @@
 /**
  * The suspend point (OpenSinnoh, a Switch-style suspend; docs/decisions.md): phones kill hidden tabs, so when
- * the page hides the game is kept in its own save slot, next to the real save the in-game SAVE writes. The next
- * CONTINUE loads it when it is newer than the save (more play ticks; a new game's beside an older adventure's save: the
- * one written last), and every load clears it, so it is never a second save to go back to. It is the game's state at the hide when the field can be saved then (idle, no menu,
- * no battle), else the last idle moment, which is checked every IDLE_EVERY ticks. Changeable in Options (DATA):
- * `lantern-nds:suspend`, on by default. Never in replays.
+ * the page hides or goes away the game is kept in its own save slot, next to the real save the in-game SAVE writes, and
+ * about once a minute while it is played (a killed tab says nothing). The next CONTINUE loads it when it is newer than
+ * the save (more play ticks; a new game's beside an older adventure's save: the one written last), and every load clears
+ * it, so it is never a second save to go back to. It is the game's state at the hide when the field can be saved then
+ * (idle, no menu, no battle), else the last idle moment, which is checked every IDLE_EVERY ticks. Changeable in Options
+ * (DATA): `lantern-nds:suspend`, on by default. Never in replays.
+ *
+ * A crash keeps the place too, but a place that crashes again must not come between the player and the save. So a crash
+ * never replaces a point this run already wrote (it is up to a minute old, a moment the game got past), and when the
+ * game crashes a second time before it was played for a minute, the point goes: CONTINUE is the save again.
  */
 import type { SaveEnvelope } from '@opensinnoh/contracts';
-import type { Game } from '@opensinnoh/game';
+import { NewerSaveError, PackMismatchError, saveFromJson, type Game } from '@opensinnoh/game';
 
 export const SUSPEND_SLOT = 'suspend';
 const KEY = 'lantern-nds:suspend'; // pre-rename name, kept: players' stored data uses it
 /** How often (ticks) the last idle moment is kept: about every three seconds. */
 const IDLE_EVERY = 90;
+/** Ticks between two points written while playing, and how long a game must run after a crash to count as sound: a minute. */
+const MINUTE = 1800;
+/** Set by a crash, cleared once the game has run for a MINUTE. */
+const CRASHED_KEY = 'lantern-nds:suspend-crashed';
+
+function crashedBefore(): boolean {
+  try {
+    return localStorage.getItem(CRASHED_KEY) !== null;
+  } catch {
+    return false; // no storage: there is no point either
+  }
+}
+
+function setCrashed(crashed: boolean): void {
+  try {
+    if (crashed) localStorage.setItem(CRASHED_KEY, '1');
+    else localStorage.removeItem(CRASHED_KEY);
+  } catch (e) {
+    console.error(`suspend: the crash is not remembered (${(e as Error).message})`);
+  }
+}
 
 /** Whether the suspend point is on (device data: anything unreadable counts as on, the default). */
 export function suspendOn(): boolean {
@@ -40,43 +66,91 @@ export interface SuspendStore {
 }
 
 /** `slot`: this game's suspend slot (`SUSPEND_SLOT`, scoped to the game: game-scope.ts). */
-export function createSuspend(deps: { game: () => Game; store: SuspendStore; on(): boolean; slot: string; /** Throws when a point would not load again (`checkSave`): it is not written. */ check(point: SaveEnvelope): void }) {
+export function createSuspend(deps: { game: () => Game; store: SuspendStore; on(): boolean; slot: string; /** Throws when a point would not load (`checkSave`): it is not written, nor picked. */ check(point: unknown): void }) {
   /** The last idle moment (an envelope), or null. */
   let idle: SaveEnvelope | null = null;
   let since = IDLE_EVERY;
-  /** Writes the point: now when the field can be saved, else the last idle moment; false when there is neither. */
-  const keep = async (): Promise<boolean> => {
-    const game = deps.game();
-    const point = game.canSave() ? game.save() : idle;
-    if (!point) return false;
+  /** Ticks since the game was loaded or started, and at the last point written while playing. */
+  let played = 0;
+  let wroteAt = 0;
+  /** This run's point is in the slot. */
+  let written = false;
+  /** The game crashed: its state is not to be kept any more. */
+  let over = false;
+  const write = async (point: SaveEnvelope): Promise<void> => {
     deps.check(point);
     await deps.store.put(deps.slot, point);
-    return true;
+    written = true;
   };
+  /** The game now when the field can be saved, else the last idle moment, or null. */
+  const moment = (): SaveEnvelope | null => (deps.game().canSave() ? deps.game().save() : idle);
   return {
-    /** Once a field tick, after it: keeps the last idle moment fresh. */
-    tick(): void {
-      if (++since < IDLE_EVERY || !deps.game().canSave()) return;
+    /** Once a field tick, after it: keeps the last idle moment fresh. Resolves once a due point is written (most ticks: null). */
+    tick(): Promise<void> | null {
+      played++;
+      if (++since < IDLE_EVERY || !deps.game().canSave()) return null;
       since = 0;
       idle = deps.game().save();
+      if (played - wroteAt < MINUTE) return null;
+      wroteAt = played;
+      setCrashed(false);
+      return deps.on() ? write(idle) : null;
     },
-    /** The page hides: the suspend point is written, when it is on in Options. */
+    /** The page hides or goes away: the suspend point is written, when it is on in Options. */
     async hide(): Promise<void> {
-      if (deps.on()) await keep();
+      const point = deps.on() && !over ? moment() : null;
+      if (point) await write(point);
     },
-    /** The player must reload to go on (a stale build): the point is written whatever Options say. False: there was no moment to keep. */
-    keep,
+    /**
+     * The game is sound but the player must reload to go on (a stale build, lost graphics): the point is written whatever
+     * Options say. False: there was no moment to keep.
+     */
+    async keep(): Promise<boolean> {
+      over = true;
+      const point = moment();
+      if (point) await write(point);
+      return point !== null;
+    },
+    /** The game crashed. True when CONTINUE goes on from a kept place (see above), false when from the save. */
+    async crashed(): Promise<boolean> {
+      over = true;
+      if (!deps.on()) return false;
+      const again = crashedBefore() && played < MINUTE;
+      setCrashed(true);
+      if (again) {
+        await deps.store.remove(deps.slot);
+        return false;
+      }
+      if (written) return true;
+      if (!idle) return false;
+      await write(idle);
+      return true;
+    },
     /** A game was loaded or started: the old moment is gone, and the stored point is cleared. */
     loaded(): Promise<void> {
       idle = null;
       since = IDLE_EVERY;
+      played = wroteAt = 0;
+      written = false;
       return deps.store.remove(deps.slot);
     },
-    /** What CONTINUE loads: the suspend point's JSON when it is newer than the save (`pointWins`), else the save's; undefined when there is neither. */
+    /**
+     * What CONTINUE loads: the suspend point's JSON when it is newer than the save (`pointWins`), else the save's;
+     * undefined when there is neither. A damaged point never hides the save; one the player can still use (a mod to turn
+     * on, a newer version) stays picked, and its load says so.
+     */
     async pick(save: string | undefined): Promise<string | undefined> {
       const point = await deps.store.get(deps.slot);
       if (point === undefined || save === undefined) return point ?? save;
-      return pointWins(point, save) ? point : save;
+      if (!pointWins(point, save)) return save;
+      try {
+        deps.check(saveFromJson(point));
+      } catch (e) {
+        if (e instanceof PackMismatchError || e instanceof NewerSaveError) return point;
+        console.error(`suspend: the point is damaged, CONTINUE is the save (${(e as Error).message})`);
+        return save;
+      }
+      return point;
     },
   };
 }

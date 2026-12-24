@@ -157,9 +157,12 @@ export const EN = {
     updatedText: (kept: boolean) =>
       `A part of the game could not be loaded: a new version came out while this page was open, or the connection dropped. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
     incompleteTitle: 'Your imported game data is incomplete.',
-    incompleteText: 'Import your ROM again to repair it. Your saves are kept; progress since your last save may be lost.',
+    incompleteText: (kept: boolean) => `Import your ROM again to repair it. ${kept ? 'Your saves and your place are kept.' : 'Your saves are kept; progress since your last save may be lost.'}`,
     stoppedTitle: 'The game stopped because of an error.',
-    stoppedText: 'Progress since your last save may be lost.',
+    stoppedText: (kept: boolean): string => (kept ? 'Your place is kept: reload, and CONTINUE goes on from about a minute before it, or less.' : 'Progress since your last save may be lost.'),
+    /** The browser took the WebGL context away for good (the graphics driver or process went). */
+    graphicsText: (kept: boolean) =>
+      `The browser lost the game's graphics and did not bring them back. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
     reportSent: 'An anonymous error report goes to the developer. To add your own words, copy the details.',
     copyToTell: 'Copy the details to tell the developer what happened.',
     showDetails: 'Show details',

@@ -75,6 +75,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   tried again at the next battle. That works in Chromium only: WebKit remembers a failed import until the page goes, so
   there (and after a deploy, whose old files are gone) the screen asks for a reload, with the last idle moment written
   to the suspend slot whatever the suspend option says.
+- **A lost WebGL context holds the game** until the browser gives it back (the field comes back whole); after five
+  seconds on screen without it the reload screen asks, with the place kept the same way.
 
 ## Contracts and versioning
 
@@ -322,6 +324,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the other is kept (EXIT without saving goes back to it). Only the player's word (the SAVE question) replaces it: the
   DS refuses to save over another adventure; we ask. The credits' save of a game never saved goes to the suspend slot
   too, where the DS does not write it at all.
+- **The suspend point is written when the page hides or goes away, about once a minute, and at a crash.** A visible tab
+  that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
+  its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
+  stand between the player and the save: it never replaces the last minute's point with the moment just before the
+  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save.
+- **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
+  call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
   "Try again" when the browser does not write it: a reload would lose it.
 - **Storage:** imports in IndexedDB `lantern-nds`, saves in `lantern-nds-saves`, device settings in
