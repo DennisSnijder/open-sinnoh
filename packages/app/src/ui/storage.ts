@@ -8,7 +8,7 @@
  */
 import type { BoxMonView, StorageCompare, StorageView } from '@opensinnoh/contracts';
 import type { Palette } from './pixel-font.ts';
-import { ICON_ANIM } from './art.ts';
+import { ICON_ANIM, markCell, marksLabel } from './art.ts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { at, atTiles, board, boardContext, DS_HEIGHT, DS_WIDTH, dsPair } from './board.ts';
 import { el } from './core.ts';
@@ -38,9 +38,6 @@ const BUTTONS = { x: 183, y: 176 };
 const PREVIEW = { front: [44, 84], species: [2, 8], name: [2, 128], gender: [70, 128], level: [2, 144], info: [8, 168], marks: [32, 152] } as const;
 /** box/cursor animations (ov19_021D8C1C): open hand, grabbing hand, shadow, the header arrows (selected: + 2). */
 const CURSOR = { open: 0, grab: 2, shadow: 5, arrows: [6, 7], selected: 2 };
-/** The box marks' names (chrome, for assistive technology), in bit order. */
-const MARK_NAMES = ['circle', 'triangle', 'square', 'heart', 'star', 'diamond'];
-const markCell = (markings: number, i: number) => ((markings >> i) & 1 ? i : 6 + i);
 
 function boxMon(d: DrawContext, m: BoxMonView): HTMLElement {
   const icon = d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg);
@@ -161,10 +158,10 @@ function preview(d: DrawContext, v: StorageView): HTMLElement[] {
   if (p.gender !== 'none') out.push(text(p.gender === 'male' ? '♂' : '♀', PREVIEW.gender, 'box-preview-gender', p.gender));
   if (p.level) out.push(text(p.level, PREVIEW.level, 'box-preview-level'));
   if (p.fields.length) out.push(previewStrip(d, p));
-  const marks = d.art.cells('box/preview_marks', MARK_NAMES.map((_, i) => markCell(p.markings, i)), d.unit);
+  const marks = d.art.cells('box/preview_marks', S.modern.marks.map((_, i) => markCell(p.markings, i)), d.unit);
   if (marks) {
     const row = at(el('div', 'box-marks', marks), PREVIEW.marks[0], PREVIEW.marks[1], 48, 8);
-    row.setAttribute('aria-label', MARK_NAMES.filter((_, i) => (p.markings >> i) & 1).join(', ') || S.aria.noMarks);
+    row.setAttribute('aria-label', marksLabel(p.markings));
     out.push(row);
   }
   return out;
@@ -233,7 +230,7 @@ function overlays(d: DrawContext, v: StorageView): HTMLElement[] {
     // BoxMenu_FillMarkingsMenu: the six marks (8 × 8 at x 44 of the window), then CONFIRM and CANCEL.
     const m = v.marking;
     const list = el('div', 'app-menu-list');
-    MARK_NAMES.forEach((name, i) => {
+    S.modern.marks.forEach((name, i) => {
       const canvas = d.art.cells('box/markings', [markCell(m.markings, i)], d.unit);
       const row = stop(d, `mark:${i}`, [...(canvas ? [canvas] : [el('span', `mark-css${(m.markings >> i) & 1 ? ' on' : ''}`)]), el('span', 'sr-only', name)], 'menu-entry mark-entry', m.cursor === i);
       row.setAttribute('aria-pressed', String(((m.markings >> i) & 1) === 1));

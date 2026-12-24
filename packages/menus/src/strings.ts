@@ -60,6 +60,9 @@ export const MENU_TEXT = {
   /** The battle party's prompts and refusals; {var 0} = the Pokémon. */
   battlePartyChoose: 'BattleParty_Text_ChooseAPokemon',
   battlePartyUseOn: 'BattleParty_Text_UseOnWhichPokemon',
+  battlePartyShift: 'BattleParty_Text_ShiftButton',
+  battlePartySummary: 'BattleParty_Text_SummaryButton',
+  battlePartyMoves: 'BattleParty_Text_CheckMovesButton',
   battlePartyInBattle: 'BattleParty_Text_CantSwitchWithPokemonAlreadyInBattle',
   battlePartyFainted: 'BattleParty_Text_CantSwitchWithFaintedPokemon',
   battlePartySelected: 'BattleParty_Text_CantSwitchWithAlreadySelectedPokemon',

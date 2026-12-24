@@ -13667,6 +13667,18 @@
    "text": "Look after {var 1}!"
   },
   {
+   "id": "demo:BattleParty_Text_ShiftButton",
+   "text": "GO IN"
+  },
+  {
+   "id": "demo:BattleParty_Text_SummaryButton",
+   "text": "DETAILS"
+  },
+  {
+   "id": "demo:BattleParty_Text_CheckMovesButton",
+   "text": "SKILLS"
+  },
+  {
    "id": "demo:BattleParty_Text_MoveCategoryPhysical",
    "text": "BODY"
   },

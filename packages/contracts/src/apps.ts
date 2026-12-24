@@ -836,6 +836,11 @@ export interface SummaryView {
     item: AppField;
     ball: Id;
     status: PartySlotView['status'];
+    /** 0.70.0. Decomp SUMMARY_POKERUS_*: infected shows in the status icon's place while there is no status, cured beside the picture. */
+    pokerus: 'none' | 'infected' | 'cured';
+    /** 0.70.0. The box markings (`Pokemon.markings`), and the original Trainer's gender (the colour of the name). */
+    markings: number;
+    otGender: 'male' | 'female';
   };
   /**
    * INFO: Pokédex no., name, type, OT, ID no., exp, to next level; the exp bar fill (0–1). 0.32.1 `rename`: the

@@ -238,6 +238,9 @@ export const menuTexts: Record<string, string> = {
   pl_msg_00000350_00002: '{var 1} arrived\nfrom {var 2}.',
   pl_msg_00000350_00003: 'Look after {var 1}!',
 
+  BattleParty_Text_ShiftButton: 'GO IN',
+  BattleParty_Text_SummaryButton: 'DETAILS',
+  BattleParty_Text_CheckMovesButton: 'SKILLS',
   BattleParty_Text_MoveCategoryPhysical: 'BODY',
   BattleParty_Text_MoveCategorySpecial: 'MIND',
   BattleParty_Text_MoveCategoryStatus: 'OTHER',

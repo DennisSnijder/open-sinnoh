@@ -537,7 +537,7 @@ test('the Modern PC: the box and the party beside it, the preview, moving and ma
 
   // MARK: the six marks toggle, CONFIRM keeps them.
   await press(page, root.locator('[data-tap="slot:3"]'), touch);
-  await press(page, root.locator('.mm-prompt [data-tap="menu:2"]'), touch);
+  await press(page, root.locator('.mm-prompt [data-tap="menu:4"]'), touch);
   const marks = root.locator('.mm-prompt');
   await expect(marks.locator('.mm-markrow')).toHaveCount(6);
   await press(page, marks.locator('[data-tap="mark:1"]'), touch);

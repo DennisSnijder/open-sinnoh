@@ -213,7 +213,7 @@
 .mm-sum[data-layout='desk'] .mm-monsteps { grid-area: 2 / 1; }
 .mm-ball, .mm-type { display: inline-flex; flex: none; }
 .mm-type canvas { display: block; }
-.mm .mm-type.os-chip { --c: var(--os-face-alt); --t: var(--os-ink); }
+.mm .mm-type.os-chip, .mm-pokerus { --c: var(--os-face-alt); --t: var(--os-ink); }
 .mm-sum .mm-left { grid-template-rows: minmax(0, 1fr); gap: 8px; }
 .mm-sum .mm-left:has(> .mm-prompt-line) { grid-template-rows: auto minmax(0, 1fr); }
 .mm-sum .mm-left:has(> .mm-pager) { grid-template-rows: auto minmax(0, 1fr); padding: 8px 12px 0; }

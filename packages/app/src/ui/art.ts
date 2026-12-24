@@ -5,6 +5,7 @@
  */
 import type { AssetRef, AssetSource, Registries, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
+import { S } from '../strings/index.ts';
 import { speciesPlaceholder } from './icons.ts';
 
 type PxRect = [x: number, y: number, width: number, height: number];
@@ -13,6 +14,12 @@ export interface Piece {
   from: PxRect;
   to: PxRect;
 }
+
+/** The six box marks, in bit order (circle, triangle, square, heart, star, diamond: `S.modern.marks`): cell i of `box/markings` and `box/preview_marks` on, 6 + i off. */
+export const MARK_COUNT = 6;
+export const markCell = (markings: number, i: number) => ((markings >> i) & 1 ? i : MARK_COUNT + i);
+/** The marks set, named for a screen reader. */
+export const marksLabel = (markings: number) => S.modern.marks.filter((_, i) => (markings >> i) & 1).join(', ') || S.aria.noMarks;
 
 /** POKEICON_ANIM_* (pokemon_icon.h): the icon animation by HP (decomp CalcMemberIconAnim). */
 export const ICON_ANIM = { fainted: 0, hpMax: 1, hpGreen: 2, hpYellow: 3, hpRed: 4, statused: 5 } as const;

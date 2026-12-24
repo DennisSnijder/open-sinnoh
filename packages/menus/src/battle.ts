@@ -9,16 +9,17 @@
  * asks "Use on which Pokémon?" and is refused with "It won't have any effect." when it would do nothing
  * (core `medicineEffect`), after which A, B or a tap goes back to the bag (BattlePartyTask_UseItem: no selection,
  * TASK_STATE_EXIT; the bag reopens); a ball with the party and the PC full and a battle item that would do nothing
- * are refused in the bag. Party (decomp battle_party.c): sending in the active Pokémon, a fainted one or an
- * Egg is refused with the DS messages; after a faint the party cannot be cancelled. A one-move PP item
- * (Ether, Leppa Berry) then asks "Restore which move?" over the Pokémon's moves. The DS's SHIFT /
- * SUMMARY / CHECK MOVES submenu is not here: selecting a Pokémon sends it in.
+ * are refused in the bag. Party (decomp battle_party.c): a Pokémon's menu is SHIFT, SUMMARY and CHECK MOVES (the
+ * summary, on its first page or its moves; nothing for an Egg). SHIFT refuses a fainted Pokémon, one in battle or an
+ * Egg with the DS messages; after a faint the party cannot be cancelled. A one-move PP item (Ether, Leppa Berry) then
+ * asks "Restore which move?" over the Pokémon's moves.
  */
 import { maxPp, medicineEffect, type Bag, type Button, type Id } from '@opensinnoh/core';
 import { dexOf, type AppRequest, type BagView, type Item, type PartyView } from '@opensinnoh/contracts';
 import type { MenuContext } from './context.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import { monName, slotView } from './party.ts';
+import { summaryScreen } from './summary.ts';
 import type { MenuKey } from './strings.ts';
 
 type Input = { button: Button } | { tap: string };
@@ -40,6 +41,9 @@ const BALLS = 1;
 const BATTLE_ITEMS = 2;
 /** decomp BATTLE_USE_CATEGORY_ESCAPING. */
 const ESCAPE = 3;
+
+/** The battle party's menu for a Pokémon (decomp BATTLE_POKEMON_SELECT_POKEMON_SCREEN_BUTTON_*). */
+const ACTIONS: MenuKey[] = ['battlePartyShift', 'battlePartySummary', 'battlePartyMoves', 'partyContextCancel'];
 
 const item = (ctx: MenuContext, id: Id): Item => {
   const rec = ctx.registries.items.get(id);
@@ -127,7 +131,7 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
 }
 
 /**
- * The battle party: send a Pokémon in (`party-select`), or with `medicine` choose who gets it ("Use on
+ * The battle party: a Pokémon's menu, SHIFT sending it in (`party-select`), or with `medicine` choose who gets it ("Use on
  * which Pokémon?"; B goes back to the bag).
  */
 export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?: Item): Screen {
@@ -135,6 +139,8 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
   let message: string | null = null;
   /** The message is a medicine's refusal: its dismissal goes back to the bag. */
   let toBag = false;
+  /** The menu of the Pokémon picked (TASK_STATE_SELECT_POKEMON_SCREEN), its cursor. */
+  let picked: { slot: number; cursor: number } | null = null;
   /** A one-move PP item's move list for the picked Pokémon (decomp battle_party.c "Restore which move?"). */
   let moves: { slot: number; cursor: number } | null = null;
   const cancelable = !req.forced;
@@ -148,7 +154,6 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
     cursor = slot;
     const mon = req.party[slot];
     if (!mon) return cancel();
-    const name = monName(ctx, mon);
     if (medicine) {
       const use = medicine.partyUse;
       if (use?.flags.includes('ppRestore') && !mon.isEgg) {
@@ -158,15 +163,37 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
       if (!use || !medicineEffect(dexOf(ctx.registries), mon, use)) return refuse();
       return { close: { app: 'bag-select', item: medicine.id, target: slot } };
     }
-    // In a double the player commands alone, the other battler's Pokémon is in battle too and the first command's
-    // pick is taken (decomp CheckCanSwitchPokemon: partnerPokemonPartySlot, doubleBattleFirstSelectedPartySlot); a
-    // trapped Pokémon can't be switched out at all (its last check).
-    if (mon.isEgg) message = ctx.text.t('battlePartyEgg');
+    picked = { slot, cursor: 0 };
+    return;
+  };
+  /**
+   * Decomp CheckCanSwitchPokemon, in its order. In a double the player commands alone, the other battler's Pokémon is in
+   * battle too and the first command's pick is taken (partnerPokemonPartySlot, doubleBattleFirstSelectedPartySlot); a
+   * trapped Pokémon can't be switched out at all (its last check).
+   */
+  const shift = (slot: number): Step => {
+    const mon = req.party[slot]!;
+    const name = monName(ctx, mon);
+    if (mon.hp === 0) message = ctx.text.t('battlePartyFainted', name);
     else if (slot === req.active || slot === req.inBattle) message = ctx.text.t('battlePartyInBattle', name);
-    else if (mon.hp === 0) message = ctx.text.t('battlePartyFainted', name);
+    else if (mon.isEgg) message = ctx.text.t('battlePartyEgg');
     else if (slot === req.selected) message = ctx.text.t('battlePartySelected', name);
     else if (req.trapped) message = ctx.text.t('battlePartyTrapped', monName(ctx, req.party[req.active]!));
     else return { close: { app: 'party-select', slot } };
+    return;
+  };
+  const summary = (page: 'info' | 'moves'): Step => {
+    const p = picked!;
+    if (req.party[p.slot]!.isEgg) return;
+    return { push: summaryScreen(ctx, { party: () => req.party, slot: p.slot, mode: { kind: 'battle', page, shown: (slot) => ((p.slot = slot), (cursor = slot)) } }) };
+  };
+  /** SHIFT, SUMMARY, CHECK MOVES, CANCEL. */
+  const pickAction = (index: number): Step => {
+    picked!.cursor = index;
+    if (index === 0) return shift(picked!.slot);
+    if (index === 1) return summary('info');
+    if (index === 2) return summary('moves');
+    picked = null;
     return;
   };
   /** The move picked for a one-move PP item: refused when its PP is full. */
@@ -183,7 +210,8 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
     }
     return { close: { app: 'bag-select', item: medicine!.id, target: m.slot, move: index } };
   };
-  const moveMenu = (): PartyView['menu'] => {
+  const menuView = (): PartyView['menu'] => {
+    if (picked) return { entries: ACTIONS.map((k) => ({ label: ctx.text.t(k) })), cursor: picked.cursor };
     if (!moves) return null;
     const mon = req.party[moves.slot]!;
     const dex = dexOf(ctx.registries);
@@ -203,7 +231,7 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
         cursor: cursor === req.party.length ? 6 : cursor,
         moving: null,
         notes: [null, null, null, null, null, null],
-        menu: moveMenu(),
+        menu: message === null ? menuView() : null,
         // The DS prints a refusal in its error window (BATTLE_PARTY_MESSAGE_BOX_ERROR, 27 × 4 tiles: two lines), not the
         // one-line prompt, and waits for A, B or a tap (BattlePartyTask_AwaitingInput): a send-in refusal goes back to the
         // pick, a medicine's to the bag.
@@ -217,17 +245,18 @@ export function battlePartyScreen(ctx: MenuContext, req: PartyRequest, medicine?
         message = null;
         return toBag ? 'pop' : undefined;
       }
-      if (moves) {
-        const m = moves;
-        const count = req.party[m.slot]!.moves.length + 1;
+      const menu = picked ?? moves;
+      if (menu) {
+        const count = picked ? ACTIONS.length : req.party[menu.slot]!.moves.length + 1;
+        const pick = picked ? pickAction : pickMove;
         if ('tap' in i) {
-          if (i.tap === 'back') return void (moves = null);
+          if (i.tap === 'back') return pick(count - 1);
           const n = tapIndex(i.tap, 'menu');
-          return n !== null && n >= 0 && n < count ? pickMove(n) : undefined;
+          return n !== null && n >= 0 && n < count ? pick(n) : undefined;
         }
-        if (i.button === 'up' || i.button === 'down') m.cursor = moveCursor(m.cursor, count, 1, i.button);
-        else if (i.button === 'a') return pickMove(m.cursor);
-        else if (i.button === 'b') moves = null;
+        if (i.button === 'up' || i.button === 'down') menu.cursor = moveCursor(menu.cursor, count, 1, i.button);
+        else if (i.button === 'a') return pick(menu.cursor);
+        else if (i.button === 'b') return pick(count - 1);
         return;
       }
       if ('tap' in i) {
