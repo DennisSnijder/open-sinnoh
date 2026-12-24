@@ -103,6 +103,22 @@ export function mountBattle(deps: {
     s.height = `${height}px`;
   };
 
+  /** The DS screens a battle opens (bag, party, Pokédex, naming) lie on its window, frame on frame (ui.css `.ui-sheet`). */
+  let sheets = '';
+  const placeSheets = (battle: boolean) => {
+    let next = '';
+    if (layout && battle && scene.windowed) {
+      const { main } = layout;
+      const top = area(layout).y - main.y + scene.rect.y;
+      next = `${top}px ${main.height - top - scene.rect.height}px`;
+    }
+    if (next === sheets) return;
+    sheets = next;
+    const [top = '', bottom = ''] = next.split(' ');
+    deps.root.style.setProperty('--window-top', top);
+    deps.root.style.setProperty('--window-bottom', bottom);
+  };
+
   /** After a battle that filled the view: the tick it ended (the field fades in from black). */
   let ended: number | null = null;
   const view = (): BattleView | null => deps.game().battle?.view() ?? null;
@@ -149,6 +165,7 @@ export function mountBattle(deps: {
       if (v) scene.setDoubles(v.topology !== 'single');
       // The card is placed first: it fits its text to its box.
       placeCard();
+      placeSheets(v !== null);
       card.update(v, scene.windowed ? (scene.rect.width / SCENE.width >= 4 ? 3 : 2) : Math.min(window.innerWidth, window.innerHeight) >= 900 ? 3 : 2, layout?.mode === 'portrait');
       if (!v) {
         if (shown && !scene.windowed && ended === null) ended = game.state.tick;
