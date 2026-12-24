@@ -829,6 +829,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The battle's sounds are one table** (`controller/sounds.ts`), played by the controller beside what they belong to,
   through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
   pile them up.
+- **Experience is paid inside the turn.** The sim's turn stops after an action that felled a foe with more to come
+  (`stopForExp`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
+  on the DS (MoveEnd). The turn's end is one action of the sim: a level gained between two of its effects counts after it.
 - **The level-up window waits for a button** (gains, then totals), as on the DS. It is no prompt: replays press A on it
   by themselves (`until.ts` `tickOn`), so a replay never names a level-up.
 - **Obedience is a rule we add to the sim** (`controller/obedience.ts`), checked as the Pokémon acts, after sleep and
