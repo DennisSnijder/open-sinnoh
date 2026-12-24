@@ -111,8 +111,9 @@ test('loads free the last scene: GL objects and the heap stay level over round t
   console.log(`live objects (MB): ${first.objects.toFixed(2)} → ${last.objects.toFixed(2)}`);
   // Before the fix each load kept the old renderer (its programs, GL state and scene): about 0.3 MB and every
   // texture and geometry of the scene per load.
-  // A few short-lived effect geometries come and go with the frame a load lands on (60–62 over 12 round trips, no
-  // trend); a leak adds the scene's every geometry per load.
+  // A few geometries come and go with the frame a load lands on (60–62 over 12 round trips, no trend): short-lived
+  // effects, and the ellipse shadow, uploaded only when a sprite is in before the shadow model. A leak adds the scene's
+  // every geometry per load (what a disposed Field leaves: gpu-memory.rom.spec.ts).
   expect(last.geometries).toBeLessThanOrEqual(first.geometries + 3);
   expect(last.textures).toBeLessThanOrEqual(first.textures);
   // The heap wobbles by up to ~4 MB under a loaded machine (3.2 and 3.8 in full runs; level when run alone); the scene
