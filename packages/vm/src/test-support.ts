@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUTTONS, DEFAULT_CLOCK, emptyDaycare, loadPacks, nsOf, readPackFolder, type Button, type ClockTime, type Id, type Numbered, type Pokemon } from '@opensinnoh/core';
-import { newPoketchState, newRoamerState, REGISTRIES, SHARED_NUMBERS, setupPokemon, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
+import { newMapHistory, newPoketchState, newRoamerState, REGISTRIES, SHARED_NUMBERS, setupPokemon, newFashionCase, newSealCase, newTvState, DRESS_UP_PHOTOS } from '@opensinnoh/contracts';
 import type { AudioHost, BattleLogEntry, BattleRequest, BattleResult, Facing, FieldHost, GameState, InputFrame, Labels, PlayerPosition, Registries, ScriptRunner, StubLog } from '@opensinnoh/contracts';
 import { createScriptRunner } from './runner.ts';
 import { TEXT_SPEED } from '@opensinnoh/text';
@@ -47,7 +47,7 @@ export function testMon(registries: Registries, species: string, level: number, 
 
 export function newState(): GameState {
   return {
-    schemaVersion: 26,
+    schemaVersion: 27,
     packs: [],
     names: { player: 'Ari', rival: 'Bo' },
     gender: 'male',
@@ -85,6 +85,7 @@ export function newState(): GameState {
     wallpapersUnlocked: 0,
     repel: 0,
     poisonSteps: 0,
+    mapHistory: newMapHistory(),
     records: { score: 0, hallOfFame: null, timesLinked: 0, linkBattleWins: 0, linkBattleLosses: 0, linkTrades: 0, counts: {} },
     berryPatches: [],
     poffins: [],

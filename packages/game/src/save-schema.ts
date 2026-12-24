@@ -1,5 +1,5 @@
 /** What a save is, field by field: this build's schema and those of every older version, each built on the one before. */
-import { ACCESSORIES, MAIL, DRESS_UP_PHOTOS, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, MONEY_MAX, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, type GameState, type MysteryGiftState, WONDER_CARD_SLOTS } from '@opensinnoh/contracts';
+import { ACCESSORIES, MAIL, DRESS_UP_PHOTOS, TV, TV_SAVED_TYPES, tvSegmentId, type DressUpPhoto, type TvState, JOURNAL_LOCATION_EVENTS, JOURNAL_PAGES, CONTEST_RANKS, CONTEST_TYPES, BERRY_STAGES, SEALS, type SealCase, POFFIN_CASE_SIZE, POFFIN_TYPES, type FashionCase, BOX_SIZE, COINS_MAX, DW_PLATFORM_FLAGS, DW_PUZZLE_FLAGS, GAME_RECORDS, HALL_OF_FAME_ENTRIES, HALL_OF_FAME_TOTAL_MAX, MAP_HISTORY_LENGTH, ITEM_WHEEL_SIZE, DEFAULT_WALLPAPERS, DELIVERY_SLOTS, EXTRA_WALLPAPERS, TABLET_NAME_LENGTH, MONEY_MAX, ROAMING_SLOTS, PLAY_HOURS_MAX, POKETCH_COLORS, POKETCH_APP_STATE_CHARS, POKETCH_DEFAULT_MARKERS, POKETCH_HISTORY_MAX, POKETCH_PEDOMETER_MAX, isBasePoketchApp, type GameState, type MysteryGiftState, WONDER_CARD_SLOTS } from '@opensinnoh/contracts';
 import { CONDITIONS, MAX_CONDITION, DAYCARE_SLOTS, HONEY_SLATHER_MINUTES, HONEY_TREES, isDate, PARTY_SIZE, POISON_STEPS, RADAR_BATTERY_STEPS, RADAR_CHAIN_MAX, RADAR_RECORDS, STATS, UNDERGROUND_LIMITS, type Id, type UndergroundState } from '@opensinnoh/core';
 import { BADGE_POLISH } from '@opensinnoh/services';
 import { arr, bool, dict, id, int, json, lit, nullable, num, obj, ref, str, opt, tagged, tuple, union, type Schema } from './schema.ts';
@@ -394,7 +394,7 @@ const stateV17Fields: Record<string, Schema> = {
 export const GAME_STATE_V17_SCHEMA: Schema = obj(stateV17Fields, stateV7Check);
 
 /** The state version this build writes (older ones are migrated on load). */
-export const SAVE_SCHEMA_VERSION = 26;
+export const SAVE_SCHEMA_VERSION = 27;
 
 /** Decomp BerryPatch (0.29.0): an empty patch has no berry, stage none and no yield. */
 const berryPatchSchema: Schema = obj(
@@ -815,8 +815,14 @@ const stateV25Check = (v: Record<string, unknown>) => stateV23Check(v) ?? ((v.ma
 /** Saves of the PC's mailbox (v25; and the mail Pokémon hold) before the poison's steps. Only read to migrate. */
 export const GAME_STATE_V25_SCHEMA: Schema = obj({ ...stateV25Fields, schemaVersion: lit(25) }, stateV25Check);
 
-/** v26: the poison's step count. */
-export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV25Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), poisonSteps: int(0, POISON_STEPS - 1), badgePolish: opt(dict(id, int(0, BADGE_POLISH.max))) }, stateV25Check);
+const stateV26Fields: Record<string, Schema> = { ...stateV25Fields, poisonSteps: int(0, POISON_STEPS - 1), badgePolish: opt(dict(id, int(0, BADGE_POLISH.max))) };
+/** Saves of the poison's step count (v26) before the Town Map's recent route. Only read to migrate. */
+export const GAME_STATE_V26_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(26) }, stateV25Check);
+
+/** v27: the recent route. A cell is a u8 pair on the DS. */
+const mapCell = obj({ x: int(0, 255), z: int(0, 255) });
+const mapHistory: Schema = obj({ cells: arr(mapCell), current: mapCell }, (v) => ((v.cells as unknown[]).length > MAP_HISTORY_LENGTH ? `mapHistory.cells holds at most ${MAP_HISTORY_LENGTH} cells` : undefined));
+export const GAME_STATE_SCHEMA: Schema = obj({ ...stateV26Fields, schemaVersion: lit(SAVE_SCHEMA_VERSION), mapHistory }, stateV25Check);
 
 const envelope = (state: Schema): Schema =>
   obj({
@@ -853,4 +859,5 @@ export const OLD_SAVE_SCHEMAS: Record<number, Schema> = {
   23: envelope(GAME_STATE_V23_SCHEMA),
   24: envelope(GAME_STATE_V24_SCHEMA),
   25: envelope(GAME_STATE_V25_SCHEMA),
+  26: envelope(GAME_STATE_V26_SCHEMA),
 };

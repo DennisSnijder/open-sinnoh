@@ -114,7 +114,7 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
 
 /**
  * Validates an untrusted save against the loaded packs. Throws SaveError naming the field.
- * v1–v25 saves are migrated to v26 (`migrateStateV1` … `migrateStateV25`) after validation. `packs` is the current load order;
+ * v1–v26 saves are migrated to v27 (`migrateStateV1` … `migrateStateV26`) after validation. `packs` is the current load order;
  * the save must fit it by the pack-set rule (`savePackChange`), and the returned state is adapted to it.
  */
 export function validateSave(input: unknown, registries: Registries, packs: readonly SavedPack[], labels: Labels): SaveEnvelope {

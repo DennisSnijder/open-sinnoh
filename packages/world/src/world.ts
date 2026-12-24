@@ -51,6 +51,7 @@ import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, soilObj
 import { blocksMovement, isSurfable, isBridge, isBridgeStart, isMud, isMudWithGrass, isVeryTallGrass, onBikeBridgeEW, onBikeBridgeNS, sinkDepth } from './behaviours.ts';
 import { PlatformLift, LIFTS, initLift, liftOf } from './platform-lift.ts';
 import { BOAT_TRAVEL_DIR, BoatTrip } from './boat.ts';
+import { recordMap } from './map-history.ts';
 import { FLAG_FORCE_BIKING_IN_GATE, flagId, onEscape, onFlyOrTeleport, onWarp, onZoneConnection, unlockFlyLocation } from './mapchange.ts';
 import { APPROACH_DOUBLES, APPROACH_SINGLES, APPROACH_VS2, lineDistance, sightDirs, stepApproach, type Approach } from './trainers.ts';
 import { ENCOUNTER_BEHAVIOURS, encounterGate, encounterSlots, landSlot, leadScares, modifiedRate, replaceLandSlots, rollLandSlot, tileEncounterRate, withForms, type EncounterLead, type WildRoll } from './encounters.ts';
@@ -1988,6 +1989,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const key = `${p.x},${p.z}`;
     if (key === this.lastTile) return;
     this.lastTile = key;
+    recordMap(this.reg, this.state, this.zone.id, p, 'walk');
     const cell = this.grid.cell(p.x, p.z);
     const next = cell === null ? null : this.matrix.zones?.[cell];
     if (!next || next === this.zone.id) return;
@@ -2126,7 +2128,7 @@ export class FieldWorld implements OpenSinnohWorld {
         this.fade('out', WARP_FADE_TICKS, this.fadeColor);
         return;
       case 'out': {
-        onWarp(this.reg, this.state, this.zone, this.get('zones', w.zone));
+        onWarp(this.reg, this.state, this.zone, this.get('zones', w.zone), w);
         // FieldMapChange_SetNewLocation: the location left becomes the previous one.
         this.state.previousZone = this.zone.id;
         this.loadMap(w.zone, w.x, w.z, 0, w.facing);
@@ -3037,7 +3039,7 @@ export class FieldWorld implements OpenSinnohWorld {
       hidePlayer: (hidden: boolean) => void (this.hero.visible = !hidden),
       changeMap: () => {
         this.state.playerState = 'walk';
-        onWarp(this.reg, this.state, this.zone, this.get('zones', dest.zone));
+        onWarp(this.reg, this.state, this.zone, this.get('zones', dest.zone), dest);
         this.state.previousZone = this.zone.id;
         this.loadMap(dest.zone, dest.x, dest.z, 0, 'down');
         onFlyOrTeleport(this.reg, this.state);
@@ -3083,7 +3085,7 @@ export class FieldWorld implements OpenSinnohWorld {
       face: (facing) => void (this.hero.facing = facing),
       changeMap: () => {
         this.state.playerState = 'walk';
-        onWarp(this.reg, this.state, this.zone, this.get('zones', dest.zone));
+        onWarp(this.reg, this.state, this.zone, this.get('zones', dest.zone), dest);
         this.state.previousZone = this.zone.id;
         this.loadMap(dest.zone, dest.x, dest.z, 0, kind === 'dig' ? (dest.facing ?? 'down') : 'down');
         if (kind === 'dig') onEscape(this.reg, this.state);
@@ -3635,7 +3637,7 @@ export class FieldWorld implements OpenSinnohWorld {
         const zone = this.get('zones', t.zone);
         // FieldTask_MapChangeFromUnderground: the Underground's traps go (TrapsEnv_Free).
         if (!t.down) this.ug?.leave();
-        onWarp(this.reg, this.state, this.zone, zone);
+        onWarp(this.reg, this.state, this.zone, zone, t);
         this.state.previousZone = this.zone.id;
         this.loadMap(t.zone, t.x, t.z, 0, 'down');
         // CommManUnderground_EnterUnderground: TRAINER_SCORE_EVENT_UNDERGROUND_ENTERED.
