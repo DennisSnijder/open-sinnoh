@@ -193,7 +193,7 @@ describe('the Ball Capsule editor', () => {
     // the battler type positions, all at the origin.
     const emitter: ParticleEmitter = { flags: 1 << 14, basePos: [0, 0, 0], count: 4096, radius: 0, length: 0, axis: [0, 4096, 0], color: 0x7fff, velPos: 0, velAxis: 0, scale: 4096, aspect: 4096, startDelay: 0, minRotation: 0, maxRotation: 0, initAngle: 0, emitterLife: 4, particleLife: 6, attenuation: [0, 0, 0], interval: 1, alpha: 31, air: 255, texture: 0, loopFrames: 0, dbbScale: 0, tileS: 0, tileT: 0, scaleDir: 0, faceEmitter: false, flipS: false, flipT: false, polygonX: 0, polygonY: 0 };
     const system = (n: number): ParticleSystem => ({ id: id(`ball_particles/${n}`), sourceIndex: n, archive: 'ball', textures: id('ui2d/p'), textureParams: [0], emitters: [emitter, emitter] });
-    const data: BattleAnimData = { id: id('battle_anim'), positions: Array.from({ length: 8 }, () => [[[0, 0, 0], [0, 0, 0]]]), axes: [], backgrounds: [], statChange: [] };
+    const data: BattleAnimData = { id: id('battle_anim'), positions: Array.from({ length: 8 }, () => [[[0, 0, 0], [0, 0, 0]]]), axes: [], backgrounds: [], statChange: [], pokemonAnims: [] };
     const reg: Registries = { ...registries, particleSystems: new Map([36, 37, 38].map((n) => [id(`ball_particles/${n}`), system(n)])), battleAnimData: new Map([[data.id, data]]) };
     const s = fresh();
     s.sealCase.counts[0] = 1;

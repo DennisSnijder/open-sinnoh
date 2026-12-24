@@ -4,14 +4,17 @@
  * frame tables (pl_poke_data) and the party/box icons. One `pokemonSprites` record per species.
  *
  * Pack paths: `pokemon/<species>[-<form>].png` and `-shiny.png` (160 px wide, a row of two 80×80
- * frames per face: front, back, then front-female, back-female where they exist), `-icon.png` (32×64).
+ * frames per face: front, back, then front-female, back-female where they exist), `-icon.png` (32×64). The three
+ * shadows under a foe are the `ui2d` sheet `battle/shadows` (small, medium, large).
  */
 import type { PokemonSpriteAnim, PokemonSpriteForm, PokemonSprites } from '@opensinnoh/contracts';
 import { asId, type Id } from '@opensinnoh/core';
 import { readNarc, Reader, type NitroFs } from '@opensinnoh/nds';
 import { charactersOf, readNclr, readNcgrData, rgb555 } from './nitro2d.ts';
+import { blankImage, type CellImage } from './compose.ts';
 import { IndexedPng } from './png.ts';
 import { MON_HEIGHT, MON_WIDTH, readMonPicture } from './pokegra.ts';
+import type { Sheets } from './sheets.ts';
 
 type NarcKey = 'pokegra' | 'otherpoke' | 'height' | 'heightO' | 'pokeData' | 'icons';
 const NARCS: Record<NarcKey, { path: string; count: number }> = {
@@ -50,6 +53,10 @@ export interface OtherForms {
   /** Icon index of forms ≥ 1 (form 0 uses the species icon); undefined = all forms share it. */
   icon?: (form: number) => number;
 }
+/** pl_otherpoke's shadows (pokemon_sprite.c PokemonSpriteManager_New): their picture and its palette. */
+const SHADOWS = { char: 251, palette: 252 };
+/** SHADOW_SPRITE_FRAME_WIDTH / _HEIGHT, and the rows of sShadowTextureCoords (shadow size − 1), one over the other. */
+const SHADOW = { width: 64, height: 16, sizes: ['small', 'medium', 'large'] };
 const pair = (base: number) => (face: number, form: number) => base + face / 2 + form * 2;
 const ARCEUS_TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'mystery', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
 const UNOWN = [...'abcdefghijklmnopqrstuvwxyz', 'exc', 'que'];
@@ -77,8 +84,10 @@ export interface PokemonArtLayout {
   ns: string;
   narcs: Record<NarcKey, { path: string; count: number }>;
   otherForms: Record<number, OtherForms>;
+  /** The shadows' picture and palette in the other-forms archive. */
+  shadows: { char: number; palette: number };
 }
-export const PLATINUM_POKEMON_ART: PokemonArtLayout = { ns: 'platinum', narcs: NARCS, otherForms: OTHER_FORMS };
+export const PLATINUM_POKEMON_ART: PokemonArtLayout = { ns: 'platinum', narcs: NARCS, otherForms: OTHER_FORMS, shadows: SHADOWS };
 
 export interface PokemonImport {
   records: PokemonSprites[];
@@ -93,20 +102,41 @@ function paletteRgba(colors: Uint16Array): Uint8Array {
   return out;
 }
 
-function readAnim(r: Reader, at: number): PokemonSpriteAnim {
+/** MAX_ANIMATION_FRAMES. */
+const TABLE_ROWS = 10;
+
+/**
+ * A face's animation. A row below −1 is a loop (TickPokemonSpriteAnim): back to row −n − 2 until the rows from there
+ * have played `ticks` times in all; the record has them written out.
+ */
+export function readAnim(r: Reader, at: number): PokemonSpriteAnim {
   const frames: PokemonSpriteAnim['frames'] = [];
-  for (let k = 0; k < 10; k++) {
-    const o = at + 3 + k * 4;
-    const frame = (r.u8(o) << 24) >> 24;
-    if (frame < 0) break;
+  const s8 = (o: number) => (r.u8(o) << 24) >> 24;
+  const row = (k: number) => at + 3 + k * 4;
+  const played = new Array<number>(TABLE_ROWS).fill(0);
+  for (let k = 0; k < TABLE_ROWS; ) {
+    const frame = s8(row(k));
+    const ticks = r.u8(row(k) + 1);
+    if (frame === -1) break;
     if (frame > 1) throw new Error(`pl_poke_data: picture ${frame}`);
-    frames.push({ frame, ticks: r.u8(o + 1), dx: (r.u8(o + 2) << 24) >> 24, dy: (r.u8(o + 3) << 24) >> 24 });
+    if (frame >= 0) {
+      frames.push({ frame, ticks, dx: s8(row(k) + 2), dy: s8(row(k) + 3) });
+      k++;
+      continue;
+    }
+    const back = -frame - 2;
+    if (back >= k) throw new Error(`pl_poke_data: row ${k} loops to row ${back}`);
+    played[k]!++;
+    if (!ticks || played[k] === ticks) {
+      played[k] = 0;
+      k++;
+    } else k = back;
   }
   return { frames, animation: r.u8(at + 1), startDelay: r.u8(at + 2), cryDelay: r.u8(at) };
 }
 
 /** `speciesIds[i]` = the id of species i (names.json order: SPECIES_NONE … SPECIES_ARCEUS, SPECIES_EGG, SPECIES_BAD_EGG). */
-export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes: Uint8Array, layout: PokemonArtLayout = PLATINUM_POKEMON_ART): Promise<PokemonImport> {
+export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes: Uint8Array, sheets: Sheets, layout: PokemonArtLayout = PLATINUM_POKEMON_ART): Promise<PokemonImport> {
   const { ns } = layout;
   const narc = (k: NarcKey) => {
     const n = layout.narcs[k];
@@ -122,6 +152,7 @@ export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes:
   const icons = narc('icons');
   if (data.length !== (NATIONAL_DEX_COUNT + 1) * SPRITE_DATA_SIZE) throw new Error(`pl_poke_data: ${data.length} bytes, expected ${(NATIONAL_DEX_COUNT + 1) * SPRITE_DATA_SIZE}`);
   if (iconPalettes.length !== ICON_COUNT) throw new Error(`icon palette table: ${iconPalettes.length} entries, expected ${ICON_COUNT}`);
+  importShadows(other, layout.shadows, sheets);
   const iconColors = readNclr(icons[ICON_PALETTES]!).colors;
   const dataReader = new Reader(data);
   const assets = new Map<string, Uint8Array>();
@@ -217,6 +248,22 @@ export async function importPokemon(fs: NitroFs, speciesIds: Id[], iconPalettes:
     });
   }
   return { records, assets };
+}
+
+/** The shadows as a sheet of three cells, each about its centre. */
+function importShadows(other: Uint8Array[], m: { char: number; palette: number }, sheets: Sheets): void {
+  const picture = readMonPicture(other[m.char]!);
+  const colors = paletteRgba(readNclr(other[m.palette]!).colors);
+  const cells = SHADOW.sizes.map((_, size): CellImage => {
+    const img = blankImage(SHADOW.width, SHADOW.height);
+    for (let y = 0; y < SHADOW.height; y++)
+      for (let x = 0; x < SHADOW.width; x++) {
+        const c = picture[(size * SHADOW.height + y) * MON_WIDTH + x]!;
+        img.rgba.set(colors.subarray(c * 4, c * 4 + 4), (y * SHADOW.width + x) * 4);
+      }
+    return { ...img, originX: SHADOW.width / 2, originY: SHADOW.height / 2 };
+  });
+  sheets.add('battle/shadows', cells, { names: SHADOW.sizes });
 }
 
 /**

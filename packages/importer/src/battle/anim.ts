@@ -120,6 +120,9 @@ const TABLES = {
 /** The US layout of these tables (tools/relocate.ts finds them in other builds). */
 export { TABLES as ANIM_TABLES };
 const BATT_BG = '/battle/graphic/pl_batt_bg.narc';
+const POKEMON_ANIMS = '/pokeanime/pl_poke_anm.narc';
+/** pokemon_anim.c: the scripts `PokemonSpriteAnim.animation` names. */
+const POKEMON_ANIM_COUNT = 143;
 /** BATTLE_BG_PALETTE_EFFECT: the palette slot a switched background's NCLR is loaded into (its tilemaps name it). */
 const EFFECT_PALETTE = 9;
 /** BATTLE_BG_PALETTE_MON_SPRITE: the stat change pattern's palette slot. */
@@ -159,8 +162,15 @@ export async function importBattleAnims(fs: NitroFs, layout: Layout, moveIds: Ma
     const t = tables[key];
     return animTable(key, fs.overlay(t.overlay), t.overlay, t.offset, t.size, t.sha1);
   };
-  const data = animData('platinum', { positions: await table('positions'), axes: await table('axes'), backgrounds: await table('backgrounds'), statChange: await table('statChange') }, BATT_BG, readNarc(fs.file(BATT_BG)), sheets);
+  const data = animData('platinum', { positions: await table('positions'), axes: await table('axes'), backgrounds: await table('backgrounds'), statChange: await table('statChange') }, BATT_BG, readNarc(fs.file(BATT_BG)), pokemonAnims(fs, POKEMON_ANIMS), sheets);
   return { battleAnimations, particleSystems, battleAnimData: [data] };
+}
+
+/** The scripts a Pokémon's picture moves by when it enters. */
+export function pokemonAnims(fs: NitroFs, path: string): number[][] {
+  const members = readNarc(fs.file(path));
+  if (members.length !== POKEMON_ANIM_COUNT) throw new Error(`${path}: ${members.length} members, expected ${POKEMON_ANIM_COUNT}`);
+  return members.map((m, n) => scriptWords(m, `${path} member ${n}`));
 }
 
 /** A script file's 32-bit words. */
@@ -250,7 +260,7 @@ export async function animTable(key: string, code: Uint8Array, overlay: number, 
  * The VM's tables as the `ns` battleAnimData record: the positions, the emitter axes, and the switched backgrounds (one
  * row of 5 members per background) and the stat change patterns (4 rows of 4) drawn from `bg`, the battle BG archive.
  */
-export function animData(ns: string, t: Record<'positions' | 'axes' | 'backgrounds' | 'statChange', Int32Array>, bgPath: string, bg: Uint8Array[], sheets: Sheets): BattleAnimData {
+export function animData(ns: string, t: Record<'positions' | 'axes' | 'backgrounds' | 'statChange', Int32Array>, bgPath: string, bg: Uint8Array[], pokemon: number[][], sheets: Sheets): BattleAnimData {
   const vec = (a: Int32Array, i: number): [number, number, number] => [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 2]!];
   const pos = t.positions;
   const positions = Array.from({ length: 8 }, (_, type) => Array.from({ length: 12 }, (_, kind) => [vec(pos, type * 24 + kind * 2), vec(pos, type * 24 + kind * 2 + 1)]));
@@ -298,5 +308,5 @@ export function animData(ns: string, t: Record<'positions' | 'axes' | 'backgroun
     const ram = new PaletteRam().load(readNclr(member(nclr!)), STAT_CHANGE_PALETTE * 32, 32);
     return sheets.add(`battle/stat_change/${i}`, [{ width: screen.width, height: screen.height, rgba: renderScreen(screen, readNcgr(member(ncgr!)), ram), originX: 0, originY: 0 }]);
   });
-  return { id: asId(`${ns}:battle_anim_data`), positions, axes, backgrounds, statChange };
+  return { id: asId(`${ns}:battle_anim_data`), positions, axes, backgrounds, statChange, pokemonAnims: pokemon };
 }

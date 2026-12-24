@@ -9,6 +9,7 @@
  * - `/a/0/2/9`: the 486 SPA particle files (version `12_1`, as Platinum's): every emitter and texture reads.
  * - `/a/0/2/2`–`/a/0/2/5`: the effect sprites' characters, palettes, cells and cell animations (byte for byte Platinum's).
  * - `/a/0/0/7`: the battle BG archive the switched backgrounds and stat change patterns are drawn from.
+ * - `/a/0/9/0`: the 143 scripts a Pokémon's picture moves by when it enters (`pl_poke_anm`; script 10 differs).
  * - overlay 7 rodata (compressed; read decompressed): the position and emitter axis tables (Platinum's bytes), the
  *   switched backgrounds (59 rows, one more than Platinum's) and the stat change patterns, each checked by SHA-1.
  * No ball or frontier particles: the send-out effect and the Frontier scenes are not HeartGold's here.
@@ -17,7 +18,7 @@ import type { NitroFs } from '@opensinnoh/nds';
 import { readNarc } from '@opensinnoh/nds';
 import { scriptUse } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { animData, animScripts, animSpriteSheets, animTable, particleSystem, scriptWords, type AnimImport } from '../battle/anim.ts';
+import { animData, animScripts, animSpriteSheets, animTable, particleSystem, pokemonAnims, scriptWords, type AnimImport } from '../battle/anim.ts';
 import type { Sheets } from '../ui2d/sheets.ts';
 
 const PATHS = {
@@ -26,6 +27,7 @@ const PATHS = {
   particles: '/a/0/2/9',
   clact: ['/a/0/2/2', '/a/0/2/3', '/a/0/2/4', '/a/0/2/5'],
   battBg: '/a/0/0/7',
+  pokemonAnims: '/a/0/9/0',
 };
 /** Moves 1–467 and `none` (the members after are unused test scripts, as on Platinum). */
 const MOVE_SCRIPTS = 468;
@@ -68,6 +70,6 @@ export async function importHgssBattleAnims(fs: NitroFs, moveIds: Map<number, Id
   const code = fs.overlayCode(OVERLAY);
   const ram = fs.overlays().find((o) => o.id === OVERLAY)!.ramAddress;
   const table = (key: keyof typeof TABLES) => animTable(key, code, OVERLAY, TABLES[key].ram - ram, TABLES[key].size, TABLES[key].sha1);
-  const data = animData(ns, { positions: await table('positions'), axes: await table('axes'), backgrounds: await table('backgrounds'), statChange: await table('statChange') }, PATHS.battBg, readNarc(fs.file(PATHS.battBg)), sheets);
+  const data = animData(ns, { positions: await table('positions'), axes: await table('axes'), backgrounds: await table('backgrounds'), statChange: await table('statChange') }, PATHS.battBg, readNarc(fs.file(PATHS.battBg)), pokemonAnims(fs, PATHS.pokemonAnims), sheets);
   return { battleAnimations, particleSystems, battleAnimData: [data] };
 }
