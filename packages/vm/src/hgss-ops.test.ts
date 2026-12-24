@@ -229,4 +229,10 @@ describe("HeartGold's own ops", () => {
     expect(d.field.calls).toContain('turnCianwoodGymWinch');
     expect(d.state.vars['fixture:VAR_SCENE' as Id]).toBe(1);
   });
+
+  it('hg_play_cry plays the plain cry, and the weak ones at the farm and the Lighthouse', () => {
+    const d = run(['hg_play_cry 1, 0', 'hg_play_cry 1, 11', 'hg_play_cry 1, 12']);
+    d.until(() => !d.vm.running(), 5);
+    expect(d.audio.played).toEqual(['cry fixture:SPECIES_MOSSLET', 'cry fixture:SPECIES_MOSSLET pinch', 'cry fixture:SPECIES_MOSSLET pinch-half']);
+  });
 });

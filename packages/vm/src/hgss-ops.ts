@@ -90,11 +90,13 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     mart_sell: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.game.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'sell' }, () => {}),
     // scrcmd_message.c ScrCmd_GetStdMsgNaix: the bank of a standard message group (ov01_022067C8), else 0.
     get_std_msg_naix: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), STD_MSG_BANKS[r.val(t, a[0])] ?? 0), 'continue'),
-    // scrcmd_sound.c ScrCmd_PlayCry: PlayCryEx with the species first and the variation second (0, the plain cry, in
-    // the scripts this path reaches).
-    hg_play_cry: (t, c, a) => {
-      if (r.val(t, a[1]) !== 0) throw new Error(`hg_play_cry: cry variation ${r.val(t, a[1])} is not read yet`);
-      return h('play_cry')(t, c, [a[0]!]);
+    // scrcmd_sound.c ScrCmd_PlayCry: PlayCryEx with the species first and the variation second, numbered as Platinum's
+    // (PokemonCryMod). The scripts use the plain cry and the two of a weak Pokémon (Moomoo Farm's Miltank, Amphy).
+    hg_play_cry: (t, _c, a) => {
+      const mod = ({ 0: 'normal', 11: 'pinch', 12: 'pinch-half' } as const)[r.val(t, a[1])];
+      if (!mod) throw new Error(`hg_play_cry: no script plays cry variation ${r.val(t, a[1])}`);
+      r.audio.playCry(r.source('species', r.val(t, a[0]))!, 0, mod);
+      return 'continue';
     },
     // scrcmd_daycare.c ScrCmd_DaycareSanitizeMon: before a party Pokémon is stored, its Griseous Orb goes to the bag
     // (0xFF: no room) and Giratina, Rotom and Shaymin take their plain forms; 0 when done.

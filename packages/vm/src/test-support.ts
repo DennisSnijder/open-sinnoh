@@ -439,8 +439,8 @@ export class FakeAudio implements AudioHost {
   setFieldVolume(volume: number): void {
     this.played.push(`field volume ${volume}`);
   }
-  playCry(species: Id) {
-    this.played.push(`cry ${species}`);
+  playCry(species: Id, _form = 0, mod = 'normal') {
+    this.played.push(mod === 'normal' ? `cry ${species}` : `cry ${species} ${mod}`);
     this.left.cry = FakeAudio.TICKS.cry;
   }
   cryPlaying() {

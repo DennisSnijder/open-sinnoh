@@ -25,7 +25,7 @@ export type Action =
   | { kind: 'walk3d'; d: readonly [number, number, number]; face: Facing; ticks: number; anim: 'walk' | 'run' }
   /** A jump of `tiles` in `ticks` frames with an arc rate (MOVEMENT_ACTION_JUMP_DISTORTION_WORLD_*). */
   | { kind: 'hop'; dir: Facing; tiles: number; ticks: number; rate: number; sound?: number }
-  /** Leaps one after the other (HeartGold's MOVEMENT_ACTION 105–110). */
+  /** Leaps one after the other (HeartGold's MOVEMENT_ACTION 105–112). */
   | { kind: 'leaps'; leaps: readonly Leap[] };
 
 export type Leap = readonly [dx: number, dz: number, dir: Facing, ticks: number];
@@ -75,7 +75,8 @@ const POSES: Record<string, Action> = {
 
 /**
  * HeartGold's three beasts leaping out of the Burned Tower (pokeheartgold MapObjectMovementCmd105 to 110: sub_020632B0's
- * offset, facing and frames): Raikou, Entei, and Suicune's way round and off, from either tile the player stands on.
+ * offset, facing and frames): Raikou, Entei, and Suicune's way round and off, from either tile the player stands on. 111 and
+ * 112: Suicune over Cianwood's cape to the player, and off across the sea.
  */
 const SUICUNE_ROUND: readonly Leap[] = [[3, -1, 'right', 6], [0, 4, 'down', 9], [-4, 0, 'left', 12], [0, -4, 'up', 6], [1, -3, 'up', 9], [3, 0, 'right', 9]];
 const BEAST_LEAPS: Record<string, readonly Leap[]> = {
@@ -85,6 +86,8 @@ const BEAST_LEAPS: Record<string, readonly Leap[]> = {
   move_action_108: [[2, 5, 'down', 9], [1, 5, 'down', 12]],
   move_action_109: [...SUICUNE_ROUND, [0, 5, 'down', 12]],
   move_action_110: [[2, 4, 'down', 9], [1, 5, 'down', 12]],
+  move_action_111: [[0, 2, 'down', 6], [2, 0, 'right', 6], [3, 0, 'right', 9], [0, 2, 'down', 6], [0, 2, 'down', 6], [-3, 0, 'left', 9], [-3, 0, 'left', 9], [0, -2, 'up', 6], [0, -3, 'up', 9], [3, 1, 'down', 9]],
+  move_action_112: [[4, 0, 'right', 9], [4, 0, 'right', 9], [4, 0, 'right', 9]],
 };
 
 /** Parses an op, or returns null for an unknown/unimplemented op (the caller logs it). */
