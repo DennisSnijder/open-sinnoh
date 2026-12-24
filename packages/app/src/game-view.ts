@@ -3,7 +3,7 @@
  * bridge and the menu (saves, mods, storage).
  */
 import { BUTTONS, DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { baseBadgeCount, baseNs, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
 import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
@@ -885,8 +885,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const starterChoice = isStarterChoice(panelView, session.game.registries);
     if (starterChoice) {
       if (!starter) {
-        const ns = [...session.game.registries.newGame.keys()][0]!.split(':')[0]!;
-        starter = new StarterScene({ parent: root, registries: session.game.registries, ns, assets: source.assets, font: session.font, input }, panelView);
+        starter = new StarterScene({ parent: root, registries: session.game.registries, ns: baseNs(session.game.registries), assets: source.assets, font: session.font, input }, panelView);
         starter.resize(layout.safe);
       }
       starter.frame(panelView);
@@ -1389,7 +1388,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       record: titleRecord,
       scope: source.scope,
       registries: session.game.registries,
-      ns: [...session.game.registries.newGame.keys()][0]!.split(':')[0]!,
+      ns: baseNs(session.game.registries),
       assets: source.assets,
       font: session.font,
       input,

@@ -440,6 +440,7 @@ export function createGame(options: GameOptions): Game {
   const records = [...registries.newGame.values()];
   if (records.length !== 1) throw new Error(`expected exactly one newGame record, found ${records.length}`);
   const record = records[0]!;
+  const ns = nsOf(record.id);
   const log = options.log ?? new CountingStubLog();
   const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)));
   const now = options.now ?? (() => new Date().toISOString());
@@ -639,7 +640,6 @@ export function createGame(options: GameOptions): Game {
   };
   /** decomp sub_02052AA4: the blackout scene's message 3 (a Pokémon Center), or 4 at the default spawn (home). */
   const blackOutText = (home: boolean): string => {
-    const ns = record.id.slice(0, record.id.indexOf(':'));
     const bank = registries.textBanks.get(`${ns}:TEXT_BANK_BLACK_OUT_SCENE` as Id);
     const id = bank?.messages[home ? 4 : 3];
     const text = id && registries.texts.get(id);
@@ -745,10 +745,10 @@ export function createGame(options: GameOptions): Game {
   let pendingFieldItem: Id | null = null;
   const onDaily = (days: number) => daysPassed(registries, state, days);
   const onMinutes = (minutes: number) => timedEvents(registries, state, minutes, clock());
-  const fieldItems = () => ({ registries, state, world, scripts, sound, log, ns: record.id.slice(0, record.id.indexOf(':')), openApp: (request: { app: 'poffin-case' } | { app: 'journal' } | { app: 'town-map' }) => openApp(request, false) });
+  const fieldItems = () => ({ registries, state, world, scripts, sound, log, ns, openApp: (request: { app: 'poffin-case' } | { app: 'journal' } | { app: 'town-map' }) => openApp(request, false) });
   // Follower talk (OpenSinnoh, with the HGSS add-on's data): the field's own task while it runs.
-  const talk = followerTalk({ registries, state: () => state, world: () => world, scripts: () => scripts, sound, rng, ns: record.id.slice(0, record.id.indexOf(':')), on: () => device.options().followerTalk === 0 });
-  const repel = repelPrompt({ registries, state: () => state, scripts: () => scripts, ns: record.id.slice(0, record.id.indexOf(':')), on: () => device.options().repelPrompt === 0 });
+  const talk = followerTalk({ registries, state: () => state, world: () => world, scripts: () => scripts, sound, rng, ns, on: () => device.options().followerTalk === 0 });
+  const repel = repelPrompt({ registries, state: () => state, scripts: () => scripts, ns, on: () => device.options().repelPrompt === 0 });
   /**
    * Decomp encounter.c's journal entries at a field battle's end: a won wild battle (wild, roamer, AI partner, Safari)
    * from the fifth since the last map change (wildMonDefeated, reset by FieldMapChange_UpdateGameData: any map load
@@ -922,7 +922,6 @@ export function createGame(options: GameOptions): Game {
       const create = engine.get();
       if (!create) return false;
       const free = firstFreeBox(state);
-      const ns = record.id.slice(0, record.id.indexOf(':'));
       const bebe = `${ns}:FLAG_MET_BEBE` as Id;
       b.run = create(b.setup, {
         // An expansion's level bands (contracts levelRules): its trainers as the bands field them; unchanged without rules.
@@ -1069,7 +1068,7 @@ export function createGame(options: GameOptions): Game {
         log.stub('clear-game:save-failed', `the clear's save failed: ${(e as Error).message}`);
       }
     } else if (act === 'se') {
-      const se = `${record.id.slice(0, record.id.indexOf(':'))}:SEQ_SE_DP_SAVE` as Id;
+      const se = `${ns}:SEQ_SE_DP_SAVE` as Id;
       if (registries.sequences.has(se)) sound.playSe(se);
       else log.stub('clear-game:save-se', `the pack has no ${se}: the clear's save plays no sound`);
     } else if (act === 'done') {

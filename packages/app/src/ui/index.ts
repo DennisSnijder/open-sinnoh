@@ -5,7 +5,7 @@
  * `layout` on resize and `frame` once per rendered frame.
  */
 import type { Button } from '@opensinnoh/core';
-import type { AppView, AssetSource, InputFrame, LoadedFont } from '@opensinnoh/contracts';
+import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { startMenuScale, type Layout } from '../layout.ts';
 import { controls } from '../input.ts';
@@ -91,11 +91,6 @@ export function scriptBusy(game: Game): boolean {
   return game.scripts.running() || v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
 }
 
-/** The field accepts the Pokétch now: no script, no app, the world between steps. */
-export function fieldIdle(game: Game): boolean {
-  return game.canSave() && !scriptBusy(game);
-}
-
 /** The margin around a sheet on wide screens (CSS px). */
 const SHEET_MARGIN = 16;
 
@@ -146,7 +141,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   const strings = () => {
     const game = deps.game();
     let s = stringsCache.get(game);
-    if (!s) stringsCache.set(game, (s = new UiStrings(game.registries, [...game.registries.newGame.keys()][0]!.split(':')[0]!)));
+    if (!s) stringsCache.set(game, (s = new UiStrings(game.registries, baseNs(game.registries))));
     return s;
   };
   const font = () => {

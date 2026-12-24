@@ -96,7 +96,7 @@ const presence = new WeakMap<FieldSystemRegistries['vars'], boolean>();
 export function hasFieldSystems(reg: FieldSystemRegistries): boolean {
   let has = presence.get(reg.vars);
   if (has !== undefined) return has;
-  const bases = [...reg.newGame.values()].map((n) => n.id.slice(0, n.id.indexOf(':')));
+  const bases = [...reg.newGame.values()].map((n) => nsOf(n.id));
   if (bases.length === 1 && OTHER_GAMES.has(bases[0]!)) {
     presence.set(reg.vars, false);
     return false;
@@ -109,7 +109,7 @@ export function hasFieldSystems(reg: FieldSystemRegistries): boolean {
   ];
   has = parts.every(Boolean);
   if (!has) {
-    const base = [...reg.newGame.values()].map((n) => n.id.slice(0, n.id.indexOf(':')));
+    const base = [...reg.newGame.values()].map((n) => nsOf(n.id));
     if (base.length !== 1 || !FIELD_SYSTEMS_OPTIONAL_IN.has(base[0]!) || parts.some(Boolean)) {
       throw new Error(`field systems: base pack ${base.join(', ')} lacks system vars, FLAG_VS_SEEKER_USED or the Vs. Seeker item`);
     }
