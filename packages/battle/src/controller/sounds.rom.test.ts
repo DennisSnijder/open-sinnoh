@@ -133,10 +133,10 @@ describe.skipIf(!ROM)('battle sounds (OPENSINNOH_NDS_ROM)', () => {
       }
     };
     next({ kind: 'move', slot: 0 }, each);
-    for (let turn = 0; turn < 3 && b.view().battlers[1]!.species === P('SPECIES_STARLY'); turn++) next({ kind: 'move', slot: 1 }, each);
-    expect([...seen].filter((x) => !x.startsWith('SHINX'))).toEqual(['STARLY small', 'STARLY out']);
+    for (let turn = 0; turn < 2; turn++) next({ kind: 'move', slot: 1 }, each);
+    expect([...seen]).toEqual([]);
     next({ kind: 'switch', slot: 1 }, each);
-    expect(seen.has('BIDOOF out')).toBe(true);
+    expect([...seen]).toEqual(expect.arrayContaining(['STARLY small', 'STARLY out', 'BIDOOF small', 'BIDOOF out']));
   });
 
   it('U-turn and Baton Pass leave without the ball, and nobody is asked to switch', () => {
