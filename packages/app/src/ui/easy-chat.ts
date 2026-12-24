@@ -188,13 +188,13 @@ type Kind = 'open' | 'close' | 'fade' | 'picked' | 'sideways' | 'scroll';
 const moves = new Moves<EasyChatView, Kind>((from, to) => {
   const kind = ((): [Kind, number] | null => {
     if (from.mode !== to.mode) {
-      if (from.mode === 'slots') return ['open', SHADE + SLIDE];
       if (to.mode === 'slots') return from.mode === 'words' ? ['picked', 2 * FADE + SHADE] : ['close', SLIDE + SHADE];
-      return ['fade', 2 * FADE];
+      // From the blanks straight to the words: two steps within one drawn frame.
+      return from.mode === 'slots' && to.mode === 'groups' ? ['open', SHADE + SLIDE] : ['fade', 2 * FADE];
     }
-    if (from.by !== to.by) return ['sideways', SIDEWAYS];
-    if (from.top !== to.top) return ['scroll', Math.abs(to.top - from.top) * ROW];
-    return null;
+    if (to.mode !== 'words') return from.by !== to.by ? ['sideways', SIDEWAYS] : null;
+    // Another list (more steps within a frame) does not scroll.
+    return from.top !== to.top && from.words.join() === to.words.join() ? ['scroll', Math.abs(to.top - from.top) * ROW] : null;
   })();
   return kind && [kind[0], kind[1] * VBLANK];
 });
