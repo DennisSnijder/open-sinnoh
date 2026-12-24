@@ -1,8 +1,8 @@
 /**
  * The tool apps (decomp src/applications/poketch/{calculator,memo_pad,counter,coin_toss,roulette,
- * dot_artist,color_changer,move_tester}). What the decomp keeps only in RAM (the memo pad's drawing, the
- * counter, the coin, the move tester's types) lives in the app and is lost on an app change, as on the DS
- * (PoketchMemory is reset whenever the app changes).
+ * dot_artist,color_changer,move_tester}). What the decomp keeps only in RAM (the memo pad's and roulette's
+ * drawings, the counter, the coin, the move tester's types) lives in the app: it outlasts a battle, a menu or a
+ * warp (`restart`) and is lost on an app change, as on the DS (PoketchMemory is reset whenever the app changes).
  */
 import { POKETCH_COLORS, type PoketchBlit } from '@opensinnoh/contracts';
 import { bySharedSource, type Id } from '@opensinnoh/core';
@@ -66,7 +66,8 @@ export function calcEval(a: CalcValue, op: CalcOp, b: CalcValue): CalcValue {
     const q = b.sig * TEN(a.dp);
     let sig = p / q;
     let r = p % q;
-    const intLen = sig.toString().length;
+    // The sign takes a place too.
+    const intLen = sig.toString().length + (a.neg ? 1 : 0);
     let dp = 0;
     // Decimals by long division until it divides out or the display is full (truncated).
     while (r !== 0n && intLen + 1 + dp < MAX_DIGITS) {
@@ -129,6 +130,10 @@ export function calculator(ctx: AppCtx): PoketchApp {
   let op: CalcOp | null = null;
   /** What the display shows: a value, an error, or nothing (blank at first). */
   let shown: CalcValue | 'error' | null = null;
+  /** GetDisplaySymbols: a number that does not fit leaves the display as it is. */
+  const show = (v: CalcValue) => {
+    if (calcLength(v) <= MAX_DIGITS) shown = v;
+  };
   let shownOp: CalcOp | null = null;
   let down: number | null = null;
   const cry = (v: CalcValue) => {
@@ -165,14 +170,14 @@ export function calculator(ctx: AppCtx): PoketchApp {
     }
     switch (state) {
       case 'op1':
-        if (d !== null) shown = a = calcDigit(a, d);
-        else if (k === '.') shown = a = { ...a, decimal: true };
+        if (d !== null) show((a = calcDigit(a, d)));
+        else if (k === '.') a = { ...a, decimal: true };
         else if (isOp) {
           op = shownOp = k;
           state = 'operator';
         } else if (k === '=') {
           cry(a);
-          a = calcZero();
+          a = { ...calcZero(), decimal: a.decimal };
         }
         return;
       case 'operator':
@@ -195,8 +200,8 @@ export function calculator(ctx: AppCtx): PoketchApp {
         }
         return;
       case 'op2':
-        if (d !== null) shown = b = calcDigit(b, d);
-        else if (k === '.') shown = b = { ...b, decimal: true };
+        if (d !== null) show((b = calcDigit(b, d)));
+        else if (k === '.') b = { ...b, decimal: true };
         else if (isOp || k === '=') {
           const r = evaluate();
           if (!r) return;
@@ -362,6 +367,11 @@ export function memoPad(ctx: AppCtx): PoketchApp {
       else plot(p.x, p.y);
       last = p;
     },
+    restart() {
+      tools.release();
+      eraser = false;
+      last = null;
+    },
     view() {
       const l = layers(['poketch/memo_pad_bg']);
       l.bitmap = bitmap.view();
@@ -480,6 +490,14 @@ export function roulette(ctx: AppCtx): PoketchApp {
         }
       }
     },
+    restart() {
+      buttons.release();
+      anims.splice(0, 3, 1, 4, 5);
+      state = 'idle';
+      angle = 0;
+      last = null;
+      drawn.clear();
+    },
     view() {
       const l = layers(['poketch/roulette_bg']);
       l.bitmap = bitmap.view();
@@ -566,6 +584,10 @@ export function counter(ctx: AppCtx): PoketchApp {
         if (e.event === 'tap') value = value >= 9999 ? 0 : value + 1;
       }
     },
+    restart() {
+      button.release();
+      down = false;
+    },
     view() {
       const l = layers(['poketch/counter_bg']);
       l.sprites.push({ sheet: 'poketch/counter', anim: { seq: down ? 1 : 0, t: 0 }, x: 114, y: 128 });
@@ -606,6 +628,10 @@ export function coinToss(ctx: AppCtx): PoketchApp {
       y = REST;
       speed = -43008;
       ctx.se(SE.DENSI09);
+    },
+    restart() {
+      tossing = false;
+      y = REST;
     },
     view() {
       const l = layers(['poketch/coin_toss_bg']);
@@ -685,6 +711,10 @@ export function moveTester(ctx: AppCtx): PoketchApp {
         const v = (def2 === null ? (d > 0 ? -1 : N) : def2) + d;
         def2 = v < 0 || v >= N ? null : v;
       }
+    },
+    restart() {
+      buttons.release();
+      down = null;
     },
     view() {
       const l = layers(['poketch/move_tester_bg']);

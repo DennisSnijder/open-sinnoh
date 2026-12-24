@@ -503,6 +503,9 @@ export function createGame(options: GameOptions): Game {
   let pendingMenu = false;
   /** The Pokétch device (not saved: a load or new game starts it afresh, as the DS's power-on does). */
   let poketch: PoketchModel | null = null;
+  /** The field map's loads the Pokétch has seen, and whether a battle or a full-screen app replaced the map since. */
+  let poketchLoads = 0;
+  let fieldReplaced = false;
   const popup = new MapPopupState();
   /** The zone and map-load count after the last tick: a new load is a warp, a new zone alone a crossing. */
   let seen: { zone: Id; loads: number } | null = null;
@@ -822,6 +825,7 @@ export function createGame(options: GameOptions): Game {
     // The contest waits for its animations' chunk (`step`); a load that failed before is tried again.
     if (request.app === 'contest') contestAnimation?.load().catch(() => {});
     app = { model: options.createApp(request, { registries, state, log, host }), name: request.app, script };
+    fieldReplaced ||= !FIELD_APPS.has(request.app);
   };
   /**
    * Decomp BATTLE_STATE_CHECK_EVOLUTION (Battle_FindEvolvingPartyMember): the next party member that
@@ -1030,6 +1034,7 @@ export function createGame(options: GameOptions): Game {
       lastResult = result;
       if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
       battle = null;
+      fieldReplaced = true;
       // Decomp: after a win, a catch or a flight, the Pokémon that levelled may evolve before the field returns.
       evolving = result.outcome === 'won' || result.outcome === 'caught' || result.outcome === 'fled' ? [...result.levelled] : [];
       // Back on the field (FieldBGM_PlayEffectiveForMapHeader): the paused field BGM fades back in.
@@ -1041,15 +1046,21 @@ export function createGame(options: GameOptions): Game {
   /** The running Pokétch, created when it starts running and dropped when it stops (decomp PoketchSystem_Create / shutdown). */
   const poketchModel = (): PoketchModel | null => {
     if (!options.createPoketch || !poketchRuns(state, registries)) return (poketch = null);
-    return (poketch ??= options.createPoketch({ registries, state, log, rng, clock, sound, radarChain: () => world.radarChain(), ...(registries.poketchApps.size ? { modApps } : {}) }));
+    if (poketch) return poketch;
+    poketchLoads = world.loads;
+    fieldReplaced = false;
+    return (poketch = options.createPoketch({ registries, state, log, rng, clock, sound, radarChain: () => world.radarChain(), ...(registries.poketchApps.size ? { modApps } : {}) }));
   };
   /**
-   * One Pokétch tick (field ticks only: menus and battles pause it). Its input is the panel touch, as the DS
-   * bottom screen's, while no script runs and no panel choice is up.
+   * One Pokétch tick (field ticks only: menus and battles pause it, and it starts again after them). Its input is the
+   * panel touch, as the DS bottom screen's, while no script runs and no panel choice is up.
    */
   const stepPoketch = (frame: InputFrame) => {
     const model = poketchModel();
     if (!model) return;
+    if (fieldReplaced || poketchLoads !== world.loads) model.reload();
+    fieldReplaced = false;
+    poketchLoads = world.loads;
     const busy = scriptBusy();
     const t = frame.touch;
     const touch = t && (t.screen ?? 'panel') === 'panel' && !busy ? { x: t.x, y: t.y } : null;
@@ -1223,6 +1234,8 @@ export function createGame(options: GameOptions): Game {
         // The contest app waits for the move animations' chunk (like a battle for its engine): nothing moves meanwhile.
         if (app.name === 'contest' && contestAnimation && !contestAnimation.get()) return;
         const result = app.model.step(frame);
+        // The start menu's own screens (the bag, the party …) replace the map as well; a press or a tap opens them.
+        if (!result && !fieldReplaced && (frame.pressed.length || frame.tap !== undefined)) fieldReplaced = !FIELD_APPS.has(app.model.view().app);
         if (result) {
           const { script, evolution, underground, journalRoll } = app;
           app = null;

@@ -47,6 +47,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   with a null `slot` (the Escape Rope), `FeaturesView.clip?` (Canalave Gym's camera planes), `AppRequest` `party` `use`,
   `AppHost.shopCamera?` (a shop's camera slide) and `AppHost.savePose?`. `HallOfFameRecordView.group.confetti`: the steps it
   has fallen, or null (was a boolean).
+- 0.71.0: the Pokétch. `PoketchModel.reload()` (the field map came back after a battle, a full-screen app or a warp: the current
+  app starts again and keeps only its short-term memory), `PoketchSprite.behind?` (under the icons) and `SpeciesStats.noFlip?`
+  (a species whose pictures are never mirrored).
 - 0.70.0: `BagView.canMove` and `moving` (SELECT moves an item within its pocket); `BerryTagView` (the Bag's CHECK TAG) with
   `BerryTables.berries[].size` and `firmness`; `GameState.flute` (optional, same schema: the Black or White Flute played last).
   `SummaryView.mon.pokerus`, `markings` and `otGender`.

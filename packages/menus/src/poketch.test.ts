@@ -9,6 +9,7 @@ import { DEFAULT_CLOCK, readPackFolder, withClock, type ClockTime, type Id } fro
 import { countPoketchStep, poketchAppId, registerPoketchApp, setupPokemon, type GameState, type PoketchAppName, type PoketchModel, type PoketchView, type Registries, type Zone } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { calcDigit, calcEval, calcText, calcZero, createPoketch, type CalcValue } from './index.ts';
+import { SE } from './poketch/common.ts';
 import { packDots, unpackDots } from './poketch/tools.ts';
 import { compatibilityLevelOf, friendshipMood, hpBarWidth } from './poketch/pokemon.ts';
 import { mapPosition } from './poketch/field.ts';
@@ -31,6 +32,8 @@ function registriesWith(): Registries {
   return { ...r, texts, types } as Registries;
 }
 const registries = registriesWith();
+/** The Pokétch's sequences (common.ts `SE`), so the sounds can be heard. */
+const withSounds = (): Registries => ({ ...registries, sequences: new Map([...registries.sequences, ...Object.values(SE).map((n) => [`fixture:${n}`, { id: `fixture:${n}`, sourceIndex: n }] as const)] as never) }) as Registries;
 
 function fresh(apps: PoketchAppName[] = ['DIGITALWATCH', 'CALCULATOR', 'PEDOMETER', 'PARTYSTATUS']): GameState {
   const s = newGameState([...registries.newGame.values()][0]!, registries, loadedPacks.loaded.order, 1);
@@ -56,8 +59,11 @@ function device(state: GameState, opts: { clock?: ClockTime; rng?: () => number;
     sounds,
     setClock: (c: ClockTime) => (clock = c),
     tick(touch: { x: number; y: number } | null = null, moved = false) {
+      state.tick++;
       model.step({ touch, busy: false, moved });
     },
+    /** The sounds played since the last call, by sequence index. */
+    heard: () => sounds.splice(0).map((x) => Number(x.split(':').at(-1)) || x),
     ticks(n: number) {
       for (let i = 0; i < n; i++) d.tick();
     },
@@ -114,8 +120,9 @@ describe('the Pokétch device', () => {
   it('holding UP 7 ticks changes the app; a single app does not change', () => {
     const d = device(fresh(['DIGITALWATCH', 'CALCULATOR'])).ready();
     for (let i = 0; i < 8; i++) d.tick({ x: 240, y: 50 });
-    expect(d.view().buttons.up).toBe('idle');
+    expect(d.view().buttons.up).toBe('pressed');
     d.tick();
+    expect(d.view().buttons.up).toBe('idle');
     d.ticks(12);
     expect(d.view().app).toBe(app('CALCULATOR'));
     const one = device(fresh(['DIGITALWATCH'])).ready();
@@ -468,5 +475,258 @@ describe('the field apps', () => {
     expect(model.view().icons).toHaveLength(3);
     tick({ x: 110, y: 80 });
     expect(sounds).toEqual([`cry ${id('SPECIES_SKYLET')}`]);
+  });
+});
+
+describe('as on the DS (decomp applications/poketch)', () => {
+  it('the side button: sliding off a pressed one is a press, a half-pressed one is not; UP held stays down until the finger lifts (PoketchSystem_OnButtonEvent)', () => {
+    const d = device(fresh(['DIGITALWATCH', 'CALCULATOR'])).ready();
+    d.tick({ x: 240, y: 128 });
+    expect(d.view().buttons.down).toBe('pressed');
+    d.tick({ x: 100, y: 100 });
+    expect(d.view().buttons.down).toBe('idle');
+    d.ticks(13);
+    expect(d.view()).toMatchObject({ app: app('CALCULATOR'), cover: 0 });
+    // Pressed while the next app is starting, let go once it runs: ignored.
+    d.tap(240, 128);
+    d.ticks(8);
+    d.tick({ x: 240, y: 128 });
+    expect(d.view().buttons.down).toBe('half');
+    for (let i = 0; i < 5; i++) d.tick({ x: 240, y: 128 });
+    d.ticks(13);
+    expect(d.view()).toMatchObject({ app: app('DIGITALWATCH'), cover: 0 });
+    for (let i = 0; i < 10; i++) d.tick({ x: 240, y: 50 });
+    expect(d.view().buttons.up).toBe('pressed');
+    expect(d.view().cover).toBeGreaterThan(0);
+    d.tick();
+    expect(d.view().buttons.up).toBe('idle');
+  });
+
+  it('the kitchen timer: START, STOP and RESET act at the touch; the hands start raised, then beat (State_EditTimer, Task_BeatSnorlaxHands)', () => {
+    const d = device(fresh(['KITCHENTIMER']), { reg: withSounds() }).ready();
+    const hands = () => d.view().sprites.slice(0, 2).map((s) => s.anim!.seq);
+    d.tap(140, 84);
+    d.heard();
+    d.tick({ x: 40, y: 160 });
+    expect(d.view().info.mode).toBe('running');
+    expect(d.heard()).toEqual([SE.POKETCH_003]);
+    // Lifting off it, or sliding away, changes nothing.
+    d.tick({ x: 40, y: 20 });
+    d.ticks(29);
+    expect(d.view().info).toMatchObject({ mode: 'sounding', time: '00:00' });
+    expect(hands()).toEqual([2, 0]);
+    d.ticks(6);
+    expect(hands()).toEqual([2, 0]);
+    d.heard();
+    d.tick();
+    expect(d.heard()).toEqual([SE.DENSI11]);
+    expect(hands()).toEqual([2, 1]);
+    d.ticks(8);
+    expect(hands()).toEqual([3, 0]);
+    d.tick({ x: 112, y: 160 });
+    expect(d.view().info.mode).toBe('sounding-paused');
+    d.tick({ x: 176, y: 160 });
+    d.tick();
+    d.tick({ x: 176, y: 160 });
+    expect(d.view().info.mode).toBe('edit');
+  });
+
+  it('the alarm clock: EDIT while it rings clicks (Task_EnterEditMode)', () => {
+    const d = device(fresh(['ALARMCLOCK']), { reg: withSounds(), clock: withClock(DEFAULT_CLOCK, undefined, '00:00') }).ready();
+    d.tap(190, 80);
+    d.tick();
+    expect(d.view().info.mode).toBe('ring');
+    d.heard();
+    d.tick({ x: 190, y: 120 });
+    expect(d.view().info.mode).toBe('edit');
+    expect(d.heard()).toContain(SE.POKETCH_003);
+  });
+
+  it('the stopwatch: a hold clicks as it starts to blink, then every 7 ticks, and every 4 while it resets (UpdateBlinkState)', () => {
+    const d = device(fresh(['STOPWATCH']), { reg: withSounds() }).ready();
+    const clicks: number[] = [];
+    for (let i = 0; i < 90; i++) {
+      d.tick({ x: 112, y: 112 });
+      if (d.heard().includes(SE.POKETCH_010)) clicks.push(i);
+    }
+    expect(clicks).toEqual([0, 15, 22, 29, 36, 43, 50, 57, 64, 71, 75, 79, 83, 87]);
+  });
+
+  it('the calculator: a negative quotient leaves room for its sign; "." alone draws nothing; a number too long keeps the display', () => {
+    const d = device(fresh(['CALCULATOR'])).ready();
+    const at = (k: string) => ({ '0': [64, 160], '1': [48, 128], '2': [80, 128], '3': [112, 128], '.': [112, 160], '-': [176, 96], '+': [144, 96], '/': [176, 128], '=': [160, 160], C: [160, 64] })[k] as [number, number];
+    const type = (keys: string) => [...keys].forEach((k) => d.tap(...at(k)));
+    type('.');
+    expect(d.view().info.display).toBe('');
+    type('5'.replace('5', '3'));
+    expect(d.view().info.display).toBe('0.3');
+    type('C0-1/3=');
+    expect(d.view().info.display).toBe('-0.3333333');
+    type('C123123123.');
+    type('2');
+    expect(d.view().info.display).toBe('123123123');
+    // "=" on the first number empties it and leaves the point pressed.
+    type('C1.3=2');
+    expect(d.view().info.display).toBe('0.2');
+  });
+
+  it('party status: a tap beside the icons reads the party again while one bounces; the day-care checker hides leading zeros (State_UpdateApp, SetLevelSprites)', () => {
+    const s = fresh();
+    s.party.push(setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 10));
+    s.poketch.current = app('PARTYSTATUS');
+    const d = device(s).ready();
+    d.tap(64, 40);
+    s.party[0]!.hp = 1;
+    expect(d.view().info.hp).not.toEqual([`1/${s.party[0]!.stats.hp}`]);
+    d.tap(112, 160);
+    expect(d.view().info.hp).toEqual([`1/${s.party[0]!.stats.hp}`]);
+    const c = fresh(['DAYCARECHECKER']);
+    c.daycare.mons[0] = { mon: s.party[0]!, steps: 0 };
+    const level = device(c).ready().view().sprites.filter((x) => x.anim!.seq < 10);
+    expect(level.map((x) => [x.anim!.seq, x.x])).toEqual([[1, 64], [0, 80]]);
+  });
+
+  it('the matchup checker: the Luvdiscs and the meter stay as the show left them until another pick or check, and the icons stand still', () => {
+    const s = fresh(['MATCHUPCHECKER']);
+    for (let i = 0; i < 3; i++) s.party.push(setupPokemon(s, registries, i, id('SPECIES_MOSSLET'), 10));
+    // Alike: they turn away from each other.
+    s.party[1] = structuredClone(s.party[0]!);
+    const d = device(s).ready();
+    const luvdiscs = () => d.view().sprites.filter((x) => x.y === 88).map((x) => x.anim!.seq);
+    const frames = new Set<number>();
+    for (let i = 0; i < 30; i++) {
+      d.tick();
+      for (const i of d.view().icons) frames.add(i.frame);
+    }
+    expect([...frames]).toEqual([0]);
+    expect(luvdiscs()).toEqual([5, 6]);
+    d.tap(112, 148);
+    d.ticks(60);
+    expect(luvdiscs()).toEqual([6, 5]);
+    d.tap(48, 148);
+    expect(luvdiscs()).toEqual([5, 6]);
+  });
+
+  it('the friendship checker: the jump shadow lies under the icons, and nobody there makes no sound', () => {
+    const s = fresh(['FRIENDSHIPCHECKER']);
+    const alone = device(s, { reg: withSounds() }).ready();
+    alone.tap(112, 100);
+    alone.tap(112, 100);
+    expect(alone.heard()).toEqual([]);
+    s.party.push(setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 10));
+    const d = device(s, { reg: withSounds() }).ready();
+    d.tap(180, 150);
+    d.tap(180, 150);
+    expect(d.heard()).toEqual([SE.POKETCH_010]);
+    expect(d.view().sprites).toMatchObject([{ anim: { seq: 3 }, behind: true }]);
+  });
+
+  it('icons turn to the right mirrored, but not those of species that are never mirrored (SPECIES_DATA_FLIP_SPRITE)', () => {
+    const flips = (noFlip?: true) => {
+      const species = new Map(registries.species);
+      species.set(id('SPECIES_MOSSLET'), { ...species.get(id('SPECIES_MOSSLET'))!, ...(noFlip ? { noFlip } : {}) });
+      const s = fresh(['DAYCARECHECKER', 'MATCHUPCHECKER', 'FRIENDSHIPCHECKER']);
+      s.party.push(setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 10), setupPokemon(s, registries, 1, id('SPECIES_MOSSLET'), 10));
+      s.daycare.mons[0] = { mon: s.party[0]!, steps: 0 };
+      return (['DAYCARECHECKER', 'MATCHUPCHECKER', 'FRIENDSHIPCHECKER'] as const).map((name) => {
+        s.poketch.current = app(name);
+        // A roll of 63 walks right.
+        return device(s, { reg: { ...registries, species } as Registries, rng: () => 63 }).ready().view().icons[0]!.hFlip;
+      });
+    };
+    expect(flips()).toEqual([true, true, true]);
+    expect(flips(true)).toEqual([false, false, false]);
+  });
+
+  it('the marking map: the player stands in front of the resting markers, a dragged marker over all; indoors both maps show where the player went in', () => {
+    const s = fresh(['MARKINGMAP']);
+    const order = (d: ReturnType<typeof device>) => d.view().sprites.filter((x) => x.anim!.seq <= 13).map((x) => x.anim!.seq);
+    s.escapeLocation = { zone: s.player.zone, x: 32 * 5 + 3, z: 32 * 20 + 4, facing: 'up' };
+    const zones = new Map(registries.zones);
+    const z = zones.get(s.player.zone)!;
+    const matrices = new Map(registries.matrices);
+    matrices.set(z.matrix, { ...matrices.get(z.matrix)!, sourceIndex: 5 });
+    const inside = { ...registries, matrices } as Registries;
+    const d = device(s, { reg: inside }).ready();
+    expect(d.view().info.player).toBe('56,114');
+    expect(order(d).at(-1)).toBe(0);
+    d.tick({ x: 104 + 16, y: 152 + 16 });
+    expect(order(d).at(-1)).toBe(8);
+    s.poketch.apps.push(app('BERRYSEARCHER'));
+    s.poketch.current = app('BERRYSEARCHER');
+    expect(device(s, { reg: inside }).ready().view().sprites.find((x) => x.anim?.seq === 0)).toMatchObject({ x: 56, y: 114 });
+  });
+
+  it('the link searcher: moving stops the search with an error, and leaves the results; a Pokémon Center 2F search goes on (link_searcher/main.c)', () => {
+    const s = fresh(['LINKSEARCHER']);
+    const texts = new Map(registries.texts);
+    for (const n of ['Title', 'TouchToBegin', 'Searching', 'Status', 'UnionRoom', 'Underground', 'Colosseum', 'OtherLinks', 'Error', 'Unusable', 'DontMove']) texts.set(id(`LinkSearcher_Text_${n}`), { id: id(`LinkSearcher_Text_${n}`), text: n });
+    const reg = { ...withSounds(), texts } as Registries;
+    const d = device(s, { reg }).ready();
+    d.tap(100, 100);
+    d.tick(null, true);
+    expect(d.view().info.screen).toBe('dont-move');
+    d.heard();
+    d.tap(100, 100);
+    expect([d.view().info.screen, d.heard()]).toEqual(['intro', [SE.POKETCH_003]]);
+    d.tap(100, 100);
+    d.ticks(62);
+    expect(d.view().info.screen).toBe('results');
+    d.heard();
+    d.tick(null, true);
+    expect([d.view().info.screen, d.heard()]).toEqual(['intro', [SE.POKETCH_003]]);
+  });
+
+  it('the current app starts again after a battle, a menu or a warp, and keeps only its short-term memory (PoketchMemory)', () => {
+    const s = fresh(['STOPWATCH', 'KITCHENTIMER', 'COUNTER', 'CALCULATOR', 'MEMOPAD', 'MOVETESTER', 'PARTYSTATUS']);
+    s.party.push(setupPokemon(s, registries, 0, id('SPECIES_MOSSLET'), 10));
+    const on = (name: PoketchAppName) => {
+      s.poketch.current = app(name);
+      return device(s).ready();
+    };
+    /** Ten seconds of a battle: the game's ticks go on without the Pokétch. */
+    const battle = (d: ReturnType<typeof device>) => {
+      s.tick += 300;
+      d.model.reload();
+      expect(d.view().cover).toBe(56);
+      return d.ready();
+    };
+    const watch = on('STOPWATCH');
+    watch.tap(112, 112);
+    watch.ticks(30);
+    expect(battle(watch).view().info).toMatchObject({ running: true, time: '00:00:11:13' });
+    // Paused with a finger still on it: it stands.
+    watch.tick({ x: 112, y: 112 });
+    const { time } = watch.view().info;
+    expect(battle(watch).view().info).toMatchObject({ running: false, time, state: 'inactive' });
+    const timer = on('KITCHENTIMER');
+    for (let i = 0; i < 3; i++) timer.tap(130, 84); // 30 s
+    timer.tap(40, 160);
+    expect(battle(timer).view().info).toMatchObject({ mode: 'running', time: '00:20' });
+    battle(battle(timer));
+    timer.tick();
+    expect(timer.view().info).toMatchObject({ mode: 'sounding', time: '00:00' });
+    const count = on('COUNTER');
+    count.tap(114, 128);
+    count.tick({ x: 114, y: 128 });
+    expect(battle(count).view().info.count).toBe(1);
+    const memo = on('MEMOPAD');
+    memo.tap(40, 40);
+    memo.tap(190, 50);
+    expect(battle(memo).view().info).toEqual({ tool: 'pencil', inked: 4 });
+    const types = on('MOVETESTER');
+    types.tap(116, 128);
+    expect(battle(types).view().info.attack).toBe(id('TYPE_FIRE'));
+    const calc = on('CALCULATOR');
+    calc.tap(48, 128);
+    expect(battle(calc).view().info.display).toBe('');
+    // Party status reads the party again, with no tap.
+    const party = on('PARTYSTATUS');
+    s.party[0]!.hp = 1;
+    expect(battle(party).view().info.hp).toEqual([`1/${s.party[0]!.stats.hp}`]);
+    // An app change on the way out still loads the app that is current then.
+    party.tap(240, 128);
+    party.model.reload();
+    expect(party.ready().view()).toMatchObject({ cover: 0, app: s.poketch.current });
   });
 });

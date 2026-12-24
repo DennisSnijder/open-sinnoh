@@ -278,8 +278,9 @@ export class PoketchCard {
         g.fillRect(b.x + (i % b.width) * b.scale, b.y + Math.floor(i / b.width) * b.scale, b.scale, b.scale);
       }
     }
+    for (const s of view.sprites) if (s.behind) this.sprite(s);
     for (const icon of view.icons) this.icon(icon, registries, base);
-    for (const s of view.sprites) this.sprite(s);
+    for (const s of view.sprites) if (!s.behind) this.sprite(s);
     const font = this.deps.font();
     for (const t of view.text) font.draw(g, t.text, 'lcd', t.align === 'center' ? Math.round(t.x - font.measure(t.text) / 2) : t.x, t.y);
     if (view.mosaic) this.mosaic(view.mosaic + 1);

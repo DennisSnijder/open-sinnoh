@@ -503,6 +503,7 @@ const speciesStatsFields = {
   learnset: arr(obj({ level: int(0, 100), move: ref('moves') })),
   tms: arr(ref('items')),
   tutorMoves: opt(arr(ref('moves'))),
+  noFlip: opt(lit(true)),
 };
 const dexSize = obj({ trainerScale: int(1), trainerY: int(), pokemonScale: int(1), pokemonY: int() });
 const dexSizes = obj({ male: dexSize, female: dexSize });
