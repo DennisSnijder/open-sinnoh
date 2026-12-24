@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DEVICE_OPTIONS, DEVICE_OPTION_COUNTS, type DeviceOptions, type OptionsView } from '@opensinnoh/contracts';
+import { DialogRefused } from '../file-dialog.ts';
 import type { RenderScale } from '../layout.ts';
 import type { Visuals } from '../visuals.ts';
 import type { Zoom } from '../zoom.ts';
@@ -281,6 +282,12 @@ describe('the data actions', () => {
     };
     expect(await byId('importSave').run!(env)).toBe('');
     expect(calls).toEqual(['choose Save not imported: OK']);
+    // No file was picked: the browser's refusal is said as every other row's.
+    env.data.importSave = async () => {
+      throw new DialogRefused('Press Enter.');
+    };
+    await expect(byId('importSave').run!(env)).rejects.toThrow('Press Enter.');
+    expect(calls).toHaveLength(1);
   });
 
   it('each row runs its action; the add-on row adds or removes by what is imported', async () => {
