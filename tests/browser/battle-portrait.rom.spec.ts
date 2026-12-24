@@ -228,6 +228,9 @@ test("Ember's flames are drawn on the foe", async () => {
       // Once the flames have reached the foe.
       if (Math.abs(ds.x - 192) > 16) continue;
       await frame();
+      // Drawing them is what loads their pictures.
+      while (window.openSinnohApp!.sceneLoading()) await frame();
+      await frame();
       const shown = read();
       const view = battle.view.bind(battle);
       battle.view = () => ({ ...view(), anim: { ...view().anim!, particles: [] } }) as BattleView;
