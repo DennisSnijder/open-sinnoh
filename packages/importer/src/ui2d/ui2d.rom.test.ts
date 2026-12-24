@@ -336,7 +336,7 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
 
   it("imports the signposts (board, text colours, pictures), the Town Map's route dot and its bar without the arrow", () => {
     const sheet = (path: string) => out.ui2d.find((s) => s.id === `platinum:ui2d/${path}`)!;
-    const boards = { map: ['#decea5', [181, 148, 66]], arrow: ['#a5deb5', [74, 181, 99]], landmark: ['#cecece', [148, 156, 156]], scrolling: ['#b5ceff', [115, 148, 222]] } as const;
+    const boards = { map: ['#decea5', [181, 148, 66]], arrow: ['#a5deb5', [74, 181, 99]], landmark: ['#cecece', [148, 156, 156]], scrolling: ['#b5c5de', [107, 132, 189]] } as const;
     for (const [kind, [shadow, fill]] of Object.entries(boards)) {
       const s = sheet(`signpost/${kind}`);
       expect(s).toMatchObject({ nineSlice: [16, 8, 24, 8], textColors: [{ fg: '#ffffff', shadow }] });
