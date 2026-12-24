@@ -61,13 +61,16 @@ export function importSlotArt(fs: NitroFs, sheets: Sheets, tables: Pick<SlotTabl
   if (lampPalettes.some((p) => !used.has(p))) throw new Error('slot art: a lamp palette is not on the machine');
   lampPalettes.forEach((p, i) => ram.colors.set(palette(MACHINE.palette).subarray(LAMPS.unlit[i]! * 16, LAMPS.unlit[i]! * 16 + 16), p * 16));
   sheets.image('slots/machine', screenImage(screen, renderScreen(screen, chars, ram)));
+  // Only the lamps: every other tile is an empty one (the machine's tile 0 is a solid one).
+  const empty = chars.tiles.length;
+  const lampChars = { ...chars, tiles: [...chars.tiles, new Uint8Array(64)] };
   sheets.add(
     'slots/lamps',
     lampPalettes.map((p, i) => {
-      const only: Screen = { ...screen, entries: screen.entries.map((e) => (e >> 12 === p ? e : 0)) };
+      const only: Screen = { ...screen, entries: screen.entries.map((e) => (e >> 12 === p ? e : empty)) };
       const lit = new PaletteRam();
       lit.colors.set(palette(LAMPS.lit[i]!).subarray(0, 16), p * 16);
-      return cell(screenImage(only, renderScreen(only, chars, lit)));
+      return cell(screenImage(only, renderScreen(only, lampChars, lit)));
     }),
     { names: ['middle', 'top', 'bottom', 'down', 'up'] },
   );
