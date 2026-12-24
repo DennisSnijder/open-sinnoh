@@ -5,7 +5,7 @@
  */
 import type { Bag, ClockTime, Gender, Id, Pokemon } from '@opensinnoh/core';
 import type { AudioHost } from './audio.ts';
-import type { PokemonEntranceView } from './battle.ts';
+import type { AnimParticle, PokemonEntranceView } from './battle.ts';
 import type { AssetRef } from './records.ts';
 import type { StubLog } from './runtime.ts';
 import type { Registries } from './runtime.ts';
@@ -729,6 +729,8 @@ export interface PartyView {
   moving: number | null;
   /** Per slot, a line in place of the HP (teach mode: ABLE / UNABLE / LEARNED). */
   notes: (string | null)[];
+  /** 0.73.0. A form change's particles over member `slot`'s icon, whose centre is (`x`, `y`) among them. */
+  burst?: { slot: number; x: number; y: number; particles: AnimParticle[] };
   /** The context window, the item submenu or the move list of a PP item. */
   menu: AppMenu | null;
   message: AppMessage | null;
@@ -1575,6 +1577,7 @@ export interface HatchView {
   /** The egg sprite, or null once it burst. */
   egg: { frame: number; x: number; y: number; scaleX: number; scaleY: number } | null;
   bars: { top: number; bottom: number } | null;
+  particles: AnimParticle[];
   white: number;
   /** The Pokémon's picture is shown (from the burst on, under `white`). */
   showMon: boolean;

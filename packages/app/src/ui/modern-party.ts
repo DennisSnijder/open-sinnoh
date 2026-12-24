@@ -1,7 +1,7 @@
 /**
  * The Modern party (modern.ts): the members as a list, the one under the cursor large on the stage, its facts (stats,
  * ability, item, moves) beside it, the action window in the plate's place. On a phone the six rows are the screen and the
- * action window is a sheet. The same `PartyView`, modes and taps as party.ts.
+ * action window is a sheet. A form change's particles play over the large picture, on a phone over the row's icon. The same `PartyView`, modes and taps as party.ts.
  *
  * The game's cursor walks a 2-column grid; this list is one column, so `partyListInput` turns up and down into the
  * presses that reach the next stop. What reaches the game is ordinary presses.
@@ -12,6 +12,7 @@ import type { Button } from '@opensinnoh/core';
 import { ICON_ANIM, MARK_COUNT, hpColor, markCell, marksLabel } from './art.ts';
 import type { DrawContext } from './apps.ts';
 import { actions, footButton, frameOf, heldMark, item, line, plate, promptLine, prompts, screen, scrolls, sheetFacts, stageScale, typeMark, type Frame } from './modern.ts';
+import { burstCanvas } from './particles.ts';
 import { STATUS_CELLS } from './party.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
@@ -69,7 +70,7 @@ function iconAnim(m: PartySlotView): number {
   return { max: ICON_ANIM.hpMax, green: ICON_ANIM.hpGreen, yellow: ICON_ANIM.hpYellow, red: ICON_ANIM.hpRed }[hpColor(m.hp, m.maxHp)];
 }
 
-function row(d: DrawContext, v: PartyView, i: number, m: PartySlotView): HTMLElement {
+function row(d: DrawContext, v: PartyView, f: Frame, i: number, m: PartySlotView): HTMLElement {
   const held = m.heldItem ? heldMark(d, m.heldItem) : null;
   const note = v.notes[i];
   const marks = [statusMark(d, m.status, m.egg), held].filter((n) => n !== null);
@@ -77,7 +78,7 @@ function row(d: DrawContext, v: PartyView, i: number, m: PartySlotView): HTMLEle
     d,
     `slot:${i}`,
     [
-      d.art.pokemonIcon(m.species, m.form, iconAnim(m), m.egg),
+      v.burst?.slot === i && f.layout === 'phone' ? h('span', 'mm-changing', d.art.pokemonIcon(m.species, m.form, iconAnim(m), m.egg), burstCanvas(d, v.burst, DOT_SCALE)) : d.art.pokemonIcon(m.species, m.form, iconAnim(m), m.egg),
       h('span', 'mm-st', h('span', 'mm-nl', line('lab', m.name), gender(m), level(m)), h('span', 'mm-nl', note ? line('mm-note', note) : m.egg ? null : hp(m), ...marks)),
     ],
     `mm-slot${v.moving === i ? ' is-moving' : ''}`,
@@ -97,7 +98,7 @@ function stage(d: DrawContext, v: PartyView, f: Frame, m: PartySlotView | null |
   const note = v.notes[v.cursor];
   const types = m.sheet ? h('div', 'mm-nl mm-wrap', ...m.sheet.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg), m.capsule ? h('span', 'mm-heldname', icon('ball'), S.modern.capsule) : null) : null;
   return [
-    h('span', 'mm-pic', front ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg)),
+    h('span', 'mm-pic', front ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg), v.burst ? burstCanvas(d, v.burst, scale) : null),
     plate([line('lab', m.name), gender(m), level(m)].filter((n) => n !== null), [types, note ? line('mm-note', note) : m.egg ? null : hp(m)], !!menu),
     ...(menu ? [menu] : []),
   ];
@@ -110,7 +111,7 @@ const SIDE_SCALE = 1;
 export function modernParty(d: DrawContext, v: PartyView): HTMLElement {
   const f = frameOf(d);
   const phone = f.layout === 'phone';
-  const rows = v.slots.map((m, i) => (m ? row(d, v, i, m) : h('div', 'mm-slot-empty')));
+  const rows = v.slots.map((m, i) => (m ? row(d, v, f, i, m) : h('div', 'mm-slot-empty')));
   const list = scrolls(h('div', 'os-list mm-list mm-party-list', ...rows));
   const foot: HTMLElement[] = [];
   if (v.confirm) foot.push(footButton(d, 'confirm', v.confirm, v.cursor === 6 && !v.menu, true, false));

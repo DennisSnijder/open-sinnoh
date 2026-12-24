@@ -784,6 +784,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`rise`), so no picture is cut. The skies' two pictures do not meet, the hinge is between them on the DS: the upper one goes on
   mirrored under it as it fades. The ball is the ROM's model, drawn with three.js at the DS's 256×192. The tube is no model: it is
   the DS picture on an affine background, with rings that are added to it and streaks of light.
+- **The menus' scenes run the DS's own particles** (menus `spl-burst.ts`, app `particles.ts`): the Egg's shards and
+  sparkles, Manaphy's light and the party's form changes are the ROM's emitters in the battle's particle system, simulated
+  headless, as the next crack and the changed picture wait for them. The party's burst is drawn over the member's own icon,
+  wherever the layout has put it.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

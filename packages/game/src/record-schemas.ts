@@ -1338,7 +1338,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   }),
   battleAnimations: obj({ id, move: opt(ref('moves')), common: opt(str(/^[a-z0-9_]+$/)), sourceIndex: int(0), code: arr(int(-0x80000000, 0x7fffffff)) }),
   particleSystems: obj(
-    { id, sourceIndex: int(0), archive: opt(lit('ball', 'frontier', 'cut-in')), textures: ref('ui2d'), textureParams: arr(int(0)), emitters: arr(particleEmitter) },
+    { id, sourceIndex: int(0), archive: opt(lit('ball', 'frontier', 'cut-in', 'egg', 'party')), textures: ref('ui2d'), textureParams: arr(int(0)), emitters: arr(particleEmitter) },
     (v) => {
       const n = (v.textureParams as unknown[]).length;
       const bad = (v.emitters as { texture: number; texAnim?: { textures: number[] }; child?: { texture: number } }[]).find((e) => e.texture >= n || e.child?.texture !== undefined && e.child.texture >= n || e.texAnim?.textures.some((t) => t >= n));

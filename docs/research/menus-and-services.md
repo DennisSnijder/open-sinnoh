@@ -119,7 +119,8 @@ tree interactions start at 2800, the Poké Radar at 8970, `DayCareCommon` at 950
 - **Egg cycles:** `stepCounter` runs to 255 (230 on 12 special dates, :885-900). Each cycle every party
   egg's friendship (remaining cycles) drops by 1, or 2 with a Flame Body or Magma Armor mon (`:783`). At 0
   the field runs `CommonScript_HatchEgg` (0x7EF, `scripts_common.s:1429`) → `hatch_egg`
-  (`src/egg_hatch.c`, cutscene `src/cutscenes/egg_hatch/`; nickname offered; friendship 120).
+  (`src/egg_hatch.c`, cutscene `src/cutscenes/egg_hatch/`; nickname offered; friendship 120). The scene's particles are
+  `egg_demo_particle.narc`; each crack waits until the last one's shards are gone.
 - **Inheritance** (`Daycare_GiveEggFromDaycare` :751):
   - Species: the mother's (or the non-Ditto's) base form (:619); Nidoran♀ and Illumise pick by PID bit
     0x8000; Manaphy gives Phione; incense babies (`sIncenseBabyTable` :562) need the incense held.
