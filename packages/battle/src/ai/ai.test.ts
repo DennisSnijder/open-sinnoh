@@ -151,6 +151,22 @@ describe('move scoring', () => {
     expect(ai.chooseMove(view, trainer, scriptedRng([...ROLLS, 0])).scores[0]!.scores).toEqual([0, 105, 5, 0]);
   });
 
+  it('a refused move is asked again; Struggle and Encore are not asked at all', () => {
+    // Slot 0 is invalid (0); slot 1's 100 + 30 wraps to 0 and ties with it. The first tie draw picks slot 0.
+    const script = new Asm().flag(BASIC, 'a').label('a').op('IfMoveEqualTo', 1, 'end').op('AddToMoveScore', 30).label('end').op('PopOrEnd').build();
+    const choose = (invalid: number, rolls: number[], encoredMove = 0) => {
+      const view = fakeView({ dex: fakeDex(script, { 1: {}, 2: {} }), battlers: [mon(), mon({ moves: [1, 2, 0, 0], encoredMove })] });
+      view.invalidMoves = () => invalid;
+      const rng = scriptedRng(rolls);
+      const { action } = trainerAiOf(fakeDex(script, { 1: {}, 2: {} })).chooseMove(view, { battler: 1, ai: 1 }, rng);
+      expect(rng.left()).toBe(0);
+      return action;
+    };
+    expect(choose(0b1101, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1])).toEqual({ kind: 'move', slot: 1, target: 0 });
+    expect(choose(0b1101, [], 2)).toEqual({ kind: 'move', slot: 1, target: 0 });
+    expect(choose(0b1111, [])).toEqual({ kind: 'move', slot: 0, target: 0 });
+  });
+
   it('FlagMoveDamageScore marks the highest-damage move, with or without the damage rolls', () => {
     const s = new Asm().flag(BASIC, 'a').label('a').op('FlagMoveDamageScore', 0).op('IfLoadedEqualTo', 2, 'top').op('PopOrEnd').label('top').op('AddToMoveScore', 5).op('PopOrEnd').build();
     // Fake damage = power × 100 / 100 / 2: Normal 40 → 20, Normal 44 → 22; status moves are not compared.

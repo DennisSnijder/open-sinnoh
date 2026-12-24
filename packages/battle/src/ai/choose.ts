@@ -139,12 +139,30 @@ export function createTrainerAi(registries: Registries): TrainerAi {
 
 /** The AI over an already built dex (tests build one by hand). */
 export function trainerAiOf(dex: AiDex): TrainerAi {
-  function chooseMove(view: AiBattleView, trainer: AiTrainer, rng: AiRng): AiDecision {
-    const c: Calc = { dex, view, rng };
-    const mask = thinkingMask(view, trainer);
+  /** TrainerAI_Main. */
+  function main(c: Calc, trainer: AiTrainer): AiDecision {
+    const mask = thinkingMask(c.view, trainer);
     const defender = randomOpponent(c, trainer.battler);
     const run = new ScoreRun(c, trainer.battler, defender, 0xf, mask);
-    return view.battleType & BATTLE_TYPE.DOUBLES ? mainDoubles(c, trainer.battler, mask) : mainSingles(c, run);
+    return c.view.battleType & BATTLE_TYPE.DOUBLES ? mainDoubles(c, trainer.battler, mask) : mainSingles(c, run);
+  }
+
+  /**
+   * The move selection around TrainerAI_Main (decomp BattleControllerPlayer_CommandSelectionInput): a battler with no
+   * usable move struggles and an encored one repeats its move, both unasked. A move that cannot be used starts at
+   * score 0 but a script may raise it or tie with it; the DS then refuses it and asks the AI again.
+   */
+  function chooseMove(view: AiBattleView, trainer: AiTrainer, rng: AiRng): AiDecision {
+    const c: Calc = { dex, view, rng };
+    const { battler } = trainer;
+    const invalid = view.invalidMoves(battler);
+    if (invalid === 0xf) return { action: { kind: 'move', slot: 0, target: battler ^ 1 }, scores: [] };
+    const { encoredMove, moves } = view.battler(battler);
+    if (encoredMove) return { action: { kind: 'move', slot: moves.indexOf(encoredMove), target: randomOpponent(c, battler) }, scores: [] };
+    for (;;) {
+      const decision = main(c, trainer);
+      if (decision.action.kind !== 'move' || !(invalid & (1 << decision.action.slot))) return decision;
+    }
   }
 
   return {
