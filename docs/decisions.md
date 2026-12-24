@@ -1176,6 +1176,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   move tutors, NPC trades, the daycare and eggs, Fly and Teleport, Vs. Seeker, fishing, Escape Rope, the
   lottery and daily events. Rules live in core where several packages need them.
 - **Not built:** Pal Park (no GBA slot, no substitute), link and Wi-Fi features, battle videos.
+- **The DS's own slips are kept where they change play**: Argenta's AI in the Battle Hall follows the type's rank like
+  anyone's, because the DS looks her up at a doubled index.
+- **An empty name in Rowan's intro** is one of the ROM's own at random (`TEXT_BANK_GENERIC_NAMES`: 18 boys', 18 girls', 2
+  for the rival), on the browser's random: no game or seed exists yet.
 - **Hall of Fame and credits** follow the decomp's timings in one screen; the clear writes the save and
   reloads.
 - **Seals and Ball Capsules** (docs/research/seals.md): Platinum has no Solaceon seal shop or daily seal clerk; the

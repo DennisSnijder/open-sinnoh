@@ -195,7 +195,7 @@ function introFlow(deps: IntroDeps, skip: boolean, done: IntroDeps['done']): Tit
   const now = new Date();
   const app: AppModel = oak
     ? createOakIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, autoLowercase: deps.autoLowercase, time: { hour: now.getHours(), minute: now.getMinutes() } })
-    : createRowanIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, autoLowercase: deps.autoLowercase, skip });
+    : createRowanIntro({ registries: deps.registries, log: deps.log, ...sound, textDelay: deps.textDelay(), defaults: deps.defaults, random: Math.random, autoLowercase: deps.autoLowercase, skip });
   let finished = false;
   // A new player's first message says which key goes on, until it does (the DS's CONTROL INFO is not offered).
   let hinting = !introSeen(deps.scope);

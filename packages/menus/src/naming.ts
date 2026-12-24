@@ -27,11 +27,12 @@ const SE_PAGE = 1694;
 const COLS = 13;
 const ROWS = 5;
 /** Home row stops: the three page buttons, BACK, OK. */
-const HOME = 5;
 const BACK = 3;
 const OK = 4;
-/** Decomp sHomeRowAll: which home-row button sits over each key column. */
-const HOME_OF_COL = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4];
+/** Decomp sHomeRowAll: the home-row button over each key column; null (NMS_CONTROL_SKIP) is the gap the cursor skips. */
+const HOME_ROW = [0, 0, 1, 1, 2, 2, null, null, BACK, BACK, BACK, OK, OK];
+/** Where a full name and Start put the cursor (the home row's last cell). */
+const OK_COL = 12;
 const PROMPTS: Record<Exclude<NamingRequest['kind'], 'gift-code'>, MenuKey> = { player: 'namePlayer', rival: 'nameRival', pokemon: 'namePokemon', box: 'nameBox', tablet: 'nameTablet', 'dex-search': 'nameDexSearch' };
 /** Mystery Gift's gift code prompt, per game language (our addition: the ROM has no such prompt). */
 export const GIFT_CODE_PROMPT: Readonly<Record<number, string>> = { [ENGLISH]: 'Gift code?', [GERMAN]: 'Geschenkcode?' };
@@ -46,6 +47,7 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
   const keys = keyboardPages(ctx.registries);
   let text = request.kind === 'box' ? request.initial : '';
   let page = 0;
+  /** The cursor's cell: row -1 is the home row, with the same 13 columns as the keys. */
   let row = 0;
   let col = 0;
   const se = (n: number) => menuSe(ctx, n);
@@ -56,7 +58,7 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
     const first = text === '';
     text += c;
     if (first && page === 0 && request.kind !== 'gift-code' && autoLowercase()) page = 1;
-    if (length() >= request.maxLength) [row, col] = [-1, OK];
+    if (length() >= request.maxLength) [row, col] = [-1, OK_COL];
     return true;
   };
   const del = () => {
@@ -79,22 +81,19 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
       if (enter(keys[page]![row]![col]!)) se(SE_KEY);
       return;
     }
-    if (col < 3) toPage(col);
-    else if (col === BACK) del();
-    else return finish();
+    const button = HOME_ROW[col]!;
+    if (button === OK) return finish();
+    if (button === BACK) del();
+    else toPage(button);
     return;
   };
+  /** Decomp NamingScreen_MoveCursor: a step on, past the gap and past the rest of the button it was on. */
   const move = (b: Button) => {
-    if (b === 'left' || b === 'right') {
-      const n = row < 0 ? HOME : COLS;
-      col = (col + (b === 'left' ? -1 : 1) + n) % n;
-      return;
-    }
-    const next = row + (b === 'up' ? -1 : 1);
-    const wrapped = next < -1 ? ROWS - 1 : next >= ROWS ? -1 : next;
-    if (row >= 0 && wrapped < 0) col = HOME_OF_COL[col]!;
-    else if (row < 0 && wrapped >= 0) col = HOME_OF_COL.indexOf(col);
-    row = wrapped;
+    const from = row < 0 ? HOME_ROW[col] : undefined;
+    do {
+      if (b === 'left' || b === 'right') col = (col + (b === 'left' ? -1 : 1) + COLS) % COLS;
+      else row = ((row + 1 + (b === 'up' ? -1 : 1) + ROWS + 1) % (ROWS + 1)) - 1;
+    } while (row < 0 && (HOME_ROW[col] === null || HOME_ROW[col] === from));
   };
   const species = request.pokemon ? ctx.registries.species.get(request.pokemon.species) : undefined;
   return {
@@ -111,7 +110,7 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
         pages: keys.map((p) => p[0]!.slice(0, 3).join('')),
         page,
         keys: keys[page]!.map((r) => [...r]),
-        cursor: { row, col },
+        cursor: { row, col: row < 0 ? HOME_ROW[col]! : col },
         back: t.t('nameBack'),
         ok: t.t('ok'),
       };
@@ -143,7 +142,7 @@ export function namingScreen(ctx: NamingContext, request: NamingRequest, done: (
       else if (b === 'b') del();
       else if (b === 'select') toPage((page + 1) % keys.length);
       else if (b === 'start') {
-        [row, col] = [-1, OK];
+        [row, col] = [-1, OK_COL];
         se(SE_CONFIRM);
       }
       return;

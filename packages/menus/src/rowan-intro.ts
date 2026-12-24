@@ -39,6 +39,8 @@ const BUNEARY_TINT = 0x6a3c;
 /** Buneary's 10×10-tile picture on main BG2 at tile (11, 9). */
 const BUNEARY_AT = { x: 88, y: 72 };
 const TRAINER_NAME_LEN = 7;
+/** Decomp GenericNames_PlayerMale, _PlayerFemale and _Rival: the first and last message of TEXT_BANK_GENERIC_NAMES. */
+const GENERIC_NAMES = { male: [0, 17], female: [18, 35], rival: [88, 89] } as const;
 
 /** Window templates in tiles (left, top, width, height); the frame adds a tile on every side. */
 const framedRect = (left: number, top: number, width: number, height: number) => ({ x: (left - 1) * 8, y: (top - 1) * 8, w: (width + 2) * 8, h: (height + 2) * 8 });
@@ -52,8 +54,10 @@ export interface RowanIntroOptions {
   sound?: AudioHost;
   /** Render calls per character (TEXT_FRAME_DELAY of the device's text speed). */
   textDelay: number;
-  /** The names OK keeps when nothing was entered. */
+  /** The names an empty entry gives in a pack without the ROM's (`GENERIC_NAMES`). */
   defaults: { player: string; rival: string };
+  /** [0, 1): picks the name an empty entry gives. */
+  random: () => number;
   /** The device's auto-lowercase naming option (absent: off, the DS behaviour). */
   autoLowercase?: () => boolean;
   /**
@@ -372,11 +376,19 @@ export function rowanIntroScreen(o: RowanIntroOptions, done: (result: { names: {
     return finished;
   };
 
+  /** NamingScreen_UseDefaultName: an empty name becomes one of the ROM's at random. */
+  const defaultName = (who: keyof typeof GENERIC_NAMES, fallback: string): string => {
+    const bank = o.registries.textBanks.get(text.id('TEXT_BANK_GENERIC_NAMES'));
+    if (!bank) return fallback;
+    const [first, last] = GENERIC_NAMES[who];
+    return plainText(o.registries.texts.get(bank.messages[first + Math.floor(o.random() * (last - first + 1))]!)!.text);
+  };
+
   /** The naming keyboard, a new application: the frame that opens it is the intro's (its presses do not type). */
   const naming = (kind: 'player' | 'rival'): Step => {
     const keyboard = namingScreen({ registries: o.registries, text, log: o.log, host: o.sound ? { sound: o.sound } : {} },{ app: 'naming', kind, initial: '', maxLength: TRAINER_NAME_LEN, gender, pokemon: null }, (name) => {
-      if (kind === 'player') player = name ?? o.defaults.player;
-      else rival = name ?? o.defaults.rival;
+      if (kind === 'player') player = name ?? defaultName(gender, o.defaults.player);
+      else rival = name ?? defaultName('rival', o.defaults.rival);
       // RI_APP_STATE_INIT_AGAIN: the graphics again, black, BG0 cleared.
       [mainBright, fade] = [-16, null];
       clearMessage();
