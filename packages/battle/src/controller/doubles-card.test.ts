@@ -94,25 +94,25 @@ describe('the doubles card (fixture, type 3)', () => {
     expect(b.view().battlers.every((v) => !v.healthbox.numbers)).toBe(true);
   });
 
-  it('Giratina holds above the scene, enters vertically shaded, then clears its tint before the healthbox and commands', () => {
+  it('Giratina holds above the scene, enters vertically shaded, then moves as its tint lifts, before the healthbox and commands', () => {
     const b = battle(party(), { kind: 'legendary', topology: 'single', trainers: [], wild: [{ species: f('SPECIES_SKYLET'), level: 5 }], giratina: true });
     const entrance = [];
     for (let i = 0; i < 1000 && !b.view().prompt; i++) {
       b.step(IDLE);
       const v = b.view();
       const foe = v.battlers.find((b) => b.side === 'enemy')!;
-      if (foe.introShade !== undefined) {
+      if (foe.tint && foe.visible) {
         expect(foe.healthbox.visible).toBe(false);
         expect(v.prompt).toBeNull();
-        entrance.push({ dy: foe.dy, dx: foe.dx, shade: foe.introShade });
+        entrance.push({ dy: foe.dy, dx: foe.dx, shade: foe.tint.amount });
       }
     }
     expect(entrance).toHaveLength(70);
-    expect(entrance.slice(0, 28).every((e) => e.dy === -136 && e.dx === 0 && e.shade === 0.5)).toBe(true);
+    expect(entrance.slice(0, 28).every((e) => e.dy === -136 && e.dx === 0 && e.shade === 8)).toBe(true);
     expect(entrance.slice(28, 62).map((e) => e.dy)).toEqual(Array.from({ length: 34 }, (_, i) => -132 + i * 4));
-    expect(entrance.slice(62).map((e) => e.shade)).toEqual([7, 6, 5, 4, 3, 2, 1, 0].map((n) => n / 16));
+    expect(entrance.slice(62).map((e) => e.shade)).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
     expect(b.view().battlers[1]).toMatchObject({ dx: 0, dy: 0, healthbox: { visible: true } });
-    expect(b.view().battlers[1]!.introShade).toBeUndefined();
+    expect(b.view().battlers[1]!.tint).toBeUndefined();
     expect(b.view().prompt?.kind).toBe('command');
   });
 

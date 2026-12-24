@@ -7,7 +7,7 @@
  * scaled and turned about their centres. The world's fade (`World.fadeState`) is drawn over the sprites as over the
  * field below them.
  */
-import type { AssetRef, AssetSource, FlySceneView, Registries, Ui2dSheet } from '@opensinnoh/contracts';
+import { baseNs, type AssetRef, type AssetSource, type FlySceneView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { capFlash } from '@opensinnoh/render/flash';
 
@@ -30,7 +30,7 @@ export function createFlyDrawer(assets: AssetSource, registries: () => Registrie
   };
   const sheet = (path: string): Ui2dSheet | undefined => {
     const reg = registries();
-    const ns = [...reg.newGame.keys()][0]!.split(':')[0]!;
+    const ns = baseNs(reg);
     return reg.ui2d.get(`${ns}:ui2d/${path}` as Id);
   };
 

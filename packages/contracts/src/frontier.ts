@@ -542,7 +542,6 @@ export interface FrontierBattle {
 
 /** Decomp BATTLE_TOWER_MODE_* (generated/battle_tower_modes.txt). */
 export const BATTLE_TOWER_MODES = ['single', 'double', 'multi', 'link-multi', 'wifi', 'wifi-earlier', 'wfc-multi'] as const;
-export type BattleTowerMode = (typeof BATTLE_TOWER_MODES)[number];
 
 /**
  * 0.34.0. The Battle Frontier's saved data (decomp WifiBattleTowerRecord, WifiBattleTowerSave, BattleFrontierStats'

@@ -5,7 +5,7 @@ import { createUnderground, DEFAULT_CLOCK, Dex, monGender, type ClockTime, type 
 import { newFashionCase, newPoketchState, newSealCase, newTvState, type SealCase, type TvState, newRoamerState, setupPidIvs, setupPokemon, trainerIdFor } from '@opensinnoh/contracts';
 import { createGame } from './game.ts';
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
-import { encounterSeed } from './save.ts';
+import { encounterSeed } from './save-migrations.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { createFakeScriptRunner, createFakeWorld } from '../test/fakes.ts';
 import { readPack } from '../test/packs.ts';
@@ -764,25 +764,26 @@ describe('game clock (decomp GameTime)', () => {
   const clockGame = (clock: () => ClockTime) => createGame({ packs: [readPack('fixture')], createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => 'now', clock });
 
   it('the saved clock follows the clock by whole minutes, and straight back when it goes back (sub_020559DC)', () => {
-    const log = new CountingStubLog(() => {});
+    const days: number[] = [];
+    const daily = (n: number) => void days.push(n);
     const start: ClockTime = { date: '2026-10-14', hour: 9, minute: 59, second: 30 };
     const t = newGameTime(start);
     expect(t).toEqual({ now: start, penaltyMinutes: 0 });
-    updateGameTime(t, { ...start, second: 59 }, log);
+    updateGameTime(t, { ...start, second: 59 }, daily);
     expect(t.now).toEqual(start); // under a minute: unchanged
     const later = { ...start, hour: 10, minute: 0, second: 31 };
-    updateGameTime(t, later, log);
+    updateGameTime(t, later, daily);
     expect(t.now).toEqual(later);
-    expect(log.counts.get('clock:timed-events')).toBeUndefined();
+    expect(days).toEqual([]);
     // A new day runs the daily events once, even within the minute.
     const midnight = { date: '2026-10-15', hour: 0, minute: 0, second: 0 };
-    updateGameTime(t, { date: '2026-10-14', hour: 23, minute: 59, second: 59 }, log);
-    updateGameTime(t, midnight, log);
+    updateGameTime(t, { date: '2026-10-14', hour: 23, minute: 59, second: 59 }, daily);
+    updateGameTime(t, midnight, daily);
     expect(t.now).toEqual(midnight);
-    expect(log.counts.get('clock:daily-events')).toBe(1);
+    expect(days).toEqual([1]);
     // Back: straight back, no penalty while playing.
     const back = { ...start, hour: 3 };
-    updateGameTime(t, back, log);
+    updateGameTime(t, back, daily);
     expect(t).toMatchObject({ now: back, penaltyMinutes: 0 });
   });
 
@@ -793,10 +794,9 @@ describe('game clock (decomp GameTime)', () => {
     const behind = { date: '2026-10-14', hour: 11, minute: 0, second: 0 };
     clockChanged(t, behind);
     expect(t).toMatchObject({ now: behind, penaltyMinutes: 1440 });
-    const log = new CountingStubLog(() => {});
-    updateGameTime(t, { ...behind, hour: 13, minute: 30 }, log);
+    updateGameTime(t, { ...behind, hour: 13, minute: 30 });
     expect(t.penaltyMinutes).toBe(1440 - 150);
-    updateGameTime(t, { ...behind, date: '2026-10-16' }, log);
+    updateGameTime(t, { ...behind, date: '2026-10-16' });
     expect(t.penaltyMinutes).toBe(0);
   });
 

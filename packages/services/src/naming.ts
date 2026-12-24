@@ -3,7 +3,7 @@
  * sCharCodes*, as the message font's Unicode) of the game, the length per kind and the "all spaces
  * keeps the old name" rule. Typed text is user input: only characters on the pages are taken.
  */
-import { newGameRecord, type NamingRequest, type Registries } from '@opensinnoh/contracts';
+import { newGameRecord, type Registries } from '@opensinnoh/contracts';
 
 const row = (s: string) => {
   const keys = [...s];
@@ -27,12 +27,6 @@ export function keyboardPages(registries: KeyboardRegistries): Pages {
 
 /** Every character a name can hold in the game (its keys). */
 export const nameChars = (registries: KeyboardRegistries): ReadonlySet<string> => new Set(keyboardPages(registries).flatMap((p) => p.flat()));
-
-/**
- * Decomp NamingScreenArgs maxChars per kind: player and rival 7, nickname 10, box 8, Route 224's tablet 10
- * (ScrCmd_OpenShayminTabletNamingScreen); ours: a Mystery Gift code 8, the Pokédex search's name 10 (a nickname's).
- */
-export const NAME_LENGTH: Record<NamingRequest['kind'], number> = { player: 7, rival: 7, pokemon: 10, box: 8, tablet: 10, 'gift-code': 8, 'dex-search': 10 };
 
 /** Typed characters that are on the game's keyboard (straight quotes become the DS's curly ones). */
 export function typedChars(text: string, registries: KeyboardRegistries): string[] {

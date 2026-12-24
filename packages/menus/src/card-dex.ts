@@ -53,7 +53,7 @@ class BadgeCloth {
     const at = this.chimes.findIndex((c) => c.badge === i);
     const [c] = this.chimes.splice(at < 0 ? this.chimes.length - 1 : at, 1);
     this.chimes.unshift({ player: c!.player, badge: i });
-    this.ctx.host.sound?.playSe(seq, { player: c!.player, pitch: CHIME.pitches[i]! - CHIME.perLevel * (4 - polishLevel(polishOf(this.ctx.state, badge))) });
+    this.ctx.host.sound?.playSe(seq, 0, { player: c!.player, pitch: CHIME.pitches[i]! - CHIME.perLevel * (4 - polishLevel(polishOf(this.ctx.state, badge))) });
   }
 
   rub(p: PenPoint): void {

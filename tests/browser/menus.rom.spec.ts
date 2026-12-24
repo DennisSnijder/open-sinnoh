@@ -81,7 +81,6 @@ async function layoutChecks(min: number): Promise<void> {
   expect(await narrowRowHits(page), 'rows alone on their line tap across their window').toEqual([]);
 }
 
-/** ROM pictures drawn on the open screen: element backgrounds loaded and pixel canvases painted. */
 /**
  * The naming screen's prompt and entry sit inside the entry box of its ROM background: the background
  * pixels under each are the box's one fill colour (no frame line or other window runs through the text).
@@ -121,6 +120,7 @@ async function namingTextOnFill(): Promise<Record<string, number>> {
   });
 }
 
+/** ROM pictures drawn on the open screen: element backgrounds loaded and pixel canvases painted. */
 function art() {
   return page.evaluate(() => {
     const host = document.querySelector('.ui-host')!;

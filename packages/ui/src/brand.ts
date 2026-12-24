@@ -48,12 +48,6 @@ export const HALO_ICON = c.face!.light;
 export const HALO_PLATE = c.halo!.dark;
 
 /**
- * The intro and idle, in 30 Hz frames: the intro is 48 frames (the caret is on for frames 34–39), then the idle
- * repeats every 180 frames with the caret on for frames 0–7, 16–23 and 32–39. os.css has the same numbers.
- */
-export const MARK_MOTION = { intro: 48, caret: [34, 40], every: 180, blinks: [[0, 8], [16, 24], [32, 40]] } as const;
-
-/**
  * The wordmark's letters, [first column, end column, intro frame], left to right. Its 30 Hz intro (32 frames): the
  * gold O and S land first (frames 2 and 6), then the ink letters type in, one every 3 frames (os.css draws it).
  */

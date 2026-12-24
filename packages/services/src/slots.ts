@@ -1691,7 +1691,6 @@ export class SlotMachine {
     };
   }
 
-  /** For tests and the app: where the machine is (state index, the decomp's), the flags drawn, the bonus. */
   /**
    * For tests and tools: the decomp state index, the flags (cleared at each bet; `spinFlags` keeps the last spin's), the
    * lines and symbol of the last result, the bonus, each reel's index, scroll, target row and slip, and the window of the last result ([reel][row 1–3]).

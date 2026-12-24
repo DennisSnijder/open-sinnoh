@@ -4,6 +4,7 @@
  * message font can draw.
  */
 import type { NewGameOptions } from '@opensinnoh/game';
+import { store } from './device-store.ts';
 import { scoped, type GameScope } from './game-scope.ts';
 import { S } from './strings/index.ts';
 
@@ -48,9 +49,6 @@ export function readNewGame(scope: GameScope): unknown {
 }
 
 export function storeNewGame(settings: NewGameOptions, scope: GameScope): void {
-  try {
-    localStorage.setItem(scoped(KEY, scope), JSON.stringify(settings));
-  } catch (e) {
-    throw new NewGameSettingsError(S.newGame.notStored((e as Error).message));
-  }
+  const err = store(scoped(KEY, scope), JSON.stringify(settings));
+  if (err) throw new NewGameSettingsError(S.newGame.notStored(err));
 }

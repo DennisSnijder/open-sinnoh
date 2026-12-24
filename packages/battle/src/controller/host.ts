@@ -18,6 +18,8 @@ export interface Side {
   view: BattlerView;
   hpTemp: number;
   expTemp: number;
+  /** It has a substitute (decomp VOLATILE_CONDITION_SUBSTITUTE), whether or not the doll stands in its place now (`view.substitute`). */
+  substitute?: boolean;
 }
 
 /**
@@ -44,6 +46,12 @@ export interface BattleHost {
   activeSim(team: Team): SimMon;
   /** Prints the message and holds it. */
   say(message: string): Tick;
+  /** Prints the message; the next thing follows it at once. */
+  print(message: string): Tick;
+  /** The wait after a message. */
+  hold(): Tick;
+  /** One of the battle's own sounds (`SE`), from a battler's side. */
+  engineSe(n: number, side?: Side): void;
   /** The victory music, once. */
   victory(): void;
 }

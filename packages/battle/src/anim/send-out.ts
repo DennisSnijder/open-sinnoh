@@ -61,8 +61,6 @@ interface Pending {
 export class SendOutEffect {
   private readonly pending: Pending[] = [];
   private readonly bursts: ParticleManager[] = [];
-  /** Hold the Pokémon's cry and animation while it runs (the DS does for both; OpenSinnoh only for a capsule). */
-  readonly holds: boolean;
   particles: AnimParticle[] = [];
 
   /**
@@ -73,7 +71,6 @@ export class SendOutEffect {
     const anchor = sendOutAnchor(positions, type);
     const manager = (member: number) => new ParticleManager(system(member), new ParticleCamera(), rng);
     if ('capsule' in source) {
-      this.holds = true;
       for (const seal of source.capsule.seals) {
         const particle = tables.types[seal.seal]?.particle;
         if (particle === undefined || seal.seal === 0) throw new Error(`send-out: no seal type ${seal.seal}`);
@@ -81,7 +78,6 @@ export class SendOutEffect {
       }
       return;
     }
-    this.holds = false;
     const row = tables.ballOpen[(source.ball < 1 || source.ball > 17 ? 4 : source.ball) - 1];
     if (!row) throw new Error(`send-out: no ball burst for ball ${source.ball}`);
     const ps = manager(row.particle);

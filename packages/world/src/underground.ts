@@ -22,6 +22,7 @@
  * that chunk.
  */
 import {
+  nsOf,
   baseBlocked,
   baseThings,
   BASE,
@@ -203,7 +204,7 @@ export class UndergroundField {
   }
 
   private get ns(): string {
-    return this.h.tables.zone.slice(0, this.h.tables.zone.indexOf(':'));
+    return nsOf(this.h.tables.zone);
   }
 
   private textId(name: string): Id {

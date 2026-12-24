@@ -11,7 +11,7 @@
  * - the lobby's photo: its frame and backdrop, the photo, the type's banner and its two lines.
  * Accessories draw only inside the frames' window (ov22_02255390: (10, 18) to (246, 143)).
  */
-import type { ContestPhotoView, ContestPicture, ContestVisualRoundView, DressUpStageView, GalleryDressUpView, GalleryPhotoView, Ui2dSheet } from '@opensinnoh/contracts';
+import { baseNs, type ContestPhotoView, type ContestPicture, type ContestVisualRoundView, type DressUpStageView, type GalleryDressUpView, type GalleryPhotoView, type Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { framed, messageBox, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
@@ -300,7 +300,7 @@ function drawStage(s: ContestCanvas, d: DrawContext, dv: DressUpStageView, o: St
 function doneLabel(d: DrawContext): string {
   return d.registries.texts.get(textId(d, 'pl_msg_00000385_00000'))?.text ?? '';
 }
-const textId = (d: DrawContext, name: string): Id => `${[...d.registries.newGame.keys()][0]!.split(':')[0]}:${name}` as Id;
+const textId = (d: DrawContext, name: string): Id => `${baseNs(d.registries)}:${name}` as Id;
 
 /** The lobby's photo frame (the photo viewer app). */
 export function contestPhoto(wide: DrawContext, v: ContestPhotoView): HTMLElement {

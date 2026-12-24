@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./src/index.ts", "./charmap.json": "./data/charmap.json" },
   "dependencies": {
     "@opensinnoh/audio": "workspace:*",
     "@opensinnoh/contracts": "workspace:*",

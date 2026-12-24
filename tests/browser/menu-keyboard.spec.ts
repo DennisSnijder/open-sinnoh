@@ -33,6 +33,19 @@ test('menus contain focus, activate the focused control, and return focus when c
   await page.keyboard.press('ArrowLeft');
   await expect(options.getByRole('tab', { name: 'Device', exact: true })).toBeFocused();
   await expect(options.getByRole('tab', { name: 'Device', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // Two arrows within a frame: the draw of the first one's page leaves focus on the second one's tab, for the next arrow.
+  const reached = await page.evaluate(async () => {
+    const arrow = (key: string) => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+    const drawn = document.querySelector('[data-screen]');
+    arrow('ArrowRight');
+    arrow('ArrowRight');
+    while (document.querySelector('[data-screen]') === drawn) await new Promise(requestAnimationFrame);
+    return (document.activeElement as HTMLElement).dataset.section;
+  });
+  expect(reached).toBe('data');
+  await expect(options.getByRole('tab', { name: 'Data', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await options.getByRole('tab', { name: 'Device', exact: true }).click();
+  await expect(options.getByRole('tab', { name: 'Device', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.down('Tab');
   expect(await page.evaluate(() => window.openSinnohApp!.speed().active)).toBe(false);
   expect(await options.evaluate(e => e.contains(document.activeElement))).toBe(true);

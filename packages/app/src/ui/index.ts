@@ -5,10 +5,11 @@
  * `layout` on resize and `frame` once per rendered frame.
  */
 import type { Button } from '@opensinnoh/core';
-import type { AppView, AssetSource, InputFrame, LoadedFont } from '@opensinnoh/contracts';
+import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
 import { startMenuScale, type Layout } from '../layout.ts';
 import { controls } from '../input.ts';
+import { KeyHint } from '../key-hint.ts';
 import { drawApp, type DrawContext } from './apps.ts';
 import { dexInput } from './dex.ts';
 import { Art, runOn } from './art.ts';
@@ -35,6 +36,11 @@ import { S } from '../strings/index.ts';
 
 /** How long a control hint stays up. */
 const HINT_MS = 4000;
+/** The first minutes of a game, when a keyboard player may not know the keys yet (`keyHints`). */
+const FIRST_MINUTES = 10;
+/** How long a new player stands before the arrow keys are named, and plays on before the menu's key is (ticks). */
+const WALK_AFTER = 90;
+const MENU_AFTER = 600;
 
 export interface UiDeps {
   /** The #game element; the UI adds its own layer. */
@@ -72,7 +78,6 @@ export interface InGameUi {
   /** Opens the start menu (X for one tick) when the field takes it. */
   openStartMenu(): void;
   togglePoketch(): boolean;
-  /** Shows a short player-facing notice (a failed save write). */
   /** A line over the game for 8 s: an error (the default) or, `info`, a calm result (a mod turned on, a save loaded). */
   notice(message: string, tone?: 'error' | 'info'): void;
   /** Shows a brief neutral note (the zoom after a shortcut), for `ms`; a newer one replaces it. */
@@ -91,16 +96,13 @@ export function scriptBusy(game: Game): boolean {
   return game.scripts.running() || v.panel.kind !== 'idle' || !!v.message || !!v.yesNo || !!v.menu;
 }
 
-/** The field accepts the Pokétch now: no script, no app, the world between steps. */
-export function fieldIdle(game: Game): boolean {
-  return game.canSave() && !scriptBusy(game);
-}
-
 /** The margin around a sheet on wide screens (CSS px). */
 const SHEET_MARGIN = 16;
 
 /** Keys that steer the on-screen keyboard while the naming screen's text field has focus. */
 const TYPING_KEYS: Readonly<Record<string, Button>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+
+const WALK = Object.values(TYPING_KEYS);
 
 /**
  * The naming screen takes physical typing: its hidden text field holds focus on devices
@@ -146,7 +148,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   const strings = () => {
     const game = deps.game();
     let s = stringsCache.get(game);
-    if (!s) stringsCache.set(game, (s = new UiStrings(game.registries, [...game.registries.newGame.keys()][0]!.split(':')[0]!)));
+    if (!s) stringsCache.set(game, (s = new UiStrings(game.registries, baseNs(game.registries))));
     return s;
   };
   const font = () => {
@@ -394,7 +396,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     scrollToCursor(root);
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
     if (typing) wireTyping(typing, deps);
-    else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)));
+    else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)), !entering && !followCursor);
     followCursor = false;
   };
 
@@ -417,6 +419,23 @@ export function mountUi(deps: UiDeps): InGameUi {
     if (!underground) radarHinted = false;
   };
 
+  // A new player on the keyboard: the arrow keys, if the player stands still without them, then once the menu's key.
+  const walkHint = new KeyHint(toast, WALK_AFTER);
+  let walked = false;
+  let menuOpened = false;
+  let sinceWalked = 0;
+  const keyHints = (game: Game, view: AppView | null, frame: InputFrame) => {
+    const { hours, minutes } = game.state.playTime;
+    if (view?.app === 'start-menu') menuOpened = true;
+    const free = !deps.replay && !hours && minutes < FIRST_MINUTES && !view && !scriptBusy(game) && !game.inBattle();
+    if (free && WALK.some((b) => frame.held.includes(b))) walked = true;
+    const arrows = Object.entries(TYPING_KEYS).every(([code, b]) => controls.keyMap()[code] === b);
+    walkHint.tick(free && !walked && arrows ? S.game.walkHint : null);
+    if (!free || !walked || menuOpened || ++sinceWalked !== MENU_AFTER) return;
+    const key = controls.buttonName('start');
+    if (controls.device === 'keys' && key) api.toast(S.game.menuHint(key), HINT_MS * 1.5);
+  };
+
   const api: InGameUi = {
     get state() {
       return { menu: deps.game().app()?.app ?? null, poketch: poketch.shown, fractionalFits };
@@ -427,6 +446,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       if (poketch.shown && (scriptBusy(game) || game.app() || !game.poketch())) poketch.show(false);
       const view = game.app();
       hints(game, view);
+      keyHints(game, view, frame);
       if (view?.app === 'trainer-card') pen.input(frame, view);
       if (view?.app === 'party' && modern()) frame = partyListInput(frame, view);
       // The Underground's touch radar has no button on the DS: R pings around the player, as a touch on the field does.

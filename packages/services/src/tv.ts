@@ -11,6 +11,7 @@
 import { bySharedSource, dayOfWeek, dayPeriod, swarmDailyOf, swarmIndex, yearlyDayIndex, type Id } from '@opensinnoh/core';
 import {
   ACCESSORIES,
+  baseNs,
   newGameRecord,
   poketchAppIndex,
   ROAMING_ROUTES,
@@ -62,7 +63,6 @@ const FILTERED_MAX = 11;
 /** Decomp NATIONAL_DEX_COUNT. */
 const NATIONAL_DEX = 493;
 
-const nsOf = (r: Registries) => newGameRecord(r).id.split(':')[0]!;
 const random = (c: TvContext, n: number) => (c.rng() >>> 0) % n;
 
 function tables(r: Registries): TvTables {
@@ -72,7 +72,7 @@ function tables(r: Registries): TvTables {
 }
 
 function flag(c: TvContext, name: string): boolean {
-  const id = `${nsOf(c.registries)}:${name}` as Id;
+  const id = `${baseNs(c.registries)}:${name}` as Id;
   const f = c.registries.flags.get(id);
   if (!f) throw new Error(`tv: the pack has no flag ${id}`);
   return c.state.flags[id] ?? f.initial;
@@ -83,13 +83,13 @@ const seen = (c: TvContext, species: Id) => c.state.pokedex.seen.includes(specie
 const gameCompleted = (c: TvContext) => flag(c, 'FLAG_GAME_COMPLETED');
 
 function bankMessages(c: TvContext, bank: string): readonly Id[] {
-  const b = c.registries.textBanks.get(`${nsOf(c.registries)}:${bank}` as Id);
+  const b = c.registries.textBanks.get(`${baseNs(c.registries)}:${bank}` as Id);
   if (!b) throw new Error(`tv: the pack has no ${bank}`);
   return b.messages;
 }
 /** A message's index in its bank by its decomp name. */
 function msg(c: TvContext, bank: string, name: string): number {
-  const i = bankMessages(c, bank).indexOf(`${nsOf(c.registries)}:${name}` as Id);
+  const i = bankMessages(c, bank).indexOf(`${baseNs(c.registries)}:${name}` as Id);
   if (i < 0) throw new Error(`tv: ${bank} has no ${name}`);
   return i;
 }
@@ -110,7 +110,7 @@ function sourceOf(c: TvContext, registry: 'zones' | 'items', id: Id): number {
   return n;
 }
 function zoneId(c: TvContext, header: string): Id {
-  const id = `${nsOf(c.registries)}:MAP_HEADER_${header}` as Id;
+  const id = `${baseNs(c.registries)}:MAP_HEADER_${header}` as Id;
   if (!c.registries.zones.has(id)) throw new Error(`tv: the pack has no zone ${id}`);
   return id;
 }
@@ -263,7 +263,7 @@ export function tvLoadSegment(c: TvContext, played: number): TvMessage {
 
 // ---------------------------------------------------------------- eligibility (TVSegment_IsEligible)
 
-const hasExplorerKit = (c: TvContext) => Object.values(c.state.bag).some((p) => p.some((s) => s.item === `${nsOf(c.registries)}:ITEM_EXPLORER_KIT` && s.count > 0));
+const hasExplorerKit = (c: TvContext) => Object.values(c.state.bag).some((p) => p.some((s) => s.item === `${baseNs(c.registries)}:ITEM_EXPLORER_KIT` && s.count > 0));
 
 /** TVSegment_IsEligible: a segment without a message never; one without a check always. */
 function segmentEligible(c: TvContext, type: number, id: number, record: TvRecord | null): boolean {
@@ -290,7 +290,7 @@ function segmentEligible(c: TvContext, type: number, id: number, record: TvRecor
   }
   if (type === TV_PROGRAM_TYPE.varietyHour) {
     if (id === 2 || id === 5) return c.state.pokedex.obtained;
-    if (id === 7) return c.state.badges.includes(`${nsOf(c.registries)}:BADGE_ID_COAL` as Id);
+    if (id === 7) return c.state.badges.includes(`${baseNs(c.registries)}:BADGE_ID_COAL` as Id);
     return id >= 1 && id <= 8;
   }
   throw new Error(`tv: a type ${type} segment without its record`);

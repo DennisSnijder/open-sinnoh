@@ -5,6 +5,7 @@
  * names carry its id (`main:demo`, `lantern-nds:mods:demo`), so the demo never reads or writes the imported game's.
  * The device's own settings (options, controls, theme, the setup's answers) are shared by every game.
  */
+import { readStored, store } from './device-store.ts';
 export type GameScope = string | null;
 
 /** `name` for this game: as it is for the imported game (null), else with the base pack's id after a colon. */
@@ -22,21 +23,13 @@ const isGame = (v: string | null): v is ImportedGame => v !== null && (GAMES as 
 
 /** The game this device last chose, or null (none chosen, or the storage refused). */
 export function storedGame(): ImportedGame | null {
-  try {
-    const v = localStorage.getItem(GAME_KEY);
-    return isGame(v) ? v : null;
-  } catch {
-    return null;
-  }
+  const v = readStored(GAME_KEY);
+  return isGame(v) ? v : null;
 }
 
 /** Keeps the choice for the next visit; a refused storage only means the choice is asked again. */
 export function storeGame(game: ImportedGame): void {
-  try {
-    localStorage.setItem(GAME_KEY, game);
-  } catch {
-    // Blocked storage: the next visit asks again.
-  }
+  store(GAME_KEY, game);
 }
 
 /** `?game=`: an imported game, or a loud error for anything else. */

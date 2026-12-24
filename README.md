@@ -36,10 +36,11 @@ Hall of Fame and the credits, then on into the post-game:
   and trainer AI, the DS battle scene and touch command card, and the move animations from the game's own
   animation scripts.
 - **The world:** all of Sinnoh with the DS's movement, terrain, weather, day and night, HM moves, gym puzzles,
-  Fly, the Great Marsh and the Safari Game, berries, honey trees, the Poké Radar, swarms, the Underground's
-  mining, Poffins and Amity Square, eggs and the Day Care, the Pokétch with all 25 apps.
-- **Post-game:** the National Pokédex, Stark Mountain, the Battle Tower (singles, doubles, multi with a
-  partner), legendaries and roamers, and the event legendaries through Mystery Gift with gift codes.
+  Fly, the Great Marsh and the Safari Game, berries, honey trees, the Poké Radar, swarms, the Underground
+  (mining, traps, secret bases), Super Contests against the game's rivals, Poffins and Amity Square, eggs and the
+  Day Care, the Pokétch with all 25 apps.
+- **Post-game:** the National Pokédex, Stark Mountain, the five Battle Frontier facilities (the Tower also with
+  a partner), legendaries and roamers, and the event legendaries through Mystery Gift with gift codes.
 - **Quality of life (optional):** following Pokémon (with HeartGold's follower sprites as an add-on imported
   from your own HeartGold ROM), auto-run, fast-forward, a registered-item wheel, the repeat-Repel prompt,
   EV/IV view, renaming from the summary, a Pokédex name search, a suspend point, remappable controls, zoom,
@@ -49,9 +50,10 @@ Hall of Fame and the credits, then on into the post-game:
 - **Johto (optional, early):** after the Hall of Fame, a boat from Canalave to New Bark Town, with your own team and
   save. Johto comes from your own HeartGold ROM (see [Johto](#johto) below); so far New Bark to
   Violet City, its Gym and the first Johto badge, and Route 32.
+- **Mods (optional):** installed from a .zip in Options › DATA, and made with the tools and guide in
+  [docs/modding.md](docs/modding.md).
 
-Still to come: the other Battle Frontier facilities, Contests, the Underground's traps and secret
-bases, Wi-Fi features (answered as "no connection"), modding tools, then HeartGold and SoulSilver. See
+Still to come: the rest of Johto. Wireless and Wi-Fi features are out of scope: they answer as "no connection". See
 [STATUS.md](STATUS.md) for the current state and [ROADMAP.md](ROADMAP.md) for what's next.
 
 ## Supported ROMs
@@ -142,7 +144,8 @@ More in [docs/testing.md](docs/testing.md) and [docs/browser-tests.md](docs/brow
 | `packages/world` | The overworld simulation: movement, collision, NPCs, warps, terrain, weather |
 | `packages/render` | The three.js renderer for the field and the DS 3D pipeline's look |
 | `packages/battle` | Battles: the simulator adapter, the controller, trainer AI, move animations |
-| `packages/services` | Game services: marts, the PC, the Day Care, berries, Mystery Gift, the Battle Tower |
+| `packages/services` | Game services: marts, the PC, the Day Care, berries, Mystery Gift, the Battle Frontier, contests |
+| `packages/cart-save` | Reads a Platinum cartridge save into one of ours |
 | `packages/menus` | Headless models of the game's menus and screens |
 | `packages/audio` | The DS sound archive: a sequencer and synth in an AudioWorklet |
 | `packages/game` | The game: state, the loop, saves, packs and mods, the replay runner |

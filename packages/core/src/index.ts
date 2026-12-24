@@ -11,6 +11,7 @@ export * from './pack-folder.ts';
 export * from './pokemon.ts';
 export * from './egg.ts';
 export * from './friendship.ts';
+export * from './wild-lead.ts';
 export * from './bag.ts';
 export * from './medicine.ts';
 export * from './numbers.ts';

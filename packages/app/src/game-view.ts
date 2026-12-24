@@ -3,7 +3,7 @@
  * bridge and the menu (saves, mods, storage).
  */
 import { BUTTONS, DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
-import { baseBadgeCount, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
+import { baseBadgeCount, baseNs, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
 import { IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
@@ -13,7 +13,7 @@ import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visua
 import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
-import { openFileDialog } from './file-dialog.ts';
+import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
 import { computeLayout, readRenderScale, renderPixelRatio, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
@@ -23,6 +23,7 @@ import { updateRoms } from './update-roms.ts';
 import { isChunkError } from './chunk.ts';
 import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
 import { askRetry } from './save-retry.ts';
+import { isCartFile, readCartSave } from './cart-save.ts';
 import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
@@ -145,7 +146,7 @@ function pickFile(accept: string): Promise<File | null> {
     document.body.append(input);
     if (!openFileDialog(input)) {
       input.remove();
-      reject(new Error(S.rom.dialogRefused));
+      reject(new DialogRefused(S.rom.dialogRefused));
     }
   });
 }
@@ -163,7 +164,7 @@ function pickFolder(): Promise<File[] | null> {
     document.body.append(input);
     if (!openFileDialog(input)) {
       input.remove();
-      reject(new Error(S.rom.dialogRefused));
+      reject(new DialogRefused(S.rom.dialogRefused));
     }
   });
 }
@@ -885,8 +886,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const starterChoice = isStarterChoice(panelView, session.game.registries);
     if (starterChoice) {
       if (!starter) {
-        const ns = [...session.game.registries.newGame.keys()][0]!.split(':')[0]!;
-        starter = new StarterScene({ parent: root, registries: session.game.registries, ns, assets: source.assets, font: session.font, input }, panelView);
+        starter = new StarterScene({ parent: root, registries: session.game.registries, ns: baseNs(session.game.registries), assets: source.assets, font: session.font, input }, panelView);
         starter.resize(layout.safe);
       }
       starter.frame(panelView);
@@ -1182,12 +1182,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
       return S.game.exported;
     },
-    async importSave(ask) {
-      const file = await pickFile('.json,application/json');
+    async importSave(ask, review) {
+      const file = await pickFile('.json,.sav,.dsv,application/json,application/octet-stream');
       if (!file) return '';
       if (file.size > MAX_SAVE_FILE) throw new Error(S.game.saveTooLarge);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // A cartridge's save (told by its content) is turned into one of ours, shown, and then goes the same way.
+      const cart = isCartFile(bytes) ? await readCartSave(bytes, session.game, randomSeed()) : null;
+      if (cart && !(await review(cart.facts))) return '';
       if (!(await ask(titleActive ? S.game.replaceSaved : S.game.replaceGame))) return '';
-      const text = await file.text();
+      const text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
       // Loading validates it (strictly: shape, packs, ids) before anything is kept.
       try {
         await session.load(text);
@@ -1389,7 +1393,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       record: titleRecord,
       scope: source.scope,
       registries: session.game.registries,
-      ns: [...session.game.registries.newGame.keys()][0]!.split(':')[0]!,
+      ns: baseNs(session.game.registries),
       assets: source.assets,
       font: session.font,
       input,

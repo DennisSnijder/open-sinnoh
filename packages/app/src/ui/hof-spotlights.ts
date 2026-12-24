@@ -1,4 +1,4 @@
-/** The induction's six untextured quads, projected through its fixed camera (hall_of_fame.c).
+/** The induction's six untextured quads in screen coordinates (hall_of_fame.c; see hof-confetti.ts).
  * VBlank tasks advance twice per game tick. Each sweep reverses on crossing 10°/170°.
  */
 export function spotlightAngle(start: number, speed: number, steps: number): number {
@@ -11,7 +11,6 @@ export function spotlightAngle(start: number, speed: number, steps: number): num
 }
 
 export function drawSpotlights(g: CanvasRenderingContext2D, tick: number): void {
-  const scale = 96 / (5 * Math.tan(4004 * Math.PI * 2 / 65536));
   const origins = [-0.714, -0.429, -0.143, 0.143, 0.429, 0.714];
   const starts = [20, 60, 40, 140, 120, 160];
   const speeds = [0.75, 0.6875, 0.625];
@@ -25,10 +24,10 @@ export function drawSpotlights(g: CanvasRenderingContext2D, tick: number): void 
     const tipY = Math.sin(angle) * 2.5 - 1;
     g.fillStyle = colors[i % 3]!;
     g.beginPath();
-    g.moveTo(128 + (x - 80 / 4096) * scale, 96 + scale);
-    g.lineTo(128 + (x + 80 / 4096) * scale, 96 + scale);
-    g.lineTo(128 + (tipX + 576 / 4096) * scale, 96 - tipY * scale);
-    g.lineTo(128 + (tipX - 576 / 4096) * scale, 96 - tipY * scale);
+    g.moveTo(128 + (x - 80 / 4096) * 128, 192);
+    g.lineTo(128 + (x + 80 / 4096) * 128, 192);
+    g.lineTo(128 + (tipX + 576 / 4096) * 128, 96 - tipY * 96);
+    g.lineTo(128 + (tipX - 576 / 4096) * 128, 96 - tipY * 96);
     g.closePath();
     g.fill();
   }

@@ -166,9 +166,6 @@ export function importUndergroundArt(fs: NitroFs, sheets: Sheets, miningObjects:
   sheets.obj('underground/transition_hole', transition, { ...TRANSITION.hole, nclr: TRANSITION.male.nclr });
 }
 
-/** The objects sheet's cell for a table entry and shine step. */
-export const miningObjectCell = (o: Pick<MiningObject, 'sprite' | 'palette'>, step: number): string => `${o.sprite}-${o.palette}-${step}`;
-
 /** The traps' 2D art (see the header) and the smoke patterns. */
 export function importTrapArt(fs: NitroFs, sheets: Sheets): { smoke: number[][]; bigSmoke: number[] } {
   const narc = narcOf(fs, TRAP.path, TRAP.count);

@@ -3,7 +3,7 @@
  * `GameState.gameTime.now`; this keeps it in step with the game clock.
  */
 import { clockDay, clockSeconds, type ClockTime } from '@opensinnoh/core';
-import type { GameTime, StubLog } from '@opensinnoh/contracts';
+import type { GameTime } from '@opensinnoh/contracts';
 
 /** Decomp GameTime_StartPenalty: 24 hours. */
 export const PENALTY_MINUTES = 24 * 60;
@@ -18,9 +18,9 @@ export function newGameTime(now: ClockTime): GameTime {
  * events (FieldSystem_HandleDailyEvents); a clock behind `now` moves `now` back with nothing else; whole
  * minutes forward count the penalty down (GameTime_DecrementPenalty, capped at 24 h first) and run the
  * timed events (sub_02055B64: berries, honey trees, the TV slot, Shaymin), then move `now` on.
- * The callbacks run the implemented daily and timed events; the remaining daily ones stay a counted stub.
+ * The callbacks run them.
  */
-export function updateGameTime(t: GameTime, clock: ClockTime, log: StubLog, onDaily?: (days: number) => void, onMinutes?: (minutes: number) => void): void {
+export function updateGameTime(t: GameTime, clock: ClockTime, onDaily?: (days: number) => void, onMinutes?: (minutes: number) => void): void {
   const was = clockSeconds(t.now);
   const is = clockSeconds(clock);
   if (is < was) {
@@ -32,7 +32,6 @@ export function updateGameTime(t: GameTime, clock: ClockTime, log: StubLog, onDa
   // events run once per day even when less than a minute passed.
   const newDay = clockDay(clock) > clockDay(t.now);
   if (newDay && onDaily) onDaily(clockDay(clock) - clockDay(t.now));
-  if (newDay) log.stub('clock:daily-events', 'remaining daily events (the Jubilife lottery trainer sync, …) are not implemented');
   if (minutes > 0) {
     t.penaltyMinutes = Math.max(0, Math.min(t.penaltyMinutes, PENALTY_MINUTES) - minutes);
     // Decomp sub_02055B64: the berry patches, the honey trees, the TV slot and Shaymin's Sky Forme (onMinutes); the

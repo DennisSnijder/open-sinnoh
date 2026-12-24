@@ -190,8 +190,11 @@ export interface AudioHost {
   setBgmPaused(player: 'field' | 'bgm', paused: boolean): void;
   /** Sound_SwapBGM: pause the field BGM and play another (trainer eyes-meet themes). */
   swapBgm(seq: Id): void;
-  /** Sound_PlayEffect. 0.71.0: `on` plays it on another effect player (0–3: PLAYER_SE_1–4) at a pitch (1/64 semitones), as the badges chime. */
-  playSe(seq: Id, on?: { player: number; pitch: number }): void;
+  /**
+   * Sound_PlayEffect; `pan`: Sound_PlayPannedEffect (-128 left to 127 right). 0.71.0: `on` plays it on another effect player
+   * (0–3: PLAYER_SE_1–4) at a pitch (1/64 semitones), as the badges chime.
+   */
+  playSe(seq: Id, pan?: number, on?: { player: number; pitch: number }): void;
   /** Sound_StopEffect. */
   stopSe(seq: Id): void;
   /** Sound_IsEffectPlaying: a sequence plays on that sound effect's player. */

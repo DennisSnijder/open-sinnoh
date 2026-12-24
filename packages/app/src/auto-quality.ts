@@ -8,6 +8,7 @@
  * watching. A step that helps is stored and announced. A hand-picked style after that is final: the look is the
  * player's, and this device is not watched again.
  */
+import { readStored, store } from './device-store.ts';
 export const AUTO_QUALITY_KEY = 'lantern-nds:auto-quality'; // the stored names keep the pre-rename prefix
 
 /** Stored: `eased`, the step helped and stays; `off`, the player chose the full look after it. Absent: watching. */
@@ -78,19 +79,11 @@ export class AutoQuality {
 }
 
 export function readStoredQuality(): StoredQuality {
-  try {
-    const v = localStorage.getItem(AUTO_QUALITY_KEY);
-    return v === 'eased' || v === 'off' ? v : null;
-  } catch {
-    return null; // Blocked storage.
-  }
+  const v = readStored(AUTO_QUALITY_KEY);
+  return v === 'eased' || v === 'off' ? v : null;
 }
 
 /** Blocked storage keeps it for this visit. */
 export function storeQuality(v: Exclude<StoredQuality, null>): void {
-  try {
-    localStorage.setItem(AUTO_QUALITY_KEY, v);
-  } catch {
-    // Blocked storage.
-  }
+  store(AUTO_QUALITY_KEY, v);
 }

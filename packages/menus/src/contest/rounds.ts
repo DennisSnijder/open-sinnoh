@@ -6,6 +6,7 @@
  * points 0; the dance and acting points each contestant's condition score + 1). They log `contest:placeholder:<round>`
  * once and are counted, as every stand-in is.
  */
+import { baseNs } from '@opensinnoh/contracts';
 import type { ContestDressUp, ContestRound, ContestRoundContext, ContestRoundKind, ContestRoundOutcome, CreateContestRound } from '@opensinnoh/contracts';
 import { conditionPoints } from '@opensinnoh/services';
 import { plainText } from '../strings.ts';
@@ -34,7 +35,7 @@ export const createContestRound: CreateContestRound = (kind, ctx) => {
 /** A placeholder round: the message until A (or a tap), then the outcome scored from condition. */
 export function placeholderRound(kind: ContestRoundKind, ctx: ContestRoundContext): ContestRound {
   ctx.log.stub(`contest:placeholder:${kind}`, `contest round ${kind}: placeholder (no gameplay; scored from condition only)`);
-  const ns = [...ctx.registries.newGame.values()][0]!.id.split(':')[0]!;
+  const ns = baseNs(ctx.registries);
   const text = (name: string, ...slots: string[]) => {
     const t = ctx.registries.texts.get(`${ns}:${name}`);
     if (!t) throw new Error(`contest: the pack has no text ${ns}:${name}`);

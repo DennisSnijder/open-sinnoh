@@ -3,8 +3,8 @@
  * healthbox parts, drawn whole-pixel on the dot grid (`image-rendering: pixelated`). A pack without a
  * picture (the fixture has no Pokémon icons or healthbox parts) gets our own placeholder, drawn the same size.
  */
-import type { AssetRef, AssetSource, Registries, Ui2dSheet } from '@opensinnoh/contracts';
-import type { Id } from '@opensinnoh/core';
+import { baseNs, type AssetRef, type AssetSource, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
+import { nsOf, type Id } from '@opensinnoh/core';
 import { S } from '../strings/index.ts';
 import { speciesPlaceholder } from './icons.ts';
 
@@ -109,8 +109,7 @@ export class Art {
   /** A base pack sheet by path (`poketch/digits`), or any pack's by full id (a mod Pokétch app's own sheets). */
   sheet(path: string): Ui2dSheet | undefined {
     if (path.includes(':')) return this.registries().ui2d.get(path as Id);
-    const ns = [...this.registries().newGame.keys()][0]!.split(':')[0]!;
-    return this.registries().ui2d.get(`${ns}:ui2d/${path}` as Id);
+    return this.registries().ui2d.get(`${baseNs(this.registries())}:ui2d/${path}` as Id);
   }
 
   /**
@@ -121,7 +120,7 @@ export class Art {
     const reg = this.registries();
     if (egg) form = species.endsWith(':SPECIES_MANAPHY') ? 1 : 0;
     // Eggs use the egg record's icon (decomp PokeIconSpriteIndex: ICON_EGG).
-    const sprites = reg.pokemonSprites.get(egg ? (`${species.split(':')[0]}:SPECIES_EGG` as Id) : species);
+    const sprites = reg.pokemonSprites.get(egg ? (`${nsOf(species)}:SPECIES_EGG` as Id) : species);
     const box = document.createElement('span');
     box.className = 'mon-icon-box';
     box.setAttribute('aria-hidden', 'true');
@@ -290,7 +289,7 @@ export class Art {
     // BoxPokemon_BuildSpriteTemplate hides the hatchling; only Manaphy has distinct egg art.
     if (egg) {
       form = species.endsWith(':SPECIES_MANAPHY') ? 1 : 0;
-      species = `${species.split(':')[0]}:SPECIES_EGG` as Id;
+      species = `${nsOf(species)}:SPECIES_EGG` as Id;
     }
     const sprites = this.registries().pokemonSprites.get(species);
     const f = sprites?.forms[form] ?? sprites?.forms[0];

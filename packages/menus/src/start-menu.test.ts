@@ -115,7 +115,7 @@ describe("the badges' polish (trainer_case main.c, badge_chimes.c)", () => {
   const COAL = id('BADGE_ID_COAL');
   function card(state: ReturnType<typeof newGameState>) {
     const played: string[] = [];
-    const sound = { playSe: (seq: string, on?: { player: number; pitch: number }) => void played.push(`${seq.split(':')[1]}${on ? ` ${on.player} ${on.pitch}` : ''}`) } as unknown as NonNullable<AppHost['sound']>;
+    const sound = { playSe: (seq: string, _pan: number, on?: { player: number; pitch: number }) => void played.push(`${seq.split(':')[1]}${on ? ` ${on.player} ${on.pitch}` : ''}`) } as unknown as NonNullable<AppHost['sound']>;
     const seqs = new Map([1682, 1683, 1684, 1685].map((sourceIndex) => [id(`SEQ_${sourceIndex}`), { ...[...registries.sequences.values()][0]!, id: id(`SEQ_${sourceIndex}`), sourceIndex }]));
     const app = createApp({ app: 'start-menu' }, { registries: { ...registries, sequences: seqs }, state, host: { ...host(), sound }, log: { stub: () => {} } });
     const tap = (t: string) => app.step({ held: [], pressed: [], touch: null, tap: t });

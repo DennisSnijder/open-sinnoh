@@ -18,12 +18,13 @@
 import type { Id } from '@opensinnoh/core';
 import { deskScale } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
-import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type PokemonFace, type PokemonSpriteForm, type Registries, type Ui2dAnimation, type Ui2dSheet } from '@opensinnoh/contracts';
+import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dAnimation, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
-import { drawText } from '@opensinnoh/text';
+import { drawText, textWidth } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
+import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
-import { capFlash, reduceFlashing } from '@opensinnoh/render/flash';
+import { capFlash } from '@opensinnoh/render/flash';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
 export const SCENE = { width: 256, height: 192 } as const;
@@ -93,6 +94,8 @@ function actorBob(view: BattleView, battler: number): number {
 }
 /** A foe's shadow lies this far under its place (decomp MON_SPRITE_SHADOW_Y), however high it hovers or moves. */
 const SHADOW_DY = 36;
+/** The substitute's doll has the small shadow, right under it (decomp ov12_02238390). */
+const DOLL_SHADOW = { size: 1, x: 0 };
 /** A sheet animation's cell after `tick` ticks: a looping one goes round, a forward one stays on its last. */
 function cellAt(anim: Ui2dAnimation, tick: number): number {
   const total = anim.frames.reduce((n, f) => n + f.ticks, 0);
@@ -128,6 +131,8 @@ const NUMBERS = {
 } as const;
 /** The textbox: window (2, 19), 27×4 tiles, in the message frame the FRAME option picks (decomp BattleSystem_GetOptionsFrame). */
 const TEXTBOX = { x: 16, y: 152, width: 216, height: 32 };
+/** The level-up window's interior. */
+const LEVEL_UP = { x: 136, y: 56, width: 112, height: 96 };
 const messageFrame = (frame: number) => `ui2d/windows/message_box_${String(frame).padStart(2, '0')}`;
 
 /** The battle backgrounds' art: this many rows of their map, black under it (the DS's textbox covers it). */
@@ -308,7 +313,7 @@ export class BattleScene {
       sheet(terrain?.player[view.time]),
       ...['enemy', view.kind === 'safari' ? 'safari' : view.topology === 'single' ? 'player_singles' : 'player_doubles', 'parts', 'digits'].map((n) => sheet(this.ns(`ui2d/battle/healthbox/${n}`))),
       sheet(this.ns(messageFrame(this.deps.frame()))),
-      ...['shadows', 'party_gauge'].map((n) => sheet(this.ns(`ui2d/battle/${n}`))),
+      ...['shadows', 'party_gauge', 'substitute'].map((n) => sheet(this.ns(`ui2d/battle/${n}`))),
       ...trainers.flatMap((c) => [sheet(reg.trainerSprites.get(c)?.front), sheet(reg.trainerSprites.get(c)?.back)]),
       ...mons.map((m) => {
         const sprites = reg.pokemonSprites.get(m.species);
@@ -450,8 +455,8 @@ export class BattleScene {
       this.particles.draw(ctx, view.anim.particles, this.origin, this.scale, (x, y) => this.shift(x, y));
     }
     const box = (side: BattlerView['side'], draw: () => void) => (this.stage ? this.within(this.stage.boxes[side], draw) : draw());
-    for (const b of view.battlers) if (b.healthbox.visible) box(b.side, () => this.drawHealthbox(b, bob(b)));
-    if (view.safari?.healthbox.visible) box('player', () => this.drawSafariHealthbox(view.safari!));
+    for (const b of view.battlers) if (b.healthbox.visible && !view.anim?.hideHealthboxes) box(b.side, () => this.drawHealthbox(b, bob(b)));
+    if (view.safari?.healthbox.visible && !view.anim?.hideHealthboxes) box('player', () => this.drawSafariHealthbox(view.safari!));
     for (const g of view.partyGauges ?? []) box(g.side, () => this.drawPartyGauge(g));
     // The ball is an OBJ above the healthboxes (its arc passes the enemy's box).
     if (view.ball) this.shifted(view.ball.x, view.ball.y, () => this.drawBall(view.ball!));
@@ -463,6 +468,10 @@ export class BattleScene {
     if (!view.prompt) {
       if (this.stage) this.within(this.stage.text, () => this.drawTextbox(view));
       else this.drawTextbox(view);
+    }
+    if (view.levelUp) {
+      if (this.stage) this.within(this.stage.text, () => this.drawLevelUp(view.levelUp!));
+      else this.drawLevelUp(view.levelUp);
     }
     if (this.panel) {
       ctx.restore();
@@ -576,14 +585,14 @@ export class BattleScene {
 
   /** BG2 holding a battler's picture (LoadPokemonSpriteIntoBg). */
   private drawBgMon(m: AnimBgMonView): void {
-    const look = this.look(m.picture);
-    if (!look) return;
+    const pic = this.picture(m.picture);
+    if (!pic?.img) return;
     const c = this.bgMonCanvas;
     c.width = 80;
     c.height = 80;
     const g = c.getContext('2d')!;
     g.imageSmoothingEnabled = false;
-    g.drawImage(look.img, 0, look.face.y, 80, 80, 0, 0, 80, 80);
+    g.drawImage(pic.img, pic.x, pic.y, 80, 80, 0, 0, 80, 80);
     fadeImage(g, 80, 80, m.fade);
     // Where its middle shows on the screen (the layer wraps at 512; a line of its own scroll sways around it).
     const [mx, my] = m.lines ? m.lines[Math.floor(SCENE.height / 2)]! : [m.x, m.y];
@@ -592,43 +601,45 @@ export class BattleScene {
   }
 
   /**
-   * A battler's picture: its form, face and atlas (the battler's gender and shininess when it is on the field: those it
-   * shows, its `look` after Transform).
+   * A picture's first 80×80 frame, its place in its image and its height: a battler's form and face (of its gender and
+   * shininess when it is on the field: those it shows, its `look` after Transform), or the substitute's doll. Null: no art.
    */
-  private picture(p: AnimPicture): { form: PokemonSpriteForm | undefined; face: PokemonFace | undefined; img: Img | null } {
+  private picture(p: AnimPicture): { img: Img | null; x: number; y: number; yOffset: number } | null {
+    const name = p.back ? 'back' : 'front';
+    if (p.substitute) {
+      const sheet = this.deps.registries().ui2d.get(this.ns('ui2d/battle/substitute'));
+      if (!sheet) return null;
+      const cell = sheet.cells[sheet.names!.indexOf(name)]!;
+      return { img: this.image(sheet.atlas), x: cell.x, y: cell.y, yOffset: 40 - cell.oy };
+    }
     const v = this.battlers.find((x) => x.battler === p.battler);
     const b = v?.look ?? v;
     const sprites = this.deps.registries().pokemonSprites.get(p.species);
     const form = sprites?.forms[p.form] ?? sprites?.forms[0];
-    const name = p.back ? 'back' : 'front';
     const face = (b?.gender === 'female' && form?.[`${name}Female`]) || form?.[name];
-    const img = form ? this.image(b?.shiny ? form.shinyAtlas : form.atlas) : null;
-    return { form, face: face || undefined, img };
+    return form && face ? { img: this.image(b?.shiny ? form.shinyAtlas : form.atlas), x: 0, y: face.y, yOffset: face.yOffset } : null;
   }
 
-  private look(p: AnimPicture): { img: Img; face: PokemonFace } | null {
-    const { face, img } = this.picture(p);
-    return img && face ? { img, face } : null;
+  /** The picture a battler shows by itself: its own, its target's after Transform, or its substitute's doll. */
+  private own(b: BattlerView): AnimPicture {
+    const { species, form } = b.look ?? b;
+    return { battler: b.battler, species, form, back: b.side !== 'enemy', ...(b.substitute ? { substitute: true as const } : {}) };
   }
 
   /** The stat change pattern seen through a battler's silhouette (decomp: BG2 inside the OBJ window of its sprite copy). */
   private drawOverlay(view: BattleView, o: NonNullable<NonNullable<BattleView['anim']>['overlay']>): void {
     const b = view.battlers.find((v) => v.battler === o.mask);
     const s = this.sheet(o.sheet);
-    const look = b?.look ?? b;
-    const sprites = look ? this.deps.registries().pokemonSprites.get(look.species) : undefined;
-    const form = sprites?.forms[look!.form] ?? sprites?.forms[0];
-    const face = b && look && ((look.gender === 'female' && form?.[b.side === 'enemy' ? 'frontFemale' : 'backFemale']) || form?.[b.side === 'enemy' ? 'front' : 'back']);
-    const img = look && form ? this.image(look.shiny ? form.shinyAtlas : form.atlas) : null;
+    const pic = b && this.picture(this.own(b));
     const cell = s?.sheet.cells[0];
-    if (!b?.visible || !s || !cell || !img || !face) return;
+    if (!b?.visible || !s || !cell || !pic?.img) return;
     const g = this.scratchCtx(80, 80);
-    g.drawImage(img, 0, face.y, 80, 80, 0, 0, 80, 80);
+    g.drawImage(pic.img, pic.x, pic.y, 80, 80, 0, 0, 80, 80);
     g.globalCompositeOperation = 'source-in';
     const pos = this.place(b);
     const { x: sx, y: sy } = this.shift(pos.x, pos.y);
     const left = pos.x + b.dx - 40;
-    const top = pos.y + face.yOffset - this.float(b) - 40;
+    const top = pos.y + pic.yOffset - this.float(b) - 40;
     // The pattern is a BG layer: screen position (x, y) shows its pixel (x + dx, y + dy), wrapping.
     for (let y = -((((top + o.dy) % cell.h) + cell.h) % cell.h); y < 80; y += cell.h)
       for (let x = -((((left + o.dx) % cell.w) + cell.w) % cell.w); x < 80; x += cell.w) g.drawImage(s.img, cell.x, cell.y, cell.w, cell.h, x, y, cell.w, cell.h);
@@ -860,15 +871,14 @@ export class BattleScene {
     this.shifted(x + (copy?.x ?? anim?.dx ?? 0), y + (copy?.y ?? anim?.dy ?? 0), () => this.drawBattlerAt(b, anim, copy, bob));
   }
 
-  /** How high a foe hovers over its shadow (decomp MON_SPRITE_SHADOW_HEIGHT, of its own species); it comes down as it faints. */
-  private float(b: BattlerView): number {
-    const height = b.side === 'enemy' ? (this.deps.registries().pokemonSprites.get(b.species)?.yOffset ?? 0) : 0;
-    return height > 0 ? Math.max(0, height - b.clip) : height;
+  /** How high a foe hovers over its shadow (decomp MON_SPRITE_SHADOW_HEIGHT, of the species it shows; a doll stands on the ground). */
+  private float(b: BattlerView, doll = b.substitute === true): number {
+    return b.side === 'enemy' && !doll ? (this.deps.registries().pokemonSprites.get((b.look ?? b).species)?.yOffset ?? 0) : 0;
   }
 
   /** The shadow under a foe (decomp pokemon_sprite.c: battler sprites only have one on the enemy's side). */
   private drawShadow(b: BattlerView, t: AnimBattlerView | null): void {
-    const shadow = this.deps.registries().pokemonSprites.get(b.species)?.shadow;
+    const shadow = (t?.picture ?? b).substitute ? DOLL_SHADOW : this.deps.registries().pokemonSprites.get((b.look ?? b).species)?.shadow;
     const id = this.ns('ui2d/battle/shadows');
     if (!shadow?.size || !b.visible || b.clip || t?.hidden || t?.partial || t?.cropBottom || !this.deps.registries().ui2d.has(id)) return;
     const s = this.sheet(id);
@@ -882,7 +892,7 @@ export class BattleScene {
     ctx.save();
     ctx.globalAlpha = t?.alpha ?? 1;
     this.shifted(x + dx, y, () => {
-      const fade = b.introShade !== undefined ? { color: 0, amount: b.introShade * 16 } : (t?.fade ?? null);
+      const fade = t?.fade ?? b.tint;
       if (fade) {
         const g = this.scratchCtx(c.w, c.h);
         g.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
@@ -908,17 +918,16 @@ export class BattleScene {
   private drawBattlerAt(b: BattlerView, anim: AnimBattlerView | null, copy: AnimSpriteView | undefined, bob: number): void {
     const t: AnimBattlerView | null = copy ? { battler: b.battler, dx: copy.x, dy: copy.y, scaleX: copy.scaleX, scaleY: copy.scaleY, rotation: copy.rotation, pivotX: 0, pivotY: 0, hidden: false, fade: copy.fade, alpha: copy.alpha } : anim;
     const pos = this.place(b);
-    // Another battler's picture in its place (Transform, Role Play), at that picture's height.
-    const look = b.look ?? b;
-    const picture = (copy ? copy.picture : anim?.picture) ?? { battler: b.battler, species: look.species, form: look.form, back: b.side !== 'enemy' };
-    const { form, face, img } = this.picture(picture);
+    // Another picture in its place (Transform, Role Play, Substitute), at that picture's height.
+    const shown = (copy ? copy.picture : anim?.picture) ?? this.own(b);
+    const pic = this.picture(shown);
     const mosaic = copy?.mosaic ?? b.mosaic ?? 0;
     const k = this.scale;
     // Its entrance: which of its two pictures, and how that one moves.
     const entrance = copy ? undefined : b.entrance;
     const frameX = (entrance?.frame ?? 0) * 80;
     const cx = pos.x + b.dx + (t?.dx ?? 0) + (entrance?.dx ?? 0);
-    const top = pos.y + (face?.yOffset ?? 0) - this.float(b) - 40 + (t?.dy ?? 0) + (entrance?.dy ?? 0) + bob;
+    const top = pos.y + (pic?.yOffset ?? 0) - this.float(b, shown.substitute === true) - 40 + (t?.dy ?? 0) + (entrance?.dy ?? 0) + bob;
     const { ctx } = this;
     ctx.save();
     if (!applyBattlerTransform(ctx, t, { x: this.origin.x + cx * k, y: this.origin.y + (top + 40) * k, k })) {
@@ -936,47 +945,37 @@ export class BattleScene {
       ctx.rect(this.origin.x + (cx - 40 + t.partial.x) * k, this.origin.y + (top + t.partial.y) * k, t.partial.w * k, t.partial.h * k);
       ctx.clip();
     }
-    // Fainting: the sprite sinks behind its own baseline (an animation's scaled sprite is not clipped).
-    if (b.introShade === undefined && ((!t && !entrance) || b.clip)) {
+    // Fainting: the sprite sinks into the ground (a hovering foe came down to it first).
+    if (b.clip) {
       ctx.beginPath();
-      ctx.rect(this.origin.x + (cx - 40) * k, this.origin.y + top * k, 80 * k, 80 * k);
+      ctx.rect(this.origin.x + (cx - 40) * k, this.origin.y + (top + Math.max(0, this.float(b))) * k, 80 * k, 80 * k);
       ctx.clip();
     }
-    if (!form || !face) {
+    if (!pic) {
       // No art: a placeholder disc.
       this.placeholders++;
-      ctx.fillStyle = b.flash ? '#fff' : b.side === 'enemy' ? '#c06040' : '#4060c0';
+      ctx.fillStyle = b.tint?.amount === 16 ? css555(b.tint.color) : b.side === 'enemy' ? '#c06040' : '#4060c0';
       ctx.beginPath();
       ctx.arc(this.origin.x + cx * k, this.origin.y + (top + 52 + b.dy) * k, 24 * k * b.scale, 0, Math.PI * 2);
       ctx.fill();
-    } else if (img) {
+    } else if (pic.img) {
       const s = b.scale;
       const x = cx - 40 * s;
       const y = top + 80 - 80 * s + b.dy;
-      const fade = b.introShade !== undefined ? { color: 0, amount: b.introShade * 16 } : (t?.fade ?? entrance?.fade ?? null);
-      if (b.flash || fade || mosaic > 1) {
+      // Reduce flashing: a bright ball's colour never covers it whole.
+      const tint = b.tint && isBright555(b.tint.color) ? { ...b.tint, amount: 16 * capFlash(b.tint.amount / 16) } : b.tint;
+      const fade = t?.fade ?? entrance?.fade ?? tint ?? null;
+      if (fade || mosaic > 1) {
         const c = this.scratch;
         c.width = 80;
         c.height = 80;
         const g = c.getContext('2d')!;
         g.clearRect(0, 0, 80, 80);
-        g.drawImage(img, frameX, face.y, 80, 80, 0, 0, 80, 80);
-        if (b.flash) {
-          g.globalCompositeOperation = 'source-in';
-          g.fillStyle = '#fff';
-          g.fillRect(0, 0, 80, 80);
-          g.globalCompositeOperation = 'source-over';
-        } else fadeImage(g, 80, 80, fade);
+        g.drawImage(pic.img, pic.x + frameX, pic.y, 80, 80, 0, 0, 80, 80);
+        fadeImage(g, 80, 80, fade);
         mosaicImage(g, 80, 80, mosaic);
-        // Reduce flashing: the white flash is laid over the Pokémon at a capped alpha instead of replacing it.
-        const alpha = ctx.globalAlpha;
-        if (b.flash && reduceFlashing()) {
-          this.blit(img, frameX, face.y, 80, 80, x, y, s);
-          ctx.globalAlpha = alpha * capFlash(1);
-        }
         this.blit(c, 0, 0, 80, 80, x, y, s);
-        ctx.globalAlpha = alpha;
-      } else this.blit(img, frameX, face.y, 80, 80, x, y, s);
+      } else this.blit(pic.img, pic.x + frameX, pic.y, 80, 80, x, y, s);
     }
     ctx.restore();
   }
@@ -1033,8 +1032,9 @@ export class BattleScene {
     });
     // The sheet's own pixel (px, py) lands at DS (ax − ox + px, ay − oy + py).
     const at = (p: readonly [number, number]): [number, number] => [ax - c.ox + p[0], anchor.y - c.oy + p[1]];
-    this.cell(s, 0, ax, anchor.y);
-    if (b.side === 'player' && !doublesBox) {
+    const box = (img: CanvasImageSource, x: number, y: number): void => {
+      this.blit(img, x, y, c.w, c.h, ax - c.ox, anchor.y - c.oy);
+      if (b.side !== 'player' || doublesBox) return;
       // The DS box runs off the right screen edge; beyond it (wide screens) its left frame, mirrored, closes it.
       const [x0, y0] = at([c.w, 0]);
       const k = this.scale;
@@ -1042,9 +1042,10 @@ export class BattleScene {
       ctx.save();
       ctx.translate(this.origin.x + (x0 + 8) * k, 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(s.img, c.x + 18, c.y, 8, c.h, 0, this.origin.y + y0 * k, 8 * k, c.h * k);
+      ctx.drawImage(img, x + 18, y, 8, c.h, 0, this.origin.y + y0 * k, 8 * k, c.h * k);
       ctx.restore();
-    }
+    };
+    box(s.img, c.x, c.y);
     const L = HEALTHBOX[doublesBox ? 'playerDoubles' : b.side];
     const [nx, ny] = at(L.name);
     this.text(b.name, nx, ny, ['#f8f8f8', '#383838']);
@@ -1088,6 +1089,15 @@ export class BattleScene {
         const [ex, ey] = at(P.exp);
         e.fill.forEach((n, i) => this.part(`exp_fill_${b.exp!.span ? n : 0}`, ex + i * 8, ey));
       }
+    }
+    if (b.healthbox.flash) {
+      // The DS blends the box's whole palette: its shape in the colour, over all that is in it.
+      const flash = this.scratchCtx(c.w, c.h);
+      flash.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+      fadeImage(flash, c.w, c.h, { color: 0x73a5, amount: 16 });
+      this.ctx.globalAlpha = b.healthbox.flash / 16;
+      box(this.scratch, 0, 0);
+      this.ctx.globalAlpha = 1;
     }
   }
 
@@ -1144,9 +1154,42 @@ export class BattleScene {
   }
 
   /** One line of the message font at DS (x, y), recoloured to fg / shadow. */
-  private text(s: string, x: number, y: number, colors: [string, string]): void {
+  private text(s: string, x: number, y: number, colors: readonly [string, string]): void {
     const font = tinted(this.deps.font(), colors);
     drawText(this.ctx, font, s, this.origin.x + x * this.scale, this.origin.y + y * this.scale, this.scale);
+  }
+
+  /** The level-up window (decomp Window_Add 17, 7, 14 × 12 tiles): names, and the values to their right edge; above it, a benched Pokémon. */
+  private drawLevelUp({ stats, mon }: NonNullable<BattleView['levelUp']>): void {
+    const { ink, male, female } = PALETTES;
+    const { x, y, width, height } = LEVEL_UP;
+    this.window(x, y, width, height);
+    stats.forEach((s, i) => {
+      this.text(s.name, x, y + 16 * i, ink);
+      this.text(s.value, x + width - 4 - textWidth(this.deps.font(), s.value), y + 16 * i, ink);
+    });
+    if (!mon) return;
+    this.window(x, 8, width, 32);
+    const sprites = this.deps.registries().pokemonSprites.get(mon.species);
+    const icon = sprites && this.image((sprites.forms[mon.form] ?? sprites.forms[0]!).icon);
+    if (icon) this.blit(icon, 0, 0, 32, 32, x - 4, 6);
+    mon.text.split('\n').forEach((line, i) => {
+      let at = x + 32;
+      // `{color 1}♂{color 0}`: the split's odd parts are the colours.
+      line.split(/\{color (\d)\}/).forEach((part, n, parts) => {
+        if (n % 2) return;
+        this.text(part, at, 8 + 16 * i, [ink, male, female][Number(parts[n - 1] ?? 0)]!);
+        at += textWidth(this.deps.font(), part);
+      });
+    });
+  }
+
+  /** A window in the field's standard frame around an interior rect. */
+  private window(x: number, y: number, width: number, height: number): void {
+    const frame = this.deps.registries().ui2d.get(this.ns('ui2d/windows/standard_field'));
+    const img = frame?.nineSlice && this.image(frame.atlas);
+    if (img) this.nineSlice(img, frame, x, y, width, height);
+    else this.fill('#f8f8f8', x - 4, y - 4, width + 8, height + 8);
   }
 
   private drawTextbox(view: BattleView): void {
@@ -1247,7 +1290,7 @@ function sliceOffset(f: number, higher: boolean): number {
 const tintCache = new WeakMap<LoadedFont, Map<string, LoadedFont>>();
 
 /** The font atlas recoloured (its dark ink → fg, its light shadow → shadow). */
-function tinted(font: LoadedFont, [fg, shadow]: [string, string]): LoadedFont {
+function tinted(font: LoadedFont, [fg, shadow]: readonly [string, string]): LoadedFont {
   let byFont = tintCache.get(font);
   if (!byFont) tintCache.set(font, (byFont = new Map()));
   const key = `${fg}/${shadow}`;

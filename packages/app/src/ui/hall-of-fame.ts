@@ -12,7 +12,7 @@
  *
  * Each scene is one root kept across ticks (redrawn in place); pictures draw once loaded.
  */
-import type { AssetRef, CreditsView, HallOfFamePcView, HallOfFameRecordView, HallOfFameSprite, HallOfFameView, SceneLine } from '@opensinnoh/contracts';
+import { baseNs, type AssetRef, type CreditsView, type HallOfFamePcView, type HallOfFameRecordView, type HallOfFameSprite, type HallOfFameView, type SceneLine } from '@opensinnoh/contracts';
 import { CreditsScenery } from '@opensinnoh/render';
 import type { Id } from '@opensinnoh/core';
 import { wordmark } from '@opensinnoh/ui';
@@ -20,6 +20,7 @@ import { framed, type DrawContext } from './apps.ts';
 import type { Art } from './art.ts';
 import { el } from './core.ts';
 import { sceneContext } from './evolution.ts';
+import { drawConfetti } from './hof-confetti.ts';
 import { drawSpotlights } from './hof-spotlights.ts';
 import { bikePose } from './credits-bike.ts';
 import { S } from '../strings/index.ts';
@@ -205,21 +206,13 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
     if (v.group) {
       const f = v.group.frame;
       clip(f.left, f.top, f.right + 1, f.top + 144, 'hall_of_fame/group');
-      const ns = [...d.registries.newGame.keys()][0]!.split(':')[0]!;
+      const ns = baseNs(d.registries);
       const trainer = d.registries.trainerSprites.get(`${ns}:TRAINER_CLASS_PLAYER_${v.group.player.gender === 'female' ? 'FEMALE' : 'MALE'}` as Id);
       const sheet = trainer && d.registries.ui2d.get(trainer.front);
       const img = sheet ? s.image(sheet.atlas) : null;
       const c = sheet?.cells[0];
       if (img && c) g.drawImage(img, c.x, c.y, c.w, c.h, 128 - c.ox, v.group.player.y - c.oy, c.w, c.h);
       for (const p of v.group.party) s.mon(d, p.mon, p.x, p.y);
-      if (v.group.confetti) {
-        // The confetti (decomp HallOfFame confetti task): falling flecks, from the tick.
-        const colors = ['#f8e050', '#f87878', '#78b0f8', '#78e078', '#f8f8f8'];
-        for (let i = 0; i < 48; i++) {
-          g.fillStyle = colors[i % colors.length]!;
-          g.fillRect((i * 53 + 7) % W, (((i * 37 + v.tick * (1 + (i % 3))) % (H + 8)) + H + 8) % (H + 8) - 4, 2, 2);
-        }
-      }
     }
     // BG0 is in front of the pictures (OBJ priority 3), but behind the black window mask and text.
     const window = v.member?.frame ? { x: v.member.frame.x, y: v.member.frame.y, w: 96, h: 128 }
@@ -230,6 +223,7 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
       g.rect(window.x, window.y, window.w, window.h);
       g.clip();
       drawSpotlights(g, v.tick);
+      if (v.group?.confetti != null) drawConfetti(g, v.group.confetti);
       g.restore();
     }
     if (v.wipe) {

@@ -163,7 +163,7 @@ describe('SoundSystem', () => {
 
   it('a sound effect may name its player and pitch (the badges polished on the trainer card)', () => {
     const { sound, sent } = system();
-    sound.playSe(F('SEQ_SE_BLIP'), { player: 2, pitch: 192 });
+    sound.playSe(F('SEQ_SE_BLIP'), 0, { player: 2, pitch: 192 });
     const start = sent.find((c) => c.op === 'start')!;
     expect(sent).toContainEqual({ op: 'pitch', handle: start.handle, pitch: 192 });
   });
