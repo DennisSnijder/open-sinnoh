@@ -4,13 +4,17 @@
  * field's camera while it is drawn. A place on the DS screen is the same share of the view, so nothing is letterboxed;
  * pictures keep their shape, at one whole scale. Black and white parts cover the view to its edges.
  *
- * Reduce flashing caps the white (render/flash.ts); "reduce motion" keeps the camera and the waves still and the balls
- * from spinning.
+ * Reduce flashing caps the white and ends in black instead (render/flash.ts). With "reduce motion" nothing moves: the
+ * field fades to black, and the Leaders and the League stand in their places.
  */
 import { CUT_IN_FLASH, CUT_INS, cutInKind, linear, quadratic } from '@opensinnoh/battle/cut-in';
-import type { BattleView, EncounterCutIn, FieldView, Registries, Ui2dSheet } from '@opensinnoh/contracts';
+import type { AnimParticle, BattleView, EncounterCutIn, FieldView, LoadedFont, Registries, Ui2dSheet } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
-import { capFlash } from '@opensinnoh/render/flash';
+import { ParticleCamera, ParticleManager, SplRandom } from '@opensinnoh/battle/particles';
+import { capFlash, reduceFlashing } from '@opensinnoh/render/flash';
+import { drawText } from '@opensinnoh/text';
+import { tint } from '../map-popup.ts';
+import { ParticleTextures } from './anim/draw.ts';
 
 type Img = CanvasImageSource & { width: number; height: number };
 type Transition = NonNullable<BattleView['transition']>;
@@ -22,8 +26,17 @@ const SCREEN = { width: 256, height: 192 } as const;
 /** Black (rather than white) opening flashes: the foe's level is not the higher one. */
 const flashesBlack = (cutIn: EncounterCutIn) => cutIn.endsWith('-lower');
 
+/** The Elite Four's particles (decomp EncounterEffect_EliteFourChampion: members 107 and 108, their first emitters). */
+const BURST = { system: 'cut_in_particles/107', emitters: 3 } as const;
+const STRIPES = { system: 'cut_in_particles/108', emitters: 4 } as const;
+
 /** The sheets a cut-in draws. */
 export function cutInSheets(cutIn: EncounterCutIn): string[] {
+  const [, name] = cutIn.split('-');
+  if (cutIn.startsWith('leader-')) return ['vs', `${name}_banner`, `${name}_mugshot`].map((n) => `ui2d/cut_in/${n}`);
+  if (cutIn.startsWith('league-')) {
+    return [...['vs', `${name}_banner`, `${name}_mugshot`, 'player_male', 'player_female'].map((n) => `ui2d/cut_in/${n}`), `ui2d/battle/${BURST.system}`, `ui2d/battle/${STRIPES.system}`];
+  }
   if (!cutIn.startsWith('trainer-')) return [];
   return [`ui2d/cut_in/${cutIn === 'trainer-grass-lower' || cutIn === 'trainer-water-lower' ? 'ball_large' : 'ball'}`];
 }
@@ -74,21 +87,39 @@ export function cutInView(view: FieldView, transition: BattleView['transition'] 
 /** The block columns' order (Unk_ov5_021F9988). */
 const BLOCKS = { order: [0, 2, 5, 7, 1, 6, 3, 4], rows: 6 } as const;
 
+/** What a cut-in draws with. */
+interface CutInArt {
+  sheet(name: string, dark?: boolean): { sheet: Ui2dSheet; img: Img } | null;
+  /** The particles of a system `frame` ticks after its emitters were made. */
+  particles(of: { system: string; emitters: number }, frame: number): AnimParticle[];
+  readonly textures: ParticleTextures;
+  /** The message font in the names' colours. */
+  font(): LoadedFont;
+  gender(): 'male' | 'female';
+}
+
 /** One cut-in frame: the canvas, and where the DS's places are on it. */
 class Frame {
   readonly W: number;
   readonly H: number;
-  /** Device px per DS px of the pictures: whole, by the view's area. */
+  /** Device px per DS px of the pictures: whole, by the view's area; at least `across` DS px fit its width. */
   readonly k: number;
 
   constructor(
     readonly ctx: CanvasRenderingContext2D,
     readonly field: HTMLCanvasElement,
-    readonly sheet: (name: string) => { sheet: Ui2dSheet; img: Img } | null,
+    readonly t: Transition,
+    readonly art: CutInArt,
+    across: number,
   ) {
     this.W = ctx.canvas.width;
     this.H = ctx.canvas.height;
-    this.k = Math.max(1, Math.round(Math.sqrt((this.W * this.H) / (SCREEN.width * SCREEN.height))));
+    this.k = Math.max(1, Math.min(Math.round(Math.sqrt((this.W * this.H) / (SCREEN.width * SCREEN.height))), Math.floor(this.W / across)));
+  }
+
+  /** A portrait view: what stands side by side on the DS is set one above the other. */
+  get narrow(): boolean {
+    return this.W < this.H;
   }
 
   /** A DS column or row: a share of the view inside the screen, the pictures' px beyond its edges. */
@@ -124,7 +155,7 @@ class Frame {
 
   /** ScreenScrollManager_ScrollX: the 192 rows in `waves` sine waves `size` px wide, 8 rows on a tick; `split`: every other pair of rows the other way. */
   waves(k: number, waves: number, size: number, split = false): void {
-    if (k < 0 || reducedMotion.matches) return;
+    if (k < 0) return;
     this.bands(SCREEN.height, (i) => {
       const dx = -Math.floor(Math.sin((((i + 8 * k) % SCREEN.height) * waves * 2 * Math.PI) / SCREEN.height) * size);
       return split && (i >> 1) % 2 ? -dx : dx;
@@ -143,9 +174,32 @@ class Frame {
     ctx.fill('evenodd');
   }
 
-  /** A sheet's cell with its origin at canvas (x, y). */
-  put(name: string, cell: number, x: number, y: number, o: { scale?: number; turn?: number; alpha?: number } = {}): void {
-    const s = this.sheet(name);
+  /** White over everything while the pictures get their colours. */
+  white(alpha: number): void {
+    this.fill('#fff', capFlash(alpha));
+  }
+
+  /** The end in white (StartScreenFade COLOR_WHITE); black with reduced flashing. */
+  out(alpha: number): void {
+    this.fill(reduceFlashing() ? '#000' : '#fff', alpha);
+  }
+
+  /** The VS (ov5_021E51B4) at its frame `k`: three outlines land on it one after the other, then it is filled. */
+  vs(k: number, x: number, y: number): void {
+    if (k < 0) return;
+    const still = reducedMotion.matches;
+    if (!still) for (let i = 0; i < 3 && k >= 3 * i; i++) this.put('vs', 1, x, y, { scale: linear(k - 3 * i, 2, 1, 6) });
+    if (still || k >= 9) this.put('vs', 0, x, y);
+  }
+
+  /** The trainer's name, its top left at canvas (x, y). */
+  name(x: number, y: number): void {
+    drawText(this.ctx, this.art.font(), this.t.foe!, Math.round(x), Math.round(y), this.k);
+  }
+
+  /** A sheet's cell with its origin at canvas (x, y). `dark`: a shadow, 14/16 black (EncounterEffect_BlendTrainerSpritePltt). */
+  put(name: string, cell: number, x: number, y: number, o: { scale?: number; turn?: number; alpha?: number; dark?: boolean } = {}): void {
+    const s = this.art.sheet(name, o.dark);
     if (!s) return;
     const c = s.sheet.cells[cell]!;
     const { ctx } = this;
@@ -153,7 +207,7 @@ class Frame {
     ctx.save();
     ctx.globalAlpha = o.alpha ?? 1;
     ctx.translate(Math.round(x), Math.round(y));
-    if (o.turn && !reducedMotion.matches) ctx.rotate(o.turn * 2 * Math.PI);
+    if (o.turn) ctx.rotate(o.turn * 2 * Math.PI);
     ctx.drawImage(s.img, c.x, c.y, c.w, c.h, -c.ox * k, -c.oy * k, c.w * k, c.h * k);
     ctx.restore();
   }
@@ -165,7 +219,9 @@ function slice(f: number, higher: boolean): number {
   return Math.floor(f <= 7 ? quadratic(f, 0, rest, -12, 7) : quadratic(f - 7, rest, SCREEN.width, 30, 6));
 }
 
-const DRAW: Record<EncounterCutIn, (f: Frame, tick: number) => void> = {
+type Local = Exclude<EncounterCutIn, `leader-${string}` | `league-${string}`>;
+
+const DRAW: Record<Local, (f: Frame, tick: number) => void> = {
   'grass-lower': (f, t) => wildGrass(f, t, false),
   'grass-higher': (f, t) => wildGrass(f, t, true),
   'water-lower': (f, t) => wildWater(f, t, 2, 12),
@@ -284,26 +340,179 @@ function wildCave(f: Frame, t: number): void {
   if (k > 0) f.circle(128, 96, linear(k, 256 / 160, 0, 12));
 }
 
-export class CutIns {
-  constructor(private readonly sheet: (id: Id) => { sheet: Ui2dSheet; img: Img } | null, private readonly ns: (path: string) => Id) {}
+/** The Leaders' banner on its 256 × 256 picture: its rows, and the teeth of the edge it opens with (ov5_021DED20). */
+const BANNER = { top: 42, bottom: 102, tooth: 16 } as const;
+
+/** EncounterEffect_GymLeader. */
+function leader(f: Frame, t: number, name: string): void {
+  const at = CUT_INS.leader;
+  const { ctx, W, H, k } = f;
+  if (t <= at.banner) return;
+  const still = reducedMotion.matches;
+  const coloured = t >= at.colour + 4;
+  if (coloured) f.fill('#000', 14 / 16);
+  // The banner as high up as on the DS; its rows by the DS's.
+  const top = Math.round((72 / SCREEN.height) * H - 30 * k);
+  const y = (row: number) => top + (row - BANNER.top) * k;
+  const banner = f.art.sheet(`${name}_banner`);
+  if (banner) {
+    const { top: from, bottom, tooth } = BANNER;
+    const edge = still ? -tooth * k : linear(t - at.banner - 1, W, -tooth * k, 6);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(W, y(from));
+    for (let row = from; row < bottom; row += tooth / 2) ctx.lineTo(edge + ((row - from) % tooth ? 0 : tooth * k), y(row));
+    ctx.lineTo(edge + tooth * k, y(bottom));
+    ctx.lineTo(W, y(bottom));
+    ctx.clip();
+    const scroll = still ? 0 : ((30 * (t - at.banner)) % 256) * k;
+    for (let x = -scroll; x < W; x += 256 * k) ctx.drawImage(banner.img, 0, from, 256, bottom - from, x, y(from), 256 * k, (bottom - from) * k);
+    ctx.restore();
+  }
+  // In portrait the name goes under the VS; on the DS it stands between the VS and the Leader.
+  const vsAt = f.narrow ? { x: 52 * k, y: y(62) } : { x: f.x(72), y: y(74) };
+  f.vs(t - at.vs, vsAt.x, vsAt.y);
+  if (t > at.mugshot) f.put(`${name}_mugshot`, 0, W - (SCREEN.width - (still ? 214 : quadratic(t - at.mugshot - 1, 272, 214, -64, 4))) * k, y(66), { dark: !coloured });
+  if (coloured) f.name(f.narrow ? 32 * k : W - (SCREEN.width - 122) * k, y(f.narrow ? 84 : 80));
+  f.white(t <= at.colour + 4 ? linear(t - at.colour - 1, 0, 1, 3) : linear(t - at.colour - 6, 1, 0, 3));
+  f.out(linear(t - at.fade - 1, 0, 1, 15));
+}
+
+/** EncounterEffect_EliteFourChampion. */
+function league(f: Frame, t: number, name: string): void {
+  const at = name === 'cynthia' ? CUT_INS['league-cynthia'] : CUT_INS.league;
+  const { W, H, k } = f;
+  if (t <= at.faces) return;
+  const still = reducedMotion.matches;
+  const coloured = t >= at.colour + 4;
+  if (coloured && !still) {
+    // Light rushing by behind the two, over the whole view.
+    const cover = Math.max(W / SCREEN.width, H / SCREEN.height);
+    f.art.textures.draw(f.ctx, f.art.particles(STRIPES, t - at.colour - 5), { x: (W - SCREEN.width * cover) / 2, y: (H - SCREEN.height * cover) / 2 }, cover);
+  }
+  // The player at the left edge, the foe at the right one; in portrait the foe above and the player below the VS.
+  const slide = t - at.faces - 1;
+  const [px, fx] = still ? [56, 200] : [quadratic(slide, -128, 56, 80, 6), quadratic(slide, 384, 200, -80, 6)];
+  const player = { x: px * k, y: f.narrow ? H / 2 + 42 * k : H / 2 - 4 * k };
+  const foe = { x: W - (SCREEN.width - fx) * k, y: f.narrow ? H / 2 - 42 * k : H / 2 - 4 * k };
+  if (!still) {
+    // They tremble (two ticks each way, wider and wider), then fly apart.
+    const n = Math.min(t, at.apart) - at.tremble;
+    const shake = n > 0 ? quadratic(n - 1, 0, -2, 0, at.apart - at.tremble - 1) * ((n >> 1) % 2 ? -1 : 1) : 0;
+    const apart = quadratic(t - at.apart - 1, 0, 192, 24, 16);
+    const by = (shake - apart) * k;
+    player.x += by;
+    player.y += by;
+    foe.x -= by;
+    foe.y -= by;
+  }
+  const run = coloured && !still ? t - at.colour - 4 : 0;
+  f.put(`${name}_banner`, run % 12, player.x + 16 * k, player.y + 4 * k);
+  f.put(`${name}_banner`, 12 + (run % 11), foe.x - 16 * k, foe.y + 4 * k);
+  f.put(`player_${f.art.gender()}`, 0, player.x, player.y, { dark: !coloured });
+  f.put(`${name}_mugshot`, 0, foe.x, foe.y, { dark: !coloured });
+  if (t >= at.burst && t <= at.apart) f.name(foe.x - 32 * k, foe.y + 12 * k);
+  f.vs(t - at.vs, W / 2, H / 2);
+  if (t > at.burst && t < at.colour && !still) f.art.textures.draw(f.ctx, f.art.particles(BURST, t - at.burst - 1), { x: W / 2 - (SCREEN.width / 2) * k, y: H / 2 - (SCREEN.height / 2) * k }, k);
+  f.white(t <= at.colour + 4 ? linear(t - at.colour - 1, 0, 1, 3) : linear(t - at.colour - 6, 1, 0, 6));
+  f.out(linear(t - at.apart - 1, 0, 1, 8));
+}
+
+export interface CutInDeps {
+  registries(): Registries;
+  sheet(id: Id): { sheet: Ui2dSheet; img: Img } | null;
+  ns(path: string): Id;
+  font(): LoadedFont;
+  gender(): 'male' | 'female';
+}
+
+export class CutIns implements CutInArt {
+  readonly textures: ParticleTextures;
+  private readonly shadows = new WeakMap<Img, HTMLCanvasElement>();
+  private readonly fonts = new WeakMap<LoadedFont, LoadedFont>();
+  private running: { system: string; manager: ParticleManager; frame: number; drawn: AnimParticle[] } | null = null;
+
+  constructor(private readonly deps: CutInDeps) {
+    this.textures = new ParticleTextures((id) => deps.sheet(id));
+  }
 
   /** The cut-in's pictures are in. */
   ready(t: Transition): boolean {
-    return cutInSheets(t.cutIn).every((name) => this.sheet(this.ns(name)));
+    return cutInSheets(t.cutIn).every((name) => this.deps.sheet(this.deps.ns(name)));
+  }
+
+  sheet(name: string, dark = false): { sheet: Ui2dSheet; img: Img } | null {
+    const s = this.deps.sheet(this.deps.ns(`ui2d/cut_in/${name}`));
+    if (!s || !dark) return s;
+    let img = this.shadows.get(s.img);
+    if (!img) {
+      img = document.createElement('canvas');
+      img.width = s.img.width;
+      img.height = s.img.height;
+      const g = img.getContext('2d')!;
+      g.drawImage(s.img, 0, 0);
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = `rgb(0 0 0 / ${14 / 16})`;
+      g.fillRect(0, 0, img.width, img.height);
+      this.shadows.set(s.img, img);
+    }
+    return { sheet: s.sheet, img };
+  }
+
+  /** The simulation runs a step a tick, from its start again when the ticks go back: the same picture at the same tick. */
+  particles({ system, emitters }: { system: string; emitters: number }, frame: number): AnimParticle[] {
+    if (frame < 0) return [];
+    if (this.running?.system !== system || this.running.frame > frame) {
+      const id = this.deps.ns(system);
+      const record = this.deps.registries().particleSystems.get(id);
+      if (!record) throw new Error(`cut-in: no particle system ${id}`);
+      const manager = new ParticleManager(record, new ParticleCamera(), new SplRandom(1));
+      for (let i = 0; i < emitters; i++) manager.createEmitter(i, () => {});
+      this.running = { system, manager, frame: -1, drawn: [] };
+    }
+    const r = this.running;
+    for (; r.frame < frame; r.frame++) {
+      r.drawn = [];
+      r.manager.draw(r.drawn);
+      r.manager.update();
+    }
+    return r.drawn;
+  }
+
+  font(): LoadedFont {
+    const font = this.deps.font();
+    let named = this.fonts.get(font);
+    if (!named) this.fonts.set(font, (named = tint(font, this.deps.registries().ui2d.get(this.deps.ns('ui2d/cut_in/name'))!.textColors![0]!)));
+    return named;
+  }
+
+  gender(): 'male' | 'female' {
+    return this.deps.gender();
   }
 
   /** Draws the cut-in at its tick over the (cleared) canvas; `field` is the field's canvas, just rendered. */
   draw(ctx: CanvasRenderingContext2D, field: HTMLCanvasElement, t: Transition): void {
-    const f = new Frame(ctx, field, (name) => this.sheet(this.ns(`ui2d/cut_in/${name}`)));
-    if (cutInEnded(t)) return f.fill('#000');
-    DRAW[t.cutIn](f, t.tick);
-    const flash = CUT_IN_FLASH.two[t.tick] ?? 0;
-    if (flashesBlack(t.cutIn)) f.fill('#000', flash);
-    else f.fill('#fff', capFlash(flash));
+    const { cutIn, tick } = t;
+    const faces = cutIn.startsWith('leader-') || cutIn.startsWith('league-');
+    const f = new Frame(ctx, field, t, this, faces ? 192 : 1);
+    if (faces) {
+      f.white(CUT_IN_FLASH.one[tick] ?? 0);
+      const name = cutIn.slice(cutIn.indexOf('-') + 1);
+      if (cutIn.startsWith('leader-')) leader(f, tick, name);
+      else league(f, tick, name);
+      return;
+    }
+    const last = CUT_INS[cutInKind(cutIn)].ticks - 1;
+    if (tick >= last) return f.fill('#000');
+    const flash = CUT_IN_FLASH.two;
+    if (reducedMotion.matches) return f.fill('#000', linear(tick - flash.length, 0, 1, last - flash.length));
+    DRAW[cutIn as Local](f, tick);
+    if (flashesBlack(cutIn)) f.fill('#000', flash[tick] ?? 0);
+    else f.white(flash[tick] ?? 0);
   }
 }
 
-/** The cut-in's last tick, all black: the game waits here for the battle's pictures. */
+/** The cut-in's last tick, all black (or white): the game waits here for the battle's pictures. */
 export const cutInEnded = (t: Transition): boolean => t.tick >= CUT_INS[cutInKind(t.cutIn)].ticks - 1;
 
 /** The cut-in has come to its own pictures. */

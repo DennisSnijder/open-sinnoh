@@ -18,6 +18,17 @@ describe('encounter cut-ins', () => {
     expect(chooseCutIn({ ...TRAINER, terrain: 'TERRAIN_SNOW' })).toBe('trainer-grass-lower');
   });
 
+  it('a Gym Leader, an Elite Four member and the Champion have their own, the rival none', () => {
+    const of = (trainerClass: string, more: Partial<CutInInput> = {}) => chooseCutIn({ ...TRAINER, trainerClass, ...more });
+    expect(of('TRAINER_CLASS_LEADER_ROARK')).toBe('leader-roark');
+    expect(of('TRAINER_CLASS_ELITE_FOUR_FLINT')).toBe('league-flint');
+    expect(of('TRAINER_CLASS_CHAMPION_CYNTHIA')).toBe('league-cynthia');
+    expect(of('TRAINER_CLASS_RIVAL')).toBe('trainer-grass-lower');
+    expect(of('TRAINER_CLASS_LEADER_ROARK', { art: false })).toBe('grass-lower');
+    // Cynthia's tremble is the shorter one.
+    expect(cutInTicks('league-cynthia')).toBeLessThan(cutInTicks('league-flint'));
+  });
+
   it('a pack without the art keeps the wild ones', () => {
     expect(chooseCutIn({ ...TRAINER, art: false })).toBe('grass-lower');
   });

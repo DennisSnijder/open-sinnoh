@@ -25,6 +25,7 @@ const FLASH = [0, 0, 5, 10, 16, 16, 16, 11, 6, 0];
 const flashes = (n: number): number[] => [0, ...Array.from({ length: n }, () => FLASH).flat(), 0].map((v) => v / 16);
 /** The opening flash by tick (0–1): two for most cut-ins, one for the ones that end in white. */
 export const CUT_IN_FLASH = { two: flashes(2), one: flashes(1) } as const;
+const F1 = CUT_IN_FLASH.one.length;
 const F2 = CUT_IN_FLASH.two.length;
 
 /**
@@ -51,6 +52,11 @@ export const CUT_INS = {
   'trainer-cave-lower': { art: F2, circle: F2 + 14, ticks: 46 },
   /** Three balls fall, then blocks of black pile up. */
   'trainer-cave-higher': { art: F2, balls: [22, 23, 26], blocks: 33, ticks: 83 },
+  /** A banner opens over the field, the VS lands on it, the Leader's shadow comes in; in a white flash it gets its colours and name. */
+  leader: { art: F1, banner: F1, vs: 31, mugshot: 47, colour: 64, fade: 100, ticks: 117 },
+  /** The player's and the foe's shadows meet at the VS; in a white flash they get their colours, tremble, and fly apart. */
+  league: { art: F1, faces: F1 + 1, burst: 16, vs: 17, colour: 50, tremble: 71, apart: 105, ticks: 116 },
+  'league-cynthia': { art: F1, faces: F1 + 1, burst: 16, vs: 17, colour: 50, tremble: 71, apart: 82, ticks: 93 },
 } as const;
 
 type Local = 'grass' | 'water' | 'cave';
@@ -63,18 +69,27 @@ function localCutIn(c: CutInInput): EncounterCutIn {
   return c.trainerClass && c.art ? `trainer-${place}-${level}` : `${place}-${level}`;
 }
 
+/** EncEffects_TrainerClassEffect: the classes with a cut-in of their own. The rival has none. */
+const CLASSES: Record<string, EncounterCutIn> = Object.fromEntries([
+  ...(['roark', 'gardenia', 'wake', 'maylene', 'fantina', 'candice', 'byron', 'volkner'] as const).map((n) => [`TRAINER_CLASS_LEADER_${n.toUpperCase()}`, `leader-${n}`]),
+  ...(['aaron', 'bertha', 'flint', 'lucian'] as const).map((n) => [`TRAINER_CLASS_ELITE_FOUR_${n.toUpperCase()}`, `league-${n}`]),
+  ['TRAINER_CLASS_CHAMPION_CYNTHIA', 'league-cynthia'],
+]);
+
 /** EncEffects_CutInEffect. */
 export function chooseCutIn(c: CutInInput): EncounterCutIn {
+  const own = c.art && c.trainerClass ? CLASSES[c.trainerClass] : undefined;
+  if (own && !c.doubles && !c.frontier) return own;
   return localCutIn(c);
 }
 
-/** A wild cut-in's timing does not depend on the level. */
+/** A wild cut-in's timing does not depend on the level, a Leader's or an Elite Four member's not on who it is. */
 export type CutInKind = keyof typeof CUT_INS;
 
 /** The row of `CUT_INS` of a cut-in. */
 export function cutInKind(cutIn: EncounterCutIn): CutInKind {
   if (cutIn in CUT_INS) return cutIn as CutInKind;
-  return cutIn.slice(0, cutIn.indexOf('-')) as Local;
+  return cutIn.slice(0, cutIn.indexOf('-')) as CutInKind;
 }
 
 /** LinearInterpolationTaskS32 and FX32: the value at step `k` (held at the ends). */

@@ -166,7 +166,7 @@ export class BattleScene {
   /** Move animations' particle textures, tinted and tiled as drawn. */
   private readonly particles = new ParticleTextures((id) => this.sheet(id));
   /** The encounter cut-ins over the field. */
-  private readonly cutIns = new CutIns((id) => this.sheet(id), (path) => this.ns(path));
+  private readonly cutIns = new CutIns({ registries: () => this.deps.registries(), sheet: (id) => this.sheet(id), ns: (path) => this.ns(path), font: () => this.deps.font(), gender: () => this.deps.gender() });
   /** The battlers of the view being drawn (a swapped picture takes its gender and shininess from its battler). */
   private battlers: BattlerView[] = [];
   /** The system asks for less motion: nothing bobs while the player picks a command. */
@@ -176,7 +176,7 @@ export class BattleScene {
 
   constructor(
     readonly canvas: HTMLCanvasElement,
-    private readonly deps: { registries: () => Registries; assets: AssetSource; font: () => LoadedFont; frame: () => number },
+    private readonly deps: { registries: () => Registries; assets: AssetSource; font: () => LoadedFont; frame: () => number; gender: () => 'male' | 'female' },
   ) {
     this.ctx = canvas.getContext('2d')!;
   }
