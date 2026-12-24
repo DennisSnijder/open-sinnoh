@@ -535,7 +535,7 @@ function overlays(p: Places, v: StorageView): HTMLElement[] {
   // ov19_021DB2FC: the message window (2, 21) 27 × 2 tiles under the menu; two lines take the frame's height above.
   if (v.message) {
     const b = band(p, 'box-message', message, 'foot');
-    b.node.append(at(messageBox(b.d, v.message.text, v.message.waiting), 0, 0, b.width, message));
+    b.node.append(at(messageBox(b.d, v.message), 0, 0, b.width, message));
     out.push(b.node);
   }
   if (v.itemInfo) out.push(itemInfoBand(p, v.itemInfo));

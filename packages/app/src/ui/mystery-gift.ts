@@ -53,7 +53,7 @@ export function mysteryGift(wide: DrawContext, v: MysteryGiftView): HTMLElement 
     const rect: [number, number, number, number] = v.card ? [20, 15, 11, 2 * v.menu.entries.length + 2] : [1, 1, 18, 2 * v.menu.entries.length + 2];
     root.append(atTiles(framed(d, 'mg-menu', list), ...rect));
   }
-  if (v.message) root.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...MESSAGE));
+  if (v.message) root.append(atTiles(messageBox(d, v.message), ...MESSAGE));
   if (v.yesNo) root.append(yesNo(d, v.yesNo));
   root.toggleAttribute('data-busy', v.busy);
   root.setAttribute('aria-label', v.message?.text ?? S.aria.mysteryGift);

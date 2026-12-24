@@ -4,7 +4,7 @@
  * the browser runs exactly what a headless replay runs. Windows use the ROM's frames (`ui2d/windows`)
  * where the pack has them. Layout: docs/ui/design.md §3 and docs/research/menus-and-services.md §3.
  */
-import type { AppView, MartView, PokegearView, Registries, SaveView, StartMenuView } from '@opensinnoh/contracts';
+import type { AppMessage, AppView, MartView, PokegearView, Registries, SaveView, StartMenuView } from '@opensinnoh/contracts';
 import { trainerCard } from './apps-m3a.ts';
 import { bag, numberedName } from './bag.ts';
 import { naming } from './naming.ts';
@@ -113,13 +113,16 @@ export function framed(d: DrawContext, className: string, ...children: Node[]): 
   return w;
 }
 
-/** A DS message box (the options' frame type, or the context's own). */
-export function messageBox(d: DrawContext, text: string, waiting: boolean): HTMLElement {
-  const box = says(el('div', `msg-box${waiting ? ' waiting' : ''}`, d.flow(text, true)), text);
+/**
+ * A DS message box (the options' frame type, or the context's own). `waiting` (a press or tap goes on) makes it a button;
+ * `arrow` draws the waiting arrow, which the DS has only while the text goes on.
+ */
+export function messageBox(d: DrawContext, { text, waiting, arrow }: AppMessage): HTMLElement {
+  const box = says(el('div', `msg-box${waiting ? ' waiting' : ''}${arrow ? ' more' : ''}`, d.flow(text, true)), text);
   d.art.frame(box, d.messageFrame ?? `windows/message_box_${String(d.frame).padStart(2, '0')}`);
   box.setAttribute('aria-live', 'polite');
   // The waiting arrow on the frame's right, in its colours (apps.css); packs without it get a drawn one.
-  if (waiting) {
+  if (arrow) {
     const [path, frame] = d.messageFrame ? ['windows/scroll_cursor_underground', 0] as const : ['windows/scroll_cursor', d.frame] as const;
     box.append(...playing({ ...d, unit: d.scale }, path, frame, 0, 0, 'msg-arrow'));
   }
@@ -377,7 +380,7 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   const place = (node: HTMLElement, at: keyof typeof MART_TILES) => atTiles(node, MART_TILES[at][0], MART_TILES[at][1], MART_TILES[at][2], MART_TILES[at][3]);
   const listing = v.mode !== 'menu' && v.mode !== 'exit';
   const root = board(`mart mart-${v.mode} mart-board${listing ? ' mart-screen' : ''}`);
-  const message = v.message ? place(messageBox(d, v.message.text, v.message.waiting), 'message') : null;
+  const message = v.message ? place(messageBox(d, v.message), 'message') : null;
   if (!listing) {
     if (v.mode === 'menu') root.append(place(framed(d, 'mart-menu', ...v.menu.map((m, i) => stop(d, `menu:${i}`, [d.text(m)], 'menu-entry', i === v.menuCursor))), v.seals || v.goods ? 'menuSeal' : 'menu'));
     if (message) root.append(message);

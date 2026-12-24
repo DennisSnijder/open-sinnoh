@@ -97,7 +97,7 @@ export function sealMartScreen(ctx: MenuContext, request: { seals: number; greet
     }
     mode = 'exit';
     talk();
-    return dialog.say(t.print('martComeAgain'), () => ({ close: { app: 'mart' } }), { quiet: true });
+    return dialog.say(t.print('martComeAgain'), () => ({ close: { app: 'mart' } }));
   };
 
   const press = (b: Button): Step => {

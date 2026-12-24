@@ -298,7 +298,7 @@ function drawEditor(s: CapsuleCanvas, d: DrawContext, v: CapsuleEditorView): voi
     g.fillRect(0, 0, W, DS_HEIGHT);
   }
   const line = v.message ?? (v.status ? { text: v.status, waiting: false } : null);
-  if (line) windows.push(() => atTiles(messageBox(d, line.text, line.waiting), ...MESSAGE_TILES));
+  if (line) windows.push(() => atTiles(messageBox(d, line), ...MESSAGE_TILES));
   s.windows(JSON.stringify(keys), () => windows.map((w) => w()));
 }
 

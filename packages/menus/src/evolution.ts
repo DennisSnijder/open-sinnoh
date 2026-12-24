@@ -625,7 +625,7 @@ export function evolutionScreen(ctx: MenuContext, req: Omit<EvolutionRequest, 'a
         fade: { level: applied, color: fade.color, box: fade.box },
         window: { ...win },
         particles: particles.view(),
-        message: printer ? { text: printer.text(), waiting: printer.waiting } : null,
+        message: printer ? { text: printer.text(), waiting: printer.waiting, ...(printer.waiting ? { arrow: true as const } : {}) } : null,
         yesNo: yesNo ? { yes: yesNo.yes, no: yesNo.no, cursor: yesNo.cursor } : null,
         cancellable: canCancel && state === 'alternate',
         question: yesNo?.question ?? null,

@@ -213,10 +213,10 @@ function windows(d: DrawContext, v: PartyView): HTMLElement[] {
   const out: HTMLElement[] = [];
   if (v.confirm) out.push(...orderButtons(d, v, true));
   else if (v.cancel && !v.menu) out.push(cancelButton(d, v, true)); // The menu lies over it; its last column would show beside the frame.
-  if (v.message) out.push(atTiles(messageBox(d, v.message.text, v.message.waiting), ...LONG_MESSAGE));
+  if (v.message) out.push(atTiles(messageBox(d, v.message), ...LONG_MESSAGE));
   else {
     const [x, y, w, h] = v.menu ? MEDIUM_MESSAGE : SHORT_MESSAGE;
-    out.push(atTiles(messageBox(d, v.prompt, false), x, y, w, h));
+    out.push(atTiles(messageBox(d, { text: v.prompt, waiting: false }), x, y, w, h));
   }
   if (v.menu) out.push(atTiles(contextMenu(d, v.menu), MENU.x - 1, MENU.bottom - v.menu.entries.length * 2 - 1, MENU.width + 2, v.menu.entries.length * 2 + 2));
   if (v.yesNo) out.push(atTiles(yesNo(d, v.yesNo), ...YES_NO));
@@ -281,9 +281,9 @@ function partyColumn(wide: DrawContext, v: PartyView): HTMLElement {
   });
   if (v.burst) root.append(burstAt(d, v.burst, x, top + v.burst.slot * (PANEL_H + COLUMN.gap)));
   const foot = el('div', `party-column-foot${v.cancel && !v.message ? ' with-cancel' : ''}`);
-  if (v.message) foot.append(messageBox(d, v.message.text, v.message.waiting));
+  if (v.message) foot.append(messageBox(d, v.message));
   else {
-    foot.append(messageBox(d, v.prompt, false));
+    foot.append(messageBox(d, { text: v.prompt, waiting: false }));
     if (v.confirm) foot.append(el('div', 'party-order-buttons', ...orderButtons(d, v, false)));
     else if (v.cancel) foot.append(cancelButton(d, v, false));
   }

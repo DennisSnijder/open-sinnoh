@@ -189,7 +189,7 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
 
   const say = (text: Text, then: () => void) => {
     phase = { kind: 'message', t: 0, then };
-    dialog.say(text, () => void then(), { quiet: true });
+    dialog.say(text, () => void then());
   };
 
   /** Mining_PrintNextDugUpItem then Mining_ProcessNextDugUpItem, item by item, then the fade out. */
@@ -301,7 +301,7 @@ export function miningScreen(ctx: MenuContext, spot: number): Screen {
         if (u.mined) phase = { kind: 'main' };
         else {
           phase = { kind: 'tutorial' };
-          dialog.say(print('MiningTutorial'), () => void (phase = { kind: 'main' }), { quiet: true });
+          dialog.say(print('MiningTutorial'), () => void (phase = { kind: 'main' }));
         }
         return;
       case 'tutorial':

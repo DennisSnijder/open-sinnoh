@@ -368,7 +368,7 @@ class ScratchOffScene {
       });
     }
     if (v.text.message && (v.phase === 'deal' || v.phase === 'pick')) {
-      const box = messageBox(d, v.text.message, false);
+      const box = messageBox(d, { text: v.text.message, waiting: false });
       box.classList.add('ds-scene-message');
       place(box, { x: 16, y: 152, w: 216, h: 32 });
       parts.push(box);
@@ -389,7 +389,7 @@ class ScratchOffScene {
       parts.push(label);
     }
     if (v.confirm) {
-      const box = messageBox(d, v.text.stop, false);
+      const box = messageBox(d, { text: v.text.stop, waiting: false });
       box.classList.add('ds-scene-message');
       place(box, { x: 16, y: CARD_Y + 8, w: 216, h: 32 });
       parts.push(box);

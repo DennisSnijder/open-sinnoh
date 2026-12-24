@@ -2,7 +2,7 @@
  * The menus' messages print letter by letter in both drawings (packages/menus Dialog, ui/letters.ts), on the fixture
  * pack, desktop and phone: a Tonic from the bag onto Dripling. While "HP was restored" prints, the box holds the whole
  * message (screen readers hear it once) and shows its first letters, without its arrow; a tap finishes it, and only the
- * next one goes on. A machine's question: its box is as large while it prints as with YES and NO, which take the focus.
+ * next one goes on. The waiting arrow is there only while the text goes on. A machine's question: its box is as large while it prints as with YES and NO, which take the focus.
  * Screenshots go to test-artifacts/menu-text.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -15,6 +15,8 @@ import { fastOpening, skipSetup } from './intro.ts';
 
 const fixtureRoot = join(import.meta.dirname, '../../packs/fixture');
 const registries = loadGamePacks([readPackFolder((p) => (existsSync(join(fixtureRoot, p)) ? readFileSync(join(fixtureRoot, p), 'utf8') : undefined), 'packs/fixture')]).registries;
+/** The drawn waiting arrow: the fixture's (`::after`) or the ROM's in the Original menus, the Modern ones' chevron. */
+const arrow = (box: Locator) => box.evaluate((b) => !!b.closest('.mm-msg')?.querySelector('.mm-next') || [...b.querySelectorAll('.msg-arrow')].some((a) => getComputedStyle(a).display !== 'none') || (b.matches('.msg-box') && !['none', 'normal'].includes(getComputedStyle(b, '::after').content)));
 const message = (page: Page) => page.evaluate(() => (window.openSinnohApp!.game.app() as PartyView | null)?.message ?? null);
 
 
@@ -74,6 +76,8 @@ for (const style of ['original', 'modern'] as const) {
     await expect(box).toHaveClass(/waiting/);
     await expect(box).not.toHaveClass(/printing/);
     expect(await message(page)).toEqual({ text: printing.page, waiting: true });
+    // Its only page: a press goes on, but nothing more is to be read.
+    expect(await arrow(box)).toBe(false);
     expect(await hidden()).toBe(0);
     expect(await box.evaluate((b) => (b as HTMLElement & { same?: true }).same)).toBe(true);
     await page.screenshot({ path: `test-artifacts/menu-text/${info.project.name}-${style}-printed.png` });

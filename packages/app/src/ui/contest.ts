@@ -23,13 +23,13 @@ export function contest(wide: DrawContext, v: ContestView): HTMLElement {
   const root = board('mart mart-board contest-board');
   root.append(atTiles(framed(d, 'contest-heading', el('div', 'contest-rank', d.text(v.heading.rank)), el('div', 'contest-type', d.text(v.heading.type))), 1, 1, 30, 4));
   if (v.round?.placeholder) root.append(round(d, v.round));
-  if (v.message) root.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...MESSAGE_TILES));
+  if (v.message) root.append(atTiles(messageBox(d, v.message), ...MESSAGE_TILES));
   return root;
 }
 
 /** A placeholder round's view: a message box only (the rounds with their own screens draw them: contest-dance.ts). */
 function round(d: DrawContext, r: ContestPlaceholderRoundView): HTMLElement {
-  const box = atTiles(messageBox(d, r.message.text, r.message.waiting), ...MESSAGE_TILES);
+  const box = atTiles(messageBox(d, r.message), ...MESSAGE_TILES);
   box.dataset.round = r.round;
   box.dataset.placeholder = '';
   return box;

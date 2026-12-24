@@ -3,7 +3,7 @@
  * Menu_MakeYesNoChoice). A message prints at the player's text speed as the DS's printer does (packages/text
  * `TextPrinter`: a fresh A or B speeds it up, `{wait n}` codes run the screen's sounds); a screen whose DS app draws its
  * messages at once (TEXT_SPEED_INSTANT, NO_TRANSFER) makes its dialog `instant`. A printed message takes A or B (or a tap on
- * the box, `next`) and runs its continuation; a question opens YES/NO once printed, B answering no; a prompt (`tell`) goes
+ * the box, `next`) and runs its continuation, without an arrow and silent unless the app plays a sound (`press`); a question opens YES/NO once printed, B answering no; a prompt (`tell`) goes
  * on by itself and stays up. A tap while it still prints finishes it (our addition: the DS has no touch here);
  * `{pause}` and sounds keep their time.
  * The app stack drives the dialog of its top screen (`Screen.dialog`); a scene that reads its own input calls `run`.
@@ -29,12 +29,12 @@ export interface DialogOptions {
   speed(): number;
   /** The printer's `{wait n}` callback (decomp TextPrinterCallback): plays its sound, or true while it waits for one. */
   cues?: (param: number) => boolean;
-  /** A printed message has no arrow and any tap goes on (the battle's party and bag, BattlePartyTask_AwaitingInput). */
+  /** Any tap goes on after a printed message, which is not a button of its own (the battle's party and bag, BattlePartyTask_AwaitingInput). */
   anyTap?: true;
 }
 
 type Shown =
-  | { kind: 'say'; then: () => Step; quiet: boolean; printed: () => void }
+  | { kind: 'say'; then: () => Step; press: number | undefined; printed: () => void }
   | { kind: 'ask'; then: (yes: boolean) => Step; cursor: 0 | 1 }
   | { kind: 'tell'; then: () => Step };
 
@@ -53,11 +53,11 @@ export class Dialog {
   constructor(private readonly o: DialogOptions) {}
 
   /**
-   * Prints `texts`, each waiting for A/B, then runs `then`. `quiet`: the presses play no sound (the party's item
-   * messages); `printed`: what the DS does as the last one's text ends, before the press.
+   * Prints `texts`, each waiting for A/B, then runs `then`. `press`: the sound the DS app plays for the last one's press (most
+   * play none); `printed`: what the DS does as the last one's text ends, before the press.
    */
-  say(texts: Text | readonly Text[], then: () => Step = () => undefined, o: { quiet?: boolean; printed?: () => void } = {}): Step {
-    return this.open(texts, { kind: 'say', then, quiet: o.quiet ?? false, printed: o.printed ?? (() => undefined) });
+  say(texts: Text | readonly Text[], then: () => Step = () => undefined, o: { press?: number; printed?: () => void } = {}): Step {
+    return this.open(texts, { kind: 'say', then, press: o.press, printed: o.printed ?? (() => undefined) });
   }
 
   /** Prints `texts` (all but the last wait), then YES/NO with the cursor on `cursor` (0 YES, 1 NO). */
@@ -123,9 +123,9 @@ export class Dialog {
     if (!p.done && !p.waiting) {
       // For a render call after a press the box still shows the old page.
       const page = p.page();
-      return { text, waiting: false, page: page.startsWith(text) ? page : text, ...(this.shown!.kind !== 'say' && !this.rest.length && p.lastPage ? { asks: true } : {}) };
+      return { text, waiting: false, page: page.startsWith(text) ? page : text, ...(p.lastPage ? {} : { arrow: true }), ...(this.shown!.kind !== 'say' && !this.rest.length && p.lastPage ? { asks: true } : {}) };
     }
-    return { text, waiting: p.waiting || (!this.o.anyTap && this.shown!.kind === 'say') || this.rest.length > 0 };
+    return { text, waiting: p.waiting || (!this.o.anyTap && this.shown!.kind === 'say') || this.rest.length > 0, ...(p.waiting ? { arrow: true } : {}) };
   }
 
   yesNo(): AppYesNo | null {
@@ -157,9 +157,10 @@ export class Dialog {
     if (s.kind === 'say' || this.rest.length) {
       const advance = 'tap' in i ? this.o.anyTap || i.tap === 'next' || i.tap === 'back' : i.button === 'a' || i.button === 'b';
       if (!advance) return;
-      if (s.kind !== 'say' || !s.quiet) this.o.sound(1500);
       if (this.rest.length) return this.next();
-      return s.kind === 'say' ? this.dismiss(s) : undefined;
+      if (s.kind !== 'say') return;
+      if (s.press !== undefined) this.o.sound(s.press);
+      return this.dismiss(s);
     }
     if (s.kind !== 'ask') throw new Error('dialog: a prompt takes no input');
     let answer: boolean | null = null;

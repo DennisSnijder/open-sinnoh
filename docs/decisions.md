@@ -662,6 +662,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   when a press ends a {clear}/{scroll} wait, in the field, battle, evolution and intro alike. The closing
   press (wait_button), speed-up presses, a battle message's auto-scroll running out and the battle's
   post-message wait stay silent; talking to someone sounds through the script's own PlaySE.
+- **The press after a menu message's last line is silent** unless the DS app plays a sound there (`Dialog.say`'s `press`):
+  the party's level-ups, moves learned, capsules and HP given (SE_CONFIRM), an item between a Pokémon and the Bag in the PC
+  (SEQ_SE_DP_DECIDE), Mystery Gift's "no gifts" and "received", the Castle's messages.
 - **The start menus sound as the DS's** (main_menu.c, mystery_gift_app.c, naming_screen.c): SE_CONFIRM on the
   main menu's moves, choices and B, Mystery Gift's SEQ_PRESENT and list sounds, the naming keyboard's own. The
   DS plays a choice's SE out during the menu's fade; we have no fade there, so a cutscene BGM that follows (the
@@ -831,7 +834,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   pile them up.
 - **Experience is paid inside the turn.** The sim's turn stops after an action that felled a foe with more to come
   (`stopForExp`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
-  on the DS (MoveEnd). The turn's end is one action of the sim: a level gained between two of its effects counts after it.
+  on the DS (MoveEnd). The turn's end is one action of the sim, so `pauseEndEffects` puts off its effects after the one
+  that felled the foe: a level gained from the foe's poison adds its HP before your own poison, as on the DS
+  (AnyExpPayout before each).
 - **The level-up window waits for a button** (gains, then totals), as on the DS. It is no prompt: replays press A on it
   by themselves (`until.ts` `tickOn`), so a replay never names a level-up.
 - **Obedience is a rule we add to the sim** (`controller/obedience.ts`), checked as the Pokémon acts, after sleep and
@@ -852,7 +857,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The menus' messages print as the field's do** (menus `dialog.ts`, `Dialog`, on the shared `TextPrinter`): at the text
   speed, a fresh A or B hurries them, `{wait n}` codes time their sounds, and the arrow, YES/NO, lists and counts come once
   the text is out. Screens whose DS app draws its messages at once (TEXT_SPEED_INSTANT or no text printer: the summary, the
-  PC boxes, Easy Chat, Poffin cooking) make theirs `INSTANT`. The app stack drives the top screen's dialog, so no
+  PC boxes, Easy Chat, Poffin cooking) make theirs `INSTANT`; the Frontier's screens draw theirs at once too, but for the
+  Hall Matron's (battle_hall/main.c). The app stack drives the top screen's dialog, so no
   screen counts letters itself. A tap finishes the page (ours: the DS has no touch there), so touch never needs more taps
   than holding A. The app draws the finished page once and uncovers it in place (`ui/letters.ts`): nothing wraps anew,
   focus and a finger's target stay, and a screen reader hears the message once. A purchase changes hands as the clerk's
@@ -915,7 +921,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A medicine that would do nothing goes back to the bag,** as the DS: "It won't have any effect.", then A, B (or a
   tap, in battle) returns to the Bag, in the field (ApplyItemEffectOnPokemon) and in battle (BattlePartyTask_UseItem,
   the error window). A refusal to send a Pokémon in stays on the party. In the field an Egg cannot be picked for an
-  item (SEQ_SE_DP_CUSTOM06), and an item's message closes without a sound.
+  item (SEQ_SE_DP_CUSTOM06).
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
   field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
   there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input
@@ -927,8 +933,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Field signs are the ROM's boards** (`OverlayFrames.signs`), a town's or route's picture named by the sign object's own
   data; the trainer tips' is the blue one, their long text scrolling on it.
 - **The waiting arrow is the ROM's, on the frame's right**, in the FRAME option's (or the sign's) colours, and shows only
-  while a text has more to say, as on the DS: a script's wait for a button after the last line shows none. A menu's cursor
-  is the message font's own arrow.
+  while a text has more to say, as on the DS: a script's wait for a button, or a menu message's, after the last line shows
+  none (`AppMessage.arrow`; the Modern menus' chevron follows it). The box still takes the press and the focus. A menu's
+  cursor is the message font's own arrow.
 - **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
   panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
   zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where

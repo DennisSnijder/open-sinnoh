@@ -274,7 +274,7 @@ class FactoryScene extends FrontierScene<FactoryView> {
       });
     }
     if (v.message) {
-      const box = messageBox(d, v.message, false);
+      const box = messageBox(d, { text: v.message, waiting: false });
       box.classList.add('ds-scene-message');
       place(box, FACTORY_MESSAGE);
       parts.push(box);
@@ -359,7 +359,7 @@ class HallBoardScene extends FrontierScene<HallBoardView> {
       place(name, { x: 80, y: 160, w: 72, h: 16 });
       parts.push(icon, name);
     } else {
-      const box = messageBox(d, v.message, !v.yesNo);
+      const box = messageBox(d, v.message);
       box.classList.add('ds-scene-message');
       place(box, HALL_MESSAGE);
       parts.push(box);
@@ -627,13 +627,13 @@ class CastleScene extends FrontierScene<CastleView> {
       tap('exit', v.exit, CASTLE_TAPS.exit, v.cursor === exit);
     }
     if (v.hint) {
-      const box = messageBox(d, v.hint, false);
+      const box = messageBox(d, { text: v.hint, waiting: false });
       box.classList.add('ds-scene-message');
       place(box, v.menu?.window === 'options' ? CASTLE_WINDOWS.hint : CASTLE_WINDOWS.prompt);
       parts.push(box);
     }
     if (v.message) {
-      const box = messageBox(d, v.message, !v.menu && !v.yesNo && !v.sparkle);
+      const box = messageBox(d, { text: v.message, waiting: !v.menu && !v.yesNo && !v.sparkle });
       box.classList.add('ds-scene-message');
       place(box, CASTLE_WINDOWS.message);
       parts.push(box);

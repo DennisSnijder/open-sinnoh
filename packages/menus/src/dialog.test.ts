@@ -55,7 +55,8 @@ describe('the menus\' dialog', () => {
     d.say(text('First page{clear}Second'), () => void (gone = true));
     step();
     step({ tap: 'row:3' });
-    expect(d.message()).toEqual({ text: 'First page', waiting: true });
+    // More text follows: the arrow; the last page has none, and its press is silent.
+    expect(d.message()).toEqual({ text: 'First page', waiting: true, arrow: true });
     expect(sounds).toEqual([]);
     step({ tap: 'next' });
     expect(d.message()).toMatchObject({ waiting: false });
@@ -63,7 +64,21 @@ describe('the menus\' dialog', () => {
     expect(d.message()).toEqual({ text: 'Second', waiting: true });
     step({ tap: 'next' });
     expect(gone).toBe(true);
-    expect(sounds).toEqual([1500, 1500]);
+    expect(sounds).toEqual([1500]);
+  });
+
+  it('the press after the last text is silent unless the app sounds it, and so is the way to the next text', () => {
+    const { d, step, sounds } = setup({ speed: () => TEXT_SPEED.instant });
+    d.say([text('One'), text('Two')]);
+    step(press('a'));
+    expect(d.message()).toEqual({ text: 'Two', waiting: true });
+    step(press('b'));
+    expect(d.message()).toBeNull();
+    expect(sounds).toEqual([]);
+    d.say([text('One'), text('Two')], undefined, { press: 1501 });
+    step(press('a'));
+    step(press('a'));
+    expect(sounds).toEqual([1501]);
   });
 
   it('opens YES/NO once the question is printed; the press that hurries it answers nothing', () => {
@@ -83,7 +98,7 @@ describe('the menus\' dialog', () => {
   it('says that a question comes only on its last page', () => {
     const { d, step } = setup();
     d.confirm(text('A machine.{clear}Teach it?'), () => undefined);
-    expect(d.message()).toEqual({ text: '', waiting: false, page: 'A machine.' });
+    expect(d.message()).toEqual({ text: '', waiting: false, page: 'A machine.', arrow: true });
     step({ tap: 'next' });
     step({ tap: 'next' });
     step();

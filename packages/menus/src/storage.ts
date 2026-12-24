@@ -153,6 +153,8 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   const passes = (m: Pokemon) => (!(filter & 2) || m.heldItem !== null) && ((m.markings << 2) & filter & ~3) === (filter & ~3);
   const view = (m: Pokemon): BoxMonView => ({ species: m.species, form: m.form, egg: m.isEgg, heldItem: m.heldItem, ...(passes(m) ? {} : { faint: true }) });
   const say = (key: MenuKey, slots: string[] = [], then: () => Step = () => undefined) => dialog.say(t.print(key, ...slots), then);
+  /** What became of an item between a Pokémon and the Bag: the only presses here that sound (SEQ_SE_DP_DECIDE). */
+  const sayItem = (key: MenuKey, slots: string[] = []) => dialog.say(t.print(key, ...slots), undefined, { press: 1501 });
   const openMenu = (entries: Entry[], message: string | null, cancel = 67): Step => {
     menu = { entries: [...entries, { label: t.message(storageText(cancel)), run: () => void (menu = null) }], cursor: 0, message };
     return;
@@ -423,9 +425,9 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
   const itemName = (id: Id) => ctx.registries.items.get(id)!.name;
   const cantTakeMail = (): Step => void (menuSe(ctx, 1523), dialog.say(mailText(ctx.registries).printMessage('BoxText_CantTakeMail')));
   /** Whether `item` can go to the Pokémon, saying so when not (Mail is not in the PC's Bag on the DS). */
-  const refusesItem = (mon: Pokemon, item: Id): boolean => {
+  const refusesItem = (mon: Pokemon, item: Id, tell = say): boolean => {
     if (boxCanHold(ctx.registries, mon, item) && !isMail(ctx.registries, item)) return false;
-    say('boxCantHoldItem', [itemName(item)]);
+    tell('boxCantHoldItem', [itemName(item)]);
     return true;
   };
   /** Decomp BoxAppMan_GiveItemFromBagAction. */
@@ -434,9 +436,9 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
       kind: 'give',
       pick: (item) => {
         pending = () => {
-          if (refusesItem(monAt(s, place)!, item)) return;
+          if (refusesItem(monAt(s, place)!, item, sayItem)) return;
           giveFromBag(s, ctx.registries, place, item);
-          return say('boxHoldingItem', [itemName(item)]);
+          return sayItem('boxHoldingItem', [itemName(item)]);
         };
         return 'pop';
       },
@@ -448,9 +450,9 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     const item = mon.heldItem!;
     return dialog.confirm(t.print('boxConfirmTake', itemName(item)), (yes) => {
       if (!yes) return;
-      if (!stowItem(s, ctx.registries, item)) return say('boxBagFull');
+      if (!stowItem(s, ctx.registries, item)) return sayItem('boxBagFull');
       takeItemFrom(s, ctx.registries, place);
-      return say('boxTookItem', [itemName(item)]);
+      return sayItem('boxTookItem', [itemName(item)]);
     });
   };
 
@@ -487,10 +489,10 @@ export function storageScreen(ctx: MenuContext, mode: StorageMode): Screen {
     const item = heldItem ?? monAt(s, place!)!.heldItem!;
     return dialog.confirm(t.print('boxPutAway', itemName(item)), (yes) => {
       if (!yes) return;
-      if (!stowItem(s, ctx.registries, item)) return say('boxBagFull');
+      if (!stowItem(s, ctx.registries, item)) return sayItem('boxBagFull');
       if (heldItem) heldItem = null;
       else takeItemFrom(s, ctx.registries, place!);
-      return say('boxPlacedInBag', [itemName(item)]);
+      return sayItem('boxPlacedInBag', [itemName(item)]);
     });
   };
 

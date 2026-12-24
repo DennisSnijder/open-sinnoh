@@ -252,7 +252,7 @@ function drawVisual(s: ContestCanvas, d: DrawContext, v: ContestVisualRoundView)
   }
   if (v.message) {
     const m = v.message;
-    windows.push(() => atTiles(messageBox(d, m.text, m.waiting), ...MESSAGE_TILES));
+    windows.push(() => atTiles(messageBox(d, m), ...MESSAGE_TILES));
   }
   s.windows(JSON.stringify(keys), () => windows.map((w) => w()));
   s.fade(v.fade);
@@ -369,7 +369,7 @@ function drawGallery(s: ContestCanvas, d: DrawContext, v: GalleryDressUpView): v
   windows.push(() => at(el('div', `contest-done-label${dv.pressed === 'done' ? ' is-pressed' : ''}`, d.text(doneLabel(d), 'ink')), 184, (dv.pressed === 'done' ? 159 : 163) + v.buttonsDrop, 72, 16));
   if (q) {
     // The question's window (ov22_022574CC: (2, 1) 27 × 2, a tile around it) and the buttons' touch areas.
-    windows.push(() => atTiles(messageBox(d, q.text, false), 1, 0, 29, 4));
+    windows.push(() => atTiles(messageBox(d, { text: q.text, waiting: false }), 1, 0, 29, 4));
     for (const which of ['yes', 'no'] as const) {
       windows.push(() => {
         const b = el('button', 'gallery-yes-no');
@@ -383,7 +383,7 @@ function drawGallery(s: ContestCanvas, d: DrawContext, v: GalleryDressUpView): v
   }
   if (v.message) {
     const m = v.message;
-    windows.push(() => atTiles(messageBox(d, m.text, m.waiting), ...MESSAGE_TILES));
+    windows.push(() => atTiles(messageBox(d, m), ...MESSAGE_TILES));
   }
   s.windows(JSON.stringify(keys), () => windows.map((w) => w()));
   s.fade(v.fade);

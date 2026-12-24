@@ -113,7 +113,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
       const gift = giftForCode(code);
       if (!gift) {
         se(SE_CONFIRM);
-        return dialog.say(t.printMessage(TEXT.none), toMenu);
+        return dialog.say(t.printMessage(TEXT.none), toMenu, { press: 1500 });
       }
       const can = giftReceivable(o.state, gift);
       if (can !== 'ok') return dialog.say(t.printMessage(can === 'already' ? TEXT.already : can === 'cards' ? TEXT.noCardRoom : TEXT.overloaded), toMenu);
@@ -123,7 +123,7 @@ export function mysteryGiftScreen(o: MysteryGiftOptions, done: (received: boolea
         return wait(t.message(TEXT.receiving), RECEIVE_TICKS, () => {
           receiveGift(o.state, gift, o.date());
           se(SE_RECEIVED);
-          return dialog.say(t.printMessage(TEXT.received), () => done(true));
+          return dialog.say(t.printMessage(TEXT.received), () => done(true), { press: 1500 });
         });
       });
     });

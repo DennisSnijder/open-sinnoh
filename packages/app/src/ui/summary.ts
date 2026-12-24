@@ -452,7 +452,7 @@ export function summary(wide: DrawContext, v: SummaryView): HTMLElement {
   root.append(...page(d, v, c));
   // Previous/next beside the picture, while no detail panel covers it.
   if (!v.moves.detail && !v.ribbons.detail) root.append(at(button(d, 'prev', 'mon-step prev', [], S.aria.previousMon), 84, 72, 20, 24), at(button(d, 'next', 'mon-step next', [], S.aria.nextMon), 84, 100, 20, 24));
-  if (v.message) root.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...W.message));
+  if (v.message) root.append(atTiles(messageBox(d, v.message), ...W.message));
   root.setAttribute('aria-label', m.name);
   return root;
 }

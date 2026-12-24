@@ -223,7 +223,7 @@ class CookingScene {
     }
     const message = v.top !== null ? { text: v.top, waiting: false } : v.message;
     if (message) {
-      const box = messageBox(d, message.text, message.waiting);
+      const box = messageBox(d, message);
       box.classList.add('ds-scene-message');
       place(box, v.top !== null ? MESSAGE : RESULT_MESSAGE);
       parts.push(box);
@@ -297,7 +297,7 @@ export function poffinCase(wide: DrawContext, v: PoffinCaseView): HTMLElement {
     top.append(atTiles(m, ...CASE.menu));
   }
   if (v.yesNo) top.append(atTiles(framed(d, 'yes-no', stop(d, 'yes', [d.text(v.yesNo.yes)], 'menu-entry', v.yesNo.cursor === 0), stop(d, 'no', [d.text(v.yesNo.no)], 'menu-entry', v.yesNo.cursor === 1)), ...CASE.yesNo));
-  if (v.message) top.append(atTiles(messageBox(d, v.message.text, v.message.waiting), ...CASE.message));
+  if (v.message) top.append(atTiles(messageBox(d, v.message), ...CASE.message));
 
   const touch = board('poffin-case-touch');
   touch.append(bgPicture(d, 'poffin_case/sub', 0, 0) ?? at(el('span', 'poffin-css-screen sub'), 0, 0, W, H));
@@ -378,7 +378,7 @@ class FeedScene {
       this.key = key;
       const parts: HTMLElement[] = [];
       if (v.message) {
-        const box = messageBox(d, v.message.text, v.message.waiting);
+        const box = messageBox(d, v.message);
         box.classList.add('ds-scene-message');
         place(box, MESSAGE);
         parts.push(box);

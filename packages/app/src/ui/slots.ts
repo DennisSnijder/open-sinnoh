@@ -264,7 +264,7 @@ class SlotsScene {
     }
     if (v.message) {
       // The message window (slotMessageWindow: BG0 tile (2, 19), 26 × 4) with its frame.
-      const box = messageBox(d, v.message.text, v.message.waiting);
+      const box = messageBox(d, v.message);
       box.classList.add('ds-scene-message');
       place(box, { x: 8, y: MACHINE_Y + 144, w: 240, h: 48 });
       parts.push(box);

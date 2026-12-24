@@ -181,7 +181,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
   /** An HP item's bar counting up from what the member had (PartyMenuCB_UpdateHPBar, a point per DS frame), then its message. */
   let healing: { slot: number; hp: number; then: () => Step } | null = null;
   /** A form change's burst running: the icon shows the form `from` for `ticks` more; then its cry, then its message. */
-  let changing: { slot: number; from: number; burst: SplBurst; ticks: number; then: () => Step; cried?: true } | null = null;
+  let changing: { slot: number; from: number; burst: SplBurst; ticks: number; then: () => Step; confirm: boolean; cried?: true } | null = null;
   /** An evolution scene was pushed from here: when it pops, the party closes too (decomp: back to the bag). */
   let closeOnResume = false;
   /** What a screen that popped (the bag, the writing) leaves to do here. */
@@ -202,11 +202,12 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     menu = { title, entries: [...entries, { label: t.t('partyContextCancel'), run: () => void (menu = null) }], cursor: 0 };
     return;
   };
+  /** A message whose press is silent, as most are (decomp PARTY_MENU_STATE_WAIT_AB_PRESS). */
   const say = (key: MenuKey, slots: string[], then: () => Step = () => undefined) => dialog.say(t.print(key, ...slots), then);
+  /** One whose press confirms: the level-up, the moves learned or not, the capsule, the HP moved over. */
+  const sayConfirm = (text: Text | Text[], then: () => Step = () => undefined) => dialog.say(text, then, { press: 1500 });
   /** "1, 2, and... Poof!", the move forgotten, "And...", then the move learned with its fanfare. */
   const forgotAndLearned = (slot: number, old: Id, move: Id): Text[] => [t.print('partyForgot', name(slot), moveName(old)), t.print('partyLearned', name(slot), moveName(move))];
-  /** An item's message on a member (decomp PartyMenuCB_PrintThenWaitABPress): A or B goes on without a sound. */
-  const sayUsed = (text: Text, then: () => Step) => dialog.say(text, then, { quiet: true });
 
   // --- field: the context window ---
   const context = (slot: number): Step => {
@@ -295,7 +296,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
             const tables = newGameRecord(ctx.registries).seals!;
             saveTvSegment(ctx.state, { kind: 'seal-club', species: party()[slot]!.species, seal: tables.types[ctx.state.sealCase.capsules[index]![0]?.seal ?? 0]!.name });
           }
-          return say(set ? 'partyCapsuleSet' : 'partyTwoCapsules', [], done);
+          return sayConfirm(t.print(set ? 'partyCapsuleSet' : 'partyTwoCapsules'), done);
         },
       },
     ]);
@@ -348,7 +349,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     const target = party()[slot]!;
     if (target.isEgg) return void menuSe(ctx, SE_CUSTOM06);
     menuSe(ctx, 1500);
-    if (slot === from || target.hp === 0 || target.hp === target.stats.hp) return say('partyCantUseOnThat', []);
+    if (slot === from || target.hp === 0 || target.hp === target.stats.hp) return sayConfirm(t.print('partyCantUseOnThat'));
     flow = { from, to: slot, amount: Math.min(transfer!.amount, target.stats.hp - target.hp), phase: 'donate', done: 0 };
     menuSe(ctx, SE_HEAL);
     transfer = null;
@@ -367,7 +368,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     }
     flow = null;
     cursor = f.from;
-    say('partyHpRestored', [name(f.to), String(f.amount)]);
+    sayConfirm(t.print('partyHpRestored', name(f.to), String(f.amount)));
   };
   const startSwitch = (slot: number): Step => {
     menu = null;
@@ -403,7 +404,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
    * its particles over the icon, which shows the new form partway, then its cry, "… changed form!", and the Pokédex records
    * the form (Pokedex_Capture).
    */
-  const formChange = (slot: number, then: () => Step): Step => {
+  const formChange = (slot: number, then: () => Step, confirm = false): Step => {
     const mon = party()[slot]!;
     markCaught(ctx.state, ctx.registries, mon);
     const change = FORM_CHANGES[localName(mon.species)]!;
@@ -412,7 +413,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     for (let i = 0; i < change.emitters; i++) burst.emit(i, ...at);
     menuSe(ctx, change.sound);
     // Both change between two forms.
-    changing = { slot, from: mon.form ^ 1, burst, ticks: change.iconAt, then };
+    changing = { slot, from: mon.form ^ 1, burst, ticks: change.iconAt, then, confirm };
     return;
   };
   const stepFormChange = (): Step => {
@@ -420,7 +421,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     if (c.cried) {
       if (ctx.host.sound?.cryPlaying()) return;
       changing = null;
-      return say('partyChangedForm', [name(c.slot)], c.then);
+      return dialog.say(t.print('partyChangedForm', name(c.slot)), c.then, c.confirm ? { press: 1500 } : {});
     }
     c.burst.tick();
     if (c.ticks) c.ticks--;
@@ -513,7 +514,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     menu = null;
     const { hp } = party()[slot]!;
     const r = useItemOnMon(ctx.state, ctx.registries, slot, item, moveSlot);
-    const tell = (text: Text) => (picked ? dialog.say(text, done) : sayUsed(text, done));
+    const tell = (text: Text) => dialog.say(text, done, picked ? { press: 1500 } : {});
     if (!r.ok) return tell(t.print('partyNoEffect'));
     // PartyMenuCB_UseItem_SubtractEVs plays nothing.
     if (!FRIENDSHIP_BERRY.has(r.message.key)) menuSe(ctx, SE_HEAL);
@@ -542,21 +543,21 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
    */
   const useGracidea = (slot: number): Step => {
     const mon = party()[slot]!;
-    if (!canShayminSky(ctx.registries, mon, ctx.state.gameTime.now)) return sayUsed(t.print('partyNoEffect'), done);
+    if (!canShayminSky(ctx.registries, mon, ctx.state.gameTime.now)) return say('partyNoEffect', [], done);
     menu = null;
     setShayminForm(ctx.registries, mon, SHAYMIN_SKY);
-    return formChange(slot, done);
+    return formChange(slot, done, true);
   };
   const useEvolveItem = (slot: number, item: Id): Step => {
     const found = evolutionTarget(dexOf(ctx.registries), party()[slot]!, { kind: 'item', item });
-    if (!found || !canUseItemOn(ctx.registries, party()[slot]!, item)) return sayUsed(t.print('partyNoEffect'), done);
+    if (!found || !canUseItemOn(ctx.registries, party()[slot]!, item)) return say('partyNoEffect', [], done);
     // Decomp: the item is taken, the party menu fades out and the evolution starts (no B), then the bag.
     takeBagItem(ctx.state, item, 1);
     return evolveThen(slot, found.target, 'USE_ITEM', 'item');
   };
   const useLevelItem = (slot: number, item: Id): Step => {
     const mon = party()[slot]!;
-    if (!canUseItemOn(ctx.registries, mon, item)) return sayUsed(t.print('partyNoEffect'), done);
+    if (!canUseItemOn(ctx.registries, mon, item)) return say('partyNoEffect', [], done);
     const before = { ...mon.stats };
     useItemOnMon(ctx.state, ctx.registries, slot, item, 0);
     const rows = (right: (s: keyof Stats) => string) => LEVEL_UP_STATS.map(([s, label]) => ({ label: t.t(label), right: right(s) }));
@@ -565,7 +566,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       stats = { message, rows: rows((s) => t.t('partyStatValue', String(mon.stats[s]))), then: () => learnLevelMoves(slot, movesAtLevel(dexOf(ctx.registries), mon)) };
       return undefined;
     };
-    return dialog.say(t.print('partyLevelUp', name(slot), String(mon.level)), () => {
+    return sayConfirm(t.print('partyLevelUp', name(slot), String(mon.level)), () => {
       stats = { message, rows: rows((s) => t.t('partyStatIncrease', String(mon.stats[s] - before[s]))), then: values };
       return;
     });
@@ -578,14 +579,14 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     if (mon.moves.includes(next)) return learnLevelMoves(slot, moves);
     if (mon.moves.length < 4) {
       setMoveSlot(dexOf(ctx.registries), mon, mon.moves.length, next);
-      return dialog.say(t.print('partyLearnedMove2', name(slot), moveName(next)), () => learnLevelMoves(slot, moves));
+      return sayConfirm(t.print('partyLearnedMove2', name(slot), moveName(next)), () => learnLevelMoves(slot, moves));
     }
     return askLearn(slot, next, () => learnLevelMoves(slot, moves));
   };
   const askLearn = (slot: number, move: Id, then: () => Step): Step =>
     dialog.confirm(t.print('partyWantsToLearn', name(slot), moveName(move)), (yes) => {
       if (!yes) return askStopLearning(slot, move, then);
-      return say('partyWhichForget', [], () => ({
+      return sayConfirm(t.print('partyWhichForget'), () => ({
         push: summaryScreen(ctx, {
           party,
           slot,
@@ -599,7 +600,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
               }
               const old = party()[slot]!.moves[forget]!;
               setMoveSlot(dexOf(ctx.registries), party()[slot]!, forget, move);
-              dialog.say(forgotAndLearned(slot, old, move), then);
+              sayConfirm(forgotAndLearned(slot, old, move), then);
               return 'pop';
             },
           },
@@ -607,7 +608,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       }));
     });
   const askStopLearning = (slot: number, move: Id, then: () => Step): Step =>
-    dialog.confirm(t.print('partyStopTeaching', name(slot), moveName(move)), (yes) => (yes ? say('partyDidNotLearn', [name(slot), moveName(move)], then) : askLearn(slot, move, then)));
+    dialog.confirm(t.print('partyStopTeaching', name(slot), moveName(move)), (yes) => (yes ? sayConfirm(t.print('partyDidNotLearn', name(slot), moveName(move)), then) : askLearn(slot, move, then)));
   /** Decomp LEVELUP_STATE_CHECK_EVOLUTION (the zone's method, B can stop it). */
   const checkEvolution = (slot: number): Step => {
     const trigger = levelEvolutionTrigger(ctx.registries, ctx.state, ctx.host.clock(), ctx.host.options().tradeEvolution === 0);
@@ -620,18 +621,18 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
     const mon = party()[slot]!;
     const move = itemRecord(ctx.registries, item).tm!;
     const compat = tmCompatibility(ctx.registries, mon, item);
-    if (compat === 'unable') return say('partyNotCompatible', [name(slot), moveName(move)]);
-    if (compat === 'learned') return say('partyAlreadyKnows', [name(slot), moveName(move)]);
+    if (compat === 'unable') return sayConfirm(t.print('partyNotCompatible', name(slot), moveName(move)));
+    if (compat === 'learned') return sayConfirm(t.print('partyAlreadyKnows', name(slot), moveName(move)));
     if (mon.moves.length < 4) {
       teachTm(ctx.state, ctx.registries, slot, item, null);
-      return dialog.say(t.print('partyLearned', name(slot), moveName(move)), done);
+      return sayConfirm(t.print('partyLearned', name(slot), moveName(move)), done);
     }
     return askReplace(slot, item, move);
   };
   const askReplace = (slot: number, item: Id, move: Id): Step =>
     dialog.confirm(t.print('partyWantsToLearn', name(slot), moveName(move)), (yes) => {
       if (!yes) return askStop(slot, item, move);
-      return say('partyWhichForget', [], () => ({
+      return sayConfirm(t.print('partyWhichForget'), () => ({
         push: summaryScreen(ctx, {
           party,
           slot,
@@ -645,7 +646,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
               }
               const old = party()[slot]!.moves[forget]!;
               teachTm(ctx.state, ctx.registries, slot, item, forget);
-              dialog.say(forgotAndLearned(slot, old, move), done);
+              sayConfirm(forgotAndLearned(slot, old, move), done);
               return 'pop';
             },
           },
@@ -653,7 +654,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
       }));
     });
   const askStop = (slot: number, item: Id, move: Id): Step =>
-    dialog.confirm(t.print('partyStopTeaching', name(slot), moveName(move)), (yes) => (yes ? say('partyDidNotLearn', [name(slot), moveName(move)], done) : askReplace(slot, item, move)));
+    dialog.confirm(t.print('partyStopTeaching', name(slot), moveName(move)), (yes) => (yes ? sayConfirm(t.print('partyDidNotLearn', name(slot), moveName(move)), done) : askReplace(slot, item, move)));
 
   const select = (slot: number): Step => {
     cursor = slot;
@@ -682,7 +683,7 @@ export function partyScreen(ctx: MenuContext, mode: PartyMode, done: () => Step 
         return give(slot, mode.item, () => mode.done(false));
       case 'mailbox': {
         const given = giveMailFromPc(ctx.state, mode.index, slot);
-        return sayMail(given ? 'MailWasTransferredFromMailbox' : 'MonHoldingItemCannotHoldMail', () => mode.done(given));
+        return sayConfirm(mailText(ctx.registries).printMessage(`PartyMenu_Text_${given ? 'MailWasTransferredFromMailbox' : 'MonHoldingItemCannotHoldMail'}`), () => mode.done(given));
       }
       case 'use': {
         if (itemCount(ctx.state, mode.item) < 1) return done();
