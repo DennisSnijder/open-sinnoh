@@ -15,7 +15,7 @@ import { createBridge, type AppBridge } from './bridge.ts';
 import type { ReplayRecorder } from './recorder.ts';
 import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import { attachGamepadEvents, attachKeyboard, controls, FAST_FORWARD_TOGGLE, gamepadFastForward, gamepadPoketch, InputState, onPadGesture, pollGamepads } from './input.ts';
-import { computeLayout, readRenderScale, renderPixelRatio, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
+import { computeLayout, easedPixelRatio, readRenderScale, renderPixelRatio, storeRenderScale, type Insets, type Layout, type Rect, type RenderScale } from './layout.ts';
 import { newLoopStats, startLoop, type LoopStats } from './loop.ts';
 import { CONTROL_SIZES, dpadDirection, fullscreenSupported, HAPTIC_MS, hapticsSupported, readPhone, ScreenAwake, standalone, storePhone, wakeLockSupported, type PhoneSettings, type Direction } from './phone.ts';
 import { applyUpdate, canInstall, promptInstall, requestPersistence, storageLine, storageStatus, updateWaiting, type StorageStatus } from './platform.ts';
@@ -33,7 +33,7 @@ import { JOHTO, storeJohto } from './johto.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
 import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
 import { storageRefused } from './store.ts';
-import { AutoQuality, readStoredQuality, storeQuality } from './auto-quality.ts';
+import { AutoQuality, DS_SLOW_MS, readStoredQuality, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
 import { bottomFrame, drawPanel, toOverlayPoint, toPanelPoint, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
@@ -450,6 +450,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           eased = false;
         }
         visuals = v;
+        relayout();
         const err = storeVisuals(v);
         if (err) session.game.log.stub('ui:visuals-storage', `the visual style is kept for this visit only: ${err}`);
         applyVisuals();
@@ -613,10 +614,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let popupScale = 1;
   /** The pixel ratio of the last layout (see `render`). */
   let layoutDpr = 1;
+  /** The quality step changed the field's resolution: the next frame lays out before it draws (a resized canvas is empty). */
+  let relayoutNext = false;
+  /** The quality step of the visuals now is the field's resolution: the DS look, its RENDER SCALE not set to FULL. */
+  const easesField = () => !opts.replay && visuals.style === 'ds' && renderScale === 'auto';
   /** The next frame draws everything, ticked or not: the canvases were cleared or moved. */
   let redraw = true;
   const relayout = () => {
     redraw = true;
+    relayoutNext = false;
     const dpr = devicePixelRatio || 1;
     layoutDpr = dpr;
     const controlScale = CONTROL_SIZES[phone.size]!.scale;
@@ -626,6 +632,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     place(panel, layout.panel);
     zoomScale = fieldScale(zoom, layout.main.width, layout.main.height);
     fieldDpr = renderPixelRatio(dpr, coarse.matches, renderScale);
+    if (easesField() && eased) fieldDpr = easedPixelRatio(fieldDpr, zoomScale);
     session.renderer.resize(layout.main.width, layout.main.height, fieldDpr, zoomScale);
     overlay.width = Math.round(layout.main.width * dpr);
     overlay.height = Math.round(layout.main.height * dpr);
@@ -829,13 +836,14 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   /** One display frame's interval, on the automatic quality step's watch (auto-quality.ts). */
   const qualityFrame = (ms: number) => {
-    const step = autoQuality.frame(ms);
+    const step = autoQuality.frame(ms, visuals.style === 'ds' ? DS_SLOW_MS : undefined);
     if (step === 'keep') {
       storeQuality('eased');
       ui!.toast(S.game.visualsEased, 6000);
     } else if (step) {
       eased = step === 'ease';
       applyVisuals();
+      relayoutNext = easesField();
     }
   };
   let frameAt: number | null = null;
@@ -845,7 +853,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const render = (alpha: number) => {
     // A pixel ratio change alone (another monitor, device emulation) fires no resize, and the canvases would keep
     // the old ratio (the battle scene drawn at the wrong scale): lay out again.
-    if ((devicePixelRatio || 1) !== layoutDpr) relayout();
+    if (relayoutNext || (devicePixelRatio || 1) !== layoutDpr) relayout();
     // What a tick did not change is not drawn again. Only the wall clock's frames: replays and tests step the game by
     // hand, read the canvases at any frame, and must see art the moment it arrives.
     const fresh = opts.replay || redraw || ticks !== drawnTicks;
@@ -914,9 +922,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     }
     ui.frame();
     redraw = false;
-    // Watched: the enhanced field at normal speed, with nothing over it that has a cost of its own.
+    // Watched: the field at normal speed, with nothing over it that has a cost of its own.
     const now = performance.now();
-    if (visuals.style === 'ds' || battleCovers || game.inBattle() || game.app() || loopStats.speed !== 1 || game.world.fadeState()) autoQuality.skip();
+    if ((visuals.style === 'ds' && !easesField()) || battleCovers || game.inBattle() || game.app() || loopStats.speed !== 1 || game.world.fadeState()) autoQuality.skip();
     else if (frameAt !== null) qualityFrame(now - frameAt);
     frameAt = now;
   };
@@ -961,7 +969,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       ...(opts.replay ? {} : { kept: isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed() }),
     });
   if (!opts.replay) {
-    watchPerf(loopStats, () => fieldDpr);
+    watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased }));
     // Analytics: the play heartbeat and milestones (badges, Hall of Fame), checked once a second.
     const play = playWatcher({ playing: () => (titleActive ? null : session.game.state), ticks: () => loopStats.ticks, visible: () => document.visibilityState === 'visible' });
     setInterval(play.second, 1000);

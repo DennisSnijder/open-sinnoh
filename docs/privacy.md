@@ -14,7 +14,11 @@ versions, the ROM's SHA-1 (the public hash of the supported dump), the zone id, 
 command ids when the script engine failed, the loop's speed, and the browser, viewport and device pixel
 ratio.
 
-It never holds ROM bytes, save data, the names or paths of your files, screenshots, your player's, rival's or
+With reports on, the game also sends one summary of its speed per session, after two minutes of play: the kind of
+device, who made its graphics chip, the window's size (to 100 pixels) and pixel ratio, the visual style, how long
+frames took and how far apart they came, ticks dropped, and how long an import took.
+
+Neither ever holds ROM bytes, save data, the names or paths of your files, screenshots, your player's, rival's or
 Pokémon's names, or game text: these are scrubbed before sending (`packages/app/src/telemetry/scrub.ts`), the
 page URL keeps only debug flags, and only our own breadcrumbs are kept. No cookies, no session replay, no
 tracing. When the game stops on an error, the crash screen can copy the same scrubbed report for you to send

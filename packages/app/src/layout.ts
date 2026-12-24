@@ -312,6 +312,14 @@ export function renderPixelRatio(dpr: number, coarse: boolean, scale: RenderScal
   return scale === 'auto' && coarse ? Math.min(dpr, RENDER_DPR_CAP) : dpr;
 }
 
+/**
+ * The DS look eased (auto-quality.ts): the field at half the sharpness, in whole buffer px per DS px so its pixels stay
+ * even. `zoom` is CSS px per DS px; never under one buffer px, nor over `ratio`.
+ */
+export function easedPixelRatio(ratio: number, zoom: number): number {
+  return Math.min(ratio, Math.max(1, Math.round((ratio * zoom) / 2)) / zoom);
+}
+
 /** The stored render scale (device data): missing or unreadable is Auto. */
 export function readRenderScale(): RenderScale {
   return readStored(RENDER_SCALE_KEY) === 'full' ? 'full' : 'auto';
