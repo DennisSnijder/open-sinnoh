@@ -25,7 +25,8 @@ test.beforeAll(async ({ browser }, info) => {
   context = await romContext(browser, info.project.use);
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // The debug panel's own requests fail on the static test server, at any time.
+  page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('debug panel:') && errors.push(m.text()));
   await resetRomDevice(page);
   await fastTitle(page);
   await setFastSpeed(page);
@@ -42,7 +43,6 @@ async function launch(save: () => Promise<void>): Promise<void> {
   await page.evaluate(() => window.openSinnohGame!.reset(1));
   await save();
   await saveSlot(page);
-  errors.length = 0; // The debug panel's own requests fail on the static test server.
   await page.goto('/');
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title' && !window.openSinnohTitle.inputBlocked, undefined, { timeout: 60_000 });
   await page.keyboard.press('Enter');
