@@ -240,6 +240,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private payDay = 0;
   /** The level-up window while it is open. */
   private levelUp: BattleView['levelUp'] | null = null;
+  private buttonWait = false;
   private input: InputFrame = { held: [], pressed: [], touch: null };
   private answer: BattleChoice | null = null;
   outcome: BattleOutcome | null = null;
@@ -874,7 +875,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   waitsForButton(): boolean {
-    return this.levelUp !== null;
+    return this.buttonWait;
   }
 
   onScreen(): ReturnType<Battle['onScreen']> {
@@ -2333,8 +2334,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     ];
     for (const value of values) {
       this.levelUp = { stats: LEVEL_UP_STATS.map(([stat, name]) => ({ name: this.text.stat(name), value: value(stat) })), mon: shown };
-      do yield;
-      while (!this.buttonPressed());
+      // The tick it opens on is no wait yet: a replay's A is up for a tick between its two presses.
+      yield;
+      this.buttonWait = true;
+      while (!this.buttonPressed()) yield;
+      this.buttonWait = false;
       this.engineSe(SE.confirm);
     }
     this.levelUp = null;
