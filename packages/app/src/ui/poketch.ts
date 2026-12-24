@@ -9,7 +9,7 @@
  * (or freely), A touches, B or Y leaves; the field gets no buttons meanwhile. Outside touch mode B closes the card,
  * unless a direction is held (the field keeps running under it, and B is the running shoes).
  */
-import { POKETCH_SCREEN, type PoketchSprite, type PoketchView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
+import { POKETCH_SCREEN, type PoketchRect, type PoketchSprite, type PoketchView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { nsOf, type Button, type Id } from '@opensinnoh/core';
 import type { InputFrame } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
@@ -32,6 +32,23 @@ const COVER_TILE = 164;
 /** Decomp PoketchTask_MapToActivePaletteFromLuminance: luma 0–3 → these palette slots. */
 const LUMA_SLOTS = [1, 8, 15, 4];
 
+/** The smallest side of what a finger can hit, in CSS px (docs/design-system.md: 44 px touch targets). */
+const FINGER = 44;
+
+/**
+ * Where a finger's touch at `p` lands: in a target it is in, else in the nearest one whose rect, grown to 44 CSS px,
+ * holds it (the DS's stylus has 16 px arrows and calendar days); else where it is. `scale`: CSS px per DS px.
+ */
+export function fingerTouch(p: Point, targets: readonly PoketchRect[], scale: number): Point {
+  const inside = targets.map((t) => ({ x: Math.min(t.x + t.width - 1, Math.max(t.x, p.x)), y: Math.min(t.y + t.height - 1, Math.max(t.y, p.y)), t }));
+  const reach = (size: number) => Math.max(0, (FINGER / scale - size) / 2);
+  const near = inside.filter((q) => Math.abs(q.x - p.x) <= reach(q.t.width) && Math.abs(q.y - p.y) <= reach(q.t.height));
+  const best = near.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  return best ? { x: best.x, y: best.y } : p;
+}
+
+type Point = { x: number; y: number };
+const onScreen = (x: number, y: number): Point => ({ x: Math.min(W - 1, Math.max(0, x)), y: Math.min(H - 1, Math.max(0, y)) });
 type Rgb = [number, number, number];
 const key = (r: number, g: number, b: number) => (r << 16) | (g << 8) | b;
 
@@ -69,7 +86,10 @@ export class PoketchCard {
   private readonly images = new Map<string, HTMLImageElement | 'loading'>();
   private readonly icons = new Map<string, HTMLCanvasElement>();
   /** Touches the card makes (pointer on the card, L/R, touch mode), in DS px; null = none. */
-  private pointer: { x: number; y: number } | null = null;
+  private pointer: Point | null = null;
+  /** What the pointer did since the last tick, one step a tick: a tap shorter than a tick is still down for one. */
+  private readonly trail: { at: Point | null; move: boolean }[] = [];
+  private pointerId: number | null = null;
   private synthetic: { x: number; y: number; ticks: number } | null = null;
   /** Touch mode (Y): a pointer the d-pad moves. */
   private cursor: { x: number; y: number } | null = null;
@@ -87,18 +107,33 @@ export class PoketchCard {
     this.g.imageSmoothingEnabled = false;
     const at = (e: PointerEvent) => {
       const r = this.canvas.getBoundingClientRect();
-      return { x: Math.min(W - 1, Math.max(0, Math.floor(((e.clientX - r.left) * W) / r.width))), y: Math.min(H - 1, Math.max(0, Math.floor(((e.clientY - r.top) * H) / r.height))) };
+      return onScreen(Math.floor(((e.clientX - r.left) * W) / r.width), Math.floor(((e.clientY - r.top) * H) / r.height));
     };
+    // One touch at a time, as on the DS: a second finger waits for the first to lift.
+    let nudge: Point = { x: 0, y: 0 };
     this.canvas.addEventListener('pointerdown', (e) => {
-      this.canvas.setPointerCapture(e.pointerId);
-      this.pointer = at(e);
-      this.cursor = null;
       e.preventDefault();
+      if (this.pointerId !== null) return;
+      this.pointerId = e.pointerId;
+      this.canvas.setPointerCapture(e.pointerId);
+      const p = at(e);
+      const view = this.deps.game().poketch();
+      const to = view && e.pointerType === 'touch' ? fingerTouch(p, view.targets.length ? view.targets : (view.grabs ?? []), this.canvas.getBoundingClientRect().width / W) : p;
+      nudge = { x: to.x - p.x, y: to.y - p.y };
+      this.trail.push({ at: to, move: false });
+      this.cursor = null;
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (this.canvas.hasPointerCapture(e.pointerId)) this.pointer = at(e);
+      if (e.pointerId !== this.pointerId) return;
+      const p = at(e);
+      if (this.trail.at(-1)?.move) this.trail.pop();
+      this.trail.push({ at: onScreen(p.x + nudge.x, p.y + nudge.y), move: true });
     });
-    const up = () => (this.pointer = null);
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== this.pointerId) return;
+      this.pointerId = null;
+      this.trail.push({ at: null, move: false });
+    };
     this.canvas.addEventListener('pointerup', up);
     this.canvas.addEventListener('pointercancel', up);
     const side = (half: 'up' | 'down', name: string) => {
@@ -122,6 +157,8 @@ export class PoketchCard {
     this.el.hidden = !on;
     this.drawn = '';
     this.pointer = null;
+    this.pointerId = null;
+    this.trail.length = 0;
     this.cursor = null;
     if (on) this.frame();
   }
@@ -152,7 +189,9 @@ export class PoketchCard {
     if (pressed.has('y')) this.cursor = this.cursor ? null : { x: 112, y: 96 };
     else if (this.cursor && pressed.has('b')) this.cursor = null;
     else if (pressed.has('b') && !(['up', 'down', 'left', 'right'] as const).some((d) => held.has(d))) this.deps.close();
-    let touch: { x: number; y: number } | null = this.pointer;
+    const step = this.trail.shift();
+    if (step) this.pointer = step.at;
+    let touch = this.pointer;
     if (this.cursor) {
       this.moveCursor(held);
       if (held.has('a')) touch = { ...this.cursor };
@@ -278,8 +317,9 @@ export class PoketchCard {
         g.fillRect(b.x + (i % b.width) * b.scale, b.y + Math.floor(i / b.width) * b.scale, b.scale, b.scale);
       }
     }
+    for (const s of view.sprites) if (s.behind) this.sprite(s);
     for (const icon of view.icons) this.icon(icon, registries, base);
-    for (const s of view.sprites) this.sprite(s);
+    for (const s of view.sprites) if (!s.behind) this.sprite(s);
     const font = this.deps.font();
     for (const t of view.text) font.draw(g, t.text, 'lcd', t.align === 'center' ? Math.round(t.x - font.measure(t.text) / 2) : t.x, t.y);
     if (view.mosaic) this.mosaic(view.mosaic + 1);

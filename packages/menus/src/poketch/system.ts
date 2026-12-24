@@ -6,7 +6,7 @@
 import { baseSequence, isBasePoketchApp, nextPoketchApp, poketchAppIndex, poketchAppName, poketchAppShown, type CreatePoketch, type PoketchDeps, type PoketchModel, type PoketchTick, type PoketchView } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { plainText } from '../strings.ts';
-import { Buttons, rect, SE, type AppCtx, type PoketchApp } from './common.ts';
+import { Buttons, inRect, rect, SE, type AppCtx, type PoketchApp } from './common.ts';
 import { APPS } from './apps.ts';
 import { modApp } from './mod-app.ts';
 
@@ -96,16 +96,20 @@ class Poketch implements PoketchModel {
     if (side) {
       const key = side.id === 0 ? 'up' : 'down';
       if (side.event === 'touch') {
-        // Decomp PoketchSystem_OnButtonEvent: held down, or half pressed while an app is starting (then ignored).
+        // Decomp PoketchSystem_OnButtonEvent: held down, or half pressed while an app is starting.
         const starting = this.phase.kind === 'reveal';
         this.buttons[key] = starting ? 'half' : 'pressed';
         this.sideSound(starting);
-      } else if (side.event === 'tap' || side.event === 'drag' || side.event === 'timer0') {
-        this.buttons[key] = 'idle';
+      } else {
+        // Let go, or slid off: a press, unless it was only half pressed. UP held counts either way.
+        const half = this.buttons[key] === 'half';
         if (side.event === 'timer0') this.side.reset(0);
-        if (side.event !== 'drag') this.press(side.id === 0 ? -1 : 1);
+        if (side.event === 'timer0' || !half) this.press(side.id === 0 ? -1 : 1);
       }
     }
+    // The image stays pressed while the finger is on it, also after UP has counted.
+    if (!touch.held || !inRect(touch.held, SIDE[0]!)) this.buttons.up = 'idle';
+    if (!touch.held || !inRect(touch.held, SIDE[1]!)) this.buttons.down = 'idle';
 
     const app = this.app!.model;
     switch (this.phase.kind) {
@@ -129,6 +133,21 @@ class Poketch implements PoketchModel {
         break;
     }
     this.app!.model.settle?.();
+  }
+
+  /** A mod app (ours) goes on as it is. */
+  reload(): void {
+    const id = this.current();
+    if (!isBasePoketchApp(id)) return;
+    const { model, id: was } = this.app!;
+    if (was === id && model.restart) model.restart();
+    else {
+      model.close?.();
+      this.load();
+    }
+    this.side.release();
+    this.buttons = { up: 'idle', down: 'idle' };
+    this.phase = { kind: 'reveal', t: 0 };
   }
 
   /** Decomp: a side button press (TAP, or UP held) starts an app change; more presses skip apps (the counter). */
@@ -184,6 +203,7 @@ class Poketch implements PoketchModel {
       buttons: { ...this.buttons },
       counter,
       targets: l.targets,
+      ...(l.grabs ? { grabs: l.grabs } : {}),
       info: l.info,
     };
   }

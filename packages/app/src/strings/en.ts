@@ -286,6 +286,8 @@ export const EN = {
     saveUnreadable: (message: string) => `Your save cannot be read: ${message}`,
     /** The card's back: `key` signs (signature-pen.ts); null: a tap on the box does. */
     signHint: (key: string | null) => (key ? `Press ${key} to sign` : 'Tap the box to sign'),
+    /** The Pokétch: `key` (Y) turns the d-pad into a pointer on its screen. */
+    watchHint: (key: string) => `Press ${key} to touch the screen`,
     /** The Underground: `key` (R) pings the touch radar; null: a tap on the ground does. */
     radarHint: (key: string | null) => (key ? `Press ${key} for the radar` : 'Tap the ground for the radar'),
     /** A new player on the keyboard (key-hint.ts): `key` (A) turns the intro's first message, the arrow keys walk, `key` (Start) opens the menu. */

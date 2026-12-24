@@ -12,8 +12,11 @@ the field scripts that give apps. Code: `packages/menus/src/poketch/` (model), `
   day bitmap), six map markers (default x 104…184 step 16, y 152, LCD-relative), dot art (120 bytes, 2 bits a
   cell), the Pokémon history (12, oldest first; added on catch, gift, hatch, evolution).
 - **Not saved** (decomp `PoketchMemory`, one 12 KB RAM slot reset on every app change): the memo pad's drawing,
-  the counter, the coin, the move tester's types, the stopwatch and kitchen timer. Switching apps loses them on
-  the DS too; here they live in the app until the app changes.
+  the counter, the coin, the move tester's types, the roulette's board, the stopwatch and kitchen timer. Switching
+  apps loses them on the DS too; here they live in the app until the app changes.
+- **Its life:** the DS makes the Pokétch with the field map, so a battle, a full-screen menu or a warp starts the
+  current app again (`PoketchModel.reload`): only what `PoketchMemory` holds comes back (`PoketchApp.restart`). The
+  stopwatch and kitchen timer count on meanwhile.
 - **Ticks:** the Pokétch runs once per 30 Hz main loop (two VBlanks); NANR durations are 60 Hz frames advanced
   by 2 a tick. Every touch rect is half-open. The decomp's button manager: TOUCH on a press that starts inside,
   TAP on release inside, DRAGGING when the finger leaves, timers and repeat counted in ticks. Input and sounds
@@ -74,10 +77,18 @@ Gifts go through `CommonScript_ObtainPoketchApp` (fanfare SEQ_POCKETCH, "install
 - **Day-Care Checker:** both Pokémon (level after the steps' experience, gender), the egg; a tap refreshes with
   a mosaic. **Matchup Checker:** the daycare compatibility of two party Pokémon, as a Luvdisc show.
 - **Marking Map:** the player's chunk (main matrix, tile / 32) at x 26 + 6cx, y 24 + 6(cz − 5); six
-  draggable markers (17×17 hit); hidden locations once found; roamers (none yet).
+  draggable markers (17×17 hit); hidden locations once found; roamers. Indoors the player
+  is where they came in (`escapeLocation`).
 - **Counter** (0–9999 on TAP), **Coin Toss** (fx32 bounce, 56 % restitution), **Stopwatch** (Voltorb tile
   groups, hold 15 then 75 ticks to reset), **Kitchen Timer** (to 99:59, hands beat while it rings),
   **Alarm Clock** (Loudred cry; turning it off is not saved, a decomp quirk), **Calendar**, **Dot Artist**
   ("Touch!" default), **Roulette**, **Color Changer**, **Move Tester**, **Pokémon History**.
-- **Not wired (logged):** Berry Searcher (no berries yet: the map, the player, the legend), Trainer Counter
-  (no Poké Radar yet), roamers on the Marking Map, Link Searcher (no wireless: 00 everywhere after 60 ticks).
+- **Link Searcher:** no wireless, so it finds nobody: 00 everywhere after 60 ticks.
+
+## 4. Touch, mouse and buttons (ours)
+
+- A finger that misses every target takes the nearest one whose rect, grown to 44 CSS px, holds the touch
+  (`fingerTouch`); without targets the same goes for `PoketchView.grabs` (the Marking Map's markers). A mouse is exact.
+- Each pointer event lasts at least a tick, so a tap shorter than one still counts. One touch at a time.
+- L and R are the side buttons. Y is touch mode: the d-pad moves a pointer (from target to target, or 4 px a step in
+  an app without targets), A touches and drags, B or Y leaves.

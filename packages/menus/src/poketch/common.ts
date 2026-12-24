@@ -97,6 +97,11 @@ export class Buttons {
   reset(id: number): void {
     this.state[id]!.mode = 'reset';
   }
+
+  /** Forgets a press (the app starts again). */
+  release(): void {
+    for (const s of this.state) s.mode = 'idle';
+  }
 }
 
 /** The layers an app draws (contracts `PoketchView` minus the system's fields). */
@@ -111,6 +116,7 @@ export interface AppLayers {
   mosaic: number;
   backlight: boolean;
   targets: PoketchRect[];
+  grabs?: PoketchRect[];
   info: PoketchView['info'];
 }
 
@@ -141,6 +147,11 @@ export interface PoketchApp {
   view(): AppLayers;
   /** The app is switched away from (decomp app Free: the dot artist saves its picture). */
   close?(): void;
+  /**
+   * The app shuts down and starts again (`PoketchModel.reload`), keeping what the decomp's PoketchMemory holds over
+   * that. An app without it starts over.
+   */
+  restart?(): void;
   /** 0.55.0. The end of every Pokétch tick, in any phase: a mod app makes its view here, at tick time. */
   settle?(): void;
 }

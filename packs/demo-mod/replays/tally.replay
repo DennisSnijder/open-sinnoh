@@ -27,8 +27,8 @@ until idle
 +0 assert state poketch.appState {"demo-mod:APP_TALLY":{"taps":2,"pressed":false,"steps":0,"hp":""}}
 +1 reload
 +1 assert state poketchView.info.taps 2
-# UP: back to the watch; Tally keeps its count
-+1 touch 240 64
+# UP, once the screen has opened after the reload: back to the watch; Tally keeps its count
++4 touch 240 64
 +2 untouch
 +20 assert state poketch.current "fixture:POKETCH_APPID_DIGITALWATCH"
 +0 assert state poketch.appState {"demo-mod:APP_TALLY":{"taps":2,"pressed":false,"steps":0,"hp":""}}

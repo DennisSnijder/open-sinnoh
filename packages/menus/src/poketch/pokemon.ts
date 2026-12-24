@@ -5,10 +5,12 @@
  */
 import { dexOf, type PoketchView } from '@opensinnoh/contracts';
 import { compatibility, COMPATIBILITY, daycareLevel, monGender, type Id, type Pokemon } from '@opensinnoh/core';
-import { Buttons, digitsOf, insideLcd, layers, rect, SE, tile, type AppCtx, type PoketchApp, type Point } from './common.ts';
+import { Buttons, inRect, insideLcd, layers, rect, SE, tile, type AppCtx, type PoketchApp, type Point } from './common.ts';
 
 type Icon = PoketchView['icons'][number];
 const icon = (mon: Pick<Pokemon, 'species' | 'form' | 'isEgg'>, x: number, y: number, extra: Partial<Icon> = {}): Icon => ({ species: mon.species, form: mon.form, egg: mon.isEgg, x, y, frame: 0, scale: 2, ...extra });
+/** SPECIES_DATA_FLIP_SPRITE: some species' icons are never mirrored. */
+const mirrors = (ctx: AppCtx, mon: Pick<Pokemon, 'species' | 'form'>) => !dexOf(ctx.deps.registries).form(mon.species, mon.form).flipSprite;
 /** poke_icon anim 6: frames A and B, 20 frames (60 Hz) each. */
 const wiggle = (t: number) => Math.floor(t / 10) % 2;
 
@@ -43,13 +45,14 @@ export function partyStatus(ctx: AppCtx): PoketchApp {
         const h = tick.touch.held;
         if (n >= bounce.min && !(h && hit(h) === bounce.slot)) bounce = null;
       }
-      if (bounce || !tick.touch.tapped || !tick.touch.held || !insideLcd(tick.touch.held)) return;
+      if (!tick.touch.tapped || !tick.touch.held || !insideLcd(tick.touch.held)) return;
       const slot = hit(tick.touch.held);
       if (slot < 0) {
         party = read();
         ctx.se(SE.POKETCH_010);
         return;
       }
+      if (bounce) return;
       const { mon } = party[slot]!;
       if (mon.hp === 0 || mon.isEgg) return;
       ctx.cry(mon.species, mon.form);
@@ -85,7 +88,8 @@ export function partyStatus(ctx: AppCtx): PoketchApp {
         if (mon.heldItem !== null) l.sprites.push({ sheet: 'poketch/party_status', anim: { seq: mail ? 1 : 0, t: 0 }, x: at.x + 28, y: at.y + 21 });
       });
       l.bitmap = { x: 16, y: 16, width: 192, height: 160, scale: 1, data: Array.from(bitmap, (v) => v.toString(16)).join('') };
-      l.targets = party.map((_, i) => rect(PARTY_AT[i]!.x - 16, PARTY_AT[i]!.y - 8, PARTY_AT[i]!.x + 16, PARTY_AT[i]!.y + 24));
+      // The icons, and the empty strip under them (a tap beside the icons reads the party again).
+      l.targets = [...party.map((_, i) => rect(PARTY_AT[i]!.x - 16, PARTY_AT[i]!.y - 8, PARTY_AT[i]!.x + 16, PARTY_AT[i]!.y + 24)), rect(88, 156, 136, 172)];
       l.info = { hp: party.map(({ mon }) => `${mon.hp}/${mon.stats.hp}`), items: party.map(({ mon }) => mon.heldItem) };
       return l;
     },
@@ -123,6 +127,8 @@ interface Friend {
   /** The jump's progress in degrees. */
   jump: number;
   right: boolean;
+  /** Its icon turns with it. */
+  mirrors: boolean;
 }
 /** Where an icon's centre can go, and how near two centres come (graphics.c LEFT_EDGE …, ICON_RADIUS × 2). */
 const FRIEND_EDGE = { left: -10, right: 217, top: -22, bottom: 183 } as const;
@@ -226,7 +232,7 @@ export function friendshipChecker(ctx: AppCtx): PoketchApp {
     .filter((m) => !m.isEgg)
     .map((mon, i) => {
       const v = randomVelocity();
-      return { mon, ...friendshipMood(mon.friendship), ...FRIEND_AT[i]!, ...v, action: 'wander', cooldown: 0, nudged: false, jump: 0, right: v.vx > 0 };
+      return { mon, ...friendshipMood(mon.friendship), ...FRIEND_AT[i]!, ...v, action: 'wander', cooldown: 0, nudged: false, jump: 0, right: v.vx > 0, mirrors: mirrors(ctx, mon) };
     });
   let t = 0;
   let touched = -1;
@@ -253,7 +259,7 @@ export function friendshipChecker(ctx: AppCtx): PoketchApp {
         setTap('first');
       } else {
         for (const m of mons) Object.assign(m, { action: 'jump', jump: 0, cooldown: 0, vx: 0, vy: 0 });
-        ctx.se(SE.POKETCH_010);
+        if (mons.length) ctx.se(SE.POKETCH_010);
         setTap('jumping');
       }
     } else if (mons.every((m) => m.action !== 'jump')) setTap('idle');
@@ -315,8 +321,8 @@ export function friendshipChecker(ctx: AppCtx): PoketchApp {
         const y = Math.round(m.y);
         const jumping = m.action === 'jump';
         const lift = jumping ? Math.round(20 * Math.sin((m.jump * Math.PI) / 180)) : 0;
-        if (jumping && m.jump <= 140) l.sprites.push({ sheet: 'poketch/friendship_checker', anim: { seq: 3, t: 0 }, x, y: y + 8 });
-        l.icons.push(icon(m.mon, x, y - lift, { frame: wiggle(t), hFlip: m.right }));
+        if (jumping && m.jump <= 140) l.sprites.push({ sheet: 'poketch/friendship_checker', anim: { seq: 3, t: 0 }, x, y: y + 8, behind: true });
+        l.icons.push(icon(m.mon, x, y - lift, { frame: wiggle(t), hFlip: m.right && m.mirrors }));
         if (m.action === 'like' && m.kind === 'like') l.sprites.push({ sheet: 'poketch/friendship_checker', anim: { seq: m.intensity - 1, t }, x, y: y + 8 });
       }
       l.info = { moods: mons.map((m) => `${m.kind}${m.intensity}`), actions: mons.map((m) => m.action) };
@@ -350,8 +356,9 @@ export function daycareChecker(ctx: AppCtx): PoketchApp {
     view() {
       const l = layers(['poketch/daycare_checker_bg']);
       data.mons.forEach((m, i) => {
-        l.icons.push(icon(m.mon, i === 0 ? 56 : 168, 128, { frame: wiggle(t), hFlip: i === 0 }));
-        digitsOf(m.level, 3).forEach((d, k) => l.sprites.push({ sheet: 'poketch/daycare_checker', anim: { seq: d, t: 0 }, x: (i === 0 ? 48 : 152) + 16 * k, y: 40 }));
+        l.icons.push(icon(m.mon, i === 0 ? 56 : 168, 128, { frame: wiggle(t), hFlip: i === 0 && mirrors(ctx, m.mon) }));
+        const level = String(m.level);
+        [...level].forEach((d, k) => l.sprites.push({ sheet: 'poketch/daycare_checker', anim: { seq: Number(d), t: 0 }, x: (i === 0 ? 48 : 152) + 16 * (3 - level.length + k), y: 40 }));
         const g = monGender(dex, m.mon);
         l.sprites.push({ sheet: 'poketch/daycare_checker', anim: { seq: g === 'male' ? 10 : g === 'female' ? 11 : 12, t: 0 }, x: i === 0 ? 96 : 200, y: 40 });
       });
@@ -377,33 +384,34 @@ export function matchupChecker(ctx: AppCtx): PoketchApp {
   const buttons = new Buttons([rect(92, 128, 132, 168), rect(24, 130, 72, 164), rect(152, 130, 200, 164)]);
   let left = 0;
   let right = party.length > 1 ? 1 : 0;
-  let checking: { level: number; since: number } | null = null;
+  /** The last check: its show plays from `since`, and its end stays until another pick or check. */
+  let check: { level: number; since: number } | null = null;
   let down = false;
   let t = 0;
-  let meter = 0;
+  const KISS = 48 + 17;
   /** Show steps: forward 16 px over 16 ticks per step; the incompatible pair turns away; the best pair kisses. */
   const show = (k: number, level: number): { offset: number; turned: boolean; kiss: boolean; done: boolean } => {
     if (level === 3) {
       if (k <= 16) return { offset: k, turned: false, kiss: false, done: false };
-      if (k <= 33) return { offset: 16, turned: false, kiss: false, done: false };
+      if (k < 33) return { offset: 16, turned: false, kiss: false, done: false };
       const back = Math.min(16, k - 33);
       return { offset: 16 - back, turned: true, kiss: false, done: back >= 16 };
     }
     const steps = 3 - level;
     const move = Math.min(16 * steps, k);
     if (level !== 0) return { offset: move, turned: false, kiss: false, done: k >= 16 * steps };
-    return { offset: move, turned: false, kiss: k > 48 + 17, done: k >= 48 + 34 };
+    return { offset: move, turned: false, kiss: k >= KISS, done: k >= 48 + 34 };
   };
   return {
     step(tick) {
       t++;
-      if (checking) {
-        const k = t - checking.since;
-        if (checking.level < 3 && k > 0 && k % 16 === 0 && k <= 16 * (3 - checking.level)) ctx.se(SE.POKETCH_012);
-        if (checking.level === 3 && k === 33) ctx.se(SE.POKETCH_013);
-        if (checking.level === 0 && k === 48 + 17) ctx.se(SE.POKETCH_014);
-        if (show(k, checking.level).done) checking = null;
-        else return;
+      if (check) {
+        const { level } = check;
+        const k = t - check.since;
+        if (level < 3 && k > 0 && k % 16 === 0 && k <= 16 * (3 - level)) ctx.se(SE.POKETCH_012);
+        if (level === 3 && k === 33) ctx.se(SE.POKETCH_013);
+        if (level === 0 && k === KISS) ctx.se(SE.POKETCH_014);
+        if (!show(k, level).done) return;
       }
       const e = buttons.update(tick.touch);
       if (!e) return;
@@ -414,11 +422,7 @@ export function matchupChecker(ctx: AppCtx): PoketchApp {
           ctx.se(SE.POKETCH_010);
         } else if (down && (e.event === 'tap' || e.event === 'drag')) {
           down = false;
-          if (e.event === 'tap') {
-            const level = compatibilityLevelOf(ctx, party[left]!, party[right]!);
-            meter = [3, 2, 1, 0][level]!;
-            checking = { level, since: t };
-          }
+          if (e.event === 'tap') check = { level: compatibilityLevelOf(ctx, party[left]!, party[right]!), since: t };
         }
       } else if (e.event === 'touch' && party.length > 2) {
         const step = (i: number, other: number) => {
@@ -431,21 +435,23 @@ export function matchupChecker(ctx: AppCtx): PoketchApp {
         else right = step(right, left);
         const m = party[e.id === 1 ? left : right]!;
         ctx.cry(m.species, m.form);
-        meter = 0;
+        check = null;
       }
     },
     view() {
       const l = layers(['poketch/matchup_checker_bg']);
-      const s = checking ? show(t - checking.since, checking.level) : { offset: 0, turned: false, kiss: false, done: true };
-      const S = (seq: number, x: number, y: number) => l.sprites.push({ sheet: 'poketch/matchup_checker', anim: { seq, t }, x, y });
-      S(meter === 3 && s.kiss ? 4 : meter, 112, 32);
+      const k = check ? t - check.since : 0;
+      const s = check ? show(k, check.level) : { offset: 0, turned: false, kiss: false, done: true };
+      // The meter fills from the start of the show; the kiss has its own animations.
+      const S = (seq: number, x: number, y: number) => l.sprites.push({ sheet: 'poketch/matchup_checker', anim: { seq, t: s.kiss ? k - KISS : k }, x, y });
+      S(s.kiss ? 4 : check ? 3 - check.level : 0, 112, 32);
       S(s.kiss ? 7 : s.turned ? 6 : 5, 48 + s.offset, 88);
       if (party.length > 1) S(s.kiss ? 8 : s.turned ? 5 : 6, 176 - s.offset, 88);
       S(down || party.length <= 1 ? 10 : 9, 112, 148);
-      if (party[left]) l.icons.push(icon(party[left]!, 48, 140, { frame: wiggle(t), hFlip: true }));
-      if (party.length > 1) l.icons.push(icon(party[right]!, 176, 140, { frame: wiggle(t) }));
+      if (party[left]) l.icons.push(icon(party[left]!, 48, 140, { hFlip: mirrors(ctx, party[left]!) }));
+      if (party.length > 1) l.icons.push(icon(party[right]!, 176, 140));
       l.targets = buttons.rects;
-      l.info = { pair: [party[left]?.species ?? null, party.length > 1 ? party[right]!.species : null], level: checking?.level ?? null };
+      l.info = { pair: [party[left]?.species ?? null, party.length > 1 ? party[right]!.species : null], level: check && !s.done ? check.level : null };
       return l;
     },
   };
@@ -457,18 +463,19 @@ export function matchupChecker(ctx: AppCtx): PoketchApp {
 export function pokemonHistory(ctx: AppCtx): PoketchApp {
   const at = (k: number) => ({ x: 48 + 40 * (k % 4), y: 48 + 48 * Math.floor(k / 4) });
   const h = () => ctx.deps.state.poketch.history;
-  const buttons = new Buttons(Array.from({ length: 12 }, (_, k) => rect(at(k).x - 24, at(k).y - 18, at(k).x + 24, at(k).y + 18)));
+  const boxes = Array.from({ length: 12 }, (_, k) => rect(at(k).x - 24, at(k).y - 18, at(k).x + 24, at(k).y + 18));
   return {
-    step(tick) {
-      const e = buttons.update(tick.touch);
-      if (e?.event === 'touch' && e.id < h().length) ctx.cry(h()[e.id]!.species, h()[e.id]!.form);
+    step({ touch }) {
+      // The boxes overlap: the newer Pokémon is the one touched.
+      const m = touch.tapped && touch.held ? h().filter((_, k) => inRect(touch.held!, boxes[k]!)).at(-1) : undefined;
+      if (m) ctx.cry(m.species, m.form);
     },
     view() {
       const l = layers();
       l.fill = 4;
       l.text.push({ text: ctx.text('PokemonHistory_Text_ObtainedPokemon'), x: 112, y: 16, align: 'center' });
       h().forEach((m, k) => l.icons.push({ species: m.species, form: m.form, egg: false, ...at(k), frame: 0, scale: 2 }));
-      l.targets = buttons.rects.slice(0, h().length);
+      l.targets = boxes.slice(0, h().length);
       l.info = { history: h().map((m) => m.species) };
       return l;
     },
