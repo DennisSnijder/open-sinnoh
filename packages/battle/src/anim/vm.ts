@@ -39,7 +39,19 @@ export interface AnimBattler {
   height: number;
   /** On screen (not fainted, not yet sent out). */
   visible: boolean;
+  /** The substitute's doll stands in its place. */
+  substitute?: boolean;
 }
+
+/** A picture a battler shows in place of its own: another battler's, or a substitute's doll, and which face. */
+export interface SwappedPicture {
+  battler: number;
+  back: boolean;
+  substitute?: true;
+}
+
+/** The substitute's doll, seen from the battler's side. */
+export const doll = (battler: number): SwappedPicture => ({ battler, back: sideOf(battler) === 'player', substitute: true });
 
 export interface AnimDeps {
   registries: Pick<Registries, 'battleAnimations' | 'particleSystems' | 'battleAnimData'> & Partial<Pick<Registries, 'ui2d' | 'pokemonSprites'>>;
@@ -67,9 +79,10 @@ export interface AnimDeps {
   contest?: boolean;
   /**
    * The shadows under the foes go while it plays (decomp BattleDisplay_GetAnimHideFlags: a move with MOVE_FLAG_HIDES_SHADOWS;
-   * of the common animations, the damage of Magma Storm and Whirlpool).
+   * of the common animations, the damage of Magma Storm and Whirlpool), and so do the healthboxes.
    */
   hideShadows?: boolean;
+  hideHealthboxes?: boolean;
 }
 
 /** The game's sound for the animation (decomp Sound_* calls); absent: silent, and sounds never hold the animation. */
@@ -103,10 +116,10 @@ export class MonSprite {
   fadeAmount = 0;
   fadeColor = 0;
   /**
-   * Another battler's picture in its place (StartBattlerSlideIn: PokemonSprite_Push and a new template), whose
-   * face, until StartBattlerSlideOut pops it; null: its own.
+   * Another picture in its place (StartBattlerSlideIn: PokemonSprite_Push and a new template), until
+   * StartBattlerSlideOut pops it; null: its own.
    */
-  picture: { battler: number; back: boolean } | null = null;
+  picture: SwappedPicture | null = null;
   /** PokemonSprite_SetPartialDraw: only this rectangle of the 80×80 frame is drawn; null: all of it. */
   partial: { x: number; y: number; w: number; h: number } | null = null;
 
@@ -183,7 +196,7 @@ export class PokeCopy {
     public x: number,
     public y: number,
     /** The battler's picture when it was copied (its swapped one, after a StartBattlerSlideIn); null: its own. */
-    readonly picture: { battler: number; back: boolean } | null = null,
+    readonly picture: SwappedPicture | null = null,
   ) {}
 }
 
@@ -309,7 +322,9 @@ export class AnimVm {
     this.sprites = deps.battlers.map((m, b) => {
       const at = (deps.contest ? CONTEST_POS : BATTLER_POS)[this.typeOf(b)]!;
       const float = m && sideOf(b) === 'enemy' && !deps.contest ? (deps.registries.pokemonSprites?.get(m.species)?.yOffset ?? 0) : 0;
-      return new MonSprite(b, at.x, at.y, m?.height ?? 0, m?.visible ?? false, float);
+      const s = new MonSprite(b, at.x, at.y, m?.height ?? 0, m?.visible ?? false, m?.substitute ? 0 : float);
+      if (m?.substitute) s.picture = doll(b);
+      return s;
     });
   }
 
@@ -886,11 +901,11 @@ export class AnimVm {
   // ---------- the view ----------
 
   /** A battler's picture for the view: its own (face by its side; a contest's performer shows its back) or the one it holds. */
-  picture(battler: number, swapped: { battler: number; back: boolean } | null): AnimPicture {
+  picture(battler: number, swapped: SwappedPicture | null): AnimPicture {
     const b = swapped?.battler ?? battler;
     const mon = this.deps.battlers[b];
     if (!mon) throw new Error(`battle anim: no battler ${b} for a picture`);
-    return { battler: b, species: mon.species, form: mon.form, back: swapped ? swapped.back : sideOf(battler) === 'player' };
+    return { battler: b, species: mon.species, form: mon.form, back: swapped ? swapped.back : sideOf(battler) === 'player', ...(swapped?.substitute ? { substitute: true as const } : {}) };
   }
 
   view(): AnimView {
@@ -940,6 +955,7 @@ export class AnimVm {
       bg: this.bg.view(this.data.backgrounds),
       ...(this.bgMon ? { bgMon: this.bgMon.view() } : {}),
       ...(this.deps.hideShadows ? { hideShadows: true as const } : {}),
+      ...(this.deps.hideHealthboxes ? { hideHealthboxes: true as const } : {}),
     };
   }
 }

@@ -8,6 +8,7 @@ import type { BattleChoice, BattlePrompt, BattleResult, BattleSetup, BattleView,
 import { ballModifier, CAUGHT, catchShakes, safariScaled } from '../catch.ts';
 import type { BattleText } from '../messages.ts';
 import type { Lcrng } from '../sim/dex.ts';
+import { ballColor } from './entrances.ts';
 import { bare, STATUS_FROM_SIM, type BattleHost, type Side, type SimMon, type Tick } from './host.ts';
 import { SE } from './sounds.ts';
 
@@ -79,8 +80,8 @@ export interface CatchingHost extends BattleHost {
   prompt: BattlePrompt | null;
   /** The enemy battlers. */
   foes(): Side[];
-  /** The Pokémon cries, back out of the ball. */
-  cryIn(side: Side): void;
+  /** Out of the ball: grows, cries and moves. */
+  comeOut(sides: Side[], each: () => void, ball: Id): Tick;
   /** Sim → party: HP, status, PP, the held item. */
   pull(mon: Pokemon, sim: SimMon): void;
   /** Shows the prompt with its message and waits for the answer. */
@@ -144,14 +145,15 @@ export class Catching {
     }
     this.host.engineSe(SE.ballHit, target);
     const foe = target.view;
-    foe.flash = true;
+    const color = ballColor(rec.sourceIndex ?? 0);
     for (let t = 1; t <= BALL_ABSORB; t++) {
+      foe.tint = { color, amount: t };
       ball(at.x, at.y, 1, t);
       foe.scale = 1 - t / BALL_ABSORB;
       yield;
     }
     foe.visible = false;
-    foe.flash = false;
+    delete foe.tint;
     foe.scale = 1;
     const shakes = rollShakes();
     for (let t = 1; t <= BALL_DROP; t++) {
@@ -194,17 +196,12 @@ export class Catching {
       return CAUGHT;
     }
     // Broke free: the ball opens and the Pokémon comes back out (decomp Task_ShowPokemon).
-    this.host.engineSe(SE.ballOpen, target);
-    foe.visible = true;
-    foe.flash = true;
-    for (let t = 1; t <= 8; t++) {
-      ball(at.x, restY, 1, t);
-      foe.scale = t / 8;
-      yield;
-    }
-    foe.flash = false;
-    this.host.cryIn(target);
-    this.ball = null;
+    let open = 0;
+    const show = () => {
+      if (++open <= 8) ball(at.x, restY, 1, open);
+      else this.ball = null;
+    };
+    yield* this.host.comeOut([target], show, rec.id);
     return shakes;
   }
 

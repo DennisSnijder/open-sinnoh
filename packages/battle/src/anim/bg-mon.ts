@@ -7,7 +7,7 @@
  */
 import type { AnimBgMonView } from '@opensinnoh/contracts';
 import { fxMul, sinIdx } from './fx.ts';
-import type { AnimVm } from './vm.ts';
+import type { AnimVm, SwappedPicture } from './vm.ts';
 
 /** HW_LCD_HEIGHT: the HBlank buffers' lines. */
 export const LINES = 192;
@@ -78,7 +78,7 @@ export class BgMon {
   x: number;
   y: number;
   /** The battler's picture when it was loaded (its swapped one after a StartBattlerSlideIn). */
-  private readonly picture: { battler: number; back: boolean } | null;
+  private readonly picture: SwappedPicture | null;
 
   constructor(
     private readonly vm: AnimVm,

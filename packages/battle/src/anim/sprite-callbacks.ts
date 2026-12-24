@@ -148,6 +148,31 @@ function parabola(sx: number, ex: number, sy: number, ey: number, frames: number
 }
 
 /**
+ * BattleAnimSpriteFunc_EscapeItem (script_funcs_3.c): the Poké Doll flies in from the bottom left to (112, 112) on a
+ * 64 px arc over 21 frames, plays its animation out and fades away.
+ */
+function escapeItem(c: Context): void {
+  const s = c.spawn();
+  const path = parabola(-30, 112, 160, 112, 21, 64);
+  s.x = -30;
+  s.y = 160;
+  let left = Math.max(s.duration, 23);
+  let alpha = 16;
+  let started = false;
+  task(c.vm, () => {
+    if (!s.active) return false;
+    const at = started ? path() : null;
+    started = true;
+    if (at) Object.assign(s, at);
+    if (left-- > 0) return true;
+    s.alpha = blend(alpha--);
+    if (alpha >= 0) return true;
+    c.remove(s);
+    return false;
+  });
+}
+
+/**
  * BattleAnimSpriteFunc_Trick (script_funcs_0.c): the attacker squashes and stretches, two cups (`vars[0]`) slide 52 px
  * down out of sight and appear, swap places five times on 40 px arcs and fade out. The cups start at (100, 54) and
  * (180, 39); in a contest at (160, 54) and (80, 39) (TRICK_SPRITE_CUP_2_X − 20, CUP_1_X − 20). The decomp's draw
@@ -469,6 +494,7 @@ const CALLBACKS: Record<string, Callback> = {
     s.x += c.args[1] ?? 0; s.y += (c.args[2] ?? 0) - 24 - Math.abs(Math.sin(t / 8)) * 12;
   }),
   Fissure: fissure,
+  EscapeItem: escapeItem,
 };
 
 function roots(c: Context, role: number, count: number, frames: number): void {

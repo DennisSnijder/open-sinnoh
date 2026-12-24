@@ -716,8 +716,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   StartBattlerSlideIn mode 0 is the decomp's picture swap (`picture` on battlers and copies), not a slide. Blends draw
   as BG2's or the OBJ's EVA alone, as the other translucent effects do. Spite's darkening of BG palette 8 never shows on
   the DS: LoadPokemonSpriteIntoBg, the next command in the same script frame, loads the picture's palette over both
-  buffers before the VBlank transfer, so the picture keeps its own colours. Substitute's doll (mode 2) is not in the
-  packs; it keeps its slide.
+  buffers before the VBlank transfer, so the picture keeps its own colours. Mode 2 swaps in Substitute's doll.
 - **Transform's look stays** (`BattlerView.look`): from the `-transform` line the battler's sprite shows the target's
   species, form, shininess and gender (BtlCmd_Transform's copy, `transformedGender`) until it leaves the field, in the
   scene, the animations' pictures and BG2. Its name, level and healthbox stay its own.
@@ -754,6 +753,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Entrances and party rows are headless steppers** (`PokemonAnimPlayer`, `PartyGauge` in packages/battle): a tick each a
   game frame, a plain view out. The player takes a record's `PokemonSpriteAnim` and nothing of the battle, so any screen
   that shows a Pokémon can run it. The importer writes the frame tables' loops out, so a player only walks rows.
+- **A battle waits for an entrance to end**, then shows the healthbox; the DS slides the box in after a fixed time, which is
+  almost always later. Party rows and entrances show with the battle scene option off too, as on the DS.
+- **An animation decides who is in sight after it** (`playAnim`: the DS's sprites keep MON_SPRITE_HIDE): Fly's user is gone
+  until its attack, the target of Whirlwind too. The healthboxes go while most moves play: MOVE_FLAG_HIDES_HP_GAUGES keeps them.
 - **In window mode a battle's DS screens lie on its window**, not in the middle of the view: the window sits higher, as
   the command card's band hangs under it.
 - **Items the sim lacks** are known inert (their effect acts outside the battle), not stubs.

@@ -13,14 +13,14 @@ const IDLE: InputFrame = { held: [], pressed: [], touch: null };
 const move = (slot = 0): BattleChoice => ({ kind: 'move', slot });
 
 /** The turns' common animations (name and battler), messages ("...") and HP bars, in order. */
-function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Partial<BattleDeps>} = {}): string[] {
+function shown(own: RomMon, foe: RomMon, turns: BattleChoice[], o: { deps?: Partial<BattleDeps>; wild?: boolean } = {}): string[] {
   const b = romBattle([own, { species: 'SHUCKLE' }], [foe], o);
   const out: string[] = [];
-  const host = b as unknown as { animate: (record: { common?: string } | null, label: string, user: { id: number }, target: { id: number }, chance?: number, power?: number) => Generator<void> };
-  const animate = host.animate.bind(b);
-  host.animate = function* (record, label, user, ...rest) {
+  const host = b as unknown as { playAnim: (record: { common?: string } | null, label: string, user: { id: number }, target: { id: number }, how: object) => Generator<void> };
+  const playAnim = host.playAnim.bind(b);
+  host.playAnim = function* (record, label, user, ...rest) {
     out.push(record?.common ? `${label} ${user.id}` : label.replace('platinum:MOVE_', ''));
-    yield* animate(record, label, user, ...rest);
+    yield* playAnim(record, label, user, ...rest);
   };
   const run = () => {
     let hp = b.view().battlers.map((v) => v.hp);
@@ -77,6 +77,11 @@ describe.skipIf(!ROM)('the common animations', () => {
   it('an X Attack raises its arrows', () => {
     const deps = { bag: { battle: [{ item: P('ITEM_X_ATTACK'), count: 1 }] } };
     expect(shown(OWN, FOE, [{ kind: 'item', item: P('ITEM_X_ATTACK') }], { deps }).slice(0, 4)).toEqual(['...', 'bag_item_use 0', 'stat_boost 0', '...']);
+  });
+
+  it('a Poké Doll flies in between its line and the escape', () => {
+    const deps = { bag: { battle: [{ item: P('ITEM_POKE_DOLL'), count: 1 }] } };
+    expect(shown(OWN, FOE, [{ kind: 'item', item: P('ITEM_POKE_DOLL') }], { deps, wild: true }).slice(0, 3)).toEqual(['...', 'escape_item 0', '...']);
   });
 
   it('a level-up plays its own before "grew to"', () => {

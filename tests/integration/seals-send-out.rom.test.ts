@@ -25,6 +25,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the send-out effect (OPENSINNO
       { registries, party: [mon], bag: {}, pc: { current: { box: 0, name: 'BOX 1' }, free: { box: 0, name: 'BOX 1' }, metBebe: false }, met: { zone: null, date: null }, player: { name: 'Lucas', gender: 'male', trainerId: 1, rival: 'Barry' }, money: 0, badges: 8, caught: [], seed: 1, textSpeed: 1, log: new CountingStubLog(() => {}), options: { scene: false, style: 'set' }, sound: { victory: () => {}, se: (n) => se.push(n) } },
     );
     let firstCommand = -1;
+    let foeBox = -1;
     let particleTicks = 0;
     let maxParticles = 0;
     let result: BattleResult | null = null;
@@ -34,6 +35,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the send-out effect (OPENSINNO
         particleTicks++;
         maxParticles = Math.max(maxParticles, v.sendOut.length);
       }
+      if (foeBox < 0 && v.battlers.some((x) => x.side === 'enemy' && x.healthbox.visible)) foeBox = tick;
       if (v.prompt?.kind === 'command') {
         if (firstCommand < 0) firstCommand = tick;
         b.choose({ kind: 'move', slot: 0 });
@@ -42,14 +44,14 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the send-out effect (OPENSINNO
       result = b.done();
     }
     if (!result) throw new Error('the battle did not end');
-    return { firstCommand, particleTicks, maxParticles, se, result };
+    return { foeBox, particleTicks, maxParticles, se, result };
   }
 
   it("a capsule's seals play at the foe's send-out and hold it; the outcome is unchanged", () => {
     const { registries } = loadGamePacks([romSlice().pack]);
     const reg = registries as Registries;
-    const trainer = [...reg.trainers.values()].find((t) => !t.double && (t.party[0]?.ballSeal ?? 0) > 0)!;
-    expect(trainer).toBeDefined();
+    // Her capsule plays on after her Bonsly has made its entrance; most are over sooner.
+    const trainer = reg.trainers.get('platinum:TRAINER_POKEFAN_REBEKAH' as Id)!;
     const tables = (reg.newGame.values().next().value as NewGame).seals!;
     expect(tables.trainerCapsules[trainer.party[0]!.ballSeal - 1]!.length).toBeGreaterThan(0);
     const sealed = run(reg, trainer);
@@ -59,8 +61,9 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('the send-out effect (OPENSINNO
     expect(sealed.particleTicks).toBeGreaterThan(plain.particleTicks);
     expect(sealed.maxParticles).toBeGreaterThan(0);
     expect(plain.particleTicks).toBeGreaterThan(0);
-    // The seals hold the foe's send-out: the first command comes later; the battle ends the same.
-    expect(sealed.firstCommand).toBeGreaterThan(plain.firstCommand);
+    // The seals hold the foe's send-out: its healthbox comes in later; the battle ends the same.
+    expect(plain.foeBox).toBeGreaterThan(0);
+    expect(sealed.foeBox).toBeGreaterThan(plain.foeBox);
     expect(sealed.result).toEqual(plain.result);
   });
 });
