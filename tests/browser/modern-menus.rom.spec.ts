@@ -290,26 +290,35 @@ test('the PC: the ROM icons, front picture, types and marks; the d-pad on the gr
   await page.waitForFunction(() => window.openSinnohApp!.game.state.player.zone === 'platinum:MAP_HEADER_JUBILIFE_CITY_POKECENTER_1F' && !window.openSinnohApp!.sceneLoading() && !window.openSinnohApp!.game.scripts.running(), undefined, { timeout: 60_000 });
   // The PC's own menus (the field's): SOMEONE'S PC, then MOVE POKéMON.
   const wanted = [romText('MenuEntries_Text_PC_SomeonesPC'), romText('MenuEntries_Text_PC_MovePokemon')];
-  // Out of the warp's fade-in, which takes no press; then each press waits for what it changed (and a menu's first ticks, which take none).
+  // Out of the warp's fade-in, which takes no press; then each press waits for what the last one changed.
   await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
-  /** What the PC shows, and the key that goes on from there. */
-  const pc = () =>
-    page.evaluate((wanted) => {
-      const { scripts, app } = window.openSinnohApp!.game;
-      const { menu, message } = scripts.view();
-      const at = menu ? menu.entries.findIndex((e) => wanted.includes(e)) : -1;
-      const key = menu ? (at < 0 ? 'none' : at === menu.cursor ? 'KeyZ' : 'ArrowDown') : message?.waitingForInput || !scripts.running() ? 'KeyZ' : 'wait';
-      return { key, shown: JSON.stringify([scripts.running(), app()?.app, menu?.entries, menu?.cursor, message?.text, message?.waitingForInput]) };
-    }, wanted);
-  while (!(await page.locator('[data-screen="storage"]').count())) {
-    const { key, shown } = await pc();
-    expect(key).not.toBe('none');
-    if (key !== 'wait') await page.keyboard.press(key);
-    await expect.poll(async () => (await pc()).shown, { intervals: [50] }).not.toBe(shown);
-    await page.evaluate(async () => {
-      const app = window.openSinnohApp!;
-      for (const to = app.ticks + 5; app.ticks < to; ) await new Promise(requestAnimationFrame);
-    });
+  let shown = '';
+  for (;;) {
+    // What the PC shows once it has stood for 5 ticks (a menu takes no input in its first ones), and the key from there.
+    const next = await page.evaluate(
+      async ({ wanted, before }) => {
+        const app = window.openSinnohApp!;
+        const now = () => {
+          const { menu, message } = app.game.scripts.view();
+          return JSON.stringify([app.game.scripts.running(), app.game.app()?.app, menu?.entries, menu?.cursor, message?.text, message?.waitingForInput]);
+        };
+        for (let shown = now(), since = app.ticks; shown === before || app.ticks < since + 5; ) {
+          await new Promise(requestAnimationFrame);
+          if (now() === shown) continue;
+          shown = now();
+          since = app.ticks;
+        }
+        const { menu, message } = app.game.scripts.view();
+        const at = menu ? menu.entries.findIndex((e) => wanted.includes(e)) : -1;
+        const key = menu ? (at < 0 ? 'none' : at === menu.cursor ? 'KeyZ' : 'ArrowDown') : message?.waitingForInput || !app.game.scripts.running() ? 'KeyZ' : 'wait';
+        return { shown: now(), key: app.game.app()?.app === 'storage' ? 'open' : key };
+      },
+      { wanted, before: shown },
+    );
+    shown = next.shown;
+    if (next.key === 'open') break;
+    expect(next.key).not.toBe('none');
+    if (next.key !== 'wait') await page.keyboard.press(next.key);
   }
   const root = page.locator('[data-screen="storage"]');
   await expect(root).toHaveClass(/mm-pc/);
