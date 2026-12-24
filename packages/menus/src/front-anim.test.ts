@@ -1,11 +1,11 @@
 /**
  * Where a menu scene sets a Pokémon's picture moving, and what waits for it: the evolution (evolution.c), the hatching
- * (egg_hatch/main.c), the trade (trade_sequence) and the summary (pokemon_summary_screen). The fixture's Pokémon with a
+ * (egg_hatch/main.c), the trade (trade_sequence), the Hall of Fame (hall_of_fame.c) and the summary (pokemon_summary_screen). The fixture's Pokémon with a
  * script that slides them 9 px right in 3 ticks after 1, two pictures of 5 ticks each and a cry 4 ticks in.
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, type AppHost, type AppModel, type AppRequest, type BattleAnimData, type EvolutionView, type HatchView, type PokemonEntranceView, type Registries, type SummaryView, type TradeView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, type AppHost, type AppModel, type AppRequest, type BattleAnimData, type EvolutionView, type HallOfFameRecordView, type HatchView, type PokemonEntranceView, type Registries, type SummaryView, type TradeView } from '@opensinnoh/contracts';
 import { f, mon, newState, registries as fixture } from '../../world/src/testing.ts';
 import { FrontAnim } from './front-anim.ts';
 import { createApp } from './index.ts';
@@ -118,6 +118,32 @@ describe('the scenes that move a Pokémon', () => {
     expect(seen.find((s) => s.which === 'sent')).toEqual({ phase: 'send', tick: 73, which: 'sent' });
     expect(seen.find((s) => s.which === 'received')).toEqual({ phase: 'reveal', tick: 43, which: 'received' });
     expect(g.cries.map((c) => c.species)).toEqual([f('SPECIES_MOSSLET'), f('SPECIES_DRIPLING')]);
+  });
+
+  it('the Hall of Fame: the two pictures alone with the cry at once, and the text goes only after both', () => {
+    // A table that outlasts the text's three parts.
+    const long = { ...front, frames: [{ frame: 1, ticks: 39, dx: 5, dy: 0 }, { frame: 0, ticks: 9, dx: 0, dy: 0 }, { frame: 1, ticks: 19, dx: 0, dy: 0 }] };
+    const texts = new Map(fixture.texts);
+    for (const n of ['Welcome', 'PokemonInfoMale', 'PokemonInfoFemale', 'PokemonInfoGenderless', 'OT', 'MetAt', 'HatchedAt', 'ObtainedInLinkTrade', 'ObtainedInFatefulEncounter', 'LeagueChampionCongratulations', 'PlayerInfo']) texts.set(f(`HallOfFame_Text_${n}`), { id: f(`HallOfFame_Text_${n}`), text: n });
+    const run = (table: typeof front) => {
+      const g = open({ app: 'hall-of-fame', mode: 'record' }, { ...registries, texts, pokemonSprites: new Map([...registries.pokemonSprites].map(([id, p]) => [id, { ...p, front: table }])) });
+      const member = () => (g.app.view() as HallOfFameRecordView).member;
+      const pictures: number[] = [];
+      let leaves = 0;
+      for (let i = 0; i < 400 && !leaves; i++) {
+        g.step();
+        const m = member();
+        if (g.cries.length) pictures.push(m!.picture);
+        else expect(m?.picture ?? 0).toBe(0);
+        if (pictures.length && m!.frame!.y < 32) leaves = g.tick() - g.cries[0]!.tick;
+      }
+      return { cries: g.cries, runs: pictures.join('').match(/(.)\1*/g)!.map((r) => [Number(r[0]), r.length]), leaves };
+    };
+    const a = run(long);
+    expect(a.cries).toEqual([{ tick: expect.any(Number), species: f('SPECIES_MOSSLET') }]);
+    expect(a.runs.slice(0, 3)).toEqual([[1, 40], [0, 10], [1, 20]]);
+    // 27 ticks of moving more than the text's own 43: it leaves that much later.
+    expect(a.leaves - run(front).leaves).toBe(70 + 1 - 44);
   });
 });
 

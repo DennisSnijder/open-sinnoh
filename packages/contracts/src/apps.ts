@@ -1547,8 +1547,8 @@ export type HallOfFameView = HallOfFameRecordView | HallOfFamePcView;
 
 /**
  * 0.27.19. The Champion's induction (decomp cutscenes/hall_of_fame.c), one 256×192 main screen in DS px:
- * `brightness` 0 (black) to 1. Each member alone (`member`): its picture centred at (`x`, 96), its frame (96×128
- * at `frame`, sliding in from the side, out upwards) and its text column. Then `group`: the player's picture
+ * `brightness` 0 (black) to 1. Each member alone (`member`): its picture (0.71.0: `picture`, which of its two) centred
+ * at (`x`, 96), its frame (96×128 at `frame`, sliding in from the side, out upwards) and its text column. Then `group`: the player's picture
  * centred at (128, `player.y`) in its frame (`frame` left/right/top, 144 tall), the two lines, the party
  * pictures as they slide in, `confetti` (0.71.0: the steps it has fallen; null before) once all are in. `wipe`: the inward black wipe (black above `top`,
  * below `bottom`). `waiting`: the final screen waits for A or B (tap `next`). `tick` drives the spotlights.
@@ -1557,7 +1557,7 @@ export interface HallOfFameRecordView {
   app: 'hall-of-fame';
   mode: 'record';
   brightness: number;
-  member: { mon: HallOfFameSprite; x: number; frame: { x: number; y: number } | null; lines: SceneLine[] } | null;
+  member: { mon: HallOfFameSprite; picture: 0 | 1; x: number; frame: { x: number; y: number } | null; lines: SceneLine[] } | null;
   group: {
     player: { gender: 'male' | 'female'; y: number };
     frame: { left: number; right: number; top: number };

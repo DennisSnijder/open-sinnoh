@@ -40,15 +40,17 @@ function hero(d: DrawContext, v: SummaryView, f: Frame, steps: HTMLElement[]): N
   const named = m.gender === 'none' || /[♂♀]/.test(m.name) ? null : genderMark(m.gender);
   const star = m.shiny && !m.egg ? icon('star', 16, S.aria.shiny) : null;
   const level = m.egg ? null : h('span', 'os-num mm-lv', `${levelMark(d.registries)}${m.level}`);
+  // A phone's title bar has the name.
+  const facts = plate([ball, small ? null : line('lab', m.name), star, named, level].filter((n) => n !== null), [
+    h('div', 'mm-nl mm-wrap', ...v.info.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg), ...pokerusMark(m)),
+    marks(d, m.markings),
+    fields([m.item], 'mm-helditem'),
+  ]);
   return [
     h('span', 'mm-pic', pic ?? d.art.pokemonIcon(m.species, m.form, ICON_ANIM.hpMax, m.egg)),
     steps.length ? h('div', 'mm-monsteps', ...steps) : null,
-    // A phone's title bar has the name.
-    plate([ball, small ? null : line('lab', m.name), star, named, level].filter((n) => n !== null), [
-      h('div', 'mm-nl mm-wrap', ...v.info.types.map((t) => typeMark(d, t.id, t.name)), statusMark(d, m.status, m.egg), ...pokerusMark(m)),
-      marks(d, m.markings),
-      fields([m.item], 'mm-helditem'),
-    ]),
+    // On a phone they alone scroll, when they must: the picture moves over what is around it.
+    small ? scrolls(facts) : facts,
   ].filter((n) => n !== null);
 }
 
@@ -261,6 +263,7 @@ export function modernSummary(d: DrawContext, v: SummaryView): HTMLElement {
     main: main.filter((n) => n !== null),
     foot: [footButton(d, 'back', S.ui.back, false)],
     stage: hero(d, v, f, steps),
+    stageScrolls: true,
     extras: prompts(d, { message: v.message, yesNo: null }),
   });
 }
