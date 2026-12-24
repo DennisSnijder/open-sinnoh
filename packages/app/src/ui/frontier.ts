@@ -34,11 +34,11 @@ import { S as words } from '../strings/index.ts';
 
 const W = 256;
 const H = 192;
-/** Decomp BattleFactoryApp's windows (tiles → DS px, with their 8 px frames). */
-const FACTORY_MESSAGE = { x: 8, y: 144, w: 160, h: 48 };
+/** Decomp BattleFactoryApp's windows (tiles → DS px, with their 8 px frames; a message box's is 16 px on the left, 24 on the right). */
+const FACTORY_MESSAGE = { x: 0, y: 144, w: 176, h: 48 };
 const FACTORY_MENU = { x: 176, y: 128, w: 80, h: 64 };
 /** Decomp BattleHallApp_InitWindows: the message box and YES/NO (with their frames); the cells (ChangeCellBackground's rects). */
-const HALL_MESSAGE = { x: 8, y: 144, w: 240, h: 48 };
+const HALL_MESSAGE = { x: 0, y: 144, w: 256, h: 48 };
 const HALL_YES_NO = { x: 184, y: 96, w: 72, h: 48 };
 const HALL_ROWS = [
   { y: 0, h: 40 },
