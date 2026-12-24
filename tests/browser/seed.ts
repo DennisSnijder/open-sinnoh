@@ -89,9 +89,7 @@ async function writeImport(page: Page, files: [string, Uint8Array][] | string, m
     await putFiles(page, key, files);
     size = { files: files.length, bytes: files.reduce((n, [, b]) => n + b.byteLength, 0) };
   }
-  // A served import is `checked`, as the import worker leaves its own: no start adds up every file's size. A stored one is
-  // not (an import from before the mark), which storage.rom.spec.ts starts from.
-  const row = { key, ...meta, ...size, importedAt: new Date().toISOString(), ...(typeof files === 'string' ? { checked: true as const } : {}) };
+  const row = { key, ...meta, ...size, importedAt: new Date().toISOString() };
   await page.evaluate(
     async ({ row, STORE }) => {
       const store = (await new Function('u', 'return import(u)')(STORE)) as Store;

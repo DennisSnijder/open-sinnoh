@@ -70,10 +70,10 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
     const written = await putFiles(db, key, files());
     const meta: ImportMeta = { key, romSha1: sha1, romName, importerVersion: version, ...written, importedAt: new Date().toISOString(), ...(addon ? { addon: 'hgss-followers' as const } : {}), ...(heartgold ? { base: 'heartgold' as const } : {}) };
     await putMeta(db, meta);
-    // The full check (every size) once, here: later starts only count the files. A failure is a bug, reported as one.
-    const checked = await checkImport(db, meta);
+    // The check every start makes. A failure here is a bug, reported as one.
+    await checkImport(db, meta);
     db.close();
-    post({ type: 'done', meta: checked, ms: Math.round(performance.now() - started) });
+    post({ type: 'done', meta, ms: Math.round(performance.now() - started) });
   } catch (err) {
     // A half-written pack has no meta row, so it is never offered, but it still takes room: remove it.
     if (db && key) await deleteImport(db, key).catch((e: Error) => console.error(`could not remove the partial import: ${e.message}`));
