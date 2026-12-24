@@ -1032,15 +1032,9 @@ export class BattleScene {
     });
     // The sheet's own pixel (px, py) lands at DS (ax − ox + px, ay − oy + py).
     const at = (p: readonly [number, number]): [number, number] => [ax - c.ox + p[0], anchor.y - c.oy + p[1]];
-    let box: { img: Img | HTMLCanvasElement; x: number; y: number } = { img: s.img, x: c.x, y: c.y };
-    if (b.healthbox.flash) {
-      const g = this.scratchCtx(c.w, c.h);
-      g.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
-      fadeImage(g, c.w, c.h, { color: 0x73a5, amount: b.healthbox.flash });
-      box = { img: this.scratch, x: 0, y: 0 };
-    }
-    this.blit(box.img, box.x, box.y, c.w, c.h, ax - c.ox, anchor.y - c.oy);
-    if (b.side === 'player' && !doublesBox) {
+    const box = (img: CanvasImageSource, x: number, y: number): void => {
+      this.blit(img, x, y, c.w, c.h, ax - c.ox, anchor.y - c.oy);
+      if (b.side !== 'player' || doublesBox) return;
       // The DS box runs off the right screen edge; beyond it (wide screens) its left frame, mirrored, closes it.
       const [x0, y0] = at([c.w, 0]);
       const k = this.scale;
@@ -1048,9 +1042,10 @@ export class BattleScene {
       ctx.save();
       ctx.translate(this.origin.x + (x0 + 8) * k, 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(box.img, box.x + 18, box.y, 8, c.h, 0, this.origin.y + y0 * k, 8 * k, c.h * k);
+      ctx.drawImage(img, x + 18, y, 8, c.h, 0, this.origin.y + y0 * k, 8 * k, c.h * k);
       ctx.restore();
-    }
+    };
+    box(s.img, c.x, c.y);
     const L = HEALTHBOX[doublesBox ? 'playerDoubles' : b.side];
     const [nx, ny] = at(L.name);
     this.text(b.name, nx, ny, ['#f8f8f8', '#383838']);
@@ -1094,6 +1089,15 @@ export class BattleScene {
         const [ex, ey] = at(P.exp);
         e.fill.forEach((n, i) => this.part(`exp_fill_${b.exp!.span ? n : 0}`, ex + i * 8, ey));
       }
+    }
+    if (b.healthbox.flash) {
+      // The DS blends the box's whole palette: its shape in the colour, over all that is in it.
+      const flash = this.scratchCtx(c.w, c.h);
+      flash.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+      fadeImage(flash, c.w, c.h, { color: 0x73a5, amount: 16 });
+      this.ctx.globalAlpha = b.healthbox.flash / 16;
+      box(this.scratch, 0, 0);
+      this.ctx.globalAlpha = 1;
     }
   }
 
