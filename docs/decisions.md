@@ -51,7 +51,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 - **Packages:** `nds` (NitroFS, LZ10, BLZ), `g3d` (NSBMD/BCA/BTA/BTP to glTF), `importer`, `contracts`,
   `core`, `vm`, `world`, `game`, `battle`, `menus`, `services`, `text`, `audio`, `render`, `ui`, `app`,
-  `cli`, `sandbox`, `script`. Packages depend on `@opensinnoh/contracts` and `@opensinnoh/core`, not on each other's internals.
+  `cli`, `sandbox`, `script`. Packages depend on `@opensinnoh/contracts` and `@opensinnoh/core`; where one needs
+  more it declares the package it uses and imports it by name, never by its files, and never in a circle (`tools/packages.test.ts`).
 - **Simulation tick = 30 Hz.** The decomp's main loop runs once per two vblanks; only the print task runs
   twice. Every timing ported from a SysTask counts one decomp frame per tick. Rendering interpolates at
   display rate. We swept for code that ran two decomp frames a tick (gauges, cut-ins, fades, evolution,

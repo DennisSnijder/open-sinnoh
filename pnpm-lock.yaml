@@ -140,6 +140,9 @@ importers:
       '@opensinnoh/sandbox':
         specifier: workspace:*
         version: link:../sandbox
+      '@opensinnoh/services':
+        specifier: workspace:*
+        version: link:../services
       '@opensinnoh/text':
         specifier: workspace:*
         version: link:../text
@@ -421,6 +424,9 @@ importers:
       '@opensinnoh/core':
         specifier: workspace:*
         version: link:../core
+      '@opensinnoh/services':
+        specifier: workspace:*
+        version: link:../services
 
   site:
     dependencies:
