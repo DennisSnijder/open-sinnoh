@@ -21,10 +21,10 @@ function badgesGot(ctx: MenuContext): boolean[] {
   return own ? own.map((b) => got.includes(b)) : BADGES.map((b) => got.some((id) => id.endsWith(`:BADGE_ID_${b}`)));
 }
 
-/** `pen:<x>,<y>[;<x>,<y>…]` → the samples (signature-window pixels); throws on anything else. */
 /** Decomp RECORD_TIMES_SIGNED_TRAINER_CARD. */
 const RECORD_TIMES_SIGNED = 114;
 
+/** `pen:<x>,<y>[;<x>,<y>…]` → the samples (signature-window pixels); throws on anything else. */
 function penPoints(tap: string): PenPoint[] {
   return tap
     .slice(4)
