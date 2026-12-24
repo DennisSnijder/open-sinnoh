@@ -74,7 +74,7 @@ import {
   levelledTrainers,
   blackOutZone,
 } from '@opensinnoh/contracts';
-import { elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
+import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, scoreBattle, scoreCatch, shayminClockRevert, shayminToLand } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, teleportDestination, usableFieldMoves } from './field-moves.ts';
@@ -596,6 +596,8 @@ export function createGame(options: GameOptions): Game {
     const start = (setup: BattleSetup) => {
       if (battle) throw new Error('startBattle: a battle is already running');
       lastResult = null;
+      // HeartGold's base has no record tables yet.
+      if (record.gameRecords && !setup.frontier) countBattle(state, registries, setup.kind);
       if (setup.kind === 'wild' && wildBattles === 'flee') {
         log.stub('battle:wild-flee', 'replay "wild flee": the wild Pokémon is met and the player flees without a battle');
         battleLog({ kind: 'wild', trainers: [], species: setup.wild.map((w) => w.species), result: 'fled' });

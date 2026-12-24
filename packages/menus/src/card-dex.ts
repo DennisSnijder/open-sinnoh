@@ -5,7 +5,7 @@
  */
 import type { Button } from '@opensinnoh/core';
 import { encodeSignature, newGameRecord, type TrainerCardView } from '@opensinnoh/contracts';
-import { cardStars, dexCounts, dexList, incrementTrainerScore, SignaturePad, type PenPoint } from '@opensinnoh/services';
+import { addToGameRecord, cardStars, dexCounts, dexList, incrementTrainerScore, SignaturePad, type PenPoint } from '@opensinnoh/services';
 import { menuSe, playTime, type MenuContext } from './context.ts';
 import { Dialog } from './dialog.ts';
 import type { Screen, Step } from './stack.ts';
@@ -22,6 +22,9 @@ function badgesGot(ctx: MenuContext): boolean[] {
 }
 
 /** `pen:<x>,<y>[;<x>,<y>…]` → the samples (signature-window pixels); throws on anything else. */
+/** Decomp RECORD_TIMES_SIGNED_TRAINER_CARD. */
+const RECORD_TIMES_SIGNED = 114;
+
 function penPoints(tap: string): PenPoint[] {
   return tap
     .slice(4)
@@ -56,6 +59,7 @@ export function trainerCardScreen(ctx: MenuContext, mode: 'card' | 'signature' =
   const save = (p: SignaturePad): Step => {
     ctx.state.signature = encodeSignature(p.pixels);
     incrementTrainerScore(ctx.state, ctx.registries, 'SIGNED_TRAINER_CARD');
+    addToGameRecord(ctx.state, ctx.registries, RECORD_TIMES_SIGNED, 1);
     pad = null;
     return mode === 'signature' ? { close: { app: 'signature' } } : undefined;
   };
