@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 to J4 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J5 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -632,9 +632,32 @@ import is unchanged):
 - a J4 save goes on, and the talk sweep passes before and after the badge;
 - the browser spec shows the new places.
 
+*As built* (the `johto` pack at 0.5.0; one import bump, `hgss-11`: Johto players import HeartGold again, Platinum's import does
+not change; contracts 0.74.0, no save bump):
+
+- **Edges:** the National Park's gate on Route 35 (which also led to the Pokéathlon), Route 36 past the tree Cut opens, the
+  Global Terminal's street, the Game Corner's door, and Dark Cave's far side: its boulder moves with the Plain Badge, and
+  behind it lies Route 46. The edge at Ilex Forest's north gatehouse is gone.
+- **Importer bug found by the walk:** the Game Corner is Kanto by its header, so the add-on drops its zone and the city's
+  warp to it. Every later door of the city then led one house too far on the way out. A warp's number now skips the dropped
+  ones (`keptWarp`).
+- **Numbers of two games:** `init_npc_trade` reads the script's own game's trades (`GameTables.npcTrades`), floor names come
+  from HeartGold's menu words (`floorEntry`), Strength's state is one flag and the boulder is known by its sprite number in
+  either game. B in a HeartGold menu picks its last entry, as its touch menu does (without it a store clerk asked forever).
+- **Day Care:** the two Pokémon stand in the house's yard (`FieldHost.showDaycareMons`). After the friend's scene the
+  expansion sets the story var past the phone number's part.
+- **Cameron** has one line on the eight maps where he stands; no photo is taken.
+- **The walk:** with every tree, rock and boulder gone, no way on foot or by Surf passes an edge, and every place reached on
+  foot has a way back.
+- **Left:** the National Park and the contest, the Pokéathlon, the Game Corner, the Global Terminal, the Tunnel's studio, the
+  radio with Buena's password, Cameron's photos, Sudowoodo (the SquirtBottle waits for Route 36), Headbutt.
+- **Tests.** `tests/integration/johto-plain.rom.test.ts`: `j5-route34`, `j5-plain` and `j5-route35` (each from the one before),
+  twice with save round trips; Whitney's levels, the counters' stock, both trades, the Day Care's yard, the Bike Shop with a
+  bike, the letter, the boulder, the walk, a J4 save going on, the talk sweep before and after. Unit tests: `hgss-ops.test.ts`.
+
 ### Later (each about 1–2 weeks, outline only)
 
-- **Goldenrod:** Whitney, the Radio Tower card and the Bug-Catching Contest. Decide the Pokégear's radio here.
+- **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
 - **Ecruteak:** Morty, the Burned Tower, and the beasts set roaming on Platinum's roamer system, among Johto's routes.
 - **Olivine and Cianwood:** the lighthouse, Chuck's winch, Jasmine, and the S.S. Aqua's port as a second dock to
   Canalave.
