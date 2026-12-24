@@ -108,6 +108,18 @@ describe.skipIf(!ROM)('battle sounds (OPENSINNOH_NDS_ROM)', () => {
     expect(heard).toEqual(['decide', 'throw', 'ballHit', 'bounce 1', 'bounce 1', 'bounce 2', 'bounce 3', 'bounce 4', 'ballRock', 'ballRock', 'ballRock', 'caught', 'victory']);
   });
 
+  it("a ball at a trainer's Pokémon is knocked away", () => {
+    const { b, next } = listen([{ species: 'BIDOOF' }], [{ species: 'STARLY', level: 5 }], { deps: { bag: { balls: [{ item: P('ITEM_POKE_BALL'), count: 1 }] } } });
+    next();
+    const xs: number[] = [];
+    const heard = next({ kind: 'item', item: P('ITEM_POKE_BALL') }, () => {
+      const ball = b.view().ball;
+      if (ball) xs.push(ball.x);
+    });
+    expect(what(heard).slice(0, 3)).toEqual(['decide', 'throw', 'bounce 1']);
+    expect([Math.max(...xs), xs.at(-1)]).toEqual([192, 60]);
+  });
+
   it('the card: it slides in, the cursor moves, a button is pressed; running away', () => {
     const { b, heard, next } = listen([{ species: 'RAYQUAZA' }], [{ species: 'STARLY', level: 5 }], { wild: true });
     expect(what(next()).at(-1)).toBe('cardIn');

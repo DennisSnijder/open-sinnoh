@@ -41,6 +41,9 @@ const BALL_BOUNCE: [number, boolean][] = [
   [-2, false], [-1, false], [1, false], [2, false],
   [-2, true], [2, true],
 ];
+/** Knocked away by a trainer: where to, and the ticks (ov12_022369FC: 12 px up on the way). */
+const BALL_KNOCKED_TO = { x: 60, y: 180 };
+const BALL_KNOCKED = 10;
 /** The bounces' sounds by frame (from 1): each touch of the ground, lower and lower. */
 const BALL_BOUNCE_SOUNDS = new Map<number, number>([[1, SE.bounce[0]], [8, SE.bounce[0]], [14, SE.bounce[1]], [18, SE.bounce[2]], [20, SE.bounce[3]]]);
 const BALL_SHAKE_WAIT = 14;
@@ -215,13 +218,20 @@ export class Catching {
 
   /**
    * A ball thrown in a trainer battle (decomp BattleScript_CatchMonTask with BATTLE_TYPE_TRAINER): the trainer
-   * knocks it away, "The Trainer blocked the Ball!", "Don't be a thief!". The ball stays in the bag
+   * knocks it away and it flies back past the player, "The Trainer blocked the Ball!", "Don't be a thief!". The ball stays in the bag
    * (BattleController_UseBagItem removes balls only outside trainer battles); the turn is spent.
    */
   *blockedBall(rec: Item): Tick {
     yield* this.say(this.text.get('PlayerUsedOneItem', [this.host.deps.player.name, rec.name]));
+    this.host.engineSe(SE.throw);
     for (let t = 1; t <= BALL_FLIGHT; t++) {
       this.ball = ballInFlight(rec.id, t);
+      yield;
+    }
+    this.host.engineSe(SE.bounce[0], this.host.foes()[0]);
+    for (let t = 1; t <= BALL_KNOCKED; t++) {
+      const k = t / BALL_KNOCKED;
+      this.ball = { ...ballInFlight(rec.id, 0), x: Math.round(BALL_AT.x + (BALL_KNOCKED_TO.x - BALL_AT.x) * k), y: Math.round(BALL_AT.y + (BALL_KNOCKED_TO.y - BALL_AT.y) * k - Math.sin(Math.PI * k) * 12) };
       yield;
     }
     this.ball = null;
