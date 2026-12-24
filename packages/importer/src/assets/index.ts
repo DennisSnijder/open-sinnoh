@@ -423,6 +423,11 @@ export interface BuildArchive {
   doors: ReadonlySet<number>;
   /** The PC models (`pc-on` and `pc-off`, animations 0 and 1, played like a door's); Platinum's are `PC_MODELS` instead. */
   pcs?: ReadonlySet<number>;
+  /**
+   * Models whose animations a map feature plays (HeartGold's Azalea Gym): joint animations become the clips `pose-<n>`,
+   * pattern animations of one material the frames of one texture animation, list after list (`FeaturesView.propPoses`).
+   */
+  posed?: ReadonlySet<number>;
   matShp: [number, number][][];
 }
 
@@ -458,7 +463,7 @@ export function importBuildAssets(o: {
     const [model, ...rest] = readModels(bytes);
     if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
     const specials = o.platinumSpecials ? i : -1;
-    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || !!archive.pcs?.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, warn);
+    const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || !!archive.pcs?.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, !!archive.posed?.has(i), warn);
     // Door pattern clips are texture animations, not glTF clips.
     const clips = door ? DOOR_USES.flatMap((use) => ('joint' in door[use] ? [{ clip: use, animation: door[use].joint }] : [])) : joints;
     const pairs = archive.matShp[i] ?? [];
@@ -480,7 +485,7 @@ export function importBuildAssets(o: {
     } else if (elevator.length) {
       textureAnimations.push(...elevator);
       propAnimations.set(name.id, Object.fromEntries(elevator.map((a, k) => [ELEVATOR_USES[k], { clip: a.id, ticks: a.frames }])));
-    } else if (joints.length) propAnimations.set(name.id, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') ? {} : { loop: true }) }])));
+    } else if (joints.length) propAnimations.set(name.id, Object.fromEntries(joints.map((j) => [j.clip, { clip: j.clip, ticks: j.animation.frames, ...(j.clip === 'bridge' || j.clip === 'opening' || j.clip === 'tram' || j.clip.startsWith('shake-') || j.clip.startsWith('pose-') ? {} : { loop: true }) }])));
     if (animations.length) {
       // The healing machine's ball and screen: their one-shot patterns (healing_machine_animation/pokecenter.c).
       if (HEAL_ONE_SHOTS.has(specials)) {
@@ -637,7 +642,7 @@ const GREAT_MARSH_TRAM_MODEL = 475;
 export const HONEY_TREE_MODEL = 26;
 
 /** A door clip: a BCA0 joint animation, or a BTP0 pattern played once (`ticks` = the pattern's frame count). */
-type DoorClip = { joint: JointAnimation } | { pattern: Extract<TextureAnimation, { kind: 'frames' }>; ticks: number };
+type DoorClip = { joint: JointAnimation } | { pattern: TextureAnimation; ticks: number };
 
 /**
  * Animations of a build model (`model`: its Platinum index, for the specials by index, or −1; bm_anime_list: u8 has, u8 flags, u8 slope, u8 pad, s32 ids[4]; decomp
@@ -656,6 +661,7 @@ function buildAnimations(
   idsAt: number,
   anime: Uint8Array[],
   materials: G3dModel['materials'],
+  posed: boolean,
   warn: (w: string) => void,
 ): {
   texture: TextureAnimation[];
@@ -709,6 +715,14 @@ function buildAnimations(
       doorClips.push({ pattern: { id: `${idOf(a.materials[0]!.material)}_${use}`, kind: 'frames', texture: p.base, frames }, ticks: a.frames });
       continue;
     }
+    // A sliding door (HeartGold's Gyms): its texture scrolls away on its one material.
+    if (isDoor && magic === 'BTA0' && doorClips.length < 2) {
+      const [a, ...more] = readSrtAnimations(file);
+      const m = a?.materials[0];
+      if (!a || !m || more.length || a.materials.length !== 1 || m.scaleS !== 1 || m.scaleT !== 1 || m.rotation[0] !== 0 || m.rotation[1] !== 1) throw new Error(`bm_anime ${id}: a sliding door needs one plain scroll of one material`);
+      doorClips.push({ pattern: { id: `${idOf(m.material)}_${DOOR_USES[doorClips.length]!}`, kind: 'scroll', material: m.material, frames: a.frames, translateS: m.translateS, translateT: m.translateT }, ticks: a.frames });
+      continue;
+    }
     if (model === ELEVATOR_LIGHTS_MODEL && magic === 'BTA0' && elevator.length < ELEVATOR_USES.length) {
       const use = ELEVATOR_USES[elevator.length]!;
       const [a, ...more] = readSrtAnimations(file);
@@ -735,6 +749,21 @@ function buildAnimations(
     // great_marsh_train: its on-demand clip runs while the tram moves (great_marsh_tram.c MoveTram); the world plays it.
     if (model === GREAT_MARSH_TRAM_MODEL && magic === 'BCA0') {
       joints.push({ clip: 'tram', animation: oneJoint(file, id) });
+      continue;
+    }
+    if (posed && magic === 'BCA0') {
+      joints.push({ clip: `pose-${joints.length}`, animation: oneJoint(file, id) });
+      continue;
+    }
+    if (posed && magic === 'BTP0') {
+      const [a, ...more] = readPatternAnimations(file);
+      if (!a || more.length || a.materials.length !== 1) throw new Error(`bm_anime ${id}: a posed pattern needs one animation on one material`);
+      const p = patternOf(a, a.materials[0]!);
+      const first = patterns[0];
+      if (first && first.base !== p.base) throw new Error(`bm_anime ${id}: posed patterns on two textures`);
+      if (first) first.frames.push(...p.frames);
+      else patterns.push({ ...p, prefix: '' });
+      out[0] = { id: idOf(a.materials[0]!.material), kind: 'frames', texture: p.base, frames: patterns[0]!.frames.map((f, i) => ({ texture: `${p.base}~${i}`, ticks: f.ticks })) };
       continue;
     }
     if (!loops && model !== 496 && !HEAL_ONE_SHOTS.has(model)) {

@@ -53,7 +53,12 @@ export type MapFeatures =
    * 0.37.0. The Villa (decomp InitPersistedMapFeaturesForVilla: a dummy int, zeroed): the furniture is built from its
    * flags on every map load (`villa.ts`).
    */
-  | { kind: 'villa' };
+  | { kind: 'villa' }
+  /**
+   * 0.73.0. HeartGold's Azalea Gym (azalea.c): the stop (0–11) each of the four Spinarak hangs at, and the two switches
+   * (bit 0 and 1), which pick where the ones of the second room go.
+   */
+  | { kind: 'azalea-gym'; spinarak: [number, number, number, number]; switches: number };
 
 /** Eterna Gym's flower clock (gym_features.c, EternaGym_*). States index every table (ETERNA_CLOCK_MAX = 5). */
 export interface EternaGymTables {
@@ -223,7 +228,8 @@ export interface FeaturesView {
   /**
    * 0.27.11: props whose model's texture animations (`Model.animations`) the feature drives (decomp
    * MapPropAnimation paused, reversed or played once: Pastoria Gym's buttons): every placement of `prop` shows
-   * the frame at `tick` (0 … frames − 1) instead of the global clock's.
+   * the frame at `tick` (0 … frames − 1) instead of the global clock's. 0.73.0: `clip` poses that joint clip of the
+   * prop (`Prop.animations` `pose-<n>`) instead (Azalea Gym's ropes).
    */
-  propPoses?: { prop: Id; tick: number }[];
+  propPoses?: { prop: Id; tick: number; clip?: string }[];
 }

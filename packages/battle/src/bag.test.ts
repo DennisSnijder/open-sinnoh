@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type AppRequest, type Battle, type BattleDeps, type BattleSetup, type BattleView, type WildSpec } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
-import { ballModifier, CAUGHT, catchShakes, type BallContext } from './catch.ts';
+import { apricornCatchRate, ballModifier, CAUGHT, catchShakes, type ApricornBallContext, type BallContext } from './catch.ts';
 import { createBattle } from './index.ts';
 import { gaugeFrame, gaugeTemp, HP_PIXELS } from './formulas.ts';
 import { idle } from './controller/idle.ts';
@@ -127,6 +127,39 @@ describe('catch formula (decomp BattleScript_CalcCatchShakes)', () => {
     expect(ballModifier('ITEM_DUSK_BALL', { ...NONE, time: 'twilight' })).toBe(10);
     expect([0, 1].map((turns) => ballModifier('ITEM_QUICK_BALL', { ...NONE, turns }))).toEqual([40, 10]);
     expect(['ITEM_LUXURY_BALL', 'ITEM_PREMIER_BALL', 'ITEM_HEAL_BALL', 'ITEM_CAPTURE_ORB'].map((b) => ballModifier(b, NONE))).toEqual([10, 10, 10, 10]);
+  });
+});
+
+describe('HeartGold\'s Apricorn balls (pokeheartgold BattleSystem_CalculateBallShakes): they change the catch rate', () => {
+  const at = (o: { target?: Partial<ApricornBallContext['target']>; own?: Partial<ApricornBallContext['own']>; fishing?: boolean } = {}): ApricornBallContext => ({
+    target: { species: 'SPECIES_ZUBAT', gender: 'male', level: 20, speed: 55, weight: 75, ...o.target },
+    own: { species: 'SPECIES_INFERNAPE', gender: 'male', level: 20, ...o.own },
+    fishing: o.fishing ?? false,
+  });
+  const rate = (ball: string, o?: Parameters<typeof at>[0], base = 45) => apricornCatchRate(`ITEM_${ball}_BALL`, base, at(o));
+
+  it('Fast: ×4 from base Speed 100', () => {
+    expect([99, 100].map((speed) => rate('FAST', { target: { speed } }))).toEqual([45, 180]);
+  });
+  it('Level: ×2 above its level, ×4 from more than twice and ×8 from more than four times it', () => {
+    expect([20, 21, 41, 42, 83, 84].map((level) => rate('LEVEL', { own: { level } }, 10))).toEqual([10, 20, 20, 40, 40, 80]);
+  });
+  it('Lure: ×3 on the rod', () => {
+    expect([rate('LURE'), rate('LURE', { fishing: true })]).toEqual([45, 135]);
+  });
+  it('Heavy: −20 below 204.8 kg, then +20, +30 and +40; never below 1 when it falls under 0', () => {
+    expect([2047, 2048, 3072, 4096].map((weight) => rate('HEAVY', { target: { weight } }))).toEqual([25, 65, 75, 85]);
+    expect(rate('HEAVY', {}, 3)).toBe(1);
+  });
+  it('Love: ×8 for the same species of another gender', () => {
+    const own = { species: 'SPECIES_ZUBAT', gender: 'female' };
+    expect([rate('LOVE'), rate('LOVE', { own: { ...own, gender: 'male' } }, 10), rate('LOVE', { own }, 10)]).toEqual([45, 10, 80]);
+  });
+  it('Moon: ×4 for the Moon Stone\'s families', () => {
+    expect([rate('MOON'), rate('MOON', { target: { species: 'SPECIES_NIDORAN_F' } }), rate('MOON', { target: { species: 'SPECIES_SKITTY' } })]).toEqual([45, 180, 180]);
+  });
+  it('Friend and every other ball leave the rate; it stays within 255', () => {
+    expect([rate('FRIEND'), rate('ULTRA'), rate('FAST', { target: { speed: 130 } }, 190)]).toEqual([45, 45, 255]);
   });
 });
 

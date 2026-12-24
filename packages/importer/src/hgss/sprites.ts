@@ -13,6 +13,7 @@ import { Reader } from '@opensinnoh/nds';
 import type { BillboardAnim } from '../assets/object-gfx.ts';
 import { isStaticSet, staticAnimations } from '../assets/index.ts';
 import { frameTableAnimations } from '../assets/poses.ts';
+import { berryTreeAtlas } from '../assets/berry-trees.ts';
 import { followerAnimations, followerAtlas, MMODEL as FOLLOWER_SETS } from './followers.ts';
 import type { BillboardInfo, ObjectResource } from './formats.ts';
 
@@ -21,7 +22,9 @@ import type { BillboardInfo, ObjectResource } from './formats.ts';
  * Pokémon Center's nurse (11: her bow) and the player's healing set (13: SPRITE_POKEHERO's give and receive, the
  * PlayerGive and PlayerReceive movements' animations 0 and 1, as Platinum's sequence 15).
  */
-const SEQUENCE_NAMES: Readonly<Record<number, string>> = { 0: 'generic-walk', 1: 'walk-and-run', 3: 'bike', 11: 'pokecenter-nurse', 13: 'heal-pokecenter' };
+const SEQUENCE_NAMES: Readonly<Record<number, string>> = { 0: 'generic-walk', 1: 'walk-and-run', 3: 'bike', 11: 'pokecenter-nurse', 13: 'heal-pokecenter', 24: 'apricorn-tree' };
+/** The Apricorn trees' sequence: numbered frames with a palette each, as Platinum's berry trees; rest, the wiggle and the bounce. */
+const TREE_SEQUENCE = 24;
 export const hgssSequenceName = (seq: number): string => SEQUENCE_NAMES[seq] ?? `hg-seq-${seq}`;
 
 /** An animation table: `{u32 start, u32 end, u32 type}` rows, type 0 loops, 1 plays once, 2 ends the table. */
@@ -86,11 +89,15 @@ export function importHgssSprites(
         sets.set(key, set);
         return set;
       }
-      const atlas = buildSpriteAtlas(tex0);
+      const tree = info.sequence === TREE_SEQUENCE;
+      const atlas = tree ? berryTreeAtlas(tex0) : buildSpriteAtlas(tex0);
       const at = info.animations - tables.overlay.ram;
       if (at < 0 || at >= tables.overlay.code.length) throw new Error(`animation table 0x${info.animations.toString(16)} is outside overlay 1`);
       // A static set (signs, rocks, Poké Balls: 1–4 square frames) stands and loops as Platinum's do (assets/index.ts).
-      const animations = isStaticSet(tex0) ? staticAnimations(atlas.frameCount) : frameTableAnimations(readFrameSequence(mm[member]!), hgssSequenceName(info.sequence), atlas, readAnimTable(tables.overlay.code, at, `billboard info ${res.billboard}`));
+      const table = readAnimTable(tables.overlay.code, at, `billboard info ${res.billboard}`);
+      // Only the picked tree has the bounce's frames (the tree changes to it as its Apricorn comes out).
+      const rows = tree && atlas.frameCount === 3 ? table.slice(0, 2) : table;
+      const animations = isStaticSet(tex0) ? staticAnimations(atlas.frameCount) : frameTableAnimations(readFrameSequence(mm[member]!), hgssSequenceName(info.sequence), atlas, rows);
       const path = `sprites/${res.mmodel}.png`;
       if (!assets.has(path)) assets.set(path, encodePng(atlas.width, atlas.frameSize, atlas.rgba));
       set = { atlas: asId(`${ns}:${path}`), frameSize: atlas.frameSize, frameCount: atlas.frameCount, animations };

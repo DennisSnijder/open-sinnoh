@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 and J2 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J4 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -279,8 +279,7 @@ A player with only Platinum sees no Johto row, no sailor and no change.
      sets are there. HGSS's follower talk with its map sections comes later, as cosmetic polish.
    - **Day and night encounters:** yes, as they are. H3 imported morning as `land` and day and night as `variants`,
      which the field reads by period. The clock periods match. The radio and swarm slots stay unused.
-   - **Apricorns:** J4, with Kurt (the box, the trees refreshed daily, the seven balls' catch rules in `catch.ts`). Until
-     then a tree's script logs once and is counted.
+   - **Apricorns:** J4, with Kurt (the box, the trees refreshed daily, the seven balls' catch rules in `catch.ts`).
    - **Battles:** Platinum's battle scene and UI. Johto's music by class and zone: `battle-music.ts`'s HeartGold tables,
      chosen by the trainer's namespace or the zone's for wild battles instead of an id prefix. Backdrops: Platinum's
      backdrop of the same name first (18 of 23 names match), HGSS's own art later (cosmetic). Trainer AI: Platinum's
@@ -523,7 +522,7 @@ import came with merge 2, below):*
   comes by the scene.
 - **The badge** is `hgss:BADGE_ZEPHYR` in `state.badges`. The card's badge case opens on Platinum's eight; a button (or
   left and right) turns it to a page of the expansion's (`badgeCases`, the pack's record `johto:BADGES`), there only once
-  one of its badges is got. The page is eight named slots of our own drawing: HeartGold's badge art is not in the add-on.
+  one of its badges is got. The page is eight named slots; its badges are HeartGold's (since J4: still, where its card turns them).
   The card has one drawing, used with both menu styles. The save info, the title's CONTINUE and the save window count the
   base's badges only (`baseBadgeCount`).
 - **The mart** needed nothing new: the common stock follows Johto's badges (4 rows with none, 10 with the first).
@@ -543,8 +542,7 @@ import came with merge 2, below):*
   levels; J2 saves from Sprout Tower and six other places, and a J1 save through the errand to the badge; the talk sweep
   of J3's zones before and after the badge. The stubs on the path are J1's and `door:no-clip`. The browser spec adds the
   Gym's elevator, Route 32, the Ruins and the card's Johto page in both menu styles.
-- **Left:** the Gym door's animation and the badge art (both need an import bump: take them with J4's); Elm's call at the
-  hatching.
+- **Left:** Elm's call at the hatching. (The badge art and the Gym door's animation came with J4.)
 
 ### J4. Azalea and Ilex Forest (large, ~14 days)
 
@@ -563,6 +561,34 @@ import came with merge 2, below):*
 - `j4-hive`: from Union Cave to the Hive Badge;
 - a catch test per Apricorn ball on the seeded stream;
 - a replay where Platinum's Cut does not open Ilex's tree before Johto's badge.
+
+*As built* (the `johto` pack at 0.4.0; one import bump, `hgss-10`: Johto players import HeartGold again, Platinum's
+import is unchanged):
+- **The way:** Union Cave (its lowest floor waits for Surf), Route 33, Azalea, the
+  Slowpoke Well with Proton on his stronger party, the rival by the Ilex gatehouse, the Gym, Ilex Forest and the Route 34
+  gatehouse, whose far door is the edge now. The scenes run as decoded; the calls and phone numbers stay out.
+- **Azalea Gym** is a gym puzzle of its own (`gyms/azalea.ts`): four Spinarak on ropes, two switches that choose where the
+  second room's go, the ropes and switches posed from HeartGold's models. Bugsy, the rival and Proton use their stronger
+  parties, Bugsy 5 above the band.
+- **Apricorns:** each tree bears one a day (`GameState.apricorns.picked`, cleared at midnight with the berries' clock); the
+  box is seven counts, not a bag pocket. Kurt's list is Platinum's list window with HeartGold's words: one kind, then how
+  many. He is done the next day. The seven balls' rules are in `catch.ts`; the Friend Ball sets friendship to 200.
+  They follow the numbers the DS game uses, its known slips included.
+- **HMs** follow decision 7 (`johtoHmBadge`): in Johto's zones the obstacle scripts, the party menu and the water ask for
+  Johto's badge. So a Champion no longer surfs in Johto before the Fog Badge (J1 to J3 let Sinnoh's do). Land that only
+  water or a Rock Climb reaches, where a J1 to J3 save may stand, keeps Sinnoh's badges (`Zone.sinnohHms`, in the pack's
+  patches: twelve places in Violet, Cherrygrove, Dark Cave and the Ruins of Alph). One,
+  Dark Cave's floor behind the rocks, is also open to Rock Smash: from there Sinnoh's Surf reaches the strip at the
+  shut way to its far side, so look at it again when that way opens. Rock Smash comes with the
+  Zephyr Badge, with HeartGold's wild Pokémon and items under the rocks.
+- **Ilex Forest:** the Farfetch'd chase, HM01, the tree, the shrine and the lost Kimono Girl play as decoded. The tutor
+  teaches Headbutt.
+- **Left:** Headbutt on trees in the field; Strength's boulders (they need the Plain Badge, so J5); the shrine's event
+  Pokémon (Celebi, the spiky-eared Pichu); Cameron's photo.
+- **Tests.** `tests/integration/johto-hive.rom.test.ts`: `j4-hive`, `j4-kurt` and `j4-ilex` (each from the one before),
+  twice with save round trips; `j4-cut`; `j4-surf`; a battle per Apricorn ball on the seeded stream; the parties' levels; a J3 save
+  going on; the talk sweep before and after. Unit tests: the Gym (`azalea.test.ts`), the balls (`bag.test.ts`), Johto's HM
+  rule (`field-moves.test.ts`).
 
 ### Later (each about 1–2 weeks, outline only)
 

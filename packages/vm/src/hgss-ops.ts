@@ -6,7 +6,7 @@
 import { baseNs, dexOf, giveItem, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, PARTY_SIZE, setMoveSlot, type Id } from '@opensinnoh/core';
-import { cardStars, scoreCatch } from '@opensinnoh/services';
+import { bySource, cardStars, scoreCatch } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
 import { scriptBattle } from './m2a-ops.ts';
 import type { Handler, Runner } from './runner.ts';
@@ -112,17 +112,11 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         else r.log.stub('game-records:none', 'this base has no game record tables (NewGame.gameRecords): records and the trainer score are not kept');
         markCaught(state, r.registries, m);
       }),
-    // scrcmd_apricorn_tree.c ScrCmd_AnimApricornTree: shakes the tree and reads whether it bears one. None does yet (the
-    // trees come with Kurt, docs/research/johto-expansion.md J4), so the script says so.
-    anim_apricorn_tree: (t, _c, a) => {
-      r.log.stub('apricorn:trees', 'the Apricorn trees bear nothing yet');
-      r.setVar(t, r.ref(a[0], 'var'), 0);
-      return 'continue';
-    },
-    // scrcmd_c.c ScrCmd_GetPersonCoords (Platinum's unused 0x6A): the tile of an object on the map.
+    // scrcmd_c.c ScrCmd_GetPersonCoords (Platinum's unused 0x6A): the tile of an object on the map. The following
+    // Pokémon (drawn only, so no script may follow its place) counts as under the player.
     unused_06_a: (t, _c, a) => {
       const id = r.val(t, a[0]);
-      const o = r.state.objects.find((x) => x.localId === id);
+      const o = id === r.game.partnerObject ? r.state.player : r.state.objects.find((x) => x.localId === id);
       if (!o) throw new Error(`get_person_coords: no object ${id} on the map`);
       r.setVar(t, r.ref(a[1], 'var'), o.x);
       r.setVar(t, r.ref(a[2], 'var'), o.z);
@@ -225,6 +219,8 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // stands on its tile. Ours is drawn only (world party-follower.ts): its step ends on its own and never holds a
     // scene up, so the command changes nothing.
     hg_cmd_609: () => 'continue',
+    // overlay_26_022599D0.c ov26_022599D8 (ScrCmd_454): a trainer spoken to keeps facing the way they face.
+    hg_cmd_454: (t, c, a) => h('set_move_code_for_facing_direction')(t, c, a),
     // The following Pokémon's scene commands (scrcmd_c.c). On the DS it is a map object that scenes pause, place and
     // move; ours is drawn only (world party-follower.ts, docs/decisions.md): it walks the player's trail, comes out
     // on their next step after it joins, and holds no script up, so a scene plays the same with and without it.
@@ -296,6 +292,17 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // (world platform-lift.ts): lowered on arrival; the coord event on it rides to the other floor.
     violet_gym_init: (t, c, a) => h('init_persisted_map_features_for_platform_lift')(t, c, a),
     violet_gym_elevator: (t, c, a) => h('trigger_platform_lift')(t, c, a),
+    // ScrCmd_AzaleaGymInit, _AzaleaGymSpinarak and _AzaleaGymSwitch → azalea.c (world gyms/azalea.ts): a ride along a
+    // rope and a switch, both waited for.
+    azalea_gym_init: () => (r.field.initMapFeatures('azalea-gym'), 'continue'),
+    azalea_gym_spinarak: (_t, c, a) => {
+      r.field.rideAzaleaGymSpinarak(r.int(a[0]));
+      return r.pause(c, () => r.field.azaleaGymDone());
+    },
+    azalea_gym_switch: (_t, c, a) => {
+      r.field.flipAzaleaGymSwitch(r.int(a[0]));
+      return r.pause(c, () => r.field.azaleaGymDone());
+    },
     // scrcmd_pokemon_misc.c ScrCmd_GiveTogepiEgg: Elm's Togepi Egg joins the party (nothing with six), knowing
     // Extrasensory in its first free move, else its last.
     give_togepi_egg: () => {
@@ -321,6 +328,69 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // scrcmd_c.c ScrCmd_729 (FollowMon_IsActive): whether the following Pokémon is a map object the script moves. Ours is
     // drawn only (as hg_cmd_609 says), so the scripts take their branch without one.
     hg_cmd_729: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), 0), 'continue'),
+    // ScrCmd_730: whether the scene plays without it (none out, or one too big to act): always.
+    hg_cmd_730: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), 1), 'continue'),
+    // --- Johto's field moves (scr_seq_0146) ---
+    // ScrCmd_183: the HM cut-in with a party Pokémon. ScrCmd_560: the obstacle's effect, 0 Cut and 1 Rock Smash, and TRUE
+    // to the var when it ends (its others are the following Pokémon's own, which no script reaches without it).
+    hg_cmd_183: (t, c, a) => h('play_hm_cut_in')(t, c, a),
+    hg_cmd_560: (t, c, a) => {
+      const kind = r.val(t, a[0]);
+      if (kind > 1) throw new Error(`hg_cmd_560: effect ${kind} is not read yet`);
+      return h('start_destroy_obstacle_animation')(t, c, a);
+    },
+    // ScrCmd_GetFollowPokePartyIndex: the party slot that follows, the first able to battle.
+    get_follow_poke_party_index: (t, c, a) => h('get_party_lead_alive')(t, c, a),
+    // ScrCmd_RockSmashItemCheck: a wild Pokémon out of the rock, or an item for the script to give.
+    rock_smash_item_check: (t, c, a) => {
+      const found = r.field.smashedRock();
+      const item = found && 'item' in found ? found.item : null;
+      r.setVar(t, r.ref(a[1], 'var'), item ? 1 : 0);
+      r.setVar(t, r.ref(a[2], 'var'), item ? r.registries.items.get(item)!.sourceIndex! : 0);
+      return found && 'wild' in found ? scriptBattle(r, t, c, { kind: 'wild', trainers: [], wild: [found.wild] }) : 'yield';
+    },
+    // scrcmd_pokemon_misc.c ScrCmd_ScreenShake (x, y, times, ticks): the camera swings along a sine, in world units.
+    screen_shake: (t, c, a) => {
+      const [x, y, times, ticks] = [r.val(t, a[0]), r.val(t, a[1]), r.val(t, a[2]), r.val(t, a[3])] as const;
+      let tick = 0;
+      return r.pause(c, () => {
+        tick++;
+        const swing = Math.sin((2 * Math.PI * (tick % ticks)) / ticks);
+        r.field.shakeCamera(x * swing, y * swing);
+        return tick >= times * ticks;
+      });
+    },
+    // ScrCmd_WildBattle (species, level, shiny).
+    wild_battle: (t, c, a) => {
+      const shiny = r.int(a[2]) !== 0;
+      return scriptBattle(r, t, c, { kind: 'static', trainers: [], wild: [{ species: r.record(t, a[0], 'species'), level: r.val(t, a[1]), ...(shiny ? { shiny } : {}) }] });
+    },
+    // ScrCmd_FollowerPokeIsEventTrigger: a Mystery Gift Pokémon that wakes a legend (the Pikachu-coloured Pichu, Celebi). None were given out here.
+    follower_poke_is_event_trigger: (t, _c, a) => (r.setVar(t, r.ref(a[2], 'var'), 0), 'continue'),
+    // --- the Headbutt tutor in Ilex Forest (scrcmd_move_tutor.c) ---
+    unused_02_a: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), r.val(t, a[1])), 'continue'),
+    // ScrCmd_656: whether the Pokémon can learn Headbutt.
+    hg_cmd_656: (t, _c, a) => {
+      const mon = r.state.party[r.val(t, a[0])];
+      if (!mon) throw new Error(`hg_cmd_656: no Pokémon in party slot ${r.val(t, a[0])}`);
+      r.setVar(t, r.ref(a[1], 'var'), r.tables().headbuttTutor!.includes(mon.species) ? 1 : 0);
+      return 'continue';
+    },
+    // ScrCmd_PokemonSummaryScreen (1: a move to forget for a new one) and ScrCmd_GetMoveSelection: the slot, 4 for none.
+    pokemon_summary_screen: (t, c, a) => {
+      if (r.int(a[0]) !== 1) throw new Error(`pokemon_summary_screen: mode ${r.int(a[0])} is not read yet`);
+      return h('open_summary_screen_teach_move')(t, c, [a[1]!, a[2]!]);
+    },
+    get_move_selection: (t, c, a) => h('get_summary_selected_move_slot')(t, c, [a[1]!]),
+    // ScrCmd_TutorMoveTeachInSlot (PartyMonSetMoveInSlot).
+    reset_party_mon_move_slot_unused: (t, _c, a) => {
+      const mon = r.state.party[r.val(t, a[0])];
+      if (!mon) throw new Error(`reset_party_mon_move_slot_unused: no Pokémon in party slot ${r.val(t, a[0])}`);
+      const move = bySource(r.registries, 'moves', r.val(t, a[2]));
+      if (!move) throw new Error(`reset_party_mon_move_slot_unused: no move ${r.val(t, a[2])}`);
+      setMoveSlot(dexOf(r.registries), mon, r.val(t, a[1]), move);
+      return 'continue';
+    },
     toggle_following_pokemon_movement: () => 'continue',
     wait_following_pokemon_movement: () => 'continue',
     hg_cmd_605: () => 'continue',

@@ -117,16 +117,6 @@ johto:Edge_DarkCaveNorth::
   release_all
   end
 
-johto:Edge_UnionCave::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepSouth)
-  wait_movement
-  release_all
-  end
-
 johto:Edge_AlphRoads::
   lock_all
   message text(johto:Text_RoadClosed)
@@ -150,6 +140,16 @@ johto:Edge_AlphChambers::
 johto:Edge_AlphResearch::
   lock_all
   message text(johto:Text_AlphResearchClosed)
+  wait_button
+  close_message
+  apply_movement 255, movement(johto:MV_StepSouth)
+  wait_movement
+  release_all
+  end
+
+johto:Edge_Route34Gate::
+  lock_all
+  message text(johto:Text_RoadClosed)
   wait_button
   close_message
   apply_movement 255, movement(johto:MV_StepSouth)
@@ -278,6 +278,35 @@ johto:Gatehouse_Friend::
 
 johto:Gatehouse_Friend/1::
   go_to label(hgss:scr_seq_R31R0101_000)
+
+johto:Kurt_Thanks::
+  lock_all
+  set_var_from_value var(hgss:VAR_UNK_4080), 4
+  apply_movement 0, movement(hgss:scr_seq_T23R0501/mv_2b0)
+  wait_movement
+  buffer_player_name 0
+  message text(hgss:msg_0571_T23R0501_00001)
+  set_var_from_value var(hgss:var/32772), 492
+  set_var_from_value var(hgss:var/32773), 1
+  call_common_script label(hgss:scr_seq_0003_008)
+  set_flag flag(hgss:FLAG_UNK_07C)
+  release_all
+  go_to label(hgss:scr_seq_T23R0501/off_11a)
+
+johto:Kurt_Granddaughter::
+  check_flag flag(hgss:FLAG_BEAT_AZALEA_ROCKETS)
+  go_to_if "eq", label(johto:Kurt_Granddaughter/1)
+  go_to label(hgss:scr_seq_T23R0501_002)
+
+johto:Kurt_Granddaughter/1::
+  play_se 1500
+  lock_all
+  face_player
+  message text(hgss:msg_0571_T23R0501_00013)
+  wait_button
+  close_message
+  release_all
+  end
 
 johto:NewBark_Sailor::
   play_se 1500

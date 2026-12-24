@@ -1,6 +1,6 @@
 from j2-errand.replay
 # Johto J3 (docs/research/johto-expansion.md): from Sprout Tower's top, Violet Gym and Falkner, the Zephyr Badge, Elm's
-# aide and the Togepi Egg, the Ruins of Alph outside, and Route 32 to its Pokémon Center and Union Cave's closed mouth.
+# aide and the Togepi Egg, the Ruins of Alph outside, and Route 32 to its Pokémon Center and Union Cave's mouth.
 party 3 platinum:SPECIES_LUXRAY 66 platinum:MOVE_DISCHARGE platinum:MOVE_ICE_FANG
 party 4 platinum:SPECIES_MAGNEZONE 64 platinum:MOVE_THUNDERBOLT
 # Sinnoh's eight badges (j1-trip's trainer has none): Johto's own count is what its marts and levels follow.
@@ -567,7 +567,7 @@ until state player.zone "hgss:MAP_ROUTE_32_POKECENTER_1F" 600
 +0 release up
 until idle 1200
 +0 assert state blackOut "hgss:MAP_ROUTE_32_POKECENTER_1F"
-# its Pokémon Center (the Old Rod), and the edge: Union Cave
+# its Pokémon Center (the Old Rod), and on to Union Cave
 +0 press left
 until position 4 19 600
 +0 release left
@@ -619,12 +619,6 @@ until idle
 +0 press left
 until position 462 432 600
 +0 release left
-until idle
-+0 press up
-until message 300
-+0 release up
-+0 assert text johto:Text_RoadClosed 0
-advance text
 until idle
 +0 assert position hgss:MAP_ROUTE_32 462 432
 +0 reload

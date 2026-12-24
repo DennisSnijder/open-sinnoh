@@ -1,0 +1,506 @@
+from j3-falkner.replay
+# Johto J4 (docs/research/johto-expansion.md): Union Cave, Route 33, Azalea, the Slowpoke Well with Proton, the rival by
+# the Ilex gatehouse, and Bugsy's Gym on its Spinarak: the Hive Badge.
++0 wild flee
+until idle
+# Union Cave
++0 press up
+until state player.zone "hgss:MAP_UNION_CAVE_1F" 600
++0 release up
+until idle
++0 press up
+until position 27 41 600
++0 release up
+until idle
++0 press left
+until position 13 41 600
++0 release left
+until idle
++0 press down
+until position 13 43 600
++0 release down
+until idle
++0 press left
+until position 8 43 600
++0 release left
+until idle
++0 press down
+until position 8 47 600
++0 release down
+until idle
++0 press right
+until position 19 47 600
++0 release right
+until idle
++0 press down
+until position 19 51 600
++0 release down
+until message 3000
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_HIKER_RUSSEL won
++0 press down
+until position 19 53 600
++0 release down
+until idle
++0 press right
+until position 28 53 600
++0 release right
+until idle
++0 press down
+until position 28 64 600
++0 release down
+until idle
++0 press left
+until position 16 64 600
++0 release left
+until idle
++0 press down
+until position 16 76 600
++0 release down
+until idle
++0 press left
+until position 14 76 600
++0 release left
+until idle
++0 press down
+until position 14 80 600
++0 release down
+until message 3000
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_POKE_MANIAC_LARRY won
++0 press right
+until position 18 80 600
++0 release right
+until idle
++0 press down
+until position 18 84 600
++0 release down
+until idle
++0 press right
+until position 27 84 600
++0 release right
+until idle
++0 press down
+until position 27 92 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ROUTE_33" 600
++0 release down
+until idle
+# Route 33 in the rain: Anthony
++0 press down
+until position 467 468 600
++0 release down
+until idle
++0 press left
+until position 458 468 600
++0 release left
+until message 900
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_HIKER_ANTHONY won
++0 press left
+until position 441 468 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_AZALEA" 600
++0 release left
+until idle
+# Azalea: Team Rocket by the Slowpoke Well, and Kurt
++0 press left
+until position 434 468 600
++0 release left
+until idle
++0 press up
+until position 434 467 600
++0 release up
+until idle
++0 press up
+until message 600
++0 release up
++0 assert text hgss:msg_0564_T23_00016 0
+advance text 3000
+until idle 3000
++0 assert var hgss:VAR_UNK_4080 1
+# the Pokémon Center
++0 press up
+until position 434 462 600
++0 release up
+until idle
++0 press left
+until position 410 462 600
++0 release left
+until idle
++0 press up
+until position 410 461 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_AZALEA_POKECENTER_1F" 600
++0 release up
+until idle
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 600
+until yesno 600
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++0 press down
+until position 8 17 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_AZALEA" 600
++0 release down
+until idle
++0 press left
+until position 399 461 600
++0 release left
+until idle
++0 press up
+until position 399 455 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_AZALEA_KURT_HOUSE" 600
++0 release up
+until idle
++0 press up
+until position 4 5 600
++0 release up
+until idle
++1 press a
++1 release a
+until message 300
++0 assert text hgss:msg_0571_T23R0501_00000 0
+advance text 3000
+until idle 3000
++0 press down
+until position 3 8 600
++0 release down
+until idle
++0 press right
+until position 4 8 600
++0 release right
+until idle
++0 press down
+until state player.zone "hgss:MAP_AZALEA" 600
++0 release down
+until idle
++0 press down
+until position 399 462 600
++0 release down
+until idle
++0 press right
+until position 434 462 600
++0 release right
+until idle
++0 press up
+until position 434 459 600
++0 release up
+until idle
++0 press right
+until position 438 459 600
++0 release right
+until idle
++0 press up
+until position 438 450 600
++0 release up
+until idle
++0 press left
+until position 431 450 600
++0 release left
+until idle
++0 press down
+until position 431 456 600
++0 release down
+until idle
++0 press right
+until position 433 456 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_SLOWPOKE_WELL_ENTRANCE" 600
++0 release up
+until idle
++0 press down
+until position 17 7 600
++0 release down
+until idle
++1 press a
++1 release a
+until message 300
+advance text 3000
+until idle
++0 press left
+until position 11 7 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_SLOWPOKE_WELL_B1F" 600
++0 release up
+until idle
+# the Slowpoke Well: the grunts, then Proton on his stronger party
++0 press up
+until position 42 15 600
++0 release up
+until message 900
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press left
+until position 41 15 600
++0 release left
+until idle
++0 press up
+until position 41 2 600
++0 release up
+until idle
++0 press left
+until position 36 2 600
++0 release left
+until idle
++0 press down
+until position 36 6 600
++0 release down
+until idle
++0 press left
+until position 34 6 600
++0 release left
+until idle
++0 press down
+until message 900
++0 release down
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press down
+until position 34 9 600
++0 release down
+until idle
++0 press left
+until position 31 9 600
++0 release left
+until message 900
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press up
+until position 31 7 600
++0 release up
+until idle
++0 press left
+until position 28 7 600
++0 release left
+until idle
++0 press up
+until position 28 4 600
++0 release up
+until idle
++0 press left
+until position 27 4 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
++0 assert text hgss:msg_0091_D26R0102_00001 0
+advance text 3000
+battle auto 20000
+advance text 6000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_EXECUTIVE_PROTON_PROTON won
+# out of Kurt's house; the rival by the Ilex gatehouse, on his stronger party
++0 press down
+until position 4 8 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_AZALEA" 600
++0 release down
+until idle
++0 press down
+until position 399 464 600
++0 release down
+until idle
++0 press left
+until position 396 464 600
++0 release left
+until idle
++0 press left
+until message 600
++0 release left
+advance text 3000
+battle auto 20000
+advance text 6000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_RIVAL_SILVER_10 won
+# the Pokémon Center
++0 press up
+until position 395 462 600
++0 release up
+until idle
++0 press right
+until position 410 462 600
++0 release right
+until idle
++0 press up
+until position 410 461 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_AZALEA_POKECENTER_1F" 600
++0 release up
+until idle
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 600
+until yesno 600
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++0 press down
+until position 8 17 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_AZALEA" 600
++0 release down
+until idle
+# Bugsy's Gym: the Spinarak to the middle, on to the Twins, their switch, back to the left and its switch, then Bugsy
++0 press down
+until position 410 472 600
++0 release down
+until idle
++0 press left
+until position 405 472 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_AZALEA_GYM_ENTRANCE" 600
++0 release up
+until idle
++0 press up
+until position 7 4 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_AZALEA_GYM" 600
++0 release up
+until idle
++0 press up
+until position 9 33 600
++0 release up
+until idle
++0 press left
+until position 3 33 600
++0 release left
+until idle
++0 press up
++30 release up
+until idle
++0 assert position hgss:MAP_AZALEA_GYM 9 23
++0 press up
+until message 900
++0 release up
+advance text 1200
+battle auto 9000
+until idle 3000
++0 press up
+until position 9 18 600
++0 release up
+until idle
++0 press up
++30 release up
+until message 900
+advance text 1200
+battle auto 9000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_TWINS_AMY_AND_MIMI won
++0 press right
+until position 4 8 600
++0 release right
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until idle
++0 press left
+until position 3 8 600
++0 release left
+until idle
++0 press down
++30 release down
+until idle
++0 assert position hgss:MAP_AZALEA_GYM 3 18
++0 press down
+until position 3 19 600
++0 release down
+until idle
++0 press left
+until position 2 19 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until idle
++0 press right
+until position 3 19 600
++0 release right
+until idle
++0 press up
+until position 3 18 600
++0 release up
+until idle
++0 press up
++30 release up
+until idle
++0 assert position hgss:MAP_AZALEA_GYM 9 8
+# Bugsy on his stronger party (LEADER_BUGSY_2), 5 levels above the band
++0 press up
+until position 9 6 600
++0 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 3000
+battle auto 20000
+advance text 6000
+until idle 3000
++0 assert battle trainer hgss:TRAINER_LEADER_BUGSY_BUGSY won
++0 assert state badges[9] "hgss:BADGE_HIVE"
++0 reload
+until idle

@@ -330,6 +330,8 @@ const mapFeaturesSchema: Schema = nullable(
     'great-marsh': obj({ kind: lit('great-marsh'), tram: int(0, 2) }),
     // 0.37.0 (decomp VillaPersistedData, a dummy int); in the v21 schema, older saves hold none.
     villa: obj({ kind: lit('villa') }),
+    // 0.73.0 (HeartGold's Azalea Gym); in the v26 schema, older saves hold none.
+    'azalea-gym': obj({ kind: lit('azalea-gym'), spinarak: tuple(int(0, 11), int(0, 11), int(0, 11), int(0, 11)), switches: int(0, 3) }),
     // 0.27.18 (decomp DistWorldPersistedData); same schema v15: older saves hold none.
     'distortion-world': obj({
       kind: lit('distortion-world'),
@@ -805,6 +807,8 @@ const stateV24Fields: Record<string, Schema> = {
   // 0.60.0, same schema v24: HeartGold's Pokégear (NUM_PHONE_CONTACTS 75).
   // 0.70.0, same schema: the flute played last.
   flute: opt(lit('black', 'white')),
+  // 0.73.0, same schema v26: HeartGold's Apricorns (the box's 99 of each type; 128 trees at most).
+  apricorns: opt(obj({ box: tuple(...Array.from({ length: 7 }, () => int(0, 99))), picked: arr(int(0, 127)), kurt: nullable(obj({ type: int(0, 6), count: int(1, 99) })) })),
   pokegear: opt(obj({ cards: int(0, 3), contacts: arr(int(0, 74)) }, (v) => (new Set(v.contacts as number[]).size !== (v.contacts as number[]).length ? 'a phone contact is registered twice' : undefined))),
 };
 /** Saves of the tough words (v24; decomp unlockedToughWordBits, a u32) before mail. Only read to migrate. */

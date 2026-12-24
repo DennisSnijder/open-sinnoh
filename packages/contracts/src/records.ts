@@ -131,6 +131,11 @@ export interface Zone {
    */
   blackOut?: { spawn: number; x: number; z: number; label: Id };
   /**
+   * 0.73.0. Places in a Johto zone where Sinnoh's badges still open the HMs (tiles): land only Surf reaches, which a save
+   * from before Johto had its own rule may stand on (`johtoHmBadge`).
+   */
+  sinnohHms?: { x: number; z: number; width: number; length: number }[];
+  /**
    * 0.28.3. The fly location this zone unlocks on entry (decomp sSpawnLocations rows with `unlockOnMapEntry`,
    * TryUnlockFlyLocationByMap): entering it by a warp or a zone connection sets this `FLAG_FIRST_ARRIVAL_*`
    * flag. The same flags are Fly's town list.
@@ -1911,6 +1916,19 @@ export interface GameTables {
   trainerApproach?: Id;
   starterBalls?: NewGame['starterBalls'];
   playerSprite?: NewGame['playerSprite'];
+  /**
+   * 0.73.0. HeartGold's Apricorns, by type (APRICORN_* − 1: red, yellow, blue, green, pink, white, black): the item, the
+   * ball Kurt makes of it, its tree and fruit sprites; `trees` the type of each Apricorn tree by number (the tree
+   * object's `data[0]`), `tree` the sprite its objects have (a picked tree).
+   */
+  apricorns?: { types: { item: Id; ball: Id; bearing: Id; fruit: Id }[]; trees: number[]; tree: Id };
+  /**
+   * 0.73.0. HeartGold's smashed rocks (rock_smash_item.c): each zone's odds of an item in percent and its table, and the
+   * three tables' eight items.
+   */
+  rockSmash?: { odds: Record<Id, { odds: number; type: number }>; items: Id[][] };
+  /** 0.73.0. The species HeartGold's tutor in Ilex Forest can teach Headbutt. */
+  headbuttTutor?: Id[];
 }
 
 /**
@@ -1948,6 +1966,8 @@ export interface BadgeCase {
   title: string;
   /** The page's badges in slot order, each with the name under it. */
   badges: { badge: Id; name: string }[];
+  /** 0.73.0. The badges' picture sheet (`ui2d`), a cell per slot; without it they are drawn plain. */
+  art?: Id;
 }
 
 export interface RegistryTypes {

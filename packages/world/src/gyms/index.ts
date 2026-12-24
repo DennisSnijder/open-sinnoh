@@ -5,6 +5,7 @@ import { HearthomeGym } from './hearthome.ts';
 import { VeilstoneGym } from './veilstone.ts';
 import { PastoriaGym } from './pastoria.ts';
 import { CanalaveGym } from './canalave.ts';
+import { AzaleaGym } from './azalea.ts';
 import { GreatMarshTram } from './great-marsh.ts';
 import { newGameRecord } from '@opensinnoh/contracts';
 import { gymTables, type FeatureHost, type MapFeature } from './feature.ts';
@@ -17,6 +18,7 @@ export { HearthomeGym } from './hearthome.ts';
 export { VeilstoneGym } from './veilstone.ts';
 export { PastoriaGym } from './pastoria.ts';
 export { CanalaveGym } from './canalave.ts';
+export { AzaleaGym } from './azalea.ts';
 export { GreatMarshTram } from './great-marsh.ts';
 export { FEATURE_EFFECT_KEYS, type FeatureHost, type MapFeature } from './feature.ts';
 
@@ -48,6 +50,10 @@ export function initMapFeatures(state: GameState, registries: Registries, kind: 
       // PersistedMapFeatures_InitForGreatMarsh: only when the slot is not the marsh's already (a connection keeps it).
       if (state.mapFeatures?.kind !== kind) state.mapFeatures = { kind, tram: 2 };
       return;
+    case 'azalea-gym':
+      // InitAzaleaGym (gymmick_init.c): three Spinarak in the first room, one in the second, both switches off.
+      state.mapFeatures = { kind, spinarak: [0, 1, 2, 7], switches: 0 };
+      return;
     case 'villa':
       state.mapFeatures = { kind };
       return;
@@ -67,6 +73,7 @@ export function createMapFeature(host: FeatureHost): MapFeature | null {
   if (kind === 'veilstone-gym') return new VeilstoneGym(host);
   if (kind === 'pastoria-gym') return new PastoriaGym(host);
   if (kind === 'canalave-gym') return new CanalaveGym(host);
+  if (kind === 'azalea-gym') return new AzaleaGym(host);
   if (kind === 'distortion-world') return new DistortionWorld(host);
   if (kind === 'villa') return new Villa(host);
   if (kind === 'great-marsh') return new GreatMarshTram(host, newGameRecord(host.reg).greatMarsh?.tram ?? null);
