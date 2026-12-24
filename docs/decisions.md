@@ -360,7 +360,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   reloads onto the same screen. It never goes on by itself when the lock comes free: a reload of the first tab frees it
   for a moment too, and would lose the game to the waiting one. Replays, dev packs and the demo do not take part, and a
   browser without Web Locks plays as before.
-- **`.sav` import:** one-way, Platinum US first.
+- **A Platinum cartridge save comes over one way** (`packages/cart-save`, docs/research/cartridge-save.md). A pure
+  function turns the file into a normal save of ours, which then goes through the same rules, question and slot as an
+  exported one; Options › Data tells the two apart by their bytes. What has no place, or names something the records
+  lack, goes on a list the player reads before anything is kept; nothing is made up for it. Any save file that cannot
+  be used says why on a sheet with one button, not in the help line, which types itself out and has room for less. The
+  game's language must match (names and Mail are text), and a save inside a Frontier challenge is refused rather than
+  half read. A player who cannot be left in place goes outside the last Pokémon Center through the game's own special
+  location. No export back.
 
 ## Script VM
 

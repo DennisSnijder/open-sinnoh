@@ -140,7 +140,9 @@ Lantern of Mossbrook*, for development and tests (not in the production build).
   and sounds. Its readers feed the Johto expansion.
 - **Beyond the original (opt-in):** higher resolution, widescreen camera options, texture filtering, replacement
   model and texture packs.
-- **Later:** the one-way cartridge `.sav` import, Diamond and Pearl, other ROM languages (the German port is the
+- **Cartridge saves:** a Platinum `.sav`/`.dsv` imports (docs/research/cartridge-save.md); it still has to be tried with
+  saves from real cartridges.
+- **Later:** Diamond and Pearl, other ROM languages (the German port is the
   pattern: `pnpm relocate`, a layout, a paths table, a strings table).
 
 ## Out of scope

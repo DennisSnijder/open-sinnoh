@@ -17,6 +17,9 @@ importers:
       '@opensinnoh/battle':
         specifier: workspace:*
         version: link:packages/battle
+      '@opensinnoh/cart-save':
+        specifier: workspace:*
+        version: link:packages/cart-save
       '@opensinnoh/cli':
         specifier: workspace:*
         version: link:packages/cli
@@ -110,6 +113,9 @@ importers:
       '@opensinnoh/battle':
         specifier: workspace:*
         version: link:../battle
+      '@opensinnoh/cart-save':
+        specifier: workspace:*
+        version: link:../cart-save
       '@opensinnoh/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -179,6 +185,21 @@ importers:
       '@pkmn/sim':
         specifier: 0.10.11
         version: 0.10.11
+
+  packages/cart-save:
+    dependencies:
+      '@opensinnoh/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@opensinnoh/core':
+        specifier: workspace:*
+        version: link:../core
+      '@opensinnoh/importer':
+        specifier: workspace:*
+        version: link:../importer
+      '@opensinnoh/services':
+        specifier: workspace:*
+        version: link:../services
 
   packages/cli:
     dependencies:

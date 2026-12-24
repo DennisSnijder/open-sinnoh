@@ -13,7 +13,7 @@
  * the heading it sits under, and rows of one group stand together in `SETTINGS`.
  */
 import { isSavedOption, type DeviceOptions, type OptionsView } from '@opensinnoh/contracts';
-import { frameMode, setFrameMode, setThemeMode, themeMode, WINDOW_FRAMES, type ThemeMode } from '@opensinnoh/ui';
+import { frameMode, setFrameMode, setThemeMode, themeMode, WINDOW_FRAMES, type IconName, type ThemeMode } from '@opensinnoh/ui';
 import { actionLabel, ACTIONS, bindKey, bindingText, bindPad, keyLabel, PAD_LAYOUTS, padLabel, type Action, type Captured } from '../controls.ts';
 import { chooseFlashing, flashingOn } from '../flashing.ts';
 import { setSuspendOn, suspendOn } from '../suspend.ts';
@@ -47,8 +47,11 @@ export const SECTIONS: readonly { id: SectionId; readonly label: string }[] = ([
 export interface DataActions {
   /** Downloads the last save. */
   exportSave(): Promise<string>;
-  /** Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. */
-  importSave(ask: (question: string) => Promise<boolean>): Promise<string>;
+  /**
+   * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. A
+   * cartridge save is shown first: `review` says whether the player wants it.
+   */
+  importSave(ask: (question: string) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>): Promise<string>;
   /** The demo's way to the ROM page (the player's own game); null when this is not the demo. */
   demo: { leave(): Promise<string> } | null;
   /** The imported game's actions; null when the run has no imported ROM (dev packs, the demo). */
@@ -75,6 +78,13 @@ export interface DataActions {
     folders: boolean;
     remove(id: string): Promise<string>;
   };
+}
+
+/** What a sheet lists under its line: named values (several lines for a list) and a titled list. */
+export interface SheetFacts {
+  rows: [label: string, value: string | string[]][];
+  listTitle: string;
+  list: string[];
 }
 
 /** A mod as its DATA rows show it. */
@@ -136,9 +146,9 @@ export interface SettingsEnv extends AppSettings {
   say(text: string): void;
   /**
    * A small sheet over the screen: `title`, a line, and up to two actions (the first one the primary, or a danger one);
-   * resolves with the chosen action's index, or null when it is closed.
+   * resolves with the chosen action's index, or null when it is closed. `icon`: its title's (a mod's); `facts` go under the line.
    */
-  choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[]): Promise<number | null>;
+  choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[], o?: { icon?: IconName; facts?: SheetFacts }): Promise<number | null>;
 }
 
 /**
@@ -625,7 +635,15 @@ export const SETTINGS: readonly Setting[] = [
     () => S.options.importSave,
     () => S.options.chooseFile,
     (env) => (env.where === 'title' ? S.options.importSaveTitle : S.options.importSaveGame),
-    (env) => env.data.importSave((q) => env.ask(q)),
+    async (env) => {
+      try {
+        return await env.data.importSave((q) => env.ask(q), async (facts) => (await env.choose(S.cartSave.title, S.cartSave.text, [{ label: S.cartSave.use }], { icon: 'file', facts })) !== null);
+      } catch (e) {
+        // Why a file cannot be used takes more than the help line's room: a sheet with the whole reason.
+        await env.choose(S.options.importRefused, (e as Error).message, [{ label: S.options.ok }], { icon: 'file' });
+        return '';
+      }
+    },
     { group: 'saves' },
   ),
   // The suspend point (suspend.ts): the game is kept when the app is hidden; CONTINUE picks up there once.
