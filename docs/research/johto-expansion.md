@@ -633,7 +633,7 @@ import is unchanged):
 - the browser spec shows the new places.
 
 *As built* (the `johto` pack at 0.5.0; one import bump, `hgss-11`: Johto players import HeartGold again, Platinum's import does
-not change; contracts 0.74.0, no save bump):
+not change; contracts 0.75.0, no save bump):
 
 - **Edges:** the National Park's gate on Route 35 (which also led to the Pokéathlon), Route 36 past the tree Cut opens, the
   Global Terminal's street, the Game Corner's door, and Dark Cave's far side: its boulder moves with the Plain Badge, and
