@@ -475,6 +475,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
   re-talk and heal again.
 - **Galactic HQ haze** is drawn at 40 % of its density for readability, a named non-DS constant.
+- **A step's events** run in `Field_ProcessStep`'s order (`world.ts` `stepEvents`; none in the Underground). A turn in place
+  rolls for a wild Pokémon and reads a sign as a finished step does, but counts none of them. The walking friendship draws
+  from the field stream, so the main stream does not move with it. Poison hurts in the field only where the base names the
+  script that ends it (`NewGame.poisonFainted`). It never takes a Pokémon's last HP: that script cures it, so the whiteout
+  in it is not reached.
+- **One friendship rule** (`core/src/friendship.ts`) serves every event. The DS's bonus on the map where a Pokémon's egg
+  came from is left out: Platinum's eggs come from people, never from a map, so it never applies.
 
 ## Rendering
 

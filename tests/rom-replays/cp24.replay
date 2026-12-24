@@ -393,7 +393,7 @@ until idle 3000
 until app mart 600
 # five Max Repels
 +1 tap menu:0
-+1 tap row:18
++12 tap row:18
 +1 press up
 +1 release up
 +1 press up
@@ -411,7 +411,7 @@ until app mart 600
 +1 release a
 +1 press b
 +1 release b
-+1 press b
++12 press b
 +1 release b
 +1 press a
 +1 release a

@@ -14,7 +14,7 @@ until app mart 300
 +0 assert state app.seals true
 +0 assert state app.menu.length 2
 +1 tap menu:0
-+1 assert state app.rows[0].item "seal:1"
++12 assert state app.rows[0].item "seal:1"
 +1 assert state app.rows.length 7
 +1 tap row:0
 +1 tap qty:+1
@@ -53,7 +53,7 @@ until app mart 300
 +1 tap next
 +1 assert state sealCase.counts[0] 99
 +1 tap cancel
-+1 tap menu:1
++12 tap menu:1
 +1 tap next
 until app none 60
 advance text

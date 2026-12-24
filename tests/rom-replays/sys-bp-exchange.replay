@@ -10,7 +10,7 @@ until idle
 advance text
 until app mart 600
 +4 tap menu:0
-+4 tap row:0
++12 tap row:0
 +0 screenshot bp-exchange
 +4 tap qty:+1
 +2 tap qty:+1
@@ -19,7 +19,7 @@ until app mart 600
 +4 tap next
 +4 tap next
 +4 tap cancel
-+4 tap menu:1
++12 tap menu:1
 +4 tap next
 until app none 300
 until idle 600

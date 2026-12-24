@@ -38,6 +38,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 ## Changelog
 - 0.70.0 (schema v26): poison in the field: `GameState.poisonSteps` (0-3, saved), `NewGame.poisonFainted?` (the script when
   it takes a party Pokémon's last HP; absent: no field poison) and `FieldView.wobble?`, the effect's width in DS pixels.
+  `NewGame.playerSaveSprite?` and `FieldHost.savePose(on)` (`scr_cmd_258`/`259`, and the start menu's SAVE), `World.teleport`
+  with a null `slot` (the Escape Rope), `FeaturesView.clip?` (Canalave Gym's camera planes), `AppRequest` `party` `use` and
+  `AppHost.shopCamera?` (a shop's camera slide).
 - 0.69.3: `Battle.prompting` and `Battle.onScreen`, what the tick loop and the replay waits read of a battle every tick.
 - 0.69.2: `World.loads`, the map-load count of `FieldView`, so the tick loop builds no view to read it.
 - 0.69.1 (on 0.69.0, views only; same schema v25): facts for menus that show them beside their list (the Modern menus), all of

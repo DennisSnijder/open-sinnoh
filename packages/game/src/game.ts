@@ -792,6 +792,7 @@ export function createGame(options: GameOptions): Game {
     undergroundAhead: () => world.undergroundAhead(),
     undergroundMiningRand: () => world.undergroundMiningRand(),
     undergroundDecoration: (view) => world.undergroundDecoration(view),
+    shopCamera: (x) => world.shakeCamera(x),
     undergroundTrapShadow: (size) => world.undergroundTrapShadow(size),
     undergroundPlace: () => world.undergroundPlace(),
     spiritombVendors: () => device.options().spiritombVendors === 0,

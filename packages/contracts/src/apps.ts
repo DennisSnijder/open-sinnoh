@@ -525,6 +525,11 @@ export interface AppHost {
    */
   fieldReturn?(): void;
   /**
+   * 0.70.0. The shop's camera: the field's, this many units right of its own (decomp Shop_MoveCamera; 0 ends it). Absent in
+   * hosts without a field.
+   */
+  shopCamera?(x: number): void;
+  /**
    * 0.33.0. The tile in front of the player in the Underground (decomp CommPlayer_GetX/ZInFrontOfPlayer) and what is
    * there for a burial (Spheres_TryBurySphere): `secretBase` (outside the main area), `object` (CommPlayer_
    * CheckNPCCollision), `wall` (TerrainCollisionManager_CheckCollision). Null off the Underground.
@@ -1153,7 +1158,7 @@ export interface PokedexSearchView {
  */
 export interface MartView {
   app: 'mart';
-  /** `menu`: the BUY/SELL/SEE YA! window; `buy`: the stock; `sell`: the bag; `exit`: the goodbye message. */
+  /** `menu`: the BUY/SELL/SEE YA! window; `buy`: the stock; `sell`: the bag; `exit`: the goodbye message (none: the shop's camera moves). */
   mode: 'menu' | 'buy' | 'sell' | 'exit';
   menu: string[];
   menuCursor: number;
