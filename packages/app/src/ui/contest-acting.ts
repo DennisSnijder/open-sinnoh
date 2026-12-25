@@ -8,9 +8,9 @@
  *
  * The stage, back to front (decomp ov17_0223B728's layers): BG3 the audience (its applause frame and glow; a move
  * animation's palette fade and switched background over it), the judges' boxes, the judges (hop, shake), the main
- * judge's mark, the voltage meters, BG2 the contestant panels with their names, hearts and order marks (faded while a
- * Pokémon performs), the performer's back picture (mirrored, as the DS flips symmetrical forms) and its move animation,
- * the flying stars and pips, the reaction bubble, BG1 the message window. Positions are the decomp's (see each draw).
+ * judge's mark, the voltage meters, the performer's back picture (mirrored, as the DS flips symmetrical forms) and its
+ * move animation, BG1 the message window, BG2 the contestant panels with their names, hearts and order marks (faded while
+ * a Pokémon performs), the flying stars and pips, the reaction bubble. Positions are the decomp's (see each draw).
  * Packs without the art (the fixture) get flat shapes in their place.
  */
 import type { AnimBattlerView, AnimPicture, AssetRef, ContestActingChoiceView, ContestActingRoundView, Ui2dSheet } from '@opensinnoh/contracts';
@@ -203,36 +203,6 @@ class ActingScene {
         }
       });
     });
-    // BG2: the panels (ov17_022413E4: 80×48 a row, the contestant's palette), their hearts (Unk_ov17_0225370C:
-    // 5 + 8·slot, 43 + 48·row; a heart's colour by the row of six it is in) and order marks (ov17_022430AC: 64, 42 + 48·row).
-    v.panels.forEach((p, row) => {
-      const a = v.panelAlpha;
-      if (!this.cell('contest/acting/panel', p.contestant, 0, 48 * row, a)) {
-        g.globalAlpha = a;
-        g.fillStyle = p.player ? '#f8a830' : '#80d8f8';
-        g.fillRect(0, 48 * row, 80, 48);
-        g.globalAlpha = 1;
-      }
-      if (p.flash) {
-        g.globalAlpha = (p.flash / 16) * a;
-        g.fillStyle = '#fff';
-        g.fillRect(0, 48 * row, 80, 48);
-        g.globalAlpha = 1;
-      }
-      const hearts = Math.min(24, Math.floor(p.hearts / 10));
-      for (let slot = 0; slot < Math.min(6, hearts); slot++) {
-        const tier = Math.floor((hearts - 1 - slot) / 6);
-        const x0 = 5 + 8 * slot;
-        const y0 = 43 + 48 * row;
-        const x = x0 + (40 - x0) * p.gather;
-        const y = y0 + (24 + 48 * row - y0) * p.gather;
-        if (!this.cell('contest/acting/hearts', tier, x, y, a)) {
-          g.fillStyle = ['#f84868', '#f8a030', '#48a0f8', '#58c048'][tier]!;
-          g.fillRect(x - 3, y - 3, 6, 6);
-        }
-      }
-      if (p.slot !== null) this.cell('contest/acting/order', p.slot, 64, 42 + 48 * row, a);
-    });
     // A move animation's BG2: a wave (Surf, Muddy Water) or a battler's picture, under the performer unless raised.
     const custom = v.anim?.bg.custom;
     if (custom) {
@@ -273,16 +243,47 @@ class ActingScene {
       }
       this.particles.draw(g, v.anim.particles, { x: 0, y: 0 }, 1);
     }
-    for (const s of v.stars) this.cell(s.kind === 'star' ? 'contest/acting/star' : 'contest/acting/pip', 0, s.x, s.y);
-    // The reaction bubble over the judge (Unk_ov17_022536E4: 96 + 32·seat, 20).
-    v.judges.forEach((j, seat) => {
-      if (j.reaction !== null) this.cell('contest/acting/reaction', j.reaction, 96 + 32 * seat, 20);
-    });
     // BG1: the message window.
     if (!this.cell('contest/acting/window', 0, 0, 0)) {
       g.fillStyle = '#fff';
       g.fillRect(80, 144, 176, 48);
     }
+    // BG2: the panels, over the window while they show (ov17_0223BB14; ov17_022413E4: 80×48 a row, the contestant's palette),
+    // their hearts (Unk_ov17_0225370C: 5 + 8·slot, 43 + 48·row; a heart's colour by the row of six it is in) and order
+    // marks (ov17_022430AC: 64, 42 + 48·row).
+    v.panels.forEach((p, row) => {
+      const a = v.panelAlpha;
+      if (!this.cell('contest/acting/panel', p.contestant, 0, 48 * row, a)) {
+        g.globalAlpha = a;
+        g.fillStyle = p.player ? '#f8a830' : '#80d8f8';
+        g.fillRect(0, 48 * row, 80, 48);
+        g.globalAlpha = 1;
+      }
+      if (p.flash) {
+        g.globalAlpha = (p.flash / 16) * a;
+        g.fillStyle = '#fff';
+        g.fillRect(0, 48 * row, 80, 48);
+        g.globalAlpha = 1;
+      }
+      const hearts = Math.min(24, Math.floor(p.hearts / 10));
+      for (let slot = 0; slot < Math.min(6, hearts); slot++) {
+        const tier = Math.floor((hearts - 1 - slot) / 6);
+        const x0 = 5 + 8 * slot;
+        const y0 = 43 + 48 * row;
+        const x = x0 + (40 - x0) * p.gather;
+        const y = y0 + (24 + 48 * row - y0) * p.gather;
+        if (!this.cell('contest/acting/hearts', tier, x, y, a)) {
+          g.fillStyle = ['#f84868', '#f8a030', '#48a0f8', '#58c048'][tier]!;
+          g.fillRect(x - 3, y - 3, 6, 6);
+        }
+      }
+      if (p.slot !== null) this.cell('contest/acting/order', p.slot, 64, 42 + 48 * row, a);
+    });
+    for (const s of v.stars) this.cell(s.kind === 'star' ? 'contest/acting/star' : 'contest/acting/pip', 0, s.x, s.y);
+    // The reaction bubble over the judge (Unk_ov17_022536E4: 96 + 32·seat, 20).
+    v.judges.forEach((j, seat) => {
+      if (j.reaction !== null) this.cell('contest/acting/reaction', j.reaction, 96 + 32 * seat, 20);
+    });
     if (v.fade) {
       g.globalAlpha = v.fade;
       g.fillStyle = '#000';
