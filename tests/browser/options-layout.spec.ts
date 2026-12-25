@@ -159,6 +159,31 @@ test('a muted row at the title moves across too; one column has nowhere to go', 
   expect(await at(page)).not.toBe('sound');
 });
 
+test('a cursor step moves the cursor in the rows that are there; a changed value draws them again', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 750 });
+  await optionsFromTitle(page);
+  await page.evaluate(() => document.querySelectorAll('[data-screen="options"] .options-row').forEach((r) => Object.assign(r, { first: true })));
+  const first = () => page.evaluate(() => [...document.querySelectorAll('[data-screen="options"] .options-row')].filter((r) => 'first' in r).length);
+  const rows = await first();
+  const cursors = () => board(page).locator('.is-cursor').evaluateAll((all) => all.map((e) => [(e as HTMLElement).dataset.setting ?? (e as HTMLElement).dataset.section ?? 'back', e.getAttribute('aria-current')]));
+  // From the first setting up to the tabs, round to Back, and up to the list's end, which scrolls into view.
+  await key(page, 'ArrowUp');
+  expect(await cursors()).toEqual([['game', null]]);
+  await key(page, 'ArrowUp');
+  expect(await cursors()).toEqual([['back', 'true']]);
+  await key(page, 'ArrowUp');
+  const last = board(page).locator('.options-row').last();
+  expect(await cursors()).toEqual([[await last.getAttribute('data-setting'), 'true']]);
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(board(page).locator('.options-desc')).toContainText(await last.locator('.desc').textContent() as string);
+  expect(await first()).toBe(rows);
+  while ((await at(page)) !== 'textSpeed') await key(page, 'ArrowUp');
+  expect(await first()).toBe(rows);
+  await key(page, 'ArrowRight');
+  expect(await first()).toBe(0);
+  expect(await cursors()).toEqual([['textSpeed', 'true']]);
+});
+
 test('the box shows the row the mouse points at, and the cursor row once the mouse leaves or a key is pressed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await optionsFromTitle(page);

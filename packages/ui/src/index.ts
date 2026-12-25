@@ -92,23 +92,33 @@ export const PIXEL_SELECTOR = '.os-win, .os-btn, .os-tab, .os-file.quiet, .os-ic
 
 /**
  * The snap pass: moves any pixel-art element with a fractional position onto the whole CSS pixel with the
- * `translate` property (transform animations stay free). Run after layout, on resize and after a redraw.
+ * `translate` property (transform animations stay free). Run after layout, on resize and after a redraw. `among`: only
+ * these, each after what it stands in.
  */
-export function snapPixels(root: ParentNode = document): void {
+export function snapPixels(root: ParentNode = document, among?: Iterable<HTMLElement | SVGElement>): void {
   // Positions are measured without running transform animations (a window opening): snap once they end. The
   // brand intro only shows pixels (it moves nothing), so it is not waited for.
   const moving = (a: Animation) => !((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest('.os-brand');
   const running = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity && moving(a));
   if (running.length) {
-    void Promise.allSettled(running.map((a) => a.finished)).then(() => snapPixels(root));
+    void Promise.allSettled(running.map((a) => a.finished)).then(() => snapPixels(root, among));
     return;
   }
-  const els = [...root.querySelectorAll<HTMLElement | SVGElement>(PIXEL_SELECTOR)].filter((e) => e.getClientRects().length);
+  const els = [...(among ?? root.querySelectorAll<HTMLElement | SVGElement>(PIXEL_SELECTOR))].filter((e) => e.getClientRects().length);
   for (const e of els) e.style.translate = '';
-  for (const e of els) {
-    const r = e.getBoundingClientRect();
-    const dx = Math.round(r.left) - r.left;
-    const dy = Math.round(r.top) - r.top;
-    if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) e.style.translate = `${+dx.toFixed(3)}px ${+dy.toFixed(3)}px`;
-  }
+  // All places are read before any is moved: a read after a write lays the page out again, once an element in a long list.
+  const rects = els.map((e) => e.getBoundingClientRect());
+  /** How far each element goes, with what it stands in: a moved window takes its buttons along. */
+  const moved = new Map<Element, readonly [number, number]>();
+  els.forEach((e, i) => {
+    let around = e.parentElement;
+    while (around && !moved.has(around)) around = around.parentElement;
+    const [x, y] = around ? moved.get(around)! : [0, 0];
+    const [left, top] = [rects[i]!.left + x, rects[i]!.top + y];
+    const dx = Math.round(left) - left;
+    const dy = Math.round(top) - top;
+    const moves = Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001;
+    if (moves) e.style.translate = `${+dx.toFixed(3)}px ${+dy.toFixed(3)}px`;
+    moved.set(e, moves ? [x + dx, y + dy] : [x, y]);
+  });
 }

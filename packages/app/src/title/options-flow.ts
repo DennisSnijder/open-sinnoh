@@ -89,6 +89,11 @@ export class OptionsFlow {
       size: box,
     };
     const screen = this.screen.draw(d, view);
+    if (screen.isConnected) {
+      // Only the cursor has moved.
+      scrollToCursor(screen);
+      return;
+    }
     screen.dataset.screen = 'options';
     screen.classList.add('ui-screen');
     screen.tabIndex = -1;

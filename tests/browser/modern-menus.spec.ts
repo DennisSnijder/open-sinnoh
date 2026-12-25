@@ -346,6 +346,68 @@ test('the Modern party: the list, the detail that follows the cursor, actions, k
   expect(errors).toEqual([]);
 });
 
+/** All a screen with a long list shows: its elements, the pictures drawn on its canvases, and where its list and stops stand. */
+const shown = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('[data-screen]')!;
+    const at = (e: Element) => Object.values(e.getBoundingClientRect().toJSON()).join();
+    return {
+      html: [root, ...root.querySelectorAll('*')].map((e) => [e.tagName, ...[...e.attributes].filter((a) => a.name !== 'data-placed' && a.value).map((a) => `${a.name}=${a.name === 'class' ? a.value.split(' ').sort().join(' ') : a.value}`).sort(), e.children.length ? '' : e.textContent].join(' ')),
+      pictures: [...root.querySelectorAll('canvas')].map((c) => (c.width ? c.toDataURL() : '')),
+      places: [...root.querySelectorAll('[data-tap], .os-ico')].map(at),
+      scroll: root.querySelector('[data-long-list]')!.scrollTop,
+      focus: (document.activeElement as HTMLElement).dataset.tap,
+    };
+  });
+
+for (const style of ['original', 'modern'] as const) {
+  test(`a cursor step in a long bag list keeps its rows, and shows what a bag opened there shows (${style})`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const touch = info.project.name === 'phone';
+    await page.addInitScript((style) => localStorage.setItem('lantern-nds:menu-style', style), style);
+    await skipSetup(page);
+    await toField(page);
+    await page.evaluate(() => (window.openSinnohApp!.game.state.bag.items = Array.from({ length: 40 }, (_, i) => ({ item: 'fixture:ITEM_LAMP_OIL' as Id, count: i + 1 }))));
+    await open(page, 'bag', touch);
+    const rows = bag(page).locator('[data-item]');
+    await expect(rows).toHaveCount(40);
+    // Each row that is put on the page, or has what is in it drawn again.
+    await page.evaluate(() => {
+      const list = document.querySelector<HTMLElement>('[data-long-list]')!;
+      const seen = new Set<Node>();
+      Object.assign(window, { drawnRows: seen });
+      new MutationObserver((all) => all.forEach((m) => (m.target === list ? m.addedNodes.forEach((n) => seen.add(n)) : seen.add((m.target as Element).closest('[data-item]')!)))).observe(list, { childList: true, subtree: true });
+    });
+    const steps = 30;
+    for (let i = 1; i <= steps; i++) {
+      await page.keyboard.press('ArrowDown');
+      await expect(rows.nth(i)).toHaveClass(/is-cursor/);
+    }
+    // Modern's cursor is the row's own style; on the DS's screen it is a picture in the row.
+    expect(await page.evaluate(() => (window as unknown as { drawnRows: Set<Node> }).drawnRows.size)).toBe(style === 'modern' ? 0 : steps + 1);
+    await settle(page);
+    const stepped = await shown(page);
+    expect(stepped.scroll).toBeGreaterThan(0);
+    expect(stepped.focus).toBe(`row:${steps}`);
+
+    // Closed and opened again, the cursor is on the same row, in a list that is all new.
+    await page.keyboard.press('KeyX');
+    await expect(menu(page)).toBeVisible();
+    await press(page, menu(page).locator('[data-entry="bag"]'), touch);
+    await expect(rows.nth(steps)).toHaveClass(/is-cursor/);
+    await settle(page);
+    expect(await shown(page)).toEqual(stepped);
+
+    // A row far from the cursor takes a tap: its own item's actions.
+    await press(page, rows.nth(steps - 3), touch);
+    await expect.poll(async () => { const v = (await app(page)) as { cursor: number; menu?: object }; return [v.cursor, !!v.menu]; }).toEqual([steps - 3, true]);
+    // The DS screen's list is out of reach behind the actions, which stand over Modern's.
+    if (style === 'original') await expect(rows.nth(steps - 3).and(page.locator('[inert], [inert] *'))).toHaveCount(1);
+    await page.keyboard.press('KeyX');
+    await expect(rows.nth(steps - 3)).toBeFocused();
+  });
+}
+
 test('the Modern bag: pockets, the item under the cursor, actions, the toss count and an empty pocket', async ({ page }, info) => {
   test.setTimeout(120_000);
   const project = info.project.name;

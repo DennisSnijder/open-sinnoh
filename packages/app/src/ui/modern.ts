@@ -13,6 +13,7 @@ import type { AppMenu, AppMessage, AppYesNo, MonSheetView } from '@opensinnoh/co
 import type { Id } from '@opensinnoh/core';
 import { stop, type DrawContext } from './apps.ts';
 import { says } from './letters.ts';
+import { plain } from './long-list.ts';
 import { baseText } from './strings.ts';
 import { S } from '../strings/index.ts';
 import './modern.css';
@@ -155,7 +156,7 @@ export function screen(p: ScreenParts): HTMLElement {
   const { layout } = p.frame;
   const tab = titleTab(p.title, { tone: p.tone, icon: p.icon, end: p.end ?? [], bar: layout === 'phone' || layout === 'side' });
   tab.querySelector('.t')!.replaceChildren(...gameText(p.title));
-  const main = h('section', 'os-win mm-win mm-main', tab, h('div', 'mm-left', ...p.main), h('footer', 'os-foot', p.line ?? h('span', 'fill'), ...p.foot));
+  const main = h('section', 'os-win mm-win mm-main', plain(tab), h('div', 'mm-left', ...p.main), plain(h('footer', 'os-foot', p.line ?? h('span', 'fill'), ...p.foot)));
   const right = p.stage || p.info ? h('div', 'mm-right', p.stage ? h('div', 'mm-stage', ...p.stage) : null, p.info ? h('section', 'os-win mm-win mm-info', layout === 'side' || layout === 'phone' ? h('div', 'mm-facts', ...p.info) : scrolls(h('div', 'mm-facts', ...p.info))) : null) : null;
   // A phone has the detail in one column over the footer.
   if (right && !p.stageScrolls && (layout === 'side' || layout === 'phone')) scrolls(right);

@@ -1032,6 +1032,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   tap, in battle) returns to the Bag, in the field (ApplyItemEffectOnPokemon) and in battle (BattlePartyTask_UseItem,
   the error window). A refusal to send a Pokémon in stays on the party. In the field an Egg cannot be picked for an
   item (SEQ_SE_DP_CUSTOM06).
+- **A long list keeps its rows** (`ui/long-list.ts`: the bag, the shop, the Modern Pokédex). A screen is drawn anew
+  whenever its view changes, which is simple and fast enough, but with every row made again a cursor step in a full bag
+  took a phone 90 ms, and in the Modern Pokédex seconds (`snapPixels` moved and measured each row in turn; it now reads
+  all places first). Such a list hands over its rows unmade and only those that changed are made; the parts beside it
+  that look the same (the pocket's tabs, a title bar) stay too, the rest is still drawn anew. All rows stay on the page,
+  not only those in view: screen readers and touch scrolling have the whole list. Options, whose rows are few but dear,
+  moves its cursor in place.
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
   field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
   there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input

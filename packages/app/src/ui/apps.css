@@ -90,8 +90,9 @@
 /* The list and the description print on the panel (no frame); a CSS stand-in without the ROM panel (the fixture). */
 .mart-css-panel { background: linear-gradient(#4ab84a, #4ab84a) 0 calc(var(--unit) * 142) / 100% calc(var(--unit) * 50) no-repeat, linear-gradient(#fff, #fff) calc(var(--unit) * 88) 0 / calc(var(--unit) * 166) calc(var(--unit) * 136) no-repeat; }
 .mart-list-window { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.mart-board .item-list { padding: 0; background: none; box-shadow: none; scrollbar-width: none; }
-.mart-board .item-row { padding: 0 0 0 calc(var(--dot) * 8); gap: calc(var(--dot) * 2); }
+/* Up to a bag's pocket of rows, one under another: a grid measures them all again when one changes. */
+.mart-board .item-list { display: block; padding: 0; background: none; box-shadow: none; scrollbar-width: none; }
+.mart-board .item-row { width: 100%; padding: 0 0 0 calc(var(--dot) * 8); gap: calc(var(--dot) * 2); }
 .mart-board .item-row + .item-row { border-top: 0; }
 .mart .price { margin-left: auto; }
 .mart-item-icon { display: grid; place-items: center; pointer-events: none; }

@@ -6,6 +6,7 @@
 import { h, icon, rail, type IconName } from '@opensinnoh/ui';
 import type { AppMenu, BagMove, BagView } from '@opensinnoh/contracts';
 import { stop, type DrawContext } from './apps.ts';
+import { longList, plain, type LongRow } from './long-list.ts';
 import { actions, fields, footButton, frameOf, gameText, item, line, plate, promptLine, prompts, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { animCell } from './sprites.ts';
 import { S } from '../strings/index.ts';
@@ -21,20 +22,26 @@ function pockets(d: DrawContext, v: BagView): HTMLElement {
   return r;
 }
 
-function row(d: DrawContext, v: BagView, i: number, phone: boolean): HTMLElement {
+function row(d: DrawContext, v: BagView, i: number, phone: boolean): LongRow {
   const r = v.rows[i]!;
   const moving = v.moving ?? null;
   // While an item moves, the cursor is the line before the row it would go before (after the last: the list's end).
   const drop = moving === null ? '' : v.cursor === i ? ' mm-drop' : v.cursor === v.rows.length && i === v.rows.length - 1 ? ' mm-drop-end' : '';
+  const cursor = drop ? true : v.cursor === i && !v.menu;
+  const selected = moving === null ? v.cursor === i : moving === i;
+  return { key: JSON.stringify(r), mark: JSON.stringify([drop, cursor, selected]), make: () => itemRow(d, r, i, phone, `mm-bagrow${drop}`, cursor, selected) };
+}
+
+function itemRow(d: DrawContext, r: BagView['rows'][number], i: number, phone: boolean, className: string, cursor: boolean, selected: boolean): HTMLElement {
   // A machine's label has its number; a berry's stands before its name (on the plate where there is one).
   const name = phone && r.numbered?.kind === 'berry' ? h('span', 'mm-nl', h('span', 'os-num mm-no', r.numbered.number), line('lab', r.label)) : line('lab', r.label);
   const b = item(
     d,
     `row:${i}`,
     [d.art.itemIcon(r.item), name, r.registered ? h('span', 'mm-reg', icon('star', 16, S.modern.registered)) : h('span'), r.count ? h('span', 'os-num', r.count) : h('span')],
-    `mm-bagrow${drop}`,
-    drop ? true : v.cursor === i && !v.menu,
-    moving === null ? v.cursor === i : moving === i,
+    className,
+    cursor,
+    selected,
   );
   b.dataset.item = r.item;
   return b;
@@ -94,8 +101,7 @@ export function modernBag(d: DrawContext, v: BagView): HTMLElement {
   const phone = f.layout === 'phone';
   const rows = v.rows.map((_, i) => row(d, v, i, phone));
   const moving = v.moving !== undefined;
-  const list = scrolls(h('div', 'os-list mm-list', ...rows));
-  if (!rows.length) list.append(h('p', 'mm-empty', S.modern.emptyPocket));
+  const list = longList(scrolls(h('div', 'os-list mm-list')), rows.length ? rows : [{ key: '', make: () => h('p', 'mm-empty', S.modern.emptyPocket) }]);
   return screen({
     className: `mm-bag mm-${v.mode}`,
     title: v.title,
@@ -104,7 +110,7 @@ export function modernBag(d: DrawContext, v: BagView): HTMLElement {
     // The rail shows icons alone where there is no room: the pocket's name stands in the title bar.
     end: phone || f.layout === 'side' ? [line('mm-pocket', v.pockets[v.pocket]!)] : [],
     frame: f,
-    main: [pockets(d, v), list],
+    main: [plain(pockets(d, v)), list],
     line: moving && v.message ? promptLine(v.message.text) : null,
     foot: [
       // SELECT for a finger or a mouse; moving, a tapped row is the place and the button lets go.
