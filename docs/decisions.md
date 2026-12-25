@@ -1729,7 +1729,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Memory is the private footprint** (`phys_footprint`), not RSS, which counts shared and freed pages.
 - **Bundle budgets** are our own guardrails: the ROM page loads a small boot chunk and the game is a
   dynamic chunk; the opt-in error-report chunk is its own line. We raise a budget as content grows rather
-  than trim, unless load times suffer.
+  than trim, unless load times suffer. HeartGold's command table is the importer's alone: the game runs decoded scripts.
 - **Cold starts:** the battle engine is warmed with one throwaway turn when idle.
 - **A splash from the first paint:** `index.html` draws the wordmark and a busy bar (`.os-prog`) before any script,
   its art and colours generated from `brand.ts` and `tokens.json` at build time (`tools/splash.ts`). The app names
