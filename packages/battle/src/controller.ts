@@ -3438,9 +3438,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return sim.moveSlots
       .filter((slot) => slot.id !== PASS_MOVE && slot.id !== ESCAPE_MOVE)
       .map((slot, i) => {
-        // A base slot is the party move's (its PP Ups count); a copied one (Transform, Mimic) is the sim's own.
+        // A base slot is the party move's (its PP Ups count), or the one it has just sketched; a copied one (Transform,
+        // Mimic) is the sim's own.
         const base = slot === sim.baseMoveSlots[i];
-        const m = base ? this.move(mon.moves[i]!) : this.data.packMove(slot.id);
+        const m = base && slot.id === this.data.move(mon.moves[i]!) ? this.move(mon.moves[i]!) : this.data.packMove(slot.id);
         const view = this.moveView(m, slot.pp, base ? maxPp(m.pp, mon.ppUps[i] ?? 0) : slot.maxpp);
         const aim = user && this.aim(user, slot);
         return aim ? { ...view, aim } : view;
@@ -3532,7 +3533,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * The held item follows the battle (decomp BtlIOCmd_UpdatePartyMon): an eaten berry or a used-up item is
    * gone, a stolen or tricked one stays. A knocked-off item is not written back (knockedOffItemsMask), so
-   * the Pokémon has it again after the battle. An item the sim lacks (inert there, `simData.item`) stays.
+   * the Pokémon has it again after the battle. An item the sim lacks (inert there, `simData.item`) stays. A sketched
+   * move takes Sketch's place (BtlCmd_TrySketch updates the party too).
    */
   pull(mon: Pokemon, sim: SimMon): void {
     if (sim.item !== toID(this.data.item(mon.heldItem)) && !sim.itemKnockedOff) mon.heldItem = sim.item ? this.data.packItem(sim.item) : null;
@@ -3540,7 +3542,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     mon.status = STATUS_FROM_SIM[sim.status] ?? 'none';
     mon.moves.forEach((id, i) => {
       const slot = sim.baseMoveSlots[i];
-      if (slot && slot.id === this.data.move(id)) mon.pp[i] = slot.pp;
+      if (!slot) return;
+      const sketched = slot.id !== 'sketch' && this.data.move(id) === 'sketch';
+      if (sketched) setMoveSlot(this.dex, mon, i, this.data.packMove(slot.id).id);
+      if (sketched || slot.id === this.data.move(id)) mon.pp[i] = slot.pp;
     });
   }
 }
