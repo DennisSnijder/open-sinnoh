@@ -21,7 +21,7 @@
  */
 import './style.css';
 import { CONTRACTS_VERSION } from '@opensinnoh/contracts';
-import { installUi, setUiWords } from '@opensinnoh/ui';
+import { button, installUi, setUiWords } from '@opensinnoh/ui';
 import { clockOverride, deviceClock } from './clock.ts';
 import { startFlashing } from './flashing.ts';
 import { IMPORTER_VERSION } from './importer.ts';
@@ -39,6 +39,7 @@ import { durationBucket, initAnalytics, track } from './telemetry/analytics.ts';
 import { buildRomScreen, clearRomError, focusLost, johtoOpen, mountWizard, openRomDialog, setImportDone, setImportProgress, setJohto, setStart, showGameChoice, showPadNote, showRomError, showRomNote, showRomNotice, showRomStep, type JohtoState, type RomPlace } from './rom-screen.ts';
 import { answered, FirstRun, pendingQuestions } from './first-run.ts';
 import { johtoAdded, johtoOn, keepJohto, turnOnJohto } from './johto.ts';
+import { expectMods, modsLine, startWithoutMods } from './mods-on.ts';
 import { holdGame, showOtherTab } from './one-tab.ts';
 import { startPadNav } from './pad-nav.ts';
 import type { SetupQuestion } from './title/setup-questions.ts';
@@ -140,6 +141,12 @@ function romScreen(): void {
 function fail(message: string, sha1?: string, heading?: string): void {
   show('picker');
   showRomError(message, sha1, heading);
+}
+
+/** A failed start with mods on: the button that starts without them, for its notice (none otherwise). */
+function withoutModsButton(): HTMLElement | undefined {
+  const run = startWithoutMods();
+  return run ? button(S.crash.withoutMods, { icon: 'mods', onClick: run }) : undefined;
 }
 
 function goHome(): void {
@@ -459,9 +466,9 @@ function takeDrops(): void {
   });
 }
 
-function showPicker(notice?: { title: string; text: string }): void {
+function showPicker(notice?: { title: string; text: string }, action?: HTMLElement): void {
   show('picker');
-  if (notice) showRomNotice(notice.title, notice.text);
+  if (notice) showRomNotice(notice.title, notice.text, action);
   void storageSummary().then((s) => ($('picker-storage').textContent = s));
 }
 
@@ -586,6 +593,7 @@ async function start(): Promise<void> {
     showPicker(!current && (stale.some((m) => !m.addon) || broken) ? (broken ?? updatedNotice()) : undefined);
     return removeStale(db, stale);
   }
+  expectMods(importedScope(game ?? 'platinum'));
   const { importedSource } = await loadChunk(() => import('./pack-source.ts'));
   const source = await importedSource(db, current.key, addon?.key ?? null, importedScope(game ?? 'platinum'));
   if (!viewLoaded) splashPhase('game');
@@ -623,13 +631,16 @@ start().catch((e: Error) => {
   // A stale chunk after a deploy: the crash screen says so and offers a reload.
   if (isChunkError(e)) return crash(e, 'start');
   console.error(e);
+  // A game that stopped halfway leaves its touch controls, which would lie over the page.
+  $('game').hidden = true;
   if (e instanceof ImportIncompleteError) {
     // Not a bug in the game: the stored import is damaged (a file went missing while the game was loading). Import again.
     captureError(e, 'start', { fatal: true });
     setupQuestions = pendingQuestions();
-    showPicker(incompleteNotice(e));
+    showPicker(incompleteNotice(e), withoutModsButton());
     return;
   }
   captureError(e, 'start', { fatal: true });
-  fail(e.message, undefined, S.rom.couldNotStart);
+  show('picker');
+  showRomError([e.message, modsLine(e)].filter(Boolean).join(' '), undefined, S.rom.couldNotStart, withoutModsButton());
 });

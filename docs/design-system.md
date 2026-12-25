@@ -147,7 +147,7 @@ Always beside a label; an icon-only button has an accessible name and a tooltip.
 | `footer`, `backButton` | the footer of a full screen: Back, with a line (a result) or nothing (on a phone Options puts it in the header) | key hints or key caps (not part of the system) |
 | `toast`, `showToast` | success and neutral results, one at a time | errors; stacking |
 | `banner` | errors, inline at the top of the window body: what happened, what is safe, one action; `tone: 'info'` for a calm notice (why this screen, what is safe), in the ring's teal | toasts for errors; danger for a notice |
-| `dialog`, `sheet` | confirming destructive actions (opens on the safe answer); secondary flows on a phone | more than 2 actions |
+| `dialog`, `sheet` | confirming destructive actions (opens on the safe answer); secondary flows on a phone; what can be done with one row (a mod: up to 4 actions, the dangerous one last) | more than 2 answers to a question |
 | `progress` | cells and a percentage, or a busy block, always with words | spinners |
 
 ## Selection, density, phone and motion

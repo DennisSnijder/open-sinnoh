@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { IndexedDbSaveStore, loadGamePacks, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, validateSave, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
+import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
@@ -23,8 +23,11 @@ import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, Screen
 import { applyUpdate, canInstall, promptInstall, updateWaiting } from './platform.ts';
 import { updateRoms } from './update-roms.ts';
 import { isChunkError } from './chunk.ts';
-import { saveWriteMessage } from './save-errors.ts';
-import { askRetry } from './save-retry.ts';
+import { packProblem } from './mod-words.ts';
+import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
+import { agreeToLoss, COPY_SLOT, createSaveCopy } from './save-copy.ts';
+import { askOver, askRetry } from './save-retry.ts';
+import { setKnownMods } from './mods-on.ts';
 import { setPlaying } from './update-toast.ts';
 import { icon } from '@opensinnoh/ui';
 import { splashDone, splashPhase } from './splash.ts';
@@ -51,7 +54,7 @@ import { watchGame } from './telemetry/game.ts';
 import { watchPerf } from './telemetry/perf.ts';
 import { playWatcher, track } from './telemetry/analytics.ts';
 import { mountPerfHud } from './debug/perf.ts';
-import { captureError, reportsEnabled, setReportsEnabled } from './telemetry/index.ts';
+import { captureError, reportsEnabled, setReportsEnabled, setTag } from './telemetry/index.ts';
 import { reportsAnswered } from './telemetry/settings.ts';
 import { readAnswered, storeAnswered, type SetupQuestion } from './title/setup.ts';
 import { fieldScale, readZoom, stepZoom, storeZoom, zoomChoices, zoomLabel, type Zoom } from './zoom.ts';
@@ -124,20 +127,25 @@ function safeAreaInsets(probe: HTMLElement): Insets {
   return { top: parseFloat(cs.paddingTop), right: parseFloat(cs.paddingRight), bottom: parseFloat(cs.paddingBottom), left: parseFloat(cs.paddingLeft) };
 }
 
-/** What the notice says when the remembered mods do not load: those that fail alone, else all of them, together. */
-export async function leftOffMods(source: Pick<PackSource, 'load' | 'mods'>, mods: readonly string[], error: PackError): Promise<string> {
+/**
+ * Of the remembered mods that do not load, those that do: each in its order, unless it does not load with the ones kept
+ * before it. `problem` is what the notice says of the others.
+ */
+export async function modsThatLoad(source: Pick<PackSource, 'load' | 'mods'>, mods: readonly string[]): Promise<{ kept: string[]; problem: string }> {
   const names = new Map((await source.mods()).map((m) => [m.id, m.name]));
-  const failing: [string, string][] = [];
+  const kept: string[] = [];
+  const left: { name: string; why: string }[] = [];
   for (const id of mods) {
     try {
-      loadGamePacks(await source.load([id]));
+      loadGamePacks(await source.load([...kept, id]));
+      kept.push(id);
     } catch (e) {
       if (!(e instanceof PackError)) throw e;
-      failing.push([names.get(id) ?? id, e.message]);
+      left.push({ name: names.get(id)!, why: packProblem(e, names) });
     }
   }
-  if (!failing.length) return S.mods.leftOffTogether(mods.map((id) => names.get(id) ?? id).join(', '), error.message);
-  return S.mods.leftOff(failing.map(([name]) => name).join(', '), failing.map(([, why]) => why).join('; '));
+  const list = (of: string[]) => S.mods.list(of);
+  return { kept, problem: S.mods.leftOff(list(left.map((m) => m.name)), left.length > 1, left.map((m) => m.why).join('; '), list(kept.map((id) => names.get(id)!))) };
 }
 
 export async function mountGame(source: PackSource, opts: GameOptions): Promise<void> {
@@ -177,9 +185,33 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   const saves = new IndexedDbSaveStore(SAVES_DB);
   // The suspend point (suspend.ts): kept when the page hides, outside the title; never in replays.
   const suspendSlot = scoped(SUSPEND_SLOT, source.scope);
-  /** The save as CONTINUE would load it (`checkSave`, migrated); throws when it would not load. */
-  const loadable = (save: unknown) => validateSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
+  /** The save as CONTINUE would load it (`checkSave`, migrated) and what its mods lose; throws when it would not load. */
+  const fits = (save: unknown) => checkSave(save, session.game.registries, session.game.loadOrder, session.game.labels);
+  const loadable = (save: unknown) => fits(save).env;
   const suspend = createSuspend({ game: () => session.game, store: saves, on: () => !opts.replay && !quitting && !resetKept && suspendOn(), slot: suspendSlot, check: (point) => void loadable(point) });
+  const copy = createSaveCopy({ store: saves, slot: scoped(COPY_SLOT, source.scope), saveSlot, suspendSlot });
+  /** Every mod's name, by id (`refreshKnownMods`). */
+  let modNames: ReadonlyMap<string, string> = new Map();
+  /** The mods that are on, for the crash screen, a failed start and the reports (mods-on.ts). */
+  const refreshKnownMods = async () => {
+    const all = await source.mods();
+    modNames = new Map(all.map((m) => [m.id, m.name]));
+    setKnownMods(all.map((m) => ({ id: m.id, name: m.name, bundled: m.source === 'bundled', on: mods.includes(m.id) })), source.remember ? source.scope : undefined);
+    // Never which: a mod that does not come with OpenSinnoh is the player's own.
+    setTag('mods', mods.length ? 'yes' : 'no');
+    setTag('mods.bundled', all.filter((m) => m.source === 'bundled' && mods.includes(m.id)).map((m) => m.id).join(',') || 'none');
+  };
+  /** Whether the title goes on with the save `json`, asked when what mods kept in it would be left out; throws the player's line when these mods cannot take it. */
+  const agreed = (json: string) => {
+    let change: PackChange;
+    try {
+      ({ change } = fits(saveFromJson(json)));
+    } catch (e) {
+      if (e instanceof PackMismatchError) throw new Error(saveImportMessage(e, modNames), { cause: e });
+      throw e;
+    }
+    return agreeToLoss({ change, json, packs: session.game.loadOrder.map((p) => `${p.id}@${p.version}`), copy, names: modNames, ask: askOver });
+  };
   /** A point that was not written: a full device is the browser's; one that would not load is ours. */
   const notKept = (e: Error) => {
     console.error(`suspend: not kept (${e.message})`);
@@ -191,7 +223,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
    */
   const writeSave = async (save: SaveEnvelope, asked: boolean): Promise<void> => {
     const before = asked ? undefined : await saves.get(saveSlot);
-    await saves.put(before !== undefined && otherAdventure(before, saveToJson(save)) ? suspendSlot : saveSlot, save);
+    if (before !== undefined && otherAdventure(before, saveToJson(save))) await saves.put(suspendSlot, save);
+    // The save before the mods changed is kept first; with no room for it the game is saved all the same, and it is said.
+    else if (!(await copy.replace(save))) ui!.notice(S.modSaves.savedNoCopy);
     if (session.game.resetSave() === save) resetKept = true;
   };
   /** The save a reset goes back to the title with is written: the suspend point, an older moment now, is not. */
@@ -241,16 +275,19 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       modsProblem = S.mods.leftOffAddon(lacking.map((m) => m.name).join(', '), S.mods.addonName(lacking[0]!.needs[0]!.id));
     }
   }
+  await refreshKnownMods();
   let session: Session;
   try {
     session = await open(mods, opts.replay ? 1 : randomSeed());
   } catch (e) {
     // A remembered mod that no longer loads (an update of OpenSinnoh, two mods that clash) would stop the game from ever
-    // opening: it opens without the mods instead, forgets them and says which failed and why.
+    // opening: it opens with those that do load, forgets the others and says which failed and why.
     if (!(e instanceof PackError) || !mods.length || !source.remember) throw e;
-    modsProblem = [modsProblem, await leftOffMods(source, mods, e)].filter(Boolean).join(' ');
-    mods = [];
-    source.remember([]);
+    const { kept, problem } = await modsThatLoad(source, mods);
+    modsProblem = [modsProblem, problem].filter(Boolean).join(' ');
+    mods = kept;
+    source.remember(mods);
+    await refreshKnownMods();
     session = await open(mods, opts.replay ? 1 : randomSeed());
   }
   if (opts.at !== undefined) await session.load(startAtSave(session.game, parseAt(opts.at)), 'arrival');
@@ -509,13 +546,18 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // page unloads, so CONTINUE loads the save, not the progress the player left unsaved.
     if (session.game.takeQuitRequest() && !opts.replay && !quitting) {
       quitting = true;
-      const url = new URL(location.href);
-      url.searchParams.delete('continue');
       void suspend
         .loaded()
         .catch((e: Error) => console.error(`suspend: not cleared (${e.message})`))
-        .then(() => location.replace(url));
+        .then(openAgain);
     }
+  };
+  /** Opens the page again at the title, with no suspend point written on the way out and without `?continue`. */
+  const openAgain = () => {
+    quitting = true;
+    const url = new URL(location.href);
+    url.searchParams.delete('continue');
+    location.replace(url);
   };
   /** The reset: back to the title once `save` is written (null: it was refused, and the player told), however often that is tried. */
   const leaveWith = async (save: SaveEnvelope | null) => {
@@ -768,9 +810,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
 
   // Anything that throws in a tick or frame stops the game: reported, and the crash screen shows it (telemetry/crash.ts).
   // A watchdog that stops the game calls `fatal` too.
+  const reimport = opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {};
   const fatal = (e: Error) =>
     crash(e, 'loop', {
-      ...(opts.imported ? { secondary: { label: S.crash.reimportRom, run: () => opts.imported!.reimport() } } : {}),
+      ...reimport,
       ...(opts.replay ? {} : { kept: isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed() }),
     });
   if (!opts.replay) {
@@ -900,6 +943,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     session = fresh;
     attachAudio(session);
     old.dispose();
+    await refreshKnownMods();
     relayout();
   };
   /**
@@ -943,12 +987,16 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     void reloadPacks();
   };
   if (import.meta.hot && !opts.replay) import.meta.hot.on('opensinnoh:packs-changed', (data: { pack: string }) => packsChanged(data.pack));
-  const { actions: dataActions, refreshMods } = createDataActions({
+  const { actions: dataActions, refresh: refreshData } = createDataActions({
     source,
     saves,
     saveSlot,
+    copy,
+    modNames: () => modNames,
+    openAgain,
     imported: opts.imported,
     demo: opts.demo,
+    stored: async () => [await saves.get(saveSlot), titleActive ? await saves.get(suspendSlot) : undefined].filter((json) => json !== undefined),
     session: () => session,
     mods: () => mods,
     atTitle: () => titleActive,
@@ -957,9 +1005,10 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     open: (next) => open(next, opts.replay ? 1 : randomSeed()),
     swapIn,
   });
-  refreshMods().catch((e: Error) => ui!.notice(S.game.modsUnreadable(e.message)));
+  refreshData().catch((e: Error) => ui!.notice(S.game.modsUnreadable(e.message)));
   if (newGameProblem) ui.notice(newGameProblem);
-  if (modsProblem) ui.notice(modsProblem);
+  // At the title the menu says it, before CONTINUE.
+  if (modsProblem && !titleRecord) ui.notice(modsProblem);
   for (const text of earlyNotices.splice(0)) ui.notice(text);
 
   /** The setup's questions not yet answered on this device and where each answer is kept (title/setup.ts). */
@@ -1049,15 +1098,15 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       input,
       poll: () => pollGamepads(input),
       save,
-      saveProblem: saveProblem || titleNote,
+      saveProblem: [modsProblem, saveProblem || titleNote].filter(Boolean).join(' '),
       newGameDefaults: { names: { ...session.game.state.names }, gender: session.game.state.gender },
       continueGame: async () => {
         // Read again: MYSTERY GIFT may have written the save since the title opened. A newer suspend point wins, once.
         const json = (await suspend.pick(await saves.get(saveSlot)))!;
         // One that will not load (a mod that is off) throws here and the point stays; past it the point goes first, so a
         // load that crashes cannot come back for more.
-        loadable(saveFromJson(json));
-        await suspend.loaded();
+        if (!(await agreed(json))) throw new Error(S.modSaves.stayed);
+        await suspend.loaded(loadable(saveFromJson(json)));
         await session.load(json);
         // The title's CONTINUE (not a plain load): the roamers scatter, as on the DS.
         session.game.onContinue();
@@ -1065,9 +1114,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         track('game_continue');
       },
       mysteryGiftSave: async () => {
-        const env = loadable(saveFromJson((await saves.get(saveSlot))!));
+        const json = (await saves.get(saveSlot))!;
+        if (!(await agreed(json))) throw new Error(S.modSaves.stayed);
+        const env = loadable(saveFromJson(json));
         // The screen edits `env.state`: checked again before it replaces the save.
-        return { state: env.state, write: async () => saves.put(saveSlot, loadable({ ...env, savedAt: new Date().toISOString() })) };
+        return { state: env.state, write: async () => void (await copy.replace(loadable({ ...env, savedAt: new Date().toISOString() }))) };
       },
       today: () => session.game.clock().date,
       newGame: async (form) => {
@@ -1091,6 +1142,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         settings: appSettings,
       },
       sound: session.game.sound,
+      // Nothing was played yet: the suspend point stays as it is.
+      onError: (e) => crash(e, 'title', { ...reimport, atTitle: true }),
       tickSound: () => session.game.sound.tick(),
       log: session.game.log,
       frame: () => session.game.state.options.frame,

@@ -1,6 +1,6 @@
 /** Pack boundary: core loadPacks + strict record validation, then typed registries and labels. */
 import { loadPacks, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
-import { checkNumbers, REGISTRIES, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
+import { checkNumbers, REGISTRIES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 
 export const ENGINE_VERSION = '1.0.0';
@@ -16,9 +16,23 @@ const known = (name: string) => (REGISTRIES as readonly string[]).includes(name)
 /** What a cosmetic pack may touch: art only, nothing game state or rules read. */
 const COSMETIC_REGISTRIES: readonly RegistryName[] = ['sprites', 'followers', 'followerTalk'];
 
-/** The packs a save records and must match: cosmetic packs come and go without touching progress. */
-export function savedPacks(loaded: LoadedPacks): { id: string; version: string }[] {
-  return loaded.order.filter((p) => !p.cosmetic).map(({ id, version }) => ({ id, version }));
+/** Two mods that cannot be on together: each puts an object with the same local id into one zone. */
+export class ModClashError extends PackError {
+  constructor(
+    message: string,
+    /** The two mods' ids. */
+    readonly mods: readonly string[],
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * The packs a save records and must match: cosmetic packs come and go without touching progress. A mod's name goes along,
+ * so a game without it can still say which mod the save wants.
+ */
+export function savedPacks(order: readonly LoadedPacks['order'][number][]): GameState['packs'] {
+  return order.filter((p) => !p.cosmetic).map(({ id, version, name, base }) => ({ id, version, ...(base === undefined ? {} : { name }) }));
 }
 
 /** The last result per base pack. */
@@ -84,7 +98,9 @@ function checkObjectIds(ordered: readonly PackData[], registries: Registries): v
       const from = ordered.filter((p) => adds(p, zone.id, localId));
       if (!from.some((p) => p.manifest.base !== undefined)) continue;
       const names = from.map((p) => p.manifest.id);
-      throw new PackError(`zones ${zone.id}: two objects have localId ${localId} (${names.length > 1 ? `from ${names.join(' and ')}` : `both from ${names[0]}`}): each object of a zone needs a localId of its own`);
+      const message = `zones ${zone.id}: two objects have localId ${localId} (${names.length > 1 ? `from ${names.join(' and ')}` : `both from ${names[0]}`}): each object of a zone needs a localId of its own`;
+      const mods = from.filter((p) => p.manifest.base !== undefined).map((p) => p.manifest.id);
+      throw mods.length > 1 ? new ModClashError(message, mods) : new PackError(message);
     }
   }
 }

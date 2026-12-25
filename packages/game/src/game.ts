@@ -2,7 +2,7 @@
  * Game composition: packs → registries/labels, GameState, VM + world, the fixed 30 Hz tick, saves.
  * Headless: no DOM. The app (packages/app) renders `world` and `scripts.view()` and drives input.
  */
-import { nsOf, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type PackData } from '@opensinnoh/core';
+import { nsOf, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type LoadedPacks, type PackData } from '@opensinnoh/core';
 import {
   BOX_SIZE,
   DEFAULT_DEVICE_OPTIONS,
@@ -216,7 +216,7 @@ const BLACK_OUT_FADE = 8;
 export interface Game {
   readonly registries: Registries;
   readonly labels: Labels;
-  readonly loadOrder: readonly { id: string; version: string }[];
+  readonly loadOrder: LoadedPacks['order'];
   readonly overrides: readonly LabelOverride[];
   readonly log: CountingStubLog;
   /** The live, mutable state shared by the VM and the world. */
@@ -328,7 +328,7 @@ export interface Game {
  * daily random takes the field stream's first draw (decomp InitializeNewSave: RecordMixedRNG's
  * player override seeded from MTRNG_Next).
  */
-export function newGameState(record: NewGame, registries: Pick<Registries, 'zones' | 'texts'>, order: readonly { id: string; version: string }[], seed: number, options?: NewGameOptions, now: ClockTime = DEFAULT_CLOCK): GameState {
+export function newGameState(record: NewGame, registries: Pick<Registries, 'zones' | 'texts'>, order: Readonly<GameState['packs']>, seed: number, options?: NewGameOptions, now: ClockTime = DEFAULT_CLOCK): GameState {
   const zone = registries.zones.get(record.zone);
   if (!zone) throw new Error(`newGame ${record.id}: unknown zone ${record.zone}`);
   const boxes = record.boxNames.map((text, i) => {
@@ -340,7 +340,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
   const dailyRandom = newDailyRandom(fieldRng.next());
   return {
     schemaVersion: 27,
-    packs: order.map(({ id, version }) => ({ id, version })),
+    packs: order.map((p) => ({ ...p })),
     names: { ...(options?.names ?? record.names) },
     gender: options?.gender ?? record.gender,
     trainerId: trainerIdFor(seed),
@@ -639,7 +639,7 @@ export function createGame(options: GameOptions): Game {
 
   const startNew = () => {
     battles = [];
-    wire(newGameState(record, registries, savedPacks(loaded), seed, newGameOptions, clock()));
+    wire(newGameState(record, registries, savedPacks(loaded.order), seed, newGameOptions, clock()));
     if (record.label) scripts.runImmediate({ label: record.label, zone: record.zone, source: 'new-game' });
     world.enter('arrival');
     hearZone(watchZone());

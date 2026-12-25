@@ -36,6 +36,11 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.88.0 (same schema v27, an optional field): `GameState.packs[].name?`, the name of a mod a save was made with, so a game
+  without it can still say which one the save wants. Older saves have none and show the id; a build before 0.88.0 calls a
+  save with one damaged and leaves it as it is. Core `LoadedPacks.order[].name` and `bothChange(a, b)` (what two mods both
+  change, counted per registry); game `ModClashError` (the two mods that do not load together) and
+  `PackMismatchError.names` and `.pokemon` (the mods' names, and the Pokémon of a missing mod with where they are).
 - 0.87.0: the field's camera at doors, and Flash. `FieldView.cameraFov?` (degrees added to the camera's `fovY` while it closes in
   at a door or an entrance and pulls back behind it); `FieldView.darkness.opening?` (Flash's circle, 0 to 1 of the way over the view).
 - 0.86.0: `AudioHost.rideBgm(ride, zone)`: the theme of surfing or the Bicycle, Johto's own in Johto.

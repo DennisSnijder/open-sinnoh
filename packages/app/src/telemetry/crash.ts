@@ -4,11 +4,13 @@
  * open across a deploy, a dropped connection) or graphics the browser took away get the "needs a reload"
  * screen instead (not an error: no danger, just Reload). OpenSinnoh's own screens, on the design system
  * (@opensinnoh/ui): one window over a scrim, full bleed on a phone. Works without a DSN: it only reads the
- * report text (index.ts `reportText`). The first crash wins; later ones only report.
+ * report text (index.ts `reportText`). With mods on it names them, and starts the game again without them (mods-on.ts).
+ * The first crash wins; later ones only report.
  */
 import { banner, button, h, snapPixels, titleTab } from '@opensinnoh/ui';
 import { isChunkError } from '../chunk.ts';
 import { splashDone } from '../splash.ts';
+import { modsLine, startWithoutMods } from '../mods-on.ts';
 import { ImportIncompleteError } from '../store.ts';
 import { S } from '../strings/index.ts';
 import { captureError, reportText, reportsSending } from './index.ts';
@@ -19,6 +21,8 @@ export interface CrashOptions {
   secondary?: { label: string; run(): void };
   /** Resolves true once the player's place is kept for CONTINUE, which the screen then says. */
   kept?: Promise<boolean>;
+  /** No game runs yet: nothing was played that could be lost. */
+  atTitle?: boolean;
 }
 
 /** The field's WebGL context was lost and not given back. */
@@ -52,7 +56,7 @@ export function crash(err: unknown, where: string, opts: CrashOptions = {}): voi
       ? h('p', 'crash-text', graphics ? S.crash.graphicsText(kept) : S.crash.updatedText(kept))
       : damaged
         ? banner(S.crash.incompleteTitle, S.crash.incompleteText(kept))
-        : banner(S.crash.stoppedTitle, S.crash.stoppedText(kept));
+        : banner(S.crash.stoppedTitle, opts.atTitle ? S.crash.stoppedAtTitle : S.crash.stoppedText(kept));
     body.id = 'crash-text';
     // The window is the alert; its error line is not announced a second time.
     body.removeAttribute('role');
@@ -63,6 +67,9 @@ export function crash(err: unknown, where: string, opts: CrashOptions = {}): voi
     (kept) => kept && body.replaceWith(bodyText(true)),
     (e: Error) => console.error(`suspend: not kept (${e.message})`),
   );
+  // A mod can break a script, a picture or a model: what it changed is the likeliest cause, and turning it off the way on.
+  const withoutMods = updated ? null : startWithoutMods();
+  const mods = withoutMods && h('p', 'crash-mods', modsLine(error));
   const sentNote = h('p', 'crash-note', reportsSending() ? S.crash.reportSent : S.crash.copyToTell);
   const pre = h('pre', 'crash-report', text);
   pre.tabIndex = 0;
@@ -87,12 +94,17 @@ export function crash(err: unknown, where: string, opts: CrashOptions = {}): voi
   const reload = button(S.crash.reload, { icon: 'reset', ...(damaged && opts.secondary ? {} : { variant: 'primary' as const }), onClick: () => location.reload() });
   reload.classList.add('crash-reload');
   const actions = h('div', 'crash-actions', reload, copy);
+  if (withoutMods) {
+    const b = button(S.crash.withoutMods, { icon: 'mods', onClick: withoutMods });
+    b.classList.add('crash-without-mods');
+    actions.append(b);
+  }
   if (opts.secondary) {
     const s = button(opts.secondary.label, { icon: 'import', ...(damaged ? { variant: 'primary' as const } : {}), onClick: () => opts.secondary!.run() });
     s.classList.add('crash-secondary');
     actions.append(s);
   }
-  const card = h('div', 'os-win crash-card os-enter', head, h('div', 'crash-body', body, sentNote, actions, status, details));
+  const card = h('div', 'os-win crash-card os-enter', head, h('div', 'crash-body', body, mods, sentNote, actions, status, details));
   const box = h('section', 'os os-screen crash', card);
   box.setAttribute('role', 'alertdialog');
   box.setAttribute('aria-modal', 'true');

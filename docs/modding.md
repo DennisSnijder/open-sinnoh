@@ -449,14 +449,33 @@ remove:
 - **Adding a mod** to a save always works. Its flags and vars start at their `initial` values.
 - **A new version** within the same major keeps the save. What the new version no longer has is dropped as when the mod
   is removed: its flags and vars (a renamed flag starts again from its `initial` value), the saved places of objects
-  whose event is gone, and its Pokétch apps with their state. Its apps that were turned off run again. A save that
+  whose event is gone, and its Pokétch apps with their state; the player is told how much before the update goes in. Its apps that were turned off run again. A save that
   stands in or holds something the new version lacks (one of its zones, a Pokémon or item of it) keeps the old
   version, and Options says where. So keep ids stable. A new major version is refused for a save made with the old one.
 - **Removing a mod** works when nothing in the save refers to it: the player is not in one of its zones, and no
   Pokémon, item or other part of the save names one of its records. Then its flags and vars are dropped, and so are
   the saved places of objects it patched into the base game's maps. Otherwise Options says where the save still uses
   the mod, and it stays on.
+- **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod is off that the save
+  was made with. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy, replaced at the
+  next change of mods), and putting it back turns its mods on again.
+- **A mod that stops the game** (a script that throws, a picture that does not load) is named on the crash screen when
+  the error holds one of its ids, with "Start without mods" beside it; mods can be turned off at the title as well.
 - The base game must be the same as when the save was made.
+- **An update goes in while your mod is on**: the player installs the new .zip over it. When the game cannot start with
+  the new version, the old one is put back.
+
+### Beside other mods
+
+Mods load in the order the player has them in Options › DATA (`loadAfter` comes first), and the later one wins. The
+player reads there what two mods both change ("1 map, 2 texts") and can move one. To get along with others:
+
+- Patch the one field you change and leave the rest of the record alone. Replacing a whole zone takes out what an earlier
+  mod put there.
+- A patch by place in a list (`/learnset/3`) edits whatever stands there after an earlier mod's patch. Put a `test`
+  operation before it: your mod is then left off, with the reason, instead of changing the wrong entry.
+- Give an object you add a `localId` that others are unlikely to use (`opensinnoh new` picks one): two mods that add one
+  with the same number to a zone cannot be on together.
 
 So prefer flags and vars over items and Pokémon of your own when you can, and give anything a player may keep a
 reason to exist after the mod is gone.
@@ -518,7 +537,7 @@ A minor version of the asset pack only adds records; a new major one may change 
   DATA row is muted and says which add-on it needs and where to add it, and turning it on is refused with the same
   reason. When the add-on is added, the mod is checked against it as it is turned on. A mod that was on when the add-on
   went (removed in Options, or replaced by an update that asks for the ROM again) is turned off when the game opens,
-  with a notice.
+  with a notice in the main menu, and CONTINUE asks before the save loses anything of either.
 - **Saves** record the asset pack since 1.1.0 (it holds places, Pokémon and items now), as they record a mod: a save
   made without it loads with it, and one loads without it while nothing in it is the add-on's.
 - **For the commands**, import it once next to the base game: `pnpm opensinnoh import <heartgold.nds> --output

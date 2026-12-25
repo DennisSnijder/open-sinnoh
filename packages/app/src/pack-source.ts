@@ -18,7 +18,7 @@ import { BUNDLED_ASSETS, BUNDLED_MODS } from './bundled-mods.ts';
 import { StaleBuildError } from './chunk.ts';
 import type { GameScope } from './game-scope.ts';
 import { checkMod, decodePictures, type CheckedMod, type ModFiles } from './mod-install.ts';
-import { deleteInstalled, listInstalled, openModsDb, putInstalled, readInstalledFile } from './mods-db.ts';
+import { deleteInstalled, listInstalled, openModsDb, putInstalled, readInstalled, readInstalledFile } from './mods-db.ts';
 import { rememberedMods, storedMods, storeMods } from './mods-store.ts';
 import { batchedReader, connect, ImportIncompleteError, readFile, PACK_DATA_PATH, type Connection } from './store.ts';
 
@@ -53,6 +53,8 @@ export interface ModInstalls {
   check(files: ModFiles): Promise<CheckedMod>;
   /** Keeps a checked mod, replacing an installed one with its id; returns the version it replaced, or null. */
   put(mod: Omit<CheckedMod, 'pictures'>): Promise<string | null>;
+  /** An installed mod with its files, to put it back after a new version failed; null when it is not installed. */
+  read(id: string): Promise<{ pack: PackData; assets: Map<string, Uint8Array> } | null>;
   remove(id: string): Promise<void>;
 }
 
@@ -138,6 +140,14 @@ export function toggleMod(enabled: readonly string[], id: string, on: boolean): 
   return on ? [...rest, id] : rest;
 }
 
+/** The enabled mods in load order after `id` changed places with the one before it (`up`) or after it. */
+export function moveMod(order: readonly string[], id: string, up: boolean): string[] {
+  const out = [...order];
+  const at = out.indexOf(id);
+  out.splice(up ? at - 1 : at + 1, 0, ...out.splice(at, 1));
+  return out;
+}
+
 /**
  * Mods for one base pack: `bundled` mods, then `installed()` ones, then `served()` ones (a later one wins on the same id).
  * `load([])` is the base (with its add-ons) alone; `load(ids)` appends those mods, failing on an unknown id.
@@ -188,6 +198,7 @@ export async function installedMods(packs: () => Promise<readonly PackData[]>, b
       mods.set(pack.manifest.id, pack);
       return was;
     },
+    read: (id) => store.use((d) => readInstalled(d, id)),
     async remove(id) {
       await store.use((d) => deleteInstalled(d, id));
       mods.delete(id);
@@ -253,7 +264,9 @@ export async function devSource(ids: readonly string[]): Promise<PackSource> {
       const { all } = await catalog();
       const from = (id: string) => all.get(id) ?? fail(`mod ${id} is not available`);
       const served = await devPacks([...bases, ...mods.filter((id) => from(id).source === 'dev')]);
-      return [...served, ...mods.filter((id) => from(id).source === 'installed').map((id) => from(id).pack)];
+      // The mods in the order the player has them in, whoever serves them.
+      const mod = (id: string) => (from(id).source === 'installed' ? from(id).pack : served.find((p) => p.manifest.id === id)!);
+      return [...served.filter((p) => !mods.includes(p.manifest.id)), ...mods.map(mod)];
     },
     async mods() {
       const { all, games } = await catalog();
