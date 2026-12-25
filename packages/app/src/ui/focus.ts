@@ -48,10 +48,27 @@ export function focusTarget(root: HTMLElement): HTMLElement {
   return stops.find(e => e === cursor || cursor?.contains(e)) ?? stops[0] ?? root;
 }
 
+/**
+ * The stop the app last focused off the cursor (its `focusKey`), as a screen with no cursor on a button opens or redraws.
+ * It is marked `data-placed` and gets no ring, which would look like a second cursor; the player's own Tab or arrow shows one.
+ */
+let placed: string | null = null;
+
 /** `roving`: a tab the arrows have just reached keeps focus through a draw that does not show it chosen yet (two arrows within a frame). */
 export function restoreMenuFocus(root: HTMLElement, key: string | null, followCursor = false, roving = false): void {
   const same = key === null ? undefined : controls(root, roving ? `${CONTROLS}, ${ROVING}` : CONTROLS).find(e => focusKey(e) === key);
-  (same && (!followCursor || same.closest('.is-cursor')) ? same : focusTarget(root)).focus({ preventScroll: true });
+  const keeps = same && (!followCursor || same.closest('.is-cursor'));
+  const target = keeps ? same : focusTarget(root);
+  if (!keeps) placed = focusKey(target);
+  if (placed !== null && focusKey(target) === placed) target.dataset.placed = '';
+  target.focus({ preventScroll: true });
+}
+
+/** Focuses the stop the player's key moved to. */
+function reach(stop: HTMLElement | undefined): void {
+  placed = null;
+  if (stop) delete stop.dataset.placed;
+  stop?.focus();
 }
 
 /** Tab stays in the modal; tabs/radios use their native composite navigation pattern. */
@@ -60,7 +77,7 @@ export function menuKey(event: KeyboardEvent, root: HTMLElement): void {
   if (event.key === 'Tab') {
     event.preventDefault();
     const i = stops.indexOf(document.activeElement as HTMLElement);
-    stops[(i + (event.shiftKey ? stops.length - 1 : 1)) % stops.length]?.focus();
+    reach(stops[(i + (event.shiftKey ? stops.length - 1 : 1)) % stops.length]);
     return;
   }
   const focused = document.activeElement as HTMLElement;
@@ -71,6 +88,6 @@ export function menuKey(event: KeyboardEvent, root: HTMLElement): void {
   const siblings = [...focused.parentElement!.querySelectorAll<HTMLButtonElement>(`[role="${role}"]:not(:disabled)`)];
   const i = siblings.indexOf(focused as HTMLButtonElement);
   const at = event.key === 'Home' ? 0 : event.key === 'End' ? siblings.length - 1 : (i + (event.key === 'ArrowLeft' ? siblings.length - 1 : 1)) % siblings.length;
-  siblings[at]!.focus();
+  reach(siblings[at]);
   siblings[at]!.click();
 }

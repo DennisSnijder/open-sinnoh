@@ -11,6 +11,7 @@ import type { StubLog } from './runtime.ts';
 import type { Registries } from './runtime.ts';
 import type { GameState } from './state.ts';
 import type { InputFrame } from './ui.ts';
+import type { PointingHand } from './pointing-hand.ts';
 
 /**
  * The DS options (decomp `Options`, game_options.h order). Text speed is a device option (the app
@@ -166,8 +167,10 @@ export type AppRequest =
    * refused); `noEffect`: the battle items that would do nothing on the active Pokémon now (refused).
    * 0.27.1: `twoWild`, two wild Pokémon stand (a wild double with an AI partner, type 74): a ball is refused
    * (decomp BattleBag_Text_CantUseBallTwoPokemon).
+   * 0.84.0: `lesson`, the catching tutorial's bag (decomp BattleBagTask_CatchTutorial): it takes no input, a hand
+   * (`BagView.hand`) presses the Poké Balls' pocket, the first ball and USE.
    */
-  | { app: 'bag-select'; mode: 'battle'; party: Pokemon[]; active: number; bag: Bag; noRoomForBall: boolean; noEffect: Id[]; twoWild?: boolean }
+  | { app: 'bag-select'; mode: 'battle'; party: Pokemon[]; active: number; bag: Bag; noRoomForBall: boolean; noEffect: Id[]; twoWild?: boolean; lesson?: true }
   /**
    * 0.12.0. The battle party (decomp battle_party.c): pick a Pokémon to send in. Refused: the one in battle,
    * a fainted one, an Egg. `forced` (after a faint): no cancel.
@@ -845,6 +848,8 @@ export interface BagView {
   moving?: number;
   /** 0.31.0. The `poffin` mode's window (decomp BagUI_DrawPoffinCountMsgBox): "POFFIN CASE" and the Poffins held. */
   poffins?: AppField;
+  /** 0.84.0. The catching lesson's hand, over the element with this tap id. */
+  hand?: PointingHand;
 }
 
 export interface BagMove {

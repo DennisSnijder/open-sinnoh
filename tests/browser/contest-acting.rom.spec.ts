@@ -98,6 +98,14 @@ const CHECKS: Record<string, (name: string) => Promise<void>> = {
     expect(v.choice?.stage, name).toBe('move');
     expect(v.choice?.cursor, name).toBe(0);
     expect(v.choice?.moves.filter((m) => m).length, name).toBe(2);
+    // The four contestants' cards lie whole over the message window: the last one (the player's) shows its yellow heart strip there.
+    expect(v.panelAlpha, name).toBe(1);
+    expect(v.panels[3]!.player, name).toBe(true);
+    // Once the window's picture has loaded (its green frame).
+    const pixel = (x: number, y: number) => page.evaluate(([x, y]) => [...document.querySelector<HTMLCanvasElement>('.acting-canvas')!.getContext('2d')!.getImageData(x, y, 1, 1).data], [x, y] as const);
+    await expect.poll(async () => (await pixel(85, 168))[2], name).toBeLessThan(100);
+    const [red, , blue] = await pixel(50, 188);
+    expect(red! - blue!, name).toBeGreaterThan(100);
     await card(name, 4);
     expect(await page.locator('.acting-card .acting-button.is-cursor').count(), name).toBe(1);
   },

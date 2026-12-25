@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Bag, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type AppView, type AudioHost, type BagView, type InputFrame, type PartyView, type PokedexEntryView, type SummaryView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, HAND_TICKS, setupPokemon, type AppHost, type AppModel, type AppView, type AudioHost, type BagView, type InputFrame, type PartyView, type PokedexEntryView, type SummaryView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { createApp } from '../../../tests/fixtures/settled.ts';
 
@@ -51,6 +51,27 @@ const bag = (): Bag => ({
 describe('battle bag (bag-select)', () => {
   const open = (o: { noRoomForBall?: boolean; noEffect?: Id[] } = {}) =>
     createApp({ app: 'bag-select', mode: 'battle', party: party(), active: 0, bag: bag(), noRoomForBall: o.noRoomForBall ?? false, noEffect: o.noEffect ?? [] }, { registries, state, log: { stub: () => {} }, host });
+
+  it('the catching lesson: no input counts; the hand presses the ball pocket, the ball and USE, and the ball comes back', () => {
+    const { tick } = state;
+    const own: Bag = { balls: [{ item: id('ITEM_CAPTURE_ORB'), count: 20 }] };
+    const app = createApp({ app: 'bag-select', mode: 'battle', party: party(), active: 0, bag: own, noRoomForBall: false, noEffect: [], lesson: true }, { registries, state, log: { stub: () => {} }, host });
+    const seen: string[] = [];
+    let result = null;
+    for (let n = 1; !result; n++) {
+      state.tick++;
+      const v = app.view() as BagView;
+      const age = state.tick - v.hand!.from;
+      if (age === 1) seen.push(`${v.hand!.on} at ${n}: pocket ${v.pocket}, ${v.rows.map((r) => r.label).join()}, ${v.menu?.entries.map((e) => e.label).join() ?? 'no menu'}`);
+      expect(age).toBeLessThan(HAND_TICKS.gone);
+      result = app.step({ held: ['b'], pressed: ['b'], touch: null, tap: 'cancel' });
+    }
+    state.tick = tick;
+    expect(seen).toEqual(['pocket:2 at 1: pocket 0, , no menu', 'row:0 at 41: pocket 2, Capture Orb, no menu', 'menu:0 at 81: pocket 2, Capture Orb, USE,BACK']);
+    expect(result).toEqual({ app: 'bag-select', item: id('ITEM_CAPTURE_ORB'), target: null });
+    // The player's own battle bag still opens where it was left.
+    expect((open().view() as BagView).pocket).toBe(0);
+  });
 
   it('a one-move PP item asks "Restore which move?" over the Pokémon\'s moves; a full move is refused; the pick closes with the move', () => {
     const p = party();

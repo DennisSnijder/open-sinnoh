@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, eggCycleLength, RECORD_EGGS_HATCHED, RECORD_STEPS, type Button, type Id } from '@opensinnoh/core';
 import type { BillboardSprite, Prop, Registries } from '@opensinnoh/contracts';
 import { FakeRunner, f, mon, newState, pos, registries, setup } from './testing.ts';
-import { HGSS_PLAYER_SPRITES, LOCALID_FOLLOWER, LOCALID_PLAYER } from '@opensinnoh/contracts';
+import { gameOf, HGSS_PLAYER_SPRITES, LOCALID_FOLLOWER, LOCALID_PLAYER } from '@opensinnoh/contracts';
 import { bgFacingMatches, createWorld, MOVEMENT_TYPE_FOLLOW_PLAYER } from './world.ts';
 import { WARP_FADE_TICKS } from './mapchange.ts';
 import { terrainHeight } from './terrain.ts';
@@ -271,6 +271,43 @@ describe('doors', () => {
     g.tick();
     expect(g.world.idle()).toBe(true);
     expect(pos(g.state)).toEqual([f('TOWN'), 10, 14, 'down']);
+  });
+
+  it('the camera closes in at a door and stays behind, starts close on the map behind it and pulls back (DS: -12 x 9, then -96 + 16 x 6)', () => {
+    const unit = 720 / 65536;
+    const fov = (g: ReturnType<typeof setup>) => Math.round((g.world.view().cameraFov?.cur ?? 0) / unit);
+    const g = setup(newState('TOWN', 10, 14, 'up'));
+    const camera = g.world.view().camera.cur;
+    const seen: number[] = [];
+    for (let i = 0; i < DOOR.open.ticks + 8 + DOOR.close.ticks; i++) {
+      g.tick(['up']);
+      seen.push(fov(g));
+      expect(g.world.view().camera).toEqual({ cur: camera, prev: camera });
+    }
+    expect(seen.slice(0, 10)).toEqual([-12, -24, -36, -48, -60, -72, -84, -96, -108, -108]);
+    // It stays so until the screen is black, and the room starts with its own view: outdoors to a building.
+    while (g.state.player.zone === f('TOWN')) {
+      expect(fov(g)).toBe(-108);
+      g.tick();
+    }
+    expect(g.world.fadeState()?.alpha).toBe(1);
+    expect(g.world.view().cameraFov).toBeUndefined();
+    g.settle();
+    // Out again: nothing in the room, then the town from close by as the screen fades in.
+    g.tick(['down']);
+    g.tick(['down']);
+    while (g.state.player.zone === f('ROOM')) {
+      expect(g.world.view().cameraFov).toBeUndefined();
+      g.tick(['down']);
+    }
+    expect(g.world.view().cameraFov).toEqual({ cur: -96 * unit, prev: -96 * unit });
+    const back: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      g.tick();
+      back.push(fov(g));
+    }
+    expect(back).toEqual([-80, -64, -48, -32, -16, 0, 0]);
+    expect(g.world.view().cameraFov).toBeUndefined();
   });
 
   it('entering a door: it opens, the player walks in and disappears, it closes, then the fade out', () => {
@@ -910,6 +947,16 @@ describe('contracts 0.8 field members', () => {
     g.world.setWeather(f('OVERWORLD_WEATHER_DARK_FLASH'));
     expect(g.state.weather).toBe(f('OVERWORLD_WEATHER_DARK_FLASH'));
     expect(g.world.view()).toMatchObject({ weather: f('OVERWORLD_WEATHER_DARK_FLASH'), darkness: { radius: 32 } });
+    // Flash: the circle opens over 30 ticks (ov5_021DB04C), then the darkness is gone.
+    g.world.setWeather(f('OVERWORLD_WEATHER_CLEAR'));
+    expect(g.world.view().darkness).toEqual({ radius: 32, opening: { cur: 0, prev: 0 } });
+    g.tick();
+    expect(g.world.view().darkness).toEqual({ radius: 32, opening: { cur: 1 / 30, prev: 0 } });
+    for (let i = 1; i < 30; i++) g.tick();
+    expect(g.world.view().darkness!.opening!.cur).toBe(1);
+    g.tick();
+    expect(g.world.view().darkness).toBeNull();
+    g.world.setWeather(f('OVERWORLD_WEATHER_DARK_FLASH'));
     expect(() => g.world.setWeather(f('OVERWORLD_WEATHER_NOPE'))).toThrow(/missing weathers record/);
     g.world.moveCamera(16, 0, -32);
     expect(g.world.view().cameraOffset).toEqual([16, 0, -32]);
@@ -945,5 +992,57 @@ describe('screen fades', () => {
     expect(world.fadeState()).toMatchObject({ color: 'white', alpha: 1 });
     for (let i = 0; i < 8; i++) world.step({ held: [], pressed: [] } as never);
     expect(world.fadeDone()).toBe(true);
+  });
+});
+
+describe("the Rocket hideout and the Lake of Rage (HeartGold)", () => {
+  it('the alarm tints the field red, up and down, until its siren ends', () => {
+    const g = setup();
+    let playing = true;
+    g.audio.sePlaying = () => playing;
+    g.world.alarm(f('SEQ_SIREN'));
+    const alphas = Array.from({ length: 24 }, () => (g.tick(), Math.round((g.world.view().tint?.alpha ?? 0) * 31)));
+    expect(alphas).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+    expect(g.world.alarmDone()).toBe(false);
+    playing = false;
+    g.hold([], 24);
+    expect(g.world.alarmDone()).toBe(true);
+    expect(g.world.view().tint).toBeUndefined();
+  });
+
+  it('a stopped prop is named to the renderer until it runs again', () => {
+    const g = setup();
+    expect(g.world.view().features?.stoppedProps).toBeUndefined();
+    g.world.stopProp(f('PROP_DOOR'), true);
+    expect(g.world.view().features?.stoppedProps).toEqual([f('PROP_DOOR')]);
+    g.world.stopProp(f('PROP_DOOR'), false);
+    expect(g.world.view().features?.stoppedProps).toBeUndefined();
+  });
+
+  it('someone flies off after the cut-in: up and out of sight', () => {
+    const g = setup();
+    const actor = () => g.world.view().actors.find((a) => a.localId !== LOCALID_PLAYER)!;
+    const from = actor().cur[1];
+    g.world.flyOff(f('SPECIES_SKYLET'), [actor().localId]);
+    g.tick();
+    expect([g.world.flyOffDone(), actor().cur[1]]).toEqual([false, from]);
+    for (let i = 0; i < 400 && !g.world.flyOffDone(); i++) g.tick();
+    expect(g.world.flyOffDone()).toBe(true);
+    expect(actor().cur[1]).toBeGreaterThan(from + 200);
+  });
+
+  it('the water is low on its weekday once its flag is set, on a load there; its sky is then clear', () => {
+    const { tables } = gameOf(registries, f('TERRAIN'));
+    const vars = new Map([...registries.vars, [f('VAR_LAKE'), { id: f('VAR_LAKE'), initial: 0, scope: 'saved' as const }]]);
+    const gameTables = new Map([...registries.gameTables, [tables, { id: tables, lowWater: { zones: [f('TERRAIN')], day: 3, flag: f('FLAG_LAKE_CALM'), var: f('VAR_LAKE'), value: 9, clear: f('OVERWORLD_WEATHER_SNOWING') } }]]);
+    const regs = { ...registries, vars, gameTables } as Registries;
+    const lake = (zone: string, date: string, calm = true) => {
+      const s = newState(zone, 10, 5);
+      s.flags[f('FLAG_LAKE_CALM')] = calm;
+      return setup(s, { regs, date }).state;
+    };
+    // 2009-03-25 was a Wednesday.
+    expect([lake('TERRAIN', '2009-03-25'), lake('TERRAIN', '2009-03-25', false), lake('TERRAIN', '2009-03-26'), lake('ROOM', '2009-03-25')].map((s) => s.vars[f('VAR_LAKE')])).toEqual([9, 0, 0, 0]);
+    expect(lake('TERRAIN', '2009-03-25').weather).toBe(f('OVERWORLD_WEATHER_SNOWING'));
   });
 });

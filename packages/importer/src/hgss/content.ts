@@ -13,10 +13,10 @@
  *
  * What names a species, move, ability or an item both games have names Platinum's record (`platinum:SPECIES_CHIKORITA`),
  * by number: both games number them alike (docs/research/johto-expansion.md §1). Item 424 is HM05 in both, Defog in
- * Platinum and Whirlpool in HeartGold: Platinum's is named until Whirlpool's milestone.
+ * Platinum and Whirlpool in HeartGold: Platinum's keeps the number, and HeartGold's is the item after its last (537).
  */
 import type { EncounterTable, GameTables, Item, Mart, Trainer } from '@opensinnoh/contracts';
-import { asId, type Id, type ScriptIR } from '@opensinnoh/core';
+import { asId, type Id, type RecordPatch, type ScriptIR } from '@opensinnoh/core';
 import { readNarc, type NitroFs } from '@opensinnoh/nds';
 import { hgssCommands } from '@opensinnoh/vm';
 import namesFile from '../../data/hgss-names.json' with { type: 'json' };
@@ -31,6 +31,7 @@ import { importHgssBadges } from './badges.ts';
 import { importHgssTrainerSprites } from './battle-art.ts';
 import { importHgssBattleData } from './battle-data.ts';
 import { eyesMeetByClass, importHgssMarts, PLAYER_SPRITES, SEQ_GS_EYE_J_SHOUNEN, STARTER_BALLS } from './base.ts';
+import { importFloorTraps } from './embedded.ts';
 import { HGSS_PATHS, HGSS_TABLES, HgssRomTables, importHgssField, isJohto, LOCATION_BANK } from './field.ts';
 import { HgssNames, type HgssNamesFile } from './names.ts';
 import { importHgssTexts } from './texts.ts';
@@ -39,6 +40,12 @@ import { importHgssTexts } from './texts.ts';
 export const HGSS_NS = 'hgss';
 /** The first item number HeartGold has and Platinum has not (ITEM_RED_APRICORN). */
 const FIRST_HGSS_ITEM = 468;
+/** ITEM_HM05, Whirlpool here and Defog in Platinum, whose item keeps the shared number. */
+const HM05 = 424;
+/** Where Lance gives it (scr_seq_D35R0103). */
+const LANCE_GIFT = 'scr_seq_D35R0103/off_8f0';
+/** The Lake of Rage's low water (map_matrix.c): on Wednesdays once FLAG_ROCKET_HIDEOUT_CLEARED, VAR_UNK_4037 at 61993. */
+const LOW_WATER = { wednesday: 3, flag: 0xca, var: 0x4037, value: 0xf229 };
 /** The candles Ecruteak Gym places itself (gymmick/ecruteak.c). */
 const ECRUTEAK_CANDLE = 128;
 /** ITEM_RED_APRICORN; the types' sprites in the same order (SPRITE_BONGURI_R + type, SPRITE_BONMI_R + type). */
@@ -54,15 +61,17 @@ const LAST_SPECIES = 493;
 /** The in-game trades and the lent Pokémon (npc_trade.c NPCTrade, 13 of them) and their names' bank (_GetNpcTradeName). */
 const NPC_TRADES = { path: '/a/1/1/2', size: 0x54, names: 200 };
 const APRICORN_SPRITES = ['R', 'Y', 'B', 'G', 'P', 'W', 'BK'];
+/** The Rocket hideout's floor traps (overlay 2 ov02_022460AC). */
+const FLOOR_TRAPS = '/a/1/7/4';
 /** std_whited_out_to_pokecenter (constants/std_script.h): the blackout's recover script at a Pokémon Center. */
 const STD_WHITED_OUT_TO_POKECENTER = 2013;
 /** GetMomSpawnId: spawn 1, the player's house (not a place a Sinnoh trainer blacks out to). */
 const MOM_SPAWN = 1;
 
-/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 to J7): what a slice converts models for. */
-export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F|ROUTE_32|UNION_CAVE|ROUTE_33|AZALEA|SLOWPOKE_WELL|ILEX_FOREST|ROUTE_34|ROUTE_36|ROUTE_37|ROUTE_38|ROUTE_39|OLIVINE|ROUTE_40|ROUTE_41|CIANWOOD|ECRUTEAK|BURNED_TOWER)(_|$)|^MAP_(RUINS_OF_ALPH|ROUTE_35|ROUTE_35_GOLDENROD_GATEHOUSE|BELLCHIME_TOWER|BELL_TOWER_1F|SS_AQUA_OLIVINE_PORT_(INTERIOR|EXTERIOR)|CLIFF_EDGE_GATE)$|^MAP_GOLDENROD(_(GYM|BIKE_SHOP|FLOWER_SHOP|POKECENTER_B?1F|RADIO_TOWER_[12]F|DEPARTMENT_STORE_([1-6]F|BASEMENT|ELEVATOR)|TUNNEL_B?1F|MAGNET_TRAIN_STATION_1F|BILLS_HOUSE|FRIENDSHIP_CHECKER_HOUSE|NORTHEAST_HOUSE|NAME_RATER_HOUSE))?$/;
+/** The zones the `johto` expansion opens (docs/research/johto-expansion.md, J1 to J8): what a slice converts models for. */
+export const OPEN_ZONES = /^MAP_(NEW_BARK|CHERRYGROVE|ROUTE_29|ROUTE_30|ROUTE_46|ROUTE_31|DARK_CAVE_ROUTE_31_SIDE|VIOLET|SPROUT_TOWER_[123]F|ROUTE_32|UNION_CAVE|ROUTE_33|AZALEA|SLOWPOKE_WELL|ILEX_FOREST|ROUTE_34|ROUTE_36|ROUTE_37|ROUTE_38|ROUTE_39|OLIVINE|ROUTE_40|ROUTE_41|CIANWOOD|ECRUTEAK|BURNED_TOWER|ROUTE_42|MOUNT_MORTAR|MAHOGANY|TEAM_ROCKET_HEADQUARTERS|ROUTE_43|LAKE_OF_RAGE|WHIRL_ISLANDS_(1F|B[123]F))(_|$)|^MAP_(RUINS_OF_ALPH|ROUTE_35|ROUTE_35_GOLDENROD_GATEHOUSE|BELLCHIME_TOWER|BELL_TOWER_1F|SS_AQUA_OLIVINE_PORT_(INTERIOR|EXTERIOR)|CLIFF_EDGE_GATE)$|^MAP_GOLDENROD(_(GYM|BIKE_SHOP|FLOWER_SHOP|POKECENTER_B?1F|RADIO_TOWER_[12]F|DEPARTMENT_STORE_([1-6]F|BASEMENT|ELEVATOR)|TUNNEL_B?1F|MAGNET_TRAIN_STATION_1F|BILLS_HOUSE|FRIENDSHIP_CHECKER_HOUSE|NORTHEAST_HOUSE|NAME_RATER_HOUSE))?$/;
 /** Its outdoor zones: the overworld chunks around them show at their edges. */
-const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET', 'MAP_ROUTE_32', 'MAP_RUINS_OF_ALPH', 'MAP_ROUTE_33', 'MAP_AZALEA', 'MAP_ROUTE_34', 'MAP_GOLDENROD', 'MAP_ROUTE_35', 'MAP_ROUTE_36', 'MAP_ROUTE_37', 'MAP_ECRUTEAK', 'MAP_ROUTE_38', 'MAP_ROUTE_39', 'MAP_OLIVINE', 'MAP_ROUTE_40', 'MAP_ROUTE_41', 'MAP_CIANWOOD'];
+const OPEN_OUTDOORS = ['MAP_NEW_BARK', 'MAP_ROUTE_29', 'MAP_CHERRYGROVE', 'MAP_ROUTE_30', 'MAP_ROUTE_31', 'MAP_VIOLET', 'MAP_ROUTE_32', 'MAP_RUINS_OF_ALPH', 'MAP_ROUTE_33', 'MAP_AZALEA', 'MAP_ROUTE_34', 'MAP_GOLDENROD', 'MAP_ROUTE_35', 'MAP_ROUTE_36', 'MAP_ROUTE_37', 'MAP_ECRUTEAK', 'MAP_ROUTE_38', 'MAP_ROUTE_39', 'MAP_OLIVINE', 'MAP_ROUTE_40', 'MAP_ROUTE_41', 'MAP_CIANWOOD', 'MAP_ROUTE_42', 'MAP_MAHOGANY', 'MAP_ROUTE_43', 'MAP_LAKE_OF_RAGE'];
 
 export interface HgssContentOptions {
   /** Convert only the open zones' models (and the overworld around them): what the headless tests need. */
@@ -72,6 +81,7 @@ export interface HgssContentOptions {
 export interface HgssContent {
   registries: Record<string, unknown[]>;
   scripts: ScriptIR;
+  patches: RecordPatch[];
   assets: Map<string, Uint8Array>;
   unknowns: Record<string, string[]>;
 }
@@ -106,7 +116,17 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
   /** An item by number: Platinum's when Platinum has it, else the add-on's own. */
   const itemByNumber = (n: number): Id => (n < FIRST_HGSS_ITEM ? platinum.item(n) : names.item(n));
   const itemOf = mapped(itemNumber, itemByNumber, 'item');
-  const ownItems: Item[] = battle.items.filter((i) => i.sourceIndex! >= FIRST_HGSS_ITEM).map((i) => toPlatinumTypes(i));
+  const hm05 = battle.items.find((i) => i.sourceIndex === HM05)!;
+  const whirlpoolItem = 1 + Math.max(...itemNumber.values());
+  const ownItems: Item[] = [
+    ...battle.items.filter((i) => i.sourceIndex! >= FIRST_HGSS_ITEM).map((i) => toPlatinumTypes(i)),
+    { ...toPlatinumTypes(hm05), sourceIndex: whirlpoolItem, tm: moveOf(hm05.tm!) },
+  ];
+  // Whirlpool's HM is no Platinum item: the species that learn it from it are HeartGold's.
+  const patches: RecordPatch[] = battle.species.flatMap((s) => {
+    if (s.forms?.some((f) => f.tms.includes(hm05.id))) throw new Error(`${s.id}: a form learns Whirlpool`);
+    return s.tms.includes(hm05.id) ? [{ registry: 'species', id: speciesOf(s.id), operations: [{ op: 'add', path: '/tms/-', value: hm05.id }] }] : [];
+  });
   const ownItemIds = new Set(ownItems.map((i) => i.id));
   const trainersRaw: Trainer[] = battle.trainers.map((t) => ({
     ...t,
@@ -185,6 +205,11 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
     onProgress,
     assets,
   });
+  // Lance's thanks for the hideout give Whirlpool by HeartGold's number.
+  const gift = field.scripts.labels[asId(`${ns}:${LANCE_GIFT}`)]!.flatMap((c) => c.args.filter((a) => a.kind === 'int' && a.value === HM05));
+  if (gift.length !== 1) throw new Error(`${LANCE_GIFT} gives Whirlpool ${gift.length} times`);
+  Object.assign(gift[0]!, { value: whirlpoolItem });
+  const traps = importFloorTraps(readNarc(fs.file(FLOOR_TRAPS)), ns, assets, (w) => unknown('asset', w));
   // The blackout's recover script is a global script, named once the scripts are decoded.
   const blackOutLabel = field.globalLabel(STD_WHITED_OUT_TO_POKECENTER, 'the blackout at a Pokémon Center');
   for (const z of field.zones) {
@@ -234,6 +259,14 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
     headbuttTutor: [...speciesNumber.values()]
       .filter((n) => n >= 1 && n <= LAST_SPECIES && (learnsets[(n - 1) * 8 + (TUTOR_HEADBUTT >> 3)]! >> (TUTOR_HEADBUTT & 7)) & 1)
       .map((n) => platinum.species(n)),
+    lowWater: {
+      zones: (['MAP_LAKE_OF_RAGE', 'MAP_ROUTE_43'] as const).map((z) => names.zone(names.file.zones.indexOf(z))),
+      day: LOW_WATER.wednesday,
+      flag: field.needFlag(LOW_WATER.flag),
+      var: names.var(LOW_WATER.var),
+      value: LOW_WATER.value,
+      clear: names.weather(0),
+    },
     npcTrades: readNpcTrades({ fs, item: itemByNumber, species: (n) => platinum.species(n), tradeName: (n) => bankText(NPC_TRADES.names, n) }, NPC_TRADES.path, NPC_TRADES.size),
   };
 
@@ -248,8 +281,9 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
       tileBehaviors: field.tileBehaviors,
       props: field.props,
       cameras: field.cameras,
-      models: [...field.landModels, ...field.buildModels],
-      textureAnimations: field.textureAnimations,
+      fieldEffects: traps.fieldEffects,
+      models: [...field.landModels, ...field.buildModels, ...field.objectModels, ...traps.models],
+      textureAnimations: [...field.textureAnimations, ...traps.textureAnimations],
       sprites: field.sprites,
       texts,
       textBanks,
@@ -269,6 +303,7 @@ export async function importHgssContent(fs: NitroFs, onProgress: ImportProgress,
       gameTables: [tables],
     },
     scripts: field.scripts,
+    patches,
     assets,
     unknowns,
   };

@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createPokemon, expGain, expShares, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type Battle, type BattleChoice, type BattleDeps, type BattleKind, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
+import { dexOf, type AppRequest, type Battle, type BattleChoice, type BattleDeps, type BattleKind, type BattleSetup, type BattleView, type InputFrame } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { PRNG } from '@pkmn/sim';
 import { createBattle, moneyPenalty, prizeMoney, simData } from '../index.ts';
@@ -28,13 +28,17 @@ function battle(kind: BattleKind, party: Pokemon[], seed: number, extra: Partial
 }
 
 /** Fights with `slot` until the end; every finished message and the views along the way. */
-function play(b: Battle, slot = 0, max = 30000): { messages: string[]; views: BattleView[] } {
+function play(b: Battle, slot = 0, max = 30000, app: (request: AppRequest) => void = () => {}): { messages: string[]; views: BattleView[] } {
   const messages: string[] = [];
   const views: BattleView[] = [];
   let last = '';
   for (let i = 0; i < max && !b.done(); i++) {
     const v = b.view();
-    if (v.prompt?.kind === 'command') b.choose({ kind: 'move', slot });
+    const request = b.app();
+    if (request) app(request);
+    else if (!b.prompting()) {
+      // Nothing to answer.
+    } else if (v.prompt?.kind === 'command') b.choose({ kind: 'move', slot });
     else if (v.prompt?.kind === 'learn') b.choose({ kind: 'keep' });
     else if (v.prompt?.kind === 'learn-ask') b.choose({ kind: 'answer', yes: v.prompt.ask === 'give-up' });
     b.step(idle(b));
@@ -170,9 +174,20 @@ describe('trainer battles (fixture pack)', () => {
 describe('the catching tutorial (fixture pack)', () => {
   it('the counterpart fights once, then throws a ball that always catches; the player’s party is untouched', () => {
     const own = mon('SPECIES_DRIPLING', 5);
-    const b = battle('tutorial', [own], 4, { wild: [{ species: f('SPECIES_SKYLET'), level: 2 }], counterpart: { name: 'Dee', gender: 'female', species: f('SPECIES_EMBERKIT') } });
-    const { messages, views } = play(b);
-    expect(views.some((v) => v.prompt)).toBe(false);
+    const bag = { medicine: [{ item: f('ITEM_TONIC'), count: 1 }] };
+    const b = battle('tutorial', [own], 4, { wild: [{ species: f('SPECIES_SKYLET'), level: 2 }], counterpart: { name: 'Dee', gender: 'female', species: f('SPECIES_EMBERKIT') } }, 3000, structuredClone(bag));
+    // It needs no answer: its hand presses FIGHT, the move and BAG, a second and more each (battle/indicator.c).
+    const asked: string[] = [];
+    const { messages, views } = play(b, 0, 30000, (r) => {
+      asked.push(r.app);
+      expect(r).toMatchObject({ app: 'bag-select', lesson: true, bag: { balls: [{ item: f('ITEM_CAPTURE_ORB'), count: 20 }] } });
+      b.appDone({ app: 'bag-select', item: f('ITEM_CAPTURE_ORB'), target: null });
+    });
+    expect(asked).toEqual(['bag-select']);
+    const hands = views.flatMap((v) => (v.hand ? [{ on: v.hand.on, prompt: v.prompt!.kind, age: v.tick - v.hand.from }] : []));
+    for (const [on, prompt] of [['fight', 'command'], ['move', 'fight'], ['bag', 'command']]) {
+      expect(hands.filter((h) => h.on === on)).toEqual(Array.from({ length: 40 }, (_, i) => ({ on, prompt, age: i + 1 })));
+    }
     expect(messages).toContain('Your turn, Emberkit!');
     expect(messages).toContain('Emberkit tries\nBop!');
     expect(messages.slice(-3)).toEqual(['It is tired now.\nOrb time!', 'Dee tossed\na Capture Orb!', 'Got it!\nSkylet is yours!']);
@@ -187,7 +202,17 @@ describe('the catching tutorial (fixture pack)', () => {
     const r = b.done()!;
     expect(r.outcome).toBe('caught');
     expect(r.party).toEqual([own]);
+    expect(r.bag).toEqual(bag);
     expect(r.money).toBe(3000);
+  });
+
+  it('takes no press and no choice of the player', () => {
+    const b = battle('tutorial', [mon('SPECIES_DRIPLING', 5)], 4, { wild: [{ species: f('SPECIES_SKYLET'), level: 2 }], counterpart: { name: 'Dee', gender: 'female', species: f('SPECIES_EMBERKIT') } });
+    while (!b.view().prompt) b.step(idle(b));
+    b.step({ held: ['down'], pressed: ['down'], touch: null });
+    b.step({ held: ['a'], pressed: ['a'], touch: null });
+    expect(b.view().prompt).toMatchObject({ kind: 'command', cursor: 0 });
+    expect(() => b.choose({ kind: 'move', slot: 0 })).toThrow('not the player');
   });
 });
 

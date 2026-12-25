@@ -26,9 +26,10 @@ export * from './journal.ts';
 export * from './tv.ts';
 export * from './script-games.ts';
 export * from './level-rules.ts';
+export * from './pointing-hand.ts';
 
 export * from './anim-script.ts';
 export * from './easy-chat.ts';
 
-export const CONTRACTS_VERSION = '0.83.0';
+export const CONTRACTS_VERSION = '0.87.0';
 

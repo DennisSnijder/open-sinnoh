@@ -16,6 +16,8 @@ const SURFABLE = new Set([
   'UNUSED_x11',
   'UNUSED_x12',
   'WATERFALL',
+  // HeartGold's: its tiles are blocked, so only the field move crosses it.
+  'WHIRLPOOL',
   'UNUSED_x14',
   'WATER_SEA',
   'UNUSED_x19',

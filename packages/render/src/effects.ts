@@ -76,6 +76,8 @@ interface Instance {
   pattern?: { frames: { texture: THREE.Texture; ticks: number }[]; total: number; materials: THREE.MeshBasicMaterial[] };
   /** Model: its glTF joint clip (the destroy-obstacle animations), posed at the effect's tick. */
   joint?: { mixer: THREE.AnimationMixer; action: THREE.AnimationAction; ticks: number };
+  /** Model: its materials whose polygon alpha goes by frame (`Model.animations` `alpha`: a floor trap's smoke). */
+  fades: { alpha: number[]; materials: THREE.MeshBasicMaterial[] }[];
   lift: number;
 }
 
@@ -168,7 +170,7 @@ export class FieldEffects {
     const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true }));
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);
-    return { effect, object, sprite: { record, texture, anchorZ }, materials: [], lift: 0 };
+    return { effect, object, sprite: { record, texture, anchorZ }, materials: [], fades: [], lift: 0 };
   }
 
   private async modelInstance(effect: FieldEffect, modelId: Id): Promise<Instance> {
@@ -186,7 +188,7 @@ export class FieldEffects {
       mesh.material = m;
       materials.push(m);
     });
-    const inst: Instance = { effect, object, materials, lift };
+    const inst: Instance = { effect, object, materials, fades: [], lift };
     const anim = Object.values(effect.animations ?? {})[0];
     // A clip names a texture animation, or a glTF joint clip; a joint clip plays the model's own pattern
     // (`Model.animations`) on the same tick (Rock Smash's dust).
@@ -194,6 +196,13 @@ export class FieldEffects {
     const model = this.reg.models.get(modelId);
     if (!model) throw new Error(`render: missing models ${modelId}`);
     const { scene, animations } = await this.assets.model(model.gltf);
+    for (const id of model.animations ?? []) {
+      const a = this.reg.textureAnimations.get(id);
+      if (a?.kind !== 'alpha') continue;
+      const faded = materials.filter((m) => m.name === a.material || m.name === `${a.material}:translucent`);
+      for (const m of faded) m.transparent = true;
+      inst.fades.push({ alpha: a.alpha, materials: faded });
+    }
     if (anim && !textureAnim) {
       const clip = animations.find((c) => c.name === anim.clip);
       if (clip) {
@@ -265,6 +274,7 @@ export class FieldEffects {
       inst.joint.action.time = Math.min(e.tick, inst.joint.ticks - 1) / FRAME_RATE;
       inst.joint.mixer.update(0);
     }
+    for (const f of inst.fades) for (const m of f.materials) m.opacity = f.alpha[Math.min(e.tick, f.alpha.length - 1)]! / 31;
     if (inst.pattern) {
       let t = Math.min(e.tick, inst.pattern.total - 1);
       const frame = inst.pattern.frames.find((f) => (t -= f.ticks) < 0) ?? inst.pattern.frames[inst.pattern.frames.length - 1]!;

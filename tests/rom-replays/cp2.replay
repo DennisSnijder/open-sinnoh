@@ -208,7 +208,7 @@ until position 184 827
 until position 180 827
 +0 release left
 +0 release b
-advance text 3300
+advance text 4000
 # end of CP2
 +0 assert position platinum:MAP_HEADER_ROUTE_202 178 827
 +0 assert var platinum:VAR_ROUTE_202_STATE 1

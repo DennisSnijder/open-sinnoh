@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, uiScales, type Insets, type Rect } from './layout.ts';
+import { computeLayout, CONTROL_SPACE, controlMetrics, controlsStrip, HUD_BAND, uiScales, watchCorner, type Insets, type Rect } from './layout.ts';
 import { DEFAULT_PHONE, dpadDirection, parsePhone, type Direction } from './phone.ts';
 
 describe('phone settings (device data, validated)', () => {
@@ -91,6 +91,45 @@ describe('controls on a tablet', () => {
   it('phones keep their sizes and their room for the game', () => {
     for (const [w, h] of [[375, 667], [390, 844], [430, 932]] as const) expect(at(w, h).main.height).toBe(h - 212);
     for (const [w, h] of [[844, 390], [932, 430]] as const) expect(at(w, h).room).toMatchObject({ left: 160, right: 160 });
+  });
+});
+
+describe('a phone held sideways', () => {
+  const NONE: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  const notched = (side: number): Insets => ({ top: 0, right: side, bottom: 21, left: side });
+  const at = (w: number, h: number, dpr: number, insets = NONE, controlScale = 1) => computeLayout(w, h, { controls: true, dpr, insets, controlScale });
+
+  it('its control columns give way where the DS screens between them grow a step for it, never under a finger', () => {
+    for (const [w, h, dpr, insets, before, unit] of [
+      [667, 375, 2, NONE, 1, 1.5],
+      [812, 375, 3, notched(44), 4 / 3, 5 / 3],
+      [932, 430, 3, notched(59), 5 / 3, 2],
+    ] as const) {
+      const l = at(w, h, dpr, insets);
+      const column = insets.left + 160;
+      expect(uiScales(w - 2 * column, h - insets.bottom, dpr, false).unit, `${w}×${h}`).toBeCloseTo(before);
+      expect(l.ui.unit, `${w}×${h}`).toBeCloseTo(unit);
+      expect(Math.min(l.controls!.metrics.key, l.controls!.metrics.face)).toBeGreaterThanOrEqual(44);
+      expect(l.controls!.dpad.x + l.controls!.dpad.width).toBeLessThanOrEqual(l.room.left);
+    }
+    // Nothing to win: size M as it is. L is the player's choice and is kept.
+    expect(at(844, 390, 3).controls!.metrics).toEqual(controlMetrics(1));
+    expect(at(667, 375, 2, NONE, 1.25).controls!.metrics).toEqual(controlMetrics(1.25));
+  });
+
+  it('the open Pokétch stands in the top right corner, over X by no more than its frame, or keeps its place', () => {
+    for (const [w, h, dpr, insets] of [[667, 375, 2, NONE], [844, 390, 3, NONE], [844, 390, 3, notched(47)], [812, 375, 3, notched(44)]] as const) {
+      const l = at(w, h, dpr, insets);
+      const { top, right } = watchCorner(l, 192)!;
+      expect(right).toBeGreaterThanOrEqual(Math.max(8, insets.right));
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top + 192 - l.controls!.buttons.y).toBeLessThanOrEqual(192 * 0.15);
+      // Right of the player, who stands at the centre.
+      expect(w - right - 256).toBeGreaterThan(w / 2 + 24);
+    }
+    expect(watchCorner(at(844, 390, 3, notched(47), 1.25), 192)).toBeNull();
+    expect(watchCorner(at(390, 844, 3), 192)).toBeNull();
+    expect(watchCorner(computeLayout(1280, 720, { controls: false }), 384)).toBeNull();
   });
 });
 

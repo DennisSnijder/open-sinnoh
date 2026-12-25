@@ -80,6 +80,8 @@ const STRENGTH_PUSHER_TICKS = WALK_NORMAL_TICKS;
 const MUD_WIGGLES = 5;
 /** The Strength boulder's object graphics id (ov5_021DFF1C). */
 const BOULDER_GFX = 0x54;
+/** HeartGold's SPRITE_ICE. */
+const ICE_BLOCK_GFX = 406;
 
 /** Fixed flags by number (decomp FLAG_STRENGTH_ACTIVE 2402; generated/vars_flags.txt). */
 export const FLAG_STRENGTH_ACTIVE = 2402;
@@ -93,8 +95,10 @@ type Task =
   | { kind: 'surf'; dir: Facing; phase: 'cut-in' | 'jump' }
   | { kind: 'dismount'; dir: Facing; phase: 'start' | 'jump' }
   | { kind: 'waterfall'; dir: 'up' | 'down'; phase: 'cut-in' | 'move'; t: number; from: Vec3; to: Vec3; tx: number; tz: number }
+  | { kind: 'whirlpool'; dir: Facing; phase: 'cut-in' | 'swim' }
   | { kind: 'rockClimb'; dir: Facing; phase: 'cut-in' | 'hop-on' | 'move' | 'hop-off' }
   | { kind: 'strength'; dir: Facing; boulder: Actor; phase: 'wait' | 'push'; fall?: Generator<void, void, void> }
+  | { kind: 'iceBlock'; dir: Facing; block: Actor }
   | { kind: 'mud'; count: number; phase: 'start' | 'ready' | 'input' }
   | { kind: 'slide'; dir: Facing; phase: 'walk' | 'spin'; t: number }
   /** JumpOnFloatingPlatform (overlay 9): a Distortion World jump point's jump to a support or the land. */
@@ -496,6 +500,7 @@ export class Avatar {
     const blocked = this.collision(dir) !== C.NONE;
     this.forced = true;
     if (blocked) {
+      if (this.pushIceBlock(dir)) return true;
       this.clearForced();
       if (change !== 'up') {
         this.ignoreTile = true;
@@ -513,6 +518,46 @@ export class Avatar {
     this.forcedStep(dir, this.speed === 0 ? WALK_FAST : this.speed === 1 ? WALK_SLIGHTLY_FASTER : WALK_FASTER);
     this.moving = true;
     return true;
+  }
+
+  /**
+   * HeartGold's ice blocks (its sub_0206D494; Mahogany's Gym, the Ice Path): a player who slides into one stays, and
+   * the block slides on over the ice. Against an object it freezes fast, facing up, and a second block with it.
+   */
+  private pushIceBlock(dir: Facing): boolean {
+    const [dx, dz] = DELTA[dir];
+    const block = this.h.occupant(this.p.x + dx, this.p.z + dz, this.p);
+    if (!block || !this.isIceBlock(block) || block.facing !== 'down') return false;
+    this.ignoreTile = true;
+    this.moving = false;
+    this.h.sound.playNative(2309, 'hgss'); // SEQ_SE_GS_HYOUKAI_HIT
+    this.h.sound.playNative(2310, 'hgss'); // SEQ_SE_GS_HYOUKAI_SUBERU
+    this.task = { kind: 'iceBlock', dir, block };
+    return true;
+  }
+
+  private isIceBlock(a: Actor): boolean {
+    return a.sprite !== null && hasNumber(this.h.reg.sprites.get(a.sprite), ICE_BLOCK_GFX, 'hgss');
+  }
+
+  /** The block's next tile, until something is in its way. */
+  private slideIceBlock(dir: Facing, block: Actor): boolean {
+    if (block.motion) return true;
+    const [dx, dz] = DELTA[dir];
+    const [x, z] = [block.x + dx, block.z + dz];
+    const hit = this.h.occupant(x, z, block);
+    if (!hit && isIce(this.h.behaviour(x, z)) && !(this.h.objectCollision(block, dir) & 2)) {
+      walk(block, dir, WALK_NORMAL_TICKS, 'walk', 'auto');
+      block.facing = 'down';
+      return true;
+    }
+    this.h.sound.stopNative(2310, 'hgss');
+    if (hit) {
+      this.h.sound.playNative(2311, 'hgss'); // SEQ_SE_GS_HYOUKAI_KETUGOU
+      block.facing = 'up';
+      if (this.isIceBlock(hit)) hit.facing = 'up';
+    }
+    return false;
   }
 
   /** The ice's slow step back down the slope (MOVEMENT_ACTION_WALK_SLOW, the facing locked, the tile ignored). */
@@ -825,6 +870,12 @@ export class Avatar {
   surf(slot: number): void {
     this.slot(slot);
     if (this.task) throw new Error(`world: surf during ${this.task.kind}`);
+    // The theme fades in from the cut-in on; the Distortion World keeps its own music.
+    if (!this.h.distortion()) {
+      const { audio } = this.h.sound;
+      audio.setSpecialBgm(null);
+      audio.fadeToBgm(audio.rideBgm('surf', this.h.state.player.zone));
+    }
     this.h.cutIn(slot);
     this.task = { kind: 'surf', dir: this.p.facing, phase: 'cut-in' };
   }
@@ -846,7 +897,15 @@ export class Avatar {
     this.task = { kind: 'rockClimb', dir: this.p.facing, phase: 'cut-in' };
   }
 
-  taskDone(kind: 'surf' | 'waterfall' | 'rockClimb'): boolean {
+  /** FieldHost.whirlpool (HeartGold's overlay 1 CallFieldTask_Whirlpool). */
+  whirlpool(slot: number): void {
+    this.slot(slot);
+    if (this.task) throw new Error(`world: whirlpool during ${this.task.kind}`);
+    this.h.cutIn(slot);
+    this.task = { kind: 'whirlpool', dir: this.p.facing, phase: 'cut-in' };
+  }
+
+  taskDone(kind: 'surf' | 'waterfall' | 'whirlpool' | 'rockClimb'): boolean {
     return this.task?.kind !== kind;
   }
 
@@ -926,6 +985,7 @@ export class Avatar {
         this.h.state.playerState = 'walk';
         this.speed = 0;
         this.task = null;
+        this.h.sound.audio.fadeToBgm(this.h.sound.audio.fieldBgm(this.h.state.player.zone));
         return;
       case 'waterfall': {
         if (t.phase === 'cut-in') {
@@ -959,6 +1019,18 @@ export class Avatar {
         this.task = null;
         return;
       }
+      case 'whirlpool':
+        if (t.phase === 'cut-in') {
+          if (!this.h.cutInDone()) return;
+          this.h.sound.play(1613);
+          t.phase = 'swim';
+        } else if (p.motion) return;
+        else if (this.h.behaviour(p.x, p.z) !== 'WHIRLPOOL') {
+          this.task = null;
+          return;
+        }
+        this.step(t.dir, WALK_SLOWER, 'walk', 'auto');
+        return;
       case 'rockClimb':
         return this.stepRockClimb(t);
       case 'strength':
@@ -978,6 +1050,11 @@ export class Avatar {
         // The boulder stops on a fall location: it falls (DistWorldFallingBoulder_New / _Tick) before the task ends.
         t.fall = this.h.distortion()?.boulderFall(t.boulder, t.dir) ?? undefined;
         if (!t.fall) this.task = null;
+        return;
+      case 'iceBlock':
+        if (this.slideIceBlock(t.dir, t.block)) return;
+        this.clearForced();
+        this.task = null;
         return;
       case 'mud': {
         if (t.phase === 'start') {

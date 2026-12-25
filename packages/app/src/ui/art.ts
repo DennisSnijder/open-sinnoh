@@ -41,7 +41,8 @@ export function runOn({ top, bottom, left, right }: EdgeColors, y: number, heigh
     stops.push(`${bottom} ${y + height}px 100%`);
     return `linear-gradient(${stops.join(', ')})`;
   };
-  return `${bands(left)} left / 50% 100% no-repeat, ${bands(right)} right / 50% 100% no-repeat`;
+  // The right half runs a pixel under the left one: at an odd width two halves of 50 % leave a gap.
+  return `${bands(left)} left / 50% 100% no-repeat, ${bands(right)} right / calc(50% + 1px) 100% no-repeat`;
 }
 
 /** POKEICON_ANIM_* (pokemon_icon.h): the icon animation by HP (decomp CalcMemberIconAnim). */

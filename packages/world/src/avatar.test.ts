@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { RECORD_STEPS, type Button } from '@opensinnoh/core';
 import type { Facing, GameState } from '@opensinnoh/contracts';
-import { f, mon, newState, pos, setup, type Harness } from './testing.ts';
+import { f, mon, newState, pos, registries, setup, type Harness } from './testing.ts';
 import { HM_CUT_IN_TICKS } from './avatar.ts';
 
 const SURFER = mon('SPECIES_DRIPLING', 20, ['MOVE_SURF', 'MOVE_WATERFALL', 'MOVE_ROCK_CLIMB']);
@@ -67,6 +67,28 @@ describe('surfing (FieldTask_StartUseSurf, PlayerAvatar_SetMovement_Normal)', ()
     expect(g.world.view().effects).toEqual([]);
   });
 
+  it("Surf's theme fades in from the cut-in's start; ashore the zone's music fades back", () => {
+    const theme = f('SEQ_SURF');
+    const sequences = new Map(registries.sequences);
+    sequences.set(theme, { ...sequences.get(f('SEQ_ROUTE'))!, id: theme, sourceIndex: 1151 });
+    const s = newState('TERRAIN', 10, 5, 'left');
+    s.party = [SURFER];
+    const g = setup(s, { regs: { ...registries, sequences } });
+    const zone = g.audio.fieldBgm(f('TERRAIN'));
+    g.audio.playForZone(f('TERRAIN'));
+    g.audio.setSpecialBgm(f('SEQ_ROUTE')); // the bike's: Surf clears it
+    g.world.surf(0);
+    expect(g.audio.fadeActive()).toBe(true);
+    g.hold([], 60);
+    expect(g.audio.currentBgm()).toBe(theme);
+    until(g, () => g.world.surfDone());
+    until(g, () => g.state.playerState === 'walk', 60, ['right']);
+    expect(g.audio.fadeActive()).toBe(true);
+    g.hold([], 60);
+    expect(g.audio.currentBgm()).toBe(zone);
+    expect(g.audio.effectiveBgm(f('TERRAIN'))).toBe(zone);
+  });
+
   it('a surfing save restores the blob and the surf movement', () => {
     const g = terrain(6, 5, 'left', (s) => (s.playerState = 'surf'));
     expect(effects(g)).toEqual([{ effect: f('FLDEFF_SURF_MOUNT'), anim: 'mount' }]);
@@ -95,6 +117,26 @@ describe('surfing (FieldTask_StartUseSurf, PlayerAvatar_SetMovement_Normal)', ()
     for (let i = 0; i < 40; i++) g.hold([i % 8 < 4 ? 'left' : 'right'], 4);
     expect(g.battles.length).toBeGreaterThan(0);
     for (const b of g.battles) expect([f('SPECIES_DRIPLING'), f('SPECIES_SKYLET')]).toContain(b.wild[0]!.species);
+  });
+});
+
+describe("HeartGold's Whirlpool", () => {
+  it('its tiles are blocked water; the field move swims across them to the far side after the cut-in', () => {
+    const regs = { ...structuredClone(registries), tileBehaviors: new Map(registries.tileBehaviors) };
+    regs.tileBehaviors.set(f('WHIRLPOOL'), { id: f('WHIRLPOOL'), sourceIndex: 0xf8, name: 'WHIRLPOOL' });
+    const chunk = regs.chunks.get(regs.matrices.get(regs.zones.get(f('TERRAIN'))!.matrix)!.chunks[0]!)!;
+    for (const x of [6, 7]) chunk.tiles[x + 5 * 32] = 0x80f8;
+    const s = newState('TERRAIN', 8, 5, 'left');
+    s.party = [SURFER];
+    s.playerState = 'surf';
+    const g = setup(s, { regs });
+    g.hold(['left'], 16);
+    expect(pos(g.state)).toEqual([f('TERRAIN'), 8, 5, 'left']);
+    g.tick();
+    g.world.whirlpool(0);
+    until(g, () => g.world.whirlpoolDone());
+    expect(pos(g.state)).toEqual([f('TERRAIN'), 5, 5, 'left']);
+    expect(g.state.playerState).toBe('surf');
   });
 });
 

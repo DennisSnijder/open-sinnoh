@@ -16,7 +16,7 @@
 import type { Area, BgEvent, Camera, Chunk, CoordEvent, Flag, Light, Matrix, Model, Movement, ObjectEvent, Prop, Sprite, TextureAnimation, TileBehavior, Var, WarpEvent, Weather, Zone } from '@opensinnoh/contracts';
 import { asId, type Id, type ScriptIR } from '@opensinnoh/core';
 import { readTex0, type Tex0 } from '@opensinnoh/g3d';
-import { NitroFs, readNarc, sha1Hex } from '@opensinnoh/nds';
+import { NitroFs, Reader, readNarc, sha1Hex } from '@opensinnoh/nds';
 import { decodeInitScripts, decodeScripts, hgssCommands, resolveScriptId } from '@opensinnoh/vm';
 import { importBuildAssets, importLandAssets, readMatShp, writeSetIndexes, type BuildArchive } from '../assets/index.ts';
 import { lightRecord } from '../formats/area-light.ts';
@@ -24,6 +24,8 @@ import { readZoneEvents } from '../formats/events.ts';
 import { readMapMatrix } from '../formats/map.ts';
 import type { ImportProgress } from '../platinum.ts';
 import { readBillboardInfos, readHgssAreaData, readHgssCameras, readHgssLandData, readHgssZoneHeaders, readObjectResources, readSequenceMembers, type HgssAreaData, type HgssZoneHeader } from './formats.ts';
+import { editedMatrices, type MatrixEdit } from '../matrix-variants.ts';
+import { embeddedModel } from './embedded.ts';
 import type { HgssNames } from './names.ts';
 import { importHgssSprites } from './sprites.ts';
 
@@ -36,6 +38,8 @@ export const HGSS_TABLES = {
   /** FieldCamera_Create's camera table (overlay 1 ov01_02206478): 17 × 36 bytes. */
   cameras: { where: 1, ram: 0x02206478, count: 17, size: 36, sha1: '62d7897356f71a9c1a406e8bb0e4f8dcb0f9d086' },
   /** The object resource table (overlay 1 ov01_022074A8): {sprite, mmodel, billboard info} until sprite 0xFFFF. */
+  /** The objects drawn as models (overlay 1 ov01_02208E30): {sprite, member of `HGSS_PATHS.objectModels`} × 12. */
+  objectModels: { where: 1, ram: 0x02208e30, count: 12, size: 8, sha1: '28b6cf60708f8521b392dd9394f22da535ad6bf4' },
   objectResources: { where: 1, ram: 0x022074a8, count: 902, size: 6, sha1: '0ce60ec67bd15fded4eb47514b91b203a20b3154' },
   /** The billboard infos (overlay 1 ov01_02207318): {model, sequence, animation table} × 24. */
   billboardInfos: { where: 1, ram: 0x02207318, count: 24, size: 8, sha1: 'e2f96cf8d756502fcb87d4527a8d2fc68eab6ba6' },
@@ -75,6 +79,7 @@ export const HGSS_PATHS = {
   land: '/a/0/6/5',
   anime: '/a/1/0/6',
   mmodel: '/a/0/8/1',
+  objectModels: '/a/1/0/3',
   text: '/a/0/2/7',
   font: '/a/0/1/6',
   scripts: '/a/0/1/2',
@@ -90,13 +95,20 @@ const BUILD = {
 
 /** Land models whose header vertex count differs from their decoded shapes (measured; every shape is drawn, no warning). */
 const STALE_VERTEX_COUNTS = new Set([468, 473, 475, 476]);
-/** Goldenrod's Name Rater's house and Route 34's Day Care have a bicycle's material (bike_02_2) that their map texture sets lack. */
-const UNBOUND_TEXTURES = new Set([280, 372]);
+/** Materials their map texture sets lack: a bicycle's (bike_02_2) in Goldenrod's Name Rater's house and Route 34's Day Care, a road's (droad01) in Whirl Islands B3F. */
+const UNBOUND_TEXTURES = new Set([280, 372, 566]);
 /** Room build models whose display lists use skinning (SBC 0x09), which the model codec does not read: not converted, their placements dropped (measured: the only two). */
 const UNSUPPORTED_ROOM_MODELS = new Set([146, 147]);
 const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || !UNSUPPORTED_ROOM_MODELS.has(i);
 /** The PCs (ScrCmd_500's ov02_0224BF58 looks for room build models 0x21 and 0x8A around the player): their on and off clips. */
 const PC_MODELS: ReadonlySet<number> = new Set([0x21, 0x8a]);
+/** The overworld's edited cells (map_matrix.c): the var that holds `value` while they are, and their land. */
+const OVERWORLD_EDITS = [
+  { var: 0x4036, value: 0x6208, cells: [{ x: 16, z: 5, land: 86 }] },
+  { var: 0x4037, value: 0xf229, cells: [95, 96, 97, 98, 99, 100].map((land, i) => ({ x: 15 + (i % 3), z: 1 + Math.floor(i / 3), land })) },
+];
+/** The Rocket hideout's machines (ScrCmd_710): the second of their two texture animations is where they stop. */
+const STOPPING_MODELS: ReadonlySet<number> = new Set([149, 152, 153]);
 /** Azalea Gym's ropes, levers and Spinarak (azalea.c) and Cianwood Gym's winch (cianwood.c): the gym plays their animations. */
 const GYM_MODELS: ReadonlySet<number> = new Set([115, 116, 117, 118, 122, 175]);
 /** Cianwood Gym's waterfall takes the drying waterfall's animations when the winch turns (CianwoodGymmick_RebindAnimationObjectsAndGetCount). */
@@ -191,6 +203,7 @@ export interface HgssField {
   cameras: Camera[];
   landModels: Model[];
   buildModels: Model[];
+  objectModels: Model[];
   textureAnimations: TextureAnimation[];
   sprites: Sprite[];
   flags: Flag[];
@@ -265,9 +278,16 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
   const spriteIds = new Set(resources.filter((r) => r.mmodel < FOLLOWER_MMODELS).map((r) => r.sprite));
   for (const ev of events) for (const o of ev.objects) if (o.gfx < SPRITE_VAR_0 || o.gfx >= SPRITE_VAR_0 + 16) spriteIds.add(o.gfx);
   const mm = readNarc(fs.file(HGSS_PATHS.mmodel));
+  const objectModelRows = new Reader(await table('objectModels'));
+  const objectModelFiles = readNarc(fs.file(HGSS_PATHS.objectModels));
+  const objectModels = Array.from({ length: HGSS_TABLES.objectModels.count }, (_, i) => {
+    const [sprite, member] = [objectModelRows.u32(i * 8), objectModelRows.u32(i * 8 + 4)];
+    const model = embeddedModel(must(objectModelFiles[member], `object model ${member}`), `object model ${member}`, asId(`${ns}:MODEL_OBJECT_${member}`), `object/${member}`, [], assets, (w) => unknown('asset', `object model ${member}: ${w}`));
+    return { sprite, model };
+  });
   const spriteImport = importHgssSprites(
     mm,
-    { resources, billboards: readBillboardInfos(await table('billboardInfos')), sequences: readSequenceMembers(await table('sequenceMembers')), overlay: { code: rom.ov1Code, ram: rom.ov1.ramAddress } },
+    { resources, billboards: readBillboardInfos(await table('billboardInfos')), sequences: readSequenceMembers(await table('sequenceMembers')), overlay: { code: rom.ov1Code, ram: rom.ov1.ramAddress }, models: new Map(objectModels.map((o) => [o.sprite, o.model.id])) },
     spriteIds,
     ns,
     (s) => names.sprite(s),
@@ -456,11 +476,19 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
       },
     ];
   });
+  // map_matrix.c's edits of the overworld (matrix 0) on a map load, each by its var (ScrCmd_530): Mahogany without its
+  // antenna tree, and the Lake of Rage at low water.
+  const [tree, lake] = OVERWORLD_EDITS.map((e): MatrixEdit => ({ ...e, var: needVar(e.var), whenFound: true })) as [MatrixEdit, MatrixEdit];
+  const overworld = matrices.find((m) => m.sourceIndex === 0);
+  if (!overworld) throw new HgssFieldError('no overworld matrix');
+  matrices.push(...editedMatrices(overworld, (c) => names.numbered('chunk', c), [['no-antenna-low-water', [tree, lake]], ['low-water', [lake]], ['no-antenna', [tree]]]));
   /** The chunks a map draws: its matrix cells, only those of its own zone where the matrix names zones per cell. */
   const chunksOfZone = (zi: number): number[] => {
     const mx = rawMatrices[headers[zi]!.matrix];
     if (!mx) throw new HgssFieldError(`${names.zone(zi)}: matrix ${headers[zi]!.matrix} outside the matrices`);
-    return mx.chunks.flatMap((c, k) => (c === null || (mx.zones && mx.zones[k] !== zi) ? [] : [c]));
+    const drawn = mx.chunks.flatMap((c, k) => (c === null || (mx.zones && mx.zones[k] !== zi) ? [] : [c]));
+    const edited = headers[zi]!.matrix === 0 ? OVERWORLD_EDITS.flatMap((e) => e.cells.flatMap((c) => (mx.zones![c.x + c.z * mx.width] === zi ? [c.land] : []))) : [];
+    return [...drawn, ...edited];
   };
   const chunkKind = new Map<number, 'outdoor' | 'room'>();
   headers.forEach((h, zi) => {
@@ -480,7 +508,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
   const archiveOf = (kind: 'outdoor' | 'room'): BuildArchive => {
     const animeList = readNarc(fs.file(BUILD[kind].list));
     const doors = new Set(animeList.flatMap((l, i) => (l.length >= 8 && l[4] !== 0 ? [i] : [])));
-    return { kind, listIdsAt: 8, doors, ...(kind === 'room' ? { pcs: PC_MODELS, posed: GYM_MODELS, borrowed: BORROWED_ANIMATIONS } : {}), files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
+    return { kind, listIdsAt: 8, doors, ...(kind === 'room' ? { pcs: PC_MODELS, posed: GYM_MODELS, borrowed: BORROWED_ANIMATIONS, stopping: STOPPING_MODELS } : {}), files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
   };
   const archives = { outdoor: archiveOf('outdoor'), room: archiveOf('room') };
   const propId = (kind: 'outdoor' | 'room', i: number) => asId(`${ns}:prop/${kind}/${i}`);
@@ -658,6 +686,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
     cameras,
     landModels: land.models,
     buildModels: build.models,
+    objectModels: objectModels.map((o) => o.model),
     textureAnimations: [...land.textureAnimations, ...build.textureAnimations],
     sprites,
     flags,

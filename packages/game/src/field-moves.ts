@@ -55,7 +55,11 @@ const JOHTO_RULES: Readonly<Record<string, Partial<FieldMoveSpec>>> = {
   MOVE_ROCK_SMASH: { label: 'hgss:scr_seq_0146_008', object: 'SPRITE_BREAKROCK' },
   MOVE_STRENGTH: { label: 'hgss:scr_seq_0146_009', object: 'SPRITE_ROCK' },
 };
-const JOHTO_MOVES = FIELD_MOVES.map((m) => ({ ...m, ...JOHTO_RULES[m.move] }));
+const JOHTO_MOVES: readonly FieldMoveSpec[] = [
+  ...FIELD_MOVES.map((m) => ({ ...m, ...JOHTO_RULES[m.move] })),
+  // Its badge is `johtoHmBadge`'s too; it is a Johto move only.
+  { move: 'MOVE_WHIRLPOOL', badge: 'BADGE_GLACIER', label: 'hgss:scr_seq_0146_016' },
+];
 
 /** The field moves' rules in a zone. */
 const fieldMovesIn = (zone: Id): readonly FieldMoveSpec[] => (nsOf(zone) === JOHTO_NS ? JOHTO_MOVES : FIELD_MOVES);
@@ -147,7 +151,7 @@ function objectSprite(registries: Registries, state: GameState, zone: Id, localI
 const FLAG_SAFARI_GAME_ACTIVE = 2407;
 const FLAG_IN_PAL_PARK = 2425;
 
-function systemFlag(registries: Registries, state: GameState, index: number): boolean {
+export function systemFlag(registries: Registries, state: GameState, index: number): boolean {
   const f = bySource(registries.flags, index, baseNs(registries));
   if (!f) throw new Error(`field moves: no flag with sourceIndex ${index}`);
   return state.flags[f.id] ?? f.initial;

@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.83.0, importer `platinum-122`, HeartGold importer `heartgold-12`, HeartGold asset pack `hgss-13` (1.1.0).
+Versions: contracts 0.87.0, importer `platinum-122`, HeartGold importer `heartgold-13`, HeartGold asset pack `hgss-14` (1.1.0).
 
 ## Works
 
@@ -60,7 +60,7 @@ Versions: contracts 0.83.0, importer `platinum-122`, HeartGold importer `heartgo
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
   Valley expansion needs it, and plays its whole quest through five areas.
-- The Johto expansion (docs/research/johto-expansion.md) is at J7, for players who add their HeartGold ROM (the ROM page
+- The Johto expansion (docs/research/johto-expansion.md) is at J8, for players who add their HeartGold ROM (the ROM page
   offers it under Platinum, and adding it turns Johto on): the `hgss` add-on imports Johto (its zones, scripts,
   trainers and encounters; Kanto left out), and after the Hall of Fame a
   sailor at Canalave sails to New Bark. Elm gives a Johto partner and an errand to Mr. Pokémon; the rival (with a name of
@@ -73,8 +73,10 @@ Versions: contracts 0.83.0, importer `platinum-122`, HeartGold importer `heartgo
   Route 36 with its strange tree, and Ecruteak: the Dance Theater, the Burned Tower with the beasts (Raikou and Entei roam Johto
   from then on), Morty's Gym in the dark and the Fog Badge (Surf in Johto); Routes 38 and 39 with
   Moomoo Farm, Olivine City and its Lighthouse, Routes 40 and 41 by Surf, Cianwood City with the SecretPotion, Chuck's
-  waterfall and the Storm Badge, then Jasmine and the Mineral Badge. Johto's people, wild Pokémon by time of day and trainers at fixed level bands,
-  in Platinum's battle scene with Johto's music. The National Park, Route 42, the Whirl Islands, the
+  waterfall and the Storm Badge, then Jasmine and the Mineral Badge; Route 42 and Mt. Mortar, Mahogany Town, Route 43 and the Lake
+  of Rage with the red Gyarados and Lance, Team Rocket's hideout, Pryce's Gym and the Glacier Badge (Whirlpool in Johto, which opens
+  the Whirl Islands). Johto's people, wild Pokémon by time of day and trainers at fixed level bands,
+  in Platinum's battle scene with Johto's music. The National Park, Route 44, the
   ways to Route 47, the Battle Frontier and the S.S. Aqua, and Goldenrod's Game Corner and Global Terminal are shut.
   A Platinum-only player sees none of it in the game.
 - HeartGold as its own game is paused (Platinum first; HGSS content comes as the Johto expansion, docs/research/johto-expansion.md). What was built stays behind ?heartgold, unextended. Beyond its first milestone (H1, docs/research/heartgold-1.md): the US ROM imports as its own game and New

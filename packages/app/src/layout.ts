@@ -135,6 +135,10 @@ const TABLET_SCALE = 1.4;
 /** The smallest scale the portrait fit goes down to (a window narrower than any phone). */
 const CONTROL_MIN_SCALE = 0.5;
 const CONTROL_FIT_STEP = 0.05;
+/** A finger's size (docs/design-system.md): what the layout alone never makes a d-pad key or face button smaller than. */
+const FINGER = 44;
+/** The d-pad key at size M. */
+const KEY = 48;
 
 /**
  * The touch controls' sizes in CSS px at a scale (Options › Device › Control size; 1 is size M): the d-pad key, the
@@ -159,8 +163,10 @@ export interface ControlMetrics {
 }
 
 export function controlMetrics(scale = 1): ControlMetrics {
-  const key = Math.round(48 * scale);
-  const face = Math.round(46 * scale);
+  const key = Math.round(KEY * scale);
+  // Not under a finger's size where the key is not (size S is).
+  const least = key >= FINGER ? FINGER : 0;
+  const face = Math.max(Math.round(46 * scale), least);
   const drawnInset = Math.round(12 * scale);
   // The hit area reaches at most over the drawn gaps (a tablet's large sizes), never past them.
   const pillInsetY = Math.min(CONTROL_SPACE, drawnInset);
@@ -171,7 +177,7 @@ export function controlMetrics(scale = 1): ControlMetrics {
     face,
     // Never under size M's: the words keep their pixel size (style.css).
     pillW: Math.round(72 * Math.max(1, scale)),
-    pillH: Math.round(44 * scale) - 2 * (drawnInset - pillInsetY),
+    pillH: Math.max(Math.round(44 * scale) - 2 * (drawnInset - pillInsetY), least),
     pillInsetY,
     pillInsetX,
     pillGap: CONTROL_SPACE - pillInsetY,
@@ -224,8 +230,12 @@ const PANEL_MAX_HEIGHT_SHARE = 0.6;
 /** Panel card centre, as a share of the main view's height (leaves the message box at the bottom visible). */
 const PANEL_CENTRE = 0.42;
 const EDGE = 8;
+/** The gap on both sides of a landscape control column where that wins the menus a step (a phone held sideways). */
+const EDGE_TIGHT = 4;
 /** The HUD row (style.css: 8 px margin, 44 px buttons, 8 px gap) that portrait menu screens keep clear. */
 export const HUD_BAND = 60;
+/** The same row's width sideways (full screen, the watch, the menu), which the map-name board starts after. */
+export const HUD_ROW = 160;
 
 export function panelScale(maxFit: number): number {
   if (!(maxFit > 0)) throw new Error(`panelScale: bad fit ${maxFit}`);
@@ -242,15 +252,21 @@ export function computeLayout(width: number, height: number, opts: { controls: b
   const chosen = opts.controlScale ?? 1;
   const tablet = Math.min(width, height) >= TABLET_MIN;
   const wanted = tablet ? chosen * TABLET_SCALE : chosen;
-  // Landscape: a control column and an EDGE gap on both its sides, and the menus' scales between the two columns.
-  const column = (m: ControlMetrics) => across + EDGE + Math.max(m.dpad.width, m.pillW) + EDGE;
-  const between = (m: ControlMetrics) => uiScales(width - 2 * column(m), height - insets.top - insets.bottom, opts.dpr ?? 1, false);
-  const base = between(controlMetrics(chosen));
+  // Landscape: a control column and a gap on both its sides, and the menus' scales between the two columns.
+  const column = (m: ControlMetrics, gap: number) => across + gap + Math.max(m.dpad.width, m.pillW) + gap;
+  const between = (m: ControlMetrics, gap: number) => uiScales(width - 2 * column(m, gap), height - insets.top - insets.bottom, opts.dpr ?? 1, false);
+  const roomy = between(controlMetrics(chosen), EDGE);
+  // A phone's columns give way where the DS screens between them are drawn a step larger for it: narrower gaps, and size M
+  // down to a finger's size (S and L are the player's choice and stay).
+  const least = !tablet && chosen === 1 ? FINGER / KEY : chosen;
+  const tight = between(controlMetrics(least), EDGE_TIGHT);
+  const gap = !tablet && tight.unit > roomy.unit ? EDGE_TIGHT : EDGE;
+  const base = gap === EDGE_TIGHT ? tight : roomy;
   const m = portraitControls
     ? // Size L on a 320-px phone is M.
       fittedMetrics(wanted, CONTROL_MIN_SCALE, (c) => portraitSide(safeWidth, c, tablet) >= CONTROL_MIN_SIDE)
     : // A tablet's larger controls never make the menus between them smaller.
-      fittedMetrics(wanted, chosen, (c) => between(c).unit >= base.unit && between(c).dot >= base.dot);
+      fittedMetrics(wanted, gap === EDGE_TIGHT ? least : chosen, (c) => between(c, gap).unit >= base.unit && between(c, gap).dot >= base.dot);
   const strip = portraitControls ? controlsStrip(m, tablet) + insets.bottom : 0;
   const main: Rect = { x: 0, y: 0, width, height: height - strip };
 
@@ -272,7 +288,7 @@ export function computeLayout(width: number, height: number, opts: { controls: b
     } else {
       // The pills' drawn bottom sits CONTROL_SPACE above the bottom inset; both sides keep the larger side inset.
       top = height - insets.bottom - controlsStrip(m) + CONTROL_SPACE;
-      left = across + EDGE;
+      left = across + gap;
       centre2 = width;
     }
     const dpad = { x: left, y: top + Math.round((row - m.dpad.height) / 2), ...m.dpad };
@@ -283,7 +299,7 @@ export function computeLayout(width: number, height: number, opts: { controls: b
     const startX = portraitControls ? selectX + m.pillW + m.pillSpace : centre2 - selectX - m.pillW;
     controls = { dpad, buttons, select: { x: selectX, ...pill }, start: { x: startX, ...pill }, metrics: m };
   }
-  const side = controls && mode === 'landscape' ? column(m) : 0;
+  const side = controls && mode === 'landscape' ? column(m, gap) : 0;
   // The room also keeps clear of the notch and the home indicator: the HUD row sits below the top inset, and with
   // no controls strip (which already holds the bottom inset) the bottom inset is kept clear too.
   const room: Insets = {
@@ -295,6 +311,21 @@ export function computeLayout(width: number, height: number, opts: { controls: b
   const ui = uiScales(main.width - room.left - room.right, main.height - room.top - room.bottom, opts.dpr ?? 1, mode === 'portrait');
   const safe: Rect = { x: insets.left, y: insets.top, width: width - insets.left - insets.right, height: main.height - insets.top - (strip ? 0 : insets.bottom) };
   return { mode, main, panel, controls, ui, room, safe };
+}
+
+/** How far X (the diamond's top) may lie over the open Pokétch's lower edge, as a share of its height: the watch's frame, hardly its screen. */
+const WATCH_UNDER_X = 0.15;
+
+/**
+ * The open Pokétch's place with the landscape controls: the view's top right corner, above the diamond, where it leaves
+ * the player in sight. Null without them, and where it would reach further down under X (large buttons on a small
+ * phone): there it keeps its place beside the diamond (ui.css).
+ */
+export function watchCorner(l: Layout, height: number): { top: number; right: number } | null {
+  if (l.mode !== 'landscape' || !l.controls) return null;
+  const free = l.controls.buttons.y - l.safe.y - height;
+  if (free < -height * WATCH_UNDER_X) return null;
+  return { top: l.safe.y + Math.min(EDGE, Math.max(0, Math.floor(free / 2))), right: Math.max(EDGE, l.main.width - l.safe.x - l.safe.width) };
 }
 
 /**

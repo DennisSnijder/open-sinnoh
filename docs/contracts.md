@@ -36,6 +36,15 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.87.0: the field's camera at doors, and Flash. `FieldView.cameraFov?` (degrees added to the camera's `fovY` while it closes in
+  at a door or an entrance and pulls back behind it); `FieldView.darkness.opening?` (Flash's circle, 0 to 1 of the way over the view).
+- 0.86.0: `AudioHost.rideBgm(ride, zone)`: the theme of surfing or the Bicycle, Johto's own in Johto.
+- 0.85.0 (importer heartgold-13, hgss-14): Johto's Lake of Rage and Rocket hideout. `FieldHost`: `whirlpool`/`whirlpoolDone`,
+  `floorTrap`/`floorTrapDone`, `alarm`/`alarmDone`, `stopProp`, `flyOff`/`flyOffDone`; `FeaturesView.stoppedProps?` and a scroll
+  `TextureAnimation`'s `stopped?` (where the texture stands); an `alpha` animation also plays with a field effect's joint clip;
+  `GameTables.lowWater?`; `johtoHmBadge` knows Whirlpool.
+- 0.84.0: the catching lesson's hand. `PointingHand`, `HAND_TICKS` and `handDy` (`pointing-hand.ts`); `BattleView.hand?` on the
+  command card and `BagView.hand?` in the bag; the `bag-select` request's `lesson?` (a bag that takes no input).
 - 0.83.0 (importer platinum-122): saving as the DS shows it. `SAVING_TICKS` and `WAIT_DIAL`; `ScriptView.savingIcon` is the dial's
   picture (was a boolean), `OverlayFrames.dial?` its art, `AppMessage.dial?` the same in a menu; `SaveView.phase` has `saving`;
   `World.stepSavePose`, `ScriptRunner.clearMessage` (the clear's save screen). `Weather.layer.follow?` (Eterna Forest's light goes with

@@ -240,4 +240,6 @@ export interface FeaturesView {
    * prop (`Prop.animations` `pose-<n>`) instead (Azalea Gym's ropes).
    */
   propPoses?: { prop: Id; tick: number; clip?: string }[];
+  /** 0.85.0. Props whose texture scrolls stand still where they are stopped (`TextureAnimation` `stopped`: the Rocket hideout's machines). */
+  stoppedProps?: Id[];
 }

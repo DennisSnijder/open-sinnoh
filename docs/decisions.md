@@ -495,6 +495,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   on-resume scripts run when the result lands, as encounter.c does.
 - **Doors, stairs and escalators** follow the decomp step for step (door open, walk in, hide, close, fade).
   Script warps keep the plain arrival.
+- **The camera at doors and cave mouths** narrows its view as ov5_021D431C does (12 steps of 65536 to a turn a tick for 9
+  ticks going in, 16 a tick back from 96 coming out; Johto's steps are the same). It magnifies the finished picture
+  (`FieldView.cameraFov`), whatever the zoom or camera option, and the scene loads for the full view, so nothing appears
+  as it pulls back. "Reduce motion" leaves it out, and shows a cave lit by Flash at once.
+- **Flash's circle** opens over the DS's 30 ticks, to past the corners of a view larger than the DS's.
 - **The Distortion World** is one shared space addressed as the DS addresses it (matrix tile + room offset,
   height + altitude × 16). Walls and ceilings are surfaces with their own step tables; elevators, jump
   points, camera rows and the boulder puzzle follow the overlay's state machines. Room records are
@@ -515,7 +520,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24
   species with walking sets, or every species with the HGSS add-on; no generated art. It is drawn only:
   it never blocks, is never seen and starts no script, so every replay plays the same with or without
-  it. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
+  it. It hides with the player when a scene hides them (the Canalave boat, a contest's stage). Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
   holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing
   offset.
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
@@ -859,6 +864,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   class. Trainer AI is Platinum's (one `aiScripts` record; HeartGold's item routine is not applied to `hgss:` trainers
   yet). Each game counts its own badges for its marts (`badgeCount`): Cherrygrove's mart sells the no-badge tier to
   Sinnoh's Champion.
+- **The catching lesson plays the real menus** (contracts 0.84.0). The battle and the lesson's bag time the hand's presses in
+  ticks, as the DS's indicator does, so fast-forward and replays need nothing of their own; the app only draws the hand over
+  whatever button the player's menus show (`battle/hand.ts`). The lesson's bag asks USE, as the DS's does; the player's own
+  battle bag still throws a ball at once. Waits (`advance text`, `until battle`) pass over the lesson, as nobody answers it.
 
 ## Menus and UI
 
@@ -923,6 +932,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Touch on DS screens:** rows keep their DS size (16 DS px at the unit; 24 in the portrait bag and party menu); a row
   alone on its line taps across its whole window, and the d-pad drives every menu. Outside DS screens targets are 44 px;
   the start menu's rows are at least 40 (on a phone in landscape it is drawn at a bigger dot than the sheets).
+- **A phone held sideways** (`layout.ts`): at size M the control columns give up their spare margin, and their keys down to a
+  finger's 44 px, where the DS screens between them then grow a step (an iPhone SE: 1 to 1.5); the sizes S and L are the
+  player's and stay. Over an open screen the HUD row keeps full screen and fast-forward only. The open Pokétch stands in
+  the top right corner, clear of the player, unless large buttons reach up under its screen (`watchCorner`). The trainer
+  card and its case, too small there as a pair, show one at a time at the full unit: right and left, or the arrow, turn
+  between them, and signing's windows lie on the card's upper half.
 - **Text reflows to its window;** message boxes wrap a line only when it does not fit.
 - **Words the game draws come from the ROM where the DS has them** (YES/NO, AP/PP, the level mark from the font), so a
   German game shows German. Where the DS has no such text (the gift-code prompt, the Wonder Cards, our credits card),
@@ -955,8 +970,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   cursor is the message font's own arrow.
 - **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
   panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
-  zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where
-  the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
+  zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it; where that makes the panel's
+  text small (a phone held sideways) the panel is narrower or wider and its lines wrap anew. The panel stays, empty,
+  where the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
 - **Keyboard and accessibility:** menus trap Tab, follow the game cursor with focus and restore focus on
   close; Escape is B outside text fields. A question, action menu, waiting message or count (the mart's) makes
   the rest of the screen inert, so focus and Space/Enter go to it, not to the row picked before it. Canvas-drawn
@@ -1136,6 +1152,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   backdrop and scaled, turned and shaded about the Pokémon's centre): the visual round's outfits in a full contest, none
   in the Dance Competition alone (sub_02095338 clears them). The acting round draws the battle back picture, as the DS
   does, with no accessories.
+- **The dance is one picture** (ui/contest-dance.ts, contest-dance-layout.ts) where the DS has two screens: the stage fills
+  the view with the dancers as large as fits, the beat line runs under them, and the four step buttons, cut out of the
+  touch screen's picture, stand on the stage beside them (wide views), on their cloth under the line (upright phones) or in
+  a row there, left, front, up, right (phones on their side). They stay for the whole round, dimmed as on the DS while no
+  step is taken. Only the drawing differs: the round's own coordinates, timing and touch ids are the DS's.
 - **The acting screen** is the DS main screen as one canvas; the touch screen's move and judge menus are a card over
   the stage while the player chooses (its own place under the stage on phones in portrait), and the judge buttons
   carry the judges' voltage meters, which the card covers.
@@ -1322,7 +1343,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   no number and fails loudly there.
 - **A zone's music may follow a flag** (`Zone.altMusic`, decomp SystemFlag_GetAltMusicForHeader, which Platinum uses
   for the lakes after their guardians): data, not a saved override, so a mod changes a zone's music after a quest
-  with one flag. The ROM's own table is not imported yet.
+  with one flag. Platinum's own table is code on the DS, with day and night pieces, so it is code here too
+  (`packages/game/src/alt-music.ts`): no new import for it.
+- **The rides' themes** (`AudioHost.rideBgm`): Surf and the Bicycle play the zone's own game's theme, so Johto has
+  HeartGold's. As on the DS the Bicycle's ends at a warp and at a zone connection, while Surf's goes on. The save does
+  not hold the special BGM (the DS's does), so CONTINUE on the Bicycle always plays its theme.
 - **Mod code runs in QuickJS compiled to WebAssembly** (`packages/sandbox`, quickjs-emscripten), one runtime per
   mod, called synchronously on the tick. SES compartments cannot stop an endless loop. Values cross as strict JSON
   strings; the mod sees only the host functions it is given. No `Date`, `Math.random`, timers or async (a pending
@@ -1513,7 +1538,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
   Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35, J6 Routes 36 and 37 and Ecruteak
   (the National Park and Route 42 are shut, and Dark Cave's far side against Strength), J7 Routes 38 to 41, Olivine and Cianwood,
-  whose edges are HeartGold's own (its workmen, its sailor, the Battle Frontier's man, and whirlpools); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  whose edges are HeartGold's own (its workmen, its sailor, the Battle Frontier's man, and whirlpools), J8 Route 42 to the Lake of
+  Rage and the Whirl Islands (the RageCandyBar man holds Route 44); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
@@ -1528,9 +1554,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   raised as the grass is, never lowered.
 - **Two games' HMs are one item** (J6): Surf's, Rock Smash's and Fly's givers have a line for a trainer who has the move; so do
   the givers of the Seal Case and the Good Rod (J7), which are Platinum's items too.
+  Whirlpool's (J8) is an item of its own, `hgss:ITEM_HM05`, since Platinum's HM05 is Defog.
 - **A material a map feature fades is drawn before the other translucent ones** (J7): Chuck's waterfall and the pool under it have
   one polygon ID, so only the first drawn shows, and the DS draws by the lowest edge on the screen: the fall. Until it is
   posed such a material has its model's own alpha (the last drops' 0: not drawn).
+- **The Lake of Rage's low water is decided on the way in** (J8; `lowWater`): the day's land is picked when the lake or Route 43 is
+  entered and kept in a story var, so it never changes under a player who stands there at midnight. The two lands are two models
+  of the same chunks.
+- **A milestone holds the next one's scenes back** (J8): HeartGold calls the player to the Radio Tower after the seventh badge. The
+  expansion leaves that story var as HeartGold sets it and stills only the scenes that would start, so J9 can start from any J8 save.
+- **The ice blocks of Mahogany's Gym belong to the avatar** (J8), beside the ice's own slide: a push starts from a slide only.
 - **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
   (`swaps`), then raised (a swapped party lowered too) so their best stands at the band (45 with no Johto badge, +2 a

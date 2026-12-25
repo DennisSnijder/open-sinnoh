@@ -34,7 +34,7 @@
  */
 import { type Battle as SimBattle, PRNG, toID } from '@pkmn/sim';
 import { battlePokerus, bySharedSource, addExp, bagCount, medicineEffect, PARTY_SIZE, removeItem, type Bag, type Button, calcStats, copyPlain, createPokemon, createRandomPokemon, ENGLISH, leadAbility, leadPid, createTrainerPokemon, expGain, expShares, gainEvs, isShiny, maxPp, monGender, nsOf, Prng, randomIvs, rollWildHeldItem, setMoveSlot, updateFriendship, type Dex, type Id, type Pokemon, type Stats, type StatusCondition } from '@opensinnoh/core';
-import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
+import { dexOf, HAND_TICKS, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battle, type BattleChoice, type BattleDeps, type BattleOwner, type BattleTopology, type BattleMoveView, type BattleOutcome, type BattlePrompt, type BattleResult, type BattlerView, type BattleSetup, type BattleView, type CreateBattle, type CryMod, type AppRequest, type AppResult, type BattleAnimation, type InputFrame, type Item, type Move, type PointingHand, type Trainer, pokeBallOf } from '@opensinnoh/contracts';
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
@@ -103,8 +103,10 @@ const BATTLE_TYPE_CATCH_TUTORIAL = 1 << 10;
 const FRONTIER_AI = 0b111;
 /** Decomp BATTLE_TYPE_ROAMER: a roaming Pokémon (contracts `WildSpec.roamer`). */
 const BATTLE_TYPE_ROAMER = 1 << 8;
-/** The catching tutorial's wait before the ball (decomp GetCatchTutorialLowHPInput: 60 frames). */
+/** The catching tutorial's wait before the hand goes to BAG (decomp GetCatchTutorialLowHPInput: 60 frames). */
 const TUTORIAL_WAIT = 30;
+/** The Poké Balls in the counterpart's bag (decomp FieldBattleDTO_NewCatchingTutorial). */
+const TUTORIAL_BALLS = 20;
 
 const STATUS_TO_SIM: Record<StatusCondition, string> = { none: '', poison: 'psn', toxic: 'tox', burn: 'brn', paralysis: 'par', sleep: 'slp', freeze: 'frz' };
 const SIM_STATS = { atk: 'attack', def: 'defense', spa: 'spAttack', spd: 'spDefense', spe: 'speed' } as const;
@@ -279,6 +281,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /** The open bag or party sheet was cancelled (back to the commands). */
   private cancelled = false;
   private readonly bag: Bag;
+  /** The catching tutorial's hand (`handPress`). */
+  private hand: PointingHand | null = null;
   /** Decomp BattleSystem ballsThrown (the TV's Catch That Pokémon Show). */
   private ballsThrown = 0;
   /** The victory music has started (decomp expJinglePlayed). */
@@ -456,6 +460,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const mon = createPokemon(this.dex, { species: cp.species, form: 0, level: 5, pid: prng.next(), ivs: randomIvs(rng), otId: 0, otName: cp.name, otGender: cp.gender, ball, heldItem: null });
       if (isShiny(mon.otId, mon.pid)) mon.pid ^= 0x10000000;
       this.own = { party: [mon], sims: [], active: 0 };
+      this.bag = { [this.item(ball).pocket]: [{ item: ball, count: TUTORIAL_BALLS }] };
     } else this.own = { party: frontier ? frontier.party : deps.party, sims: [], active: 0 };
     // Decomp BattleSys_New: facing a Gym Leader, an Elite Four member or a Champion does it, won or lost.
     if ([this.trainers[1], this.trainers[3]].some((t) => t && LEADER_CLASS.test(bare(t.class)))) for (const mon of this.own.party) updateFriendship(this.dex, mon, 'beatLeader');
@@ -636,7 +641,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.input = input;
     // An answer already given (the card answers between ticks) waits for the script: a key press for the same
     // prompt in this tick is not a second answer.
-    if (this.prompt && !this.answer) {
+    if (this.prompt && !this.answer && this.setup.kind !== 'tutorial') {
       const { prompt } = this;
       const at = 'cursor' in prompt ? prompt.cursor : 0;
       this.navigate(input);
@@ -659,6 +664,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   choose(choice: BattleChoice): void {
     // The bag and the party, screens of their own, press their own buttons.
     const card = this.prompt && !['bag', 'party', 'pokedex', 'naming'].includes(this.prompt.kind);
+    if (card && this.setup.kind === 'tutorial') throw new Error(`battle: the catching tutorial's card is not the player's (${JSON.stringify(choice)})`);
     this.take(choice);
     if (card) this.engineSe(SE.decide);
   }
@@ -885,6 +891,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       })),
       message: this.message && { ...this.message },
       prompt: this.prompt && copyPlain(this.prompt),
+      ...(this.hand ? { hand: { ...this.hand } } : {}),
       fade: this.fade,
       ball: this.catching.ball && { ...this.catching.ball },
       ...(this.safari ? { safari: { balls: this.safari.balls, healthbox: { ...this.safari.healthbox } } } : {}),
@@ -906,7 +913,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   prompting(): boolean {
-    return this.prompt !== null;
+    // The tutorial answers its own.
+    return this.prompt !== null && this.setup.kind !== 'tutorial';
   }
 
   waitsForButton(): boolean {
@@ -961,7 +969,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       .map((s) => this.item(s.item))
       .filter((rec) => rec.battlePocket & POCKET_BATTLE_ITEMS && !(rec.battlePocket & POCKET_BALLS) && rec.battleUse !== BATTLE_USE_ESCAPE && !this.battleItemWorks(rec))
       .map((rec) => rec.id);
-    return { app: 'bag-select', mode: 'battle', party, active, bag: copyPlain(this.bag), noRoomForBall: this.noRoomForBall(), noEffect, ...(this.twoWild() ? { twoWild: true } : {}) };
+    return { app: 'bag-select', mode: 'battle', party, active, bag: copyPlain(this.bag), noRoomForBall: this.noRoomForBall(), noEffect, ...(this.twoWild() ? { twoWild: true } : {}), ...(this.setup.kind === 'tutorial' ? { lesson: true as const } : {}) };
   }
 
   appDone(result: AppResult): void {
@@ -1304,21 +1312,29 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /** Shows the prompt with its message and waits for `choose` (or the cursor's A). */
   *ask(prompt: BattlePrompt, message: string): Generator<void, BattleChoice, void> {
-    if (prompt.kind === 'command') {
-      this.startMessage(message);
-      while (!this.printer!.done) {
-        this.printStep();
-        yield;
-      }
-    } else yield* this.say(message);
-    this.answer = null;
-    this.prompt = prompt;
-    if (prompt.kind === 'command') this.engineSe(SE.cardIn);
+    if (prompt.kind === 'command') yield* this.commandCard(prompt, message);
+    else {
+      yield* this.say(message);
+      this.answer = null;
+      this.prompt = prompt;
+    }
     while (!this.answer) yield;
     const answer = this.answer;
     this.answer = null;
     this.prompt = null;
     return answer;
+  }
+
+  /** The command card comes in once its message is printed. */
+  private *commandCard(prompt: BattlePrompt, message: string): Tick {
+    this.startMessage(message);
+    while (!this.printer!.done) {
+      this.printStep();
+      yield;
+    }
+    this.answer = null;
+    this.prompt = prompt;
+    this.engineSe(SE.cardIn);
   }
 
   /** The command card may go back to the first battler's (CANCEL; see `doublesTurn`). */
@@ -1580,24 +1596,32 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /**
-   * The catching tutorial (decomp: the counterpart's touches are scripted, GetCatchTutorialInput): the first
-   * turn it fights with its first move; from then on (CatchingTutorialLowHP is set once a move is picked)
-   * it says its HP line, waits, and throws a Poké Ball, which always catches (BATTLE_TYPE_CATCH_TUTORIAL is
-   * in ALWAYS_CATCH). Its moves always hit and never crit. The AI's CATCH_TUTORIAL "escape at 20% HP" routine
-   * is not used by the DS for this: the ball comes on the second turn whatever the HP.
+   * The catching tutorial: the counterpart commands, a hand pressing its buttons for the player to see (decomp
+   * GetCatchTutorialInput). The first turn it presses FIGHT and the first move; from then on (CatchingTutorialLowHP is
+   * set once a move is picked) it says its HP line, waits and presses BAG, and in the bag the ball (the menus' lesson
+   * bag), which always catches (BATTLE_TYPE_CATCH_TUTORIAL is in ALWAYS_CATCH). Its moves always hit and never crit. The
+   * AI's CATCH_TUTORIAL "escape at 20% HP" routine is not used by the DS for this: the ball comes on the second turn
+   * whatever the HP.
    */
   private *tutorialTurn(): Tick {
     if (this.turns === 1) {
-      yield* this.say(this.text.get('WhatWillPokemonDo', [this.player.view.name]));
+      yield* this.commandCard(this.commandPrompt(), this.text.get('WhatWillPokemonDo', [this.player.view.name]));
+      yield* this.handPress('fight');
+      this.prompt = { kind: 'fight', cursor: 0, moves: this.moveViews(this.player.mon, this.player), actor: 0 };
+      yield* this.handPress('move');
+      this.prompt = null;
       const actions = this.aiActions();
       actions[0] = { kind: 'move', slot: 0 };
       yield* this.simTurn(actions);
       return;
     }
     const gender = this.setup.counterpart!.gender === 'male' ? 0 : 1;
-    yield* this.say(this.text.get(gender ? 'OKTheGotIsHPDownTimeItsReadyForAPokeBall' : 'AllRightIGotItsHPDownTimeToThrowAPokeBall'));
+    yield* this.commandCard({ ...this.commandPrompt(), cursor: 1 }, this.text.get(gender ? 'OKTheGotIsHPDownTimeItsReadyForAPokeBall' : 'AllRightIGotItsHPDownTimeToThrowAPokeBall'));
     for (let t = 0; t < TUTORIAL_WAIT; t++) yield;
-    const ball = this.deps.registries.items.get(pokeBallOf(this.deps.registries))!;
+    yield* this.handPress('bag');
+    const picked = yield* this.sheet({ kind: 'bag' });
+    if (picked?.kind !== 'item') throw new Error(`battle: the catching tutorial's bag gave ${JSON.stringify(picked)}`);
+    const ball = this.item(picked.item);
     yield* this.say(this.text.get('PlayerUsedOneItem', [this.setup.counterpart!.name, ball.name]));
     // The capture sequence of any ball (decomp BattleScript_CatchMonTask): ALWAYS_CATCH, so three shakes and caught.
     this.catching.side = this.enemy;
@@ -1608,6 +1632,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     yield* this.catching.ballFadeOut();
     this.catching.ball = null;
     this.outcome = 'caught';
+  }
+
+  /** The catching tutorial's hand comes to a button of the card and presses it; over once it leaves. */
+  private *handPress(on: string): Tick {
+    this.hand = { on, from: this.tick };
+    for (let t = 1; t < HAND_TICKS.gone; t++) {
+      if (t === HAND_TICKS.press) this.engineSe(SE.decide);
+      yield;
+    }
+    this.hand = null;
   }
 
   /**
@@ -2717,14 +2751,14 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield;
     }
     this.own.sims.forEach((s, i) => s && this.pullSim(this.own, i));
-    // The tutorial's party is the counterpart's: the player's comes back untouched.
-    const party = this.setup.kind === 'tutorial' ? this.deps.party : this.own.party;
+    // The tutorial's party and bag are the counterpart's: the player's come back untouched.
+    const [party, bag] = this.setup.kind === 'tutorial' ? [this.deps.party, this.deps.bag] : [this.own.party, this.bag];
     // BattleControllerPlayer_EndFight, on the player's own party.
     if (this.setup.kind !== 'tutorial' && !this.frontier) battlePokerus(party, () => this.rng.next16());
     const levelled = this.setup.kind === 'tutorial' ? [] : [...this.levelled].sort((a, b) => a - b);
     // A roamer's HP and status go back to the field (decomp RoamerAfterBattle_UpdateRoamers reads the enemy party).
     const roamer = this.battleType === BATTLE_TYPE_ROAMER ? this.roamerAfter() : {};
-    this.result = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, defeated: this.defeated, party, money: this.money, bag: this.bag, caught: this.catching.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
+    this.result = { outcome: this.outcome!, turns: this.turns, ballsThrown: this.ballsThrown, defeated: this.defeated, party, money: this.money, bag, caught: this.catching.caught, seen: this.seen, levelled, ...roamer, ...(this.safari ? { safariBalls: this.safari.balls } : {}), ...(this.frontier ? { enemyParty: this.foe.party } : {}) };
     for (;;) yield;
   }
 
@@ -3388,7 +3422,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /** Fight, Bag, Pokémon, Run; the first battle has Fight only (decomp subscreen layouts 5/6). */
-  private commandPrompt(): BattlePrompt {
+  private commandPrompt(): Extract<BattlePrompt, { kind: 'command' }> {
     const all = this.setup.kind !== 'first';
     // The frontier's touch screen has no BAG (decomp BattleSubscreen with BATTLE_TYPE_FRONTIER).
     const encore = this.safari ? null : this.encoreSlot(this.actor);

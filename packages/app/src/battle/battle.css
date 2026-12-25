@@ -66,6 +66,11 @@
 /* The keyboard / gamepad cursor: a light frame over the button's outline. */
 .bc-button.is-cursor { outline: calc(var(--dot) * 2) solid #f8f8f0; outline-offset: calc(var(--dot) * -2); }
 
+/* The catching lesson's hand, over the card and the bag, and what it presses. */
+.lesson-hand { position: absolute; z-index: 5; pointer-events: none; }
+.lesson-hand canvas { display: block; }
+.is-hand-pressed { translate: 0 2px; }
+
 /* The commands: FIGHT over BAG, RUN, POKéMON (RUN sits lower and is shorter, as on the DS). */
 .bc-command { display: grid; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--dot) * 2); }
 .battle-card.is-tall .bc-command { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }

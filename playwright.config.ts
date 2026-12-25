@@ -12,7 +12,7 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('OPENSI
 // ROM specs with their own touch input or phone layout. The other ROM specs check scenes, effects and story that draw the
 // same way on both, so they run on `desktop` only; OPENSINNOH_SOAK=1 runs them on the phone too.
 const PHONE_ROM_SPECS = [
-  'accessory-shop', 'battle-anim', 'battle-catch', 'battle-details', 'battle-portrait', 'battle-sheets', 'cart-save', 'contest-dance', 'contests', 'dex', 'fit', 'fly', 'frontier', 'game-corner',
+  'accessory-shop', 'battle-anim', 'battle-catch', 'battle-details', 'battle-portrait', 'battle-sheets', 'cart-save', 'catch-lesson', 'contest-dance', 'contests', 'dex', 'fit', 'fly', 'frontier', 'game-corner',
   'heartgold-menus', 'mail', 'menus', 'modern-menus', 'mystery-gift', 'options', 'phone', 'platinum', 'poketch', 'qol', 'safari', 'safe-area-scenes', 'scratch-off', 'seals', 'services', 'underground-base',
 ];
 const DESKTOP_ONLY = new RegExp(`[\\\\/](?!(${PHONE_ROM_SPECS.join('|')})\\.)[^\\\\/]+\\.rom\\.spec\\.ts$`);

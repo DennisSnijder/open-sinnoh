@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, createPokemon, dailyRandomOf, daycareStep, dayOfWeek, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -10,6 +10,7 @@ import {
   type BattleSetup,
   baseNs,
   dexOf,
+  pokeBallOf,
   GAME_RECORDS,
   gameOf,
   gameTables,
@@ -89,6 +90,7 @@ import { AzaleaGym, CianwoodGym, EcruteakGym, EternaGym, PastoriaGym, SunyshoreG
 import { DistortionWorld } from './distortion/feature.ts';
 import { SPARKLE_RENDERER, UndergroundField, undergroundArrival, undergroundTables } from './underground.ts';
 import { UndergroundTransit } from './underground-transit.ts';
+import { EntranceZoom, entranceZooms } from './entrance-zoom.ts';
 
 /**
  * HeartGold's Day Care (scrcmd_daycare.c ScrCmd_UpdateDaycareMonObjects): where its two Pokémon stand and how they look
@@ -100,6 +102,12 @@ const DAYCARE_MOVEMENT = 11;
 
 /** The destroy-obstacle effect's animations are 45 frames (graphic/hiden_effect, ov6_02248050). */
 const DESTROY_OBSTACLE_TICKS = 45;
+/** ov02_022462E8: the hideout's alarm tints the field red, up and down this many of 31 levels, a tick each. */
+const ALARM_LEVELS = 12;
+const ALARM_COLOR: [number, number, number] = [1, 0, 0];
+/** Lance's flight off (`flyOff`): out of sight in this many ticks, faster and faster. */
+const FLIGHT_TICKS = 40;
+const FLIGHT_EASE = 6;
 /** Decomp SystemVars_IncrementAmitySquareStepCount: the counter stops at 10000. */
 const AMITY_STEPS_MAX = 10000;
 /** Decomp SysTask_DoContestCameraFlash: BrightnessController_StartTransition over 6 frames. */
@@ -122,6 +130,10 @@ const TRAINER_SCORE_UNDERGROUND_100_STEPS = 37;
 const SCORE_EGG_HATCHED = 15;
 /** Fly's fades to and from white (hm_cut_in.c FadeOut, FadeIn: StartScreenFade 6 steps of 1 frame). */
 const FLY_FADE_TICKS = 6;
+/** Flash's circle opens over the whole view (decomp ov5_021DB04C: 32 to 256 px in 30 frames). */
+const FLASH_TICKS = 30;
+/** bm prop 75, the elevator's door: the camera neither zooms nor stays behind at it (ov5_021D433C, ov5_021D453C). */
+const ELEVATOR_DOOR = 75;
 /** The field camera follows the target's height with a 6-frame delay (decomp field_camera.c FIELD_CAMERA_DELAY). */
 const CAMERA_Y_DELAY = 6;
 /**
@@ -167,6 +179,8 @@ interface Warp {
   door?: { x: number; z: number };
   /** The arrival warp's index (a warp event); a dynamic arrival warp takes the entrance (special-location.ts). */
   arrivalWarp?: number;
+  /** The next map's view pulls back as it fades in (entranceZooms); a door there does so by itself. */
+  zoomOut?: boolean;
   zone: Id;
   x: number;
   z: number;
@@ -258,6 +272,10 @@ export class FieldWorld implements OpenSinnohWorld {
    * indices by PREVIEW_RANGE-sized square of the map: a view reads only the nine squares around the player.
    */
   private matrixEvents: { matrix: Id; events: { zone: Id; ev: ObjectEvent }[]; squares: Map<number, number[]> } | null = null;
+  /** The camera's zoom at a door or an entrance while it runs. */
+  private entranceZoom: EntranceZoom | null = null;
+  /** Flash used in a dark place: the circle it opens from and its tick. */
+  private flashOpening: { radius: number; tick: number } | null = null;
   private cameraYHistory: number[] = [];
   private cameraCur: Vec3 = [0, 0, 0];
   private cameraPrev: Vec3 = [0, 0, 0];
@@ -326,6 +344,12 @@ export class FieldWorld implements OpenSinnohWorld {
   /** The weather's loop sound and lightning (weather-tasks.ts). */
   private readonly weatherTasks: WeatherTasks;
   private cutIn: HmCutIn | null = null;
+  /** The floor trap's effect (`floorTrap`), the alarm (`alarm`) and the props that stand still (`stopProp`) of the Rocket hideout. */
+  private trap: number | null = null;
+  private siren: { sequence: Id; ticks: number } | null = null;
+  private stoppedProps = new Set<Id>();
+  /** The characters who fly off (`flyOff`), ticks since the cut-in. */
+  private flight: { objects: Actor[]; ticks: number } | null = null;
   private shownCutIn: HmCutIn | null = null;
   /** Fly (`fly`): the cut-in, the map change and the landing; the Pokémon that flies. */
   private flyTask: { task: FlyTask; slot: number } | null = null;
@@ -446,8 +470,9 @@ export class FieldWorld implements OpenSinnohWorld {
       enabled: followers,
       walkInPlace: followerWalkInPlace,
       storyPartner: () => this.state.hasPartner || !!this.follower(),
+      hidden: () => !this.hero.visible && !this.warpState,
       // Fly recalls it too; the map load then brings it back waiting under the player.
-      riding: () => !!this.flyTask || !!this.teleportTask || ['surf', 'dismount', 'waterfall', 'rockClimb'].includes(this.avatar.taskKind() ?? ''),
+      riding: () => !!this.flyTask || !!this.teleportTask || ['surf', 'dismount', 'waterfall', 'whirlpool', 'rockClimb'].includes(this.avatar.taskKind() ?? ''),
     });
   }
 
@@ -842,8 +867,9 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!saved) {
       for (const f of this.reg.flags.values()) if (f.scope === 'map') delete this.state.flags[f.id];
       for (const v of this.reg.vars.values()) if (v.scope === 'map') delete this.state.vars[v.id];
-      // FieldMapChange_UpdateGameData: a warp clears the persisted map features.
+      // FieldMapChange_UpdateGameData: a warp clears the persisted map features and the special BGM (the bike's).
       this.state.mapFeatures = null;
+      this.sound.audio.setSpecialBgm(null);
     }
     this.feature = null;
     this.containment = null;
@@ -856,8 +882,9 @@ export class FieldWorld implements OpenSinnohWorld {
     this.featureSprite = null;
 
     this.zone = this.get('zones', zoneId);
+    const low = !saved && this.lowWater();
     // A save keeps its weather (the DS does not run FieldMapChange_UpdateGameData when continuing).
-    if (!saved) this.state.weather = this.mapChangeWeather(this.zone);
+    if (!saved) this.state.weather = low || this.mapChangeWeather(this.zone);
     // Decomp FieldMapChange_UpdateGameData on a warp: a blackout spawn's map becomes the blackout destination.
     if (!saved && this.zone.blackOut) this.state.blackOut = this.zone.id;
     // The DS loads the matrix with the map, with its game-state edits (Matrix.variants).
@@ -872,8 +899,11 @@ export class FieldWorld implements OpenSinnohWorld {
     this.encounterAttempts.count = 0;
     this.lastTile = `${x},${z}`;
     this.camera = null;
+    this.entranceZoom = null;
+    this.flashOpening = null;
     this.doors = [];
     this.scriptProps = [];
+    this.stoppedProps.clear();
     const honey = newGameRecord(this.reg).specialEncounters?.honeyTrees;
     this.honey = honey ? { matrix: this.matrix.id, shakes: new HoneyTreeShakes(honeyTreePlacements(this.reg, this.matrix.id, honey, this.zone.id), this.matrix.width) } : null;
     this.honeyCell = null;
@@ -956,6 +986,15 @@ export class FieldWorld implements OpenSinnohWorld {
   /** The battle palette: the saved clock's period (decomp FieldSystem_GetTimeOfDay → the background offset). */
   private battleTime() {
     return battleTime(dayPeriod(this.state.gameTime.now.hour));
+  }
+
+  /** The Lake of Rage at low water (`GameTables.lowWater`), decided before its matrix loads: the clear sky it then has, or null. */
+  private lowWater(): Id | null {
+    const lake = this.reg.gameTables.get(gameOf(this.reg, this.zone.id).tables)?.lowWater;
+    if (!lake) return null;
+    const low = lake.zones.includes(this.zone.id) && dayOfWeek(this.date()) === lake.day && this.flag(lake.flag);
+    this.state.vars[lake.var] = low ? lake.value : 0;
+    return low && this.zone.id === lake.zones[0] ? lake.clear : null;
   }
 
   private mapChangeWeather(zone: Zone): Id {
@@ -1151,6 +1190,8 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   private updateCamera(): void {
+    // Going in at a door the camera lets go of the player (ov5_021D433C: Camera_ReleaseTarget).
+    if (this.entranceZoom?.kind === 'in' && this.warpState?.door) return;
     // The secret base's decoration looks at the room from (15, 17) (UndergroundPC_MoveCamera).
     const decorating = this.ug?.decorationCamera();
     if (decorating) {
@@ -1812,8 +1853,8 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /**
    * Pushing into a door (decomp Field_CheckMapTransition → ov5_021D433C): the door opens, the player walks
-   * north into it and disappears, the door closes, then the screen fades out. Not modelled: the camera
-   * zoom (FOV) that runs alongside, and the door sounds.
+   * north into it and disappears, the door closes, then the screen fades out. From the first frame the camera stays
+   * where it is and closes in, but at an elevator's door.
    */
   private enterDoor(zoneId: Id | 'dynamic', warpIndex: number, x: number, z: number): void {
     const dest = this.warpDest(zoneId, warpIndex, x, z);
@@ -1823,6 +1864,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const facing = this.feature?.doorFacing?.(x, z, p.facing) ?? p.facing;
     this.warpState = { phase: 'door-open', stairs: false, event: true, zone: dest.zone, x: dest.x, z: dest.z, facing, door: { x, z }, arrivalWarp: dest.warp };
     this.playDoor(x, z, 'open');
+    if (!this.elevatorDoor(x, z)) this.entranceZoom = new EntranceZoom('in');
   }
 
   step(input: InputFrame): void {
@@ -1855,7 +1897,16 @@ export class FieldWorld implements OpenSinnohWorld {
     this.cameraPrev = [...this.cameraCur];
 
     if (this.cutIn?.step()) this.cutIn = null;
+    if (this.siren && ++this.siren.ticks % (2 * ALARM_LEVELS) === 0 && !this.sound.audio.sePlaying(this.siren.sequence)) this.siren = null;
+    if (this.flight && !this.cutIn) {
+      const rise = ++this.flight.ticks ** 2 / FLIGHT_EASE;
+      for (const a of this.flight.objects) a.offset = [0, rise, 0];
+      if (this.flight.ticks === FLIGHT_TICKS) this.flight = null;
+    }
     this.stepFade();
+    this.entranceZoom?.step();
+    if (this.entranceZoom?.done()) this.entranceZoom = null;
+    if (this.flashOpening && ++this.flashOpening.tick > FLASH_TICKS) this.flashOpening = null;
     if (this.warpState) this.stepWarp();
     this.ugTransit.step();
     this.ug?.step(input);
@@ -2013,7 +2064,7 @@ export class FieldWorld implements OpenSinnohWorld {
    * zone's onTransition runs; then every object from another zone that is not persistent is deleted at
    * once (the DS keeps none until out of range), and the new zone's objects spawn. onLoad does not run,
    * and the area (texture set, props, light) stays the one of the last map load (FieldView.area).
-   * The weather is set as on a warp. Not modelled: music, popup.
+   * The weather is set as on a warp. The music and the popup are the game's (game.ts hearZone, watchZone).
    *
    * Objects seen from both sides of a border are listed in both zones: the real one, and a clone
    * (`ObjectEvent.cloneOf`) in the neighbour. Such an object is carried over, not deleted and respawned
@@ -2198,7 +2249,8 @@ export class FieldWorld implements OpenSinnohWorld {
           this.playDoor(hero.x, hero.z, 'open');
           w.door = { x: hero.x, z: hero.z };
           w.phase = 'arrive-open';
-        }
+          if (!this.elevatorDoor(hero.x, hero.z)) this.entranceZoom = new EntranceZoom('out');
+        } else if (w.zoomOut) this.entranceZoom = new EntranceZoom('out');
         return;
       }
       case 'arrive-open':
@@ -2374,8 +2426,7 @@ export class FieldWorld implements OpenSinnohWorld {
       actors,
       camera: { cur: this.cameraCur, prev: this.cameraPrev },
       weather: weather.id,
-      // Flash widening and the dark-map transition are not drawn yet; the radius is the weather's.
-      darkness: weather.darkness ? { radius: weather.darkness.radius } : null,
+      darkness: weather.darkness ? { radius: weather.darkness.radius } : this.flashOpening && { radius: this.flashOpening.radius, opening: { cur: this.flashOpening.tick / FLASH_TICKS, prev: Math.max(0, this.flashOpening.tick - 1) / FLASH_TICKS } },
       ...(Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) > 0 ? { lightning: Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) } : {}),
       effects: [...this.effects.view(), ...(feature?.effects ?? []), ...soilEffects, ...this.radarEffects(), ...(this.ug?.effects() ?? [])],
       cameraOffset: [this.cameraOffset[0] + this.cameraShake[0], this.cameraOffset[1] + this.cameraShake[1], this.cameraOffset[2]],
@@ -2388,6 +2439,7 @@ export class FieldWorld implements OpenSinnohWorld {
     if (this.viewCamera) view.viewCamera = this.viewCamera;
     if (this.flyTask) view.cameraDistance = this.flyTask.task.cameraDistance();
     if (this.teleportTask) view.cameraDistance = this.teleportTask.cameraDistance();
+    if (this.entranceZoom) view.cameraFov = this.entranceZoom.view();
     if (this.departed) view.departed = this.departed;
     if (this.doors.length) view.doors = this.doors.map(({ x, z, anim, tick }) => ({ x, z, anim, tick }));
     if (this.healMachine) view.healMachine = this.healMachine.view();
@@ -2425,6 +2477,14 @@ export class FieldWorld implements OpenSinnohWorld {
     if (wobble) view.wobble = wobble;
     const alpha = this.sweet?.alpha() ?? 0;
     if (alpha > 0) view.tint = { color: SWEET_SCENT_COLOR, alpha };
+    if (this.siren) {
+      const t = this.siren.ticks % (2 * ALARM_LEVELS);
+      view.tint = { color: ALARM_COLOR, alpha: Math.min(t, 2 * ALARM_LEVELS - t) / 31 };
+    }
+    if (this.stoppedProps.size) {
+      view.features ??= { models: [] };
+      view.features.stoppedProps = [...this.stoppedProps];
+    }
     const shipScene = this.boat?.view();
     if (shipScene) view.shipScene = shipScene;
     const dw = this.distortion();
@@ -3392,7 +3452,9 @@ export class FieldWorld implements OpenSinnohWorld {
 
   /** Decomp ScrCmd_0C3/0C4 and the Flash/Defog tasks: the saved weather changes now; the view follows. */
   setWeather(weather: Id): void {
-    this.get('weathers', weather);
+    const dark = this.get('weathers', this.state.weather).darkness;
+    const { darkness } = this.get('weathers', weather);
+    this.flashOpening = dark && !darkness ? { radius: dark.radius, tick: 0 } : null;
     this.state.weather = weather;
   }
 
@@ -3483,6 +3545,47 @@ export class FieldWorld implements OpenSinnohWorld {
 
   waterfallDone(): boolean {
     return this.avatar.taskDone('waterfall');
+  }
+
+  whirlpool(slot: number): void {
+    this.avatar.whirlpool(slot);
+  }
+
+  whirlpoolDone(): boolean {
+    return this.avatar.taskDone('whirlpool');
+  }
+
+  floorTrap(kind: 'shock' | 'gas' | 'rock'): void {
+    this.trap = this.effects.addNamed(`FLOOR_TRAP_${kind.toUpperCase()}`, 'trap', [...this.hero.cur]);
+  }
+
+  floorTrapDone(): boolean {
+    return !this.effects.has(this.trap);
+  }
+
+  alarm(sequence: Id): void {
+    this.siren = { sequence, ticks: 0 };
+  }
+
+  alarmDone(): boolean {
+    return this.siren === null;
+  }
+
+  stopProp(prop: Id, stopped: boolean): void {
+    this.get('props', prop);
+    if (stopped) this.stoppedProps.add(prop);
+    else this.stoppedProps.delete(prop);
+  }
+
+  flyOff(species: Id, objects: number[]): void {
+    // A personality of 0 would be shiny.
+    const mon = createPokemon(dexOf(this.reg), { species, level: 100, pid: 0xffff, otId: 0, otName: '', otGender: 'male', ivs: 0, ball: pokeBallOf(this.reg), met: { zone: this.zone.id, level: 100, date: this.date() } });
+    this.cutIn = this.newCutIn(mon);
+    this.flight = { objects: objects.map((id) => this.resolve(id)), ticks: 0 };
+  }
+
+  flyOffDone(): boolean {
+    return this.flight === null;
   }
 
   /** Decomp ScrCmd_UseRockClimb: along the rock wall the player faces. */
@@ -3767,11 +3870,12 @@ export class FieldWorld implements OpenSinnohWorld {
 
   private startWarp(zone: Id, x: number, z: number, facing: Facing, event: boolean, arrivalWarp?: number): void {
     if (this.warpState) throw new Error('world: warp already in progress');
-    this.get('zones', zone);
+    const zooms = event ? entranceZooms(this.zone, this.get('zones', zone)) : null;
     this.hero.motion = null;
     this.moving = false;
     this.sound.play(1539);
-    this.warpState = { phase: 'out', stairs: false, event, zone, x, z, facing, ...(arrivalWarp !== undefined ? { arrivalWarp } : {}) };
+    this.warpState = { phase: 'out', stairs: false, event, zone, x, z, facing, ...(arrivalWarp !== undefined ? { arrivalWarp } : {}), ...(zooms?.out ? { zoomOut: true } : {}) };
+    if (zooms?.in) this.entranceZoom = new EntranceZoom('in');
     this.fade('out', WARP_FADE_TICKS, this.fadeColor);
   }
 
@@ -3862,6 +3966,11 @@ export class FieldWorld implements OpenSinnohWorld {
     if (door.sounds) this.sound.playNative(door.sounds[kind], door.ns);
   }
 
+  /** The camera does not close in at an elevator's door (ov5_021D431C, model 75). */
+  private elevatorDoor(x: number, z: number): boolean {
+    return hasNumber(this.findDoor(x, z)!.prop, ELEVATOR_DOOR, baseNs(this.reg));
+  }
+
   doorDone(): boolean {
     return this.doors.every((d) => d.tick >= d.ticks);
   }
@@ -3893,11 +4002,11 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   /** TerrainCollisionHitbox_CollidesWithMapProp on the door hitbox: the placement within tiles [x-1, x+2]×[z, z+1], edges included. */
-  private findDoor(x: number, z: number): { x: number; z: number; animations: Prop['animations']; sounds: Prop['doorSounds']; ns: string } | null {
+  private findDoor(x: number, z: number): { prop: Prop; x: number; z: number; animations: Prop['animations']; sounds: Prop['doorSounds']; ns: string } | null {
     for (const { prop, wx, wz } of this.loadedProps()) {
       if (!prop.animations?.open && !prop.doorSounds) continue;
       if (wx >= (x - 1) * TILE && wx <= (x + 2) * TILE && wz >= z * TILE && wz <= (z + 1) * TILE) {
-        return { x: Math.floor(wx / TILE), z: Math.floor(wz / TILE), animations: prop.animations, sounds: prop.doorSounds, ns: gameOf(this.reg, prop.id).ns };
+        return { prop, x: Math.floor(wx / TILE), z: Math.floor(wz / TILE), animations: prop.animations, sounds: prop.doorSounds, ns: gameOf(this.reg, prop.id).ns };
       }
     }
     return null;

@@ -13,6 +13,7 @@ import type { PixelFont } from '../ui/pixel-font.ts';
 import type { CardStrings } from './strings.ts';
 import { BattleCard } from './card.ts';
 import { cutInEnded } from './cut-ins.ts';
+import { LessonHand } from './hand.ts';
 import { BattleScene, SCENE } from './scene.ts';
 import './battle.css';
 
@@ -86,7 +87,8 @@ export function mountBattle(deps: {
 }): BattleUi {
   const scene = new BattleScene(deps.canvas, { registries: () => deps.game().registries, assets: deps.assets, font: deps.font, frame: () => deps.game().state.options.frame, gender: () => deps.game().state.gender });
   const card = new BattleCard({ game: deps.game, font: deps.pixelFont, strings: deps.strings, assets: deps.assets, pressB: deps.pressB });
-  deps.root.append(card.el);
+  const hand = new LessonHand(deps.root, card.pictures);
+  deps.root.append(card.el, hand.el);
   let layout: Layout | null = null;
   let shown = false;
 
@@ -152,6 +154,16 @@ export function mountBattle(deps: {
     const classes = [...trainers.map((t) => t.class), ...frontier.map((t) => t.class), ...(v.trainer ? [v.trainer.class] : [])];
     scene.preload(v, [...shown, ...own, ...foes], classes);
   };
+  /** The largest scale of the card's font and art, CSS px a DS px. */
+  const maxDot = () => (scene.windowed ? (scene.rect.width / SCENE.width >= 4 ? 3 : 2) : Math.min(window.innerWidth, window.innerHeight) >= 900 ? 3 : 2);
+  /** The catching lesson's hand over the card's button or the bag's (contracts `PointingHand`). */
+  const placeHand = (v: BattleView | null) => {
+    const game = deps.game();
+    const app = game.app();
+    if (app?.app === 'bag' && app.hand) hand.show(`[data-screen="bag"] [data-tap="${app.hand.on}"]`, game.state.tick - app.hand.from, maxDot());
+    else if (v?.hand) hand.show(`.battle-card .bc-${v.hand.on}`, v.tick - v.hand.from, maxDot());
+    else hand.hide();
+  };
   const show = (on: boolean) => {
     if (on === shown) return;
     shown = on;
@@ -181,7 +193,8 @@ export function mountBattle(deps: {
       // The card is placed first: it fits its text to its box.
       placeCard();
       placeSheets(v !== null);
-      card.update(v, scene.windowed ? (scene.rect.width / SCENE.width >= 4 ? 3 : 2) : Math.min(window.innerWidth, window.innerHeight) >= 900 ? 3 : 2, layout?.mode === 'portrait');
+      card.update(v, maxDot(), layout?.mode === 'portrait');
+      placeHand(v);
       if (!v) {
         if (shown && !scene.windowed && ended === null) ended = game.state.tick;
         const left = ended === null ? 0 : RETURN_TICKS - (game.state.tick - ended);

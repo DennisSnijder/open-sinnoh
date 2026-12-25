@@ -620,7 +620,8 @@ export interface Model {
 
 /**
  * Texture animation keyed by texture name (frame swap / pattern) or material name (SRT scroll). 0.80.0: `alpha`, a
- * material's polygon alpha (0-31) by frame; it plays only while a map feature poses its prop (`FeaturesView.propPoses`).
+ * material's polygon alpha (0-31) by frame; it plays only while a map feature poses its prop (`FeaturesView.propPoses`), or with the clip of its
+ * field effect (0.85.0).
  */
 export type TextureAnimation =
   | { id: Id; kind: 'frames'; texture: string; frames: { texture: string; ticks: number }[] }
@@ -633,6 +634,8 @@ export type TextureAnimation =
       /** Per-frame values (length = frames) or a constant. */
       translateS: number[] | number;
       translateT: number[] | number;
+      /** 0.85.0. Where the texture stands while a map feature has stopped its prop (`FeaturesView.stoppedProps`). */
+      stopped?: [number, number];
     }
   | { id: Id; kind: 'alpha'; material: string; alpha: number[] };
 
@@ -1957,6 +1960,12 @@ export interface GameTables {
   headbuttTutor?: Id[];
   /** 0.75.0. The game's in-game trades and the Pokémon lent to the player (init_npc_trade, HeartGold's give_loan_mon), by number. */
   npcTrades?: NpcTrade[];
+  /**
+   * 0.85.0. HeartGold's Lake of Rage at low water (map_matrix.c ShouldUseAlternateLakeOfRage): a map load into one of
+   * `zones` on weekday `day` (0 is Sunday) once `flag` is set puts `value` into `var`, any other clears it; the matrix has
+   * the low water's land as a variant on that var, and `clear`'s weather is then clear.
+   */
+  lowWater?: { zones: Id[]; day: number; flag: Id; var: Id; value: number; clear: Id };
 }
 
 /**

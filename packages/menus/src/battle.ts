@@ -15,8 +15,8 @@
  * asks "Restore which move?" over the Pokémon's moves.
  */
 import { maxPp, medicineEffect, type Bag, type Button, type Id } from '@opensinnoh/core';
-import { dexOf, type AppRequest, type BagView, type Item, type PartyView } from '@opensinnoh/contracts';
-import { menuDialog, type MenuContext } from './context.ts';
+import { dexOf, HAND_TICKS, type AppRequest, type BagView, type Item, type PartyView } from '@opensinnoh/contracts';
+import { menuDialog, menuSe, type MenuContext } from './context.ts';
 import { moveCursor, tapIndex, type Screen, type Step } from './stack.ts';
 import { monName, slotView } from './party.ts';
 import { summaryScreen } from './summary.ts';
@@ -123,6 +123,44 @@ export function battleBagScreen(ctx: MenuContext, req: BagRequest): Screen {
       else if (b === 'b') return select(rows().length);
       return;
     },
+  };
+}
+
+/** SEQ_SE_DP_DECIDE. */
+const SE_DECIDE = 1501;
+/** What the lesson's hand presses: the Poké Balls' pocket, the first ball, USE. */
+const LESSON_PRESSES = ['pocket:2', 'row:0', 'menu:0'] as const;
+
+/**
+ * The catching lesson's bag (decomp BattleBagTask_CatchTutorial): the player only watches the hand press its buttons. The
+ * DS asks USE on a screen of its own, here the bag's action window.
+ */
+export function lessonBagScreen(ctx: MenuContext, req: BagRequest): Screen {
+  // The pocket the player's own battle bag opens on stays theirs.
+  const bag = battleBagScreen({ ...ctx, memory: { ...ctx.memory, battlePocket: 0 } }, req);
+  let press = 0;
+  // The tick the bag opens on shows the hand already.
+  let age = 1;
+  let from = ctx.state.tick;
+  return {
+    view(): BagView {
+      const view = bag.view() as BagView;
+      const menu = press === 2 ? { entries: [{ label: ctx.text.t('bagUse') }, { label: ctx.text.t('bagCancel') }], cursor: 0 } : null;
+      return { ...view, menu, hand: { on: LESSON_PRESSES[press]!, from } };
+    },
+    tick(): Step {
+      age++;
+      if (age === HAND_TICKS.press) menuSe(ctx, SE_DECIDE);
+      if (age < HAND_TICKS.gone) return;
+      const on = LESSON_PRESSES[press]!;
+      if (on === 'menu:0') return bag.input({ tap: 'row:0' });
+      if (on === 'pocket:2') bag.input({ tap: on });
+      press++;
+      age = 1;
+      from = ctx.state.tick;
+      return;
+    },
+    input: () => undefined,
   };
 }
 

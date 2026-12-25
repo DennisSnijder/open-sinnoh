@@ -28,10 +28,22 @@ const NAME = { x: 146, y: 174, w: 110, h: 16 };
 const CENTRED = { x: 24, w: 208 };
 /** The panel, DS px: the DS's description window (28×16 tiles, eight lines) under a signpost, and their margins. */
 const PANEL = { w: 238, h: 196 };
+/**
+ * Where that panel's text would come out small (a phone held sideways), its lines are wrapped anew for a taller or a wider
+ * panel, whichever leaves the map and the text larger: the longest descriptions of the game, and a line to spare.
+ */
+const SMALL_PANELS: readonly PanelSize[] = [{ w: 172, h: 228 }, { w: 326, h: 148 }];
+/** Text under this scale (CSS px per DS px) is small. */
+const SMALL = 1.25;
 /** The panel's text is at least this much of the map's scale, so it stays legible next to it. */
 const PANEL_SHARE = 0.6;
 /** The window's room around it, and its smallest map scale (CSS px per DS px); below that the board fills the view. */
 const WINDOW = { margin: 16, scale: 3 };
+
+interface PanelSize {
+  w: number;
+  h: number;
+}
 
 export interface MapLayout {
   /** CSS px per DS px of the map and of the panel. */
@@ -39,22 +51,31 @@ export interface MapLayout {
   c: number;
   /** The panel is beside the map, not below it. */
   beside: boolean;
+  /** The panel's DS px (at least: it is as high as a map beside it, as wide as one above it). */
+  panel: PanelSize;
 }
 
 /** The largest map (at most `max`) with its panel in width × height, both at whole device pixels: beside or below, whichever leaves the map larger. */
 export function mapLayout(width: number, height: number, dpr: number, max = Infinity): MapLayout {
   const whole = (scale: number) => Math.floor(scale * dpr + 1e-6);
-  for (let n = whole(Math.min(max, width / W, height / H)); n > 0; n--) {
+  const most = whole(Math.min(max, width / W, height / H));
+  /** The larger text of beside and below, with the map at `n` device px per DS px. */
+  const at = (n: number, panel: PanelSize): MapLayout | undefined => {
     const k = n / dpr;
     const fits = [
-      { beside: true, c: whole(Math.min(k, (width - W * k) / PANEL.w, height / PANEL.h)) },
-      { beside: false, c: whole(Math.min(k, width / PANEL.w, (height - H * k) / PANEL.h)) },
+      { beside: true, c: whole(Math.min(k, (width - W * k) / panel.w, height / panel.h)) },
+      { beside: false, c: whole(Math.min(k, width / panel.w, (height - H * k) / panel.h)) },
     ].filter((f) => f.c >= n * PANEL_SHARE);
     const best = fits.sort((a, b) => b.c - a.c)[0];
-    if (best) return { k, c: best.c / dpr, beside: best.beside };
-  }
+    return best && { k, c: best.c / dpr, beside: best.beside, panel };
+  };
+  const maps = Array.from({ length: Math.max(0, most) }, (_, i) => most - i);
+  const own = maps.flatMap((n) => at(n, PANEL) ?? [])[0];
+  if (own && own.c >= SMALL) return own;
+  const small = maps.flatMap((n) => SMALL_PANELS.flatMap((p) => at(n, p) ?? []));
+  const best = [...(own ? [own] : []), ...small].sort((a, b) => b.c - a.c || b.k - a.k)[0];
   // Smaller than any supported view: one device pixel each.
-  return { k: 1 / dpr, c: 1 / dpr, beside: width > height };
+  return best ?? { k: 1 / dpr, c: 1 / dpr, beside: width > height, panel: PANEL };
 }
 
 /** A block's tap area: 16 DS px square around its position. */
@@ -73,6 +94,8 @@ class TownMapScene {
   private readonly images = new Map<string, Img | null>();
   private boxesKey = '';
   private panelKey = '';
+  /** The panel is not as wide as the DS's description window, so its lines are not the DS's. */
+  private rewrap = false;
   private last: { d: DrawContext; v: TownMapView } | null = null;
 
   constructor(private readonly art: Art) {
@@ -100,7 +123,7 @@ class TownMapScene {
     const max = panelScale(size.width, size.height, ctx.compact);
     const framed = max ? mapLayout(size.width - 2 * WINDOW.margin, size.height - 2 * WINDOW.margin, dpr, max) : null;
     const isWindow = framed !== null && framed.k >= WINDOW.scale;
-    const { k, c, beside } = isWindow ? framed : mapLayout(size.width, size.height, dpr);
+    const { k, c, beside, panel } = isWindow ? framed : mapLayout(size.width, size.height, dpr);
     this.root.classList.toggle('is-window', isWindow);
     this.board.classList.toggle('is-beside', beside);
     this.stage.style.width = `${W * k}px`;
@@ -108,8 +131,9 @@ class TownMapScene {
     this.board.style.setProperty('--k', `${k}px`);
     this.stage.style.setProperty('--dot', `${k}px`);
     this.panel.style.setProperty('--dot', `${c}px`);
-    this.panel.style.width = `${beside ? PANEL.w * c : W * k}px`;
-    this.panel.style.height = `${beside ? H * k : PANEL.h * c}px`;
+    this.panel.style.width = `${beside ? panel.w * c : Math.max(W * k, panel.w * c)}px`;
+    this.panel.style.height = `${beside ? Math.max(H * k, panel.h * c) : panel.h * c}px`;
+    this.rewrap = panel !== PANEL;
     return { k, c };
   }
 
@@ -162,7 +186,7 @@ class TownMapScene {
   }
 
   private drawPanel(d: DrawContext, details: TownMapView['details'], signs: TownMap['signs']): void {
-    const key = JSON.stringify([details, d.scale]);
+    const key = JSON.stringify([details, d.scale, this.rewrap]);
     if (key === this.panelKey) return;
     this.panelKey = key;
     if (!details) return this.panel.replaceChildren();
@@ -174,7 +198,7 @@ class TownMapScene {
     this.art.frame(post, board);
     if (sign.kind !== 'landmark') post.append(this.art.cells(path(signs.pictures[sign.kind]), [sign.picture], d.scale)!);
     post.append(d.text(details.name, [fg, shadow]));
-    this.panel.replaceChildren(post, ...[details.area, details.landmark].flatMap((t) => (t === null ? [] : [el('div', 'town-map-about', d.flow(t, true, [fg, shadow]))])));
+    this.panel.replaceChildren(post, ...[details.area, details.landmark].flatMap((t) => (t === null ? [] : [el('div', 'town-map-about', d.flow(t, !this.rewrap, [fg, shadow]))])));
   }
 
   private drawBoxes(d: DrawContext, v: TownMapView): void {

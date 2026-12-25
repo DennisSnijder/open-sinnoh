@@ -20,6 +20,7 @@ const TOUCH: Readonly<Record<string, Screen>> = {
   phone: { width: 390, height: 844, dpr: 3 },
   'phone-small': { width: 375, height: 812, dpr: 3 },
   landscape: { width: 844, height: 390, dpr: 3 },
+  'landscape-small': { width: 667, height: 375, dpr: 2 },
   tablet: { width: 820, height: 1180, dpr: 2 },
   'tablet-landscape': { width: 1180, height: 820, dpr: 2 },
 };

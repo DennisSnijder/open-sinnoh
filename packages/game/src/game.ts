@@ -72,7 +72,7 @@ import {
 import { countBattle, elapseBerryMinutes, newBerryPatches, recordBattle, shayminClockRevert, shayminToLand, tarnishBadges } from '@opensinnoh/services';
 import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
-import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, teleportDestination, usableFieldMoves } from './field-moves.ts';
+import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
@@ -193,6 +193,9 @@ const WHEEL_HOLD = 8;
 
 /** decomp SEQ_SE_DP_WIN_OPEN: the start menu opening (FieldSystem_ShowStartMenu → StartMenu_Init). */
 const SEQ_SE_DP_WIN_OPEN = 1533;
+/** Decomp FLAG_ON_CYCLING_ROAD, and SEQ_PL_BICYCLE, which its script plays there (set_cycling_bgm). */
+const FLAG_ON_CYCLING_ROAD = 2452;
+const SEQ_PL_BICYCLE = 1189;
 
 /** Buttons that open the start menu on an idle field (decomp FieldInput: X; Start too, here). */
 const OPENS_MENU = ['x', 'start'] as const;
@@ -729,8 +732,6 @@ export function createGame(options: GameOptions): Game {
       journalEvent(registries, state, JOURNAL_EVENT.sweetScent, mapOf(state.player.zone));
       return world.sweetScent(slot);
     }
-    // The map changes on foot (FieldTask_MapChangeFly, FieldTask_ChangeMapByFieldWarp): the bike's BGM ends.
-    if (state.playerState === 'cycle') sound.setSpecialBgm(null);
     if (move.endsWith(':MOVE_FLY')) {
       if (location === undefined) throw new Error('Fly needs the Town Map\'s location');
       const dest = flyDestination(registries, location);
@@ -971,6 +972,10 @@ export function createGame(options: GameOptions): Game {
       // Without menu apps (headless hosts) the entry cannot be shown; the battle goes on.
       log.stub('game:pokedex-entry', 'no menu apps in this game: the Pokédex entry after a catch is skipped');
       b.run.appDone({ app: 'pokedex-entry' });
+    } else if (request?.app === 'bag-select' && request.lesson) {
+      // Nor the catching lesson's bag, which nobody answers: its one item, the ball, is picked.
+      log.stub('game:lesson-bag', "no menu apps in this game: the catching lesson's bag is skipped");
+      b.run.appDone({ app: 'bag-select', item: Object.values(request.bag).flat()[0]!.item, target: null });
     }
     const result = b.run.done();
     if (result) recordBattle(state, registries, result);
@@ -983,6 +988,8 @@ export function createGame(options: GameOptions): Game {
       battle = null;
     } else if (result) {
       const run = b.run;
+      // Before the field's return: the map's scripts may ask for it (VAR_BATTLE_RESULT, encounter.c).
+      lastResult = result;
       applyBattleResult(state, registries, b.setup, result, { countDefeat, foe: () => run.view().battlers.find((x) => x.side === 'enemy') });
       // The field's return (decomp encounter.c FieldTransition_StartMap → FieldMap_Init), for every field battle:
       // unless the player lost or drew (the tutorial whatever its result), the field is rebuilt, which runs the
@@ -996,7 +1003,6 @@ export function createGame(options: GameOptions): Game {
       // A script's own wild battles (the tutorial, static and legendary ones) log as scripted.
       const kind = b.setup.kind === 'wild' || b.setup.kind === 'safari' ? 'wild' : b.setup.kind === 'tutorial' || b.setup.kind === 'static' || b.setup.kind === 'legendary' ? 'scripted' : 'trainer';
       battles.push({ tick: state.tick, kind, trainers: b.setup.trainers, species: b.setup.wild.map((w) => w.species), result: result.outcome, turns: result.turns, topology: b.setup.topology ?? 'single' });
-      lastResult = result;
       if (b.redHp.flag & 1) sound.stopSeBySource(SEQ_SE_DP_HINSI);
       battle = null;
       fieldReplaced = true;
@@ -1346,6 +1352,11 @@ export function createGame(options: GameOptions): Game {
       // The days and minutes the game was closed for.
       updateGameTime(next.gameTime, clock(), (days) => daysPassed(registries, next, days), (minutes) => timedEvents(registries, next, minutes, clock()));
       wire(next);
+      // The special BGM is not in the save (the DS saves it): on the Bicycle it is the ride's, on the Cycling Road the road's.
+      if (entry === 'load' && state.playerState === 'cycle') {
+        const road = systemFlag(registries, state, FLAG_ON_CYCLING_ROAD);
+        sound.setSpecialBgm(road ? sound.sequenceBySource(SEQ_PL_BICYCLE) : sound.rideBgm('cycle', state.player.zone));
+      }
       world.enter(entry);
       hearZone(watchZone());
       // FieldTask_LoadSavedGameMap: a journal two or more days old opens first, as saved (Journal_CheckOpenOnContinue);

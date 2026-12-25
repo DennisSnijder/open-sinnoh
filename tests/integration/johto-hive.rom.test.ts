@@ -150,7 +150,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J4: Azalea and Ilex Forest (OPENSINNOH_NDS_R
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.3.0';
     const hive = readJohtoReplay('j4-hive.replay');
     const { game, change } = await playedFrom(save, hive.slice(hive.indexOf('# Union Cave'), hive.indexOf('until idle', hive.indexOf('# Union Cave')) + 10), 'arrival');
-    expect(change.updated).toEqual(['johto@0.3.0→0.7.0']);
+    expect(change.updated).toEqual(['johto@0.3.0→0.8.0']);
     expect(game.state.player.zone).toBe('hgss:MAP_UNION_CAVE_1F');
   }, 600_000);
 

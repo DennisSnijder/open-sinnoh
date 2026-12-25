@@ -38,6 +38,8 @@ it('a view is still between ticks only while nothing it draws moves', () => {
     { features: { models: [{ key: 'a', position: moved, rotation: at, prev: at }] } },
     { distortion: {} },
     { viewCamera: {} },
+    { cameraFov: { prev: -1, cur: 0 } },
+    { darkness: { radius: 32, opening: { prev: 0, cur: 1 } } },
   ])
     expect(stillBetweenTicks({ ...view, ...change } as unknown as FieldView), JSON.stringify(change)).toBe(false);
 });
@@ -196,6 +198,17 @@ it('splits a texture with per-texel alpha into its opaque texels and a transluce
   // Polygon alpha under 31: translucent whatever the texels.
   const shadow = await mesh(mat([255, 0, 0, 255], true, { alpha: 9 }));
   expect([shadow.material.transparent, (shadow.material as THREE.MeshBasicMaterial).opacity, output(shadow.material).texels, shadow.children.length]).toEqual([true, 9 / 31, 'blend', 0]);
+});
+
+it('a scroll stands at its stop while its prop is stopped (the Rocket hideout\'s machines)', async () => {
+  const materials = new Materials(new AssetCache({ get: () => Promise.reject(new Error('no assets')) }), [], { stub: () => {} });
+  const src = Object.assign(new THREE.MeshStandardMaterial({ map: new THREE.DataTexture(new Uint8Array(16).fill(255), 2, 2) }), { name: 'belt', userData: { lantern: { alpha: 31 } } });
+  const scroll = { id: 'test:BELT' as const, kind: 'scroll' as const, material: 'belt', frames: 4, translateS: 0, translateT: [0, 0.25, 0.5, 0.75], stopped: [0.5, 0.125] as [number, number] };
+  const { map } = (await materials.convert(src, undefined, false, [scroll])) as THREE.MeshBasicMaterial;
+  materials.animate(2);
+  expect(map!.offset.toArray()).toEqual([0, 0.5]);
+  materials.animate(3, [], new Map(), new Set([scroll.id]));
+  expect(map!.offset.toArray()).toEqual([0.5, 0.125]);
 });
 
 it('an alpha animation fades its material only while a map feature poses it: opaque at 31, blended below, gone at 0', async () => {

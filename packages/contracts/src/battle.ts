@@ -17,6 +17,7 @@ import type { StubLog } from './runtime.ts';
 import type { Registries } from './runtime.ts';
 import type { InputFrame } from './ui.ts';
 import type { FrontierBattle } from './frontier.ts';
+import type { PointingHand } from './pointing-hand.ts';
 
 /**
  * Decomp battle types (0.14.0: all four run): `wild`; `trainer` singles (StartTrainerBattle);
@@ -448,6 +449,8 @@ export interface BattleView {
   /** The textbox: the message so far (lines joined by \n) and whether it is complete. */
   message: { text: string; done: boolean } | null;
   prompt: BattlePrompt | null;
+  /** 0.84.0. A `tutorial` battle's prompts are the counterpart's, answered by this hand; absent while it is away. */
+  hand?: PointingHand;
   /**
    * The thrown ball (0.12.0): the ball item, its DS px centre, the `battle/ball_throws/<ball>` animation
    * (0 spinning, 1 opening) and the tick into it, and its tilt in turns (the shakes). Null when none.
