@@ -44,7 +44,7 @@ export const ENHANCED_OFF: EnhancedConfig = { camera: 'off', dof: false, particl
 export const ENHANCED_PRESETS = {
   /** The DS's picture in better light: soft lamplight, shaped shadows and glints, nothing that hides or veils the map. */
   subtle: { camera: 'off', dof: false, particles: true, bloom: true, grade: true, ao: false, lamps: true, sun: false, pools: 0.6, woods: false, clouds: false, casts: false, water: 'off', lowPower: false },
-  cinematic: { camera: 'off', dof: true, particles: true, bloom: true, grade: true, ao: true, lamps: true, sun: true, pools: 1, woods: false, clouds: false, casts: false, water: 'off', lowPower: false },
+  cinematic: { camera: 'off', dof: true, particles: true, bloom: true, grade: true, ao: true, lamps: true, sun: true, pools: 1, woods: true, clouds: false, casts: false, water: 'off', lowPower: false },
 } as const satisfies Record<string, EnhancedConfig>;
 
 export type VisualStyle = 'ds' | keyof typeof ENHANCED_PRESETS;
