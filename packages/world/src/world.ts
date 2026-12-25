@@ -2869,6 +2869,8 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   fieldReturned(): void {
+    const result = this.wildFoe && this.battles.done();
+    if (result) this.radar?.battleOver(result.outcome);
     if (!this.distortion()) return;
     this.feature = createMapFeature(this.featureHost);
     this.syncState();

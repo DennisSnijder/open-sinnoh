@@ -18,7 +18,7 @@ function system(extra: Partial<Registries> = {}) {
   const registries = { ...loadGamePacks([readPack('fixture')]).registries, ...extra } as Registries;
   const sent: AudioCommand[] = [];
   const log = new CountingStubLog(() => {});
-  const field = { surfing: false, cycling: false };
+  const field = { surfing: false, cycling: false, radar: false };
   let hour = 12;
   const flags = new Set<Id>();
   const sound = new SoundSystem({ registries, log, hour: () => hour, field: () => field, flag: (id) => flags.has(id), output: { send: (c) => void sent.push(c) } });
@@ -167,6 +167,22 @@ describe('SoundSystem', () => {
       for (let i = 0; i < 1000 && (sound.tick(), sound.waitFanfare()); i++);
       expect(sound.bgmHandles()).toEqual([{ handle: 'field-bgm', seq: theme }]);
     }
+  });
+
+  it("a live Poké Radar chain keeps its music over the zone's and the special one, but not over Surf's", () => {
+    const sequences = rides();
+    const radar = 'fixture:SEQ_RADAR' as Id;
+    sequences.set(radar, { ...sequences.get(F('SEQ_ROUTE'))!, id: radar, sourceIndex: 1150 });
+    const { sound, field } = system({ sequences });
+    field.radar = true;
+    sound.playBgm(radar);
+    sound.playBattleBgm(F('SEQ_TOWN'));
+    sound.playEffectiveForZone(F('TOWN'));
+    expect(sound.currentBgm()).toBe(radar);
+    sound.setSpecialBgm(F('SEQ_ROUTE'));
+    expect(sound.effectiveBgm(F('TOWN'))).toBe(radar);
+    field.surfing = true;
+    expect(sound.effectiveBgm(F('TOWN'))).toBe('fixture:SEQ_SURF');
   });
 
   it("Johto's zones have HeartGold's own themes for the rides", () => {
