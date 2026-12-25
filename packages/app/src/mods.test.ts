@@ -14,13 +14,18 @@ const pack = (id: string, base?: string, name = id): PackData => ({
 });
 
 describe('mods', () => {
-  it('bundles the original platinum-demo mod and the fogbound-valley and johto expansions (no ROM content) for the platinum base', () => {
+  it('bundles the original platinum-demo mod and the aurora-isle, fogbound-valley and johto expansions (no ROM content) for the platinum base', () => {
     expect(BUNDLED_MODS.map((p) => [p.manifest.id, p.manifest.base, p.provenance])).toEqual([
+      ['aurora-isle', 'platinum', 'original'],
       ['fogbound-valley', 'platinum', 'original'],
       ['johto', 'platinum', 'original'],
       ['platinum-demo', 'platinum', 'original'],
     ]);
-    const [valley, johto, demo] = BUNDLED_MODS as [PackData, PackData, PackData];
+    const [isle, valley, johto, demo] = BUNDLED_MODS as [PackData, PackData, PackData, PackData];
+    // Aurora Isle: needs only Platinum, and touches only Canalave City (Halvard at the dock).
+    expect(isle.manifest.dependencies).toEqual({ platinum: '^0.1.0' });
+    expect(isle.patches.map((p) => p.id)).toEqual(['platinum:MAP_HEADER_CANALAVE_CITY']);
+    expect(Object.keys(isle.scripts.labels).every((l) => l.startsWith('aurora-isle:'))).toBe(true);
     // Johto: the add-on's content made playable; its own labels and four of HeartGold's, and patches into Platinum's and the add-on's zones.
     expect(johto.manifest.dependencies).toEqual({ platinum: '^0.1.0', hgss: '^1.1.0' });
     expect(Object.keys(johto.scripts.labels).filter((l) => !l.startsWith('johto:'))).toEqual(['hgss:scr_seq_R36/off_1c6', 'hgss:scr_seq_R30R0201/off_2e8', 'hgss:scr_seq_T24/off_f0', 'hgss:scr_seq_R39/off_156']); // Floria without the Berry Pots, Oak's part at Mr. Pokémon's house, Fly's giver without the Radio Tower's story, Baoba without a phone number
@@ -33,7 +38,7 @@ describe('mods', () => {
     expect(valley.patches.map((p) => p.id)).toEqual(['platinum:MAP_HEADER_ROUTE_210_NORTH']);
     expect(Object.keys(valley.scripts.labels).every((l) => l.startsWith('fogbound-valley:'))).toBe(true);
     // Their own records are all in their namespace.
-    for (const mod of [valley, demo]) for (const records of Object.values(mod.registries)) for (const r of records) expect(r.id.startsWith(`${mod.manifest.id}:`)).toBe(true);
+    for (const mod of [isle, valley, demo]) for (const records of Object.values(mod.registries)) for (const r of records) expect(r.id.startsWith(`${mod.manifest.id}:`)).toBe(true);
   });
 
   it('reads bundled files grouped by pack folder', () => {

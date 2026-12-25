@@ -1,5 +1,5 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
-import { isBasePoketchApp, type GameState, type Labels, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
+import { isBasePoketchApp, JOURNAL_EVENT, type GameState, type Labels, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
 import { copyPlain, nsOf, type Id, type LoadedPacks, type Pokemon } from '@opensinnoh/core';
 import { savedPacks } from './packs.ts';
 import { collectRefs, validate, ValidationError } from './schema.ts';
@@ -50,7 +50,8 @@ function pokemonAt(state: GameState, registries: Registries, paths: readonly str
  * flags and vars start at their initial values), updated within its major version, or removed. A removed or updated mod's namespace is
  * adapted to what the packs have now: its flags and vars they lack are dropped, saved objects whose event is gone (a
  * patched-in NPC) with them, its Pokétch apps they lack (with their state) and a TV interview naming one, and a previous
- * zone they lack becomes the player's (`GameState.previousZone`, the roamers' recent zones). Anything else of that
+ * zone they lack becomes the player's (`GameState.previousZone`, the roamers' recent zones, the journal's pages, whose
+ * lines about its caves and trainers go). Anything else of that
  * namespace the save still names and the packs lack (the player standing in its zone, a Pokémon or item of it) refuses
  * the change: a removed mod stays on, an updated one keeps its old version. Edits `state` (packs, flags, vars, objects,
  * apps) to the new set and says what changed; throws `PackMismatchError` otherwise. Cosmetic packs are not part of a
@@ -122,6 +123,14 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     if (lacks('zones', state.previousZone as Id)) state.previousZone = state.player.zone;
     if (state.roamers.previous !== null && lacks('zones', state.roamers.previous)) state.roamers.previous = null;
     if (state.roamers.current !== null && lacks('zones', state.roamers.current)) state.roamers.current = null;
+    // The journal's pages: a day that began in such a zone, a cave or house of it that was left (by its map label), and
+    // the last trainer beaten.
+    const places = new Set([...registries.zones.values()].map((z) => z.mapPopup?.label));
+    for (const page of state.journal) {
+      if (lacks('zones', page.zone)) page.zone = state.player.zone;
+      page.events = page.events.filter((e) => (e.type !== JOURNAL_EVENT.leftCave && e.type !== JOURNAL_EVENT.leftBuilding) || places.has(e.value));
+      if (page.trainer && (lacks('trainers', page.trainer.trainer) || lacks('zones', page.trainer.zone))) page.trainer = null;
+    }
     // Its Pokétch apps the packs lack go as its flags do (with their state; the current app moves on), and a TV
     // interview naming one. A changed mod's apps that were turned off run again: the new version may have fixed them.
     const p = state.poketch;

@@ -150,6 +150,9 @@ moves, abilities and types of a mod's own in battle, and its changes to the game
 asset pack). The first expansion, the Fogbound Valley, and an original no-ROM demo, *The Lantern of Mossbrook*, for
 development and tests (not in the production build).
 
+**Aurora Isle.** A bundled mod, off by default, that needs no add-on: from Canalave City a boat sails to a snowy island
+whose great lamp has gone dark. Its land, models, light and weather are its own, made by the generator beside it.
+
 ## Next
 
 - **Town extras:** the TV's group segments, once groups exist.

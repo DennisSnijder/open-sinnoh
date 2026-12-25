@@ -43,7 +43,13 @@ export function printJournalPage(ctx: MenuContext, t: JournalTables, page: Journ
     return id;
   };
   const msg = (i: number, ...slots: string[]) => ctx.text.text(bank(t.banks.entries, i), ...slots);
-  const location = (label: number) => ctx.text.text(bank(t.banks.locations, label));
+  /** A place's name by its map label; a mod's label is past the ROM's names, and its zone has the name itself. */
+  const location = (label: number) => {
+    if (label < reg.textBanks.get(t.banks.locations)!.messages.length) return ctx.text.text(bank(t.banks.locations, label));
+    const zone = [...reg.zones.values()].find((z) => z.mapPopup?.label === label);
+    if (!zone) throw new Error(`journal: no zone has the map label ${label}`);
+    return zone.name;
+  };
   const zoneLabel = (zone: Id) => {
     const label = reg.zones.get(zone)?.mapPopup?.label;
     if (label === undefined) throw new Error(`journal: ${zone} has no map label`);

@@ -59,7 +59,8 @@ Versions: contracts 0.96.0, importer `platinum-123`, HeartGold importer `heartgo
 - Mods beyond the pack format, TypeScript scripts (run by themselves after a step, a catch or a battle too), the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
-  Valley expansion needs it, and plays its whole quest through five areas.
+  Valley expansion needs it, and plays its whole quest through five areas. Aurora Isle, the second bundled quest, needs
+  no add-on and is made of its own land and models.
 - The Johto expansion (docs/research/johto-expansion.md) is at J8, for players who add their HeartGold ROM (the ROM page
   offers it under Platinum, and adding it turns Johto on): the `hgss` add-on imports Johto (its zones, scripts,
   trainers and encounters; Kanto left out), and after the Hall of Fame a

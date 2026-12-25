@@ -195,14 +195,15 @@ export class Chunks {
       const meshes = meshesOf(root);
       for (const mesh of meshes) {
         const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-        const material = await this.field.materials.convert(singleMaterial(mesh, modelId), set, 'color' in geometry.attributes, this.field.modelAnimations.get(modelId), ownSet);
         geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld));
         const src = singleMaterial(mesh, modelId);
+        // First the light: it is the vertex colours of a model that brings none (a mod's).
+        const l = lit(mesh, geometry, null, source);
+        const material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(modelId), ownSet);
         const glow = glowOf(src);
         // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
         const foot = camera.projection === 'perspective' && meshes.length === 1 ? cardFoot(geometry, material) : null;
         if (foot) cards.push({ geometry, foot });
-        const l = lit(mesh, geometry, null, source);
         parts.push({ geometry, material, lit: l, glow });
       }
       if (once) this.field.assets.copied(ref);
