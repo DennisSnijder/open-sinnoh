@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.92.0: `BattleView.enemyTrainer.introAt?` and `enemyTrainer2.introAt?`, the tick at which a trainer's picture starts its
+  intro animation.
 - 0.89.0: `ActorView.noShadow?` (a trainer still hidden under its mound casts none).
 - 0.88.0 (same schema v27, an optional field): `GameState.packs[].name?`, the name of a mod a save was made with, so a game
   without it can still say which one the save wants. Older saves have none and show the id; a build before 0.88.0 calls a

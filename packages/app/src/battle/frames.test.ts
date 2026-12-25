@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import type { Ui2dAnimation } from '@opensinnoh/contracts';
+import { frameAt, trainerFrame } from './frames.ts';
+
+/** Frames as [cell, 60 Hz frames]. */
+const anim = (mode: Ui2dAnimation['mode'], ...frames: [number, number][]): Ui2dAnimation => ({ mode, loopStart: 0, frames: frames.map(([cell, ticks]) => ({ cell, ticks })) });
+
+describe('frameAt', () => {
+  it('a forward animation stays on its last frame, a looping one goes round', () => {
+    const cells = (mode: Ui2dAnimation['mode']) => [0, 1, 2, 4, 5, 6, 8].map((t) => frameAt(anim(mode, [3, 2], [7, 3]), t).cell);
+    expect(cells('forward')).toEqual([3, 3, 7, 7, 7, 7, 7]);
+    expect(cells('loop')).toEqual([3, 3, 7, 7, 3, 3, 7]);
+  });
+});
+
+describe('trainerFrame', () => {
+  const rest = anim('loop', [8, 4]);
+  const intro = anim('forward', [0, 4], [1, 6], [8, 40]);
+  const slideIn = anim('loop', [9, 4]);
+  const cells = (animations: Ui2dAnimation[], introAt: number | undefined, ticks: number[], calm = false) => ticks.map((t) => trainerFrame(animations, introAt, t, calm).cell);
+
+  it('slides in with its slide-in pose, then plays the intro at two frames a tick and keeps its last', () => {
+    expect(cells([rest, intro, slideIn], 62, [0, 61, 62, 63, 64, 66, 67, 86, 87, 1000])).toEqual([9, 9, 0, 0, 1, 1, 8, 8, 8, 8]);
+  });
+  it('slides in at rest without a slide-in pose', () => {
+    expect(cells([rest, intro], 62, [0, 61, 62])).toEqual([8, 8, 0]);
+  });
+  it('is at rest when it comes back to speak, and throughout with reduce motion', () => {
+    expect(cells([rest, intro, slideIn], undefined, [0, 62, 500])).toEqual([8, 8, 8]);
+    expect(cells([rest, intro, slideIn], 62, [0, 62, 66, 500], true)).toEqual([8, 8, 8, 8]);
+  });
+  it('a picture at rest may move (Palmer), but not with reduce motion', () => {
+    const cape = anim('loop', [0, 12], [1, 12]);
+    expect(cells([cape, intro], undefined, [0, 5, 6, 11, 12])).toEqual([0, 0, 1, 1, 0]);
+    expect(cells([cape, intro], undefined, [0, 6], true)).toEqual([0, 0]);
+  });
+  it('an ordinary trainer has only its rest, a plain picture only its first cell', () => {
+    expect(cells([anim('loop', [0, 4])], 62, [0, 62, 90])).toEqual([0, 0, 0]);
+    expect(trainerFrame(undefined, 62, 70, false).cell).toBe(0);
+  });
+});

@@ -18,13 +18,14 @@
 import type { Id } from '@opensinnoh/core';
 import { deskScale, type Rect } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
-import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dAnimation, type Ui2dSheet } from '@opensinnoh/contracts';
+import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
 import { drawText, textWidth } from '@opensinnoh/text';
 import { plainText } from '@opensinnoh/menus';
 import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
 import { capFlash } from '@opensinnoh/render/flash';
+import { frameAt, trainerFrame } from './frames.ts';
 import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
@@ -99,16 +100,6 @@ function actorBob(view: BattleView, battler: number): number {
 const SHADOW_DY = 36;
 /** The substitute's doll has the small shadow, right under it (decomp ov12_02238390). */
 const DOLL_SHADOW = { size: 1, x: 0 };
-/** A sheet animation's cell after `tick` ticks: a looping one goes round, a forward one stays on its last. */
-function cellAt(anim: Ui2dAnimation, tick: number): number {
-  const total = anim.frames.reduce((n, f) => n + f.ticks, 0);
-  let left = anim.mode === 'loop' ? tick % total : tick;
-  for (const f of anim.frames) {
-    if (left < f.ticks) return f.cell;
-    left -= f.ticks;
-  }
-  return anim.frames[anim.frames.length - 1]!.cell;
-}
 /** Draw order on a side: the back slot first (the enemy's second, the player's first). */
 const drawOrder = (side: BattlerView['side'], battlers: readonly BattlerView[]) => battlers.filter((b) => b.side === side).sort((a, b) => (side === 'enemy' ? b.position - a.position : a.position - b.position));
 /**
@@ -452,8 +443,8 @@ export class BattleScene {
     // Trainers: a lone one at its side's solo spot; two enemy trainers and every trainer of a 2vs2 at their battlers'
     // spots (decomp BattleDisplay_InitTaskSetTrainerEncounter), the back slot drawn first.
     const spots = trainerSpots(view.topology);
-    if (view.enemyTrainer2 && !waiting) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2));
-    if (view.enemyTrainer && !waiting) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy));
+    if (view.enemyTrainer2 && !waiting) this.shifted(spots.enemy2.x, spots.enemy2.y, () => this.drawEnemyTrainer(view.enemyTrainer2!, spots.enemy2, view.tick));
+    if (view.enemyTrainer && !waiting) this.shifted(spots.enemy.x, spots.enemy.y, () => this.drawEnemyTrainer(view.enemyTrainer!, spots.enemy, view.tick));
     // The terrain's flash, under the Pokémon.
     if (view.opening) this.layer('source-over', css555(view.opening.color), view.opening.white ? capFlash(view.opening.amount / 16) : view.opening.amount / 16);
     const battlers = waiting ? [] : view.battlers;
@@ -752,10 +743,12 @@ export class BattleScene {
       });
   }
 
-  /** An opposing trainer's front sprite (its first cell) on its spot, slid by `dx`. */
-  private drawEnemyTrainer(t: NonNullable<BattleView['enemyTrainer']>, at: { x: number; y: number }): void {
+  /** An opposing trainer's front sprite on its spot, slid by `dx`, in its animation's frame. */
+  private drawEnemyTrainer(t: NonNullable<BattleView['enemyTrainer']>, at: { x: number; y: number }, tick: number): void {
     const s = this.sheet(this.deps.registries().trainerSprites.get(t.class)?.front);
-    if (s) this.cell(s, 0, at.x + t.dx, at.y);
+    if (!s) return;
+    const f = trainerFrame(s.sheet.animations, t.introAt, tick, this.calm.matches);
+    this.cell(s, f.cell, at.x + t.dx + (f.dx ?? 0), at.y + (f.dy ?? 0));
   }
 
   /** A trainer's back sprite (the player's, an AI partner's) on its spot: its throw frame while it throws. */
@@ -796,7 +789,7 @@ export class BattleScene {
     ctx.globalAlpha = ball.alpha;
     const anim = s?.sheet.animations?.[ball.anim];
     if (s && anim) {
-      const c = s.sheet.cells[cellAt(anim, ball.tick)]!;
+      const c = s.sheet.cells[frameAt(anim, ball.tick).cell]!;
       // Darkened (the DS fades the ball's palette toward black) on a copy of the cell.
       const g = this.scratchCtx(c.w, c.h);
       g.drawImage(s.img, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
@@ -930,7 +923,7 @@ export class BattleScene {
     if (!s) return;
     this.ctx.save();
     this.ctx.globalAlpha = gauge.alpha;
-    for (const p of gauge.sprites) this.cell(s, cellAt(s.sheet.animations![p.anim]!, p.tick), p.x, p.y);
+    for (const p of gauge.sprites) this.cell(s, frameAt(s.sheet.animations![p.anim]!, p.tick).cell, p.x, p.y);
     this.ctx.restore();
   }
 
