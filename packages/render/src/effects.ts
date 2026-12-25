@@ -21,10 +21,10 @@ const OFFSETS: [RegExp, Vec3][] = [
   [/^(VERY_)?TALL_GRASS$/, [0, 0, 10]],
   [/^MUD_GRASS$/, [-0.5, 0, 5]],
   [/^(SHALLOW_WATER_RIPPLE|LANDING_DUST|REVEAL_SMOKE)$/, [0, 0, 8]],
-  // ov5_021F3678: 11 units off the wall and 14 up, 32 up to the ceiling; the picture's bottom is 16 under that.
+  // ov5_021F3678: 11 units off the wall and 14 up its middle, 32 up to the ceiling its top; here the frame's bottom.
   [/^LANDING_DUST_EAST_WALL$/, [11, -2, 17]],
   [/^LANDING_DUST_WEST_WALL$/, [-11, -2, 17]],
-  [/^LANDING_DUST_CEILING$/, [0, 16, 8]],
+  [/^LANDING_DUST_CEILING$/, [0, 0, 8]],
   [/^PUDDLE_SPLASH$/, [0, 0, 1]],
   [/^FOOTPRINT_(SAND|SNOW)_|^TRACK_SAND_/, [0, 0, 1]],
   [/^TRACK_SNOW_/, [0, 0, -2]],
@@ -54,6 +54,7 @@ const YAW: Record<Facing, number> = { up: 180, down: 0, left: 270, right: 90 };
 /** Footprints and tracks: opaque for 16 ticks, then alpha −2 (of 31) per tick (ov5_021F1CC8.c). */
 const FADES = /^(FOOTPRINT|TRACK)_/;
 const MOUNDS = /^DISGUISE_MOUND_/;
+const OFF_FLOOR = /^LANDING_DUST_/;
 /** Surf blob bob (surf_mount_renderer.c): 1 → 4 units and back at 0.25 per tick; drawn at y + bob − 1. */
 export function surfBob(tick: number): number {
   const t = tick % 24;
@@ -177,7 +178,9 @@ export class FieldEffects {
     if (!record || !('atlas' in record)) throw new Error(`render: effect sprite ${spriteId} is not a billboard`);
     const texture = (await this.assets.texture(record.atlas)).clone();
     texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-    const { material, anchorZ } = billboardMaterial(texture);
+    const { material, anchorZ, plain } = billboardMaterial(texture);
+    // On a wall or the ceiling no upright plane is behind it, as for the player's turned sprite (actors.ts).
+    if (OFF_FLOOR.test(effect.name)) plain.value = 1;
     const object = new THREE.Sprite(fieldOutputs(material, { polygonId: 0, fog: true }));
     object.center.set(0.5, 0);
     object.scale.set(record.frameSize, record.frameSize, 1);

@@ -557,7 +557,7 @@ export class Actors {
     }
     // The Distortion World turns the player's sprite as it changes surfaces (DistWorldMapObjectRotator).
     const roll = v.localId === LOCALID_PLAYER && v.home === undefined ? this.field.playerRoll : (v.roll ?? 0);
-    a.object.material.rotation = roll * DEG;
+    a.object.material.rotation = -roll * DEG;
     a.paletteDarkness.value = v.paletteDarkness ?? 0;
     a.object.material.color.copy(this.field.billboardColor);
     a.reflection.material.color.copy(this.field.billboardColor);
@@ -566,6 +566,9 @@ export class Actors {
     // The sprite sinks into mud and deep snow (ActorView.sink); its shadow and reflection stay on the ground.
     const feet = p.clone().add(jump).add(new THREE.Vector3(0, air - (v.sink ?? 0), BILLBOARD_ANCHOR_Z));
     placeBillboard(a.object, feet, a.record.frameSize);
+    // The DS turns the picture inside its quad (fldeff 197, a texture animation): clockwise, about its middle.
+    a.object.center.set(0.5, a.plain.value ? 0.5 : 0);
+    if (a.plain.value) a.object.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.field.camera.quaternion), a.record.frameSize / 2);
     if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = { feet, frameSize: a.record.frameSize, visible: v.visible };
     a.anchorZ.value = feet.z;
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
