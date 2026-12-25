@@ -130,7 +130,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   backgrounds are rendered per time of day. Platinum's Pokémon pictures are decrypted with the LCRNG
   (front to back, unlike D/P).
 - **Texture sets per DS set index;** materials bind by name to the area's set, as on the DS. A name the
-  set lacks draws untextured and logs once. A chunk from a neighbouring area binds from its own area's
+  set lacks draws untextured and logs once. A chunk from a neighbouring area (land and props) binds from its own area's
   set when the loaded set lacks the name (our wider view sees chunks the DS never shows).
 - **Build models with a material/shape list draw untransformed** (`build_model_matshp.dat`), which is how
   Twinleaf houses hide their own door.
@@ -932,6 +932,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   timers count game ticks so replays are exact.
 - **Field signs are the ROM's boards** (`OverlayFrames.signs`), a town's or route's picture named by the sign object's own
   data; the trainer tips' is the blue one, their long text scrolling on it.
+- **Saving takes about a second** (`SAVING_TICKS`), though the write is done at once: the DS's message, the ROM's waiting dial
+  on the frame's right and the player writing in the notebook need the time to be seen, and "saved" comes after them. The start
+  menu, scripts that save, the Frontier, the clear and Mystery Gift's waits show the dial.
+- **Mystery Gift is drawn with its own art** (`mystery.narc`), its windows and texts at their DS rects on the one screen, and its checks run
+  on to the edges of the view. A card stands alone until A opens its list, as on the DS; ours are left and right beside up and down,
+  the arrows and count under a card, and a tap on the card for A.
 - **The waiting arrow is the ROM's, on the frame's right**, in the FRAME option's (or the sign's) colours, and shows only
   while a text has more to say, as on the DS: a script's wait for a button, or a menu message's, after the last line shows
   none (`AppMessage.arrow`; the Modern menus' chevron follows it). The box still takes the press and the focus. A menu's
@@ -1067,7 +1073,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   by default. It is derived, never tracked: an ordered table in the pack (`NewGame.objectives`, our words, written by
   the importer) whose first step with no check holding is shown; each step also lists a later beat that proves it
   (the next badge, the Champion's clear), so a skipped or reset marker never brings an old step back. With every
-  step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end.
+  step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end. A step names only what the
+  game has told the player by then (no Elite Four or Champion by name).
   A step that leads to a town or city names it (`to`, a Town Map fly location's zone); the Town Map marks that block
   in its own hovered palette, blinking at half the hover's speed and drawn even while locked. The Pokétch's Marking
   Map has no sprite that reads as a destination (its markers are the player's, the roamer dot means a roamer), so it
