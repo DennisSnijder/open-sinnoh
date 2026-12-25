@@ -282,7 +282,8 @@ function pc(d0: DrawContext, v: HallOfFamePcView): HTMLElement {
     });
     s.boxes.replaceChildren(title, body, ...rows);
   }
-  s.boxes.style.opacity = String(v.brightness);
+  // Dimmed, not see-through: the team stands behind the windows.
+  s.boxes.style.filter = v.brightness < 1 ? `brightness(${v.brightness})` : '';
   return s.root;
 }
 
