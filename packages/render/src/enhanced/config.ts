@@ -43,8 +43,8 @@ export const ENHANCED_OFF: EnhancedConfig = { camera: 'off', dof: false, particl
 /** The Options' visual styles past the DS look (the camera is its own switch). */
 export const ENHANCED_PRESETS = {
   /** The DS's picture in better light: soft lamplight, shaped shadows and glints, nothing that hides or veils the map. */
-  subtle: { camera: 'off', dof: false, particles: true, bloom: true, grade: true, ao: false, lamps: true, sun: false, pools: 0.6, woods: false, clouds: false, casts: false, water: 'glints', lowPower: false },
-  cinematic: { camera: 'off', dof: true, particles: true, bloom: true, grade: true, ao: true, lamps: true, sun: true, pools: 1, woods: true, clouds: false, casts: false, water: 'mirror', lowPower: false },
+  subtle: { camera: 'off', dof: false, particles: true, bloom: true, grade: true, ao: false, lamps: true, sun: false, pools: 0.6, woods: false, clouds: false, casts: true, water: 'glints', lowPower: false },
+  cinematic: { camera: 'off', dof: true, particles: true, bloom: true, grade: true, ao: true, lamps: true, sun: true, pools: 1, woods: true, clouds: true, casts: true, water: 'mirror', lowPower: false },
 } as const satisfies Record<string, EnhancedConfig>;
 
 export type VisualStyle = 'ds' | keyof typeof ENHANCED_PRESETS;
