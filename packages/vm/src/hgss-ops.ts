@@ -53,6 +53,12 @@ const RANDOM_SEALS = { kinds: 77, max: 99, given: 3 };
 /** ov02_02245BC8: the lighthouse's lamp: when it clicks (SEQ_SE_DP_FW411) and hums (SEQ_SE_DP_F207), and its white light. */
 const LAMP = { clicks: [0, 30, 50, 60, 70, 80], hum: 50, lit: 90, out: 48, white: 60, in: 18 };
 const SE_LAMP = { click: 2187, hum: 2188 };
+/** SEQ_SE_GS_SAIREN, the Rocket hideout's alarm, and the hideout's machines (room models), each run by its Electrode (FLAG_UNK_96B on). */
+const SE_SIREN = 2173;
+const HIDEOUT_MACHINES = [{ flag: 0x96b, model: 149 }, { flag: 0x96c, model: 152 }, { flag: 0x96d, model: 153 }];
+/** sub_02066C1C: the vars of the maps a story edits (VAR_UNK_4036 on) and the number each holds while edited: Mahogany's tree, the Lake of Rage, … */
+const EDITED_MAPS = { var: 0x4036, values: [0x6208, 0xf229, 0x0382, 0x1228] };
+const SPECIES_DRAGONITE = 149;
 /** DIR_*. */
 const DIRS = ['up', 'down', 'left', 'right'] as const;
 
@@ -505,6 +511,43 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         return tick++ > LAMP.lit + LAMP.out + LAMP.white && r.field.fadeDone();
       });
     },
+    // --- Route 42 to the Lake of Rage (docs/research/johto-expansion.md J8) ---
+    // The field task of the Whirlpool field move, with the party slot.
+    whirlpool: (t, c, a) => {
+      r.field.whirlpool(r.val(t, a[0]));
+      return r.pause(c, () => r.field.whirlpoolDone());
+    },
+    // map_matrix.c's edited maps (scrcmd_c.c ScrCmd_530): each has a var that is this number while it is edited.
+    hg_cmd_530: (t, _c, a) => {
+      const index = r.val(t, a[0]);
+      r.setVar(t, r.source('vars', EDITED_MAPS.var + index)!, r.val(t, a[1]) ? EDITED_MAPS.values[index]! : 0);
+      return 'continue';
+    },
+    // ScrCmd_MultiBattle (partner, enemy, enemy, …): Platinum's tag battle.
+    multi_battle: (t, c, a) => h('start_tag_battle')(t, c, a.slice(0, 3)),
+    // ScrCmd_708: a trap in the hideout's floor. ScrCmd_709: the alarm of its Persian statues, while the siren sounds.
+    hg_cmd_708: (t, c, a) => {
+      const kind = (['shock', 'gas', 'rock'] as const)[r.val(t, a[0])];
+      if (!kind) throw new Error(`hg_cmd_708: no trap ${r.val(t, a[0])}`);
+      r.field.floorTrap(kind);
+      return r.pause(c, () => r.field.floorTrapDone());
+    },
+    hg_cmd_709: (_t, c) => {
+      r.field.alarm(r.source('sequences', SE_SIREN)!);
+      return r.pause(c, () => r.field.alarmDone());
+    },
+    // ScrCmd_710: the hideout's three machines run while their Electrode is there.
+    hg_cmd_710: () => {
+      for (const { flag, model } of HIDEOUT_MACHINES) r.field.stopProp(`${r.game.ns}:prop/room/${model}` as Id, r.getFlag(r.source('flags', flag)!));
+      return 'continue';
+    },
+    // ScrCmd_775: Lance and his Dragonite fly off.
+    hg_cmd_775: (t, c, a) => {
+      r.field.flyOff(r.source('species', SPECIES_DRAGONITE)!, [r.val(t, a[0]), r.val(t, a[1])]);
+      return r.pause(c, () => r.field.flyOffDone());
+    },
+    // ScrCmd_ScriptOverlayCmd loads and frees a code overlay: nothing here.
+    script_overlay_cmd: () => 'continue',
     // ScrCmd_815: which app the touch screen shows after the naming screen. There is one screen here.
     hg_cmd_815: () => 'continue',
     // scrcmd_party.c ScrCmd_MonAddFriendship (amount, slot).

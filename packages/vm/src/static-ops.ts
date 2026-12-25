@@ -8,7 +8,7 @@
  * FLAG_MAP_LOCAL_REMOVE_OBJECT) is the game's, for every battle (game.ts `fieldReturn`).
  */
 import { abilityFor, recalc, type Arg } from '@opensinnoh/core';
-import { dexOf, markCaught, type BattleKind, type BattleOutcome, type WildSpec } from '@opensinnoh/contracts';
+import { dexOf, levelledWild, markCaught, type BattleKind, type BattleOutcome, type WildSpec } from '@opensinnoh/contracts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
 import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
 
@@ -29,7 +29,8 @@ export function staticHandlers(r: Runner): Record<string, Handler> {
    */
   const staticBattle = (t: Thread, c: Context, a: Arg[], kind: BattleKind, giratina = false): Result => {
     const species = r.record(t, a[0], 'species');
-    const level = val(t, a[1]) & 0xff;
+    // An expansion's level bands raise its scripts' wild Pokémon as they do its tables'.
+    const level = levelledWild(r.registries, r.state.badges, r.game.ns, val(t, a[1]) & 0xff);
     // Pokemon_SetGiratinaOriginForm: Origin only for Giratina; the status bits and terrain whatever the species.
     const form = giratina && r.source('species', SPECIES_GIRATINA, false) === species ? { form: GIRATINA_FORM_ORIGIN } : {};
     return scriptBattle(r, t, c, { kind, trainers: [], wild: [{ species, level, ...form }], ...(giratina ? { giratina } : {}) });

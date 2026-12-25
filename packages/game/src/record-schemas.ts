@@ -998,7 +998,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   models: obj({ id, gltf: ref('assets'), animations: opt(arr(ref('textureAnimations'))) }),
   textureAnimations: tagged('kind', {
     frames: obj({ id, kind: lit('frames'), texture: str(), frames: arr(obj({ texture: str(), ticks: int(1) })) }),
-    scroll: obj({ id, kind: lit('scroll'), material: str(), frames: int(1), translateS: perFrame, translateT: perFrame }),
+    scroll: obj({ id, kind: lit('scroll'), material: str(), frames: int(1), translateS: perFrame, translateT: perFrame, stopped: opt(tuple(num, num)) }),
     alpha: obj({ id, kind: lit('alpha'), material: str(), alpha: arr(int(0, 31)) }),
   }),
   cameras: obj({ id, sourceIndex, distance: num, angle: vec3, projection: lit('perspective', 'orthographic'), fovY: num, near: num, far: num }),
@@ -1402,6 +1402,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     rockSmash: opt(obj({ odds: dict(ref('zones'), obj({ odds: int(1, 100), type: int(0, 2) })), items: arr(arr(ref('items'))) })),
     headbuttTutor: opt(arr(ref('species'))),
     npcTrades: opt(arr(npcTrade)),
+    lowWater: opt(obj({ zones: arr(ref('zones')), day: int(0, 6), flag: ref('flags'), var: ref('vars'), value: int(0, 0xffff), clear: ref('weathers') })),
   }),
   // 0.64.0: an expansion's level bands (johto-expansion.md decision 5).
   levelRules: obj(

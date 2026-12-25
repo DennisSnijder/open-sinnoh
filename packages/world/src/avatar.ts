@@ -93,6 +93,7 @@ type Task =
   | { kind: 'surf'; dir: Facing; phase: 'cut-in' | 'jump' }
   | { kind: 'dismount'; dir: Facing; phase: 'start' | 'jump' }
   | { kind: 'waterfall'; dir: 'up' | 'down'; phase: 'cut-in' | 'move'; t: number; from: Vec3; to: Vec3; tx: number; tz: number }
+  | { kind: 'whirlpool'; dir: Facing; phase: 'cut-in' | 'swim' }
   | { kind: 'rockClimb'; dir: Facing; phase: 'cut-in' | 'hop-on' | 'move' | 'hop-off' }
   | { kind: 'strength'; dir: Facing; boulder: Actor; phase: 'wait' | 'push'; fall?: Generator<void, void, void> }
   | { kind: 'mud'; count: number; phase: 'start' | 'ready' | 'input' }
@@ -846,7 +847,15 @@ export class Avatar {
     this.task = { kind: 'rockClimb', dir: this.p.facing, phase: 'cut-in' };
   }
 
-  taskDone(kind: 'surf' | 'waterfall' | 'rockClimb'): boolean {
+  /** FieldHost.whirlpool (HeartGold's overlay 1 CallFieldTask_Whirlpool). */
+  whirlpool(slot: number): void {
+    this.slot(slot);
+    if (this.task) throw new Error(`world: whirlpool during ${this.task.kind}`);
+    this.h.cutIn(slot);
+    this.task = { kind: 'whirlpool', dir: this.p.facing, phase: 'cut-in' };
+  }
+
+  taskDone(kind: 'surf' | 'waterfall' | 'whirlpool' | 'rockClimb'): boolean {
     return this.task?.kind !== kind;
   }
 
@@ -959,6 +968,18 @@ export class Avatar {
         this.task = null;
         return;
       }
+      case 'whirlpool':
+        if (t.phase === 'cut-in') {
+          if (!this.h.cutInDone()) return;
+          this.h.sound.play(1613);
+          t.phase = 'swim';
+        } else if (p.motion) return;
+        else if (this.h.behaviour(p.x, p.z) !== 'WHIRLPOOL') {
+          this.task = null;
+          return;
+        }
+        this.step(t.dir, WALK_SLOWER, 'walk', 'auto');
+        return;
       case 'rockClimb':
         return this.stepRockClimb(t);
       case 'strength':
