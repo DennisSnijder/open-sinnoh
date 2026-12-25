@@ -95,7 +95,7 @@ test('the title and the game open the same Options screen: five sections, the sa
   expect(title.tabs).toEqual(SECTIONS);
   // Kept-in-the-save options and the mods are listed, muted, with the reason as the description.
   const muted = (p: typeof title) => Object.values(p.rows).flatMap((r) => r.filter(([, off]) => off).map(([id]) => id));
-  expect(muted(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'mod/demo-mod']);
+  expect(muted(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'photo', 'mod/demo-mod']);
   await board(page).locator('[role="tab"][data-section="game"]').click();
   await expect(board(page).locator('[data-setting="textSpeed"] .options-label')).toHaveText('Text pace');
   await expect(board(page).locator('[data-setting="battleScene"] .options-label')).toHaveText('Effects');

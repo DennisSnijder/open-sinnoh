@@ -200,7 +200,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   document.addEventListener('fullscreenchange', () => fullscreenButton.setAttribute('aria-pressed', String(!!deps.fullscreen?.active())));
   const photoButton = hudButton('camera', S.aria.hud.photo, () => deps.photo());
   const notices = el('div', 'ui-notices');
-  const hud = el('div', 'ui-hud', fastMark, fastButton, photoButton, fullscreenButton, watchButton, menuButton);
+  const hud = el('div', 'ui-hud', photoButton, fastMark, fastButton, fullscreenButton, watchButton, menuButton);
   const toast = el('div', 'os ui-toast');
   toast.setAttribute('role', 'status');
   let hudCount = 0;

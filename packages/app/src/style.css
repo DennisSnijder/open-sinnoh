@@ -88,7 +88,7 @@ html, body { touch-action: manipulation; }
 .controls .pill { width: var(--c-pill-w, 72px); height: var(--c-pill-h, 44px); font: 500 max(16px, round(down, 16px * var(--c-s, 1), 4px))/1 var(--os-font-px); }
 .controls .pill::before { inset: var(--c-pill-inset-y, 12px) var(--c-pill-inset-x, 4px); }
 
-/* The corner buttons (fast-forward, photo mode, fullscreen, the Pokétch and the start menu, from ui/index.ts), inside the safe area. */
+/* The corner buttons (photo mode, fast-forward, fullscreen, the Pokétch and the start menu, from ui/index.ts), inside the safe area. */
 .hud-button {
   all: unset; --shell-face: color-mix(in srgb, var(--os-face) 86%, transparent);
   box-sizing: border-box; position: relative; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; color: var(--os-ink);

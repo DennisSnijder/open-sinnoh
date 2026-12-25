@@ -149,7 +149,8 @@ test('a tap changes a value where it is: the list does not move under the finger
   await openSection(page, 'device');
   // Touch controls first on a touch screen: what a phone's player looks for.
   expect((await ids(page))[0]).toBe('controlSize');
-  await board(page).locator('.options-rows').evaluate((l) => (l.scrollTop = 400));
+  // The row in the list's middle: at its edge the cursor brings it in.
+  await row(page, 'speed').evaluate((r) => r.scrollIntoView({ block: 'center' }));
   const value = row(page, 'speed').locator('.options-value').nth(1);
   const at = (await value.boundingBox())!;
   const point = [at.x + at.width / 2, at.y + at.height / 2] as const;
