@@ -197,6 +197,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /** The AI's items still to use this turn (`itemOrder`), and the switches done since it began. */
   private foeItems: DueItem[] = [];
   private switchesRun = 0;
+  /** Whose way back is told already (`withdraw`). */
+  private withdrawn: Side | null = null;
   /** The sim's turn stands still after one of its actions (`stopBetween`). */
   private stopped = false;
   /** The foes that fainted in the move being told: their experience is due at its end (`payExp`). */
@@ -2425,12 +2427,11 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (ours) this.onSwitchIn(b);
       return;
     }
-    if (ours && side.view.visible) yield* this.recall(side);
-    if (!ours && side.view.visible) {
-      // The AI switched by choice: "{class} {name} withdrew X!" before the next one comes.
-      yield* this.print(this.text.get('TrWithdrewPokemon', [...this.trainerVars(this.trainers[b]!), side.view.name]));
+    if (side.view.visible) {
+      if (this.withdrawn !== side) yield* this.recall(side);
       yield* this.intoBall(side);
     }
+    this.withdrawn = null;
     team.active = index;
     this.gauges.cameIn(b);
     Object.assign(side, this.side(team.party[index]!, b));
@@ -2891,16 +2892,25 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
+  /** The line of a Pokémon that goes back, ahead of its `switchIn`: Pursuit strikes in between. */
+  *withdraw(side: Side): Tick {
+    yield* this.recall(side);
+    this.withdrawn = side;
+  }
+
   /**
-   * Decomp LoadRecallMessage: in singles by the share of the foe's HP lost since this Pokémon came in, in doubles
-   * always "come back"; then it returns to its ball.
+   * What is said as a Pokémon goes back. The AI's trainer withdraws it; the player's side (decomp LoadRecallMessage)
+   * goes by the share of the foe's HP lost since it came in, in doubles always "come back".
    */
   private *recall(side: Side): Tick {
+    if (side.id & 1) {
+      yield* this.print(this.text.get('TrWithdrewPokemon', [...this.trainerVars(this.trainers[side.id]!), side.view.name]));
+      return;
+    }
     const hpTemp = this.foeHpAtSwitch;
     const percent = hpTemp ? Math.floor(((hpTemp - this.enemy.view.hp) * 100) / hpTemp) : 0;
     const name = this.doubles ? 'PokemonComeBack' : percent === 0 ? 'PokemonSwitchOutComeBack' : percent < 25 ? 'PokemonComeBack' : percent < 50 ? 'PokemonGoodComeBack' : percent < 75 ? 'PokemonOKComeBack' : 'PokemonEnoughGetBack';
     yield* this.print(this.text.get(name, [side.view.name]));
-    yield* this.intoBall(side);
   }
 
   /** A Pokémon goes back into its ball (decomp Task_ReturnPokemon), then its healthbox slides out. */

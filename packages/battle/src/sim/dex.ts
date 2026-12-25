@@ -25,6 +25,7 @@ import { drawnTurns, shedskin } from './lasting.ts';
 import { hazards, runSwitch } from './switch-in.ts';
 import { settings } from './setting.ts';
 import { terrainMoves } from './terrain.ts';
+import { reasonAbilities, reasonConditions, reasonMoves, type Parents } from './reasons.ts';
 
 export const PASS_MOVE = 'opensinnohpass';
 /** A roamer's escape (the controller runs it itself): the lowest priority, so it comes after the player's command. */
@@ -392,6 +393,15 @@ export function simData(reg: Registries, log: StubLog): SimData {
   const drawn = Object.fromEntries(['disable', 'encore'].map((id) => [id, drawnTurns((gen4.moves.get(id).condition as { onStart: unknown }).onStart)]));
   for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, substitute, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
 
+  // The lines the sim keeps to itself (reasons.ts).
+  const parents = {
+    opposite: { attract: gen4.moves.get('attract').onTryImmunity, captivate: gen4.moves.get('captivate').onTryImmunity },
+    rage: gen4.moves.get('rage').condition!.onHit,
+    forewarn: (gen4.abilities.get('forewarn') as { onStart?: unknown }).onStart,
+  } as unknown as Parents;
+  for (const [id, patch] of Object.entries(reasonMoves(parents))) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+  Object.assign(Conditions, reasonConditions);
+
   // The rows of one attacking type, in table order.
   const rows = new Map([...reg.types.values()].map((t) => [toID(bare(t.id, 'TYPE_')), t.matchups.map((m) => toID(bare(m.type, 'TYPE_')))]));
   const chartRow = (attacking: string, defending: string) => rows.get(toID(attacking))?.indexOf(toID(defending)) ?? -1;
@@ -399,7 +409,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
   const modid = `gen4os${mods++}`;
   const dex = new PackDex(modid);
   // loadData consumes inheritance markers, including nested conditions. Every pack needs its own patch data.
-  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, shedskin, skilllink }, Items: { smokeball, ...accuracyItems, ...damageItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
+  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, shedskin, skilllink, ...reasonAbilities(parents) }, Items: { smokeball, ...accuracyItems, ...damageItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
   const formats = new Map<string, unknown>();
   const formatFor = (kind: BattleKind, gameType: SimGameType = 'singles', weather?: BattleWeather) => {
     const key = kind === 'first' || kind === 'tutorial' ? kind : 'normal';

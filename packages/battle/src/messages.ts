@@ -168,6 +168,8 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'GravityReturnedToNormal', 'FirePowerWasWeakened', 'ElectricitysPowerWasWeakened', 'PokemonHasNoMovesLeft', 'CoinsScatteredEverywhere', 'ItSuckedUpTheLiquidOoze',
     'TheHealingWishCameTrue', 'ItBecameCloakedInAMysticalMoonlight', 'ItShatteredTheBarrier', 'ItWasTooWeakToMakeASubstitute', 'TheItemWeakenedMovesPower',
     'ButThereWasNoPPLeftForTheMove',
+    // Moves that fail in their own words (decomp effect_script_0161, _0162, _0009, subscript_memento) and Nature Power's move.
+    'ButItFailedToSpitUpAThing', 'ButItFailedToSwallowAThing', 'MirrorMoveFailed', 'ButItHadNoEffect', 'MoveTurnedIntoMove',
     'ItStartedToRain', 'RainContinuesToFall', 'TheRainStopped', 'TheSunlightTurnedHarsh', 'TheSunlightIsStrong', 'TheSunlightFaded',
     'ASandstormBrewed', 'TheSandstormRages', 'TheSandstormSubsided', 'ItStartedToHail', 'HailContinuesToFall', 'TheHailStopped',
     // Side conditions: the player's side's message, then the foe's (decomp TAG_NONE_SIDE_CONSCIOUS).
@@ -225,6 +227,11 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'PokemonsAbilityTookTheAttack', 'PokemonAnchorsItselfWithAbility', 'PokemonAnchoredItselfWithItsRoots', 'PokemonMaxedItsStatWithAbility', 'PokemonIsLoafingAround',
     'PokemonIsTryingToTakeItsFoeWithIt', 'PokemonsMoveLostAllItsPPDueToTheGrudge', 'PokemonWaitsForATargetToMakeAMove', 'ItBrokeThroughPokemonsProtection', 'PokemonBeganHavingANightmare',
     'PokemonIsLockedInANightmare', 'PokemonFledFromBattle', 'PokemonSketchedMove', 'PokemonBlewAwayHazards', 'PokemonBlewAwayMove', 'PokemonCouldntStayAirborneBecauseOfGravity',
+    'PokemonTransformed', 'PokemonsStatusReturnedToNormal', 'PokemonsRageIsBuilding', 'PokemonLostSomeHPBecauseOfItsAbility', 'PokemonsAbilityMadeItType',
+    'PokemonTwistedTheDimensions', 'PokemonRestoredTheTwistedDimensions', 'PokemonsMoveWasBouncedBackByMagicCoat', 'PokemonKeptGoingAndCrashed',
+    // Moves that do nothing for a reason of their own.
+    'PokemonIsAlreadyConfused', 'PokemonEvadedTheAttack', 'PokemonsStatsWontGoAnyHigher', 'PokemonsStatsWontGoAnyLower', 'PokemonCantStockpileAnyMore',
+    'PokemonWasntAffected', 'PokemonsAbilityMadeItIneffective', 'PokemonWontFlinchBecauseOfItsAbility',
   ],
   pair: [
     'PokemonWasSqueezedByPokemon', 'PokemonWasWrappedByPokemon', 'PokemonClampedPokemon', 'PokemonIsInLoveWithPokemon', 'PokemonTookAimAtPokemon',
@@ -236,7 +243,7 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     'PokemonsAbilityParalyzedPokemon', 'PokemonsAbilityBurnedPokemon', 'PokemonsAbilityPoisonedPokemon', 'PokemonsAbilityMadePokemonFallAsleep',
     'PokemonsAbilitySuppressedPokemonsAbility', 'PokemonsAbilityPreventsPokemonFromUsingMove', 'PokemonIsTormentedByPokemonsAbility',
     'PokemonTookPokemonDownWithIt', 'PokemonStolePokemonsItem', 'PokemonKnockedOffPokemonsItem', 'PokemonSnatchedPokemonsMove', 'PokemonIsHurtByPokemonsItem',
-    'PokemonsItemInfatuatedPokemon',
+    'PokemonsItemInfatuatedPokemon', 'PokemonGotFreeOfPokemonsMove',
   ],
   // A battler, then a species name (TAG_NICKNAME_POKE): by the battler's side only (`_AllyAlly`, `_WildAlly`, `_FoeAlly`).
   species: ['PokemonTransformedIntoPokemon'],
@@ -267,14 +274,29 @@ export const UNEVEN = {
   // Mimic in battle; Forewarn; Keen Eye and Hyper Cutter.
   learned: { Ally: 'PokemonLearnedMove2_Ally', Wild: 'PokemonLearnedMove_Wild', Foe: 'PokemonLearnedMove_Foe' },
   forewarn: { Ally: 'PokemonsAbilityAlertedItToMove_Ally', Wild: 'PokemonsForewarnAlertedItToMove_Wild', Foe: 'PokemonsForewarnAlertedItToMove_Foe' },
+  // Waking up to an uproar.
+  uproarWoke: { Ally: 'TheUproarWokeUpThePokemon_Ally', Wild: 'TheUproarWokeUpPokemon_Wild', Foe: 'TheUproarWokeUpPokemon_Foe' },
   statKept: { Ally: 'PokemonsAbilityPreventsBufferStatLoss', Wild: '00705', Foe: '00706' },
 } as const satisfies Record<string, Record<Who, string>>;
 
+const three = (name: string, first: number) => ['Ally', 'Wild', 'Foe'].map((w, i): [string, number] => [`${name}_${w}`, first + i]);
 /**
- * Strings a HeartGold pack does not have yet: hgss-names.json pairs none of its own with them until its importer's next
- * version. A line that needs one there is logged instead.
+ * Strings that `heartgold-13`, the HeartGold import players have, holds without their names (packages/importer's
+ * hgss-names.json lists the ones known when it was made): their places in its bank 197, the same as in Platinum's 368.
+ * The next change of HeartGold's import names them all, and this list goes.
  */
-const HEARTGOLD_LACKS = ['PokemonFledFromBattle', 'PokemonSketchedMove'];
+const HEARTGOLD_PLACES = new Map<string, number>([
+  ['ButItFailedToSpitUpAThing', 814], ['ButItFailedToSwallowAThing', 815], ['MirrorMoveFailed', 798], ['ButItHadNoEffect', 607], ['MoveTurnedIntoMove', 490],
+  ...three('PokemonTransformed', 721), ...three('PokemonsStatusReturnedToNormal', 491), ...three('PokemonsRageIsBuilding', 363),
+  ...three('PokemonLostSomeHPBecauseOfItsAbility', 1096), ...three('PokemonsAbilityMadeItType', 641), ...three('PokemonTwistedTheDimensions', 1070),
+  ...three('PokemonRestoredTheTwistedDimensions', 1073), ...three('PokemonsMoveWasBouncedBackByMagicCoat', 574), ...three('PokemonKeptGoingAndCrashed', 268),
+  ...three('PokemonIsAlreadyConfused', 159), ...three('PokemonEvadedTheAttack', 293), ...three('PokemonsStatsWontGoAnyHigher', 768),
+  ...three('PokemonsStatsWontGoAnyLower', 771), ...three('PokemonCantStockpileAnyMore', 320), ...three('PokemonWasntAffected', 60),
+  ...three('PokemonsAbilityMadeItIneffective', 734), ...three('PokemonWontFlinchBecauseOfItsAbility', 737),
+  ...three('PokemonFledFromBattle', 469), ...three('PokemonSketchedMove', 385),
+  ...Object.values(UNEVEN.uproarWoke).map((name, i): [string, number] => [name, 305 + i]),
+  ...PAIRS.map((w, i): [string, number] => [`PokemonGotFreeOfPokemonsMove_${w}`, 459 + i]),
+]);
 
 /** Every battle string name as stored (`Name` or `Name_Ally`, …). */
 export function battleStringNames(): string[] {
@@ -301,7 +323,7 @@ export class BattleText {
     const record = [...reg.newGame.keys()][0];
     if (!record) throw new Error('battle: no newGame record (its namespace names the battle texts)');
     this.ns = nsOf(record);
-    const missing = battleStringNames().filter((n) => !reg.texts.has(`${this.ns}:BattleStrings_Text_${n}` as Id) && !(this.ns === 'heartgold' && HEARTGOLD_LACKS.some((l) => n.startsWith(l))));
+    const missing = battleStringNames().filter((n) => !reg.texts.has(this.stringId(n)));
     if (missing.length) throw new Error(`battle: the packs lack battle texts ${missing.map((n) => `${this.ns}:BattleStrings_Text_${n}`).join(', ')}`);
     const party = PARTY_STRINGS.filter((n) => !reg.texts.has(`${this.ns}:BattleParty_Text_${n}` as Id));
     if (party.length) throw new Error(`battle: the packs lack battle party texts ${party.map((n) => `${this.ns}:BattleParty_Text_${n}`).join(', ')}`);
@@ -314,6 +336,13 @@ export class BattleText {
   /** One of the `UNEVEN` messages in the side's wording. */
   uneven(kind: keyof typeof UNEVEN, vars: readonly string[], who: Who): string {
     return this.get(UNEVEN[kind][who], vars);
+  }
+
+  /** A battle string's text id. */
+  private stringId(name: string): Id {
+    const id = `${this.ns}:BattleStrings_Text_${name}` as Id;
+    const place = HEARTGOLD_PLACES.get(name);
+    return this.ns === 'heartgold' && place && !this.reg.texts.has(id) ? (`heartgold:msg_0197_${String(place).padStart(5, '0')}` as Id) : id;
   }
 
   private text(id: Id): string {
@@ -330,12 +359,7 @@ export class BattleText {
 
   /** A battle string (`AWildPokemonAppeared`, or a sided one by its stem and `who`) with its slots filled. */
   get(name: string, vars: readonly string[] = [], who?: Who | WhoPair): string {
-    return fill(this.text(`${this.ns}:BattleStrings_Text_${who ? `${name}_${who}` : name}` as Id), vars);
-  }
-
-  /** Whether the packs have a sided string (`HEARTGOLD_LACKS`). */
-  has(name: string): boolean {
-    return this.reg.texts.has(`${this.ns}:BattleStrings_Text_${name}_Ally` as Id);
+    return fill(this.text(this.stringId(who ? `${name}_${who}` : name)), vars);
   }
 
   /** Any text's markup with its slots filled (trainer lines from the field banks). */
