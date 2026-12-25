@@ -9,6 +9,7 @@
 import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8 } from 'fflate';
+import { ENGINE_VERSION } from '@opensinnoh/game';
 import { encodePng } from '@opensinnoh/g3d';
 import { readPack } from '../../packages/game/test/packs.ts';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
@@ -45,7 +46,7 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
 
   // A mod for another mod API is refused, with the reason.
   await install(page, modZip(modFiles(modManifest({ engine: '^0.1.0' }))));
-  await expect(status(page)).toContainText("The mod was not installed. Lantern folk needs OpenSinnoh's mod version ^0.1.0, and this OpenSinnoh has 1.0.0. Look for a version of the mod made for it.");
+  await expect(status(page)).toContainText(`The mod was not installed. Lantern folk needs OpenSinnoh's mod version ^0.1.0, and this OpenSinnoh has ${ENGINE_VERSION}. Look for a version of the mod made for it.`);
   expect(await rows(page)).not.toContain('mod/lantern-folk');
 
   // A picture with a good header and damaged pixels: only decoding it tells.
