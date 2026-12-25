@@ -146,6 +146,7 @@ test('the Modern menus, in normal play: the hand presses their bag too, and it c
   for (const [i, [on, selector]] of PRESSES.entries()) {
     if (i < 3) continue;
     await page.waitForFunction((on) => (window.openSinnohApp!.game.app() as BagView | null)?.hand?.on === on && !document.querySelector<HTMLElement>('.lesson-hand')!.hidden, on, { timeout: 120_000, polling: 'raf' });
+    await settle(page);
     await handOver(selector);
     await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-modern-${i + 1}-${on.replace(':', '')}.png` });
   }
