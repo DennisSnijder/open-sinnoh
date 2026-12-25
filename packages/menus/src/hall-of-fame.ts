@@ -314,17 +314,21 @@ export function hallOfFamePcScreen(ctx: MenuContext): Screen {
     const [y, mo, d] = e.date.split('-').map(Number);
     return t.message('PCHallOfFame_Text_Title', String(hof.total - entry), String(y), t.month(mo! - 1), String(d));
   };
+  /** The lower window's lines (PCHallOfFame_PrintCurrentTextState), from its text's corner at (8, 152). */
+  const line = (text: string, x: number, y: number): SceneLine => ({ text, x: 8 + x, y: 152 + y });
   const info = (m: HallOfFameMon): SceneLine[] => {
     const gender = genderOf(dexOf(ctx.registries).form(m.species, m.form).genderRatio, m.pid);
     const sign = gender === 'male' ? t.message('PCHallOfFame_Text_MaleSign') : gender === 'female' ? t.message('PCHallOfFame_Text_FemaleSign') : '';
     return [
-      { text: nickname(ctx, m), x: 16, y: 136 },
-      { text: `${speciesName(ctx, m.species)}${sign}`, x: 104, y: 136 },
-      { text: t.message('PCHallOfFame_Text_Level', String(m.level)), x: 184, y: 136 },
-      { text: `${t.message('PCHallOfFame_Text_OT')}${m.otName}`, x: 16, y: 160 },
+      line(nickname(ctx, m), 0, 0),
+      line(t.message('PCHallOfFame_Text_Slash'), 72, 0),
+      line(speciesName(ctx, m.species), 94, 0),
+      ...(sign ? [line(sign, 174, 0)] : []),
+      line(t.message('PCHallOfFame_Text_Level', String(m.level).padStart(4, ' ')), 194, 0),
+      line(`${t.message('PCHallOfFame_Text_OT')}${m.otName}`, 0, 16),
     ];
   };
-  const moves = (m: HallOfFameMon): SceneLine[] => m.moves.map((id, i) => ({ text: plainText(ctx.registries.moves.get(id)!.name), x: i % 2 ? 136 : 16, y: 136 + Math.floor(i / 2) * 24 }));
+  const moves = (m: HallOfFameMon): SceneLine[] => m.moves.map((id, i) => line(plainText(ctx.registries.moves.get(id)!.name), (i % 2) * 96, Math.floor(i / 2) * 16));
   const count = Math.min(hof.total, HALL_OF_FAME_ENTRIES);
   const select = (e: number, m: number) => {
     entry = (e + count) % count;

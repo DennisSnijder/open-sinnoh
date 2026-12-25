@@ -7,6 +7,8 @@ import { f, newState, pos, registries, setup, type Harness } from './testing.ts'
 function maps(edit: (regs: Registries) => void = () => {}): Registries {
   const regs = { ...structuredClone(registries), tileBehaviors: new Map(registries.tileBehaviors) };
   const behaviour = (name: string, sourceIndex: number, zone: string, x: number, z: number) => {
+    // A number names one record: ours stands in for the fixture's of that number.
+    for (const b of regs.tileBehaviors.values()) if (b.sourceIndex === sourceIndex) regs.tileBehaviors.delete(b.id);
     regs.tileBehaviors.set(f(name), { id: f(name), sourceIndex, name });
     const m = regs.matrices.get(regs.zones.get(f(zone))!.matrix)!;
     regs.chunks.get(m.chunks[Math.floor(z / 32) * m.width + Math.floor(x / 32)]!)!.tiles[(x % 32) + (z % 32) * 32] = sourceIndex;

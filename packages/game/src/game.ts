@@ -546,7 +546,7 @@ export function createGame(options: GameOptions): Game {
       registries,
       log,
       hour: () => state.gameTime.now.hour,
-      field: () => ({ surfing: state.playerState === 'surf', cycling: state.playerState === 'cycle' }),
+      field: () => ({ surfing: state.playerState === 'surf', cycling: state.playerState === 'cycle', radar: !blackOut && world.radarPatches() !== null }),
       flag: (id) => {
         const f = registries.flags.get(id);
         if (!f) throw new Error(`sound: unknown flag ${id}`);

@@ -69,8 +69,8 @@ export interface SoundOptions {
   log: StubLog;
   /** The game clock's hour (0–23; `state.gameTime.now`) for day and night BGM. */
   hour: () => number;
-  /** The player's avatar state (decomp FieldBGM_GetEffective: surfing music; FieldBGM_TryFadeOut: the bike). */
-  field: () => { surfing: boolean; cycling: boolean };
+  /** The player's avatar state and the Poké Radar's chain (decomp FieldBGM_GetEffective: their music; FieldBGM_TryFadeOut: the bike). */
+  field: () => { surfing: boolean; cycling: boolean; radar: boolean };
   /** A flag's value (`Zone.altMusic`). */
   flag: (id: Id) => boolean;
   output?: AudioOutput | null;
@@ -341,10 +341,11 @@ export class SoundSystem implements AudioHost {
     return ALT_MUSIC.get(zone)?.find((alt) => this.o.flag(alt.flag))?.[time] ?? z.music[time];
   }
 
-  /** FieldBGM_GetEffective: surfing (not in the Distortion World), then the special BGM, over the zone's own. */
+  /** FieldBGM_GetEffective: surfing (not in the Distortion World), a live Poké Radar chain, then the special BGM, over the zone's own. */
   effectiveBgm(zone: Id): Id | null {
-    const surf = this.o.field().surfing && !this.o.registries.distortionRooms.has(zone) ? this.rideBgm('surf', zone) : null;
-    return surf ?? this.special ?? this.fieldBgm(zone);
+    const { surfing, radar } = this.o.field();
+    const surf = surfing && !this.o.registries.distortionRooms.has(zone) ? this.rideBgm('surf', zone) : null;
+    return surf ?? (radar ? this.sequenceBySource(SEQ_KUSAGASA) : null) ?? this.special ?? this.fieldBgm(zone);
   }
 
   /** The theme of a ride: the zone's own game's (Johto's in a Platinum game), else the base's. */

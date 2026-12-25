@@ -1,7 +1,8 @@
 import { audioTrace, withFieldSounds } from '../../../../tests/fixtures/audio.ts';
 import { describe, expect, it } from 'vitest';
 import type { GymTables, NewGame, Registries } from '@opensinnoh/contracts';
-import { f, newState, registries, setup, type Harness } from '../testing.ts';
+import { f, mon, newState, registries, setup, type Harness } from '../testing.ts';
+import { PARTY_FOLLOWER_LOCALID } from '../party-follower.ts';
 import { CanalaveGym } from './canalave.ts';
 
 /**
@@ -25,11 +26,13 @@ const TABLES = {
   },
 } as unknown as GymTables;
 
-function gym(x: number, z: number, facing: 'up' | 'down' | 'left' | 'right' = 'up'): Harness {
-  const regs = { ...registries } as Registries;
+function gym(x: number, z: number, facing: 'up' | 'down' | 'left' | 'right' = 'up', followers: Registries['followers'] = new Map()): Harness {
+  const regs = { ...registries, followers } as Registries;
   const ng = [...registries.newGame.values()][0]!;
   regs.newGame = new Map([[ng.id, { ...ng, gyms: TABLES } as NewGame]]);
-  const g = setup(newState('ROOM', x, z, facing), { regs: withFieldSounds(regs) });
+  const state = newState('ROOM', x, z, facing);
+  if (followers.size) state.party = [mon('SPECIES_MOSSLET', 5)];
+  const g = setup(state, { regs: withFieldSounds(regs) });
   g.world.initMapFeatures('canalave-gym');
   g.world.enter('load');
   g.settle();
@@ -72,6 +75,23 @@ describe('Canalave Gym lifts (decomp gym_features.c CanalaveGym_*)', () => {
     expect(probe(g).floors[0]).toBe(1);
     // The upper floor and its platforms show once the lift passed 16.
     expect(g.world.view().features!.models.map((m) => m.key)).toContain('canalave-floor-2');
+  });
+
+  it('the following Pokémon is away while a platform carries the player, and comes out at their first step off it', () => {
+    const set = { id: f('FOLLOWER_MOSSLET'), species: f('SPECIES_MOSSLET'), form: 0, sprite: f('SPRITE_HELPER'), size: 'small', animation: 'walk' } as const;
+    for (const [x, z, dir] of [[13, 15, 'right'], [19, 17, 'left']] as const) {
+      const g = gym(x, z, dir, new Map([[set.id, set]]));
+      const pet = () => g.world.view().actors.find((a) => a.localId === PARTY_FOLLOWER_LOCALID);
+      g.hold([dir], 8);
+      expect(pet()?.visible).toBe(true);
+      g.hold([dir], 2);
+      for (let i = 0; i < 20 && !(g.world as unknown as { feature: CanalaveGym }).feature.carries(); i++) g.tick();
+      g.tick();
+      expect(pet()).toBeUndefined();
+      g.settle();
+      const { x: px, z: pz } = g.state.player;
+      expect(g.state.partyFollower).toMatchObject({ x: px, z: pz, waiting: true });
+    }
   });
 
   it('an x platform at B walks the player WALK_FASTER back to A, two ticks a tile', () => {

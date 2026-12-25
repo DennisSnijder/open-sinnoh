@@ -482,6 +482,7 @@ export class FieldWorld implements OpenSinnohWorld {
       walkInPlace: followerWalkInPlace,
       storyPartner: () => this.state.hasPartner || !!this.follower(),
       hidden: () => !this.hero.visible && !this.warpState,
+      aboard: () => !(this.platformLift?.done() ?? true) || !!this.feature?.carries?.(),
       // Fly recalls it too; the map load then brings it back waiting under the player.
       riding: () => !!this.flyTask || !!this.teleportTask || ['surf', 'dismount', 'waterfall', 'whirlpool', 'rockClimb'].includes(this.avatar.taskKind() ?? ''),
     });
@@ -2869,6 +2870,8 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   fieldReturned(): void {
+    const result = this.wildFoe && this.battles.done();
+    if (result) this.radar?.battleOver(result.outcome);
     if (!this.distortion()) return;
     this.feature = createMapFeature(this.featureHost);
     this.syncState();

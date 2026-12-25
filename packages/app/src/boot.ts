@@ -22,6 +22,7 @@ import { loadChunk } from './chunk.ts';
 import { createFrontierDrawer } from './frontier-scene.ts';
 import { bottomFrame, type DsFrame } from './panel.ts';
 import { createLookoutDrawer, createPreviewDrawer } from './pokemon-preview.ts';
+import { createScreenFade } from './screen-fade.ts';
 import { createFlyDrawer } from './fly-scene.ts';
 import { createUndergroundTransitionDrawer } from './underground-transition.ts';
 import { createScriptRunner } from '@opensinnoh/vm';
@@ -53,6 +54,8 @@ export interface Session {
    * `fieldScale`: device px per DS px of the field (Fly's cut-in stands over the player).
    */
   drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
+  /** The screen's fade over the field and all that is on the overlay, drawn after it (screen-fade.ts); takes `drawOverlay`'s arguments. */
+  drawFade(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
   /** The field boxes' frames as the options have them now; undefined for a base without them. */
   frames(): OverlayFrames | undefined;
   /** SaveEnvelope JSON; throws while a script runs or the world is busy. */
@@ -182,9 +185,10 @@ export async function createSession(
   const drawLookout = createLookoutDrawer(assets, () => game.registries);
   const drawFly = createFlyDrawer(assets, () => game.registries);
   const drawUgTransition = createUndergroundTransitionDrawer(assets, () => game.registries);
+  const screenFade = createScreenFade();
   const drawRadar = createRadarDrawer(assets, () => game.registries);
   /** The world the renderer draws: an encounter cut-in moves its camera; "reduce motion" keeps it still at doors. */
-  const drawn = (world: typeof game.world) => ({ view: () => cutInView(calmView(world.view()), game.battle?.view().transition, game.registries), fadeState: () => calmFade(world.fadeState()) });
+  const drawn = (world: typeof game.world) => ({ view: () => cutInView(calmView(world.view()), game.battle?.view().transition, game.registries), fadeState: () => world.fadeState() });
   const mount = () => mountFieldRenderer(canvas, { world: drawn(game.world), registries: game.registries, state: game.state, assets, log: game.log });
   let renderer = await mount();
   let size: [number, number, number, number | undefined] | null = null;
@@ -209,6 +213,13 @@ export async function createSession(
     dispose: () => renderer.dispose(),
   };
 
+  /** Whether a screen with fades of its own stands in the field's place, over the field's held fade: the blackout's, a ship's, a story scene's. */
+  const ownScreen = (): boolean => {
+    if (game.blackOutScreen()) return true;
+    const { shipScene, storyScene } = game.world.view();
+    return !!shipScene || (!!storyScene && storyScene.kind !== 'spear-field');
+  };
+
   return {
     game,
     renderer: current,
@@ -217,12 +228,12 @@ export async function createSession(
     tick: (input) => game.step(input),
     frames,
     drawOverlay(ctx, frame, fieldScale) {
-      drawFly(ctx, game.world.flyScene(), game.world.fadeState(), fieldScale);
-      drawUgTransition(ctx, game.world.undergroundTransition(), game.world.fadeState(), fieldScale);
+      drawFly(ctx, game.world.flyScene(), fieldScale);
+      drawUgTransition(ctx, game.world.undergroundTransition(), fieldScale);
       drawRadar(ctx, game.world.undergroundView(), font, fieldScale, game.state.tick, (x, z) => renderer.screenOf?.(x, z) ?? null);
       const view = game.scripts.view();
       const scale = frame.scale;
-      drawFrontier(ctx, view.frontier, frame, font);
+      drawFrontier(ctx, view.frontier, frame, font, game.inBattle());
       // drawScriptOverlay draws in the bottom frame: moved onto `frame`.
       const bottom = bottomFrame(ctx.canvas, scale);
       ctx.save();
@@ -232,6 +243,14 @@ export async function createSession(
       drawPreview(ctx, view.pokemonPreview, scale);
       drawLookout(ctx, game.world.lookoutView(), scale);
       drawBlackOut(ctx, game.blackOutScreen(), font, scale);
+    },
+    drawFade(ctx, frame, fieldScale) {
+      const { frontier } = game.scripts.view();
+      if (frontier) {
+        screenFade(ctx, game.inBattle() ? null : frontier.fade, { x: frame.x, y: frame.y, width: 256 * frame.scale, height: 192 * frame.scale }, frame.scale);
+        return;
+      }
+      screenFade(ctx, ownScreen() ? null : calmFade(game.world.fadeState()), { x: 0, y: 0, width: ctx.canvas.width, height: ctx.canvas.height }, fieldScale);
     },
     save: () => saveToJson(game.save()),
     async load(json, entry) {

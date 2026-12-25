@@ -387,7 +387,8 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   const root = board(`mart mart-${v.mode} mart-board${listing ? ' mart-screen' : ''}`);
   const message = v.message ? place(messageBox(d, v.message), 'message') : null;
   if (!listing) {
-    if (v.mode === 'menu') root.append(place(framed(d, 'mart-menu', ...v.menu.map((m, i) => stop(d, `menu:${i}`, [d.text(m)], 'menu-entry', i === v.menuCursor))), v.seals || v.goods ? 'menuSeal' : 'menu'));
+    // The clerk's text prints before the menu is there (Shop_ReinitContextMenu).
+    if (v.menu.length) root.append(place(framed(d, 'mart-menu', ...v.menu.map((m, i) => stop(d, `menu:${i}`, [d.text(m)], 'menu-entry', i === v.menuCursor))), v.seals || v.goods ? 'menuSeal' : 'menu'));
     if (message) root.append(message);
     return root;
   }

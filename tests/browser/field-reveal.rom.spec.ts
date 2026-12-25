@@ -1,8 +1,8 @@
 /**
  * The field's reveal after a map load (OPENSINNOH_NDS_ROM; desktop and phone): CONTINUE (first start and a reload), a
- * save file imported in the field, and a door warp out to Hearthome City. Every frame the field canvas is sampled (a
- * coarse grid of its pixels) with the world's fade, whether the scene in view is still loading, and the zone. The field
- * stays black until its scene is in, then the DS fade-in runs over the finished scene; no frame shows the field while it
+ * save file imported in the field, and a door warp out to Hearthome City. Every frame the field canvas is sampled with
+ * the overlay over it (a coarse grid of their pixels), and the world's fade, whether the scene in view is still loading
+ * and the zone with it. The field stays black until its scene is in, then the DS fade-in runs over the finished scene; no frame shows the field while it
  * loads, and nothing appears after the reveal: each fade frame is the revealed scene under the fade's black, and with
  * nothing moving, each later frame is the settled scene (people walking and animations aside).
  */
@@ -71,6 +71,8 @@ function installSampler(page: Page) {
       if (!stats || !app || document.getElementById('title') || stats.frames === last || stats.frames === 0) return;
       last = stats.frames;
       g.drawImage(document.getElementById('main-canvas') as HTMLCanvasElement, 0, 0, w, h);
+      // The fade is the overlay's last layer, over the field and its boxes.
+      g.drawImage(document.getElementById('overlay-canvas') as HTMLCanvasElement, 0, 0, w, h);
       const data = g.getImageData(0, 0, w, h).data;
       const px: number[] = [];
       for (let i = 0; i < data.length; i += 4) px.push(data[i]!, data[i + 1]!, data[i + 2]!);

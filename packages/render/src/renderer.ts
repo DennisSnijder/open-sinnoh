@@ -21,8 +21,7 @@ import { cameraOffset, DEG, groundReach, viewToWorld } from './camera.ts';
 import { CameraRegions } from './camera-regions.ts';
 import { keepInBounds } from './camera-bounds.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
-import { FlashLimiter, reduceFlashing } from './flash.ts';
-import { createWipe } from './wipe.ts';
+import { FlashLimiter } from './flash.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
 import { lightMesh, meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
 import { Materials, withTranslucentParts } from './materials.ts';
@@ -125,12 +124,8 @@ class Field implements FieldRenderer {
   private readonly fadeScene = new THREE.Scene();
   private readonly fadeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly fadeMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
-  /** The fades with a shape (wipe.ts). */
-  private readonly wipeScene = new THREE.Scene();
-  private readonly wipe = createWipe();
   /** Reduce flashing (flash.ts): the story scenes' white brightness and the field's white fades are eased and capped. */
   private readonly storyFlash = new FlashLimiter();
-  private readonly fadeFlash = new FlashLimiter();
   readonly materials: Materials;
   /** Texture animations by model (`Model.animations`). */
   readonly modelAnimations = new Map<Id, TextureAnimation[]>();
@@ -244,7 +239,6 @@ class Field implements FieldRenderer {
     this.stories = new StoryScenes(reg, assets, this.failed('story scenes'));
     this.weather = new WeatherOverlay((ref) => assets.texture(ref), (what) => this.failed(what));
     this.fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fadeMaterial));
-    this.wipeScene.add(this.wipe.mesh);
     this.chunks = new Chunks(this);
     this.actors = new Actors(this);
   }
@@ -662,7 +656,7 @@ class Field implements FieldRenderer {
     }
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
-    // then the 2D layers (weather, darkness) and the fade.
+    // then the 2D layers (weather, darkness). The app draws the world's fade over the field and the boxes on it.
     for (const c of this.chunks.byCell.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
     this.composite.clear(this.renderer);
     // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
@@ -708,15 +702,6 @@ class Field implements FieldRenderer {
       this.fadeMaterial.opacity = view.tint.alpha;
       this.renderer.render(this.fadeScene, this.fadeCamera);
     }
-    const fade = this.world.fadeState();
-    if (fade?.shape && fade.alpha < 1) {
-      this.fadeFlash.apply(0);
-      this.wipe.pose(fade.shape, 1 - fade.alpha, this.renderer.getDrawingBufferSize(new THREE.Vector2()), this.dsPixel);
-      this.renderer.render(this.wipeScene, this.fadeCamera);
-    } else if (fade) {
-      const color = fade.mapChange && reduceFlashing() ? 'black' : fade.color;
-      this.drawFade(color === 'black' ? 0x000000 : 0xffffff, this.fadeFlash.fade(color, fade.alpha));
-    } else this.fadeFlash.apply(0);
     if (query) {
       const q = this.gpuQueries!;
       gl.endQuery(q.ext!.TIME_ELAPSED_EXT);
@@ -764,7 +749,7 @@ class Field implements FieldRenderer {
    * moves between two ticks. Whatever this misses at worst moves at the DS's 30 Hz until the next tick redraws it.
    */
   private repeatsPicture(view: FieldView, alpha: number): boolean {
-    if (this.enhancedConfig || view.storyScene || view.shipScene || view.tint || this.world.fadeState() || this.cameraRegions.blending) return false;
+    if (this.enhancedConfig || view.storyScene || view.shipScene || view.tint || this.cameraRegions.blending) return false;
     if (alpha === 1) return true;
     return !this.chunks.looping() && stillBetweenTicks(view);
   }
@@ -817,7 +802,6 @@ class Field implements FieldRenderer {
     this.materials.dispose();
     disposeTree(this.scene);
     disposeTree(this.fadeScene);
-    disposeTree(this.wipeScene);
     this.assets.dispose();
     // The canvas's renderer stays for the next Field (`rendererFor`); only this Field's scene lists go.
     this.renderer.renderLists.dispose();

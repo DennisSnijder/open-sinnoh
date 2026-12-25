@@ -42,6 +42,8 @@ export interface MapFeature {
   interact?(x: number, z: number, facing: Facing): Id | null;
   /** One tick of the feature's task, if any (before the actors move). */
   step(): void;
+  /** It carries the player on a platform with room for them alone: the following Pokémon is away. */
+  carries?(): boolean;
   /** A task runs: the field is not idle and the player takes no input. */
   busy(): boolean;
   /** What the renderer draws: effects (keys from `FEATURE_EFFECT_KEYS`), models and fog. */

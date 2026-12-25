@@ -209,6 +209,14 @@ uniform vec4 uFogPlanes;
 uniform float uFogShift;
 uniform float uWobble;
 
+// A pixel's colour, and how much of it is there where the rear plane is clear: a translucent polygon alone over it is its
+// own colour at its own alpha (GBATEK "DS 3D Alpha Blending": nothing is blended with a pixel of alpha 0).
+vec4 fieldColor(vec2 at) {
+  vec4 c = texture(tColor, at);
+  if (!uRearTransparent) return vec4(c.rgb, 1.0);
+  return c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
+}
+
 int fieldId(vec4 field) { return int(field.r * 63.0 + 0.5); }
 
 // LinearFog: x, y the drawing camera's near and far, z, w the DS camera's.
@@ -252,8 +260,9 @@ void main() {
   }
   // A layer under the 3D one (the Distortion World's sky) shows through the rear plane, and through the far
   // field where the fog blends alpha too (GX_FOGBLEND_COLOR_ALPHA).
-  if (uRearTransparent && depth >= 1.0) discard;
-  outColor = vec4(fogged(texture(tColor, at).rgb, field, depth), mix(1.0, uFogAlpha / 31.0, fogAmount(field, depth)));
+  vec4 color = fieldColor(at);
+  if (color.a == 0.0) discard;
+  outColor = vec4(fogged(color.rgb, field, depth), color.a * mix(1.0, uFogAlpha / 31.0, fogAmount(field, depth)));
   if (!uEdges) return;
   vec2 offsets[4] = vec2[4](vec2(uStep.x, 0.0), vec2(-uStep.x, 0.0), vec2(0.0, uStep.y), vec2(0.0, -uStep.y));
   for (int i = 0; i < 4; i++) {
@@ -265,7 +274,7 @@ void main() {
     vec3 edge = fogged(uEdgeColors[id / 8], field, depth);
     // The pixel below the edge is the far polygon, as drawn next to it; the rear plane (cleared depth) is alpha 0.
     if (nDepth >= 1.0) outColor.rgb = edge;
-    else outColor.rgb = (edge * ${EDGE_COVERAGE}.0 + fogged(texture(tColor, n).rgb, nField, nDepth) * ${32 - EDGE_COVERAGE}.0) / 32.0;
+    else outColor.rgb = (edge * ${EDGE_COVERAGE}.0 + fogged(fieldColor(n).rgb, nField, nDepth) * ${32 - EDGE_COVERAGE}.0) / 32.0;
     break;
   }
 }`;
@@ -357,13 +366,14 @@ export class Composite {
   }
 
   /**
-   * Clears the field target: colour black, and the rear plane's polygon ID 63 with no fog (the
+   * Clears the field target: colour black at alpha 0, and the rear plane's polygon ID 63 with no fog (the
    * field's G3X_SetClearColor(black, 0, max depth, 63, FALSE)), so polygons get edges against it.
    */
   clear(renderer: THREE.WebGLRenderer): void {
     renderer.setRenderTarget(this.target);
     renderer.clear();
     const gl = renderer.getContext() as WebGL2RenderingContext;
+    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
     gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 0]);
   }
 
