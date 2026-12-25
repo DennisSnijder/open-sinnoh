@@ -49,7 +49,8 @@ export class BattleCard {
   private key = '';
   /** A button of the card shown answered (`chooser`). */
   private answered = false;
-  private readonly pokemonArt: Art;
+  /** Pokémon icons, and the lesson's hand. */
+  readonly pictures: Art;
   private readonly loadedIcons = new Set<AssetRef>();
   private targetsKey = '';
   private readonly icons = new Map<string, HTMLCanvasElement>();
@@ -65,7 +66,7 @@ export class BattleCard {
   private fitted = { layout: '', dot: 0 };
 
   constructor(private readonly deps: CardDeps) {
-    this.pokemonArt = new Art(() => deps.assets, () => deps.game().registries);
+    this.pictures = new Art(() => deps.assets, () => deps.game().registries);
     this.el.hidden = true;
     this.el.setAttribute('role', 'group');
     this.el.setAttribute('aria-label', S.aria.battleCommands);
@@ -92,6 +93,8 @@ export class BattleCard {
       }
       return;
     }
+    // The catching lesson's card is for the counterpart's hand.
+    this.el.inert = view!.kind === 'tutorial';
     this.el.classList.toggle('is-tall', tall);
     const mode = prompt.kind;
     const message = view?.message?.text ?? '';
@@ -206,7 +209,7 @@ export class BattleCard {
       // BattleSubscreen_DrawTargetSelect: only eligible opponents have icons (slots 3/5).
       if (target && (b & 1)) {
         const anim = !target.hp ? ICON_ANIM.fainted : target.status !== 'none' ? ICON_ANIM.statused : ({ max: ICON_ANIM.hpMax, green: ICON_ANIM.hpGreen, yellow: ICON_ANIM.hpYellow, red: ICON_ANIM.hpRed }[hpColor(target.hp, target.maxHp)]);
-        name.push(this.pokemonArt.pokemonIcon(target.species, target.form, anim, false));
+        name.push(this.pictures.pokemonIcon(target.species, target.form, anim, false));
       }
       const button = this.button(`bc-target bc-t${b}`, target ? `target_${b}` : `target_${b}_empty`, lit(b), ...name);
       button.dataset.battler = String(b);
@@ -361,7 +364,7 @@ export class BattleCard {
       if (this.loadedIcons.has(ref)) continue;
       this.loadedIcons.add(ref);
       this.pending.add(ref);
-      void this.pokemonArt.image(ref)
+      void this.pictures.image(ref)
         .catch((e: unknown) => {
           this.artError ??= new Error(`battle card: cannot load ${ref}`, { cause: e });
         })
