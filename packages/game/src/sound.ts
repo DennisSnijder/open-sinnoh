@@ -1,12 +1,13 @@
 import { baseNs, engineSequence, soundFramesToTicks, type AudioHost, type AudioOutput, type CryMod, type OutputEffect, type Registries, type Sequence, type StubLog } from '@opensinnoh/contracts';
-import { bySource, dayPeriod, isNight, type Id } from '@opensinnoh/core';
+import { bySource, dayPeriod, isNight, nsOf, type Id } from '@opensinnoh/core';
+import { ALT_MUSIC } from './alt-music.ts';
 
 /**
  * The game's sound system (contracts `AudioHost`): the decomp's sound_system.c state machine, the BGM
  * rules of sound.c and field_bgm.c, fanfares and cries of sound_playback.c. It runs on the 30 Hz tick
  * (SoundSystem_Tick runs once per main-loop pass) and is deterministic: what plays, and for how long,
  * comes from the records (`Sequence.frames`, `Cry.frames`), never from the synth. It sends what to play
- * to the `AudioOutput` (none headless). Not saved: a loaded game starts its zone's BGM, as on the DS.
+ * to the `AudioOutput` (none headless). Not saved: a loaded game starts its zone's BGM, or the ride's (game.ts `load`).
  */
 
 /** decomp SoundHandleType by SDAT player number (SoundSystem_GetSoundHandleTypeFromPlayerID). */
@@ -16,8 +17,9 @@ const PLAYER_FIELD = 1;
 const PLAYER_ME = 2;
 const PLAYER_SE_1 = 3;
 const PLAYER_BGM = 7;
-/** decomp SEQ_NAMINORI (surfing) and SEQ_KUSAGASA (the Poké Radar): sequence numbers (`sourceIndex`). */
-const SEQ_NAMINORI = 1151;
+/** decomp SEQ_NAMINORI (surfing) and SEQ_BICYCLE, and HeartGold's own of each. */
+const RIDES = { surf: { source: 1151, heartgold: 'SEQ_GS_NAMINORI' }, cycle: { source: 1152, heartgold: 'SEQ_GS_BICYCLE' } };
+/** decomp SEQ_KUSAGASA (the Poké Radar): its sequence number (`sourceIndex`). */
 const SEQ_KUSAGASA = 1150;
 /** sound_playback.c DEFAULT_FANFARE_DELAY: checks after the fanfare ends before the BGM resumes. */
 const FANFARE_DELAY = 15;
@@ -316,21 +318,25 @@ export class SoundSystem implements AudioHost {
   fieldBgm(zone: Id): Id | null {
     const z = this.o.registries.zones.get(zone);
     if (!z) throw new Error(`sound: unknown zone ${zone}`);
-    // SystemFlag_GetAltMusicForHeader: the zone's alternative while its flag is set (the ROM's own table, the lakes
-    // and Pal Park, is not imported). Not modelled: the Cycling Road gates (FieldBGM_GetForMapHeader).
-    if (z.altMusic && this.o.flag(z.altMusic.flag)) return z.altMusic.music;
     // decomp IsNight: TimeOfDayForHour is night or late night.
-    return isNight(dayPeriod(this.o.hour())) ? z.music.night : z.music.day;
+    const time = isNight(dayPeriod(this.o.hour())) ? 'night' : 'day';
+    // SystemFlag_GetAltMusicForHeader: the zone's alternative while its flag is set, a mod's own first. The Cycling Road's
+    // (FieldBGM_GetAltMusicForCyclingRoad) is the special BGM Route 206's own script sets on the same tiles.
+    if (z.altMusic && this.o.flag(z.altMusic.flag)) return z.altMusic.music;
+    return ALT_MUSIC.get(zone)?.find((alt) => this.o.flag(alt.flag))?.[time] ?? z.music[time];
   }
 
-  /** FieldBGM_GetEffective: surfing, then the special BGM, over the zone's own. */
+  /** FieldBGM_GetEffective: surfing (not in the Distortion World), then the special BGM, over the zone's own. */
   effectiveBgm(zone: Id): Id | null {
-    const f = this.o.field();
-    if (f.surfing) {
-      const surf = engineSequence(this.o.registries, SEQ_NAMINORI);
-      if (surf) return surf;
-    }
-    return this.special ?? this.fieldBgm(zone);
+    const surf = this.o.field().surfing && !this.o.registries.distortionRooms.has(zone) ? this.rideBgm('surf', zone) : null;
+    return surf ?? this.special ?? this.fieldBgm(zone);
+  }
+
+  /** The theme of a ride: the zone's own game's (Johto's in a Platinum game), else the base's. */
+  rideBgm(ride: 'surf' | 'cycle', zone: Id): Id | null {
+    const { source, heartgold } = RIDES[ride];
+    const own = `${nsOf(zone)}:${heartgold}` as Id;
+    return this.o.registries.sequences.has(own) ? own : this.sequenceBySource(source);
   }
 
   setSpecialBgm(seq: Id | null): void {
@@ -396,13 +402,13 @@ export class SoundSystem implements AudioHost {
 
   // ------------------------------------------------------------------ the field (field_bgm.c)
 
-  /** FieldBGM_PlayForMapHeader: a map load plays the zone's BGM (it keeps playing when unchanged). */
+  /**
+   * A map load's BGM (it keeps playing when unchanged): FieldBGM_PlayForMapHeader, then FieldMap_Init's effective one. A
+   * warp has cleared the special BGM and ended surfing, so it is the zone's own, but the Bicycle's on the Cycling Road
+   * and the ride's on CONTINUE.
+   */
   playForZone(zone: Id): void {
-    if (this.fixed) return;
-    this.scene = 'none';
-    const bgm = this.fieldBgm(zone);
-    this.fieldBgmId = bgm;
-    this.playFieldScene(bgm);
+    if (!this.fixed) this.playEffectiveForZone(zone);
   }
 
   /** FieldBGM_PlayEffectiveForMapHeader (after a battle, the start menu …). */
@@ -418,7 +424,8 @@ export class SoundSystem implements AudioHost {
     this.scene = 'field';
     this.fanfareDelay = 0;
     const current = this.handles.get('field-bgm')?.seq ?? null;
-    if (!this.fieldPaused && current === bgm && current !== null) return;
+    // One that is fading out for another (the bike's, just before a door) starts again.
+    if (!this.fieldPaused && current === bgm && current !== null && (this.next === null || this.next === bgm)) return;
     this.stopAll();
     if (current !== bgm) {
       this.setBgmPaused('field', false);
@@ -434,9 +441,11 @@ export class SoundSystem implements AudioHost {
   }
 
   /**
-   * A zone connection (FieldMap_ChangeZone): FieldBGM_TryFadeOut(mode 1) to the new zone's effective BGM.
+   * A zone connection (FieldMap_ChangeZone): the special BGM ends (FieldMapChange_UpdateGameData: on the bike the new
+   * zone's own music plays), then FieldBGM_TryFadeOut(mode 1) to the new zone's effective BGM.
    */
   zoneChanged(zone: Id): void {
+    this.special = null;
     this.fadeToBgm(this.effectiveBgm(zone));
   }
 

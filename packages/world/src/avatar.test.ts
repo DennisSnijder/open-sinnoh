@@ -67,6 +67,28 @@ describe('surfing (FieldTask_StartUseSurf, PlayerAvatar_SetMovement_Normal)', ()
     expect(g.world.view().effects).toEqual([]);
   });
 
+  it("Surf's theme fades in from the cut-in's start; ashore the zone's music fades back", () => {
+    const theme = f('SEQ_SURF');
+    const sequences = new Map(registries.sequences);
+    sequences.set(theme, { ...sequences.get(f('SEQ_ROUTE'))!, id: theme, sourceIndex: 1151 });
+    const s = newState('TERRAIN', 10, 5, 'left');
+    s.party = [SURFER];
+    const g = setup(s, { regs: { ...registries, sequences } });
+    const zone = g.audio.fieldBgm(f('TERRAIN'));
+    g.audio.playForZone(f('TERRAIN'));
+    g.audio.setSpecialBgm(f('SEQ_ROUTE')); // the bike's: Surf clears it
+    g.world.surf(0);
+    expect(g.audio.fadeActive()).toBe(true);
+    g.hold([], 60);
+    expect(g.audio.currentBgm()).toBe(theme);
+    until(g, () => g.world.surfDone());
+    until(g, () => g.state.playerState === 'walk', 60, ['right']);
+    expect(g.audio.fadeActive()).toBe(true);
+    g.hold([], 60);
+    expect(g.audio.currentBgm()).toBe(zone);
+    expect(g.audio.effectiveBgm(f('TERRAIN'))).toBe(zone);
+  });
+
   it('a surfing save restores the blob and the surf movement', () => {
     const g = terrain(6, 5, 'left', (s) => (s.playerState = 'surf'));
     expect(effects(g)).toEqual([{ effect: f('FLDEFF_SURF_MOUNT'), anim: 'mount' }]);

@@ -36,6 +36,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.86.0: `AudioHost.rideBgm(ride, zone)`: the theme of surfing or the Bicycle, Johto's own in Johto.
 - 0.85.0 (importer heartgold-13, hgss-14): Johto's Lake of Rage and Rocket hideout. `FieldHost`: `whirlpool`/`whirlpoolDone`,
   `floorTrap`/`floorTrapDone`, `alarm`/`alarmDone`, `stopProp`, `flyOff`/`flyOffDone`; `FeaturesView.stoppedProps?` and a scroll
   `TextureAnimation`'s `stopped?` (where the texture stands); an `alpha` animation also plays with a field effect's joint clip;
