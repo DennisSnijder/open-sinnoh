@@ -1,8 +1,8 @@
 /**
  * The Pokédex entry of a new catch as it opens and closes (contracts `PokedexEntryView.registered`), over either drawing of
  * the page (dex.ts, modern-dex.ts). The screen fades to what is behind it, which is black by then: the battle's own scene.
- * The caught Pokémon's picture (the page marks it `data-caught`) leaves the page and slides to where
- * the battle shows it alone (`BattleView.caught`). Moved in place: the page is not made again as it fades.
+ * The caught Pokémon's picture (the page marks it `data-caught`) leaves the page and slides to where the battle shows it
+ * alone (`BattleView.caught`). Moved in place: the page is not made again as it fades.
  */
 import type { PokedexEntryView, PokedexView } from '@opensinnoh/contracts';
 import type { Rect } from '../layout.ts';
