@@ -258,8 +258,10 @@ export interface Game {
   untouch(): void;
   /** Taps an element of the open menu app on the next tick (`InputFrame.tap`). */
   tap(id: string): void;
-  /** The open menu app's view, or null. While an app is open the field and the VM do not step. */
+  /** The open menu app's view, or null: built once a tick, so ask again after one. While an app is open the field and the VM do not step. */
   app(): AppView | null;
+  /** The open app stands in the field map's place (decomp FieldMap_Exit), not over it: nothing on the map moves until it closes. */
+  mapReplaced(): boolean;
   /** The map-name popup over the field, or null (not saved). */
   mapPopup(): MapPopupView | null;
   /** The blackout screen (0.19.0), or null. */
@@ -515,6 +517,8 @@ export function createGame(options: GameOptions): Game {
   /** The field map's loads the Pokétch has seen, and whether a battle or a full-screen app replaced the map since. */
   let poketchLoads = 0;
   let fieldReplaced = false;
+  /** The open app's view this tick, once asked for (`Game.app`): a big one (the Pokédex's rows) is a millisecond's work, and many ask. */
+  let appView: AppView | null = null;
   const popup = new MapPopupState();
   /** The mods' scripts at a step, a catch and a battle's end. */
   const modMoments = moments({ registries, state: () => state, scripts: () => scripts });
@@ -829,6 +833,7 @@ export function createGame(options: GameOptions): Game {
     // The contest waits for its animations' chunk (`step`); a load that failed before is tried again.
     if (request.app === 'contest') contestAnimation?.load().catch(() => {});
     app = { model: options.createApp(request, { registries, state, log, host }), name: request.app, script };
+    appView = null;
     fieldReplaced ||= !FIELD_APPS.has(request.app);
   };
   /**
@@ -1197,7 +1202,8 @@ export function createGame(options: GameOptions): Game {
     touch: (x, y) => input.touch(x, y),
     untouch: () => input.untouch(),
     tap: (id) => input.tap(id),
-    app: () => app?.model.view() ?? null,
+    app: () => (app ? (appView ??= app.model.view()) : null),
+    mapReplaced: () => app !== null && !FIELD_APPS.has(game.app()!.app),
     tick() {
       game.step(input.sample());
     },
@@ -1205,6 +1211,7 @@ export function createGame(options: GameOptions): Game {
     blackOutScreen: () => blackOutView(),
     poketch: () => poketchModel()?.view() ?? null,
     step(raw) {
+      appView = null;
       // After the clear's credits the DS resets: nothing runs until a load or a new game.
       if (clear?.phase === 'reset') return;
       // The BUTTON MODE option remaps every key read (decomp ApplyButtonModeToInput).

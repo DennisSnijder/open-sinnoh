@@ -2,7 +2,7 @@
  * What the wall-clock loop no longer draws, in normal play on the real ROM (OPENSINNOH_NDS_ROM; skipped without it).
  * Replays and bridge pages draw every frame, so only this spec sees the skips: each test checks both that a frame is
  * left out and that what must invalidate it does (a tick, a resize, the battle's end). A missed invalidation here is
- * a stale overlay or a frozen battle.
+ * a stale overlay or a frozen battle. And what menu use must not leave behind: animations that go on off the page.
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { saveSlot } from './save.ts';
@@ -16,6 +16,12 @@ test.describe.configure({ mode: 'serial' });
 test.skip(!ROM, 'OPENSINNOH_NDS_ROM is not set');
 test.skip(({ isMobile }) => isMobile, 'the windowed battle and desktop keys');
 
+/** What the page counts (beforeAll): every animation a script started, and the pictures and letters drawn on the overlay. */
+interface Counted {
+  animated: Animation[];
+  overlayDraws: number;
+}
+
 let context: BrowserContext;
 let page: Page;
 const errors: string[] = [];
@@ -24,6 +30,23 @@ test.beforeAll(async ({ browser }, info) => {
   test.setTimeout(300_000);
   context = await romContext(browser, info.project.use);
   page = await context.newPage();
+  await page.addInitScript(() => {
+    const w = globalThis as unknown as Counted;
+    w.animated = [];
+    w.overlayDraws = 0;
+    // `document.getAnimations()` leaves out what plays on a node that is off the page: just the ones that would pile up.
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const a = animate.apply(this, args);
+      w.animated.push(a);
+      return a;
+    };
+    const { drawImage } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+      if (this.canvas.id === 'overlay-canvas') w.overlayDraws++;
+      (drawImage as (...args: unknown[]) => void).apply(this, args);
+    };
+  });
   page.on('pageerror', (e) => errors.push(e.message));
   // The debug panel's own requests fail on the static test server, at any time.
   page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('debug panel:') && errors.push(m.text()));
@@ -171,6 +194,160 @@ test('a still field is drawn once a tick, a walking one every display frame', as
   const [c, d] = await afterFrames(20);
   await page.keyboard.up('ArrowUp');
   expect(d.field - c.field, 'every frame of the walk').toBeGreaterThanOrEqual(d.shown - c.shown - 2);
+  expect(errors).toEqual([]);
+});
+
+/** Opens the start menu, or goes back to it from the screen that is open. */
+async function toStartMenu(): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const app = await appOpen();
+        if (app !== 'start-menu') await page.keyboard.press(app ? 'KeyX' : 'KeyC');
+        return app;
+      },
+      { timeout: 30_000, intervals: [400] },
+    )
+    .toBe('start-menu');
+}
+const appOpen = () => page.evaluate(() => window.openSinnohApp!.game.app()?.app ?? null);
+
+/** Opens the start menu's `entry`, with the cursor. */
+async function openEntry(entry: string): Promise<void> {
+  await toStartMenu();
+  const row = page.locator(`[data-screen="start-menu"] [data-entry="${entry}"]`);
+  await expect
+    .poll(
+      async () => {
+        if (await row.evaluate((e) => e.classList.contains('is-cursor'))) return true;
+        await page.keyboard.press('ArrowDown');
+        return false;
+      },
+      { timeout: 30_000, intervals: [150] },
+    )
+    .toBe(true);
+  await page.keyboard.press('KeyZ');
+  await expect.poll(appOpen, { timeout: 20_000 }).not.toBe('start-menu');
+}
+
+test('using the menus leaves no animation running', async () => {
+  test.setTimeout(240_000);
+  await launchOnRoad();
+  const running = () =>
+    page.evaluate(() => {
+      const gone = (globalThis as unknown as Counted).animated.filter((a) => a.playState === 'running' && !(a.effect as KeyframeEffect).target!.isConnected);
+      return { onPage: document.getAnimations().length, offPage: gone.length };
+    });
+  const before = await running();
+  for (const entry of ['bag', 'trainer']) {
+    await toStartMenu();
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('ArrowDown');
+      await afterFrames(6);
+    }
+    const icon = () => page.evaluate(() => document.getAnimations().filter((a) => ((a.effect as KeyframeEffect).target as HTMLElement).matches('.start-icon')).length);
+    expect(await icon(), "the cursor's icon wiggles").toBe(1);
+    expect((await running()).offPage, 'the rows the cursor left').toBe(0);
+    await openEntry(entry);
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('ArrowDown');
+      await afterFrames(6);
+    }
+  }
+  await toStartMenu();
+  await page.keyboard.press('KeyX');
+  await expect.poll(appOpen).toBeNull();
+  await expect.poll(running, { message: 'as before the menus were used', timeout: 10_000 }).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test("a screen in the map's place holds the field around it, drawn again after a resize, a lost context and when it closes", async () => {
+  test.setTimeout(240_000);
+  await launchOnRoad();
+  await toStartMenu();
+  const [a, b] = await afterFrames(30);
+  expect(b.field - a.field, 'the start menu stands over the living map').toBeGreaterThan(5);
+  await openEntry('bag');
+  await afterFrames(10);
+  const [c, d] = await afterFrames(30);
+  expect(d.field - c.field, 'the map does not show').toBe(0);
+  expect(await coloursAroundWindow(), 'around the bag it stays on screen').toBeGreaterThan(8);
+
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect.poll(async () => (await counts()).field, { message: 'a resize draws it again', timeout: 20_000 }).toBeGreaterThan(d.field);
+  await afterFrames(5);
+  expect(await coloursAroundWindow(), 'the resized field is on screen').toBeGreaterThan(8);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForFunction(() => window.openSinnohApp!.layout.main.width === 1280, undefined, { timeout: 20_000 });
+  await afterFrames(5);
+
+  const lost = await counts();
+  await page.evaluate(async () => {
+    const canvas = document.getElementById('main-canvas') as HTMLCanvasElement;
+    const graphics = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    const event = (name: string) => new Promise((done) => canvas.addEventListener(name, done, { once: true }));
+    const gone = event('webglcontextlost');
+    graphics.loseContext();
+    await gone;
+    // The browser takes a restore only after the event has gone round.
+    await new Promise((done) => setTimeout(done));
+    const back = event('webglcontextrestored');
+    graphics.restoreContext();
+    await back;
+  });
+  await expect.poll(async () => (await counts()).field, { message: 'a context given back draws it again', timeout: 20_000 }).toBeGreaterThan(lost.field);
+  await afterFrames(5);
+  expect(await coloursAroundWindow(), 'and it is on screen').toBeGreaterThan(8);
+
+  await toStartMenu();
+  const [e, f] = await afterFrames(30);
+  expect(f.field - e.field, 'the map is back').toBeGreaterThan(5);
+  await page.keyboard.press('KeyX');
+  await expect.poll(appOpen).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('a message that waits is drawn once, not every tick, and goes when it is closed', async () => {
+  test.setTimeout(240_000);
+  await launchOnRoad();
+  const drawn = () => page.evaluate(() => (globalThis as unknown as Counted).overlayDraws);
+  const message = () => page.evaluate(() => window.openSinnohApp!.game.scripts.view().message);
+  await page.evaluate(() => {
+    const g = window.openSinnohApp!.game;
+    g.scripts.start({ label: 'platinum:TwinleafTown_MapSignpost', zone: g.state.player.zone, source: 'test' });
+  });
+  // The town's sign slides in with its text whole.
+  await expect.poll(async () => (await message())?.signpost?.offset, { timeout: 20_000 }).toBe(0);
+  await afterFrames(5);
+  const before = await drawn();
+  expect(before, 'the letters were drawn').toBeGreaterThan(20);
+  await afterFrames(60);
+  // A sign has no arrow: nothing on it moves.
+  expect(await drawn(), 'not again while it waits').toBe(before);
+  const opaque = () =>
+    page.evaluate(() => {
+      const c = document.getElementById('overlay-canvas') as HTMLCanvasElement;
+      const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < px.length; i += 4) if (px[i]) n++;
+      return n;
+    });
+  expect(await opaque(), 'the box stands').toBeGreaterThan(1000);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await page.waitForFunction(() => window.openSinnohApp!.layout.main.width === 1100, undefined, { timeout: 20_000 });
+  await afterFrames(5);
+  expect(await opaque(), 'and after a resize').toBeGreaterThan(1000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.press('KeyZ');
+        return message();
+      },
+      { timeout: 20_000 },
+    )
+    .toBeNull();
+  await expect.poll(opaque, { message: 'the box is gone', timeout: 10_000 }).toBe(0);
   expect(errors).toEqual([]);
 });
 

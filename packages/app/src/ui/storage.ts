@@ -14,6 +14,7 @@ import { dragFrom } from './box-drag.ts';
 import { at, board, boardContext, DS_HEIGHT, DS_WIDTH, dsPair } from './board.ts';
 import { el } from './core.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
+import { endless } from './transition.ts';
 import './storage.css';
 import { S } from '../strings/index.ts';
 
@@ -469,7 +470,7 @@ function previewStrip(d: DrawContext, p: NonNullable<StorageView['preview']>, lo
     for (let i = 0; i < STRIP_PAGES.length; i++)
       for (let f = 0; f <= STRIP.scroll; f++) keyframes.push({ offset: (i * per + (f === 0 ? 0 : STRIP.hold + f - 1)) / total, transform: `translateY(${-(i * STRIP.h + f * (STRIP.h / STRIP.scroll)) * d.unit}px)`, easing: 'steps(1, end)' });
     keyframes.push({ offset: 1, transform: `translateY(${-STRIP_PAGES.length * STRIP.h * d.unit}px)` });
-    pages.animate(keyframes, { duration: total * STRIP.frameMs, iterations: Infinity });
+    endless(pages, keyframes, total * STRIP.frameMs);
   }
   return strip;
 }

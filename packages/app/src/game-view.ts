@@ -418,6 +418,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           eased = false;
         }
         visuals = v;
+        restyled = true;
         relayout();
         const err = storeVisuals(v);
         if (err) session.game.log.stub('ui:visuals-storage', `the visual style is kept for this visit only: ${err}`);
@@ -695,9 +696,24 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     }
   };
   let frameAt: number | null = null;
-  /** `ticks` at the last drawn frame, and whether the windowed battle's frozen field has been drawn since it froze. */
+  /** `ticks` at the last drawn frame, and whether the held field (`held` in `render`) has its whole picture. */
   let drawnTicks = -1;
-  let frozenDrawn = false;
+  let heldDrawn = false;
+  /** The visual style changed under OPTIONS: the new look loads and settles over many frames, so the field is drawn until the screen closes. */
+  let restyled = false;
+  /** What is on the overlay (`boxesOnly`). */
+  let drawnBoxes: string | null = null;
+  /**
+   * What the overlay draws when only a script's boxes are on it: the same again is not drawn (a message that waits changes
+   * with its arrow only). Null when anything else may be there, which is drawn every tick.
+   */
+  const boxesOnly = (): string | null => {
+    const { game } = session;
+    const { world } = game;
+    const view = game.scripts.view();
+    if (opts.replay || starter || view.frontier || view.pokemonPreview || game.mapPopup() || game.blackOutScreen() || world.fadeState() || world.flyScene() || world.undergroundTransition() || world.undergroundView() || world.lookoutView()) return null;
+    return JSON.stringify([game.state.options.frame, view]);
+  };
   const render = (alpha: number) => {
     // A pixel ratio change alone (another monitor, device emulation) fires no resize, and the canvases would keep
     // the old ratio (the battle scene drawn at the wrong scale): lay out again.
@@ -716,10 +732,13 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const speed = loopStats.speed;
     audio.setSpeed(loopStats.behind ? Math.max(1, Math.round(loopStats.effective * 4) / 4) : speed);
     battleCovers = battle.covers();
-    // A windowed battle's field stands until the battle ends: drawn once (and after a layout, which clears the canvas).
-    const frozen = !opts.replay && battle.fieldFrozen();
-    if (!battleCovers && (!frozen || !frozenDrawn || redraw)) session.renderer.render(session.game.inBattle() || fieldStill ? 1 : alpha, !fresh);
-    frozenDrawn = frozen;
+    // The field stands under a windowed battle and under a screen in the map's place (it shows around a DS screen): held
+    // once its scene is drawn whole, and drawn again after a layout (which clears the canvas) or a new look.
+    const frozen = !opts.replay && (battle.fieldFrozen() || session.game.mapReplaced());
+    restyled &&= frozen;
+    const held = frozen && heldDrawn && !redraw && !restyled;
+    if (!battleCovers && !held) session.renderer.render(session.game.inBattle() || frozen || fieldStill ? 1 : alpha, !fresh);
+    heldDrawn = held || (frozen && !battleCovers && fresh && !session.renderer.loading());
     // The count matters only under the full black (`revealing`); elsewhere the scene's loading is not asked for (it
     // builds the world's view again) and the field counts as complete.
     const black = (session.game.world.fadeState()?.alpha ?? 0) >= 1;
@@ -727,7 +746,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     battle.frame(fresh);
     // The overlay draws what the ticks left, but for the Underground radar, whose blips follow the drawn camera.
     // So is a fade: a loaded save closes the screen without a tick, and "reduce flashing" eases white by the frame.
-    if (fresh || session.game.world.undergroundView() || session.game.world.fadeState()) {
+    const boxes = fresh ? boxesOnly() : null;
+    if ((fresh && (redraw || boxes === null || boxes !== drawnBoxes)) || session.game.world.undergroundView() || session.game.world.fadeState()) {
+      drawnBoxes = boxes;
       clearOverlay();
       if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1));
       if (!battleCovers) {
@@ -769,7 +790,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       controlsQuiet = quiet;
       for (const box of controlBoxes) box.classList.toggle('quiet', quiet);
     }
-    ui.frame();
+    if (fresh) ui.frame();
     redraw = false;
     // Watched: the field at normal speed, with nothing over it that has a cost of its own.
     const now = performance.now();

@@ -16,6 +16,29 @@ export const during = (from: number, to: number): Keyframe[] => [
   { opacity: to < 1 ? 0 : 1, offset: 1 },
 ];
 
+/** The running `endless` animations, and what ends them. */
+const running = new Set<Animation>();
+let watch: MutationObserver | null = null;
+
+/**
+ * Plays `frames` on `node` over and over, `ms` a round, while it is on the page. Every endless animation of a script goes
+ * through here: the browser keeps a running one, and with it its node, after a redraw has replaced the node.
+ */
+export function endless(node: HTMLElement, frames: Keyframe[], ms: number): Animation {
+  const a = node.animate(frames, { duration: ms, iterations: Infinity });
+  running.add(a);
+  watch ??= new MutationObserver(() => {
+    for (const a of running) {
+      if ((a.effect as KeyframeEffect).target!.isConnected) continue;
+      a.cancel();
+      running.delete(a);
+    }
+    if (!running.size) watch!.disconnect();
+  });
+  watch.observe(document, { childList: true, subtree: true });
+  return a;
+}
+
 export interface Move<V, K> {
   kind: K;
   from: V;

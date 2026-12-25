@@ -1818,9 +1818,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   wall clock.
 - **An empty canvas is not cleared.** A `clearRect` a frame on the empty overlay handed the compositor a new canvas frame
   each time. `clearsWhenWritten` sees every call that puts pixels on it, so no drawer has to say whether it drew.
-- **A windowed battle draws the field around it once** (and after a layout). The world does not tick in a battle, so
-  the field is a still picture under the dim; before, it was drawn every frame, the enhanced post chain included. The
-  enhanced particles stop behind the window.
+- **A windowed battle, and a screen in the map's place (`Game.mapReplaced`: the bag, the party, the Pokédex), draw the
+  field around them once** its scene is whole (and after a layout). The world does not tick in either, so the field is a
+  still picture under the dim; before, it was drawn every frame, the enhanced post chain included. The enhanced
+  particles stop behind the window, and the water behind a menu screen. A visual style changed in Options loads and settles over
+  many frames, so there the field is drawn until the screen closes. The start menu, the save prompt and the shop stand
+  over the living map, as on the DS.
+- **A waiting message is not drawn every tick.** While only a script's boxes are on the overlay their view says it all
+  (`boxesOnly`, game-view.ts): the same view again is skipped. Whatever else is drawn on the overlay must be in that list of what
+  may be there, or it stands still under a message.
+- **A menu's view is built once a tick** (`Game.app`), however many ask for it, and the menu layer looks at it after a
+  tick only. The Pokédex's view is 41 kB of rows and was built nine times a tick.
+- **A script's endless animation goes through `endless`** (ui/transition.ts): the browser keeps a running one and its node after a
+  redraw has replaced the node, so a cursor step in the start menu left one running until the page closed. `endless` ends
+  them when they leave the page. A CSS animation would end by itself, but its keyframes come from the ROM's sheets and
+  its phase is kept over a redraw.
 - **The automatic quality step** (`auto-quality.ts`, `lantern-nds:auto-quality`) watches the field. Two
   windows of 120 frames with a median over 26 ms (under about 38 fps) ease the visuals: colour and particles stay, the
   passes that fill the screen go. The step is a trial: if the median does not fall by 15 % it is taken back, silently and
