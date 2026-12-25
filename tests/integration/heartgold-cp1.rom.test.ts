@@ -25,7 +25,8 @@ const replay = readFileSync(join(import.meta.dirname, '../hgss-replays/hg-cp1.re
  * - `duplicate-local-id`: New Bark's Elm (object 5) has no hide flag and is always loaded off to the east; ShowPerson
  *   adds him again at the lab door, as on the DS. The world gives the id to the one the script adds.
  */
-const STUBS = ['duplicate-local-id', 'game-records:none'];
+/** fldeff: HeartGold's import alone has no records for Platinum's step effects (landing dust, the exit mats' arrow). */
+const STUBS = ['duplicate-local-id', 'fldeff:0x17', 'fldeff:0xe', 'game-records:none'];
 
 describe.skipIf(!HGSS_ROM)('HeartGold checkpoint 1 (OPENSINNOH_HGSS_ROM)', () => {
   it.each(SEEDS)('hg-cp1.replay passes from seed %i and round-trips its save', async (seed) => {
