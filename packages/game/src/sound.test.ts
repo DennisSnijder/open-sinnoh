@@ -147,6 +147,28 @@ describe('SoundSystem', () => {
     expect(sound.currentBgm()).toBe('fixture:SEQ_SURF');
   });
 
+  it("after a battle or a script's own music, the ride's theme plays on; a fanfare only pauses it", () => {
+    for (const ride of ['surf', 'cycle'] as const) {
+      const { sound, field } = system({ sequences: rides() });
+      const theme = sound.rideBgm(ride, F('TOWN'));
+      if (ride === 'surf') field.surfing = true;
+      else sound.setSpecialBgm(theme);
+      sound.playForZone(F('TOWN'));
+      expect(sound.currentBgm()).toBe(theme);
+      sound.playBattleBgm(F('SEQ_TOWN'));
+      expect(sound.currentBgm()).toBe(F('SEQ_TOWN'));
+      sound.playEffectiveForZone(F('TOWN'));
+      expect(sound.currentBgm()).toBe(theme);
+      sound.playBgm(F('SEQ_TOWN'));
+      sound.fadeToBgm(sound.effectiveBgm(F('TOWN')));
+      ticks(sound, 60);
+      expect(sound.currentBgm()).toBe(theme);
+      sound.playFanfare(F('SEQ_JINGLE'));
+      for (let i = 0; i < 1000 && (sound.tick(), sound.waitFanfare()); i++);
+      expect(sound.bgmHandles()).toEqual([{ handle: 'field-bgm', seq: theme }]);
+    }
+  });
+
   it("Johto's zones have HeartGold's own themes for the rides", () => {
     const { sound } = system({ sequences: rides() });
     expect(sound.rideBgm('surf', 'hgss:MAP_ROUTE_40' as Id)).toBe('hgss:SEQ_GS_NAMINORI');
