@@ -42,3 +42,12 @@ it('gives particle weathers their OAM set and spawners, and CLEAR_8 its fog BG b
   expect(clear8.fade?.layer).toEqual({ in: 30, out: 30 });
   expect(clear8.pending).toBeUndefined();
 });
+
+it('gives Eterna Forest its light through the trees: at 7/16, with the camera, swaying', () => {
+  const id = (v: number) => `platinum:w${v}` as Id;
+  const sprites = (set: number) => ({ image: `platinum:s${set}` as Id, cells: [], frames: [] });
+  const forest = weatherParts(23, { particles: null, bg: 9, task: 0x021db144 }, [], (bg) => `platinum:bg${bg}` as Id, id, sprites, [-1, 0]);
+  expect(forest.layer).toEqual({ image: 'platinum:bg9', scroll: [0, 0], alpha: 7 / 16, follow: { y: 0.75, sway: [-1, 0], swayTicks: 8 } });
+  expect(forest.fade?.layer).toEqual({ in: 8, out: 8 });
+  expect(forest.pending).toBeUndefined();
+});

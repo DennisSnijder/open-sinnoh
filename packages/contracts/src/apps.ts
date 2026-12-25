@@ -602,6 +602,8 @@ export interface AppMessage {
    * printed). A message's last page has none, as on the DS.
    */
   arrow?: true;
+  /** 0.83.0. The game saves or looks for something while the box shows: the waiting dial turns on its right. */
+  dial?: true;
   /** 0.76.0. With `page`: YES/NO or a number to choose comes once it is printed. */
   asks?: true;
 }
@@ -713,7 +715,8 @@ export interface StartMenuView {
 export interface SaveView {
   app: 'save';
   info: AppField[];
-  phase: 'ask' | 'done' | 'error';
+  /** 0.83.0 `saving`: "Saving...", then the dial for `SAVING_TICKS`. */
+  phase: 'ask' | 'saving' | 'done' | 'error';
   /** 0.76.0 an `AppMessage` (it prints); YES/NO shows once `ask` is printed. */
   message: AppMessage;
   yes: string;
@@ -1460,18 +1463,37 @@ export interface EasyChatView {
 
 /**
  * 0.30.0. Mystery Gift (decomp mystery_gift_app.c, wonder_cards_app.c): the list window (`menu`: RECEIVE GIFT, CHECK
- * CARD, EXIT; or a card's INFO, TRASH, EXIT), the message box and YES/NO, and a Wonder Card: its title, text and
- * pictured species, the front or the back (`back`: the date received and whether the gift waits at a Poké Mart),
- * `index` of `count` cards (left and right switch). `busy`: the wait between messages ("Searching…", "Receiving…").
- * Taps: `menu:<i>`, `card:prev`, `card:next`, `next`, `yes`, `no`, `back`.
+ * CARD, EXIT; or a card's INFO, TRASH, EXIT), the message box and YES/NO, the title of the gift on offer (`offer`,
+ * 0.83.0), and a saved Wonder Card.
+ * Taps: `menu:<i>`, `card`, `card:prev`, `card:next`, `next`, `yes`, `no`, `back`.
  */
 export interface MysteryGiftView {
   app: 'mystery-gift';
   menu: AppMenu | null;
-  card: { title: string; description: string; species: Id; label: string; back: { date: string; status: string } | null; index: number; count: number } | null;
+  offer: string | null;
+  card: WonderCardView | null;
   message: AppMessage | null;
   yesNo: AppYesNo | null;
-  busy: boolean;
+}
+
+/**
+ * 0.83.0. A saved Wonder Card. Its front (`face`): the card's name (`label`), the gift's title, its Pokémon, whether the
+ * gift waits at a Poké Mart (`status`) and the date received (its label and the date); its back: the `description`.
+ * `height`: how tall it stands as it turns over (1 at rest). `index` of `count` cards; `alone`: no window is open over
+ * it, so up and down (left and right too) show another card and A opens its list.
+ */
+export interface WonderCardView {
+  label: string;
+  title: string;
+  species: Id;
+  status: string;
+  date: [string, string];
+  description: string;
+  face: 'front' | 'back';
+  height: number;
+  index: number;
+  count: number;
+  alone: boolean;
 }
 
 /**

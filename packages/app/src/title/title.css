@@ -78,6 +78,6 @@
 
 /* The setup and Rowan's intro (new-game-flow.ts): one DS screen over everything, black around it. */
 .tm-flow { inset: 0; z-index: 5; }
-/* Mystery Gift and its Easy Chat: their board centred on the DS blue they are drawn on (mystery-gift.css). */
-.tm-flow[data-board] { background: rgb(99 99 255); }
+/* Mystery Gift and its Easy Chat: their board centred; Mystery Gift's checks run on past it (mystery-gift.css). */
+.tm-flow[data-board] { background: rgb(99 99 255); overflow: hidden; }
 .tm-flow[data-naming], .tm-flow[data-board] { display: grid; place-items: center; box-sizing: border-box; padding: var(--sat) var(--sar) var(--sab) var(--sal); }

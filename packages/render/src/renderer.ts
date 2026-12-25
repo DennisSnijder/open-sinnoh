@@ -229,8 +229,8 @@ class Field implements FieldRenderer {
     // Animations no model lists apply by texture name everywhere (Platinum map frame swaps).
     this.materials = new Materials(assets, [...byId.values()].filter((a) => !owned.has(a.id)), log);
     this.effects = new FieldEffects(this.scene, reg, assets, (id) => this.modelObject(id, true), log, (what) => this.failed(what));
-    this.featureModels = new FeatureModels(this.scene, (prop) => this.loadLift(prop, this.area!), (id) => this.modelObject(id), (what) => this.failed(what));
-    this.worldProps = new FeatureModels(this.scene, (prop) => this.loadLift(prop, this.area!), (id) => this.modelObject(id), (what) => this.failed(what));
+    this.featureModels = new FeatureModels(this.scene, (prop, zone) => this.loadLift(prop, this.area!, zone), (id) => this.modelObject(id), (what) => this.failed(what));
+    this.worldProps = new FeatureModels(this.scene, (prop, zone) => this.loadLift(prop, this.area!, zone), (id) => this.modelObject(id), (what) => this.failed(what));
     this.ships = new Ships(reg, assets, this.failed('ship cinematics'));
     this.dwWarp = new DistortionWarp(reg, assets, this.failed('DW warp'));
     this.stories = new StoryScenes(reg, assets, this.failed('story scenes'));
@@ -288,8 +288,9 @@ class Field implements FieldRenderer {
     this.lift.root?.position.set(...want.position);
   }
 
-  private async loadLift(propId: Id, area: Area): Promise<THREE.Object3D> {
+  private async loadLift(propId: Id, area: Area, zone?: Id): Promise<THREE.Object3D> {
     const prop = need(this.reg.props, propId, 'prop');
+    const own = zone && need(this.reg.areas, need(this.reg.zones, zone, 'zone').area, 'area').propTextures;
     const template = this.lightTemplate;
     const { scene, animations } = await this.assets.model(need(this.reg.models, prop.model, 'model').gltf);
     const root = cloneSkeleton(scene);
@@ -303,7 +304,7 @@ class Field implements FieldRenderer {
       const lit = lightMesh(src, geometry, mesh.matrixWorld, template, this.viewToWorld(), true);
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
-      mesh.material = await this.materials.convert(src, area.propTextures, 'color' in geometry.attributes, this.modelAnimations.get(prop.model));
+      mesh.material = await this.materials.convert(src, area.propTextures, 'color' in geometry.attributes, this.modelAnimations.get(prop.model), own);
     }
     withTranslucentParts(root);
     return root;

@@ -11,7 +11,7 @@ import { createScriptRunner } from '@opensinnoh/vm';
 import { createBattle } from '@opensinnoh/battle';
 import { createApp, RECEIVE_TICKS, SEARCH_TICKS } from '@opensinnoh/menus';
 import { allowTestGiftCodes, TEST_GIFT_CODES } from '@opensinnoh/services';
-import { DEFAULT_DEVICE_OPTIONS, type AppHost, type MysteryGiftView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, type AppHost, type GameState, type MysteryGiftView } from '@opensinnoh/contracts';
 import { DEFAULT_CLOCK, type Button } from '@opensinnoh/core';
 import { audioTrace, fixtureAudio } from '../fixtures/audio.ts';
 import { romPacks, romSlice } from '../rom.ts';
@@ -41,10 +41,11 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
       }, 180000);
 
   /** The Mystery Gift app over a new game's state, with the sound system's starts traced by sequence number. */
-  function mysteryGift() {
+  function mysteryGift(edit: (state: GameState) => void = () => {}) {
     const { pack } = romSlice();
     const game = createGame({ packs: romPacks(pack), createWorld, createScriptRunner, createBattle, createApp, seed: 1, log: new CountingStubLog(() => {}), now: () => '2009-03-22T12:00:00Z' });
     const { state, registries } = game;
+    edit(state);
     const audio = fixtureAudio(registries, state);
     const sounds = audioTrace(audio, registries, () => state.tick);
     const host: AppHost = { sound: audio, options: () => ({ ...DEFAULT_DEVICE_OPTIONS }), setOption: () => {}, save: () => {}, fieldMoveCheck: () => null, useFieldMove: () => {}, fieldItemCheck: () => null, useFieldItem: () => {}, clock: () => DEFAULT_CLOCK };
@@ -60,7 +61,7 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
       do step();
       while ((app.view() as MysteryGiftView).message?.page !== undefined);
     };
-    return { state, step, read, sounds, heard };
+    return { state, step, read, sounds, heard, view: () => app.view() as MysteryGiftView };
   }
 
   it('sounds: list moves, choices and cancel confirm; "no gift" confirms as it shows', () => {
@@ -81,6 +82,52 @@ describe.skipIf(!process.env.OPENSINNOH_NDS_ROM)('Mystery Gift (OPENSINNOH_NDS_R
     g.step('a'); // the message goes
     g.step('b'); // EXIT by cancel
     expect(g.heard().map(([, s]) => s)).toEqual([1500, 1500]);
+  });
+
+  it('a received gift shows its card; CHECK CARD opens a card, its list, and its back by turning it over', () => {
+    allowTestGiftCodes(true);
+    try {
+      const g = mysteryGift();
+      g.step('a');
+      g.step(undefined, `type:${TEST_GIFT_CODES.darkrai}`);
+      g.step(undefined, 'ok');
+      expect(g.view().message).toMatchObject({ dial: true });
+      for (let i = 0; i < SEARCH_TICKS + 2; i++) g.step();
+      g.read();
+      expect(g.view()).toMatchObject({ offer: expect.any(String), card: null });
+      g.step('a');
+      expect(g.view().message).toMatchObject({ dial: true });
+      for (let i = 0; i < RECEIVE_TICKS + 2; i++) g.step();
+      g.read();
+      g.step('a');
+      g.read();
+      g.step('a');
+      expect(g.view()).toMatchObject({ menu: null, message: null, card: { face: 'front', height: 1, alone: false } });
+    } finally {
+      allowTestGiftCodes(false);
+    }
+    // Another visit, with the card saved.
+    const g = mysteryGift((s) => (s.mysteryGift = { unlocked: true, received: ['darkrai', 'shaymin'], cards: [{ gift: 'darkrai', received: '2009-03-22' }, null, { gift: 'shaymin', received: '2009-03-23' }], deliveries: [null, null, null, null, null, null, null, null] }));
+    g.step('down');
+    g.step('a');
+    expect(g.view()).toMatchObject({ menu: null, message: null, card: { face: 'front', index: 0, count: 2, alone: true } });
+    g.step('down');
+    expect(g.view().card!.index).toBe(1);
+    g.step('a');
+    expect(g.view().menu!.entries).toHaveLength(3);
+    expect(g.view().card!.alone).toBe(false);
+    g.step('a'); // INFO
+    expect(g.view().menu).toBeNull();
+    const turned = Array.from({ length: 8 }, () => (g.step(), g.view().card!));
+    expect(turned.map((c) => c.face)).toEqual(['front', 'front', 'front', 'front', 'back', 'back', 'back', 'back']);
+    expect(turned.at(-1)!.height).toBe(1);
+    g.step('b'); // turns it back, its list open again
+    for (let i = 0; i < 8; i++) g.step();
+    expect(g.view()).toMatchObject({ menu: { cursor: 0 }, card: { face: 'front', height: 1, index: 1 } });
+    g.step('b');
+    expect(g.view().card!.alone).toBe(true);
+    g.step('b');
+    expect(g.view()).toMatchObject({ card: null, menu: { cursor: 0 } });
   });
 
   it('sounds: a received gift plays SEQ_SE_DP_UG_020 as "received" shows', () => {

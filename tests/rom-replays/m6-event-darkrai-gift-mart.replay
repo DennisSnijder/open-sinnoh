@@ -23,6 +23,8 @@ until app mystery-gift
 +1 tap next
 until printed
 +1 tap next
+# The card just received; a press goes back to the title.
++1 tap card
 until app none
 +0 press down
 until state player.zone "platinum:MAP_HEADER_CANALAVE_CITY" 300

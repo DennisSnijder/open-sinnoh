@@ -185,13 +185,18 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     expect(game.scripts.running()).toBe(false);
     expect([...seen]).toContain('platinum:OBJ_EVENT_GFX_PLAYER_M_SAVE save');
     expect(sprite(game).sprite).toBe(start);
-    // The start menu's SAVE too, while it says that the game was saved.
+    // The start menu's SAVE too, while it saves: the player opens the notebook and writes on.
     press(game, 'x', 30);
     const save = (game.app() as StartMenuView).entries.findIndex((e) => e.id === 'save');
     game.tap(`entry:${save}`);
     until(game, () => (game.app() as SaveView).app === 'save' && (game.app() as SaveView).message.page === undefined);
     press(game, 'a', 5);
+    until(game, () => !!(game.app() as SaveView).message.dial);
     expect(sprite(game).pose).toBe('save');
+    const frames = new Set<number>();
+    until(game, () => (frames.add(sprite(game).animTick!), (game.app() as SaveView).phase === 'done'));
+    expect(frames.size).toBeGreaterThan(8);
+    expect(sprite(game).sprite).toBe(start);
     until(game, () => (game.app() as SaveView).message.page === undefined);
     press(game, 'a', 30);
     expect(game.app()).toBeNull();
@@ -200,6 +205,12 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     const bike = sprite(game).sprite;
     game.world.savePose(true);
     expect(sprite(game).sprite).toBe(bike);
+  });
+
+  it('the ships in view of another area name the zone they lie in, whose textures they take', async () => {
+    const { game } = await at('TWINLEAF_TOWN', 116, 886, 'down');
+    const ships = game.world.view().props!.filter((p) => p.prop === 'platinum:prop/34');
+    expect(new Set(ships.map((p) => p.zone))).toEqual(new Set(['CANALAVE_CITY', 'IRON_ISLAND', 'FULLMOON_ISLAND', 'NEWMOON_ISLAND'].map((z) => `platinum:MAP_HEADER_${z}`)));
   });
 
   it("the Battle Tower's two Wi-Fi machines say that there is no data yet", async () => {

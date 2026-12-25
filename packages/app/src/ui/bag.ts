@@ -143,6 +143,9 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
     const icon = d.art.itemIcon(selected.item, true);
     const picture = v.canMove && moving === null ? tapButton(d, 'move', 'bag-item-icon', icon ? [icon] : [], S.modern.move) : el('span', 'bag-item-icon', icon);
     root.append(at(picture, SPRITES.item[0] - 16, SPRITES.item[1] + g.y - 16, 32, 32));
+  } else if (!selected) {
+    const arrow = sprite(d, 'items/return', 0, SPRITES.item[0], SPRITES.item[1] + g.y);
+    if (arrow) root.append(arrow);
   }
   // sHiddenItemSpriteBoxTiles: a machine's move leaves out the item's box (the pane is plain from its x 40 on).
   if (v.move) {

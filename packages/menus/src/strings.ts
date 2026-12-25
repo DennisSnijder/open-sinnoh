@@ -422,6 +422,7 @@ export const MENU_TEXT = {
   signDone: 'Drawing_Text_Done',
 
   saveAsk: 'CommonStrings_Text_WouldYouLikeToSave',
+  saveSaving: 'CommonStrings_Text_SavingDontTurnOffThePower',
   /** {var 0} = player name. */
   saveDone: 'CommonStrings_Text_PlayerSavedTheGame',
   savePlayer: 'pl_msg_00000534_00001',

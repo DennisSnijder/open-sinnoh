@@ -23,6 +23,8 @@ until app mystery-gift
 +1 tap next
 until printed
 +1 tap next
+# The card just received; a press goes back to the title.
++1 tap card
 until app none
 +1 open mystery-gift
 until app mystery-gift
@@ -38,6 +40,7 @@ until app mystery-gift
 +1 tap next
 until printed
 +1 tap next
++1 tap card
 until app none
 +0 assert state mysteryGift.received ["regigigas","shaymin"]
 +0 assert state mysteryGift.deliveries[1] {"gift":"shaymin","card":1}
@@ -45,16 +48,21 @@ until app none
 +1 open mystery-gift
 until app mystery-gift
 +1 tap menu:1
-+1 tap menu:0
 +1 tap card:next
-+1 tap menu:1
++1 tap card
+# INFO: the back, and the front again with its list.
++1 tap menu:0
++10 tap card
++10 tap menu:1
 +1 assert text platinum:MysteryGiftMenu_Text_HaventReceivedGiftYet 0
 +1 tap yes
 +1 assert text platinum:MysteryGiftMenu_Text_DiscardingDontTurnOff 0
 +35 assert state mysteryGift.cards[1] null
 +0 assert state mysteryGift.deliveries[1] null
 +0 assert state mysteryGift.received ["regigigas"]
+# EXIT takes its list away, B the card.
 +1 tap menu:2
++1 tap back
 +1 tap menu:2
 until app none
 # The deliveryman.

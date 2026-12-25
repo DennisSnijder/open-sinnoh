@@ -41,7 +41,7 @@ import {
 import { formatNumber, PADDING_SPACES } from './m1b-ops.ts';
 import { FrontierRunner } from './frontier/runner.ts';
 import { MENU_RESULT, ScriptMenu } from './menu.ts';
-import { showScriptMenu } from './ops.ts';
+import { savingWait, showScriptMenu } from './ops.ts';
 import type { Handler, Runner, Thread } from './runner.ts';
 
 /** Decomp BT_FUNC_* (constants/battle_tower_functions.h). */
@@ -564,11 +564,11 @@ export function frontierFieldHandlers(r: Runner): Record<string, Handler> {
     // Decomp SaveDataExtra_Init and SaveData_MiscSaveBlock_InitFlag: our save has no extra blocks to set up.
     save_extra_data: () => 'continue',
     check_is_misc_save_init: (t, _c, a) => (dest(t, a[0], 1), 'continue'),
-    try_save_game: (t, _c, a) => (dest(t, a[0], r.saves().write() ? 1 : 0), 'continue'),
+    try_save_game: (t, c, a) => (dest(t, a[0], r.saves().write() ? 1 : 0), r.pause(c, savingWait())),
     open_save_info: () => ((r.ui.saveInfo = saveInfo()), 'continue'),
     close_save_info: () => ((r.ui.saveInfo = null), 'continue'),
-    show_saving_icon: () => ((r.ui.savingIcon = true), 'continue'),
-    hide_saving_icon: () => ((r.ui.savingIcon = false), 'continue'),
+    show_saving_icon: () => ((r.ui.savingIcon = 0), 'continue'),
+    hide_saving_icon: () => ((r.ui.savingIcon = null), 'continue'),
 
     // Decomp ScrCmd_StartBattleClient/Server: the wireless link club. Out of scope (no wireless): logged, and it
     // answers COMM_CLUB_RET_CANCEL, so the script goes back to its menu.

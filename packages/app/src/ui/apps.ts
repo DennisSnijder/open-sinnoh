@@ -47,7 +47,7 @@ import { modernSummary } from './modern-summary.ts';
 import { footButton, frameOf, screen } from './modern.ts';
 import { summary } from './summary.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
-import { bgPicture, playing } from './sprites.ts';
+import { bgPicture, playing, sprite } from './sprites.ts';
 import type { Palette } from './pixel-font.ts';
 import type { OptionsScreen } from './options-screen.ts';
 import { S } from '../strings/index.ts';
@@ -113,11 +113,14 @@ export function framed(d: DrawContext, className: string, ...children: Node[]): 
   return w;
 }
 
+/** The waiting dial in the message box's colours (none in packs without it). */
+const waitDial = (d: DrawContext): HTMLElement[] => playing({ ...d, unit: d.scale }, 'windows/wait_dial', d.frame, 0, 0, 'msg-arrow');
+
 /**
  * A DS message box (the options' frame type, or the context's own). `waiting` (a press or tap goes on) makes it a button;
- * `arrow` draws the waiting arrow, which the DS has only while the text goes on.
+ * `arrow` draws the waiting arrow, which the DS has only while the text goes on; `dial` the waiting dial in its place.
  */
-export function messageBox(d: DrawContext, { text, waiting, arrow }: AppMessage): HTMLElement {
+export function messageBox(d: DrawContext, { text, waiting, arrow, dial }: AppMessage): HTMLElement {
   const box = says(el('div', `msg-box${waiting ? ' waiting' : ''}${arrow ? ' more' : ''}`, d.flow(text, true)), text);
   d.art.frame(box, d.messageFrame ?? `windows/message_box_${String(d.frame).padStart(2, '0')}`);
   box.setAttribute('aria-live', 'polite');
@@ -126,6 +129,7 @@ export function messageBox(d: DrawContext, { text, waiting, arrow }: AppMessage)
     const [path, frame] = d.messageFrame ? ['windows/scroll_cursor_underground', 0] as const : ['windows/scroll_cursor', d.frame] as const;
     box.append(...playing({ ...d, unit: d.scale }, path, frame, 0, 0, 'msg-arrow'));
   }
+  if (dial) box.append(...waitDial(d));
   if (waiting) {
     // Focusable like a button, but a div: a <button> would lay out (shrink-to-fit) differently.
     box.setAttribute('role', 'button');
@@ -336,8 +340,9 @@ function save(d: DrawContext, v: SaveView): HTMLElement {
     if (v.message.asks) choices.classList.add('to-come');
     box.append(el('p', 'message', says(d.flow(v.message.text, true), v.message.text)), choices);
   } else {
-    const msg = v.phase === 'done' ? says(d.flow(v.message.text, true), v.message.text) : el('span', 'ui-error', v.message.text);
-    box.append(stop(d, 'ok', [msg], 'message message-button', true));
+    const msg = v.phase === 'error' ? el('span', 'ui-error', v.message.text) : says(d.flow(v.message.text, true), v.message.text);
+    box.append(v.phase === 'saving' ? el('p', 'message', msg) : stop(d, 'ok', [msg], 'message message-button', true));
+    if (v.message.dial) box.append(...waitDial(d));
   }
   box.setAttribute('aria-live', 'polite');
   return framed(d, 'save-window', framed(d, 'save-info-window', info), box);
@@ -425,6 +430,9 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
       at(el('span', 'mart-item-icon', d.art.itemIcon(v.item.id as never, true)), MART_ICON.x - 16, MART_ICON.y - 16, 32, 32),
       place(el('div', 'item-panel-text mart-description', d.flow(v.item.description, true, 'light')), 'description'),
     );
+  } else if (!v.seals && !v.goods) {
+    const arrow = sprite(d, 'items/return', 0, MART_ICON.x, MART_ICON.y);
+    if (arrow) root.append(arrow);
   }
   if (v.quantity) {
     const q = v.quantity;

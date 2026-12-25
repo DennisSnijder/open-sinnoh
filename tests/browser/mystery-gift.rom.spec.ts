@@ -148,7 +148,10 @@ test('MYSTERY GIFT: a wrong code refused, a gift code received into the save', a
   await received.click();
   await expect(received).toBeVisible();
   await received.click();
-  // The DS returns to the title, the save written.
+  // The card received, until a press; the DS returns to the title, the save written.
+  await expect(received).toHaveCount(0);
+  await expect(card).toHaveAttribute('data-face', 'front');
+  await card.click();
   await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 30_000 });
   expect(await savedGift()).toEqual({ unlocked: true, received: ['darkrai'], cards: [{ gift: 'darkrai', received: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }, null, null], deliveries: [{ gift: 'darkrai', card: 0 }, null, null, null, null, null, null, null] });
   expect(errors).toEqual([]);

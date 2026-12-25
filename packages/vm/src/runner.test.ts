@@ -98,6 +98,20 @@ describe('VM on the fixture scripts', () => {
     d.readMessage('It is very calm.');
   });
 
+  it("the clear's save message shows with the turning dial, a picture every eight ticks, until it is taken away", () => {
+    const d = driver();
+    const text = 'fixture:CommonStrings_Text_SavingDontTurnOffThePower' as Id;
+    d.vm.clearMessage(text, [], 0);
+    expect(d.vm.view().savingIcon).toBe(0);
+    d.vm.clearMessage(text, [], 8 * 7);
+    expect(d.vm.view().savingIcon).toBe(7);
+    d.vm.clearMessage(text, [], 8 * 8);
+    expect(d.vm.view().savingIcon).toBe(0);
+    d.vm.clearMessage(null, [], null);
+    expect(d.vm.view().savingIcon).toBeUndefined();
+    expect(d.vm.view().message).toBeNull();
+  });
+
   it('the waiting arrow bobs while the text waits to go on, and only then', () => {
     const d = driver();
     d.vm.start({ label: 'fixture:Room_TV', zone: 'fixture:ROOM', source: 'bg' });

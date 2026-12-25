@@ -36,6 +36,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.83.0 (importer platinum-122): saving as the DS shows it. `SAVING_TICKS` and `WAIT_DIAL`; `ScriptView.savingIcon` is the dial's
+  picture (was a boolean), `OverlayFrames.dial?` its art, `AppMessage.dial?` the same in a menu; `SaveView.phase` has `saving`;
+  `World.stepSavePose`, `ScriptRunner.clearMessage` (the clear's save screen). `Weather.layer.follow?` (Eterna Forest's light goes with
+  the player). `FeatureModelView.zone?` (a ship's own zone, for its textures). `MysteryGiftView`: `offer`, and `card` is a `WonderCardView` (front, back, turning over); `busy` is gone.
 - 0.82.0: the starter choice's scene. `ScriptView.starterScene?` (`StarterSceneView`: its step and ticks, the ball under the
   hand, the coloured question); its lines are `message`, its question `yesNo`, and the `choice` panel is up only while a
   ball can be picked.

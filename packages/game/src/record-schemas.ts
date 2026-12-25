@@ -421,7 +421,7 @@ const weather = obj(
     light: opt(ref('lights')),
     darkness: opt(obj({ radius: num })),
     yearly: opt(arr(ref('weathers'))),
-    layer: opt(obj({ image: ref('assets'), scroll: tuple(int(), int()), alpha: num, under: opt(bool) }, (v) => ((v.alpha as number) > 0 && (v.alpha as number) <= 1 ? undefined : `layer.alpha ${String(v.alpha)} is not in (0, 1]`))),
+    layer: opt(obj({ image: ref('assets'), scroll: tuple(int(), int()), alpha: num, under: opt(bool), follow: opt(obj({ y: num, sway: arr(int()), swayTicks: int(1) })) }, (v) => ((v.alpha as number) > 0 && (v.alpha as number) <= 1 ? undefined : `layer.alpha ${String(v.alpha)} is not in (0, 1]`))),
     fade: opt(
       obj({
         particles: opt(obj({ in: arr(num), out: arr(num) })),

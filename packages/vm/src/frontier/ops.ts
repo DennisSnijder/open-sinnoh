@@ -11,7 +11,7 @@ import { plainMarkup, TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/te
 import { CONDITIONS } from '../commands.ts';
 import { LIST_HEADER, MENU_RESULT, NO_ALT_TEXT, ScriptMenu, type MenuKind } from '../menu.ts';
 import { M1B_BANKS } from '../m1b-ops.ts';
-import { measureText } from '../ops.ts';
+import { measureText, savingWait } from '../ops.ts';
 import { FRONTIER_COMMAND_BY_NAME, FRONTIER_TABLE } from './commands.ts';
 import type { FrontierContext, FrontierHandler, FrontierResult, FrontierRunner } from './runner.ts';
 
@@ -389,10 +389,10 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
     fr_remote_battle_points: (f, c, a) => (removeBattlePoints(f.r.state, f.r.registries, val(f, c, a[0])), 'continue'),
 
     // ---------------------------------------------------------------- the save and battle videos
-    fr_show_saving_icon: (f) => ((f.r.ui.savingIcon = true), 'continue'),
-    fr_hide_saving_icon: (f) => ((f.r.ui.savingIcon = false), 'continue'),
+    fr_show_saving_icon: (f) => ((f.r.ui.savingIcon = 0), 'continue'),
+    fr_hide_saving_icon: (f) => ((f.r.ui.savingIcon = null), 'continue'),
     // Decomp FrontierScrCmd_72: SaveData_Save (REST); the dest var is unused.
-    fr_cmd_72: (f) => (f.r.saves().write(), 'continue'),
+    fr_cmd_72: (f, c) => (f.r.saves().write(), f.pause(c, savingWait())),
     // Decomp BattleRecording_New / BattleRecording_Free: the Vs. Recorder's buffer (no battle videos: see fr_cmd_70).
     fr_init_new_battle_recording: () => 'continue',
     fr_free_battle_recording: () => 'continue',

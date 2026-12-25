@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type BagView, type GameState, type MartView, type StartMenuView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, SAVING_TICKS, setupPokemon, type AppHost, type AppModel, type BagView, type GameState, type MartView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { buy, martStock, maxBuy, maxSell, sell, sellPrice } from '@opensinnoh/services';
 import { createApp } from '../../../tests/fixtures/settled.ts';
@@ -32,6 +32,10 @@ function press(app: AppModel, ...buttons: Button[]) {
   }
   return result;
 }
+/** The rest of a save's wait, once "saving" is printed. */
+const saved = (app: AppModel) => {
+  for (let i = 0; i < SAVING_TICKS; i++) app.step({ held: [], pressed: [], touch: null });
+};
 const tap = (app: AppModel, t: string) => app.step({ held: [], pressed: [], touch: null, tap: t });
 
 describe('mart rules (services; decomp shop_menu.c, bag sell mode)', () => {
@@ -209,12 +213,17 @@ describe('start menu app', () => {
     expect(app.view()).toMatchObject({ app: 'save', phase: 'ask' });
     expect(pose).toEqual([]);
     press(app, 'a');
-    expect(app.view()).toMatchObject({ app: 'save', phase: 'done', message: { text: 'Ari wrote the record.', waiting: false } });
+    // Written at once; the notebook and the dial while "saving" shows, which no press cuts short.
+    expect(app.view()).toMatchObject({ app: 'save', phase: 'saving', message: { dial: true } });
     expect(saves).toHaveLength(1);
-    // The notebook while "saved" shows.
     expect(pose).toEqual([true]);
-    expect(press(app, 'a')).toEqual({ app: 'start-menu' });
+    expect(press(app, 'a')).toBeNull();
+    expect(app.view()).toMatchObject({ phase: 'saving' });
+    saved(app);
+    expect(app.view()).toMatchObject({ app: 'save', phase: 'done', message: { text: 'Ari wrote the record.', waiting: false } });
+    expect((app.view() as SaveView).message.dial).toBeUndefined();
     expect(pose).toEqual([true, false]);
+    expect(press(app, 'a')).toEqual({ app: 'start-menu' });
   });
 
   it('EXIT in a Safari Game goes to the title with no save question: SAVE is hidden there', () => {
@@ -245,6 +254,7 @@ describe('start menu app', () => {
     expect(app.view()).toMatchObject({ app: 'save', phase: 'ask', message: { text: 'Write your journey into the record?' } });
     press(app, 'a');
     expect(saves).toHaveLength(1);
+    saved(app);
     expect(press(app, 'a')).toEqual({ app: 'start-menu', quit: true });
     // YES, then NO to saving: quits without a save.
     const again = createApp({ app: 'start-menu' }, { registries, state: s, log: { stub: () => {} }, host: host(saves, s) });

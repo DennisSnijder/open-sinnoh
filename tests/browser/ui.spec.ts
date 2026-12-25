@@ -188,8 +188,10 @@ test('start menu: key and touch, bag, party, trainer card, options, save', async
   await advance(page, 120);
   await shot(page, project, 'save');
   await press(page, save.getByRole('button', { name: 'YES' }), touch);
-  await expect(save).toContainText('Ari wrote the record.');
+  // The message with the waiting dial, about a second, then "saved".
+  await expect(save).toContainText('Writing the record...');
   await advance(page, 120);
+  await expect(save).toContainText('Ari wrote the record.');
   await key(page, 'KeyZ');
   expect((await uiState(page)).menu).toBeNull();
 

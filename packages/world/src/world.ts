@@ -990,7 +990,7 @@ export class FieldWorld implements OpenSinnohWorld {
   // ---------- boat trips (boat.ts) ----------
 
   /** The boat props the chunks of this matrix place (world units), with their prop and model rotation. */
-  private boatPlacements(): { prop: Id; position: Vec3; rotation: Vec3; kind: 'ship' | 'bridge-0' | 'bridge-1' }[] {
+  private boatPlacements(): { prop: Id; zone?: Id; position: Vec3; rotation: Vec3; kind: 'ship' | 'bridge-0' | 'bridge-1' }[] {
     if (this.boatSpots?.matrix === this.matrix.id) return this.boatSpots.spots;
     const boat = newGameRecord(this.reg).boat;
     if (!boat) return [];
@@ -1003,7 +1003,8 @@ export class FieldWorld implements OpenSinnohWorld {
       const altitude = (this.matrix.altitudes?.[cell] ?? 0) * 8;
       for (const pl of this.get('chunks', id).props) {
         const kind = (pl.prop === boat.ship || pl.prop === boat.snowpointShip) ? 'ship' : pl.prop === boat.bridges[0] ? 'bridge-0' : pl.prop === boat.bridges[1] ? 'bridge-1' : null;
-        if (kind) out.push({ prop: pl.prop, position: [ox + pl.position[0], altitude + pl.position[1], oz + pl.position[2]], rotation: [...pl.rotation], kind });
+        const zone = this.matrix.zones?.[cell];
+        if (kind) out.push({ prop: pl.prop, ...(zone ? { zone } : {}), position: [ox + pl.position[0], altitude + pl.position[1], oz + pl.position[2]], rotation: [...pl.rotation], kind });
       }
     }
     this.boatSpots = { matrix: this.matrix.id, spots: out };
@@ -1014,7 +1015,7 @@ export class FieldWorld implements OpenSinnohWorld {
   private boatProps(): FeatureModelView[] {
     const trip = this.boat;
     return this.boatPlacements().map((p, i) => {
-      const view: FeatureModelView = { key: `boat-${i}`, prop: p.prop, position: p.position, rotation: p.rotation };
+      const view: FeatureModelView = { key: `boat-${i}`, prop: p.prop, position: p.position, rotation: p.rotation, ...(p.zone ? { zone: p.zone } : {}) };
       const loop = this.get('props', p.prop).animations?.loop;
       if (p.kind === 'ship' && loop?.loop) view.clip = { name: loop.clip, tick: this.state.tick % loop.ticks };
       if (trip && p.kind === 'ship' && this.boatShip && this.boatShip.every((v, k) => v === p.position[k])) {
@@ -3074,6 +3075,10 @@ export class FieldWorld implements OpenSinnohWorld {
     this.setPlayerAvatar('save');
     this.hero.pose = 'save';
     this.hero.poseTick = 0;
+  }
+
+  stepSavePose(): void {
+    if (this.hero.pose === 'save') this.hero.poseTick++;
   }
 
   /** Starts the approach of a trainer from the last sighting (decomp ScrCmd_StartApproachingTrainerTask). */

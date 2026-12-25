@@ -499,8 +499,11 @@ export interface ScriptView {
    * is a label at the left and its value right-aligned (player, badges, the Pokédex while obtained, the play time).
    */
   saveInfo?: { x: number; y: number; width: number; height: number; title: string; lines: { label: string; value: string }[] };
-  /** 0.34.0. The saving icon (decomp Window_AddWaitDial) in the message box's corner, from `show_saving_icon` until `hide_saving_icon`. */
-  savingIcon?: boolean;
+  /**
+   * 0.34.0. The waiting dial (decomp Window_AddWaitDial) on the message box's right, from `show_saving_icon` until
+   * `hide_saving_icon`. 0.83.0: the picture it shows (`WAIT_DIAL`).
+   */
+  savingIcon?: number;
   /**
    * 0.34.0. A Battle Frontier scene runs (`launch_battle_frontier_scene`; contracts `frontier.ts`): what it draws. Its
    * messages, menus and yes/no boxes are this view's `message`, `menu` and `yesNo`. Absent outside the frontier.
@@ -522,6 +525,15 @@ export interface ScriptView {
 }
 
 /** The VM as seen by the world and the game loop. */
+/**
+ * 0.83.0. How long a save takes, in ticks: the DS writes for a second and more, with the waiting dial turning and the
+ * player writing in the notebook; ours is done at once, and waits this long so that both are seen.
+ */
+export const SAVING_TICKS = 32;
+
+/** 0.83.0. The waiting dial (render_window.c SysTask_TickWaitDial): its pictures, and the ticks each stays. */
+export const WAIT_DIAL = { pictures: 8, ticks: 8 } as const;
+
 export interface ScriptRunner {
   /** Starts the script thread; throws if one is already running. */
   start(start: ScriptStart): void;
@@ -557,4 +569,9 @@ export interface ScriptRunner {
    * then; throws while a script runs.
    */
   ask(text: Id, slots: string[], answer: (yes: boolean) => void): void;
+  /**
+   * 0.83.0. The message box of the game clear's save, whose script never resumes (decomp FieldTask_DoClearGameSequence): the
+   * text, printed, with the waiting dial at `ticks` or (null) without; null takes the box away.
+   */
+  clearMessage(text: Id | null, slots: string[], ticks: number | null): void;
 }

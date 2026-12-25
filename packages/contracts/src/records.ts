@@ -498,8 +498,10 @@ export interface Weather {
    * the task sets no blend (opaque pixels). The fades in and out are not modelled.
    * 0.45.0 `under`: BG2 at priority 3, behind the 3D field (CLEAR_8, CLEAR_13): it shows where the field's rear plane
    * is clear, blended over the black backdrop.
+   * 0.83.0 `follow`: the layer moves with the field instead (weather 23, Eterna Forest): by the camera's DS px, down by
+   * `y` of them, and sideways by `sway[floor(tick / swayTicks) mod its length]` px more.
    */
-  layer?: { image: AssetRef; scroll: [number, number]; alpha: number; under?: true };
+  layer?: { image: AssetRef; scroll: [number, number]; alpha: number; under?: true; follow?: { y: number; sway: number[]; swayTicks: number } };
   /**
    * 0.34.1. How the weather fades in and out when it changes without a map load (decomp ov5_021D5F7C: a zone
    * connection, or a script's weather update); a map load shows it at full at once (ov5_021D5F24). Absent = no fade.

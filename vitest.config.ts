@@ -17,7 +17,8 @@ export default defineConfig(({ mode }) => {
       pool: 'forks',
       maxWorkers: Math.min(6, availableParallelism()),
       ...(process.env.OPENSINNOH_TIMING_DIR ? { reporters: ['default', './tools/timing-vitest.ts'] } : {}),
-      hookTimeout: 60_000,
+      // A hook that imports the ROM anew takes most of a minute on a quiet machine.
+      hookTimeout: 180_000,
       // Workers are reused across files (saves a worker start and the module graph per file): a test file
       // must not rely on fresh module state or leave globals behind (storage.test.ts's fake-indexeddb is benign).
       isolate: false,

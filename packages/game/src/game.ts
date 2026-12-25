@@ -85,7 +85,7 @@ import { battleBgm, redHp, SEQ_SE_DP_HINSI, victoryBgm, type BattleMusic } from 
 import { clockChanged, newGameTime, updateGameTime } from './game-time.ts';
 import { CountingStubLog } from './stub-log.ts';
 import { ModApps, type ModFileReader, type SandboxLoader } from './mod-apps.ts';
-import { clearGameSave, continueAtStart, formDetectionOfOldSave, saveScreenStep, startClearGame, type ClearPhase } from './clear-game.ts';
+import { clearGameSave, continueAtStart, formDetectionOfOldSave, SAVED_AT, saveScreenStep, startClearGame, type ClearPhase } from './clear-game.ts';
 
 export interface NewGameOptions {
   names: { player: string; rival: string };
@@ -1034,10 +1034,12 @@ export function createGame(options: GameOptions): Game {
 
   /**
    * One tick of the clear's save screen (clear-game.ts): the party healed, the Hall of Fame entry added and the
-   * save written to the device on its tick (CONTINUE loads it after the reset), the save sound, then the credits.
+   * save written to the device on its tick (CONTINUE loads it after the reset) while its message shows with the waiting
+   * dial, "saved" and the save sound, then the credits.
    */
   const clearSaveStep = (c: Extract<ClearPhase, { phase: 'save' }> & { skippable: boolean }) => {
     const act = saveScreenStep(++c.t);
+    if (c.t < SAVED_AT) scripts.clearMessage(`${ns}:CommonStrings_Text_SavingDontTurnOffThePower` as Id, [], c.t);
     if (act === 'save') {
       clearGameSave(registries, state, clock());
       const env = envelope();
@@ -1049,11 +1051,13 @@ export function createGame(options: GameOptions): Game {
         clearSave = null;
         log.stub('clear-game:save-failed', `the clear's save failed: ${(e as Error).message}`);
       }
-    } else if (act === 'se') {
+    } else if (act === 'saved') {
+      scripts.clearMessage(clearSave ? (`${ns}:CommonStrings_Text_PlayerSavedTheGame` as Id) : null, [state.names.player], null);
       const se = `${ns}:SEQ_SE_DP_SAVE` as Id;
       if (registries.sequences.has(se)) sound.playSe(se);
       else log.stub('clear-game:save-se', `the pack has no ${se}: the clear's save plays no sound`);
     } else if (act === 'done') {
+      scripts.clearMessage(null, [], null);
       clear = { phase: 'credits', skippable: c.skippable };
       if (newGameRecord(registries).credits) openApp({ app: 'credits', skippable: c.skippable }, false);
       else {
@@ -1199,6 +1203,7 @@ export function createGame(options: GameOptions): Game {
         // The contest app waits for the move animations' chunk (like a battle for its engine): nothing moves meanwhile.
         if (app.name === 'contest' && contestAnimation && !contestAnimation.get()) return;
         const result = app.model.step(frame);
+        world.stepSavePose();
         // The start menu's own screens (the bag, the party …) replace the map as well; a press or a tap opens them.
         if (!result && !fieldReplaced && (frame.pressed.length || frame.tap !== undefined)) fieldReplaced = !FIELD_APPS.has(app.model.view().app);
         if (result) {

@@ -55,11 +55,11 @@ const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = {
  * then the entry goes (layout.test.ts: a table is either placed or unmeasured).
  */
 const UNMEASURED: Readonly<Record<string, readonly string[]>> = {
-  'platinum-de-rev0': ['platinum.accessoryShop'],
+  'platinum-de-rev0': ['platinum.accessoryShop', 'platinum.weatherSway'],
 };
 /** The same for files: `findFile` looks for the name where this build keeps its localized files. */
 const UNMEASURED_FILES: Readonly<Record<string, readonly string[]>> = {
-  'platinum-de-rev0': ['/resource/eng/pms_aikotoba/pms_aikotoba.narc', '/graphic/mail_gra.narc'],
+  'platinum-de-rev0': ['/resource/eng/pms_aikotoba/pms_aikotoba.narc', '/graphic/mail_gra.narc', '/graphic/mystery.narc'],
 };
 
 export function romBuild(rom: SupportedRom): RomBuild {

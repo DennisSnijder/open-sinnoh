@@ -84,6 +84,11 @@ EVA 16 over the backdrop: it shows where the field's rear plane is clear, as the
 Lighthouse binoculars. The dark-Flash circle is screen-space on
 the DS; the engine pins it to the player at DS scale and darkens the extra width of wide screens.
 
+Weather 23 (Eterna Forest) is one BG over the 3D layer at EVA 7, no particles. It follows the camera, whole across and
+three quarters down, and a 64-entry table in overlay 5 sways it up to two dots to one side, an entry every eight ticks
+(ov5_021DB144). The import reads the table (`Weather.layer.follow`); the picture repeats every 256 dots both ways, so a
+wider or taller view shows no edge.
+
 Edge marking is on for field maps: `area_data.c` sets the indoor and outdoor edge tables.
 
 ## Field effects

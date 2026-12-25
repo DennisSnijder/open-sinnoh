@@ -57,6 +57,7 @@ export class FakeRunner implements ScriptRunner {
   notice(): void {
     throw new Error('fake runner: no field messages');
   }
+  clearMessage(): void {}
   ask(): void {
     throw new Error('fake runner: no field questions');
   }

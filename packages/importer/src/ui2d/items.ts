@@ -51,19 +51,35 @@ export function importItemIcons(fs: NitroFs, archive: Uint8Array, source = PLATI
     const path = `ui2d/items/${iconId}-${paletteId}.png`;
     icons.set(item, path);
     if (assets.has(path)) continue;
-    const c = readNcgrData(narc[iconId] ?? fail(`item ${item}: no icon member ${iconId}`));
-    const tiles = charactersOf(c.data, c.bitDepth).tiles;
-    if (c.bitDepth !== 4 || tiles.length !== 16) throw new Error(`item icon ${iconId}: ${tiles.length} characters at ${c.bitDepth} bpp, expected 16 at 4 bpp (32×32)`);
-    const colors = readNclr(narc[paletteId] ?? fail(`item ${item}: no palette member ${paletteId}`)).colors;
-    const indexes = new Uint8Array(SIZE * SIZE);
-    tiles.forEach((t, k) => {
-      for (let p = 0; p < 64; p++) indexes[((k >> 2) * 8 + (p >> 3)) * SIZE + (k & 3) * 8 + (p & 7)] = t[p]!;
-    });
-    const palette = new Uint8Array(64);
-    for (let i = 1; i < 16; i++) palette.set([...rgb555(colors[i]!), 255], i * 4);
-    assets.set(path, new IndexedPng({ width: SIZE, height: SIZE, indexes, palette }).encode());
+    assets.set(path, new IndexedPng({ width: SIZE, height: SIZE, ...icon(narc, iconId, paletteId) }).encode());
   }
   return { icons, assets };
+}
+
+/** An icon's palette indexes and its palette (RGBA, colour 0 clear). */
+function icon(narc: Uint8Array[], iconId: number, paletteId: number): { indexes: Uint8Array; palette: Uint8Array } {
+  const c = readNcgrData(narc[iconId] ?? fail(`no item icon member ${iconId}`));
+  const tiles = charactersOf(c.data, c.bitDepth).tiles;
+  if (c.bitDepth !== 4 || tiles.length !== 16) throw new Error(`item icon ${iconId}: ${tiles.length} characters at ${c.bitDepth} bpp, expected 16 at 4 bpp (32×32)`);
+  const colors = readNclr(narc[paletteId] ?? fail(`no item palette member ${paletteId}`)).colors;
+  const indexes = new Uint8Array(SIZE * SIZE);
+  tiles.forEach((t, k) => {
+    for (let p = 0; p < 64; p++) indexes[((k >> 2) * 8 + (p >> 3)) * SIZE + (k & 3) * 8 + (p & 7)] = t[p]!;
+  });
+  const palette = new Uint8Array(64);
+  for (let i = 1; i < 16; i++) palette.set([...rgb555(colors[i]!), 255], i * 4);
+  return { indexes, palette };
+}
+
+/** The return arrow shown as the icon of a list's way out, CLOSE BAG and a mart's CANCEL (Item_FileID of ITEM_RETURN_ID). */
+const RETURN_ICON = { ncgr: 709, nclr: 710 };
+
+/** `items/return`: the arrow, its origin at its centre. */
+export function importReturnIcon(fs: NitroFs, sheets: Sheets): void {
+  const { indexes, palette } = icon(readNarc(fs.file(PLATINUM_ITEM_ICONS.path)), RETURN_ICON.ncgr, RETURN_ICON.nclr);
+  const rgba = new Uint8Array(indexes.length * 4);
+  indexes.forEach((c, i) => rgba.set(palette.subarray(c * 4, c * 4 + 4), i * 4));
+  sheets.add('items/return', [{ width: SIZE, height: SIZE, rgba, originX: SIZE / 2, originY: SIZE / 2 }]);
 }
 
 function fail(message: string): never {
