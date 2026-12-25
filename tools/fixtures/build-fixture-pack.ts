@@ -91,6 +91,7 @@ const B = {
   JUMP_SOUTH: 0x3b,
   WARP_STAIRS_EAST: 0x5e,
   WARP_STAIRS_WEST: 0x5f,
+  WARP_ENTRANCE_SOUTH: 0x65,
   DOOR: 0x69,
   PC: 0x83,
   PC_COMPARE: 0x84,
@@ -184,6 +185,8 @@ const terrainTiles = grid((x, z) => {
     '13,9': B.MUD_DEEP,
     '14,9': B.MUD_WITH_GRASS,
     '16,9': B.UNKNOWN_x3C,
+    '10,12': B.WARP_ENTRANCE_SOUTH,
+    '11,12': B.WARP_ENTRANCE_SOUTH,
     '18,7': B.SLIDE_EASTWARD,
     '19,7': B.SLIDE_EASTWARD,
     '20,6': BLOCKED,
@@ -568,6 +571,7 @@ const data = {
   // Field effect renderers the terrain spawns (decomp FIELD_EFFECT_RENDERER_* index as sourceIndex).
   fieldEffects: [
     { id: id('FLDEFF_TRACKS'), sourceIndex: 0x0b, name: '0B', sprite: id('SPRITE_EFFECTS') },
+    { id: id('FLDEFF_WARP_ARROW'), sourceIndex: 0x0e, name: 'WARP_ARROW', sprite: id('SPRITE_EFFECTS') },
     { id: id('FLDEFF_SURF_MOUNT'), sourceIndex: 0x0f, name: 'SURF_MOUNT', sprite: id('SPRITE_EFFECTS') },
     { id: id('FLDEFF_ROCK_CLIMB_MOUNT'), sourceIndex: 0x10, name: '10', sprite: id('SPRITE_EFFECTS') },
     { id: id('FLDEFF_SPLASH'), sourceIndex: 0x11, name: '11', sprite: id('SPRITE_EFFECTS'), animations: { splash: { clip: 'splash', ticks: 12 } } },

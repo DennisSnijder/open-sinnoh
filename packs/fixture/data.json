@@ -549,6 +549,11 @@
    "name": "WARP_STAIRS_WEST"
   },
   {
+   "id": "fixture:TILE_BEHAVIOR_WARP_ENTRANCE_SOUTH",
+   "sourceIndex": 101,
+   "name": "WARP_ENTRANCE_SOUTH"
+  },
+  {
    "id": "fixture:TILE_BEHAVIOR_DOOR",
    "sourceIndex": 105,
    "name": "DOOR"
@@ -735,6 +740,12 @@
    "id": "fixture:FLDEFF_TRACKS",
    "sourceIndex": 11,
    "name": "0B",
+   "sprite": "fixture:SPRITE_EFFECTS"
+  },
+  {
+   "id": "fixture:FLDEFF_WARP_ARROW",
+   "sourceIndex": 14,
+   "name": "WARP_ARROW",
    "sprite": "fixture:SPRITE_EFFECTS"
   },
   {
@@ -7426,8 +7437,8 @@
     0,
     0,
     0,
-    0,
-    0,
+    101,
+    101,
     0,
     0,
     0,

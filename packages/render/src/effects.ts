@@ -54,6 +54,11 @@ export function surfBob(tick: number): number {
   return (t < 12 ? 1 + t * 0.25 : 4 - (t - 12) * 0.25) - 1;
 }
 
+/** The exit mat's arrow (ov5_021F61BC.c): 16 ticks in place, 16 ticks 2 units the way it points. */
+export function arrowBob(tick: number): number {
+  return Math.floor(tick / 16) % 2 ? 2 : 0;
+}
+
 export function fadeAlpha(tick: number): number {
   return Math.max(0, Math.min(31, 31 - 2 * (tick - 16))) / 31;
 }
@@ -263,6 +268,10 @@ export class FieldEffects {
       return;
     }
     if (name === 'SURF_BLOB' && !e.rotation) p.y += surfBob(e.tick);
+    if (name === 'WARP_ARROW') {
+      const yaw = (YAW[e.facing!] * Math.PI) / 180;
+      p.add(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(arrowBob(e.tick)));
+    }
     const facingCamera = FACING_CAMERA.test(name);
     inst.object.position.set(p.x, p.y + (e.rotation || facingCamera ? 0 : inst.lift), p.z);
     inst.object.scale.setScalar(e.scale ?? 1);

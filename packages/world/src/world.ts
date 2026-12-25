@@ -47,7 +47,7 @@ import { FieldSound } from './sound.ts';
 import { actorXZ, actorY, jumpHeight, advance, airborne, createActor, fly, startAction, wait, walk, type Actor, type Motion } from './npc.ts';
 import { spriteAnimView } from './sprite-anim.ts';
 import { Avatar, turned } from './avatar.ts';
-import { Effects, grassRenderer } from './effects.ts';
+import { Effects, FLDEFF, grassRenderer } from './effects.ts';
 import { FishingTask, fishingRoll } from './fishing.ts';
 import { ApricornPick, apricornOn } from './apricorn-trees.ts';
 import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, soilObjects, WateringTask, type PatchObject } from './berry-patches.ts';
@@ -68,7 +68,7 @@ import { VsSeekerTask } from './vs-seeker.ts';
 import { GreatMarshTram } from './gyms/great-marsh.ts';
 import { activateRoamer, roamersAfterBattle, roamersOnContinue, roamerWildSpec, rollRoamerEncounter } from './roamers.ts';
 import { battleWeather, battleScene, partnerWildBattleSetup, VAR_PARTNER_TRAINER_ID, wildBattleSetup } from './battle-setup.ts';
-import { BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
+import { BEHAVIOUR_EXIT_ARROW, BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
 
 export { TILE, CHUNK_TILES, CHUNK_SIZE } from './tiles.ts';
 
@@ -274,6 +274,8 @@ export class FieldWorld implements OpenSinnohWorld {
   private matrixEvents: { matrix: Id; events: { zone: Id; ev: ObjectEvent }[]; squares: Map<number, number[]> } | null = null;
   /** The camera's zoom at a door or an entrance while it runs. */
   private entranceZoom: EntranceZoom | null = null;
+  /** The arrow beyond the exit mat the player stands on (`stepExitArrow`). */
+  private exitArrow: { key: number; dir: Facing } | null = null;
   /** Flash used in a dark place: the circle it opens from and its tick. */
   private flashOpening: { radius: number; tick: number } | null = null;
   private cameraYHistory: number[] = [];
@@ -2015,10 +2017,31 @@ export class FieldWorld implements OpenSinnohWorld {
       this.updatePosition(a);
       airborne(a);
     }
+    this.stepExitArrow();
     this.effects.step(p, this.allActors());
     this.updateCamera();
     this.stepDoors();
     this.syncState();
+  }
+
+  /**
+   * ov5_021F62A0: while the player's tile is an exit mat and they face its way out, an arrow bobs on the tile beyond it,
+   * at the player's height. It starts over when it shows again or points another way.
+   */
+  private stepExitArrow(): void {
+    const p = this.hero;
+    const dir = BEHAVIOUR_EXIT_ARROW[this.behaviour(p.x, p.z)];
+    if (!dir || dir !== p.facing) {
+      if (this.exitArrow) this.effects.remove(this.exitArrow.key);
+      this.exitArrow = null;
+      return;
+    }
+    const [dx, dz] = DELTA[dir];
+    const at: Vec3 = [tileCentre(p.x + dx), p.y, tileCentre(p.z + dz)];
+    if (this.exitArrow?.dir === dir && this.effects.has(this.exitArrow.key)) return this.effects.place(this.exitArrow.key, at);
+    if (this.exitArrow) this.effects.remove(this.exitArrow.key);
+    const key = this.effects.add(FLDEFF.WARP_ARROW, 'arrow', at, { facing: dir, ticks: null });
+    this.exitArrow = key === null ? null : { key, dir };
   }
 
   /** The lift task (FieldTask_PlatformLiftGoUp/GoDown), one state step per tick: the player rides along. */

@@ -10,6 +10,8 @@ import type { EffectView, Facing, Registries, StubLog, Vec3 } from '@opensinnoh/
 export const FLDEFF = {
   /** Footprints and bike tracks in sand and snow (ov5_021F1CC8). */
   TRACKS: 0x0b,
+  /** The arrow beyond an exit mat (ov5_021F61BC). */
+  WARP_ARROW: 0x0e,
   SURF_MOUNT: 0x0f,
   /** The Rock Climb mount (ov5_021F2850). */
   ROCK_CLIMB_MOUNT: 0x10,
@@ -154,6 +156,13 @@ export class Effects {
 
   remove(key: number | null): void {
     this.live = this.live.filter((e) => e.key !== key);
+  }
+
+  /** Puts an effect elsewhere at once, without a slide between. */
+  place(key: number, at: Vec3): void {
+    const e = this.live.find((x) => x.key === key);
+    if (!e) throw new Error(`world: no live effect ${key}`);
+    e.cur = [...at];
   }
 
   /** Pins a following effect to a position (the surf blob while the player jumps on or off it). */

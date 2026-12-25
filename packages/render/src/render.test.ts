@@ -444,7 +444,7 @@ it('fogs the angled camera by linear depth: the DS window depth at the same dist
 });
 
 it('plays field-effect animations once (holding the last frame) or looping; fades footprints; bobs the surf blob', async () => {
-  const { effectFrame, fadeAlpha, surfBob } = await import('./effects.ts');
+  const { arrowBob, effectFrame, fadeAlpha, surfBob } = await import('./effects.ts');
   const rustle = [
     { frame: 0, ticks: 4 },
     { frame: 1, ticks: 4 },
@@ -454,6 +454,7 @@ it('plays field-effect animations once (holding the last frame) or looping; fade
   expect([8, 9, 13].map((t) => effectFrame(rustle, t, true))).toEqual([2, 0, 1]);
   expect([0, 16, 17, 31, 40].map((t) => Math.round(fadeAlpha(t) * 31))).toEqual([31, 31, 29, 1, 0]);
   expect([0, 12, 24].map(surfBob)).toEqual([0, 3, 0]);
+  expect([1, 15, 16, 31, 32].map(arrowBob)).toEqual([0, 0, 2, 2, 0]);
 });
 
 it('steps the weather tasks particles as the DS does: spawn, fall, the pool and the camera shift', async () => {
