@@ -561,11 +561,12 @@ export class WeatherOverlay {
     this.layer.visible = visible;
   }
 
-  /** What the shown weathers mean for the ground: a clear sky over it, and how hard it rains (0..1). */
-  overGround(): { fair: boolean; rain: number } {
+  /** What the shown weathers mean for the ground: a clear sky over it, particles of its own in the air, and how hard it rains (0..1). */
+  overGround(): { fair: boolean; particles: boolean; rain: number } {
     const shown = this.fades.shown;
     return {
-      fair: shown.every(({ weather: w }) => !w.particles && !w.darkness && (!w.layer || !!w.layer.under) && (!w.fog || !!w.layer?.under)),
+      fair: shown.every(({ weather: w }) => (!w.particles || w.fair) && !w.darkness && (!w.layer || !!w.layer.under) && (!w.fog || !!w.layer?.under)),
+      particles: shown.some(({ weather: w }) => !!w.particles),
       rain: Math.max(0, ...shown.map((s) => (/^(rain|heavy-rain|thunder)$/.test(s.weather.particles?.kind ?? '') ? WeatherFades.level(s) : 0))),
     };
   }

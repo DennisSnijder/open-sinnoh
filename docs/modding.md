@@ -630,6 +630,13 @@ records name, and the buffers and images their glTF models name, and nothing els
   ```json
   { "id": "fogbound-valley:SPRITE_DRAGONITE", "species": "platinum:SPECIES_DRAGONITE", "fallback": "platinum:OBJ_EVENT_GFX_INVISIBLE" }
   ```
+- **Lamps and windows.** With the Subtle and Cinematic looks, a lamp or a lit window lights the ground, walls and people
+  around it at night. A material of your model says that it is one in its `extras`:
+  `"extras": { "lantern": { "glow": "lamp" } }`, or `"window"`, which shines warm to the side it faces. A lamp shines in the
+  colour of its texture's bright texels, and only those glow. It works for land, props and model sprites, so a script can
+  light a lamp by adding an object; the object should stand still. In a cave, or a map whose light has no `schedule` (always
+  night, say), it shines at every hour; indoors never. Leave it out for a dark window. The DS look is unchanged.
+  A weather of yours with particles in clear air (glittering ice) says `"fair": true` to keep the sun's shadows.
 - The base game's art, sound and models are used by id (`platinum:OBJ_EVENT_GFX_YOUNGSTER`, `platinum:chunk/444`),
   never copied into a mod.
 

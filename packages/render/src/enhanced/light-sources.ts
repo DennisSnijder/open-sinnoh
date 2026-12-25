@@ -6,8 +6,8 @@ export type GlowKind = 'lamp' | 'window';
  * buildings' `light` parts (porch lamps, street lamp props), street lamps and beacons on the land (`c1_lamp01`,
  * `lamp03`, `c2_light_a`), and windows (`h_mado`, `gingamado`, `window01_mat`; under other names by `PANE_LIGHT`). Only
  * their bright texels glow
- * (lamps.ts), so the dark frame of a lamp or a window stays as drawn. Glows draw outdoors only (pipeline.ts): a cave's
- * `dun_light` and a room's lights never do.
+ * (lamps.ts), so the dark frame of a lamp or a window stays as drawn. The ROM's glows draw outdoors only
+ * (renderer.ts `lightSources`): a cave's `dun_light` never does; what a mod's model says itself also draws in caves.
  */
 const LIGHT = /^(light|lamp)|_(lamp|light)/i;
 const WINDOW = /mado|^window/i;
@@ -35,8 +35,12 @@ const NOT_LIGHTS = new Map([
   ['light_a', 'pcloof'],
 ]);
 
-/** `lights`: the material's light mask (POLYGON_ATTR bits 0-3), 0 when it is unlit. */
-export function glowKind(material: string, texture: string, lights = 0): GlowKind | null {
+/**
+ * `lights`: the material's light mask (POLYGON_ATTR bits 0-3), 0 when it is unlit. `said`: what the model itself calls the
+ * material (`extras.lantern.glow`, a mod's; game mod-files.ts checks it), which goes before its names.
+ */
+export function glowKind(material: string, texture: string, lights = 0, said?: GlowKind): GlowKind | null {
+  if (said) return said;
   if (lights === PANE_LIGHT) return 'window';
   const name = material.replace(/_lm\d+$/, '');
   if (NOT_LIGHTS.get(name) === texture) return null;

@@ -484,6 +484,8 @@ export interface Weather {
    * where fog starts, `color` 0..1, `alpha` 0..31, `densities` = the 32-entry density table (0..127).
    */
   fog?: { slope: number; offset: number; color: [number, number, number]; alpha: number; densities: number[] };
+  /** 0.97.0. Its particles hang in clear air: under the enhanced looks the sun still casts shadows (the ROM's never say so). */
+  fair?: boolean;
   /** A light template used instead of the area's while this weather is active. */
   light?: Id;
   /** Dark map: everything outside a circle of `radius` DS px around the player is black (decomp DARK_FLASH). */
@@ -598,7 +600,8 @@ export interface FieldEffect {
  * A model: glTF 2.0 asset. Materials may carry `extras.lantern`:
  * `{ alpha: 0..31, cull: 'back'|'front'|'none', fog: boolean, lit: boolean, polygonId: number,
  *    depthUpdate?: boolean, texture?: string, palette?: string, diffuse?, ambient?, specular?, emission?
- *    ([r,g,b] 0..1), lights?: number (bitmask), wrapS?/wrapT?: 'clamp'|'repeat'|'mirror' }`; nodes may carry
+ *    ([r,g,b] 0..1), lights?: number (bitmask), wrapS?/wrapT?: 'clamp'|'repeat'|'mirror',
+ *    glow?: 'lamp'|'window' (0.97.0; a mod's light source: the enhanced looks light the scene around it) }`; nodes may carry
  * `extras.lantern.billboard: 'full'|'y'` (SBC BB/BBY: turned to face the camera as drawn). When `texture` is
  * set and the glTF has no image, the texture is
  * bound by name from the area's texture set: file `<set dir>/<texture>__<palette>.png`, listed in

@@ -3,6 +3,7 @@ import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, Facing, GameState, ModelSprite, Registries } from '@opensinnoh/contracts';
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
+import { meshesOf } from './lit.ts';
 import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
@@ -391,6 +392,11 @@ export class Actors {
     this.field.scene.remove(b);
     b.material.map!.dispose();
     this.bubbles.delete(id);
+  }
+
+  /** The light sources (enhanced/) of the objects shown that are models: a mod's lamp put there by a script. */
+  glows(): THREE.Mesh[] {
+    return [...this.byKey.values()].flatMap((a) => (a.kind === 'model' && a.object.visible ? meshesOf(a.object).filter((m) => m.userData.glow) : []));
   }
 
   /** Drops every actor (a map load). */

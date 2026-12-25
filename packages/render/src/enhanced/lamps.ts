@@ -9,6 +9,9 @@ import { PANE, type GlowKind } from './light-sources.ts';
  * (its depth nearer than the glow's) stays dark. Fades in with the night.
  */
 
+/** What a lamp adds of its colour. The ROM's lamps are lit by the night, so dark; one its model draws unlit is bright already. */
+const ADDS = { lit: 0.8, bright: 0.1 };
+
 const VERTEX = /* glsl */ `
 uniform mat3 uUvTransform;
 varying vec2 vUv;
@@ -29,6 +32,7 @@ uniform float uNear;
 uniform float uFar;
 uniform float uNight;
 uniform bool uWindow;
+uniform float uAdds;
 varying vec2 vUv;
 varying float vDepth;
 float linear(float d) { return uPersp ? uNear * uFar / (uFar - d * (uFar - uNear)) : uNear + d * (uFar - uNear); }
@@ -45,7 +49,7 @@ void main() {
     return;
   }
   float lit = smoothstep(0.6, 0.95, bright);
-  gl_FragColor = vec4(mix(t.rgb, t.rgb * vec3(1.0, 0.78, 0.48), 0.5) * lit * 0.8 * uNight, 0.0);
+  gl_FragColor = vec4(mix(t.rgb, t.rgb * vec3(1.0, 0.78, 0.48), 0.5) * lit * uAdds * uNight, 0.0);
 }`;
 
 const vec = (v: readonly number[]) => `vec${v.length}(${v.map((x) => x.toFixed(3)).join(', ')})`;
@@ -74,6 +78,7 @@ export class LampGlows {
       uFar: { value: 1000 },
       uNight: { value: 0 },
       uWindow: { value: false },
+      uAdds: { value: 0 },
     },
   });
   /** One stand-in per light-source mesh (its geometry, its place), by the source mesh. */
@@ -115,6 +120,7 @@ export class LampGlows {
       if (this.proxies.has(mesh)) continue;
       const material = this.base.clone();
       material.uniforms.uWindow!.value = (mesh.userData.glow as GlowKind) === 'window';
+      material.uniforms.uAdds!.value = mesh.userData.said && !mesh.userData.lit ? ADDS.bright : ADDS.lit;
       const proxy = new THREE.Mesh(mesh.geometry, material);
       proxy.matrixAutoUpdate = false;
       proxy.matrixWorldAutoUpdate = false;

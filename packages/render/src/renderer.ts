@@ -14,7 +14,7 @@ import { actorsFogged, Composite, topDepth } from './composite.ts';
 import { angledPitch, type EnhancedConfig, enhancedVisuals, lightsLamps, needsPost } from './enhanced/config.ts';
 import { placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
-import { placeOf } from './enhanced/place.ts';
+import { placeOf, underSky, type Place } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
@@ -142,6 +142,7 @@ class Field implements FieldRenderer {
   private readonly dwWarp: DistortionWarp;
   /** The Distortion World (distortion/): its sky and props, made on the first frame in a room. */
   private dwSky: DistortionSky | null = null;
+  private lights: readonly THREE.Mesh[] = [];
   private dwProps: DistortionProps | null = null;
   /** The player sprite's roll this frame (degrees; the map object rotator), 0 outside the Distortion World. */
   playerRoll = 0;
@@ -333,6 +334,16 @@ class Field implements FieldRenderer {
   }
 
   /**
+   * The light sources in the scene: the built chunks' and those of the objects drawn as models; where there is no sky, only
+   * those a model calls so itself (a cave's `dun_light` is none). The same list while they stay.
+   */
+  private lightSources(place: Place): readonly THREE.Mesh[] {
+    const all = [...this.chunks.glowList(), ...this.actors.glows()].filter((m) => underSky(place) || m.userData.said);
+    if (all.length !== this.lights.length || all.some((m, i) => m !== this.lights[i])) this.lights = all;
+    return this.lights;
+  }
+
+  /**
    * A model that carries its textures: the glTF with DS materials under the area light's lights. The DS draws them
    * with Simple3D, which keeps their materials' own colours (signposts, field effects, the Distortion World's and
    * the gyms' pieces); `global`: a model in a billboard's place takes the area light's.
@@ -354,6 +365,8 @@ class Field implements FieldRenderer {
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
       mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes);
+      const glow = Materials.glow(src);
+      if (glow) Object.assign(mesh.userData, { glow, said: true });
     }
     withTranslucentParts(root);
     faceCameraNodes(root);
@@ -699,7 +712,7 @@ class Field implements FieldRenderer {
         fog: !!fog,
         player: player ? lerp3(player.prev, player.cur, alpha) : null,
         target: aim,
-        glows: lightsLamps(this.enhancedConfig) ? this.chunks.glowList() : [],
+        glows: lightsLamps(this.enhancedConfig) ? this.lightSources(place) : [],
         ground: this.chunks.ground(),
         field: this.composite.target.textures[1]!,
       });
@@ -736,7 +749,7 @@ class Field implements FieldRenderer {
     s.textures = this.renderer.info.memory.textures;
     s.cachedModels = this.assets.sizes().models;
     s.enhanced = this.enhanced ? this.enhancedConfig : null;
-    s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.chunks.glowList().length : 0, quality: enhanced.quality } : null;
+    s.enhancedFrame = enhanced ? { angled: this.enhancedCamera, lamps: this.enhancedConfig!.lamps ? this.lightSources(place).length : 0, quality: enhanced.quality } : null;
   }
 
   /** Draws a scene in place of the whole field (the ships, Spear Pillar's, the Distortion World's warp), without fog. */

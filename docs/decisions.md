@@ -1622,6 +1622,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   trainer lacks, so the win threw once the journal was owned; now only a leader's event needs the number. A mod's map
   label is past the ROM's names, so its zone's name is printed. Taking the mod off takes its trainers and caves out of
   the pages, rather than refusing until ten days have passed.
+- **A mod's lamp says so itself** (`extras.lantern.glow`). The ROM's lamps are known by their names, which a mod cannot
+  be asked to copy, so the material's own word goes first. It holds where the ROM's names do not: in caves and on maps
+  without an hour, whose `dun_light` parts never glowed, and for objects that a script adds. A lamp drawn unlit is at full
+  brightness already, so its glow adds an eighth of what the ROM's night-dark lamps get. Aurora Isle keeps its painted
+  pools of light under the real one: they are the DS look's, and give the light its warm core in the others.
 - **Lit land needs no vertex colours.** A lit mesh of a mod's own without `COLOR_0` was drawn at full brightness; the
   light is worked out first now and the material takes it. The ROM's lit meshes all have the attribute, so none changes.
 - **A mod's trainer spots the player with its own flag and its own approach script.** Trainer sight reads the ROM's

@@ -139,6 +139,11 @@ describe('light sources', () => {
     expect(glowKind('light_a', 'pcloof')).toBeNull();
     expect(glowKind('light_a', 'fsloof')).toBe('lamp');
   });
+
+  it('takes what a model says a material is before its name', () => {
+    expect(glowKind('fire', 'fire.png', 0, 'lamp')).toBe('lamp');
+    expect(glowKind('lamp03', '', 0b0100, 'window')).toBe('window');
+  });
 });
 
 describe('lamps that light the street', () => {

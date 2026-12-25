@@ -132,7 +132,6 @@ export class Chunks {
   private readonly floors = new Map<Id, { groups: THREE.Group[]; pending: number; cancelled: boolean }>();
   /** Builds under way (MAX_BUILDS). */
   private builds = 0;
-  private glows: { key: string; list: THREE.Mesh[] } = { key: '', list: [] };
 
   constructor(private readonly field: ChunkField) {}
 
@@ -154,7 +153,7 @@ export class Chunks {
     const chunk = need(this.field.reg.chunks, chunkId, 'chunk');
     const template = this.field.lightTemplate;
     const lightKey = this.field.lightKey;
-    const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; lit: Lit | null; glow: GlowKind | null }[] = [];
+    const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; lit: Lit | null; glow: GlowKind | null; said: boolean }[] = [];
     // Texture cards (cards.ts) slide over the ground only under a perspective camera.
     const cards: { geometry: THREE.BufferGeometry; foot: THREE.Vector3 }[] = [];
     const camera = this.field.fieldCamera!;
@@ -169,7 +168,7 @@ export class Chunks {
     // does no work. By the source material: one converted material can serve a light and a roof that share a texture
     // (Materials.convert keys by texture), and only the light glows.
     const glowing = !!enhancedVisuals();
-    const glowOf = (src: THREE.Material) => (glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights) : null);
+    const glowOf = (src: THREE.Material) => (glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights, Materials.glow(src)) : null);
     const machine = [...this.field.reg.newGame.values()][0]?.healMachine;
     const lifts = [...this.field.reg.newGame.values()][0]?.platformLiftProps;
     const boat = [...this.field.reg.newGame.values()][0]?.boat;
@@ -204,7 +203,7 @@ export class Chunks {
         // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
         const foot = camera.projection === 'perspective' && meshes.length === 1 ? cardFoot(geometry, material) : null;
         if (foot) cards.push({ geometry, foot });
-        parts.push({ geometry, material, lit: l, glow });
+        parts.push({ geometry, material, lit: l, glow, said: !!Materials.glow(src) });
       }
       if (once) this.field.assets.copied(ref);
     };
@@ -219,8 +218,10 @@ export class Chunks {
         const src = singleMaterial(mesh, prop.model);
         const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
         litMesh(mesh, geometry);
-        // The window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn.
-        if (glowOf(src) === 'window') mesh.userData.glow = 'window' satisfies GlowKind;
+        // The window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn, but for a mod's.
+        const said = Materials.glow(src);
+        const glow = glowOf(src);
+        if (glow === 'window' || (glow && said)) Object.assign(mesh.userData, { glow, said: !!said });
         mesh.geometry = geometry;
         mesh.material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(prop.model), own?.propTextures);
         meshes.push({ mesh, src });
@@ -432,20 +433,20 @@ export class Chunks {
     for (const foot of unrested) this.field.reportOnce(`card:${chunkId}`, 'render:card', `chunk ${chunkId}: a texture card at ${foot.toArray().map(Math.round).join(',')} has no map surface beyond it (drawn as placed)`);
     out.userData.cardFeet = rested;
     // One mesh per material, attribute set, light mask and glow; a lit mesh keeps its parts' normals in order.
-    const groups = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[]; lits: Lit[]; glow: GlowKind | null }>();
-    for (const { geometry, material, lit: l, glow } of parts) {
-      const key = `${material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}|${l ? `${l.mask}|${JSON.stringify(l.own ?? null)}` : '-'}|${glow ?? '-'}`;
+    const groups = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[]; lits: Lit[]; glow: GlowKind | null; said: boolean }>();
+    for (const { geometry, material, lit: l, glow, said } of parts) {
+      const key = `${material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}|${l ? `${l.mask}|${JSON.stringify(l.own ?? null)}` : '-'}|${glow ?? '-'}|${said}`;
       let g = groups.get(key);
-      if (!g) groups.set(key, (g = { material, geometries: [], lits: [], glow }));
+      if (!g) groups.set(key, (g = { material, geometries: [], lits: [], glow, said }));
       g.geometries.push(geometry);
       if (l) g.lits.push(l);
     }
-    for (const { material, geometries, lits, glow } of groups.values()) {
+    for (const { material, geometries, lits, glow, said } of groups.values()) {
       const merged = geometries.length === 1 ? geometries[0]! : mergeGeometries(geometries);
       if (!merged) throw new Error(`render: could not merge chunk ${chunkId} geometry for ${material.name}`);
       for (const g of geometries) if (g !== merged) g.dispose();
       const mesh = new THREE.Mesh(merged, material);
-      if (glow) mesh.userData.glow = glow;
+      if (glow) Object.assign(mesh.userData, { glow, said });
       if (lits.length) {
         const normals = new Float32Array(lits.reduce((n, l) => n + l.normals.length, 0));
         lits.reduce((at, l) => (normals.set(l.normals, at), at + l.normals.length), 0);
@@ -676,12 +677,9 @@ export class Chunks {
       }
   }
 
-  /** The light-source meshes of the built chunks, for the enhanced night glows (the same list while the chunks stay). */
+  /** The light-source meshes of the built chunks, for the enhanced night glows. */
   glowList(): THREE.Mesh[] {
-    const groups = [...this.byCell.values()].flatMap((c) => (c.group?.userData.glows ? [c.group] : []));
-    const key = groups.map((g) => g.uuid).join();
-    if (key !== this.glows.key) this.glows = { key, list: groups.flatMap((g) => g.userData.glows as THREE.Mesh[]) };
-    return this.glows.list;
+    return [...this.byCell.values()].flatMap((c) => (c.group?.userData.glows as THREE.Mesh[] | undefined) ?? []);
   }
 
   /** The built chunks. */
