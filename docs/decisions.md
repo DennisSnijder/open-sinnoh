@@ -961,9 +961,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   cursor is the message font's own arrow.
 - **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
   panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
-  zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it; where
-  that makes the panel's text small (a phone held sideways) the panel is narrower or wider and its lines wrap anew. The panel stays, empty, where
-  the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
+  zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it; where that makes the panel's
+  text small (a phone held sideways) the panel is narrower or wider and its lines wrap anew. The panel stays, empty,
+  where the map names nothing, so the map never moves. A map on a wall has none, as on the DS.
 - **Keyboard and accessibility:** menus trap Tab, follow the game cursor with focus and restore focus on
   close; Escape is B outside text fields. A question, action menu, waiting message or count (the mart's) makes
   the rest of the screen inert, so focus and Space/Enter go to it, not to the row picked before it. Canvas-drawn

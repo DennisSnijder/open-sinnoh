@@ -164,8 +164,9 @@ export interface ControlMetrics {
 
 export function controlMetrics(scale = 1): ControlMetrics {
   const key = Math.round(KEY * scale);
-  // A little smaller than a key, but not under a finger's size where the key is not.
-  const face = Math.max(Math.round(46 * scale), Math.min(key, FINGER));
+  // Not under a finger's size where the key is not (size S is).
+  const least = key >= FINGER ? FINGER : 0;
+  const face = Math.max(Math.round(46 * scale), least);
   const drawnInset = Math.round(12 * scale);
   // The hit area reaches at most over the drawn gaps (a tablet's large sizes), never past them.
   const pillInsetY = Math.min(CONTROL_SPACE, drawnInset);
@@ -176,7 +177,7 @@ export function controlMetrics(scale = 1): ControlMetrics {
     face,
     // Never under size M's: the words keep their pixel size (style.css).
     pillW: Math.round(72 * Math.max(1, scale)),
-    pillH: Math.round(44 * scale) - 2 * (drawnInset - pillInsetY),
+    pillH: Math.max(Math.round(44 * scale) - 2 * (drawnInset - pillInsetY), least),
     pillInsetY,
     pillInsetX,
     pillGap: CONTROL_SPACE - pillInsetY,
@@ -313,7 +314,7 @@ export function computeLayout(width: number, height: number, opts: { controls: b
 }
 
 /** How far X (the diamond's top) may lie over the open Pokétch's lower edge, as a share of its height: the watch's frame, hardly its screen. */
-const WATCH_UNDER_X = 0.14;
+const WATCH_UNDER_X = 0.15;
 
 /**
  * The open Pokétch's place with the landscape controls: the view's top right corner, above the diamond, where it leaves

@@ -323,6 +323,38 @@ test('unreadable stored options are reset and reported in OPTIONS', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('a phone held sideways shows the trainer card and its badge case one at a time', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'requires touch controls');
+  await page.setViewportSize({ width: 844, height: 390 });
+  const errors = await open(page);
+  // By touch only: a key press puts the controls away, and the pair fits then.
+  const pad = (name: string) => press(page, page.locator(`.controls [data-button="${name}"]`), true);
+  await press(page, page.locator('.hud-menu'), true);
+  await press(page, page.locator('[data-screen="start-menu"]').getByRole('button', { name: 'Ari' }), true);
+  const card = page.locator('.card-flip');
+  const badges = page.locator('.badge-slot.got');
+  await expect(card).toBeVisible();
+  await expect(badges).toHaveCount(0);
+  // The HUD row keeps only what works over an open screen.
+  await expect(page.locator('.hud-menu')).toBeHidden();
+  const toCase: (() => Promise<void>)[] = [() => pad('right'), () => press(page, page.locator('.card-turn.next'), true)];
+  const back: (() => Promise<void>)[] = [() => pad('left'), () => pad('a'), () => press(page, page.locator('.card-turn.prev'), true)];
+  for (const [i, turn] of back.entries()) {
+    await toCase[i % 2]!();
+    await expect(badges).toHaveCount(1);
+    await expect(card).toHaveCount(0);
+    await turn();
+    await expect(card).toBeVisible();
+    await expect(badges).toHaveCount(0);
+  }
+  // Upright, both are there.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settle(page);
+  await expect(card).toBeVisible();
+  await expect(badges).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('landscape watch keeps its keypad and side buttons clear of the controls', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'requires touch controls');
   const errors = await open(page);

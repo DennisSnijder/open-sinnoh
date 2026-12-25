@@ -123,7 +123,7 @@ describe('a phone held sideways', () => {
       const { top, right } = watchCorner(l, 192)!;
       expect(right).toBeGreaterThanOrEqual(Math.max(8, insets.right));
       expect(top).toBeGreaterThanOrEqual(0);
-      expect(top + 192 - l.controls!.buttons.y).toBeLessThanOrEqual(192 * 0.14);
+      expect(top + 192 - l.controls!.buttons.y).toBeLessThanOrEqual(192 * 0.15);
       // Right of the player, who stands at the centre.
       expect(w - right - 256).toBeGreaterThan(w / 2 + 24);
     }

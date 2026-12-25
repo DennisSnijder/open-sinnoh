@@ -90,7 +90,7 @@
 @media (hover: hover) { [data-nav]:hover:not(.is-cursor) { background: rgb(217 227 245 / 0.5); } }
 /* Focus that follows the game cursor shows as the cursor; a stop or button Tab reaches off the cursor gets an outline
    (`data-placed`: the app put the focus there, focus.ts). */
-.ui-layer :is(.is-cursor, .msg-box, .ug-records, [data-screen]):focus-visible { outline: none; }
+.ui-layer :is(.is-cursor, .msg-box, .ug-records, [data-screen], [data-placed]):focus-visible { outline: none; }
 .ui-layer :is(button, [tabindex]):focus-visible:not(.is-cursor, .msg-box, .ug-records, .hud-button, [data-screen], [data-placed]) { outline: var(--dot) dashed var(--cursor); outline-offset: var(--dot); }
 @media (forced-colors: active) { .ui-layer :focus-visible { outline: 2px solid Highlight !important; } }
 
