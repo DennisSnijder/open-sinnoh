@@ -24,7 +24,7 @@ import { aroundBattleWindow, battleRegionLight, healthboxRegion, battleSceneStat
 import { openData, pressData, saveSlot } from './save.ts';
 import { seedRomImport } from './seed.ts';
 import { freshRomPage } from './rom-context.ts';
-import { answerStarter, pickBall, starterReady, starterSprite } from './starter.ts';
+import { answerStarter, drawn, pickBall, starterReady, starterSprite } from './starter.ts';
 import { appStrings } from './words.ts';
 import { strings } from '../../packages/app/src/strings/index.ts';
 
@@ -518,6 +518,7 @@ test('the opening replay in the app, new game → Lake Verity, with a visible sc
         await flush();
         return name;
       }
+      await drawn(page);
       expect(await page.evaluate(() => window.openSinnohStarter!.preview)).toBe('platinum:SPECIES_PIPLUP');
       const sprite = await starterSprite(page);
       expect(sprite.share, 'Piplup on the disc').toBeGreaterThan(0.03);

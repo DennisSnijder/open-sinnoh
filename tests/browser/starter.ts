@@ -7,7 +7,7 @@ const untilGame = async (page: Page, kind: 'choice' | 'yesno'): Promise<void> =>
 };
 
 /** Waits until the scene's art is in and two more frames are drawn (replay mode: the tick stands still). */
-async function drawn(page: Page): Promise<void> {
+export async function drawn(page: Page): Promise<void> {
   await expect(page.locator('.starter')).toBeVisible();
   await page.waitForFunction(() => window.openSinnohStarter?.step, undefined, { timeout: 90_000 });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
