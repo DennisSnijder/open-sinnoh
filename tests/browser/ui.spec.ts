@@ -331,7 +331,9 @@ test('landscape watch keeps its keypad and side buttons clear of the controls', 
     await page.setViewportSize(viewport);
     await settle(page);
     const overlaps = await page.evaluate(() => {
-      const watch = document.querySelector('.poketch')!.getBoundingClientRect();
+      // The watch's screen and side buttons: X may lie over the frame under them (layout.ts `watchCorner`).
+      const card = document.querySelector('.poketch')!.getBoundingClientRect();
+      const watch = new DOMRect(card.x, card.y, card.width, (card.height * 11) / 12);
       const close = document.querySelector('.poketch-close')!.getBoundingClientRect();
       return [...document.querySelectorAll<HTMLElement>('.controls button, .hud-button')]
         .filter(e => e.getBoundingClientRect().width && !e.closest('[hidden]'))

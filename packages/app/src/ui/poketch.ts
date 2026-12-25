@@ -163,12 +163,13 @@ export class PoketchCard {
     if (on) this.frame();
   }
 
-  /** Sizes the screen to a whole number of device pixels per DS pixel that fits the box (capped on big screens). */
-  size(maxCssWidth: number, maxCssHeight: number): void {
+  /** Sizes the screen to a whole number of device pixels per DS pixel that fits the box (capped on big screens); returns its height in CSS px. */
+  size(maxCssWidth: number, maxCssHeight: number): number {
     const dpr = devicePixelRatio || 1;
     const k = Math.max(1, Math.floor(Math.min((maxCssWidth * dpr) / W, (maxCssHeight * dpr) / H)));
     this.canvas.style.width = `${(W * k) / dpr}px`;
     this.canvas.style.height = `${(H * k) / dpr}px`;
+    return (H * k) / dpr;
   }
 
   /** A press of a side button's half: a touch there for two ticks (down, then up: the DS's TAP). */

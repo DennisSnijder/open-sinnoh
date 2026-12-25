@@ -39,13 +39,28 @@ export function atTiles<T extends HTMLElement>(node: T, x: number, y: number, wi
   return at(node, x * 8, y * 8, width * 8, height * 8);
 }
 
+/** The unit that fits two DS screens in the room side by side, and stacked. */
+function pairFits(d: DrawContext): { side: number; stacked: number } {
+  const s = d.size ?? { width: innerWidth, height: innerHeight };
+  return { side: Math.min(s.width / (2 * DS_WIDTH), s.height / DS_HEIGHT), stacked: Math.min(s.width / DS_WIDTH, s.height / (2 * DS_HEIGHT)) };
+}
+
+/** Under this unit (CSS px per DS px) the small text of a pair (the trainer card's) cannot be read well. */
+const PAIR_MIN = 1.5;
+
+/** A phone held sideways has no room for two DS screens at a legible size. */
+export function pairTooSmall(d: DrawContext): boolean {
+  const { side, stacked } = pairFits(d);
+  return !d.compact && Math.max(side, stacked) < PAIR_MIN;
+}
+
 /**
  * Two DS screens of one app shown together (the PC's compare mode, the trainer card and its badge case): side by
  * side or stacked, whichever gives the larger unit in the room; the first is the DS's top screen.
  */
 export function dsPair(d: DrawContext, className: string, top: HTMLElement, touch: HTMLElement): HTMLElement {
-  const s = d.size ?? { width: innerWidth, height: innerHeight };
-  const side = Math.min(s.width / (2 * DS_WIDTH), s.height / DS_HEIGHT) >= Math.min(s.width / DS_WIDTH, s.height / (2 * DS_HEIGHT));
+  const fits = pairFits(d);
+  const side = fits.side >= fits.stacked;
   // Stacked, a phone's backdrop changes colour where the touch screen starts.
   if (!side) touch.dataset.backdropSplit = '';
   return el('div', `ds-screen ds-pair ${className} ${side ? 'side' : 'stacked'}`, top, touch);
