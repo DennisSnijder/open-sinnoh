@@ -9,7 +9,6 @@ import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
 import { parseEnhanced, setEnhancedVisuals, visualStyleConfig, type EnhancedConfig } from '@opensinnoh/render';
-import { reduceFlashing } from '@opensinnoh/render/flash';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
 import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
@@ -727,8 +726,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     completeFrames = battleCovers || (black && session.renderer.loading()) ? 0 : black ? Math.min(completeFrames + 1, 2) : 2;
     battle.frame(fresh);
     // The overlay draws what the ticks left, but for the Underground radar, whose blips follow the drawn camera.
-    // "Reduce flashing" eases a white fade by the frame.
-    if (fresh || session.game.world.undergroundView() || (reduceFlashing() && session.game.world.fadeState())) {
+    // So is a fade: a loaded save closes the screen without a tick, and "reduce flashing" eases white by the frame.
+    if (fresh || session.game.world.undergroundView() || session.game.world.fadeState()) {
       clearOverlay();
       if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1));
       if (!battleCovers) {
