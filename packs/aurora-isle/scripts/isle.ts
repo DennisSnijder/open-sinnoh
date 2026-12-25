@@ -150,10 +150,11 @@ export default [
   talk('VisitorMother', 'VisitorMother'),
   talk('VisitorChild', 'VisitorChild'),
 
+  sight('Night_Telescope', 'Telescope'),
   label(own('Telescope'), (s) => {
     s.playSe(SE_SELECT);
     s.lockAll();
-    s.if(eq(QUEST, Q.SEEN), (s) => s.getTimeOfDay(RESULT), (s) => s.setVarFromValue(RESULT, NIGHT));
+    s.getTimeOfDay(RESULT);
     s.if(ge(RESULT, NIGHT), (s) => say(s, t('Telescope')), (s) => say(s, t('TelescopeDay')));
     done(s);
   }),

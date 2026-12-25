@@ -545,33 +545,33 @@ aurora-isle:VisitorChild::
   release_all
   end
 
-aurora-isle:Telescope::
+aurora-isle:Night_Telescope::
   play_se 1500
   lock_all
-  compare_var_to_value var(aurora-isle:VAR_QUEST), 4
-  go_to_if "eq", label(aurora-isle:Telescope/1)
-  set_var_from_value var(platinum:VAR_RESULT), 3
-  go_to label(aurora-isle:Telescope/3)
-
-aurora-isle:Telescope/1::
-  get_time_of_day var(platinum:VAR_RESULT)
-  go_to label(aurora-isle:Telescope/3)
-
-aurora-isle:Telescope/2::
   message text(aurora-isle:Text_Telescope)
   wait_button
   close_message
-  go_to label(aurora-isle:Telescope/4)
+  release_all
+  end
 
-aurora-isle:Telescope/3::
+aurora-isle:Telescope::
+  play_se 1500
+  lock_all
+  get_time_of_day var(platinum:VAR_RESULT)
   compare_var_to_value var(platinum:VAR_RESULT), 3
-  go_to_if "ge", label(aurora-isle:Telescope/2)
+  go_to_if "ge", label(aurora-isle:Telescope/1)
   message text(aurora-isle:Text_TelescopeDay)
   wait_button
   close_message
-  go_to label(aurora-isle:Telescope/4)
+  go_to label(aurora-isle:Telescope/2)
 
-aurora-isle:Telescope/4::
+aurora-isle:Telescope/1::
+  message text(aurora-isle:Text_Telescope)
+  wait_button
+  close_message
+  go_to label(aurora-isle:Telescope/2)
+
+aurora-isle:Telescope/2::
   release_all
   end
 

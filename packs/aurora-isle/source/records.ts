@@ -144,7 +144,7 @@ const always = [
 const halvard = person(1, 'SAILOR', 33, 55, 16, { label: 'Isle_Halvard', facing: 'left' });
 const balls = [
   person(30, 'POKEBALL', 12, 36, 48, { label: 'Item_IceHeal', hidden: 'FLAG_ITEM_ICE_HEAL' }),
-  person(31, 'POKEBALL', 48, 33, 16, { label: 'Item_StarPiece', hidden: 'FLAG_ITEM_STAR_PIECE' }),
+  person(31, 'POKEBALL', 53, 33, 16, { label: 'Item_StarPiece', hidden: 'FLAG_ITEM_STAR_PIECE' }),
 ];
 
 const zone = (name: string, z: Record<string, unknown>): Record_ => ({
@@ -214,7 +214,7 @@ const ZONES: Record_[] = [
       mapScripts: { onFrame: [{ var: own('VAR_QUEST'), value: 3, label: own('Night_Scene') }] },
     },
     {
-      bgs: [spot('TowerLit', 31, 15, 96), spot('Telescope', 37, 15, 96)],
+      bgs: [spot('TowerLit', 31, 15, 96), spot('Night_Telescope', 37, 15, 96)],
       objects: [person(2, 'SCIENTIST_F', 30, 22, 80, { label: 'Night_Linnea', facing: 'up' }), ...lanternThings, person(24, thing('TOWER_LIGHT'), 31, 13, 96)],
       warps: [],
       coords: [step('Night_Down', 29, 21, 2, 1, 96)],

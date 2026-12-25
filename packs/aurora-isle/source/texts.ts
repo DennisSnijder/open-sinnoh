@@ -27,13 +27,13 @@ export const TEXTS: Record<string, string> = {
   FireRested: 'The party is rested and well.',
 
   // Osvald, the old fisherman.
-  Osvald: 'My brother had a boat. The Petrel.\nThis reef took the bottom off her.{clear}Every light on the isle was burning\nthat night. That is what I never\nunderstood.',
+  Osvald: 'My brother had a boat. The Petrel.\nThis reef took the bottom off her.{clear}Every light on the isle was burning\nthat night.{clear}That is what I never understood.',
   OsvaldLit: 'So she lit the cave first.\nShe wanted him home sooner.{clear}Forty years I was angry with a lamp.',
 
   // Signe's house.
   LogCover: 'A log, in a neat hand.\nRead it?',
   LogOne: '“Reef, then wood, then cave.{clear}Steer for the newest light each time\nand the rocks stay behind you.{clear}In any other order, they do not.”',
-  LogLast: 'The last page is dated in winter.{clear}“The Petrel is late. I have lit the\ncave first, so he will see it\nsooner.”{clear}Nothing is written after that.',
+  LogLast: 'The last page is dated in winter.{clear}“The Petrel is late. I have lit\nthe cave first.{clear}He will see it sooner.”{clear}Nothing is written after that.',
   Stove: 'The stove is lit. Linnea must keep\nit going.',
   ModelBoat: 'A little boat, carved from one piece\nof wood. PETREL, it says.',
   Bed: 'The bed is made. There is dust\non the blanket.',
@@ -72,7 +72,7 @@ export const TEXTS: Record<string, string> = {
   TelescopeDay: 'Far away, a boat is heading home.',
   TowerLit: 'The great lamp is burning.\nYou can feel it through the door.',
   Nameplate: 'A plank, washed clean by the sea.\nPETREL.{clear}Someone has set it where the lamp\nshines on it.',
-  VisitorMother: 'We came over from Snowpoint to see\nthe lights. The little one refuses\nto go to bed.',
+  VisitorMother: 'We came over from Snowpoint to see\nthe lights.{clear}The little one refuses to go to bed.',
   VisitorChild: 'I am going to stay awake until it\ncomes back!',
   Snowman: 'A snowman. It has been given\na very good hat.',
   Sign: 'NORTH: The Lamp\nWEST: The Wood   EAST: The Cave',

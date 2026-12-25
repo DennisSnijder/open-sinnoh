@@ -149,12 +149,12 @@ function isle(): Chunk[] {
 }
 
 /** One chunk's square of sea: the swell and the light on it (both slide: data.ts, `textureAnimations`). */
-function water([x0, z0, x1, z1]: readonly [number, number, number, number] = [-256, -256, 256, 256]): Mesh {
+function water([x0, z0, x1, z1]: readonly [number, number, number, number] = [-256, -256, 256, 256], y = 0): Mesh {
   const m = new Mesh('sea');
   // Out to the horizon the picture is larger and still, or it would shimmer.
   const far = x1 - x0 > 512;
   const sheet = (material: string, y: number, size: number) => m.face(material, [[x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]], [[x0 / size, z0 / size], [x0 / size, z1 / size], [x1 / size, z1 / size], [x1 / size, z0 / size]], [0, 1, 0]);
-  sheet(far ? 'sea-far' : 'sea', 0, far ? 700 : 102.4);
+  sheet(far ? 'sea-far' : 'sea', y, far ? 700 : 102.4);
   if (!far) sheet('glint', 0.4, 128);
   return m;
 }
@@ -183,8 +183,8 @@ function sky(material: string): Mesh {
 
 /** The north sea under a sky: in front of the summit, out to where they meet. */
 function north(under: 'sky-cloud' | 'sky-day' | 'sky-night'): Mesh {
-  const m = water();
-  for (const area of [[-2600, -2400, 2600, -256], [-2600, -256, -256, 256], [256, -256, 2600, 256]] as const) m.add(water(area));
+  // A little under the ring's own squares of sea, and far past them on every side.
+  const m = water([-2600, -2400, 2600, 3200], -2);
   m.add(sky(under));
   if (under === 'sky-night') {
     // The aurora, in two curtains; its light on the water; and its light passing over the snow of the summit.
@@ -194,6 +194,16 @@ function north(under: 'sky-cloud' | 'sky-day' | 'sky-night'): Mesh {
     sheet('streaks', [-1300, -1100, 1700, 330], 1.2, [220, 640]);
   }
   return m;
+}
+
+/**
+ * The engine draws the nine chunks around the camera: from the island's northern half the ring's north chunk is among
+ * them, from its southern half the south one. Never both, so each brings the whole view north.
+ */
+function ends(under: 'sky-cloud' | 'sky-day' | 'sky-night'): [Chunk, Chunk] {
+  const view = north(under);
+  const light = (z: number) => (under === 'sky-night' ? [placement('bands', [256, 0, z])] : []);
+  return [seaChunk(water().add(view), light(768)), seaChunk(water().add(view, [0, 0, -3 * 512]), light(-768))];
 }
 
 /** The aurora's light passing over the land: a sheet just over the ground, about the island's middle, sliding (records.ts). */
@@ -227,6 +237,7 @@ export interface Place {
 export function places(): { chunks: Record<string, Chunk>; matrices: Record<string, Place> } {
   const [nw, ne, sw, se] = isle() as [Chunk, Chunk, Chunk, Chunk];
   const reef = REEF.map(([x, z, size]) => placement('rock-b', [(x - 80) * TILE, -6, (z - 48) * TILE], x * 40, size * 1.15));
+  const [cloud, day, night] = [ends('sky-cloud'), ends('sky-day'), ends('sky-night')];
   const ring = (north: string, south: string): Place => ({
     width: 4,
     height: 4,
@@ -241,18 +252,18 @@ export function places(): { chunks: Record<string, Chunk>; matrices: Record<stri
       SE: se,
       SEA: seaChunk(water()),
       REEF: seaChunk(water(), reef),
-      NORTH_CLOUD: seaChunk(north('sky-cloud')),
-      NORTH_DAY: seaChunk(north('sky-day')),
-      // The engine draws the nine chunks around the camera, so always one of these two: both bring the light that passes
-      // over the whole island.
-      NORTH_NIGHT: seaChunk(north('sky-night'), [placement('bands', [256, 0, 768])]),
-      SOUTH_NIGHT: seaChunk(water(), [placement('bands', [256, 0, -768])]),
+      NORTH_CLOUD: cloud[0],
+      SOUTH_CLOUD: cloud[1],
+      NORTH_DAY: day[0],
+      SOUTH_DAY: day[1],
+      NORTH_NIGHT: night[0],
+      SOUTH_NIGHT: night[1],
       CAVE: cave(),
       HOUSE: room(),
     },
     matrices: {
-      DARK: ring('NORTH_CLOUD', 'SEA'),
-      DAY: ring('NORTH_DAY', 'SEA'),
+      DARK: ring('NORTH_CLOUD', 'SOUTH_CLOUD'),
+      DAY: ring('NORTH_DAY', 'SOUTH_DAY'),
       NIGHT: ring('NORTH_NIGHT', 'SOUTH_NIGHT'),
       CAVE: { width: 1, height: 1, chunks: ['CAVE'] },
       HOUSE: { width: 1, height: 1, chunks: ['HOUSE'] },
