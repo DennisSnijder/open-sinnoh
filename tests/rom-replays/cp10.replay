@@ -650,6 +650,10 @@ until position 534 521 6000
 +0 release left
 until message 6000
 advance text
+# Cut first, for the hit: his Luxio's Swagger and Double Team can lose the battle to bad luck.
+until battle 600
++0 battle move 4
+advance text 6000
 battle auto 20000
 advance text
 until idle

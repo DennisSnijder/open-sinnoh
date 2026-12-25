@@ -197,267 +197,97 @@ advance text
 battle auto 20000
 advance text
 until idle
-+0 press up
-+1 release up
-+4 release a
-+0 press up
-+1 release up
-+10 release a
-+0 press up
-+1 release up
-+10 release a
+# past the trainer (they pace, so she may stand in the way: the walk waits), to the next one, who comes into view
 +0 press right
-+1 release right
-+4 release a
-+0 press right
-+1 release right
-+10 release a
+until position 22 18
++0 release right
+until idle
 +0 press up
-+1 release up
-+4 release a
+until position 22 16
++0 release up
+until idle
++0 press left
+until position 21 16
++0 release left
+until idle
 +0 press up
-+1 release up
-+10 release a
+until position 21 14
++0 release up
+until idle
++0 press left
+until position 19 14
++0 release left
+until idle
 +0 press up
-+1 release up
-+10 release a
+until position 19 12
++0 release up
+until idle
 +0 press left
-+1 release left
-+4 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press up
-+1 release up
-+4 release a
-+0 press up
-+1 release up
-+10 release a
-+0 press up
-+1 release up
-+10 release a
-+0 press left
-+1 release left
-+4 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press up
-+1 release up
-+1 press a
-+1 release a
-until message 300
+until position 11 12
++0 release left
+until message 3000
 advance text
 battle auto 20000
 advance text
 until idle
 +0 press right
-+1 release right
-+4 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
+until position 20 12
++0 release right
+until idle
 +0 press up
-+1 release up
-+4 release a
-+0 press up
-+1 release up
-+10 release a
-+0 press up
-+1 release up
-+10 release a
+until position 20 10
++0 release up
+until idle
 +0 press right
-+1 release right
-+4 release a
-+0 press right
-+1 release right
-+10 release a
-+0 press right
-+1 release right
-+10 release a
+until position 22 10
++0 release right
+until idle
 +0 press up
-+1 release up
-+4 release a
-+0 press up
-+1 release up
-+10 release a
-+0 press up
-+1 release up
-+10 release a
+until position 22 8
++0 release up
+until idle
 +0 press left
-+1 release left
-+4 release a
-+0 press left
-+1 release left
-+10 release a
-until message 300
+until position 21 8
++0 release left
+until message 3000
 advance text
 battle auto 20000
 advance text
 until idle
 +0 press right
-+1 release right
-+4 release a
-+0 press right
-+1 release right
-+10 release a
+until position 22 8
++0 release right
+until idle
 +0 press down
-+1 release down
-+4 release a
+until position 22 10
++0 release down
+until idle
++0 press left
+until position 20 10
++0 release left
+until idle
 +0 press down
-+1 release down
-+10 release a
+until position 20 12
++0 release down
+until idle
++0 press left
+until position 19 12
++0 release left
+until idle
 +0 press down
-+1 release down
-+10 release a
+until position 19 14
++0 release down
+until idle
 +0 press left
-+1 release left
-+4 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press down
-+1 release down
-+4 release a
-+0 press down
-+1 release down
-+10 release a
-+0 press down
-+1 release down
-+10 release a
-+0 press left
-+1 release left
-+4 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press down
-+1 release down
-+4 release a
-+0 press down
-+1 release down
-+10 release a
-+0 press down
-+1 release down
-+10 release a
-+0 press left
-+1 release left
-+4 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press down
-+1 release down
-+4 release a
-+0 press down
-+1 release down
-+10 release a
-+0 press up
-+1 release up
-+4 release a
-+0 press up
-+1 release up
-+10 release a
-+0 press left
-+1 release left
-+4 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-+0 press left
-+1 release left
-+10 release a
-until message 300
+until message 3000
++0 release left
 advance text
 battle auto 20000
 advance text
+until idle
++0 press left
+until position 4 14
++0 release left
 until idle
 +0 press up
 until position 4 10

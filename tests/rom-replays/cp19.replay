@@ -30,6 +30,10 @@ until state player.zone "platinum:MAP_HEADER_POKEMON_LEAGUE_CHAMPION_ROOM" 6000
 +30 screenshot champion-room
 # Cynthia (PokemonLeagueChampionRoom_OnFrame_EnterRoom): her room's script walks the player up and starts her battle (267)
 advance text 6000
+# Ice Beam first: Surf has no PP left here, and the opening hit decides the battle on some seeds.
+until battle 600
++0 battle move 2
+advance text 6000
 battle auto 90000
 +0 assert battle trainer platinum:TRAINER_CHAMPION_CYNTHIA won single
 advance text 20000

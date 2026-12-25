@@ -161,9 +161,6 @@ until idle
 +8 release select
 +8 release select
 # down the rock wall at x 310 (Rock Climb) and south into Route 217
-+0 press down
-until position 309 230 6000
-+0 release down
 +0 press left
 until position 308 230 6000
 +0 release left
@@ -956,9 +953,6 @@ until state player.zone "platinum:MAP_HEADER_SOLACEON_TOWN" 3000
 +0 release down
 until idle
 +8 release select
-+0 press down
-until position 595 656 600
-+0 release down
 until idle
 # end of CP21a
 +0 assert position platinum:MAP_HEADER_SOLACEON_TOWN 595 656
