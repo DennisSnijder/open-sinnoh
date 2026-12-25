@@ -1767,6 +1767,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   files are cache-first from the session's build, so a deploy cannot take a running session's chunks away.
   A new version waits (no `skipWaiting`) until the player restarts from a toast or Options › Data. Chunk
   loads retry once, then offer a reload.
+- **No Content-Security-Policy yet.** A report-only one was tried on production builds of the game and the site (Chromium:
+  import, workers, wasm, an installed mod's files, the service worker) and is clean with `script-src 'self'
+  'wasm-unsafe-eval'` and a hash per inline script, `style-src 'self' 'unsafe-inline'`, `img-src 'self' blob: data:` and
+  `connect-src 'self' blob: data: https://eu.i.posthog.com`. It also needs the error reports' host, which only the
+  deployment knows (`VITE_SENTRY_DSN`), hashes that follow the inline scripts at build time, and Safari and Firefox runs.
+  With no address to report to it would only write to players' consoles.
 - **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs
   (`opensinnoh dev` always serves one). A request that never answered held the splash, and a proxy's error page stopped it.
 - **An update says before the restart when it needs a ROM again:** each build's service worker carries its importer
