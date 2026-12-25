@@ -938,6 +938,8 @@ export interface Move extends MoveData {
   contest: { effect: number; type: number };
   /** The summary's description text (0.12.0; decomp TEXT_BANK_MOVE_DESCRIPTIONS). */
   description: Id;
+  /** 0.98.0. The move whose animation (`battleAnimations`) this one plays in place of its own. Without either, the generic hit. */
+  animation?: Id;
 }
 
 export interface Ability {

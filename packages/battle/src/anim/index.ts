@@ -43,9 +43,10 @@ export function animSupport(anim: BattleAnimation, registries: AnimRegistries, f
   return missing;
 }
 
-/** The move's animation record, or null when the packs have none. */
-export function moveAnimation(registries: AnimRegistries, move: Id): BattleAnimation | null {
-  for (const a of registries.battleAnimations.values()) if (a.move === move) return a;
+/** The move's animation record (another move's when its record names one), or null when the packs have none. */
+export function moveAnimation(registries: AnimRegistries & Partial<Pick<Registries, 'moves'>>, move: Id): BattleAnimation | null {
+  const shown = registries.moves?.get(move)?.animation ?? move;
+  for (const a of registries.battleAnimations.values()) if (a.move === shown) return a;
   return null;
 }
 
