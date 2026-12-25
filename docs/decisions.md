@@ -1513,7 +1513,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
   Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35, J6 Routes 36 and 37 and Ecruteak
   (the National Park and Route 42 are shut, and Dark Cave's far side against Strength), J7 Routes 38 to 41, Olivine and Cianwood,
-  whose edges are HeartGold's own (its workmen, its sailor, the Battle Frontier's man, and whirlpools); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  whose edges are HeartGold's own (its workmen, its sailor, the Battle Frontier's man, and whirlpools), J8 Route 42 to the Lake of
+  Rage and the Whirl Islands (the RageCandyBar man holds Route 44); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
@@ -1528,9 +1529,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   raised as the grass is, never lowered.
 - **Two games' HMs are one item** (J6): Surf's, Rock Smash's and Fly's givers have a line for a trainer who has the move; so do
   the givers of the Seal Case and the Good Rod (J7), which are Platinum's items too.
+  Whirlpool's (J8) is an item of its own, `hgss:ITEM_HM05`, since Platinum's HM05 is Defog.
 - **A material a map feature fades is drawn before the other translucent ones** (J7): Chuck's waterfall and the pool under it have
   one polygon ID, so only the first drawn shows, and the DS draws by the lowest edge on the screen: the fall. Until it is
   posed such a material has its model's own alpha (the last drops' 0: not drawn).
+- **The Lake of Rage's low water is decided on the way in** (J8; `lowWater`): the day's land is picked when the lake or Route 43 is
+  entered and kept in a story var, so it never changes under a player who stands there at midnight. The two lands are two models
+  of the same chunks.
+- **A milestone holds the next one's scenes back** (J8): HeartGold calls the player to the Radio Tower after the seventh badge. The
+  expansion leaves that story var as HeartGold sets it and stills only the scenes that would start, so J9 can start from any J8 save.
+- **The ice blocks of Mahogany's Gym belong to the avatar** (J8), beside the ice's own slide: a push starts from a slide only.
 - **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
   (`swaps`), then raised (a swapped party lowered too) so their best stands at the band (45 with no Johto badge, +2 a
