@@ -3,7 +3,7 @@ import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, Facing, GameState, ModelSprite, Registries } from '@opensinnoh/contracts';
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
-import { billboardMaterial, reflectionMaterial, slopeDepthLift } from './billboard.ts';
+import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
@@ -163,6 +163,8 @@ interface BillboardActor {
   record: BillboardSprite;
   object: THREE.Sprite;
   texture: THREE.Texture;
+  /** The atlas frame it shows. */
+  frame: number;
   /** World z of the anchor (billboard.ts billboardDepth). */
   anchorZ: { value: number };
   /** Where the depth plane's anchor moves on a slope under the angled camera (billboard.ts slopeDepthLift). */
@@ -249,6 +251,19 @@ function frameUv(texture: THREE.Texture, record: BillboardSprite, frame: number)
   // flipY is off (glTF convention), so v runs top-down in the atlas: flip with a negative repeat.
   texture.repeat.set(size / img.width, -size / img.height);
   texture.offset.set(((frame % cols) * size) / img.width, ((Math.floor(frame / cols) + 1) * size) / img.height);
+}
+
+/** What an atlas's frames stand on (billboard.ts `footings`), read once per picture. */
+const footingsByAtlas = new WeakMap<object, Footing[]>();
+function footingOf(texture: THREE.Texture, { frameSize }: BillboardSprite, frame: number): Footing {
+  const img = texture.image as ImageBitmap;
+  let all = footingsByAtlas.get(img);
+  if (!all) {
+    const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    footingsByAtlas.set(img, (all = footings(g.getImageData(0, 0, img.width, img.height).data, img.width, img.height, frameSize)));
+  }
+  return all[frame]!;
 }
 
 /** Places a camera-facing quad whose bottom edge sits at `anchor` (world). */
@@ -424,7 +439,7 @@ export class Actors {
         // Before the translucent map polygons (water drawn over it).
         reflection.renderOrder = -1;
         this.field.scene.add(object, shadow, reflection);
-        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
+        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
       }, this.field.failed(`sprite ${v.sprite}`));
     } else {
       void (async () => {
@@ -617,7 +632,7 @@ export class Actors {
       this.field.reportOnce(`${v.sprite}|${v.pose}`, 'render:pose', `sprite ${v.sprite} has no pose-${v.pose} (drawn standing)`);
       frame = spriteFrame(a.record, 'stand', v.facing, 0);
     } else frame = spriteFrame(a.record, v.anim, v.facing, v.animTick, v.pose);
-    stats.frame = frame;
+    stats.frame = a.frame = frame;
     frameUv(a.texture, a.record, frame);
     this.drawReflection(a, v, p, air);
     return stats;
@@ -745,7 +760,10 @@ export class Actors {
     return [...this.byKey].flatMap(([key, a]) => {
       if (a.kind !== 'billboard') return [];
       const { x, y, z } = a.shadow.position;
-      return [{ key, texture: a.texture, at: new THREE.Vector3(x - SHADOW_X, y, z - SHADOW_Z), size: a.record.frameSize, visible: a.shadow.visible, round: a.shadow }];
+      const at = new THREE.Vector3(x - SHADOW_X, y, z - SHADOW_Z);
+      const footing = footingOf(a.texture, a.record, a.frame);
+      const feet = feetOnGround(this.field.camera, at.clone().setZ(at.z + BILLBOARD_ANCHOR_Z), footing.empty);
+      return [{ key, texture: a.texture, at, size: a.record.frameSize, footing, feet, visible: a.shadow.visible, round: a.shadow }];
     });
   }
 

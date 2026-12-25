@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Footing } from '../billboard.ts';
 import { fieldOutputs, translucentId } from '../composite.ts';
 import type { SceneLamp } from './lamp-light.ts';
 import { nightAt, sunDirection } from './time.ts';
@@ -8,9 +9,12 @@ export interface Caster {
   key: string;
   /** Its sprite's texture, showing its frame. */
   texture: THREE.Texture;
-  /** Where it stands (world) and its frame's size. */
+  /** Where it stands (world), its frame's size and what the frame stands on. */
   at: THREE.Vector3;
   size: number;
+  footing: Footing;
+  /** The ground its drawn feet touch in the picture (billboard.ts `feetOnGround`). */
+  feet: THREE.Vector3;
   visible: boolean;
   /** The DS's round shadow under it. */
   round: THREE.Object3D;
@@ -30,8 +34,8 @@ const DARK = { sun: 0.34, moon: 0.2, lamp: 0.46 } as const;
 const MOON = new THREE.Vector2(0.42, -0.42);
 /** Under this a shadow in its own shape is not worth drawing: the round one stays. */
 const FAINT = 0.1;
-/** The feet stand this far in front of the sprite's place, where the frame's empty rows end. */
-const FEET = 5;
+/** The farthest a foot's shadow may lie south or north of the foot (world units). */
+const SPREAD = 3;
 /** A ground step the shadow does not climb (world units). */
 const STEP = 10;
 /** No DS translucent polygon of the field uses this ID: shadows that cross darken the ground once (composite.ts). */
@@ -78,6 +82,7 @@ export function shows({ away }: Fall): number {
 interface Cast {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   dark: { value: number };
+  rows: { value: number };
   away: THREE.Vector2;
 }
 
@@ -102,10 +107,12 @@ export class CastShadows {
       const alpha = f.alpha * shows(f);
       if (!cast) this.casts.set(c.key, (cast = this.cast(c.texture, away)));
       cast.away.lerp(away, 0.18);
-      cast.dark.value = alpha;
+      // A short one is squashed to a lump: it stays faint.
+      cast.dark.value = alpha * THREE.MathUtils.mapLinear(Math.min(1.2, cast.away.length()), 0, 1.2, 0.45, 1);
       cast.mesh.visible = c.visible && alpha > FAINT;
       if (!cast.mesh.visible) continue;
       c.round.visible = false;
+      cast.rows.value = c.size;
       lay(cast.mesh.geometry.attributes.position as THREE.BufferAttribute, c, cast.away, ground);
     }
     for (const [key, cast] of this.casts) if (!seen.has(key)) this.drop(key, cast);
@@ -117,17 +124,21 @@ export class CastShadows {
     geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     const dark = { value: 0 };
+    const rows = { value: 1 };
     const material = new THREE.MeshBasicMaterial({ map, color: 0x05060f, transparent: true, alphaTest: 0.5, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40 });
-    // The darkness goes in after the alpha test, which the sprite's own alpha takes.
+    // The darkness goes in after the alpha test, which the sprite's own alpha takes: darkest at the feet, row by row
+    // lighter toward the head.
     material.onBeforeCompile = (s) => {
       s.uniforms.uDark = dark;
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uDark;\nvoid main() {').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n  diffuseColor.a = uDark;');
+      s.uniforms.uRows = rows;
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vUp;\nvoid main() {\n  vUp = uv.y;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uDark, uRows;\nvarying float vUp;\nvoid main() {').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n  diffuseColor.a = uDark * mix(1.0, 0.45, floor(vUp * uRows) / uRows);');
     };
     material.customProgramCacheKey = () => 'cast-shadow';
     const mesh = new THREE.Mesh(geometry, translucentId(fieldOutputs(material, { polygonId: POLYGON_ID, fog: true }), POLYGON_ID));
     mesh.frustumCulled = false;
     this.group.add(mesh);
-    return { mesh, dark, away: away.clone() };
+    return { mesh, dark, rows, away: away.clone() };
   }
 
   private drop(key: string, cast: Cast): void {
@@ -143,15 +154,16 @@ export class CastShadows {
   }
 }
 
-/** The frame's corners on the ground: its foot line across the light under the feet, its head line `away` from it. */
-function lay(corners: THREE.BufferAttribute, c: Caster, away: THREE.Vector2, ground: (x: number, z: number, y: number) => number): void {
+/** The frame's corners on the ground: its first filled row across the light under the feet, its head line `away` from it. */
+export function lay(corners: THREE.BufferAttribute, c: Caster, away: THREE.Vector2, ground: (x: number, z: number, y: number) => number): void {
   const half = c.size / 2;
   const long = Math.max(0.01, away.length());
   const wx = (Math.abs(away.y) / long) * half;
-  // Straight to the side the line would stand on end, and the frame be a thread: it keeps some width.
-  const wz = THREE.MathUtils.clamp((((away.y > 0 ? -1 : 1) * away.x) / long) * half, -half * 0.8, half * 0.8);
+  // The line turns with the light only so far that no foot or wheel leaves its shadow.
+  const turn = half * Math.min(0.8, SPREAD / c.footing.reach);
+  const wz = THREE.MathUtils.clamp((((away.y > 0 ? -1 : 1) * away.x) / long) * half, -turn, turn);
   const corner = (i: number, x: number, z: number) => {
-    const [px, pz] = [c.at.x + x, c.at.z + FEET + z];
+    const [px, pz] = [c.feet.x - away.x * c.footing.empty + x, c.feet.z - away.y * c.footing.empty + z];
     const y = ground(px, pz, c.at.y);
     corners.setXYZ(i, px, (Math.abs(y - c.at.y) < STEP ? y : c.at.y) + 0.4, pz);
   };

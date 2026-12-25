@@ -646,7 +646,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   itself, traced in the depth buffer, so it shows only what is on screen; the DS's mirrored sprites make way for it. Rain
   puddles are wet patches on level ground under the sky's colour, with drops' rings.
 - **Characters' shadows are their own sprite laid on the ground** (`cast-shadows.ts`), one quad each, away from the sun,
-  the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays.
+  the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays. Each starts at the
+  ground behind the drawn feet as the camera sees them, from the frame's first filled row, measured in the picture; it
+  is darkest there, and a short one is faint.
 - **SUBTLE is the DS's picture in better light:** lamplight at 0.6, shaped shadows, glints and rain puddles. It has no
   mirror, clouds, leaf light, contact shade, sun shafts or blur: those change what a place looks like.
 - **Reduced motion slows what the look moves to about an eighth** (clouds, leaves, water, particles); reduced flashing

@@ -4,7 +4,8 @@ import type { Light, Weather, Zone } from '@opensinnoh/contracts';
 import { easeSteps, ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
 import { glowKind } from './light-sources.ts';
 import { placeOf } from './place.ts';
-import { fallAt, fallByLamps, shows } from './cast-shadows.ts';
+import { feetOnGround, footings } from '../billboard.ts';
+import { fallAt, fallByLamps, lay, shows } from './cast-shadows.ts';
 import { lampsOf } from './lamp-light.ts';
 import { noiseTexture } from './noise.ts';
 import { goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
@@ -201,6 +202,44 @@ describe('shadows in their own shape', () => {
     expect(shows(fallByLamps(at, sky, [lamp(20)], 1))).toBe(1);
     expect(fallByLamps(at, sky, [lamp(400)], 1)).toBe(sky);
     expect(fallByLamps(at, sky, [lamp(-20)], 1).alpha).toBeGreaterThan(sky.alpha);
+  });
+
+  it('measure what each frame stands on', () => {
+    // Two frames of 4×4: feet on row 2 (one empty row under them), and nothing drawn at all.
+    const rgba = new Uint8Array(8 * 4 * 4);
+    rgba[(2 * 8 + 1) * 4 + 3] = 255;
+    expect(footings(rgba, 8, 4, 4)).toEqual([{ empty: 1, reach: 0.5 }, { empty: 0, reach: 0 }]);
+  });
+
+  // The DS camera looks down more steeply than the angled one; big Pokémon have frames of 64.
+  it.each([[50, 32, 4], [50, 64, 9], [30, 32, 4], [30, 64, 0]])('start at the feet, whichever way they fall (camera %i° down, %i px, %i empty rows)', (pitch, size, empty) => {
+    const camera = new THREE.PerspectiveCamera(20, 4 / 3, 10, 2000);
+    const at = new THREE.Vector3(40, 0, -30);
+    const down = (pitch * Math.PI) / 180;
+    camera.position.set(0, Math.sin(down) * 600, Math.cos(down) * 600);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const anchor = at.clone().setZ(at.z + 6);
+    const px = 360 / Math.tan((10 * Math.PI) / 180) / 600;
+    const onScreen = (p: THREE.Vector3) => p.clone().project(camera).y * 360;
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const soles = onScreen(anchor.clone().addScaledVector(up, empty));
+    const caster = { key: '', texture: new THREE.Texture(), at, size, footing: { empty, reach: size / 4 }, feet: feetOnGround(camera, anchor, empty), visible: true, round: new THREE.Object3D() };
+    for (let turn = 0; turn < 8; turn++)
+      for (const long of [0.45, 1.7]) {
+        const away = new THREE.Vector2(Math.sin((turn * Math.PI) / 4), Math.cos((turn * Math.PI) / 4)).multiplyScalar(long);
+        const corners = new THREE.BufferAttribute(new Float32Array(12), 3);
+        lay(corners, caster, away, () => 0);
+        // Nor does either end of the feet leave its shadow.
+        expect(Math.abs(corners.getZ(1) - corners.getZ(0)) / 4).toBeLessThanOrEqual(3.01);
+        const at = (i: number) => new THREE.Vector3().fromBufferAttribute(corners, i);
+        const [foot, head] = [at(0).add(at(1)).divideScalar(2), at(2).add(at(3)).divideScalar(2)];
+        const first = foot.lerp(head, empty / size);
+        // The first filled row lies a pixel or two up in the feet, never under them: no ground shows between.
+        const over = (onScreen(first) - soles) / px;
+        expect(over, `${turn} ${long}`).toBeGreaterThan(0.5);
+        expect(over, `${turn} ${long}`).toBeLessThan(2.5);
+      }
   });
 
   it('a window lights nobody behind its wall', () => {
