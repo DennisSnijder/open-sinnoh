@@ -130,6 +130,11 @@ export interface FieldView {
   /** 0.29.0. Added to the camera's distance (world units) while Fly or Teleport zooms (decomp ov5_021F0EB0). */
   cameraDistance?: number;
   /**
+   * 0.84.0. Added to the camera's `fovY` (degrees) while it closes in at a door or an entrance and pulls back on the
+   * map behind it (decomp ov5_021D4798, ov5_021D47DC). Absent: none.
+   */
+  cameraFov?: { cur: number; prev: number };
+  /**
    * 0.41.0. A camera that replaces the zone's and its player-following target (the Vista Lighthouse binoculars,
    * decomp VistaLighthouseBinoculars_SetCamera): the camera record and its target in world units. Absent otherwise.
    */
@@ -167,10 +172,10 @@ export interface FieldView {
   /** The drawn weather (`GameState.weather`; a `weathers` record): particles, fog and light. */
   weather: Id;
   /**
-   * The dark-map circle (DS px radius around the player; decomp DARK_FLASH, widened by Flash), or null
-   * when the field is not dark.
+   * The dark-map circle (DS px radius around the player; decomp DARK_FLASH), or null when the field is not dark.
+   * `opening` (0.84.0): Flash widens it from `radius` (0) to the whole view (1).
    */
-  darkness: { radius: number } | null;
+  darkness: { radius: number; opening?: { cur: number; prev: number } } | null;
   /**
    * 0.34.4. The thunderstorm's lightning flash (decomp weather task 17: the BG brightness / 100 as EVA of 16), 0..1.
    * Absent: no flash now.

@@ -6,7 +6,7 @@
  *
  * It queues the tiles the player leaves and walks into them in order, at the player's speed (a step faster
  * while it has two to catch up, as HGSS's FollowMon_GetFasterMovement promotes), and jumps the two tiles of
- * a ledge. It is recalled (removed) while the option is off, the player cycles or surfs, an HM ride runs,
+ * a ledge. It is recalled (removed) while the option is off, the player cycles or surfs, an HM ride runs, a scene hides the player,
  * the zone's follow mode refuses its set, the player is in the Distortion World, or the lead has none. It comes back waiting: hidden under the
  * player until their next step, then shown on the tile they left (HGSS FollowMon_HideUntilStep). A map load
  * recreates it so, except a loaded save, which puts it back where it stood (`GameState.partyFollower`).
@@ -45,6 +45,8 @@ export interface PartyFollowerHost {
   storyPartner(): boolean;
   /** An HM ride (Surf mount and dismount, Waterfall, Rock Climb) is running. */
   riding(): boolean;
+  /** A scene hides the player (the boat's boarding, a contest's stage), not a door they walk through. */
+  hidden(): boolean;
 }
 
 const indexes = new WeakMap<Registries, Map<string, FollowerSprite>>();
@@ -91,7 +93,7 @@ export class PartyFollower {
   /** The set and sprite that should be out now, or null when none may follow. */
   private wanted(): { set: FollowerSprite; sprite: Id } | null {
     const s = this.h.state;
-    if (!this.h.enabled() || s.playerState !== 'walk' || this.h.storyPartner() || this.h.riding()) return null;
+    if (!this.h.enabled() || s.playerState !== 'walk' || this.h.storyPartner() || this.h.riding() || this.h.hidden()) return null;
     const lead = followerLead(s);
     const set = lead && followerSet(this.h.reg, lead);
     if (!lead || !set) return null;

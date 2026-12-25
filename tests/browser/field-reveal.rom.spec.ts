@@ -258,6 +258,8 @@ test('a save file imported in the field: the same reveal', async () => {
 
 test('a door warp out to the city: its scene is in before the fade-in', async () => {
   test.setTimeout(240_000);
+  // "Reduce motion" leaves out the camera's pull back, which moves the picture under the fade (town-field's spec has it).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   // On the Pokémon Center's door mat, facing out.
   await saveAt(CENTER, 8, 11, 'down');
   await page.goto('/?continue&time=12:00');

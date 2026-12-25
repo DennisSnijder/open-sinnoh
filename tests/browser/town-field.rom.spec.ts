@@ -165,3 +165,54 @@ until idle
   expect((await snapshot()).state.objects.find((o) => o.localId === 0)!.movementType).toBe(49);
   expect(errors).toEqual([]);
 });
+
+/** The DS camera's half angle (65536 to a turn) at the door's city, and what the drawn magnification takes off it. */
+const FOV = 1473;
+const zoomed = () => page.evaluate(() => (globalThis as unknown as { openSinnohRenderStats: { camera: { zoom: number } } }).openSinnohRenderStats.camera.zoom);
+const narrowed = async () => Math.round(FOV - (Math.atan(Math.tan((FOV * 2 * Math.PI) / 65536) / (await zoomed())) * 65536) / (2 * Math.PI));
+
+test('the camera closes in at a door and pulls back coming out; "reduce motion" keeps it still', async () => {
+  test.setTimeout(240_000);
+  const city = 'platinum:MAP_HEADER_HEARTHOME_CITY';
+  const center = 'platinum:MAP_HEADER_HEARTHOME_CITY_POKECENTER_1F';
+  const door = registries.zones.get(city)!.events.warps.find((w) => w.toZone === center)!;
+  const zone = async () => (await snapshot()).state.player.zone;
+  const start = async (motion: 'reduce' | 'no-preference') => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await replay('door', `warp ${city} ${door.x} ${door.z + 1} up\nuntil idle\n`);
+    await loaded();
+  };
+  /** Holds a direction until the next map, then ticks its fade in; the narrowing each tick drew, on each map. */
+  const through = async (button: 'up' | 'down', name: string) => {
+    const from = await zone();
+    const seen: [number[], number[]] = [[], []];
+    await page.evaluate((b) => window.openSinnohGame!.press(b), button);
+    for (let after = 0; after < 8; ) {
+      await advance(1);
+      const there = (await zone()) !== from;
+      if (there) await loaded();
+      await frames();
+      seen[there ? 1 : 0].push(await narrowed());
+      if (there) after++;
+      if (seen[there ? 1 : 0].length === 9) await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-door-${name}.png` });
+      expect(seen[0].length).toBeLessThan(200);
+    }
+    await page.evaluate((b) => window.openSinnohGame!.release(b), button);
+    await advance(90);
+    expect(await page.evaluate(() => window.openSinnohApp!.game.world.idle())).toBe(true);
+    return seen;
+  };
+  await start('no-preference');
+  const into = await through('up', 'in');
+  const first = into[0].findIndex((n) => n > 0);
+  expect(into[0].slice(first, first + 9)).toEqual([12, 24, 36, 48, 60, 72, 84, 96, 108]);
+  expect(new Set(into[0].slice(first + 8))).toEqual(new Set([108]));
+  expect(new Set(into[1])).toEqual(new Set([0]));
+  const out = await through('down', 'out');
+  expect(new Set(out[0])).toEqual(new Set([0]));
+  expect(out[1]).toEqual([96, 80, 64, 48, 32, 16, 0, 0]);
+  await start('reduce');
+  expect(new Set((await through('up', 'still')).flat())).toEqual(new Set([0]));
+  await page.emulateMedia({ reducedMotion: null });
+  expect(errors).toEqual([]);
+});

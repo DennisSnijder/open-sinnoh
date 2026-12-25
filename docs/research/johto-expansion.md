@@ -498,7 +498,7 @@ import came with merge 2, below):*
   zones after the errand. The stubs on the path are J1's. The browser spec adds the naming screen, Violet City, Sprout
   Tower and Dark Cave.
 - **Left:** the Violet Center's profile corner (`prompt_easy_chat`) and a few of the houses' and Center's side ops are
-  logged and counted; the naming screen without a face (HeartGold's icon is not in the add-on); Flash's widening circle.
+  logged and counted; the naming screen without a face (HeartGold's icon is not in the add-on).
 
 ### J3. Falkner and the first Johto badge (medium, ~8 days)
 

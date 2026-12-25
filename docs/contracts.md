@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.84.0: the field's camera at doors, and Flash. `FieldView.cameraFov?` (degrees added to the camera's `fovY` while it closes in
+  at a door or an entrance and pulls back behind it); `FieldView.darkness.opening?` (Flash's circle, 0 to 1 of the way over the view).
 - 0.83.0 (importer platinum-122): saving as the DS shows it. `SAVING_TICKS` and `WAIT_DIAL`; `ScriptView.savingIcon` is the dial's
   picture (was a boolean), `OverlayFrames.dial?` its art, `AppMessage.dial?` the same in a menu; `SaveView.phase` has `saving`;
   `World.stepSavePose`, `ScriptRunner.clearMessage` (the clear's save screen). `Weather.layer.follow?` (Eterna Forest's light goes with

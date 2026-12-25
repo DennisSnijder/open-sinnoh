@@ -57,6 +57,7 @@ const sameVec = (a: Vec3, b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] ===
 export function stillBetweenTicks(view: FieldView): boolean {
   if (view.distortion || view.viewCamera || view.doors?.length) return false;
   if (!sameVec(view.camera.prev, view.camera.cur)) return false;
+  if ((view.cameraFov && view.cameraFov.prev !== view.cameraFov.cur) || view.darkness?.opening) return false;
   for (const m of [...(view.features?.models ?? []), ...(view.props ?? [])]) if (m.prev && !sameVec(m.prev, m.position)) return false;
   for (const a of view.actors) if (!sameVec(a.prev, a.cur)) return false;
   for (const a of view.previews) if (!sameVec(a.prev, a.cur)) return false;
@@ -92,7 +93,7 @@ export interface RenderStats {
   /** The weathers on screen in their fades (render/weather.ts): phase, live particles, and the fog's farthest density. */
   weather: { id: Id; phase: 'in' | 'steady' | 'out'; particles: number; fog: number | null }[];
   /** The DS camera preset of the last field frame (a camera region's blend: `render:camera-region`), null before one. */
-  camera: { id: Id; distance: number; pitch: number; fovY: number } | null;
+  camera: { id: Id; distance: number; pitch: number; fovY: number; zoom: number } | null;
 }
 
 /**
@@ -369,6 +370,7 @@ class Field implements FieldRenderer {
   private applyProjection(): void {
     const rec = this.cameraRecord;
     if (!rec) return;
+    this.camera.zoom = 1;
     const tanV = Math.tan((rec.fovY / 2) * DEG) * (this.viewHeight / 192);
     if (this.camera instanceof THREE.PerspectiveCamera) {
       this.camera.fov = (2 * Math.atan(tanV)) / DEG;
@@ -381,6 +383,18 @@ class Field implements FieldRenderer {
     this.camera.updateProjectionMatrix();
     this.baseReach = this.reach = groundReach(this.camera, rec);
     if (this.camera instanceof THREE.PerspectiveCamera) this.dsFov = this.camera.fov;
+  }
+
+  /**
+   * FieldView.cameraFov, as a magnification of the placed view: the DS's change of its own FOV, for a wider view and the
+   * angled camera alike. The chunk reach and the zone's bounds stay those of the full view, which it pulls back to.
+   */
+  private magnify(degrees: number): void {
+    const half = this.cameraRecord!.fovY / 2;
+    const zoom = Math.tan(half * DEG) / Math.tan((half + degrees / 2) * DEG);
+    if (this.camera.zoom === zoom) return;
+    this.camera.zoom = zoom;
+    this.camera.updateProjectionMatrix();
   }
 
   /** Follows the enhanced config: loads the pipeline on first use, drops it (and its camera) when it is off. */
@@ -586,6 +600,7 @@ class Field implements FieldRenderer {
     this.worldProps.update(view.props ? { models: view.props } : undefined, view.loads, alpha);
     this.chunks.updateHealMachine(view.healMachine);
     const aim = target.clone().add(new THREE.Vector3(...view.cameraOffset));
+    this.magnify(0);
     this.placeCamera(aim, view.cameraDistance ?? 0);
     // A zone's bounds keep the view on its tiles (Zone.cameraBounds): the target moves so the view stays inside them.
     if (zone.cameraBounds && !dw && !view.viewCamera) {
@@ -606,6 +621,7 @@ class Field implements FieldRenderer {
       const b = this.baseReach;
       this.reach = r ? { minX: Math.min(b.minX, r.minX), maxX: Math.max(b.maxX, r.maxX), minZ: Math.min(b.minZ, r.minZ), maxZ: Math.max(b.maxZ, r.maxZ) } : b;
     }
+    if (view.cameraFov) this.magnify(view.cameraFov.prev + (view.cameraFov.cur - view.cameraFov.prev) * alpha);
     this.stats.actors = this.actors.draw(view, alpha);
     if (enhanced) enhanced.stretchShadows(this.actors.shadows(), view.clock.seconds, zone);
     this.effects.update(view.effects, alpha, this.billboardColor, this.camera);
@@ -617,9 +633,9 @@ class Field implements FieldRenderer {
     // The Distortion World's fog (InitFog) fades the far field into its sky; its edges are dark gray (InitEdgeColors).
     // The weather tasks move their particles with the camera target (ov5_021D7028).
     const rec = this.cameraRecord!;
-    this.weather.update(weather, view.darkness, view.lightning ?? 0, this.state.tick, view.loads, { x: aim.x, z: aim.z, ...weatherCameraScale(rec.fovY, rec.distance + (view.cameraDistance ?? 0)) });
+    this.weather.update(weather, view.darkness, view.lightning ?? 0, this.state.tick, view.loads, { x: aim.x, z: aim.z, ...weatherCameraScale(rec.fovY, rec.distance + (view.cameraDistance ?? 0)) }, alpha);
     this.stats.weather = this.weather.stats();
-    this.stats.camera = { id: rec.id, distance: rec.distance, pitch: rec.angle[0], fovY: rec.fovY };
+    this.stats.camera = { id: rec.id, distance: rec.distance, pitch: rec.angle[0], fovY: rec.fovY, zoom: this.camera.zoom };
     if (dw) this.composite.configure(DISTORTION_FOG, false, { edges: this.debug.edges, ids: this.debug.polygonIds }, true);
     // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane.
     else this.composite.configure(view.features?.fog ?? this.weather.fog(), zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());

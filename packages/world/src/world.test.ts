@@ -273,6 +273,43 @@ describe('doors', () => {
     expect(pos(g.state)).toEqual([f('TOWN'), 10, 14, 'down']);
   });
 
+  it('the camera closes in at a door and stays behind, starts close on the map behind it and pulls back (DS: -12 x 9, then -96 + 16 x 6)', () => {
+    const unit = 720 / 65536;
+    const fov = (g: ReturnType<typeof setup>) => Math.round((g.world.view().cameraFov?.cur ?? 0) / unit);
+    const g = setup(newState('TOWN', 10, 14, 'up'));
+    const camera = g.world.view().camera.cur;
+    const seen: number[] = [];
+    for (let i = 0; i < DOOR.open.ticks + 8 + DOOR.close.ticks; i++) {
+      g.tick(['up']);
+      seen.push(fov(g));
+      expect(g.world.view().camera).toEqual({ cur: camera, prev: camera });
+    }
+    expect(seen.slice(0, 10)).toEqual([-12, -24, -36, -48, -60, -72, -84, -96, -108, -108]);
+    // It stays so until the screen is black, and the room starts with its own view: outdoors to a building.
+    while (g.state.player.zone === f('TOWN')) {
+      expect(fov(g)).toBe(-108);
+      g.tick();
+    }
+    expect(g.world.fadeState()?.alpha).toBe(1);
+    expect(g.world.view().cameraFov).toBeUndefined();
+    g.settle();
+    // Out again: nothing in the room, then the town from close by as the screen fades in.
+    g.tick(['down']);
+    g.tick(['down']);
+    while (g.state.player.zone === f('ROOM')) {
+      expect(g.world.view().cameraFov).toBeUndefined();
+      g.tick(['down']);
+    }
+    expect(g.world.view().cameraFov).toEqual({ cur: -96 * unit, prev: -96 * unit });
+    const back: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      g.tick();
+      back.push(fov(g));
+    }
+    expect(back).toEqual([-80, -64, -48, -32, -16, 0, 0]);
+    expect(g.world.view().cameraFov).toBeUndefined();
+  });
+
   it('entering a door: it opens, the player walks in and disappears, it closes, then the fade out', () => {
     const g = setup(newState('TOWN', 10, 14, 'up'));
     g.tick(['up']);
@@ -910,6 +947,16 @@ describe('contracts 0.8 field members', () => {
     g.world.setWeather(f('OVERWORLD_WEATHER_DARK_FLASH'));
     expect(g.state.weather).toBe(f('OVERWORLD_WEATHER_DARK_FLASH'));
     expect(g.world.view()).toMatchObject({ weather: f('OVERWORLD_WEATHER_DARK_FLASH'), darkness: { radius: 32 } });
+    // Flash: the circle opens over 30 ticks (ov5_021DB04C), then the darkness is gone.
+    g.world.setWeather(f('OVERWORLD_WEATHER_CLEAR'));
+    expect(g.world.view().darkness).toEqual({ radius: 32, opening: { cur: 0, prev: 0 } });
+    g.tick();
+    expect(g.world.view().darkness).toEqual({ radius: 32, opening: { cur: 1 / 30, prev: 0 } });
+    for (let i = 1; i < 30; i++) g.tick();
+    expect(g.world.view().darkness!.opening!.cur).toBe(1);
+    g.tick();
+    expect(g.world.view().darkness).toBeNull();
+    g.world.setWeather(f('OVERWORLD_WEATHER_DARK_FLASH'));
     expect(() => g.world.setWeather(f('OVERWORLD_WEATHER_NOPE'))).toThrow(/missing weathers record/);
     g.world.moveCamera(16, 0, -32);
     expect(g.world.view().cameraOffset).toEqual([16, 0, -32]);
