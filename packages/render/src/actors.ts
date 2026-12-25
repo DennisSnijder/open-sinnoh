@@ -56,8 +56,10 @@ const EMOTE_BOUNCE = [6, 10, 12, 12, 10, 6];
 export const lerp3 = (a: Vec3, b: Vec3, t: number): THREE.Vector3 => new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
 /** World units an actor flies above its ground this frame (ActorView.altitude), 0 on the ground. */
 export const altitudeAt = (v: ActorView, t: number): number => (v.altitude ? v.altitude.prev + (v.altitude.cur - v.altitude.prev) * t : 0);
-/** Where an actor's sprite stands this frame: between its ticks, raised by its altitude. */
-const spriteAt = (v: ActorView, t: number): THREE.Vector3 => lerp3(v.prev, v.cur, t).setY(lerp3(v.prev, v.cur, t).y + altitudeAt(v, t));
+/** A jump's offset (`ActorView.jump`) at `t` between the ticks. */
+const jumpAt = (v: ActorView, t: number): THREE.Vector3 => (v.jump ? lerp3(v.jump.prev, v.jump.cur, t) : new THREE.Vector3());
+/** Where an actor's sprite stands this frame: between its ticks, off the ground by its jump and its altitude. */
+const spriteAt = (v: ActorView, t: number): THREE.Vector3 => lerp3(v.prev, v.cur, t).add(jumpAt(v, t)).add(new THREE.Vector3(0, altitudeAt(v, t), 0));
 
 /**
  * Frame index for an animation at a tick; `run` falls back to `walk` for sprites without run frames.
@@ -536,9 +538,11 @@ export class Actors {
     const p = lerp3(v.prev, v.cur, alpha);
     // A flight (ActorView.altitude) raises the sprite; its shadow stays on the ground below.
     const air = altitudeAt(v, alpha);
+    // A jump (ActorView.jump) moves the sprite alone too.
+    const jump = jumpAt(v, alpha);
     a.object.visible = v.visible;
     if (a.kind === 'model') {
-      a.object.position.copy(p).setY(p.y + air);
+      a.object.position.copy(p).add(jump).setY(p.y + jump.y + air);
       // A 3D character in place of a billboard: turned to its facing, its clip at the walk loop's frame.
       if (a.record.turns) a.object.rotation.y = FACING_YAW[v.facing];
       const at = a.clips && modelClipAt(a.clips.byUse, v);
@@ -560,10 +564,10 @@ export class Actors {
     // A turned sprite stands on a wall or the ceiling: no upright plane is behind it, so it keeps the quad's depth.
     a.plain.value = ((roll % 360) + 360) % 360 === 0 ? 0 : 1;
     // The sprite sinks into mud and deep snow (ActorView.sink); its shadow and reflection stay on the ground.
-    const feet = p.clone().setZ(p.z + BILLBOARD_ANCHOR_Z).setY(p.y - (v.sink ?? 0) + air);
+    const feet = p.clone().add(jump).add(new THREE.Vector3(0, air - (v.sink ?? 0), BILLBOARD_ANCHOR_Z));
     placeBillboard(a.object, feet, a.record.frameSize);
     if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = { feet, frameSize: a.record.frameSize, visible: v.visible };
-    a.anchorZ.value = p.z + BILLBOARD_ANCHOR_Z;
+    a.anchorZ.value = feet.z;
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
     // the north hide its lower half (or all of it), where the DS camera shows it whole.
     if (this.field.enhancedCamera) {

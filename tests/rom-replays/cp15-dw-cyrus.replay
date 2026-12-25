@@ -31,9 +31,6 @@ until state player.zone "platinum:MAP_HEADER_GALACTIC_HQ_LABORATORY" 3000
 +0 release down
 until idle
 +8 release select
-+0 press down
-until position 36 3 6000
-+0 release down
 +0 press left
 until position 35 3 6000
 +0 release left

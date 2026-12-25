@@ -255,7 +255,7 @@ describe('doors', () => {
     expect(g.world.view().doors).toEqual([{ x: 10, z: 13, anim: 'open', tick: DOOR.open.ticks }]);
     expect(g.world.doorDone()).toBe(true);
     expect(hero(g).visible).toBe(false);
-    // Open and faded in (both 8 ticks): the player appears and walks out (8 ticks).
+    // Open (8 ticks) and faded in (6): the player appears and walks out (8 ticks).
     g.tick();
     expect(hero(g)).toMatchObject({ visible: true, anim: 'walk' });
     g.hold([], 7);
@@ -273,7 +273,7 @@ describe('doors', () => {
     expect(pos(g.state)).toEqual([f('TOWN'), 10, 14, 'down']);
   });
 
-  it('the camera closes in at a door and stays behind, starts close on the map behind it and pulls back (DS: -12 x 9, then -96 + 16 x 6)', () => {
+  it('the camera closes in at a door and stays behind, starts close on the map behind it and pulls back (DS: -12 x 9, then -96 + 16 x 6 around the opening)', () => {
     const unit = 720 / 65536;
     const fov = (g: ReturnType<typeof setup>) => Math.round((g.world.view().cameraFov?.cur ?? 0) / unit);
     const g = setup(newState('TOWN', 10, 14, 'up'));
@@ -293,7 +293,8 @@ describe('doors', () => {
     expect(g.world.fadeState()?.alpha).toBe(1);
     expect(g.world.view().cameraFov).toBeUndefined();
     g.settle();
-    // Out again: nothing in the room, then the town from close by as the screen fades in.
+    // Out again: nothing in the room, then the town from close by: one step back while the screen opens from its middle
+    // row, the rest after it.
     g.tick(['down']);
     g.tick(['down']);
     while (g.state.player.zone === f('ROOM')) {
@@ -302,11 +303,12 @@ describe('doors', () => {
     }
     expect(g.world.view().cameraFov).toEqual({ cur: -96 * unit, prev: -96 * unit });
     const back: number[] = [];
-    for (let i = 0; i < 7; i++) {
+    expect(g.world.fadeState()).toEqual({ color: 'black', alpha: 1, shape: 'middle' });
+    for (let i = 0; i < 12; i++) {
       g.tick();
       back.push(fov(g));
     }
-    expect(back).toEqual([-80, -64, -48, -32, -16, 0, 0]);
+    expect(back).toEqual([-80, -80, -80, -80, -80, -80, -64, -48, -32, -16, 0, 0]);
     expect(g.world.view().cameraFov).toBeUndefined();
   });
 

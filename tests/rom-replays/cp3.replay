@@ -429,9 +429,6 @@ until idle
 +2 release down
 until idle
 +0 press b
-+0 press down
-until position 168 777
-+0 release down
 +0 press right
 until position 171 777
 +0 release right

@@ -30,6 +30,8 @@ export interface BoatHost {
   cinematicFrames(travelDir: number): number;
   fade(kind: 'in' | 'out', ticks: number): void;
   fadeDone(): boolean;
+  /** Sound_FadeOutBGM(0, ticks): the trip's cinematic has only its own sounds. */
+  fadeOutBgm(ticks: number): void;
   /** The map change (FieldTask_ChangeMapToLocation, warp -1) and its fade in. */
   changeMap(zone: Id, x: number, z: number, facing: Facing): void;
   warpDone(): boolean;
@@ -109,6 +111,7 @@ export class BoatTrip {
       }
       case 'fade-out':
         this.h.fade('out', FADE_TICKS);
+        this.h.fadeOutBgm(FADE_TICKS);
         this.phase = 'cinematic';
         this.cinematic = { tick: -1, frames: 0 };
         return;

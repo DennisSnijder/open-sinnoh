@@ -504,8 +504,23 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   world calls a feature at the decomp's hook points. Their tables come from SHA-pinned overlay regions.
 - **The field's return after a battle** is the game's, for every battle: FieldMap_Init's on-load and
   on-resume scripts run when the result lands, as encounter.c does.
-- **Doors, stairs and escalators** follow the decomp step for step (door open, walk in, hide, close, fade).
-  Script warps keep the plain arrival.
+- **Doors, stairs and escalators** follow the decomp step for step (door open, walk in, hide, close, fade), and every
+  map change its own fade (sub_02056CFC's types, 6 ticks each way): black, but white out of a cave to outdoors. A circle
+  closes on the way into a cave; a door's far side opens from the middle row, any other way out of a building from the
+  side the player faces. The camera's zoom waits for a shape and runs beside the white. A player who arrives facing south
+  walks a tile out, so nobody is left standing on a mouth or a mat (HeartGold's ladders keep the plain arrival).
+- **The fades' shapes** (`wipe.ts`) open the DS's share of the view in whole DS px from its middle, so they cover any
+  window; the circle starts as far past the corners as the DS's. They are drawn black over the finished picture: the
+  enhanced styles and the angled camera need nothing of their own. "Reduce motion" fades the whole view in the same time.
+  "Reduce flashing" turns the white of a map change black: at 25 % the new map would show as it pops in.
+- **A map change waits for the music** as the DS does: the old song fades out over 40 ticks from the first step, the map
+  loads under the closed screen (`World.arriving`), and the new song and the map's name come as it opens. The same song
+  plays on and nothing waits. The app loads the scene during that wait instead of after it.
+- **A script's warp** has no fade or sound under a screen the script has closed (FieldTask_ChangeMapFull), and the script
+  opens it; over an open screen it fades black both ways (FieldTask_ChangeMap), so a mod's `warp` alone still looks right.
+  A screen left closed when the scripts have ended opens by itself.
+- **A jump lifts the sprite alone** (`ActorView.jump`, MapObject_SetSpriteJumpOffset): the shadow, the reflection and the
+  camera stay on the ground.
 - **The camera at doors and cave mouths** narrows its view as ov5_021D431C does (12 steps of 65536 to a turn a tick for 9
   ticks going in, 16 a tick back from 96 coming out; Johto's steps are the same). It magnifies the finished picture
   (`FieldView.cameraFov`), whatever the zoom or camera option, and the scene loads for the full view, so nothing appears

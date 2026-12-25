@@ -18,7 +18,7 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FadeShape, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -66,6 +66,8 @@ import { checkRefOperands, RECORD_REF_KIND, type RecordRegistry } from './ref-op
 export const CALL_STACK_SLOTS = 20;
 /** Decomp SE_CONFIRM (sequence 1500): the message boxes' and menus' sound. */
 const SE_CONFIRM = 1500;
+/** FADE_TYPE_* after BRIGHTNESS_OUT and _IN (decomp src/screen_fade_funcs.c), those scripts use or the field does; the even ones close. */
+const FADE_SHAPES: Record<number, FadeShape> = { 3: 'top', 5: 'bottom', 7: 'left', 9: 'middle', 16: 'circle', 17: 'circle', 20: 'wedge', 21: 'wedge', 39: 'right' };
 /** The message box's waiting arrow: its pictures in turn, each for this many render calls (decomp TextPrinter_DrawScrollArrow). */
 const ARROW_FRAMES = [0, 1, 2, 1] as const;
 const ARROW_CALLS = 9;
@@ -1076,7 +1078,9 @@ export class Runner implements ScriptRunner {
       // screen and warps
       fade_screen: (_t, _c, a) => {
         const [steps, framesPerStep, type, color] = [this.int(a[0]), this.int(a[1]), this.int(a[2]), this.int(a[3])];
-        this.field.fade(type % 2 === 0 ? 'out' : 'in', steps * framesPerStep, color === 0 ? 'black' : 'white');
+        const shape = FADE_SHAPES[type];
+        if (type > 1 && !shape) this.log.stub(`fade-type:${type}`, `fade_screen type ${type} is drawn without its shape`);
+        this.field.fade(type % 2 === 0 ? 'out' : 'in', steps * framesPerStep, color === 0 ? 'black' : 'white', shape);
         return 'continue';
       },
       wait_fade_screen: (_t, c) => this.pause(c, () => this.field.fadeDone()),

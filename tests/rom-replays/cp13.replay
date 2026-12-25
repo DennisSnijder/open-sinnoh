@@ -491,6 +491,40 @@ until position 302 401 6000
 +0 press up
 until position 302 399 6000
 +0 release up
+# The Snowbound Lodge's bed heals the party: Ace Trainer Dalton's Electabuzz strikes first, and a lucky Thunderbolt
+# takes nearly all of Empoleon's HP. Wild Pokémon are fled from there to him, for the same reason.
++0 press right
+until position 303 399 6000
++0 release right
++0 press up
+until state player.zone "platinum:MAP_HEADER_ROUTE_216_HOUSE" 3000
++0 release up
+until idle
++0 press up
+until position 4 6 600
++0 release up
++0 press right
+until position 7 6 600
++0 release right
+until idle
++1 press a
++1 release a
+until yesno 600
++4 press a
++1 release a
+advance text 4000
+until idle 3000
++0 wild flee
++0 press left
+until position 4 6 600
++0 release left
++0 press down
+until state player.zone "platinum:MAP_HEADER_ROUTE_216" 3000
++0 release down
+until idle
++0 press left
+until position 302 399 600
++0 release left
 +0 press left
 until position 298 399 6000
 +0 release left
@@ -546,6 +580,7 @@ battle auto move 3 20000
 advance text
 until idle
 +0 assert battle trainer platinum:TRAINER_ACE_TRAINER_DALTON won single
++0 wild auto
 +8 release select
 # north up x 302
 +0 press left

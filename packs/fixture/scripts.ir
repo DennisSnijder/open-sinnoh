@@ -94,6 +94,8 @@ fixture:Shop_Healer::
 
 fixture:Room_BlackOutRecover::
   lock_all
+  fade_screen 6, 1, 1, 0
+  wait_fade_screen
   heal_party
   message text(fixture:Text_BlackOutRecover)
   wait_button

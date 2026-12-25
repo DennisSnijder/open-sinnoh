@@ -48,6 +48,10 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   `useConsumes` without it, a `terrain` with no such record, and a `levelRules` badge that no game has.
 - 0.92.0: `BattleView.enemyTrainer.introAt?` and `enemyTrainer2.introAt?`, the tick at which a trainer's picture starts its
   intro animation.
+- 0.90.0: the DS's screen fades. `FadeView` (`World.fadeState`, `GameSnapshot.fade`) has `shape?` (`FadeShape`) and `mapChange?`;
+  `FieldHost.fade` takes a shape; `FieldHost.warp` under a closed screen leaves it closed for the script. `AudioHost.fadeOutForMap`
+  (a map change fades the music out first) and `World.arriving` (the new map waits for that). `ActorView.jump?`: a jump lifts the
+  sprite alone, `cur` stays on the ground.
 - 0.89.0: `ActorView.noShadow?` (a trainer still hidden under its mound casts none).
 - 0.88.0 (same schema v27, an optional field): `GameState.packs[].name?`, the name of a mod a save was made with, so a game
   without it can still say which one the save wants. Older saves have none and show the id; a build before 0.88.0 calls a

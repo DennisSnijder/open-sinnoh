@@ -111,7 +111,7 @@ Temple to B5F and back up, and ends healed at Snowpoint's Pokémon Center, cp24'
 ## CP24: the set team raised, the Elite Four and Cynthia's rematches, Hall of Fame entry 2
 
 cp24 (96–99k ticks on seeds 1–3) starts with its one setup step (`docs/decisions.md` 2026-10-18, "Set team raised for the
-rematches": Garchomp, Luxray and Staraptor to 85) and walks from Snowpoint's Pokémon Center to the League with wild
+rematches": Garchomp, Luxray and Staraptor to 90) and walks from Snowpoint's Pokémon Center to the League with wild
 Pokémon fled.
 
 - **The way:** Routes 217 and 216 (the path tool's way), Mt. Coronet to Celestic and Route 210 (cp21a's lines),

@@ -43,9 +43,6 @@ until position 31 18 600
 until state player.zone "platinum:MAP_HEADER_MT_CORONET_6F" 6000
 +0 release down
 until idle 600
-+0 press down
-until position 7 6 120
-+0 release down
 until idle 60
 +0 press up
 until state player.zone "platinum:MAP_HEADER_SPEAR_PILLAR" 600

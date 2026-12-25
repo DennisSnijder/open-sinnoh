@@ -31,9 +31,6 @@ until state player.zone "platinum:MAP_HEADER_STARK_MOUNTAIN_ROOM_2" 3000
 +0 release down
 until idle 3000
 +8 release select
-+0 press down
-until position 47 3 6000
-+0 release down
 +0 press right
 until position 52 3 6000
 +0 release right

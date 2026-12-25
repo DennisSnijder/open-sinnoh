@@ -16,10 +16,6 @@ until idle
 until state player.zone "platinum:MAP_HEADER_POKEMON_MANSION"
 +0 release down
 until idle
-+0 press down
-until position 48 6
-+0 release down
-until idle
 +0 press up
 until state player.zone "platinum:MAP_HEADER_POKEMON_MANSION_OFFICE"
 +0 release up

@@ -126,7 +126,8 @@ export interface Zone {
   battleBackground?: Id;
   /**
    * A blackout spawn (decomp sSpawnLocations with isWarpPos, 0.14.0): entering this zone by a warp makes it
-   * the blackout destination (`GameState.blackOut`); a lost battle warps here, facing up, and runs `label`
+   * the blackout destination (`GameState.blackOut`); a lost battle warps here, facing up, and runs `label`, which fades
+   * the black screen in
    * (decomp FieldTask_BlackOutFromBattle: CommonScript_PlayerHouseBlackOutRecover for the default spawn,
    * CommonScript_PokecenterBlackOutRecover otherwise). `spawn` is the decomp spawn id (1 = the default).
    */
