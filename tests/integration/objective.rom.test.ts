@@ -18,7 +18,7 @@ const CHECKPOINTS: [string, string][] = [
   ['opening.replay', 'RowanLab'],
   ['cp2.replay', 'Parcel'],
   ['cp3.replay', 'Oreburgh'],
-  ['cp4.replay', 'Floaroma'],
+  ['cp4.replay', 'EternaGym'],
   ['cp5.replay', 'Eterna'],
   ['cp6.replay', 'Bicycle'],
   ['cp7.replay', 'Veilstone'],
