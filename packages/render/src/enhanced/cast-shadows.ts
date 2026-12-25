@@ -29,7 +29,7 @@ const DARK = { sun: 0.34, moon: 0.2, lamp: 0.46 } as const;
 /** The moon stands high in the south-west. */
 const MOON = new THREE.Vector2(0.42, -0.42);
 /** Under this a shadow in its own shape is not worth drawing: the round one stays. */
-const FAINT = 0.05;
+const FAINT = 0.1;
 /** The feet stand this far in front of the sprite's place, where the frame's empty rows end. */
 const FEET = 5;
 /** A ground step the shadow does not climb (world units). */
@@ -64,9 +64,15 @@ export function fallByLamps(at: THREE.Vector3, sky: Fall, lamps: readonly SceneL
   }
   if (!lit) return sky;
   const k = Math.min(1, lit * 3) * night;
-  const away = sky.away.clone().lerp(sum.divideScalar(lit), k);
-  // Midway between two lamps there is no way to fall: the shaped shadow fades, and the round one is there again.
-  return { away, alpha: (sky.alpha + (DARK.lamp - sky.alpha) * k) * THREE.MathUtils.smoothstep(away.length(), 0.15, 0.4) };
+  return { away: sky.away.clone().lerp(sum.divideScalar(lit), k), alpha: sky.alpha + (DARK.lamp - sky.alpha) * k };
+}
+
+/**
+ * How much of a fall shows, 0..1: at noon, or before a lamp to the south, it lies behind its own character, and midway
+ * between two lamps it has no way to fall. There the round shadow is better.
+ */
+export function shows({ away }: Fall): number {
+  return THREE.MathUtils.smoothstep(Math.abs(away.x) + Math.max(0, away.y, -away.y - 1.2), 0.15, 0.4);
 }
 
 interface Cast {
@@ -91,7 +97,9 @@ export class CastShadows {
         this.drop(c.key, cast);
         cast = undefined;
       }
-      const { away, alpha } = fall(c.at);
+      const f = fall(c.at);
+      const { away } = f;
+      const alpha = f.alpha * shows(f);
       if (!cast) this.casts.set(c.key, (cast = this.cast(c.texture, away)));
       cast.away.lerp(away, 0.18);
       cast.dark.value = alpha;

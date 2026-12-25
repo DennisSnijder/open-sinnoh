@@ -90,7 +90,7 @@ float gaps(vec3 q) {
 /** Puddles on level ground in the rain, 0 dry to 1, stepped on the art's pixels; fewer in the grass. */
 float poolAt(vec2 art, vec3 color) {
   vec4 n = texture(tNoise, art / 420.0);
-  float least = color.g > color.r * 1.18 ? 0.6 : 0.545;
+  float least = color.g > color.r * 1.18 ? 0.615 : 0.545;
   return uWet * smoothstep(least, least + 0.03, n.r * 0.66 + n.g * 0.34);
 }
 

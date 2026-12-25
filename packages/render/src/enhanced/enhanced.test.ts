@@ -4,7 +4,7 @@ import type { Light, Weather, Zone } from '@opensinnoh/contracts';
 import { easeSteps, ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
 import { glowKind } from './light-sources.ts';
 import { placeOf } from './place.ts';
-import { fallAt, fallByLamps } from './cast-shadows.ts';
+import { fallAt, fallByLamps, shows } from './cast-shadows.ts';
 import { lampsOf } from './lamp-light.ts';
 import { noiseTexture } from './noise.ts';
 import { goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
@@ -187,6 +187,8 @@ describe('shadows in their own shape', () => {
       const { away } = fallAt(hour);
       expect(away.x * sun.x + away.y * sun.z, String(hour)).toBeLessThan(0);
     }
+    expect(shows(fallAt(12)), 'at noon it lies behind the character').toBeLessThan(0.3);
+    expect(shows(fallAt(16))).toBe(1);
     expect(fallAt(17.8).away.length()).toBeGreaterThan(fallAt(12).away.length() * 2);
   });
 
@@ -195,7 +197,8 @@ describe('shadows in their own shape', () => {
     expect(fallByLamps(at, sky, [], 1)).toBe(sky);
     expect(fallByLamps(at, sky, [lamp(-20)], 1).away.x).toBeGreaterThan(0.3);
     expect(fallByLamps(at, sky, [lamp(20)], 1).away.x).toBeLessThan(-0.3);
-    expect(fallByLamps(at, sky, [lamp(20), lamp(-20)], 1).alpha, 'midway the round one stays').toBe(0);
+    expect(shows(fallByLamps(at, sky, [lamp(20), lamp(-20)], 1)), 'midway the round one stays').toBe(0);
+    expect(shows(fallByLamps(at, sky, [lamp(20)], 1))).toBe(1);
     expect(fallByLamps(at, sky, [lamp(400)], 1)).toBe(sky);
     expect(fallByLamps(at, sky, [lamp(-20)], 1).alpha).toBeGreaterThan(sky.alpha);
   });
