@@ -147,7 +147,7 @@ function objectSprite(registries: Registries, state: GameState, zone: Id, localI
 const FLAG_SAFARI_GAME_ACTIVE = 2407;
 const FLAG_IN_PAL_PARK = 2425;
 
-function systemFlag(registries: Registries, state: GameState, index: number): boolean {
+export function systemFlag(registries: Registries, state: GameState, index: number): boolean {
   const f = bySource(registries.flags, index, baseNs(registries));
   if (!f) throw new Error(`field moves: no flag with sourceIndex ${index}`);
   return state.flags[f.id] ?? f.initial;

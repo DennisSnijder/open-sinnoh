@@ -28,8 +28,6 @@ const AZURE_FLUTE_SCRIPT = 'CommonScript_TryUseAzureFlute';
 const VS_SEEKER_SCRIPT = 'VsSeeker_Use';
 /** Decomp SCRIPT_ID(BERRY_TREE_INTERACTIONS, 1–3): planting from the bag, the Sprayduck, mulch. */
 const BERRY_SCRIPTS = { plant: 'BerryTree_PlantBerry', sprayduck: 'BerryTree_UseSprayduck', mulch: 'BerryTree_UseMulch' } as const;
-/** Decomp SEQ_BICYCLE (the bike's BGM override, MountOrUnmountBicycle). */
-const SEQ_BICYCLE = 1152;
 
 export type ItemUseError = NonNullable<ReturnType<AppHost['fieldItemCheck']>>;
 
@@ -156,8 +154,6 @@ export function useFieldItem(d: FieldItemDeps, item: Id): void {
     if (!exit) throw new Error('Escape Rope: no exit location recorded');
     if (!takeItem(d.state, item, 1)) throw new Error(`Escape Rope: missing ${item} in bag`);
     // UseEscapeRopeFromMenu: FieldWarp_EscapeRopeFadeOut.
-    // The map changes on foot: the bike's BGM ends.
-    if (d.state.playerState === 'cycle') d.sound.setSpecialBgm(null);
     d.world.teleport(null, exit, 'dig');
     return;
   }
@@ -175,7 +171,7 @@ export function useFieldItem(d: FieldItemDeps, item: Id): void {
     d.sound.setSpecialBgm(null);
     d.sound.fadeToBgm(d.sound.effectiveBgm(d.state.player.zone));
   } else {
-    const bike = d.sound.sequenceBySource(SEQ_BICYCLE);
+    const bike = d.sound.rideBgm('cycle', d.state.player.zone);
     d.sound.setSpecialBgm(bike);
     d.sound.fadeToBgm(bike);
     d.world.setPlayerState('cycle');

@@ -842,8 +842,9 @@ export class FieldWorld implements OpenSinnohWorld {
     if (!saved) {
       for (const f of this.reg.flags.values()) if (f.scope === 'map') delete this.state.flags[f.id];
       for (const v of this.reg.vars.values()) if (v.scope === 'map') delete this.state.vars[v.id];
-      // FieldMapChange_UpdateGameData: a warp clears the persisted map features.
+      // FieldMapChange_UpdateGameData: a warp clears the persisted map features and the special BGM (the bike's).
       this.state.mapFeatures = null;
+      this.sound.audio.setSpecialBgm(null);
     }
     this.feature = null;
     this.containment = null;
@@ -2013,7 +2014,7 @@ export class FieldWorld implements OpenSinnohWorld {
    * zone's onTransition runs; then every object from another zone that is not persistent is deleted at
    * once (the DS keeps none until out of range), and the new zone's objects spawn. onLoad does not run,
    * and the area (texture set, props, light) stays the one of the last map load (FieldView.area).
-   * The weather is set as on a warp. Not modelled: music, popup.
+   * The weather is set as on a warp. The music and the popup are the game's (game.ts hearZone, watchZone).
    *
    * Objects seen from both sides of a border are listed in both zones: the real one, and a clone
    * (`ObjectEvent.cloneOf`) in the neighbour. Such an object is carried over, not deleted and respawned

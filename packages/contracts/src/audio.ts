@@ -182,7 +182,9 @@ export interface AudioHost {
    * and `seq` starts (on the bike it fades in over 30). Zone connections and the bike use it.
    */
   fadeToBgm(seq: Id | null): void;
-  /** FieldBGM_SetOverride (`set_special_bgm`, the bike): null clears it. */
+  /** 0.84.0. The theme of surfing or the Bicycle in a zone (Johto's own in Johto), or null when the packs have none. */
+  rideBgm(ride: 'surf' | 'cycle', zone: Id): Id | null;
+  /** FieldBGM_SetOverride (`set_special_bgm`, the bike): null clears it. A map load and a zone connection clear it too. */
   setSpecialBgm(seq: Id | null): void;
   /** Sound_SetBGMFixed: while fixed, zone changes do not change the BGM. */
   setBgmFixed(fixed: boolean): void;

@@ -1322,7 +1322,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   no number and fails loudly there.
 - **A zone's music may follow a flag** (`Zone.altMusic`, decomp SystemFlag_GetAltMusicForHeader, which Platinum uses
   for the lakes after their guardians): data, not a saved override, so a mod changes a zone's music after a quest
-  with one flag. The ROM's own table is not imported yet.
+  with one flag. Platinum's own table is code on the DS, with day and night pieces, so it is code here too
+  (`packages/game/src/alt-music.ts`): no new import for it.
+- **The rides' themes** (`AudioHost.rideBgm`): Surf and the Bicycle play the zone's own game's theme, so Johto has
+  HeartGold's. As on the DS the Bicycle's ends at a warp and at a zone connection, while Surf's goes on. The save does
+  not hold the special BGM (the DS's does), so CONTINUE on the Bicycle always plays its theme.
 - **Mod code runs in QuickJS compiled to WebAssembly** (`packages/sandbox`, quickjs-emscripten), one runtime per
   mod, called synchronously on the tick. SES compartments cannot stop an endless loop. Values cross as strict JSON
   strings; the mod sees only the host functions it is given. No `Date`, `Math.random`, timers or async (a pending

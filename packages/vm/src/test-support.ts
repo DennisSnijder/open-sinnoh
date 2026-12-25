@@ -405,6 +405,9 @@ export class FakeAudio implements AudioHost {
     this.played.push(`fade to ${seq}`);
     this.bgm = seq;
   }
+  rideBgm() {
+    return null;
+  }
   setSpecialBgm(seq: Id | null) {
     this.played.push(`special ${seq}`);
   }

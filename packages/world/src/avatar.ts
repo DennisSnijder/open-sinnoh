@@ -825,6 +825,12 @@ export class Avatar {
   surf(slot: number): void {
     this.slot(slot);
     if (this.task) throw new Error(`world: surf during ${this.task.kind}`);
+    // The theme fades in from the cut-in on; the Distortion World keeps its own music.
+    if (!this.h.distortion()) {
+      const { audio } = this.h.sound;
+      audio.setSpecialBgm(null);
+      audio.fadeToBgm(audio.rideBgm('surf', this.h.state.player.zone));
+    }
     this.h.cutIn(slot);
     this.task = { kind: 'surf', dir: this.p.facing, phase: 'cut-in' };
   }
@@ -926,6 +932,7 @@ export class Avatar {
         this.h.state.playerState = 'walk';
         this.speed = 0;
         this.task = null;
+        this.h.sound.audio.fadeToBgm(this.h.sound.audio.fieldBgm(this.h.state.player.zone));
         return;
       case 'waterfall': {
         if (t.phase === 'cut-in') {

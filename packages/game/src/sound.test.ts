@@ -119,6 +119,54 @@ describe('SoundSystem', () => {
     ]);
   });
 
+  /** The fixture's sequences with the rides' themes: the base's by number, a Johto add-on's own by name. */
+  const rides = () => {
+    const sequences = new Map(loadGamePacks([readPack('fixture')]).registries.sequences);
+    const route = sequences.get(F('SEQ_ROUTE'))!;
+    const add = (id: string, sourceIndex: number) => sequences.set(id as Id, { ...route, id: id as Id, sourceIndex });
+    add('fixture:SEQ_SURF', 1151);
+    add('fixture:SEQ_BIKE', 1152);
+    add('hgss:SEQ_GS_NAMINORI', 1014);
+    add('hgss:SEQ_GS_BICYCLE', 1013);
+    return sequences;
+  };
+
+  it("the Bicycle's theme ends at a zone connection (FieldMapChange_UpdateGameData); Surf's goes on", () => {
+    const { sound, field } = system({ sequences: rides() });
+    sound.playForZone(F('TOWN'));
+    sound.setSpecialBgm(sound.rideBgm('cycle', F('TOWN')));
+    expect(sound.effectiveBgm(F('TOWN'))).toBe('fixture:SEQ_BIKE');
+    sound.zoneChanged(F('ROUTE_W'));
+    ticks(sound, 60);
+    expect(sound.currentBgm()).toBe(F('SEQ_ROUTE'));
+    field.surfing = true;
+    sound.fadeToBgm(sound.rideBgm('surf', F('ROUTE_W')));
+    ticks(sound, 60);
+    sound.zoneChanged(F('TOWN'));
+    ticks(sound, 60);
+    expect(sound.currentBgm()).toBe('fixture:SEQ_SURF');
+  });
+
+  it("Johto's zones have HeartGold's own themes for the rides", () => {
+    const { sound } = system({ sequences: rides() });
+    expect(sound.rideBgm('surf', 'hgss:MAP_ROUTE_40' as Id)).toBe('hgss:SEQ_GS_NAMINORI');
+    expect(sound.rideBgm('cycle', 'hgss:MAP_ROUTE_40' as Id)).toBe('hgss:SEQ_GS_BICYCLE');
+    expect(sound.rideBgm('cycle', F('TOWN'))).toBe('fixture:SEQ_BIKE');
+  });
+
+  it('a map load while the music fades out for another starts the zone BGM again', () => {
+    const { sound, sent } = system({ sequences: rides() });
+    sound.playForZone(F('TOWN'));
+    sound.fadeToBgm(sound.rideBgm('cycle', F('TOWN')));
+    ticks(sound, 20);
+    sent.length = 0;
+    // Through a door into a room with the town's music, before the Bicycle's has started.
+    sound.playForZone(F('ROOM'));
+    expect(sent.at(-1)).toEqual({ op: 'start', handle: 'field-bgm', seq: F('SEQ_TOWN') });
+    ticks(sound, 60);
+    expect(sound.currentBgm()).toBe(F('SEQ_TOWN'));
+  });
+
   it('fade_out_bgm: the fade is active for its ticks', () => {
     const { sound } = system();
     sound.playForZone(F('TOWN'));
