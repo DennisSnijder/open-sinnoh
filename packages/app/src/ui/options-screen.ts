@@ -116,7 +116,7 @@ export class OptionsScreen {
   /** A sheet of a row's actions, the cursor on the first; resolves with the one picked, or null (B, its close button, leaving the screen). */
   private choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[], o: { icon?: IconName; facts?: SheetFacts } = {}): Promise<number | null> {
     if (this.asking || this.choosing) throw new Error('ui: options opened a sheet while a question is open');
-    if (!actions.length || actions.length > 2) throw new Error(`ui: a sheet has one or two actions, not ${actions.length}`);
+    if (!actions.length || actions.length > 4) throw new Error(`ui: a sheet has one to four actions, not ${actions.length}`);
     return new Promise((resolve) => {
       this.choosing = {
         title,

@@ -29,10 +29,11 @@ export function copyStays(copy: string, save: string, next: readonly string[]): 
   return next.some((p) => has(c.packs, idOf(p)) && !has(s.packs, idOf(p)));
 }
 
-/** What Options says of the copy: when it was saved, and the packs in it (`id@version`). */
+/** What Options says of the copy: when it was saved, the packs in it (`id@version`) and its mods' names by id. */
 export interface CopyInfo {
   savedAt: Date;
   packs: string[];
+  names: ReadonlyMap<string, string>;
 }
 
 export function createSaveCopy(deps: { store: Pick<IndexedDbSaveStore, 'get' | 'change'>; slot: string; saveSlot: string; suspendSlot: string }) {
@@ -65,7 +66,7 @@ export function createSaveCopy(deps: { store: Pick<IndexedDbSaveStore, 'get' | '
     async info(): Promise<CopyInfo | null> {
       const copy = await store.get(slot);
       const read = copy === undefined ? null : readSave(copy);
-      return read && { savedAt: new Date(read.savedAt), packs: read.packs };
+      return read && { savedAt: new Date(read.savedAt), packs: read.packs, names: read.names };
     },
     /** The copy and the save change places, and the suspend point (of the save that goes) is emptied, all in one write. */
     async restore(): Promise<void> {
@@ -105,7 +106,8 @@ export async function agreeToLoss(o: {
   asked?: string;
 }): Promise<boolean> {
   if (!o.change.dropped) return true;
-  const q = lossQuestion(o.change, o.names, o.copy !== null);
+  // A mod that is gone from here has the name the save gives it.
+  const q = lossQuestion(o.change, new Map([...(readSave(o.json)?.names ?? []), ...o.names]), o.copy !== null);
   if (o.change.losing.some((id) => id !== o.asked) && !(await o.ask(q.title, q.text))) return false;
   return !o.copy || (await o.copy.keep(o.json, o.packs)) || (await o.ask(S.modSaves.noRoom, S.modSaves.noRoomText));
 }

@@ -631,6 +631,8 @@ start().catch((e: Error) => {
   // A stale chunk after a deploy: the crash screen says so and offers a reload.
   if (isChunkError(e)) return crash(e, 'start');
   console.error(e);
+  // A game that stopped halfway leaves its touch controls, which would lie over the page.
+  $('game').hidden = true;
   if (e instanceof ImportIncompleteError) {
     // Not a bug in the game: the stored import is damaged (a file went missing while the game was loading). Import again.
     captureError(e, 'start', { fatal: true });

@@ -78,7 +78,11 @@ export interface DataActions {
     list(): ModRow[];
     atTitle: boolean;
     set(id: string, on: boolean, ask: AskLoss): Promise<string>;
-    install(from: 'zip' | 'folder'): Promise<string>;
+    /** Moves a mod that is on one place earlier (`up`) or later in the load order, which rebuilds the game as `set` does. */
+    move(id: string, up: boolean, ask: AskLoss): Promise<string>;
+    /** Whether the player's save was made with the mod, or only the earlier save; null when neither was. */
+    savedWith(id: string): Promise<'save' | 'earlier' | null>;
+    install(from: 'zip' | 'folder', ask: AskLoss): Promise<string>;
     folders: boolean;
     remove(id: string, ask: AskLoss): Promise<string>;
   };
@@ -105,6 +109,10 @@ export interface ModRow {
   description?: string;
   source: 'bundled' | 'installed' | 'dev';
   on: boolean;
+  /** Its place among the mods that are on, in load order, and whether it can change places with the one before and after it. */
+  order?: { at: number; of: number; up: boolean; down: boolean };
+  /** What it changes that other mods that are on change too, and who wins: a sentence for each. */
+  also?: string[];
   /** The add-ons it needs that this game lacks or has at another version (core `AddonNeed`): it cannot be turned on. */
   needs: { id: string; range: string; have: string | null }[];
   /** An add-on's bundled expansion while the add-on is not imported (pack-source `ADDON_EXPANSIONS`): no row at all. */
@@ -736,9 +744,10 @@ const askLoss =
 
 /**
  * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then
- * per mod its row (`mod/<id>`: a tap id splits on colons) with ON or OFF, its version, author, origin and what it adds.
- * A runs the mod's change after a question: the row turns a bundled or dev server mod on or off; an installed mod's
- * opens a sheet with TURN ON/OFF and REMOVE. At the title the same rows change only which mods are on (`DataActions`); dev
+ * per mod its row (`mod/<id>`: a tap id splits on colons) with ON or OFF, its origin, version, author and what it adds.
+ * A opens a sheet of what can be done with it (TURN ON/OFF; MOVE UP and MOVE DOWN while another mod is on, which stand
+ * in load order; REMOVE for an installed one), which also says what it changes that another mod changes too; with only
+ * turning it on or off to do, A does that. At the title the same rows change only which mods are on (`DataActions`); dev
  * packs, whose mods the page's address names, are changed in a game only. A mod that needs an add-on this game lacks
  * is muted and says which and how to add it: a bundled or dev server one does nothing, an installed one's sheet only
  * removes it.
@@ -746,8 +755,8 @@ const askLoss =
 function modSettings(env: SettingsEnv): Setting[] {
   const now = (e: SettingsEnv, id: string) => e.data.mods.list().find((m) => m.id === id)!;
   const rows: Setting[] = [
-    action('installMod', () => S.options.installMod, () => S.options.chooseZip, () => S.options.installModText, (e) => e.data.mods.install('zip'), { group: 'mods' }),
-    action('installModFolder', () => S.options.installFolder, () => S.options.chooseFolder, () => S.options.installFolderText, (e) => e.data.mods.install('folder'), {
+    action('installMod', () => S.options.installMod, () => S.options.chooseZip, () => S.options.installModText, (e) => e.data.mods.install('zip', askLoss(e)), { group: 'mods' }),
+    action('installModFolder', () => S.options.installFolder, () => S.options.chooseFolder, () => S.options.installFolderText, (e) => e.data.mods.install('folder', askLoss(e)), {
       group: 'mods',
       available: (e) => e.data.mods.folders,
     }),
@@ -758,32 +767,46 @@ function modSettings(env: SettingsEnv): Setting[] {
     const question = e.where === 'title' ? (on ? S.options.modConfirmOffTitle : S.options.modConfirmOnTitle) : on ? S.options.modConfirmOff : S.options.modConfirmOn;
     return (await e.ask(question)) ? e.data.mods.set(id, !on, askLoss(e)) : '';
   };
+  const move = (up: boolean) => async (e: SettingsEnv, id: string) =>
+    (await e.ask(e.where === 'title' ? S.options.modConfirmMoveTitle : S.options.modConfirmMove)) ? e.data.mods.move(id, up, askLoss(e)) : '';
+  /** Removing it, after a question that says when a save of the player's still wants it. */
+  const remove = async (e: SettingsEnv, id: string) => {
+    const { name, on } = now(e, id);
+    const saved = on ? null : await e.data.mods.savedWith(id);
+    const question = saved ? S.options.removeModConfirmSaved(name, saved === 'earlier') : on && e.where === 'title' ? S.options.removeModConfirmTitle(name) : S.options.removeModConfirm(name, on);
+    return (await e.ask(question, true)) ? e.data.mods.remove(id, askLoss(e)) : '';
+  };
   const fixed = (e: SettingsEnv) => (e.where === 'title' && !e.data.mods.atTitle ? S.options.modTitle : null);
   for (const mod of env.data.mods.list()) {
     const line = () => S.options.modLine(mod.version, mod.author, mod.source, mod.description);
-    const value = (e: SettingsEnv) => (now(e, mod.id).on ? S.options.on : S.options.off);
+    const value = (e: SettingsEnv) => {
+      const { on, order } = now(e, mod.id);
+      return !on ? S.options.off : order && order.of > 1 ? S.options.onAt(order.at, order.of) : S.options.on;
+    };
     const needs = mod.needs[0] ? S.options.modNeeds(mod.needs[0]) : null;
-    if (mod.source !== 'installed') {
-      rows.push(action(`mod/${mod.id}`, () => mod.name, value, line, (e) => toggle(e, mod.id), { group: 'mods', disabled: (e) => needs ?? fixed(e), available: () => !mod.hidden }));
-      continue;
-    }
+    const installed = mod.source === 'installed';
+    const run = async (e: SettingsEnv) => {
+      const { on, order, also } = now(e, mod.id);
+      const inOrder = !!order && order.of > 1 && !fixed(e);
+      const actions: { label: string; danger?: boolean; run(e: SettingsEnv, id: string): Promise<string> }[] = [
+        ...(!needs && !fixed(e) ? [{ label: on ? S.options.turnOff : S.options.turnOn, run: toggle }] : []),
+        ...(inOrder && order.up ? [{ label: S.options.moveUp, run: move(true) }] : []),
+        ...(inOrder && order.down ? [{ label: S.options.moveDown, run: move(false) }] : []),
+        ...(installed ? [{ label: S.options.remove, danger: true, run: remove }] : []),
+      ];
+      if (!installed && !inOrder) return toggle(e, mod.id);
+      const text = [line(), ...(needs ? [needs.replace(/\s*\n\s*/g, ' ')] : []), ...(inOrder ? [S.options.modOrder(order.at, order.of, order.up || order.down), ...(also ?? [])] : [])].join(' ');
+      const picked = await e.choose(mod.name, text, actions);
+      return picked === null ? '' : actions[picked]!.run(e, mod.id);
+    };
     rows.push(
-      action(
-        `mod/${mod.id}`,
-        () => mod.name,
-        value,
-        line,
-        async (e) => {
-          const on = now(e, mod.id).on;
-          const actions = [...(!needs && !fixed(e) ? [{ label: on ? S.options.turnOff : S.options.turnOn }] : []), { label: S.options.remove, danger: true }];
-          const picked = await e.choose(mod.name, needs ? `${line()} ${needs.replace(/\s*\n\s*/g, ' ')}` : line(), actions);
-          if (picked === null) return '';
-          if (picked < actions.length - 1) return toggle(e, mod.id);
-          return (await e.ask(on && e.where === 'title' ? S.options.removeModConfirmTitle(mod.name) : S.options.removeModConfirm(mod.name, on), true)) ? e.data.mods.remove(mod.id, askLoss(e)) : '';
-        },
-        // One that is on is turned off before it is removed, so where the title cannot do that the row does nothing.
-        { group: 'mods', disabled: (e) => (now(e, mod.id).on ? fixed(e) : null), muted: () => needs },
-      ),
+      action(`mod/${mod.id}`, () => mod.name, value, line, run, {
+        group: 'mods',
+        available: () => !mod.hidden,
+        // An installed one that is on is turned off before it is removed, so where the title cannot do that the row does nothing.
+        disabled: (e) => (installed ? (now(e, mod.id).on ? fixed(e) : null) : (needs ?? fixed(e))),
+        ...(installed ? { muted: () => needs } : {}),
+      }),
     );
   }
   return rows;

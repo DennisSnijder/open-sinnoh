@@ -88,7 +88,7 @@ describe('saves and mods (the pack-set rule)', () => {
     const before = game(false).save();
     const g = game(true);
     expect(g.load(JSON.parse(saveToJson(before)))).toEqual({ added: ['demo-mod@0.1.0'], removed: [], updated: [], dropped: 0, losing: [] });
-    expect(g.state.packs).toEqual([{ id: 'fixture', version: '0.1.0' }, { id: 'demo-mod', version: '0.1.0' }]);
+    expect(g.state.packs).toEqual([{ id: 'fixture', version: '0.1.0' }, { id: 'demo-mod', version: '0.1.0', name: 'Demo mod' }]);
     expect(g.state.flags['demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT' as Id]).toBeUndefined();
     // Saved again, it is a save with the mod: it loads as it is.
     expect(game(true).load(JSON.parse(saveToJson(g.save())))).toEqual({ added: [], removed: [], updated: [], dropped: 0, losing: [] });
@@ -146,6 +146,15 @@ describe('saves and mods (the pack-set rule)', () => {
     expect(inHollow.message).toMatch(/the save still uses demo-mod$/);
     const met = refusal(() => game(false).load(withMod((s) => (s.party = [{ ...testPokemon(), met: { zone: 'demo-mod:HOLLOW' as Id, level: 6, date: null } }]))));
     expect(met.uses).toEqual(['state.party[0].met.zone (demo-mod:HOLLOW)']);
+    // The mod by the name the save has, and the Pokémon by theirs and where they are.
+    expect(met.names).toMatchObject({ 'demo-mod': 'Demo mod' });
+    const met2 = { zone: 'demo-mod:HOLLOW' as Id, level: 6, date: null };
+    const species = createGame({ packs: [FIXTURE], createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => 'now' }).registries.species.get(testPokemon().species)!.name;
+    const boxed = refusal(() => game(false).load(withMod((s) => {
+      s.party = [{ ...testPokemon(), nickname: 'Bolt', met: met2 }];
+      s.boxes[1]!.slots[3] = { ...testPokemon(), met: met2 };
+    })));
+    expect(boxed.pokemon).toEqual([{ name: 'Bolt', in: 'party' }, { name: species, in: { box: 2, name: withMod(() => {}).state.boxes[1]!.name } }]);
   });
 
   it("a save just out of the mod's zone loads without it: the previous zone becomes the player's, the roamers' recent zones none", () => {

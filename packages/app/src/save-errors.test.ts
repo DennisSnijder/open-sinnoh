@@ -15,12 +15,26 @@ describe('what the player reads when a save file cannot be used', () => {
   });
 
   it('a mismatch says which mod to turn on or off, or which version differs', () => {
-    expect(saveImportMessage(new PackMismatchError('x', ['demo-mod@1.0.0'], []))).toMatch(/needs demo-mod@1\.0\.0, which is not loaded: turn that mod on/);
-    expect(saveImportMessage(new PackMismatchError('x', [], ['demo-mod@1.0.0']))).toMatch(/made without demo-mod@1\.0\.0: turn that mod off/);
-    expect(saveImportMessage(new PackMismatchError('x', ['platinum@2.0.0'], ['platinum@3.0.0']))).toMatch(/another version of platinum \(the save has platinum@2\.0\.0\)/);
+    expect(saveImportMessage(new PackMismatchError('x', ['demo-mod@1.0.0'], []))).toMatch(/needs demo-mod 1\.0\.0, which is not on: turn it on under Options › DATA, or install it there first\./);
+    expect(saveImportMessage(new PackMismatchError('x', [], ['demo-mod@1.0.0']))).toMatch(/made without demo-mod 1\.0\.0: turn that mod off/);
+    expect(saveImportMessage(new PackMismatchError('x', ['platinum@2.0.0'], ['platinum@3.0.0']))).toMatch(/another version of platinum \(the save has platinum 2\.0\.0\)/);
     // A mod the save still uses (where, in the player's words).
     expect(saveImportMessage(new PackMismatchError('x', ['demo-mod@0.1.0'], [], ['state.player.zone (demo-mod:HOLLOW)', 'state.party[0].met.zone (demo-mod:HOLLOW)', 'state.boxes[0].slots[3].met.zone (demo-mod:HOLLOW)']))).toBe(
-      'This save was made with a different set of packs. It still uses demo-mod@0.1.0 (where you are, a Pokémon from it): turn it on, or leave its places and part with its Pokémon and items first.',
+      'This save was made with a different set of packs. It still uses demo-mod 0.1.0 (where you are, a Pokémon from it): turn it on, or leave its places and part with its Pokémon and items first.',
+    );
+  });
+
+  it('names the mod as the save does, its Pokémon and where they are, and HeartGold as the ROM to add', () => {
+    const uses = ['state.party[0].met.zone (quest:HILL)', 'state.boxes[1].slots[3].met.zone (quest:HILL)'];
+    const pokemon = [{ name: 'Bolt', in: 'party' as const }, { name: null, in: { box: 2, name: 'BOX 2' } }];
+    expect(saveImportMessage(new PackMismatchError('x', ['quest@1.2.0'], [], uses, pokemon, { quest: 'Old quest' }))).toBe(
+      'This save was made with a different set of packs. It still uses Old quest 1.2.0 (Bolt in your party, a Pokémon in the PC box BOX 2): turn it on, or leave its places and part with its Pokémon and items first.',
+    );
+    // What this browser calls it comes first.
+    expect(saveImportMessage(new PackMismatchError('x', ['quest@1.2.0'], [], [], [], { quest: 'Old quest' }), new Map([['quest', 'The old quest']]))).toContain('It needs The old quest 1.2.0,');
+    const johto = { johto: 'Johto', hgss: 'HeartGold assets' };
+    expect(saveImportMessage(new PackMismatchError('x', ['hgss@1.1.0', 'johto@0.8.0'], [], ['state.player.zone (hgss:T20)'], [], johto))).toBe(
+      'This save was made with a different set of packs. It still uses HeartGold and Johto 0.8.0 (where you are): add your HeartGold ROM under Options › DATA to go on.',
     );
   });
 

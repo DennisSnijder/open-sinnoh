@@ -145,12 +145,12 @@ export function createSuspend(deps: { game: () => Game; store: SuspendStore; on(
 }
 
 /** What tells two saves apart, whatever their schema version, and the packs in it; null when unreadable. */
-export function readSave(json: string): { ticks: number; seed: unknown; trainer: unknown; savedAt: number; /** `id@version`. */ packs: string[] } | null {
+export function readSave(json: string): { ticks: number; seed: unknown; trainer: unknown; savedAt: number; /** `id@version`. */ packs: string[]; /** Its mods' names by id, those it knows. */ names: Map<string, string> } | null {
   try {
-    const { state, savedAt } = JSON.parse(json) as { state?: { tick?: unknown; seed?: unknown; trainerId?: unknown; packs?: { id: string; version: string }[] }; savedAt?: unknown };
+    const { state, savedAt } = JSON.parse(json) as { state?: { tick?: unknown; seed?: unknown; trainerId?: unknown; packs?: { id: string; version: string; name?: string }[] }; savedAt?: unknown };
     if (typeof state?.tick !== 'number') return null;
-    const packs = Array.isArray(state.packs) ? state.packs.map((p) => `${p.id}@${p.version}`) : [];
-    return { ticks: state.tick, seed: state.seed, trainer: state.trainerId, savedAt: typeof savedAt === 'string' ? Date.parse(savedAt) : NaN, packs };
+    const packs = Array.isArray(state.packs) ? state.packs : [];
+    return { ticks: state.tick, seed: state.seed, trainer: state.trainerId, savedAt: typeof savedAt === 'string' ? Date.parse(savedAt) : NaN, packs: packs.map((p) => `${p.id}@${p.version}`), names: new Map(packs.flatMap((p) => (typeof p.name === 'string' ? [[p.id, p.name]] : []))) };
   } catch {
     return null;
   }

@@ -2,20 +2,22 @@
  * OPTIONS > DATA (ui/settings.ts `DataActions`): the save file's export and import, the imported game and its HGSS add-on,
  * and the mods. Each action answers with the line the row shows, or throws the player's line.
  */
-import { PackError } from '@opensinnoh/core';
+import { PackError, resolvePackOrder, type PackData } from '@opensinnoh/core';
 import { baseNs, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, loadGamePacks, PackMismatchError, saveFromJson, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
+import { checkSave, ENGINE_VERSION, loadGamePacks, PackMismatchError, saveFromJson, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
 import { isCartFile, readCartSave } from './cart-save.ts';
 import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import type { GameOptions } from './game-view.ts';
 import { JOHTO, storeJohto } from './johto.ts';
-import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type ModFiles } from './mod-install.ts';
+import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type CheckedMod, type ModFiles } from './mod-install.ts';
+import { alsoChanged, packProblem } from './mod-words.ts';
 import { randomSeed } from './new-game.ts';
-import { toggleMod, type PackSource } from './pack-source.ts';
+import { moveMod, toggleMod, type PackSource } from './pack-source.ts';
 import { requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
 import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-copy.ts';
-import { saveImportMessage } from './save-errors.ts';
+import { saveImportMessage, whereUsed } from './save-errors.ts';
 import type { Session } from './boot.ts';
+import { readSave } from './suspend.ts';
 import { storageRefused } from './store.ts';
 import { language, S } from './strings/index.ts';
 import type { AskLoss, DataActions, ModRow } from './ui/settings.ts';
@@ -26,6 +28,8 @@ export interface DataHost extends Pick<GameOptions, 'imported' | 'demo'> {
   source: PackSource;
   saves: IndexedDbSaveStore;
   saveSlot: string;
+  /** What CONTINUE may load: the save, and at the title the suspend point, as JSON. */
+  stored(): Promise<string[]>;
   session(): Session;
   /** The mods that are on. */
   mods(): readonly string[];
@@ -112,11 +116,19 @@ function download(name: string, text: string, type: string): void {
 
 export function createDataActions(host: DataHost): { actions: DataActions; refresh(): Promise<void> } {
   const { source, saves, saveSlot, copy, imported, demo, session, mods, open, swapIn } = host;
-  /** The mods the packs offer, with whether each is on (read when the game starts and after a change). */
+  /** The mods the packs offer (read when the game starts and after a change): those that are on first, in load order. */
   let modList: ModRow[] = [];
   const refreshMods = async () => {
-    modList = (await source.mods()).map((m) => ({ ...m, on: mods().includes(m.id) }));
+    const all = await source.mods();
+    // Its `loadAfter` may put a mod later than the player did.
+    const packs = mods().length ? resolvePackOrder(await source.load(mods()), ENGINE_VERSION).filter((p) => mods().includes(p.manifest.id)) : [];
+    const free = (a: PackData | undefined, b: PackData | undefined) => !!a && !!b && !b.manifest.loadAfter.includes(a.manifest.id);
+    modList = [
+      ...packs.map((p, i) => ({ ...all.find((m) => m.id === p.manifest.id)!, on: true, order: { at: i + 1, of: packs.length, up: free(packs[i - 1], p), down: free(p, packs[i + 1]) }, also: alsoChanged(p, packs) })),
+      ...all.filter((m) => !mods().includes(m.id)).map((m) => ({ ...m, on: false })),
+    ];
   };
+  const also = (id: string) => (modList.find((m) => m.id === id)?.also ?? []).map((line) => ` ${line}`).join('');
   let earlier: CopyInfo | null = null;
   const refreshCopy = async () => {
     earlier = await copy.info();
@@ -130,7 +142,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     try {
       loadGamePacks(await source.load(next));
     } catch (e) {
-      if (e instanceof PackError) throw new Error(kept(e.message), { cause: e });
+      if (e instanceof PackError) throw new Error(kept(packProblem(e, host.modNames())), { cause: e });
       throw e;
     }
     const err = source.remember!(next);
@@ -150,7 +162,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       fresh = await open(next);
     } catch (e) {
       // The packs do not load together (two mods put an object with one localId into a zone): nothing changes.
-      if (e instanceof PackError) throw new Error(kept(e.message), { cause: e });
+      if (e instanceof PackError) throw new Error(kept(packProblem(e, host.modNames())), { cause: e });
       throw e;
     }
     let result = S.game.newGameStarted;
@@ -165,12 +177,56 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         result = change.dropped ? S.game.backAtSaveDropped(change.dropped) : S.game.backAtSave;
       } catch (e) {
         fresh.dispose();
-        if (e instanceof PackMismatchError) throw new Error(kept(saveImportMessage(e)), { cause: e });
+        if (e instanceof PackMismatchError) throw new Error(kept(saveImportMessage(e, host.modNames())), { cause: e });
         throw e;
       }
     }
     await swapIn(fresh, next);
     return result;
+  };
+  /**
+   * A new version of a mod that is on, in the old one's place: checked against the stored save first, then its files take
+   * the old ones' and the game starts again. Whatever fails after that puts the old version back, which goes on. Null
+   * when the player said no.
+   */
+  const update = async (mod: CheckedMod, was: string, ask: AskLoss): Promise<string | null> => {
+    const { id, name, version } = mod.pack.manifest;
+    const kept = (why: string) => S.mods.updateKept(name, was, why);
+    let dropped = 0;
+    try {
+      const { registries, loaded, labels } = loadGamePacks((await source.load(mods())).map((p) => (p.manifest.id === id ? mod.pack : p)));
+      for (const json of await host.stored()) dropped = Math.max(dropped, checkSave(saveFromJson(json), registries, loaded.order, labels).change.dropped);
+    } catch (e) {
+      if (e instanceof PackError) throw new Error(kept(packProblem(e, host.modNames())), { cause: e });
+      if (e instanceof PackMismatchError) {
+        const saved = e.needed.find((p) => p.startsWith(`${id}@`))?.slice(id.length + 1);
+        throw new Error(kept(e.uses.length ? S.mods.updateInUse(whereUsed(e.uses, e.pokemon)) : saved ? S.mods.updateMajor(saved, version) : saveImportMessage(e, host.modNames())), { cause: e });
+      }
+      throw e;
+    }
+    // At the title the save is not touched: CONTINUE asks.
+    if (!host.atTitle() && !(await ask(S.mods.updateAsk(name, was, version), dropped ? `${S.mods.updateText} ${S.modSaves.leaveText(dropped)} ${S.modSaves.copied}` : S.mods.updateText))) return null;
+    const old = (await source.installs.read(id))!;
+    await source.installs.put(mod);
+    let result: string | null = null;
+    try {
+      if (host.atTitle()) {
+        (await open(mods())).dispose();
+        result = S.game.restarting;
+      } else result = await setMods(mods(), id, (why) => why, ask);
+    } catch (e) {
+      // What the check at install did not find too (a picture this browser does not decode).
+      throw new Error(kept((e as Error).message), { cause: e });
+    } finally {
+      if (result === null) await source.installs.put(old);
+    }
+    return result;
+  };
+  /** Whose saves were made with the mod: the one CONTINUE loads, else the earlier save, or neither. */
+  const savedWith = async (id: string): Promise<'save' | 'earlier' | null> => {
+    const has = (packs: readonly string[]) => packs.some((p) => p.startsWith(`${id}@`));
+    if ((await host.stored()).some((json) => has(readSave(json)?.packs ?? []))) return 'save';
+    return earlier && has(earlier.packs) ? 'earlier' : null;
   };
   const refresh = async () => {
     await refreshMods();
@@ -206,7 +262,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         if (!host.atTitle() && !(await agree(text, checkSave(saveFromJson(text), game.registries, game.loadOrder, game.labels).change, session(), askLoss, { copied: false }))) return '';
         await session().load(text);
       } catch (e) {
-        throw new Error(saveImportMessage(e), { cause: e });
+        throw new Error(saveImportMessage(e, host.modNames()), { cause: e });
       }
       await host.loadedSave();
       if (!host.atTitle()) {
@@ -262,7 +318,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       const when = earlier.savedAt.toLocaleString(language(), { dateStyle: 'medium', timeStyle: 'short' });
       return {
         when,
-        mods: packNames(earlierMods(), host.modNames()),
+        mods: packNames(earlierMods(), new Map([...earlier.names, ...host.modNames()])),
         async restore() {
           // Its mods, those this browser still has, in the order it was made with; the page opens with them.
           const ids = earlierMods().filter((id) => modList.some((m) => m.id === id && !m.needs.length));
@@ -294,13 +350,30 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         if (id === JOHTO) storeJohto(on);
         await refresh();
         const hint = on && earlier?.packs.some((p) => p.startsWith(`${id}@`)) ? ` ${S.modSaves.copyHasIt(name)}` : '';
-        const text = `${S.game.modToggled(on, name, result)}${hint}`;
+        const text = `${S.game.modToggled(on, name, result)}${also(id)}${hint}`;
         // The restart closes the OPTIONS app that asked.
         host.notice(text);
         return text;
       },
+      async move(id, up, ask) {
+        const row = modList.find((m) => m.id === id)!;
+        const next = moveMod(modList.filter((m) => m.on).map((m) => m.id), id, up);
+        const kept = (why: string) => S.mods.moveKept(row.name, why);
+        if (host.atTitle()) {
+          const text = await setModsAtTitle(next, kept);
+          host.openAgain();
+          return text;
+        }
+        const result = await setMods(next, '', kept, ask);
+        if (result === null) return S.modSaves.stayed;
+        await refresh();
+        const text = `${S.mods.moved(row.name, next.indexOf(id) + 1, next.length)} ${result}${also(id)}`;
+        host.notice(text);
+        return text;
+      },
+      savedWith,
       folders: FOLDER_PICKER,
-      async install(from) {
+      async install(from, ask) {
         try {
           let files: ModFiles;
           if (from === 'zip') {
@@ -315,7 +388,24 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
           }
           const mod = await source.installs.check(files);
           const { id, name, version } = mod.pack.manifest;
-          if (mods().includes(id)) throw new ModRefused(S.mods.isOn(name));
+          const before = modList.find((m) => m.id === id);
+          if (before?.on && before.source === 'installed') {
+            const title = host.atTitle();
+            const result = await update(mod, before.version, ask);
+            if (result === null) return S.modSaves.stayed;
+            if (title) {
+              host.openAgain();
+              return result;
+            }
+            await refresh();
+            const text = `${S.mods.updated(name, before.version, version)} ${result}`;
+            host.notice(text);
+            return text;
+          }
+          // Another major than the save's: the save takes the old one only, and this is where it goes.
+          const saved = before && !before.on ? (await host.stored()).flatMap((json) => readSave(json)?.packs ?? []).find((p) => p.startsWith(`${id}@`)) : undefined;
+          const savedVersion = saved?.slice(id.length + 1);
+          if (savedVersion && savedVersion.split('.')[0] !== version.split('.')[0] && !(await ask(S.mods.newMajor(name, savedVersion), S.mods.newMajorText(version)))) return S.modSaves.stayed;
           const was = await source.installs.put(mod);
           await refreshMods();
           const row = modList.find((m) => m.id === id)!;

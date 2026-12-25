@@ -1,8 +1,9 @@
 /** Save boundary: strict envelope validation, pack-set match and id resolution. */
 import { isBasePoketchApp, type GameState, type Labels, type Registries, type RegistryName, type SaveEnvelope } from '@opensinnoh/contracts';
-import { copyPlain, nsOf, type Id } from '@opensinnoh/core';
+import { copyPlain, nsOf, type Id, type LoadedPacks, type Pokemon } from '@opensinnoh/core';
+import { savedPacks } from './packs.ts';
 import { collectRefs, validate, ValidationError } from './schema.ts';
-import { NewerSaveError, NotASaveError, PackMismatchError, SaveError } from './save-errors.ts';
+import { NewerSaveError, NotASaveError, PackMismatchError, SaveError, type UsedPokemon } from './save-errors.ts';
 import { migrateState } from './save-migrations.ts';
 import { GAME_STATE_SCHEMA, OLD_SAVE_SCHEMAS, SAVE_SCHEMA, SAVE_SCHEMA_VERSION } from './save-schema.ts';
 
@@ -23,12 +24,26 @@ export interface PackChange {
   losing: string[];
 }
 
-/** A loaded pack as the pack-set rule sees it (core `LoadedPacks.order`): a mod has a `base`, an add-on is `addon`. */
-type SavedPack = { id: string; version: string; cosmetic?: true; base?: string; addon?: true };
+/** A loaded pack as the pack-set rule sees it: a mod has a `base`, an add-on is `addon`. */
+type SavedPack = LoadedPacks['order'][number];
 
 const major = (version: string) => version.slice(0, version.indexOf('.'));
 /** How many places a refusal names. */
 const USES_SHOWN = 3;
+
+/** The Pokémon at these paths of the state (`state.boxes[0].slots[3].met.zone`), each once. */
+function pokemonAt(state: GameState, registries: Registries, paths: readonly string[]): UsedPokemon[] {
+  const found = new Map<Pokemon, UsedPokemon>();
+  for (const path of paths) {
+    const [, at, i, j] = /^state\.(party|boxes|daycare\.mons)\[(\d+)\](?:\.slots\[(\d+)\])?/.exec(path) ?? [];
+    if (at === undefined) continue;
+    const n = Number(i);
+    const mon = (at === 'party' ? state.party[n] : at === 'boxes' ? state.boxes[n]!.slots[Number(j)] : state.daycare.mons[n]?.mon)!;
+    const name = mon.isEgg ? null : (mon.nickname ?? registries.species.get(mon.species)?.name ?? null);
+    found.set(mon, { name, in: at === 'party' ? 'party' : at === 'boxes' ? { box: n + 1, name: state.boxes[n]!.name } : 'daycare' });
+  }
+  return [...found.values()].slice(0, USES_SHOWN);
+}
 
 /**
  * The pack-set rule (docs/decisions.md, Saves): the base pack(s) as saved, exactly; a mod or an add-on may be added (its
@@ -71,7 +86,8 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   }
   const removed = saved.filter((p) => !loaded.has(p.id));
   const message = () => `save was made with packs [${saved.map(at).join(', ')}], but [${current.map(at).join(', ')}] are loaded`;
-  if (needed.length || extra.length) throw new PackMismatchError(message(), [...needed, ...removed.map(at)], extra);
+  const names = Object.fromEntries([...current, ...saved].flatMap((p) => (p.name === undefined ? [] : [[p.id, p.name]])));
+  if (needed.length || extra.length) throw new PackMismatchError(message(), [...needed, ...removed.map(at)], extra, [], [], names);
   const changed = new Set([...removed, ...updated].map((p) => p.id));
   if (changed.size) {
     /** An id of a removed or updated mod that the packs no longer have. */
@@ -88,8 +104,8 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
       Object.fromEntries(Object.entries(of).filter(([k]) => !goes(k as Id) || (drop([nsOf(k as Id)]), false)));
     state.flags = without(state.flags, (k) => lacks('flags', k));
     state.vars = without(state.vars, (k) => lacks('vars', k));
-    const names = without(state.names.extra ?? {}, (k) => removed.some((m) => m.id === nsOf(k)));
-    if (Object.keys(names).length) state.names.extra = names;
+    const given = without(state.names.extra ?? {}, (k) => removed.some((m) => m.id === nsOf(k)));
+    if (Object.keys(given).length) state.names.extra = given;
     else delete state.names.extra;
     // An object a mod patched into a base zone has no event without it: its saved place goes too. The save does not say
     // whose it was, so it counts for every mod that is off (or, with none off, at another version).
@@ -131,12 +147,12 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => u.to !== 'assets' && lacks(u.to, u.id));
     if (uses.length) {
       const inUse = [...removed, ...updated].filter((m) => uses.some((u) => nsOf(u.id) === m.id));
-      throw new PackMismatchError(`${message()}; the save still uses ${inUse.map((m) => m.id).join(', ')}`, inUse.map(at), [], uses.slice(0, USES_SHOWN).map((u) => `${u.path} (${u.id})`));
+      throw new PackMismatchError(`${message()}; the save still uses ${inUse.map((m) => m.id).join(', ')}`, inUse.map(at), [], uses.slice(0, USES_SHOWN).map((u) => `${u.path} (${u.id})`), pokemonAt(state, registries, uses.map((u) => u.path)), names);
     }
     change.removed = removed.map(at);
     change.losing = [...losing];
   }
-  if (change.added.length || change.removed.length || change.updated.length) state.packs = current.map(({ id, version }) => ({ id, version }));
+  state.packs = savedPacks(packs);
   return change;
 }
 

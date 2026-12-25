@@ -1,0 +1,222 @@
+import 'fake-indexeddb/auto';
+import { strToU8, zipSync } from 'fflate';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Id, PackData } from '@opensinnoh/core';
+import type { SaveEnvelope } from '@opensinnoh/contracts';
+import { checkSave, CountingStubLog, createGame, IndexedDbSaveStore, loadGamePacks, saveFromJson } from '@opensinnoh/game';
+import { createFakeScriptRunner, createFakeWorld } from '../../game/test/fakes.ts';
+import { readPack } from '../../game/test/packs.ts';
+import type { Session } from './boot.ts';
+import { openModsDb } from './mods-db.ts';
+import { installedMods, modSource } from './pack-source.ts';
+import { COPY_SLOT, createSaveCopy } from './save-copy.ts';
+import { connect } from './store.ts';
+
+const FIXTURE = readPack('fixture');
+const json = (v: unknown) => strToU8(JSON.stringify(v));
+interface Parts { version?: string; flags?: string[]; loadAfter?: string[]; patches?: unknown[]; extra?: Record<string, Uint8Array> }
+/** A mod's .zip: some saved flags, and patches. */
+const zip = (id: string, name: string, { version = '1.0.0', flags = ['FLAG_LIT'], loadAfter = [], patches = [], extra = {} }: Parts = {}) =>
+  zipSync({
+    'pack.json': json({ id, name, version, engine: '^1.0.0', base: 'fixture', dependencies: { fixture: '^0.1.0' }, loadAfter: ['fixture', ...loadAfter] }),
+    'data.json': json({ flags: flags.map((f) => ({ id: `${id}:${f}`, initial: false, scope: 'saved' })) }),
+    ...(patches.length ? { 'patches.json': json(patches) } : {}),
+    ...extra,
+  });
+const text = FIXTURE.registries.texts![0]!.id;
+const rename = (id: string, to: string) => ({ registry: 'texts', id, operations: [{ op: 'replace', path: '/text', value: to }] });
+
+/** The file the next dialog answers with. */
+let file: Uint8Array;
+beforeEach(() => {
+  const dialog = () => {
+    const on: Record<string, () => void> = {};
+    return { addEventListener: (type: string, f: () => void) => (on[type] = f), remove() {}, click: () => on.change!(), files: [new File([file as Uint8Array<ArrayBuffer>], 'mod.zip')] };
+  };
+  vi.stubGlobal('document', { createElement: dialog, body: { append() {} } });
+  vi.stubGlobal('HTMLInputElement', class {});
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+let dbs = 0;
+/** OPTIONS › DATA over a fake session: the packs and the save are checked as the game does it, nothing is drawn. */
+async function setup(o: { atTitle?: boolean } = {}) {
+  const { createDataActions } = await import('./data-actions.ts');
+  const db = await connect(openModsDb);
+  for (const m of await (await installedMods(async () => [], [], db)).list()) await (await installedMods(async () => [], [], db)).installs.remove(m.manifest.id);
+  const installed = await installedMods(async () => [FIXTURE], [], db);
+  let mods: readonly string[] = [];
+  const source = { label: 'test', scope: null, initialMods: [], remember: (list: readonly string[]) => ((mods = list), null), ...modSource(FIXTURE, [], async () => [], [], installed.list), installs: installed.installs, assets: { get: async () => new Blob() } };
+  const store = new IndexedDbSaveStore(`data-actions-${dbs++}`);
+  const says: string[] = [];
+  const t = { atTitle: o.atTitle ?? false, broken: null as string | null, disposed: 0, opened: 0, answers: [] as boolean[], says };
+  const play = (packs: PackData[]) => createGame({ packs, createWorld: createFakeWorld, createScriptRunner: createFakeScriptRunner, seed: 1, log: new CountingStubLog(() => {}), now: () => '2026-12-25T10:00:00.000Z' });
+  const open = async (next: readonly string[]): Promise<Session> => {
+    const packs = await source.load(next);
+    const game = play(packs);
+    // What only opening the game finds: a picture that does not decode.
+    if (t.broken && packs.some((p) => `${p.manifest.id}@${p.manifest.version}` === t.broken)) throw new Error('The source image could not be decoded.');
+    return { game, load: async (save: string) => void game.load(saveFromJson(save)), dispose: () => t.disposed++ } as unknown as Session;
+  };
+  let session = await open([]);
+  const copy = createSaveCopy({ store, slot: COPY_SLOT, saveSlot: 'main', suspendSlot: 'suspend' });
+  const { actions, refresh } = createDataActions({
+    source, saves: store, saveSlot: 'main', copy, open, atTitle: () => t.atTitle, session: () => session, mods: () => mods,
+    imported: null as never, demo: null as never,
+    stored: async () => [await store.get('main'), t.atTitle ? await store.get('suspend') : undefined].filter((x) => x !== undefined),
+    modNames: () => new Map([['a', 'Guest one'], ['b', 'Guest two']]),
+    openAgain: () => void t.opened++,
+    notice: () => {},
+    loadedSave: async () => {},
+    swapIn: async (fresh, next) => void ((session = fresh), (mods = next)),
+  });
+  await refresh();
+  const ask = async (title: string, body: string) => (says.push(`${title} ${body}`), t.answers.shift() ?? true);
+  const install = async (bytes: Uint8Array) => ((file = bytes), actions.mods.install('zip', ask));
+  /** The running game saved, with these flags set. */
+  const save = async (...flags: string[]) => {
+    for (const f of flags) session.game.state.flags[f as Id] = true;
+    await store.put('main', session.game.save());
+  };
+  const versions = async () => (await source.mods()).map((m) => `${m.id}@${m.version}`);
+  return { t, store, install, save, versions, ask, says, mods: actions.mods, on: () => mods, session: () => session, source, actions, refresh };
+}
+
+describe('a new version of a mod that is on', () => {
+  it('goes in its place, and the save goes on with what the mod kept in it', async () => {
+    const s = await setup();
+    await s.install(zip('quest', 'Old quest'));
+    await s.mods.set('quest', true, s.ask);
+    await s.save('quest:FLAG_LIT');
+    expect(await s.install(zip('quest', 'Old quest', { version: '1.1.0', flags: ['FLAG_LIT', 'FLAG_NEW'] }))).toBe('Updated Old quest from 1.0.0 to 1.1.0. Back at your last save.');
+    expect(s.says).toEqual(['Update Old quest from 1.0.0 to 1.1.0? The game restarts from your last save with the new version: progress since then is lost.']);
+    expect([await s.versions(), s.on(), s.session().game.state.flags['quest:FLAG_LIT' as Id]]).toEqual([['quest@1.1.0'], ['quest'], true]);
+    // No: nothing changes.
+    s.t.answers.push(false);
+    expect(await s.install(zip('quest', 'Old quest', { version: '1.2.0' }))).toBe('Nothing was changed. Your save is as it was.');
+    expect(await s.versions()).toEqual(['quest@1.1.0']);
+  });
+
+  it('that lacks something the save has: the question counts it, and the save as it was is kept first', async () => {
+    const s = await setup();
+    await s.install(zip('quest', 'Old quest'));
+    await s.mods.set('quest', true, s.ask);
+    await s.save('quest:FLAG_LIT');
+    await s.install(zip('quest', 'Old quest', { version: '1.1.0', flags: ['FLAG_OTHER'] }));
+    expect(s.says).toHaveLength(1);
+    expect(s.says[0]).toContain('Your save holds 1 thing you did there');
+    expect((JSON.parse((await s.store.get(COPY_SLOT))!) as SaveEnvelope).state.flags['quest:FLAG_LIT' as Id]).toBe(true);
+    // The save itself changes with the next SAVE only.
+    expect((JSON.parse((await s.store.get('main'))!) as SaveEnvelope).state.flags['quest:FLAG_LIT' as Id]).toBe(true);
+    expect(s.session().game.state.flags['quest:FLAG_LIT' as Id]).toBeUndefined();
+  });
+
+  it('that the save cannot take is refused before anything is changed', async () => {
+    const s = await setup();
+    await s.install(zip('quest', 'Old quest'));
+    await s.mods.set('quest', true, s.ask);
+    await s.save('quest:FLAG_LIT');
+    await expect(s.install(zip('quest', 'Old quest', { version: '2.0.0' }))).rejects.toThrow('Old quest stays at 1.0.0. Your save was made with version 1.0.0 and cannot go on with 2.0.0.');
+    expect([await s.versions(), s.says]).toEqual([['quest@1.0.0'], []]);
+  });
+
+  it('whose start fails puts the old version back, files and all, in a game and at the title', async () => {
+    const s = await setup();
+    await s.install(zip('quest', 'Old quest'));
+    await s.mods.set('quest', true, s.ask);
+    await s.save('quest:FLAG_LIT');
+    const before = s.session();
+    s.t.broken = 'quest@1.1.0';
+    for (const atTitle of [false, true]) {
+      s.t.atTitle = atTitle;
+      await expect(s.install(zip('quest', 'Old quest', { version: '1.1.0' }))).rejects.toThrow('Old quest stays at 1.0.0. The source image could not be decoded.');
+      expect([await s.versions(), s.on(), s.session() === before, s.t.opened]).toEqual([['quest@1.0.0'], ['quest'], true, 0]);
+    }
+    const save = saveFromJson((await s.store.get('main'))!);
+    const { registries, loaded, labels } = loadGamePacks(await s.source.load(['quest']));
+    expect(checkSave(save, registries, loaded.order, labels).change.dropped).toBe(0);
+  });
+
+  it('at the title goes in and opens the page again, the save untouched', async () => {
+    const s = await setup();
+    await s.install(zip('quest', 'Old quest'));
+    await s.mods.set('quest', true, s.ask);
+    await s.save('quest:FLAG_LIT');
+    const save = await s.store.get('main');
+    s.t.atTitle = true;
+    await s.install(zip('quest', 'Old quest', { version: '1.1.0', flags: [] }));
+    expect([await s.versions(), s.t.opened, s.says, (await s.store.get('main')) === save]).toEqual([['quest@1.1.0'], 1, [], true]);
+  });
+});
+
+describe('a mod that is off and in the save', () => {
+  it('says so before it is removed and before another major takes its place', async () => {
+    const s = await setup();
+    await s.install(zip('quest', 'Old quest'));
+    await s.mods.set('quest', true, s.ask);
+    await s.save('quest:FLAG_LIT');
+    s.t.atTitle = true;
+    await s.mods.set('quest', false, s.ask);
+    expect([s.on(), await s.mods.savedWith('quest'), await s.mods.savedWith('other')]).toEqual([[], 'save', null]);
+    await s.refresh();
+    s.t.answers.push(false);
+    expect(await s.install(zip('quest', 'Old quest', { version: '2.0.0' }))).toBe('Nothing was changed. Your save is as it was.');
+    expect(s.says).toEqual(['Your save was made with Old quest 1.0.0. Install this version anyway? The save cannot go on with 2.0.0: it needs the version it was made with, which this one replaces.']);
+    expect(await s.versions()).toEqual(['quest@1.0.0']);
+    // The same major is what the save can take: no question.
+    await s.install(zip('quest', 'Old quest', { version: '1.0.1' }));
+    expect([s.says.length, await s.versions()]).toEqual([1, ['quest@1.0.1']]);
+    // Turned off in a game and saved, only the copy has it.
+    s.t.atTitle = false;
+    await s.refresh();
+    await s.mods.set('quest', true, s.ask);
+    await s.mods.set('quest', false, s.ask);
+    await s.save();
+    expect(await s.mods.savedWith('quest')).toBe('earlier');
+  });
+});
+
+describe('the order of mods', () => {
+  it('says what two mods both change and who wins, and moving one changes that', async () => {
+    const s = await setup();
+    await s.install(zip('blue', 'Blue words', { patches: [rename(text, 'Blue')] }));
+    await s.install(zip('red', 'Red words', { patches: [rename(text, 'Red')] }));
+    await s.mods.set('blue', true, s.ask);
+    expect(await s.mods.set('red', true, s.ask)).toContain('It changes some of the same things as Blue words: 1 text. Where they differ, Red words wins.');
+    const rows = () => s.mods.list().map((m) => [m.id, m.order]);
+    expect(rows()).toEqual([
+      ['blue', { at: 1, of: 2, up: false, down: true }],
+      ['red', { at: 2, of: 2, up: true, down: false }],
+    ]);
+    const said = () => s.session().game.registries.texts.get(text)!.text;
+    expect(said()).toBe('Red');
+    expect(await s.mods.move('blue', false, s.ask)).toMatch(/^Blue words now loads 2 of 2\. .* Where they differ, Blue words wins\.$/);
+    expect([s.on(), said(), s.mods.list().map((m) => m.id)]).toEqual([['red', 'blue'], 'Blue', ['red', 'blue']]);
+    // At the title: the list alone, and the page opens again.
+    s.t.atTitle = true;
+    await s.mods.move('blue', true, s.ask);
+    expect([s.on(), s.t.opened, said()]).toEqual([['blue', 'red'], 1, 'Blue']);
+  });
+
+  it('a mod that asks to load after another stays there', async () => {
+    const s = await setup();
+    await s.install(zip('late', 'Late', { loadAfter: ['early'] }));
+    await s.install(zip('early', 'Early'));
+    await s.mods.set('late', true, s.ask);
+    await s.mods.set('early', true, s.ask);
+    expect(s.mods.list().map((m) => [m.id, m.order!.up, m.order!.down])).toEqual([['early', false, false], ['late', false, false]]);
+  });
+
+  it('two that cannot be on together are named', async () => {
+    const zone = FIXTURE.registries.zones!.find((z) => (z as { events?: { objects?: unknown[] } }).events?.objects?.length)!;
+    const object = (zone as unknown as { events: { objects: Record<string, unknown>[] } }).events.objects[0]!;
+    const guest = [{ registry: 'zones', id: zone.id, operations: [{ op: 'add', path: '/events/objects/-', value: { ...object, localId: 150 } }] }];
+    const s = await setup();
+    await s.install(zip('a', 'Guest one', { patches: guest }));
+    await s.install(zip('b', 'Guest two', { patches: guest }));
+    await s.mods.set('a', true, s.ask);
+    await expect(s.mods.set('b', true, s.ask)).rejects.toThrow('Guest two stays off. Guest one and Guest two cannot be on together: both add someone with the same number to one map');
+    expect(s.on()).toEqual(['a']);
+  });
+});

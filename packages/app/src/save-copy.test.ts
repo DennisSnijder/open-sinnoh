@@ -82,7 +82,7 @@ describe('before a save loses what mods kept in it', () => {
     const said: string[] = [];
     const keep = vi.fn(async () => o.room ?? true);
     const answers = [...(o.answers ?? [])];
-    const yes = await agreeToLoss({ change: o.change, json: '{}', packs: [], copy: o.copy === null ? null : { keep }, names: NAMES, ask: async (title) => (said.push(title), answers.shift()!), ...(o.asked ? { asked: o.asked } : {}) });
+    const yes = await agreeToLoss({ change: o.change, json: text(save(1, [])), packs: [], copy: o.copy === null ? null : { keep }, names: NAMES, ask: async (title) => (said.push(title), answers.shift()!), ...(o.asked ? { asked: o.asked } : {}) });
     return { yes, said, kept: keep.mock.calls.length };
   };
 

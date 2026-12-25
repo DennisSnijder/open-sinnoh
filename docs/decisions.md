@@ -310,6 +310,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Nothing of a mod leaves a save before the player said yes.** `savePackChange` counts what a pack set has no place for
   (flags, vars, names, objects' places, Pokétch apps, interviews) and whose it is; CONTINUE, MYSTERY GIFT, an imported
   file and a mod change that costs another mod something ask first, on No. Turning one mod off is its own question.
+- **A save names its mods** (0.88.0, an optional field, no schema bump: a bump would lock every save out of an older build,
+  the field only those with a mod). A refusal says the mod's name, the Pokémon by name and box, and for HeartGold's
+  content which ROM to add.
 - **One copy of the save from before the mods changed** (app `save-copy.ts`, slot `before-mods`, scoped as the others):
   made at that yes, and by any write that puts another mod set over the same adventure. It stays while a mod that only
   the copy has comes back, and until the next change otherwise. Options › DATA puts it back (the two change places) with
@@ -1451,8 +1454,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   refusal says why in the player's words. Installing runs nothing: mods are data and IR (TypeScript is compiled before
   packaging), code files are left out, the rest is stored as data. Installed mods live in their own database
   (`lantern-nds-mods`, a new name; the imports database is untouched) and replace a bundled mod's id only by refusal
-  (a bundled mod is turned on instead); a dev-served mod wins over an installed one. Updating an installed mod that
-  is on is refused (turn it off first); removing one that is on turns it off first by the save rules.
+  (a bundled mod is turned on instead); a dev-served mod wins over an installed one. Removing one that is
+  on turns it off first by the save rules; one that is off asks again when a save was made with it, and so does a new
+  major over it: this browser has the only copy.
+- **A new version of a mod that is on goes in its place** (data-actions.ts `update`): the save is checked against it
+  first, and what it would lose is part of the question. Then the files are swapped and a game is opened with them;
+  whatever fails puts the old files back, read whole before the swap, and the old game goes on. Turning it off first was
+  no way: a save that uses a mod keeps it on, so the fixed version could never go in.
+- **The player sees and sets the order of mods** (Options › DATA: those that are on first, in load order, MOVE UP and MOVE
+  DOWN in their sheet). The later one wins, as in the loader. What two mods both change is counted by record (core
+  `bothChange`), without looking whether their changes meet, and said in the sheet and when one is turned on or moved.
+  `loadAfter` comes before the player's order. The order is not in the save.
 - **A mod's files are served from where the mod came from:** the build for bundled mods (PNG, glTF and buffers built
   as files, fetched by URL), the mods database for installed ones, the dev server otherwise. An AssetRef names its
   pack, so a mod's `<id>:<path>` refs point into its own folder; it may still name the base's assets.

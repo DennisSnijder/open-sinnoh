@@ -7,6 +7,9 @@ import type { Zoom } from '../zoom.ts';
 import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.ts';
 import { allSettings, grouped, pages, SECTIONS, SETTINGS, stepSetting, type DataActions, type ModRow, type SettingsEnv } from './settings.ts';
 
+/** What `savedWith` answers. */
+let saved: 'save' | 'earlier' | null = null;
+
 /** An env over a fake OPTIONS view (rows in the app's order) and in-memory app settings; taps and data calls are recorded. */
 function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean; demo?: boolean } = {}) {
   const { app: withApp = true, where = 'game', rom = true, demo = false } = opts;
@@ -50,6 +53,8 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
       atTitle: true,
       set: async (id, on) => (calls.push(`mod ${id} ${on}`), 'ok'),
       install: async (from) => (calls.push(`install ${from}`), 'Installed.'),
+      move: async (id, up) => (calls.push(`move ${id} ${up ? 'up' : 'down'}`), 'Moved.'),
+      savedWith: async () => saved,
       folders: true,
       remove: async (id) => (calls.push(`remove ${id}`), 'Removed.'),
     },
@@ -352,6 +357,37 @@ describe('the data actions', () => {
     answers.push(null);
     expect(await folk.run!(env)).toBe('');
     expect(calls.splice(0)).toEqual(['choose Lantern folk: TURN ON, REMOVE (danger)']);
+  });
+
+  it('with two mods on, their rows say the order and their sheets move them, also a bundled one; the sheet says what both change', async () => {
+    const { env, calls, answers } = fakeEnv();
+    const [demo, folk] = env.data.mods.list() as [ModRow, ModRow];
+    Object.assign(demo, { on: true, order: { at: 1, of: 2, up: false, down: true }, also: ['It changes some of the same things as Lantern folk: 1 map.'] });
+    Object.assign(folk, { on: true, order: { at: 2, of: 2, up: true, down: false }, also: [] });
+    let text = '';
+    const { choose } = env;
+    env.choose = (title, t, ...rest) => ((text = t), choose(title, t, ...rest));
+    const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
+    expect([row('mod/demo').values(env), row('mod/folk').values(env)]).toEqual([['ON, 1 OF 2'], ['ON, 2 OF 2']]);
+    answers.push(1);
+    await row('mod/demo').run!(env);
+    expect(text).toMatch(/ It loads 1 of 2: where mods change the same thing, the lower one in the list wins\. It changes some of the same things as Lantern folk: 1 map\.$/);
+    answers.push(1);
+    await row('mod/folk').run!(env);
+    expect(calls).toEqual(['choose Demo: TURN OFF, MOVE DOWN', expect.stringMatching(/^ask: Move this mod\? The game restarts/), 'move demo down', 'choose Lantern folk: TURN OFF, MOVE UP, REMOVE (danger)', expect.stringMatching(/^ask: Move/), 'move folk up']);
+    demo.order!.down = false;
+    await row('mod/demo').run!(env);
+    expect(text).toContain('Its place is set by the mods themselves.');
+  });
+
+  it('removing a mod that is off says when a save was made with it', async () => {
+    const { env, calls, answers } = fakeEnv();
+    for (saved of ['save', 'earlier'] as const) {
+      answers.push(1, false);
+      expect(await byId('mod/folk').run!(env)).toBe('');
+    }
+    saved = null;
+    expect(calls.filter((c) => c.startsWith('ask'))).toEqual([expect.stringMatching(/^ask \(danger\): Your save was made with Lantern folk\. Remove it anyway\?/), expect.stringMatching(/^ask \(danger\): Your earlier save was made/)]);
   });
 
   it('at the title a mod is turned on, off or removed for the next start, and the question says the save stays; dev packs keep theirs', async () => {

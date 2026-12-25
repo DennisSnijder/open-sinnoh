@@ -188,13 +188,18 @@ export const EN = {
 
   saveErrors: {
     otherPacks: 'This save was made with a different set of packs.',
-    needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not loaded: turn that mod on, or import the ROM it was made with.`,
+    needs: (list: string, many: boolean) => `It needs ${list}, which ${many ? 'are' : 'is'} not on: turn ${many ? 'them' : 'it'} on under Options › DATA, or install ${many ? 'them' : 'it'} there first.`,
+    /** The packs of the player's HeartGold ROM are among them. */
+    needsRom: (list: string) => `It needs ${list}: add your HeartGold ROM under Options › DATA.`,
     otherVersion: (ids: string, list: string) => `It was made with another version of ${ids} (the save has ${list}).`,
     without: (list: string, many: boolean) => `It was made without ${list}: turn ${many ? 'those mods' : 'that mod'} off, then import it again.`,
     inUse: (list: string, where: string) => `It still uses ${list} (${where}): turn it on, or leave its places and part with its Pokémon and items first.`,
+    inUseRom: (list: string, where: string) => `It still uses ${list} (${where}): add your HeartGold ROM under Options › DATA to go on.`,
     /** Where a save uses a mod (save-errors.ts `whereUsed`). */
     usePlace: 'where you are',
     usePokemon: 'a Pokémon from it',
+    /** A Pokémon of it by its name (null: it has none here) and place (the PC box by its name). */
+    pokemonIn: (name: string | null, at: string) => `${name ?? 'a Pokémon'} ${at === 'party' ? 'in your party' : at === 'daycare' ? 'at the Day Care' : `in the PC box ${at}`}`,
     useItem: 'one of its items',
     damaged: (detail: string) => `This save file is damaged or incomplete (${detail}). Your current save was not changed.`,
   },
@@ -547,6 +552,14 @@ export const EN = {
       `${version}${author ? ` by ${author}` : ''}, ${{ bundled: 'comes with OpenSinnoh', installed: 'installed', dev: 'from the dev server' }[source]}.${description ? ` ${description}` : ''}`,
     turnOn: 'TURN ON',
     turnOff: 'TURN OFF',
+    /** The value of a mod's row while several are on: its place in load order. */
+    onAt: (at: number, of: number) => `ON, ${at} OF ${of}`,
+    moveUp: 'MOVE UP',
+    moveDown: 'MOVE DOWN',
+    modOrder: (at: number, of: number, free: boolean) => `It loads ${at} of ${of}: where mods change the same thing, the lower one in the list wins.${free ? '' : ' Its place is set by the mods themselves.'}`,
+    modConfirmMove: 'Move this mod? The game restarts from your last save with the mods in the new order: progress since then is lost.',
+    modConfirmMoveTitle: 'Move this mod? OpenSinnoh opens again with the mods in the new order. Your save is not changed.',
+    removeModConfirmSaved: (name: string, earlier: boolean) => `${earlier ? 'Your earlier save' : 'Your save'} was made with ${name}. Remove it anyway? What you did in it cannot be played without the mod, and OpenSinnoh keeps no other copy of it.`,
     removeModConfirm: (name: string, on: boolean) => `Remove ${name} from this browser?${on ? ' It is turned off first: the game restarts from your last save without it, and progress since then is lost.' : ''}`,
     removeModConfirmTitle: (name: string) => `Remove ${name} from this browser? It is on: OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.`,
     /** A mod row whose add-on is missing or at another version (`need`: core `AddonNeed`, the first it lacks). */
@@ -596,6 +609,34 @@ export const EN = {
     /** Remembered mods whose add-on is gone (game-view.ts): the game opened without them. */
     leftOffAddon: (names: string, addon: string) => `The game opened without ${names}: it needs ${addon}. Add it again under Options › DATA › HeartGold ROM, and turn the mod on there if it is still off.`,
     updated: (name: string, from: string, to: string) => `Updated ${name} from ${from} to ${to}.`,
+    /** A new version of a mod that is on. */
+    updateAsk: (name: string, from: string, to: string) => `Update ${name} from ${from} to ${to}?`,
+    updateText: 'The game restarts from your last save with the new version: progress since then is lost.',
+    updateKept: (name: string, version: string, why: string) => `${name} stays at ${version}. ${why}`,
+    updateMajor: (saved: string, version: string) => `Your save was made with version ${saved} and cannot go on with ${version}.`,
+    updateInUse: (where: string) => `Your save still uses something the new version does not have (${where}).`,
+    /** Over a mod that is off and in the player's save, at another major version. */
+    newMajor: (name: string, saved: string) => `Your save was made with ${name} ${saved}. Install this version anyway?`,
+    newMajorText: (version: string) => `The save cannot go on with ${version}: it needs the version it was made with, which this one replaces.`,
+    moved: (name: string, at: number, of: number) => `${name} now loads ${at} of ${of}.`,
+    moveKept: (name: string, why: string) => `${name} stays where it is. ${why}`,
+    /** Two mods that do not load together. */
+    clash: (names: string) => `${names} cannot be on together: both add someone with the same number to one map, which their makers can change`,
+    /** What two mods both change (`things`: `kinds`), and which of them wins. */
+    alsoChanged: (other: string, things: string, wins: string) => `It changes some of the same things as ${other}: ${things}. Where they differ, ${wins} wins.`,
+    kinds: {
+      maps: (n: number) => `${n} ${n === 1 ? 'map' : 'maps'}`,
+      events: (n: number) => `${n} ${n === 1 ? 'event' : 'events'}`,
+      texts: (n: number) => `${n} ${n === 1 ? 'text' : 'texts'}`,
+      pokemon: (n: number) => `${n} Pokémon`,
+      trainers: (n: number) => `${n} ${n === 1 ? 'Trainer' : 'Trainers'}`,
+      moves: (n: number) => `${n} ${n === 1 ? 'move' : 'moves'}`,
+      items: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
+      shops: (n: number) => `${n} ${n === 1 ? 'shop' : 'shops'}`,
+      pictures: (n: number) => `${n} ${n === 1 ? 'picture' : 'pictures'}`,
+      sounds: (n: number) => `${n} ${n === 1 ? 'sound' : 'sounds'}`,
+      other: (n: number) => `${n} other ${n === 1 ? 'thing' : 'things'}`,
+    },
     /** A dev server serves a mod with the installed one's id: its copy is the one listed and played while it runs. */
     devServed: (name: string) => `While the dev server serves ${name}, its copy is the one listed here and played.`,
     removed: (name: string) => `Removed ${name}.`,
@@ -604,7 +645,7 @@ export const EN = {
     /** A mod's Pokétch app could not run here (the browser stopped a call, or the sandbox did not load): off until a reload. */
     appStopped: (app: string, why: string) => `The Pokétch app ${app} could not run and is off until OpenSinnoh is opened again. ${why}`,
     /** Remembered mods that do not load (game-view.ts): the game opened without them. */
-    leftOff: (names: string, many: boolean, why: string, rest: string) => `The game opened without ${names}: ${many ? 'they do' : 'it does'} not load (${why}). ${rest ? `Still on: ${rest}. ` : ''}Turn ${many ? 'them' : 'it'} on again in Options › DATA once that is fixed.`,
+    leftOff: (names: string, many: boolean, why: string, rest: string) => `The game opened without ${names}: ${many ? 'they do' : 'it does'} not load (${why}). Turn ${many ? 'them' : 'it'} on again in Options › DATA once that is fixed.${rest ? ` Still on: ${rest}.` : ''}`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',
@@ -619,7 +660,6 @@ export const EN = {
     otherBase: (name: string, base: string, have: string) => `${name} is made for ${base}, and this game is ${have}.`,
     engine: (name: string, range: string, have: string) => `${name} needs OpenSinnoh's mod version ${range}, and this OpenSinnoh has ${have}. Look for a version of the mod made for it.`,
     bundled: (name: string) => `${name} comes with OpenSinnoh: turn it on below instead.`,
-    isOn: (name: string) => `${name} is on. Turn it off first, then install the new version.`,
     namespace: (name: string, detail: string) => `${name} adds things outside its own name, where they could clash with the game or other mods: ${detail}.`,
     needsPack: (name: string, packs: string) => `${name} needs ${packs}, which this game does not have. A mod builds only on its game and its add-ons, never on another mod.`,
     brokenRefs: (name: string, detail: string) => `${name} names something this game does not have: ${detail}.`,

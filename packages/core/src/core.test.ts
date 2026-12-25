@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { satisfies } from './versions.ts';
 import { parseIR, printIR } from './ir.ts';
 import { jsonEqual, parseReplay, parseStateArg, parseStatePath, readStatePath, resolveStateArg, UNTIL_MAX } from './replay.ts';
-import { loadPacks, PackError, unmetAddons, validateManifest, type PackData } from './packs.ts';
+import { bothChange, loadPacks, PackError, unmetAddons, validateManifest, type PackData } from './packs.ts';
 import type { Id } from './ids.ts';
 
 describe('versions', () => {
@@ -369,6 +369,18 @@ describe('packs', () => {
     );
   });
 
+  it('counts what two mods both replace, patch or override, whoever has it', () => {
+    const mod = (id: string, data: Partial<PackData>) => {
+      const p = pack(id, data, { base: '*' });
+      return { ...p, manifest: { ...p.manifest, base: 'base' } };
+    };
+    const patch = { registry: 'species', id: 'base:MOSS' as Id, operations: [{ op: 'replace' as const, path: '/hp', value: 1 }] };
+    const a = mod('a', { patches: [patch, patch], registries: { species: [{ id: 'a:EMBER' }] }, scripts: { labels: { 'base:Sign': [], 'a:Own': [] } } });
+    const b = mod('b', { registries: { species: [{ id: 'base:MOSS' }, { id: 'b:EMBER' }] }, scripts: { labels: { 'base:Sign': [] } } });
+    expect(bothChange(a, b)).toEqual({ species: 1, scripts: 1 });
+    expect(bothChange(a, mod('c', { registries: { species: [{ id: 'c:EMBER' }] } }))).toEqual({});
+  });
+
   it('a mod may depend on an add-on (0.56.0): loaded with it, refused without it or at another version', () => {
     const addon = (version: string) => {
       const p = pack('art', { registries: { sprites: [{ id: 'art:SPRITE_FERN' }] } }, { base: '*' });
@@ -381,9 +393,9 @@ describe('packs', () => {
     const needsArt = onBase({ base: '*', art: '^1.0.0' });
     const loaded = loadPacks([base, addon('1.2.0'), needsArt], '0.1.0', noValidate);
     expect(loaded.order).toEqual([
-      { id: 'base', version: '0.1.0' },
-      { id: 'art', version: '1.2.0', cosmetic: true, addon: true },
-      { id: 'mod', version: '0.1.0', base: 'base' },
+      { id: 'base', version: '0.1.0', name: 'base' },
+      { id: 'art', version: '1.2.0', name: 'art', cosmetic: true, addon: true },
+      { id: 'mod', version: '0.1.0', name: 'mod', base: 'base' },
     ]);
     expect(() => loadPacks([base, needsArt], '0.1.0', noValidate)).toThrow('mod requires missing pack art');
     expect(() => loadPacks([base, addon('2.0.0'), needsArt], '0.1.0', noValidate)).toThrow('mod requires art ^1.0.0, have 2.0.0');

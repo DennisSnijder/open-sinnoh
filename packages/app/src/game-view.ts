@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CLOCK, PackError, type Button, type ClockTime } from '@opensinnoh/core';
 import { baseBadgeCount, baseNs, DEFAULT_DEVICE_OPTIONS, PANEL_HEIGHT, PANEL_WIDTH, type GameState, type InputFrame, type SaveEnvelope } from '@opensinnoh/contracts';
-import { checkSave, IndexedDbSaveStore, loadGamePacks, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type TextSpeedOption } from '@opensinnoh/game';
+import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveError, saveFromJson, saveToJson, TEXT_FRAME_DELAY, type Game, type NewGameOptions, type PackChange, type TextSpeedOption } from '@opensinnoh/game';
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
@@ -23,7 +23,8 @@ import { CONTROL_SIZES, fullscreenSupported, hapticsSupported, readPhone, Screen
 import { applyUpdate, canInstall, promptInstall, updateWaiting } from './platform.ts';
 import { updateRoms } from './update-roms.ts';
 import { isChunkError } from './chunk.ts';
-import { saveWriteMessage } from './save-errors.ts';
+import { packProblem } from './mod-words.ts';
+import { saveImportMessage, saveWriteMessage } from './save-errors.ts';
 import { agreeToLoss, COPY_SLOT, createSaveCopy } from './save-copy.ts';
 import { askOver, askRetry } from './save-retry.ts';
 import { setKnownMods } from './mods-on.ts';
@@ -140,7 +141,7 @@ export async function modsThatLoad(source: Pick<PackSource, 'load' | 'mods'>, mo
       kept.push(id);
     } catch (e) {
       if (!(e instanceof PackError)) throw e;
-      left.push({ name: names.get(id)!, why: e.message });
+      left.push({ name: names.get(id)!, why: packProblem(e, names) });
     }
   }
   const list = (of: string[]) => S.mods.list(of);
@@ -200,9 +201,17 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     setTag('mods', mods.length ? 'yes' : 'no');
     setTag('mods.bundled', all.filter((m) => m.source === 'bundled' && mods.includes(m.id)).map((m) => m.id).join(',') || 'none');
   };
-  /** Whether the title goes on with the save `json`, asked when what mods kept in it would be left out. */
-  const agreed = (json: string) =>
-    agreeToLoss({ change: fits(saveFromJson(json)).change, json, packs: session.game.loadOrder.map((p) => `${p.id}@${p.version}`), copy, names: modNames, ask: askOver });
+  /** Whether the title goes on with the save `json`, asked when what mods kept in it would be left out; throws the player's line when these mods cannot take it. */
+  const agreed = (json: string) => {
+    let change: PackChange;
+    try {
+      ({ change } = fits(saveFromJson(json)));
+    } catch (e) {
+      if (e instanceof PackMismatchError) throw new Error(saveImportMessage(e, modNames), { cause: e });
+      throw e;
+    }
+    return agreeToLoss({ change, json, packs: session.game.loadOrder.map((p) => `${p.id}@${p.version}`), copy, names: modNames, ask: askOver });
+  };
   /** A point that was not written: a full device is the browser's; one that would not load is ours. */
   const notKept = (e: Error) => {
     console.error(`suspend: not kept (${e.message})`);
@@ -987,6 +996,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     openAgain,
     imported: opts.imported,
     demo: opts.demo,
+    stored: async () => [await saves.get(saveSlot), titleActive ? await saves.get(suspendSlot) : undefined].filter((json) => json !== undefined),
     session: () => session,
     mods: () => mods,
     atTitle: () => titleActive,

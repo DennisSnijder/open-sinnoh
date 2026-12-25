@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { strToU8 } from 'fflate';
+import { strToU8, zipSync } from 'fflate';
 import { readPackFolder, type PackData } from '@opensinnoh/core';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
 import { CountingStubLog, createGame } from '@opensinnoh/game';
@@ -27,12 +27,17 @@ const DEMO = readPackFolder(read, 'the demo');
 const demo = DEMO.registries as Record<string, { id: string }[]>;
 
 /** A mod for the demo from its files. */
-function mod(id: string, name: string, files: Record<string, unknown> = {}, version = '1.0.0'): PackData {
+/** A mod's files as text, by path. */
+function texts(id: string, name: string, files: Record<string, unknown> = {}, version = '1.0.0'): Record<string, string> {
   const manifest = { id, name, version, engine: '^1.0.0', base: 'demo', dependencies: { demo: '^0.1.0' }, loadAfter: ['demo'] };
-  const texts: Record<string, string> = { 'pack.json': JSON.stringify(manifest) };
-  for (const [path, v] of Object.entries(files)) texts[path] = typeof v === 'string' ? v : JSON.stringify(v);
-  return readPackFolder((p) => texts[p], id);
+  const out: Record<string, string> = { 'pack.json': JSON.stringify(manifest) };
+  for (const [path, v] of Object.entries(files)) out[path] = typeof v === 'string' ? v : JSON.stringify(v);
+  return out;
 }
+const mod = (id: string, name: string, files?: Record<string, unknown>, version?: string): PackData => {
+  const all = texts(id, name, files, version);
+  return readPackFolder((p) => all[p], id);
+};
 /** A mod whose one flag is saved. */
 const flagMod = (id: string, name: string, version?: string) => mod(id, name, { 'data.json': { flags: [{ id: `${id}:FLAG_LIT`, initial: false, scope: 'saved' }] } }, version);
 
@@ -130,6 +135,8 @@ async function run(page: Page, setting: string, action?: string): Promise<void> 
 async function reloads(page: Page, act: () => Promise<void>): Promise<void> {
   await Promise.all([page.waitForEvent('load'), act()]);
 }
+/** The dialog that just opened has come in. */
+const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
 async function shot(page: Page, name: string): Promise<void> {
   await expect(page.locator('#splash')).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/${name}-${test.info().project.name}.png` });
@@ -149,7 +156,7 @@ test('a broken mod beside a good one: the good one stays on, CONTINUE asks, SAVE
   broken.manifest.engine = '^0.1.0';
   await open(page, { save, mods: [good, broken], on: ['good-quest', 'old-quest'] });
   await menu(page);
-  await expect(page.locator('.tm-status')).toHaveText('The game opened without Old quest: it does not load (old-quest needs engine ^0.1.0, have 1.0.0). Still on: Good quest. Turn it on again in Options › DATA once that is fixed.');
+  await expect(page.locator('.tm-status')).toHaveText('The game opened without Old quest: it does not load (old-quest needs engine ^0.1.0, have 1.0.0). Turn it on again in Options › DATA once that is fixed. Still on: Good quest.');
   expect(await on(page)).toEqual(['good-quest']);
   await shot(page, 'title-notice');
 
@@ -194,7 +201,7 @@ test('a broken mod beside a good one: the good one stays on, CONTINUE asks, SAVE
   // The earlier save: back with everything, and the newer one is the copy now.
   await titleData(page);
   const row = options(page).locator('[data-setting="earlierSave"]');
-  await expect(row).toContainText('EARLIER SAVE');
+  await expect(row).toContainText('Earlier save');
   await expect(row.locator('.desc')).toContainText('Made with Good quest and Old quest.');
   await row.locator('.options-label').click();
   await shot(page, 'earlier-save');
@@ -289,6 +296,7 @@ for (const [what, bad, files] of [
     }
     await expect(without).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('body')).toContainText('Bad mod');
+    if (what !== 'a picture of the field') await expect(page.locator('#dpad')).toBeHidden();
     await shot(page, `broken-${bad.manifest.id}`);
     await without.click();
     await page.waitForFunction(() => window.openSinnohTitle?.phase === 'title', undefined, { timeout: 30_000 });
@@ -298,3 +306,83 @@ for (const [what, bad, files] of [
     await press(page, 'Enter');
     await inField(page);
   });
+
+test('two mods that change the same text: their rows say the order, the sheet what both change, and MOVE UP changes who wins; a new version goes in place, asked when it drops something', async ({ page }) => {
+  const line = demo.texts![0]!.id;
+  const words = (id: string, to: string) => ({ 'data.json': { flags: [{ id: `${id}:FLAG_LIT`, initial: false, scope: 'saved' }] }, 'patches.json': [{ registry: 'texts', id: line, operations: [{ op: 'replace', path: '/text', value: to }] }] });
+  const blue = mod('blue-words', 'Blue words', words('blue-words', 'Blue'));
+  const red = mod('red-words', 'Red words', words('red-words', 'Red'));
+  const said = () => page.evaluate((id) => window.openSinnohApp!.game.registries.texts.get(id as never)!.text, line);
+  const install = async (files: Record<string, string>) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), options(page).locator('[data-setting="installMod"] .options-value').click()]);
+    await chooser.setFiles({ name: 'mod.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, strToU8(text)])))) });
+  };
+  const notice = (text: string) => expect(page.locator('.ui-notice').filter({ hasText: text })).toBeVisible({ timeout: 30_000 });
+
+  await open(page, { save: withMods(SAVE, [blue, red], ['blue-words:FLAG_LIT', 'red-words:FLAG_LIT']), mods: [blue, red], on: ['blue-words', 'red-words'] });
+  await menu(page);
+  await press(page, 'Enter');
+  await inField(page);
+  expect(await said()).toBe('Red');
+  await openOptionsData(page);
+  const row = options(page).locator('[data-setting="mod/blue-words"]');
+  await expect(row).toContainText('ON, 1 OF 2');
+  await row.scrollIntoViewIfNeeded();
+  await shot(page, 'mods-order');
+  await row.locator('.options-value').click();
+  await sheetIn(page);
+  await expect(options(page).locator('.options-sheet-text')).toContainText('It changes some of the same things as Red words: 1 text. Where they differ, Red words wins.');
+  await expect(options(page).locator('.options-sheet-action')).toHaveText(['TURN OFF', 'MOVE DOWN', 'REMOVE']);
+  await shot(page, 'mod-order-sheet');
+  await options(page).locator('.options-sheet-action', { hasText: 'MOVE DOWN' }).click();
+  await options(page).locator('[data-tap="settings:answer:yes"]').click();
+  await notice('Blue words now loads 2 of 2. Back at your last save.');
+  await inField(page);
+  expect([await said(), await on(page), (await flags(page)).length]).toEqual(['Blue', ['red-words', 'blue-words'], 2]);
+
+  // A new version of one that is on: no turning it off first.
+  await openOptionsData(page);
+  await install(texts('blue-words', 'Blue words', words('blue-words', 'Bluer'), '1.1.0'));
+  await expect(options(page).locator('.options-question')).toContainText('Update Blue words from 1.0.0 to 1.1.0? The game restarts from your last save');
+  await settled(page);
+  await shot(page, 'mod-update');
+  await options(page).locator('[data-tap="settings:answer:yes"]').click();
+  await notice('Updated Blue words from 1.0.0 to 1.1.0.');
+  await inField(page);
+  expect([await said(), (await flags(page)).length]).toEqual(['Bluer', 2]);
+
+  // One that no longer has the flag: No leaves the version that has it.
+  const less = texts('blue-words', 'Blue words', { 'patches.json': words('', 'Bluest')['patches.json'] }, '1.2.0');
+  await openOptionsData(page);
+  await install(less);
+  await expect(options(page).locator('.options-question')).toContainText('Your save holds 1 thing you did there');
+  await options(page).locator('[data-tap="settings:answer:no"]').click();
+  await expect(options(page).locator('.options-question')).toHaveCount(0);
+  expect([await said(), (await flags(page)).length]).toEqual(['Bluer', 2]);
+  // Another major is refused, with the version the save needs.
+  await install(texts('blue-words', 'Blue words', words('blue-words', 'New'), '2.0.0'));
+  await expect(options(page)).toContainText('Blue words stays at 1.1.0. Your save was made with version 1.0.0 and cannot go on with 2.0.0.');
+  expect(await said()).toBe('Bluer');
+});
+
+test('removing a mod that is off says when the save was made with it, and CONTINUE names it as the save does', async ({ page }) => {
+  const quest = mod('good-quest', 'Good quest', { 'data.json': { flags: [{ id: 'good-quest:FLAG_LIT', initial: false, scope: 'saved' }] } }, '2.0.0');
+  const save = withMods(SAVE, [flagMod('good-quest', 'Good quest')], ['good-quest:FLAG_LIT']);
+  save.state.packs[1]!.name = 'Good quest';
+  await open(page, { save, mods: [quest], on: [] });
+  await menu(page);
+  await titleData(page);
+  await options(page).locator('[data-setting="mod/good-quest"] .options-value').click();
+  await sheetIn(page);
+  await options(page).locator('.options-sheet-action', { hasText: 'REMOVE' }).click();
+  await expect(options(page).locator('.options-question')).toContainText('Your save was made with Good quest. Remove it anyway?');
+  await settled(page);
+  await shot(page, 'mod-remove-saved');
+  await options(page).locator('[data-tap="settings:answer:no"]').click();
+  // The version that is there is another major: CONTINUE says which one the save needs.
+  await reloads(page, () => run(page, 'mod/good-quest', 'TURN ON'));
+  await menu(page);
+  await press(page, 'Enter');
+  await expect(page.locator('.tm-status')).toHaveText('This save was made with a different set of packs. It was made with another version of Good quest (the save has Good quest 1.0.0).');
+  expect(await slot(page, 'main:demo')).toEqual(save);
+});
