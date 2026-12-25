@@ -1,6 +1,6 @@
 /** Pack boundary: core loadPacks + strict record validation, then typed registries and labels. */
-import { loadPacks, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
-import { checkNumbers, REGISTRIES, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
+import { loadPacks, nsOf, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
+import { checkNumbers, REGISTRIES, SCRIPT_GAMES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 
 export const ENGINE_VERSION = '1.0.0';
@@ -16,9 +16,23 @@ const known = (name: string) => (REGISTRIES as readonly string[]).includes(name)
 /** What a cosmetic pack may touch: art only, nothing game state or rules read. */
 const COSMETIC_REGISTRIES: readonly RegistryName[] = ['sprites', 'followers', 'followerTalk'];
 
-/** The packs a save records and must match: cosmetic packs come and go without touching progress. */
-export function savedPacks(loaded: LoadedPacks): { id: string; version: string }[] {
-  return loaded.order.filter((p) => !p.cosmetic).map(({ id, version }) => ({ id, version }));
+/** Two mods that cannot be on together: each puts an object with the same local id into one zone. */
+export class ModClashError extends PackError {
+  constructor(
+    message: string,
+    /** The two mods' ids. */
+    readonly mods: readonly string[],
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * The packs a save records and must match: cosmetic packs come and go without touching progress. A mod's name goes along,
+ * so a game without it can still say which mod the save wants.
+ */
+export function savedPacks(order: readonly LoadedPacks['order'][number][]): GameState['packs'] {
+  return order.filter((p) => !p.cosmetic).map(({ id, version, name, base }) => ({ id, version, ...(base === undefined ? {} : { name }) }));
 }
 
 /** The last result per base pack. */
@@ -54,11 +68,55 @@ function checkGamePacks(packs: readonly PackData[]): GamePacks {
   } catch (e) {
     throw new PackError((e as Error).message);
   }
-  checkObjectIds(loaded.order.map((o) => packs.find((p) => p.manifest.id === o.id)!), registries);
+  for (const { id, like } of registries.abilities.values()) {
+    if (like !== undefined && registries.abilities.get(like)?.like !== undefined) throw new PackError(`abilities ${id}: like names ${like}, which has a like of its own: name that ability itself`);
+  }
+  const ordered = loaded.order.map((o) => packs.find((p) => p.manifest.id === o.id)!);
+  checkObjectIds(ordered, registries);
+  checkRecords(ordered, registries, labels);
   return { loaded, registries, labels };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The badges of the games whose packs are loaded: those a save can hold (contracts SCRIPT_GAMES). */
+const badgesOf = (packs: readonly string[]): Set<Id> => new Set(packs.flatMap((id) => SCRIPT_GAMES[id]?.badges ?? []));
+
+/**
+ * What would only show in play (0.94.0): an item whose script is missing or hidden behind a use of the game's, an arena's
+ * platforms, a badge no game has, a moment (0.95.0) with no such script or var. The message names the pack that last touched the record. A name in a pack that is not
+ * loaded (an add-on the player can still add) is the reference check's.
+ */
+function checkRecords(ordered: readonly PackData[], registries: Registries, labels: Labels): void {
+  const refuse = (registry: RegistryName, id: Id, why: string): never => {
+    const from = [...ordered].reverse().find((p) => p.registries[registry]?.some((r) => r.id === id) || p.patches.some((r) => r.registry === registry && r.id === id))!;
+    throw new PackError(`${from.manifest.id}: ${registry} ${id}: ${why}`);
+  };
+  const loaded = ordered.map((p) => p.manifest.id);
+  const missing = (records: ReadonlyMap<Id, unknown>, id: Id) => !records.has(id) && loaded.includes(nsOf(id));
+  for (const { id, useLabel, useConsumes, fieldUse } of registries.items.values()) {
+    if (useConsumes && !useLabel) refuse('items', id, 'useConsumes needs a useLabel: it takes the item when its script starts');
+    if (useLabel && fieldUse !== 0) refuse('items', id, `useLabel replaces the game's use of the item: fieldUse must be 0, not ${fieldUse}`);
+    if (useLabel && missing(labels, useLabel)) refuse('items', id, `useLabel: there is no script ${useLabel}`);
+  }
+  for (const { id, terrain } of registries.battleBackgrounds.values()) {
+    if (terrain && missing(registries.battleTerrains, terrain)) refuse('battleBackgrounds', id, `terrain: there are no battleTerrains ${terrain}`);
+  }
+  // A moment comes by itself, so a name it lacks is refused whatever pack it is of: nothing would show it before that.
+  for (const { id, on, label, when } of registries.moments.values()) {
+    if (!labels.has(label)) refuse('moments', id, `label: there is no script ${label}`);
+    if (on === 'step' && !when) refuse('moments', id, 'a step moment needs a when: without one its script runs at every step, and no wild Pokémon ever appears');
+    if (!when) continue;
+    const scope = registries.vars.get(when.var)?.scope;
+    if (!scope) refuse('moments', id, `when: there is no var ${when.var}`);
+    if (scope === 'temp') refuse('moments', id, `when: ${when.var} is a temp var, which only lives while a script runs`);
+  }
+  const badges = badgesOf(loaded);
+  for (const rules of registries.levelRules.values()) {
+    const bad = rules.badges.find((b) => !badges.has(b) && !SCRIPT_GAMES[nsOf(b)]?.badges.includes(b));
+    if (bad) refuse('levelRules', rules.id, `badges: there is no badge ${bad}; the badges are ${[...badges].join(', ')}`);
+  }
+}
 
 /**
  * A zone's objects have distinct local ids (scripts, hide flags and saved places name an object by it). Two packs that
@@ -84,7 +142,9 @@ function checkObjectIds(ordered: readonly PackData[], registries: Registries): v
       const from = ordered.filter((p) => adds(p, zone.id, localId));
       if (!from.some((p) => p.manifest.base !== undefined)) continue;
       const names = from.map((p) => p.manifest.id);
-      throw new PackError(`zones ${zone.id}: two objects have localId ${localId} (${names.length > 1 ? `from ${names.join(' and ')}` : `both from ${names[0]}`}): each object of a zone needs a localId of its own`);
+      const message = `zones ${zone.id}: two objects have localId ${localId} (${names.length > 1 ? `from ${names.join(' and ')}` : `both from ${names[0]}`}): each object of a zone needs a localId of its own`;
+      const mods = from.filter((p) => p.manifest.base !== undefined).map((p) => p.manifest.id);
+      throw mods.length > 1 ? new ModClashError(message, mods) : new PackError(message);
     }
   }
 }
@@ -178,6 +238,11 @@ export function checkReferences(game: GamePacks, assetExists?: (ref: Id) => bool
   }
   for (const label of game.labels.keys()) {
     if (!reached.has(label)) out.push({ severity: 'warning', location: `label ${label}`, message: 'unreachable: no record or reachable label refers to it' });
+  }
+  // A badge of a game that is not loaded (`checkRecords` refuses one no game has).
+  const badges = badgesOf(game.loaded.order.map((p) => p.id));
+  for (const rules of game.registries.levelRules.values()) {
+    for (const b of rules.badges) if (!badges.has(b)) out.push({ severity: 'error', location: `levelRules ${rules.id} badges`, message: `unknown badge ${b}` });
   }
   // A static encounter's form is one its species has: form 0, a form with its own data, or one its pictures have.
   for (const e of game.registries.staticEncounters.values()) {

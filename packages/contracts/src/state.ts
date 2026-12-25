@@ -251,7 +251,8 @@ export interface GameState {
   /** FieldOverworldState exit location (not the elevator special location). Absent until an entrance is recorded. */
   escapeLocation?: { zone: Id; x: number; z: number; facing: Facing };
   schemaVersion: 27;
-  packs: { id: string; version: string }[];
+  /** The packs it was made with. 0.88.0 `name`: a mod's, so a game without the mod can say which one the save wants. */
+  packs: { id: string; version: string; name?: string }[];
   /**
    * The player's and the base game's rival's names. 0.67.0 `extra`: a name another game's scripts give (`name_rival` in
    * Johto), keyed by its namespace (`hgss:rival`), so it never touches the base's.

@@ -5,7 +5,7 @@
  * warp (`restart`) and is lost on an app change, as on the DS (PoketchMemory is reset whenever the app changes).
  */
 import { POKETCH_COLORS, type PoketchBlit } from '@opensinnoh/contracts';
-import { bySharedSource, type Id } from '@opensinnoh/core';
+import { baseRecord, bySharedSource, type Id } from '@opensinnoh/core';
 import { Buttons, digit, digitsOf, insideLcd, layers, rect, SE, tile, type AppCtx, type PoketchApp, type Point } from './common.ts';
 
 // ---------------------------------------------------------------- calculator
@@ -672,13 +672,16 @@ export function colorChanger(ctx: AppCtx): PoketchApp {
 const TYPE_ORDER = ['NORMAL', 'FIRE', 'WATER', 'ELECTRIC', 'GRASS', 'ICE', 'FIGHTING', 'POISON', 'GROUND', 'FLYING', 'PSYCHIC', 'BUG', 'ROCK', 'GHOST', 'DRAGON', 'DARK', 'STEEL'];
 
 export function moveTester(ctx: AppCtx): PoketchApp {
+  const all = ctx.deps.registries.types;
   const types = TYPE_ORDER.map((n) => {
-    const t = ctx.deps.registries.types.get(`${ctx.ns}:TYPE_${n}` as Id);
+    const t = all.get(`${ctx.ns}:TYPE_${n}` as Id);
     if (!t) throw new Error(`Pokétch move tester: no type ${n}`);
     return t;
   });
+  // Mods' own types come after the game's.
+  for (const t of all.values()) if (!baseRecord(all, t.id)) types.push(t);
   const buttons = new Buttons([rect(16, 112, 40, 144), rect(104, 112, 128, 144), rect(96, 24, 120, 56), rect(184, 24, 208, 56), rect(96, 56, 120, 88), rect(184, 56, 208, 88)]);
-  // Indexes into TYPE_ORDER; the second type may be null (none).
+  // Indexes into `types`; the second type may be null (none).
   let attack = 0;
   let def1 = 0;
   let def2: number | null = null;
@@ -693,7 +696,7 @@ export function moveTester(ctx: AppCtx): PoketchApp {
     return 3 + step(m1) + (def2 !== null && def2 !== def1 ? step(m2) : 0);
   };
   const MESSAGES = ['MoveTester_Text_NotEffective', 'MoveTester_Text_NotVeryEffective', 'MoveTester_Text_NotVeryEffective2', 'MoveTester_Text_RegularlyEffective', 'MoveTester_Text_SuperEffective', 'MoveTester_Text_SuperEffective2'];
-  const N = TYPE_ORDER.length;
+  const N = types.length;
   return {
     step(tick) {
       const e = buttons.update(tick.touch);

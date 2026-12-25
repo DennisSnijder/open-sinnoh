@@ -19,8 +19,9 @@ export class StoryScenes {
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.9999,1.0);}',
+      // The second output: the field target's rear plane (composite.ts), without which the browser drops the draw.
       fragmentShader:
-        'uniform sampler2D map; uniform float tick, amplitude; varying vec2 v; void main(){vec2 uv=v;uv.y += sin(v.y*192.0/8.0+tick*.1)*amplitude/192.0;gl_FragColor=texture2D(map,uv);}',
+        'layout(location = 1) out highp vec4 field; uniform sampler2D map; uniform float tick, amplitude; varying vec2 v; void main(){field=vec4(1.0,0.0,0.0,0.0);vec2 uv=v;uv.y += sin(v.y*192.0/8.0+tick*.1)*amplitude/192.0;gl_FragColor=texture2D(map,uv);}',
       uniforms: { map: { value: null }, tick: { value: 0 }, amplitude: { value: 0 } },
       depthTest: false,
       depthWrite: false,

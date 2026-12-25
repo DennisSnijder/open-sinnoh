@@ -54,8 +54,12 @@ export const MOVEMENT_TYPE_VS_SEEKER_SPIN = 49;
 export const MOVEMENT_TYPE_FOLLOW_PARTNER_TRAINER = 50;
 /** DISGUISE_SNOW, _SAND, _ROCK, _GRASS (sub_0206A0BC): hidden under a cover, revealed by MOVEMENT_ACTION_REVEAL_TRAINER. */
 export const DISGUISE_TYPES = new Set([51, 52, 53, 54]);
+/** The covers by type (effects.ts `recordName`). */
+export const DISGUISE_COVERS: Readonly<Record<number, string>> = { 51: 'mound-snow', 52: 'mound-sand', 53: 'mound-rock', 54: 'mound-grass' };
 /** A disguised trainer's sprite sits 32 units down (MapObject_SetSpriteJumpOffset −32), under its cover. */
 export const DISGUISE_DEPTH = -32;
+/** Still under its cover: the reveal's first tick puts the sprite back at 0 (MovementAction_RevealTrainer_Step0). */
+export const disguised = (a: Pick<Actor, 'movementType' | 'lift'>): boolean => DISGUISE_TYPES.has(a.movementType) && a.lift === DISGUISE_DEPTH;
 /** VS_SEEKER_SPIN (sub_02064AF0): face, wait 24 frames, turn a quarter; the turn reverses each time it is back at its initial facing. */
 const VS_SEEKER_SPIN_TICKS = 24;
 const VS_SEEKER_SPIN: Record<'cw' | 'ccw', Facing[]> = { cw: [N, E, S, W], ccw: [N, W, S, E] };

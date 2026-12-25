@@ -160,6 +160,9 @@ export type BattleRequest = Omit<BattleSetup, 'background' | 'terrain' | 'time' 
 /** Decomp BATTLE_RESULT_*. */
 export type BattleOutcome = 'won' | 'lost' | 'draw' | 'fled' | 'enemy-fled' | 'caught';
 
+/** 0.95.0 (from the VM). Decomp BATTLE_RESULT_* (include/constants/battle.h): the outcome as a script reads it (`get_battle_result`, a `battle-end` moment). */
+export const BATTLE_RESULT_VALUES: Record<BattleOutcome, number> = { won: 1, lost: 2, draw: 3, caught: 4, fled: 5, 'enemy-fled': 6 };
+
 /** What the game applies when a battle ends. */
 export interface BattleResult {
   outcome: BattleOutcome;
@@ -432,15 +435,18 @@ export interface BattleView {
    * The opposing trainer's front sprite (0.14.0; a `trainerSprites` class): its DS px offset from its rest
    * position (192, 50 is the enemy battler's spot), shown while it slides in, before its send-out and after
    * the win. Null when not on screen or the packs have no sprite for the class.
+   *
+   * `introAt` (0.92.0), at the battle's start: the `tick` at which it stands in its place and its picture's intro
+   * animation starts. Absent when it comes back to speak: the picture rests. The timeline does not wait for it.
    */
-  enemyTrainer: { class: Id; dx: number } | null;
+  enemyTrainer: { class: Id; dx: number; introAt?: number } | null;
   /**
    * 0.27.6. Doubles intros (decomp: two trainer sprites for a trainer double, three for TAG, four for 2vs2): the
    * second enemy trainer (types 19 and 75), and the AI partner's back sprite beside the player's (types 74 and 75),
    * with its throw frame like `trainer`'s. Where they stand follows the topology: two enemy trainers and every
    * trainer of a 2vs2 at their battlers' spots, a lone trainer at its side's solo spot.
    */
-  enemyTrainer2?: { class: Id; dx: number } | null;
+  enemyTrainer2?: { class: Id; dx: number; introAt?: number } | null;
   partnerTrainer?: { class: Id; dx: number; throwTick: number | null } | null;
   /** 0.25.0: by battler id (two in singles, up to four); a slot nobody stands in is left out. */
   battlers: BattlerView[];

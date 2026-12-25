@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { LoadedFont, NineSliceArt, OverlayFrames, ScriptView } from '@opensinnoh/contracts';
-import { TextPrinter, toPrintOps, TEXT_SPEED, type PrinterInput } from './printer.ts';
+import { opText, TextPrinter, toPrintOps, TEXT_SPEED, withoutColumns, type PrinterInput } from './printer.ts';
 import { layoutMessage, overflow, measureWith } from './layout.ts';
 import { readNfgr, importFont } from './nfgr.ts';
 import { encodePng } from './png.ts';
@@ -342,6 +342,32 @@ describe('drawScriptOverlay', () => {
     // A script's own wait for a button shows none (its printer is done).
     expect(draw({ message: { text: '', waitingForInput: true } })).toEqual([]);
     expect(draw({ yesNo: { yes: 'H', no: 'i', cursor: 1 } }).at(-1)).toEqual(['font', 16, 0, 8, 16, 400, 240, 16, 32]);
+  });
+
+  it('{cursor_x} starts the next glyph at that column of the window, in messages and menus, and prints as any other code does', () => {
+    const wide = loadFont({ chars: 'ab$1', widths: [6, 6, 6, 6], cellWidth: 8, cellHeight: 16 }, { width: 32 } as never);
+    const page = toPrintOps('ab{cursor_x 40}$1').map(opText).join('');
+    expect(measureWith(wide)(page)).toBe(52);
+    expect(withoutColumns(page)).toBe('ab $1');
+    const printer = new TextPrinter(toPrintOps('ab{cursor_x 40}$1'), { speed: TEXT_SPEED.instant });
+    expect(printer.text()).toBe(page);
+    const steps = (markup: string) => {
+      const p = new TextPrinter(toPrintOps(markup));
+      let n = 0;
+      for (; !p.done; n++) p.subStep(idle);
+      return n;
+    };
+    expect(steps('ab{cursor_x 40}$1')).toBe(steps('ab{color 1}$1'));
+    const xs = (view: Partial<ScriptView>) => {
+      const at: number[] = [];
+      const ctx = fakeCtx([]);
+      ctx.drawImage = ((_: unknown, sx: number, _sy: number, _w: number, _h: number, dx: number) => sx < 32 && at.push(dx / 2)) as never;
+      drawScriptOverlay(ctx, { message: null, yesNo: null, menu: null, panel: { kind: 'idle', title: '' }, app: null, ...view }, wide, 2);
+      return at;
+    };
+    expect(xs({ message: { text: page, waitingForInput: false } })).toEqual([16, 22, 56, 62]);
+    // A menu's text starts 12 px in, for its cursor; its columns count from the window's edge.
+    expect(xs({ menu: { x: 100, y: 8, width: 64, rows: 1, columns: 1, entries: [page], cursor: 0, top: 0 } })).toEqual([112, 118, 140, 146]);
   });
 
   it('panel choice hit-testing', () => {

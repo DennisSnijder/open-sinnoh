@@ -102,6 +102,43 @@ describe('Platinum EXP adapter parity (battle-parity E1–E5)', () => {
     expect([lead.exp - exp[0]!, other.exp - exp[1]!]).toEqual([67, 22]);
   });
 
+  it.each([
+    ['wild', false],
+    ['two trainers', true],
+  ])('a holder of the Exp. Share gains when nobody that fought stands (%s)', (_, pair) => {
+    const lead = mon('PIKACHU', 50, 'SELF_DESTRUCT');
+    const holder = mon('PIDGEY', 50, 'SPLASH');
+    holder.heldItem = f('ITEM_EXP_SHARE');
+    const camper = registries.trainers.get(f('TRAINER_CAMPER'))!;
+    const member = { ...camper.party[0]!, species: f('SPECIES_BULBASAUR'), level: 10, moves: [f('MOVE_SPLASH')], heldItem: null };
+    const trainer = { ...camper, double: true, party: [member, member] };
+    // In the double a third Pokémon stands beside the lead, but both foes fall with the lead before it: it fought them too.
+    const b = pair
+      ? battle([lead, mon('SQUIRTLE', 50, 'SPLASH'), holder], { kind: 'trainer', trainers: [trainer.id], wild: [], topology: 'double' }, { ...registries, trainers: new Map([[trainer.id, trainer]]) })
+      : battle([lead, holder], { wild: [{ species: f('SPECIES_BULBASAUR'), level: 10 }] });
+    let music = 0;
+    b.victory = () => void music++;
+    for (const id of pair ? [1, 3] : [1]) {
+      const foe = mon('BULBASAUR', 10, 'SPLASH');
+      foe.hp = 1;
+      configure(b, id, foe);
+    }
+    if (pair) b.sim.p1.active[1]!.hp = 1;
+    untilPrompt(b);
+    const exp = holder.exp;
+    b.choose({ kind: 'move', slot: 0, ...(pair ? { target: 1 } : {}) });
+    untilPrompt(b);
+    if (pair) {
+      b.choose({ kind: 'move', slot: 0 });
+      untilPrompt(b);
+    }
+    expect(b.done()?.outcome ?? 'on').toBe('won');
+    // Half of 64 × 10 / 7 = 91 for each foe, ×1.5 from a trainer.
+    expect(holder.exp - exp).toBe(pair ? 134 : 45);
+    expect(lead.hp).toBe(0);
+    expect(music).toBe(1);
+  });
+
   it('E5: a level-100 Seismic Toss KO awards neither EXP nor Speed EVs', () => {
     const lead = mon('PIKACHU', 100);
     const b = battle([lead]);

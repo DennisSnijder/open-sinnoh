@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { AutoQuality, DS_SLOW_MS, SETTLE_FRAMES, WINDOW_FRAMES } from './auto-quality.ts';
+import { AutoQuality, DS_SLOW_MS, qualityOf, SETTLE_FRAMES, SLOW_MS, storedStage, WINDOW_FRAMES } from './auto-quality.ts';
 
-const run = (q: AutoQuality, ms: number, frames: number, slowMs?: number) => {
+/** Stages taken by a watch so far, as the game counts them. */
+const taken = new WeakMap<AutoQuality, number>();
+const run = (q: AutoQuality, ms: number, frames: number, slowMs = SLOW_MS, stages = 1) => {
   const out: string[] = [];
   for (let i = 0; i < frames; i++) {
-    const step = q.frame(ms, slowMs);
+    const step = q.frame(ms, stages - (taken.get(q) ?? 0), slowMs);
+    if (step === 'ease') taken.set(q, (taken.get(q) ?? 0) + 1);
     if (step) out.push(step);
   }
   return out;
@@ -42,10 +45,30 @@ describe('AutoQuality', () => {
     expect(run(q, 33.3, WINDOW_FRAMES * 4)).toEqual([]);
   });
 
+  it('goes on through the stages until one helps, then watches on', () => {
+    const q = new AutoQuality(null);
+    const trial = SETTLE_FRAMES + WINDOW_FRAMES;
+    expect(run(q, 60, WINDOW_FRAMES * 2, SLOW_MS, 3)).toEqual(['ease']);
+    // The first stage gives too little: the next follows at once.
+    expect(run(q, 58, trial, SLOW_MS, 3)).toEqual(['ease']);
+    expect(run(q, 40, trial, SLOW_MS, 3)).toEqual(['keep']);
+    // Better, but still slow: the last stage.
+    expect(run(q, 40, WINDOW_FRAMES * 2, SLOW_MS, 3)).toEqual(['ease']);
+    expect(run(q, 20, trial, SLOW_MS, 3)).toEqual(['keep']);
+    expect(run(q, 40, WINDOW_FRAMES * 4, SLOW_MS, 3)).toEqual([]);
+  });
+
+  it('stores the stages, and reads an old store as all of them', () => {
+    expect([1, 2, 3].map((n) => qualityOf(n, 3))).toEqual(['eased-1', 'eased-2', 'eased']);
+    expect(qualityOf(1, 1)).toBe('eased');
+    expect([null, 'off', 'eased-1', 'eased-2', 'eased'].map((v) => storedStage(v as never, 3))).toEqual([0, 0, 1, 2, 3]);
+    expect(run(new AutoQuality('eased-1'), 40, WINDOW_FRAMES * 2)).toEqual(['ease']);
+  });
+
   it('does not count stalls, skipped windows or the frames after the step', () => {
     const q = new AutoQuality(null);
     run(q, 40, WINDOW_FRAMES - 1);
-    expect(q.frame(2000)).toBeNull();
+    expect(q.frame(2000, 0)).toBeNull();
     expect(run(q, 40, WINDOW_FRAMES - 1)).toEqual([]);
     q.skip();
     expect(run(q, 40, WINDOW_FRAMES * 2)).toEqual(['ease']);

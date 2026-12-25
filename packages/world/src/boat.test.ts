@@ -16,6 +16,7 @@ function trip(dir: number, bridges: [number, number] = [20, 30]) {
       fadeLeft = ticks;
     },
     fadeDone: () => fadeLeft === 0,
+    fadeOutBgm: (ticks) => log.push(`music out ${ticks}`),
     changeMap: (zone, x, z, facing) => {
       log.push(`map ${zone} ${x} ${z} ${facing}`);
       warpLeft = 10;
@@ -62,7 +63,7 @@ describe('boat trips (decomp boat_cutscene.c)', () => {
       tick();
       after++;
     }
-    expect(log).toEqual(['fade out 6', 'map test:ISLAND 100 502 right']);
+    expect(log).toEqual(['fade out 6', 'music out 6', 'map test:ISLAND 100 502 right']);
     // The fade's other 5 ticks (its first ran with the fading update), the tick that sees it done, the
     // cinematic's 50 frames and its 6-tick fade out, then the map change's 10.
     expect(after).toBe(5 + 1 + 56 + 10);
@@ -72,7 +73,7 @@ describe('boat trips (decomp boat_cutscene.c)', () => {
   it('the return starts at the fade', () => {
     const { log, tick } = trip(BOAT_TRAVEL_DIR.southToNorth);
     tick();
-    expect(log).toEqual(['fade out 6']);
+    expect(log).toEqual(['fade out 6', 'music out 6']);
   });
 });
 

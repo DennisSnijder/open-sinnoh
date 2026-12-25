@@ -4,14 +4,28 @@ import * as THREE from 'three';
  * The angled camera's cutaway (enhanced visuals, enhanced/config.ts): it looks down less steeply than the DS camera,
  * so a tree's canopy, a roof or a ledge south of the player stands between the camera and the player and hides it.
  * Map and prop pixels (Materials.convert) that are nearer the camera than the player's sprite and over it on screen
- * are not drawn: a hole the size of the sprite, edge-marked like any other polygon edge. One shared uniform; the DS
- * camera leaves it off (radius 0) and draws every pixel as before.
+ * are not drawn: a hole the size of the sprite, whose rim thins out in whole DS pixels (an ordered pattern) and takes no
+ * edge marking. One shared uniform; the DS camera leaves it off (radius 0) and draws every pixel as before.
  */
 export const CUTAWAY = { value: new THREE.Vector4(0, 0, 0, 0) };
+/** Buffer pixels per DS pixel, the rim pattern's grain. */
+export const CUTAWAY_PIXEL = { value: 1 };
 
 /** Fragment code: the hole (x, y: centre in drawing-buffer pixels; z: radius, 0 off; w: the sprite's window depth). */
 export const CUTAWAY_GLSL = /* glsl */ `
-  if (uCutaway.z > 0.0 && gl_FragCoord.z < uCutaway.w && distance(gl_FragCoord.xy, uCutaway.xy) < uCutaway.z) discard;`;
+  bool cutawayRim = false;
+  if (uCutaway.z > 0.0 && gl_FragCoord.z < uCutaway.w) {
+    vec2 cell = floor(gl_FragCoord.xy / uCutawayPixel);
+    float out_ = distance((cell + 0.5) * uCutawayPixel, uCutaway.xy) / uCutaway.z;
+    ivec2 b = ivec2(mod(cell, 4.0));
+    int bayer = ((b.x ^ b.y) & 1) * 8 + (b.y & 1) * 4 + ((b.x >> 1 ^ b.y >> 1) & 1) * 2 + (b.y >> 1 & 1);
+    if (out_ < 0.72 + 0.5 * (float(bayer) + 0.5) / 16.0) discard;
+    cutawayRim = out_ < 1.4;
+  }`;
+
+/** Fragment code after the outputs: the rim's pixels carry the mark the composite's edge marking reads. */
+export const CUTAWAY_RIM_GLSL = /* glsl */ `\tif (cutawayRim) pc_fragField.b = 1.0;
+`;
 
 /** The hole's radius, in the sprite's frame sizes, around the frame's middle (a little past its feet). */
 const RADIUS = 0.6;
@@ -20,9 +34,10 @@ const DEPTH_AT = 0.75;
 
 /**
  * Places the hole over a sprite standing at `feet` (world, the billboard's anchor) with frames `frameSize` units tall,
- * for `camera` drawing into a `width`×`height` buffer; `feet` null turns it off.
+ * for `camera` drawing into a `width`×`height` buffer (`dsPixel` of its pixels per DS pixel); `feet` null turns it off.
  */
-export function placeCutaway(camera: THREE.Camera, feet: THREE.Vector3 | null, frameSize: number, width: number, height: number): void {
+export function placeCutaway(camera: THREE.Camera, feet: THREE.Vector3 | null, frameSize: number, width: number, height: number, dsPixel: number): void {
+  CUTAWAY_PIXEL.value = Math.max(1, Math.round(dsPixel));
   const c = CUTAWAY.value;
   if (!feet) {
     c.set(0, 0, 0, 0);

@@ -5,11 +5,13 @@
  * the player's, rival's and Pokémon's names, game text from the ROM. Errors we throw carry ids and codes;
  * whatever else reaches a message is cut down here:
  *   - `secrets` (the player, rival, nickname and box name strings of the running game) become `[name]`;
+ *   - a mod that does not come with OpenSinnoh becomes `[mod]`: its name, its id, and an id or file of it (`x:ZONE`, `x/a.js`);
  *   - quoted literals (the way game text gets into a message) become `"[text]"`;
  *   - file names with a user file's extension become `[file]`, local paths and file/content URLs `[path]`;
  *   - every string is cut to `MAX_TEXT` characters.
  * URLs keep their origin and path; the query keeps only the `QUERY_KEEP` debug flags, the hash is dropped.
  */
+import { foreignMods } from '../mods-on.ts';
 import type { Breadcrumb, Event, Exception, StackFrame } from '@sentry/browser';
 
 /** The longest string kept in a report (messages, exception values, breadcrumb data). */
@@ -35,6 +37,11 @@ export function scrubText(text: string, secrets: readonly string[] = []): string
   let out = text;
   const names = [...new Set(secrets.filter((s) => s.length >= 2))].sort((a, b) => b.length - a.length);
   if (names.length) out = out.replace(new RegExp(names.map(escape).join('|'), 'g'), '[name]');
+  const mods = foreignMods(); // the player's own mods
+  if (mods.length) {
+    const any = (of: string[]) => of.sort((a, b) => b.length - a.length).map(escape).join('|');
+    out = out.replace(new RegExp(`(?<![\\w-])(?:${any(mods.map((m) => m.id))})(?![\\w-])(?:[:/@][\\w./+-]*)?|${any(mods.map((m) => m.name))}`, 'g'), '[mod]');
+  }
   for (const re of PATHS) out = out.replace(re, '[path]');
   out = out.replace(USER_FILE, (m) => `${/^\s*/.exec(m)![0]}[file]`);
   for (const re of QUOTED) out = out.replace(re, (m) => (m === '"[text]"' ? m : '"[text]"'));

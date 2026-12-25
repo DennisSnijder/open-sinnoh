@@ -1,13 +1,16 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { strToU8 } from 'fflate';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { strFromU8, strToU8, zipSync } from 'fflate';
 import { loadGamePacks, ENGINE_VERSION } from '@opensinnoh/game';
 import type { PackData, RegistryRecord } from '@opensinnoh/core';
-import { readPack } from '../../game/test/packs.ts';
+import { PACKS_DIR, readPack } from '../../game/test/packs.ts';
 import { characterGltf, MOD_ID, modFiles, modManifest, modZip } from '../../../tests/fixtures/mod.ts';
 import { assetsFromUrls } from './bundled-mods.ts';
 import { HGSS_PACK } from '@opensinnoh/importer';
-import { addonRefErrors, checkMod, IMPORTABLE_ADDONS, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
+import { encodePng } from '@opensinnoh/text';
+import { addonRefErrors, checkMod, decodePictures, folderFiles, IMPORTABLE_ADDONS, MAX_MOD_FILES, MAX_MOD_MB, ModRefused, zipFiles, type ModTarget } from './mod-install.ts';
 import { openModsDb } from './mods-db.ts';
 import { connect } from './store.ts';
 import { bundledAsset, installedMods, modSource } from './pack-source.ts';
@@ -86,6 +89,123 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => zipFiles(modZip({ ...modFiles(), ...many })))).toBe(S.mods.tooManyFiles(MAX_MOD_FILES));
   });
 
+  it('refuses a .zip with a damaged file in it, naming the file', () => {
+    const zip = zipSync(modFiles(), { level: 0 });
+    const at = strFromU8(zip, true).indexOf(strFromU8(characterGltf().bin.subarray(0, 40), true));
+    expect(at).toBeGreaterThan(0);
+    expect(zipFiles(zip).get('models/character.bin')).toEqual(characterGltf().bin);
+    zip[at + 9]! ^= 1;
+    expect(refusal(() => zipFiles(zip))).toBe('models/character.bin: the file is damaged in the .zip. Download the mod again.');
+  });
+
+  it("counts a picked folder's files before reading any, without the ones it leaves out", async () => {
+    let reads = 0;
+    const file = (path: string, bytes = new Uint8Array()) => ({ name: path, webkitRelativePath: `my-mod/${path}`, size: bytes.byteLength, arrayBuffer: async () => (reads++, bytes.slice().buffer) }) as unknown as File;
+    const mod = Object.entries(modFiles()).map(([path, bytes]) => file(path, bytes.slice()));
+    const many = (folder: string) => Array.from({ length: MAX_MOD_FILES + 1 }, (_, i) => file(`${folder}/${i}`));
+    expect([...(await folderFiles([...mod, ...many('.git/objects')])).keys()].sort()).toEqual(Object.keys(modFiles()).sort());
+    expect(reads).toBe(5);
+    await expect(folderFiles([...mod, ...many('notes')])).rejects.toThrow(S.mods.tooManyFiles(MAX_MOD_FILES));
+    expect(reads).toBe(5);
+  });
+
+  it('refuses names and texts that break or rewrite the mod list', () => {
+    const bad = (edit: Record<string, unknown>) => refusal(() => checkMod(files({}, modManifest(edit)), target));
+    expect(bad({ name: 'n'.repeat(41) })).toBe('pack.json: the name is 41 characters long, and 40 is the most.');
+    expect(bad({ name: ' ' })).toBe('pack.json: the name is empty.');
+    expect(bad({ author: 'a'.repeat(41) })).toBe('pack.json: the author is 41 characters long, and 40 is the most.');
+    expect(bad({ description: 'd'.repeat(301) })).toBe('pack.json: the description is 301 characters long, and 300 is the most.');
+    expect(bad({ author: 'Kai \u202Etxet' })).toBe('pack.json: the author holds a line break or another character that is not plain text.');
+    expect(bad({ name: 'Two\nlines' })).toMatch(/^pack\.json: the name holds a line break/);
+    // At the limits, and in any script, they are fine.
+    for (const name of ['🏔️'.repeat(20), 'مغامرة في الوادي', '霧の谷']) expect(() => checkMod(files({}, modManifest({ name, author: 'a'.repeat(40), description: 'd'.repeat(300) })), target)).not.toThrow();
+  });
+
+  it('refuses more than 16 Pokétch apps, and files nested so deep that reading them would overflow', () => {
+    const data = JSON.parse(strFromU8(modFiles()['data.json']!)) as Record<string, unknown[]>;
+    const apps = (n: number) => files({ 'data.json': json({ ...data, poketchApps: Array.from({ length: n }, (_, i) => ({ id: `${MOD_ID}:APP_${i}`, name: 'Lantern', code: `${MOD_ID}:app.js` })) }), 'app.js': strToU8('export const init = () => 0;') });
+    expect(() => checkMod(apps(16), target)).not.toThrow();
+    expect(refusal(() => checkMod(apps(17), target))).toBe('data.json: 17 Pokétch apps, and 16 is the most for one mod.');
+    const deep = `${'['.repeat(20_000)}${']'.repeat(20_000)}`;
+    expect(refusal(() => checkMod(files({ 'patches.json': strToU8(`[{"registry":"models","id":"fixture:MODEL_TABLE","operations":[{"op":"add","path":"/x","value":${deep}}]}]`) }), target))).toBe('patches.json: lists and objects are nested more than 64 deep.');
+    expect(refusal(() => checkMod(files({ 'data.json': strToU8(`{"flags":[{"id":"${MOD_ID}:F","initial":${deep}}]}`) }), target))).toBe('data.json: lists and objects are nested more than 64 deep.');
+  });
+
+  it('refuses models the game could not read, naming the file', () => {
+    const { gltf, bin } = characterGltf();
+    const model = (v: unknown) => refusal(() => checkMod(files({ 'models/character.gltf': typeof v === 'string' ? strToU8(v) : json(v) }), target));
+    const good = JSON.parse(gltf) as Record<string, unknown>;
+    const notGltf = 'models/character.gltf: the model is not a glTF 2.0 file (.gltf with its JSON, not .glb).';
+    for (const v of ['null', '{}', 'glTF', '[]', { ...good, asset: { version: '1.0' } }, { ...good, buffers: [null] }, { ...good, images: {} }]) expect(model(v)).toBe(notGltf);
+    for (const uri of ['https://example.com/a.bin', '//example.com/a.bin', '/etc/a.bin', '../../a.bin', 'a%.bin']) {
+      expect(model({ ...good, buffers: [{ uri, byteLength: 1 }] })).toBe(`models/character.gltf: it names ${uri}, which is not a file of the mod.`);
+    }
+    expect(refusal(() => checkMod(files({ 'models/character.bin': bin.subarray(0, 100) }), target))).toBe(
+      `models/character.bin: the file is cut off (100 bytes of the ${bin.byteLength} that models/character.gltf reads).`,
+    );
+    // The name of the file does not matter: a model record's file is a model.
+    const data = JSON.parse(strFromU8(modFiles()['data.json']!)) as { models: { gltf: string }[] };
+    data.models[0]!.gltf = `${MOD_ID}:models/Other.GLTF`;
+    expect(refusal(() => checkMod(files({ 'data.json': json(data), 'models/Other.GLTF': strToU8('{}') }), target))).toMatch(/^models\/Other\.GLTF: the model is not/);
+  });
+
+  it('refuses a picture that is none, or that declares a size no phone draws, before anything decodes it', async () => {
+    const png = encodePng(2, 2, new Uint8Array(16).fill(255));
+    /** The same small file, declaring another size. */
+    const declaring = (width: number, height: number) => {
+      const p = png.slice();
+      new DataView(p.buffer).setUint32(16, width);
+      new DataView(p.buffer).setUint32(20, height);
+      return p;
+    };
+    const hero = fixture.registries.sprites!.find((r) => r.id === 'fixture:SPRITE_HERO')!;
+    const data = json({ sprites: [{ ...hero, atlas: `${MOD_ID}:hero.png` }] });
+    const withHero = (bytes: Uint8Array, more: Record<string, Uint8Array> = {}) => checkMod(files({ 'data.json': data, 'patches.json': null, 'hero.png': bytes, ...more }), target);
+    expect(refusal(() => withHero(strToU8('nope')))).toBe('hero.png: the picture is not a PNG or JPEG file.');
+    expect(refusal(() => withHero(declaring(60_000, 60_000)))).toBe('hero.png: the picture is 60000×60000 pixels, and 4096×4096 is the most.');
+    expect(refusal(() => withHero(declaring(0, 4)))).toBe('hero.png: the picture is not a PNG or JPEG file.');
+    // One no record names is never drawn, so it is not looked at.
+    expect(withHero(png, { 'notes/screenshot.png': declaring(9000, 9000) }).pictures.map((p) => p.path)).toEqual(['hero.png']);
+
+    // Each is decoded once, one at a time; the first that fails refuses the mod.
+    const { pictures } = withHero(declaring(4096, 4096));
+    const decoded: string[] = [];
+    await decodePictures(pictures, async (blob) => (decoded.push(`${blob.type} ${blob.size}`), { close: () => decoded.push('closed') }));
+    expect(decoded).toEqual([`image/png ${png.byteLength}`, 'closed']);
+    await expect(decodePictures(pictures, async () => Promise.reject(new DOMException('The source image could not be decoded.')))).rejects.toThrow('hero.png: the picture is damaged and cannot be read.');
+  });
+
+  it("checks a model's pictures wherever they are: a file, inside the .gltf, or inside its buffer", () => {
+    const png = encodePng(2, 2, new Uint8Array(16).fill(255));
+    const { gltf, bin } = characterGltf();
+    const good = JSON.parse(gltf) as { buffers: { uri: string; byteLength: number }[]; bufferViews: unknown[] };
+    const buffer = new Uint8Array(bin.byteLength + png.byteLength);
+    buffer.set(bin);
+    buffer.set(png, bin.byteLength);
+    const images = (list: unknown[]) =>
+      checkMod(
+        files({
+          'models/character.gltf': json({ ...good, buffers: [{ uri: 'character.bin', byteLength: buffer.byteLength }], bufferViews: [...good.bufferViews, { buffer: 0, byteOffset: bin.byteLength, byteLength: png.byteLength }], images: list }),
+          'models/character.bin': buffer,
+          'coat.png': png,
+        }),
+        target,
+      ).pictures;
+    const inside = `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
+    const found = images([{ uri: '../coat.png' }, { uri: '../coat.png' }, { uri: inside }, { bufferView: good.bufferViews.length, mimeType: 'image/png' }]);
+    expect(found.map((p) => p.path)).toEqual(['coat.png', 'models/character.gltf', 'models/character.gltf']);
+    for (const p of found) expect(new Uint8Array(p.bytes)).toEqual(png);
+    expect(refusal(() => images([{ uri: 'data:image/png;base64,bm9wZQ==' }]))).toBe('models/character.gltf: the picture is not a PNG or JPEG file.');
+    expect(refusal(() => images([{ bufferView: 0 }]))).toBe('models/character.gltf: the picture is not a PNG or JPEG file.');
+  });
+
+  it('installs the mods that come with OpenSinnoh and stay on this base unchanged', () => {
+    const dir = join(PACKS_DIR, 'demo-mod');
+    const all = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+    const demo = new Map(all.map((f) => [`demo-mod/${relative(dir, f)}`, new Uint8Array(readFileSync(f))]));
+    expect(checkMod(zipFiles(zipSync(Object.fromEntries(demo))), { ...target, bundled: [] }).pack.manifest.id).toBe('demo-mod');
+  });
+
   it('refuses a bad manifest, a mod for another game, a wrong engine range, and a bundled mod id', () => {
     expect(refusal(() => checkMod(files({}, modManifest({ version: 'one' })), target))).toBe(S.mods.badManifest('version must be x.y.z'));
     expect(refusal(() => checkMod(files({ 'pack.json': strToU8('{') }), target))).toMatch(/^Its pack\.json is not right: /);
@@ -94,6 +214,7 @@ describe('installing a mod from a file', () => {
     expect(refusal(() => checkMod(files({}, modManifest({ base: 'platinum' })), target))).toBe(S.mods.otherBase('Lantern folk', 'platinum', 'fixture'));
     expect(refusal(() => checkMod(files({}, modManifest({ engine: '^0.1.0' })), target))).toBe(S.mods.engine('Lantern folk', '^0.1.0', '1.0.0'));
     expect(refusal(() => checkMod(files({}, modManifest({ engine: 'soon' })), target))).toBe(S.mods.badManifest('engine "soon" is not a version range'));
+    expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '' } })), target))).toBe(S.mods.badManifest('its dependencies: invalid version range ""'));
     expect(refusal(() => checkMod(files({}, modManifest({ id: 'demo-mod' })), target))).toBe(S.mods.bundled('Lantern folk'));
     expect(refusal(() => checkMod(files({}, modManifest({ dependencies: { fixture: '^0.1.0', other: '*' } })), target))).toBe(S.mods.needsPack('Lantern folk', 'other'));
   });
@@ -153,7 +274,7 @@ describe('installing a mod from a file', () => {
     );
     expect(refusal(() => checkMod(files({ 'data.json': data([{ id: 'lantern-folk:MODEL_X', gltf: 7 }]) }), target))).toMatch(/^Lantern folk's data does not fit this game: models lantern-folk:MODEL_X: gltf: /);
     expect(refusal(() => checkMod(files({ 'data.json': data([{ id: 'lantern-folk:MODEL_X', gltf: 'lantern-folk:models/gone.gltf' }]) }), target))).toBe(S.mods.missingFile('Lantern folk', 'models/gone.gltf'));
-    expect(refusal(() => checkMod(files({ 'models/character.bin': null }), target))).toBe(S.mods.missingFile('Lantern folk', 'models/character.bin'));
+    expect(refusal(() => checkMod(files({ 'models/character.bin': null }), target))).toBe('models/character.gltf: it names models/character.bin, which is not in the mod.');
   });
 
   it('refuses what would leave the game naming something it lacks: dangling refs, removed base records, a bad form, unused game files', () => {

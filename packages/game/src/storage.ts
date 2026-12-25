@@ -64,7 +64,7 @@ export class IndexedDbSaveStore {
   }
 
   /**
-   * Runs one request in a transaction. A connection the browser lost (iOS after a long time in the background, with no
+   * Runs `op`'s requests in one transaction and answers with the one it returns. A connection the browser lost (iOS after a long time in the background, with no
    * `close` event) fails every call until a new one is opened: a failure that is not the device's refusal gets one, once.
    */
   private async run<T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -95,8 +95,13 @@ export class IndexedDbSaveStore {
 
   /** Writes the slot in one transaction: a failure (a full disk included) leaves the old save as it was. */
   async put(slot: string, save: SaveEnvelope): Promise<void> {
+    await this.change({ [slot]: saveToJson(save) });
+  }
+
+  /** Writes several slots' JSON (null: empties the slot) in one transaction: all of them or, on a failure, none. */
+  async change(slots: Readonly<Record<string, string | null>>): Promise<void> {
     try {
-      await this.run('readwrite', (s) => s.put(saveToJson(save), slot));
+      await this.run('readwrite', (s) => Object.entries(slots).map(([slot, json]): IDBRequest => (json === null ? s.delete(slot) : s.put(json, slot))).at(-1)!);
     } catch (e) {
       if (deviceRefused(e)) throw new SaveStorageFullError(e);
       throw e;

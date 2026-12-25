@@ -4,15 +4,15 @@
  * and add-ons): the manifest, its base, the mod API version (`engine`), every record and patch, the namespace rule, and
  * that every file its records and models name is in the mod. A refusal is a `ModRefused` whose message says why in the
  * player's words. A mod that needs an add-on the player can still add (the HGSS asset pack) installs without it, its
- * records into that add-on checked when it is turned on. Mods are data and script IR (TypeScript is compiled to IR before packaging); the only code a mod
+ * records into that add-on checked when it is turned on. The limits and the checks of models and pictures are
+ * packages/game mod-files.ts, which `opensinnoh check` and `pack` run too. Mods are data and script IR (TypeScript is compiled to IR before packaging); the only code a mod
  * holds that runs is its Pokétch apps' `.js` modules (`poketchApps` records' `code`), and only in the mod sandbox
  * (packages/sandbox). Other code files are left out; the rest are stored as asset files and only read as data.
  */
 import { unzipSync } from 'fflate';
 import { PackError, readPackFolder, satisfies, unmetAddons, type AddonNeed, type PackData, type PackManifest } from '@opensinnoh/core';
-import { checkReferences, loadGamePacks, recordRefs, type GamePacks } from '@opensinnoh/game';
+import { brokenPicture, checkReferences, inspectModFiles, loadGamePacks, MOD_LIMITS, modPackProblems, plainText, recordRefs, type GamePacks, type ModPicture, type ModProblem } from '@opensinnoh/game';
 import { REGISTRIES } from '@opensinnoh/contracts';
-import { resolvePackPath } from '@opensinnoh/render';
 import { S } from './strings/index.ts';
 
 /** A mod's files by path in its folder (`pack.json`, `models/a.gltf`). */
@@ -22,6 +22,8 @@ export type ModFiles = ReadonlyMap<string, Uint8Array>;
 export interface CheckedMod {
   pack: PackData;
   assets: Map<string, Uint8Array>;
+  /** The pictures the game would draw, their headers checked: `decodePictures` decodes them before the mod is kept. */
+  pictures: ModPicture[];
 }
 
 /** Why a mod was not installed; the message is the player's. */
@@ -30,9 +32,9 @@ export class ModRefused extends Error {
 }
 
 /** The largest mod a player can install (all of its files, unpacked). */
-export const MAX_MOD_MB = 256;
-/** The most files a mod's .zip may hold (directory entries and left-out files count). */
-export const MAX_MOD_FILES = 10_000;
+export const MAX_MOD_MB = MOD_LIMITS.megabytes;
+/** The most files a mod may hold (a .zip's directory entries and left-out files count). */
+export const MAX_MOD_FILES = MOD_LIMITS.files;
 
 /**
  * The add-ons the player can add to this game later (Options › DATA): the HeartGold asset pack (importer
@@ -49,7 +51,11 @@ const PACK_FILES = new Set(['pack.json', 'data.json', 'patches.json', 'remove.js
 const CODE = /\.(?:[cm]?tsx?|[cm]js|jsx)$/i;
 
 const refuse = (why: string): never => {
-  throw new ModRefused(why);
+  throw new ModRefused(plainText(why));
+};
+/** Refuses the mod for the first of its problems, if it has any. */
+const refuseFor = ([first]: readonly ModProblem[]): void => {
+  if (first) refuse(S.modFiles.problem(first));
 };
 
 /** Leaves out what archivers and systems add (macOS's `__MACOSX`, `.DS_Store`, any dotfile) and code. */
@@ -88,6 +94,7 @@ export function zipFiles(zip: Uint8Array): Map<string, Uint8Array> {
   let entries: Record<string, Uint8Array>;
   let declared = 0;
   let count = 0;
+  const sums = zipChecksums(zip);
   try {
     entries = unzipSync(zip, {
       filter: (file) => {
@@ -101,14 +108,55 @@ export function zipFiles(zip: Uint8Array): Map<string, Uint8Array> {
     if (e instanceof ModRefused) throw e;
     return refuse(S.mods.notZip);
   }
+  for (const [name, bytes] of Object.entries(entries)) {
+    const sum = sums.get(name);
+    if (sum !== undefined && sum !== crc32(bytes)) refuse(S.modFiles.damaged(name));
+  }
   return rooted(Object.entries(entries));
+}
+
+/**
+ * The CRC-32 each entry of a .zip declares, by name: fflate does not check them, so a damaged download would install.
+ * Read from the central directory (APPNOTE 4.3.12); empty for a ZIP64 archive (4 GB or 65,535 files, over the limits)
+ * and for a file that is no .zip, which fflate refuses.
+ */
+function zipChecksums(zip: Uint8Array): Map<string, number> {
+  const v = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const sums = new Map<string, number>();
+  let end = zip.byteLength - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) return sums;
+  const utf8 = new TextDecoder();
+  const latin1 = (b: Uint8Array) => Array.from(b, (c) => String.fromCharCode(c)).join('');
+  for (let at = v.getUint32(end + 16, true); at + 46 <= end && v.getUint32(at, true) === 0x02014b50; ) {
+    const name = zip.subarray(at + 46, at + 46 + v.getUint16(at + 28, true));
+    // Flag bit 11: the name is UTF-8 (else fflate reads it byte by byte).
+    sums.set(v.getUint16(at + 8, true) & 0x800 ? utf8.decode(name) : latin1(name), v.getUint32(at + 16, true));
+    at += 46 + name.length + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+  }
+  return sums;
+}
+
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+  return n;
+});
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]!) & 0xff]! ^ (c >>> 8);
+  return ~c >>> 0;
 }
 
 /** A picked folder's files (`<input webkitdirectory>`: each with its path from the picked folder). */
 export async function folderFiles(files: readonly File[]): Promise<Map<string, Uint8Array>> {
-  const size = files.reduce((n, f) => n + f.size, 0);
+  // Counted before a byte is read, without what is never stored (a mod kept in git has thousands of files in `.git`).
+  const pathOf = (f: File) => f.webkitRelativePath || f.name;
+  const wanted = files.filter((f) => kept(pathOf(f)));
+  if (wanted.length > MAX_MOD_FILES) refuse(S.mods.tooManyFiles(MAX_MOD_FILES));
+  const size = wanted.reduce((n, f) => n + f.size, 0);
   if (size > MAX_MOD_MB * 1024 * 1024) refuse(S.mods.tooLarge(MAX_MOD_MB));
-  return rooted(await Promise.all(files.map(async (f): Promise<[string, Uint8Array]> => [f.webkitRelativePath || f.name, new Uint8Array(await f.arrayBuffer())])));
+  return rooted(await Promise.all(wanted.map(async (f): Promise<[string, Uint8Array]> => [pathOf(f), new Uint8Array(await f.arrayBuffer())])));
 }
 
 /** What a mod is checked against: the packs this game runs (its base game and add-ons) and the mods that come with it. */
@@ -143,6 +191,7 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
     const message = (e as Error).message.replace(/^mod\//, '');
     return refuse(message.startsWith('pack.json') ? S.mods.badManifest(message.replace(/^pack\.json: /, '')) : S.mods.badFile(message));
   }
+  refuseFor(modPackProblems(pack));
   const { id, name, base, engine } = pack.manifest;
   const games = target.packs.filter((p) => p.manifest.base === undefined && !p.manifest.cosmetic && !p.manifest.addon).map((p) => p.manifest.id);
   if (base === undefined) refuse(S.mods.notAMod(name));
@@ -163,6 +212,7 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   if (missing.length) refuse(S.mods.needsPack(name, missing.join(', ')));
   let unmet: AddonNeed[];
   try {
+    for (const range of Object.values(pack.manifest.dependencies)) satisfies('0.0.0', range); // throws for what is no range
     unmet = unmetAddons(pack.manifest, target.packs.map((p) => p.manifest));
   } catch (e) {
     return refuse(S.mods.badManifest(`its dependencies: ${(e as Error).message}`));
@@ -197,7 +247,7 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
   const own = `${id}:`;
   const apps = new Set([...loaded.registries.poketchApps.values()].filter((a) => a.code.startsWith(own)).map((a) => a.code.slice(own.length)));
   const assets = new Map([...files].filter(([path]) => !PACK_FILES.has(path) && (!path.endsWith('.js') || apps.has(path))));
-  // Its records name its own files by `<id>:<path>`; each must be in the mod, as must the files its glTF models name.
+  // Its records name its own files by `<id>:<path>`; each must be in the mod.
   for (const registry of REGISTRIES) {
     for (const record of loaded.registries[registry].values()) {
       for (const use of recordRefs(registry, record as never)) {
@@ -208,24 +258,21 @@ export function checkMod(files: ModFiles, target: ModTarget): CheckedMod {
       }
     }
   }
-  for (const [path, bytes] of assets) {
-    if (!path.endsWith('.gltf')) continue;
-    let json: { buffers?: { uri?: string }[]; images?: { uri?: string }[] };
+  const { pictures, problems } = inspectModFiles(id, loaded.registries, (path) => assets.get(path));
+  refuseFor(problems);
+  return { pack, assets, pictures };
+}
+
+/**
+ * Decodes a mod's pictures, one after the other, so that a damaged one is refused here and not in the middle of the game.
+ * Their sizes are checked already (`inspectModFiles`), so none asks for more memory than one drawn picture may.
+ */
+export async function decodePictures(pictures: readonly ModPicture[], decode: (blob: Blob) => Promise<{ close(): void }> = createImageBitmap): Promise<void> {
+  for (const picture of pictures) {
     try {
-      json = JSON.parse(text.decode(bytes)) as typeof json;
-    } catch (e) {
-      return refuse(S.mods.badFile(`${path}: ${(e as Error).message}`));
-    }
-    for (const { uri } of [...(json.buffers ?? []), ...(json.images ?? [])]) {
-      if (!uri || uri.startsWith('data:')) continue;
-      let file: string;
-      try {
-        file = resolvePackPath(path, decodeURIComponent(uri));
-      } catch {
-        return refuse(S.mods.unsafePath(`${path}: ${uri}`));
-      }
-      if (!assets.has(file)) refuse(S.mods.missingFile(name, file));
+      (await decode(new Blob([picture.bytes as Uint8Array<ArrayBuffer>], { type: picture.type }))).close();
+    } catch {
+      refuseFor([brokenPicture(picture)]);
     }
   }
-  return { pack, assets };
 }

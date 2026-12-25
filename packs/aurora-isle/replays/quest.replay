@@ -1,0 +1,723 @@
+# The whole trip, on foot: over from Canalave City with Halvard, Linnea's lighter, the lanterns in the wrong order (a
+# cold breath blows them out), Signe's log, the slide over the ice, the lanterns in the right order, Froslass by the
+# great lamp (a run first, then a win), the aurora, and the island as it is afterwards. Play it with
+#   pnpm opensinnoh test packs/aurora-isle --base <your imported platinum pack>
+# (tests/integration/aurora-isle.rom.test.ts plays the same lines from a save of the story after Canalave's Gym.)
+party 0 platinum:SPECIES_EMPOLEON 52 platinum:MOVE_SURF platinum:MOVE_DRILL_PECK platinum:MOVE_ROCK_SMASH platinum:MOVE_CUT
+warp platinum:MAP_HEADER_CANALAVE_CITY 37 719 down
++0 wild flee
+until idle
++0 time 20:30
+
+# Canalave City: down to the dock
++0 press down
+until position 37 721 400
++0 release down
+until idle 600
++0 press left
+until position 36 721 400
++0 release left
+until idle 600
++0 press down
+until position 36 726 400
++0 release down
+until idle 600
++0 press left
+until position 35 726 400
++0 release left
+until idle 600
++0 press down
+until position 35 733 400
++0 release down
+until idle 600
++0 press right
+until position 42 733 400
++0 release right
+until idle 600
++0 press down
+until position 42 749 400
++0 release down
+until idle 600
++0 press right
+until position 44 749 400
++0 release right
+until idle 600
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_HalvardFirst 0
+advance message
+until yesno
++0 assert text aurora-isle:Text_HalvardAsk 0
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_HalvardAboard 0
+advance message
+until state player.zone "aurora-isle:ISLE" 3000
+until message 3000
++0 assert text aurora-isle:Text_ArriveFirst 0
+advance message
+until idle 1200
++0 assert position aurora-isle:ISLE 64 87
++0 reload
+until idle
+
+# Linnea by the fire, who lends her lighter
++0 press up
+until position 64 80 400
++0 release up
+until idle 600
++0 press left
+until position 60 80 400
++0 release left
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_LinneaHello 0
+advance message
+until yesno
++0 assert text aurora-isle:Text_LinneaAsk 0
++1 press a
++1 release a
+until message
+advance message
+until idle 1200
++0 assert var aurora-isle:VAR_QUEST 1
+
+# The wood first: Anders on the way, then the lantern, and the cold breath
++0 press right
+until position 63 80 400
++0 release right
+until idle 600
++0 press up
+until position 63 66 400
++0 release up
+until idle 600
++0 press left
+until position 58 66 400
++0 release left
+until idle 600
++0 press left
+until message 3000
++0 release left
++0 assert text aurora-isle:Text_AndersIntro 0
+advance message
+until battle 3000
+battle auto 20000
+until idle 3000
++0 assert flag aurora-isle:FLAG_BEAT_ANDERS true
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_AndersAfter 0
+advance message
+until idle 1200
++0 press up
+until position 57 64 400
++0 release up
+until idle 600
++0 press left
+until position 50 64 400
++0 release left
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text aurora-isle:Text_LanternAsk 0
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_LanternTook 0
+advance message
+until message
++0 assert text aurora-isle:Text_LanternOut 0
+advance message
+until idle 1200
++0 assert flag aurora-isle:FLAG_DARK_WOOD true
++0 assert var aurora-isle:VAR_LAMPS 0
+
+# Signe's house, and her log on the table
++0 press right
+until position 66 64 400
++0 release right
+until idle 600
++0 press up
+until state player.zone "aurora-isle:HOUSE"
++0 release up
+until idle 3000
++0 assert map aurora-isle:HOUSE
++0 press up
+until position 5 7 400
++0 release up
+until idle 600
++0 press left
+until position 4 7 400
++0 release left
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text aurora-isle:Text_LogCover 0
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_LogOne 0
+advance message
+until idle 1200
++0 assert flag aurora-isle:FLAG_READ_LOG true
++0 press right
+until position 5 7 400
++0 release right
+until idle 600
++0 press down
+until position 5 8 400
++0 release down
+until idle 600
++0 press down
+until state player.zone "aurora-isle:ISLE"
++0 release down
+until idle 3000
++0 assert map aurora-isle:ISLE
+
+# The reef first; Osvald hears what the log says
++0 press left
+until position 64 64 400
++0 release left
+until idle 600
++0 press down
+until position 64 79 400
++0 release down
+until idle 600
++0 press right
+until position 86 79 400
++0 release right
+until idle 600
++0 press down
+until position 86 80 400
++0 release down
+until idle 600
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text aurora-isle:Text_LanternAsk 0
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_LanternTook 0
+advance message
+until idle 1200
++0 assert var aurora-isle:VAR_LAMPS 1
++0 press left
+until position 85 80 400
++0 release left
+until idle 600
++0 press down
+until position 85 81 400
++0 release down
+until idle 600
++0 press down
++2 release down
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_OsvaldLit 0
+advance message
+until idle 1200
++0 reload
+until idle
+
+# Then the wood
++0 press up
+until position 85 79 400
++0 release up
+until idle 600
++0 press left
+until position 63 79 400
++0 release left
+until idle 600
++0 press up
+until position 63 64 400
++0 release up
+until idle 600
++0 press left
+until position 50 64 400
++0 release left
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text aurora-isle:Text_LanternAsk 0
++1 press a
++1 release a
+until message
+advance message
+until idle 1200
++0 assert var aurora-isle:VAR_LAMPS 2
++0 press down
+until position 50 78 400
++0 release down
+until idle 600
++0 press right
+until position 61 78 400
++0 release right
+until idle 600
++0 press down
+until position 61 80 400
++0 release down
+until idle 600
++0 press left
+until position 60 80 400
++0 release left
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_LinneaTwo 0
+advance message
+until idle 1200
+
+# The cave: Brand, then the slide over the ice to the third lantern
++0 press right
+until position 72 80 400
++0 release right
+until idle 600
++0 press up
+until position 72 79 400
++0 release up
+until idle 600
++0 press right
+until position 75 79 400
++0 release right
+until idle 600
++0 press up
+until position 75 69 400
++0 release up
+until idle 600
++0 press up
+until state player.zone "aurora-isle:CAVE"
++0 release up
+until idle 3000
++0 assert map aurora-isle:CAVE
++0 press up
+until position 15 26 400
++0 release up
+until idle 600
++0 press right
+until message 3000
++0 release right
++0 assert text aurora-isle:Text_BrandIntro 0
+advance message
+until battle 3000
+battle auto 20000
+until idle 3000
++0 assert flag aurora-isle:FLAG_BEAT_BRAND true
++0 press right
+until position 17 26 400
++0 release right
+until idle 600
++0 press up
+until position 17 19 400
++0 release up
+until idle 600
++0 press up
+until position 17 12 400
++0 release up
+until idle 600
++0 assert position aurora-isle:CAVE 17 12
++0 press right
+until position 22 12 400
++0 release right
+until idle 600
++0 assert position aurora-isle:CAVE 22 12
++0 press down
+until position 22 16 400
++0 release down
+until idle 600
++0 assert position aurora-isle:CAVE 22 16
++0 press left
+until position 10 16 400
++0 release left
+until idle 600
++0 assert position aurora-isle:CAVE 10 16
++0 press up
+until position 10 10 400
++0 release up
+until idle 600
++0 assert position aurora-isle:CAVE 10 10
++0 press up
+until position 10 5 400
++0 release up
+until idle 600
++0 press right
+until position 17 5 400
++0 release right
+until idle 600
++0 press down
+until position 17 7 400
++0 release down
+until idle 600
++0 press right
+until position 26 7 400
++0 release right
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text aurora-isle:Text_LanternAsk 0
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_LanternTook 0
+advance message
+until message
++0 assert text aurora-isle:Text_LanternAll 0
+advance message
+until idle 1200
++0 assert var aurora-isle:VAR_QUEST 2
++0 assert flag aurora-isle:FLAG_ICE_GONE true
++0 press left
+until position 17 7 400
++0 release left
+until idle 600
++0 press up
+until position 17 5 400
++0 release up
+until idle 600
++0 press left
+until position 9 5 400
++0 release left
+until idle 600
++0 press down
+until position 9 10 400
++0 release down
+until idle 600
++0 press down
+until position 9 15 400
++0 release down
+until idle 600
++0 assert position aurora-isle:CAVE 9 15
++0 press left
+until position 8 15 400
++0 release left
+until idle 600
++0 assert position aurora-isle:CAVE 8 15
++0 press down
+until position 8 19 400
++0 release down
+until idle 600
++0 assert position aurora-isle:CAVE 8 19
++0 press right
+until position 15 19 400
++0 release right
+until idle 600
++0 press down
+until position 15 29 400
++0 release down
+until idle 600
++0 press right
+until position 16 29 400
++0 release right
+until idle 600
++0 press down
+until state player.zone "aurora-isle:ISLE"
++0 release down
+until idle 3000
+
+# Up the stairs, where the ice was; Froslass by the great lamp: a run first, then a win
++0 press down
+until position 75 76 400
++0 release down
+until idle 600
++0 press left
+until position 63 76 400
++0 release left
+until idle 600
++0 press up
+until position 63 70 400
++0 release up
+until idle 600
++0 press left
+until position 61 70 400
++0 release left
+until idle 600
++0 press up
+until position 61 52 400
++0 release up
+until idle 600
++0 press up
+until message 3000
++0 release up
++0 assert text aurora-isle:Text_SummitCold 0
+advance message
+until message 3000
++0 assert text aurora-isle:Text_SummitGaze 0
+advance message
+until battle 3000
++0 battle run
+until message 3000
++0 assert text aurora-isle:Text_SummitWaits 0
+advance message
+until idle 1200
++0 assert var aurora-isle:VAR_QUEST 2
++0 reload
+until idle
++0 press up
+until position 61 49 400
++0 release up
+until idle 600
++0 press right
+until position 63 49 400
++0 release right
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_SummitGaze 0
+advance message
+until battle 3000
++0 wild flee
+battle auto 20000
+until message 3000
++0 assert text aurora-isle:Text_SummitGone 0
+advance message
+until message 3000
++0 assert text aurora-isle:Text_LampLights 0
+advance message
+
+# The aurora, and the gift
+until state player.zone "aurora-isle:SUMMIT_NIGHT" 3000
+until message 3000
++0 assert text aurora-isle:Text_LinneaSummit 0
+advance message
+until message 3000
++0 assert text aurora-isle:Text_LinneaSky 0
+advance message
+until message 3000
++0 assert text aurora-isle:Text_LinneaGift 0
+advance text
+until idle 3000
++0 assert var aurora-isle:VAR_QUEST 4
++0 assert flag aurora-isle:FLAG_TOWER_DARK false
++0 reload
+until idle
++0 press up
+until position 63 48 400
++0 release up
+until idle 600
++0 press right
+until position 69 48 400
++0 release right
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_Telescope 0
+advance message
+until idle 1200
+
+# Down the stairs, and the island as it stays
++0 press left
+until position 61 48 400
++0 release left
+until idle 600
++0 press down
+until position 61 52 400
++0 release down
+until idle 600
++0 press down
+until message 3000
++0 release down
++0 assert text aurora-isle:Text_Downstairs 0
+advance message
+until state player.zone "aurora-isle:ISLE_LIT" 3000
+until idle 3000
++0 assert position aurora-isle:ISLE_LIT 62 60
++0 assert var aurora-isle:VAR_NIGHT 1
++0 reload
+until idle
++0 press up
+until position 62 52 400
++0 release up
+until idle 600
++0 press left
+until position 59 52 400
++0 release left
+until idle 600
++0 press up
+until position 59 44 400
++0 release up
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_NightVisit 0
+advance message
+until idle 1200
++0 press down
+until position 59 50 400
++0 release down
+until idle 600
++0 press right
+until position 68 50 400
++0 release right
+until idle 600
++0 press up
+until position 68 49 400
++0 release up
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_LinneaAfterNight 0
+advance message
+until idle 1200
++0 press down
+until position 68 50 400
++0 release down
+until idle 600
++0 press left
+until position 65 50 400
++0 release left
+until idle 600
++0 press up
+until position 65 49 400
++0 release up
+until idle 600
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_Nameplate 0
+advance message
+until idle 1200
++0 press left
+until position 62 49 400
++0 release left
+until idle 600
++0 press down
+until position 62 70 400
++0 release down
+until idle 600
++0 press right
+until position 63 70 400
++0 release right
+until idle 600
++0 press down
+until position 63 80 400
++0 release down
+until idle 600
++0 press left
+until position 60 80 400
++0 release left
+until idle 600
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text aurora-isle:Text_Fire 0
++1 press a
++1 release a
+until message 3000
++0 assert text aurora-isle:Text_FireRested 0
+advance message
+until idle 1200
++0 press left
+until position 57 81 400
++0 release left
+until idle 600
++0 press up
+until position 57 78 400
++0 release up
+until idle 600
++0 press left
+until position 47 78 400
++0 release left
+until idle 600
++0 press up
+until position 47 77 400
++0 release up
+until idle 600
++0 press left
++2 release left
+until idle
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_TideFind 0
+advance text
+until idle 3000
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_TideNone 0
+advance message
+until idle 1200
+
+# Home with Halvard
++0 press down
+until position 47 78 400
++0 release down
+until idle 600
++0 press right
+until position 64 78 400
++0 release right
+until idle 600
++0 press down
+until position 64 87 400
++0 release down
+until idle 600
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+until yesno
++0 assert text aurora-isle:Text_HalvardHome 0
++1 press a
++1 release a
+until message
++0 assert text aurora-isle:Text_HalvardAboard 0
+advance message
+until state player.zone "platinum:MAP_HEADER_CANALAVE_CITY" 3000
+until idle 3000
++0 assert position platinum:MAP_HEADER_CANALAVE_CITY 44 750

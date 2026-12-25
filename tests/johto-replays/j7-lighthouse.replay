@@ -242,10 +242,6 @@ until state player.zone "hgss:MAP_OLIVINE" 600
 +0 release down
 until idle 1800
 # the Pokémon Center
-+0 press down
-until position 301 264 600
-+0 release down
-until idle
 +0 press left
 until position 293 264 600
 +0 release left

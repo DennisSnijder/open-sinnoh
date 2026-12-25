@@ -4,7 +4,8 @@ import { hitChoice, choiceRects } from '@opensinnoh/text';
 import { Driver, loadFixture, newState, testMon } from './test-support.ts';
 import { coverage, implementedOps } from './coverage.ts';
 import { ENGINE_OPS } from './engine-ops.ts';
-import { COMMAND_BY_NAME, HEARTGOLD_COMMANDS } from './commands.ts';
+import { COMMAND_BY_NAME } from './commands.ts';
+import { HEARTGOLD_COMMANDS } from './hgss-commands.ts';
 
 const fixture = loadFixture();
 const driver = () => new Driver(fixture.registries, fixture.labels, newState());
@@ -175,6 +176,22 @@ test:Params::
     d.vm.start({ label: 'test:Params', zone: 'fixture:TOWN', source: 'field-move', params: [3, 9] });
     d.until(() => !d.vm.running());
     expect(d.state.vars).toEqual({ 'fixture:VAR_SCENE': 3, 'fixture:VAR_ROOM_INTRO': 9 });
+  });
+
+  it("a moment's parameters are the base game's vars in another game's zone too, where a field script's are that game's", () => {
+    const vars = new Map(fixture.registries.vars).set('hgss:VAR_8000' as Id, { id: 'hgss:VAR_8000' as Id, sourceIndex: 0x8000, initial: 0, scope: 'temp' });
+    const labels = new Map([['test:Read' as Id, { pack: 'test', commands: parseIR(`
+test:Read::
+  set_var_from_var var(fixture:VAR_SCENE), var(fixture:VAR_MSG_PRE)
+  set_var_from_var var(fixture:VAR_ROOM_INTRO), var(hgss:VAR_8000)
+  end
+`).labels['test:Read']! }]]);
+    for (const [source, vars_] of [['moment', { 'fixture:VAR_SCENE': 7 }], ['item', { 'fixture:VAR_ROOM_INTRO': 7 }]] as const) {
+      const d = new Driver({ ...fixture.registries, vars }, labels, newState());
+      d.vm.start({ label: 'test:Read', zone: 'hgss:MAP_NEW_BARK', source, params: [7] });
+      d.until(() => !d.vm.running());
+      expect(d.state.vars).toEqual(vars_);
+    }
   });
 
   it('call stack, conditions, common scripts as a concurrent sub-context', () => {
@@ -351,6 +368,22 @@ test:Unknown::
     expect(d.log.keys.get('stub:check_has_enough_mon_for_catching_show')).toBe(1);
     expect(d.log.keys.get('stub:scr_cmd_1e4')).toBe(1);
     expect(d.state.vars['fixture:VAR_SCENE']).toBeUndefined(); // the stub returned 0 (the initial value)
+  });
+
+  it('fade_screen draws the fades with a shape scripts use; one we do not know only darkens, and is logged', () => {
+    const d = run(`
+test:Fades::
+  fade_screen 6, 1, 0, 0
+  fade_screen 6, 2, 1, 32767
+  fade_screen 6, 1, 20, 0
+  fade_screen 6, 1, 17, 0
+  fade_screen 6, 1, 12, 0
+  end
+`);
+    d.vm.start({ label: 'test:Fades', zone: 'fixture:TOWN', source: 'test' });
+    d.until(() => !d.vm.running());
+    expect(d.field.calls.filter((c) => c.startsWith('fade '))).toEqual(['fade out 6 black', 'fade in 12 white', 'fade out 6 black wedge', 'fade in 6 black circle', 'fade out 6 black']);
+    expect([...d.log.keys.keys()].filter((k) => k.startsWith('fade-type'))).toEqual(['fade-type:12']);
   });
 
   it('zone, species, item and trainer operands take a ref as well as a number', () => {

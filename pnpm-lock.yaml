@@ -347,6 +347,9 @@ importers:
       '@jitl/quickjs-wasmfile-release-sync':
         specifier: 0.32.0
         version: 0.32.0
+      '@opensinnoh/core':
+        specifier: workspace:*
+        version: link:../core
       quickjs-emscripten-core:
         specifier: 0.32.0
         version: 0.32.0

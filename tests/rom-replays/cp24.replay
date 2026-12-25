@@ -1,10 +1,10 @@
 from cp23b.replay
 # The set team raised for the rematches (docs/decisions.md "Set team raised for the rematches"):
-# Empoleon (L87) as CP23 left it, Garchomp, Luxray and Staraptor to 85 with their League moves (Fire Fang over Cut for
-# Garchomp), Bibarel (the HM user) last as before. At 80, Cynthia's rematch (74-78) was lost on seed 3.
-party 1 platinum:SPECIES_GARCHOMP 85 platinum:MOVE_EARTHQUAKE platinum:MOVE_DRAGON_CLAW platinum:MOVE_CRUNCH platinum:MOVE_FIRE_FANG
-party 2 platinum:SPECIES_LUXRAY 85 platinum:MOVE_THUNDER_FANG platinum:MOVE_CRUNCH platinum:MOVE_ICE_FANG platinum:MOVE_FIRE_FANG
-party 3 platinum:SPECIES_STARAPTOR 85 platinum:MOVE_BRAVE_BIRD platinum:MOVE_CLOSE_COMBAT platinum:MOVE_AERIAL_ACE platinum:MOVE_QUICK_ATTACK
+# Empoleon (L87) as CP23 left it, Garchomp, Luxray and Staraptor to 90 with their League moves (Fire Fang over Cut for
+# Garchomp), Bibarel (the HM user) last as before. At 80, Cynthia's rematch (74-78) was lost on seed 3, at 85 on seed 2.
+party 1 platinum:SPECIES_GARCHOMP 90 platinum:MOVE_EARTHQUAKE platinum:MOVE_DRAGON_CLAW platinum:MOVE_CRUNCH platinum:MOVE_FIRE_FANG
+party 2 platinum:SPECIES_LUXRAY 90 platinum:MOVE_THUNDER_FANG platinum:MOVE_CRUNCH platinum:MOVE_ICE_FANG platinum:MOVE_FIRE_FANG
+party 3 platinum:SPECIES_STARAPTOR 90 platinum:MOVE_BRAVE_BIRD platinum:MOVE_CLOSE_COMBAT platinum:MOVE_AERIAL_ACE platinum:MOVE_QUICK_ATTACK
 until idle 3000
 +0 reload
 # CP24: from Snowpoint south over Routes 217 and 216, Mt. Coronet, Route 211, Celestic,
@@ -651,9 +651,6 @@ until state repel 0 6000
 +90 press a
 +1 release a
 until idle 3000
-+0 press down
-until position 720 695 6000
-+0 release down
 +0 press left
 until position 712 695 6000
 +0 release left

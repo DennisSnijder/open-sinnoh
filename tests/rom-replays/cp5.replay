@@ -85,6 +85,12 @@ until idle
 until position 242 749
 +0 release left
 +0 press down
+until position 242 753
++0 release down
+# Lass Kaitlin wanders about (243, 757) and may not be beaten yet: past her while she is at the far side
+until state objects[localId=2].x 243 3000
+until state objects[localId=2].x 244 3000
++0 press down
 until position 242 756
 +0 release down
 +0 press left
@@ -267,9 +273,6 @@ until idle
 # the player talks to her from the west. Bug Catcher Brandon walks 178–182 on z 685 (sight 1): the player
 # crosses at x 177 right after he turns at 182.
 +0 press b
-+0 press down
-until position 180 699
-+0 release down
 +0 press left
 until position 172 699
 +0 release left
@@ -448,9 +451,6 @@ until idle
 until state player.zone "platinum:MAP_HEADER_FLOAROMA_TOWN" 3000
 +0 release down
 until idle
-+0 press down
-until position 163 642
-+0 release down
 +0 press right
 until position 168 642
 +0 release right

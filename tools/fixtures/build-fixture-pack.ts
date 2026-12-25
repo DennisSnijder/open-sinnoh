@@ -91,6 +91,7 @@ const B = {
   JUMP_SOUTH: 0x3b,
   WARP_STAIRS_EAST: 0x5e,
   WARP_STAIRS_WEST: 0x5f,
+  WARP_ENTRANCE_SOUTH: 0x65,
   DOOR: 0x69,
   PC: 0x83,
   PC_COMPARE: 0x84,
@@ -184,6 +185,8 @@ const terrainTiles = grid((x, z) => {
     '13,9': B.MUD_DEEP,
     '14,9': B.MUD_WITH_GRASS,
     '16,9': B.UNKNOWN_x3C,
+    '10,12': B.WARP_ENTRANCE_SOUTH,
+    '11,12': B.WARP_ENTRANCE_SOUTH,
     '18,7': B.SLIDE_EASTWARD,
     '19,7': B.SLIDE_EASTWARD,
     '20,6': BLOCKED,
@@ -568,14 +571,18 @@ const data = {
   // Field effect renderers the terrain spawns (decomp FIELD_EFFECT_RENDERER_* index as sourceIndex).
   fieldEffects: [
     { id: id('FLDEFF_TRACKS'), sourceIndex: 0x0b, name: '0B', sprite: id('SPRITE_EFFECTS') },
+    { id: id('FLDEFF_WARP_ARROW'), sourceIndex: 0x0e, name: 'WARP_ARROW', sprite: id('SPRITE_EFFECTS') },
     { id: id('FLDEFF_SURF_MOUNT'), sourceIndex: 0x0f, name: 'SURF_MOUNT', sprite: id('SPRITE_EFFECTS') },
     { id: id('FLDEFF_ROCK_CLIMB_MOUNT'), sourceIndex: 0x10, name: '10', sprite: id('SPRITE_EFFECTS') },
     { id: id('FLDEFF_SPLASH'), sourceIndex: 0x11, name: '11', sprite: id('SPRITE_EFFECTS'), animations: { splash: { clip: 'splash', ticks: 12 } } },
     { id: id('FLDEFF_MUD'), sourceIndex: 0x12, name: '12', sprite: id('SPRITE_EFFECTS'), animations: { mud: { clip: 'mud', ticks: 10 } } },
     { id: id('FLDEFF_RIPPLE'), sourceIndex: 0x15, name: '15', sprite: id('SPRITE_EFFECTS') },
     { id: id('FLDEFF_TALL_GRASS'), sourceIndex: 0x13, name: 'TALL_GRASS', sprite: id('SPRITE_EFFECTS'), animations: { rustle: { clip: 'rustle', ticks: 13 } } },
+    { id: id('FLDEFF_LANDING_DUST'), sourceIndex: 0x17, name: 'LANDING_DUST', sprite: id('SPRITE_EFFECTS'), animations: { dust: { clip: 'dust', ticks: 9 } } },
     { id: id('FLDEFF_VERY_TALL_GRASS'), sourceIndex: 0x18, name: 'VERY_TALL_GRASS', sprite: id('SPRITE_EFFECTS'), animations: { rustle: { clip: 'rustle', ticks: 13 } } },
     { id: id('FLDEFF_MUD_GRASS'), sourceIndex: 0x19, name: 'MUD_GRASS', sprite: id('SPRITE_EFFECTS'), animations: { rustle: { clip: 'rustle', ticks: 3 } } },
+    { id: id('FLDEFF_DISGUISE_MOUND'), sourceIndex: 0x1a, name: 'DISGUISE_MOUND_ROCK', sprite: id('SPRITE_EFFECTS') },
+    { id: id('FLDEFF_REVEAL_SMOKE'), sourceIndex: 0x1b, name: 'REVEAL_SMOKE', sprite: id('SPRITE_EFFECTS'), animations: { smoke: { clip: 'smoke', ticks: 7 } } },
     // Destroy-obstacle animations (no renderer index: found by name).
     { id: id('FLDEFF_CUT'), name: 'CUT', sprite: id('SPRITE_EFFECTS'), animations: { cut: { clip: 'cut', ticks: 45 } } },
     { id: id('FLDEFF_ROCK_SMASH'), name: 'ROCK_SMASH', sprite: id('SPRITE_EFFECTS'), animations: { smash: { clip: 'smash', ticks: 45 } } },
@@ -1374,6 +1381,8 @@ fixture:Shop_Healer::
 
 fixture:Room_BlackOutRecover::
   lock_all
+  fade_screen 6, 1, 1, 0
+  wait_fade_screen
   heal_party
   message text(fixture:Text_BlackOutRecover)
   wait_button

@@ -2,28 +2,29 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import type { Camera as CameraRecord, Zone } from '@opensinnoh/contracts';
-import type { EnhancedConfig } from './config.ts';
-import { AO_SHADER, DOF_SHADER, GRADE_SHADER, SUN_SHADER } from './shaders.ts';
+import type { Camera as CameraRecord, Weather, Zone } from '@opensinnoh/contracts';
+import { underSky, type Place } from './place.ts';
+import { angledPitch, type EnhancedConfig } from './config.ts';
+import { DOF_SHADER, GRADE_SHADER, SUN_SHADER } from './shaders.ts';
 import { Particles, particleKinds } from './particles.ts';
 import { LampGlows } from './lamps.ts';
-import { bloomAt, goldenAt, gradeAt, nightAt, sunDirection } from './time.ts';
+import { CastShadows, fallAt, fallByLamps, type Caster } from './cast-shadows.ts';
+import { LampLight } from './lamp-light.ts';
+import { SceneLightPass } from './scene-light.ts';
+import { reduceFlashing } from '../flash.ts';
+import { bloomAt, goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
 
 /**
  * Enhanced visuals (prototype; config.ts): a lazy chunk, loaded only once a config turns an effect on. The field
- * renderer hands it the camera after the DS placed it (`placeCamera`), the character shadows (`stretchShadows`) and
+ * renderer hands it the camera after the DS placed it (`placeCamera`), the characters' shadows (`castShadows`) and
  * the composited DS frame (`begin` redirects the composite into this chunk's buffer, `finish` draws the particles,
  * the lamp glows and the post chain to the screen). The 2D layers (weather, darkness, fades) stay on top, unchanged.
  */
 
 const DEG = Math.PI / 180;
-const OUTDOORS = new Set<Zone['mapType']>(['town', 'city', 'route', 'outdoors']);
 
 /** What the angled camera does to the DS preset: the FOV's tangent grows by this, the distance shrinks by it. */
 const FOV_SCALE = 1.37;
-/** The angled camera's pitch: the DS pitch less this, but no lower than `MIN_PITCH` (degrees). */
-const PITCH_DROP = 21;
-const MIN_PITCH = 30;
 /** Follow: the target's lag (seconds to close 63 %), how far ahead it looks (ticks of movement) and its leash. */
 const FOLLOW_LAG = 0.2;
 const LOOKAHEAD_TICKS = 10;
@@ -42,23 +43,34 @@ export interface EnhancedFrame {
   depth: THREE.Texture;
   /** Clock seconds since midnight. */
   seconds: number;
-  zone: Zone;
-  /** A weather draws (rain, snow, fog, sandstorm): no particles. */
-  weather: boolean;
+  mapType: Zone['mapType'];
+  place: Place;
+  /** The weather over the ground (weather.ts `overGround`). */
+  weather: { fair: boolean; particles: boolean; rain: number };
   /** The field is fogged: no sun, and the bloom spares the fog's pale colour. */
   fog: boolean;
   /** The player's feet (world), for the focus. */
   player: THREE.Vector3 | null;
   /** The camera target (world). */
   target: THREE.Vector3;
-  /** The scene's light-source meshes (light-sources.ts). */
+  /** The light-source meshes to draw here (light-sources.ts), the same list while they stay, and the built chunks. */
   glows: readonly THREE.Mesh[];
+  ground: readonly THREE.Object3D[];
+  /** The composite's second target: what the water is (composite.ts `FieldOutput.water`). */
+  field: THREE.Texture;
 }
+
+/** Contact shade's strength. */
+const AO_STRENGTH = 0.55;
+/** What moves runs this much slower under "reduce motion", and what twinkles also under "reduce flashing". */
+const CALM = 0.12;
+/** Seconds for the clouds' shadows to come and go with the weather. */
+const CLOUDS_EASE = 3;
 
 export class EnhancedPipeline {
   private config: EnhancedConfig;
   private readonly composer: EffectComposer;
-  private readonly ao: ShaderPass;
+  private readonly light = new SceneLightPass();
   private readonly bloom: UnrealBloomPass;
   private readonly sun: ShaderPass;
   private readonly dofH: ShaderPass;
@@ -66,7 +78,16 @@ export class EnhancedPipeline {
   private readonly grade: ShaderPass;
   private readonly particles = new Particles();
   private readonly lamps = new LampGlows();
+  /** The lamps' light on the ground, from the first night on; its grain is the config's. */
+  private pools: LampLight | null = null;
+  /** How much lamps lit the last frame, 0..1. */
+  private lampLevel = 0;
+  private readonly casts = new CastShadows();
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /** Seconds of what moves and what twinkles, and the clouds' share. */
+  private readonly clock = { last: performance.now(), moves: 0, twinkles: 0, clouds: 1 };
   private readonly size = new THREE.Vector2(1, 1);
+  private dsPixel = 1;
   private follow: { aim: THREE.Vector3; ahead: THREE.Vector3; last: number } | null = null;
 
   constructor(
@@ -77,13 +98,12 @@ export class EnhancedPipeline {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.composer = new EffectComposer(renderer, target);
     this.composer.setPixelRatio(1);
-    this.ao = new ShaderPass(AO_SHADER);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.4, 0.5, 0.85);
     this.sun = new ShaderPass(SUN_SHADER);
     this.dofH = new ShaderPass(DOF_SHADER);
     this.dofV = new ShaderPass(DOF_SHADER);
     this.grade = new ShaderPass(GRADE_SHADER);
-    for (const p of [this.ao, this.bloom, this.sun, this.dofH, this.dofV, this.grade]) this.composer.addPass(p);
+    for (const p of [this.light, this.bloom, this.sun, this.dofH, this.dofV, this.grade]) this.composer.addPass(p);
     this.setConfig(config);
   }
 
@@ -91,28 +111,32 @@ export class EnhancedPipeline {
     if (config.camera !== this.config.camera) this.follow = null;
     const resize = config.lowPower !== this.config.lowPower;
     this.config = config;
-    if (resize) this.setSize(this.size.x, this.size.y);
-    // Phones: the cheaper AO and depth of field (shaders.ts `LOW`).
-    for (const pass of [this.ao, this.dofH, this.dofV]) {
+    this.light.configure({ mirror: config.water === 'mirror' && !config.lowPower, low: config.lowPower });
+    if (!config.casts) this.casts.dispose();
+    if (resize || !config.pools) {
+      this.pools?.dispose();
+      this.pools = null;
+    }
+    if (resize) this.setSize(this.size.x, this.size.y, this.dsPixel);
+    // Phones: the cheaper depth of field (shaders.ts `LOW`).
+    for (const pass of [this.dofH, this.dofV]) {
       const low = 'LOW' in pass.material.defines;
       if (low === config.lowPower) continue;
       if (config.lowPower) pass.material.defines.LOW = '';
       else delete pass.material.defines.LOW;
       pass.material.needsUpdate = true;
     }
-    this.ao.enabled = config.ao;
     this.bloom.enabled = config.bloom || config.lamps;
     this.sun.enabled = config.sun;
-    this.dofH.enabled = config.dof;
-    // Phones blur in the first pass alone (a disc).
-    this.dofV.enabled = config.dof && !config.lowPower;
     // The grade pass always runs last: it writes the screen (neutral when grading is off).
     this.grade.enabled = true;
   }
 
-  /** The drawing buffer's size in device pixels. */
-  setSize(width: number, height: number): void {
+  /** The drawing buffer's size in device pixels, `dsPixel` of them to a DS pixel. */
+  setSize(width: number, height: number, dsPixel: number): void {
     this.size.set(width, height);
+    this.dsPixel = dsPixel;
+    this.light.setPixels(width, height, dsPixel);
     this.composer.setSize(width, height);
     // Phones: the bloom's mip chain at a quarter of the pixels (UnrealBloomPass's mip count is fixed).
     if (this.config.lowPower) this.bloom.setSize(Math.max(2, Math.round(width / 2)), Math.max(2, Math.round(height / 2)));
@@ -132,10 +156,12 @@ export class EnhancedPipeline {
    * The angled camera, after the DS placed `camera` (`dsFov`: the DS preset's FOV widened to the view): lower pitch,
    * wider FOV, nearer, framing the same ground size at the target; `follow` lags and looks ahead of the target. The
    * view reaches farther, so the far plane moves out (fog then reads linear depth: composite.ts LinearFog). Returns how far the view reaches on the ground, for chunk loading, or
-   * null when the DS camera stays: the camera is off, the preset is orthographic, or the zone is not `cameraAllowed`.
+   * null when the DS camera stays: the camera is off, or the preset is orthographic, or
+   * the place is not under the sky: caves show the void past their rooms and props south of the player cover it, and
+   * Spear Pillar shows it past its platform.
    */
-  placeCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, rec: CameraRecord, target: THREE.Vector3, velocity: THREE.Vector3, dsFov: number, zoom: number, allowed: boolean): Reach | null {
-    if (this.config.camera === 'off' || !allowed || !(camera instanceof THREE.PerspectiveCamera)) {
+  placeCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, rec: CameraRecord, target: THREE.Vector3, velocity: THREE.Vector3, dsFov: number, zoom: number, place: Place): Reach | null {
+    if (this.config.camera === 'off' || !underSky(place) || !(camera instanceof THREE.PerspectiveCamera)) {
       this.follow = null;
       return null;
     }
@@ -143,8 +169,7 @@ export class EnhancedPipeline {
     camera.fov = (2 * Math.atan(tan)) / DEG;
     camera.far = rec.far * 1.8;
     camera.updateProjectionMatrix();
-    const sign = Math.sign(rec.angle[0]) || -1;
-    const pitch = sign * Math.max(MIN_PITCH, Math.abs(rec.angle[0]) - PITCH_DROP) * DEG;
+    const pitch = angledPitch(rec.angle[0]) * DEG;
     const distance = (rec.distance + zoom) / FOV_SCALE;
     const aim = target.clone();
     if (this.config.camera === 'follow') {
@@ -171,26 +196,38 @@ export class EnhancedPipeline {
   }
 
   /**
-   * Long character shadows at golden hour: each shadow turns away from the sun and stretches with its low elevation.
-   * The shadows' own position and scale are set each frame before this; their rotation is ours.
+   * The characters' shadows in their own shape, in place of the DS's round ones: away from the sun or the moon in fair
+   * weather under the open sky, and from the lamps at night (cast-shadows.ts). Elsewhere the round ones stay.
    */
-  stretchShadows(shadows: readonly THREE.Object3D[], seconds: number, zone: Zone): void {
-    const on = this.config.sun && OUTDOORS.has(zone.mapType);
-    const sun = sunDirection(seconds / 3600);
-    const golden = goldenAt(seconds / 3600);
-    const away = new THREE.Vector3(-sun.x, 0, -sun.z);
-    const flat = away.length();
-    const length = on && sun.y > 0 && flat > 0.01 ? 1 + Math.min(2.2, (flat / Math.max(0.15, sun.y)) * 0.5) * Math.max(0.35, golden) : 1;
-    for (const s of shadows) {
-      if (!on || length === 1) {
-        s.rotation.y = 0;
-        continue;
-      }
-      away.normalize();
-      s.rotation.y = Math.atan2(away.x, away.z);
-      s.scale.z *= length;
-      s.position.addScaledVector(away, (length - 1) * 4);
-    }
+  castShadows(scene: THREE.Scene, casters: readonly Caster[], seconds: number, place: Place, fair: boolean, ground: (x: number, z: number, y: number) => number): void {
+    if (!this.config.casts) return;
+    const hour = seconds / 3600;
+    const night = this.lampLevel;
+    const sky = fallAt(hour);
+    if (place !== 'open' || !fair) sky.alpha = 0;
+    const lamps = night > 0 ? (this.pools?.lamps ?? []) : [];
+    this.casts.update(scene, casters, (at) => fallByLamps(at, sky, lamps, night), ground);
+  }
+
+  /** Before frames without the enhanced look (the Distortion World, the binoculars). */
+  dropShadows(): void {
+    this.casts.dispose();
+  }
+
+  /** Water mirrors the people by it here, so the DS's own mirrored sprites would show them twice. */
+  mirrors(place: Place): boolean {
+    return this.config.water === 'mirror' && !this.config.lowPower && underSky(place);
+  }
+
+  /** The leaves over woods are light and shade on the ground, not the DS's layer over the picture. */
+  lightsWoods(place: Place): boolean {
+    return this.config.woods && place === 'woods';
+  }
+
+  /** The weather's fog in woods: green haze by day, blue by night. The DS's is white, and the angled view reaches far into it. */
+  woodsFog(fog: NonNullable<Weather['fog']>, place: Place, seconds: number): NonNullable<Weather['fog']> {
+    if (place !== 'woods' || (!this.config.woods && this.config.camera === 'off')) return fog;
+    return { ...fog, color: woodsAt(seconds / 3600).haze };
   }
 
   /** Sends the composite to this chunk's buffer (call instead of drawing to the screen). */
@@ -201,12 +238,12 @@ export class EnhancedPipeline {
   /** Particles and lamp glows into the buffer, then the post chain to the screen. */
   finish(frame: EnhancedFrame): void {
     const { camera, depth } = frame;
-    // Indoors and in caves the DS light does not follow the clock: neither does the look, and there is no sun.
-    const outdoors = OUTDOORS.has(frame.zone.mapType);
+    // Where the DS light does not follow the clock, neither does the look, and there is no sun.
+    const outdoors = underSky(frame.place);
     const hour = outdoors ? frame.seconds / 3600 : 12;
     const night = nightAt(frame.seconds / 3600);
     // No sun at night.
-    const sunOn = this.config.sun && outdoors && night < 0.9 && !frame.fog;
+    const sunOn = this.config.sun && frame.place === 'open' && night < 0.9 && !frame.fog;
     const golden = goldenAt(hour);
     const [w, h] = [this.size.x, this.size.y];
     const persp = camera instanceof THREE.PerspectiveCamera;
@@ -214,18 +251,46 @@ export class EnhancedPipeline {
     const lin = { uNear: camera.near, uFar: camera.far, uPersp: persp };
     const r = this.renderer;
 
+    const { clock } = this;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - clock.last) / 1000);
+    clock.last = now;
+    clock.moves += dt * (this.calm.matches ? CALM : 1);
+    clock.twinkles += dt * (this.calm.matches || reduceFlashing() ? CALM : 1);
+    clock.clouds = THREE.MathUtils.clamp(clock.clouds + (frame.weather.fair ? dt : -dt) / CLOUDS_EASE, 0, 1);
+
     if (this.config.particles) {
-      const kinds = frame.weather ? [] : particleKinds(frame.zone, frame.seconds / 3600);
-      this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp);
+      const kinds = (!frame.weather.fair || frame.weather.particles) && frame.place === 'open' ? [] : particleKinds(frame.place, frame.mapType, frame.seconds / 3600);
+      this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp, clock.moves);
     }
-    // Lamps and windows light at night, outdoors only.
-    const lampLevel = outdoors ? night : 0;
+    // Lamps and windows light at night; what a mod calls a lamp lights a cave too, or a place where it is always night.
+    const lampLevel = outdoors ? night : frame.place === 'cave' && frame.glows.length ? 1 : 0;
+    this.lampLevel = lampLevel;
     if (this.config.lamps && lampLevel > 0.05) this.lamps.draw(r, camera, frame.glows, depth, w, h, persp, lampLevel);
 
-    if (this.config.ao) {
-      set(this.ao, { tDepth: depth, uProjScale: projScale, uStrength: 0.55 });
-      (uniforms(this.ao).uTexel!.value as THREE.Vector2).set(1 / w, 1 / h);
-      setLin(this.ao, lin);
+    this.light.enabled = this.config.ao || (this.config.pools > 0 && lampLevel > 0) || (outdoors && (this.config.clouds || this.config.woods || this.config.water !== 'off'));
+    if (this.light.enabled) {
+      const strength = this.config.pools * lampLevel;
+      if (strength > 0) {
+        this.pools ??= new LampLight(this.config.lowPower ? 320 : 640);
+        this.pools.update(r, frame.glows, frame.ground, frame.target);
+      }
+      const wet = outdoors && this.config.water !== 'off' ? frame.weather.rain : 0;
+      this.light.set({
+        camera,
+        depth,
+        field: frame.field,
+        target: frame.target,
+        time: clock.moves,
+        twinkle: clock.twinkles,
+        ao: this.config.ao ? AO_STRENGTH : 0,
+        clouds: this.config.clouds && frame.place === 'open' ? clock.clouds * (1 - night) : 0,
+        canopy: { amount: this.lightsWoods(frame.place) ? 1 : 0, ...woodsAt(hour) },
+        lamps: { strength, map: this.pools?.texture ?? null, middle: this.pools?.middle ?? frame.target },
+        water: outdoors && this.config.water !== 'off' ? 1 : 0,
+        wet,
+        ...skyAt(hour, wet),
+      });
     }
     if (this.bloom.enabled) {
       const b = bloomAt(hour, this.config.lamps);
@@ -251,7 +316,12 @@ export class EnhancedPipeline {
       u.uFlare!.value = golden;
       (u.uColor!.value as THREE.Color).setRGB(1, 0.78 + 0.2 * (1 - golden), 0.45 + 0.4 * (1 - golden));
     }
-    if (this.config.dof) {
+    // Rooms are too small to be a miniature: there the blur ate half the furniture.
+    const dof = this.config.dof && frame.place !== 'indoors';
+    this.dofH.enabled = dof;
+    // Phones blur in the first pass alone (a disc).
+    this.dofV.enabled = dof && !this.config.lowPower;
+    if (dof) {
       const focus = (frame.player ?? frame.target).clone().add(new THREE.Vector3(0, 12, 0));
       const view = focus.clone().applyMatrix4(camera.matrixWorldInverse);
       const screen = focus.clone().project(camera);
@@ -261,7 +331,7 @@ export class EnhancedPipeline {
         [this.dofV, new THREE.Vector2(0, 1 / h)],
       ] as const) {
         (uniforms(pass).uTexel!.value as THREE.Vector2).set(1 / w, 1 / h);
-        set(pass, { tDepth: depth, uDir: dir, uFocusY: screen.y * 0.5 + 0.5, uFocusZ: focusZ, uBand: 0.12, uMaxR: Math.max(4, h / 90) });
+        set(pass, { tDepth: depth, uDir: dir, uFocusY: screen.y * 0.5 + 0.5, uFocusZ: focusZ, uBand: 0.24, uMaxR: Math.max(3, h / 140) });
         setLin(pass, lin);
       }
     }
@@ -285,7 +355,9 @@ export class EnhancedPipeline {
     this.composer.renderTarget1.dispose();
     this.composer.renderTarget2.dispose();
     this.composer.dispose();
-    for (const p of [this.ao, this.sun, this.dofH, this.dofV, this.grade]) p.dispose();
+    for (const p of [this.light, this.sun, this.dofH, this.dofV, this.grade]) p.dispose();
+    this.pools?.dispose();
+    this.casts.dispose();
     this.bloom.dispose();
     this.particles.dispose();
     this.lamps.dispose();

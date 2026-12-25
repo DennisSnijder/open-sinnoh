@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
-import type { PoketchAppRecord } from '@opensinnoh/contracts';
+import type { PoketchAppRecord, SaveEnvelope } from '@opensinnoh/contracts';
 import { createBattle } from '@opensinnoh/battle';
 import { createGame, gameDriver, runReplay, saveFromJson, saveToJson, type Game } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
@@ -24,15 +24,15 @@ const packs = [readPack('fixture'), readPack('demo-mod')];
 /** Pack files by AssetRef, from the packs folder; `override` replaces a file's text. */
 const files = (override: Record<string, string> = {}) => async (ref: Id) => override[ref] ?? readFileSync(join(PACKS_DIR, ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)), 'utf8');
 
-async function game(override: Record<string, string> = {}, failed: string[] = []): Promise<Game> {
-  const g = createGame({ packs, createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, now: () => '1970-01-01T00:00:00.000Z', modFiles: files(override), modSandbox: loadSandboxEngine, modAppFailed: (app: PoketchAppRecord, e) => failed.push(`${app.name}: ${e.message}`) });
+async function game(override: Record<string, string> = {}, failed: string[] = [], modClock?: () => number): Promise<Game> {
+  const g = createGame({ packs, createWorld, createScriptRunner, createApp, createBattle, createPoketch, seed: 1, now: () => '1970-01-01T00:00:00.000Z', modFiles: files(override), modSandbox: loadSandboxEngine, modAppFailed: (app: PoketchAppRecord, e) => failed.push(`${app.name}: ${e.message}`), ...(modClock ? { modClock } : {}) });
   await g.loadModCode();
   return g;
 }
 
 /** A game with the Digital Watch and Tally given, Tally shown, standing in the town. */
-async function withTally(override: Record<string, string> = {}, failed: string[] = []): Promise<Game> {
-  const g = await game(override, failed);
+async function withTally(override: Record<string, string> = {}, failed: string[] = [], modClock?: () => number): Promise<Game> {
+  const g = await game(override, failed, modClock);
   for (let i = 0; i < 600 && !g.canSave(); i++) g.advance(1);
   const s = g.save();
   Object.assign(s.state.poketch, { enabled: true, apps: [WATCH, TALLY], current: TALLY });
@@ -153,6 +153,61 @@ describe('mod Pokétch apps', () => {
     const broken: string[] = [];
     await withTally({ 'demo-mod:poketch/tally.js': 'export function (' }, broken);
     expect(broken).toEqual([expect.stringMatching(/^Tally: mod demo-mod:APP_TALLY: <module> threw: SyntaxError/)]);
+  });
+
+  it('turns an app off for this session once it takes over a quarter of the time for five seconds in a row', async () => {
+    const failed: string[] = [];
+    // A clock of its own: each look at it is `cost` ms after the last, so every call of the app takes `cost` ms.
+    let time = 0;
+    let cost = 10;
+    const g = await withTally({}, failed, () => (time += cost));
+    g.advance(120);
+    expect(failed).toEqual([]);
+    g.advance(60);
+    expect(failed).toEqual(['Tally: It slowed the whole game down: its code took about 10 ms of every 33 ms.']);
+    expect(g.poketch()!.info).toEqual({ app: 'Tally', off: true });
+    // Nothing of it reaches the save, and the game goes on. A new game or a loaded save does not try it again.
+    const save = g.save();
+    expect(save.state.poketch.appsOff).toBeUndefined();
+    expect(save.state.poketch.appState).toHaveProperty([TALLY]);
+    cost = 0;
+    g.load(save, 'arrival');
+    g.advance(60);
+    expect(g.poketch()!.info).toEqual({ app: 'Tally', off: true });
+    expect(failed).toHaveLength(1);
+  });
+
+  it('keeps an app that is slow only now and then: hitches, a bad few seconds, a tab that wakes up', async () => {
+    const failed: string[] = [];
+    let time = 0;
+    let cost = 3;
+    const g = await withTally({}, failed, () => (time += cost));
+    const at = (ms: number, ticks: number) => {
+      cost = ms;
+      g.advance(ticks);
+      cost = 3;
+    };
+    for (let minute = 0; minute < 3; minute++) {
+      at(400, 4); // a hitch
+      g.advance(100);
+      at(3_600_000, 1); // the tab slept for an hour in the middle of a call
+      g.advance(100);
+      at(80, 100); // three seconds in which the whole phone is slow
+      g.advance(100);
+    }
+    expect(failed).toEqual([]);
+    tap(g, 100, 120);
+    expect(g.poketch()!.info).toMatchObject({ taps: 1 });
+  });
+
+  it('turns an app off whose state is nested too deep to be saved; the game still saves', async () => {
+    const failed: string[] = [];
+    const deep = `export const init = () => 0;
+      export const step = () => { let s = 0; for (let i = 0; i < 3000; i++) s = [s]; return s; };
+      export const view = () => ({});`;
+    const g = await withTally({ 'demo-mod:poketch/tally.js': deep }, failed);
+    expect(failed).toEqual(["Tally: mod demo-mod:APP_TALLY: step returned a bad result: the result's lists and objects are nested more than 64 deep"]);
+    expect((saveFromJson(saveToJson(g.save())) as SaveEnvelope).state.poketch.appState).toEqual({ [TALLY]: 0 });
   });
 
   it('runs before its code is loaded only loudly', async () => {

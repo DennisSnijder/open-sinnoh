@@ -3,6 +3,8 @@ import type { AssetRef, StubLog, TextureAnimation } from '@opensinnoh/contracts'
 import type { Id } from '@opensinnoh/core';
 import { pixelTexture, splitRef, type AssetCache } from './assets.ts';
 import { fieldOutputs, translucentId } from './composite.ts';
+import type { GlowKind } from './enhanced/light-sources.ts';
+import { WATER, waterOf } from './water.ts';
 
 /**
  * DS material state carried in glTF `materials[].extras.lantern` (contracts records.ts, Model). Every field
@@ -20,6 +22,7 @@ interface OpenSinnohExtras {
   depthUpdate?: boolean;
   texture?: string;
   palette?: string;
+  glow?: GlowKind;
 }
 
 const SIDES = { back: THREE.FrontSide, front: THREE.BackSide, none: THREE.DoubleSide } as const;
@@ -213,6 +216,11 @@ export class Materials {
     return ((src.userData.lantern ?? {}) as OpenSinnohExtras).texture ?? (src as THREE.MeshStandardMaterial).map?.name ?? '';
   }
 
+  /** What a mod's model says the material is to the enhanced visuals (extras `glow`): a lamp or a window. */
+  static glow(src: THREE.Material): GlowKind | undefined {
+    return ((src.userData.lantern ?? {}) as OpenSinnohExtras).glow;
+  }
+
   convert(src: THREE.Material, set: AssetRef | undefined, vertexColors: boolean, modelAnimations: readonly TextureAnimation[] = [], own?: AssetRef): Promise<THREE.Material> {
     if (own === set) own = undefined;
     const ex = (src.userData.lantern ?? {}) as OpenSinnohExtras;
@@ -222,7 +230,7 @@ export class Materials {
     const anim = modelAnimations.find(matches) ?? this.textureAnimations.find(matches);
     const fade = modelAnimations.find((a) => a.kind === 'alpha' && a.material === src.name) as Fading['anim'] | undefined;
     const color = (src as THREE.MeshStandardMaterial).color?.getHexString() ?? 'ffffff';
-    const key = [glMap?.uuid ?? `${set}/${own ?? ''}/${ex.texture}__${ex.palette}`, color, ex.alpha ?? 31, ex.cull ?? 'back', ex.lit ?? false, vertexColors, ex.fog ?? false, ex.polygonId ?? 0, anim?.id ?? '', fade?.id ?? ''].join('|');
+    const key = [glMap?.uuid ?? `${set}/${own ?? ''}/${ex.texture}__${ex.palette}`, color, ex.alpha ?? 31, ex.cull ?? 'back', ex.lit ?? false, vertexColors, ex.fog ?? false, ex.polygonId ?? 0, anim?.id ?? '', fade?.id ?? '', waterOf(src.name)].join('|');
     let p = this.cache.get(key);
     if (!p) {
       p = this.build(src, ex, glMap, set, vertexColors, anim, fade, own);
@@ -268,9 +276,11 @@ export class Materials {
     };
     const polygonId = ex.polygonId ?? 0;
     const fog = ex.fog ?? false;
+    const water = waterOf(src.name);
+    const marks = water === WATER.none ? {} : { water };
     // Lit materials are lit per vertex when the chunk is built (lighting.ts), so every material is unlit here.
     const opaque = (texelsOnly: boolean) =>
-      fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: false, depthWrite: true, alphaTest: 0.5 }), { polygonId, fog, cutaway: true, ...(texelsOnly ? { texels: 'opaque' as const } : {}) });
+      fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: false, depthWrite: true, alphaTest: 0.5 }), { polygonId, fog, cutaway: true, ...marks, ...(texelsOnly ? { texels: 'opaque' as const } : {}) });
     // Translucent pixels keep the depth under them unless the material sets depth update.
     const translucent = () =>
       translucentId(

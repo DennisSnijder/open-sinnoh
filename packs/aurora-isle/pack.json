@@ -1,0 +1,11 @@
+{
+  "id": "aurora-isle",
+  "name": "Aurora Isle",
+  "author": "OpenSinnoh",
+  "description": "A boat from Canalave City to a snowy isle, where a great lamp has been dark for years.",
+  "version": "1.0.0",
+  "engine": "^1.0.0",
+  "base": "platinum",
+  "dependencies": { "platinum": "^0.1.0" },
+  "loadAfter": ["platinum"]
+}

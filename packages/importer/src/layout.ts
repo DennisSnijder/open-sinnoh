@@ -55,7 +55,7 @@ const PATHS: Readonly<Record<RomLanguage, Readonly<Record<string, string>>>> = {
  * then the entry goes (layout.test.ts: a table is either placed or unmeasured).
  */
 const UNMEASURED: Readonly<Record<string, readonly string[]>> = {
-  'platinum-de-rev0': ['platinum.accessoryShop', 'platinum.weatherSway'],
+  'platinum-de-rev0': ['platinum.accessoryShop', 'platinum.weatherSway', 'platinum.renderDetails'],
 };
 /** The same for files: `findFile` looks for the name where this build keeps its localized files. */
 const UNMEASURED_FILES: Readonly<Record<string, readonly string[]>> = {

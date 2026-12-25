@@ -176,9 +176,9 @@ export function showGameChoice(games: readonly { id: string; name: string }[], o
 }
 
 /** The calm notice above the window: why the ROM page is back (a re-import), and that the save is safe. */
-export function showRomNotice(title: string, text: string): void {
+export function showRomNotice(title: string, text: string, action?: HTMLElement): void {
   const slot = $('rom-notice');
-  slot.replaceChildren(banner(title, text, { tone: 'info' }));
+  slot.replaceChildren(banner(title, text, { tone: 'info', ...(action ? { action } : {}) }));
   slot.hidden = false;
   // The same ROM as before, so the question says so.
   $('drop').querySelector('.fl')!.textContent = S.rom.chooseAgain;
@@ -187,10 +187,10 @@ export function showRomNotice(title: string, text: string): void {
 /** What an error says of its file: the SHA-1, where it was read. */
 const hash = (sha1: string | undefined): (Node | string)[] => (sha1 ? [S.rom.sha1, h('code', '', sha1), '.'] : []);
 
-/** An error on top of the game's picker, whose button is the way on: a file's (with its SHA-1) unless `heading` names another failure. */
-export function showRomError(message: string, sha1?: string, heading?: string): void {
+/** An error on top of the game's picker, whose button is the way on: a file's (with its SHA-1) unless `heading` names another failure; `action`: another way on, in the notice. */
+export function showRomError(message: string, sha1?: string, heading?: string, action?: HTMLElement): void {
   const box = $('picker-error');
-  box.replaceChildren(banner(heading ?? S.rom.fileUnusable, [message, ...hash(sha1), ...(heading ? [] : [S.rom.tryAgain])]));
+  box.replaceChildren(banner(heading ?? S.rom.fileUnusable, [message, ...hash(sha1), ...(heading ? [] : [S.rom.tryAgain])], action ? { action } : {}));
   box.hidden = false;
   $('picker-note').hidden = true;
   $('rom-input').focus();

@@ -14,7 +14,7 @@ export type Vec3 = readonly [number, number, number];
 
 /**
  * One area light template (contracts `Light`, read from the zone's area): up to 4 lights (null = off) and
- * the global material colours (0..1). Platinum makes outdoor land models and billboards use these, not their own.
+ * the global material colours (0..1). Platinum lights outdoor land and props and every billboard with these, not their own.
  */
 export interface LightTemplate {
   lights: readonly ({ color: Rgb; direction: Vec3 } | null)[];

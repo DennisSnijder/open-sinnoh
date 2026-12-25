@@ -52,8 +52,8 @@ describe('Distortion World rooms', () => {
     press(g, 'left');
     // JumpOnFloatingPlatform: the next frame turns and moves; 16 moves; the frame after lands and ends.
     g.hold([], 8);
-    const mid = g.world.view().actors[0]!.cur;
-    expect(mid[1]).toBeGreaterThan(288 + 8);
+    const { cur: mid, jump } = g.world.view().actors[0]!;
+    expect([mid[1], jump!.cur]).toEqual([288 + 8, [0, 11, 0]]);
     expect(g.world.idle()).toBe(false);
     g.hold([], 8);
     expect(g.world.idle()).toBe(false);
@@ -106,6 +106,23 @@ describe('Distortion World rooms', () => {
     expect(g.state.player.facing).toBe('right');
     expect(g.world.view().distortion!.orientation).toBe('land');
     expect(g.world.view().distortion!.roll.cur).toBe(0);
+  });
+
+  it('raises dust off the surface landed on (ov5_021F3678)', () => {
+    const landing = (x: number, z: number, dir: 'left' | 'right' | 'up' | 'down') => {
+      const g = enter(x, z, dir);
+      press(g, dir);
+      for (let i = 0; i < 100; i++) {
+        const dust = g.world.view().effects[0];
+        if (dust) return [dust.effect, dust.anim, ...dust.cur.map((v) => Math.floor(v / 16))];
+        g.tick();
+      }
+      return null;
+    };
+    expect(landing(16, 21, 'left')).toEqual(['fixture:FLDEFF_LANDING_DUST_WEST_WALL', 'dust-west-wall', 15, 19, 21]);
+    expect(landing(32, 27, 'right')).toEqual(['fixture:FLDEFF_LANDING_DUST_EAST_WALL', 'dust-east-wall', 33, 19, 27]);
+    expect(landing(29, 19, 'down')).toEqual(['fixture:FLDEFF_LANDING_DUST_CEILING', 'dust-ceiling', 29, 24, 20]);
+    expect(landing(20, 18, 'up')).toEqual(['fixture:FLDEFF_LANDING_DUST', 'dust', 20, 20, 17]);
   });
 
   it('changes floors at a support edge and stops where no support continues', () => {

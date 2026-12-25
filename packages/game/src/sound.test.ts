@@ -18,7 +18,7 @@ function system(extra: Partial<Registries> = {}) {
   const registries = { ...loadGamePacks([readPack('fixture')]).registries, ...extra } as Registries;
   const sent: AudioCommand[] = [];
   const log = new CountingStubLog(() => {});
-  const field = { surfing: false, cycling: false };
+  const field = { surfing: false, cycling: false, radar: false };
   let hour = 12;
   const flags = new Set<Id>();
   const sound = new SoundSystem({ registries, log, hour: () => hour, field: () => field, flag: (id) => flags.has(id), output: { send: (c) => void sent.push(c) } });
@@ -169,6 +169,22 @@ describe('SoundSystem', () => {
     }
   });
 
+  it("a live Poké Radar chain keeps its music over the zone's and the special one, but not over Surf's", () => {
+    const sequences = rides();
+    const radar = 'fixture:SEQ_RADAR' as Id;
+    sequences.set(radar, { ...sequences.get(F('SEQ_ROUTE'))!, id: radar, sourceIndex: 1150 });
+    const { sound, field } = system({ sequences });
+    field.radar = true;
+    sound.playBgm(radar);
+    sound.playBattleBgm(F('SEQ_TOWN'));
+    sound.playEffectiveForZone(F('TOWN'));
+    expect(sound.currentBgm()).toBe(radar);
+    sound.setSpecialBgm(F('SEQ_ROUTE'));
+    expect(sound.effectiveBgm(F('TOWN'))).toBe(radar);
+    field.surfing = true;
+    expect(sound.effectiveBgm(F('TOWN'))).toBe('fixture:SEQ_SURF');
+  });
+
   it("Johto's zones have HeartGold's own themes for the rides", () => {
     const { sound } = system({ sequences: rides() });
     expect(sound.rideBgm('surf', 'hgss:MAP_ROUTE_40' as Id)).toBe('hgss:SEQ_GS_NAMINORI');
@@ -197,6 +213,44 @@ describe('SoundSystem', () => {
     expect(sound.fadeActive()).toBe(true);
     ticks(sound, 1);
     expect(sound.fadeActive()).toBe(false);
+  });
+
+  it('a map change fades the music out over 40 ticks, unless the next map plays the same, it is fixed or nothing plays', () => {
+    const { sound, sent } = system();
+    sound.playForZone(F('TOWN'));
+    sent.length = 0;
+    sound.fadeOutForMap(F('ROOM'));
+    expect(sound.fadeActive()).toBe(false);
+    sound.setBgmFixed(true);
+    sound.fadeOutForMap(F('TERRAIN'));
+    expect(sound.fadeActive()).toBe(false);
+    sound.setBgmFixed(false);
+    sound.fadeOutForMap(F('TERRAIN'));
+    expect(sent).toEqual([{ op: 'volume', handle: 'field-bgm', volume: 0, ticks: 40 }]);
+    ticks(sound, 39);
+    expect(sound.fadeActive()).toBe(true);
+    ticks(sound, 1);
+    expect(sound.fadeActive()).toBe(false);
+    sound.playForZone(F('TERRAIN'));
+    expect(sent.at(-1)).toEqual({ op: 'start', handle: 'field-bgm', seq: F('SEQ_ROUTE') });
+    sound.stopBgm();
+    sound.fadeOutForMap(F('TOWN'));
+    expect(sound.fadeActive()).toBe(false);
+  });
+
+  it('a map change just after a zone crossing waits out its fade, and the song left behind starts afresh', () => {
+    const { sound, sent } = system();
+    sound.playForZone(F('TOWN'));
+    sound.zoneChanged(F('TERRAIN'));
+    ticks(sound, 10);
+    sent.length = 0;
+    // Back into the town's own room, the route's song not started yet.
+    sound.fadeOutForMap(F('ROOM'));
+    ticks(sound, 60);
+    expect(sound.fadeActive()).toBe(false);
+    expect(sent).toEqual([]);
+    sound.playForZone(F('ROOM'));
+    expect(sent.at(-1)).toEqual({ op: 'start', handle: 'field-bgm', seq: F('SEQ_TOWN') });
   });
 
   it('a fanfare pauses the BGM, plays for its measured length, then 15 checks, and the BGM resumes', () => {

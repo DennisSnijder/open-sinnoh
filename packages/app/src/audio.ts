@@ -94,8 +94,10 @@ export function createWebAudio(assets: AssetSource): WebAudio {
   let queue: Promise<unknown> = ready;
   const post = (node: AudioWorkletNode, m: WorkletMessage, transfer: Transferable[] = []) => node.port.postMessage(m, transfer);
   const apply = () => {
-    gain.gain.value = settings.muted ? 0 : (settings.volume / 100) ** 2;
-    void ready.then((node) => post(node, { type: 'output', volume: 1, mono }));
+    const volume = settings.muted ? 0 : (settings.volume / 100) ** 2;
+    gain.gain.value = volume;
+    // Nothing to hear: the synth keeps its place without mixing.
+    void ready.then((node) => post(node, { type: 'output', silent: volume === 0, mono }));
   };
   apply();
 

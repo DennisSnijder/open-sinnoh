@@ -1,15 +1,17 @@
 /**
  * What a battle says for the lines a player meets once a match goes beyond plain attacks: healing, statuses that do not
- * take, held items, abilities and the moves that name two Pokémon (OPENSINNOH_NDS_ROM). Each case is one turn against a
- * one-move trainer; the expected lines are looked up by the bank's names.
+ * take, held items, abilities and the moves that name two Pokémon (OPENSINNOH_NDS_ROM). Each of the first cases is one turn
+ * against a one-move trainer; the others take several and look at the animations too. The expected lines are looked up by
+ * the bank's names.
  */
 import { describe, expect, it } from 'vitest';
 import { createTrainerPokemon, type Id, type PackData, type Pokemon } from '@opensinnoh/core';
-import { dexOf, type Registries, type Trainer } from '@opensinnoh/contracts';
+import { dexOf, type BattleChoice, type Registries, type Trainer } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { ROM, romSlice } from '../../../../tests/rom.ts';
 import { createBattle } from '../controller.ts';
 import { BattleText, pages, UNEVEN, type Who, type WhoPair } from '../messages.ts';
+import { romBattle, romRecords, tell, type RomMon } from './rom-battle.ts';
 
 const P = (s: string) => `platinum:${s}` as Id;
 
@@ -121,6 +123,115 @@ describe.skipIf(!ROM)('battle lines beyond plain attacks (OPENSINNOH_NDS_ROM)', 
       }
     }
     for (const line of not) expect(said).not.toEqual(expect.arrayContaining(expected(line)));
+    expect(log.report().filter((s) => s.key.startsWith('battle:protocol')).map((s) => s.key)).toEqual([]);
+  }, 60_000);
+});
+
+/** What a turn shows: a move's animation as `*MOVE battler`, "X used Y!" as `used`, or a line. */
+type Told = string | Line;
+type Turns = { wild?: true; double?: true; seed?: number; turns: BattleChoice[]; told: Told[]; foe: RomMon | RomMon[]; own: RomMon | RomMon[] };
+const m = (slot = 0, target?: number): BattleChoice => ({ kind: 'move', slot, ...(target === undefined ? {} : { target }) });
+const times = (n: number, ...choices: BattleChoice[]): BattleChoice[] => Array.from({ length: n }, () => choices).flat();
+const leave: BattleChoice = { kind: 'switch', slot: 1 };
+const used = (who: 'own' | 'foe' | 'ally', move: string): Line => ['used', [who, move]];
+const FOE: RomMon = { species: 'SHUCKLE' };
+
+/** `told`: what the last turn (with no turns, the opening) shows from its first entry on, nothing in between. */
+const TURNS: Record<string, Turns> = {
+  'confusion twice': { own: { species: 'JOLTEON', moves: ['CONFUSE_RAY'] }, foe: FOE, turns: [m(), m()], told: [used('own', 'CONFUSE_RAY'), ['PokemonIsAlreadyConfused', ['foe'], 'Foe']] },
+  'confusion twice, in the wild': { wild: true, own: { species: 'JOLTEON', moves: ['CONFUSE_RAY'] }, foe: FOE, turns: [m(), m()], told: [used('own', 'CONFUSE_RAY'), ['PokemonIsAlreadyConfused', ['foe'], 'Wild']] },
+  'confusion twice, on the player': { own: { species: 'SHUCKLE' }, foe: { species: 'JOLTEON', moves: ['CONFUSE_RAY'] }, turns: [m(), m()], told: [used('foe', 'CONFUSE_RAY'), ['PokemonIsAlreadyConfused', ['own'], 'Ally']] },
+  'Leech Seed twice': { own: { species: 'JOLTEON', moves: ['LEECH_SEED'] }, foe: FOE, turns: [m(), m()], told: [used('own', 'LEECH_SEED'), ['PokemonEvadedTheAttack', ['foe'], 'Foe']] },
+  'Leech Seed that misses': { wild: true, own: { species: 'JOLTEON', moves: ['SPLASH', 'LEECH_SEED'] }, foe: { species: 'SHUCKLE', moves: ['DOUBLE_TEAM'] }, turns: [...times(4, m()), m(1)], told: [used('own', 'LEECH_SEED'), ['PokemonEvadedTheAttack', ['foe'], 'Wild']] },
+  'Bulk Up with nothing left to raise': { own: { species: 'JOLTEON', moves: ['BULK_UP'] }, foe: FOE, turns: times(7, m()), told: [used('own', 'BULK_UP'), ['PokemonsStatsWontGoAnyHigher', ['own'], 'Ally'], used('foe', 'SPLASH')] },
+  'Bulk Up with Attack at its top': { own: { species: 'JOLTEON', moves: ['BULK_UP', 'SWORDS_DANCE'] }, foe: FOE, turns: [...times(3, m(1)), m()], told: [used('own', 'BULK_UP'), '*BULK_UP 0', ['PokemonsStatRose', ['own', 'stat:def'], 'Ally'], used('foe', 'SPLASH')] },
+  'Tickle with nothing left to lower': { own: { species: 'JOLTEON', moves: ['TICKLE'] }, foe: FOE, turns: times(7, m()), told: [used('own', 'TICKLE'), ['PokemonsStatsWontGoAnyLower', ['foe'], 'Foe'], used('foe', 'SPLASH')] },
+  'one stat at its top': { own: { species: 'JOLTEON', moves: ['SWORDS_DANCE'] }, foe: FOE, turns: times(4, m()), told: [used('own', 'SWORDS_DANCE'), ['PokemonsStatWontGoHigher', ['own', 'stat:atk'], 'Ally']] },
+  'Swagger at the top of Attack': { own: { species: 'SHUCKLE', moves: ['SPLASH', 'SWAGGER'] }, foe: { species: 'JOLTEON', moves: ['SWORDS_DANCE'] }, turns: [...times(3, m()), m(1)], told: [used('own', 'SWAGGER'), '*SWAGGER 0', ['PokemonBecameConfused', ['foe'], 'Foe']] },
+  'a fourth Stockpile': { own: { species: 'JOLTEON', moves: ['STOCKPILE'] }, foe: FOE, turns: times(4, m()), told: [used('own', 'STOCKPILE'), ['PokemonCantStockpileAnyMore', ['own'], 'Ally']] },
+  'Spit Up of nothing': { own: { species: 'JOLTEON', moves: ['SPIT_UP'] }, foe: FOE, turns: [m()], told: [used('own', 'SPIT_UP'), ['ButItFailedToSpitUpAThing', []]] },
+  'Swallow of nothing': { own: { species: 'JOLTEON', moves: ['SWALLOW'] }, foe: FOE, turns: [m()], told: [used('own', 'SWALLOW'), ['ButItFailedToSwallowAThing', []]] },
+  'Spit Up': { own: { species: 'JOLTEON', moves: ['STOCKPILE', 'SPIT_UP'] }, foe: FOE, turns: [m(), m(1)], told: [used('own', 'SPIT_UP'), '*SPIT_UP 0', ['ItsNotVeryEffective', []], ['PokemonsStockpiledEffectWoreOff', ['own'], 'Ally'], used('foe', 'SPLASH')] },
+  'Swallow at full HP': { own: { species: 'JOLTEON', moves: ['STOCKPILE', 'SWALLOW'] }, foe: FOE, turns: [m(), m(1)], told: [used('own', 'SWALLOW'), ['PokemonsHPIsFull', ['own'], 'Ally'], ['PokemonsStockpiledEffectWoreOff', ['own'], 'Ally'], used('foe', 'SPLASH')] },
+  'Dream Eater on one awake': { own: { species: 'GENGAR', moves: ['DREAM_EATER'] }, foe: FOE, turns: [m()], told: [used('own', 'DREAM_EATER'), ['PokemonWasntAffected', ['foe'], 'Foe']] },
+  'Mirror Move of nothing': { own: { species: 'JOLTEON', moves: ['MIRROR_MOVE'] }, foe: FOE, turns: [m()], told: [used('own', 'MIRROR_MOVE'), ['MirrorMoveFailed', []]] },
+  'Attract without a gender': { own: { species: 'JOLTEON', moves: ['ATTRACT'] }, foe: { species: 'MAGNEZONE' }, turns: [m()], told: [used('own', 'ATTRACT'), ['ButItFailed', []]] },
+  'Captivate without a gender': { own: { species: 'JOLTEON', moves: ['CAPTIVATE'] }, foe: { species: 'MAGNEZONE' }, turns: [m()], told: [used('own', 'CAPTIVATE'), ['ItFailedToAffectPokemon', ['foe'], 'Foe']] },
+  'Oblivious against Attract': { own: { species: 'SLOWBRO', ability: 'OBLIVIOUS' }, foe: { species: 'JOLTEON', moves: ['ATTRACT'] }, turns: [m()], told: [used('foe', 'ATTRACT'), ['PokemonsAbilityPreventsRomance', ['own', 'ABILITY_OBLIVIOUS'], 'Ally']] },
+  'Oblivious against Captivate': { own: { species: 'SLOWBRO', ability: 'OBLIVIOUS' }, foe: { species: 'JOLTEON', moves: ['CAPTIVATE'] }, turns: [m()], told: [used('foe', 'CAPTIVATE'), ['PokemonsAbilityMadeMoveIneffective', ['own', 'ABILITY_OBLIVIOUS', 'MOVE_CAPTIVATE'], 'Ally']] },
+  'Memento into a substitute': { own: { species: 'SHUCKLE', moves: ['MEMENTO'] }, foe: { species: 'ELECTRODE', moves: ['SUBSTITUTE'] }, turns: [m()], told: [used('own', 'MEMENTO'), '*MEMENTO 0', ['ButItHadNoEffect', []]] },
+  'High Jump Kick at a Ghost': { own: { species: 'HITMONLEE', moves: ['HI_JUMP_KICK'] }, foe: { species: 'GENGAR' }, turns: [m()], told: [used('own', 'HI_JUMP_KICK'), ['ItDoesntAffectPokemon', ['foe'], 'Foe'], ['PokemonKeptGoingAndCrashed', ['own'], 'Ally']] },
+  'Jump Kick into Protect, in the wild': { wild: true, own: { species: 'HITMONLEE', moves: ['JUMP_KICK'] }, foe: { species: 'SHUCKLE', moves: ['PROTECT'] }, turns: [m()], told: [used('own', 'JUMP_KICK'), ['PokemonProtectedItself', ['foe'], 'Wild'], ['PokemonKeptGoingAndCrashed', ['own'], 'Ally']] },
+  'Trick Room': { own: { species: 'JOLTEON', moves: ['TRICK_ROOM'] }, foe: FOE, turns: [m()], told: [used('own', 'TRICK_ROOM'), '*TRICK_ROOM 0', ['PokemonTwistedTheDimensions', ['own'], 'Ally']] },
+  'Trick Room again': { own: { species: 'JOLTEON', moves: ['TRICK_ROOM'] }, foe: FOE, turns: [m(), m()], told: [used('own', 'TRICK_ROOM'), '*TRICK_ROOM 0', ['PokemonRestoredTheTwistedDimensions', ['own'], 'Ally']] },
+  'Magic Coat': { own: { species: 'JOLTEON', moves: ['MAGIC_COAT'] }, foe: { species: 'SHUCKLE', moves: ['THUNDER_WAVE'] }, turns: [m()], told: [used('foe', 'THUNDER_WAVE'), ['PokemonsMoveWasBouncedBackByMagicCoat', ['foe', 'MOVE_THUNDER_WAVE'], 'Foe'], '*THUNDER_WAVE 0', ['PokemonIsParalyzedItMayBeUnableToMove', ['foe'], 'Foe']] },
+  'Nature Power': { own: { species: 'JOLTEON', moves: ['NATURE_POWER'] }, foe: FOE, turns: [m()], told: [used('own', 'NATURE_POWER'), '*NATURE_POWER 0', ['MoveTurnedIntoMove', ['MOVE_NATURE_POWER', 'MOVE_TRI_ATTACK']], '*TRI_ATTACK 0'] },
+  'Rapid Spin': { wild: true, own: { species: 'SHUCKLE', moves: ['SPLASH', 'RAPID_SPIN'] }, foe: { species: 'JOLTEON', moves: ['WRAP'] }, turns: [m(1)], told: [used('own', 'RAPID_SPIN'), '*RAPID_SPIN 0', ['PokemonGotFreeOfPokemonsMove', ['own', 'foe', 'MOVE_WRAP'], 'AllyWild']] },
+  'Rapid Spin from the partner': { double: true, own: [{ species: 'SHUCKLE', moves: ['SPLASH', 'RAPID_SPIN'] }, { species: 'JOLTEON', moves: ['WRAP'] }], foe: [FOE, FOE], turns: [m(1, 1), m(0, 0)], told: [used('own', 'RAPID_SPIN'), '*RAPID_SPIN 0', ['ItsNotVeryEffective', []], ['PokemonGotFreeOfPokemonsMove', ['own', 'ally', 'MOVE_WRAP'], 'AllyAlly']] },
+  'Rage': { own: { species: 'JOLTEON', moves: ['RAGE'] }, foe: { species: 'SHUCKLE', moves: ['TACKLE'] }, turns: [m()], told: ['*TACKLE 1', ['PokemonsRageIsBuilding', ['own'], 'Ally']] },
+  'Solar Power': { own: { species: 'CHARIZARD', ability: 'SOLAR_POWER' }, foe: { species: 'SHUCKLE', moves: ['SUNNY_DAY'] }, turns: [m()], told: [['PokemonLostSomeHPBecauseOfItsAbility', ['own', 'ABILITY_SOLAR_POWER'], 'Ally']] },
+  'Color Change': { own: { species: 'KECLEON', ability: 'COLOR_CHANGE' }, foe: { species: 'JOLTEON', moves: ['THUNDERBOLT'] }, turns: [m()], told: ['*THUNDERBOLT 1', ['PokemonsAbilityMadeItType', ['own', 'ABILITY_COLOR_CHANGE', 'type:ELECTRIC'], 'Ally']] },
+  'Damp': { own: { species: 'QUAGSIRE', ability: 'DAMP' }, foe: { species: 'ELECTRODE', moves: ['SELFDESTRUCT'] }, turns: [m()], told: [used('foe', 'SELFDESTRUCT'), ['PokemonsAbilityPreventsPokemonFromUsingMove', ['own', 'ABILITY_DAMP', 'foe', 'MOVE_SELFDESTRUCT'], 'AllyFoe']] },
+  'Trick': { own: { species: 'ALAKAZAM', moves: ['TRICK'], item: 'CHOICE_BAND' }, foe: { species: 'SHUCKLE', item: 'LEFTOVERS' }, turns: [m()], told: [used('own', 'TRICK'), '*TRICK 0', ['PokemonSwitchedItemsWithItsTarget', ['own'], 'Ally'], ['PokemonObtainedOneItem', ['own', 'ITEM_LEFTOVERS'], 'Ally'], ['PokemonObtainedOneItem', ['foe', 'ITEM_CHOICE_BAND'], 'Foe']] },
+  'Trick against Sticky Hold': { own: { species: 'MUK', ability: 'STICKY_HOLD' }, foe: { species: 'ALAKAZAM', moves: ['TRICK'], item: 'CHOICE_BAND' }, turns: [m()], told: [used('foe', 'TRICK'), ['PokemonsAbilityMadeMoveIneffective', ['own', 'ABILITY_STICKY_HOLD', 'MOVE_TRICK'], 'Ally']] },
+  'an uproar wakes a sleeper at its own turn': { own: { species: 'SHUCKLE', status: 'sleep' }, foe: { species: 'JOLTEON', moves: ['UPROAR'] }, turns: [m()], told: [['PokemonCausedAnUproar', ['foe'], 'Foe'], [UNEVEN.uproarWoke.Ally, ['own']], used('own', 'SPLASH')] },
+  'an uproar wakes one that has slept its turn away': { own: { species: 'JOLTEON', status: 'sleep' }, foe: { species: 'SNORLAX', moves: ['UPROAR'] }, turns: [m()], told: [['PokemonCausedAnUproar', ['foe'], 'Foe'], [UNEVEN.uproarWoke.Ally, ['own']], ['PokemonIsMakingAnUproar', ['foe'], 'Foe']] },
+  'Pursuit': { own: [{ species: 'SNORLAX' }, { species: 'BIDOOF' }], foe: { species: 'JOLTEON', moves: ['PURSUIT'] }, turns: [leave], told: [['PokemonSwitchOutComeBack', ['own']], used('foe', 'PURSUIT'), '*PURSUIT 1', ['GoPokemon', ['ally']]] },
+  'Pursuit of a trainer\'s': { own: { species: 'SHEDINJA', ability: 'WONDER_GUARD', moves: ['PURSUIT'] }, foe: [{ species: 'SHUCKLE', moves: ['TACKLE'] }, { species: 'MAGMAR', moves: ['FLAMETHROWER'] }], turns: [m()], told: [['TrWithdrewPokemon', ['class', 'trainer', 'foe']], used('own', 'PURSUIT'), '*PURSUIT 0', ['TrSentOutPokemon', ['class', 'trainer', 'foe2']]] },
+  'Pursuit that fells': { own: [{ species: 'JOLTEON', hp: 3 }, { species: 'SNORLAX' }], foe: { species: 'SNORLAX', moves: ['PURSUIT'] }, turns: [leave], told: [['PokemonSwitchOutComeBack', ['own']], used('foe', 'PURSUIT'), '*PURSUIT 1', ['PokemonFainted', ['own'], 'Ally'], ['GoPokemon', ['ally']]] },
+  'Safeguard': { own: { species: 'SHUCKLE', moves: ['THUNDER_WAVE'] }, foe: { species: 'NINJASK', moves: ['SAFEGUARD'] }, turns: [m()], told: [used('own', 'THUNDER_WAVE'), ['PokemonIsProtectedBySafeguard', ['foe'], 'Foe']] },
+  'Swagger into Safeguard': { own: { species: 'SHUCKLE', moves: ['SWAGGER'] }, foe: { species: 'NINJASK', moves: ['SAFEGUARD'] }, turns: [m()], told: [used('own', 'SWAGGER'), '*SWAGGER 0', ['PokemonsStatSharplyRose', ['foe', 'stat:atk'], 'Foe'], ['PokemonIsProtectedBySafeguard', ['foe'], 'Foe']] },
+  'Mist': { own: { species: 'SHUCKLE', moves: ['GROWL'] }, foe: { species: 'NINJASK', moves: ['MIST'] }, turns: [m()], told: [used('own', 'GROWL'), ['PokemonIsProtectedByMist', ['foe'], 'Foe']] },
+  'Suction Cups against Roar': { own: { species: 'JOLTEON', moves: ['ROAR'] }, foe: [{ species: 'LILEEP' }, FOE], turns: [m()], told: [used('own', 'ROAR'), ['PokemonAnchorsItselfWithAbility', ['foe', 'ABILITY_SUCTION_CUPS'], 'Foe']] },
+  'Motor Drive': { own: { species: 'ELECTIVIRE', ability: 'MOTOR_DRIVE' }, foe: { species: 'JOLTEON', moves: ['THUNDERBOLT'] }, turns: [m()], told: [used('foe', 'THUNDERBOLT'), ['PokemonsAbilityRaisedItsStat', ['own', 'ABILITY_MOTOR_DRIVE', 'stat:spe'], 'Ally']] },
+  'a spread move that one target absorbs': { double: true, own: [{ species: 'JOLTEON', moves: ['SURF'] }, { species: 'VAPOREON', ability: 'WATER_ABSORB', hp: 60 }], foe: [FOE, FOE], turns: [m(), m()], told: [used('own', 'SURF'), ['PokemonRestoredHPUsingItsAbility', ['ally', 'ABILITY_WATER_ABSORB'], 'Ally'], '*SURF 0'] },
+  'Yawn on Vital Spirit': { own: { species: 'VIGOROTH', ability: 'VITAL_SPIRIT' }, foe: { species: 'JOLTEON', moves: ['YAWN'] }, turns: [m()], told: [used('foe', 'YAWN'), ['PokemonsAbilityMadeItIneffective', ['own', 'ABILITY_VITAL_SPIRIT'], 'Ally']] },
+  'Fake Out on Inner Focus': { own: { species: 'LUCARIO', ability: 'INNER_FOCUS' }, foe: { species: 'JOLTEON', moves: ['FAKE_OUT'] }, turns: [m()], told: ['*FAKE_OUT 1', ['ItsNotVeryEffective', []], ['PokemonWontFlinchBecauseOfItsAbility', ['own', 'ABILITY_INNER_FOCUS'], 'Ally']] },
+  'Forewarn of a move without power': { own: { species: 'DROWZEE', ability: 'FOREWARN' }, foe: { species: 'SHUCKLE', moves: ['GROWL'] }, turns: [], told: [['PokemonsAbilityAlertedItToMove', ['own', 'ABILITY_FOREWARN', 'MOVE_GROWL'], 'Ally']] },
+};
+
+describe.skipIf(!ROM)('battle lines over several turns, and the animations between them (OPENSINNOH_NDS_ROM)', () => {
+  it.each(Object.entries(TURNS))('%s', (_, c) => {
+    const { reg, text } = romRecords();
+    const own = [c.own].flat();
+    const foe = [c.foe].flat();
+    const log = new CountingStubLog(() => {});
+    const b = romBattle(own, foe, { ...(c.wild ? { wild: true } : {}), ...(c.double ? { double: true } : {}), deps: { log, seed: c.seed ?? 5 } });
+    const shown: string[] = [];
+    const host = b as unknown as { playAnim: (record: unknown, label: string, user: { id: number }, ...rest: unknown[]) => Generator<void> };
+    const playAnim = host.playAnim.bind(b);
+    host.playAnim = function* (record, label, user, ...rest) {
+      if (label.includes('MOVE_')) shown.push(`*${label.replace('platinum:MOVE_', '')} ${user.id}`);
+      yield* playAnim(record, label, user, ...rest);
+    };
+    // A message stays while the animation after it plays.
+    let last = '';
+    const watch = () => {
+      const now = b.view().message;
+      if (now?.done && last !== now.text) shown.push((last = now.text));
+    };
+    tell(b, undefined, watch);
+    for (const choice of c.turns) {
+      if (b.view().battlers.length < 4 || b.view().prompt?.kind !== 'command' || (b.view().prompt as { battler?: number }).battler !== 2) shown.length = 0;
+      tell(b, choice, watch);
+    }
+    const names: Record<string, RomMon | undefined> = { own: own[0], ally: own[1], foe: foe[0], foe2: foe[1] };
+    const [trainerClass, trainer] = c.wild ? [] : (b as unknown as { trainerVars: (t: unknown) => string[]; trainers: Record<number, unknown> }).trainerVars((b as unknown as { trainers: Record<number, unknown> }).trainers[1]);
+    const slot = (v: string) =>
+      names[v] ? reg.species.get(P(`SPECIES_${names[v].species}`))!.name
+      : v === 'class' ? trainerClass!
+      : v === 'trainer' ? trainer!
+      : v.startsWith('stat:') ? text.stat(v.slice(5))
+      : v.startsWith('type:') ? reg.types.get(P(`TYPE_${v.slice(5)}`))!.name
+      : (reg.items.get(P(v)) ?? reg.moves.get(P(v)) ?? reg.abilities.get(P(v)))!.name;
+    const expected = c.told.flatMap((line) => {
+      if (typeof line === 'string') return [line];
+      const [name, vars, who] = line;
+      if (name === 'used') return pages(text.moveUsed(reg.moves.get(P(`MOVE_${vars[1]}`))!, vars[0] !== 'foe' ? 'Ally' : c.wild ? 'Wild' : 'Foe', slot(vars[0]!)), []);
+      return pages(text.get(name, vars.map(slot), who), []);
+    });
+    const at = shown.indexOf(expected[0]!);
+    expect(shown.slice(Math.max(at, 0), Math.max(at, 0) + expected.length)).toEqual(expected);
     expect(log.report().filter((s) => s.key.startsWith('battle:protocol')).map((s) => s.key)).toEqual([]);
   }, 60_000);
 });

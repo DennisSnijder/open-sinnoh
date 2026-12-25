@@ -69,6 +69,7 @@ export const REGISTRIES = [
   'gameTables',
   'levelRules',
   'badgeCases',
+  'moments',
 ] as const;
 export type RegistryName = (typeof REGISTRIES)[number];
 
@@ -125,7 +126,8 @@ export interface Zone {
   battleBackground?: Id;
   /**
    * A blackout spawn (decomp sSpawnLocations with isWarpPos, 0.14.0): entering this zone by a warp makes it
-   * the blackout destination (`GameState.blackOut`); a lost battle warps here, facing up, and runs `label`
+   * the blackout destination (`GameState.blackOut`); a lost battle warps here, facing up, and runs `label`, which fades
+   * the black screen in
    * (decomp FieldTask_BlackOutFromBattle: CommonScript_PlayerHouseBlackOutRecover for the default spawn,
    * CommonScript_PokecenterBlackOutRecover otherwise). `spawn` is the decomp spawn id (1 = the default).
    */
@@ -398,8 +400,8 @@ export interface Area {
 
 /**
  * Area light template (DS lights and global material colours). Every map model in the area is lit by its lights;
- * the land models take these material colours instead of their own (Platinum AreaLight_UseGlobalModelAttributes,
- * `NNS_G3dMdlUseGlb*`) unless `indoor`, and props keep their own (map_prop.c). Lit material formula: GBATEK
+ * the land models and the props the map places take these material colours instead of their own (Platinum
+ * AreaLight_UseGlobalModelAttributes; MapPropManager_Render) unless `indoor`. Lit material formula: GBATEK
  * "DS 3D Polygon Light Parameters", evaluated in view space for the zone's camera.
  * The fields below are the template active at midday (title and scene models use it); `schedule` holds
  * the time-of-day templates the field switches between.
@@ -408,7 +410,7 @@ export interface Light extends LightTemplate {
   id: Id;
   sourceIndex?: number;
   /**
-   * 0.34.4. The land models keep their own material colours under these lights (decomp
+   * 0.34.4. The land models and props keep their own material colours under these lights (decomp
    * AreaDataManager_IsOutdoorsLighting is false: arealight members 1 and 2). Absent = they take the template's.
    */
   indoor?: true;
@@ -482,6 +484,8 @@ export interface Weather {
    * where fog starts, `color` 0..1, `alpha` 0..31, `densities` = the 32-entry density table (0..127).
    */
   fog?: { slope: number; offset: number; color: [number, number, number]; alpha: number; densities: number[] };
+  /** 0.97.0. Its particles hang in clear air: under the enhanced looks the sun still casts shadows (the ROM's never say so). */
+  fair?: boolean;
   /** A light template used instead of the area's while this weather is active. */
   light?: Id;
   /** Dark map: everything outside a circle of `radius` DS px around the player is black (decomp DARK_FLASH). */
@@ -499,7 +503,8 @@ export interface Weather {
    * 0.45.0 `under`: BG2 at priority 3, behind the 3D field (CLEAR_8, CLEAR_13): it shows where the field's rear plane
    * is clear, blended over the black backdrop.
    * 0.83.0 `follow`: the layer moves with the field instead (weather 23, Eterna Forest): by the camera's DS px, down by
-   * `y` of them, and sideways by `sway[floor(tick / swayTicks) mod its length]` px more.
+   * `y` of them, and sideways by `sway[floor(tick / swayTicks) mod its length]` px more. 0.96.0: and on by its `scroll`
+   * (weather 9, Route 227's and Stark Mountain's ash, which sinks slowly).
    */
   layer?: { image: AssetRef; scroll: [number, number]; alpha: number; under?: true; follow?: { y: number; sway: number[]; swayTicks: number } };
   /**
@@ -595,7 +600,8 @@ export interface FieldEffect {
  * A model: glTF 2.0 asset. Materials may carry `extras.lantern`:
  * `{ alpha: 0..31, cull: 'back'|'front'|'none', fog: boolean, lit: boolean, polygonId: number,
  *    depthUpdate?: boolean, texture?: string, palette?: string, diffuse?, ambient?, specular?, emission?
- *    ([r,g,b] 0..1), lights?: number (bitmask), wrapS?/wrapT?: 'clamp'|'repeat'|'mirror' }`; nodes may carry
+ *    ([r,g,b] 0..1), lights?: number (bitmask), wrapS?/wrapT?: 'clamp'|'repeat'|'mirror',
+ *    glow?: 'lamp'|'window' (0.97.0; a mod's light source: the enhanced looks light the scene around it) }`; nodes may carry
  * `extras.lantern.billboard: 'full'|'y'` (SBC BB/BBY: turned to face the camera as drawn). When `texture` is
  * set and the glTF has no image, the texture is
  * bound by name from the area's texture set: file `<set dir>/<texture>__<palette>.png`, listed in
@@ -608,7 +614,7 @@ export interface FieldEffect {
  * image when it has one, depthUpdate false (translucent pixels keep the depth under them; POLYGON_ATTR
  * bit 11). glTF `alphaMode: 'BLEND'` at alpha 31 marks a texture with per-texel alpha (DS a3i5/a5i3): its
  * texels at alpha 1..30 blend, those at 31 draw opaque and those at 0 not at all. diffuse/ambient/specular/
- * emission light props and indoor land (their own colours); wrapS/wrapT are not read yet (glTF images use the
+ * emission light indoor land and props, and models drawn by themselves (their own colours); wrapS/wrapT are not read yet (glTF images use the
  * glTF sampler; textures bound by name repeat).
  * `extras.lantern` and the `Lantern_*` text ids keep their pre-rename names: imported packs and mods carry them.
  */
@@ -662,9 +668,21 @@ export interface Camera {
  */
 export type Sprite = BillboardSprite | ModelSprite;
 
+/**
+ * 0.96.0. What an object with this sprite leaves on the ground (decomp gObjectEventGfxRenderDetailsTable): a shadow under it,
+ * its reflection in water, and its tracks in sand and snow (`bike`: a tyre's line). Absent (followers' and mods' own
+ * sprites): a shadow and a reflection, no tracks. The player's tracks go by walking or cycling, whatever the sprite.
+ */
+export interface SpriteGround {
+  shadow: boolean;
+  reflection: boolean;
+  tracks: 'none' | 'footprints' | 'bike';
+}
+
 export interface ModelSprite {
   id: Id;
   sourceIndex?: number;
+  ground?: SpriteGround;
   model: Id | null;
   /**
    * 0.52.0. Turned to the object's facing (a 3D character in place of a billboard): the model's front is its +Z
@@ -697,6 +715,7 @@ export interface SpeciesSprite {
 export interface BillboardSprite {
   id: Id;
   sourceIndex?: number;
+  ground?: SpriteGround;
   atlas: AssetRef;
   frameSize: number;
   frameCount: number;
@@ -927,6 +946,8 @@ export interface Ability {
   name: string;
   /** Description text (0.12.0; decomp TEXT_BANK_ABILITY_DESCRIPTIONS). */
   description: Id;
+  /** 0.93.0. The ability (without a `like` of its own) a mod's ability behaves like in battle; it keeps its own name. */
+  like?: Id;
 }
 
 /** A type (`platinum:TYPE_FIRE`). The matchup chart is battle data. */
@@ -981,6 +1002,13 @@ export interface Item extends HeldItemData {
   /** Battle bag pockets (decomp battlePocket bits). */
   battlePocket: number;
   fieldUse: number;
+  /**
+   * 0.94.0. A mod's item: the script it runs when used from the bag in the field or with Y, in place of a use of the
+   * game's (`fieldUse` is then 0). Refused with a walking partner, while surfing and on the Bicycle (game field-items.ts).
+   */
+  useLabel?: Id;
+  /** 0.94.0. Each use of `useLabel` takes one from the bag, as the script starts. Absent: the item stays. */
+  useConsumes?: true;
   battleUse: number;
   /** What using it on a party Pokémon does (decomp ItemPartyParam), when it has a party use. */
   partyUse?: ItemPartyUse;
@@ -1050,6 +1078,23 @@ export interface StaticEncounter {
   legendary?: true;
   /** 0.52.0. The battle music (a `sequences` id) instead of the one by species (decomp EncEffects_BGM). */
   music?: Id;
+}
+
+/**
+ * 0.95.0. A mod's script that runs by itself at a moment of the field (OpenSinnoh, not the DS): a step was taken, a
+ * Pokémon was caught, a battle ended. Every mod's records run, in load order and then record order, one script after the
+ * other on the idle field (game `moments.ts`). `when`: only while that saved var has that value as the moment happens; a
+ * step moment needs one, or no step would ever reach the wild encounter roll. VAR_0x8000.. tell the script what happened:
+ * - `caught`: the species' number (0 for a mod's own, which has none), and where it went: 0 the party, else the PC box
+ *   from 1.
+ * - `battle-end`: how it ended (`BATTLE_RESULT_VALUES`), the first wild Pokémon's species number (0 against a trainer)
+ *   and the first trainer's number (0 in the wild); 0 too for a mod's own.
+ */
+export interface Moment {
+  id: Id;
+  on: 'step' | 'caught' | 'battle-end';
+  label: Id;
+  when?: { var: Id; equals: number };
 }
 
 /** A trainer's party member: core `TrainerMonData` (PID and OT id derived by the importer, as the DS does) and the ball seal. */
@@ -1208,6 +1253,12 @@ export interface NewGame {
   playerSaveSprite?: { male: Id; female: Id };
   /** 0.41.0. The player raising the Vs. Seeker (decomp PLAYER_AVATAR_VS_SEEKER gfx; `pose-vs-seeker`). */
   playerVsSeekerSprite?: { male: Id; female: Id };
+  /**
+   * 0.96.0. The player with the rod out (decomp PLAYER_AVATAR_FISHING gfx; `pose-fishing-<dir>`, the cast's 16 ticks) and
+   * looking at the Pokétch (PLAYER_AVATAR_POKETCH gfx; `pose-poketch-<dir>`).
+   */
+  playerFishingSprite?: { male: Id; female: Id };
+  playerPoketchSprite?: { male: Id; female: Id };
   messageFont: Id;
   /** 0.41.0. The Unown font (decomp FONT_UNOWN) of `message_unown`'s messages (`ScriptView.message.font`). */
   unownFont?: Id;
@@ -1665,6 +1716,8 @@ export interface Ui2dFrame {
   scaleX?: number;
   scaleY?: number;
   rotation?: number;
+  /** 0.96.0. A trainer's intro (`TrainerSprite.front`): the screen flashes white as this frame comes up. */
+  flash?: true;
 }
 
 /**
@@ -1747,6 +1800,11 @@ export interface TrainerSprite {
 export interface BattleBackground {
   id: Id;
   sourceIndex?: number;
+  /**
+   * 0.94.0. The platforms it is fought on, whatever tile the player stands on (fishing stays on the water's). Absent: the
+   * tile's, else those the game has for a backdrop of this name, else TERRAIN_PLAIN (world battle-setup.ts).
+   */
+  terrain?: Id;
   day: AssetRef;
   twilight: AssetRef;
   night: AssetRef;
@@ -2061,4 +2119,5 @@ export interface RegistryTypes {
   gameTables: GameTables;
   levelRules: LevelRules;
   badgeCases: BadgeCase;
+  moments: Moment;
 }

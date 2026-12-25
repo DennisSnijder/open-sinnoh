@@ -1,23 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { resolvePackPath } from '@opensinnoh/core';
 import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
 
 /** Splits `<pack>:<path>`. */
 export function splitRef(ref: AssetRef): { pack: string; path: string } {
   const i = ref.indexOf(':');
   return { pack: ref.slice(0, i), path: ref.slice(i + 1) };
-}
-
-/** Resolves a relative URI against a pack path's directory (`models/a.gltf` + `../t.png` → `t.png`). */
-export function resolvePackPath(base: string, uri: string): string {
-  const parts = base.split('/').slice(0, -1);
-  for (const seg of uri.split('/')) {
-    if (seg === '..') {
-      if (parts.length === 0) throw new Error(`asset path ${uri} escapes its pack (from ${base})`);
-      parts.pop();
-    } else if (seg !== '.' && seg !== '') parts.push(seg);
-  }
-  return parts.join('/');
 }
 
 /**

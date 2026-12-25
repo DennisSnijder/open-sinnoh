@@ -9,6 +9,7 @@ import { h, icon } from '@opensinnoh/ui';
 import type { PokedexEntryView, PokedexFacts, PokedexListView, PokedexSearchView, PokedexView } from '@opensinnoh/contracts';
 import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
+import { longList, type LongRow } from './long-list.ts';
 import { CRY_SHORT, dexPageBoard, pageSize, tapAnywhere, type PageSize } from './dex.ts';
 import { bandScale, fields, footButton, frameOf, gameText, item, line, plate, roomOf, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX } from './modern-party.ts';
@@ -56,13 +57,14 @@ const infoFacts = (d: DrawContext, x: PokedexFacts): Node[] =>
   [h('div', 'mm-nl mm-dexsize', fields([x.height, x.weight]), x.footprint ? footprint(d, x.footprint) : null), x.description ? h('p', 'mm-desc mm-dextext', ...gameText(x.description)) : null].filter((n) => n !== null);
 
 function list(d: DrawContext, v: PokedexListView): HTMLElement {
-  const rows = v.rows.map((r, i) => {
+  const row = (r: PokedexListView['rows'][number], i: number): HTMLElement => {
     const b = item(d, `row:${i}`, [h('span', 'os-num mm-dexno', r.number), line(`lab${r.species ? '' : ' off'}`, r.name), r.caught ? (caughtMark(d, 1) ?? h('span')) : h('span')], 'mm-dexrow', i === v.cursor);
     if (r.species) b.dataset.species = r.species;
     return b;
-  });
+  };
+  const rows = v.rows.map((r, i): LongRow => ({ key: JSON.stringify(r), mark: String(i === v.cursor), make: () => row(r, i) }));
   // The DS's wheel keeps the cursor's row in the middle (focus.ts scrollToCursor).
-  const l = scrolls(h('div', 'os-list mm-list mm-dexlist', ...rows), 'center');
+  const l = longList(scrolls(h('div', 'os-list mm-list mm-dexlist'), 'center'), rows);
   l.setAttribute('aria-label', v.title);
   return l;
 }

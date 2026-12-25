@@ -33,10 +33,11 @@ function hazed(weather: Weather, fog: NonNullable<Weather['fog']>): NonNullable<
 
 /**
  * How far a layer that follows the camera is moved at `tick` (Weather.layer.follow), in image px: `moved` = the camera's
- * way since the map load in DS px (ov5_021DB144 adds each tick's shift, three quarters of it down, and the sway).
+ * way since the map load in DS px (ov5_021DB144 adds each tick's shift, three quarters of it down, and the sway;
+ * ov5_021DA244's ash also sinks by its own scroll).
  */
-export function followOffset(follow: { y: number; sway: readonly number[]; swayTicks: number }, moved: { x: number; y: number }, tick: number): [number, number] {
-  return [Math.floor(moved.x) + follow.sway[Math.floor(tick / follow.swayTicks) % follow.sway.length]!, Math.floor(moved.y * follow.y)];
+export function followOffset(follow: { y: number; sway: readonly number[]; swayTicks: number }, moved: { x: number; y: number }, tick: number, scroll: readonly [number, number] = [0, 0]): [number, number] {
+  return [Math.floor(moved.x + scroll[0] * tick) + follow.sway[Math.floor(tick / follow.swayTicks) % follow.sway.length]!, Math.floor(moved.y * follow.y + scroll[1] * tick)];
 }
 
 /**
@@ -383,7 +384,7 @@ export class WeatherOverlay {
     if (layer) {
       const l = layer.shown.weather.layer!;
       this.layerUniforms.uMap.value = layer.texture;
-      const [ox, oy] = l.follow ? followOffset(l.follow, this.moved, tick) : layerOffset(l.scroll, tick);
+      const [ox, oy] = l.follow ? followOffset(l.follow, this.moved, tick, l.scroll) : layerOffset(l.scroll, tick);
       this.layerUniforms.uOrigin.value.set(Math.round((width - 256) / 2) - ox, Math.round((height - 192) / 2) - oy);
       this.layerUniforms.uAlpha.value = l.alpha * WeatherFades.layerLevel(layer.shown);
     }
@@ -552,8 +553,22 @@ export class WeatherOverlay {
   }
 
   /** The 2D layers over the field: the BG layer in front of it, the particles, the flash and the dark circle. */
-  draw(renderer: THREE.WebGLRenderer): void {
+  /** `shade` false leaves the leaves' shade out (a layer that follows the field): the enhanced visuals light the woods. */
+  draw(renderer: THREE.WebGLRenderer, shade = true): void {
+    const visible = this.layer.visible;
+    if (!shade && this.fades.shown.some((s) => s.weather.layer?.follow)) this.layer.visible = false;
     renderer.render(this.scene, this.camera);
+    this.layer.visible = visible;
+  }
+
+  /** What the shown weathers mean for the ground: a clear sky over it, particles of its own in the air, and how hard it rains (0..1). */
+  overGround(): { fair: boolean; particles: boolean; rain: number } {
+    const shown = this.fades.shown;
+    return {
+      fair: shown.every(({ weather: w }) => (!w.particles || w.fair) && !w.darkness && (!w.layer || !!w.layer.under) && (!w.fog || !!w.layer?.under)),
+      particles: shown.some(({ weather: w }) => !!w.particles),
+      rain: Math.max(0, ...shown.map((s) => (/^(rain|heavy-rain|thunder)$/.test(s.weather.particles?.kind ?? '') ? WeatherFades.level(s) : 0))),
+    };
   }
 
   /** Whether a BG layer is behind the 3D field (the field's rear plane is then clear: `drawUnder` shows through). */

@@ -50,13 +50,37 @@ const MODEL_EFFECTS: { name: string; renderer: number; member: number; pattern?:
 ];
 
 /**
+ * The landing dust's four quads (fldeff 88, 159, 157, 158: ov5_021F34D0, ov5_021F3518): its 16 px picture and that picture
+ * mirrored, side by side away from the ground. Each gives the picture's pixel at (x, y) of a 32 px frame, or null.
+ */
+const MIRRORED = {
+  floor: (x: number, y: number) => (y < 16 ? null : [Math.min(x, 31 - x), y - 16]),
+  ceiling: (x: number, y: number) => (y > 15 ? null : [Math.min(x, 31 - x), 15 - y]),
+  eastWall: (x: number, y: number) => (x > 15 ? null : [Math.min(y, 31 - y), x]),
+  westWall: (x: number, y: number) => (x < 16 ? null : [Math.min(y, 31 - y), 31 - x]),
+} satisfies Record<string, (x: number, y: number) => [number, number] | null>;
+
+function mirrored(px: Uint8Array, at: (x: number, y: number) => [number, number] | null): Uint8Array {
+  const out = new Uint8Array(32 * 32 * 4);
+  for (let y = 0; y < 32; y++)
+    for (let x = 0; x < 32; x++) {
+      const p = at(x, y);
+      if (p) out.set(px.subarray((p[1] * 16 + p[0]) * 4, (p[1] * 16 + p[0]) * 4 + 4), (y * 32 + x) * 4);
+    }
+  return out;
+}
+
+/**
  * Billboard effects: BTX0 member, frame-sequence member, the animation (use, last frame, loop) as the
  * renderer plays it (BillboardAnim {start, end, type}). One-shot animations hold their last frame.
  */
-const SPRITE_EFFECTS: { name: string; renderer?: number; textures: number; sequence: number; use: string; end: number; loop?: true }[] = [
+const SPRITE_EFFECTS: { name: string; renderer?: number; textures: number; sequence: number; use: string; end: number; loop?: true; mirrored?: keyof typeof MIRRORED }[] = [
   { name: 'TALL_GRASS', renderer: 0x13, textures: 0, sequence: 170, use: 'rustle', end: 12 },
   { name: 'SHALLOW_WATER_RIPPLE', renderer: 0x15, textures: 5, sequence: 174, use: 'ripple', end: 12, loop: true },
-  { name: 'LANDING_DUST', renderer: 0x17, textures: 7, sequence: 175, use: 'dust', end: 9 },
+  { name: 'LANDING_DUST', renderer: 0x17, textures: 7, sequence: 175, use: 'dust', end: 9, mirrored: 'floor' },
+  { name: 'LANDING_DUST_EAST_WALL', renderer: 0x17, textures: 7, sequence: 175, use: 'dust-east-wall', end: 9, mirrored: 'eastWall' },
+  { name: 'LANDING_DUST_WEST_WALL', renderer: 0x17, textures: 7, sequence: 175, use: 'dust-west-wall', end: 9, mirrored: 'westWall' },
+  { name: 'LANDING_DUST_CEILING', renderer: 0x17, textures: 7, sequence: 175, use: 'dust-ceiling', end: 9, mirrored: 'ceiling' },
   { name: 'VERY_TALL_GRASS', renderer: 0x18, textures: 8, sequence: 176, use: 'rustle', end: 12 },
   { name: 'MUD_GRASS', renderer: 0x19, textures: 9, sequence: 177, use: 'rustle', end: 2 },
   { name: 'REVEAL_SMOKE', renderer: 0x1b, textures: 12, sequence: 180, use: 'smoke', end: 7 },
@@ -129,9 +153,10 @@ export function importFieldEffects(fldeff: Uint8Array[], assets: Map<string, Uin
       const p = tex0.palettes[f.palette];
       if (!t || !p) throw new Error(`fldeff ${e.sequence}: frame names texture ${f.texture}/palette ${f.palette} beyond fldeff ${e.textures}`);
       if (t.width !== t.height || t.width !== tex0.textures[0]!.width) throw new Error(`fldeff ${e.textures}: ${t.name} is not square at the set's size`);
-      return decodeTexture(tex0, t, p);
+      const px = decodeTexture(tex0, t, p);
+      return e.mirrored ? mirrored(px, MIRRORED[e.mirrored]) : px;
     });
-    const size = tex0.textures[0]!.width;
+    const size = e.mirrored ? 32 : tex0.textures[0]!.width;
     const width = size * frames.length;
     const rgba = new Uint8Array(width * size * 4);
     frames.forEach((px, slot) => {

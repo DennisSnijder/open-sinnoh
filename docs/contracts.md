@@ -9,7 +9,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 | IDs | core `ids.ts` | `namespace:NAME`. Base content uses `platinum:` and decomp names where they exist (`platinum:FLAG_HIDE_ROUTE_201_RIVAL`), otherwise `platinum:<kind>/<index>`. |
 | Packs | core `packs.ts` | `pack.json` manifest, `PackData`, `RecordPatch` (RFC 6902), load order (base and dependencies required, loadAfter honoured). Later packs win. Disabling a pack means reloading without it. `cosmetic: true` packs touch only `sprites`/`followers` and are not part of a save's pack identity. A mod (a pack with a `base`) adds records and labels only under its own id as namespace; it may replace, patch, remove and override any. `engine` is a range over the mod API version (game `ENGINE_VERSION`, 1.0.0); `author` and `description` are shown in the mod list. |
 | Assets | contracts `records.ts` | `AssetRef` = `<pack>:<path>` (a file in that pack). Models are glTF 2.0 + PNG, sprites are PNG atlases. |
-| Registries | contracts `records.ts` | zones, matrices, chunks, areas, lights, weathers, fieldEffects, props, models, textureAnimations, cameras, sprites, movements, texts, flags, vars, species, moves, abilities, types, natures, growthRates, items, marts, trainers, fonts, newGame, titleScreens; plus encounters, tileBehaviors, textBanks; 2D art: ui2d, pokemonSprites, trainerSprites, battleBackgrounds, battleTerrains; battle data: aiScripts, battleAnimations, particleSystems, battleAnimData; `staticEncounters` (a pack's scripted wild battles, 0.51.0); `poketchApps` (a mod's Pokétch apps, 0.54.0). Event and player x/z are tile coordinates in the zone's matrix; y is in world units. |
+| Registries | contracts `records.ts` | zones, matrices, chunks, areas, lights, weathers, fieldEffects, props, models, textureAnimations, cameras, sprites, movements, texts, flags, vars, species, moves, abilities, types, natures, growthRates, items, marts, trainers, fonts, newGame, titleScreens; plus encounters, tileBehaviors, textBanks; 2D art: ui2d, pokemonSprites, trainerSprites, battleBackgrounds, battleTerrains; battle data: aiScripts, battleAnimations, particleSystems, battleAnimData; `staticEncounters` (a pack's scripted wild battles, 0.51.0); `poketchApps` (a mod's Pokétch apps, 0.54.0); `moments` (a mod's scripts at a step, a catch or a battle's end, 0.95.0). Event and player x/z are tile coordinates in the zone's matrix; y is in world units. |
 | Pokémon | core `pokemon.ts`, `bag.ts`; contracts `state-edits.ts` | The instance model (`Pokemon`), Gen 4 rules from the decomp (stats, nature/gender/shininess from the PID, level and exp, moves and PP, EVs, evolution checks, the trainer-party PID derivation) over the data records (`Dex`). The bag (`Bag`, pockets from `NewGame.pockets`). Shared state edits: `giveItem`/`takeItem`, `markSeen`/`markCaught`, `setupPokemon` (replay `party` lines), `dexOf`. |
 | Script IR | core `ir.ts` | Labels of `{op, args}`; args are int, string or `kind(Id)`. Ops are decomp command names in snake_case (`apply_movement`, `goto_if`). Var-or-value operands are resolved at import (≥ 0x4000 → `var(...)`). Message indexes become `text(...)` refs. Operands that name a zone, species, item or trainer take a `map(...)`/`species(...)`/`item(...)`/`trainer(...)` ref as well as a number (looked up by `sourceIndex`). Engine-owned ops use the reserved `opensinnoh_` prefix (`opensinnoh_static_battle encounter(...)`). |
 | Names | – | Readable IDs come from a committed, names-only table generated from the decomp (`tools/names`): script entries (`platinum:TwinleafTownPlayerHouse2F_TV`), messages (`platinum:TwinleafTownPlayerHouse2F_Text_ItsAWii`), flags, vars, zones, species, items, movement actions. Internal branch targets are `platinum:<FileName>/off_<hex>`. Anything unnamed is `platinum:<kind>/<index>`. The override unit is the label. |
@@ -36,6 +36,39 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.97.0 (no save bump): a mod's lights and clear air for the enhanced looks. A model material's `extras.lantern.glow?`
+  (`lamp` | `window`) makes it a light source, and `Weather.fair?` keeps the sun's shadows under a weather with particles.
+- 0.96.0 (no save bump; importer platinum-123): what the field and the battle still lacked from the ROM. `Sprite.ground?`
+  (shadow, reflection and tracks per sprite; absent: a shadow and a reflection, no tracks), `NewGame.playerFishingSprite?` and
+  `playerPoketchSprite?` with `World.touchPoketch`, `Ui2dFrame.flash?` (a trainer's intro flashes the screen white),
+  `PokedexEntryView.registered.national` (the sheet `pokedex/banner_registered` blinks over a new catch's entry), and a
+  `Weather.layer` with `follow` moves by its `scroll` too, which may be a fraction. New `fieldEffects`
+  `LANDING_DUST_EAST_WALL`, `_WEST_WALL` and `_CEILING`.
+- 0.95.0 (no save bump): Registries: `moments` (`Moment` {id, on: `step` | `caught` | `battle-end`, label, when? {var, equals}}): a mod's
+  script that runs by itself on the idle field. `ScriptStart.source` `moment`, whose `params` are the base game's VAR_0x8000.. in
+  any game's zone: for `caught` the species' number and 0 (the party) or the PC box from 1; for `battle-end` the result
+  (`BATTLE_RESULT_VALUES`, moved here from the VM), the first wild species' number and the first trainer's. `CreateWorld` deps
+  `stepMoment?` (after the game's own step events). The loader refuses a moment with no such script or var, a temp var, and a
+  step moment without a `when`. `canSave` is false while such a script waits.
+- 0.94.0 (no save bump): `Item.useLabel?` (a mod's item runs this script from the bag in the field and with Y; its `fieldUse` is 0)
+  and `Item.useConsumes?` (each use takes one); `BattleBackground.terrain?` (an arena's own platforms, in place of the ones its
+  name gave). The loader refuses, naming the mod and the record: a `useLabel` with no such script or beside a `fieldUse`, a
+  `useConsumes` without it, a `terrain` with no such record, and a `levelRules` badge that no game has.
+- 0.93.0: `Ability.like?`, the ability a mod's own one behaves like in battle. One without a `like` itself, or the pack does not
+  load. Species, moves, abilities, items and types without a `sourceIndex` get a number while the game runs (core
+  `runningNumbers`), never in a record, a var or a save.
+- 0.92.0: `BattleView.enemyTrainer.introAt?` and `enemyTrainer2.introAt?`, the tick at which a trainer's picture starts its
+  intro animation.
+- 0.90.0: the DS's screen fades. `FadeView` (`World.fadeState`, `GameSnapshot.fade`) has `shape?` (`FadeShape`) and `mapChange?`;
+  `FieldHost.fade` takes a shape; `FieldHost.warp` under a closed screen leaves it closed for the script. `AudioHost.fadeOutForMap`
+  (a map change fades the music out first) and `World.arriving` (the new map waits for that). `ActorView.jump?`: a jump lifts the
+  sprite alone, `cur` stays on the ground.
+- 0.89.0: `ActorView.noShadow?` (a trainer still hidden under its mound casts none).
+- 0.88.0 (same schema v27, an optional field): `GameState.packs[].name?`, the name of a mod a save was made with, so a game
+  without it can still say which one the save wants. Older saves have none and show the id; a build before 0.88.0 calls a
+  save with one damaged and leaves it as it is. Core `LoadedPacks.order[].name` and `bothChange(a, b)` (what two mods both
+  change, counted per registry); game `ModClashError` (the two mods that do not load together) and
+  `PackMismatchError.names` and `.pokemon` (the mods' names, and the Pokémon of a missing mod with where they are).
 - 0.87.0: the field's camera at doors, and Flash. `FieldView.cameraFov?` (degrees added to the camera's `fovY` while it closes in
   at a door or an entrance and pulls back behind it); `FieldView.darkness.opening?` (Flash's circle, 0 to 1 of the way over the view).
 - 0.86.0: `AudioHost.rideBgm(ride, zone)`: the theme of surfing or the Bicycle, Johto's own in Johto.
@@ -228,7 +261,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 - 0.35.2 (the Dance Competition; same schema; importer platinum-98): `ContestTables.dance` (`ContestDanceTables`, `ContestDanceSong`: overlay 17's songs, song per rank and type, measure variants, the AI's spread and repeat, stage places, grade spots, note rows, tints, shades by place, button rects); `ContestRoundView` gains `ContestDanceRoundView` (`ContestDancerView`; taps `step:<0–3>`, `next`).
 - 0.35.1 (the visual round; importer platinum-97): `ContestTables.accessories` (`ContestAccessory`: size and opaque mask per accessory), `PokemonFace.opaque` (front faces' opaque runs), `ContestRoundView` gains `ContestVisualRoundView` (`ContestDressView`, `ContestVisualScoringView`, `ContestPicture`), `AppRequest`/`AppResult` `contest-photo` and `ContestPhotoView` (scr_cmd_0a8). Replays: `until state` and `assert state` read the open app's view under `app…`.
 - 0.35.0 (Super Contests, offline; save schema v20): `contests.ts`: `ContestTables` (`NewGame.contests`: opponents, judges, NPC outfits, the 12 themes, the player's stage gfx and attire sprites), `ContestSession` (`GameState.contest`, from `new_contest` to `end_contest`, never saved), `ContestPhoto` (`GameState.contestPhotos`, one per type; schema v20, v19 migrates with none), the round seam (`ContestRound`, `ContestRoundContext`, `ContestRoundOutcome`, `CreateContestRound`, `ContestRoundView`), `ContestView`; `AppRequest`/`AppResult` `contest-select` and `contest`; `PartyView.mode` `contest`; `FieldHost.setPlayerAvatar('contest')` and `cameraFlash()`.
-- 0.34.5 (DS material colours by model kind; same schema): `Light.indoor?` (land models keep their own material colours: AreaDataManager_IsOutdoorsLighting false); props always keep their own under the template's lights; model node `extras.lantern.billboard` is turned to the camera as drawn.
+- 0.34.5 (DS material colours by model kind; same schema): `Light.indoor?` (land models keep their own material colours: AreaDataManager_IsOutdoorsLighting false); props take the template's outdoors too (corrected in the renderer: map_prop.c MapPropManager_Render); model node `extras.lantern.billboard` is turned to the camera as drawn.
 - 0.34.4 (weather sounds; same schema): `World.weatherTick(field)` (the weather tasks' loop SEs and lightning on every counted tick); `FieldView.lightning?` (the thunderstorm's flash, 0..1, now from the world); `WEATHER_FOG_STEPS`, `WEATHER_LOAD_TICKS` and `weatherFadeTicks` (the fade lengths the world and the renderer share).
 - 0.34.3 (translucent map texels; same schema): model `extras.lantern.depthUpdate?` (POLYGON_ATTR bit 11: translucent pixels write depth); glTF `alphaMode: 'BLEND'` at alpha 31 marks per-texel alpha (a3i5/a5i3), blended per texel as the DS does.
 - 0.34.2 (HQ doors, hidden paths, weather fades; same schema): `Matrix.variants` (`MatrixVariant`: a copy a map load uses while its var conditions hold) and `loadedMatrix`; `Weather.fade` (`WeatherFade`: the particle spawner's ramps, the fog density steps, the BG blend, the overlapping weathers).

@@ -7,6 +7,9 @@ import type { Zoom } from '../zoom.ts';
 import { DEFAULT_OPTIONS, OPENSINNOH_OPTIONS, playerDefaults } from './options.ts';
 import { allSettings, grouped, pages, SECTIONS, SETTINGS, stepSetting, type DataActions, type ModRow, type SettingsEnv } from './settings.ts';
 
+/** What `savedWith` answers. */
+let saved: 'save' | 'earlier' | null = null;
+
 /** An env over a fake OPTIONS view (rows in the app's order) and in-memory app settings; taps and data calls are recorded. */
 function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean; demo?: boolean } = {}) {
   const { app: withApp = true, where = 'game', rom = true, demo = false } = opts;
@@ -47,11 +50,15 @@ function fakeEnv(opts: { app?: boolean; where?: 'title' | 'game'; rom?: boolean;
       : null,
     mods: {
       list: () => mods,
+      atTitle: true,
       set: async (id, on) => (calls.push(`mod ${id} ${on}`), 'ok'),
       install: async (from) => (calls.push(`install ${from}`), 'Installed.'),
+      move: async (id, up) => (calls.push(`move ${id} ${up ? 'up' : 'down'}`), 'Moved.'),
+      savedWith: async () => saved,
       folders: true,
       remove: async (id) => (calls.push(`remove ${id}`), 'Removed.'),
     },
+    earlier: { when: '24 Dec 2026, 14:05', mods: 'Demo', restore: async () => (calls.push('restore'), 'Restarting…') },
   };
   const env: SettingsEnv = {
     where,
@@ -103,7 +110,7 @@ describe('the settings registry', () => {
       zoom: 'device', renderScale: 'device', visualStyle: 'device', menuStyle: 'device', angledCamera: 'device', speed: 'device', followers: 'device', followerStyle: 'device', autoLowercase: 'device', volume: 'device', mute: 'device', tradeEvolution: 'device', theme: 'device', uiFrame: 'device', reduceFlashing: 'device',
       controlSize: 'device', controlOpacity: 'device', haptics: 'device', keepAwake: 'device', fullscreen: 'none',
       ...Object.fromEntries(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => [`bind/${a}`, 'device'])), deadZone: 'device', resetControls: 'none',
-      exportSave: 'none', importSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
+      exportSave: 'none', importSave: 'none', earlierSave: 'none', install: 'none', update: 'none', ownGame: 'none', storage: 'none', reimport: 'none', addon: 'none', deleteRom: 'none',
       reports: 'device',
     });
   });
@@ -125,7 +132,7 @@ describe('the settings registry', () => {
       ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip'],
       ['controlSize', 'controlOpacity', 'haptics', 'keepAwake', 'zoom', 'renderScale', 'visualStyle', 'menuStyle', 'angledCamera', 'reduceFlashing', 'volume', 'mute', 'speed', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame'],
       ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls'],
-      ['exportSave', 'importSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
+      ['exportSave', 'importSave', 'earlierSave', 'suspend', 'storage', 'reimport', 'addon', 'deleteRom', ...MOD_ROWS],
       ['reports'],
     ]);
     // The touch controls come first on a touch screen only; elsewhere what is left of their group ends the page.
@@ -136,7 +143,7 @@ describe('the settings registry', () => {
       ['game', ['textSpeed', 'sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'repelPrompt', 'followerTalk', 'statView', 'summaryRename', 'dexNameSearch', 'spiritombVendors', 'objective', 'introSkip']],
       ['device', ['menuStyle', 'reduceFlashing', 'followers', 'followerStyle', 'character', 'autoLowercase', 'tradeEvolution', 'theme', 'uiFrame']],
       ['controls', ['autoRun', 'itemWheel', ...['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'fast', 'poketch'].map((a) => `bind/${a}`), 'padLayout', 'deadZone', 'resetControls']],
-      ['data', ['exportSave', 'importSave', 'suspend', ...MOD_ROWS]],
+      ['data', ['exportSave', 'importSave', 'earlierSave', 'suspend', ...MOD_ROWS]],
     ]);
   });
 
@@ -241,13 +248,13 @@ describe('the settings registry', () => {
 });
 
 describe('the title and the game share the screen', () => {
-  it('the title lists every setting; what is kept in the save, and the mods, are muted there with a reason', () => {
+  it('the title lists every setting; what is kept in the save is muted there with a reason', () => {
     const game = fakeEnv({ where: 'game' }).env;
     const title = fakeEnv({ where: 'title' }).env;
     expect(pages(title).map((p) => p.settings.map((s) => s.id))).toEqual(pages(game).map((p) => p.settings.map((s) => s.id)));
     const off = (env: SettingsEnv) => allSettings(env).filter((s) => s.disabled?.(env)).map((s) => s.id);
     expect(off(game)).toEqual([]);
-    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame', 'mod/demo']);
+    expect(off(title)).toEqual(['sound', 'battleScene', 'battleStyle', 'buttonMode', 'frame']);
     // A muted setting does not step.
     const { env, taps } = fakeEnv({ where: 'title' });
     stepSetting(env, byId('frame'), 1);
@@ -259,7 +266,7 @@ describe('the title and the game share the screen', () => {
 describe('the data actions', () => {
   it('the demo (no imported ROM) has one game data row: the way to the ROM page', async () => {
     const { env, calls } = fakeEnv({ rom: false, demo: true });
-    expect(pages(env).find((p) => p.section.id === 'data')!.settings.map((s) => s.id)).toEqual(['exportSave', 'importSave', 'suspend', 'ownGame', ...MOD_ROWS]);
+    expect(pages(env).find((p) => p.section.id === 'data')!.settings.map((s) => s.id)).toEqual(['exportSave', 'importSave', 'earlierSave', 'suspend', 'ownGame', ...MOD_ROWS]);
     expect([byId('ownGame').label(env), byId('ownGame').values(env)]).toEqual(['YOUR GAME', ['ROM PAGE']]);
     await byId('ownGame').run!(env);
     expect(calls).toEqual(['leave']);
@@ -327,8 +334,8 @@ describe('the data actions', () => {
     await byId('installModFolder').run!(env);
     expect(calls.splice(0)).toEqual(['install zip', 'install folder']);
     expect(byId('mod/demo').label(env)).toBe('Demo');
-    expect(byId('mod/demo').description(env)).toBe('0.1.0 by OpenSinnoh, comes with OpenSinnoh. A demo.');
-    expect(byId('mod/folk').description(env)).toBe('1.2.0, installed.');
+    expect(byId('mod/demo').description(env)).toBe('Comes with OpenSinnoh. Version 0.1.0 by OpenSinnoh. A demo.');
+    expect(byId('mod/folk').description(env)).toBe('Installed by you. Version 1.2.0.');
     const folk = byId('mod/folk');
     expect([folk.label(env), folk.values(env)]).toEqual(['Lantern folk', ['OFF']]);
     // TURN ON, after its question.
@@ -350,14 +357,78 @@ describe('the data actions', () => {
     answers.push(null);
     expect(await folk.run!(env)).toBe('');
     expect(calls.splice(0)).toEqual(['choose Lantern folk: TURN ON, REMOVE (danger)']);
-    // At the title mods are not turned on or off: one that is off can only be removed; one that is on, not even that.
+  });
+
+  it('with two mods on, their rows say the order and their sheets move them, also a bundled one; the sheet says what both change', async () => {
+    const { env, calls, answers } = fakeEnv();
+    const [demo, folk] = env.data.mods.list() as [ModRow, ModRow];
+    Object.assign(demo, { on: true, order: { at: 1, of: 2, up: false, down: true }, also: ['It changes some of the same things as Lantern folk: 1 map.'] });
+    Object.assign(folk, { on: true, order: { at: 2, of: 2, up: true, down: false }, also: [] });
+    let text = '';
+    const { choose } = env;
+    env.choose = (title, t, ...rest) => ((text = t), choose(title, t, ...rest));
+    const row = (id: string) => allSettings(env).find((s) => s.id === id)!;
+    expect([row('mod/demo').values(env), row('mod/folk').values(env)]).toEqual([['ON, 1 OF 2'], ['ON, 2 OF 2']]);
+    answers.push(1);
+    await row('mod/demo').run!(env);
+    expect(text).toMatch(/ It loads 1 of 2: where mods change the same thing, the lower one in the list wins\. It changes some of the same things as Lantern folk: 1 map\.$/);
+    answers.push(1);
+    await row('mod/folk').run!(env);
+    expect(calls).toEqual(['choose Demo: TURN OFF, MOVE DOWN', expect.stringMatching(/^ask: Move this mod\? The game restarts/), 'move demo down', 'choose Lantern folk: TURN OFF, MOVE UP, REMOVE (danger)', expect.stringMatching(/^ask: Move/), 'move folk up']);
+    demo.order!.down = false;
+    await row('mod/demo').run!(env);
+    expect(text).toContain('Its place is set by the mods themselves.');
+  });
+
+  it('removing a mod that is off says when a save was made with it', async () => {
+    const { env, calls, answers } = fakeEnv();
+    for (saved of ['save', 'earlier'] as const) {
+      answers.push(1, false);
+      expect(await byId('mod/folk').run!(env)).toBe('');
+    }
+    saved = null;
+    expect(calls.filter((c) => c.startsWith('ask'))).toEqual([expect.stringMatching(/^ask \(danger\): Your save was made with Lantern folk\. Remove it anyway\?/), expect.stringMatching(/^ask \(danger\): Your earlier save was made/)]);
+  });
+
+  it('at the title a mod is turned on, off or removed for the next start, and the question says the save stays; dev packs keep theirs', async () => {
     const t = fakeEnv({ where: 'title' });
+    const [demo, folk] = [byId('mod/demo'), byId('mod/folk')];
+    expect([demo.disabled!(t.env), folk.disabled!(t.env)]).toEqual([null, null]);
+    await demo.run!(t.env);
+    for (const m of t.env.data.mods.list()) m.on = true;
+    await folk.run!(t.env);
+    t.answers.push(1);
+    await folk.run!(t.env);
+    expect(t.calls).toEqual([
+      expect.stringMatching(/^ask: Turn this mod on\? OpenSinnoh opens again with it\. Your save is not changed\./),
+      'mod demo true',
+      'choose Lantern folk: TURN OFF, REMOVE (danger)',
+      expect.stringMatching(/^ask: Turn this mod off\? .* Your save is not changed: CONTINUE asks you/),
+      'mod folk false',
+      'choose Lantern folk: TURN OFF, REMOVE (danger)',
+      expect.stringMatching(/^ask \(danger\): Remove Lantern folk from this browser\? It is on: .* CONTINUE asks you/),
+      'remove folk',
+    ]);
+    // Dev packs: the page's address names the mods. One that is off can still be removed.
+    t.env.data.mods.atTitle = false;
+    expect([demo.disabled!(t.env), folk.disabled!(t.env)]).toEqual([expect.stringMatching(/open Options in a game/), expect.stringMatching(/open Options in a game/)]);
+    t.env.data.mods.list()[1]!.on = false;
     expect(folk.disabled!(t.env)).toBeNull();
+    t.calls.length = 0;
     t.answers.push(0);
     await folk.run!(t.env);
     expect(t.calls).toEqual(['choose Lantern folk: REMOVE (danger)', 'ask (danger): Remove Lantern folk from this browser?', 'remove folk']);
-    t.env.data.mods.list()[1]!.on = true;
-    expect(folk.disabled!(t.env)).toMatch(/open Options in a game/);
+  });
+
+  it('EARLIER SAVE is listed once there is one, and asks before it puts it back', async () => {
+    const { env, calls } = fakeEnv();
+    const row = byId('earlierSave');
+    expect(row.description(env)).toBe('From before the mods changed, 24 Dec 2026, 14:05.\nMade with Demo.');
+    expect(row.confirm!(env)).toMatch(/^Go back to your save of 24 Dec 2026, 14:05, with Demo on\? The save you have now takes its place as the copy\./);
+    await row.run!(env);
+    expect(calls).toEqual(['restore']);
+    env.data.earlier = null;
+    expect(row.available(env)).toBe(false);
   });
 
   it('a mod that needs an add-on this game lacks is muted and says how to add it; an installed one can only be removed', async () => {

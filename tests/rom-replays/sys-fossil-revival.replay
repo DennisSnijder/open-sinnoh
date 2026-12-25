@@ -31,10 +31,6 @@ until idle
 until state player.zone "platinum:MAP_HEADER_OREBURGH_CITY"
 +0 release down
 until idle
-+0 press down
-until position 305 748
-+0 release down
-until idle
 +0 press up
 until state player.zone "platinum:MAP_HEADER_MINING_MUSEUM"
 +0 release up

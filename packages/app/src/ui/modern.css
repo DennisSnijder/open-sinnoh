@@ -29,6 +29,8 @@
 .mm-main { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; }
 .mm-left { display: grid; min-width: 0; min-height: 0; }
 .mm-list { padding: 4px 0; }
+/* Hundreds of rows, one under another: a grid measures them all again when one changes. */
+.mm-list[data-long-list] { display: block; }
 .mm-right { display: grid; gap: 16px; min-width: 0; min-height: 0; }
 .mm-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; min-height: 0; }
 .mm-pic { display: grid; place-items: center; flex: none; position: relative; }

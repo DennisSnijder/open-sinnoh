@@ -6,7 +6,7 @@ Platin-Edition (rev 0) imports and shows its game in German, with the shell in G
 system replays pass on both headless (see Tests). What's
 next is in [ROADMAP.md](ROADMAP.md); the design decisions are in [docs/decisions.md](docs/decisions.md).
 
-Versions: contracts 0.87.0, importer `platinum-122`, HeartGold importer `heartgold-13`, HeartGold asset pack `hgss-14` (1.1.0).
+Versions: contracts 0.97.0, importer `platinum-123`, HeartGold importer `heartgold-13`, HeartGold asset pack `hgss-14` (1.1.0).
 
 ## Works
 
@@ -56,10 +56,11 @@ Versions: contracts 0.87.0, importer `platinum-122`, HeartGold importer `heartgo
 
 - The TV's group and link segments.
 - Wireless and Wi-Fi features: they answer as "no connection".
-- Mods beyond the pack format, TypeScript scripts, the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
+- Mods beyond the pack format, TypeScript scripts (run by themselves after a step, a catch or a battle too), the modder's commands (`opensinnoh new`, `eject`, `pack`, the guide
   in docs/modding.md), installing from a file (Options › DATA), mod Pokétch apps in a sandbox (a Worker in the browser)
   and camera regions: no code camera hooks or editor yet. Mods may need an add-on (the HGSS asset pack); the Fogbound
-  Valley expansion needs it, and plays its whole quest through five areas.
+  Valley expansion needs it, and plays its whole quest through five areas. Aurora Isle, the second bundled quest, needs
+  no add-on and is made of its own land and models.
 - The Johto expansion (docs/research/johto-expansion.md) is at J8, for players who add their HeartGold ROM (the ROM page
   offers it under Platinum, and adding it turns Johto on): the `hgss` add-on imports Johto (its zones, scripts,
   trainers and encounters; Kanto left out), and after the Hall of Fame a

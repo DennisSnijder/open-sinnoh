@@ -10,13 +10,18 @@ small original test game in `packs/fixture`, playable with no ROM). The worked e
 Valley (`packs/fogbound-valley`), a quest through five foggy areas north of Route 210 that ends in a battle with a
 Dragonite.
 
+For a place built from nothing, see Aurora Isle (`packs/aurora-isle`): its land, models, pictures, light and weather are
+its own, made by the code in its `source/` folder from two text maps you can edit (`pnpm tsx packs/aurora-isle/source/build.ts`,
+then `opensinnoh build`), and `replays/quest.replay` plays the whole trip.
+
 Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [Ids and namespaces](#ids-and-namespaces) ·
 [Records](#records) · [Patches](#patches) · [Scripts in TypeScript](#scripts-in-typescript) ·
 [Changing the game's scripts](#changing-the-games-scripts) · [Engine-owned ops](#engine-owned-ops) ·
-[Static encounters](#static-encounters) · [A map of your own](#a-map-of-your-own) · [Mods and saves](#mods-and-saves) ·
+[Static encounters](#static-encounters) · [Items that run a script](#items-that-run-a-script) ·
+[Battle arenas](#battle-arenas) · [A map of your own](#a-map-of-your-own) · [Mods and saves](#mods-and-saves) ·
 [Assets, models and characters](#assets-models-and-characters) ·
-[Pokétch apps and camera regions](#pokétch-apps-and-camera-regions) · [Testing a mod](#testing-a-mod) ·
-[Commands](#commands) · [ROM content](#rom-content-what-you-may-never-share)
+[Pokétch apps and camera regions](#pokétch-apps-and-camera-regions) · [Limits](#limits) ·
+[Testing a mod](#testing-a-mod) · [Commands](#commands) · [ROM content](#rom-content-what-you-may-never-share)
 
 ## Quick start
 
@@ -119,7 +124,8 @@ mods/my-mod/
   other packs when they are present.
 - `dependencies`: the base game and its add-ons only (see [Asset packs](#asset-packs)). A mod cannot depend on another
   mod: players turn mods on and off one by one, so the loader and the installer refuse that, saying so.
-- `author` and `description` show in the player's mod list.
+- `name`, `author` and `description` show in the player's mod list: plain text of one line, up to 40, 40 and 300
+  characters (see [Limits](#limits)).
 
 `dev.json` is `{ "at": "<zone>,<x>,<z>[,<facing>]" }`: `opensinnoh dev` prints a link with `&at=` that starts a
 new game on that tile (the app's `?at=`, only with the dev server's `?packs=`). `new` points it beside its person;
@@ -164,6 +170,11 @@ wrong. The ones a mod needs most:
 | `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased; a step's `altitude` flies the object ([below](#flying)) |
 | `trainers` | a trainer's class, party, AI, prize and lines; its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
+| `species`, `moves`, `abilities`, `types` | Pokémon and what they fight with ([below](#species-moves-abilities-and-types)) |
+| `items` | an item; one can run a script of yours ([below](#items-that-run-a-script)) |
+| `moments` | a script that runs by itself after a step, a catch or a battle ([below](#scripts-that-run-by-themselves)) |
+| `battleBackgrounds`, `battleTerrains` | a battle's arena and its platforms ([below](#battle-arenas)) |
+| `levelRules` | trainers and wild Pokémon that rise with the badges; `badges` are the game's (`platinum:BADGE_ID_COAL`, …), and one it does not have is refused with the list |
 | `zones`, `matrices`, `encounters` | maps and their wild Pokémon ([below](#a-map-of-your-own)) |
 | `sprites`, `models` | what people and objects look like ([below](#assets-models-and-characters)) |
 
@@ -179,6 +190,27 @@ The Fogbound Valley's quest state is one saved var and a few flags:
 
 Text: one language per mod for now. A mod's text shows as written in an English or a German game. Keep each line
 within the DS message box (about 30 characters; the Fogbound Valley's ROM test measures its text in the ROM font).
+
+### Species, moves, abilities and types
+
+Records of your own and patches to the game's work in battle for the player, for wild Pokémon and for trainers and their
+AI. Leave `sourceIndex` out of your own: the game numbers them while it runs, and no save holds that number.
+
+- **A move** does what the game's moves with the same `effect` do (`platinum:BATTLE_EFFECT_BURN_HIT` is Ember's), with your
+  type, power, accuracy, PP, priority, category, `effectChance`, `target` and `flags`. Of several, the one with the same
+  target, category, type and chance is taken. Sketch's and Mimic's effects work for those
+  moves alone. Without an animation of its own (`battleAnimations`) the generic hit plays.
+- **A patch to a game's move** changes the same fields, in battle and in the menus.
+- **An ability** says which one it is `like`: `"like": "platinum:ABILITY_LEVITATE"`. In battle it is that ability under your
+  name; what the ability does in the field (a lead's effect on wild Pokémon, hatching) does not come with it.
+- **A type** has the matchups of its attacks in its own record. What the game's types do against it is a patch to theirs. The
+  Move Tester shows your type after the game's, and screens with type icons write its name.
+- **A later game's** move, ability or held item, or species, called by its name there (`my-mod:MOVE_SCALD`), does in battle
+  what the battle engine knows of it, with your record's numbers.
+- **A held item** of your own does nothing in battle otherwise.
+
+What the battle cannot do is logged once in the console (`[stub] battle:moves:my-mod:MOVE_…`), and the battle goes on: a
+move with an effect no move of the game has only deals damage.
 
 ## Patches
 
@@ -305,7 +337,7 @@ builder method:
 | Op | Builder | What it does |
 |---|---|---|
 | `opensinnoh_static_battle encounter(...)` | `s.opensinnohStaticBattle(encounter(id))` | Starts a `staticEncounters` record's battle; `get_battle_result` and `check_won_battle` read its result |
-| `opensinnoh_set_var_from_record var(...), <ref>` | `s.opensinnohSetVarFromRecord(v, item(id))` | Sets a var to a zone's, species', item's or trainer's number in the base game, for the ROM's common scripts that read a number from a var (giving an item with `CommonScript_AddItemQuantityNoLineFeed`). A mod's own records have no number: this fails for them |
+| `opensinnoh_set_var_from_record var(...), <ref>` | `s.opensinnohSetVarFromRecord(v, item(id))` | Sets a var to a zone's, species', item's or trainer's number in the base game, for the ROM's common scripts that read a number from a var (giving an item with `CommonScript_AddItemQuantityNoLineFeed`). A mod's own records have no such number: this fails for them |
 | `opensinnoh_party_follower_movement movement(...)` | `s.opensinnohPartyFollowerMovement(movement(id))` | The following Pokémon, when one is out, plays a movement that keeps it on its tile (a turn, an emote). Never waited for, so the script plays the same with or without a follower |
 | `opensinnoh_give_poketch_app poketchApp(...)` | `s.opensinnohGivePoketchApp(poketchApp(id))` | Gives the player one of your Pokétch apps (see [Pokétch apps](#pokétch-apps-and-camera-regions)); giving it twice does nothing |
 | `opensinnoh_take_poketch_app poketchApp(...)` | `s.opensinnohTakePoketchApp(poketchApp(id))` | Takes it back, with its saved state |
@@ -353,6 +385,103 @@ label('fogbound-valley:Dragonite_Battle', (s) => {
 
 Showing up only once is the script's job: set the object's `hideFlag` after a catch or a win.
 
+## Items that run a script
+
+An `items` record with a `useLabel` runs that script when the player uses it in the field: USE in the bag (which closes
+first), or Y when it is registered (`canRegister`). `fieldUse` must be 0, since the script takes the place of a use of the
+game's.
+
+```json
+{ "id": "my-mod:ITEM_BELL", "name": "Bell", ..., "pocket": "key_items", "preventToss": true, "canRegister": true,
+  "fieldUse": 0, "useLabel": "my-mod:Bell_Use" }
+```
+
+- The script is an ordinary one, with no object talked to: start with `s.lockAll()`, end with `s.releaseAll()`.
+- `"useConsumes": true` takes one from the bag as the script starts, whatever the script then does. Without it the item
+  stays; a script that takes it only sometimes does so itself (`s.removeItem`).
+- The game refuses the use, in its own words, while the player surfs or rides the Bicycle and while somebody walks with
+  them, so your script always finds the player alone and on foot. Other places are the script's to check. There is no bag
+  and no Y in the Underground, and in a battle only the battle fields (`battlePocket`, `battleUse`) count.
+- The last one gone, the item is off Y. A save with the item in the bag needs the mod ([Mods and saves](#mods-and-saves)).
+
+## Scripts that run by themselves
+
+A `moments` record runs one of your scripts at a moment of the field: `on` is `"step"` (the player took a step), `"caught"` (a
+Pokémon was caught) or `"battle-end"` (a battle ended). A club that counts catches, speaks at the third, and pays for every
+battle won, in `data.json`:
+
+```json
+"moments": [
+  { "id": "my-mod:MOMENT_CAUGHT", "on": "caught", "label": "my-mod:Club_Caught" },
+  { "id": "my-mod:MOMENT_BATTLE", "on": "battle-end", "label": "my-mod:Club_BattleEnd" }
+],
+"vars": [{ "id": "my-mod:VAR_CAUGHT", "initial": 0, "scope": "saved" }],
+"texts": [{ "id": "my-mod:Text_Third", "text": "The Catch Club:\nthat makes three!" }]
+```
+
+and in `scripts/club.ts`:
+
+```ts
+import { eq, label, text, variable } from '@opensinnoh/script';
+
+const CAUGHT = variable('my-mod:VAR_CAUGHT');
+const RESULT = variable('platinum:VAR_0x8000');
+
+export default [
+  label('my-mod:Club_Caught', (s) => {
+    s.addVar(CAUGHT, 1);
+    s.if(eq(CAUGHT, 3), (s) => {
+      s.lockAll();
+      s.message(text('my-mod:Text_Third'));
+      s.waitButton();
+      s.closeMessage();
+      s.releaseAll();
+    });
+    s.end();
+  }),
+  label('my-mod:Club_BattleEnd', (s) => {
+    s.if(eq(RESULT, 1), (s) => s.giveMoney(100));
+    s.end();
+  }),
+];
+```
+
+The script finds what happened in temp vars. Copy what you want to keep: they are gone when the script ends, and other ops
+use them too.
+
+| `on` | `platinum:VAR_0x8000` | `platinum:VAR_0x8001` | `platinum:VAR_0x8002` |
+|---|---|---|---|
+| `caught` | the species' number | where it went: 0 the party (its last place), 1 to 18 the PC box | |
+| `battle-end` | 1 won, 2 lost, 3 draw, 4 caught, 5 the player fled, 6 the foe fled | the (first) wild Pokémon's species number, 0 against a trainer | the (first) trainer's number, 0 in the wild |
+
+A species or trainer of a mod has no number: it reads 0.
+
+- **`"when": { "var": "my-mod:VAR_ON", "equals": 1 }`** runs the script only while that saved var has that value as the moment
+  happens. A `step` moment must have one, and its script should change the var: the script takes the place of the wild
+  encounter on that step, so one at every step would leave no wild Pokémon.
+- **When it runs.** After a battle: once the battle's own script, the evolutions and the game's scenes that follow are done. A
+  catch comes before the end of its battle. On a step, when the game has a script of its own there (an egg hatches, the Repel
+  wears off, a scene starts), yours is skipped. Steps the player does not take (ice, a scene) do not count.
+- **Scripts of several mods** run one after the other, in load order. The player cannot move or save until all are done.
+- **It is an ordinary field script**: it may talk, give, warp or battle. Start with `s.lockAll()` when it takes time. It may
+  find the player surfing or on the Bicycle. A battle it starts brings no moments.
+- **None** after a blackout, for gifts, trades and eggs, for the catching lesson, in the Battle Frontier, or for steps in the
+  Underground.
+
+## Battle arenas
+
+A zone's `battleBackground` names the arena of its battles. Yours can have any name: `day`, `twilight` and `night` are
+pictures, `terrain` its platforms (a `battleTerrains` record, yours or the game's).
+
+```json
+"battleBackgrounds": [{ "id": "my-mod:BACKGROUND_STARS", "terrain": "platinum:TERRAIN_BUILDING", "day": ..., "twilight": ..., "night": ... }]
+```
+
+- With `terrain` every battle there is on those platforms. Without it the game picks its own by the tile the player stands
+  on (tall grass, sand, snow, a cave floor), and the plain ones elsewhere. Surfing and fishing keep the game's water.
+- Some rules ask where a battle is (Dusk Balls in a cave, Nature Power, Secret Power, Camouflage) and go by the platforms'
+  name: `my-mod:TERRAIN_CAVE` counts as a cave, a name the game does not know as a building.
+
 ## A map of your own
 
 A zone is data: a `matrices` record (a grid of chunks: the map's pieces of geometry and collision) and a `zones` record
@@ -386,7 +515,8 @@ quest.
   where they meet. Coordinates count across the whole matrix: the chunk in the middle of a 3×3 starts at tile 32.
 - **In and out** are scripts. `s.warp(map('fogbound-valley:MISTWARD_PATH'), 0, 59, 48, 2)` from the elder (the last
   operand is the facing: 0 up, 1 down, 2 left, 3 right), and between areas `coords` events on a map var that is always
-  0, each running a script that warps. A warp names a mod's zone by ref, since a mod's zone has no number. A script
+  0, each running a script that warps. A warp fades the screen out and in by itself; under a screen the script has
+  already faded out it leaves fading in to the script. It names a mod's zone by ref, since a mod's zone has no number. A script
   decides where an exit leads: the Fogwood's paths go deeper only in the right order (`scripts/woods.ts`).
 - **Wild Pokémon**: an `encounters` record (12 `land` slots, 5 `surf`, the rods; `variants: {}`), named by the zone's
   `encounters`. Land encounters happen on grass and cave floor tiles, as in the ROM.
@@ -448,14 +578,33 @@ remove:
 - **Adding a mod** to a save always works. Its flags and vars start at their `initial` values.
 - **A new version** within the same major keeps the save. What the new version no longer has is dropped as when the mod
   is removed: its flags and vars (a renamed flag starts again from its `initial` value), the saved places of objects
-  whose event is gone, and its Pokétch apps with their state. Its apps that were turned off run again. A save that
+  whose event is gone, and its Pokétch apps with their state; the player is told how much before the update goes in. Its apps that were turned off run again. A save that
   stands in or holds something the new version lacks (one of its zones, a Pokémon or item of it) keeps the old
   version, and Options says where. So keep ids stable. A new major version is refused for a save made with the old one.
 - **Removing a mod** works when nothing in the save refers to it: the player is not in one of its zones, and no
   Pokémon, item or other part of the save names one of its records. Then its flags and vars are dropped, and so are
   the saved places of objects it patched into the base game's maps. Otherwise Options says where the save still uses
   the mod, and it stays on.
+- **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod is off that the save
+  was made with. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy, replaced at the
+  next change of mods), and putting it back turns its mods on again.
+- **A mod that stops the game** (a script that throws, a picture that does not load) is named on the crash screen when
+  the error holds one of its ids, with "Start without mods" beside it; mods can be turned off at the title as well.
 - The base game must be the same as when the save was made.
+- **An update goes in while your mod is on**: the player installs the new .zip over it. When the game cannot start with
+  the new version, the old one is put back.
+
+### Beside other mods
+
+Mods load in the order the player has them in Options › DATA (`loadAfter` comes first), and the later one wins. The
+player reads there what two mods both change ("1 map, 2 texts") and can move one. To get along with others:
+
+- Patch the one field you change and leave the rest of the record alone. Replacing a whole zone takes out what an earlier
+  mod put there.
+- A patch by place in a list (`/learnset/3`) edits whatever stands there after an earlier mod's patch. Put a `test`
+  operation before it: your mod is then left off, with the reason, instead of changing the wrong entry.
+- Give an object you add a `localId` that others are unlikely to use (`opensinnoh new` picks one): two mods that add one
+  with the same number to a zone cannot be on together.
 
 So prefer flags and vars over items and Pokémon of your own when you can, and give anything a player may keep a
 reason to exist after the mod is gone.
@@ -465,8 +614,8 @@ reason to exist after the mod is gone.
 A mod's own files are named from its records as `<mod-id>:<path>` and packed with it. `pack` takes the files your
 records name, and the buffers and images their glTF models name, and nothing else.
 
-- **Replacing a model.** A `models` record is `{ "id", "gltf": "<mod-id>:models/x.gltf" }` (glTF 2.0 with PNG
-  textures). Patch a base model's `gltf` to your file, or add your own model.
+- **Replacing a model.** A `models` record is `{ "id", "gltf": "<mod-id>:models/x.gltf" }` (glTF 2.0 as `.gltf`, not
+  `.glb`, with PNG textures). Patch a base model's `gltf` to your file, or add your own model.
 - **A 3D character in place of a billboard.** A `sprites` record can be a model sprite:
   `{ "id": "fixture:SPRITE_HELPER", "model": "my-mod:MODEL_CHARACTER", "turns": true, "clips": { "stand": "stand", "walk": "walk" } }`.
   `turns` turns the model (front at +Z) to the person's facing; `clips` names the glTF animations played standing and
@@ -481,6 +630,13 @@ records name, and the buffers and images their glTF models name, and nothing els
   ```json
   { "id": "fogbound-valley:SPRITE_DRAGONITE", "species": "platinum:SPECIES_DRAGONITE", "fallback": "platinum:OBJ_EVENT_GFX_INVISIBLE" }
   ```
+- **Lamps and windows.** With the Subtle and Cinematic looks, a lamp or a lit window lights the ground, walls and people
+  around it at night. A material of your model says that it is one in its `extras`:
+  `"extras": { "lantern": { "glow": "lamp" } }`, or `"window"`, which shines warm to the side it faces. A lamp shines in the
+  colour of its texture's bright texels, and only those glow. It works for land, props and model sprites, so a script can
+  light a lamp by adding an object; the object should stand still. In a cave, or a map whose light has no `schedule` (always
+  night, say), it shines at every hour; indoors never. Leave it out for a dark window. The DS look is unchanged.
+  A weather of yours with particles in clear air (glittering ice) says `"fair": true` to keep the sun's shadows.
 - The base game's art, sound and models are used by id (`platinum:OBJ_EVENT_GFX_YOUNGSTER`, `platinum:chunk/444`),
   never copied into a mod.
 
@@ -517,7 +673,7 @@ A minor version of the asset pack only adds records; a new major one may change 
   DATA row is muted and says which add-on it needs and where to add it, and turning it on is refused with the same
   reason. When the add-on is added, the mod is checked against it as it is turned on. A mod that was on when the add-on
   went (removed in Options, or replaced by an update that asks for the ROM again) is turned off when the game opens,
-  with a notice.
+  with a notice in the main menu, and CONTINUE asks before the save loses anything of either.
 - **Saves** record the asset pack since 1.1.0 (it holds places, Pokémon and items now), as they record a mod: a save
   made without it loads with it, and one loads without it while nothing in it is the add-on's.
 - **For the commands**, import it once next to the base game: `pnpm opensinnoh import <heartgold.nds> --output
@@ -557,13 +713,17 @@ the order of your records; the player switches to them with the Pokétch's side 
 - Your code runs only on the game's tick: `view` runs after a `step` changed the state, never while a frame is drawn.
   Every new game and loaded save starts the module afresh, so module variables never carry over: keep everything in
   the state.
-- Limits per call: a budget of about 250,000 loop iterations (an endless loop runs out of it), 1 MB of
-  memory for the app, and a state of at most 64 kB of JSON. In the browser a call that runs past half a second (a
-  built-in function on a huge string, which the budget cannot see) is stopped too.
+- Limits per call: a budget of about 250,000 loop iterations (an endless loop runs out of it), 1 MB of memory for the
+  app, and a state of at most 64 kB of JSON, nested at most 64 deep. In the browser a call that runs past half a second
+  (a built-in function on a huge string, which the budget cannot see) is stopped too.
 - A throw, a limit, or a `view` that is not a drawable turns the app off, and the player is told why. The game itself
   goes on. The app stays off in that save (a replay and a reload see the same) until a new version of your mod is
   installed. A call the browser stopped for time turns it off only until OpenSinnoh is opened again: that depends on
   the machine, so it is kept out of the save.
+- An app that is slow all the time is turned off until OpenSinnoh is opened again too: one that takes over a quarter of
+  the game's time (about 8 ms of every 33 ms tick) for five seconds in a row. A few slow ticks, a phone that hitches or
+  a tab that wakes up do not count. `opensinnoh test` and replays measure no time.
+- A mod has at most 16 apps: each runs in a Worker of its own from the start of the game.
 - Write the app in TypeScript in `poketch/<app>.ts`, as one module with type imports only.
   `packs/fogbound-valley/poketch/compass.ts` is the Mist Compass, whose needle points at what the quest needs next, and
   `packs/demo-mod/poketch/tally.ts` is a small one. `opensinnoh build` writes the `.js` beside each `.ts` (the record's
@@ -584,9 +744,28 @@ objects' `x`/`z`, with its own camera.
 "cameraRegions": [{ "x": 10, "z": 14, "width": 2, "height": 2, "camera": "my-mod:CAMERA_SHRINE", "blend": 24 }]
 ```
 
+## Limits
+
+What a player can install. `opensinnoh check` and `pack` apply the same limits from the same code
+(`packages/game/src/mod-files.ts`), so you hear of a problem before a player does, with the file's name.
+
+| What | Limit |
+|---|---|
+| The whole mod, unpacked | 256 MB and 10,000 files (`.git`, `.DS_Store` and other dotfiles in a picked folder do not count) |
+| `name`, `author` | 40 characters each; no line breaks, control or text-direction characters. Any script and emoji are fine |
+| `description` | 300 characters, the same |
+| A picture (a record's PNG, a model's texture) | a PNG (a model's may be a JPEG) of at most 4096×4096 pixels that decodes |
+| A model | glTF 2.0 as `.gltf` with its JSON. Its buffers and textures are files of the mod or `data:` URIs, never web addresses, and as long as the model says |
+| `data.json`, `patches.json` and a model's JSON | lists and objects nested at most 64 deep |
+| Pokétch apps | 16 in a mod; what one may use is in [Pokétch apps](#pokétch-apps-and-camera-regions) |
+
+Only pictures and models that a record or a model names are looked at: a screenshot in your folder may be any size (and
+`pack` leaves it out). A `.zip` with a damaged file in it is refused too.
+
 ## Testing a mod
 
-- `pnpm opensinnoh check mods/my-mod` loads the mod with its base as the game does and checks every reference. It
+- `pnpm opensinnoh check mods/my-mod` loads the mod with its base as the game does, and checks every reference and the
+  [limits](#limits). It
   shows the mod's own findings: those naming its namespace, or in a record or label its files add, replace or patch.
   `--all` shows the base game's too.
 - `pnpm opensinnoh dev mods/my-mod` reloads the mod in the running game as you save, keeping your place; reload the
@@ -615,7 +794,7 @@ in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency 
 | `new <mod-id> [--base platinum\|fixture] [--output <dir>]` | Makes a mod that runs as it is, in `mods/<mod-id>` by default |
 | `dev <mod>...` | Serves the game with the mods and prints a link per mod with a `dev.json`; builds their scripts at start and on every save, and the game reloads the mods in place |
 | `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` and the Pokétch apps' `poketch/*.ts` to `.js` |
-| `check <mod> [--all]` | Loads the mod with its base and checks every record and reference; shows the mod's findings (`--all`: every one) |
+| `check <mod> [--all]` | Loads the mod with its base and checks every record, reference, picture and model and the [limits](#limits); shows the mod's findings (`--all`: every one) |
 | `eject <label> --pack <mod>` | Writes a base game label as TypeScript into the mod's `scripts/` |
 | `test <mod>` | Runs the mod's replays headless |
 | `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder; warns when the mod replaces base labels, and refuses scripts eject wrote and records naming a folder |

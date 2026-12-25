@@ -64,7 +64,8 @@ describe('surfing (FieldTask_StartUseSurf, PlayerAvatar_SetMovement_Normal)', ()
     expect(until(g, () => g.world.idle())).toBe(9);
     expect(pos(g.state)).toEqual([f('TERRAIN'), 10, 5, 'right']);
     expect(g.state.playerState).toBe('walk');
-    expect(g.world.view().effects).toEqual([]);
+    // Ashore without the blob, in the dust of the landing.
+    expect(effects(g)).toEqual([{ effect: f('FLDEFF_LANDING_DUST'), anim: 'dust' }]);
   });
 
   it("Surf's theme fades in from the cut-in's start; ashore the zone's music fades back", () => {
@@ -168,7 +169,7 @@ describe('waterfall and rock climb', () => {
     g.world.rockClimb(0);
     expect(until(g, () => g.world.rockClimbDone())).toBe(HM_CUT_IN_TICKS + 8 + 4 + 4 + 8);
     expect(pos(g.state)).toEqual([f('TERRAIN'), 20, 13, 'up']);
-    expect(g.world.view().effects).toEqual([]);
+    expect(effects(g)).toEqual([{ effect: f('FLDEFF_LANDING_DUST'), anim: 'dust' }]);
   });
 });
 

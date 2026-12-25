@@ -141,6 +141,9 @@ describe('the field hooks', () => {
     journalTrainer(reg, s, id('YOUNGSTER'), id('TOWN'));
     expect(s.journal[0]!.events).toEqual([ev(E.gymLeader, 0, 246), ev(E.eliteFour, 0, 261), ev(E.champion, 0, 267)]);
     expect(s.journal[0]!.trainer).toEqual({ trainer: id('YOUNGSTER'), zone: id('TOWN') });
+    // A mod's trainer has no number in the game's own list.
+    journalTrainer(reg, s, 'mod:SKIER' as Id, 'mod:ISLE' as Id);
+    expect(s.journal[0]!.trainer).toEqual({ trainer: 'mod:SKIER', zone: 'mod:ISLE' });
   });
 
   it('the Pokémon line\'s variant comes from the play time\'s ten minutes', () => {

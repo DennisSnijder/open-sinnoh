@@ -23,6 +23,8 @@ const RIDES = { surf: { source: 1151, heartgold: 'SEQ_GS_NAMINORI' }, cycle: { s
 const SEQ_KUSAGASA = 1150;
 /** sound_playback.c DEFAULT_FANFARE_DELAY: checks after the fanfare ends before the BGM resumes. */
 const FANFARE_DELAY = 15;
+/** Sound_TryFadeOutToBGM: Sound_FadeOutBGM(0, 40). */
+const MAP_FADE = 40;
 
 type State = 'idle' | 'play' | 'playing' | 'fade-in' | 'fade-out' | 'fade-out-play' | 'fade-out-fade-in';
 
@@ -67,8 +69,8 @@ export interface SoundOptions {
   log: StubLog;
   /** The game clock's hour (0–23; `state.gameTime.now`) for day and night BGM. */
   hour: () => number;
-  /** The player's avatar state (decomp FieldBGM_GetEffective: surfing music; FieldBGM_TryFadeOut: the bike). */
-  field: () => { surfing: boolean; cycling: boolean };
+  /** The player's avatar state and the Poké Radar's chain (decomp FieldBGM_GetEffective: their music; FieldBGM_TryFadeOut: the bike). */
+  field: () => { surfing: boolean; cycling: boolean; radar: boolean };
   /** A flag's value (`Zone.altMusic`). */
   flag: (id: Id) => boolean;
   output?: AudioOutput | null;
@@ -84,6 +86,8 @@ export class SoundSystem implements AudioHost {
   private followUpWait = 0;
   private followUpFade = 0;
   private fanfareDelay = 0;
+  /** fadeOutForMap has faded the music out, and no field music has started since. */
+  private fadedForMap = false;
   private fixed = false;
   private fieldPaused = false;
   private bgmPaused = false;
@@ -298,6 +302,17 @@ export class SoundSystem implements AudioHost {
     this.state = 'fade-out';
   }
 
+  fadeOutForMap(zone: Id): void {
+    if (this.fixed || (this.current !== null && this.fieldBgm(zone) === this.current)) return;
+    if (this.current === null && !this.fadeActive()) return;
+    // A fanfare left to itself holds its music back until a script asks (waitFanfare), which none does during a map change.
+    this.fanfareDelay = 0;
+    // A fade between two songs just walked across (fadeToBgm) runs out, and the next one no longer starts.
+    if (this.current === null) [this.state, this.next] = ['fade-out', null];
+    else this.fadeOutBgm(0, MAP_FADE);
+    this.fadedForMap = true;
+  }
+
   fadeInBgm(ticks: number): void {
     const handle = this.currentHandle();
     if (handle === null) return;
@@ -326,10 +341,11 @@ export class SoundSystem implements AudioHost {
     return ALT_MUSIC.get(zone)?.find((alt) => this.o.flag(alt.flag))?.[time] ?? z.music[time];
   }
 
-  /** FieldBGM_GetEffective: surfing (not in the Distortion World), then the special BGM, over the zone's own. */
+  /** FieldBGM_GetEffective: surfing (not in the Distortion World), a live Poké Radar chain, then the special BGM, over the zone's own. */
   effectiveBgm(zone: Id): Id | null {
-    const surf = this.o.field().surfing && !this.o.registries.distortionRooms.has(zone) ? this.rideBgm('surf', zone) : null;
-    return surf ?? this.special ?? this.fieldBgm(zone);
+    const { surfing, radar } = this.o.field();
+    const surf = surfing && !this.o.registries.distortionRooms.has(zone) ? this.rideBgm('surf', zone) : null;
+    return surf ?? (radar ? this.sequenceBySource(SEQ_KUSAGASA) : null) ?? this.special ?? this.fieldBgm(zone);
   }
 
   /** The theme of a ride: the zone's own game's (Johto's in a Platinum game), else the base's. */
@@ -422,10 +438,13 @@ export class SoundSystem implements AudioHost {
   private playFieldScene(bgm: Id | null): void {
     if (this.scene === 'field') return;
     this.scene = 'field';
+    // The map's own scripts may bring back the song that has just faded out for it.
+    const faded = this.fadedForMap;
+    this.fadedForMap = false;
     this.fanfareDelay = 0;
     const current = this.handles.get('field-bgm')?.seq ?? null;
     // One that is fading out for another (the bike's, just before a door) starts again.
-    if (!this.fieldPaused && current === bgm && current !== null && (this.next === null || this.next === bgm)) return;
+    if (!this.fieldPaused && current === bgm && current !== null && !faded && (this.next === null || this.next === bgm)) return;
     this.stopAll();
     if (current !== bgm) {
       this.setBgmPaused('field', false);

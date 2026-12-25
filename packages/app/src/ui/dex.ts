@@ -15,7 +15,7 @@ import { el } from './core.ts';
 import { cryPageOf } from './dex-cry.ts';
 import { PANEL } from './dex-cry-panel.ts';
 import { formsStage, scaleStage } from './dex-stage.ts';
-import { bgPicture, sprite } from './sprites.ts';
+import { bgPicture, playing, sprite } from './sprites.ts';
 import './dex.css';
 import { S } from '../strings/index.ts';
 
@@ -597,6 +597,7 @@ function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
   root.setAttribute('aria-label', `${v.number} ${v.name}`);
   if (v.registered) {
     root.querySelector<HTMLElement>('.dex-pic')!.dataset.caught = '';
+    root.append(...playing(d, 'pokedex/banner_registered', v.registered.national ? 1 : 0, 0, 0));
     if (v.registered.label !== null) root.append(textAt(d, v.registered.label, ...BANNER.registered, 'left', 'dex-registered'));
     return tapAnywhere(d, root);
   }

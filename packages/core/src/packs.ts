@@ -57,8 +57,8 @@ export interface LabelOverride {
 }
 
 export interface LoadedPacks {
-  /** `base`: the base pack a mod is for (absent for base packs and add-ons); `addon`: an add-on. */
-  order: { id: string; version: string; cosmetic?: true; addon?: true; base?: string }[];
+  /** `base`: the base pack a mod is for (absent for base packs and add-ons); `addon`: an add-on; `name`: the manifest's. */
+  order: { id: string; version: string; name: string; cosmetic?: true; addon?: true; base?: string }[];
   registries: Record<string, Map<Id, RegistryRecord>>;
   labels: Map<Id, { pack: string; binding: LabelBinding }>;
   overrides: LabelOverride[];
@@ -166,6 +166,36 @@ export function resolvePackOrder(packs: readonly PackData[], engineVersion: stri
 }
 
 /**
+ * What two mods both change: how many records of each registry (`scripts`: script labels) both of them replace, patch or
+ * override, the base game's own or one of the two's. Where they differ, the one that loads later wins.
+ */
+export function bothChange(a: PackData, b: PackData): Record<string, number> {
+  const touched = (p: PackData) =>
+    new Set([
+      ...Object.entries(p.registries).flatMap(([name, records]) => records.map((r) => `${name} ${r.id}`)),
+      ...p.patches.map((r) => `${r.registry} ${r.id}`),
+      ...Object.keys(p.scripts.labels).map((label) => `scripts ${label}`),
+    ]);
+  const of = touched(b);
+  const counts: Record<string, number> = {};
+  for (const key of touched(a)) {
+    if (!of.has(key)) continue;
+    const name = key.slice(0, key.indexOf(' '));
+    counts[name] = (counts[name] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Per registry map: the records mods touched, as the base game and its add-ons have them (undefined: a mod's own). */
+const beforeMods = new WeakMap<ReadonlyMap<Id, { id: Id }>, Map<Id, RegistryRecord | undefined>>();
+
+/** The record as the base game and its add-ons have it, before any mod: undefined for a mod's own record. */
+export function baseRecord<T extends { id: Id }>(records: ReadonlyMap<Id, T>, id: Id): T | undefined {
+  const touched = beforeMods.get(records);
+  return touched?.has(id) ? (touched.get(id) as T | undefined) : records.get(id);
+}
+
+/**
  * Applies packs in order: add/replace records (later packs win), remove, patch, bind labels.
  * Disabling a pack = loading again without it; nothing is reverse-patched.
  */
@@ -179,6 +209,12 @@ export function loadPacks(
   const labels = new Map<Id, { pack: string; binding: LabelBinding }>();
   const overrides: LabelOverride[] = [];
   const reg = (name: string) => (registries[name] ??= new Map());
+  const touch = (name: string, id: Id) => {
+    const records = reg(name);
+    let touched = beforeMods.get(records);
+    if (!touched) beforeMods.set(records, (touched = new Map()));
+    if (!touched.has(id)) touched.set(id, records.get(id));
+  };
   const bind = (pack: string, label: Id, binding: LabelBinding) => {
     const prev = labels.get(label);
     if (prev) overrides.push({ label, previousPack: prev.pack, pack });
@@ -197,6 +233,7 @@ export function loadPacks(
         if (seen.has(r.id)) throw new PackError(`${pid}: duplicate ${name} record ${r.id}`);
         if (foreign(r.id) && !reg(name).has(r.id)) throw new PackError(`${pid}: new ${name} record ${r.id} is outside the mod's namespace (${pid}:…)`);
         seen.add(r.id);
+        if (p.manifest.base !== undefined) touch(name, r.id);
         reg(name).set(r.id, r);
       }
     }
@@ -216,6 +253,7 @@ export function loadPacks(
         throw e;
       }
       if (next.id !== patch.id) throw new PackError(`${pid}: patch may not change id of ${patch.id}`);
+      if (p.manifest.base !== undefined) touch(patch.registry, patch.id);
       reg(patch.registry).set(patch.id, next);
     }
     for (const [label, commands] of Object.entries(p.scripts.labels)) {
@@ -233,5 +271,5 @@ export function loadPacks(
       }
     }
   }
-  return { order: ordered.map((p) => ({ id: p.manifest.id, version: p.manifest.version, ...(p.manifest.cosmetic ? { cosmetic: true as const } : {}), ...(p.manifest.addon ? { addon: true as const } : {}), ...(p.manifest.base !== undefined ? { base: p.manifest.base } : {}) })), registries, labels, overrides };
+  return { order: ordered.map((p) => ({ id: p.manifest.id, version: p.manifest.version, name: p.manifest.name, ...(p.manifest.cosmetic ? { cosmetic: true as const } : {}), ...(p.manifest.addon ? { addon: true as const } : {}), ...(p.manifest.base !== undefined ? { base: p.manifest.base } : {}) })), registries, labels, overrides };
 }

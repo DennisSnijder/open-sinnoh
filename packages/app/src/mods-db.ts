@@ -55,6 +55,20 @@ export async function putInstalled(db: IDBDatabase, pack: PackData, assets: Read
   return row;
 }
 
+/** An installed mod as it was put there, its files read whole (they outlive a new version put over them); null when it is not installed. */
+export async function readInstalled(db: IDBDatabase, id: string): Promise<{ pack: PackData; assets: Map<string, Uint8Array> } | null> {
+  const tx = db.transaction(['mods', 'files']);
+  const files = tx.objectStore('files');
+  const [row, keys, blobs] = await Promise.all([
+    done(tx.objectStore('mods').get(id) as IDBRequest<InstalledMod | undefined>),
+    done(files.getAllKeys(filesOf(id))),
+    done(files.getAll(filesOf(id)) as IDBRequest<Blob[]>),
+  ]);
+  if (!row) return null;
+  const bytes = await Promise.all(blobs.map(async (b) => new Uint8Array(await b.arrayBuffer())));
+  return { pack: row.pack, assets: new Map(keys.map((key, i) => [String(key).slice(id.length + 1), bytes[i]!])) };
+}
+
 export async function deleteInstalled(db: IDBDatabase, id: string): Promise<void> {
   const tx = db.transaction(['mods', 'files'], 'readwrite');
   tx.objectStore('files').delete(filesOf(id));

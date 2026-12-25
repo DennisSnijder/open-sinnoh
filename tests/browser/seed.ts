@@ -147,9 +147,10 @@ export async function seedHgssAddon(page: Page): Promise<void> {
 
 /**
  * Seeds the HGSS asset pack's stand-in (tests/hgss-stand-in.ts: its manifest, no records; no HeartGold ROM) as the
- * add-on import, so the bundled mods that need it can be turned on. Call after `seedRomImport`.
+ * add-on import, so the bundled mods that need it can be turned on. Call after `seedRomImport`. `importerVersion`: the
+ * importer it was made by.
  */
-export async function seedHgssStandIn(page: Page): Promise<void> {
+export async function seedHgssStandIn(page: Page, importerVersion: string = ADDON_VERSION): Promise<void> {
   const files: [string, Uint8Array][] = [[PACK_DATA_PATH, new TextEncoder().encode(JSON.stringify(HGSS_STAND_IN))]];
-  await writeImport(page, files, { romSha1: 'f'.repeat(40), romName: 'HeartGold (stand-in)', importerVersion: ADDON_VERSION, addon: 'hgss-followers' });
+  await writeImport(page, files, { romSha1: 'f'.repeat(40), romName: 'HeartGold (stand-in)', importerVersion, addon: 'hgss-followers' });
 }

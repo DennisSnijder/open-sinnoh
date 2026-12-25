@@ -4,10 +4,42 @@
  * its menus (NEUES SPIEL, WEITER, SICHERN, RAHMEN). Labels keep German capitalisation (options-screen.ts shows them as
  * written).
  */
+import type { ModProblem } from '@opensinnoh/game';
 import type { Strings } from './en.ts';
 
 /** Ein Add-on nach seiner Id, wie ein Satz es nennt (das Paket aus dem HeartGold-ROM des Spielers). */
 const addonName = (id: string) => (id === 'hgss' ? 'das HeartGold-Asset-Paket' : `das Add-on ${id}`);
+
+/** Was an den Dateien einer Mod nicht stimmt (packages/game mod-files.ts). */
+function modProblem(p: ModProblem): string {
+  const field = { name: 'Name', author: 'Autor', description: 'Beschreibung' };
+  switch (p.kind) {
+    case 'text':
+      return p.length ? `${p.path}: Das Feld „${field[p.field]}“ ist ${p.length} Zeichen lang, höchstens ${p.max} sind erlaubt.` : `${p.path}: Das Feld „${field[p.field]}“ ist leer.`;
+    case 'characters':
+      return `${p.path}: Das Feld „${field[p.field]}“ enthält einen Zeilenumbruch oder ein anderes Zeichen, das kein einfacher Text ist.`;
+    case 'apps':
+      return `${p.path}: ${p.count} Pokétch-Apps, höchstens ${p.max} sind für eine Mod erlaubt.`;
+    case 'nesting':
+      return `${p.path}: Listen und Objekte sind mehr als ${p.max} Ebenen tief verschachtelt.`;
+    case 'missing':
+      return `${p.path}: Sie nennt ${p.file}, und diese Datei fehlt in der Mod.`;
+    case 'outside':
+      return `${p.path}: Sie nennt ${p.file}, und das ist keine Datei der Mod.`;
+    case 'model':
+      return `${p.path}: Das Modell ist keine glTF-2.0-Datei (.gltf mit ihrem JSON, nicht .glb).`;
+    case 'glow':
+      return `${p.path}: „glow“ des Materials ${p.material} ist weder „lamp“ noch „window“.`;
+    case 'short':
+      return `${p.path}: Die Datei ist abgeschnitten, ${p.of} liest mehr, als sie enthält.`;
+    case 'picture':
+      return `${p.path}: Das Bild ist keine PNG- oder JPEG-Datei.`;
+    case 'pictureSize':
+      return `${p.path}: Das Bild ist ${p.width}×${p.height} Pixel groß, höchstens ${p.max}×${p.max} sind erlaubt.`;
+    case 'pictureBroken':
+      return `${p.path}: Das Bild ist beschädigt und lässt sich nicht lesen.`;
+  }
+}
 
 export const DE: Strings = {
   decimal: ',',
@@ -153,6 +185,7 @@ export const DE: Strings = {
     incompleteText: (kept) => `Importiere dein ROM noch einmal, um sie zu reparieren. ${kept ? 'Deine Spielstände und deine Stelle bleiben erhalten.' : 'Deine Spielstände bleiben erhalten; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
     stoppedTitle: 'Das Spiel wurde wegen eines Fehlers angehalten.',
     stoppedText: (kept) => (kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht höchstens etwa eine Minute davor weiter.' : 'Fortschritt seit dem letzten Sichern geht vielleicht verloren.'),
+    stoppedAtTitle: 'Dein Spielstand wurde nicht verändert.',
     graphicsText: (kept) =>
       `Der Browser hat die Grafik des Spiels verloren und nicht wiederhergestellt. ${kept ? 'Deine Stelle ist gemerkt: Lade neu, und WEITER macht dort weiter.' : 'Lade neu, um weiterzuspielen; Fortschritt seit dem letzten Sichern geht vielleicht verloren.'}`,
     reportSent: 'Ein anonymer Fehlerbericht geht an den Entwickler. Wenn du eigene Worte ergänzen möchtest, kopiere die Details.',
@@ -163,6 +196,8 @@ export const DE: Strings = {
     selectToCopy: 'Markiere die Details oben und kopiere sie.',
     reload: 'Neu laden',
     reimportRom: 'ROM neu importieren',
+    modsOn: (list, many, blamed) => (blamed ? `Der Fehler kam aus der Mod ${blamed}.${many ? ` Eingeschaltete Mods: ${list}.` : ''}` : many ? `Mods sind an: ${list}. Vielleicht liegt es an einer davon.` : `Die Mod ${list} ist an. Vielleicht liegt es an ihr.`),
+    withoutMods: 'Ohne Mods starten',
   },
 
   otherTab: {
@@ -173,12 +208,15 @@ export const DE: Strings = {
 
   saveErrors: {
     otherPacks: 'Dieser Spielstand wurde mit anderen Paketen erstellt.',
-    needs: (list, many) => `Er braucht ${list}, ${many ? 'die' : 'das'} nicht geladen ${many ? 'sind' : 'ist'}: Schalte diese Mod ein oder importiere das ROM, mit dem er erstellt wurde.`,
+    needs: (list, many) => `Er braucht ${list}, und das ist nicht eingeschaltet: Schalte ${many ? 'die Mods' : 'die Mod'} unter Optionen › Daten ein oder installiere sie dort zuerst.`,
+    needsRom: (list) => `Er braucht ${list}: Füge dein HeartGold-ROM unter Optionen › Daten hinzu.`,
     otherVersion: (ids, list) => `Er wurde mit einer anderen Version von ${ids} erstellt (der Spielstand hat ${list}).`,
     without: (list, many) => `Er wurde ohne ${list} erstellt: Schalte ${many ? 'diese Mods' : 'diese Mod'} aus und importiere ihn dann noch einmal.`,
     inUse: (list, where) => `Er braucht ${list} noch (${where}): Schalte sie ein, oder verlasse vorher ihre Orte und gib ihre Pokémon und Items ab.`,
+    inUseRom: (list, where) => `Er braucht ${list} noch (${where}): Füge dein HeartGold-ROM unter Optionen › Daten hinzu, um weiterzuspielen.`,
     usePlace: 'wo du stehst',
     usePokemon: 'ein Pokémon aus ihr',
+    pokemonIn: (name, at) => `${name ?? 'ein Pokémon'} ${at === 'party' ? 'in deinem Team' : at === 'daycare' ? 'in der Pension' : `in der PC-Box ${at}`}`,
     useItem: 'eines ihrer Items',
     damaged: (detail) => `Diese Spielstand-Datei ist beschädigt oder unvollständig (${detail}). Dein aktueller Spielstand wurde nicht verändert.`,
   },
@@ -250,7 +288,7 @@ export const DE: Strings = {
     visualsEased: 'Grafik reduziert, damit das Spiel flüssig bleibt',
     newGameStarted: 'Neues Spiel gestartet.',
     backAtSave: 'Zurück beim letzten Spielstand.',
-    backAtSaveDropped: (n) => `Zurück beim letzten Spielstand, ohne ${n === 1 ? 'den Schalter oder die Variable' : `die ${n} Schalter und Variablen`}, die die Mod darin gespeichert hatte.`,
+    backAtSaveDropped: (n) => `Zurück beim letzten Spielstand, ohne ${n === 1 ? 'die eine Sache' : `die ${n} Sachen`}, die die Mod darin gespeichert hatte.`,
     modKept: (on, name, why) => `${name} bleibt ${on ? 'aus' : 'an'}. ${why}`,
     saveFirst: 'Sichere zuerst; die exportierte Datei ist dein letzter Spielstand.',
     exported: 'Exportiert.',
@@ -259,6 +297,8 @@ export const DE: Strings = {
     replaceGame: 'Dieses Spiel durch den Spielstand ersetzen? Fortschritt seit dem letzten Sichern geht verloren.',
     loadedSave: 'Spielstand geladen. Sichere, um ihn in diesem Browser zu behalten.',
     savedRestarting: 'Gespeichert. Neustart …',
+    restarting: 'Neustart …',
+    notRemembered: (why) => `Der Browser hat die Wahl nicht gespeichert (${why}).`,
     checkingStorage: 'Der Speicher dieses Browsers wird geprüft …',
     keepDone: 'Erledigt. Der Browser behält dein Spiel und deine Spielstände.',
     keepRefused: 'Der Browser hat nicht zugestimmt. Er löscht dein Spiel vielleicht, wenn der Platz knapp wird. Exportiere deinen Spielstand also ab und zu.',
@@ -317,8 +357,8 @@ export const DE: Strings = {
       text: 'Optionale Effekte, die der DS nie gezeigt hat. Das Spiel spielt sich gleich.',
       entries: [
         { label: 'DS', description: 'Der originale Look, wie der DS ihn zeigt.' },
-        { label: 'Dezent', description: 'Sanftes Leuchten, Farben je nach Tageszeit, Lampen, die nachts glühen.' },
-        { label: 'Filmisch', description: 'Dazu Tiefenschärfe, Umgebungsschatten und Sonnenlicht. Anspruchsvoller auf Handys.' },
+        { label: 'Dezent', description: 'Farben je nach Tageszeit, Lampen, die nachts die Straße beleuchten, Schatten in eigener Form.' },
+        { label: 'Filmisch', description: 'Dazu Sonnenlicht durch die Blätter, ziehende Wolken, spiegelndes Wasser und sanfte Unschärfe in der Ferne. Anspruchsvoller auf Handys.' },
       ],
     },
     menuStyle: {
@@ -419,8 +459,8 @@ export const DE: Strings = {
     reduceFlashingText: 'Mildert Blitze, weiße Überblendungen und\nKampfeffekte. Das Spiel bleibt gleich.',
     visualStyle: 'Grafikstil',
     visualStyleEased: 'Auf diesem Gerät reduziert, damit es flüssig\nbleibt. Wähle einen Stil für den vollen Look.',
-    visualStyleHeavy: 'Dazu Tiefenschärfe und Lichtstrahlen.\nAnspruchsvoller: Auf Handys evtl. langsamer.',
-    visualStyleText: 'DS zeigt das Feld wie der DS. DEZENT\nfügt Leuchten, Farbe und Partikel hinzu.',
+    visualStyleHeavy: 'Dazu Licht durch Blätter und Spiegelungen.\nAnspruchsvoller: Auf Handys evtl. langsamer.',
+    visualStyleText: 'DS zeigt das Feld wie der DS. DEZENT\nfügt Lampenlicht, Farbe, Schatten hinzu.',
     menus: 'Menüs',
     menusModern: 'OpenSinnohs Stil für Pokémon, Beutel, PC\nund Pokédex. Das Spiel bleibt gleich.',
     menusOriginal: 'Wie auf dem DS, aus deinem ROM.\nDas Spiel bleibt gleich.',
@@ -498,21 +538,30 @@ export const DE: Strings = {
     reportsText: 'Fehlerberichte und eine Leistungsübersicht,\nkeine Namen. Besuche ohne Cookies gezählt.',
     on: 'EIN',
     off: 'AUS',
-    modTitle: 'Mods ändern das laufende Spiel:\nÖffne die Optionen in einem Spiel.',
+    modTitle: 'Hier bestimmt die Adresse der Seite die Mods:\nÖffne die Optionen in einem Spiel.',
+    modConfirmOnTitle: 'Diese Mod einschalten? OpenSinnoh öffnet sich neu, mit ihr. Dein Spielstand wird nicht verändert.',
+    modConfirmOffTitle: 'Diese Mod ausschalten? OpenSinnoh öffnet sich neu, ohne sie. Dein Spielstand wird nicht verändert: WEITER fragt dich, bevor etwas wegfällt.',
     modConfirmOn: 'Diese Mod einschalten? Das Spiel startet beim letzten Spielstand neu, mit der Mod: Fortschritt seitdem geht verloren.',
-    modConfirmOff: 'Diese Mod ausschalten? Das Spiel startet beim letzten Spielstand neu, ohne das, was die Mod darin gespeichert hat (ihre Schalter und Variablen): Fortschritt seitdem geht verloren. Braucht der Spielstand die Mod noch, bleibt sie an.',
+    modConfirmOff: 'Diese Mod ausschalten? Das Spiel startet beim letzten Spielstand neu, ohne das, was du in der Mod getan hast: Fortschritt seitdem geht verloren. Eine Kopie des jetzigen Spielstands bleibt unter Früherer Stand. Braucht der Spielstand die Mod noch, bleibt sie an.',
     installMod: 'Mod installieren',
     chooseZip: '.ZIP WÄHLEN',
-    installModText: 'Fügt eine Mod aus ihrer .zip-Datei hinzu.\nMods sind nur Daten: Es läuft kein Code.',
+    installModText: 'Fügt eine Mod aus ihrer .zip-Datei hinzu. Sie\nkommt nicht an deine Dateien oder ins Internet.',
     installFolder: 'Mod-Ordner installieren',
     chooseFolder: 'ORDNER WÄHLEN',
     installFolderText: 'Fügt eine Mod aus ihrem Ordner hinzu,\ndem mit der pack.json darin.',
     modLine: (version, author, source, description) =>
-      `${version}${author ? ` von ${author}` : ''}, ${{ bundled: 'gehört zu OpenSinnoh', installed: 'installiert', dev: 'vom Dev-Server' }[source]}.${description ? ` ${description}` : ''}`,
+      `${{ bundled: 'Gehört zu OpenSinnoh', installed: 'Von dir installiert', dev: 'Vom Dev-Server' }[source]}. Version ${version}${author ? ` von ${author}` : ''}.${description ? ` ${description}` : ''}`,
     turnOn: 'EINSCHALTEN',
     turnOff: 'AUSSCHALTEN',
+    onAt: (at, of) => `AN, ${at} VON ${of}`,
+    moveUp: 'NACH OBEN',
+    moveDown: 'NACH UNTEN',
+    modOrder: (at, of, free) => `Sie lädt als ${at}. von ${of}: Wo Mods dasselbe ändern, gilt die untere in der Liste.${free ? '' : ' Ihren Platz bestimmen die Mods selbst.'}`,
+    modConfirmMove: 'Diese Mod verschieben? Das Spiel startet beim letzten Spielstand neu, mit den Mods in der neuen Reihenfolge: Fortschritt seitdem geht verloren.',
+    modConfirmMoveTitle: 'Diese Mod verschieben? OpenSinnoh öffnet sich neu, mit den Mods in der neuen Reihenfolge. Dein Spielstand wird nicht verändert.',
+    removeModConfirmSaved: (name, earlier) => `${earlier ? 'Dein früherer Stand' : 'Dein Spielstand'} wurde mit ${name} erstellt. Die Mod trotzdem entfernen? Was du darin getan hast, lässt sich ohne sie nicht spielen, und OpenSinnoh behält keine andere Kopie der Mod.`,
     removeModConfirm: (name, on) => `${name} aus diesem Browser entfernen?${on ? ' Sie wird vorher ausgeschaltet: Das Spiel startet beim letzten Spielstand ohne sie neu, Fortschritt seitdem geht verloren.' : ''}`,
-    removeModTitle: 'Die Mod ist an: Öffne die Optionen in einem\nSpiel, um sie auszuschalten und zu entfernen.',
+    removeModConfirmTitle: (name) => `${name} aus diesem Browser entfernen? Die Mod ist an: OpenSinnoh öffnet sich neu, ohne sie. Dein Spielstand wird nicht verändert: WEITER fragt dich, bevor etwas wegfällt.`,
     modNeeds: (need) =>
       need.have !== null
         ? `Braucht ${addonName(need.id)} ${need.range} (dieses ist\n${need.have}): Such nach einer neueren Mod-Version.`
@@ -521,7 +570,24 @@ export const DE: Strings = {
           : `Braucht ${addonName(need.id)}, das\ndieses Spiel nicht hat.`,
   },
 
+  modSaves: {
+    leave: (list, off) => (off ? `Ohne ${list} weiterspielen?` : `Mit dieser Version von ${list} weiterspielen?`),
+    leaveText: (n) => (n === 1 ? 'Dein Spielstand enthält eine Sache, die du dort getan hast, und dieses Spiel hat dafür jetzt keinen Platz. Wenn du weiterspielst, fällt sie weg.' : `Dein Spielstand enthält ${n} Sachen, die du dort getan hast, und dieses Spiel hat dafür jetzt keinen Platz. Wenn du weiterspielst, fallen sie weg.`),
+    copied: 'Eine Kopie deines Spielstands, wie er jetzt ist, bleibt unter Optionen › Daten.',
+    keepIt: (heartgold) => (heartgold ? 'Um alles zu behalten, wähle Nein und füge dein HeartGold-ROM unter Optionen › Daten wieder hinzu.' : 'Um alles zu behalten, wähle Nein und schalte die Mod unter Optionen › Daten wieder ein.'),
+    keepOld: 'Um alles zu behalten, wähle Nein und installiere wieder die ältere Version.',
+    noRoom: 'Ohne Kopie weiterspielen?',
+    noRoomText: 'Der Browser hat keinen Platz für die Kopie deines Spielstands. Was wegfällt, lässt sich dann nicht zurückholen. Wähle Nein, um erst Platz zu schaffen oder deinen Spielstand unter Optionen › Daten zu exportieren.',
+    stayed: 'Es wurde nichts geändert. Dein Spielstand ist, wie er war.',
+    savedNoCopy: 'Gesichert. Der Browser hatte keinen Platz für die Kopie deines Spielstands von vor der Änderung der Mods.',
+    copyHasIt: (name) => `Die Kopie deines Spielstands von vor der Änderung der Mods enthält noch, was du in ${name} getan hast: Optionen › Daten, Früherer Stand.`,
+    row: 'Früherer Stand',
+    restore: 'Zurückholen',
+    rowText: (when, mods) => (mods ? `Von vor der Änderung der Mods, ${when}.\nErstellt mit ${mods}.` : `Von vor der Änderung der Mods, ${when}.\nErstellt ohne Mods.`),
+    confirm: (when, mods) => `Zurück zu deinem Spielstand vom ${when}, ${mods ? `mit ${mods}` : 'ohne Mods'}? Der jetzige Spielstand wird dafür zur Kopie. Das Spiel startet neu, und Fortschritt seit dem letzten Sichern geht verloren.`,
+  },
   mods: {
+    list: (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`),
     installed: (name, version) => `${name} ${version} installiert. Schalte sie unten ein.`,
     installedNeeds: (name, version, addon) => `${name} ${version} installiert. Sie braucht ${addon}, bevor sie eingeschaltet werden kann.`,
     addonName,
@@ -531,12 +597,35 @@ export const DE: Strings = {
         : `${name} braucht ${addonName(need.id)}, und das hat dieses Spiel noch nicht.${need.id === 'hgss' ? ' Füge es unter Optionen › Daten › HeartGold-ROM hinzu.' : ''}`,
     leftOffAddon: (names, addon) => `Das Spiel wurde ohne ${names} geöffnet: Sie braucht ${addon}. Füge es unter Optionen › Daten › HeartGold-ROM wieder hinzu und schalte die Mod dort ein, falls sie noch aus ist.`,
     updated: (name, from, to) => `${name} von ${from} auf ${to} aktualisiert.`,
+    updateAsk: (name, from, to) => `${name} von ${from} auf ${to} aktualisieren?`,
+    updateText: 'Das Spiel startet beim letzten Spielstand mit der neuen Version neu: Fortschritt seitdem geht verloren.',
+    updateKept: (name, version, why) => `${name} bleibt bei ${version}. ${why}`,
+    updateMajor: (saved, version) => `Dein Spielstand wurde mit Version ${saved} erstellt und geht mit ${version} nicht weiter.`,
+    updateInUse: (where) => `Dein Spielstand braucht noch etwas, das die neue Version nicht hat (${where}).`,
+    newMajor: (name, saved) => `Dein Spielstand wurde mit ${name} ${saved} erstellt. Diese Version trotzdem installieren?`,
+    newMajorText: (version) => `Mit ${version} geht der Spielstand nicht weiter: Er braucht die Version, mit der er erstellt wurde, und die wird hier ersetzt.`,
+    moved: (name, at, of) => `${name} lädt jetzt als ${at}. von ${of}.`,
+    moveKept: (name, why) => `${name} bleibt, wo sie ist. ${why}`,
+    clash: (names) => `${names} können nicht zusammen an sein: Beide setzen jemanden mit derselben Nummer auf eine Karte, was nur ihre Macher ändern können`,
+    alsoChanged: (other, things, wins) => `Sie ändert zum Teil dasselbe wie ${other}: ${things}. Wo sie sich unterscheiden, gilt ${wins}.`,
+    kinds: {
+      maps: (n) => `${n} ${n === 1 ? 'Karte' : 'Karten'}`,
+      events: (n) => `${n} ${n === 1 ? 'Ereignis' : 'Ereignisse'}`,
+      texts: (n) => `${n} ${n === 1 ? 'Text' : 'Texte'}`,
+      pokemon: (n) => `${n} Pokémon`,
+      trainers: (n) => `${n} Trainer`,
+      moves: (n) => `${n} ${n === 1 ? 'Attacke' : 'Attacken'}`,
+      items: (n) => `${n} ${n === 1 ? 'Item' : 'Items'}`,
+      shops: (n) => `${n} ${n === 1 ? 'Laden' : 'Läden'}`,
+      pictures: (n) => `${n} ${n === 1 ? 'Bild' : 'Bilder'}`,
+      sounds: (n) => `${n} ${n === 1 ? 'Klang' : 'Klänge'}`,
+      other: (n) => `${n} andere ${n === 1 ? 'Sache' : 'Sachen'}`,
+    },
     devServed: (name) => `Solange der Dev-Server ${name} bereitstellt, wird seine Kopie hier gezeigt und gespielt.`,
     removed: (name) => `${name} entfernt.`,
     appOff: (app, why) => `Die Pokétch-App ${app} funktioniert nicht mehr und ist aus, bis eine neue Version der Mod sie behebt. ${why}`,
     appStopped: (app, why) => `Die Pokétch-App ${app} konnte nicht laufen und ist aus, bis OpenSinnoh neu geöffnet wird. ${why}`,
-    leftOff: (names, why) => `Das Spiel wurde ohne seine Mods geöffnet: ${names} lässt sich nicht laden (${why}). Schalte die Mods unter Optionen › Daten wieder ein, sobald das behoben ist.`,
-    leftOffTogether: (names, why) => `Das Spiel wurde ohne seine Mods geöffnet: ${names} lassen sich nicht zusammen laden (${why}). Schalte die gewünschten unter Optionen › Daten wieder ein.`,
+    leftOff: (names, many, why, rest) => `Das Spiel wurde ohne ${names} geöffnet: ${many ? 'Sie lassen' : 'Die Mod lässt'} sich nicht laden (${why}). Schalte sie unter Optionen › Daten wieder ein, sobald das behoben ist.${rest ? ` Weiter an: ${rest}.` : ''}`,
     removeKept: (name, why) => `${name} bleibt installiert. ${why}`,
     refused: (why) => `Die Mod wurde nicht installiert. ${why}`,
     noRoom: 'Der Browser hat keinen Platz für die Mod. Schaffe etwas Platz und versuche es noch einmal.',
@@ -551,13 +640,17 @@ export const DE: Strings = {
     otherBase: (name, base, have) => `${name} ist für ${base} gemacht, dieses Spiel ist ${have}.`,
     engine: (name, range, have) => `${name} braucht die Mod-Version ${range} von OpenSinnoh, dieses OpenSinnoh hat ${have}. Such nach einer Version der Mod, die dafür gemacht ist.`,
     bundled: (name) => `${name} gehört zu OpenSinnoh: Schalte sie stattdessen unten ein.`,
-    isOn: (name) => `${name} ist an. Schalte sie zuerst aus und installiere dann die neue Version.`,
     namespace: (name, detail) => `${name} fügt Dinge außerhalb ihres eigenen Namens hinzu, wo sie mit dem Spiel oder anderen Mods kollidieren könnten: ${detail}.`,
     needsPack: (name, packs) => `${name} braucht ${packs}, und das hat dieses Spiel nicht. Eine Mod baut nur auf ihr Spiel und dessen Add-ons auf, nie auf eine andere Mod.`,
     brokenRefs: (name, detail) => `${name} nennt etwas, das dieses Spiel nicht hat: ${detail}.`,
     gameFile: (name, ref) => `${name} nennt eine Datei des Spiels, die das Spiel nicht verwendet: ${ref}.`,
     badData: (name, detail) => `Die Daten von ${name} passen nicht zu diesem Spiel: ${detail}.`,
     missingFile: (name, path) => `${name} nennt eine Datei, die sie nicht enthält: ${path}.`,
+  },
+
+  modFiles: {
+    problem: modProblem,
+    damaged: (path) => `${path}: Die Datei ist in der .zip beschädigt. Lade die Mod noch einmal herunter.`,
   },
 
   modern: {

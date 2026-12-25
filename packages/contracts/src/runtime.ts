@@ -30,6 +30,19 @@ export interface StubLog {
 
 export type Vec3 = [number, number, number];
 
+/** 0.90.0. The screen fades with a shape (decomp FADE_TYPE_*): the side it opens from, or the middle row, a circle, a wedge from the top. */
+export type FadeShape = 'top' | 'bottom' | 'left' | 'right' | 'middle' | 'circle' | 'wedge';
+
+/** The screen's fade: `alpha` is the share of the way closed (1: nothing of the field shows). */
+export interface FadeView {
+  color: 'black' | 'white';
+  alpha: number;
+  /** 0.90.0. The colour closes over the view in this shape instead of all over it. */
+  shape?: FadeShape;
+  /** 0.90.0. The map changes under it: "reduce flashing" draws a white one black, for its softened white would show that. */
+  mapChange?: true;
+}
+
 /** What the renderer draws of one character. Positions are world units; `prev` is the previous tick. */
 export interface ActorView {
   localId: number;
@@ -57,6 +70,12 @@ export interface ActorView {
    */
   altitude?: { cur: number; prev: number };
   /**
+   * 0.90.0. World units the sprite (and its emote) is drawn from `cur`, now and the previous tick (decomp
+   * MapObject_SetSpriteJumpOffset: a jump's arc, the warp panel's rise). `cur`, the shadow, the reflection and the camera
+   * stay on the ground. Absent = none.
+   */
+  jump?: { cur: Vec3; prev: Vec3 };
+  /**
    * The zone that lists this object as its own (0.17.1): its `ObjectState.zone`, or for a clone the zone
    * it copies (`ObjectEvent.cloneOf`). With `localId` and `sprite` it names one object across zone
    * connections, so the renderer can match a departed or preview object to the live one. Absent for the
@@ -68,6 +87,8 @@ export interface ActorView {
    * World's turned objects). Absent = 0. The player's roll is `DistortionView.roll`.
    */
   roll?: number;
+  /** 0.89.0. No shadow under it (decomp MAP_OBJ_STATUS_HIDE_SHADOW: a trainer still in disguise). */
+  noShadow?: true;
   /** Black palette blend, 0–16, rounded in RGB555 (Giratina's field arrival). */
   paletteDarkness?: number;
   /**
@@ -285,7 +306,9 @@ export interface World extends FieldHost {
    * draws it at its last tick, not between two stale ticks.
    */
   steps(): number;
-  fadeState(): { color: 'black' | 'white'; alpha: number } | null;
+  fadeState(): FadeView | null;
+  /** 0.90.0. A map has loaded under the closed screen and waits for the last one's music to fade out (`mapLoaded` follows). */
+  arriving(): boolean;
   /** CanUseFishingRod: surfable facing tile, and no elevated bridge. */
   fishingCheck(): 'fish' | 'generic' | null;
   /** FieldTask_Fishing, rod 0/1/2; blocks input and saving until finished. */
@@ -335,6 +358,11 @@ export interface World extends FieldHost {
   pokeRadar(): void;
   /** 0.31.0. The live Poké Radar chain (the Pokétch's Trainer Counter): its species and count, or null when none runs. */
   radarChain(): { species: Id; count: number } | null;
+  /**
+   * 0.96.0. Whether the panel touch is on the running Pokétch (decomp PoketchSystem_IsTapped), each field tick: a player who
+   * stands still looks at it (`NewGame.playerPoketchSprite`). Drawn only.
+   */
+  touchPoketch(on: boolean): void;
   /**
    * 0.31.0. The chain's live patches for replays (`until radar`): each tile and whether it keeps the chain (a player
    * reads that from the shake), and the count. Null without a chain.
@@ -402,7 +430,7 @@ export interface World extends FieldHost {
 export type CreateWorld = (deps: {
   /** The game's deterministic sound system (0.27.24; required), shared with the VM and menus. */
   audio: AudioHost;
-  /** Map BGM is selected before arrival door/escalator cues (0.27.24). */
+  /** Map BGM is selected before arrival door/escalator cues (0.27.24). 0.90.0: once the last map's music has faded out, as the picture opens. */
   mapLoaded?: (zone: Id, loads: number) => void;
   registries: Registries;
   state: GameState;
@@ -426,6 +454,11 @@ export type CreateWorld = (deps: {
   autoRun?: () => boolean;
   /** 0.32.1. The HGSS look (`DeviceOptions.character` 1): HGSS_PLAYER_SPRITES where the packs have them. Absent: off. */
   hgssCharacter?: () => boolean;
+  /**
+   * 0.95.0. A step the player took, after the game's own step events and before the wild encounter roll (`moments` records):
+   * true when it started a mod's script, which ends the step's events. Absent: none.
+   */
+  stepMoment?: () => boolean;
 }) => World;
 
 export type CreateScriptRunner = (deps: {

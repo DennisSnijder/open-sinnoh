@@ -278,7 +278,7 @@ describe('the Pokédex entry after a catch (pokedex-entry)', () => {
   it('shows the caught species\' info page as caught, whatever the state says, under its own line', () => {
     const app = createApp({ app: 'pokedex-entry', species: id('SPECIES_SKYLET'), form: 0, shiny: true, gender: 'male' }, { registries, state, log: { stub: () => {} }, host });
     const v = entry(app.view());
-    expect(v).toMatchObject({ app: 'pokedex', screen: 'entry', species: id('SPECIES_SKYLET'), caught: true, page: 'info', name: 'Skylet', registered: { label: 'A new page in the log.', shiny: true, black: 1, slide: 0 } });
+    expect(v).toMatchObject({ app: 'pokedex', screen: 'entry', species: id('SPECIES_SKYLET'), caught: true, page: 'info', name: 'Skylet', registered: { label: 'A new page in the log.', shiny: true, black: 1, slide: 0, national: false } });
     expect(state.pokedex.caught).not.toContain(id('SPECIES_SKYLET'));
     expect(v.pages.filter((p) => p.enabled).map((p) => p.id)).toEqual(['info']);
   });

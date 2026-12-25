@@ -289,16 +289,18 @@ export class PokeRadar {
   }
 
   /**
-   * FieldTask_WildEncounter after the battle: a chain not from a patch, or a patch battle neither won nor caught,
-   * ends. Returns whether the patches shake again (SetupGrassPatches with the result).
+   * FieldTask_WildEncounter state 3, before the field and its music return: a chain not from a patch, or a patch battle
+   * neither won nor caught, ends.
    */
+  battleOver(outcome: string): void {
+    if (this.active && !(this.fromPatch && (outcome === 'won' || outcome === 'caught'))) this.clear();
+  }
+
+  /** Its state 5, on the field again: a chain that goes on shakes its patches (SetupGrassPatches with the result). Returns whether it does. */
   afterBattle(outcome: string): boolean {
+    this.battleOver(outcome);
     if (!this.active) return false;
-    if (!this.fromPatch || (outcome !== 'won' && outcome !== 'caught')) {
-      this.clear();
-      return false;
-    }
-    this.setup(outcome);
+    this.setup(outcome as 'won' | 'caught');
     this.startEffects();
     return true;
   }

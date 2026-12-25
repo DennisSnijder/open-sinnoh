@@ -307,6 +307,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   and vars go, and so do saved objects it patched into a base zone (their event is gone); anything else is a
   `PackMismatchError` that says where the save still uses the mod. A mod added while the player stands in a zone it
   patched shows its new objects on the next entry: a loaded save spawns only its saved objects, as on the DS.
+- **Nothing of a mod leaves a save before the player said yes.** `savePackChange` counts what a pack set has no place for
+  (flags, vars, names, objects' places, Pokétch apps, interviews) and whose it is; CONTINUE, MYSTERY GIFT, an imported
+  file and a mod change that costs another mod something ask first, on No. Turning one mod off is its own question.
+- **A save names its mods** (0.88.0, an optional field, no schema bump: a bump would lock every save out of an older build,
+  the field only those with a mod). A refusal says the mod's name, the Pokémon by name and box, and for HeartGold's
+  content which ROM to add.
+- **One copy of the save from before the mods changed** (app `save-copy.ts`, slot `before-mods`, scoped as the others):
+  made at that yes, and by any write that puts another mod set over the same adventure. It stays while a mod that only
+  the copy has comes back, and until the next change otherwise. Options › DATA puts it back (the two change places) with
+  its mods on. No room for it is said, and never stops a save.
 - **Loading a save is not a map change** (FieldTask_LoadSavedGameMap): no flag clearing, weather reset,
   onTransition or blackout spawn; the saved objects return. `World.enter('load' | 'arrival')` is told
   which it is, never guesses. Arrivals (warps, new game) set first-arrival and fly flags.
@@ -328,7 +338,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
   its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
-  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save.
+  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save. A game that crashes
+  before its first idle moment keeps the place CONTINUE took it from, by the same rule.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
@@ -493,17 +504,42 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   world calls a feature at the decomp's hook points. Their tables come from SHA-pinned overlay regions.
 - **The field's return after a battle** is the game's, for every battle: FieldMap_Init's on-load and
   on-resume scripts run when the result lands, as encounter.c does.
-- **Doors, stairs and escalators** follow the decomp step for step (door open, walk in, hide, close, fade).
-  Script warps keep the plain arrival.
+- **Doors, stairs and escalators** follow the decomp step for step (door open, walk in, hide, close, fade), and every
+  map change its own fade (sub_02056CFC's types, 6 ticks each way): black, but white out of a cave to outdoors. A circle
+  closes on the way into a cave; a door's far side opens from the middle row, any other way out of a building from the
+  side the player faces. The camera's zoom waits for a shape and runs beside the white. A player who arrives facing south
+  walks a tile out, so nobody is left standing on a mouth or a mat (HeartGold's ladders keep the plain arrival).
+- **The screen's fades are drawn once, last on the overlay** (`app/src/screen-fade.ts`), as the DS dims its whole screen:
+  message boxes, menus and the map's name go with the field, and the enhanced styles and the angled camera need nothing
+  of their own. What OpenSinnoh adds (touch controls, the Options button, notices) lies above it and stays lit. A fade's
+  shape opens the DS's share of the view in whole DS px from its middle, so it covers any window; the circle starts as
+  far past the corners as the DS's. "Reduce motion" fades the whole view in the same time.
+  "Reduce flashing" turns the white of a map change black: at 25 % the new map would show as it pops in.
+- **A map change waits for the music** as the DS does: the old song fades out over 40 ticks from the first step, the map
+  loads under the closed screen (`World.arriving`), and the new song and the map's name come as it opens. The same song
+  plays on and nothing waits. The app loads the scene during that wait instead of after it.
+- **A script's warp** has no fade or sound under a screen the script has closed (FieldTask_ChangeMapFull), and the script
+  opens it; over an open screen it fades black both ways (FieldTask_ChangeMap), so a mod's `warp` alone still looks right.
+  A screen left closed when the scripts have ended opens by itself.
+- **A jump lifts the sprite alone** (`ActorView.jump`, MapObject_SetSpriteJumpOffset): the shadow, the reflection and the
+  camera stay on the ground.
 - **The camera at doors and cave mouths** narrows its view as ov5_021D431C does (12 steps of 65536 to a turn a tick for 9
   ticks going in, 16 a tick back from 96 coming out; Johto's steps are the same). It magnifies the finished picture
   (`FieldView.cameraFov`), whatever the zoom or camera option, and the scene loads for the full view, so nothing appears
   as it pulls back. "Reduce motion" leaves it out, and shows a cave lit by Flash at once.
 - **Flash's circle** opens over the DS's 30 ticks, to past the corners of a view larger than the DS's.
+- **What a step leaves behind** (splashes, mud, ripples, grass, landing dust) is every object's, by map_object_move.c's step
+  hooks. Whether it leaves tracks in sand and snow, casts a shadow and is mirrored comes from overlay 5's render details
+  (`Sprite.ground`): Pachirisu, Shroomish, Buneary, Happiny and Machop leave a tyre's line, as the ROM has them.
+  Followers and mods' sprites have no row: a shadow and a reflection, no tracks. A 3D object's shadow (the snowball's) is
+  not drawn.
+- **Disguised trainers' mounds** are drawn from the movement type and the sprite's depth, never kept as live effects, so a
+  save, a battle and a zone's preview all show them right.
 - **The Distortion World** is one shared space addressed as the DS addresses it (matrix tile + room offset,
   height + altitude × 16). Walls and ceilings are surfaces with their own step tables; elevators, jump
   points, camera rows and the boulder puzzle follow the overlay's state machines. Room records are
-  imported, not an asset. No party follower there.
+  imported, not an asset. No party follower there. On a wall or the ceiling the sprite turns clockwise about its
+  middle, so its feet are on the surface; it and the dust there keep their quad's own depth.
 - **Weather** comes from the ROM's task table; changes without a map load fade as ov5_021D5F7C does.
   Yearly weathers read the saved game time. Particles are the tasks' own OAM sprites and spawn and update functions,
   ported per kind; a view wider or taller than the DS screen runs one task per DS screen, each clipped to its screen, so
@@ -517,12 +553,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Field moves and items** port FieldMoves_Check* and item_use_functions.c; bag USE and the registered
   item share one module (`field-items.ts`). Platinum's registered button is Y.
 - **Map-name popup** lives in the game, not the world, with the decomp's timing and building rules.
-- **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24
-  species with walking sets, or every species with the HGSS add-on; no generated art. It is drawn only:
-  it never blocks, is never seen and starts no script, so every replay plays the same with or without
-  it. It hides with the player when a scene hides them (the Canalave boat, a contest's stage). Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
-  holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing
-  offset.
+- **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24 species with
+  walking sets, or every species with the HGSS add-on; no generated art. It is drawn only: it never blocks, is never
+  seen and starts no script, so every replay plays the same with or without it. It hides with the player when a scene
+  hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is no
+  trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
+  holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing offset.
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
   re-talk and heal again.
 - **Galactic HQ haze** is drawn at 40 % of its density for readability, a named non-DS constant.
@@ -539,11 +575,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The renderer works on display values,** no sRGB decode or encode, like the DS. Lit materials are lit
   per vertex with the DS formula and the imported area lights (`Light.schedule` by time of day, switched
   without a blend as AreaLightManager).
-- **Whose material colours light a map model** follows the decomp: the land takes the template's (AreaLight_
-  UseGlobalModelAttributes) only under the outdoor lights (arealight 0 and 3; `Light.indoor` otherwise), and props
-  always keep their own (map_prop.c never calls NNS_G3dMdlUseGlb*), under the template's lights either way. Unlit
-  polygons keep their vertex colours: the global diffuse would replace one only where DIF_AMB sets it, and every
-  unlit material of the outdoor land sends COLOR commands instead (`h_kage` prop shadows keep their own colour).
+- **Whose material colours light a map model** follows the decomp (`MaterialSource`, `packages/render/src/lit.ts`). Under
+  the outdoor lights (arealight 0 and 3; `Light.indoor` otherwise) the land takes the template's (AreaLight_
+  UseGlobalModelAttributes), and so do the props the map places: `MapPropManager_Render` writes the area light's diffuse,
+  ambient, specular and emission into each one as it draws it, doors, boats and honey trees too. An unlit polygon in its
+  material's diffuse takes the template's then (Snowpoint's crane, Sunyshore's lighthouse); one with COLOR commands never
+  does. Indoors both keep their own. A prop a feature loads itself keeps its own everywhere (`MapPropManager_Render2`:
+  the gyms' pieces, the lifts, the Great Marsh tram), as do the Simple3D models (signposts, field effects, the
+  Distortion World's pieces). HeartGold's rule is the same (ov01_021F3A3C, ov01_021F3C9C).
+- **Window panes are the polygons lit by the area light's third light alone** (navy by day, yellow at night), which shines
+  away from the camera, so it reaches them only by the ambient: `E + A × L`. The Cinematic styles find panes by that mask.
 - **Light view space is the camera's.** Normals turn into the DS's view space (camera looking down -Z, a
   camera-facing normal is +Z) with `viewToWorld`, taken from a three.js camera: `lookAt` on a plain
   Object3D points +Z at the target, which mirrored x and z and lit the walls facing away from the sun.
@@ -580,8 +621,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   depth is that of a plane 1 unit under the character's ground, not the quad's own: the quad reaches past a shallow
   puddle bed (Pastoria City, Route 212: 16 units deep), which would hide all but the feet where the DS shows the
   whole reflection. The opaque ground in front still hides them outside the water of the reflective tiles.
-- **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, which keeps its DS
-  height (2 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
+- **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, the mounds and the exit mats' arrow, which keep their DS
+  heights (2 to 3 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
   until its lowest opaque row meets the ground, so it looks grounded from our wider camera too.
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).
@@ -614,10 +655,35 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   ANGLED CAMERA, device settings off by default; the setup asks the style once (DS first and default) and skips the
   question once a style is stored. The DS look pays nothing (one null check per frame); the effects are a
   lazy chunk, and replays and tests keep the DS look. Lighting stays the DS's: the angled camera keeps the DS view
-  space for the area light. The angled camera only replaces the DS camera outdoors (towns, cities, routes); caves show
+  space for the area light. The angled camera only replaces the DS camera under the sky; caves show
   the void past their rooms. Under it the fog reads linear view depth, shifted so the camera target sits at the DS
   camera's distance, and maps it back through the DS camera's planes to the density table; the rear plane takes the
   fog colour. Fog turns the sun off and lifts the bloom threshold over the fog's pale colour.
+- **What the enhanced look draws depends on the kind of place** (`enhanced/place.ts`), read from the records, not from a
+  list: an area light with an hour schedule is under the sky, whatever the map type says (forests and lakes are typed
+  `cave`; Spear Pillar is typed outdoors and has no hours); woods are such places whose weather lays the leaf layer over
+  the field, or a cave type with the forest's battle background (Ilex Forest).
+- **One pass lights the picture** (`enhanced/scene-light.ts`): contact shade, lamplight, clouds, leaves and water are
+  worked out at about half a DS pixel and put on at full size from the texel of the same surface (nearest in depth), so
+  no light smears over a sprite's edge. Light multiplies the DS's own colour, moves in steps of a whole map texel, and
+  ends in a soft shoulder under the text boxes' white.
+- **Lamps light by a map from above** (`lamp-light.ts`): every lamp and window is walked once against the heights of the
+  built chunks, so walls stop it; the map is drawn again only when the chunks or the place change. A frame pays one
+  look-up, however many lamps there are. What counts as lit glass, and its colours, is one table (`PANE`,
+  light-sources.ts); panes are found by the DS's own light mask.
+- **Woods trade the DS's leaf layer for light on the ground**, and their white fog for green by day and blue by night: the
+  layer is a flat picture made for the DS camera, and the angled camera sees far enough for the white to look pale.
+- **Water is known by its material name** (`water.ts`), which the field's second target carries. The mirror is the picture
+  itself, traced in the depth buffer, so it shows only what is on screen; the DS's mirrored sprites make way for it. Rain
+  puddles are wet patches on level ground under the sky's colour, with drops' rings.
+- **Characters' shadows are their own sprite laid on the ground** (`cast-shadows.ts`), one quad each, away from the sun,
+  the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays. Each starts at the
+  ground behind the drawn feet as the camera sees them, from the frame's first filled row, measured in the picture; it
+  is darkest there, and a short one is faint.
+- **SUBTLE is the DS's picture in better light:** lamplight at 0.6, shaped shadows, glints and rain puddles. It has no
+  mirror, clouds, leaf light, contact shade, sun shafts or blur: those change what a place looks like.
+- **Reduced motion slows what the look moves to about an eighth** (clouds, leaves, water, particles); reduced flashing
+  slows the glints alone. The look runs on the wall clock and its own fixed noise, never on the game's random numbers.
 - **Characters stand over stairs under the angled camera too.** It looks down less steeply than a stair rises, so the
   steps of a stair down to the north (a terrain slope, or a stair model on flat terrain like Pastoria City's east
   gate) lay in front of a character on it and hid its legs or all of it. The billboard's depth anchor moves along
@@ -648,10 +714,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   was the other way, but chunks merge their meshes by material, and translucent canopies would need sorting under the
   DS's translucency rules. The hole is edge-marked like any polygon edge. The DS camera never sets it.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the
-  AO samples, and depth of field as one 8-tap disc pass instead of two 13-tap passes. A fixed tier, not an
-  auto-scale: the same device draws the same frame.
-- The 2D layers (weather, darkness, tints, fades) draw on the screen over the post chain's output, never into its
+  AO samples, a coarser light pass without the water's mirror, and depth of field as one 8-tap disc pass instead of two
+  13-tap passes. A fixed tier; the automatic quality step goes on from it.
+- The 2D layers (weather, darkness, tints) draw on the screen over the post chain's output, never into its
   buffers.
+- **A clear rear plane** (the Distortion World, Spear Pillar's and the League's weathers) keeps the field's pixels as the
+  DS blends them: a see-through part over nothing keeps its own colour and alpha over the backdrop, instead of the black
+  the buffer was cleared to.
 - **Reduce flashing** caps white overlays at 25 % and eases them; black fades are untouched. It follows
   `prefers-reduced-motion` until chosen.
 
@@ -694,7 +763,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that, so the beat stays on the music the player hears and replays stay exact; steps are graded on their input's tick
   (docs/research/contests.md §6.8).
 - Volume and mute are device settings; the DS STEREO/MONO option applies. The audio context suspends with
-  the page and resumes on the next gesture.
+  the page and resumes on the next gesture. Muted, the synth keeps its place without mixing.
+- **The audio device opens before the title, warmed first.** Chromium's first AudioContext holds the page for a quarter
+  to half a second while the audio service starts, so the service is started while the game loads (`warmAudioService`):
+  a phone-speed start is 0.2 s shorter. Opening the device after the title's first frame instead would freeze the title's
+  fade for as long.
 
 ## Battles
 
@@ -736,6 +809,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   white, and leaves out the over-exposure, Mythical's camera jumps, the VS's outlines and the League's burst, light stripes
   and running banners. With "reduce motion" the field only fades to black, and the Leaders and the League appear in
   place. A pack without the art keeps the wild cut-ins. The Distortion World keeps its own camera.
+- **An opposing trainer's picture plays its intro animation as drawing only** (Task_SetTrainerEncounter): the view says
+  at which tick the trainer stands (`introAt`), the scene picks the frame. On the DS the first send-out waits for the
+  animation to end; ours does not, so the timeline and replays stay as they are. The messages outlast every animation
+  unless the player hurries them, and then the trainer slides off still moving. The white flash ten of the classes have
+  (SysTask_ScreenFlashForThrow) comes from the pictures' frame attributes (`Ui2dFrame.flash`), under the textbox and capped
+  by "Reduce flashing". HeartGold's files have the attribute in 19 classes, but nothing confirms what it does there:
+  its trainers do not flash.
 - **Move animations run the ROM's scripts on our animation VM** (SPL particles, OBJ cells, BG fades), one
   DS frame a tick. A script plays only when everything its static walk reaches is implemented; otherwise
   the battle keeps the generic hit and logs it. Choreography is an independent approximation, not a
@@ -845,11 +925,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The turn is told in the DS's order, not the sim's** (`controller/ds-order.ts` reorders the log before it plays):
   a spread move target by target, faints after the move's own lines, one effectiveness line for a multi-hit move, EXP
   last. It moves lines only, never what they did.
+- **The sim's silence is filled by lines, not rules** (`sim/reasons.ts`): where the DS says why a move did nothing and the
+  sim only "failed", a patch logs `-opensinnohwhy` with the reason. It returns what the sim returned and draws no number.
+- **A few battle strings are found by number in HeartGold** (`HEARTGOLD_PLACES` in `messages.ts`): its import names only
+  the strings known when it was made, and holds the whole bank by number. The next change of that import names them.
 - **The battle's sounds are one table** (`controller/sounds.ts`), played by the controller beside what they belong to,
   through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
   pile them up.
 - **Experience is paid inside the turn.** The sim's turn stops after an action that felled a foe with more to come
-  (`stopForExp`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
+  (`stopBetween`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
   on the DS (MoveEnd). The turn's end is one action of the sim, so `pauseEndEffects` puts off its effects after the one
   that felled the foe: a level gained from the foe's poison adds its HP before your own poison, as on the DS
   (AnyExpPayout before each).
@@ -948,6 +1032,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   tap, in battle) returns to the Bag, in the field (ApplyItemEffectOnPokemon) and in battle (BattlePartyTask_UseItem,
   the error window). A refusal to send a Pokémon in stays on the party. In the field an Egg cannot be picked for an
   item (SEQ_SE_DP_CUSTOM06).
+- **A long list keeps its rows** (`ui/long-list.ts`: the bag, the shop, the Modern Pokédex). A screen is drawn anew
+  whenever its view changes, which is simple and fast enough, but with every row made again a cursor step in a full bag
+  took a phone 90 ms, and in the Modern Pokédex seconds (`snapPixels` moved and measured each row in turn; it now reads
+  all places first). Such a list hands over its rows unmade and only those that changed are made; the parts beside it
+  that look the same (the pocket's tabs, a title bar) stay too, the rest is still drawn anew. All rows stay on the page,
+  not only those in view: screen readers and touch scrolling have the whole list. Options, whose rows are few but dear,
+  moves its cursor in place.
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
   field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
   there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input
@@ -1312,10 +1403,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Mods
 
-- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`: JSON Patches, new
+- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`, `packs/aurora-isle`: JSON Patches, new
   records and their own original assets, no ROM content). Dev-served mods replace bundled ones with the same id.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
+- **A mod's battle records borrow, they do not program.** A move does as the game's move with its `effect` that is most like
+  it, an ability as the one it is `like`; no scripts. The sim keeps the borrowed behaviour under an id of the mod's own, and
+  only where it asks for a move by id (Explosion, Earthquake on a digger) does the lender's id stand in (`sim/mods.ts`). The
+  test is a mod's copy of every ROM move, which must battle as the ROM's. Records no mod touched give the sim the data they
+  always did, its type chart included. What a battle cannot do is a `battleGaps` entry and one stub, never a crash.
+- **Numbers for a mod's records are made at load, above the ROM's,** beside the record and not on it (`runningNumbers`):
+  they change with the mods that are on, so no script, var or save may see one.
 - **A removed mod's zone as the previous zone is no use of it.** A save just out of a mod's zone remembers it as the
   previous location (decomp FieldOverworldState previous: read only by `get_previous_map_id`, Route 206's Cycling
   Road check, and overwritten by the next map change) and in the roamers' recent zones; removing the mod sets the
@@ -1335,6 +1433,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   once-only is the script's (a hide flag set after a catch or a win). The legendary kind changes no music: as on the DS
   the battle music is by species (`battle-music.ts`); a record's optional `music` (a sequence) replaces it, so the
   Fogbound Valley's Dragonite plays the ROM's legendary theme (SEQ_BA_SECRET2, Heatran's and the Kanto birds').
+- **A mod's item runs its script only for a player alone and on foot** (`Item.useLabel`, 0.94.0): refused with a walking
+  partner as the rods and the Escape Rope, while surfing as the Bicycle, on the Bicycle as the Poké Radar, in the DS's
+  words. The Vs. Seeker's script runs anywhere outdoors, but it never moves the player; a mod's may walk, warp or battle.
+  When the last one leaves the bag it goes off Y and the item wheel; the game's own registered items stay, as on the DS.
+- **A mod's script at a moment** (`moments`, 0.95.0; game `moments.ts`): a step, a catch, a battle's end, and no general event
+  system. Records of each mod's own, so two mods never silence each other: they run one after the other, in load order. A
+  waiting script starts only after a field tick in which the game's own triggers (frame scripts, trainer sight, a Poké Radar
+  chain, the Safari Game's gate) had their turn and started nothing, so a story scene goes on first; meanwhile the player is held
+  and nothing is saved, so the save holds nothing of it (a save that the battle's own script makes goes through, without
+  them). A blackout drops what waits, and a battle that a moment's script starts brings no moments, so mods cannot go round
+  in circles. Not the player's catch or battle: a gift, a trade, an egg, the catching lesson, the frontier (played on copies).
+- **A step moment needs a condition**: its script takes the place of the wild encounter roll, as the game's own step scripts
+  do, so one at every step would end wild Pokémon. The condition is one saved var and costs a map lookup a step.
+- **A mod's arena brings its platforms or takes the game's** (`BattleBackground.terrain`, 0.94.0): its own hold on every
+  tile (the author chose them for the picture), the water's stay for fishing. The game's arenas keep the rule by name.
 - **The following Pokémon may react to a scene** (`opensinnoh_party_follower_movement`): a movement that keeps it on
   its tile (a turn, an emote), played only when one is out and never waited for. A script cannot ask whether one is
   out: the follower is drawn only, so every script, replay and save plays the same with or without it.
@@ -1365,6 +1478,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   depends on the machine: saving it would make a replay of the run differ headless from the first tick on. The
   trade-off: from that call on, the browser run's app state stays where it was while a headless replay would go on.
   Loops stop on the budget long before (50 checks, tens of ms), so only built-ins on huge inputs reach it.
+- **An app that is slow all the time is off for the session too** (game `mod-apps.ts` `APP_TIME`): over a quarter of a
+  second per 30 ticks, five times in a row, with a tick counting for 25 ms at most. Totals and averages alone would turn
+  off an honest app: on a busy machine a call that takes 0.2 ms now and then takes 60 ms because its Worker had to wait.
+  Real time is measured only when the app hands the game a clock (`GameOptions.modClock`, normal play), so headless runs
+  and replays never turn an app off for it. The 500 ms limit of one call leaves out gaps in which the page itself stood
+  still (a computer that slept in the middle of a call).
+- **Every app's Worker starts with the game**, not when the app is first shown: starting one is asynchronous, so a first
+  tick would come later in the browser than headless, and saves and replays would differ. A mod has at most 16 apps instead.
 - **Sandbox limits fail as a typed `SandboxError`** naming the mod and function, and the caller decides (the game
   turns the mod off): a budget of QuickJS interrupt checks per call (about every 10,000 loop iterations; a count,
   not a clock, so it trips at the same point on every run), a heap limit, a result cap and a fixed 64 kB stack.
@@ -1425,9 +1546,21 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   brings over the base game's own), a static encounter's form is one its species has, and a file of another pack is
   one the game's own records name. A zip's declared sizes and its entry count are checked before anything is
   inflated (a zip bomb), and a malformed pack file is a PackError naming it.
-- **A remembered mod that does not load opens the game without the mods**: the device's mod list is cleared and a
-  notice names the mod that failed and why (an update of OpenSinnoh, two mods that clash), instead of a start that
-  fails forever. Turning on a mod that clashes keeps the game as it was, with why.
+- **A mod's limits are one list, checked by one piece of code** (game `mod-files.ts`) in the installer and in `check` and
+  `pack`, so an author hears first. A picture's kind and size are read from its header before anything decodes it (a file
+  of 100 bytes can declare 60,000×60,000 pixels), then it is decoded once, so a damaged one is refused at install and not
+  in the middle of the game. Only files that records and models name are looked at; the rest is never drawn. The CLI has
+  no picture decoder and inflates PNGs itself.
+- **A mod's own words never come before ours in its row**: the mod list says where a mod comes from first ("Installed by
+  you."), and its name and texts may hold no control or text-direction characters, which rewrote the words beside them.
+- **A remembered mod that does not load is left off alone**: the others stay on (each in its order, unless it does not
+  load with those before it), and the menu names it and why (an update of OpenSinnoh, two mods that clash), instead of a
+  start that fails forever. Turning on a mod that clashes keeps the game as it was, with why.
+- **"Start without mods"** is on the crash screen and a failed start's notice while mods are on (app `mods-on.ts`): it
+  clears the remembered list and opens the page again, no save is touched. It covers what no check at install finds: a
+  script that throws, a picture that does not decode, the title's own loop. The error's `<mod>:` id names the likely one.
+- **At the title, mods are turned on and off for the next start**: only the remembered list changes and the page opens
+  again; CONTINUE asks about the save. Dev packs, named in the address, change in a game only.
 - **An update within the major adapts the save as a removal does**, scoped to what the new version lacks: its flags,
   vars, patched-in objects and Pokétch apps go; anything else of it the save still names keeps the old version.
 - **`pack` refuses a script eject wrote** (its first line, `EJECTED_MARK`), on top of the warning for replaced labels:
@@ -1438,8 +1571,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   refusal says why in the player's words. Installing runs nothing: mods are data and IR (TypeScript is compiled before
   packaging), code files are left out, the rest is stored as data. Installed mods live in their own database
   (`lantern-nds-mods`, a new name; the imports database is untouched) and replace a bundled mod's id only by refusal
-  (a bundled mod is turned on instead); a dev-served mod wins over an installed one. Updating an installed mod that
-  is on is refused (turn it off first); removing one that is on turns it off first by the save rules.
+  (a bundled mod is turned on instead); a dev-served mod wins over an installed one. Removing one that is
+  on turns it off first by the save rules; one that is off asks again when a save was made with it, and so does a new
+  major over it: this browser has the only copy.
+- **A new version of a mod that is on goes in its place** (data-actions.ts `update`): the save is checked against it
+  first, and what it would lose is part of the question. Then the files are swapped and a game is opened with them;
+  whatever fails puts the old files back, read whole before the swap, and the old game goes on. Turning it off first was
+  no way: a save that uses a mod keeps it on, so the fixed version could never go in.
+- **The player sees and sets the order of mods** (Options › DATA: those that are on first, in load order, MOVE UP and MOVE
+  DOWN in their sheet). The later one wins, as in the loader. What two mods both change is counted by record (core
+  `bothChange`), without looking whether their changes meet, and said in the sheet and when one is turned on or moved.
+  `loadAfter` comes before the player's order. The order is not in the save.
 - **A mod's files are served from where the mod came from:** the build for bundled mods (PNG, glTF and buffers built
   as files, fetched by URL), the mods database for installed ones, the dev server otherwise. An AssetRef names its
   pack, so a mod's `<id>:<path>` refs point into its own folder; it may still name the base's assets.
@@ -1478,6 +1620,22 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   chunks meet. Areas connect by coord events whose scripts `warp` (facing and arrival tile under the script's control;
   a lost-woods exit decides where it leads). The quest var keeps its 0.3.0 milestones and the search between them lives
   in new flags and a var, so a save of 0.3.0, even one standing in the glade, carries over to 0.4.0.
+- **Aurora Isle shows what a mod can make from nothing.** Its land, models, pictures, lights and weathers are drawn by
+  its own code (`packs/aurora-isle/source`) from text maps of letters; the ROM is only named by id (people, Pokémon,
+  music, items). A script cannot change a map's weather, light or sky, so the island is three zones on the same tiles
+  (in snowfall, the night of the lamp, lit), and the lit one takes its sky from a matrix variant that the scripts set
+  before each way in. Halvard is on every one of them but the night summit, so a save made there can always leave.
+- **The journal takes a mod's trainers and places.** It wrote a beaten trainer by the game's number, which a mod's
+  trainer lacks, so the win threw once the journal was owned; now only a leader's event needs the number. A mod's map
+  label is past the ROM's names, so its zone's name is printed. Taking the mod off takes its trainers and caves out of
+  the pages, rather than refusing until ten days have passed.
+- **A mod's lamp says so itself** (`extras.lantern.glow`). The ROM's lamps are known by their names, which a mod cannot
+  be asked to copy, so the material's own word goes first. It holds where the ROM's names do not: in caves and on maps
+  without an hour, whose `dun_light` parts never glowed, and for objects that a script adds. A lamp drawn unlit is at full
+  brightness already, so its glow adds an eighth of what the ROM's night-dark lamps get. Aurora Isle keeps its painted
+  pools of light under the real one: they are the DS look's, and give the light its warm core in the others.
+- **Lit land needs no vertex colours.** A lit mesh of a mod's own without `COLOR_0` was drawn at full brightness; the
+  light is worked out first now and the material takes it. The ROM's lit meshes all have the attribute, so none changes.
 - **A mod's trainer spots the player with its own flag and its own approach script.** Trainer sight reads the ROM's
   defeated flag at 0x550 + the trainer's number, which a mod's trainer does not have, and the ROM's shared approach
   script reads trainers by number. So a mod's `trainers` record declares `defeatedFlag` (a flag of the mod) and
@@ -1664,7 +1822,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Memory is the private footprint** (`phys_footprint`), not RSS, which counts shared and freed pages.
 - **Bundle budgets** are our own guardrails: the ROM page loads a small boot chunk and the game is a
   dynamic chunk; the opt-in error-report chunk is its own line. We raise a budget as content grows rather
-  than trim, unless load times suffer.
+  than trim, unless load times suffer. HeartGold's command table is the importer's alone: the game runs decoded scripts.
 - **Cold starts:** the battle engine is warmed with one throwaway turn when idle.
 - **A splash from the first paint:** `index.html` draws the wordmark and a busy bar (`.os-prog`) before any script,
   its art and colours generated from `brand.ts` and `tokens.json` at build time (`tools/splash.ts`). The app names
@@ -1708,16 +1866,28 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   wall clock.
 - **An empty canvas is not cleared.** A `clearRect` a frame on the empty overlay handed the compositor a new canvas frame
   each time. `clearsWhenWritten` sees every call that puts pixels on it, so no drawer has to say whether it drew.
-- **A windowed battle draws the field around it once** (and after a layout). The world does not tick in a battle, so
-  the field is a still picture under the dim; before, it was drawn every frame, the enhanced post chain included. The
-  enhanced particles stop behind the window.
+- **A windowed battle, and a screen in the map's place (`Game.mapReplaced`: the bag, the party, the Pokédex), draw the
+  field around them once** its scene is whole (and after a layout). The world does not tick in either, so the field is a
+  still picture under the dim; before, it was drawn every frame, the enhanced post chain included. The enhanced
+  particles stop behind the window, and the water behind a menu screen. A visual style changed in Options loads and settles over
+  many frames, so there the field is drawn until the screen closes. The start menu, the save prompt and the shop stand
+  over the living map, as on the DS.
+- **A waiting message is not drawn every tick.** While only a script's boxes are on the overlay their view says it all
+  (`boxesOnly`, game-view.ts): the same view again is skipped. Whatever else is drawn on the overlay must be in that list of what
+  may be there, or it stands still under a message.
+- **A menu's view is built once a tick** (`Game.app`), however many ask for it, and the menu layer looks at it after a
+  tick only. The Pokédex's view is 41 kB of rows and was built nine times a tick.
+- **A script's endless animation goes through `endless`** (ui/transition.ts): the browser keeps a running one and its node after a
+  redraw has replaced the node, so a cursor step in the start menu left one running until the page closed. `endless` ends
+  them when they leave the page. A CSS animation would end by itself, but its keyframes come from the ROM's sheets and
+  its phase is kept over a redraw.
 - **The automatic quality step** (`auto-quality.ts`, `lantern-nds:auto-quality`) watches the field. Two
-  windows of 120 frames with a median over 26 ms (under about 38 fps) ease the visuals: colour and particles stay, the
-  passes that fill the screen go. The step is a trial: if the median does not fall by 15 % it is taken back, silently and
-  unstored (a browser capped at 30 fps in low power mode, a busy main thread), and the session stops watching. If it
+  windows of 120 frames with a median over 26 ms (under about 38 fps) ease the visuals by a stage, the costliest passes
+  first, the colour and the particles never. It is a trial: if the median does not fall by 15 % the next stage follows,
+  and if none is left the trial's stages are taken back, silently and unstored (a browser capped at 30 fps in low power mode, a busy main thread), and the session stops watching. If it
   helps it is stored and a toast says so. It lives in its own key, so the stored style stays the player's and Options
   keeps showing it, with a line that says it is eased; picking a style by hand stores `off`: the full look, not watched
-  again. One step only: nothing yet shows a second one is needed. The DS look's step is the field at half the resolution
+  again. The DS look's one stage is the field at half the resolution
   (whole buffer px per DS px; RENDER SCALE on FULL refuses it) and starts at 36 ms, so a browser capped at 30 fps is left alone.
 - **Measured, `pnpm perf --lab`** (M1 Max at about 100 Hz, medians of three runs, Jubilife with its people and a wild
   battle on Route 201; base → after). Calls per display frame, DS look: standing 105 → 64 GL, the start menu 105 → 26, a
@@ -1731,6 +1901,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Privacy and telemetry
 
+- **Error reports say whether mods are on, and which of OpenSinnoh's own.** Any other mod is the player's: its name, id
+  and the ids and files of it become `[mod]` (scrub.ts), in the copied text too.
 - **Error reports are opt-in** (asked at setup; nothing is sent before the answer). Sentry loads as a
   lazy chunk only when allowed and only in builds with a DSN; no default integrations, tracing, replay
   or PII. A scrubber replaces names, quoted text, file names and local paths, and keeps only allowed URL
@@ -1752,6 +1924,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   files are cache-first from the session's build, so a deploy cannot take a running session's chunks away.
   A new version waits (no `skipWaiting`) until the player restarts from a toast or Options › Data. Chunk
   loads retry once, then offer a reload.
+- **No Content-Security-Policy yet.** A report-only one was tried on production builds of the game and the site (Chromium:
+  import, workers, wasm, an installed mod's files, the service worker) and is clean with `script-src 'self'
+  'wasm-unsafe-eval'` and a hash per inline script, `style-src 'self' 'unsafe-inline'`, `img-src 'self' blob: data:` and
+  `connect-src 'self' blob: data: https://eu.i.posthog.com`. It also needs the error reports' host, which only the
+  deployment knows (`VITE_SENTRY_DSN`), hashes that follow the inline scripts at build time, and Safari and Firefox runs.
+  With no address to report to it would only write to players' consoles.
 - **A start never waits on the network** once the build is cached: only dev builds ask for a dev server's packs
   (`opensinnoh dev` always serves one). A request that never answered held the splash, and a proxy's error page stopped it.
 - **An update says before the restart when it needs a ROM again:** each build's service worker carries its importer

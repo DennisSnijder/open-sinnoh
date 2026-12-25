@@ -2,7 +2,7 @@
  * In-game UI: draws the open menu app's `AppView` (the models live in packages/menus and run in
  * the game, so replays drive them headless), the HUD buttons and the Pokétch card. See docs/ui/design.md.
  * The game view calls `input` once per tick before stepping the game (the Pokétch and Pokédex wheel sample frames),
- * `layout` on resize and `frame` once per rendered frame.
+ * `layout` on resize and `frame` once per rendered frame that follows a tick.
  */
 import type { Button } from '@opensinnoh/core';
 import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
@@ -14,9 +14,9 @@ import { drawApp, type DrawContext } from './apps.ts';
 import { dexInput } from './dex.ts';
 import { Art, runOn } from './art.ts';
 import { el } from './core.ts';
-import { focusKey, focusTarget, isolatePrompt, menuKey, restoreMenuFocus, scrollToCursor } from './focus.ts';
+import { focusKey, focusTarget, isolatePrompt, menuKey, promptIn, restoreMenuFocus, scrollToCursor, uncover } from './focus.ts';
 import { widenRowHits } from './hits.ts';
-import { icon, showToast, snapPixels, type IconName } from '@opensinnoh/ui';
+import { icon, showToast, snapPixels, PIXEL_SELECTOR, type IconName } from '@opensinnoh/ui';
 import { PixelFont } from './pixel-font.ts';
 import { readMenuStyle } from '../menu-style.ts';
 import { partyListInput } from './modern-party.ts';
@@ -32,6 +32,7 @@ import { cardShown, cardTurn } from './apps-m3a.ts';
 import type { AppSettings } from './settings.ts';
 import { UiStrings } from './strings.ts';
 import { Letters, settle } from './letters.ts';
+import { fillLongList, inParts, keepLongList, longListPlaced } from './long-list.ts';
 import { Announcer, announceFrame, liveRegion } from './announce.ts';
 import './ui.css';
 import './apps.css';
@@ -80,7 +81,7 @@ export interface InGameUi {
    */
   input(frame: InputFrame): InputFrame;
   layout(layout: Layout): void;
-  /** Per rendered frame: the open app's view, HUD state and the Pokétch redraw. */
+  /** Per rendered frame that follows a tick or a layout: the open app's view, HUD state and the Pokétch redraw. */
   frame(): void;
   /** Opens the start menu (X for one tick) when the field takes it. */
   openStartMenu(): void;
@@ -271,18 +272,42 @@ export function mountUi(deps: UiDeps): InGameUi {
 
   /** Phones (portrait, or landscape with the side controls) show a DS screen full screen. */
   const phone = () => layer.dataset.mode === 'compact' || layer.dataset.controls === 'side';
+  /** What the screen on the page was drawn with: drawn with the same, it keeps its long list (long-list.ts). */
+  let drawnWith = '';
+  let drawnFor: Game | null = null;
+  /** What the last draw put on the page beside what stayed (a long list; Options, all of it), or null when the whole screen is new. */
+  let newParts: readonly HTMLElement[] | null = null;
   const build = (view: AppView, dot: number, u: number, entering: boolean) => {
     const ctx: DrawContext = { text: (s, palette = 'ink', className, k = dot) => font().label(s, palette, k, className), flow: (s, lines, palette = 'ink', k = dot) => font().flow(s, palette, k, lines), measure: (s) => font().measure(s), paint: (g, s, palette, x, y) => font().draw(g, s, palette, x, y), tap: deps.tap, ...(deps.fieldTile ? { fieldTile: deps.fieldTile } : {}), art, registries: deps.game().registries, frame: deps.frame(), scale: dot, unit: u, modern: modern(), compact: layer.dataset.mode === 'compact', options, size: roomSize(), gender: deps.game().state.gender, sound: () => ({ tick: deps.game().state.tick, cryTicks: deps.game().sound.cryTicks() }) };
     const { kind, root } = drawApp(ctx, view);
     // A view that patches itself in place (the Pokédex list keeps its rows and scroll position).
-    if (root.isConnected) return null;
+    if (root.isConnected) {
+      if (view.app !== 'options') return null;
+      // Options has moved its cursor in place: the scroll and the focus follow as in a new drawing.
+      newParts = [];
+      return { kind, root };
+    }
     root.dataset.screen = view.app;
     root.classList.add('ui-screen');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.tabIndex = -1;
-    isolatePrompt(root);
     if (!root.hasAttribute('aria-label')) root.setAttribute('aria-label', root.querySelector('h2')?.textContent ?? ('title' in view ? view.title : view.app));
+    const shown = host.querySelector<HTMLElement>('[data-screen]');
+    const how = JSON.stringify([view.app, kind, dot, u, ctx.size, ctx.modern, ctx.compact, layer.dataset.controls, ctx.frame, devicePixelRatio]);
+    // Looked for while the rows are not there yet: none of them is a prompt.
+    const prompt = promptIn(root);
+    uncover();
+    newParts = shown && how === drawnWith && drawnFor === deps.game() ? keepLongList(shown, root) : null;
+    drawnWith = how;
+    drawnFor = deps.game();
+    if (shown && newParts) {
+      shown.parentElement!.classList.remove('ui-enter');
+      isolatePrompt(shown, prompt);
+      return { kind, root: shown };
+    }
+    fillLongList(root);
+    isolatePrompt(root, prompt);
     const frame = el('div', `ui-frame ui-${kind}${entering && !isRegistered(view) ? ' ui-enter' : ''}`, root);
     frame.style.setProperty('--dot', `${dot}px`);
     frame.style.setProperty('--unit', `${u}px`);
@@ -409,8 +434,10 @@ export function mountUi(deps: UiDeps): InGameUi {
     }
     const root = built.root;
     widenRowHits(root);
-    if (built.kind === 'os') snapPixels(root);
+    // A row that stays has its pixels in place.
+    if (built.kind === 'os') snapPixels(root, newParts ? inParts(root, newParts, PIXEL_SELECTOR) : undefined);
     scrollToCursor(root);
+    longListPlaced(root);
     const typing = root.querySelector<HTMLInputElement>('input[data-typing]');
     if (typing) wireTyping(typing, deps);
     else restoreMenuFocus(root, entering ? menuFocus.get(view.app) ?? null : oldFocus, !entering && followCursor && oldCursor !== focusKey(focusTarget(root)), !entering && !followCursor);

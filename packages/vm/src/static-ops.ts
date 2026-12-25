@@ -8,12 +8,9 @@
  * FLAG_MAP_LOCAL_REMOVE_OBJECT) is the game's, for every battle (game.ts `fieldReturn`).
  */
 import { abilityFor, recalc, type Arg } from '@opensinnoh/core';
-import { dexOf, levelledWild, markCaught, type BattleKind, type BattleOutcome, type WildSpec } from '@opensinnoh/contracts';
+import { BATTLE_RESULT_VALUES, dexOf, levelledWild, markCaught, type BattleKind, type WildSpec } from '@opensinnoh/contracts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
 import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
-
-/** Decomp BATTLE_RESULT_* (include/constants/battle.h): the value GetBattleResult writes. */
-export const BATTLE_RESULT_VALUES: Record<BattleOutcome, number> = { won: 1, lost: 2, draw: 3, caught: 4, fled: 5, 'enemy-fled': 6 };
 
 /** Decomp SPECIES_GIRATINA, ITEM_GRISEOUS_ORB, GIRATINA_FORM_ORIGIN. */
 const SPECIES_GIRATINA = 487;

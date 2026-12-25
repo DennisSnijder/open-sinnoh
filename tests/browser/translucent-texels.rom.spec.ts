@@ -329,10 +329,10 @@ test('house shadows darken the grass at night', async ({ page }) => {
   expect(m.ds, 'shadow pixels at the DS blend').toBeGreaterThan(0.95);
 });
 
-// Twinleaf's house shadows are prop polygons (h_kage, lit by light 0, alpha 9). map_prop.c draws props without
-// NNS_G3dMdlUseGlb*, so they keep their own material colours under the template's lights, at noon and at night.
-// (Unlit polygons never take the template's colours on the field: see lit.ts `Lit`.)
-test('house shadows keep their own material colours under the night lights', async ({ page }) => {
+// Twinleaf's house shadows are prop polygons (h_kage, lit by light 0, alpha 9). MapPropManager_Render writes the
+// area light's colours into every material of a prop outdoors, so they take the template's at noon and at night, not
+// their own (see lit.ts `MaterialSource`).
+test('house shadows take the material colours of the area light, by day and night', async ({ page }) => {
   test.setTimeout(300_000);
   const at: Record<string, Omit<Measure, 'image'>> = {};
   for (const [name, time] of [['noon', '12:00'], ['night', '22:00']] as const) {
@@ -346,23 +346,25 @@ test('house shadows keep their own material colours under the night lights', asy
   const night = at.night!;
   expect(noon.changed, 'shadow pixels').toBeGreaterThan(500);
   expect(night.changed).toBe(noon.changed);
-  // One shading: light 0, facing up, the h_kage material's own colours (diffuse 25/31, ambient 31/31: DIF_AMB 0x7FFFE739).
+  // One shading: light 0, facing up, no colours of its own.
   expect(noon.shading).toHaveLength(1);
   const shading = JSON.parse(noon.shading![0]!) as { mask: number; normal: [number, number, number]; own: MaterialColours | null };
+  expect(shading.own).toBeNull();
+  // What the h_kage material itself says (DIF_AMB 0x7FFFE739).
   const c = 25 / 31;
-  expect(shading.own).toEqual({ diffuse: [c, c, c], ambient: [1, 1, 1], specular: [0, 0, 0], emission: [0, 0, 0] });
+  const material: MaterialColours = { diffuse: [c, c, c], ambient: [1, 1, 1], specular: [0, 0, 0], emission: [0, 0, 0] };
   const light = registries.lights.get(registries.areas.get(noon.area as Id)!.light)! as Light;
   const toView = new Quaternion(...noon.viewToWorld!).invert();
   const n = new Vector3(...shading.normal).normalize().applyQuaternion(toView);
   const colour = (seconds: number, own: boolean) => {
     const template = lightAt(light, seconds).template;
-    return dsVertexLight([n.x, n.y, n.z], shading.mask, own ? { ...template, ...shading.own! } : template);
+    return dsVertexLight([n.x, n.y, n.z], shading.mask, own ? { ...template, ...material } : template);
   };
-  // The shadows are drawn with that colour (one per time), not with the template's colours.
+  // The shadows are drawn with that colour (one per time), not with the material's own.
   const rounded = (rgb: number[]) => JSON.stringify(rgb.map((v) => Math.round(v * 1000) / 1000));
   for (const [m, seconds] of [[noon, 12 * 3600], [night, 22 * 3600]] as const) {
-    expect(m.colours).toEqual([rounded(colour(seconds, true))]);
-    expect(rounded(colour(seconds, false))).not.toEqual(rounded(colour(seconds, true)));
+    expect(m.colours).toEqual([rounded(colour(seconds, false))]);
+    expect(rounded(colour(seconds, true))).not.toEqual(rounded(colour(seconds, false)));
   }
   // And darker at night: every channel's sum over the shadows alone drops.
   for (const k of [0, 1, 2] as const) expect(night.sums![k], `channel ${k}`).toBeLessThan(noon.sums![k]);

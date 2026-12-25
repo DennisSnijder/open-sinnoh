@@ -82,6 +82,9 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
 
   it('imports trainer sprites, the backgrounds and the platforms', () => {
     expect(out.trainerSprites).toHaveLength(105);
+    // The intros that flash the screen: one frame each, of ten classes.
+    const flashes = out.trainerSprites.flatMap((t, i) => (out.ui2d.find((s) => s.id === t.front)!.animations?.[1]?.frames ?? []).flatMap((f, k) => (f.flash ? [[i, k]] : [])));
+    expect(flashes).toEqual([[62, 5], [75, 7], [76, 11], [77, 5], [79, 4], [91, 2], [93, 9], [100, 3], [101, 9], [102, 3]]);
     expect(out.trainerSprites.filter((t) => t.back).map((t) => t.id)).toHaveLength(10);
     const lucas = out.ui2d.find((s) => s.id === out.trainerSprites[0]!.back)!;
     expect(lucas.cells).toHaveLength(8);
@@ -384,6 +387,15 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
       colours.add(Buffer.from(img.rgba).toString('base64'));
     }
     expect(colours.size).toBe(4);
+  });
+
+  it("imports a new catch's banner, which blinks between two palettes (ov21_021E9A40)", () => {
+    const sheet = out.ui2d.find((s) => s.id === 'platinum:ui2d/pokedex/banner_registered')!;
+    expect(sheet.cells.map((c) => [c.w, c.h])).toEqual([[256, 24], [256, 24], [256, 24]]);
+    expect(sheet.animations!.map((a) => a.frames.map((f) => [f.cell, f.ticks]))).toEqual([[[0, 17], [2, 17]], [[1, 17], [2, 17]]]);
+    const img = png(sheet.atlas);
+    const look = sheet.cells.map((c) => Array.from({ length: 16 }, (_, y) => img.rgba.subarray(((c.y + y) * img.width + c.x) * 4, ((c.y + y) * img.width + c.x + 256) * 4).join()).join());
+    expect(new Set(look).size).toBe(3);
   });
 
   it('imports the cry page: its screen, the meter OBJ set and the waveform colour', () => {

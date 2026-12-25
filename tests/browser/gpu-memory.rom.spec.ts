@@ -164,6 +164,35 @@ const SCENES: Record<string, { at: Place; play?: () => Promise<void> }> = {
       }
     },
   },
+  'the enhanced light in woods, over water and in the rain, taken back while the Field stays': {
+    at: { zone: 'ROUTE_212_SOUTH', x: 482, z: 846 },
+    async play() {
+      const off: Memory[] = [];
+      // The first rounds load the textures of the chunks farther out, which the caches keep; then nothing is added. How many
+      // rounds that takes depends on how busy the computer is: a leak adds some in every round.
+      const settled = () => off.length > 1 && off.at(-1)!.textures === off.at(-2)!.textures && off.at(-1)!.geometries === off.at(-2)!.geometries;
+      for (let i = 0; i < 8 || (i < 16 && !settled()); i++) {
+        await enhanced('cinematic,follow');
+        await expect.poll(async () => (await draw(2), page.evaluate(() => !!(globalThis as unknown as { openSinnohRenderStats: { enhanced: unknown } }).openSinnohRenderStats.enhanced))).toBe(true);
+        await draw(8);
+        const on = await page.evaluate(() => window.gpu.memory());
+        await enhanced(null);
+        await draw(8);
+        off.push(await page.evaluate(() => window.gpu.memory()));
+        expect(on.textures - off.at(-1)!.textures, 'the passes’ targets and maps go').toBeGreaterThan(10);
+      }
+      expect(off.at(-1)!.textures, 'textures, round after round').toBe(off.at(-2)!.textures);
+      expect(off.at(-1)!.geometries, 'geometries').toBe(off.at(-2)!.geometries);
+    },
+  },
+  'light through leaves': {
+    at: { zone: 'ETERNA_FOREST', x: 28, z: 80 },
+    async play() {
+      await enhanced('cinematic,follow');
+      await expect.poll(async () => (await draw(2), page.evaluate(() => !!(globalThis as unknown as { openSinnohRenderStats: { enhanced: unknown } }).openSinnohRenderStats.enhanced))).toBe(true);
+      await draw(8);
+    },
+  },
   'a ship': {
     at: { zone: 'CANALAVE_CITY', x: 44, z: 750 },
     async play() {

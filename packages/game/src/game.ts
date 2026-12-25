@@ -2,7 +2,7 @@
  * Game composition: packs → registries/labels, GameState, VM + world, the fixed 30 Hz tick, saves.
  * Headless: no DOM. The app (packages/app) renders `world` and `scripts.view()` and drives input.
  */
-import { nsOf, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type PackData } from '@opensinnoh/core';
+import { nsOf, undergroundDaily, checkClock, dailyEvents, DEFAULT_CLOCK, elapseHoneyTrees, elapsePokerus, fieldSeed, hasFieldSystems, newDailyRandom, emptyBag, emptyDaycare, evolutionTarget, Prng, withClock, type VillaDaily, type Button, type ClockTime, type Id, type LabelOverride, type LoadedPacks, type PackData } from '@opensinnoh/core';
 import {
   BOX_SIZE,
   DEFAULT_DEVICE_OPTIONS,
@@ -74,8 +74,9 @@ import { repelPrompt } from './repel-prompt.ts';
 import { followerTalk } from './follower-talk.ts';
 import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskMove, systemFlag, teleportDestination, usableFieldMoves } from './field-moves.ts';
 import { applyButtonMode, InputState } from './input.ts';
-import { fieldItemCheck, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
+import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
+import { moments } from './moments.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
 import { canonicalState, checkSave, cloneState, type PackChange } from './save.ts';
 import { encounterSeed } from './save-migrations.ts';
@@ -153,9 +154,14 @@ export interface GameOptions {
    */
   modSandbox?: SandboxLoader;
   /**
+   * Milliseconds (`performance.now`), to turn off a mod Pokétch app that slows the game down all the time, for this
+   * session (mod-apps.ts `APP_TIME`). Only for normal play: without it (headless, replays) nothing depends on real time.
+   */
+  modClock?: () => number;
+  /**
    * 0.54.0. A mod Pokétch app failed and is off (the app tells the player). Default: console.error. 0.55.0: `saved`, off
    * in the save (`PoketchState.appsOff`) until its mod is updated; else off for this session (the browser stopped a call,
-   * or the sandbox could not load).
+   * the sandbox could not load, or the app was slow all the time).
    */
   modAppFailed?: (app: PoketchAppRecord, error: Error, saved: boolean) => void;
 }
@@ -207,11 +213,13 @@ const OPENS_MENU = ['x', 'start'] as const;
 const FIELD_APPS: ReadonlySet<string> = new Set(['start-menu', 'save', 'mart', 'ug-menu', 'ug-vendor', 'ug-trap', 'ug-base', 'ug-pc', 'item-wheel']);
 /** The blackout screen's fades (decomp sub_020529C4: StartScreenFade 8 steps of 1 frame each way; ExecScreenFade runs once a tick). */
 const BLACK_OUT_FADE = 8;
+/** FieldTask_BlackOutFromBattle: Sound_FadeOutBGM(0, 20). */
+const BLACK_OUT_BGM_FADE = 20;
 
 export interface Game {
   readonly registries: Registries;
   readonly labels: Labels;
-  readonly loadOrder: readonly { id: string; version: string }[];
+  readonly loadOrder: LoadedPacks['order'];
   readonly overrides: readonly LabelOverride[];
   readonly log: CountingStubLog;
   /** The live, mutable state shared by the VM and the world. */
@@ -250,8 +258,10 @@ export interface Game {
   untouch(): void;
   /** Taps an element of the open menu app on the next tick (`InputFrame.tap`). */
   tap(id: string): void;
-  /** The open menu app's view, or null. While an app is open the field and the VM do not step. */
+  /** The open menu app's view, or null: built once a tick, so ask again after one. While an app is open the field and the VM do not step. */
   app(): AppView | null;
+  /** The open app stands in the field map's place (decomp FieldMap_Exit), not over it: nothing on the map moves until it closes. */
+  mapReplaced(): boolean;
   /** The map-name popup over the field, or null (not saved). */
   mapPopup(): MapPopupView | null;
   /** The blackout screen (0.19.0), or null. */
@@ -323,7 +333,7 @@ export interface Game {
  * daily random takes the field stream's first draw (decomp InitializeNewSave: RecordMixedRNG's
  * player override seeded from MTRNG_Next).
  */
-export function newGameState(record: NewGame, registries: Pick<Registries, 'zones' | 'texts'>, order: readonly { id: string; version: string }[], seed: number, options?: NewGameOptions, now: ClockTime = DEFAULT_CLOCK): GameState {
+export function newGameState(record: NewGame, registries: Pick<Registries, 'zones' | 'texts'>, order: Readonly<GameState['packs']>, seed: number, options?: NewGameOptions, now: ClockTime = DEFAULT_CLOCK): GameState {
   const zone = registries.zones.get(record.zone);
   if (!zone) throw new Error(`newGame ${record.id}: unknown zone ${record.zone}`);
   const boxes = record.boxNames.map((text, i) => {
@@ -335,7 +345,7 @@ export function newGameState(record: NewGame, registries: Pick<Registries, 'zone
   const dailyRandom = newDailyRandom(fieldRng.next());
   return {
     schemaVersion: 27,
-    packs: order.map(({ id, version }) => ({ id, version })),
+    packs: order.map((p) => ({ ...p })),
     names: { ...(options?.names ?? record.names) },
     gender: options?.gender ?? record.gender,
     trainerId: trainerIdFor(seed),
@@ -444,7 +454,7 @@ export function createGame(options: GameOptions): Game {
   const record = records[0]!;
   const ns = nsOf(record.id);
   const log = options.log ?? new CountingStubLog();
-  const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)));
+  const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)), options.modClock);
   const now = options.now ?? (() => new Date().toISOString());
   const input = new InputState();
   let seed = options.seed;
@@ -507,7 +517,11 @@ export function createGame(options: GameOptions): Game {
   /** The field map's loads the Pokétch has seen, and whether a battle or a full-screen app replaced the map since. */
   let poketchLoads = 0;
   let fieldReplaced = false;
+  /** The open app's view this tick, once asked for (`Game.app`): a big one (the Pokédex's rows) is a millisecond's work, and many ask. */
+  let appView: AppView | null = null;
   const popup = new MapPopupState();
+  /** The mods' scripts at a step, a catch and a battle's end. */
+  const modMoments = moments({ registries, state: () => state, scripts: () => scripts });
   /** The zone and map-load count after the last tick: a new load is a warp, a new zone alone a crossing. */
   let seen: { zone: Id; loads: number } | null = null;
   const zoneOf = (id: Id) => {
@@ -539,7 +553,7 @@ export function createGame(options: GameOptions): Game {
       registries,
       log,
       hour: () => state.gameTime.now.hour,
-      field: () => ({ surfing: state.playerState === 'surf', cycling: state.playerState === 'cycle' }),
+      field: () => ({ surfing: state.playerState === 'surf', cycling: state.playerState === 'cycle', radar: !blackOut && world.radarPatches() !== null }),
       flag: (id) => {
         const f = registries.flags.get(id);
         if (!f) throw new Error(`sound: unknown flag ${id}`);
@@ -577,6 +591,7 @@ export function createGame(options: GameOptions): Game {
     // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
     modApps.reset();
     pendingFieldMove = null;
+    modMoments.clear();
     popup.hide();
     seen = null;
     const battleLog = (entry: Omit<BattleLogEntry, 'tick'>) => void battles.push({ tick: state.tick, ...entry });
@@ -628,13 +643,19 @@ export function createGame(options: GameOptions): Game {
       // A load that fails shows at the next battle tick.
       engine.load().catch(() => {});
     };
-    const worldDeps = { audio: sound, mapLoaded: (zone: Id, loads: number) => { sound.playForZone(zone); heard = { zone, loads }; }, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1 };
+    // FieldTask_BlackOutFromBattle: FieldBGM_Stop, and the map's song once its text has closed (`blackOutStep`).
+    const mapLoaded = (zone: Id, loads: number) => {
+      if (blackOut) sound.stopBgm();
+      else sound.playForZone(zone);
+      heard = { zone, loads };
+    };
+    const worldDeps = { audio: sound, mapLoaded, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1, stepMoment: () => modMoments.stepped() };
     world = options.createWorld(worldDeps);
   };
 
   const startNew = () => {
     battles = [];
-    wire(newGameState(record, registries, savedPacks(loaded), seed, newGameOptions, clock()));
+    wire(newGameState(record, registries, savedPacks(loaded.order), seed, newGameOptions, clock()));
     if (record.label) scripts.runImmediate({ label: record.label, zone: record.zone, source: 'new-game' });
     world.enter('arrival');
     hearZone(watchZone());
@@ -643,6 +664,7 @@ export function createGame(options: GameOptions): Game {
   /** The blackout spawn: the last one entered by a warp, else the default (spawn 1). */
   const startBlackOut = () => {
     if (blackOut) throw new Error('blackOut: a blackout is already under way');
+    modMoments.clear();
     blackOut = { phase: 'pending', label: blackOutZone(registries, state).blackOut.label, text: '', t: 0, out: false };
   };
   /** decomp sub_02052AA4: the blackout scene's message 3 (a Pokémon Center), or 4 at the default spawn (home). */
@@ -660,19 +682,22 @@ export function createGame(options: GameOptions): Game {
     return out;
   };
   /**
-   * One field tick of the blackout (decomp FieldTask_BlackOutFromBattle): once the scripts are done, the warp,
-   * the black screen with its text (faded in over 8 DS frames, A or B, faded out over 8), then the recover
-   * script at the spawn once the warp is done.
+   * One field tick of the blackout (decomp FieldTask_BlackOutFromBattle): once the scripts are done, the warp under
+   * a black screen while the music fades out, then its text (faded in over 8 DS frames, A or B, faded out over 8), then
+   * the map's song and the recover script at the spawn, which fades the field in.
    */
   const blackOutStep = (frame: InputFrame) => {
     if (!blackOut || scripts.running()) return;
     if (blackOut.phase === 'pending') {
       const zone = blackOutZone(registries, state);
+      sound.fadeOutBgm(0, BLACK_OUT_BGM_FADE);
+      world.fade('out', 0, 'black');
       world.warp(zone.id, zone.blackOut.x, zone.blackOut.z, 'up');
       // Home is the base game's default spawn; an add-on numbers its own spawns.
       Object.assign(blackOut, { phase: 'screen', text: blackOutText(zone.blackOut.spawn === 1 && nsOf(zone.id) === nsOf(record.id)), t: 0, out: false });
       return;
     }
+    if (world.arriving()) return;
     if (blackOut.phase === 'screen') {
       blackOut.t++;
       if (!blackOut.out && blackOut.t > BLACK_OUT_FADE && (frame.pressed.includes('a') || frame.pressed.includes('b'))) {
@@ -684,6 +709,7 @@ export function createGame(options: GameOptions): Game {
     if (!world.warpDone()) return;
     const label = blackOut.label;
     blackOut = null;
+    sound.playForZone(state.player.zone);
     scripts.start({ label, zone: state.player.zone, source: 'blackout' });
   };
 
@@ -702,6 +728,7 @@ export function createGame(options: GameOptions): Game {
     if (app) return 'while a menu is open';
     if (talk.active()) return 'while a Pokémon is talked to';
     if (yHeld !== null) return 'while Y is held';
+    if (modMoments.waiting()) return "while a mod's script is about to start";
     return null;
   };
   const canSave = () => saveBlock() === null;
@@ -806,6 +833,7 @@ export function createGame(options: GameOptions): Game {
     // The contest waits for its animations' chunk (`step`); a load that failed before is tried again.
     if (request.app === 'contest') contestAnimation?.load().catch(() => {});
     app = { model: options.createApp(request, { registries, state, log, host }), name: request.app, script };
+    appView = null;
     fieldReplaced ||= !FIELD_APPS.has(request.app);
   };
   /**
@@ -999,7 +1027,9 @@ export function createGame(options: GameOptions): Game {
       if (b.setup.kind === 'tutorial' || (result.outcome !== 'lost' && result.outcome !== 'draw')) fieldReturn();
       // Decomp: a lost wild battle blacks out from the encounter task; trainer scripts call BlackOutFromBattle;
       // the first battle and the tutorial never black out (their scripts go on).
-      if (result.outcome === 'lost' && b.setup.kind === 'wild') startBlackOut();
+      if ((result.outcome === 'lost' || result.outcome === 'draw') && b.setup.kind === 'wild') startBlackOut();
+      // The lesson's battle is not the player's. The battle's own script goes on first, then the evolutions.
+      else if (b.setup.kind !== 'tutorial') modMoments.battleEnded(b.setup, result);
       // A script's own wild battles (the tutorial, static and legendary ones) log as scripted.
       const kind = b.setup.kind === 'wild' || b.setup.kind === 'safari' ? 'wild' : b.setup.kind === 'tutorial' || b.setup.kind === 'static' || b.setup.kind === 'legendary' ? 'scripted' : 'trainer';
       battles.push({ tick: state.tick, kind, trainers: b.setup.trainers, species: b.setup.wild.map((w) => w.species), result: result.outcome, turns: result.turns, topology: b.setup.topology ?? 'single' });
@@ -1028,13 +1058,14 @@ export function createGame(options: GameOptions): Game {
    */
   const stepPoketch = (frame: InputFrame) => {
     const model = poketchModel();
-    if (!model) return;
+    if (!model) return world.touchPoketch(false);
     if (fieldReplaced || poketchLoads !== world.loads) model.reload();
     fieldReplaced = false;
     poketchLoads = world.loads;
     const busy = scriptBusy();
     const t = frame.touch;
     const touch = t && (t.screen ?? 'panel') === 'panel' && !busy ? { x: t.x, y: t.y } : null;
+    world.touchPoketch(touch !== null);
     model.step({ touch, busy, moved: !world.idle() });
   };
 
@@ -1079,6 +1110,7 @@ export function createGame(options: GameOptions): Game {
   /** One tick of game time: the tick counter and, every 30 ticks, a second of play time. */
   const countTick = () => {
     state.tick++;
+    unregisterGoneItems(registries, state);
     if (state.tick % 30 === 0) addPlaySecond(state.playTime);
     world.weatherTick(!battle && !clear && (!app || FIELD_APPS.has(app.name)));
     sound.tick();
@@ -1170,7 +1202,8 @@ export function createGame(options: GameOptions): Game {
     touch: (x, y) => input.touch(x, y),
     untouch: () => input.untouch(),
     tap: (id) => input.tap(id),
-    app: () => app?.model.view() ?? null,
+    app: () => (app ? (appView ??= app.model.view()) : null),
+    mapReplaced: () => app !== null && !FIELD_APPS.has(game.app()!.app),
     tick() {
       game.step(input.sample());
     },
@@ -1178,10 +1211,11 @@ export function createGame(options: GameOptions): Game {
     blackOutScreen: () => blackOutView(),
     poketch: () => poketchModel()?.view() ?? null,
     step(raw) {
+      appView = null;
       // After the clear's credits the DS resets: nothing runs until a load or a new game.
       if (clear?.phase === 'reset') return;
       // The BUTTON MODE option remaps every key read (decomp ApplyButtonModeToInput).
-      const frame = applyButtonMode(raw, state.options.buttonMode);
+      let frame = applyButtonMode(raw, state.options.buttonMode);
       if (clear?.phase === 'save') {
         clearSaveStep(clear);
         countTick();
@@ -1252,13 +1286,17 @@ export function createGame(options: GameOptions): Game {
         countTick();
         return;
       }
+      // Mods' scripts wait for their turn on the idle field: the player is held there until they have run (not on a bike
+      // slope or ice, which they may have to leave themselves).
+      const held = modMoments.waiting() && fieldIdle();
+      if (held) frame = NO_INPUT;
       // Decomp FieldInput_Process: the registered item (Y) before the start menu.
-      if (registeredItem(frame)) {
+      if (!held && registeredItem(frame)) {
         popup.hide();
         countTick();
         return;
       }
-      if (startMenu(frame)) {
+      if (!held && startMenu(frame)) {
         popup.hide();
         countTick();
         return;
@@ -1276,6 +1314,7 @@ export function createGame(options: GameOptions): Game {
       blackOutStep(frame);
       // Decomp sub_020559DC: the saved clock follows the RTC while no field task (script) runs.
       if (!scripts.running()) updateGameTime(state.gameTime, clock(), onDaily, onMinutes);
+      let idle = false;
       // The world gates its own triggers: frame scripts and trainer sight also run between forced steps.
       if (!scripts.running() && !blackOut) {
         // Decomp HandleFieldInput: A, or an event the field input starts (a script, a warp, a slide, a
@@ -1288,7 +1327,7 @@ export function createGame(options: GameOptions): Game {
           countTick();
           return;
         }
-        const idle = world.idle();
+        idle = world.idle();
         world.checkTriggers(frame);
         if (scripts.running() || battle || (idle && !world.idle())) popup.hide();
         // The Underground's A opens its apps (a mining spot, a vendor): the field waits for them.
@@ -1303,10 +1342,12 @@ export function createGame(options: GameOptions): Game {
       scripts.step(frame);
       world.step(frame);
       repel.after(repelBefore);
+      modMoments.after(idle && fieldIdle() && !battle);
       talk.stepMood();
       stepPoketch(frame);
-      // Both observers need the same load count, not two complete actor/feature views per tick.
-      hearZone(watchZone());
+      // Both observers need the same load count, not two complete actor/feature views per tick. A new map's name and song
+      // come as its picture opens, once the last map's music has faded out.
+      if (!world.arriving()) hearZone(watchZone());
       countTick();
       const request = scripts.running() ? scripts.view().app : null;
       if (request?.app === 'hall-of-fame' && request.mode === 'record') {

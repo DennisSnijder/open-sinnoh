@@ -65,3 +65,36 @@ describe.skipIf(!ROM)("a trainer's items", () => {
     expect([mon.hp, mon.status, !!mon.volatiles['confusion']]).toEqual([mon.maxhp, '', false]);
   });
 });
+
+describe.skipIf(!ROM)("a trainer's item among switches (decomp CalcTurnOrder)", () => {
+  /** A double: battler 1 and 3 do `foes`, the player switches battler 0 or not: what is told, by who switches or uses an item. */
+  function order(foes: [object, object], own: 'switch' | 'move', speeds: [number, number, number, number]) {
+    const { reg } = romRecords();
+    const potion = reg.items.get(P('ITEM_POTION'))!.name;
+    const foe = (species: string) => ({ species, moves: ['SPLASH'] });
+    const b = romBattle([{ species: 'SNORLAX' }, { species: 'CHANSEY' }, { species: 'BIDOOF' }], [foe('STARLY'), foe('SHINX'), foe('KRICKETOT')], { double: true });
+    tell(b);
+    b.sim.getAllActive().forEach((p) => (p.storedStats.spe = speeds[p.side.n + 2 * p.position]!));
+    b.sim.p2.active.forEach((p) => (p!.hp = 1));
+    (b as unknown as { aiActions(): unknown[] }).aiActions = () => [null, foes[0], null, foes[1]];
+    b.choose(own === 'switch' ? { kind: 'switch', slot: 2 } : { kind: 'move', slot: 0 });
+    tell(b);
+    const said = tell(b, { kind: 'move', slot: 0 });
+    // Each once: the newcomer is named again as it moves or gets its command.
+    return [...new Set(said.flatMap((m) => (m.includes(potion) && m.includes('used') ? ['item'] : m.includes('BIDOOF') && !m.includes('BIDOOF used') ? ['own'] : m.includes('KRICKETOT') && !m.includes('KRICKETOT used') ? ['foe'] : [])))];
+  }
+  const item = { kind: 'item', item: 17, category: 1, condition: 0 };
+  const change = { kind: 'switch', slot: 2 };
+  const rest = { kind: 'move', slot: 0 };
+
+  it('comes after the switches of the battlers before it, by number', () => {
+    expect(order([item, rest], 'switch', [100, 90, 80, 70])).toEqual(['own', 'item']);
+    expect(order([item, change], 'move', [100, 90, 80, 70])).toEqual(['item', 'foe']);
+    expect(order([change, item], 'move', [100, 90, 80, 70])).toEqual(['foe', 'item']);
+    expect(order([item, change], 'switch', [100, 90, 80, 70])).toEqual(['own', 'item', 'foe']);
+  });
+
+  it('two switches go by speed, the item staying where its battler comes', () => {
+    expect(order([item, change], 'switch', [50, 90, 80, 100])).toEqual(['foe', 'item', 'own']);
+  });
+});

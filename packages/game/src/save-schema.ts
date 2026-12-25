@@ -24,7 +24,7 @@ const objectState = {
 
 const stateV1Fields = {
   schemaVersion: lit(1),
-  packs: arr(obj({ id: str(/^[a-z][a-z0-9-]*$/), version: str(/^\d+\.\d+\.\d+$/) })),
+  packs: arr(obj({ id: str(/^[a-z][a-z0-9-]*$/), version: str(/^\d+\.\d+\.\d+$/), name: opt(str()) })),
   names: obj({ player: str(), rival: str(), extra: opt(dict(str(/^[a-z0-9-]+:[a-z0-9_]+$/), str())) }),
   gender: lit('male', 'female'),
   flags: dict(ref('flags'), bool),

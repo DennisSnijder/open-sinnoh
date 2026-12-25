@@ -6,6 +6,7 @@
  * message box (the DS's 2,19 27×4 window in its frame) and YES/NO (23,13). The contest page's side arrows wait for contests. A 256×192 board at the
  * UI unit; packs without the art (the fixture) get CSS stand-ins in the same rects.
  */
+import type { Id } from '@opensinnoh/core';
 import type { MoveReminderView } from '@opensinnoh/contracts';
 import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
@@ -44,7 +45,7 @@ function label(d: DrawContext, s: string, palette: Palette, rect: Rect, align: '
 
 function icon(d: DrawContext, type: Parameters<DrawContext['art']['typeIcon']>[0], cx: number, cy: number): HTMLElement {
   const art = d.art.typeIcon(type, d.unit);
-  return at(art ? el('span', 'type-icon', art) : el('span', `type-chip t-${String(type).slice(String(type).indexOf(':') + 1).toLowerCase()}`), cx - 16, cy - 8, 32, 16);
+  return at(art ? el('span', 'type-icon', art) : el('span', `type-chip t-${String(type).slice(String(type).indexOf(':') + 1).toLowerCase()}`, d.text(d.registries.types.get(type as Id)?.name ?? '', 'light')), cx - 16, cy - 8, 32, 16);
 }
 
 export function moveReminder(wide: DrawContext, v: MoveReminderView): HTMLElement {

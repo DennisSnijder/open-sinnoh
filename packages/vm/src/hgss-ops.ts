@@ -7,7 +7,7 @@ import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeB
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, scoreCatch, sealsOwned } from '@opensinnoh/services';
-import { HEARTGOLD_COMMANDS } from './commands.ts';
+import movementActions from './data/hgss-movements.json' with { type: 'json' };
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
 import { battleOutcome, scriptBattle } from './m2a-ops.ts';
 import type { Handler, Runner } from './runner.ts';
@@ -268,7 +268,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // on their next step after it joins, and holds no script up, so a scene plays the same with and without it.
     // FollowingPokemonMovement plays its one action on the follower when it is out (FieldHost.partyFollowerAction).
     following_pokemon_movement: (t, _c, a) => {
-      const action = HEARTGOLD_COMMANDS.movementActions[r.val(t, a[0])];
+      const action = movementActions[r.val(t, a[0])];
       if (!action) throw new Error(`following_pokemon_movement: no movement action ${r.val(t, a[0])}`);
       r.field.partyFollowerAction(action);
       return 'continue';

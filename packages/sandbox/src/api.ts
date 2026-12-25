@@ -16,6 +16,8 @@ export interface SandboxLimits {
   memoryBytes: number;
   /** The longest result, in characters of its JSON. */
   resultChars: number;
+  /** How deep a result's lists and objects may be nested: the game keeps results (a Pokétch app's state) and writes them into the save. */
+  resultDepth: number;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface SandboxLimits {
  * (runtime and module included; a full-LCD bitmap view is 30,720 hex digits). A view is at most a 256×192 bitmap and
  * some text, well under the result cap.
  */
-export const DEFAULT_LIMITS: Readonly<SandboxLimits> = { budget: 50, memoryBytes: 1 << 20, resultChars: 128 * 1024 };
+export const DEFAULT_LIMITS: Readonly<SandboxLimits> = { budget: 50, memoryBytes: 1 << 20, resultChars: 128 * 1024, resultDepth: 64 };
 
 export type SandboxErrorKind =
   /** The mod threw, or its source does not compile or load. */
@@ -32,7 +34,7 @@ export type SandboxErrorKind =
   | 'budget'
   | 'memory'
   | 'stack'
-  /** The result is not JSON or is over `resultChars`. */
+  /** The result is not JSON, or is over `resultChars` or `resultDepth`. */
   | 'result'
   /** The mod has no exported function of that name. */
   | 'missing'

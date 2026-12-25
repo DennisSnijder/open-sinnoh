@@ -151,10 +151,15 @@ export interface FieldHost {
   setWarpPosition(index: number, x: number, z: number): void;
   /** Points warp `index` at another zone for this visit (0.27.33; decomp MapHeaderData_SetWarpEventDestHeaderID); its destination warp stays. */
   setWarpDestination(index: number, zone: Id): void;
-  /** Starts a warp (fade out, load per the map load order, fade in). */
+  /**
+   * Starts a warp (fade out, load per the map load order, fade in), the last map's music fading out first when the next
+   * one's differs. 0.90.0: under a screen the script has closed the warp has no fades or sound of its own (decomp
+   * FieldTask_ChangeMapFull) and the script opens the screen; one left closed when the scripts end opens by itself.
+   */
   warp(zone: Id, x: number, z: number, facing: Facing): void;
   warpDone(): boolean;
-  fade(kind: 'in' | 'out', frames: number, color: 'black' | 'white'): void;
+  /** `frames` 0: at once. 0.90.0: `shape`, else the whole screen darkens. */
+  fade(kind: 'in' | 'out', frames: number, color: 'black' | 'white', shape?: import('./runtime.ts').FadeShape): void;
   fadeDone(): boolean;
   /**
    * Adds the invisible camera object (LOCALID_CAMERA) at a tile, moved by applyMovement(LOCALID_CAMERA, …).
@@ -409,12 +414,12 @@ export interface ScriptStart {
   zone: Id;
   /** Object local id that was talked to (decomp VAR_LAST_TALKED), when relevant. */
   lastTalked?: number;
-  /** 0.28.1 `item`: a key item's script (the Azure Flute, decomp sub_020685AC). */
-  source: 'object' | 'bg' | 'coord' | 'frame' | 'load' | 'transition' | 'resume' | 'new-game' | 'test' | 'trainer' | 'field-move' | 'step' | 'blackout' | 'item';
+  /** 0.28.1 `item`: a key item's script (the Azure Flute, decomp sub_020685AC); 0.94.0 a mod item's `useLabel`. 0.95.0 `moment`: a `moments` record's. */
+  source: 'object' | 'bg' | 'coord' | 'frame' | 'load' | 'transition' | 'resume' | 'new-game' | 'test' | 'trainer' | 'field-move' | 'step' | 'blackout' | 'item' | 'moment';
   /**
    * Script parameters (decomp FieldSystem_SetScriptParameters, SCRIPT_DATA_PARAMETER_0–3): the VM sets
    * VAR_0x8000.. (vars by `sourceIndex` 0x8000 + i) to them when the thread starts. A field move passes
-   * the party slot.
+   * the party slot. A `moment`'s are always the base game's vars, in another game's zones too.
    */
   params?: number[];
   /**

@@ -7,6 +7,7 @@
 import type { TrainerSprite } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { readNarc, type NitroFs } from '@opensinnoh/nds';
+import { frameAttributes } from './nanr.ts';
 import type { Sheets } from './sheets.ts';
 
 const SET = 5;
@@ -35,6 +36,8 @@ export interface TrainerSpriteLayout {
   back: string;
   backClasses: (string | null)[];
   classPrefix: string;
+  /** The intros' frames that flash the screen are read (`Ui2dFrame.flash`). */
+  flashes?: true;
 }
 export const PLATINUM_TRAINER_SPRITES: TrainerSpriteLayout = {
   ns: 'platinum',
@@ -43,7 +46,11 @@ export const PLATINUM_TRAINER_SPRITES: TrainerSpriteLayout = {
   // Then D/P's rival.
   backClasses: [...BACK_CLASSES, null],
   classPrefix: 'TRAINER_CLASS_',
+  flashes: true,
 };
+/** BattleDisplay_AdvanceTrainerThrowAnim: the frame attribute that starts SysTask_ScreenFlashForThrow, and the intro's sequence. */
+const FLASH = 1;
+const INTRO = 1;
 
 /** `classIds[i]` = the id of trainer class i (`platinum:TRAINER_CLASS_*`). */
 export function importTrainerSprites(fs: NitroFs, classIds: Id[], sheets: Sheets, layout: TrainerSpriteLayout = PLATINUM_TRAINER_SPRITES): TrainerSprite[] {
@@ -51,6 +58,12 @@ export function importTrainerSprites(fs: NitroFs, classIds: Id[], sheets: Sheets
   const back = readNarc(fs.file(layout.back));
   if (front.length !== classIds.length * SET) throw new Error(`${layout.front}: ${front.length} members for ${classIds.length} classes`);
   if (back.length !== layout.backClasses.length * SET) throw new Error(`${layout.back}: ${back.length} members for ${layout.backClasses.length} sets`);
+  const frontSheet = (name: string, i: number): Id => {
+    const sheet = sheets.obj(`trainers/${name}/front`, front, set(i * SET));
+    const intro = sheets.records.at(-1)!.animations?.[INTRO];
+    if (layout.flashes) for (const [k, a] of (frameAttributes(front[i * SET + 3]!)[INTRO] ?? []).entries()) if (a === FLASH) intro!.frames[k]!.flash = true;
+    return sheet;
+  };
   const set = (base: number) => ({ ncgr: base, nclr: base + 1, ncer: base + 2, nanr: base + 3 });
   return classIds.map((id, i) => {
     const local = id.slice(layout.ns.length + 1);
@@ -60,7 +73,7 @@ export function importTrainerSprites(fs: NitroFs, classIds: Id[], sheets: Sheets
     return {
       id,
       sourceIndex: i,
-      front: sheets.obj(`trainers/${name}/front`, front, set(i * SET)),
+      front: frontSheet(name, i),
       ...(b >= 0 ? { back: sheets.obj(`trainers/${name}/back`, back, set(b * SET)) } : {}),
     };
   });

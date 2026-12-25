@@ -1424,9 +1424,6 @@ until idle 6000
 until state player.zone "platinum:MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_2" 400
 +0 release down
 until idle 6000
-+0 press down
-until state player.z 3 400
-+0 release down
 until idle 6000
 +0 press down
 until state player.z 4 400
@@ -1560,9 +1557,6 @@ until idle 6000
 until state player.zone "platinum:MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_1" 400
 +0 release down
 until idle 6000
-+0 press down
-until state player.z 3 400
-+0 release down
 until idle 6000
 +0 press down
 until state player.z 4 400

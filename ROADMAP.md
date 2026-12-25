@@ -98,8 +98,9 @@ cries, battle music by encounter, the title and app music.
 
 **Enhanced visuals (opt-in).** Options › Device's VISUAL STYLE (DS, Subtle, Cinematic) and ANGLED CAMERA, also asked
 once in the setup (DS by default): bloom, grading by the hour, particles, depth of field, ambient occlusion, golden-hour
-sun; the angled camera on fogged routes too (fog from linear depth); night glows on the map's lamps, signs and windows, street lamps drawn as land included;
-a cheaper post chain on phones. Replays and tests keep the DS look.
+sun; the angled camera on fogged routes too (fog from linear depth); night glows on the map's lamps, signs and windows, street lamps drawn as land included,
+and their light on the street, walls and people; light through the leaves of woods; water that mirrors its banks, with
+glints, and puddles in the rain; characters' shadows in their own shape and clouds' shadows; a cheaper post chain on phones. Replays and tests keep the DS look.
 
 **Johto, J1** (docs/research/johto-expansion.md). With the player's HeartGold ROM, the `hgss` add-on imports Johto
 beside Platinum, and the bundled `johto` expansion sails there from Canalave after the Hall of Fame: Elm's partner,
@@ -144,9 +145,13 @@ browser suite pass on the US, the European English and the German game.
 
 **Modding 1.0** (plan: docs/research/modding-1.md; guide: docs/modding.md). Mods installed from a .zip in Options ›
 DATA and added to or removed from saves; scripts in TypeScript; `opensinnoh new`, `dev`, `check`, `pack` and `eject`;
-mod Pokétch apps in a QuickJS sandbox; maps, trainers, static encounters, 3D characters, camera regions and fog; mods
-may need an add-on (the HGSS asset pack). The first expansion, the Fogbound Valley, and an original no-ROM demo, *The
-Lantern of Mossbrook*, for development and tests (not in the production build).
+mod Pokétch apps in a QuickJS sandbox; maps, trainers, static encounters, 3D characters, camera regions and fog; species,
+moves, abilities and types of a mod's own in battle, and its changes to the game's; mods may need an add-on (the HGSS
+asset pack). The first expansion, the Fogbound Valley, and an original no-ROM demo, *The Lantern of Mossbrook*, for
+development and tests (not in the production build).
+
+**Aurora Isle.** A bundled mod, off by default, that needs no add-on: from Canalave City a boat sails to a snowy island
+whose great lamp has gone dark. Its land, models, light and weather are its own, made by the generator beside it.
 
 ## Next
 

@@ -35,19 +35,26 @@ export function romContext(browser: Browser, use: BrowserContextOptions): Promis
   return pending;
 }
 
-/** Match a fresh device without rewriting the immutable imported files. */
+/** Pages that let go of the save database when another page clears it: the worker's shared one (`replayPage`). */
+const stepsAside = new WeakSet<Page>();
+
+/**
+ * Match a fresh device without rewriting the immutable imported files. A page that was just closed can still be letting go
+ * of its save database: the delete goes through as soon as it has. A page that is still open is a spec that did not close it.
+ */
 export async function resetRomDevice(page: Page): Promise<void> {
   await page.goto('/__opensinnoh/packs.json');
-  await page.evaluate(async (entries) => {
+  const open = page.context().pages().filter((p) => p !== page && !stepsAside.has(p)).map((p) => p.url());
+  await page.evaluate(async ({ entries, open }) => {
     localStorage.clear();
     for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.deleteDatabase('lantern-nds-saves');
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error('Previous ROM test still has its save database open'));
+      request.onblocked = () => open.length && reject(new Error(`A page of the ROM test before is still open: ${open.join(', ')}`));
     });
-  }, SETUP_DONE);
+  }, { entries: SETUP_DONE, open });
 }
 
 export async function freshRomPage(browser: Browser, use: BrowserContextOptions): Promise<Page> {
@@ -103,7 +110,16 @@ export function replayPage(browser: Browser, use: BrowserContextOptions, group: 
         for (const f of waiting) frame(f);
         waiting = [];
       };
+      // The game keeps its save database open for as long as its page lives, and this page stays while the worker's next
+      // specs clear it (`resetRomDevice`): it lets go when they do. The game opens it again when it next needs it.
+      const open = indexedDB.open.bind(indexedDB);
+      indexedDB.open = (...args) => {
+        const request = open(...args);
+        request.addEventListener('success', () => request.result.addEventListener('versionchange', () => request.result.close()));
+        return request;
+      };
     });
+    stepsAside.add(page);
     await resetRomDevice(page);
     await page.goto('/?replay');
     await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 60_000 });

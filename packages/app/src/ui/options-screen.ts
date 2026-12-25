@@ -81,6 +81,10 @@ export class OptionsScreen {
   private drawnPage = -1;
   /** The screen last drawn (a press across columns reads where its rows are). */
   private drawn: HTMLElement | null = null;
+  /** All that `drawn` shows but the cursor and what follows it (`point`); empty while a question or a sheet is open. */
+  private still = '';
+  /** Puts a slot's text in the description box of `drawn`; typed when it is given a speed. */
+  private describe: (slot: number, speed?: number) => void = () => {};
 
   constructor(
     private readonly deps: {
@@ -116,7 +120,7 @@ export class OptionsScreen {
   /** A sheet of a row's actions, the cursor on the first; resolves with the one picked, or null (B, its close button, leaving the screen). */
   private choose(title: string, text: string, actions: readonly { label: string; danger?: boolean }[], o: { icon?: IconName; facts?: SheetFacts } = {}): Promise<number | null> {
     if (this.asking || this.choosing) throw new Error('ui: options opened a sheet while a question is open');
-    if (!actions.length || actions.length > 2) throw new Error(`ui: a sheet has one or two actions, not ${actions.length}`);
+    if (!actions.length || actions.length > 4) throw new Error(`ui: a sheet has one to four actions, not ${actions.length}`);
     return new Promise((resolve) => {
       this.choosing = {
         title,
@@ -308,12 +312,39 @@ export class OptionsScreen {
     else stepSetting(env, setting, Number(b) as 1 | -1);
   }
 
-  /** The screen for the app's view: the root fills the room; its window places itself. */
+  /** Moves the cursor of the screen on the page: a step does not draw all its rows again. */
+  private point(root: HTMLElement, slots: readonly Slot[], speed: number): void {
+    for (const e of root.querySelectorAll('.is-cursor')) {
+      e.classList.remove('is-cursor');
+      e.removeAttribute('aria-current');
+    }
+    const { kind } = slots[this.cursor]!;
+    const at = root.querySelector(kind === 'tabs' ? '.options-tab[aria-selected="true"]' : kind === 'close' ? '.options-close' : `[data-slot="${this.cursor}"]`)!;
+    at.classList.add('is-cursor');
+    if (kind !== 'tabs') at.setAttribute('aria-current', 'true');
+    this.describe(this.cursor, speed);
+    const desc = root.querySelector('.options-desc')!;
+    desc.classList.toggle('is-status', !!this.status);
+    desc.classList.toggle('is-idle', !this.typed);
+    const list = root.querySelector<HTMLElement>('.options-rows')!;
+    list.style.scrollPadding = this.tapped ? '0' : '';
+    // The list stays where it is until the cursor is out of view (focus.ts scrollToCursor).
+    list.dataset.scrollTop = String(list.scrollTop);
+  }
+
+  /** The screen for the app's view: the root fills the room; its window places itself. The one on the page when only the cursor has moved. */
   draw(d: DrawContext, view: OptionsView): HTMLElement {
     const env = this.env(view);
     const all = pages(env);
     const page = all[this.page]!;
     const slots = this.slots(env);
+    const speed = view.rows.find((r) => r.key === 'textSpeed')!.value;
+    const still = this.asking || this.choosing ? '' : JSON.stringify([this.page, view, d.size, d.scale, d.unit, d.compact, d.frame, all.map((p) => p.section.label), page.settings.map((s) => [s.id, s.label(env), s.description(env), s.get(env), s.values(env), s.disabled?.(env), s.muted?.(env), s.kind === 'action' && s.danger?.(env)])]);
+    if (still && still === this.still && this.drawn?.isConnected) {
+      this.point(this.drawn, slots, speed);
+      return this.drawn;
+    }
+    this.still = still;
     const root = h('div', 'os os-screen os-options');
     root.setAttribute('aria-label', view.title);
     const phone = phoneRoom(d.size ?? { width: innerWidth, height: innerHeight });
@@ -388,7 +419,8 @@ export class OptionsScreen {
       else typeText(desc, text, speed);
       this.typed = text;
     };
-    describe(this.cursor, view.rows.find((r) => r.key === 'textSpeed')!.value);
+    this.describe = describe;
+    describe(this.cursor, speed);
     // Nothing to say (the cursor on the tabs): a phone's list takes the box's room by touch.
     desc.classList.toggle('is-idle', !this.typed);
     panel.append(desc);

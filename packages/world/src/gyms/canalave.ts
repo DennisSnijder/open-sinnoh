@@ -108,6 +108,10 @@ export class CanalaveGym implements MapFeature {
     return this.ride !== null;
   }
 
+  carries(): boolean {
+    return this.ride !== null;
+  }
+
   step(): void {
     for (const d of this.drawn) d.prev = [...d.cur];
     const r = this.ride;

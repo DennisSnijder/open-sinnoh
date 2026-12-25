@@ -368,10 +368,6 @@ until state player.zone "hgss:MAP_GOLDENROD" 600
 +0 release down
 until idle
 # Route 35: the gatehouse, where a man would lend a Spearow with a letter: the party is full
-+0 press down
-until position 352 335 600
-+0 release down
-until idle
 +0 press right
 until position 358 335 600
 +0 release right

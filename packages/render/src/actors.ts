@@ -3,13 +3,19 @@ import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, Facing, GameState, ModelSprite, Registries } from '@opensinnoh/contracts';
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
-import { billboardMaterial, reflectionMaterial, slopeDepthLift } from './billboard.ts';
+import { meshesOf } from './lit.ts';
+import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
 import { SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP } from './lighting.ts';
-import { sharedLightClone } from './lit.ts';
+import type { Caster } from './enhanced/cast-shadows.ts';
+import { sharedLightClone, type MaterialSource } from './lit.ts';
 import { need } from './records.ts';
+
+/** The round shadow's place from the character's. */
+const SHADOW_X = -0.5;
+const SHADOW_Z = 1;
 
 /**
  * The DS anchors a character quad's bottom edge at the object position plus 6 units south (decomp
@@ -56,8 +62,10 @@ const EMOTE_BOUNCE = [6, 10, 12, 12, 10, 6];
 export const lerp3 = (a: Vec3, b: Vec3, t: number): THREE.Vector3 => new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
 /** World units an actor flies above its ground this frame (ActorView.altitude), 0 on the ground. */
 export const altitudeAt = (v: ActorView, t: number): number => (v.altitude ? v.altitude.prev + (v.altitude.cur - v.altitude.prev) * t : 0);
-/** Where an actor's sprite stands this frame: between its ticks, raised by its altitude. */
-const spriteAt = (v: ActorView, t: number): THREE.Vector3 => lerp3(v.prev, v.cur, t).setY(lerp3(v.prev, v.cur, t).y + altitudeAt(v, t));
+/** A jump's offset (`ActorView.jump`) at `t` between the ticks. */
+const jumpAt = (v: ActorView, t: number): THREE.Vector3 => (v.jump ? lerp3(v.jump.prev, v.jump.cur, t) : new THREE.Vector3());
+/** Where an actor's sprite stands this frame: between its ticks, off the ground by its jump and its altitude. */
+const spriteAt = (v: ActorView, t: number): THREE.Vector3 => lerp3(v.prev, v.cur, t).add(jumpAt(v, t)).add(new THREE.Vector3(0, altitudeAt(v, t), 0));
 
 /**
  * Frame index for an animation at a tick; `run` falls back to `walk` for sprites without run frames.
@@ -80,6 +88,12 @@ export function spriteFrame(sprite: BillboardSprite, anim: ActorView['anim'], fa
   }
   throw new Error('unreachable');
 }
+
+/**
+ * A model in a billboard's place takes the area light's colours, as billboards do: a 3D character (`turns`), and the
+ * DS's shaped billboards (mmodel members: the Galactic HQ's door, the grunt groups, the cave painting).
+ */
+const billboardModel = (record: ModelSprite): boolean => record.turns === true || /:MODEL_MMODEL_/.test(record.model!);
 
 /** The yaw about +Y that turns a model's +Z front (glTF's forward) to a facing (contracts `ModelSprite.turns`). */
 export const FACING_YAW: Readonly<Record<Facing, number>> = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
@@ -152,6 +166,8 @@ interface BillboardActor {
   record: BillboardSprite;
   object: THREE.Sprite;
   texture: THREE.Texture;
+  /** The atlas frame it shows. */
+  frame: number;
   /** World z of the anchor (billboard.ts billboardDepth). */
   anchorZ: { value: number };
   /** Where the depth plane's anchor moves on a slope under the angled camera (billboard.ts slopeDepthLift). */
@@ -225,7 +241,7 @@ export interface ActorField {
   readonly billboardColor: THREE.Color;
   /** The player sprite's roll (degrees), 0 outside the Distortion World. */
   readonly playerRoll: number;
-  modelObject(modelId: Id, own?: boolean): Promise<THREE.Object3D>;
+  modelObject(modelId: Id, source?: MaterialSource): Promise<THREE.Object3D>;
   failed(what: string): (e: unknown) => never;
   reportOnce(key: string, stub: string, detail: string): void;
 }
@@ -238,6 +254,19 @@ function frameUv(texture: THREE.Texture, record: BillboardSprite, frame: number)
   // flipY is off (glTF convention), so v runs top-down in the atlas: flip with a negative repeat.
   texture.repeat.set(size / img.width, -size / img.height);
   texture.offset.set(((frame % cols) * size) / img.width, ((Math.floor(frame / cols) + 1) * size) / img.height);
+}
+
+/** What an atlas's frames stand on (billboard.ts `footings`), read once per picture. */
+const footingsByAtlas = new WeakMap<object, Footing[]>();
+function footingOf(texture: THREE.Texture, { frameSize }: BillboardSprite, frame: number): Footing {
+  const img = texture.image as ImageBitmap;
+  let all = footingsByAtlas.get(img);
+  if (!all) {
+    const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    footingsByAtlas.set(img, (all = footings(g.getImageData(0, 0, img.width, img.height).data, img.width, img.height, frameSize)));
+  }
+  return all[frame]!;
 }
 
 /** Places a camera-facing quad whose bottom edge sits at `anchor` (world). */
@@ -285,6 +314,8 @@ export class Actors {
   private shadowLook: { alpha: number; x: number; z: number; tick: number } = { ...SHADOW_BY_PERIOD.day, tick: -1 };
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
   private clears = 0;
+  /** Materials of removed sprites, kept until the next `clear`: three.js frees a shader with its last material, and the next map's sprites use the same ones. */
+  private readonly retired: THREE.Material[] = [];
 
   constructor(private readonly field: ActorField) {
     void this.loadExclamation().catch(field.failed('the exclamation sprite'));
@@ -314,7 +345,7 @@ export class Actors {
     const effect = [...this.field.reg.fieldEffects.values()].find((e) => e.name === 'SHADOW');
     if (!effect?.model) return;
     this.shadowPending = true;
-    const object = await this.field.modelObject(effect.model, true);
+    const object = await this.field.modelObject(effect.model);
     const box = new THREE.Box3().setFromObject(object);
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -344,14 +375,17 @@ export class Actors {
     if (a.kind === 'billboard') {
       this.field.scene.remove(a.object, a.shadow, a.reflection);
       a.texture.dispose();
-      a.object.material.dispose();
       a.reflection.material.map?.dispose();
-      a.reflection.material.dispose();
+      this.retired.push(a.object.material, a.reflection.material);
     } else {
       this.field.scene.remove(a.object);
       a.clips?.mixer.uncacheRoot(a.object);
       disposeGeometries(a.object);
     }
+  }
+
+  private disposeRetired(): void {
+    for (const m of this.retired.splice(0)) m.dispose();
   }
 
   private removeBubble(id: string, b: THREE.Sprite): void {
@@ -360,11 +394,17 @@ export class Actors {
     this.bubbles.delete(id);
   }
 
+  /** The light sources (enhanced/) of the objects shown that are models: a mod's lamp put there by a script. */
+  glows(): THREE.Mesh[] {
+    return [...this.byKey.values()].flatMap((a) => (a.kind === 'model' && a.object.visible ? meshesOf(a.object).filter((m) => m.userData.glow) : []));
+  }
+
   /** Drops every actor (a map load). */
   clear(): void {
     this.clears++;
     // A map load sets the shadow look at once (the effect's init).
     this.shadowLook.tick = -1;
+    this.disposeRetired();
     for (const a of this.byKey.values()) this.removeActor(a);
     this.byKey.clear();
     this.ghosts.clear();
@@ -413,11 +453,11 @@ export class Actors {
         // Before the translucent map polygons (water drawn over it).
         reflection.renderOrder = -1;
         this.field.scene.add(object, shadow, reflection);
-        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
+        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
       }, this.field.failed(`sprite ${v.sprite}`));
     } else {
       void (async () => {
-        const object = await this.field.modelObject(record.model!);
+        const object = await this.field.modelObject(record.model!, billboardModel(record) ? 'global' : 'own');
         const byUse = record.clips ? modelClips(record, (await this.field.assets.model(need(this.field.reg.models, record.model!, 'model').gltf)).animations) : null;
         this.field.scene.add(object);
         done({ kind: 'model', sprite: v.sprite, record, object, clips: byUse ? { mixer: new THREE.AnimationMixer(object), byUse } : null });
@@ -530,9 +570,11 @@ export class Actors {
     const p = lerp3(v.prev, v.cur, alpha);
     // A flight (ActorView.altitude) raises the sprite; its shadow stays on the ground below.
     const air = altitudeAt(v, alpha);
+    // A jump (ActorView.jump) moves the sprite alone too.
+    const jump = jumpAt(v, alpha);
     a.object.visible = v.visible;
     if (a.kind === 'model') {
-      a.object.position.copy(p).setY(p.y + air);
+      a.object.position.copy(p).add(jump).setY(p.y + jump.y + air);
       // A 3D character in place of a billboard: turned to its facing, its clip at the walk loop's frame.
       if (a.record.turns) a.object.rotation.y = FACING_YAW[v.facing];
       const at = a.clips && modelClipAt(a.clips.byUse, v);
@@ -547,17 +589,20 @@ export class Actors {
     }
     // The Distortion World turns the player's sprite as it changes surfaces (DistWorldMapObjectRotator).
     const roll = v.localId === LOCALID_PLAYER && v.home === undefined ? this.field.playerRoll : (v.roll ?? 0);
-    a.object.material.rotation = roll * DEG;
+    a.object.material.rotation = -roll * DEG;
     a.paletteDarkness.value = v.paletteDarkness ?? 0;
     a.object.material.color.copy(this.field.billboardColor);
     a.reflection.material.color.copy(this.field.billboardColor);
     // A turned sprite stands on a wall or the ceiling: no upright plane is behind it, so it keeps the quad's depth.
     a.plain.value = ((roll % 360) + 360) % 360 === 0 ? 0 : 1;
     // The sprite sinks into mud and deep snow (ActorView.sink); its shadow and reflection stay on the ground.
-    const feet = p.clone().setZ(p.z + BILLBOARD_ANCHOR_Z).setY(p.y - (v.sink ?? 0) + air);
+    const feet = p.clone().add(jump).add(new THREE.Vector3(0, air - (v.sink ?? 0), BILLBOARD_ANCHOR_Z));
     placeBillboard(a.object, feet, a.record.frameSize);
+    // The DS turns the picture inside its quad (fldeff 197, a texture animation): clockwise, about its middle.
+    a.object.center.set(0.5, a.plain.value ? 0.5 : 0);
+    if (a.plain.value) a.object.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.field.camera.quaternion), a.record.frameSize / 2);
     if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = { feet, frameSize: a.record.frameSize, visible: v.visible };
-    a.anchorZ.value = p.z + BILLBOARD_ANCHOR_Z;
+    a.anchorZ.value = feet.z;
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
     // the north hide its lower half (or all of it), where the DS camera shows it whole.
     if (this.field.enhancedCamera) {
@@ -606,7 +651,7 @@ export class Actors {
       this.field.reportOnce(`${v.sprite}|${v.pose}`, 'render:pose', `sprite ${v.sprite} has no pose-${v.pose} (drawn standing)`);
       frame = spriteFrame(a.record, 'stand', v.facing, 0);
     } else frame = spriteFrame(a.record, v.anim, v.facing, v.animTick, v.pose);
-    stats.frame = frame;
+    stats.frame = a.frame = frame;
     frameUv(a.texture, a.record, frame);
     this.drawReflection(a, v, p, air);
     return stats;
@@ -619,9 +664,9 @@ export class Actors {
       a.shadow.add(this.shadowModel ? sharedLightClone(this.shadowModel) : new THREE.Mesh(this.shadowGeometry, this.shadowMaterial));
       a.shadow.userData.kind = want;
     }
-    a.shadow.visible = v.visible && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
-    if (want === 'model') a.shadow.position.set(p.x - 0.5, p.y, p.z + 1);
-    else a.shadow.position.set(p.x - 0.5, p.y + 0.25, p.z + 1);
+    a.shadow.visible = v.visible && !v.noShadow && a.record.ground?.shadow !== false && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
+    if (want === 'model') a.shadow.position.set(p.x + SHADOW_X, p.y, p.z + SHADOW_Z);
+    else a.shadow.position.set(p.x + SHADOW_X, p.y + 0.25, p.z + SHADOW_Z);
     // The ellipse is sized for the day look; the model takes the look's scale itself.
     const look = this.shadowLook;
     if (want === 'model') a.shadow.scale.set(look.x, 1, look.z);
@@ -632,7 +677,7 @@ export class Actors {
   private drawReflection(a: BillboardActor, v: ActorView, p: THREE.Vector3, air: number): void {
     const here = this.behaviourAt(p.x, p.z);
     const reflects = REFLECTS[here] ?? REFLECTS[this.behaviourAt(p.x, p.z + TILE)];
-    a.reflection.visible = v.visible && !this.field.debug.spritesOnly && reflects !== undefined && air === 0;
+    a.reflection.visible = v.visible && !this.field.debug.spritesOnly && reflects !== undefined && air === 0 && a.record.ground?.reflection !== false;
     if (!reflects) return;
     const t = this.field.state.tick % 32;
     const sx = reflects.wobble ? 0.875 + (t < 16 ? t : 32 - t) / 64 : 1;
@@ -724,13 +769,26 @@ export class Actors {
     });
   }
 
-  /** The billboards' shadows, for the enhanced visuals' long ones. */
-  shadows(): THREE.Object3D[] {
-    return [...this.byKey.values()].flatMap((a) => (a.kind === 'billboard' ? [a.shadow] : []));
+  /** For this frame, where the enhanced visuals' water mirrors the characters itself. */
+  hideReflections(): void {
+    for (const a of this.byKey.values()) if (a.kind === 'billboard') a.reflection.visible = false;
+  }
+
+  /** The characters that cast a shadow, for the enhanced visuals' shaped ones (enhanced/cast-shadows.ts). */
+  casters(): Caster[] {
+    return [...this.byKey].flatMap(([key, a]) => {
+      if (a.kind !== 'billboard') return [];
+      const { x, y, z } = a.shadow.position;
+      const at = new THREE.Vector3(x - SHADOW_X, y, z - SHADOW_Z);
+      const footing = footingOf(a.texture, a.record, a.frame);
+      const feet = feetOnGround(this.field.camera, at.clone().setZ(at.z + BILLBOARD_ANCHOR_Z), footing.empty);
+      return [{ key, texture: a.texture, at, size: a.record.frameSize, footing, feet, visible: a.shadow.visible, round: a.shadow }];
+    });
   }
 
   dispose(): void {
     this.clear();
+    this.disposeRetired();
     this.exclamation?.texture.dispose();
     this.doubleExclamation?.texture.dispose();
     if (this.shadowModel) disposeTree(this.shadowModel);

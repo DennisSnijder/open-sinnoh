@@ -1,8 +1,14 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import type { Zone } from '@opensinnoh/contracts';
-import { cameraAllowed, ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
+import type { Light, Weather, Zone } from '@opensinnoh/contracts';
+import { easeSteps, ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
 import { glowKind } from './light-sources.ts';
-import { goldenAt, gradeAt, nightAt, sunDirection } from './time.ts';
+import { placeOf } from './place.ts';
+import { feetOnGround, footings } from '../billboard.ts';
+import { fallAt, fallByLamps, lay, shows } from './cast-shadows.ts';
+import { lampsOf } from './lamp-light.ts';
+import { noiseTexture } from './noise.ts';
+import { goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
 
 describe('enhanced visuals config', () => {
   it('is off unless asked for', () => {
@@ -20,7 +26,7 @@ describe('enhanced visuals config', () => {
   });
 
   it('keeps a config with nothing on as off', () => {
-    setEnhancedVisuals({ ...ENHANCED_PRESETS.subtle, particles: false, bloom: false, grade: false, lamps: false });
+    setEnhancedVisuals({ ...ENHANCED_OFF, lowPower: true });
     expect(enhancedVisuals()).toBeNull();
     setEnhancedVisuals(ENHANCED_PRESETS.subtle);
     expect(enhancedVisuals()).toEqual(ENHANCED_PRESETS.subtle);
@@ -35,17 +41,48 @@ describe('the Options visual style', () => {
     expect(visualStyleConfig('ds', true, false)).toMatchObject({ camera: 'follow', bloom: false });
     expect(visualStyleConfig('subtle', false, true)).toMatchObject({ camera: 'off', bloom: true, dof: false, lowPower: true });
     expect(visualStyleConfig('cinematic', false, false)).toMatchObject({ camera: 'off', dof: true, sun: true });
-    expect(visualStyleConfig('cinematic', true, false, true)).toEqual({ ...ENHANCED_OFF, camera: 'follow', particles: true, grade: true, lowPower: true });
-    expect(visualStyleConfig('subtle', false, true, true)).toEqual({ ...ENHANCED_OFF, particles: true, grade: true, lowPower: true });
-    expect(visualStyleConfig('ds', false, false, true)).toBeNull();
   });
 
-  it('keeps the DS camera in caves and buildings', () => {
-    const zone = (mapType: Zone['mapType']) => ({ mapType }) as Zone;
-    expect(cameraAllowed(zone('route'))).toBe(true);
-    expect(cameraAllowed(zone('town'))).toBe(true);
-    expect(cameraAllowed(zone('cave'))).toBe(false);
-    expect(cameraAllowed(zone('indoors'))).toBe(false);
+  it('eases in stages, the mirror and the blur first, down to the colour, the particles and the shadows', () => {
+    const last = { ...ENHANCED_OFF, particles: true, grade: true, casts: true, lowPower: true };
+    expect(easeSteps('cinematic', false)).toBe(3);
+    expect(visualStyleConfig('cinematic', false, false, 1)).toEqual({ ...ENHANCED_PRESETS.cinematic, dof: false, water: 'glints' });
+    expect(visualStyleConfig('cinematic', false, false, 2)).toMatchObject({ lowPower: true, ao: false, sun: false, clouds: false, bloom: true, pools: 1, woods: true, water: 'glints' });
+    expect(visualStyleConfig('cinematic', true, false, 3)).toEqual({ ...last, camera: 'follow' });
+    // A phone never drew the mirror: its first stage is the blur.
+    expect(easeSteps('cinematic', true)).toBe(3);
+    expect(visualStyleConfig('cinematic', false, true, 1)).toMatchObject({ dof: false, ao: true });
+    // Stages that take nothing from a style are none.
+    expect(easeSteps('subtle', false)).toBe(2);
+    expect(easeSteps('subtle', true)).toBe(1);
+    expect(visualStyleConfig('subtle', false, true, 1)).toEqual(last);
+    expect(easeSteps('ds', true)).toBe(1);
+    expect(visualStyleConfig('ds', false, false, 1)).toBeNull();
+  });
+});
+
+describe('the kind of place', () => {
+  const place = (mapType: Zone['mapType'], o: { hours?: boolean; shade?: boolean; escapeRope?: boolean; battle?: string } = {}) =>
+    placeOf(
+      { mapType, flags: { bike: true, running: true, fly: false, escapeRope: !!o.escapeRope }, battleBackground: o.battle } as Zone,
+      { ...(o.hours ? { schedule: [{}] } : {}) } as Light,
+      { ...(o.shade ? { layer: { follow: {} } } : {}) } as Weather,
+    );
+
+  it('knows the sky by the light that follows the clock, not by the map type alone', () => {
+    expect(place('route', { hours: true })).toBe('open');
+    expect(place('cave', { hours: true })).toBe('open'); // a lake
+    expect(place('cave')).toBe('cave');
+    expect(place('outdoors')).toBe('cave'); // Spear Pillar
+    expect(place('town')).toBe('open'); // a mod's town without hours
+    expect(place('indoors', { hours: true })).toBe('indoors');
+  });
+
+  it('knows woods by the leaves over them', () => {
+    expect(place('cave', { hours: true, shade: true })).toBe('woods');
+    expect(place('cave', { hours: true, escapeRope: true, battle: 'hgss:BATTLE_BG_FOREST' })).toBe('woods');
+    expect(place('cave', { hours: true, battle: 'platinum:BACKGROUND_FOREST' })).toBe('open'); // a lake in the trees
+    expect(place('cave', { escapeRope: true, battle: 'platinum:BACKGROUND_CAVE_1' })).toBe('cave');
   });
 });
 
@@ -88,11 +125,151 @@ describe('light sources', () => {
     expect(glowKind('lambert14_lm3', 'c5_base_a')).toBeNull();
   });
 
+  it('finds window panes by the DS light only they take, whatever they are called', () => {
+    expect(glowKind('light', 't1_h01', 0b0100)).toBe('window');
+    expect(glowKind('c1_b01_4', 'c1_b01_4', 0b0100)).toBe('window');
+    expect(glowKind('light_a', 'pcloof', 0b1000)).toBeNull();
+    expect(glowKind('ko_pole_', 'ko_pole', 0b0001)).toBe('lamp');
+  });
+
   it('leaves out the parts named as lights that are none', () => {
     // The Poké Mart's and the Pokémon Center's roof trims; another texture under the same name stays a light.
     expect(glowKind('light2', 'fsloof')).toBeNull();
     expect(glowKind('light2_lm3', 'fsloof')).toBeNull();
     expect(glowKind('light_a', 'pcloof')).toBeNull();
     expect(glowKind('light_a', 'fsloof')).toBe('lamp');
+  });
+
+  it('takes what a model says a material is before its name', () => {
+    expect(glowKind('fire', 'fire.png', 0, 'lamp')).toBe('lamp');
+    expect(glowKind('lamp03', '', 0b0100, 'window')).toBe('window');
+  });
+});
+
+describe('lamps that light the street', () => {
+  /** An upright rectangle of two triangles, `w` × `h` at (x, y, z), facing `south` (+z) or up. */
+  const mesh = (glow: 'lamp' | 'window', rects: [number, number, number, number, number][], up = false) => {
+    const p: number[] = [];
+    for (const [x, y, z, w, h] of rects) {
+      const c = up ? [[x, y, z + h], [x + w, y, z + h], [x + w, y, z], [x, y, z]] : [[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]];
+      for (const i of [0, 1, 2, 0, 2, 3]) p.push(...c[i]!);
+    }
+    const m = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)));
+    m.userData.glow = glow;
+    return m;
+  };
+  const white = new THREE.Color(1, 1, 1);
+
+  it('takes the faces of one lamp as one light at its head, and lamps apart as two', () => {
+    const [a, b, ...more] = lampsOf(mesh('lamp', [[0, 0, 0, 10, 40], [0, 0, 4, 10, 40], [100, 0, 0, 10, 40]]), white);
+    expect(more).toEqual([]);
+    expect(a!.at.toArray()).toEqual([5, 32, 2]);
+    expect(b!.at.x).toBe(105);
+    expect(a!.facing.length()).toBe(0);
+    expect(a!.color.b).toBeLessThan(a!.color.r);
+  });
+
+  it('a small point of light (a roof beacon) reaches less far', () => {
+    const [small, lamp] = [lampsOf(mesh('lamp', [[0, 60, 0, 4, 4]]), white)[0]!, lampsOf(mesh('lamp', [[0, 0, 0, 10, 40]]), white)[0]!];
+    expect(small.radius).toBeLessThan(lamp.radius / 2);
+    expect(small.color.r).toBeLessThan(lamp.color.r / 2);
+  });
+
+  it('a window shines the way it faces, a skylight on nothing', () => {
+    const [w] = lampsOf(mesh('window', [[0, 20, 50, 16, 12]]), white);
+    expect(w!.facing.toArray()).toEqual([0, 1]);
+    expect(w!.at.z).toBeGreaterThan(50);
+    expect(lampsOf(mesh('window', [[0, 20, 50, 16, 12]], true), white)).toEqual([]);
+  });
+});
+
+describe('shadows in their own shape', () => {
+  const at = new THREE.Vector3(0, 0, 0);
+  const lamp = (x: number) => ({ at: new THREE.Vector3(x, 30, 0), color: new THREE.Color(1, 0.8, 0.5), radius: 96, facing: new THREE.Vector2() });
+
+  it('fall away from the sun, long at dusk and short at noon', () => {
+    for (const hour of [7, 9, 12, 15, 18]) {
+      const sun = sunDirection(hour);
+      const { away } = fallAt(hour);
+      expect(away.x * sun.x + away.y * sun.z, String(hour)).toBeLessThan(0);
+    }
+    expect(shows(fallAt(12)), 'at noon it lies behind the character').toBeLessThan(0.3);
+    expect(shows(fallAt(16))).toBe(1);
+    expect(fallAt(17.8).away.length()).toBeGreaterThan(fallAt(12).away.length() * 2);
+  });
+
+  it('turn away from the nearest lamp at night, and fade between two', () => {
+    const sky = fallAt(23);
+    expect(fallByLamps(at, sky, [], 1)).toBe(sky);
+    expect(fallByLamps(at, sky, [lamp(-20)], 1).away.x).toBeGreaterThan(0.3);
+    expect(fallByLamps(at, sky, [lamp(20)], 1).away.x).toBeLessThan(-0.3);
+    expect(shows(fallByLamps(at, sky, [lamp(20), lamp(-20)], 1)), 'midway the round one stays').toBe(0);
+    expect(shows(fallByLamps(at, sky, [lamp(20)], 1))).toBe(1);
+    expect(fallByLamps(at, sky, [lamp(400)], 1)).toBe(sky);
+    expect(fallByLamps(at, sky, [lamp(-20)], 1).alpha).toBeGreaterThan(sky.alpha);
+  });
+
+  it('measure what each frame stands on', () => {
+    // Two frames of 4×4: feet on row 2 (one empty row under them), and nothing drawn at all.
+    const rgba = new Uint8Array(8 * 4 * 4);
+    rgba[(2 * 8 + 1) * 4 + 3] = 255;
+    expect(footings(rgba, 8, 4, 4)).toEqual([{ empty: 1, reach: 0.5 }, { empty: 0, reach: 0 }]);
+  });
+
+  // The DS camera looks down more steeply than the angled one; big Pokémon have frames of 64.
+  it.each([[50, 32, 4], [50, 64, 9], [30, 32, 4], [30, 64, 0]])('start at the feet, whichever way they fall (camera %i° down, %i px, %i empty rows)', (pitch, size, empty) => {
+    const camera = new THREE.PerspectiveCamera(20, 4 / 3, 10, 2000);
+    const at = new THREE.Vector3(40, 0, -30);
+    const down = (pitch * Math.PI) / 180;
+    camera.position.set(0, Math.sin(down) * 600, Math.cos(down) * 600);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const anchor = at.clone().setZ(at.z + 6);
+    const px = 360 / Math.tan((10 * Math.PI) / 180) / 600;
+    const onScreen = (p: THREE.Vector3) => p.clone().project(camera).y * 360;
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const soles = onScreen(anchor.clone().addScaledVector(up, empty));
+    const caster = { key: '', texture: new THREE.Texture(), at, size, footing: { empty, reach: size / 4 }, feet: feetOnGround(camera, anchor, empty), visible: true, round: new THREE.Object3D() };
+    for (let turn = 0; turn < 8; turn++)
+      for (const long of [0.45, 1.7]) {
+        const away = new THREE.Vector2(Math.sin((turn * Math.PI) / 4), Math.cos((turn * Math.PI) / 4)).multiplyScalar(long);
+        const corners = new THREE.BufferAttribute(new Float32Array(12), 3);
+        lay(corners, caster, away, () => 0);
+        // Nor does either end of the feet leave its shadow.
+        expect(Math.abs(corners.getZ(1) - corners.getZ(0)) / 4).toBeLessThanOrEqual(3.01);
+        const at = (i: number) => new THREE.Vector3().fromBufferAttribute(corners, i);
+        const [foot, head] = [at(0).add(at(1)).divideScalar(2), at(2).add(at(3)).divideScalar(2)];
+        const first = foot.lerp(head, empty / size);
+        // The first filled row lies a pixel or two up in the feet, never under them: no ground shows between.
+        const over = (onScreen(first) - soles) / px;
+        expect(over, `${turn} ${long}`).toBeGreaterThan(0.5);
+        expect(over, `${turn} ${long}`).toBeLessThan(2.5);
+      }
+  });
+
+  it('a window lights nobody behind its wall', () => {
+    const behind = { ...lamp(0), at: new THREE.Vector3(0, 30, 20), facing: new THREE.Vector2(0, 1) };
+    const sky = fallAt(23);
+    expect(fallByLamps(at, sky, [behind], 1)).toBe(sky);
+  });
+});
+
+describe('light by the hour', () => {
+  it('water is bluest and darkest at night, and rain takes the glints', () => {
+    const lum = (c: readonly number[]) => c[0]! + c[1]! + c[2]!;
+    expect(lum(skyAt(23, 0).sky)).toBeLessThan(lum(skyAt(12, 0).sky) / 2);
+    expect(skyAt(17.5, 0).glint[0]).toBeGreaterThan(skyAt(17.5, 0).glint[2]);
+    expect(skyAt(12, 1).glint).toEqual([0, 0, 0]);
+  });
+
+  it('woods end in green by day and blue by night, never pale', () => {
+    const [day, night] = [woodsAt(12).haze, woodsAt(23).haze];
+    expect(Math.max(...day)).toBe(day[1]);
+    expect(Math.max(...night)).toBe(night[2]);
+    for (let h = 0; h < 24; h++) expect(Math.max(...woodsAt(h).haze)).toBeLessThan(0.45);
+  });
+
+  it('draws the same patches on every run', () => {
+    expect(noiseTexture().image.data).toEqual(noiseTexture().image.data);
   });
 });

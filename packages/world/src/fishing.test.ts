@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EncounterTable, InputFrame, Registries } from '@opensinnoh/contracts';
-import { FishingTask, fishingRoll } from './fishing.ts';
+import { FishingTask, fishingRoll, rodOffset } from './fishing.ts';
 import { f, newState, registries, setup } from './testing.ts';
 
 const input = (a = false): InputFrame => ({ held: a ? ['a'] : [], pressed: a ? ['a'] : [], touch: null });
@@ -64,6 +64,30 @@ for (const rod of [0, 1, 2] as const) describe(`fishing rod ${rod}`, () => {
   });
 });
 
+describe('the rod sprite (ov5_021EC1D8 to ov5_021EC374)', () => {
+  const task = () => new FishingTask(2, { species: f('ORIGINAL_FISH'), level: 12 }, () => 0, () => {}, () => {}, () => {});
+  const frames = (t: FishingTask, n: number, a = false) => Array.from({ length: n }, () => (t.step(input(a), false), t.rodFrame()));
+
+  it('casts over 16 frames, holds, tugs at a bite, reels in and is put away', () => {
+    const t = task();
+    expect(t.rodFrame()).toBeNull();
+    const cast = frames(t, 34);
+    expect(cast.slice(0, 18)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15, 15]);
+    while (t.phase !== 'bite') expect(frames(t, 1)).not.toEqual([null]);
+    expect([t.rodFrame(), ...frames(t, 12)]).toEqual([14, 13, 12, 11, 10, 11, 12, 13, 14, 15, 15, 15, 15]);
+    expect(frames(t, 1, true)).toEqual([14]);
+    expect(t.phase).toBe('reel');
+    expect(frames(t, 16)).toEqual([13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0]);
+    // The message closes at once here; the rod goes away with it.
+    frames(t, 4);
+    expect(t.rodFrame()).toBeNull();
+  });
+
+  it('stands to the side the rod reaches past the middle', () => {
+    expect((['up', 'down', 'left', 'right'] as const).map((d) => [rodOffset(d, 7), rodOffset(d, 8)])).toEqual([[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 6]], [[1, 0, 0], [-5, 0, 0]], [[-1, 0, 0], [5, 0, 0]]]);
+  });
+});
+
 describe('fishing rolls', () => {
   it('swaps an inverted level range, as GetWildMonLevel does', () => {
     const t = structuredClone(table);
@@ -120,4 +144,46 @@ it("the lead's ability on a rod: Static's slot, the top level, and the ones scar
   expect(cast(lead('INTIMIDATE', 40)).filter((r) => !r).length).toBeGreaterThan(160);
   expect(cast(lead('INTIMIDATE', 12)).every((r) => r)).toBe(true);
   expect(cast(lead('OVERGROW', 40))).toEqual(cast());
+});
+
+describe("the player's own pictures", () => {
+  /** The fixture with the rod's and the Pokétch's sprites, and water north of the player in ROOM. */
+  const start = () => {
+    const reg = structuredClone(registries) as Registries;
+    const player = reg.sprites.get([...reg.newGame.values()][0]!.playerSprite.female)!;
+    for (const name of ['FISHING', 'POKETCH']) (reg.sprites as Map<string, unknown>).set(f(name), { ...player, id: f(name) });
+    Object.assign([...reg.newGame.values()][0]!, { playerFishingSprite: { male: f('FISHING'), female: f('FISHING') }, playerPoketchSprite: { male: f('POKETCH'), female: f('POKETCH') } });
+    (reg.tileBehaviors as Map<string, unknown>).set(f('ORIGINAL_WATER'), { id: f('ORIGINAL_WATER'), sourceIndex: 201, name: 'WATER_RIVER', flags: [] });
+    reg.chunks.get(reg.matrices.get(reg.zones.get(f('ROOM'))!.matrix)!.chunks[0]!)!.tiles[14 + 15 * 32] = 201;
+    return setup(newState('ROOM', 14, 16, 'up'), { regs: reg });
+  };
+  const hero = (g: ReturnType<typeof start>) => g.world.view().actors[0]!;
+
+  it('has the rod out from the cast until it is put away, and is itself again', () => {
+    const g = start();
+    const before = hero(g).sprite;
+    g.world.fish(0);
+    g.tick();
+    expect(hero(g)).toMatchObject({ sprite: f('FISHING'), pose: 'fishing', animTick: 0 });
+    for (let i = 0; i < 20; i++) g.tick();
+    expect(hero(g)).toMatchObject({ sprite: f('FISHING'), animTick: 15 });
+    g.scripts.notice = () => {};
+    for (let i = 0; i < 400 && !g.world.idle(); i++) g.tick();
+    expect(hero(g).sprite).toBe(before);
+    expect(hero(g).pose).toBeUndefined();
+  });
+
+  it('looks at the Pokétch from a touch on it until the next step', () => {
+    const g = start();
+    const before = hero(g).sprite;
+    g.world.touchPoketch(true);
+    g.tick();
+    expect(hero(g)).toMatchObject({ sprite: f('POKETCH'), pose: 'poketch' });
+    g.world.touchPoketch(false);
+    for (let i = 0; i < 30; i++) g.tick();
+    expect(hero(g)).toMatchObject({ sprite: f('POKETCH'), pose: 'poketch' });
+    g.tick(['down']);
+    expect(hero(g).sprite).toBe(before);
+    expect(hero(g).pose).toBeUndefined();
+  });
 });

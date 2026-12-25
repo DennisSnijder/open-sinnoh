@@ -111,7 +111,7 @@ export function bagScreen(ctx: MenuContext, mode: BagMode): Screen {
     // MakeItemActionsMenu: a berry while facing empty soil reads PLANT (BerryPatch_IsEmpty) and plants it on the field.
     // MakeItemActionsMenu: a berry's CHECK TAG comes first.
     if (rec.pocket === 'berries' && hasBerryTag(ctx, id)) out.push({ label: t.t('bagCheckTag'), run: checkTag });
-    const plant = rec.pocket === 'berries' && facingSoil(ctx.registries, ctx.state)?.patch.stage === 'none';
+    const plant = rec.pocket === 'berries' && !rec.useLabel && facingSoil(ctx.registries, ctx.state)?.patch.stage === 'none';
     if (plant) out.push({ label: t.t('bagPlant'), run: () => ((menu = null), ctx.host.useFieldItem(id), { close: { app: 'start-menu' } }) });
     // MakeItemActionsMenu: the Poffin Case reads OPEN (ITEM_ACTION_OPEN).
     else if (fieldUseOf(ctx.registries, id) === 'poffin-case') out.push({ label: t.t('bagOpen'), run: () => use(id) });

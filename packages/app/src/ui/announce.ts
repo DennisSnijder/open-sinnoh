@@ -5,6 +5,7 @@
  * typing, never letter by letter. The DOM menu apps need none of this: their cursor is the browser's focus.
  */
 import type { Game } from '@opensinnoh/game';
+import { withoutColumns } from '@opensinnoh/text';
 import { el } from './core.ts';
 
 /** A page that is not waiting for a key (it closes by itself) counts as finished after this long unchanged. */
@@ -90,8 +91,8 @@ export function announceFrame(a: Announcer, game: Game, battleCursor: string | n
     return;
   }
   const view = game.scripts.view();
-  a.message(view.message?.text ?? null, view.message?.waitingForInput ?? false, now);
+  a.message(view.message ? withoutColumns(view.message.text) : null, view.message?.waitingForInput ?? false, now);
   if (view.yesNo) a.choice('yesno', view.yesNo.cursor === 0 ? view.yesNo.yes : view.yesNo.no);
-  else if (view.menu) a.choice('menu', `${view.menu.entries[view.menu.cursor]}, ${view.menu.cursor + 1} of ${view.menu.entries.length}`);
+  else if (view.menu) a.choice('menu', `${withoutColumns(view.menu.entries[view.menu.cursor]!)}, ${view.menu.cursor + 1} of ${view.menu.entries.length}`);
   else a.choice('', null);
 }

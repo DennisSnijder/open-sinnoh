@@ -315,8 +315,8 @@ export class FakeField implements FieldHost {
     this.warpLeft = this.fadeTicks;
   }
   warpDone = () => this.warpLeft === 0;
-  fade(kind: 'in' | 'out', frames: number, color: 'black' | 'white'): void {
-    this.calls.push(`fade ${kind} ${frames} ${color}`);
+  fade(kind: 'in' | 'out', frames: number, color: 'black' | 'white', shape?: string): void {
+    this.calls.push(`fade ${kind} ${frames} ${color}${shape ? ` ${shape}` : ''}`);
     this.fadeLeft = this.fadeTicks;
   }
   fadeDone = () => this.fadeLeft === 0;
@@ -393,6 +393,9 @@ export class FakeAudio implements AudioHost {
   fadeOutBgm(volume: number, ticks: number) {
     this.played.push(`fade out ${volume} ${ticks}`);
     this.left.fade = ticks;
+  }
+  fadeOutForMap(zone: Id) {
+    this.played.push(`fade out for ${zone}`);
   }
   fadeInBgm(ticks: number) {
     this.played.push(`fade in ${ticks}`);

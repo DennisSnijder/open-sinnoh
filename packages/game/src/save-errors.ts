@@ -4,6 +4,13 @@ export class SaveError extends Error {}
 export class NotASaveError extends SaveError {}
 /** A save written by a newer version of the game than this one. The message is for the player. */
 export class NewerSaveError extends SaveError {}
+/** A Pokémon the save keeps that is of a mod: its name (nickname, else species) and where it is. */
+export interface UsedPokemon {
+  /** Null: an egg, or a Pokémon only the mod could name. */
+  name: string | null;
+  in: 'party' | 'daycare' | { box: number; name: string };
+}
+
 /**
  * A well-formed save this pack set cannot take (`validateSave`'s pack-set rule): another base pack or version, a mod
  * at another major version, or a mod the save still uses turned off.
@@ -17,6 +24,10 @@ export class PackMismatchError extends SaveError {
     readonly extra: readonly string[] = [],
     /** Where the save still uses a mod that is off (`state.player.zone (x:ZONE)`), the first few. */
     readonly uses: readonly string[] = [],
+    /** The Pokémon among them, the first few. */
+    readonly pokemon: readonly UsedPokemon[] = [],
+    /** The names of `needed` and `extra` by id, those the save or the packs know. */
+    readonly names: Readonly<Record<string, string>> = {},
   ) {
     super(message);
   }

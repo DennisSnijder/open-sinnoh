@@ -94,6 +94,14 @@ describe('the Poké Radar chain (pokeradar.c)', () => {
     const species = make();
     species.radar.drew('t:B' as Id, 9);
     expect(species.radar.chain()).toBeNull();
+    // Over as the field's music returns, before the patches shake; one kept goes on.
+    const kept = make();
+    kept.radar.battleOver('caught');
+    expect(kept.radar.isActive()).toBe(true);
+    expect(kept.radar.afterBattle('caught')).toBe(true);
+    const lost = make();
+    lost.radar.battleOver('lost');
+    expect(lost.radar.isActive()).toBe(false);
     const fled = make();
     expect(fled.radar.afterBattle('fled')).toBe(false);
     expect(fled.radar.isActive()).toBe(false);

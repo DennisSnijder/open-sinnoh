@@ -23,7 +23,8 @@ import { reversedWave, type Wave } from './wave.ts';
  * commands, tempo at 240 per tick), the 16 hardware channels with their envelopes, LFO, sweep and
  * portamento, channel allocation by priority, and the NNS handle layer the game drives (volume fades,
  * pause, stop). One `frame()` is one sound frame (≈ 5.21 ms). `render()` mixes PCM/PSG/noise at the
- * output rate with the DS's sample-and-hold (no interpolation) and runs frames in between. Without a
+ * output rate with the DS's sample-and-hold (no interpolation) and runs frames in between; a channel changes only in a
+ * frame, so each is mixed in one go over the samples up to the next. Without a
  * sample rate (`silent`) the channels only advance by frame: the importer measures sequence lengths so.
  */
 
@@ -217,7 +218,10 @@ export class SoundEngine {
   private frameClock = 0;
   /** Sequencer passes owed (fractional `speed`). */
   private sequencerCredit = 0;
-  /** Output gain applied after the DS mix (the app's volume option). */
+  /** The mix of one run of samples between two frames. */
+  private readonly mixLeft: Float64Array;
+  private readonly mixRight: Float64Array;
+  /** Output gain applied after the DS mix. At 0 nothing is mixed: everything only moves on, so the sound comes back where it would be. */
   gain = 1;
   /**
    * The game's speed (fast-forward, ≥ 1): the sequencer and the handles' fades (both counted in ticks) run
@@ -230,7 +234,11 @@ export class SoundEngine {
   constructor(
     private readonly source: EngineData,
     readonly sampleRate: number | null,
-  ) {}
+  ) {
+    const frameSamples = Math.ceil(SOUND_FRAME_SECONDS * (sampleRate ?? 0));
+    this.mixLeft = new Float64Array(frameSamples);
+    this.mixRight = new Float64Array(frameSamples);
+  }
 
   // ------------------------------------------------------------------ handles (NNS)
 
@@ -779,43 +787,88 @@ export class SoundEngine {
   render(left: Float32Array, right: Float32Array): void {
     const rate = this.sampleRate;
     if (rate === null) throw new Error('render: this engine has no sample rate');
+    const { mixLeft, mixRight, gain } = this;
     const frameSamples = SOUND_FRAME_SECONDS * rate;
-    for (let i = 0; i < left.length; i++) {
+    for (let at = 0; at < left.length; ) {
       if (this.frameClock <= 0) {
         this.frame();
         this.frameClock += frameSamples;
       }
-      this.frameClock--;
-      let l = 0;
-      let r = 0;
-      for (const ch of this.channels) {
-        if (!ch.active || ch.amplitude === 0) continue;
-        const step = ch.rate / rate;
-        let s: number;
-        if (ch.type === 'pcm') {
-          s = ch.wave!.samples[ch.pos | 0]! / 32768;
-          this.advance(ch, step);
-        } else if (ch.type === 'psg') {
-          s = (ch.pos | 0) % 8 <= ch.duty ? 1 : -1;
-          ch.pos = (ch.pos + step) % 8;
-        } else {
-          s = ch.noiseOut;
-          ch.pos += step;
-          while (ch.pos >= 1) {
-            ch.pos--;
-            const carry = ch.lfsr & 1;
-            ch.lfsr >>= 1;
-            if (carry) {
-              ch.lfsr ^= 0x6000;
-              ch.noiseOut = -1;
-            } else ch.noiseOut = 1;
-          }
+      const n = Math.min(left.length - at, Math.ceil(this.frameClock));
+      this.frameClock -= n;
+      const sounding = this.channels.filter((ch) => ch.active && ch.amplitude !== 0);
+      if (gain === 0) for (const ch of sounding) this.pass(ch, (ch.rate / rate) * n);
+      if (gain === 0 || sounding.length === 0) {
+        left.fill(0, at, at + n);
+        right.fill(0, at, at + n);
+      } else {
+        mixLeft.fill(0, 0, n);
+        mixRight.fill(0, 0, n);
+        for (const ch of sounding) this.mix(ch, ch.rate / rate, n);
+        for (let i = 0; i < n; i++) {
+          left[at + i] = Math.max(-1, Math.min(1, mixLeft[i]!)) * gain;
+          right[at + i] = Math.max(-1, Math.min(1, mixRight[i]!)) * gain;
         }
-        l += s * ch.left;
-        r += s * ch.right;
       }
-      left[i] = Math.max(-1, Math.min(1, l)) * this.gain;
-      right[i] = Math.max(-1, Math.min(1, r)) * this.gain;
+      at += n;
+    }
+  }
+
+  /** Adds `n` samples of a channel to the mix, `step` source steps apart. */
+  private mix(ch: Channel, step: number, n: number): void {
+    const { mixLeft, mixRight } = this;
+    const { left, right } = ch;
+    if (ch.type === 'pcm') {
+      const { samples, length } = ch.wave!;
+      let pos = ch.pos;
+      for (let i = 0; i < n; i++) {
+        const s = samples[pos | 0]! / 32768;
+        pos += step;
+        if (pos >= length) {
+          ch.pos = pos;
+          this.advance(ch, 0);
+          // The step that ends a wave without a loop is silent.
+          if (!ch.active) return;
+          pos = ch.pos;
+        }
+        mixLeft[i]! += s * left;
+        mixRight[i]! += s * right;
+      }
+      ch.pos = pos;
+    } else if (ch.type === 'psg') {
+      let pos = ch.pos;
+      for (let i = 0; i < n; i++) {
+        const s = (pos | 0) <= ch.duty ? 1 : -1;
+        pos = (pos + step) % 8;
+        mixLeft[i]! += s * left;
+        mixRight[i]! += s * right;
+      }
+      ch.pos = pos;
+    } else
+      for (let i = 0; i < n; i++) {
+        const s = ch.noiseOut;
+        this.pass(ch, step);
+        mixLeft[i]! += s * left;
+        mixRight[i]! += s * right;
+      }
+  }
+
+  /** Moves a channel on by `steps` source steps without mixing it. */
+  private pass(ch: Channel, steps: number): void {
+    if (ch.type === 'pcm') {
+      this.advance(ch, steps);
+      return;
+    }
+    ch.pos += steps;
+    if (ch.type === 'psg') {
+      ch.pos %= 8;
+      return;
+    }
+    for (; ch.pos >= 1; ch.pos--) {
+      const carry = ch.lfsr & 1;
+      ch.lfsr >>= 1;
+      if (carry) ch.lfsr ^= 0x6000;
+      ch.noiseOut = carry ? -1 : 1;
     }
   }
 }

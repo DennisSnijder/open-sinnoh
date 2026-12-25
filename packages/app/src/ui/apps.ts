@@ -37,6 +37,7 @@ import { arcadeApp, frontierRecords, castleApp, factoryApp, hallBoard } from './
 import { credits, hallOfFame } from './hall-of-fame.ts';
 import { icon, type IconName } from './icons.ts';
 import { says } from './letters.ts';
+import { longList, still, type LongRow } from './long-list.ts';
 import { party } from './party.ts';
 import { modernBag } from './modern-bag.ts';
 import { modernBerryTag } from './modern-berry-tag.ts';
@@ -48,6 +49,7 @@ import { footButton, frameOf, screen } from './modern.ts';
 import { summary } from './summary.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { bgPicture, playing, sprite } from './sprites.ts';
+import { endless } from './transition.ts';
 import type { Palette } from './pixel-font.ts';
 import type { OptionsScreen } from './options-screen.ts';
 import { S } from '../strings/index.ts';
@@ -313,7 +315,7 @@ export function startIcon(d: DrawContext, icons: string, option: number, cursor:
       return k;
     });
     keyframes.push({ ...keyframes[0]!, offset: 1 });
-    node.animate(keyframes, { duration: total * TICK_MS, iterations: Infinity });
+    endless(node, keyframes, total * TICK_MS);
   }
   return node;
 }
@@ -387,24 +389,31 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
   const root = board(`mart mart-${v.mode} mart-board${listing ? ' mart-screen' : ''}`);
   const message = v.message ? place(messageBox(d, v.message), 'message') : null;
   if (!listing) {
-    if (v.mode === 'menu') root.append(place(framed(d, 'mart-menu', ...v.menu.map((m, i) => stop(d, `menu:${i}`, [d.text(m)], 'menu-entry', i === v.menuCursor))), v.seals || v.goods ? 'menuSeal' : 'menu'));
+    // The clerk's text prints before the menu is there (Shop_ReinitContextMenu).
+    if (v.menu.length) root.append(place(framed(d, 'mart-menu', ...v.menu.map((m, i) => stop(d, `menu:${i}`, [d.text(m)], 'menu-entry', i === v.menuCursor))), v.seals || v.goods ? 'menuSeal' : 'menu'));
     if (message) root.append(message);
     return root;
   }
   // A pack without the shop's art (the fixture): a CSS stand-in.
   const bp = v.currency === 'bp';
-  const panel = bgPicture(d, bp ? 'shop/panel_frontier' : v.seals || v.goods ? 'shop/panel_seal' : 'shop/panel', 0, 0, 'mart-panel') ?? at(el('span', 'mart-css-panel'), 0, 0, 256, 192);
-  const money = bp
-    ? place(framed(d, 'money-window money-window-bp', el('span', 'money-value', d.text(v.money.value))), 'moneyBp')
-    : place(framed(d, 'money-window', d.text(v.money.label), el('span', 'money-value', d.text(v.money.value))), 'money');
+  const panel = bp ? 'shop/panel_frontier' : v.seals || v.goods ? 'shop/panel_seal' : 'shop/panel';
+  const shop = still(JSON.stringify([panel, v.money, bp]), () => [
+    bgPicture(d, panel, 0, 0, 'mart-panel') ?? at(el('span', 'mart-css-panel'), 0, 0, 256, 192),
+    bp
+      ? place(framed(d, 'money-window money-window-bp', el('span', 'money-value', d.text(v.money.value))), 'moneyBp')
+      : place(framed(d, 'money-window', d.text(v.money.label), el('span', 'money-value', d.text(v.money.value))), 'money'),
+  ]);
   const list = el('div', 'item-list mart-list');
   list.dataset.scrolls = '';
-  v.rows.forEach((r, i) => {
+  const itemRow = (r: MartView['rows'][number], i: number): HTMLElement => {
     const row = stop(d, `row:${i}`, [...(r.numbered ? numberedName(d, r.numbered, MART_NUMBER.x, v.mode === 'sell' ? MART_NUMBER.sell : MART_NUMBER.buy) : [el('span', 'item-name', d.text(r.label))]), el('span', 'price', d.text(r.right))], 'item-row', v.cursor === i);
     row.dataset.item = r.item;
-    list.append(row);
-  });
-  list.append(stop(d, 'cancel', [d.text(v.cancel)], 'item-row cancel', v.cursor === v.rows.length));
+    return row;
+  };
+  longList(list, [
+    ...v.rows.map((r, i): LongRow => ({ key: JSON.stringify([r, v.mode, v.cursor === i]), make: () => itemRow(r, i) })),
+    { key: JSON.stringify([v.cancel, v.cursor === v.rows.length]), make: () => stop(d, 'cancel', [d.text(v.cancel)], 'item-row cancel', v.cursor === v.rows.length) },
+  ]);
   const listWindow = place(el('div', 'mart-list-window'), 'list');
   if (v.pockets.length) {
     // The pocket bar (one pocket at a time, as the bag): arrows step to the neighbouring pocket.
@@ -418,10 +427,10 @@ function mart(wide: DrawContext, v: MartView): HTMLElement {
       b.addEventListener('click', () => d.tap(id));
       return b;
     };
-    listWindow.append(el('div', 'pocket-bar mart-pockets', arrow('prev'), el('div', 'pocket-name', d.text(v.pockets[v.pocket]!)), arrow('next')));
+    listWindow.append(still(JSON.stringify([v.pockets, v.pocket]), () => [el('div', 'pocket-bar mart-pockets', arrow('prev'), el('div', 'pocket-name', d.text(v.pockets[v.pocket]!)), arrow('next'))]));
   }
   listWindow.append(list);
-  root.append(panel, money, listWindow);
+  root.append(shop, listWindow);
   // The DS draws the message box over the description and the icon.
   if (message) root.append(message);
   else if (v.item && (v.seals || v.goods)) root.append(place(el('div', 'item-panel-text mart-description', d.flow(v.item.description, true, 'light')), 'descriptionSeal'));

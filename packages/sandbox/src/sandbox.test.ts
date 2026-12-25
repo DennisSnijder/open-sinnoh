@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { callTimer } from './worker-engine.ts';
 import { loadSandboxEngine, SandboxError, type Json, type SandboxEngine, type SandboxErrorKind } from './index.ts';
 
 let engine: SandboxEngine;
@@ -255,6 +256,26 @@ describe('sandbox', () => {
     expectFailure(() => s.call('big'), 'result', 'big', /2002 characters, over the limit of 1000/);
     expect(s.call('fits')).toHaveLength(998);
     s.dispose();
+  });
+
+  it('rejects results nested over 64 deep, and takes 64', () => {
+    const s = sandbox(`export function nest(n) { let v = 1; for (let i = 0; i < n; i++) v = i % 2 ? [v] : { v }; return v; }`);
+    expect(JSON.stringify(s.call('nest', 64))).toContain('{"v":1}');
+    expectFailure(() => s.call('nest', 65), 'result', 'nest', /nested more than 64 deep/);
+    expectFailure(() => s.call('nest', 2000), 'result', 'nest', /nested more than 64 deep/);
+    s.dispose();
+  });
+
+  it("counts a call's time without the gaps in which the page stood still", () => {
+    let now = 1000;
+    const spent = callTimer(() => now);
+    for (let i = 0; i < 100; i++) {
+      now += 1;
+      spent();
+    }
+    expect(spent()).toBe(100);
+    now += 3_600_000; // the computer slept
+    expect(spent()).toBe(120);
   });
 
   it('reports thrown errors and keeps working after any of them', () => {

@@ -59,6 +59,8 @@ export interface TitleDeps {
    */
   sound?: SoundSystem;
   tickSound(): void;
+  /** A tick or a frame of the title threw: it stops there (the crash screen). */
+  onError(e: Error): void;
   log: StubLog;
   /** The message box frame option. */
   frame(): number;
@@ -415,8 +417,13 @@ export async function showTitle(deps: TitleDeps): Promise<void> {
     const step = stepClock(acc, last === null ? 0 : now - last);
     last = now;
     acc = step.accumulator;
-    for (let i = 0; i < step.ticks && phase !== 'done'; i++) tick();
-    draw();
+    try {
+      for (let i = 0; i < step.ticks && phase !== 'done'; i++) tick();
+      draw();
+    } catch (e) {
+      deps.onError(e as Error);
+      return;
+    }
     frameMs.push(performance.now() - t0);
     if (frameMs.length > 2048) frameMs.shift();
     if (phase !== 'done') requestAnimationFrame(loop);

@@ -140,7 +140,7 @@ const ui2dEmitter = obj({
 const ui2dAnimation = obj({
   mode: lit('forward', 'loop', 'pingpong', 'pingpong-loop'),
   loopStart: int(0),
-  frames: arr(obj({ cell: int(0), ticks: int(0), dx: opt(num), dy: opt(num), scaleX: opt(num), scaleY: opt(num), rotation: opt(num) })),
+  frames: arr(obj({ cell: int(0), ticks: int(0), dx: opt(num), dy: opt(num), scaleX: opt(num), scaleY: opt(num), rotation: opt(num), flash: opt(lit(true)) })),
 });
 const pokemonFace = obj({ y: int(0), yOffset: int(), opaque: opt(str()) });
 const pokemonSpriteForm = obj({
@@ -325,10 +325,12 @@ const chunk = obj(
 );
 
 const DIRS = ['up', 'down', 'left', 'right'];
+const spriteGround = obj({ shadow: bool, reflection: bool, tracks: lit('none', 'footprints', 'bike') });
 const sprite = obj(
   {
     id,
     sourceIndex,
+    ground: opt(spriteGround),
     atlas: ref('assets'),
     frameSize: int(1),
     frameCount: int(1),
@@ -347,7 +349,7 @@ const sprite = obj(
 
 /** Model object (signposts, mailboxes): a Model id, or null while not converted; a mod's 3D character turns and plays clips. */
 const modelSprite = obj(
-  { id, sourceIndex, model: nullable(ref('models')), turns: opt(lit(true)), clips: opt(obj({ stand: opt(str()), walk: opt(str()) })) },
+  { id, sourceIndex, ground: opt(spriteGround), model: nullable(ref('models')), turns: opt(lit(true)), clips: opt(obj({ stand: opt(str()), walk: opt(str()) })) },
   (v) => (v.clips !== undefined && v.model === null ? 'clips need a model' : undefined),
 );
 
@@ -418,10 +420,11 @@ const weather = obj(
       }),
     ),
     fog: opt(obj({ slope: int(0, 10), offset: int(0, 0x7fff), color: rgb, alpha: int(0, 31), densities: arr(int(0, 127)) }, (v) => ((v.densities as unknown[]).length === 32 ? undefined : `fog.densities has ${(v.densities as unknown[]).length} entries, expected 32`))),
+    fair: opt(bool),
     light: opt(ref('lights')),
     darkness: opt(obj({ radius: num })),
     yearly: opt(arr(ref('weathers'))),
-    layer: opt(obj({ image: ref('assets'), scroll: tuple(int(), int()), alpha: num, under: opt(bool), follow: opt(obj({ y: num, sway: arr(int()), swayTicks: int(1) })) }, (v) => ((v.alpha as number) > 0 && (v.alpha as number) <= 1 ? undefined : `layer.alpha ${String(v.alpha)} is not in (0, 1]`))),
+    layer: opt(obj({ image: ref('assets'), scroll: tuple(num, num), alpha: num, under: opt(bool), follow: opt(obj({ y: num, sway: arr(int()), swayTicks: int(1) })) }, (v) => ((v.alpha as number) > 0 && (v.alpha as number) <= 1 ? undefined : `layer.alpha ${String(v.alpha)} is not in (0, 1]`))),
     fade: opt(
       obj({
         particles: opt(obj({ in: arr(num), out: arr(num) })),
@@ -607,6 +610,9 @@ const item = obj({
   canRegister: bool,
   battlePocket: int(0, 31),
   fieldUse: int(0, 255),
+  // 0.94.0: a mod's item runs a script of its own (packs.ts `checkRecords`: with fieldUse 0, and useConsumes only with it).
+  useLabel: opt(label),
+  useConsumes: opt(lit(true)),
   battleUse: int(0, 255),
   partyUse: opt(
     obj({
@@ -1036,7 +1042,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   vars: obj({ id, sourceIndex, initial: int(0, 0xffff), scope: lit('saved', 'map', 'temp') }),
   species,
   moves: move,
-  abilities: obj({ id, sourceIndex, name: str(), description: ref('texts') }),
+  abilities: obj({ id, sourceIndex, name: str(), description: ref('texts'), like: opt(ref('abilities')) }),
   types: obj({ id, sourceIndex, name: str(), matchups: arr(obj({ type: ref('types'), multiplier: lit(0, 5, 20), foresight: bool })) }),
   natures: obj({ id, sourceIndex, name: str(), up: nullable(lit(...STATS)), down: nullable(lit(...STATS)) }),
   growthRates: obj({ id, sourceIndex, exp: arr(int(0)) }, (v) => {
@@ -1089,6 +1095,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     playerHealSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerSaveSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerVsSeekerSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
+    playerFishingSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
+    playerPoketchSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerCycleSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     playerSurfSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     platformLiftProps: opt(obj({ ironIsland: ref('props'), pokemonLeague: ref('props') })),
@@ -1317,7 +1325,7 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
   ),
   pokemonSprites: obj({ id, sourceIndex, forms: arr(pokemonSpriteForm), front: pokemonSpriteAnim, back: pokemonSpriteAnim, yOffset: int(), shadow: obj({ x: int(), size: int(0, 3) }) }),
   trainerSprites: obj({ id, sourceIndex, front: ref('ui2d'), back: opt(ref('ui2d')) }),
-  battleBackgrounds: obj({ id, sourceIndex, day: ref('assets'), twilight: ref('assets'), night: ref('assets') }),
+  battleBackgrounds: obj({ id, sourceIndex, terrain: opt(ref('battleTerrains')), day: ref('assets'), twilight: ref('assets'), night: ref('assets') }),
   battleTerrains: obj({ id, sourceIndex, player: battlePlatform, enemy: battlePlatform }),
   sequences: obj({
     id,
@@ -1422,6 +1430,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     { id, title: str(), badges: arr(obj({ badge: str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/), name: str() })), art: opt(ref('ui2d')) },
     (v) => ((v.badges as unknown[]).length === 8 ? undefined : 'badges needs the eight of the page'),
   ),
+  // 0.95.0: a mod's script at a moment of the field.
+  moments: obj({ id, on: lit('step', 'caught', 'battle-end'), label, when: opt(obj({ var: ref('vars'), equals: int(0, 0xffff) })) }),
   aiScripts: obj(
     {
       id,
