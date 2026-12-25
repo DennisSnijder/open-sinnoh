@@ -4,10 +4,40 @@
  * its menus (NEUES SPIEL, WEITER, SICHERN, RAHMEN). Labels keep German capitalisation (options-screen.ts shows them as
  * written).
  */
+import type { ModProblem } from '@opensinnoh/game';
 import type { Strings } from './en.ts';
 
 /** Ein Add-on nach seiner Id, wie ein Satz es nennt (das Paket aus dem HeartGold-ROM des Spielers). */
 const addonName = (id: string) => (id === 'hgss' ? 'das HeartGold-Asset-Paket' : `das Add-on ${id}`);
+
+/** Was an den Dateien einer Mod nicht stimmt (packages/game mod-files.ts). */
+function modProblem(p: ModProblem): string {
+  const field = { name: 'Name', author: 'Autor', description: 'Beschreibung' };
+  switch (p.kind) {
+    case 'text':
+      return p.length ? `${p.path}: Das Feld „${field[p.field]}“ ist ${p.length} Zeichen lang, höchstens ${p.max} sind erlaubt.` : `${p.path}: Das Feld „${field[p.field]}“ ist leer.`;
+    case 'characters':
+      return `${p.path}: Das Feld „${field[p.field]}“ enthält einen Zeilenumbruch oder ein anderes Zeichen, das kein einfacher Text ist.`;
+    case 'apps':
+      return `${p.path}: ${p.count} Pokétch-Apps, höchstens ${p.max} sind für eine Mod erlaubt.`;
+    case 'nesting':
+      return `${p.path}: Listen und Objekte sind mehr als ${p.max} Ebenen tief verschachtelt.`;
+    case 'missing':
+      return `${p.path}: Sie nennt ${p.file}, und diese Datei fehlt in der Mod.`;
+    case 'outside':
+      return `${p.path}: Sie nennt ${p.file}, und das ist keine Datei der Mod.`;
+    case 'model':
+      return `${p.path}: Das Modell ist keine glTF-2.0-Datei (.gltf mit ihrem JSON, nicht .glb).`;
+    case 'short':
+      return `${p.path}: Die Datei ist abgeschnitten, ${p.of} liest mehr, als sie enthält.`;
+    case 'picture':
+      return `${p.path}: Das Bild ist keine PNG- oder JPEG-Datei.`;
+    case 'pictureSize':
+      return `${p.path}: Das Bild ist ${p.width}×${p.height} Pixel groß, höchstens ${p.max}×${p.max} sind erlaubt.`;
+    case 'pictureBroken':
+      return `${p.path}: Das Bild ist beschädigt und lässt sich nicht lesen.`;
+  }
+}
 
 export const DE: Strings = {
   decimal: ',',
@@ -503,12 +533,12 @@ export const DE: Strings = {
     modConfirmOff: 'Diese Mod ausschalten? Das Spiel startet beim letzten Spielstand neu, ohne das, was die Mod darin gespeichert hat (ihre Schalter und Variablen): Fortschritt seitdem geht verloren. Braucht der Spielstand die Mod noch, bleibt sie an.',
     installMod: 'Mod installieren',
     chooseZip: '.ZIP WÄHLEN',
-    installModText: 'Fügt eine Mod aus ihrer .zip-Datei hinzu.\nMods sind nur Daten: Es läuft kein Code.',
+    installModText: 'Fügt eine Mod aus ihrer .zip-Datei hinzu. Sie\nkommt nicht an deine Dateien oder ins Internet.',
     installFolder: 'Mod-Ordner installieren',
     chooseFolder: 'ORDNER WÄHLEN',
     installFolderText: 'Fügt eine Mod aus ihrem Ordner hinzu,\ndem mit der pack.json darin.',
     modLine: (version, author, source, description) =>
-      `${version}${author ? ` von ${author}` : ''}, ${{ bundled: 'gehört zu OpenSinnoh', installed: 'installiert', dev: 'vom Dev-Server' }[source]}.${description ? ` ${description}` : ''}`,
+      `${{ bundled: 'Gehört zu OpenSinnoh', installed: 'Von dir installiert', dev: 'Vom Dev-Server' }[source]}. Version ${version}${author ? ` von ${author}` : ''}.${description ? ` ${description}` : ''}`,
     turnOn: 'EINSCHALTEN',
     turnOff: 'AUSSCHALTEN',
     removeModConfirm: (name, on) => `${name} aus diesem Browser entfernen?${on ? ' Sie wird vorher ausgeschaltet: Das Spiel startet beim letzten Spielstand ohne sie neu, Fortschritt seitdem geht verloren.' : ''}`,
@@ -558,6 +588,11 @@ export const DE: Strings = {
     gameFile: (name, ref) => `${name} nennt eine Datei des Spiels, die das Spiel nicht verwendet: ${ref}.`,
     badData: (name, detail) => `Die Daten von ${name} passen nicht zu diesem Spiel: ${detail}.`,
     missingFile: (name, path) => `${name} nennt eine Datei, die sie nicht enthält: ${path}.`,
+  },
+
+  modFiles: {
+    problem: modProblem,
+    damaged: (path) => `${path}: Die Datei ist in der .zip beschädigt. Lade die Mod noch einmal herunter.`,
   },
 
   modern: {

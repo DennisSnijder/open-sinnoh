@@ -7,7 +7,9 @@
  *
  * A failed call of the app is the Pokétch's to keep (`PoketchState.appsOff`, saved): it fails the same on every run. A
  * call the browser stopped at its time limit (`SandboxError` kind `timeout`) depends on the machine instead: the app is
- * off here, for this session only, and kept out of the game state (docs/decisions.md, Mods).
+ * off here, for this session only, and kept out of the game state (docs/decisions.md, Mods). So is an app that is slow
+ * all the time (`AppTime`): that is measured only with a clock (`GameOptions.modClock`: normal play in the browser), so
+ * headless runs and replays never depend on how fast the machine is.
  */
 import type { Id } from '@opensinnoh/core';
 import type { PoketchAppRecord, PoketchModCode, PoketchModHost } from '@opensinnoh/contracts';
@@ -23,12 +25,44 @@ interface LoadedApp {
   source: string;
   engine: SandboxEngine;
   sandbox: Sandbox | null;
+  time: AppTime;
+}
+
+/**
+ * An app may take a quarter of the game's time: `ms` of a window of `ticks` (one second of game). It is off after
+ * `windows` slow windows in a row, and a tick counts for `tickMs` at most, so a third of the ticks must be slow: a busy
+ * phone that hitches, or a tab that wakes up, makes a few ticks very slow or a second bad, and neither says anything
+ * about the app. For scale: demo-mod's Tally takes about 0.2 ms a tick on a laptop, and 0.8 ms when it draws.
+ */
+export const APP_TIME = { ticks: 30, ms: 250, tickMs: 25, windows: 5 } as const;
+
+/** The time one app takes, tick by tick. */
+class AppTime {
+  private ticks = 0;
+  private ms = 0;
+  private slowWindows = 0;
+  private tickMs = 0;
+
+  add(ms: number): void {
+    this.tickMs += ms;
+  }
+
+  /** A tick of the app begins: the last one is counted. Gives the app's ms per tick once it was too slow for too long. */
+  tick(): number | null {
+    this.ms += Math.min(this.tickMs, APP_TIME.tickMs);
+    this.tickMs = 0;
+    if (++this.ticks < APP_TIME.ticks) return null;
+    const { ms } = this;
+    this.slowWindows = ms > APP_TIME.ms ? this.slowWindows + 1 : 0;
+    this.ticks = this.ms = 0;
+    return this.slowWindows >= APP_TIME.windows ? ms / APP_TIME.ticks : null;
+  }
 }
 
 export class ModApps implements PoketchModHost {
   private loaded: Map<Id, LoadedApp> | null = null;
   private loading: Promise<void> | null = null;
-  /** Apps off for this session, with why: their module did not load, or the browser stopped a call. */
+  /** Apps off for this session, with why: their module did not load, the browser stopped a call, or they were too slow. */
   private readonly off = new Map<Id, string>();
 
   constructor(
@@ -37,6 +71,8 @@ export class ModApps implements PoketchModHost {
     private readonly loadEngine: SandboxLoader | undefined,
     /** `saved`: off in the save (`PoketchState.appsOff`); else off for this session only. */
     private readonly notify: (app: PoketchAppRecord, error: Error, saved: boolean) => void,
+    /** Milliseconds, to measure the apps' time with; without it no app is ever too slow. */
+    private readonly now?: () => number,
   ) {}
 
   /** Loads every app's module into a sandbox of its own; resolves at once when there are none. */
@@ -52,7 +88,7 @@ export class ModApps implements PoketchModHost {
         this.apps.map(async (record) => {
           const [source, engine] = await Promise.all([read(record.code), loadEngine().catch((e: unknown) => e as Error)]);
           if (engine instanceof Error) return this.turnOff(record.id, engine);
-          loaded.set(record.id, { record, source, engine, sandbox: null });
+          loaded.set(record.id, { record, source, engine, sandbox: null, time: new AppTime() });
         }),
       );
       this.loaded = loaded;
@@ -65,15 +101,26 @@ export class ModApps implements PoketchModHost {
   code(app: Id): PoketchModCode | null {
     if (this.off.has(app)) return null;
     if (!this.loaded) throw new Error(`the mod Pokétch app ${app} runs before its code is loaded (Game.loadModCode)`);
-    const sandbox = this.loaded.get(app)?.sandbox;
-    if (!sandbox) throw new Error(`no code for the mod Pokétch app ${app}`);
+    const { sandbox, time } = this.loaded.get(app) ?? {};
+    if (!sandbox || !time) throw new Error(`no code for the mod Pokétch app ${app}`);
+    const { now } = this;
     return {
       call: (fn, ...args) => {
+        // `step` is the first call of the app's tick. It is off before the call, so its state is the last tick's.
+        const slow = now && fn === 'step' ? time.tick() : null;
+        if (slow !== null) {
+          const error = new Error(`It slowed the whole game down: its code took about ${Math.round(slow)} ms of every ${Math.round(1000 / APP_TIME.ticks)} ms.`);
+          this.turnOff(app, error);
+          throw error;
+        }
+        const start = now?.() ?? 0;
         try {
           return sandbox.call(fn, ...(args as never[]));
         } catch (e) {
           if ((e as SandboxError).kind === 'timeout') this.turnOff(app, e as Error);
           throw e;
+        } finally {
+          if (now) time.add(now() - start);
         }
       },
     };
@@ -89,6 +136,7 @@ export class ModApps implements PoketchModHost {
       if (this.off.has(id)) continue;
       app.sandbox?.dispose();
       app.sandbox = null;
+      app.time = new AppTime();
       try {
         app.sandbox = app.engine.create({ mod: id, source: app.source });
       } catch (e) {

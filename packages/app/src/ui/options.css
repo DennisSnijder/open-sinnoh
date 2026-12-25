@@ -13,6 +13,8 @@
 /* A heading lines up with the rows' labels; 2-px dividers, never nested frames. */
 .os-options .options-heading { margin: 0 0 4px; padding: 4px 12px 2px 36px; font: 500 20px/24px var(--os-font-px); color: var(--os-muted); box-shadow: inset 0 -2px 0 var(--os-line); }
 .os-options .options-desc { margin-top: 8px; }
+/* A mod's name and texts, and the file a refusal names, can be one long word: it breaks inside the window. */
+.os-options :is(.options-row, .options-desc, .options-sheet, .options-question) { overflow-wrap: anywhere; }
 .os-options .options-rows::-webkit-scrollbar { display: none; }
 /* A button row stands as tall as the other rows, so a page of bindings shows as many. */
 :root:not([data-density="touch"]) .os-options .options-rows .kind-action { padding-block: 2px; }

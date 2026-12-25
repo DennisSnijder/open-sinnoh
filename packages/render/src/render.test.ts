@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import type { Id } from '@opensinnoh/core';
+import { resolvePackPath, type Id } from '@opensinnoh/core';
 import type { ActorView, BillboardSprite as Sprite, Camera, FieldView, Vec3 } from '@opensinnoh/contracts';
 import { actorKeys, emoteBounce, spriteFrame } from './actors.ts';
-import { AssetCache, resolvePackPath, splitRef } from './assets.ts';
+import { AssetCache, splitRef } from './assets.ts';
 import { billboardDepth, slopeDepthLift } from './billboard.ts';
 import { viewToWorld } from './camera.ts';
 import { sharedLightClone } from './lit.ts';

@@ -22,6 +22,24 @@ import { ANSWER, BUFFER_BYTES, control, HEADER_BYTES, IDLE, LENGTH, readJson, RE
  */
 export const CALL_TIMEOUT_MS = 500;
 
+/**
+ * The most one look at the clock adds to a call's time. The page looks again within a microsecond, so a longer gap is
+ * the page itself standing still (a computer that slept, a tab the system stopped): the Worker stood still too.
+ */
+const LOOK_MS = 20;
+
+/** Counts the time a call takes, look by look, without the gaps in which the page did not run. */
+export function callTimer(now: () => number = () => performance.now()): () => number {
+  let last = now();
+  let spent = 0;
+  return () => {
+    const at = now();
+    spent += Math.min(at - last, LOOK_MS);
+    last = at;
+    return spent;
+  };
+}
+
 /** Starts a Worker with QuickJS in it; each engine is one Worker, stopped for good by a call past `timeoutMs`. */
 export async function loadWorkerSandboxEngine(timeoutMs = CALL_TIMEOUT_MS): Promise<SandboxEngine> {
   if (!globalThis.crossOriginIsolated) throw new Error('mod code runs only on a cross-origin isolated page (COOP and COEP headers): there its calls can be stopped');
@@ -80,9 +98,9 @@ class WorkerEngine implements SandboxEngine {
     Atomics.store(c, LENGTH, length);
     Atomics.store(c, STATE, REQUEST);
     Atomics.notify(c, STATE);
-    const deadline = performance.now() + this.timeoutMs;
+    const spent = callTimer();
     while (Atomics.load(c, STATE) !== ANSWER) {
-      if (performance.now() > deadline) {
+      if (spent() > this.timeoutMs) {
         this.worker.terminate();
         this.stopped = `a call ran past ${this.timeoutMs} ms and its worker was stopped`;
         throw new SandboxError(mod, fn, 'timeout', `still running after ${this.timeoutMs} ms (a built-in function on a very large input?)`);

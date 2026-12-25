@@ -17,7 +17,7 @@ import type { AssetRef, AssetSource } from '@opensinnoh/contracts';
 import { BUNDLED_ASSETS, BUNDLED_MODS } from './bundled-mods.ts';
 import { StaleBuildError } from './chunk.ts';
 import type { GameScope } from './game-scope.ts';
-import { checkMod, type CheckedMod, type ModFiles } from './mod-install.ts';
+import { checkMod, decodePictures, type CheckedMod, type ModFiles } from './mod-install.ts';
 import { deleteInstalled, listInstalled, openModsDb, putInstalled, readInstalledFile } from './mods-db.ts';
 import { rememberedMods, storedMods, storeMods } from './mods-store.ts';
 import { batchedReader, connect, ImportIncompleteError, readFile, PACK_DATA_PATH, type Connection } from './store.ts';
@@ -52,7 +52,7 @@ export interface ModInstalls {
   /** Reads and checks a mod's files against this game's packs (throws `ModRefused` with the reason). */
   check(files: ModFiles): Promise<CheckedMod>;
   /** Keeps a checked mod, replacing an installed one with its id; returns the version it replaced, or null. */
-  put(mod: CheckedMod): Promise<string | null>;
+  put(mod: Omit<CheckedMod, 'pictures'>): Promise<string | null>;
   remove(id: string): Promise<void>;
 }
 
@@ -177,7 +177,11 @@ export async function installedMods(packs: () => Promise<readonly PackData[]>, b
   const store = db ?? (await connect(openModsDb));
   const mods = new Map((await store.use(listInstalled)).map((m) => [m.id, m.pack]));
   const installs: ModInstalls = {
-    check: async (files) => checkMod(files, { packs: await packs(), engine: ENGINE_VERSION, bundled }),
+    async check(files) {
+      const mod = checkMod(files, { packs: await packs(), engine: ENGINE_VERSION, bundled });
+      await decodePictures(mod.pictures);
+      return mod;
+    },
     async put({ pack, assets }) {
       await store.use((d) => putInstalled(d, pack, assets));
       const was = mods.get(pack.manifest.id)?.manifest.version ?? null;

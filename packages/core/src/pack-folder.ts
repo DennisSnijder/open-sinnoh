@@ -51,3 +51,15 @@ export function readPackFolder(read: (path: string) => string | undefined, where
     provenance: 'original',
   };
 }
+
+/** Resolves a relative URI against a pack path's directory (`models/a.gltf` + `../t.png` → `t.png`). */
+export function resolvePackPath(base: string, uri: string): string {
+  const parts = base.split('/').slice(0, -1);
+  for (const seg of uri.split('/')) {
+    if (seg === '..') {
+      if (parts.length === 0) throw new Error(`asset path ${uri} escapes its pack (from ${base})`);
+      parts.pop();
+    } else if (seg !== '.' && seg !== '') parts.push(seg);
+  }
+  return parts.join('/');
+}

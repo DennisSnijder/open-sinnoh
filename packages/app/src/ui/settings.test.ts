@@ -327,8 +327,8 @@ describe('the data actions', () => {
     await byId('installModFolder').run!(env);
     expect(calls.splice(0)).toEqual(['install zip', 'install folder']);
     expect(byId('mod/demo').label(env)).toBe('Demo');
-    expect(byId('mod/demo').description(env)).toBe('0.1.0 by OpenSinnoh, comes with OpenSinnoh. A demo.');
-    expect(byId('mod/folk').description(env)).toBe('1.2.0, installed.');
+    expect(byId('mod/demo').description(env)).toBe('Comes with OpenSinnoh. Version 0.1.0 by OpenSinnoh. A demo.');
+    expect(byId('mod/folk').description(env)).toBe('Installed by you. Version 1.2.0.');
     const folk = byId('mod/folk');
     expect([folk.label(env), folk.values(env)]).toEqual(['Lantern folk', ['OFF']]);
     // TURN ON, after its question.

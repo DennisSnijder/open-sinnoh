@@ -1,6 +1,7 @@
 export * from './schema.ts';
 export * from './record-schemas.ts';
 export * from './packs.ts';
+export * from './mod-files.ts';
 export * from './save.ts';
 export * from './save-errors.ts';
 export * from './save-migrations.ts';

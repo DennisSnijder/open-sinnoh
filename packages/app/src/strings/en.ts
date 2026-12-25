@@ -5,6 +5,8 @@
  * Labels in capitals follow the DS's Options style (options-screen.ts shows them in sentence case).
  */
 
+import type { ModProblem } from '@opensinnoh/game';
+
 /** An add-on by its id, as a sentence names it (the pack of the player's HeartGold ROM, importer `HGSS_PACK`). */
 const addonName = (id: string) => (id === 'hgss' ? 'the HeartGold asset pack' : `the add-on ${id}`);
 
@@ -529,13 +531,13 @@ export const EN = {
     modConfirmOff: 'Turn this mod off? The game restarts from your last save, without what the mod kept in it (its flags and variables): progress since then is lost. If the save still uses the mod, it stays on.',
     installMod: 'INSTALL A MOD',
     chooseZip: 'CHOOSE .ZIP',
-    installModText: "Adds a mod from its .zip file. Mods are\ndata only: installing one runs no code.",
+    installModText: "Adds a mod from its .zip file. A mod can't\nreach your files or the internet.",
     installFolder: 'INSTALL A MOD FOLDER',
     chooseFolder: 'CHOOSE FOLDER',
     installFolderText: 'Adds a mod from its folder, the one with\npack.json in it.',
-    /** A mod row's line: its version, who made it and where it comes from, then what it adds. */
+    /** A mod row's line: where it comes from (our words, before any of its author's), its version, who made it and what it adds. */
     modLine: (version: string, author: string | undefined, source: 'bundled' | 'installed' | 'dev', description: string | undefined) =>
-      `${version}${author ? ` by ${author}` : ''}, ${{ bundled: 'comes with OpenSinnoh', installed: 'installed', dev: 'from the dev server' }[source]}.${description ? ` ${description}` : ''}`,
+      `${{ bundled: 'Comes with OpenSinnoh', installed: 'Installed by you', dev: 'From the dev server' }[source]}. Version ${version}${author ? ` by ${author}` : ''}.${description ? ` ${description}` : ''}`,
     turnOn: 'TURN ON',
     turnOff: 'TURN OFF',
     removeModConfirm: (name: string, on: boolean) => `Remove ${name} from this browser?${on ? ' It is turned off first: the game restarts from your last save without it, and progress since then is lost.' : ''}`,
@@ -595,6 +597,14 @@ export const EN = {
     gameFile: (name: string, ref: string) => `${name} names a file of the game that the game does not use: ${ref}.`,
     badData: (name: string, detail: string) => `${name}'s data does not fit this game: ${detail}.`,
     missingFile: (name: string, path: string) => `${name} names a file it does not include: ${path}.`,
+  },
+
+  /** What is wrong with a mod's files (mod-install.ts). */
+  modFiles: {
+    /** The check's own words (packages/game mod-files.ts), which name the file. */
+    problem: (p: ModProblem) => `${p.message}.`,
+    /** A file of a .zip that does not match its checksum. */
+    damaged: (path: string) => `${path}: the file is damaged in the .zip. Download the mod again.`,
   },
 
   /** The Modern menus' own words (ui/modern-*.ts); the rest of those screens is the ROM's text. */
