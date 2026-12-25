@@ -56,12 +56,12 @@ ROM bytes or text. Tool: `pnpm relocate <rom> [--us <us.nds>] [--layout <file.ts
 ## Unmeasured
 
 Pinned since the last `pnpm relocate` run on a German ROM, so its place there is not known (`UNMEASURED` in
-`importer/src/layout.ts`): `accessoryShop` (overlay 7, the Flower Shop's exchange). The import never reads the US place on
+`importer/src/layout.ts`): `accessoryShop` (overlay 7, the Flower Shop's exchange) and `weatherSway` (overlay 5, how Eterna Forest's light sways). The import never reads the US place on
 such a build. It looks for the table by the US table's SHA-1 in the same overlay and takes the one match; with none, or
-more than one, the import goes on without it, reports `unmeasured-table`, and only that shop trades nothing (the op logs).
-Files are the same (`UNMEASURED_FILES`): `pms_aikotoba.narc` (the wallpaper passwords' words) and `mail_gra.narc` (the mail
-stationery) are taken from their US path, else from the one file of that name under `/resource/`; if it is not there, or not as expected, the import reports `unmeasured-file` and
-only its feature is off (without the stationery, mail is a plain held item, as before). This has run on made-up data only, not on a German ROM. To settle it: `pnpm relocate <german.nds> --us <us.nds> --layout
+more than one, the import goes on without it, reports `unmeasured-table`, and only that shop trades nothing (the op logs) or that light does not sway.
+Files are the same (`UNMEASURED_FILES`): `pms_aikotoba.narc` (the wallpaper passwords' words), `mail_gra.narc` (the mail
+stationery) and `mystery.narc` (Mystery Gift's background and Wonder Card) are taken from their US path, else from the one file of that name under `/resource/`; if it is not there, or not as expected, the import reports `unmeasured-file` and
+only its feature is off (without the stationery, mail is a plain held item, as before; without `mystery.narc`, Mystery Gift is drawn in plain colours). This has run on made-up data only, not on a German ROM. To settle it: `pnpm relocate <german.nds> --us <us.nds> --layout
 packages/importer/src/layouts/platinum-de.ts`, then remove the entry.
 
 ## Left
