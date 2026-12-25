@@ -48,6 +48,7 @@ import { footButton, frameOf, screen } from './modern.ts';
 import { summary } from './summary.ts';
 import { at, atTiles, board, boardContext } from './board.ts';
 import { bgPicture, playing, sprite } from './sprites.ts';
+import { endless } from './transition.ts';
 import type { Palette } from './pixel-font.ts';
 import type { OptionsScreen } from './options-screen.ts';
 import { S } from '../strings/index.ts';
@@ -313,7 +314,7 @@ export function startIcon(d: DrawContext, icons: string, option: number, cursor:
       return k;
     });
     keyframes.push({ ...keyframes[0]!, offset: 1 });
-    node.animate(keyframes, { duration: total * TICK_MS, iterations: Infinity });
+    endless(node, keyframes, total * TICK_MS);
   }
   return node;
 }

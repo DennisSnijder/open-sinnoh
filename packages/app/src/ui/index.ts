@@ -2,7 +2,7 @@
  * In-game UI: draws the open menu app's `AppView` (the models live in packages/menus and run in
  * the game, so replays drive them headless), the HUD buttons and the Pokétch card. See docs/ui/design.md.
  * The game view calls `input` once per tick before stepping the game (the Pokétch and Pokédex wheel sample frames),
- * `layout` on resize and `frame` once per rendered frame.
+ * `layout` on resize and `frame` once per rendered frame that follows a tick.
  */
 import type { Button } from '@opensinnoh/core';
 import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
@@ -80,7 +80,7 @@ export interface InGameUi {
    */
   input(frame: InputFrame): InputFrame;
   layout(layout: Layout): void;
-  /** Per rendered frame: the open app's view, HUD state and the Pokétch redraw. */
+  /** Per rendered frame that follows a tick or a layout: the open app's view, HUD state and the Pokétch redraw. */
   frame(): void;
   /** Opens the start menu (X for one tick) when the field takes it. */
   openStartMenu(): void;
