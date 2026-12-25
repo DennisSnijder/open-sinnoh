@@ -89,19 +89,20 @@ export function photoAim(view: PhotoView): { x: number; z: number } {
 const FIRST = { grid: 8, edge: 24 };
 const CLOSE = { grid: 24, edge: 96 };
 
-/** The points of the picture that are looked at for land, evenly apart whatever its shape. */
-function pointsOf(aspect: number, { grid, edge }: typeof FIRST): (readonly [number, number])[] {
-  const points: [number, number][] = [];
+/** The points of the picture that are looked at for land, evenly apart whatever its shape, and what each weighs: the grid half, the edge half. */
+function pointsOf(aspect: number, { grid, edge }: typeof FIRST): (readonly [number, number, number])[] {
+  const inner: [number, number][] = [];
+  const outer: [number, number][] = [];
   const steps = (n: number) => [Math.ceil(n * Math.min(1, aspect)), Math.ceil(n * Math.min(1, 1 / aspect))] as const;
   const [columns, rows] = steps(grid);
-  for (let j = 1; j < rows; j++) for (let i = 1; i < columns; i++) points.push([(2 * i) / columns - 1, (2 * j) / rows - 1]);
+  for (let j = 1; j < rows; j++) for (let i = 1; i < columns; i++) inner.push([(2 * i) / columns - 1, (2 * j) / rows - 1]);
   const [across, up] = steps(edge);
-  for (let i = 0; i <= across; i++) points.push([(2 * i) / across - 1, -1], [(2 * i) / across - 1, 1]);
-  for (let j = 1; j < up; j++) points.push([-1, (2 * j) / up - 1], [1, (2 * j) / up - 1]);
-  return points;
+  for (let i = 0; i <= across; i++) outer.push([(2 * i) / across - 1, -1], [(2 * i) / across - 1, 1]);
+  for (let j = 1; j < up; j++) outer.push([-1, (2 * j) / up - 1], [1, (2 * j) / up - 1]);
+  return [inner, outer].flatMap((points) => points.map(([x, y]) => [x, y, 0.5 / points.length] as const));
 }
 /** How far off the first few points' share may be. */
-const ROUGHLY = 0.03;
+const ROUGHLY = 0.08;
 let points = { aspect: 1, first: pointsOf(1, FIRST), close: pointsOf(1, CLOSE) };
 
 /** What the view is checked against. */
@@ -119,11 +120,11 @@ export function emptyPart(view: PhotoView, { lens, land }: PhotoGround, most = 0
   if (lens.aspect !== points.aspect) points = { aspect: lens.aspect, first: pointsOf(lens.aspect, FIRST), close: pointsOf(lens.aspect, CLOSE) };
   const look = (at: typeof points.first) => {
     const empty = { share: 0, x: 0, y: 0 };
-    for (const [x, y] of at) {
+    for (const [x, y, weight] of at) {
       if (land(rayThrough(view, lens, x, y))) continue;
-      empty.share += 1 / at.length;
-      empty.x += x;
-      empty.y += y;
+      empty.share += weight;
+      empty.x += x * weight;
+      empty.y += y * weight;
     }
     return empty;
   };

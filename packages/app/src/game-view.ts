@@ -559,6 +559,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   };
   const startPhoto = (Screen: typeof PhotoScreen) => {
     const focused = document.activeElement as HTMLElement | null;
+    const own = opts.replay ? 'ds' : visuals.style;
+    let look = own;
+    // The player's own look eases on a slow device while the camera moves; the photo has the whole of it.
+    const dress = (stage: number) => (opts.replay && look === own ? applyVisuals() : setEnhancedVisuals(visualStyleConfig(look, visuals.angledCamera, lowPower(), stage)));
+    const live = () => dress(look === own ? eased : 0);
     const mode: PhotoMode = { view: null, own: null };
     setPhotoMode(mode);
     letGo();
@@ -566,8 +571,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     const screen = new Screen({
       root,
       mode,
-      look: visuals.style,
-      setLook: (style) => (style === visuals.style ? applyVisuals() : setEnhancedVisuals(visualStyleConfig(style, visuals.angledCamera, lowPower(), 0))),
+      look: own,
+      setLook: (style) => {
+        look = style;
+        live();
+      },
       ready: () => !session.renderer.loading(),
       shoot: () => {
         const { width, height } = layout.main;
@@ -575,9 +583,11 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
           session.renderer.resize(width, height, ratio, zoomScale);
           session.renderer.render(1, false);
         };
+        dress(0);
         at(Math.max(fieldDpr, PHOTO_LONG_SIDE / Math.max(width, height)));
         // The canvas is copied before `toBlob` returns.
         const blob = new Promise<Blob>((done, failed) => mainCanvas.toBlob((b) => (b ? done(b) : failed(new Error('no picture'))), 'image/png'));
+        live();
         at(fieldDpr);
         return blob;
       },

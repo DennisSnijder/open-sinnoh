@@ -739,7 +739,7 @@ class Field implements FieldRenderer {
       this.camera.updateMatrixWorld();
       const depth = -aim.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
       const ds = fogCamera ?? rec;
-      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, ...(!fogCamera && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], this.dsFov) } : {}) });
+      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, flat: !!photo && !(this.camera instanceof THREE.PerspectiveCamera), bareRear: !!photo && !fogCamera && !this.enhancedCamera && !underSky(place), ...(!fogCamera && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], this.dsFov) } : {}) });
     }
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,

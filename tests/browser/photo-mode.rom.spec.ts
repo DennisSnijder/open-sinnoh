@@ -83,6 +83,39 @@ test('the game goes on the same with and without photos', async ({ page }) => {
   expect(withPhotos.map((s, i) => s === without[i])).toEqual(without.map(() => true));
 });
 
+test('until the camera moves, the picture is the game\'s own', async ({ page }) => {
+  test.setTimeout(180_000);
+  const state = await start(page);
+  /** The field's canvas, 160 x 90, RGB. */
+  const small = () =>
+    page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      const c = new OffscreenCanvas(160, 90).getContext('2d')!;
+      c.drawImage(document.getElementById('main-canvas') as HTMLCanvasElement, 0, 0, 160, 90);
+      return [...c.getImageData(0, 0, 160, 90).data];
+    });
+  // A town, fog on a route, a pond, a room with fog and an orthographic camera, a cave.
+  for (const [zone, x, z] of [['JUBILIFE_CITY', 175, 745], ['ROUTE_210_NORTH', 501, 522], ['SOLACEON_TOWN', 551, 648], ['OLD_CHATEAU', 9, 12], ['MT_CORONET_1F_SOUTH', 25, 21]] as const) {
+    await arrive(page, state, zone, x, z);
+    const game = await small();
+    await camera(page).click();
+    await page.waitForFunction(() => window.openSinnohApp!.photo()?.view);
+    // The land check may have moved it a little aside.
+    await page.evaluate(() => {
+      const mode = window.openSinnohApp!.photo()!;
+      mode.view = mode.own;
+    });
+    await page.waitForTimeout(200);
+    const at = await page.evaluate(() => [window.openSinnohApp!.photo()!.view, window.openSinnohApp!.photo()!.own]);
+    expect(at[0], zone).toEqual(at[1]);
+    const seen = await small();
+    const off = seen.reduce((sum, v, i) => sum + Math.abs(v - game[i]!), 0) / seen.length;
+    expect(off, zone).toBeLessThan(1);
+    await page.keyboard.press('Escape');
+    await expect(photo(page)).toHaveCount(0);
+  }
+});
+
 test('no void shows at the edge of a town on an upright phone', async ({ page }) => {
   test.setTimeout(120_000);
   const state = await start(page);
