@@ -21,7 +21,8 @@ import { cameraOffset, DEG, groundReach, viewToWorld } from './camera.ts';
 import { CameraRegions } from './camera-regions.ts';
 import { keepInBounds } from './camera-bounds.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
-import { FlashLimiter } from './flash.ts';
+import { FlashLimiter, reduceFlashing } from './flash.ts';
+import { createWipe } from './wipe.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
 import { lightMesh, meshesOf, relight, singleMaterial } from './lit.ts';
 import { Materials, withTranslucentParts } from './materials.ts';
@@ -59,7 +60,7 @@ export function stillBetweenTicks(view: FieldView): boolean {
   if (!sameVec(view.camera.prev, view.camera.cur)) return false;
   if ((view.cameraFov && view.cameraFov.prev !== view.cameraFov.cur) || view.darkness?.opening) return false;
   for (const m of [...(view.features?.models ?? []), ...(view.props ?? [])]) if (m.prev && !sameVec(m.prev, m.position)) return false;
-  for (const a of view.actors) if (!sameVec(a.prev, a.cur)) return false;
+  for (const a of view.actors) if (!sameVec(a.prev, a.cur) || a.jump) return false;
   for (const a of view.previews) if (!sameVec(a.prev, a.cur)) return false;
   // An effect's frame, fade and bob follow its tick; between two ticks only its position moves.
   for (const e of view.effects) if (!sameVec(e.prev, e.cur)) return false;
@@ -124,6 +125,9 @@ class Field implements FieldRenderer {
   private readonly fadeScene = new THREE.Scene();
   private readonly fadeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly fadeMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
+  /** The fades with a shape (wipe.ts). */
+  private readonly wipeScene = new THREE.Scene();
+  private readonly wipe = createWipe();
   /** Reduce flashing (flash.ts): the story scenes' white brightness and the field's white fades are eased and capped. */
   private readonly storyFlash = new FlashLimiter();
   private readonly fadeFlash = new FlashLimiter();
@@ -237,6 +241,7 @@ class Field implements FieldRenderer {
     this.stories = new StoryScenes(reg, assets, this.failed('story scenes'));
     this.weather = new WeatherOverlay((ref) => assets.texture(ref), (what) => this.failed(what));
     this.fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fadeMaterial));
+    this.wipeScene.add(this.wipe.mesh);
     this.chunks = new Chunks(this);
     this.actors = new Actors(this);
   }
@@ -702,8 +707,13 @@ class Field implements FieldRenderer {
       this.renderer.render(this.fadeScene, this.fadeCamera);
     }
     const fade = this.world.fadeState();
-    if (fade) {
-      this.drawFade(fade.color === 'black' ? 0x000000 : 0xffffff, this.fadeFlash.fade(fade.color === 'black' ? 'black' : 'white', fade.alpha));
+    if (fade?.shape && fade.alpha < 1) {
+      this.fadeFlash.apply(0);
+      this.wipe.pose(fade.shape, 1 - fade.alpha, this.renderer.getDrawingBufferSize(new THREE.Vector2()), this.dsPixel);
+      this.renderer.render(this.wipeScene, this.fadeCamera);
+    } else if (fade) {
+      const color = fade.mapChange && reduceFlashing() ? 'black' : fade.color;
+      this.drawFade(color === 'black' ? 0x000000 : 0xffffff, this.fadeFlash.fade(color, fade.alpha));
     } else this.fadeFlash.apply(0);
     if (query) {
       const q = this.gpuQueries!;
@@ -805,6 +815,7 @@ class Field implements FieldRenderer {
     this.materials.dispose();
     disposeTree(this.scene);
     disposeTree(this.fadeScene);
+    disposeTree(this.wipeScene);
     this.assets.dispose();
     // The canvas's renderer stays for the next Field (`rendererFor`); only this Field's scene lists go.
     this.renderer.renderLists.dispose();

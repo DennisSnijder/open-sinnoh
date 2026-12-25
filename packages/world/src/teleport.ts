@@ -5,7 +5,7 @@
  * - the HM cut-in (hm-cut-in.ts), then the warp-out spin: the camera closes in 150 units over 15 frames
  *   (ov5_021F0EB0), the player turns through sFadeOutWarpAnimation (SEQ_SE_DP_TELE), then sWarpFastSpinningAnimation
  *   again and again; at its eighth start the screen fades to black (6 steps), and the map changes once it has;
- * - the map change as a field warp's (on foot, a warp's game data, FieldSystem_SetTeleportFlags), to the fly
+ * - the map change as a field warp's, once the last map's music has faded out if the next one's differs (on foot, a warp's game data, FieldSystem_SetTeleportFlags), to the fly
  *   position of the blackout spawn, facing down;
  * - the warp-in: the fade from black with the camera 150 units in at once, fast spins until it has faded in, the
  *   camera easing back over 60 frames, four more fast spins, sFadeInWarpAnimation, then the end once the camera is back.
@@ -57,6 +57,9 @@ export interface TeleportHost {
   face(facing: Facing): void;
   /** The field warp's map change (on foot, a warp's game data, FieldSystem_SetTeleportFlags). */
   changeMap(): void;
+  /** Sound_TryFadeOutToBGM, as the map change starts, and whether the new map still waits for it. */
+  fadeMusic(): void;
+  arriving(): boolean;
 }
 
 export class TeleportTask {
@@ -111,11 +114,12 @@ export class TeleportTask {
         return;
       case 'map': // ChangeMap → FieldTask_MapChangeByFieldWarp, then FieldTask_FadeInFieldWarp
         this.gap++;
+        if (this.gap === 1) this.h.fadeMusic();
         if (this.gap === MAP_CHANGE_AT) {
           this.h.changeMap();
           this.zoom.offset = 0;
         }
-        if (this.gap === FADE_IN_AT) this.phase = 'in-start';
+        if (this.gap >= FADE_IN_AT && !this.h.arriving()) this.phase = 'in-start';
         return;
       case 'in-start': // StartFadeIn
         this.h.fade('in');

@@ -125,9 +125,10 @@ export function newState(zone = 'ROOM', x = 14, z = 16, facing: Facing = 'up'): 
 
 /**
  * `date` sets the saved clock's date (yearly weathers); `clock` is the live clock (default: the saved clock's reading);
- * `entry` how the world enters the map (default an arrival; `load` for a saved state).
+ * `entry` how the world enters the map (default an arrival; `load` for a saved state); `music`: maps play their songs, as in
+ * the game (without it a map change never waits for one).
  */
-export function setup(state = newState(), { introDone = true, regs = registries, date, clock, followerWalkInPlace, autoRun, hgssCharacter, entry = 'arrival' }: { introDone?: boolean; regs?: Registries; date?: string; clock?: ClockTime; followerWalkInPlace?: WorldDeps['followerWalkInPlace']; autoRun?: WorldDeps['autoRun']; hgssCharacter?: WorldDeps['hgssCharacter']; entry?: MapEntry } = {}) {
+export function setup(state = newState(), { introDone = true, regs = registries, date, clock, followerWalkInPlace, autoRun, hgssCharacter, music = false, entry = 'arrival' }: { introDone?: boolean; regs?: Registries; date?: string; clock?: ClockTime; followerWalkInPlace?: WorldDeps['followerWalkInPlace']; autoRun?: WorldDeps['autoRun']; hgssCharacter?: WorldDeps['hgssCharacter']; music?: boolean; entry?: MapEntry } = {}) {
   if (introDone) state.vars[f('VAR_ROOM_INTRO')] = 1;
   if (date) state.gameTime.now = { ...state.gameTime.now, date };
   const scripts = new FakeRunner(state);
@@ -141,6 +142,7 @@ export function setup(state = newState(), { introDone = true, regs = registries,
     followerWalkInPlace,
     ...(autoRun ? { autoRun } : {}),
     ...(hgssCharacter ? { hgssCharacter } : {}),
+    ...(music ? { mapLoaded: (zone: Id) => audio.playForZone(zone) } : {}),
     state,
     scripts,
     log: { stub: (k) => void stubs.push(k) },

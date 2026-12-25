@@ -353,6 +353,22 @@ test:Unknown::
     expect(d.state.vars['fixture:VAR_SCENE']).toBeUndefined(); // the stub returned 0 (the initial value)
   });
 
+  it('fade_screen draws the fades with a shape scripts use; one we do not know only darkens, and is logged', () => {
+    const d = run(`
+test:Fades::
+  fade_screen 6, 1, 0, 0
+  fade_screen 6, 2, 1, 32767
+  fade_screen 6, 1, 20, 0
+  fade_screen 6, 1, 17, 0
+  fade_screen 6, 1, 12, 0
+  end
+`);
+    d.vm.start({ label: 'test:Fades', zone: 'fixture:TOWN', source: 'test' });
+    d.until(() => !d.vm.running());
+    expect(d.field.calls.filter((c) => c.startsWith('fade '))).toEqual(['fade out 6 black', 'fade in 12 white', 'fade out 6 black wedge', 'fade in 6 black circle', 'fade out 6 black']);
+    expect([...d.log.keys.keys()].filter((k) => k.startsWith('fade-type'))).toEqual(['fade-type:12']);
+  });
+
   it('zone, species, item and trainer operands take a ref as well as a number', () => {
     // The fixture's zones have no sourceIndex: a script reaches them only by ref (as a mod's own records).
     const d = run(`

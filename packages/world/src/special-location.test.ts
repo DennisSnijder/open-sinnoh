@@ -29,7 +29,8 @@ describe('special location (decomp Field_MapConnection, FieldMapChange_SetNewLoc
     const h = setup(newState(), { regs: dynamic(true, false) });
     h.state.specialLocation = { zone: f('TOWN'), warp: -1, x: 12, z: 16, facing: 'up' };
     leaveRoom(h);
-    expect(pos(h.state)).toEqual([f('TOWN'), 12, 16, 'down']);
+    // No door there: a step south out of the mouth.
+    expect(pos(h.state)).toEqual([f('TOWN'), 12, 17, 'down']);
   });
 
   it('arriving at a dynamic warp copies the entrance into it, so that warp leads back', () => {

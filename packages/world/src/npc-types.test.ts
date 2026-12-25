@@ -203,11 +203,10 @@ describe('further movement actions (decomp unk_020655F4.c)', () => {
     const { x, z } = obj(g, 20);
     let ticks = 0;
     let top = 0;
-    const base = actor(g, 20).cur[1];
     while (!g.world.movementDone(20)) {
       g.tick();
       ticks++;
-      top = Math.max(top, actor(g, 20).cur[1] - base);
+      top = Math.max(top, actor(g, 20).jump?.cur[1] ?? 0);
     }
     expect([ticks, top]).toEqual([15 + 12 + 15 + 9 + 12, 12]);
     expect(obj(g, 20)).toMatchObject({ x: x - 2, z: z - 7 });

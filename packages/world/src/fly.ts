@@ -633,12 +633,15 @@ export interface FlyTaskHost extends FlyHost {
    * (FieldMapChange_UpdateGameData), then FieldSystem_SetFlyFlags.
    */
   changeMap(): void;
+  /** Sound_TryFadeOutToBGM, as the map change starts, and whether the new map still waits for it. */
+  fadeMusic(): void;
+  arriving(): boolean;
 }
 
 /**
  * Ticks between the cut-in's end and the landing: FieldMoves_FlyTask sees the cut-in done, then FieldTask_MapChangeFly
  * finishes the field map (FieldTransition_FinishMap), changes the map (FieldTask_ChangeMapSub's three steps) and starts
- * the new one (FieldTransition_StartMap) before FieldTask_FadeInFly starts the landing.
+ * the new one (FieldTransition_StartMap) before FieldTask_FadeInFly starts the landing; longer while the last map's music fades out.
  */
 const MAP_CHANGE_AT = 3;
 const LANDING_AT = 6;
@@ -665,8 +668,9 @@ export class FlyTask {
       return;
     }
     this.gap++;
+    if (this.gap === 1) this.h.fadeMusic();
     if (this.gap === MAP_CHANGE_AT) this.h.changeMap();
-    if (this.gap === LANDING_AT) {
+    if (this.gap >= LANDING_AT && !this.h.arriving()) {
       this.landing = new FlyLanding(this.h);
       this.landing.tick();
     }

@@ -468,7 +468,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
    * (replays never wait).
    */
   let completeFrames = 0;
-  const revealing = () => !battleCovers && !session.game.inBattle() && (session.game.world.fadeState()?.alpha ?? 0) >= 1 && (session.renderer.loading() || completeFrames < 2);
+  const revealing = () => !battleCovers && !session.game.inBattle() && (session.game.world.fadeState()?.alpha ?? 0) >= 1 && !session.game.world.arriving() && (session.renderer.loading() || completeFrames < 2);
   /** The map-name popup's boards, per game (a new session may bring other packs). */
   const popups = new WeakMap<Game, MapPopupLayer>();
   const popupLayer = () => {

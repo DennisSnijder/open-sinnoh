@@ -5,13 +5,17 @@ describe('ledges (decomp PlayerAvatar_WillJump, JUMP_FAR 16 frames)', () => {
   it('walking south into a south ledge jumps two tiles in 16 ticks with an arc', () => {
     const g = setup(newState('ROUTE_W', 14, 13, 'down'));
     g.tick(['down']);
-    // Mid-jump: above the ground and already logically on the landing tile.
+    // Mid-jump: the sprite alone is above the ground (its shadow and the camera stay), already logically on the landing tile.
+    const camera = g.world.view().camera.cur[1];
     g.hold(['down'], 6);
-    expect(g.world.view().actors[0]!.cur[1]).toBeGreaterThan(0);
+    expect(g.world.view().actors[0]).toMatchObject({ jump: { cur: [0, 12, 0], prev: [0, 12, 0] } });
+    expect(g.world.view().actors[0]!.cur[1]).toBe(0);
+    expect(g.world.view().camera.cur[1]).toBe(camera);
     expect(pos(g.state)).toEqual([f('ROUTE_W'), 14, 15, 'down']);
     g.hold([], 9);
     expect(g.world.idle()).toBe(true);
-    expect(g.world.view().actors[0]!.cur[1]).toBe(0);
+    g.tick();
+    expect(g.world.view().actors[0]!.jump).toBeUndefined();
   });
 
   it('a ledge blocks the other directions; east and west ledges jump sideways', () => {
