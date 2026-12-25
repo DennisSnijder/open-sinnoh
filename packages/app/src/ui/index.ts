@@ -421,6 +421,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   // touch mode on Y), named in the controls the player uses: once each time the card's back shows, once a visit to the
   // Underground, once a session.
   let signHinted = false;
+  let signing = false;
   let radarHinted = false;
   let watchHinted = false;
   const hints = (game: Game, view: AppView | null) => {
@@ -429,6 +430,9 @@ export function mountUi(deps: UiDeps): InGameUi {
       signHinted = true;
       api.toast(S.game.signHint(controls.buttonName('y')), HINT_MS);
     }
+    // Signing has its own prompt there.
+    if (view?.app === 'trainer-card' && view.signing && !signing) toast.replaceChildren();
+    signing = view?.app === 'trainer-card' && !!view.signing;
     if (!back) signHinted = false;
     const underground = !!game.world.undergroundView();
     if (underground && !view && !radarHinted && !scriptBusy(game)) {
@@ -529,6 +533,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       const watchHeight = poketch.size(compact ? l.main.width - 16 : Math.min(512, l.main.width * 0.45, l.main.width - l.room.left - l.room.right - 32), compact ? l.main.height * 0.45 : Math.min(384, l.main.height * 0.55));
       const corner = watchCorner(l, watchHeight);
       poketch.el.style.inset = corner ? `${corner.top}px ${corner.right}px auto auto` : '';
+      poketch.el.toggleAttribute('data-corner', !!corner);
       drawn = null;
       fitted = null;
     },
