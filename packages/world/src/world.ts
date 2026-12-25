@@ -47,7 +47,7 @@ import { FieldSound } from './sound.ts';
 import { actorXZ, actorY, jumpHeight, advance, airborne, createActor, fly, startAction, wait, walk, type Actor, type Motion } from './npc.ts';
 import { spriteAnimView } from './sprite-anim.ts';
 import { Avatar, turned } from './avatar.ts';
-import { Effects, FLDEFF, grassRenderer } from './effects.ts';
+import { Effects, FLDEFF, grassRenderer, raisesDust } from './effects.ts';
 import { FishingTask, fishingRoll } from './fishing.ts';
 import { ApricornPick, apricornOn } from './apricorn-trees.ts';
 import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, soilObjects, WateringTask, type PatchObject } from './berry-patches.ts';
@@ -974,6 +974,14 @@ export class FieldWorld implements OpenSinnohWorld {
     if (renderer === null) return;
     const at: Vec3 = [tileCentre(a.x), this.heightAt(tileCentre(a.x), tileCentre(a.z), a.y), tileCentre(a.z)];
     this.effects.add(renderer, 'rustle', at, { held: { who: a, x: a.x, z: a.z, settled: hook === 'place' } });
+  }
+
+  /** A jump's end (sub_020637D4): tall grass rustles and dust rises on dry ground. */
+  private landed(a: Actor, m: Motion): void {
+    this.grass(a, 'land');
+    // A Distortion World jump point's landing is its task's (Avatar.stepDwJump).
+    if (a.sprite === null || m.jumpAxis !== undefined || !raisesDust(this.behaviour(a.x, a.z), a === this.hero && this.avatar.elevated)) return;
+    this.effects.add(FLDEFF.LANDING_DUST, 'dust', [tileCentre(a.x), a.y, tileCentre(a.z)]);
   }
 
   /**
@@ -1987,7 +1995,7 @@ export class FieldWorld implements OpenSinnohWorld {
       const done = advance(a);
       if (done?.kind === 'walk' && done.jump) {
         this.sound.play(1607);
-        this.grass(a, 'land');
+        this.landed(a, done);
       }
       if (done?.kind === 'walk') this.sink(a);
       if (a === p && done?.kind === 'walk' && (done.fromX !== a.x || done.fromZ !== a.z)) this.avatar.stepEnded();

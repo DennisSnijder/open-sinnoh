@@ -1,6 +1,7 @@
 import { baseNs } from '@opensinnoh/contracts';
 import { ownNumber } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
+import { isIce, isMud, isMudWithGrass, isShallowWater, onSnow, onWater } from './behaviours.ts';
 import type { EffectView, Facing, Registries, StubLog, Vec3 } from '@opensinnoh/contracts';
 
 /**
@@ -23,6 +24,8 @@ export const FLDEFF = {
   TALL_GRASS: 0x13,
   /** Ripple while standing in shallow water (ov5_021F3284): loops 12 frames until the object leaves. */
   RIPPLE: 0x15,
+  /** Dust where a jump lands (ov5_021F3638): plays its clip once. */
+  LANDING_DUST: 0x17,
   /** Very tall grass (ov5_021F37A8): as tall grass. */
   VERY_TALL_GRASS: 0x18,
   /** Grass over mud (ov5_021F3A50): rustles 2 frames, then holds. */
@@ -41,6 +44,11 @@ export function grassRenderer(behaviour: string, hook: 'place' | 'walk' | 'land'
   if (behaviour === 'VERY_TALL_GRASS') return FLDEFF.VERY_TALL_GRASS;
   if (behaviour === 'MUD_WITH_GRASS' || behaviour === 'MUD_DEEP_WITH_GRASS') return FLDEFF.MUD_GRASS;
   return null;
+}
+
+/** Ground a jump lands on without raising dust (sub_02063BB4); under a bridge its water or snow counts. */
+export function raisesDust(behaviour: string, elevated: boolean): boolean {
+  return !(onWater(behaviour, elevated) || isShallowWater(behaviour) || isIce(behaviour) || isMud(behaviour) || isMudWithGrass(behaviour) || onSnow(behaviour, elevated));
 }
 
 /** The object a held tile effect belongs to (a world actor). */

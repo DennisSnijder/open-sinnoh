@@ -1143,6 +1143,8 @@ export class Avatar {
     }
     if (p.motion) return;
     dw.land(j);
+    // ov5_021F3678: on the floor the same dust; the walls' and the ceiling's own pictures are not imported.
+    if (!this.upright()) this.h.effects.add(FLDEFF.LANDING_DUST, 'dust', [tileCentre(p.x), p.y, tileCentre(p.z)]);
     if (!p.dirLocked) p.facing = j.finalFacing;
     this.speed = 0;
     this.task = null;

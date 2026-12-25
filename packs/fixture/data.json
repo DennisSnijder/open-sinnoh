@@ -803,6 +803,18 @@
    }
   },
   {
+   "id": "fixture:FLDEFF_LANDING_DUST",
+   "sourceIndex": 23,
+   "name": "LANDING_DUST",
+   "sprite": "fixture:SPRITE_EFFECTS",
+   "animations": {
+    "dust": {
+     "clip": "dust",
+     "ticks": 9
+    }
+   }
+  },
+  {
    "id": "fixture:FLDEFF_VERY_TALL_GRASS",
    "sourceIndex": 24,
    "name": "VERY_TALL_GRASS",

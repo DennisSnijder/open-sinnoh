@@ -578,6 +578,7 @@ const data = {
     { id: id('FLDEFF_MUD'), sourceIndex: 0x12, name: '12', sprite: id('SPRITE_EFFECTS'), animations: { mud: { clip: 'mud', ticks: 10 } } },
     { id: id('FLDEFF_RIPPLE'), sourceIndex: 0x15, name: '15', sprite: id('SPRITE_EFFECTS') },
     { id: id('FLDEFF_TALL_GRASS'), sourceIndex: 0x13, name: 'TALL_GRASS', sprite: id('SPRITE_EFFECTS'), animations: { rustle: { clip: 'rustle', ticks: 13 } } },
+    { id: id('FLDEFF_LANDING_DUST'), sourceIndex: 0x17, name: 'LANDING_DUST', sprite: id('SPRITE_EFFECTS'), animations: { dust: { clip: 'dust', ticks: 9 } } },
     { id: id('FLDEFF_VERY_TALL_GRASS'), sourceIndex: 0x18, name: 'VERY_TALL_GRASS', sprite: id('SPRITE_EFFECTS'), animations: { rustle: { clip: 'rustle', ticks: 13 } } },
     { id: id('FLDEFF_MUD_GRASS'), sourceIndex: 0x19, name: 'MUD_GRASS', sprite: id('SPRITE_EFFECTS'), animations: { rustle: { clip: 'rustle', ticks: 3 } } },
     // Destroy-obstacle animations (no renderer index: found by name).
