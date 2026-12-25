@@ -141,7 +141,8 @@ test('a new species: its entry without tabs, the slide, and the nickname questio
   const lifted = page.locator('.dex-lifted');
   await expect(lifted).toBeVisible();
   await shot('slide');
-  await advance(11);
+  // The tap's own tick, then the 20 of the slide.
+  await advance(12);
   await settle(page);
   expect((await entryView())!.registered).toMatchObject({ black: 1, slide: 1 });
   const to = await page.evaluate(() => window.openSinnohApp!.battleScene().caught);

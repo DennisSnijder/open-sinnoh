@@ -14,26 +14,29 @@ export const isRegistered = (v: { app: string } | null): v is Registered => v?.a
 /** The view without the fade and the slide, for the layer's "has it changed": `moveRegistered` shows those. */
 export const registeredDrawn = (v: PokedexView): PokedexView => (isRegistered(v) ? { ...v, registered: { ...v.registered, black: 0, slide: 0 } } : v);
 
-/** `to`: the picture's place in the battle's scene, in CSS px of the page. */
-export function moveRegistered(host: HTMLElement, { registered: { black, slide } }: Registered, to: Rect): void {
-  let lifted = host.querySelector<HTMLCanvasElement>(':scope > .dex-lifted');
-  for (const e of host.children) if (e !== lifted) (e as HTMLElement).style.opacity = String(1 - black);
-  const pic = host.querySelector<HTMLCanvasElement>('[data-caught] canvas');
-  if (!slide || !pic) return;
+/** Each frame. The page fades as one with its ground, so the picture goes over the host, not in it. `to`: its place in the battle's scene, in CSS px of the page. */
+export function moveRegistered(host: HTMLElement, view: { app: string } | null, to: () => Rect): void {
+  const next = host.nextElementSibling;
+  let lifted = next instanceof HTMLCanvasElement && next.classList.contains('dex-lifted') ? next : null;
+  const { black, slide } = isRegistered(view) ? view.registered : { black: 0, slide: 0 };
+  host.style.opacity = black ? String(1 - black) : '';
+  const pic = slide ? host.querySelector<HTMLCanvasElement>('[data-caught] canvas') : null;
+  if (!pic) return lifted?.remove();
   if (!lifted) {
     lifted = document.createElement('canvas');
     lifted.className = 'dex-lifted';
     lifted.width = pic.width;
     lifted.height = pic.height;
     lifted.getContext('2d')!.drawImage(pic, 0, 0);
-    host.append(lifted);
+    host.after(lifted);
     pic.style.visibility = 'hidden';
   }
   const from = pic.getBoundingClientRect();
   const page = host.getBoundingClientRect();
+  const end = to();
   const mid = (a: number, b: number) => a + (b - a) * slide;
-  lifted.style.width = `${mid(from.width, to.width)}px`;
-  lifted.style.height = `${mid(from.height, to.height)}px`;
-  lifted.style.left = `${mid(from.x, to.x) - page.x}px`;
-  lifted.style.top = `${mid(from.y, to.y) - page.y}px`;
+  lifted.style.width = `${mid(from.width, end.width)}px`;
+  lifted.style.height = `${mid(from.height, end.height)}px`;
+  lifted.style.left = `${mid(from.x, end.x) - page.x}px`;
+  lifted.style.top = `${mid(from.y, end.y) - page.y}px`;
 }

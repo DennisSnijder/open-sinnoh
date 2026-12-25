@@ -533,7 +533,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       const view = game.app();
       const still = view ? settle(view) : null;
       draw(still?.view ?? null);
-      if (isRegistered(view)) moveRegistered(host, view, deps.caughtAt());
+      moveRegistered(host, view, deps.caughtAt);
       letters.show(host, still?.printing ?? null);
       announceFrame(announcer, game, deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')?.textContent?.trim() || null, performance.now());
       // Only a script makes the menus unavailable; walking does not (presses are queued), so the HUD doesn't flicker per step.
