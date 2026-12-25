@@ -355,8 +355,8 @@ export const DE: Strings = {
       text: 'Optionale Effekte, die der DS nie gezeigt hat. Das Spiel spielt sich gleich.',
       entries: [
         { label: 'DS', description: 'Der originale Look, wie der DS ihn zeigt.' },
-        { label: 'Dezent', description: 'Sanftes Leuchten, Farben je nach Tageszeit, Lampen, die nachts glühen.' },
-        { label: 'Filmisch', description: 'Dazu Tiefenschärfe, Umgebungsschatten und Sonnenlicht. Anspruchsvoller auf Handys.' },
+        { label: 'Dezent', description: 'Farben je nach Tageszeit, Lampen, die nachts die Straße beleuchten, Schatten in eigener Form.' },
+        { label: 'Filmisch', description: 'Dazu Sonnenlicht durch die Blätter, ziehende Wolken, spiegelndes Wasser und sanfte Unschärfe in der Ferne. Anspruchsvoller auf Handys.' },
       ],
     },
     menuStyle: {
@@ -457,8 +457,8 @@ export const DE: Strings = {
     reduceFlashingText: 'Mildert Blitze, weiße Überblendungen und\nKampfeffekte. Das Spiel bleibt gleich.',
     visualStyle: 'Grafikstil',
     visualStyleEased: 'Auf diesem Gerät reduziert, damit es flüssig\nbleibt. Wähle einen Stil für den vollen Look.',
-    visualStyleHeavy: 'Dazu Tiefenschärfe und Lichtstrahlen.\nAnspruchsvoller: Auf Handys evtl. langsamer.',
-    visualStyleText: 'DS zeigt das Feld wie der DS. DEZENT\nfügt Leuchten, Farbe und Partikel hinzu.',
+    visualStyleHeavy: 'Dazu Licht durch Blätter und Spiegelungen.\nAnspruchsvoller: Auf Handys evtl. langsamer.',
+    visualStyleText: 'DS zeigt das Feld wie der DS. DEZENT\nfügt Lampenlicht, Farbe, Schatten hinzu.',
     menus: 'Menüs',
     menusModern: 'OpenSinnohs Stil für Pokémon, Beutel, PC\nund Pokédex. Das Spiel bleibt gleich.',
     menusOriginal: 'Wie auf dem DS, aus deinem ROM.\nDas Spiel bleibt gleich.',

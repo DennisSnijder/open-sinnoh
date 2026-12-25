@@ -355,8 +355,8 @@ export const EN = {
       text: 'Optional effects the DS never drew. The game plays the same either way.',
       entries: [
         { label: 'DS', description: 'The original look, as the DS draws it.' },
-        { label: 'Subtle', description: 'Soft bloom, colour by the time of day, lamps that glow at night.' },
-        { label: 'Cinematic', description: 'Adds depth of field, ambient shadows and sunlight. Heavier on phones.' },
+        { label: 'Subtle', description: 'Colour by the time of day, lamps that light the street at night, shadows in their own shape.' },
+        { label: 'Cinematic', description: 'Adds sunlight through the leaves, passing clouds, water that mirrors and a soft blur far off. Heavier on phones.' },
       ],
     },
     menuStyle: {
@@ -459,8 +459,8 @@ export const EN = {
     reduceFlashingText: 'Softens lightning, white fades and\nbattle flashes. The game is unchanged.',
     visualStyle: 'VISUAL STYLE',
     visualStyleEased: 'Eased on this device to keep it smooth.\nPick a style for its full look.',
-    visualStyleHeavy: 'Depth of field and light shafts too.\nHeavier: it may run slower on a phone.',
-    visualStyleText: 'DS draws the field as the DS did. SUBTLE\nadds glow, colour and particles.',
+    visualStyleHeavy: 'Light through leaves, clouds and mirrors.\nHeavier: it may run slower on a phone.',
+    visualStyleText: 'DS draws the field as the DS did. SUBTLE\nadds lamplight, colour and shadows.',
     menus: 'MENUS',
     menusModern: "OpenSinnoh's own style for Pokémon, Bag, PC\nand Pokédex. The game is unchanged.",
     menusOriginal: 'As the DS drew them, from your ROM.\nThe game is the same either way.',
