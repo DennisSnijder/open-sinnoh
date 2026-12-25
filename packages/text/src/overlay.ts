@@ -4,7 +4,7 @@
  * Frames are the ROM's window frames when given (`OverlayFrames`: the message box by the FRAME option, the
  * standard field frame for menus and the yes/no box), else original drawn borders (packs without them).
  * Signposts are the ROM's boards with their pictures (`OverlayFrames.signs`); without one, original drawn ones. The waiting
- * arrow is the ROM's too (`OverlayFrames.arrow`), and the menus' cursor is the message font's.
+ * arrow and dial are the ROM's too (`OverlayFrames.arrow`, `dial`), and the menus' cursor is the message font's.
  */
 import { menuRects, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind } from '@opensinnoh/contracts';
 import { LINE_HEIGHT } from './printer.ts';
@@ -15,7 +15,7 @@ export const SCREEN = { width: 256, height: 192 } as const;
 export const YES_NO_BOX = { x: 200, y: 104, width: 48, height: 32 } as const;
 /** YES and NO beside their cursor (Menu_MakeYesNoChoice). */
 const YES_NO_TEXT = 8;
-/** The waiting arrow, from the message box's interior: on the frame's right, two characters down (TextPrinter_DrawScrollArrow). */
+/** The waiting arrow and dial, from the message box's interior: on the frame's right, two characters down (TextPrinter_DrawScrollArrow). */
 const WAITING_ARROW = { x: MESSAGE_BOX.x + MESSAGE_BOX.width + 8, y: MESSAGE_BOX.y + 16 };
 /** CHAR_ARROW_MENU, the menus' cursor (colored_arrow.c). */
 const MENU_CURSOR = '‣';
@@ -121,6 +121,11 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
       const c = arrow?.cells[view.message.arrow];
       if (arrow && c) ctx.drawImage(arrow.image, c.x, c.y, c.w, c.h, (ox + WAITING_ARROW.x - c.ox) * scale, (oy + WAITING_ARROW.y + dy - c.oy) * scale, c.w * scale, c.h * scale);
       else drawArrow(px, at.x + at.width - 8, at.y + at.height - 5, 'down', ink);
+    }
+    if (view.savingIcon !== undefined && frames?.dial) {
+      const { image, cells } = frames.dial;
+      const c = cells[view.savingIcon]!;
+      ctx.drawImage(image, c.x, c.y, c.w, c.h, (ox + WAITING_ARROW.x) * scale, (oy + WAITING_ARROW.y) * scale, c.w * scale, c.h * scale);
     }
     ctx.restore();
   }

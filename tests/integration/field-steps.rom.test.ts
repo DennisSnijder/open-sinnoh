@@ -185,13 +185,17 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     expect(game.scripts.running()).toBe(false);
     expect([...seen]).toContain('platinum:OBJ_EVENT_GFX_PLAYER_M_SAVE save');
     expect(sprite(game).sprite).toBe(start);
-    // The start menu's SAVE too, while it says that the game was saved.
+    // The start menu's SAVE too, while it saves: the player opens the notebook and writes on.
     press(game, 'x', 30);
     const save = (game.app() as StartMenuView).entries.findIndex((e) => e.id === 'save');
     game.tap(`entry:${save}`);
     until(game, () => (game.app() as SaveView).app === 'save' && (game.app() as SaveView).message.page === undefined);
     press(game, 'a', 5);
     expect(sprite(game).pose).toBe('save');
+    const frames = new Set<number>();
+    until(game, () => (frames.add(sprite(game).animTick!), (game.app() as SaveView).phase === 'done'));
+    expect(frames.size).toBeGreaterThan(8);
+    expect(sprite(game).sprite).toBe(start);
     until(game, () => (game.app() as SaveView).message.page === undefined);
     press(game, 'a', 30);
     expect(game.app()).toBeNull();

@@ -18,7 +18,7 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, WAIT_DIAL, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -172,7 +172,8 @@ export class Runner implements ScriptRunner {
     coinWindow: NonNullable<ScriptView['coinWindow']> | null;
     /** The save info window (open_save_info … close_save_info). */
     saveInfo: NonNullable<ScriptView['saveInfo']> | null;
-    savingIcon: boolean;
+    /** The waiting dial's ticks so far; null = not shown. */
+    savingIcon: number | null;
   } = {
     message: null,
     buttonWait: false,
@@ -185,7 +186,7 @@ export class Runner implements ScriptRunner {
     bpWindow: null,
     coinWindow: null,
     saveInfo: null,
-    savingIcon: false,
+    savingIcon: null,
     signpost: null,
     panel: { kind: 'idle', title: '' },
   };
@@ -322,6 +323,11 @@ export class Runner implements ScriptRunner {
     this.question = answer;
   }
 
+  clearMessage(text: Id | null, slots: string[], ticks: number | null): void {
+    this.ui.message = text === null ? null : { printer: new TextPrinter(toPrintOps(this.textOf(text), slots), { speed: TEXT_SPEED.instant }) };
+    this.ui.savingIcon = ticks;
+  }
+
   /** Decomp PrintRegisteredKeyItemUseMessage: once printed, A, B or the d-pad erases the box. A question shows YES/NO. */
   private stepNotice(input: InputFrame): void {
     const printer = this.ui.message?.printer;
@@ -379,6 +385,7 @@ export class Runner implements ScriptRunner {
       }
     }
     this.stepSignpost();
+    if (this.ui.savingIcon !== null) this.ui.savingIcon++;
     // Decomp CurrentFloorWindowSystaskCallback, every frame: the window closes once its var is 0xFFFF.
     const fw = this.ui.floorWindow;
     if (fw?.closeVar && this.getVar(fw.thread, fw.closeVar) === 0xffff) this.ui.floorWindow = null;
@@ -407,7 +414,7 @@ export class Runner implements ScriptRunner {
       ...(this.ui.bpWindow ? { bpWindow: { ...this.ui.bpWindow } } : {}),
       ...(this.ui.coinWindow ? { coinWindow: { ...this.ui.coinWindow } } : {}),
       ...(this.ui.saveInfo ? { saveInfo: this.ui.saveInfo } : {}),
-      ...(this.ui.savingIcon ? { savingIcon: true } : {}),
+      ...(this.ui.savingIcon === null ? {} : { savingIcon: Math.floor(this.ui.savingIcon / WAIT_DIAL.ticks) % WAIT_DIAL.pictures }),
       ...(this.ui.abWait ? { waitsForAB: true as const } : {}),
       ...(this.frontier && !this.frontier.done ? { frontier: this.frontier.view() } : {}),
       panel: this.ui.panel,

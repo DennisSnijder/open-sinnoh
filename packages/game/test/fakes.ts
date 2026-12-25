@@ -82,6 +82,7 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     },
     setPlayerAvatar() {},
     savePose() {},
+    stepSavePose() {},
     cameraFlash() {},
     trainerApproach() {
       throw new Error('fake world: trainerApproach not implemented');
@@ -541,6 +542,11 @@ export const createFakeScriptRunner: CreateScriptRunner = ({ registries, labels,
     },
     ask: () => {
       throw new Error('fake vm: no field questions');
+    },
+    clearMessage: (text, _slots, ticks) => {
+      view.message = text === null ? null : { text, waitingForInput: false };
+      if (ticks === null) delete view.savingIcon;
+      else view.savingIcon = 0;
     },
   };
   return runner;

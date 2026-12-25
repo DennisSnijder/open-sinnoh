@@ -255,6 +255,8 @@ export interface World extends FieldHost {
   checkTriggers(input: InputFrame): void;
   /** Tick step 4. */
   step(input: InputFrame): void;
+  /** 0.81.0. A tick of the player's saving pose under the start menu, while the field waits. */
+  stepSavePose(): void;
   /**
    * 0.34.4. One game tick of the weather tasks' sound and lightning (decomp ov5_021D5EB8.c), on every tick the game counts:
    * `field` is false while a battle or a menu app replaces the field map (FieldMap_Exit stops the weather's loop; the
@@ -505,7 +507,7 @@ export interface NineSliceArt {
  * when the base pack has no frames (the fixture): original drawn borders. `ink` (0.73.0): the cursors' and
  * the waiting arrow's colour on frames that are not light (the Underground's), else dark. `signs` (0.74.0): the
  * signposts' boards (`signpost/<kind>`), each with the message font in its text colours. `arrow` (0.77.0): the message box's
- * waiting arrow in the frame's colours (`windows/scroll_cursor`).
+ * waiting arrow in the frame's colours (`windows/scroll_cursor`). `dial` (0.81.0): the waiting dial (`windows/wait_dial`).
  */
 export interface OverlayFrames {
   message: NineSliceArt;
@@ -513,9 +515,10 @@ export interface OverlayFrames {
   ink?: string;
   signs?: Partial<Record<SignpostKind, SignArt>>;
   arrow?: ArrowArt;
+  dial?: ArrowArt;
 }
 
-/** 0.77.0. The waiting arrow's three pictures, by `ScriptView.message.arrow`. */
+/** 0.77.0. The waiting arrow's three pictures, by `ScriptView.message.arrow`; the dial's eight, by `ScriptView.savingIcon`. */
 export interface ArrowArt {
   image: CanvasImageSource;
   cells: readonly { x: number; y: number; w: number; h: number; ox: number; oy: number }[];

@@ -3076,6 +3076,10 @@ export class FieldWorld implements OpenSinnohWorld {
     this.hero.poseTick = 0;
   }
 
+  stepSavePose(): void {
+    if (this.hero.pose === 'save') this.hero.poseTick++;
+  }
+
   /** Starts the approach of a trainer from the last sighting (decomp ScrCmd_StartApproachingTrainerTask). */
   trainerApproach(localId: number): void {
     const s = this.sighting.find((x) => x.localId === localId);

@@ -46,6 +46,7 @@ describe.skipIf(!romPath)('Route 205 north / Eterna City border (OPENSINNOH_NDS_
       ask: () => {
         throw new Error('no field questions');
       },
+      clearMessage: () => {},
       notice: () => {
         throw new Error('no field messages here');
       },

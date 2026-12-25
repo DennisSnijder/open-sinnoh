@@ -8,7 +8,7 @@
  * The rest of the app sees `Session`.
  */
 import type { ClockTime, Id, PackData } from '@opensinnoh/core';
-import { baseNs, type ArrowArt, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
+import { baseNs, WAIT_DIAL, type ArrowArt, type AssetRef, type AssetSource, type PoketchAppRecord, type FieldRenderer, type Font, type InputFrame, type LoadedFont, type MapEntry, type NineSliceArt, type OverlayFrames } from '@opensinnoh/contracts';
 import { createGame, saveFromJson, saveToJson, type Game, type GameDevice, type NewGameOptions, type PackChange } from '@opensinnoh/game';
 import { createApp, createPoketch } from '@opensinnoh/menus';
 import { mountFieldRenderer } from '@opensinnoh/render';
@@ -69,6 +69,7 @@ interface FrameArt {
   message: NineSliceArt[];
   window: NineSliceArt;
   arrows: ((row: number) => ArrowArt) | undefined;
+  dials: ((row: number) => ArrowArt) | undefined;
   signs: NonNullable<OverlayFrames['signs']>;
   underground: { message: NineSliceArt; window: NineSliceArt; arrow: ArrowArt; text: { fg: string; shadow: string } } | null;
 }
@@ -91,14 +92,15 @@ async function loadFrames(game: Game, assets: AssetSource, font: LoadedFont): Pr
   if (!window) return null;
   const message = await Promise.all(Array.from({ length: MESSAGE_BOX_FRAMES }, (_, f) => art(`windows/message_box_${String(f).padStart(2, '0')}`)));
   if (message.some((m) => !m)) throw new Error('the base pack has the standard window frame but not all 20 message box frames');
-  /** The waiting arrow's pictures by palette row of its sheet; undefined for packs without it (HeartGold's). */
-  const waitingArrow = async (path: string) => {
+  /** The waiting arrow's (3) or dial's (8) pictures by palette row of its sheet; undefined for packs without it (HeartGold's). */
+  const waiting = async (path: string, pictures: number) => {
     const sheet = game.registries.ui2d.get(`${ns}:ui2d/${path}` as Id);
     if (!sheet) return undefined;
     const image = await createImageBitmap(await assets.get(sheet.atlas));
-    return (row: number): ArrowArt => ({ image, cells: sheet.cells.slice(row * 3, row * 3 + 3) });
+    return (row: number): ArrowArt => ({ image, cells: sheet.cells.slice(row * pictures, (row + 1) * pictures) });
   };
-  const [arrows, signArrows, ugArrow] = [await waitingArrow('windows/scroll_cursor'), await waitingArrow('signpost/scroll_cursor'), await waitingArrow('windows/scroll_cursor_underground')];
+  const [arrows, signArrows, ugArrow] = [await waiting('windows/scroll_cursor', 3), await waiting('signpost/scroll_cursor', 3), await waiting('windows/scroll_cursor_underground', 3)];
+  const dials = await waiting('windows/wait_dial', WAIT_DIAL.pictures);
   const [ugMessage, ugWindow] = [await art('windows/message_box_underground'), await art('windows/standard_underground')];
   const underground = ugMessage && ugWindow ? { message: ugMessage, window: ugWindow, arrow: ugArrow!(0), text: game.registries.ui2d.get(`${ns}:ui2d/windows/message_box_underground` as Id)!.textColors![0]! } : null;
   const signs: NonNullable<OverlayFrames['signs']> = {};
@@ -113,7 +115,7 @@ async function loadFrames(game: Game, assets: AssetSource, font: LoadedFont): Pr
       ...(pictures ? { pictures: { image: await createImageBitmap(await assets.get(pictures.atlas)), cells: pictures.cells } } : {}),
     };
   }
-  return { message: message as NineSliceArt[], window, arrows, signs, underground };
+  return { message: message as NineSliceArt[], window, arrows, dials, signs, underground };
 }
 
 function messageFontRecord(game: Game): Font {
@@ -170,7 +172,7 @@ export async function createSession(
     if (!frameArt) return undefined;
     if (underground && game.world.undergroundView()) return { message: underground.message, window: underground.window, ink: underground.text.fg, arrow: underground.arrow };
     const { frame } = game.state.options;
-    return { message: frameArt.message[frame]!, window: frameArt.window, signs: frameArt.signs, ...(frameArt.arrows ? { arrow: frameArt.arrows(frame) } : {}) };
+    return { message: frameArt.message[frame]!, window: frameArt.window, signs: frameArt.signs, ...(frameArt.arrows ? { arrow: frameArt.arrows(frame) } : {}), ...(frameArt.dials ? { dial: frameArt.dials(frame) } : {}) };
   };
   const drawPreview = createPreviewDrawer(assets, () => game.registries);
   const drawFrontier = createFrontierDrawer(assets, () => game.registries);
