@@ -3,10 +3,14 @@
  * .zip (tests/fixtures/mod.ts), refuses one made for another mod API with the reason, lists the installed mod with its
  * version, author and origin, turns it on from its row's sheet (the room's helper becomes the mod's turning 3D
  * character, its glTF and buffer served from the browser's storage), and removes it again from the sheet, turning it
- * off first. The sheet works with the keys too: the d-pad moves between its actions and B closes it.
+ * off first. A mod whose picture the browser cannot decode is refused by the file's name, and one with the longest name
+ * and one-word texts stays inside the window. The sheet works with the keys too: the d-pad moves between its actions and B closes it.
  */
 import { Buffer } from 'node:buffer';
 import { expect, test, type Page } from '@playwright/test';
+import { strToU8 } from 'fflate';
+import { encodePng } from '@opensinnoh/g3d';
+import { readPack } from '../../packages/game/test/packs.ts';
 import { modFiles, modManifest, modZip } from '../fixtures/mod.ts';
 import { openOptionsData, saveGame, sheetIn } from './save.ts';
 import { fastOpening } from './intro.ts';
@@ -42,6 +46,15 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   // A mod for another mod API is refused, with the reason.
   await install(page, modZip(modFiles(modManifest({ engine: '^0.1.0' }))));
   await expect(status(page)).toContainText("The mod was not installed. Lantern folk needs OpenSinnoh's mod version ^0.1.0, and this OpenSinnoh has 1.0.0. Look for a version of the mod made for it.");
+  expect(await rows(page)).not.toContain('mod/lantern-folk');
+
+  // A picture with a good header and damaged pixels: only decoding it tells.
+  const hero = readPack('fixture').registries.sprites!.find((r) => r.id === 'fixture:SPRITE_HERO')!;
+  const png = encodePng(16, 16, Uint8Array.from({ length: 1024 }, (_, i) => (i * 37) % 251));
+  png.fill(0, 50, 120);
+  const { 'patches.json': _, ...plain } = modFiles();
+  await install(page, modZip({ ...plain, 'data.json': strToU8(JSON.stringify({ sprites: [{ ...hero, atlas: 'lantern-folk:hero.png' }] })), 'hero.png': png }));
+  await expect(status(page)).toContainText('The mod was not installed. hero.png: the picture is damaged and cannot be read.');
   expect(await rows(page)).not.toContain('mod/lantern-folk');
 
   // The good one (zipped in its folder) is installed and listed with its version, author and origin.
@@ -107,4 +120,33 @@ test('installs a mod from a .zip, turns it on and removes it', async ({ page }) 
   await openOptionsData(page);
   expect(await rows(page)).not.toContain('mod/lantern-folk');
   expect(errors).toEqual([]);
+});
+
+test('a mod with the longest name and texts of one word stays inside the window', async ({ page }) => {
+  test.setTimeout(120_000);
+  await fastOpening(page);
+  await page.goto('/?packs=fixture');
+  await page.waitForFunction(() => window.openSinnohApp?.game.scripts.view().message?.waitingForInput === true, undefined, { timeout: 20_000 });
+  await page.keyboard.press('z');
+  await page.waitForFunction(() => window.openSinnohApp!.game.canSave());
+  await openOptionsData(page);
+  const name = 'W'.repeat(40);
+  await install(page, modZip(modFiles(modManifest({ name, author: 'M'.repeat(40), description: 'w'.repeat(300) }))));
+  await expect(status(page)).toContainText(`Installed ${name} 1.2.0.`);
+  const row = data(page).locator('[data-setting="mod/lantern-folk"]');
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/data-long-${test.info().project.name}.png` });
+  await row.locator('.options-value').click();
+  await sheetIn(page);
+  await page.screenshot({ path: `${SHOTS}/data-long-sheet-${test.info().project.name}.png` });
+  // No text of the window is wider than its box, and no box leaves the window.
+  const wide = await data(page).evaluate((root) => {
+    const window = root.querySelector('.os-panel')!.getBoundingClientRect();
+    return ['[data-setting="mod/lantern-folk"]', '.options-desc', '.options-sheet', '.options-sheet .os-tab', '.options-sheet-text'].filter((q) => {
+      const e = root.querySelector(q)!;
+      const box = e.getBoundingClientRect();
+      return e.scrollWidth > e.clientWidth + 1 || box.left < window.left - 1 || box.right > window.right + 1;
+    });
+  });
+  expect(wide).toEqual([]);
 });

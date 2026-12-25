@@ -1365,6 +1365,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   depends on the machine: saving it would make a replay of the run differ headless from the first tick on. The
   trade-off: from that call on, the browser run's app state stays where it was while a headless replay would go on.
   Loops stop on the budget long before (50 checks, tens of ms), so only built-ins on huge inputs reach it.
+- **An app that is slow all the time is off for the session too** (game `mod-apps.ts` `APP_TIME`): over a quarter of a
+  second per 30 ticks, five times in a row, with a tick counting for 25 ms at most. Totals and averages alone would turn
+  off an honest app: on a busy machine a call that takes 0.2 ms now and then takes 60 ms because its Worker had to wait.
+  Real time is measured only when the app hands the game a clock (`GameOptions.modClock`, normal play), so headless runs
+  and replays never turn an app off for it. The 500 ms limit of one call leaves out gaps in which the page itself stood
+  still (a computer that slept in the middle of a call).
+- **Every app's Worker starts with the game**, not when the app is first shown: starting one is asynchronous, so a first
+  tick would come later in the browser than headless, and saves and replays would differ. A mod has at most 16 apps instead.
 - **Sandbox limits fail as a typed `SandboxError`** naming the mod and function, and the caller decides (the game
   turns the mod off): a budget of QuickJS interrupt checks per call (about every 10,000 loop iterations; a count,
   not a clock, so it trips at the same point on every run), a heap limit, a result cap and a fixed 64 kB stack.
@@ -1425,6 +1433,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   brings over the base game's own), a static encounter's form is one its species has, and a file of another pack is
   one the game's own records name. A zip's declared sizes and its entry count are checked before anything is
   inflated (a zip bomb), and a malformed pack file is a PackError naming it.
+- **A mod's limits are one list, checked by one piece of code** (game `mod-files.ts`) in the installer and in `check` and
+  `pack`, so an author hears first. A picture's kind and size are read from its header before anything decodes it (a file
+  of 100 bytes can declare 60,000×60,000 pixels), then it is decoded once, so a damaged one is refused at install and not
+  in the middle of the game. Only files that records and models name are looked at; the rest is never drawn. The CLI has
+  no picture decoder and inflates PNGs itself.
+- **A mod's own words never come before ours in its row**: the mod list says where a mod comes from first ("Installed by
+  you."), and its name and texts may hold no control or text-direction characters, which rewrote the words beside them.
 - **A remembered mod that does not load opens the game without the mods**: the device's mod list is cleared and a
   notice names the mod that failed and why (an update of OpenSinnoh, two mods that clash), instead of a start that
   fails forever. Turning on a mod that clashes keeps the game as it was, with why.

@@ -15,8 +15,8 @@ Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [I
 [Changing the game's scripts](#changing-the-games-scripts) · [Engine-owned ops](#engine-owned-ops) ·
 [Static encounters](#static-encounters) · [A map of your own](#a-map-of-your-own) · [Mods and saves](#mods-and-saves) ·
 [Assets, models and characters](#assets-models-and-characters) ·
-[Pokétch apps and camera regions](#pokétch-apps-and-camera-regions) · [Testing a mod](#testing-a-mod) ·
-[Commands](#commands) · [ROM content](#rom-content-what-you-may-never-share)
+[Pokétch apps and camera regions](#pokétch-apps-and-camera-regions) · [Limits](#limits) ·
+[Testing a mod](#testing-a-mod) · [Commands](#commands) · [ROM content](#rom-content-what-you-may-never-share)
 
 ## Quick start
 
@@ -119,7 +119,8 @@ mods/my-mod/
   other packs when they are present.
 - `dependencies`: the base game and its add-ons only (see [Asset packs](#asset-packs)). A mod cannot depend on another
   mod: players turn mods on and off one by one, so the loader and the installer refuse that, saying so.
-- `author` and `description` show in the player's mod list.
+- `name`, `author` and `description` show in the player's mod list: plain text of one line, up to 40, 40 and 300
+  characters (see [Limits](#limits)).
 
 `dev.json` is `{ "at": "<zone>,<x>,<z>[,<facing>]" }`: `opensinnoh dev` prints a link with `&at=` that starts a
 new game on that tile (the app's `?at=`, only with the dev server's `?packs=`). `new` points it beside its person;
@@ -465,8 +466,8 @@ reason to exist after the mod is gone.
 A mod's own files are named from its records as `<mod-id>:<path>` and packed with it. `pack` takes the files your
 records name, and the buffers and images their glTF models name, and nothing else.
 
-- **Replacing a model.** A `models` record is `{ "id", "gltf": "<mod-id>:models/x.gltf" }` (glTF 2.0 with PNG
-  textures). Patch a base model's `gltf` to your file, or add your own model.
+- **Replacing a model.** A `models` record is `{ "id", "gltf": "<mod-id>:models/x.gltf" }` (glTF 2.0 as `.gltf`, not
+  `.glb`, with PNG textures). Patch a base model's `gltf` to your file, or add your own model.
 - **A 3D character in place of a billboard.** A `sprites` record can be a model sprite:
   `{ "id": "fixture:SPRITE_HELPER", "model": "my-mod:MODEL_CHARACTER", "turns": true, "clips": { "stand": "stand", "walk": "walk" } }`.
   `turns` turns the model (front at +Z) to the person's facing; `clips` names the glTF animations played standing and
@@ -557,13 +558,17 @@ the order of your records; the player switches to them with the Pokétch's side 
 - Your code runs only on the game's tick: `view` runs after a `step` changed the state, never while a frame is drawn.
   Every new game and loaded save starts the module afresh, so module variables never carry over: keep everything in
   the state.
-- Limits per call: a budget of about 250,000 loop iterations (an endless loop runs out of it), 1 MB of
-  memory for the app, and a state of at most 64 kB of JSON. In the browser a call that runs past half a second (a
-  built-in function on a huge string, which the budget cannot see) is stopped too.
+- Limits per call: a budget of about 250,000 loop iterations (an endless loop runs out of it), 1 MB of memory for the
+  app, and a state of at most 64 kB of JSON, nested at most 64 deep. In the browser a call that runs past half a second
+  (a built-in function on a huge string, which the budget cannot see) is stopped too.
 - A throw, a limit, or a `view` that is not a drawable turns the app off, and the player is told why. The game itself
   goes on. The app stays off in that save (a replay and a reload see the same) until a new version of your mod is
   installed. A call the browser stopped for time turns it off only until OpenSinnoh is opened again: that depends on
   the machine, so it is kept out of the save.
+- An app that is slow all the time is turned off until OpenSinnoh is opened again too: one that takes over a quarter of
+  the game's time (about 8 ms of every 33 ms tick) for five seconds in a row. A few slow ticks, a phone that hitches or
+  a tab that wakes up do not count. `opensinnoh test` and replays measure no time.
+- A mod has at most 16 apps: each runs in a Worker of its own from the start of the game.
 - Write the app in TypeScript in `poketch/<app>.ts`, as one module with type imports only.
   `packs/fogbound-valley/poketch/compass.ts` is the Mist Compass, whose needle points at what the quest needs next, and
   `packs/demo-mod/poketch/tally.ts` is a small one. `opensinnoh build` writes the `.js` beside each `.ts` (the record's
@@ -584,9 +589,28 @@ objects' `x`/`z`, with its own camera.
 "cameraRegions": [{ "x": 10, "z": 14, "width": 2, "height": 2, "camera": "my-mod:CAMERA_SHRINE", "blend": 24 }]
 ```
 
+## Limits
+
+What a player can install. `opensinnoh check` and `pack` apply the same limits from the same code
+(`packages/game/src/mod-files.ts`), so you hear of a problem before a player does, with the file's name.
+
+| What | Limit |
+|---|---|
+| The whole mod, unpacked | 256 MB and 10,000 files (`.git`, `.DS_Store` and other dotfiles in a picked folder do not count) |
+| `name`, `author` | 40 characters each; no line breaks, control or text-direction characters. Any script and emoji are fine |
+| `description` | 300 characters, the same |
+| A picture (a record's PNG, a model's texture) | a PNG (a model's may be a JPEG) of at most 4096×4096 pixels that decodes |
+| A model | glTF 2.0 as `.gltf` with its JSON. Its buffers and textures are files of the mod or `data:` URIs, never web addresses, and as long as the model says |
+| `data.json`, `patches.json` and a model's JSON | lists and objects nested at most 64 deep |
+| Pokétch apps | 16 in a mod; what one may use is in [Pokétch apps](#pokétch-apps-and-camera-regions) |
+
+Only pictures and models that a record or a model names are looked at: a screenshot in your folder may be any size (and
+`pack` leaves it out). A `.zip` with a damaged file in it is refused too.
+
 ## Testing a mod
 
-- `pnpm opensinnoh check mods/my-mod` loads the mod with its base as the game does and checks every reference. It
+- `pnpm opensinnoh check mods/my-mod` loads the mod with its base as the game does, and checks every reference and the
+  [limits](#limits). It
   shows the mod's own findings: those naming its namespace, or in a record or label its files add, replace or patch.
   `--all` shows the base game's too.
 - `pnpm opensinnoh dev mods/my-mod` reloads the mod in the running game as you save, keeping your place; reload the
@@ -615,7 +639,7 @@ in `packs/`, or in `.opensinnoh-cache/` (where `import` puts it); `--dependency 
 | `new <mod-id> [--base platinum\|fixture] [--output <dir>]` | Makes a mod that runs as it is, in `mods/<mod-id>` by default |
 | `dev <mod>...` | Serves the game with the mods and prints a link per mod with a `dev.json`; builds their scripts at start and on every save, and the game reloads the mods in place |
 | `build <mod>` | Compiles `scripts/*.ts` to `scripts.ir` and the Pokétch apps' `poketch/*.ts` to `.js` |
-| `check <mod> [--all]` | Loads the mod with its base and checks every record and reference; shows the mod's findings (`--all`: every one) |
+| `check <mod> [--all]` | Loads the mod with its base and checks every record, reference, picture and model and the [limits](#limits); shows the mod's findings (`--all`: every one) |
 | `eject <label> --pack <mod>` | Writes a base game label as TypeScript into the mod's `scripts/` |
 | `test <mod>` | Runs the mod's replays headless |
 | `pack <mod> [--output <file.zip>]` | Builds, checks as `check` and as the game's installer do, and writes `<id>-<version>.zip` next to the mod folder; warns when the mod replaces base labels, and refuses scripts eject wrote and records naming a folder |
