@@ -74,6 +74,21 @@ describe('the suspend point (OpenSinnoh)', () => {
     expect(f.stored()).toBe(1801);
   });
 
+  it('a game that crashes before its first idle moment keeps the place CONTINUE took it from, once', async () => {
+    const f = fake();
+    f.g.idle = false;
+    f.slots.set(SUSPEND_SLOT, save(500));
+    await f.suspend.loaded(JSON.parse(save(500)) as SaveEnvelope);
+    expect(f.stored()).toBeNull();
+    f.tick(3);
+    expect(await f.suspend.crashed()).toBe(true);
+    expect(f.stored()).toBe(500);
+    const second = fake(f.slots);
+    await second.suspend.loaded(JSON.parse(save(500)) as SaveEnvelope);
+    expect(await second.suspend.crashed()).toBe(false);
+    expect(second.stored()).toBeNull();
+  });
+
   it('a place that crashes again within a minute goes: CONTINUE is the save, also when the page was hidden in between', async () => {
     const f = fake();
     f.tick(100);

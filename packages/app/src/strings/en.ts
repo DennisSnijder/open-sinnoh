@@ -162,6 +162,7 @@ export const EN = {
     incompleteText: (kept: boolean) => `Import your ROM again to repair it. ${kept ? 'Your saves and your place are kept.' : 'Your saves are kept; progress since your last save may be lost.'}`,
     stoppedTitle: 'The game stopped because of an error.',
     stoppedText: (kept: boolean): string => (kept ? 'Your place is kept: reload, and CONTINUE goes on from about a minute before it, or less.' : 'Progress since your last save may be lost.'),
+    stoppedAtTitle: 'Your save was not changed.',
     /** The browser took the WebGL context away for good (the graphics driver or process went). */
     graphicsText: (kept: boolean) =>
       `The browser lost the game's graphics and did not bring them back. ${kept ? 'Your place is kept: reload, and CONTINUE goes on from there.' : 'Reload to continue; progress since your last save may be lost.'}`,
@@ -173,6 +174,9 @@ export const EN = {
     selectToCopy: 'Select the details above and copy them.',
     reload: 'Reload',
     reimportRom: 'Re-import the ROM',
+    /** Under the message while mods are on: which, and the one the error names (`blamed`) or null. */
+    modsOn: (list: string, many: boolean, blamed: string | null) => (blamed ? `The error came from the mod ${blamed}.${many ? ` Mods on: ${list}.` : ''}` : many ? `Mods are on: ${list}. One of them may be the cause.` : `The mod ${list} is on. It may be the cause.`),
+    withoutMods: 'Start without mods',
   },
 
   /** Another tab or window has the game open (one-tab.ts). */
@@ -265,7 +269,7 @@ export const EN = {
     visualsEased: 'Visuals eased to keep the game smooth',
     newGameStarted: 'New game started.',
     backAtSave: 'Back at your last save.',
-    backAtSaveDropped: (n: number) => `Back at your last save, without the ${n} ${n === 1 ? 'flag or variable' : 'flags and variables'} the mod kept in it.`,
+    backAtSaveDropped: (n: number) => `Back at your last save, without the ${n} ${n === 1 ? 'thing' : 'things'} the mod kept in it.`,
     /** Turning a mod on or off was refused: the mod stays as it was; `why` is `saveImportMessage`'s. */
     modKept: (on: boolean, name: string, why: string) => `${name} stays ${on ? 'off' : 'on'}. ${why}`,
     saveFirst: 'Save first; the exported file is your last save.',
@@ -275,6 +279,9 @@ export const EN = {
     replaceGame: 'Replace this game with the save file? Progress since your last save is lost.',
     loadedSave: 'Loaded the save file. Save to keep it in this browser.',
     savedRestarting: 'Saved. Restarting…',
+    restarting: 'Restarting…',
+    /** Which mods are on is kept in the browser's storage, and it refused. */
+    notRemembered: (why: string) => `The browser did not keep the choice (${why}).`,
     checkingStorage: 'Checking the storage of this browser…',
     keepDone: 'Done. The browser will keep your game and saves.',
     keepRefused: 'The browser did not agree. It may clear your game when space is low, so export your save now and then.',
@@ -524,9 +531,11 @@ export const EN = {
     reportsText: 'Error reports and a speed summary, no\nnames. Visits counted without cookies.',
     on: 'ON',
     off: 'OFF',
-    modTitle: 'Mods change the game being played:\nopen Options in a game.',
+    modTitle: 'The page address picks the mods here:\nopen Options in a game.',
+    modConfirmOnTitle: 'Turn this mod on? OpenSinnoh opens again with it. Your save is not changed.',
+    modConfirmOffTitle: 'Turn this mod off? OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.',
     modConfirmOn: 'Turn this mod on? The game restarts from your last save, with the mod: progress since then is lost.',
-    modConfirmOff: 'Turn this mod off? The game restarts from your last save, without what the mod kept in it (its flags and variables): progress since then is lost. If the save still uses the mod, it stays on.',
+    modConfirmOff: 'Turn this mod off? The game restarts from your last save, without what you did in the mod: progress since then is lost. A copy of the save as it is now stays under EARLIER SAVE. If the save still uses the mod, it stays on.',
     installMod: 'INSTALL A MOD',
     chooseZip: 'CHOOSE .ZIP',
     installModText: "Adds a mod from its .zip file. Mods are\ndata only: installing one runs no code.",
@@ -539,7 +548,7 @@ export const EN = {
     turnOn: 'TURN ON',
     turnOff: 'TURN OFF',
     removeModConfirm: (name: string, on: boolean) => `Remove ${name} from this browser?${on ? ' It is turned off first: the game restarts from your last save without it, and progress since then is lost.' : ''}`,
-    removeModTitle: 'The mod is on: open Options in a game\nto turn it off and remove it.',
+    removeModConfirmTitle: (name: string) => `Remove ${name} from this browser? It is on: OpenSinnoh opens again without it. Your save is not changed: CONTINUE asks you before it leaves anything out.`,
     /** A mod row whose add-on is missing or at another version (`need`: core `AddonNeed`, the first it lacks). */
     modNeeds: (need: { id: string; range: string; have: string | null }) =>
       need.have !== null
@@ -550,7 +559,30 @@ export const EN = {
   },
 
   /** Installing and removing mods (Options › DATA; mod-install.ts): results and why a mod was refused, in plain words. */
+  /** A save and the mods it was made with (save-copy.ts). */
+  modSaves: {
+    /** `off`: at least one of them is not in the game now; else they are at another version. */
+    leave: (list: string, off: boolean) => (off ? `Go on without ${list}?` : `Go on with this version of ${list}?`),
+    leaveText: (n: number) => (n === 1 ? 'Your save holds 1 thing you did there, and this game has no place for it now. If you go on, it is left out.' : `Your save holds ${n} things you did there, and this game has no place for them now. If you go on, they are left out.`),
+    copied: 'A copy of your save as it is now stays under Options › DATA.',
+    keepIt: (heartgold: boolean): string => (heartgold ? 'To keep all of it, choose No and add your HeartGold ROM again under Options › DATA.' : 'To keep all of it, choose No and turn the mod on again under Options › DATA.'),
+    keepOld: 'To keep all of it, choose No and install the older version again.',
+    noRoom: 'Go on without a copy?',
+    noRoomText: 'The browser has no room for the copy of your save, so what is left out cannot be brought back. Choose No to free some space first, or to export your save under Options › DATA.',
+    /** No was the answer. */
+    stayed: 'Nothing was changed. Your save is as it was.',
+    /** The game saved, but the copy of the save before it did not fit. */
+    savedNoCopy: 'Saved. The browser had no room for the copy of your save from before the mods changed.',
+    /** A mod was turned on again that the copy still has the things of. */
+    copyHasIt: (name: string) => `The copy of your save from before the mods changed still has what you did in ${name}: Options › DATA, EARLIER SAVE.`,
+    row: 'EARLIER SAVE',
+    restore: 'RESTORE',
+    rowText: (when: string, mods: string) => (mods ? `From before the mods changed, ${when}.\nMade with ${mods}.` : `From before the mods changed, ${when}.\nMade without mods.`),
+    confirm: (when: string, mods: string) => `Go back to your save of ${when}, ${mods ? `with ${mods} on` : 'without mods'}? The save you have now takes its place as the copy. The game restarts, and progress since your last save is lost.`,
+  },
   mods: {
+    /** Names in a sentence. */
+    list: (names: readonly string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`),
     installed: (name: string, version: string) => `Installed ${name} ${version}. Turn it on below.`,
     /** Installed, but an add-on it needs is not added yet (`addon`: `addonName`). */
     installedNeeds: (name: string, version: string, addon: string) => `Installed ${name} ${version}. It needs ${addon} before it can be turned on.`,
@@ -572,8 +604,7 @@ export const EN = {
     /** A mod's Pokétch app could not run here (the browser stopped a call, or the sandbox did not load): off until a reload. */
     appStopped: (app: string, why: string) => `The Pokétch app ${app} could not run and is off until OpenSinnoh is opened again. ${why}`,
     /** Remembered mods that do not load (game-view.ts): the game opened without them. */
-    leftOff: (names: string, why: string) => `The game opened without its mods: ${names} does not load (${why}). Turn the mods on again in Options › DATA once it is fixed.`,
-    leftOffTogether: (names: string, why: string) => `The game opened without its mods: ${names} do not load together (${why}). Turn on the ones you want again in Options › DATA.`,
+    leftOff: (names: string, many: boolean, why: string, rest: string) => `The game opened without ${names}: ${many ? 'they do' : 'it does'} not load (${why}). ${rest ? `Still on: ${rest}. ` : ''}Turn ${many ? 'them' : 'it'} on again in Options › DATA once that is fixed.`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',

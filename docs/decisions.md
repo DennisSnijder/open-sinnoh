@@ -307,6 +307,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   and vars go, and so do saved objects it patched into a base zone (their event is gone); anything else is a
   `PackMismatchError` that says where the save still uses the mod. A mod added while the player stands in a zone it
   patched shows its new objects on the next entry: a loaded save spawns only its saved objects, as on the DS.
+- **Nothing of a mod leaves a save before the player said yes.** `savePackChange` counts what a pack set has no place for
+  (flags, vars, names, objects' places, Pokétch apps, interviews) and whose it is; CONTINUE, MYSTERY GIFT, an imported
+  file and a mod change that costs another mod something ask first, on No. Turning one mod off is its own question.
+- **One copy of the save from before the mods changed** (app `save-copy.ts`, slot `before-mods`, scoped as the others):
+  made at that yes, and by any write that puts another mod set over the same adventure. It stays while a mod that only
+  the copy has comes back, and until the next change otherwise. Options › DATA puts it back (the two change places) with
+  its mods on. No room for it is said, and never stops a save.
 - **Loading a save is not a map change** (FieldTask_LoadSavedGameMap): no flag clearing, weather reset,
   onTransition or blackout spawn; the saved objects return. `World.enter('load' | 'arrival')` is told
   which it is, never guesses. Arrivals (warps, new game) set first-arrival and fly flags.
@@ -328,7 +335,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that is closed or reloaded gets `pagehide` before `visibilitychange`, and may be gone after it: the point is put and
   its transaction committed there, before the save database closes. A crash keeps the place only while that cannot
   stand between the player and the save: it never replaces the last minute's point with the moment just before the
-  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save.
+  crash, and a second crash before a minute of play drops the point, so CONTINUE is the save. A game that crashes
+  before its first idle moment keeps the place CONTINUE took it from, by the same rule.
 - **A lost connection to the save database** (iOS, after a long time in the background) is opened again once and the
   call repeated; every call is one whole put, get or delete, so twice is the same as once.
 - **A save the game must have before it goes on** (the credits' reset, the Battle Tower's REST) waits in a dialog with
@@ -1425,9 +1433,14 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   brings over the base game's own), a static encounter's form is one its species has, and a file of another pack is
   one the game's own records name. A zip's declared sizes and its entry count are checked before anything is
   inflated (a zip bomb), and a malformed pack file is a PackError naming it.
-- **A remembered mod that does not load opens the game without the mods**: the device's mod list is cleared and a
-  notice names the mod that failed and why (an update of OpenSinnoh, two mods that clash), instead of a start that
-  fails forever. Turning on a mod that clashes keeps the game as it was, with why.
+- **A remembered mod that does not load is left off alone**: the others stay on (each in its order, unless it does not
+  load with those before it), and the menu names it and why (an update of OpenSinnoh, two mods that clash), instead of a
+  start that fails forever. Turning on a mod that clashes keeps the game as it was, with why.
+- **"Start without mods"** is on the crash screen and a failed start's notice while mods are on (app `mods-on.ts`): it
+  clears the remembered list and opens the page again, no save is touched. It covers what no check at install finds: a
+  script that throws, a picture that does not decode, the title's own loop. The error's `<mod>:` id names the likely one.
+- **At the title, mods are turned on and off for the next start**: only the remembered list changes and the page opens
+  again; CONTINUE asks about the save. Dev packs, named in the address, change in a game only.
 - **An update within the major adapts the save as a removal does**, scoped to what the new version lacks: its flags,
   vars, patched-in objects and Pokétch apps go; anything else of it the save still names keeps the old version.
 - **`pack` refuses a script eject wrote** (its first line, `EJECTED_MARK`), on top of the warning for replaced labels:
@@ -1731,6 +1744,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Privacy and telemetry
 
+- **Error reports say whether mods are on, and which of OpenSinnoh's own.** Any other mod is the player's: its name, id
+  and the ids and files of it become `[mod]` (scrub.ts), in the copied text too.
 - **Error reports are opt-in** (asked at setup; nothing is sent before the answer). Sentry loads as a
   lazy chunk only when allowed and only in builds with a DSN; no default integrations, tracing, replay
   or PII. A scrubber replaces names, quoted text, file names and local paths, and keeps only allowed URL

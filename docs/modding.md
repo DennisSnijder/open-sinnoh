@@ -455,6 +455,11 @@ remove:
   Pokémon, item or other part of the save names one of its records. Then its flags and vars are dropped, and so are
   the saved places of objects it patched into the base game's maps. Otherwise Options says where the save still uses
   the mod, and it stays on.
+- **The player is asked first** whenever something of a mod would go: at CONTINUE too, when a mod is off that the save
+  was made with. The save from before the change is kept as EARLIER SAVE under Options › DATA (one copy, replaced at the
+  next change of mods), and putting it back turns its mods on again.
+- **A mod that stops the game** (a script that throws, a picture that does not load) is named on the crash screen when
+  the error holds one of its ids, with "Start without mods" beside it; mods can be turned off at the title as well.
 - The base game must be the same as when the save was made.
 
 So prefer flags and vars over items and Pokémon of your own when you can, and give anything a player may keep a
@@ -517,7 +522,7 @@ A minor version of the asset pack only adds records; a new major one may change 
   DATA row is muted and says which add-on it needs and where to add it, and turning it on is refused with the same
   reason. When the add-on is added, the mod is checked against it as it is turned on. A mod that was on when the add-on
   went (removed in Options, or replaced by an update that asks for the ROM again) is turned off when the game opens,
-  with a notice.
+  with a notice in the main menu, and CONTINUE asks before the save loses anything of either.
 - **Saves** record the asset pack since 1.1.0 (it holds places, Pokémon and items now), as they record a mod: a save
   made without it loads with it, and one loads without it while nothing in it is the add-on's.
 - **For the commands**, import it once next to the base game: `pnpm opensinnoh import <heartgold.nds> --output

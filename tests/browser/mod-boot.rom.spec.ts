@@ -1,7 +1,7 @@
 /**
  * A remembered mod that no longer loads (OPENSINNOH_NDS_ROM; skipped without it): an installed mod made for another mod
- * API version, turned on on this device, would stop the imported game from ever opening. It opens without its mods,
- * forgets them, and the notice says which mod failed and why.
+ * API version, turned on on this device, would stop the imported game from ever opening. It opens without that mod,
+ * forgets it, and the notice says which mod failed and why.
  */
 import { expect, test } from '@playwright/test';
 import { strToU8 } from 'fflate';
@@ -34,7 +34,7 @@ test('a remembered mod that does not load: the game opens without the mods and s
   }, [JSON.stringify(pack), [...strToU8('x')]] as [string, number[]]);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
-  await expect(page.locator('.ui-notice')).toContainText('The game opened without its mods: Old lantern does not load (old-lantern needs engine ^0.1.0, have 1.0.0).', { timeout: 30_000 });
+  await expect(page.locator('.ui-notice')).toContainText('The game opened without Old lantern: it does not load (old-lantern needs engine ^0.1.0, have 1.0.0). Turn it on again in Options › DATA once that is fixed.', { timeout: 30_000 });
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:mods'))).toBe('[]');
   expect(await page.evaluate(() => window.openSinnohGame!.snapshot().state.packs.map((p) => p.id))).toEqual(['platinum']);
   expect(errors).toEqual([]);

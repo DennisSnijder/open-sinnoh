@@ -112,9 +112,12 @@ export function createSuspend(deps: { game: () => Game; store: SuspendStore; on(
       await write(idle);
       return true;
     },
-    /** A game was loaded or started: the old moment is gone, and the stored point is cleared. */
-    loaded(): Promise<void> {
-      idle = null;
+    /**
+     * A game was loaded (`from`) or started: the old moment is gone, and the stored point is cleared. `from` is the first
+     * moment: a game that crashes before the next (a mod's broken map) still has the place CONTINUE took it from.
+     */
+    loaded(from: SaveEnvelope | null = null): Promise<void> {
+      idle = from;
       since = IDLE_EVERY;
       played = wroteAt = 0;
       written = false;
@@ -141,11 +144,13 @@ export function createSuspend(deps: { game: () => Game; store: SuspendStore; on(
   };
 }
 
-/** What tells two saves apart, whatever their schema version; null when unreadable. */
-function read(json: string): { ticks: number; seed: unknown; trainer: unknown; savedAt: number } | null {
+/** What tells two saves apart, whatever their schema version, and the packs in it; null when unreadable. */
+export function readSave(json: string): { ticks: number; seed: unknown; trainer: unknown; savedAt: number; /** `id@version`. */ packs: string[] } | null {
   try {
-    const { state, savedAt } = JSON.parse(json) as { state?: { tick?: unknown; seed?: unknown; trainerId?: unknown }; savedAt?: unknown };
-    return typeof state?.tick === 'number' ? { ticks: state.tick, seed: state.seed, trainer: state.trainerId, savedAt: typeof savedAt === 'string' ? Date.parse(savedAt) : NaN } : null;
+    const { state, savedAt } = JSON.parse(json) as { state?: { tick?: unknown; seed?: unknown; trainerId?: unknown; packs?: { id: string; version: string }[] }; savedAt?: unknown };
+    if (typeof state?.tick !== 'number') return null;
+    const packs = Array.isArray(state.packs) ? state.packs.map((p) => `${p.id}@${p.version}`) : [];
+    return { ticks: state.tick, seed: state.seed, trainer: state.trainerId, savedAt: typeof savedAt === 'string' ? Date.parse(savedAt) : NaN, packs };
   } catch {
     return null;
   }
@@ -156,8 +161,8 @@ function read(json: string): { ticks: number; seed: unknown; trainer: unknown; s
  * (the oldest saves have neither). False when either is unreadable.
  */
 export function otherAdventure(a: string, b: string): boolean {
-  const x = read(a);
-  const y = read(b);
+  const x = readSave(a);
+  const y = readSave(b);
   if (!x || !y) return false;
   const differ = (p: unknown, q: unknown) => p !== undefined && q !== undefined && p !== q;
   return differ(x.seed, y.seed) || differ(x.trainer, y.trainer);
@@ -169,8 +174,8 @@ export function otherAdventure(a: string, b: string): boolean {
  * either way. An unreadable one loses (its load would report the problem).
  */
 function pointWins(point: string, save: string): boolean {
-  const p = read(point);
-  const s = read(save);
+  const p = readSave(point);
+  const s = readSave(save);
   if (!p || !s) return p !== null;
   return otherAdventure(point, save) ? !(s.savedAt > p.savedAt) : p.ticks > s.ticks;
 }

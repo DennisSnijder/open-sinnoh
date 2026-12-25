@@ -14,8 +14,13 @@ export interface PackChange {
   removed: string[];
   /** `id@old→new` of the mods at another version within their major. */
   updated: string[];
-  /** The removed mods' flags and vars the save had set, dropped. */
+  /**
+   * What the save kept of the removed and updated mods that the packs have no place for, dropped: flags, vars, names,
+   * the saved places of objects, Pokétch apps (with their state) and TV interviews naming one.
+   */
   dropped: number;
+  /** The ids of the mods that lose it. */
+  losing: string[];
 }
 
 /** A loaded pack as the pack-set rule sees it (core `LoadedPacks.order`): a mod has a `base`, an add-on is `addon`. */
@@ -43,7 +48,7 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
   const savedVersion = new Map(saved.map((p) => [p.id, p.version]));
   const loaded = new Set(current.map((p) => p.id));
   const at = (p: { id: string; version: string }) => `${p.id}@${p.version}`;
-  const change: PackChange = { added: [], removed: [], updated: [], dropped: 0 };
+  const change: PackChange = { added: [], removed: [], updated: [], dropped: 0, losing: [] };
   const needed: string[] = [];
   const extra: string[] = [];
   const updated: { id: string; version: string }[] = [];
@@ -72,16 +77,28 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     /** An id of a removed or updated mod that the packs no longer have. */
     const gone = (id: Id | null): id is Id => id !== null && changed.has(nsOf(id));
     const lacks = (to: RegistryName | 'labels', id: Id) => gone(id) && (to === 'labels' ? !(labels?.has(id) ?? false) : !registries[to].has(id));
-    const flags = Object.fromEntries(Object.entries(state.flags).filter(([k]) => !lacks('flags', k as Id)));
-    const vars = Object.fromEntries(Object.entries(state.vars).filter(([k]) => !lacks('vars', k as Id)));
-    const names = Object.entries(state.names.extra ?? {}).filter(([k]) => !removed.some((m) => m.id === nsOf(k as Id)));
-    if (names.length) state.names.extra = Object.fromEntries(names);
+    const losing = new Set<string>();
+    /** Drops what `ids` of the changed mods kept. */
+    const drop = (ids: readonly string[]) => {
+      change.dropped++;
+      for (const id of ids) losing.add(id);
+    };
+    /** `of` without the entries `goes` names, each a loss of its namespace's mod. */
+    const without = <T>(of: Record<string, T>, goes: (id: Id) => boolean): Record<string, T> =>
+      Object.fromEntries(Object.entries(of).filter(([k]) => !goes(k as Id) || (drop([nsOf(k as Id)]), false)));
+    state.flags = without(state.flags, (k) => lacks('flags', k));
+    state.vars = without(state.vars, (k) => lacks('vars', k));
+    const names = without(state.names.extra ?? {}, (k) => removed.some((m) => m.id === nsOf(k)));
+    if (Object.keys(names).length) state.names.extra = names;
     else delete state.names.extra;
-    change.dropped = Object.keys(state.flags).length - Object.keys(flags).length + Object.keys(state.vars).length - Object.keys(vars).length;
-    state.flags = flags;
-    state.vars = vars;
-    // An object a mod patched into a base zone has no event without it: its saved place goes too.
-    state.objects = state.objects.filter((o) => (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId));
+    // An object a mod patched into a base zone has no event without it: its saved place goes too. The save does not say
+    // whose it was, so it counts for every mod that is off (or, with none off, at another version).
+    const patchers = (removed.length ? removed : updated).map((m) => m.id);
+    state.objects = state.objects.filter((o) => {
+      const known = (registries.distortionRooms.get(o.zone)?.objects ?? registries.zones.get(o.zone)?.events.objects ?? []).some((e) => e.localId === o.localId);
+      if (!known) drop(changed.has(nsOf(o.zone as Id)) ? [nsOf(o.zone as Id)] : patchers);
+      return known;
+    });
     // Where the player came from, when that is a mod's zone the packs lack (just out of it): the previous location (decomp
     // FieldOverworldState previous, which only get_previous_map_id and Route 206's Cycling Road gate check read, and
     // the next map change overwrites) becomes the zone the player stands in, as the clear's continue sets it; the
@@ -94,19 +111,30 @@ export function savePackChange(state: GameState, registries: Registries, packs: 
     const p = state.poketch;
     const goneApps = p.apps.filter((a) => gone(a) && !registries.poketchApps.has(a));
     if (goneApps.length) {
+      for (const a of goneApps) drop([nsOf(a as Id)]);
       const kept = p.apps.filter((a) => !goneApps.includes(a));
       if (p.current !== null && goneApps.includes(p.current)) p.current = kept[0] ?? null;
       p.apps = kept;
     }
-    if (p.appState) for (const a of Object.keys(p.appState) as Id[]) if (gone(a) && !registries.poketchApps.has(a)) delete p.appState[a];
+    if (p.appState)
+      for (const a of Object.keys(p.appState) as Id[])
+        if (gone(a) && !registries.poketchApps.has(a)) {
+          delete p.appState[a];
+          drop([nsOf(a)]);
+        }
     if (p.appsOff) for (const a of Object.keys(p.appsOff) as Id[]) if (gone(a)) delete p.appsOff[a];
-    state.tv.interviews = state.tv.interviews.map((r) => (r?.data.kind === 'poketch' && r.data.app !== null && gone(r.data.app) && !registries.poketchApps.has(r.data.app) ? null : r));
+    state.tv.interviews = state.tv.interviews.map((r) => {
+      if (r?.data.kind !== 'poketch' || r.data.app === null || !gone(r.data.app) || registries.poketchApps.has(r.data.app)) return r;
+      drop([nsOf(r.data.app)]);
+      return null;
+    });
     const uses = collectRefs(GAME_STATE_SCHEMA, state, 'state').filter((u) => u.to !== 'assets' && lacks(u.to, u.id));
     if (uses.length) {
       const inUse = [...removed, ...updated].filter((m) => uses.some((u) => nsOf(u.id) === m.id));
       throw new PackMismatchError(`${message()}; the save still uses ${inUse.map((m) => m.id).join(', ')}`, inUse.map(at), [], uses.slice(0, USES_SHOWN).map((u) => `${u.path} (${u.id})`));
     }
     change.removed = removed.map(at);
+    change.losing = [...losing];
   }
   if (change.added.length || change.removed.length || change.updated.length) state.packs = current.map(({ id, version }) => ({ id, version }));
   return change;
@@ -121,7 +149,7 @@ export function validateSave(input: unknown, registries: Registries, packs: read
   return checkSave(input, registries, packs, labels).env;
 }
 
-/** `validateSave`, and what the pack-set rule changed (mods added, removed, updated; flags and vars dropped). */
+/** `validateSave`, and what the pack-set rule changed (mods added, removed, updated; what was dropped). */
 export function checkSave(input: unknown, registries: Registries, packs: readonly SavedPack[], labels: Labels): { env: SaveEnvelope; change: PackChange } {
   if (typeof input !== 'object' || input === null || (input as { format?: unknown }).format !== 'lantern-nds-save') throw new NotASaveError('This file is not an OpenSinnoh save.');
   const version = (input as { state?: { schemaVersion?: unknown } } | null)?.state?.schemaVersion;

@@ -52,7 +52,7 @@ export interface DataActions {
    * Asks for a save file and puts it in the game (in a game) or in the save slot (at the title), once `ask` says YES. A
    * cartridge save is shown first: `review` says whether the player wants it.
    */
-  importSave(ask: (question: string) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>): Promise<string>;
+  importSave(ask: (question: string) => Promise<boolean>, review: (facts: SheetFacts) => Promise<boolean>, askLoss: AskLoss): Promise<string>;
   /** The demo's way to the ROM page (the player's own game); null when this is not the demo. */
   demo: { leave(): Promise<string> } | null;
   /** The imported game's actions; null when the run has no imported ROM (dev packs, the demo). */
@@ -70,16 +70,24 @@ export interface DataActions {
   } | null;
   /**
    * The mods for this game: turning one on or off (it rebuilds the game), installing one from a file (`folders`: the
-   * browser can pick a folder) and removing an installed one (turned off first when it is on).
+   * browser can pick a folder) and removing an installed one (turned off first when it is on). At the title (`atTitle`:
+   * where the mods that are on are remembered) a change is to that list alone: the page opens again with it, and the
+   * save is not touched. `ask`: a question it may have after all, a title and a text, before a save loses something.
    */
   mods: {
     list(): ModRow[];
-    set(id: string, on: boolean): Promise<string>;
+    atTitle: boolean;
+    set(id: string, on: boolean, ask: AskLoss): Promise<string>;
     install(from: 'zip' | 'folder'): Promise<string>;
     folders: boolean;
-    remove(id: string): Promise<string>;
+    remove(id: string, ask: AskLoss): Promise<string>;
   };
+  /** The save from before the mods changed (save-copy.ts), or null: when it was saved and its mods by name; `restore` puts it back in the save slot and restarts. */
+  earlier: { when: string; mods: string; restore(): Promise<string> } | null;
 }
+
+/** Asks whether a save may lose something: the question and what it means. */
+export type AskLoss = (question: string, text: string) => Promise<boolean>;
 
 /** What a sheet lists under its line: named values (several lines for a list) and a titled list. */
 export interface SheetFacts {
@@ -638,7 +646,7 @@ export const SETTINGS: readonly Setting[] = [
     (env) => (env.where === 'title' ? S.options.importSaveTitle : S.options.importSaveGame),
     async (env) => {
       try {
-        return await env.data.importSave((q) => env.ask(q), async (facts) => (await env.choose(S.cartSave.title, S.cartSave.text, [{ label: S.cartSave.use }], { icon: 'file', facts })) !== null);
+        return await env.data.importSave((q) => env.ask(q), async (facts) => (await env.choose(S.cartSave.title, S.cartSave.text, [{ label: S.cartSave.use }], { icon: 'file', facts })) !== null, askLoss(env));
       } catch (e) {
         if (e instanceof DialogRefused) throw e;
         // Why a file cannot be used takes more than the help line's room: a sheet with the whole reason.
@@ -647,6 +655,15 @@ export const SETTINGS: readonly Setting[] = [
       }
     },
     { group: 'saves' },
+  ),
+  // The save from before the mods changed (save-copy.ts), once there is one.
+  action(
+    'earlierSave',
+    () => S.modSaves.row,
+    () => S.modSaves.restore,
+    (env) => S.modSaves.rowText(env.data.earlier!.when, env.data.earlier!.mods),
+    (env) => env.data.earlier!.restore(),
+    { group: 'saves', available: (env) => !!env.data.earlier, confirm: (env) => S.modSaves.confirm(env.data.earlier!.when, env.data.earlier!.mods) },
   ),
   // The suspend point (suspend.ts): the game is kept when the app is hidden; CONTINUE picks up there once.
   {
@@ -711,13 +728,20 @@ export const SETTINGS: readonly Setting[] = [
   },
 ];
 
+/** The question before a save loses something (`AskLoss`), in OPTIONS' own dialog. */
+const askLoss =
+  (env: SettingsEnv): AskLoss =>
+  (question, text) =>
+    env.ask(`${question} ${text}`, true);
+
 /**
  * The Mods rows, after the fixed ones: installing a mod from a .zip (and a folder, where the browser picks one), then
  * per mod its row (`mod/<id>`: a tap id splits on colons) with ON or OFF, its version, author, origin and what it adds.
  * A runs the mod's change after a question: the row turns a bundled or dev server mod on or off; an installed mod's
- * opens a sheet with TURN ON/OFF and REMOVE (only REMOVE at the title, where mods are not turned on or off). A mod that
- * needs an add-on this game lacks is muted and says which and how to add it: a bundled or dev server one does nothing,
- * an installed one's sheet only removes it.
+ * opens a sheet with TURN ON/OFF and REMOVE. At the title the same rows change only which mods are on (`DataActions`); dev
+ * packs, whose mods the page's address names, are changed in a game only. A mod that needs an add-on this game lacks
+ * is muted and says which and how to add it: a bundled or dev server one does nothing, an installed one's sheet only
+ * removes it.
  */
 function modSettings(env: SettingsEnv): Setting[] {
   const now = (e: SettingsEnv, id: string) => e.data.mods.list().find((m) => m.id === id)!;
@@ -731,14 +755,16 @@ function modSettings(env: SettingsEnv): Setting[] {
   /** Turning the mod on or off, after its question. */
   const toggle = async (e: SettingsEnv, id: string) => {
     const on = now(e, id).on;
-    return (await e.ask(on ? S.options.modConfirmOff : S.options.modConfirmOn)) ? e.data.mods.set(id, !on) : '';
+    const question = e.where === 'title' ? (on ? S.options.modConfirmOffTitle : S.options.modConfirmOnTitle) : on ? S.options.modConfirmOff : S.options.modConfirmOn;
+    return (await e.ask(question)) ? e.data.mods.set(id, !on, askLoss(e)) : '';
   };
+  const fixed = (e: SettingsEnv) => (e.where === 'title' && !e.data.mods.atTitle ? S.options.modTitle : null);
   for (const mod of env.data.mods.list()) {
     const line = () => S.options.modLine(mod.version, mod.author, mod.source, mod.description);
     const value = (e: SettingsEnv) => (now(e, mod.id).on ? S.options.on : S.options.off);
     const needs = mod.needs[0] ? S.options.modNeeds(mod.needs[0]) : null;
     if (mod.source !== 'installed') {
-      rows.push(action(`mod/${mod.id}`, () => mod.name, value, line, (e) => toggle(e, mod.id), { group: 'mods', disabled: (e) => needs ?? (e.where === 'title' ? S.options.modTitle : null), available: () => !mod.hidden }));
+      rows.push(action(`mod/${mod.id}`, () => mod.name, value, line, (e) => toggle(e, mod.id), { group: 'mods', disabled: (e) => needs ?? fixed(e), available: () => !mod.hidden }));
       continue;
     }
     rows.push(
@@ -749,14 +775,14 @@ function modSettings(env: SettingsEnv): Setting[] {
         line,
         async (e) => {
           const on = now(e, mod.id).on;
-          const actions = [...(e.where === 'game' && !needs ? [{ label: on ? S.options.turnOff : S.options.turnOn }] : []), { label: S.options.remove, danger: true }];
+          const actions = [...(!needs && !fixed(e) ? [{ label: on ? S.options.turnOff : S.options.turnOn }] : []), { label: S.options.remove, danger: true }];
           const picked = await e.choose(mod.name, needs ? `${line()} ${needs.replace(/\s*\n\s*/g, ' ')}` : line(), actions);
           if (picked === null) return '';
           if (picked < actions.length - 1) return toggle(e, mod.id);
-          return (await e.ask(S.options.removeModConfirm(mod.name, on), true)) ? e.data.mods.remove(mod.id) : '';
+          return (await e.ask(on && e.where === 'title' ? S.options.removeModConfirmTitle(mod.name) : S.options.removeModConfirm(mod.name, on), true)) ? e.data.mods.remove(mod.id, askLoss(e)) : '';
         },
-        // At the title a mod that is on cannot be turned off, so it cannot be removed either; one that is off can.
-        { group: 'mods', disabled: (e) => (e.where === 'title' && now(e, mod.id).on ? S.options.removeModTitle : null), muted: () => needs },
+        // One that is on is turned off before it is removed, so where the title cannot do that the row does nothing.
+        { group: 'mods', disabled: (e) => (now(e, mod.id).on ? fixed(e) : null), muted: () => needs },
       ),
     );
   }

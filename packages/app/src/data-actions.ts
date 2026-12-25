@@ -3,8 +3,8 @@
  * and the mods. Each action answers with the line the row shows, or throws the player's line.
  */
 import { PackError } from '@opensinnoh/core';
-import type { SaveEnvelope } from '@opensinnoh/contracts';
-import { loadGamePacks, PackMismatchError, saveFromJson, type IndexedDbSaveStore } from '@opensinnoh/game';
+import { baseNs, type SaveEnvelope } from '@opensinnoh/contracts';
+import { checkSave, loadGamePacks, PackMismatchError, saveFromJson, type IndexedDbSaveStore, type PackChange } from '@opensinnoh/game';
 import { isCartFile, readCartSave } from './cart-save.ts';
 import { DialogRefused, openFileDialog } from './file-dialog.ts';
 import type { GameOptions } from './game-view.ts';
@@ -13,11 +13,12 @@ import { addonRefErrors, folderFiles, MAX_MOD_MB, ModRefused, zipFiles, type Mod
 import { randomSeed } from './new-game.ts';
 import { toggleMod, type PackSource } from './pack-source.ts';
 import { requestPersistence, storageLine, storageStatus, type StorageStatus } from './platform.ts';
+import { agreeToLoss, packNames, type CopyInfo, type SaveCopy } from './save-copy.ts';
 import { saveImportMessage } from './save-errors.ts';
 import type { Session } from './boot.ts';
 import { storageRefused } from './store.ts';
-import { S } from './strings/index.ts';
-import type { DataActions, ModRow } from './ui/settings.ts';
+import { language, S } from './strings/index.ts';
+import type { AskLoss, DataActions, ModRow } from './ui/settings.ts';
 
 const MAX_SAVE_FILE = 2 * 1024 * 1024;
 
@@ -29,6 +30,11 @@ export interface DataHost extends Pick<GameOptions, 'imported' | 'demo'> {
   /** The mods that are on. */
   mods(): readonly string[];
   atTitle(): boolean;
+  /** The save from before the mods changed (save-copy.ts), and the mods' names by id. */
+  copy: SaveCopy;
+  modNames(): ReadonlyMap<string, string>;
+  /** Opens the page again at the title. */
+  openAgain(): void;
   /** Says it over the game: a load or a rebuild closed the OPTIONS app that asked. */
   notice(text: string): void;
   /** The player's save took the game's place: the suspend point goes. */
@@ -104,19 +110,40 @@ function download(name: string, text: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function createDataActions(host: DataHost): { actions: DataActions; refreshMods(): Promise<void> } {
-  const { source, saves, saveSlot, imported, demo, session, mods, open, swapIn } = host;
+export function createDataActions(host: DataHost): { actions: DataActions; refresh(): Promise<void> } {
+  const { source, saves, saveSlot, copy, imported, demo, session, mods, open, swapIn } = host;
   /** The mods the packs offer, with whether each is on (read when the game starts and after a change). */
   let modList: ModRow[] = [];
   const refreshMods = async () => {
     modList = (await source.mods()).map((m) => ({ ...m, on: mods().includes(m.id) }));
   };
+  let earlier: CopyInfo | null = null;
+  const refreshCopy = async () => {
+    earlier = await copy.info();
+  };
+  /** The mods in the copy (the base game left out: it is always there). */
+  const earlierMods = () => earlier!.packs.map((p) => p.slice(0, p.lastIndexOf('@'))).filter((id) => id !== baseNs(session().game.registries));
+  const agree = (json: string, change: PackChange, to: Session, ask: AskLoss, o: { copied: boolean; asked?: string }) =>
+    agreeToLoss({ change, json, packs: to.game.loadOrder.map((p) => `${p.id}@${p.version}`), copy: o.copied ? copy : null, names: host.modNames(), ask, ...(o.asked === undefined ? {} : { asked: o.asked }) });
+  /** At the title: `next` are on when the page opens again. The save is not touched (CONTINUE asks). */
+  const setModsAtTitle = async (next: readonly string[], kept: (why: string) => string): Promise<string> => {
+    try {
+      loadGamePacks(await source.load(next));
+    } catch (e) {
+      if (e instanceof PackError) throw new Error(kept(e.message), { cause: e });
+      throw e;
+    }
+    const err = source.remember!(next);
+    if (err) throw new Error(kept(S.game.notRemembered(err)));
+    return S.game.restarting;
+  };
   /**
    * Rebuilds the game from the new pack set at the last save (a new game without one). When the save cannot take the
    * new set (it still uses a mod turned off: game save.ts `savePackChange`), nothing changes and the error says why
-   * (`kept`: the player's line, given the reason).
+   * (`kept`: the player's line, given the reason). Null when the save would lose something of another mod than `asked`
+   * (the one being turned off) and the player said no.
    */
-  const setMods = async (next: readonly string[], kept: (why: string) => string): Promise<string> => {
+  const setMods = async (next: readonly string[], asked: string, kept: (why: string) => string, ask: AskLoss): Promise<string | null> => {
     const save = (await saves.get(saveSlot)) ?? null;
     let fresh: Session;
     try {
@@ -129,7 +156,12 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     let result = S.game.newGameStarted;
     if (save !== null) {
       try {
-        const change = await fresh.load(save);
+        const { change } = checkSave(saveFromJson(save), fresh.game.registries, fresh.game.loadOrder, fresh.game.labels);
+        if (!(await agree(save, change, fresh, ask, { copied: true, asked }))) {
+          fresh.dispose();
+          return null;
+        }
+        await fresh.load(save);
         result = change.dropped ? S.game.backAtSaveDropped(change.dropped) : S.game.backAtSave;
       } catch (e) {
         fresh.dispose();
@@ -139,6 +171,10 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
     }
     await swapIn(fresh, next);
     return result;
+  };
+  const refresh = async () => {
+    await refreshMods();
+    await refreshCopy();
   };
   /** What the browser says about its storage, for Options > Data (an imported game only). */
   let storage: StorageStatus | null = null;
@@ -153,7 +189,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       download(`opensinnoh-${source.scope === null ? '' : `${source.scope}-`}save-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
       return S.game.exported;
     },
-    async importSave(ask, review) {
+    async importSave(ask, review, askLoss) {
       const file = await pickFile('.json,.sav,.dsv,application/json,application/octet-stream');
       if (!file) return '';
       if (file.size > MAX_SAVE_FILE) throw new Error(S.game.saveTooLarge);
@@ -165,6 +201,9 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
       const text = cart ? JSON.stringify(cart.save) : new TextDecoder().decode(bytes);
       // Loading validates it (strictly: shape, packs, ids) before anything is kept.
       try {
+        const { game } = session();
+        // At the title the file is stored as it is: CONTINUE asks.
+        if (!host.atTitle() && !(await agree(text, checkSave(saveFromJson(text), game.registries, game.loadOrder, game.labels).change, session(), askLoss, { copied: false }))) return '';
         await session().load(text);
       } catch (e) {
         throw new Error(saveImportMessage(e), { cause: e });
@@ -176,7 +215,7 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         host.notice(text);
         return text;
       }
-      await saves.put(saveSlot, saveFromJson(text) as SaveEnvelope);
+      await copy.replace(saveFromJson(text) as SaveEnvelope);
       // The title read its save when it opened: start again so CONTINUE shows this one.
       location.reload();
       return S.game.savedRestarting;
@@ -218,16 +257,44 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
         return '';
       },
     },
+    get earlier() {
+      if (!earlier || !source.remember) return null;
+      const when = earlier.savedAt.toLocaleString(language(), { dateStyle: 'medium', timeStyle: 'short' });
+      return {
+        when,
+        mods: packNames(earlierMods(), host.modNames()),
+        async restore() {
+          // Its mods, those this browser still has, in the order it was made with; the page opens with them.
+          const ids = earlierMods().filter((id) => modList.some((m) => m.id === id && !m.needs.length));
+          await copy.restore();
+          const err = source.remember!(ids);
+          if (err) console.warn(`the mods of the earlier save are not on: ${err}`);
+          host.openAgain();
+          return S.game.restarting;
+        },
+      };
+    },
     mods: {
       list: () => modList,
-      async set(id, on) {
+      atTitle: source.remember !== undefined,
+      async set(id, on, ask) {
         const name = modList.find((m) => m.id === id)!.name;
         const lacks = on ? await addonProblem(source, mods(), id) : null;
         if (lacks) throw new Error(S.game.modKept(true, name, lacks));
-        const result = await setMods(toggleMod(mods(), id, on), (why) => S.game.modKept(on, name, why));
+        const next = toggleMod(mods(), id, on);
+        const kept = (why: string) => S.game.modKept(on, name, why);
+        if (host.atTitle()) {
+          const text = await setModsAtTitle(next, kept);
+          if (id === JOHTO) storeJohto(on);
+          host.openAgain();
+          return text;
+        }
+        const result = await setMods(next, id, kept, ask);
+        if (result === null) return S.modSaves.stayed;
         if (id === JOHTO) storeJohto(on);
-        await refreshMods();
-        const text = S.game.modToggled(on, name, result);
+        await refresh();
+        const hint = on && earlier?.packs.some((p) => p.startsWith(`${id}@`)) ? ` ${S.modSaves.copyHasIt(name)}` : '';
+        const text = `${S.game.modToggled(on, name, result)}${hint}`;
         // The restart closes the OPTIONS app that asked.
         host.notice(text);
         return text;
@@ -262,21 +329,25 @@ export function createDataActions(host: DataHost): { actions: DataActions; refre
           throw e;
         }
       },
-      async remove(id) {
+      async remove(id, ask) {
         const mod = modList.find((m) => m.id === id)!;
-        // An enabled mod is turned off first, by the save rules (refused while the save still uses it).
-        const result = mod.on ? await setMods(toggleMod(mods(), id, false), (why) => S.mods.removeKept(mod.name, why)) : '';
+        const next = toggleMod(mods(), id, false);
+        const kept = (why: string) => S.mods.removeKept(mod.name, why);
+        // An enabled mod is turned off first, by the save rules (refused while the save still uses it); at the title for the next start.
+        const result = !mod.on ? '' : host.atTitle() ? await setModsAtTitle(next, kept) : await setMods(next, id, kept, ask);
+        if (result === null) return S.modSaves.stayed;
         try {
           await source.installs.remove(id);
         } finally {
-          await refreshMods();
+          await refresh();
         }
         const text = mod.on ? `${S.mods.removed(mod.name)} ${result}` : S.mods.removed(mod.name);
         // Turning it off restarted the game, which closed the OPTIONS app that asked.
-        if (mod.on) host.notice(text);
+        if (mod.on && host.atTitle()) host.openAgain();
+        else if (mod.on) host.notice(text);
         return text;
       },
     },
   };
-  return { actions, refreshMods };
+  return { actions, refresh };
 }
