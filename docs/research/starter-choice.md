@@ -70,8 +70,8 @@ The DS shows no type; the name sits in the message with the species' category.
 - **Composition**: the floor fills the view (the backdrop takes the floor texture's edge colour); the DS view stands in the
   middle on every screen, with room for the open lid (its rim is 54 px above the DS view). The disc comes to rest in front
   of the lid, 1.5 times the DS's size, clear of the balls (the DS's covers them). The windows are the player's message
-  frame and the standard window, at the DS's places (the message 6 px higher, so all fits 720 px at 3×). The Pokémon's
-  types are tags over the message window; the DS shows none. The 3D draws at DS-pixel size; every scale is whole in device
+  frame and the standard window, at the DS's places (the message 6 px higher, so all fits 720 px at 3×). The empty
+  message window is up from the camera's move on. The 3D draws at DS-pixel size; every scale is whole in device
   pixels.
 - **Asks follow the species, not the slot**: the ask is the bank entry (1–3) naming the species now in the
   slot; if none does (a mod's own species), it is "NAME!" and the slot entry's question line.

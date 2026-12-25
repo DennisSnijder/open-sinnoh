@@ -75,8 +75,6 @@ export interface StarterDeps {
 }
 
 interface Option {
-  species: Id;
-  types: string[];
   /** Front frames 0/1 as canvases (80×80). */
   frames: HTMLCanvasElement[];
   anim: { frame: number; ticks: number }[];
@@ -132,7 +130,7 @@ export class StarterScene {
   private readonly ballButtons: HTMLButtonElement[];
   private readonly answerButtons: HTMLButtonElement[];
   private scene3d: StarterScene3d | null = null;
-  private art: { cursor: { img: ImageBitmap; sheet: Ui2dSheet }; disc: ImageBitmap; paper: string; fonts: LoadedFont[]; light: LoadedFont; options: Option[] } | null = null;
+  private art: { cursor: { img: ImageBitmap; sheet: Ui2dSheet }; disc: ImageBitmap; paper: string; fonts: LoadedFont[]; options: Option[] } | null = null;
   private layout: StarterLayout = starterLayout(1, 1, 1);
   private box: Rect = { x: 0, y: 0, width: 1, height: 1 };
   private view: StarterSceneView;
@@ -234,14 +232,11 @@ export class StarterScene {
       StarterScene3d.load(assets, registries, ns),
       Promise.all(
         this.view.options.map(async (o): Promise<Option> => {
-          const species = registries.species.get(o.id)!;
           const sprites = registries.pokemonSprites.get(o.id);
           if (!sprites) throw new Error(`starter scene: no pokemonSprites for ${o.id}`);
           const form = sprites.forms[0]!;
           const atlas = await image(assets, form.atlas);
           return {
-            species: o.id,
-            types: [...new Set(species.types)].map((t) => registries.types.get(t)?.name ?? t),
             frames: [0, 80].map((x) => crop(atlas, x, form.front.y, 80, 80)),
             anim: sprites.front.frames.map((f) => ({ frame: f.frame, ticks: f.ticks })),
             centre: opaqueCentre(crop(atlas, 0, form.front.y, 80, 80)),
@@ -260,7 +255,6 @@ export class StarterScene {
       disc,
       paper: `rgb(${colour(15).join(' ')})`,
       fonts: [0, 1, 2, 3].map((n) => tint(font, colour(1 + 2 * n), colour(2 + 2 * n))),
-      light: tint(font, [248, 248, 248], [90, 96, 112]),
       options,
     };
     this.scene3d = scene3d;
@@ -391,25 +385,25 @@ export class StarterScene {
       ctx.drawImage(picture, at.x - (40 + option.centre.x) * k, at.y - (40 + option.centre.y) * k, 80 * k, 80 * k);
     }
     const frames = this.deps.frames();
+    const [mx, my] = [dev(messageAt.x), dev(messageAt.y)];
+    // The window is up, empty, from the camera's move on.
+    if (message || step === 'camera') this.window(ctx, mx, my, 184, 32, s, frames?.message);
     if (message) {
       const lines: Run[][] = step === 'ask' || step === 'return' || step === 'fade-out' ? colourLines(ask!) : message.text.split('\n').map((text) => [{ text, color: 0 }]);
-      const [x, y] = [dev(messageAt.x), dev(messageAt.y)];
-      this.window(ctx, x, y, 184, 32, s, frames?.message);
       lines.forEach((line, i) => {
-        let left = x;
+        let left = mx;
         for (const run of line) {
-          drawText(ctx, art.fonts[run.color]!, run.text, left, y + i * LINE * s, s);
+          drawText(ctx, art.fonts[run.color]!, run.text, left, my + i * LINE * s, s);
           left += textWidth(this.deps.font, run.text) * s;
         }
       });
       if (message.arrow !== undefined) {
         const c = frames?.arrow?.cells[message.arrow];
-        if (c) ctx.drawImage(frames!.arrow!.image, c.x, c.y, c.w, c.h, x + (184 + WAITING_ARROW.x - c.ox) * s, y + (WAITING_ARROW.y - c.oy) * s, c.w * s, c.h * s);
-        else for (let i = 0; i < 4; i++) this.fill(ctx, FRAME.border, x + (176 + i) * s, y + (27 + i) * s, (7 - i * 2) * s, s);
+        if (c) ctx.drawImage(frames!.arrow!.image, c.x, c.y, c.w, c.h, mx + (184 + WAITING_ARROW.x - c.ox) * s, my + (WAITING_ARROW.y - c.oy) * s, c.w * s, c.h * s);
+        else for (let i = 0; i < 4; i++) this.fill(ctx, FRAME.border, mx + (176 + i) * s, my + (27 + i) * s, (7 - i * 2) * s, s);
       }
     }
     if (yesNo) {
-      this.types(ctx, art.options[cursor]!, dev(messageAt.x), dev(messageAt.y), s);
       const [x, y] = [dev(yesNoAt.x), dev(yesNoAt.y)];
       this.window(ctx, x, y, 40, 32, s, frames?.window);
       [yesNo.yes, yesNo.no].forEach((label, i) => drawText(ctx, art.fonts[0]!, label, x + YES_NO_TEXT * s, y + i * LINE * s, s));
@@ -429,17 +423,6 @@ export class StarterScene {
       t -= f.ticks;
     }
     return 0;
-  }
-
-  /** The Pokémon's types (not on the DS) as slate tags over the message window's left end. */
-  private types(ctx: CanvasRenderingContext2D, o: Option, x: number, y: number, s: number): void {
-    let left = x - 8 * s;
-    for (const type of o.types.map((t) => t.toUpperCase())) {
-      const w = (textWidth(this.deps.font, type) + 10) * s;
-      this.fill(ctx, '#3a4256', left, y - 26 * s, w, 16 * s);
-      drawText(ctx, this.art!.light, type, left + 5 * s, y - 26 * s, s);
-      left += w + 3 * s;
-    }
   }
 
   private fill(ctx: CanvasRenderingContext2D, colour: string, x: number, y: number, w: number, h: number): void {
