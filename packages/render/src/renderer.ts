@@ -11,7 +11,7 @@ import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
 import { actorsFogged, Composite, topDepth } from './composite.ts';
-import { angledPitch, enhancedVisuals, needsPost, type EnhancedConfig } from './enhanced/config.ts';
+import { angledPitch, type EnhancedConfig, enhancedVisuals, lightsLamps, needsPost } from './enhanced/config.ts';
 import { placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
 import { placeOf } from './enhanced/place.ts';
@@ -418,8 +418,8 @@ class Field implements FieldRenderer {
       this.enhancedCamera = false;
     }
     this.reach = this.baseReach;
-    // Night glows read the chunks' light sources, found only while a config is on: build the chunks again.
-    if (config?.lamps && !before?.lamps) this.chunks.clear();
+    // The night's lights read the chunks' light sources, found only while a config is on: build the chunks again.
+    if (lightsLamps(config) && !lightsLamps(before)) this.chunks.clear();
     if (!config) {
       this.enhanced?.dispose();
       this.enhanced = null;
@@ -700,7 +700,7 @@ class Field implements FieldRenderer {
         fog: !!fog,
         player: player ? lerp3(player.prev, player.cur, alpha) : null,
         target: aim,
-        glows: this.enhancedConfig!.lamps || this.enhancedConfig!.pools ? this.chunks.glowList() : [],
+        glows: lightsLamps(this.enhancedConfig) ? this.chunks.glowList() : [],
         ground: this.chunks.ground(),
         field: this.composite.target.textures[1]!,
       });

@@ -116,6 +116,11 @@ export function needsPost(c: EnhancedConfig): boolean {
   return c.dof || c.bloom || c.grade || c.ao || c.sun || c.particles || c.lamps || c.pools > 0 || c.woods || c.clouds || c.water !== 'off';
 }
 
+/** Whether a config reads the map's light sources: glows on them, or their light around them. */
+export function lightsLamps(c: EnhancedConfig | null): boolean {
+  return !!c && (c.lamps || c.pools > 0);
+}
+
 /** The angled camera's pitch: the DS pitch less this, but no lower than `MIN_PITCH` (degrees). */
 const PITCH_DROP = 21;
 const MIN_PITCH = 30;

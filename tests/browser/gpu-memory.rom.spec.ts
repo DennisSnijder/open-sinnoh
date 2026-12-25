@@ -167,19 +167,20 @@ const SCENES: Record<string, { at: Place; play?: () => Promise<void> }> = {
   'the enhanced light in woods, over water and in the rain, taken back while the Field stays': {
     at: { zone: 'ROUTE_212_SOUTH', x: 482, z: 846 },
     async play() {
-      const memory = () => page.evaluate(() => window.gpu.memory());
-      await draw(4);
-      const before = await memory();
-      for (let i = 0; i < 2; i++) {
+      const off: Memory[] = [];
+      for (let i = 0; i < 4; i++) {
         await enhanced('cinematic,follow');
         await expect.poll(async () => (await draw(2), page.evaluate(() => !!(globalThis as unknown as { openSinnohRenderStats: { enhanced: unknown } }).openSinnohRenderStats.enhanced))).toBe(true);
         await draw(8);
+        const on = await page.evaluate(() => window.gpu.memory());
         await enhanced(null);
         await draw(8);
+        off.push(await page.evaluate(() => window.gpu.memory()));
+        expect(on.textures - off.at(-1)!.textures, 'the passes’ targets and maps go').toBeGreaterThan(10);
       }
-      const after = await memory();
-      // The angled camera built chunks farther out, which stay for a while; the passes' own targets and maps go.
-      expect(after.textures, 'textures with the look off again').toBeLessThanOrEqual(before.textures + 8);
+      // The first rounds load the farther chunks' textures, which the caches keep.
+      expect(off[3]!.textures, 'textures, round after round').toBe(off[2]!.textures);
+      expect(off[3]!.geometries, 'geometries').toBe(off[2]!.geometries);
     },
   },
   'light through leaves': {

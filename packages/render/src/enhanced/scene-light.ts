@@ -111,14 +111,19 @@ vec4 mirrored(vec3 p, vec3 n, vec3 v) {
       float behind = dot(p + r * s - w, v);
       // Solid where the ray passes behind it, but not far behind: a thin thing hides little.
       if (behind > 0.0 && behind < 22.0 + s * 0.25 && w.y > p.y + 1.0) {
-        float a = last, b = s;
+        float a = last, b = s, rest = behind;
         for (int k = 0; k < 4; k++) {
           float m = 0.5 * (a + b);
           vec4 e = uViewProjection * vec4(p + r * m, 1.0);
-          vec2 at = e.xy / e.w * 0.5 + 0.5;
-          if (dot(p + r * m - worldAt(at * size, texelFetch(tDepth, ivec2(at * size), 0).r), v) > 0.0) { b = m; uv = at; } else a = m;
+          vec2 q = e.xy / e.w * 0.5 + 0.5;
+          float off = dot(p + r * m - worldAt(q * size, texelFetch(tDepth, ivec2(q * size), 0).r), v);
+          if (off > 0.0) { b = m; uv = q; rest = off; } else a = m;
         }
-        return vec4(texelFetch(tDiffuse, ivec2(uv * size), 0).rgb, 1.0 - smoothstep(60.0, 180.0, s));
+        // Passed under it, not met on the way in: the ray ended in the bank before it. Level ground looks like that bank;
+        // someone's feet over it do not.
+        ivec2 at = ivec2(uv * size);
+        float rise = worldAt(vec2(at) + 0.5, texelFetch(tDepth, at, 0).r).y - worldAt(vec2(at) + vec2(0.5, -1.5), texelFetch(tDepth, max(at - ivec2(0, 2), ivec2(0)), 0).r).y;
+        if (rest < 1.5 + (b - a) * 2.0 || abs(rise) < 0.1) return vec4(texelFetch(tDiffuse, at, 0).rgb, 1.0 - smoothstep(60.0, 180.0, s));
       }
     }
     last = s;

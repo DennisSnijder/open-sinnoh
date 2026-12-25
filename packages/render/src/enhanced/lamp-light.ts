@@ -20,7 +20,7 @@ export interface SceneLamp {
 }
 
 /** A street lamp's reach and a small beacon's (on a roof): a point of light, not a lamp. World units. */
-const LAMP = { radius: 96, beacon: 34, beaconSize: 7, beaconShare: 0.25 };
+const LAMP = { radius: 96, beacon: 34, beaconSize: 7, beaconShare: 0.12 };
 const WINDOW = { radius: 60, color: new THREE.Color(1.3, 0.86, 0.4) };
 /** Lamplight is warm, whatever white its texture is. */
 const WARM = new THREE.Color(1, 0.8, 0.52);
