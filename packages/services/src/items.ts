@@ -43,12 +43,13 @@ export function itemRecord(registries: Registries, id: Id): Item {
  * - `points`: the Point Card's Battle Points; `wireless`: the Pal Pad and Vs. Recorder (no wireless play: refused);
  * - `mail`: look at the stationery;
  * - `coins`: the Coin Case's usage message in the bag (BagContext_FormatUsageMessage);
- * - `field`: the bag closes and the field runs the use (the Bicycle: UseBicycleFromMenu);
+ * - `field`: the bag closes and the field runs the use (the Bicycle: UseBicycleFromMenu; a mod's item: its `useLabel`);
  * - `stub`: a use that is not implemented yet (logged by the caller);
  * - null: no USE entry (decomp ITEM_USE_FUNC_NONE).
  */
 export function fieldUseOf(registries: Registries, id: Id): 'party' | 'tm' | 'repel' | 'flute' | 'coins' | 'fashion' | 'seals' | 'points' | 'wireless' | 'poffin-case' | 'mail' | 'field' | 'stub' | null {
   const rec = itemRecord(registries, id);
+  if (rec.useLabel) return 'field';
   switch (rec.fieldUse) {
     case FIELD_USE.none:
       return null;

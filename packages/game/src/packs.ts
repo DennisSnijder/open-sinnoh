@@ -1,6 +1,6 @@
 /** Pack boundary: core loadPacks + strict record validation, then typed registries and labels. */
-import { loadPacks, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
-import { checkNumbers, REGISTRIES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
+import { loadPacks, nsOf, PackError, type Id, type LoadedPacks, type PackData, type RefKind } from '@opensinnoh/core';
+import { checkNumbers, REGISTRIES, SCRIPT_GAMES, type GameState, type Labels, type Registries, type RegistryName, type SpeciesSprite, type Sprite } from '@opensinnoh/contracts';
 import { recordRefs, validateRecord } from './record-schemas.ts';
 
 export const ENGINE_VERSION = '1.0.0';
@@ -68,11 +68,43 @@ function checkGamePacks(packs: readonly PackData[]): GamePacks {
   } catch (e) {
     throw new PackError((e as Error).message);
   }
-  checkObjectIds(loaded.order.map((o) => packs.find((p) => p.manifest.id === o.id)!), registries);
+  const ordered = loaded.order.map((o) => packs.find((p) => p.manifest.id === o.id)!);
+  checkObjectIds(ordered, registries);
+  checkRecords(ordered, registries, labels);
   return { loaded, registries, labels };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The badges of the games whose packs are loaded: those a save can hold (contracts SCRIPT_GAMES). */
+const badgesOf = (packs: readonly string[]): Set<Id> => new Set(packs.flatMap((id) => SCRIPT_GAMES[id]?.badges ?? []));
+
+/**
+ * What would only show in play (0.94.0): an item whose script is missing or hidden behind a use of the game's, an arena's
+ * platforms, a badge no game has. The message names the pack that last touched the record. A name in a pack that is not
+ * loaded (an add-on the player can still add) is the reference check's.
+ */
+function checkRecords(ordered: readonly PackData[], registries: Registries, labels: Labels): void {
+  const refuse = (registry: RegistryName, id: Id, why: string): never => {
+    const from = [...ordered].reverse().find((p) => p.registries[registry]?.some((r) => r.id === id) || p.patches.some((r) => r.registry === registry && r.id === id))!;
+    throw new PackError(`${from.manifest.id}: ${registry} ${id}: ${why}`);
+  };
+  const loaded = ordered.map((p) => p.manifest.id);
+  const missing = (records: ReadonlyMap<Id, unknown>, id: Id) => !records.has(id) && loaded.includes(nsOf(id));
+  for (const { id, useLabel, useConsumes, fieldUse } of registries.items.values()) {
+    if (useConsumes && !useLabel) refuse('items', id, 'useConsumes needs a useLabel: it takes the item when its script starts');
+    if (useLabel && fieldUse !== 0) refuse('items', id, `useLabel replaces the game's use of the item: fieldUse must be 0, not ${fieldUse}`);
+    if (useLabel && missing(labels, useLabel)) refuse('items', id, `useLabel: there is no script ${useLabel}`);
+  }
+  for (const { id, terrain } of registries.battleBackgrounds.values()) {
+    if (terrain && missing(registries.battleTerrains, terrain)) refuse('battleBackgrounds', id, `terrain: there are no battleTerrains ${terrain}`);
+  }
+  const badges = badgesOf(loaded);
+  for (const rules of registries.levelRules.values()) {
+    const bad = rules.badges.find((b) => !badges.has(b) && !SCRIPT_GAMES[nsOf(b)]?.badges.includes(b));
+    if (bad) refuse('levelRules', rules.id, `badges: there is no badge ${bad}; the badges are ${[...badges].join(', ')}`);
+  }
+}
 
 /**
  * A zone's objects have distinct local ids (scripts, hide flags and saved places name an object by it). Two packs that
@@ -194,6 +226,11 @@ export function checkReferences(game: GamePacks, assetExists?: (ref: Id) => bool
   }
   for (const label of game.labels.keys()) {
     if (!reached.has(label)) out.push({ severity: 'warning', location: `label ${label}`, message: 'unreachable: no record or reachable label refers to it' });
+  }
+  // A badge of a game that is not loaded (`checkRecords` refuses one no game has).
+  const badges = badgesOf(game.loaded.order.map((p) => p.id));
+  for (const rules of game.registries.levelRules.values()) {
+    for (const b of rules.badges) if (!badges.has(b)) out.push({ severity: 'error', location: `levelRules ${rules.id} badges`, message: `unknown badge ${b}` });
   }
   // A static encounter's form is one its species has: form 0, a form with its own data, or one its pictures have.
   for (const e of game.registries.staticEncounters.values()) {

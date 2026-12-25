@@ -10,8 +10,9 @@
  * - `useRegisteredItem` is Y on the idle field (decomp sub_02069238; Platinum moved it to Y from Diamond
  *   and Pearl's Select): nothing registered or a bag-message item prints its usage message
  *   (UseBagMessageItem, BagContext_FormatUsageMessage), else the check, then the use.
+ * - A mod's item with a `useLabel` (0.94.0) goes the same two ways: its own check, then its script.
  */
-import { baseNs, DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, newGameRecord, takeItem, type AppHost, type GameState, type Registries, type ScriptRunner, type StubLog, type World } from '@opensinnoh/contracts';
+import { baseNs, DISTRIBUTION_EVENT_MAGIC, DISTRIBUTION_EVENT_VAR, itemCount, newGameRecord, takeItem, type AppHost, type GameState, type Item, type Registries, type ScriptRunner, type StubLog, type World } from '@opensinnoh/contracts';
 import { bySource, hasNumber, onMainMatrix, type Id } from '@opensinnoh/core';
 import { battlePoints, facingSoil, totalAccessories, totalBackdrops, totalSeals } from '@opensinnoh/services';
 import type { SoundSystem } from './sound.ts';
@@ -46,11 +47,13 @@ export interface FieldItemDeps {
 
 const local = (id: Id) => id.slice(id.indexOf(':') + 1);
 
-function fieldUse(d: Pick<FieldItemDeps, 'registries'>, item: Id): number {
+function itemRecord(d: Pick<FieldItemDeps, 'registries'>, item: Id): Item {
   const rec = d.registries.items.get(item);
   if (!rec) throw new Error(`field item ${item}: no item record`);
-  return rec.fieldUse;
+  return rec;
 }
+
+const fieldUse = (d: Pick<FieldItemDeps, 'registries'>, item: Id): number => itemRecord(d, item).fieldUse;
 
 /**
  * The item's canUseItemFunc (decomp ItemUseContext_Init, then sItemUseFuncs[fieldUse].canUseItemFunc);
@@ -58,6 +61,12 @@ function fieldUse(d: Pick<FieldItemDeps, 'registries'>, item: Id): number {
  */
 export function fieldItemCheck(d: Pick<FieldItemDeps, 'registries' | 'state' | 'world'>, item: Id): ItemUseError | null {
   const s = d.state;
+  if (itemRecord(d, item).useLabel) {
+    // A mod's script may walk the player, warp or battle, so its item asks for the player alone and on foot: a walking
+    // partner refuses it as the rods and the Escape Rope, surfing as the Bicycle, the Bicycle as the Poké Radar.
+    if (s.hasPartner) return 'partner';
+    return s.playerState === 'walk' ? null : 'generic';
+  }
   switch (fieldUse(d, item)) {
     case USE.explorerKit:
       return d.world.explorerKitCheck();
@@ -126,6 +135,12 @@ export function itemUseErrorText(error: ItemUseError, player: string): { name: s
  * (the world clears the Poké Radar's chain). Fishing, escape, the Poké Radar and Honey use the world tasks.
  */
 export function useFieldItem(d: FieldItemDeps, item: Id): void {
+  const { useLabel, useConsumes } = itemRecord(d, item);
+  if (useLabel) {
+    if (useConsumes && !takeItem(d.state, item, 1)) throw new Error(`${item}: missing in bag`);
+    d.scripts.start({ label: useLabel, zone: d.state.player.zone, source: 'item' });
+    return;
+  }
   const use = fieldUse(d, item);
   if (use === USE.vsSeeker) {
     d.scripts.start({ label: `${d.ns}:${VS_SEEKER_SCRIPT}` as Id, zone: d.state.player.zone, source: 'item' });
@@ -182,8 +197,8 @@ export function useFieldItem(d: FieldItemDeps, item: Id): void {
 export function useRegisteredItem(d: FieldItemDeps, item = d.state.registeredItem): void {
   const say = (name: string, slots: string[] = []) => d.scripts.notice(`${d.ns}:${name}` as Id, slots);
   if (!item) return say('Bag_Text_KeyItemInfo');
-  const use = fieldUse(d, item);
-  if (use === USE.none || use === USE.bagMessage) {
+  const { fieldUse: use, useLabel } = itemRecord(d, item);
+  if (!useLabel && (use === USE.none || use === USE.bagMessage)) {
     // BagContext_FormatUsageMessage: what each case holds.
     if (local(item) === 'ITEM_COIN_CASE') return say('Bag_Text_CoinCaseMessage', [String(d.state.coins)]);
     if (local(item) === 'ITEM_FASHION_CASE') return say('Bag_Text_FashionCaseMessage', [String(totalAccessories(d.state.fashionCase)), String(totalBackdrops(d.state.fashionCase))]);
@@ -204,6 +219,17 @@ export function useRegisteredItem(d: FieldItemDeps, item = d.state.registeredIte
     return say(text.name, text.slots);
   }
   useFieldItem(d, item);
+}
+
+/**
+ * An item with a script of its own that has left the bag (its last one used, tossed, sold, taken by a script) is off Y
+ * and off the item wheel at once: Y would run its script without it, and the bag could not deselect it. The game's own
+ * registered items stay, as on the DS.
+ */
+export function unregisterGoneItems(registries: Registries, state: GameState): void {
+  const gone = (item: Id) => registries.items.get(item)?.useLabel !== undefined && itemCount(state, item) === 0;
+  if (state.registeredWheel?.some(gone)) state.registeredWheel = state.registeredWheel.filter((i) => !gone(i));
+  if (state.registeredItem && gone(state.registeredItem)) state.registeredItem = state.registeredWheel?.at(-1) ?? null;
 }
 
 /**
