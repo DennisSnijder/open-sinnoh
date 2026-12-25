@@ -36,7 +36,11 @@ until app start-menu
   const party = page.locator('[data-screen="party"]');
   await expect(party).toBeVisible();
   await party.locator('[data-tap="slot:0"]').click();
-  // The HP bar counts up before the message prints.
+  // The HP bar counts up before the message prints; the ROM's arrow never lies on the letters still to come.
+  const printing = party.locator('.msg-box.printing');
+  for (let i = 0; i < 100 && !(await printing.count()); i++) await advance(1);
+  await expect(printing).toBeVisible();
+  await expect(printing.locator('.msg-arrow').filter({ visible: true })).toHaveCount(0);
   await advance(200);
   const message = party.locator('.msg-box.waiting');
   await expect(message).toBeFocused();
