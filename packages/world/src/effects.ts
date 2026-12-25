@@ -55,10 +55,13 @@ export function raisesDust(behaviour: string, elevated: boolean): boolean {
   return !(onWater(behaviour, elevated) || isShallowWater(behaviour) || isIce(behaviour) || isMud(behaviour) || isMudWithGrass(behaviour) || onSnow(behaviour, elevated));
 }
 
-/** The object a held tile effect belongs to (a world actor). */
+/** The object an effect belongs to (a world actor): what it follows, or the tile that holds it. */
 export interface Occupant {
   x: number;
   z: number;
+  cur: Vec3;
+  prev: Vec3;
+  facing: Facing;
 }
 
 /** Tracks stay 16 frames, then fade out by 2 of 31 alpha per frame (ov5_021F1FE4): 32 frames. */
@@ -75,8 +78,8 @@ interface Live {
   cur: Vec3;
   prev: Vec3;
   facing?: Facing;
-  /** Follows the player (the surf blob with its sync on, the Rock Climb mount, a ripple). */
-  follow: boolean;
+  /** Moves with this object (the surf blob with its sync on, the Rock Climb mount, a ripple), and ends with it. */
+  follow: Occupant | null;
   /** Held on a tile by the object standing on it (grass): ends once its clip has played and the object has left the tile, or when the object is gone. */
   held?: { who: Occupant; x: number; z: number; clip: number };
 }
@@ -127,7 +130,7 @@ export class Effects {
    * A `held` effect stays while `who` is on tile x/z (see `Live.held`); `settled` starts it on its clip's
    * last frame (the DS user int 0: the object was placed there, not walked in).
    */
-  add(renderer: number, anim: string, at: Vec3, opts: { facing?: Facing; follow?: boolean; ticks?: number | null; held?: { who: Occupant; x: number; z: number; settled: boolean } } = {}): number | null {
+  add(renderer: number, anim: string, at: Vec3, opts: { facing?: Facing; follow?: Occupant; ticks?: number | null; held?: { who: Occupant; x: number; z: number; settled: boolean } } = {}): number | null {
     const effect = this.record(renderer, anim, opts.facing);
     if (!effect) return null;
     let ticks = opts.ticks;
@@ -145,7 +148,7 @@ export class Effects {
       }
     }
     const key = this.nextKey++;
-    this.live.push({ key, effect, renderer, anim, tick, ticks, cur: [...at], prev: [...at], follow: opts.follow ?? false, ...(opts.facing ? { facing: opts.facing } : {}), ...(held ? { held } : {}) });
+    this.live.push({ key, effect, renderer, anim, tick, ticks, cur: [...at], prev: [...at], follow: opts.follow ?? null, ...(opts.facing ? { facing: opts.facing } : {}), ...(held ? { held } : {}) });
     return key;
   }
 
@@ -162,8 +165,13 @@ export class Effects {
     const clip = effect.animations?.[anim];
     if (!clip) throw new Error(`world: fieldEffects ${effect.id} has no '${anim}' animation`);
     const key = this.nextKey++;
-    this.live.push({ key, effect: effect.id, renderer: -1, anim, tick: 0, ticks: clip.ticks, cur: [...at], prev: [...at], follow: false });
+    this.live.push({ key, effect: effect.id, renderer: -1, anim, tick: 0, ticks: clip.ticks, cur: [...at], prev: [...at], follow: null });
     return key;
+  }
+
+  /** The live effect of a renderer that follows `who`, or null. */
+  following(renderer: number, who: Occupant): number | null {
+    return this.live.find((e) => e.renderer === renderer && e.follow === who)?.key ?? null;
   }
 
   has(key: number | null): boolean {
@@ -182,7 +190,7 @@ export class Effects {
   }
 
   /** Pins a following effect to a position (the surf blob while the player jumps on or off it). */
-  setFollow(key: number | null, follow: boolean): void {
+  setFollow(key: number | null, follow: Occupant | null): void {
     const e = this.live.find((x) => x.key === key);
     if (e) e.follow = follow;
   }
@@ -192,21 +200,22 @@ export class Effects {
   }
 
   /**
-   * One tick: ages every effect, ends the timed ones, moves the following ones with the player. A held
+   * One tick: ages every effect, ends the timed ones, moves the following ones with their object. A held
    * effect ends when its object is not among `present`, or once `tick` reaches its clip length (the DS
    * plays the rustle to its end first) and the object stands elsewhere (ov5_021F2FAC).
    */
-  step(player: { cur: Vec3; prev: Vec3; facing: Facing }, present: readonly Occupant[]): void {
+  step(present: readonly Occupant[]): void {
     for (const e of this.live) {
       e.tick++;
-      e.prev = e.follow ? [...player.prev] : [...e.cur];
+      e.prev = e.follow ? [...e.follow.prev] : [...e.cur];
       if (e.follow) {
-        e.cur = [...player.cur];
-        e.facing = player.facing;
+        e.cur = [...e.follow.cur];
+        e.facing = e.follow.facing;
       }
     }
     this.live = this.live.filter((e) => {
       const h = e.held;
+      if (e.follow && !present.includes(e.follow)) return false;
       if (h) return present.includes(h.who) && (e.tick < h.clip || (h.who.x === h.x && h.who.z === h.z));
       return e.ticks === null || e.tick < e.ticks;
     });

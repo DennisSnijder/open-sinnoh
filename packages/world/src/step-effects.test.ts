@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { Facing, GameState } from '@opensinnoh/contracts';
 import { f, newState, registries, setup, type Harness } from './testing.ts';
 
+
 const HOP = f('MV_HOP');
-const regs = { ...registries, movements: new Map(registries.movements).set(HOP, { id: HOP, steps: [{ op: 'jump_on_spot_fast_south', count: 1 }] }) };
+const WALK = f('MV_EAST');
+const regs = { ...registries, movements: new Map(registries.movements).set(HOP, { id: HOP, steps: [{ op: 'jump_on_spot_fast_south', count: 1 }] }).set(WALK, { id: WALK, steps: [{ op: 'walk_normal_east', count: 3 }] }) };
 
 function terrain(x: number, z: number, facing: Facing, edit: (s: GameState) => void = () => {}) {
   const s = newState('TERRAIN', x, z, facing);
@@ -55,5 +57,45 @@ describe('dust at a landing (sub_02063BB4)', () => {
       hop(g);
       expect(live(g, 'LANDING_DUST'), `${x},${z}`).toEqual([]);
     }
+  });
+});
+
+describe('splashes and ripples for everyone who walks (sub_0206363C, sub_0206375C)', () => {
+  /** An object at x/z on TERRAIN, the player away from it. */
+  const walker = (x: number, z: number) => {
+    const zone = registries.zones.get(f('TERRAIN'))!;
+    const object = { ...registries.zones.get(f('ROUTE_E'))!.events.objects[0]!, localId: 30, x, z, movementType: 0, trainerType: 0 };
+    const zones = new Map(registries.zones).set(zone.id, { ...zone, events: { ...zone.events, objects: [object] } });
+    return setup(newState('TERRAIN', 16, 5, 'down'), { regs: { ...regs, zones } });
+  };
+
+  it('a puddle splashes under an object as it steps in and as it leaves; its ripple goes with it and ends ashore', () => {
+    const g = walker(11, 2);
+    g.world.applyMovement(30, WALK);
+    const seen: Record<string, number>[] = [];
+    for (let i = 0; i < 24; i++) {
+      g.tick();
+      seen.push({ splash: live(g, 'SPLASH').length, ripple: live(g, 'RIPPLE').length });
+    }
+    // In at tick 8, out at tick 9; onto the shallow water at 9 and off it at 17.
+    expect(seen[7]).toEqual({ splash: 1, ripple: 0 });
+    expect(seen[9]).toEqual({ splash: 2, ripple: 1 });
+    expect(seen[14]!.ripple).toBe(1);
+    expect(seen[23]).toEqual({ splash: 0, ripple: 0 });
+  });
+
+  it('an object put down in shallow water ripples until it is removed', () => {
+    const g = walker(13, 2);
+    expect(live(g, 'RIPPLE')).toMatchObject([{ cur: [centre(13), 0, centre(2)] }]);
+    g.world.removeObject(30);
+    g.tick();
+    expect(live(g, 'RIPPLE')).toEqual([]);
+  });
+
+  it('mud splatters under an object', () => {
+    const g = walker(11, 9);
+    g.world.applyMovement(30, WALK);
+    for (let i = 0; i < 8; i++) g.tick();
+    expect(live(g, 'MUD')).toMatchObject([{ cur: [centre(12), 0, centre(9)] }]);
   });
 });
