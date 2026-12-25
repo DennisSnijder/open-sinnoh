@@ -217,7 +217,7 @@ export class Chunks {
         const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
         litMesh(mesh, geometry);
         mesh.geometry = geometry;
-        mesh.material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(prop.model));
+        mesh.material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(prop.model), own?.propTextures);
         meshes.push({ mesh, src });
       }
       withTranslucentParts(root);
@@ -389,7 +389,7 @@ export class Chunks {
     // each pays several frames of fetch and decode. The build below then runs in placement order.
     const warm = async (modelId: Id) => {
       const { scene } = await this.field.assets.model(need(this.field.reg.models, modelId, 'model').gltf);
-      await Promise.all(meshesOf(scene).map((mesh) => this.field.materials.convert(singleMaterial(mesh, modelId), area.propTextures, 'color' in mesh.geometry.attributes, this.field.modelAnimations.get(modelId))));
+      await Promise.all(meshesOf(scene).map((mesh) => this.field.materials.convert(singleMaterial(mesh, modelId), area.propTextures, 'color' in mesh.geometry.attributes, this.field.modelAnimations.get(modelId), own?.propTextures)));
     };
     const propModels = new Set<Id>();
     for (const p of chunk.props) {
@@ -398,7 +398,8 @@ export class Chunks {
       propModels.add(prop.model);
       if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) propModels.add(need(this.field.reg.props, machine.ball, 'prop').model);
     }
-    // The land binds the loaded area's map textures, then its own zone's area's (Materials.setTexture).
+    // The land and its props bind the loaded area's textures, then their own zone's area's (Materials.setTexture): the
+    // ships off Canalave City, seen from Twinleaf Town.
     await Promise.all([add(chunk.model, area.mapTextures, new THREE.Matrix4(), true, indoor, own?.mapTextures), ...[...propModels].map(warm)]);
     for (const p of chunk.props) {
       const position = new THREE.Vector3(...p.position);
@@ -411,7 +412,7 @@ export class Chunks {
       else if (machine?.screen === prop.id) await addHealPattern(prop, area.propTextures, placement, false);
       else if (prop.animations && Object.values(prop.animations).some((a) => a.loop)) await addLooping(prop, area.propTextures, placement);
       else if (prop.animations?.['pose-0']) await addPosed(prop, area.propTextures, placement);
-      else await add(prop.model, area.propTextures, placement, false, true);
+      else await add(prop.model, area.propTextures, placement, false, true, own?.propTextures);
       // The Pokémon Center's machine, or the Hall of Fame's (the same balls and offsets, decomp hall_of_fame.c).
       if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) {
         const ball = need(this.field.reg.props, machine.ball, 'prop');
