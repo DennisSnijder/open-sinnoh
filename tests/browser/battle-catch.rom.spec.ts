@@ -61,7 +61,7 @@ async function catchOne(request: BattleRequest, ball: Id, stop: 'pokedex' | 'nic
       for (let i = 0; i < 20_000; i++) {
         const prompt = g.battleView()?.prompt?.kind;
         if (prompt === stop) return prompt;
-        if (prompt === 'command') g.battleChoose({ kind: 'item', item: ball });
+        if (prompt === 'command') g.battleChoose(request.kind === 'safari' ? { kind: 'safari', action: 'ball' } : { kind: 'item', item: ball });
         g.advance(1);
       }
       return g.battleView()?.prompt?.kind ?? null;
