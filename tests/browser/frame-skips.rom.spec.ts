@@ -314,14 +314,15 @@ test('a message that waits is drawn once, not every tick, and goes when it is cl
   const message = () => page.evaluate(() => window.openSinnohApp!.game.scripts.view().message);
   await page.evaluate(() => {
     const g = window.openSinnohApp!.game;
-    g.scripts.start({ label: 'platinum:TwinleafTown_EveryoneGoesOnAdventures', zone: g.state.player.zone, source: 'test' });
+    g.scripts.start({ label: 'platinum:TwinleafTown_MapSignpost', zone: g.state.player.zone, source: 'test' });
   });
-  await expect.poll(async () => (await message())?.waitingForInput, { timeout: 20_000 }).toBe(true);
+  // The town's sign slides in with its text whole.
+  await expect.poll(async () => (await message())?.signpost?.offset, { timeout: 20_000 }).toBe(0);
   await afterFrames(5);
   const before = await drawn();
   expect(before, 'the letters were drawn').toBeGreaterThan(20);
   await afterFrames(60);
-  // It has no arrow (a WaitButton): nothing on it moves.
+  // A sign has no arrow: nothing on it moves.
   expect(await drawn(), 'not again while it waits').toBe(before);
   const opaque = () =>
     page.evaluate(() => {
