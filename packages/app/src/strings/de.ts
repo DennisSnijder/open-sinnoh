@@ -28,6 +28,8 @@ function modProblem(p: ModProblem): string {
       return `${p.path}: Sie nennt ${p.file}, und das ist keine Datei der Mod.`;
     case 'model':
       return `${p.path}: Das Modell ist keine glTF-2.0-Datei (.gltf mit ihrem JSON, nicht .glb).`;
+    case 'glow':
+      return `${p.path}: „glow“ des Materials ${p.material} ist weder „lamp“ noch „window“.`;
     case 'short':
       return `${p.path}: Die Datei ist abgeschnitten, ${p.of} liest mehr, als sie enthält.`;
     case 'picture':

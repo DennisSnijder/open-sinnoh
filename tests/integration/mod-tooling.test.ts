@@ -177,6 +177,16 @@ until idle
     expect(files).toEqual(['data.json', 'models/character.bin', 'models/character.gltf', 'pack.json', 'patches.json']);
     expect(packWarning(packed)).toBeNull();
     expect(checkMod(zipFiles(new Uint8Array(readFileSync(packFile))), { packs: [fixture], engine: ENGINE_VERSION, bundled: [] }).assets.size).toBe(2);
+    const model = join(dir, 'models/character.gltf');
+    const whole = readFileSync(model, 'utf8');
+    const glowing = (glow: string) => {
+      const gltf = JSON.parse(whole) as { materials?: object[] };
+      writeFileSync(model, JSON.stringify({ ...gltf, materials: [{ ...gltf.materials?.[0], name: 'fire', extras: { lantern: { glow } } }] }));
+      return checkPack(dir).diagnostics.map((d) => `${d.location}: ${d.message}`);
+    };
+    expect(glowing('lamp')).toEqual([]);
+    expect(glowing('torch')).toEqual(['models/character.gltf: the material fire has a glow that is not one of lamp, window']);
+    writeFileSync(model, whole);
     rmSync(join(dir, 'models/character.bin'));
     await expect(packMod(dir)).rejects.toThrow('models/character.gltf: it names models/character.bin, which is not in the mod');
   });

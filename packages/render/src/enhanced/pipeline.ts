@@ -46,14 +46,14 @@ export interface EnhancedFrame {
   mapType: Zone['mapType'];
   place: Place;
   /** The weather over the ground (weather.ts `overGround`). */
-  weather: { fair: boolean; rain: number };
+  weather: { fair: boolean; particles: boolean; rain: number };
   /** The field is fogged: no sun, and the bloom spares the fog's pale colour. */
   fog: boolean;
   /** The player's feet (world), for the focus. */
   player: THREE.Vector3 | null;
   /** The camera target (world). */
   target: THREE.Vector3;
-  /** The scene's light-source meshes (light-sources.ts), the same list while the built chunks stay, and those chunks. */
+  /** The light-source meshes to draw here (light-sources.ts), the same list while they stay, and the built chunks. */
   glows: readonly THREE.Mesh[];
   ground: readonly THREE.Object3D[];
   /** The composite's second target: what the water is (composite.ts `FieldOutput.water`). */
@@ -80,6 +80,8 @@ export class EnhancedPipeline {
   private readonly lamps = new LampGlows();
   /** The lamps' light on the ground, from the first night on; its grain is the config's. */
   private pools: LampLight | null = null;
+  /** How much lamps lit the last frame, 0..1. */
+  private lampLevel = 0;
   private readonly casts = new CastShadows();
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** Seconds of what moves and what twinkles, and the clouds' share. */
@@ -200,7 +202,7 @@ export class EnhancedPipeline {
   castShadows(scene: THREE.Scene, casters: readonly Caster[], seconds: number, place: Place, fair: boolean, ground: (x: number, z: number, y: number) => number): void {
     if (!this.config.casts) return;
     const hour = seconds / 3600;
-    const night = underSky(place) ? nightAt(hour) : 0;
+    const night = this.lampLevel;
     const sky = fallAt(hour);
     if (place !== 'open' || !fair) sky.alpha = 0;
     const lamps = night > 0 ? (this.pools?.lamps ?? []) : [];
@@ -258,14 +260,15 @@ export class EnhancedPipeline {
     clock.clouds = THREE.MathUtils.clamp(clock.clouds + (frame.weather.fair ? dt : -dt) / CLOUDS_EASE, 0, 1);
 
     if (this.config.particles) {
-      const kinds = !frame.weather.fair && frame.place === 'open' ? [] : particleKinds(frame.place, frame.mapType, frame.seconds / 3600);
+      const kinds = (!frame.weather.fair || frame.weather.particles) && frame.place === 'open' ? [] : particleKinds(frame.place, frame.mapType, frame.seconds / 3600);
       this.particles.draw(r, camera, frame.target, kinds, depth, w, h, projScale, persp, clock.moves);
     }
-    // Lamps and windows light at night, outdoors only.
-    const lampLevel = outdoors ? night : 0;
+    // Lamps and windows light at night; what a mod calls a lamp lights a cave too, or a place where it is always night.
+    const lampLevel = outdoors ? night : frame.place === 'cave' && frame.glows.length ? 1 : 0;
+    this.lampLevel = lampLevel;
     if (this.config.lamps && lampLevel > 0.05) this.lamps.draw(r, camera, frame.glows, depth, w, h, persp, lampLevel);
 
-    this.light.enabled = this.config.ao || (outdoors && (this.config.pools > 0 || this.config.clouds || this.config.woods || this.config.water !== 'off'));
+    this.light.enabled = this.config.ao || (this.config.pools > 0 && lampLevel > 0) || (outdoors && (this.config.clouds || this.config.woods || this.config.water !== 'off'));
     if (this.light.enabled) {
       const strength = this.config.pools * lampLevel;
       if (strength > 0) {

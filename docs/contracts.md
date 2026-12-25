@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.97.0 (no save bump): a mod's lights and clear air for the enhanced looks. A model material's `extras.lantern.glow?`
+  (`lamp` | `window`) makes it a light source, and `Weather.fair?` keeps the sun's shadows under a weather with particles.
 - 0.96.0 (no save bump; importer platinum-123): what the field and the battle still lacked from the ROM. `Sprite.ground?`
   (shadow, reflection and tracks per sprite; absent: a shadow and a reflection, no tracks), `NewGame.playerFishingSprite?` and
   `playerPoketchSprite?` with `World.touchPoketch`, `Ui2dFrame.flash?` (a trainer's intro flashes the screen white),

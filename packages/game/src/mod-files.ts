@@ -38,6 +38,8 @@ export type ModProblem = { message: string; path: string } & (
   /** `path` (a model) names a place outside the mod: a web address, or a path that leaves its folder. */
   | { kind: 'outside'; file: string }
   | { kind: 'model' }
+  /** A material's `extras.lantern.glow` that is none of `GLOWS`. */
+  | { kind: 'glow'; material: string }
   | { kind: 'short'; of: string }
   | { kind: 'picture' }
   | { kind: 'pictureSize'; width: number; height: number; max: number }
@@ -77,6 +79,9 @@ export function modPackProblems(mod: PackData): ModProblem[] {
   if (count > MOD_LIMITS.apps) out.push({ kind: 'apps', path: 'data.json', count, max: MOD_LIMITS.apps, message: `data.json: ${count} Pokétch apps, and ${MOD_LIMITS.apps} is the most for one mod` });
   return out;
 }
+
+/** What a material's `extras.lantern.glow` may say (contracts records.ts, Model). */
+const GLOWS = ['lamp', 'window'] as const;
 
 /** The registries whose files are not pictures; every other record field that names a file names a picture. */
 const NOT_PICTURES: Partial<Record<RegistryName, 'model' | 'other'>> = { models: 'model', poketchApps: 'other', sequences: 'other', waveArchives: 'other' };
@@ -121,6 +126,10 @@ export function inspectModFiles(id: string, registries: Record<RegistryName, Rea
       files.add(file);
       return { file, bytes: found };
     };
+    for (const m of gltf.materials) {
+      const glow = inside(inside(m.extras, 'lantern'), 'glow');
+      if (glow !== undefined && !GLOWS.includes(glow as never)) problems.push({ kind: 'glow', path, material: m.name ?? '', message: `${path}: the material ${m.name ?? ''} has a glow that is not one of ${GLOWS.join(', ')}` });
+    }
     const buffers = gltf.buffers.map((b) => {
       const at = b.uri === undefined ? null : named(b.uri);
       if (at && at.bytes.byteLength < b.byteLength) problems.push({ kind: 'short', path: at.file, of: path, message: `${at.file}: the file is cut off (${at.bytes.byteLength} bytes of the ${b.byteLength} that ${path} reads)` });
@@ -162,10 +171,14 @@ export const brokenPicture = ({ path }: ModPicture): ModProblem => ({ kind: 'pic
 
 /** The parts of a glTF 2.0 the check reads, or null for anything else. */
 interface GltfParts {
+  materials: { name?: string; extras?: unknown }[];
   buffers: { uri?: string; byteLength: number }[];
   images: { uri?: string; bufferView?: number }[];
   bufferViews: { buffer: number; byteOffset?: number; byteLength: number }[];
 }
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const inside = (v: unknown, name: string): unknown => (isObject(v) ? v[name] : undefined);
 
 function readGltf(bytes: Uint8Array): GltfParts | null {
   let json: unknown;
@@ -174,7 +187,6 @@ function readGltf(bytes: Uint8Array): GltfParts | null {
   } catch {
     return null;
   }
-  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
   if (!isObject(json) || !isObject(json.asset) || typeof json.asset.version !== 'string' || !/^2\.\d+$/.test(json.asset.version)) return null;
   const list = (v: unknown, ok: (o: Record<string, unknown>) => boolean) => (v === undefined ? [] : Array.isArray(v) && v.every((o) => isObject(o) && ok(o)) ? v : null);
   const text = (v: unknown) => v === undefined || typeof v === 'string';
@@ -182,7 +194,8 @@ function readGltf(bytes: Uint8Array): GltfParts | null {
   const buffers = list(json.buffers, (b) => text(b.uri) && count(b.byteLength));
   const images = list(json.images, (m) => text(m.uri) && (m.bufferView === undefined || count(m.bufferView)));
   const bufferViews = list(json.bufferViews, (v) => count(v.buffer) && count(v.byteLength) && (v.byteOffset === undefined || count(v.byteOffset)));
-  return buffers && images && bufferViews ? ({ ...json, buffers, images, bufferViews } as GltfParts) : null;
+  const materials = list(json.materials, (m) => text(m.name));
+  return buffers && images && bufferViews && materials ? ({ ...json, buffers, images, bufferViews, materials } as GltfParts) : null;
 }
 
 /** Base64's bytes; none when it is not base64 (whoever reads them says what is wrong with an empty file). */

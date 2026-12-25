@@ -68,6 +68,7 @@ const WEATHERS: Record_[] = [
     // Ice glittering in clear air. The first four frames are the small ones the engine strews outside the bright band.
     id: own('WEATHER_GLITTER'),
     name: 'GLITTER',
+    fair: true,
     particles: { kind: 'hail', count: 10, sprites: { image: own('weather/sparkles.png'), cells: cells(8), frames: [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3] }, spawner: { load: [1, 5], steady: [1, 5], prewarm: [10, 2, 6] } },
   },
 ];

@@ -420,6 +420,7 @@ const weather = obj(
       }),
     ),
     fog: opt(obj({ slope: int(0, 10), offset: int(0, 0x7fff), color: rgb, alpha: int(0, 31), densities: arr(int(0, 127)) }, (v) => ((v.densities as unknown[]).length === 32 ? undefined : `fog.densities has ${(v.densities as unknown[]).length} entries, expected 32`))),
+    fair: opt(bool),
     light: opt(ref('lights')),
     darkness: opt(obj({ radius: num })),
     yearly: opt(arr(ref('weathers'))),

@@ -3,6 +3,7 @@ import type { AssetRef, StubLog, TextureAnimation } from '@opensinnoh/contracts'
 import type { Id } from '@opensinnoh/core';
 import { pixelTexture, splitRef, type AssetCache } from './assets.ts';
 import { fieldOutputs, translucentId } from './composite.ts';
+import type { GlowKind } from './enhanced/light-sources.ts';
 import { WATER, waterOf } from './water.ts';
 
 /**
@@ -21,6 +22,7 @@ interface OpenSinnohExtras {
   depthUpdate?: boolean;
   texture?: string;
   palette?: string;
+  glow?: GlowKind;
 }
 
 const SIDES = { back: THREE.FrontSide, front: THREE.BackSide, none: THREE.DoubleSide } as const;
@@ -212,6 +214,11 @@ export class Materials {
   /** The texture name a glTF material binds (extras `texture`, else its image's name). */
   static textureName(src: THREE.Material): string {
     return ((src.userData.lantern ?? {}) as OpenSinnohExtras).texture ?? (src as THREE.MeshStandardMaterial).map?.name ?? '';
+  }
+
+  /** What a mod's model says the material is to the enhanced visuals (extras `glow`): a lamp or a window. */
+  static glow(src: THREE.Material): GlowKind | undefined {
+    return ((src.userData.lantern ?? {}) as OpenSinnohExtras).glow;
   }
 
   convert(src: THREE.Material, set: AssetRef | undefined, vertexColors: boolean, modelAnimations: readonly TextureAnimation[] = [], own?: AssetRef): Promise<THREE.Material> {
