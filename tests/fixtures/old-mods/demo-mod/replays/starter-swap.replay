@@ -1,0 +1,66 @@
+# demo-mod: slot 0 is the patched starter (Dripling, renamed Rainlet), and the guide's idle label is
+# overridden with a new line (the text itself is checked in packages/cli/src/replays.test.ts).
+# Timings (real World/VM, 30 Hz): map loads fade 8 ticks; walk 8 ticks per tile; a new direction first
+# turns (2 ticks); text prints 1 char per 2 ticks; the guide's "!" lasts 30 ticks.
+#
+# new game: spawn in the room; the onFrame intro starts once the fade-in ends
+0 assert map fixture:ROOM
+0 assert position fixture:ROOM 14 16
+12 assert message open
+80 press a
+82 release a
+86 assert message closed
+# to the exit mat, then push down into the door warp
+90 press right
+94 release right
+110 assert position fixture:ROOM 15 16
+110 press down
+130 release down
+150 assert position fixture:ROOM 15 19
+150 press down
+152 release down
+170 assert map fixture:TOWN
+# the town door (10,13) opens under the fade in; the player walks out of it, south, and it closes (until 180)
+170 assert position fixture:TOWN 10 14
+# down to the path row, then east along it into the coord trigger (x 38)
+170 press down
+190 release down
+200 assert position fixture:TOWN 10 16
+200 press right
+422 release right
+426 assert position fixture:TOWN 38 16
+# the scene: the guide walks up from 44,16; two message pages
+430 assert message closed
+590 assert message open
+600 press a
+602 release a
+606 assert message open
+730 press a
+732 release a
+# the starter scene: slot 0 is Dripling in this mod; pick it, YES, and answer the guide Yes
+advance text
++0 press a
++1 release a
+until yesno
++0 press a
++1 release a
+advance text
++0 press a
++1 release a
++4 assert party 0 fixture:SPECIES_DRIPLING
++0 assert var fixture:VAR_PLAYER_STARTER 3
+advance message
+until idle
++0 assert message closed
++0 assert var fixture:VAR_SCENE 1
+# the guide is back at 44,16; walk up to it (the last push bumps) and talk: the overridden label runs
++0 press right
++50 release right
++10 assert position fixture:TOWN 43 16
++10 press a
++2 release a
++4 assert message open
++124 press a
++2 release a
++8 assert message closed
++0 assert party 0 fixture:SPECIES_DRIPLING

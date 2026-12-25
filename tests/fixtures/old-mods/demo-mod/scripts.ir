@@ -1,0 +1,75 @@
+# demo-mod overrides the fixture guide's idle label (an IR label) with a new line.
+fixture:Town_Guide::
+  lock_all
+  face_player
+  message text(demo-mod:Text_GuideRemix)
+  wait_button
+  close_message
+  release_all
+  end
+
+# The keeper (patched into the town's objects) opens the way into the mod's own zone once the player has a
+# companion (fixture:VAR_SCENE is 1 after the starter scene). The zone has no sourceIndex: warp names it by ref.
+demo-mod:Town_Keeper::
+  lock_all
+  face_player
+  compare_var_to_value var(fixture:VAR_SCENE), 1
+  go_to_if "lt", label(demo-mod:Town_Keeper_NotYet)
+  message text(demo-mod:Text_KeeperAsk)
+  show_yes_no_menu var(fixture:VAR_RESULT)
+  close_message
+  compare_var_to_value var(fixture:VAR_RESULT), 0
+  go_to_if "ne", label(demo-mod:Town_Keeper_Stay)
+  warp map(demo-mod:HOLLOW), 0, 16, 26, 0
+  release_all
+  end
+
+demo-mod:Town_Keeper_NotYet::
+  message text(demo-mod:Text_KeeperNotYet)
+  wait_button
+  close_message
+  release_all
+  end
+
+demo-mod:Town_Keeper_Stay::
+  message text(demo-mod:Text_KeeperStay)
+  wait_button
+  close_message
+  release_all
+  end
+
+# The way back: the hollow's south edge (a coord event) warps to the town, below the keeper.
+demo-mod:Hollow_Exit::
+  lock_all
+  warp map(fixture:TOWN), 0, 20, 25, 1
+  release_all
+  end
+
+# The hollow's Burrowbit: a static encounter of the mod's own (demo-mod:STATIC_BURROWBIT: set moves and a held
+# item) through the engine-owned op. Caught or defeated, its hide flag removes it for good; run from, it stays.
+demo-mod:Hollow_Burrowbit::
+  lock_all
+  face_player
+  message text(demo-mod:Text_BurrowbitCry)
+  wait_button
+  close_message
+  opensinnoh_static_battle encounter(demo-mod:STATIC_BURROWBIT)
+  check_won_battle var(fixture:VAR_RESULT)
+  compare_var_to_value var(fixture:VAR_RESULT), 0
+  go_to_if "eq", label(demo-mod:Hollow_Burrowbit_Lost)
+  get_battle_result var(fixture:VAR_RESULT)
+  compare_var_to_value var(fixture:VAR_RESULT), 5
+  go_to_if "eq", label(demo-mod:Hollow_Burrowbit_Fled)
+  set_flag flag(demo-mod:FLAG_HIDE_HOLLOW_BURROWBIT)
+  remove_object 1
+  release_all
+  end
+
+demo-mod:Hollow_Burrowbit_Lost::
+  black_out_from_battle
+  release_all
+  end
+
+demo-mod:Hollow_Burrowbit_Fled::
+  release_all
+  end
