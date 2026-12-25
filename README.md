@@ -102,6 +102,7 @@ Add `?debug=1` to the URL for the developer tools overlay (warp, flags and vars,
 
 ### Making mods
 
+[Your first mod](docs/modding-tutorial.md) goes from an empty folder to a place, a battle and a Pokémon of your own.
 [docs/modding.md](docs/modding.md) is the modder's guide: a five-minute start (`pnpm opensinnoh new my-mod`, play it
 with `opensinnoh dev`, zip it with `opensinnoh pack` and install it in Options › DATA), then records, patches,
 scripts in TypeScript, static encounters, saves, models, and what of the game may never be shared.

@@ -143,7 +143,7 @@ Pokémon, follower talk and the HGSS look.
 A presses, and the ROM tests and browser specs name texts by id, so the story chain, every system replay and the
 browser suite pass on the US, the European English and the German game.
 
-**Modding 1.0** (plan: docs/research/modding-1.md; guide: docs/modding.md). Mods installed from a .zip in Options ›
+**Modding 1.0** (plan: docs/research/modding-1.md; guide: docs/modding.md, first steps: docs/modding-tutorial.md). Mods installed from a .zip in Options ›
 DATA and added to or removed from saves; scripts in TypeScript; `opensinnoh new`, `dev`, `check`, `pack` and `eject`;
 mod Pokétch apps in a QuickJS sandbox; maps, trainers, static encounters, 3D characters, camera regions and fog; species,
 moves, abilities and types of a mod's own in battle, and its changes to the game's; mods may need an add-on (the HGSS

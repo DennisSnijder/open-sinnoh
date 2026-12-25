@@ -1,7 +1,7 @@
 /**
  * docs/modding-tutorial.md, followed to the letter on the player's game (OPENSINNOH_NDS_ROM): the mod checks clean after
  * part 2 and at the end, its own replay plays the clubhouse and the battle, its texts fit the message box, and `pack`
- * makes a .zip the game installs.
+ * makes a .zip the game installs. The examples in docs/modding.md that are marked as files join it at the end.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ import { packMod, packWarning } from '../../packages/cli/src/pack-command.ts';
 import { testPack } from '../../packages/cli/src/test-command.ts';
 import { CHECKOUT, readPackDir } from '../../packages/cli/src/workspace.ts';
 import { layoutMessage, measureWith, overflow } from '../../packages/text/src/layout.ts';
-import { writeTutorialMod } from '../fixtures/tutorial.ts';
+import { addGuideExamples, writeTutorialMod } from '../fixtures/tutorial.ts';
 import { ROM, romSlice } from '../rom.ts';
 
 describe.skipIf(!ROM)('the modding tutorial (OPENSINNOH_NDS_ROM)', () => {
@@ -59,5 +59,14 @@ describe.skipIf(!ROM)('the modding tutorial (OPENSINNOH_NDS_ROM)', () => {
     expect(packWarning(packed)).toBeNull();
     expect(packed.files).toEqual(['data.json', 'items/lamp-oil.png', 'pack.json', 'patches.json', 'pokemon/glimlet-icon.png', 'pokemon/glimlet-shiny.png', 'pokemon/glimlet.png', 'scripts.ir']);
     expect(install(zipFiles(new Uint8Array(readFileSync(packed.file))), { packs: [pack], engine: ENGINE_VERSION, bundled: [] }).pack.manifest.id).toBe('my-mod');
+  });
+
+  it("the guide's examples of music, windows, weather, levels and the start check clean and play beside the tutorial's", async () => {
+    const dir = join(runDir, 'examples');
+    writeTutorialMod(dir);
+    addGuideExamples(dir);
+    // The shared import holds no files of the game: a record that names one (the start's scenes, a weather's picture) says so here.
+    expect((await checkMod(dir, dependencies)).diagnostics.filter((d) => !d.message.startsWith('missing asset platinum:'))).toEqual([]);
+    expect((await testPack({ packDir: dir, dependencies, engine: loadEngine, output: join(runDir, 'results') })).ok).toBe(true);
   });
 });

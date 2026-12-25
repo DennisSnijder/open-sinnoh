@@ -1604,8 +1604,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A mod's files are served from where the mod came from:** the build for bundled mods (PNG, glTF and buffers built
   as files, fetched by URL), the mods database for installed ones, the dev server otherwise. An AssetRef names its
   pack, so a mod's `<id>:<path>` refs point into its own folder; it may still name the base's assets.
-- **The mod API version is `ENGINE_VERSION`, 1.0.0** (M3): a pack's `engine` range is checked against it on every load
-  and at install. Moving from 0.1.0 meant the imported packs' ranges changed too, so cached imports are redone once.
+- **The mod API version is `ENGINE_VERSION`** (M3): a pack's `engine` range is checked against it on every load and at
+  install. Its minor goes up when mods can use something new, so a mod can ask for it; a new major would lock out every mod
+  made before. docs/modding.md says what stays the same within 1.x, and two mods made for 1.0.0 are kept as they were
+  (`tests/fixtures/old-mods`) and must go on loading and playing.
+- **Mods that are on are checked again after an update** (`mod-recheck.ts`), when the contracts, the import or the mods on
+  changed: the player is told which may fail, and none is turned off, since most findings touch one scene.
 - **3D characters are model sprites that turn and play clips.** `turns` yaws the model's +Z front to the object's
   facing; `clips` names glTF animations for standing and walking, drawn at the walk loop's frame (`animTick`) spread
   over the clip, so a character keeps step with the billboards. The lighting stays baked at load, as for every model
@@ -1613,10 +1617,18 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A Pokémon Platinum has no overworld sprite for is a species sprite** (`SpeciesSprite`): drawn with the HGSS add-on's
   follower set for the species when the add-on is imported, else with a fallback sprite. Resolved once at load, so the
   world and renderer never see it; the add-on stays cosmetic, and no mod ships Nintendo art.
-- **Modders work in the checkout's git-ignored `mods/`** (`opensinnoh new`): a mod's scripts import
-  `@opensinnoh/script` from the checkout, and `packs/` stays for the project's own packs. The commands find a mod's base
+- **Modders work in the checkout's git-ignored `mods/`, or in any folder** (`opensinnoh new --output`): a mod's scripts
+  import `@opensinnoh/script` from the checkout, which a mod outside it reaches by a link the commands make (no package is
+  published), and `packs/` stays for the project's own packs. The commands find a mod's base
   next to it, in `packs/` or in `.opensinnoh-cache/` (the player's import, `opensinnoh import`), so `check`, `dev`,
   `eject` and `pack` need no `--dependency` in the usual setup.
+- **`check` builds first, and says what loads but will not work**: scripts are checked against the operands each command
+  takes, and hints (`hints.ts`) name what a battle cannot do. No trial battle is fought: which one to fight, and what counts as
+  wrong in it, only the mod's own replays know.
+- **`pack` refuses only exact copies of the game's files and scripts** (`copies.ts`), by comparing with the modder's import;
+  long equal texts and whole replaced records are warnings. A looser comparison would refuse mods that are their maker's own.
+- **The tutorial is its own test's source.** The code blocks of docs/modding-tutorial.md that name a file are written out,
+  checked, played and installed by the tests, and so are the marked ones in docs/modding.md.
 - **Eject prints IR, not structure.** One builder call per IR command and one `label(...)` per IR label (the label and
   the inner blocks it branches to), so the module always compiles back to the same IR; branches stay `s.goToIf` rather
   than a rebuilt `s.if`. The builder checks every call as eject prints it, so what eject cannot express is refused with

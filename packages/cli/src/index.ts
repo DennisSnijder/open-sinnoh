@@ -12,7 +12,7 @@
  *   sweep <pack> [--zones regex] [--ticks n]             load every playable zone headless; errors and stubs per zone
  */
 import { existsSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { buildPack, writeScripts } from './build-command.ts';
@@ -27,7 +27,7 @@ import { poketchAppFiles, writePoketchApps } from './poketch-build.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
 import { sweepSummary, sweepZones } from './sweep.ts';
 import { testPack, testSummary } from './test-command.ts';
-import { loadWorkspace, readDevStart, readPackDir } from './workspace.ts';
+import { loadWorkspace, readDevStart, readPackDir, shown } from './workspace.ts';
 
 interface Args {
   positional: string[];
@@ -122,14 +122,14 @@ export async function main(argv: readonly string[]): Promise<number> {
         process.stderr.write(`wrote ${r.file} (${r.labels} labels)\n`);
       }
       const written = writePoketchApps(pack);
-      if (apps.length) process.stderr.write(`built ${apps.length} Pokétch app${apps.length === 1 ? '' : 's'}${written.length ? `: wrote ${written.map((f) => relative(process.cwd(), f)).join(', ')}` : ' (up to date)'}\n`);
+      if (apps.length) process.stderr.write(`built ${apps.length} Pokétch app${apps.length === 1 ? '' : 's'}${written.length ? `: wrote ${written.map((f) => shown(f)).join(', ')}` : ' (up to date)'}\n`);
       return 0;
     }
     case 'new': {
       const id = args.positional[0];
       if (!id || args.positional.length > 1) throw new Error('usage: opensinnoh new <mod-id> [--base platinum|fixture] [--output <dir>]');
       const r = await newMod(id, args.values.base ?? 'platinum', args.values.output);
-      process.stderr.write(`made ${relative(process.cwd(), r.dir)}: ${r.files.join(', ')}\nplay it: pnpm opensinnoh dev ${relative(process.cwd(), r.dir)} (then open the ${id} link it prints)\n`);
+      process.stderr.write(`made ${shown(r.dir)}: ${r.files.join(', ')}\nplay it: pnpm opensinnoh dev ${shown(r.dir)} (then open the ${id} link it prints)\n`);
       return 0;
     }
     case 'eject': {
@@ -137,14 +137,14 @@ export async function main(argv: readonly string[]): Promise<number> {
       const pack = args.values.pack;
       if (!label || !pack || args.positional.length > 1) throw new Error('usage: opensinnoh eject <label> --pack <mod> [--dependency id=path]');
       const r = ejectToPack(label, pack, args.dependencies);
-      process.stderr.write(`wrote ${relative(process.cwd(), r.file)} (${r.labels.length} labels from ${r.from})\n`);
+      process.stderr.write(`wrote ${shown(r.file)} (${r.labels.length} labels from ${r.from})\n`);
       return 0;
     }
     case 'pack': {
       const pack = args.positional[0];
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh pack <mod> [--output file.zip] [--dependency id=path]');
       const r = await packMod(pack, args.dependencies, args.values.output);
-      process.stderr.write(`wrote ${relative(process.cwd(), r.file)} (${r.files.length} files, ${(r.bytes / 1024).toFixed(1)} kB): ${r.files.join(', ')}\n`);
+      process.stderr.write(`wrote ${shown(r.file)} (${r.files.length} files, ${(r.bytes / 1024).toFixed(1)} kB): ${r.files.join(', ')}\n`);
       const warning = packWarning(r);
       if (warning) process.stderr.write(warning + '\n');
       return 0;

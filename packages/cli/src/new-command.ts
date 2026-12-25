@@ -9,7 +9,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { isPackId } from '@opensinnoh/core';
 import { ENGINE_VERSION } from '@opensinnoh/game';
 import { writeScripts } from './build-command.ts';
-import { CHECKOUT } from './workspace.ts';
+import { CHECKOUT, shown } from './workspace.ts';
 
 /**
  * Where the person stands in each base game: a free, walkable tile near where a new game starts, facing the door. The
@@ -140,7 +140,7 @@ export async function newMod(id: string, base: string, output?: string): Promise
   if (!isPackId(id)) throw new Error(`${id}: a mod id is lowercase letters, digits and dashes, starting with a letter (my-mod)`);
   if (!(MOD_BASES as string[]).includes(base)) throw new Error(`--base ${base}: one of ${MOD_BASES.join(', ')}`);
   const dir = resolve(output ?? join(CHECKOUT, 'mods', id));
-  if (existsSync(dir)) throw new Error(`${relative(process.cwd(), dir) || dir} exists`);
+  if (existsSync(dir)) throw new Error(`${shown(dir)} exists`);
   if (existsSync(join(CHECKOUT, 'packs', id))) throw new Error(`${id} is the id of a pack that comes with OpenSinnoh`);
   const files = scaffold(id, base as Base, relative(dir, CHECKOUT).split(sep).join('/'), pickLocalId(id, usedLocalIds(BASES[base as Base].zone, checkoutPacks())), relative(CHECKOUT, dir).split(sep).join('/'));
   for (const [path, text] of files) {

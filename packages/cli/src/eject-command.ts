@@ -5,11 +5,11 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { isId, resolvePackOrder, type Command, type Id } from '@opensinnoh/core';
 import { ENGINE_VERSION } from '@opensinnoh/game';
 import { ejectLabel, ejectedLabels } from '@opensinnoh/script';
-import { fromRom, loadWorkspace } from './workspace.ts';
+import { fromRom, loadWorkspace, shown } from './workspace.ts';
 
 /** The first words of every file eject writes: `opensinnoh pack` refuses a mod whose scripts/ still holds one. */
 export const EJECTED_MARK = '// Ejected by `opensinnoh eject`';
@@ -41,7 +41,7 @@ export function ejectToPack(label: string, packDir: string, dependencies: Record
   const source = from.get(label)!;
   const rom = fromRom(ws.dirs.get(source)!);
   const file = join(resolve(packDir), 'scripts', `${label.slice(label.indexOf(':') + 1).replace(/[^A-Za-z0-9_-]/g, '_')}.ts`);
-  if (existsSync(file)) throw new Error(`${relative(process.cwd(), file)} exists: move it away first`);
+  if (existsSync(file)) throw new Error(`${shown(file)} exists: move it away first`);
   if (rom) {
     try {
       execFileSync('git', ['check-ignore', '-q', file], { stdio: 'ignore', cwd: resolve(packDir) });
