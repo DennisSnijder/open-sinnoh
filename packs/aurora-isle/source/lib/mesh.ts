@@ -22,6 +22,8 @@ export interface Material {
   fog?: boolean;
   /** Glows by itself: added to every colour it is lit with. */
   emission?: Vec3;
+  /** A light: the Subtle and Cinematic looks light the ground and the people around it, in the colour of its texture. */
+  glow?: 'lamp' | 'window';
 }
 
 /** How a lit surface answers the light. The land takes the same numbers from the area's light, so all of it matches. */
@@ -205,7 +207,7 @@ export function gltf(meshes: readonly Mesh[], materials: Record<string, Material
         pbrMetallicRoughness: { baseColorTexture: { index: images.indexOf(m.texture) }, metallicFactor: 0 },
         ...(m.bothSides ? { doubleSided: true } : {}),
         ...(m.blend ? { alphaMode: 'BLEND' } : {}),
-        extras: { lantern: { alpha: m.alpha ?? 31, cull: m.bothSides ? 'none' : 'back', fog: m.fog ?? true, lit: !!m.lit, polygonId: m.polygonId ?? 0, ...(m.lit ? { lights: m.lights ?? 0b0111, ...MATTE, ...(m.emission ? { emission: m.emission } : {}) } : {}) } },
+        extras: { lantern: { alpha: m.alpha ?? 31, cull: m.bothSides ? 'none' : 'back', fog: m.fog ?? true, lit: !!m.lit, polygonId: m.polygonId ?? 0, ...(m.glow ? { glow: m.glow } : {}), ...(m.lit ? { lights: m.lights ?? 0b0111, ...MATTE, ...(m.emission ? { emission: m.emission } : {}) } : {}) } },
       };
     }),
     textures: images.map((_, i) => ({ source: i, sampler: 0 })),

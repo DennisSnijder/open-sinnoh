@@ -26,11 +26,13 @@ export const MATERIALS: Record<string, Material> = {
   shade: { texture: 'shade.png', blend: true, polygonId: 12 },
   grass: { texture: 'grass.png', lit: true, bothSides: true, polygonId: 8 },
   things: { texture: 'things.png', lit: true, bothSides: true, polygonId: 8 },
-  'lamp-glass': { texture: 'lamp-glass.png', polygonId: 13 },
-  'lamp-aurora': { texture: 'aurora-glass.png', polygonId: 13 },
-  'window-lit': { texture: 'window-lit.png', polygonId: 13 },
-  'window-dark': { texture: 'window-dark.png', lit: true, polygonId: 13 },
-  flame: { texture: 'flame.png', bothSides: true, fog: false, polygonId: 13 },
+  // The flame in it is the light.
+  'glass-lit': { texture: 'lamp-glass.png', polygonId: 13 },
+  'lamp-aurora': { texture: 'aurora-glass.png', polygonId: 13, glow: 'lamp' },
+  'window-lit': { texture: 'window-lit.png', polygonId: 13, glow: 'window' },
+  // Not `window-…`: by that name the looks would take it for a lit one.
+  'pane-dark': { texture: 'window-dark.png', lit: true, polygonId: 13 },
+  flame: { texture: 'flame.png', bothSides: true, fog: false, polygonId: 13, glow: 'lamp' },
   whirl: { texture: 'whirl.png', blend: true, bothSides: true, fog: false, polygonId: 13 },
   pool: { texture: 'pool.png', blend: true, polygonId: 14 },
   bands: { texture: 'bands.png', blend: true, polygonId: 15, fog: false },
@@ -123,7 +125,7 @@ export function lantern(): Mesh {
 /** Its light, a thing of its own that a script puts there: the flame, its glass and a pool of light on the snow. */
 export function lanternLight(): Mesh {
   const m = new Mesh();
-  m.box('lamp-glass', [-3, 21.5, -3], [3, 27.5, 3], {}, { u0: 0, v0: 0, u1: 1, v1: 1, width: 16, height: 16 });
+  m.box('glass-lit', [-3, 21.5, -3], [3, 27.5, 3], {}, { u0: 0, v0: 0, u1: 1, v1: 1, width: 16, height: 16 });
   m.face('flame', [[-6, 34, 6.2], [-6, 19, 8.4], [6, 19, 8.4], [6, 34, 6.2]], [[0, 0], [0, 1], [0.25, 1], [0.25, 0]], [0, 0, 1]);
   m.add(decal('pool', 92, 80, 1.6));
   return m;
@@ -156,7 +158,7 @@ export function tower(): Mesh {
   }
   m.post(T, [0, 0], [84.4, 20.4], [86, 20.4], 12, R.iron);
   m.post(T, [0, 0], [78, 10], [82, 10], 8, R.stone);
-  m.post('window-dark', [0, 0], [82, 9], [98, 9], 8, { u0: 0, v0: 0, u1: 8, v1: 1, width: 128, height: 16 });
+  m.post('pane-dark', [0, 0], [82, 9], [98, 9], 8, { u0: 0, v0: 0, u1: 8, v1: 1, width: 128, height: 16 });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * 2 * Math.PI;
     m.box(T, [Math.sin(a) * 9.2 - 0.8, 82, Math.cos(a) * 9.2 - 0.8], [Math.sin(a) * 9.2 + 0.8, 98, Math.cos(a) * 9.2 + 0.8], { top: null }, R.iron);
@@ -165,7 +167,7 @@ export function tower(): Mesh {
   m.post(T, [0, 0], [107, 1.6], [116, 0], 6, R.brass);
   // The keeper's door and a slit of a window over it.
   m.picture(T, [[-7, 26, 20.6], [-7, 2, 22.6], [7, 2, 22.6], [7, 26, 20.6]], R.door);
-  m.face('window-dark', [[-4, 50, 17.9], [-4, 40, 18.9], [4, 40, 18.9], [4, 50, 17.9]], whole);
+  m.face('pane-dark', [[-4, 50, 17.9], [-4, 40, 18.9], [4, 40, 18.9], [4, 50, 17.9]], whole);
   return m;
 }
 
@@ -182,7 +184,7 @@ export function towerLight(): Mesh {
 export function house(lit: boolean): Mesh {
   const m = new Mesh();
   const [w, d, h] = [40, 28, 45];
-  const window = lit ? 'window-lit' : 'window-dark';
+  const window = lit ? 'window-lit' : 'pane-dark';
   m.box(T, [-w - 1, -4, -d - 1], [w + 1, 5, d + 1], { top: null }, R.stones);
   for (const [a, b] of [[-w, 0], [0, w]] as const) {
     m.picture(T, [[a, h, d], [a, 5, d], [b, 5, d], [b, h, d]], R.logs);
@@ -462,7 +464,7 @@ export const furniture = {
   /** A small lantern on a hook. */
   lamp(): Mesh {
     const m = new Mesh();
-    m.post('lamp-glass', [0, 0], [0, 3], [6, 3], 6, { u0: 0, v0: 0, u1: 1, v1: 1, width: 16, height: 16 });
+    m.post('glass-lit', [0, 0], [0, 3], [6, 3], 6, { u0: 0, v0: 0, u1: 1, v1: 1, width: 16, height: 16 });
     m.post(T, [0, 0], [6, 3.8], [9, 0.8], 6, R.iron);
     m.post(T, [0, 0], [-1.4, 3.6], [0, 3.6], 6, R.iron);
     return m;
