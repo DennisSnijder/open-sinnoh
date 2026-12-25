@@ -18,7 +18,7 @@ import type { BattleTower } from '@opensinnoh/services';
  */
 import { bySharedSource, bySource, DAY_PERIODS, dayPeriod, type Arg, type Command, type Id, type Numbered, type Rng } from '@opensinnoh/core';
 import type { Button } from '@opensinnoh/core';
-import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StubLog } from '@opensinnoh/contracts';
+import { baseNs, engineSequence, gameTables, LOCALID_FOLLOWER, newGameRecord, scriptGame, scriptGameOf, SHARED_NUMBERS, type AppRequest, type AppResult, type CreateScriptRunner, type Facing, type FieldHost, type GameState, type InputFrame, type Labels, type PanelView, type Registries, type ScriptGame, type ScriptRunner, type ScriptSaves, type ScriptStart, type ScriptView, type SignpostKind, type StarterSceneView, type StubLog } from '@opensinnoh/contracts';
 import { TEXT_SPEED, TextPrinter, hitChoice, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { classifyOp, stubDefault } from './classify.ts';
 import { COMMAND_BY_NAME, CONDITIONS } from './commands.ts';
@@ -60,6 +60,7 @@ import { hgssHandlers } from './hgss-ops.ts';
 import { apricornHandlers } from './apricorn-ops.ts';
 import { npcHandlers } from './npc-ops.ts';
 import { townFieldHandlers } from './town-field-ops.ts';
+import { starterScene } from './starter-scene.ts';
 import { checkRefOperands, RECORD_REF_KIND, type RecordRegistry } from './ref-operands.ts';
 
 export const CALL_STACK_SLOTS = 20;
@@ -83,8 +84,6 @@ const pocketNameText = (pocket: number) => `platinum:pl_msg_00000396_${String(po
 const PLATES = { first: 298, last: 313 };
 const DIRS: Facing[] = ['up', 'down', 'left', 'right'];
 const DIR_BUTTONS: Button[] = ['up', 'down', 'left', 'right'];
-/** "Now choose! Which Pokémon will it be?" in the starter scene's bank. */
-const CHOOSE_STARTER_PROMPT = 7;
 
 export type Wait = (input: InputFrame) => boolean;
 
@@ -173,6 +172,8 @@ export class Runner implements ScriptRunner {
     /** The save info window (open_save_info … close_save_info). */
     saveInfo: NonNullable<ScriptView['saveInfo']> | null;
     savingIcon: boolean;
+    /** The briefcase scene (starter-scene.ts). */
+    starterScene: StarterSceneView | null;
   } = {
     message: null,
     buttonWait: false,
@@ -186,6 +187,7 @@ export class Runner implements ScriptRunner {
     coinWindow: null,
     saveInfo: null,
     savingIcon: false,
+    starterScene: null,
     signpost: null,
     panel: { kind: 'idle', title: '' },
   };
@@ -408,6 +410,7 @@ export class Runner implements ScriptRunner {
       ...(this.ui.coinWindow ? { coinWindow: { ...this.ui.coinWindow } } : {}),
       ...(this.ui.saveInfo ? { saveInfo: this.ui.saveInfo } : {}),
       ...(this.ui.savingIcon ? { savingIcon: true } : {}),
+      ...(this.ui.starterScene ? { starterScene: { ...this.ui.starterScene } } : {}),
       ...(this.ui.abWait ? { waitsForAB: true as const } : {}),
       ...(this.frontier && !this.frontier.done ? { frontier: this.frontier.view() } : {}),
       panel: this.ui.panel,
@@ -1114,8 +1117,7 @@ export class Runner implements ScriptRunner {
         return 'continue';
       },
       start_choose_starter_scene: (t, c) =>
-        // The prompt the DS prints over the choice (decomp choose_starter_app.c: bank 360, entry 7).
-        this.chooseStarter(c, this.plainText(this.bankText(BANKS.chooseStarter, CHOOSE_STARTER_PROMPT)), (s) => {
+        starterScene(this, c, (s) => {
           t.chosenStarter = s.sourceIndex ?? null;
           if (t.chosenStarter === null) throw new Error(`starter ${s.id} has no sourceIndex`);
         }),

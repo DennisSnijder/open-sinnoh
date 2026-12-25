@@ -36,6 +36,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.81.0: the starter choice's scene. `ScriptView.starterScene?` (`StarterSceneView`: its step and ticks, the ball under the
+  hand, the coloured question); its lines are `message`, its question `yesNo`, and the `choice` panel is up only while a
+  ball can be picked.
 - 0.80.0: Johto's Cianwood Gym. `MapFeatures` has `cianwood-gym {winch}` (optional in the save schema, no bump), `FieldHost`
   `turnCianwoodGymWinch`/`cianwoodGymDone`, `TextureAnimation` the kind `alpha` (a material's polygon alpha by frame, only
   while a map feature poses its prop).

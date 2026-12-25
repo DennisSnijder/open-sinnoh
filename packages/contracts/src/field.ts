@@ -412,6 +412,32 @@ export interface ScriptStart {
 /** Signpost box kinds (decomp SIGNPOST_TYPE_*), drawn instead of the plain message frame. */
 export type SignpostKind = 'map' | 'arrow' | 'landmark' | 'scrolling';
 
+/**
+ * 0.81.0. The starter choice's scene (decomp choose_starter_app.c). The VM runs it tick by tick; its lines are the view's
+ * `message`, its question `yesNo`, and `panel` is the choice of a ball while the cursor shows (`choose`).
+ * Input: left/right (or up/down) and A; a panel touch on `choiceRects(options.length)[i]` picks up ball `i`, and during
+ * the question one on `choiceRects(2)[0]` or `[1]` answers YES or NO.
+ */
+export interface StarterSceneView {
+  options: { id: Id; label: string }[];
+  /** The ball the hand is on. */
+  cursor: number;
+  /**
+   * In order: from black (`fade-in`), the case shut (`closed`), its opening clip (`opening`), the camera moving in
+   * (`camera`), the two lines (`talk`), the choice (`choose`); then the Pokémon growing out of its ball (`preview`), the
+   * question (`ask`), and either back into the ball (`return`, then `choose`) or to black (`fade-out`).
+   */
+  step: 'fade-in' | 'closed' | 'opening' | 'camera' | 'talk' | 'choose' | 'preview' | 'ask' | 'return' | 'fade-out';
+  /** Ticks since the step began. */
+  frame: number;
+  /** Ticks since the scene began (the hand bobs by them). */
+  tick: number;
+  /** Frames the ball under the hand has rocked. */
+  rocked: number;
+  /** The question's text markup, coloured (`message.text` is the same without its colours): from the first ball picked up. */
+  ask?: string;
+}
+
 /** What the VM puts on screen: the message/yes-no boxes (main surface) and the touch panel. */
 export interface ScriptView {
   /**
@@ -485,6 +511,8 @@ export interface ScriptView {
    * the screen shows it; replays' `advance text` presses A for it as for a message waiting for input.
    */
   waitsForAB?: true;
+  /** 0.81.0. The starter choice in Rowan's briefcase runs (`start_choose_starter_scene`): what it draws. Absent outside it. */
+  starterScene?: StarterSceneView;
   panel: PanelView;
   /**
    * The menu app a script op waits on (0.11.0; decomp: the script waits on a field task that runs the

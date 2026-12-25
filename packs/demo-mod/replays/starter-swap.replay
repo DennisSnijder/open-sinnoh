@@ -37,27 +37,30 @@
 606 assert message open
 730 press a
 732 release a
-# the starter panel: slot 0 is Dripling in this mod; pick it and answer Yes
-740 assert message closed
-740 press a
-742 release a
-800 assert message open
-810 press a
-812 release a
-816 assert party 0 fixture:SPECIES_DRIPLING
-816 assert var fixture:VAR_PLAYER_STARTER 3
-890 press a
-892 release a
-940 assert message closed
-940 assert var fixture:VAR_SCENE 1
+# the starter scene: slot 0 is Dripling in this mod; pick it, YES, and answer the guide Yes
+advance text
++0 press a
++1 release a
+until yesno
++0 press a
++1 release a
+advance text
++0 press a
++1 release a
++4 assert party 0 fixture:SPECIES_DRIPLING
++0 assert var fixture:VAR_PLAYER_STARTER 3
+advance message
+until idle
++0 assert message closed
++0 assert var fixture:VAR_SCENE 1
 # the guide is back at 44,16; walk up to it (the last push bumps) and talk: the overridden label runs
-940 press right
-990 release right
-1000 assert position fixture:TOWN 43 16
-1010 press a
-1012 release a
-1016 assert message open
-1140 press a
-1142 release a
-1150 assert message closed
-1150 assert party 0 fixture:SPECIES_DRIPLING
++0 press right
++50 release right
++10 assert position fixture:TOWN 43 16
++10 press a
++2 release a
++4 assert message open
++124 press a
++2 release a
++8 assert message closed
++0 assert party 0 fixture:SPECIES_DRIPLING

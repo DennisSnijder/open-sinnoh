@@ -37,30 +37,46 @@
 606 assert message open
 730 press a
 732 release a
-# the starter panel (touch screen); the message box is closed
-740 assert message closed
-740 press a
-742 release a
-# picked slot 0; "Is this the one you want?" + yes/no: answer No (down, A) → back to the panel
-800 assert message open
-810 press down
-812 release down
-820 press a
-822 release a
-830 assert message closed
-# cursor to slot 1 with the d-pad, pick it, answer Yes (A on the default cursor)
-830 press down
-832 release down
-840 press a
-842 release a
-900 assert message open
-910 press a
-912 release a
-916 assert party 0 fixture:SPECIES_EMBERKIT
-916 assert var fixture:VAR_PLAYER_STARTER 2
+# the starter scene: the case opens, its line waits for A, then the choice
+advance text
++0 assert message open
++0 press a
++1 release a
+# Mosslet is out of its ball; NO (down, A) puts it back
+until yesno
++0 press down
++1 release down
++0 press a
++1 release a
+until choice
+# picked again: YES. "Is this the one you want?" + yes/no: answer No (down, A) → back to the scene
++0 press a
++1 release a
+until yesno
++0 press a
++1 release a
+advance text
++0 press down
++1 release down
++0 press a
++1 release a
+advance text
+# cursor to slot 1 with the d-pad, pick it, YES, and the guide's yes (A on the default cursor)
++0 press down
++1 release down
++0 press a
++1 release a
+until yesno
++0 press a
++1 release a
+advance text
++0 press a
++1 release a
++4 assert party 0 fixture:SPECIES_EMBERKIT
++0 assert var fixture:VAR_PLAYER_STARTER 2
 # "Take good care of it" → A; the guide walks back east and the scene ends
-990 press a
-992 release a
-1040 assert message closed
-1040 assert var fixture:VAR_SCENE 1
-1040 assert position fixture:TOWN 38 16
+advance message
+until idle
++0 assert message closed
++0 assert var fixture:VAR_SCENE 1
++0 assert position fixture:TOWN 38 16
