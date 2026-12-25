@@ -162,7 +162,7 @@ export const mimeOf = (path: string) => MIME[path.slice(path.lastIndexOf('.') + 
 const whole = (data: Uint8Array): Uint8Array => (data.byteLength === data.buffer.byteLength ? data : data.slice());
 
 /** Writes files in batches (one transaction each) so a large pack does not sit in one huge transaction. */
-export async function putFiles(db: IDBDatabase, key: string, files: Iterable<[string, Uint8Array]>, batchBytes = 16 * 1024 * 1024): Promise<{ files: number; bytes: number }> {
+export async function putFiles(db: IDBDatabase, key: string, files: Iterable<[string, Uint8Array]>, batchBytes = 16 * 1024 * 1024, onWritten: (files: number) => void = () => {}): Promise<{ files: number; bytes: number }> {
   let count = 0;
   let bytes = 0;
   let batch: [string, Uint8Array][] = [];
@@ -175,6 +175,7 @@ export async function putFiles(db: IDBDatabase, key: string, files: Iterable<[st
     await committed(tx);
     batch = [];
     batchSize = 0;
+    onWritten(count);
   };
   for (const entry of files) {
     batch.push(entry);

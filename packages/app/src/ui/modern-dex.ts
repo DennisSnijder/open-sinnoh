@@ -9,7 +9,7 @@ import { h, icon } from '@opensinnoh/ui';
 import type { PokedexEntryView, PokedexFacts, PokedexListView, PokedexSearchView, PokedexView } from '@opensinnoh/contracts';
 import { ICON_ANIM } from './art.ts';
 import { stop, type DrawContext } from './apps.ts';
-import { CRY_SHORT, dexPageBoard, pageSize, type PageSize } from './dex.ts';
+import { CRY_SHORT, dexPageBoard, pageSize, tapAnywhere, type PageSize } from './dex.ts';
 import { bandScale, fields, footButton, frameOf, gameText, item, line, plate, roomOf, screen, scrolls, stageScale, tapButton, typeMark, type Frame } from './modern.ts';
 import { DOT_SCALE, FRONT_PX } from './modern-party.ts';
 import { animCell } from './sprites.ts';
@@ -25,9 +25,9 @@ function caughtMark(d: DrawContext, scale = DOT_SCALE): HTMLElement | null {
 }
 
 /** A species' front picture, or the DS's unseen picture for an unseen row. */
-function picture(d: DrawContext, species: PokedexListView['rows'][number]['species'], form: number, female: boolean, scale: number): HTMLElement {
+function picture(d: DrawContext, species: PokedexListView['rows'][number]['species'], form: number, female: boolean, scale: number, shiny = false): HTMLElement {
   if (!species) return h('span', 'mm-pic', d.art.cells('pokedex/unseen_icon', [0], scale) ?? h('span'));
-  return h('span', 'mm-pic', d.art.pokemonFront(species, form, false, female, scale, false) ?? d.art.pokemonIcon(species, form, ICON_ANIM.hpMax, false));
+  return h('span', 'mm-pic', d.art.pokemonFront(species, form, shiny, female, scale, false) ?? d.art.pokemonIcon(species, form, ICON_ANIM.hpMax, false));
 }
 
 /** The stage's picture scale; a phone's band has room for one and a half (whole device pixels: art.ts rounds). */
@@ -154,23 +154,28 @@ function drawEntry(d: DrawContext, v: PokedexEntryView): HTMLElement {
   body.dataset.page = v.page;
   body.setAttribute('role', 'region');
   body.setAttribute('aria-label', v.pages.find((p) => p.id === v.page)!.label);
-  return screen({
+  const pic = picture(d, v.species, sel?.form ?? v.form, sel?.female ?? v.female, scale, v.registered?.shiny);
+  const label = v.registered?.label ?? null;
+  if (v.registered) pic.dataset.caught = '';
+  const root = screen({
     className: 'mm-dex mm-sum mm-dex-entry',
     title: `${v.number} ${v.name}`,
     tone: 'world',
     icon: 'dex',
     frame: f,
-    main: [paged ? pager(d, v) : pageTabs(d, v), body],
-    foot: [footButton(d, 'back', S.ui.back, false)],
+    // A new catch's entry has no other pages and no other species: the banner's line over the page, and a tap goes on.
+    main: v.registered ? [label === null ? h('span') : h('h3', 'mm-pagetitle mm-registered', ...gameText(label)), body] : [paged ? pager(d, v) : pageTabs(d, v), body],
+    foot: v.registered ? [] : [footButton(d, 'back', S.ui.back, false)],
     stage: [
-      picture(d, v.species, sel?.form ?? v.form, sel?.female ?? v.female, scale),
-      h('div', 'mm-monsteps', ...steps),
+      pic,
+      ...(v.registered ? [] : [h('div', 'mm-monsteps', ...steps)]),
       // A phone's title bar has the number and the name.
       paged
         ? plate([line('mm-species', v.category), v.caught ? caughtMark(d, 1) : null].filter((n) => n !== null), [typeMarks(d, v.types)])
         : plate([h('span', 'os-num mm-lv', v.number), line('lab', v.name), v.caught ? caughtMark(d) : null].filter((n) => n !== null), [line('mm-species', v.category), typeMarks(d, v.types)]),
     ],
   });
+  return v.registered ? tapAnywhere(d, root) : root;
 }
 
 function drawSearch(d: DrawContext, v: PokedexSearchView): HTMLElement {

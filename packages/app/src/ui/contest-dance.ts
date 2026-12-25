@@ -267,13 +267,13 @@ class DanceScene {
       parts.push(t);
     }
     if (v.banner) {
-      const b = messageBox(d, v.banner, false);
+      const b = messageBox(d, { text: v.banner, waiting: false });
       b.classList.add('ds-scene-message', 'dance-banner');
       place(b, { x: BANNER.x - 8, y: BANNER.y - 8, w: BANNER.w + 16, h: BANNER.h + 16 });
       parts.push(b);
     }
     if (v.message) {
-      const box = messageBox(d, v.message.text, v.message.waiting);
+      const box = messageBox(d, v.message);
       box.classList.add('ds-scene-message');
       place(box, MESSAGE);
       parts.push(box);

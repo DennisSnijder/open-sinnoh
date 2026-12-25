@@ -22,7 +22,7 @@ import { resolveUnscriptedClones } from './object-clones.ts';
 import { importShips } from './ships.ts';
 import { importTitle } from './title/index.ts';
 import { importCreditsRide } from './credits.ts';
-import { accessoryPictures, BACKGROUNDS, importMailArt, importScratchOffArt, importSlotArt, importTradeBall, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAIL_PATH, MAP_POPUP_STYLES, Sheets } from './ui2d/index.ts';
+import { accessoryPictures, BACKGROUNDS, importMailArt, importMysteryGiftArt, importScratchOffArt, importSlotArt, importTradeBall, importTrapArt, importUi2d, importUndergroundArt, mapPopupSheet, MAIL_PATH, MAP_POPUP_STYLES, MYSTERY_GIFT_PATH, Sheets } from './ui2d/index.ts';
 import { HIDDEN_LOCATIONS, importPokedex } from './pokedex.ts';
 import { matrixVariants } from './matrix-variants.ts';
 import { flyDestinations, readTownMap } from './town-map.ts';
@@ -43,7 +43,7 @@ import { readInitScripts } from './formats/init-scripts.ts';
 import { lightRecord } from './formats/area-light.ts';
 import { readAreaData, readLandData, readMapMatrix } from './formats/map.ts';
 import { decodeText } from './formats/text.ts';
-import { readWeatherBgs, readWeatherTasks, usWeatherTasks, readYearlyWeather, WEATHER_BG_COUNT, weatherBgPng, weatherParts, weatherSpriteSet, WEATHER_TASK_COUNT, WEATHER_TASK_SIZE } from './formats/weather.ts';
+import { isWeatherSway, readWeatherSway, readWeatherBgs, readWeatherTasks, usWeatherTasks, readYearlyWeather, WEATHER_BG_COUNT, weatherBgPng, weatherParts, weatherSpriteSet, WEATHER_TASK_COUNT, WEATHER_TASK_SIZE } from './formats/weather.ts';
 import { readZoneHeaders, type ZoneHeader } from './formats/zone-headers.ts';
 import { ACCESSORY_SHOP_ROW, isAccessoryShop, readAccessoryShop } from './accessory-shop.ts';
 import { PASSWORD_WORDS_PATH, readPasswordWords } from './password-words.ts';
@@ -95,6 +95,8 @@ const AMITY_FINDERS = [
 const AMITY_ITEM_GIFTS = 9;
 /** The Villa's furniture build models (sVillaFurnitureModelIDs: 559–578), converted in a slice import too. */
 const VILLA_FURNITURE_MODELS = Array.from({ length: 20 }, (_, i) => 559 + i);
+/** What the `pictures` stage reports: the four steps of `importUi2d`, then the battle animations, the Frontier, the Underground and the Game Corner, and the rest. */
+const PICTURE_STEPS = 8;
 /** MAP_HEADER_UNDERGROUND. */
 const UNDERGROUND_ZONE = 2;
 /** Decomp ITEM_NUGGET: every scratch card's one non-berry prize (SelectItemsWinnableOnCard). */
@@ -156,6 +158,8 @@ const TABLES = {
   weatherTasks: { where: 5, offset: 0x30ff8, count: WEATHER_TASK_COUNT, size: WEATHER_TASK_SIZE, sha1: '2daff4e9efb252948e5d691a0ca496a1b5014e86' },
   /** ov5_021D5EB8.c Unk_ov5_021F8E14: the fog density table of weather tasks 24 and 25. */
   weatherFogDensities: { where: 5, offset: 0x28094, count: 32, size: 1, sha1: 'dab296d3050016a2962a2fc308ba009696dd9827' },
+  /** Unk_ov5_02201D38: how Eterna Forest's light sways, px per 8 ticks. */
+  weatherSway: { where: 5, offset: 0x30fb8, count: 64, size: 1, sha1: '6edf6d1df762c9b253631307f727d5a13e4de51c' },
   /** ov5_021D5EB8.c Unk_ov5_021F8D90: the weather BG resources (weather_sys.narc NCLR, NCGR, NSCR). */
   weatherBgs: { where: 5, offset: 0x28010, count: WEATHER_BG_COUNT, size: 12, sha1: 'c21cc1f6adb85650e736de1347b4d460c82f3e0c' },
   /** item.c sTMHMMoves: the move of TM01..HM08. */
@@ -1147,6 +1151,8 @@ export async function importPlatinum(
   const fogDensities = [...(await table('weatherFogDensities'))];
   const yearly = readYearlyWeather(await table('yearlyWeather'), T.yearlyWeather.size);
   const weatherBgs = readWeatherBgs(await table('weatherBgs'));
+  const sway = build.unmeasured.has('platinum.weatherSway') ? await findTable(fs.overlay(T.weatherSway.where), T.weatherSway, isWeatherSway) : await table('weatherSway');
+  if (!sway) unknown('unmeasured-table', `weatherSway: its place in ${supported.name} is not known and its content was not found (Eterna Forest's light does not sway)`);
   const weatherSys = readNarc(fs.file('/data/weather_sys.narc'));
   /** Weather BG PNGs by pack path, rendered once per BG resource a layer uses. */
   const weatherAssets = new Map<string, Uint8Array>();
@@ -1174,7 +1180,7 @@ export async function importPlatinum(
   const weathers: Weather[] = [...weatherValues].sort((a, b) => a - b).map((v) => {
     const name = names.weatherNames.get(v)?.replace(/^OVERWORLD_WEATHER_/, '') ?? String(v);
     const base = { id: names.weather(v), sourceIndex: v, name };
-    if (v < WEATHER_TASK_COUNT) return { ...base, ...weatherParts(v, weatherTasks[v]!, fogDensities, layerImage, (w) => names.weather(w), weatherSprites) };
+    if (v < WEATHER_TASK_COUNT) return { ...base, ...weatherParts(v, weatherTasks[v]!, fogDensities, layerImage, (w) => names.weather(w), weatherSprites, sway ? readWeatherSway(sway) : [0]) };
     const days = yearly[v - YEARLY_WEATHER_START];
     if (!days) throw new ImportError(`weather ${v}: neither a weather task nor a yearly weather`);
     return { ...base, yearly: days.map((d) => names.weather(d)) };
@@ -1371,7 +1377,7 @@ export async function importPlatinum(
     build,
     names.file.species.map((_, i) => names.species(i)),
     names.file.trainerClasses.map((_, i) => names.trainerClass(i)),
-    (done, total) => onProgress('pictures', done, total),
+    (done) => onProgress('pictures', done, PICTURE_STEPS),
   );
   for (const [path, bytes] of art.assets) assets.set(path, bytes);
   const ui2dIds = new Set(art.ui2d.map((u) => u.id));
@@ -1380,6 +1386,7 @@ export async function importPlatinum(
   const animSheets = new Sheets();
   const anims = await importBattleAnims(fs, build.layout, new Map(mon.moves.map((m) => [m.sourceIndex!, m.id])), animSheets);
   for (const [path, bytes] of animSheets.assets) assets.set(path, bytes);
+  onProgress('pictures', 5, PICTURE_STEPS);
   const starterSheets = new Sheets();
   const undergroundSheets = new Sheets();
   const undergroundModels: Model[] = [];
@@ -1399,6 +1406,7 @@ export async function importPlatinum(
   newGame.frontier = frontier.tables;
   const judge = new Reader(await table('judgeStatsMessages'));
   newGame.frontier.judgeMessages = Array.from({ length: T.judgeStatsMessages.count }, (_, i) => names.text(bankIndex('TEXT_BANK_BATTLE_TOWER'), judge.u16(i * 2)));
+  onProgress('pictures', 6, PICTURE_STEPS);
   // The Pokédex: entries on the species, the area map on the new-game record, footprints as assets.
   const dex = importPokedex(fs, (bank, msg) => names.text(bank, msg));
   for (const [path, bytes] of dex.assets) assets.set(path, bytes);
@@ -1758,8 +1766,10 @@ export async function importPlatinum(
     };
     if (!newGame.scratchOff.nugget.endsWith(':ITEM_NUGGET')) throw new ImportError(`scratch-off: item ${ITEM_NUGGET} is ${newGame.scratchOff.nugget}, not the Nugget`);
     importScratchOffArt(fs, slotSheets);
+    readFile(MYSTERY_GIFT_PATH, 'Mystery Gift is drawn in plain colours', (file) => importMysteryGiftArt(file, slotSheets));
     for (const [path, bytes] of slotSheets.assets) assets.set(path, bytes);
   }
+  onProgress('pictures', 7, PICTURE_STEPS);
   // The gym puzzles (gyms/index.ts): overlay 8 tables, the clock hand props, the gym field effects.
   const hands = { hour: names.prop(CLOCK_HAND_PROPS.hour), minute: names.prop(CLOCK_HAND_PROPS.minute) };
   const handsKept = keptProps.has(hands.hour) && keptProps.has(hands.minute);
@@ -2035,5 +2045,6 @@ export async function importPlatinum(
   counts.events = zones.reduce((n, z) => n + z.events.bgs.length + z.events.objects.length + z.events.warps.length + z.events.coords.length, 0);
   counts.labels = Object.keys(decoded.ir.labels).length;
   counts.assets = assets.size;
+  onProgress('pictures', PICTURE_STEPS, PICTURE_STEPS);
   return { pack, assets, report: { rom: supported.id, counts, unknowns, distortionWorld: distortion.audit, ms: Date.now() - start } };
 }

@@ -143,7 +143,7 @@ describe.skipIf(!JOHTO_ROMS)('Johto J5: Goldenrod and the Plain Badge (OPENSINNO
     const save = savedGame(await playedEnd('j4-ilex.replay'));
     save.state.packs.find((p) => p.id === 'johto')!.version = '0.4.0';
     const { game, change } = await playedFrom(save, 'until idle\n+0 press up\nuntil state player.zone "hgss:MAP_ROUTE_34" 600\n+0 release up\nuntil idle', 'arrival');
-    expect(change.updated).toEqual(['johto@0.4.0→0.6.0']);
+    expect(change.updated).toEqual(['johto@0.4.0→0.7.0']);
     expect(game.state.player.zone).toBe('hgss:MAP_ROUTE_34');
   }, 600_000);
 

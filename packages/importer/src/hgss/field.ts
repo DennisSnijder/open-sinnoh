@@ -97,8 +97,10 @@ const UNSUPPORTED_ROOM_MODELS = new Set([146, 147]);
 const converts = (kind: 'outdoor' | 'room', i: number) => kind === 'outdoor' || !UNSUPPORTED_ROOM_MODELS.has(i);
 /** The PCs (ScrCmd_500's ov02_0224BF58 looks for room build models 0x21 and 0x8A around the player): their on and off clips. */
 const PC_MODELS: ReadonlySet<number> = new Set([0x21, 0x8a]);
-/** Azalea Gym's ropes, levers and Spinarak (azalea.c): the gym plays their animations. */
-const AZALEA_GYM_MODELS: ReadonlySet<number> = new Set([115, 116, 117, 118, 122]);
+/** Azalea Gym's ropes, levers and Spinarak (azalea.c) and Cianwood Gym's winch (cianwood.c): the gym plays their animations. */
+const GYM_MODELS: ReadonlySet<number> = new Set([115, 116, 117, 118, 122, 175]);
+/** Cianwood Gym's waterfall takes the drying waterfall's animations when the winch turns (CianwoodGymmick_RebindAnimationObjectsAndGetCount). */
+const BORROWED_ANIMATIONS: ReadonlyMap<number, number> = new Map([[173, 174]]);
 /**
  * Behaviours the decomp leaves numbered that the shared field reads by Platinum's name: 0x80 is the counter the facing
  * object is talked to across (FieldSystem_GetFacingObject's sub_0205B700), Platinum's TABLE.
@@ -478,7 +480,7 @@ export async function importHgssField(ctx: HgssFieldContext): Promise<HgssField>
   const archiveOf = (kind: 'outdoor' | 'room'): BuildArchive => {
     const animeList = readNarc(fs.file(BUILD[kind].list));
     const doors = new Set(animeList.flatMap((l, i) => (l.length >= 8 && l[4] !== 0 ? [i] : [])));
-    return { kind, listIdsAt: 8, doors, ...(kind === 'room' ? { pcs: PC_MODELS, posed: AZALEA_GYM_MODELS } : {}), files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
+    return { kind, listIdsAt: 8, doors, ...(kind === 'room' ? { pcs: PC_MODELS, posed: GYM_MODELS, borrowed: BORROWED_ANIMATIONS } : {}), files: readNarc(fs.file(BUILD[kind].models)), animeList, matShp: readMatShp(fs.file(BUILD[kind].matShp)) };
   };
   const archives = { outdoor: archiveOf('outdoor'), room: archiveOf('room') };
   const propId = (kind: 'outdoor' | 'room', i: number) => asId(`${ns}:prop/${kind}/${i}`);

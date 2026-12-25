@@ -197,8 +197,9 @@ export type AppRequest =
   /**
    * 0.23.0. The Pokédex entry the battle shows after "X's data was added to the Pokédex." (decomp
    * SEQ_CATCH_MON_SET_POKEDEX_DATA, ov21_021E8D48): the caught species' info page, as caught; A closes it.
+   * 0.81.0: `shiny` and `gender`, the caught Pokémon's own picture.
    */
-  | { app: 'pokedex-entry'; species: Id; form: number }
+  | { app: 'pokedex-entry'; species: Id; form: number; shiny: boolean; gender: Gender }
   | NamingRequest
   /**
    * 0.19.0. The party in daycare mode (decomp PARTY_MENU_MODE_DAYCARE, `open_party_menu_for_daycare`):
@@ -587,7 +588,7 @@ export interface AppMenu {
   cursor: number;
 }
 
-/** A message box; `waiting` while it waits for A or B (tap `next`). */
+/** A message box; `waiting` while it waits for A or B (tap `next`), whether or not the DS draws its arrow then (`arrow`). */
 export interface AppMessage {
   text: string;
   waiting: boolean;
@@ -596,6 +597,13 @@ export interface AppMessage {
    * A tap finishes it.
    */
   page?: string;
+  /**
+   * 0.79.0. The text goes on after this page, so the press that waits has the waiting arrow (with `page`: once it is
+   * printed). A message's last page has none, as on the DS.
+   */
+  arrow?: true;
+  /** 0.83.0. The game saves or looks for something while the box shows: the waiting dial turns on its right. */
+  dial?: true;
   /** 0.76.0. With `page`: YES/NO or a number to choose comes once it is printed. */
   asks?: true;
 }
@@ -707,7 +715,8 @@ export interface StartMenuView {
 export interface SaveView {
   app: 'save';
   info: AppField[];
-  phase: 'ask' | 'done' | 'error';
+  /** 0.83.0 `saving`: "Saving...", then the dial for `SAVING_TICKS`. */
+  phase: 'ask' | 'saving' | 'done' | 'error';
   /** 0.76.0 an `AppMessage` (it prints); YES/NO shows once `ask` is printed. */
   message: AppMessage;
   yes: string;
@@ -1220,6 +1229,13 @@ export interface PokedexEntryView {
   forms: { prompt: string; list: { form: number; female: boolean; label: string }[]; cursor: number; slide: { from: number; dir: 1 | -1; since: number } | null } | null;
   /** The cry page's machine (0.73.0); null on the other pages, and in a game whose Pokédex has none (HeartGold). */
   cry: DexCryView | null;
+  /**
+   * 0.81.0. The battle's entry of a new catch (`pokedex-entry`): the banner has no tabs, only `label` ("Pokédex registration
+   * completed."; null in a game without the text), and nothing to press: a tap anywhere closes it once its cry has
+   * ended. `black`, 0–1, over the screen as it opens and closes; `slide`, 0–1: the picture's way to where the battle
+   * shows it alone (`BattleView.caught`), over the black. Absent on the Pokédex's own entries.
+   */
+  registered?: { label: string | null; shiny: boolean; black: number; slide: number };
 }
 
 /** What the pad's cursor stands on: PLAY, LOOP, the switch, the dial's two sides, the ball's upper half left and right, its lower half. */
@@ -1447,18 +1463,37 @@ export interface EasyChatView {
 
 /**
  * 0.30.0. Mystery Gift (decomp mystery_gift_app.c, wonder_cards_app.c): the list window (`menu`: RECEIVE GIFT, CHECK
- * CARD, EXIT; or a card's INFO, TRASH, EXIT), the message box and YES/NO, and a Wonder Card: its title, text and
- * pictured species, the front or the back (`back`: the date received and whether the gift waits at a Poké Mart),
- * `index` of `count` cards (left and right switch). `busy`: the wait between messages ("Searching…", "Receiving…").
- * Taps: `menu:<i>`, `card:prev`, `card:next`, `next`, `yes`, `no`, `back`.
+ * CARD, EXIT; or a card's INFO, TRASH, EXIT), the message box and YES/NO, the title of the gift on offer (`offer`,
+ * 0.83.0), and a saved Wonder Card.
+ * Taps: `menu:<i>`, `card`, `card:prev`, `card:next`, `next`, `yes`, `no`, `back`.
  */
 export interface MysteryGiftView {
   app: 'mystery-gift';
   menu: AppMenu | null;
-  card: { title: string; description: string; species: Id; label: string; back: { date: string; status: string } | null; index: number; count: number } | null;
+  offer: string | null;
+  card: WonderCardView | null;
   message: AppMessage | null;
   yesNo: AppYesNo | null;
-  busy: boolean;
+}
+
+/**
+ * 0.83.0. A saved Wonder Card. Its front (`face`): the card's name (`label`), the gift's title, its Pokémon, whether the
+ * gift waits at a Poké Mart (`status`) and the date received (its label and the date); its back: the `description`.
+ * `height`: how tall it stands as it turns over (1 at rest). `index` of `count` cards; `alone`: no window is open over
+ * it, so up and down (left and right too) show another card and A opens its list.
+ */
+export interface WonderCardView {
+  label: string;
+  title: string;
+  species: Id;
+  status: string;
+  date: [string, string];
+  description: string;
+  face: 'front' | 'back';
+  height: number;
+  index: number;
+  count: number;
+  alone: boolean;
 }
 
 /**

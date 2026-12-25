@@ -4,7 +4,7 @@
  * national dex is unlocked, then either (SELECT). Everything a page shows comes from the species' `dex`
  * record and the base pack's `pl_msg_pokedex_*` texts.
  */
-import { dayPeriod, type Button, type DayPeriod, type Id } from '@opensinnoh/core';
+import { dayPeriod, type Button, type DayPeriod, type Gender, type Id } from '@opensinnoh/core';
 import { dexNameOrder, gameLanguage, nameInitial } from '@opensinnoh/services';
 import { newGameRecord, type PokedexEntryView, type PokedexFacts, type PokedexListView, type PokedexPageId, type PokedexRow, type PokedexSearchView, type Registries, type Species, type SpeciesDex, type GameState, type SeenForm } from '@opensinnoh/contracts';
 import { menuSe, type MenuContext } from './context.ts';
@@ -168,6 +168,10 @@ class DexText {
   record(id: Id): string {
     return this.ctx.text.text(id).trim();
   }
+  /** The banner's line over a new catch's entry; null in a game without it (HeartGold). */
+  registered(): string | null {
+    return this.ctx.registries.texts.has(this.ctx.text.id('pl_msg_pokedex_registered')) ? this.ctx.text.message('pl_msg_pokedex_registered') : null;
+  }
   /** The cry machine's two names; null in a game without the machine (HeartGold). */
   cryLabels(): { chorus: string; pan: string } | null {
     if (!this.ctx.registries.texts.has(this.ctx.text.id('pl_msg_pokedex_chorus'))) return null;
@@ -312,23 +316,53 @@ export function pokedexScreen(ctx: MenuContext): Screen {
   };
 }
 
+/** The new catch's entry: ticks out of black (PokemonSprite_StartFade over 10), into it again (PaletteData_StartFade, 0 to 16), and of the picture's way to the scene's middle (4 px a frame from x 48 to 128). */
+const REGISTERED = { open: 10, close: 16, slide: 20 } as const;
+/** SE_CONFIRM: the tap that closes it (A is silent). */
+const SE_CONFIRM = 1500;
+
 /**
- * The entry the battle shows after a new catch (decomp ov21_021E8D48, `pokedex-entry`): the caught species'
- * info page, as caught (the state marks it when the battle ends), with the dex's numbering; A, B or a tap
- * closes it (the DS waits for A or a tap).
+ * The entry the battle shows after a new catch (decomp ov21_021E8D48 and SEQ_CATCH_MON_*, `pokedex-entry`): the caught
+ * Pokémon's info page, as caught (the state marks it when the battle ends), with the dex's numbering, under the plain
+ * banner. Out of black it cries; once the cry has ended A or a tap (B too, for Escape) closes it: the screen goes black
+ * while the picture slides to where the battle goes on with it.
  */
-export function caughtEntryScreen(ctx: MenuContext, species: Id, form: number): Screen {
+export function caughtEntryScreen(ctx: MenuContext, caught: { species: Id; form: number; shiny: boolean; gender: Gender }): Screen {
+  const { species, form, shiny, gender } = caught;
   const text = new DexText(ctx);
   const lists = dexLists(ctx.registries);
   const national = ctx.state.pokedex.national;
   const entry = lists.national.find((e) => e.species.id === species);
   if (!entry) throw new Error(`pokedex: ${species} has no Pokédex entry`);
   const number = (e: DexEntry) => String(national ? e.national : (e.species.regionalDex ?? 0)).padStart(3, '0');
-  const screen = entryScreen(ctx, text, () => [entry], entry, number, () => {}, { caught: true, form });
+  const female = gender === 'female' && !!ctx.registries.pokemonSprites.get(species)?.forms[form]?.frontFemale;
+  const screen = entryScreen(ctx, text, () => [entry], entry, number, () => {}, { form, female });
+  let phase: 'open' | 'cry' | 'wait' | 'close' = 'open';
+  let t = 0;
   return {
-    view: () => screen.view(),
+    view: () => ({
+      ...(screen.view() as PokedexEntryView),
+      registered: {
+        label: text.registered(),
+        shiny,
+        black: phase === 'open' ? 1 - t / REGISTERED.open : phase === 'close' ? Math.min(1, t / REGISTERED.close) : 0,
+        slide: phase === 'close' ? t / REGISTERED.slide : 0,
+      },
+    }),
+    tick(): Step {
+      if (phase === 'open' && t++ === REGISTERED.open) {
+        t = REGISTERED.open;
+        phase = 'cry';
+        ctx.host.sound?.playCry(species, form, 'pokedex');
+      } else if (phase === 'cry' && !ctx.host.sound?.cryPlaying()) phase = 'wait';
+      else if (phase === 'close' && t++ === REGISTERED.slide) return { close: { app: 'pokedex-entry' } };
+      return;
+    },
     input(i: Input): Step {
-      if ('tap' in i || i.button === 'a' || i.button === 'b') return { close: { app: 'pokedex-entry' } };
+      if (phase !== 'wait' || ('button' in i && i.button !== 'a' && i.button !== 'b')) return;
+      if ('tap' in i) menuSe(ctx, SE_CONFIRM);
+      phase = 'close';
+      t = 0;
       return;
     },
   };
@@ -365,7 +399,7 @@ function entryFacts(ctx: MenuContext, text: DexText, e: DexEntry, form: number, 
 /** The area page's time (0 morning, 1 day, 2 night) by period. */
 const AREA_TIME: Record<DayPeriod, number> = { morning: 0, day: 1, twilight: 1, night: 2, lateNight: 2 };
 
-/** `caught`: the battle's entry of a new catch (shown as caught, the info page only, the caught form). */
+/** `caughtEntry`: the battle's entry of a new catch (shown as caught, the info page only, the caught Pokémon's picture). */
 function entryScreen(
   ctx: MenuContext,
   text: DexText,
@@ -373,7 +407,7 @@ function entryScreen(
   first: DexEntry,
   number: (e: DexEntry) => string,
   onLeave: (species: Id) => void,
-  caughtEntry?: { caught: true; form: number },
+  caughtEntry?: { form: number; female: boolean },
 ): Screen {
   const state = ctx.state;
   const map = newGameRecord(ctx.registries).pokedexMap ?? null;
@@ -480,7 +514,7 @@ function entryScreen(
       const caught = isCaught();
       const forms = caught ? formList() : [];
       formCursor = Math.min(formCursor, Math.max(0, forms.length - 1));
-      const pic = caughtEntry ? { form: caughtEntry.form, female: false } : page === 'forms' && forms[formCursor] ? forms[formCursor]! : picture(ctx.registries, state, entry);
+      const pic = caughtEntry ?? (page === 'forms' && forms[formCursor] ? forms[formCursor]! : picture(ctx.registries, state, entry));
       const dex = dexFor(entry, pic.form);
       const gender = state.gender;
       let area: PokedexEntryView['area'] = null;

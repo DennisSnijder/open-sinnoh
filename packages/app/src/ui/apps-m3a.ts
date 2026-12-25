@@ -209,7 +209,7 @@ function caseBoard(d: DrawContext, v: TrainerCardView): HTMLElement {
   }
   root.append(at(stop(d, 'done', [d.text(s.done)], 'card-done', true), ...SIGN.done));
   if (s.yesNo) root.append(atTiles(yesNoWindow(d, s.yesNo), ...SIGN.yesNo));
-  root.append(atTiles(messageBox(d, s.message?.text ?? s.prompt, s.message?.waiting ?? false), ...SIGN.message));
+  root.append(atTiles(messageBox(d, s.message ?? { text: s.prompt, waiting: false }), ...SIGN.message));
   return root;
 }
 

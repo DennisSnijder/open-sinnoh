@@ -70,12 +70,12 @@ function cellCanvas(d: DrawContext, path: string, pick: (s: Ui2dSheet) => number
 }
 
 /** A species' front picture (80×80, pl_pokegra), optionally as a black silhouette. */
-function frontPicture(d: DrawContext, species: Id, form: number, female: boolean): Promise<HTMLCanvasElement> | null {
+function frontPicture(d: DrawContext, species: Id, form: number, female: boolean, shiny = false): Promise<HTMLCanvasElement> | null {
   const sprites = d.registries.pokemonSprites.get(species);
   if (!sprites) return null;
   const f = sprites.forms[form] ?? sprites.forms[0]!;
   const face = female && f.frontFemale ? f.frontFemale : f.front;
-  return d.art.image(f.atlas).then((img) => {
+  return d.art.image(shiny ? f.shinyAtlas : f.atlas).then((img) => {
     const c = document.createElement('canvas');
     c.width = 80;
     c.height = 80;
@@ -84,10 +84,10 @@ function frontPicture(d: DrawContext, species: Id, form: number, female: boolean
   });
 }
 
-function frontCanvas(d: DrawContext, species: Id, form: number, female: boolean, k: number): HTMLCanvasElement {
+function frontCanvas(d: DrawContext, species: Id, form: number, female: boolean, k: number, shiny = false): HTMLCanvasElement {
   const canvas = pixelCanvas(80, 80, k);
   canvas.className = 'dex-mon';
-  void frontPicture(d, species, form, female)?.then((pic) => canvas.getContext('2d')!.drawImage(pic, 0, 0));
+  void frontPicture(d, species, form, female, shiny)?.then((pic) => canvas.getContext('2d')!.drawImage(pic, 0, 0));
   return canvas;
 }
 
@@ -358,8 +358,8 @@ function drawList(wide: DrawContext, v: PokedexListView): HTMLElement {
  * window at tile (12, 8), the entry text from y 136 in the entry window at tile (0, 16).
  */
 const INFO = { picture: [8, 32], plate: [104, 24, 144, 16], category: [144, 44, 96, 16], types: [154, 64, 96, 16], ht: [152, 88], wt: [152, 104], value: [184, 64], foot: [112, 80, 16, 16], entry: [8, 136, 240, 48] } as const;
-/** The banner's row (BG2's top 16 px): its mark (back to the list), the page tabs, the caught ball, previous/next. */
-const BANNER = { back: [0, 0, 16, 16], tabs: [16, 0, 184, 16], ball: [208, 8], prev: [216, 0, 16, 16], next: [232, 0, 16, 16] } as const;
+/** The banner's row (BG2's top 16 px): its mark (back to the list), the page tabs, the caught ball, previous/next; over a new catch's entry only its line (ov21_021E998C). */
+const BANNER = { registered: [32, 0, 224, 16], back: [0, 0, 16, 16], tabs: [16, 0, 184, 16], ball: [208, 8], prev: [216, 0, 16, 16], next: [232, 0, 16, 16] } as const;
 
 function typeIcons(d: DrawContext, types: Id[]): HTMLElement {
   const box = el('div', 'dex-types');
@@ -383,7 +383,7 @@ function footprint(d: DrawContext, ref: AssetRef | null): HTMLElement {
 }
 
 /** The front picture (80×80) in the species window. */
-const pictureAt = (d: DrawContext, v: PokedexEntryView, form = v.form, female = v.female) => at(el('div', 'dex-pic', frontCanvas(d, v.species, form, female, kOf(d))), INFO.picture[0], INFO.picture[1], 80, 80);
+const pictureAt = (d: DrawContext, v: PokedexEntryView, form = v.form, female = v.female) => at(el('div', 'dex-pic', frontCanvas(d, v.species, form, female, kOf(d), v.registered?.shiny)), INFO.picture[0], INFO.picture[1], 80, 80);
 
 function infoPage(d: DrawContext, v: PokedexEntryView): HTMLElement[] {
   const out = [
@@ -577,6 +577,13 @@ function cryPage(d: DrawContext, v: PokedexEntryView, size: { width: number }, b
 const PAGE_ART: Record<PokedexPageId, string> = { info: 'pokedex/entry_screen', cry: 'pokedex/cry_screen', forms: 'pokedex/info_background', area: 'pokedex/area_map', size: 'pokedex/height_check' };
 const pageArt = (v: PokedexEntryView) => (v.size?.check ? 'pokedex/weight_check' : PAGE_ART[v.page]);
 
+/** A new catch's entry has nothing to press: a tap anywhere on it goes on. */
+export function tapAnywhere(d: DrawContext, root: HTMLElement): HTMLElement {
+  root.dataset.tap = 'next';
+  root.addEventListener('click', () => d.tap('next'));
+  return root;
+}
+
 function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
   const d = boardContext(wide);
   const size = pageSize(v, wide.size ?? DEX);
@@ -587,6 +594,12 @@ function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
     if (banner) root.append(banner);
   }
   root.append(...(v.page === 'area' ? areaPage(d, v) : v.page === 'size' ? sizePage(d, v) : v.page === 'forms' ? formsPage(d, v) : v.page === 'cry' ? cryPage(d, v, size, true) : infoPage(d, v)));
+  root.setAttribute('aria-label', `${v.number} ${v.name}`);
+  if (v.registered) {
+    root.querySelector<HTMLElement>('.dex-pic')!.dataset.caught = '';
+    if (v.registered.label !== null) root.append(textAt(d, v.registered.label, ...BANNER.registered, 'left', 'dex-registered'));
+    return tapAnywhere(d, root);
+  }
   const tabs = at(el('div', 'dex-tabs'), ...BANNER.tabs);
   tabs.setAttribute('role', 'tablist');
   for (const [i, p] of v.pages.entries()) {
@@ -600,7 +613,6 @@ function drawEntry(wide: DrawContext, v: PokedexEntryView): HTMLElement {
   root.append(at(button(d, 'back', 'dex-back', [], S.aria.backToList), ...BANNER.back), tabs);
   if (v.caught) root.append(at(ballMark(d), BANNER.ball[0] - 4, BANNER.ball[1] - 4, 8, 8));
   root.append(at(button(d, 'prev', 'dex-step prev', [], S.aria.previous), ...BANNER.prev), at(button(d, 'next', 'dex-step next', [], S.aria.next), ...BANNER.next));
-  root.setAttribute('aria-label', `${v.number} ${v.name}`);
   return root;
 }
 
@@ -641,7 +653,7 @@ function drawSearch(wide: DrawContext, v: PokedexSearchView): HTMLElement {
     row.dataset.row = r.id;
     rows.append(row);
   });
-  root.append(rows, at(stop(d, 'ok', [d.text(v.ok)], 'dex-ok', v.cursor === v.rows.length), ...SEARCH.ok), at(messageBox(d, v.message ?? v.description, false), ...SEARCH.message));
+  root.append(rows, at(stop(d, 'ok', [d.text(v.ok)], 'dex-ok', v.cursor === v.rows.length), ...SEARCH.ok), at(messageBox(d, { text: v.message ?? v.description, waiting: false }), ...SEARCH.message));
   root.setAttribute('aria-label', v.title);
   return root;
 }

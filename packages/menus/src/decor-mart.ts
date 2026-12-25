@@ -88,7 +88,7 @@ export function decorMartScreen(ctx: MenuContext, request: { goods: number; coun
     }
     mode = 'exit';
     talk();
-    return dialog.say(t.print('martComeAgain'), () => ({ close: { app: 'mart' } }), { quiet: true });
+    return dialog.say(t.print('martComeAgain'), () => ({ close: { app: 'mart' } }));
   };
 
   const press = (b: Button): Step => {

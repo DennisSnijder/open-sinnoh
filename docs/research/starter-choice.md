@@ -55,21 +55,27 @@ The DS shows no type; the name sits in the message with the species' category.
   g3d path, clips kept), and `ui2d` sheets `choose_starter/cursor`, `preview_window` and `text_colors`
   (palette 16 as a 16×1 image). Pokémon pictures are the existing `pokemonSprites`. The view finds these by
   id in the base pack's namespace; the fixture has original versions (a crate, lanterns, a pointer).
-- **Logic stays the VM's `choice` panel** (`start_choose_starter_scene`): its cursor is the selected ball,
-  left/right (and up/down) move it, A takes it, a touch on an option's panel rect takes that one. So the
-  DS's separate YES/NO step does not exist: the selected ball's Pokémon is always shown with the slot's
-  question and a YES window, and A or a tap on YES, the disc or the selected ball takes it. A tap on another
-  ball moves the cursor with one d-pad press per tick, so replays and recordings see plain input.
-- **Composition**: the floor fills the view (the backdrop takes the floor texture's edge colour); the DS
-  view (with room for the open lid) sits left of centre in landscape, with the disc, name and type tags on
-  the right; in portrait the disc sits above the briefcase. Message and YES windows sit at the bottom of the
-  DS view, raised 6 px so the lid's rim (54 px above the DS view) and the windows fit 720 px at 3×. The 3D draws at DS-pixel size; every scale is whole in device pixels.
+- **The VM runs the scene** (`packages/vm/src/starter-scene.ts`, `start_choose_starter_scene`), tick by tick, so replays,
+  tests and the screen go through the same steps: `fade-in` 6, `closed` 38, `opening` 41 (the case's sound,
+  `SEQ_SE_DP_BAG_030`), `camera` 14 (7 moving, 7 at rest), `talk` (entry 0 at the player's text speed, waits for A; then
+  entry 7), `choose`, `preview` 7, `ask` (the cry, entry 1–3 at once, YES/NO), `return` 4 after NO or B, `fade-out` 6.
+  `ScriptView.starterScene` has the step, its frame, the cursor and the question. `panel` is a `choice` only in
+  `choose`, so `until choice` finds it, and `until yesno` the question. Moves, picks and answers play
+  `SEQ_SE_CONFIRM`; a move against the end is silent. Up and down move the hand too (not on the DS).
+- **Touch** (the DS has none here): a tap on a ball picks it up at once, one on YES or NO answers, and one anywhere is A
+  while a line prints or waits. They reach the VM as panel touches on its choice rects, so recordings hold plain input.
+- **The view** (`packages/app/src/starter/`) draws the tick's picture. The game holds on black until the scene's art is in,
+  so the case never opens unseen. A base without the art (`ui2d/choose_starter/cursor`) shows the lines, the choice panel
+  and the YES/NO box over the field.
+- **Composition**: the floor fills the view (the backdrop takes the floor texture's edge colour); the DS view stands in the
+  middle on every screen, with room for the open lid (its rim is 54 px above the DS view). The disc comes to rest in front
+  of the lid, 1.5 times the DS's size, clear of the balls (the DS's covers them). The windows are the player's message
+  frame and the standard window, at the DS's places (the message 6 px higher, so all fits 720 px at 3×). The empty
+  message window is up from the camera's move on. The 3D draws at DS-pixel size; every scale is whole in device
+  pixels.
 - **Asks follow the species, not the slot**: the ask is the bank entry (1–3) naming the species now in the
   slot; if none does (a mod's own species), it is "NAME!" and the slot entry's question line.
-- **Timeline**: fade in, 10 frames (the DS's 36 are shortened: input is live from the start), opening
-  clip, camera move, 6 frames, cursor. Reduced motion: open at once, final camera, no bob, pop, wobble or
-  fades.
+- **Reduced motion**: open at once, final camera, no bob, pop or wobble. The ticks are the same.
+- HeartGold's `choose_starter` is a plain choice window (`Runner.chooseStarter`), not this scene.
 
-Left: edge marking and toon shading; entry 0 (the intro line); the cry and sounds; the
-DS's YES/NO step (needs a confirm step in the VM's panel model); the options' message frame graphics
-(the window uses the field message box's drawn frame, like the field).
+Left: edge marking and toon shading.

@@ -649,7 +649,7 @@ export function oakIntroScreen(o: OakIntroOptions, done: (result: { names: { pla
   const view = (): OakIntroView => {
     const layers: OakIntroView['layers'] = [];
     for (const l of [oak, boy, girl]) if (l.on && l.cell) layers.push({ cell: l.cell, x: l.x, y: 0, alpha: l.alpha });
-    const msg: AppMessage | null = messageShown && printer && bg0.on ? { text: printer.text(), waiting: printer.waiting } : null;
+    const msg: AppMessage | null = messageShown && printer && bg0.on ? { text: printer.text(), waiting: printer.waiting, ...(printer.waiting ? { arrow: true as const } : {}) } : null;
     return {
       app: 'oak-intro',
       backdrop,

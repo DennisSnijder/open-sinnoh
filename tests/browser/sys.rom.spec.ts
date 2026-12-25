@@ -489,7 +489,7 @@ for (const c of PROP_LOOPS) {
       expect(a.kind).toBe(c.kind);
       if (a.kind === 'frames') expect(Math.min(...a.frames.map((f) => f.ticks)), 'every pattern frame lasts 2 ticks or more').toBeGreaterThanOrEqual(2);
     }
-    const ticks = Math.min(32, ...anims.map((a) => (a.kind === 'frames' ? a.frames.reduce((n, f) => n + f.ticks, 0) : a.frames)));
+    const ticks = Math.min(32, ...anims.map((a) => (a.kind === 'frames' ? a.frames.reduce((n, f) => n + f.ticks, 0) : a.kind === 'alpha' ? a.alpha.length : a.frames)));
     const spot = { name: `loop-${c.model.split('_').pop()}`, zone: c.zone, x: c.x, z: c.z, facing: 'up', with: {}, without: {}, measure: 'weather' } as const;
     await at(spot as VisualCheck, { weather: 'OVERWORLD_WEATHER_CLEAR' }, 'loop');
     const ids = anims.map((a) => a.id as string);

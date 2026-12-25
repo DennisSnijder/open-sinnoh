@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, type Button } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, type AppRequest, type AppHost, type PartyView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, type AppRequest, type AppHost, type PartyView, type StorageView } from '@opensinnoh/contracts';
 import { audioTrace, fixtureAudio, withFieldSounds } from '../../../tests/fixtures/audio.ts';
 import { f, mon, newState, registries } from '../../world/src/testing.ts';
 import { printing } from '../../../tests/fixtures/settled.ts';
@@ -95,6 +95,31 @@ describe('accepted menu sound transitions', () => {
     const [first, second] = g.sounds.filter((s) => s.source === 1696).map((s) => [s.tick - at, s.source]);
     expect(first![1]).toBe(1696);
     expect(second).toEqual([first![0]! + 17, 1696]);
+  });
+
+  it('the PC: the press after an item came off a Pokémon sounds (SEQ_SE_DP_DECIDE), one after a refusal does not', () => {
+    const g = open({ app: 'storage', mode: 'move' });
+    const view = () => g.app.view() as StorageView;
+    g.state.boxes = [{ name: 'CRATE', wallpaper: 0, slots: Array(30).fill(null) }];
+    g.state.party[1]!.heldItem = f('ITEM_TONIC');
+    g.step(undefined, 'party:1');
+    g.step(undefined, 'menu:2');
+    g.step(undefined, 'yes');
+    expect(g.state.party[1]!.heldItem).toBeNull();
+    expect(view().message).toMatchObject({ waiting: true });
+    g.sounds.length = 0;
+    g.step('a');
+    expect(view().message).toBeNull();
+    expect(g.sounds.map((s) => s.source)).toEqual([1501]);
+    // The last Pokémon that can fight cannot be released.
+    g.state.party.splice(1);
+    g.step(undefined, 'party:0');
+    g.step(undefined, 'menu:5');
+    expect(view()).toMatchObject({ message: { waiting: true }, yesNo: null });
+    g.sounds.length = 0;
+    g.step('a');
+    expect(view().message).toBeNull();
+    expect(g.sounds).toEqual([]);
   });
 
   it('summary: the Pokémon cries (the fixture\'s cry is 1500), and page changes sound only when a different page is allowed', () => {

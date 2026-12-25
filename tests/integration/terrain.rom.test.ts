@@ -52,6 +52,7 @@ describe.skipIf(!romPath)('Terrain and HMs on Platinum data (OPENSINNOH_NDS_ROM)
       ask: () => {
         throw new Error('no field questions');
       },
+      clearMessage: () => {},
       notice: () => {
         throw new Error('no field messages here');
       },

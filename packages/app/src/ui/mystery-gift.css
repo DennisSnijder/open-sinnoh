@@ -1,17 +1,18 @@
 /*
- * Mystery Gift (mystery-gift.ts): boards on the DS blue (main_menu.c's GX_RGB(12, 12, 31)), ROM-framed
- * windows at their tile rects. One DS px = --unit.
+ * Mystery Gift (mystery-gift.ts): ROM windows and the Wonder Card at their DS rects on the ROM's checks (plain blue,
+ * main_menu.c's GX_RGB(12, 12, 31), without them). One DS px = --unit.
  */
-.mystery-gift-screen .mg-bg { display: block; background: rgb(99 99 255); pointer-events: none; }
-.mystery-gift-screen .mg-card { display: flex; flex-direction: column; }
+.mystery-gift-screen .mg-bg { display: block; background-color: rgb(99 99 255); pointer-events: none; }
+.mystery-gift-screen .mg-bg.rom-picture { background-repeat: repeat; }
+.mystery-gift-screen .mg-card { cursor: pointer; }
+.mystery-gift-screen .mg-card.plain { background: linear-gradient(#8884c0 0 0) calc(var(--unit) * 14) calc(var(--unit) * 46) / calc(var(--unit) * 228) calc(var(--unit) * 20) no-repeat, linear-gradient(#8884c0 0 0) calc(var(--unit) * 44) calc(var(--unit) * 135) / calc(var(--unit) * 96) calc(var(--unit) * 18) no-repeat, #f8f8f8; }
+.mystery-gift-screen .mg-text { display: block; pointer-events: none; }
+.mystery-gift-screen .mg-count { display: grid; place-items: center; }
 .mystery-gift-screen .window.rom-frame, .mystery-gift-screen .msg-box.rom-frame { padding: 0; min-height: 0; }
 .mystery-gift-screen .mg-list { display: grid; grid-auto-rows: calc(var(--unit) * 16); }
-.mystery-gift-screen .mg-entry { display: flex; align-items: center; padding-left: calc(var(--unit) * 4); text-align: left; }
-.mystery-gift-screen .mg-card-head { display: flex; justify-content: space-between; align-items: center; height: calc(var(--unit) * 24); }
-.mystery-gift-screen .mg-card-icon { width: calc(var(--unit) * 32); height: calc(var(--unit) * 32); margin-top: calc(var(--unit) * -8); }
-.mystery-gift-screen .mg-card-text, .mystery-gift-screen .mg-card-status { display: block; }
+.mystery-gift-screen .mg-entry { display: flex; align-items: center; padding-left: calc(var(--unit) * 12); text-align: left; }
 .mystery-gift-screen .mg-arrow { display: grid; place-items: center; background: none; border: 0; padding: 0; }
-.mystery-gift-screen .mg-arrow::before { content: ''; width: calc(var(--unit) * 6); height: calc(var(--unit) * 8); background: #f8f8f8; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+.mystery-gift-screen .mg-arrow::before { content: ''; width: calc(var(--unit) * 6); height: calc(var(--unit) * 8); background: #484868; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
 .mystery-gift-screen .mg-arrow.right::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
 /* DS rows: 16 px a choice, as the mart's board (the layer's touch-size minimum does not apply inside the board). */
-.ui-layer .mystery-gift-screen :is(.yes-no .choice, .mg-entry) { min-width: 0; min-height: 0; height: var(--row); }
+.ui-layer[data-mode] .mystery-gift-screen :is(.yes-no .choice, .mg-entry) { min-width: 0; min-height: 0; height: calc(var(--unit) * 16); }

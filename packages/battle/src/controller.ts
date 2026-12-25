@@ -38,7 +38,7 @@ import { dexOf, isWildKind, MONEY_MAX, newGameRecord, trainerCapsule, type Battl
 import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_PIXELS, moneyPenalty, prizeMoney } from './formulas.ts';
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
-import { ESCAPE_MOVE, Lcrng, PASS_MOVE, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
+import { ESCAPE_MOVE, Lcrng, PASS_MOVE, pauseEndEffects, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
 import { createTrainerAi, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
@@ -52,7 +52,7 @@ import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { ballColor, Entrances, WILD_SHADE } from './controller/entrances.ts';
 import { PartyGauges } from './controller/party-gauges.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
-import { SE, SOUND_PAN } from './controller/sounds.ts';
+import { FANFARE, SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { SCENE_BACK, TerrainFlash } from './controller/terrain-flash.ts';
 import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
@@ -489,6 +489,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
         onFaint: (fainted: SimMon) => {
           if (!(fainted.side.n & 1)) return;
           this.foeFell = true;
+          pauseEndEffects(this.sim);
           this.expAlive.set(fainted, new Set(this.own.sims.flatMap((sm, i) => sm && sm.hp > 0 ? [i] : [])));
         },
         ...(frontier ? {} : obedienceRules({ max: obeyLevel(deps.badges), traded: (sim) => this.traded(sim), rand16: () => this.rng.next16() })),
@@ -892,7 +893,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       ...(this.terrainFlash ? { opening: this.terrainFlash.view() } : {}),
       ...this.gauges.view(),
       ...(this.levelUp ? { levelUp: this.levelUp } : {}),
+      ...(this.catching.scene ? { caught: { ...this.catching.scene } } : {}),
     };
+  }
+
+  /** Decomp SEQ_CATCH_MON_SET_POKEDEX_DATA, SEQ_CATCH_MON_SKIP_POKEDEX: every sprite and healthbox goes, and the message window is empty. */
+  clearScene(): void {
+    for (const { view: v } of this.battlers) v.visible = v.healthbox.visible = false;
+    if (this.safari) this.safari.healthbox.visible = false;
+    this.playerTrainer = this.partnerTrainer = null;
+    this.message = null;
   }
 
   prompting(): boolean {
@@ -919,8 +929,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       return { app: 'naming', kind: 'pokemon', initial: this.deps.registries.species.get(m.species)!.name, maxLength: 10, gender: this.deps.player.gender, pokemon: { species: m.species, form: m.form, gender: monGender(this.dex, m) } };
     }
     if (p?.kind === 'pokedex') {
-      const m = this.teams[this.catching.side!.id]!.party[0]!;
-      return { app: 'pokedex-entry', species: m.species, form: m.form };
+      const { species, form, shiny, gender } = this.catching.scene!.mon!;
+      return { app: 'pokedex-entry', species, form, shiny, gender };
     }
     // A sheet answered directly (`choose`: replays, the card) is closed: its answer waits for the next step.
     if ((p?.kind !== 'bag' && p?.kind !== 'party') || this.answer || this.cancelled) return null;
@@ -1937,8 +1947,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
 
   /**
    * The sim's turn stops after an action that felled a foe while more is to come, so that the experience is paid, and a
-   * level gained counts, before the next action (decomp MoveEnd, AnyExpPayout); `play` lets it go on. An action that ends
-   * the battle or asks for a Pokémon stops the sim by itself.
+   * level gained counts, before the next action (decomp MoveEnd, AnyExpPayout) or the turn's next end effect
+   * (`pauseEndEffects`); `play` lets it go on. An action that ends the battle or asks for a Pokémon stops the sim by itself.
    */
   private stopForExp(): void {
     const sim = this.sim as unknown as { runAction(a: unknown): unknown; requestState: string; ended: boolean; queue: { list: unknown[] } };
@@ -3087,8 +3097,23 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   private startMessage(message: string): void {
     const tutorial = this.setup.kind === 'tutorial';
-    this.printer = new TextPrinter(toPrintOps(message), { speed: this.deps.textSpeed, canSpeedUp: true, speedUpOnTouch: !tutorial, autoScroll: { skip: !tutorial } });
+    this.printer = new TextPrinter(toPrintOps(message), { speed: this.deps.textSpeed, canSpeedUp: true, speedUpOnTouch: !tutorial, autoScroll: { skip: !tutorial }, callback: (cue) => this.textCue(cue) });
     this.message = { text: this.printer.text(), done: false };
+  }
+
+  /**
+   * The battle's texts carry their own sounds as `{wait n}` codes (decomp BattleMessage_Callback, given to every printer of
+   * the message window): the level-up, learned-move and capture fanfares, "Poof!"'s sound, and the waits for a sound
+   * effect or a fanfare to end. True holds the text.
+   */
+  private textCue(cue: number): boolean {
+    const s = this.deps.sound;
+    if (cue === 1) return s?.sePlaying?.() ?? false;
+    if (cue === 2) return s?.waitFanfare?.() ?? false;
+    if (cue === 3) s?.fanfare?.(FANFARE.caught);
+    else if (cue === 4) this.engineSe(SE.bounce[0]);
+    else if (cue === 5) s?.fanfare?.(FANFARE.levelUp);
+    return false;
   }
 
   /** One tick of printing: the print task runs twice a DS frame (main.c). */

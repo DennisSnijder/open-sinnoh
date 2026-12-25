@@ -62,12 +62,14 @@ self.onmessage = async (e: MessageEvent<ImportRequest>) => {
         yield entry;
       }
     }
-    post({ type: 'progress', stage: S.rom.saving, done: 0, total: 1 });
+    const total = assets.size + 1;
+    const saving = (done: number) => post({ type: 'progress', stage: S.rom.saving, done, total });
+    saving(0);
     db = await openDb();
     const version = addon ? ADDON_VERSION : heartgold ? HEARTGOLD_VERSION : IMPORTER_VERSION;
     key = importKey(sha1, version);
     await deleteImport(db, key); // re-import of the same ROM: never leave a half-overwritten pack marked complete
-    const written = await putFiles(db, key, files());
+    const written = await putFiles(db, key, files(), undefined, saving);
     const meta: ImportMeta = { key, romSha1: sha1, romName, importerVersion: version, ...written, importedAt: new Date().toISOString(), ...(addon ? { addon: 'hgss-followers' as const } : {}), ...(heartgold ? { base: 'heartgold' as const } : {}) };
     await putMeta(db, meta);
     // The check every start makes. A failure here is a bug, reported as one.

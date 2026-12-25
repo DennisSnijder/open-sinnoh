@@ -11635,6 +11635,10 @@
    "text": "Range not known"
   },
   {
+   "id": "fixture:pl_msg_pokedex_registered",
+   "text": "A new page in the log."
+  },
+  {
    "id": "fixture:pl_msg_pokedex_morning",
    "text": "Dawn"
   },
@@ -16612,11 +16616,11 @@
   },
   {
    "id": "fixture:BattleStrings_Text_PokemonGrewToLevel",
-   "text": "{var 0} reached\nlevel {var 1}!{clear}"
+   "text": "{var 0} reached\nlevel {var 1}!{wait 5}{wait 2}{clear}"
   },
   {
    "id": "fixture:BattleStrings_Text_PokemonLearnedMove",
-   "text": "{var 0} now knows\n{var 1}!{clear}"
+   "text": "{var 0} now knows\n{var 1}!{wait 5}{wait 2}{clear}"
   },
   {
    "id": "fixture:BattleStrings_Text_PokemonIsTryingToLearnMove",
@@ -16676,7 +16680,7 @@
   },
   {
    "id": "fixture:BattleStrings_Text_BattleOneTwoAndPoof",
-   "text": "One, two... gone!{clear}"
+   "text": "One, two... {wait 4}gone!{clear}"
   },
   {
    "id": "fixture:BattleStrings_Text_BattlePokemonForgotHowToUseMove",
@@ -16688,7 +16692,7 @@
   },
   {
    "id": "fixture:BattleStrings_Text_BattlePokemonLearnedMove",
-   "text": "{var 0} now knows\n{var 1}!{clear}"
+   "text": "{var 0} now knows\n{var 1}!{wait 5}{wait 2}{clear}"
   },
   {
    "id": "fixture:BattleStrings_Text_YouAreChallengedByTr",
@@ -16808,7 +16812,7 @@
   },
   {
    "id": "fixture:BattleStrings_Text_GotchaPokemonWasCaught",
-   "text": "Got it!\n{var 0} is yours!{clear}"
+   "text": "{wait 3}Got it!\n{var 0} is yours!{wait 2}{clear}"
   },
   {
    "id": "fixture:BattleStrings_Text_PokemonsDataWasAddedToThePokedex",

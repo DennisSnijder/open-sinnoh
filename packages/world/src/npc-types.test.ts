@@ -211,6 +211,11 @@ describe('further movement actions (decomp unk_020655F4.c)', () => {
     }
     expect([ticks, top]).toEqual([15 + 12 + 15 + 9 + 12, 12]);
     expect(obj(g, 20)).toMatchObject({ x: x - 2, z: z - 7 });
+    // Suicune at Cianwood's cape: two tiles right and two down, round the rocks.
+    const cape = run([{ op: 'move_action_111', count: 1 }]);
+    const from = { ...obj(cape, 20) };
+    while (!cape.world.movementDone(20)) cape.tick();
+    expect(obj(cape, 20)).toMatchObject({ x: from.x + 2, z: from.z + 2 });
   });
 
   it('walk_slightly_fast_north takes 6 ticks per tile; 153 is a 30-tick "!"', () => {

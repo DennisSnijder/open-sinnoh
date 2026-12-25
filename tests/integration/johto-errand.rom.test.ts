@@ -88,7 +88,7 @@ describe.skipIf(!JOHTO_ROMS)("Johto J2: Elm's errand, to Violet City (OPENSINNOH
     // The boat's arrival, then the call as soon as the town is up: HeartGold's scenes from there.
     const call = 'until message 6000\n+0 assert text johto:Text_CallElmBack 0\nadvance text\nuntil idle\n+0 assert var johto:VAR_JOHTO 3\n+0 reload\n';
     const { game, change } = await playedFrom(save, `${boat.slice(0, boat.lastIndexOf('advance text'))}until message\nadvance message\n${call}${SOAK ? errand.slice(leave) : ''}`);
-    expect(change.updated).toEqual(['johto@0.1.0→0.6.0']);
+    expect(change.updated).toEqual(['johto@0.1.0→0.7.0']);
     if (SOAK) expect(game.state.names.extra).toEqual({ 'hgss:rival': 'Soren' });
   }, 300_000);
 

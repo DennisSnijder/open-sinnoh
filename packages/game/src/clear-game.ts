@@ -6,7 +6,7 @@
  * Twinleaf upstairs room (`continueAtStart`). Our Hall of Fame is part of the one save, so the main save and
  * the history are written together (the DS writes them as two blocks).
  */
-import { addHallOfFameEntry, baseNs, dexOf, newGameRecord, type GameState, type Registries } from '@opensinnoh/contracts';
+import { addHallOfFameEntry, baseNs, dexOf, newGameRecord, SAVING_TICKS, type GameState, type Registries } from '@opensinnoh/contracts';
 import { heal, type ClockTime, type Id } from '@opensinnoh/core';
 import { addToGameRecord } from '@opensinnoh/services';
 
@@ -17,13 +17,13 @@ const RECORD_TIMES_ENTERED_HALL_OF_FAME = 73;
 /** Decomp sPlayerFirstRespawnLocation: Twinleaf Town (116, 886), facing down. */
 const FIRST_RESPAWN = { zone: 'MAP_HEADER_TWINLEAF_TOWN', x: 116, z: 886, facing: 'down' } as const;
 /**
- * The save screen's states 1–8 (FieldTask_DoClearGameSequence): the 8-frame fade in, the "saving" message,
- * the save, the result, SEQ_SE_DP_SAVE, the 18-frame wait, the 8-frame fade out. The save is written on
- * `SAVE_AT`, the sound plays on `SAVE_SE_AT`.
+ * The save screen's states 1–8 (FieldTask_DoClearGameSequence): the 8-frame fade in, the "saving" message with the
+ * waiting dial, the save (written on `SAVE_AT`), "saved" with SEQ_SE_DP_SAVE on `SAVED_AT`, the 18-frame wait, the 8-frame
+ * fade out.
  */
-export const SAVE_TICKS = 36;
 const SAVE_AT = 9;
-const SAVE_SE_AT = 10;
+export const SAVED_AT = SAVE_AT + SAVING_TICKS;
+export const SAVE_TICKS = SAVED_AT + 27;
 
 const flagId = (registries: Registries, name: string) => {
   const id = `${baseNs(registries)}:${name}` as Id;
@@ -107,8 +107,8 @@ export function continueAtStart(registries: Registries, state: GameState): boole
 export type ClearPhase = { phase: 'record' } | { phase: 'save'; t: number } | { phase: 'credits' } | { phase: 'reset' };
 
 /** The save screen's tick: what happens on it. */
-export function saveScreenStep(t: number): 'save' | 'se' | 'done' | null {
+export function saveScreenStep(t: number): 'save' | 'saved' | 'done' | null {
   if (t === SAVE_AT) return 'save';
-  if (t === SAVE_SE_AT) return 'se';
+  if (t === SAVED_AT) return 'saved';
   return t >= SAVE_TICKS ? 'done' : null;
 }

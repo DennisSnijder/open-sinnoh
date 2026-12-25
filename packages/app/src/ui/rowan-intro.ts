@@ -312,7 +312,7 @@ class IntroScene {
       }
     }
     if (v.message) {
-      const box = messageBox(d, v.message.text, v.message.waiting);
+      const box = messageBox(d, v.message);
       box.classList.add('ds-scene-message');
       place(box, MESSAGE);
       parts.push(box);

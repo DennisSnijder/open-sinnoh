@@ -182,6 +182,8 @@ describe('the catching tutorial (fixture pack)', () => {
     expect(new Set(balls.filter((x) => x.tilt !== 0).map((x) => Math.sign(x.tilt)))).toEqual(new Set([-1, 1]));
     expect(balls.some((x) => x.stars !== null)).toBe(true);
     expect(balls.at(-1)!.alpha).toBe(0);
+    // The DS ends there: no Pokédex entry, no question, so no scene with the Pokémon alone.
+    expect(views.some((v) => v.caught)).toBe(false);
     const r = b.done()!;
     expect(r.outcome).toBe('caught');
     expect(r.party).toEqual([own]);

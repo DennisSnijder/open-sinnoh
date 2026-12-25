@@ -16,7 +16,7 @@
  * as the DS loads during the encounter flash), and until it is in the scene stays black.
  */
 import type { Id } from '@opensinnoh/core';
-import { deskScale } from '../layout.ts';
+import { deskScale, type Rect } from '../layout.ts';
 import { type Frame, portraitStage, type Stage, type StageInsets } from './stage.ts';
 import { type AnimBattlerView, type AnimBgMonView, type AnimPicture, type AnimSpriteView, type AssetRef, type AssetSource, type BattlerView, type BattleView, type LoadedFont, type PartyGaugeView, type Registries, type Ui2dAnimation, type Ui2dSheet } from '@opensinnoh/contracts';
 import { barColor, gaugeCells } from '@opensinnoh/battle/formulas';
@@ -58,6 +58,8 @@ export function panelScale(width: number, height: number, portrait: boolean): nu
   return Math.min(fit, deskScale(height));
 }
 
+/** The caught Pokémon alone (decomp SEQ_CATCH_MON_SKIP_POKEDEX): its picture's centre. */
+const CAUGHT_AT = { x: 128, y: 72 };
 /** Battler centres and healthbox anchors in DS px (decomp battle_display.c, healthbox.c). */
 const POS = {
   enemy: { x: 192, y: 50, healthbox: { x: 58, y: 36 } },
@@ -254,6 +256,34 @@ export class BattleScene {
     return { x: (this.origin.x + s.x + x * this.scale) / dpr, y: (this.origin.y + s.y + y * this.scale) / dpr };
   }
 
+  /** The frame that puts the caught Pokémon alone (its centre at DS CAUGHT_AT) on the scene: portrait, in the middle of the stage. */
+  private get caughtFrame(): Frame {
+    const k = this.scale;
+    if (!this.stage) return { ...this.origin, k };
+    const top = Math.round(this.size.portrait!.top * this.size.dpr);
+    return { x: Math.round(this.canvas.width / 2 - CAUGHT_AT.x * k), y: Math.round((top + this.stage.deck.y) / 2 - CAUGHT_AT.y * k), k };
+  }
+
+  /** The caught Pokémon's picture on that frame, in CSS px within the canvas. */
+  get caughtRect(): Rect {
+    const { dpr } = this.size;
+    const { x, y, k } = this.caughtFrame;
+    return { x: (x + (CAUGHT_AT.x - 40) * k) / dpr, y: (y + (CAUGHT_AT.y - 40) * k) / dpr, width: (80 * k) / dpr, height: (80 * k) / dpr };
+  }
+
+  /** After a catch: the Pokémon alone on the backdrop and the scene's black, over it or, once it has come from its entry, behind it. */
+  private drawCaught({ mon, black, lit }: NonNullable<BattleView['caught']>): void {
+    if (lit) this.layer('source-over', '#000', black);
+    const sprites = mon && this.deps.registries().pokemonSprites.get(mon.species);
+    if (mon && sprites) {
+      const form = sprites.forms[mon.form] ?? sprites.forms[0]!;
+      const face = (mon.gender === 'female' && form.frontFemale) || form.front;
+      const img = this.image(mon.shiny ? form.shinyAtlas : form.atlas);
+      if (img) this.within(this.caughtFrame, () => this.blit(img, 0, face.y, 80, 80, CAUGHT_AT.x - 40, CAUGHT_AT.y - 40));
+    }
+    if (!lit) this.layer('source-over', '#000', black);
+  }
+
   /** How far from the scene's frame what the DS has at (x, y) is drawn (device px; stage.ts): nowhere in landscape. */
   private shift(x: number, y: number): { x: number; y: number } {
     return this.stage ? this.stage.shift(x, y) : { x: 0, y: 0 };
@@ -416,7 +446,7 @@ export class BattleScene {
     this.drawBackdrop(view);
     // Until the flash lifts both sides wait outside the DS's screen: a wider or taller view does not show them there.
     const waiting = view.opening?.amount === 16;
-    if (!waiting) this.drawPlatforms(view);
+    if (!waiting && !view.caught?.mon) this.drawPlatforms(view);
     // BG2's picture under the 3D layer (its priority equal: the 3D layer wins), over the backdrop.
     if (view.anim?.bgMon && !view.anim.bgMon.front) this.drawBgMon(view.anim.bgMon);
     // Trainers: a lone one at its side's solo spot; two enemy trainers and every trainer of a 2vs2 at their battlers'
@@ -492,6 +522,7 @@ export class BattleScene {
       if (this.stage) this.within(this.stage.text, () => this.drawLevelUp(view.levelUp!));
       else this.drawLevelUp(view.levelUp);
     }
+    if (view.caught) this.drawCaught(view.caught);
     if (this.panel) {
       ctx.restore();
       // The exit fades the window out over the field, then the dim lifts; the intro comes out of black.

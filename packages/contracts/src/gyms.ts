@@ -60,7 +60,9 @@ export type MapFeatures =
    */
   | { kind: 'azalea-gym'; spinarak: [number, number, number, number]; switches: number }
   /** 0.78.0. HeartGold's Ecruteak Gym (ecruteak.c): the Mediums whose candle has gone out, in their objects' order. */
-  | { kind: 'ecruteak-gym'; candles: [boolean, boolean, boolean, boolean] };
+  | { kind: 'ecruteak-gym'; candles: [boolean, boolean, boolean, boolean] }
+  /** 0.80.0. HeartGold's Cianwood Gym (cianwood.c): whether the winch has stopped the waterfall. */
+  | { kind: 'cianwood-gym'; winch: boolean };
 
 /** Eterna Gym's flower clock (gym_features.c, EternaGym_*). States index every table (ETERNA_CLOCK_MAX = 5). */
 export interface EternaGymTables {
@@ -219,6 +221,8 @@ export interface FeatureModelView {
   light?: boolean;
   /** 0.27.11: a joint clip of the model (a prop's `animations[use].clip`) posed at `tick` (the boat's bridges). */
   clip?: { name: string; tick: number };
+  /** 0.83.0: the zone the prop stands in: a texture the loaded area's set lacks is taken from this zone's (the ships in view of another area). */
+  zone?: Id;
 }
 
 /** `FieldView.features` (0.27.0): the feature's own models and its fog (FogManager), which replaces the weather's. */

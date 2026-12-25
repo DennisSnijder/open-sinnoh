@@ -6,16 +6,18 @@ import { isSurfable, MapGrid } from '@opensinnoh/world';
 const STEPS = [[0, -1, 'JUMP_NORTH'], [0, 1, 'JUMP_SOUTH'], [-1, 0, 'JUMP_WEST'], [1, 0, 'JUMP_EAST']] as const;
 
 /**
- * Every tree, boulder and person is gone; an edge's tiles (`johto:Edge_*`, and `closed`: a zone's coord events that
- * push the player back) are walls. A tile is `space|x|z`: `main` for the zones on Johto's matrix, else the zone's id.
+ * Every tree, boulder and person is gone; an edge's tiles (`johto:Edge_*`, and `closed`: the labels of coord
+ * events that push the player back, and of people who stay in the way) are walls. A tile is `space|x|z`: `main` for the
+ * zones on Johto's matrix, else the zone's id. `falls`: tiles whose script takes the player to another one.
  */
-export function johtoWalk(registries: Registries, closed: readonly string[] = []) {
+export function johtoWalk(registries: Registries, closed: readonly string[] = [], falls: Readonly<Record<string, string>> = {}) {
   const main = registries.zones.get('hgss:MAP_GOLDENROD' as Id)!.matrix;
   const spaceOf = (z: Zone) => (z.matrix === main ? 'main' : z.id);
   const load = (name: string) => {
     const zones = name === 'main' ? [...registries.zones.values()].filter((z) => z.matrix === main) : [registries.zones.get(name as Id)!];
     const shut = (label: string) => (label.startsWith('johto:Edge_') && !/Route30|MrPok/.test(label)) || closed.includes(label);
-    const edges = new Set(zones.flatMap((z) => z.events.coords.filter((c) => shut(c.label)))
+    const people = zones.flatMap((z) => z.events.objects.filter((o) => o.label && closed.includes(o.label)).map((o) => ({ ...o, width: 1, length: 1 })));
+    const edges = new Set([...zones.flatMap((z) => z.events.coords.filter((c) => shut(c.label))), ...people]
       .flatMap((c) => Array.from({ length: c.width * c.length }, (_, i) => `${c.x + (i % c.width)},${c.z + Math.floor(i / c.width)}`)));
     const matrix = registries.matrices.get(zones[0]!.matrix)!;
     const grid = new MapGrid(registries, matrix);
@@ -31,6 +33,7 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
   const next = (tile: string, surf: boolean): string[] => {
     const [name, x, z] = [tile.split('|')[0]!, +tile.split('|')[1]!, +tile.split('|')[2]!];
     const { grid, edges, zoneAt, warps } = space(name);
+    if (falls[tile]) return [falls[tile]];
     const out: string[] = [];
     const warp = warps.get(`${x},${z}`);
     const to = warp && warp.toZone !== 'dynamic' ? registries.zones.get(warp.toZone) : undefined;

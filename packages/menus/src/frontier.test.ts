@@ -164,9 +164,9 @@ describe('Battle Hall type board', () => {
     tap(app, 'cell:2');
     wait(app, 5);
     press(app, 'a');
-    const v = app.view() as HallBoardView;
-    expect(v.message).not.toBeNull();
-    for (let i = 0; i < 10 && (app.view() as HallBoardView).message; i++) press(app, 'a');
+    // Her message prints at the text speed, page by page.
+    expect((app.view() as HallBoardView).message).toMatchObject({ waiting: false, page: 'One moment!\nThe hall keeper wants a match.' });
+    for (let i = 0; i < 1000 && (app.view() as HallBoardView).message; i++) press(app, 'a');
     const after = app.view() as HallBoardView;
     expect(after.cursor).toBe(19);
     expect(after.cells.slice(0, 17).every((c) => c.state === 'unselectable')).toBe(true);

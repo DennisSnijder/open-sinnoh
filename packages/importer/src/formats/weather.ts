@@ -56,9 +56,10 @@ interface TaskParams {
   /**
    * The BG2 layer once faded in: per-tick G2_SetBG2Offset step and the G2_SetBlendAlpha EVA (16 = no
    * blend set: opaque). `layer: 'pending'` = the task has a BG we do not import yet; `layer: 'drawn'` =
-   * its BG is drawn by another part (DARK_FLASH's darkness, task 17's lightning flash).
+   * its BG is drawn by another part (DARK_FLASH's darkness, task 17's lightning flash). `follow`: it moves with the
+   * camera, down by this much of it, swaying by the ROM's table (ov5_021DB144).
    */
-  layer?: { scroll: [number, number]; eva: number; under?: true } | 'pending' | 'drawn';
+  layer?: { scroll: [number, number]; eva: number; under?: true; follow?: number } | 'pending' | 'drawn';
   count?: number;
   darkness?: number;
   densityTable?: true;
@@ -112,7 +113,7 @@ export const WEATHER_TASKS: Record<number, TaskParams> = {
   0x021d97e8: { layer: 'pending' }, // 20: pulsing BG layer only
   0x021d823c: { fog: [3, 0x6f6f, GREY24], count: 48, layer: { scroll: [6, -6], eva: 16 }, spawn: HEAVY_SNOW_SPAWN, fogFade: [2, 1], layerFade: 'steady', load: { spawner: [6, 3], prewarm: [20, 2, 3] } }, // 21: heavy snow + blizzard BG; offset (b, −b), b += 6
   0x021d8948: { fog: [3, 28399, SAND], count: 48, spawn: SAND_SPAWN, fogFade: [1, 1], load: { spawner: [8, 1], prewarm: [24, 2, 2] } }, // 22: sand without BG
-  0x021db144: { fog: [3, 0x6f6f - 1600, WHITE], layer: 'pending', fogFade: [1, 1] }, // 23 (Eterna Forest): BG at 7/16 that follows the camera
+  0x021db144: { fog: [3, 0x6f6f - 1600, WHITE], layer: { scroll: [0, 0], eva: 7, follow: 0.75 }, fogFade: [1, 1], layerFade: [8, 8] }, // 23 (Eterna Forest): the light through the trees, a BG at 7/16 that follows the camera
   0x021db3a8: { fog: [5, 28591, BLACK], densityTable: true, layer: 'pending' }, // 24: BG alpha pulses with the fog
   0x021db3c4: { fog: [5, 28591, BLACK], densityTable: true, layer: 'pending' }, // 25
   0x021db3e0: { fog: [3, 26095, [2, 2, 6]], fogFade: [1, 1] }, // 26 (Galactic HQ)
@@ -121,6 +122,12 @@ export const WEATHER_TASKS: Record<number, TaskParams> = {
   0x021db460: { fog: [2, 26415, [0, 0, 20]], fogFade: [1, 1] }, // 29 (Mt Coronet 4F–6F, Solaceon Ruins, Snowpoint Temple)
   0x021db48c: { fog: [1, 19311, [1, 1, 1]], fogFade: [1, 1] }, // 30
 };
+
+/** Ticks per entry of the sway table (ov5_021DB144). */
+const SWAY_TICKS = 8;
+/** Unk_ov5_02201D38, the 64 px offsets of Eterna Forest's layer: all 0, −1 or −2. */
+export const isWeatherSway = (b: Uint8Array): boolean => b[0] !== 0 && b.every((v) => v === 0 || v >= 0xfe);
+export const readWeatherSway = (b: Uint8Array): number[] => Array.from(b, (v) => (v << 24) >> 24);
 
 /** weather_sys OAM sets (the task table's particle resource) → particle kind. */
 const PARTICLE_SETS: Record<number, WeatherParticles> = { 0: 'rain', 1: 'heavy-snow', 2: 'sand', 3: 'snow', 4: 'hail', 5: 'heavy-rain', 6: 'ash', 7: 'spirits', 9: 'blizzard' };
@@ -133,14 +140,14 @@ export const DEFAULT_FOG_DENSITIES = Array.from({ length: 32 }, (_, i) => i * 4)
 
 /**
  * The decoded parts of weather `value` (0–30): particles, fog, darkness and the BG layer (`layerImage`
- * names the asset of a BG resource). Weathers change no light.
+ * names the asset of a BG resource; `sway` is Eterna Forest's table). Weathers change no light.
  */
-export function weatherParts(value: number, task: RawWeatherTask, densityTable: number[], layerImage: (bg: number) => AssetRef, weatherId: (value: number) => Id, sprites: (set: number) => WeatherSprites): Pick<Weather, 'particles' | 'fog' | 'darkness' | 'layer' | 'fade' | 'pending'> {
+export function weatherParts(value: number, task: RawWeatherTask, densityTable: number[], layerImage: (bg: number) => AssetRef, weatherId: (value: number) => Id, sprites: (set: number) => WeatherSprites, sway: number[] = [0]): Pick<Weather, 'particles' | 'fog' | 'darkness' | 'layer' | 'fade' | 'pending'> {
   const p = WEATHER_TASKS[task.task];
   if (!p) throw new Error(`weather ${value}: task function 0x${task.task.toString(16)} is not a known weather task`);
   const out: Pick<Weather, 'particles' | 'fog' | 'darkness' | 'layer' | 'fade' | 'pending'> = {};
   if ((task.bg === null) !== (p.layer === undefined)) throw new Error(`weather ${value}: BG resource ${task.bg} but task layer ${JSON.stringify(p.layer)}`);
-  if (task.bg !== null && typeof p.layer === 'object') out.layer = { image: layerImage(task.bg), scroll: p.layer.scroll, alpha: p.layer.eva / 16, ...(p.layer.under ? { under: true as const } : {}) };
+  if (task.bg !== null && typeof p.layer === 'object') out.layer = { image: layerImage(task.bg), scroll: p.layer.scroll, alpha: p.layer.eva / 16, ...(p.layer.under ? { under: true as const } : {}), ...(p.layer.follow ? { follow: { y: p.layer.follow, sway, swayTicks: SWAY_TICKS } } : {}) };
   if (p.layer === 'pending') out.pending = ['layer'];
   if (task.particles !== null) {
     const kind = PARTICLE_SETS[task.particles];

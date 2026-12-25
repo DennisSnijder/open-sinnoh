@@ -507,16 +507,12 @@ demo:Village_StarterScene::
   message text(demo:Village_Text_Warden2)
   wait_button
   close_message
-  go_to label(demo:Village_ChooseCompanion)
-
-demo:Village_ChooseCompanion::
+  fade_screen 6, 1, 0, 0
+  wait_fade_screen
   start_choose_starter_scene
-  message text(demo:Village_Text_WardenConfirm)
-  show_yes_no_menu var(demo:VAR_RESULT)
-  close_message
-  compare_var_to_value var(demo:VAR_RESULT), 0
-  go_to_if "ne", label(demo:Village_ChooseCompanion/1)
   save_chosen_starter
+  fade_screen 6, 1, 1, 0
+  wait_fade_screen
   get_player_starter_species var(demo:VAR_0x8004)
   give_pokemon var(demo:VAR_0x8004), 5, 0, var(demo:VAR_RESULT)
   buffer_party_mon_species 2, 0
@@ -526,13 +522,10 @@ demo:Village_ChooseCompanion::
   wait_button
   close_message
   check_flag flag(demo:FLAG_HIDE_FRIEND)
-  go_to_if "ne", label(demo:Village_ChooseCompanion/2)
-  go_to label(demo:Village_ChooseCompanion/3)
+  go_to_if "ne", label(demo:Village_StarterScene/1)
+  go_to label(demo:Village_StarterScene/2)
 
-demo:Village_ChooseCompanion/1::
-  go_to label(demo:Village_ChooseCompanion)
-
-demo:Village_ChooseCompanion/2::
+demo:Village_StarterScene/1::
   apply_movement 1, movement(demo:MV_EXCLAIM)
   wait_movement
   message text(demo:Village_Text_FriendWants)
@@ -542,9 +535,9 @@ demo:Village_ChooseCompanion/2::
   wait_movement
   remove_object 1
   set_flag flag(demo:FLAG_HIDE_FRIEND)
-  go_to label(demo:Village_ChooseCompanion/3)
+  go_to label(demo:Village_StarterScene/2)
 
-demo:Village_ChooseCompanion/3::
+demo:Village_StarterScene/2::
   message text(demo:Village_Text_WardenItems)
   wait_button
   close_message

@@ -7,7 +7,7 @@
  * then offers the DS's save question, and either answer goes to the title.
  */
 import type { Button } from '@opensinnoh/core';
-import { baseBadgeCount, newGameRecord, type DeviceOptions, type OptionsView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
+import { baseBadgeCount, newGameRecord, SAVING_TICKS, type DeviceOptions, type OptionsView, type SaveView, type StartMenuView } from '@opensinnoh/contracts';
 import { bagScreen } from './bag.ts';
 import { trainerCardScreen } from './card-dex.ts';
 import { menuDialog, menuSe, playTime, type MenuContext } from './context.ts';
@@ -190,32 +190,44 @@ function quitScreen(ctx: MenuContext): Screen {
 }
 
 /**
- * SAVE: the save-info window and the DS question, YES/NO, then "saved" (closes the menu on A/B). `quit` (EXIT): both
- * answers go to the title, YES after the save; a save that fails goes back. The player writes in the notebook while
- * "saved" shows: on the DS while it saves, which takes us no time.
+ * SAVE: the save-info window and the DS question, YES/NO, "saving" while the player writes in the notebook and the waiting
+ * dial turns (`SAVING_TICKS`), then "saved" (closes the menu on A/B). `quit` (EXIT): both answers go to the title, YES
+ * after the save; a save that fails goes back.
  */
 export function saveScreen(ctx: MenuContext, quit = false): Screen {
   let phase: SaveView['phase'] = 'ask';
   const dialog = menuDialog(ctx);
   let failed = '';
-  const answer = (yes: boolean): Step => {
-    if (!yes) return quit ? QUIT : 'pop';
+  /** The ticks left of the save, once "saving" is printed. */
+  let saving: number | null = null;
+  const start = (): Step => {
     try {
       ctx.host.save();
-      phase = 'done';
-      dialog.tell(ctx.text.print('saveDone', ctx.state.names.player));
-      menuSe(ctx, 1563);
-      ctx.host.savePose?.(true);
     } catch (e) {
       phase = 'error';
       failed = (e as Error).message;
+      return;
     }
+    ctx.host.savePose?.(true);
+    saving = SAVING_TICKS;
+    return;
+  };
+  const saved = (): void => {
+    saving = null;
+    ctx.host.savePose?.(false);
+    phase = 'done';
+    dialog.tell(ctx.text.print('saveDone', ctx.state.names.player));
+    menuSe(ctx, 1563);
+  };
+  const answer = (yes: boolean): Step => {
+    if (!yes) return quit ? QUIT : 'pop';
+    phase = 'saving';
+    dialog.tell(ctx.text.print('saveSaving'), start);
     return;
   };
   dialog.confirm(ctx.text.print('saveAsk'), answer);
   const finish = (): Step => {
     if (phase !== 'done') return 'pop';
-    ctx.host.savePose?.(false);
     return quit ? QUIT : CLOSE;
   };
   return {
@@ -227,11 +239,15 @@ export function saveScreen(ctx: MenuContext, quit = false): Screen {
         ...(s.pokedex.obtained ? [{ label: ctx.text.t('savePokedex'), value: String(s.pokedex.seen.length) }] : []),
         { label: ctx.text.t('saveTime'), value: playTime(ctx) },
       ];
-      return { app: 'save', info, phase, message: dialog.message() ?? { text: failed, waiting: false }, yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor: dialog.yesNo()?.cursor ?? 0 };
+      return { app: 'save', info, phase, message: phase === 'error' ? { text: failed, waiting: false } : { ...dialog.message()!, ...(saving === null ? {} : { dial: true as const }) }, yes: ctx.text.t('yes'), no: ctx.text.t('no'), cursor: dialog.yesNo()?.cursor ?? 0 };
     },
     dialog,
+    tick() {
+      if (saving !== null && --saving <= 0) saved();
+    },
     input(i: Input): Step {
       if (dialog.active) return dialog.input(i);
+      if (phase === 'saving') return;
       return ('tap' in i ? i.tap === 'ok' || i.tap === 'next' || i.tap === 'back' : i.button === 'a' || i.button === 'b') ? finish() : undefined;
     },
   };

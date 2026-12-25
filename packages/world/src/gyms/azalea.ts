@@ -122,7 +122,7 @@ export class AzaleaGym implements MapFeature {
         return this.run(r);
       case 'shake': {
         const t = r.ticks++;
-        this.h.shiftCamera(t < SHAKE_TICKS && t % 4 < 2 ? (r.south ? 1 : -1) : 0);
+        this.h.shiftCamera(0, t < SHAKE_TICKS && t % 4 < 2 ? (r.south ? 1 : -1) : 0);
         if (t === SHAKE_TICKS) this.next(r, 'rest');
         return;
       }

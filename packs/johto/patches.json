@@ -271,14 +271,6 @@
   },
   {
     "registry": "zones",
-    "id": "hgss:MAP_ROUTE_38_ECRUTEAK_GATEHOUSE",
-    "operations": [
-      { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_ROUTE_38" },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route38Gate", "x": 3, "z": 6, "width": 1, "length": 3, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
-    ]
-  },
-  {
-    "registry": "zones",
     "id": "hgss:MAP_ROUTE_42_ECRUTEAK_GATEHOUSE",
     "operations": [
       { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_ROUTE_42" },
@@ -292,5 +284,70 @@
       { "op": "test", "path": "/events/objects/2/label", "value": "hgss:scr_seq_T25R0401_002" },
       { "op": "replace", "path": "/events/objects/2/label", "value": "johto:Bill_Sister" }
     ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_39",
+    "operations": [
+      { "op": "test", "path": "/events/objects/11/label", "value": "hgss:scr_seq_R39_006" },
+      { "op": "replace", "path": "/events/objects/11/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_39_MOOMOO_FARM_STABLE",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_R39R0201_000" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:Moomoo_Twin" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_OLIVINE",
+    "operations": [
+      { "op": "test", "path": "/events/objects/7/label", "value": "hgss:scr_seq_T26_011" },
+      { "op": "replace", "path": "/events/objects/7/label", "value": "johto:Cameron" },
+      { "op": "test", "path": "/mapScripts/onFrame/1/label", "value": "hgss:scr_seq_T26_003" },
+      { "op": "remove", "path": "/mapScripts/onFrame/1" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_OLIVINE_CAFE",
+    "operations": [
+      { "op": "test", "path": "/events/objects/3/label", "value": "hgss:scr_seq_T26R0701_003" },
+      { "op": "replace", "path": "/events/objects/3/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_OLIVINE_LIGHTHOUSE_5F",
+    "operations": [
+      { "op": "test", "path": "/events/objects/3/label", "value": "hgss:scr_seq_D27R0106_000" },
+      { "op": "replace", "path": "/events/objects/3/label", "value": "johto:Cameron" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_OLIVINE_NORTHWEST_HOUSE",
+    "operations": [
+      { "op": "test", "path": "/events/objects/0/label", "value": "hgss:scr_seq_T26R0601_000" },
+      { "op": "replace", "path": "/events/objects/0/label", "value": "johto:Olivine_Angler" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_CIANWOOD",
+    "operations": [
+      { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T24_006" },
+      { "op": "replace", "path": "/mapScripts/onFrame/0/label", "value": "johto:Cianwood_FlyGift" },
+      { "op": "test", "path": "/events/bgs/5/label", "value": "hgss:scr_seq_T24_007" },
+      { "op": "replace", "path": "/events/bgs/5/label", "value": "johto:Cianwood_Camera" }
+    ]
+  },
+  {
+    "registry": "tileBehaviors",
+    "id": "hgss:TILE_BEHAVIOR_WHIRLPOOL",
+    "operations": [{ "op": "add", "path": "/interact", "value": { "label": "hgss:scr_seq_0146_016", "facing": "any" } }]
   }
 ]

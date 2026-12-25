@@ -1,0 +1,420 @@
+from j7-storm.replay
+# Johto J7: back over the sea to Olivine City: Ampharos is well, Jasmine goes back to her Gym, and the Mineral Badge.
++0 wild flee
++0 press down
+until position 8 18 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_CIANWOOD" 600
++0 release down
+until idle 1800
++0 press right
+until position 190 370 600
++0 release right
+until idle
++0 press up
+until position 190 356 600
++0 release up
+until idle
++0 press right
+until position 191 356 600
++0 release right
+until idle
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+until yesno 600
++1 press a
++1 release a
+advance text 1200
+until idle 1200
++0 press up
+until position 192 325 600
++0 release up
+until idle
+# around the swimmer who looks about
++0 press right
+until position 200 325 600
++0 release right
+until idle
++0 press up
+until position 200 322 600
++0 release up
+until idle
++0 press right
+until position 208 322 600
++0 release right
+until idle
++0 press down
+until position 208 323 600
++0 release down
+until idle
++0 press right
+until position 212 323 600
++0 release right
+until idle
++0 press down
+until position 212 325 600
++0 release down
+until idle
++0 press right
+until position 224 325 600
++0 release right
+until idle
++0 press up
+until position 224 322 600
++0 release up
+until idle
++0 press right
+until position 225 322 600
++0 release right
+until idle
++0 press up
+until position 225 321 600
++0 release up
+until idle
++0 press right
+until position 227 321 600
++0 release right
+until idle
++0 press up
+until position 227 320 600
++0 release up
+until idle
++0 press right
+until position 228 320 600
++0 release right
+until idle
++0 press up
+until position 228 315 600
++0 release up
+until idle
++0 press right
+until position 229 315 600
++0 release right
+until idle
++0 press up
+until position 229 309 600
++0 release up
+until idle
++0 press right
+until position 231 309 600
++0 release right
+until idle
++0 press up
+until position 231 303 600
++0 release up
+until idle
++0 press right
+until position 232 303 600
++0 release right
+until idle
++0 press up
+until position 232 295 600
++0 release up
+until idle
++0 press right
+until position 233 295 600
++0 release right
+until idle
++0 press up
+until position 233 291 600
++0 release up
+until idle
++0 press right
+until position 234 291 600
++0 release right
+until idle
++0 press up
+until position 234 289 600
++0 release up
+until idle
++0 press right
+until position 235 289 600
++0 release right
+until idle
++0 press up
+until message 900
++0 release up
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press up
+until position 235 282 600
++0 release up
+until idle
++0 press right
+until position 245 282 600
++0 release right
+until idle
++0 press up
+until position 245 274 600
++0 release up
+until idle
++0 press right
+until position 250 274 600
++0 release right
+until idle
++0 press up
+until position 250 266 600
++0 release up
+until idle
++0 press right
+until position 252 266 600
++0 release right
+until idle
++0 press up
+until position 252 262 600
++0 release up
+until idle
++0 press right
+until position 261 262 600
++0 release right
+until idle
++0 press down
+until position 261 264 600
++0 release down
+until idle
++0 press right
+until position 293 264 600
++0 release right
+until idle
++0 press right
+until position 301 264 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_1F" 600
++0 release up
+until idle 1800
+# up by the lift
++0 press up
+until position 8 5 600
++0 release up
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_ELEVATOR" 600
++0 release up
+until message 900
+advance text 900
+until idle 1800
++0 press down
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_LIGHT_ROOM" 600
++0 release down
+until idle 1800
++0 press left
+until position 6 5 600
++0 release left
+until idle
++0 press down
+until position 6 6 600
++0 release down
+until idle
++0 press left
+until position 5 6 600
++0 release left
+until idle
++0 press down
+until position 5 7 600
++0 release down
+until idle
++0 press left
+until position 4 7 600
++0 release left
+until idle
++0 press down
+until position 4 14 600
++0 release down
+until idle
++0 press right
+until position 8 14 600
++0 release right
+until idle
++0 press up
+until position 8 9 600
++0 release up
+until idle
++0 press left
+until position 7 9 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until yesno 1800
++1 press a
++1 release a
+advance text 6000
+until idle 3000
++0 press down
+until position 7 11 600
++0 release down
+until idle
++0 press right
+until position 8 11 600
++0 release right
+until idle
++0 press down
+until position 8 14 600
++0 release down
+until idle
++0 press left
+until position 5 14 600
++0 release left
+until idle
++0 press up
+until position 5 13 600
++0 release up
+until idle
++0 press left
+until position 4 13 600
++0 release left
+until idle
++0 press up
+until position 4 5 600
++0 release up
+until idle
++0 press right
+until position 8 5 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_ELEVATOR" 600
++0 release up
+until message 900
+advance text 900
+until idle 1800
++0 press down
+until state player.zone "hgss:MAP_OLIVINE_LIGHTHOUSE_1F" 600
++0 release down
+until idle 1800
++0 press down
+until position 8 16 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_OLIVINE" 600
++0 release down
+until idle 1800
+# the Gym
++0 press down
+until position 301 264 600
++0 release down
+until idle
++0 press left
+until position 293 264 600
++0 release left
+until idle
++0 press up
+until position 293 258 600
++0 release up
+until idle
++0 press left
+until position 281 258 600
++0 release left
+until idle
++0 press up
+until position 281 248 600
++0 release up
+until idle
++0 press left
+until position 268 248 600
++0 release left
+until idle
++0 press up
+until position 268 239 600
++0 release up
+until idle
++0 press right
+until position 269 239 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_GYM" 600
++0 release up
+until idle 1800
+# Jasmine's friends stop the player on the way
++0 press up
+until message 900
++0 release up
+advance text 3000
+until idle 3000
++0 press up
+until message 900
++0 release up
+advance text 3000
+until idle 3000
++0 press up
+until position 6 6 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 300
+advance text 3000
+battle auto 60000
+until message 3000
+advance text 3000
+until idle 3000
++0 assert state badges[13] "hgss:BADGE_MINERAL"
++0 press down
+until position 6 26 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_OLIVINE" 600
++0 release down
+until idle 1800
+# the Pokemon Center
++0 press down
+until position 269 243 600
++0 release down
+until idle
++0 press left
+until position 268 243 600
++0 release left
+until idle
++0 press down
+until position 268 252 600
++0 release down
+until idle
++0 press right
+until position 277 252 600
++0 release right
+until idle
++0 press down
+until position 277 258 600
++0 release down
+until idle
++0 press left
+until position 272 258 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_POKECENTER_1F" 600
++0 release up
+until idle 1800
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000

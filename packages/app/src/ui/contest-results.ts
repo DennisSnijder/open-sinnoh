@@ -228,7 +228,7 @@ class ResultsScene {
     if (key === this.boxKey) return;
     this.boxKey = key;
     if (!message && results!.scene === 'hall') return this.boxes.replaceChildren();
-    const box = messageBox(d, message?.text ?? '', message?.waiting ?? false);
+    const box = messageBox(d, message ?? { text: '', waiting: false });
     box.classList.add('ds-scene-message');
     place(box, { x: (w - W) / 2, y: h - MESSAGE, w: W, h: MESSAGE });
     this.boxes.replaceChildren(box);

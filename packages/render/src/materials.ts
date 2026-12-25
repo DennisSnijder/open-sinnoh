@@ -90,15 +90,27 @@ export function withTranslucentParts(root: THREE.Object3D): void {
     const part = new THREE.Mesh(mesh.geometry, parts.get(mesh.material as THREE.Material)!);
     part.name = `${mesh.name}:translucent`;
     part.userData.translucentPart = true;
+    if (part.material.userData.first) part.renderOrder = -1;
     mesh.add(part);
   }
 }
 
 interface Animated {
   material: THREE.MeshBasicMaterial;
-  anim: TextureAnimation;
+  anim: Exclude<TextureAnimation, { kind: 'alpha' }>;
   /** Pattern frames: what each draws (its texture, or the blend of `patternBlend`) and for how long. */
   frames?: { shown: THREE.Texture | null; ticks: number }[];
+}
+
+/** A material whose polygon alpha a map feature poses: drawn opaque at 31, by its translucent part below, not at all at 0. */
+interface Fading {
+  opaque: THREE.MeshBasicMaterial;
+  part: THREE.MeshBasicMaterial;
+  /** Its texture has translucent texels, which the part draws at 31 too. */
+  partial: boolean;
+  /** Its polygon alpha until it is posed: 31, or 0 (not drawn). */
+  rest: number;
+  anim: Extract<TextureAnimation, { kind: 'alpha' }>;
 }
 
 /** Index of the pattern frame shown at a tick (frames loop). */
@@ -149,6 +161,7 @@ function blendTextures(a: THREE.Texture, b: THREE.Texture): THREE.Texture {
 export class Materials {
   private cache = new Map<string, Promise<THREE.Material>>();
   private animated: Animated[] = [];
+  private fading: Fading[] = [];
   /** Textures made here (an animated material's own copy, blended pattern frames); the others are the AssetCache's. */
   private readonly made: THREE.Texture[] = [];
 
@@ -205,13 +218,14 @@ export class Materials {
     const ex = (src.userData.lantern ?? {}) as OpenSinnohExtras;
     const glMap = (src as THREE.MeshStandardMaterial).map;
     const textureName = Materials.textureName(src);
-    const matches = (a: TextureAnimation) => (a.kind === 'scroll' ? a.material === src.name : a.texture === textureName);
+    const matches = (a: TextureAnimation): a is Animated['anim'] => (a.kind === 'frames' ? a.texture === textureName : a.kind === 'scroll' && a.material === src.name);
     const anim = modelAnimations.find(matches) ?? this.textureAnimations.find(matches);
+    const fade = modelAnimations.find((a) => a.kind === 'alpha' && a.material === src.name) as Fading['anim'] | undefined;
     const color = (src as THREE.MeshStandardMaterial).color?.getHexString() ?? 'ffffff';
-    const key = [glMap?.uuid ?? `${set}/${own ?? ''}/${ex.texture}__${ex.palette}`, color, ex.alpha ?? 31, ex.cull ?? 'back', ex.lit ?? false, vertexColors, ex.fog ?? false, ex.polygonId ?? 0, anim?.id ?? ''].join('|');
+    const key = [glMap?.uuid ?? `${set}/${own ?? ''}/${ex.texture}__${ex.palette}`, color, ex.alpha ?? 31, ex.cull ?? 'back', ex.lit ?? false, vertexColors, ex.fog ?? false, ex.polygonId ?? 0, anim?.id ?? '', fade?.id ?? ''].join('|');
     let p = this.cache.get(key);
     if (!p) {
-      p = this.build(src, ex, glMap, set, vertexColors, anim, own);
+      p = this.build(src, ex, glMap, set, vertexColors, anim, fade, own);
       this.cache.set(key, p);
     }
     return p;
@@ -223,7 +237,8 @@ export class Materials {
     glMap: THREE.Texture | null,
     set: AssetRef | undefined,
     vertexColors: boolean,
-    anim: TextureAnimation | undefined,
+    anim: Animated['anim'] | undefined,
+    fade: Fading['anim'] | undefined,
     own: AssetRef | undefined,
   ): Promise<THREE.Material> {
     let map = glMap ? pixelTexture(glMap) : ex.texture ? await this.setTexture(set, ex.texture, ex.palette, src.name, own) : null;
@@ -264,7 +279,19 @@ export class Materials {
       );
     let material: THREE.MeshBasicMaterial;
     let part: THREE.MeshBasicMaterial | null = null;
-    if (opacity < 1 || (texels?.partial && !texels.opaque)) material = translucent();
+    if (fade) {
+      if (alpha !== 0 && alpha !== 31) throw new Error(`render: material ${src.name} is translucent before ${fade.id} fades it`);
+      const partial = texels?.partial ?? false;
+      material = opaque(partial);
+      part = translucent();
+      material.visible = alpha === 31;
+      part.visible = alpha === 31 && partial;
+      // The DS draws translucent polygons by their lowest edge on the screen: a fall comes before the pool under it, whose
+      // polygon ID it shares (`translucentId` draws only the first of them).
+      part.userData.first = true;
+      parts.set(material, part);
+      this.fading.push({ opaque: material, part, partial, rest: alpha, anim: fade });
+    } else if (opacity < 1 || (texels?.partial && !texels.opaque)) material = translucent();
     else if (texels?.partial) {
       material = opaque(true);
       part = translucent();
@@ -294,6 +321,13 @@ export class Materials {
    * (a map feature's: `FeaturesView.propPoses`) show the frame at their own tick.
    */
   animate(simTick: number, held: readonly string[] = [], posed: ReadonlyMap<Id, number> = new Map()): void {
+    for (const { opaque, part, partial, rest, anim } of this.fading) {
+      const tick = posed.get(anim.id);
+      const alpha = tick === undefined ? rest : anim.alpha[tick]!;
+      opaque.visible = alpha === 31;
+      part.visible = alpha > 0 && (alpha < 31 || partial);
+      part.opacity = alpha / 31;
+    }
     for (const { material, anim, frames } of this.animated) {
       const tick = posed.get(anim.id) ?? (held.includes(anim.id) ? 0 : simTick);
       if (anim.kind === 'scroll') {

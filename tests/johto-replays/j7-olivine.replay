@@ -1,0 +1,497 @@
+from j6-fog.replay
+# Johto J7 (docs/research/johto-expansion.md): from Bell Tower back through Ecruteak, west over Route 38 and Route 39,
+# with Moomoo Farm's sick Miltank, to Olivine City. The Weavile learns Surf and Rock Smash here (a player does so in the Bag), and Oran Berries
+# come along for Miltank (a player picks them).
+party 3 platinum:SPECIES_WEAVILE 75 platinum:MOVE_NIGHT_SLASH platinum:MOVE_ICE_PUNCH platinum:MOVE_SURF platinum:MOVE_ROCK_SMASH
+give item platinum:ITEM_ORAN_BERRY 5
++0 wild flee
++0 press down
+until position 8 24 600
++0 release down
+until idle
++0 press right
+until position 13 24 600
++0 release right
+until idle
++0 press down
+until position 13 25 600
++0 release down
+until idle
++0 press right
+until position 15 25 600
++0 release right
+until idle
++0 press down
+until state player.zone "hgss:MAP_BELLCHIME_TOWER" 600
++0 release down
+until idle 1800
++0 press down
+until position 37 17 600
++0 release down
+until idle
++0 press left
+until position 34 17 600
++0 release left
+until idle
++0 press up
+until position 34 12 600
++0 release up
+until idle
++0 press left
+until position 33 12 600
++0 release left
+until idle
++0 press up
+until position 33 10 600
++0 release up
+until idle
++0 press left
+until position 10 10 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_ECRUTEAK_BELL_TOWER_BARRIER_STATION_CORRIDOR" 600
++0 release left
+until idle 1800
++0 press down
+until position 6 19 600
++0 release down
+until idle
++0 press left
+until position 4 19 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_ECRUTEAK_BELL_TOWER_BARRIER_STATION" 600
++0 release left
+until idle 1800
++0 press down
+until position 15 6 600
++0 release down
+until idle
++0 press down
++2 release down
+until idle
+# the sage lets the player out again
++1 press a
++1 release a
+until idle 600
++0 press down
+until position 15 10 600
++0 release down
+until idle
++0 press left
+until position 9 10 600
++0 release left
+until idle
++0 press down
+until state player.zone "hgss:MAP_ECRUTEAK" 600
++0 release down
+until idle 1800
++0 press down
+until position 392 166 600
++0 release down
+until idle
++0 press left
+until position 359 166 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_ROUTE_38_ECRUTEAK_GATEHOUSE" 600
++0 release left
+until idle 1800
++0 press left
+until position 2 7 600
++0 release left
+until idle
++0 press left
+until state player.zone "hgss:MAP_ROUTE_38" 600
++0 release left
+until idle 1800
+# Route 38
++0 press left
+until position 350 166 600
++0 release left
+until idle
++0 press down
+until position 350 168 600
++0 release down
+until idle
++0 press left
+until position 336 168 600
++0 release left
+until idle
++0 press left
+until position 323 168 600
++0 release left
+until idle
++0 press up
+until position 323 165 600
++0 release up
+until idle
++0 press left
+until position 322 165 600
++0 release left
+until idle
++0 press down
+until position 322 167 600
++0 release down
+until idle
++0 press left
+until position 309 167 600
++0 release left
+until idle
++0 press down
+until position 309 168 600
++0 release down
+until idle
++0 press up
+until position 309 165 600
++0 release up
+until idle
++0 press left
+until position 302 165 600
++0 release left
+until idle
++0 press up
+until position 302 163 600
++0 release up
+until idle
++0 press left
+until position 299 163 600
++0 release left
+until idle
+# Moomoo Farm
++0 press down
+until position 299 171 600
++0 release down
+until idle
++0 press left
+until message 900
++0 release left
+advance text 3000
+until idle 3000
++0 press left
+until position 277 171 600
++0 release left
+until idle
++0 press up
+until position 277 167 600
++0 release up
+until idle
++0 press left
+until position 269 167 600
++0 release left
+until idle
++0 press up
+until position 269 165 600
++0 release up
+until idle
++0 press left
+until position 265 165 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_ROUTE_39_MOOMOO_FARM_HOUSE" 600
++0 release up
+until idle 1800
++0 press up
+until position 6 5 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until idle 3000
++0 press down
+until position 6 9 600
++0 release down
+until idle
++0 press down
+until state player.zone "hgss:MAP_ROUTE_39" 600
++0 release down
+until idle 1800
++0 press left
+until position 260 165 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_ROUTE_39_MOOMOO_FARM_STABLE" 600
++0 release up
+until idle 1800
++0 press up
+until position 7 6 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000
+# the twins: the Seal Case, and Seals
++0 press left
+until position 6 6 600
++0 release left
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until idle 3000
++0 press right
+until position 8 6 600
++0 release right
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until idle 3000
++0 press down
+until position 8 8 600
++0 release down
+until idle
++0 press left
+until position 7 8 600
++0 release left
+until idle
++0 press down
+until state player.zone "hgss:MAP_ROUTE_39" 600
++0 release down
+until idle 1800
++0 press down
+until position 260 165 600
++0 release down
+until idle
++0 press right
+until position 265 165 600
++0 release right
+until idle
++0 press up
+until state player.zone "hgss:MAP_ROUTE_39_MOOMOO_FARM_HOUSE" 600
++0 release up
+until idle 1800
++0 press up
+until position 6 5 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
+# Moomoo Milk, one bottle
++1 press a
++1 release a
+until message 300
+advance text 900
+until menu 900
++15 press a
++1 release a
+advance text 1800
+until idle 1800
++0 press right
+until position 8 5 600
++0 release right
+until idle
++0 press right
++2 release right
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until idle 3000
++0 press down
+until position 8 9 600
++0 release down
+until idle
++0 press left
+until position 6 9 600
++0 release left
+until idle
++0 press down
+until state player.zone "hgss:MAP_ROUTE_39" 600
++0 release down
+until idle 1800
+# down Route 39 to Olivine City, and the rival at the Gym's door
++0 press down
+until position 265 170 600
++0 release down
+until idle
++0 press right
+until position 274 170 600
++0 release right
+until idle
++0 press down
+until position 274 199 600
++0 release down
+until idle
++0 press left
+until position 273 199 600
++0 release left
+until idle
++0 press right
+until position 274 199 600
++0 release right
+until idle
++0 press down
+until message 900
++0 release down
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until message 900
++0 release down
+advance text 3000
+battle auto 20000
+until idle 3000
++0 press down
+until position 274 215 600
++0 release down
+until idle
++0 press right
+until position 276 215 600
++0 release right
+until idle
++0 press down
+until position 276 216 600
++0 release down
+until idle
++0 press right
+until position 278 216 600
++0 release right
+until idle
++0 press down
+until position 278 238 600
++0 release down
+until idle
++0 press left
+until position 273 238 600
++0 release left
+until idle
++0 press down
+until position 273 240 600
++0 release down
+until idle
++0 press left
+until message 900
++0 release left
+advance text 3000
+until idle 3000
++0 press up
+until position 272 240 600
++0 release up
+until idle
++0 press left
+until position 268 240 600
++0 release left
+until idle
++0 assert state vars.hgss:VAR_UNK_4078 1
+# the Pokémon Center
++0 press down
+until position 268 252 600
++0 release down
+until idle
++0 press right
+until position 277 252 600
++0 release right
+until idle
++0 press down
+until position 277 258 600
++0 release down
+until idle
++0 press left
+until position 272 258 600
++0 release left
+until idle
++0 press up
+until state player.zone "hgss:MAP_OLIVINE_POKECENTER_1F" 600
++0 release up
+until idle 1800
++0 press up
+until position 8 13 600
++0 release up
+until idle
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+until message 600
+advance text 3000
+until yesno 900
++1 press a
++1 release a
+advance text 3000
+until idle 3000

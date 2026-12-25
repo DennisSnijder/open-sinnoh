@@ -11,6 +11,7 @@
  * VM between the receptionist's InitBattleTower and FreeBattleTower, as on the DS.
  */
 import type { Gender, Id, Pokemon, StatusCondition } from '@opensinnoh/core';
+import type { AppMessage } from './apps.ts';
 import type { AnimParticle, BattleWeather } from './battle.ts';
 import type { Facing } from './records.ts';
 
@@ -687,15 +688,16 @@ export interface HallBoardRequest {
  * 0.37.0. The Battle Hall's type board (decomp battle_hall/main.c): 20 cells in a 4 × 5 grid (COL_WIDTH 64, ROW_HEIGHT
  * 36 px), each a type with its rank (1–10), the Pokémon's summary (cells 17–18) or the Matron's `???` (19). `state` is
  * ChangeCellBackground's: `selected` while a pick is confirmed, `unselectable` for a type at rank 10 and `???` (all but
- * `???` once the Matron comes). `mon` is the entered Pokémon's icon and name; `message`/`yesNo` the confirm box.
- * Taps: `cell:<i>`, `entry:<i>` (YES, NO).
+ * `???` once the Matron comes). `mon` is the entered Pokémon's icon and name; `message`/`yesNo` the confirm box,
+ * or the Matron's message (0.79.0: an `AppMessage`, since hers prints at the text speed). Taps: `cell:<i>`, `entry:<i>` (YES,
+ * NO), `next`.
  */
 export interface HallBoardView {
   app: 'hall-board';
   cells: { label: string; rank: number | null; state: 'normal' | 'selected' | 'unselectable' }[];
   cursor: number;
   mon: { species: Id; form: number; gender: Gender; shiny: boolean; name: string };
-  message: string | null;
+  message: AppMessage | null;
   yesNo: { yes: string; no: string; cursor: number } | null;
 }
 

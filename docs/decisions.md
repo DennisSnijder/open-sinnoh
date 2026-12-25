@@ -130,7 +130,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   backgrounds are rendered per time of day. Platinum's Pokémon pictures are decrypted with the LCRNG
   (front to back, unlike D/P).
 - **Texture sets per DS set index;** materials bind by name to the area's set, as on the DS. A name the
-  set lacks draws untextured and logs once. A chunk from a neighbouring area binds from its own area's
+  set lacks draws untextured and logs once. A chunk from a neighbouring area (land and props) binds from its own area's
   set when the loaded set lacks the name (our wider view sees chunks the DS never shows).
 - **Build models with a material/shape list draw untransformed** (`build_model_matshp.dat`), which is how
   Twinleaf houses hide their own door.
@@ -401,6 +401,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Native tasks the script waits on** (cut-ins, boat, elevator, camera shake) run as field tasks with a
   `…Done` poll, timed state by state from the decomp.
 - **Starter species are data** (`Species.starterSlot`), so a mod swaps a starter with one patch.
+- **The briefcase scene runs in the VM**, step by step at the DS's timing, and the app only draws it: its sounds, cry, lines
+  and YES/NO are the same in a replay as on screen (`docs/research/starter-choice.md`). The demo's warden no longer asks
+  a second time.
+- **A Pokémon a script gives has the day it was met** (the game's clock, as a caught one). Saves from before keep `null`,
+  and the summary leaves the date out for those.
 - **TypeScript scripts compile to IR; the VM never runs mod code.** `packages/script` is a builder (`label(id, (s) =>
   …)`, one method per op generated from `commands.json`, `s.if`/`s.switch` over the compare ops with generated
   `<label>/n` labels); `opensinnoh build` writes a pack's `scripts.ir` from its `scripts/*.ts`. An async `ctx` would
@@ -662,6 +667,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   when a press ends a {clear}/{scroll} wait, in the field, battle, evolution and intro alike. The closing
   press (wait_button), speed-up presses, a battle message's auto-scroll running out and the battle's
   post-message wait stay silent; talking to someone sounds through the script's own PlaySE.
+- **The press after a menu message's last line is silent** unless the DS app plays a sound there (`Dialog.say`'s `press`):
+  the party's level-ups, moves learned, capsules and HP given (SE_CONFIRM), an item between a Pokémon and the Bag in the PC
+  (SEQ_SE_DP_DECIDE), Mystery Gift's "no gifts" and "received", the Castle's messages.
 - **The start menus sound as the DS's** (main_menu.c, mystery_gift_app.c, naming_screen.c): SE_CONFIRM on the
   main menu's moves, choices and B, Mystery Gift's SEQ_PRESENT and list sounds, the naming keyboard's own. The
   DS plays a choice's SE out during the menu's fade; we have no fade there, so a cutscene BGM that follows (the
@@ -704,6 +712,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   test fails. Where the sim tells it otherwise than the DS, the DS's telling wins: a berry's line names the berry
   (the sim logs the item, then a plain boost or cure), a hit survived by a Focus Sash is told after the hit, a draining
   move at full HP still says so, and Brick Break and Defog tell their screens once.
+- **After a catch the scene is shared by the battle and the Pokédex** (SEQ_CATCH_MON_*): the battle goes black
+  and hands the screen to a new species' Pokédex entry, whose picture slides, in page coordinates, to where the scene
+  then shows the caught Pokémon alone (`BattleView.caught`). Its black is a field of its own: `fade` is the battle's
+  exit, which dissolves the desktop's window. In portrait the Pokémon stands in the middle of the stage, not at the DS's row.
+- **The battle texts' `{WAIT n}` codes play the fanfares** (BattleMessage_Callback) and hold the text on the game's own
+  count of the fanfare's length, as the menus do, so a replay waits the same without a speaker.
 - **Presentation from the ROM:** the command card is the touch-screen buttons, the target screen and the
   move-learn flow are the decomp's, healthbox digits are the ROM's, and the scene preloads its art (the
   game holds on the cut-in's black screen until it is in; a 5 s watchdog fails loudly).
@@ -831,7 +845,9 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   pile them up.
 - **Experience is paid inside the turn.** The sim's turn stops after an action that felled a foe with more to come
   (`stopForExp`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
-  on the DS (MoveEnd). The turn's end is one action of the sim: a level gained between two of its effects counts after it.
+  on the DS (MoveEnd). The turn's end is one action of the sim, so `pauseEndEffects` puts off its effects after the one
+  that felled the foe: a level gained from the foe's poison adds its HP before your own poison, as on the DS
+  (AnyExpPayout before each).
 - **The level-up window waits for a button** (gains, then totals), as on the DS. It is no prompt: replays press A on it
   by themselves (`until.ts` `tickOn`), so a replay never names a level-up.
 - **Obedience is a rule we add to the sim** (`controller/obedience.ts`), checked as the Pokémon acts, after sleep and
@@ -852,7 +868,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The menus' messages print as the field's do** (menus `dialog.ts`, `Dialog`, on the shared `TextPrinter`): at the text
   speed, a fresh A or B hurries them, `{wait n}` codes time their sounds, and the arrow, YES/NO, lists and counts come once
   the text is out. Screens whose DS app draws its messages at once (TEXT_SPEED_INSTANT or no text printer: the summary, the
-  PC boxes, Easy Chat, Poffin cooking) make theirs `INSTANT`. The app stack drives the top screen's dialog, so no
+  PC boxes, Easy Chat, Poffin cooking) make theirs `INSTANT`; the Frontier's screens draw theirs at once too, but for the
+  Hall Matron's (battle_hall/main.c). The app stack drives the top screen's dialog, so no
   screen counts letters itself. A tap finishes the page (ours: the DS has no touch there), so touch never needs more taps
   than holding A. The app draws the finished page once and uncovers it in place (`ui/letters.ts`): nothing wraps anew,
   focus and a finger's target stay, and a screen reader hears the message once. A purchase changes hands as the clerk's
@@ -915,7 +932,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **A medicine that would do nothing goes back to the bag,** as the DS: "It won't have any effect.", then A, B (or a
   tap, in battle) returns to the Bag, in the field (ApplyItemEffectOnPokemon) and in battle (BattlePartyTask_UseItem,
   the error window). A refusal to send a Pokémon in stays on the party. In the field an Egg cannot be picked for an
-  item (SEQ_SE_DP_CUSTOM06), and an item's message closes without a sound.
+  item (SEQ_SE_DP_CUSTOM06).
 - **Naming keyboard:** the DS layout at its 16 × 19 cells, with physical typing through a hidden text
   field on fine-pointer devices. A touch hides the cursor and the next button only brings it back, as on the DS; unlike
   there it is shown from the start. The page row, cursors and key mark are the ROM's sprites. The mark takes no input
@@ -926,9 +943,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   timers count game ticks so replays are exact.
 - **Field signs are the ROM's boards** (`OverlayFrames.signs`), a town's or route's picture named by the sign object's own
   data; the trainer tips' is the blue one, their long text scrolling on it.
+- **Saving takes about a second** (`SAVING_TICKS`), though the write is done at once: the DS's message, the ROM's waiting dial
+  on the frame's right and the player writing in the notebook need the time to be seen, and "saved" comes after them. The start
+  menu, scripts that save, the Frontier, the clear and Mystery Gift's waits show the dial.
+- **Mystery Gift is drawn with its own art** (`mystery.narc`), its windows and texts at their DS rects on the one screen, and its checks run
+  on to the edges of the view. A card stands alone until A opens its list, as on the DS; ours are left and right beside up and down,
+  the arrows and count under a card, and a tap on the card for A.
 - **The waiting arrow is the ROM's, on the frame's right**, in the FRAME option's (or the sign's) colours, and shows only
-  while a text has more to say, as on the DS: a script's wait for a button after the last line shows none. A menu's cursor
-  is the message font's own arrow.
+  while a text has more to say, as on the DS: a script's wait for a button, or a menu message's, after the last line shows
+  none (`AppMessage.arrow`; the Modern menus' chevron follows it). The box still takes the press and the focus. A menu's
+  cursor is the message font's own arrow.
 - **Town Map:** what the DS's bottom screen says of the place under the cursor (its signpost and descriptions) is a
   panel of the same board as the map: beside it on wide views, below it on an upright phone, never the DS's second,
   zoomed map. The map takes the largest scale that leaves the panel at least 60 % of it. The panel stays, empty, where
@@ -1031,6 +1055,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   European menu entries say POISONED, the German ones GIF) and no word for fainted at all. Its screen-reader name is the
   menu entry; fainted has none, and HP 0 says it. The level mark everywhere our screens print one is the party's text
   entry, so the US summary and Battle Castle lists read "Lv." where the DS picture has no dot.
+- **The import bar is per stage and full only when the stage is over:** the pictures count to the last ones, saving counts the
+  files written, and a stage with nothing to count moves without a number.
 - **Colour by meaning only; no Nintendo IP** (no Poké Ball, sprites or names) in our art; no key-cap hints;
   one focus mark (no ring over the cursor's mark). Setting labels in sentence case.
 - **Brand:** the mark is "OS" in a Distortion window with a gold title tab; the wordmark is pixel
@@ -1060,7 +1086,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   by default. It is derived, never tracked: an ordered table in the pack (`NewGame.objectives`, our words, written by
   the importer) whose first step with no check holding is shown; each step also lists a later beat that proves it
   (the next badge, the Champion's clear), so a skipped or reset marker never brings an old step back. With every
-  step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end.
+  step done it says "Explore Sinnoh." The ROM test checks it at every story checkpoint's end. A step names only what the
+  game has told the player by then (no Elite Four or Champion by name).
   A step that leads to a town or city names it (`to`, a Town Map fly location's zone); the Town Map marks that block
   in its own hovered palette, blinking at half the hover's speed and drawn even while locked. The Pokétch's Marking
   Map has no sprite that reads as a destination (its markers are the player's, the roamer dot means a roamer), so it
@@ -1485,7 +1512,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   gatehouses to Routes 36 and 46, Dark Cave's far side) says the way is not open and steps the player back; a
   closed building's warp is moved off its door (the others keep their numbers), with a note there. J3 opened Violet's
   Gym and its south, J4 the way through Ilex Forest, J5 Route 34, Goldenrod and Route 35, J6 Routes 36 and 37 and Ecruteak
-  (the National Park, Routes 38 and 42 are shut, and Dark Cave's far side against Strength); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
+  (the National Park and Route 42 are shut, and Dark Cave's far side against Strength), J7 Routes 38 to 41, Olivine and Cianwood,
+  whose edges are HeartGold's own (its workmen, its sailor, the Battle Frontier's man, and whirlpools); the Ruins of Alph's insides are shut. Cherrygrove's guide and the Apricorn Box scene play as decoded.
 - **An expansion's badges have a page of their own on the card** (J3; `badgeCases`): the card's case opens on the base
   game's eight, and the page is there only once one of the expansion's badges is got, so Platinum's card never changes for
   a Platinum player. A page beside, not sixteen slots on one: Platinum's case is the ROM's art for eight. What counts
@@ -1498,7 +1526,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   while the player is in that region, so a trip to Johto never moves Sinnoh's. The Pokétch and the TV know Sinnoh's only.
 - **A scripted wild Pokémon in Johto stands at the wild band** (J6, `levelledWild`): the strange tree (20) and the beasts (40) are
   raised as the grass is, never lowered.
-- **Two games' HMs are one item** (J6): Surf's and Rock Smash's givers have a line for a trainer who has the move.
+- **Two games' HMs are one item** (J6): Surf's, Rock Smash's and Fly's givers have a line for a trainer who has the move; so do
+  the givers of the Seal Case and the Good Rod (J7), which are Platinum's items too.
+- **A material a map feature fades is drawn before the other translucent ones** (J7): Chuck's waterfall and the pool under it have
+  one polygon ID, so only the first drawn shows, and the DS draws by the lowest edge on the screen: the fall. Until it is
+  posed such a material has its model's own alpha (the last drops' 0: not drawn).
 - **Sinnoh's TV names Sinnoh's places** (J3): an Egg hatched in another region makes no Egg Club segment.
 - **Level bands are one record** (J1, decision 5; `levelRules`): trainers of the game's namespace are swapped
   (`swaps`), then raised (a swapped party lowered too) so their best stands at the band (45 with no Johto badge, +2 a

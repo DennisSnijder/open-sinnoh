@@ -6,7 +6,7 @@
 import { baseNs, dexOf, giveItem, levelledWild, markCaught, newGameRecord, pokeBallOf } from '@opensinnoh/contracts';
 import { plainMarkup } from '@opensinnoh/text';
 import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, type Id, type Mail } from '@opensinnoh/core';
-import { bySource, cardStars, createTradeMon, isMail, npcTrade, scoreCatch } from '@opensinnoh/services';
+import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, scoreCatch, sealsOwned } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
 import { scriptBattle } from './m2a-ops.ts';
@@ -48,6 +48,11 @@ const KENYA_LETTER = [
 const STATIC_WON: ReadonlySet<number> = new Set([1, 4]);
 /** MON_DATA_COOL … MON_DATA_TOUGH, in order. */
 const CONTEST_VALUES = ['cool', 'beauty', 'cute', 'smart', 'tough', 'sheen'] as const;
+/** GiveRandomSeal: the seals before SEAL_MYSTERY, each as likely as the player lacks of 99. */
+const RANDOM_SEALS = { kinds: 77, max: 99, given: 3 };
+/** ov02_02245BC8: the lighthouse's lamp: when it clicks (SEQ_SE_DP_FW411) and hums (SEQ_SE_DP_F207), and its white light. */
+const LAMP = { clicks: [0, 30, 50, 60, 70, 80], hum: 50, lit: 90, out: 48, white: 60, in: 18 };
+const SE_LAMP = { click: 2187, hum: 2188 };
 /** DIR_*. */
 const DIRS = ['up', 'down', 'left', 'right'] as const;
 
@@ -85,11 +90,13 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     mart_sell: (_t, c) => r.openApp(c, { app: 'mart', mart: martOf(`${r.game.ns}:MART_COMMON`), countVar: null, greeting: null, start: 'sell' }, () => {}),
     // scrcmd_message.c ScrCmd_GetStdMsgNaix: the bank of a standard message group (ov01_022067C8), else 0.
     get_std_msg_naix: (t, _c, a) => (r.setVar(t, r.ref(a[1], 'var'), STD_MSG_BANKS[r.val(t, a[0])] ?? 0), 'continue'),
-    // scrcmd_sound.c ScrCmd_PlayCry: PlayCryEx with the species first and the variation second (0, the plain cry, in
-    // the scripts this path reaches).
-    hg_play_cry: (t, c, a) => {
-      if (r.val(t, a[1]) !== 0) throw new Error(`hg_play_cry: cry variation ${r.val(t, a[1])} is not read yet`);
-      return h('play_cry')(t, c, [a[0]!]);
+    // scrcmd_sound.c ScrCmd_PlayCry: PlayCryEx with the species first and the variation second, numbered as Platinum's
+    // (PokemonCryMod). The scripts use the plain cry and the two of a weak Pokémon (Moomoo Farm's Miltank, Amphy).
+    hg_play_cry: (t, _c, a) => {
+      const mod = ({ 0: 'normal', 11: 'pinch', 12: 'pinch-half' } as const)[r.val(t, a[1])];
+      if (!mod) throw new Error(`hg_play_cry: no script plays cry variation ${r.val(t, a[1])}`);
+      r.audio.playCry(r.source('species', r.val(t, a[0]))!, 0, mod);
+      return 'continue';
     },
     // scrcmd_daycare.c ScrCmd_DaycareSanitizeMon: before a party Pokémon is stored, its Griseous Orb goes to the bag
     // (0xFF: no room) and Giratina, Rotom and Shaymin take their plain forms; 0 when done.
@@ -130,7 +137,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
           level: STARTER_LEVEL,
           trainer: { otId: state.trainerId, otName: state.names.player, otGender: state.gender },
           ball: pokeBallOf(r.registries),
-          met: { zone: state.player.zone, level: STARTER_LEVEL, date: null },
+          met: { zone: state.player.zone, level: STARTER_LEVEL, date: r.clock().date },
           heldItem: null,
         });
         state.party.push(m);
@@ -363,6 +370,12 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // ScrCmd_BindEcruteakGymCandleToTrainerSprite / Unbind…: the walking trainer's candle goes with her. Ours always does.
     bind_ecruteak_gym_candle_to_trainer_sprite: () => 'continue',
     unbind_ecruteak_gym_candle_from_trainer_sprite: () => 'continue',
+    // Cianwood's Gym (gymmick/cianwood.c). ScrCmd_CianwoodGymTurnWinch: 1 when the winch turned, and the waterfall runs dry.
+    cianwood_gym_init: () => (r.field.initMapFeatures('cianwood-gym'), 'continue'),
+    cianwood_gym_turn_winch: (t, c, a) => {
+      r.setVar(t, r.ref(a[0], 'var'), r.field.turnCianwoodGymWinch() ? 1 : 0);
+      return r.pause(c, () => r.field.cianwoodGymDone());
+    },
     // scrcmd_c.c ScrCmd_729 (FollowMon_IsActive): whether the following Pokémon is a map object the script moves. Ours is
     // drawn only (as hg_cmd_609 says), so the scripts take their branch without one.
     hg_cmd_729: (t, _c, a) => (r.setVar(t, r.ref(a[0], 'var'), 0), 'continue'),
@@ -452,8 +465,9 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
     // ScrCmd_GetDynamicWarpFloorNo: the floor the lift was entered from (MapNumToFloorNo), 0 the basement.
     get_dynamic_warp_floor_no: (t, _c, a) => {
       const zone = r.state.specialLocation?.zone ?? '';
-      const floor = zone.endsWith('_DEPARTMENT_STORE_BASEMENT') ? 0 : Number(/_DEPARTMENT_STORE_(\d)F$/.exec(zone)?.[1] ?? NaN);
-      if (Number.isNaN(floor)) throw new Error(`get_dynamic_warp_floor_no: ${zone || 'no special location'} is no floor of a store`);
+      const lighthouse = /_LIGHTHOUSE_(1F|LIGHT_ROOM)$/.exec(zone)?.[1];
+      const floor = lighthouse ? Number(lighthouse !== '1F') : zone.endsWith('_DEPARTMENT_STORE_BASEMENT') ? 0 : Number(/_DEPARTMENT_STORE_(\d)F$/.exec(zone)?.[1] ?? NaN);
+      if (Number.isNaN(floor)) throw new Error(`get_dynamic_warp_floor_no: ${zone || 'no special location'} is no floor of a lift`);
       r.setVar(t, r.ref(a[0], 'var'), floor);
       return 'continue';
     },
@@ -464,6 +478,35 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       showFloorWindow(r, t, { x: r.int(a[0]), y: r.int(a[1]) }, r.ref(a[2], 'var'), [entry(MENU_ENTRIES.currentFloor), entry(MENU_ENTRIES.floor)]);
       return 'continue';
     },
+    // --- Olivine and Cianwood (docs/research/johto-expansion.md J7) ---
+    buffer_seal_name: (t, c, a) => h('buffer_ball_seal_name')(t, c, a),
+    buffer_seal_name_plural: (t, c, a) => h('buffer_ball_seal_name_plural')(t, c, a),
+    // scrcmd_pokemon_misc.c ScrCmd_GiveRandomSeal: up to three seals into the case, and their ids (0 for none) to the vars.
+    give_random_seal: (t, _c, a) => {
+      const lacking = Array.from({ length: RANDOM_SEALS.kinds }, (_, i) => RANDOM_SEALS.max - sealsOwned(r.state.sealCase, i + 1));
+      const total = lacking.reduce((n, l) => n + l, 0);
+      const drawn = new Set<number>();
+      while (drawn.size < Math.min(RANDOM_SEALS.given, total)) drawn.add((r.rng() >>> 0) % total);
+      const seals = [...drawn].map((n) => lacking.findIndex((l) => (n -= l) < 0) + 1);
+      for (const id of seals) giveOrTakeSeal(r.state.sealCase, id, 1);
+      for (let i = 0; i < RANDOM_SEALS.given; i++) r.setVar(t, r.ref(a[i], 'var'), seals[i] ?? 0);
+      return 'continue';
+    },
+    // ScrCmd_459 → ov02_02245B80: the lighthouse's lamp comes on: it clicks faster and faster, and white light fills the
+    // room. Its beam (field effect 174) is not drawn.
+    hg_cmd_459: (_t, c) => {
+      const se = (n: number) => r.audio.playSe(r.source('sequences', n)!);
+      let tick = 0;
+      return r.pause(c, () => {
+        if (LAMP.clicks.includes(tick)) se(SE_LAMP.click);
+        if (tick === LAMP.hum) se(SE_LAMP.hum);
+        if (tick === LAMP.lit) r.field.fade('out', LAMP.out, 'white');
+        if (tick === LAMP.lit + LAMP.out + LAMP.white) r.field.fade('in', LAMP.in, 'white');
+        return tick++ > LAMP.lit + LAMP.out + LAMP.white && r.field.fadeDone();
+      });
+    },
+    // ScrCmd_815: which app the touch screen shows after the naming screen. There is one screen here.
+    hg_cmd_815: () => 'continue',
     // scrcmd_party.c ScrCmd_MonAddFriendship (amount, slot).
     mon_add_friendship: (t, c, a) => h('increase_party_mon_friendship')(t, c, a),
     // ScrCmd_MonAddContestValue (slot, value 0-5, amount): up to 255, nothing once its sheen is full.

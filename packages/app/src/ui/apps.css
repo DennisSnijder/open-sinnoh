@@ -25,7 +25,7 @@
 .msg-box:not(.rom-frame) { background: var(--paper); box-shadow: inset 0 0 0 var(--dot) var(--frame-hi); }
 .msg-box.rom-frame { padding: 0; min-height: calc(var(--dot) * 48); }
 .msg-box:is(.waiting, .printing) { cursor: pointer; }
-.msg-box.waiting::after {
+.msg-box.waiting.more::after {
   content: ''; margin-left: calc(var(--dot) * -6); align-self: flex-end; flex: none; width: calc(var(--dot) * 6); height: calc(var(--dot) * 4);
   background: var(--cursor); clip-path: polygon(0 0, 100% 0, 50% 100%); animation: msg-arrow 0.6s steps(2) infinite;
 }

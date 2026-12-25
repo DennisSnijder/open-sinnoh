@@ -47,7 +47,7 @@ type Mode =
   | { k: 'select' }
   | { k: 'menu'; menu: Menu }
   | { k: 'yesno'; cursor: number; yes: () => Step; no: () => Step }
-  | { k: 'wait'; then: () => Step }
+  | { k: 'wait'; then: () => Step; silent: boolean }
   | { k: 'sparkle'; anim: number; slot: number; tick: number; ticks: number; then: () => Step }
   | { k: 'items'; kind: 'items' | 'berries'; cursor: number; top: number }
   | { k: 'panel'; which: 'summary' | 'moves' };
@@ -81,9 +81,10 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
   const rank = (r: number) => castleRank(ctx.state, type, r);
   const msg = (name: string, ...slots: string[]) => t.message(P + name, ...slots);
   const name = (m: Pokemon) => monName(ctx, m);
-  const say = (text: string, then: () => Step): Step => {
+  /** `silent`: the opponent's rank-up message, the one press here without a sound (MAIN_SUBSTATE_WAIT_RANK_UP_SUMMARY_MSG). */
+  const say = (text: string, then: () => Step, silent = false): Step => {
     message = text;
-    mode = { k: 'wait', then };
+    mode = { k: 'wait', then, silent };
     return;
   };
   const ask = (text: string, yes: () => Step, no: () => Step): Step => {
@@ -192,7 +193,7 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
         if (cp() < cost) return say(msg('NotEnoughCP2'), back);
         raiseCastleRank(ctx.state, type, r, cost);
         const text = r === CASTLE_RANK.healing ? ['', 'GainedAbilityToRestorePP', 'GainedAbilityToRestoreHPAndPP'][now]! : r === CASTLE_RANK.rentals ? ['', 'GainedAbilityToRentItems', 'ExpandedItemRentals'][now]! : 'GainedMoveListPurchasePower';
-        return say(msg(text, '', '', '', '', '', player), back);
+        return say(msg(text, '', '', '', '', '', player), back, !self);
       },
       back,
     );
@@ -514,7 +515,7 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
           return;
         case 'wait':
           if (b !== 'a' && b !== 'b') return;
-          se(SE.confirm);
+          if (!mode.silent) se(SE.confirm);
           message = null;
           return mode.then();
         case 'panel':
@@ -561,6 +562,7 @@ export function castleScreen(ctx: MenuContext, request: CastleRequest): Screen {
       return e === null ? undefined : answer(e === 0);
     }
     if (mode.k === 'wait' && id === 'next') {
+      if (!mode.silent) se(SE.confirm);
       message = null;
       return mode.then();
     }

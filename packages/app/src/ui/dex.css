@@ -67,6 +67,9 @@ button.dex-pic { pointer-events: auto; }
 .dex-cry-cursor { pointer-events: none; outline: calc(var(--unit) * 1) dashed var(--cursor); outline-offset: calc(var(--unit) * -1); }
 .dex-cry-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 
+/* A new catch's entry: its picture on the way to the battle's scene (dex-registered.ts). */
+.dex-lifted { position: absolute; image-rendering: pixelated; pointer-events: none; }
+
 /* --- Search ---------------------------------------------------------------------------------- */
 .dex-search { display: grid; grid-auto-rows: calc(var(--unit) * 22); }
 .dex-search-row { display: grid; grid-template-columns: calc(var(--unit) * 80) minmax(0, 1fr); align-items: center; padding: 0 calc(var(--unit) * 8); position: relative; }

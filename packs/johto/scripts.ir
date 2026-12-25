@@ -243,16 +243,6 @@ johto:Edge_ParkGateEast::
   release_all
   end
 
-johto:Edge_Route38Gate::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepEast)
-  wait_movement
-  release_all
-  end
-
 johto:Edge_Route42Gate::
   lock_all
   message text(johto:Text_RoadClosed)
@@ -788,6 +778,103 @@ johto:Neighbour_Mom/2::
   go_to label(johto:Neighbour_Mom/3)
 
 johto:Neighbour_Mom/3::
+  release_all
+  end
+
+johto:Moomoo_Twin::
+  check_flag flag(hgss:FLAG_UNK_0AA)
+  go_to_if "ne", label(johto:Moomoo_Twin/1)
+  check_flag flag(hgss:FLAG_UNK_100)
+  go_to_if "eq", label(johto:Moomoo_Twin/2)
+  check_item item(platinum:ITEM_SEAL_CASE), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:Moomoo_Twin/3)
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_TwinSealCase)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_UNK_100)
+  apply_movement 0, movement(hgss:scr_seq_R39R0201/mv_21c)
+  wait_movement
+  release_all
+  end
+
+johto:Moomoo_Twin/1::
+  go_to label(hgss:scr_seq_R39R0201_000)
+
+johto:Moomoo_Twin/2::
+  go_to label(hgss:scr_seq_R39R0201_000)
+
+johto:Moomoo_Twin/3::
+  go_to label(hgss:scr_seq_R39R0201_000)
+
+johto:Olivine_Angler::
+  check_flag flag(hgss:FLAG_GOT_GOOD_ROD)
+  go_to_if "eq", label(johto:Olivine_Angler/1)
+  check_item item(platinum:ITEM_GOOD_ROD), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:Olivine_Angler/2)
+  play_se 1500
+  lock_all
+  face_player
+  message text(johto:Text_AnglerGoodRod)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_GOT_GOOD_ROD)
+  release_all
+  end
+
+johto:Olivine_Angler/1::
+  go_to label(hgss:scr_seq_T26R0601_000)
+
+johto:Olivine_Angler/2::
+  go_to label(hgss:scr_seq_T26R0601_000)
+
+johto:Cianwood_FlyGift::
+  check_item item(platinum:ITEM_HM02), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:Cianwood_FlyGift/1)
+  lock_all
+  apply_movement 0, movement(hgss:scr_seq_T24/mv_c4)
+  apply_movement 255, movement(hgss:scr_seq_T24/mv_e4)
+  wait_movement
+  message text(johto:Text_ChucksWifeFly)
+  wait_button
+  close_message
+  set_flag flag(hgss:FLAG_GOT_HM02)
+  set_var_from_value var(hgss:VAR_UNK_4116), 2
+  apply_movement 0, movement(hgss:scr_seq_T24/mv_d8)
+  wait_movement
+  release_all
+  end
+
+johto:Cianwood_FlyGift/1::
+  go_to label(hgss:scr_seq_T24_006)
+
+hgss:scr_seq_R39/off_156::
+  go_to label(johto:Route39_Baoba)
+
+johto:Route39_Baoba::
+  wait_movement
+  message text(johto:Text_Baoba)
+  wait_button
+  close_message
+  compare_var_to_value var(hgss:var/16385), 171
+  go_to_if "eq", label(johto:Route39_Baoba/1)
+  go_to label(hgss:scr_seq_R39/off_1ac)
+
+johto:Route39_Baoba/1::
+  apply_movement 8, movement(hgss:scr_seq_R39/mv_234)
+  go_to label(hgss:scr_seq_R39/off_1cf)
+
+johto:Cianwood_Camera::
+  play_se 1500
+  lock_all
+  message text(johto:Text_CianwoodCamera)
+  wait_button
+  close_message
   release_all
   end
 

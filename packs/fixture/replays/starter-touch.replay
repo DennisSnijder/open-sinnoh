@@ -37,21 +37,27 @@
 606 assert message open
 730 press a
 732 release a
-# the starter panel: tap the third option (Dripling). choiceRects(3)[2] = x 8..248, y 128..172.
-740 assert message closed
-740 touch 128 150
-742 untouch
+# the starter scene: its line, then tap the third option (Dripling). choiceRects(3)[2] = x 8..248, y 128..172.
+advance text
++0 touch 128 150
++2 untouch
+# YES by touch: choiceRects(2)[0] = x 8..248, y 28..72
+until yesno
++0 touch 128 50
++2 untouch
 # "Is this the one you want?" + yes/no: Yes
-800 assert message open
-810 press a
-812 release a
-816 assert party 0 fixture:SPECIES_DRIPLING
-816 assert var fixture:VAR_PLAYER_STARTER 3
+advance text
++0 press a
++1 release a
++4 assert party 0 fixture:SPECIES_DRIPLING
++0 assert var fixture:VAR_PLAYER_STARTER 3
 # a touch outside the panel options while the message waits does nothing; A closes it
-880 touch 2 2
-882 untouch
-890 assert message open
-890 press a
-892 release a
-940 assert message closed
-940 assert var fixture:VAR_SCENE 1
+until message
++0 touch 2 2
++2 untouch
++8 assert message open
++0 press a
++1 release a
+until idle
++0 assert message closed
++0 assert var fixture:VAR_SCENE 1

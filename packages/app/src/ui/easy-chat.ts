@@ -178,7 +178,7 @@ export function easyChat(wide: DrawContext, v: EasyChatView): HTMLElement {
   const move = moves.next(root, v);
   root.append(...topPanel(d, v), ...modes(d, v, side, move));
   const said = v.message ?? { text: v.prompt, waiting: false };
-  root.append(atTiles(messageBox(d, said.text, said.waiting), ...MESSAGE));
+  root.append(atTiles(messageBox(d, said), ...MESSAGE));
   if (v.yesNo) root.append(atTiles(framed(d, 'yes-no', stop(d, 'yes', [d.text(v.yesNo.yes)], 'choice', v.yesNo.cursor === 0), stop(d, 'no', [d.text(v.yesNo.no)], 'choice', v.yesNo.cursor === 1)), ...YES_NO));
   root.setAttribute('aria-label', said.text);
   if (move) playMove(d, root, content, move, v);

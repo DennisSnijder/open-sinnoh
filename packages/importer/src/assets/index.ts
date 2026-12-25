@@ -27,6 +27,7 @@ import {
   modelToGltf,
   readFrameSequence,
   readFrameSwapTable,
+  readColorAnimations,
   readJointAnimations,
   readModels,
   readPatternAnimations,
@@ -216,9 +217,9 @@ export function importAssets(fs: NitroFs, opts: ImportAssetsOptions = {}): Impor
     const n = tex0.textures.length;
     const walkSet = (n === 16 || n === 32) && tex0.textures.every((t) => t.width === 32 && t.height === 32);
     const staticSet = !walkSet && isStaticSet(tex0);
-    // The surf sets are static-shaped but drawn per direction from their frame table (see `isStaticSet`).
-    const surfSet = staticSet && frameTables.get(i)?.frameSeq === SURF_FRAME_SEQ;
-    const table = walkSet || (staticSet && !surfSet) ? undefined : frameTables.get(i);
+    // The surf and save sets are static-shaped but drawn from their frame table (see `isStaticSet`).
+    const ownTable = staticSet && TABLE_FRAME_SEQS.has(frameTables.get(i)?.frameSeq ?? -1);
+    const table = walkSet || (staticSet && !ownTable) ? undefined : frameTables.get(i);
     const giratina = table?.billboardModel === 11;
     const berryTree = table !== undefined && BERRY_TREE_MODELS.has(table.billboardModel);
     if (!walkSet && !staticSet && !(table && (isFrameSet(tex0) || giratina || berryTree))) {
@@ -430,6 +431,11 @@ export interface BuildArchive {
    * pattern animations of one material the frames of one texture animation, list after list (`FeaturesView.propPoses`).
    */
   posed?: ReadonlySet<number>;
+  /**
+   * Models a map feature gives another model's animations (HeartGold's Cianwood Gym: the waterfall takes the drying one's):
+   * its joint animation is their `pose-0`, its material alphas `alpha` texture animations. Their own go on looping.
+   */
+  borrowed?: ReadonlyMap<number, number>;
   matShp: [number, number][][];
 }
 
@@ -466,6 +472,12 @@ export function importBuildAssets(o: {
     if (!model || rest.length) throw new Error(`build_model ${i}: expected one model`);
     const specials = o.platinumSpecials ? i : -1;
     const { texture: animations, patterns, joints, door, elevator } = buildAnimations(specials, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`, archive.doors.has(i) || !!archive.pcs?.has(i) || (o.platinumSpecials && PC_MODELS.has(i)), must(archive.animeList[i], `bm_anime_list ${archive.kind}${i}`), archive.listIdsAt, anime, model.materials, !!archive.posed?.has(i), warn);
+    const lender = archive.borrowed?.get(i);
+    if (lender !== undefined) {
+      const lent = borrowedAnimations(must(archive.animeList[lender], `bm_anime_list ${archive.kind}${lender}`), archive.listIdsAt, anime, `${ns}:TEXANIM_BUILD_${name.id.slice('MODEL_BUILD_'.length)}`);
+      joints.push(lent.joint);
+      animations.push(...lent.alphas);
+    }
     // Door pattern clips are texture animations, not glTF clips.
     const clips = door ? DOOR_USES.flatMap((use) => ('joint' in door[use] ? [{ clip: use, animation: door[use].joint }] : [])) : joints;
     const pairs = archive.matShp[i] ?? [];
@@ -569,10 +581,11 @@ export function drawnByMatShp(model: G3dModel, pairs: readonly [number, number][
 }
 
 /**
- * decomp BILLBOARD_FRAME_SEQ_SURF. The surf gfx draw animation[facing] at frame 0 every frame
- * (ov5_021EC3F0): one still frame per direction, idle or moving.
+ * The frame sequences whose sets look like static ones but are drawn from their frame table. decomp
+ * BILLBOARD_FRAME_SEQ_SURF: the surf gfx draw animation[facing] at frame 0 every frame (ov5_021EC3F0): one still frame
+ * per direction, idle or moving. BILLBOARD_FRAME_SEQ_SAVE: the player writing in the notebook (`pose-save`).
  */
-const SURF_FRAME_SEQ = FRAME_SEQ_NAMES.indexOf('surf');
+const TABLE_FRAME_SEQS = new Set([FRAME_SEQ_NAMES.indexOf('surf'), FRAME_SEQ_NAMES.indexOf('save')]);
 
 /** Ticks per frame of a static set's loop (the decomp's Starly sequence: 4 frames, 4 ticks each). */
 const STATIC_FRAME_TICKS = 4;
@@ -581,7 +594,7 @@ const STATIC_FRAME_TICKS = 4;
  * A static set (briefcase, Poké Ball, Starly, …): 1–4 square frames of one size and one palette,
  * named `<base>.<n>` (a single frame may have no suffix), converted by a minimal rule (contracts
  * `BillboardSprite`): see `staticAnimations`. The surf sets have the same shape but one frame per
- * direction: they take their frame table (`SURF_FRAME_SEQ`). Holding a Poké Ball still uses the rule.
+ * direction, the save sets one animation: they take their frame table (`TABLE_FRAME_SEQS`). Holding a Poké Ball still uses the rule.
  */
 export function isStaticSet(tex0: Tex0): boolean {
   const [first] = tex0.textures;
@@ -804,6 +817,32 @@ function buildAnimations(
   const [open, close] = doorClips;
   if (model === ELEVATOR_LIGHTS_MODEL && elevator.length !== ELEVATOR_USES.length) throw new Error(`build_model ${model}: the elevator lights have ${elevator.length} of 2 animations`);
   return { texture: out, patterns, joints, door: open && close ? { open, close } : null, elevator };
+}
+
+/** The parts of a lender's animation list its borrower does not have itself (`BuildArchive.borrowed`): one BCA0 and one BMA0. */
+function borrowedAnimations(list: Uint8Array, idsAt: number, anime: Uint8Array[], texanim: string): { joint: { clip: string; animation: JointAnimation }; alphas: TextureAnimation[] } {
+  const r = new Reader(list);
+  const files = [0, 1, 2, 3].flatMap((k) => {
+    const id = r.i32(idsAt + k * 4);
+    return id < 0 ? [] : [must(anime[id], `bm_anime ${id}`)];
+  });
+  const only = (magic: string) => {
+    const [file, ...more] = files.filter((f) => String.fromCharCode(...f.subarray(0, 4)) === magic);
+    if (!file || more.length) throw new Error(`${texanim}: a lent animation list needs one ${magic}`);
+    return file;
+  };
+  const [joint, ...joints] = readJointAnimations(only('BCA0'));
+  const [colours, ...others] = readColorAnimations(only('BMA0'));
+  if (!joint || joints.length || !colours || others.length) throw new Error(`${texanim}: a lent file needs one animation`);
+  return {
+    joint: { clip: 'pose-0', animation: joint },
+    alphas: colours.materials.map(({ material, alpha }) => ({
+      id: asId(`${texanim}_${material}_alpha`),
+      kind: 'alpha',
+      material,
+      alpha: typeof alpha === 'number' ? Array.from({ length: colours.frames }, () => alpha) : alpha,
+    })),
+  };
 }
 
 /** Frame-table entries keyed by mmodel set, for gfx with square billboard models; one table per set. */

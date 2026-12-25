@@ -32,6 +32,8 @@ until app mystery-gift
 +1 tap next
 until printed
 +1 tap next
+# The card just received; a press goes back to the title.
++1 tap card
 until app none
 # A wrong code.
 +1 open mystery-gift

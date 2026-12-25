@@ -2,7 +2,7 @@
  * Messages that print letter by letter (`AppMessage.page`). The screens draw the whole page at once, laid out as it will
  * stand; `Letters` then hides what is not printed yet and shows it letter by letter in place. So nothing re-wraps, a
  * finger's box is not replaced under it, and screen readers get the whole message once. While it prints the box has the
- * class `printing` and not `waiting` (no arrow yet).
+ * class `printing` and not `waiting`: no arrow yet, if it gets one (`arrow`: more text follows).
  */
 import type { AppMessage, AppView } from '@opensinnoh/contracts';
 
@@ -18,7 +18,7 @@ const printingOf = (v: { message?: unknown } | null | undefined): AppMessage | n
   return m?.page === undefined ? null : m;
 };
 /** A printing message as it stands once printed: a press goes on, or (`asks`) its answers come. */
-const whole = <T extends WithMessage>(v: T): T => ({ ...v, message: { text: v.message!.page!, waiting: true, ...(v.message!.asks ? { asks: true } : {}) } });
+const whole = <T extends WithMessage>(v: T): T => ({ ...v, message: { text: v.message!.page!, waiting: true, ...(v.message!.arrow ? { arrow: true } : {}), ...(v.message!.asks ? { asks: true } : {}) } });
 
 /** The view to draw, and the message that prints in it. */
 export function settle(view: AppView): { view: AppView; printing: AppMessage | null } {

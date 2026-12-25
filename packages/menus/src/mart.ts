@@ -153,7 +153,7 @@ export function martScreen(ctx: MenuContext, request: { mart: Id; countVar: Id |
     }
     mode = 'exit';
     talk();
-    return dialog.say(t.print(bp ? 'bpComeAgain' : 'martComeAgain'), close, { quiet: true });
+    return dialog.say(t.print(bp ? 'bpComeAgain' : 'martComeAgain'), close);
   };
   // Decomp Shop_ShowPurchaseMessage checks the bag before asking.
   const canFitBuy = (id: Id, count: number) => canGiveItem(ctx.state, ctx.registries, id, count);

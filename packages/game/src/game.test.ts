@@ -95,6 +95,7 @@ describe('createGame', () => {
       fieldReturn: () => {},
       appDone: () => {},
       notice: () => {},
+      clearMessage: () => {},
       ask: () => {},
     });
     const world: CreateWorld = (deps) => ({

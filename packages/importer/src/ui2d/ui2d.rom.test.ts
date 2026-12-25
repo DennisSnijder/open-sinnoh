@@ -354,6 +354,14 @@ describe.skipIf(!romPath)('2D art import (OPENSINNOH_NDS_ROM)', () => {
       expect(s.animations!.map((a) => a.frames.map((f) => f.cell)), path).toEqual(Array.from({ length: count }, (_, i) => [0, 1, 2, 1].map((f) => i * 3 + f)));
       expect(s.cells.every((c) => opaque(png(s.atlas), c.x, c.y, c.w, c.h) > 30), path).toBe(true);
     }
+    // The waiting dial: eight pictures in each frame's colours.
+    const dial = sheet('windows/wait_dial');
+    expect(dial.animations!.map((a) => a.frames.map((f) => f.cell))).toEqual(Array.from({ length: 20 }, (_, i) => Array.from({ length: 8 }, (_, f) => i * 8 + f)));
+    expect(dial.cells.every((c) => c.w === 16 && c.h === 16 && opaque(png(dial.atlas), c.x, c.y, c.w, c.h) > 30)).toBe(true);
+    // The arrow that stands for an item on CLOSE BAG and a mart's CANCEL.
+    const back = sheet('items/return').cells[0]!;
+    expect(back).toMatchObject({ w: 32, h: 32, ox: 16, oy: 16 });
+    expect(opaque(png(sheet('items/return').atlas), back.x, back.y, 32, 32)).toBeGreaterThan(60);
     const dot = sheet('town_map/history_dot');
     const c = dot.cells[0]!;
     expect(opaque(png(dot.atlas), c.x, c.y, c.w, c.h)).toBeGreaterThan(4);

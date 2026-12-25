@@ -18,7 +18,8 @@ describe('VM on the fixture scripts', () => {
     expect(d.field.calls.slice(0, 3)).toEqual(['lockAll', 'applyMovement 0 fixture:MV_GUIDE_APPROACH', 'applyMovement 255 fixture:MV_PLAYER_FACE_EAST']);
     d.readMessage('Take one of these companions.\nWhich one will you pick?');
 
-    // Starter choice on the panel: move the cursor with the d-pad and confirm with A.
+    // The briefcase scene (starter-scene.test.ts): its line, then a ball by d-pad and A, and YES.
+    d.readMessage('Three companions wait in these lanterns.');
     d.until(() => d.vm.view().panel.kind === 'choice');
     const panel = d.vm.view().panel;
     expect(panel.kind === 'choice' && panel.options.map((o) => o.label)).toEqual(['Mosslet', 'Emberkit', 'Dripling']);
@@ -26,26 +27,31 @@ describe('VM on the fixture scripts', () => {
     expect(d.vm.view().panel).toMatchObject({ cursor: 1 });
     d.press('a');
     expect(d.vm.view().panel.kind).toBe('idle');
+    d.until(() => d.vm.view().yesNo !== null);
+    d.press('a');
 
     // "Is this the one?" → No: back to the choice.
-    d.until(() => d.vm.view().yesNo !== null);
-    expect(d.vm.view().message?.text).toBe('Is this the one you want?');
+    d.until(() => d.vm.view().message?.text === 'Is this the one you want?' && d.vm.view().yesNo !== null);
+    expect(d.vm.view().starterScene).toBeUndefined();
     d.press('down');
     expect(d.vm.view().yesNo).toEqual({ yes: 'YES', no: 'NO', cursor: 1 });
     d.press('a');
+    d.readMessage('Three companions wait in these lanterns.');
     d.until(() => d.vm.view().panel.kind === 'choice');
 
-    // This time pick by touch: a tap on the third option (touch must be new this tick).
+    // This time pick by touch: a tap on the third option (touch must be new this tick), then YES.
     const r = choiceRects(3)[2]!;
     expect(hitChoice(3, { x: r.x + 1, y: r.y + 1 })).toBe(2);
     d.tick({ touch: { x: r.x + 1, y: r.y + 1 } });
     expect(d.vm.view().panel.kind).toBe('idle');
     d.until(() => d.vm.view().yesNo !== null);
+    d.press('a');
+    d.until(() => d.vm.view().message?.text === 'Is this the one you want?' && d.vm.view().yesNo !== null);
     d.press('a'); // yes
 
     d.readMessage('Take good care of it, Ari!');
     d.until(() => !d.vm.running());
-    expect(d.state.party.map((m) => [m.species, m.level, m.otName, m.met.zone])).toEqual([['fixture:SPECIES_DRIPLING', 5, 'Ari', 'fixture:TOWN']]);
+    expect(d.state.party.map((m) => [m.species, m.level, m.otName, m.met])).toEqual([['fixture:SPECIES_DRIPLING', 5, 'Ari', { zone: 'fixture:TOWN', level: 5, date: '2009-03-22' }]]);
     expect(d.state.pokedex.caught).toEqual(['fixture:SPECIES_DRIPLING']);
     expect(d.state.vars).toEqual({ 'fixture:VAR_PLAYER_STARTER': 3, 'fixture:VAR_SCENE': 1 });
     expect(d.field.calls).toContain('applyMovement 0 fixture:MV_GUIDE_LEAVE');
@@ -90,6 +96,20 @@ describe('VM on the fixture scripts', () => {
     d.tick();
     expect(d.vm.view().message?.text).toBe('I');
     d.readMessage('It is very calm.');
+  });
+
+  it("the clear's save message shows with the turning dial, a picture every eight ticks, until it is taken away", () => {
+    const d = driver();
+    const text = 'fixture:CommonStrings_Text_SavingDontTurnOffThePower' as Id;
+    d.vm.clearMessage(text, [], 0);
+    expect(d.vm.view().savingIcon).toBe(0);
+    d.vm.clearMessage(text, [], 8 * 7);
+    expect(d.vm.view().savingIcon).toBe(7);
+    d.vm.clearMessage(text, [], 8 * 8);
+    expect(d.vm.view().savingIcon).toBe(0);
+    d.vm.clearMessage(null, [], null);
+    expect(d.vm.view().savingIcon).toBeUndefined();
+    expect(d.vm.view().message).toBeNull();
   });
 
   it('the waiting arrow bobs while the text waits to go on, and only then', () => {
@@ -247,16 +267,7 @@ test:Menu::
     expect(w.vm.takeStartMenuRequest()).toBe(true);
   });
 
-  it('the starter choice is titled with the scene bank prompt; messages print at the text speed option', () => {
-    const d = run(`
-test:Choose::
-  start_choose_starter_scene
-  end
-`);
-    d.vm.start({ label: 'test:Choose', zone: 'fixture:TOWN', source: 'test' });
-    d.tick();
-    expect(d.vm.view().panel).toMatchObject({ kind: 'choice', title: 'Pick one! Which companion will it be?' });
-
+  it('messages print at the text speed option', () => {
     const fast = driver();
     fast.textSpeed = 1;
     fast.vm.start({ label: 'fixture:Room_OnFrame_Intro', zone: 'fixture:ROOM', source: 'frame' });
