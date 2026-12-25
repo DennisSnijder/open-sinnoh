@@ -36,6 +36,8 @@ const MOON = new THREE.Vector2(0.42, -0.42);
 const FAINT = 0.1;
 /** The farthest a foot's shadow may lie south or north of the foot (world units). */
 const SPREAD = 3;
+/** Over the ground, clear of the kerbs and paving that maps lay on it (world units). */
+const LIFT = 1.2;
 /** A ground step the shadow does not climb (world units). */
 const STEP = 10;
 /** No DS translucent polygon of the field uses this ID: shadows that cross darken the ground once (composite.ts). */
@@ -165,7 +167,7 @@ export function lay(corners: THREE.BufferAttribute, c: Caster, away: THREE.Vecto
   const corner = (i: number, x: number, z: number) => {
     const [px, pz] = [c.feet.x - away.x * c.footing.empty + x, c.feet.z - away.y * c.footing.empty + z];
     const y = ground(px, pz, c.at.y);
-    corners.setXYZ(i, px, (Math.abs(y - c.at.y) < STEP ? y : c.at.y) + 0.4, pz);
+    corners.setXYZ(i, px, (Math.abs(y - c.at.y) < STEP ? y : c.at.y) + LIFT, pz);
   };
   const [ax, az] = [away.x * c.size, away.y * c.size];
   corner(0, -wx, -wz);

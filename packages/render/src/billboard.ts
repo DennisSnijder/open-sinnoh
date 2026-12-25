@@ -228,7 +228,7 @@ export function faceCameraNodes(root: THREE.Object3D): void {
 }
 
 /** The feet stand this many rows deep in the ground taken for theirs, so that no light shows between them and their shadow. */
-const OVERLAP = 1.5;
+const OVERLAP = 1;
 
 /** What a sprite's frame stands on: the empty rows under its feet, and how far they reach from its middle (pixels). */
 export interface Footing {
