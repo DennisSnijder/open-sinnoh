@@ -2456,8 +2456,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const standing = (i: number) => alive.has(i) && !this.fallen.has(this.own.sims[i]!);
     const fought = [...this.participants[defeated.id]!].filter(standing);
     const holders = party.map((_, i) => i).filter((i) => standing(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
-    if (!fought.length) return;
-    // Decomp SEQ_GET_EXP_START: the wild victory music once the foe has fainted (exp follows a faint); with two
+    if (!fought.length && !holders.length) return;
+    // Decomp SEQ_GET_EXP_START: the wild victory music once the foe has fainted and someone gains from it; with two
     // wild Pokémon, once both have.
     if (!this.trainer && this.foes().every((f) => this.activeSim(this.teams[f.id]!).hp === 0)) this.victory();
     const { gained, shared } = expShares(foeData.baseExp, foe.level, fought.length, holders.length);
