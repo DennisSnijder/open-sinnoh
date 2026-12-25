@@ -7,7 +7,7 @@ import { placeOf } from './place.ts';
 import { feetOnGround, footings } from '../billboard.ts';
 import { fallAt, fallByLamps, lay, shows } from './cast-shadows.ts';
 import { lampsOf } from './lamp-light.ts';
-import { noiseTexture } from './noise.ts';
+import { GLINT_SHEET, noiseTexture } from './noise.ts';
 import { goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
 
 describe('enhanced visuals config', () => {
@@ -271,5 +271,31 @@ describe('light by the hour', () => {
 
   it('draws the same patches on every run', () => {
     expect(noiseTexture().image.data).toEqual(noiseTexture().image.data);
+  });
+
+  it("the glints' sheets on water have no edges along the map's own lines", () => {
+    // Route 213 at sunset: the sheets stopped at upright edges and left a bare rectangle around the player.
+    const image = noiseTexture().image as unknown as { data: Uint8Array; width: number };
+    const texel = (x: number, y: number, c: number) => image.data[(((y % 256) + 256) % 256) * image.width * 4 + (((x % 256) + 256) % 256) * 4 + c]! / 255;
+    const sheet = (x: number, z: number) => {
+      const [cos, sin] = GLINT_SHEET.turn;
+      const [u, v] = [((x * cos + z * sin) / GLINT_SHEET.across) * 256 - 0.5, ((z * cos - x * sin) / GLINT_SHEET.across) * 256 - 0.5];
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      const smooth = (c: number) => THREE.MathUtils.lerp(THREE.MathUtils.lerp(texel(i, j, c), texel(i + 1, j, c), u - i), THREE.MathUtils.lerp(texel(i, j + 1, c), texel(i + 1, j + 1, c), u - i), v - j);
+      return THREE.MathUtils.smoothstep(THREE.MathUtils.lerp(smooth(0), smooth(1), GLINT_SHEET.fine), ...GLINT_SHEET.edge);
+    };
+    let [covered, edges, along] = [0, 0, 0];
+    const size = 1000, step = 5;
+    for (let z = 0; z < size; z += step)
+      for (let x = 0; x < size; x += step) {
+        covered += sheet(x, z);
+        const [dx, dz] = [Math.abs(sheet(x + 4, z) - sheet(x - 4, z)), Math.abs(sheet(x, z + 4) - sheet(x, z - 4))];
+        if (Math.hypot(dx, dz) < 0.2) continue;
+        edges++;
+        if (Math.min(dx, dz) < 0.18 * Math.max(dx, dz)) along++;
+      }
+    // Glints on some two fifths of the water, and edges that run every way: near a quarter of all directions lie this close to a line.
+    expect(covered / (size / step) ** 2).toBeCloseTo(0.4, 1);
+    expect(along / edges).toBeLessThan(0.23);
   });
 });

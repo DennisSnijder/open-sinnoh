@@ -717,6 +717,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   `slopeDepthLift`) and from the ground the player sank into, not from its sunk feet: both cut the ground at the feet to
   black. A cliff that hides the player (a few tiles: Routes 206, 208 and 211, north of Mt. Coronet) is hollow too, and
   still shows it.
+- **The glints' sheets are turned noise:** value noise is a square grid, so sheets cut from it ended in straight edges
+  along the screen. The lookup is turned and two sizes of the noise are mixed (`GLINT_SHEET`), from the same one texel.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the
   AO samples, a coarser light pass without the water's mirror, and depth of field as one 8-tap disc pass instead of two
   13-tap passes. A fixed tier; the automatic quality step goes on from it.
