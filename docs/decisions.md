@@ -624,10 +624,33 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   ANGLED CAMERA, device settings off by default; the setup asks the style once (DS first and default) and skips the
   question once a style is stored. The DS look pays nothing (one null check per frame); the effects are a
   lazy chunk, and replays and tests keep the DS look. Lighting stays the DS's: the angled camera keeps the DS view
-  space for the area light. The angled camera only replaces the DS camera outdoors (towns, cities, routes); caves show
+  space for the area light. The angled camera only replaces the DS camera under the sky; caves show
   the void past their rooms. Under it the fog reads linear view depth, shifted so the camera target sits at the DS
   camera's distance, and maps it back through the DS camera's planes to the density table; the rear plane takes the
   fog colour. Fog turns the sun off and lifts the bloom threshold over the fog's pale colour.
+- **What the enhanced look draws depends on the kind of place** (`enhanced/place.ts`), read from the records, not from a
+  list: an area light with an hour schedule is under the sky, whatever the map type says (forests and lakes are typed
+  `cave`; Spear Pillar is typed outdoors and has no hours); woods are such places whose weather lays the leaf layer over
+  the field, or a cave type with the forest's battle background (Ilex Forest).
+- **One pass lights the picture** (`enhanced/scene-light.ts`): contact shade, lamplight, clouds, leaves and water are
+  worked out at about half a DS pixel and put on at full size from the texel of the same surface (nearest in depth), so
+  no light smears over a sprite's edge. Light multiplies the DS's own colour, moves in steps of a whole map texel, and
+  ends in a soft shoulder under the text boxes' white.
+- **Lamps light by a map from above** (`lamp-light.ts`): every lamp and window is walked once against the heights of the
+  built chunks, so walls stop it; the map is drawn again only when the chunks or the place change. A frame pays one
+  look-up, however many lamps there are. What counts as lit glass, and its colours, is one table (`PANE`,
+  light-sources.ts); panes are found by the DS's own light mask.
+- **Woods trade the DS's leaf layer for light on the ground**, and their white fog for green by day and blue by night: the
+  layer is a flat picture made for the DS camera, and the angled camera sees far enough for the white to look pale.
+- **Water is known by its material name** (`water.ts`), which the field's second target carries. The mirror is the picture
+  itself, traced in the depth buffer, so it shows only what is on screen; the DS's mirrored sprites make way for it. Rain
+  puddles are wet patches on level ground under the sky's colour, with drops' rings.
+- **Characters' shadows are their own sprite laid on the ground** (`cast-shadows.ts`), one quad each, away from the sun,
+  the moon or the lamps around them; in rain, fog, woods, caves and rooms the DS's round shadow stays.
+- **SUBTLE is the DS's picture in better light:** lamplight at 0.6, shaped shadows, glints and rain puddles. It has no
+  mirror, clouds, leaf light, contact shade, sun shafts or blur: those change what a place looks like.
+- **Reduced motion slows what the look moves to about an eighth** (clouds, leaves, water, particles); reduced flashing
+  slows the glints alone. The look runs on the wall clock and its own fixed noise, never on the game's random numbers.
 - **Characters stand over stairs under the angled camera too.** It looks down less steeply than a stair rises, so the
   steps of a stair down to the north (a terrain slope, or a stair model on flat terrain like Pastoria City's east
   gate) lay in front of a character on it and hid its legs or all of it. The billboard's depth anchor moves along
@@ -658,8 +681,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   was the other way, but chunks merge their meshes by material, and translucent canopies would need sorting under the
   DS's translucency rules. The hole is edge-marked like any polygon edge. The DS camera never sets it.
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the
-  AO samples, and depth of field as one 8-tap disc pass instead of two 13-tap passes. A fixed tier, not an
-  auto-scale: the same device draws the same frame.
+  AO samples, a coarser light pass without the water's mirror, and depth of field as one 8-tap disc pass instead of two
+  13-tap passes. A fixed tier; the automatic quality step goes on from it.
 - The 2D layers (weather, darkness, tints, fades) draw on the screen over the post chain's output, never into its
   buffers.
 - **Reduce flashing** caps white overlays at 25 % and eases them; black fades are untouched. It follows
@@ -1722,12 +1745,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   the field is a still picture under the dim; before, it was drawn every frame, the enhanced post chain included. The
   enhanced particles stop behind the window.
 - **The automatic quality step** (`auto-quality.ts`, `lantern-nds:auto-quality`) watches the field. Two
-  windows of 120 frames with a median over 26 ms (under about 38 fps) ease the visuals: colour and particles stay, the
-  passes that fill the screen go. The step is a trial: if the median does not fall by 15 % it is taken back, silently and
-  unstored (a browser capped at 30 fps in low power mode, a busy main thread), and the session stops watching. If it
+  windows of 120 frames with a median over 26 ms (under about 38 fps) ease the visuals by a stage, the costliest passes
+  first, the colour and the particles never. It is a trial: if the median does not fall by 15 % the next stage follows,
+  and if none is left the trial's stages are taken back, silently and unstored (a browser capped at 30 fps in low power mode, a busy main thread), and the session stops watching. If it
   helps it is stored and a toast says so. It lives in its own key, so the stored style stays the player's and Options
   keeps showing it, with a line that says it is eased; picking a style by hand stores `off`: the full look, not watched
-  again. One step only: nothing yet shows a second one is needed. The DS look's step is the field at half the resolution
+  again. The DS look's one stage is the field at half the resolution
   (whole buffer px per DS px; RENDER SCALE on FULL refuses it) and starts at 36 ms, so a browser capped at 30 fps is left alone.
 - **Measured, `pnpm perf --lab`** (M1 Max at about 100 Hz, medians of three runs, Jubilife with its people and a wild
   battle on Route 201; base → after). Calls per display frame, DS look: standing 105 → 64 GL, the start menu 105 → 26, a

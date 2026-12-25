@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fastOpening } from './intro.ts';
 
-type Stats = { enhanced: { camera: string; dof: boolean; bloom: boolean } | null; frames: number };
+type Stats = { enhanced: { camera: string; dof: boolean; bloom: boolean; ao: boolean; water: string; lowPower: boolean } | null; frames: number };
 const board = (page: Page) => page.locator('[data-screen="options"]');
 const setting = (page: Page, id: string) => board(page).locator(`[data-setting="${id}"]`);
 const drawn = (page: Page) => page.evaluate(() => (globalThis as unknown as { openSinnohRenderStats: Stats }).openSinnohRenderStats.enhanced);
@@ -78,4 +78,30 @@ test('the visual style is the DS look by default, applies live, persists, and re
   await frames(page, 20);
   expect(await drawn(page)).toBeNull();
   expect(errors).toEqual([]);
+});
+
+test('the automatic quality step’s stored stages draw less of the style, which stays chosen', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  test.skip(info.project.name !== 'desktop', 'the phone has the same stages');
+  await toField(page);
+  const stage = async (quality: string) => {
+    await page.evaluate((q) => {
+      localStorage.setItem('lantern-nds:visual-style', 'cinematic');
+      localStorage.setItem('lantern-nds:auto-quality', q);
+    }, quality);
+    await toField(page);
+  };
+  await stage('eased-1');
+  await expect.poll(() => drawn(page)).toMatchObject({ dof: false, water: 'glints', ao: true, bloom: true, lowPower: false });
+  await stage('eased-2');
+  await expect.poll(() => drawn(page)).toMatchObject({ dof: false, ao: false, bloom: true, lowPower: true });
+  // An old store's answer: every stage.
+  await stage('eased');
+  await expect.poll(() => drawn(page)).toMatchObject({ dof: false, ao: false, bloom: false, water: 'off', lowPower: true });
+  // Picking a style by hand brings the whole look back for good.
+  await openDevice(page);
+  await setting(page, 'visualStyle').getByRole('button', { name: 'SUBTLE' }).click();
+  await setting(page, 'visualStyle').getByRole('button', { name: 'CINEMATIC' }).click();
+  await expect.poll(() => drawn(page)).toMatchObject({ dof: true, ao: true, water: 'mirror' });
+  expect(await page.evaluate(() => localStorage.getItem('lantern-nds:auto-quality'))).toBe('off');
 });

@@ -164,6 +164,32 @@ const SCENES: Record<string, { at: Place; play?: () => Promise<void> }> = {
       }
     },
   },
+  'the enhanced light in woods, over water and in the rain, taken back while the Field stays': {
+    at: { zone: 'ROUTE_212_SOUTH', x: 482, z: 846 },
+    async play() {
+      const memory = () => page.evaluate(() => window.gpu.memory());
+      await draw(4);
+      const before = await memory();
+      for (let i = 0; i < 2; i++) {
+        await enhanced('cinematic,follow');
+        await expect.poll(async () => (await draw(2), page.evaluate(() => !!(globalThis as unknown as { openSinnohRenderStats: { enhanced: unknown } }).openSinnohRenderStats.enhanced))).toBe(true);
+        await draw(8);
+        await enhanced(null);
+        await draw(8);
+      }
+      const after = await memory();
+      // The angled camera built chunks farther out, which stay for a while; the passes' own targets and maps go.
+      expect(after.textures, 'textures with the look off again').toBeLessThanOrEqual(before.textures + 8);
+    },
+  },
+  'light through leaves': {
+    at: { zone: 'ETERNA_FOREST', x: 28, z: 80 },
+    async play() {
+      await enhanced('cinematic,follow');
+      await expect.poll(async () => (await draw(2), page.evaluate(() => !!(globalThis as unknown as { openSinnohRenderStats: { enhanced: unknown } }).openSinnohRenderStats.enhanced))).toBe(true);
+      await draw(8);
+    },
+  },
   'a ship': {
     at: { zone: 'CANALAVE_CITY', x: 44, z: 750 },
     async play() {

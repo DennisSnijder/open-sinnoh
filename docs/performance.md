@@ -66,8 +66,9 @@ eased, frame work and frame interval, dropped ticks and import seconds. It carri
 
 ## Automatic quality
 
-A device that holds the enhanced field under about 38 fps, or the DS look under about 28, eases it by one step, on its own and once (`docs/decisions.md`
-has the rules). `lantern-nds:auto-quality` keeps the answer: `eased`, or `off` once the player has picked a style by hand.
+A device that holds the enhanced field under about 38 fps, or the DS look under about 28, eases it on its own (`docs/decisions.md`
+has the rules). CINEMATIC has three stages (`easeSteps`, enhanced/config.ts): the water's mirror and the blur go first, then the shading, the sun and the clouds, then every pass but the colour. SUBTLE has two (one on a phone), the DS look one. A stage that does not help leads to the next; when the last does not help either, all of the trial's are taken back.
+`lantern-nds:auto-quality` keeps the answer: `eased-1`, `eased-2`, `eased` (all stages), or `off` once the player has picked a style by hand.
 The browser specs and `pnpm perf` store `off`: software GL would set it off, and a measured look must stay the same look.
 
 ## What the desktop approximation misses
