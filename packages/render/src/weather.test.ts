@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import { WEATHER_LOAD_TICKS } from '@opensinnoh/contracts';
-import { followOffset, WeatherFades, fogFadeDensities } from './weather.ts';
+import { darkRadius, followOffset, WeatherFades, fogFadeDensities } from './weather.ts';
 
 const densities = Array.from({ length: 32 }, (_, i) => i * 4);
 const drawn = { sprites: { image: 'test:weather/sprites.png' as Id, cells: [], frames: [] }, spawner: { load: [4, 0] as [number, number], steady: [4, 0] as [number, number], prewarm: [20, 10, 1] as [number, number, number] } };
@@ -89,4 +89,14 @@ it("moves a layer that follows the camera by whole pixels, three quarters of the
   expect(followOffset(follow, { x: 16.5, y: 16 }, 8)).toEqual([15, 12]);
   expect(followOffset(follow, { x: -16.5, y: -2 }, 16)).toEqual([-19, -2]);
   expect(followOffset(follow, { x: 0, y: 0 }, 24)).toEqual([0, 0]);
+});
+
+it("opens Flash's circle to the DS's 256 pixels, and past the corners of a larger view", () => {
+  const half = { radius: 32, opening: { cur: 0.5, prev: 0 } };
+  expect(darkRadius({ radius: 32 }, 1, 256, 192)).toBe(32);
+  expect(darkRadius(half, 0, 256, 192)).toBe(32);
+  expect(darkRadius(half, 1, 256, 192)).toBe(144);
+  expect(darkRadius({ radius: 32, opening: { cur: 1, prev: 1 } }, 1, 256, 192)).toBe(256);
+  // A wide view: past the bottom corners, which lie farthest from the circle's centre (12 pixels above the middle).
+  expect(darkRadius({ radius: 32, opening: { cur: 1, prev: 1 } }, 1, 640, 360)).toBeCloseTo(Math.hypot(320, 192));
 });

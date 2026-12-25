@@ -31,5 +31,5 @@ export * from './pointing-hand.ts';
 export * from './anim-script.ts';
 export * from './easy-chat.ts';
 
-export const CONTRACTS_VERSION = '0.86.0';
+export const CONTRACTS_VERSION = '0.87.0';
 

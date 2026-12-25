@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { disposeTree } from './assets.ts';
-import { WEATHER_FOG_STEPS, WEATHER_LOAD_TICKS, weatherFadeTicks, type AssetRef, type Weather } from '@opensinnoh/contracts';
+import { WEATHER_FOG_STEPS, WEATHER_LOAD_TICKS, weatherFadeTicks, type AssetRef, type FieldView, type Weather } from '@opensinnoh/contracts';
 import { FlashLimiter } from './flash.ts';
 import { WEATHER_POOL, WeatherSim } from './weather-particles.ts';
 
@@ -329,9 +329,9 @@ export class WeatherOverlay {
    * its thunder) at a simulation tick; `loads` is the view's map-load count (a new map shows its weather at full, a
    * change on the same map fades); `camera` moves the particles with the field (null: they stay). The dark circle's
    * centre is in overlay DS px (the DS window circle sits at (128, 84) of its screen, i.e. 12 px above the player at
-   * the screen centre).
+   * the screen centre); Flash opens it between two ticks too (`alpha`).
    */
-  update(weather: Weather, darkness: { radius: number } | null, lightning: number, tick: number, loads: number, camera: WeatherCamera | null = null): void {
+  update(weather: Weather, darkness: FieldView['darkness'], lightning: number, tick: number, loads: number, camera: WeatherCamera | null = null, alpha = 1): void {
     const { width, height } = this.size;
     const instant = loads !== this.loads;
     this.loads = loads;
@@ -365,7 +365,7 @@ export class WeatherOverlay {
       this.lastCamera = { x: camera.x, z: camera.z };
     }
     this.darkUniforms.uCenter.value.set(width / 2, height / 2 - 12);
-    this.darkUniforms.uRadius.value = darkness?.radius ?? 0;
+    this.darkUniforms.uRadius.value = darkness ? darkRadius(darkness, alpha, width, height) : 0;
     this.dark.visible = !!darkness;
     let layer: { shown: ShownWeather; texture: THREE.Texture } | null = null;
     for (const s of this.fades.shown) {
@@ -570,6 +570,16 @@ export class WeatherOverlay {
   active(): boolean {
     return this.layer.visible || this.dark.visible || this.flash.visible || [...this.drawings.values()].some((d) => d.quads?.visible);
   }
+}
+
+/** Flash's circle at its widest (ov5_021DB04C); past the corners of a view larger than the DS screen. */
+const FLASH_RADIUS = 256;
+
+/** The dark circle's radius in a view of this size (DS px), its centre 12 px above the middle. */
+export function darkRadius({ radius, opening }: NonNullable<FieldView['darkness']>, alpha: number, width: number, height: number): number {
+  if (!opening) return radius;
+  const open = opening.prev + (opening.cur - opening.prev) * alpha;
+  return radius + (Math.max(FLASH_RADIUS, Math.hypot(width / 2, height / 2 + 12)) - radius) * open;
 }
 
 function particleCount(d: WeatherDrawing | undefined): number {

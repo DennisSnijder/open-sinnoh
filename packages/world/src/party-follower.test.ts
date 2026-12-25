@@ -54,6 +54,31 @@ describe('party follower', () => {
     expect(g.state.partyFollower).toEqual({ x: 14, z: 14, facing: 'up', waiting: true });
   });
 
+  it('leaves the screen while a scene hides the player, and comes back under them; a door keeps it', () => {
+    const g = setup(withLead(), { regs: regsWith(set()) });
+    g.hold(['up'], 16);
+    g.tick();
+    g.world.setObjectVisible(255, false);
+    g.tick();
+    expect(petView(g)).toBeUndefined();
+    g.world.setObjectVisible(255, true);
+    g.tick();
+    expect(petView(g)?.visible).toBe(false);
+    g.hold(['up'], 8);
+    expect(petView(g)?.visible).toBe(true);
+
+    const town = setup(withLead(newState('TOWN', 10, 16, 'up')), { regs: regsWith(set()) });
+    town.hold(['up'], 16);
+    let hidden = false;
+    while (town.state.player.zone === f('TOWN')) {
+      town.tick(['up']);
+      if (town.state.player.zone !== f('TOWN') || town.world.view().actors[0]!.visible) continue;
+      hidden = true;
+      expect(petView(town)?.visible).toBe(true);
+    }
+    expect(hidden).toBe(true);
+  });
+
   it('never blocks the player: walking back into it swaps places', () => {
     const g = setup(withLead(), { regs: regsWith(set()) });
     g.hold(['up'], 16);

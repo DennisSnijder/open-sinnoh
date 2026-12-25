@@ -38,6 +38,8 @@ it('a view is still between ticks only while nothing it draws moves', () => {
     { features: { models: [{ key: 'a', position: moved, rotation: at, prev: at }] } },
     { distortion: {} },
     { viewCamera: {} },
+    { cameraFov: { prev: -1, cur: 0 } },
+    { darkness: { radius: 32, opening: { prev: 0, cur: 1 } } },
   ])
     expect(stillBetweenTicks({ ...view, ...change } as unknown as FieldView), JSON.stringify(change)).toBe(false);
 });

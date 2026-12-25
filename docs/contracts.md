@@ -36,6 +36,8 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.87.0: the field's camera at doors, and Flash. `FieldView.cameraFov?` (degrees added to the camera's `fovY` while it closes in
+  at a door or an entrance and pulls back behind it); `FieldView.darkness.opening?` (Flash's circle, 0 to 1 of the way over the view).
 - 0.86.0: `AudioHost.rideBgm(ride, zone)`: the theme of surfing or the Bicycle, Johto's own in Johto.
 - 0.85.0 (importer heartgold-13, hgss-14): Johto's Lake of Rage and Rocket hideout. `FieldHost`: `whirlpool`/`whirlpoolDone`,
   `floorTrap`/`floorTrapDone`, `alarm`/`alarmDone`, `stopProp`, `flyOff`/`flyOffDone`; `FeaturesView.stoppedProps?` and a scroll

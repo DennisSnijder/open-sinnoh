@@ -495,6 +495,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   on-resume scripts run when the result lands, as encounter.c does.
 - **Doors, stairs and escalators** follow the decomp step for step (door open, walk in, hide, close, fade).
   Script warps keep the plain arrival.
+- **The camera at doors and cave mouths** narrows its view as ov5_021D431C does (12 steps of 65536 to a turn a tick for 9
+  ticks going in, 16 a tick back from 96 coming out; Johto's steps are the same). It magnifies the finished picture
+  (`FieldView.cameraFov`), whatever the zoom or camera option, and the scene loads for the full view, so nothing appears
+  as it pulls back. "Reduce motion" leaves it out, and shows a cave lit by Flash at once.
+- **Flash's circle** opens over the DS's 30 ticks, to past the corners of a view larger than the DS's.
 - **The Distortion World** is one shared space addressed as the DS addresses it (matrix tile + room offset,
   height + altitude × 16). Walls and ceilings are surfaces with their own step tables; elevators, jump
   points, camera rows and the boulder puzzle follow the overlay's state machines. Room records are
@@ -515,7 +520,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24
   species with walking sets, or every species with the HGSS add-on; no generated art. It is drawn only:
   it never blocks, is never seen and starts no script, so every replay plays the same with or without
-  it. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
+  it. It hides with the player when a scene hides them (the Canalave boat, a contest's stage). Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
   holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing
   offset.
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
