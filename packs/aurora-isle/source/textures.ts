@@ -183,6 +183,12 @@ const bands = Image.draw(128, 128, (x, y) => {
   const a = smooth(0.42, 0.75, n);
   return a > 0.01 ? [...mix([96, 240, 190], [170, 130, 240], smooth(0.35, 0.65, noise(x, y, 128, 2, 153))), a * 92] : null;
 });
+/** Snow going round and round: slanted strands of it, thin at the top. */
+const whirl = Image.draw(64, 64, (x, y) => {
+  const n = noise(x + y, y / 3, 64, 9, 164) * 0.65 + noise(x + y, y, 64, 20, 165) * 0.35;
+  const a = smooth(0.3, 0.72, n) * (0.35 + 0.65 * smooth(0, 0.5, y / 63));
+  return [...mix([196, 214, 250], [255, 255, 255], smooth(0.5, 0.7, n)), 40 + a * 200];
+});
 const streaks = Image.draw(64, 128, (x, y) => {
   const n = noise(x, y / 4, 64, 10, 161) * 0.7 + noise(x, y, 64, 20, 162) * 0.3;
   const a = smooth(0.5, 0.85, n);
@@ -366,7 +372,7 @@ const sparkles = Image.draw(64, 8, (x, y) => {
 
 /** Every other picture is a file of its own, by name. */
 export const PICTURES = {
-  snow, cliff, shingle, path, beach, drift, ice, lip, steps, sea, glint, surf, shade, pool, bands, streaks, flame, grass, crystal,
+  snow, cliff, shingle, path, beach, drift, ice, lip, steps, sea, glint, surf, shade, pool, bands, streaks, whirl, flame, grass, crystal,
   'aurora-front': auroraFront, 'aurora-back': auroraBack, 'sky-night': nightSky, 'sky-day': daySky, 'sky-cloud': cloudSky,
   'window-lit': pane(true), 'window-dark': pane(false), 'lamp-glass': lampGlass, 'aurora-glass': auroraGlass,
   'cave-roof': caveRoof, 'cave-wall': caveWall, 'cave-floor': caveFloor, frost, shaft, floorboards, 'wall-inside': wallInside,

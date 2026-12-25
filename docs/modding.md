@@ -10,6 +10,10 @@ small original test game in `packs/fixture`, playable with no ROM). The worked e
 Valley (`packs/fogbound-valley`), a quest through five foggy areas north of Route 210 that ends in a battle with a
 Dragonite.
 
+For a place built from nothing, see Aurora Isle (`packs/aurora-isle`): its land, models, pictures, light and weather are
+its own, made by the code in its `source/` folder from two text maps you can edit (`pnpm tsx packs/aurora-isle/source/build.ts`,
+then `opensinnoh build`), and `replays/quest.replay` plays the whole trip.
+
 Contents: [Quick start](#quick-start) · [The mod folder](#the-mod-folder) · [Ids and namespaces](#ids-and-namespaces) ·
 [Records](#records) · [Patches](#patches) · [Scripts in TypeScript](#scripts-in-typescript) ·
 [Changing the game's scripts](#changing-the-games-scripts) · [Engine-owned ops](#engine-owned-ops) ·

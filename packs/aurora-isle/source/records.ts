@@ -27,6 +27,7 @@ export const scrolls: Record<string, { frames: number; s: number[] | number; t: 
   'aurora-front': { frames: 1200, s: steps(1200, (t) => wave(t) * 0.35), t: steps(1200, (t) => wave(t * 2) * 0.02 - 0.02) },
   'aurora-back': { frames: 1500, s: steps(1500, (t) => wave(-t) * 0.4), t: 0 },
   // The fire's four pictures lie side by side: four ticks each.
+  whirl: { frames: 40, s: steps(40, (t) => -t), t: 0 },
   flame: { frames: 20, s: steps(20, (t) => Math.floor(t * 4) / 4), t: 0 },
 };
 
@@ -402,7 +403,7 @@ export function records({ props, sprites, chunks, matrices, sliding }: Built): R
     textureAnimations: Object.entries(scrolls).map(([material, a]) => ({ id: own(`slide/${material}`), kind: 'scroll', material, frames: a.frames, translateS: a.s, translateT: a.t })),
     sprites: [
       ...sprites.map((name) => ({ id: thing(name.toUpperCase().replace('-', '_')), model: own(`models/${name}`) })),
-      { id: own('SPRITE_FROSLASS'), species: rom('SPECIES_FROSLASS'), fallback: rom('OBJ_EVENT_GFX_SNOWPOINT_NPC_F') },
+      { id: own('SPRITE_FROSLASS'), species: rom('SPECIES_FROSLASS'), fallback: thing('WHIRL') },
     ],
     encounters: ENCOUNTERS,
     staticEncounters: [{ id: own('FROSLASS'), species: rom('SPECIES_FROSLASS'), level: 38, moves: ['ICE_SHARD', 'OMINOUS_WIND', 'CONFUSE_RAY', 'ICY_WIND'].map((m) => rom(`MOVE_${m}`)), legendary: true, music: rom('SEQ_BA_SECRET2') }],

@@ -31,6 +31,7 @@ export const MATERIALS: Record<string, Material> = {
   'window-lit': { texture: 'window-lit.png', polygonId: 13 },
   'window-dark': { texture: 'window-dark.png', lit: true, polygonId: 13 },
   flame: { texture: 'flame.png', bothSides: true, fog: false, polygonId: 13 },
+  whirl: { texture: 'whirl.png', blend: true, bothSides: true, fog: false, polygonId: 13 },
   pool: { texture: 'pool.png', blend: true, polygonId: 14 },
   bands: { texture: 'bands.png', blend: true, polygonId: 15, fog: false },
   streaks: { texture: 'streaks.png', blend: true, polygonId: 16, fog: false },
@@ -125,6 +126,20 @@ export function lanternLight(): Mesh {
   m.box('lamp-glass', [-3, 21.5, -3], [3, 27.5, 3], {}, { u0: 0, v0: 0, u1: 1, v1: 1, width: 16, height: 16 });
   m.face('flame', [[-6, 34, 6.2], [-6, 19, 8.4], [6, 19, 8.4], [6, 34, 6.2]], [[0, 0], [0, 1], [0.25, 1], [0.25, 0]], [0, 0, 1]);
   m.add(decal('pool', 92, 80, 1.6));
+  return m;
+}
+
+/** Someone in a whirl of snow: how Froslass is seen without the HeartGold sprites (records.ts, SPRITE_FROSLASS). */
+export function whirl(): Mesh {
+  const m = new Mesh();
+  const cloth = { u0: 0, v0: 0, u1: 2, v1: 1, width: 128, height: 64 };
+  const shape = [[1, 9], [8, 6], [18, 8.5], [27, 6.5], [34, 2]] as const;
+  for (const [size, turn] of [[1, 0], [0.62, 0.5]] as const) {
+    for (let i = 1; i < shape.length; i++) {
+      const [[y0, r0], [y1, r1]] = [shape[i - 1]!, shape[i]!];
+      m.post('whirl', [0, 0], [y0, r0 * size], [y1, r1 * size], 10, { ...cloth, v0: 1 - (i - 1) / 4, v1: 1 - i / 4 }, undefined, turn);
+    }
+  }
   return m;
 }
 

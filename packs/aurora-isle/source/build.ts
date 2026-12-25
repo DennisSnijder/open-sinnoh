@@ -59,7 +59,7 @@ const PROPS: Record<string, Mesh | Mesh[]> = {
   bands: bands(),
 };
 /** The things scripts put there and take away: model sprites of objects. */
-const SPRITES: Record<string, Mesh> = { 'lantern-light': model.lanternLight(), 'tower-light': model.towerLight(), 'ice-wall': model.iceWall(), nameplate: model.nameplate() };
+const SPRITES: Record<string, Mesh> = { 'lantern-light': model.lanternLight(), 'tower-light': model.towerLight(), 'ice-wall': model.iceWall(), nameplate: model.nameplate(), whirl: model.whirl() };
 
 const { chunks, matrices } = places();
 const used = new Set<string>();

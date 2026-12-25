@@ -1312,7 +1312,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 
 ## Mods
 
-- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`: JSON Patches, new
+- **Original mods only** ship in the app build (`packs/platinum-demo`, `packs/fogbound-valley`, `packs/aurora-isle`: JSON Patches, new
   records and their own original assets, no ROM content). Dev-served mods replace bundled ones with the same id.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
@@ -1478,6 +1478,17 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   chunks meet. Areas connect by coord events whose scripts `warp` (facing and arrival tile under the script's control;
   a lost-woods exit decides where it leads). The quest var keeps its 0.3.0 milestones and the search between them lives
   in new flags and a var, so a save of 0.3.0, even one standing in the glade, carries over to 0.4.0.
+- **Aurora Isle shows what a mod can make from nothing.** Its land, models, pictures, lights and weathers are drawn by
+  its own code (`packs/aurora-isle/source`) from text maps of letters; the ROM is only named by id (people, Pokémon,
+  music, items). A script cannot change a map's weather, light or sky, so the island is three zones on the same tiles
+  (in snowfall, the night of the lamp, lit), and the lit one takes its sky from a matrix variant that the scripts set
+  before each way in. Halvard is on every one of them but the night summit, so a save made there can always leave.
+- **The journal takes a mod's trainers and places.** It wrote a beaten trainer by the game's number, which a mod's
+  trainer lacks, so the win threw once the journal was owned; now only a leader's event needs the number. A mod's map
+  label is past the ROM's names, so its zone's name is printed. Taking the mod off takes its trainers and caves out of
+  the pages, rather than refusing until ten days have passed.
+- **Lit land needs no vertex colours.** A lit mesh of a mod's own without `COLOR_0` was drawn at full brightness; the
+  light is worked out first now and the material takes it. The ROM's lit meshes all have the attribute, so none changes.
 - **A mod's trainer spots the player with its own flag and its own approach script.** Trainer sight reads the ROM's
   defeated flag at 0x550 + the trainer's number, which a mod's trainer does not have, and the ROM's shared approach
   script reads trainers by number. So a mod's `trainers` record declares `defeatedFlag` (a flag of the mod) and
