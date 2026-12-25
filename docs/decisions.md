@@ -590,8 +590,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   depth is that of a plane 1 unit under the character's ground, not the quad's own: the quad reaches past a shallow
   puddle bed (Pastoria City, Route 212: 16 units deep), which would hide all but the feet where the DS shows the
   whole reflection. The opaque ground in front still hides them outside the water of the reflective tiles.
-- **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, which keeps its DS
-  height (2 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
+- **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, the mounds and the exit mats' arrow, which keep their DS
+  heights (2 to 3 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
   until its lowest opaque row meets the ground, so it looks grounded from our wider camera too.
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).
