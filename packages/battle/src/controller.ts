@@ -2649,7 +2649,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.say(this.text.get('PlayerGotMoneyForWinning', [player, String(prize)]));
     }
     if (this.outcome === 'won') yield* this.spoils();
-    else if (this.outcome === 'lost') {
+    else if (this.outcome === 'lost' || this.outcome === 'draw') {
+      // Decomp BattleSystem_HandleResult: a draw is a loss in all but the result the scripts read.
       yield* this.say(this.text.get('PlayerIsOutOfUsablePokemon', [player]));
       const penalty = moneyPenalty(this.own.party.map((m) => m.level), this.deps.badges, this.money);
       this.money -= penalty;
@@ -2694,7 +2695,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * the foes, slides the trainer in for its win line (3t + 1), no money and no blackout; a forfeit has said its line.
    */
   private *frontierEnd(): Tick {
-    if (this.forfeited || (this.outcome !== 'won' && this.outcome !== 'lost')) return;
+    if (this.forfeited || (this.outcome !== 'won' && this.outcome !== 'lost' && this.outcome !== 'draw')) return;
     const beaten = this.twoTrainers ? [this.trainers[1]!, this.trainers[3]!] : [this.trainer!];
     const won = this.outcome === 'won';
     if (won) yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()));
