@@ -8,8 +8,13 @@ import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
 import { SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP } from './lighting.ts';
+import type { Caster } from './enhanced/cast-shadows.ts';
 import { sharedLightClone } from './lit.ts';
 import { need } from './records.ts';
+
+/** The round shadow's place from the character's. */
+const SHADOW_X = -0.5;
+const SHADOW_Z = 1;
 
 /**
  * The DS anchors a character quad's bottom edge at the object position plus 6 units south (decomp
@@ -620,8 +625,8 @@ export class Actors {
       a.shadow.userData.kind = want;
     }
     a.shadow.visible = v.visible && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
-    if (want === 'model') a.shadow.position.set(p.x - 0.5, p.y, p.z + 1);
-    else a.shadow.position.set(p.x - 0.5, p.y + 0.25, p.z + 1);
+    if (want === 'model') a.shadow.position.set(p.x + SHADOW_X, p.y, p.z + SHADOW_Z);
+    else a.shadow.position.set(p.x + SHADOW_X, p.y + 0.25, p.z + SHADOW_Z);
     // The ellipse is sized for the day look; the model takes the look's scale itself.
     const look = this.shadowLook;
     if (want === 'model') a.shadow.scale.set(look.x, 1, look.z);
@@ -724,9 +729,18 @@ export class Actors {
     });
   }
 
-  /** The billboards' shadows, for the enhanced visuals' long ones. */
-  shadows(): THREE.Object3D[] {
-    return [...this.byKey.values()].flatMap((a) => (a.kind === 'billboard' ? [a.shadow] : []));
+  /** For this frame, where the enhanced visuals' water mirrors the characters itself. */
+  hideReflections(): void {
+    for (const a of this.byKey.values()) if (a.kind === 'billboard') a.reflection.visible = false;
+  }
+
+  /** The characters that cast a shadow, for the enhanced visuals' shaped ones (enhanced/cast-shadows.ts). */
+  casters(): Caster[] {
+    return [...this.byKey].flatMap(([key, a]) => {
+      if (a.kind !== 'billboard') return [];
+      const { x, y, z } = a.shadow.position;
+      return [{ key, texture: a.texture, at: new THREE.Vector3(x - SHADOW_X, y, z - SHADOW_Z), size: a.record.frameSize, visible: a.shadow.visible, round: a.shadow }];
+    });
   }
 
   dispose(): void {

@@ -679,6 +679,11 @@ export class Chunks {
     return this.glows.list;
   }
 
+  /** The built chunks. */
+  ground(): THREE.Object3D[] {
+    return [...this.byCell.values()].flatMap((c) => (c.group ? [c.group] : []));
+  }
+
   /** The healing machine's balls placed so far, and its flash. */
   updateHealMachine(machine: FieldView['healMachine']): void {
     const balls = machine?.balls ?? 0;

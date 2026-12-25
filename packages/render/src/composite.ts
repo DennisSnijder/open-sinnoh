@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { disposeTree } from './assets.ts';
 import { CUTAWAY, CUTAWAY_GLSL, CUTAWAY_PIXEL, CUTAWAY_RIM_GLSL } from './cutaway.ts';
-import { BED_GLSL, BED_SHIFT } from './pond-beds.ts';
+import { BED_GLSL, BED_SHIFT, WATER, type Water } from './water.ts';
 import type { Weather } from '@opensinnoh/contracts';
 
 /**
@@ -90,6 +90,9 @@ export function edgePixel(edge: readonly number[], below: readonly number[] | nu
 /** A DS RGB555 component (0..31) as the screen shows it, 0..1 (the 5→8-bit expansion textures use: c<<3 | c>>2). */
 export const rgb5 = (c: number) => ((c << 3) | (c >> 2)) / 255;
 
+/** One kind of water in the second target's green. */
+export const WATER_STEP = 1 / 8;
+
 /** Per-material outputs the composite reads: polygon ID (0–63) and the fog flag. */
 export interface FieldOutput {
   polygonId: number;
@@ -103,8 +106,8 @@ export interface FieldOutput {
   actor?: boolean;
   /** Map and prop parts: the angled camera's cutaway can leave the pixels out (cutaway.ts). */
   cutaway?: boolean;
-  /** A pond's painted bed: the angled camera moves it (pond-beds.ts). */
-  bed?: boolean;
+  /** Water, for the enhanced visuals (green, in `WATER_STEP`s); a pond's bed also moves under the angled camera (water.ts). */
+  water?: Water;
 }
 
 /** Every character's outputs: polygon ID 0, the fog flag on unless a map feature keeps them clear of its fog. */
@@ -135,7 +138,7 @@ const TEXEL_ALPHA = {
 };
 
 /**
- * Makes a scene material also write its polygon ID (red) and fog flag (alpha) to the second render target.
+ * Makes a scene material also write its polygon ID (red), water (green) and fog flag (alpha) to the second render target.
  * Translucent materials write alpha 0 there, so with blending the pixel keeps the ID and fog flag of
  * the opaque polygon under it (the DS keeps them for translucent pixels too).
  */
@@ -145,13 +148,13 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
   const before = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    shader.uniforms.uFieldId = { value: out.actor ? ACTOR_FIELD_ID : new THREE.Vector4(out.polygonId / 63, 0, 0, material.transparent || !out.fog ? 0 : 1) };
+    shader.uniforms.uFieldId = { value: out.actor ? ACTOR_FIELD_ID : new THREE.Vector4(out.polygonId / 63, material.transparent ? 0 : (out.water ?? 0) * WATER_STEP, 0, material.transparent || !out.fog ? 0 : 1) };
     if (out.texels) {
       if (!shader.fragmentShader.includes('#include <alphatest_fragment>')) throw new Error(`render: material ${material.name} has no alpha test to draw texel alpha in`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>${TEXEL_ALPHA[out.texels]}`);
     }
     if (out.cutaway) Object.assign(shader.uniforms, { uCutaway: CUTAWAY, uCutawayPixel: CUTAWAY_PIXEL });
-    if (out.bed) {
+    if (out.water === WATER.bed) {
       shader.uniforms.uBedShift = BED_SHIFT;
       shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uBedShift;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
     }
@@ -160,7 +163,7 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
       .replace(/}\s*$/, `\tpc_fragField = uFieldId;\n${out.cutaway ? CUTAWAY_RIM_GLSL : ''}}\n`);
   };
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}${out.bed ? '|bed' : ''}`;
+  material.customProgramCacheKey = () => `${key()}|field${out.texels ? `|${out.texels}` : ''}${out.cutaway ? '|cutaway' : ''}${out.water === WATER.bed ? '|bed' : ''}`;
   return material;
 }
 

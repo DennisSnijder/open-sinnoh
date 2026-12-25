@@ -3,7 +3,7 @@ import type { AssetRef, StubLog, TextureAnimation } from '@opensinnoh/contracts'
 import type { Id } from '@opensinnoh/core';
 import { pixelTexture, splitRef, type AssetCache } from './assets.ts';
 import { fieldOutputs, translucentId } from './composite.ts';
-import { isPondBed } from './pond-beds.ts';
+import { WATER, waterOf } from './water.ts';
 
 /**
  * DS material state carried in glTF `materials[].extras.lantern` (contracts records.ts, Model). Every field
@@ -223,7 +223,7 @@ export class Materials {
     const anim = modelAnimations.find(matches) ?? this.textureAnimations.find(matches);
     const fade = modelAnimations.find((a) => a.kind === 'alpha' && a.material === src.name) as Fading['anim'] | undefined;
     const color = (src as THREE.MeshStandardMaterial).color?.getHexString() ?? 'ffffff';
-    const key = [glMap?.uuid ?? `${set}/${own ?? ''}/${ex.texture}__${ex.palette}`, color, ex.alpha ?? 31, ex.cull ?? 'back', ex.lit ?? false, vertexColors, ex.fog ?? false, ex.polygonId ?? 0, anim?.id ?? '', fade?.id ?? ''].join('|');
+    const key = [glMap?.uuid ?? `${set}/${own ?? ''}/${ex.texture}__${ex.palette}`, color, ex.alpha ?? 31, ex.cull ?? 'back', ex.lit ?? false, vertexColors, ex.fog ?? false, ex.polygonId ?? 0, anim?.id ?? '', fade?.id ?? '', waterOf(src.name)].join('|');
     let p = this.cache.get(key);
     if (!p) {
       p = this.build(src, ex, glMap, set, vertexColors, anim, fade, own);
@@ -269,7 +269,8 @@ export class Materials {
     };
     const polygonId = ex.polygonId ?? 0;
     const fog = ex.fog ?? false;
-    const marks = isPondBed(Materials.textureName(src)) ? { bed: true } : {};
+    const water = waterOf(src.name);
+    const marks = water === WATER.none ? {} : { water };
     // Lit materials are lit per vertex when the chunk is built (lighting.ts), so every material is unlit here.
     const opaque = (texelsOnly: boolean) =>
       fieldOutputs(new THREE.MeshBasicMaterial({ ...base, transparent: false, depthWrite: true, alphaTest: 0.5 }), { polygonId, fog, cutaway: true, ...marks, ...(texelsOnly ? { texels: 'opaque' as const } : {}) });

@@ -42,6 +42,27 @@ export function sunDirection(hour: number): { x: number; y: number; z: number } 
   return { x: Math.cos(a) * flat, y: Math.sin(elevation), z: Math.max(0.15, Math.sin(a)) * flat };
 }
 
+type Rgb = [number, number, number];
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+/** What water shows of the sky, and the sun's or the moon's glint on it. `rain` dulls both. */
+export function skyAt(hour: number, rain: number): { sky: Rgb; glint: Rgb } {
+  const [night, golden] = [nightAt(hour), goldenAt(hour)];
+  const sky = mix(mix([0.68, 0.84, 1], [1, 0.8, 0.64], golden), [0.2, 0.26, 0.5], night);
+  const glint = mix(mix([0.62, 0.7, 0.74], [0.75, 0.56, 0.32], golden), [0.34, 0.42, 0.62], night);
+  return { sky: mix(sky, night > 0.5 ? [0.24, 0.28, 0.42] : [0.62, 0.68, 0.76], rain), glint: mix(glint, [0, 0, 0], rain) };
+}
+
+/** Under leaves: the ground's shade, the light in the gaps, the light standing in the air, and the far woods' haze. */
+export function woodsAt(hour: number): { shade: Rgb; sun: Rgb; beam: Rgb; haze: Rgb } {
+  const [night, golden] = [nightAt(hour), goldenAt(hour)];
+  const noon = { shade: [0.64, 0.73, 0.76] as Rgb, sun: [1.18, 1.15, 1] as Rgb, beam: [0.38, 0.36, 0.23] as Rgb, haze: [0.2, 0.36, 0.25] as Rgb };
+  const low = { shade: [0.66, 0.66, 0.68] as Rgb, sun: [1.24, 1.06, 0.82] as Rgb, beam: [0.42, 0.29, 0.13] as Rgb, haze: [0.34, 0.3, 0.2] as Rgb };
+  const moon = { shade: [0.66, 0.74, 0.92] as Rgb, sun: [0.98, 1.08, 1.22] as Rgb, beam: [0.11, 0.16, 0.28] as Rgb, haze: [0.07, 0.11, 0.2] as Rgb };
+  const at = (k: keyof typeof noon) => mix(mix(noon[k], low[k], golden), moon[k], night);
+  return { shade: at('shade'), sun: at('sun'), beam: at('beam'), haze: at('haze') };
+}
+
 /** Bloom by the hour: subtle by day, strong at night (lamps and windows). */
 export function bloomAt(hour: number, lamps: boolean): { strength: number; threshold: number; radius: number } {
   const n = nightAt(hour);

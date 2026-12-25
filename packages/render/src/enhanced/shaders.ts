@@ -23,47 +23,6 @@ float linearDepth(vec2 uv) {
 const depthUniforms = () => ({ tDepth: { value: null as THREE.Texture | null }, uNear: { value: 1 }, uFar: { value: 1000 }, uPersp: { value: true } });
 
 /**
- * Ambient occlusion by unsharp-masking the depth (Luft et al. 2006): a pixel whose neighbours lie on average nearer
- * the camera is in a crease (a wall's foot, under eaves, between props) and darkens. Pairs of opposite taps cancel
- * on a flat slope, so open ground stays clear. 8 pairs within ~12 world units; 4 with `LOW` (phones). The input's alpha is
- * how much of the pixel the fog leaves (composite.ts `clearAlpha`): a corner the fog hides is not outlined through it.
- */
-export const AO_SHADER = {
-  name: 'EnhancedAO',
-  uniforms: { tDiffuse: { value: null }, ...depthUniforms(), uTexel: { value: new THREE.Vector2() }, uProjScale: { value: 1 }, uStrength: { value: 0.5 } },
-  vertexShader: VERTEX,
-  fragmentShader: /* glsl */ `
-uniform sampler2D tDiffuse;
-uniform vec2 uTexel;
-uniform float uProjScale;
-uniform float uStrength;
-varying vec2 vUv;
-${LINEAR}
-void main() {
-  vec4 c = texture2D(tDiffuse, vUv);
-  if (texture2D(tDepth, vUv).r >= 1.0) { gl_FragColor = c; return; }
-  float z = linearDepth(vUv);
-  float r = clamp(12.0 * uProjScale / (uPersp ? z : 1.0), 2.0, 48.0);
-#ifdef LOW
-  const int PAIRS = 4;
-#else
-  const int PAIRS = 8;
-#endif
-  float occ = 0.0;
-  for (int i = 0; i < PAIRS; i++) {
-    float a = float(i) * 2.39996;
-    float s = sqrt((float(i) + 0.5) / float(PAIRS));
-    vec2 o = vec2(cos(a), sin(a)) * r * s * uTexel;
-    float za = linearDepth(vUv + o);
-    float zb = linearDepth(vUv - o);
-    float dz = z - 0.5 * (za + zb);
-    occ += clamp(dz / 6.0, 0.0, 1.0) * (1.0 - smoothstep(6.0, 16.0, abs(z - min(za, zb))));
-  }
-  gl_FragColor = vec4(c.rgb * (1.0 - uStrength * clamp(c.a, 0.0, 1.0) * occ / float(PAIRS)), c.a);
-}`,
-};
-
-/**
  * Golden-hour light: soft shafts fanning from the sun's side, a glare on that side and lens flare ghosts along the axis
  * through the frame's middle. The sun is kept at the frame's edge (pipeline.ts). The shafts are a function of the angle
  * and distance from the sun alone: a radial scatter of the frame's bright pixels (GPU Gems 3) dragged every lit window,

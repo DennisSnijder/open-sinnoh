@@ -552,8 +552,21 @@ export class WeatherOverlay {
   }
 
   /** The 2D layers over the field: the BG layer in front of it, the particles, the flash and the dark circle. */
-  draw(renderer: THREE.WebGLRenderer): void {
+  /** `shade` false leaves the leaves' shade out (a layer that follows the field): the enhanced visuals light the woods. */
+  draw(renderer: THREE.WebGLRenderer, shade = true): void {
+    const visible = this.layer.visible;
+    if (!shade && this.fades.shown.some((s) => s.weather.layer?.follow)) this.layer.visible = false;
     renderer.render(this.scene, this.camera);
+    this.layer.visible = visible;
+  }
+
+  /** What the shown weathers mean for the ground: a clear sky over it, and how hard it rains (0..1). */
+  overGround(): { fair: boolean; rain: number } {
+    const shown = this.fades.shown;
+    return {
+      fair: shown.every(({ weather: w }) => !w.particles && !w.darkness && (!w.layer || !!w.layer.under) && (!w.fog || !!w.layer?.under)),
+      rain: Math.max(0, ...shown.map((s) => (/^(rain|heavy-rain|thunder)$/.test(s.weather.particles?.kind ?? '') ? WeatherFades.level(s) : 0))),
+    };
   }
 
   /** Whether a BG layer is behind the 3D field (the field's rear plane is then clear: `drawUnder` shows through). */

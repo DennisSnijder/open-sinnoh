@@ -128,9 +128,8 @@ interface Layer {
 export class Particles {
   private readonly scene = new THREE.Scene();
   private readonly layers = new Map<string, Layer>();
-  private readonly start = performance.now();
 
-  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, target: THREE.Vector3, kinds: readonly ParticleKind[], depth: THREE.Texture, width: number, height: number, projScale: number, persp: boolean): void {
+  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, target: THREE.Vector3, kinds: readonly ParticleKind[], depth: THREE.Texture, width: number, height: number, projScale: number, persp: boolean, time: number): void {
     const wanted = new Set(kinds.map((k) => `${k.name}:${k.count}`));
     for (const [key, layer] of this.layers)
       if (!wanted.has(key)) {
@@ -140,7 +139,6 @@ export class Particles {
         this.layers.delete(key);
       }
     if (!kinds.length) return;
-    const time = (performance.now() - this.start) / 1000;
     for (const kind of kinds) {
       const key = `${kind.name}:${kind.count}`;
       let layer = this.layers.get(key);

@@ -1,0 +1,455 @@
+import * as THREE from 'three';
+import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+import { SPAN } from './lamp-light.ts';
+import { noiseTexture } from './noise.ts';
+import { WATER_STEP } from '../composite.ts';
+import { BED_DEPTH } from '../water.ts';
+
+/**
+ * Light that knows where each pixel stands in the world (from the field's depth): contact shade, lamplight, cloud
+ * shadows, light through leaves, water and wet ground. Two steps:
+ *
+ * 1. `Light`, at one texel for every `uK` × `uK` pixels: how much light falls on the place (a factor of the picture's own
+ *    colour, so the pixel art stays), the haze of light in the air over it (alpha; below 0 a rain puddle) and, with `MIRROR`, what water shows.
+ * 2. `Apply`, at full size: each pixel takes the texel of its own surface (the nearest in depth of the four around it, so
+ *    a wall's light does not smear over the ground behind it), with glints and rain rings on the art's own pixels.
+ *
+ * Both work on whole world units, the size of a map texel, so light moves over the ground in the art's steps.
+ */
+
+const COMMON = /* glsl */ `
+precision highp float;
+uniform highp sampler2D tDepth;
+uniform sampler2D tField;
+uniform sampler2D tNoise;
+uniform mat4 uInverse;
+uniform vec3 uEye;
+uniform vec3 uForward;
+uniform bool uPersp;
+uniform float uNear;
+uniform float uFar;
+uniform int uK;
+uniform float uTime;
+uniform float uWet;
+uniform vec3 uSky;
+
+float linearDepth(float d) { return uPersp ? uNear * uFar / (uFar - d * (uFar - uNear)) : uNear + d * (uFar - uNear); }
+vec3 worldAt(vec2 pixel, float d) {
+  vec4 p = uInverse * vec4(pixel / vec2(textureSize(tDepth, 0)) * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+  return p.xyz / p.w;
+}
+/** 0 no water, 1 sea, 2 river, 3 still water, 4 a see-through pond's bed (water.ts). */
+int waterAt(ivec2 pixel) { return int(texelFetch(tField, pixel, 0).g / ${WATER_STEP.toFixed(3)} + 0.5); }
+`;
+
+const VERTEX = /* glsl */ `
+void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+/** Rays through leaves: steps in the air; the mirror's steps. */
+const LIGHT_FRAGMENT = /* glsl */ `
+${COMMON}
+layout(location = 0) out vec4 outLight;
+uniform sampler2D tDiffuse;
+#ifdef MIRROR
+layout(location = 1) out vec4 outMirror;
+uniform mat4 uViewProjection;
+#endif
+uniform float uAO;
+uniform float uProjScale;
+uniform float uClouds;
+uniform float uCanopy;
+uniform vec3 uCanopyShade;
+uniform vec3 uCanopySun;
+uniform vec3 uTarget;
+uniform float uLamps;
+uniform sampler2D tLamps;
+uniform vec3 uLampMiddle;
+
+/** Contact shade by unsharp-masking the depth (Luft et al. 2006): pairs of opposite places cancel on a flat slope. */
+float occlusion(ivec2 pixel, float z) {
+  float r = clamp(12.0 * uProjScale / (uPersp ? z : 1.0), 2.0, 48.0);
+  ivec2 last = textureSize(tDepth, 0) - 1;
+  float occ = 0.0;
+  for (int i = 0; i < PAIRS; i++) {
+    float a = float(i) * 2.39996;
+    ivec2 o = ivec2(round(vec2(cos(a), sin(a)) * r * sqrt((float(i) + 0.5) / float(PAIRS))));
+    float za = linearDepth(texelFetch(tDepth, clamp(pixel + o, ivec2(0), last), 0).r);
+    float zb = linearDepth(texelFetch(tDepth, clamp(pixel - o, ivec2(0), last), 0).r);
+    occ += clamp((z - 0.5 * (za + zb)) / 6.0, 0.0, 1.0) * (1.0 - smoothstep(6.0, 16.0, abs(z - min(za, zb))));
+  }
+  return occ / float(PAIRS);
+}
+
+/** The light the leaves let through to a place: gaps that sway slowly. The sun stands to the north-west. */
+float gaps(vec3 q) {
+  vec2 c = q.xz + vec2(0.55, -0.35) * q.y + vec2(sin(uTime * 0.31), cos(uTime * 0.23)) * 5.0;
+  vec4 n = texture(tNoise, c / 480.0);
+  return smoothstep(0.585, 0.665, n.r * 0.68 + n.g * 0.32);
+}
+
+/** Puddles on level ground in the rain, 0 dry to 1, stepped on the art's pixels; fewer in the grass. */
+float poolAt(vec2 art, vec3 color) {
+  vec4 n = texture(tNoise, art / 420.0);
+  float least = color.g > color.r * 1.18 ? 0.6 : 0.545;
+  return uWet * smoothstep(least, least + 0.03, n.r * 0.66 + n.g * 0.34);
+}
+
+#ifdef MIRROR
+/** What the mirrored view ray from p meets on the picture (alpha: how sure), in steps that grow. */
+vec4 mirrored(vec3 p, vec3 n, vec3 v) {
+  vec3 r = reflect(v, n);
+  vec2 size = vec2(textureSize(tDepth, 0));
+  float last = 0.0;
+  float s = 2.5;
+  for (int i = 0; i < 26; i++) {
+    vec4 c = uViewProjection * vec4(p + r * s, 1.0);
+    vec2 uv = c.xy / c.w * 0.5 + 0.5;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+    float d = texelFetch(tDepth, ivec2(uv * size), 0).r;
+    if (d < 1.0) {
+      vec3 w = worldAt(uv * size, d);
+      float behind = dot(p + r * s - w, v);
+      // Solid where the ray passes behind it, but not far behind: a thin thing hides little.
+      if (behind > 0.0 && behind < 22.0 + s * 0.25 && w.y > p.y + 1.0) {
+        float a = last, b = s;
+        for (int k = 0; k < 4; k++) {
+          float m = 0.5 * (a + b);
+          vec4 e = uViewProjection * vec4(p + r * m, 1.0);
+          vec2 at = e.xy / e.w * 0.5 + 0.5;
+          if (dot(p + r * m - worldAt(at * size, texelFetch(tDepth, ivec2(at * size), 0).r), v) > 0.0) { b = m; uv = at; } else a = m;
+        }
+        return vec4(texelFetch(tDiffuse, ivec2(uv * size), 0).rgb, 1.0 - smoothstep(60.0, 180.0, s));
+      }
+    }
+    last = s;
+    s = s * 1.1 + 1.6;
+  }
+  return vec4(uSky, 0.0);
+}
+#endif
+
+void main() {
+  ivec2 last = textureSize(tDepth, 0) - 1;
+  ivec2 pixel = min(ivec2(gl_FragCoord.xy) * uK + uK / 2, last);
+  float d = texelFetch(tDepth, pixel, 0).r;
+  outLight = vec4(1.0, 1.0, 1.0, 0.0);
+#ifdef MIRROR
+  outMirror = vec4(0.0);
+#endif
+  if (d >= 1.0) return;
+  vec2 centre = vec2(pixel) + 0.5;
+  vec3 p = worldAt(centre, d);
+  vec3 v = uPersp ? normalize(p - uEye) : uForward;
+  // The surface's normal, from the neighbours that lie on it: the nearer in depth of each two.
+  vec3 px = worldAt(centre + vec2(1.0, 0.0), texelFetch(tDepth, min(pixel + ivec2(1, 0), last), 0).r) - p;
+  vec3 mx = p - worldAt(centre - vec2(1.0, 0.0), texelFetch(tDepth, max(pixel - ivec2(1, 0), ivec2(0)), 0).r);
+  vec3 py = worldAt(centre + vec2(0.0, 1.0), texelFetch(tDepth, min(pixel + ivec2(0, 1), last), 0).r) - p;
+  vec3 my = p - worldAt(centre - vec2(0.0, 1.0), texelFetch(tDepth, max(pixel - ivec2(0, 1), ivec2(0)), 0).r);
+  vec3 n = normalize(cross(dot(px, px) < dot(mx, mx) ? px : mx, dot(py, py) < dot(my, my) ? py : my));
+  vec2 art = floor(p.xz + 0.01) + 0.5;
+
+  vec3 light = vec3(1.0);
+  float air = 0.0;
+  if (uAO > 0.0) light *= 1.0 - uAO * occlusion(pixel, linearDepth(d));
+
+  if (uClouds > 0.0) {
+    vec2 w = art / 3400.0 + vec2(uTime * 0.0028, uTime * 0.0011);
+    vec4 c = texture(tNoise, w);
+    float shade = smoothstep(0.5, 0.64, c.r * 0.62 + texture(tNoise, w * 2.3 + 0.37).r * 0.28 + c.b * 0.1);
+    light *= mix(vec3(1.0), vec3(0.74, 0.79, 0.89), shade * uClouds);
+  }
+
+  if (uCanopy > 0.0) {
+    // The gaps' patches lie around the player: far off they would read as clouds, and only the shade is left.
+    float near = 1.0 - smoothstep(170.0, 420.0, distance(p.xz, uTarget.xz));
+    light *= mix(vec3(1.0), mix(uCanopyShade, uCanopySun, gaps(vec3(art.x, p.y, art.y)) * near), uCanopy);
+    // The same gaps through the air between the eye and the ground: shafts that stand on their patches.
+    float grain = texelFetch(tNoise, ivec2(gl_FragCoord.xy) & 255, 0).a;
+    for (int i = 0; i < SHAFT; i++) {
+      vec3 q = p - v * (float(i) + 0.25 + 0.5 * grain) * (150.0 / float(SHAFT));
+      air += gaps(q) * smoothstep(120.0, 20.0, q.y - p.y);
+    }
+    air *= uCanopy * near / float(SHAFT);
+  }
+
+  if (uLamps > 0.0) {
+    // A wall takes the light of the ground before it, so it is dark where the lamp stands behind it.
+    vec2 at = (art + n.xz * 4.0 - uLampMiddle.xz) / ${SPAN.toFixed(1)};
+    vec4 lamp = texture(tLamps, vec2(0.5 + at.x, 0.5 - at.y));
+    float strength = max(lamp.r, max(lamp.g, lamp.b));
+    if (strength > 0.001) {
+      float over = p.y - uLampMiddle.y - lamp.a / strength;
+      vec2 edge = smoothstep(vec2(0.5), vec2(0.44), abs(at));
+      // The DS's night light is blue: what a lamp lights shows the colour under it.
+      light *= 1.0 + lamp.rgb / vec3(0.62, 0.66, 1.0) * uLamps * (1.0 - smoothstep(4.0, 30.0, over)) * edge.x * edge.y;
+    }
+  }
+  int water = waterAt(pixel);
+  float pool = uWet > 0.0 && water == 0 && n.y > 0.8 ? poolAt(art, texelFetch(tDiffuse, pixel, 0).rgb) : 0.0;
+  // No light stands in the air in the rain: below 0, alpha is a puddle.
+  outLight = vec4(light, air - pool);
+
+#ifdef MIRROR
+  if (n.y > 0.8 && (water > 0 || pool > 0.0)) {
+    // Ripples in whole world units, so the mirror picture breaks into pixels; the sea's are the tallest, a pond's faint.
+    // A pond's mirror is its surface, over the bed the depth holds.
+    if (water == 4) p -= v * (${BED_DEPTH.toFixed(1)} / max(0.2, -v.y));
+    vec3 swell = water == 1 ? vec3(0.03, 0.022, 1.7) : water == 2 ? vec3(0.022, 0.016, 2.6) : vec3(0.007, 0.005, 0.8);
+    vec3 normal = normalize(vec3(
+      (sin(art.y * 0.55 + uTime * swell.z) + sin(art.y * 0.23 - uTime * swell.z * 0.65 + art.x * 0.09)) * swell.x,
+      1.0, sin(art.y * 0.8 + uTime * swell.z * 1.35) * swell.y));
+    vec4 m = mirrored(p, normal, v);
+    // Low views mirror more (Fresnel). A pond is a clear mirror, the open sea hardly one, a puddle keeps its ground.
+    float graze = 1.0 - abs(v.y);
+    float clear = water == 1 ? 0.62 : water == 2 ? 0.75 : water > 0 ? 0.95 : 0.6;
+    outMirror = vec4(m.rgb, m.a * clear * (0.22 + 0.75 * graze) * (water > 0 ? 1.0 : pool));
+  }
+#endif
+}`;
+
+const APPLY_FRAGMENT = /* glsl */ `
+${COMMON}
+layout(location = 0) out vec4 outColor;
+uniform sampler2D tDiffuse;
+uniform sampler2D tLight;
+#ifdef MIRROR
+uniform sampler2D tMirror;
+#endif
+uniform vec3 uBeam;
+uniform float uWater;
+uniform vec3 uGlint;
+uniform float uTwinkle;
+
+void main() {
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  vec4 base = texelFetch(tDiffuse, pixel, 0);
+  float d = texelFetch(tDepth, pixel, 0).r;
+  outColor = base;
+  if (d >= 1.0) return;
+
+  ivec2 lo = pixel / uK;
+  ivec2 last = textureSize(tDepth, 0) - 1;
+  float z = linearDepth(d);
+  float best = abs(linearDepth(texelFetch(tDepth, min(lo * uK + uK / 2, last), 0).r) - z);
+  if (best > 2.5) {
+    ivec2 side = ivec2(greaterThanEqual(pixel - lo * uK, ivec2((uK + 1) / 2))) * 2 - 1;
+    ivec2 end = textureSize(tLight, 0) - 1;
+    ivec2 at = lo;
+    for (int i = 1; i < 4; i++) {
+      ivec2 c = clamp(at + side * ivec2(i & 1, i >> 1), ivec2(0), end);
+      float off = abs(linearDepth(texelFetch(tDepth, min(c * uK + uK / 2, last), 0).r) - z);
+      if (off < best) { best = off; lo = c; }
+    }
+  }
+  vec4 light = texelFetch(tLight, lo, 0);
+  // The fog leaves base.a of a pixel (composite.ts clearAlpha): light behind it is hidden too.
+  float clear = clamp(base.a, 0.0, 1.0);
+  vec3 color = base.rgb * mix(vec3(1.0), light.rgb, clear);
+  // Strong lamplight brings its own colour: a green lawn under a warm window turns to warm grey, not to neon.
+  float glow = clamp(max(light.r, max(light.g, light.b)) - 1.0, 0.0, 1.0) * clear;
+  color = mix(color, dot(base.rgb, vec3(0.299, 0.587, 0.114)) * light.rgb, 0.3 * glow);
+
+  int water = uWater > 0.0 ? waterAt(pixel) : 0;
+  if (water > 0 || uWet > 0.0) {
+    vec3 p = worldAt(vec2(pixel) + 0.5, d);
+    vec2 art = floor(p.xz + 0.01);
+    if (water > 0) {
+      vec3 v = uPersp ? normalize(p - uEye) : uForward;
+      color = mix(color, uSky, uWater * clear * (water >= 3 ? 0.16 : 0.09) * (0.3 + 0.7 * (1.0 - abs(v.y))));
+#ifdef MIRROR
+      vec4 m = texelFetch(tMirror, lo, 0);
+      color = mix(color, m.rgb, m.a * clear);
+#endif
+      // Sun or moon on the ripples: single texels, in sheets that drift; a river's run with it, a pond has few.
+      float own = texelFetch(tNoise, ivec2(art + (water == 2 ? vec2(0.0, floor(uTwinkle * 6.0)) : vec2(0.0))) & 255, 0).a;
+      float sheet = texture(tNoise, art / 960.0 + vec2(uTime * 0.0035, -uTime * 0.005)).r;
+      float seed = fract(own * 61.7 + floor(uTwinkle * 2.5 + own * 9.0) * 0.37);
+      float share = water == 1 ? 0.022 : water == 2 ? 0.016 : 0.006;
+      color += uGlint * uWater * clear * step(1.0 - share, seed) * smoothstep(0.48, 0.76, sheet);
+    } else {
+      float pool = max(0.0, -light.a);
+      color *= mix(1.0, 0.84, uWet * clear);
+      if (pool > 0.0) {
+        // A dark wet rim, and the grey sky on the water inside it.
+        color = mix(color, color * mix(0.6, 0.5, pool) + uSky * 0.34 * smoothstep(0.4, 0.9, pool), min(1.0, pool * 2.5) * clear);
+#ifdef MIRROR
+        vec4 m = texelFetch(tMirror, lo, 0);
+        color = mix(color, m.rgb, m.a * clear);
+#endif
+        // A drop's ring in every other cell of the pool.
+        vec2 cell = floor(art / 13.0);
+        float own = texelFetch(tNoise, ivec2(cell) & 255, 0).a;
+        float at = fract(uTime * 0.9 + own * 7.0);
+        vec2 middle = (cell + 0.3 + 0.4 * vec2(own, fract(own * 13.7))) * 13.0;
+        float ring = abs(distance(art + 0.5, middle) - at * 5.5);
+        color += uSky * (ring < 0.75 && own > 0.45 ? 0.34 * (1.0 - at) : 0.0) * pool * clear;
+      }
+    }
+  }
+
+  // Light in the air lies over what is behind it (screen blend), never past white.
+  color = 1.0 - (1.0 - min(color, vec3(1.0))) * (1.0 - uBeam * max(0.0, light.a) * clear) + max(color - 1.0, vec3(0.0));
+
+  // Lit places end in a soft shoulder that keeps hue and texture, under the white of the text boxes.
+  float top = max(color.r, max(color.g, color.b));
+  float had = max(base.r, max(base.g, base.b));
+  float knee = max(0.72, had);
+  if (top > knee && knee < 0.94) color *= (knee + (0.94 - knee) * (1.0 - exp(-(top - knee) / (0.94 - knee)))) / top;
+  else if (top > had && knee >= 0.94) color *= knee / top;
+  outColor = vec4(color, base.a);
+}`;
+
+export interface SceneLightFrame {
+  camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  depth: THREE.Texture;
+  field: THREE.Texture;
+  target: THREE.Vector3;
+  /** Seconds, for what moves, and for what twinkles. */
+  time: number;
+  twinkle: number;
+  /** Contact shade's strength; 0 none. */
+  ao: number;
+  /** Cloud shadows, 0..1. */
+  clouds: number;
+  /** Light through leaves: `amount` 0..1, the ground's shade, the light in the gaps, and the light in the air. */
+  canopy: { amount: number; shade: THREE.Vector3Tuple; sun: THREE.Vector3Tuple; beam: THREE.Vector3Tuple };
+  /** Lamplight's strength (0 by day) and its map. */
+  lamps: { strength: number; map: THREE.Texture | null; middle: THREE.Vector3 };
+  /** Water glints and sheen, 0..1. */
+  water: number;
+  /** Rain on the ground, 0..1. */
+  wet: number;
+  sky: THREE.Vector3Tuple;
+  glint: THREE.Vector3Tuple;
+}
+
+export class SceneLightPass extends Pass {
+  private readonly noise = noiseTexture();
+  private readonly shared = {
+    tDepth: { value: null as THREE.Texture | null },
+    tField: { value: null as THREE.Texture | null },
+    tNoise: { value: this.noise },
+    uInverse: { value: new THREE.Matrix4() },
+    uEye: { value: new THREE.Vector3() },
+    uForward: { value: new THREE.Vector3() },
+    uPersp: { value: true },
+    uNear: { value: 1 },
+    uFar: { value: 1000 },
+    uK: { value: 2 },
+    uTime: { value: 0 },
+    uWet: { value: 0 },
+    uSky: { value: new THREE.Vector3() },
+    tDiffuse: { value: null as THREE.Texture | null },
+  };
+  private readonly light = {
+    uViewProjection: { value: new THREE.Matrix4() },
+    uAO: { value: 0 },
+    uProjScale: { value: 1 },
+    uClouds: { value: 0 },
+    uCanopy: { value: 0 },
+    uCanopyShade: { value: new THREE.Vector3() },
+    uCanopySun: { value: new THREE.Vector3() },
+    uTarget: { value: new THREE.Vector3() },
+    uLamps: { value: 0 },
+    tLamps: { value: null as THREE.Texture | null },
+    uLampMiddle: { value: new THREE.Vector3() },
+  };
+  private readonly apply = {
+    tLight: { value: null as THREE.Texture | null },
+    tMirror: { value: null as THREE.Texture | null },
+    uBeam: { value: new THREE.Vector3() },
+    uWater: { value: 0 },
+    uGlint: { value: new THREE.Vector3() },
+    uTwinkle: { value: 0 },
+  };
+  private readonly lightMaterial = material(LIGHT_FRAGMENT, { ...this.shared, ...this.light });
+  private readonly applyMaterial = material(APPLY_FRAGMENT, { ...this.shared, ...this.apply });
+  private readonly quad = new FullScreenQuad();
+  private target: THREE.WebGLRenderTarget | null = null;
+  private size = { width: 1, height: 1, dsPixel: 1 };
+  private options = { mirror: false, low: false };
+
+  /** `mirror`: water mirrors; `low`: a phone's step counts and grain. */
+  configure(options: { mirror: boolean; low: boolean }): void {
+    if (this.target && options.mirror === this.options.mirror && options.low === this.options.low) return;
+    this.options = options;
+    const defines = { PAIRS: options.low ? 4 : 8, SHAFT: options.low ? 6 : 12, ...(options.mirror ? { MIRROR: '' } : {}) };
+    for (const m of [this.lightMaterial, this.applyMaterial]) {
+      m.defines = { ...defines };
+      m.needsUpdate = true;
+    }
+    this.target?.dispose();
+    this.target = new THREE.WebGLRenderTarget(1, 1, { count: options.mirror ? 2 : 1, type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthBuffer: false });
+    this.resize();
+  }
+
+  /** `dsPixel`: buffer pixels per DS pixel. */
+  setPixels(width: number, height: number, dsPixel: number): void {
+    this.size = { width, height, dsPixel };
+    this.resize();
+  }
+
+  private resize(): void {
+    // Half a DS pixel a texel; a phone's screen has more pixels than it can light, and shows them smaller.
+    const k = Math.max(this.options.low ? 3 : 2, Math.round(this.size.dsPixel / 2));
+    this.shared.uK.value = k;
+    this.target?.setSize(Math.ceil(this.size.width / k), Math.ceil(this.size.height / k));
+  }
+
+  set(f: SceneLightFrame): void {
+    const { camera } = f;
+    const s = this.shared;
+    s.tDepth.value = f.depth;
+    s.tField.value = f.field;
+    this.light.uViewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    s.uInverse.value.copy(this.light.uViewProjection.value).invert();
+    s.uEye.value.setFromMatrixPosition(camera.matrixWorld);
+    camera.getWorldDirection(s.uForward.value);
+    s.uPersp.value = camera instanceof THREE.PerspectiveCamera;
+    s.uNear.value = camera.near;
+    s.uFar.value = camera.far;
+    s.uTime.value = f.time;
+    s.uWet.value = f.wet;
+    s.uSky.value.set(...f.sky);
+    const l = this.light;
+    l.uAO.value = f.ao;
+    l.uProjScale.value = camera.projectionMatrix.elements[5]! * (this.size.height / 2);
+    l.uClouds.value = f.clouds;
+    l.uCanopy.value = f.canopy.amount;
+    l.uCanopyShade.value.set(...f.canopy.shade);
+    l.uCanopySun.value.set(...f.canopy.sun);
+    l.uTarget.value.copy(f.target);
+    l.uLamps.value = f.lamps.map ? f.lamps.strength : 0;
+    l.tLamps.value = f.lamps.map;
+    l.uLampMiddle.value.copy(f.lamps.middle);
+    this.apply.uBeam.value.set(...f.canopy.beam);
+    this.apply.uWater.value = f.water;
+    this.apply.uGlint.value.set(...f.glint);
+    this.apply.uTwinkle.value = f.twinkle;
+  }
+
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
+    const target = this.target!;
+    this.shared.tDiffuse.value = readBuffer.texture;
+    renderer.setRenderTarget(target);
+    this.quad.material = this.lightMaterial;
+    this.quad.render(renderer);
+    this.apply.tLight.value = target.textures[0]!;
+    this.apply.tMirror.value = target.textures[1] ?? null;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.material = this.applyMaterial;
+    this.quad.render(renderer);
+  }
+
+  override dispose(): void {
+    this.target?.dispose();
+    this.noise.dispose();
+    this.lightMaterial.dispose();
+    this.applyMaterial.dispose();
+    this.quad.dispose();
+  }
+}
+
+function material(fragmentShader: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+}
