@@ -10,6 +10,7 @@ import { aiRevealAbility, aiRevealHeldItem } from '../ai/memory.ts';
 import type { AiMemory } from '../ai/view.ts';
 import type { BattleText, Who, WhoPair } from '../messages.ts';
 import type { SimData } from '../sim/dex.ts';
+import { FLED } from '../sim/flee.ts';
 import { afterHit, dsOrder, ENDS, EXP_DUE, isBlocked, isHit, targetOf } from './ds-order.ts';
 import { DISOBEY, type DISOBEY_STRINGS } from './obedience.ts';
 import { SE } from './sounds.ts';
@@ -449,6 +450,15 @@ export class ProtocolPlayback {
           yield* this.say(this.text.get('PokemonCantEscape', [roamer.view.name], 'Ally'));
           break;
         }
+        case FLED: {
+          // Decomp subscript_teleport says so; what Roar or Whirlwind drove off is only gone.
+          const gone = this.sideOf(a);
+          if (b !== 'teleport') gone.view.visible = false;
+          else if (this.text.has('PokemonFledFromBattle')) yield* this.say(this.text.get('PokemonFledFromBattle', [gone.view.name], this.host.who(gone)));
+          else this.stub(parts);
+          this.host.outcome = 'fled';
+          return;
+        }
         default: {
           // Brick Break's screens fall right after its line: one message for both (decomp subscript_break_screens).
           if (cmd === '-sideend' && !from && this.lastMove?.move === 'brickbreak') {
@@ -883,6 +893,7 @@ export class ProtocolPlayback {
         else if (e === 'Heal Bell') yield* plain('ABellChimed');
         else if (e === 'Forewarn') yield* this.say(this.text.uneven('forewarn', [t.view.name, this.abilityName(e), this.moveName(c)], this.host.who(t)));
         else if (e === 'Mimic') yield* this.say(this.text.uneven('learned', [t.view.name, this.moveName(c)], this.host.who(t)));
+        else if (e === 'Sketch' && this.text.has('PokemonSketchedMove')) yield* sided(t, 'PokemonSketchedMove', [t.view.name, this.moveName(c)]);
         else if (e === 'Skill Swap') yield* sided(t, 'PokemonSwappedAbilitiesWithItsTarget', [t.view.name]);
         else if (e === 'Lightning Rod' || e === 'Storm Drain') yield* sided(t, 'PokemonsAbilityTookTheAttack', [t.view.name, this.abilityName(e)]);
         else if (e === 'Sticky Hold') yield* sided(t, 'PokemonsAbilityMadeMoveIneffective', [t.view.name, this.abilityName(e), this.lastMove!.name]);
