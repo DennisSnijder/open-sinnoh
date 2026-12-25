@@ -2,7 +2,7 @@
 
 A plan for Johto as an optional post-game expansion on top of Platinum: a trip from Sinnoh to New Bark Town, then
 Johto's towns, routes, trainers, gyms and wild Pokémon, played with the player's Platinum team and save. It starts
-small (New Bark to Violet) and grows a few towns at a time. J1 to J7 are built (see *As built* in §4).
+small (New Bark to Violet) and grows a few towns at a time. J1 to J8 are built (see *As built* in §4).
 
 **Framing (owner).** OpenSinnoh is a Platinum engine, and the full Platinum game is the product. HeartGold content,
 mods and expansions are optional extras for players who want more post-game. Johto opens after the Hall of Fame,
@@ -776,11 +776,56 @@ change):
 - **Left:** Cameron's photos, phone numbers, the waterfall's sound, the Lighthouse's beam over the city, the Whirl Islands (HM05), the S.S.
   Aqua and the port's hall, Suicune's chase after Cianwood (Route 42), the Safari Zone.
 
+### J8. Mahogany, the Lake of Rage and the Glacier Badge (large, ~12 days)
+
+**Scope:**
+- **Route 42** with Suicune's leap and the hiker, and **Mt. Mortar** as far as Surf goes, with the Karate King's Tyrogue;
+- **Mahogany Town** and its souvenir shop, **Route 43** with Team Rocket's toll, the **Lake of Rage** with the red Gyarados, Lance and
+  the Fishing Guru;
+- **Team Rocket's hideout:** the Persian statues' alarm, the traps in the floor, the passwords, the rival, Petrel, Ariana with Lance at
+  the player's side, the machine and its Electrodes, and Whirlpool from Lance;
+- **Pryce's Gym:** its ice and its ice blocks, the Glacier Badge and TM07;
+- **the Whirl Islands** behind the whirlpools, once a Pokémon has Whirlpool and the player the badge.
+
+**Decisions:**
+1. **Levels** (decision 5): six badges, so trainers stand at 57 and wild Pokémon at 52, two more after the Glacier Badge. Pryce uses his
+   `_2` party, 5 above. The red Gyarados, the Electrodes and the traps' Pokémon stand at the wild band.
+2. **Whirlpool is an item of its own**, `hgss:ITEM_HM05`: Platinum's HM05 is Defog.
+3. **The hiker's Strength** has a line instead of a second HM for a trainer who has it.
+4. **The Radio Tower** is not taken over yet: the scenes that HeartGold starts for it after the seventh badge are held back until J9.
+5. **Shut:** Route 44 (HeartGold's own man with his RageCandyBars) and what lies behind Mt. Mortar's waterfall (the Rising Badge).
+   Lugia's cave in the Whirl Islands is open and empty, as HeartGold has it before its scene.
+
+**Done when:**
+- the J8 replays go from Olivine to the Glacier Badge, twice on seeds 1 to 3 with save round trips;
+- Pryce's levels, the shop before and after, the hiker, the low water and Whirlpool with and without the badge have a test each;
+- the search on foot, by Surf and over the whirlpools finds no way past the edges and no place without a way back;
+- a J7 save goes on, the talk sweep passes before and after, and the browser spec shows the new places.
+
+*As built* (the `johto` pack at 0.8.0; one import bump, `hgss-14`; contracts 0.85.0, no save bump; Platinum's import does not
+change):
+
+- **Edges:** none of our own is new; Ecruteak's east gatehouse is open.
+- **The ice blocks** are world behaviour, in `avatar.ts`: a player who slides into a block pushes it on over the ice until something stops
+  it, and it freezes there. HeartGold ties them to the sprite, and so does the engine.
+- **Characters that are models** (the shutters, the shop's shelf, the ice blocks) are props drawn at the character.
+- **The low water** is a second land for the same chunks (`lowWater` in the game tables): on a Wednesday, once the hideout is cleared,
+  decided when the lake or Route 43 is entered. The weather is then clear.
+- **The hideout:** `field_trap`, the alarm's red light while the siren sounds, and the machines that stand still once their Electrode is
+  gone. A map's own scripts may ask for the last battle's result (`static_wild_won_or_caught_check` in the floor's `onLoad`).
+- **Lance flies off** after the cut-in that Fly has, with his Dragonite.
+- **Whirlpool** crosses as Waterfall and Rock Climb do, by A on the whirlpool or from the party menu.
+- **Tests.** `tests/integration/johto-glacier.rom.test.ts`: `j8-route42`, `j8-lake`, `j8-hideout`, `j8-rockets` and `j8-glacier` (each
+  from the one before), twice with save round trips, on seeds 1 to 3 in the soak, and the cases above. The walk search covers all of J1
+  to J8 and knows whirlpools. `johto.rom.spec.ts` shows the new places.
+- **Left:** the photos of Pryce and Cameron, phone numbers, the Fishing Guru's record on TV, the spin of the Geodude trap's rocks,
+  Mt. Mortar behind its waterfall, Lugia.
+
 ### Later (each about 1–2 weeks, outline only)
 
 - **Goldenrod's rest:** the National Park with its Bug-Catching Contest, the Game Corner's Voltorb Flip, the Pokégear's radio.
-- **Olivine's rest:** the S.S. Aqua's port as a second dock to Canalave, the Whirl Islands, the Safari Zone.
-- **Mahogany:** the Lake of Rage, the Rocket hideout and the Radio Tower; Whirlpool as the `hgss:` HM05.
+- **Olivine's rest:** the S.S. Aqua's port as a second dock to Canalave, Lugia, the Safari Zone.
+- **The Radio Tower's takeover** (J9), the Rainbow Wing, the Kimono Girls and Route 44 with the Ice Path.
 - **Blackthorn, then Johto's League** on the Elite Four's and Lance's `_2` parties, as the expansion's finale.
 - **Kanto is not planned:** its 199 zones and 29 MB of models would make another expansion.
 

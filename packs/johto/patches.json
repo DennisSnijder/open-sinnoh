@@ -271,14 +271,6 @@
   },
   {
     "registry": "zones",
-    "id": "hgss:MAP_ROUTE_42_ECRUTEAK_GATEHOUSE",
-    "operations": [
-      { "op": "test", "path": "/events/warps/1/toZone", "value": "hgss:MAP_ROUTE_42" },
-      { "op": "add", "path": "/events/coords/-", "value": { "label": "johto:Edge_Route42Gate", "x": 8, "z": 6, "width": 1, "length": 3, "y": 0, "var": "johto:VAR_EDGE", "value": 0 } }
-    ]
-  },
-  {
-    "registry": "zones",
     "id": "hgss:MAP_GOLDENROD_BILLS_HOUSE",
     "operations": [
       { "op": "test", "path": "/events/objects/2/label", "value": "hgss:scr_seq_T25R0401_002" },
@@ -308,7 +300,9 @@
       { "op": "test", "path": "/events/objects/7/label", "value": "hgss:scr_seq_T26_011" },
       { "op": "replace", "path": "/events/objects/7/label", "value": "johto:Cameron" },
       { "op": "test", "path": "/mapScripts/onFrame/1/label", "value": "hgss:scr_seq_T26_003" },
-      { "op": "remove", "path": "/mapScripts/onFrame/1" }
+      { "op": "remove", "path": "/mapScripts/onFrame/1" },
+      { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T26_002" },
+      { "op": "remove", "path": "/mapScripts/onFrame/0" }
     ]
   },
   {
@@ -346,8 +340,32 @@
     ]
   },
   {
+    "registry": "zones",
+    "id": "hgss:MAP_ROUTE_42",
+    "operations": [
+      { "op": "test", "path": "/events/coords/0/label", "value": "hgss:scr_seq_R42_000" },
+      { "op": "replace", "path": "/events/coords/0/label", "value": "johto:Route42_Hiker" }
+    ]
+  },
+  {
+    "registry": "zones",
+    "id": "hgss:MAP_MAHOGANY",
+    "operations": [
+      { "op": "test", "path": "/mapScripts/onFrame/0/label", "value": "hgss:scr_seq_T28_005" },
+      { "op": "remove", "path": "/mapScripts/onFrame/0" }
+    ]
+  },
+  {
+    "registry": "vars",
+    "id": "hgss:VAR_MAGIKARP_SIZE_RECORD",
+    "operations": [{ "op": "replace", "path": "/initial", "value": 56150 }]
+  },
+  {
     "registry": "tileBehaviors",
     "id": "hgss:TILE_BEHAVIOR_WHIRLPOOL",
-    "operations": [{ "op": "add", "path": "/interact", "value": { "label": "hgss:scr_seq_0146_016", "facing": "any" } }]
+    "operations": [
+      { "op": "add", "path": "/interact", "value": { "label": "hgss:scr_seq_0146_016", "facing": "any" } },
+      { "op": "add", "path": "/fieldMove", "value": { "move": "platinum:MOVE_WHIRLPOOL", "label": "hgss:scr_seq_0146_016" } }
+    ]
   }
 ]

@@ -14,6 +14,11 @@ function registries(fixture: ReturnType<typeof loadFixture>): Registries {
   for (const t of new Set(naming)) out.texts!.set(`hgss:${t || 'Blank'}` as Id, { id: `hgss:${t || 'Blank'}`, text: t && 'His name?' });
   out.texts!.set('fixture:Rest' as Id, { id: 'fixture:Rest', text: 'Rest' });
   out.texts!.set('fixture:Stay' as Id, { id: 'fixture:Stay', text: 'Stay' });
+  // What the Rocket hideout's commands name by number.
+  for (const [i, n] of [0x96b, 0x96c, 0x96d].entries()) out.flags!.set(`fixture:FLAG_MACHINE_${i}` as Id, { id: `fixture:FLAG_MACHINE_${i}`, sourceIndex: n, initial: false, scope: 'saved' });
+  for (const n of [0, 1]) out.vars!.set(`fixture:VAR_EDITED_${n}` as Id, { id: `fixture:VAR_EDITED_${n}`, sourceIndex: 0x4036 + n, initial: 0, scope: 'saved' });
+  out.sequences!.set('fixture:SEQ_SIREN' as Id, { id: 'fixture:SEQ_SIREN', sourceIndex: 2173 });
+  out.species!.set('fixture:SPECIES_FLYER' as Id, { ...(out.species!.get('fixture:SPECIES_MOSSLET' as Id) as object), id: 'fixture:SPECIES_FLYER', sourceIndex: 149 });
   replaceByNumber(out, fixture.registries);
   return out as unknown as Registries;
 }
@@ -192,12 +197,12 @@ describe("HeartGold's own ops", () => {
 
   it('wild_battle: its outcome by number; under level rules the Pokémon stands at the wild band', () => {
     const body = ['wild_battle 1, 20, 0', 'get_static_encounter_outcome var(fixture:VAR_SCENE)', 'static_wild_won_or_caught_check var(fixture:VAR_ROOM_INTRO), 0'];
-    for (const [outcome, number, won] of [['won', 1, 1], ['caught', 4, 1], ['fled', 5, 0]] as const) {
+    for (const [outcome, number, still] of [['won', 1, 0], ['caught', 4, 0], ['fled', 5, 1]] as const) {
       const d = run(body);
       d.field.nextOutcome = outcome;
       d.until(() => !d.vm.running(), 200);
       expect(d.field.battles[0]!.wild).toEqual([expect.objectContaining({ level: 20 })]);
-      expect([d.state.vars['fixture:VAR_SCENE' as Id], d.state.vars['fixture:VAR_ROOM_INTRO' as Id] ?? 0]).toEqual([number, won]);
+      expect([d.state.vars['fixture:VAR_SCENE' as Id], d.state.vars['fixture:VAR_ROOM_INTRO' as Id] ?? 0]).toEqual([number, still]);
     }
   });
 
@@ -236,5 +241,19 @@ describe("HeartGold's own ops", () => {
     const d = run(['hg_play_cry 1, 0', 'hg_play_cry 1, 11', 'hg_play_cry 1, 12']);
     d.until(() => !d.vm.running(), 5);
     expect(d.audio.played).toEqual(['cry fixture:SPECIES_MOSSLET', 'cry fixture:SPECIES_MOSSLET pinch', 'cry fixture:SPECIES_MOSSLET pinch-half']);
+  });
+
+  it("Route 42 to the Lake of Rage: Whirlpool, the hideout's traps, alarm and machines, Lance's flight wait for the field", () => {
+    const d = run(['whirlpool 0', 'hg_cmd_708 0', 'hg_cmd_708 2', 'hg_cmd_709', 'hg_cmd_775 3, 4'], (s) => (s.party = [testMon(loadFixture().registries, 'fixture:SPECIES_MOSSLET', 5)]));
+    d.until(() => !d.vm.running(), 20);
+    expect(d.field.calls).toEqual(['whirlpool 0', 'floorTrap shock', 'floorTrap rock', expect.stringMatching(/^alarm /), expect.stringMatching(/^flyOff .* 3,4$/)]);
+    expect(() => run(['hg_cmd_708 3']).until(() => false, 5)).toThrow(/no trap 3/);
+  });
+
+  it("a machine of the hideout stands once its Electrode's flag is set; hg_cmd_530 marks a map as edited", () => {
+    const d = run(['hg_cmd_710', 'hg_cmd_530 0, 1', 'hg_cmd_530 1, 0'], (s) => (s.flags['fixture:FLAG_MACHINE_1' as Id] = true));
+    d.until(() => !d.vm.running(), 20);
+    expect(d.field.calls).toEqual(['stopProp fixture:prop/room/149 false', 'stopProp fixture:prop/room/152 true', 'stopProp fixture:prop/room/153 false']);
+    expect([d.state.vars['fixture:VAR_EDITED_0' as Id], d.state.vars['fixture:VAR_EDITED_1' as Id] ?? 0]).toEqual([0x6208, 0]);
   });
 });

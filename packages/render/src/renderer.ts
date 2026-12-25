@@ -250,6 +250,11 @@ class Field implements FieldRenderer {
     return out;
   }
 
+  /** The texture animations of the props a map feature has stopped (`FeaturesView.stoppedProps`). */
+  private stoppedAnimations(props: readonly Id[] = []): Set<Id> {
+    return new Set(props.flatMap((prop) => this.modelAnimations.get(need(this.reg.props, prop, 'prop').model)?.map((a) => a.id) ?? []));
+  }
+
   /** A rejection handler for a scene load: kept for `loading()` to rethrow, and rethrown here (unhandled = reported). */
   failed(what: string): (e: unknown) => never {
     return (e) => {
@@ -609,7 +614,7 @@ class Field implements FieldRenderer {
     this.stats.actors = this.actors.draw(view, alpha);
     if (enhanced) enhanced.stretchShadows(this.actors.shadows(), view.clock.seconds, zone);
     this.effects.update(view.effects, alpha, this.billboardColor, this.camera);
-    this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses));
+    this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses), this.stoppedAnimations(view.features?.stoppedProps));
     const weather = need(this.reg.weathers, view.weather, 'weather');
     if (weather.pending?.length) this.reportOnce(`weather:${weather.id}`, 'render:weather', `${weather.id}: ${weather.pending.join(', ')} not decoded`);
     // A map feature's fog (Hearthome Gym's FogManager) replaces the weather's; Ecruteak Gym's leaves the characters clear.

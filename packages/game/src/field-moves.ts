@@ -55,7 +55,11 @@ const JOHTO_RULES: Readonly<Record<string, Partial<FieldMoveSpec>>> = {
   MOVE_ROCK_SMASH: { label: 'hgss:scr_seq_0146_008', object: 'SPRITE_BREAKROCK' },
   MOVE_STRENGTH: { label: 'hgss:scr_seq_0146_009', object: 'SPRITE_ROCK' },
 };
-const JOHTO_MOVES = FIELD_MOVES.map((m) => ({ ...m, ...JOHTO_RULES[m.move] }));
+const JOHTO_MOVES: readonly FieldMoveSpec[] = [
+  ...FIELD_MOVES.map((m) => ({ ...m, ...JOHTO_RULES[m.move] })),
+  // Its badge is `johtoHmBadge`'s too; it is a Johto move only.
+  { move: 'MOVE_WHIRLPOOL', badge: 'BADGE_GLACIER', label: 'hgss:scr_seq_0146_016' },
+];
 
 /** The field moves' rules in a zone. */
 const fieldMovesIn = (zone: Id): readonly FieldMoveSpec[] => (nsOf(zone) === JOHTO_NS ? JOHTO_MOVES : FIELD_MOVES);

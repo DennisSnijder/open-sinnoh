@@ -191,6 +191,7 @@ const JOHTO_HM_BADGES: Readonly<Record<string, Id>> = {
   MOVE_ROCK_SMASH: 'hgss:BADGE_ZEPHYR' as Id,
   MOVE_STRENGTH: 'hgss:BADGE_PLAIN' as Id,
   MOVE_SURF: 'hgss:BADGE_FOG' as Id,
+  MOVE_WHIRLPOOL: 'hgss:BADGE_GLACIER' as Id,
   MOVE_WATERFALL: 'hgss:BADGE_RISING' as Id,
   MOVE_ROCK_CLIMB: 'hgss:BADGE_EARTH' as Id,
 };

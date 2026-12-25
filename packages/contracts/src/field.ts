@@ -210,6 +210,21 @@ export interface FieldHost {
   waterfallDone(): boolean;
   rockClimb(slot: number): void;
   rockClimbDone(): boolean;
+  /** 0.85.0. HeartGold's Whirlpool (overlay 1 CallFieldTask_Whirlpool): the player swims across the whirlpool they face. */
+  whirlpool(slot: number): void;
+  whirlpoolDone(): boolean;
+  /**
+   * 0.85.0. HeartGold's Team Rocket hideout (overlay 2): the floor trap under the player goes off (ScrCmd_708), the alarm's
+   * red light (ScrCmd_709) until its siren `sequence` ends, and the machines stop or run (ScrCmd_710).
+   */
+  floorTrap(kind: 'shock' | 'gas' | 'rock'): void;
+  floorTrapDone(): boolean;
+  alarm(sequence: Id): void;
+  alarmDone(): boolean;
+  stopProp(prop: Id, stopped: boolean): void;
+  /** 0.85.0. Characters fly off on a Pokémon of their own (ScrCmd_775, Lance at the Lake of Rage): its cut-in, then they rise out of sight. */
+  flyOff(species: Id, objects: number[]): void;
+  flyOffDone(): boolean;
   /**
    * Cycling Road (0.12.0; decomp ScrCmd_ForceBicycling → PlayerAvatar_SetOnCyclingRoad): while set and
    * cycling on an elevated bridge with no d-pad input, the player rolls south (TILE_MOVE_CYCLING_ROAD_DOWN).

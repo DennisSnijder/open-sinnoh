@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, eggCycleLength, RECORD_EGGS_HATCHED, RECORD_STEPS, type Button, type Id } from '@opensinnoh/core';
 import type { BillboardSprite, Prop, Registries } from '@opensinnoh/contracts';
 import { FakeRunner, f, mon, newState, pos, registries, setup } from './testing.ts';
-import { HGSS_PLAYER_SPRITES, LOCALID_FOLLOWER, LOCALID_PLAYER } from '@opensinnoh/contracts';
+import { gameOf, HGSS_PLAYER_SPRITES, LOCALID_FOLLOWER, LOCALID_PLAYER } from '@opensinnoh/contracts';
 import { bgFacingMatches, createWorld, MOVEMENT_TYPE_FOLLOW_PLAYER } from './world.ts';
 import { WARP_FADE_TICKS } from './mapchange.ts';
 import { terrainHeight } from './terrain.ts';
@@ -945,5 +945,57 @@ describe('screen fades', () => {
     expect(world.fadeState()).toMatchObject({ color: 'white', alpha: 1 });
     for (let i = 0; i < 8; i++) world.step({ held: [], pressed: [] } as never);
     expect(world.fadeDone()).toBe(true);
+  });
+});
+
+describe("the Rocket hideout and the Lake of Rage (HeartGold)", () => {
+  it('the alarm tints the field red, up and down, until its siren ends', () => {
+    const g = setup();
+    let playing = true;
+    g.audio.sePlaying = () => playing;
+    g.world.alarm(f('SEQ_SIREN'));
+    const alphas = Array.from({ length: 24 }, () => (g.tick(), Math.round((g.world.view().tint?.alpha ?? 0) * 31)));
+    expect(alphas).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+    expect(g.world.alarmDone()).toBe(false);
+    playing = false;
+    g.hold([], 24);
+    expect(g.world.alarmDone()).toBe(true);
+    expect(g.world.view().tint).toBeUndefined();
+  });
+
+  it('a stopped prop is named to the renderer until it runs again', () => {
+    const g = setup();
+    expect(g.world.view().features?.stoppedProps).toBeUndefined();
+    g.world.stopProp(f('PROP_DOOR'), true);
+    expect(g.world.view().features?.stoppedProps).toEqual([f('PROP_DOOR')]);
+    g.world.stopProp(f('PROP_DOOR'), false);
+    expect(g.world.view().features?.stoppedProps).toBeUndefined();
+  });
+
+  it('someone flies off after the cut-in: up and out of sight', () => {
+    const g = setup();
+    const actor = () => g.world.view().actors.find((a) => a.localId !== LOCALID_PLAYER)!;
+    const from = actor().cur[1];
+    g.world.flyOff(f('SPECIES_SKYLET'), [actor().localId]);
+    g.tick();
+    expect([g.world.flyOffDone(), actor().cur[1]]).toEqual([false, from]);
+    for (let i = 0; i < 400 && !g.world.flyOffDone(); i++) g.tick();
+    expect(g.world.flyOffDone()).toBe(true);
+    expect(actor().cur[1]).toBeGreaterThan(from + 200);
+  });
+
+  it('the water is low on its weekday once its flag is set, on a load there; its sky is then clear', () => {
+    const { tables } = gameOf(registries, f('TERRAIN'));
+    const vars = new Map([...registries.vars, [f('VAR_LAKE'), { id: f('VAR_LAKE'), initial: 0, scope: 'saved' as const }]]);
+    const gameTables = new Map([...registries.gameTables, [tables, { id: tables, lowWater: { zones: [f('TERRAIN')], day: 3, flag: f('FLAG_LAKE_CALM'), var: f('VAR_LAKE'), value: 9, clear: f('OVERWORLD_WEATHER_SNOWING') } }]]);
+    const regs = { ...registries, vars, gameTables } as Registries;
+    const lake = (zone: string, date: string, calm = true) => {
+      const s = newState(zone, 10, 5);
+      s.flags[f('FLAG_LAKE_CALM')] = calm;
+      return setup(s, { regs, date }).state;
+    };
+    // 2009-03-25 was a Wednesday.
+    expect([lake('TERRAIN', '2009-03-25'), lake('TERRAIN', '2009-03-25', false), lake('TERRAIN', '2009-03-26'), lake('ROOM', '2009-03-25')].map((s) => s.vars[f('VAR_LAKE')])).toEqual([9, 0, 0, 0]);
+    expect(lake('TERRAIN', '2009-03-25').weather).toBe(f('OVERWORLD_WEATHER_SNOWING'));
   });
 });

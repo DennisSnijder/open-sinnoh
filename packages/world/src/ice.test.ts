@@ -1,6 +1,7 @@
 import { audioTrace, withFieldSounds } from '../../../tests/fixtures/audio.ts';
 import { describe, expect, it } from 'vitest';
 import type { Chunk, ObjectEvent, Registries, Zone } from '@opensinnoh/contracts';
+import type { Id } from '@opensinnoh/core';
 import { f, newState, registries, setup } from './testing.ts';
 
 /**
@@ -81,4 +82,39 @@ it('ice stays silent; a fast snowball collision sounds on the deletion tick, a s
   expect(fast.sounds.map(({ tick, op, source }) => [tick - fast.start, op, source])).toEqual([[15, 'start', 1627]]);
   expect(slide(0).sounds).toEqual([]);
   expect(slide(0, [[13, 17]]).sounds).toEqual([]);
+});
+
+/** HeartGold's ice blocks (sprite 406 of `hgss`; Mahogany's Gym) on the same column of ice. */
+describe("HeartGold's ice blocks", () => {
+  const push = (blocks: [number, number][]) => {
+    const regs = room(0, blocks);
+    const sprite = 'hgss:SPRITE_ICE' as Id;
+    regs.sprites = new Map([...regs.sprites, [sprite, { id: sprite, sourceIndex: 406, model: null }]]);
+    const zone = regs.zones.get(f('ROOM'))!;
+    for (const o of zone.events.objects) if (o.localId >= 40) Object.assign(o, { sprite, facing: 'down', range: { x: 0, z: 0 } });
+    const g = setup(newState('ROOM', 13, 12, 'down'), { regs: withFieldSounds(regs) });
+    g.settle();
+    g.hold(['down'], 1);
+    for (let i = 0; i < 200; i++) g.tick();
+    const block = (localId: number) => g.state.objects.find((o) => o.localId === localId)!;
+    return { g, block };
+  };
+
+  it('a player who slides into one stays, and it slides on over the ice to its edge, to be pushed again', () => {
+    const { g, block } = push([[13, 15]]);
+    expect(g.state.player).toMatchObject({ x: 13, z: 14 });
+    expect(block(40)).toMatchObject({ x: 13, z: 19, facing: 'down' });
+    g.hold(['down'], 1);
+    for (let i = 0; i < 100; i++) g.tick();
+    expect(g.state.player).toMatchObject({ x: 13, z: 18 });
+  });
+
+  it('against another block both freeze fast and move no more', () => {
+    const { g, block } = push([[13, 15], [13, 18]]);
+    expect([block(40), block(41)]).toEqual([expect.objectContaining({ z: 17, facing: 'up' }), expect.objectContaining({ z: 18, facing: 'up' })]);
+    g.hold(['down'], 1);
+    for (let i = 0; i < 100; i++) g.tick();
+    expect(g.state.player).toMatchObject({ x: 13, z: 16 });
+    expect(block(40)).toMatchObject({ z: 17 });
+  });
 });

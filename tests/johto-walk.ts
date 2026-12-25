@@ -3,6 +3,8 @@ import type { Registries, Zone } from '@opensinnoh/contracts';
 import type { Id } from '@opensinnoh/core';
 import { isSurfable, MapGrid } from '@opensinnoh/world';
 
+/** Whether the search takes to the water, and with Whirlpool over the whirlpools too. */
+type Surf = boolean | 'whirlpools';
 const STEPS = [[0, -1, 'JUMP_NORTH'], [0, 1, 'JUMP_SOUTH'], [-1, 0, 'JUMP_WEST'], [1, 0, 'JUMP_EAST']] as const;
 
 /**
@@ -30,7 +32,7 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
   };
   const spaces = new Map<string, ReturnType<typeof load>>();
   const space = (name: string) => spaces.get(name) ?? (spaces.set(name, load(name)), spaces.get(name)!);
-  const next = (tile: string, surf: boolean): string[] => {
+  const next = (tile: string, surf: Surf): string[] => {
     const [name, x, z] = [tile.split('|')[0]!, +tile.split('|')[1]!, +tile.split('|')[2]!];
     const { grid, edges, zoneAt, warps } = space(name);
     if (falls[tile]) return [falls[tile]];
@@ -47,13 +49,17 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
         if (b === jump) out.push(`${name}|${nx + dx}|${nz + dz}`);
         continue;
       }
+      if (surf === 'whirlpools' && b === 'WHIRLPOOL') {
+        out.push(`${name}|${nx}|${nz}`);
+        continue;
+      }
       if ((grid.blocked(nx, nz) && !warps.has(`${nx},${nz}`)) || edges.has(`${nx},${nz}`) || (!surf && isSurfable(b))) continue;
       out.push(`${name}|${nx}|${nz}`);
     }
     return out;
   };
   /** Every tile reached from New Bark's west road, on foot or also by Surf. */
-  const flood = (surf: boolean, ways = (tile: string) => next(tile, surf)) => {
+  const flood = (surf: Surf, ways = (tile: string) => next(tile, surf)) => {
     const seen = new Set(['main|468|420']);
     for (const tile of seen) for (const n of ways(tile)) seen.add(n);
     return seen;
@@ -64,7 +70,7 @@ export function johtoWalk(registries: Registries, closed: readonly string[] = []
       return String(space(name!).zoneAt(+x!, +z!));
     }));
   /** The tiles of `reached` with no way back to where the search began (the lifts' cabins aside, whose door is dynamic). */
-  const stranded = (reached: Set<string>, surf: boolean) => {
+  const stranded = (reached: Set<string>, surf: Surf) => {
     const back = new Map<string, string[]>();
     for (const tile of reached) for (const n of next(tile, surf)) (back.get(n) ?? back.set(n, []).get(n)!).push(tile);
     const home = flood(surf, (t) => back.get(t) ?? []);

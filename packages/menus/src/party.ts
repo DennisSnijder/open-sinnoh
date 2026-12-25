@@ -39,7 +39,7 @@ type Input = { button: Button } | { tap: string };
 
 /** Decomp sFieldMoves (party_menu/main.c), by move name: the moves the context window lists. */
 const FIELD_MOVES = new Set([
-  'MOVE_CUT', 'MOVE_FLY', 'MOVE_SURF', 'MOVE_STRENGTH', 'MOVE_DEFOG', 'MOVE_ROCK_SMASH', 'MOVE_WATERFALL', 'MOVE_ROCK_CLIMB',
+  'MOVE_CUT', 'MOVE_FLY', 'MOVE_SURF', 'MOVE_STRENGTH', 'MOVE_DEFOG', 'MOVE_ROCK_SMASH', 'MOVE_WATERFALL', 'MOVE_WHIRLPOOL', 'MOVE_ROCK_CLIMB',
   'MOVE_FLASH', 'MOVE_TELEPORT', 'MOVE_DIG', 'MOVE_SWEET_SCENT', 'MOVE_CHATTER', 'MOVE_SOFTBOILED', 'MOVE_MILK_DRINK',
 ]);
 const localName = (id: Id) => id.slice(id.indexOf(':') + 1);

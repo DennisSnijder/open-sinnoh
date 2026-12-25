@@ -1,5 +1,5 @@
 /**
- * Johto J1 to J7 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
+ * Johto J1 to J8 in the app (both ROMs: OPENSINNOH_NDS_ROM and OPENSINNOH_HGSS_ROM; docs/research/johto-expansion.md), on
  * desktop and phone: with the `hgss` add-on imported, Options › DATA lists Johto; turned on over a post-game save, the
  * Canalave sailor sails to New Bark (Platinum's boat scene), the town is drawn from the player's HeartGold ROM, and a
  * wild battle on Route 29 plays in Platinum's scene with Johto's music, at the band. The police ask the thief's name on
@@ -443,6 +443,114 @@ test("Moomoo Farm, Olivine City with its Lighthouse, the sea, Cianwood City, Chu
   await play('johto-cianwood-gym.replay', place('hgss:MAP_CIANWOOD_GYM', 13, 12, 'cianwood-gym'));
   await play('johto-winch.replay', WINCH);
   await play('johto-olivine-gym.replay', place('hgss:MAP_OLIVINE_GYM', 6, 15, 'olivine-gym'));
+});
+
+/** Team Rocket's toll at Route 43's gate. */
+const TOLL = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_ROUTE_43_GATEHOUSE 5 11 up
+until message 900
++30 screenshot route-43-toll
+advance text 3000
+until idle 900
+`;
+/** On the Lake of Rage before the red Gyarados. */
+const RED = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_LAKE_OF_RAGE 525 74 up
+set state playerState "surf"
++0 wild flee
+until idle
++0 screenshot lake-red-gyarados
+`;
+/** Lance on its shore; he and his Dragonite rise into the sky once the player helps. */
+const LANCE = `${START}set var johto:VAR_JOHTO 4
+set flag hgss:FLAG_HIDE_LAKE_OF_RAGE_LANCE false
+warp hgss:MAP_LAKE_OF_RAGE 528 84 up
++0 wild flee
+until idle
+${A}advance text 3000
++0 screenshot lake-lance
+${`${A}+28 release a\n`.repeat(20)}+0 screenshot lake-lance-cut-in
++50 screenshot lake-lance-flight
+until idle 3000
+`;
+/** The lake on a Wednesday, the hideout cleared: the water stands low. */
+const LOW = `${START.replace('2009-03-22', '2009-03-25')}
+set var johto:VAR_JOHTO 4
+set flag hgss:FLAG_ROCKET_HIDEOUT_CLEARED true
+warp hgss:MAP_LAKE_OF_RAGE 530 84 up
++0 wild flee
+until idle
++0 screenshot lake-low-water
+`;
+/** The hideout's first floor: the Persian's alarm, its light red, and a Voltorb under the floor. */
+const ALARM = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_TEAM_ROCKET_HEADQUARTERS_B1F 45 4 left
++0 wild flee
+until idle
++0 screenshot hideout-b1f
++0 press left
++50 release left
++102 screenshot hideout-alarm
+`;
+const TRAP = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_TEAM_ROCKET_HEADQUARTERS_B1F 16 15 down
++0 wild flee
+until idle
++0 screenshot hideout-floor
++0 press down
++20 release down
++15 screenshot hideout-trap
+`;
+/** A lower floor once Lance has spoken there. */
+const hideout = (floor: string, x: number, z: number, shot: string) =>
+  place(`hgss:MAP_TEAM_ROCKET_HEADQUARTERS_${floor}`, x, z, shot).replace('\nwarp', '\nset var hgss:VAR_UNK_40A9 1\nset var hgss:VAR_UNK_40AC 1\nwarp');
+/** Mahogany's Gym: an ice block on its way, and the leader's room. */
+const ICE_BLOCK = `${START}set var johto:VAR_JOHTO 4
+warp hgss:MAP_MAHOGANY_GYM_ROOM_2 2 10 right
++0 wild flee
+until idle
++0 press right
++22 release right
++0 screenshot mahogany-gym-block
+until idle 900
++0 screenshot mahogany-gym-frozen
+`;
+/** Over a whirlpool of Route 41. */
+const WHIRLPOOL = `${START}set var johto:VAR_JOHTO 4
+set state party[0].moves ["platinum:MOVE_WHIRLPOOL","platinum:MOVE_SURF"]
+set state party[0].pp [15,15]
+set state party[0].ppUps [0,0]
+set state badges ["hgss:BADGE_GLACIER"]
+warp hgss:MAP_ROUTE_41 217 332 left
+set state playerState "surf"
++0 wild flee
+until idle
+${A}until yesno 900
+${A}advance text 1800
++140 screenshot route-41-whirlpool-crossed
+until idle 1800
+`;
+
+test("Route 42, Mt. Mortar, Mahogany Town, the Lake of Rage, Team Rocket's hideout, Pryce's Gym and a whirlpool crossed", async () => {
+  test.setTimeout(900_000);
+  await play('johto-r42.replay', place('hgss:MAP_ROUTE_42', 434, 174, 'route-42'));
+  await play('johto-mortar.replay', place('hgss:MAP_MOUNT_MORTAR_1F_ENTRANCE', 21, 43, 'mount-mortar'));
+  await play('johto-mahogany.replay', place('hgss:MAP_MAHOGANY', 526, 176, 'mahogany'));
+  await play('johto-souvenirs.replay', place('hgss:MAP_MAHOGANY_SOUVENIR_SHOP', 5, 6, 'souvenir-shop'));
+  await play('johto-r43.replay', place('hgss:MAP_ROUTE_43', 537, 126, 'route-43'));
+  await play('johto-toll.replay', TOLL);
+  await play('johto-red.replay', RED);
+  await play('johto-lance.replay', LANCE);
+  await play('johto-low.replay', LOW);
+  await play('johto-alarm.replay', ALARM);
+  await play('johto-trap.replay', TRAP);
+  await play('johto-hideout-b2f.replay', hideout('B2F', 30, 16, 'hideout-b2f'));
+  await play('johto-hideout-electrode.replay', hideout('B2F', 20, 13, 'hideout-electrode'));
+  await play('johto-hideout-b3f.replay', hideout('B3F', 23, 17, 'hideout-b3f'));
+  await play('johto-ice.replay', ICE_BLOCK);
+  await play('johto-pryce.replay', place('hgss:MAP_MAHOGANY_GYM_LEADER_ROOM', 6, 7, 'mahogany-gym-pryce'));
+  await play('johto-whirlpool.replay', WHIRLPOOL);
+  await play('johto-whirl.replay', place('hgss:MAP_WHIRL_ISLANDS_1F', 37, 22, 'whirl-islands'));
 });
 
 const SINNOH = ['COAL', 'FOREST', 'COBBLE', 'FEN', 'RELIC', 'MINE', 'ICICLE', 'BEACON'].map((b) => `platinum:BADGE_ID_${b}`);

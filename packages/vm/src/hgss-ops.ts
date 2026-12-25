@@ -9,7 +9,7 @@ import { createEgg, createRandomPokemon, jsonEqual, PARTY_SIZE, setMoveSlot, typ
 import { bySource, cardStars, createTradeMon, giveOrTakeSeal, isMail, npcTrade, scoreCatch, sealsOwned } from '@opensinnoh/services';
 import { HEARTGOLD_COMMANDS } from './commands.ts';
 import { floorEntry, showFloorWindow } from './m1b-ops.ts';
-import { scriptBattle } from './m2a-ops.ts';
+import { battleOutcome, scriptBattle } from './m2a-ops.ts';
 import type { Handler, Runner } from './runner.ts';
 
 /** Platinum's species-with-article bank (M1B_BANKS.speciesNameWithArticles), HeartGold's msg_0238 through `ScriptGame.banks`. */
@@ -44,8 +44,6 @@ const KENYA_LETTER = [
   [[450, 15], [442, 82]], // ADVENTURE was fun, wasn't it?
   [[446, 1], [412, 41]], // ZUBAT was the one thing I wanted to avoid...
 ] as const;
-/** BATTLE_OUTCOME_WIN and BATTLE_OUTCOME_MON_CAUGHT. */
-const STATIC_WON: ReadonlySet<number> = new Set([1, 4]);
 /** MON_DATA_COOL … MON_DATA_TOUGH, in order. */
 const CONTEST_VALUES = ['cool', 'beauty', 'cute', 'smart', 'tough', 'sheen'] as const;
 /** GiveRandomSeal: the seals before SEAL_MYSTERY, each as likely as the player lacks of 99. */
@@ -53,6 +51,12 @@ const RANDOM_SEALS = { kinds: 77, max: 99, given: 3 };
 /** ov02_02245BC8: the lighthouse's lamp: when it clicks (SEQ_SE_DP_FW411) and hums (SEQ_SE_DP_F207), and its white light. */
 const LAMP = { clicks: [0, 30, 50, 60, 70, 80], hum: 50, lit: 90, out: 48, white: 60, in: 18 };
 const SE_LAMP = { click: 2187, hum: 2188 };
+/** SEQ_SE_GS_SAIREN, the Rocket hideout's alarm, and the hideout's machines (room models), each run by its Electrode (FLAG_UNK_96B on). */
+const SE_SIREN = 2173;
+const HIDEOUT_MACHINES = [{ flag: 0x96b, model: 149 }, { flag: 0x96c, model: 152 }, { flag: 0x96d, model: 153 }];
+/** sub_02066C1C: the vars of the maps a story edits (VAR_UNK_4036 on) and the number each holds while edited: Mahogany's tree, the Lake of Rage, … */
+const EDITED_MAPS = { var: 0x4036, values: [0x6208, 0xf229, 0x0382, 0x1228] };
+const SPECIES_DRAGONITE = 149;
 /** DIR_*. */
 const DIRS = ['up', 'down', 'left', 'right'] as const;
 
@@ -417,12 +421,13 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
       const level = levelledWild(r.registries, r.state.badges, r.game.ns, r.val(t, a[1]));
       return scriptBattle(r, t, c, { kind: 'static', trainers: [], wild: [{ species: r.record(t, a[0], 'species'), level, ...(shiny ? { shiny } : {}) }] });
     },
-    // ScrCmd_GetStaticEncounterOutcome: BATTLE_OUTCOME_*, Platinum's numbers. ScrCmd_StaticWildWonOrCaughtCheck: 1 for either.
+    // ScrCmd_GetStaticEncounterOutcome: BATTLE_OUTCOME_*, Platinum's numbers. ScrCmd_StaticWildWonOrCaughtCheck: 0 for
+    // either (IsBattleResultStaticWildWin), 1 when the Pokémon is still there.
     get_static_encounter_outcome: (t, c, a) => h('get_battle_result')(t, c, a),
-    static_wild_won_or_caught_check: (t, c, a) => {
-      const dest = r.ref(a[0], 'var');
-      h('get_battle_result')(t, c, a);
-      r.setVar(t, dest, STATIC_WON.has(r.getVar(t, dest)) ? 1 : 0);
+    static_wild_won_or_caught_check: (t, _c, a) => {
+      // 1 reads the field's last battle (VAR_BATTLE_RESULT): the hideout's floor asks as it returns from an Electrode.
+      const outcome = r.val(t, a[1]) === 1 ? r.field.battleDone()!.outcome : battleOutcome(t, 'static_wild_won_or_caught_check');
+      r.setVar(t, r.ref(a[0], 'var'), outcome === 'won' || outcome === 'caught' ? 0 : 1);
       return 'yield';
     },
     // ScrCmd_CreateRoamer (ROAMER_RAIKOU 0, ROAMER_ENTEI 1) and ScrCmd_GiveRibbon (slot, ribbon).
@@ -505,6 +510,43 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
         return tick++ > LAMP.lit + LAMP.out + LAMP.white && r.field.fadeDone();
       });
     },
+    // --- Route 42 to the Lake of Rage (docs/research/johto-expansion.md J8) ---
+    // The field task of the Whirlpool field move, with the party slot.
+    whirlpool: (t, c, a) => {
+      r.field.whirlpool(r.val(t, a[0]));
+      return r.pause(c, () => r.field.whirlpoolDone());
+    },
+    // map_matrix.c's edited maps (scrcmd_c.c ScrCmd_530): each has a var that is this number while it is edited.
+    hg_cmd_530: (t, _c, a) => {
+      const index = r.val(t, a[0]);
+      r.setVar(t, r.source('vars', EDITED_MAPS.var + index)!, r.val(t, a[1]) ? EDITED_MAPS.values[index]! : 0);
+      return 'continue';
+    },
+    // ScrCmd_MultiBattle (partner, enemy, enemy, …): Platinum's tag battle.
+    multi_battle: (t, c, a) => h('start_tag_battle')(t, c, a.slice(0, 3)),
+    // ScrCmd_708: a trap in the hideout's floor. ScrCmd_709: the alarm of its Persian statues, while the siren sounds.
+    hg_cmd_708: (t, c, a) => {
+      const kind = (['shock', 'gas', 'rock'] as const)[r.val(t, a[0])];
+      if (!kind) throw new Error(`hg_cmd_708: no trap ${r.val(t, a[0])}`);
+      r.field.floorTrap(kind);
+      return r.pause(c, () => r.field.floorTrapDone());
+    },
+    hg_cmd_709: (_t, c) => {
+      r.field.alarm(r.source('sequences', SE_SIREN)!);
+      return r.pause(c, () => r.field.alarmDone());
+    },
+    // ScrCmd_710: the hideout's three machines run while their Electrode is there.
+    hg_cmd_710: () => {
+      for (const { flag, model } of HIDEOUT_MACHINES) r.field.stopProp(`${r.game.ns}:prop/room/${model}` as Id, r.getFlag(r.source('flags', flag)!));
+      return 'continue';
+    },
+    // ScrCmd_775: Lance and his Dragonite fly off.
+    hg_cmd_775: (t, c, a) => {
+      r.field.flyOff(r.source('species', SPECIES_DRAGONITE)!, [r.val(t, a[0]), r.val(t, a[1])]);
+      return r.pause(c, () => r.field.flyOffDone());
+    },
+    // ScrCmd_ScriptOverlayCmd loads and frees a code overlay: nothing here.
+    script_overlay_cmd: () => 'continue',
     // ScrCmd_815: which app the touch screen shows after the naming screen. There is one screen here.
     hg_cmd_815: () => 'continue',
     // scrcmd_party.c ScrCmd_MonAddFriendship (amount, slot).

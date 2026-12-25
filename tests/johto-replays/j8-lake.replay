@@ -1,0 +1,220 @@
+from j8-route42.replay
+# Johto J8: Mahogany's Center, the RageCandyBar man, Route 43 with the Rockets' toll, the Lake of Rage: the red Gyarados, and Lance flies off to Mahogany.
++0 wild flee
++0 press up
+until position 8 13 1200
++0 release up
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 8 18 1200
++0 release down
+advance text 6000
++0 press down
+until state player.zone "hgss:MAP_MAHOGANY" 1200
++0 release down
+advance text 6000
+# the RageCandyBar man at the way to Route 44
++0 press left
+until position 528 184 1200
++0 release left
+advance text 6000
++0 press up
+until position 528 176 1200
++0 release up
+advance text 6000
++0 press right
+until position 539 176 1200
++0 release right
+advance text 6000
++0 press right
+until position 540 176 1200
++0 release right
+advance text 6000
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 press down
+until position 539 177 1200
++0 release down
+advance text 6000
++0 press left
+until position 527 177 1200
++0 release left
+advance text 6000
++0 press down
+until position 527 185 1200
++0 release down
+advance text 6000
++0 press left
+until position 523 185 1200
++0 release left
+advance text 6000
++0 press right
+until position 528 185 1200
++0 release right
+advance text 6000
++0 press up
+until position 528 175 1200
++0 release up
+advance text 6000
++0 press right
+until position 533 175 1200
++0 release right
+advance text 6000
++0 press up
+until position 533 168 1200
++0 release up
+advance text 6000
++0 press left
+until position 525 168 1200
++0 release left
+advance text 6000
++0 press up
+until position 525 166 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ROUTE_43_MAHOGANY_GATEHOUSE" 1200
++0 release up
+advance text 6000
++0 press up
+until position 5 3 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ROUTE_43" 1200
++0 release up
+advance text 6000
++0 press up
+until message 1200
++0 release up
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 524 144 1200
++0 release up
+advance text 6000
++0 press right
+until position 537 144 1200
++0 release right
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ROUTE_43_GATEHOUSE" 1200
++0 release up
+advance text 6000
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_ROUTE_43" 1200
++0 release up
+advance text 6000
+# a Trainer who turns about, on the only way
++0 press up
+until position 537 114 1200
++0 release up
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press left
+until position 534 114 1200
++0 release left
+advance text 6000
++0 press up
+until position 534 107 1200
++0 release up
+advance text 6000
++0 press left
+until position 529 107 1200
++0 release left
+advance text 6000
++0 press up
+until position 529 104 1200
++0 release up
+until message 6000
+advance text 6000
+battle auto 90000
+advance text 6000
++0 press up
+until position 529 96 1200
++0 release up
+advance text 6000
++0 press up
+until state player.zone "hgss:MAP_LAKE_OF_RAGE" 1200
++0 release up
+advance text 6000
+# out on the lake to the red Gyarados
++0 press up
+until position 529 79 1200
++0 release up
+advance text 6000
++0 press left
+until position 528 79 1200
++0 release left
+advance text 6000
++1 press a
++1 release a
+until yesno 600
++1 press a
++1 release a
+advance text 1200
+until idle 1200
++0 press up
+until position 527 73 1200
++0 release up
+advance text 6000
++0 press left
+until position 525 73 1200
++0 release left
+advance text 6000
++0 press up
++2 release up
+until idle
+# It swims about: until it is right ahead.
+until state objects[z=72].x 525 9000
++10 press a
++1 release a
+advance text 6000
+battle auto 90000
+advance text 6000
+advance text 6000
++0 assert state flags.hgss:FLAG_GOT_RED_SCALE true
++0 press down
+until position 525 79 1200
++0 release down
+advance text 6000
++0 press right
+until position 528 79 1200
++0 release right
+advance text 6000
+# Lance, who asks for help
++0 press right
+until position 530 79 1200
++0 release right
+advance text 6000
++0 press down
+until position 530 84 1200
++0 release down
+advance text 6000
++0 press left
+until position 528 84 1200
++0 release left
+advance text 6000
++0 press up
++2 release up
+until idle
++1 press a
++1 release a
+advance text 6000
+advance text 6000
++1 press a
++1 release a
+advance text 6000
++0 assert state vars.hgss:VAR_UNK_40A8 1

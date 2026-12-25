@@ -46,6 +46,8 @@ export interface HgssSpriteTables {
   sequences: ReadonlyMap<number, number>;
   /** Overlay 1's code and RAM address (the billboard infos point at their animation tables there). */
   overlay: { code: Uint8Array; ram: number };
+  /** The objects drawn as models: sprite → its model's record (`HGSS_TABLES.objectModels`). */
+  models: ReadonlyMap<number, Id>;
 }
 
 /**
@@ -111,6 +113,11 @@ export function importHgssSprites(
   for (const sprite of [...new Set(spriteIds)].sort((a, b) => a - b)) {
     const res = bySprite.get(sprite);
     if (!res) throw new Error(`sprite ${sprite} is not in the object resource table`);
+    const model = tables.models.get(sprite);
+    if (model) {
+      sprites.push({ id: id(sprite), sourceIndex: sprite, model });
+      continue;
+    }
     const set = setOf(res);
     sprites.push(set ? { id: id(sprite), sourceIndex: sprite, ...set } : { id: id(sprite), sourceIndex: sprite, model: null });
   }

@@ -384,7 +384,7 @@ export async function importHeartGold(
     tileBehaviors: field.tileBehaviors,
     props,
     cameras: field.cameras,
-    models: [...field.landModels, ...field.buildModels, ...title.models],
+    models: [...field.landModels, ...field.buildModels, ...field.objectModels, ...title.models],
     textureAnimations: field.textureAnimations,
     sprites,
     fonts: [font.record],

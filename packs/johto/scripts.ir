@@ -243,16 +243,6 @@ johto:Edge_ParkGateEast::
   release_all
   end
 
-johto:Edge_Route42Gate::
-  lock_all
-  message text(johto:Text_RoadClosed)
-  wait_button
-  close_message
-  apply_movement 255, movement(johto:MV_StepWest)
-  wait_movement
-  release_all
-  end
-
 johto:Edge_GlobalTerminal::
   lock_all
   message text(johto:Text_GlobalTerminalClosed)
@@ -571,6 +561,129 @@ johto:Kurt_Granddaughter/1::
   message text(hgss:msg_0571_T23R0501_00013)
   wait_button
   close_message
+  release_all
+  end
+
+johto:Route42_Hiker::
+  check_item item(platinum:ITEM_HM04), 1, var(platinum:VAR_RESULT)
+  compare_var_to_value var(platinum:VAR_RESULT), 0
+  go_to_if "eq", label(johto:Route42_Hiker/1)
+  lock_all
+  apply_movement 255, movement(hgss:scr_seq_R42/mv_17c)
+  wait_movement
+  get_player_map_pos var(hgss:var/32768), var(hgss:var/32769)
+  clear_flag flag(hgss:FLAG_HIDE_ROUTE_42_HIKER)
+  add_object 10
+  compare_var_to_value var(hgss:var/32769), 172
+  go_to_if "eq", label(johto:Route42_Hiker/2)
+  go_to label(johto:Route42_Hiker/4)
+
+johto:Route42_Hiker/1::
+  go_to label(hgss:scr_seq_R42_000)
+
+johto:Route42_Hiker/2::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_198)
+  go_to label(johto:Route42_Hiker/4)
+
+johto:Route42_Hiker/3::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_1a4)
+  go_to label(johto:Route42_Hiker/6)
+
+johto:Route42_Hiker/4::
+  compare_var_to_value var(hgss:var/32769), 173
+  go_to_if "eq", label(johto:Route42_Hiker/3)
+  go_to label(johto:Route42_Hiker/6)
+
+johto:Route42_Hiker/5::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_1b0)
+  go_to label(johto:Route42_Hiker/8)
+
+johto:Route42_Hiker/6::
+  compare_var_to_value var(hgss:var/32769), 174
+  go_to_if "eq", label(johto:Route42_Hiker/5)
+  go_to label(johto:Route42_Hiker/8)
+
+johto:Route42_Hiker/7::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_1bc)
+  go_to label(johto:Route42_Hiker/10)
+
+johto:Route42_Hiker/8::
+  compare_var_to_value var(hgss:var/32769), 175
+  go_to_if "eq", label(johto:Route42_Hiker/7)
+  go_to label(johto:Route42_Hiker/10)
+
+johto:Route42_Hiker/9::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_1c8)
+  go_to label(johto:Route42_Hiker/11)
+
+johto:Route42_Hiker/10::
+  compare_var_to_value var(hgss:var/32769), 176
+  go_to_if "eq", label(johto:Route42_Hiker/9)
+  go_to label(johto:Route42_Hiker/11)
+
+johto:Route42_Hiker/11::
+  wait_movement
+  play_se 1537
+  apply_movement 255, movement(hgss:scr_seq_R42/mv_184)
+  wait_movement
+  message text(johto:Text_HikerStrength)
+  wait_button
+  close_message
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_1d4)
+  wait_movement
+  compare_var_to_value var(hgss:var/32769), 172
+  go_to_if "eq", label(johto:Route42_Hiker/12)
+  go_to label(johto:Route42_Hiker/14)
+
+johto:Route42_Hiker/12::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_1dc)
+  go_to label(johto:Route42_Hiker/14)
+
+johto:Route42_Hiker/13::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_1f0)
+  go_to label(johto:Route42_Hiker/16)
+
+johto:Route42_Hiker/14::
+  compare_var_to_value var(hgss:var/32769), 173
+  go_to_if "eq", label(johto:Route42_Hiker/13)
+  go_to label(johto:Route42_Hiker/16)
+
+johto:Route42_Hiker/15::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_204)
+  go_to label(johto:Route42_Hiker/18)
+
+johto:Route42_Hiker/16::
+  compare_var_to_value var(hgss:var/32769), 174
+  go_to_if "eq", label(johto:Route42_Hiker/15)
+  go_to label(johto:Route42_Hiker/18)
+
+johto:Route42_Hiker/17::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_210)
+  go_to label(johto:Route42_Hiker/20)
+
+johto:Route42_Hiker/18::
+  compare_var_to_value var(hgss:var/32769), 175
+  go_to_if "eq", label(johto:Route42_Hiker/17)
+  go_to label(johto:Route42_Hiker/20)
+
+johto:Route42_Hiker/19::
+  apply_movement 10, movement(hgss:scr_seq_R42/mv_224)
+  go_to label(johto:Route42_Hiker/21)
+
+johto:Route42_Hiker/20::
+  compare_var_to_value var(hgss:var/32769), 176
+  go_to_if "eq", label(johto:Route42_Hiker/19)
+  go_to label(johto:Route42_Hiker/21)
+
+johto:Route42_Hiker/21::
+  wait_movement
+  set_flag flag(hgss:FLAG_HIDE_ROUTE_42_HIKER)
+  remove_object 10
+  set_var_from_value var(hgss:VAR_UNK_4091), 1
+  release_all
+  end
+
+hgss:scr_seq_T24/off_f0::
   release_all
   end
 

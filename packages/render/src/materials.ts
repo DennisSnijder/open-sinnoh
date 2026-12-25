@@ -318,9 +318,9 @@ export class Materials {
 
   /**
    * Applies texture animations for a simulation tick; `held` ones (a test switch) stay at tick 0, `posed` ones
-   * (a map feature's: `FeaturesView.propPoses`) show the frame at their own tick.
+   * (a map feature's: `FeaturesView.propPoses`) show the frame at their own tick, `stopped` ones stand.
    */
-  animate(simTick: number, held: readonly string[] = [], posed: ReadonlyMap<Id, number> = new Map()): void {
+  animate(simTick: number, held: readonly string[] = [], posed: ReadonlyMap<Id, number> = new Map(), stopped: ReadonlySet<Id> = new Set()): void {
     for (const { opaque, part, partial, rest, anim } of this.fading) {
       const tick = posed.get(anim.id);
       const alpha = tick === undefined ? rest : anim.alpha[tick]!;
@@ -333,7 +333,8 @@ export class Materials {
       if (anim.kind === 'scroll') {
         const i = tick % anim.frames;
         const at = (v: number[] | number) => (typeof v === 'number' ? v : v[i]!);
-        material.map?.offset.set(at(anim.translateS), at(anim.translateT));
+        const [s, t] = (stopped.has(anim.id) && anim.stopped) || [at(anim.translateS), at(anim.translateT)];
+        material.map?.offset.set(s, t);
       } else if (frames) {
         const { shown } = frames[patternAt(frames, tick)]!;
         if (material.map !== shown) {

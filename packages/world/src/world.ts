@@ -1,5 +1,5 @@
 import { ContainmentUnits } from './containment.ts';
-import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, dailyRandomOf, daycareStep, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
+import { bySource, hasNumber, nsOf, undergroundStep, underground as undergroundState, battleTime, createPokemon, dailyRandomOf, daycareStep, dayOfWeek, dayPeriod, eggCycleLength, hasFieldSystems, FIELD_VARS, FRIENDSHIP_STEPS, isFeebasTile, isShiny, leadAbility, monGender, nextFieldRandom, onMainMatrix, POISON_STEPS, poisonDamage, Prng, readSpecialEncounters, readSystemVar, RECORD_CAUGHT_FISH, RECORD_EGGS_HATCHED, RECORD_FISH_GOT_AWAY, RECORD_STEPS, secondsSinceMidnight, seekerStep, SEEKER_SPIN, swarmDailyOf, swarmIndex, walkFriendship, writeSystemVar, type ClockTime, type Id, type Pokemon } from '@opensinnoh/core';
 import {
   LOCALID_CAMERA,
   LOCALID_FOLLOWER,
@@ -10,6 +10,7 @@ import {
   type BattleSetup,
   baseNs,
   dexOf,
+  pokeBallOf,
   GAME_RECORDS,
   gameOf,
   gameTables,
@@ -100,6 +101,12 @@ const DAYCARE_MOVEMENT = 11;
 
 /** The destroy-obstacle effect's animations are 45 frames (graphic/hiden_effect, ov6_02248050). */
 const DESTROY_OBSTACLE_TICKS = 45;
+/** ov02_022462E8: the hideout's alarm tints the field red, up and down this many of 31 levels, a tick each. */
+const ALARM_LEVELS = 12;
+const ALARM_COLOR: [number, number, number] = [1, 0, 0];
+/** Lance's flight off (`flyOff`): out of sight in this many ticks, faster and faster. */
+const FLIGHT_TICKS = 40;
+const FLIGHT_EASE = 6;
 /** Decomp SystemVars_IncrementAmitySquareStepCount: the counter stops at 10000. */
 const AMITY_STEPS_MAX = 10000;
 /** Decomp SysTask_DoContestCameraFlash: BrightnessController_StartTransition over 6 frames. */
@@ -326,6 +333,12 @@ export class FieldWorld implements OpenSinnohWorld {
   /** The weather's loop sound and lightning (weather-tasks.ts). */
   private readonly weatherTasks: WeatherTasks;
   private cutIn: HmCutIn | null = null;
+  /** The floor trap's effect (`floorTrap`), the alarm (`alarm`) and the props that stand still (`stopProp`) of the Rocket hideout. */
+  private trap: number | null = null;
+  private siren: { sequence: Id; ticks: number } | null = null;
+  private stoppedProps = new Set<Id>();
+  /** The characters who fly off (`flyOff`), ticks since the cut-in. */
+  private flight: { objects: Actor[]; ticks: number } | null = null;
   private shownCutIn: HmCutIn | null = null;
   /** Fly (`fly`): the cut-in, the map change and the landing; the Pokémon that flies. */
   private flyTask: { task: FlyTask; slot: number } | null = null;
@@ -447,7 +460,7 @@ export class FieldWorld implements OpenSinnohWorld {
       walkInPlace: followerWalkInPlace,
       storyPartner: () => this.state.hasPartner || !!this.follower(),
       // Fly recalls it too; the map load then brings it back waiting under the player.
-      riding: () => !!this.flyTask || !!this.teleportTask || ['surf', 'dismount', 'waterfall', 'rockClimb'].includes(this.avatar.taskKind() ?? ''),
+      riding: () => !!this.flyTask || !!this.teleportTask || ['surf', 'dismount', 'waterfall', 'whirlpool', 'rockClimb'].includes(this.avatar.taskKind() ?? ''),
     });
   }
 
@@ -856,8 +869,9 @@ export class FieldWorld implements OpenSinnohWorld {
     this.featureSprite = null;
 
     this.zone = this.get('zones', zoneId);
+    const low = !saved && this.lowWater();
     // A save keeps its weather (the DS does not run FieldMapChange_UpdateGameData when continuing).
-    if (!saved) this.state.weather = this.mapChangeWeather(this.zone);
+    if (!saved) this.state.weather = low || this.mapChangeWeather(this.zone);
     // Decomp FieldMapChange_UpdateGameData on a warp: a blackout spawn's map becomes the blackout destination.
     if (!saved && this.zone.blackOut) this.state.blackOut = this.zone.id;
     // The DS loads the matrix with the map, with its game-state edits (Matrix.variants).
@@ -874,6 +888,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.camera = null;
     this.doors = [];
     this.scriptProps = [];
+    this.stoppedProps.clear();
     const honey = newGameRecord(this.reg).specialEncounters?.honeyTrees;
     this.honey = honey ? { matrix: this.matrix.id, shakes: new HoneyTreeShakes(honeyTreePlacements(this.reg, this.matrix.id, honey, this.zone.id), this.matrix.width) } : null;
     this.honeyCell = null;
@@ -956,6 +971,15 @@ export class FieldWorld implements OpenSinnohWorld {
   /** The battle palette: the saved clock's period (decomp FieldSystem_GetTimeOfDay → the background offset). */
   private battleTime() {
     return battleTime(dayPeriod(this.state.gameTime.now.hour));
+  }
+
+  /** The Lake of Rage at low water (`GameTables.lowWater`), decided before its matrix loads: the clear sky it then has, or null. */
+  private lowWater(): Id | null {
+    const lake = this.reg.gameTables.get(gameOf(this.reg, this.zone.id).tables)?.lowWater;
+    if (!lake) return null;
+    const low = lake.zones.includes(this.zone.id) && dayOfWeek(this.date()) === lake.day && this.flag(lake.flag);
+    this.state.vars[lake.var] = low ? lake.value : 0;
+    return low && this.zone.id === lake.zones[0] ? lake.clear : null;
   }
 
   private mapChangeWeather(zone: Zone): Id {
@@ -1855,6 +1879,12 @@ export class FieldWorld implements OpenSinnohWorld {
     this.cameraPrev = [...this.cameraCur];
 
     if (this.cutIn?.step()) this.cutIn = null;
+    if (this.siren && ++this.siren.ticks % (2 * ALARM_LEVELS) === 0 && !this.sound.audio.sePlaying(this.siren.sequence)) this.siren = null;
+    if (this.flight && !this.cutIn) {
+      const rise = ++this.flight.ticks ** 2 / FLIGHT_EASE;
+      for (const a of this.flight.objects) a.offset = [0, rise, 0];
+      if (this.flight.ticks === FLIGHT_TICKS) this.flight = null;
+    }
     this.stepFade();
     if (this.warpState) this.stepWarp();
     this.ugTransit.step();
@@ -2425,6 +2455,14 @@ export class FieldWorld implements OpenSinnohWorld {
     if (wobble) view.wobble = wobble;
     const alpha = this.sweet?.alpha() ?? 0;
     if (alpha > 0) view.tint = { color: SWEET_SCENT_COLOR, alpha };
+    if (this.siren) {
+      const t = this.siren.ticks % (2 * ALARM_LEVELS);
+      view.tint = { color: ALARM_COLOR, alpha: Math.min(t, 2 * ALARM_LEVELS - t) / 31 };
+    }
+    if (this.stoppedProps.size) {
+      view.features ??= { models: [] };
+      view.features.stoppedProps = [...this.stoppedProps];
+    }
     const shipScene = this.boat?.view();
     if (shipScene) view.shipScene = shipScene;
     const dw = this.distortion();
@@ -3483,6 +3521,47 @@ export class FieldWorld implements OpenSinnohWorld {
 
   waterfallDone(): boolean {
     return this.avatar.taskDone('waterfall');
+  }
+
+  whirlpool(slot: number): void {
+    this.avatar.whirlpool(slot);
+  }
+
+  whirlpoolDone(): boolean {
+    return this.avatar.taskDone('whirlpool');
+  }
+
+  floorTrap(kind: 'shock' | 'gas' | 'rock'): void {
+    this.trap = this.effects.addNamed(`FLOOR_TRAP_${kind.toUpperCase()}`, 'trap', [...this.hero.cur]);
+  }
+
+  floorTrapDone(): boolean {
+    return !this.effects.has(this.trap);
+  }
+
+  alarm(sequence: Id): void {
+    this.siren = { sequence, ticks: 0 };
+  }
+
+  alarmDone(): boolean {
+    return this.siren === null;
+  }
+
+  stopProp(prop: Id, stopped: boolean): void {
+    this.get('props', prop);
+    if (stopped) this.stoppedProps.add(prop);
+    else this.stoppedProps.delete(prop);
+  }
+
+  flyOff(species: Id, objects: number[]): void {
+    // A personality of 0 would be shiny.
+    const mon = createPokemon(dexOf(this.reg), { species, level: 100, pid: 0xffff, otId: 0, otName: '', otGender: 'male', ivs: 0, ball: pokeBallOf(this.reg), met: { zone: this.zone.id, level: 100, date: this.date() } });
+    this.cutIn = this.newCutIn(mon);
+    this.flight = { objects: objects.map((id) => this.resolve(id)), ticks: 0 };
+  }
+
+  flyOffDone(): boolean {
+    return this.flight === null;
   }
 
   /** Decomp ScrCmd_UseRockClimb: along the rock wall the player faces. */
