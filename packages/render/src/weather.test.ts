@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Id } from '@opensinnoh/core';
 import { WEATHER_LOAD_TICKS } from '@opensinnoh/contracts';
-import { WeatherFades, fogFadeDensities } from './weather.ts';
+import { followOffset, WeatherFades, fogFadeDensities } from './weather.ts';
 
 const densities = Array.from({ length: 32 }, (_, i) => i * 4);
 const drawn = { sprites: { image: 'test:weather/sprites.png' as Id, cells: [], frames: [] }, spawner: { load: [4, 0] as [number, number], steady: [4, 0] as [number, number], prewarm: [20, 10, 1] as [number, number, number] } };
@@ -81,4 +81,12 @@ it('fades the fog BG layer in whole sixteenths', () => {
   const s = { weather: fogBg, phase: 'in' as const, t: 0 };
   expect([0, 4, 15, 30, 40].map((t) => Math.round(WeatherFades.layerLevel({ ...s, t }) * 9))).toEqual([0, 1, 4, 9, 9]);
   expect([0, 30].map((t) => Math.round(WeatherFades.layerLevel({ ...s, phase: 'out', t }) * 9))).toEqual([9, 0]);
+});
+
+it("moves a layer that follows the camera by whole pixels, three quarters of the way down, swaying", () => {
+  const follow = { y: 0.75, sway: [0, -1, -2], swayTicks: 8 };
+  expect(followOffset(follow, { x: 0, y: 0 }, 0)).toEqual([0, 0]);
+  expect(followOffset(follow, { x: 16.5, y: 16 }, 8)).toEqual([15, 12]);
+  expect(followOffset(follow, { x: -16.5, y: -2 }, 16)).toEqual([-19, -2]);
+  expect(followOffset(follow, { x: 0, y: 0 }, 24)).toEqual([0, 0]);
 });

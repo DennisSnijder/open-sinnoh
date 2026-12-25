@@ -32,6 +32,14 @@ function hazed(weather: Weather, fog: NonNullable<Weather['fog']>): NonNullable<
  */
 
 /**
+ * How far a layer that follows the camera is moved at `tick` (Weather.layer.follow), in image px: `moved` = the camera's
+ * way since the map load in DS px (ov5_021DB144 adds each tick's shift, three quarters of it down, and the sway).
+ */
+export function followOffset(follow: { y: number; sway: readonly number[]; swayTicks: number }, moved: { x: number; y: number }, tick: number): [number, number] {
+  return [Math.floor(moved.x) + follow.sway[Math.floor(tick / follow.swayTicks) % follow.sway.length]!, Math.floor(moved.y * follow.y)];
+}
+
+/**
  * The BG layer's scroll at `tick` (G2_SetBG2Offset): the image pixel at the DS screen's top-left, in
  * 0..255 (the 256×256 BG wraps). Pure; exported for tests.
  */
@@ -261,6 +269,8 @@ export class WeatherOverlay {
   private size = { width: 256, height: 192 };
   /** The camera at the last shift (ov5_021D7028's unk_B8C); null until the first frame of a map. */
   private lastCamera: { x: number; z: number } | null = null;
+  /** The camera's way since the map load, DS px (a layer that follows it). */
+  private moved = { x: 0, y: 0 };
 
   /** `load` reads a pack PNG; `failed` is the renderer's rejection handler. */
   constructor(
@@ -329,6 +339,7 @@ export class WeatherOverlay {
     if (instant) {
       this.tick = tick - 1;
       this.lastCamera = null;
+      this.moved = { x: 0, y: 0 };
     }
     // Catch up at most a second of particle ticks (a hidden tab must not spin here); the fades keep the whole count.
     const skipped = Math.max(0, tick - this.tick - 30);
@@ -348,6 +359,8 @@ export class WeatherOverlay {
         const dz = camera.z - last.z;
         const dy = dz * (dz <= 0 ? camera.perZ[0] : camera.perZ[1]);
         for (const d of this.drawings.values()) for (const tile of d.tiles.values()) tile.sim.shift(dx, dy);
+        this.moved.x += dx;
+        this.moved.y += dy;
       }
       this.lastCamera = { x: camera.x, z: camera.z };
     }
@@ -370,7 +383,7 @@ export class WeatherOverlay {
     if (layer) {
       const l = layer.shown.weather.layer!;
       this.layerUniforms.uMap.value = layer.texture;
-      const [ox, oy] = layerOffset(l.scroll, tick);
+      const [ox, oy] = l.follow ? followOffset(l.follow, this.moved, tick) : layerOffset(l.scroll, tick);
       this.layerUniforms.uOrigin.value.set(Math.round((width - 256) / 2) - ox, Math.round((height - 192) / 2) - oy);
       this.layerUniforms.uAlpha.value = l.alpha * WeatherFades.layerLevel(layer.shown);
     }

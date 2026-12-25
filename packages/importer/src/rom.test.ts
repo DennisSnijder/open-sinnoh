@@ -462,6 +462,11 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     const heal = sprites.get('platinum:OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL')!.animations!;
     expect(['pose-give', 'pose-receive'].map((k) => heal[k]!.reduce((n, f) => n + f.ticks, 0))).toEqual([21, 21]);
     expect(Object.keys(sprites.get('platinum:OBJ_EVENT_GFX_PLAYER_M_POKETCH')!.animations!)).toContain('pose-poketch-left');
+    // Saving: nine frames once, the notebook out and the pen writing.
+    for (const g of ['M', 'F']) {
+      const save = sprites.get(`platinum:OBJ_EVENT_GFX_PLAYER_${g}_SAVE`)!.animations!['pose-save']!;
+      expect(new Set(save.map((f) => f.frame)).size, g).toBeGreaterThan(1);
+    }
     // Left as model: null: gfx 117 and 119, the berry soil (its plant is drawn instead), the invisible gfx (the snowball is the fldeff model).
     expect(sprites.get('platinum:OBJ_EVENT_GFX_GIRATINA_ORIGIN')).toMatchObject({ atlas: 'platinum:sprites/393.png', frameSize: 128, frameCount: 2 });
     expect(sprites.get('platinum:OBJ_EVENT_GFX_GIRATINA_ORIGIN')!.animations!['stand-down']).toEqual([{ frame: 0, ticks: 10 }, { frame: 1, ticks: 10 }]);
@@ -538,8 +543,8 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
   it('decodes the weather task table: fog, particles, darkness and yearly weathers', () => {
     const weathers = reg<{ name: string; particles?: { kind: string; count: number; sprites: { image: string; cells: { w: number; h: number }[]; frames: number[] }; spawner: unknown }; fog?: { slope: number; offset: number; densities: number[] }; darkness?: { radius: number }; yearly?: string[]; pending?: unknown }>('weathers');
     const w = (n: string) => weathers.get(`platinum:${n}`)!;
-    // Weather BG layers we do not import yet: SLOW_ASHFALL, 20, 23–25.
-    expect([...weathers.values()].filter((x) => x.pending).map((x) => [x.name, x.pending])).toEqual(['SLOW_ASHFALL', '20', '23', '24', '25'].map((n) => [n, ['layer']]));
+    // Weather BG layers we do not import yet: SLOW_ASHFALL, 20, 24, 25.
+    expect([...weathers.values()].filter((x) => x.pending).map((x) => [x.name, x.pending])).toEqual(['SLOW_ASHFALL', '20', '24', '25'].map((n) => [n, ['layer']]));
     expect(w('OVERWORLD_WEATHER_FOG').fog).toMatchObject({ slope: 6, offset: 30037 });
     expect(w('OVERWORLD_WEATHER_FOG').fog!.densities.slice(0, 3)).toEqual([0, 4, 8]);
     expect(w('OVERWORLD_WEATHER_BLIZZARD').particles).toMatchObject({ kind: 'blizzard', count: 48, spawner: { load: [10, 1], steady: [10, 1], prewarm: [20, 2, 2] } });
@@ -557,7 +562,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
   });
 
   it('imports the weather BG layers: cloud shade, fog veil, sand and snow (Unk_ov5_021F8D90)', () => {
-    const weathers = reg<{ name: string; layer?: { image: string; scroll: [number, number]; alpha: number; under?: true } }>('weathers');
+    const weathers = reg<{ name: string; layer?: { image: string; scroll: [number, number]; alpha: number; under?: true; follow?: { y: number; sway: number[]; swayTicks: number } } }>('weathers');
     const layers = Object.fromEntries([...weathers.values()].filter((x) => x.layer).map((x) => [x.name, x.layer]));
     expect(layers).toEqual({
       CLOUDY: { image: 'platinum:weather/bg5.png', scroll: [0, 0], alpha: 4 / 16 },
@@ -566,11 +571,13 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       FOG: { image: 'platinum:weather/bg6.png', scroll: [0, 0], alpha: 9 / 16 },
       DEEP_FOG: { image: 'platinum:weather/bg6.png', scroll: [0, 0], alpha: 9 / 16 },
       '21': { image: 'platinum:weather/bg0.png', scroll: [6, -6], alpha: 1 },
+      // Eterna Forest's light, which moves with the camera and sways by the ROM's 64 steps.
+      '23': { image: 'platinum:weather/bg9.png', scroll: [0, 0], alpha: 7 / 16, follow: { y: 0.75, sway: expect.toSatisfy((s: number[]) => s.length === 64 && s.every((v) => v <= 0 && v >= -2)), swayTicks: 8 } },
       // Behind the 3D field (BG2 priority 3): the League's white sky, and CLEAR_13's BG.
       CLEAR_8: { image: 'platinum:weather/bg6.png', scroll: [0, 0], alpha: 1, under: true },
       CLEAR_13: { image: 'platinum:weather/bg8.png', scroll: [0, 0], alpha: 1, under: true },
     });
-    expect([...assets.keys()].filter((k) => k.startsWith('weather/bg')).sort()).toEqual(['weather/bg0.png', 'weather/bg1.png', 'weather/bg5.png', 'weather/bg6.png', 'weather/bg8.png']);
+    expect([...assets.keys()].filter((k) => k.startsWith('weather/bg')).sort()).toEqual(['weather/bg0.png', 'weather/bg1.png', 'weather/bg5.png', 'weather/bg6.png', 'weather/bg8.png', 'weather/bg9.png']);
     // The cloud and fog BGs are one flat colour: dark slate (7, 7, 8) and white.
     const pixel = (path: string) => [...decodeImage(assets.get(path)!).rgba.subarray(0, 4)];
     expect(pixel('weather/bg5.png')).toEqual([58, 58, 66, 255]);
