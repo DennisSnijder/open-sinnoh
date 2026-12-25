@@ -1152,6 +1152,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   backdrop and scaled, turned and shaded about the Pokémon's centre): the visual round's outfits in a full contest, none
   in the Dance Competition alone (sub_02095338 clears them). The acting round draws the battle back picture, as the DS
   does, with no accessories.
+- **The dance is one picture** (ui/contest-dance.ts, contest-dance-layout.ts) where the DS has two screens: the stage fills
+  the view with the dancers as large as fits, the beat line runs under them, and the four step buttons, cut out of the
+  touch screen's picture, stand on the stage beside them (wide views), on their cloth under the line (upright phones) or in
+  a row there, left, front, up, right (phones on their side). They stay for the whole round, dimmed as on the DS while no
+  step is taken. Only the drawing differs: the round's own coordinates, timing and touch ids are the DS's.
 - **The acting screen** is the DS main screen as one canvas; the touch screen's move and judge menus are a card over
   the stage while the player chooses (its own place under the stage on phones in portrait), and the judge buttons
   carry the judges' voltage meters, which the card covers.
