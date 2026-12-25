@@ -4,6 +4,7 @@ import type { BillboardSprite, Facing, GameState, ModelSprite, Registries } from
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
 import { meshesOf } from './lit.ts';
+import type { CutawaySprite } from './cutaway.ts';
 import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
@@ -309,8 +310,8 @@ export class Actors {
   /** The DS shadow model, once loaded (packs without FIELD_EFFECT_SHADOW keep the ellipse). */
   shadowModel: THREE.Object3D | null = null;
   private shadowPending = false;
-  /** The player's sprite this frame (its billboard's anchor), for the angled camera's cutaway. */
-  player: { feet: THREE.Vector3; frameSize: number; visible: boolean } | null = null;
+  /** The player's sprite this frame (its billboard's), for the angled camera's cutaway. */
+  player: (CutawaySprite & { visible: boolean }) | null = null;
   /** The shadow's eased look (alpha of 31, x/z scale) and the tick it was last stepped at (-1: snap). */
   private shadowLook: { alpha: number; x: number; z: number; tick: number } = { ...SHADOW_BY_PERIOD.day, tick: -1 };
   /** Goes up with every `clear`: a sprite whose load a clear overtakes is dropped. */
@@ -602,7 +603,7 @@ export class Actors {
     // The DS turns the picture inside its quad (fldeff 197, a texture animation): clockwise, about its middle.
     a.object.center.set(0.5, a.plain.value ? 0.5 : 0);
     if (a.plain.value) a.object.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.field.camera.quaternion), a.record.frameSize / 2);
-    if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = { feet, frameSize: a.record.frameSize, visible: v.visible };
+    if (v.localId === LOCALID_PLAYER && v.home === undefined && kind === 'live') this.player = { feet: feet.clone().setY(feet.y + (v.sink ?? 0)), lift: a.depthLift.value, frameSize: a.record.frameSize, visible: v.visible };
     a.anchorZ.value = feet.z;
     // The angled camera looks down less steeply than a stair rises: the steps above a character on a stair down to
     // the north hide its lower half (or all of it), where the DS camera shows it whole.

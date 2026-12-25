@@ -748,9 +748,9 @@ class Field implements FieldRenderer {
     this.composite.clear(this.renderer);
     // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
     const player = this.enhancedCamera && !photo && this.actors.player?.visible ? this.actors.player : null;
-    placeCutaway(this.camera, player?.feet ?? null, player?.frameSize ?? 0, this.composite.target.width, this.composite.target.height, this.dsPixel);
+    placeCutaway(this.camera, player, this.composite.target.width, this.composite.target.height, this.dsPixel);
     this.renderer.render(this.scene, this.camera);
-    placeCutaway(this.camera, null, 0, 0, 0, 1);
+    placeCutaway(this.camera, null, 0, 0, 1);
     // Enhanced post: the composite goes to the pipeline's buffer, which draws it to the screen with its effects.
     const post = enhanced && needsPost(this.enhancedConfig!) ? enhanced : null;
     if (post) {

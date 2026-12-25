@@ -3,7 +3,7 @@
  * on a fogged route (Route 210 North) draws its fog from linear depth, so the field fades into the DS's fog colour
  * rather than into black; the night glows on a town's lamps and lit windows in SUBTLE and CINEMATIC, and on the street
  * lamps the map draws as land, and nowhere else (no bloom on pale albedo, no glow on the Poké Mart's or the Pokémon Center's roof trim); the angled
- * camera's cutaway around the player under trees; the DS look, the same to the pixel after the enhanced ones; lamplight
+ * camera's cutaway around the player under trees, and none in the ground at its feet; the DS look, the same to the pixel after the enhanced ones; lamplight
  * on the ground, light through leaves, rain puddles and cloud shadows where and when they belong; and CINEMATIC's frame time on the phone (logged, with the quality the
  * renderer picked). Screenshots go to
  * test-artifacts/enhanced-visuals (gitignored: ROM content, never commit).
@@ -297,6 +297,39 @@ test('the angled camera cuts the trees away from the player', async () => {
   console.log(`cutaway (${project}): ${JSON.stringify({ ds, angled })}`);
   expect(ds, 'the DS camera draws the canopies over the player').toBeLessThan(0.9);
   expect(angled, 'the angled camera shows the player whole').toBeGreaterThan(0.98);
+  expect(errors).toEqual([]);
+});
+
+/**
+ * The cutaway leaves the ground at the player's feet, which has nothing under it but the black rear plane: at the top of
+ * a stair down to the north (Route 209), where the landing is higher than the feet, and in the Great Marsh's deep mud,
+ * where the sprite sinks below the ground.
+ */
+test('the cutaway opens no hole in the ground at the feet', async () => {
+  test.setTimeout(120_000);
+  for (const [zone, x, z] of [
+    ['ROUTE_209', 563, 696],
+    ['GREAT_MARSH_3', 44, 36],
+  ] as const) {
+    await arrive(zone, x, z, 'down', '12:00');
+    await look('follow', true);
+    await page.screenshot({ path: `${SHOTS}/${project}-${zone.toLowerCase().replace(/_/g, '-')}-feet-angled.png` });
+    // The ground under the sprite and a little to its sides, as far down as the hole reaches.
+    const black = await page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      const src = document.getElementById('main-canvas') as HTMLCanvasElement;
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [src.width, src.height];
+      const g = c.getContext('2d')!;
+      g.drawImage(src, 0, 0);
+      const px = g.getImageData(src.width * 0.46, src.height * 0.54, src.width * 0.08, src.height * 0.08).data;
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i]! + px[i + 1]! + px[i + 2]! < 12) n++;
+      return n / (px.length / 4);
+    });
+    console.log(`cutaway (${project}) ${zone}: ${JSON.stringify({ black })}`);
+    expect.soft(black, `${zone}: no void at the feet`).toBeLessThan(0.01);
+  }
   expect(errors).toEqual([]);
 });
 

@@ -33,19 +33,31 @@ const RADIUS = 0.6;
 const DEPTH_AT = 0.75;
 
 /**
- * Places the hole over a sprite standing at `feet` (world, the billboard's anchor) with frames `frameSize` units tall,
- * for `camera` drawing into a `width`×`height` buffer (`dsPixel` of its pixels per DS pixel); `feet` null turns it off.
+ * The sprite the hole shows: its billboard's anchor (world), its frames' height and its depth lift (`slopeDepthLift`).
+ * `feet` stays on the ground where the sprite sinks into mud or snow: the hole must not open in what it sank into.
  */
-export function placeCutaway(camera: THREE.Camera, feet: THREE.Vector3 | null, frameSize: number, width: number, height: number, dsPixel: number): void {
+export interface CutawaySprite {
+  feet: THREE.Vector3;
+  frameSize: number;
+  lift: THREE.Vector3;
+}
+
+/**
+ * Places the hole over a sprite for `camera` drawing into a `width`×`height` buffer (`dsPixel` of its pixels per DS
+ * pixel); null turns it off. The hole starts at the depth the sprite is drawn at: on a stair down to the north its lift
+ * brings it over the landing, which is the ground at its feet and has nothing under it to show.
+ */
+export function placeCutaway(camera: THREE.Camera, sprite: CutawaySprite | null, width: number, height: number, dsPixel: number): void {
   CUTAWAY_PIXEL.value = Math.max(1, Math.round(dsPixel));
   const c = CUTAWAY.value;
-  if (!feet) {
+  if (!sprite) {
     c.set(0, 0, 0, 0);
     return;
   }
+  const { feet, frameSize, lift } = sprite;
   const middle = feet.clone().setY(feet.y + frameSize / 2).project(camera);
   const edge = feet.clone().setY(feet.y + frameSize / 2 + frameSize * RADIUS).project(camera);
-  const head = feet.clone().setY(feet.y + frameSize * DEPTH_AT).project(camera);
+  const head = feet.clone().setY(feet.y + frameSize * DEPTH_AT).add(lift).project(camera);
   const px = (ndc: THREE.Vector3) => new THREE.Vector2((ndc.x * 0.5 + 0.5) * width, (ndc.y * 0.5 + 0.5) * height);
   const centre = px(middle);
   c.set(centre.x, centre.y, centre.distanceTo(px(edge)), head.z * 0.5 + 0.5);

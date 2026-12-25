@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { SPAN } from './lamp-light.ts';
-import { noiseTexture } from './noise.ts';
+import { GLINT_SHEET, noiseTexture } from './noise.ts';
 import { WATER_STEP } from '../composite.ts';
 import { BED_DEPTH } from '../water.ts';
 
@@ -216,6 +216,9 @@ void main() {
 #endif
 }`;
 
+/** The turn of the glints' sheets, column by column. */
+const GLINT_TURN = [GLINT_SHEET.turn[0], -GLINT_SHEET.turn[1], GLINT_SHEET.turn[1], GLINT_SHEET.turn[0]].map((v) => v.toFixed(3)).join(', ');
+
 const APPLY_FRAGMENT = /* glsl */ `
 ${COMMON}
 layout(location = 0) out vec4 outColor;
@@ -271,10 +274,11 @@ void main() {
 #endif
       // Sun or moon on the ripples: single texels, in sheets that drift; a river's run with it, a pond has few.
       float own = texelFetch(tNoise, ivec2(art + (water == 2 ? vec2(0.0, floor(uTwinkle * 6.0)) : vec2(0.0))) & 255, 0).a;
-      float sheet = texture(tNoise, art / 960.0 + vec2(uTime * 0.0035, -uTime * 0.005)).r;
+      vec4 n = texture(tNoise, mat2(${GLINT_TURN}) * art / ${GLINT_SHEET.across.toFixed(1)} + vec2(uTime * 0.0035, -uTime * 0.005));
+      float sheet = smoothstep(${GLINT_SHEET.edge[0].toFixed(2)}, ${GLINT_SHEET.edge[1].toFixed(2)}, mix(n.r, n.g, ${GLINT_SHEET.fine.toFixed(2)}));
       float seed = fract(own * 61.7 + floor(uTwinkle * 2.5 + own * 9.0) * 0.37);
       float share = water == 1 ? 0.022 : water == 2 ? 0.016 : 0.006;
-      color += uGlint * uWater * clear * step(1.0 - share, seed) * smoothstep(0.48, 0.76, sheet);
+      color += uGlint * uWater * clear * step(1.0 - share, seed) * sheet;
     } else {
       float pool = max(0.0, -light.a);
       if (pool > 0.0) {
