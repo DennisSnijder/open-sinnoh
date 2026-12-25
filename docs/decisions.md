@@ -538,7 +538,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The Distortion World** is one shared space addressed as the DS addresses it (matrix tile + room offset,
   height + altitude × 16). Walls and ceilings are surfaces with their own step tables; elevators, jump
   points, camera rows and the boulder puzzle follow the overlay's state machines. Room records are
-  imported, not an asset. No party follower there.
+  imported, not an asset. No party follower there. On a wall or the ceiling the sprite turns clockwise about its
+  middle, so its feet are on the surface; it and the dust there keep their quad's own depth.
 - **Weather** comes from the ROM's task table; changes without a map load fade as ov5_021D5F7C does.
   Yearly weathers read the saved game time. Particles are the tasks' own OAM sprites and spawn and update functions,
   ported per kind; a view wider or taller than the DS screen runs one task per DS screen, each clipped to its screen, so
