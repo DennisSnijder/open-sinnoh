@@ -11,8 +11,9 @@
  * of its rect (FrontierScrCmd_4E), the particles (BG0; under the characters in the Castle battle room, with BG2), a
  * Frontier Brain's cut-in (the room dimmed, the banner in its window, the mugshot, the name and the VS), a facility's
  * pre-battle wipe (the Hall's and the Arcade's black blocks on BG1; the Factory's and the Castle's line wipe, which draws
- * BG2 and BG3 one line pair at a time from the wipe's reference points), then the brightness fade. The message, menu and yes/no boxes are drawn over it by `drawScriptOverlay` in the same frame. Sheets
- * load on first use; until they have, their layer is not drawn.
+ * BG2 and BG3 one line pair at a time from the wipe's reference points). The message, menu and yes/no boxes are drawn over it by
+ * `drawScriptOverlay` in the same frame, and the brightness fade over all of it (screen-fade.ts). During a battle only the black
+ * stands around the battle's window. Sheets load on first use; until they have, their layer is not drawn.
  */
 import { newGameRecord, type AssetRef, type AssetSource, type FrontierView, type LoadedFont, type Registries, type Ui2dSheet } from '@opensinnoh/contracts';
 import { nsOf, type Id } from '@opensinnoh/core';
@@ -168,13 +169,17 @@ export function createFrontierDrawer(assets: AssetSource, registries: () => Regi
     for (const v of cutIn.vs) at(vs, v.cell, v.x, v.y, v.scale);
   };
 
-  return (ctx: CanvasRenderingContext2D, view: FrontierView | undefined, frame: DsFrame, font: LoadedFont) => {
+  return (ctx: CanvasRenderingContext2D, view: FrontierView | undefined, frame: DsFrame, font: LoadedFont, inBattle: boolean) => {
     if (!view) return;
     const scale = frame.scale;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    if (inBattle) {
+      ctx.restore();
+      return;
+    }
     // From here on the frame's top-left corner is 0, 0.
     ctx.translate(frame.x, frame.y);
     ctx.beginPath();
@@ -187,14 +192,14 @@ export function createFrontierDrawer(assets: AssetSource, registries: () => Regi
       const c = sheet.cells[index];
       if (!img || !c) return;
       if (!flip) {
-        ctx.drawImage(img, c.x, c.y, c.w, c.h, (x - cam.x + c.ox) * scale, (y - cam.y + c.oy) * scale, c.w * scale, c.h * scale);
+        ctx.drawImage(img, c.x, c.y, c.w, c.h, (x - cam.x - c.ox) * scale, (y - cam.y - c.oy) * scale, c.w * scale, c.h * scale);
         return;
       }
       // Mirrored about the sprite's origin (OAM H-flip).
       ctx.save();
       ctx.translate((x - cam.x) * scale, 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(img, c.x, c.y, c.w, c.h, c.ox * scale, (y - cam.y + c.oy) * scale, c.w * scale, c.h * scale);
+      ctx.drawImage(img, c.x, c.y, c.w, c.h, -c.ox * scale, (y - cam.y - c.oy) * scale, c.w * scale, c.h * scale);
       ctx.restore();
     };
     const lines = view.wipe?.kind === 'lines' ? view.wipe : null;
@@ -208,7 +213,7 @@ export function createFrontierDrawer(assets: AssetSource, registries: () => Regi
       if (!img || !c) return;
       points.forEach((room, i) => {
         // Room px to the cell's px (its origin offset).
-        const p = { x: room.x - c.ox, y: room.y - c.oy };
+        const p = { x: room.x + c.ox, y: room.y + c.oy };
         if (p.y < 0 || p.y >= c.h) return;
         const x0 = Math.max(0, p.x);
         const x1 = Math.min(c.w, p.x + 256);
@@ -280,11 +285,6 @@ export function createFrontierDrawer(assets: AssetSource, registries: () => Regi
     if (view.wipe?.kind === 'blocks') {
       ctx.fillStyle = '#000';
       for (const r of view.wipe.rects) ctx.fillRect(r.x * scale, r.y * scale, r.w * scale, r.h * scale);
-    }
-    if (view.fade) {
-      ctx.globalAlpha = view.fade.alpha;
-      ctx.fillStyle = view.fade.color === 'black' ? '#000' : '#fff';
-      ctx.fillRect(0, 0, 256 * scale, 192 * scale);
     }
     ctx.restore();
   };

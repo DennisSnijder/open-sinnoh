@@ -9,6 +9,7 @@ import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
 import { parseEnhanced, setEnhancedVisuals, visualStyleConfig, type EnhancedConfig } from '@opensinnoh/render';
+import { reduceFlashing } from '@opensinnoh/render/flash';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
 import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
@@ -726,7 +727,8 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     completeFrames = battleCovers || (black && session.renderer.loading()) ? 0 : black ? Math.min(completeFrames + 1, 2) : 2;
     battle.frame(fresh);
     // The overlay draws what the ticks left, but for the Underground radar, whose blips follow the drawn camera.
-    if (fresh || session.game.world.undergroundView()) {
+    // "Reduce flashing" eases a white fade by the frame.
+    if (fresh || session.game.world.undergroundView() || (reduceFlashing() && session.game.world.fadeState())) {
       clearOverlay();
       if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1));
       if (!battleCovers) {
@@ -737,6 +739,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         popupLayer().draw(overlayCtx, session.game.mapPopup(), popupScale);
         overlayCtx.restore();
       }
+      session.drawFade(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1));
     }
     // The touch panel is a card over the field, shown only while it has something to offer.
     const scriptView = session.game.scripts.view();
