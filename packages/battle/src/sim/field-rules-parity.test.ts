@@ -92,7 +92,7 @@ describe('lasting effects', () => {
 describe('the terrain underfoot', () => {
   const data = simData(registries, { stub() {} });
   const on = (terrain: string | null, move: string) => {
-    const sim = data.createBattle('wild', 'singles', { seed: 'sodium,00000000000000000000000000000000', strictChoices: true }, { terrain: terrain && (`fixture:TERRAIN_${terrain}` as Id) });
+    const sim = data.createBattle('wild', 'singles', { seed: 'sodium,00000000000000000000000000000000', strictChoices: true }, { terrain: terrain ? (`fixture:TERRAIN_${terrain}` as Id) : null });
     sim.setPlayer('p1', { team: [{ ...set([move]), species: 'Mosslet' }] });
     sim.setPlayer('p2', { team: [set(['splash'])] });
     for (const p of sim.getAllPokemon()) p.hp = p.maxhp = p.baseMaxhp = 999;

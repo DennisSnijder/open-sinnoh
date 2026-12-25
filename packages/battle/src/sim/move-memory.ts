@@ -2,7 +2,7 @@
  * What the DS remembers of each battler's moves, for the trainer AI and Torment. The sim keeps other histories: its
  * `lastMove` outlasts a turn lost to sleep, and its `attackedBy` holds damage from earlier turns.
  */
-import type { ActiveMove, Pokemon } from '@pkmn/sim';
+import type { ActiveMove, Battle, Pokemon } from '@pkmn/sim';
 
 export interface MoveMemory {
   /** movePrevByBattler: the move of its last move turn (a miss counts), '' when something stopped it from moving. */
@@ -31,6 +31,23 @@ export const torment = {
       const { previous } = moveMemory(pokemon);
       if (previous && previous !== 'struggle') pokemon.disableMove(previous);
     },
+  },
+};
+
+/**
+ * Decomp BtlCmd_TrySketch: the target's last move in Sketch's own slot, for good, with the PP it comes with. The slot is
+ * a base slot, so the controller takes it to the party; a Pokémon that has transformed cannot.
+ */
+export const sketch = {
+  inherit: true,
+  onHit(this: Battle, target: Pokemon, source: Pokemon) {
+    const last = target.lastMove;
+    const slot = source.moves.indexOf('sketch');
+    if (source.transformed || target.volatiles['substitute'] || !last || slot < 0) return false;
+    const move = this.dex.moves.get(last.id);
+    if (move.flags['nosketch'] || source.moves.includes(move.id)) return false;
+    source.moveSlots[slot] = source.baseMoveSlots[slot] = { move: move.name, id: move.id, pp: move.pp, maxpp: move.pp, target: move.target, disabled: false, used: false };
+    this.add('-activate', source, 'move: Sketch', move.name);
   },
 };
 

@@ -17,9 +17,10 @@ import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries,
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
 import { damageAbilities, damageItems, damageScripts } from './damage.ts';
 import { substitute } from './substitute.ts';
-import { endAction, moveMemoryScripts, torment } from './move-memory.ts';
+import { endAction, moveMemoryScripts, sketch, torment } from './move-memory.ts';
 import { skilllink } from './multihit.ts';
 import { pursuit } from './pursuit.ts';
+import { fleeMoves, smokeball } from './flee.ts';
 import { drawnTurns, shedskin } from './lasting.ts';
 import { hazards, runSwitch } from './switch-in.ts';
 import { settings } from './setting.ts';
@@ -339,11 +340,12 @@ export function simData(reg: Registries, log: StubLog): SimData {
 
   const dexOfItems = dexOf(reg);
   const packItems = new Map<string, Id>();
+  const simItem = (id: string) => (id === 'smokeball' ? { ...smokeball, id, exists: true } : gen4.items.get(id));
   /** Every Mail is the sim's one Mail (its item 137): held, knocked off, and never stolen, swapped or flung. */
   const mails = new Set([...reg.items.values()].filter((i) => i.pocket === 'mail').map((i) => i.id));
   for (const i of reg.items.values()) {
     if (mails.has(i.id) && !packItems.has('mail')) packItems.set('mail', i.id);
-    const known = gen4.items.get(toID(bare(i.id, 'ITEM_')));
+    const known = simItem(toID(bare(i.id, 'ITEM_')));
     if (known.exists && known.num > 0) packItems.set(known.id, i.id);
   }
 
@@ -388,7 +390,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
 
   const pursuitPatch = pursuit(gen4.moves.get('pursuit').condition!.onBeforeSwitchOut!);
   const drawn = Object.fromEntries(['disable', 'encore'].map((id) => [id, drawnTurns((gen4.moves.get(id).condition as { onStart: unknown }).onStart)]));
-  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...hazards, ...terrainMoves, ...drawn, substitute, pursuit: pursuitPatch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, substitute, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
 
   // The rows of one attacking type, in table order.
   const rows = new Map([...reg.types.values()].map((t) => [toID(bare(t.id, 'TYPE_')), t.matchups.map((m) => toID(bare(m.type, 'TYPE_')))]));
@@ -397,7 +399,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
   const modid = `gen4os${mods++}`;
   const dex = new PackDex(modid);
   // loadData consumes inheritance markers, including nested conditions. Every pack needs its own patch data.
-  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, shedskin, skilllink }, Items: { ...accuracyItems, ...damageItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
+  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, shedskin, skilllink }, Items: { smokeball, ...accuracyItems, ...damageItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
   const formats = new Map<string, unknown>();
   const formatFor = (kind: BattleKind, gameType: SimGameType = 'singles', weather?: BattleWeather) => {
     const key = kind === 'first' || kind === 'tutorial' ? kind : 'normal';
