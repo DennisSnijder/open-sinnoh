@@ -745,11 +745,12 @@ class Field implements FieldRenderer {
 
   /**
    * A frame without a tick draws what the last one drew: the look has no effect of its own (the enhanced visuals run on
-   * wall time, a fade may ease by the frame) and the field is drawn at its last tick (`alpha` 1) or holds nothing that
-   * moves between two ticks. Whatever this misses at worst moves at the DS's 30 Hz until the next tick redraws it.
+   * wall time), no scene loads under a closed screen (the ticks wait for it, and drawing is what loads it), and the
+   * field is drawn at its last tick (`alpha` 1) or holds nothing that moves between two ticks. Whatever this misses at
+   * worst moves at the DS's 30 Hz until the next tick redraws it.
    */
   private repeatsPicture(view: FieldView, alpha: number): boolean {
-    if (this.enhancedConfig || view.storyScene || view.shipScene || view.tint || this.cameraRegions.blending) return false;
+    if (this.enhancedConfig || view.storyScene || view.shipScene || view.tint || this.world.fadeState() || this.cameraRegions.blending) return false;
     if (alpha === 1) return true;
     return !this.chunks.looping() && stillBetweenTicks(view);
   }
