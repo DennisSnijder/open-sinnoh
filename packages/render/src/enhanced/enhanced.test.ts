@@ -190,12 +190,12 @@ describe('shadows in their own shape', () => {
     expect(fallAt(17.8).away.length()).toBeGreaterThan(fallAt(12).away.length() * 2);
   });
 
-  it('turn away from the nearest lamp at night, and lie between two as each pulls', () => {
+  it('turn away from the nearest lamp at night, and fade between two', () => {
     const sky = fallAt(23);
     expect(fallByLamps(at, sky, [], 1)).toBe(sky);
     expect(fallByLamps(at, sky, [lamp(-20)], 1).away.x).toBeGreaterThan(0.3);
     expect(fallByLamps(at, sky, [lamp(20)], 1).away.x).toBeLessThan(-0.3);
-    expect(Math.abs(fallByLamps(at, sky, [lamp(20), lamp(-20)], 1).away.x)).toBeLessThan(0.01);
+    expect(fallByLamps(at, sky, [lamp(20), lamp(-20)], 1).alpha, 'midway the round one stays').toBe(0);
     expect(fallByLamps(at, sky, [lamp(400)], 1)).toBe(sky);
     expect(fallByLamps(at, sky, [lamp(-20)], 1).alpha).toBeGreaterThan(sky.alpha);
   });

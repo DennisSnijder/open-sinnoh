@@ -47,7 +47,7 @@ export function fallAt(hour: number): Fall {
   return { away: away.lerp(MOON, night), alpha: DARK.sun * (1 - night) + DARK.moon * night };
 }
 
-/** The fall with the lamps near a character: past the middle between two, the shadow swings to the other side. */
+/** The fall with the lamps near a character. */
 export function fallByLamps(at: THREE.Vector3, sky: Fall, lamps: readonly SceneLamp[], night: number): Fall {
   const sum = new THREE.Vector2();
   let lit = 0;
@@ -64,7 +64,9 @@ export function fallByLamps(at: THREE.Vector3, sky: Fall, lamps: readonly SceneL
   }
   if (!lit) return sky;
   const k = Math.min(1, lit * 3) * night;
-  return { away: sky.away.clone().lerp(sum.divideScalar(lit), k), alpha: sky.alpha + (DARK.lamp - sky.alpha) * k };
+  const away = sky.away.clone().lerp(sum.divideScalar(lit), k);
+  // Midway between two lamps there is no way to fall: the shaped shadow fades, and the round one is there again.
+  return { away, alpha: (sky.alpha + (DARK.lamp - sky.alpha) * k) * THREE.MathUtils.smoothstep(away.length(), 0.15, 0.4) };
 }
 
 interface Cast {
