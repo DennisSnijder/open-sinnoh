@@ -8,6 +8,8 @@ export * from './decode/decode.ts';
 export { COMMANDS, COMMAND_BY_NAME, MOVEMENT_ACTIONS, PLATINUM_COMMANDS, SCRIPT_FILES, SCRIPT_RANGES, fileLabelName, memberKind, type CommandSpec, type CommandTable, type OperandSpec, type ScriptIds } from './commands.ts';
 export { HEARTGOLD_COMMANDS, hgssCommands, hgssFileLabel } from './hgss-commands.ts';
 export { ENGINE_COMMANDS, ENGINE_OPS, type EngineCommandSpec } from './engine-ops.ts';
+export { operandsOf, type OperandInfo } from './operands.ts';
+export { scriptProblems, type ScriptProblem } from './check-scripts.ts';
 export { decodeFrontierFile, decodeFrontierScripts, decodeFrontierMovement, decodeFrontierTable, type DecodedFrontierFile, type FrontierDecodeNames, type FrontierSceneScript } from './frontier/decode.ts';
 export { classifyFrontierOps, FRONTIER_STUBBED, type FrontierOpClassification } from './frontier/coverage.ts';
 export { FRONTIER_COMMANDS, FRONTIER_COMMAND_BY_NAME, FRONTIER_MOVEMENT_ACTIONS, FRONTIER_SCRIPT_FILES, FRONTIER_VARS, FRONTIER_TABLE, frontierFileLabelName, type FrontierCommandSpec, type FrontierOperandSpec } from './frontier/commands.ts';
