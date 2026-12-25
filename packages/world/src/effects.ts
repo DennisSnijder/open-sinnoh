@@ -1,6 +1,7 @@
 import { baseNs } from '@opensinnoh/contracts';
 import { ownNumber } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
+import { isIce, isMud, isMudWithGrass, isShallowWater, onSnow, onWater } from './behaviours.ts';
 import type { EffectView, Facing, Registries, StubLog, Vec3 } from '@opensinnoh/contracts';
 
 /**
@@ -10,6 +11,8 @@ import type { EffectView, Facing, Registries, StubLog, Vec3 } from '@opensinnoh/
 export const FLDEFF = {
   /** Footprints and bike tracks in sand and snow (ov5_021F1CC8). */
   TRACKS: 0x0b,
+  /** The arrow beyond an exit mat (ov5_021F61BC). */
+  WARP_ARROW: 0x0e,
   SURF_MOUNT: 0x0f,
   /** The Rock Climb mount (ov5_021F2850). */
   ROCK_CLIMB_MOUNT: 0x10,
@@ -21,10 +24,16 @@ export const FLDEFF = {
   TALL_GRASS: 0x13,
   /** Ripple while standing in shallow water (ov5_021F3284): loops 12 frames until the object leaves. */
   RIPPLE: 0x15,
+  /** Dust where a jump lands (ov5_021F3638): plays its clip once. */
+  LANDING_DUST: 0x17,
   /** Very tall grass (ov5_021F37A8): as tall grass. */
   VERY_TALL_GRASS: 0x18,
   /** Grass over mud (ov5_021F3A50): rustles 2 frames, then holds. */
   MUD_GRASS: 0x19,
+  /** The cover of a disguised trainer (ov5_021F3D00): snow, sand, rock or grass. */
+  DISGUISE_MOUND: 0x1a,
+  /** The smoke a disguised trainer jumps out of (ov5_021F3E74): plays its clip once. */
+  REVEAL_SMOKE: 0x1b,
 } as const;
 
 /**
@@ -41,10 +50,18 @@ export function grassRenderer(behaviour: string, hook: 'place' | 'walk' | 'land'
   return null;
 }
 
-/** The object a held tile effect belongs to (a world actor). */
+/** Ground a jump lands on without raising dust (sub_02063BB4); under a bridge its water or snow counts. */
+export function raisesDust(behaviour: string, elevated: boolean): boolean {
+  return !(onWater(behaviour, elevated) || isShallowWater(behaviour) || isIce(behaviour) || isMud(behaviour) || isMudWithGrass(behaviour) || onSnow(behaviour, elevated));
+}
+
+/** The object an effect belongs to (a world actor): what it follows, or the tile that holds it. */
 export interface Occupant {
   x: number;
   z: number;
+  cur: Vec3;
+  prev: Vec3;
+  facing: Facing;
 }
 
 /** Tracks stay 16 frames, then fade out by 2 of 31 alpha per frame (ov5_021F1FE4): 32 frames. */
@@ -61,23 +78,30 @@ interface Live {
   cur: Vec3;
   prev: Vec3;
   facing?: Facing;
-  /** Follows the player (the surf blob with its sync on, the Rock Climb mount, a ripple). */
-  follow: boolean;
+  /** Moves with this object (the surf blob with its sync on, the Rock Climb mount, a ripple), and ends with it. */
+  follow: Occupant | null;
   /** Held on a tile by the object standing on it (grass): ends once its clip has played and the object has left the tile, or when the object is gone. */
   held?: { who: Occupant; x: number; z: number; clip: number };
 }
 
-const AXIS: Record<Facing, string> = { up: 'VERTICAL', down: 'VERTICAL', left: 'HORIZONTAL', right: 'HORIZONTAL' };
+/** A track's piece by the way before and the way of the step (Unk_ov5_022003C4): straight along an axis, a corner where they turn. */
+function trackPiece(from: Facing, facing: Facing): string {
+  const upright = (f: Facing) => f === 'up' || f === 'down';
+  if (upright(from) === upright(facing)) return upright(facing) ? 'VERTICAL' : 'HORIZONTAL';
+  if (upright(from)) return `${from === 'up' ? 'UP' : 'DOWN'}_${facing === 'left' ? 'RIGHT' : 'LEFT'}`;
+  return `${facing === 'up' ? 'DOWN' : 'UP'}_${from === 'left' ? 'LEFT' : 'RIGHT'}`;
+}
 
 /**
  * A renderer with one record per drawn model (the Platinum import splits FIELD_EFFECT_RENDERER_0B into
- * FOOTPRINT_<SAND|SNOW>_<DIR> and TRACK_<SAND|SNOW>_<AXIS>) picks its record by use and facing.
- * Bike tracks and snow trenches take the axis of the facing (the DS's diagonal corners are not drawn).
+ * FOOTPRINT_<SAND|SNOW>_<DIR> and TRACK_<SAND|SNOW>_<PIECE>) picks its record by use and facing; bike tracks and
+ * snow trenches by the facing before too (`from`).
  */
-function recordName(anim: string, facing: Facing | undefined): string | undefined {
-  const dir = (facing ?? 'down').toUpperCase();
-  const axis = AXIS[facing ?? 'down'];
-  return { footprints: `FOOTPRINT_SAND_${dir}`, 'bike-tracks': `TRACK_SAND_${axis}`, 'snow-shallow': `FOOTPRINT_SNOW_${dir}`, 'snow-shadow': `FOOTPRINT_SNOW_${dir}`, 'snow-deep': `TRACK_SNOW_${axis}` }[anim];
+function recordName(anim: string, facing: Facing = 'down', from: Facing = facing): string | undefined {
+  if (anim.startsWith('mound-')) return `DISGUISE_${anim.toUpperCase().replace('-', '_')}`;
+  const dir = facing.toUpperCase();
+  const piece = trackPiece(from, facing);
+  return { footprints: `FOOTPRINT_SAND_${dir}`, 'bike-tracks': `TRACK_SAND_${piece}`, 'snow-shallow': `FOOTPRINT_SNOW_${dir}`, 'snow-shadow': `FOOTPRINT_SNOW_${dir}`, 'snow-deep': `TRACK_SNOW_${piece}` }[anim];
 }
 
 /** The live field effects of the current map (not saved; a map load clears them). */
@@ -98,20 +122,23 @@ export class Effects {
     }
   }
 
+  /** The `fieldEffects` record a renderer draws, or null in a pack without one (logged as a stub). */
+  record(renderer: number, anim: string, facing?: Facing, from?: Facing): Id | null {
+    const records = this.byIndex.get(renderer) ?? [];
+    const effect = records.length > 1 ? records.find((r) => r.name === recordName(anim, facing, from))?.id : records[0]?.id;
+    if (records.length > 1 && !effect) throw new Error(`world: no fieldEffects record of renderer 0x${renderer.toString(16)} for ${anim} facing ${facing}`);
+    if (!effect) this.log.stub(`fldeff:0x${renderer.toString(16)}`, `no fieldEffects record for renderer 0x${renderer.toString(16)} (${anim})`);
+    return effect ?? null;
+  }
+
   /**
-   * Starts an effect at a position. A pack without that renderer's `fieldEffects` record logs a stub and
-   * spawns nothing. Effects that play a clip once take its length from the record's `animations[anim]`.
+   * Starts an effect at a position (nothing in a pack without its record). Effects that play a clip once take its length from the record's `animations[anim]`.
    * A `held` effect stays while `who` is on tile x/z (see `Live.held`); `settled` starts it on its clip's
    * last frame (the DS user int 0: the object was placed there, not walked in).
    */
-  add(renderer: number, anim: string, at: Vec3, opts: { facing?: Facing; follow?: boolean; ticks?: number | null; held?: { who: Occupant; x: number; z: number; settled: boolean } } = {}): number | null {
-    const records = this.byIndex.get(renderer) ?? [];
-    const effect = records.length > 1 ? records.find((r) => r.name === recordName(anim, opts.facing))?.id : records[0]?.id;
-    if (records.length > 1 && !effect) throw new Error(`world: no fieldEffects record of renderer 0x${renderer.toString(16)} for ${anim} facing ${opts.facing}`);
-    if (!effect) {
-      this.log.stub(`fldeff:0x${renderer.toString(16)}`, `no fieldEffects record for renderer 0x${renderer.toString(16)} (${anim})`);
-      return null;
-    }
+  add(renderer: number, anim: string, at: Vec3, opts: { facing?: Facing; from?: Facing; follow?: Occupant; ticks?: number | null; held?: { who: Occupant; x: number; z: number; settled: boolean } } = {}): number | null {
+    const effect = this.record(renderer, anim, opts.facing, opts.from);
+    if (!effect) return null;
     let ticks = opts.ticks;
     let tick = 0;
     let held: Live['held'];
@@ -127,7 +154,7 @@ export class Effects {
       }
     }
     const key = this.nextKey++;
-    this.live.push({ key, effect, renderer, anim, tick, ticks, cur: [...at], prev: [...at], follow: opts.follow ?? false, ...(opts.facing ? { facing: opts.facing } : {}), ...(held ? { held } : {}) });
+    this.live.push({ key, effect, renderer, anim, tick, ticks, cur: [...at], prev: [...at], follow: opts.follow ?? null, ...(opts.facing ? { facing: opts.facing } : {}), ...(held ? { held } : {}) });
     return key;
   }
 
@@ -144,8 +171,13 @@ export class Effects {
     const clip = effect.animations?.[anim];
     if (!clip) throw new Error(`world: fieldEffects ${effect.id} has no '${anim}' animation`);
     const key = this.nextKey++;
-    this.live.push({ key, effect: effect.id, renderer: -1, anim, tick: 0, ticks: clip.ticks, cur: [...at], prev: [...at], follow: false });
+    this.live.push({ key, effect: effect.id, renderer: -1, anim, tick: 0, ticks: clip.ticks, cur: [...at], prev: [...at], follow: null });
     return key;
+  }
+
+  /** The live effect of a renderer that follows `who`, or null. */
+  following(renderer: number, who: Occupant): number | null {
+    return this.live.find((e) => e.renderer === renderer && e.follow === who)?.key ?? null;
   }
 
   has(key: number | null): boolean {
@@ -156,8 +188,15 @@ export class Effects {
     this.live = this.live.filter((e) => e.key !== key);
   }
 
+  /** Puts an effect elsewhere at once, without a slide between. */
+  place(key: number, at: Vec3): void {
+    const e = this.live.find((x) => x.key === key);
+    if (!e) throw new Error(`world: no live effect ${key}`);
+    e.cur = [...at];
+  }
+
   /** Pins a following effect to a position (the surf blob while the player jumps on or off it). */
-  setFollow(key: number | null, follow: boolean): void {
+  setFollow(key: number | null, follow: Occupant | null): void {
     const e = this.live.find((x) => x.key === key);
     if (e) e.follow = follow;
   }
@@ -167,21 +206,22 @@ export class Effects {
   }
 
   /**
-   * One tick: ages every effect, ends the timed ones, moves the following ones with the player. A held
+   * One tick: ages every effect, ends the timed ones, moves the following ones with their object. A held
    * effect ends when its object is not among `present`, or once `tick` reaches its clip length (the DS
    * plays the rustle to its end first) and the object stands elsewhere (ov5_021F2FAC).
    */
-  step(player: { cur: Vec3; prev: Vec3; facing: Facing }, present: readonly Occupant[]): void {
+  step(present: readonly Occupant[]): void {
     for (const e of this.live) {
       e.tick++;
-      e.prev = e.follow ? [...player.prev] : [...e.cur];
+      e.prev = e.follow ? [...e.follow.prev] : [...e.cur];
       if (e.follow) {
-        e.cur = [...player.cur];
-        e.facing = player.facing;
+        e.cur = [...e.follow.cur];
+        e.facing = e.follow.facing;
       }
     }
     this.live = this.live.filter((e) => {
       const h = e.held;
+      if (e.follow && !present.includes(e.follow)) return false;
       if (h) return present.includes(h.who) && (e.tick < h.clip || (h.who.x === h.x && h.who.z === h.z));
       return e.ticks === null || e.tick < e.ticks;
     });

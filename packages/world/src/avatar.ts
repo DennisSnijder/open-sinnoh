@@ -177,7 +177,6 @@ export class Avatar {
   private task: Task | null = null;
   /** The surf blob and the Rock Climb mount (effect keys). */
   private mount: number | null = null;
-  private ripple: number | null = null;
   /** Position override while a waterfall task moves the player off the grid. */
   private override: Vec3 | null = null;
   private lastStep: Motion | null = null;
@@ -242,8 +241,8 @@ export class Avatar {
     // saved height: on a bridge tile with land a level below the deck, a player on that lower land is under the bridge.
     this.elevated = !this.surfing && (isBridgeStart(here) || (isBridge(here) && !this.underBridge()));
     this.h.effects.clear();
-    this.mount = this.ripple = null;
-    if (this.surfing) this.mount = this.h.effects.add(FLDEFF.SURF_MOUNT, 'mount', this.p.cur, { follow: true, ticks: null });
+    this.mount = null;
+    if (this.surfing) this.mount = this.h.effects.add(FLDEFF.SURF_MOUNT, 'mount', this.p.cur, { follow: this.p, ticks: null });
   }
 
   /** Standing on the lower of two levels (a height step apart) of this tile: under a bridge's deck. */
@@ -258,7 +257,7 @@ export class Avatar {
   stateChanged(): void {
     this.speed = 0;
     this.brake = false;
-    if (this.surfing && !this.h.effects.has(this.mount)) this.mount = this.h.effects.add(FLDEFF.SURF_MOUNT, 'mount', this.p.cur, { follow: true, ticks: null });
+    if (this.surfing && !this.h.effects.has(this.mount)) this.mount = this.h.effects.add(FLDEFF.SURF_MOUNT, 'mount', this.p.cur, { follow: this.p, ticks: null });
     if (!this.surfing) {
       this.h.effects.remove(this.mount);
       this.mount = null;
@@ -968,13 +967,13 @@ export class Avatar {
           return;
         }
         if (p.motion) return;
-        this.h.effects.setFollow(this.mount, true);
+        this.h.effects.setFollow(this.mount, this.p);
         this.task = null;
         return;
       case 'dismount':
         // ov5_021E03C8: the walking sprite jumps off; the blob stays on the water until the jump ends.
         if (t.phase === 'start') {
-          this.h.effects.setFollow(this.mount, false);
+          this.h.effects.setFollow(this.mount, null);
           this.hop(t.dir, HOP, 'auto');
           t.phase = 'jump';
           return;
@@ -1143,6 +1142,8 @@ export class Avatar {
     }
     if (p.motion) return;
     dw.land(j);
+    // ov5_021F3678: on the floor the same dust; the walls' and the ceiling's own pictures are not imported.
+    if (!this.upright()) this.h.effects.add(FLDEFF.LANDING_DUST, 'dust', [tileCentre(p.x), p.y, tileCentre(p.z)]);
     if (!p.dirLocked) p.facing = j.finalFacing;
     this.speed = 0;
     this.task = null;
@@ -1162,7 +1163,7 @@ export class Avatar {
       }
       case 'hop-on':
         if (p.motion) return;
-        this.h.effects.setFollow(this.mount, true);
+        this.h.effects.setFollow(this.mount, this.p);
         this.step(t.dir, WALK_FAST, 'walk', 'auto', false);
         t.phase = 'move';
         return;
@@ -1173,7 +1174,7 @@ export class Avatar {
           this.step(t.dir, WALK_FAST, 'walk', 'auto', false);
           return;
         }
-        this.h.effects.setFollow(this.mount, false);
+        this.h.effects.setFollow(this.mount, null);
         this.hop(t.dir, HOP, 'auto');
         t.phase = 'hop-off';
         return;
@@ -1187,11 +1188,11 @@ export class Avatar {
     }
   }
 
-  // ---------- step hooks: the bridge layer and the terrain effects (map_object_move.c) ----------
+  // ---------- step hooks: the bridge layer and the tracks (map_object_move.c) ----------
 
   /**
    * Called each tick after movements start: a player step that began this tick updates the bridge layer
-   * and leaves tracks, splashes and mud on the tile it left (sub_0206363C / sub_020636F0).
+   * and leaves tracks on the tile it left (sub_0206363C / sub_020636F0).
    */
   observeStepStart(): void {
     const p = this.p;
@@ -1204,46 +1205,23 @@ export class Avatar {
     if (isBridgeStart(to)) this.elevated = true;
     else if (this.elevated && !isBridge(to)) this.elevated = false;
     const from = this.h.behaviour(m.fromX, m.fromZ);
-    const at: Vec3 = [tileCentre(m.fromX), p.y, tileCentre(m.fromZ)];
-    if (!m.jump) this.tracks(from, at);
-    if (!m.jump && isPuddle(from)) this.h.effects.add(FLDEFF.SPLASH, 'splash', at);
-    if (!m.jump && isMud(from)) this.h.effects.add(FLDEFF.MUD, 'mud', at);
-    this.rippleCheck(to);
-  }
-
-  /** A completed player step (sub_0206375C): splashes and mud on the new tile, the shallow-water ripple. */
-  stepEnded(): void {
-    const p = this.p;
-    const here = this.h.behaviour(p.x, p.z);
-    const at: Vec3 = [tileCentre(p.x), p.y, tileCentre(p.z)];
-    if (isPuddle(here)) this.h.effects.add(FLDEFF.SPLASH, 'splash', at);
-    if (isMud(here)) this.h.effects.add(FLDEFF.MUD, 'mud', at);
-    this.rippleCheck(here);
+    if (!m.jump) this.tracks(from, [tileCentre(m.fromX), p.y, tileCentre(m.fromZ)], m.faced);
   }
 
   /**
-   * sub_02063994: tracks on the tile left. The player's track type is feet (1) walking and bike tyres (2)
-   * cycling; the surf avatar leaves none.
+   * sub_02063994: tracks on the tile left. The player's track type is feet (1) walking and bike tyres (2) cycling;
+   * the surf avatar leaves none. The other objects' types (their graphics' render details) are not imported: they
+   * leave no tracks.
    */
-  private tracks(from: string, at: Vec3): void {
+  private tracks(from: string, at: Vec3, faced: Facing | undefined): void {
     if (this.surfing) return;
     const bike = this.cycling;
     const facing = this.p.facing;
-    const add = (anim: string) => void this.h.effects.add(FLDEFF.TRACKS, anim, at, { facing, ticks: TRACK_TICKS });
+    const add = (anim: string) => void this.h.effects.add(FLDEFF.TRACKS, anim, at, { facing, from: faced, ticks: TRACK_TICKS });
     if (isSnowWithShadows(from) && !bike) add('snow-shadow');
     if (onSand(from, this.elevated)) return add(bike ? 'bike-tracks' : 'footprints');
     if (from === 'SNOW_DEEP' || from === 'SNOW_DEEPER' || from === 'SNOW_DEEPEST') return add('snow-deep');
     if (onShallowSnow(from, this.elevated)) add('snow-shallow');
-  }
-
-  /** sub_02063A30: one looping ripple while the player stands in shallow water. */
-  private rippleCheck(here: string): void {
-    if (isShallowWater(here)) {
-      if (!this.h.effects.has(this.ripple)) this.ripple = this.h.effects.add(FLDEFF.RIPPLE, 'ripple', this.p.cur, { follow: true, ticks: null });
-    } else {
-      this.h.effects.remove(this.ripple);
-      this.ripple = null;
-    }
   }
 
   // ---------- A-press field moves (Field_TileBehaviorToScript) ----------

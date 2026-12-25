@@ -94,5 +94,9 @@ describe('light sources', () => {
     expect(glowKind('light2_lm3', 'fsloof')).toBeNull();
     expect(glowKind('light_a', 'pcloof')).toBeNull();
     expect(glowKind('light_a', 'fsloof')).toBe('lamp');
+    // The DS's pane light (the area light's third alone) marks a window under any name; the Center's roof has the fourth.
+    expect(glowKind('light', 't1_h01', 4)).toBe('window');
+    expect(glowKind('lambert4', 'guest_room', 4)).toBe('window');
+    expect(glowKind('light_a', 'pcloof', 8)).toBeNull();
   });
 });

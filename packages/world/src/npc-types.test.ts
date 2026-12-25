@@ -142,6 +142,33 @@ describe('disguises 51–54 and reveal_trainer (decomp sub_0206A0BC, MovementAct
     expect(obj(g, 20)).toMatchObject({ x: 44, z: 14, movementType: 0 });
   });
 
+  it('its mound lies on its tile until the reveal, which ends in smoke and dust; a save keeps either, a new visit hides it again', () => {
+    const effects = (g: Harness) => g.world.view().effects.filter((e) => /MOUND|SMOKE|DUST/.test(e.effect)).map((e) => [e.effect, ...e.cur]);
+    const at = [44 * 16 + 8, 0, 12 * 16 + 8];
+    const mound = [f('FLDEFF_DISGUISE_MOUND'), ...at];
+    const state = newState('ROUTE_E', 44, 16, 'up');
+    state.party.push(mon('SPECIES_SKYLET', 5));
+    const regs = disguised();
+    const g = setup(state, { regs });
+    g.scripts.hold = true;
+    expect(effects(g)).toEqual([mound]);
+    expect(actor(g, 20).noShadow).toBe(true);
+    expect(effects(setup(structuredClone(state), { regs, entry: 'load' }))).toEqual([mound]);
+    g.hold(['up'], 8);
+    g.tick();
+    g.world.trainerApproach(20);
+    g.tick();
+    expect(effects(g)).toEqual([[f('FLDEFF_REVEAL_SMOKE'), ...at]]);
+    expect(actor(g, 20).noShadow).toBeUndefined();
+    g.hold([], 7);
+    expect(effects(g)).toEqual([[f('FLDEFF_LANDING_DUST'), ...at]]);
+    while (!g.world.trainerApproachDone()) g.tick();
+    expect(effects(g)).toEqual([]);
+    const saved = structuredClone(state);
+    expect(effects(setup(structuredClone(saved), { regs, entry: 'load' }))).toEqual([]);
+    expect(effects(setup({ ...saved, objects: [] }, { regs }))).toEqual([mound]);
+  });
+
   it('types 51–54 are known; a disguise does not move or turn by itself', () => {
     for (const type of [51, 52, 53, 54]) {
       const g = route(disguised(type));

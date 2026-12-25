@@ -11,7 +11,7 @@ import { enhancedVisuals } from './enhanced/config.ts';
 import { glowKind, type GlowKind } from './enhanced/light-sources.ts';
 import { capFlash } from './flash.ts';
 import type { LightTemplate } from './lighting.ts';
-import { lightMesh, meshesOf, relight, singleMaterial, type Lit } from './lit.ts';
+import { lightMesh, meshesOf, relight, singleMaterial, type Lit, type MaterialSource } from './lit.ts';
 import { Materials, patternAt, withTranslucentParts } from './materials.ts';
 import { need } from './records.ts';
 
@@ -169,6 +169,7 @@ export class Chunks {
     // does no work. By the source material: one converted material can serve a light and a roof that share a texture
     // (Materials.convert keys by texture), and only the light glows.
     const glowing = !!enhancedVisuals();
+    const glowOf = (src: THREE.Material) => (glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights) : null);
     const machine = [...this.field.reg.newGame.values()][0]?.healMachine;
     const lifts = [...this.field.reg.newGame.values()][0]?.platformLiftProps;
     const boat = [...this.field.reg.newGame.values()][0]?.boat;
@@ -177,16 +178,17 @@ export class Chunks {
     // The honey trees too: they shake (FieldView.props).
     const honeyTree = [...this.field.reg.newGame.values()][0]?.specialEncounters?.honeyTrees.prop;
     const liftProps = new Set<Id>([...(honeyTree ? [honeyTree] : []), ...(containment ? [containment.prop] : []),...(lifts ? [lifts.ironIsland, lifts.pokemonLeague] : []), ...(boat ? [boat.ship, ...boat.bridges, ...(boat.snowpointShip ? [boat.snowpointShip] : [])] : [])]);
-    // The land takes the template's material colours outdoors (AreaLight_UseGlobalModelAttributes), its own indoors;
-    // props always keep their own (map_prop.c draws them without NNS_G3dMdlUseGlb*).
+    // Outdoors the land and the props the map places take the template's material colours (land_data.c
+    // AreaLight_UseGlobalModelAttributes, map_prop.c MapPropManager_Render); indoors both keep their own.
     const indoor = need(this.field.reg.lights, area.light, 'light').indoor === true;
-    const lit = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry, world: THREE.Matrix4 | null, ownColours: boolean) => lightMesh(singleMaterial(mesh, 'model'), geometry, world, template, view, ownColours);
+    const propColours: MaterialSource = indoor ? 'own' : 'stamped';
+    const lit = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry, world: THREE.Matrix4 | null, source: MaterialSource) => lightMesh(singleMaterial(mesh, 'model'), geometry, world, template, view, source);
     /** Lit prop meshes keep their normals for a relight (`Lit`). */
     const litMesh = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry) => {
-      const l = lit(mesh, geometry, mesh.matrixWorld, true);
+      const l = lit(mesh, geometry, mesh.matrixWorld, propColours);
       if (l) mesh.userData.lit = l;
     };
-    const add = async (modelId: Id, set: AssetRef | undefined, placement: THREE.Matrix4, once: boolean, ownColours: boolean, ownSet?: AssetRef) => {
+    const add = async (modelId: Id, set: AssetRef | undefined, placement: THREE.Matrix4, once: boolean, source: MaterialSource, ownSet?: AssetRef) => {
       const ref = need(this.field.reg.models, modelId, 'model').gltf;
       const { scene: root } = await this.field.assets.model(ref);
       root.updateMatrixWorld(true);
@@ -196,11 +198,11 @@ export class Chunks {
         const material = await this.field.materials.convert(singleMaterial(mesh, modelId), set, 'color' in geometry.attributes, this.field.modelAnimations.get(modelId), ownSet);
         geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld));
         const src = singleMaterial(mesh, modelId);
-        const glow = glowing ? glowKind(src.name, Materials.textureName(src)) : null;
+        const glow = glowOf(src);
         // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
         const foot = camera.projection === 'perspective' && meshes.length === 1 ? cardFoot(geometry, material) : null;
         if (foot) cards.push({ geometry, foot });
-        const l = lit(mesh, geometry, null, ownColours);
+        const l = lit(mesh, geometry, null, source);
         parts.push({ geometry, material, lit: l, glow });
       }
       if (once) this.field.assets.copied(ref);
@@ -216,6 +218,8 @@ export class Chunks {
         const src = singleMaterial(mesh, prop.model);
         const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
         litMesh(mesh, geometry);
+        // The window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn.
+        if (glowOf(src) === 'window') mesh.userData.glow = 'window' satisfies GlowKind;
         mesh.geometry = geometry;
         mesh.material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(prop.model), own?.propTextures);
         meshes.push({ mesh, src });
@@ -399,7 +403,7 @@ export class Chunks {
       if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) propModels.add(need(this.field.reg.props, machine.ball, 'prop').model);
     }
     // The land and its props bind the loaded area's textures, then their own zone's area's (Materials.setTexture).
-    await Promise.all([add(chunk.model, area.mapTextures, new THREE.Matrix4(), true, indoor, own?.mapTextures), ...[...propModels].map(warm)]);
+    await Promise.all([add(chunk.model, area.mapTextures, new THREE.Matrix4(), true, indoor ? 'own' : 'global', own?.mapTextures), ...[...propModels].map(warm)]);
     for (const p of chunk.props) {
       const position = new THREE.Vector3(...p.position);
       const placement = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rotation[0] * DEG, p.rotation[1] * DEG, p.rotation[2] * DEG)), new THREE.Vector3(...p.scale));
@@ -411,7 +415,7 @@ export class Chunks {
       else if (machine?.screen === prop.id) await addHealPattern(prop, area.propTextures, placement, false);
       else if (prop.animations && Object.values(prop.animations).some((a) => a.loop)) await addLooping(prop, area.propTextures, placement);
       else if (prop.animations?.['pose-0']) await addPosed(prop, area.propTextures, placement);
-      else await add(prop.model, area.propTextures, placement, false, true, own?.propTextures);
+      else await add(prop.model, area.propTextures, placement, false, propColours, own?.propTextures);
       // The Pokémon Center's machine, or the Hall of Fame's (the same balls and offsets, decomp hall_of_fame.c).
       if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) {
         const ball = need(this.field.reg.props, machine.ball, 'prop');
@@ -451,7 +455,7 @@ export class Chunks {
     }
     withTranslucentParts(out);
     out.userData.lightKey = lightKey;
-    if (glowing) out.userData.glows = out.children.filter((m): m is THREE.Mesh => m instanceof THREE.Mesh && !!m.userData.glow);
+    if (glowing) out.userData.glows = meshesOf(out).filter((m) => !!m.userData.glow);
     return { group: out, doors, loops, posed, healBalls, elevators };
   }
 

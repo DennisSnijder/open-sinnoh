@@ -398,8 +398,8 @@ export interface Area {
 
 /**
  * Area light template (DS lights and global material colours). Every map model in the area is lit by its lights;
- * the land models take these material colours instead of their own (Platinum AreaLight_UseGlobalModelAttributes,
- * `NNS_G3dMdlUseGlb*`) unless `indoor`, and props keep their own (map_prop.c). Lit material formula: GBATEK
+ * the land models and the props the map places take these material colours instead of their own (Platinum
+ * AreaLight_UseGlobalModelAttributes; MapPropManager_Render) unless `indoor`. Lit material formula: GBATEK
  * "DS 3D Polygon Light Parameters", evaluated in view space for the zone's camera.
  * The fields below are the template active at midday (title and scene models use it); `schedule` holds
  * the time-of-day templates the field switches between.
@@ -408,7 +408,7 @@ export interface Light extends LightTemplate {
   id: Id;
   sourceIndex?: number;
   /**
-   * 0.34.4. The land models keep their own material colours under these lights (decomp
+   * 0.34.4. The land models and props keep their own material colours under these lights (decomp
    * AreaDataManager_IsOutdoorsLighting is false: arealight members 1 and 2). Absent = they take the template's.
    */
   indoor?: true;
@@ -608,7 +608,7 @@ export interface FieldEffect {
  * image when it has one, depthUpdate false (translucent pixels keep the depth under them; POLYGON_ATTR
  * bit 11). glTF `alphaMode: 'BLEND'` at alpha 31 marks a texture with per-texel alpha (DS a3i5/a5i3): its
  * texels at alpha 1..30 blend, those at 31 draw opaque and those at 0 not at all. diffuse/ambient/specular/
- * emission light props and indoor land (their own colours); wrapS/wrapT are not read yet (glTF images use the
+ * emission light indoor land and props, and models drawn by themselves (their own colours); wrapS/wrapT are not read yet (glTF images use the
  * glTF sampler; textures bound by name repeat).
  * `extras.lantern` and the `Lantern_*` text ids keep their pre-rename names: imported packs and mods carry them.
  */

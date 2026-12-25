@@ -68,6 +68,8 @@ export interface ActorView {
    * World's turned objects). Absent = 0. The player's roll is `DistortionView.roll`.
    */
   roll?: number;
+  /** 0.89.0. No shadow under it (decomp MAP_OBJ_STATUS_HIDE_SHADOW: a trainer still in disguise). */
+  noShadow?: true;
   /** Black palette blend, 0–16, rounded in RGB555 (Giratina's field arrival). */
   paletteDarkness?: number;
   /**

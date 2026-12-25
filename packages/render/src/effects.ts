@@ -12,8 +12,8 @@ import { Materials } from './materials.ts';
  * effect's anchor (`EffectView.cur`: a tile centre at ground height, or the object it follows); the
  * renderer adds the DS draw offset of the effect (by `FieldEffect.name`, from the decomp renderers),
  * rotates the per-direction models by `facing`, and plays the effect's animation from `tick`.
- * Ground models (footprints, tracks, splashes, mounds) are lifted to sit just above the anchor; the berry soil keeps
- * its DS height.
+ * Ground models (footprints, tracks, splashes) are lifted to sit just above the anchor; the berry soil, the mounds and
+ * the exit mats' arrow keep their DS height.
  */
 
 /** DS draw offsets (world units) by effect name prefix, from the decomp renderers. */
@@ -40,18 +40,25 @@ const STAND_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0,
 /**
  * Flat models drawn at their own height over the anchor (the object position), as the DS draws them: the berry soil
  * (berry_patch_effects.c, 2 units up) lies over the plot the map draws 0.5 units over the ground, and at the lift of
- * the other ground models it would fight that plot for depth.
+ * the other ground models it would fight that plot for depth. The mounds (3 units) and the arrow (2) are drawn at their
+ * object's height too (ov5_021F3E54, ov5_021F636C).
  */
-const DS_HEIGHT = /^BERRY_PATCH_SOIL_/;
+const DS_HEIGHT = /^(BERRY_PATCH_SOIL|DISGUISE_MOUND)_|^WARP_ARROW$/;
 /** Models rotated by facing (DS: N 180°, S 0°, W 270°, E 90° about Y). */
 const ROTATED = /^(SURF_BLOB|ROCK_CLIMB_MOUNT|WARP_ARROW)$/;
 const YAW: Record<Facing, number> = { up: 180, down: 0, left: 270, right: 90 };
 /** Footprints and tracks: opaque for 16 ticks, then alpha −2 (of 31) per tick (ov5_021F1CC8.c). */
 const FADES = /^(FOOTPRINT|TRACK)_/;
+const MOUNDS = /^DISGUISE_MOUND_/;
 /** Surf blob bob (surf_mount_renderer.c): 1 → 4 units and back at 0.25 per tick; drawn at y + bob − 1. */
 export function surfBob(tick: number): number {
   const t = tick % 24;
   return (t < 12 ? 1 + t * 0.25 : 4 - (t - 12) * 0.25) - 1;
+}
+
+/** The exit mat's arrow (ov5_021F61BC.c): 16 ticks in place, 16 ticks 2 units the way it points. */
+export function arrowBob(tick: number): number {
+  return Math.floor(tick / 16) % 2 ? 2 : 0;
 }
 
 export function fadeAlpha(tick: number): number {
@@ -185,6 +192,11 @@ export class FieldEffects {
       const source = mesh.material as THREE.MeshBasicMaterial;
       const m = fieldOutputs(source.clone(), source.userData.fieldOutput as FieldOutput);
       if (FADES.test(effect.name)) m.transparent = true;
+      // A flat mound 3 units up: in the depth buffer the enhanced styles' occlusion would darken the ground around it.
+      if (MOUNDS.test(effect.name)) {
+        m.transparent = true;
+        m.depthWrite = false;
+      }
       mesh.material = m;
       materials.push(m);
     });
@@ -263,6 +275,10 @@ export class FieldEffects {
       return;
     }
     if (name === 'SURF_BLOB' && !e.rotation) p.y += surfBob(e.tick);
+    if (name === 'WARP_ARROW') {
+      const yaw = (YAW[e.facing!] * Math.PI) / 180;
+      p.add(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(arrowBob(e.tick)));
+    }
     const facingCamera = FACING_CAMERA.test(name);
     inst.object.position.set(p.x, p.y + (e.rotation || facingCamera ? 0 : inst.lift), p.z);
     inst.object.scale.setScalar(e.scale ?? 1);

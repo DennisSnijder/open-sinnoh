@@ -549,6 +549,11 @@
    "name": "WARP_STAIRS_WEST"
   },
   {
+   "id": "fixture:TILE_BEHAVIOR_WARP_ENTRANCE_SOUTH",
+   "sourceIndex": 101,
+   "name": "WARP_ENTRANCE_SOUTH"
+  },
+  {
    "id": "fixture:TILE_BEHAVIOR_DOOR",
    "sourceIndex": 105,
    "name": "DOOR"
@@ -738,6 +743,12 @@
    "sprite": "fixture:SPRITE_EFFECTS"
   },
   {
+   "id": "fixture:FLDEFF_WARP_ARROW",
+   "sourceIndex": 14,
+   "name": "WARP_ARROW",
+   "sprite": "fixture:SPRITE_EFFECTS"
+  },
+  {
    "id": "fixture:FLDEFF_SURF_MOUNT",
    "sourceIndex": 15,
    "name": "SURF_MOUNT",
@@ -792,6 +803,18 @@
    }
   },
   {
+   "id": "fixture:FLDEFF_LANDING_DUST",
+   "sourceIndex": 23,
+   "name": "LANDING_DUST",
+   "sprite": "fixture:SPRITE_EFFECTS",
+   "animations": {
+    "dust": {
+     "clip": "dust",
+     "ticks": 9
+    }
+   }
+  },
+  {
    "id": "fixture:FLDEFF_VERY_TALL_GRASS",
    "sourceIndex": 24,
    "name": "VERY_TALL_GRASS",
@@ -812,6 +835,24 @@
     "rustle": {
      "clip": "rustle",
      "ticks": 3
+    }
+   }
+  },
+  {
+   "id": "fixture:FLDEFF_DISGUISE_MOUND",
+   "sourceIndex": 26,
+   "name": "DISGUISE_MOUND_ROCK",
+   "sprite": "fixture:SPRITE_EFFECTS"
+  },
+  {
+   "id": "fixture:FLDEFF_REVEAL_SMOKE",
+   "sourceIndex": 27,
+   "name": "REVEAL_SMOKE",
+   "sprite": "fixture:SPRITE_EFFECTS",
+   "animations": {
+    "smoke": {
+     "clip": "smoke",
+     "ticks": 7
     }
    }
   },
@@ -7426,8 +7467,8 @@
     0,
     0,
     0,
-    0,
-    0,
+    101,
+    101,
     0,
     0,
     0,

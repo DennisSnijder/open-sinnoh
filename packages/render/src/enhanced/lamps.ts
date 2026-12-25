@@ -41,7 +41,7 @@ void main() {
   float bright = max(t.r, max(t.g, t.b));
   float lit = smoothstep(0.6, 0.95, bright);
   vec3 warm = vec3(1.0, 0.78, 0.48);
-  vec3 c = uWindow ? warm * lit * 0.55 : mix(t.rgb, t.rgb * warm, 0.35) * lit * 0.9;
+  vec3 c = uWindow ? vec3(0.7, 0.52, 0.25) * lit : mix(t.rgb, t.rgb * warm, 0.35) * lit * 0.9;
   gl_FragColor = vec4(c * uNight, 1.0);
 }`;
 

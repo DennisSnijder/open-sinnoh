@@ -6,7 +6,7 @@ import { actorKeys, emoteBounce, spriteFrame } from './actors.ts';
 import { AssetCache, splitRef } from './assets.ts';
 import { billboardDepth, slopeDepthLift } from './billboard.ts';
 import { viewToWorld } from './camera.ts';
-import { sharedLightClone } from './lit.ts';
+import { lightMesh, relight, sharedLightClone, type MaterialSource } from './lit.ts';
 import { Materials, patternAt, patternBlend, withTranslucentParts } from './materials.ts';
 import { dsPixelAlpha, type FieldOutput } from './composite.ts';
 import { billboardLight, dsVertexLight, lightAt, SHADOW_BY_PERIOD, type LightTemplate } from './lighting.ts';
@@ -444,7 +444,7 @@ it('fogs the angled camera by linear depth: the DS window depth at the same dist
 });
 
 it('plays field-effect animations once (holding the last frame) or looping; fades footprints; bobs the surf blob', async () => {
-  const { effectFrame, fadeAlpha, surfBob } = await import('./effects.ts');
+  const { arrowBob, effectFrame, fadeAlpha, surfBob } = await import('./effects.ts');
   const rustle = [
     { frame: 0, ticks: 4 },
     { frame: 1, ticks: 4 },
@@ -454,6 +454,7 @@ it('plays field-effect animations once (holding the last frame) or looping; fade
   expect([8, 9, 13].map((t) => effectFrame(rustle, t, true))).toEqual([2, 0, 1]);
   expect([0, 16, 17, 31, 40].map((t) => Math.round(fadeAlpha(t) * 31))).toEqual([31, 31, 29, 1, 0]);
   expect([0, 12, 24].map(surfBob)).toEqual([0, 3, 0]);
+  expect([1, 15, 16, 31, 32].map(arrowBob)).toEqual([0, 0, 2, 2, 0]);
 });
 
 it('steps the weather tasks particles as the DS does: spawn, fall, the pool and the camera shift', async () => {
@@ -654,4 +655,32 @@ it('moves a billboard depth anchor past a stair that rises toward a camera looki
   // A cliff or a bridge deck right in front still hides the character.
   expect(slopeDepthLift(new THREE.Vector3(0, 0, 6), toward(35), 0, (_x, z) => (z > 10 ? [64] : [0])).length()).toBe(0);
   expect(slopeDepthLift(new THREE.Vector3(0, 0, 6), toward(35), 0, (_x, z) => (z > 10 ? [0, 40] : [0])).length()).toBe(0);
+});
+
+it('lights a model by whose colours the DS gives it: its own, the global ones, or the area light\'s stamped into it', () => {
+  const template = (diffuse: number): LightTemplate => ({ lights: [{ color: [1, 1, 1], direction: [0, 0, -1] }, null, null, null], diffuse: [diffuse, diffuse, diffuse], ambient: [0, 0, 0], specular: [0, 0, 0], emission: [0, 0, 0] });
+  const own = { diffuse: [0.2, 0.2, 0.2], ambient: [0, 0, 0], specular: [0, 0, 0], emission: [0, 0, 0] };
+  const light = (lantern: object, vertex: number | null, source: MaterialSource) => {
+    const geometry = new THREE.PlaneGeometry(1, 1);
+    if (vertex !== null) geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(vertex), 3));
+    const material = new THREE.MeshBasicMaterial();
+    material.userData.lantern = lantern;
+    const mesh = new THREE.Mesh(geometry, material);
+    const lit = lightMesh(material, geometry, null, template(0.6), new THREE.Quaternion(), source);
+    if (lit) mesh.userData.lit = lit;
+    const red = () => +geometry.getAttribute('color').getX(0).toFixed(3);
+    const before = red();
+    relight(mesh, template(0.4), new THREE.Quaternion());
+    return [before, red()];
+  };
+  const lit = { lit: true, lights: 1, ...own };
+  expect(light(lit, null, 'own')).toEqual([0.2, 0.2]);
+  expect(light(lit, null, 'global')).toEqual([0.6, 0.4]);
+  expect(light(lit, null, 'stamped')).toEqual([0.6, 0.4]);
+  // An unlit polygon in its material's diffuse follows a stamped diffuse only; one with a COLOR command never does.
+  const unlit = { lit: false, lights: 0, ...own };
+  expect(light(unlit, 0.2, 'stamped')).toEqual([0.6, 0.4]);
+  expect(light(unlit, 0.2, 'global')).toEqual([0.2, 0.2]);
+  expect(light(unlit, 0.2, 'own')).toEqual([0.2, 0.2]);
+  expect(light(unlit, 0.5, 'stamped')).toEqual([0.5, 0.5]);
 });
