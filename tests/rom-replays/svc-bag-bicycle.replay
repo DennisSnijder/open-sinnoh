@@ -47,9 +47,6 @@ until app none
 +0 assert state playerState "cycle"
 # Back up into the gate (Route 206's onResume rewrites its map-local vars on a load, as on the DS: the save
 # round trip is taken in the gate)
-+1 press down
-until position 304 577
-+0 release down
 until idle
 +1 press up
 until state player.zone "platinum:MAP_HEADER_ROUTE_206_CYCLING_ROAD_NORTH_GATE"

@@ -153,6 +153,17 @@ until position 213 624 6000
 +0 press right
 until position 216 624 6000
 +0 release right
+# past Aroma Lady Elizabeth (215, 633, turning) and Camper Jacob (215, 646, looking about) while they look away
++0 press down
+until position 216 631 6000
++0 release down
+until state objects[localId=1].facing "right" 3000
+until state objects[localId=1].facing "up" 3000
++0 press down
+until position 216 644 6000
++0 release down
+until state objects[localId=2].facing "right" 3000
+until state objects[localId=2].facing "up" 3000
 +0 press down
 until position 216 662 6000
 +0 release down
