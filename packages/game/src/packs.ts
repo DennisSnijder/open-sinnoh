@@ -81,7 +81,7 @@ const badgesOf = (packs: readonly string[]): Set<Id> => new Set(packs.flatMap((i
 
 /**
  * What would only show in play (0.94.0): an item whose script is missing or hidden behind a use of the game's, an arena's
- * platforms, a badge no game has. The message names the pack that last touched the record. A name in a pack that is not
+ * platforms, a badge no game has, a moment (0.95.0) with no such script or var. The message names the pack that last touched the record. A name in a pack that is not
  * loaded (an add-on the player can still add) is the reference check's.
  */
 function checkRecords(ordered: readonly PackData[], registries: Registries, labels: Labels): void {
@@ -98,6 +98,15 @@ function checkRecords(ordered: readonly PackData[], registries: Registries, labe
   }
   for (const { id, terrain } of registries.battleBackgrounds.values()) {
     if (terrain && missing(registries.battleTerrains, terrain)) refuse('battleBackgrounds', id, `terrain: there are no battleTerrains ${terrain}`);
+  }
+  // A moment comes by itself, so a name it lacks is refused whatever pack it is of: nothing would show it before that.
+  for (const { id, on, label, when } of registries.moments.values()) {
+    if (!labels.has(label)) refuse('moments', id, `label: there is no script ${label}`);
+    if (on === 'step' && !when) refuse('moments', id, 'a step moment needs a when: without one its script runs at every step, and no wild Pokémon ever appears');
+    if (!when) continue;
+    const scope = registries.vars.get(when.var)?.scope;
+    if (!scope) refuse('moments', id, `when: there is no var ${when.var}`);
+    if (scope === 'temp') refuse('moments', id, `when: ${when.var} is a temp var, which only lives while a script runs`);
   }
   const badges = badgesOf(loaded);
   for (const rules of registries.levelRules.values()) {

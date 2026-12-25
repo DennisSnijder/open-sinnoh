@@ -177,6 +177,22 @@ test:Params::
     expect(d.state.vars).toEqual({ 'fixture:VAR_SCENE': 3, 'fixture:VAR_ROOM_INTRO': 9 });
   });
 
+  it("a moment's parameters are the base game's vars in another game's zone too, where a field script's are that game's", () => {
+    const vars = new Map(fixture.registries.vars).set('hgss:VAR_8000' as Id, { id: 'hgss:VAR_8000' as Id, sourceIndex: 0x8000, initial: 0, scope: 'temp' });
+    const labels = new Map([['test:Read' as Id, { pack: 'test', commands: parseIR(`
+test:Read::
+  set_var_from_var var(fixture:VAR_SCENE), var(fixture:VAR_MSG_PRE)
+  set_var_from_var var(fixture:VAR_ROOM_INTRO), var(hgss:VAR_8000)
+  end
+`).labels['test:Read']! }]]);
+    for (const [source, vars_] of [['moment', { 'fixture:VAR_SCENE': 7 }], ['item', { 'fixture:VAR_ROOM_INTRO': 7 }]] as const) {
+      const d = new Driver({ ...fixture.registries, vars }, labels, newState());
+      d.vm.start({ label: 'test:Read', zone: 'hgss:MAP_NEW_BARK', source, params: [7] });
+      d.until(() => !d.vm.running());
+      expect(d.state.vars).toEqual(vars_);
+    }
+  });
+
   it('call stack, conditions, common scripts as a concurrent sub-context', () => {
     const d = run(`
 test:Main::

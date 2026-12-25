@@ -409,12 +409,12 @@ export interface ScriptStart {
   zone: Id;
   /** Object local id that was talked to (decomp VAR_LAST_TALKED), when relevant. */
   lastTalked?: number;
-  /** 0.28.1 `item`: a key item's script (the Azure Flute, decomp sub_020685AC); 0.94.0 a mod item's `useLabel`. */
-  source: 'object' | 'bg' | 'coord' | 'frame' | 'load' | 'transition' | 'resume' | 'new-game' | 'test' | 'trainer' | 'field-move' | 'step' | 'blackout' | 'item';
+  /** 0.28.1 `item`: a key item's script (the Azure Flute, decomp sub_020685AC); 0.94.0 a mod item's `useLabel`. 0.95.0 `moment`: a `moments` record's. */
+  source: 'object' | 'bg' | 'coord' | 'frame' | 'load' | 'transition' | 'resume' | 'new-game' | 'test' | 'trainer' | 'field-move' | 'step' | 'blackout' | 'item' | 'moment';
   /**
    * Script parameters (decomp FieldSystem_SetScriptParameters, SCRIPT_DATA_PARAMETER_0–3): the VM sets
    * VAR_0x8000.. (vars by `sourceIndex` 0x8000 + i) to them when the thread starts. A field move passes
-   * the party slot.
+   * the party slot. A `moment`'s are always the base game's vars, in another game's zones too.
    */
   params?: number[];
   /**

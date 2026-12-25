@@ -76,6 +76,7 @@ import { digDestination, fieldMoveError, fieldMoveStart, flyDestination, isTaskM
 import { applyButtonMode, InputState } from './input.ts';
 import { fieldItemCheck, unregisterGoneItems, useFieldItem, useRegisteredItem, type FieldItemDeps } from './field-items.ts';
 import { MapPopupState } from './map-popup.ts';
+import { moments } from './moments.ts';
 import { loadGamePacks, savedPacks } from './packs.ts';
 import { canonicalState, checkSave, cloneState, type PackChange } from './save.ts';
 import { encounterSeed } from './save-migrations.ts';
@@ -513,6 +514,8 @@ export function createGame(options: GameOptions): Game {
   let poketchLoads = 0;
   let fieldReplaced = false;
   const popup = new MapPopupState();
+  /** The mods' scripts at a step, a catch and a battle's end. */
+  const modMoments = moments({ registries, state: () => state, scripts: () => scripts });
   /** The zone and map-load count after the last tick: a new load is a warp, a new zone alone a crossing. */
   let seen: { zone: Id; loads: number } | null = null;
   const zoneOf = (id: Id) => {
@@ -582,6 +585,7 @@ export function createGame(options: GameOptions): Game {
     // Fresh sandboxes for the mod apps' code: nothing of a module's own variables carries into a new game or a save.
     modApps.reset();
     pendingFieldMove = null;
+    modMoments.clear();
     popup.hide();
     seen = null;
     const battleLog = (entry: Omit<BattleLogEntry, 'tick'>) => void battles.push({ tick: state.tick, ...entry });
@@ -633,7 +637,7 @@ export function createGame(options: GameOptions): Game {
       // A load that fails shows at the next battle tick.
       engine.load().catch(() => {});
     };
-    const worldDeps = { audio: sound, mapLoaded: (zone: Id, loads: number) => { sound.playForZone(zone); heard = { zone, loads }; }, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1 };
+    const worldDeps = { audio: sound, mapLoaded: (zone: Id, loads: number) => { sound.playForZone(zone); heard = { zone, loads }; }, registries, state, scripts, log, battleLog, battles: { start, done: () => lastResult, blackOut: startBlackOut }, clock, followers: () => device.options().followers === 0, followerWalkInPlace: () => device.options().followerStyle === 1, autoRun: () => device.options().autoRun === 0, hgssCharacter: () => device.options().character === 1, stepMoment: () => modMoments.stepped() };
     world = options.createWorld(worldDeps);
   };
 
@@ -648,6 +652,7 @@ export function createGame(options: GameOptions): Game {
   /** The blackout spawn: the last one entered by a warp, else the default (spawn 1). */
   const startBlackOut = () => {
     if (blackOut) throw new Error('blackOut: a blackout is already under way');
+    modMoments.clear();
     blackOut = { phase: 'pending', label: blackOutZone(registries, state).blackOut.label, text: '', t: 0, out: false };
   };
   /** decomp sub_02052AA4: the blackout scene's message 3 (a Pokémon Center), or 4 at the default spawn (home). */
@@ -707,6 +712,7 @@ export function createGame(options: GameOptions): Game {
     if (app) return 'while a menu is open';
     if (talk.active()) return 'while a Pokémon is talked to';
     if (yHeld !== null) return 'while Y is held';
+    if (modMoments.waiting()) return "while a mod's script is about to start";
     return null;
   };
   const canSave = () => saveBlock() === null;
@@ -1005,6 +1011,8 @@ export function createGame(options: GameOptions): Game {
       // Decomp: a lost wild battle blacks out from the encounter task; trainer scripts call BlackOutFromBattle;
       // the first battle and the tutorial never black out (their scripts go on).
       if ((result.outcome === 'lost' || result.outcome === 'draw') && b.setup.kind === 'wild') startBlackOut();
+      // The lesson's battle is not the player's. The battle's own script goes on first, then the evolutions.
+      else if (b.setup.kind !== 'tutorial') modMoments.battleEnded(b.setup, result);
       // A script's own wild battles (the tutorial, static and legendary ones) log as scripted.
       const kind = b.setup.kind === 'wild' || b.setup.kind === 'safari' ? 'wild' : b.setup.kind === 'tutorial' || b.setup.kind === 'static' || b.setup.kind === 'legendary' ? 'scripted' : 'trainer';
       battles.push({ tick: state.tick, kind, trainers: b.setup.trainers, species: b.setup.wild.map((w) => w.species), result: result.outcome, turns: result.turns, topology: b.setup.topology ?? 'single' });
@@ -1187,7 +1195,7 @@ export function createGame(options: GameOptions): Game {
       // After the clear's credits the DS resets: nothing runs until a load or a new game.
       if (clear?.phase === 'reset') return;
       // The BUTTON MODE option remaps every key read (decomp ApplyButtonModeToInput).
-      const frame = applyButtonMode(raw, state.options.buttonMode);
+      let frame = applyButtonMode(raw, state.options.buttonMode);
       if (clear?.phase === 'save') {
         clearSaveStep(clear);
         countTick();
@@ -1258,13 +1266,16 @@ export function createGame(options: GameOptions): Game {
         countTick();
         return;
       }
+      // Mods' scripts wait for their turn on the idle field: the player is held until they have run.
+      const held = modMoments.waiting() && !scripts.running();
+      if (held) frame = NO_INPUT;
       // Decomp FieldInput_Process: the registered item (Y) before the start menu.
-      if (registeredItem(frame)) {
+      if (!held && registeredItem(frame)) {
         popup.hide();
         countTick();
         return;
       }
-      if (startMenu(frame)) {
+      if (!held && startMenu(frame)) {
         popup.hide();
         countTick();
         return;
@@ -1282,6 +1293,7 @@ export function createGame(options: GameOptions): Game {
       blackOutStep(frame);
       // Decomp sub_020559DC: the saved clock follows the RTC while no field task (script) runs.
       if (!scripts.running()) updateGameTime(state.gameTime, clock(), onDaily, onMinutes);
+      let idle = false;
       // The world gates its own triggers: frame scripts and trainer sight also run between forced steps.
       if (!scripts.running() && !blackOut) {
         // Decomp HandleFieldInput: A, or an event the field input starts (a script, a warp, a slide, a
@@ -1294,7 +1306,7 @@ export function createGame(options: GameOptions): Game {
           countTick();
           return;
         }
-        const idle = world.idle();
+        idle = world.idle();
         world.checkTriggers(frame);
         if (scripts.running() || battle || (idle && !world.idle())) popup.hide();
         // The Underground's A opens its apps (a mining spot, a vendor): the field waits for them.
@@ -1309,6 +1321,7 @@ export function createGame(options: GameOptions): Game {
       scripts.step(frame);
       world.step(frame);
       repel.after(repelBefore);
+      modMoments.after(idle && fieldIdle() && !battle);
       talk.stepMood();
       stepPoketch(frame);
       // Both observers need the same load count, not two complete actor/feature views per tick.

@@ -160,6 +160,9 @@ export type BattleRequest = Omit<BattleSetup, 'background' | 'terrain' | 'time' 
 /** Decomp BATTLE_RESULT_*. */
 export type BattleOutcome = 'won' | 'lost' | 'draw' | 'fled' | 'enemy-fled' | 'caught';
 
+/** 0.95.0 (from the VM). Decomp BATTLE_RESULT_* (include/constants/battle.h): the outcome as a script reads it (`get_battle_result`, a `battle-end` moment). */
+export const BATTLE_RESULT_VALUES: Record<BattleOutcome, number> = { won: 1, lost: 2, draw: 3, caught: 4, fled: 5, 'enemy-fled': 6 };
+
 /** What the game applies when a battle ends. */
 export interface BattleResult {
   outcome: BattleOutcome;

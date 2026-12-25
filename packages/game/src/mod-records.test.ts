@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Id, PackData, RegistryRecord } from '@opensinnoh/core';
 import { PLATINUM_BADGES } from '@opensinnoh/contracts';
-import { BELL, CRACKER, itemMod } from '../../../tests/fixtures/item-mod.ts';
+import { BELL, CRACKER, itemMod, RINGS } from '../../../tests/fixtures/item-mod.ts';
 import { checkReferences, loadGamePacks } from './packs.ts';
 import { readPack } from '../test/packs.ts';
 
@@ -26,6 +26,21 @@ describe("a mod's records at load", () => {
     // A script of an add-on that is not loaded is the reference check's (the player can still add it).
     const later = load((m) => (item(m, BELL).useLabel = 'hgss:Some_Script'));
     expect(checkReferences(later)).toContainEqual({ severity: 'error', location: `items ${BELL} useLabel`, message: 'unknown labels hgss:Some_Script' });
+  });
+
+  it('a moment has a script and a saved var there are, and at a step always a condition', () => {
+    const moment = (record: Record<string, unknown>) => (m: PackData) => void (m.registries.moments = [{ id: 'small-tools:MOMENT', on: 'caught', label: 'small-tools:Bell_Use', ...record } as unknown as RegistryRecord]);
+    const when = (variable: string) => ({ when: { var: variable, equals: 1 } });
+    expect(load(moment({ on: 'step', ...when(RINGS) })).registries.moments.size).toBe(1);
+    expect(() => load(moment({ on: 'battle-end' }))).not.toThrow();
+    const refused = 'small-tools: moments small-tools:MOMENT: ';
+    expect(() => load(moment({ label: 'small-tools:Nope' }))).toThrow(`${refused}label: there is no script small-tools:Nope`);
+    // It comes by itself, so also a name of an add-on that is not loaded.
+    expect(() => load(moment({ label: 'hgss:Some_Script' }))).toThrow(`${refused}label: there is no script hgss:Some_Script`);
+    expect(() => load(moment(when('small-tools:VAR_NOPE')))).toThrow(`${refused}when: there is no var small-tools:VAR_NOPE`);
+    expect(() => load(moment(when('fixture:VAR_RESULT')))).toThrow(`${refused}when: fixture:VAR_RESULT is a temp var`);
+    expect(() => load(moment({ on: 'step' }))).toThrow(`${refused}a step moment needs a when`);
+    expect(() => load(moment({ on: 'warp' }))).toThrow(/moments small-tools:MOMENT: on: expected one of/);
   });
 
   it("an arena's platforms are battleTerrains there are", () => {
