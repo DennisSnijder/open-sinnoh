@@ -17,9 +17,14 @@ import { dexOf, type BattleKind, type BattleWeather, type Move, type Registries,
 import { accuracyAbilities, accuracyItems, accuracyMoves, accuracyScripts } from './accuracy.ts';
 import { damageAbilities, damageItems, damageScripts } from './damage.ts';
 import { substitute } from './substitute.ts';
-import { endAction, moveMemoryScripts, torment } from './move-memory.ts';
+import { endAction, moveMemoryScripts, sketch, torment } from './move-memory.ts';
 import { skilllink } from './multihit.ts';
 import { pursuit } from './pursuit.ts';
+import { fleeMoves, smokeball } from './flee.ts';
+import { drawnTurns, shedskin } from './lasting.ts';
+import { hazards, runSwitch } from './switch-in.ts';
+import { settings } from './setting.ts';
+import { terrainMoves } from './terrain.ts';
 
 export const PASS_MOVE = 'opensinnohpass';
 /** A roamer's escape (the controller runs it itself): the lowest priority, so it comes after the player's command. */
@@ -68,10 +73,10 @@ export interface SimData {
    * critical hits (decomp BtlCmd_CalcCrit returns 1 for both); the tutorial's moves also never miss
    * (BattleControllerPlayer_CheckMoveHitAccuracy). `gameType` 'multi' (0.25.0): four sides, one battler each
    * (p1 the player, p2 and p4 the enemies, p3 the AI partner). 'doubles' (0.27.1): two sides with two out each
-   * (trainer doubles, type 3; two enemy trainers in one sim side, type 19). `weather` is the field condition at entry; `rules` are extra format
-   * callbacks (the controller's faint snapshot).
+   * (trainer doubles, type 3; two enemy trainers in one sim side, type 19). `weather` is the field condition at entry, `terrain` the ground
+   * underfoot (a `battleTerrains` id); `rules` are extra format callbacks (the controller's faint snapshot).
    */
-  createBattle(kind: BattleKind, gameType: SimGameType, options: Omit<ConstructorParameters<typeof Battle>[0], 'format' | 'formatid'>, extra?: { weather?: BattleWeather; rules?: object }): Battle;
+  createBattle(kind: BattleKind, gameType: SimGameType, options: Omit<ConstructorParameters<typeof Battle>[0], 'format' | 'formatid'>, extra?: { weather?: BattleWeather; terrain?: Id | null; rules?: object }): Battle;
   /** The sim species (the forme for a form that has its own types or stats). */
   species(id: Id, form?: number): string;
   move(id: Id): string;
@@ -335,11 +340,12 @@ export function simData(reg: Registries, log: StubLog): SimData {
 
   const dexOfItems = dexOf(reg);
   const packItems = new Map<string, Id>();
+  const simItem = (id: string) => (id === 'smokeball' ? { ...smokeball, id, exists: true } : gen4.items.get(id));
   /** Every Mail is the sim's one Mail (its item 137): held, knocked off, and never stolen, swapped or flung. */
   const mails = new Set([...reg.items.values()].filter((i) => i.pocket === 'mail').map((i) => i.id));
   for (const i of reg.items.values()) {
     if (mails.has(i.id) && !packItems.has('mail')) packItems.set('mail', i.id);
-    const known = gen4.items.get(toID(bare(i.id, 'ITEM_')));
+    const known = simItem(toID(bare(i.id, 'ITEM_')));
     if (known.exists && known.num > 0) packItems.set(known.id, i.id);
   }
 
@@ -383,7 +389,8 @@ export function simData(reg: Registries, log: StubLog): SimData {
   }
 
   const pursuitPatch = pursuit(gen4.moves.get('pursuit').condition!.onBeforeSwitchOut!);
-  for (const [id, patch] of Object.entries({ ...accuracyMoves, substitute, pursuit: pursuitPatch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
+  const drawn = Object.fromEntries(['disable', 'encore'].map((id) => [id, drawnTurns((gen4.moves.get(id).condition as { onStart: unknown }).onStart)]));
+  for (const [id, patch] of Object.entries({ ...accuracyMoves, ...fleeMoves, ...hazards, ...terrainMoves, ...drawn, substitute, pursuit: pursuitPatch, sketch, torment })) Moves[id] = { ...(Moves[id] as object | undefined), ...patch };
 
   // The rows of one attacking type, in table order.
   const rows = new Map([...reg.types.values()].map((t) => [toID(bare(t.id, 'TYPE_')), t.matchups.map((m) => toID(bare(m.type, 'TYPE_')))]));
@@ -392,7 +399,7 @@ export function simData(reg: Registries, log: StubLog): SimData {
   const modid = `gen4os${mods++}`;
   const dex = new PackDex(modid);
   // loadData consumes inheritance markers, including nested conditions. Every pack needs its own patch data.
-  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, skilllink }, Items: { ...accuracyItems, ...damageItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
+  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow) }, Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, shedskin, skilllink }, Items: { smokeball, ...accuracyItems, ...damageItems, mail: { inherit: true, onTakeItem(this: Battle) { return this.activeMove?.id === 'knockoff'; } } } }) as never);
   const formats = new Map<string, unknown>();
   const formatFor = (kind: BattleKind, gameType: SimGameType = 'singles', weather?: BattleWeather) => {
     const key = kind === 'first' || kind === 'tutorial' ? kind : 'normal';
@@ -419,9 +426,11 @@ export function simData(reg: Registries, log: StubLog): SimData {
 
   const natures = [...dex.natures.all()];
   const data: SimData = {
-    createBattle: (kind, gameType, options, { weather, rules } = {}) => {
+    createBattle: (kind, gameType, options, { weather, terrain, rules } = {}) => {
       const format = formatFor(kind, gameType, weather);
-      return new Battle({ ...options, format: rules ? { ...(format as object), ...rules } : format } as ConstructorParameters<typeof Battle>[0], dex);
+      const battle = new Battle({ ...options, format: rules ? { ...(format as object), ...rules } : format } as ConstructorParameters<typeof Battle>[0], dex);
+      settings.set(battle, { wild: kind !== 'trainer' && kind !== 'first', terrain: terrain ? bare(terrain, 'TERRAIN_') : null });
+      return battle;
     },
     species(id, form = 0) {
       const f = form ? formIds.get(`${id}#${form}`) : undefined;
@@ -543,7 +552,7 @@ function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: s
     actions: {
       inherit: true,
       ...accuracyScripts(parent as never),
-      ...moveMemoryScripts(parent),
+      ...moveMemoryScripts({ ...parent, runSwitch: runSwitch as Fn }),
       ...damageScripts(chartRow),
       getSpreadDamage(this: unknown, damage: unknown[], targets: (SimPokemon | false | null)[], source: SimPokemon, move: SpreadMove, ...rest: unknown[]) {
         const { getSpreadDamage } = Object.getPrototypeOf(this) as { getSpreadDamage: Fn };

@@ -19727,6 +19727,30 @@
    "text": "rival {var 0}: PokemonIsLockedInANightmare"
   },
   {
+   "id": "fixture:BattleStrings_Text_PokemonFledFromBattle_Ally",
+   "text": "{var 0}: PokemonFledFromBattle"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonFledFromBattle_Wild",
+   "text": "wild {var 0}: PokemonFledFromBattle"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonFledFromBattle_Foe",
+   "text": "rival {var 0}: PokemonFledFromBattle"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonSketchedMove_Ally",
+   "text": "{var 0}: PokemonSketchedMove"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonSketchedMove_Wild",
+   "text": "wild {var 0}: PokemonSketchedMove"
+  },
+  {
+   "id": "fixture:BattleStrings_Text_PokemonSketchedMove_Foe",
+   "text": "rival {var 0}: PokemonSketchedMove"
+  },
+  {
    "id": "fixture:BattleStrings_Text_PokemonBlewAwayHazards_Ally",
    "text": "{var 0}: PokemonBlewAwayHazards"
   },

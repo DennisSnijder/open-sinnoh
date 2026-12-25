@@ -224,7 +224,7 @@ export const PROTOCOL_STRINGS: { plain: readonly string[]; sided: readonly strin
     // Abilities and moves on their own.
     'PokemonsAbilityTookTheAttack', 'PokemonAnchorsItselfWithAbility', 'PokemonAnchoredItselfWithItsRoots', 'PokemonMaxedItsStatWithAbility', 'PokemonIsLoafingAround',
     'PokemonIsTryingToTakeItsFoeWithIt', 'PokemonsMoveLostAllItsPPDueToTheGrudge', 'PokemonWaitsForATargetToMakeAMove', 'ItBrokeThroughPokemonsProtection', 'PokemonBeganHavingANightmare',
-    'PokemonIsLockedInANightmare', 'PokemonBlewAwayHazards', 'PokemonBlewAwayMove', 'PokemonCouldntStayAirborneBecauseOfGravity',
+    'PokemonIsLockedInANightmare', 'PokemonFledFromBattle', 'PokemonSketchedMove', 'PokemonBlewAwayHazards', 'PokemonBlewAwayMove', 'PokemonCouldntStayAirborneBecauseOfGravity',
   ],
   pair: [
     'PokemonWasSqueezedByPokemon', 'PokemonWasWrappedByPokemon', 'PokemonClampedPokemon', 'PokemonIsInLoveWithPokemon', 'PokemonTookAimAtPokemon',
@@ -264,11 +264,17 @@ export const UNEVEN = {
   missed: { Ally: 'PokemonsAttackMissed_Ally', Wild: 'PokemonsAttackMissed_Wild', Foe: 'TheAttackOfPokemonMissed_Foe' },
   // Magnet Rise's end.
   electromagnetism: { Ally: 'PokemonsElectromagnetismWoreOff_Ally', Wild: 'PokemonsElectromagnetismWoreOff_Wild', Foe: 'TheElectromagnetismOfPokemonsWoreOff_Foe' },
-  // Mimic and Sketch in battle; Forewarn; Keen Eye and Hyper Cutter.
+  // Mimic in battle; Forewarn; Keen Eye and Hyper Cutter.
   learned: { Ally: 'PokemonLearnedMove2_Ally', Wild: 'PokemonLearnedMove_Wild', Foe: 'PokemonLearnedMove_Foe' },
   forewarn: { Ally: 'PokemonsAbilityAlertedItToMove_Ally', Wild: 'PokemonsForewarnAlertedItToMove_Wild', Foe: 'PokemonsForewarnAlertedItToMove_Foe' },
   statKept: { Ally: 'PokemonsAbilityPreventsBufferStatLoss', Wild: '00705', Foe: '00706' },
 } as const satisfies Record<string, Record<Who, string>>;
+
+/**
+ * Strings a HeartGold pack does not have yet: hgss-names.json pairs none of its own with them until its importer's next
+ * version. A line that needs one there is logged instead.
+ */
+const HEARTGOLD_LACKS = ['PokemonFledFromBattle', 'PokemonSketchedMove'];
 
 /** Every battle string name as stored (`Name` or `Name_Ally`, …). */
 export function battleStringNames(): string[] {
@@ -295,7 +301,7 @@ export class BattleText {
     const record = [...reg.newGame.keys()][0];
     if (!record) throw new Error('battle: no newGame record (its namespace names the battle texts)');
     this.ns = nsOf(record);
-    const missing = battleStringNames().filter((n) => !reg.texts.has(`${this.ns}:BattleStrings_Text_${n}` as Id));
+    const missing = battleStringNames().filter((n) => !reg.texts.has(`${this.ns}:BattleStrings_Text_${n}` as Id) && !(this.ns === 'heartgold' && HEARTGOLD_LACKS.some((l) => n.startsWith(l))));
     if (missing.length) throw new Error(`battle: the packs lack battle texts ${missing.map((n) => `${this.ns}:BattleStrings_Text_${n}`).join(', ')}`);
     const party = PARTY_STRINGS.filter((n) => !reg.texts.has(`${this.ns}:BattleParty_Text_${n}` as Id));
     if (party.length) throw new Error(`battle: the packs lack battle party texts ${party.map((n) => `${this.ns}:BattleParty_Text_${n}`).join(', ')}`);
@@ -325,6 +331,11 @@ export class BattleText {
   /** A battle string (`AWildPokemonAppeared`, or a sided one by its stem and `who`) with its slots filled. */
   get(name: string, vars: readonly string[] = [], who?: Who | WhoPair): string {
     return fill(this.text(`${this.ns}:BattleStrings_Text_${who ? `${name}_${who}` : name}` as Id), vars);
+  }
+
+  /** Whether the packs have a sided string (`HEARTGOLD_LACKS`). */
+  has(name: string): boolean {
+    return this.reg.texts.has(`${this.ns}:BattleStrings_Text_${name}_Ally` as Id);
   }
 
   /** Any text's markup with its slots filled (trainer lines from the field banks). */

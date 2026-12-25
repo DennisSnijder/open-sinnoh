@@ -39,6 +39,7 @@ import { barColor, canEscape, EXP_PIXELS, gaugeFrame, gaugeCells, gaugeTemp, HP_
 import { CAUGHT, SAFARI_STAGE_MAX, SAFARI_STAGE_START, safariScaled } from './catch.ts';
 import { BattleText, plainText, type PartyString, type Who } from './messages.ts';
 import { ESCAPE_MOVE, Lcrng, PASS_MOVE, pauseEndEffects, simData, simOwners, simSet, type SimData, type SimGameType } from './sim/dex.ts';
+import { FORCE_OUT, trapper } from './sim/flee.ts';
 import { BATTLE_TYPE, BATTLE_TYPE_AI_PARTNER, BATTLE_TYPE_TAG_DOUBLES, BATTLE_TYPE_TRAINER_DOUBLES, BATTLE_TYPE_TRAINER_WITH_AI_PARTNER, ITEM_AI_CATEGORY, NO_SLOT } from './ai/constants.ts';
 import { createTrainerAi, type TrainerAi } from './ai/choose.ts';
 import { aiForgetBattler, aiResetSwitches, createAiMemory } from './ai/memory.ts';
@@ -146,6 +147,8 @@ const MEDICINE_TEXT: Record<string, PartyString> = {
  * `escape`: a roamer flees (decomp AI_FLAG_ROAMING_POKEMON's Escape, BATTLE_CONTROL_RUN).
  */
 type FoeAction = { kind: 'move'; slot: number; target?: number } | { kind: 'switch'; slot: number } | { kind: 'item'; item: number; category: number; condition: number } | { kind: 'pass' } | { kind: 'escape' };
+/** An AI's item, and how many switches come before it. */
+type DueItem = { user: Side; item: Extract<FoeAction, { kind: 'item' }>; after: number };
 
 /**
  * The sim sides: singles and multi one per DS battler (multi: p1 player, p2 enemy, p3 partner, p4 second enemy);
@@ -191,7 +194,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private readonly expAlive = new WeakMap<SimMon, Set<number>>();
   /** A foe fainted in the sim's action being run. */
   private foeFell = false;
-  /** The sim's turn stands still after an action that felled a foe (`stopForExp`). */
+  /** The AI's items still to use this turn (`itemOrder`), and the switches done since it began. */
+  private foeItems: DueItem[] = [];
+  private switchesRun = 0;
+  /** The sim's turn stands still after one of its actions (`stopBetween`). */
   private stopped = false;
   /** The foes that fainted in the move being told: their experience is due at its end (`payExp`). */
   private readonly expDue: Side[] = [];
@@ -487,6 +493,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     // strictChoices: a choice the sim refuses throws (it would wait for a valid one forever otherwise).
     this.sim = this.data.createBattle(setup.kind, this.format, { prng: simPrng, strictChoices: true }, {
       weather: setup.weather,
+      terrain: setup.terrain,
       rules: {
         // Snapshot native HP before later moves/residuals, including KOs without HP log lines (Self-Destruct).
         // Run after the other faint callbacks, which may themselves KO a participant (e.g. Destiny Bond).
@@ -510,7 +517,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     for (const side of this.sim.sides) side.pokemonLeft = (side.pokemon as SimMon[]).filter((m) => !m.fainted).length;
     if (this.format === 'multi') this.storyResult();
     if (this.battleType === BATTLE_TYPE_ROAMER) this.roamerEscape();
-    this.stopForExp();
+    this.stopBetween();
     // The sim ran the battle's start inside setPlayer: both send-outs, then the switch-in effects (Intimidate,
     // Pressure, weather abilities, a berry eaten at once). The intro draws the send-outs; the effects play
     // after "Go! X!" like any other lines (decomp: the switch-in effects run once both battlers are out).
@@ -562,7 +569,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       if (s !== side) return canSwitch(s);
       // During a move: the one it switches (Roar's target, else the user). Before a switch request: the flagged ones.
       const { activeMove, activePokemon, activeTarget } = this.sim;
-      const asked = activeMove ? [activeMove.forceSwitch ? activeTarget! : activePokemon!] : side.active.filter((p) => p?.switchFlag);
+      const asked = activeMove ? [FORCE_OUT.has(activeMove.id) ? activeTarget! : activePokemon!] : side.active.filter((p) => p?.switchFlag);
       if (!asked.length) return canSwitch(s);
       return asked.reduce((n, p) => n + reserve(simOwners.get(p)!).length, 0);
     };
@@ -1352,28 +1359,13 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return !!this.activeSim(this.teams[this.actor]!).trapped;
   }
 
-  /**
-   * Decomp Battler_IsTrappedMsg: why the acting battler can't run from a wild battle, or null. Unlike a switch, Shed
-   * Shell does not help; a Smoke Ball and Run Away do.
-   */
+  /** Why the acting battler can't run from a wild battle (`trapper`), or null. */
   private runRefusal(): string | null {
-    const side = this.acting;
-    const sim = this.activeSim(this.teams[side.id]!);
-    if (this.dex.holdEffect(side.mon.heldItem).holdEffect === 'FLEE' || sim.hasAbility('runaway')) return null;
-    const holds = (b: Side, ability: string) => {
-      const other = this.activeSim(this.teams[b.id]!);
-      return b !== side && other.hp > 0 && other.hasAbility(ability);
-    };
-    const trapper =
-      // Shadow Tag of any other battler, the ally's too; the others only from across the field.
-      (!sim.hasAbility('shadowtag') && this.battlers.find((b) => holds(b, 'shadowtag'))) ||
-      (sim.isGrounded() && this.foes().find((b) => holds(b, 'arenatrap'))) ||
-      (sim.hasType('Steel') && this.foes().find((b) => holds(b, 'magnetpull')));
-    if (trapper) {
-      const ability = this.protocol.abilityName(this.activeSim(this.teams[trapper.id]!).getAbility().name);
-      return this.text.get('PokemonPreventsEscapeWithAbility', [trapper.view.name, ability], this.who(trapper));
-    }
-    return sim.volatiles['trapped'] || sim.volatiles['partiallytrapped'] || sim.volatiles['ingrain'] ? this.text.get('CantEscape2') : null;
+    const by = trapper(this.activeSim(this.teams[this.acting.id]!));
+    if (by === null) return null;
+    if (by === 'bound') return this.text.get('CantEscape2');
+    const holder = this.battlers[this.battlerOfSim(by)]!;
+    return this.text.get('PokemonPreventsEscapeWithAbility', [holder.view.name, this.protocol.abilityName(by.getAbility().name)], this.who(holder));
   }
 
   /** A move the move list refused (`choose`): its slot and message, until `command` shows it. */
@@ -1493,6 +1485,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (mon.ability && bare(mon.ability) === 'ABILITY_RUN_AWAY') yield* this.say(this.text.get('PokemonFledUsingItsAbility', [view.name, this.protocol.abilityName('Run Away')]));
     else if (this.dex.holdEffect(mon.heldItem).holdEffect === 'FLEE') yield* this.say(this.text.get('PokemonFledUsingItsItem', [view.name, this.item(mon.heldItem!).name]));
     else yield* this.say(this.text.get('GotAwaySafely'));
+    this.naturalCure();
     this.outcome = 'fled';
   }
 
@@ -1805,12 +1798,15 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /**
-   * One turn: items first (decomp turn order: run, items and switches, then moves), then the sim's turn with every
-   * battler's move slot and target, switch, or the hidden pass move (a turn spent outside the sim), one choice per
-   * sim side (doubles: its two positions' joined).
+   * One turn: the items before any switch (`itemOrder`), then the sim's turn, which stops for the items after one
+   * (`stopBetween`), with every battler's move slot and target, switch, or the hidden pass move (a turn spent outside
+   * the sim), one choice per sim side (doubles: its two positions' joined).
    */
   private *simTurn(actions: (FoeAction | null)[]): Tick {
-    for (const [b, a] of actions.entries()) if (a?.kind === 'item') yield* this.foeItem(this.battlers[b]!, a.item, a.category, a.condition);
+    const speed = (b: number) => this.activeSim(this.teams[b]!).getActionSpeed();
+    this.foeItems = this.itemOrder(actions, speed);
+    this.switchesRun = 0;
+    yield* this.dueItems();
     const passed: SimMon[] = [];
     const bySide = new Map<SimSide, string[]>();
     for (const [b, a] of actions.entries()) {
@@ -1827,7 +1823,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const side = this.simSideOf(b);
       bySide.set(side, [...(bySide.get(side) ?? []), choice]);
     }
-    const speed = (b: number) => this.activeSim(this.teams[b]!).getActionSpeed();
     this.speedOrder = this.battlers.map((b) => b.id).sort((a, b) => speed(b) - speed(a));
     for (const [side, choices] of bySide) this.sim.choose(side, choices.join(', '));
     for (const p of passed) this.removePass(p);
@@ -1835,6 +1830,37 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.drawSpeedRand();
     this.hitThisTurn.clear();
     yield* this.play();
+  }
+
+  /**
+   * The AI's items this turn, in order. Decomp CalcTurnOrder: items and switches go first, battler by battler, except
+   * that battlers with the same command go by speed.
+   */
+  private itemOrder(actions: (FoeAction | null)[], speed: (b: number) => number): DueItem[] {
+    const kind = (b: number) => actions[b]?.kind;
+    const order = this.battlers.map((b) => b.id).filter((b) => kind(b) === 'item' || kind(b) === 'switch');
+    for (let i = 0; i < order.length; i++) {
+      for (let j = i + 1; j < order.length; j++) {
+        const [a, b] = [order[i]!, order[j]!];
+        if (kind(a) === kind(b) && speed(b) > speed(a)) [order[i], order[j]] = [b, a];
+      }
+    }
+    return order.flatMap((b, i) => {
+      const item = actions[b]!;
+      return item.kind === 'item' ? [{ user: this.battlers[b]!, item, after: order.slice(0, i).filter((x) => kind(x) === 'switch').length }] : [];
+    });
+  }
+
+  /** The AI's items whose turn has come: the switches before them are done. */
+  private *dueItems(): Tick {
+    while (this.itemDue()) {
+      const { user, item } = this.foeItems.shift()!;
+      yield* this.foeItem(user, item.item, item.category, item.condition);
+    }
+  }
+
+  private itemDue(): boolean {
+    return this.foeItems.length > 0 && this.foeItems[0]!.after <= this.switchesRun;
   }
 
   /** The sim's 1-based team position of battler `b`'s party slot (the sim reorders its team on switches). */
@@ -1982,15 +2008,17 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * The sim's turn stops after an action that felled a foe while more is to come, so that the experience is paid, and a
    * level gained counts, before the next action (decomp MoveEnd, AnyExpPayout) or the turn's next end effect
-   * (`pauseEndEffects`); `play` lets it go on. An action that ends the battle or asks for a Pokémon stops the sim by itself.
+   * (`pauseEndEffects`), and after a switch that a trainer's item waits for (`itemOrder`); `play` lets it go on. An
+   * action that ends the battle or asks for a Pokémon stops the sim by itself.
    */
-  private stopForExp(): void {
-    const sim = this.sim as unknown as { runAction(a: unknown): unknown; requestState: string; ended: boolean; queue: { list: unknown[] } };
+  private stopBetween(): void {
+    const sim = this.sim as unknown as { runAction(a: { choice: string }): unknown; requestState: string; ended: boolean; queue: { list: unknown[] } };
     const run = sim.runAction.bind(this.sim);
     sim.runAction = (action) => {
       this.foeFell = false;
       const result = run(action);
-      if (this.foeFell && !sim.ended && !sim.requestState && sim.queue.list.length) {
+      if (action.choice === 'runSwitch') this.switchesRun++;
+      if ((this.foeFell || this.itemDue()) && !sim.ended && !sim.requestState && sim.queue.list.length) {
         this.stopped = true;
         // Any request ends the sim's turn loop; `turnLoop` clears it when it goes on.
         sim.requestState = 'move';
@@ -2064,6 +2092,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (this.outcome) return;
     if (this.stopped) {
       this.stopped = false;
+      yield* this.dueItems();
       this.sim.turnLoop();
       yield* this.play();
       return;
@@ -2468,8 +2497,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     const standing = (i: number) => alive.has(i) && !this.fallen.has(this.own.sims[i]!);
     const fought = [...this.participants[defeated.id]!].filter(standing);
     const holders = party.map((_, i) => i).filter((i) => standing(i) && this.dex.holdEffect(party[i]!.heldItem).holdEffect === 'EXP_SHARE');
-    if (!fought.length) return;
-    // Decomp SEQ_GET_EXP_START: the wild victory music once the foe has fainted (exp follows a faint); with two
+    if (!fought.length && !holders.length) return;
+    // Decomp SEQ_GET_EXP_START: the wild victory music once the foe has fainted and someone gains from it; with two
     // wild Pokémon, once both have.
     if (!this.trainer && this.foes().every((f) => this.activeSim(this.teams[f.id]!).hp === 0)) this.victory();
     const { gained, shared } = expShares(foeData.baseExp, foe.level, fought.length, holders.length);
@@ -2616,7 +2645,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   private *end(): Tick {
     const player = this.deps.player.name;
-    if (this.outcome === 'won' || this.outcome === 'caught' || this.outcome === 'fled') this.naturalCure();
+    if (this.outcome === 'won' || this.outcome === 'caught') this.naturalCure();
     if (this.frontier) {
       yield* this.frontierEnd();
       return;
@@ -2661,7 +2690,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       yield* this.say(this.text.get('PlayerGotMoneyForWinning', [player, String(prize)]));
     }
     if (this.outcome === 'won') yield* this.spoils();
-    else if (this.outcome === 'lost') {
+    else if (this.outcome === 'lost' || this.outcome === 'draw') {
+      // Decomp BattleSystem_HandleResult: a draw is a loss in all but the result the scripts read.
       yield* this.say(this.text.get('PlayerIsOutOfUsablePokemon', [player]));
       const penalty = moneyPenalty(this.own.party.map((m) => m.level), this.deps.badges, this.money);
       this.money -= penalty;
@@ -2671,7 +2701,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     }
   }
 
-  /** Decomp TryRestoreStatusOnSwitch: a Pokémon with Natural Cure still out when the battle is over leaves it healthy. */
+  /** Decomp TryRestoreStatusOnSwitch: a Pokémon with Natural Cure still out when the battle is won, or the player runs, leaves it healthy. */
   private naturalCure(): void {
     for (const sim of this.own.sims) if (sim?.isActive && sim.hp > 0 && sim.ability === 'naturalcure') sim.status = '' as never;
   }
@@ -2706,7 +2736,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    * the foes, slides the trainer in for its win line (3t + 1), no money and no blackout; a forfeit has said its line.
    */
   private *frontierEnd(): Tick {
-    if (this.forfeited || (this.outcome !== 'won' && this.outcome !== 'lost')) return;
+    if (this.forfeited || (this.outcome !== 'won' && this.outcome !== 'lost' && this.outcome !== 'draw')) return;
     const beaten = this.twoTrainers ? [this.trainers[1]!, this.trainers[3]!] : [this.trainer!];
     const won = this.outcome === 'won';
     if (won) yield* this.say(this.twoTrainers ? this.text.get('PlayerBeatTr1AndTr2', [...this.trainerVars(beaten[0]), ...this.trainerVars(beaten[1])]) : this.text.get('PlayerDefeatedTr', this.trainerVars()));
@@ -3449,9 +3479,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     return sim.moveSlots
       .filter((slot) => slot.id !== PASS_MOVE && slot.id !== ESCAPE_MOVE)
       .map((slot, i) => {
-        // A base slot is the party move's (its PP Ups count); a copied one (Transform, Mimic) is the sim's own.
+        // A base slot is the party move's (its PP Ups count), or the one it has just sketched; a copied one (Transform,
+        // Mimic) is the sim's own.
         const base = slot === sim.baseMoveSlots[i];
-        const m = base ? this.move(mon.moves[i]!) : this.data.packMove(slot.id);
+        const m = base && slot.id === this.data.move(mon.moves[i]!) ? this.move(mon.moves[i]!) : this.data.packMove(slot.id);
         const view = this.moveView(m, slot.pp, base ? maxPp(m.pp, mon.ppUps[i] ?? 0) : slot.maxpp);
         const aim = user && this.aim(user, slot);
         return aim ? { ...view, aim } : view;
@@ -3543,7 +3574,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * The held item follows the battle (decomp BtlIOCmd_UpdatePartyMon): an eaten berry or a used-up item is
    * gone, a stolen or tricked one stays. A knocked-off item is not written back (knockedOffItemsMask), so
-   * the Pokémon has it again after the battle. An item the sim lacks (inert there, `simData.item`) stays.
+   * the Pokémon has it again after the battle. An item the sim lacks (inert there, `simData.item`) stays. A sketched
+   * move takes Sketch's place (BtlCmd_TrySketch updates the party too).
    */
   pull(mon: Pokemon, sim: SimMon): void {
     if (sim.item !== toID(this.data.item(mon.heldItem)) && !sim.itemKnockedOff) mon.heldItem = sim.item ? this.data.packItem(sim.item) : null;
@@ -3551,7 +3583,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     mon.status = STATUS_FROM_SIM[sim.status] ?? 'none';
     mon.moves.forEach((id, i) => {
       const slot = sim.baseMoveSlots[i];
-      if (slot && slot.id === this.data.move(id)) mon.pp[i] = slot.pp;
+      if (!slot) return;
+      const sketched = slot.id !== 'sketch' && this.data.move(id) === 'sketch';
+      if (sketched) setMoveSlot(this.dex, mon, i, this.data.packMove(slot.id).id);
+      if (sketched || slot.id === this.data.move(id)) mon.pp[i] = slot.pp;
     });
   }
 }

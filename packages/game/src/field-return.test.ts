@@ -13,7 +13,7 @@ import { readPack } from '../test/packs.ts';
 
 const id = (s: string) => `fixture:${s}` as Id;
 
-function run(kind: BattleKind, outcome: BattleOutcome): string[] {
+function run(kind: BattleKind, outcome: BattleOutcome, blackOut = false): string[] {
   let start!: (s: BattleSetup) => void;
   const world: CreateWorld = (deps) => {
     start = deps.battles.start;
@@ -46,6 +46,10 @@ function run(kind: BattleKind, outcome: BattleOutcome): string[] {
   start({ kind, trainers: kind === 'trainer' || kind === 'first' ? [id('TRAINER_CAMPER')] : [], wild: kind === 'trainer' || kind === 'first' ? [] : [{ species: id('SPECIES_SKYLET'), level: 3 }], background: null, terrain: null, time: 'day' } as BattleSetup);
   for (let i = 0; i < 10 && game.inBattle(); i++) game.tick();
   expect(game.inBattle()).toBe(false);
+  if (blackOut) {
+    game.tick();
+    return game.blackOutScreen() ? ['blackout'] : [];
+  }
   return ran;
 }
 
@@ -55,6 +59,12 @@ describe("the field's return after a battle", () => {
       for (const outcome of ['won', 'fled', 'enemy-fled'] as const) expect(run(kind, outcome), `${kind} ${outcome}`).toEqual(['load test:OnLoad', 'resume test:OnResume']);
       for (const outcome of ['lost', 'draw'] as const) expect(run(kind, outcome), `${kind} ${outcome}`).toEqual([]);
     }
+  });
+
+  it('a wild battle lost or drawn blacks out (HandleResult: a draw is a loss)', () => {
+    for (const outcome of ['lost', 'draw'] as const) expect(run('wild', outcome, true), outcome).toEqual(['blackout']);
+    expect(run('wild', 'fled', true)).toEqual([]);
+    expect(run('static', 'draw', true)).toEqual([]);
   });
 
   it('runs after the catching tutorial whatever its result (FieldTask_CatchingTutorialEncounter checks none)', () => {

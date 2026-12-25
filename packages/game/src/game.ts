@@ -999,7 +999,7 @@ export function createGame(options: GameOptions): Game {
       if (b.setup.kind === 'tutorial' || (result.outcome !== 'lost' && result.outcome !== 'draw')) fieldReturn();
       // Decomp: a lost wild battle blacks out from the encounter task; trainer scripts call BlackOutFromBattle;
       // the first battle and the tutorial never black out (their scripts go on).
-      if (result.outcome === 'lost' && b.setup.kind === 'wild') startBlackOut();
+      if ((result.outcome === 'lost' || result.outcome === 'draw') && b.setup.kind === 'wild') startBlackOut();
       // A script's own wild battles (the tutorial, static and legendary ones) log as scripted.
       const kind = b.setup.kind === 'wild' || b.setup.kind === 'safari' ? 'wild' : b.setup.kind === 'tutorial' || b.setup.kind === 'static' || b.setup.kind === 'legendary' ? 'scripted' : 'trainer';
       battles.push({ tick: state.tick, kind, trainers: b.setup.trainers, species: b.setup.wild.map((w) => w.species), result: result.outcome, turns: result.turns, topology: b.setup.topology ?? 'single' });
