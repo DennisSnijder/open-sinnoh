@@ -99,3 +99,32 @@ describe('splashes and ripples for everyone who walks (sub_0206363C, sub_0206375
     expect(live(g, 'MUD')).toMatchObject([{ cur: [centre(12), 0, centre(9)] }]);
   });
 });
+
+describe('tracks (ov5_021F1CC8.c Unk_ov5_022003C4)', () => {
+  const pieces = ['VERTICAL', 'HORIZONTAL', 'UP_LEFT', 'UP_RIGHT', 'DOWN_LEFT', 'DOWN_RIGHT'];
+  const tracks = ['SAND', 'SNOW'].flatMap((g) => [...['UP', 'DOWN', 'LEFT', 'RIGHT'].map((d) => `FOOTPRINT_${g}_${d}`), ...pieces.map((p) => `TRACK_${g}_${p}`)]);
+  const fieldEffects = new Map(registries.fieldEffects);
+  const one = fieldEffects.get(f('FLDEFF_TRACKS'))!;
+  fieldEffects.delete(one.id);
+  for (const name of tracks) fieldEffects.set(f(name), { ...one, id: f(name), name });
+  const left = (g: Harness) => g.world.view().effects.map((e) => String(e.effect).replace('fixture:', ''));
+
+  it('the Bicycle turns a corner in sand and a walker turns one in a snow trench; footprints and straight tracks do not', () => {
+    const ride = setup({ ...newState('TERRAIN', 12, 4, 'right'), playerState: 'cycle' }, { regs: { ...regs, fieldEffects } });
+    const until = (g: Harness, x: number, held: 'right' | 'down') => {
+      for (let i = 0; i < 60 && (held === 'right' ? g.state.player.x : g.state.player.z) < x; i++) g.tick([held]);
+    };
+    until(ride, 13, 'right');
+    until(ride, 5, 'down');
+    expect(left(ride)).toContain('TRACK_SAND_HORIZONTAL');
+    expect(left(ride)).toContain('TRACK_SAND_UP_RIGHT');
+    const walk = setup(newState('TERRAIN', 12, 4, 'right'), { regs: { ...regs, fieldEffects } });
+    until(walk, 13, 'right');
+    until(walk, 5, 'down');
+    expect(left(walk)).toEqual(['FOOTPRINT_SAND_RIGHT', 'FOOTPRINT_SAND_DOWN']);
+    const snow = setup(newState('TERRAIN', 13, 7, 'right'), { regs: { ...regs, fieldEffects } });
+    until(snow, 14, 'right');
+    until(snow, 8, 'down');
+    expect(left(snow)).toEqual(['FOOTPRINT_SNOW_RIGHT', 'TRACK_SNOW_UP_RIGHT']);
+  });
+});

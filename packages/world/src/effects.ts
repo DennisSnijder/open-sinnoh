@@ -84,18 +84,24 @@ interface Live {
   held?: { who: Occupant; x: number; z: number; clip: number };
 }
 
-const AXIS: Record<Facing, string> = { up: 'VERTICAL', down: 'VERTICAL', left: 'HORIZONTAL', right: 'HORIZONTAL' };
+/** A track's piece by the way before and the way of the step (Unk_ov5_022003C4): straight along an axis, a corner where they turn. */
+function trackPiece(from: Facing, facing: Facing): string {
+  const upright = (f: Facing) => f === 'up' || f === 'down';
+  if (upright(from) === upright(facing)) return upright(facing) ? 'VERTICAL' : 'HORIZONTAL';
+  if (upright(from)) return `${from === 'up' ? 'UP' : 'DOWN'}_${facing === 'left' ? 'RIGHT' : 'LEFT'}`;
+  return `${facing === 'up' ? 'DOWN' : 'UP'}_${from === 'left' ? 'LEFT' : 'RIGHT'}`;
+}
 
 /**
  * A renderer with one record per drawn model (the Platinum import splits FIELD_EFFECT_RENDERER_0B into
- * FOOTPRINT_<SAND|SNOW>_<DIR> and TRACK_<SAND|SNOW>_<AXIS>) picks its record by use and facing.
- * Bike tracks and snow trenches take the axis of the facing (the DS's diagonal corners are not drawn).
+ * FOOTPRINT_<SAND|SNOW>_<DIR> and TRACK_<SAND|SNOW>_<PIECE>) picks its record by use and facing; bike tracks and
+ * snow trenches by the facing before too (`from`).
  */
-function recordName(anim: string, facing: Facing | undefined): string | undefined {
-  const dir = (facing ?? 'down').toUpperCase();
-  const axis = AXIS[facing ?? 'down'];
+function recordName(anim: string, facing: Facing = 'down', from: Facing = facing): string | undefined {
   if (anim.startsWith('mound-')) return `DISGUISE_${anim.toUpperCase().replace('-', '_')}`;
-  return { footprints: `FOOTPRINT_SAND_${dir}`, 'bike-tracks': `TRACK_SAND_${axis}`, 'snow-shallow': `FOOTPRINT_SNOW_${dir}`, 'snow-shadow': `FOOTPRINT_SNOW_${dir}`, 'snow-deep': `TRACK_SNOW_${axis}` }[anim];
+  const dir = facing.toUpperCase();
+  const piece = trackPiece(from, facing);
+  return { footprints: `FOOTPRINT_SAND_${dir}`, 'bike-tracks': `TRACK_SAND_${piece}`, 'snow-shallow': `FOOTPRINT_SNOW_${dir}`, 'snow-shadow': `FOOTPRINT_SNOW_${dir}`, 'snow-deep': `TRACK_SNOW_${piece}` }[anim];
 }
 
 /** The live field effects of the current map (not saved; a map load clears them). */
@@ -117,9 +123,9 @@ export class Effects {
   }
 
   /** The `fieldEffects` record a renderer draws, or null in a pack without one (logged as a stub). */
-  record(renderer: number, anim: string, facing?: Facing): Id | null {
+  record(renderer: number, anim: string, facing?: Facing, from?: Facing): Id | null {
     const records = this.byIndex.get(renderer) ?? [];
-    const effect = records.length > 1 ? records.find((r) => r.name === recordName(anim, facing))?.id : records[0]?.id;
+    const effect = records.length > 1 ? records.find((r) => r.name === recordName(anim, facing, from))?.id : records[0]?.id;
     if (records.length > 1 && !effect) throw new Error(`world: no fieldEffects record of renderer 0x${renderer.toString(16)} for ${anim} facing ${facing}`);
     if (!effect) this.log.stub(`fldeff:0x${renderer.toString(16)}`, `no fieldEffects record for renderer 0x${renderer.toString(16)} (${anim})`);
     return effect ?? null;
@@ -130,8 +136,8 @@ export class Effects {
    * A `held` effect stays while `who` is on tile x/z (see `Live.held`); `settled` starts it on its clip's
    * last frame (the DS user int 0: the object was placed there, not walked in).
    */
-  add(renderer: number, anim: string, at: Vec3, opts: { facing?: Facing; follow?: Occupant; ticks?: number | null; held?: { who: Occupant; x: number; z: number; settled: boolean } } = {}): number | null {
-    const effect = this.record(renderer, anim, opts.facing);
+  add(renderer: number, anim: string, at: Vec3, opts: { facing?: Facing; from?: Facing; follow?: Occupant; ticks?: number | null; held?: { who: Occupant; x: number; z: number; settled: boolean } } = {}): number | null {
+    const effect = this.record(renderer, anim, opts.facing, opts.from);
     if (!effect) return null;
     let ticks = opts.ticks;
     let tick = 0;

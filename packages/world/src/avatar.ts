@@ -1205,18 +1205,19 @@ export class Avatar {
     if (isBridgeStart(to)) this.elevated = true;
     else if (this.elevated && !isBridge(to)) this.elevated = false;
     const from = this.h.behaviour(m.fromX, m.fromZ);
-    if (!m.jump) this.tracks(from, [tileCentre(m.fromX), p.y, tileCentre(m.fromZ)]);
+    if (!m.jump) this.tracks(from, [tileCentre(m.fromX), p.y, tileCentre(m.fromZ)], m.faced);
   }
 
   /**
-   * sub_02063994: tracks on the tile left, the player's only: the others' track types are not imported. The player's track type is feet (1) walking and bike tyres (2)
-   * cycling; the surf avatar leaves none.
+   * sub_02063994: tracks on the tile left. The player's track type is feet (1) walking and bike tyres (2) cycling;
+   * the surf avatar leaves none. The other objects' types (their graphics' render details) are not imported: they
+   * leave no tracks.
    */
-  private tracks(from: string, at: Vec3): void {
+  private tracks(from: string, at: Vec3, faced: Facing | undefined): void {
     if (this.surfing) return;
     const bike = this.cycling;
     const facing = this.p.facing;
-    const add = (anim: string) => void this.h.effects.add(FLDEFF.TRACKS, anim, at, { facing, ticks: TRACK_TICKS });
+    const add = (anim: string) => void this.h.effects.add(FLDEFF.TRACKS, anim, at, { facing, from: faced, ticks: TRACK_TICKS });
     if (isSnowWithShadows(from) && !bike) add('snow-shadow');
     if (onSand(from, this.elevated)) return add(bike ? 'bike-tracks' : 'footprints');
     if (from === 'SNOW_DEEP' || from === 'SNOW_DEEPER' || from === 'SNOW_DEEPEST') return add('snow-deep');
