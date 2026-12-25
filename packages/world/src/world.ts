@@ -3554,7 +3554,8 @@ export class FieldWorld implements OpenSinnohWorld {
   }
 
   flyOff(species: Id, objects: number[]): void {
-    const mon = createPokemon(dexOf(this.reg), { species, level: 100, pid: 0, otId: 0, otName: '', otGender: 'male', ivs: 0, ball: pokeBallOf(this.reg), met: { zone: this.zone.id, level: 100, date: this.date() } });
+    // A personality of 0 would be shiny.
+    const mon = createPokemon(dexOf(this.reg), { species, level: 100, pid: 0xffff, otId: 0, otName: '', otGender: 'male', ivs: 0, ball: pokeBallOf(this.reg), met: { zone: this.zone.id, level: 100, date: this.date() } });
     this.cutIn = this.newCutIn(mon);
     this.flight = { objects: objects.map((id) => this.resolve(id)), ticks: 0 };
   }
