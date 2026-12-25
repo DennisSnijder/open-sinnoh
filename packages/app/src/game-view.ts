@@ -44,7 +44,7 @@ import { mountBattle, type BattleSceneInfo } from './battle/index.ts';
 import { createDevice, OPENSINNOH_OPTIONS } from './ui/options.ts';
 import { createSuspend, otherAdventure, SUSPEND_SLOT, suspendOn } from './suspend.ts';
 import { showTitle, type ContinueInfo } from './title/index.ts';
-import { isStarterChoice, StarterScene } from './starter/index.ts';
+import { hasBriefcase, StarterScene } from './starter/index.ts';
 import { createWebAudio, type WebAudio } from './audio.ts';
 import { crash, GraphicsLostError } from './telemetry/crash.ts';
 import { watchGame } from './telemetry/game.ts';
@@ -289,8 +289,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let fieldStill = false;
   let lastInput: InputFrame | null = null;
   let panelShown = true;
-  /** The briefcase scene, drawn instead of the panel card while the VM offers the starters. */
+  /** The briefcase scene, drawn over the field and its boxes while the VM runs it. */
   let starter: StarterScene | null = null;
+  const starterLoading = () => starter !== null && !starter.ready;
   /** The field zoom (an app setting of this device) and the scale it gives in the current layout. */
   let zoom: Zoom = readZoom();
   let zoomScale = 1;
@@ -685,7 +686,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // The overlay draws what the ticks left, but for the Underground radar, whose blips follow the drawn camera.
     if (fresh || session.game.world.undergroundView()) {
       clearOverlay();
-      session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1));
+      if (!starter) session.drawOverlay(overlayCtx, overlayFrame(), zoomScale * (devicePixelRatio || 1));
       if (!battleCovers) {
         // The landscape HUD sits above the d-pad; start the signboard inside the available room.
         overlayCtx.save();
@@ -695,19 +696,20 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       }
     }
     // The touch panel is a card over the field, shown only while it has something to offer.
-    const panelView = session.game.scripts.view().panel;
-    const starterChoice = isStarterChoice(panelView, session.game.registries);
-    if (starterChoice) {
+    const scriptView = session.game.scripts.view();
+    const panelView = scriptView.panel;
+    const briefcase = scriptView.starterScene && hasBriefcase(session.game.registries) ? scriptView.starterScene : null;
+    if (briefcase) {
       if (!starter) {
-        starter = new StarterScene({ parent: root, registries: session.game.registries, ns: baseNs(session.game.registries), assets: source.assets, font: session.font, input }, panelView);
+        starter = new StarterScene({ parent: root, registries: session.game.registries, ns: baseNs(session.game.registries), assets: source.assets, font: session.font, frames: () => session.frames(), input }, briefcase);
         starter.resize(layout.safe);
       }
-      starter.frame(panelView);
+      starter.frame(briefcase, scriptView, fresh);
     } else if (starter) {
-      void starter.close();
+      starter.dispose();
       starter = null;
     }
-    const show = panelView.kind !== 'idle' && !starterChoice;
+    const show = panelView.kind !== 'idle' && !briefcase;
     if (show !== panelShown) {
       panelShown = show;
       panel.style.display = show ? 'block' : 'none';
@@ -741,7 +743,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     get game() {
       return session.game;
     },
-    sceneLoading: () => (battleCovers ? false : session.renderer.loading()) || battle.loading(),
+    sceneLoading: () => (battleCovers ? false : session.renderer.loading()) || battle.loading() || starterLoading(),
     battleScene: () => battle.scene(),
     layout,
     overlayFrame,
@@ -750,7 +752,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     zoom: () => ({ setting: zoom, scale: zoomScale }),
     renderScale: () => ({ setting: renderScale, pixelRatio: fieldDpr }),
     loop: loopStats,
-    hold: () => (graphicsLost ? { holding: true, ms: held, reason: 'the lost graphics' } : battle.holding() ? { holding: true, ms: held, reason: battle.holdReason() } : { holding: revealing(), ms: held, reason: revealing() ? 'the field scene' : '' }),
+    hold: () => (graphicsLost ? { holding: true, ms: held, reason: 'the lost graphics' } : battle.holding() ? { holding: true, ms: held, reason: battle.holdReason() } : starterLoading() ? { holding: true, ms: held, reason: 'the briefcase scene' } : { holding: revealing(), ms: held, reason: revealing() ? 'the field scene' : '' }),
     speed: () => ({ fast: fastForward.fast, latched: fastForward.latched, active: fastForward.active, speed: fastForward.speed() }),
     tileAt: (x, y) => session.renderer.tileAt?.(x, y) ?? null,
     qualityFrame,
@@ -786,7 +788,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   // tab's pause (no frames at all) is left out: counting resumes from the first tick after it.
   let held = 0;
   let heldAt: number | null = null;
-  let heldFor: 'graphics' | 'battle' | 'field' | null = null;
+  let heldFor: 'graphics' | 'battle' | 'starter' | 'field' | null = null;
   document.addEventListener('visibilitychange', () => {
     heldAt = null;
     // A hidden page makes no sound and holds no wake lock (the loop stops itself: loop.ts); showing it again resumes both.
@@ -821,7 +823,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     // The dev packs' reload moves the state to the rebuilt game: nothing may change in between.
     if (holdForReload) return;
     watch.tick();
-    const holding = graphicsLost ? 'graphics' : battle.holding() ? 'battle' : revealing() ? 'field' : null;
+    const holding = graphicsLost ? 'graphics' : battle.holding() ? 'battle' : starterLoading() ? 'starter' : revealing() ? 'field' : null;
     if (holding !== heldFor) {
       heldFor = holding;
       held = 0;
@@ -836,6 +838,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     heldAt = now;
     if (holding === 'graphics' && held > GRAPHICS_LIMIT_MS) throw new GraphicsLostError(`the WebGL context was lost and not restored within ${GRAPHICS_LIMIT_MS / 1000} s`);
     if (holding === 'battle' && held > HOLD_LIMIT_MS) throw new Error(`the battle's art did not load within ${HOLD_LIMIT_MS / 1000} s (still loading: ${battle.holdReason()})`);
+    if (holding === 'starter' && held > REVEAL_LIMIT_MS) throw new Error(`the briefcase scene did not load within ${REVEAL_LIMIT_MS / 1000} s`);
     if (holding === 'field' && held > REVEAL_LIMIT_MS) throw new Error(`the field's scene did not load within ${REVEAL_LIMIT_MS / 1000} s`);
   };
   const playHooks = { tick: loopTick, render, onError: fatal, speed: loopSpeed };

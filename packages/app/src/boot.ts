@@ -52,6 +52,8 @@ export interface Session {
    * `fieldScale`: device px per DS px of the field (Fly's cut-in stands over the player).
    */
   drawOverlay(ctx: CanvasRenderingContext2D, frame: DsFrame, fieldScale: number): void;
+  /** The field boxes' frames as the options have them now; undefined for a base without them. */
+  frames(): OverlayFrames | undefined;
   /** SaveEnvelope JSON; throws while a script runs or the world is busy. */
   save(): string;
   /** Validates strictly; throws an Error whose message is shown to the player. Says which mods the save took on or left. */
@@ -210,6 +212,7 @@ export async function createSession(
     messageChars: fontRecord.chars,
     font,
     tick: (input) => game.step(input),
+    frames,
     drawOverlay(ctx, frame, fieldScale) {
       drawFly(ctx, game.world.flyScene(), game.world.fadeState(), fieldScale);
       drawUgTransition(ctx, game.world.undergroundTransition(), game.world.fadeState(), fieldScale);

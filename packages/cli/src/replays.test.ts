@@ -22,18 +22,21 @@ async function play(packNames: string[]) {
   const messages: string[] = [];
   const panels: string[][] = [];
   const base = gameDriver(game);
+  const look = () => {
+    const view = game.scripts.view();
+    if (view.message?.waitingForInput && messages.at(-1) !== view.message.text) messages.push(view.message.text);
+    if (view.panel.kind === 'choice' && !panels.length) panels.push(view.panel.options.map((o) => o.label));
+  };
   const driver: ReplayDriver = {
     ...base,
     advance(n) {
       for (let i = 0; i < n; i++) {
         game.tick();
-        const view = game.scripts.view();
-        if (view.message?.waitingForInput && messages.at(-1) !== view.message.text) messages.push(view.message.text);
-        if (view.panel.kind === 'choice' && !panels.length) panels.push(view.panel.options.map((o) => o.label));
+        look();
       }
     },
   };
-  const result = await runReplay(driver, inputs, { registries: game.registries, repeat: false });
+  const result = await runReplay(driver, inputs, { registries: game.registries, repeat: false, beforeLine: () => (look(), true) });
   return { result, messages, panels, party: game.state.party.map((m) => m.species) };
 }
 

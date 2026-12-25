@@ -29,7 +29,6 @@ until message
 +0 assert position demo:VILLAGE 15 44
 +0 assert text demo:Village_Text_WardenCall 0 0=Robin
 advance text 4000
-until choice
 # the crate of lanterns: Dripling, the third (down twice), and YES
 +1 press down
 +1 release down

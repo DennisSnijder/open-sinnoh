@@ -401,6 +401,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Native tasks the script waits on** (cut-ins, boat, elevator, camera shake) run as field tasks with a
   `…Done` poll, timed state by state from the decomp.
 - **Starter species are data** (`Species.starterSlot`), so a mod swaps a starter with one patch.
+- **The briefcase scene runs in the VM**, step by step at the DS's timing, and the app only draws it: its sounds, cry, lines
+  and YES/NO are the same in a replay as on screen (`docs/research/starter-choice.md`). The demo's warden no longer asks
+  a second time.
+- **A Pokémon a script gives has the day it was met** (the game's clock, as a caught one). Saves from before keep `null`,
+  and the summary leaves the date out for those.
 - **TypeScript scripts compile to IR; the VM never runs mod code.** `packages/script` is a builder (`label(id, (s) =>
   …)`, one method per op generated from `commands.json`, `s.if`/`s.switch` over the compare ops with generated
   `<label>/n` labels); `opensinnoh build` writes a pack's `scripts.ir` from its `scripts/*.ts`. An async `ctx` would

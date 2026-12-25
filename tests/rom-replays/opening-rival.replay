@@ -2,7 +2,7 @@
 # battle; m2-first-battle-lost.replay loses it). The opening as a whole: new game to the Lake Verity Cyrus scene (docs/research/scripts-and-opening.md §5–6).
 # Inputs and asserts only (no ROM content). Runs headless in tests/integration/opening.rom.test.ts
 # against a pack imported from OPENSINNOH_NDS_ROM, seed 1. Messages are answered with A, yes/no with yes,
-# the starter scene with right, right, A (Piplup; the browser spec taps the ball instead of the
+# the starter scene with right, right, A, A on YES (Piplup; the browser spec taps the ball instead of the
 # "starter key" lines). Grammar: packages/core/src/replay.ts.
 # Inputs wait on the game (`until …`, `advance text`); walks hold a
 # direction `until position`, running with B held; `+N` only follows a sync point (re-timed from a
@@ -252,13 +252,19 @@ until idle
 until idle
 +0 press a
 +1 release a
-until choice
+# the case opens and its line is read, then the hand shows
+advance text
 +0 press right  # starter key
 +1 release right  # starter key
 until choice
 +0 press right  # starter key
 +1 release right  # starter key
 until choice
++0 screenshot starter-choose
++0 press a  # starter key
++1 release a  # starter key
+# Piplup is out of its ball: YES
+until yesno
 +0 screenshot starter-panel
 +0 press a  # starter key
 +1 release a  # starter key

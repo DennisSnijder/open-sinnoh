@@ -36,6 +36,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.82.0: the starter choice's scene. `ScriptView.starterScene?` (`StarterSceneView`: its step and ticks, the ball under the
+  hand, the coloured question); its lines are `message`, its question `yesNo`, and the `choice` panel is up only while a
+  ball can be picked.
 - 0.81.0: the battle's jingles and the scene after a catch. `BattleDeps.sound` has `fanfare?`/`waitFanfare?` (the `{wait n}` cues of
   the battle's texts); `BattleView.caught?` {mon, black, lit}; the app request `pokedex-entry` has `shiny` and `gender`, and
   `PokedexEntryView.registered?` {label, shiny, black, slide}.

@@ -81,7 +81,6 @@ export const STORY_TEXTS: Record<string, string> = {
   Village_Text_WardenCall: '{var 0}! Over here!',
   Village_Text_Warden1: 'Ah, {var 0}. Good timing.{clear}The old lantern went dark.\nIt never missed a festival.{clear}Every year Wickwing, the moth\nwho guards the Glimmer Grove,{clear}brings a spark to light it.\nThis year it never came.{clear}Someone must go to the grove.\nBut not alone.',
   Village_Text_Warden2: 'These three are looking for\na friend. Choose one!',
-  Village_Text_WardenConfirm: 'Is this the one?',
   Village_Text_GotCompanion: '{var 0} got {var 2}!',
   Village_Text_FriendWants: '{var 1}: Wait, wait!\nI want one too!{clear}Hmm... no. I\'ll find my own\nin the meadow! Race you!',
   Village_Text_WardenItems: 'Ha! That one never sits still.{clear}Take these, too.',

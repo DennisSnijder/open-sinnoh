@@ -21795,10 +21795,6 @@
    "text": "These three are looking for\na friend. Choose one!"
   },
   {
-   "id": "demo:Village_Text_WardenConfirm",
-   "text": "Is this the one?"
-  },
-  {
    "id": "demo:Village_Text_GotCompanion",
    "text": "{var 0} got {var 2}!"
   },

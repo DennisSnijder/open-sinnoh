@@ -84,7 +84,7 @@ get_party_mon_level var(test:VAR_B), 0
 `);
     expect([v.A, v.B]).toEqual([1, 7]);
     const m = d.state.party[0]!;
-    expect(m).toMatchObject({ species: 'fixture:SPECIES_MOSSLET', level: 7, heldItem: 'fixture:ITEM_TONIC', otName: 'Ari', otId: d.state.trainerId, ball: 'fixture:ITEM_CAPTURE_ORB', met: { zone: 'fixture:TOWN', level: 7 } });
+    expect(m).toMatchObject({ species: 'fixture:SPECIES_MOSSLET', level: 7, heldItem: 'fixture:ITEM_TONIC', otName: 'Ari', otId: d.state.trainerId, ball: 'fixture:ITEM_CAPTURE_ORB', met: { zone: 'fixture:TOWN', level: 7, date: '2009-03-22' } });
     expect(m.moves).toEqual(['fixture:MOVE_BOP', 'fixture:MOVE_STARE', 'fixture:MOVE_LEAF_TAP']);
     expect(d.state.pokedex.caught).toEqual(['fixture:SPECIES_MOSSLET']);
     const full = run('give_pokemon 1, 5, 0, var(test:VAR_A)', (x) => (x.state.party = Array.from({ length: 6 }, () => mon('SPECIES_SKYLET', 3))));

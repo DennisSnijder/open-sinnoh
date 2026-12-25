@@ -1,7 +1,7 @@
 // Mossbrook Village: the warden by the dark lantern gives the player a companion and sends them to the grove;
 // bringing back the guardian's spark lights the lantern, and the festival (and its music) begins.
-import { eq, ge, label, lt, ne, not, type Script } from '@opensinnoh/script';
-import { CAPTURE_ORB, f, fanfare, flash, line, move, NIGHT, PLAYER, RESULT, S, say, SOUND, STORY, t, talk, TONIC, v, YES } from './lib/common.ts';
+import { eq, ge, label, lt, not, type Script } from '@opensinnoh/script';
+import { CAPTURE_ORB, f, fanfare, flash, line, move, NIGHT, PLAYER, RESULT, S, say, SOUND, STORY, t, talk, TONIC, v } from './lib/common.ts';
 
 const WARDEN = 0;
 const FRIEND = 1;
@@ -13,7 +13,6 @@ const LANTERN_LIT = f('FLAG_LANTERN_LIT');
 const HIDE_STARGAZER = f('FLAG_HIDE_STARGAZER');
 const GAME_COMPLETED = f('FLAG_GAME_COMPLETED');
 const SPECIES = v('VAR_0x8004');
-const CHOOSE = label('demo:Village_ChooseCompanion');
 const STARTER = label('demo:Village_StarterScene');
 const ENDING = label('demo:Village_EndingScene');
 
@@ -73,15 +72,12 @@ export default [
     names(s);
     line(s, t('Village_Text_Warden1'));
     say(s, t('Village_Text_Warden2'));
-    s.goTo(CHOOSE);
-  }),
-  label(CHOOSE.id, (s) => {
+    s.fadeScreen(6, 1, 0, 0);
+    s.waitFadeScreen();
     s.startChooseStarterScene();
-    s.message(t('Village_Text_WardenConfirm'));
-    s.showYesNoMenu(RESULT);
-    s.closeMessage();
-    s.if(ne(RESULT, YES), (s) => s.goTo(CHOOSE));
     s.saveChosenStarter();
+    s.fadeScreen(6, 1, 1, 0);
+    s.waitFadeScreen();
     s.getPlayerStarterSpecies(SPECIES);
     s.givePokemon(SPECIES, 5, 0, RESULT);
     s.bufferPartyMonSpecies(2, 0);
