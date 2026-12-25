@@ -44,29 +44,29 @@ test("a mod's script runs after a catch, back on the field", async ({ page }) =>
   await page.evaluate(async ({ mon, club }) => {
     const { game } = window.openSinnohApp!;
     const env = game.save();
-    env.state.player = { ...env.state.player, zone: 'fixture:ROUTE_W' as Id, x: 20, z: 20, y: 0, facing: 'left' };
     env.state.party = [mon];
-    env.state.objects = [];
     env.state.bag.balls!.push({ item: 'fixture:ITEM_CAPTURE_ORB' as Id, count: 99 });
     env.state.vars[`${club}:VAR_CAUGHT` as Id] = 2;
-    game.load(env, 'arrival');
+    // A state whose next battle's first orb catches (at full HP most take many throws).
+    env.state.rng = { seed: 8 };
+    game.load(env);
     await game.loadBattleEngine();
   }, { mon, club: CLUB });
   await idle();
-  const money = await page.evaluate(() => window.openSinnohApp!.game.state.money);
+  const { money, x } = await page.evaluate(() => ({ money: window.openSinnohApp!.game.state.money, x: window.openSinnohApp!.game.state.player.x }));
   await page.evaluate(() => window.openSinnohApp!.game.world.startBattle({ kind: 'wild', trainers: [], wild: [{ species: 'fixture:SPECIES_BURROWBIT' as Id, level: 3 }] }));
   await page.waitForFunction(() => window.openSinnohApp!.game.battle?.view().prompt?.kind === 'command', undefined, { timeout: 60_000 });
   await page.screenshot({ path: `${SHOTS}/battle-${test.info().project.name}.png` });
   // An orb a turn, everything else read on or declined, until the club speaks.
   await expect(async () => {
-    const said = await page.evaluate(() => {
+    const { said, read } = await page.evaluate(() => {
       const { game } = window.openSinnohApp!;
       const kind = game.battle?.view().prompt?.kind;
-      if (kind === 'command') game.battleChoose({ kind: 'item', item: 'fixture:ITEM_CAPTURE_ORB' as Id });
+      if (kind === 'command' || kind === 'fight') game.battleChoose({ kind: 'item', item: 'fixture:ITEM_CAPTURE_ORB' as Id });
       else if (kind === 'nickname') game.battleChoose({ kind: 'nickname', give: false });
-      return !game.inBattle() && game.scripts.view().message?.waitingForInput === true;
+      return { said: !game.inBattle() && game.scripts.view().message?.waitingForInput === true, read: !!game.battle?.waitsForButton() || game.app() !== null };
     });
-    if (!said) await page.keyboard.press('z');
+    if (read) await page.keyboard.press('z');
     expect(said).toBe(true);
   }).toPass({ intervals: [250], timeout: 90_000 });
   expect(await page.evaluate(() => [window.openSinnohApp!.game.scripts.view().message!.text, window.openSinnohApp!.game.app()])).toEqual(['The Catch Club:\nthat makes three!', null]);
@@ -78,9 +78,9 @@ test("a mod's script runs after a catch, back on the field", async ({ page }) =>
     return { money, party: party.length, x: player.x, vars: ['VAR_CAUGHT', 'VAR_SPECIES', 'VAR_WHERE', 'VAR_RESULT'].map((v) => vars[`${club}:${v}` as Id] ?? 0) };
   }, CLUB);
   // A catch is no win: no prize.
-  expect(after).toEqual({ money, party: 2, x: 20, vars: [3, 5, 0, 4] });
-  await page.keyboard.down('ArrowLeft');
-  await page.waitForFunction(() => window.openSinnohApp!.game.state.player.x < 20);
-  await page.keyboard.up('ArrowLeft');
+  expect(after).toEqual({ money, party: 2, x, vars: [3, 5, 0, 4] });
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction((x) => window.openSinnohApp!.game.state.player.x > x, x);
+  await page.keyboard.up('ArrowRight');
   expect(errors).toEqual([]);
 });
