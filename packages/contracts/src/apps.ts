@@ -197,8 +197,9 @@ export type AppRequest =
   /**
    * 0.23.0. The Pokédex entry the battle shows after "X's data was added to the Pokédex." (decomp
    * SEQ_CATCH_MON_SET_POKEDEX_DATA, ov21_021E8D48): the caught species' info page, as caught; A closes it.
+   * 0.81.0: `shiny` and `gender`, the caught Pokémon's own picture.
    */
-  | { app: 'pokedex-entry'; species: Id; form: number }
+  | { app: 'pokedex-entry'; species: Id; form: number; shiny: boolean; gender: Gender }
   | NamingRequest
   /**
    * 0.19.0. The party in daycare mode (decomp PARTY_MENU_MODE_DAYCARE, `open_party_menu_for_daycare`):
@@ -1225,6 +1226,13 @@ export interface PokedexEntryView {
   forms: { prompt: string; list: { form: number; female: boolean; label: string }[]; cursor: number; slide: { from: number; dir: 1 | -1; since: number } | null } | null;
   /** The cry page's machine (0.73.0); null on the other pages, and in a game whose Pokédex has none (HeartGold). */
   cry: DexCryView | null;
+  /**
+   * 0.81.0. The battle's entry of a new catch (`pokedex-entry`): the banner has no tabs, only `label` ("Pokédex registration
+   * completed."; null in a game without the text), and nothing to press: a tap anywhere closes it once its cry has
+   * ended. `black`, 0–1, over the screen as it opens and closes; `slide`, 0–1: the picture's way to where the battle
+   * shows it alone (`BattleView.caught`), over the black. Absent on the Pokédex's own entries.
+   */
+  registered?: { label: string | null; shiny: boolean; black: number; slide: number };
 }
 
 /** What the pad's cursor stands on: PLAY, LOOP, the switch, the dial's two sides, the ball's upper half left and right, its lower half. */

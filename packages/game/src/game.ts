@@ -946,6 +946,12 @@ export function createGame(options: GameOptions): Game {
           // The battle's own sounds (the controller's chime, confirm, escape and ball), by Platinum's numbers.
           engineSe: (n, pan) => sound.playSeBySource(n, undefined, pan),
           stopEngineSe: (n) => sound.stopSeBySource(n),
+          // The jingles in the battle's texts.
+          fanfare: (n) => {
+            const seq = sound.sequenceBySource(n);
+            if (seq) sound.playFanfare(seq);
+          },
+          waitFanfare: () => sound.waitFanfare(),
           cry: (species, form, mod, pan, volume) => sound.playCry(species, form, mod, pan, volume),
           cryPlaying: () => sound.cryPlaying(),
           stopCries: () => sound.stopCries(),

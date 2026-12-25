@@ -37,7 +37,12 @@ export const SE = {
    * 1798 SEQ_SE_DP_BOWA2; 1744 SEQ_SE_DP_SLOT01 is the first).
    */
   ballOpen: 1798,
+  /** "1, 2, and… Poof!" (KON). */
+  poof: 1510,
 } as const;
+
+/** The fanfares in the battle's texts (SEQ_FANFA1: a new level, a learned move; SEQ_FANFA5: "Gotcha!"), by Platinum's numbers. */
+export const FANFARE = { levelUp: 1155, caught: 1156 } as const;
 
 /** Decomp BATTLE_SOUND_PAN_RIGHT, the enemy's side; the player's is as far left. */
 export const SOUND_PAN = 117;

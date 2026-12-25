@@ -52,7 +52,7 @@ import { ProtocolPlayback, type ProtocolHost } from './controller/protocol.ts';
 import { ballColor, Entrances, WILD_SHADE } from './controller/entrances.ts';
 import { PartyGauges } from './controller/party-gauges.ts';
 import { SendOuts, type SendOutHost } from './controller/send-outs.ts';
-import { SE, SOUND_PAN } from './controller/sounds.ts';
+import { FANFARE, SE, SOUND_PAN } from './controller/sounds.ts';
 import { TARGET_CANCEL, targetCursor } from './controller/target-screen.ts';
 import { SCENE_BACK, TerrainFlash } from './controller/terrain-flash.ts';
 import { AnimVm, animSupport, commonAnimation, moveAnimation, type AnimSound } from './anim/index.ts';
@@ -3088,8 +3088,23 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
    */
   private startMessage(message: string): void {
     const tutorial = this.setup.kind === 'tutorial';
-    this.printer = new TextPrinter(toPrintOps(message), { speed: this.deps.textSpeed, canSpeedUp: true, speedUpOnTouch: !tutorial, autoScroll: { skip: !tutorial } });
+    this.printer = new TextPrinter(toPrintOps(message), { speed: this.deps.textSpeed, canSpeedUp: true, speedUpOnTouch: !tutorial, autoScroll: { skip: !tutorial }, callback: (cue) => this.textCue(cue) });
     this.message = { text: this.printer.text(), done: false };
+  }
+
+  /**
+   * The battle's texts carry their own sounds as `{wait n}` codes (decomp BattleMessage_Callback, given to every printer of
+   * the message window): the level-up, learned-move and capture fanfares, "Poof!"'s sound, and the waits for a sound
+   * effect or a fanfare to end. True holds the text.
+   */
+  private textCue(cue: number): boolean {
+    const s = this.deps.sound;
+    if (cue === 1) return s?.sePlaying?.() ?? false;
+    if (cue === 2) return s?.waitFanfare?.() ?? false;
+    if (cue === 3) s?.fanfare?.(FANFARE.caught);
+    else if (cue === 4) this.engineSe(SE.poof);
+    else if (cue === 5) s?.fanfare?.(FANFARE.levelUp);
+    return false;
   }
 
   /** One tick of printing: the print task runs twice a DS frame (main.c). */
