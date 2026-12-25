@@ -508,7 +508,7 @@ export class ProtocolPlayback {
         case FLED: {
           // Decomp subscript_teleport says so; what Roar or Whirlwind drove off is only gone.
           const gone = this.sideOf(a);
-          if (b !== 'teleport') gone.view.visible = false;
+          if (toID(b) !== 'teleport') gone.view.visible = false;
           else yield* this.say(this.text.get('PokemonFledFromBattle', [gone.view.name], this.host.who(gone)));
           this.host.outcome = 'fled';
           return;

@@ -24,7 +24,7 @@ import { drawnTurns, shedskin } from './lasting.ts';
 import { hazards, runSwitch } from './switch-in.ts';
 import { settings } from './setting.ts';
 import { terrainMoves } from './terrain.ts';
-import { bare, kingsRockItems, modded, modMoves, numbersOf, plainMove, ROM_NAMESPACES, simTypes, typeChart, type BattleGap } from './mods.ts';
+import { asLender, bare, kingsRockItems, lentLocks, modded, modMoves, numbersOf, plainMove, ROM_NAMESPACES, simTypes, typeChart, type BattleGap } from './mods.ts';
 import { reasonAbilities, reasonConditions, reasonMoves, type Parents } from './reasons.ts';
 
 export const PASS_MOVE = 'opensinnohpass';
@@ -380,6 +380,7 @@ function build(reg: Registries, log: StubLog): SimData {
   const mod = modMoves(reg.moves, gameMoves, patched, types, gaps);
   for (const [i, [m, id, later]] of ownMoves.entries()) Moves[id] = { num: -2000 - i, ...mod.own(m, id, later) };
   for (const [id, m] of packMoves) if (gen4.moves.get(id).exists && modded(reg.moves, m.id)) Moves[id] = mod.changed(m, id);
+  for (const [id, patch] of Object.entries(lentLocks(mod.behaves))) Moves[id] = { ...(Moves[id] as object), ...patch, condition: { inherit: true, ...(Moves[id] as { condition?: object }).condition, ...patch.condition } };
   const chart = typeChart(reg.types, gaps);
 
   // The rows of one attacking type, in table order.
@@ -393,7 +394,7 @@ function build(reg: Registries, log: StubLog): SimData {
   const modid = `gen4os${mods++}`;
   const dex = new PackDex(modid);
   // loadData consumes inheritance markers, including nested conditions. Every pack needs its own patch data.
-  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow) }, ...(chart ? { TypeChart: chart } : {}), Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, shedskin, skilllink, ...reasonAbilities(parents) }, Items }) as never);
+  dex.loadData(dex.deepClone({ Scripts: { inherit: 'gen4', gen: 4, ...battleScripts(gen4, chartRow, mod.behaves) }, ...(chart ? { TypeChart: chart } : {}), Pokedex, Moves, Conditions, Abilities: { ...accuracyAbilities, ...damageAbilities, shedskin, skilllink, ...reasonAbilities(parents) }, Items }) as never);
   const formats = new Map<string, unknown>();
   const formatFor = (kind: BattleKind, gameType: SimGameType = 'singles', weather?: BattleWeather) => {
     const key = kind === 'first' || kind === 'tutorial' ? kind : 'normal';
@@ -524,7 +525,7 @@ export function pauseEndEffects(sim: Battle): void {
  * - At the end of a turn the DS finishes one battler's effects before the next one's, also when their speeds are
  *   equal (decomp CheckMonConditions); the sim would mix the effects of equally fast battlers.
  */
-function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: string) => number) {
+function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: string) => number, behaves: ReadonlyMap<string, string>) {
   const parent = (gen4 as { data: { Scripts: { actions: Record<string, Fn> } } }).data.Scripts.actions;
   return {
     getTarget(this: Battle, pokemon: SimPokemon, move: string | ActiveMove, targetLoc: number, originalTarget?: SimPokemon) {
@@ -559,9 +560,24 @@ function battleScripts(gen4: unknown, chartRow: (attacking: string, defending: s
         if (move.target === 'allAdjacent' || move.target === 'allAdjacentFoes') all.targets.sort((a, b) => b.speed - a.speed);
         return all;
       },
+      getMoveData(this: SimPokemon, move: string | { id: string }) {
+        const slot = SimPokemon.prototype.getMoveData.call(this, move as never);
+        return slot ?? this.moveSlots.find((s) => behaves.get(s.id) === toID(typeof move === 'string' ? move : move.id)) ?? null;
+      },
+    },
+    // Belly Drum has a line of its own for its boost.
+    boost(this: Battle, ...args: Parameters<Battle['boost']>) {
+      return asLender(behaves, args[3] ?? this.effect, () => Battle.prototype.boost.apply(this, args));
     },
     actions: {
       inherit: true,
+      hitStepInvulnerabilityEvent(this: unknown, targets: SimPokemon[], source: SimPokemon, move: ActiveMove) {
+        return asLender(behaves, move, () => parent.hitStepInvulnerabilityEvent!.call(this, targets, source, move));
+      },
+      getDamage(this: unknown, source: SimPokemon, target: SimPokemon, move: ActiveMove, ...rest: unknown[]) {
+        const { getDamage } = Object.getPrototypeOf(this) as { getDamage: Fn };
+        return asLender(behaves, move, () => getDamage.call(this, source, target, move, ...rest));
+      },
       ...accuracyScripts(parent as never),
       ...moveMemoryScripts({ ...parent, runSwitch: runSwitch as Fn }),
       ...damageScripts(chartRow),

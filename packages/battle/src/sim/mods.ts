@@ -3,7 +3,7 @@
  * fields they change of the game's. `baseRecord` tells both from the game's own data, whose battles stay as they were.
  * What the sim cannot do of it is a `BattleGap`.
  */
-import { Dex, toID, type ActiveMove, type Battle } from '@pkmn/sim';
+import { Dex, toID, type ActiveMove, type Battle, type Pokemon } from '@pkmn/sim';
 import { baseRecord, nsOf, type Id } from '@opensinnoh/core';
 import type { Move, PokemonType, Registries } from '@opensinnoh/contracts';
 
@@ -279,6 +279,25 @@ export function modMoves(moves: Registries['moves'], game: ReadonlyMap<string, I
       };
     },
   };
+}
+
+/** Runs a step in which the sim asks for a move by its id (Earthquake hits a digger, Explosion halves Defense) with the id of the one a mod's move behaves like. */
+export function asLender<T>(behaves: ReadonlyMap<string, string>, move: { id?: string }, run: () => T): T {
+  const { id } = move;
+  const like = id && behaves.get(id);
+  if (!like) return run();
+  move.id = like;
+  try {
+    return run();
+  } finally {
+    move.id = id;
+  }
+}
+
+/** The conditions that keep a Pokémon on one move by its id (Rollout, Uproar, Bide): on the mod's move that borrowed them. */
+export function lentLocks(behaves: ReadonlyMap<string, string>): Record<string, { condition: object }> {
+  const locking = [...new Set(behaves.values())].filter((id) => typeof (Dex.forGen(4).moves.get(id).condition as { onLockMove?: unknown } | undefined)?.onLockMove === 'string');
+  return Object.fromEntries(locking.map((id) => [id, { condition: { onLockMove: (p: Pokemon) => [p.lastMove?.id ?? '', ...p.moves].find((x) => x === id || behaves.get(x) === id) ?? id } }]));
 }
 
 /** King's Rock and Razor Fang by the records of the moves mods touched; the sim lists the game's own by id. */

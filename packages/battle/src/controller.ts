@@ -2111,7 +2111,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const flag = (b: number) => (this.sim[side]!.active[this.simPos(b)] as SimMon | undefined)?.switchFlag;
       const flagged = (b: number) => !!flag(b);
       for (const b of bs) {
-        const by = flag(b);
+        const flagged = flag(b);
+        const by = typeof flagged === 'string' ? toID(this.data.behaves.get(flagged) ?? flagged) : flagged;
         if (typeof by === 'string' && this.battlers[b]!.view.visible) yield* this.leave(this.battlers[b]!, by);
       }
       const picks: string[] = [];

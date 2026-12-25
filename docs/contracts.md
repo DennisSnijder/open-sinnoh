@@ -36,6 +36,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.93.0: `Ability.like?`, the ability a mod's own one behaves like in battle. One without a `like` itself, or the pack does not
+  load. Species, moves, abilities, items and types without a `sourceIndex` get a number while the game runs (core
+  `runningNumbers`), never in a record, a var or a save.
 - 0.89.0: `ActorView.noShadow?` (a trainer still hidden under its mound casts none).
 - 0.88.0 (same schema v27, an optional field): `GameState.packs[].name?`, the name of a mod a save was made with, so a game
   without it can still say which one the save wants. Older saves have none and show the id; a build before 0.88.0 calls a

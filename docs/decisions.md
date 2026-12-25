@@ -1341,6 +1341,13 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   records and their own original assets, no ROM content). Dev-served mods replace bundled ones with the same id.
 - **Mods patch records and override script labels;** load order base, add-ons, mods. Follow rules, starter
   slots and zone data are records so a mod can change them.
+- **A mod's battle records borrow, they do not program.** A move does as the game's move with its `effect` that is most like
+  it, an ability as the one it is `like`; no scripts. The sim keeps the borrowed behaviour under an id of the mod's own, and
+  only where it asks for a move by id (Explosion, Earthquake on a digger) does the lender's id stand in (`sim/mods.ts`). The
+  test is a mod's copy of every ROM move, which must battle as the ROM's. Records no mod touched give the sim the data they
+  always did, its type chart included. What a battle cannot do is a `battleGaps` entry and one stub, never a crash.
+- **Numbers for a mod's records are made at load, above the ROM's,** beside the record and not on it (`runningNumbers`):
+  they change with the mods that are on, so no script, var or save may see one.
 - **A removed mod's zone as the previous zone is no use of it.** A save just out of a mod's zone remembers it as the
   previous location (decomp FieldOverworldState previous: read only by `get_previous_map_id`, Route 206's Cycling
   Road check, and overwritten by the next map change) and in the roamers' recent zones; removing the mod sets the
