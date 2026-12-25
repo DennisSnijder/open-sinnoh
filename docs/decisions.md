@@ -1044,6 +1044,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   European menu entries say POISONED, the German ones GIF) and no word for fainted at all. Its screen-reader name is the
   menu entry; fainted has none, and HP 0 says it. The level mark everywhere our screens print one is the party's text
   entry, so the US summary and Battle Castle lists read "Lv." where the DS picture has no dot.
+- **The import bar is per stage and full only when the stage is over:** the pictures count to the last ones, saving counts the
+  files written, and a stage with nothing to count moves without a number.
 - **Colour by meaning only; no Nintendo IP** (no Poké Ball, sprites or names) in our art; no key-cap hints;
   one focus mark (no ring over the cursor's mark). Setting labels in sentence case.
 - **Brand:** the mark is "OS" in a Distortion window with a gold title tab; the wordmark is pixel
