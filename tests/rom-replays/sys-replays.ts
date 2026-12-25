@@ -144,7 +144,7 @@ export const SYS_REPLAYS: SysReplay[] = [
   // FieldInput_Update sets endMovement after a turn, FieldInput_Process then checks). The extra rolls shift the later
   // ones: seed 1 meets one other Pokémon on Route 202 and misses the last Geodude in Oreburgh Mine; seeds 2 and 3 have
   // a few battles added, gone or changed on Routes 202 and 203 (seed 3: in the mine too).
-  { file: 'sys-rock-smash.replay', wild: [64, 65, 68] },
+  { file: 'sys-rock-smash.replay', wild: [65, 65, 68] },
   { file: 'sys-cut.replay' },
   { file: 'sys-strength.replay' },
   { file: 'sys-surf.replay', wild: [0, 1, 1], visual: true },
