@@ -500,6 +500,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`FieldView.cameraFov`), whatever the zoom or camera option, and the scene loads for the full view, so nothing appears
   as it pulls back. "Reduce motion" leaves it out, and shows a cave lit by Flash at once.
 - **Flash's circle** opens over the DS's 30 ticks, to past the corners of a view larger than the DS's.
+- **What a step leaves behind** (splashes, mud, ripples, grass, landing dust) is every object's, by map_object_move.c's step
+  hooks. Tracks in sand and snow are the player's alone, and every character casts a shadow: which graphics leave tracks
+  or cast none is in overlay 5's render details, which are not imported.
+- **Disguised trainers' mounds** are drawn from the movement type and the sprite's depth, never kept as live effects, so a
+  save, a battle and a zone's preview all show them right.
 - **The Distortion World** is one shared space addressed as the DS addresses it (matrix tile + room offset,
   height + altitude × 16). Walls and ceilings are surfaces with their own step tables; elevators, jump
   points, camera rows and the boulder puzzle follow the overlay's state machines. Room records are
@@ -539,11 +544,16 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The renderer works on display values,** no sRGB decode or encode, like the DS. Lit materials are lit
   per vertex with the DS formula and the imported area lights (`Light.schedule` by time of day, switched
   without a blend as AreaLightManager).
-- **Whose material colours light a map model** follows the decomp: the land takes the template's (AreaLight_
-  UseGlobalModelAttributes) only under the outdoor lights (arealight 0 and 3; `Light.indoor` otherwise), and props
-  always keep their own (map_prop.c never calls NNS_G3dMdlUseGlb*), under the template's lights either way. Unlit
-  polygons keep their vertex colours: the global diffuse would replace one only where DIF_AMB sets it, and every
-  unlit material of the outdoor land sends COLOR commands instead (`h_kage` prop shadows keep their own colour).
+- **Whose material colours light a map model** follows the decomp (`MaterialSource`, `packages/render/src/lit.ts`). Under
+  the outdoor lights (arealight 0 and 3; `Light.indoor` otherwise) the land takes the template's (AreaLight_
+  UseGlobalModelAttributes), and so do the props the map places: `MapPropManager_Render` writes the area light's diffuse,
+  ambient, specular and emission into each one as it draws it, doors, boats and honey trees too. An unlit polygon in its
+  material's diffuse takes the template's then (Snowpoint's crane, Sunyshore's lighthouse); one with COLOR commands never
+  does. Indoors both keep their own. A prop a feature loads itself keeps its own everywhere (`MapPropManager_Render2`:
+  the gyms' pieces, the lifts, the Great Marsh tram), as do the Simple3D models (signposts, field effects, the
+  Distortion World's pieces). HeartGold's rule is the same (ov01_021F3A3C, ov01_021F3C9C).
+- **Window panes are the polygons lit by the area light's third light alone** (navy by day, yellow at night), which shines
+  away from the camera, so it reaches them only by the ambient: `E + A × L`. The Cinematic styles find panes by that mask.
 - **Light view space is the camera's.** Normals turn into the DS's view space (camera looking down -Z, a
   camera-facing normal is +Z) with `viewToWorld`, taken from a three.js camera: `lookAt` on a plain
   Object3D points +Z at the target, which mirrored x and z and lit the walls facing away from the sun.
@@ -580,8 +590,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   depth is that of a plane 1 unit under the character's ground, not the quad's own: the quad reaches past a shallow
   puddle bed (Pastoria City, Route 212: 16 units deep), which would hide all but the feet where the DS shows the
   whole reflection. The opaque ground in front still hides them outside the water of the reflective tiles.
-- **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, which keeps its DS
-  height (2 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
+- **Flat field effect models** are lifted to 0.5 units over the ground, except the berry soil, the mounds and the exit mats' arrow, which keep their DS
+  heights (2 to 3 units): the map draws berry plots 0.5 units up, and the soil at that height fought the plot for depth.
 - **Texture cards rest on the map:** a leaning single-quad prop is moved along the DS view direction
   until its lowest opaque row meets the ground, so it looks grounded from our wider camera too.
 - **Sprite frames follow the DS frame counter** (one update per tick, two on a step's last tick).

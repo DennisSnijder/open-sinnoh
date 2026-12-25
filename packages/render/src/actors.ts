@@ -9,7 +9,7 @@ import { ceilingsFor, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
 import { SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP } from './lighting.ts';
 import type { Caster } from './enhanced/cast-shadows.ts';
-import { sharedLightClone } from './lit.ts';
+import { sharedLightClone, type MaterialSource } from './lit.ts';
 import { need } from './records.ts';
 
 /** The round shadow's place from the character's. */
@@ -85,6 +85,12 @@ export function spriteFrame(sprite: BillboardSprite, anim: ActorView['anim'], fa
   }
   throw new Error('unreachable');
 }
+
+/**
+ * A model in a billboard's place takes the area light's colours, as billboards do: a 3D character (`turns`), and the
+ * DS's shaped billboards (mmodel members: the Galactic HQ's door, the grunt groups, the cave painting).
+ */
+const billboardModel = (record: ModelSprite): boolean => record.turns === true || /:MODEL_MMODEL_/.test(record.model!);
 
 /** The yaw about +Y that turns a model's +Z front (glTF's forward) to a facing (contracts `ModelSprite.turns`). */
 export const FACING_YAW: Readonly<Record<Facing, number>> = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
@@ -230,7 +236,7 @@ export interface ActorField {
   readonly billboardColor: THREE.Color;
   /** The player sprite's roll (degrees), 0 outside the Distortion World. */
   readonly playerRoll: number;
-  modelObject(modelId: Id, own?: boolean): Promise<THREE.Object3D>;
+  modelObject(modelId: Id, source?: MaterialSource): Promise<THREE.Object3D>;
   failed(what: string): (e: unknown) => never;
   reportOnce(key: string, stub: string, detail: string): void;
 }
@@ -319,7 +325,7 @@ export class Actors {
     const effect = [...this.field.reg.fieldEffects.values()].find((e) => e.name === 'SHADOW');
     if (!effect?.model) return;
     this.shadowPending = true;
-    const object = await this.field.modelObject(effect.model, true);
+    const object = await this.field.modelObject(effect.model);
     const box = new THREE.Box3().setFromObject(object);
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -422,7 +428,7 @@ export class Actors {
       }, this.field.failed(`sprite ${v.sprite}`));
     } else {
       void (async () => {
-        const object = await this.field.modelObject(record.model!);
+        const object = await this.field.modelObject(record.model!, billboardModel(record) ? 'global' : 'own');
         const byUse = record.clips ? modelClips(record, (await this.field.assets.model(need(this.field.reg.models, record.model!, 'model').gltf)).animations) : null;
         this.field.scene.add(object);
         done({ kind: 'model', sprite: v.sprite, record, object, clips: byUse ? { mixer: new THREE.AnimationMixer(object), byUse } : null });
@@ -624,7 +630,7 @@ export class Actors {
       a.shadow.add(this.shadowModel ? sharedLightClone(this.shadowModel) : new THREE.Mesh(this.shadowGeometry, this.shadowMaterial));
       a.shadow.userData.kind = want;
     }
-    a.shadow.visible = v.visible && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
+    a.shadow.visible = v.visible && !v.noShadow && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
     if (want === 'model') a.shadow.position.set(p.x + SHADOW_X, p.y, p.z + SHADOW_Z);
     else a.shadow.position.set(p.x + SHADOW_X, p.y + 0.25, p.z + SHADOW_Z);
     // The ellipse is sized for the day look; the model takes the look's scale itself.

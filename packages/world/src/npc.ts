@@ -12,6 +12,8 @@ export interface Motion {
   anim: 'stand' | 'walk' | 'run';
   fromX: number;
   fromZ: number;
+  /** A walk: the way the actor faced before it (MapObject_GetPrevFacingDir). */
+  faced?: Facing;
   /** 'type': started by the object's movement type (does not keep the world busy). */
   source: 'input' | 'script' | 'follow' | 'auto' | 'type' | 'approach';
   /** A jump: the walk is drawn with the DS jump arc (a ledge jump is 2 tiles in 16 ticks). */
@@ -161,9 +163,10 @@ export function createActor(localId: number, sprite: Id | null, x: number, z: nu
 
 export function walk(a: Actor, dir: Facing, ticks: number, anim: 'walk' | 'run', source: Motion['source']): void {
   a.pose = null;
+  const faced = a.facing;
   if (!a.dirLocked) a.facing = dir;
   const [dx, dz] = DELTA[dir];
-  a.motion = { kind: 'walk', ticks, elapsed: 0, anim, fromX: a.x, fromZ: a.z, source };
+  a.motion = { kind: 'walk', ticks, elapsed: 0, anim, fromX: a.x, fromZ: a.z, faced, source };
   a.x += dx;
   a.z += dz;
 }

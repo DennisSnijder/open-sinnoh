@@ -47,11 +47,11 @@ import { FieldSound } from './sound.ts';
 import { actorXZ, actorY, jumpHeight, advance, airborne, createActor, fly, startAction, wait, walk, type Actor, type Motion } from './npc.ts';
 import { spriteAnimView } from './sprite-anim.ts';
 import { Avatar, turned } from './avatar.ts';
-import { Effects, grassRenderer } from './effects.ts';
+import { Effects, FLDEFF, grassRenderer, raisesDust } from './effects.ts';
 import { FishingTask, fishingRoll } from './fishing.ts';
 import { ApricornPick, apricornOn } from './apricorn-trees.ts';
 import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, soilObjects, WateringTask, type PatchObject } from './berry-patches.ts';
-import { blocksMovement, isSurfable, isBridge, isBridgeStart, isMud, isMudWithGrass, isVeryTallGrass, onBikeBridgeEW, onBikeBridgeNS, sinkDepth } from './behaviours.ts';
+import { blocksMovement, isSurfable, isBridge, isBridgeStart, isMud, isMudWithGrass, isPuddle, isShallowWater, isVeryTallGrass, onBikeBridgeEW, onBikeBridgeNS, sinkDepth } from './behaviours.ts';
 import { PlatformLift, LIFTS, initLift, liftOf } from './platform-lift.ts';
 import { BOAT_TRAVEL_DIR, BoatTrip } from './boat.ts';
 import { recordMap } from './map-history.ts';
@@ -68,18 +68,20 @@ import { VsSeekerTask } from './vs-seeker.ts';
 import { GreatMarshTram } from './gyms/great-marsh.ts';
 import { activateRoamer, roamersAfterBattle, roamersOnContinue, roamerWildSpec, rollRoamerEncounter } from './roamers.ts';
 import { battleWeather, battleScene, partnerWildBattleSetup, VAR_PARTNER_TRAINER_ID, wildBattleSetup } from './battle-setup.ts';
-import { BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
+import { BEHAVIOUR_EXIT_ARROW, BEHAVIOUR_PUSH_WARP, BEHAVIOUR_STAIRS, BEHAVIOUR_WARP_NORTH, CHUNK_SIZE, CHUNK_TILES, gridOffset, MapGrid, TILE, tileCentre } from './tiles.ts';
 
 export { TILE, CHUNK_TILES, CHUNK_SIZE } from './tiles.ts';
 
 /** OBJ_EVENT_GFX_SNOWBALL and the field effect of its break (fldeff model 78 with its pattern 165; importer gyms/). */
 const SNOWBALL_GFX = 0x76;
+/** Base of the disguised trainers' mounds' keys (`cover`), away from the live effects' keys. */
+const COVER_EFFECT_KEY = 0x7d000000;
 /** The bridges' one-shot clip use (`Prop.animations`). */
 const BRIDGE_CLIP = 'bridge';
 const SNOWBALL_BREAK = 'SNOWPOINT_GYM_SNOWBALL_BREAK';
 export { MOVEMENT_TYPE_FOLLOW_PLAYER } from './movement-types.ts';
 import { LOOK_TYPES, MOVEMENT_TYPE_FOLLOW_PLAYER, hasTypeState, isKnownType, updateType, type TypeHost } from './movement-types.ts';
-import { DISGUISE_DEPTH, DISGUISE_TYPES } from './npc-types.ts';
+import { DISGUISE_COVERS, DISGUISE_DEPTH, DISGUISE_TYPES, disguised } from './npc-types.ts';
 import { mapChangeWeather, yearlyWeather } from './weather.ts';
 import { WeatherTasks } from './weather-tasks.ts';
 import { entrance, specialDestination, type Location } from './special-location.ts';
@@ -274,6 +276,8 @@ export class FieldWorld implements OpenSinnohWorld {
   private matrixEvents: { matrix: Id; events: { zone: Id; ev: ObjectEvent }[]; squares: Map<number, number[]> } | null = null;
   /** The camera's zoom at a door or an entrance while it runs. */
   private entranceZoom: EntranceZoom | null = null;
+  /** The arrow beyond the exit mat the player stands on (`stepExitArrow`). */
+  private exitArrow: { key: number; dir: Facing } | null = null;
   /** Flash used in a dark place: the circle it opens from and its tick. */
   private flashOpening: { radius: number; tick: number } | null = null;
   private cameraYHistory: number[] = [];
@@ -287,8 +291,8 @@ export class FieldWorld implements OpenSinnohWorld {
   private cameraOffset: Vec3 = [0, 0, 0];
   /** Terrain-driven field effects (FieldView.effects) and the player avatar (walk/cycle/surf, HM tasks). */
   private readonly effects: Effects;
-  /** Walks whose start the grass hook has seen. */
-  private readonly grassSeen = new WeakSet<Motion>();
+  /** Walks whose start (`stepStarted`) has run. */
+  private readonly stepsSeen = new WeakSet<Motion>();
   private readonly avatar: Avatar;
   /** The last warp event that fired (decomp FieldOverworldState entrance location); not saved. */
   private entrance: Location | null = null;
@@ -954,7 +958,7 @@ export class FieldWorld implements OpenSinnohWorld {
     this.cameraOffset = [0, 0, 0];
     this.cameraShake = [0, 0];
     for (const a of this.allActors()) {
-      this.grass(a, 'place');
+      this.placed(a);
       this.sink(a);
     }
     this.syncState();
@@ -972,6 +976,50 @@ export class FieldWorld implements OpenSinnohWorld {
     if (renderer === null) return;
     const at: Vec3 = [tileCentre(a.x), this.heightAt(tileCentre(a.x), tileCentre(a.z), a.y), tileCentre(a.z)];
     this.effects.add(renderer, 'rustle', at, { held: { who: a, x: a.x, z: a.z, settled: hook === 'place' } });
+  }
+
+  /** Put on a tile (spawn, set position; sub_020635AC): settled grass, the ripple. */
+  private placed(a: Actor): void {
+    this.grass(a, 'place');
+    this.ripple(a);
+  }
+
+  /** A step's start (sub_0206363C): the grass walked into, the splash or mud of the tile left. A jump's (sub_020636F0) only ends the ripple. */
+  private stepStarted(a: Actor, m: Motion): void {
+    if (m.jump) return this.effects.remove(this.effects.following(FLDEFF.RIPPLE, a));
+    this.grass(a, 'walk');
+    this.splash(a, m.fromX, m.fromZ);
+    this.ripple(a);
+  }
+
+  /** A step's end, a jump's too (sub_0206375C, sub_020637D4): the splash or mud of the tile reached. */
+  private stepEnded(a: Actor): void {
+    this.splash(a, a.x, a.z);
+    this.ripple(a);
+  }
+
+  private splash(a: Actor, x: number, z: number): void {
+    if (a.sprite === null) return;
+    const b = this.behaviour(x, z);
+    const at: Vec3 = [tileCentre(x), a.y, tileCentre(z)];
+    if (isPuddle(b)) this.effects.add(FLDEFF.SPLASH, 'splash', at);
+    if (isMud(b)) this.effects.add(FLDEFF.MUD, 'mud', at);
+  }
+
+  /** sub_02063A30: one looping ripple goes with an object while it is in shallow water. */
+  private ripple(a: Actor): void {
+    if (a.sprite === null) return;
+    const key = this.effects.following(FLDEFF.RIPPLE, a);
+    if (!isShallowWater(this.behaviour(a.x, a.z))) this.effects.remove(key);
+    else if (key === null) this.effects.add(FLDEFF.RIPPLE, 'ripple', a.cur, { follow: a, ticks: null });
+  }
+
+  /** A jump's end (sub_020637D4): tall grass rustles and dust rises on dry ground. */
+  private landed(a: Actor, m: Motion): void {
+    this.grass(a, 'land');
+    // A Distortion World jump point's landing is its task's (Avatar.stepDwJump).
+    if (a.sprite === null || m.jumpAxis !== undefined || !raisesDust(this.behaviour(a.x, a.z), a === this.hero && this.avatar.elevated)) return;
+    this.effects.add(FLDEFF.LANDING_DUST, 'dust', [tileCentre(a.x), a.y, tileCentre(a.z)]);
   }
 
   /**
@@ -1971,9 +2019,9 @@ export class FieldWorld implements OpenSinnohWorld {
     }
     for (const a of this.allActors()) {
       const m = a.motion;
-      if (m?.kind !== 'walk' || m.jump || m.elapsed !== 0 || this.grassSeen.has(m)) continue;
-      this.grassSeen.add(m);
-      this.grass(a, 'walk');
+      if (m?.kind !== 'walk' || m.elapsed !== 0 || this.stepsSeen.has(m)) continue;
+      this.stepsSeen.add(m);
+      this.stepStarted(a, m);
     }
     if (!this.warpState) this.checkZoneBoundary();
     // PokeRadar_ClearIfAllOutOfView (no field task): patches off the DS screen stop being live.
@@ -1982,13 +2030,15 @@ export class FieldWorld implements OpenSinnohWorld {
 
     for (const a of this.allActors()) {
       if (a.motion?.jump && a.motion.elapsed === 0 && a.motion.jumpAxis === undefined) this.sound.play(a.motion.takeoff ?? 1547);
+      if (a.motion?.lift === 'reveal' && a.motion.elapsed === 0) this.effects.add(FLDEFF.REVEAL_SMOKE, 'smoke', [tileCentre(a.x), a.y, tileCentre(a.z)]);
       const done = advance(a);
       if (done?.kind === 'walk' && done.jump) {
         this.sound.play(1607);
-        this.grass(a, 'land');
+        this.landed(a, done);
       }
+      if (done?.kind === 'walk' && (done.jump || done.fromX !== a.x || done.fromZ !== a.z)) this.stepEnded(a);
+      if (done?.lift === 'reveal') this.landed(a, done);
       if (done?.kind === 'walk') this.sink(a);
-      if (a === p && done?.kind === 'walk' && (done.fromX !== a.x || done.fromZ !== a.z)) this.avatar.stepEnded();
       if (a === p && done?.source === 'input' && turned(done)) this.turnCompleted = true;
       // A Distortion World jump point's jump is a field task, not a movement action: no step events.
       if (a === p && done?.kind === 'walk' && done.source !== 'script' && done.jumpAxis === undefined) {
@@ -2015,10 +2065,31 @@ export class FieldWorld implements OpenSinnohWorld {
       this.updatePosition(a);
       airborne(a);
     }
-    this.effects.step(p, this.allActors());
+    this.stepExitArrow();
+    this.effects.step(this.allActors());
     this.updateCamera();
     this.stepDoors();
     this.syncState();
+  }
+
+  /**
+   * ov5_021F62A0: while the player's tile is an exit mat and they face its way out, an arrow bobs on the tile beyond it,
+   * at the player's height. It starts over when it shows again or points another way.
+   */
+  private stepExitArrow(): void {
+    const p = this.hero;
+    const dir = BEHAVIOUR_EXIT_ARROW[this.behaviour(p.x, p.z)];
+    if (!dir || dir !== p.facing) {
+      if (this.exitArrow) this.effects.remove(this.exitArrow.key);
+      this.exitArrow = null;
+      return;
+    }
+    const [dx, dz] = DELTA[dir];
+    const at: Vec3 = [tileCentre(p.x + dx), p.y, tileCentre(p.z + dz)];
+    if (this.exitArrow?.dir === dir && this.effects.has(this.exitArrow.key)) return this.effects.place(this.exitArrow.key, at);
+    if (this.exitArrow) this.effects.remove(this.exitArrow.key);
+    const key = this.effects.add(FLDEFF.WARP_ARROW, 'arrow', at, { facing: dir, ticks: null });
+    this.exitArrow = key === null ? null : { key, dir };
   }
 
   /** The lift task (FieldTask_PlatformLiftGoUp/GoDown), one state step per tick: the player rides along. */
@@ -2117,7 +2188,7 @@ export class FieldWorld implements OpenSinnohWorld {
       if (before.has(a)) continue;
       this.updatePosition(a);
       a.prev = [...a.cur];
-      this.grass(a, 'place');
+      this.placed(a);
     }
     this.syncState();
   }
@@ -2341,6 +2412,7 @@ export class FieldWorld implements OpenSinnohWorld {
       ...(a.air || a.airPrev ? { altitude: { cur: a.air, prev: a.airPrev } } : {}),
       ...(object ? { home: a.cloneOf ?? a.zone } : {}),
       ...(a.roll ? { roll: a.roll } : {}),
+      ...(disguised(a) ? { noShadow: true as const } : {}),
       ...(a.paletteDarkness !== undefined ? { paletteDarkness: a.paletteDarkness } : {}),
     };
   }
@@ -2351,7 +2423,7 @@ export class FieldWorld implements OpenSinnohWorld {
    * or carried object), placed as `spawn` places them. Clones are left out: their object is live or
    * previewed itself. So are var sprites: the zone's onTransition sets the var before its objects spawn.
    */
-  private previews(): ActorView[] {
+  private previews(covers: EffectView[]): ActorView[] {
     if (this.matrixEvents?.matrix !== this.matrix.id) {
       const events: { zone: Id; ev: ObjectEvent }[] = [];
       // Only zones a connection reaches (cells of this matrix): interiors share matrices without being neighbours.
@@ -2388,12 +2460,26 @@ export class FieldWorld implements OpenSinnohWorld {
       this.sink(a);
       this.updatePosition(a);
       a.prev = a.cur;
+      this.cover(a, covers);
       out.push(this.actorView(a, true));
     }
     return out;
   }
 
+  /** sub_0206A1AC: the mound over a trainer still in disguise (`npc-types.ts`), on its tile's ground. It never moves: keyed by its tile. */
+  private cover(a: Actor, out: EffectView[]): void {
+    if (!disguised(a)) return;
+    const anim = DISGUISE_COVERS[a.movementType]!;
+    const effect = this.effects.record(FLDEFF.DISGUISE_MOUND, anim);
+    if (!effect) return;
+    const at: Vec3 = [tileCentre(a.x), a.y, tileCentre(a.z)];
+    out.push({ key: COVER_EFFECT_KEY + a.z * 0x1000 + a.x, effect, cur: at, prev: at, anim, tick: 0 });
+  }
+
   view(): FieldView {
+    const covers: EffectView[] = [];
+    const previews = this.previews(covers);
+    for (const a of this.actors.values()) if (!this.featureActors.has(a)) this.cover(a, covers);
     const actors: ActorView[] = [this.actorView(this.hero, false)];
     const soilEffects: EffectView[] = [];
     const berries = newGameRecord(this.reg).berries;
@@ -2428,10 +2514,10 @@ export class FieldWorld implements OpenSinnohWorld {
       weather: weather.id,
       darkness: weather.darkness ? { radius: weather.darkness.radius } : this.flashOpening && { radius: this.flashOpening.radius, opening: { cur: this.flashOpening.tick / FLASH_TICKS, prev: Math.max(0, this.flashOpening.tick - 1) / FLASH_TICKS } },
       ...(Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) > 0 ? { lightning: Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) } : {}),
-      effects: [...this.effects.view(), ...(feature?.effects ?? []), ...soilEffects, ...this.radarEffects(), ...(this.ug?.effects() ?? [])],
+      effects: [...this.effects.view(), ...covers, ...(feature?.effects ?? []), ...soilEffects, ...this.radarEffects(), ...(this.ug?.effects() ?? [])],
       cameraOffset: [this.cameraOffset[0] + this.cameraShake[0], this.cameraOffset[1] + this.cameraShake[1], this.cameraOffset[2]],
       clock: { seconds: secondsSinceMidnight(clock), period: dayPeriod(clock.hour) },
-      previews: this.previews(),
+      previews,
     };
     if (this.storyScene) view.storyScene = this.storyScene;
     const fly = this.flyScene();
@@ -3624,7 +3710,7 @@ export class FieldWorld implements OpenSinnohWorld {
     const a = this.actors.get(localId)!;
     this.updatePosition(a);
     a.prev = [...a.cur];
-    this.grass(a, 'place');
+    this.placed(a);
     this.syncState();
   }
 
@@ -3706,7 +3792,7 @@ export class FieldWorld implements OpenSinnohWorld {
     a.y = this.heightAt(tileCentre(x), tileCentre(z), a.y);
     this.updatePosition(a);
     a.prev = [...a.cur];
-    this.grass(a, 'place');
+    this.placed(a);
     this.syncState();
   }
 

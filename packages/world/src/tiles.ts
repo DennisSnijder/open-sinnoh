@@ -11,6 +11,8 @@ export const tileCentre = (t: number) => t * TILE + TILE / 2;
 // Tile behaviours by `tileBehaviors` name (decomp include/constants/field/map_tile_behaviors.h without TILE_BEHAVIOR_).
 /** Stairs (WARP_STAIRS_EAST/WEST): the side the stairs are on, pushed to take them. */
 export const BEHAVIOUR_STAIRS: Partial<Record<string, Facing>> = { WARP_STAIRS_EAST: 'right', WARP_STAIRS_WEST: 'left' };
+/** Exit mats (WARP_ENTRANCE_*): the way out, where the arrow beyond them points (ov5_021F6414). */
+export const BEHAVIOUR_EXIT_ARROW: Partial<Record<string, Facing>> = { WARP_ENTRANCE_NORTH: 'up', WARP_ENTRANCE_SOUTH: 'down', WARP_ENTRANCE_WEST: 'left', WARP_ENTRANCE_EAST: 'right' };
 /** Step-on warps that set the arrival facing north (decomp Field_CheckTransition). */
 export const BEHAVIOUR_WARP_NORTH = new Set(['WARP_ENTRANCE_NORTH', 'WARP_NORTH']);
 /** Warp tiles that fire when pushed in their direction, not when stepped on (decomp Field_CheckMapTransition). */

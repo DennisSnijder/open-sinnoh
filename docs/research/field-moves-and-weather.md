@@ -95,5 +95,5 @@ Edge marking is on for field maps: `area_data.c` sets the indoor and outdoor edg
 
 The decomp has 39 `FIELD_EFFECT_RENDERER_*`. The engine draws those seen on common paths from the ROM's `fldeff`
 models: grass rustle, the shadow model, ledge dust, footprints in sand and snow, splashes and ripples, the surf blob,
-reflections, sinking into mud and snow, bike tracks, the Cut, Rock Smash and Strength animations, and warp panels.
+reflections, sinking into mud and snow, bike tracks, the exit mats' arrow, disguised trainers' mounds and smoke, the Cut, Rock Smash and Strength animations, and warp panels.
 The rest are logged as `render:fldeff-<n>`.

@@ -24,7 +24,7 @@ import { keepInBounds } from './camera-bounds.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
 import { FlashLimiter } from './flash.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
-import { lightMesh, meshesOf, relight, singleMaterial } from './lit.ts';
+import { lightMesh, meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
 import { Materials, withTranslucentParts } from './materials.ts';
 import { setBedShift } from './water.ts';
 import { need } from './records.ts';
@@ -231,9 +231,12 @@ class Field implements FieldRenderer {
         );
     // Animations no model lists apply by texture name everywhere (Platinum map frame swaps).
     this.materials = new Materials(assets, [...byId.values()].filter((a) => !owned.has(a.id)), log);
-    this.effects = new FieldEffects(this.scene, reg, assets, (id) => this.modelObject(id, true), log, (what) => this.failed(what));
-    this.featureModels = new FeatureModels(this.scene, (prop, zone) => this.loadLift(prop, this.area!, zone), (id) => this.modelObject(id), (what) => this.failed(what));
-    this.worldProps = new FeatureModels(this.scene, (prop, zone) => this.loadLift(prop, this.area!, zone), (id) => this.modelObject(id), (what) => this.failed(what));
+    this.effects = new FieldEffects(this.scene, reg, assets, (id) => this.modelObject(id), log, (what) => this.failed(what));
+    // A feature loads its props itself (MapPropManager_LoadOne): MapPropManager_Render2 leaves their colours alone,
+    // outdoors too (the Great Marsh tram).
+    this.featureModels = new FeatureModels(this.scene, (prop, zone) => this.loadProp(prop, this.area!, 'own', zone), (id) => this.modelObject(id), (what) => this.failed(what));
+    // The map's own props, drawn apart because they move (honey trees, the boat): lit as the chunks' (chunks.ts).
+    this.worldProps = new FeatureModels(this.scene, (prop, zone) => this.loadProp(prop, this.area!, need(this.reg.lights, this.area!.light, 'light').indoor ? 'own' : 'stamped', zone), (id) => this.modelObject(id), (what) => this.failed(what));
     this.ships = new Ships(reg, assets, this.failed('ship cinematics'));
     this.dwWarp = new DistortionWarp(reg, assets, this.failed('DW warp'));
     this.stories = new StoryScenes(reg, assets, this.failed('story scenes'));
@@ -285,7 +288,7 @@ class Field implements FieldRenderer {
     if (!this.lift) {
       const entry: { prop: Id; loads: number; root: THREE.Object3D | null } = { prop: want.prop, loads: view.loads, root: null };
       this.lift = entry;
-      void this.loadLift(want.prop, need(this.reg.areas, view.area, 'area'))
+      void this.loadProp(want.prop, need(this.reg.areas, view.area, 'area'), 'own')
         .then((root) => {
           if (this.lift !== entry || this.disposed) return;
           entry.root = root;
@@ -296,7 +299,7 @@ class Field implements FieldRenderer {
     this.lift.root?.position.set(...want.position);
   }
 
-  private async loadLift(propId: Id, area: Area, zone?: Id): Promise<THREE.Object3D> {
+  private async loadProp(propId: Id, area: Area, source: MaterialSource, zone?: Id): Promise<THREE.Object3D> {
     const prop = need(this.reg.props, propId, 'prop');
     const own = zone && need(this.reg.areas, need(this.reg.zones, zone, 'zone').area, 'area').propTextures;
     const template = this.lightTemplate;
@@ -308,8 +311,7 @@ class Field implements FieldRenderer {
     for (const mesh of meshesOf(root)) {
       const src = singleMaterial(mesh, prop.model);
       const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-      // A prop: its own material colours (map_prop.c).
-      const lit = lightMesh(src, geometry, mesh.matrixWorld, template, this.viewToWorld(), true);
+      const lit = lightMesh(src, geometry, mesh.matrixWorld, template, this.viewToWorld(), source);
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
       mesh.material = await this.materials.convert(src, area.propTextures, 'color' in geometry.attributes, this.modelAnimations.get(prop.model), own);
@@ -332,11 +334,11 @@ class Field implements FieldRenderer {
   }
 
   /**
-   * A model object (signpost, mailbox): the glTF with DS materials, lit like the map under the area light.
-   * `own`: lit with its materials' own colours under the area light's lights, as the DS draws the field
-   * effect models (Simple3D models that keep their material colours: surf blob, footprints, splashes).
+   * A model that carries its textures: the glTF with DS materials under the area light's lights. The DS draws them
+   * with Simple3D, which keeps their materials' own colours (signposts, field effects, the Distortion World's and
+   * the gyms' pieces); `global`: a model in a billboard's place takes the area light's.
    */
-  async modelObject(modelId: Id, own = false): Promise<THREE.Object3D> {
+  async modelObject(modelId: Id, source: MaterialSource = 'own'): Promise<THREE.Object3D> {
     const { scene } = await this.assets.model(need(this.reg.models, modelId, 'model').gltf);
     const root = scene.clone(true);
     root.updateMatrixWorld(true);
@@ -349,7 +351,7 @@ class Field implements FieldRenderer {
       let node: THREE.Object3D | null = mesh;
       while (node && !nodeBillboard(node)) node = node.parent;
       const world = node ? billboardMatrix(mesh.matrixWorld, nodeBillboard(node)!, view) : mesh.matrixWorld;
-      const lit = lightMesh(src, geometry, world, template, view, own);
+      const lit = lightMesh(src, geometry, world, template, view, source);
       if (lit) mesh.userData.lit = lit;
       mesh.geometry = geometry;
       mesh.material = await this.materials.convert(src, undefined, 'color' in geometry.attributes);
