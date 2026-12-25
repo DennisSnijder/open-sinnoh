@@ -169,6 +169,7 @@ export class Chunks {
     // does no work. By the source material: one converted material can serve a light and a roof that share a texture
     // (Materials.convert keys by texture), and only the light glows.
     const glowing = !!enhancedVisuals();
+    const glowOf = (src: THREE.Material) => (glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights) : null);
     const machine = [...this.field.reg.newGame.values()][0]?.healMachine;
     const lifts = [...this.field.reg.newGame.values()][0]?.platformLiftProps;
     const boat = [...this.field.reg.newGame.values()][0]?.boat;
@@ -197,7 +198,7 @@ export class Chunks {
         const material = await this.field.materials.convert(singleMaterial(mesh, modelId), set, 'color' in geometry.attributes, this.field.modelAnimations.get(modelId), ownSet);
         geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld));
         const src = singleMaterial(mesh, modelId);
-        const glow = glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights) : null;
+        const glow = glowOf(src);
         // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
         const foot = camera.projection === 'perspective' && meshes.length === 1 ? cardFoot(geometry, material) : null;
         if (foot) cards.push({ geometry, foot });
@@ -217,6 +218,8 @@ export class Chunks {
         const src = singleMaterial(mesh, prop.model);
         const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
         litMesh(mesh, geometry);
+        // The window panes of a building with a moving part (Veilstone's store); its lamps are left as drawn.
+        if (glowOf(src) === 'window') mesh.userData.glow = 'window' satisfies GlowKind;
         mesh.geometry = geometry;
         mesh.material = await this.field.materials.convert(src, set, 'color' in geometry.attributes, this.field.modelAnimations.get(prop.model), own?.propTextures);
         meshes.push({ mesh, src });
@@ -452,7 +455,7 @@ export class Chunks {
     }
     withTranslucentParts(out);
     out.userData.lightKey = lightKey;
-    if (glowing) out.userData.glows = out.children.filter((m): m is THREE.Mesh => m instanceof THREE.Mesh && !!m.userData.glow);
+    if (glowing) out.userData.glows = meshesOf(out).filter((m) => !!m.userData.glow);
     return { group: out, doors, loops, posed, healBalls, elevators };
   }
 
