@@ -145,6 +145,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Import in a worker.** The worker gets the `File`, hashes it once, then reads ranges (`RomSource`), so
   the ROM buffer is not live for the whole run; the pack JSON is encoded in pieces. It writes IndexedDB
   itself; the meta row is written last, so an interrupted import never counts.
+- **The import gives memory back itself.** The browser's garbage collector runs about once in an import, so buffers nobody
+  read any more made up a third of its peak. The worker empties them (`ArrayBuffer.transfer(0)`; `structuredClone` with a
+  transfer list does not free them in Chromium): the whole-file read after its SHA-1, the ROM's ranges before saving, each
+  asset once stored. A range asked for again is not read again, and the pack's JSON is made last. Peak 680 → 575 MB.
 - **Import integrity:** at boot each import's file count and pack data are checked against its meta row. A partial base import returns to the ROM page and keeps the saves; a file lost later
   throws `ImportIncompleteError` and the crash screen offers the re-import. An import needs 250 MB free
   (checked with `estimate()` before the ROM is read); a quota error removes the partial pack.
