@@ -413,6 +413,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     assets: () => source.assets,
     pulse,
     tap: (id) => input.tap(id),
+    caughtAt: () => battle.scene().caught,
     fieldTile: (x, y) => {
       const r = mainCanvas.getBoundingClientRect();
       return session.renderer.tileAt?.(x - r.left, y - r.top) ?? null;

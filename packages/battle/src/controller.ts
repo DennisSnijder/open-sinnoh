@@ -893,7 +893,16 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       ...(this.terrainFlash ? { opening: this.terrainFlash.view() } : {}),
       ...this.gauges.view(),
       ...(this.levelUp ? { levelUp: this.levelUp } : {}),
+      ...(this.catching.scene ? { caught: { ...this.catching.scene } } : {}),
     };
+  }
+
+  /** Decomp SEQ_CATCH_MON_SET_POKEDEX_DATA, SEQ_CATCH_MON_SKIP_POKEDEX: every sprite and healthbox goes, and the message window is empty. */
+  clearScene(): void {
+    for (const { view: v } of this.battlers) v.visible = v.healthbox.visible = false;
+    if (this.safari) this.safari.healthbox.visible = false;
+    this.playerTrainer = this.partnerTrainer = null;
+    this.message = null;
   }
 
   prompting(): boolean {
@@ -920,8 +929,8 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       return { app: 'naming', kind: 'pokemon', initial: this.deps.registries.species.get(m.species)!.name, maxLength: 10, gender: this.deps.player.gender, pokemon: { species: m.species, form: m.form, gender: monGender(this.dex, m) } };
     }
     if (p?.kind === 'pokedex') {
-      const m = this.teams[this.catching.side!.id]!.party[0]!;
-      return { app: 'pokedex-entry', species: m.species, form: m.form };
+      const { species, form, shiny, gender } = this.catching.scene!.mon!;
+      return { app: 'pokedex-entry', species, form, shiny, gender };
     }
     // A sheet answered directly (`choose`: replays, the card) is closed: its answer waits for the next step.
     if ((p?.kind !== 'bag' && p?.kind !== 'party') || this.answer || this.cancelled) return null;

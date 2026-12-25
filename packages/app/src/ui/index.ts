@@ -7,7 +7,7 @@
 import type { Button } from '@opensinnoh/core';
 import { baseNs, type AppView, type AssetSource, type InputFrame, type LoadedFont } from '@opensinnoh/contracts';
 import type { Game } from '@opensinnoh/game';
-import { startMenuScale, type Layout } from '../layout.ts';
+import { startMenuScale, type Layout, type Rect } from '../layout.ts';
 import { controls } from '../input.ts';
 import { KeyHint } from '../key-hint.ts';
 import { drawApp, type DrawContext } from './apps.ts';
@@ -24,6 +24,7 @@ import { moveSummaryPicture } from './front-picture.ts';
 import { summaryDrawn } from './modern-summary.ts';
 import { cryDrawn, moveCry } from './dex-cry.ts';
 import { dexDrawn } from './modern-dex.ts';
+import { isRegistered, moveRegistered, registeredDrawn } from './dex-registered.ts';
 import { OptionsScreen } from './options-screen.ts';
 import { PoketchCard } from './poketch.ts';
 import { SignaturePen } from './signature-pen.ts';
@@ -55,6 +56,8 @@ export interface UiDeps {
   pulse(button: Button): void;
   /** A tap on the open app (InputFrame.tap). */
   tap(id: string): void;
+  /** Where the battle's scene shows the caught Pokémon alone (the picture's rect in CSS px of the page). */
+  caughtAt(): Rect;
   /** The field's tile under a page point (the renderer's `tileAt`), or null. */
   fieldTile?(clientX: number, clientY: number): { x: number; z: number } | null;
   /** The device's message box frame option (0–19). */
@@ -279,7 +282,7 @@ export function mountUi(deps: UiDeps): InGameUi {
     root.tabIndex = -1;
     isolatePrompt(root);
     if (!root.hasAttribute('aria-label')) root.setAttribute('aria-label', root.querySelector('h2')?.textContent ?? ('title' in view ? view.title : view.app));
-    const frame = el('div', `ui-frame ui-${kind}${entering ? ' ui-enter' : ''}`, root);
+    const frame = el('div', `ui-frame ui-${kind}${entering && !isRegistered(view) ? ' ui-enter' : ''}`, root);
     frame.style.setProperty('--dot', `${dot}px`);
     frame.style.setProperty('--unit', `${u}px`);
     // The mart's menu is over the field; its buy screen, like the scenes, is a DS screen of its own.
@@ -331,7 +334,7 @@ export function mountUi(deps: UiDeps): InGameUi {
   };
 
   const draw = (view: AppView | null) => {
-    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? cryDrawn(modern() ? dexDrawn(view) : view) : view)}` : '';
+    const key = view ? `${scale}|${unit}|${deps.frame()}|${view.app === 'options' ? options.key(view) : ''}|${JSON.stringify(view.app === 'summary' ? { ...(modern() ? summaryDrawn(view) : view), mon: { ...view.mon, entrance: null } } : view.app === 'pokedex' ? registeredDrawn(cryDrawn(modern() ? dexDrawn(view) : view)) : view)}` : '';
     // The summary's picture and the Pokédex's cry machine move in place: rebuilt for it, the page's buttons would be replaced under a finger.
     if (view?.app === 'pokedex') moveCry(view);
     if (key === drawn) return view?.app === 'summary' ? moveSummaryPicture(view) : undefined;
@@ -530,6 +533,7 @@ export function mountUi(deps: UiDeps): InGameUi {
       const view = game.app();
       const still = view ? settle(view) : null;
       draw(still?.view ?? null);
+      if (isRegistered(view)) moveRegistered(host, view, deps.caughtAt());
       letters.show(host, still?.printing ?? null);
       announceFrame(announcer, game, deps.root.querySelector('.battle-card:not([hidden]) .bc-button.is-cursor')?.textContent?.trim() || null, performance.now());
       // Only a script makes the menus unavailable; walking does not (presses are queued), so the HUD doesn't flicker per step.

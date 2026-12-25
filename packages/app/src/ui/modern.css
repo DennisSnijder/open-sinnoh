@@ -438,7 +438,7 @@ span.mm-sectname { cursor: default; }
 /* The ROM's footprint is black, for the DS's light page: here its shape (modern-dex.ts, the mask) in the theme's ink. */
 .mm-foot { flex: none; width: 32px; height: 32px; background: var(--os-ink); mask: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 .mm-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid var(--os-line); }
-.mm-dex-entry .mm-left:has(> .mm-tabs) { grid-template-rows: auto minmax(0, 1fr); }
+.mm-dex-entry .mm-left:has(> :is(.mm-tabs, .mm-registered)) { grid-template-rows: auto minmax(0, 1fr); }
 .mm-tab { min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--os-muted); font: 500 20px/24px var(--os-font-px); text-shadow: var(--os-tsd); cursor: pointer; }
 .mm-tab[aria-current='page'] { color: var(--os-accent); box-shadow: inset 0 -4px 0 var(--os-accent); }
 /* An entry's INFO with room reads as a page: its few facts large, in the middle. */
