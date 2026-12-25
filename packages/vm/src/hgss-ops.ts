@@ -137,7 +137,7 @@ export function hgssHandlers(r: Runner): Record<string, Handler> {
           level: STARTER_LEVEL,
           trainer: { otId: state.trainerId, otName: state.names.player, otGender: state.gender },
           ball: pokeBallOf(r.registries),
-          met: { zone: state.player.zone, level: STARTER_LEVEL, date: null },
+          met: { zone: state.player.zone, level: STARTER_LEVEL, date: r.clock().date },
           heldItem: null,
         });
         state.party.push(m);

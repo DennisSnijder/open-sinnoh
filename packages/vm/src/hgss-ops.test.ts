@@ -183,6 +183,8 @@ describe("HeartGold's own ops", () => {
       const d = run(['give_mon 1, 5, 0, 0, 0, var(fixture:VAR_SCENE)'], fill(n));
       d.until(() => !d.vm.running(), 5);
       expect([d.state.party.length, d.state.vars['fixture:VAR_SCENE' as Id] ?? 0]).toEqual([n + given, given]);
+      // It has the day it was given.
+      if (given) expect(d.state.party.at(-1)!.met).toMatchObject({ level: 5, date: '2009-03-22' });
     }
     const form = run(['give_mon 1, 5, 0, 1, 0, var(fixture:VAR_SCENE)'], fill(1));
     expect(() => form.until(() => !form.vm.running(), 5)).toThrow(/not supported/);
