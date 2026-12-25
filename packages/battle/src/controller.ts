@@ -147,6 +147,8 @@ const MEDICINE_TEXT: Record<string, PartyString> = {
  * `escape`: a roamer flees (decomp AI_FLAG_ROAMING_POKEMON's Escape, BATTLE_CONTROL_RUN).
  */
 type FoeAction = { kind: 'move'; slot: number; target?: number } | { kind: 'switch'; slot: number } | { kind: 'item'; item: number; category: number; condition: number } | { kind: 'pass' } | { kind: 'escape' };
+/** An AI's item, and how many switches come before it. */
+type DueItem = { user: Side; item: Extract<FoeAction, { kind: 'item' }>; after: number };
 
 /**
  * The sim sides: singles and multi one per DS battler (multi: p1 player, p2 enemy, p3 partner, p4 second enemy);
@@ -192,7 +194,10 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   private readonly expAlive = new WeakMap<SimMon, Set<number>>();
   /** A foe fainted in the sim's action being run. */
   private foeFell = false;
-  /** The sim's turn stands still after an action that felled a foe (`stopForExp`). */
+  /** The AI's items still to use this turn (`itemOrder`), and the switches done since it began. */
+  private foeItems: DueItem[] = [];
+  private switchesRun = 0;
+  /** The sim's turn stands still after one of its actions (`stopBetween`). */
   private stopped = false;
   /** The foes that fainted in the move being told: their experience is due at its end (`payExp`). */
   private readonly expDue: Side[] = [];
@@ -512,7 +517,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     for (const side of this.sim.sides) side.pokemonLeft = (side.pokemon as SimMon[]).filter((m) => !m.fainted).length;
     if (this.format === 'multi') this.storyResult();
     if (this.battleType === BATTLE_TYPE_ROAMER) this.roamerEscape();
-    this.stopForExp();
+    this.stopBetween();
     // The sim ran the battle's start inside setPlayer: both send-outs, then the switch-in effects (Intimidate,
     // Pressure, weather abilities, a berry eaten at once). The intro draws the send-outs; the effects play
     // after "Go! X!" like any other lines (decomp: the switch-in effects run once both battlers are out).
@@ -1793,12 +1798,15 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   }
 
   /**
-   * One turn: items first (decomp turn order: run, items and switches, then moves), then the sim's turn with every
-   * battler's move slot and target, switch, or the hidden pass move (a turn spent outside the sim), one choice per
-   * sim side (doubles: its two positions' joined).
+   * One turn: the items before any switch (`itemOrder`), then the sim's turn, which stops for the items after one
+   * (`stopBetween`), with every battler's move slot and target, switch, or the hidden pass move (a turn spent outside
+   * the sim), one choice per sim side (doubles: its two positions' joined).
    */
   private *simTurn(actions: (FoeAction | null)[]): Tick {
-    for (const [b, a] of actions.entries()) if (a?.kind === 'item') yield* this.foeItem(this.battlers[b]!, a.item, a.category, a.condition);
+    const speed = (b: number) => this.activeSim(this.teams[b]!).getActionSpeed();
+    this.foeItems = this.itemOrder(actions, speed);
+    this.switchesRun = 0;
+    yield* this.dueItems();
     const passed: SimMon[] = [];
     const bySide = new Map<SimSide, string[]>();
     for (const [b, a] of actions.entries()) {
@@ -1815,7 +1823,6 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
       const side = this.simSideOf(b);
       bySide.set(side, [...(bySide.get(side) ?? []), choice]);
     }
-    const speed = (b: number) => this.activeSim(this.teams[b]!).getActionSpeed();
     this.speedOrder = this.battlers.map((b) => b.id).sort((a, b) => speed(b) - speed(a));
     for (const [side, choices] of bySide) this.sim.choose(side, choices.join(', '));
     for (const p of passed) this.removePass(p);
@@ -1823,6 +1830,37 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     this.drawSpeedRand();
     this.hitThisTurn.clear();
     yield* this.play();
+  }
+
+  /**
+   * The AI's items this turn, in order. Decomp CalcTurnOrder: items and switches go first, battler by battler, except
+   * that battlers with the same command go by speed.
+   */
+  private itemOrder(actions: (FoeAction | null)[], speed: (b: number) => number): DueItem[] {
+    const kind = (b: number) => actions[b]?.kind;
+    const order = this.battlers.map((b) => b.id).filter((b) => kind(b) === 'item' || kind(b) === 'switch');
+    for (let i = 0; i < order.length; i++) {
+      for (let j = i + 1; j < order.length; j++) {
+        const [a, b] = [order[i]!, order[j]!];
+        if (kind(a) === kind(b) && speed(b) > speed(a)) [order[i], order[j]] = [b, a];
+      }
+    }
+    return order.flatMap((b, i) => {
+      const item = actions[b]!;
+      return item.kind === 'item' ? [{ user: this.battlers[b]!, item, after: order.slice(0, i).filter((x) => kind(x) === 'switch').length }] : [];
+    });
+  }
+
+  /** The AI's items whose turn has come: the switches before them are done. */
+  private *dueItems(): Tick {
+    while (this.itemDue()) {
+      const { user, item } = this.foeItems.shift()!;
+      yield* this.foeItem(user, item.item, item.category, item.condition);
+    }
+  }
+
+  private itemDue(): boolean {
+    return this.foeItems.length > 0 && this.foeItems[0]!.after <= this.switchesRun;
   }
 
   /** The sim's 1-based team position of battler `b`'s party slot (the sim reorders its team on switches). */
@@ -1970,15 +2008,17 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
   /**
    * The sim's turn stops after an action that felled a foe while more is to come, so that the experience is paid, and a
    * level gained counts, before the next action (decomp MoveEnd, AnyExpPayout) or the turn's next end effect
-   * (`pauseEndEffects`); `play` lets it go on. An action that ends the battle or asks for a Pokémon stops the sim by itself.
+   * (`pauseEndEffects`), and after a switch that a trainer's item waits for (`itemOrder`); `play` lets it go on. An
+   * action that ends the battle or asks for a Pokémon stops the sim by itself.
    */
-  private stopForExp(): void {
-    const sim = this.sim as unknown as { runAction(a: unknown): unknown; requestState: string; ended: boolean; queue: { list: unknown[] } };
+  private stopBetween(): void {
+    const sim = this.sim as unknown as { runAction(a: { choice: string }): unknown; requestState: string; ended: boolean; queue: { list: unknown[] } };
     const run = sim.runAction.bind(this.sim);
     sim.runAction = (action) => {
       this.foeFell = false;
       const result = run(action);
-      if (this.foeFell && !sim.ended && !sim.requestState && sim.queue.list.length) {
+      if (action.choice === 'runSwitch') this.switchesRun++;
+      if ((this.foeFell || this.itemDue()) && !sim.ended && !sim.requestState && sim.queue.list.length) {
         this.stopped = true;
         // Any request ends the sim's turn loop; `turnLoop` clears it when it goes on.
         sim.requestState = 'move';
@@ -2052,6 +2092,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (this.outcome) return;
     if (this.stopped) {
       this.stopped = false;
+      yield* this.dueItems();
       this.sim.turnLoop();
       yield* this.play();
       return;
