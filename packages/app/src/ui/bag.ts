@@ -15,6 +15,7 @@ import { framed, messageBox, stop, type DrawContext } from './apps.ts';
 import type { Piece } from './art.ts';
 import { DS_HEIGHT, DS_WIDTH, at, board, boardContext } from './board.ts';
 import { el } from './core.ts';
+import { longList, still, type LongRow } from './long-list.ts';
 import { animCell, bgPicture, sprite, tapButton } from './sprites.ts';
 import './bag.css';
 import { S } from '../strings/index.ts';
@@ -100,38 +101,46 @@ export function bag(wide: DrawContext, v: BagView): HTMLElement {
   root.style.setProperty('--list-h', String(LIST.h + g.y));
   const types = v.pocketTypes;
   if (types.length !== v.pockets.length) throw new Error(`ui: the bag has ${v.pockets.length} pockets and ${types.length} pocket types`);
-  const screen = wide.compact ? grownScreen(d, g) : bgPicture(d, 'bag/screen', 0, 0);
-  root.classList.toggle('rom', !!screen);
-  if (screen) root.dataset.backdrop = 'bag/screen';
-  root.append(screen ?? at(el('span', 'bag-css-screen'), 0, 0, DS_WIDTH + g.x, DS_HEIGHT + g.y + g.foot));
-  const bagSheet = `bag/bag_${d.gender ?? 'male'}`;
-  const bagCell = animCell(d, bagSheet, types[v.pocket]!);
-  if (bagCell !== null) root.append(sprite(d, bagSheet, bagCell, SPRITES.bag[0], SPRITES.bag[1] + g.y, 'bag-picture')!);
-  root.append(...pockets(d, v, types, g.y));
+  const rom = !!d.art.sheet('bag/screen');
+  root.classList.toggle('rom', rom);
+  if (rom) root.dataset.backdrop = 'bag/screen';
+  // The pocket's own, the same for each of its items.
+  root.append(still(JSON.stringify([v.pockets, v.pocket, types, v.mode, v.moving !== undefined]), () => {
+    const screen = wide.compact ? grownScreen(d, g) : bgPicture(d, 'bag/screen', 0, 0);
+    const bagSheet = `bag/bag_${d.gender ?? 'male'}`;
+    const bagCell = animCell(d, bagSheet, types[v.pocket]!);
+    const picture = bagCell === null ? null : sprite(d, bagSheet, bagCell, SPRITES.bag[0], SPRITES.bag[1] + g.y, 'bag-picture');
+    return [screen ?? at(el('span', 'bag-css-screen'), 0, 0, DS_WIDTH + g.x, DS_HEIGHT + g.y + g.foot), ...(picture ? [picture] : []), ...pockets(d, v, types, g.y)];
+  }));
 
   // The item list (the DS's ListMenu rows; the cursor row carries the item highlight).
   const list = at(el('div', 'item-list'), LIST.x, LIST.y, LIST.w + g.x, LIST.h + g.y);
   list.dataset.scrolls = '';
   list.setAttribute('role', 'tabpanel');
-  const highlight = () => itemHighlight(d, g);
   // The item being moved is written in another colour, and the cursor is the bar it would go before (SwitchSpritesForSorting).
   const moving = v.moving ?? null;
-  const cursorMark = () => (moving === null ? highlight() : movingBar(d, g));
-  v.rows.forEach((r, i) => {
+  const rowAt = (id: string, i: number, content: Node[], className: string): HTMLElement => {
+    const cursor = v.cursor === i;
+    const row = stop(d, id, content, className, cursor);
+    row.tabIndex = cursor ? 0 : -1;
+    if (cursor) row.prepend(...[moving === null ? itemHighlight(d, g) : movingBar(d, g)].filter((x) => x !== null));
+    return row;
+  };
+  const mark = (i: number) => (v.cursor !== i ? '' : moving === null ? 'cursor' : 'bar');
+  const itemRow = (r: BagView['rows'][number], i: number): HTMLElement => {
     const ink = i === moving ? 'chosen' : undefined;
     const content: Node[] = r.numbered ? numberedName(d, r.numbered, LIST.textX - LIST.x, (g.row - LIST.row) / 2 + NUMBER.y, ink) : [el('span', 'item-name', d.text(r.label, ink))];
     if (r.registered) content.push(sprite(d, 'bag/entry_icons', 'registered', REGISTERED_X + LIST.textX - LIST.x, 0, 'registered-mark') ?? el('span', 'registered-mark css', 'SELECT'));
     if (r.count) content.push(el('span', 'count', d.text(r.count, ink)));
-    const row = stop(d, `row:${i}`, content, 'item-row', v.cursor === i);
+    const row = rowAt(`row:${i}`, i, content, 'item-row');
     row.dataset.item = r.item;
-    row.tabIndex = v.cursor === i ? 0 : -1;
-    if (v.cursor === i) row.prepend(...[cursorMark()].filter((x) => x !== null));
-    list.append(row);
-  });
-  const cancel = stop(d, 'cancel', [el('span', 'item-name', d.text(v.cancel))], 'item-row cancel', v.cursor === v.rows.length);
-  if (v.cursor === v.rows.length) cancel.prepend(...[cursorMark()].filter((x) => x !== null));
-  cancel.tabIndex = v.cursor === v.rows.length ? 0 : -1;
-  list.append(cancel);
+    return row;
+  };
+  const end = v.rows.length;
+  longList(list, [
+    ...v.rows.map((r, i): LongRow => ({ key: JSON.stringify([r, mark(i), i === moving]), make: () => itemRow(r, i) })),
+    { key: JSON.stringify([v.cancel, mark(end)]), make: () => rowAt('cancel', end, [el('span', 'item-name', d.text(v.cancel))], 'item-row cancel') },
+  ]);
   list.classList.toggle('rom', !!d.art.sheet('bag/item_highlight'));
   list.style.setProperty('--count-right', String(LIST.w - (LIST.textX - LIST.x) - COUNT_RIGHT));
   root.append(list);

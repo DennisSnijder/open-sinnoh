@@ -54,6 +54,14 @@ test('menus contain focus, activate the focused control, and return focus when c
   await step.focus();
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('lantern-nds:zoom'))).toMatch(/^\d+$/);
+  // A step of the game's cursor takes the focus with it, from one control to the next (some have no name of their own).
+  const cursor = options.locator('.options-row.is-cursor');
+  for (let i = 0; i < 6; i++) {
+    const from = await cursor.getAttribute('data-setting');
+    await page.keyboard.press('ArrowDown');
+    await expect(cursor).not.toHaveAttribute('data-setting', from!);
+    await expect(cursor.locator(':focus')).toHaveCount(1);
+  }
   // Tab and Shift+Tab wrap within the actual visible controls.
   const close = options.getByRole('button', { name: 'Back', exact: true });
   await close.focus();

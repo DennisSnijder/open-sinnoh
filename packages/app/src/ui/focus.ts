@@ -4,7 +4,8 @@ const CONTROLS = 'button:not(:disabled):not([tabindex="-1"]), input, select, tex
 /** A set of tabs or radios has one Tab stop, the chosen one; the arrows reach the others (`menuKey`). */
 const ROVING = '[role="tab"]:not(:disabled), [role="radio"]:not(:disabled)';
 
-const controls = (root: HTMLElement, which = CONTROLS) => [...root.querySelectorAll<HTMLElement>(which)].filter(e => e.getClientRects().length && !e.closest('[inert]'));
+const usable = (e: HTMLElement) => e.getClientRects().length > 0 && !e.closest('[inert]');
+const controls = (root: HTMLElement, which = CONTROLS) => [...root.querySelectorAll<HTMLElement>(which)].filter(usable);
 
 /** Brings the cursor row into view: a list region scrolls itself only (scrollIntoView would also scroll the sheet's clipping ancestors). */
 export function scrollToCursor(root: HTMLElement): void {
@@ -28,13 +29,26 @@ export function scrollToCursor(root: HTMLElement): void {
   }
 }
 
-/** Covered menu rows cannot receive browser focus while a question, action menu or message waits. */
-export function isolatePrompt(root: HTMLElement): void {
-  const prompt = root.querySelector<HTMLElement>('.yes-no, .app-menu, .party-menu, .msg-box.waiting, .os-layer, .mm-prompt');
+/** What `isolatePrompt` has covered. */
+let covered: HTMLElement[] = [];
+
+/** The question, action menu, message or count (the mart's) that waits in a screen. */
+export const promptIn = (root: HTMLElement): HTMLElement | null => root.querySelector<HTMLElement>('.yes-no, .app-menu, .party-menu, .msg-box.waiting, .os-layer, .mm-prompt') ?? root.querySelector<HTMLElement>('.qty-count');
+
+/** What `isolatePrompt` covered is free again: a list that stays on the page shows the next drawing. */
+export function uncover(): void {
+  for (const e of covered) e.inert = false;
+  covered = [];
+}
+
+/** Covered menu rows cannot receive browser focus while a `prompt` waits. */
+export function isolatePrompt(root: HTMLElement, prompt: HTMLElement | null): void {
+  if (!prompt) return;
   // A count (the mart's): only its controls, so focus goes to the count and Space/Enter confirm it (focus left on
   // the picked row re-picked the row).
-  const keep = prompt ? (e: HTMLElement) => prompt.contains(e) : root.querySelector('.qty-count') ? (e: HTMLElement) => e.matches('.qty-step, .qty-count, [data-tap="back"]') : null;
-  if (keep) for (const e of root.querySelectorAll<HTMLElement>(CONTROLS)) if (!keep(e)) e.inert = true;
+  const keep = prompt.matches('.qty-count') ? (e: HTMLElement) => e.matches('.qty-step, .qty-count, [data-tap="back"]') : (e: HTMLElement) => prompt.contains(e);
+  covered = [...root.querySelectorAll<HTMLElement>(CONTROLS)].filter((e) => !e.inert && !keep(e));
+  for (const e of covered) e.inert = true;
 }
 
 export function focusKey(e: Element | null): string | null {
@@ -43,9 +57,11 @@ export function focusKey(e: Element | null): string | null {
 }
 
 export function focusTarget(root: HTMLElement): HTMLElement {
-  const cursor = [...root.querySelectorAll<HTMLElement>('.is-cursor')].filter(e => e.getClientRects().length && !e.closest('[inert]')).at(-1);
-  const stops = controls(root);
-  return stops.find(e => e === cursor || cursor?.contains(e)) ?? stops[0] ?? root;
+  const cursor = [...root.querySelectorAll<HTMLElement>('.is-cursor')].filter(usable).at(-1);
+  if (cursor?.matches(CONTROLS)) return cursor;
+  // One at a time: whether a stop can be used is a question to the layout, and a long list has hundreds.
+  const first = (within: HTMLElement) => [...within.querySelectorAll<HTMLElement>(CONTROLS)].find(usable);
+  return (cursor && first(cursor)) ?? first(root) ?? root;
 }
 
 /**
@@ -56,10 +72,11 @@ let placed: string | null = null;
 
 /** `roving`: a tab the arrows have just reached keeps focus through a draw that does not show it chosen yet (two arrows within a frame). */
 export function restoreMenuFocus(root: HTMLElement, key: string | null, followCursor = false, roving = false): void {
-  const same = key === null ? undefined : controls(root, roving ? `${CONTROLS}, ${ROVING}` : CONTROLS).find(e => focusKey(e) === key);
-  const keeps = same && (!followCursor || same.closest('.is-cursor'));
-  const target = keeps ? same : focusTarget(root);
-  if (!keeps) placed = focusKey(target);
+  const which = roving ? `${CONTROLS}, ${ROVING}` : CONTROLS;
+  const within = key === null ? [] : followCursor ? [...root.querySelectorAll<HTMLElement>('.is-cursor')] : [root];
+  const same = within.flatMap(e => [e, ...e.querySelectorAll<HTMLElement>(which)]).find(e => focusKey(e) === key && e.matches(which) && usable(e));
+  const target = same ?? focusTarget(root);
+  if (!same) placed = focusKey(target);
   if (placed !== null && focusKey(target) === placed) target.dataset.placed = '';
   target.focus({ preventScroll: true });
 }
@@ -73,9 +90,9 @@ function reach(stop: HTMLElement | undefined): void {
 
 /** Tab stays in the modal; tabs/radios use their native composite navigation pattern. */
 export function menuKey(event: KeyboardEvent, root: HTMLElement): void {
-  const stops = controls(root);
   if (event.key === 'Tab') {
     event.preventDefault();
+    const stops = controls(root);
     const i = stops.indexOf(document.activeElement as HTMLElement);
     reach(stops[(i + (event.shiftKey ? stops.length - 1 : 1)) % stops.length]);
     return;
