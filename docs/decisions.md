@@ -849,7 +849,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
   pile them up.
 - **Experience is paid inside the turn.** The sim's turn stops after an action that felled a foe with more to come
-  (`stopForExp`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
+  (`stopBetween`), the experience and its level-ups play, and the turn goes on with the new level, stats, HP and moves, as
   on the DS (MoveEnd). The turn's end is one action of the sim, so `pauseEndEffects` puts off its effects after the one
   that felled the foe: a level gained from the foe's poison adds its HP before your own poison, as on the DS
   (AnyExpPayout before each).
