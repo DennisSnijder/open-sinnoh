@@ -69,6 +69,7 @@ export const REGISTRIES = [
   'gameTables',
   'levelRules',
   'badgeCases',
+  'moments',
 ] as const;
 export type RegistryName = (typeof REGISTRIES)[number];
 
@@ -1060,6 +1061,23 @@ export interface StaticEncounter {
   legendary?: true;
   /** 0.52.0. The battle music (a `sequences` id) instead of the one by species (decomp EncEffects_BGM). */
   music?: Id;
+}
+
+/**
+ * 0.95.0. A mod's script that runs by itself at a moment of the field (OpenSinnoh, not the DS): a step was taken, a
+ * Pokémon was caught, a battle ended. Every mod's records run, in load order and then record order, one script after the
+ * other on the idle field (game `moments.ts`). `when`: only while that saved var has that value as the moment happens; a
+ * step moment needs one, or no step would ever reach the wild encounter roll. VAR_0x8000.. tell the script what happened:
+ * - `caught`: the species' number (0 for a mod's own, which has none), and where it went: 0 the party, else the PC box
+ *   from 1.
+ * - `battle-end`: how it ended (`BATTLE_RESULT_VALUES`), the first wild Pokémon's species number (0 against a trainer)
+ *   and the first trainer's number (0 in the wild); 0 too for a mod's own.
+ */
+export interface Moment {
+  id: Id;
+  on: 'step' | 'caught' | 'battle-end';
+  label: Id;
+  when?: { var: Id; equals: number };
 }
 
 /** A trainer's party member: core `TrainerMonData` (PID and OT id derived by the importer, as the DS does) and the ball seal. */
@@ -2076,4 +2094,5 @@ export interface RegistryTypes {
   gameTables: GameTables;
   levelRules: LevelRules;
   badgeCases: BadgeCase;
+  moments: Moment;
 }

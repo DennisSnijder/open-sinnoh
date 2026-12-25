@@ -168,6 +168,7 @@ wrong. The ones a mod needs most:
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
 | `species`, `moves`, `abilities`, `types` | Pokémon and what they fight with ([below](#species-moves-abilities-and-types)) |
 | `items` | an item; one can run a script of yours ([below](#items-that-run-a-script)) |
+| `moments` | a script that runs by itself after a step, a catch or a battle ([below](#scripts-that-run-by-themselves)) |
 | `battleBackgrounds`, `battleTerrains` | a battle's arena and its platforms ([below](#battle-arenas)) |
 | `levelRules` | trainers and wild Pokémon that rise with the badges; `badges` are the game's (`platinum:BADGE_ID_COAL`, …), and one it does not have is refused with the list |
 | `zones`, `matrices`, `encounters` | maps and their wild Pokémon ([below](#a-map-of-your-own)) |
@@ -398,6 +399,70 @@ game's.
   them, so your script always finds the player alone and on foot. Other places are the script's to check. There is no bag
   and no Y in the Underground, and in a battle only the battle fields (`battlePocket`, `battleUse`) count.
 - The last one gone, the item is off Y. A save with the item in the bag needs the mod ([Mods and saves](#mods-and-saves)).
+
+## Scripts that run by themselves
+
+A `moments` record runs one of your scripts at a moment of the field: `on` is `"step"` (the player took a step), `"caught"` (a
+Pokémon was caught) or `"battle-end"` (a battle ended). A club that counts catches, speaks at the third, and pays for every
+battle won, in `data.json`:
+
+```json
+"moments": [
+  { "id": "my-mod:MOMENT_CAUGHT", "on": "caught", "label": "my-mod:Club_Caught" },
+  { "id": "my-mod:MOMENT_BATTLE", "on": "battle-end", "label": "my-mod:Club_BattleEnd" }
+],
+"vars": [{ "id": "my-mod:VAR_CAUGHT", "initial": 0, "scope": "saved" }],
+"texts": [{ "id": "my-mod:Text_Third", "text": "The Catch Club:\nthat makes three!" }]
+```
+
+and in `scripts/club.ts`:
+
+```ts
+import { eq, label, text, variable } from '@opensinnoh/script';
+
+const CAUGHT = variable('my-mod:VAR_CAUGHT');
+const RESULT = variable('platinum:VAR_0x8000');
+
+export default [
+  label('my-mod:Club_Caught', (s) => {
+    s.addVar(CAUGHT, 1);
+    s.if(eq(CAUGHT, 3), (s) => {
+      s.lockAll();
+      s.message(text('my-mod:Text_Third'));
+      s.waitButton();
+      s.closeMessage();
+      s.releaseAll();
+    });
+    s.end();
+  }),
+  label('my-mod:Club_BattleEnd', (s) => {
+    s.if(eq(RESULT, 1), (s) => s.giveMoney(100));
+    s.end();
+  }),
+];
+```
+
+The script finds what happened in temp vars. Copy what you want to keep: they are gone when the script ends, and other ops
+use them too.
+
+| `on` | `platinum:VAR_0x8000` | `platinum:VAR_0x8001` | `platinum:VAR_0x8002` |
+|---|---|---|---|
+| `caught` | the species' number | where it went: 0 the party (its last place), 1 to 18 the PC box | |
+| `battle-end` | 1 won, 2 lost, 3 draw, 4 caught, 5 the player fled, 6 the foe fled | the (first) wild Pokémon's species number, 0 against a trainer | the (first) trainer's number, 0 in the wild |
+
+A species or trainer of a mod has no number: it reads 0.
+
+- **`"when": { "var": "my-mod:VAR_ON", "equals": 1 }`** runs the script only while that saved var has that value as the moment
+  happens. A `step` moment must have one, and its script should change the var: the script takes the place of the wild
+  encounter on that step, so one at every step would leave no wild Pokémon.
+- **When it runs.** After a battle: once the battle's own script, the evolutions and the game's scenes that follow are done. A
+  catch comes before the end of its battle. On a step, when the game has a script of its own there (an egg hatches, the Repel
+  wears off, a scene starts), yours is skipped. Steps the player does not take (ice, a scene) do not count.
+- **Scripts of several mods** run one after the other, in load order. The player cannot move or save until all are done.
+- **It is an ordinary field script**: it may talk, give, warp or battle. Start with `s.lockAll()` when it takes time. It may
+  find the player surfing or on the Bicycle. A battle it starts brings no moments.
+- **None** after a blackout, for gifts, trades and eggs, for the catching lesson, in the Battle Frontier, or for steps in the
+  Underground.
 
 ## Battle arenas
 

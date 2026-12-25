@@ -449,6 +449,11 @@ export type CreateWorld = (deps: {
   autoRun?: () => boolean;
   /** 0.32.1. The HGSS look (`DeviceOptions.character` 1): HGSS_PLAYER_SPRITES where the packs have them. Absent: off. */
   hgssCharacter?: () => boolean;
+  /**
+   * 0.95.0. A step the player took, after the game's own step events and before the wild encounter roll (`moments` records):
+   * true when it started a mod's script, which ends the step's events. Absent: none.
+   */
+  stepMoment?: () => boolean;
 }) => World;
 
 export type CreateScriptRunner = (deps: {

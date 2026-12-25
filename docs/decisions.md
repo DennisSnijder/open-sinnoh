@@ -1396,6 +1396,15 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   partner as the rods and the Escape Rope, while surfing as the Bicycle, on the Bicycle as the Poké Radar, in the DS's
   words. The Vs. Seeker's script runs anywhere outdoors, but it never moves the player; a mod's may walk, warp or battle.
   When the last one leaves the bag it goes off Y and the item wheel; the game's own registered items stay, as on the DS.
+- **A mod's script at a moment** (`moments`, 0.95.0; game `moments.ts`): a step, a catch, a battle's end, and no general event
+  system. Records of each mod's own, so two mods never silence each other: they run one after the other, in load order. A
+  waiting script starts only after a field tick in which the game's own triggers (frame scripts, trainer sight, a Poké Radar
+  chain, the Safari Game's gate) had their turn and started nothing, so a story scene goes on first; meanwhile the player is held
+  and nothing is saved, so the save holds nothing of it (a save that the battle's own script makes goes through, without
+  them). A blackout drops what waits, and a battle that a moment's script starts brings no moments, so mods cannot go round
+  in circles. Not the player's catch or battle: a gift, a trade, an egg, the catching lesson, the frontier (played on copies).
+- **A step moment needs a condition**: its script takes the place of the wild encounter roll, as the game's own step scripts
+  do, so one at every step would end wild Pokémon. The condition is one saved var and costs a map lookup a step.
 - **A mod's arena brings its platforms or takes the game's** (`BattleBackground.terrain`, 0.94.0): its own hold on every
   tile (the author chose them for the picture), the water's stay for fishing. The game's arenas keep the rule by name.
 - **The following Pokémon may react to a scene** (`opensinnoh_party_follower_movement`): a movement that keeps it on

@@ -218,7 +218,7 @@ function inputDir(input: InputFrame): Facing | null {
 
 export type WorldDeps = Parameters<CreateWorld>[0];
 
-export const createWorld: CreateWorld = (deps) => new FieldWorld(deps.registries, deps.state, deps.scripts, deps.log, deps.battles, deps.clock, deps.audio, deps.mapLoaded, deps.followers ?? (() => true), deps.followerWalkInPlace ?? (() => false), deps.autoRun ?? (() => false), deps.hgssCharacter ?? (() => false));
+export const createWorld: CreateWorld = (deps) => new FieldWorld(deps.registries, deps.state, deps.scripts, deps.log, deps.battles, deps.clock, deps.audio, deps.mapLoaded, deps.followers ?? (() => true), deps.followerWalkInPlace ?? (() => false), deps.autoRun ?? (() => false), deps.hgssCharacter ?? (() => false), deps.stepMoment ?? (() => false));
 
 /**
  * Seed of an object's own PRNG stream: FNV-1a over zone and local id, mixed with the game seed. Not the
@@ -421,6 +421,7 @@ export class FieldWorld implements OpenSinnohWorld {
     followerWalkInPlace: () => boolean,
     autoRun: () => boolean,
     private readonly hgssCharacter: () => boolean,
+    private readonly stepMoment: () => boolean,
   ) {
     this.sound = new FieldSound(audio, reg, log);
     this.weatherTasks = new WeatherTasks(this.sound, baseNs(reg));
@@ -1490,7 +1491,7 @@ export class FieldWorld implements OpenSinnohWorld {
       const steps = this.varValue(amity.stepVar);
       if (steps < AMITY_STEPS_MAX) this.state.vars[amity.stepVar] = steps + 1;
     }
-    return false;
+    return this.stepMoment();
   }
 
   /** Decomp Daycare_Update with the cycle length of the clock's date (Daycare_GetEggCycleLength: 255 under the clock penalty). */

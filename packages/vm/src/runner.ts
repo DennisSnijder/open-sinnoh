@@ -583,7 +583,13 @@ export class Runner implements ScriptRunner {
         if (v) this.setVar(t, v, start.lastTalked);
       }
       // Script parameters (decomp FieldSystem_SetScriptParameters) live in VAR_0x8000.. .
-      start.params?.forEach((value, i) => this.setVar(t, this.source('vars', vars.scriptParameter0 + i)!, value));
+      // A moment may come in any game's zone, and the mod's script reads one set of vars: the base game's.
+      const ns = start.source === 'moment' ? baseNs(this.registries) : this.game.ns;
+      start.params?.forEach((value, i) => {
+        const v = bySource(this.registries.vars, vars.scriptParameter0 + i, ns);
+        if (!v) throw new Error(`no vars record with sourceIndex ${vars.scriptParameter0 + i} in ${ns}`);
+        this.setVar(t, v.id, value);
+      });
     } finally {
       this.current = prev;
     }

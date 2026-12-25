@@ -1425,6 +1425,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     { id, title: str(), badges: arr(obj({ badge: str(/^[a-z0-9-]+:BADGE_[A-Z0-9_]+$/), name: str() })), art: opt(ref('ui2d')) },
     (v) => ((v.badges as unknown[]).length === 8 ? undefined : 'badges needs the eight of the page'),
   ),
+  // 0.95.0: a mod's script at a moment of the field.
+  moments: obj({ id, on: lit('step', 'caught', 'battle-end'), label, when: opt(obj({ var: ref('vars'), equals: int(0, 0xffff) })) }),
   aiScripts: obj(
     {
       id,
