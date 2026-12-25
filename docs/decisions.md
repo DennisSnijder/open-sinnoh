@@ -500,6 +500,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   (`FieldView.cameraFov`), whatever the zoom or camera option, and the scene loads for the full view, so nothing appears
   as it pulls back. "Reduce motion" leaves it out, and shows a cave lit by Flash at once.
 - **Flash's circle** opens over the DS's 30 ticks, to past the corners of a view larger than the DS's.
+- **What a step leaves behind** (splashes, mud, ripples, grass, landing dust) is every object's, by map_object_move.c's step
+  hooks. Tracks in sand and snow are the player's alone, and every character casts a shadow: which graphics leave tracks
+  or cast none is in overlay 5's render details, which are not imported.
+- **Disguised trainers' mounds** are drawn from the movement type and the sprite's depth, never kept as live effects, so a
+  save, a battle and a zone's preview all show them right.
 - **The Distortion World** is one shared space addressed as the DS addresses it (matrix tile + room offset,
   height + altitude × 16). Walls and ceilings are surfaces with their own step tables; elevators, jump
   points, camera rows and the boulder puzzle follow the overlay's state machines. Room records are
