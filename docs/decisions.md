@@ -859,6 +859,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   class. Trainer AI is Platinum's (one `aiScripts` record; HeartGold's item routine is not applied to `hgss:` trainers
   yet). Each game counts its own badges for its marts (`badgeCount`): Cherrygrove's mart sells the no-badge tier to
   Sinnoh's Champion.
+- **The catching lesson plays the real menus** (contracts 0.84.0). The battle and the lesson's bag time the hand's presses in
+  ticks, as the DS's indicator does, so fast-forward and replays need nothing of their own; the app only draws the hand over
+  whatever button the player's menus show (`battle/hand.ts`). The lesson's bag asks USE, as the DS's does; the player's own
+  battle bag still throws a ball at once. Waits (`advance text`, `until battle`) pass over the lesson, as nobody answers it.
 
 ## Menus and UI
 
