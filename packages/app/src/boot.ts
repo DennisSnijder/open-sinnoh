@@ -148,14 +148,14 @@ export async function createSession(
   seed: number,
   newGame: ((messageChars: string) => NewGameOptions | undefined) | undefined,
   device: GameDevice,
-  /** The game clock: the device's (app `deviceClock`), or undefined for the game's frozen one (replays). */
+  /** The game clock: the device's (app `deviceClock`), or undefined for the game's frozen one (replays, where no mod app is timed either). */
   clock: (() => ClockTime) | undefined,
   /** A mod Pokétch app failed in the sandbox and is off (game `modAppFailed`). */
   modAppFailed: (app: PoketchAppRecord, error: Error, saved: boolean) => void,
 ): Promise<Session> {
   // The battle engine (packages/battle with @pkmn/sim) is a lazy chunk, loaded on the first battle.
   const battle = () => loadChunk(() => import('@opensinnoh/battle'));
-  const game = createGame({ packs, createWorld, createScriptRunner, createApp, createPoketch, loadBattle: () => battle().then((m) => m.createBattle), loadContestAnimation: () => battle().then((m) => m.createContestMoveAnimation), seed, device, ...(clock ? { clock } : {}), modFiles: (ref) => assets.get(ref).then((b) => b.text()), modSandbox: () => import('@opensinnoh/sandbox/worker').then((m) => m.loadWorkerSandboxEngine()), modAppFailed });
+  const game = createGame({ packs, createWorld, createScriptRunner, createApp, createPoketch, loadBattle: () => battle().then((m) => m.createBattle), loadContestAnimation: () => battle().then((m) => m.createContestMoveAnimation), seed, device, ...(clock ? { clock, modClock: () => performance.now() } : {}), modFiles: (ref) => assets.get(ref).then((b) => b.text()), modSandbox: () => import('@opensinnoh/sandbox/worker').then((m) => m.loadWorkerSandboxEngine()), modAppFailed });
   // Mod Pokétch apps' code (the sandbox's WebAssembly is a lazy chunk, fetched only when a mod has an app) loads before
   // the first tick, so a mod app runs from the same tick as headless.
   await game.loadModCode();

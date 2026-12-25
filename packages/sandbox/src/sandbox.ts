@@ -17,6 +17,7 @@
  * pass state in and out explicitly as JSON (`step(state, input) → state`), so the host owns it: it can be
  * saved, replayed and restored into a fresh sandbox. See docs/decisions.md (Mods).
  */
+import { deeperThan } from '@opensinnoh/core';
 import { newQuickJSWASMModuleFromVariant, DefaultIntrinsics, type QuickJSContext, type QuickJSHandle, type QuickJSRuntime, type QuickJSWASMModule } from 'quickjs-emscripten-core';
 import releaseSync from '@jitl/quickjs-wasmfile-release-sync';
 import { DEFAULT_LIMITS, SandboxError, type Json, type Sandbox, type SandboxEngine, type SandboxErrorKind, type SandboxLimits, type SandboxOptions } from './api.ts';
@@ -183,7 +184,11 @@ class QuickJsSandbox implements Sandbox {
       const value = this.unwrap(fn, result);
       const json = vm.typeof(value) === 'string' ? vm.getString(value) : undefined;
       value.dispose();
-      return json === undefined ? undefined : (JSON.parse(json) as Json);
+      if (json === undefined) return undefined;
+      const parsed = JSON.parse(json) as Json;
+      const { resultDepth } = this.limits;
+      if (deeperThan(parsed, resultDepth)) throw new SandboxError(this.mod, fn, 'result', `the result's lists and objects are nested more than ${resultDepth} deep`);
+      return parsed;
     } finally {
       this.checkJobs(fn);
     }

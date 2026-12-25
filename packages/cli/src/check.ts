@@ -1,5 +1,6 @@
-import { checkReferences, loadGamePacks, type Diagnostic, type GamePacks } from '@opensinnoh/game';
+import { checkReferences, loadGamePacks, modPackProblems, type Diagnostic, type GamePacks, type ModProblem } from '@opensinnoh/game';
 import type { LabelOverride, PackData } from '@opensinnoh/core';
+import { modFolder } from './mod-files.ts';
 import { assetExists, loadWorkspace } from './workspace.ts';
 
 export interface CheckResult {
@@ -13,23 +14,34 @@ export interface CheckResult {
   hidden: { errors: number; warnings: number };
 }
 
+const NOT_LOADED = { ok: false, loadOrder: [], overrides: [], hidden: { errors: 0, warnings: 0 } };
+
 /**
  * Loads the pack with its dependencies, validates every record, and checks references. `diagnostics` holds the pack's
- * own findings (`ownFinding`); `all` keeps every finding. `ok` counts every error, the hidden ones too.
+ * own findings (`ownFinding`); `all` keeps every finding. `ok` counts every error, the hidden ones too. A mod is held to
+ * the installer's limits and file checks as well (mod-files.ts).
  */
 export function checkPack(packDir: string, dependencies: Record<string, string> = {}, all = false): CheckResult {
   let pack = packDir;
   try {
     const ws = loadWorkspace(packDir, dependencies);
     pack = ws.pack;
+    const mod = ws.packs[0]!;
+    const isMod = mod.manifest.base !== undefined;
+    const asErrors = (problems: readonly ModProblem[]) => problems.map((p): Diagnostic => ({ severity: 'error', location: p.path, message: p.message.replace(`${p.path}: `, '') }));
+    const limits = isMod ? asErrors(modPackProblems(mod)) : [];
+    if (limits.length) return { ...NOT_LOADED, pack, diagnostics: limits };
     const game = loadGamePacks(ws.packs);
-    const found = checkReferences(game, (ref) => assetExists(ws, ref));
-    const own = all ? found : found.filter(ownFinding(ws.packs[0]!, game));
+    const references = checkReferences(game, (ref) => assetExists(ws, ref));
+    // A file that is missing is a reference error already: the files are looked into once they are all there.
+    const files = isMod && !references.some((d) => d.message.startsWith(`missing asset ${pack}:`)) ? asErrors(modFolder(ws.dirs.get(pack)!, mod, game).problems) : [];
+    const found = [...references, ...files];
+    const own = all ? found : [...references.filter(ownFinding(mod, game)), ...files];
     const hidden = found.filter((d) => !own.includes(d));
     const count = (s: Diagnostic['severity']) => hidden.filter((d) => d.severity === s).length;
     return { pack, ok: !found.some((d) => d.severity === 'error'), loadOrder: game.loaded.order, overrides: game.loaded.overrides, diagnostics: own, hidden: { errors: count('error'), warnings: count('warning') } };
   } catch (e) {
-    return { pack, ok: false, loadOrder: [], overrides: [], diagnostics: [{ severity: 'error', location: packDir, message: (e as Error).message }], hidden: { errors: 0, warnings: 0 } };
+    return { ...NOT_LOADED, pack, diagnostics: [{ severity: 'error', location: packDir, message: (e as Error).message }] };
   }
 }
 

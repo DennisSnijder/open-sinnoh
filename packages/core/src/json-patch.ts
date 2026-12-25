@@ -4,6 +4,12 @@
  */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
+/** Whether lists and objects are nested more than `max` deep in a value (it looks no deeper, so any depth is safe to ask about). */
+export function deeperThan(value: unknown, max: number): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  return max === 0 || Object.values(value).some((v) => deeperThan(v, max - 1));
+}
+
 export type PatchOp =
   | { op: 'add' | 'replace' | 'test'; path: string; value: JsonValue }
   | { op: 'remove'; path: string }

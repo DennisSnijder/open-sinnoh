@@ -13,6 +13,8 @@
 /* A heading lines up with the rows' labels; 2-px dividers, never nested frames. */
 .os-options .options-heading { margin: 0 0 4px; padding: 4px 12px 2px 36px; font: 500 20px/24px var(--os-font-px); color: var(--os-muted); box-shadow: inset 0 -2px 0 var(--os-line); }
 .os-options .options-desc { margin-top: 8px; }
+/* A mod's name and texts, and the file a refusal names, can be one long word: it breaks inside the window. */
+.os-options :is(.options-row, .options-desc, .options-sheet, .options-question) { overflow-wrap: anywhere; }
 .os-options .options-rows::-webkit-scrollbar { display: none; }
 /* A button row stands as tall as the other rows, so a page of bindings shows as many. */
 :root:not([data-density="touch"]) .os-options .options-rows .kind-action { padding-block: 2px; }
@@ -47,7 +49,8 @@
 .os-options[data-layout] .options-heading { margin: 0; padding: 4px 12px 2px 32px; }
 .os-options[data-layout] .options-rows .options-row { display: flex; flex-wrap: wrap; gap: 0 8px; min-height: 44px; padding: 0 8px 0 4px; }
 .os-options[data-layout] .options-row > .cur { flex: 0 0 20px; }
-.os-options[data-layout] .options-row > :not(.cur, .ctl) { padding-block: 8px; }
+/* A long label (a mod's name) wraps beside the cursor (20 px and the gap), never under it. */
+.os-options[data-layout] .options-row > :not(.cur, .ctl) { padding-block: 8px; max-width: calc(100% - 28px); }
 .os-options[data-layout] .options-row > .ctl { margin: 0 0 0 auto; }
 /* Buttons stand 4 px apart; a binding names keys and a button, so its words step down as the tabs' do. */
 .os-options[data-layout] .options-rows .kind-action { min-height: 48px; padding-block: 2px; }
@@ -81,7 +84,8 @@
 /* Forced colours: the window and its title keep the system's edge (os.css). */
 @media (forced-colors: active) { .os-options[data-layout] :is(.os-panel, .os-tab) { border: 2px solid CanvasText; } }
 /* A row's sheet of actions (an installed mod's): over the window's foot, sliding in once (a redraw stands still). */
-.os-options .options-sheet { grid-column: auto; max-height: calc(100% - 48px); }
+.os-options .options-sheet { grid-column: auto; grid-template-columns: minmax(0, 1fr); max-height: calc(100% - 48px); }
+.os-options .options-sheet .os-tab > .t { min-width: 0; white-space: normal; }
 .os-options .options-sheet.is-drawn { animation: none; }
 .os-options .options-sheet-text { margin: 0; color: var(--os-muted); }
 /* What a cartridge save holds: names beside values, then what stays behind. */

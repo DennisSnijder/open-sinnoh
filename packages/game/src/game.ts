@@ -153,9 +153,14 @@ export interface GameOptions {
    */
   modSandbox?: SandboxLoader;
   /**
+   * Milliseconds (`performance.now`), to turn off a mod Pokétch app that slows the game down all the time, for this
+   * session (mod-apps.ts `APP_TIME`). Only for normal play: without it (headless, replays) nothing depends on real time.
+   */
+  modClock?: () => number;
+  /**
    * 0.54.0. A mod Pokétch app failed and is off (the app tells the player). Default: console.error. 0.55.0: `saved`, off
    * in the save (`PoketchState.appsOff`) until its mod is updated; else off for this session (the browser stopped a call,
-   * or the sandbox could not load).
+   * the sandbox could not load, or the app was slow all the time).
    */
   modAppFailed?: (app: PoketchAppRecord, error: Error, saved: boolean) => void;
 }
@@ -444,7 +449,7 @@ export function createGame(options: GameOptions): Game {
   const record = records[0]!;
   const ns = nsOf(record.id);
   const log = options.log ?? new CountingStubLog();
-  const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)));
+  const modApps = new ModApps([...registries.poketchApps.values()], options.modFiles, options.modSandbox, options.modAppFailed ?? ((app, e) => console.error(`mod Pokétch app ${app.id} is off: ${e.message}`)), options.modClock);
   const now = options.now ?? (() => new Date().toISOString());
   const input = new InputState();
   let seed = options.seed;

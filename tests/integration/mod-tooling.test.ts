@@ -7,20 +7,22 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symli
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { unzipSync } from 'fflate';
+import { strToU8, unzipSync } from 'fflate';
 import { parseIR } from '@opensinnoh/core';
 import { createBattle } from '@opensinnoh/battle';
-import { createGame, ENGINE_VERSION, gameDriver, loadGamePacks, runReplay } from '@opensinnoh/game';
+import { createGame, ENGINE_VERSION, gameDriver, inspectModFiles, loadGamePacks, pictureHead, runReplay } from '@opensinnoh/game';
+import { encodePng } from '@opensinnoh/g3d';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { checkMod, zipFiles } from '../../packages/app/src/mod-install.ts';
 import { checkPack } from '../../packages/cli/src/check.ts';
 import { ejectToPack } from '../../packages/cli/src/eject-command.ts';
+import { pngDecodes } from '../../packages/cli/src/mod-files.ts';
 import { newMod, pickLocalId } from '../../packages/cli/src/new-command.ts';
 import { packMod, packWarning } from '../../packages/cli/src/pack-command.ts';
 import { CHECKOUT, readDevStart, readPackDir } from '../../packages/cli/src/workspace.ts';
 import { readPack } from '../../packages/game/test/packs.ts';
-import { characterGltf, modFiles } from '../fixtures/mod.ts';
+import { characterGltf, modFiles, modManifest } from '../fixtures/mod.ts';
 
 const ROOT = join(CHECKOUT, '.opensinnoh-cache/test-mods');
 mkdirSync(ROOT, { recursive: true });
@@ -176,7 +178,57 @@ until idle
     expect(packWarning(packed)).toBeNull();
     expect(checkMod(zipFiles(new Uint8Array(readFileSync(packFile))), { packs: [fixture], engine: ENGINE_VERSION, bundled: [] }).assets.size).toBe(2);
     rmSync(join(dir, 'models/character.bin'));
-    await expect(packMod(dir)).rejects.toThrow('models/character.gltf names character.bin, which is not in the mod');
+    await expect(packMod(dir)).rejects.toThrow('models/character.gltf: it names models/character.bin, which is not in the mod');
+  });
+
+  it("check and pack hold a mod to the installer's limits, and find a damaged picture", async () => {
+    const dir = join(runDir, 'limits');
+    const hero = fixture.registries.sprites!.find((r) => r.id === 'fixture:SPRITE_HERO')!;
+    const write = (name: string, png: Uint8Array) => {
+      rmSync(dir, { recursive: true, force: true });
+      const mod = { ...modFiles(modManifest({ id: 'limits', name })), 'hero.png': png, 'data.json': strToU8(JSON.stringify({ sprites: [{ ...hero, atlas: 'limits:hero.png' }] })) };
+      delete (mod as Record<string, Uint8Array>)['patches.json'];
+      for (const [path, bytes] of Object.entries(mod)) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), bytes);
+      }
+      return checkPack(dir).diagnostics.map((d) => `${d.severity} ${d.location}: ${d.message}`);
+    };
+    const png = encodePng(3, 2, new Uint8Array(24).fill(90));
+    expect(write('Limits', png)).toEqual([]);
+    expect((await packMod(dir)).files).toEqual(['data.json', 'hero.png', 'pack.json']);
+    expect(write('L'.repeat(41), png)).toEqual(['error pack.json: the name is 41 characters long, and 40 is the most']);
+    await expect(packMod(dir)).rejects.toThrow('pack.json: the name is 41 characters long, and 40 is the most');
+    const huge = png.slice();
+    new DataView(huge.buffer).setUint32(16, 50_000);
+    expect(write('Limits', huge)).toEqual(['error hero.png: the picture is 50000×2 pixels, and 4096×4096 is the most']);
+    // Its image data damaged, cut off, or of another size than it declares.
+    const flipped = png.slice();
+    flipped[45]! ^= 1;
+    const other = png.slice();
+    new DataView(other.buffer).setUint32(16, 300);
+    for (const bad of [flipped, png.subarray(0, 60), other]) expect(write('Limits', bad)).toEqual(['error hero.png: the picture is damaged and cannot be read']);
+  });
+
+  it('takes every picture and model of the original packs', () => {
+    let pictures = 0;
+    for (const id of ['fixture', 'demo']) {
+      const dir = join(CHECKOUT, 'packs', id);
+      const found = inspectModFiles(id, loadGamePacks([readPackDir(dir)]).registries, (path) => readFileSync(join(dir, path)));
+      expect(found.problems).toEqual([]);
+      for (const p of found.pictures) expect(pngDecodes(p.bytes), p.path).toBe(true);
+      pictures += found.pictures.length;
+    }
+    expect(pictures).toBeGreaterThan(50);
+  });
+
+  it("reads a JPEG's size past its other parts", () => {
+    const part = (marker: number, ...bytes: number[]) => [0xff, marker, 0, bytes.length + 2, ...bytes];
+    const jpeg = (...parts: number[][]) => Uint8Array.from([0xff, 0xd8, ...parts.flat(), 0xff, 0xd9]);
+    const size = [8, 0x10, 0x00, 0x00, 0x40, 3, 0, 0, 0];
+    expect(pictureHead(jpeg(part(0xe0, 74, 70, 73, 70), [0xff], part(0xc4, 1, 2), part(0xc2, ...size)))).toEqual({ type: 'image/jpeg', width: 64, height: 4096 });
+    expect(pictureHead(jpeg(part(0xe0, 74, 70, 73, 70)))).toBeNull();
+    expect(pictureHead(new Uint8Array())).toBeNull();
   });
 
   it('pack refuses a record naming a folder, ".", or ".." instead of one file', async () => {
