@@ -845,6 +845,10 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **The turn is told in the DS's order, not the sim's** (`controller/ds-order.ts` reorders the log before it plays):
   a spread move target by target, faints after the move's own lines, one effectiveness line for a multi-hit move, EXP
   last. It moves lines only, never what they did.
+- **The sim's silence is filled by lines, not rules** (`sim/reasons.ts`): where the DS says why a move did nothing and the
+  sim only "failed", a patch logs `-opensinnohwhy` with the reason. It returns what the sim returned and draws no number.
+- **A few battle strings are found by number in HeartGold** (`HEARTGOLD_PLACES` in `messages.ts`): its import names only
+  the strings known when it was made, and holds the whole bank by number. The next change of that import names them.
 - **The battle's sounds are one table** (`controller/sounds.ts`), played by the controller beside what they belong to,
   through the game's sound path. One player holds one sound, so a new start replaces the old and fast-forward cannot
   pile them up.
