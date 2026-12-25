@@ -381,7 +381,7 @@ it('cuts away only map and prop pixels, and only while the angled camera places 
   camera.position.set(0, 200, 300);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
-  placeCutaway(camera, new THREE.Vector3(0, 0, 0), 32, 400, 300);
+  placeCutaway(camera, new THREE.Vector3(0, 0, 0), 32, 400, 300, 2);
   const [x, y, radius, depth] = CUTAWAY.value.toArray();
   // Centred on the sprite's middle (above the target, so above the buffer's middle), in front of its head's depth.
   expect(x).toBeCloseTo(200);
@@ -389,7 +389,7 @@ it('cuts away only map and prop pixels, and only while the angled camera places 
   expect(radius).toBeGreaterThan(0);
   expect(depth).toBeGreaterThan(0);
   expect(depth).toBeLessThan(1);
-  placeCutaway(camera, null, 0, 0, 0);
+  placeCutaway(camera, null, 0, 0, 0, 1);
   expect(CUTAWAY.value.toArray()).toEqual([0, 0, 0, 0]);
 });
 

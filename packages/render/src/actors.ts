@@ -3,13 +3,18 @@ import type { Id } from '@opensinnoh/core';
 import type { BillboardSprite, Facing, GameState, ModelSprite, Registries } from '@opensinnoh/contracts';
 import { TILE, type ActorView, type FieldView, type MapGrid, type Vec3 } from '@opensinnoh/world';
 import { disposeGeometries, disposeTree, type AssetCache } from './assets.ts';
-import { billboardMaterial, reflectionMaterial, slopeDepthLift } from './billboard.ts';
+import { billboardMaterial, feetOnGround, type Footing, footings, reflectionMaterial, slopeDepthLift } from './billboard.ts';
 import { DEG } from './camera.ts';
 import { ceilingsFor, type Ceiling } from './ceilings.ts';
 import { fieldOutputs } from './composite.ts';
 import { SHADOW_ALPHA_STEP, SHADOW_BY_PERIOD, SHADOW_SCALE_STEP } from './lighting.ts';
+import type { Caster } from './enhanced/cast-shadows.ts';
 import { sharedLightClone, type MaterialSource } from './lit.ts';
 import { need } from './records.ts';
+
+/** The round shadow's place from the character's. */
+const SHADOW_X = -0.5;
+const SHADOW_Z = 1;
 
 /**
  * The DS anchors a character quad's bottom edge at the object position plus 6 units south (decomp
@@ -160,6 +165,8 @@ interface BillboardActor {
   record: BillboardSprite;
   object: THREE.Sprite;
   texture: THREE.Texture;
+  /** The atlas frame it shows. */
+  frame: number;
   /** World z of the anchor (billboard.ts billboardDepth). */
   anchorZ: { value: number };
   /** Where the depth plane's anchor moves on a slope under the angled camera (billboard.ts slopeDepthLift). */
@@ -246,6 +253,19 @@ function frameUv(texture: THREE.Texture, record: BillboardSprite, frame: number)
   // flipY is off (glTF convention), so v runs top-down in the atlas: flip with a negative repeat.
   texture.repeat.set(size / img.width, -size / img.height);
   texture.offset.set(((frame % cols) * size) / img.width, ((Math.floor(frame / cols) + 1) * size) / img.height);
+}
+
+/** What an atlas's frames stand on (billboard.ts `footings`), read once per picture. */
+const footingsByAtlas = new WeakMap<object, Footing[]>();
+function footingOf(texture: THREE.Texture, { frameSize }: BillboardSprite, frame: number): Footing {
+  const img = texture.image as ImageBitmap;
+  let all = footingsByAtlas.get(img);
+  if (!all) {
+    const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    footingsByAtlas.set(img, (all = footings(g.getImageData(0, 0, img.width, img.height).data, img.width, img.height, frameSize)));
+  }
+  return all[frame]!;
 }
 
 /** Places a camera-facing quad whose bottom edge sits at `anchor` (world). */
@@ -427,7 +447,7 @@ export class Actors {
         // Before the translucent map polygons (water drawn over it).
         reflection.renderOrder = -1;
         this.field.scene.add(object, shadow, reflection);
-        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
+        done({ kind: 'billboard', sprite: v.sprite, record, object, texture, frame: 0, anchorZ, depthLift, plain, paletteDarkness, ceilingY, ceilingMin, ceilingMax, shadow, reflection });
       }, this.field.failed(`sprite ${v.sprite}`));
     } else {
       void (async () => {
@@ -625,7 +645,7 @@ export class Actors {
       this.field.reportOnce(`${v.sprite}|${v.pose}`, 'render:pose', `sprite ${v.sprite} has no pose-${v.pose} (drawn standing)`);
       frame = spriteFrame(a.record, 'stand', v.facing, 0);
     } else frame = spriteFrame(a.record, v.anim, v.facing, v.animTick, v.pose);
-    stats.frame = frame;
+    stats.frame = a.frame = frame;
     frameUv(a.texture, a.record, frame);
     this.drawReflection(a, v, p, air);
     return stats;
@@ -639,8 +659,8 @@ export class Actors {
       a.shadow.userData.kind = want;
     }
     a.shadow.visible = v.visible && !v.noShadow && a.record.ground?.shadow !== false && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
-    if (want === 'model') a.shadow.position.set(p.x - 0.5, p.y, p.z + 1);
-    else a.shadow.position.set(p.x - 0.5, p.y + 0.25, p.z + 1);
+    if (want === 'model') a.shadow.position.set(p.x + SHADOW_X, p.y, p.z + SHADOW_Z);
+    else a.shadow.position.set(p.x + SHADOW_X, p.y + 0.25, p.z + SHADOW_Z);
     // The ellipse is sized for the day look; the model takes the look's scale itself.
     const look = this.shadowLook;
     if (want === 'model') a.shadow.scale.set(look.x, 1, look.z);
@@ -743,9 +763,21 @@ export class Actors {
     });
   }
 
-  /** The billboards' shadows, for the enhanced visuals' long ones. */
-  shadows(): THREE.Object3D[] {
-    return [...this.byKey.values()].flatMap((a) => (a.kind === 'billboard' ? [a.shadow] : []));
+  /** For this frame, where the enhanced visuals' water mirrors the characters itself. */
+  hideReflections(): void {
+    for (const a of this.byKey.values()) if (a.kind === 'billboard') a.reflection.visible = false;
+  }
+
+  /** The characters that cast a shadow, for the enhanced visuals' shaped ones (enhanced/cast-shadows.ts). */
+  casters(): Caster[] {
+    return [...this.byKey].flatMap(([key, a]) => {
+      if (a.kind !== 'billboard') return [];
+      const { x, y, z } = a.shadow.position;
+      const at = new THREE.Vector3(x - SHADOW_X, y, z - SHADOW_Z);
+      const footing = footingOf(a.texture, a.record, a.frame);
+      const feet = feetOnGround(this.field.camera, at.clone().setZ(at.z + BILLBOARD_ANCHOR_Z), footing.empty);
+      return [{ key, texture: a.texture, at, size: a.record.frameSize, footing, feet, visible: a.shadow.visible, round: a.shadow }];
+    });
   }
 
   dispose(): void {

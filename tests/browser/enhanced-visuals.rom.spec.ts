@@ -3,7 +3,8 @@
  * on a fogged route (Route 210 North) draws its fog from linear depth, so the field fades into the DS's fog colour
  * rather than into black; the night glows on a town's lamps and lit windows in SUBTLE and CINEMATIC, and on the street
  * lamps the map draws as land, and nowhere else (no bloom on pale albedo, no glow on the Poké Mart's or the Pokémon Center's roof trim); the angled
- * camera's cutaway around the player under trees; and CINEMATIC's frame time on the phone (logged, with the quality the
+ * camera's cutaway around the player under trees; the DS look, the same to the pixel after the enhanced ones; lamplight
+ * on the ground, light through leaves, rain puddles and cloud shadows where and when they belong; and CINEMATIC's frame time on the phone (logged, with the quality the
  * renderer picked). Screenshots go to
  * test-artifacts/enhanced-visuals (gitignored: ROM content, never commit).
  */
@@ -366,4 +367,75 @@ test('CINEMATIC frame time', async () => {
   expect(errors).toEqual([]);
 });
 
+/** The main canvas's own pixels, read in the frame it is drawn. */
+const pixels = () =>
+  page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const src = document.getElementById('main-canvas') as HTMLCanvasElement;
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(src, 0, 0);
+    const hash = await crypto.subtle.digest('SHA-256', g.getImageData(0, 0, c.width, c.height).data);
+    return [...new Uint8Array(hash)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  });
 
+/** Whatever the enhanced look drew over it (light, bed, shadows, mirrored people, leaves), the DS look is as it was. */
+test('the DS look is the same to the pixel after the enhanced looks', async () => {
+  test.setTimeout(240_000);
+  for (const [zone, x, z, time] of [['JUBILIFE_CITY', 175, 745, '22:00'], ['SOLACEON_TOWN', 548, 656, '12:00'], ['ETERNA_FOREST', 28, 80, '12:00'], ['ROUTE_212_SOUTH', 482, 846, '16:30']] as const) {
+    await arrive(zone, x, z, 'up', time);
+    const before = await pixels();
+    expect(await pixels(), `${zone} stands still`).toBe(before);
+    for (const config of ['cinematic,follow', 'subtle']) {
+      await enhanced(config);
+      await expect.poll(async () => (await stats()).enhancedFrame !== null, { timeout: 20_000 }).toBe(true);
+      await waitForScene(page);
+      await frames(8);
+      expect(await pixels(), `${zone}, ${config}`).not.toBe(before);
+    }
+    await enhanced(null);
+    await expect.poll(async () => (await stats()).enhanced).toBeNull();
+    await waitForScene(page);
+    await frames(8);
+    expect(await pixels(), zone).toBe(before);
+  }
+  expect(errors).toEqual([]);
+});
+
+/** What a switch adds to the look and takes from it, in luma: the share of the frame it lights and shades. */
+const change = async (base: string, more: string) => {
+  await look(base);
+  const off = await lumaGrid();
+  await look(`${base},${more}`);
+  const on = await lumaGrid();
+  const share = (hit: (d: number) => boolean) => Math.round((on.filter((v, i) => hit(v - off[i]!)).length / on.length) * 1000) / 1000;
+  return { lit: share((d) => d > 6), shaded: share((d) => d < -6) };
+};
+
+test('light and shade fall where and when they belong', async () => {
+  test.setTimeout(300_000);
+  const at = async (zone: string, x: number, z: number, time: string, more: string) => {
+    await arrive(zone, x, z, 'up', time);
+    const got = await change('grade', more);
+    console.log(`light (${project}) ${more} ${zone} ${time}: ${JSON.stringify(got)}`);
+    return got;
+  };
+  // Lamps light the plaza around them, not the whole city, and nothing by day.
+  const plaza = await at('JUBILIFE_CITY', 175, 745, '22:00', 'pools');
+  expect(plaza.lit).toBeGreaterThan(0.08);
+  expect(plaza.lit).toBeLessThan(0.7);
+  expect((await at('JUBILIFE_CITY', 175, 745, '12:00', 'pools')).lit, 'only people move').toBeLessThan(0.02);
+  // The woods' light replaces the DS's leaf shade; a town has none.
+  expect((await at('ETERNA_FOREST', 28, 80, '12:00', 'woods')).lit).toBeGreaterThan(0.05);
+  expect((await at('SANDGEM_TOWN', 177, 843, '12:00', 'woods')).lit).toBeLessThan(0.02);
+  // Rain wets the ground.
+  expect((await at('ROUTE_212_SOUTH', 470, 846, '12:00', 'glints')).shaded).toBeGreaterThan(0.1);
+  // Clouds: over a fair day, not at night or in a gym.
+  expect((await at('ROUTE_213', 703, 829, '12:00', 'clouds')).shaded).toBeGreaterThan(0.02);
+  expect((await at('SANDGEM_TOWN', 177, 843, '22:00', 'clouds')).shaded).toBeLessThan(0.02);
+  expect((await at('ETERNA_CITY_GYM', 11, 24, '12:00', 'clouds')).shaded, 'only people and water move').toBeLessThan(0.05);
+  expect(errors).toEqual([]);
+});

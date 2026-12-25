@@ -4,10 +4,9 @@
  * from the Options' VISUAL STYLE and ANGLED CAMERA (`visualStyleConfig`); replays and tests never do.
  *
  * Dev and test builds also take a list of a preset (`subtle`, `cinematic`) and switches through `parseEnhanced`:
- * `camera` (angled), `follow` (angled with lag and lookahead), `dof`, `particles`, `bloom`, `grade`, `ao`, `lamps`, `sun`.
+ * `camera` (angled), `follow` (angled with lag and lookahead), `dof`, `particles`, `bloom`, `grade`, `ao`, `lamps`, `sun`,
+ * `pools`, `woods`, `clouds`, `casts`, `glints` (water without its mirror), `water` (with it).
  */
-import type { Zone } from '@opensinnoh/contracts';
-
 export interface EnhancedConfig {
   /** `angled`: lower pitch, wider FOV. `follow`: the same with a lagging, looking-ahead target. */
   camera: 'off' | 'angled' | 'follow';
@@ -23,35 +22,73 @@ export interface EnhancedConfig {
   ao: boolean;
   /** Night glows on lamp props and lit windows. */
   lamps: boolean;
-  /** Golden-hour light shafts, a lens flare, a stronger sunset tint and long character shadows. */
+  /** Golden-hour light shafts, a lens flare and a stronger sunset tint. */
   sun: boolean;
-  /** A phone (coarse pointer): the bloom runs at a quarter of the pixels. */
+  /** How strongly lamps and windows light the street, the walls and the people around them at night (0: not at all). */
+  pools: number;
+  /** Woods: light falls through the leaves, in place of the DS's flat leaf shade. */
+  woods: boolean;
+  /** Clouds' shadows drift over the ground by day in fair weather. */
+  clouds: boolean;
+  /** Characters cast shadows in their own shape, away from the sun, the moon or the nearest lamps. */
+  casts: boolean;
+  /** `glints`: sun and sky on water, puddles in the rain. `mirror`: water also mirrors its banks and people. */
+  water: 'off' | 'glints' | 'mirror';
+  /** A phone (coarse pointer): cheaper passes, and no mirror on water. */
   lowPower: boolean;
 }
 
-export const ENHANCED_OFF: EnhancedConfig = { camera: 'off', dof: false, particles: false, bloom: false, grade: false, ao: false, lamps: false, sun: false, lowPower: false };
+export const ENHANCED_OFF: EnhancedConfig = { camera: 'off', dof: false, particles: false, bloom: false, grade: false, ao: false, lamps: false, sun: false, pools: 0, woods: false, clouds: false, casts: false, water: 'off', lowPower: false };
 
 /** The Options' visual styles past the DS look (the camera is its own switch). */
 export const ENHANCED_PRESETS = {
-  /** Phone-friendly: no full-resolution blur passes. */
-  subtle: { camera: 'off', dof: false, particles: true, bloom: true, grade: true, ao: false, lamps: true, sun: false, lowPower: false },
-  cinematic: { camera: 'off', dof: true, particles: true, bloom: true, grade: true, ao: true, lamps: true, sun: true, lowPower: false },
+  /** The DS's picture in better light: soft lamplight, shaped shadows and glints, nothing that hides or veils the map. */
+  subtle: { camera: 'off', dof: false, particles: true, bloom: true, grade: true, ao: false, lamps: true, sun: false, pools: 0.6, woods: false, clouds: false, casts: true, water: 'glints', lowPower: false },
+  cinematic: { camera: 'off', dof: true, particles: true, bloom: true, grade: true, ao: true, lamps: true, sun: true, pools: 1, woods: true, clouds: true, casts: true, water: 'mirror', lowPower: false },
 } as const satisfies Record<string, EnhancedConfig>;
 
 export type VisualStyle = 'ds' | keyof typeof ENHANCED_PRESETS;
 
 /**
- * The config for the Options' visual style and angled camera (the follow camera); null is the DS look. `eased`: the
- * automatic quality step (app auto-quality.ts): the colour and the particles stay, the passes that fill the screen go.
+ * What the automatic quality step takes from a style, stage by stage (app auto-quality.ts), the costliest first: the
+ * mirror and the blur; then the shading, the sun and the clouds, with the rest at a phone's grain; then every pass that
+ * fills the screen but the colour. The particles and the characters' shadows cost little and stay.
  */
-export function visualStyleConfig(style: VisualStyle, angledCamera: boolean, lowPower: boolean, eased = false): EnhancedConfig | null {
-  const base: EnhancedConfig = style === 'ds' ? { ...ENHANCED_OFF } : { ...ENHANCED_PRESETS[style] };
-  const config: EnhancedConfig = { ...base, camera: angledCamera ? 'follow' : 'off', lowPower };
-  if (eased && style !== 'ds') Object.assign(config, { lowPower: true, dof: false, ao: false, sun: false, bloom: false, lamps: false });
+const EASE: readonly ((c: EnhancedConfig) => Partial<EnhancedConfig>)[] = [
+  (c) => ({ dof: false, water: c.water === 'mirror' && !c.lowPower ? 'glints' : c.water }),
+  () => ({ lowPower: true, ao: false, sun: false, clouds: false }),
+  () => ({ lowPower: true, bloom: false, lamps: false, pools: 0, woods: false, water: 'off' }),
+];
+
+/** A style's config, then with each stage that changes something on this device taken from it. */
+function easedStages(style: keyof typeof ENHANCED_PRESETS, lowPower: boolean): EnhancedConfig[] {
+  const out: EnhancedConfig[] = [{ ...ENHANCED_PRESETS[style], lowPower }];
+  for (const less of EASE) {
+    const last = out.at(-1)!;
+    const next = { ...last, ...less(last) };
+    if ((Object.keys(next) as (keyof EnhancedConfig)[]).some((k) => next[k] !== last[k])) out.push(next);
+  }
+  return out;
+}
+
+/** How many stages the automatic quality step has for a style; the DS look's one is the field's sharpness (the app's). */
+export function easeSteps(style: VisualStyle, lowPower: boolean): number {
+  return style === 'ds' ? 1 : easedStages(style, lowPower).length - 1;
+}
+
+/**
+ * The config for the Options' visual style and angled camera (the follow camera), `eased` by so many stages; null is the
+ * DS look.
+ */
+export function visualStyleConfig(style: VisualStyle, angledCamera: boolean, lowPower: boolean, eased = 0): EnhancedConfig | null {
+  const stages = style === 'ds' ? [{ ...ENHANCED_OFF, lowPower }] : easedStages(style, lowPower);
+  // A tablet that loses its mouse has fewer stages than it was eased by.
+  const base = stages[Math.min(eased, stages.length - 1)]!;
+  const config: EnhancedConfig = { ...base, camera: angledCamera ? 'follow' : 'off' };
   return enhancedActive(config) ? config : null;
 }
 
-const SWITCHES = ['dof', 'particles', 'bloom', 'grade', 'ao', 'lamps', 'sun'] as const;
+const SWITCHES = ['dof', 'particles', 'bloom', 'grade', 'ao', 'lamps', 'sun', 'woods', 'clouds', 'casts'] as const;
 
 /** A preset or switch list (see above); null for none or an empty list. Throws on an unknown switch. */
 export function parseEnhanced(value: string | null): EnhancedConfig | null {
@@ -61,6 +98,9 @@ export function parseEnhanced(value: string | null): EnhancedConfig | null {
     if (s in ENHANCED_PRESETS) out = { ...ENHANCED_PRESETS[s as keyof typeof ENHANCED_PRESETS], camera: out.camera };
     else if (s === 'camera') out.camera = 'angled';
     else if (s === 'follow') out.camera = 'follow';
+    else if (s === 'pools') out.pools = 1;
+    else if (s === 'glints') out.water = 'glints';
+    else if (s === 'water') out.water = 'mirror';
     else if ((SWITCHES as readonly string[]).includes(s)) out[s as (typeof SWITCHES)[number]] = true;
     else throw new Error(`enhanced visuals: unknown switch "${s}"`);
   }
@@ -68,13 +108,23 @@ export function parseEnhanced(value: string | null): EnhancedConfig | null {
 }
 
 export function enhancedActive(c: EnhancedConfig | null): c is EnhancedConfig {
-  return !!c && (c.camera !== 'off' || SWITCHES.some((s) => c[s]));
+  return !!c && (c.camera !== 'off' || needsPost(c) || c.casts);
 }
 
 /** Whether a config needs the post chain (an intermediate buffer and full-screen passes). */
 export function needsPost(c: EnhancedConfig): boolean {
-  return c.dof || c.bloom || c.grade || c.ao || c.sun || c.particles || c.lamps;
+  return c.dof || c.bloom || c.grade || c.ao || c.sun || c.particles || c.lamps || c.pools > 0 || c.woods || c.clouds || c.water !== 'off';
 }
+
+/** Whether a config reads the map's light sources: glows on them, or their light around them. */
+export function lightsLamps(c: EnhancedConfig | null): boolean {
+  return !!c && (c.lamps || c.pools > 0);
+}
+
+/** The angled camera's pitch: the DS pitch less this, but no lower than `MIN_PITCH` (degrees). */
+const PITCH_DROP = 21;
+const MIN_PITCH = 30;
+export const angledPitch = (ds: number): number => (Math.sign(ds) || -1) * Math.max(MIN_PITCH, Math.abs(ds) - PITCH_DROP);
 
 let current: EnhancedConfig | null = null;
 
@@ -88,13 +138,4 @@ export function setEnhancedVisuals(config: EnhancedConfig | null): void {
 
 export function enhancedVisuals(): EnhancedConfig | null {
   return current;
-}
-
-/**
- * Where the angled camera may replace the DS camera: outdoor towns, cities and routes (fogged ones too: the fog then
- * reads linear depth, composite.ts LinearFog). Caves show the void past their rooms and props south of the player
- * cover it; interiors are orthographic anyway.
- */
-export function cameraAllowed(zone: Zone): boolean {
-  return (['town', 'city', 'route', 'outdoors'] as Zone['mapType'][]).includes(zone.mapType);
 }

@@ -1,0 +1,26 @@
+import type { Light, Weather, Zone } from '@opensinnoh/contracts';
+
+/**
+ * What kind of place a map is to the enhanced visuals:
+ * - `open`: under the sky, the light goes by the clock (towns, routes, the lakes, Floaroma Meadow);
+ * - `woods`: the same under a roof of leaves (Eterna Forest, the two islands' forests, Ilex Forest);
+ * - `cave`: no sky and no hour (caves, and Spear Pillar: its light never changes);
+ * - `indoors`.
+ */
+export type Place = 'open' | 'woods' | 'cave' | 'indoors';
+
+/**
+ * Read from the map's own data, as `mapType` alone calls forests, lakes and mountain sides caves, and Spear Pillar
+ * outdoors:
+ * - under the sky, the area's light has a schedule by the hour (a mod's town or route may leave it out);
+ * - woods, the weather's layer lies over the ground and moves with it (Platinum's leaf shade); Johto's Ilex Forest has
+ *   none, but it is the one place under the sky that is a cave to the menu (Escape Rope, no Fly) with the forest's battles.
+ */
+export function placeOf(zone: Zone, light: Light, weather: Weather): Place {
+  if (zone.mapType === 'indoors' || zone.mapType === 'other') return 'indoors';
+  if (!light.schedule) return zone.mapType === 'cave' || zone.mapType === 'outdoors' ? 'cave' : 'open';
+  if (weather.layer?.follow) return 'woods';
+  return zone.mapType === 'cave' && zone.flags.escapeRope && /FOREST/.test(zone.battleBackground ?? '') ? 'woods' : 'open';
+}
+
+export const underSky = (place: Place): boolean => place === 'open' || place === 'woods';

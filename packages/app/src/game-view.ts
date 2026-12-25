@@ -8,7 +8,7 @@ import { checkSave, IndexedDbSaveStore, loadGamePacks, PackMismatchError, SaveEr
 import { checkNewGame, randomSeed, readNewGame, storeNewGame } from './new-game.ts';
 import { scoped } from './game-scope.ts';
 import { createSession, warmBattleEngine, type Session } from './boot.ts';
-import { parseEnhanced, setEnhancedVisuals, visualStyleConfig, type EnhancedConfig } from '@opensinnoh/render';
+import { easeSteps, parseEnhanced, setEnhancedVisuals, visualStyleConfig, type EnhancedConfig } from '@opensinnoh/render';
 import { readVisuals, storeVisuals, VISUAL_STYLES, visualStyleChosen, type Visuals } from './visuals.ts';
 import { MENU_STYLES, menuStyleChosen, storeMenuStyle } from './menu-style.ts';
 import { createBridge, type AppBridge } from './bridge.ts';
@@ -34,7 +34,7 @@ import { splashDone, splashPhase } from './splash.ts';
 import { FAST_SPEEDS, FastForward, readFastSpeed, storeFastSpeed, type FastSpeed } from './speed.ts';
 import type { PackSource } from './pack-source.ts';
 import { parseAt, startAtSave } from './dev-start.ts';
-import { AutoQuality, DS_SLOW_MS, readStoredQuality, storeQuality } from './auto-quality.ts';
+import { AutoQuality, DS_SLOW_MS, qualityOf, readStoredQuality, storedStage, storeQuality } from './auto-quality.ts';
 import { clearsWhenWritten } from './canvas-writes.ts';
 import { bottomFrame, drawPanel, type DsFrame } from './panel.ts';
 import { frontierFrame } from './frontier-scene.ts';
@@ -297,8 +297,9 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
   let visuals: Visuals = readVisuals();
   const lowPower = () => matchMedia('(pointer: coarse)').matches;
   const storedQuality = readStoredQuality();
-  /** The automatic quality step is on (auto-quality.ts): the player's style stays stored and shown. */
-  let eased = storedQuality === 'eased';
+  /** The automatic quality step's stages of the style now, and how many are taken (auto-quality.ts): the player's style stays stored and shown. */
+  const qualitySteps = () => easeSteps(visuals.style, lowPower());
+  let eased = storedStage(storedQuality, qualitySteps());
   const autoQuality = new AutoQuality(opts.replay ? 'off' : storedQuality);
   const applyVisuals = () => setEnhancedVisuals(opts.replay ? null : visualStyleConfig(visuals.style, visuals.angledCamera, lowPower(), eased));
   applyVisuals();
@@ -415,7 +416,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         if (v.style !== visuals.style) {
           autoQuality.stop();
           if (eased) storeQuality('off');
-          eased = false;
+          eased = 0;
         }
         visuals = v;
         restyled = true;
@@ -425,7 +426,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
         applyVisuals();
       },
       phone: coarse.matches,
-      eased: () => eased,
+      eased: () => eased > 0,
     },
     data: dataActions,
     reports: {
@@ -683,14 +684,17 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
     fastForward: opts.replay ? null : { speed: fastForward, toggle: toggleFast },
   });
 
+  /** The stages kept: a trial that does not help goes back to them. */
+  let kept = eased;
   /** One display frame's interval, on the automatic quality step's watch (auto-quality.ts). */
   const qualityFrame = (ms: number) => {
-    const step = autoQuality.frame(ms, visuals.style === 'ds' ? DS_SLOW_MS : undefined);
+    const step = autoQuality.frame(ms, qualitySteps() - eased, visuals.style === 'ds' ? DS_SLOW_MS : undefined);
     if (step === 'keep') {
-      storeQuality('eased');
-      ui!.toast(S.game.visualsEased, 6000);
+      storeQuality(qualityOf(eased, qualitySteps()));
+      if (!kept) ui!.toast(S.game.visualsEased, 6000);
+      kept = eased;
     } else if (step) {
-      eased = step === 'ease';
+      eased = step === 'ease' ? eased + 1 : kept;
       applyVisuals();
       relayoutNext = easesField();
     }
@@ -840,7 +844,7 @@ export async function mountGame(source: PackSource, opts: GameOptions): Promise<
       ...(opts.replay ? {} : { kept: isChunkError(e) || e instanceof GraphicsLostError ? suspend.keep() : suspend.crashed() }),
     });
   if (!opts.replay) {
-    watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased }));
+    watchPerf(loopStats, mainCanvas, () => ({ renderDpr: fieldDpr, style: visuals.style, eased: eased > 0 }));
     // Analytics: the play heartbeat and milestones (badges, Hall of Fame), checked once a second.
     const play = playWatcher({ playing: () => (titleActive ? null : session.game.state), ticks: () => loopStats.ticks, visible: () => document.visibilityState === 'visible' });
     setInterval(play.second, 1000);

@@ -10,10 +10,11 @@ import { Actors, lerp3, type DrawnActor } from './actors.ts';
 import { AssetCache, disposeGeometries, disposeTree } from './assets.ts';
 import { Chunks } from './chunks.ts';
 import { billboardMatrix, faceCameraNodes, nodeBillboard } from './billboard.ts';
-import { actorsFogged, Composite } from './composite.ts';
-import { cameraAllowed, enhancedVisuals, needsPost, type EnhancedConfig } from './enhanced/config.ts';
+import { actorsFogged, Composite, topDepth } from './composite.ts';
+import { angledPitch, type EnhancedConfig, enhancedVisuals, lightsLamps, needsPost } from './enhanced/config.ts';
 import { placeCutaway } from './cutaway.ts';
 import type { EnhancedPipeline } from './enhanced/pipeline.ts';
+import { placeOf } from './enhanced/place.ts';
 import { FieldEffects } from './effects.ts';
 import { FeatureModels } from './gyms/index.ts';
 import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from './distortion/index.ts';
@@ -25,6 +26,7 @@ import { FlashLimiter } from './flash.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
 import { lightMesh, meshesOf, relight, singleMaterial, type MaterialSource } from './lit.ts';
 import { Materials, withTranslucentParts } from './materials.ts';
+import { setBedShift } from './water.ts';
 import { need } from './records.ts';
 
 /** The DS screen is 256×192. Wider screens show more world; narrower ones keep the DS width. */
@@ -415,12 +417,11 @@ class Field implements FieldRenderer {
       this.enhancedCamera = false;
     }
     this.reach = this.baseReach;
-    // Night glows read the chunks' light sources, found only while a config is on: build the chunks again.
-    if (config?.lamps && !before?.lamps) this.chunks.clear();
+    // The night's lights read the chunks' light sources, found only while a config is on: build the chunks again.
+    if (lightsLamps(config) && !lightsLamps(before)) this.chunks.clear();
     if (!config) {
       this.enhanced?.dispose();
       this.enhanced = null;
-      for (const s of this.actors.shadows()) s.rotation.y = 0;
       return;
     }
     if (this.enhanced) return this.enhanced.setConfig(config);
@@ -434,7 +435,7 @@ class Field implements FieldRenderer {
         this.enhanced = new EnhancedPipeline(this.renderer, now);
         this.enhancedConfig = now;
         const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-        this.enhanced.setSize(buffer.x, buffer.y);
+        this.enhanced.setSize(buffer.x, buffer.y, this.dsPixel);
       })
       .catch(this.failed('enhanced visuals'));
   }
@@ -615,9 +616,11 @@ class Field implements FieldRenderer {
     }
     // Enhanced visuals stay out of the Distortion World (its own camera and sky) and the binoculars' view.
     const enhanced = dw || view.viewCamera ? null : this.enhanced;
+    const weather = need(this.reg.weathers, view.weather, 'weather');
+    const place = placeOf(zone, need(this.reg.lights, this.area!.light, 'light'), weather);
     if (enhanced) {
       const velocity = new THREE.Vector3(...view.camera.cur).sub(new THREE.Vector3(...view.camera.prev));
-      const r = enhanced.placeCamera(this.camera, this.cameraRecord!, aim, velocity, this.dsFov, view.cameraDistance ?? 0, cameraAllowed(zone));
+      const r = enhanced.placeCamera(this.camera, this.cameraRecord!, aim, velocity, this.dsFov, view.cameraDistance ?? 0, place);
       // Back to the DS camera (a cave, a building, the switch off): its own projection and far plane again.
       if (!r && this.enhancedCamera) {
         this.camera.far = this.cameraRecord!.far;
@@ -627,12 +630,15 @@ class Field implements FieldRenderer {
       const b = this.baseReach;
       this.reach = r ? { minX: Math.min(b.minX, r.minX), maxX: Math.max(b.maxX, r.maxX), minZ: Math.min(b.minZ, r.minZ), maxZ: Math.max(b.maxZ, r.maxZ) } : b;
     }
+    const dsPitch = this.cameraRecord!.angle[0];
+    setBedShift(enhanced && this.enhancedCamera ? angledPitch(dsPitch) : dsPitch, dsPitch);
     if (view.cameraFov) this.magnify(view.cameraFov.prev + (view.cameraFov.cur - view.cameraFov.prev) * alpha);
     this.stats.actors = this.actors.draw(view, alpha);
-    if (enhanced) enhanced.stretchShadows(this.actors.shadows(), view.clock.seconds, zone);
+    if (enhanced) enhanced.castShadows(this.scene, this.actors.casters(), view.clock.seconds, place, this.weather.overGround().fair, (x, z, y) => this.grid!.heightAt(x, z, y));
+    else this.enhanced?.dropShadows();
+    if (enhanced?.mirrors(place)) this.actors.hideReflections();
     this.effects.update(view.effects, alpha, this.billboardColor, this.camera);
     this.materials.animate(this.state.tick, this.debug.heldTextureAnimations, this.posedAnimations(view.features?.propPoses), this.stoppedAnimations(view.features?.stoppedProps));
-    const weather = need(this.reg.weathers, view.weather, 'weather');
     if (weather.pending?.length) this.reportOnce(`weather:${weather.id}`, 'render:weather', `${weather.id}: ${weather.pending.join(', ')} not decoded`);
     // A map feature's fog (Hearthome Gym's FogManager) replaces the weather's; Ecruteak Gym's leaves the characters clear.
     actorsFogged(!view.features?.clearActors);
@@ -642,9 +648,10 @@ class Field implements FieldRenderer {
     this.weather.update(weather, view.darkness, view.lightning ?? 0, this.state.tick, view.loads, { x: aim.x, z: aim.z, ...weatherCameraScale(rec.fovY, rec.distance + (view.cameraDistance ?? 0)) }, alpha);
     this.stats.weather = this.weather.stats();
     this.stats.camera = { id: rec.id, distance: rec.distance, pitch: rec.angle[0], fovY: rec.fovY, zoom: this.camera.zoom };
+    const fog = view.features?.fog ?? this.weather.fog();
     if (dw) this.composite.configure(DISTORTION_FOG, false, { edges: this.debug.edges, ids: this.debug.polygonIds }, true);
     // A weather BG behind the field (CLEAR_8, CLEAR_13) shows through its clear rear plane.
-    else this.composite.configure(view.features?.fog ?? this.weather.fog(), zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());
+    else this.composite.configure(fog && enhanced ? enhanced.woodsFog(fog, place, view.clock.seconds) : fog, zone.mapType !== 'outdoors' && zone.mapType !== 'town', { edges: this.debug.edges, ids: this.debug.polygonIds }, this.weather.under());
     // The angled camera's fog reads linear view depth; at the target it is the DS camera's (composite.ts LinearFog). A
     // zone's fog camera (Zone.fogCamera): the fog is that camera's at the same distance from the target, whatever draws.
     const fogCamera = zone.fogCamera && !dw ? need(this.reg.cameras, zone.fogCamera, 'camera') : null;
@@ -652,7 +659,7 @@ class Field implements FieldRenderer {
       this.camera.updateMatrixWorld();
       const depth = -aim.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
       const ds = fogCamera ?? rec;
-      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth });
+      this.composite.linearFog({ near: this.camera.near, far: this.camera.far, dsNear: ds.near, dsFar: ds.far, shift: ds.distance + (view.cameraDistance ?? 0) - depth, ...(!fogCamera && this.weather.under() ? { reach: topDepth(rec.distance + (view.cameraDistance ?? 0), rec.angle[0], this.dsFov) } : {}) });
     }
 
     // The 3D field into colour + polygon ID/fog flag + depth, then edge marking and fog to the screen,
@@ -661,12 +668,15 @@ class Field implements FieldRenderer {
     this.composite.clear(this.renderer);
     // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
     const player = this.enhancedCamera && this.actors.player?.visible ? this.actors.player : null;
-    placeCutaway(this.camera, player?.feet ?? null, player?.frameSize ?? 0, this.composite.target.width, this.composite.target.height);
+    placeCutaway(this.camera, player?.feet ?? null, player?.frameSize ?? 0, this.composite.target.width, this.composite.target.height, this.dsPixel);
     this.renderer.render(this.scene, this.camera);
-    placeCutaway(this.camera, null, 0, 0, 0);
+    placeCutaway(this.camera, null, 0, 0, 0, 1);
     // Enhanced post: the composite goes to the pipeline's buffer, which draws it to the screen with its effects.
     const post = enhanced && needsPost(this.enhancedConfig!) ? enhanced : null;
-    if (post) post.begin();
+    if (post) {
+      this.composite.clearAlpha();
+      post.begin();
+    }
     else this.renderer.setRenderTarget(null);
     this.renderer.clear();
     if (dw) this.dwSky!.draw(this.renderer, dw.sky, this.viewHeight * this.aspect, this.viewHeight);
@@ -683,15 +693,18 @@ class Field implements FieldRenderer {
         camera: this.camera,
         depth: this.composite.target.depthTexture!,
         seconds: view.clock.seconds,
-        zone,
-        weather: this.weather.active(),
-        fog: !!(view.features?.fog ?? this.weather.fog()),
+        mapType: zone.mapType,
+        place,
+        weather: this.weather.overGround(),
+        fog: !!fog,
         player: player ? lerp3(player.prev, player.cur, alpha) : null,
         target: aim,
-        glows: this.enhancedConfig!.lamps ? this.chunks.glowList() : [],
+        glows: lightsLamps(this.enhancedConfig) ? this.chunks.glowList() : [],
+        ground: this.chunks.ground(),
+        field: this.composite.target.textures[1]!,
       });
     }
-    if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer);
+    if (this.weather.active() && this.debug.weather) this.weather.draw(this.renderer, !post?.lightsWoods(place));
     if (view.storyScene?.kind === 'spear-field' && view.storyScene.brightness !== 0) {
       const white = view.storyScene.brightness > 0;
       this.drawFade(white ? 0xffffff : 0x000000, this.storyFlash.fade(white ? 'white' : 'black', Math.abs(view.storyScene.brightness) / 16));
@@ -784,7 +797,7 @@ class Field implements FieldRenderer {
     const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.dsPixel = buffer.y / this.viewHeight;
     this.composite.setSize(buffer.x, buffer.y, this.dsPixel);
-    this.enhanced?.setSize(buffer.x, buffer.y);
+    this.enhanced?.setSize(buffer.x, buffer.y, this.dsPixel);
     this.weather.setSize(buffer.x / this.dsPixel, buffer.y / this.dsPixel);
   }
 

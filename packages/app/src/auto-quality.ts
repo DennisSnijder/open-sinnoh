@@ -1,19 +1,19 @@
 /**
- * The automatic quality step. A device that cannot hold the visuals' cost eases them by one step: the enhanced styles drop
- * their costly passes (`visualStyleConfig`, enhanced/config.ts), the DS look draws the field at half the sharpness
- * (`easedPixelRatio`, layout.ts; not with RENDER SCALE on FULL). The stored style is never touched, so the Options keep
- * showing the player's choice and say that it is eased.
+ * The automatic quality step. A device that cannot hold the visuals' cost eases them in stages: the enhanced styles drop
+ * their costliest passes first (`easeSteps`, enhanced/config.ts), the DS look has one stage and draws the field at half
+ * the sharpness (`easedPixelRatio`, layout.ts; not with RENDER SCALE on FULL). The stored style is never touched, so the
+ * Options keep showing the player's choice and say that it is eased.
  *
- * A step is a trial: frames that do not get faster mean something else limits them (a browser capped at 30 fps in low
- * power mode, a busy main thread), so the step is taken back, nothing is said or stored, and the session stops
- * watching. A step that helps is stored and announced. A hand-picked style after that is final: the look is the
- * player's, and this device is not watched again.
+ * Stages are a trial: frames that do not get faster go on to the next stage, and when the last does not help either,
+ * something else limits them (a browser capped at 30 fps in low power mode, a busy main thread): the trial's stages are
+ * taken back, nothing is said or stored, and the session stops watching. Stages that help are stored, announced once, and
+ * watched on. A hand-picked style after that is final: the look is the player's, and this device is not watched again.
  */
 import { readStored, store } from './device-store.ts';
 export const AUTO_QUALITY_KEY = 'lantern-nds:auto-quality'; // the stored names keep the pre-rename prefix
 
-/** Stored: `eased`, the step helped and stays; `off`, the player chose the full look after it. Absent: watching. */
-export type StoredQuality = 'eased' | 'off' | null;
+/** Stored: how many stages helped and stay (`eased`: all of them); `off`, the player chose the full look after it. Absent: watching. */
+export type StoredQuality = 'eased' | 'eased-1' | 'eased-2' | 'off' | null;
 
 /** Display frames in one measure (about 2 s at 60 Hz, 4 s at 30). */
 export const WINDOW_FRAMES = 120;
@@ -36,16 +36,16 @@ export class AutoQuality {
   private readonly samples: number[] = [];
   private slow = 0;
   private settle = 0;
-  /** The median before the step, during its trial. */
+  /** The median before the first stage of the trial, while one runs. */
   private before: number | null = null;
   private watching: boolean;
 
   constructor(stored: StoredQuality) {
-    this.watching = stored === null;
+    this.watching = stored !== 'off' && stored !== 'eased';
   }
 
-  /** One drawn display frame's interval, slow over `slowMs`. Returns what to do, if anything. */
-  frame(ms: number, slowMs = SLOW_MS): QualityStep | null {
+  /** One drawn display frame's interval, slow over `slowMs`, with `left` stages to go. Returns what to do, if anything. */
+  frame(ms: number, left: number, slowMs = SLOW_MS): QualityStep | null {
     if (!this.watching) return null;
     if (ms > GAP_MS) {
       this.samples.length = 0;
@@ -60,10 +60,19 @@ export class AutoQuality {
     const median = this.samples.sort((a, b) => a - b)[WINDOW_FRAMES >> 1]!;
     this.samples.length = 0;
     if (this.before !== null) {
-      this.watching = false;
-      return median <= this.before * HELPED ? 'keep' : 'revert';
+      if (median <= this.before * HELPED) {
+        this.before = null;
+        this.slow = 0;
+        return 'keep';
+      }
+      if (left <= 0) {
+        this.watching = false;
+        return 'revert';
+      }
+      this.settle = SETTLE_FRAMES;
+      return 'ease';
     }
-    this.slow = median > slowMs ? this.slow + 1 : 0;
+    this.slow = median > slowMs && left > 0 ? this.slow + 1 : 0;
     if (this.slow < SLOW_WINDOWS) return null;
     this.before = median;
     this.settle = SETTLE_FRAMES;
@@ -83,7 +92,18 @@ export class AutoQuality {
 
 export function readStoredQuality(): StoredQuality {
   const v = readStored(AUTO_QUALITY_KEY);
-  return v === 'eased' || v === 'off' ? v : null;
+  return v === 'eased' || v === 'eased-1' || v === 'eased-2' || v === 'off' ? v : null;
+}
+
+/** The stages of `steps` a stored answer stands for. */
+export function storedStage(v: StoredQuality, steps: number): number {
+  if (v === 'eased') return steps;
+  return v === 'eased-1' || v === 'eased-2' ? Math.min(steps, Number(v.slice(-1))) : 0;
+}
+
+/** What to store for `stage` of `steps`. */
+export function qualityOf(stage: number, steps: number): Exclude<StoredQuality, null> {
+  return stage >= steps ? 'eased' : stage === 1 ? 'eased-1' : 'eased-2';
 }
 
 /** Blocked storage keeps it for this visit. */

@@ -226,3 +226,36 @@ export function faceCameraNodes(root: THREE.Object3D): void {
     });
   });
 }
+
+/** The feet stand this many rows deep in the ground taken for theirs, so that no light shows between them and their shadow. */
+const OVERLAP = 1;
+
+/** What a sprite's frame stands on: the empty rows under its feet, and how far they reach from its middle (pixels). */
+export interface Footing {
+  empty: number;
+  reach: number;
+}
+
+/** The footing of each frame of an atlas of `size` squares (`rgba`: its bytes); a frame without a pixel stands on its edge. */
+export function footings(rgba: ArrayLike<number>, width: number, height: number, size: number): Footing[] {
+  const out: Footing[] = [];
+  for (let top = 0; top + size <= height; top += size)
+    for (let left = 0; left + size <= width; left += size) {
+      const reach = (row: number) => Math.max(0, ...Array.from({ length: size }, (_, x) => (rgba[((top + size - 1 - row) * width + left + x) * 4 + 3]! > 127 ? Math.abs(x + 0.5 - size / 2) : 0)));
+      let empty = 0;
+      while (empty < size && !reach(empty)) empty++;
+      out.push(empty === size ? { empty: 0, reach: 0 } : { empty, reach: Math.max(reach(empty), reach(Math.min(size - 1, empty + 1)), reach(Math.min(size - 1, empty + 2))) });
+    }
+  return out;
+}
+
+/**
+ * The ground (at `anchor`'s height) behind the lowest filled row of a sprite whose frame stands on `anchor`: the sprite
+ * faces the camera, so every row above its anchor covers ground further back, more of it the flatter the camera looks.
+ */
+export function feetOnGround(camera: THREE.Camera, anchor: THREE.Vector3, empty: number): THREE.Vector3 {
+  const seen = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(empty + OVERLAP).add(anchor).project(camera);
+  const from = new THREE.Vector3(seen.x, seen.y, -1).unproject(camera);
+  const to = new THREE.Vector3(seen.x, seen.y, 0.5).unproject(camera);
+  return from.lerp(to, (anchor.y - from.y) / (to.y - from.y));
+}
