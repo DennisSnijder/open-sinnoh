@@ -6,8 +6,8 @@
  * The battle commands are in m2a-ops.ts.
  */
 import { dayOfWeek, type Arg, type Id } from '@opensinnoh/core';
-import { PLATINUM_BADGES, SAVING_TICKS, type Facing, type InputFrame } from '@opensinnoh/contracts';
-import { TEXT_SPEED, TextPrinter, plainMarkup, toPrintOps } from '@opensinnoh/text';
+import { MENU_TEXT_X, PLATINUM_BADGES, SAVING_TICKS, type Facing, type InputFrame } from '@opensinnoh/contracts';
+import { TEXT_SPEED, TextPrinter, columnOf, opText, plainMarkup, toPrintOps } from '@opensinnoh/text';
 import { LIST_HEADER, MENU_RESULT, NO_ALT_TEXT, ScriptMenu, type MenuKind } from './menu.ts';
 import type { Context, Handler, Result, Runner, Thread } from './runner.ts';
 
@@ -83,7 +83,7 @@ export function m1aHandlers(r: Runner): Record<string, Handler> {
   /** A menu entry: the bank message formatted with the template slots, as plain text (a line break a space: HeartGold's two-line entries). */
   const entryText = (t: Thread, bank: number, index: number) =>
     toPrintOps(r.textOf(r.bankText(bank, index)), t.slots)
-      .map((op) => (op.kind === 'char' ? op.c : op.kind === 'newline' ? ' ' : ''))
+      .map((op) => (op.kind === 'newline' ? ' ' : opText(op)))
       .join('');
 
   // ---------------------------------------------------------------- menus
@@ -357,7 +357,11 @@ export function measureText(r: Runner, s: string): number {
     const font = ng && r.registries.fonts.get(ng.messageFont);
     if (!font) throw new Error('menus need the new-game message font');
     const widths = new Map(Array.from(font.chars).map((ch, i) => [ch, font.widths[i]!]));
-    measure = (x) => Array.from(x).reduce((w, ch) => w + (widths.get(ch) ?? font.cellWidth), 0);
+    measure = (x) => Array.from(x).reduce((w, ch) => {
+      // A column counts from the window's edge, the text from the cursor's room (FontManager_CalcStringWidthWithCursorControl).
+      const column = columnOf(ch);
+      return column === undefined ? w + (widths.get(ch) ?? font.cellWidth) : column - MENU_TEXT_X;
+    }, 0);
     measures.set(r, measure);
   }
   return measure(s);

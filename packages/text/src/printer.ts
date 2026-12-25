@@ -24,7 +24,7 @@ export type PrintOp =
   | { kind: 'clear' }
   | { kind: 'scroll' }
   | { kind: 'pause'; frames: number }
-  /** Formatting commands (colour, size, cursor, …): consumed without printing. */
+  /** Formatting commands (colour, size, cursor, …): consumed without printing; a {cursor_x N} leaves its column mark. */
   | { kind: 'format'; token: TextToken };
 
 export const TEXT_SPEED = { instant: 0, fast: 1, quick: 2, normal: 4, slow: 8 } as const;
@@ -54,6 +54,23 @@ export function expandTemplate(tokens: readonly TextToken[], slots: readonly (st
 export function plainMarkup(s: string): string {
   return s.replace(/\{/g, '{{').replace(/\}/g, '}}');
 }
+
+/**
+ * Plain text keeps a {cursor_x N} as one private-use character: the next glyph is drawn N px from the window's left
+ * edge (decomp CHAR_CONTROL_CURSOR_X). `drawText` and the width functions read it; no font has a glyph for it.
+ */
+const COLUMN_MARKS = 0xf0000;
+export const columnMark = (x: number): string => String.fromCodePoint(COLUMN_MARKS + x);
+/** The column a mark holds; undefined for any other character. */
+export function columnOf(c: string): number | undefined {
+  const x = c.codePointAt(0)! - COLUMN_MARKS;
+  return x >= 0 && x <= 0xffff ? x : undefined;
+}
+/** Text without its column marks, a space in each one's place (screen readers). */
+export const withoutColumns = (s: string): string => Array.from(s, (c) => (columnOf(c) === undefined ? c : ' ')).join('');
+
+/** What an op adds to a line of plain text. */
+export const opText = (op: PrintOp): string => (op.kind === 'char' ? op.c : op.kind === 'format' && op.token.kind === 'cursor_x' ? columnMark(op.token.value) : '');
 
 export function toPrintOps(markup: string, slots: readonly (string | undefined)[] = []): PrintOp[] {
   const ops: PrintOp[] = [];
@@ -151,7 +168,7 @@ export class TextPrinter {
       const op = this.ops[i]!;
       if (op.kind === 'clear' || op.kind === 'scroll') break;
       if (op.kind === 'newline') row++;
-      else if (op.kind === 'char') rows[row] = (rows[row] ?? '') + op.c;
+      else rows[row] = (rows[row] ?? '') + opText(op);
     }
     return visibleRows(rows);
   }
@@ -202,8 +219,7 @@ export class TextPrinter {
         }
         switch (op.kind) {
           case 'char':
-            while (this.rows.length <= this.row) this.rows.push('');
-            this.rows[this.row] += op.c;
+            this.add(op);
             this.shown = [...this.rows];
             return 'print';
           case 'newline':
@@ -215,6 +231,7 @@ export class TextPrinter {
               this.callbackParam = op.token.value;
               return 'update';
             }
+            this.add(op);
             return 'repeat';
           case 'pause':
             this.delay = op.frames;
@@ -263,6 +280,11 @@ export class TextPrinter {
       case 'done':
         return 'finish';
     }
+  }
+
+  private add(op: PrintOp): void {
+    while (this.rows.length <= this.row) this.rows.push('');
+    this.rows[this.row] += opText(op);
   }
 
   /** Decomp TextPrinter_WaitWithScrollArrow: a fresh A/B (or touch) press, or the auto-scroll wait. */

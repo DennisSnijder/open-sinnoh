@@ -71,8 +71,8 @@ export function systemFlag(state: GameState, registries: Registries, sourceIndex
 
 /**
  * Decomp TrainerCase_CalculateTrainerCardLevel (the card's stars and colour, 0–5): one each for the game
- * completed, the national dex completed, a Battle Tower streak of 100, any contest master rank and the
- * Underground platinum base flag. The Battle Tower record and the Underground are not tracked (always 0).
+ * completed, the national dex completed, a Battle Tower record of 100 in any mode, any contest master rank and the
+ * Underground platinum base flag, which is not tracked (always 0).
  */
 export function cardStars(state: GameState, registries: Registries): number {
   // A base with its own star flags (HeartGold's sub_020691E8): one per flag set, one for the National Dex. Its fifth
@@ -82,6 +82,7 @@ export function cardStars(state: GameState, registries: Registries): number {
   let stars = 0;
   if (systemFlag(state, registries, FLAG_GAME_COMPLETED)) stars++;
   if (nationalDexCompleted(state, registries)) stars++;
+  if (state.frontier?.towerStreaks.some((s) => s.record >= 100)) stars++;
   if (FLAG_CONTEST_MASTERS.some((f) => systemFlag(state, registries, f))) stars++;
   return stars;
 }

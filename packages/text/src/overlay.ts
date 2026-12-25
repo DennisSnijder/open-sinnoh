@@ -7,8 +7,8 @@
  * arrow and dial are the ROM's too (`OverlayFrames.arrow`, `dial`), and the menus' cursor is the message font's.
  */
 import { menuRects, type DrawScriptOverlay, type LoadedFont, type MenuView, type NineSliceArt, type SignpostKind } from '@opensinnoh/contracts';
-import { LINE_HEIGHT } from './printer.ts';
-import { MESSAGE_BOX } from './layout.ts';
+import { columnOf, LINE_HEIGHT } from './printer.ts';
+import { measureWith, MESSAGE_BOX } from './layout.ts';
 
 export const SCREEN = { width: 256, height: 192 } as const;
 /** Yes/no window interior (decomp: tiles 25,13, 6×4). */
@@ -61,7 +61,7 @@ export const drawScriptOverlay: DrawScriptOverlay = (ctx, view, font, scale, fra
   const frame = (r: Rect) => (frames ? sliced(r, frames.window) : drawn(r));
   const messageFrame = (r: Rect) => (frames ? sliced(r, frames.message) : drawn(r));
   const ink = frames?.ink;
-  const text = (s: string, x: number, y: number) => drawText(ctx, font, s, (ox + x) * scale, (oy + y) * scale, scale);
+  const text = (s: string, x: number, y: number, column = x) => drawText(ctx, font, s, (ox + x) * scale, (oy + y) * scale, scale, (ox + column) * scale);
   /** The cursor of a menu's line whose text is at `y`; packs whose font has none get a drawn one. */
   const cursor = (x: number, y: number) => (font.glyph.has(MENU_CURSOR) ? text(MENU_CURSOR, x, y) : drawArrow(px, x, y + 4, 'right', ink));
 
@@ -169,11 +169,11 @@ function drawArrow(px: Px, x: number, y: number, dir: 'down' | 'right' | 'up', c
 }
 
 /** A scripted menu: frame around all columns, entries 12 px in, the cursor 2 px in, list scroll marks. */
-function drawMenu(menu: MenuView, frame: (r: Rect) => void, px: Px, text: (s: string, x: number, y: number) => void, cursor: (x: number, y: number) => void, ink?: string) {
+function drawMenu(menu: MenuView, frame: (r: Rect) => void, px: Px, text: (s: string, x: number, y: number, column?: number) => void, cursor: (x: number, y: number) => void, ink?: string) {
   frame({ x: menu.x, y: menu.y, width: menu.width * menu.columns, height: menu.rows * 16 });
   menuRects(menu).forEach((r, i) => {
     if (!r) return;
-    text(menu.entries[i]!, r.x + 12, r.y);
+    text(menu.entries[i]!, r.x + 12, r.y, r.x);
     if (i === menu.cursor) cursor(r.x + 2, r.y);
   });
   const right = menu.x + menu.width * menu.columns - 8;
@@ -238,16 +238,22 @@ export function drawNineSlice(ctx: CanvasRenderingContext2D, art: NineSliceArt, 
 
 /** A string's advance width in font pixels (Font_CalcStringWidth; unknown chars count their cell width, as drawText skips them). */
 export function textWidth(font: LoadedFont, s: string): number {
-  let w = 0;
-  for (const c of s) w += font.glyph.get(c)?.width ?? font.cellWidth;
-  return w;
+  return measureWith(font)(s);
 }
 
-/** Draws a string with a bitmap font at canvas pixel (x, y). Unknown chars are skipped by their cell width. */
-export function drawText(ctx: CanvasRenderingContext2D, font: LoadedFont, s: string, x: number, y: number, scale: number): void {
+/**
+ * Draws a string with a bitmap font at canvas pixel (x, y). Unknown chars are skipped by their cell width; a column mark's
+ * next glyph starts that far from `window` (the window's left edge, the string's start when not given).
+ */
+export function drawText(ctx: CanvasRenderingContext2D, font: LoadedFont, s: string, x: number, y: number, scale: number, window = x): void {
   const cols = Math.floor((font.image as { width: number }).width / font.cellWidth);
   let cx = x;
   for (const c of s) {
+    const column = columnOf(c);
+    if (column !== undefined) {
+      cx = window + column * scale;
+      continue;
+    }
     const g = font.glyph.get(c);
     if (!g) {
       cx += font.cellWidth * scale;

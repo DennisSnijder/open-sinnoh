@@ -5,18 +5,18 @@
  * than the box.
  */
 import type { LoadedFont } from '@opensinnoh/contracts';
-import { toPrintOps, VISIBLE_LINES } from './printer.ts';
+import { columnOf, opText, toPrintOps, VISIBLE_LINES } from './printer.ts';
 
 /** Message window interior on the 256×192 main screen (decomp field message window: tiles 2,19, 27×4). */
 export const MESSAGE_BOX = { x: 16, y: 152, width: 216, height: 32 } as const;
 
 export type Measure = (s: string) => number;
 
-/** Width in pixels of a string with a loaded font (unknown chars use the cell width). */
+/** Width in pixels of a string with a loaded font (unknown chars use the cell width; a column mark starts over at its column). */
 export function measureWith(font: Pick<LoadedFont, 'glyph' | 'cellWidth'>): Measure {
   return (s) => {
     let w = 0;
-    for (const c of s) w += font.glyph.get(c)?.width ?? font.cellWidth;
+    for (const c of s) w = columnOf(c) ?? w + (font.glyph.get(c)?.width ?? font.cellWidth);
     return w;
   };
 }
@@ -36,15 +36,14 @@ export function layoutMessage(markup: string, slots: readonly (string | undefine
   let lines = [''];
   const finish = (end: Page['end']) => pages.push({ lines: lines.map((text) => ({ text, width: measure(text) })), end });
   for (const op of toPrintOps(markup, slots)) {
-    if (op.kind === 'char') lines[lines.length - 1] += op.c;
-    else if (op.kind === 'newline') lines.push('');
+    if (op.kind === 'newline') lines.push('');
     else if (op.kind === 'clear') {
       finish('clear');
       lines = [''];
     } else if (op.kind === 'scroll') {
       finish('scroll');
       lines = [lines[lines.length - 1]!, ''];
-    }
+    } else lines[lines.length - 1] += opText(op);
   }
   finish('end');
   return pages;

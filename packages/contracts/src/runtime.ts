@@ -30,16 +30,16 @@ export interface StubLog {
 
 export type Vec3 = [number, number, number];
 
-/** 0.88.0. The screen fades with a shape (decomp FADE_TYPE_*): the side it opens from, or the middle row, a circle, a wedge from the top. */
+/** 0.90.0. The screen fades with a shape (decomp FADE_TYPE_*): the side it opens from, or the middle row, a circle, a wedge from the top. */
 export type FadeShape = 'top' | 'bottom' | 'left' | 'right' | 'middle' | 'circle' | 'wedge';
 
 /** The screen's fade: `alpha` is the share of the way closed (1: nothing of the field shows). */
 export interface FadeView {
   color: 'black' | 'white';
   alpha: number;
-  /** 0.88.0. The colour closes over the view in this shape instead of all over it. */
+  /** 0.90.0. The colour closes over the view in this shape instead of all over it. */
   shape?: FadeShape;
-  /** 0.88.0. The map changes under it: "reduce flashing" draws a white one black, for its softened white would show that. */
+  /** 0.90.0. The map changes under it: "reduce flashing" draws a white one black, for its softened white would show that. */
   mapChange?: true;
 }
 
@@ -70,7 +70,7 @@ export interface ActorView {
    */
   altitude?: { cur: number; prev: number };
   /**
-   * 0.88.0. World units the sprite (and its emote) is drawn from `cur`, now and the previous tick (decomp
+   * 0.90.0. World units the sprite (and its emote) is drawn from `cur`, now and the previous tick (decomp
    * MapObject_SetSpriteJumpOffset: a jump's arc, the warp panel's rise). `cur`, the shadow, the reflection and the camera
    * stay on the ground. Absent = none.
    */
@@ -307,7 +307,7 @@ export interface World extends FieldHost {
    */
   steps(): number;
   fadeState(): FadeView | null;
-  /** 0.88.0. A map has loaded under the closed screen and waits for the last one's music to fade out (`mapLoaded` follows). */
+  /** 0.90.0. A map has loaded under the closed screen and waits for the last one's music to fade out (`mapLoaded` follows). */
   arriving(): boolean;
   /** CanUseFishingRod: surfable facing tile, and no elevated bridge. */
   fishingCheck(): 'fish' | 'generic' | null;
@@ -425,7 +425,7 @@ export interface World extends FieldHost {
 export type CreateWorld = (deps: {
   /** The game's deterministic sound system (0.27.24; required), shared with the VM and menus. */
   audio: AudioHost;
-  /** Map BGM is selected before arrival door/escalator cues (0.27.24). 0.88.0: once the last map's music has faded out, as the picture opens. */
+  /** Map BGM is selected before arrival door/escalator cues (0.27.24). 0.90.0: once the last map's music has faded out, as the picture opens. */
   mapLoaded?: (zone: Id, loads: number) => void;
   registries: Registries;
   state: GameState;

@@ -137,15 +137,13 @@ class Scene {
     this.g.restore();
   }
 
-  /** A Pokémon's front picture (80×80), the first or second of its two, centred at (x, y). */
-  mon(d: DrawContext, m: HallOfFameSprite, x: number, y: number, alpha = 1, picture: 0 | 1 = 0): void {
+  /** A Pokémon's front picture (80×80), the first or second of its two, centred at (x, y), set down by its height; the PC's team is not (`flat`). */
+  mon(d: DrawContext, m: HallOfFameSprite, x: number, y: number, picture: 0 | 1 = 0, flat?: CanvasRenderingContext2D): void {
     const form = d.registries.pokemonSprites.get(m.species)?.forms[m.form] ?? d.registries.pokemonSprites.get(m.species)?.forms[0];
     const face = form && ((m.female && form.frontFemale) || form.front);
     const img = form ? this.image(m.shiny ? form.shinyAtlas : form.atlas) : null;
     if (!img || !face) return;
-    this.g.globalAlpha = alpha;
-    this.g.drawImage(img, picture * 80, face.y, 80, 80, Math.round(x - 40), Math.round(y - 40 + face.yOffset), 80, 80);
-    this.g.globalAlpha = 1;
+    (flat ?? this.g).drawImage(img, picture * 80, face.y, 80, 80, Math.round(x - 40), Math.round(y - 40 + (flat ? 0 : face.yOffset)), 80, 80);
   }
 
   /** Text rows in the game font (light on the dark scenes), replaced only when they change. */
@@ -202,7 +200,7 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
       g.drawImage(img, l, t, r - l, b - t, l, t, r - l, b - t);
     };
     if (v.member?.frame) clip(v.member.frame.x, v.member.frame.y, v.member.frame.x + 96, v.member.frame.y + 128, 'hall_of_fame/background');
-    if (v.member) s.mon(d, v.member.mon, v.member.x, 96, 1, v.member.picture);
+    if (v.member) s.mon(d, v.member.mon, v.member.x, 96, v.member.picture);
     if (v.group) {
       const f = v.group.frame;
       clip(f.left, f.top, f.right + 1, f.top + 144, 'hall_of_fame/group');
@@ -240,6 +238,9 @@ function record(d0: DrawContext, v: HallOfFameRecordView): HTMLElement {
   return s.root;
 }
 
+/** The team's places on the PC's screen, the pictures' centres (decomp ov87_021D18A0 spriteCoordinates). */
+const PC_SPOTS = [{ x: 120, y: 56 }, { x: 40, y: 56 }, { x: 200, y: 56 }, { x: 136, y: 112 }, { x: 216, y: 112 }, { x: 56, y: 112 }];
+
 function pc(d0: DrawContext, v: HallOfFamePcView): HTMLElement {
   const s = scene(d0, 'pc', W, H, S.aria.hallOfFame);
   const d = s.layout(d0);
@@ -251,22 +252,29 @@ function pc(d0: DrawContext, v: HallOfFamePcView): HTMLElement {
       g.fillStyle = '#f0a020';
       g.fillRect(0, 0, W, H);
     }
-    // The team in a row (decomp: the selected picture in front, the others translucent).
-    const n = v.party.length;
-    v.party.forEach((m, i) => s.mon(d, m, (W / n) * (i + 0.5), 72, i === v.selected ? 1 : 0.45));
+    // The selected picture in front; the others blend half with the background, never with each other, the first in front.
+    const others = document.createElement('canvas');
+    others.width = W;
+    others.height = H;
+    const o = others.getContext('2d')!;
+    for (let i = v.party.length - 1; i >= 0; i--) if (i !== v.selected) s.mon(d, v.party[i]!, PC_SPOTS[i]!.x, PC_SPOTS[i]!.y, 0, o);
+    g.globalAlpha = 0.5;
+    g.drawImage(others, 0, 0);
+    g.globalAlpha = 1;
+    s.mon(d, v.party[v.selected]!, PC_SPOTS[v.selected]!.x, PC_SPOTS[v.selected]!.y, 0, g);
     s.dim(v.brightness);
   };
   s.redraw = draw;
   draw();
-  // The title window (tiles 1–30 × 1–2) and the member's window (1–30 × 16–22), standard frames.
+  // The title window (tiles 1–30 × 1–2) and the member's window (1–30 × 19–22), their standard frames a tile around them.
   const key = JSON.stringify([v.title, v.lines]);
   if (s.boxes.dataset.key !== key) {
     s.boxes.dataset.key = key;
-    const title = framed(d, 'hof-pc-title', d.text(v.title, 'ink'));
-    place(title, { x: 8, y: 8, w: 240, h: 24 });
+    const title = framed(d, 'hof-pc-title');
+    place(title, { x: 0, y: 0, w: 256, h: 32 });
     const body = framed(d, 'hof-pc-body');
-    place(body, { x: 8, y: 128, w: 240, h: 56 });
-    const rows = v.lines.map((l) => {
+    place(body, { x: 0, y: 144, w: 256, h: 48 });
+    const rows = [{ text: v.title, x: 8, y: 8 }, ...v.lines].map((l) => {
       const row = el('div', 'hof-line', d.text(l.text, 'ink'));
       row.style.left = `calc(var(--k) * ${l.x})`;
       row.style.top = `calc(var(--k) * ${l.y})`;

@@ -7,7 +7,7 @@ import type { Arg, Id } from '@opensinnoh/core';
 import { heal } from '@opensinnoh/core';
 import { dexOf, tvBattlePoints, type InputFrame } from '@opensinnoh/contracts';
 import { addToGameRecord, giveBattlePoints, incrementTrainerScore, removeBattlePoints, battlePoints } from '@opensinnoh/services';
-import { plainMarkup, TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
+import { opText, plainMarkup, TEXT_SPEED, TextPrinter, toPrintOps } from '@opensinnoh/text';
 import { CONDITIONS } from '../commands.ts';
 import { LIST_HEADER, MENU_RESULT, NO_ALT_TEXT, ScriptMenu, type MenuKind } from '../menu.ts';
 import { M1B_BANKS } from '../m1b-ops.ts';
@@ -80,7 +80,7 @@ export function frontierHandlers(): Record<string, FrontierHandler> {
     };
   const entryText = (f: FrontierRunner, bank: number, index: number) =>
     toPrintOps(f.r.textOf(f.r.bankText(bank, index)), f.slots)
-      .map((op) => (op.kind === 'char' ? op.c : ''))
+      .map(opText)
       .join('');
   const showMenu =
     (kind: MenuKind): FrontierHandler =>

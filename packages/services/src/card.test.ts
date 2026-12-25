@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { decodeSignature, encodeSignature, SIGNATURE_HEIGHT, SIGNATURE_WIDTH, TRAINER_SCORE_MAX, type GameState } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
-import { addToGameRecord, cardStars, countBattle, incrementTrainerScore, localDexCompleted, nationalCaughtCount, nationalDexCompleted, nationalDexGoal, penLine, recordBattle, scoreBattle, scoreCatch, SignaturePad } from './index.ts';
+import { addToGameRecord, cardStars, countBattle, incrementTrainerScore, localDexCompleted, nationalCaughtCount, nationalDexCompleted, nationalDexGoal, newFrontierState, penLine, recordBattle, scoreBattle, scoreCatch, SignaturePad } from './index.ts';
 
 const root = join(import.meta.dirname, '../../../packs/fixture');
 const pack = readPackFolder((p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined), 'packs/fixture');
@@ -99,7 +99,7 @@ describe('Pokédex completion and the card stars', () => {
     expect(nationalDexCompleted(s, registries)).toBe(true);
   });
 
-  it('counts the game completed, the national dex and any contest master rank (TrainerCase_CalculateTrainerCardLevel)', () => {
+  it('counts the game completed, the national dex, a Battle Tower record of 100 and any contest master rank (TrainerCase_CalculateTrainerCardLevel)', () => {
     const s = fresh();
     expect(cardStars(s, registries)).toBe(0);
     s.flags[id('FLAG_GAME_COMPLETED')] = true;
@@ -109,6 +109,11 @@ describe('Pokédex completion and the card stars', () => {
     s.flags[id('FLAG_CONTEST_MASTER_SMART')] = true;
     s.flags[id('FLAG_CONTEST_MASTER_COOL')] = true;
     expect(cardStars(s, registries)).toBe(3);
+    s.frontier = newFrontierState();
+    s.frontier.towerStreaks[1] = { record: 99, latest: 99 };
+    expect(cardStars(s, registries)).toBe(3);
+    s.frontier.towerStreaks[1] = { record: 100, latest: 0 };
+    expect(cardStars(s, registries)).toBe(4);
   });
 });
 

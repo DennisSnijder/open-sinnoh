@@ -509,9 +509,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   closes on the way into a cave; a door's far side opens from the middle row, any other way out of a building from the
   side the player faces. The camera's zoom waits for a shape and runs beside the white. A player who arrives facing south
   walks a tile out, so nobody is left standing on a mouth or a mat (HeartGold's ladders keep the plain arrival).
-- **The fades' shapes** (`wipe.ts`) open the DS's share of the view in whole DS px from its middle, so they cover any
-  window; the circle starts as far past the corners as the DS's. They are drawn black over the finished picture: the
-  enhanced styles and the angled camera need nothing of their own. "Reduce motion" fades the whole view in the same time.
+- **The screen's fades are drawn once, last on the overlay** (`app/src/screen-fade.ts`), as the DS dims its whole screen:
+  message boxes, menus and the map's name go with the field, and the enhanced styles and the angled camera need nothing
+  of their own. What OpenSinnoh adds (touch controls, the Options button, notices) lies above it and stays lit. A fade's
+  shape opens the DS's share of the view in whole DS px from its middle, so it covers any window; the circle starts as
+  far past the corners as the DS's. "Reduce motion" fades the whole view in the same time.
   "Reduce flashing" turns the white of a map change black: at 25 % the new map would show as it pops in.
 - **A map change waits for the music** as the DS does: the old song fades out over 40 ticks from the first step, the map
   loads under the closed screen (`World.arriving`), and the new song and the map's name come as it opens. The same song
@@ -551,7 +553,8 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Following Pokémon** (an addition, on by default): the lead party Pokémon follows on Platinum's 24
   species with walking sets, or every species with the HGSS add-on; no generated art. It is drawn only:
   it never blocks, is never seen and starts no script, so every replay plays the same with or without
-  it. It hides with the player when a scene hides them (the Canalave boat, a contest's stage). Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
+  it. It hides with the player when a scene hides them (the Canalave boat, a contest's stage), and while a lift or a gym's platform carries them: there is
+  no trail to follow. Follow rules per map type are written by the importer so mods can patch a zone. A stopped follower
   holds its stand frame by default (Options: Still or Walk in place). Large followers use HGSS's facing
   offset.
 - **Nurse turn-away** after healing is a labelled departure: mashing A at fast-forward would otherwise
@@ -686,8 +689,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Phones take a cheaper post chain** (`lowPower`, a coarse pointer): the bloom at a quarter of the pixels, half the
   AO samples, and depth of field as one 8-tap disc pass instead of two 13-tap passes. A fixed tier, not an
   auto-scale: the same device draws the same frame.
-- The 2D layers (weather, darkness, tints, fades) draw on the screen over the post chain's output, never into its
+- The 2D layers (weather, darkness, tints) draw on the screen over the post chain's output, never into its
   buffers.
+- **A clear rear plane** (the Distortion World, Spear Pillar's and the League's weathers) keeps the field's pixels as the
+  DS blends them: a see-through part over nothing keeps its own colour and alpha over the backdrop, instead of the black
+  the buffer was cleared to.
 - **Reduce flashing** caps white overlays at 25 % and eases them; black fades are untouched. It follows
   `prefers-reduced-motion` until chosen.
 
