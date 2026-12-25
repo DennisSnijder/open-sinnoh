@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLOCK, readPackFolder, type Bag, type Button, type Id } from '@opensinnoh/core';
-import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type BagView, type PartyView, type SummaryView } from '@opensinnoh/contracts';
+import { DEFAULT_DEVICE_OPTIONS, setupPokemon, type AppHost, type AppModel, type AppView, type AudioHost, type BagView, type InputFrame, type PartyView, type PokedexEntryView, type SummaryView } from '@opensinnoh/contracts';
 import { loadGamePacks, newGameState } from '@opensinnoh/game';
 import { createApp } from '../../../tests/fixtures/settled.ts';
 
@@ -251,13 +251,45 @@ describe('battle party (party-select)', () => {
 });
 
 describe('the Pokédex entry after a catch (pokedex-entry)', () => {
-  it('shows the caught species\' info page as caught, whatever the state says; A closes it', () => {
-    const app = createApp({ app: 'pokedex-entry', species: id('SPECIES_SKYLET'), form: 0 }, { registries, state, log: { stub: () => {} }, host });
-    const v = app.view();
-    expect(v).toMatchObject({ app: 'pokedex', screen: 'entry', species: id('SPECIES_SKYLET'), caught: true, page: 'info', name: 'Skylet' });
+  const none: InputFrame = { held: [], pressed: [], touch: null };
+  const entry = (v: AppView) => v as PokedexEntryView & { registered: NonNullable<PokedexEntryView['registered']> };
+
+  it('shows the caught species\' info page as caught, whatever the state says, under its own line', () => {
+    const app = createApp({ app: 'pokedex-entry', species: id('SPECIES_SKYLET'), form: 0, shiny: true, gender: 'male' }, { registries, state, log: { stub: () => {} }, host });
+    const v = entry(app.view());
+    expect(v).toMatchObject({ app: 'pokedex', screen: 'entry', species: id('SPECIES_SKYLET'), caught: true, page: 'info', name: 'Skylet', registered: { label: 'A new page in the log.', shiny: true, black: 1, slide: 0 } });
     expect(state.pokedex.caught).not.toContain(id('SPECIES_SKYLET'));
-    expect((v as { pages: { id: string; enabled: boolean }[] }).pages.filter((p) => p.enabled).map((p) => p.id)).toEqual(['info']);
-    expect(press(app, 'down', 'r')).toBeNull();
-    expect(press(app, 'a')).toEqual({ app: 'pokedex-entry' });
+    expect(v.pages.filter((p) => p.enabled).map((p) => p.id)).toEqual(['info']);
+  });
+
+  it('comes out of black, cries, takes A only when the cry has ended, then goes black as the picture slides, and closes', () => {
+    let crying = 0;
+    const heard: unknown[] = [];
+    const sound = { playCry: (...a: unknown[]) => void (heard.push(a), (crying = 30)), cryPlaying: () => crying > 0, playSe: (s: Id) => void heard.push(s) } as unknown as AudioHost;
+    const app = createApp({ app: 'pokedex-entry', species: id('SPECIES_SKYLET'), form: 0, shiny: false, gender: 'male' }, { registries, state, log: { stub: () => {} }, host: { ...host, sound } });
+    for (let t = 0; t < 10; t++) app.step(none);
+    expect(entry(app.view()).registered.black).toBe(0);
+    expect(heard).toEqual([]);
+    app.step(none);
+    expect(heard).toEqual([[id('SPECIES_SKYLET'), 0, 'pokedex']]);
+    expect(press(app, 'a')).toBeNull();
+    expect(entry(app.view()).registered.black).toBe(0);
+    crying = 0;
+    app.step(none);
+    expect(press(app, 'down', 'r', 'left')).toBeNull();
+    expect(entry(app.view()).registered).toMatchObject({ black: 0, slide: 0 });
+    // The tap's own sound; A is silent.
+    expect(tap(app, 'next')).toBeNull();
+    expect(heard.slice(1)).toEqual([id('SEQ_SE_BLIP')]);
+    const seen: { black: number; slide: number }[] = [];
+    let ticks = 0;
+    for (let result = null; !result; ticks++) {
+      result = app.step(none);
+      if (!result) seen.push(entry(app.view()).registered);
+      else expect(result).toEqual({ app: 'pokedex-entry' });
+    }
+    expect(ticks).toBe(21);
+    expect(seen[15]).toMatchObject({ black: 1, slide: 0.8 });
+    expect(seen.at(-1)).toMatchObject({ black: 1, slide: 1 });
   });
 });

@@ -475,6 +475,13 @@ export interface BattleView {
   safari?: { balls: number; healthbox: { visible: boolean; dx: number } };
   /** Black over everything, 0–1 (the end-of-battle fade). */
   fade: number;
+  /**
+   * 0.81.0. After a catch (decomp SEQ_CATCH_MON_* from the fade for the Pokédex or the nickname question): `black`, 0–1, over
+   * the scene, and the caught Pokémon alone on it, its front picture's centre at DS (128, 72), with no platforms; the
+   * battlers, healthboxes and trainers are gone from the view by then. `mon` is null until the first fade is over;
+   * `lit`: the black is behind the Pokémon, which slid here from its Pokédex entry. Absent before the first fade.
+   */
+  caught?: { mon: BattlerLook | null; black: number; lit: boolean };
   /** The battle animation playing (0.19.0: a move's or a common animation), or null. */
   anim: AnimView | null;
   /**
@@ -734,6 +741,13 @@ export interface BattleDeps {
      * `pan` (0.70.0; decomp Sound_PlayPannedEffect): -117 on the player's side, 117 on the enemy's.
      */
     engineSe?(seq: number, pan?: number): void;
+    /**
+     * 0.81.0. The jingles of the battle's texts (their `{wait n}` cues, decomp BattleMessage_Callback), by Platinum's
+     * sequence numbers: the fanfare pauses the music (Sound_PlayFanfare), and the text waits while `waitFanfare` says
+     * so (Sound_IsBGMPausedByFanfare; the music goes on after). Absent: the texts never wait.
+     */
+    fanfare?(seq: number): void;
+    waitFanfare?(): boolean;
     /** 0.70.0. Stops one of them (the Exp. bar's, which plays while it fills). */
     stopEngineSe?(seq: number): void;
     stopSe?(seq: number): void;

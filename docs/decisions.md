@@ -707,6 +707,12 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   test fails. Where the sim tells it otherwise than the DS, the DS's telling wins: a berry's line names the berry
   (the sim logs the item, then a plain boost or cure), a hit survived by a Focus Sash is told after the hit, a draining
   move at full HP still says so, and Brick Break and Defog tell their screens once.
+- **After a catch the scene is shared by the battle and the Pokédex** (SEQ_CATCH_MON_*): the battle goes black
+  and hands the screen to a new species' Pokédex entry, whose picture slides, in page coordinates, to where the scene
+  then shows the caught Pokémon alone (`BattleView.caught`). Its black is a field of its own: `fade` is the battle's
+  exit, which dissolves the desktop's window. In portrait the Pokémon stands in the middle of the stage, not at the DS's row.
+- **The battle texts' `{WAIT n}` codes play the fanfares** (BattleMessage_Callback) and hold the text on the game's own
+  count of the fanfare's length, as the menus do, so a replay waits the same without a speaker.
 - **Presentation from the ROM:** the command card is the touch-screen buttons, the target screen and the
   move-learn flow are the decomp's, healthbox digits are the ROM's, and the scene preloads its art (the
   game holds on the cut-in's black screen until it is in; a 5 s watchdog fails loudly).

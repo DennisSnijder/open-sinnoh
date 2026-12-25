@@ -59,6 +59,8 @@ const BALL_SHADE = 10 / 16;
 /** The stars' 19-frame particles, and a few frames more. */
 const BALL_STARS = 22;
 const BALL_FADE_OUT = 16;
+/** Ticks of the fades to the caught Pokémon's scene and back (PaletteData_StartFade, 0 to 16). */
+const SCENE_FADE = 16;
 /** The open animation's frame 1 (the squashed ball at a bounce's touch): its tick. */
 const BALL_SQUASH_TICK = 10;
 
@@ -83,6 +85,8 @@ export interface CatchingHost extends BattleHost {
   foes(): Side[];
   /** Out of the ball: grows, cries and moves. */
   comeOut(sides: Side[], each: () => void, ball: Id): Tick;
+  /** The battlers, healthboxes, trainers and the message leave the scene. */
+  clearScene(): void;
   /** Sim → party: HP, status, PP, the held item. */
   pull(mon: Pokemon, sim: SimMon): void;
   /** Shows the prompt with its message and waits for the answer. */
@@ -99,6 +103,8 @@ export class Catching {
   naming: { mon: Pokemon; name: string | null | undefined } | null = null;
   /** The Pokédex entry after a new catch is open (`app()`), until `appDone`. */
   dexEntryOpen = false;
+  /** The scene of the caught Pokémon alone (the view's `caught`). */
+  scene: BattleView['caught'] | null = null;
   /** The Pokémon caught, and its box when the party was full (the result's). */
   caught: BattleResult['caught'] = null;
 
@@ -262,9 +268,27 @@ export class Catching {
     return catchShakes({ catchRate: rate, ball: bare(rec.id), ballMod, maxHp: team.sims[0]!.maxhp, hp: team.sims[0]!.hp, status: STATUS_FROM_SIM[team.sims[0]!.status] ?? 'none', rand16: () => this.host.rng.next16() });
   }
 
+  /** The scene fades to black, the Pokémon with it. */
+  private *toBlack(): Tick {
+    const mon = this.scene?.mon ?? null;
+    for (let t = 1; t <= SCENE_FADE; t++) {
+      this.scene = { mon, black: t / SCENE_FADE, lit: false };
+      yield;
+    }
+  }
+
+  /** The scene comes out of black, but for a Pokémon already lit. */
+  private *fromBlack(): Tick {
+    const scene = this.scene!;
+    for (let t = 1; t <= SCENE_FADE; t++) {
+      scene.black = 1 - t / SCENE_FADE;
+      yield;
+    }
+  }
+
   /**
-   * Caught (decomp SEQ_CATCH_MON_*): "Gotcha!", the Pokédex line and entry for a new species, the nickname,
-   * then the party or the PC.
+   * Caught (decomp SEQ_CATCH_MON_*): "Gotcha!", the Pokédex line and entry for a new species, then, with only the caught
+   * Pokémon left on the scene, the nickname and the party or the PC.
    */
   *caughtMon(rec: Item): Tick {
     const foe = this.side!;
@@ -279,19 +303,26 @@ export class Catching {
     mon.ball = rec.id;
     // HeartGold's Friend Ball (FRIENDSHIP_TIER_HI_MIN).
     if (bare(rec.id) === 'ITEM_FRIEND_BALL') mon.friendship = FRIEND_BALL_FRIENDSHIP;
-    if (!this.host.deps.caught.includes(mon.species)) {
-      yield* this.say(this.text.get('PokemonsDataWasAddedToThePokedex', [foe.view.name]));
-      // Decomp SEQ_CATCH_MON_SET_POKEDEX_DATA: the entry screen (the game hosts it: `app()`), until it closes.
-      if (this.host.deps.registries.species.get(mon.species)!.dex) {
-        this.dexEntryOpen = true;
-        this.host.prompt = { kind: 'pokedex' };
-        while (this.dexEntryOpen) yield;
-        this.host.prompt = null;
-      } else this.host.deps.log.stub(`battle:pokedex-entry:${mon.species}`, 'the species has no Pokédex record: no entry to show');
-    }
-    // Decomp SEQ_CATCH_MON nickname: "Give a nickname to the caught X?"; YES opens the naming screen (the game hosts it).
+    const fresh = !this.host.deps.caught.includes(mon.species);
+    if (fresh) yield* this.say(this.text.get('PokemonsDataWasAddedToThePokedex', [foe.view.name]));
+    yield* this.toBlack();
+    this.host.clearScene();
+    this.ball = null;
+    const { shiny, gender } = foe.view;
+    this.scene = { mon: { species: mon.species, form: mon.form, shiny, gender }, black: 1, lit: false };
+    // Decomp SEQ_CATCH_MON_SET_POKEDEX_DATA: the entry screen (the game hosts it: `app()`), until it closes.
+    if (fresh && this.host.deps.registries.species.get(mon.species)!.dex) {
+      this.dexEntryOpen = true;
+      this.host.prompt = { kind: 'pokedex' };
+      while (this.dexEntryOpen) yield;
+      this.host.prompt = null;
+      this.scene.lit = true;
+    } else if (fresh) this.host.deps.log.stub(`battle:pokedex-entry:${mon.species}`, 'the species has no Pokédex record: no entry to show');
+    yield* this.fromBlack();
+    // "Give a nickname to the caught X?"; YES opens the naming screen (the game hosts it).
     const nick = yield* this.host.ask({ kind: 'nickname', cursor: 0 }, this.text.get('GiveANicknameToTheCaughtPokemonYesNo', [foe.view.name]));
     if (nick.kind === 'nickname' && nick.give) {
+      yield* this.toBlack();
       this.naming = { mon, name: undefined };
       this.host.prompt = { kind: 'naming' };
       while (this.naming.name === undefined) yield;
@@ -299,7 +330,6 @@ export class Catching {
       this.naming = null;
       this.host.prompt = null;
     }
-    this.ball = null;
     if (this.host.party.length < PARTY_SIZE) {
       this.host.party.push(mon);
       this.caught = { mon, box: null };
@@ -307,6 +337,11 @@ export class Catching {
       const { current, free, metBebe } = this.host.deps.pc;
       if (!free) throw new Error('battle: a ball was thrown with the party and the PC full');
       const pc = metBebe ? 'Bebes' : 'Someones';
+      // After the naming screen, which on the DS says this itself.
+      if (this.scene.black) {
+        this.host.clearScene();
+        yield* this.fromBlack();
+      }
       if (free.box === current.box) yield* this.say(this.text.get(`PokemonWasTransferredToBoxIn${pc}PC`, [foe.view.name, free.name]));
       else yield* this.say(this.text.get(`BoxIn${pc}PCIsFullPokemonWasTransferredToOtherBoxInstead`, [foe.view.name, current.name, free.name]));
       this.caught = { mon, box: free.box };

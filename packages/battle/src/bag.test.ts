@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createPokemon, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
+import { createPokemon, isShiny, monGender, readPackFolder, type Id, type Pokemon } from '@opensinnoh/core';
 import { dexOf, type AppRequest, type Battle, type BattleDeps, type BattleSetup, type BattleView, type WildSpec } from '@opensinnoh/contracts';
 import { CountingStubLog, loadGamePacks } from '@opensinnoh/game';
 import { apricornCatchRate, ballModifier, CAUGHT, catchShakes, type ApricornBallContext, type BallContext } from './catch.ts';
@@ -194,7 +194,7 @@ describe('catching (fixture pack)', () => {
     const { messages, throws, result, entries } = throwUntilDone(b);
     expect(result).toMatchObject({ outcome: 'caught', ballsThrown: throws, caught: { box: null } });
     // After "data was added": the Pokédex entry of the new species (decomp SEQ_CATCH_MON_SET_POKEDEX_DATA).
-    expect(entries).toEqual([{ app: 'pokedex-entry', species: f('SPECIES_SKYLET'), form: 0 }]);
+    expect(entries).toEqual([{ app: 'pokedex-entry', species: f('SPECIES_SKYLET'), form: 0, shiny: isShiny(result!.caught!.mon.otId, result!.caught!.mon.pid), gender: monGender(dex, result!.caught!.mon) }]);
     expect(messages).toContain('Ash tossed\na Capture Orb!');
     expect(messages).toContain('Got it!\nSkylet is yours!');
     expect(messages).toContain('Skylet was noted\nin the log.');
@@ -250,6 +250,86 @@ describe('catching (fixture pack)', () => {
       expect(messages[2]).toMatch(/^The wild Skylet tries\n/);
     }
     expect(seen).toBe(true);
+  });
+
+  /** Throws orbs until the nickname question or the entry waits; the view each tick after "Gotcha!". */
+  function toCaught(b: Battle, kind: 'nickname' | 'pokedex'): BattleView[] {
+    const views: BattleView[] = [];
+    for (let i = 0; i < 20000 && b.view().prompt?.kind !== kind; i++) {
+      if (b.view().prompt?.kind === 'command') b.choose({ kind: 'item', item: f('ITEM_CAPTURE_ORB') });
+      b.step(idle(b));
+      if (b.view().caught) views.push(b.view());
+    }
+    return views;
+  }
+  const alone = (v: BattleView) => !v.battlers.some((x) => x.visible || x.healthbox.visible) && v.trainer === null && v.ball === null;
+
+  it('a new species: the scene goes black over 16 ticks, then holds only the caught Pokémon, which stays lit from its entry to the question', () => {
+    const b = battle([mon('SPECIES_MOSSLET', 30)], { species: 'SPECIES_SKYLET', level: 3 }, 1);
+    const out = toCaught(b, 'pokedex');
+    expect(out.slice(0, 16).map((v) => v.caught!.black * 16)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    expect(out[0]!.caught!.mon).toBeNull();
+    expect(b.view().caught).toMatchObject({ mon: { species: f('SPECIES_SKYLET'), form: 0 }, black: 1 });
+    expect(alone(b.view())).toBe(true);
+    b.appDone({ app: 'pokedex-entry' });
+    const back = toCaught(b, 'nickname');
+    expect(back.every((v) => v.caught!.lit && alone(v))).toBe(true);
+    expect(back[0]!.caught!.black).toBeLessThan(1);
+    expect(back[0]!.message).toBeNull();
+    expect(b.view().caught!.black).toBe(0);
+  });
+
+  it('a species already owned: the same scene without the entry, the Pokémon coming out of black with it', () => {
+    const b = battle([mon('SPECIES_MOSSLET', 30)], { species: 'SPECIES_SKYLET', level: 3 }, 1, { caught: [f('SPECIES_SKYLET')] });
+    const views = toCaught(b, 'nickname');
+    expect(views.map((v) => v.prompt?.kind ?? null)).not.toContain('pokedex');
+    expect(views.some((v) => v.caught!.lit)).toBe(false);
+    expect(views.filter((v) => v.caught!.black > 0 && v.caught!.mon).length).toBe(15);
+    expect(b.view().caught).toMatchObject({ mon: { species: f('SPECIES_SKYLET') }, black: 0 });
+    expect(alone(b.view())).toBe(true);
+  });
+
+  it('YES goes to the naming screen through black; with the party full the box\'s message is over the Pokémon again', () => {
+    const party = Array.from({ length: 6 }, () => mon('SPECIES_MOSSLET', 30));
+    const b = battle(party, { species: 'SPECIES_SKYLET', level: 3 }, 1, { caught: [f('SPECIES_SKYLET')] });
+    toCaught(b, 'nickname');
+    b.choose({ kind: 'nickname', give: true });
+    until(b);
+    expect(b.view()).toMatchObject({ prompt: { kind: 'naming' }, caught: { black: 1 } });
+    b.appDone({ app: 'naming', name: null });
+    let line: BattleView | null = null;
+    for (let i = 0; i < 2000 && !b.done(); i++) {
+      b.step(idle(b));
+      if (b.view().message?.done) line ??= b.view();
+    }
+    expect(line).toMatchObject({ message: { text: 'Skylet went to\nCRATE 1 in the archive.' }, caught: { mon: { species: f('SPECIES_SKYLET') }, black: 0 } });
+  });
+
+  it('"Gotcha!" plays its fanfare as it starts, after the victory music, and waits for it to end (BattleMessage_Callback)', () => {
+    const heard: string[] = [];
+    let left = 0;
+    const sound = {
+      victory: () => void heard.push('victory'),
+      fanfare: (n: number) => {
+        heard.push(`fanfare ${n}`);
+        left = 200;
+      },
+      waitFanfare: () => left > 0,
+    };
+    const gotcha = (deps: Partial<BattleDeps>) => {
+      const b = battle([mon('SPECIES_MOSSLET', 30)], { species: 'SPECIES_SKYLET', level: 3 }, 1, { caught: [f('SPECIES_SKYLET')], ...deps });
+      let ticks = 0;
+      for (let i = 0; i < 20000 && !b.view().caught; i++) {
+        if (b.view().prompt?.kind === 'command') b.choose({ kind: 'item', item: f('ITEM_CAPTURE_ORB') });
+        b.step(idle(b));
+        left--;
+        if (b.view().message?.text.startsWith('Got it!')) ticks++;
+      }
+      return ticks;
+    };
+    const silent = gotcha({});
+    expect(gotcha({ sound })).toBeGreaterThan(Math.max(200, silent));
+    expect(heard).toEqual(['victory', 'fanfare 1156']);
   });
 
   it('a full party sends the catch to the PC box with room (message by the current box), a known species skips the Pokédex line', () => {

@@ -44,7 +44,7 @@ export interface BattleUi {
   holding(): boolean;
   /** What the hold waits for (the art not in yet), for the hold watchdog's error. */
   holdReason(): string;
-  /** Where the scene is (for tests). */
+  /** Where the scene is (for tests, and for the Pokédex entry of a catch, whose picture goes to `caught`). */
   scene(): BattleSceneInfo;
 }
 
@@ -60,6 +60,8 @@ export interface BattleSceneInfo {
   healthboxes: { battler: number; rect: BattleSceneInfo['rect']; hpDisplay: 'bar' | 'numbers' | 'both' }[];
   /** Where what the DS has at (x, y) is drawn, in CSS px of the page (portrait moves the two sides apart: stage.ts). */
   drawnAt(x: number, y: number): { x: number; y: number };
+  /** Where the caught Pokémon stands alone (`BattleView.caught`): its picture. */
+  caught: Rect;
 }
 
 /**
@@ -227,6 +229,7 @@ export function mountBattle(deps: {
           const p = scene.drawnAt(x, y);
           return { x: m.x + p.x, y: m.y + p.y };
         },
+        caught: { ...scene.caughtRect, x: m.x + scene.caughtRect.x, y: m.y + scene.caughtRect.y },
       };
     },
   };

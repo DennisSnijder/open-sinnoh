@@ -140,7 +140,13 @@ describe('wild battle (fixture pack)', () => {
     const table = dex.expTable(dex.species(f('SPECIES_MOSSLET')).growthRate);
     const lead = mon('SPECIES_MOSSLET', 12, { moves: ['MOVE_BOP', 'MOVE_STARE', 'MOVE_LEAF_TAP', 'MOVE_DIG_PAW'] });
     lead.exp = table[13]! - 1;
-    const b = battle([lead], { species: 'SPECIES_SKYLET', level: 3 }, 2);
+    // What it plays, and what its text shows then: the cues in the texts (BattleMessage_Callback).
+    const heard: string[] = [];
+    let left = 0;
+    const note = (what: string) => heard.push(`${what}: ${b.view().message?.text ?? ''}`);
+    const sound: NonNullable<BattleDeps['sound']> = { victory: () => void heard.push('victory'), fanfare: (n) => void (note(`fanfare ${n}`), (left = 150)), waitFanfare: () => left-- > 0 };
+    const engineSe = (n: number) => void (n === 1510 && note('Poof!'));
+    const b: Battle = battle([lead], { species: 'SPECIES_SKYLET', level: 3 }, 2, undefined, { sound: { ...sound, engineSe } });
     let prompt: BattleView['prompt'] = null;
     for (let turn = 0; turn < 50; turn++) {
       const { view } = until(b);
@@ -183,6 +189,9 @@ describe('wild battle (fixture pack)', () => {
     press('a');
     const { messages } = until(b);
     expect(messages).toEqual(['One, two... gone!', 'Mosslet let go of\nStare.', 'Then...', 'Mosslet now knows\nBark Shield!']);
+    expect(heard).toEqual(['victory', 'fanfare 1155: Mosslet reached\nlevel 13!', 'Poof!: One, two... ', 'fanfare 1155: Mosslet now knows\nBark Shield!']);
+    // The text held for both fanfares.
+    expect(left).toBeLessThanOrEqual(0);
     const after = b.done()!.party[0]!;
     expect(after.level).toBe(13);
     expect(after.moves).toEqual(['MOVE_BOP', 'MOVE_BARK_SHIELD', 'MOVE_LEAF_TAP', 'MOVE_DIG_PAW'].map(f));

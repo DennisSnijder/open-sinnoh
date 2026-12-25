@@ -72,7 +72,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'storage':
       return new AppStack(storageScreen(ctx, request.mode), { app: 'storage' });
     case 'pokedex-entry':
-      return new AppStack(caughtEntryScreen(ctx, request.species, request.form), { app: 'pokedex-entry' });
+      return new AppStack(caughtEntryScreen(ctx, request), { app: 'pokedex-entry' });
     case 'signature':
       return new AppStack(trainerCardScreen(ctx, 'signature'), { app: 'signature' });
     case 'naming':

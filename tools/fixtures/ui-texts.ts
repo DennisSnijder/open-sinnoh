@@ -204,6 +204,7 @@ export const UI_TEXTS: Record<string, string> = {
       oneform: 'Single look',
       blank: '',
       areaunknown: 'Range not known',
+      registered: 'A new page in the log.',
       morning: 'Dawn',
       day: 'Noon',
       night: 'Dusk',
