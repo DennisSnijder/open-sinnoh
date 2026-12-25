@@ -3,7 +3,7 @@ import { objectiveTables, objectiveTexts } from './objectives.ts';
 import { importSpearPillar } from './spear-pillar.ts';
 import { animationFrames } from './gyms/index.ts';
 import { readSunyshoreTables, SUNYSHORE_REGION } from './gyms/sunyshore.ts';
-import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
+import type { Area, BgEvent, Model, Light, Camera, MapPopup, Chunk, CoordEvent, EncounterSlot, EncounterTable, Facing, Flag, Item, Matrix, NewGame, ObjectEvent, Prop, Sprite, SpriteGround, Text, TextBank, TileBehavior, Var, WarpEvent, Weather, WeatherSprites, Zone } from '@opensinnoh/contracts';
 import { EASY_CHAT_BANKS, GAME_RECORDS } from '@opensinnoh/contracts';
 import { asId, type Id, type PackData, type RegistryRecord } from '@opensinnoh/core';
 import { importFont } from '@opensinnoh/text';
@@ -11,7 +11,7 @@ import { decodeScripts, MOVEMENT_ACTIONS, SCRIPT_FILES } from '@opensinnoh/vm';
 import { importAssets } from './assets/index.ts';
 import { GYM_REGION, importGymEffects, LIGHT_REGION, readGymTables, readHearthomeLight } from './gyms/index.ts';
 import { importBattleAnims } from './battle/anim.ts';
-import { readBillboardModels, readModelObjects, readObjectGfxAnims } from './assets/object-gfx.ts';
+import { isRenderDetails, readBillboardModels, readModelObjects, readObjectGfxAnims, readRenderDetails } from './assets/object-gfx.ts';
 import { importChooseStarter } from './choose-starter.ts';
 import { ARCHIVES, importDistortionWorld, type DistortionAudit, type Overlay9Layout } from './distortion/index.ts';
 import { distortionRecords } from './distortion/records.ts';
@@ -141,6 +141,8 @@ const TABLES = {
   yearlyWeather: { where: 'arm9', offset: 0xe98f4, count: 366, size: 5, sha1: '1c357310e95edb58aac3639021c4ef43cf8a37f3' },
   cameras: { where: 5, offset: 0x27d64, count: 17, size: 24, sha1: 'e036030921ad887264cd6d53d869324663a5d9aa' },
   objectGfx: { where: 5, offset: 0x2bc34, count: 441, size: 8, sha1: 'edc8cbdf61693db05f14aac6f5d4ea7a2053fb40' },
+  /** gObjectEventGfxRenderDetailsTable: shadow, tracks and reflection per gfx (assets/object-gfx.ts). */
+  renderDetails: { where: 5, offset: 0x2b414, count: 260, size: 8, sha1: '9cb3110e87b3b567beff3e1ba3b298c889002987' },
   /** gObjectEventGfxModelAnimsTable: billboard model, frame sequence, animation table per gfx. */
   objectGfxAnims: { where: 5, offset: 0x2c9fc, count: 441, size: 16, sha1: '9b541c91bd7b760c5818bc9a75b9da7b871e5d15' },
   /** gObjectEventGfxModelsTable: billboard model → mmodel member (the quad or shaped model a gfx is drawn on). */
@@ -1251,6 +1253,8 @@ export async function importPlatinum(
     playerHealSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_POKECENTER_HEAL') },
     playerSaveSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SAVE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SAVE') },
     playerVsSeekerSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_VS_SEEKER'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_VS_SEEKER') },
+    playerFishingSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_FISHING'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_FISHING') },
+    playerPoketchSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_POKETCH'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_POKETCH') },
     playerCycleSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_BIKE'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_BIKE') },
     playerSurfSprite: { male: playerGfx('OBJ_EVENT_GFX_PLAYER_M_SURF'), female: playerGfx('OBJ_EVENT_GFX_PLAYER_F_SURF') },
     messageFont: asId('platinum:FONT_MESSAGE'),
@@ -1911,13 +1915,17 @@ export async function importPlatinum(
   // (signposts, mailboxes, and mmodel sets the asset import does not convert yet) with no model.
   const billboards = new Map(converted.records.sprites.map((b) => [b.sourceIndex!, b]));
   for (const [gfx, name] of names.gfxNames) if (!name.startsWith('OBJ_EVENT_GFX_VAR_')) spriteGfx.add(gfx);
+  const details = build.unmeasured.has('platinum.renderDetails') ? await findTable(fs.overlay(T.renderDetails.where), T.renderDetails, isRenderDetails) : await table('renderDetails');
+  if (!details) unknown('unmeasured-table', `renderDetails: its place in ${supported.name} is not known and its content was not found (every character has a shadow and a reflection, only the player leaves tracks)`);
+  const grounds = details ? readRenderDetails(details) : new Map<number, SpriteGround>();
   const sprites: Sprite[] = [...spriteGfx]
     .sort((a, b) => a - b)
     .map((gfx) => {
       const mmodel = gfxToMmodel.get(gfx);
       const b = mmodel === undefined ? undefined : billboards.get(mmodel);
-      if (b) return { ...b, id: spriteId(gfx), sourceIndex: gfx };
-      return { id: spriteId(gfx), sourceIndex: gfx, model: converted.modelObjects.get(gfx) ?? null };
+      const ground = grounds.get(gfx);
+      const own = { id: spriteId(gfx), sourceIndex: gfx, ...(ground ? { ground } : {}) };
+      return b ? { ...b, ...own } : { ...own, model: converted.modelObjects.get(gfx) ?? null };
     });
   // OBJ_EVENT_GFX_SNOWBALL draws through its own renderer (ov5_021F23D0.c), not a billboard: the fldeff model.
   const snowball = sprites.find((sp) => sp.sourceIndex === SNOWBALL_GFX);

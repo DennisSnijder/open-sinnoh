@@ -51,3 +51,11 @@ it('gives Eterna Forest its light through the trees: at 7/16, with the camera, s
   expect(forest.fade?.layer).toEqual({ in: 8, out: 8 });
   expect(forest.pending).toBeUndefined();
 });
+
+it("gives Route 227's ash its layer: with the camera, sinking, 32 px aside every 31 ticks", () => {
+  const id = (v: number) => `platinum:w${v}` as Id;
+  const sprites = (set: number) => ({ image: `platinum:s${set}` as Id, cells: [], frames: [] });
+  const ash = weatherParts(9, { particles: 6, bg: 3, task: 0x021da244 }, [], (bg) => `platinum:bg${bg}` as Id, id, sprites, [-1, 0]);
+  expect(ash.layer).toEqual({ image: 'platinum:bg3', scroll: [0, -0.4], alpha: 1, follow: { y: 1, sway: [0, 32, 64, 96, 128, 160, 192, 224], swayTicks: 31 } });
+  expect(ash.pending).toBeUndefined();
+});

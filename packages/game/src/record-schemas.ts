@@ -140,7 +140,7 @@ const ui2dEmitter = obj({
 const ui2dAnimation = obj({
   mode: lit('forward', 'loop', 'pingpong', 'pingpong-loop'),
   loopStart: int(0),
-  frames: arr(obj({ cell: int(0), ticks: int(0), dx: opt(num), dy: opt(num), scaleX: opt(num), scaleY: opt(num), rotation: opt(num) })),
+  frames: arr(obj({ cell: int(0), ticks: int(0), dx: opt(num), dy: opt(num), scaleX: opt(num), scaleY: opt(num), rotation: opt(num), flash: opt(lit(true)) })),
 });
 const pokemonFace = obj({ y: int(0), yOffset: int(), opaque: opt(str()) });
 const pokemonSpriteForm = obj({
@@ -325,10 +325,12 @@ const chunk = obj(
 );
 
 const DIRS = ['up', 'down', 'left', 'right'];
+const spriteGround = obj({ shadow: bool, reflection: bool, tracks: lit('none', 'footprints', 'bike') });
 const sprite = obj(
   {
     id,
     sourceIndex,
+    ground: opt(spriteGround),
     atlas: ref('assets'),
     frameSize: int(1),
     frameCount: int(1),
@@ -347,7 +349,7 @@ const sprite = obj(
 
 /** Model object (signposts, mailboxes): a Model id, or null while not converted; a mod's 3D character turns and plays clips. */
 const modelSprite = obj(
-  { id, sourceIndex, model: nullable(ref('models')), turns: opt(lit(true)), clips: opt(obj({ stand: opt(str()), walk: opt(str()) })) },
+  { id, sourceIndex, ground: opt(spriteGround), model: nullable(ref('models')), turns: opt(lit(true)), clips: opt(obj({ stand: opt(str()), walk: opt(str()) })) },
   (v) => (v.clips !== undefined && v.model === null ? 'clips need a model' : undefined),
 );
 
@@ -421,7 +423,7 @@ const weather = obj(
     light: opt(ref('lights')),
     darkness: opt(obj({ radius: num })),
     yearly: opt(arr(ref('weathers'))),
-    layer: opt(obj({ image: ref('assets'), scroll: tuple(int(), int()), alpha: num, under: opt(bool), follow: opt(obj({ y: num, sway: arr(int()), swayTicks: int(1) })) }, (v) => ((v.alpha as number) > 0 && (v.alpha as number) <= 1 ? undefined : `layer.alpha ${String(v.alpha)} is not in (0, 1]`))),
+    layer: opt(obj({ image: ref('assets'), scroll: tuple(num, num), alpha: num, under: opt(bool), follow: opt(obj({ y: num, sway: arr(int()), swayTicks: int(1) })) }, (v) => ((v.alpha as number) > 0 && (v.alpha as number) <= 1 ? undefined : `layer.alpha ${String(v.alpha)} is not in (0, 1]`))),
     fade: opt(
       obj({
         particles: opt(obj({ in: arr(num), out: arr(num) })),
@@ -1092,6 +1094,8 @@ export const RECORD_SCHEMAS: Record<RegistryName, Schema> = {
     playerHealSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerSaveSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerVsSeekerSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
+    playerFishingSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
+    playerPoketchSprite: opt(obj({ male: ref('sprites'), female: ref('sprites') })),
     playerCycleSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     playerSurfSprite: obj({ male: ref('sprites'), female: ref('sprites') }),
     platformLiftProps: opt(obj({ ironIsland: ref('props'), pokemonLeague: ref('props') })),

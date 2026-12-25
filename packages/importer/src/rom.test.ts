@@ -42,7 +42,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(pack.manifest).toMatchObject({ id: 'platinum', version: '0.1.0', engine: '^1.0.0' });
     expect(pack.provenance).toBe('rom-derived');
     expect([...stages]).toEqual(['verify', 'text', 'sound', 'zones', 'maps', 'data', 'scripts', 'assets', 'pictures']);
-    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1368, sprites: 465, weathers: 36, fieldEffects: 101, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: 1838, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 596, battleAnimData: 1 });
+    expect(report.counts).toMatchObject({ zones: 593, matrices: 292, chunks: 666, areas: 75, props: 527, cameras: 17, lights: 4, models: 1368, sprites: 468, weathers: 36, fieldEffects: 104, fonts: 2, titleScreens: 1, species: 496, trainers: 928, ui2d: 1839, pokemonSprites: 494, trainerSprites: 105, battleBackgrounds: 23, battleTerrains: 24, aiScripts: 1, battleAnimations: 518, particleSystems: 596, battleAnimData: 1 });
     expect(report.unknowns.char).toBeUndefined();
   });
 
@@ -280,6 +280,8 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
         playerHealSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_POKECENTER_HEAL' },
         playerSaveSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SAVE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SAVE' },
         playerVsSeekerSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_VS_SEEKER', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_VS_SEEKER' },
+        playerFishingSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_FISHING', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_FISHING' },
+        playerPoketchSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_POKETCH', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_POKETCH' },
         playerCycleSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_BIKE', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_BIKE' },
         playerSurfSprite: { male: 'platinum:OBJ_EVENT_GFX_PLAYER_M_SURF', female: 'platinum:OBJ_EVENT_GFX_PLAYER_F_SURF' },
         messageFont: 'platinum:FONT_MESSAGE',
@@ -462,6 +464,9 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     const heal = sprites.get('platinum:OBJ_EVENT_GFX_PLAYER_M_POKECENTER_HEAL')!.animations!;
     expect(['pose-give', 'pose-receive'].map((k) => heal[k]!.reduce((n, f) => n + f.ticks, 0))).toEqual([21, 21]);
     expect(Object.keys(sprites.get('platinum:OBJ_EVENT_GFX_PLAYER_M_POKETCH')!.animations!)).toContain('pose-poketch-left');
+    // Fishing: 16 frames a facing (the last clip names one more).
+    for (const g of ['M', 'F'])
+      for (const dir of ['up', 'down', 'left', 'right']) expect(sprites.get(`platinum:OBJ_EVENT_GFX_PLAYER_${g}_FISHING`)!.animations![`pose-fishing-${dir}`]!.reduce((n, f) => n + f.ticks, 0), `${g} ${dir}`).toBe(dir === 'right' ? 17 : 16);
     // Saving: the player bent over the notebook, two pictures over and over.
     for (const g of ['M', 'F']) {
       const save = sprites.get(`platinum:OBJ_EVENT_GFX_PLAYER_${g}_SAVE`)!.animations!['pose-save']!;
@@ -544,7 +549,7 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     const weathers = reg<{ name: string; particles?: { kind: string; count: number; sprites: { image: string; cells: { w: number; h: number }[]; frames: number[] }; spawner: unknown }; fog?: { slope: number; offset: number; densities: number[] }; darkness?: { radius: number }; yearly?: string[]; pending?: unknown }>('weathers');
     const w = (n: string) => weathers.get(`platinum:${n}`)!;
     // Weather BG layers we do not import yet: SLOW_ASHFALL, 20, 24, 25.
-    expect([...weathers.values()].filter((x) => x.pending).map((x) => [x.name, x.pending])).toEqual(['SLOW_ASHFALL', '20', '24', '25'].map((n) => [n, ['layer']]));
+    expect([...weathers.values()].filter((x) => x.pending).map((x) => [x.name, x.pending])).toEqual(['20', '24', '25'].map((n) => [n, ['layer']]));
     expect(w('OVERWORLD_WEATHER_FOG').fog).toMatchObject({ slope: 6, offset: 30037 });
     expect(w('OVERWORLD_WEATHER_FOG').fog!.densities.slice(0, 3)).toEqual([0, 4, 8]);
     expect(w('OVERWORLD_WEATHER_BLIZZARD').particles).toMatchObject({ kind: 'blizzard', count: 48, spawner: { load: [10, 1], steady: [10, 1], prewarm: [20, 2, 2] } });
@@ -561,6 +566,18 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(w('OVERWORLD_WEATHER_ROUTE_212_SOUTH').yearly![0]).toBe('platinum:OVERWORLD_WEATHER_RAINING');
   });
 
+  it('gives every object gfx its shadow, reflection and tracks (gObjectEventGfxRenderDetailsTable)', () => {
+    const sprites = reg<{ ground?: { shadow: boolean; reflection: boolean; tracks: string } }>('sprites');
+    const ground = (gfx: string) => sprites.get(`platinum:OBJ_EVENT_GFX_${gfx}` as Id)!.ground;
+    expect(ground('PLAYER_M')).toEqual({ shadow: true, reflection: true, tracks: 'footprints' });
+    for (const gfx of ['PLAYER_F_BIKE', 'CYCLIST_M', 'CYCLIST_F', 'PACHIRISU', 'MACHOP']) expect(ground(gfx), gfx).toEqual({ shadow: true, reflection: true, tracks: 'bike' });
+    expect(ground('GIRATINA_ORIGIN')).toEqual({ shadow: false, reflection: true, tracks: 'footprints' });
+    expect(ground('GALACTIC_HQ_DOOR')).toEqual({ shadow: false, reflection: false, tracks: 'none' });
+    expect(ground('CAVE_PAINTING')).toEqual({ shadow: true, reflection: true, tracks: 'none' });
+    // Not in the table: the emotes and the effects.
+    expect(sprites.get('platinum:SPRITE_EXCLAMATION' as Id)!.ground).toBeUndefined();
+  });
+
   it('imports the weather BG layers: cloud shade, fog veil, sand and snow (Unk_ov5_021F8D90)', () => {
     const weathers = reg<{ name: string; layer?: { image: string; scroll: [number, number]; alpha: number; under?: true; follow?: { y: number; sway: number[]; swayTicks: number } } }>('weathers');
     const layers = Object.fromEntries([...weathers.values()].filter((x) => x.layer).map((x) => [x.name, x.layer]));
@@ -571,13 +588,15 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
       FOG: { image: 'platinum:weather/bg6.png', scroll: [0, 0], alpha: 9 / 16 },
       DEEP_FOG: { image: 'platinum:weather/bg6.png', scroll: [0, 0], alpha: 9 / 16 },
       '21': { image: 'platinum:weather/bg0.png', scroll: [6, -6], alpha: 1 },
+      // The volcano's ash: with the camera, 2 px down in 5 ticks, 32 px aside every 31.
+      SLOW_ASHFALL: { image: 'platinum:weather/bg3.png', scroll: [0, -0.4], alpha: 1, follow: { y: 1, sway: [0, 32, 64, 96, 128, 160, 192, 224], swayTicks: 31 } },
       // Eterna Forest's light, which moves with the camera and sways by the ROM's 64 steps.
       '23': { image: 'platinum:weather/bg9.png', scroll: [0, 0], alpha: 7 / 16, follow: { y: 0.75, sway: expect.toSatisfy((s: number[]) => s.length === 64 && s.every((v) => v <= 0 && v >= -2)), swayTicks: 8 } },
       // Behind the 3D field (BG2 priority 3): the League's white sky, and CLEAR_13's BG.
       CLEAR_8: { image: 'platinum:weather/bg6.png', scroll: [0, 0], alpha: 1, under: true },
       CLEAR_13: { image: 'platinum:weather/bg8.png', scroll: [0, 0], alpha: 1, under: true },
     });
-    expect([...assets.keys()].filter((k) => k.startsWith('weather/bg')).sort()).toEqual(['weather/bg0.png', 'weather/bg1.png', 'weather/bg5.png', 'weather/bg6.png', 'weather/bg8.png', 'weather/bg9.png']);
+    expect([...assets.keys()].filter((k) => k.startsWith('weather/bg')).sort()).toEqual(['weather/bg0.png', 'weather/bg1.png', 'weather/bg3.png', 'weather/bg5.png', 'weather/bg6.png', 'weather/bg8.png', 'weather/bg9.png']);
     // The cloud and fog BGs are one flat colour: dark slate (7, 7, 8) and white.
     const pixel = (path: string) => [...decodeImage(assets.get(path)!).rgba.subarray(0, 4)];
     expect(pixel('weather/bg5.png')).toEqual([58, 58, 66, 255]);
@@ -595,6 +614,8 @@ describe.skipIf(!romPath)('Platinum import (OPENSINNOH_NDS_ROM)', () => {
     expect(e('VERY_TALL_GRASS').animations).toEqual({ rustle: { clip: 'rustle', ticks: 13 } });
     expect(e('MUD_GRASS').animations).toEqual({ rustle: { clip: 'rustle', ticks: 3 } });
     expect(e('SHALLOW_WATER_RIPPLE').animations!.ripple!.loop).toBe(true);
+    // The Distortion World's landing dust, a sprite for each surface.
+    for (const [name, use] of [['', ''], ['_EAST_WALL', '-east-wall'], ['_WEST_WALL', '-west-wall'], ['_CEILING', '-ceiling']]) expect(e(`LANDING_DUST${name}`).animations).toEqual({ [`dust${use}`]: { clip: `dust${use}`, ticks: 10 } });
     const sprites = reg<{ frameCount: number; animations: Record<string, { frame: number; ticks: number }[]> }>('sprites');
     expect(sprites.get(e('TALL_GRASS').sprite! as Id)!.animations.rustle).toEqual([{ frame: 0, ticks: 4 }, { frame: 1, ticks: 4 }, { frame: 2, ticks: 4 }, { frame: 3, ticks: 1 }]);
     expect(assets.has('models/fldeff/15/index.json')).toBe(true);

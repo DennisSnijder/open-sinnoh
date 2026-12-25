@@ -27,3 +27,15 @@ export function trainerFrame(animations: Ui2dAnimation[] | undefined, introAt: n
   if (introAt === undefined || !intro) return frameAt(rest, tick * SPEED);
   return tick < introAt ? frameAt(slideIn ?? rest, tick * SPEED) : frameAt(intro, (tick - introAt) * SPEED);
 }
+
+/** SysTask_ScreenFlashForThrow: the screen to white (of 16) in four ticks and back in four. */
+const FLASH = [4, 8, 12, 16, 12, 8, 4, 0];
+
+/** The white (0 to 16) of an opposing trainer's intro at the battle's `tick`: from the first of its frames marked `flash`. */
+export function trainerFlash(animations: Ui2dAnimation[] | undefined, introAt: number | undefined, tick: number): number {
+  const intro = animations?.[1]?.frames ?? [];
+  const k = intro.findIndex((f) => f.flash);
+  if (k < 0 || introAt === undefined) return 0;
+  const start = introAt + Math.ceil(intro.slice(0, k).reduce((n, f) => n + f.ticks, 0) / SPEED);
+  return FLASH[tick - start] ?? 0;
+}

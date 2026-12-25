@@ -36,6 +36,12 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   replays, stepped by `date`/`time` lines. Periods are core `dayPeriod(hour)` (decomp TimeOfDayForHour).
 
 ## Changelog
+- 0.96.0 (no save bump; importer platinum-123): what the field and the battle still lacked from the ROM. `Sprite.ground?`
+  (shadow, reflection and tracks per sprite; absent: a shadow and a reflection, no tracks), `NewGame.playerFishingSprite?` and
+  `playerPoketchSprite?` with `World.touchPoketch`, `Ui2dFrame.flash?` (a trainer's intro flashes the screen white),
+  `PokedexEntryView.registered.national` (the sheet `pokedex/banner_registered` blinks over a new catch's entry), and a
+  `Weather.layer` with `follow` moves by its `scroll` too, which may be a fraction. New `fieldEffects`
+  `LANDING_DUST_EAST_WALL`, `_WEST_WALL` and `_CEILING`.
 - 0.94.0 (no save bump): `Item.useLabel?` (a mod's item runs this script from the bag in the field and with Y; its `fieldUse` is 0)
   and `Item.useConsumes?` (each use takes one); `BattleBackground.terrain?` (an arena's own platforms, in place of the ones its
   name gave). The loader refuses, naming the mod and the record: a `useLabel` with no such script or beside a `fieldUse`, a

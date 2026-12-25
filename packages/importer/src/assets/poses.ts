@@ -22,6 +22,7 @@ const POSE_NAMES: Partial<Record<(typeof FRAME_SEQ_NAMES)[number], Record<number
   'heal-pokecenter': { 0: 'pose-give', 1: 'pose-receive' },
   surf: { 0: 'pose-surf-up', 1: 'pose-surf-down', 2: 'pose-surf-left', 3: 'pose-surf-right' },
   poketch: { 0: 'pose-poketch-up', 1: 'pose-poketch-down', 2: 'pose-poketch-left', 3: 'pose-poketch-right' },
+  fishing: { 0: 'pose-fishing-up', 1: 'pose-fishing-down', 2: 'pose-fishing-left', 3: 'pose-fishing-right' },
   save: { 0: 'pose-save' },
   'vs-seeker': { 0: 'pose-vs-seeker' },
   'holding-poke-ball': { 0: 'pose-holding-poke-ball' },

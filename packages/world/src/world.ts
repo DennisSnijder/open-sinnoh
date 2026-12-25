@@ -47,8 +47,8 @@ import { FieldSound } from './sound.ts';
 import { actorXZ, actorY, jumpHeight, advance, airborne, createActor, fly, startAction, wait, walk, type Actor, type Motion } from './npc.ts';
 import { spriteAnimView } from './sprite-anim.ts';
 import { Avatar, turned } from './avatar.ts';
-import { Effects, FLDEFF, grassRenderer, raisesDust } from './effects.ts';
-import { FishingTask, fishingRoll } from './fishing.ts';
+import { Effects, FLDEFF, grassRenderer, leaveTracks, raisesDust } from './effects.ts';
+import { FishingTask, fishingRoll, rodOffset } from './fishing.ts';
 import { ApricornPick, apricornOn } from './apricorn-trees.ts';
 import { activateVisiblePatches, onDsScreen, patchActorView, soilEffect, soilObjects, WateringTask, type PatchObject } from './berry-patches.ts';
 import { blocksMovement, isSurfable, isBridge, isBridgeStart, isMud, isMudWithGrass, isPuddle, isShallowWater, isVeryTallGrass, onBikeBridgeEW, onBikeBridgeNS, sinkDepth } from './behaviours.ts';
@@ -304,6 +304,7 @@ export class FieldWorld implements OpenSinnohWorld {
   /** The last warp event that fired (decomp FieldOverworldState entrance location); not saved. */
   private entrance: Location | null = null;
   private fishing: FishingTask | null = null;
+  private poketchTouched = false;
   private shake: ShakeTask | null = null;
   private elevatorRide: ElevatorRide | null = null;
   /** The healing machine task (heal-machine.ts) while it runs; cleared by a map load. */
@@ -1004,10 +1005,13 @@ export class FieldWorld implements OpenSinnohWorld {
     this.ripple(a);
   }
 
-  /** A step's start (sub_0206363C): the grass walked into, the splash or mud of the tile left. A jump's (sub_020636F0) only ends the ripple. */
+  /** A step's start (sub_0206363C): the grass walked into, the tracks, splash or mud of the tile left. A jump's (sub_020636F0) only ends the ripple. */
   private stepStarted(a: Actor, m: Motion): void {
     if (m.jump) return this.effects.remove(this.effects.following(FLDEFF.RIPPLE, a));
     this.grass(a, 'walk');
+    // The player's are the avatar's (`observeStepStart`); the pet leaves none.
+    const tracks = a === this.hero || a === this.pet.actor || a.sprite === null ? undefined : this.reg.sprites.get(a.sprite)?.ground?.tracks;
+    if (tracks && tracks !== 'none') leaveTracks(this.effects, tracks, this.behaviour(m.fromX, m.fromZ), false, [tileCentre(m.fromX), a.y, tileCentre(m.fromZ)], a.facing, m.faced);
     this.splash(a, m.fromX, m.fromZ);
     this.ripple(a);
   }
@@ -1948,6 +1952,7 @@ export class FieldWorld implements OpenSinnohWorld {
       // FishingTask_WaitForFish shows the bite marker; the renderer already draws actor emotes.
       this.hero.emote = task.phase === 'bite' ? 1 : 0;
       this.hero.emoteDouble = false;
+      this.holdRod(task.rodFrame());
       if (!running) {
         this.fishing = null;
         this.releaseAll();
@@ -2092,6 +2097,7 @@ export class FieldWorld implements OpenSinnohWorld {
     for (const a of this.actors.values()) this.updateMovementType(a);
     // The avatar tasks switch the state without setPlayerState (surf mount and dismount): redraw with its sprite.
     if (!this.healAvatar) p.sprite = this.playerSprite();
+    this.lookAtPoketch();
     for (const a of this.allActors()) {
       this.updatePosition(a);
       airborne(a);
@@ -2101,6 +2107,24 @@ export class FieldWorld implements OpenSinnohWorld {
     this.updateCamera();
     this.stepDoors();
     this.syncState();
+  }
+
+  /**
+   * PlayerAvatar_MoveMain's end: a walking player who stands still looks at the Pokétch from a touch on it
+   * (ov5_021E0E94) until they step, turn or something else takes over (ov5_021E0EEC).
+   */
+  private lookAtPoketch(): void {
+    const p = this.hero;
+    const sprites = newGameRecord(this.reg).playerPoketchSprite;
+    if (!sprites || (p.pose !== 'poketch' && !this.poketchTouched)) return;
+    const stands = this.state.playerState === 'walk' && !this.healAvatar && !p.motion && !this.scripts.running() && this.idle();
+    if (stands && p.pose === null) {
+      p.pose = 'poketch';
+      p.poseTick = 0;
+    }
+    if (p.pose !== 'poketch') return;
+    if (stands) p.sprite = sprites[this.state.gender];
+    else p.pose = null;
   }
 
   /**
@@ -2490,6 +2514,11 @@ export class FieldWorld implements OpenSinnohWorld {
     return { color: this.fadeColor, alpha: this.fadeAlpha, ...(this.fadeShape ? { shape: this.fadeShape } : {}), ...(this.fadeMapChange ? { mapChange: true as const } : {}) };
   }
 
+  /** The Distortion World's and Hearthome Gym's own Pokétch and save pictures: the same as the others, without a shadow. */
+  private shadowless(a: Actor): boolean {
+    return a === this.hero && (a.pose === 'poketch' || a.pose === 'save') && (this.featureSprite !== null || !!this.distortion());
+  }
+
   /** What the renderer draws of an actor; `object` for an event object (ActorView.home), not the player. */
   private actorView(a: Actor, object: boolean): ActorView {
     // The warp panel's spin lifts the sprite as a jump does (MapObject_SetSpritePosOffset).
@@ -2511,7 +2540,7 @@ export class FieldWorld implements OpenSinnohWorld {
       ...(jump.some(Boolean) || jumpPrev.some(Boolean) ? { jump: { cur: jump, prev: jumpPrev } } : {}),
       ...(object ? { home: a.cloneOf ?? a.zone } : {}),
       ...(a.roll ? { roll: a.roll } : {}),
-      ...(disguised(a) ? { noShadow: true as const } : {}),
+      ...(disguised(a) || this.shadowless(a) ? { noShadow: true as const } : {}),
       ...(a.paletteDarkness !== undefined ? { paletteDarkness: a.paletteDarkness } : {}),
     };
   }
@@ -2781,6 +2810,22 @@ export class FieldWorld implements OpenSinnohWorld {
       const ns = nsOf(this.zone.id);
       this.scripts.notice(`${ns}:${name}` as Id, []);
     }, gotAway, () => this.sound.play(1616)); // SEQ_SE_DP_FW104
+  }
+
+  /** PLAYER_TRANSITION_FISHING: the player with the rod out at its frame, or as before once it is put away (null). */
+  private holdRod(frame: number | null): void {
+    const p = this.hero;
+    const sprites = newGameRecord(this.reg).playerFishingSprite;
+    if (!sprites) return;
+    this.healAvatar = frame !== null;
+    p.sprite = frame === null ? this.playerSprite() : sprites[this.state.gender];
+    p.pose = frame === null ? null : 'fishing';
+    p.poseTick = frame ?? 0;
+    p.jump = p.jumpPrev = frame === null ? [0, 0, 0] : rodOffset(p.facing, frame);
+  }
+
+  touchPoketch(on: boolean): void {
+    this.poketchTouched = on;
   }
 
   /** ConvertRodTypeToRodItem. */

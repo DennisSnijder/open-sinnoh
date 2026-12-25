@@ -25,7 +25,7 @@ import { plainText } from '@opensinnoh/menus';
 import { PALETTES } from '../ui/pixel-font.ts';
 import { levelMark } from '../ui/strings.ts';
 import { capFlash } from '@opensinnoh/render/flash';
-import { frameAt, trainerFrame } from './frames.ts';
+import { frameAt, trainerFlash, trainerFrame } from './frames.ts';
 import { cutInDrawsArt, cutInEnded, CutIns, cutInSheets } from './cut-ins.ts';
 import { applyBattlerTransform, applyEntrance, battlerTransform, css555, drawBgMon, fadeImage, mosaicImage, ParticleTextures } from './anim/draw.ts';
 
@@ -500,6 +500,8 @@ export class BattleScene {
     for (const g of view.partyGauges ?? []) box(g.side, () => this.drawPartyGauge(g));
     // The ball is an OBJ above the healthboxes (its arc passes the enemy's box).
     if (view.ball) this.shifted(view.ball.x, view.ball.y, () => this.drawBall(view.ball!));
+    // A trainer's intro flashes everything but the textbox (BG1).
+    this.layer('source-over', '#fff', capFlash(this.introFlash(view) / 16));
     if (this.stage) {
       ctx.fillStyle = DECK_FILL;
       ctx.fillRect(0, this.stage.deck.y, canvas.width, canvas.height - this.stage.deck.y);
@@ -741,6 +743,13 @@ export class BattleScene {
         this.ctx.ellipse(this.origin.x + (x + dx) * k, this.origin.y + y * k, 56 * k, 12 * k, 0, 0, Math.PI * 2);
         this.ctx.fill();
       });
+  }
+
+  /** The white of the opposing trainers' intros (0 to 16); none while reduce motion holds them at rest. */
+  private introFlash(view: BattleView): number {
+    if (this.calm.matches) return 0;
+    const of = (t: BattleView['enemyTrainer'] | undefined) => (t ? trainerFlash(this.sheet(this.deps.registries().trainerSprites.get(t.class)?.front)?.sheet.animations, t.introAt, view.tick) : 0);
+    return Math.max(of(view.enemyTrainer), of(view.enemyTrainer2));
   }
 
   /** An opposing trainer's front sprite on its spot, slid by `dx`, in its animation's frame. */

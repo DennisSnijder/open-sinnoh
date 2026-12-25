@@ -347,6 +347,7 @@ export function caughtEntryScreen(ctx: MenuContext, caught: { species: Id; form:
         shiny,
         black: phase === 'open' ? 1 - t / REGISTERED.open : phase === 'close' ? Math.min(1, t / REGISTERED.close) : 0,
         slide: phase === 'close' ? t / REGISTERED.slide : 0,
+        national,
       },
     }),
     tick(): Step {

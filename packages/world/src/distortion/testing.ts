@@ -120,5 +120,10 @@ export function distortionRegistries(room = jumpRoom()): Registries {
   const newGames = copy('newGame');
   const ng = [...newGames.values()][0]!;
   newGames.set(ng.id, { ...ng, distortionWorld: { elevatorPaths: PATHS, cascadeUp: [], cascadeDown: [], props: PROPS, sky: { background: f('sky.png'), clouds: [] }, playerSprite: ng.playerSprite, playerSurfSprite: ng.playerSurfSprite } } satisfies NewGame);
-  return { ...registries, zones, chunks, matrices, distortionRooms: rooms, tileBehaviors: behaviours, flags, vars, newGame: newGames };
+  // The landing dust's own pictures on the walls and the ceiling.
+  const fieldEffects = copy('fieldEffects');
+  const dust = fieldEffects.get(f('FLDEFF_LANDING_DUST'))!;
+  for (const [at, name] of [['east-wall', 'EAST_WALL'], ['west-wall', 'WEST_WALL'], ['ceiling', 'CEILING']] as const)
+    fieldEffects.set(f(`FLDEFF_LANDING_DUST_${name}`), { ...dust, id: f(`FLDEFF_LANDING_DUST_${name}`), name: `LANDING_DUST_${name}`, animations: { [`dust-${at}`]: { clip: 'dust', ticks: 9 } } });
+  return { ...registries, fieldEffects, zones, chunks, matrices, distortionRooms: rooms, tileBehaviors: behaviours, flags, vars, newGame: newGames };
 }

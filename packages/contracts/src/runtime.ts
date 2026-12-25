@@ -359,6 +359,11 @@ export interface World extends FieldHost {
   /** 0.31.0. The live Poké Radar chain (the Pokétch's Trainer Counter): its species and count, or null when none runs. */
   radarChain(): { species: Id; count: number } | null;
   /**
+   * 0.96.0. Whether the panel touch is on the running Pokétch (decomp PoketchSystem_IsTapped), each field tick: a player who
+   * stands still looks at it (`NewGame.playerPoketchSprite`). Drawn only.
+   */
+  touchPoketch(on: boolean): void;
+  /**
    * 0.31.0. The chain's live patches for replays (`until radar`): each tile and whether it keeps the chain (a player
    * reads that from the shake), and the count. Null without a chain.
    */

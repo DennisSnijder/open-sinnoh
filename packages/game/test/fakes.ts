@@ -331,6 +331,7 @@ export const createFakeWorld: CreateWorld = ({ registries, state, scripts }) => 
     pokeRadarCheck: () => null,
     pokeRadar() {},
     radarChain: () => null,
+    touchPoketch() {},
     radarPatches: () => null,
     sweetScent() {},
     stopHoneyTreeShaking() {},

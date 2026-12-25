@@ -1,7 +1,7 @@
 import { baseNs } from '@opensinnoh/contracts';
 import { ownNumber } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
-import { isIce, isMud, isMudWithGrass, isShallowWater, onSnow, onWater } from './behaviours.ts';
+import { isIce, isMud, isMudWithGrass, isShallowWater, isSnowWithShadows, onSand, onShallowSnow, onSnow, onWater } from './behaviours.ts';
 import type { EffectView, Facing, Registries, StubLog, Vec3 } from '@opensinnoh/contracts';
 
 /**
@@ -24,7 +24,7 @@ export const FLDEFF = {
   TALL_GRASS: 0x13,
   /** Ripple while standing in shallow water (ov5_021F3284): loops 12 frames until the object leaves. */
   RIPPLE: 0x15,
-  /** Dust where a jump lands (ov5_021F3638): plays its clip once. */
+  /** Dust where a jump lands (ov5_021F3638; ov5_021F3678 on the Distortion World's walls and ceiling): plays its clip once. */
   LANDING_DUST: 0x17,
   /** Very tall grass (ov5_021F37A8): as tall grass. */
   VERY_TALL_GRASS: 0x18,
@@ -98,10 +98,23 @@ function trackPiece(from: Facing, facing: Facing): string {
  * snow trenches by the facing before too (`from`).
  */
 function recordName(anim: string, facing: Facing = 'down', from: Facing = facing): string | undefined {
+  if (anim.startsWith('dust')) return `LANDING_${anim.toUpperCase().replaceAll('-', '_')}`;
   if (anim.startsWith('mound-')) return `DISGUISE_${anim.toUpperCase().replace('-', '_')}`;
   const dir = facing.toUpperCase();
   const piece = trackPiece(from, facing);
   return { footprints: `FOOTPRINT_SAND_${dir}`, 'bike-tracks': `TRACK_SAND_${piece}`, 'snow-shallow': `FOOTPRINT_SNOW_${dir}`, 'snow-shadow': `FOOTPRINT_SNOW_${dir}`, 'snow-deep': `TRACK_SNOW_${piece}` }[anim];
+}
+
+/**
+ * sub_02063994: the tracks a step leaves on the tile `from` it left, by the sprite's kind of them (`Sprite.ground`): feet or
+ * a tyre's line; deep snow keeps the same trench for both.
+ */
+export function leaveTracks(effects: Effects, tracks: 'footprints' | 'bike', from: string, elevated: boolean, at: Vec3, facing: Facing, faced: Facing | undefined): void {
+  const add = (anim: string) => void effects.add(FLDEFF.TRACKS, anim, at, { facing, from: faced, ticks: TRACK_TICKS });
+  if (isSnowWithShadows(from) && tracks === 'footprints') add('snow-shadow');
+  if (onSand(from, elevated)) return add(tracks === 'bike' ? 'bike-tracks' : 'footprints');
+  if (from === 'SNOW_DEEP' || from === 'SNOW_DEEPER' || from === 'SNOW_DEEPEST') return add('snow-deep');
+  if (onShallowSnow(from, elevated)) add('snow-shallow');
 }
 
 /** The live field effects of the current map (not saved; a map load clears them). */

@@ -629,7 +629,7 @@ export class Actors {
       a.shadow.add(this.shadowModel ? sharedLightClone(this.shadowModel) : new THREE.Mesh(this.shadowGeometry, this.shadowMaterial));
       a.shadow.userData.kind = want;
     }
-    a.shadow.visible = v.visible && !v.noShadow && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
+    a.shadow.visible = v.visible && !v.noShadow && a.record.ground?.shadow !== false && !this.field.debug.spritesOnly && !NO_SHADOW.test(this.behaviourAt(p.x, p.z));
     if (want === 'model') a.shadow.position.set(p.x - 0.5, p.y, p.z + 1);
     else a.shadow.position.set(p.x - 0.5, p.y + 0.25, p.z + 1);
     // The ellipse is sized for the day look; the model takes the look's scale itself.
@@ -642,7 +642,7 @@ export class Actors {
   private drawReflection(a: BillboardActor, v: ActorView, p: THREE.Vector3, air: number): void {
     const here = this.behaviourAt(p.x, p.z);
     const reflects = REFLECTS[here] ?? REFLECTS[this.behaviourAt(p.x, p.z + TILE)];
-    a.reflection.visible = v.visible && !this.field.debug.spritesOnly && reflects !== undefined && air === 0;
+    a.reflection.visible = v.visible && !this.field.debug.spritesOnly && reflects !== undefined && air === 0 && a.record.ground?.reflection !== false;
     if (!reflects) return;
     const t = this.field.state.tick % 32;
     const sx = reflects.wobble ? 0.875 + (t < 16 ? t : 32 - t) / 64 : 1;

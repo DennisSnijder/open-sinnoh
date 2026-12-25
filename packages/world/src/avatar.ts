@@ -29,12 +29,10 @@ import {
   isWaterfall,
   onBikeBridgeEW,
   onBikeBridgeNS,
-  onSand,
-  onShallowSnow,
   onSnow,
   onWater,
 } from './behaviours.ts';
-import { Effects, FLDEFF, TRACK_TICKS } from './effects.ts';
+import { Effects, FLDEFF, leaveTracks } from './effects.ts';
 import { tileCentre } from './tiles.ts';
 
 /**
@@ -1142,8 +1140,9 @@ export class Avatar {
     }
     if (p.motion) return;
     dw.land(j);
-    // ov5_021F3678: on the floor the same dust; the walls' and the ceiling's own pictures are not imported.
-    if (!this.upright()) this.h.effects.add(FLDEFF.LANDING_DUST, 'dust', [tileCentre(p.x), p.y, tileCentre(p.z)]);
+    // ov5_021F3678: the dust stands off the wall or hangs from the ceiling.
+    const upright = this.upright();
+    this.h.effects.add(FLDEFF.LANDING_DUST, upright ? `dust-${upright}` : 'dust', [tileCentre(p.x), p.y, tileCentre(p.z)]);
     if (!p.dirLocked) p.facing = j.finalFacing;
     this.speed = 0;
     this.task = null;
@@ -1205,23 +1204,8 @@ export class Avatar {
     if (isBridgeStart(to)) this.elevated = true;
     else if (this.elevated && !isBridge(to)) this.elevated = false;
     const from = this.h.behaviour(m.fromX, m.fromZ);
-    if (!m.jump) this.tracks(from, [tileCentre(m.fromX), p.y, tileCentre(m.fromZ)], m.faced);
-  }
-
-  /**
-   * sub_02063994: tracks on the tile left. The player's track type is feet (1) walking and bike tyres (2) cycling;
-   * the surf avatar leaves none. The other objects' types (their graphics' render details) are not imported: they
-   * leave no tracks.
-   */
-  private tracks(from: string, at: Vec3, faced: Facing | undefined): void {
-    if (this.surfing) return;
-    const bike = this.cycling;
-    const facing = this.p.facing;
-    const add = (anim: string) => void this.h.effects.add(FLDEFF.TRACKS, anim, at, { facing, from: faced, ticks: TRACK_TICKS });
-    if (isSnowWithShadows(from) && !bike) add('snow-shadow');
-    if (onSand(from, this.elevated)) return add(bike ? 'bike-tracks' : 'footprints');
-    if (from === 'SNOW_DEEP' || from === 'SNOW_DEEPER' || from === 'SNOW_DEEPEST') return add('snow-deep');
-    if (onShallowSnow(from, this.elevated)) add('snow-shallow');
+    // The player's tracks are feet walking and a tyre's line cycling; surfing leaves none.
+    if (!m.jump && !this.surfing) leaveTracks(this.h.effects, this.cycling ? 'bike' : 'footprints', from, this.elevated, [tileCentre(m.fromX), p.y, tileCentre(m.fromZ)], p.facing, m.faced);
   }
 
   // ---------- A-press field moves (Field_TileBehaviorToScript) ----------

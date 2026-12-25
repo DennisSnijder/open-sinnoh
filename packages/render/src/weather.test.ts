@@ -89,6 +89,8 @@ it("moves a layer that follows the camera by whole pixels, three quarters of the
   expect(followOffset(follow, { x: 16.5, y: 16 }, 8)).toEqual([15, 12]);
   expect(followOffset(follow, { x: -16.5, y: -2 }, 16)).toEqual([-19, -2]);
   expect(followOffset(follow, { x: 0, y: 0 }, 24)).toEqual([0, 0]);
+  // Route 227's ash sinks 2 px every 5 ticks too.
+  expect(followOffset(follow, { x: 0, y: 16 }, 25, [0, -0.4])).toEqual([0, 2]);
 });
 
 it("opens Flash's circle to the DS's 256 pixels, and past the corners of a larger view", () => {

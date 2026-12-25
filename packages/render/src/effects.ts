@@ -21,6 +21,10 @@ const OFFSETS: [RegExp, Vec3][] = [
   [/^(VERY_)?TALL_GRASS$/, [0, 0, 10]],
   [/^MUD_GRASS$/, [-0.5, 0, 5]],
   [/^(SHALLOW_WATER_RIPPLE|LANDING_DUST|REVEAL_SMOKE)$/, [0, 0, 8]],
+  // ov5_021F3678: 11 units off the wall and 14 up, 32 up to the ceiling; the picture's bottom is 16 under that.
+  [/^LANDING_DUST_EAST_WALL$/, [11, -2, 17]],
+  [/^LANDING_DUST_WEST_WALL$/, [-11, -2, 17]],
+  [/^LANDING_DUST_CEILING$/, [0, 16, 8]],
   [/^PUDDLE_SPLASH$/, [0, 0, 1]],
   [/^FOOTPRINT_(SAND|SNOW)_|^TRACK_SAND_/, [0, 0, 1]],
   [/^TRACK_SNOW_/, [0, 0, -2]],

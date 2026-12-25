@@ -1,3 +1,4 @@
+import type { SpriteGround } from '@opensinnoh/contracts';
 import { Reader } from '@opensinnoh/nds';
 
 /** One billboard animation of an object gfx (decomp `BillboardAnim`): frames start..end inclusive. */
@@ -105,3 +106,34 @@ export function readBillboardModels(table: Uint8Array): Map<number, number> {
     out.set(model, t.u32(o + 4));
   }
 }
+
+/** decomp TRACK_TYPE_*. */
+const TRACK_TYPES = ['none', 'footprints', 'bike'] as const;
+
+/**
+ * Overlay 5 `gObjectEventGfxRenderDetailsTable`: `{u32 gfx, u32 modelType : 4, hasShadow : 2, trackType : 4,
+ * hasReflection : 2}` until gfx 0xFFFF.
+ */
+export function readRenderDetails(table: Uint8Array): Map<number, SpriteGround> {
+  const t = new Reader(table);
+  const out = new Map<number, SpriteGround>();
+  for (let o = 0; ; o += 8) {
+    const gfx = t.u32(o);
+    if (gfx === 0xffff) {
+      if (o + 8 !== table.length) throw new Error('object gfx render details: sentinel before the end of the table');
+      return out;
+    }
+    const bits = t.u32(o + 4);
+    const tracks = TRACK_TYPES[(bits >> 6) & 15];
+    if (!tracks) throw new Error(`object gfx render details: gfx ${gfx} has track type ${(bits >> 6) & 15}`);
+    out.set(gfx, { shadow: ((bits >> 4) & 3) !== 0, reflection: ((bits >> 10) & 3) !== 0, tracks });
+  }
+}
+
+/** The table's bytes, for a build where its place is not known: gfx numbers, no bits beyond the four fields, the end row. */
+export const isRenderDetails = (b: Uint8Array): boolean => {
+  const t = new Reader(b);
+  if (t.u32(b.length - 8) !== 0xffff) return false;
+  for (let o = 0; o < b.length - 8; o += 8) if (t.u32(o) >= 0xffff || t.u32(o + 4) >> 12) return false;
+  return true;
+};

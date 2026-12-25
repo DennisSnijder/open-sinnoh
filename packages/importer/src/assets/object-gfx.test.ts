@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { buildSpriteAtlas, readFrameSequence, readTex0 } from '@opensinnoh/g3d';
 import { Writer, writeBtx0, writeFrameSequence } from '@opensinnoh/g3d/testing';
-import { readBillboardModels, readModelObjects, readObjectGfxAnims } from './object-gfx.ts';
+import { isRenderDetails, readBillboardModels, readModelObjects, readObjectGfxAnims, readRenderDetails } from './object-gfx.ts';
 import { frameTableAnimations } from './poses.ts';
 
 const words = (...v: number[]) => {
@@ -37,6 +37,22 @@ it('reads model objects with their draw offsets', () => {
     { gfx: 183, fldeff: 79, offset: [0, 1, 0] },
   ]);
   expect(() => readModelObjects(words(92, 70), offsets)).toThrow(/no initial position/);
+});
+
+it('reads who has a shadow, tracks and a reflection', () => {
+  // modelType : 4, hasShadow : 2, trackType : 4, hasReflection : 2.
+  const row = (shadow: number, track: number, reflection: number) => 1 | (shadow << 4) | (track << 6) | (reflection << 10);
+  const table = words(0, row(1, 1, 1), 21, row(1, 2, 1), 91, row(0, 0, 0), 0xffff, 0);
+  expect(isRenderDetails(table)).toBe(true);
+  expect(readRenderDetails(table)).toEqual(
+    new Map([
+      [0, { shadow: true, reflection: true, tracks: 'footprints' }],
+      [21, { shadow: true, reflection: true, tracks: 'bike' }],
+      [91, { shadow: false, reflection: false, tracks: 'none' }],
+    ]),
+  );
+  expect(() => readRenderDetails(words(0, row(1, 3, 1), 0xffff, 0))).toThrow(/track type 3/);
+  expect(() => readRenderDetails(words(0xffff, 0, 1, 0))).toThrow(/sentinel before the end/);
 });
 
 /** A set of n 8×8 frames `o.1..o.n` (texel value = frame index). */

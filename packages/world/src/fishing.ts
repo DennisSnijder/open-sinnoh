@@ -1,7 +1,7 @@
 /** Fishing task semantics: pret/pokeplatinum 1dc13dc overlay005/fishing.c (SysTask GoFish),
  * overlay006/wild_encounters.c GetRodEncounterSlot / TryFishingEncounter. One update = one 30 Hz tick.
  * Ability encounter-rate doubling is a native no-op bug (ModifyEncounterRateWithFieldParams). */
-import type { EncounterTable, InputFrame } from '@opensinnoh/contracts';
+import type { EncounterTable, Facing, InputFrame, Vec3 } from '@opensinnoh/contracts';
 import { FEEBAS_LEVELS, Prng, type Id, type PrngState } from '@opensinnoh/core';
 import { leadScares, typeSlot, waterLevel, type EncounterLead, type WildRoll } from './encounters.ts';
 
@@ -36,10 +36,25 @@ export function fishingRoll(
 /** FishingTask_CastRod's frames. */
 const CAST_TICKS = 34;
 
+/** The rod sprite's last frame (16 a facing): the line in the water. */
+const ROD_OUT = 15;
+
+/** ov5_021EC374: the sprite's shift for the rod's frame, by facing (world units): the pictures with the rod out reach past the middle. */
+export function rodOffset(facing: Facing, frame: number): Vec3 {
+  const out = frame >= 8;
+  if (facing === 'up') return [0, 0, 0];
+  if (facing === 'down') return [0, 0, out ? 6 : 0];
+  const x = out ? -5 : 1;
+  return [facing === 'left' ? x : -x, 0, 0];
+}
+
 export class FishingTask {
   phase: 'prepare' | 'cast' | 'wait' | 'bite' | 'missed' | 'reel' | 'message' | 'put-away' | 'done' = 'prepare';
   private ticks = CAST_TICKS;
   private caught = false;
+  /** What the player does with the rod (decomp MAP_OBJ_UNK_A0_01 to 03, and 00 as 03), and for how many ticks. */
+  private rodMove: 'cast' | 'bite' | 'reel' = 'cast';
+  private rodTicks = 0;
   constructor(
     readonly rod: 0 | 1 | 2,
     private roll: WildRoll | null,
@@ -50,10 +65,28 @@ export class FishingTask {
     /** The line leaves the rod (FishingTask_CastRod's 10th frame): its sound. */
     private cast: () => void,
   ) {}
+  /**
+   * The rod sprite's frame, 0 to 15 (ov5_021EC1D8 to ov5_021EC324): the cast plays them, a bite tugs five frames back and
+   * out every 40 ticks, reeling in plays them back. Null while the rod is away.
+   */
+  rodFrame(): number | null {
+    if (this.phase === 'prepare' || this.phase === 'put-away' || this.phase === 'done') return null;
+    const t = this.rodTicks;
+    if (this.rodMove === 'cast') return Math.min(ROD_OUT, t);
+    if (this.rodMove === 'reel') return Math.max(0, ROD_OUT - 1 - t);
+    const tug = t % 40;
+    return tug < 5 ? ROD_OUT - 1 - tug : Math.min(ROD_OUT, tug + 6);
+  }
+  private move(rod: 'bite' | 'reel'): void {
+    if (this.rodMove === rod) return;
+    this.rodMove = rod;
+    this.rodTicks = 0;
+  }
   /** TRUE while task owns input. Messages are driven by the shared script notice, with fresh presses. */
   step(input: InputFrame, messageRunning: boolean): boolean {
+    if (this.phase !== 'prepare') this.rodTicks++;
     const a = input.pressed.includes('a');
-    const say = (name: string) => { this.phase = 'message'; this.notice(`CommonStrings_Text_${name}`); };
+    const say = (name: string) => { this.phase = 'message'; this.move('reel'); this.notice(`CommonStrings_Text_${name}`); };
     switch (this.phase) {
       case 'prepare':
         // FishingTask_Start chains to PreparePlayerAvatar, which yields before CastRod.
@@ -72,11 +105,11 @@ export class FishingTask {
         if (a) say('ReeledItInTooQuickly');
         else if (--this.ticks <= 0) {
           if (!this.roll) say('NotEvenANibble');
-          else { this.phase = 'bite'; this.ticks = [45, 30, 15][this.rod]! - 1; }
+          else { this.phase = 'bite'; this.move('bite'); this.ticks = [45, 30, 15][this.rod]! - 1; }
         }
         break;
       case 'bite':
-        if (a) { this.caught = true; this.phase = 'reel'; this.ticks = 16; }
+        if (a) { this.caught = true; this.phase = 'reel'; this.move('reel'); this.ticks = 16; }
         else if (--this.ticks <= 0) this.phase = 'missed';
         break;
       case 'missed':

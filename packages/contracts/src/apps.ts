@@ -1238,9 +1238,10 @@ export interface PokedexEntryView {
    * 0.81.0. The battle's entry of a new catch (`pokedex-entry`): the banner has no tabs, only `label` ("Pokédex registration
    * completed."; null in a game without the text), and nothing to press: a tap anywhere closes it once its cry has
    * ended. `black`, 0–1, over the screen as it opens and closes; `slide`, 0–1: the picture's way to where the battle
-   * shows it alone (`BattleView.caught`), over the black. Absent on the Pokédex's own entries.
+   * shows it alone (`BattleView.caught`), over the black. Absent on the Pokédex's own entries. 0.96.0
+   * `national`: the banner blinks in the National Dex's colours.
    */
-  registered?: { label: string | null; shiny: boolean; black: number; slide: number };
+  registered?: { label: string | null; shiny: boolean; black: number; slide: number; national: boolean };
 }
 
 /** What the pad's cursor stands on: PLAY, LOOP, the switch, the dial's two sides, the ball's upper half left and right, its lower half. */

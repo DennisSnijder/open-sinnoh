@@ -1045,13 +1045,14 @@ export function createGame(options: GameOptions): Game {
    */
   const stepPoketch = (frame: InputFrame) => {
     const model = poketchModel();
-    if (!model) return;
+    if (!model) return world.touchPoketch(false);
     if (fieldReplaced || poketchLoads !== world.loads) model.reload();
     fieldReplaced = false;
     poketchLoads = world.loads;
     const busy = scriptBusy();
     const t = frame.touch;
     const touch = t && (t.screen ?? 'panel') === 'panel' && !busy ? { x: t.x, y: t.y } : null;
+    world.touchPoketch(touch !== null);
     model.step({ touch, busy, moved: !world.idle() });
   };
 
