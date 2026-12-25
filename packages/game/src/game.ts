@@ -971,6 +971,10 @@ export function createGame(options: GameOptions): Game {
       // Without menu apps (headless hosts) the entry cannot be shown; the battle goes on.
       log.stub('game:pokedex-entry', 'no menu apps in this game: the Pokédex entry after a catch is skipped');
       b.run.appDone({ app: 'pokedex-entry' });
+    } else if (request?.app === 'bag-select' && request.lesson) {
+      // Nor the catching lesson's bag, which nobody answers: its one item, the ball, is picked.
+      log.stub('game:lesson-bag', "no menu apps in this game: the catching lesson's bag is skipped");
+      b.run.appDone({ app: 'bag-select', item: Object.values(request.bag).flat()[0]!.item, target: null });
     }
     const result = b.run.done();
     if (result) recordBattle(state, registries, result);

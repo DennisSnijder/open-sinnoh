@@ -5,7 +5,7 @@
  */
 import type { AppHost, AppModel, CreateApp, Registries, StubLog } from '@opensinnoh/contracts';
 import { menuContext } from './context.ts';
-import { battleBagScreen, battlePartyScreen } from './battle.ts';
+import { battleBagScreen, battlePartyScreen, lessonBagScreen } from './battle.ts';
 import { trainerCardScreen } from './card-dex.ts';
 import { evolutionScreen } from './evolution.ts';
 import { martScreen } from './mart.ts';
@@ -62,7 +62,7 @@ export const createApp: CreateApp = (request, deps) => {
     case 'mart':
       return new AppStack(withShopCamera(ctx, 'seals' in request ? sealMartScreen(ctx, request) : 'goods' in request ? decorMartScreen(ctx, request) : martScreen(ctx, request)), { app: 'mart' });
     case 'bag-select':
-      return new AppStack(battleBagScreen(ctx, request), { app: 'bag-select', item: null, target: null });
+      return new AppStack(request.lesson ? lessonBagScreen(ctx, request) : battleBagScreen(ctx, request), { app: 'bag-select', item: null, target: null });
     case 'party-select':
       return new AppStack(battlePartyScreen(ctx, request), { app: 'party-select', slot: null });
     case 'party':

@@ -130,7 +130,7 @@ export function runUntil(t: UntilTarget, until: UntilCondition, max: number): nu
 /**
  * `advance text`: A goes down for one tick on every message that waits for input, and on the blackout screen
  * (and up for the next), until a yes/no, menu, panel choice or menu app is up (an evolution scene under
- * `evolve auto|cancel` is played instead), a battle waits for the player's choice (not a wild one under
+ * `evolve auto|cancel` is played instead, and the catching lesson's bag plays itself), a battle waits for the player's choice (not a wild one under
  * `wild auto`), or the game is idle (as `until idle`). A is never pressed
  * on anything else, so it cannot talk to an object or pick an entry. Returns the ticks advanced
  * (A is up again), or null after `max`.
@@ -153,7 +153,7 @@ export function advanceText(t: UntilTarget, max: number): number | null {
     }
     tickOn(t);
     idle = t.canSave() ? idle + 1 : 0;
-    if (!down && !evolving && (idle >= IDLE_TICKS || choosing(t.view()) || (t.app() !== null && !playsEvolution(t)) || battleWaits(t))) return n;
+    if (!down && !evolving && (idle >= IDLE_TICKS || choosing(t.view()) || (t.app() !== null && !playsEvolution(t) && !lessonBag(t)) || battleWaits(t))) return n;
   }
   if (down) t.release('a');
   return null;
@@ -187,6 +187,12 @@ export function advanceMessage(t: UntilTarget, max: number): number | null {
     n++;
   }
   return null;
+}
+
+/** The catching lesson's bag is open: its hand presses the buttons, nobody else does. */
+function lessonBag(t: UntilTarget): boolean {
+  const v = t.appView();
+  return v?.app === 'bag' && v.hand !== undefined;
 }
 
 /** The open menu app's message has printed (`AppMessage.page` is gone): its own, or the card's or a contest round's inside it. */
