@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Id } from './ids.ts';
-import { bySharedSource, bySource, hasNumber, numberIndex, ownNumber, sharedNumberIndex, type Numbered } from './numbers.ts';
+import { bySharedSource, bySource, hasNumber, numberIndex, ownNumber, runningNumbers, sharedNumberIndex, type Numbered } from './numbers.ts';
 
 const records = (...rs: Numbered[]) => new Map(rs.map((r) => [r.id, r]));
 const r = (id: string, sourceIndex?: number, archive?: string): Numbered => ({ id: id as Id, ...(sourceIndex === undefined ? {} : { sourceIndex }), ...(archive ? { archive } : {}) });
@@ -30,6 +30,14 @@ describe('records by number (johto-expansion.md decision 2)', () => {
     expect(bySharedSource(items, 495)?.id).toBe('hgss:ITEM_LEVEL_BALL');
     expect(bySharedSource(items, 4)?.id).toBe('platinum:ITEM_POKE_BALL');
     expect(() => sharedNumberIndex(records(r('platinum:ITEM_HM05', 424), r('hgss:ITEM_HM05', 424)))).toThrow('platinum:ITEM_HM05 and hgss:ITEM_HM05 both have number 424 (one numbering all games share)');
+  });
+
+  it("mods' records get the numbers above the highest, in load order, and the records stay as they are", () => {
+    const items = records(r('one:ITEM_TOKEN'), r('platinum:ITEM_POKE_BALL', 4), r('hgss:ITEM_LEVEL_BALL', 495), r('two:ITEM_TOKEN'));
+    const numbers = runningNumbers(items);
+    expect([...items.keys()].map((id) => numbers.of(id))).toEqual([496, 4, 495, 497]);
+    expect(numbers.records.get(497)?.id).toBe('two:ITEM_TOKEN');
+    expect(items.get('two:ITEM_TOKEN' as Id)).toEqual({ id: 'two:ITEM_TOKEN' });
   });
 
   it("a record's own number counts against a game's constant only in that game", () => {

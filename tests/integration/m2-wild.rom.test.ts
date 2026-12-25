@@ -34,7 +34,7 @@ describe.skipIf(!romPath)('a wild battle on Route 201 (OPENSINNOH_NDS_ROM)', () 
     for (const s of registries.species.values()) if (!['platinum:SPECIES_NONE', 'platinum:SPECIES_EGG', 'platinum:SPECIES_BAD_EGG'].includes(s.id)) expect(() => data.species(s.id), s.id).not.toThrow();
     for (const m of registries.moves.values()) expect(() => data.move(m.id), m.id).not.toThrow();
     // No move becomes a custom sim entry.
-    expect(log.report().filter((s) => s.key.startsWith('battle:move-effect'))).toEqual([]);
+    expect(log.report().filter((s) => s.key.startsWith('battle:moves'))).toEqual([]);
     const bank = registries.textBanks.get('platinum:TEXT_BANK_BATTLE_STRINGS')!;
     expect(bank.sourceIndex).toBe(368);
     expect(bank.messages).toHaveLength(1269);

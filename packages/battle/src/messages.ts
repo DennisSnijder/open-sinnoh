@@ -5,7 +5,7 @@
  * TEXT_BANK_POKEMON_STAT_NAMES. The fixture pack carries original strings under the same names.
  */
 import { parseTextMarkup, printTextMarkup, type Move, type Registries } from '@opensinnoh/contracts';
-import { nsOf } from '@opensinnoh/core';
+import { baseRecord, nsOf } from '@opensinnoh/core';
 import type { Id } from '@opensinnoh/core';
 
 /** Which side's wording a message takes: the player's (`Ally`), a wild foe's, a trainer's foe's. */
@@ -372,11 +372,20 @@ export class BattleText {
     return fill(this.text(`${this.ns}:BattleParty_Text_${name}` as Id), vars);
   }
 
+  /** "X used Y!": the ROM has the whole line for each of its moves; a mod's own or renamed one takes another's, with its name. */
   moveUsed(move: Move, who: Who, user: string): string {
-    const index = (move.sourceIndex ?? NaN) * 3 + { Ally: 0, Wild: 1, Foe: 2 }[who];
-    const id = this.bank('TEXT_BANK_MOVES_USED_IN_BATTLE')[index];
-    if (!id) throw new Error(`battle: no "used" message ${index} for ${move.id}`);
-    return fill(this.text(id), [user]);
+    const bank = this.bank('TEXT_BANK_MOVES_USED_IN_BATTLE');
+    const line = (m: Move) => (m.sourceIndex === undefined ? undefined : bank[m.sourceIndex * 3 + { Ally: 0, Wild: 1, Foe: 2 }[who]]);
+    const base = baseRecord(this.reg.moves, move.id);
+    const id = base?.name === move.name ? line(move) : undefined;
+    if (id) return fill(this.text(id), [user]);
+    for (const m of this.reg.moves.values()) {
+      const other = line(m);
+      const name = baseRecord(this.reg.moves, m.id)?.name;
+      const at = other && name ? this.text(other).lastIndexOf(name) : -1;
+      if (at >= 0) return fill(this.text(other!), [user]).replace(name!, () => move.name);
+    }
+    throw new Error(`battle: no "used" message for ${move.id}`);
   }
 
   stat(stat: string): string {

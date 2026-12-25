@@ -5,7 +5,7 @@ const scale = (accuracy: number | true, n: number, d: number) => typeof accuracy
 /** Integer operations in cartridge order; returning numbers avoids the sim's fixed-point modifier chain. */
 export const accuracyAbilities = {
   noguard: { inherit: true, onAnyAccuracy(this: Battle, accuracy: number | true, target: Pokemon, source: Pokemon, move: ActiveMove) {
-    if (move.id === 'triplekick' && move.hit > 1) return accuracy;
+    if (move.multiaccuracy && move.hit > 1) return accuracy;
     if (source === this.effectState.target || target === this.effectState.target) return true;
   } },
   compoundeyes: { inherit: true, onSourceModifyAccuracy: (a: number | true) => scale(a, 130, 100) },
@@ -31,7 +31,7 @@ export const accuracyItems = {
 
 export const accuracyMoves = {
   lockon: { inherit: true, condition: { inherit: true, onSourceAccuracy(this: Battle, accuracy: number | true, target: Pokemon, source: Pokemon, move: ActiveMove) {
-    if (move.id === 'triplekick' && move.hit > 1) return accuracy;
+    if (move.multiaccuracy && move.hit > 1) return accuracy;
     if (source === this.effectState.target && target === this.effectState.source) return true;
   } } },
   gravity: { inherit: true, condition: { inherit: true, onModifyAccuracy: (a: number | true) => scale(a, 10, 6) } },

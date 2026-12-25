@@ -166,6 +166,7 @@ wrong. The ones a mod needs most:
 | `movements` | `{ "id", "steps": [{ "op": "walk_normal_north", "count": 2 }] }`: the decomp's `MOVEMENT_ACTION_*` names, lower-cased; a step's `altitude` flies the object ([below](#flying)) |
 | `trainers` | a trainer's class, party, AI, prize and lines; its own defeated flag and approach script to spot the player ([A map of your own](#a-map-of-your-own)) |
 | `staticEncounters` | a scripted wild battle ([below](#static-encounters)) |
+| `species`, `moves`, `abilities`, `types` | Pokémon and what they fight with ([below](#species-moves-abilities-and-types)) |
 | `items` | an item; one can run a script of yours ([below](#items-that-run-a-script)) |
 | `battleBackgrounds`, `battleTerrains` | a battle's arena and its platforms ([below](#battle-arenas)) |
 | `levelRules` | trainers and wild Pokémon that rise with the badges; `badges` are the game's (`platinum:BADGE_ID_COAL`, …), and one it does not have is refused with the list |
@@ -184,6 +185,27 @@ The Fogbound Valley's quest state is one saved var and a few flags:
 
 Text: one language per mod for now. A mod's text shows as written in an English or a German game. Keep each line
 within the DS message box (about 30 characters; the Fogbound Valley's ROM test measures its text in the ROM font).
+
+### Species, moves, abilities and types
+
+Records of your own and patches to the game's work in battle for the player, for wild Pokémon and for trainers and their
+AI. Leave `sourceIndex` out of your own: the game numbers them while it runs, and no save holds that number.
+
+- **A move** does what the game's moves with the same `effect` do (`platinum:BATTLE_EFFECT_BURN_HIT` is Ember's), with your
+  type, power, accuracy, PP, priority, category, `effectChance`, `target` and `flags`. Of several, the one with the same
+  target, category, type and chance is taken. Sketch's and Mimic's effects work for those
+  moves alone. Without an animation of its own (`battleAnimations`) the generic hit plays.
+- **A patch to a game's move** changes the same fields, in battle and in the menus.
+- **An ability** says which one it is `like`: `"like": "platinum:ABILITY_LEVITATE"`. In battle it is that ability under your
+  name; what the ability does in the field (a lead's effect on wild Pokémon, hatching) does not come with it.
+- **A type** has the matchups of its attacks in its own record. What the game's types do against it is a patch to theirs. The
+  Move Tester shows your type after the game's, and screens with type icons write its name.
+- **A later game's** move, ability or held item, or species, called by its name there (`my-mod:MOVE_SCALD`), does in battle
+  what the battle engine knows of it, with your record's numbers.
+- **A held item** of your own does nothing in battle otherwise.
+
+What the battle cannot do is logged once in the console (`[stub] battle:moves:my-mod:MOVE_…`), and the battle goes on: a
+move with an effect no move of the game has only deals damage.
 
 ## Patches
 
@@ -310,7 +332,7 @@ builder method:
 | Op | Builder | What it does |
 |---|---|---|
 | `opensinnoh_static_battle encounter(...)` | `s.opensinnohStaticBattle(encounter(id))` | Starts a `staticEncounters` record's battle; `get_battle_result` and `check_won_battle` read its result |
-| `opensinnoh_set_var_from_record var(...), <ref>` | `s.opensinnohSetVarFromRecord(v, item(id))` | Sets a var to a zone's, species', item's or trainer's number in the base game, for the ROM's common scripts that read a number from a var (giving an item with `CommonScript_AddItemQuantityNoLineFeed`). A mod's own records have no number: this fails for them |
+| `opensinnoh_set_var_from_record var(...), <ref>` | `s.opensinnohSetVarFromRecord(v, item(id))` | Sets a var to a zone's, species', item's or trainer's number in the base game, for the ROM's common scripts that read a number from a var (giving an item with `CommonScript_AddItemQuantityNoLineFeed`). A mod's own records have no such number: this fails for them |
 | `opensinnoh_party_follower_movement movement(...)` | `s.opensinnohPartyFollowerMovement(movement(id))` | The following Pokémon, when one is out, plays a movement that keeps it on its tile (a turn, an emote). Never waited for, so the script plays the same with or without a follower |
 | `opensinnoh_give_poketch_app poketchApp(...)` | `s.opensinnohGivePoketchApp(poketchApp(id))` | Gives the player one of your Pokétch apps (see [Pokétch apps](#pokétch-apps-and-camera-regions)); giving it twice does nothing |
 | `opensinnoh_take_poketch_app poketchApp(...)` | `s.opensinnohTakePoketchApp(poketchApp(id))` | Takes it back, with its saved state |

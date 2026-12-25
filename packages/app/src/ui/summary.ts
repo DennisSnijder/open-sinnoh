@@ -120,7 +120,7 @@ function bar(d: DrawContext, prefix: string, tiles: number, px: number, x: numbe
 
 function typeIcon(d: DrawContext, type: Id | 'physical' | 'special' | 'status', name: string, cx: number, cy: number): HTMLElement {
   const icon = d.art.typeIcon(type, d.unit);
-  const e = icon ? el('span', 'type-icon', icon) : el('span', `type-chip t-${type.slice(type.indexOf(':') + 1).toLowerCase()}`, d.text(name, 'light'));
+  const e = icon ? el('span', 'type-icon', icon) : el('span', `type-chip t-${type.slice(type.indexOf(':') + 1).toLowerCase()}`, d.text(name || (d.registries.types.get(type as Id)?.name ?? ''), 'light'));
   e.title = name;
   return at(e, cx - 16, cy - 8, 32, 16);
 }

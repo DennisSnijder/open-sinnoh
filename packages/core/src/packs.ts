@@ -186,6 +186,15 @@ export function bothChange(a: PackData, b: PackData): Record<string, number> {
   return counts;
 }
 
+/** Per registry map: the records mods touched, as the base game and its add-ons have them (undefined: a mod's own). */
+const beforeMods = new WeakMap<ReadonlyMap<Id, { id: Id }>, Map<Id, RegistryRecord | undefined>>();
+
+/** The record as the base game and its add-ons have it, before any mod: undefined for a mod's own record. */
+export function baseRecord<T extends { id: Id }>(records: ReadonlyMap<Id, T>, id: Id): T | undefined {
+  const touched = beforeMods.get(records);
+  return touched?.has(id) ? (touched.get(id) as T | undefined) : records.get(id);
+}
+
 /**
  * Applies packs in order: add/replace records (later packs win), remove, patch, bind labels.
  * Disabling a pack = loading again without it; nothing is reverse-patched.
@@ -200,6 +209,12 @@ export function loadPacks(
   const labels = new Map<Id, { pack: string; binding: LabelBinding }>();
   const overrides: LabelOverride[] = [];
   const reg = (name: string) => (registries[name] ??= new Map());
+  const touch = (name: string, id: Id) => {
+    const records = reg(name);
+    let touched = beforeMods.get(records);
+    if (!touched) beforeMods.set(records, (touched = new Map()));
+    if (!touched.has(id)) touched.set(id, records.get(id));
+  };
   const bind = (pack: string, label: Id, binding: LabelBinding) => {
     const prev = labels.get(label);
     if (prev) overrides.push({ label, previousPack: prev.pack, pack });
@@ -218,6 +233,7 @@ export function loadPacks(
         if (seen.has(r.id)) throw new PackError(`${pid}: duplicate ${name} record ${r.id}`);
         if (foreign(r.id) && !reg(name).has(r.id)) throw new PackError(`${pid}: new ${name} record ${r.id} is outside the mod's namespace (${pid}:…)`);
         seen.add(r.id);
+        if (p.manifest.base !== undefined) touch(name, r.id);
         reg(name).set(r.id, r);
       }
     }
@@ -237,6 +253,7 @@ export function loadPacks(
         throw e;
       }
       if (next.id !== patch.id) throw new PackError(`${pid}: patch may not change id of ${patch.id}`);
+      if (p.manifest.base !== undefined) touch(patch.registry, patch.id);
       reg(patch.registry).set(patch.id, next);
     }
     for (const [label, commands] of Object.entries(p.scripts.labels)) {

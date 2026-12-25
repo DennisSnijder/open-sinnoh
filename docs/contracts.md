@@ -40,6 +40,9 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
   and `Item.useConsumes?` (each use takes one); `BattleBackground.terrain?` (an arena's own platforms, in place of the ones its
   name gave). The loader refuses, naming the mod and the record: a `useLabel` with no such script or beside a `fieldUse`, a
   `useConsumes` without it, a `terrain` with no such record, and a `levelRules` badge that no game has.
+- 0.93.0: `Ability.like?`, the ability a mod's own one behaves like in battle. One without a `like` itself, or the pack does not
+  load. Species, moves, abilities, items and types without a `sourceIndex` get a number while the game runs (core
+  `runningNumbers`), never in a record, a var or a save.
 - 0.92.0: `BattleView.enemyTrainer.introAt?` and `enemyTrainer2.introAt?`, the tick at which a trainer's picture starts its
   intro animation.
 - 0.90.0: the DS's screen fades. `FadeView` (`World.fadeState`, `GameSnapshot.fade`) has `shape?` (`FadeShape`) and `mapChange?`;

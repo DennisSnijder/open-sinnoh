@@ -928,6 +928,8 @@ export interface Ability {
   name: string;
   /** Description text (0.12.0; decomp TEXT_BANK_ABILITY_DESCRIPTIONS). */
   description: Id;
+  /** 0.93.0. The ability (without a `like` of its own) a mod's ability behaves like in battle; it keeps its own name. */
+  like?: Id;
 }
 
 /** A type (`platinum:TYPE_FIRE`). The matchup chart is battle data. */
