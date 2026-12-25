@@ -1,6 +1,6 @@
 /** Finds a pack folder and its dependencies on disk (sibling folders by manifest id, or --dependency). */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { ReplayResolver } from '@opensinnoh/game';
 import { PackError, readPackFolder, type Id, type PackData } from '@opensinnoh/core';
 
@@ -47,6 +47,8 @@ function siblingPacks(parent: string): Map<string, string> {
 
 /** The OpenSinnoh checkout this CLI runs from. */
 export const CHECKOUT = resolve(import.meta.dirname, '../../..');
+/** Whether a pack's folder holds ROM material: the checkout's own packs are original, anything else is a player's import. */
+export const fromRom = (dir: string): boolean => !resolve(dir).startsWith(join(CHECKOUT, 'packs') + sep);
 /** Where `opensinnoh import` puts the player's base game by default (git-ignored: ROM-derived). */
 export const LOCAL_IMPORTS = join(CHECKOUT, '.opensinnoh-cache');
 

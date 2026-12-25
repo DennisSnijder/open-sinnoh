@@ -1,6 +1,6 @@
 /**
- * `pnpm opensinnoh <command>`:
- *   check <pack> [--all] [--dependency id=path]...      validate records and references (JSON on stdout; --all: the base's findings too)
+ * `pnpm opensinnoh <command>` (check, test, coverage and sweep also give their result as JSON on stdout, check and test only when it is not a terminal):
+ *   check <pack> [--all] [--dependency id=path]...      validate records and references (--all: the base's findings too)
  *   test <pack> [--browser] [--replay f]... [--seed n]   run replays headless (and through the app)
  *   import <rom> --output <git-ignored dir> [--base heartgold]   build the base pack from a ROM (HGSS: the hgss asset pack, or with --base heartgold the HeartGold base)
  *   build <pack>                                         compile scripts/*.ts to scripts.ir and poketch/*.ts to .js
@@ -15,8 +15,8 @@ import { existsSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
-import { writeScripts } from './build-command.ts';
-import { checkPack, checkSummary } from './check.ts';
+import { buildPack, writeScripts } from './build-command.ts';
+import { checkMod, checkSummary } from './check.ts';
 import { coverageReport, coverageSummary } from './coverage.ts';
 import { ejectToPack } from './eject-command.ts';
 import { loadEngine } from './engine.ts';
@@ -65,6 +65,12 @@ function int(s: string | undefined, name: string): number | undefined {
   return Number(s);
 }
 
+/** The result as JSON for a program that reads the output, and its summary for a person. */
+function report(result: object, summary: string): void {
+  if (!process.stdout.isTTY) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+  process.stderr.write(summary + '\n');
+}
+
 const USAGE = 'usage: opensinnoh check <pack> [--all] | test <pack> [--browser] | import <rom> --output <dir> | build <pack> | new <mod-id> [--base b] | eject <label> --pack <mod> | pack <mod> | dev <pack...> | coverage <pack> [--zones re] | sweep <pack> [--zones re] [--ticks n]';
 
 export async function main(argv: readonly string[]): Promise<number> {
@@ -74,14 +80,14 @@ export async function main(argv: readonly string[]): Promise<number> {
     case 'check': {
       const pack = args.positional[0];
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh check <pack> [--all] [--dependency id=path]');
-      const result = checkPack(pack, args.dependencies, args.flags.has('all'));
-      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-      process.stderr.write(checkSummary(result) + '\n');
+      const result = await checkMod(pack, args.dependencies, args.flags.has('all'));
+      report(result, checkSummary(result));
       return result.ok ? 0 : 1;
     }
     case 'test': {
       const pack = args.positional[0];
       if (!pack || args.positional.length > 1) throw new Error('usage: opensinnoh test <pack> [--browser] [--replay file]... [--seed n]');
+      await buildPack(pack);
       const browser = args.flags.has('browser') ? (await import('./browser.ts')).runBrowserReplays : undefined;
       const result = await testPack({
         packDir: pack,
@@ -92,8 +98,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         engine: loadEngine,
         ...(browser ? { browser } : {}),
       });
-      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-      process.stderr.write(testSummary(result) + '\n');
+      report(result, testSummary(result));
       return result.ok ? 0 : 1;
     }
     case 'import': {

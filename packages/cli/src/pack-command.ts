@@ -8,11 +8,10 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { dirname, join, posix, resolve } from 'node:path';
 import { zipSync } from 'fflate';
 import { loadGamePacks } from '@opensinnoh/game';
-import { writeScripts } from './build-command.ts';
 import { EJECTED_MARK } from './eject-command.ts';
-import { checkPack } from './check.ts';
+import { checkMod } from './check.ts';
+import { copiedFromGame } from './copies.ts';
 import { modFolder, sizeProblem } from './mod-files.ts';
-import { writePoketchApps } from './poketch-build.ts';
 import { CHECKOUT, loadWorkspace } from './workspace.ts';
 
 const PACK_FILES = ['pack.json', 'data.json', 'patches.json', 'remove.json', 'scripts.ir'];
@@ -24,6 +23,8 @@ export interface Packed {
   bytes: number;
   /** The labels of the packs below that the mod overrides (an override is often an edited ROM script: `packWarning`). */
   overrides: string[];
+  /** The check's warnings, and what the mod seems to have copied of the game (copies.ts). */
+  warnings: string[];
 }
 
 /** The mod's own `.ts` files under scripts/, as paths relative to the mod. */
@@ -37,11 +38,9 @@ function scriptFiles(dir: string, path = 'scripts'): string[] {
 export async function packMod(packDir: string, dependencies: Record<string, string> = {}, output?: string): Promise<Packed> {
   const dir = resolve(packDir);
   // A script eject wrote is the game's (your ROM's, for platinum): never in a mod. Rewritten as your own, it loses the mark.
-  const ejected = scriptFiles(dir).filter((f) => readFileSync(join(dir, f), 'utf8').startsWith(EJECTED_MARK));
-  if (ejected.length) throw new Error(`${ejected.join(', ')} ${ejected.length === 1 ? 'was' : 'were'} written by opensinnoh eject: a mod may hold only scripts you wrote. Write your own from it (and drop its first line), or take it out of scripts/: docs/modding.md#rom-content-what-you-may-never-share`);
-  if (existsSync(join(dir, 'scripts'))) await writeScripts(dir);
-  writePoketchApps(dir);
-  const check = checkPack(dir, dependencies);
+  const ejected = scriptFiles(dir).filter((f) => readFileSync(join(dir, f), 'utf8').includes(EJECTED_MARK));
+  if (ejected.length) throw new Error(`${ejected.join(', ')} ${ejected.length === 1 ? 'was' : 'were'} written by opensinnoh eject: a mod may hold only scripts you wrote. Write your own from it (and drop the line that says so), or take it out of scripts/: docs/modding.md#rom-content-what-you-may-never-share`);
+  const check = await checkMod(dir, dependencies);
   const errors = check.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length) throw new Error(`${packDir} does not check clean:\n${errors.map((d) => `  ${d.location}: ${d.message}`).join('\n')}`);
 
@@ -55,22 +54,29 @@ export async function packMod(packDir: string, dependencies: Record<string, stri
   if (taken) throw new Error(`${id} is the id of a pack that comes with OpenSinnoh: give the mod an id of its own`);
 
   // What the game reads: the pack's own files, every file its records name (`<id>:<path>`), and what its glTFs name.
-  const sorted = [...PACK_FILES.filter((f) => existsSync(join(dir, f))), ...modFolder(dir, ws.packs[0]!, loadGamePacks(ws.packs)).files].sort();
+  const assets = modFolder(dir, ws.packs[0]!, loadGamePacks(ws.packs)).files;
+  const copies = copiedFromGame(ws, assets);
+  if (copies.refused.length) {
+    throw new Error(`${packDir} holds copies of the game, which you may not share: docs/modding.md#rom-content-what-you-may-never-share\n${copies.refused.map((c) => `  ${c}`).join('\n')}\nName a file of the game by its id, and write the scripts yourself.`);
+  }
+  const sorted = [...PACK_FILES.filter((f) => existsSync(join(dir, f))), ...assets].sort();
   const tooBig = sizeProblem(id, sorted.map((f) => statSync(join(dir, f)).size));
   if (tooBig) throw new Error(tooBig);
   const zip = zipSync(Object.fromEntries(sorted.map((f) => [f, new Uint8Array(readFileSync(join(dir, f)))])));
   const file = resolve(output ?? join(dirname(dir), `${id}-${version}.zip`));
   writeFileSync(file, zip);
-  return { file, files: sorted, bytes: zip.byteLength, overrides: check.overrides.filter((o) => o.pack === id).map((o) => o.label) };
+  return { file, files: sorted, bytes: zip.byteLength, overrides: check.overrides.filter((o) => o.pack === id).map((o) => o.label), warnings: [...check.diagnostics.map((d) => `${d.location}: ${d.message}`), ...copies.warnings] };
 }
 
 /**
- * The warning `pack` prints for a mod that overrides labels: an override often starts as an ejected ROM script, and a
+ * The warnings `pack` prints. One is for a mod that overrides labels: an override often starts as an ejected ROM script, and a
  * mod may hold only scripts its author wrote. Not a refusal: a modder can rewrite a label from scratch.
  */
 export function packWarning(p: Packed): string | null {
-  if (!p.overrides.length) return null;
+  const warnings = p.warnings.map((w) => `warning: ${w}`);
+  if (!p.overrides.length) return warnings.join('\n') || null;
   return [
+    ...warnings,
     `warning: the mod replaces ${p.overrides.length} label${p.overrides.length === 1 ? '' : 's'} of the game below it: ${p.overrides.join(', ')}.`,
     `  A replaced label is often an ejected script of your ROM, edited. Share only scripts you wrote yourself:`,
     `  docs/modding.md#rom-content-what-you-may-never-share`,
