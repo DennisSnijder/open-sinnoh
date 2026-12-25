@@ -21,6 +21,8 @@ import { DISTORTION_FOG, DistortionProps, DistortionSky, distortionCamera } from
 import { cameraOffset, DEG, groundReach, viewToWorld } from './camera.ts';
 import { CameraRegions } from './camera-regions.ts';
 import { keepInBounds } from './camera-bounds.ts';
+import { allowedView, emptyPart, groundAt, photoAim, PHOTO_LIMITS, photoMode, type Lens, type PhotoMode, type PhotoView, type Ray } from './photo.ts';
+import { showsLand } from './photo-land.ts';
 import { WeatherOverlay, weatherCameraScale } from './weather.ts';
 import { FlashLimiter } from './flash.ts';
 import { billboardLight, lightAt, type LightTemplate } from './lighting.ts';
@@ -178,6 +180,9 @@ class Field implements FieldRenderer {
   private enhancedLoading = false;
   /** The enhanced camera replaced the DS camera's projection last frame. */
   enhancedCamera = false;
+  /** Photo mode drew the last frame (photo.ts), and what its view was last checked against. */
+  private photo = false;
+  private photoChecked = '';
   /** `RenderDebug.syncTiming`'s GPU timer queries in flight (null: the browser has no timer query). */
   private gpuQueries: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; pending: WebGLQuery[] } | null = null;
   private matrix: Id | null = null;
@@ -488,6 +493,60 @@ class Field implements FieldRenderer {
     this.cameraTarget.copy(target);
   }
 
+  /**
+   * Photo mode: `camera`, as the game placed it, turned and moved to the player's view (photo.ts), which is brought inside
+   * what the land allows first. The point it turns about is where the game's camera looks, at the height of `aim`.
+   */
+  private placePhoto(mode: PhotoMode, aim: THREE.Vector3, target: THREE.Vector3, place: Place): void {
+    const { camera } = this;
+    const rec = this.cameraRecord!;
+    const forward = camera.getWorldDirection(new THREE.Vector3());
+    const about = camera.position.clone().addScaledVector(forward, (aim.y - camera.position.y) / forward.y);
+    const distance = camera.position.distanceTo(about);
+    const perspective = camera instanceof THREE.PerspectiveCamera;
+    const lens: Lens = { perspective, distance, tan: perspective ? Math.tan((camera.fov / 2) * DEG) : camera.top / distance, aspect: this.aspect, far: rec.far * 1.8 };
+    const own: PhotoView = { turn: 0, tilt: Math.asin(-forward.y) / DEG, zoom: 1, right: 0, away: 0 };
+    mode.own = own;
+    mode.view ??= own;
+    const checked = JSON.stringify([mode.view, lens, about, this.stats.chunkBuilds]);
+    if (checked !== this.photoChecked) {
+      const chunkAt = (x: number, z: number) => {
+        const cell = this.grid!.chunkAt(x, z)?.cell;
+        return cell === undefined ? undefined : (this.chunks.byCell.get(cell)?.group ?? null);
+      };
+      const land = ({ from, along }: Ray) => showsLand({ from: [from[0] + about.x, from[1] + about.y, from[2] + about.z], along }, about.y, lens.far, chunkAt);
+      const limits = underSky(place) ? PHOTO_LIMITS.outside : PHOTO_LIMITS.inside;
+      const ground = { lens, land, ...limits };
+      // A platform in the open (Spear Pillar) has a backdrop where its land ends.
+      const most = this.weather.under() ? 1 : limits.empty;
+      mode.view = allowedView(mode.view, ground, Math.min(most, emptyPart(own, ground, 1).share));
+      this.photoChecked = JSON.stringify([mode.view, lens, about, this.stats.chunkBuilds]);
+    }
+    const view = mode.view;
+    const middle = about.clone();
+    const at = photoAim(view);
+    about.x += at.x;
+    about.z += at.z;
+    camera.position.set(0, Math.sin(view.tilt * DEG) * distance, Math.cos(view.tilt * DEG) * distance).applyAxisAngle(new THREE.Vector3(0, 1, 0), view.turn * DEG).add(about);
+    camera.lookAt(about);
+    camera.far = lens.far;
+    camera.zoom = view.zoom;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const r = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      const p = groundAt(view, lens, x, y);
+      if (!p) continue;
+      p.x += middle.x - target.x;
+      p.z += middle.z - target.z;
+      r.minX = Math.min(r.minX, p.x);
+      r.maxX = Math.max(r.maxX, p.x);
+      r.minZ = Math.min(r.minZ, p.z);
+      r.maxZ = Math.max(r.maxZ, p.z);
+    }
+    this.reach = r;
+  }
+
   /** The camera's last target (the ground plane the touch picks on: ov5_GetPositionFromTouchCoordinates). */
   private readonly cameraTarget = new THREE.Vector3();
 
@@ -643,8 +702,16 @@ class Field implements FieldRenderer {
       const b = this.baseReach;
       this.reach = r ? { minX: Math.min(b.minX, r.minX), maxX: Math.max(b.maxX, r.maxX), minZ: Math.min(b.minZ, r.minZ), maxZ: Math.max(b.maxZ, r.maxZ) } : b;
     }
+    const photo = dw || view.viewCamera ? null : photoMode();
+    if (photo) this.placePhoto(photo, aim, target, place);
+    else if (this.photo && !this.enhancedCamera) {
+      // The angled camera has set its own lens again.
+      this.camera.far = this.cameraRecord!.far;
+      this.applyProjection();
+    }
+    this.photo = !!photo;
     const dsPitch = this.cameraRecord!.angle[0];
-    setBedShift(enhanced && this.enhancedCamera ? angledPitch(dsPitch) : dsPitch, dsPitch);
+    setBedShift(photo ? photo.view!.tilt : enhanced && this.enhancedCamera ? angledPitch(dsPitch) : dsPitch, dsPitch, photo?.view!.turn);
     if (view.cameraFov) this.magnify(view.cameraFov.prev + (view.cameraFov.cur - view.cameraFov.prev) * alpha);
     this.stats.actors = this.actors.draw(view, alpha);
     if (enhanced) enhanced.castShadows(this.scene, this.actors.casters(), view.clock.seconds, place, this.weather.overGround().fair, (x, z, y) => this.grid!.heightAt(x, z, y));
@@ -668,7 +735,7 @@ class Field implements FieldRenderer {
     // The angled camera's fog reads linear view depth; at the target it is the DS camera's (composite.ts LinearFog). A
     // zone's fog camera (Zone.fogCamera): the fog is that camera's at the same distance from the target, whatever draws.
     const fogCamera = zone.fogCamera && !dw ? need(this.reg.cameras, zone.fogCamera, 'camera') : null;
-    if (fogCamera || (enhanced && this.enhancedCamera)) {
+    if (fogCamera || photo || (enhanced && this.enhancedCamera)) {
       this.camera.updateMatrixWorld();
       const depth = -aim.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
       const ds = fogCamera ?? rec;
@@ -680,7 +747,7 @@ class Field implements FieldRenderer {
     for (const c of this.chunks.byCell.values()) if (c.group) c.group.visible = !this.debug.spritesOnly;
     this.composite.clear(this.renderer);
     // The angled camera cuts away what stands between it and the player (cutaway.ts), for this render only.
-    const player = this.enhancedCamera && this.actors.player?.visible ? this.actors.player : null;
+    const player = this.enhancedCamera && !photo && this.actors.player?.visible ? this.actors.player : null;
     placeCutaway(this.camera, player?.feet ?? null, player?.frameSize ?? 0, this.composite.target.width, this.composite.target.height, this.dsPixel);
     this.renderer.render(this.scene, this.camera);
     placeCutaway(this.camera, null, 0, 0, 0, 1);

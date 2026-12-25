@@ -1,3 +1,4 @@
+import { Vector2 } from 'three';
 /**
  * What water a map material is, by its texture's name in the ROMs. The field's second target carries it to the enhanced
  * visuals (composite.ts `FieldOutput.water`); the DS look does not read it. Banks and foam (`seaside3`, `searock`,
@@ -22,20 +23,21 @@ export function waterOf(material: string): Water {
 /**
  * A see-through pond (Solaceon's, Lake Verity's banks) is a hole in the ground with a sheet of water in it and a painted
  * bed lying 24 to 32 units under that, cut to the hole as the DS camera sees it. The enhanced visuals' angled camera looks
- * in lower, past the bed's north edge into the void: the bed moves north by what that camera sees farther. One shared
- * uniform; 0 with the DS camera.
+ * in lower, past the bed's north edge into the void, and photo mode's from a side: the bed moves (x, z) to where that
+ * camera sees it as the DS camera does. One shared uniform; 0 with the DS camera.
  */
-export const BED_SHIFT = { value: 0 };
+export const BED_SHIFT = { value: new Vector2() };
 
 /** How deep a bed lies, units (its two depths' middle). */
 export const BED_DEPTH = 28;
 
 /** Vertex code after `begin_vertex`. */
 export const BED_GLSL = /* glsl */ `
-  transformed.z -= uBedShift;`;
+  transformed.xz += uBedShift;`;
 
-/** `drawn` and `ds`: the pitches (degrees below the horizon) of the drawing camera and the DS camera. */
-export function setBedShift(drawn: number, ds: number): void {
-  const across = (pitch: number) => 1 / Math.tan((Math.abs(pitch) * Math.PI) / 180);
-  BED_SHIFT.value = BED_DEPTH * (across(drawn) - across(ds));
+/** `drawn` and `ds`: the pitches (degrees below the horizon) of the drawing camera and the DS camera; `turn`: how far the drawing one is turned. */
+export function setBedShift(drawn: number, ds: number, turn = 0): void {
+  const across = (pitch: number) => BED_DEPTH / Math.tan((Math.abs(pitch) * Math.PI) / 180);
+  const yaw = (turn * Math.PI) / 180;
+  BED_SHIFT.value.set(-across(drawn) * Math.sin(yaw), across(ds) - across(drawn) * Math.cos(yaw));
 }

@@ -156,7 +156,7 @@ export function fieldOutputs<M extends THREE.Material>(material: M, out: FieldOu
     if (out.cutaway) Object.assign(shader.uniforms, { uCutaway: CUTAWAY, uCutawayPixel: CUTAWAY_PIXEL });
     if (out.water === WATER.bed) {
       shader.uniforms.uBedShift = BED_SHIFT;
-      shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uBedShift;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform vec2 uBedShift;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>${BED_GLSL}`);
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `layout(location = 1) out highp vec4 pc_fragField;\nuniform vec4 uFieldId;\n${out.cutaway ? 'uniform vec4 uCutaway;\nuniform float uCutawayPixel;\n' : ''}void main() {${out.cutaway ? CUTAWAY_GLSL : ''}`)
