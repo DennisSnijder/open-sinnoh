@@ -28,7 +28,7 @@ export const SE = {
   throw: 1802,
   ballHit: 1800,
   ballRock: 1534,
-  /** A ball on the ground: each bounce lower (KON, KON2, KON3, KON4); the first is also the trainer's block. */
+  /** A ball on the ground: each bounce lower (KON, KON2, KON3, KON4); the first is also the trainer's block, and "1, 2, and… Poof!". */
   bounce: [1510, 1511, 1512, 1513],
   /** The ball clicks shut for good (GETTING). */
   caught: 1801,
@@ -37,8 +37,6 @@ export const SE = {
    * 1798 SEQ_SE_DP_BOWA2; 1744 SEQ_SE_DP_SLOT01 is the first).
    */
   ballOpen: 1798,
-  /** "1, 2, and… Poof!" (KON). */
-  poof: 1510,
 } as const;
 
 /** The fanfares in the battle's texts (SEQ_FANFA1: a new level, a learned move; SEQ_FANFA5: "Gotcha!"), by Platinum's numbers. */

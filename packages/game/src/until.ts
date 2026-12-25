@@ -586,9 +586,9 @@ function sendFirst(t: UntilTarget): void {
 export function battleCatch(t: UntilTarget, ball: Id, max: number): number | null {
   for (let n = 1; n <= max; n++) {
     const p = promptView(t)?.prompt;
-    // The Pokédex entry of a new species (a menu app the game hosts): A closes it.
+    // The Pokédex entry of a new species (a menu app the game hosts): A closes it, once its cry has ended, so press after press.
     if (p?.kind === 'pokedex') {
-      if (t.app() !== null) t.press('a');
+      if (t.app() !== null && n % 2) t.press('a');
       tickOn(t);
       t.release('a');
       continue;

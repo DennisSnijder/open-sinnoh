@@ -3111,7 +3111,7 @@ class BattleController implements Battle, ProtocolHost, CatchingHost, SendOutHos
     if (cue === 1) return s?.sePlaying?.() ?? false;
     if (cue === 2) return s?.waitFanfare?.() ?? false;
     if (cue === 3) s?.fanfare?.(FANFARE.caught);
-    else if (cue === 4) this.engineSe(SE.poof);
+    else if (cue === 4) this.engineSe(SE.bounce[0]);
     else if (cue === 5) s?.fanfare?.(FANFARE.levelUp);
     return false;
   }
