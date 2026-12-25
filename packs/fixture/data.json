@@ -839,6 +839,24 @@
    }
   },
   {
+   "id": "fixture:FLDEFF_DISGUISE_MOUND",
+   "sourceIndex": 26,
+   "name": "DISGUISE_MOUND_ROCK",
+   "sprite": "fixture:SPRITE_EFFECTS"
+  },
+  {
+   "id": "fixture:FLDEFF_REVEAL_SMOKE",
+   "sourceIndex": 27,
+   "name": "REVEAL_SMOKE",
+   "sprite": "fixture:SPRITE_EFFECTS",
+   "animations": {
+    "smoke": {
+     "clip": "smoke",
+     "ticks": 7
+    }
+   }
+  },
+  {
    "id": "fixture:FLDEFF_CUT",
    "name": "CUT",
    "sprite": "fixture:SPRITE_EFFECTS",

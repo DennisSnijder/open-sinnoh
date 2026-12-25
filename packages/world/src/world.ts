@@ -74,12 +74,14 @@ export { TILE, CHUNK_TILES, CHUNK_SIZE } from './tiles.ts';
 
 /** OBJ_EVENT_GFX_SNOWBALL and the field effect of its break (fldeff model 78 with its pattern 165; importer gyms/). */
 const SNOWBALL_GFX = 0x76;
+/** Base of the disguised trainers' mounds' keys (`cover`), away from the live effects' keys. */
+const COVER_EFFECT_KEY = 0x7d000000;
 /** The bridges' one-shot clip use (`Prop.animations`). */
 const BRIDGE_CLIP = 'bridge';
 const SNOWBALL_BREAK = 'SNOWPOINT_GYM_SNOWBALL_BREAK';
 export { MOVEMENT_TYPE_FOLLOW_PLAYER } from './movement-types.ts';
 import { LOOK_TYPES, MOVEMENT_TYPE_FOLLOW_PLAYER, hasTypeState, isKnownType, updateType, type TypeHost } from './movement-types.ts';
-import { DISGUISE_DEPTH, DISGUISE_TYPES } from './npc-types.ts';
+import { DISGUISE_COVERS, DISGUISE_DEPTH, DISGUISE_TYPES, disguised } from './npc-types.ts';
 import { mapChangeWeather, yearlyWeather } from './weather.ts';
 import { WeatherTasks } from './weather-tasks.ts';
 import { entrance, specialDestination, type Location } from './special-location.ts';
@@ -1992,11 +1994,13 @@ export class FieldWorld implements OpenSinnohWorld {
 
     for (const a of this.allActors()) {
       if (a.motion?.jump && a.motion.elapsed === 0 && a.motion.jumpAxis === undefined) this.sound.play(a.motion.takeoff ?? 1547);
+      if (a.motion?.lift === 'reveal' && a.motion.elapsed === 0) this.effects.add(FLDEFF.REVEAL_SMOKE, 'smoke', [tileCentre(a.x), a.y, tileCentre(a.z)]);
       const done = advance(a);
       if (done?.kind === 'walk' && done.jump) {
         this.sound.play(1607);
         this.landed(a, done);
       }
+      if (done?.lift === 'reveal') this.landed(a, done);
       if (done?.kind === 'walk') this.sink(a);
       if (a === p && done?.kind === 'walk' && (done.fromX !== a.x || done.fromZ !== a.z)) this.avatar.stepEnded();
       if (a === p && done?.source === 'input' && turned(done)) this.turnCompleted = true;
@@ -2372,6 +2376,7 @@ export class FieldWorld implements OpenSinnohWorld {
       ...(a.air || a.airPrev ? { altitude: { cur: a.air, prev: a.airPrev } } : {}),
       ...(object ? { home: a.cloneOf ?? a.zone } : {}),
       ...(a.roll ? { roll: a.roll } : {}),
+      ...(disguised(a) ? { noShadow: true as const } : {}),
       ...(a.paletteDarkness !== undefined ? { paletteDarkness: a.paletteDarkness } : {}),
     };
   }
@@ -2382,7 +2387,7 @@ export class FieldWorld implements OpenSinnohWorld {
    * or carried object), placed as `spawn` places them. Clones are left out: their object is live or
    * previewed itself. So are var sprites: the zone's onTransition sets the var before its objects spawn.
    */
-  private previews(): ActorView[] {
+  private previews(covers: EffectView[]): ActorView[] {
     if (this.matrixEvents?.matrix !== this.matrix.id) {
       const events: { zone: Id; ev: ObjectEvent }[] = [];
       // Only zones a connection reaches (cells of this matrix): interiors share matrices without being neighbours.
@@ -2419,12 +2424,26 @@ export class FieldWorld implements OpenSinnohWorld {
       this.sink(a);
       this.updatePosition(a);
       a.prev = a.cur;
+      this.cover(a, covers);
       out.push(this.actorView(a, true));
     }
     return out;
   }
 
+  /** sub_0206A1AC: the mound over a trainer still in disguise (`npc-types.ts`), on its tile's ground. It never moves: keyed by its tile. */
+  private cover(a: Actor, out: EffectView[]): void {
+    if (!disguised(a)) return;
+    const anim = DISGUISE_COVERS[a.movementType]!;
+    const effect = this.effects.record(FLDEFF.DISGUISE_MOUND, anim);
+    if (!effect) return;
+    const at: Vec3 = [tileCentre(a.x), a.y, tileCentre(a.z)];
+    out.push({ key: COVER_EFFECT_KEY + a.z * 0x1000 + a.x, effect, cur: at, prev: at, anim, tick: 0 });
+  }
+
   view(): FieldView {
+    const covers: EffectView[] = [];
+    const previews = this.previews(covers);
+    for (const a of this.actors.values()) if (!this.featureActors.has(a)) this.cover(a, covers);
     const actors: ActorView[] = [this.actorView(this.hero, false)];
     const soilEffects: EffectView[] = [];
     const berries = newGameRecord(this.reg).berries;
@@ -2459,10 +2478,10 @@ export class FieldWorld implements OpenSinnohWorld {
       weather: weather.id,
       darkness: weather.darkness ? { radius: weather.darkness.radius } : this.flashOpening && { radius: this.flashOpening.radius, opening: { cur: this.flashOpening.tick / FLASH_TICKS, prev: Math.max(0, this.flashOpening.tick - 1) / FLASH_TICKS } },
       ...(Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) > 0 ? { lightning: Math.max(this.weatherTasks.flash(), this.cameraFlashLevel()) } : {}),
-      effects: [...this.effects.view(), ...(feature?.effects ?? []), ...soilEffects, ...this.radarEffects(), ...(this.ug?.effects() ?? [])],
+      effects: [...this.effects.view(), ...covers, ...(feature?.effects ?? []), ...soilEffects, ...this.radarEffects(), ...(this.ug?.effects() ?? [])],
       cameraOffset: [this.cameraOffset[0] + this.cameraShake[0], this.cameraOffset[1] + this.cameraShake[1], this.cameraOffset[2]],
       clock: { seconds: secondsSinceMidnight(clock), period: dayPeriod(clock.hour) },
-      previews: this.previews(),
+      previews,
     };
     if (this.storyScene) view.storyScene = this.storyScene;
     const fly = this.flyScene();

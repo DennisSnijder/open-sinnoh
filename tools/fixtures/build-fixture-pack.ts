@@ -581,6 +581,8 @@ const data = {
     { id: id('FLDEFF_LANDING_DUST'), sourceIndex: 0x17, name: 'LANDING_DUST', sprite: id('SPRITE_EFFECTS'), animations: { dust: { clip: 'dust', ticks: 9 } } },
     { id: id('FLDEFF_VERY_TALL_GRASS'), sourceIndex: 0x18, name: 'VERY_TALL_GRASS', sprite: id('SPRITE_EFFECTS'), animations: { rustle: { clip: 'rustle', ticks: 13 } } },
     { id: id('FLDEFF_MUD_GRASS'), sourceIndex: 0x19, name: 'MUD_GRASS', sprite: id('SPRITE_EFFECTS'), animations: { rustle: { clip: 'rustle', ticks: 3 } } },
+    { id: id('FLDEFF_DISGUISE_MOUND'), sourceIndex: 0x1a, name: 'DISGUISE_MOUND_ROCK', sprite: id('SPRITE_EFFECTS') },
+    { id: id('FLDEFF_REVEAL_SMOKE'), sourceIndex: 0x1b, name: 'REVEAL_SMOKE', sprite: id('SPRITE_EFFECTS'), animations: { smoke: { clip: 'smoke', ticks: 7 } } },
     // Destroy-obstacle animations (no renderer index: found by name).
     { id: id('FLDEFF_CUT'), name: 'CUT', sprite: id('SPRITE_EFFECTS'), animations: { cut: { clip: 'cut', ticks: 45 } } },
     { id: id('FLDEFF_ROCK_SMASH'), name: 'ROCK_SMASH', sprite: id('SPRITE_EFFECTS'), animations: { smash: { clip: 'smash', ticks: 45 } } },

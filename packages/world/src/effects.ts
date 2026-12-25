@@ -30,6 +30,10 @@ export const FLDEFF = {
   VERY_TALL_GRASS: 0x18,
   /** Grass over mud (ov5_021F3A50): rustles 2 frames, then holds. */
   MUD_GRASS: 0x19,
+  /** The cover of a disguised trainer (ov5_021F3D00): snow, sand, rock or grass. */
+  DISGUISE_MOUND: 0x1a,
+  /** The smoke a disguised trainer jumps out of (ov5_021F3E74): plays its clip once. */
+  REVEAL_SMOKE: 0x1b,
 } as const;
 
 /**
@@ -87,6 +91,7 @@ const AXIS: Record<Facing, string> = { up: 'VERTICAL', down: 'VERTICAL', left: '
 function recordName(anim: string, facing: Facing | undefined): string | undefined {
   const dir = (facing ?? 'down').toUpperCase();
   const axis = AXIS[facing ?? 'down'];
+  if (anim.startsWith('mound-')) return `DISGUISE_${anim.toUpperCase().replace('-', '_')}`;
   return { footprints: `FOOTPRINT_SAND_${dir}`, 'bike-tracks': `TRACK_SAND_${axis}`, 'snow-shallow': `FOOTPRINT_SNOW_${dir}`, 'snow-shadow': `FOOTPRINT_SNOW_${dir}`, 'snow-deep': `TRACK_SNOW_${axis}` }[anim];
 }
 
@@ -108,20 +113,23 @@ export class Effects {
     }
   }
 
+  /** The `fieldEffects` record a renderer draws, or null in a pack without one (logged as a stub). */
+  record(renderer: number, anim: string, facing?: Facing): Id | null {
+    const records = this.byIndex.get(renderer) ?? [];
+    const effect = records.length > 1 ? records.find((r) => r.name === recordName(anim, facing))?.id : records[0]?.id;
+    if (records.length > 1 && !effect) throw new Error(`world: no fieldEffects record of renderer 0x${renderer.toString(16)} for ${anim} facing ${facing}`);
+    if (!effect) this.log.stub(`fldeff:0x${renderer.toString(16)}`, `no fieldEffects record for renderer 0x${renderer.toString(16)} (${anim})`);
+    return effect ?? null;
+  }
+
   /**
-   * Starts an effect at a position. A pack without that renderer's `fieldEffects` record logs a stub and
-   * spawns nothing. Effects that play a clip once take its length from the record's `animations[anim]`.
+   * Starts an effect at a position (nothing in a pack without its record). Effects that play a clip once take its length from the record's `animations[anim]`.
    * A `held` effect stays while `who` is on tile x/z (see `Live.held`); `settled` starts it on its clip's
    * last frame (the DS user int 0: the object was placed there, not walked in).
    */
   add(renderer: number, anim: string, at: Vec3, opts: { facing?: Facing; follow?: boolean; ticks?: number | null; held?: { who: Occupant; x: number; z: number; settled: boolean } } = {}): number | null {
-    const records = this.byIndex.get(renderer) ?? [];
-    const effect = records.length > 1 ? records.find((r) => r.name === recordName(anim, opts.facing))?.id : records[0]?.id;
-    if (records.length > 1 && !effect) throw new Error(`world: no fieldEffects record of renderer 0x${renderer.toString(16)} for ${anim} facing ${opts.facing}`);
-    if (!effect) {
-      this.log.stub(`fldeff:0x${renderer.toString(16)}`, `no fieldEffects record for renderer 0x${renderer.toString(16)} (${anim})`);
-      return null;
-    }
+    const effect = this.record(renderer, anim, opts.facing);
+    if (!effect) return null;
     let ticks = opts.ticks;
     let tick = 0;
     let held: Live['held'];
