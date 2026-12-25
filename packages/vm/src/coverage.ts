@@ -1,8 +1,9 @@
 import { DEFAULT_CLOCK, type Command } from '@opensinnoh/core';
 import type { CreateScriptRunner, Registries } from '@opensinnoh/contracts';
 import { BUCKETS, bucketOf, classifyOp, milestoneOf, TRIAGE, type Bucket } from './classify.ts';
-import { COMMANDS, HEARTGOLD_COMMANDS } from './commands.ts';
+import { COMMANDS } from './commands.ts';
 import { CP_PATH_OPS, CP_PATH_OPS_M5A, CP_PATH_OPS_M5B, CP_PATH_OPS_M5C, CP_PATH_OPS_M6A, CP_PATH_OPS_M6B } from './cp-path.ts';
+import { HEARTGOLD_COMMANDS } from './hgss-commands.ts';
 import { Runner } from './runner.ts';
 
 /** Ops the VM has a handler for (some of them logged stand-ins: see STUBBED). */

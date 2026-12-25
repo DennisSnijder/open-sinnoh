@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseIR, printIR, type Id } from '@opensinnoh/core';
 import { decodeScriptFile, resolveScriptId } from './decode.ts';
-import { COMMAND_BY_NAME, HEARTGOLD_COMMANDS as HG, hgssFileLabel } from '../commands.ts';
+import { COMMAND_BY_NAME } from '../commands.ts';
+import { HEARTGOLD_COMMANDS as HG, hgssFileLabel } from '../hgss-commands.ts';
 import { classifyHeartGoldOps, implementedOps } from '../coverage.ts';
 import { Driver, loadFixture, newState } from '../test-support.ts';
 

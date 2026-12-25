@@ -29,7 +29,7 @@ import { gameParam, importedScope, storedGame, storeGame, type ImportedGame } fr
 import { heartgoldPreview } from './heartgold-preview.ts';
 import { kindOf, outdated } from './import-kind.ts';
 import type { ImportMessage, ImportRequest } from './import-worker.ts';
-import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary } from './platform.ts';
+import { captureInstallPrompt, formatBytes, importSpaceProblem, installSafeAreaHook, registerServiceWorker, requestPersistence, showIosHint, storageSummary, warmAudioService } from './platform.ts';
 import { isChunkError, loadChunk } from './chunk.ts';
 import { checkRomSize, romGame } from './rom-check.ts';
 import { checkImport, connect, deleteImport, ImportIncompleteError, listImports, openDb, storageRefused, type Connection, type ImportMeta } from './store.ts';
@@ -560,6 +560,7 @@ async function start(): Promise<void> {
   let viewLoaded = false;
   const view = current && !params.has('reimport') ? loadChunk(() => import('./game-view.ts')).then((m) => ((viewLoaded = true), m)) : null;
   view?.catch(() => {});
+  if (view) warmAudioService();
   // A partial import (an interrupted write, storage the browser trimmed) must not reach the field, where a missing file crashes it.
   let broken: { title: string; text: string } | undefined;
   if (current) {

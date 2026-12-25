@@ -178,6 +178,15 @@ export function installSafeAreaHook(): void {
   };
 }
 
+/**
+ * Chromium's first AudioContext (audio.ts) holds the page for a quarter to half a second while the browser starts its
+ * audio service. Listing the sound devices starts that service without holding anything, so most or all of the wait is
+ * over by the time the game opens. The list is not used, and asks the player nothing. Chromium only (`userAgentData`): elsewhere it is not measured.
+ */
+export function warmAudioService(): void {
+  if ('userAgentData' in navigator) void navigator.mediaDevices.enumerateDevices().catch(() => {});
+}
+
 const HINT_KEY = 'lantern-nds:ios-hint-dismissed'; // pre-rename name, kept: players' stored data uses it
 
 export function showIosHint(): void {

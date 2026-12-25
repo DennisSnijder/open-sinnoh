@@ -735,7 +735,11 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
   that, so the beat stays on the music the player hears and replays stay exact; steps are graded on their input's tick
   (docs/research/contests.md §6.8).
 - Volume and mute are device settings; the DS STEREO/MONO option applies. The audio context suspends with
-  the page and resumes on the next gesture.
+  the page and resumes on the next gesture. Muted, the synth keeps its place without mixing.
+- **The audio device opens before the title, warmed first.** Chromium's first AudioContext holds the page for a quarter
+  to half a second while the audio service starts, so the service is started while the game loads (`warmAudioService`):
+  a phone-speed start is 0.2 s shorter. Opening the device after the title's first frame instead would freeze the title's
+  fade for as long.
 
 ## Battles
 
@@ -1765,7 +1769,7 @@ changelog lives in [`docs/contracts.md`](contracts.md); scope and the core rules
 - **Memory is the private footprint** (`phys_footprint`), not RSS, which counts shared and freed pages.
 - **Bundle budgets** are our own guardrails: the ROM page loads a small boot chunk and the game is a
   dynamic chunk; the opt-in error-report chunk is its own line. We raise a budget as content grows rather
-  than trim, unless load times suffer.
+  than trim, unless load times suffer. HeartGold's command table is the importer's alone: the game runs decoded scripts.
 - **Cold starts:** the battle engine is warmed with one throwaway turn when idle.
 - **A splash from the first paint:** `index.html` draws the wordmark and a busy bar (`.os-prog`) before any script,
   its art and colours generated from `brand.ts` and `tokens.json` at build time (`tools/splash.ts`). The app names

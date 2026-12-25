@@ -4,7 +4,8 @@ import { hitChoice, choiceRects } from '@opensinnoh/text';
 import { Driver, loadFixture, newState, testMon } from './test-support.ts';
 import { coverage, implementedOps } from './coverage.ts';
 import { ENGINE_OPS } from './engine-ops.ts';
-import { COMMAND_BY_NAME, HEARTGOLD_COMMANDS } from './commands.ts';
+import { COMMAND_BY_NAME } from './commands.ts';
+import { HEARTGOLD_COMMANDS } from './hgss-commands.ts';
 
 const fixture = loadFixture();
 const driver = () => new Driver(fixture.registries, fixture.labels, newState());

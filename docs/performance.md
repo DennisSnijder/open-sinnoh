@@ -13,7 +13,8 @@ storage and download budgets. The numbers live in `tools/perf-budgets.json`. `pn
   60 Hz frame row and the dropped-tick row.
 
 All profiles use the real GPU, not the test suite's SwiftShader. The scenes are the bedroom, Route 201, Jubilife,
-Hearthome, Eterna, Canalave, Distortion World B1F, a single battle, a doubles battle and the title.
+Hearthome, Eterna, Canalave, Distortion World B1F, the full Pokédex and bag (standing still, then a cursor step four
+times a second), a single battle, a doubles battle and the title.
 
 ## Budgets
 
@@ -29,7 +30,7 @@ Hearthome, Eterna, Canalave, Distortion World B1F, a single battle, a doubles ba
 | Storage | Base pack in IndexedDB **≤ 130 MB**; a save ≤ 2 MB |
 | The `hgss` add-on (Johto) | Its PackData JSON **≤ 24 MB** (read and checked at every boot, Johto on or off) and its assets **≤ 72 MB** in IndexedDB; with it and Johto on, the boot to a ready game at most **4 s** more than Platinum's alone (tests/browser/johto.rom.spec.ts). Measured at hgss-8: 20.8 MB, 64.6 MB; boot 2.6 s against 1.9 s (desktop, dev server); headless, its records add 78 ms of parsing and 106 ms of loading to Platinum's 92 and 128 ms |
 | Quota | The import refuses to start when `navigator.storage.estimate()` leaves **< 250 MB** free |
-| JS bundle (gzip) | ROM page before a ROM is picked **≤ 300 kB**; game JS ≤ 1.5 MB; import worker ≤ 600 kB; the opt-in error-report chunk ≤ 40 kB and the mod apps' sandbox (QuickJS, loaded for a mod that needs it) ≤ 260 kB, both counted apart from the game. Measured on 24 December 2026: 80, 1410, 522, 29 and 251 kB, so the sandbox is nearly full |
+| JS bundle (gzip) | ROM page before a ROM is picked **≤ 300 kB**; game JS ≤ 1.6 MB; import worker ≤ 600 kB; the opt-in error-report chunk ≤ 40 kB and the mod apps' sandbox (QuickJS, loaded for a mod that needs it) ≤ 260 kB, both counted apart from the game. Measured on 25 December 2026: 88, 1518, 535, 29 and 252 kB, so the sandbox is nearly full |
 | Load | Return visit to an interactive title **≤ 3 s** at phone-4×; CONTINUE to the first field frame ≤ 2 s at phone-4×; first visit to an interactive ROM page ≤ 4 s on Lighthouse's slow-4G profile (1.6 Mbps, 150 ms RTT) |
 | Import | Desktop ≤ 25 s; a reference phone ≤ 60 s (manual) |
 
@@ -46,8 +47,8 @@ reading that archive takes 0.1 ms, and the worst block of the music measured 0.5
   `--profiles=` and `--scenes=` narrow it.
 - `pnpm perf --bundle`: the built app's JS sizes. Run `pnpm build` first. It needs no ROM or browser.
 - `pnpm perf --fixture`: heap growth over zone round trips on `packs/fixture`. It needs no ROM.
-- `pnpm perf --lab --label=x`: the same steps on any build, to compare two: Jubilife (walking, standing, the start menu)
-  and a wild battle (intro, command prompt, turn), per profile and visual style, three runs. It prints frame work, the
+- `pnpm perf --lab --label=x`: the same steps on any build, to compare two: Jubilife (walking, standing, the start menu,
+  the full Pokédex and bag) and a wild battle (intro, command prompt, turn), per profile and visual style, three runs. It prints frame work, the
   display interval, 2D and GL calls per frame and the browser's CPU ms per second, and judges no budget. Call counts do
   not depend on the machine's load; frame work and CPU do, so compare them only between runs on an equally quiet machine.
   `--cpu` writes self time by function instead (one run; its frames are slower).

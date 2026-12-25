@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": { ".": "./src/index.ts", "./op-classification.json": "./src/data/op-classification.json" },
   "dependencies": { "@opensinnoh/battle": "workspace:*", "@opensinnoh/core": "workspace:*", "@opensinnoh/contracts": "workspace:*", "@opensinnoh/services": "workspace:*", "@opensinnoh/text": "workspace:*" },
   "devDependencies": { "@opensinnoh/nds": "workspace:*" }

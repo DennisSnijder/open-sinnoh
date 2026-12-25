@@ -288,6 +288,50 @@ describe('synth', () => {
     }
   });
 
+  describe('mixing in runs between sound frames', () => {
+    // A looping wave, one that ends, a square and noise, notes starting and ending all the time.
+    const samples = Int16Array.from({ length: 700 }, (_, i) => ((i * 7919) % 60000) - 30000);
+    const wave = (loop: boolean): Wave => ({ format: 1, loop, rate: 16000, timer: Math.round(CHANNEL_CLOCK / 16000), loopStart: 100, length: 700, samples });
+    const region = (r: InstrumentRegion): InstrumentRegion => ({ ...r, attack: 100, release: 110 });
+    const instruments = [[region(pcm(0))], [region(pcm(1))], [region(square(3))], [region({ ...square(0), type: 'noise' })]];
+    const seq = new Seq().tempo(200).noteWait(false).label('top');
+    for (let i = 0; i < 24; i++) seq.program(i % 4).note(50 + ((i * 5) % 24), 100, 3 + (i % 5)).wait(2);
+    const data = seq.jump('top').build();
+    const engine = () => {
+      const e = new SoundEngine(source({ s: data }, instruments, [wave(true), wave(false)]), 48000);
+      e.start('h', 's');
+      return e;
+    };
+    const play = (e: SoundEngine, blocks: number[]) =>
+      blocks.flatMap((n) => {
+        const l = new Float32Array(n);
+        const r = new Float32Array(n);
+        e.render(l, r);
+        return [...l].flatMap((v, i) => [v, r[i]!]);
+      });
+
+    it('the size of the blocks asked for changes no sample', () => {
+      const whole = play(engine(), [12800]);
+      expect(whole.some((v) => Math.abs(v) > 0.1)).toBe(true);
+      expect(play(engine(), Array.from({ length: 100 }, () => 128))).toEqual(whole);
+      expect(play(engine(), [1, 250, 251, 3, 4000, 8295])).toEqual(whole);
+      expect(play(engine(), Array.from({ length: 12800 }, () => 1))).toEqual(whole);
+    });
+
+    it('muted it is silent, and comes back where it would have been', () => {
+      const whole = play(engine(), [12800]);
+      const e = engine();
+      const before = play(e, [1300]);
+      e.gain = 0;
+      const muted = play(e, Array.from({ length: 50 }, () => 128));
+      e.gain = 1;
+      const after = play(e, [5100]);
+      expect(before).toEqual(whole.slice(0, 2600));
+      expect(muted.every((v) => v === 0)).toBe(true);
+      after.forEach((v, i) => expect(v).toBeCloseTo(whole[2 * 7700 + i]!, 5));
+    });
+  });
+
   it('a sound frame is 2728 × 64 ARM7 cycles', () => {
     expect(SOUND_FRAME_SECONDS * 1000).toBeCloseTo(5.2095, 3);
   });
