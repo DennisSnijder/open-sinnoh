@@ -191,6 +191,7 @@ describe.skipIf(!ROM)('steps on the field (OPENSINNOH_NDS_ROM)', () => {
     game.tap(`entry:${save}`);
     until(game, () => (game.app() as SaveView).app === 'save' && (game.app() as SaveView).message.page === undefined);
     press(game, 'a', 5);
+    until(game, () => !!(game.app() as SaveView).message.dial);
     expect(sprite(game).pose).toBe('save');
     const frames = new Set<number>();
     until(game, () => (frames.add(sprite(game).animTick!), (game.app() as SaveView).phase === 'done'));

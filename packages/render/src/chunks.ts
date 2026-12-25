@@ -398,8 +398,7 @@ export class Chunks {
       propModels.add(prop.model);
       if (machine && (prop.id === machine.machine || prop.id === machine.hallOfFame)) propModels.add(need(this.field.reg.props, machine.ball, 'prop').model);
     }
-    // The land and its props bind the loaded area's textures, then their own zone's area's (Materials.setTexture): the
-    // ships off Canalave City, seen from Twinleaf Town.
+    // The land and its props bind the loaded area's textures, then their own zone's area's (Materials.setTexture).
     await Promise.all([add(chunk.model, area.mapTextures, new THREE.Matrix4(), true, indoor, own?.mapTextures), ...[...propModels].map(warm)]);
     for (const p of chunk.props) {
       const position = new THREE.Vector3(...p.position);

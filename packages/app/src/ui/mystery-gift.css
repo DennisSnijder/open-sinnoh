@@ -10,9 +10,9 @@
 .mystery-gift-screen .mg-count { display: grid; place-items: center; }
 .mystery-gift-screen .window.rom-frame, .mystery-gift-screen .msg-box.rom-frame { padding: 0; min-height: 0; }
 .mystery-gift-screen .mg-list { display: grid; grid-auto-rows: calc(var(--unit) * 16); }
-.mystery-gift-screen .mg-entry { display: flex; align-items: center; padding-left: calc(var(--unit) * 4); text-align: left; }
+.mystery-gift-screen .mg-entry { display: flex; align-items: center; padding-left: calc(var(--unit) * 12); text-align: left; }
 .mystery-gift-screen .mg-arrow { display: grid; place-items: center; background: none; border: 0; padding: 0; }
 .mystery-gift-screen .mg-arrow::before { content: ''; width: calc(var(--unit) * 6); height: calc(var(--unit) * 8); background: #484868; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
 .mystery-gift-screen .mg-arrow.right::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
 /* DS rows: 16 px a choice, as the mart's board (the layer's touch-size minimum does not apply inside the board). */
-.ui-layer .mystery-gift-screen :is(.yes-no .choice, .mg-entry) { min-width: 0; min-height: 0; height: var(--row); }
+.ui-layer[data-mode] .mystery-gift-screen :is(.yes-no .choice, .mg-entry) { min-width: 0; min-height: 0; height: calc(var(--unit) * 16); }

@@ -39,7 +39,7 @@ a reviewed step: bump `CONTRACTS_VERSION` and add a line below.
 - 0.81.0 (importer platinum-122): saving as the DS shows it. `SAVING_TICKS` and `WAIT_DIAL`; `ScriptView.savingIcon` is the dial's
   picture (was a boolean), `OverlayFrames.dial?` its art, `AppMessage.dial?` the same in a menu; `SaveView.phase` has `saving`;
   `World.stepSavePose`, `ScriptRunner.clearMessage` (the clear's save screen). `Weather.layer.follow?` (Eterna Forest's light goes with
-  the player). `MysteryGiftView`: `offer`, and `card` is a `WonderCardView` (front, back, turning over); `busy` is gone.
+  the player). `FeatureModelView.zone?` (a ship's own zone, for its textures). `MysteryGiftView`: `offer`, and `card` is a `WonderCardView` (front, back, turning over); `busy` is gone.
 - 0.80.0: Johto's Cianwood Gym. `MapFeatures` has `cianwood-gym {winch}` (optional in the save schema, no bump), `FieldHost`
   `turnCianwoodGymWinch`/`cianwoodGymDone`, `TextureAnimation` the kind `alpha` (a material's polygon alpha by frame, only
   while a map feature poses its prop).

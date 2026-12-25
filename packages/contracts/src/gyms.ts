@@ -221,6 +221,8 @@ export interface FeatureModelView {
   light?: boolean;
   /** 0.27.11: a joint clip of the model (a prop's `animations[use].clip`) posed at `tick` (the boat's bridges). */
   clip?: { name: string; tick: number };
+  /** 0.81.0: the zone the prop stands in: a texture the loaded area's set lacks is taken from this zone's (the ships in view of another area). */
+  zone?: Id;
 }
 
 /** `FieldView.features` (0.27.0): the feature's own models and its fog (FogManager), which replaces the weather's. */

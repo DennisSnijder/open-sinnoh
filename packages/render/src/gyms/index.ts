@@ -20,7 +20,7 @@ export class FeatureModels {
   constructor(
     private readonly scene: THREE.Scene,
     /** A prop's model with the area's prop textures, lit (the platform lift's path). */
-    private readonly loadProp: (prop: Id) => Promise<THREE.Object3D>,
+    private readonly loadProp: (prop: Id, zone?: Id) => Promise<THREE.Object3D>,
     /** A model with its own textures (the model-object path). */
     private readonly loadModel: (model: Id) => Promise<THREE.Object3D>,
     private readonly failed: (what: string) => (e: unknown) => never,
@@ -38,7 +38,7 @@ export class FeatureModels {
         const e: { key: string; root: THREE.Object3D | null } = { key: m.key, root: null };
         entry = e;
         this.live.set(m.key, e);
-        const load = m.prop ? this.loadProp(m.prop) : m.model ? this.loadModel(m.model) : Promise.reject(new Error(`feature model ${m.key} names neither a prop nor a model`));
+        const load = m.prop ? this.loadProp(m.prop, m.zone) : m.model ? this.loadModel(m.model) : Promise.reject(new Error(`feature model ${m.key} names neither a prop nor a model`));
         void load
           .then((root) => {
             if (this.live.get(m.key) !== e) return;
