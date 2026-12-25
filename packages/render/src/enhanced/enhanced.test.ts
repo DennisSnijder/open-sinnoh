@@ -1,9 +1,13 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Light, Weather, Zone } from '@opensinnoh/contracts';
-import { ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
+import { easeSteps, ENHANCED_OFF, ENHANCED_PRESETS, enhancedVisuals, parseEnhanced, setEnhancedVisuals, visualStyleConfig } from './config.ts';
 import { glowKind } from './light-sources.ts';
 import { placeOf } from './place.ts';
-import { goldenAt, gradeAt, nightAt, sunDirection } from './time.ts';
+import { fallAt, fallByLamps } from './cast-shadows.ts';
+import { lampsOf } from './lamp-light.ts';
+import { noiseTexture } from './noise.ts';
+import { goldenAt, gradeAt, nightAt, skyAt, sunDirection, woodsAt } from './time.ts';
 
 describe('enhanced visuals config', () => {
   it('is off unless asked for', () => {
@@ -21,7 +25,7 @@ describe('enhanced visuals config', () => {
   });
 
   it('keeps a config with nothing on as off', () => {
-    setEnhancedVisuals({ ...ENHANCED_PRESETS.subtle, particles: false, bloom: false, grade: false, lamps: false });
+    setEnhancedVisuals({ ...ENHANCED_OFF, lowPower: true });
     expect(enhancedVisuals()).toBeNull();
     setEnhancedVisuals(ENHANCED_PRESETS.subtle);
     expect(enhancedVisuals()).toEqual(ENHANCED_PRESETS.subtle);
@@ -36,9 +40,23 @@ describe('the Options visual style', () => {
     expect(visualStyleConfig('ds', true, false)).toMatchObject({ camera: 'follow', bloom: false });
     expect(visualStyleConfig('subtle', false, true)).toMatchObject({ camera: 'off', bloom: true, dof: false, lowPower: true });
     expect(visualStyleConfig('cinematic', false, false)).toMatchObject({ camera: 'off', dof: true, sun: true });
-    expect(visualStyleConfig('cinematic', true, false, true)).toEqual({ ...ENHANCED_OFF, camera: 'follow', particles: true, grade: true, lowPower: true });
-    expect(visualStyleConfig('subtle', false, true, true)).toEqual({ ...ENHANCED_OFF, particles: true, grade: true, lowPower: true });
-    expect(visualStyleConfig('ds', false, false, true)).toBeNull();
+  });
+
+  it('eases in stages, the mirror and the blur first, down to the colour, the particles and the shadows', () => {
+    const last = { ...ENHANCED_OFF, particles: true, grade: true, casts: true, lowPower: true };
+    expect(easeSteps('cinematic', false)).toBe(3);
+    expect(visualStyleConfig('cinematic', false, false, 1)).toEqual({ ...ENHANCED_PRESETS.cinematic, dof: false, water: 'glints' });
+    expect(visualStyleConfig('cinematic', false, false, 2)).toMatchObject({ lowPower: true, ao: false, sun: false, clouds: false, bloom: true, pools: 1, woods: true, water: 'glints' });
+    expect(visualStyleConfig('cinematic', true, false, 3)).toEqual({ ...last, camera: 'follow' });
+    // A phone never drew the mirror: its first stage is the blur.
+    expect(easeSteps('cinematic', true)).toBe(3);
+    expect(visualStyleConfig('cinematic', false, true, 1)).toMatchObject({ dof: false, ao: true });
+    // Stages that take nothing from a style are none.
+    expect(easeSteps('subtle', false)).toBe(2);
+    expect(easeSteps('subtle', true)).toBe(1);
+    expect(visualStyleConfig('subtle', false, true, 1)).toEqual(last);
+    expect(easeSteps('ds', true)).toBe(1);
+    expect(visualStyleConfig('ds', false, false, 1)).toBeNull();
   });
 });
 
@@ -119,5 +137,92 @@ describe('light sources', () => {
     expect(glowKind('light2_lm3', 'fsloof')).toBeNull();
     expect(glowKind('light_a', 'pcloof')).toBeNull();
     expect(glowKind('light_a', 'fsloof')).toBe('lamp');
+  });
+});
+
+describe('lamps that light the street', () => {
+  /** An upright rectangle of two triangles, `w` × `h` at (x, y, z), facing `south` (+z) or up. */
+  const mesh = (glow: 'lamp' | 'window', rects: [number, number, number, number, number][], up = false) => {
+    const p: number[] = [];
+    for (const [x, y, z, w, h] of rects) {
+      const c = up ? [[x, y, z + h], [x + w, y, z + h], [x + w, y, z], [x, y, z]] : [[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]];
+      for (const i of [0, 1, 2, 0, 2, 3]) p.push(...c[i]!);
+    }
+    const m = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)));
+    m.userData.glow = glow;
+    return m;
+  };
+  const white = new THREE.Color(1, 1, 1);
+
+  it('takes the faces of one lamp as one light at its head, and lamps apart as two', () => {
+    const [a, b, ...more] = lampsOf(mesh('lamp', [[0, 0, 0, 10, 40], [0, 0, 4, 10, 40], [100, 0, 0, 10, 40]]), white);
+    expect(more).toEqual([]);
+    expect(a!.at.toArray()).toEqual([5, 32, 2]);
+    expect(b!.at.x).toBe(105);
+    expect(a!.facing.length()).toBe(0);
+    expect(a!.color.b).toBeLessThan(a!.color.r);
+  });
+
+  it('a small point of light (a roof beacon) reaches less far', () => {
+    const [small, lamp] = [lampsOf(mesh('lamp', [[0, 60, 0, 4, 4]]), white)[0]!, lampsOf(mesh('lamp', [[0, 0, 0, 10, 40]]), white)[0]!];
+    expect(small.radius).toBeLessThan(lamp.radius / 2);
+    expect(small.color.r).toBeLessThan(lamp.color.r / 2);
+  });
+
+  it('a window shines the way it faces, a skylight on nothing', () => {
+    const [w] = lampsOf(mesh('window', [[0, 20, 50, 16, 12]]), white);
+    expect(w!.facing.toArray()).toEqual([0, 1]);
+    expect(w!.at.z).toBeGreaterThan(50);
+    expect(lampsOf(mesh('window', [[0, 20, 50, 16, 12]], true), white)).toEqual([]);
+  });
+});
+
+describe('shadows in their own shape', () => {
+  const at = new THREE.Vector3(0, 0, 0);
+  const lamp = (x: number) => ({ at: new THREE.Vector3(x, 30, 0), color: new THREE.Color(1, 0.8, 0.5), radius: 96, facing: new THREE.Vector2() });
+
+  it('fall away from the sun, long at dusk and short at noon', () => {
+    for (const hour of [7, 9, 12, 15, 18]) {
+      const sun = sunDirection(hour);
+      const { away } = fallAt(hour);
+      expect(away.x * sun.x + away.y * sun.z, String(hour)).toBeLessThan(0);
+    }
+    expect(fallAt(17.8).away.length()).toBeGreaterThan(fallAt(12).away.length() * 2);
+  });
+
+  it('turn away from the nearest lamp at night, and lie between two as each pulls', () => {
+    const sky = fallAt(23);
+    expect(fallByLamps(at, sky, [], 1)).toBe(sky);
+    expect(fallByLamps(at, sky, [lamp(-20)], 1).away.x).toBeGreaterThan(0.3);
+    expect(fallByLamps(at, sky, [lamp(20)], 1).away.x).toBeLessThan(-0.3);
+    expect(Math.abs(fallByLamps(at, sky, [lamp(20), lamp(-20)], 1).away.x)).toBeLessThan(0.01);
+    expect(fallByLamps(at, sky, [lamp(400)], 1)).toBe(sky);
+    expect(fallByLamps(at, sky, [lamp(-20)], 1).alpha).toBeGreaterThan(sky.alpha);
+  });
+
+  it('a window lights nobody behind its wall', () => {
+    const behind = { ...lamp(0), at: new THREE.Vector3(0, 30, 20), facing: new THREE.Vector2(0, 1) };
+    const sky = fallAt(23);
+    expect(fallByLamps(at, sky, [behind], 1)).toBe(sky);
+  });
+});
+
+describe('light by the hour', () => {
+  it('water is bluest and darkest at night, and rain takes the glints', () => {
+    const lum = (c: readonly number[]) => c[0]! + c[1]! + c[2]!;
+    expect(lum(skyAt(23, 0).sky)).toBeLessThan(lum(skyAt(12, 0).sky) / 2);
+    expect(skyAt(17.5, 0).glint[0]).toBeGreaterThan(skyAt(17.5, 0).glint[2]);
+    expect(skyAt(12, 1).glint).toEqual([0, 0, 0]);
+  });
+
+  it('woods end in green by day and blue by night, never pale', () => {
+    const [day, night] = [woodsAt(12).haze, woodsAt(23).haze];
+    expect(Math.max(...day)).toBe(day[1]);
+    expect(Math.max(...night)).toBe(night[2]);
+    for (let h = 0; h < 24; h++) expect(Math.max(...woodsAt(h).haze)).toBeLessThan(0.45);
+  });
+
+  it('draws the same patches on every run', () => {
+    expect(noiseTexture().image.data).toEqual(noiseTexture().image.data);
   });
 });

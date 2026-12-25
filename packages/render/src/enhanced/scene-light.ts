@@ -155,8 +155,8 @@ void main() {
   if (uClouds > 0.0) {
     vec2 w = art / 3400.0 + vec2(uTime * 0.0028, uTime * 0.0011);
     vec4 c = texture(tNoise, w);
-    float shade = smoothstep(0.5, 0.64, c.r * 0.62 + texture(tNoise, w * 2.3 + 0.37).r * 0.28 + c.b * 0.1);
-    light *= mix(vec3(1.0), vec3(0.74, 0.79, 0.89), shade * uClouds);
+    float shade = smoothstep(0.52, 0.66, c.r * 0.62 + texture(tNoise, w * 2.3 + 0.37).r * 0.28 + c.b * 0.1);
+    light *= mix(vec3(1.0), vec3(0.78, 0.83, 0.91), shade * uClouds);
   }
 
   if (uCanopy > 0.0) {
@@ -185,12 +185,15 @@ void main() {
     }
   }
   int water = waterAt(pixel);
-  float pool = uWet > 0.0 && water == 0 && n.y > 0.8 ? poolAt(art, texelFetch(tDiffuse, pixel, 0).rgb) : 0.0;
+  // The ground: a tree is a card that leans back to the DS camera.
+  bool level = n.y > 0.97;
+  if (level && water == 0) light *= 1.0 - 0.16 * uWet;
+  float pool = uWet > 0.0 && water == 0 && level ? poolAt(art, texelFetch(tDiffuse, pixel, 0).rgb) : 0.0;
   // No light stands in the air in the rain: below 0, alpha is a puddle.
   outLight = vec4(light, air - pool);
 
 #ifdef MIRROR
-  if (n.y > 0.8 && (water > 0 || pool > 0.0)) {
+  if (level && (water > 0 || pool > 0.0)) {
     // Ripples in whole world units, so the mirror picture breaks into pixels; the sea's are the tallest, a pond's faint.
     // A pond's mirror is its surface, over the bed the depth holds.
     if (water == 4) p -= v * (${BED_DEPTH.toFixed(1)} / max(0.2, -v.y));
@@ -268,10 +271,9 @@ void main() {
       color += uGlint * uWater * clear * step(1.0 - share, seed) * smoothstep(0.48, 0.76, sheet);
     } else {
       float pool = max(0.0, -light.a);
-      color *= mix(1.0, 0.84, uWet * clear);
       if (pool > 0.0) {
         // A dark wet rim, and the grey sky on the water inside it.
-        color = mix(color, color * mix(0.6, 0.5, pool) + uSky * 0.34 * smoothstep(0.4, 0.9, pool), min(1.0, pool * 2.5) * clear);
+        color = mix(color, color * mix(0.62, 0.42, pool) + uSky * 0.48 * smoothstep(0.4, 0.9, pool), min(1.0, pool * 2.5) * clear);
 #ifdef MIRROR
         vec4 m = texelFetch(tMirror, lo, 0);
         color = mix(color, m.rgb, m.a * clear);

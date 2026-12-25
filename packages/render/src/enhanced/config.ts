@@ -50,13 +50,41 @@ export const ENHANCED_PRESETS = {
 export type VisualStyle = 'ds' | keyof typeof ENHANCED_PRESETS;
 
 /**
- * The config for the Options' visual style and angled camera (the follow camera); null is the DS look. `eased`: the
- * automatic quality step (app auto-quality.ts): the colour and the particles stay, the passes that fill the screen go.
+ * What the automatic quality step takes from a style, stage by stage (app auto-quality.ts), the costliest first: the
+ * mirror and the blur; then the shading, the sun and the clouds, with the rest at a phone's grain; then every pass that
+ * fills the screen but the colour. The particles and the characters' shadows cost little and stay.
  */
-export function visualStyleConfig(style: VisualStyle, angledCamera: boolean, lowPower: boolean, eased = false): EnhancedConfig | null {
-  const base: EnhancedConfig = style === 'ds' ? { ...ENHANCED_OFF } : { ...ENHANCED_PRESETS[style] };
-  const config: EnhancedConfig = { ...base, camera: angledCamera ? 'follow' : 'off', lowPower };
-  if (eased && style !== 'ds') Object.assign(config, { lowPower: true, dof: false, ao: false, sun: false, bloom: false, lamps: false });
+const EASE: readonly ((c: EnhancedConfig) => Partial<EnhancedConfig>)[] = [
+  (c) => ({ dof: false, water: c.water === 'mirror' && !c.lowPower ? 'glints' : c.water }),
+  () => ({ lowPower: true, ao: false, sun: false, clouds: false }),
+  () => ({ lowPower: true, bloom: false, lamps: false, pools: 0, woods: false, water: 'off' }),
+];
+
+/** A style's config, then with each stage that changes something on this device taken from it. */
+function easedStages(style: keyof typeof ENHANCED_PRESETS, lowPower: boolean): EnhancedConfig[] {
+  const out: EnhancedConfig[] = [{ ...ENHANCED_PRESETS[style], lowPower }];
+  for (const less of EASE) {
+    const last = out.at(-1)!;
+    const next = { ...last, ...less(last) };
+    if ((Object.keys(next) as (keyof EnhancedConfig)[]).some((k) => next[k] !== last[k])) out.push(next);
+  }
+  return out;
+}
+
+/** How many stages the automatic quality step has for a style; the DS look's one is the field's sharpness (the app's). */
+export function easeSteps(style: VisualStyle, lowPower: boolean): number {
+  return style === 'ds' ? 1 : easedStages(style, lowPower).length - 1;
+}
+
+/**
+ * The config for the Options' visual style and angled camera (the follow camera), `eased` by so many stages; null is the
+ * DS look.
+ */
+export function visualStyleConfig(style: VisualStyle, angledCamera: boolean, lowPower: boolean, eased = 0): EnhancedConfig | null {
+  const stages = style === 'ds' ? [{ ...ENHANCED_OFF, lowPower }] : easedStages(style, lowPower);
+  // A tablet that loses its mouse has fewer stages than it was eased by.
+  const base = stages[Math.min(eased, stages.length - 1)]!;
+  const config: EnhancedConfig = { ...base, camera: angledCamera ? 'follow' : 'off' };
   return enhancedActive(config) ? config : null;
 }
 

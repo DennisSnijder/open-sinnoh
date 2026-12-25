@@ -700,7 +700,7 @@ class Field implements FieldRenderer {
         fog: !!fog,
         player: player ? lerp3(player.prev, player.cur, alpha) : null,
         target: aim,
-        glows: this.enhancedConfig!.lamps ? this.chunks.glowList() : [],
+        glows: this.enhancedConfig!.lamps || this.enhancedConfig!.pools ? this.chunks.glowList() : [],
         ground: this.chunks.ground(),
         field: this.composite.target.textures[1]!,
       });

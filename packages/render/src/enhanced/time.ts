@@ -56,7 +56,7 @@ export function skyAt(hour: number, rain: number): { sky: Rgb; glint: Rgb } {
 /** Under leaves: the ground's shade, the light in the gaps, the light standing in the air, and the far woods' haze. */
 export function woodsAt(hour: number): { shade: Rgb; sun: Rgb; beam: Rgb; haze: Rgb } {
   const [night, golden] = [nightAt(hour), goldenAt(hour)];
-  const noon = { shade: [0.64, 0.73, 0.76] as Rgb, sun: [1.18, 1.15, 1] as Rgb, beam: [0.38, 0.36, 0.23] as Rgb, haze: [0.2, 0.36, 0.25] as Rgb };
+  const noon = { shade: [0.64, 0.73, 0.76] as Rgb, sun: [1.13, 1.11, 1.02] as Rgb, beam: [0.38, 0.36, 0.23] as Rgb, haze: [0.2, 0.36, 0.25] as Rgb };
   const low = { shade: [0.66, 0.66, 0.68] as Rgb, sun: [1.24, 1.06, 0.82] as Rgb, beam: [0.42, 0.29, 0.13] as Rgb, haze: [0.34, 0.3, 0.2] as Rgb };
   const moon = { shade: [0.66, 0.74, 0.92] as Rgb, sun: [0.98, 1.08, 1.22] as Rgb, beam: [0.11, 0.16, 0.28] as Rgb, haze: [0.07, 0.11, 0.2] as Rgb };
   const at = (k: keyof typeof noon) => mix(mix(noon[k], low[k], golden), moon[k], night);
