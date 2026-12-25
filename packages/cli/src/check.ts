@@ -1,5 +1,8 @@
 import { checkReferences, loadGamePacks, modPackProblems, type Diagnostic, type GamePacks, type ModProblem } from '@opensinnoh/game';
 import type { LabelOverride, PackData } from '@opensinnoh/core';
+import { scriptProblems } from '@opensinnoh/vm';
+import { buildPack } from './build-command.ts';
+import { modHints } from './hints.ts';
 import { modFolder } from './mod-files.ts';
 import { assetExists, loadWorkspace } from './workspace.ts';
 
@@ -19,7 +22,8 @@ const NOT_LOADED = { ok: false, loadOrder: [], overrides: [], hidden: { errors: 
 /**
  * Loads the pack with its dependencies, validates every record, and checks references. `diagnostics` holds the pack's
  * own findings (`ownFinding`); `all` keeps every finding. `ok` counts every error, the hidden ones too. A mod is held to
- * the installer's limits and file checks as well (mod-files.ts).
+ * the installer's limits and file checks as well (mod-files.ts), its scripts to what the commands take, and warned of
+ * what the game would not do as written (hints.ts). `scripts.ir` is read as it is (`checkMod` builds it).
  */
 export function checkPack(packDir: string, dependencies: Record<string, string> = {}, all = false): CheckResult {
   let pack = packDir;
@@ -34,6 +38,7 @@ export function checkPack(packDir: string, dependencies: Record<string, string> 
     const game = loadGamePacks(ws.packs);
     const references = checkReferences(game, (ref) => assetExists(ws, ref));
     // A file that is missing is a reference error already: the files are looked into once they are all there.
+    if (isMod) references.push(...scriptProblems(mod.scripts.labels), ...modHints(ws, game.registries));
     const files = isMod && !references.some((d) => d.message.startsWith(`missing asset ${pack}:`)) ? asErrors(modFolder(ws.dirs.get(pack)!, mod, game).problems) : [];
     const found = [...references, ...files];
     const own = all ? found : [...references.filter(ownFinding(mod, game)), ...files];
@@ -43,6 +48,16 @@ export function checkPack(packDir: string, dependencies: Record<string, string> 
   } catch (e) {
     return { ...NOT_LOADED, pack, diagnostics: [{ severity: 'error', location: packDir, message: (e as Error).message }] };
   }
+}
+
+/** `checkPack` on what the sources say now: the scripts and Pokétch apps are built first, and one that does not build is the finding. */
+export async function checkMod(packDir: string, dependencies: Record<string, string> = {}, all = false): Promise<CheckResult> {
+  try {
+    await buildPack(packDir);
+  } catch (e) {
+    return { ...NOT_LOADED, pack: packDir, diagnostics: [{ severity: 'error', location: packDir, message: (e as Error).message }] };
+  }
+  return checkPack(packDir, dependencies, all);
 }
 
 /**
@@ -59,9 +74,11 @@ export function ownFinding(mod: PackData, game: GamePacks): (d: Diagnostic) => b
   return (d) => `${d.location} ${d.message}`.includes(`${id}:`) || places.has(d.location.split(' ').slice(0, 2).join(' '));
 }
 
+/** One line, then the findings, errors first. */
 export function checkSummary(r: CheckResult): string {
   const count = (s: Diagnostic['severity']) => r.diagnostics.filter((d) => d.severity === s).length;
   const { errors, warnings } = r.hidden;
+  const findings = [...r.diagnostics].sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
   const hidden = errors || warnings ? `; not shown: ${errors ? `${errors} errors and ` : ''}${warnings} warnings of the packs below it (--all shows them)` : '';
-  return `${r.pack}: ${r.ok ? 'ok' : 'FAILED'} (${count('error')} errors, ${count('warning')} warnings, ${r.loadOrder.length} packs, ${r.overrides.length} label overrides${hidden})`;
+  return `${r.pack}: ${r.ok ? 'ok' : 'FAILED'} (${count('error')} errors, ${count('warning')} warnings, ${r.loadOrder.length} packs, ${r.overrides.length} label overrides${hidden})${findings.map((d) => `\n  ${d.severity}: ${d.location}: ${d.message}`).join('')}`;
 }

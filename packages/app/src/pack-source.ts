@@ -84,7 +84,10 @@ async function fetchOk(url: string): Promise<Response> {
 
 async function devPacks(ids?: readonly string[]): Promise<PackData[]> {
   const query = ids ? `?packs=${ids.map(encodeURIComponent).join(',')}` : '';
-  return ((await (await fetchOk(`${DEV}/packs.json${query}`)).json()) as { packs: PackData[] }).packs;
+  const res = await fetch(`${DEV}/packs.json${query}`);
+  // Not served while a mod does not build: the answer says which file and why, which the game shows as it is.
+  if (!res.ok) throw new Error((await res.text()) || `GET ${res.url}: ${res.status}`);
+  return ((await res.json()) as { packs: PackData[] }).packs;
 }
 
 /**

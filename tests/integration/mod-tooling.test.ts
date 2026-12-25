@@ -3,7 +3,8 @@
  * person says hello); `eject` writes a base label into it as TypeScript that builds to the same IR; `pack` zips it,
  * and the app's install check takes the zip. Mods are made in the git-ignored `.opensinnoh-cache/test-mods/`.
  */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -15,7 +16,7 @@ import { encodePng } from '@opensinnoh/g3d';
 import { createScriptRunner } from '@opensinnoh/vm';
 import { createWorld } from '@opensinnoh/world';
 import { checkMod, zipFiles } from '../../packages/app/src/mod-install.ts';
-import { checkPack } from '../../packages/cli/src/check.ts';
+import { checkMod as checkSources, checkPack } from '../../packages/cli/src/check.ts';
 import { ejectToPack } from '../../packages/cli/src/eject-command.ts';
 import { pngDecodes } from '../../packages/cli/src/mod-files.ts';
 import { newMod, pickLocalId } from '../../packages/cli/src/new-command.ts';
@@ -34,10 +35,10 @@ const fixture = readPack('fixture');
 describe('the modder commands (fixture base)', () => {
   it('new makes a mod that builds, checks clean and plays: its person in the town says hello', async () => {
     const { dir, files } = await newMod('hello-mod', 'fixture', join(runDir, 'hello-mod'));
-    expect(files).toEqual(['README.md', 'data.json', 'dev.json', 'pack.json', 'patches.json', 'scripts.ir', 'scripts/greeter.ts', 'tsconfig.json']);
+    expect(files).toEqual(['.gitignore', 'README.md', 'data.json', 'dev.json', 'pack.json', 'patches.json', 'scripts.ir', 'scripts/greeter.ts', 'tsconfig.json']);
     // `opensinnoh dev`'s link starts the game beside the person, where the replay below stands.
     expect(readDevStart(dir)).toBe('fixture:TOWN,11,15,right');
-    expect(JSON.parse(readFileSync(join(dir, 'pack.json'), 'utf8'))).toMatchObject({ id: 'hello-mod', engine: '^1.0.0', base: 'fixture', dependencies: { fixture: '^0.1.0' } });
+    expect(JSON.parse(readFileSync(join(dir, 'pack.json'), 'utf8'))).toMatchObject({ id: 'hello-mod', engine: `^${ENGINE_VERSION}`, base: 'fixture', dependencies: { fixture: '^0.1.0' } });
     expect(JSON.parse(readFileSync(join(dir, 'tsconfig.json'), 'utf8')).extends).toBe('../../../../tsconfig.json');
     expect(Object.keys(parseIR(readFileSync(join(dir, 'scripts.ir'), 'utf8')).labels)).toEqual(['hello-mod:Greeter']);
     const check = checkPack(dir);
@@ -77,12 +78,75 @@ until idle
     expect(() => pickLocalId('lamp-mod', all)).toThrow('every local id from 100 to 255 is taken in that zone');
   });
 
-  it('new refuses a bad id, an unknown base, a folder that exists or one outside the checkout', async () => {
+  it('new refuses a bad id, an unknown base, or a folder that exists', async () => {
     await expect(newMod('Hello', 'fixture', join(runDir, 'x'))).rejects.toThrow('a mod id is lowercase letters');
     await expect(newMod('hello', 'emerald', join(runDir, 'x'))).rejects.toThrow('--base emerald: one of platinum, fixture');
     await expect(newMod('hello-mod', 'fixture', join(runDir, 'hello-mod'))).rejects.toThrow('exists');
-    await expect(newMod('hello', 'fixture', join(tmpdir(), 'opensinnoh-outside'))).rejects.toThrow('must be inside the OpenSinnoh checkout');
     await expect(newMod('demo-mod', 'fixture', join(runDir, 'demo-mod'))).rejects.toThrow('demo-mod is the id of a pack that comes with OpenSinnoh');
+  });
+
+  it('a mod may be in a folder of its own anywhere: its scripts find @opensinnoh/script through a link', async () => {
+    const outside = mkdtempSync(join(tmpdir(), 'opensinnoh-outside-'));
+    const { dir } = await newMod('far-mod', 'fixture', join(outside, 'far-mod'));
+    expect(existsSync(join(dir, 'node_modules/@opensinnoh/script/src/index.ts'))).toBe(true);
+    // As after a clone, where the link (git-ignored) is not there: the next build makes it.
+    rmSync(join(dir, 'node_modules'), { recursive: true });
+    rmSync(join(dir, 'scripts.ir'));
+    expect(await checkSources(dir)).toMatchObject({ ok: true, diagnostics: [] });
+    expect((await packMod(dir)).files).toEqual(['data.json', 'pack.json', 'patches.json', 'scripts.ir']);
+    rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('check builds the scripts first, and a script that does not build is what it finds', async () => {
+    const dir = join(runDir, 'unbuilt');
+    cpSync(join(runDir, 'hello-mod'), dir, { recursive: true });
+    rmSync(join(dir, 'scripts.ir'));
+    expect(await checkSources(dir)).toMatchObject({ ok: true, diagnostics: [] });
+    writeFileSync(join(dir, 'scripts/b.ts'), 'export default 1;\n');
+    const r = await checkSources(dir);
+    expect(r.ok).toBe(false);
+    expect(r.diagnostics.map((d) => d.message)).toEqual(['scripts/b.ts: needs `export default [label(...), ...]`']);
+  });
+
+  it('check warns of what a battle would not do as written', () => {
+    const dir = join(runDir, 'duo');
+    cpSync(join(runDir, 'hello-mod'), dir, { recursive: true });
+    const move = { ...fixture.registries.moves![0]!, id: 'hello-mod:MOVE_FLOP', sourceIndex: 9000, effect: 'hello-mod:EFFECT_FLOP' };
+    const twins = fixture.registries.trainers!.find((t) => t.id === 'fixture:TRAINER_TWINS')!;
+    const data = JSON.parse(readFileSync(join(dir, 'data.json'), 'utf8')) as object;
+    const trainer = { ...twins, id: 'hello-mod:TRAINER_DUO', sourceIndex: 9000, messages: { defeat: 'hello-mod:Text_Hello', defeated: 'hello-mod:Text_Hello' } };
+    writeFileSync(join(dir, 'data.json'), JSON.stringify({ ...data, moves: [move], trainers: [trainer] }));
+    const found = checkPack(dir).diagnostics.map((d) => `${d.severity} ${d.location}: ${d.message}`);
+    expect(found.filter((f) => f.includes('MOVE_FLOP'))).toHaveLength(1);
+    expect(found).toContainEqual(expect.stringMatching(/^warning trainers hello-mod:TRAINER_DUO messages\.defeated: there is no such line/));
+    expect(found).toContainEqual('warning trainers hello-mod:TRAINER_DUO messages: a double battle ends with doubleBattleDefeat1 and doubleBattleDefeat2, one line each, and never says defeat: doubleBattleDefeat1 and doubleBattleDefeat2 are missing');
+  });
+
+  it('pack refuses files and scripts copied from the imported game, and warns of its texts and whole records', async () => {
+    // A game outside the checkout's packs/ stands for the player's import.
+    const outside = mkdtempSync(join(tmpdir(), 'opensinnoh-copies-'));
+    cpSync(join(CHECKOUT, 'packs/fixture'), join(outside, 'fixture'), { recursive: true });
+    const dir = join(runDir, 'copier');
+    cpSync(join(runDir, 'hello-mod'), dir, { recursive: true });
+    const [label, commands] = Object.entries(fixture.scripts.labels).find(([, c]) => c.length >= 5)!;
+    const game = { fixture: join(outside, 'fixture') };
+    writeFileSync(join(dir, 'scripts/copy.ts'), readFileSync(ejectToPack(label, dir).file, 'utf8').split('\n').filter((l) => !l.startsWith('//')).join('\n'));
+    for (const f of readdirSync(join(dir, 'scripts'))) if (!['greeter.ts', 'copy.ts'].includes(f)) rmSync(join(dir, 'scripts', f));
+    expect(commands.length).toBeGreaterThanOrEqual(5);
+    await expect(packMod(dir, game)).rejects.toThrow(`the script ${label} is ${label}`);
+    rmSync(join(dir, 'scripts/copy.ts'));
+
+    const hero = fixture.registries.sprites!.find((r) => r.id === 'fixture:SPRITE_HERO') as { id: string; atlas: string };
+    cpSync(join(CHECKOUT, 'packs/fixture', hero.atlas.slice('fixture:'.length)), join(dir, 'mine.png'));
+    const text = (fixture.registries.texts as unknown as { id: string; text: string }[]).find((t) => t.text.length >= 40)!;
+    const data = JSON.parse(readFileSync(join(dir, 'data.json'), 'utf8')) as { texts: object[] };
+    const write = (atlas: string) => writeFileSync(join(dir, 'data.json'), JSON.stringify({ texts: [...data.texts, { id: 'hello-mod:Text_Copy', text: text.text }], sprites: [{ ...hero, atlas }] }));
+    write('hello-mod:mine.png');
+    await expect(packMod(dir, game)).rejects.toThrow(`mine.png is the file ${hero.atlas}`);
+    write(hero.atlas);
+    const { warnings } = await packMod(dir, game);
+    expect(warnings).toContainEqual(expect.stringContaining(`texts hello-mod:Text_Copy (${text.id})`));
+    rmSync(outside, { recursive: true, force: true });
   });
 
   it('eject writes a base label into the mod as TypeScript; built, it overrides that label with the same IR', async () => {
@@ -118,6 +182,7 @@ until idle
     symlinkSync(join(CHECKOUT, 'packs/fixture'), join(outside, 'fixture'));
     cpSync(join(runDir, 'hello-mod'), join(outside, 'hello-mod'), { recursive: true });
     rmSync(join(outside, 'hello-mod/scripts/Town_Guide.ts'));
+    execFileSync('git', ['init', '-q', outside]);
     expect(() => ejectToPack('fixture:Town_Guide', join(outside, 'hello-mod'), { fixture: join(outside, 'fixture') })).toThrow('is not git-ignored: a label of your game is ROM material');
     const inside = join(runDir, 'rom-eject');
     cpSync(join(outside, 'hello-mod'), inside, { recursive: true });

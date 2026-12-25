@@ -5,11 +5,11 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { isId, resolvePackOrder, type Command, type Id } from '@opensinnoh/core';
 import { ENGINE_VERSION } from '@opensinnoh/game';
 import { ejectLabel, ejectedLabels } from '@opensinnoh/script';
-import { CHECKOUT, loadWorkspace } from './workspace.ts';
+import { fromRom, loadWorkspace, shown } from './workspace.ts';
 
 /** The first words of every file eject writes: `opensinnoh pack` refuses a mod whose scripts/ still holds one. */
 export const EJECTED_MARK = '// Ejected by `opensinnoh eject`';
@@ -39,15 +39,15 @@ export function ejectToPack(label: string, packDir: string, dependencies: Record
     throw new Error(`no label ${label} in ${others.map((p) => p.manifest.id).join(', ') || 'the packs it builds on (it has none)'}`);
   }
   const source = from.get(label)!;
-  // The checkout's own packs are original; anything else (the player's import) is ROM material.
-  const rom = !resolve(ws.dirs.get(source)!).startsWith(join(CHECKOUT, 'packs') + sep);
+  const rom = fromRom(ws.dirs.get(source)!);
   const file = join(resolve(packDir), 'scripts', `${label.slice(label.indexOf(':') + 1).replace(/[^A-Za-z0-9_-]/g, '_')}.ts`);
-  if (existsSync(file)) throw new Error(`${relative(process.cwd(), file)} exists: move it away first`);
+  if (existsSync(file)) throw new Error(`${shown(file)} exists: move it away first`);
   if (rom) {
     try {
-      execFileSync('git', ['check-ignore', '-q', file], { stdio: 'ignore', cwd: CHECKOUT });
+      execFileSync('git', ['check-ignore', '-q', file], { stdio: 'ignore', cwd: resolve(packDir) });
     } catch (e) {
-      throw new Error(`${file} is not git-ignored: a label of your game is ROM material and must never be committed; keep your mod in mods/`, { cause: e });
+      // 128: the mod's folder is in no git repository, so nothing commits the file.
+      if ((e as { status?: number }).status !== 128) throw new Error(`${file} is not git-ignored: a label of your game is ROM material and must never be committed; keep your mod in mods/, or add the file to its .gitignore first`, { cause: e });
     }
   }
   const header = [

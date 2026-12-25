@@ -4,7 +4,7 @@
  * opensinnoh packs plugin.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { createServer } from 'vite';
 import type { UntilCondition } from '@opensinnoh/core';
@@ -12,7 +12,7 @@ import type { GameSnapshot, OpenSinnohBridge, Registries } from '@opensinnoh/con
 import { failedReplay, runReplay, type ReplayDriver } from '@opensinnoh/game';
 import { launchReplayBrowser } from '../../../tools/browser.ts';
 import { openSinnohPacksPlugin } from './plugin.ts';
-import { fileReplayResolver } from './workspace.ts';
+import { fileReplayResolver, shown } from './workspace.ts';
 import type { ReplayRun } from './test-command.ts';
 
 export const REPO_ROOT = resolve(import.meta.dirname, '../../..');
@@ -103,13 +103,13 @@ export async function runBrowserReplays(args: { files: string[]; dirs: Map<strin
           const r = await runReplay(pageDriver(page, join(args.output, 'screenshots'), `${basename(file, '.replay')}-${mode}`), readFileSync(file, 'utf8'), {
             registries: args.registries,
             seed: args.seed,
-            name: relative(process.cwd(), file),
+            name: shown(file),
             resolve: fileReplayResolver,
           });
           if (errors.length) Object.assign(r, { ok: false, error: `page errors: ${errors.join('; ')}` });
-          results.push({ file: relative(process.cwd(), file), mode, ...r });
+          results.push({ file: shown(file), mode, ...r });
         } catch (e) {
-          results.push({ file: relative(process.cwd(), file), mode, ...failedReplay((e as Error).message) });
+          results.push({ file: shown(file), mode, ...failedReplay((e as Error).message) });
         } finally {
           await context.close();
         }

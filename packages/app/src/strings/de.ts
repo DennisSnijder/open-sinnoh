@@ -651,6 +651,7 @@ export const DE: Strings = {
     appOff: (app, why) => `Die Pokétch-App ${app} funktioniert nicht mehr und ist aus, bis eine neue Version der Mod sie behebt. ${why}`,
     appStopped: (app, why) => `Die Pokétch-App ${app} konnte nicht laufen und ist aus, bis OpenSinnoh neu geöffnet wird. ${why}`,
     leftOff: (names, many, why, rest) => `Das Spiel wurde ohne ${names} geöffnet: ${many ? 'Sie lassen' : 'Die Mod lässt'} sich nicht laden (${why}). Schalte sie unter Optionen › Daten wieder ein, sobald das behoben ist.${rest ? ` Weiter an: ${rest}.` : ''}`,
+    mayFail: (name, detail) => `${name} funktioniert mit dieser Version von OpenSinnoh vielleicht nicht: ${detail}. Such nach einer neueren Version der Mod.`,
     removeKept: (name, why) => `${name} bleibt installiert. ${why}`,
     refused: (why) => `Die Mod wurde nicht installiert. ${why}`,
     noRoom: 'Der Browser hat keinen Platz für die Mod. Schaffe etwas Platz und versuche es noch einmal.',

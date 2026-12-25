@@ -674,6 +674,8 @@ export const EN = {
     appStopped: (app: string, why: string) => `The Pokétch app ${app} could not run and is off until OpenSinnoh is opened again. ${why}`,
     /** Remembered mods that do not load (game-view.ts): the game opened without them. */
     leftOff: (names: string, many: boolean, why: string, rest: string) => `The game opened without ${names}: ${many ? 'they do' : 'it does'} not load (${why}). Turn ${many ? 'them' : 'it'} on again in Options › DATA once that is fixed.${rest ? ` Still on: ${rest}.` : ''}`,
+    /** An installed mod that names what this version of the game no longer has (mod-recheck.ts): it stays on. */
+    mayFail: (name: string, detail: string) => `${name} may not work with this version of OpenSinnoh: ${detail}. Look for a newer version of the mod.`,
     removeKept: (name: string, why: string) => `${name} stays installed. ${why}`,
     refused: (why: string) => `The mod was not installed. ${why}`,
     noRoom: 'The browser has no room to keep the mod. Free some space and try again.',

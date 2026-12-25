@@ -5,6 +5,7 @@
  * OpenSinnoh: what a save holds of it is asked about at CONTINUE, and a save standing in Johto is left alone.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { ENGINE_VERSION } from '@opensinnoh/game';
 import { strToU8 } from 'fflate';
 import type { PackData } from '@opensinnoh/core';
 import type { SaveEnvelope } from '@opensinnoh/contracts';
@@ -38,7 +39,7 @@ test('a remembered mod that does not load: the game opens without the mods and s
   }, [JSON.stringify(pack), [...strToU8('x')]] as [string, number[]]);
   await page.goto('/?replay');
   await page.waitForFunction(() => window.openSinnohGame?.ready === true, undefined, { timeout: 120_000 });
-  await expect(page.locator('.ui-notice')).toContainText('The game opened without Old lantern: it does not load (old-lantern needs engine ^0.1.0, have 1.0.0). Turn it on again in Options › DATA once that is fixed.', { timeout: 30_000 });
+  await expect(page.locator('.ui-notice')).toContainText(`The game opened without Old lantern: it does not load (old-lantern needs engine ^0.1.0, have ${ENGINE_VERSION}). Turn it on again in Options › DATA once that is fixed.`, { timeout: 30_000 });
   expect(await page.evaluate(() => localStorage.getItem('lantern-nds:mods'))).toBe('[]');
   expect(await page.evaluate(() => window.openSinnohGame!.snapshot().state.packs.map((p) => p.id))).toEqual(['platinum']);
   expect(errors).toEqual([]);

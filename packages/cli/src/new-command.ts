@@ -2,13 +2,14 @@
  * `opensinnoh new <mod-id> [--base platinum|fixture] [--output <dir>]`: a mod folder that runs as it is: its
  * manifest, one text, one person patched into a town of the base game with a TypeScript script, a tsconfig for
  * editor types and a README. Mods live in the checkout's git-ignored `mods/` by default (the project's own packs
- * are in `packs/`); a mod's scripts import `@opensinnoh/script` from the checkout, so its folder must be inside it.
+ * are in `packs/`), or anywhere else (`--output`), with a link to the checkout's `@opensinnoh/script` (build-command.ts).
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { isPackId } from '@opensinnoh/core';
+import { ENGINE_VERSION } from '@opensinnoh/game';
 import { writeScripts } from './build-command.ts';
-import { CHECKOUT } from './workspace.ts';
+import { CHECKOUT, shown } from './workspace.ts';
 
 /**
  * Where the person stands in each base game: a free, walkable tile near where a new game starts, facing the door. The
@@ -67,12 +68,12 @@ const title = (id: string) => id.split('-').map((w) => w[0]!.toUpperCase() + w.s
 const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n';
 
 /** The new mod's files by path. */
-export function scaffold(id: string, base: Base, checkoutFromMod: string, localId: number): Map<string, string> {
+export function scaffold(id: string, base: Base, checkoutFromMod: string, localId: number, folder = `mods/${id}`): Map<string, string> {
   const b = BASES[base];
   const name = title(id);
   const greeter = `${id}:Greeter`;
   return new Map([
-    ['pack.json', json({ id, name, author: 'Your name', description: 'What your mod adds, in a sentence.', version: '0.1.0', engine: '^1.0.0', base, dependencies: { [base]: '^0.1.0' }, loadAfter: [base] })],
+    ['pack.json', json({ id, name, author: 'Your name', description: 'What your mod adds, in a sentence.', version: '0.1.0', engine: `^${ENGINE_VERSION}`, base, dependencies: { [base]: '^0.1.0' }, loadAfter: [base] })],
     ['data.json', json({ texts: [{ id: `${id}:Text_Hello`, text: `Hello! I'm new around here.\nA mod brought me to this town.` }] })],
     [
       'patches.json',
@@ -106,7 +107,8 @@ export default [
 ];
 `,
     ],
-    ['tsconfig.json', json({ extends: `${checkoutFromMod}/tsconfig.json`, include: ['scripts/**/*.ts', 'poketch/*.ts'] })],
+    ['tsconfig.json', json({ extends: `${checkoutFromMod}/tsconfig.json`, compilerOptions: { types: [], paths: { '@opensinnoh/*': [`${checkoutFromMod}/packages/*/src/index.ts`] } }, include: ['scripts/**/*.ts', 'poketch/*.ts'] })],
+    ['.gitignore', 'node_modules/\n'],
     ['dev.json', json({ at: devStartOf(base) })],
     [
       'README.md',
@@ -123,9 +125,9 @@ A mod for OpenSinnoh on \`${base}\`. It puts a person in ${b.where}, who says he
 From the OpenSinnoh checkout:
 
 \`\`\`sh
-pnpm opensinnoh dev mods/${id}      # play it: open the ${id} link it prints; edits show as you save
-pnpm opensinnoh check mods/${id}    # check its records and references
-pnpm opensinnoh pack mods/${id}     # a .zip to install in Options › DATA
+pnpm opensinnoh dev ${folder}      # play it: open the ${id} link it prints; edits show as you save
+pnpm opensinnoh check ${folder}    # check its records and references
+pnpm opensinnoh pack ${folder}     # a .zip to install in Options › DATA
 \`\`\`
 
 The guide: docs/modding.md in the checkout.
@@ -138,10 +140,9 @@ export async function newMod(id: string, base: string, output?: string): Promise
   if (!isPackId(id)) throw new Error(`${id}: a mod id is lowercase letters, digits and dashes, starting with a letter (my-mod)`);
   if (!(MOD_BASES as string[]).includes(base)) throw new Error(`--base ${base}: one of ${MOD_BASES.join(', ')}`);
   const dir = resolve(output ?? join(CHECKOUT, 'mods', id));
-  if (!dir.startsWith(CHECKOUT + sep)) throw new Error(`${dir}: a mod folder must be inside the OpenSinnoh checkout (${CHECKOUT}), where its scripts find @opensinnoh/script`);
-  if (existsSync(dir)) throw new Error(`${relative(process.cwd(), dir) || dir} exists`);
+  if (existsSync(dir)) throw new Error(`${shown(dir)} exists`);
   if (existsSync(join(CHECKOUT, 'packs', id))) throw new Error(`${id} is the id of a pack that comes with OpenSinnoh`);
-  const files = scaffold(id, base as Base, relative(dir, CHECKOUT).split(sep).join('/'), pickLocalId(id, usedLocalIds(BASES[base as Base].zone, checkoutPacks())));
+  const files = scaffold(id, base as Base, relative(dir, CHECKOUT).split(sep).join('/'), pickLocalId(id, usedLocalIds(BASES[base as Base].zone, checkoutPacks())), relative(CHECKOUT, dir).split(sep).join('/'));
   for (const [path, text] of files) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);

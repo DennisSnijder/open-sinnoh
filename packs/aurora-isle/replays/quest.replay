@@ -1,7 +1,7 @@
 # The whole trip, on foot: over from Canalave City with Halvard, Linnea's lighter, the lanterns in the wrong order (a
 # cold breath blows them out), Signe's log, the slide over the ice, the lanterns in the right order, Froslass by the
 # great lamp (a run first, then a win), the aurora, and the island as it is afterwards. Play it with
-#   pnpm opensinnoh test packs/aurora-isle --base <your imported platinum pack>
+#   pnpm opensinnoh test packs/aurora-isle
 # (tests/integration/aurora-isle.rom.test.ts plays the same lines from a save of the story after Canalave's Gym.)
 party 0 platinum:SPECIES_EMPOLEON 52 platinum:MOVE_SURF platinum:MOVE_DRILL_PECK platinum:MOVE_ROCK_SMASH platinum:MOVE_CUT
 warp platinum:MAP_HEADER_CANALAVE_CITY 37 719 down
