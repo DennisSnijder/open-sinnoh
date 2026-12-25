@@ -106,6 +106,13 @@ describe('light sources', () => {
     expect(glowKind('lambert14_lm3', 'c5_base_a')).toBeNull();
   });
 
+  it('finds window panes by the DS light only they take, whatever they are called', () => {
+    expect(glowKind('light', 't1_h01', 0b0100)).toBe('window');
+    expect(glowKind('c1_b01_4', 'c1_b01_4', 0b0100)).toBe('window');
+    expect(glowKind('light_a', 'pcloof', 0b1000)).toBeNull();
+    expect(glowKind('ko_pole_', 'ko_pole', 0b0001)).toBe('lamp');
+  });
+
   it('leaves out the parts named as lights that are none', () => {
     // The Poké Mart's and the Pokémon Center's roof trims; another texture under the same name stays a light.
     expect(glowKind('light2', 'fsloof')).toBeNull();

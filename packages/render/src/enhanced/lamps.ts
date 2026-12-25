@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import type { GlowKind } from './light-sources.ts';
+import { PANE, type GlowKind } from './light-sources.ts';
 
 /**
- * Night glows on the map's light sources (light-sources.ts): each light-source mesh is drawn again, additively, with
- * only its bright texels (lamp glass, a lit sign, a beacon, a window pane), so a glow has the shape and colour the DS
- * texture gives it; the bloom pass then spreads it into a soft halo. Lamps keep their texel colour (a red beacon glows
- * red and blinks with its texture animation); windows glow warm by their texels' brightness. A texel the field covers
+ * Night glows on the map's light sources (light-sources.ts): each light-source mesh is drawn again with only its bright
+ * texels (lamp glass, a lit sign, a beacon, a window pane), so a glow has the shape and colour the DS texture gives it;
+ * the bloom pass then spreads it into a soft halo. Lamps add light in their texel's colour (a red beacon glows red and
+ * blinks with its texture animation); a pane turns to lamplight in its own two tones, streaks and all. A texel the field covers
  * (its depth nearer than the glow's) stays dark. Fades in with the night.
  */
 
@@ -39,11 +39,16 @@ void main() {
   vec4 t = texture2D(tMap, vUv);
   if (t.a < 0.5) discard;
   float bright = max(t.r, max(t.g, t.b));
+  if (uWindow) {
+    float a = smoothstep(PANE_GLASS.x, PANE_GLASS.y, bright) * uNight;
+    gl_FragColor = vec4(mix(PANE_DIM, PANE_BRIGHT, smoothstep(PANE_GLASS.y, 1.0, bright)) * a, a);
+    return;
+  }
   float lit = smoothstep(0.6, 0.95, bright);
-  vec3 warm = vec3(1.0, 0.78, 0.48);
-  vec3 c = uWindow ? warm * lit * 0.55 : mix(t.rgb, t.rgb * warm, 0.35) * lit * 0.9;
-  gl_FragColor = vec4(c * uNight, 1.0);
+  gl_FragColor = vec4(mix(t.rgb, t.rgb * vec3(1.0, 0.78, 0.48), 0.5) * lit * 0.8 * uNight, 0.0);
 }`;
+
+const vec = (v: readonly number[]) => `vec${v.length}(${v.map((x) => x.toFixed(3)).join(', ')})`;
 
 export class LampGlows {
   private readonly scene = new THREE.Scene();
@@ -53,7 +58,11 @@ export class LampGlows {
     transparent: true,
     depthTest: false,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    // Colour over what is there, less the alpha: a lamp's 0 adds its light, a pane's covers the glass.
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    defines: { PANE_DIM: vec(PANE.dim), PANE_BRIGHT: vec(PANE.bright), PANE_GLASS: vec(PANE.glass) },
     side: THREE.DoubleSide,
     uniforms: {
       tMap: { value: null },

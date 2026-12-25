@@ -196,7 +196,7 @@ export class Chunks {
         const material = await this.field.materials.convert(singleMaterial(mesh, modelId), set, 'color' in geometry.attributes, this.field.modelAnimations.get(modelId), ownSet);
         geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(placement, mesh.matrixWorld));
         const src = singleMaterial(mesh, modelId);
-        const glow = glowing ? glowKind(src.name, Materials.textureName(src)) : null;
+        const glow = glowing ? glowKind(src.name, Materials.textureName(src), (src.userData.lantern as { lights?: number } | undefined)?.lights) : null;
         // A card is a whole prop model; one quad of a larger model belongs to that model's shape.
         const foot = camera.projection === 'perspective' && meshes.length === 1 ? cardFoot(geometry, material) : null;
         if (foot) cards.push({ geometry, foot });
